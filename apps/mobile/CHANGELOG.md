@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.0](https://github.com/savblack/PLOT/compare/mobile-v1.8.0...mobile-v1.9.0) (2026-11-30)
+
+
+### Features
+
+* **analytics:** tag signup-to-paid funnel events with platform ([#1838](https://github.com/savblack/PLOT/issues/1838)) ([d03b2ae](https://github.com/savblack/PLOT/commit/d03b2ae68b4be78eac46a0b70e5c38586f34358e))
+
 ## [1.8.0](https://github.com/savblack/PLOT/compare/mobile-v1.7.0...mobile-v1.8.0) (2026-11-24)
 
 
