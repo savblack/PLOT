@@ -35,6 +35,7 @@ import { selectTmdbMatch } from '../_shared/tmdbMatch.js';
 import { articleSignupPromptHtml } from '../_shared/articleSignupPrompt.js';
 import { clampDescription, fitTitle } from '../_shared/seoText.ts';
 import { reportError } from '../_shared/posthogLog.ts';
+import { lastmodXml, laterContentDate } from '../_shared/titleSitemap.js';
 
 const SITE = 'https://theplot.tv';
 const APP = 'https://app.theplot.tv';
@@ -1505,7 +1506,7 @@ const handle = async (req: Request): Promise<Response> => {
 
   const baseQuery = () => supabase
     .from('marketing_posts')
-    .select('slug, copy, media, post_type, scheduled_for, status, tmdb_refs, payload')
+    .select('slug, copy, media, post_type, scheduled_for, updated_at, status, tmdb_refs, payload')
     .not('slug', 'is', null)
     // The trending chart lives on its own page (/whats-on/chart), not as a
     // dated article — keep it out of every feed surface.
@@ -1518,8 +1519,11 @@ const handle = async (req: Request): Promise<Response> => {
   if (url.searchParams.get('sitemap') === '1') {
     const posts = rows(await baseQuery().order('scheduled_for', { ascending: false }).limit(5000));
     const urls = (posts || [])
-      .map((p) => `${SITE}${FEED_PATH}/${p.slug}`)
-      .map((loc) => `<url><loc>${esc(loc)}</loc><changefreq>weekly</changefreq></url>`)
+      .map((p) => {
+        const loc = `${SITE}${FEED_PATH}/${p.slug}`;
+        const lastmod = laterContentDate(p.updated_at, p.scheduled_for);
+        return `<url><loc>${esc(loc)}</loc>${lastmodXml(lastmod)}<changefreq>weekly</changefreq></url>`;
+      })
       .join('\n');
     return new Response(
       `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>`,

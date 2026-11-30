@@ -162,12 +162,12 @@ const SITEMAP_CACHE = 'public, s-maxage=86400, stale-while-revalidate=604800';
 
 async function buildTitlesSitemap(): Promise<{ xml: string; count: number }> {
   const supabase = admin();
-  const titles: { media_type: 'movie' | 'tv'; tmdb_id: number; title: string }[] = [];
-  const add = (mt: unknown, rawId: unknown, t: unknown) => {
+  const titles: { media_type: 'movie' | 'tv'; tmdb_id: number; title: string; lastmod?: string }[] = [];
+  const add = (mt: unknown, rawId: unknown, t: unknown, lastmod?: string | null) => {
     const id = Number(rawId);
     if (!Number.isInteger(id) || id <= 0) return;
     const type = mt === 'tv' ? 'tv' : 'movie';
-    titles.push({ media_type: type, tmdb_id: id, title: String(t || '') });
+    titles.push({ media_type: type, tmdb_id: id, title: String(t || ''), lastmod: lastmod || undefined });
   };
 
   // Do not cap the tracked catalogue at 1,500. New Thursday seeds can have
@@ -175,20 +175,21 @@ async function buildTitlesSitemap(): Promise<{ xml: string; count: number }> {
   for (let from = 0; from < INDEX_LIMIT; from += INDEX_PAGE) {
     const { data: tracked, error } = await supabase
       .from('marketing_tracked_titles')
-      .select('media_type, tmdb_id, title')
+      .select('media_type, tmdb_id, title, updated_at')
       .order('popularity', { ascending: false })
       .range(from, from + INDEX_PAGE - 1);
     if (error || !tracked?.length) break;
-    for (const t of tracked) add(t.media_type, t.tmdb_id, t.title);
+    for (const t of tracked) add(t.media_type, t.tmdb_id, t.title, t.updated_at);
     if (tracked.length < INDEX_PAGE) break;
   }
 
   const { data: snaps } = await supabase
     .from('marketing_trending_snapshots')
-    .select('items')
+    .select('snapshot_date, items')
     .order('snapshot_date', { ascending: false })
     .limit(1);
-  for (const it of ((snaps?.[0]?.items as unknown[] | null) || [])) add((it as any).media_type, (it as any).tmdb_id, (it as any).title);
+  const snapDate = snaps?.[0]?.snapshot_date as string | undefined;
+  for (const it of ((snaps?.[0]?.items as unknown[] | null) || [])) add((it as any).media_type, (it as any).tmdb_id, (it as any).title, snapDate);
 
   // Every title a title page has rendered or linked to, most recently seen
   // first. last_seen_at moves at most once a week unless the stored title
@@ -198,11 +199,11 @@ async function buildTitlesSitemap(): Promise<{ xml: string; count: number }> {
   for (let from = 0; from < INDEX_LIMIT; from += INDEX_PAGE) {
     const { data: seen, error } = await supabase
       .from('title_page_index')
-      .select('media_type, tmdb_id, title')
+      .select('media_type, tmdb_id, title, last_seen_at')
       .order('last_seen_at', { ascending: false })
       .range(from, from + INDEX_PAGE - 1);
     if (error || !seen?.length) break;
-    for (const t of seen) add(t.media_type, t.tmdb_id, t.title);
+    for (const t of seen) add(t.media_type, t.tmdb_id, t.title, t.last_seen_at);
     if (seen.length < INDEX_PAGE) break;
   }
 
