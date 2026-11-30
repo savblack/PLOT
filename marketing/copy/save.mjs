@@ -11,7 +11,7 @@ import { JOBS_DIR } from './paths.mjs';
 
 // post_id -> manifest entry (post_type, and for guides n_titles), from the
 // manifest pull.mjs wrote, so we validate each answer against the right
-// contract (conversation posts are text-only; guides need their title count).
+// contract (conversation posts use short copy; guides need their title count).
 const loadManifest = async () => {
   try {
     const manifest = JSON.parse(await readFile(path.join(JOBS_DIR, 'manifest.json'), 'utf8'));

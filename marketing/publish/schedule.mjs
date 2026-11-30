@@ -35,6 +35,7 @@ import { publishToBuffer, channelCapacity, getPostingSchedules } from './buffer.
 import { buildPayload, sendTimeFor, publishDay, SERVICE } from './payload.mjs';
 import { PUBLISH_TZ } from '../lib/dates.mjs';
 import { queueBlockReason } from '../lib/pipelineGate.mjs';
+import { imageBlockReason, trailerCaption } from './guards.mjs';
 
 const DRY_RUN = process.env.DRY_RUN === '1';
 const PUSH_AS_DRAFT = process.env.BUFFER_PUSH_AS_DRAFT !== '0';
@@ -205,6 +206,14 @@ const scheduleOne = async (supabase, post, pub, budget, schedules, taken, flagge
   }
 
   const payload = buildPayload(post, pub.platform);
+  const trailer = trailerCaption(post, pub.platform, payload.text);
+  const refusal = trailer.reason || imageBlockReason(payload.imageUrls);
+  if (refusal) {
+    console.error(`${post.topic_key} ${pub.platform}: not queued — ${refusal}`);
+    return 'refused';
+  }
+  payload.text = trailer.text;
+
   if (!payload.text) {
     console.log(`${post.topic_key} ${pub.platform}: skipped — no copy for this platform`);
     return 'no_copy';

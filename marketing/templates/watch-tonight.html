@@ -28,7 +28,7 @@ card.append(el('div', 'scrim'));
 
 const content = el('div', 'content');
 const kicker = el('div', 'meta-caps');
-kicker.append(el('span', 'kind', 'What to watch tonight'));
+kicker.append(el('span', 'kind', d.kicker || 'What to watch tonight'));
 content.append(kicker);
 content.append(el('h1', 'display', t.title));
 card.append(content);

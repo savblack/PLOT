@@ -16,6 +16,7 @@
 // No idempotency key exists — the atomic claim in schedule.mjs prevents
 // duplicates.
 import { PUBLISH_TZ } from '../lib/dates.mjs';
+import { imageBlockReason } from './guards.mjs';
 
 const API_URL = 'https://api.buffer.com';
 
@@ -75,7 +76,7 @@ export const xTextHasForbiddenUrl = (text) =>
  * @param {object} content
  *   service:     'twitter' | 'instagram' | 'threads'
  *   text:        post body
- *   imageUrls:   public image URLs (1 for X, carousel for IG/Threads) — [] = text-only
+ *   imageUrls:   public image URLs (1 for X, carousel for IG/Threads); required
  *   altText:     alt text for the first image
  *   scheduledAt: ISO/Date — if set, schedule at that time (else post now)
  *   draft:       true -> save as a Buffer draft to approve there
@@ -90,6 +91,8 @@ export const publishToBuffer = async ({
 
   const cap = service === 'twitter' ? 4 : 10; // X caps at 4 images; IG/Threads carousels
   const urls = (imageUrls || (imageUrl ? [imageUrl] : [])).slice(0, cap);
+  const imageRefusal = imageBlockReason(urls);
+  if (imageRefusal) throw new Error(imageRefusal);
   const assets = urls.map((url, i) =>
     `{ image: { url: ${str(url)}${i === 0 && altText ? `, metadata: { altText: ${str(altText)} }` : ''} } }`);
 

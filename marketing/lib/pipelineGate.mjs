@@ -1,22 +1,21 @@
 // Decisions the weekly batch and the daily top-up share.
 //
-// Card posts (anything in POST_TYPES) are not queued until both crops exist in
-// `media`. Questions and guides are not card posts: a question is text-only,
-// a guide is the website article and never gets a social card.
+// Social posts need both card crops in `media` before queueing. Guides are
+// website articles and never get social cards.
 import { POST_TYPES } from './post-types.mjs';
 
 const EARLY = new Set(['copy_ready', 'generated', 'failed']);
 const OPEN = new Set(['copy_ready', 'generated', 'failed', 'needs_review', 'approved']);
 
-export const postNeedsCards = (post) => !!post?.post_type && post.post_type in POST_TYPES;
+export const postNeedsCards = (post) => post?.post_type === 'question' || (!!post?.post_type && post.post_type in POST_TYPES);
 
 export const postHasCards = (post) =>
   Array.isArray(post?.media) && post.media.some((m) => m?.portrait_path && m?.landscape_path);
 
 /**
  * Why schedule.mjs must not push this post, or null when it may go to Buffer.
- * A missing card stays `queued` so the next render can fill it. Questions and
- * guides are not blocked: they are not supposed to have cards.
+ * A missing card stays `queued` so the next render can fill it. Guides
+ * are excluded because they never go to Buffer.
  *
  * @param {object} post
  * @returns {'missing_cards' | null}
@@ -28,10 +27,9 @@ export const queueBlockReason = (post) => (
 /**
  * What generate.mjs should do with one row.
  *
- * `generate` renders (or, for a question or guide, finishes the row without a
- * card). `promote` is a row that already has its cards and only needs the
- * status flip. `skip` leaves it alone, including an approved question and an
- * approved guide, which are already past this step.
+ * `generate` renders a social card (or finishes a guide without one).
+ * `promote` only changes status when cards already exist. `skip` leaves
+ * completed rows alone, including approved guides.
  *
  * An approved card post with no media is `generate`, and it stays approved.
  * The article decision is already made. Rendering must not send it back to
@@ -40,13 +38,14 @@ export const queueBlockReason = (post) => (
  * @param {object} post
  * @returns {'generate' | 'promote' | 'skip'}
  */
-export const renderAction = (post) => {
+export const renderAction = (post, now = new Date()) => {
   if (!post?.copy || !OPEN.has(post.status)) return 'skip';
-  if (post.post_type === 'question' || post.post_type === 'guide') {
+  if (post.post_type === 'guide') {
     return EARLY.has(post.status) ? 'generate' : 'skip';
   }
   if (!postNeedsCards(post)) return 'skip';
   if (postHasCards(post)) return EARLY.has(post.status) ? 'promote' : 'skip';
+  if (post.post_type === 'question' && (!post.scheduled_for || new Date(post.scheduled_for).getTime() < now.getTime() - 12 * 60 * 60 * 1000)) return 'skip';
   return 'generate';
 };
 
