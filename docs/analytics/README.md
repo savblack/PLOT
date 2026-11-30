@@ -5,6 +5,8 @@ What the numbers mean, where they are defined, and what not to trust.
 PostHog project **Plot** (`471234`, US cloud). One project serves the web app,
 the marketing site, mobile, and four server-rendered surfaces.
 
+`user_signed_up`, `onboarding_completed`, `premium_gate_hit`, and `premium_converted` carry `platform` (`web`, `ios`, or `android`; server events from older checkout sessions use `null`).
+
 ## What counts as an active user
 
 Three tiers, defined in PostHog as Actions and cohorts rather than in code, so

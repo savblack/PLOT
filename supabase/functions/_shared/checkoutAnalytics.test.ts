@@ -34,7 +34,15 @@ Deno.test('start, expiry and completion carry the same session key without a che
   equal(checkoutSessionProperties(session), {
     channel: 'stripe', checkout_type: 'subscription', checkout_session_id: 'cs_test_fixture',
     checkout_created_at: '2023-11-14T22:13:20.000Z', checkout_expires_at: '2023-11-15T22:13:20.000Z', livemode: false,
+    platform: null,
   });
+});
+Deno.test('checkout outcomes carry session platform when present and null when absent', () => {
+  const withPlatform = { ...session, metadata: { plot_platform: 'android' } };
+  equal(checkoutSessionProperties(withPlatform).platform, 'android');
+  equal(checkoutOutcome('checkout.session.completed', { ...withPlatform, payment_status: 'paid' })?.properties.platform, 'android');
+  equal(checkoutOutcome('checkout.session.expired', withPlatform)?.properties.platform, 'android');
+  equal(checkoutOutcome('checkout.session.async_payment_failed', session)?.properties.platform, null);
 });
 Deno.test('reused sessions and retried webhooks have stable UUIDs; different sessions and outcomes stay distinct', async () => {
   const first = await checkoutEventUuid('premium_checkout_started', session.id);

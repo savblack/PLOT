@@ -30,6 +30,7 @@
  * PostHog free-tier event budget.
  */
 import PostHog from 'posthog-react-native';
+import { Platform } from 'react-native';
 import { EVENTS } from '@plot/core/analyticsEvents.js';
 
 export { EVENTS };
@@ -80,6 +81,12 @@ export function initAnalytics() {
   if (client || !token || !analyticsAllowed()) return;
   try {
     const ph = new PostHog(token, { host });
+    // Super property so every mobile event (signup, onboarding, gate hits)
+    // carries platform: 'ios' | 'android', matching platform: 'web' on web.
+    // register() goes through the same init queue as capture(), so it is
+    // applied before the queued calls replayed below.
+    try { void ph.register({ platform: Platform.OS }).catch(() => { /* analytics must never break UX */ }); }
+    catch { /* analytics must never break UX */ }
     client = ph;
     const queued = pendingCalls.splice(0, pendingCalls.length);
     queued.forEach(fn => { try { fn(ph); } catch { /* analytics must never break UX */ } });
@@ -169,7 +176,11 @@ export function identifyUser(id?: string | null, traits?: AnalyticsProps) {
  * a native app persists the id until told otherwise.
  */
 export function resetAnalytics() {
-  withPostHog(ph => ph.reset());
+  withPostHog(ph => {
+    ph.reset();
+    // reset() clears registered super properties too; keep platform.
+    void ph.register({ platform: Platform.OS }).catch(() => { /* analytics must never break UX */ });
+  });
 }
 
 /**

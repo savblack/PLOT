@@ -20,6 +20,16 @@ test('asks stripe-billing as the signed-in user and returns the Stripe URL', asy
   assert.deepEqual(JSON.parse(call.init.body), { plan: 'yearly' });
 });
 
+test('checkout forwards platform in the billing request body', async () => {
+  let body;
+  const fetchImpl = async (_url, init) => {
+    body = JSON.parse(init.body);
+    return { ok: true, json: async () => ({ url: 'https://checkout.stripe.com/c/pay/abc' }) };
+  };
+  await requestBillingUrl('checkout', { plan: 'monthly', platform: 'ios' }, { client: signedIn, fetchImpl, url: URL_FOR_TEST });
+  assert.deepEqual(body, { plan: 'monthly', platform: 'ios' });
+});
+
 test('no session means no request', async () => {
   const fetchImpl = async () => { throw new Error('must not call'); };
   await assert.rejects(requestBillingUrl('checkout', {}, { client: signedOut, fetchImpl, url: URL_FOR_TEST }), /Not signed in/);
@@ -93,14 +103,14 @@ test('analytics failure cannot stop the checkout handoff', async () => {
   assert.equal(navigated, true);
 });
 
-test('a promised trial travels with the checkout request, and only when promised', async () => {
+test('a promised trial and optional platform travel with the checkout request', async () => {
   const { redirectToCheckout } = await import('../../premiumCheckout.js');
   const bodies = [];
   const request = async (action, body) => { bodies.push([action, body]); return 'https://checkout.stripe.com/c/pay/cs_test_abc123'; };
-  await redirectToCheckout('yearly', { request, navigate: () => {}, track: () => {}, expectTrial: true });
+  await redirectToCheckout('yearly', { request, navigate: () => {}, track: () => {}, expectTrial: true, platform: 'web' });
   await redirectToCheckout('monthly', { request, navigate: () => {}, track: () => {} });
   assert.deepEqual(bodies, [
-    ['checkout', { plan: 'yearly', expectTrial: true }],
+    ['checkout', { plan: 'yearly', expectTrial: true, platform: 'web' }],
     ['checkout', { plan: 'monthly' }],
   ]);
 });

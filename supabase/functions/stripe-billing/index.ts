@@ -18,7 +18,7 @@ import Stripe from 'npm:stripe@22.6.0';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { serviceKey } from '../_shared/serviceKey.ts';
 import { CheckoutPendingError, TrialUnavailableError, subscriptionCheckout } from '../_shared/checkout.ts';
-import { checkoutClosedToAll, checkoutConfigLog, checkoutConfigStatus, checkoutPlan, checkoutExpectsTrial, matchesPremiumPrice, billingSettingsUrl, hasStripeSubscription, mayStartCheckout } from '../_shared/billingPolicy.ts';
+import { checkoutClosedToAll, checkoutConfigLog, checkoutConfigStatus, checkoutPlan, checkoutPlatform, checkoutExpectsTrial, matchesPremiumPrice, billingSettingsUrl, hasStripeSubscription, mayStartCheckout } from '../_shared/billingPolicy.ts';
 import { hasServiceRoleBearer } from '../_shared/internalWebhook.ts';
 import { capturePostHogEvent, normaliseCurrency } from '../_shared/posthog.ts';
 import { checkoutEventUuid, checkoutSessionProperties } from '../_shared/checkoutAnalytics.ts';
@@ -62,7 +62,7 @@ function logCheckoutConfig(enabled: string | undefined, pilotIds: string | undef
   console.log(`stripe-billing: ${checkoutConfigLog(enabled, pilotIds)}`);
 }
 
-async function captureCheckoutFailure(userId: string, reason: string, plan: string | null = null) {
+async function captureCheckoutFailure(userId: string, reason: string, plan: string | null = null, platform: string | null = null) {
   try {
     await capturePostHogEvent('premium_checkout_failed', userId, {
       channel: 'stripe',
@@ -71,6 +71,7 @@ async function captureCheckoutFailure(userId: string, reason: string, plan: stri
       reason,
       stage: reason === 'checkout_pending' ? 'pending' : reason === 'invalid_plan' ? 'validation' : 'creation',
       plan,
+      platform,
     });
   } catch (err) {
     // Analytics must never change the billing response or cause a Stripe
@@ -152,8 +153,9 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => null);
     const plan = checkoutPlan(body);
     const expectTrial = checkoutExpectsTrial(body);
+    const platform = checkoutPlatform(body);
     if (!plan) {
-      await captureCheckoutFailure(user.id, 'invalid_plan');
+      await captureCheckoutFailure(user.id, 'invalid_plan', null, platform);
       return json({ error: 'Choose a monthly or yearly plan' }, 400);
     }
 
@@ -161,18 +163,18 @@ Deno.serve(async (req) => {
       ? Deno.env.get('STRIPE_PRICE_YEARLY')
       : Deno.env.get('STRIPE_PRICE_MONTHLY');
     if (!price) {
-      await captureCheckoutFailure(user.id, 'billing_not_configured', plan);
+      await captureCheckoutFailure(user.id, 'billing_not_configured', plan, platform);
       return json({ error: 'Billing is not configured' }, 500);
     }
 
     try {
       const configuredPrice = await stripe.prices.retrieve(price);
       if (!matchesPremiumPrice(configuredPrice, plan)) {
-        await captureCheckoutFailure(user.id, 'price_mismatch', plan);
+        await captureCheckoutFailure(user.id, 'price_mismatch', plan, platform);
         return json({ error: 'Billing price configuration needs attention' }, 503);
       }
 
-      const result = await subscriptionCheckout(admin, stripe, user.id, price, SETTINGS_URL, createPortalUrl, expectTrial);
+      const result = await subscriptionCheckout(admin, stripe, user.id, price, SETTINGS_URL, createPortalUrl, expectTrial, platform);
       // Capture only after Stripe has returned a real Checkout URL. The gate
       // above stays closed until launch, so preview clicks cannot masquerade as
       // checkout starts.
@@ -192,16 +194,16 @@ Deno.serve(async (req) => {
       return json({ url: result.url });
     } catch (err) {
       if (err instanceof CheckoutPendingError) {
-        await captureCheckoutFailure(user.id, 'checkout_pending', plan);
+        await captureCheckoutFailure(user.id, 'checkout_pending', plan, platform);
         return json({ error: err.message }, 409);
       }
       // The button promised a trial this customer has already had. No session
       // was created. The client relabels the button and the person can ask again.
       if (err instanceof TrialUnavailableError) {
-        await captureCheckoutFailure(user.id, 'trial_unavailable', plan);
+        await captureCheckoutFailure(user.id, 'trial_unavailable', plan, platform);
         return json({ error: 'The free trial is for new subscribers. You can still upgrade to Premium.', code: 'trial_unavailable' }, 409);
       }
-      await captureCheckoutFailure(user.id, 'stripe_error', plan);
+      await captureCheckoutFailure(user.id, 'stripe_error', plan, platform);
       reportLog('stripe-billing', 'error', `Checkout session failed: ${errorText(err)}`, { distinctId: user.id });
       return json({ error: 'Could not start checkout' }, 500);
     }

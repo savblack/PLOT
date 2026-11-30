@@ -74,6 +74,7 @@ export function usePremium(profile) {
           navigate: url => window.location.assign(url),
           track: (event, props) => track(event, props, { transport: 'sendBeacon', send_instantly: true }),
           expectTrial: promisesTrial,
+          platform: 'web',
         });
       } else {
         window.location.assign(signupPathForPlan(chosen));

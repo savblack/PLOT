@@ -17,7 +17,7 @@ export class TrialUnavailableError extends Error {}
  * is the Stripe idempotency key. An open session is reused. A subscription that
  * is not canceled or incomplete_expired goes to the portal instead of a second Checkout.
  */
-export async function subscriptionCheckout(admin: Admin, stripe: Stripe, userId: string, price: string, settingsUrl: string, portal: (customer: string) => Promise<string>, expectTrial = false) {
+export async function subscriptionCheckout(admin: Admin, stripe: Stripe, userId: string, price: string, settingsUrl: string, portal: (customer: string) => Promise<string>, expectTrial = false, platform: 'web' | 'ios' | 'android' | null = null) {
   const { data, error } = await admin.rpc('claim_billing_checkout', { p_user_id: userId, p_price_id: price, p_settings_url: settingsUrl });
   if (error) throw error;
   if (!data) throw new CheckoutPendingError('Checkout is already being prepared. Please try again shortly.');
@@ -81,16 +81,33 @@ export async function subscriptionCheckout(admin: Admin, stripe: Stripe, userId:
     }
     // Never replay an uncertain creation beyond Stripe's 24-hour idempotency window.
     if (Date.now() - Date.parse(attempt.started_at) > 23 * 3600000) throw new CheckoutPendingError('Checkout needs review before another payment can be started. Please contact Plot support.');
-    const session = await stripe.checkout.sessions.create({
+    const subscriptionData = checkoutSubscriptionData(userId, hadSubscription);
+    // plot_platform is analytics only. Stripe rejects a replayed idempotency key
+    // whose parameters differ, so an uncertain attempt started before this field
+    // existed, or from another device, is replayed with the tag it was first sent with.
+    const createSession = (tag: 'web' | 'ios' | 'android' | null) => stripe.checkout.sessions.create({
       mode: 'subscription', customer,
       // Omit new parameters when recovering a pre-migration idempotency key.
       ...(attempt.managed_payments ? { managed_payments: { enabled: true }, integration_identifier: 'plot_managed_qvtnzark' } : {}),
       line_items: [{ price: attempt.price_id, quantity: 1 }],
-      client_reference_id: userId, metadata: { supabase_user_id: userId },
-      subscription_data: checkoutSubscriptionData(userId, hadSubscription),
+      client_reference_id: userId, metadata: { supabase_user_id: userId, ...(tag ? { plot_platform: tag } : {}) },
+      subscription_data: tag
+        ? { ...subscriptionData, metadata: { ...subscriptionData.metadata, plot_platform: tag } }
+        : subscriptionData,
       success_url: `${attempt.settings_url}?checkout=success`, cancel_url: `${attempt.settings_url}?checkout=cancelled`,
       allow_promotion_codes: true,
     }, { idempotencyKey: `plot-checkout-${attempt.operation_id}` });
+    const tags = [platform, ...([null, 'web', 'ios', 'android'] as const).filter(tag => tag !== platform)];
+    let session: Stripe.Checkout.Session | null = null;
+    for (const [index, tag] of tags.entries()) {
+      try {
+        session = await createSession(tag);
+        break;
+      } catch (err) {
+        if (index === tags.length - 1 || (err as { type?: string } | null)?.type !== 'StripeIdempotencyError') throw err;
+      }
+    }
+    if (!session) throw new Error('Checkout session was not created');
     await update({ session_id: session.id });
     if (!attempt.managed_payments) throw new CheckoutPendingError('Your checkout was updated. Please choose your plan again.');
     if (attempt.price_id !== price) throw new CheckoutPendingError('A previous plan checkout was recovered. Please choose your plan again.');

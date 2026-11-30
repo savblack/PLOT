@@ -305,6 +305,7 @@ function startPostHog() {
         },
       },
     });
+    posthog.register({ platform: 'web' });
     if (Object.keys(attribution).length > 0) {
       // Register under first_* names, not the raw utm_* ones. Super properties
       // are merged over PostHog's own per-event URL properties, so registering

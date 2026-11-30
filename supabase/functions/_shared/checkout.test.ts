@@ -9,7 +9,7 @@ function fixture(managed = true) {
   let failMetadata = false;
   let failExpire = false;
   let creates = 0;
-  const sessions = new Map<string, { id: string; status: string; url: string; subscription?: string; managed_payments?: { enabled: boolean }; trial_period_days?: number; metadata?: Record<string, string> }>();
+  const sessions = new Map<string, { id: string; status: string; url: string; subscription?: string; managed_payments?: { enabled: boolean }; trial_period_days?: number; metadata?: Record<string, string>; subscription_metadata?: Record<string, string> }>();
   const subs: { status: string }[] = [];
   const admin = {
     rpc: () => {
@@ -42,9 +42,12 @@ function fixture(managed = true) {
     customers: { create: async () => ({ id: 'cus_test' }) },
     subscriptions: { list: async function* () { yield* subs; }, retrieve: async () => ({ status: 'canceled' }) },
     checkout: { sessions: {
-      create: async (params: { managed_payments?: { enabled: boolean }; subscription_data?: { trial_period_days?: number } }, options: { idempotencyKey: string }) => {
-        if (!sessions.has(options.idempotencyKey)) { creates++; sessions.set(options.idempotencyKey, { managed_payments: params.managed_payments, trial_period_days: params.subscription_data?.trial_period_days, id: `cs_${creates}`, status: 'open', url: `https://checkout.example.invalid/${creates}` }); }
-        return sessions.get(options.idempotencyKey)!;
+      create: async (params: { managed_payments?: { enabled: boolean }; metadata?: Record<string, string>; subscription_data?: { trial_period_days?: number; metadata?: Record<string, string> } }, options: { idempotencyKey: string }) => {
+        if (!sessions.has(options.idempotencyKey)) { creates++; sessions.set(options.idempotencyKey, { managed_payments: params.managed_payments, trial_period_days: params.subscription_data?.trial_period_days, metadata: params.metadata, subscription_metadata: params.subscription_data?.metadata, id: `cs_${creates}`, status: 'open', url: `https://checkout.example.invalid/${creates}` }); }
+        const existing = sessions.get(options.idempotencyKey)!;
+        // Stripe rejects a replayed idempotency key whose parameters differ.
+        if (existing.metadata?.plot_platform !== params.metadata?.plot_platform) throw Object.assign(new Error('idempotency mismatch'), { type: 'StripeIdempotencyError' });
+        return existing;
       },
       retrieve: async (id: string) => [...sessions.values()].find(s => s.id === id)!,
       update: async (id: string, params: { metadata: Record<string, string> }) => {
@@ -58,7 +61,7 @@ function fixture(managed = true) {
         assert([...sessions.values()].find(s => s.id === id)!.metadata?.plot_expiry_reason === 'superseded', 'replacement reason must be persisted before expiry'); [...sessions.values()].find(s => s.id === id)!.status = 'expired'; },
     } },
   };
-  const call = (price = 'monthly', expectTrial = false) => subscriptionCheckout(admin as unknown as Parameters<typeof subscriptionCheckout>[0], stripe as unknown as Parameters<typeof subscriptionCheckout>[1], 'qa', price, 'https://example.invalid/settings', async () => 'portal', expectTrial);
+  const call = (price = 'monthly', expectTrial = false, platform: 'web' | 'ios' | 'android' | null = null) => subscriptionCheckout(admin as unknown as Parameters<typeof subscriptionCheckout>[0], stripe as unknown as Parameters<typeof subscriptionCheckout>[1], 'qa', price, 'https://example.invalid/settings', async () => 'portal', expectTrial, platform);
   return { call, subs, sessions, creates: () => creates, loseResponse: () => { failPersist = true; }, loseMetadata: () => { failMetadata = true; }, loseExpiry: () => { failExpire = true; }, age: () => { attempt!.started_at = new Date(Date.now() - 25 * 3600000).toISOString(); } };
 }
 function assert(value: unknown, message: string) { if (!value) throw Error(message); }
@@ -112,6 +115,14 @@ Deno.test('new sessions use Managed Payments', async () => {
   const f = fixture(); await f.call();
   assert([...f.sessions.values()][0].managed_payments?.enabled, 'managed checkout required');
 });
+Deno.test('new sessions stamp platform on the session and subscription only when supplied', async () => {
+  const withPlatform = fixture(); await withPlatform.call('monthly', false, 'ios');
+  const tagged = [...withPlatform.sessions.values()][0];
+  assert(tagged.metadata?.plot_platform === 'ios' && tagged.subscription_metadata?.plot_platform === 'ios', 'both Stripe objects carry the platform');
+  const withoutPlatform = fixture(); await withoutPlatform.call();
+  const untagged = [...withoutPlatform.sessions.values()][0];
+  assert(!('plot_platform' in (untagged.metadata ?? {})) && !('plot_platform' in (untagged.subscription_metadata ?? {})), 'legacy checkout omits platform');
+});
 Deno.test('first checkout carries the 7-day trial', async () => {
   const f = fixture(); await f.call();
   assert([...f.sessions.values()][0].trial_period_days === 7, 'trial requested on the session, not the Price');
@@ -151,4 +162,11 @@ Deno.test('a confirmed open link loses its replacement marker when expiration fa
   assert(result[0].status === 'rejected' && f.creates() === 1, 'no replacement was prepared');
   const old = [...f.sessions.values()][0];
   assert(old.status === 'open' && !old.metadata?.plot_expiry_reason, 'natural expiry can still be counted as abandonment');
+});
+
+Deno.test('an uncertain attempt replayed from another platform reuses its first tag', async () => {
+  const f = fixture(); f.loseResponse(); await f.call('monthly', false, 'web').catch(() => {});
+  const recovered = await f.call('monthly', false, 'ios');
+  assert(recovered.destination === 'checkout' && recovered.session.id === 'cs_1' && f.creates() === 1, 'no duplicate and no idempotency failure');
+  assert([...f.sessions.values()][0].metadata?.plot_platform === 'web', 'original platform tag kept');
 });

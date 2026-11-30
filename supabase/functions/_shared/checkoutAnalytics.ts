@@ -17,6 +17,7 @@ export function checkoutSessionProperties(session: CheckoutSession) {
     checkout_created_at: new Date(session.created * 1000).toISOString(),
     checkout_expires_at: new Date(session.expires_at * 1000).toISOString(),
     livemode: session.livemode,
+    platform: session.metadata?.plot_platform ?? null,
   };
 }
 

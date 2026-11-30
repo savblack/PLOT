@@ -93,7 +93,7 @@ export function usePremiumCheckout(active = true) {
     setBusy(true);
     try {
       const chosen = checkoutPlan(plan);
-      const url = await requestBillingUrl('checkout', trialEligible ? { plan: chosen, expectTrial: true } : { plan: chosen });
+      const url = await requestBillingUrl('checkout', trialEligible ? { plan: chosen, expectTrial: true, platform: Platform.OS } : { plan: chosen, platform: Platform.OS });
       awaitingReturn.current = true;
       await Linking.openURL(url);
       return 'opened';
