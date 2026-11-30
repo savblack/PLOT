@@ -74,6 +74,13 @@ verify_jwt = false
 [functions.kofi-webhook]
 verify_jwt = false
 
+# Alix's social-card upload. She sends MARKETING_UPLOAD_SECRET as a bearer,
+# not a Supabase JWT, so the gateway must let the request through. The
+# function does its own constant-time secret check and will not write until
+# that secret is set. See docs/ops/marketing-card-upload.md.
+[functions.marketing-card-upload]
+verify_jwt = false
+
 # --- Authenticated functions: require a Supabase JWT ------------------------
 # Declared explicitly (verify_jwt = true is the CLI default) so this file is a
 # complete source of truth and no function silently relies on the default.
