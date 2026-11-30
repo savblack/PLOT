@@ -144,7 +144,7 @@ async function resolveUser(customerId: string, sub: Stripe.Subscription) {
   return data?.user_id ?? sub.metadata?.supabase_user_id ?? null;
 }
 
-async function capturePremiumConversion(userId: string, sub: Stripe.Subscription, event: Stripe.Event) {
+async function capturePremiumConversion(userId: string, sub: Stripe.Subscription, event: Stripe.Event, session?: Stripe.Checkout.Session) {
   try {
     const rawPrice = sub.items?.data?.[0]?.price;
     const price = typeof rawPrice === 'string' ? await stripe.prices.retrieve(rawPrice) : rawPrice;
@@ -156,6 +156,7 @@ async function capturePremiumConversion(userId: string, sub: Stripe.Subscription
       price_id: price?.id ?? null,
       amount: typeof price?.unit_amount === 'number' ? price.unit_amount / 100 : null,
       currency: normaliseCurrency(price?.currency),
+      platform: sub.metadata?.plot_platform ?? session?.metadata?.plot_platform ?? null,
     }, new Date(event.created * 1000).toISOString());
   } catch (err) {
     // Analytics must never make Stripe retry a successfully-applied billing
@@ -315,7 +316,7 @@ Deno.serve(async (req) => {
         }
         const sub = await stripe.subscriptions.retrieve(subId, { expand: ['items.data.price'] });
         const result = await syncSubscription({ userId, customerId, sub, event });
-        if ((result as { applied?: boolean } | null)?.applied) await capturePremiumConversion(userId, sub, event);
+        if ((result as { applied?: boolean } | null)?.applied) await capturePremiumConversion(userId, sub, event, session);
         await captureCheckoutOutcome(event);
         return json({ received: true, ...result });
       }

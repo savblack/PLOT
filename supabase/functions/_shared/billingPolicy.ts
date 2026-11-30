@@ -4,6 +4,11 @@ export function checkoutPlan(body: unknown): 'monthly' | 'yearly' | null {
   return plan === 'monthly' || plan === 'yearly' ? plan : null;
 }
 
+export function checkoutPlatform(body: unknown): 'web' | 'ios' | 'android' | null {
+  const platform = (body as { platform?: unknown } | null)?.platform;
+  return platform === 'web' || platform === 'ios' || platform === 'android' ? platform : null;
+}
+
 /**
  * The client's button said "Start free trial". The web app decides that from
  * Plot's own billing record, which can lag or disagree with Stripe, so the
