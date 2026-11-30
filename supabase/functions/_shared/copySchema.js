@@ -344,8 +344,8 @@ export const validateGuide = (raw, nTitles) => {
   };
 };
 
-// Conversation posts are text-only (Threads + X): a single genuine question, no
-// image, no article, no hashtags. The worker returns { question }. We store it
+// Conversation posts use a title card on Threads + X: a single genuine
+// question, no article or hashtags. The worker returns { question }. We store it
 // as x + threads so the publish path is unchanged.
 export const validateConversation = (raw) => {
   const errors = [];

@@ -12,15 +12,16 @@ const row = (overrides) => ({
   status: 'copy_ready',
   copy,
   media: null,
+  scheduled_for: '2026-12-02T00:00:00Z',
   ...overrides,
 });
 
-test('card types need both crops, questions and guides do not', () => {
+test('social posts need both crops; guides do not', () => {
   assert.equal(postNeedsCards(row({})), true);
   assert.equal(postNeedsCards(row({ post_type: 'hidden_gem' })), true);
   assert.equal(postNeedsCards(row({ post_type: 'trailer' })), true);
   assert.equal(postNeedsCards(row({ post_type: 'trending' })), true);
-  assert.equal(postNeedsCards(row({ post_type: 'question' })), false);
+  assert.equal(postNeedsCards(row({ post_type: 'question' })), true);
   assert.equal(postNeedsCards(row({ post_type: 'guide' })), false);
   assert.equal(postHasCards(row({ media: cards })), true);
   assert.equal(postHasCards(row({ media: [] })), false);
@@ -34,10 +35,11 @@ test('a card post with no media is not queued', () => {
   assert.equal(queueBlockReason(row({ media: cards })), null);
 });
 
-test('questions and guides are queued without cards', () => {
-  assert.equal(queueBlockReason(row({ post_type: 'question', media: null })), null);
+test('questions need cards; guides do not', () => {
+  assert.equal(queueBlockReason(row({ post_type: 'question', media: null })), 'missing_cards');
   assert.equal(queueBlockReason(row({ post_type: 'guide', media: null })), null);
-  assert.equal(queueBlockReason(row({ post_type: 'question', media: [] })), null);
+  assert.equal(queueBlockReason(row({ post_type: 'question', media: [] })), 'missing_cards');
+  assert.equal(queueBlockReason(row({ post_type: 'question', media: cards })), null);
 });
 
 test('copy_ready card posts render, and approved card posts render without losing approval', () => {
@@ -58,10 +60,14 @@ test('a card post that already has files is not rendered again', () => {
   assert.equal(renderAction(row({ status: 'copy_ready', media: cards })), 'promote');
 });
 
-test('questions and guides only finish while they are still early, and stay text-only', () => {
-  assert.equal(renderAction(row({ post_type: 'question', status: 'copy_ready' })), 'generate');
-  assert.equal(renderAction(row({ post_type: 'question', status: 'approved' })), 'skip');
-  assert.equal(renderAction(row({ post_type: 'question', status: 'needs_review' })), 'skip');
+test('questions render missing cards, while guides finish without cards', () => {
+  const now = new Date('2026-11-30T00:00:00Z');
+  assert.equal(renderAction(row({ post_type: 'question', status: 'copy_ready' }), now), 'generate');
+  assert.equal(renderAction(row({ post_type: 'question', status: 'approved' }), now), 'generate');
+  assert.equal(renderAction(row({ post_type: 'question', status: 'needs_review' }), now), 'generate');
+  assert.equal(renderAction(row({ post_type: 'question', status: 'needs_review', scheduled_for: '2026-11-28T00:00:00Z', media: [] }), now), 'skip');
+  assert.equal(renderAction(row({ post_type: 'question', status: 'generated', media: cards }), now), 'promote');
+  assert.equal(renderAction(row({ post_type: 'question', status: 'needs_review', media: cards }), now), 'skip');
   assert.equal(renderAction(row({ post_type: 'guide', status: 'copy_ready' })), 'generate');
   assert.equal(renderAction(row({ post_type: 'guide', status: 'approved' })), 'skip');
 });

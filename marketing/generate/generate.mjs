@@ -6,7 +6,7 @@
 //
 // A card post that is already approved but still has no media is rendered in
 // place and stays approved. That is the retry for a week whose render never
-// ran. Questions stay text-only. Guides get no social card.
+// ran. Questions get title cards. Guides get no social card.
 // Social posts are sent to Buffer by schedule.mjs once the cards exist.
 // Approval is the article gate, not the Buffer gate.
 //
@@ -23,20 +23,33 @@ import { POST_TYPES } from '../lib/post-types.mjs';
 import { feedHeroUrl, guideHeroUrl } from '../lib/images.mjs';
 import { postSlug } from '../lib/feed.mjs';
 import { nextStatus, renderAction } from '../lib/pipelineGate.mjs';
+import { fetchTMDB } from '../lib/tmdb.mjs';
+import { resolveQuestionTitle } from '../lib/questionTitle.mjs';
 
 const PLATFORMS = ['x', 'instagram', 'threads'];
 
-const CONVERSATION_PLATFORMS = ['x', 'threads']; // text-only — no Instagram
+const CONVERSATION_PLATFORMS = ['x', 'threads']; // no Instagram
 
-// Text-only conversation post: no card to render, no article. Just the question
-// (already on the row as copy), published to X + Threads.
+// Conversation posts reuse the title-led watch-tonight card on X and Threads.
 const generateConversation = async (supabase, post) => {
   if (!post.copy) throw new Error('Conversation post has no copy yet');
+  const title = await resolveQuestionTitle(post, fetchTMDB);
+  const [card] = await POST_TYPES.watch_tonight.cards({ title });
+  card.data.kicker = 'What do you think?';
+  const [portrait, landscape] = await Promise.all([
+    renderCard('watch-tonight', card.data, { size: 'portrait' }),
+    renderCard('watch-tonight', card.data, { size: 'landscape' }),
+  ]);
+  const base = `${post.id}/card-0`;
+  const media = [{
+    portrait_path: await uploadMedia(`${base}-portrait.jpg`, portrait),
+    landscape_path: await uploadMedia(`${base}-landscape.jpg`, landscape),
+  }];
   const copy = { ...post.copy };
   const status = nextStatus(post);
   const { error } = await supabase
     .from('marketing_posts')
-    .update({ copy, media: [], status, error: null, updated_at: new Date().toISOString() })
+    .update({ copy, media, status, error: null, updated_at: new Date().toISOString() })
     .eq('id', post.id);
   if (error) throw new Error(`Post update failed: ${error.message}`);
 
@@ -47,7 +60,7 @@ const generateConversation = async (supabase, post) => {
   if (pubError) throw new Error(`Publication rows failed: ${pubError.message}`);
 
   await applyAnnounceState(supabase, post);
-  return { ...post, copy, media: [], slug: null };
+  return { ...post, copy, media, slug: null };
 };
 
 // Web-only long-form guide: no social cards, no publication rows. Attach the
@@ -194,7 +207,8 @@ const main = async () => {
     // no media. The second set is the retry: a week can be approved (or left
     // for review) before its cards exist, and those rows are not inside the
     // 8-day window by the time someone notices.
-    const horizon = new Date(Date.now() + 8 * 86400000).toISOString();
+    const now = new Date();
+    const horizon = new Date(now.getTime() + 8 * 86400000).toISOString();
     const { data: upcoming, error } = await supabase
       .from('marketing_posts')
       .select('*')
@@ -213,14 +227,14 @@ const main = async () => {
     const byId = new Map();
     for (const post of [...(upcoming || []), ...(uncarded || [])]) byId.set(post.id, post);
     const pending = [...byId.values()]
-      .filter((post) => renderAction(post) !== 'skip')
+      .filter((post) => renderAction(post, now) !== 'skip')
       .sort((a, b) => String(a.scheduled_for).localeCompare(String(b.scheduled_for)));
 
     let count = 0;
     let reviewCount = 0;
     for (const post of pending) {
       try {
-        const action = renderAction(post);
+        const action = renderAction(post, now);
         if (action === 'promote') {
           await supabase.from('marketing_posts')
             .update({ status: 'needs_review', error: null, updated_at: new Date().toISOString() })

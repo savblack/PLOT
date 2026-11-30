@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { isCliAvailable, runCli } from '../lib/cli-runner.mjs';
 import { saveExitAction } from '../lib/pipelineGate.mjs';
+import { retryCopyWriter } from '../lib/copyWriterRetry.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const MARKETING_ROOT = join(HERE, '..');
@@ -105,6 +106,7 @@ const codexPrompt = [
   'Read ../AGENT.md for the copy contract and validation rules.',
   'Use the existing manifest.json and briefs in this directory.',
   'Write each missing <post_id>.copy.json exactly per its brief.',
+  'Write each post\'s .copy.json as soon as it is ready, one post at a time, rather than all at the end.',
   'If a brief states a date or a hook you cannot verify from a page you loaded, write the true sentence. Do not repeat a false "today".',
   'Do not edit any other files.',
   'Do not run pull, do not run save, and do not dispatch anything.',
@@ -130,13 +132,16 @@ const isolatedCopyWorkspace = (callback) => {
 
   try {
     callback({ jobsRoot, blockedPaths: [...new Set(blockedPaths)] });
-    for (const job of manifestJobs()) {
-      const output = `${job.post_id}.copy.json`;
-      const source = join(jobsRoot, output);
-      if (existsSync(source)) copyFileSync(source, join(COPY_JOBS_ROOT, output));
-    }
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    try {
+      for (const job of manifestJobs()) {
+        const output = `${job.post_id}.copy.json`;
+        const source = join(jobsRoot, output);
+        if (existsSync(source)) copyFileSync(source, join(COPY_JOBS_ROOT, output));
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   }
 };
 
@@ -167,6 +172,7 @@ const bufferPushEnabled = () => {
 
 const runWeekly = (args) => {
   let copyRejections = false;
+  let writerFailure = null;
   requireEnv([
     ['SUPABASE_URL', 'VITE_SUPABASE_URL'],
     ['SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_SERVICE_KEY'],
@@ -194,17 +200,27 @@ const runWeekly = (args) => {
 
   if (jobs.length) {
     if (copyCommand) runCustomCopyWriter(copyCommand);
-    else if (copyRunner === 'grok') runGrokCopyWriter();
-    else if (copyRunner === 'codex') runCodexCopyWriter(false);
-    else if (copyRunner === 'claude') runClaudeCopyWriter();
-    else {
+    const writers = {
+      grok: runGrokCopyWriter,
+      codex: () => runCodexCopyWriter(false),
+      claude: runClaudeCopyWriter,
+    };
+    if (!writers[copyRunner]) {
       throw new Error(
         `Copy briefs are ready in marketing/copy/jobs/, but no runner is configured. ` +
         `Use --copy-runner=grok, --copy-runner=codex, or --copy-runner=claude.`,
       );
     }
+    const result = retryCopyWriter({
+      runWriter: writers[copyRunner],
+      missingCopy: () => jobs.filter((job) => !existsSync(join(COPY_JOBS_ROOT, `${job.post_id}.copy.json`))),
+    });
+    writerFailure = result;
 
-    const saveStatus = runResult('Validate and save copy', process.execPath, ['marketing/copy/save.mjs']);
+    const hasCopy = jobs.some((job) => existsSync(join(COPY_JOBS_ROOT, `${job.post_id}.copy.json`)));
+    const saveStatus = hasCopy
+      ? runResult('Validate and save copy', process.execPath, ['marketing/copy/save.mjs'])
+      : 0;
     const saveAction = saveExitAction(saveStatus);
     if (saveAction === 'abort') {
       throw new Error(`Validate and save copy failed with exit code ${saveStatus}`);
@@ -227,6 +243,9 @@ const runWeekly = (args) => {
   if (bufferPushEnabled()) runSchedule(args);
   else console.log('\nBUFFER_PUSH_ENABLED=0: skipping the Buffer push. Posts stay queued for the daily top-up.');
 
+  if (writerFailure?.failed) {
+    throw new Error(`Copy writer failed after ${writerFailure.attempts} attempts; ${writerFailure.missingCount} post(s) still have no copy and stay planned until the next run.${copyRejections ? ' Copy validation also rejected one or more posts.' : ''}`);
+  }
   if (copyRejections) {
     throw new Error(
       'Copy validation rejected one or more posts. Cards were rendered and Buffer scheduling ran for the posts that saved. Rejected posts stay planned until the next run.',

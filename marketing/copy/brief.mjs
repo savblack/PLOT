@@ -30,14 +30,13 @@ const sourceList = (research) => {
   return urls.map(s => `- ${s.title}: ${s.url}`).join('\n');
 };
 
-// Question posts get their own short brief: one tight question, no card, no
-// article. Text-only for Threads + X.
+// Question posts get their own short brief: one tight question and a title card, no
+// article. Published on Threads + X.
 //
 // The planner anchors every question to a real title (payload.title +
 // tmdb_refs), so the brief names it and points the worker at the web for that
-// title's recent news. Rows planned before questions went topical carry
-// `{topic: {mode: 'generic'}}` and no title — they still get a valid brief via
-// the generic fallback below, so a part-planned week doesn't break.
+// title's recent news. Legacy generic rows without title artwork remain
+// unrendered until they can be given a real title and image.
 const QUESTION_HOOKS = {
   out_today: (_when, dateKind) => {
     if (dateKind === 'theatrical') {
@@ -100,7 +99,7 @@ It must be evergreen: NEVER tied to a specific film/show, a new release, or
 whatever is trending right now. No title names at all.`;
   }
 
-  return `# Copy job: question (text-only, Threads + X)
+  return `# Copy job: question (Threads + X)
 
 Post id: \`${post.id}\`
 Write your answer to: \`marketing/copy/jobs/${post.id}.copy.json\`
