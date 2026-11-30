@@ -4,7 +4,8 @@ import { titlePage } from './title.js';
 import { renderTitlePage } from './titleRenderer.generated.js';
 
 // TMDB returned this ID and title through Plot's Worker on 2026-10-13.
-const tmdbTitle = { id: 969681, title: 'Spider-Man: Brand New Day', release_date: '2026-07-29' };
+const tmdbTitle = { id: 969681, title: 'Spider-Man: Brand New Day', release_date: '2026-07-29',
+  'watch/providers': { results: { AU: { flatrate: [{ provider_id: 8, provider_name: 'Netflix', logo_path: null }] } } } };
 // Plot's Worker returned this ID and title on 2026-10-13.
 const sitemapTitle = { id: 1204680, title: 'Coyote vs. Acme' };
 
@@ -13,7 +14,10 @@ const videoFixture = {
   title: 'Werwulf',
   release_date: '2027-01-01',
   overview: 'A story in the dark.',
-  'watch/providers': { results: { US: { flatrate: [{ provider_id: 1, provider_name: 'Example', logo_path: null }] } } },
+  'watch/providers': { results: {
+    US: { flatrate: [{ provider_id: 1, provider_name: 'Example', logo_path: null }] },
+    AU: { flatrate: [{ provider_id: 8, provider_name: 'Netflix', logo_path: null }] },
+  } },
 };
 
 test('an official YouTube trailer renders a lite player and VideoObject', async () => {
@@ -71,7 +75,10 @@ test('a TV page also omits TMDB review structured data', async () => {
     overview: 'A story in the dark.',
     vote_average: 7.2,
     vote_count: 690,
-    'watch/providers': { results: { US: { flatrate: [{ provider_id: 1, provider_name: 'Example', logo_path: null }] } } },
+    'watch/providers': { results: {
+      US: { flatrate: [{ provider_id: 1, provider_name: 'Example', logo_path: null }] },
+      AU: { flatrate: [{ provider_id: 8, provider_name: 'Netflix', logo_path: null }] },
+    } },
   };
   const html = await renderTitlePage(data, 'tv', 90228, 'dune-prophecy-90228', 'US', '').text();
   assert.match(html, /<span class="k">TMDB rating<\/span><span class="v">7\.2 \/ 10<\/span>/);
@@ -81,6 +88,42 @@ test('a TV page also omits TMDB review structured data', async () => {
   assert.equal(jsonLd.aggregateRating, undefined);
   assert.equal(jsonLd.review, undefined);
   assert.doesNotMatch(html, /aggregateRating|AggregateRating|ratingValue|ratingCount/);
+});
+
+
+function providers(au) {
+  return { 'watch/providers': { results: { AU: au, US: { flatrate: [{ provider_id: 1, provider_name: 'Example', logo_path: null }] } } } };
+}
+
+test('an AU streaming title stays indexable even without the allowlist', async () => {
+  const response = renderTitlePage({ ...videoFixture, ...providers({ flatrate: [{ provider_id: 8, provider_name: 'Netflix', logo_path: null }] }) }, 'movie', 1421903, 'werwulf-1421903', 'US', '', false);
+  const html = await response.text();
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('x-robots-tag'), null);
+  assert.doesNotMatch(html, /<meta name="robots" content="noindex">/);
+});
+
+test('a title with only AU rent or buy is noindexed unless it is on the allowlist', async () => {
+  const data = { ...videoFixture, ...providers({ rent: [{ provider_id: 2, provider_name: 'Apple TV Store', logo_path: null }], buy: [{ provider_id: 3, provider_name: 'Amazon Video', logo_path: null }] }) };
+  const blocked = renderTitlePage(data, 'movie', 1421903, 'werwulf-1421903', 'US', '', false);
+  const blockedHtml = await blocked.text();
+  assert.equal(blocked.status, 200);
+  assert.equal(blocked.headers.get('x-robots-tag'), 'noindex');
+  assert.match(blockedHtml, /<meta name="robots" content="noindex">/);
+
+  const kept = renderTitlePage(data, 'movie', 1421903, 'werwulf-1421903', 'US', '', true);
+  const keptHtml = await kept.text();
+  assert.equal(kept.status, 200);
+  assert.equal(kept.headers.get('x-robots-tag'), null);
+  assert.doesNotMatch(keptHtml, /<meta name="robots" content="noindex">/);
+});
+
+test('a title with no AU providers is noindexed unless it is on the allowlist', async () => {
+  const data = { id: 1421903, title: 'Werwulf', release_date: '2027-01-01', overview: 'A story in the dark.' };
+  const response = renderTitlePage(data, 'movie', 1421903, 'werwulf-1421903', 'US', '', false);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('x-robots-tag'), 'noindex');
+  assert.match(await response.text(), /<meta name="robots" content="noindex">/);
 });
 
 test('a first title visit renders from direct TMDB without Supabase', async () => {
