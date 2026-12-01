@@ -148,6 +148,12 @@ export function parseSearchQuery(raw = '') {
  * "The Up Series" for "7 up" — when TMDB's own relevance and popularity are
  * the better signal for a weak textual match.
  *
+ * Articles and "and" are not allowed to sink a match: "fast and furious"
+ * answers "The Fast and the Furious" (90, just under a literal exact match)
+ * and leads "The Fast and the Furious: Tokyo Drift" (65, just under a literal
+ * prefix, so it does not count as a strong match on its own). People drop or
+ * add these words freely; TMDB titles keep them.
+ *
  * @param {string} candidate Normalized candidate title.
  * @param {string} query Normalized query title.
  * @returns {number} 0–100.
@@ -155,11 +161,41 @@ export function parseSearchQuery(raw = '') {
 export function titleMatchScore(candidate, query) {
   if (!candidate || !query) return 0;
   if (candidate === query) return 100;
+  const loose = looseTitleScore(candidate, query);
+  if (loose === LOOSE_EXACT_SCORE) return loose;
   if (candidate.startsWith(`${query} `)) return 70;
+  if (loose) return loose;
   if (candidate.includes(` ${query} `) || candidate.endsWith(` ${query}`)) return 45;
   if (candidate.includes(query)) return 25;
   return 0;
 }
+
+/** Words whose presence or absence does not change which title was meant. */
+const FILLER_WORDS = new Set(['the', 'a', 'an', 'and']);
+const LOOSE_EXACT_SCORE = 90;
+const LOOSE_PREFIX_SCORE = 65;
+
+const withoutFillerWords = (normalized) =>
+  normalized.split(' ').filter(word => !FILLER_WORDS.has(word)).join(' ');
+
+/**
+ * Exact or starts-with, once filler words are dropped from both sides. Zero
+ * when the query is nothing but filler ("the") or nothing changed, since the
+ * literal ladder already covers that case.
+ *
+ * @param {string} candidate Normalized.
+ * @param {string} query Normalized.
+ * @returns {number}
+ */
+const looseTitleScore = (candidate, query) => {
+  const looseQuery = withoutFillerWords(query);
+  const looseCandidate = withoutFillerWords(candidate);
+  if (!looseQuery || !looseCandidate) return 0;
+  if (looseQuery === query && looseCandidate === candidate) return 0;
+  if (looseCandidate === looseQuery) return LOOSE_EXACT_SCORE;
+  if (looseCandidate.startsWith(`${looseQuery} `)) return LOOSE_PREFIX_SCORE;
+  return 0;
+};
 
 /** The score at which we consider the query genuinely answered (exact or prefix). */
 const STRONG_MATCH_SCORE = 70;
@@ -189,17 +225,51 @@ const queryVariants = (intent) => {
   return [...new Set(variants.filter(Boolean))];
 };
 
+/** Below this TMDB popularity, a title with few votes is not new and hyped either. */
+const OBSCURE_POPULARITY = 5;
+const OBSCURE_PENALTY = 40;
+// Kept under the 30-point gap between an exact title and a prefix, so fame
+// alone never lifts "Dune: Part Two" over a new "Dune" with no votes yet.
+const MAX_STANDING_BONUS = 24;
+
+/**
+ * How well known a title is, as a score adjustment. Without it, any title
+ * named exactly what was typed beat the one people mean: "fast and furious"
+ * led with three silent films of that name (2 to 11 votes each) and pushed
+ * the 2001 film (11,000+ votes) off the list.
+ *
+ * Votes earn up to +24 on a log scale (10,000 votes ≈ +24, 100 ≈ +12), so
+ * fame separates titles whose text match is close but cannot lift an
+ * unrelated title over a real match. A title almost nobody has rated
+ * (under MIN_RATED_VOTES) and nobody is looking at (low popularity) loses 40,
+ * enough to drop an obscure exact match below a famous near-exact one. An
+ * unreleased title with no votes yet is usually popular, so it is spared.
+ * No vote count at all (not a TMDB search row) is neutral.
+ *
+ * @param {Record<string, any>} result
+ * @returns {number}
+ */
+const standingScore = (result) => {
+  const votes = Number(result?.vote_count);
+  if (!Number.isFinite(votes) || votes < 0) return 0;
+  const bonus = Math.min(MAX_STANDING_BONUS, 6 * Math.log10(votes + 1));
+  const popularity = Number(result?.popularity) || 0;
+  const obscure = votes < MIN_RATED_VOTES && popularity < OBSCURE_POPULARITY;
+  return bonus - (obscure ? OBSCURE_PENALTY : 0);
+};
+
 /**
  * Score one result against the parsed intent. Title match dominates; media type
  * and year adjust within it, so a title the user clearly typed still wins even
- * when it contradicts the type they asked for.
+ * when it contradicts the type they asked for. How well known the title is
+ * (standingScore) breaks near-ties and sinks obscure exact matches.
  *
  * @param {Record<string, any>} result
  * @param {{ title?: string, rawQuery?: string, mediaType?: 'movie'|'tv'|null, year?: number|null }} intent
  * @returns {number}
  */
 export function scoreSearchResult(result, intent = {}) {
-  let score = bestTitleScore(result, queryVariants(intent));
+  let score = bestTitleScore(result, queryVariants(intent)) + standingScore(result);
 
   if (intent.mediaType && result?.media_type) {
     score += result.media_type === intent.mediaType ? 30 : -15;

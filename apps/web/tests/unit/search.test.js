@@ -78,6 +78,14 @@ test('mergeSearchResults orders franchise, titles, people, friends and caps each
   assert.ok(!items.some(i => i.data.id === 'u2'));
 });
 
+test('mergeSearchResults keeps a franchise whose name differs from the search only by articles', () => {
+  const items = mergeSearchResults({
+    collections: [{ id: 1, name: 'The Fast and the Furious Collection' }],
+    titles: [{ id: 10, media_type: 'movie', title: 'The Fast and the Furious' }],
+  }, { term: 'fast and furious' });
+  assert.deepEqual(items.map(i => i.kind), ['collection', 'title']);
+});
+
 test('mergeSearchResults drops a franchise whose name does not contain the search', () => {
   const items = mergeSearchResults({
     collections: [{ id: 1, name: 'Dune Collection' }, { id: 2, name: 'The Princess Diaries Collection' }],

@@ -201,6 +201,39 @@ test('rankSearchResults matches on the original title too', () => {
   assert.deepEqual(ranked.map(r => r.id), [2, 1]);
 });
 
+test('rankSearchResults ignores articles and "and" when matching a title', () => {
+  // "The Fast and the Furious" does not contain "fast and furious" literally.
+  const ranked = rankSearchResults([
+    { id: 1, media_type: 'movie', title: 'Furious Kittens' },
+    { id: 2, media_type: 'movie', title: 'The Fast and the Furious: Tokyo Drift' },
+    { id: 3, media_type: 'movie', title: 'The Fast and the Furious' },
+  ], { title: 'fast and furious', rawQuery: 'fast and furious' });
+
+  assert.deepEqual(ranked.map(r => r.id), [3, 2, 1]);
+});
+
+test('rankSearchResults puts the well-known film above obscure titles named exactly what was typed', () => {
+  // Vote counts and popularity as TMDB returned them for "fast and furious".
+  const ranked = rankSearchResults([
+    { id: 1, media_type: 'movie', title: 'Fast and Furious', release_date: '1939-10-27', vote_count: 11, popularity: 0.8 },
+    { id: 2, media_type: 'movie', title: 'Fast and Furious', release_date: '1927-01-01', vote_count: 2, popularity: 0.7 },
+    { id: 3, media_type: 'movie', title: 'The Fast and the Furious: Tokyo Drift', release_date: '2006-06-03', vote_count: 8064, popularity: 2.9 },
+    { id: 4, media_type: 'movie', title: 'The Fast and the Furious', release_date: '2001-06-18', vote_count: 11378, popularity: 1.7 },
+    { id: 5, media_type: 'movie', title: 'Fast and Furious, la saga no limit', release_date: '2017-01-01', vote_count: 30, popularity: 0.3 },
+  ], { title: 'fast and furious', rawQuery: 'fast and furious' });
+
+  assert.deepEqual(ranked.map(r => r.id), [4, 3, 1, 2, 5]);
+});
+
+test('rankSearchResults keeps an unreleased exact title (no votes yet, but popular) on top', () => {
+  const ranked = rankSearchResults([
+    { id: 1, media_type: 'movie', title: 'Dune: Part Two', vote_count: 7000, popularity: 60 },
+    { id: 2, media_type: 'movie', title: 'Dune', vote_count: 0, popularity: 45 },
+  ], { title: 'dune', rawQuery: 'dune' });
+
+  assert.equal(ranked[0].id, 2);
+});
+
 test('rankSearchResults returns a new array and tolerates junk input', () => {
   const input = [{ id: 1, media_type: 'movie', title: 'A' }];
   assert.notEqual(rankSearchResults(input, { title: 'a' }), input);
@@ -216,6 +249,11 @@ test('hasStrongTitleMatch only counts an exact or starts-with match', () => {
   // Contains the words, but does not lead with them.
   assert.equal(hasStrongTitleMatch([{ name: 'Quiet in the Office' }], 'the office'), false);
   assert.equal(hasStrongTitleMatch([{ name: 'Glass House' }], 'the truman'), false);
+  // Same title once articles and "and" are set aside; a loose prefix is not enough.
+  assert.equal(hasStrongTitleMatch([{ title: 'The Fast and the Furious' }], 'fast and furious'), true);
+  assert.equal(hasStrongTitleMatch([{ title: 'The Fast and the Furious: Tokyo Drift' }], 'fast and furious'), false);
+  // A query that is only filler words matches nothing loosely.
+  assert.equal(hasStrongTitleMatch([{ name: 'And' }], 'the'), false);
   assert.equal(hasStrongTitleMatch([], 'the office'), false);
   assert.equal(hasStrongTitleMatch([{ name: 'The Office' }], ''), false);
 });
