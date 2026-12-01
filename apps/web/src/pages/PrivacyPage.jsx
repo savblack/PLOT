@@ -10,7 +10,7 @@ export default function PrivacyPage() {
         <p className="legal-label">Legal</p>
         <h1>Privacy Policy</h1>
         <p className="legal-owner">Operated by Savannah Black</p>
-        <p className="legal-meta">Last updated: October 2026</p>
+        <p className="legal-meta">Last updated: December 2026</p>
 
         <h2>1. Agreement to This Policy</h2>
         <p><strong>By creating an account or using Plot in any way, you acknowledge that you have read, understood, and agree to this Privacy Policy in full. If you do not agree, you must not use the Service.</strong></p>
@@ -51,7 +51,6 @@ export default function PrivacyPage() {
           <li><strong>PostHog</strong>: product analytics used to understand how the Service is used.</li>
           <li><strong>Notion</strong>: in-app feedback and reports are filed in private databases for support and moderation.</li>
           <li><strong>Resend</strong>: feedback email delivery and transactional notification support where applicable.</li>
-          <li><strong>Google Fonts</strong>: typography loaded from Google's servers, which may log your IP address per Google's privacy policy.</li>
         </ul>
         <p><strong>Affiliate links.</strong> Some links to streaming services and retailers include an affiliate identifier that tells the destination the visit came from Plot. It contains no personal information about you, and we do not share your account data with these third parties. Plot may earn a commission on qualifying purchases made through these links, at no additional cost to you.</p>
         <p>We are not liable for the acts or omissions of these third-party providers, including any data breaches, service outages, or loss of data that occurs on their infrastructure. Your use of the Service constitutes your acceptance of their respective policies.</p>
