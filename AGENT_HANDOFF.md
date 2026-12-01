@@ -1,6 +1,6 @@
 # search-ranking
 
-Status: paused (fix done and checked, waiting on Savannah to approve a pull request)
+Status: paused (pull request open, waiting on Savannah to review and merge)
 Owner: Claude Code session, for Savannah
 Branch: agent/2026-12-01-search-ranking
 Worktree: ~/Developer/PLOT-worktrees/2026-12-01-search-ranking
@@ -41,9 +41,9 @@ so web and mobile both get it.
 ## Approvals
 
 - Given: Savannah approved making the fix (2026-12-01).
-- Still needed: her go-ahead to open the pull request.
+- Given: Savannah asked to open the pull request (2026-12-01). Still needed: her merge.
 
 ## Next
 
-Open a pull request from this branch once Savannah says so. Delete this file
+Pull request open. After review, Delete this file
 in the last commit before merge.
