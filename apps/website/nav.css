@@ -16,7 +16,7 @@ nav {
   left: 0;
   right: 0;
   z-index: 100;
-  padding: 0 2rem;
+  padding: 0 32px;
   height: 64px;
   display: flex;
   align-items: center;
@@ -35,7 +35,7 @@ nav.scrolled {
   display: flex;
   align-items: center;
   font-family: var(--display);
-  font-size: 1.65rem;
+  font-size: 26.4px;
   font-weight: 700;
   letter-spacing: -0.1em;
   color: var(--text);
@@ -46,26 +46,32 @@ nav.scrolled {
 .nav-links {
   display: flex;
   align-items: center;
-  gap: 2rem;
+  gap: 32px;
   list-style: none;
 }
 /* Flex keeps the padded anchors vertically centered (baseline alignment
    inside the list item pushes them above the nav midline otherwise) */
 .nav-links li { display: flex; }
 /* Small tracked capitals, the same on every page, the What's On feed and the
-   title pages (their edge functions carry a copy of these values). */
+   title pages (their edge functions carry a copy of these values).
+   Sizes in this file are pixels, not rem: the static pages set the root to
+   14px (theme.css) and the server-rendered ones leave it at 16px, so rem drew
+   this bar about an eighth smaller on the static pages (Dec 2026 critique).
+   The pixel values are the 16px-root ones the edge functions render. */
 .nav-links a {
   display: inline-block;
-  padding: 0.75rem 0.25rem;
+  padding: 12px 4px;
   text-decoration: none;
   color: var(--text-secondary);
-  font-size: 0.8rem;
+  font-size: 12.8px;
   font-weight: 500;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   transition: color 0.2s, background 0.2s;
 }
 .nav-links a:hover { color: var(--text); }
+/* The page you're on reads in ink, like the What's On feed's current link. */
+.nav-links a[aria-current="page"] { color: var(--text); }
 /* Taste match, About and Support: in the phone menu only. Desktop keeps the
    short bar; the footer links them on every page. */
 .nav-links .nav-more { display: none; }
@@ -78,7 +84,7 @@ nav.scrolled {
   /* 34px tall, so it nests in the 52px pill with an even 9px on the top,
      bottom and right. The right side gives back the 0.12em of tracking after
      the last letter, so the label sits optically centred. */
-  padding: calc(17px - 0.5em) calc(1.1rem - 0.12em) calc(17px - 0.5em) 1.1rem !important;
+  padding: calc(17px - 0.5em) calc(17.6px - 0.12em) calc(17px - 0.5em) 17.6px !important;
   border-radius: var(--r-pill);
   line-height: 1;
 }
@@ -128,15 +134,15 @@ nav.scrolled {
     background: var(--glass-menu, rgba(248, 242, 234, 0.94));
     backdrop-filter: blur(30px);
     -webkit-backdrop-filter: blur(30px);
-    padding: 1.25rem 2rem;
-    gap: 0.35rem;
+    padding: 20px 32px;
+    gap: 5.6px;
     align-items: stretch;
   }
   .nav-links.open li { display: block; }
   .nav-links.open .nav-more { display: block; }
-  .nav-links.open a { display: block; padding: 0.85rem 0; text-align: center; }
+  .nav-links.open a { display: block; padding: 13.6px 0; text-align: center; }
   /* A compact pill sized to its label, not a full-width bar. */
-  .nav-links.open .nav-cta { display: block; width: max-content; margin: 0.5rem auto 0; padding: 0.85rem 1.8rem !important; }
+  .nav-links.open .nav-cta { display: block; width: max-content; margin: 8px auto 0; padding: 13.6px 28.8px !important; }
   .nav-hamburger { display: flex; }
   nav.nav-open {
     background: var(--glass-menu, rgba(248, 242, 234, 0.94));
@@ -175,7 +181,7 @@ nav.scrolled {
 #navbar.scrolled { background: var(--glass-solid, rgba(255, 250, 243, 0.97)); }
 /* In-page links (#faq and the like) land below the pill, not under it. */
 html { scroll-padding-top: 88px; }
-#navbar .nav-links { gap: 1.25rem; }
+#navbar .nav-links { gap: 20px; }
 #navbar .nav-links a,
 #navbar .nav-logo { white-space: nowrap; }
 
