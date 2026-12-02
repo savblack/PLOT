@@ -20,6 +20,7 @@ import CalendarEventRows from './CalendarEventRows.jsx';
 import CalendarReleaseRail from './CalendarReleaseRail.jsx';
 import UpcomingSuggestionsSheet from './UpcomingSuggestionsSheet.jsx';
 import EmptyState from './EmptyState.jsx';
+import ErrorBoundary from './ErrorBoundary.jsx';
 import Segmented from './Segmented.jsx';
 
 function monthOf(date) {
@@ -192,6 +193,7 @@ export default function CalendarView() {
             suggest={suggestCard}
           />
 
+          <ErrorBoundary>
           {view === 'mine' ? (
             <CalendarStream
               key="mine"
@@ -228,6 +230,7 @@ export default function CalendarView() {
               )}
             />
           )}
+          </ErrorBoundary>
         </div>
       </div>
       <UpcomingSuggestionsSheet

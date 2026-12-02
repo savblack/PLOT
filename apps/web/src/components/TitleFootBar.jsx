@@ -405,7 +405,7 @@ export default function TitleFootBar({
                   aria-busy={saving}
                   onClick={bar.save}
                 >
-                  {saving ? COMMON.saving : COMMON.save}
+                  <span translate="no">{saving ? COMMON.saving : COMMON.save}</span>
                 </button>
               </span>
             </div>
