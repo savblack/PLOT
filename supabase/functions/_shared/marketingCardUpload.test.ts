@@ -4,6 +4,7 @@ import {
   handleMarketingCardUpload,
   hasUploadSecretBearer,
   publicUrl,
+  requestedOwner,
   sanitizeFilename,
   storagePath,
 } from './marketingCardUpload.ts';
@@ -20,14 +21,17 @@ const post = (init?: {
   type?: string;
   body?: Uint8Array<ArrayBuffer>;
   url?: string;
+  owner?: string;
 }) => {
   const headers: Record<string, string> = {};
   if (init?.auth !== null) headers.Authorization = init?.auth ?? `Bearer ${SECRET}`;
   if (init?.type !== null) headers['Content-Type'] = init?.type ?? 'image/jpeg';
   if (init?.name) headers['x-filename'] = init.name;
-  const url = init?.url ?? (init?.name && !init.url
-    ? `https://example.test/marketing-card-upload?name=${encodeURIComponent(init.name)}`
-    : 'https://example.test/marketing-card-upload?name=frostbite-landscape.jpg');
+  const params = new URLSearchParams();
+  if (init?.name && !init.url) params.set('name', init.name);
+  if (!init?.name && !init?.url) params.set('name', 'frostbite-landscape.jpg');
+  if (init?.owner !== undefined) params.set('owner', init.owner);
+  const url = init?.url ?? `https://example.test/marketing-card-upload?${params.toString()}`;
   return new Request(url, { method: 'POST', headers, body: new Blob([init?.body ?? jpeg]) });
 };
 
@@ -54,8 +58,22 @@ Deno.test('sanitizeFilename accepts a matching raster name and rejects escapes',
   assertEquals(sanitizeFilename('has space.jpg', 'image/jpeg'), null);
 });
 
-Deno.test('storagePath is always under alix/<Sydney date>/', () => {
+Deno.test('storagePath is always under <owner>/<Sydney date>/', () => {
   assertEquals(storagePath('frostbite-landscape.jpg', NOW), 'alix/2026-11-30/frostbite-landscape.jpg');
+  assertEquals(storagePath('frostbite-landscape.jpg', NOW, 'kaia'), 'kaia/2026-11-30/frostbite-landscape.jpg');
+});
+
+Deno.test('requestedOwner allowlists alix and kaia, and defaults to alix', () => {
+  const req = (url: string) => new Request(url);
+  assertEquals(requestedOwner(req('https://example.test/marketing-card-upload')), 'alix');
+  assertEquals(requestedOwner(req('https://example.test/marketing-card-upload?name=x.jpg')), 'alix');
+  assertEquals(requestedOwner(req('https://example.test/marketing-card-upload?owner=')), 'alix');
+  assertEquals(requestedOwner(req('https://example.test/marketing-card-upload?owner=kaia')), 'kaia');
+  assertEquals(requestedOwner(req('https://example.test/marketing-card-upload?owner=Kaia')), 'kaia');
+  assertEquals(requestedOwner(req('https://example.test/marketing-card-upload?owner=alix')), 'alix');
+  assertEquals(requestedOwner(req('https://example.test/marketing-card-upload?owner=jacob')), null);
+  assertEquals(requestedOwner(req('https://example.test/marketing-card-upload?owner=alix/../kaia')), null);
+  assertEquals(requestedOwner(req('https://example.test/marketing-card-upload?owner=..')), null);
 });
 
 Deno.test('hasUploadSecretBearer accepts only the exact secret', () => {
@@ -97,7 +115,7 @@ Deno.test('refuses unsupported types, bad names, empty and oversized bodies', as
   assertEquals(big.status, 413);
 });
 
-Deno.test('uploads under alix/<date>/ and returns the public URL', async () => {
+Deno.test('uploads under alix/<date>/ by default and returns the public URL', async () => {
   const calls: { path: string; type: string; bytes: number }[] = [];
   const res = await handle(post({ name: 'frostbite-landscape.jpg' }), (path, body, type) => {
     calls.push({ path, type, bytes: body.byteLength });
@@ -111,6 +129,28 @@ Deno.test('uploads under alix/<date>/ and returns the public URL', async () => {
     publicUrl(URL, 'alix/2026-11-30/frostbite-landscape.jpg'),
   );
   assertEquals(calls, [{ path: 'alix/2026-11-30/frostbite-landscape.jpg', type: 'image/jpeg', bytes: jpeg.byteLength }]);
+});
+
+Deno.test('uploads under kaia/<date>/ when ?owner=kaia', async () => {
+  const calls: { path: string; type: string; bytes: number }[] = [];
+  const res = await handle(post({ name: 'frostbite-landscape.jpg', owner: 'kaia' }), (path, body, type) => {
+    calls.push({ path, type, bytes: body.byteLength });
+    return Promise.resolve();
+  });
+  assertEquals(res.status, 200);
+  const body = await res.json();
+  assertEquals(body.path, 'kaia/2026-11-30/frostbite-landscape.jpg');
+  assertEquals(
+    body.url,
+    publicUrl(URL, 'kaia/2026-11-30/frostbite-landscape.jpg'),
+  );
+  assertEquals(calls, [{ path: 'kaia/2026-11-30/frostbite-landscape.jpg', type: 'image/jpeg', bytes: jpeg.byteLength }]);
+});
+
+Deno.test('refuses an owner outside the alix|kaia allowlist', async () => {
+  const res = await handle(post({ name: 'frostbite-landscape.jpg', owner: 'jacob' }));
+  assertEquals(res.status, 400);
+  assertEquals((await res.json()).error, 'Invalid owner');
 });
 
 Deno.test('reads the filename from the x-filename header when the query is absent', async () => {

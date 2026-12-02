@@ -1,14 +1,15 @@
 /**
  * marketing-card-upload
  *
- * Lets Alix (CMO agent) put social-card images in the public `marketing`
+ * Lets Alix and Kaia put social-card images in the public `marketing`
  * storage bucket without holding the service-role key. Buffer's API only
  * accepts a public image URL, and the bucket has no insert policy for
  * anon or authenticated roles, so this function is the write path.
  *
  * Auth is MARKETING_UPLOAD_SECRET, compared in constant time. The service-role
  * key stays inside the function and is used only to write under
- * alix/<YYYY-MM-DD>/<filename>. Raster images only (jpeg, png, webp), 5 MB max.
+ * <owner>/<YYYY-MM-DD>/<filename>, where owner is alix or kaia (default alix,
+ * chosen with ?owner=). Raster images only (jpeg, png, webp), 5 MB max.
  *
  * Deploy with verify_jwt = false (see supabase/config.toml) — Alix sends the
  * dedicated secret, not a Supabase JWT, so the gateway would otherwise 401

@@ -1,16 +1,19 @@
 // Validation and request handling for marketing-card-upload.
 //
-// Alix (CMO agent) needs a way to host social-card JPEGs so Buffer can fetch
+// Alix and Kaia need a way to host social-card JPEGs so Buffer can fetch
 // them. The marketing bucket is publicly readable but has no insert policy, so
 // only a service-role client can write. This module is the gate in front of
 // that write: a dedicated upload secret (not the service-role key), a path
-// locked under alix/<YYYY-MM-DD>/, and raster MIME / size / filename checks.
-// The function holds the service-role key; callers never see it.
+// locked under <owner>/<YYYY-MM-DD>/ where owner is alix or kaia (default
+// alix), and raster MIME / size / filename checks. The function holds the
+// service-role key; callers never see it.
 import { constantTimeEqual } from './serviceBearer.ts';
 
 export const BUCKET = 'marketing';
 export const MAX_BYTES = 5 * 1024 * 1024;
 export const DATE_TZ = 'Australia/Sydney';
+export const DEFAULT_OWNER = 'alix';
+export const ALLOWED_OWNERS = new Set(['alix', 'kaia']);
 
 const EXTENSIONS: Record<string, string[]> = {
   'image/jpeg': ['.jpg', '.jpeg'],
@@ -54,6 +57,18 @@ export function requestedName(req: Request): string {
 }
 
 /**
+ * Folder owner from ?owner=. Allowlist is alix|kaia, default alix when the
+ * param is omitted or blank. Anything else (including path-like values) is
+ * rejected so a caller cannot choose a different prefix.
+ */
+export function requestedOwner(req: Request): string | null {
+  const raw = (new URL(req.url).searchParams.get('owner') ?? '').trim().toLowerCase();
+  if (!raw) return DEFAULT_OWNER;
+  if (!ALLOWED_OWNERS.has(raw)) return null;
+  return raw;
+}
+
+/**
  * A single path segment: letters, numbers, dot, underscore, hyphen; an
  * extension that matches contentType; no slashes or `..`.
  */
@@ -71,8 +86,9 @@ export function sanitizeFilename(name: string, contentType: string): string | nu
   return base;
 }
 
-export function storagePath(filename: string, now: Date = new Date()): string {
-  return `alix/${dateStamp(now)}/${filename}`;
+export function storagePath(filename: string, now: Date = new Date(), owner: string = DEFAULT_OWNER): string {
+  if (!ALLOWED_OWNERS.has(owner)) throw new Error('Invalid owner');
+  return `${owner}/${dateStamp(now)}/${filename}`;
 }
 
 export function publicUrl(supabaseUrl: string, path: string): string {
@@ -100,13 +116,16 @@ export async function handleMarketingCardUpload(req: Request, deps: {
   const filename = sanitizeFilename(requestedName(req), contentType);
   if (!filename) return json({ error: 'Invalid filename' }, 400);
 
+  const owner = requestedOwner(req);
+  if (!owner) return json({ error: 'Invalid owner' }, 400);
+
   const body = new Uint8Array(await req.arrayBuffer());
   if (body.byteLength === 0) return json({ error: 'Empty body' }, 400);
   if (body.byteLength > MAX_BYTES) return json({ error: 'File too large' }, 413);
 
   if (!deps.supabaseUrl) return json({ error: 'Not configured' }, 500);
 
-  const path = storagePath(filename, deps.now);
+  const path = storagePath(filename, deps.now, owner);
   try {
     await deps.upload(path, body, contentType);
   } catch {
