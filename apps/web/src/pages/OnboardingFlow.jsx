@@ -309,6 +309,20 @@ export default function OnboardingFlow() {
     return path;
   };
 
+  // ── Skip click tracking (reliability gate) ──
+  // response_ms = time from click until handler returns.
+  // repeat = true if the same Skip was clicked within 3 s on the same step (rage-click).
+  const skipClickRef = useRef({ step: '', time: 0 });
+  const trackSkip = async (handler) => {
+    const now = performance.now();
+    const prev = skipClickRef.current;
+    const repeat = prev.step === step && now - prev.time < 3000;
+    skipClickRef.current = { step, time: now };
+    await handler();
+    const response_ms = Math.round(performance.now() - now);
+    track(EVENTS.ONBOARDING_SKIP_CLICKED, { step: ONBOARDING_PROGRESS[step], response_ms, repeat });
+  };
+
   // Skip saves nothing: titles already picked on step 1 are forgotten, on
   // purpose (decided 2026-11-16). Mobile's Skip does the same.
   //
@@ -369,7 +383,7 @@ export default function OnboardingFlow() {
       saveError={saveError}
       canGoBack={step === 'import' || (step === 'services' && !pendingSave)}
       onBack={goBack}
-      onSkip={step === 'services' ? () => finish({ skipped: true }) : skipToHome}
+      onSkip={() => trackSkip(step === 'services' ? () => finish({ skipped: true }) : skipToHome)}
       seed={{
         query: seedQuery,
         onQuery: setSeedQuery,

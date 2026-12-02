@@ -13,7 +13,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { PLANS_PAGE } from '@plot/core/copy/plansPage.js';
 import { SETTINGS_VIEW } from '@plot/core/copy/settingsView.js';
 import { familySwatch, type ThemeFamily } from '@plot/core/themes.js';
-import { reportUpgradeSheetGateHit, upgradeSheetContent, type UpgradeReason } from '@plot/core/upgradeSheet.js';
+import { reportUpgradeSheetGateHit, reportUpgradeSheetGateViewed, upgradeSheetContent, type UpgradeReason } from '@plot/core/upgradeSheet.js';
 import { useTheme } from '../contexts/ThemeContext';
 import { Palette, fontFamily, fontSize, spacing, radii } from '../lib/tokens';
 import BottomSheet from './BottomSheet';
@@ -52,7 +52,10 @@ export default function UpgradeSheet({
   const plan = annual ? 'yearly' : 'monthly';
   const [waited, setWaited] = useState(false);
   useEffect(() => {
-    if (visible) reportUpgradeSheetGateHit(reason);
+    if (visible) {
+      reportUpgradeSheetGateHit(reason);
+      reportUpgradeSheetGateViewed(reason);
+    }
   }, [visible, reason]);
   useEffect(() => {
     if (!visible || checkout.billingReady !== false) return undefined;
