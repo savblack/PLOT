@@ -93,12 +93,11 @@ export const PREMIUM = {
   headline: 'Less deciding. More watching.',
   tiles: [
     { title: 'Something to watch, in under a minute.', body: 'Tell Plot how long you’ve got and what you’re in the mood for.' },
-    { title: 'Find out your compatibility based on cinema.', body: 'The films you agree on, and the ones that are still a sore point.' },
-    { title: 'Every story has a plot. Here’s yours.', body: 'The genres you lean on, the hours you’ve put in, the titles you keep going back to.' },
+    { title: "Every story has a plot. Here's yours.", body: "The genres you lean on, the hours you've put in, the titles you keep going back to." },
   ],
   price: '$2/mo billed yearly, 4 months free.',
   alsoLabel: 'Also in Premium',
-  also: 'watch together, themes and widgets, unlimited lists including smart lists, calendar dates, actor and director alerts.',
+  also: 'themes and widgets, unlimited lists including smart lists, calendar dates, actor and director alerts.',
 };
 
 // Plot mobile, coming soon: one line, with the launch waitlist form opening

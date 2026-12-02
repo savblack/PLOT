@@ -32,16 +32,6 @@ export const SHOW_APPLE_LOGIN = process.env.EXPO_PUBLIC_SHOW_APPLE_LOGIN === 'tr
 // open, Upgrade opens Stripe Checkout in the phone's browser.
 export const SHOW_PRICING_PAGE = false;
 
-// Watch together (PLO-515). Off by default while the feature is being
-// evaluated for removal. Set EXPO_PUBLIC_SHOW_WATCH_TOGETHER=true in .env to
-// restore it locally. Web mirror: apps/web/src/launchFeatures.js.
-export const SHOW_WATCH_TOGETHER = process.env.EXPO_PUBLIC_SHOW_WATCH_TOGETHER === 'true';
-
-// Compare (taste overlap). Off by default while the feature is being
-// evaluated for removal. Set EXPO_PUBLIC_SHOW_COMPARE=true in .env to
-// restore it locally. Web mirror: apps/web/src/launchFeatures.js.
-export const SHOW_COMPARE = process.env.EXPO_PUBLIC_SHOW_COMPARE === 'true';
-
 // Upgrade opens Stripe Checkout in the browser. Apple allows a link out to web
 // payment without an entitlement only on the US storefront (App Review
 // Guidelines 3.1.1(a), 3.1.3), so it is also limited to that storefront: the

@@ -1,17 +1,11 @@
 // Shim — the nav definition lives in @plot/core so web and mobile read one list.
-// The one web addition: items behind a launch flag (`feature`) are dropped here
-// until that feature ships, so the sidebar and drawer never link to a hidden route.
 import { APP_NAV_ITEMS as CORE_NAV_ITEMS } from '@plot/core/navigation.js';
 import { guideInMenu } from '@plot/core/broadcastGuide.js';
 import { SIDEBAR_FIXED_FIRST, orderSidebarItems } from '@plot/core/uiPrefs.js';
-import { SHOW_WATCH_TOGETHER, SHOW_COMPARE } from './launchFeatures.js';
 
 export * from '@plot/core/navigation.js';
 
-const FEATURES = { watchTogether: SHOW_WATCH_TOGETHER, compare: SHOW_COMPARE };
-
-// Flagged items are never primary, so core's PRIMARY_NAV_ITEMS needs no filter.
-export const APP_NAV_ITEMS = CORE_NAV_ITEMS.filter(item => !item.feature || FEATURES[item.feature]);
+export const APP_NAV_ITEMS = CORE_NAV_ITEMS;
 
 // The desktop rail. Search leads, and Settings is not in it (it lives in the
 // account menu). `sidebarNavItems` applies the viewer's saved order, which

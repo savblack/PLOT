@@ -53,19 +53,8 @@ export const FAILED_ACTIONS = Object.freeze({
   BLOCK:                   'block',
   UNBLOCK:                 'unblock',
   REPORT:                  'report',
-  // The x on a saved comparison (useSavedComparisons.js).
-  SAVED_COMPARISON_REMOVE: 'saved_comparison_remove',
   // Reverting an earlier removal from the undo toast (undo.js).
   UNDO:                    'undo',
-  // Watch together (useWatchTogether.js). Only unexpected failures: the
-  // server's premium_required and not_allowed answers are rules, not errors.
-  WATCH_TOGETHER_INVITE:        'watch_together_invite',
-  WATCH_TOGETHER_RESPOND:       'watch_together_respond',
-  WATCH_TOGETHER_LINK_ACCEPT:   'watch_together_link_accept',
-  WATCH_TOGETHER_SESSION_START: 'watch_together_session_start',
-  WATCH_TOGETHER_VOTE:          'watch_together_vote',
-  // Joining a collaborative list from its invite link (useListInvites.js).
-  LIST_INVITE_ACCEPT:           'list_invite_accept',
   // Deleting the account failed (deleteAccount.js): the request never reached
   // the edge function (`network`), or the function answered with an error.
   ACCOUNT_DELETE:               'account_delete',

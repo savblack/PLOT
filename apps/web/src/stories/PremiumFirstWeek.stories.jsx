@@ -10,7 +10,7 @@ import { PREMIUM_FIRST_WEEK as T } from '@plot/core/copy/premiumFirstWeek.js';
 function Card({ facts = {}, open = true }) {
   const [expanded, setExpanded] = useState(open);
   const { steps, doneCount, total, allDone } = derivePremiumFirstWeek({
-    themeChosen: false, peopleCount: 0, togetherCount: 0, calendarOn: false, smartListCount: 0, ...facts,
+    themeChosen: false, peopleCount: 0, calendarOn: false, smartListCount: 0, ...facts,
   });
   const tiles = steps.map(step => {
     const copy = T.steps[step.id];
@@ -46,8 +46,8 @@ export const JustUpgraded = {
   play: async ({ canvasElement }) => {
     const card = within(canvasElement);
     await expect(card.getByRole('heading', { name: T.title })).toBeVisible();
-    await expect(card.getByText('0 of 5')).toBeVisible();
-    await expect(card.getAllByRole('button', { name: /Pick a theme|Find people|Invite|Subscribe|Make a list/ })).toHaveLength(5);
+    await expect(card.getByText('0 of 4')).toBeVisible();
+    await expect(card.getAllByRole('button', { name: /Pick a theme|Find people|Subscribe|Make a list/ })).toHaveLength(4);
   },
 };
 
@@ -56,7 +56,7 @@ export const TwoDone = {
   render: () => <Card facts={{ themeChosen: true, peopleCount: 2 }} />,
   play: async ({ canvasElement }) => {
     const card = within(canvasElement);
-    await expect(card.getByText('2 of 5')).toBeVisible();
+    await expect(card.getByText('2 of 4')).toBeVisible();
     await expect(card.getByText('Following 2 people')).toBeVisible();
     await expect(card.queryByRole('button', { name: 'Pick a theme' })).toBeNull();
   },
@@ -66,7 +66,7 @@ export const Collapsed = { render: () => <Card open={false} /> };
 
 /** Everything tried: the card becomes one line, closed for good with "Nice". */
 export const AllDone = {
-  render: () => <Card facts={{ themeChosen: true, peopleCount: 1, togetherCount: 1, calendarOn: true, smartListCount: 1 }} />,
+  render: () => <Card facts={{ themeChosen: true, peopleCount: 1, calendarOn: true, smartListCount: 1 }} />,
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByRole('heading', { name: T.ready })).toBeVisible();
   },

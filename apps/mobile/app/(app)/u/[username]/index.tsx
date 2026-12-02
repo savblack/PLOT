@@ -38,7 +38,6 @@ import { UserList, SocialUser } from '../../../../components/UserList';
 import { Palette, fontFamily, fontSize, spacing, radii } from '../../../../lib/tokens';
 import { TAB_BAR_CLEARANCE } from '../../../../lib/tabBar';
 import { PUBLIC_PROFILE_PAGE } from '@plot/core/copy/publicProfilePage.js';
-import { TASTE_OVERLAP } from '@plot/core/copy/tasteOverlap.js';
 import { PROFILE_PRIVACY } from '@plot/core/copy/profilePrivacy.js';
 import EmptyState from '../../../../components/EmptyState';
 import { publicProfileLayout } from '@plot/core/publicProfileLayout.js';
@@ -46,8 +45,6 @@ import { MEDIA } from '@plot/core/copy/media.js';
 import {
   ShelfItem, ShelfList, PosterGrid, TopFiveGrid, PosterRail, ListCovers, HistoryRows, ShelfHeading, ShelfButton, ShelfSwitch,
 } from '../../../../components/ProfileShelves';
-import { SHOW_WATCH_TOGETHER, SHOW_COMPARE } from '../../../../lib/launchFeatures';
-import { WatchTogetherTile } from '../../../../components/watch/WatchTogetherTile';
 
 /**
  * `usernameOverride` lets the profile tab reuse this screen for the signed-in
@@ -163,9 +160,6 @@ export default function ProfileScreen({ usernameOverride }: { usernameOverride?:
                 )
               )}
               <Button size="sm" label={PUBLIC_PROFILE_PAGE.shareProfile} onPress={share} />
-              {SHOW_COMPARE && !!viewerId && !isOwn && !locked && (
-                <Button size="sm" label={TASTE_OVERLAP.compareTaste} onPress={() => router.push(`/(app)/u/${profile!.username}/compare` as Href)} />
-              )}
               {/* Report / block. Guideline 1.2 wants both wherever another
                   account's content is rendered. Renders nothing for your own
                   profile or when signed out. */}
@@ -184,18 +178,6 @@ export default function ProfileScreen({ usernameOverride }: { usernameOverride?:
                 />
               )}
             </View>
-
-            {SHOW_WATCH_TOGETHER && !isOwn && !!viewerId && !!profile?.id && (
-              <WatchTogetherTile
-                person={{
-                  id: profile.id,
-                  username: profile.username,
-                  display_name: profile.display_name,
-                  avatar_url: profile.avatar_url,
-                  is_public: profile.is_public,
-                }}
-              />
-            )}
 
             {!!profile!.bio && <Text style={styles.bio}>{profile!.bio}</Text>}
 
@@ -360,7 +342,7 @@ function FollowListModal({
 
   return users === null
     ? <Loader fill={false} />
-    : <UserList users={users} viewerId={viewerId} onNavigate={onClose} showCompare={SHOW_COMPARE} empty={kind === 'followers' ? PUBLIC_PROFILE_PAGE.noFollowersYet : PUBLIC_PROFILE_PAGE.notFollowingAnyoneYet} />;
+    : <UserList users={users} viewerId={viewerId} onNavigate={onClose} empty={kind === 'followers' ? PUBLIC_PROFILE_PAGE.noFollowersYet : PUBLIC_PROFILE_PAGE.notFollowingAnyoneYet} />;
 }
 
 const makeStyles = (colors: Palette) => StyleSheet.create({

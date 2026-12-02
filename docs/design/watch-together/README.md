@@ -1,3 +1,6 @@
+> **Archived 2 Dec 2026.** Watch Together and Compare were removed from the app.
+> The design below is kept for historical reference only.
+
 # Plot Watch together design
 
 Design spec for the Premium "Find something you both want to watch" feature

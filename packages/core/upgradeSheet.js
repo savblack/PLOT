@@ -10,8 +10,8 @@ import { FREE_CUSTOM_LIST_CAP } from './premium.js';
 import { isPremiumFamily } from './themes.js';
 
 /**
- * @typedef {'lists' | 'themes' | 'pins' | 'smartLists' | 'collaborativeLists' | 'alerts' | 'seasonAlerts' | 'alertEmail'
- *   | 'artwork' | 'stats' | 'tasteOverlap' | 'calendarFeed' | 'autoImport' | 'justDecide' | 'watchTogether'
+ * @typedef {'lists' | 'themes' | 'pins' | 'smartLists' | 'alerts' | 'seasonAlerts' | 'alertEmail'
+ *   | 'artwork' | 'stats' | 'calendarFeed' | 'autoImport' | 'justDecide'
  *   | 'trialAfterOnboarding' | 'trialAfterTraktImport' | 'trialAfterValue'} UpgradeReason
  */
 
@@ -62,19 +62,16 @@ const UNTRACKED_GATE_FEATURES = {
   alertEmail: 'alert_email',
   artwork: 'custom_artwork',
   stats: 'history_drilldown',
-  tasteOverlap: 'taste_overlap',
   calendarFeed: 'calendar_feed',
   autoImport: 'auto_import',
   // The sheet replaced Just Decide's own unlock card, which fired this slug.
   justDecide: 'tonight_picker',
-  // watchTogether is absent on purpose: the overlap page fires
-  // `watch_together` itself when it loads locked.
 };
 
 /**
  * The `premium_gate_hit` feature slug for sheet reasons whose callers do not
- * already emit `premium_gate_hit` (`lists`, `smartLists`, `collaborativeLists`
- * and `watchTogether` emit at their action site).
+ * already emit `premium_gate_hit` (`lists` and `smartLists` emit at their
+ * action site).
  *
  * @param {UpgradeReason} reason
  * @returns {string | null}
@@ -101,8 +98,7 @@ export function onUpgradeSheetGateHit(fn) {
 
 /**
  * Emit `premium_gate_hit` for sheet reasons whose callers do not already emit
- * at their action site (`lists`, `smartLists`, `collaborativeLists`,
- * `watchTogether`).
+ * at their action site (`lists`, `smartLists`).
  *
  * @param {UpgradeReason} reason
  */

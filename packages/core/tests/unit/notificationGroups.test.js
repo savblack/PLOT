@@ -58,10 +58,10 @@ test('streaming_arrival rows are title rows, with the same kind and day bucketin
   assert.deepEqual(groups.map(g => [g.key, g.items.map(n => n.id)]), [['today', [12, 13]]]);
 });
 
-test('watch together requests leave the stream; accepted ones stay', () => {
+test('old Watch Together request rows have no dead destination', () => {
   const { groups } = groupNotifications([row(1, 'watch_together_request', 1), row(2, 'watch_together_accepted', 2)], now);
   assert.deepEqual(groups.map(g => g.items.map(n => n.id)), [[2]]);
-  assert.equal(notificationKind('watch_together_request'), 'request');
+  assert.equal(notificationKind('watch_together_accepted'), 'activity');
 });
 
 test('the smart lists roll-up is read from its payload, and a malformed one is ignored', async () => {

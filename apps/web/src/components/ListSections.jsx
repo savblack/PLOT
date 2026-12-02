@@ -27,15 +27,6 @@ import { CardGrid, ListCard, SelectCircle, WatchStatusChip } from './ListCards.j
 import { isFinishedStatus, listProgress, listWatchStatus } from '@plot/core/listWatchStatus.js';
 import { MEDIA } from '../copy/media.js';
 import { TOP_LIST_SIZE } from '@plot/core/listCollections.js';
-import { WATCH_TOGETHER } from '@plot/core/copy/watchTogether.js';
-import { personName } from '@plot/core/watchTogether.js';
-import { PersonAvatar } from './WatchTogetherParts.jsx';
-import { InvitePeopleFlow, ListPeopleLine, ListPeoplePanel, ListPeopleSheet, PlusSmallIcon, SofaIcon } from './CollaborativeListParts.jsx';
-import { COLLABORATIVE_LISTS } from '@plot/core/copy/collaborativeLists.js';
-import { addedById, filterByAddedBy, listMembers, listOwner, watchTogetherPathFor } from '@plot/core/sharedLists.js';
-import { relativeTime } from '@plot/core/date.js';
-import { useNavigate } from 'react-router-dom';
-import { SHOW_WATCH_TOGETHER } from '../launchFeatures.js';
 import { createUndoBatch, UNDO_ACTIONS } from '@plot/core/undo.js';
 import { SMART_LISTS } from '@plot/core/copy/smartLists.js';
 import { CUSTOM_LISTS } from '@plot/core/copy/customLists.js';
@@ -778,26 +769,14 @@ export function FavoritesSection({ favorites: favsHook, visibleItems, count, typ
 }
 
 
-/* ── One custom list, as a page: grid plus rename / public / share / delete ──
-   A shared list (PLO-525, Savannah's picks of 2 Oct 2026) adds B5's layout:
-   the people panel with A5's header merged into it at the top of the left
-   column, an Added by line on every title, Watch together beside Add a title,
-   and on a phone A8's people line, which opens who added what. */
+/* ── One custom list, as a page: grid plus rename / public / share / delete ── */
 export function CustomListSection({ list, visibleItems, count, customLists, typeFilters, genreFilters = [], narrowed, share, shareCopied = false, onDeleted, Frame = ListSection, pageLayout = false, historyEntries = [] }) {
   const { openPanel, favorites, watchlist, watching, privateNotes, profile, user } = useApp();
   const art = useUserArtwork();
-  const navigate = useNavigate();
   const fw = favoriteWords(profile?.region);
-  const { renameList, setListVisibility, addItem, removeItem, deleteList, leaveList } = customLists;
+  const { renameList, setListVisibility, addItem, removeItem, deleteList } = customLists;
   const visibility = listVisibility(list);
   const shareable = isListShareable(visibility, profile?.is_public);
-  const isOwner = list.role !== 'member';
-  const shared = SHOW_WATCH_TOGETHER && (!isOwner || list.people?.length > 0);
-  const others = (list.people || []).filter(p => p.user_id !== user?.id);
-  const [inviting, setInviting] = useState(false);
-  const [confirmLeave, setConfirmLeave] = useState(false);
-  const [addedBy, setAddedBy] = useState(/** @type {string | null} */ (null));
-  const [peopleOpen, setPeopleOpen] = useState(false);
   const selection = useListSelection();
   const [renaming, setRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState(list.name);
@@ -805,12 +784,8 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const allItems = list.items || [];
-  const members = shared ? listMembers(list, user?.id) : [];
-  const ownerId = list.user_id || listOwner(list)?.user_id;
   const filtered = visibleItems ?? filterByTypeAndGenre(allItems, typeFilters, genreFilters);
-  const visible = shared ? filterByAddedBy(filtered, addedBy, ownerId) : filtered;
-  const watchTogetherPath = shared ? watchTogetherPathFor(members) : null;
-  const P = COLLABORATIVE_LISTS.page;
+  const visible = filtered;
 
   const submitRename = async () => {
     if (!renameValue.trim()) return;
@@ -824,76 +799,17 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
     await Promise.all(ids.map(tmdbId => removeItem(list.id, tmdbId, { undo: batch })));
     batch.offer({ meta: { listName: list.name } });
   };
-  // Shared lists: members can rename, add people and leave; only the owner
-  // can change visibility or delete (docs/design/watch-together/README.md).
   const menuItems = [
     { label: 'Rename', onClick: () => { setRenameValue(list.name); setRenaming(true); } },
-    // Owners invite (any of their lists can become collaborative); members add people.
-    ...(SHOW_WATCH_TOGETHER ? [{ label: isOwner ? COLLABORATIVE_LISTS.invite : WATCH_TOGETHER.sharedList.addPeople, onClick: () => setInviting(true) }] : []),
-    // Only the creator sets visibility, shares or deletes; members can leave.
-    ...(isOwner ? LIST_VISIBILITIES.map(v => ({
+    ...LIST_VISIBILITIES.map(v => ({
       label: PROFILE_PRIVACY.listVisibility[v], hint: PROFILE_PRIVACY.listVisibilityHint[v],
       checked: v === visibility, onClick: () => { if (v !== visibility) setListVisibility(list.id, v); },
-    })) : []),
-    ...(isOwner && shareable && share ? [{ label: 'Share link', onClick: () => share(list) }] : []),
-    isOwner
-      ? { label: 'Delete list', onClick: () => setConfirmDelete(true), danger: true }
-      : { label: WATCH_TOGETHER.sharedList.leave, onClick: () => setConfirmLeave(true), danger: true },
+    })),
+    ...(shareable && share ? [{ label: 'Share link', onClick: () => share(list) }] : []),
+    { label: 'Delete list', onClick: () => setConfirmDelete(true), danger: true },
   ];
-  // On a shared list each title says who added it. added_by is null for titles
-  // the owner added before the list was shared, so those fall back to the owner.
-  const adder = (item) => {
-    const by = addedById(item, ownerId);
-    return members.find(m => m.user_id === by) || (list.people || []).find(p => p.user_id === by) || null;
-  };
-  const addedByLabel = (item) => {
-    if (!shared) return null;
-    const by = addedById(item, ownerId);
-    if (by === user?.id) return WATCH_TOGETHER.sharedList.addedByYou;
-    const person = adder(item);
-    return person ? WATCH_TOGETHER.sharedList.addedBy(personName(person)) : null;
-  };
   const kindOf = (item) => (item.media_type === 'tv' ? MEDIA.series : MEDIA.movie);
-  // The grid on a shared list reads like A5: title, then who added it.
-  const cardMeta = (item) => {
-    const by = addedByLabel(item);
-    if (shared && by) return by;
-    return kindOf(item);
-  };
-  // The rows read like B5: kind, then a byline with the adder's avatar.
-  const rowByline = (item) => {
-    const by = addedByLabel(item);
-    if (!by) return null;
-    return (
-      <div className="cl-byline">
-        <PersonAvatar person={adder(item) || {}} size="xs" />
-        <span>{P.addedAgo(by, item.added_at ? relativeTime(item.added_at, undefined, profile?.region) : '')}</span>
-      </div>
-    );
-  };
-  const ownerPerson = listOwner(list);
-  const subtitle = shared
-    ? (isOwner ? P.sharedByYou : ownerPerson ? P.sharedBy(personName(ownerPerson)) : WATCH_TOGETHER.sharedList.sharedWith(others.map(personName).join(', ')))
-    : visibility === 'private' ? undefined : PROFILE_PRIVACY.listVisibility[visibility];
-  const inviteLabel = isOwner ? COLLABORATIVE_LISTS.invite : WATCH_TOGETHER.sharedList.addPeople;
-  const goWatchTogether = watchTogetherPath ? () => navigate(watchTogetherPath) : null;
-  const filteredPerson = addedBy ? members.find(m => m.user_id === addedBy) : null;
-
-  const sharedProps = shared && pageLayout ? {
-    shared: true,
-    sidePanel: (
-      <ListPeoplePanel members={members} total={allItems.length} filter={addedBy} onFilter={setAddedBy}
-        onInvite={() => setInviting(true)} inviteLabel={inviteLabel} />
-    ),
-    headerActions: (
-      <>
-        {goWatchTogether && <button type="button" className="btn btn-secondary btn-sm" onClick={goWatchTogether}><SofaIcon />{WATCH_TOGETHER.navLabel}</button>}
-        <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowAdd(true)}><PlusSmallIcon />{P.addTitle}</button>
-      </>
-    ),
-    lead: <ListPeopleLine members={members} total={allItems.length} onOpen={() => setPeopleOpen(true)} />,
-    onAdd: () => setShowAdd(true),
-  } : {};
+  const subtitle = visibility === 'private' ? undefined : PROFILE_PRIVACY.listVisibility[visibility];
 
   return (
     <Frame
@@ -901,15 +817,12 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
       progress={listProgress(allItems, historyEntries, watching?.items)}
       count={count ?? allItems.length}
       subtitle={subtitle}
-      {...sharedProps}
       headerRight={
         <>
           {shareable && share && <button type="button" className="btn btn-ghost btn-sm" onClick={() => share(list)}>{shareCopied ? COMMON.copied : COMMON.share}</button>}
-          {!sharedProps.shared && (
-            <HeaderIconButton label={`Add item to ${list.name}`} onClick={() => setShowAdd(true)}>
-              <PlusIcon />
-            </HeaderIconButton>
-          )}
+          <HeaderIconButton label={`Add item to ${list.name}`} onClick={() => setShowAdd(true)}>
+            <PlusIcon />
+          </HeaderIconButton>
           {pageLayout ? (
             // The toolbar's Select button and the bar below take selecting
             // over on the page, so the kebab keeps only the list's own options.
@@ -945,9 +858,7 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
 
       {allItems.length === 0 ? (
         <Empty onAdd={() => setShowAdd(true)} addLabel={`Add item to ${list.name}`}>No items yet.</Empty>
-      ) : filteredPerson && visible.length === 0 && filtered.length > 0 ? (
-        <Empty>{P.noneByPerson(filteredPerson.isYou ? P.you : personName(filteredPerson))}</Empty>
-      ) : (narrowed || addedBy) && visible.length === 0 ? (
+      ) : narrowed && visible.length === 0 ? (
         <Empty>{CUSTOM_LISTS.noMatch}</Empty>
       ) : (
         <div className={pageLayout ? 'list-page-items' : ''}>
@@ -959,7 +870,7 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
                 key={item.id}
                 title={title}
                 img={shownPoster(art, item)}
-                meta={cardMeta(item)}
+                meta={kindOf(item)}
                 {...(pageLayout ? cardState(item, historyEntries, privateNotes, watching?.items) : {})}
                 {...(pageLayout ? cardActions(item, favorites, watchlist, fw) : {})}
                 onOpen={() => openPanel(item.tmdb_id, item.media_type)}
@@ -973,7 +884,7 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
         {pageLayout && <div className="list-page-rows">{visible.map(item => {
           const title = item.title || MEDIA.unknown;
           const open = () => selection.editMode ? selection.toggle(item.tmdb_id) : openPanel(item.tmdb_id, item.media_type);
-          return <ListPageRow key={`row:${item.id}`} item={item} title={title} meta={shared ? kindOf(item) : cardMeta(item)} open={open} selection={selection} watchStatus={listWatchStatus(item, historyEntries, watching?.items)} note={shared ? rowByline(item) : null} />;
+          return <ListPageRow key={`row:${item.id}`} item={item} title={title} meta={kindOf(item)} open={open} selection={selection} watchStatus={listWatchStatus(item, historyEntries, watching?.items)} />;
         })}</div>}
         </div>
       )}
@@ -993,25 +904,6 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
       )}
       {showAdd && (
         <AddToFavoritesModal title="Add to List" onAdd={(item) => addItem(list.id, item)} onClose={() => setShowAdd(false)} />
-      )}
-      {inviting && <InvitePeopleFlow list={list} onClose={() => setInviting(false)} />}
-      {peopleOpen && (
-        <ListPeopleSheet
-          members={members}
-          onInvite={() => { setPeopleOpen(false); setInviting(true); }}
-          onWatchTogether={goWatchTogether}
-          onClose={() => setPeopleOpen(false)}
-        />
-      )}
-      {confirmLeave && (
-        <ConfirmModal
-          title={WATCH_TOGETHER.sharedList.leaveTitle(list.name)}
-          message={WATCH_TOGETHER.sharedList.leaveBody}
-          confirmLabel={WATCH_TOGETHER.sharedList.leave}
-          danger
-          onConfirm={async () => { await leaveList(list.id); onDeleted?.(); }}
-          onClose={() => setConfirmLeave(false)}
-        />
       )}
       {confirmDelete && (
         <ConfirmModal

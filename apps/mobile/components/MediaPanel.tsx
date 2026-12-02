@@ -74,8 +74,6 @@ import { PEOPLE } from '@plot/core/copy/people.js';
 import { CastFollowCard, CrewFollowRow } from './people/FollowControls';
 import { useFollowPerson } from './people/useFollowPerson';
 import { PREMIUM_SETTINGS_PATH } from '../lib/premium';
-import { SHOW_WATCH_TOGETHER } from '../lib/launchFeatures';
-import { SavedByToo } from './watch/SavedByToo';
 import { fetchVerifiedAvailability, offersFromTmdb, networksFromDetails, regionDisplayName } from '@plot/core/availability.js';
 import { fetchCriticScore, reportAwardsShown, pickAudienceQuote, getConsensusLine, audienceScoreFromDetails } from '@plot/core/reviews.js';
 import { canCreateCustomList } from '@plot/core/premium.js';
@@ -1758,10 +1756,6 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
                       scrollRef={scrollRef}
                     />
                   </>
-                )}
-
-                {SHOW_WATCH_TOGETHER && (
-                  <SavedByToo tmdbId={itemId} mediaType={isMovie ? 'movie' : 'tv'} />
                 )}
 
                 {/* Recommendations and the franchise card close the panel, matching

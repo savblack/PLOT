@@ -52,7 +52,6 @@ export const PLANS_PAGE = {
     tagline: 'Everything in Free, plus:',
     features: [
       'Decide: four quick questions, up to five picks for tonight',
-      'Watch together: settle what to watch',
       'Your watch profile',
       'Custom themes, widgets and app icons',
       'Unlimited and smart lists',
@@ -64,15 +63,12 @@ export const PLANS_PAGE = {
 
   // "Less deciding. More watching." — one benefit at a time with a product
   // visual beside it (the stories switcher). The three smaller benefits sit
-  // in pills beneath. The Taste match heading carries an <s> strike-through
-  // ("science" struck, "cinema" stays); the HTML gives it an aria-label.
+  // in pills beneath.
   premiumStories: {
     h2: 'Less deciding. More watching.',
     steps: [
       { label: 'Decide', h3: 'Something to watch, in under a minute.', body: 'How long have you got, what are you in the mood for, where are you watching? Plot hands you a shortlist.' },
-      { label: 'Watch together', h3: 'Settle movie night before the snacks are ready.', body: 'Watch together analyzes everyone’s Plot profiles to find movie and TV matches in your lists.' },
-      { label: 'Your profile', h3: 'Every story has a plot. Here’s yours.', body: 'Every film and show you log adds up to a profile: the genres you lean on, the hours you’ve put in, and the titles you keep going back to.' },
-      { label: 'Taste match', h3: 'Find out your compatibility based on <s>science</s> cinema.', body: 'Plot does the math and tells you how compatible you really are, plus the films you agree on and the ones that are still a sore point.' },
+      { label: 'Your profile', h3: "Every story has a plot. Here's yours.", body: "Every film and show you log adds up to a profile: the genres you lean on, the hours you've put in, and the titles you keep going back to." },
       { label: 'Make it yours', h3: 'Your Plot, your way.', body: 'Light, dark or in between. Widgets for your home screen. Customize your Plot app interface and icon. Plot, the way you’d have made it.' },
     ],
     cta: 'Start 7-day free trial',
@@ -96,9 +92,7 @@ export const PLANS_PAGE = {
       { feature: 'Smart lists', free: false, premium: true },
       { feature: 'Release dates in your calendar app', free: false, premium: true },
       { feature: 'Decide', free: false, premium: true },
-      { feature: 'Watch together', free: false, premium: true },
       { feature: 'Your watch profile', free: 'Overview', premium: 'Full profile' },
-      { feature: 'Taste match with a friend', free: false, premium: true },
       { feature: 'Custom themes, widgets & app icons', free: false, premium: true },
       { feature: 'Actor & director alerts', free: false, premium: true },
     ],
@@ -112,8 +106,7 @@ export const PLANS_PAGE = {
         label: 'Plans',
         items: [
           { q: 'Is Free really free?', a: 'Yes. No card, no trial clock, no limit on what you track. Free keeps your watchlist, history, release calendar and up to five lists for as long as you like.' },
-          { q: 'What do I get with Premium?', a: 'Everything in Free, plus Decide, Watch together, your watch profile, Taste match, custom themes, widgets and app icons, unlimited and smart lists, release dates in your calendar app, and actor and director alerts. The table above has the full list.' },
-          { q: 'Does my friend need Premium too?', a: 'No. For Watch together and Taste match, only one of you needs Premium.' },
+          { q: 'What do I get with Premium?', a: 'Everything in Free, plus Decide, your watch profile, custom themes, widgets and app icons, unlimited and smart lists, release dates in your calendar app, and actor and director alerts. The table above has the full list.' },
           { q: 'What happens to my lists if I downgrade?', a: 'Nothing is deleted. Your lists stay exactly as they are. You just can’t create new ones past the free limit until you upgrade again.' },
         ],
       },

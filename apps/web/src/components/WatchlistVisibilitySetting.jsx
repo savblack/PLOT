@@ -3,18 +3,24 @@
 // @plot/core/watchlistVisibility.js, shared with mobile's settings screen.
 import { useApp } from '../hooks/useApp.js';
 import { SettingsSwitch } from './SettingsPage.jsx';
-import { PersonAvatar } from './WatchTogetherParts.jsx';
-import { personName } from '@plot/core/watchTogether.js';
+import Avatar from './Avatar.jsx';
+import { profileUrl } from '../utils/images.js';
 import { useWatchlistVisibility, useWatchlistViewers, watchlistVisibilityOptions } from '@plot/core/watchlistVisibility.js';
+
+/** Display name for a person row. */
+function personName(p) { return p?.display_name || p?.username || 'Someone'; }
+function PersonAvatar({ person, size }) {
+  const px = size === 'sm' ? 28 : 36;
+  return <Avatar src={profileUrl(person?.avatar_path)} name={personName(person)} size={px} />;
+}
 import { PROFILE_PRIVACY } from '../copy/profilePrivacy.js';
 import './WatchlistVisibilitySetting.css';
 
 const T = PROFILE_PRIVACY.watchlist;
 
-/** @param {{ is_follower: boolean, is_partner: boolean }} person */
+/** @param {{ is_follower: boolean }} person */
 function relation(person) {
-  if (person.is_follower && person.is_partner) return T.followerAndPartner;
-  return person.is_partner ? T.partner : T.follower;
+  return person.is_follower ? T.follower : T.otherViewer;
 }
 
 export default function WatchlistVisibilitySetting() {

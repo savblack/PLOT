@@ -75,16 +75,7 @@ import { upgradeSheetContent } from '@plot/core/upgradeSheet.js';
 import { readStorage, removeStorage, writeStorage } from '../../lib/storage';
 import SmartListDialog from '../../components/smart/SmartListDialog';
 import { asDraft, asNamedLists, asSmartRow, type SmartRules } from '../../lib/smartListModel';
-import { addedById, isSharedList, joinNames, splitListsBySharing } from '@plot/core/sharedLists.js';
 import { useUiPrefs } from '@plot/core/useUiPrefs.js';
-import { personName } from '@plot/core/watchTogether.js';
-import { WATCH_TOGETHER } from '@plot/core/copy/watchTogether.js';
-import { COLLABORATIVE_LISTS } from '@plot/core/copy/collaborativeLists.js';
-import { useListHostPremium } from '@plot/core/useListInvites.js';
-import { SHOW_WATCH_TOGETHER } from '../../lib/launchFeatures';
-import { AddPeopleSheet } from '../../components/watch/ShareListSheet';
-import { ListInviteSheet } from '../../components/watch/ListInviteSheet';
-import { openPremium } from '../../components/watch/WatchChrome';
 import { createUndoBatch, UNDO_ACTIONS, type UndoOption } from '@plot/core/undo.js';
 import { WATCHING_SORTS, parseWatchingSort, watchingSortKey, type WatchingSort } from '@plot/core/watchingOrder.js';
 import { useWatchingSort } from '@plot/core/useWatchingSort.js';
@@ -107,14 +98,12 @@ const SMART_SECTION_ID = 'smart';
 // Which of web's My Lists sections (MY_LISTS_SECTION_IDS in uiPrefs.js) each
 // mobile section belongs to. Watchlist, Favorites and custom lists are one
 // Lists section there, so they move together here.
-const sharedSectionOf = (id: string) => ({ watching: 'watching', top10: 'top', smart: 'smart', shared: 'shared' }[id] ?? 'lists');
-// Shared lists, when Watch together is on: web's Shared section.
-const SHARED_SECTION_ID = 'shared';
+const sharedSectionOf = (id: string) => ({ watching: 'watching', top10: 'top', smart: 'smart' }[id] ?? 'lists');
 // Sections whose fold is saved to the profile (ui_prefs.myLists.collapsed), so
 // folding one on web folds it here and the other way round. Watchlist and
 // Favorites are covers inside web's Lists section and have no fold of their
 // own there, so theirs stays on this device (lib/sectionOpenState.ts).
-const FOLD_SYNCED: Record<string, string> = { watching: 'watching', top10: 'top', lists: 'lists', smart: 'smart', shared: 'shared' };
+const FOLD_SYNCED: Record<string, string> = { watching: 'watching', top10: 'top', lists: 'lists', smart: 'smart' };
 
 // Type filter options match web's, and the filtering itself runs through
 // core's filterByType so `cinema` (a client-side flag, not a TMDB
@@ -641,26 +630,12 @@ export function MyListsScreen({ mode = 'lists' }: { mode?: 'lists' | 'history' }
   // same way, since a full watch history would bury every other section.
   const isHistory     = viewTab === 'history';
 
-  const allManualLists = customLists.lists.filter((list: { rules?: unknown }) => !isSmartList(list));
-  // Shared lists get their own section, split by who started them, as on web.
-  // Off with Watch together, when every list is simply one of yours.
-  const listSplit = SHOW_WATCH_TOGETHER
-    ? splitListsBySharing(allManualLists, userId)
-    : { own: allManualLists, sharedByMe: [], sharedWithMe: [] };
-  const manualLists = listSplit.own;
-  const hasShared = listSplit.sharedByMe.length + listSplit.sharedWithMe.length > 0;
+  const manualLists = customLists.lists.filter((list: { rules?: unknown }) => !isSmartList(list));
   // The three posters a cover fans: the list's newest titles first.
   const coverPosters = (items: { poster_path?: string | null }[]) => items.slice(0, 3).map(item => item.poster_path);
   const listCover = (list: any) => {
     const items = [...(list.items || [])].reverse();
     const visibility = listVisibility(list);
-    const others = (Array.isArray(list.people) ? list.people : []).filter((person: { user_id?: string }) => person.user_id !== userId);
-    const names = others.map((person: { display_name?: string | null; username?: string | null }) => person.display_name || person.username || '').filter(Boolean);
-    const owner = (Array.isArray(list.people) ? list.people : []).find((person: { user_id?: string }) => person.user_id === list.user_id);
-    const ownerName = owner?.display_name || owner?.username || '';
-    const byline = !names.length ? null
-      : list.role === 'member' && ownerName ? COLLABORATIVE_LISTS.myLists.from(ownerName)
-      : COLLABORATIVE_LISTS.myLists.withNames(names);
     return (
       <ListCover
         key={list.id}
@@ -668,12 +643,11 @@ export function MyListsScreen({ mode = 'lists' }: { mode?: 'lists' | 'history' }
         count={titleCount(items.length, 'Empty')}
         posters={coverPosters(items)}
         badge={visibility !== 'private' ? PROFILE_PRIVACY.listVisibilityBadge[visibility] : null}
-        byline={byline}
         onPress={() => setOpenListId(list.id)}
       />
     );
   };
-  const openList = openListId ? allManualLists.find((list: { id: string }) => list.id === openListId) ?? null : null;
+  const openList = openListId ? manualLists.find((list: { id: string }) => list.id === openListId) ?? null : null;
   // Back to the whole page from one list or one section's own view.
   const backToAll = () => { setOpenListId(null); setTab('all'); };
   const renderListCard = (list: any) => (
@@ -698,7 +672,7 @@ export function MyListsScreen({ mode = 'lists' }: { mode?: 'lists' | 'history' }
   // The sections in the viewer's saved order (Customize, or set on web). With
   // nothing saved this is mobile's own order. History is its own view, first.
   const sectionOrder = ['history', ...arrangeByMyListsOrder(
-    normalizeUiPrefs(profile?.ui_prefs).myLists.order, [...LIST_SECTION_IDS, SHARED_SECTION_ID, SMART_SECTION_ID], sharedSectionOf)];
+    normalizeUiPrefs(profile?.ui_prefs).myLists.order, [...LIST_SECTION_IDS, SMART_SECTION_ID], sharedSectionOf)];
   const inOrder = (nodes: Record<string, ReactNode>) => sectionOrder.map(id => <Fragment key={id}>{nodes[id]}</Fragment>);
 
   const listTabs = TABS.filter(t => t.id !== 'history').map(t => ({ id: t.id, label: t.label ?? fw.plural }));
@@ -989,25 +963,6 @@ export function MyListsScreen({ mode = 'lists' }: { mode?: 'lists' | 'history' }
         )}
 
           </>),
-          shared: (<>
-        {/* ── Shared (web's Shared section). Only once there is a shared list:
-            starting one is Invite people on a list's own menu, so an empty
-            section here would offer nothing to press. ── */}
-        {showLists && hasShared && (
-          <CollapsibleSection
-            id={SHARED_SECTION_ID}
-            label={COLLABORATIVE_LISTS.myLists.shared}
-            count={listSplit.sharedByMe.length + listSplit.sharedWithMe.length}
-            open={isSectionOpen(SHARED_SECTION_ID)}
-            onOpenChange={(next) => setSectionOpenFor(SHARED_SECTION_ID, next)}
-          >
-            {listSplit.sharedByMe.length > 0 && <Text style={styles.sharedGroupLabel} accessibilityRole="header">{COLLABORATIVE_LISTS.myLists.sharedByMe}</Text>}
-            {isAll ? <View style={styles.covers}>{listSplit.sharedByMe.map(listCover)}</View> : listSplit.sharedByMe.map(renderListCard)}
-            {listSplit.sharedWithMe.length > 0 && <Text style={styles.sharedGroupLabel} accessibilityRole="header">{COLLABORATIVE_LISTS.myLists.sharedWithMe}</Text>}
-            {isAll ? <View style={styles.covers}>{listSplit.sharedWithMe.map(listCover)}</View> : listSplit.sharedWithMe.map(renderListCard)}
-          </CollapsibleSection>
-        )}
-          </>),
           smart: (<>
         {showLists && (
           <CollapsibleSection
@@ -1146,38 +1101,16 @@ function CustomListCard({
   onSetVisibility: (visibility: ListVisibility) => void; onShare: () => void; onRename: (name: string) => void; typeFilters: string[];
 }) {
   const { colors } = useTheme();
-  const { confirm, dialog } = useDialog();
+  const { dialog } = useDialog();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { open: openPanel } = useMediaPanel();
-  const { profile, userId, customLists, history, watching, privateNotes } = useAppData();
-  const router = useRouter();
+  const { profile, history, watching, privateNotes } = useAppData();
   const [open,     setOpen]     = useState(true);
   const [statusFilters, setStatusFilters] = useState<string[]>([]);
   const [view, setView] = useState<'grid' | 'rows'>('grid');
   const [renaming, setRenaming] = useState(false);
   const [name,     setName]     = useState(list.name);
-  const [peopleOpen, setPeopleOpen] = useState(false);
-  const [inviteOpen, setInviteOpen] = useState(false);
-  const [inviteUpgrade, setInviteUpgrade] = useState(false);
   const sel = useSelection();
-  const shared = SHOW_WATCH_TOGETHER && isSharedList(list, userId);
-  const member = shared && list.role === 'member';
-  const hostPremium = useListHostPremium(list.id, { enabled: shared });
-  const people = Array.isArray(list.people) ? list.people : [];
-  const otherNames = people
-    .filter((person: { user_id?: string }) => !!person.user_id && person.user_id !== userId)
-    .map((person: { display_name?: string | null; username?: string | null }) => personName(person));
-  const sharedLine = shared && otherNames.length ? WATCH_TOGETHER.sharedList.sharedWith(joinNames(otherNames)) : '';
-  const ownerId = typeof list.user_id === 'string' ? list.user_id : null;
-  const addedCaption = shared
-    ? (item: { added_by?: string | null }) => {
-        const by = addedById(item, ownerId);
-        if (!by) return null;
-        if (by === userId) return WATCH_TOGETHER.sharedList.addedByYou;
-        const who = people.find((person: { user_id?: string; display_name?: string | null; username?: string | null }) => person.user_id === by);
-        return who ? WATCH_TOGETHER.sharedList.addedBy(personName(who)) : null;
-      }
-    : undefined;
 
   const statusOf = (item: any) => listWatchStatus(item, history.entries, watching.items) as ListWatchStatus | null;
   const progress = listProgress(list.items || [], history.entries, watching.items) as { total: number; watched: number; percent: number };
@@ -1186,28 +1119,8 @@ function CustomListCard({
   ) as any[];
   const visibility = listVisibility(list);
   const shareable = isListShareable(visibility, profile?.is_public);
-  const confirmLeave = async () => {
-    if (await confirm({ title: WATCH_TOGETHER.sharedList.leaveTitle(list.name), message: WATCH_TOGETHER.sharedList.leaveBody, confirmLabel: WATCH_TOGETHER.sharedList.leave, cancelLabel: COMMON.cancel, destructive: true })) void customLists.leaveList(list.id);
-  };
-
-  const openInvite = () => {
-    if (!isPremiumProfile(profile)) {
-      track(EVENTS.PREMIUM_GATE_HIT, { feature: 'collaborative_lists' });
-      setInviteUpgrade(true);
-      return;
-    }
-    setInviteOpen(true);
-  };
-
-  // Same item order as web's list kebab: Select, Rename, visibility, Share,
-  // Delete. Invite people sits with Share while Watch together is on.
-  // A member adds people or leaves instead of deleting.
-  const menuItems: KebabMenuItem[] = member ? [
-    ...((list.items || []).length > 0 ? [{ label: COMMON.select, onPress: sel.enter }] : []),
-    { label: COLLABORATIVE_LISTS.myLists.rename, onPress: () => setRenaming(true) },
-    { label: WATCH_TOGETHER.sharedList.addPeople, onPress: () => setPeopleOpen(true) },
-    { label: WATCH_TOGETHER.sharedList.leave, onPress: confirmLeave, danger: true },
-  ] : [
+  // Same item order as web's list kebab: Select, Rename, visibility, Share, Delete.
+  const menuItems: KebabMenuItem[] = [
     ...((list.items || []).length > 0 ? [{ label: COMMON.select, onPress: sel.enter }] : []),
     { label: 'Rename', onPress: () => setRenaming(true) },
     ...LIST_VISIBILITIES.map((v) => ({
@@ -1215,7 +1128,6 @@ function CustomListCard({
       onPress: () => { if (v !== visibility) onSetVisibility(v); },
     })),
     ...(shareable ? [{ label: 'Share link', onPress: onShare }] : []),
-    ...(SHOW_WATCH_TOGETHER ? [{ label: COLLABORATIVE_LISTS.invite, onPress: openInvite }] : []),
     { label: COMMON.delete, onPress: onDelete, danger: true },
   ];
 
@@ -1247,13 +1159,9 @@ function CustomListCard({
           ) : (
             <Text style={[styles.customListName, { flex: 0 }]} numberOfLines={1}>{list.name}</Text>
           )}
-          {!!sharedLine && <Text style={styles.sharedLine} numberOfLines={1}>{sharedLine}</Text>}
         </View>
-        {!member && visibility !== 'private' && (
+        {visibility !== 'private' && (
           <Tag label={PROFILE_PRIVACY.listVisibilityBadge[visibility]} style={styles.publicBadge} />
-        )}
-        {shared && (
-          <Tag label={WATCH_TOGETHER.sharedList.shared} style={styles.publicBadge} />
         )}
         <Text style={styles.customListCount}>{list.items?.length || 0}</Text>
         {sel.editMode ? (
@@ -1287,7 +1195,7 @@ function CustomListCard({
           </>
         ) : (
           <>
-            {shareable && !member && <TouchableOpacity onPress={(event) => { event.stopPropagation(); onShare(); }} accessibilityRole="button" accessibilityLabel={COMMON.share} style={{ marginRight: spacing.sm }}>
+            {shareable && <TouchableOpacity onPress={(event) => { event.stopPropagation(); onShare(); }} accessibilityRole="button" accessibilityLabel={COMMON.share} style={{ marginRight: spacing.sm }}>
               <Text style={styles.sectionActionText}>{COMMON.share}</Text>
             </TouchableOpacity>}
             <TouchableOpacity onPress={onAddItem} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityLabel="Add item to list" accessibilityRole="button">
@@ -1353,25 +1261,12 @@ function CustomListCard({
             sel={sel}
             statusOf={statusOf}
             markersOf={(item) => listCardMarkers(item, history.entries, privateNotes)}
-            caption={addedCaption}
             onPress={(item) => item.tmdb_id && openPanel(item.tmdb_id, item.media_type === 'tv' ? 'tv' : 'movie')}
             onRemove={(tmdbId: number) => onRemoveItem(tmdbId, { undo: true })}
             removeLabel={MEDIA.removeFromList}
           />
         )
       )}
-      {peopleOpen && (
-        <AddPeopleSheet listId={list.id} people={people} locked={hostPremium === false} onClose={() => setPeopleOpen(false)} />
-      )}
-      {inviteOpen && (
-        <ListInviteSheet listId={list.id} listName={list.name} people={people} onClose={() => setInviteOpen(false)} />
-      )}
-      <UpgradeSheet
-        visible={inviteUpgrade}
-        reason="collaborativeLists"
-        onClose={() => setInviteUpgrade(false)}
-        onCompare={() => openPremium(router)}
-      />
       {dialog}
     </View>
   );
@@ -1426,7 +1321,6 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   finishedArt: { opacity: 0.45 },
   finishedTitle: { color: colors.textMuted },
   removeBtn: { position: 'absolute', top: 4, right: 4, width: 18, height: 18, borderRadius: 9, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' },
-  sharedLine: { fontFamily: fontFamily.sans, fontSize: 10, color: colors.textMuted },
 
   empty: { padding: spacing.xl, alignItems: 'center' },
   covers: { flexDirection: 'row', flexWrap: 'wrap', gap: COVER_GAP, rowGap: spacing.xl, paddingHorizontal: spacing.xl, paddingTop: spacing.sm },
@@ -1437,7 +1331,6 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   topSwitchTabOn: { borderBottomColor: colors.accent },
   topSwitchText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, color: colors.textMuted },
   topSwitchTextOn: { color: colors.textPrimary },
-  sharedGroupLabel: { marginHorizontal: spacing.xl, marginTop: spacing.md, marginBottom: spacing.sm, fontFamily: fontFamily.sansBold, fontSize: 11, letterSpacing: 0.9, textTransform: 'uppercase', color: colors.textMuted },
   customize: { alignSelf: 'center', marginTop: spacing.xl },
   emptyBody: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, color: colors.textMuted, textAlign: 'center' },
   emptyAddBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', marginTop: spacing.sm },

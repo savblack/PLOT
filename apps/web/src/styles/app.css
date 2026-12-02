@@ -1620,7 +1620,7 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
   z-index: 10;
 }
 /* The side-column card. One rule for the Calendar's mini cards and History's
-   (and so My Lists', Watch together's and Just Decide's) cards; the Calendar's
+   (and so My Lists' and Just Decide's) cards; the Calendar's
    only difference is a roomier gap, set below. */
 .cal-mini-card,
 .hist-card {

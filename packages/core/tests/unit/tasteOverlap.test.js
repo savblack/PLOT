@@ -3,8 +3,7 @@ import test from 'node:test';
 
 import {
   byTitle, matchPercent, favouriteDecade, genreSplit, sharedTopGenreId, tasteOverlap,
-  MIN_SHARED_RATINGS, canCompare, canNameOnShareCard, shareCardContent, SHARE_CARD_THEMES,
-  EXAMPLE_OVERLAP, exampleOverlap, vennName, VENN_NAME_MAX,
+  MIN_SHARED_RATINGS,
 } from '../../tasteOverlap.js';
 
 // Synthetic ids: these rows never reach TMDB, they only need to be distinct.
@@ -71,62 +70,4 @@ test('tasteOverlap with nothing in common is empty, not broken', () => {
   assert.deepEqual(o.loved, []);
   assert.equal(o.critic.tougher, null);
   assert.equal(o.decades.theirs, null);
-});
-
-test('canCompare follows the same visibility as the RPC', () => {
-  assert.equal(canCompare({ is_public: true }), true);
-  assert.equal(canCompare({ is_public: false, follow_status: 'accepted' }), true);
-  assert.equal(canCompare({ is_public: false, follow_status: 'pending' }), false);
-  assert.equal(canCompare({ is_public: false }), false);
-});
-
-test('the share card only names people with public profiles', () => {
-  const overlap = tasteOverlap([row(1, { rating: 8 })], [row(1, { rating: 8 })]);
-  assert.equal(canNameOnShareCard({ is_public: false }), false);
-  assert.equal(shareCardContent(overlap, { display_name: 'Sam', is_public: false }, { showName: true }).friendName, null);
-  assert.equal(shareCardContent(overlap, { display_name: 'Sam', is_public: true }).friendName, null);
-  assert.equal(shareCardContent(overlap, { display_name: 'Sam', is_public: true }, { showName: true }).friendName, 'Sam');
-  assert.equal(shareCardContent(overlap, { username: 'sam', is_public: true }, { showName: true }).friendName, 'sam');
-});
-
-test('share card themes all resolve to real colours', () => {
-  for (const theme of Object.values(SHARE_CARD_THEMES)) {
-    for (const value of Object.values(theme)) assert.match(value, /^(#|rgba)/);
-  }
-});
-
-test('the sample comparison only shows titles it was handed', () => {
-  // No titles yet (or TMDB failed): the numbers alone, both title sections empty.
-  assert.deepEqual(exampleOverlap().loved, []);
-  assert.deepEqual(exampleOverlap().disagree, []);
-  assert.equal(exampleOverlap().match, EXAMPLE_OVERLAP.match);
-
-  const titles = Array.from({ length: 12 }, (_, i) => row(i + 1, { poster_path: `/p${i + 1}.jpg` }));
-  const full = exampleOverlap([row(99), ...titles]);
-  // A title with no poster is skipped, and nothing appears in both sections.
-  assert.equal(full.loved.length, 6);
-  assert.equal(full.disagree.length, 3);
-  const ids = [...full.loved, ...full.disagree].map(t => t.tmdb_id);
-  assert.equal(new Set(ids).size, 9);
-  assert.ok(!ids.includes(99));
-  // The invented ratings mean what each section says.
-  assert.ok(full.loved.every(t => t.mine >= 8 && t.theirs >= 8));
-  assert.ok(full.disagree.every(t => Math.abs(t.mine - t.theirs) >= 4));
-});
-
-test('a name is cut to fit inside its circle', () => {
-  assert.equal(vennName('Maya'), 'Maya');
-  assert.equal(vennName('sav-black'), 'sav-black');
-  assert.equal(vennName('Rafael Ortiz'), 'Rafael O…');
-  // No space left dangling before the ellipsis, and never longer than the room.
-  assert.equal(vennName('Jo Park Williams'), 'Jo Park…');
-  assert.ok(Array.from(vennName('a'.repeat(40))).length <= VENN_NAME_MAX);
-  assert.equal(vennName(null), '');
-});
-
-test('compareUnlocked: only the server refusal locks it, so Premium on either side works', async () => {
-  const { compareUnlocked } = await import('../../tasteOverlap.js');
-  assert.equal(compareUnlocked('premium_required'), false);
-  // Loading, a loaded comparison, and every other refusal are not an upsell.
-  for (const e of [null, undefined, 'not_found', 'not_visible', 'failed']) assert.equal(compareUnlocked(e), true, String(e));
 });

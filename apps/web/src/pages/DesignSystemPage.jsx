@@ -1238,7 +1238,7 @@ export default function DesignSystemPage() {
 
       <Section eyebrow="16" title="Share & Social Cards">
         <p className="ds-section-note">
-          When a Plot link is shared, whether it is a title texted to a friend or a profile or list posted, the <code>og:image</code> is written by the Pages Function that serves the page. Titles, profiles and lists point at <code>app.theplot.tv/og?…</code>, a Pages Function that caches each card at the edge and proxies the <code>og-card</code> Supabase Edge Function, which draws it with Satori. Bare-domain and watch-with links use the static 1200×630 <code>og-image.png</code>, which is also the fallback when a render fails. (The renderer was a Cloudflare Worker until 15 October 2026; the free Workers plan's 10ms CPU ceiling killed every ~25ms render, so it moved to Supabase.)
+          When a Plot link is shared, whether it is a title texted to a friend or a profile or list posted, the <code>og:image</code> is written by the Pages Function that serves the page. Titles, profiles and lists point at <code>app.theplot.tv/og?…</code>, a Pages Function that caches each card at the edge and proxies the <code>og-card</code> Supabase Edge Function, which draws it with Satori. Bare-domain links use the static 1200×630 <code>og-image.png</code>, which is also the fallback when a render fails. (The renderer moved from a Cloudflare Worker to Supabase on 15 October 2026 because the free Workers plan's 10ms CPU ceiling stopped every ~25ms render.)
         </p>
 
         <div className="ds-share-grid">

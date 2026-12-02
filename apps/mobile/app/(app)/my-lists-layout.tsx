@@ -20,9 +20,6 @@ import { CUSTOM_LISTS } from '@plot/core/copy/customLists.js';
 import { MEDIA_PANEL } from '@plot/core/copy/mediaPanel.js';
 import { PUBLIC_PROFILE_PAGE } from '@plot/core/copy/publicProfilePage.js';
 import { SMART_LISTS } from '@plot/core/copy/smartLists.js';
-import { COLLABORATIVE_LISTS } from '@plot/core/copy/collaborativeLists.js';
-import { isSharedList } from '@plot/core/sharedLists.js';
-import { SHOW_WATCH_TOGETHER } from '../../lib/launchFeatures';
 import { EVENTS, track } from '../../lib/analytics';
 import { Palette, fontFamily, fontSize, spacing } from '../../lib/tokens';
 import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
@@ -35,26 +32,24 @@ const LABELS: Record<string, string> = {
   top: PUBLIC_PROFILE_PAGE.topFive,
   lists: C.listsGroup,
   smart: SMART_LISTS.section,
-  shared: COLLABORATIVE_LISTS.myLists.shared,
 };
 
 // Mobile's default order of the shared sections, as my-lists.tsx draws them.
-const MOBILE_DEFAULT = ['watching', 'lists', 'top', 'shared', 'smart'];
+const MOBILE_DEFAULT = ['watching', 'lists', 'top', 'smart'];
 
 export default function MyListsLayoutScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
-  const { userId, profile, refreshProfile, customLists } = useAppData();
-  const hasShared = SHOW_WATCH_TOGETHER && (customLists?.lists ?? []).some((list: Parameters<typeof isSharedList>[0]) => isSharedList(list, userId));
+  const { userId, profile, refreshProfile } = useAppData();
   const ui = useUiPrefs({ userId, saved: profile?.ui_prefs, onPersisted: refreshProfile });
   const saved: string[] = ui.prefs.myLists.order;
   // With nothing saved, My Lists draws mobile's own default (my-lists.tsx:
-  // Watchlist ahead of Top 5, Shared ahead of Smart lists), not web's. The rows
+  // Watchlist ahead of Top 5), not web's. The rows
   // start from that, so the screen shows the order the viewer is looking at
   // and the first move changes only what they moved.
   const base = saved.length ? (orderMyListsSections(saved) as string[]) : MOBILE_DEFAULT;
-  const shown = base.filter(id => id in LABELS && (id !== 'shared' || hasShared));
+  const shown = base.filter(id => id in LABELS);
   const isDefault = saved.length === 0;
 
   const nudge = (id: string, delta: -1 | 1) => {

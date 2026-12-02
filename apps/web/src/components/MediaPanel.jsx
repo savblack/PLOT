@@ -68,10 +68,6 @@ import TitleFootBar from './TitleFootBar.jsx';
 import { COMMON } from '../copy/common.js';
 import { MEDIA } from '../copy/media.js';
 import { MEDIA_PANEL } from '../copy/mediaPanel.js';
-import { SavedByTooRow } from './WatchTogetherParts.jsx';
-import { SHOW_WATCH_TOGETHER } from '../launchFeatures.js';
-import { isSharedList } from '@plot/core/sharedLists.js';
-import { MemberStack } from './CollaborativeListParts.jsx';
 import { clearUndo } from '@plot/core/undo.js';
 import Icon from './Icon.jsx';
 import { Tag } from './Chip.jsx';
@@ -852,7 +848,7 @@ function pillButtonStyle(variant) {
 
 /* ── Add to custom list sheet ── */
 function AddToCustomListSheet({ details, itemId, itemType, onClose }) {
-  const { customLists, topLists, profile, user } = useApp();
+  const { customLists, topLists, profile } = useApp();
   const art = useUserArtwork();
   const { lists, ownedCount, createList, addItem, removeItem, isInList } = customLists;
   const [creatingName, setCreatingName] = useState('');
@@ -1152,10 +1148,6 @@ function AddToCustomListSheet({ details, itemId, itemType, onClose }) {
                   <strong>{list.name}</strong>
                   <small>{MEDIA.titleCount((list.items || []).length)}</small>
                 </span>
-                {/* Shared lists sit among yours, marked by who is on them (canvas A6). */}
-                {SHOW_WATCH_TOGETHER && isSharedList(list, user?.id) && (
-                  <MemberStack people={(list.people || []).filter(p => p.user_id !== user?.id)} />
-                )}
                 <span className="add-list-check">
                   {checked && <svg viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3" style={{ width: 12, height: 12 }}><polyline points="20 6 9 17 4 12"/></svg>}
                 </span>
@@ -1894,7 +1886,6 @@ export default function MediaPanel({ itemId, itemType, initialListOpen = false, 
                 provider logos, because that answers the question at a glance.
                 Everything it used to sit under — the overview, the cast, the
                 trailer, the episode guide — now sits under it. ── */}
-            {SHOW_WATCH_TOGETHER && details && <SavedByTooRow tmdbId={itemId} mediaType={itemType} />}
             {details && (
               <section className="panel-card panel-watch">
                 <button

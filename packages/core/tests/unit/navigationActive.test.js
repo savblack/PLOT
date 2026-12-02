@@ -1,29 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isActiveView, viewFromPath } from '../../navigation.js';
+import { APP_NAV_ITEMS, isActiveView, isMoreView, viewFromPath } from '../../navigation.js';
 
 const active = (path, id) => isActiveView(viewFromPath(path), id);
 
-test('Compare stays lit on a comparison with one person', () => {
-  assert.equal(active('/compare', 'compare'), true);
-  assert.equal(active('/u/sam/compare', 'compare'), true);
-  assert.equal(active('/u/sam/compare/', 'compare'), true);
+test('removed features have no nav item or active More state', () => {
+  assert.equal(APP_NAV_ITEMS.some(item => ['together', 'compare'].includes(item.id)), false);
+  for (const path of ['/together', '/together/pick', '/compare', '/u/sam/compare']) {
+    assert.equal(isMoreView(viewFromPath(path)), false, path);
+  }
 });
 
-test('a profile, or another profile sub-page, does not light Compare', () => {
-  assert.equal(active('/u/sam', 'compare'), false);
-  assert.equal(active('/u/sam/history', 'compare'), false);
-  assert.equal(active('/u/compare', 'compare'), false);
-});
-
-test('nested pages keep their parent lit', () => {
-  assert.equal(active('/together/pick', 'together'), true);
-  assert.equal(active('/home', 'compare'), false);
+test('nested My Lists pages keep their parent lit', () => {
+  assert.equal(active('/my-lists/want', 'my-lists'), true);
+  assert.equal(active('/home', 'my-lists'), false);
 });
 
 test('isMoreView: More lights for the places it opens, not for tabs', async () => {
-  const { isMoreView } = await import('../../navigation.js');
-  for (const view of ['tonight', 'together', 'together/session/abc', 'compare', 'u/maya/compare', 'notifications', 'new-releases', 'settings', 'profile', 'your-people']) {
+  for (const view of ['tonight', 'notifications', 'new-releases', 'settings', 'profile', 'your-people']) {
     assert.equal(isMoreView(view), true, view);
   }
   for (const view of ['home', 'calendar', 'my-lists', 'my-lists/want', 'history', 'search', 'u/maya', '']) {

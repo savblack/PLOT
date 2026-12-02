@@ -1,22 +1,16 @@
-// Taste overlap: how two people's watch histories compare. Part of the Premium
-// "Deeper viewing stats" benefit (copy/plansPage.js, id 'fullStats').
+// Taste overlap: how two people's watch histories compare.
 //
-// Pure functions over history rows, the shape the `taste_overlap` RPC returns
-// (one row per title: tmdb_id, media_type, title, poster_path, rating 1-10,
-// genre_ids, release_date). Fetching lives in useTasteOverlap.js; rendering is
-// per app. Rows are deduplicated again here so the maths holds for any history
-// list, not only the RPC's.
+// Kept for the For You feed (Dec 2026). The Compare UI and its hooks
+// (useTasteOverlap, useSavedComparisons) are deleted; the pure maths here
+// stays because For You reuses matchPercent, genreSplit and tasteOverlap to
+// weight recommendations by taste affinity.
+//
+// Pure functions over history rows (one row per title: tmdb_id, media_type,
+// title, poster_path, rating 1-10, genre_ids, release_date). Rows are
+// deduplicated here so the maths holds for any history list.
 
 import { genreCounts, averageStars, detailsKey } from './historyStats.js';
 import { normalizeRating, MAX_RATING } from './ratings.js';
-import { colors } from './tokens.js';
-
-/**
- * Where share posts point: a public page explaining taste match, since the
- * people reading a post aren't signed in. Never the comparison itself: it
- * belongs to two people, and only one of them chose to post it.
- */
-export const SHARE_LINK = 'https://theplot.tv/taste-match';
 
 /** Below this many titles you have both rated, a match % is noise. */
 export const MIN_SHARED_RATINGS = 5;
@@ -191,166 +185,5 @@ export function tasteOverlap(mineRows, theirRows, { lovedLimit = 3, disagreeLimi
     critic: { mine: avgMine, theirs: avgTheirs, tougher },
     loved,
     disagree,
-  };
-}
-
-
-/**
- * A made-up comparison for the picker to show before anyone is chosen, in the
- * shape tasteOverlap() returns. Genre ids are 1-based positions in
- * TASTE_OVERLAP.exampleGenres, never TMDB ids, and it carries no titles: a
- * sample must not name or draw a film nobody looked up. exampleOverlap() adds
- * titles that came from a TMDB response.
- */
-export const EXAMPLE_OVERLAP = Object.freeze({
-  watched: { mine: 212, theirs: 164, both: 88 },
-  sharedRated: 41,
-  match: 82,
-  genres: [
-    { id: 1, mine: 34, theirs: 29 },
-    { id: 2, mine: 18, theirs: 27 },
-    { id: 3, mine: 21, theirs: 12 },
-  ],
-  sharedGenreId: 1,
-  decades: { mine: 2010, theirs: 1990 },
-  critic: { mine: 3.8, theirs: 3.2, tougher: /** @type {'theirs'} */ ('theirs') },
-  loved: [],
-  disagree: [],
-});
-
-/** How many titles the sample says are on both watchlists. */
-export const EXAMPLE_SHARED_WATCHLIST = 14;
-
-// Made-up ratings (10-point, as stored) for the sample's titles, in order:
-// six both people loved, then three they disagree on.
-const EXAMPLE_LOVED = [[10, 9], [9, 10], [9, 9], [8, 10], [10, 8], [8, 9]];
-const EXAMPLE_DISAGREE = [[9, 3], [4, 10], [8, 2]];
-
-/**
- * The sample comparison with "You both loved" and "Where you disagree" filled
- * in, so it shows everything a real one between two full profiles would.
- * `titles` must come from a TMDB response (the picker passes this week's
- * trending list); the ratings laid over them are invented. With too few
- * titles a section stays empty and the views leave it out.
- *
- * @param {Array<{ tmdb_id: number, media_type: string, title: string, poster_path: string | null }>} [titles]
- */
-export function exampleOverlap(titles = []) {
-  const usable = titles.filter(t => t && t.tmdb_id != null && t.title && t.poster_path);
-  const rate = (pairs, offset) => pairs.flatMap(([mine, theirs], i) => {
-    const t = usable[offset + i];
-    return t ? [{ tmdb_id: t.tmdb_id, media_type: t.media_type || 'movie', title: t.title, poster_path: t.poster_path, mine, theirs }] : [];
-  });
-  return {
-    ...EXAMPLE_OVERLAP,
-    loved: rate(EXAMPLE_LOVED, 0),
-    disagree: rate(EXAMPLE_DISAGREE, EXAMPLE_LOVED.length),
-  };
-}
-
-/** The most characters of a name the overlap circles have room for. */
-export const VENN_NAME_MAX = 9;
-
-/**
- * A person's name as drawn inside their circle. The space between the
- * overlap and the circle's edge is about 60 of the drawing's 300 units, which
- * at the label's size holds nine characters; a longer name used to run over
- * the circle's edge. The full name is still what a screen reader hears.
- * @param {string | null | undefined} name
- * @returns {string}
- */
-export function vennName(name) {
-  const chars = Array.from(String(name || '').trim());
-  if (chars.length <= VENN_NAME_MAX) return chars.join('');
-  return `${chars.slice(0, VENN_NAME_MAX - 1).join('').trimEnd()}…`;
-}
-
-/**
- * Genre names for EXAMPLE_OVERLAP, keyed the way the comparison views expect.
- * @param {string[]} names TASTE_OVERLAP.exampleGenres
- * @returns {Map<number, string>}
- */
-export function exampleGenreNames(names) {
-  return new Map(names.map((name, index) => [index + 1, name]));
-}
-
-/**
- * Who you can compare with: anyone public, or anyone private who has accepted
- * your follow. Mirrors the RPC's visibility test; the RPC is the authority.
- * @param {{ is_public?: boolean | null, follow_status?: string | null }} person
- */
-export function canCompare(person) {
-  return !!person && (!!person.is_public || person.follow_status === 'accepted');
-}
-
-/**
- * Whether a comparison is open to this viewer. Premium on either side unlocks
- * it (taste_overlap, 20261119120000), and the client cannot see the other
- * person's subscription, so it always asks: only the server's
- * `premium_required` refusal shows the upsell. While loading it reads as
- * open, so a Free viewer comparing with a Premium member never sees the
- * upsell flash first.
- * @param {string | null | undefined} error the useTasteOverlap error
- */
-export function compareUnlocked(error) {
-  return error !== 'premium_required';
-}
-
-/**
- * Share card grounds, all from the shared tokens. Charcoal uses the dark
- * surface rather than the near-black page ground so the panels still read.
- * `hero`/`heroInk` are the solid panel the headline number sits on.
- */
-export const SHARE_CARD_THEMES = {
-  cream: {
-    ground: colors.light.bg, ink: colors.light.textPrimary, soft: colors.light.textSecondary,
-    panel: colors.light.surface, panelInk: colors.light.textPrimary, kicker: colors.light.accentText,
-    meFill: colors.light.accentFill,
-    hero: colors.light.surfaceRaised, heroInk: colors.light.textPrimary,
-  },
-  pink: {
-    ground: colors.light.accentFill, ink: colors.light.onAccentFill, soft: colors.light.textPrimary,
-    panel: colors.light.surface, panelInk: colors.light.textPrimary, kicker: colors.light.onAccentFill,
-    // The pink avatar would vanish into a pink ground.
-    meFill: colors.light.surface,
-    hero: colors.light.surface, heroInk: colors.light.textPrimary,
-  },
-  charcoal: {
-    ground: colors.dark.surface, ink: colors.dark.textPrimary, soft: colors.dark.textSecondary,
-    panel: colors.dark.surfaceRaised, panelInk: colors.dark.textPrimary, kicker: colors.dark.accentText,
-    meFill: colors.light.accentFill,
-    hero: colors.dark.surfaceRaised, heroInk: colors.dark.textPrimary,
-  },
-};
-
-/**
- * Whether the share card may carry the other person's name. It goes to social
- * media without their say, so only a name they already show the world
- * (a public profile) is allowed; everyone else is "a friend". Decided with
- * Savannah on 2026-09-25.
- * @param {{ is_public?: boolean | null } | null | undefined} target
- */
-export function canNameOnShareCard(target) {
-  return !!target?.is_public;
-}
-
-/**
- * What the share card says. `friendName` is null unless the sharer asked for
- * it AND canNameOnShareCard allows it.
- * @param {TasteOverlap} overlap
- * @param {{ display_name?: string | null, username?: string | null, is_public?: boolean | null }} target
- * @param {{ showName?: boolean }} [opts]
- */
-export function shareCardContent(overlap, target, { showName = false } = {}) {
-  const name = target?.display_name || target?.username || null;
-  const friendName = showName && canNameOnShareCard(target) ? name : null;
-  const argument = overlap.disagree[0] || null;
-  return {
-    friendName,
-    match: overlap.match,
-    watchedInCommon: overlap.watched.both,
-    loved: overlap.loved.slice(0, 3),
-    sharedGenreId: overlap.sharedGenreId,
-    biggestArgument: argument ? argument.title : null,
   };
 }

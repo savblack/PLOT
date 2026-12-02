@@ -7,8 +7,7 @@
     "/save",
     "/sitemap-lists.xml",
     "/sitemap-profiles.xml",
-    "/u/*",
-    "/watch-with/*"
+    "/u/*"
   ],
   "exclude": []
 }

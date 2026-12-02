@@ -1,9 +1,7 @@
 // The cards above Home's feed: an import progress card and the checklist.
 // An import comes first. The checklist shows alongside it (Finishing touches,
 // or the Premium checklist for a member in their first week; the two never
-// stack). The Watch together invitation that used to sit here was removed on
-// 15 Nov 2026: Premium is asked for once, in the sidebar, and Watch together
-// explains itself on its own page.
+// stack). Premium is asked for once, in the sidebar.
 //
 // The rule is in @plot/core/homeTopCards.js so mobile can decide the same
 // way; its Home still mounts the three cards separately

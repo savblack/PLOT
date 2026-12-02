@@ -89,7 +89,7 @@ function TabsLayout() {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const drawer = useDrawer();
-  // More is lit on the pages it opens (Decide, Compare, Notifications and the
+  // More is lit on the pages it opens (Decide, Notifications and the
   // rest), as on web, so the bar always says where you are.
   const pathname = usePathname();
   const moreActive = drawer.isOpen || isMoreView(pathname.split('?')[0].replace(/^\/(\(app\)\/?)?/, ''));
@@ -173,7 +173,6 @@ function TabsLayout() {
       <Tabs.Screen name="guide" options={{ href: null }} />
       <Tabs.Screen name="new-releases" options={{ href: null }} />
       <Tabs.Screen name="u/[username]" options={{ href: null }} />
-      <Tabs.Screen name="compare" options={{ href: null }} />
       <Tabs.Screen name="insights" options={{ href: null }} />
       <Tabs.Screen name="settings" options={{ href: null }} />
       <Tabs.Screen name="search"   options={{ href: null }} />
@@ -186,7 +185,6 @@ function TabsLayout() {
       <Tabs.Screen name="my-lists-layout" options={{ href: null }} />
       <Tabs.Screen name="app-icon" options={{ href: null }} />
       <Tabs.Screen name="smart-list/[id]" options={{ href: null }} />
-      <Tabs.Screen name="together" options={{ href: null }} />
       <Tabs.Screen name="profile-section" options={{ href: null }} />
       <Tabs.Screen name="person/[personId]" options={{ href: null }} />
       <Tabs.Screen name="browse" options={{ href: null }} />
@@ -199,4 +197,3 @@ function TabsLayout() {
 export default function AppLayout() {
   return <TabsLayout />;
 }
-

@@ -5,7 +5,7 @@ import {
   nudgeSidebarItem, orderMyListsSections, orderSidebarItems, resetMyListsOrder, resetSidebar, setCardStyle, setDensity, setMyListsCollapsed, setMyListsCollapsedMany,
 } from '../../uiPrefs.js';
 
-const NAV = ['search', 'home', 'calendar', 'my-lists', 'history', 'guide', 'tonight', 'together', 'settings'].map(id => ({ id }));
+const NAV = ['search', 'home', 'calendar', 'my-lists', 'history', 'guide', 'tonight', 'settings'].map(id => ({ id }));
 const ids = (items) => items.map(i => i.id);
 
 test('normalize: garbage and unknown values fall back to the defaults', () => {
@@ -37,9 +37,9 @@ test('sidebar: a saved order moves only the middle and never the fixed ends', ()
 });
 
 test('sidebar: items missing from the saved order keep their default place at the end; unknown ids are ignored', () => {
-  const out = ids(orderSidebarItems(NAV, ['together', 'removed-item', 'guide']));
-  assert.deepEqual(out.slice(1, 3), ['together', 'guide']);
-  assert.deepEqual(out.slice(3, -1), ['home', 'calendar', 'my-lists', 'history', 'tonight']);
+  const out = ids(orderSidebarItems(NAV, ['tonight', 'removed-item', 'guide']));
+  assert.deepEqual(out.slice(1, 3), ['tonight', 'guide']);
+  assert.deepEqual(out.slice(3, -1), ['home', 'calendar', 'my-lists', 'history']);
 });
 
 test('sidebar: nudging saves the whole order, stops at the edges, and reset clears it', () => {
@@ -66,15 +66,14 @@ test('my lists: unknown and repeated section ids are dropped on read', () => {
 
 test('my lists: sections missing from a saved order follow it in their default order', () => {
   assert.deepEqual(orderMyListsSections([]), [...MY_LISTS_SECTION_IDS]);
-  assert.deepEqual(orderMyListsSections(['smart', 'lists']), ['smart', 'lists', 'watching', 'top', 'shared']);
+  assert.deepEqual(orderMyListsSections(['smart', 'lists']), ['smart', 'lists', 'watching', 'top']);
 });
 
-test('my lists: moving a section among the ones shown keeps a section the viewer cannot see', () => {
-  // Shared is off for this viewer, so it is not in what they see.
+test('my lists: moving a section saves the visible order', () => {
   const shown = ['watching', 'top', 'lists', 'smart'];
   const moved = nudgeMyListsSection(defaultUiPrefs(), shown, 'lists', -1);
-  assert.deepEqual(moved.myLists.order, ['watching', 'lists', 'top', 'smart', 'shared']);
-  assert.deepEqual(moveMyListsSection(moved, shown, 'smart', 0).myLists.order, ['smart', 'watching', 'top', 'lists', 'shared']);
+  assert.deepEqual(moved.myLists.order, ['watching', 'lists', 'top', 'smart']);
+  assert.deepEqual(moveMyListsSection(moved, shown, 'smart', 0).myLists.order, ['smart', 'watching', 'top', 'lists']);
   // The ends do not wrap, and an unknown id changes nothing.
   assert.deepEqual(nudgeMyListsSection(defaultUiPrefs(), shown, 'watching', -1), defaultUiPrefs());
   assert.deepEqual(moveMyListsSection(defaultUiPrefs(), shown, 'nope', 0), defaultUiPrefs());

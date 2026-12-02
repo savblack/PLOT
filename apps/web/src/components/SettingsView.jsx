@@ -40,7 +40,6 @@ import { MODERATION } from '../copy/moderation.js';
 import { useBlocks } from '@plot/core/useBlocks.js';
 import { IANA_TIMEZONES } from '../utils/timezones.js';
 import { REGIONS, DEFAULT_REGION, regionName } from '@plot/core/regions.js';
-import { SHOW_WATCH_TOGETHER } from '../launchFeatures.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
 import { beginPremiumFirstWeek } from '../utils/premiumFirstWeekState.js';
 import { SETTINGS_SECTIONS, settingsSelectionSummary } from '@plot/core/settings.js';
@@ -57,9 +56,7 @@ import ResponsiveDialog from './ResponsiveDialog.jsx';
 import DialogActions from './DialogActions.jsx';
 import ConfirmModal from './ConfirmModal.jsx';
 import PlotLoader from '@plot/ui/PlotLoader.jsx';
-import { WatchTogetherSettings } from './WatchTogetherParts.jsx';
 import WatchlistVisibilitySetting from './WatchlistVisibilitySetting.jsx';
-import { WATCH_TOGETHER } from '@plot/core/copy/watchTogether.js';
 import { createImportReporter, IMPORT_ENTRY_POINTS } from '@plot/core/importPipeline.js';
 import { LETTERBOXD_IMPORT_ABANDON } from '@plot/core/letterboxdImportPrompt.js';
 import { clearLetterboxdImport, readLetterboxdImportPrompt } from '../utils/letterboxdImportPrompt.js';
@@ -2042,14 +2039,6 @@ export default function SettingsView() {
 
       </div>
 
-          {SHOW_WATCH_TOGETHER && (
-            <div className="settings-group">
-              <div className="settings-group-title">{WATCH_TOGETHER.settings.title}</div>
-              <div className="settings-row" style={{ cursor: 'default', display: 'block' }}>
-                <WatchTogetherSettings user={user} profile={profile} />
-              </div>
-            </div>
-          )}
           <BlockedAccounts viewerId={user?.id} />
           <div className="settings-group">
         {/* Export all data */}

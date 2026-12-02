@@ -51,7 +51,6 @@ export function membershipDate(billing) {
  */
 export const MEMBERSHIP_FEATURE_PATHS = {
   pick: '/tonight',
-  together: '/together',
   lists: '/my-lists',
   stats: '/history',
   customise: '/settings/themes',

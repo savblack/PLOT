@@ -967,7 +967,6 @@ ${GTM_NOSCRIPT}
   <ul class="nav-links" id="navLinks">
     <li><a href="${FEED_PATH}"${nav === 'whats-on' ? ' class="current" aria-current="page"' : ''}>What's On</a></li>
     <li><a href="${SITE}/pricing">Pricing</a></li>
-    <li class="nav-more"><a href="${SITE}/taste-match">Taste match</a></li>
     <li class="nav-more"><a href="${SITE}/about">About</a></li>
     <li class="nav-more"><a href="${SITE}/support">Support</a></li>
     <li><a href="${APP}/login?src=whats_on_nav" data-cta="nav">Log in</a></li>

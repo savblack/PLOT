@@ -59,7 +59,7 @@ export default function WatchlistVisibilityScreen() {
             {people.length === 0 && <Text style={styles.hint}>{T.pickEmpty}</Text>}
             {people.map(p => {
               const name = p.display_name || p.username || '';
-              const relation = p.is_follower && p.is_partner ? T.followerAndPartner : p.is_partner ? T.partner : T.follower;
+              const relation = p.is_follower ? T.follower : T.otherViewer;
               return (
                 <View key={p.id} style={styles.person}>
                   <Avatar url={p.avatar_url} name={name} size={36} colors={colors} />

@@ -3,7 +3,7 @@ import { createBrowserRouter, Navigate, Outlet, useLocation, useSearchParams } f
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import RouteErrorBoundary from './components/RouteErrorBoundary.jsx';
 import LoadingSpinner from './components/LoadingSpinner.jsx';
-import { SHOW_PRICING_PAGE, SHOW_WATCH_TOGETHER, SHOW_COMPARE } from './launchFeatures.js';
+import { SHOW_PRICING_PAGE } from './launchFeatures.js';
 import { GUIDE_ENABLED } from '@plot/core/features.js';
 import {
   loadDiscoverView, loadTonightView, loadGuideView, loadCalendarView, loadMyListsView,
@@ -42,9 +42,6 @@ const ThemesGallery = lazy(() => import('./components/ThemesGallery.jsx'));
 const ImportView  = lazy(() => import('./components/ImportView.jsx'));
 const NotificationsView = lazy(() => import('./components/NotificationsView.jsx'));
 const YourPeopleView = lazy(() => import('./components/YourPeopleView.jsx'));
-const WatchTogetherView = lazy(() => import('./components/WatchTogetherView.jsx'));
-const WatchTogetherLinkPage = lazy(() => import('./components/WatchTogetherLinkPage.jsx'));
-const ListInvitePage = lazy(() => import('./components/ListInvitePage.jsx'));
 
 // Standalone pages
 const AuthCallbackPage  = lazy(() => import('./pages/AuthCallbackPage.jsx'));
@@ -67,8 +64,6 @@ const NewsletterUnsubscribePage = lazy(() => import('./pages/NewsletterUnsubscri
 const NewsletterConfirmPage = lazy(() => import('./pages/NewsletterConfirmPage.jsx'));
 const TalentPage        = lazy(() => import('./pages/TalentPage.jsx'));
 const PlansPage         = lazy(() => import('./pages/PlansPage.jsx'));
-const TasteOverlapPage  = lazy(() => import('./pages/TasteOverlapPage.jsx'));
-const ComparePickerPage = lazy(() => import('./pages/ComparePickerPage.jsx'));
 const BrowsePage        = lazy(() => import('./pages/BrowsePage.jsx'));
 
 // Home reads its starting filters once, so a new genre link has to remount it.
@@ -143,7 +138,7 @@ const router = createBrowserRouter([
   // App shell — layout route with child views
   {
     element: wrap(
-      <ProtectedRoute publicPrefixes={['/u/', '/watch-with/', '/join-list/']}>
+      <ProtectedRoute publicPrefixes={['/u/']}>
         <AppErrorBoundary><App /></AppErrorBoundary>
       </ProtectedRoute>
     ),
@@ -153,11 +148,6 @@ const router = createBrowserRouter([
       { path: 'u/:username/history', element: wrap(<ProfileSectionPage section="history" />) },
       { path: 'u/:username/favourites', element: wrap(<ProfileSectionPage section="favourites" />) },
       { path: 'u/:username/lists', element: wrap(<ProfileSectionPage section="lists" />) },
-      // Hidden while SHOW_COMPARE is off: old links land on the profile / Home.
-      ...(SHOW_COMPARE ? [
-        { path: 'u/:username/compare', element: wrap(<TasteOverlapPage />) },
-        { path: 'compare',  element: wrap(<ComparePickerPage />) },
-      ] : []),
       { path: 'home',     element: wrap(<HomeRoute />) },
       { path: 'new-releases', element: wrap(<NewReleasesView />) },
       { path: 'tonight',  element: wrap(<TonightView />) },
@@ -180,18 +170,6 @@ const router = createBrowserRouter([
       { path: 'notifications', element: wrap(<NotificationsView />) },
       { path: 'your-people', element: wrap(<YourPeopleView />) },
       { path: 'import',   element: wrap(<ImportView />) },
-      ...(SHOW_WATCH_TOGETHER ? [
-        { path: 'together', element: wrap(<WatchTogetherView />) },
-        { path: 'together/pick', element: wrap(<WatchTogetherView page="pick" />) },
-        { path: 'together/invite', element: wrap(<WatchTogetherView page="invite" />) },
-        { path: 'together/with/:usernames', element: wrap(<WatchTogetherView page="with" />) },
-        { path: 'together/decide/:username', element: wrap(<WatchTogetherView page="mood" />) },
-        { path: 'together/session/:sessionId', element: wrap(<WatchTogetherView page="session" />) },
-        { path: 'together/join/:username', element: wrap(<WatchTogetherView page="join" />) },
-        { path: 'watch-with/:username/:key', element: wrap(<WatchTogetherLinkPage />) },
-        // Collaborative list invites (PLO-525): Premium host, friends join free.
-        { path: 'join-list/:key', element: wrap(<ListInvitePage />) },
-      ] : []),
     ],
   },
 
