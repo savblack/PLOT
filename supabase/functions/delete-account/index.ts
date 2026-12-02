@@ -76,7 +76,12 @@ async function handleRequest(req: Request): Promise<Response> {
     // (the auth row is gone but the client still holds the old token). Treat
     // it as success so the caller can finish signing out instead of showing a
     // scary "Unauthorized" error on what is effectively a completed deletion.
-    const isUserGone = authError?.message?.toLowerCase().includes('user not found')
+    // GoTrue answers a token for a deleted user with code `user_not_found`
+    // ("User from sub claim in JWT does not exist", status 403 or 404).
+    const authMessage = authError?.message?.toLowerCase() ?? ''
+    const isUserGone = (authError as { code?: string } | null)?.code === 'user_not_found'
+      || authMessage.includes('user not found')
+      || authMessage.includes('does not exist')
       || authError?.status === 404
     if (isUserGone) {
       return new Response(JSON.stringify({ success: true, already_deleted: true }), {
