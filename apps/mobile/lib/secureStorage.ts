@@ -127,6 +127,12 @@ async function decrypt(key: string, value: string): Promise<string | null> {
 // build. A release build never writes one and deletes any it finds.
 export const secureSessionStorage = {
   async getItem(key: string) {
+    // The cache holds the newest session this app run has read or written. It
+    // wins over storage: when a Keychain write failed, storage holds nothing
+    // or an older session whose refresh token was already used, and returning
+    // either would sign the person out.
+    const cached = sessionCache.get(key);
+    if (cached !== null) return cached;
     const stored = await AsyncStorage.getItem(key);
     if (!stored) return null;
     if (stored.startsWith('{')) {

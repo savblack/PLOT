@@ -188,3 +188,12 @@ test('reports same kind on different actions separately', () => {
   r.report(new Error('-34018'), 'set');
   assert.equal(reported.length, 2);
 });
+
+test('classifies the expo-secure-store missing-entitlement message seen in PostHog', () => {
+  const err = new Error("Calling the 'setValueWithKeyAsync' function has failed\n→ Caused by: KeyChainException: A required entitlement is not present.");
+  assert.equal(classifyKeychainError(err), 'missing_entitlement');
+});
+
+test('classifies the iOS "User interaction is not allowed" message', () => {
+  assert.equal(classifyKeychainError(new Error('User interaction is not allowed.')), 'interaction_not_allowed');
+});

@@ -28,8 +28,11 @@ export function classifyKeychainError(error) {
   for (const [code, kind] of Object.entries(KNOWN_CODES)) {
     if (msg.includes(code)) return kind;
   }
-  if (/missing.?entitlement/i.test(msg)) return 'missing_entitlement';
-  if (/interaction.?not.?allowed/i.test(msg)) return 'interaction_not_allowed';
+  // Match the code names and the messages iOS and expo-secure-store actually
+  // show, e.g. "KeyChainException: A required entitlement is not present."
+  // (seen in PostHog, 16 Oct 2026) and "User interaction is not allowed."
+  if (/missing.?entitlement|required entitlement is not present/i.test(msg)) return 'missing_entitlement';
+  if (/interaction.?not.?allowed|interaction is not allowed/i.test(msg)) return 'interaction_not_allowed';
   return 'other';
 }
 
