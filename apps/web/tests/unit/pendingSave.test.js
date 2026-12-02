@@ -275,16 +275,17 @@ test('fetchFromTMDBResolved: 429 then 200 → retried, resolves ok', async () =>
 
 test('fetchFromTMDBResolved: honours the proxy Retry-After window', async () => {
   await withFakeFetch([
-    { status: 429, headers: { 'Retry-After': '10' } },
+    { status: 429, headers: { 'Retry-After': '2' } },
     { status: 200, body: { id: 6 } },
   ], async () => {
     const waits = [];
     const res = await fetchFromTMDBResolved('/movie/6', {}, {
       retryDelays: [1],
       sleepFn: async ms => { waits.push(ms); },
+      jitterFn: ms => ms,
     });
     assert.equal(res.ok, true);
-    assert.deepEqual(waits, [10000]);
+    assert.deepEqual(waits, [2000]);
   });
 });
 
