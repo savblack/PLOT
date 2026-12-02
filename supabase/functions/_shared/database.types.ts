@@ -2629,6 +2629,30 @@ export type Database = {
         }
         Relationships: []
       }
+      title_au_providers: {
+        Row: {
+          checked_at: string
+          has_au_rent_buy: boolean
+          has_au_streaming: boolean
+          media_type: string
+          tmdb_id: number
+        }
+        Insert: {
+          checked_at?: string
+          has_au_rent_buy?: boolean
+          has_au_streaming?: boolean
+          media_type: string
+          tmdb_id: number
+        }
+        Update: {
+          checked_at?: string
+          has_au_rent_buy?: boolean
+          has_au_streaming?: boolean
+          media_type?: string
+          tmdb_id?: number
+        }
+        Relationships: []
+      }
       title_page_index: {
         Row: {
           last_seen_at: string
@@ -3423,6 +3447,19 @@ export type Database = {
         }
         Relationships: []
       }
+      title_indexable_titles: {
+        Row: {
+          has_au_streaming: boolean | null
+          has_user_activity: boolean | null
+          is_indexable: boolean | null
+          is_tracked: boolean | null
+          is_trending: boolean | null
+          media_type: string | null
+          title: string | null
+          tmdb_id: number | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       accept_list_invite: { Args: { p_key: string }; Returns: string }
@@ -3773,7 +3810,23 @@ export type Database = {
         Args: { p_owner: string; p_viewer: string }
         Returns: undefined
       }
+      list_title_index_allowlist: {
+        Args: never
+        Returns: {
+          media_type: string
+          tmdb_id: number
+        }[]
+      }
       record_kofi_tip: { Args: { p_payload: Json }; Returns: Json }
+      record_title_au_providers: {
+        Args: {
+          p_has_au_rent_buy: boolean
+          p_has_au_streaming: boolean
+          p_media_type: string
+          p_tmdb_id: number
+        }
+        Returns: undefined
+      }
       record_title_page_index: { Args: { p_rows: Json }; Returns: number }
       refresh_premium_badges: { Args: never; Returns: number }
       release_marketing_linear_mirror: {

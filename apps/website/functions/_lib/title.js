@@ -7,8 +7,8 @@ import { cacheable, keep, lookup, tagged } from './edgeCache.js';
 import { FOOTER_HTML } from './footer.generated.js';
 import { renderTitlePage } from './titleRenderer.generated.js';
 
-// Bumped 2026-11-24 so cached pages drop TMDB aggregateRating from JSON-LD.
-export const TITLE_CACHE_VERSION = 6;
+// Bumped 2026-11-30 so cached pages pick up noindex on thin title pages.
+export const TITLE_CACHE_VERSION = 7;
 
 export { cacheable };
 
@@ -17,6 +17,35 @@ const TMDB_WORKER = 'https://tmdb-proxy.sav-black.workers.dev/';
 const FALLBACK = '<!doctype html><meta charset="utf-8">'
   + '<title>Plot</title>'
   + '<p style="font-family:sans-serif;padding:40px">This page is briefly unavailable. Please try again in a moment.</p>';
+
+const ALLOWLIST_TTL_MS = 60 * 60 * 1000;
+let allowlistMemory = { keys: null, at: 0 };
+
+function hasAuStreaming(providers) {
+  const au = (providers && providers.results && providers.results.AU) || {};
+  return Boolean((au.flatrate && au.flatrate.length) || (au.free && au.free.length) || (au.ads && au.ads.length));
+}
+
+async function loadKeepIndexKeys() {
+  if (allowlistMemory.keys && (Date.now() - allowlistMemory.at) < ALLOWLIST_TTL_MS) {
+    return allowlistMemory.keys;
+  }
+  try {
+    const res = await fetch(`${UPSTREAM}?index-allowlist=1`, { headers: { accept: 'application/json', ...AUTH_HEADERS } });
+    if (!res.ok) return allowlistMemory.keys || new Set();
+    const body = await res.json();
+    const keys = new Set(Array.isArray(body.keys) ? body.keys : []);
+    allowlistMemory = { keys, at: Date.now() };
+    return keys;
+  } catch {
+    return allowlistMemory.keys || new Set();
+  }
+}
+
+async function titleKeepIndexed(type, id) {
+  const keys = await loadKeepIndexKeys();
+  return keys.has(`${type}:${id}`);
+}
 
 // Unique title URLs rarely hit the Pages cache. Render from the Cloudflare
 // TMDB Worker so each first visit avoids a Supabase function response. Keep
@@ -36,7 +65,9 @@ async function directTitlePage(type, slug, region) {
   // The Worker can fall back to Supabase when its direct TMDB key is absent.
   // Only the direct response is an egress reduction.
   if (!upstream.ok || upstream.headers.get('x-plot-backend') !== 'tmdb') return null;
-  const response = renderTitlePage(await upstream.json(), type, id, slug, region || 'US', FOOTER_HTML);
+  const data = await upstream.json();
+  const keepIndexed = hasAuStreaming(data['watch/providers']) ? true : await titleKeepIndexed(type, id);
+  const response = renderTitlePage(data, type, id, slug, region || 'US', FOOTER_HTML, keepIndexed);
   response.headers.set('X-Plot-Backend', 'tmdb');
   return response;
 }
@@ -136,6 +167,7 @@ async function renderTitle(rawType, slug, country, params) {
     const cacheControl = shareable
       ? upstream.headers.get('cache-control') || 'public, s-maxage=86400, stale-while-revalidate=604800'
       : 'no-store';
+    const robots = upstream.headers.get('x-robots-tag');
     if (upstream.status >= 300 && upstream.status < 400 && location) {
       response = new Response(null, {
         status: upstream.status,
@@ -143,6 +175,7 @@ async function renderTitle(rawType, slug, country, params) {
           Location: location,
           'Cache-Control': cacheControl,
           'X-Plot-Backend': 'supabase',
+          ...(robots ? { 'X-Robots-Tag': robots } : {}),
         },
       });
     } else {
@@ -154,6 +187,7 @@ async function renderTitle(rawType, slug, country, params) {
           'Content-Type': 'text/html; charset=utf-8',
           'Cache-Control': cacheControl,
           'X-Plot-Backend': 'supabase',
+          ...(robots ? { 'X-Robots-Tag': robots } : {}),
         },
       });
     }

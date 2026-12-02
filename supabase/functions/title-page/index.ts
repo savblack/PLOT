@@ -109,6 +109,8 @@ ${FOOTER_HTML}
       'Cache-Control': cache
         ? 'public, s-maxage=86400, stale-while-revalidate=604800'
         : 'no-store',
+      // Mirror the robots meta so cached HTML and non-HTML fetchers agree.
+      ...(/<meta name="robots" content="noindex/.test(head) ? { 'X-Robots-Tag': 'noindex' } : {}),
     },
   });
 }
@@ -129,6 +131,16 @@ const dedupe = (arr: Prov[]) => {
   const seen = new Set<number>();
   return arr.filter((p) => p && !seen.has(p.provider_id) && seen.add(p.provider_id));
 };
+type WatchProviders = { results?: Record<string, { flatrate?: Prov[]; free?: Prov[]; ads?: Prov[]; rent?: Prov[]; buy?: Prov[] }> } | null | undefined;
+// Indexability uses Australia, not the visitor's region. Rent/buy is recorded
+// but is not a keep-index reason (see migration 20261124120000).
+const auProviderBuckets = (providers: WatchProviders) => providers?.results?.AU || {};
+const hasAuStreaming = (providers: WatchProviders) =>
+  dedupe([
+    ...(auProviderBuckets(providers).flatrate || []),
+    ...(auProviderBuckets(providers).free || []),
+    ...(auProviderBuckets(providers).ads || []),
+  ]).length > 0;
 const provChip = (p: Prov) =>
   `<span class="prov">${img(p.logo_path, 'w45') ? `<img src="${esc(img(p.logo_path, 'w45'))}" alt="" loading="lazy">` : ''}${esc(p.provider_name)}</span>`;
 
@@ -170,53 +182,36 @@ async function buildTitlesSitemap(): Promise<{ xml: string; count: number }> {
     titles.push({ media_type: type, tmdb_id: id, title: String(t || '') });
   };
 
-  // Do not cap the tracked catalogue at 1,500. New Thursday seeds can have
-  // null popularity and would otherwise fall below that cutoff.
+  // The view already applies the keep rules (AU streaming, Plot user
+  // activity, current trending snapshot, marketing_tracked_titles).
+  let viewError: string | null = null;
   for (let from = 0; from < INDEX_LIMIT; from += INDEX_PAGE) {
-    const { data: tracked, error } = await supabase
-      .from('marketing_tracked_titles')
+    const { data: indexable, error } = await supabase
+      .from('title_indexable_titles')
       .select('media_type, tmdb_id, title')
-      .order('popularity', { ascending: false })
+      .order('tmdb_id', { ascending: true })
       .range(from, from + INDEX_PAGE - 1);
-    if (error || !tracked?.length) break;
-    for (const t of tracked) add(t.media_type, t.tmdb_id, t.title);
-    if (tracked.length < INDEX_PAGE) break;
+    if (error) {
+      viewError = error.message;
+      break;
+    }
+    if (!indexable?.length) break;
+    for (const t of indexable) add(t.media_type, t.tmdb_id, t.title);
+    if (indexable.length < INDEX_PAGE) break;
+  }
+  if (viewError) {
+    // Fail closed: never republish the unfiltered 25k catalogue if the
+    // indexability view is missing (migration not applied yet).
+    reportError('title-page', 'title_indexable_titles read failed:', viewError);
+    throw new Error(`title_indexable_titles: ${viewError}`);
   }
 
-  const { data: snaps } = await supabase
-    .from('marketing_trending_snapshots')
-    .select('items')
-    .order('snapshot_date', { ascending: false })
-    .limit(1);
-  for (const it of ((snaps?.[0]?.items as unknown[] | null) || [])) add((it as any).media_type, (it as any).tmdb_id, (it as any).title);
-
-  // Every title a title page has rendered or linked to, most recently seen
-  // first. last_seen_at moves at most once a week unless the stored title
-  // changed (record_title_page_index). This sitemap is the only reader and
-  // only uses the order; the 45,000 cap is still above the table, so a week
-  // of staleness does not drop a URL.
-  for (let from = 0; from < INDEX_LIMIT; from += INDEX_PAGE) {
-    const { data: seen, error } = await supabase
-      .from('title_page_index')
-      .select('media_type, tmdb_id, title')
-      .order('last_seen_at', { ascending: false })
-      .range(from, from + INDEX_PAGE - 1);
-    if (error || !seen?.length) break;
-    for (const t of seen) add(t.media_type, t.tmdb_id, t.title);
-    if (seen.length < INDEX_PAGE) break;
-  }
-
+  // Live TMDB trending can be newer than the weekly snapshot in the view.
   const key = Deno.env.get('TMDB_API_KEY');
   if (key) {
     const feeds: { path: string; type: 'movie' | 'tv' }[] = [
       { path: 'trending/movie/week', type: 'movie' },
-      { path: 'movie/popular', type: 'movie' },
-      { path: 'movie/now_playing', type: 'movie' },
-      { path: 'movie/upcoming', type: 'movie' },
       { path: 'trending/tv/week', type: 'tv' },
-      { path: 'tv/popular', type: 'tv' },
-      { path: 'tv/on_the_air', type: 'tv' },
-      { path: 'tv/airing_today', type: 'tv' },
     ];
     const requests = feeds.flatMap(({ path, type }) =>
       [1, 2, 3].map(async (pageNumber) => {
@@ -280,6 +275,61 @@ async function titlesSitemap(req: Request, mode: string): Promise<Response> {
 // names the pages crawlers reach through "More like this". Never holds up
 // the response: the write is handed to EdgeRuntime.waitUntil, and a failed
 // write just means the sitemap learns of the title next time.
+async function titleIsKeepIndexed(type: 'movie' | 'tv', id: number): Promise<boolean> {
+  const { data, error } = await admin()
+    .from('title_indexable_titles')
+    .select('has_user_activity, is_tracked, is_trending')
+    .eq('media_type', type)
+    .eq('tmdb_id', id)
+    .maybeSingle();
+  if (error) {
+    reportError('title-page', 'title_indexable_titles lookup failed:', error.message);
+    return false;
+  }
+  const row = data as { has_user_activity?: boolean; is_tracked?: boolean; is_trending?: boolean } | null;
+  return Boolean(row && (row.has_user_activity || row.is_tracked || row.is_trending));
+}
+
+const hasAuRentBuy = (providers: WatchProviders) =>
+  dedupe([
+    ...(auProviderBuckets(providers).rent || []),
+    ...(auProviderBuckets(providers).buy || []),
+  ]).length > 0;
+function recordAuProviders(type: 'movie' | 'tv', id: number, providers: WatchProviders) {
+  const runtime = (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime;
+  const work = async () => {
+    const { error } = await admin().rpc('record_title_au_providers', {
+      p_media_type: type,
+      p_tmdb_id: id,
+      p_has_au_streaming: hasAuStreaming(providers),
+      p_has_au_rent_buy: hasAuRentBuy(providers),
+    });
+    if (error) reportError('title-page', 'title_au_providers write failed:', error.message);
+  };
+  if (runtime) runtime.waitUntil(work());
+  else void work();
+}
+
+async function titleIndexAllowlist(): Promise<Response> {
+  const { data, error } = await admin().rpc('list_title_index_allowlist');
+  if (error) {
+    reportError('title-page', 'list_title_index_allowlist failed:', error.message);
+    return new Response(JSON.stringify({ keys: [] }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+    });
+  }
+  const keys = ((data || []) as { media_type: string; tmdb_id: number }[])
+    .filter((row) => row && (row.media_type === 'movie' || row.media_type === 'tv') && Number.isInteger(row.tmdb_id) && row.tmdb_id > 0)
+    .map((row) => `${row.media_type}:${row.tmdb_id}`);
+  return new Response(JSON.stringify({ keys }), {
+    headers: {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400',
+    },
+  });
+}
+
 function recordTitles(rows: IndexedTitle[]) {
   const runtime = (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime;
   scheduleTitleIndexWrite(rows, async (unique) => {
@@ -292,6 +342,7 @@ Deno.serve(async (req) => {
   const url = new URL(req.url);
   const sitemapMode = url.searchParams.get('sitemap');
   if (sitemapMode === '1' || sitemapMode === 'refresh') return titlesSitemap(req, sitemapMode);
+  if (url.searchParams.get('index-allowlist') === '1') return titleIndexAllowlist();
   const type = url.searchParams.get('type') === 'tv' ? 'tv' : url.searchParams.get('type') === 'movie' ? 'movie' : null;
   const slug = url.searchParams.get('slug') || '';
   const region = (url.searchParams.get('r') || 'US').toUpperCase().slice(0, 2) || 'US';
@@ -317,6 +368,11 @@ Deno.serve(async (req) => {
   } catch {
     return page('Plot', '<meta name="robots" content="noindex">', '<p>Temporarily unavailable.</p>', 502, false);
   }
+
+  // Persist AU flags for the sitemap view, and look up the non-AU keep list,
+  // before the shared renderer body (which starts at `const isMovie`).
+  recordAuProviders(type, id, data['watch/providers']);
+  const keepIndexed = await titleIsKeepIndexed(type, id);
 
   const isMovie = type === 'movie';
   const title = (isMovie ? data.title : data.name) || 'Untitled';
@@ -355,6 +411,10 @@ Deno.serve(async (req) => {
   const regionData = data['watch/providers']?.results?.[region] || {};
   const streaming = dedupe([...(regionData.flatrate || []), ...(regionData.free || []), ...(regionData.ads || [])]);
   const rentBuy = dedupe([...(regionData.rent || []), ...(regionData.buy || [])]);
+  // keepIndexed is set by the Edge Function (DB allowlist) or passed into the
+  // Cloudflare renderer. AU streaming is computed from this payload so a
+  // first-time title does not depend on the backfill table.
+  const indexable = hasAuStreaming(data['watch/providers']) || keepIndexed === true;
   let inCinemas = false;
   if (isMovie && data.status === 'Released' && date) {
     const days = (Date.now() - new Date(date).getTime()) / 86400000;
@@ -550,7 +610,7 @@ Deno.serve(async (req) => {
     } } : {}),
     url: canonicalUrl,
   });
-  const head = `<meta name="description" content="${esc(desc)}">
+  const head = `${indexable ? '' : '<meta name="robots" content="noindex">\n'}<meta name="description" content="${esc(desc)}">
 <link rel="canonical" href="${esc(canonicalUrl)}">
 <meta property="og:type" content="${isMovie ? 'video.movie' : 'video.tv_show'}">
 <meta property="og:title" content="${esc(metaTitle)}">
