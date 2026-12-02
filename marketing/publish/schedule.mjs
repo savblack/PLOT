@@ -36,6 +36,7 @@ import { buildPayload, sendTimeFor, publishDay, SERVICE } from './payload.mjs';
 import { PUBLISH_TZ } from '../lib/dates.mjs';
 import { queueBlockReason } from '../lib/pipelineGate.mjs';
 import { imageBlockReason, trailerCaption } from './guards.mjs';
+import { BUFFER_PUSH_SKIPPED_MESSAGE, bufferPushEnabled } from '../lib/bufferPush.mjs';
 
 const DRY_RUN = process.env.DRY_RUN === '1';
 const PUSH_AS_DRAFT = process.env.BUFFER_PUSH_AS_DRAFT !== '0';
@@ -286,6 +287,11 @@ const scheduleOne = async (supabase, post, pub, budget, schedules, taken, flagge
 };
 
 const main = async () => {
+  if (!bufferPushEnabled()) {
+    console.log(BUFFER_PUSH_SKIPPED_MESSAGE);
+    return;
+  }
+
   const supabase = getSupabase();
   const runId = await startBatchRun(supabase);
 
