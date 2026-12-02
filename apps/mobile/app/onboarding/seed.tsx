@@ -12,7 +12,7 @@
  * held in the flow context and saved to the watchlist once, when the services
  * step finishes, so backing out of a later step costs nothing.
  */
-import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import {
   View, Text, TouchableOpacity, FlatList, Image, ScrollView,
   StyleSheet, Dimensions,
@@ -146,14 +146,28 @@ export default function Seed() {
   const isSelected = (item: SearchResult) => selected.some(i => i.id === item.id);
   const count = selected.length;
 
+  // Once skip or finish fires, ignore further taps. Set synchronously at the
+  // top of the handler so a second tap in the same frame is a no-op.
+  const committedRef = useRef(false);
+
   // Skip saves nothing and goes straight to Home: titles already picked are
   // forgotten, on purpose (decided 2026-11-16). It is offered whatever is
   // picked and from the import sources too, exactly as web's top-bar Skip
   // (skipToHome in apps/web/src/pages/OnboardingFlow.jsx).
-  const skip = async () => {
+  //
+  // Optimistic: navigate first, persist after. The auth guard sees
+  // onboarding as complete immediately (via optimisticComplete); the DB
+  // write runs in the background. A failure leaves the user on Home for
+  // this session; the next sign-in retries onboarding.
+  const skip = () => {
+    if (committedRef.current) return;
+    committedRef.current = true;
     flow.completeStep(showSources ? 'import' : 'seed', { skipped: true });
-    const ok = await flow.save({ skipSeeds: true, skipServices: true });
-    if (ok) router.replace('/(app)');
+    flow.optimisticComplete();
+    router.replace('/(app)');
+    flow.save({ skipSeeds: true, skipServices: true }).catch(err => {
+      console.warn('[onboarding] background save failed after skip', err);
+    });
   };
 
   // Picking a source opens its sheet; the import starts there and runs in
