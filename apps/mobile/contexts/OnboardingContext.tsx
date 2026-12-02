@@ -20,13 +20,6 @@ import { createContext, useContext } from 'react';
 
 export const OnboardingRefreshContext = createContext<() => Promise<void>>(async () => {});
 
-/**
- * Set onboarding_complete to true in the root layout's state without waiting
- * for a network read. Used by the skip/finish handlers so navigation happens
- * instantly and AuthGuard never sees the stale `false`.
- */
-export const OnboardingOptimisticCompleteContext = createContext<() => void>(() => {});
-
 // null: the profile row has not loaded. false: setup is still to do.
 // true: this account already finished. The onboarding stack reads it so a
 // finished account passing through does not count as the start of setup.
@@ -36,6 +29,3 @@ export function useOnboardingRefresh() {
   return useContext(OnboardingRefreshContext);
 }
 
-export function useOnboardingOptimisticComplete() {
-  return useContext(OnboardingOptimisticCompleteContext);
-}

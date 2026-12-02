@@ -23,7 +23,7 @@ import { consumeSimklState, exchangeSimklCode } from '../hooks/useSimklSync';
 import { consumeMagicLink } from '../lib/magicLink';
 import { ThemeProvider, useTheme } from '../contexts/ThemeContext';
 import { AppDataProvider, useAppData } from '../contexts/AppDataContext';
-import { OnboardingCompleteContext, OnboardingOptimisticCompleteContext, OnboardingRefreshContext } from '../contexts/OnboardingContext';
+import { OnboardingCompleteContext, OnboardingRefreshContext } from '../contexts/OnboardingContext';
 import { DrawerProvider, useDrawer } from '../contexts/DrawerContext';
 import { MediaPanelProvider, useMediaPanel } from '../contexts/MediaPanelContext';
 import DrawerMenu from '../components/DrawerMenu';
@@ -251,12 +251,6 @@ function RootInner() {
     setProfileReady(true);
   }, []);
 
-  // Set the guard's cached value to true without a network read. Skip and
-  // finish call this before navigating so AuthGuard never sees the stale false.
-  const optimisticCompleteOnboarding = useCallback(() => {
-    setOnboardingComplete(true);
-  }, []);
-
   // Re-read the profile on demand. The seed screen awaits this after it writes
   // onboarding_complete, so AuthGuard below never routes off the stale value.
   const refreshOnboarding = useCallback(async () => {
@@ -396,11 +390,9 @@ function RootInner() {
             <RootDrawerMenu />
             <RootMediaPanel />
             <OnboardingCompleteContext.Provider value={onboardingComplete}>
-              <OnboardingOptimisticCompleteContext.Provider value={optimisticCompleteOnboarding}>
-                <OnboardingRefreshContext.Provider value={refreshOnboarding}>
-                  <AuthGuard session={session} onboardingComplete={onboardingComplete} />
-                </OnboardingRefreshContext.Provider>
-              </OnboardingOptimisticCompleteContext.Provider>
+              <OnboardingRefreshContext.Provider value={refreshOnboarding}>
+                <AuthGuard session={session} onboardingComplete={onboardingComplete} />
+              </OnboardingRefreshContext.Provider>
             </OnboardingCompleteContext.Provider>
             {/* After the navigator so it draws on top. The panel has its own. */}
             <UndoToast />

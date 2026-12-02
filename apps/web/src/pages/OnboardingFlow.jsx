@@ -23,7 +23,7 @@ import { useImportStart } from '../hooks/useImportStart.js';
 import { finishingTouchesKey, serialiseFinishingTouches, startFinishingTouches } from '@plot/core/finishingTouches.js';
 import { useWatchlist } from '../hooks/useWatchlist.js';
 import { usePremium } from '../hooks/usePremium.js';
-import { getPremiumCheckoutIntent, takePremiumCheckoutIntent } from '../utils/premiumCheckoutIntent.js';
+import { takePremiumCheckoutIntent } from '../utils/premiumCheckoutIntent.js';
 import { SHOW_PRICING_PAGE } from '../launchFeatures.js';
 import { readPendingSave } from '../utils/pendingSave.js';
 import { writeOnboardingStash, takeOnboardingStash } from '../utils/onboardingStash.js';
@@ -32,7 +32,7 @@ import { readStorage, writeStorage } from '../utils/storage.js';
 import { clearPremiumTrialPrompt, requestPremiumTrialPrompt } from '@plot/core/premiumTrialPrompt.js';
 import { cacheOnboardingComplete } from '../utils/sessionCache.js';
 import { isPreviewDeployment } from '../utils/previewDeployment.js';
-import { runOptimisticSkip } from '../utils/onboardingExit.js';
+import { runGuardedExit } from '../utils/onboardingExit.js';
 import {
   previousOnboardingComplete,
   readOnboardingUntilDecided,
@@ -104,7 +104,8 @@ export default function OnboardingFlow() {
 
   // Once any exit path fires (Skip, Continue on the last step), ignore further
   // clicks. Set synchronously at the top of the handler so a second tap in the
-  // same frame is a no-op; navigation follows immediately.
+  // same frame is a no-op. Navigation happens only after the profile write
+  // succeeds, so the 10 Nov gate loop cannot start.
   const committedRef = useRef(false);
 
   /* ── Auth ── */
@@ -311,37 +312,18 @@ export default function OnboardingFlow() {
   // Skip saves nothing: titles already picked on step 1 are forgotten, on
   // purpose (decided 2026-11-16). Mobile's Skip does the same.
   //
-  // Optimistic when no Premium checkout intent is pending: navigate first,
-  // persist after. The session cache keeps ProtectedRoute from bouncing back
-  // while the write is in flight. A background failure leaves the user on
-  // Home for this session; the next sign-in retries onboarding.
-  //
-  // When a Stripe checkout intent IS pending, await save first so the
-  // redirect doesn't abort the in-flight profile write.
+  // The profile write must land before we leave this page. Navigating first
+  // reopened the 10 Nov loop: Home's gate read a still-false flag and sent
+  // the account back here. Instant feedback is the Skip button disabling as
+  // soon as save() sets `saving`. A failed write stays here, shows the
+  // error, and releases the guard so they can retry.
   const skipToHome = () => {
-    if (SHOW_PRICING_PAGE && getPremiumCheckoutIntent()) {
-      if (committedRef.current) return;
-      committedRef.current = true;
-      completeStep(step, { skipped: true });
-      save({ seeds: [], providers: [] }).then(async (ok) => {
-        if (!ok) { committedRef.current = false; return; }
-        const path = await exitPath();
-        if (path) navigate(path, { replace: true });
-      }).catch(() => { committedRef.current = false; });
-      return;
-    }
-    // Common case: no Stripe intent. Navigate immediately, persist in the
-    // background (apps/web/src/utils/onboardingExit.js).
-    runOptimisticSkip({
+    runGuardedExit({
       guard: committedRef,
-      markComplete: () => {
-        completeStep(step, { skipped: true });
-        cacheOnboardingComplete(user.id);
-      },
+      onStart: () => completeStep(step, { skipped: true }),
+      persist: () => save({ seeds: [], providers: [] }),
       resolvePath: exitPath,
       navigate: (path) => navigate(path, { replace: true }),
-      persist: () => save({ seeds: [], providers: [] }),
-      onError: (err) => console.warn('[onboarding] background save failed after skip', err),
     });
   };
 

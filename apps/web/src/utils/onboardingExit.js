@@ -1,11 +1,16 @@
 /**
- * Optimistic-exit helpers for the onboarding skip path.
+ * Guarded exit helpers for the onboarding skip (and finish) paths.
  *
- * skipToHome fires navigate BEFORE the profile write resolves, so the user
- * never waits. The session cache keeps ProtectedRoute from bouncing back
- * while the write is in flight. A background failure leaves the user on Home
- * for this session; the next sign-in retries onboarding, which is acceptable
- * for a rare network error.
+ * Skip must write `onboarding_complete` before navigating to Home. Navigating
+ * first is what caused the 10 Nov 2026 loop: Home's gate read a still-false
+ * flag and sent the account back to /onboarding, which sent it to Home again.
+ * The smoke tests in apps/web/tests/smoke/onboarding-gate.spec.js pin that.
+ * A failed write must stay on onboarding and offer retry
+ * (apps/web/tests/smoke/onboarding-recovery.spec.js).
+ *
+ * Instant feedback comes from the Skip button disabling as soon as `persist`
+ * starts (`saving` is set synchronously). Extra taps are ignored until a
+ * failed write releases the guard.
  *
  * Tests: apps/web/tests/unit/onboardingSkip.test.js
  */
@@ -24,29 +29,38 @@ export function acquireGuard(guard) {
 }
 
 /**
- * Optimistic skip: navigate before persist settles.
+ * Run a guarded onboarding exit: persist first, navigate only after it
+ * succeeds.
  *
  * Contract:
- * - `navigate` fires before `persist` resolves.
- * - A rejected or false-returning `persist` calls `onError`; navigation
- *   is not reversed (the session cache keeps the user on Home).
- * - A second call with the same guard is a no-op.
+ * - The guard is taken synchronously, so a second call is a no-op.
+ * - `onStart` (if given) runs synchronously after the guard is taken.
+ * - `navigate` fires only after `persist` resolves true.
+ * - A rejected or false-returning `persist` releases the guard, does not
+ *   navigate, and calls `onError`.
  *
  * @param {object} opts
  * @param {{ current: boolean }} opts.guard
- * @param {() => void} opts.markComplete  — synchronous (session cache, analytics)
+ * @param {() => void} [opts.onStart]
+ * @param {() => Promise<boolean>} opts.persist
  * @param {() => Promise<string|null>} opts.resolvePath
  * @param {(path: string) => void} opts.navigate
- * @param {() => Promise<boolean>} opts.persist
  * @param {(err?: unknown) => void} [opts.onError]
+ * @returns {Promise<void>|void}
  */
-export function runOptimisticSkip({ guard, markComplete, resolvePath, navigate, persist, onError }) {
+export function runGuardedExit({ guard, onStart, persist, resolvePath, navigate, onError }) {
   if (!acquireGuard(guard)) return;
-  markComplete();
-  resolvePath().then(path => { if (path) navigate(path); });
-  persist().then(ok => {
-    if (ok === false && onError) onError();
-  }).catch(err => {
+  if (onStart) onStart();
+  return persist().then(async (ok) => {
+    if (!ok) {
+      guard.current = false;
+      if (onError) onError();
+      return;
+    }
+    const path = await resolvePath();
+    if (path) navigate(path);
+  }).catch((err) => {
+    guard.current = false;
     if (onError) onError(err);
   });
 }

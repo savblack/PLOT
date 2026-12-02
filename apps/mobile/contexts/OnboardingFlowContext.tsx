@@ -20,7 +20,7 @@ import { startFinishingTouchesFor } from '../lib/finishingTouches';
 import { setPendingImportSource } from '../lib/pendingImport';
 import { notifyOnboardingCompleted } from '@plot/core/brevoLifecycleClient.js';
 import { useAppData } from './AppDataContext';
-import { useOnboardingRefresh, useOnboardingOptimisticComplete } from './OnboardingContext';
+import { useOnboardingRefresh } from './OnboardingContext';
 import { previousOnboardingComplete, shouldTrackOnboardingCompleted } from '@plot/core/onboardingGate.js';
 import { requestPremiumTrialPrompt } from '@plot/core/premiumTrialPrompt.js';
 
@@ -60,8 +60,6 @@ interface OnboardingFlow {
   completeStep: (name: OnboardingStep, opts?: { skipped?: boolean }) => void;
   /** Saves everything and leaves onboarding. Resolves false (with `saveError` set) when the write failed. */
   save: (opts?: { skipSeeds?: boolean; skipServices?: boolean }) => Promise<boolean>;
-  /** Mark onboarding complete in the auth guard's cache without a network read. */
-  optimisticComplete: () => void;
   saving: boolean;
   saveError: string | null;
 }
@@ -77,7 +75,6 @@ export function useOnboardingFlow(): OnboardingFlow {
 export function OnboardingFlowProvider({ children }: { children: ReactNode }) {
   const { watchlist } = useAppData();
   const refreshOnboarding = useOnboardingRefresh();
-  const optimisticComplete = useOnboardingOptimisticComplete();
 
   const [firstName, setFirstName] = useState('');
   const [seeds, setSeeds] = useState<PickedTitle[]>([]);
@@ -201,8 +198,8 @@ export function OnboardingFlowProvider({ children }: { children: ReactNode }) {
   // doesn't remount a screen's effects.
   const value = useMemo<OnboardingFlow>(() => ({
     firstName, seeds, toggleSeed, importSource, setImportSource, importJob, setImportJob, region, setRegion,
-    selectedServiceIds, toggleService, services, setServices, completeStep, save, optimisticComplete, saving, saveError,
-  }), [firstName, seeds, toggleSeed, importSource, importJob, region, setRegion, selectedServiceIds, toggleService, services, setServices, completeStep, save, optimisticComplete, saving, saveError]);
+    selectedServiceIds, toggleService, services, setServices, completeStep, save, saving, saveError,
+  }), [firstName, seeds, toggleSeed, importSource, importJob, region, setRegion, selectedServiceIds, toggleService, services, setServices, completeStep, save, saving, saveError]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
