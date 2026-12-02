@@ -27,6 +27,7 @@ import { posterUrl, profileUrl, Palette, fontFamily, fontSize, spacing, radii } 
 import { PEOPLE } from '@plot/core/copy/people.js';
 import { STREAMING_ALERTS } from '@plot/core/copy/streamingAlerts.js';
 import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
+import { SHOW_SHARED_LISTS } from '../../lib/launchFeatures';
 import { usePushAlerts } from '@plot/core/usePushAlerts.js';
 import { PUSH_ALERTS } from '@plot/core/copy/pushAlerts.js';
 import EmptyState from '../../components/EmptyState';
@@ -85,7 +86,8 @@ export default function NotificationsScreen() {
   }, [pushParams, userId, openPanel]);
 
   const go = (n: NotificationRow) => {
-    if ((isTitleNotification(n) || isAlertNotification(n)) && n.tmdb_id != null) openPanel(n.tmdb_id, n.media_type === 'movie' ? 'movie' : 'tv');
+    if (SHOW_SHARED_LISTS && n.type === 'watch_together_list') router.push('/(app)/my-lists');
+    else if ((isTitleNotification(n) || isAlertNotification(n)) && n.tmdb_id != null) openPanel(n.tmdb_id, n.media_type === 'movie' ? 'movie' : 'tv');
     else if (n.type === 'follow_request') router.push('/(app)/requests');
     // No feed surface on mobile yet (SHOW_SOCIAL_FEED is off on both
     // platforms), so post activity opens the actor instead of a dead route.

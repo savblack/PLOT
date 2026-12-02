@@ -19,6 +19,9 @@ import { localDateStr } from '../utils/date.js';
 import ListsLoading from './ListsLoading.jsx';
 import { CustomListSection, FavoritesSection, WantToWatchSection } from './ListSections.jsx';
 import { SmartListSection } from './SmartListSection.jsx';
+import { COLLABORATIVE_LISTS } from '@plot/core/copy/collaborativeLists.js';
+import { isSharedList } from '@plot/core/sharedLists.js';
+import { SHOW_SHARED_LISTS } from '../launchFeatures.js';
 import SideFilters, { FilterRow } from './SideFilters.jsx';
 import MobilePageControls from './MobilePageControls.jsx';
 import GroupedFilterMenu from './GroupedFilterMenu.jsx';
@@ -144,7 +147,10 @@ export default function ListPage({ smartList: smartSeams = null } = {}) {
   const customId = customListIdFromKey(key);
   const list = customId ? customLists.lists.find(l => l.id === customId) : null;
   const smartList = customId && !list ? customLists.smartLists?.find(l => l.id === customId) : null;
-  const resolvedView = view === 'auto' ? (narrow ? 'rows' : 'grid') : view;
+  // A shared list opens as a poster grid at every width (canvas A8); other
+  // lists open as rows on a narrow screen.
+  const sharedGrid = SHOW_SHARED_LISTS && isSharedList(list, user?.id);
+  const resolvedView = view === 'auto' ? (narrow && !sharedGrid ? 'rows' : 'grid') : view;
 
   const sortItems = useCallback((items) => sortListItems(items, sort), [sort]);
 

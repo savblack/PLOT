@@ -39,8 +39,16 @@ export const SHOW_APPLE_LOGIN = featureOn('appleLogin', APPLE_LOGIN_LAUNCHED, KI
 const PRICING_PAGE_LAUNCHED = true;
 export const SHOW_PRICING_PAGE = featureOn('pricingPage', PRICING_PAGE_LAUNCHED, KILLED_AT_LOAD);
 
+// Shared (collaborative) lists: viewing and editing lists someone invited you
+// to. ON by default (the feature stays). Set VITE_SHOW_SHARED_LISTS=false to
+// hide them in an environment. Adding new people is paused (Watch Together
+// removed). Mobile mirror: apps/mobile/lib/launchFeatures.ts.
+const SHARED_LISTS_LAUNCHED = import.meta.env.VITE_SHOW_SHARED_LISTS !== 'false';
+export const SHOW_SHARED_LISTS = featureOn('sharedLists', SHARED_LISTS_LAUNCHED, KILLED_AT_LOAD);
+
 /** Launch settings before any kill switch, by switch name. */
 export const LAUNCH_DEFAULTS = Object.freeze({
+  sharedLists: SHARED_LISTS_LAUNCHED,
   pricingPage: PRICING_PAGE_LAUNCHED,
   appleLogin: APPLE_LOGIN_LAUNCHED,
   googleLogin: GOOGLE_LOGIN_LAUNCHED,

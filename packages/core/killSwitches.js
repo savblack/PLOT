@@ -22,6 +22,7 @@
 
 /** Feature name (as the apps use it) -> PostHog flag key. */
 export const KILL_SWITCHES = Object.freeze({
+  sharedLists: 'kill-shared-lists',
   pricingPage: 'kill-pricing-page',
   appleLogin: 'kill-apple-login',
   googleLogin: 'kill-google-login',

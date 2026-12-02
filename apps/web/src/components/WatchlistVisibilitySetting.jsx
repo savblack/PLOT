@@ -6,9 +6,7 @@ import { SettingsSwitch } from './SettingsPage.jsx';
 import Avatar from './Avatar.jsx';
 import { profileUrl } from '../utils/images.js';
 import { useWatchlistVisibility, useWatchlistViewers, watchlistVisibilityOptions } from '@plot/core/watchlistVisibility.js';
-
-/** Display name for a person row. */
-function personName(p) { return p?.display_name || p?.username || 'Someone'; }
+import { personName } from '@plot/core/sharedLists.js';
 function PersonAvatar({ person, size }) {
   const px = size === 'sm' ? 28 : 36;
   return <Avatar src={profileUrl(person?.avatar_path)} name={personName(person)} size={px} />;

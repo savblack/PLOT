@@ -76,6 +76,7 @@ import { BROADCAST_GUIDE } from '@plot/core/copy/broadcastGuide.js';
 import { broadcastRegionLabel } from '@plot/core/broadcastGuide.js';
 import { PROFILE_PRIVACY } from '@plot/core/copy/profilePrivacy.js';
 import { useWatchlistVisibility } from '@plot/core/watchlistVisibility.js';
+import { SHOW_SHARED_LISTS } from '../../lib/launchFeatures';
 import { buildCalendarEvents } from '@plot/core/calendar.js';
 import { generateICS } from '@plot/core/ics.js';
 import { shareCalendarFile } from '../../lib/shareCalendarFile';
@@ -426,14 +427,14 @@ function PremiumPreview({ expanded, setExpanded }: { expanded: boolean; setExpan
       {expanded && <View style={{ padding: spacing.md, gap: spacing.md }}>
         <Text style={{ color: colors.textPrimary }}>{PLANS_PAGE.lede}</Text>
         <Text style={{ color: colors.textPrimary, fontFamily: fontFamily.sansMedium }}>{PLANS_PAGE.free.name}</Text>
-        {PLANS_PAGE.freeFeatures.filter(f => f.id !== 'participation').map(feature => <Text key={feature.id} style={{ color: colors.textSecondary }}>
+        {PLANS_PAGE.freeFeatures.filter(f => SHOW_SHARED_LISTS || f.id !== 'participation').map(feature => <Text key={feature.id} style={{ color: colors.textSecondary }}>
           {feature.label}
         </Text>)}
         <Text style={{ color: colors.textSecondary }}>{PLANS_PAGE.customLists(FREE_CUSTOM_LIST_CAP)}</Text>
         <Text style={{ color: colors.textPrimary, fontFamily: fontFamily.sansMedium }}>{PLANS_PAGE.premium.name}</Text>
         <Text style={{ color: colors.textPrimary }}>{PLANS_PAGE.premium.priceTerms}</Text>
         <Text style={{ color: colors.textSecondary }}>{PLANS_PAGE.premium.trialNote}</Text>
-        {PLANS_PAGE.premiumFeatures.map(feature => <View key={feature.id} style={{ gap: spacing.xs }}>
+        {PLANS_PAGE.premiumFeatures.filter(f => f.id !== 'watchTogether' && (SHOW_SHARED_LISTS || f.id !== 'collaborativeLists')).map(feature => <View key={feature.id} style={{ gap: spacing.xs }}>
           <Text style={{ color: colors.textPrimary }}>{feature.label}</Text>
           <Text style={{ color: colors.textSecondary }}>{feature.description}</Text>
           {('pendingValidation' in feature && feature.pendingValidation) ? (

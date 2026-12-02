@@ -20,6 +20,9 @@ import { CUSTOM_LISTS } from '@plot/core/copy/customLists.js';
 import { MEDIA_PANEL } from '@plot/core/copy/mediaPanel.js';
 import { PUBLIC_PROFILE_PAGE } from '@plot/core/copy/publicProfilePage.js';
 import { SMART_LISTS } from '@plot/core/copy/smartLists.js';
+import { COLLABORATIVE_LISTS } from '@plot/core/copy/collaborativeLists.js';
+import { isSharedList } from '@plot/core/sharedLists.js';
+import { SHOW_SHARED_LISTS } from '../../lib/launchFeatures';
 import { EVENTS, track } from '../../lib/analytics';
 import { Palette, fontFamily, fontSize, spacing } from '../../lib/tokens';
 import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
@@ -41,15 +44,17 @@ export default function MyListsLayoutScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
-  const { userId, profile, refreshProfile } = useAppData();
+  const { userId, profile, refreshProfile, customLists } = useAppData();
+  const hasShared = SHOW_SHARED_LISTS && (customLists?.lists ?? []).some((list: Parameters<typeof isSharedList>[0]) => isSharedList(list, userId));
   const ui = useUiPrefs({ userId, saved: profile?.ui_prefs, onPersisted: refreshProfile });
   const saved: string[] = ui.prefs.myLists.order;
   // With nothing saved, My Lists draws mobile's own default (my-lists.tsx:
   // Watchlist ahead of Top 5), not web's. The rows
   // start from that, so the screen shows the order the viewer is looking at
   // and the first move changes only what they moved.
+  const labels = hasShared ? { ...LABELS, shared: COLLABORATIVE_LISTS.myLists.shared } : LABELS;
   const base = saved.length ? (orderMyListsSections(saved) as string[]) : MOBILE_DEFAULT;
-  const shown = base.filter(id => id in LABELS);
+  const shown = base.filter(id => id in labels);
   const isDefault = saved.length === 0;
 
   const nudge = (id: string, delta: -1 | 1) => {
@@ -68,7 +73,7 @@ export default function MyListsLayoutScreen() {
         <Text style={styles.intro}>{C.bodyArrows}</Text>
         {ui.error ? <Text style={styles.error} accessibilityRole="alert">{C.saveError}</Text> : null}
         <ReorderRows
-          rows={shown.map(id => ({ id, label: LABELS[id] }))}
+          rows={shown.map(id => ({ id, label: labels[id] }))}
           onNudge={nudge}
           labels={{ moveUp: C.moveUp, moveDown: C.moveDown }}
         />

@@ -52,7 +52,7 @@ import { loadPremiumEntitlement } from '@plot/core/billing.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
 import { ArtworkProvider } from '@plot/core/useUserArtwork.js';
 import { AppContext, useApp } from './hooks/useApp.js';
-
+import { SHOW_SHARED_LISTS } from './launchFeatures.js';
 import { useHistory } from '@plot/core/useHistory.js';
 import { useAccountSession } from '@plot/core/accountSession.js';
 import { useAccountValue } from '@plot/core/useAccountValue.js';
@@ -381,7 +381,7 @@ export default function App() {
   const reminders    = useReminders(user?.id);
   const topLists     = useTopLists(user?.id);
   const favorites    = useFavorites(user?.id, { watching, watchlist });
-  const customLists  = useCustomLists(user?.id);
+  const customLists  = useCustomLists(user?.id, { includeShared: SHOW_SHARED_LISTS });
 
   /* ── Pending "save to watchlist" deep link (newsletter / chart page) ── */
   const handleSaveResult = useCallback((result) => {

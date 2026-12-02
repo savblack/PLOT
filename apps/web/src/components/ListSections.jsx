@@ -27,6 +27,13 @@ import { CardGrid, ListCard, SelectCircle, WatchStatusChip } from './ListCards.j
 import { isFinishedStatus, listProgress, listWatchStatus } from '@plot/core/listWatchStatus.js';
 import { MEDIA } from '../copy/media.js';
 import { TOP_LIST_SIZE } from '@plot/core/listCollections.js';
+import { personName } from '@plot/core/sharedLists.js';
+import { ListPeopleLine, ListPeoplePanel, ListPeopleSheet, PlusSmallIcon } from './CollaborativeListParts.jsx';
+import { COLLABORATIVE_LISTS } from '@plot/core/copy/collaborativeLists.js';
+import { addedById, filterByAddedBy, listMembers, listOwner } from '@plot/core/sharedLists.js';
+import { relativeTime } from '@plot/core/date.js';
+import { SHOW_SHARED_LISTS } from '../launchFeatures.js';
+import Avatar from './Avatar.jsx';
 import { createUndoBatch, UNDO_ACTIONS } from '@plot/core/undo.js';
 import { SMART_LISTS } from '@plot/core/copy/smartLists.js';
 import { CUSTOM_LISTS } from '@plot/core/copy/customLists.js';
@@ -777,6 +784,12 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
   const { renameList, setListVisibility, addItem, removeItem, deleteList } = customLists;
   const visibility = listVisibility(list);
   const shareable = isListShareable(visibility, profile?.is_public);
+  const isOwner = list.role !== 'member';
+  const shared = SHOW_SHARED_LISTS && (!isOwner || list.people?.length > 0);
+  const others = (list.people || []).filter(p => p.user_id !== user?.id);
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const [addedBy, setAddedBy] = useState(/** @type {string | null} */ (null));
+  const [peopleOpen, setPeopleOpen] = useState(false);
   const selection = useListSelection();
   const [renaming, setRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState(list.name);
@@ -785,7 +798,10 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
 
   const allItems = list.items || [];
   const filtered = visibleItems ?? filterByTypeAndGenre(allItems, typeFilters, genreFilters);
-  const visible = filtered;
+  const members = shared ? listMembers(list, user?.id) : [];
+  const ownerId = members.find(m => m.isOwner)?.user_id ?? null;
+  const visible = shared ? filterByAddedBy(filtered, addedBy, ownerId) : filtered;
+  const P = COLLABORATIVE_LISTS.page;
 
   const submitRename = async () => {
     if (!renameValue.trim()) return;
@@ -800,16 +816,60 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
     batch.offer({ meta: { listName: list.name } });
   };
   const menuItems = [
-    { label: 'Rename', onClick: () => { setRenameValue(list.name); setRenaming(true); } },
-    ...LIST_VISIBILITIES.map(v => ({
+    ...(isOwner ? [{ label: 'Rename', onClick: () => { setRenameValue(list.name); setRenaming(true); } }] : []),
+    // Adding new people is paused (Watch Together removed).
+    ...(shared ? [{ label: COLLABORATIVE_LISTS.addPeoplePaused, disabled: true }] : []),
+    // Only the creator sets visibility, shares or deletes; members can leave.
+    ...(isOwner ? LIST_VISIBILITIES.map(v => ({
       label: PROFILE_PRIVACY.listVisibility[v], hint: PROFILE_PRIVACY.listVisibilityHint[v],
       checked: v === visibility, onClick: () => { if (v !== visibility) setListVisibility(list.id, v); },
-    })),
-    ...(shareable && share ? [{ label: 'Share link', onClick: () => share(list) }] : []),
-    { label: 'Delete list', onClick: () => setConfirmDelete(true), danger: true },
+    })) : []),
+    ...(isOwner && shareable && share ? [{ label: 'Share link', onClick: () => share(list) }] : []),
+    ...(isOwner ? [{ label: 'Delete list', onClick: () => setConfirmDelete(true), danger: true }] : []),
+    ...(!isOwner && shared ? [{ label: COLLABORATIVE_LISTS.leave, onClick: () => setConfirmLeave(true), danger: true }] : []),
   ];
   const kindOf = (item) => (item.media_type === 'tv' ? MEDIA.series : MEDIA.movie);
-  const subtitle = visibility === 'private' ? undefined : PROFILE_PRIVACY.listVisibility[visibility];
+  const PersonAvatarLocal = ({ person, size }) => <Avatar src={person?.avatar_url} name={personName(person)} size={size === 'xs' ? 24 : 44} />;
+  const adder = (item) => members.find(m => m.user_id === addedById(item, ownerId));
+  const addedByLabel = (item) => {
+    const a = adder(item);
+    if (!a) return null;
+    return a.user_id === user?.id ? COLLABORATIVE_LISTS.addedByYou : COLLABORATIVE_LISTS.addedBy(personName(a));
+  };
+  // The grid on a shared list reads like A5: title, then who added it.
+  const cardMeta = (item) => {
+    const by = addedByLabel(item);
+    if (shared && by) return by;
+    return kindOf(item);
+  };
+  // The rows read like B5: kind, then a byline with the adder's avatar.
+  const rowByline = (item) => {
+    const by = addedByLabel(item);
+    if (!by) return null;
+    return (
+      <div className="cl-byline">
+        <PersonAvatarLocal person={adder(item) || {}} size="xs" />
+        <span>{P.addedAgo(by, item.added_at ? relativeTime(item.added_at, undefined, profile?.region) : '')}</span>
+      </div>
+    );
+  };
+  const ownerPerson = listOwner(list);
+  const subtitle = shared
+    ? (isOwner ? P.sharedByYou : ownerPerson ? P.sharedBy(personName(ownerPerson)) : COLLABORATIVE_LISTS.sharedWith(others.map(personName).join(', ')))
+    : visibility === 'private' ? undefined : PROFILE_PRIVACY.listVisibility[visibility];
+  const sharedProps = shared && pageLayout ? {
+    shared: true,
+    sidePanel: (
+      <ListPeoplePanel members={members} total={allItems.length} filter={addedBy} onFilter={setAddedBy} />
+    ),
+    headerActions: (
+      <>
+        <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowAdd(true)}><PlusSmallIcon />{P.addTitle}</button>
+      </>
+    ),
+    lead: <ListPeopleLine members={members} total={allItems.length} onOpen={() => setPeopleOpen(true)} />,
+    onAdd: () => setShowAdd(true),
+  } : {};
 
   return (
     <Frame
@@ -817,6 +877,7 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
       progress={listProgress(allItems, historyEntries, watching?.items)}
       count={count ?? allItems.length}
       subtitle={subtitle}
+      {...sharedProps}
       headerRight={
         <>
           {shareable && share && <button type="button" className="btn btn-ghost btn-sm" onClick={() => share(list)}>{shareCopied ? COMMON.copied : COMMON.share}</button>}
@@ -870,7 +931,7 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
                 key={item.id}
                 title={title}
                 img={shownPoster(art, item)}
-                meta={kindOf(item)}
+                meta={cardMeta(item)}
                 {...(pageLayout ? cardState(item, historyEntries, privateNotes, watching?.items) : {})}
                 {...(pageLayout ? cardActions(item, favorites, watchlist, fw) : {})}
                 onOpen={() => openPanel(item.tmdb_id, item.media_type)}
@@ -884,7 +945,7 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
         {pageLayout && <div className="list-page-rows">{visible.map(item => {
           const title = item.title || MEDIA.unknown;
           const open = () => selection.editMode ? selection.toggle(item.tmdb_id) : openPanel(item.tmdb_id, item.media_type);
-          return <ListPageRow key={`row:${item.id}`} item={item} title={title} meta={kindOf(item)} open={open} selection={selection} watchStatus={listWatchStatus(item, historyEntries, watching?.items)} />;
+          return <ListPageRow key={`row:${item.id}`} item={item} title={title} meta={kindOf(item)} open={open} selection={selection} watchStatus={listWatchStatus(item, historyEntries, watching?.items)} note={!selection.editMode && shared && rowByline(item)} />;
         })}</div>}
         </div>
       )}
@@ -916,6 +977,19 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
           onConfirm={async () => { await deleteList(list.id); onDeleted?.(); }}
           onClose={() => setConfirmDelete(false)}
         />
+      )}
+      {confirmLeave && (
+        <ConfirmModal
+          title={COLLABORATIVE_LISTS.leaveTitle(list.name)}
+          message={COLLABORATIVE_LISTS.leaveBody}
+          confirmLabel={COLLABORATIVE_LISTS.leave}
+          danger
+          onConfirm={async () => { await customLists.leaveList(list.id); onDeleted?.(); }}
+          onClose={() => setConfirmLeave(false)}
+        />
+      )}
+      {peopleOpen && (
+        <ListPeopleSheet members={members} onClose={() => setPeopleOpen(false)} />
       )}
     </Frame>
   );

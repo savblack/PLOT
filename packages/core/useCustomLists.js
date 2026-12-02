@@ -15,13 +15,17 @@ import { isSmartList } from './smartLists.js';
  * @typedef {Object} CreateListOptions
  * @property {import('./undo.js').UndoOption} [undo] offer "List created · Undo"
  *   (`true`), or add it to a batch the caller offers once its own steps are done.
- *   Undo deletes the new list.
+ *   Undo deletes the new list. Shared lists never offer it (customListCreation.js).
  * @property {() => void} [onUndone] after an undo has deleted the list, e.g. to
  *   leave the new list's page.
  */
 
 /**
- * User-created custom lists.
+ * User-created custom lists, plus (with includeShared) the shared lists the
+ * user is a member of. Shared lists come from Watch together
+ * (supabase/migrations/20260927120000_watch_together_shared_lists.sql): each
+ * list gains `role` ('owner' | 'member') and `people` (owner and members),
+ * and members edit through RPCs because items stay owned by the list owner.
  *
  * Smart lists (rows with `rules`, Premium) come back apart, as `smartLists`:
  * they hold no titles, so every picker that adds a title reads `lists` and
@@ -31,6 +35,8 @@ import { isSmartList } from './smartLists.js';
  * not load the smart list (and Just Decide) code on every page.
  *
  * @param {string|null|undefined} userId
+ * @param {{ includeShared?: boolean }} [options]  Off until the shared lists
+ *   migration is live; the web app passes its launch flag.
  * @returns {{
  *   lists: any[];
  *   smartLists: any[];
@@ -47,10 +53,13 @@ import { isSmartList } from './smartLists.js';
  *   addItem: (listId: string, item: any) => Promise<any>;
  *   removeItem: (listId: string, tmdbId: number, opts?: { undo?: import('./undo.js').UndoOption }) => Promise<any>;
  *   isInList: (listId: string, tmdbId: number) => boolean;
+ *   createSharedList: (name: string, memberIds: string[], seedPartnerId?: string | null) => Promise<string | null>;
+ *   addMember: (listId: string, memberId: string) => Promise<boolean>;
+ *   leaveList: (listId: string) => Promise<boolean>;
  *   refresh: () => Promise<void>;
  * }}
  */
-export function useCustomLists(userId) {
+export function useCustomLists(userId, { includeShared = false } = {}) {
   const [lists,   setLists]   = useState([]);
   const [smartLists, setSmartLists] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -72,15 +81,19 @@ export function useCustomLists(userId) {
         if (!page || page.length < 1000) break;
       }
       data.sort((a,b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
-      setLists(data);
+      // Your own lists are tagged as owned; shared lists you're a member of
+      // (Watch together) are added when the caller asks for them.
+      let all = data.map(l => ({ ...l, role: 'owner', people: [] }));
+      if (includeShared) all = await withSharedLists(userId, all);
+      setLists(all);
       smart.sort((a,b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
-      setSmartLists(smart);
+      setSmartLists(smart.map(l => ({ ...l, role: 'owner', people: [] })));
     } catch (error) {
       // Retain the last complete collection on a failed page.
       reportLoadFailure(FAILED_LOADS.CUSTOM_LISTS, error);
     }
     setLoading(false);
-  }, [userId]);
+  }, [userId, includeShared]);
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- loading is delegated to the stable loader callback
   useEffect(() => { load(); }, [load]);
@@ -231,8 +244,19 @@ export function useCustomLists(userId) {
     return true;
   }, [userId]);
 
+  const isShared = useCallback((listId) => {
+    const list = lists.find(l => l.id === listId);
+    return !!list && (list.role === 'member' || list.people?.length > 0);
+  }, [lists]);
+
   const renameList = useCallback(async (listId, name) => {
     if (!userId || !name?.trim()) return null;
+    if (isShared(listId)) {
+      const { error } = await supabase.rpc('rename_shared_list', { p_list: listId, p_name: name.trim() });
+      if (error) { console.error('Failed to rename shared list', error); return null; }
+      setLists(prev => prev.map(l => l.id === listId ? { ...l, name: name.trim() } : l));
+      return { id: listId, name: name.trim() };
+    }
     const { data, error } = await supabase
       .from('user_custom_lists')
       .update({ name: name.trim() })
@@ -250,7 +274,7 @@ export function useCustomLists(userId) {
       setSmartLists(prev => prev.map(l => l.id === listId ? { ...l, name: data.name } : l));
     }
     return data;
-  }, [userId]);
+  }, [userId, isShared]);
 
   /** @param {string} listId @param {import('./customLists.js').ListVisibility} visibility */
   const setListVisibility = useCallback(async (listId, visibility) => {
@@ -285,6 +309,19 @@ export function useCustomLists(userId) {
     const row = mediaIdentityRow(item);
     if (!row) return null;
 
+    if (isShared(listId)) {
+      const { error } = await supabase.rpc('add_shared_list_item', {
+        p_list: listId, p_tmdb_id: tmdbId, p_media_type: row.media_type, p_title: row.title,
+        p_poster_path: row.poster_path ?? null, p_genre_ids: genreIdsFromItem(item),
+      });
+      if (error) { console.error('Failed to add shared list item', error); return null; }
+      // The RPC doesn't return the row; a stable local id keeps list keys unique until the next load.
+      const added = { ...row, id: `added-${listId}-${tmdbId}`, list_id: listId, genre_ids: genreIdsFromItem(item), added_by: userId, added_at: new Date().toISOString() };
+      setLists(prev => prev.map(l => l.id === listId ? { ...l, items: [added, ...(l.items || []).filter(i => i.tmdb_id !== tmdbId)] } : l));
+      getConfig().onCustomListItemChange?.({ list_id: listId, tmdb_id: tmdbId, media_type: row.media_type, action: 'added' });
+      return added;
+    }
+
     const { data, error } = await supabase
       .from('user_custom_list_items')
       .upsert({
@@ -314,12 +351,14 @@ export function useCustomLists(userId) {
       });
     }
     return data ?? null;
-  }, [userId, lists, smartLists]);
+  }, [userId, isShared, lists, smartLists]);
 
   // opts.undo: see useWatchlist.removeFromList.
   const removeItem = useCallback(async (listId, tmdbId, opts) => {
     if (!userId) return false;
-    const { error } = await supabase.from('user_custom_list_items')
+    const { error } = isShared(listId)
+      ? await supabase.rpc('remove_shared_list_item', { p_list: listId, p_tmdb_id: Number(tmdbId) })
+      : await supabase.from('user_custom_list_items')
       .delete()
       .eq('list_id', listId)
       .eq('user_id', userId)
@@ -353,14 +392,71 @@ export function useCustomLists(userId) {
       });
     }
     return true;
-  }, [userId, lists]);
+  }, [userId, lists, isShared]);
 
   const isInList = useCallback((listId, tmdbId) => {
     const list = lists.find(l => l.id === listId);
     return list?.items?.some(i => i.tmdb_id === Number(tmdbId)) ?? false;
   }, [lists]);
 
-  const ownedCount = lists.length + smartLists.length;
+  const createSharedList = useCallback(async (name, memberIds, seedPartnerId = null) => {
+    if (!userId || !name?.trim() || !memberIds?.length) return null;
+    const { data, error } = await supabase.rpc('create_shared_list', { p_name: name.trim(), p_members: memberIds, p_seed_partner: seedPartnerId });
+    if (error) { console.error('Failed to create shared list', error); return null; }
+    await load();
+    getConfig().onCustomListChange?.({ list_id: data, action: 'created' });
+    return data;
+  }, [userId, load]);
 
-  return { lists, smartLists, ownedCount, loading, createList, createSmartList, copyCuratedList, updateSmartList, setSmartListDigest, deleteList, renameList, setListVisibility, addItem, removeItem, isInList, refresh: load };
+  const addMember = useCallback(async (listId, memberId) => {
+    const { error } = await supabase.rpc('add_shared_list_member', { p_list: listId, p_user: memberId });
+    if (error) { console.error('Failed to add list member', error); return false; }
+    await load();
+    return true;
+  }, [load]);
+
+  const leaveList = useCallback(async (listId) => {
+    const { error } = await supabase.rpc('leave_shared_list', { p_list: listId });
+    if (error) { console.error('Failed to leave shared list', error); return false; }
+    setLists(prev => prev.filter(l => l.id !== listId));
+    return true;
+  }, []);
+
+  const ownedCount = lists.filter(l => l.role !== 'member').length + smartLists.length;
+
+  return { lists, smartLists, ownedCount, loading, createList, createSmartList, copyCuratedList, updateSmartList, setSmartListDigest, deleteList, renameList, setListVisibility, addItem, removeItem, isInList, createSharedList, addMember, leaveList, refresh: load };
+}
+
+/**
+ * Add the lists the user is a member of, and everyone on each shared list.
+ * Errors are ignored so lists still load if the shared lists migration isn't
+ * live yet.
+ *
+ * @param {string} userId
+ * @param {any[]} owned
+ */
+async function withSharedLists(userId, owned) {
+  const { data: memberships, error } = await supabase
+    .from('user_custom_list_members').select('list_id').eq('user_id', userId);
+  if (error) return owned;
+  const memberIds = (memberships || []).map(m => m.list_id);
+  let memberLists = [];
+  if (memberIds.length) {
+    // The items table has two foreign keys to the lists table (list_id, and
+    // list_id + user_id since 20260918030000). An embed that does not name one
+    // is refused by the API (PGRST201) and comes back with no data, which is
+    // how lists shared with you never showed. Name the key.
+    const { data } = await supabase
+      .from('user_custom_lists')
+      .select('*, items:user_custom_list_items!user_custom_list_items_list_id_fkey(*)')
+      .in('id', memberIds)
+      .order('created_at', { ascending: true });
+    memberLists = (data || []).map(l => ({ ...l, role: 'member', people: [] }));
+  }
+  const all = [...owned, ...memberLists];
+  if (!all.length) return all;
+  const { data: people } = await supabase.rpc('list_shared_list_people', { p_lists: all.map(l => l.id) });
+  const byList = new Map();
+  for (const p of people || []) byList.set(p.list_id, [...(byList.get(p.list_id) || []), p]);
+  return all.map(l => ({ ...l, people: byList.get(l.id) || [] }));
 }

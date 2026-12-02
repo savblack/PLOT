@@ -8,6 +8,7 @@ import { useApp } from '../hooks/useApp.js';
 import { useNotifications } from '../hooks/useNotifications.js';
 import { useFollowRequests } from '../hooks/useFollowRequests.js';
 import EmptyState from './EmptyState.jsx';
+import { SHOW_SHARED_LISTS } from '../launchFeatures.js';
 import { COMMON } from '../copy/common.js';
 import { notificationPhrase, alertPhrase, alertBadge, ALERT_NOTIFICATIONS, NOTIFICATIONS_EMPTY, NOTIFICATIONS_PAGE as T, titleBadge, titleFallback, titlePhrase, SMART_LIST_DIGEST } from '@plot/core/copy/notifications.js';
 import { STREAMING_ALERTS } from '@plot/core/copy/streamingAlerts.js';
@@ -194,7 +195,9 @@ export function NotificationsPage({ list, requests, loading, onApprove, onDeclin
   </div>;
 }
 
-function notificationPath(username, _type) {
+// Shared list notifications open My Lists, not the sender's profile.
+function notificationPath(username, type) {
+  if (SHOW_SHARED_LISTS && type === 'watch_together_list') return '/my-lists';
   return `/u/${username}`;
 }
 

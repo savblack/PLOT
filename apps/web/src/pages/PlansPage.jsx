@@ -10,6 +10,7 @@ import { useTheme } from '../hooks/useTheme.js';
 import '../styles/app.css';
 import './PlansPage.css';
 import { PLANS_PAGE } from '../copy/plansPage.js';
+import { SHOW_SHARED_LISTS } from '../launchFeatures.js';
 import { safeAppReturnPath } from '../utils/premiumExplore.js';
 import PremiumIcon from '../components/PremiumIcon.jsx';
 import PremiumPurchaseAction from '../components/PremiumPurchaseAction.jsx';
@@ -106,16 +107,22 @@ export default function PlansPage() {
   const isPremium = authState === 'signed-in' && premium.isPremium;
   // Manage subscription follows the billing relationship, as Settings does, not the entitlement.
   const canManage = authState === 'signed-in' && premium.canManage;
-  // Hide the "Watching with others" group (Watch Together is removed) and
-  // the "Find something you both want to watch" row from the first group.
+  // Hide WT-specific rows (Watch Together is deleted) and the "Watching with
+  // others" group when shared lists are also off. The "Find something you both
+  // want to watch" row is WT-only and always hidden. "Join shared lists and
+  // watch sessions" stays when shared lists are on.
   // Reference titles/labels from the catalog, not literals (copy:check).
+  const hideShared = !SHOW_SHARED_LISTS;
   const wtGroupTitle = CMP.groups[1].title;
   const wtRowLabel = CMP.groups[0].rows[3].label;
+  const wtSessionLabel = CMP.groups[1].rows[1].label;
   const groups = CMP.groups
-    .filter(group => group.title !== wtGroupTitle)
+    .filter(group => !hideShared || group.title !== wtGroupTitle)
     .map(group => ({ ...group, rows: group.rows.filter(row => {
       if (premiumOnly && row.free === row.premium) return false;
       if (row.label === wtRowLabel) return false;
+      // "Join shared lists and watch sessions" — hide when shared lists are off.
+      if (hideShared && row.label === wtSessionLabel) return false;
       return true;
     }) }))
     .filter(group => group.rows.length);
@@ -200,7 +207,7 @@ export default function PlansPage() {
         </div>
 
         <ul className="plans-assure">
-          {PLANS_PAGE.assurances.map(line => <li key={line}><Tick />{line}</li>)}
+          {PLANS_PAGE.assurances.filter(line => SHOW_SHARED_LISTS || !line.includes('shared lists')).map(line => <li key={line}><Tick />{line}</li>)}
         </ul>
 
         <section className="plans-compare" aria-labelledby="compare-title">

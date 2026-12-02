@@ -32,6 +32,12 @@ export const SHOW_APPLE_LOGIN = process.env.EXPO_PUBLIC_SHOW_APPLE_LOGIN === 'tr
 // open, Upgrade opens Stripe Checkout in the phone's browser.
 export const SHOW_PRICING_PAGE = false;
 
+// Shared (collaborative) lists: viewing and editing lists someone invited you
+// to. ON by default. Set EXPO_PUBLIC_SHOW_SHARED_LISTS=false to hide them.
+// Adding new people is paused (Watch Together removed).
+// Web mirror: apps/web/src/launchFeatures.js.
+export const SHOW_SHARED_LISTS = process.env.EXPO_PUBLIC_SHOW_SHARED_LISTS !== 'false';
+
 // Upgrade opens Stripe Checkout in the browser. Apple allows a link out to web
 // payment without an entitlement only on the US storefront (App Review
 // Guidelines 3.1.1(a), 3.1.3), so it is also limited to that storefront: the

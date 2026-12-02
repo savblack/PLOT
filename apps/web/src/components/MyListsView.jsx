@@ -29,6 +29,10 @@ import { useUserArtwork } from '@plot/core/useUserArtwork.js';
 import {
   CreateListModal, HeaderIconButton, ListSection, NewTile, TickIcon, TopFiveSection, TrashIcon, WatchingSection,
 } from './ListSections.jsx';
+import { ListCoverMenu, MemberStack, PlusSmallIcon } from './CollaborativeListParts.jsx';
+import { COLLABORATIVE_LISTS } from '@plot/core/copy/collaborativeLists.js';
+import { listOwner, splitListsBySharing, personName } from '@plot/core/sharedLists.js';
+import { SHOW_SHARED_LISTS } from '../launchFeatures.js';
 import {
   defaultUiPrefs, moveMyListsSection, nudgeMyListsSection, orderMyListsSections, resetMyListsOrder, setMyListsCollapsed,
 } from '@plot/core/uiPrefs.js';
@@ -99,8 +103,6 @@ function JumpToCard({ collections, onOpen }) {
   );
 }
 
-const PlusSmallIcon = () => <svg className="cl-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>;
-
 /* The Smart lists group in the column: each smart list, with "2 new" when
    the weekly roll-up found something (A4), and New smart list under them. */
 function SmartJumpCard({ collections, newCounts, onOpen, onNew }) {
@@ -119,6 +121,26 @@ function SmartJumpCard({ collections, newCounts, onOpen, onNew }) {
         <button type="button" className="cal-filter-row mylists-jump-more" onClick={onNew}>
           <span className="cal-filter-name"><PlusSmallIcon /> {SMART_LISTS.newSmartList}</span>
         </button>
+      </div>
+    </div>
+  );
+}
+
+/* B1's Shared group in the column: each shared list with its avatar stack. */
+function SharedJumpCard({ collections, onOpen }) {
+  const S = COLLABORATIVE_LISTS.myLists;
+  return (
+    <div className="hist-card mylists-jump">
+      <div className="hist-card-head">
+        <span className="hist-card-title">{S.shared}</span>
+      </div>
+      <div>
+        {collections.map(c => (
+          <button key={c.key} type="button" className="cal-filter-row" onClick={onOpen(c.key)}>
+            <span className="cal-filter-name">{c.name}</span>
+            <MemberStack people={c.others} />
+          </button>
+        ))}
       </div>
     </div>
   );
@@ -184,8 +206,15 @@ export default function MyListsView({ newCounts: seedNewCounts = null } = {}) {
   const startedLists = (lists?.length ?? 0) + smartLists.length > 0
     || Object.values(topLists.lists || {}).some(items => items.length > 0)
     || (favorites.favorites?.length ?? 0) > 0;
-  const split = { own: lists, sharedByMe: [], sharedWithMe: [] };
+  // Collaborative lists (PLO-525, canvas B1): shared lists get their own
+  // section, split by who started them. Off with SHOW_SHARED_LISTS.
+  const split = SHOW_SHARED_LISTS
+    ? splitListsBySharing(lists, user.id)
+    : { own: lists, sharedByMe: [], sharedWithMe: [] };
+  // What Select can delete: lists you own, shared or not. A list you joined
+  // is left from its own menu.
   const ownLists = [...lists.filter(l => l.role !== 'member'), ...smartLists];
+  const S = COLLABORATIVE_LISTS.myLists;
 
   // One index behind both the column and the covers, so the two can't drift.
   const collections = [
@@ -210,6 +239,18 @@ export default function MyListsView({ newCounts: seedNewCounts = null } = {}) {
     list,
     smart: true,
   }));
+
+  const sharedCollection = (list) => ({
+    key: customListKey(list.id),
+    name: list.name,
+    items: [...(list.items || [])].reverse(),
+    empty: 'Empty',
+    list,
+    others: (list.people || []).filter(p => p.user_id !== user.id),
+  });
+  const sharedByMe = split.sharedByMe.map(sharedCollection);
+  const sharedWithMe = split.sharedWithMe.map(sharedCollection);
+  const sharedCollections = [...sharedByMe, ...sharedWithMe];
 
   // No type or genre filter here (Nov 2026): on this page you pick a list,
   // not a title, and filtering titles left half-empty covers. Each list's own
@@ -312,6 +353,13 @@ export default function MyListsView({ newCounts: seedNewCounts = null } = {}) {
   );
 
   const cover = (c) => {
+    const owner = c.others && c.list.role === 'member' ? listOwner(c.list) : null;
+    const byline = c.others && (
+      <>
+        <MemberStack people={c.others} />
+        <span>{owner ? S.from(personName(owner)) : S.withNames(c.others.map(personName))}</span>
+      </>
+    );
     return (
       <ListCover
         key={c.key}
@@ -320,6 +368,8 @@ export default function MyListsView({ newCounts: seedNewCounts = null } = {}) {
         count={c.smart ? c.empty : titleCount(c.items.length, c.empty)}
         posters={posters(art, c.items)}
         badge={c.list && listVisibility(c.list) !== 'private' && <Tag className="mylists-public-badge" label={PROFILE_PRIVACY.listVisibilityBadge[listVisibility(c.list)]} />}
+        byline={byline}
+        menu={c.list && !c.smart ? <ListCoverMenu list={c.list} /> : null}
         onOpen={open(c.key)}
         editMode={selection.editMode}
         selectable={!!c.list && c.list.role !== 'member'}
@@ -330,12 +380,12 @@ export default function MyListsView({ newCounts: seedNewCounts = null } = {}) {
   };
 
   // The sections, in the viewer's order. Each is wrapped in a fold below, so
-  // its heading folds it shut.
+  // its heading folds it shut. Shared is only there when the flag is on.
   const sectionLabels = {
     watching: MEDIA_PANEL.watching, top: PUBLIC_PROFILE_PAGE.topFive, lists: PUBLIC_PROFILE_PAGE.lists,
-    smart: SMART_LISTS.section,
+    smart: SMART_LISTS.section, shared: S.shared,
   };
-  const shownSections = orderMyListsSections(layout.prefs.order);
+  const shownSections = orderMyListsSections(layout.prefs.order).filter(id => id !== 'shared' || SHOW_SHARED_LISTS);
   const toggleSection = (id) => {
     track(EVENTS.MY_LISTS_LAYOUT_CHANGED, { action: layout.prefs.collapsed.includes(id) ? 'expand' : 'collapse', section: id });
     layout.toggle(id);
@@ -367,6 +417,22 @@ export default function MyListsView({ newCounts: seedNewCounts = null } = {}) {
       </div>
     </ListSection>
     ),
+    shared: (
+      <ListSection title={S.shared}>
+      <div className="mylists-shared-group">
+        <h3 className="mylists-shared-label">{S.sharedByMe}</h3>
+        <div className="list-covers">
+          {sharedByMe.map(cover)}
+        </div>
+      </div>
+      {sharedWithMe.length > 0 && (
+        <div className="mylists-shared-group">
+          <h3 className="mylists-shared-label">{S.sharedWithMe}</h3>
+          <div className="list-covers">{sharedWithMe.map(cover)}</div>
+        </div>
+      )}
+    </ListSection>
+    ),
   };
 
   return (
@@ -375,6 +441,7 @@ export default function MyListsView({ newCounts: seedNewCounts = null } = {}) {
         <aside className="cal-side mylists-side">
           <JumpToCard collections={collections} onOpen={jumpTo} />
           <SmartJumpCard collections={smartCollections} newCounts={newCounts} onOpen={jumpTo} onNew={requestSmartCreate} />
+          {SHOW_SHARED_LISTS && <SharedJumpCard collections={sharedCollections} onOpen={jumpTo} />}
         </aside>
 
         <div className="cal-stream mylists-stream">

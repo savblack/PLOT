@@ -76,6 +76,9 @@ import { readStorage, removeStorage, writeStorage } from '../../lib/storage';
 import SmartListDialog from '../../components/smart/SmartListDialog';
 import { asDraft, asNamedLists, asSmartRow, type SmartRules } from '../../lib/smartListModel';
 import { useUiPrefs } from '@plot/core/useUiPrefs.js';
+import { splitListsBySharing, isSharedList } from '@plot/core/sharedLists.js';
+import { COLLABORATIVE_LISTS } from '@plot/core/copy/collaborativeLists.js';
+import { SHOW_SHARED_LISTS } from '../../lib/launchFeatures';
 import { createUndoBatch, UNDO_ACTIONS, type UndoOption } from '@plot/core/undo.js';
 import { WATCHING_SORTS, parseWatchingSort, watchingSortKey, type WatchingSort } from '@plot/core/watchingOrder.js';
 import { useWatchingSort } from '@plot/core/useWatchingSort.js';
@@ -630,7 +633,12 @@ export function MyListsScreen({ mode = 'lists' }: { mode?: 'lists' | 'history' }
   // same way, since a full watch history would bury every other section.
   const isHistory     = viewTab === 'history';
 
-  const manualLists = customLists.lists.filter((list: { rules?: unknown }) => !isSmartList(list));
+  const allManualLists = customLists.lists.filter((list: { rules?: unknown }) => !isSmartList(list));
+  // Shared lists get their own section, split by who started them, as on web.
+  const listSplit = SHOW_SHARED_LISTS
+    ? splitListsBySharing(allManualLists, userId)
+    : { own: allManualLists, sharedByMe: [], sharedWithMe: [] };
+  const manualLists = listSplit.own;
   // The three posters a cover fans: the list's newest titles first.
   const coverPosters = (items: { poster_path?: string | null }[]) => items.slice(0, 3).map(item => item.poster_path);
   const listCover = (list: any) => {
@@ -1101,16 +1109,18 @@ function CustomListCard({
   onSetVisibility: (visibility: ListVisibility) => void; onShare: () => void; onRename: (name: string) => void; typeFilters: string[];
 }) {
   const { colors } = useTheme();
-  const { dialog } = useDialog();
+  const { confirm, dialog } = useDialog();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { open: openPanel } = useMediaPanel();
-  const { profile, history, watching, privateNotes } = useAppData();
+  const { userId, profile, history, watching, customLists, privateNotes } = useAppData();
   const [open,     setOpen]     = useState(true);
   const [statusFilters, setStatusFilters] = useState<string[]>([]);
   const [view, setView] = useState<'grid' | 'rows'>('grid');
   const [renaming, setRenaming] = useState(false);
   const [name,     setName]     = useState(list.name);
   const sel = useSelection();
+  const shared = SHOW_SHARED_LISTS && isSharedList(list, userId);
+  const member = shared && list.role === 'member';
 
   const statusOf = (item: any) => listWatchStatus(item, history.entries, watching.items) as ListWatchStatus | null;
   const progress = listProgress(list.items || [], history.entries, watching.items) as { total: number; watched: number; percent: number };
@@ -1119,8 +1129,18 @@ function CustomListCard({
   ) as any[];
   const visibility = listVisibility(list);
   const shareable = isListShareable(visibility, profile?.is_public);
-  // Same item order as web's list kebab: Select, Rename, visibility, Share, Delete.
-  const menuItems: KebabMenuItem[] = [
+  const confirmLeave = async () => {
+    if (await confirm({ title: COLLABORATIVE_LISTS.leaveTitle(list.name), message: COLLABORATIVE_LISTS.leaveBody, confirmLabel: COLLABORATIVE_LISTS.leave, cancelLabel: COMMON.cancel, destructive: true })) void customLists.leaveList(list.id);
+  };
+
+  // Same item order as web's list kebab: Select, Rename, visibility, Share,
+  // Delete. A member sees rename + leave instead of full owner controls.
+  const menuItems: KebabMenuItem[] = member ? [
+    ...((list.items || []).length > 0 ? [{ label: COMMON.select, onPress: sel.enter }] : []),
+    { label: COLLABORATIVE_LISTS.myLists.rename, onPress: () => setRenaming(true) },
+    { label: COLLABORATIVE_LISTS.addPeoplePaused, disabled: true as const },
+    { label: COLLABORATIVE_LISTS.leave, onPress: confirmLeave, danger: true },
+  ] : [
     ...((list.items || []).length > 0 ? [{ label: COMMON.select, onPress: sel.enter }] : []),
     { label: 'Rename', onPress: () => setRenaming(true) },
     ...LIST_VISIBILITIES.map((v) => ({
@@ -1128,6 +1148,7 @@ function CustomListCard({
       onPress: () => { if (v !== visibility) onSetVisibility(v); },
     })),
     ...(shareable ? [{ label: 'Share link', onPress: onShare }] : []),
+    ...(shared ? [{ label: COLLABORATIVE_LISTS.addPeoplePaused, disabled: true as const }] : []),
     { label: COMMON.delete, onPress: onDelete, danger: true },
   ];
 
