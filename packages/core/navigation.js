@@ -34,7 +34,8 @@ export const APP_NAV_ITEMS = [
   // Compare (taste overlap): its own menu item on web and mobile (Savannah,
   // 18 Nov 2026). The page shows a sample to anyone; comparing with a real
   // person is Premium, hence the mark. Mobile lists it in DrawerMenu.tsx.
-  { id: 'compare', label: TASTE_OVERLAP.navLabel, path: '/compare', primary: false, premium: true },
+  // `feature` lets an app hide it while SHOW_COMPARE is off.
+  { id: 'compare', label: TASTE_OVERLAP.navLabel, path: '/compare', primary: false, premium: true, feature: 'compare' },
   { id: 'search', label: 'Search', path: '/search', primary: false },
   { id: 'settings', label: 'Settings', path: '/settings', primary: false },
 ].filter(item => GUIDE_ENABLED || item.id !== 'guide');

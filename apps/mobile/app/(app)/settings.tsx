@@ -76,7 +76,7 @@ import { BROADCAST_GUIDE } from '@plot/core/copy/broadcastGuide.js';
 import { broadcastRegionLabel } from '@plot/core/broadcastGuide.js';
 import { PROFILE_PRIVACY } from '@plot/core/copy/profilePrivacy.js';
 import { useWatchlistVisibility } from '@plot/core/watchlistVisibility.js';
-import { SHOW_WATCH_TOGETHER } from '../../lib/launchFeatures';
+import { SHOW_WATCH_TOGETHER, SHOW_COMPARE } from '../../lib/launchFeatures';
 import { WATCH_TOGETHER } from '@plot/core/copy/watchTogether.js';
 import { REQUESTS_FROM_OPTIONS, personName } from '@plot/core/watchTogether.js';
 import { useWatchTogether, useWatchTogetherLink } from '@plot/core/useWatchTogether.js';
@@ -431,14 +431,14 @@ function PremiumPreview({ expanded, setExpanded }: { expanded: boolean; setExpan
       {expanded && <View style={{ padding: spacing.md, gap: spacing.md }}>
         <Text style={{ color: colors.textPrimary }}>{PLANS_PAGE.lede}</Text>
         <Text style={{ color: colors.textPrimary, fontFamily: fontFamily.sansMedium }}>{PLANS_PAGE.free.name}</Text>
-        {PLANS_PAGE.freeFeatures.map(feature => <Text key={feature.id} style={{ color: colors.textSecondary }}>
+        {PLANS_PAGE.freeFeatures.filter(f => SHOW_WATCH_TOGETHER || f.id !== 'participation').map(feature => <Text key={feature.id} style={{ color: colors.textSecondary }}>
           {feature.label}
         </Text>)}
         <Text style={{ color: colors.textSecondary }}>{PLANS_PAGE.customLists(FREE_CUSTOM_LIST_CAP)}</Text>
         <Text style={{ color: colors.textPrimary, fontFamily: fontFamily.sansMedium }}>{PLANS_PAGE.premium.name}</Text>
         <Text style={{ color: colors.textPrimary }}>{PLANS_PAGE.premium.priceTerms}</Text>
         <Text style={{ color: colors.textSecondary }}>{PLANS_PAGE.premium.trialNote}</Text>
-        {PLANS_PAGE.premiumFeatures.map(feature => <View key={feature.id} style={{ gap: spacing.xs }}>
+        {PLANS_PAGE.premiumFeatures.filter(f => (SHOW_WATCH_TOGETHER || (f.id !== 'watchTogether' && f.id !== 'collaborativeLists'))).map(feature => <View key={feature.id} style={{ gap: spacing.xs }}>
           <Text style={{ color: colors.textPrimary }}>{feature.label}</Text>
           <Text style={{ color: colors.textSecondary }}>{feature.description}</Text>
           {('pendingValidation' in feature && feature.pendingValidation) ? (

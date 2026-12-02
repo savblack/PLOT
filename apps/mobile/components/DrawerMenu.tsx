@@ -17,7 +17,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { IconChevronDown, IconChevronUp } from './icons';
 import { Avatar } from './Avatar';
 import NavGlyph, { NavIconName } from './NavIcons';
-import { SHOW_WATCH_TOGETHER } from '../lib/launchFeatures';
+import { SHOW_WATCH_TOGETHER, SHOW_COMPARE } from '../lib/launchFeatures';
 import PlotWordmark from './PlotWordmark';
 import { GoPremiumSpark, useGoPremiumLink } from './GoPremiumLink';
 import PremiumMark from './PremiumMark';
@@ -46,7 +46,7 @@ const NAV_ITEMS: { id: string; label: string; path: string; icon: NavIconName; p
   { id: 'guide',    label: titleForView('guide'),   path: '/(app)/guide',    icon: 'guide' },
   { id: 'tonight',  label: titleForView('tonight'), path: '/(app)/tonight',  icon: 'tonight', premium: true },
   ...(SHOW_WATCH_TOGETHER ? [{ id: 'together', label: titleForView('together'), path: '/(app)/together', icon: 'together' as const, premium: true }] : []),
-  { id: 'compare',  label: titleForView('compare'), path: '/(app)/compare',  icon: 'compare', premium: true },
+  ...(SHOW_COMPARE ? [{ id: 'compare',  label: titleForView('compare'), path: '/(app)/compare',  icon: 'compare' as const, premium: true }] : []),
 ];
 
 

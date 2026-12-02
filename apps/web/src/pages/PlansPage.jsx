@@ -10,6 +10,7 @@ import { useTheme } from '../hooks/useTheme.js';
 import '../styles/app.css';
 import './PlansPage.css';
 import { PLANS_PAGE } from '../copy/plansPage.js';
+import { SHOW_COMPARE, SHOW_WATCH_TOGETHER } from '../launchFeatures.js';
 import { safeAppReturnPath } from '../utils/premiumExplore.js';
 import PremiumIcon from '../components/PremiumIcon.jsx';
 import PremiumPurchaseAction from '../components/PremiumPurchaseAction.jsx';
@@ -21,7 +22,7 @@ const { comparison: CMP } = PLANS_PAGE;
 // Premium members only: for a Free viewer the feature's own page is an upsell
 // that leads straight back here.
 const FEATURE_LINKS = {
-  fullStats: { to: '/compare', label: PLANS_PAGE.tryTasteOverlap },
+  ...(SHOW_COMPARE ? { fullStats: { to: '/compare', label: PLANS_PAGE.tryTasteOverlap } } : {}),
 };
 
 function Tick() {
@@ -108,8 +109,19 @@ export default function PlansPage() {
   const isPremium = authState === 'signed-in' && premium.isPremium;
   // Manage subscription follows the billing relationship, as Settings does, not the entitlement.
   const canManage = authState === 'signed-in' && premium.canManage;
+  // Hide the "Watching with others" group when Watch Together is off, and the
+  // "Find something you both want to watch" row when it appears elsewhere.
+  // Reference titles/labels from the catalog, not literals (copy:check).
+  const hideWT = !SHOW_WATCH_TOGETHER;
+  const wtGroupTitle = CMP.groups[1].title;
+  const wtRowLabel = CMP.groups[0].rows[3].label;
   const groups = CMP.groups
-    .map(group => ({ ...group, rows: group.rows.filter(row => !premiumOnly || row.free !== row.premium) }))
+    .filter(group => !hideWT || group.title !== wtGroupTitle)
+    .map(group => ({ ...group, rows: group.rows.filter(row => {
+      if (premiumOnly && row.free === row.premium) return false;
+      if (hideWT && row.label === wtRowLabel) return false;
+      return true;
+    }) }))
     .filter(group => group.rows.length);
 
   return (
@@ -186,16 +198,16 @@ export default function PlansPage() {
             )}
             {premium.error && <p className="plans-note plans-note--err" role="alert">{premium.error}</p>}
             <p className="plan-intro">{PLANS_PAGE.premiumIntro}</p>
-            <FeatureRows items={PLANS_PAGE.premiumCard} className="plan-rows--two" />
+            <FeatureRows items={PLANS_PAGE.premiumCard.filter(row => row.icon !== 'together' || SHOW_WATCH_TOGETHER)} className="plan-rows--two" />
             <p className="plan-availability">{premium.checkoutAvailable === false ? PLANS_PAGE.checkoutClosed : PLANS_PAGE.premium.availability}</p>
           </article>
         </div>
 
         <ul className="plans-assure">
-          {PLANS_PAGE.assurances.map(line => <li key={line}><Tick />{line}</li>)}
+          {PLANS_PAGE.assurances.filter(line => SHOW_WATCH_TOGETHER || !line.includes('shared lists')).map(line => <li key={line}><Tick />{line}</li>)}
         </ul>
 
-        <section className="plans-host" aria-labelledby="host-title">
+        {SHOW_WATCH_TOGETHER && <section className="plans-host" aria-labelledby="host-title">
           <div className="plans-avatars" aria-hidden="true">
             <span className="plans-avatar plans-avatar--host">{PLANS_PAGE.host.you}</span>
             <span className="plans-avatar" />
@@ -207,7 +219,7 @@ export default function PlansPage() {
             <p>{PLANS_PAGE.host.body}</p>
           </div>
           <span className="plan-pill plan-pill--soon">{PLANS_PAGE.host.status}</span>
-        </section>
+        </section>}
 
         <section className="plans-compare" aria-labelledby="compare-title">
           <div className="plans-compare-head">

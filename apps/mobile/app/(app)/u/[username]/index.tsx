@@ -46,7 +46,7 @@ import { MEDIA } from '@plot/core/copy/media.js';
 import {
   ShelfItem, ShelfList, PosterGrid, TopFiveGrid, PosterRail, ListCovers, HistoryRows, ShelfHeading, ShelfButton, ShelfSwitch,
 } from '../../../../components/ProfileShelves';
-import { SHOW_WATCH_TOGETHER } from '../../../../lib/launchFeatures';
+import { SHOW_WATCH_TOGETHER, SHOW_COMPARE } from '../../../../lib/launchFeatures';
 import { WatchTogetherTile } from '../../../../components/watch/WatchTogetherTile';
 
 /**
@@ -163,7 +163,7 @@ export default function ProfileScreen({ usernameOverride }: { usernameOverride?:
                 )
               )}
               <Button size="sm" label={PUBLIC_PROFILE_PAGE.shareProfile} onPress={share} />
-              {!!viewerId && !isOwn && !locked && (
+              {SHOW_COMPARE && !!viewerId && !isOwn && !locked && (
                 <Button size="sm" label={TASTE_OVERLAP.compareTaste} onPress={() => router.push(`/(app)/u/${profile!.username}/compare` as Href)} />
               )}
               {/* Report / block. Guideline 1.2 wants both wherever another
@@ -360,7 +360,7 @@ function FollowListModal({
 
   return users === null
     ? <Loader fill={false} />
-    : <UserList users={users} viewerId={viewerId} onNavigate={onClose} showCompare empty={kind === 'followers' ? PUBLIC_PROFILE_PAGE.noFollowersYet : PUBLIC_PROFILE_PAGE.notFollowingAnyoneYet} />;
+    : <UserList users={users} viewerId={viewerId} onNavigate={onClose} showCompare={SHOW_COMPARE} empty={kind === 'followers' ? PUBLIC_PROFILE_PAGE.noFollowersYet : PUBLIC_PROFILE_PAGE.notFollowingAnyoneYet} />;
 }
 
 const makeStyles = (colors: Palette) => StyleSheet.create({

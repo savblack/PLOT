@@ -40,15 +40,23 @@ const PRICING_PAGE_LAUNCHED = true;
 export const SHOW_PRICING_PAGE = featureOn('pricingPage', PRICING_PAGE_LAUNCHED, KILLED_AT_LOAD);
 
 // Watch together (Premium), and the collaborative lists built on it. Their
-// migrations are live in production and both apps show it (PLO-515). Flip
-// back to false to hide /together, shared lists and the related surfaces.
+// migrations are live in production and both apps show it (PLO-515). Off by
+// default while the feature is being evaluated for removal. Set
+// VITE_SHOW_WATCH_TOGETHER=true in .env to restore it locally.
 // Mobile uses the same switch in apps/mobile/lib/launchFeatures.ts.
-const WATCH_TOGETHER_LAUNCHED = true;
+const WATCH_TOGETHER_LAUNCHED = import.meta.env.VITE_SHOW_WATCH_TOGETHER === 'true';
 export const SHOW_WATCH_TOGETHER = featureOn('watchTogether', WATCH_TOGETHER_LAUNCHED, KILLED_AT_LOAD);
+
+// Compare (taste overlap). Off by default while the feature is being
+// evaluated for removal. Set VITE_SHOW_COMPARE=true in .env to restore it
+// locally. Mobile uses the same switch in apps/mobile/lib/launchFeatures.ts.
+const COMPARE_LAUNCHED = import.meta.env.VITE_SHOW_COMPARE === 'true';
+export const SHOW_COMPARE = featureOn('compare', COMPARE_LAUNCHED, KILLED_AT_LOAD);
 
 /** Launch settings before any kill switch, by switch name. */
 export const LAUNCH_DEFAULTS = Object.freeze({
   watchTogether: WATCH_TOGETHER_LAUNCHED,
+  compare: COMPARE_LAUNCHED,
   pricingPage: PRICING_PAGE_LAUNCHED,
   appleLogin: APPLE_LOGIN_LAUNCHED,
   googleLogin: GOOGLE_LOGIN_LAUNCHED,

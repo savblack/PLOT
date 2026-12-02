@@ -41,6 +41,8 @@ This repo is a pnpm-workspaces monorepo. `pnpm install --frozen-lockfile` at the
    VITE_TRACKING_JOBS_ENABLED=false
    VITE_TVTIME_IMPORT_ENABLED=false
    VITE_SIMKL_CLIENT_ID=<Simkl OAuth app client ID>
+   VITE_SHOW_WATCH_TOGETHER=<optional; set true to show Watch Together, off by default>
+   VITE_SHOW_COMPARE=<optional; set true to show Compare / taste overlap, off by default>
    ```
 
 3. These values are browser-safe (they ship in the app bundle). `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` belong to PLOT Staging, Plot's preview Supabase project (local dev has no backend of its own, so it borrows a real project, and Staging keeps that off real user data). Pull them from the Supabase dashboard, project `PLOT Staging`. Don't repoint these at Production for routine dev. Keep service-role and TMDB API keys server-side or local-script-only.

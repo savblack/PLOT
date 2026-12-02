@@ -34,6 +34,7 @@ import { Demo } from './WatchTogetherStart';
 import { InviteLinkCard, useInviteShare } from './InviteLinkCard';
 import { AcceptSheet } from './AcceptSheet';
 import ComparePrompt from '../taste/ComparePrompt';
+import { SHOW_COMPARE } from '../../lib/launchFeatures';
 import {
   ButtonRow, ErrorNote, Note, PersonRow, SectionLabel, WatchPage, openPremium, useOpenTitle,
 } from './WatchChrome';
@@ -145,7 +146,7 @@ export function WatchHub() {
         : <PreviewShelf />}
 
       {/* The other thing two people can do with their lists and ratings. */}
-      <ComparePrompt />
+      {SHOW_COMPARE && <ComparePrompt />}
 
       {reviewing && (
         <AcceptSheet
