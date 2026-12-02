@@ -28,7 +28,7 @@ import { posterUrl, profileUrl, Palette, fontFamily, fontSize, spacing, radii } 
 import { PEOPLE } from '@plot/core/copy/people.js';
 import { STREAMING_ALERTS } from '@plot/core/copy/streamingAlerts.js';
 import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
-import { SHOW_WATCH_TOGETHER } from '../../lib/launchFeatures';
+import { SHOW_WATCH_TOGETHER, SHOW_SHARED_LISTS } from '../../lib/launchFeatures';
 import { usePushAlerts } from '@plot/core/usePushAlerts.js';
 import { PUSH_ALERTS } from '@plot/core/copy/pushAlerts.js';
 import { AcceptSheet } from '../../components/watch/AcceptSheet';
@@ -93,7 +93,7 @@ export default function NotificationsScreen() {
   const go = (n: NotificationRow) => {
     if (SHOW_WATCH_TOGETHER && n.type === 'watch_together_session' && n.actor_username) router.push(`/(app)/together/join/${encodeURIComponent(n.actor_username)}`);
     else if (SHOW_WATCH_TOGETHER && n.type === 'watch_together_accepted' && n.actor_username) router.push(`/(app)/together/with/${encodeURIComponent(n.actor_username)}`);
-    else if (SHOW_WATCH_TOGETHER && n.type === 'watch_together_list') router.push('/(app)/my-lists');
+    else if ((SHOW_WATCH_TOGETHER || SHOW_SHARED_LISTS) && n.type === 'watch_together_list') router.push('/(app)/my-lists');
     else if ((isTitleNotification(n) || isAlertNotification(n)) && n.tmdb_id != null) openPanel(n.tmdb_id, n.media_type === 'movie' ? 'movie' : 'tv');
     else if (n.type === 'follow_request') router.push('/(app)/requests');
     // No feed surface on mobile yet (SHOW_SOCIAL_FEED is off on both

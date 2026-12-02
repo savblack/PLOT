@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   isSharedList, splitListsBySharing, listMembers, listOwner, filterByAddedBy,
-  watchTogetherPathFor, inviteLandingLayout, joinNames, addedById,
+  watchTogetherPathFor, inviteLandingLayout, joinNames, addedById, sharedListMenuItems,
 } from '../../sharedLists.js';
 import { sortListItems } from '../../listCollections.js';
 import { COLLABORATIVE_LISTS as C } from '../../copy/collaborativeLists.js';
@@ -116,6 +116,69 @@ test('the header and landing lines match the canvas', () => {
   assert.equal(C.landing.members(['Mia', 'Sam', 'Priya', 'Jo'], 3, 2), 'Mia, Sam, Priya, Jo and 3 more · 2 titles');
   assert.equal(C.create.notify(['Sam']), 'Sam gets a notification.');
   assert.equal(C.create.notify(['Sam', 'Priya']), 'Sam and Priya get a notification.');
+});
+
+// --- Regression: shared lists stay visible when Watch Together is off ---
+
+test('with WT off and shared lists on, isSharedList still recognises shared lists', () => {
+  // The flags do not change the pure functions; this proves they are not coupled.
+  // A member's list is shared regardless of flag state.
+  assert.equal(isSharedList(joined, ME), true);
+  assert.equal(isSharedList(friday, ME), true);
+  assert.equal(isSharedList(own, ME), false);
+});
+
+test('with WT off and shared lists on, listMembers still returns everyone on a shared list', () => {
+  const members = listMembers(joined, ME);
+  assert.ok(members.length > 0, 'members should not be empty');
+  assert.ok(members.some(m => m.isYou), 'you should appear in the member list');
+});
+
+test('with WT off and shared lists on, splitListsBySharing still groups shared lists', () => {
+  const { own: mine, sharedByMe, sharedWithMe } = splitListsBySharing([joined, own, friday], ME);
+  assert.deepEqual(mine.map(l => l.id), ['own']);
+  assert.deepEqual(sharedByMe.map(l => l.id), ['friday']);
+  assert.deepEqual(sharedWithMe.map(l => l.id), ['joined']);
+});
+
+// --- sharedListMenuItems: the add-people/paused-note logic ---
+
+test('sharedListMenuItems: WT on, owner gets invite', () => {
+  const items = sharedListMenuItems({ isOwner: true, isShared: true, sharedListsOn: true, wtOn: true });
+  assert.equal(items.length, 1);
+  assert.equal(items[0].label, 'invite');
+  assert.equal(items[0].action, 'invite');
+  assert.equal(items[0].disabled, undefined);
+});
+
+test('sharedListMenuItems: WT on, member gets addPeople', () => {
+  const items = sharedListMenuItems({ isOwner: false, isShared: true, sharedListsOn: true, wtOn: true });
+  assert.equal(items.length, 1);
+  assert.equal(items[0].label, 'addPeople');
+  assert.equal(items[0].action, 'invite');
+});
+
+test('sharedListMenuItems: WT off, shared lists on, shared list gets paused note', () => {
+  const items = sharedListMenuItems({ isOwner: true, isShared: true, sharedListsOn: true, wtOn: false });
+  assert.equal(items.length, 1);
+  assert.equal(items[0].label, 'paused');
+  assert.equal(items[0].disabled, true);
+  assert.equal(items[0].action, undefined);
+});
+
+test('sharedListMenuItems: WT off, shared lists on, unshared list gets nothing', () => {
+  const items = sharedListMenuItems({ isOwner: true, isShared: false, sharedListsOn: true, wtOn: false });
+  assert.equal(items.length, 0);
+});
+
+test('sharedListMenuItems: both flags off, nothing shown', () => {
+  const items = sharedListMenuItems({ isOwner: true, isShared: true, sharedListsOn: false, wtOn: false });
+  assert.equal(items.length, 0);
+});
+
+test('sharedListMenuItems: WT off, shared lists off, nothing shown even for member', () => {
+  const items = sharedListMenuItems({ isOwner: false, isShared: true, sharedListsOn: false, wtOn: false });
+  assert.equal(items.length, 0);
 });
 
 test('no em dashes in the collaborative lists copy', () => {

@@ -22,7 +22,7 @@ import { SmartListSection } from './SmartListSection.jsx';
 import { IconChevronLeft } from './navIcons.jsx';
 import { COLLABORATIVE_LISTS } from '@plot/core/copy/collaborativeLists.js';
 import { isSharedList } from '@plot/core/sharedLists.js';
-import { SHOW_WATCH_TOGETHER } from '../launchFeatures.js';
+import { SHOW_SHARED_LISTS } from '../launchFeatures.js';
 import SideFilters, { FilterRow } from './SideFilters.jsx';
 import MobilePageControls from './MobilePageControls.jsx';
 import GroupedFilterMenu from './GroupedFilterMenu.jsx';
@@ -165,7 +165,7 @@ export default function ListPage({ smartList: smartSeams = null } = {}) {
   const smartList = customId && !list ? customLists.smartLists?.find(l => l.id === customId) : null;
   // A shared list opens as a poster grid at every width (canvas A8); other
   // lists open as rows on a narrow screen.
-  const sharedGrid = SHOW_WATCH_TOGETHER && isSharedList(list, user?.id);
+  const sharedGrid = SHOW_SHARED_LISTS && isSharedList(list, user?.id);
   const resolvedView = view === 'auto' ? (narrow && !sharedGrid ? 'rows' : 'grid') : view;
 
   const sortItems = useCallback((items) => sortListItems(items, sort), [sort]);

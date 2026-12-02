@@ -6,12 +6,17 @@ the code.
 
 ## What is hidden
 
-| Feature | Web flag | Mobile flag |
-|---|---|---|
-| Watch Together (collaborative sessions, shared lists, /together routes, /watch-with links) | `VITE_SHOW_WATCH_TOGETHER` | `EXPO_PUBLIC_SHOW_WATCH_TOGETHER` |
-| Compare / taste overlap (/compare, /u/:username/compare, compare nav, profile compare button) | `VITE_SHOW_COMPARE` | `EXPO_PUBLIC_SHOW_COMPARE` |
+| Feature | Web flag | Mobile flag | Default |
+|---|---|---|---|
+| Watch Together (sessions, /together routes, /watch-with links, adding people to lists) | `VITE_SHOW_WATCH_TOGETHER` | `EXPO_PUBLIC_SHOW_WATCH_TOGETHER` | off |
+| Shared/collaborative lists (viewing, editing, member lists, shared sections) | `VITE_SHOW_SHARED_LISTS` | `EXPO_PUBLIC_SHOW_SHARED_LISTS` | on |
+| Compare / taste overlap (/compare, /u/:username/compare, compare nav, profile compare button) | `VITE_SHOW_COMPARE` | `EXPO_PUBLIC_SHOW_COMPARE` | off |
 
-Both flags default to off. Setting them to `true` restores the feature.
+Watch Together and Compare default to off (set to `true` to restore). Shared
+lists default to on (set to `false` to hide). Shared lists are independent of
+Watch Together: existing shared lists stay visible and editable even while
+Watch Together is off. The add-people/invite entry is hidden when Watch Together
+is off; a note says sharing is being rebuilt.
 
 ## How to turn them on locally
 
@@ -19,6 +24,7 @@ Web: add to your root `.env`:
 
 ```sh
 VITE_SHOW_WATCH_TOGETHER=true
+VITE_SHOW_SHARED_LISTS=true          # already on by default; set false to hide
 VITE_SHOW_COMPARE=true
 ```
 
@@ -26,14 +32,15 @@ Mobile: add to `apps/mobile/.env`:
 
 ```sh
 EXPO_PUBLIC_SHOW_WATCH_TOGETHER=true
+EXPO_PUBLIC_SHOW_SHARED_LISTS=true   # already on by default; set false to hide
 EXPO_PUBLIC_SHOW_COMPARE=true
 ```
 
 ## Kill switches
 
-Both features also have PostHog kill switches (`kill-watch-together`,
-`kill-compare`) that can hide them even when the env flag is on. See
-`docs/ops/kill-switches.md`.
+All three flags have PostHog kill switches (`kill-watch-together`,
+`kill-shared-lists`, `kill-compare`) that can hide them even when the env flag
+is on. See `docs/ops/kill-switches.md`.
 
 ## Archive reference
 

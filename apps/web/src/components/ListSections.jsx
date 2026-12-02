@@ -35,7 +35,7 @@ import { COLLABORATIVE_LISTS } from '@plot/core/copy/collaborativeLists.js';
 import { addedById, filterByAddedBy, listMembers, listOwner, watchTogetherPathFor } from '@plot/core/sharedLists.js';
 import { relativeTime } from '@plot/core/date.js';
 import { useNavigate } from 'react-router-dom';
-import { SHOW_WATCH_TOGETHER } from '../launchFeatures.js';
+import { SHOW_WATCH_TOGETHER, SHOW_SHARED_LISTS } from '../launchFeatures.js';
 import { createUndoBatch, UNDO_ACTIONS } from '@plot/core/undo.js';
 import { SMART_LISTS } from '@plot/core/copy/smartLists.js';
 import { CUSTOM_LISTS } from '@plot/core/copy/customLists.js';
@@ -792,7 +792,7 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
   const visibility = listVisibility(list);
   const shareable = isListShareable(visibility, profile?.is_public);
   const isOwner = list.role !== 'member';
-  const shared = SHOW_WATCH_TOGETHER && (!isOwner || list.people?.length > 0);
+  const shared = SHOW_SHARED_LISTS && (!isOwner || list.people?.length > 0);
   const others = (list.people || []).filter(p => p.user_id !== user?.id);
   const [inviting, setInviting] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
@@ -809,7 +809,7 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
   const ownerId = list.user_id || listOwner(list)?.user_id;
   const filtered = visibleItems ?? filterByTypeAndGenre(allItems, typeFilters, genreFilters);
   const visible = shared ? filterByAddedBy(filtered, addedBy, ownerId) : filtered;
-  const watchTogetherPath = shared ? watchTogetherPathFor(members) : null;
+  const watchTogetherPath = shared && SHOW_WATCH_TOGETHER ? watchTogetherPathFor(members) : null;
   const P = COLLABORATIVE_LISTS.page;
 
   const submitRename = async () => {
@@ -829,7 +829,8 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
   const menuItems = [
     { label: 'Rename', onClick: () => { setRenameValue(list.name); setRenaming(true); } },
     // Owners invite (any of their lists can become collaborative); members add people.
-    ...(SHOW_WATCH_TOGETHER ? [{ label: isOwner ? COLLABORATIVE_LISTS.invite : WATCH_TOGETHER.sharedList.addPeople, onClick: () => setInviting(true) }] : []),
+    ...(SHOW_WATCH_TOGETHER ? [{ label: isOwner ? COLLABORATIVE_LISTS.invite : WATCH_TOGETHER.sharedList.addPeople, onClick: () => setInviting(true) }]
+      : shared ? [{ label: COLLABORATIVE_LISTS.addPeoplePaused, disabled: true }] : []),
     // Only the creator sets visibility, shares or deletes; members can leave.
     ...(isOwner ? LIST_VISIBILITIES.map(v => ({
       label: PROFILE_PRIVACY.listVisibility[v], hint: PROFILE_PRIVACY.listVisibilityHint[v],
@@ -875,7 +876,7 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
   const subtitle = shared
     ? (isOwner ? P.sharedByYou : ownerPerson ? P.sharedBy(personName(ownerPerson)) : WATCH_TOGETHER.sharedList.sharedWith(others.map(personName).join(', ')))
     : visibility === 'private' ? undefined : PROFILE_PRIVACY.listVisibility[visibility];
-  const inviteLabel = isOwner ? COLLABORATIVE_LISTS.invite : WATCH_TOGETHER.sharedList.addPeople;
+  const inviteLabel = SHOW_WATCH_TOGETHER ? (isOwner ? COLLABORATIVE_LISTS.invite : WATCH_TOGETHER.sharedList.addPeople) : null;
   const goWatchTogether = watchTogetherPath ? () => navigate(watchTogetherPath) : null;
   const filteredPerson = addedBy ? members.find(m => m.user_id === addedBy) : null;
 

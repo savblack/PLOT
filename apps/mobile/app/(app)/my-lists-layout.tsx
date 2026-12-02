@@ -22,7 +22,7 @@ import { PUBLIC_PROFILE_PAGE } from '@plot/core/copy/publicProfilePage.js';
 import { SMART_LISTS } from '@plot/core/copy/smartLists.js';
 import { COLLABORATIVE_LISTS } from '@plot/core/copy/collaborativeLists.js';
 import { isSharedList } from '@plot/core/sharedLists.js';
-import { SHOW_WATCH_TOGETHER } from '../../lib/launchFeatures';
+import { SHOW_SHARED_LISTS } from '../../lib/launchFeatures';
 import { EVENTS, track } from '../../lib/analytics';
 import { Palette, fontFamily, fontSize, spacing } from '../../lib/tokens';
 import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
@@ -46,7 +46,7 @@ export default function MyListsLayoutScreen() {
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const { userId, profile, refreshProfile, customLists } = useAppData();
-  const hasShared = SHOW_WATCH_TOGETHER && (customLists?.lists ?? []).some((list: Parameters<typeof isSharedList>[0]) => isSharedList(list, userId));
+  const hasShared = SHOW_SHARED_LISTS && (customLists?.lists ?? []).some((list: Parameters<typeof isSharedList>[0]) => isSharedList(list, userId));
   const ui = useUiPrefs({ userId, saved: profile?.ui_prefs, onPersisted: refreshProfile });
   const saved: string[] = ui.prefs.myLists.order;
   // With nothing saved, My Lists draws mobile's own default (my-lists.tsx:

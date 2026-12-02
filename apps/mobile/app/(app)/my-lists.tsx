@@ -81,7 +81,7 @@ import { personName } from '@plot/core/watchTogether.js';
 import { WATCH_TOGETHER } from '@plot/core/copy/watchTogether.js';
 import { COLLABORATIVE_LISTS } from '@plot/core/copy/collaborativeLists.js';
 import { useListHostPremium } from '@plot/core/useListInvites.js';
-import { SHOW_WATCH_TOGETHER } from '../../lib/launchFeatures';
+import { SHOW_WATCH_TOGETHER, SHOW_SHARED_LISTS } from '../../lib/launchFeatures';
 import { AddPeopleSheet } from '../../components/watch/ShareListSheet';
 import { ListInviteSheet } from '../../components/watch/ListInviteSheet';
 import { openPremium } from '../../components/watch/WatchChrome';
@@ -644,7 +644,7 @@ export function MyListsScreen({ mode = 'lists' }: { mode?: 'lists' | 'history' }
   const allManualLists = customLists.lists.filter((list: { rules?: unknown }) => !isSmartList(list));
   // Shared lists get their own section, split by who started them, as on web.
   // Off with Watch together, when every list is simply one of yours.
-  const listSplit = SHOW_WATCH_TOGETHER
+  const listSplit = SHOW_SHARED_LISTS
     ? splitListsBySharing(allManualLists, userId)
     : { own: allManualLists, sharedByMe: [], sharedWithMe: [] };
   const manualLists = listSplit.own;
@@ -1160,7 +1160,7 @@ function CustomListCard({
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteUpgrade, setInviteUpgrade] = useState(false);
   const sel = useSelection();
-  const shared = SHOW_WATCH_TOGETHER && isSharedList(list, userId);
+  const shared = SHOW_SHARED_LISTS && isSharedList(list, userId);
   const member = shared && list.role === 'member';
   const hostPremium = useListHostPremium(list.id, { enabled: shared });
   const people = Array.isArray(list.people) ? list.people : [];
@@ -1205,7 +1205,9 @@ function CustomListCard({
   const menuItems: KebabMenuItem[] = member ? [
     ...((list.items || []).length > 0 ? [{ label: COMMON.select, onPress: sel.enter }] : []),
     { label: COLLABORATIVE_LISTS.myLists.rename, onPress: () => setRenaming(true) },
-    { label: WATCH_TOGETHER.sharedList.addPeople, onPress: () => setPeopleOpen(true) },
+    ...(SHOW_WATCH_TOGETHER
+      ? [{ label: WATCH_TOGETHER.sharedList.addPeople, onPress: () => setPeopleOpen(true) }]
+      : [{ label: COLLABORATIVE_LISTS.addPeoplePaused, disabled: true as const }]),
     { label: WATCH_TOGETHER.sharedList.leave, onPress: confirmLeave, danger: true },
   ] : [
     ...((list.items || []).length > 0 ? [{ label: COMMON.select, onPress: sel.enter }] : []),
@@ -1215,7 +1217,9 @@ function CustomListCard({
       onPress: () => { if (v !== visibility) onSetVisibility(v); },
     })),
     ...(shareable ? [{ label: 'Share link', onPress: onShare }] : []),
-    ...(SHOW_WATCH_TOGETHER ? [{ label: COLLABORATIVE_LISTS.invite, onPress: openInvite }] : []),
+    ...(SHOW_WATCH_TOGETHER
+      ? [{ label: COLLABORATIVE_LISTS.invite, onPress: openInvite }]
+      : shared ? [{ label: COLLABORATIVE_LISTS.addPeoplePaused, disabled: true as const }] : []),
     { label: COMMON.delete, onPress: onDelete, danger: true },
   ];
 

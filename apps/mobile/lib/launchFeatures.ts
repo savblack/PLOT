@@ -32,10 +32,16 @@ export const SHOW_APPLE_LOGIN = process.env.EXPO_PUBLIC_SHOW_APPLE_LOGIN === 'tr
 // open, Upgrade opens Stripe Checkout in the phone's browser.
 export const SHOW_PRICING_PAGE = false;
 
-// Watch together (PLO-515). Off by default while the feature is being
-// evaluated for removal. Set EXPO_PUBLIC_SHOW_WATCH_TOGETHER=true in .env to
-// restore it locally. Web mirror: apps/web/src/launchFeatures.js.
+// Watch together (PLO-515): collaborative sessions, /together routes, adding
+// people to shared lists. Off by default while the feature is being evaluated
+// for removal. Set EXPO_PUBLIC_SHOW_WATCH_TOGETHER=true in .env to restore it
+// locally. Web mirror: apps/web/src/launchFeatures.js.
 export const SHOW_WATCH_TOGETHER = process.env.EXPO_PUBLIC_SHOW_WATCH_TOGETHER === 'true';
+
+// Shared (collaborative) lists: viewing and editing lists someone invited you
+// to. ON by default. Set EXPO_PUBLIC_SHOW_SHARED_LISTS=false to hide them.
+// Independent of Watch Together. Web mirror: apps/web/src/launchFeatures.js.
+export const SHOW_SHARED_LISTS = process.env.EXPO_PUBLIC_SHOW_SHARED_LISTS !== 'false';
 
 // Compare (taste overlap). Off by default while the feature is being
 // evaluated for removal. Set EXPO_PUBLIC_SHOW_COMPARE=true in .env to

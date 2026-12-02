@@ -10,7 +10,7 @@ import { useTheme } from '../hooks/useTheme.js';
 import '../styles/app.css';
 import './PlansPage.css';
 import { PLANS_PAGE } from '../copy/plansPage.js';
-import { SHOW_COMPARE, SHOW_WATCH_TOGETHER } from '../launchFeatures.js';
+import { SHOW_COMPARE, SHOW_WATCH_TOGETHER, SHOW_SHARED_LISTS } from '../launchFeatures.js';
 import { safeAppReturnPath } from '../utils/premiumExplore.js';
 import PremiumIcon from '../components/PremiumIcon.jsx';
 import PremiumPurchaseAction from '../components/PremiumPurchaseAction.jsx';
@@ -109,17 +109,24 @@ export default function PlansPage() {
   const isPremium = authState === 'signed-in' && premium.isPremium;
   // Manage subscription follows the billing relationship, as Settings does, not the entitlement.
   const canManage = authState === 'signed-in' && premium.canManage;
-  // Hide the "Watching with others" group when Watch Together is off, and the
-  // "Find something you both want to watch" row when it appears elsewhere.
+  // Hide WT-specific rows when Watch Together is off, and the "Watching with
+  // others" group only when both WT and shared lists are off. The "Find
+  // something you both want to watch" row is WT-only. "Join shared lists and
+  // watch sessions" stays when shared lists are on.
   // Reference titles/labels from the catalog, not literals (copy:check).
   const hideWT = !SHOW_WATCH_TOGETHER;
+  const hideShared = !SHOW_SHARED_LISTS;
   const wtGroupTitle = CMP.groups[1].title;
   const wtRowLabel = CMP.groups[0].rows[3].label;
+  const wtSessionLabel = CMP.groups[1].rows[1].label;
   const groups = CMP.groups
-    .filter(group => !hideWT || group.title !== wtGroupTitle)
+    .filter(group => !(hideWT && hideShared) || group.title !== wtGroupTitle)
     .map(group => ({ ...group, rows: group.rows.filter(row => {
       if (premiumOnly && row.free === row.premium) return false;
       if (hideWT && row.label === wtRowLabel) return false;
+      // "Join shared lists and watch sessions" — hide when both are off;
+      // when only WT is off, the row is still true for shared lists.
+      if (hideWT && hideShared && row.label === wtSessionLabel) return false;
       return true;
     }) }))
     .filter(group => group.rows.length);
@@ -204,7 +211,7 @@ export default function PlansPage() {
         </div>
 
         <ul className="plans-assure">
-          {PLANS_PAGE.assurances.filter(line => SHOW_WATCH_TOGETHER || !line.includes('shared lists')).map(line => <li key={line}><Tick />{line}</li>)}
+          {PLANS_PAGE.assurances.filter(line => SHOW_SHARED_LISTS || !line.includes('shared lists')).map(line => <li key={line}><Tick />{line}</li>)}
         </ul>
 
         {SHOW_WATCH_TOGETHER && <section className="plans-host" aria-labelledby="host-title">

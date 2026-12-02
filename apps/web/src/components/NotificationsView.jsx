@@ -10,7 +10,7 @@ import { useFollowRequests } from '../hooks/useFollowRequests.js';
 import { useWatchTogether } from '@plot/core/useWatchTogether.js';
 import { AcceptDialog } from './WatchTogetherParts.jsx';
 import EmptyState from './EmptyState.jsx';
-import { SHOW_WATCH_TOGETHER } from '../launchFeatures.js';
+import { SHOW_WATCH_TOGETHER, SHOW_SHARED_LISTS } from '../launchFeatures.js';
 import { COMMON } from '../copy/common.js';
 import { notificationPhrase, alertPhrase, alertBadge, ALERT_NOTIFICATIONS, NOTIFICATIONS_EMPTY, NOTIFICATIONS_PAGE as T, titleBadge, titleFallback, titlePhrase, SMART_LIST_DIGEST } from '@plot/core/copy/notifications.js';
 import { STREAMING_ALERTS } from '@plot/core/copy/streamingAlerts.js';
@@ -213,7 +213,7 @@ function notificationPath(username, type) {
   const u = encodeURIComponent(username);
   if (SHOW_WATCH_TOGETHER && type === 'watch_together_session') return `/together/join/${u}`;
   if (SHOW_WATCH_TOGETHER && type === 'watch_together_accepted') return `/together/with/${u}`;
-  if (SHOW_WATCH_TOGETHER && type === 'watch_together_list') return '/my-lists';
+  if ((SHOW_WATCH_TOGETHER || SHOW_SHARED_LISTS) && type === 'watch_together_list') return '/my-lists';
   return `/u/${username}`;
 }
 

@@ -19,10 +19,12 @@ import { Palette, fontFamily, fontSize, spacing, radii } from '../lib/tokens';
 
 export interface KebabMenuItem {
   label: string;
-  onPress: () => void;
+  onPress?: () => void;
   danger?: boolean;
   /** Set on items that are one choice from a set (a list's visibility). */
   checked?: boolean;
+  /** Non-interactive row shown as muted text. */
+  disabled?: boolean;
 }
 
 export default function KebabMenu({
@@ -54,11 +56,15 @@ export default function KebabMenu({
         {/* Dismiss catcher — mirrors web's full-screen click-catcher. */}
         <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={() => setOpen(false)}>
           <View style={styles.panel}>
-            {items.map(item => (
+            {items.map(item => item.disabled ? (
+              <View key={item.label} style={styles.item}>
+                <Text style={[styles.itemText, styles.itemTextDisabled]}>{item.label}</Text>
+              </View>
+            ) : (
               <TouchableOpacity
                 key={item.label}
                 style={styles.item}
-                onPress={() => { setOpen(false); item.onPress(); }}
+                onPress={() => { setOpen(false); item.onPress?.(); }}
                 activeOpacity={0.7}
                 accessibilityRole={item.checked === undefined ? 'button' : 'radio'}
                 accessibilityState={item.checked === undefined ? undefined : { checked: item.checked }}
@@ -91,5 +97,6 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   item: { paddingVertical: spacing.md, paddingHorizontal: spacing.lg },
   itemText: { fontFamily: fontFamily.sans, fontSize: fontSize.md, color: colors.textPrimary },
   itemTextDanger: { color: colors.danger },
+  itemTextDisabled: { color: colors.textMuted, fontSize: fontSize.sm },
   itemCheck: { color: colors.accent },
 });

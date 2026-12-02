@@ -33,7 +33,7 @@ import { ListCoverMenu, MemberStack, NewSharedListDialog, PlusSmallIcon } from '
 import { COLLABORATIVE_LISTS } from '@plot/core/copy/collaborativeLists.js';
 import { listOwner, splitListsBySharing } from '@plot/core/sharedLists.js';
 import { personName } from '@plot/core/watchTogether.js';
-import { SHOW_WATCH_TOGETHER } from '../launchFeatures.js';
+import { SHOW_WATCH_TOGETHER, SHOW_SHARED_LISTS } from '../launchFeatures.js';
 import {
   defaultUiPrefs, moveMyListsSection, nudgeMyListsSection, orderMyListsSections, resetMyListsOrder, setMyListsCollapsed,
 } from '@plot/core/uiPrefs.js';
@@ -213,8 +213,8 @@ export default function MyListsView({ newCounts: seedNewCounts = null } = {}) {
     || Object.values(topLists.lists || {}).some(items => items.length > 0)
     || (favorites.favorites?.length ?? 0) > 0;
   // Collaborative lists (PLO-525, canvas B1): shared lists get their own
-  // section, split by who started them. Off with Watch together.
-  const split = SHOW_WATCH_TOGETHER
+  // section, split by who started them. Off with SHOW_SHARED_LISTS.
+  const split = SHOW_SHARED_LISTS
     ? splitListsBySharing(lists, user.id)
     : { own: lists, sharedByMe: [], sharedWithMe: [] };
   // What Select can delete: lists you own, shared or not. A list you joined
@@ -403,7 +403,7 @@ export default function MyListsView({ newCounts: seedNewCounts = null } = {}) {
     watching: MEDIA_PANEL.watching, top: PUBLIC_PROFILE_PAGE.topFive, lists: PUBLIC_PROFILE_PAGE.lists,
     smart: SMART_LISTS.section, shared: S.shared,
   };
-  const shownSections = orderMyListsSections(layout.prefs.order).filter(id => id !== 'shared' || SHOW_WATCH_TOGETHER);
+  const shownSections = orderMyListsSections(layout.prefs.order).filter(id => id !== 'shared' || SHOW_SHARED_LISTS);
   const toggleSection = (id) => {
     track(EVENTS.MY_LISTS_LAYOUT_CHANGED, { action: layout.prefs.collapsed.includes(id) ? 'expand' : 'collapse', section: id });
     layout.toggle(id);
@@ -441,7 +441,7 @@ export default function MyListsView({ newCounts: seedNewCounts = null } = {}) {
         <h3 className="mylists-shared-label">{S.sharedByMe}</h3>
         <div className="list-covers">
           {sharedByMe.map(cover)}
-          {!selection.editMode && <NewTile label={S.newShared} note={S.newSharedNote} onClick={requestShared} />}
+          {!selection.editMode && SHOW_WATCH_TOGETHER && <NewTile label={S.newShared} note={S.newSharedNote} onClick={requestShared} />}
         </div>
       </div>
       {sharedWithMe.length > 0 && (
@@ -460,7 +460,7 @@ export default function MyListsView({ newCounts: seedNewCounts = null } = {}) {
         <aside className="cal-side mylists-side">
           <JumpToCard collections={collections} onOpen={jumpTo} />
           <SmartJumpCard collections={smartCollections} newCounts={newCounts} onOpen={jumpTo} onNew={requestSmartCreate} />
-          {SHOW_WATCH_TOGETHER && <SharedJumpCard collections={sharedCollections} onOpen={jumpTo} onNew={requestShared} />}
+          {SHOW_SHARED_LISTS && <SharedJumpCard collections={sharedCollections} onOpen={jumpTo} onNew={SHOW_WATCH_TOGETHER ? requestShared : undefined} />}
         </aside>
 
         <div className="cal-stream mylists-stream">
