@@ -110,7 +110,7 @@ test('a retry asked for before the widget existed does not reset the first check
 });
 
 // Execute the actual form's wait policy without mounting the whole auth page.
-function webSubmit({ token = null, firstError = false, interactive = false, erroredBeforeSubmit = false } = {}) {
+function webSubmit({ token = null, firstError = false, interactive = false, erroredBeforeSubmit = false, scriptFailed = false } = {}) {
   const source = readFileSync(new URL('../../src/pages/AuthPage.jsx', import.meta.url), 'utf8');
   const body = source.slice(source.indexOf('  const resolveCaptchaPlan = async'), source.indexOf('  // A pricing visitor'));
   let requests = 0;
@@ -118,8 +118,9 @@ function webSubmit({ token = null, firstError = false, interactive = false, erro
   const deps = {
     TURNSTILE_SITE_KEY: 'test-site', CAPTCHA_SUBMIT_ATTEMPTS,
     captchaRetryAfterWait, captchaSubmitPlan, shouldResetCaptcha,
-    captchaTokenRef: { current: token }, captchaBlockedRef: { current: false }, captchaErroredRef: { current: erroredBeforeSubmit },
+    captchaTokenRef: { current: token }, captchaBlockedRef: { current: scriptFailed }, captchaErroredRef: { current: erroredBeforeSubmit },
     captchaInteractiveRef: { current: false },
+    captchaScriptFailedRef: { current: scriptFailed },
     requestCaptcha: () => { requests++; deps.captchaTokenRef.current = null; deps.captchaInteractiveRef.current = false; },
     waitForCaptchaAttempt: async () => {
       waits++;
@@ -233,4 +234,26 @@ test('signup still stops after the short wait', async (t) => {
   const pending = wait('signup');
   mock.timers.tick(CAPTCHA_TOKEN_WAIT_MS + 50);
   assert.equal(await pending, null);
+});
+
+test('a script load failure skips the widget wait entirely for signup and goes to bypass', async () => {
+  const form = webSubmit({ scriptFailed: true });
+  assert.equal(await form.submit('signup'), 'bypass');
+  // No widget to wait for — no requests, no waits.
+  assert.equal(form.requests, 0);
+  assert.equal(form.waits, 0);
+});
+
+test('a script load failure skips the widget wait entirely for login and goes to unavailable', async () => {
+  const form = webSubmit({ scriptFailed: true });
+  assert.equal(await form.submit('login'), 'unavailable');
+  assert.equal(form.requests, 0);
+  assert.equal(form.waits, 0);
+});
+
+test('a script load failure skips the widget wait for password reset too', async () => {
+  const form = webSubmit({ scriptFailed: true });
+  assert.equal(await form.submit('forgot'), 'unavailable');
+  assert.equal(form.requests, 0);
+  assert.equal(form.waits, 0);
 });
