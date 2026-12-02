@@ -24,6 +24,22 @@ export async function saveListItem({ listId, userId, item, providerIds = [], str
     .select()
     .single();
 
+  // A unique-violation (23505 / HTTP 409) means the title is already on this
+  // list — a concurrent add or a stale isInList won the race. That is "already
+  // saved", not an error: re-read the winner and return it as success so the
+  // caller never fires action_failed or shows an error toast.
+  if (error && (error.code === '23505' || Number(error.status) === 409)) {
+    const { data: existing } = await supabase
+      .from('list_items')
+      .select()
+      .eq('list_id', listId)
+      .eq('tmdb_id', row.tmdb_id)
+      .maybeSingle();
+    if (existing) return { data: existing, error: null, row };
+    // Re-read failed — fall through and surface the original error so the
+    // caller can still report a genuine problem.
+  }
+
   return { data, error, row };
 }
 
