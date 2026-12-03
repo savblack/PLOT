@@ -4,13 +4,14 @@
 import 'react-native-url-polyfill/auto';
 import { configure } from '@plot/core/config.js';
 import { notifyPendingWatchQueued } from '@plot/core/watchQueued.js';
-import { onUpgradeSheetGateHit } from '@plot/core/upgradeSheet.js';
+import { onUpgradeSheetGateHit, onUpgradeSheetGateViewed } from '@plot/core/upgradeSheet.js';
 import { premiumTrialPromptTriggerForImport, requestPremiumTrialPrompt } from '@plot/core/premiumTrialPrompt.js';
 import { secureSessionStorage } from './secureStorage';
 import { initAnalytics, track, EVENTS } from './analytics';
 
 initAnalytics();
 onUpgradeSheetGateHit((feature) => track(EVENTS.PREMIUM_GATE_HIT, { feature }));
+onUpgradeSheetGateViewed((feature, surface) => track(EVENTS.PREMIUM_GATE_VIEWED, { feature, surface }));
 
 configure({
   trackingJobsEnabled: process.env.EXPO_PUBLIC_TRACKING_JOBS_ENABLED === 'true',
@@ -111,6 +112,9 @@ configure({
   },
   // The undo toast reversed a removal. Never a committed action.
   onUndo: (payload) => track(EVENTS.ACTION_UNDONE, payload),
+  // Account-delete lifecycle (reliability gate).
+  onDeleteAccountStarted: () => track(EVENTS.ACCOUNT_DELETE_STARTED, {}),
+  onDeleteAccountFailed: (payload: { reason: string; status?: number }) => track(EVENTS.ACCOUNT_DELETE_FAILED, payload),
   // The storage seam: mobile persists the Supabase session encrypted, key held
   // in the Keychain/Keystore via SecureStore (see lib/secureStorage.ts).
   supabaseClientOptions: {

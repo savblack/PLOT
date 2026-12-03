@@ -19,6 +19,12 @@
  * shouldResetCaptcha before calling turnstile.reset().
  */
 
+/** How long to wait for the Turnstile script tag to load before treating it as failed. */
+export const CAPTCHA_SCRIPT_LOAD_TIMEOUT_MS = 15000;
+
+/** How many times to retry loading the Turnstile script after the first failure. */
+export const CAPTCHA_SCRIPT_LOAD_RETRIES = 2;
+
 /** How long to wait for a Turnstile token before giving up on this attempt. */
 export const CAPTCHA_TOKEN_WAIT_MS = 8000;
 

@@ -46,10 +46,11 @@ test('More opens the menu with everything that is not a tab, in the saved order'
 
   const menu = page.locator('#app-nav-drawer');
   await expect(menu).toHaveClass(/open/);
-  // The saved order puts Watch together first. The tabs are not repeated here.
-  // New Releases, Insights and Compare aren't in that saved order, so they come
-  // after the items that are, in the menu's own order.
-  await expect(menu.locator('.nav-drawer-nav .nav-drawer-label')).toHaveText(['Watch Together', 'Decide', 'New Releases', 'Insights', 'Compare']);
+  // The saved order puts Watch together first, but Watch Together and Compare
+  // are off by default (pivot cut), so neither is listed. The tabs are not
+  // repeated here. New Releases and Insights aren't in that saved order, so
+  // they come after the items that are, in the menu's own order.
+  await expect(menu.locator('.nav-drawer-nav .nav-drawer-label')).toHaveText(['Decide', 'New Releases', 'Insights']);
   await expect(menu.getByRole('button', { name: 'Settings' })).toBeVisible();
 
   await menu.getByRole('button', { name: 'New Releases' }).click();

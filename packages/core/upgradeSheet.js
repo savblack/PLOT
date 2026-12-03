@@ -109,3 +109,62 @@ export function reportUpgradeSheetGateHit(reason) {
     try { fn(feature); } catch { /* analytics must never break the sheet */ }
   }
 }
+
+// ── premium_gate_viewed ─────────────────────────────────────────────────────
+// Same listener pattern as gate-hit above. The "viewed" event fires when the
+// gate is SHOWN, not when it is tapped. For the upgrade sheet this covers every
+// reason (tracked and untracked alike), because viewing the sheet means viewing
+// the gate. For direct-fire sites (custom_lists, smart_lists, etc.) the caller
+// reports both events itself.
+
+/**
+ * Map every sheet reason to its feature slug for the viewed event. Unlike
+ * UNTRACKED_GATE_FEATURES this includes every reason that shows a gate,
+ * because a viewed event always fires when the sheet opens.
+ * @type {Record<string, string>}
+ */
+const ALL_GATE_FEATURES = {
+  ...UNTRACKED_GATE_FEATURES,
+  lists: 'custom_lists',
+  smartLists: 'smart_lists',
+  collaborativeLists: 'collaborative_lists',
+  watchTogether: 'watch_together',
+};
+
+/**
+ * The `premium_gate_viewed` feature slug for a sheet reason. Returns the slug
+ * for every reason that represents a gate being shown.
+ *
+ * @param {UpgradeReason} reason
+ * @returns {string | null}
+ */
+export function upgradeSheetViewedFeature(reason) {
+  return ALL_GATE_FEATURES[reason] ?? null;
+}
+
+/** @type {Set<(feature: string, surface: string) => void>} */
+const gateViewedListeners = new Set();
+
+/**
+ * Subscribe to `premium_gate_viewed` events from UpgradeSheet.
+ *
+ * @param {(feature: string, surface: string) => void} fn
+ * @returns {() => void}
+ */
+export function onUpgradeSheetGateViewed(fn) {
+  gateViewedListeners.add(fn);
+  return () => { gateViewedListeners.delete(fn); };
+}
+
+/**
+ * Emit `premium_gate_viewed` when the upgrade sheet is shown.
+ *
+ * @param {UpgradeReason} reason
+ */
+export function reportUpgradeSheetGateViewed(reason) {
+  const feature = upgradeSheetViewedFeature(reason);
+  if (!feature) return;
+  for (const fn of gateViewedListeners) {
+    try { fn(feature, 'upgrade_sheet'); } catch { /* analytics must never break the sheet */ }
+  }
+}

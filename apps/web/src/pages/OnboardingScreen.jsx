@@ -1,6 +1,7 @@
 // The onboarding screens, render only. OnboardingFlow.jsx owns the data and
 // the writes and passes everything in, so Storybook can show every step
 // without an account.
+import { useEffect, useRef } from 'react';
 import { posterUrl, logoUrl } from '../utils/images.js';
 import PlotLogo from '../components/PlotLogo.jsx';
 import ImportSourceIcon from '../components/ImportSourceIcon.jsx';
@@ -10,6 +11,8 @@ import { COMMON } from '../copy/common.js';
 import { REGIONS } from '@plot/core/regions.js';
 import { ONBOARDING_PROGRESS, ONBOARDING_PROGRESS_TOTAL, findImportSource } from '@plot/core/onboardingSetup.js';
 import { importSourceName } from '@plot/core/importJobs.js';
+import { TILE_LOAD_TIMEOUT_MS, tileLoadPayload } from '@plot/core/onboardingTileTimer.js';
+import { EVENTS, track } from '../lib/analytics.js';
 import ImportSourceLanes, { ImportPill } from '../components/ImportSourceLanes.jsx';
 import ImportSourceDialog from '../components/ImportSourceDialog.jsx';
 import Icon from '../components/Icon.jsx';
@@ -61,6 +64,88 @@ function Progress({ step }) {
 export default function OnboardingScreen({ step, firstName, saving, saveError, canGoBack, onBack, onSkip, seed, importStep, services }) {
   const regionName = REGIONS.find(r => r.code === services.region)?.name || services.region;
   const columnClass = step === 'seed' ? 'ob-column ob-column--wide' : step === 'services' ? 'ob-column ob-column--services' : step === 'import' ? 'ob-column ob-column--import' : 'ob-column';
+
+  // ── Tile load timing for reliability gate ──
+  // Clock starts when the seed step mounts (before TMDB data arrives). Only
+  // measures tiles whose <img> intersects the initial viewport (the grid uses
+  // loading="lazy", so offscreen images never fire). loadedCount counts images
+  // that loaded with pixels (naturalWidth > 0); errored images are settled but
+  // not loaded. Emits once, with a 10 s hard timeout.
+  const tileTimerRef = useRef({ started: false, fired: false, startMs: 0 });
+  const gridRef = useRef(null);
+  useEffect(() => {
+    const timer = tileTimerRef.current;
+    if (step !== 'seed' || timer.fired) return undefined;
+    if (!timer.started) {
+      timer.started = true;
+      timer.startMs = performance.now();
+    }
+    const gridEl = gridRef.current;
+    // Items not yet rendered: start (or continue) a timeout. When items arrive
+    // React re-runs this effect, the cleanup clears this timeout, and the branch
+    // below sets up per-image listeners.
+    if (!gridEl || !seed.items.length) {
+      const earlyTimeout = setTimeout(() => {
+        if (!timer.fired) {
+          timer.fired = true;
+          track(EVENTS.ONBOARDING_TILES_LOADED, tileLoadPayload({
+            step: 'seed', tileCount: 0, loadedCount: 0,
+            startMs: timer.startMs, endMs: performance.now(), timedOut: true,
+          }));
+        }
+      }, TILE_LOAD_TIMEOUT_MS);
+      return () => clearTimeout(earlyTimeout);
+    }
+    // Measure only images visible in the initial viewport.
+    const viewH = window.innerHeight;
+    const viewW = window.innerWidth;
+    const allImgs = gridEl.querySelectorAll('img');
+    const imgs = [];
+    for (const img of allImgs) {
+      const r = img.getBoundingClientRect();
+      if (r.bottom > 0 && r.top < viewH && r.right > 0 && r.left < viewW) imgs.push(img);
+    }
+    const tileCount = imgs.length;
+    if (tileCount === 0) {
+      // All tiles offscreen or no poster_path at all.
+      timer.fired = true;
+      track(EVENTS.ONBOARDING_TILES_LOADED, tileLoadPayload({
+        step: 'seed', tileCount: 0, loadedCount: 0,
+        startMs: timer.startMs, endMs: performance.now(), timedOut: false,
+      }));
+      return undefined;
+    }
+    let settled = 0;
+    let loaded = 0;
+    const check = (img) => {
+      settled++;
+      if (img.naturalWidth > 0) loaded++;
+      if (settled >= tileCount && !timer.fired) {
+        timer.fired = true;
+        track(EVENTS.ONBOARDING_TILES_LOADED, tileLoadPayload({
+          step: 'seed', tileCount, loadedCount: loaded,
+          startMs: timer.startMs, endMs: performance.now(), timedOut: false,
+        }));
+      }
+    };
+    for (const img of imgs) {
+      if (img.complete) { check(img); }
+      else {
+        img.addEventListener('load', () => check(img), { once: true });
+        img.addEventListener('error', () => check(img), { once: true });
+      }
+    }
+    const timeout = setTimeout(() => {
+      if (!timer.fired) {
+        timer.fired = true;
+        track(EVENTS.ONBOARDING_TILES_LOADED, tileLoadPayload({
+          step: 'seed', tileCount, loadedCount: loaded,
+          startMs: timer.startMs, endMs: performance.now(), timedOut: true,
+        }));
+      }
+    }, TILE_LOAD_TIMEOUT_MS);
+    return () => clearTimeout(timeout);
+  }, [step, seed.items.length]);
 
   return (
     <div className={`ob-page${step === 'seed' ? ' ob-page--fixed' : ''}`}>
@@ -117,25 +202,34 @@ export default function OnboardingScreen({ step, firstName, saving, saveError, c
             {!!seed.query.trim() && !seed.searching && !seed.searchFailed && seed.items.length === 0 && (
               <p className="ob-empty" role="status">{F.seed.noResults}</p>
             )}
-            <div className="ob-grid">
-              {seed.items.map(item => {
-                const on = seed.selectedIds.has(item.id);
-                const title = item.title || item.name || F.untitled;
-                return (
-                  <button
-                    key={`${item.media_type}-${item.id}`}
-                    type="button"
-                    className={`ob-poster${on ? ' is-on' : ''}`}
-                    onClick={() => seed.onToggle(item)}
-                    aria-pressed={on}
-                    aria-label={`${on ? F.step2.remove : F.step2.add} ${title}`}
-                  >
-                    {item.poster_path && <img src={posterUrl(item.poster_path, 'w185')} alt="" loading="lazy" />}
-                    {on && <span className="ob-poster-tint" />}
-                    <span className="ob-poster-mark"><Icon name="bookmark" filled={on} /></span>
-                  </button>
-                );
-              })}
+            <div className="ob-grid" ref={gridRef}>
+              {seed.items.length === 0 && !seed.query.trim() && !seed.trendingFailed ? (
+                /* Skeleton placeholders while trending loads, so the grid
+                   never sits as blank boxes. 18 = 3 rows of 6 on desktop,
+                   6 rows of 3 on mobile. */
+                Array.from({ length: 18 }, (_, i) => (
+                  <div key={i} className="ob-poster ob-poster--skeleton" aria-hidden="true" />
+                ))
+              ) : (
+                seed.items.map(item => {
+                  const on = seed.selectedIds.has(item.id);
+                  const title = item.title || item.name || F.untitled;
+                  return (
+                    <button
+                      key={`${item.media_type}-${item.id}`}
+                      type="button"
+                      className={`ob-poster${on ? ' is-on' : ''}`}
+                      onClick={() => seed.onToggle(item)}
+                      aria-pressed={on}
+                      aria-label={`${on ? F.step2.remove : F.step2.add} ${title}`}
+                    >
+                      {item.poster_path && <img src={posterUrl(item.poster_path, 'w185')} alt="" loading="lazy" />}
+                      {on && <span className="ob-poster-tint" />}
+                      <span className="ob-poster-mark"><Icon name="bookmark" filled={on} /></span>
+                    </button>
+                  );
+                })
+              )}
             </div>
             </div>
             <div className="ob-foot ob-foot--end">

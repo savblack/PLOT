@@ -93,8 +93,16 @@ const withRegionalMovieReleaseDate = (movie) => {
 const RETRY_STATUSES = new Set([429, 500, 502, 503, 504]);
 const RETRY_DELAYS   = [400, 1200]; // ms — 2 retries with backoff
 const TMDB_MAX_CONCURRENT_REQUESTS = 8;
+// A 403 from the proxy is usually configuration, not transient, but one
+// courtesy retry avoids a false alarm on a momentary issue.
+const RETRY_403_MAX = 1;
+// Even with Retry-After headers asking for more, don't stall the UI.
+const MAX_TOTAL_RETRY_MS = 5000;
 
 const sleep = (ms) => new Promise(res => setTimeout(res, ms));
+
+/** ±25 % jitter so retries from multiple clients spread out. */
+const jitter = (ms) => Math.round(ms * (0.75 + Math.random() * 0.5));
 
 /** A repeatable 0..1 generator for a string seed (FNV-1a into mulberry32). */
 const dayRandom = (seed) => {
@@ -158,7 +166,7 @@ export function retryDelayFor(response, fallbackMs) {
 let warnedMisconfiguredProxy = false;
 let warnedProxyAuth = false;
 
-const fetchFromTMDBNetwork = async (endpoint, params = {}, { retryDelays = RETRY_DELAYS, sleepFn = sleep } = {}) => {
+const fetchFromTMDBNetwork = async (endpoint, params = {}, { retryDelays = RETRY_DELAYS, sleepFn = sleep, jitterFn = jitter } = {}) => {
   const { tmdbProxyUrl: PROXY_URL } = getConfig();
   const queryParams = new URLSearchParams({
     path: endpoint.replace(/^\//, ''),
@@ -198,14 +206,27 @@ const fetchFromTMDBNetwork = async (endpoint, params = {}, { retryDelays = RETRY
   // cache could answer still sent the preflight. The Worker calls TMDB with
   // its own key and never read these; its Supabase fallback attaches its own
   // (UPSTREAM_ANON_KEY in apps/web/workers/tmdb-proxy).
+  let totalDelayed = 0;
+
   for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
     try {
       const response = await runWithTmdbSlot(() => fetch(url));
       if (!response.ok) {
         const retryable = RETRY_STATUSES.has(response.status);
-        if (retryable && attempt < retryDelays.length) {
-          await sleepFn(retryDelayFor(response, retryDelays[attempt]));
-          continue;
+        const is403 = response.status === 403;
+        // 429/5xx: full retry schedule.  403: one courtesy retry, then give up.
+        const canRetry = (retryable || (is403 && attempt < RETRY_403_MAX))
+          && attempt < retryDelays.length;
+
+        if (canRetry) {
+          const baseDelay = retryDelayFor(response, retryDelays[attempt]);
+          const delay = jitterFn(baseDelay);
+          if (totalDelayed + delay <= MAX_TOTAL_RETRY_MS) {
+            totalDelayed += delay;
+            await sleepFn(delay);
+            continue;
+          }
+          // Would exceed the delay cap; treat as exhausted.
         }
         // A 401 here is always configuration, never data. The app sends no
         // credentials, so it can only come from the Worker's Supabase fallback
@@ -227,8 +248,12 @@ const fetchFromTMDBNetwork = async (endpoint, params = {}, { retryDelays = RETRY
     } catch (error) {
       // Network/abort errors are transient — retry, then report as retryable.
       if (attempt < retryDelays.length) {
-        await sleepFn(retryDelays[attempt]);
-        continue;
+        const delay = jitterFn(retryDelays[attempt]);
+        if (totalDelayed + delay <= MAX_TOTAL_RETRY_MS) {
+          totalDelayed += delay;
+          await sleepFn(delay);
+          continue;
+        }
       }
       console.error('TMDB Fetch Error:', error);
       return { ok: false, data: null, status: null, retryable: true };

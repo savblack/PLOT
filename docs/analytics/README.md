@@ -937,6 +937,57 @@ their own. The four snippet surfaces build the same URL via
 `api_host.replace('.i.posthog.com', '-assets.i.posthog.com')`, which is a no-op
 for a non-PostHog host and therefore also lands on the proxy.
 
+## Reliability gate (7-day)
+
+A time-boxed check that every critical path has a measurable PostHog signal.
+All events carry `platform` (`web`, `ios`, `android`) automatically.
+
+### New events
+
+| Event | When it fires | Properties |
+|---|---|---|
+| `premium_gate_viewed` | A Premium gate's UI was **shown** (not just tapped). Fires once per mount of an UpgradeSheet, inline locked shelf (Tonight web), or locked page (Tonight mobile) | `feature` (same slug as `premium_gate_hit`), `surface` (`upgrade_sheet`, `inline`, `page`) |
+| `signup_captcha_loaded` | Turnstile widget rendered and is ready (web only) | `load_ms` |
+| `signup_captcha_failed` | Turnstile challenge failed, expired, timed out, is unsupported in this browser, or the script did not load (web only) | `reason` (`challenge_error`, `expired`, `timeout`, `unsupported`, `load_error`; `load_error` fires once after all script-load retries fail) |
+| `onboarding_tiles_loaded` | The seed step's poster grid finished loading (or timed out at 10 s). Clock starts at step mount (before TMDB data arrives). On web, only viewport-visible images are measured. On mobile, the first rendered batch (FlatList's initially visible items, capped at two rows). `loaded_count` counts images that loaded with pixels; errored images are settled but not loaded | `step`, `tile_count`, `loaded_count`, `load_ms`, `outcome` (`ok`, `partial`, `failed`, `timeout`), `timed_out` |
+| `onboarding_skip_clicked` | Skip on any onboarding step (web and mobile) | `step`, `response_ms` (click to handler return; on mobile this includes the save await), `repeat` (same step within 3 s, a rage-click signal) |
+| `account_delete_started` | The delete request was sent (before the response) | none |
+| `account_delete_failed` | The server refused or the network failed | `reason` (`network`, `timeout`, `auth`, `http_error`), `status` (HTTP status code, present for `auth` and `http_error`) |
+| `keychain_error` | iOS Keychain / Android Keystore failed (mobile only) | `operation` (`read`, `write`), `code` (sanitised errSec code or error name, never the message or stored value) |
+
+### Gate criteria
+
+The gate has six numbered criteria plus the premium-gate-viewed signal.
+
+**Core page paths** for crash and failure filtering (web `$current_url`
+patterns; mobile `$exception` does not yet carry a route):
+`/home`, `/`, `/calendar`, `/my-lists`, `/history`, `/watchlist`, `/movie/*`,
+`/tv/*`, `/search`, `/onboarding`, `/settings`, `/for-you`.
+
+| # | Criterion | Pass condition | Events and filters |
+|---|---|---|---|
+| 1 | Save failures and crashes on core pages | Zero unresolved spikes during the gate period | `action_failed` with `action` in `watchlist_save`, `mark_watched`, `rating_set`, `review_save`, `history_update`, `favourite_add`, `list_item_add`, `custom_list_create`, `watch_progress`. `$exception` on the core page paths above. Mobile `$exception` carries `fatal` and `source` (`global_handler`, `unhandled_rejection`) but not a route (known gap) |
+| 2 | Onboarding tiles within 2 s | >= 99 % of `onboarding_tiles_loaded` events have `outcome = ok` and `load_ms <= 2000` | `onboarding_tiles_loaded` where `outcome = ok` and `load_ms <= 2000` as a share of all `onboarding_tiles_loaded` events. `outcome = timeout` means 10 s passed. `timed_out = true` with `tile_count = 0` means TMDB data never arrived |
+| 3 | Signup success and captcha | >= 95 % signup success; captcha block rate < 2 % | Signup success: funnel `signup_submit_clicked` (method `email` or `password`) then `user_signed_up`. Captcha block rate: unique persons with `signup_captcha_blocked` / unique persons with `signup_form_started`. `signup_captcha_failed` with `reason = load_error` means the script never loaded |
+| 4 | Delete account 10/10 | Every `account_delete_started` reaches `account_deleted` | Funnel: `account_delete_started` then `account_deleted`. `account_delete_failed` carries the `reason`. `action_failed` with `action = account_delete` also fires on failure, with `error_kind` and `error_code` |
+| 5 | Zero Keychain errors | 0 `keychain_error` events during the gate period | `keychain_error` split by `operation` and `code`. A spike in `write` errors means background token refreshes are failing while the device is locked |
+| 6 | Zero Skip rage-clicks | 0 `onboarding_skip_clicked` with `repeat = true` | `onboarding_skip_clicked` where `repeat = true`. Also check autocapture `$rageclick` on `/onboarding` paths |
+
+**Premium gate viewed** (not a numbered pass/fail criterion; a coverage signal):
+`premium_gate_viewed` next to `premium_gate_hit`. Both carry `feature`.
+`viewed` without a later `hit` for the same person means the sheet was shown
+but nothing was tapped. `hit` without `viewed` on the same feature means a
+direct-fire gate that opens no sheet (`custom_lists`, `smart_lists`,
+`collaborative_lists`, `watch_together`).
+
+### Exception and failure instrumentation
+
+`$exception` on web has `capture_exceptions: true` in production and carries
+`$current_url` and `$pathname`, scrubbed through the `before_send` hook. Mobile
+uses `ErrorUtils.setGlobalHandler` and
+`HermesInternal.enablePromiseRejectionTracker`, with `fatal` and `source` tags.
+Mobile exceptions do not carry a screen/route property.
+
 ## Where things live
 
 - Event names: `packages/core/analyticsEvents.js` (frozen, snake_case)

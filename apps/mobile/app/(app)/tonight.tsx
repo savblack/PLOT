@@ -422,6 +422,7 @@ function Locked({ picker, onUpgrade, styles, colors, dark }: {
 }) {
   useEffect(() => {
     track(EVENTS.PREMIUM_GATE_HIT, { feature: 'tonight_picker' });
+    track(EVENTS.PREMIUM_GATE_VIEWED, { feature: 'tonight_picker', surface: 'page' });
   }, []);
   return (
     <View style={styles.locked}>

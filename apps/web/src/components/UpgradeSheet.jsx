@@ -7,7 +7,7 @@
 // (apps/mobile/components/UpgradeSheet.tsx); content comes from @plot/core.
 import { useEffect, useId, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { upgradeSheetContent, upgradeSheetGateFeature } from '@plot/core/upgradeSheet.js';
+import { upgradeSheetContent, upgradeSheetGateFeature, upgradeSheetViewedFeature } from '@plot/core/upgradeSheet.js';
 import { EVENTS, track } from '../lib/analytics.js';
 import { useApp } from '../hooks/useApp.js';
 import { usePremium } from '../hooks/usePremium.js';
@@ -84,6 +84,11 @@ export function UpgradeSheetView({ reason, onClose, returnFocusRef, family, kept
   useEffect(() => {
     const feature = upgradeSheetGateFeature(reason);
     if (feature) track(EVENTS.PREMIUM_GATE_HIT, { feature });
+    // The viewed event fires for every sheet reason that represents a gate,
+    // including those whose callers already emit premium_gate_hit at their
+    // action site. Viewing the sheet means viewing the gate.
+    const viewedFeature = upgradeSheetViewedFeature(reason);
+    if (viewedFeature) track(EVENTS.PREMIUM_GATE_VIEWED, { feature: viewedFeature, surface: 'upgrade_sheet' });
   }, [reason]);
 
   if (!content) return null;
