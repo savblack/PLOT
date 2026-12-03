@@ -156,6 +156,10 @@ export default function AuthPage({ initialMode = 'signup' }) {
   const captchaErroredRef = useRef(false);
   // Cloudflare is showing its "Verify you are human" checkbox and waits for a tap.
   const captchaInteractiveRef = useRef(false);
+  // The Turnstile script itself failed to load (all retries exhausted).
+  // When true, there is no widget to wait for — the submit path skips
+  // the polling loop and goes straight to bypass or unavailable.
+  const captchaScriptFailedRef = useRef(false);
   // The same facts as state, for the submit button. The widget starts on the
   // first interaction with the page, and the button waits for its token (see
   // captchaSubmitEnabled) instead of starting the check on click.
@@ -223,6 +227,7 @@ export default function AuthPage({ initialMode = 'signup' }) {
     captchaTokenRef.current = token;
     if (token) {
       captchaErroredRef.current = false;
+      captchaScriptFailedRef.current = false;
       setCaptchaHasToken(true);
       setCaptchaErrored(false);
       setCaptchaInteractive(false);
@@ -238,6 +243,10 @@ export default function AuthPage({ initialMode = 'signup' }) {
   const handleCaptchaInteractive = () => {
     captchaInteractiveRef.current = true;
     setCaptchaInteractive(true);
+  };
+
+  const handleCaptchaScriptLoadFailed = () => {
+    captchaScriptFailedRef.current = true;
   };
 
   // One attempt. A widget error ends the wait early so the retry can run.
@@ -287,6 +296,18 @@ export default function AuthPage({ initialMode = 'signup' }) {
     }
     // A challenge may finish after the previous submit stopped waiting.
     if (captchaTokenRef.current) return 'ready';
+    // The script failed to load (all retries exhausted). There is no widget
+    // to wait for, so skip the polling loop entirely. Signup goes to bypass;
+    // login/forgot get 'unavailable' immediately instead of a 45-second stall.
+    if (captchaScriptFailedRef.current) {
+      return captchaSubmitPlan({
+        siteKey: TURNSTILE_SITE_KEY,
+        token: null,
+        mode: authMode,
+        blocked: true,
+        waited: true,
+      });
+    }
     let plan = 'wait';
     // The widget starts on first interaction, and reaching the button takes
     // one, so a challenge is usually already in flight.
@@ -486,10 +507,12 @@ export default function AuthPage({ initialMode = 'signup' }) {
       // resolves the plan to 'ready' before we get here.
       if (plan === 'bypass') {
         if (!captchaBlockedRef.current) {
-          track(EVENTS.SIGNUP_CAPTCHA_BLOCKED, { attempt: 0, reason: 'timeout' });
+          track(EVENTS.SIGNUP_CAPTCHA_BLOCKED, { attempt: 0, reason: 'timeout', kind: 'timeout' });
           setError(AUTH_PAGE.verificationFailedSignup);
         }
-        track(EVENTS.SIGNUP_BYPASS_OFFERED);
+        track(EVENTS.SIGNUP_BYPASS_OFFERED, {
+          kind: captchaScriptFailedRef.current ? 'script_load' : 'widget',
+        });
         await submitViaBypass(submittedEmail, submittedPassword, epoch);
         return;
       }
@@ -1007,15 +1030,16 @@ export default function AuthPage({ initialMode = 'signup' }) {
                   onStart={startCaptchaWait}
                   failureMessage={captchaCopy.failed}
                   blockedMessage={captchaCopy.blocked}
-                  onBlocked={(attempt) => {
+                  onBlocked={(attempt, kind) => {
                     captchaErroredRef.current = true;
                     captchaInteractiveRef.current = false;
                     setCaptchaErrored(true);
                     setCaptchaInteractive(false);
                     captchaBlockedRef.current = true;
-                    if (mode === 'signup') track(EVENTS.SIGNUP_CAPTCHA_BLOCKED, { attempt });
+                    if (mode === 'signup') track(EVENTS.SIGNUP_CAPTCHA_BLOCKED, { attempt, kind });
                   }}
                   onPersistentlyBlocked={mode === 'signup' ? handleCaptchaPersistentlyBlocked : undefined}
+                  onScriptLoadFailed={handleCaptchaScriptLoadFailed}
                 />
 
                 <button
