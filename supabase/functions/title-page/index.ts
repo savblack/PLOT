@@ -25,7 +25,7 @@ import { clampDescription, fitTitle } from '../_shared/seoText.ts';
 import { scheduleTitleIndexWrite, type IndexedTitle } from '../_shared/titlePageIndex.ts';
 import { reportError } from '../_shared/posthogLog.ts';
 import { renderTitlesSitemap } from '../_shared/titleSitemap.js';
-import { loadTitlePlotContent, type PlotContent } from '../_shared/titlePlotContent.ts';
+import { loadTitlePlotContent, loadTitleEditorSummary, type PlotContent } from '../_shared/titlePlotContent.ts';
 
 const SITE = 'https://theplot.tv';
 const APP = 'https://app.theplot.tv';
@@ -77,7 +77,7 @@ ${head}
 <link rel="preload" href="${SITE}/fonts/DMSans-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="${SITE}/fonts/Gabarito-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${SITE}/_partials/footer.css">
-<link rel="stylesheet" href="${SITE}/title-page.css?v=667592d0c846">
+<link rel="stylesheet" href="${SITE}/title-page.css?v=97dd002c206b">
 <script defer src="${SITE}/title-page.js?v=2d490a01fc6d"></script>
 </head>
 <body>
@@ -277,7 +277,9 @@ Deno.serve(async (req) => {
     if (await titleIsKeepIndexed(type, id) !== 'member') return new Response(null, { status: 404 });
     let content: PlotContent = { articles: [], similar: [] };
     try { content = await loadTitlePlotContent(admin(), type, id, genres); } catch { /* Optional content must not fail the page. */ }
-    return new Response(JSON.stringify(content), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, s-maxage=3600' } });
+    const editor = await loadTitleEditorSummary(admin(), type, id);
+    content.editorSummary = editor.summary;
+    return new Response(JSON.stringify(content), { headers: { 'Content-Type': 'application/json', 'Cache-Control': editor.state === 'unknown' ? 'no-store' : 'public, s-maxage=3600', 'X-Plot-Summary-State': editor.state } });
   }
   const sitemapMode = url.searchParams.get('sitemap');
   if (sitemapMode === '1' || sitemapMode === 'refresh') return titlesSitemap(req, sitemapMode);
@@ -314,11 +316,15 @@ Deno.serve(async (req) => {
   const keepState = isAdult ? 'not-member' as const : await titleIsKeepIndexed(type, id);
   const keepIndexed = keepState === 'member';
   let plotContent: PlotContent = { articles: [], similar: [] };
+  let summaryState: 'loaded' | 'unknown' = 'loaded';
   if (keepIndexed) {
     try {
       plotContent = await loadTitlePlotContent(admin(), type, id,
         (data.genres || []).map((g: { id: number }) => g.id).filter(Number.isInteger));
     } catch { /* Optional content must not fail the page. */ }
+    const editor = await loadTitleEditorSummary(admin(), type, id);
+    plotContent.editorSummary = editor.summary;
+    summaryState = editor.state;
   }
 
   const isMovie = type === 'movie';
@@ -628,6 +634,7 @@ ${watchHtml}
 
 <div class="cols">
   <div class="col-main">
+    ${indexable && plotContent.editorSummary ? `<section class="plot-editor-summary"><h2>From Plot</h2><p class="overview" style="margin-top:12px">${esc(plotContent.editorSummary)}</p></section>` : ''}
     ${overview ? `<h2>${isMovie ? 'Synopsis' : 'About'}</h2><p class="overview" style="margin-top:12px">${esc(overview)}</p>` : ''}
   </div>
   ${factsHtml}
@@ -649,12 +656,10 @@ ${timelineHtml}
     })).filter((r: IndexedTitle) => Number.isInteger(r.tmdb_id) && r.tmdb_id > 0),
   ]);
 
-  // When the keep-list lookup errored ('unknown'), render the page but never
-  // let it be cached: noindex,follow is already in the head (keepIndexed is
-  // false), so we only need to suppress caching and signal the state.
-  if (keepState === 'unknown') {
+  // An uncertain keep-list or summary lookup must not cache a partial page.
+  if (keepState === 'unknown' || summaryState === 'unknown') {
     const result = page(metaTitle, head, body, 200, false);
-    result.headers.set('X-Plot-Index-State', 'unknown');
+    if (keepState === 'unknown') result.headers.set('X-Plot-Index-State', 'unknown');
     return result;
   }
   return page(metaTitle, head, body);

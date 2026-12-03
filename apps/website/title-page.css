@@ -110,6 +110,7 @@ body.cta-test-enabled .cta-sticky{display:flex;}
 .section{margin-top:28px;}
 .sec-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:14px;}
 .overview{font-size:1rem;line-height:1.62;max-width:64ch;}
+.plot-editor-summary{margin-bottom:24px;}
 /* Up to 8 cast members: two even rows of 4, or one row of 8 on a wide screen, never a lone straggler. */
 .cast{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px 16px;}
 @media (min-width:900px){.cast{grid-template-columns:repeat(8,minmax(0,1fr));}}
