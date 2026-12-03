@@ -403,13 +403,18 @@ export function ListPeopleLine({ members, total, onOpen }) {
  * Tapping the people on the phone list: who is on it and how many titles
  * each person added, with Add a person and Watch together.
  *
- * @param {{ members: import('@plot/core/sharedLists.js').ListMember[], onInvite: () => void, onWatchTogether: (() => void) | null, onClose: () => void }} props
+ * Adding people is paused while Watch Together is off (onInvite is null): the
+ * quiet paused note shows in its place.
+ *
+ * @param {{ members: import('@plot/core/sharedLists.js').ListMember[], onInvite: (() => void) | null, onWatchTogether: (() => void) | null, onClose: () => void }} props
  */
 export function ListPeopleSheet({ members, onInvite, onWatchTogether, onClose }) {
   return (
     <ResponsiveDialog title={P.onThisList} onClose={onClose}
       footer={<div className="wt-dialog-actions cl-sheet-actions">
-        <button type="button" className="btn btn-secondary" onClick={onInvite}><PeopleIcon />{P.addPerson}</button>
+        {onInvite
+          ? <button type="button" className="btn btn-secondary" onClick={onInvite}><PeopleIcon />{P.addPerson}</button>
+          : <p className="cl-paused-note">{C.addPeoplePaused}</p>}
         {onWatchTogether && <button type="button" className="btn btn-primary" onClick={onWatchTogether}><SofaIcon />{T.navLabel}</button>}
       </div>}>
       <div className="wt-accept cl-people-sheet">

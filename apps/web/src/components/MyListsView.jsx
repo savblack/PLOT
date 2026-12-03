@@ -128,7 +128,8 @@ function SmartJumpCard({ collections, newCounts, onOpen, onNew }) {
 }
 
 /* B1's Shared group in the column: each shared list with its avatar stack,
-   and New shared list under them. */
+   and New shared list under them (hidden when onNew is absent, i.e. while
+   Watch Together is off and starting shared lists is paused). */
 function SharedJumpCard({ collections, onOpen, onNew }) {
   const S = COLLABORATIVE_LISTS.myLists;
   return (
@@ -143,9 +144,11 @@ function SharedJumpCard({ collections, onOpen, onNew }) {
             <MemberStack people={c.others} />
           </button>
         ))}
-        <button type="button" className="cal-filter-row mylists-jump-more" onClick={onNew}>
-          <span className="cal-filter-name"><PlusSmallIcon /> {S.newShared}</span>
-        </button>
+        {onNew && (
+          <button type="button" className="cal-filter-row mylists-jump-more" onClick={onNew}>
+            <span className="cal-filter-name"><PlusSmallIcon /> {S.newShared}</span>
+          </button>
+        )}
       </div>
     </div>
   );

@@ -999,7 +999,7 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
       {peopleOpen && (
         <ListPeopleSheet
           members={members}
-          onInvite={() => { setPeopleOpen(false); setInviting(true); }}
+          onInvite={SHOW_WATCH_TOGETHER ? () => { setPeopleOpen(false); setInviting(true); } : null}
           onWatchTogether={goWatchTogether}
           onClose={() => setPeopleOpen(false)}
         />

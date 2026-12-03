@@ -166,15 +166,16 @@ export default {
 
 export const MyListsShared = { render: () => <MyListsView /> };
 
-/* A1's popover on a cover: rename, invite, share, delete. */
+/* A1's popover on a cover: rename, share, delete. Inviting is paused while
+   Watch Together is off, so no Invite entry. */
 export const MyListsCoverMenu = {
   render: () => <MyListsView />,
   tags: ['interaction-test'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     fireEvent.click(canvas.getByRole('button', { name: C.myLists.listOptions('Friday film club') }));
-    await expect(await canvas.findByRole('button', { name: C.invite })).toBeInTheDocument();
-    await expect(canvas.getByRole('button', { name: C.myLists.rename })).toBeInTheDocument();
+    await expect(await canvas.findByRole('button', { name: C.myLists.rename })).toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: C.invite })).toBeNull();
     await expect(canvas.getByRole('button', { name: C.myLists.delete })).toBeInTheDocument();
   },
 };
@@ -194,17 +195,16 @@ export const MyListsJoinedListMenu = {
 
 /* ── The three ways in ── */
 
-/* A2: Invite people from a cover's ⋯ opens the invite link dialog. */
+/* A2: Invite people from a cover's ⋯ is paused while Watch Together is off
+   (pivot cut, 2 Dec 2026): the menu has no Invite entry. */
 export const InviteFromListMenu = {
   render: () => <MyListsView />,
   tags: ['interaction-test'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const body = within(document.body);
     fireEvent.click(canvas.getByRole('button', { name: C.myLists.listOptions('Cosy autumn') }));
-    fireEvent.click(await canvas.findByRole('button', { name: C.invite }));
-    const dialog = await body.findByRole('dialog', { name: C.invite });
-    await waitFor(() => expect(within(dialog).getByText(/join-list\/k7Qm2x/)).toBeVisible());
+    await expect(await canvas.findByRole('button', { name: C.myLists.rename })).toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: C.invite })).toBeNull();
   },
 };
 
@@ -213,16 +213,15 @@ export const NewSharedList = {
   render: () => <NewSharedListDialog partners={partners} onClose={noop} />,
 };
 
-/* S1: on Free, New shared list opens the upgrade sheet instead. */
+/* S1: starting a new shared list is paused while Watch Together is off, so
+   My Lists offers no New shared list, on Free or Premium. */
 export const NewSharedListFree = {
   parameters: { app: app({ profile: { ...premium, is_premium: false } }) },
   render: () => <MyListsView />,
   tags: ['interaction-test'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const body = within(document.body);
-    fireEvent.click(canvas.getAllByRole('button', { name: C.myLists.newShared })[0]);
-    await expect(await body.findByRole('dialog', { name: PLANS_PAGE.upgradeSheet.reasons.collaborativeLists.title })).toBeVisible();
+    await expect(canvas.queryAllByRole('button', { name: C.myLists.newShared })).toHaveLength(0);
   },
 };
 
@@ -307,7 +306,8 @@ export const SharedListGrid = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText(C.page.summary(['You', 'Sam', 'Priya', 'Jo'], 12))).toBeInTheDocument();
-    await expect(canvas.getAllByRole('button', { name: T.navLabel }).length).toBeGreaterThan(0);
+    // Watch together is hidden (pivot cut), so the list has no Watch together button.
+    await expect(canvas.queryAllByRole('button', { name: T.navLabel })).toHaveLength(0);
     await expect(canvas.getAllByText(T.sharedList.addedBy('Sam')).length).toBeGreaterThan(0);
   },
 };
@@ -368,8 +368,10 @@ export const PhonePeopleSheet = {
     fireEvent.click(canvas.getByRole('button', { name: C.page.peopleButton(4) }));
     const sheet = await body.findByRole('dialog', { name: C.page.onThisList });
     await expect(within(sheet).getAllByText(C.page.added(3))).toHaveLength(4);
-    await expect(within(sheet).getByRole('button', { name: C.page.addPerson })).toBeInTheDocument();
-    await expect(within(sheet).getByRole('button', { name: T.navLabel })).toBeInTheDocument();
+    // Adding people is paused while Watch together is off: the quiet note shows instead.
+    await expect(within(sheet).queryByRole('button', { name: C.page.addPerson })).toBeNull();
+    await expect(within(sheet).getByText(C.addPeoplePaused)).toBeInTheDocument();
+    await expect(within(sheet).queryByRole('button', { name: T.navLabel })).toBeNull();
   },
 };
 
