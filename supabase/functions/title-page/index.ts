@@ -110,7 +110,7 @@ ${FOOTER_HTML}
         ? 'public, s-maxage=86400, stale-while-revalidate=604800'
         : 'no-store',
       // Mirror the robots meta so cached HTML and non-HTML fetchers agree.
-      ...(/<meta name="robots" content="noindex/.test(head) ? { 'X-Robots-Tag': 'noindex' } : {}),
+      ...(/<meta name="robots" content="noindex,follow/.test(head) ? { 'X-Robots-Tag': 'noindex,follow' } : {}),
     },
   });
 }
@@ -118,7 +118,7 @@ ${FOOTER_HTML}
 function notFound() {
   return page(
     'Not found · Plot',
-    '<meta name="robots" content="noindex">',
+    '<meta name="robots" content="noindex,follow">',
     `<div class="section"><h1 class="title">We couldn't find that title.</h1>
      <p class="overview" style="margin-top:16px">It may have moved or never existed. Try <a href="${SITE}/whats-on" style="color:var(--accent-2);font-weight:600">What's On</a>.</p></div>`,
     404,
@@ -131,39 +131,12 @@ const dedupe = (arr: Prov[]) => {
   const seen = new Set<number>();
   return arr.filter((p) => p && !seen.has(p.provider_id) && seen.add(p.provider_id));
 };
-type WatchProviders = { results?: Record<string, { flatrate?: Prov[]; free?: Prov[]; ads?: Prov[]; rent?: Prov[]; buy?: Prov[] }> } | null | undefined;
-// Indexability uses Australia, not the visitor's region. Rent/buy is recorded
-// but is not a keep-index reason (see migration 20261124120000).
-const auProviderBuckets = (providers: WatchProviders) => providers?.results?.AU || {};
-const hasAuStreaming = (providers: WatchProviders) =>
-  dedupe([
-    ...(auProviderBuckets(providers).flatrate || []),
-    ...(auProviderBuckets(providers).free || []),
-    ...(auProviderBuckets(providers).ads || []),
-  ]).length > 0;
 const provChip = (p: Prov) =>
   `<span class="prov">${img(p.logo_path, 'w45') ? `<img src="${esc(img(p.logo_path, 'w45'))}" alt="" loading="lazy">` : ''}${esc(p.provider_name)}</span>`;
 
-type SitemapTitle = {
-  id?: number;
-  media_type?: 'movie' | 'tv';
-  title?: string;
-  name?: string;
-};
-
-// Seed the sitemap from Plot's tracked catalogue plus TMDB's current discovery
-// feeds. Fetching the live feeds means newly popular and newly released titles
-// become crawlable within a day, without hardcoding opaque TMDB IDs or
-// creating thin duplicate pages.
-//
-// Built once a day, not per request. This function is public (verify_jwt is
-// off so the Pages proxy can fetch it), and a live build is 21 TMDB fetches,
-// up to 45 index pages and a service-role upsert, so serving it on demand was
-// an amplifier for anyone who added a query parameter the proxy's cache did
-// not key on. pg_cron (run_title_sitemap_refresh, migration 20261014090200)
-// calls `?sitemap=refresh` with the service bearer; `?sitemap=1` serves the
-// stored copy. The one exception is an empty cache, before the first refresh
-// has run: that request builds and stores the sitemap so it is never missing.
+// The sitemap lists keep-list pages only (active, non-adult). No live TMDB
+// trending add-ons. Built once a day by pg_cron (run_title_sitemap_refresh,
+// migration 20261014090200); `?sitemap=1` serves the stored copy.
 const admin = () => createClient<Database>(Deno.env.get('SUPABASE_URL')!, serviceKey());
 
 // A sitemap file may hold 50,000 URLs; leave room for the seeded sources.
@@ -182,8 +155,8 @@ async function buildTitlesSitemap(): Promise<{ xml: string; count: number }> {
     titles.push({ media_type: type, tmdb_id: id, title: String(t || '') });
   };
 
-  // The view already applies the keep rules (AU streaming, Plot user
-  // activity, current trending snapshot, marketing_tracked_titles).
+  // The view reads from title_keep_list: only active, non-adult rows.
+  // No live TMDB trending add-ons: the sitemap lists only keep-list pages.
   let viewError: string | null = null;
   for (let from = 0; from < INDEX_LIMIT; from += INDEX_PAGE) {
     const { data: indexable, error } = await supabase
@@ -201,37 +174,9 @@ async function buildTitlesSitemap(): Promise<{ xml: string; count: number }> {
   }
   if (viewError) {
     // Fail closed: never republish the unfiltered 25k catalogue if the
-    // indexability view is missing (migration not applied yet).
+    // keep-list view is missing (migration not applied yet).
     reportError('title-page', 'title_indexable_titles read failed:', viewError);
     throw new Error(`title_indexable_titles: ${viewError}`);
-  }
-
-  // Live TMDB trending can be newer than the weekly snapshot in the view.
-  const key = Deno.env.get('TMDB_API_KEY');
-  if (key) {
-    const feeds: { path: string; type: 'movie' | 'tv' }[] = [
-      { path: 'trending/movie/week', type: 'movie' },
-      { path: 'trending/tv/week', type: 'tv' },
-    ];
-    const requests = feeds.flatMap(({ path, type }) =>
-      [1, 2, 3].map(async (pageNumber) => {
-        try {
-          const response = await fetch(
-            `${TMDB}/${path}?api_key=${key}&language=en-US&page=${pageNumber}`,
-          );
-          if (!response.ok) return;
-          const payload = await response.json();
-          for (const item of (payload.results || []) as SitemapTitle[]) {
-            add(item.media_type || type, item.id, item.title || item.name);
-          }
-        } catch {
-          // The stored catalogue still produces a valid sitemap if one live
-          // feed is temporarily unavailable. A partial refresh is preferable
-          // to turning the entire sitemap into a 5xx response.
-        }
-      })
-    );
-    await Promise.all(requests);
   }
 
   return renderTitlesSitemap(titles, SITE);
@@ -271,51 +216,33 @@ async function titlesSitemap(req: Request, mode: string): Promise<Response> {
   return sitemapResponse((await storeTitlesSitemap()).xml);
 }
 
-// Remember a rendered page and the related titles it links, so the sitemap
-// names the pages crawlers reach through "More like this". Never holds up
-// the response: the write is handed to EdgeRuntime.waitUntil, and a failed
-// write just means the sitemap learns of the title next time.
-async function titleIsKeepIndexed(type: 'movie' | 'tv', id: number): Promise<boolean> {
+// Check whether this title is on the keep-list (active, non-adult).
+// The view reads from title_keep_list directly.
+// Returns 'member', 'not-member', or 'unknown' (RPC error — the caller
+// must not cache a noindex page rendered under 'unknown').
+async function titleIsKeepIndexed(type: 'movie' | 'tv', id: number): Promise<'member' | 'not-member' | 'unknown'> {
   const { data, error } = await admin()
     .from('title_indexable_titles')
-    .select('has_user_activity, is_tracked, is_trending')
+    .select('media_type')
     .eq('media_type', type)
     .eq('tmdb_id', id)
     .maybeSingle();
   if (error) {
     reportError('title-page', 'title_indexable_titles lookup failed:', error.message);
-    return false;
+    return 'unknown';
   }
-  const row = data as { has_user_activity?: boolean; is_tracked?: boolean; is_trending?: boolean } | null;
-  return Boolean(row && (row.has_user_activity || row.is_tracked || row.is_trending));
+  return data !== null ? 'member' : 'not-member';
 }
 
-const hasAuRentBuy = (providers: WatchProviders) =>
-  dedupe([
-    ...(auProviderBuckets(providers).rent || []),
-    ...(auProviderBuckets(providers).buy || []),
-  ]).length > 0;
-function recordAuProviders(type: 'movie' | 'tv', id: number, providers: WatchProviders) {
-  const runtime = (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime;
-  const work = async () => {
-    const { error } = await admin().rpc('record_title_au_providers', {
-      p_media_type: type,
-      p_tmdb_id: id,
-      p_has_au_streaming: hasAuStreaming(providers),
-      p_has_au_rent_buy: hasAuRentBuy(providers),
-    });
-    if (error) reportError('title-page', 'title_au_providers write failed:', error.message);
-  };
-  if (runtime) runtime.waitUntil(work());
-  else void work();
-}
 
 async function titleIndexAllowlist(): Promise<Response> {
   const { data, error } = await admin().rpc('list_title_index_allowlist');
   if (error) {
     reportError('title-page', 'list_title_index_allowlist failed:', error.message);
-    return new Response(JSON.stringify({ keys: [] }), {
-      status: 200,
+    // 503 so the Cloudflare layer can distinguish a real empty list from an
+    // error and fall back to its stale in-memory copy or return 'unknown'.
+    return new Response(JSON.stringify({ keys: [], error: true }), {
+      status: 503,
       headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
     });
   }
@@ -355,7 +282,7 @@ Deno.serve(async (req) => {
   if (!Number.isInteger(id) || id <= 0) return notFound();
 
   const key = Deno.env.get('TMDB_API_KEY');
-  if (!key) return page('Plot', '<meta name="robots" content="noindex">', '<p>Temporarily unavailable.</p>', 503, false);
+  if (!key) return page('Plot', '<meta name="robots" content="noindex,follow">', '<p>Temporarily unavailable.</p>', 503, false);
 
   let data: any;
   try {
@@ -363,16 +290,17 @@ Deno.serve(async (req) => {
       `${TMDB}/${type}/${id}?api_key=${key}&language=en-US&append_to_response=watch/providers,credits,videos,recommendations${type === 'movie' ? ',release_dates' : ''}`,
     );
     if (r.status === 404) return notFound();
-    if (!r.ok) return page('Plot', '<meta name="robots" content="noindex">', '<p>Temporarily unavailable.</p>', 502, false);
+    if (!r.ok) return page('Plot', '<meta name="robots" content="noindex,follow">', '<p>Temporarily unavailable.</p>', 502, false);
     data = await r.json();
   } catch {
-    return page('Plot', '<meta name="robots" content="noindex">', '<p>Temporarily unavailable.</p>', 502, false);
+    return page('Plot', '<meta name="robots" content="noindex,follow">', '<p>Temporarily unavailable.</p>', 502, false);
   }
 
-  // Persist AU flags for the sitemap view, and look up the non-AU keep list,
-  // before the shared renderer body (which starts at `const isMovie`).
-  recordAuProviders(type, id, data['watch/providers']);
-  const keepIndexed = await titleIsKeepIndexed(type, id);
+  // Look up the keep-list before the shared renderer body (starts at `const isMovie`).
+  // Also check TMDB's adult flag: adult titles are noindexed even if on the keep-list.
+  const isAdult = data.adult === true;
+  const keepState = isAdult ? 'not-member' as const : await titleIsKeepIndexed(type, id);
+  const keepIndexed = keepState === 'member';
 
   const isMovie = type === 'movie';
   const title = (isMovie ? data.title : data.name) || 'Untitled';
@@ -411,10 +339,8 @@ Deno.serve(async (req) => {
   const regionData = data['watch/providers']?.results?.[region] || {};
   const streaming = dedupe([...(regionData.flatrate || []), ...(regionData.free || []), ...(regionData.ads || [])]);
   const rentBuy = dedupe([...(regionData.rent || []), ...(regionData.buy || [])]);
-  // keepIndexed is set by the Edge Function (DB allowlist) or passed into the
-  // Cloudflare renderer. AU streaming is computed from this payload so a
-  // first-time title does not depend on the backfill table.
-  const indexable = hasAuStreaming(data['watch/providers']) || keepIndexed === true;
+  // keepIndexed is true only if the title is on the keep-list AND not adult.
+  const indexable = keepIndexed === true;
   let inCinemas = false;
   if (isMovie && data.status === 'Released' && date) {
     const days = (Date.now() - new Date(date).getTime()) / 86400000;
@@ -610,7 +536,7 @@ Deno.serve(async (req) => {
     } } : {}),
     url: canonicalUrl,
   });
-  const head = `${indexable ? '' : '<meta name="robots" content="noindex">\n'}<meta name="description" content="${esc(desc)}">
+  const head = `${indexable ? '' : '<meta name="robots" content="noindex,follow">\n'}<meta name="description" content="${esc(desc)}">
 <link rel="canonical" href="${esc(canonicalUrl)}">
 <meta property="og:type" content="${isMovie ? 'video.movie' : 'video.tv_show'}">
 <meta property="og:title" content="${esc(metaTitle)}">
@@ -676,5 +602,13 @@ ${relHtml}
     })).filter((r: IndexedTitle) => Number.isInteger(r.tmdb_id) && r.tmdb_id > 0),
   ]);
 
+  // When the keep-list lookup errored ('unknown'), render the page but never
+  // let it be cached: noindex,follow is already in the head (keepIndexed is
+  // false), so we only need to suppress caching and signal the state.
+  if (keepState === 'unknown') {
+    const result = page(metaTitle, head, body, 200, false);
+    result.headers.set('X-Plot-Index-State', 'unknown');
+    return result;
+  }
   return page(metaTitle, head, body);
 });
