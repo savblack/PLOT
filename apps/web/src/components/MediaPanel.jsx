@@ -1801,7 +1801,7 @@ export default function MediaPanel({ itemId, itemType, initialListOpen = false, 
                 onClick={handleSaveFromPanel}
               >
                 {inList ? <Icon name="check" size={14} strokeWidth={2.4} /> : <Icon name="bookmark" size={15} />}
-                <span className="panel-pill-label">{inList ? MEDIA_PANEL.inWatchlist : MEDIA_PANEL.addToWatchlist}</span>
+                <span className="panel-pill-label" translate="no">{inList ? MEDIA_PANEL.inWatchlist : MEDIA_PANEL.addToWatchlist}</span>
               </button>
 
               <div className="panel-status" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setShowStatusDropdown(false); }}>
@@ -1813,7 +1813,7 @@ export default function MediaPanel({ itemId, itemType, initialListOpen = false, 
                   aria-expanded={showStatusDropdown}
                 >
                   <StatusIcon size={15} />
-                  <span className="panel-pill-label">
+                  <span className="panel-pill-label" translate="no">
                     {statusActionPending ? statusActionPending
                       : isWatching ? MEDIA_PANEL.watching
                       : watched && watchedEntry?.dnf ? MEDIA_PANEL.didntFinish

@@ -118,24 +118,33 @@ export default function OnboardingScreen({ step, firstName, saving, saveError, c
               <p className="ob-empty" role="status">{F.seed.noResults}</p>
             )}
             <div className="ob-grid">
-              {seed.items.map(item => {
-                const on = seed.selectedIds.has(item.id);
-                const title = item.title || item.name || F.untitled;
-                return (
-                  <button
-                    key={`${item.media_type}-${item.id}`}
-                    type="button"
-                    className={`ob-poster${on ? ' is-on' : ''}`}
-                    onClick={() => seed.onToggle(item)}
-                    aria-pressed={on}
-                    aria-label={`${on ? F.step2.remove : F.step2.add} ${title}`}
-                  >
-                    {item.poster_path && <img src={posterUrl(item.poster_path, 'w185')} alt="" loading="lazy" />}
-                    {on && <span className="ob-poster-tint" />}
-                    <span className="ob-poster-mark"><Icon name="bookmark" filled={on} /></span>
-                  </button>
-                );
-              })}
+              {seed.items.length === 0 && !seed.query.trim() && !seed.trendingFailed ? (
+                /* Skeleton placeholders while trending loads, so the grid
+                   never sits as blank boxes. 18 = 3 rows of 6 on desktop,
+                   6 rows of 3 on mobile. */
+                Array.from({ length: 18 }, (_, i) => (
+                  <div key={i} className="ob-poster ob-poster--skeleton" aria-hidden="true" />
+                ))
+              ) : (
+                seed.items.map(item => {
+                  const on = seed.selectedIds.has(item.id);
+                  const title = item.title || item.name || F.untitled;
+                  return (
+                    <button
+                      key={`${item.media_type}-${item.id}`}
+                      type="button"
+                      className={`ob-poster${on ? ' is-on' : ''}`}
+                      onClick={() => seed.onToggle(item)}
+                      aria-pressed={on}
+                      aria-label={`${on ? F.step2.remove : F.step2.add} ${title}`}
+                    >
+                      {item.poster_path && <img src={posterUrl(item.poster_path, 'w185')} alt="" loading="lazy" />}
+                      {on && <span className="ob-poster-tint" />}
+                      <span className="ob-poster-mark"><Icon name="bookmark" filled={on} /></span>
+                    </button>
+                  );
+                })
+              )}
             </div>
             </div>
             <div className="ob-foot ob-foot--end">

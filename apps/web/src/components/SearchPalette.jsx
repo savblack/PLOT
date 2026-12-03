@@ -396,7 +396,7 @@ export default function SearchPalette({ onClose, initialQuery = '' }) {
 
         <div className="search-palette-body">
           {items.length > 0 && (
-            <div id="search-palette-list" role="listbox" className="search-palette-list" ref={listRef}>
+            <div id="search-palette-list" role="listbox" className="search-palette-list" ref={listRef} translate="no">
               {items.map((item, index) => (
                 <Row
                   key={item.key}

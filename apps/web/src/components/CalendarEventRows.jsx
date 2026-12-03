@@ -38,7 +38,7 @@ export default function CalendarEventRows({ day, openPanel }) {
   return (
     <>
       <DayGutter ds={day.ds} />
-      <div className="cal-stream-rows">
+      <div className="cal-stream-rows" translate="no">
         {day.events.map((ev, i) => {
           const item       = ev.item;
           const id         = item?.tmdb_id;

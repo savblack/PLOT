@@ -12,6 +12,15 @@
 import { reportActionFailure, FAILED_ACTIONS } from './actionFailures.js';
 
 export const DELETE_ACCOUNT_NETWORK_ERROR = 'Could not reach Plot. Check your connection and try again.';
+export const DELETE_ACCOUNT_TIMEOUT_ERROR = 'The request is taking too long. Check your connection and try again.';
+
+/** How long to wait for the edge function before aborting (ms). The function
+ *  does storage, Stripe and row cleanup so it needs room, but 30 s is well
+ *  past the point where a person would assume it failed. */
+const DELETE_TIMEOUT_MS = 30_000;
+
+/** Refresh proactively when the token expires within this window (seconds). */
+const REFRESH_MARGIN_S = 60;
 
 /** @param {{ status?: number, json: () => Promise<any>, text: () => Promise<string> }} response */
 export async function parseDeleteAccountError(response) {
@@ -34,6 +43,29 @@ export async function parseDeleteAccountError(response) {
   return message;
 }
 
+/**
+ * True when the session's access token is expired or expires within
+ * REFRESH_MARGIN_S seconds. `expires_at` is a Unix epoch in seconds.
+ * @param {{ expires_at?: number }} session
+ */
+function tokenNeedsRefresh(session) {
+  const expiresAt = session.expires_at;
+  if (typeof expiresAt !== 'number') return false;
+  return expiresAt - Math.floor(Date.now() / 1000) < REFRESH_MARGIN_S;
+}
+
+/**
+ * Return a session with a fresh access token. Falls back to the existing
+ * session when the refresh call itself fails (the gateway will reject it
+ * and the retry path handles that).
+ */
+async function ensureFreshSession(supabase, session) {
+  if (!tokenNeedsRefresh(session)) return session;
+  const { data, error } = await supabase.auth.refreshSession();
+  if (error || !data?.session) return session;
+  return data.session;
+}
+
 export async function deleteAccountAndSignOut({
   supabase,
   fetchImpl,
@@ -41,8 +73,8 @@ export async function deleteAccountAndSignOut({
   confirmationPhrase,
   onDeleted = async () => {},
 }) {
-  const { data: { session } } = await supabase.auth.getSession();
-  if (!session) {
+  const { data: { session: rawSession } } = await supabase.auth.getSession();
+  if (!rawSession) {
     return {
       ok: false,
       error: 'Your session has expired. Please sign in again before deleting your account.',
@@ -56,18 +88,60 @@ export async function deleteAccountAndSignOut({
     };
   }
 
-  // A network failure rejects with `TypeError: Failed to fetch`. Return it like
-  // any other failure so the caller can show it, instead of an unhandled rejection.
+  // Refresh proactively if the token is expired or about to expire, so the
+  // gateway's verify_jwt doesn't reject it before the function even runs.
+  let session = await ensureFreshSession(supabase, rawSession);
+
+  /** Make the delete request with the given access token. */
+  async function attemptDelete(accessToken) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), DELETE_TIMEOUT_MS);
+    try {
+      return await fetchImpl(deleteAccountUrl, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ confirmationPhrase }),
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // A network failure or abort rejects with a TypeError / AbortError.
   let response;
   try {
-    response = await fetchImpl(deleteAccountUrl, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ confirmationPhrase }),
-    });
+    response = await attemptDelete(session.access_token);
   } catch (err) {
+    if (err?.name === 'AbortError') {
+      reportActionFailure(FAILED_ACTIONS.ACCOUNT_DELETE, err, { kind: 'timeout' });
+      return { ok: false, error: DELETE_ACCOUNT_TIMEOUT_ERROR };
+    }
     reportActionFailure(FAILED_ACTIONS.ACCOUNT_DELETE, err, { kind: 'network' });
     return { ok: false, error: DELETE_ACCOUNT_NETWORK_ERROR };
+  }
+
+  // A 401 from the gateway means the token was rejected (expired, revoked).
+  // Refresh once and retry before giving up.
+  if (response.status === 401) {
+    const { data, error: refreshError } = await supabase.auth.refreshSession();
+    if (!refreshError && data?.session) {
+      session = data.session;
+      try {
+        response = await attemptDelete(session.access_token);
+      } catch (err) {
+        if (err?.name === 'AbortError') {
+          reportActionFailure(FAILED_ACTIONS.ACCOUNT_DELETE, err, { kind: 'timeout' });
+          return { ok: false, error: DELETE_ACCOUNT_TIMEOUT_ERROR };
+        }
+        reportActionFailure(FAILED_ACTIONS.ACCOUNT_DELETE, err, { kind: 'network' });
+        return { ok: false, error: DELETE_ACCOUNT_NETWORK_ERROR };
+      }
+    }
+    // If refresh itself failed, fall through with the original 401 response.
   }
 
   if (!response.ok) {
@@ -80,13 +154,10 @@ export async function deleteAccountAndSignOut({
     };
   }
 
-  const { error } = await supabase.auth.signOut();
-  if (error) {
-    return {
-      ok: false,
-      error: error.message || 'Your account was deleted, but sign out did not complete cleanly.',
-    };
-  }
+  // The account is deleted on the server. Sign out locally only: the user no
+  // longer exists in auth, so a server-side sign-out would hit a 403/404 and
+  // make a successful deletion look like a failure.
+  await supabase.auth.signOut({ scope: 'local' });
 
   await onDeleted();
   return { ok: true };
