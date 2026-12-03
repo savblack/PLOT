@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- Opt out of all analytics on this device: visit with ?dnt=1 once. -->
+  <script>
+    (function () {
+      if (new URLSearchParams(location.search).get('dnt') === '1') {
+        document.cookie = 'plot_dnt=1; domain=.theplot.tv; path=/; max-age=31536000';
+      }
+      window.PLOT_DNT = /(?:^|; )plot_dnt=1/.test(document.cookie);
+      // Two separate reasons not to send analytics, kept apart on purpose.
+      // PLOT_DNT is the visitor's own choice. PLOT_ANALYTICS_OFF adds the
+      // production-host allowlist: one GA property and one PostHog project
+      // serve every environment, so without this a `wrangler pages dev` on
+      // localhost or a *.pages.dev preview reports straight into the numbers
+      // you read. The ?dnt=1 cookie cannot cover that case — it is scoped to
+      // domain=.theplot.tv, which the browser rejects on those very hosts.
+      // Mirrors apps/web/src/utils/analyticsHost.js; keep the host lists in
+      // agreement.
+      window.PLOT_ANALYTICS_OFF = window.PLOT_DNT ||
+        ['theplot.tv','www.theplot.tv','app.theplot.tv'].indexOf(location.hostname) === -1;
+    })();
+  </script>
+  <!-- Google tag (gtag.js) -->
+  <script>
+    if (!window.PLOT_ANALYTICS_OFF) {
+      window.dataLayer = window.dataLayer || [];
+      window.gtag = function () { dataLayer.push(arguments); };
+      var gtagScript = document.createElement('script');
+      gtagScript.async = true;
+      // Opt into CORS so anything Google's script throws reaches window.onerror
+      // with a message and a stack, instead of the browser's opaque
+      // "Script error.". googletagmanager.com reflects the Origin header and
+      // sends Vary: Origin, so this costs nothing. Same reasoning as
+      // Turnstile.jsx in the app.
+      gtagScript.crossOrigin = 'anonymous';
+      gtagScript.src = 'https://www.googletagmanager.com/gtag/js?id=G-PYLHY9JMK1';
+      document.head.appendChild(gtagScript);
+      gtag('js', new Date());
+      gtag('config', 'G-PYLHY9JMK1');
+    }
+  </script>
+  <!-- Google Tag Manager -->
+  <script>
+    if (!window.PLOT_ANALYTICS_OFF) {
+      (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+      new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+      j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.crossOrigin='anonymous';j.src=
+      'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+      })(window,document,'script','dataLayer','GTM-PC72PHBN');
+    }
+  </script>
+  <!-- End Google Tag Manager -->
+  <title>Savannah Black, Founder and Editor</title>
+  <meta name="description" content="Savannah Black is the founder of Plot and edits every What's On story before it goes live." />
+  <link rel="canonical" href="https://theplot.tv/authors/savannah-black" />
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0c0c0c" media="(prefers-color-scheme: dark)" />
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="profile" />
+  <meta property="og:site_name" content="Plot" />
+  <meta property="og:title" content="Savannah Black, Founder and Editor" />
+  <meta property="og:description" content="Savannah Black is the founder of Plot and edits every What's On story before it goes live." />
+  <meta property="og:image" content="https://theplot.tv/og-image.png" />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:url" content="https://theplot.tv/authors/savannah-black" />
+  <meta name="twitter:card" content="summary_large_image" />
+
+  <!-- Favicon / app icon -->
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="manifest" href="/site.webmanifest" />
+
+  <link rel="preload" href="/fonts/DMSans-Variable.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/theme.css?v=8b708ffd" />
+  <link rel="stylesheet" href="/ui.css?v=7fc314f1" />
+  <link rel="stylesheet" href="/nav.css?v=4a446fb1" />
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    /* Shared brand tokens live in /theme.css. Content pages use the warmer surface. */
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-weight: 400;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Navbar styling lives in the shared /nav.css (matches the home page). */
+
+    /* ── Content ─────────────────────────────────────────────── */
+    .page-wrap {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 120px 2rem 80px;
+    }
+
+    h1 {
+      font-family: var(--display);
+      font-size: clamp(2rem, 4vw, 2.8rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--text);
+      margin-bottom: 0.5rem;
+    }
+
+    .page-meta {
+      font-size: 0.875rem;
+      color: var(--text-secondary);
+      margin-bottom: 3rem;
+      padding-bottom: 2rem;
+      border-bottom: 1px solid var(--rule);
+    }
+
+    h2 {
+      font-family: var(--sans);
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text);
+      margin: 2.5rem 0 0.75rem;
+    }
+
+    p {
+      font-size: 1.143rem;
+      color: var(--text);
+      margin-bottom: 1rem;
+      text-align: justify;
+    }
+
+    /* Scoped to the content area so generic ul/li margins do not bleed into
+       the nav and footer link lists. */
+    .page-wrap ul {
+      font-size: 1.143rem;
+      color: var(--text);
+      margin: 0 0 1rem 1.5rem;
+      text-align: justify;
+    }
+    .page-wrap ul li { margin-bottom: 0.4rem; }
+
+    @media (max-width: 768px) {
+      p, .page-wrap ul { text-align: left; }
+    }
+
+    a { color: var(--text); }
+    a:hover { opacity: 0.7; }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+    }
+  </style>
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "ProfilePage",
+    "name": "Savannah Black",
+    "url": "https://theplot.tv/authors/savannah-black",
+    "mainEntity": {
+      "@type": "Person",
+      "name": "Savannah Black",
+      "url": "https://theplot.tv/authors/savannah-black",
+      "jobTitle": "Founder and Editor",
+      "worksFor": {
+        "@type": "Organization",
+        "name": "Plot",
+        "url": "https://theplot.tv"
+      }
+    }
+  }
+  </script>
+</head>
+<body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-PC72PHBN"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+
+  <nav id="navbar">
+    <a href="/" class="nav-logo" aria-label="Plot"><svg style="display:inline-block;height:.871em;width:1.568em;vertical-align:-.19em;overflow:visible" viewBox="52 -681 1568 871" aria-hidden="true" focusable="false" fill="currentColor"><path d="M52 190V-489H161L176 -440Q233 -501 323 -501Q389 -501 440.0 -468.5Q491 -436 519.5 -378.0Q548 -320 548 -244Q548 -169 519.0 -111.0Q490 -53 439.0 -20.5Q388 12 322 12Q249 12 198 -25V190ZM295 -125Q341 -125 370.0 -158.5Q399 -192 399 -244Q399 -297 370.0 -330.5Q341 -364 295 -364Q251 -364 221.0 -330.5Q191 -297 191 -245Q191 -192 221.0 -158.5Q251 -125 295 -125ZM715.0 5Q678.0 5 647.0 -9.5Q616.0 -24 597.0 -56.0Q578.0 -88 578.0 -141V-681H723.0V-193Q723 -132 768 -134Q796 -137 801 -175L880 -80L910 -18Q850 7 715 5ZM1032.0 12Q955.0 12 897.0 -20.5Q839.0 -53 807.0 -111.0Q775.0 -169 775.0 -244Q775.0 -320 807.0 -378.0Q839.0 -436 897.0 -468.5Q955.0 -501 1032.0 -501Q1108.0 -501 1166.0 -468.5Q1224.0 -436 1256.5 -378.0Q1289.0 -320 1289.0 -244Q1289.0 -169 1256.5 -111.0Q1224.0 -53 1166.0 -20.5Q1108.0 12 1032.0 12ZM1032.0 -130Q1080.0 -130 1110.5 -161.5Q1141.0 -193 1141.0 -245Q1141.0 -296 1110.5 -328.0Q1080.0 -360 1032.0 -360Q983.0 -360 953.0 -328.5Q923.0 -297 923.0 -245Q923.0 -193 953.0 -161.5Q983.0 -130 1032.0 -130ZM1539.0 8Q1457.0 8 1411.0 -32.0Q1365.0 -72 1365.0 -163V-355H1289.0V-489H1363.0L1393.0 -607H1511.0V-489H1620.0V-355H1511.0V-195Q1511.0 -161 1527.0 -146.5Q1543.0 -132 1569.0 -132Q1584.0 -132 1597.5 -134.5Q1611.0 -137 1620.0 -140V-3Q1602.0 2 1583.0 5.0Q1564.0 8 1539.0 8Z"/></svg></a>
+    <ul class="nav-links" id="navLinks">
+      <li><a href="/whats-on">What's On</a></li>
+      <li><a href="/pricing">Pricing</a></li>
+      <li class="nav-more"><a href="/taste-match">Taste match</a></li>
+      <li class="nav-more"><a href="/about">About</a></li>
+      <li class="nav-more"><a href="/support">Support</a></li>
+      <li><a href="https://app.theplot.tv/login" data-cta="nav">Log in</a></li>
+      <li><a href="https://app.theplot.tv/signup" class="nav-cta" data-cta="nav">Sign up</a></li>
+    </ul>
+    <button class="nav-hamburger" id="hamburger" aria-label="Menu" aria-expanded="false" aria-controls="navLinks">
+      <span></span><span></span><span></span>
+    </button>
+  </nav>
+
+  <main class="page-wrap">
+    <p class="page-meta">Editor</p>
+    <h1>Savannah Black</h1>
+    <p class="page-meta">Founder and Editor of Plot</p>
+
+    <p>Savannah Black is the founder of Plot, the app for tracking what you watch and finding out where to stream it next. She edits Plot's What's On coverage of new releases, trailers, streaming arrivals and anniversaries, and checks every piece before it's published. She's based in Sydney and watches far too much TV for someone who also builds apps.</p>
+    <p><em>This bio is a placeholder for Savannah to edit. It is limited to confirmed facts and does not add roles, credentials, or awards.</em></p>
+    <p>Read <a href="/whats-on">What's On</a>, or <a href="/about">about Plot</a>.</p>
+  </main>
+
+  <!-- footer:start (generated from _partials/footer.html — edit there, then run `pnpm run footer`) -->
+  <footer class="site-footer">
+    <div class="footer-panel">
+    <div class="footer-inner">
+      <div class="footer-top">
+        <div class="footer-intro">
+          <p class="footer-lede">Everything you've watched.<br>Everything you want to watch.</p>
+          <div class="footer-actions">
+            <a class="footer-cta" href="https://app.theplot.tv/signup" data-cta="footer">Start tracking</a>
+          </div>
+        </div>
+        <ul class="footer-links" role="navigation" aria-label="Footer">
+          <li><a href="/whats-on" data-cta="footer">What's On</a></li>
+          <li><a href="/pricing" data-cta="footer">Pricing</a></li>
+          <li><a href="/taste-match" data-cta="footer">Taste match</a></li>
+          <li><a href="/about" data-cta="footer">About</a></li>
+          <li><a href="/community" data-cta="footer">Community</a></li>
+          <li><a href="/support" data-cta="footer">Support</a></li>
+          <li><a href="/changelog" data-cta="footer">Changelog</a></li>
+        </ul>
+      </div>
+      <div class="footer-bottom">
+        <div class="footer-copy">&copy; 2026 Plot<a href="/privacy" data-cta="footer">Privacy</a><a href="/terms" data-cta="footer">Terms</a></div>
+        <div class="footer-social">
+          <a href="https://www.instagram.com/theplottv" target="_blank" rel="noopener" aria-label="Plot on Instagram" data-cta="footer-social">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1.1" fill="currentColor" stroke="none"/></svg>
+          </a>
+          <a href="https://www.threads.net/@theplottv" target="_blank" rel="noopener" aria-label="Plot on Threads" data-cta="footer-social">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.05 11.18c-.09-.04-.18-.08-.27-.12-.16-2.93-1.76-4.6-4.45-4.62h-.04c-1.61 0-2.95.69-3.77 1.94l1.48 1.02c.61-.93 1.57-1.13 2.29-1.13h.03c.9.01 1.57.27 2 .78.31.37.52.88.63 1.52-.81-.14-1.69-.18-2.63-.13-2.64.15-4.34 1.69-4.22 3.83.06 1.08.6 2.02 1.51 2.64.77.52 1.77.78 2.8.72 1.37-.07 2.44-.59 3.19-1.53.57-.72.93-1.65 1.09-2.83.66.4 1.15.92 1.42 1.55.46 1.07.49 2.83-.95 4.26-1.26 1.26-2.78 1.8-5.07 1.82-2.54-.02-4.46-.83-5.71-2.41-1.17-1.48-1.78-3.62-1.8-6.36.02-2.74.63-4.88 1.8-6.36C6.94 3.83 8.86 3.02 11.4 3h.02c2.55.02 4.5.83 5.8 2.42.64.78 1.12 1.76 1.44 2.9l1.74-.46c-.38-1.4-.99-2.62-1.81-3.62C16.92 2.22 14.47 1.18 11.42 1.16h-.03C8.34 1.18 5.92 2.22 4.2 4.27 2.67 6.1 1.88 8.65 1.85 11.84v.02c.03 3.19.82 5.74 2.35 7.57 1.72 2.05 4.14 3.09 7.19 3.11h.03c2.71-.02 4.62-.73 6.19-2.3 2.06-2.05 2-4.63 1.32-6.21-.49-1.13-1.42-2.05-2.7-2.65zm-4.55 5.27c-1.14.06-2.32-.45-2.38-1.55-.04-.81.58-1.72 2.45-1.83.21-.01.42-.02.63-.02.68 0 1.31.07 1.89.19-.22 2.7-1.48 3.16-2.59 3.21z"/></svg>
+          </a>
+          <a href="https://x.com/theplottv" target="_blank" rel="noopener" aria-label="Plot on X" data-cta="footer-social">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24h-6.66l-5.214-6.817-5.967 6.817H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231 5.45-6.231zm-1.161 17.52h1.833L7.084 4.126H5.117l11.966 15.644z"/></svg>
+          </a>
+        </div>
+      </div>
+    </div>
+    <!-- The wordmark: plot in Gabarito Bold outlines (as favicon.svg), each letter
+         tracked 55 units tighter (-0.1em overall, matching the nav logo), sized to the footer's width so it bleeds off both
+         sides and sinks below the bottom edge. On hover a pastel foil sheen (the
+         <use> filled with #footer-foil) fades in over the glyphs; js/footer.js tilts
+         it with the pointer. Version stamp added by scripts/build-footer.mjs. -->
+    <a class="footer-wordmark" href="/" aria-label="Plot home" data-cta="footer">
+      <svg viewBox="52 -681 1403 871" aria-hidden="true" focusable="false"><defs><linearGradient id="footer-foil" x1="-0.6" x2="1.6" gradientTransform="rotate(100 0.5 0.5)"><stop offset="0" stop-color="#ffbcdf"/><stop offset="0.18" stop-color="#ffd1e8"/><stop offset="0.34" stop-color="#fff2b8"/><stop offset="0.5" stop-color="#c9f2d9"/><stop offset="0.66" stop-color="#c6e4ff"/><stop offset="0.82" stop-color="#e0cfff"/><stop offset="1" stop-color="#ffbcdf"/></linearGradient></defs><g id="footer-wordmark-glyphs"><path d="M52 190V-489H161L176 -440Q233 -501 323 -501Q389 -501 440.0 -468.5Q491 -436 519.5 -378.0Q548 -320 548 -244Q548 -169 519.0 -111.0Q490 -53 439.0 -20.5Q388 12 322 12Q249 12 198 -25V190ZM295 -125Q341 -125 370.0 -158.5Q399 -192 399 -244Q399 -297 370.0 -330.5Q341 -364 295 -364Q251 -364 221.0 -330.5Q191 -297 191 -245Q191 -192 221.0 -158.5Q251 -125 295 -125Z"/><path transform="translate(-55,0)" d="M715.0 5Q678.0 5 647.0 -9.5Q616.0 -24 597.0 -56.0Q578.0 -88 578.0 -141V-681H723.0V-193Q723 -132 768 -134Q796 -137 801 -175L880 -80L910 -18Q850 7 715 5Z"/><path transform="translate(-110,0)" d="M1032.0 12Q955.0 12 897.0 -20.5Q839.0 -53 807.0 -111.0Q775.0 -169 775.0 -244Q775.0 -320 807.0 -378.0Q839.0 -436 897.0 -468.5Q955.0 -501 1032.0 -501Q1108.0 -501 1166.0 -468.5Q1224.0 -436 1256.5 -378.0Q1289.0 -320 1289.0 -244Q1289.0 -169 1256.5 -111.0Q1224.0 -53 1166.0 -20.5Q1108.0 12 1032.0 12ZM1032.0 -130Q1080.0 -130 1110.5 -161.5Q1141.0 -193 1141.0 -245Q1141.0 -296 1110.5 -328.0Q1080.0 -360 1032.0 -360Q983.0 -360 953.0 -328.5Q923.0 -297 923.0 -245Q923.0 -193 953.0 -161.5Q983.0 -130 1032.0 -130Z"/><path transform="translate(-165,0)" d="M1539.0 8Q1457.0 8 1411.0 -32.0Q1365.0 -72 1365.0 -163V-355H1289.0V-489H1363.0L1393.0 -607H1511.0V-489H1620.0V-355H1511.0V-195Q1511.0 -161 1527.0 -146.5Q1543.0 -132 1569.0 -132Q1584.0 -132 1597.5 -134.5Q1611.0 -137 1620.0 -140V-3Q1602.0 2 1583.0 5.0Q1564.0 8 1539.0 8Z"/></g><use class="footer-foil" href="#footer-wordmark-glyphs"/></svg>
+    </a>
+    </div>
+    <script defer src="/js/footer.js?v=e1e00473"></script>
+  </footer>
+  <!-- footer:end -->
+
+  <script src="/js/config.js"></script>
+  <script src="/js/nav.js"></script>
+
+</body>
+</html>
