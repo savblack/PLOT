@@ -1,5 +1,5 @@
 import { assertEquals } from 'jsr:@std/assert@1';
-import { loadTitlePlotContent } from './titlePlotContent.ts';
+import { loadTitlePlotContent, loadTitleEditorSummary } from './titlePlotContent.ts';
 
 function client(fail = false) {
   const rows: Record<string, unknown[]> = {
@@ -38,4 +38,11 @@ Deno.test('Plot content links only indexable catalog titles and excludes noindex
 Deno.test('failed content reads omit the blocks', async () => {
   const content = await loadTitlePlotContent(client(true) as never, 'movie', 1421903, [18]);
   assertEquals(content, { articles: [], similar: [] });
+});
+
+Deno.test('editor summary returns approved text, null for missing or draft, and unknown on failure', async () => {
+  const db = (data: string | null, error = false) => ({ rpc: () => Promise.resolve({ data, error: error ? { message: 'unavailable' } : null }) });
+  assertEquals(await loadTitleEditorSummary(db('Approved summary') as never, 'movie', 1421903), { summary: 'Approved summary', state: 'loaded' });
+  assertEquals(await loadTitleEditorSummary(db(null) as never, 'movie', 1421903), { summary: null, state: 'loaded' });
+  assertEquals(await loadTitleEditorSummary(db(null, true) as never, 'movie', 1421903), { summary: null, state: 'unknown' });
 });

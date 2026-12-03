@@ -153,6 +153,8 @@ test('a failed Plot-content lookup still serves a kept page as 200', async () =>
     const html = await response.text();
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('x-plot-backend'), 'tmdb');
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.equal(cacheable(response.status, response.headers.get('cache-control')), false);
     assert.doesNotMatch(html, /Related stories from Plot|Similar titles on Plot/);
   } finally {
     globalThis.fetch = realFetch;
@@ -703,4 +705,28 @@ test('edge function no-store response (keep-list unknown) is never cached by the
     status: 200,
     headers: { 'cache-control': 'no-store', 'x-robots-tag': 'noindex,follow', 'x-plot-index-state': 'unknown' },
   }));
+});
+
+test('editor summary appears only for kept approved content before the synopsis', async () => {
+  const base = { articles: [], similar: [] };
+  const missing = await renderTitlePage(videoFixture, 'movie', 1421903, 'werwulf-1421903', 'US', '', true, base).text();
+  const draft = await renderTitlePage(videoFixture, 'movie', 1421903, 'werwulf-1421903', 'US', '', true, { ...base, editorSummary: null }).text();
+  const summary = 'Plot says & "hello" and keeps this plain.';
+  const approved = await renderTitlePage(videoFixture, 'movie', 1421903, 'werwulf-1421903', 'US', '', true, { ...base, editorSummary: summary }).text();
+  const thin = await renderTitlePage(videoFixture, 'movie', 1421903, 'werwulf-1421903', 'US', '', false, { ...base, editorSummary: summary }).text();
+  assert.doesNotMatch(missing, /From Plot/);
+  assert.doesNotMatch(draft, /From Plot/);
+  assert.doesNotMatch(thin, /From Plot/);
+  assert.match(approved, /<h2>From Plot<\/h2><p class="overview"[^>]*>Plot says &amp; &quot;hello&quot;/);
+  assert.ok(approved.indexOf('From Plot') < approved.indexOf('Synopsis'));
+  assert.deepEqual(jsonLdFrom(approved), jsonLdFrom(missing));
+  assert.equal(approved.match(/<meta name="description"[^>]*>/)?.[0], missing.match(/<meta name="description"[^>]*>/)?.[0]);
+  assert.doesNotMatch(approved, /aggregateRating|ratingValue|reviewRating|"@type":"Person"/);
+});
+
+test('summary text is always escaped, even if an invalid value reaches the renderer', async () => {
+  const html = await renderTitlePage(videoFixture, 'movie', 1421903, 'werwulf-1421903', 'US', '', true,
+    { articles: [], similar: [], editorSummary: '<script>alert("x")</script> & ok' }).text();
+  assert.match(html, /&lt;script&gt;alert\(&quot;x&quot;\)&lt;\/script&gt; &amp; ok/);
+  assert.doesNotMatch(html, /<script>alert/);
 });

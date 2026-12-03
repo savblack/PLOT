@@ -8,7 +8,7 @@ import { FOOTER_HTML } from './footer.generated.js';
 import { renderTitlePage } from './titleRenderer.generated.js';
 
 // Bumped 2026-12-03 for kept-page Plot content, coordinated with slice 3.
-export const TITLE_CACHE_VERSION = 10;
+export const TITLE_CACHE_VERSION = 11;
 
 export { cacheable };
 
@@ -91,6 +91,7 @@ async function directTitlePage(type, slug, region) {
   if (keepState === 'unknown') return null;
   const keepIndexed = keepState === 'member';
   let plotContent = { articles: [], similar: [] };
+  let summaryUnknown = false;
   if (keepIndexed) {
     try {
       const contentUrl = new URL(UPSTREAM);
@@ -99,13 +100,15 @@ async function directTitlePage(type, slug, region) {
       contentUrl.searchParams.set('id', String(id));
       contentUrl.searchParams.set('genres', (data.genres || []).map((genre) => genre.id).filter(Number.isInteger).slice(0, 10).join(','));
       const contentResponse = await fetch(contentUrl, { headers: { accept: 'application/json', ...AUTH_HEADERS } });
+      summaryUnknown = !contentResponse.ok || contentResponse.headers.get('x-plot-summary-state') === 'unknown';
       if (contentResponse.ok) {
         const parsed = await contentResponse.json();
         if (Array.isArray(parsed?.articles) && Array.isArray(parsed?.similar)) plotContent = parsed;
       }
-    } catch { /* Optional blocks fail closed. */ }
+    } catch { summaryUnknown = true; }
   }
   const response = renderTitlePage(data, type, id, slug, region || 'US', FOOTER_HTML, keepIndexed, plotContent);
+  if (summaryUnknown) response.headers.set('Cache-Control', 'no-store');
   response.headers.set('X-Plot-Backend', 'tmdb');
   return response;
 }

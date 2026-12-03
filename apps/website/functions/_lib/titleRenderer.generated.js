@@ -63,7 +63,7 @@ ${head}
 <link rel="preload" href="${SITE}/fonts/DMSans-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="${SITE}/fonts/Gabarito-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${SITE}/_partials/footer.css">
-<link rel="stylesheet" href="${SITE}/title-page.css?v=667592d0c846">
+<link rel="stylesheet" href="${SITE}/title-page.css?v=97dd002c206b">
 <script defer src="${SITE}/title-page.js?v=2d490a01fc6d"></script>
 </head>
 <body>
@@ -394,6 +394,7 @@ ${watchHtml}
 
 <div class="cols">
   <div class="col-main">
+    ${indexable && plotContent.editorSummary ? `<section class="plot-editor-summary"><h2>From Plot</h2><p class="overview" style="margin-top:12px">${esc(plotContent.editorSummary)}</p></section>` : ''}
     ${overview ? `<h2>${isMovie ? 'Synopsis' : 'About'}</h2><p class="overview" style="margin-top:12px">${esc(overview)}</p>` : ''}
   </div>
   ${factsHtml}

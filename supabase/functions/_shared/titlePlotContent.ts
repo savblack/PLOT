@@ -8,7 +8,20 @@ const visible = ['approved', 'published', 'partially_published'];
 export type PlotContent = {
   articles: { slug: string; title: string }[];
   similar: { media_type: 'movie' | 'tv'; tmdb_id: number; title: string; poster_path: string | null }[];
+  editorSummary?: string | null;
 };
+
+export async function loadTitleEditorSummary(db: Client, type: 'movie' | 'tv', id: number): Promise<{ summary: string | null; state: 'loaded' | 'unknown' }> {
+  try {
+    // The RPC is introduced by the pending migration, so generated production types lag this branch.
+    const rpc = db.rpc as unknown as (name: string, args: { p_media_type: string; p_tmdb_id: number }) => Promise<{ data: unknown; error: { message: string } | null }>;
+    const { data, error } = await rpc('get_title_editor_summary', { p_media_type: type, p_tmdb_id: id });
+    if (error) return { summary: null, state: 'unknown' };
+    return { summary: typeof data === 'string' ? data : null, state: 'loaded' };
+  } catch {
+    return { summary: null, state: 'unknown' };
+  }
+}
 
 // Each lookup is one bounded read. Failures omit only the affected block.
 export async function loadTitlePlotContent(db: Client, type: 'movie' | 'tv', id: number, genres: number[]): Promise<PlotContent> {
