@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { stripAdultFromSitemapXml } from '../../supabase/functions/_shared/titleSitemap.js';
 import { adultTitleReason, ADULT_TITLE_DENYLIST, ADULT_TITLE_KEYWORDS } from '../../supabase/functions/_shared/adultTitles.js';
 
 // ── adultTitleReason: positive matches ───────────────────────────────────
@@ -41,7 +42,7 @@ for (const keyword of ADULT_TITLE_KEYWORDS) {
 }
 
 test('title_keyword: case-insensitive match', () => {
-  assert.equal(adultTitleReason({ type: 'movie', id: 1, title: 'THE XXX SHOW' }), 'title_keyword');
+  assert.equal(adultTitleReason({ type: 'movie', id: 1, title: 'THE HENTAI SHOW' }), 'title_keyword');
   assert.equal(adultTitleReason({ type: 'movie', id: 1, title: 'Hentai Paradise' }), 'title_keyword');
 });
 
@@ -112,4 +113,30 @@ test('no title and no adult flag returns null', () => {
 
 test('empty title returns null', () => {
   assert.equal(adultTitleReason({ type: 'movie', id: 1, title: '' }), null);
+});
+
+// ── seeded denylist and sitemap strip ────────────────────────────────────
+
+test('mainstream titles that contain xXx / Sex / Dick are not flagged', () => {
+  for (const title of ['xXx', 'xXx: Return of Xander Cage', 'Sex Education', 'Sex and the City', 'Dick Tracy', 'Moby Dick', 'Naked Gun']) {
+    assert.equal(adultTitleReason({ type: 'movie', id: 1, title }), null, title);
+  }
+});
+
+test('seeded denylist flags the sweep results', () => {
+  for (const key of ['tv:95897', 'tv:81044', 'movie:233651', 'movie:20850']) assert.ok(ADULT_TITLE_DENYLIST.has(key), key);
+  assert.equal(adultTitleReason({ type: 'tv', id: 95897, title: 'Overflow' }), 'denylist');
+});
+
+test('stripAdultFromSitemapXml removes denylisted and keyword titles, keeps the rest', () => {
+  const entry = (slug) => `<url><loc>https://theplot.tv/${slug}</loc><changefreq>weekly</changefreq></url>`;
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[
+    entry('tv/overflow-95897'), entry('movie/porno-576004'), entry('movie/dune-438631'), entry('movie/xxx-return-of-xander-cage-47971'),
+  ].join('\n')}\n</urlset>`;
+  const out = stripAdultFromSitemapXml(xml);
+  assert.doesNotMatch(out, /overflow-95897/);
+  assert.doesNotMatch(out, /porno-576004/);
+  assert.match(out, /dune-438631/);
+  assert.match(out, /xander-cage-47971/);
+  assert.match(out, /<\/urlset>/);
 });

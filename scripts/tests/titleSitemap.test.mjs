@@ -22,7 +22,7 @@ test('renderTitlesSitemap drops titles matching the keyword rule', () => {
   const titles = [
     { media_type: 'movie', tmdb_id: 1, title: 'Normal Movie' },
     { media_type: 'movie', tmdb_id: 2, title: 'Secret Porno Film' },
-    { media_type: 'tv', tmdb_id: 3, title: 'XXX Show' },
+    { media_type: 'tv', tmdb_id: 3, title: 'Hentai Show' },
     { media_type: 'movie', tmdb_id: 4, title: 'Another Normal Film' },
   ];
   const { xml, count } = renderTitlesSitemap(titles);
@@ -30,7 +30,7 @@ test('renderTitlesSitemap drops titles matching the keyword rule', () => {
   assert.match(xml, /normal-movie-1/);
   assert.match(xml, /another-normal-film-4/);
   assert.doesNotMatch(xml, /secret-porno-film-2/);
-  assert.doesNotMatch(xml, /xxx-show-3/);
+  assert.doesNotMatch(xml, /hentai-show-3/);
 });
 
 test('renderTitlesSitemap drops denylisted titles from all sources', () => {

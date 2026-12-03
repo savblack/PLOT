@@ -29,3 +29,19 @@ ${[...urls.values()].map((loc) => `<url><loc>${esc(loc)}</loc><changefreq>weekly
 </urlset>`;
   return { xml, count: urls.size };
 }
+
+/**
+ * Drop adult-flagged titles from an already-stored sitemap. The stored XML
+ * (title_sitemap_cache) is rebuilt only by the daily refresh, so the serve path
+ * runs this too: a denylist change takes effect on deploy, with no DB write.
+ * The slug stands in for the title, so only the denylist and the title keyword
+ * rule can match here (TMDB adult=true is applied at build and render time).
+ */
+export function stripAdultFromSitemapXml(xml) {
+  return String(xml).replace(/<url>\s*<loc>([^<]*)<\/loc>[\s\S]*?<\/url>\n?/g, (block, loc) => {
+    const m = /\/(movie|tv)\/([^/?#]*)-(\d+)$/.exec(loc);
+    if (!m) return block;
+    const title = m[2].replace(/-/g, ' ');
+    return adultTitleReason({ type: m[1], id: Number(m[3]), title }) === null ? block : '';
+  });
+}

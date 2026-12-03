@@ -23,7 +23,21 @@
 //
 // Savannah confirms borderline cases by hand; Jacob maintains the lists.
 const ADULT_DENYLIST_ENTRIES = [
-// Seed list is empty. Populate from a TMDB sweep of the sitemap.
+    // Seeded 2026-12-03 (Jacob) from a TMDB sweep of all 26,685 sitemap + keep-list titles
+    // (adult flag, keywords, genres). Only 1 title had TMDB adult=true; the rest are
+    // explicit hentai/ecchi, softcore or sexploitation titles flagged by TMDB keywords.
+    'tv:95897', // "Overflow" (2020) — TMDB adult=true, hentai/softcore anime
+    'tv:81044', // "What She Fell on Was the Tip of My Dick" (2018) — softcore/hentai anime
+    'tv:53347', // "The \"Hentai\" Prince and the Stony Cat" (2013) — hentai in title, ecchi anime
+    'tv:207840', // "Harem Camp!" (2022) — hentai keyword, ecchi anime
+    'tv:283938', // "Even the Student Council Has Its Holes!" (2026) — adult anime, check_adult flag
+    'movie:204342', // "HK: Forbidden Super Hero" (2013) — hentai keyword
+    'movie:655355', // "Dirty Sexy Saint" (2019) — erotic movie keyword
+    'movie:134764', // "Due West: Our Sex Journey" (2012) — erotic movie keyword
+    'movie:233651', // "Sex Rider: Wet Highway" (1971) — softcore keyword
+    'movie:44980', // "Zero Woman 2" (1995) — softcore keyword
+    'movie:62852', // "Zero Woman: Red Handcuffs" (1974) — softcore/rape keywords
+    'movie:20850', // "Ilsa: She Wolf of the SS" (1975) — sexploitation keyword
 ];
 /** @type {Set<string>} */
 const ADULT_TITLE_DENYLIST = new Set(ADULT_DENYLIST_ENTRIES);
@@ -31,13 +45,12 @@ const ADULT_TITLE_DENYLIST = new Set(ADULT_DENYLIST_ENTRIES);
 // Narrow explicit terms only. Whole-word, case-insensitive.
 // Must NOT match mainstream titles like "Sex Education", "Sex and the City",
 // "The Naked Gun", "Naked and Afraid", "Dirty Dancing", "Dick Tracy",
-// "The Dick Cavett Show", "Sex Drive", "Orgazmo".
+// "The Dick Cavett Show", "Sex Drive", "Orgazmo", "xXx" (action franchise).
 /** @type {string[]} */
 const ADULT_TITLE_KEYWORDS = [
     'porn',
     'porno',
     'pornographic',
-    'xxx',
     'hentai',
     'nympho',
     'milf',

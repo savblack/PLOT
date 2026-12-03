@@ -24,7 +24,7 @@ import { hasServiceKeyBearer } from '../_shared/serviceBearer.ts';
 import { clampDescription, fitTitle } from '../_shared/seoText.ts';
 import { scheduleTitleIndexWrite, type IndexedTitle } from '../_shared/titlePageIndex.ts';
 import { reportError } from '../_shared/posthogLog.ts';
-import { renderTitlesSitemap } from '../_shared/titleSitemap.js';
+import { renderTitlesSitemap, stripAdultFromSitemapXml } from '../_shared/titleSitemap.js';
 import { adultTitleReason } from '../_shared/adultTitles.js';
 
 const SITE = 'https://theplot.tv';
@@ -272,7 +272,7 @@ async function titlesSitemap(req: Request, mode: string): Promise<Response> {
   }
 
   const { data } = await admin().from('title_sitemap_cache').select('xml').eq('id', 1).maybeSingle();
-  if (data?.xml) return sitemapResponse(data.xml);
+  if (data?.xml) return sitemapResponse(stripAdultFromSitemapXml(data.xml));
   // Bootstrap: nothing stored yet. Build once, store, serve.
   return sitemapResponse((await storeTitlesSitemap()).xml);
 }

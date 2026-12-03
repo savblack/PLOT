@@ -409,6 +409,8 @@ What happens to a flagged title:
 - The page still renders at 200 (anyone with the URL can see it), but the response
   includes `<meta name="robots" content="noindex,follow">` and an `X-Robots-Tag:
   noindex, follow` header. Search engines will drop the page from their index.
+- The stored sitemap is also filtered when served (`stripAdultFromSitemapXml()`), so a
+  denylist change drops URLs on deploy without waiting for the daily refresh.
 - The title is excluded from `renderTitlesSitemap()`, which filters every source
   (tracked, trending, title page index, TMDB feeds) in one place.
 - TMDB feed items with `adult === true` are also skipped before they enter the
@@ -439,7 +441,7 @@ Savannah confirms borderline cases by hand; Jacob maintains the lists.
   `adult-title-found`; on the next clean run it closes it.
 - **Offline health check** (`node scripts/adult-title-health.mjs --offline`): runs
   without network, asserts denylist entries render noindex and are absent from a
-  rendered sitemap. Can be added to CI.
+  rendered sitemap. It runs in CI as part of `pnpm run test:unit`.
 
 New catalog or ingest code that makes a title indexable must call `adultTitleReason()`
 before allowing indexing.
