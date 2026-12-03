@@ -1,0 +1,97 @@
+# Daily check that no adult-flagged titles are in the production sitemap.
+#
+# Fetches theplot.tv/sitemap-titles.xml, looks up every title in TMDB, and
+# fails if any title is TMDB adult=true, in the static denylist, or matches
+# the narrow title keyword rule. On failure a sample of flagged pages is
+# fetched to confirm noindex.
+#
+# Self-clearing: a failure opens one issue labelled adult-title-found; the
+# next clean run closes it.
+
+name: Adult title health
+
+on:
+  schedule:
+    - cron: '23 5 * * *'   # daily at 05:23 UTC, off the hour
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: adult-title-health
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check sitemap for adult titles
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: Run the live health check
+        id: health
+        run: node scripts/adult-title-health.mjs --live
+        env:
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+
+      - name: Raise an issue on failure
+        if: failure() && steps.health.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+
+          label='adult-title-found'
+          gh label create "$label" \
+            --color 'b60205' \
+            --description 'Adult-flagged title found in production sitemap' \
+            2>/dev/null || true
+
+          body=$(
+            printf '%s\n' \
+              'The [adult title health check](${{ github.server_url }}/${{ github.repository }}/actions/workflows/adult-title-health.yml) found adult-flagged titles in the production sitemap.' \
+              '' \
+              'Check the [run log]('"$RUN_URL"') for the full list of offending URLs and their reasons.' \
+              '' \
+              'Next steps:' \
+              '- Add confirmed adult titles to `ADULT_TITLE_DENYLIST` in `supabase/functions/_shared/adultTitles.js`' \
+              '- Run `node scripts/adult-title-health.mjs --offline` to verify the fix' \
+              '- Merge to `main` to deploy' \
+              '' \
+              'This issue closes itself on the next clean run.' \
+              '' \
+              "Raised by [Adult title health]($RUN_URL)."
+          )
+
+          existing=$(gh issue list --state open --label "$label" --limit 1 --json number --jq '.[0].number // ""')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "Still failing. [Run]($RUN_URL)."
+          else
+            gh issue create \
+              --title "Adult-flagged titles found in sitemap" \
+              --label "$label" \
+              --body "$body"
+          fi
+
+      - name: Stand the alarm down once clean
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+
+          existing=$(gh issue list --state open --label 'adult-title-found' --limit 1 --json number --jq '.[0].number // ""')
+          [ -n "$existing" ] || exit 0
+
+          gh issue comment "$existing" --body "Recovered: sitemap is clean. Closing. [Run]($RUN_URL)."
+          gh issue close "$existing"

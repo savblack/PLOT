@@ -41,6 +41,10 @@ follow it without being re-told. Tickets say only *what* to build.
   No auth-admin writes, password changes, or destructive migrations unprompted.
 - **Never import bare `@plot/core`** — the barrel is intentionally empty. Import subpaths
   (`@plot/core/useWatchlist.js`) so a stray import doesn't pull side-effecting modules.
+- **Never make an adult-flagged title indexable.** Call `adultTitleReason()` from
+  `supabase/functions/_shared/adultTitles.js` before allowing a title page to be
+  indexed or included in a sitemap. See the "Adult content" section in
+  `marketing/REVIEW.md` for the full rule and how to report a title.
 
 ## Repository layout
 
