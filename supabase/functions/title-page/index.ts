@@ -25,6 +25,7 @@ import { clampDescription, fitTitle } from '../_shared/seoText.ts';
 import { scheduleTitleIndexWrite, type IndexedTitle } from '../_shared/titlePageIndex.ts';
 import { reportError } from '../_shared/posthogLog.ts';
 import { renderTitlesSitemap } from '../_shared/titleSitemap.js';
+import { loadTitlePlotContent, type PlotContent } from '../_shared/titlePlotContent.ts';
 
 const SITE = 'https://theplot.tv';
 const APP = 'https://app.theplot.tv';
@@ -76,7 +77,7 @@ ${head}
 <link rel="preload" href="${SITE}/fonts/DMSans-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="${SITE}/fonts/Gabarito-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${SITE}/_partials/footer.css">
-<link rel="stylesheet" href="${SITE}/title-page.css?v=236c8906b0ae">
+<link rel="stylesheet" href="${SITE}/title-page.css?v=667592d0c846">
 <script defer src="${SITE}/title-page.js?v=2d490a01fc6d"></script>
 </head>
 <body>
@@ -267,6 +268,17 @@ function recordTitles(rows: IndexedTitle[]) {
 
 Deno.serve(async (req) => {
   const url = new URL(req.url);
+  if (url.searchParams.get('plot-content') === '1') {
+    const type = url.searchParams.get('type');
+    const id = Number(url.searchParams.get('id'));
+    const genres = (url.searchParams.get('genres') || '').split(',').map(Number)
+      .filter((value) => Number.isInteger(value) && value > 0).slice(0, 10);
+    if ((type !== 'movie' && type !== 'tv') || !Number.isInteger(id) || id <= 0) return new Response(null, { status: 400 });
+    if (await titleIsKeepIndexed(type, id) !== 'member') return new Response(null, { status: 404 });
+    let content: PlotContent = { articles: [], similar: [] };
+    try { content = await loadTitlePlotContent(admin(), type, id, genres); } catch { /* Optional content must not fail the page. */ }
+    return new Response(JSON.stringify(content), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, s-maxage=3600' } });
+  }
   const sitemapMode = url.searchParams.get('sitemap');
   if (sitemapMode === '1' || sitemapMode === 'refresh') return titlesSitemap(req, sitemapMode);
   if (url.searchParams.get('index-allowlist') === '1') return titleIndexAllowlist();
@@ -301,6 +313,13 @@ Deno.serve(async (req) => {
   const isAdult = data.adult === true;
   const keepState = isAdult ? 'not-member' as const : await titleIsKeepIndexed(type, id);
   const keepIndexed = keepState === 'member';
+  let plotContent: PlotContent = { articles: [], similar: [] };
+  if (keepIndexed) {
+    try {
+      plotContent = await loadTitlePlotContent(admin(), type, id,
+        (data.genres || []).map((g: { id: number }) => g.id).filter(Number.isInteger));
+    } catch { /* Optional content must not fail the page. */ }
+  }
 
   const isMovie = type === 'movie';
   const title = (isMovie ? data.title : data.name) || 'Untitled';
@@ -480,6 +499,31 @@ Deno.serve(async (req) => {
       }).join('')}</div></div>`
     : '';
 
+  // Plot's own links appear only on kept pages. The recommendations above
+  // remain a separate legacy block; these links are checked against the keep-list.
+  const articlesHtml = indexable && plotContent.articles.length
+    ? `<section class="section"><h2>Related stories from Plot</h2><ul class="plot-links">${plotContent.articles.map((article) =>
+      `<li><a href="${SITE}/whats-on/${esc(encodeURIComponent(article.slug))}">${esc(article.title)}</a></li>`).join('')}</ul></section>`
+    : '';
+  const similarHtml = indexable && plotContent.similar.length
+    ? `<section class="section"><h2>Similar titles on Plot</h2><div class="rel">${plotContent.similar.map((item) =>
+      `<a href="${SITE}/${item.media_type}/${slugify(item.title)}-${item.tmdb_id}">${item.poster_path ? `<img src="${esc(img(item.poster_path, 'w185'))}" alt="" loading="lazy">` : '<span class="noart2"></span>'}<span class="rt">${esc(item.title)}</span></a>`).join('')}</div></section>`
+    : '';
+  const usReleases: { type?: number; release_date?: string }[] =
+    data.release_dates?.results?.find((entry: { iso_3166_1: string }) => entry.iso_3166_1 === 'US')?.release_dates || [];
+  const timelineItems = isMovie ? [
+    [3, 'Theaters'], [4, 'Digital'],
+  ].map(([releaseType, label]) => {
+    const iso = usReleases.filter((entry) => entry.type === releaseType && /^\d{4}-\d{2}-\d{2}/.test(entry.release_date || '')
+      && !isNaN(Date.parse(entry.release_date!.slice(0, 10))))
+      .map((entry) => entry.release_date!.slice(0, 10)).sort()[0];
+    return iso ? { label, iso } : null;
+  }).filter((entry): entry is { label: string; iso: string } => entry !== null) : [];
+  const timelineHtml = indexable && timelineItems.length
+    ? `<section class="section"><h2>US release timeline</h2><ol class="plot-timeline">${timelineItems.map((item) =>
+      `<li><span>${item.label}</span><time datetime="${item.iso}">${esc(fmtDate(item.iso))}</time></li>`).join('')}</ol></section>`
+    : '';
+
   // TMDB's appended videos are the only source of keys. Only an official
   // YouTube Trailer gets a player; the iframe is created after a click.
   const trailer = (data.videos?.results || []).find((video: any) =>
@@ -591,6 +635,9 @@ ${watchHtml}
 ${trailerHtml}
 ${castHtml}
 ${relHtml}
+${articlesHtml}
+${similarHtml}
+${timelineHtml}
 `;
 
   recordTitles([
