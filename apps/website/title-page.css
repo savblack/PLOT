@@ -125,6 +125,13 @@ body.cta-test-enabled .cta-sticky{display:flex;}
 .rel img,.rel .noart2{width:100%;aspect-ratio:2/3;border-radius:10px;object-fit:cover;background:var(--surface);display:block;}
 .rel .rt{font-size:.78rem;font-weight:600;margin-top:8px;line-height:1.3;}
 .rel a:hover .rt{color:var(--accent);}
+.plot-links{list-style:none;border-top:1px solid var(--rule);}
+.plot-links li{border-bottom:1px solid var(--rule);padding:10px 0;}
+.plot-links a{font-weight:600;text-decoration:none;}
+.plot-links a:hover{text-decoration:underline;}
+.plot-timeline{list-style:none;border-left:1px solid var(--rule);margin:14px 0 0 5px;padding-left:20px;}
+.plot-timeline li{display:flex;justify-content:space-between;gap:18px;padding:6px 0;font-size:.9rem;}
+.plot-timeline time{color:var(--mut);}
 .site-footer{margin-top:40px;}
 @media (max-width:640px){
 .cta-sticky{top:auto;bottom:0;left:0;transform:none;width:100%;max-width:none;border-radius:16px 16px 0 0;padding:10px 16px calc(10px + env(safe-area-inset-bottom));}

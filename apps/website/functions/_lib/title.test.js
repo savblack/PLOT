@@ -111,6 +111,55 @@ test('a keep-list member renders indexable (no noindex)', async () => {
   assert.doesNotMatch(html, /<meta name="robots" content="noindex/);
 });
 
+test('kept pages render Plot articles, kept similar titles, and sourced US release dates', async () => {
+  const data = { ...videoFixture, genres: [{ id: 18, name: 'Drama' }],
+    release_dates: { results: [{ iso_3166_1: 'US', release_dates: [
+      { type: 3, release_date: '2027-01-01T00:00:00Z' },
+      { type: 4, release_date: '2027-02-03T00:00:00Z' },
+    ] }] } };
+  const content = { articles: [{ slug: 'werwulf-story', title: 'Inside Werwulf' }],
+    similar: [{ media_type: 'movie', tmdb_id: 969681, title: 'Spider-Man: Brand New Day', poster_path: null }] };
+  const kept = await renderTitlePage(data, 'movie', 1421903, 'werwulf-1421903', 'US', '', true, content).text();
+  assert.match(kept, /Related stories from Plot/);
+  assert.match(kept, /whats-on\/werwulf-story/);
+  assert.match(kept, /Similar titles on Plot/);
+  assert.match(kept, /movie\/spider-man-brand-new-day-969681/);
+  assert.match(kept, /<time datetime="2027-01-01">Jan 1, 2027<\/time>/);
+  assert.match(kept, /<time datetime="2027-02-03">Feb 3, 2027<\/time>/);
+  assert.doesNotMatch(kept, /Streaming date|aggregateRating|AggregateRating|ratingValue|review/);
+  const thin = await renderTitlePage(data, 'movie', 1421903, 'werwulf-1421903', 'US', '', false, content).text();
+  assert.doesNotMatch(thin, /Related stories from Plot|Similar titles on Plot|US release timeline/);
+});
+
+test('a release timeline does not invent dates from availability or a primary release', async () => {
+  const html = await renderTitlePage(videoFixture, 'movie', 1421903, 'werwulf-1421903', 'US', '', true).text();
+  assert.doesNotMatch(html, /US release timeline|<time datetime=/);
+});
+
+test('a failed Plot-content lookup still serves a kept page as 200', async () => {
+  _resetAllowlistForTest();
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const parsed = new URL(url);
+    if (parsed.searchParams.get('index-allowlist') === '1') {
+      return Response.json({ keys: ['movie:969681'] });
+    }
+    if (parsed.searchParams.get('plot-content') === '1') throw new Error('lookup unavailable');
+    return new Response(JSON.stringify(tmdbTitle), { headers: { 'x-plot-backend': 'tmdb' } });
+  };
+  try {
+    const response = await titlePage(new Request('https://theplot.tv/movie/spider-man-brand-new-day-969681'),
+      'movie', 'spider-man-brand-new-day-969681');
+    const html = await response.text();
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('x-plot-backend'), 'tmdb');
+    assert.doesNotMatch(html, /Related stories from Plot|Similar titles on Plot/);
+  } finally {
+    globalThis.fetch = realFetch;
+    _resetAllowlistForTest();
+  }
+});
+
 test('AU streaming alone no longer makes a title indexable', async () => {
   // Even with AU flatrate providers, keepIndexed=false means noindex.
   const data = {

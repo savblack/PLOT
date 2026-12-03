@@ -7,8 +7,8 @@ import { cacheable, keep, lookup, tagged } from './edgeCache.js';
 import { FOOTER_HTML } from './footer.generated.js';
 import { renderTitlePage } from './titleRenderer.generated.js';
 
-// Bumped 2026-12-03 for keep-list indexability (replaces AU-streaming rule).
-export const TITLE_CACHE_VERSION = 8;
+// Bumped 2026-12-03 for kept-page Plot content, coordinated with slice 3.
+export const TITLE_CACHE_VERSION = 10;
 
 export { cacheable };
 
@@ -90,7 +90,22 @@ async function directTitlePage(type, slug, region) {
   // own DB lookup and can return no-store when that also fails.
   if (keepState === 'unknown') return null;
   const keepIndexed = keepState === 'member';
-  const response = renderTitlePage(data, type, id, slug, region || 'US', FOOTER_HTML, keepIndexed);
+  let plotContent = { articles: [], similar: [] };
+  if (keepIndexed) {
+    try {
+      const contentUrl = new URL(UPSTREAM);
+      contentUrl.searchParams.set('plot-content', '1');
+      contentUrl.searchParams.set('type', type);
+      contentUrl.searchParams.set('id', String(id));
+      contentUrl.searchParams.set('genres', (data.genres || []).map((genre) => genre.id).filter(Number.isInteger).slice(0, 10).join(','));
+      const contentResponse = await fetch(contentUrl, { headers: { accept: 'application/json', ...AUTH_HEADERS } });
+      if (contentResponse.ok) {
+        const parsed = await contentResponse.json();
+        if (Array.isArray(parsed?.articles) && Array.isArray(parsed?.similar)) plotContent = parsed;
+      }
+    } catch { /* Optional blocks fail closed. */ }
+  }
+  const response = renderTitlePage(data, type, id, slug, region || 'US', FOOTER_HTML, keepIndexed, plotContent);
   response.headers.set('X-Plot-Backend', 'tmdb');
   return response;
 }
