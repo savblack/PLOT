@@ -84,7 +84,7 @@ export default function CalendarSidePanel({
   return (
     <aside className="cal-side">
       {control}
-      <div className="cal-mini-card">
+      <div className="cal-mini-card" translate="no">
         {panelMonths.map(({ year, month }, i) => (
           <MiniMonth
             key={monthKey(year, month)}
