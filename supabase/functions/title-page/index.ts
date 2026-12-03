@@ -218,7 +218,9 @@ async function titlesSitemap(req: Request, mode: string): Promise<Response> {
 
 // Check whether this title is on the keep-list (active, non-adult).
 // The view reads from title_keep_list directly.
-async function titleIsKeepIndexed(type: 'movie' | 'tv', id: number): Promise<boolean> {
+// Returns 'member', 'not-member', or 'unknown' (RPC error — the caller
+// must not cache a noindex page rendered under 'unknown').
+async function titleIsKeepIndexed(type: 'movie' | 'tv', id: number): Promise<'member' | 'not-member' | 'unknown'> {
   const { data, error } = await admin()
     .from('title_indexable_titles')
     .select('media_type')
@@ -227,9 +229,9 @@ async function titleIsKeepIndexed(type: 'movie' | 'tv', id: number): Promise<boo
     .maybeSingle();
   if (error) {
     reportError('title-page', 'title_indexable_titles lookup failed:', error.message);
-    return false;
+    return 'unknown';
   }
-  return data !== null;
+  return data !== null ? 'member' : 'not-member';
 }
 
 
@@ -237,8 +239,10 @@ async function titleIndexAllowlist(): Promise<Response> {
   const { data, error } = await admin().rpc('list_title_index_allowlist');
   if (error) {
     reportError('title-page', 'list_title_index_allowlist failed:', error.message);
-    return new Response(JSON.stringify({ keys: [] }), {
-      status: 200,
+    // 503 so the Cloudflare layer can distinguish a real empty list from an
+    // error and fall back to its stale in-memory copy or return 'unknown'.
+    return new Response(JSON.stringify({ keys: [], error: true }), {
+      status: 503,
       headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
     });
   }
@@ -295,7 +299,8 @@ Deno.serve(async (req) => {
   // Look up the keep-list before the shared renderer body (starts at `const isMovie`).
   // Also check TMDB's adult flag: adult titles are noindexed even if on the keep-list.
   const isAdult = data.adult === true;
-  const keepIndexed = isAdult ? false : await titleIsKeepIndexed(type, id);
+  const keepState = isAdult ? 'not-member' as const : await titleIsKeepIndexed(type, id);
+  const keepIndexed = keepState === 'member';
 
   const isMovie = type === 'movie';
   const title = (isMovie ? data.title : data.name) || 'Untitled';
@@ -597,5 +602,13 @@ ${relHtml}
     })).filter((r: IndexedTitle) => Number.isInteger(r.tmdb_id) && r.tmdb_id > 0),
   ]);
 
+  // When the keep-list lookup errored ('unknown'), render the page but never
+  // let it be cached: noindex,follow is already in the head (keepIndexed is
+  // false), so we only need to suppress caching and signal the state.
+  if (keepState === 'unknown') {
+    const result = page(metaTitle, head, body, 200, false);
+    result.headers.set('X-Plot-Index-State', 'unknown');
+    return result;
+  }
   return page(metaTitle, head, body);
 });

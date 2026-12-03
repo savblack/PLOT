@@ -19,27 +19,47 @@ const FALLBACK = '<!doctype html><meta charset="utf-8">'
   + '<p style="font-family:sans-serif;padding:40px">This page is briefly unavailable. Please try again in a moment.</p>';
 
 const ALLOWLIST_TTL_MS = 60 * 60 * 1000;
+// Serve the last good in-memory allowlist for up to 24 h when refresh fails,
+// so a transient Supabase blip does not noindex kept pages for a full day.
+const ALLOWLIST_STALE_TTL_MS = 24 * 60 * 60 * 1000;
 let allowlistMemory = { keys: null, at: 0 };
 
+/**
+ * Load the keep-list allowlist. Returns `{ keys, state }` where state is
+ * 'loaded' (keys are trustworthy) or 'unknown' (the allowlist could not be
+ * loaded and no stale in-memory copy exists within the 24 h window).
+ */
 async function loadKeepIndexKeys() {
   if (allowlistMemory.keys && (Date.now() - allowlistMemory.at) < ALLOWLIST_TTL_MS) {
-    return allowlistMemory.keys;
+    return { keys: allowlistMemory.keys, state: 'loaded' };
   }
+  const staleUsable = allowlistMemory.keys && (Date.now() - allowlistMemory.at) < ALLOWLIST_STALE_TTL_MS;
   try {
     const res = await fetch(`${UPSTREAM}?index-allowlist=1`, { headers: { accept: 'application/json', ...AUTH_HEADERS } });
-    if (!res.ok) return allowlistMemory.keys || new Set();
+    if (!res.ok) {
+      return staleUsable ? { keys: allowlistMemory.keys, state: 'loaded' } : { keys: new Set(), state: 'unknown' };
+    }
     const body = await res.json();
     const keys = new Set(Array.isArray(body.keys) ? body.keys : []);
     allowlistMemory = { keys, at: Date.now() };
-    return keys;
+    return { keys, state: 'loaded' };
   } catch {
-    return allowlistMemory.keys || new Set();
+    return staleUsable ? { keys: allowlistMemory.keys, state: 'loaded' } : { keys: new Set(), state: 'unknown' };
   }
 }
 
+/**
+ * @returns {'member' | 'not-member' | 'unknown'}
+ */
 async function titleKeepIndexed(type, id) {
-  const keys = await loadKeepIndexKeys();
-  return keys.has(`${type}:${id}`);
+  const { keys, state } = await loadKeepIndexKeys();
+  if (state === 'unknown') return 'unknown';
+  return keys.has(`${type}:${id}`) ? 'member' : 'not-member';
+}
+
+/** Reset the in-memory allowlist. Test-only. */
+export function _resetAllowlistForTest() {
+  allowlistMemory = { keys: null, at: 0 };
 }
 
 // Unique title URLs rarely hit the Pages cache. Render from the Cloudflare
@@ -64,7 +84,12 @@ async function directTitlePage(type, slug, region) {
   // Adult titles are noindexed even if on the keep-list. TMDB movies have
   // `adult`; TV payloads may not, so treat absent as false.
   const isAdult = data.adult === true;
-  const keepIndexed = isAdult ? false : await titleKeepIndexed(type, id);
+  const keepState = isAdult ? 'not-member' : await titleKeepIndexed(type, id);
+  // If the allowlist could not be loaded (cold isolate + Supabase blip), do
+  // not render locally — fall through to the Edge Function, which does its
+  // own DB lookup and can return no-store when that also fails.
+  if (keepState === 'unknown') return null;
+  const keepIndexed = keepState === 'member';
   const response = renderTitlePage(data, type, id, slug, region || 'US', FOOTER_HTML, keepIndexed);
   response.headers.set('X-Plot-Backend', 'tmdb');
   return response;

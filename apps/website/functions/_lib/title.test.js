@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { titlePage } from './title.js';
+import { titlePage, _resetAllowlistForTest } from './title.js';
 import { renderTitlePage } from './titleRenderer.generated.js';
 
 // TMDB returned this ID and title through Plot's Worker on 2026-10-13.
@@ -537,4 +537,121 @@ test('a title page older than a day is served at once and refreshed behind it', 
       Date.now = realNow;
     }
   }, () => new Response(`v${++version}`, { status: 200, headers: { 'cache-control': SHAREABLE } }));
+});
+
+// ── Fail-safe: never cache a noindex page when the keep-list lookup fails ──
+
+test('cold allowlist failure falls back to edge function and does not cache a noindex page', async () => {
+  _resetAllowlistForTest();
+  const realFetch = globalThis.fetch;
+  const realCaches = globalThis.caches;
+  const cache = fakeCache();
+  const calls = [];
+  globalThis.caches = { default: cache };
+  globalThis.fetch = async (url) => {
+    const parsed = new URL(url);
+    calls.push(parsed);
+    // Allowlist fetch: network error (cold isolate, Supabase unreachable)
+    if (parsed.searchParams.get('index-allowlist') === '1') {
+      throw new Error('Supabase unreachable');
+    }
+    // TMDB Worker: succeeds
+    if (parsed.host === 'tmdb-proxy.sav-black.workers.dev') {
+      return new Response(JSON.stringify(tmdbTitle), {
+        status: 200,
+        headers: { 'x-plot-backend': 'tmdb', 'content-type': 'application/json' },
+      });
+    }
+    // Edge function fallback: returns no-store (its own DB lookup also failed)
+    return new Response('<!doctype html>edge render', {
+      status: 200,
+      headers: { 'cache-control': 'no-store', 'x-robots-tag': 'noindex,follow', 'x-plot-index-state': 'unknown' },
+    });
+  };
+  try {
+    const request = Object.assign(new Request('https://theplot.tv/movie/spider-man-brand-new-day-969681'), { cf: { country: 'US' } });
+    const pending = [];
+    const response = await titlePage(request, 'movie', 'spider-man-brand-new-day-969681', (p) => pending.push(p));
+    await Promise.all(pending);
+    // Fell back to edge function, not the local TMDB render
+    assert.equal(response.headers.get('x-plot-backend'), 'supabase');
+    // The edge function's no-store is passed through
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    // Not stored in the edge cache
+    assert.equal(cache.store.size, 0, 'a no-store page must not be cached');
+    // All three legs were attempted
+    assert.ok(calls.some((u) => u.host === 'tmdb-proxy.sav-black.workers.dev'), 'TMDB Worker was called');
+    assert.ok(calls.some((u) => u.searchParams.get('index-allowlist') === '1'), 'allowlist was attempted');
+    assert.ok(calls.some((u) => u.pathname === '/functions/v1/title-page' && !u.searchParams.has('index-allowlist')), 'edge function was called as fallback');
+  } finally {
+    _resetAllowlistForTest();
+    globalThis.fetch = realFetch;
+    if (realCaches === undefined) delete globalThis.caches; else globalThis.caches = realCaches;
+  }
+});
+
+test('stale allowlist is served for up to 24 h when refresh fails', async () => {
+  _resetAllowlistForTest();
+  const realFetch = globalThis.fetch;
+  const realNow = Date.now;
+  const start = 2_000_000_000_000;
+  try {
+    // Step 1: load the allowlist successfully at t=0
+    Date.now = () => start;
+    globalThis.fetch = async (url) => {
+      const parsed = new URL(url);
+      if (parsed.searchParams.get('index-allowlist') === '1') {
+        return new Response(JSON.stringify({ keys: ['movie:969681'] }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      return new Response(JSON.stringify(tmdbTitle), {
+        status: 200,
+        headers: { 'x-plot-backend': 'tmdb', 'content-type': 'application/json' },
+      });
+    };
+    const r1 = Object.assign(new Request('https://theplot.tv/movie/spider-man-brand-new-day-969681'), { cf: { country: 'US' } });
+    const first = await titlePage(r1, 'movie', 'spider-man-brand-new-day-969681');
+    assert.equal(first.headers.get('x-plot-backend'), 'tmdb');
+    // The title is on the keep-list, so it should be indexable
+    assert.doesNotMatch(await first.text(), /<meta name="robots" content="noindex/);
+
+    // Step 2: advance 2 h (past 1 h TTL, within 24 h stale window), and fail the refresh
+    Date.now = () => start + 2 * 60 * 60 * 1000;
+    globalThis.fetch = async (url) => {
+      const parsed = new URL(url);
+      if (parsed.searchParams.get('index-allowlist') === '1') {
+        throw new Error('Supabase unreachable');
+      }
+      return new Response(JSON.stringify(tmdbTitle), {
+        status: 200,
+        headers: { 'x-plot-backend': 'tmdb', 'content-type': 'application/json' },
+      });
+    };
+    const r2 = Object.assign(new Request('https://theplot.tv/movie/spider-man-brand-new-day-969681'), { cf: { country: 'US' } });
+    const second = await titlePage(r2, 'movie', 'spider-man-brand-new-day-969681');
+    // Still renders via direct TMDB (stale allowlist used, not unknown)
+    assert.equal(second.headers.get('x-plot-backend'), 'tmdb');
+    // Title is still indexable (member of stale allowlist)
+    assert.doesNotMatch(await second.text(), /<meta name="robots" content="noindex/, 'stale allowlist should still know this title is a member');
+  } finally {
+    _resetAllowlistForTest();
+    Date.now = realNow;
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('edge function no-store response (keep-list unknown) is never cached by the Cloudflare layer', async () => {
+  // This is the second half of the fail-safe: even when the edge function
+  // renders a page under 'unknown' state (no-store + noindex,follow), the
+  // Cloudflare cache must not store it.
+  await withCache(async ({ get, cache, settle }) => {
+    await get('https://theplot.tv/movie/cacheable-title');
+    await settle();
+    assert.equal(cache.store.size, 0, 'no-store must not be stored');
+  }, () => new Response('<!doctype html>noindex-unknown', {
+    status: 200,
+    headers: { 'cache-control': 'no-store', 'x-robots-tag': 'noindex,follow', 'x-plot-index-state': 'unknown' },
+  }));
 });
