@@ -104,11 +104,6 @@
  *   spin or reroll; result_count 0 is an empty result), a pick opened, and
  *   saved searches. Picker settings are reported as shapes (counts, booleans),
  *   not the genre ids themselves.
- * @property {(payload: { action: 'invite_sent' | 'request_accepted' | 'link_shared' | 'link_accepted' | 'session_started' | 'match' | 'list_invite_shared' | 'list_joined', method?: string, can_decide?: boolean, share_full?: boolean, deck_size?: number, card_number?: number, with_mood?: boolean, mood_count?: number, media_type?: string, services?: boolean }) => void} [onWatchTogether]
- *   Analytics seam — Watch together, from useWatchTogether (and
- *   reportWatchTogether for the share button), plus collaborative list
- *   invites from useListInvites. Shapes only: never user ids, usernames,
- *   list ids or invite link keys.
  * @property {(payload: { tmdb_id: number | null, season: number, episode: number, position: number, result_count: number, query_length: number, total_seasons: number }) => void} [onEpisodeSearch]
  *   Analytics seam — fired from useEpisodeSearch when a person opens an
  *   episode they found by title. Carries the query's length, never its text.
@@ -168,7 +163,6 @@ const defaults = {
   onLoadFailed: undefined,
   onReview: undefined,
   onTonightPicker: undefined,
-  onWatchTogether: undefined,
   onEpisodeSearch: undefined,
   onAwardsShown: undefined,
   onImport: undefined,

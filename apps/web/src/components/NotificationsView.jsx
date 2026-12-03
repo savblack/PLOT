@@ -7,10 +7,8 @@ import { useNavigate } from 'react-router-dom';
 import { useApp } from '../hooks/useApp.js';
 import { useNotifications } from '../hooks/useNotifications.js';
 import { useFollowRequests } from '../hooks/useFollowRequests.js';
-import { useWatchTogether } from '@plot/core/useWatchTogether.js';
-import { AcceptDialog } from './WatchTogetherParts.jsx';
 import EmptyState from './EmptyState.jsx';
-import { SHOW_WATCH_TOGETHER, SHOW_SHARED_LISTS } from '../launchFeatures.js';
+import { SHOW_SHARED_LISTS } from '../launchFeatures.js';
 import { COMMON } from '../copy/common.js';
 import { notificationPhrase, alertPhrase, alertBadge, ALERT_NOTIFICATIONS, NOTIFICATIONS_EMPTY, NOTIFICATIONS_PAGE as T, titleBadge, titleFallback, titlePhrase, SMART_LIST_DIGEST } from '@plot/core/copy/notifications.js';
 import { STREAMING_ALERTS } from '@plot/core/copy/streamingAlerts.js';
@@ -74,10 +72,10 @@ function Avatar({ url, name, small = false, kind }) {
 }
 
 /** Pure layout; data comes from the hooks in NotificationsView (and from a story). */
-export function NotificationsPage({ list, requests, watchRequests = [], loading, onApprove, onDecline, onReviewWatch, onDeclineWatch, onOpen, onOpenTitle, onOpenPeople, onOpenSmartLists, onManageSmartLists, onManageAlerts, onMarkAllRead, now, region = null, wasUnread = () => false, moment = null, onShareMoment, onDismissMoment }) {
+export function NotificationsPage({ list, requests, loading, onApprove, onDecline, onOpen, onOpenTitle, onOpenPeople, onOpenSmartLists, onManageSmartLists, onManageAlerts, onMarkAllRead, now, region = null, wasUnread = () => false, moment = null, onShareMoment, onDismissMoment }) {
   const { rollup, groups } = useMemo(() => groupNotifications(list, now), [list, now]);
   const unread = list.filter(wasUnread).length;
-  const requestTotal = requests.length + watchRequests.length;
+  const requestTotal = requests.length;
   const empty = !loading && list.length === 0 && requestTotal === 0 && !moment;
   const labels = { today: T.today, yesterday: T.yesterday, earlier: T.earlier };
   return <div className="hist-page notif-page">
@@ -112,17 +110,6 @@ export function NotificationsPage({ list, requests, watchRequests = [], loading,
         {requestTotal > 0 && <section className="notif-section">
           <div className="cal-stream-month"><h2 className="cal-stream-month-name">{T.requests}</h2><span className="cal-stream-month-count">{T.requestCount(requestTotal)}</span></div>
           <div className="notif-request-grid">
-            {watchRequests.map(r => <div className="hist-card notif-request" key={`wt-${r.other_id}`}>
-              <Avatar url={r.avatar_url} name={r.display_name || r.username} />
-              <span className="notif-request-text">
-                <button type="button" className="notif-request-name" onClick={() => onOpen?.(r.username)}>{r.display_name || r.username}</button>
-                <span className="hist-card-note">@{r.username} · {T.wantsToWatchTogether}</span>
-              </span>
-              <span className="notif-request-actions">
-                <button type="button" className="btn btn-primary btn-xs" onClick={() => onReviewWatch?.(r)}>{T.review}</button>
-                <button type="button" className="btn btn-secondary btn-xs" onClick={() => onDeclineWatch?.(r)}>{T.decline}</button>
-              </span>
-            </div>)}
             {requests.map(r => <div className="hist-card notif-request" key={r.follower_id}>
               <Avatar url={r.avatar_url} name={r.display_name || r.username} />
               <span className="notif-request-text">
@@ -208,12 +195,9 @@ export function NotificationsPage({ list, requests, watchRequests = [], loading,
   </div>;
 }
 
-// Watch together notifications open the feature, not the sender's profile.
+// Shared list notifications open My Lists, not the sender's profile.
 function notificationPath(username, type) {
-  const u = encodeURIComponent(username);
-  if (SHOW_WATCH_TOGETHER && type === 'watch_together_session') return `/together/join/${u}`;
-  if (SHOW_WATCH_TOGETHER && type === 'watch_together_accepted') return `/together/with/${u}`;
-  if ((SHOW_WATCH_TOGETHER || SHOW_SHARED_LISTS) && type === 'watch_together_list') return '/my-lists';
+  if (SHOW_SHARED_LISTS && type === 'watch_together_list') return '/my-lists';
   return `/u/${username}`;
 }
 
@@ -222,8 +206,6 @@ export default function NotificationsView() {
   const navigate = useNavigate();
   const { list, loading, refreshList, markAllRead } = useNotifications(user?.id);
   const { requests, loading: requestsLoading, approve, decline } = useFollowRequests(user?.id);
-  const watch = useWatchTogether(SHOW_WATCH_TOGETHER ? user?.id : null);
-  const [reviewing, setReviewing] = useState(null);
   // Snapshot the rows that were unread when the page opened. They keep their
   // dots until the person explicitly uses the Option C "Mark all read" action.
   const [unreadIds, setUnreadIds] = useState(null);
@@ -241,10 +223,9 @@ export default function NotificationsView() {
     setUnreadIds(new Set());
   };
   return <>
-    <NotificationsPage list={list} requests={requests} watchRequests={watch.incoming} loading={loading || requestsLoading} now={now} region={profile?.region}
+    <NotificationsPage list={list} requests={requests} loading={loading || requestsLoading} now={now} region={profile?.region}
       onApprove={approve} onDecline={decline} onOpen={(username, type) => { if (username) navigate(notificationPath(username, type)); }}
       onOpenTitle={(tmdbId, mediaType) => openPanel(tmdbId, mediaType === 'movie' ? 'movie' : 'tv', 'notification')}
-      onReviewWatch={setReviewing} onDeclineWatch={r => watch.respond(r.other_id, false)}
       onOpenPeople={() => navigate('/your-people')}
       /* One list: open it. Several: My Lists, where each says how many are new. */
       onOpenSmartLists={digest => navigate(digest.lists.length === 1 ? collectionPath(customListKey(digest.lists[0].id)) : '/my-lists')}
@@ -255,9 +236,5 @@ export default function NotificationsView() {
       moment={moment}
       onShareMoment={() => requestShareCard({ card: CARD_IDS.MONTH_WRAP, source: 'notification' })}
       onDismissMoment={dismissMoment} />
-    {reviewing && <AcceptDialog person={reviewing} viewer={profile}
-      onClose={() => setReviewing(null)}
-      onDecline={() => { watch.respond(reviewing.other_id, false); setReviewing(null); }}
-      onAccept={shareFull => { watch.respond(reviewing.other_id, true, shareFull); setReviewing(null); }} />}
   </>;
 }

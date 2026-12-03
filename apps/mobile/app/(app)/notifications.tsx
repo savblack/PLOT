@@ -7,7 +7,7 @@
 import BackBar from '../../components/BackBar';
 import Button from '../../components/Button';
 import Loader from '../../components/Loader';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, StyleSheet, Image,
 } from 'react-native';
@@ -19,8 +19,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { useAppData } from '../../contexts/AppDataContext';
 import { useMediaPanel } from '../../contexts/MediaPanelContext';
 import { useNotifications } from '@plot/core/useNotifications.js';
-import { notificationPhrase, alertPhrase, alertBadge, ALERT_NOTIFICATIONS, NOTIFICATIONS_EMPTY, titleBadge, titleFallback, titlePhrase, NOTIFICATIONS_PAGE, SMART_LIST_DIGEST } from '@plot/core/copy/notifications.js';
-import { personName } from '@plot/core/watchTogether.js';
+import { notificationPhrase, alertPhrase, alertBadge, ALERT_NOTIFICATIONS, NOTIFICATIONS_EMPTY, titleBadge, titleFallback, titlePhrase, SMART_LIST_DIGEST } from '@plot/core/copy/notifications.js';
 import { isAlertNotification, isTitleNotification, smartListDigest } from '@plot/core/notificationGroups.js';
 import { relativeTime } from '@plot/core/date.js';
 import { Avatar } from '../../components/Avatar';
@@ -28,11 +27,9 @@ import { posterUrl, profileUrl, Palette, fontFamily, fontSize, spacing, radii } 
 import { PEOPLE } from '@plot/core/copy/people.js';
 import { STREAMING_ALERTS } from '@plot/core/copy/streamingAlerts.js';
 import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
-import { SHOW_WATCH_TOGETHER, SHOW_SHARED_LISTS } from '../../lib/launchFeatures';
+import { SHOW_SHARED_LISTS } from '../../lib/launchFeatures';
 import { usePushAlerts } from '@plot/core/usePushAlerts.js';
 import { PUSH_ALERTS } from '@plot/core/copy/pushAlerts.js';
-import { AcceptSheet } from '../../components/watch/AcceptSheet';
-import { useTogether, type WtPerson } from '../../components/watch/watchModel';
 import EmptyState from '../../components/EmptyState';
 
 interface NotificationRow {
@@ -74,8 +71,6 @@ export default function NotificationsScreen() {
   const { list, loading, refreshList, markAllRead } = useNotifications(userId);
   const push = usePushAlerts(userId);
   const { open: openPanel } = useMediaPanel();
-  const together = useTogether(SHOW_WATCH_TOGETHER ? userId : null);
-  const [reviewing, setReviewing] = useState<WtPerson | null>(null);
 
   // Load the feed and clear the unread badge on open — same as web.
   useEffect(() => { refreshList(); }, [refreshList]);
@@ -91,9 +86,7 @@ export default function NotificationsScreen() {
   }, [pushParams, userId, openPanel]);
 
   const go = (n: NotificationRow) => {
-    if (SHOW_WATCH_TOGETHER && n.type === 'watch_together_session' && n.actor_username) router.push(`/(app)/together/join/${encodeURIComponent(n.actor_username)}`);
-    else if (SHOW_WATCH_TOGETHER && n.type === 'watch_together_accepted' && n.actor_username) router.push(`/(app)/together/with/${encodeURIComponent(n.actor_username)}`);
-    else if ((SHOW_WATCH_TOGETHER || SHOW_SHARED_LISTS) && n.type === 'watch_together_list') router.push('/(app)/my-lists');
+    if (SHOW_SHARED_LISTS && n.type === 'watch_together_list') router.push('/(app)/my-lists');
     else if ((isTitleNotification(n) || isAlertNotification(n)) && n.tmdb_id != null) openPanel(n.tmdb_id, n.media_type === 'movie' ? 'movie' : 'tv');
     else if (n.type === 'follow_request') router.push('/(app)/requests');
     // No feed surface on mobile yet (SHOW_SOCIAL_FEED is off on both
@@ -109,24 +102,6 @@ export default function NotificationsScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingBottom: insets.bottom + TAB_BAR_CLEARANCE }}
       >
-        {together.incoming.length > 0 && (
-          <View style={{ paddingTop: spacing.md, gap: spacing.sm }}>
-            <Text style={styles.rowBadge}>{NOTIFICATIONS_PAGE.requests}</Text>
-            {together.incoming.map(person => (
-              <View key={person.id} style={styles.row}>
-                <Avatar url={person.avatar_url} name={personName(person)} size={44} colors={colors} />
-                <View style={styles.rowBody}>
-                  <Text style={styles.rowText}><Text style={styles.rowName}>{personName(person)}</Text></Text>
-                  <Text style={styles.rowMuted}>@{person.username} · {NOTIFICATIONS_PAGE.wantsToWatchTogether}</Text>
-                  <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm }}>
-                    <Button label={NOTIFICATIONS_PAGE.decline} onPress={() => { void together.respond(person.id, false); }} />
-                    <Button variant="primary" label={NOTIFICATIONS_PAGE.review} onPress={() => setReviewing(person)} />
-                  </View>
-                </View>
-              </View>
-            ))}
-          </View>
-        )}
         {profile?.is_premium && !push.loading && !push.enabled ? (
           <TouchableOpacity
             onPress={() => router.push('/(app)/settings?section=viewing' as Href)}
@@ -142,7 +117,7 @@ export default function NotificationsScreen() {
         ) : null}
         {loading ? (
           <Loader fill={false} />
-        ) : list.length === 0 && together.incoming.length === 0 ? (
+        ) : list.length === 0 ? (
           <EmptyState title={NOTIFICATIONS_EMPTY.title} body={NOTIFICATIONS_EMPTY.body}
             action={<Button size="sm" label={NOTIFICATIONS_EMPTY.action} onPress={() => router.push('/(app)/settings?section=viewing' as Href)} />} />
         ) : (
@@ -271,14 +246,6 @@ export default function NotificationsScreen() {
           </>
         )}
       </ScrollView>
-      {reviewing && (
-        <AcceptSheet
-          person={reviewing}
-          onClose={() => setReviewing(null)}
-          onDecline={() => { const person = reviewing; setReviewing(null); void together.respond(person.id, false); }}
-          onAccept={(shareFull) => { const person = reviewing; setReviewing(null); void together.respond(person.id, true, shareFull); }}
-        />
-      )}
     </View>
   );
 }

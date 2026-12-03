@@ -9,7 +9,7 @@
 //     is defence in depth rather than the only guard.
 //  2. Set the Content-Security-Policy on every HTML response. Pages' static
 //     `_headers` file does not apply to Function responses, and the public
-//     profile, list, save and watch-with pages are Functions, so the policy
+//     profile, list and save pages are Functions, so the policy
 //     has to be set here to cover them. Keep the allow-lists below in sync
 //     with apps/web/src and functions/*.js.
 //

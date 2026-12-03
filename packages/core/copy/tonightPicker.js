@@ -170,8 +170,6 @@ export const TONIGHT_PICKER = {
   changeOptions: 'Edit',
   // Under the Top pick: hand it to the person you're choosing with.
   sendPick: 'Send to someone',
-  choosingTogether: 'Choosing with someone?',
-  watchTogetherLink: 'Try Watch Together',
   minutes: (n) => (n >= 60 ? `${Math.floor(n / 60)}h ${String(n % 60).padStart(2, '0')}m` : `${n} min`),
   episodeMinutes: (n) => `${n} min episodes`,
   seasons: (n) => (n === 1 ? '1 season' : `${n} seasons`),

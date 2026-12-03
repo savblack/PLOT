@@ -73,7 +73,6 @@ ${GTM_NOSCRIPT}
   <ul class="nav-links" id="navLinks">
     <li><a href="${SITE}/whats-on">What's On</a></li>
     <li><a href="${SITE}/pricing">Pricing</a></li>
-    <li class="nav-more"><a href="${SITE}/taste-match">Taste match</a></li>
     <li class="nav-more"><a href="${SITE}/about">About</a></li>
     <li class="nav-more"><a href="${SITE}/support">Support</a></li>
     <li><a href="${APP}/login?src=title_page_nav" data-cta="nav">Log in</a></li>

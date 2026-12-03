@@ -21,11 +21,12 @@ person's next page load.
 
 | Flag | Hides |
 |---|---|
-| `kill-watch-together` | Watch together, shared lists and their alerts, the Together nav item |
-| `kill-compare` | Compare (taste overlap), the Compare nav item and profile compare button |
 | `kill-pricing-page` | `/pricing` and `/plans` (both send people to `/app`) |
 | `kill-apple-login` | The "Continue with Apple" button. Email sign-in stays. |
 | `kill-google-login` | The "Continue with Google" button (only shown once Google login is launched) |
+
+`kill-watch-together` and `kill-compare` were removed on 2 Dec 2026 when
+Watch Together and Compare were deleted from the app.
 
 A switch can only take a feature away. It never turns on a feature the app's
 launch settings (`apps/web/src/launchFeatures.js`) leave off.

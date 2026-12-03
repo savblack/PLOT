@@ -17,7 +17,6 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { IconChevronDown, IconChevronUp } from './icons';
 import { Avatar } from './Avatar';
 import NavGlyph, { NavIconName } from './NavIcons';
-import { SHOW_WATCH_TOGETHER, SHOW_COMPARE } from '../lib/launchFeatures';
 import PlotWordmark from './PlotWordmark';
 import { GoPremiumSpark, useGoPremiumLink } from './GoPremiumLink';
 import PremiumMark from './PremiumMark';
@@ -33,8 +32,8 @@ const DRAWER_W = Math.min(300, Dimensions.get('window').width * 0.85);
 
 // Guide shows only where the region has listings (core guideInMenu, as web).
 // Same order as the web phone drawer, with Search kept at the top because
-// the desktop rail leads with it. Settings stays pinned. Watch together is
-// included while SHOW_WATCH_TOGETHER is on. Follow requests live in Settings.
+// the desktop rail leads with it. Settings stays pinned. Follow requests
+// live in Settings.
 const NAV_ITEMS: { id: string; label: string; path: string; icon: NavIconName; premium?: boolean }[] = [
   { id: 'search',   label: APP_SHELL.search,       path: '/(app)/search',   icon: 'search' },
   { id: 'index',    label: 'Home',                  path: '/(app)/',         icon: 'home' },
@@ -45,8 +44,6 @@ const NAV_ITEMS: { id: string; label: string; path: string; icon: NavIconName; p
   { id: 'insights', label: titleForView('insights'), path: '/(app)/insights', icon: 'insights' },
   { id: 'guide',    label: titleForView('guide'),   path: '/(app)/guide',    icon: 'guide' },
   { id: 'tonight',  label: titleForView('tonight'), path: '/(app)/tonight',  icon: 'tonight', premium: true },
-  ...(SHOW_WATCH_TOGETHER ? [{ id: 'together', label: titleForView('together'), path: '/(app)/together', icon: 'together' as const, premium: true }] : []),
-  ...(SHOW_COMPARE ? [{ id: 'compare',  label: titleForView('compare'), path: '/(app)/compare',  icon: 'compare' as const, premium: true }] : []),
 ];
 
 
@@ -143,8 +140,6 @@ export default function DrawerMenu({ visible, onClose }: DrawerMenuProps) {
   const onHome = pathname === '/' || pathname === '/(app)' || pathname === '/(app)/';
   const isActive = (id: string) => {
     if (id === 'index') return onHome;
-    // Together is a stack, so /together/pick should still light the row.
-    if (id === 'together') return pathname.startsWith('/together');
     return segment === id;
   };
   const profileActive = segment === 'profile'

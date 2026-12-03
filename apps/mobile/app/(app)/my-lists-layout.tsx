@@ -35,11 +35,10 @@ const LABELS: Record<string, string> = {
   top: PUBLIC_PROFILE_PAGE.topFive,
   lists: C.listsGroup,
   smart: SMART_LISTS.section,
-  shared: COLLABORATIVE_LISTS.myLists.shared,
 };
 
 // Mobile's default order of the shared sections, as my-lists.tsx draws them.
-const MOBILE_DEFAULT = ['watching', 'lists', 'top', 'shared', 'smart'];
+const MOBILE_DEFAULT = ['watching', 'lists', 'top', 'smart'];
 
 export default function MyListsLayoutScreen() {
   const { colors } = useTheme();
@@ -50,11 +49,12 @@ export default function MyListsLayoutScreen() {
   const ui = useUiPrefs({ userId, saved: profile?.ui_prefs, onPersisted: refreshProfile });
   const saved: string[] = ui.prefs.myLists.order;
   // With nothing saved, My Lists draws mobile's own default (my-lists.tsx:
-  // Watchlist ahead of Top 5, Shared ahead of Smart lists), not web's. The rows
+  // Watchlist ahead of Top 5), not web's. The rows
   // start from that, so the screen shows the order the viewer is looking at
   // and the first move changes only what they moved.
+  const labels = hasShared ? { ...LABELS, shared: COLLABORATIVE_LISTS.myLists.shared } : LABELS;
   const base = saved.length ? (orderMyListsSections(saved) as string[]) : MOBILE_DEFAULT;
-  const shown = base.filter(id => id in LABELS && (id !== 'shared' || hasShared));
+  const shown = base.filter(id => id in labels);
   const isDefault = saved.length === 0;
 
   const nudge = (id: string, delta: -1 | 1) => {
@@ -73,7 +73,7 @@ export default function MyListsLayoutScreen() {
         <Text style={styles.intro}>{C.bodyArrows}</Text>
         {ui.error ? <Text style={styles.error} accessibilityRole="alert">{C.saveError}</Text> : null}
         <ReorderRows
-          rows={shown.map(id => ({ id, label: LABELS[id] }))}
+          rows={shown.map(id => ({ id, label: labels[id] }))}
           onNudge={nudge}
           labels={{ moveUp: C.moveUp, moveDown: C.moveDown }}
         />

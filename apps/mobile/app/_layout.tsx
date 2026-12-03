@@ -1,8 +1,7 @@
 import '../lib/configureCore'; // MUST be first: injects Expo env into shared core before any data call
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { Slot, usePathname, useRouter, useSegments, type Href } from 'expo-router';
-import { consumeCompareHandoff, rememberCompareReturn, resetCompareHandoff } from '../lib/authReturn';
+import { Slot, useRouter, useSegments } from 'expo-router';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import PlotLoader from '@plot/ui/PlotLoader';
@@ -37,25 +36,16 @@ import NoticeToast from '../components/NoticeToast';
 import { EpisodeAlertsPromptController, EpisodeAlertsPromptToast } from '../components/EpisodeAlertsPrompt';
 import { FollowToastHost } from '../components/people/FollowControls';
 import PushHost from '../components/PushHost';
-import {
-  clearWatchTogetherReturn,
-  consumeWatchTogetherReturn,
-  rememberWatchTogetherReturn,
-  resetWatchTogetherHandoff,
-  watchTogetherHandedOff,
-} from '../lib/watchTogetherReturn';
 
 function AuthGuard({ session, onboardingComplete }: {
   session: Session | null;
   onboardingComplete: boolean | null;
 }) {
   const segments = useSegments();
-  const pathname = usePathname();
   const router   = useRouter();
   const { colors } = useTheme();
   const inAuth = segments[0] === '(auth)';
   const inOnboarding = segments[0] === 'onboarding';
-  const onInviteLink = segments[0] === 'watch-with' || segments[0] === 'join-list';
   // null onboardingComplete means the profile row has not loaded. That is
   // 'loading', not a new account. The root layout also holds the loader then.
   const decision = onboardingGuardDecision({
@@ -69,19 +59,8 @@ function AuthGuard({ session, onboardingComplete }: {
     if (decision === 'loading') return;
 
     if (decision === 'login') {
-      resetCompareHandoff();
-      // A signed-out visitor can read an invite link. Remember it so sign-in
-      // brings them back. A compare link is restored the same way. Anywhere
-      // else still goes to auth.
-      if (onInviteLink) {
-        rememberWatchTogetherReturn(pathname);
-        resetWatchTogetherHandoff();
-      } else {
-        resetWatchTogetherHandoff();
-        if (!inAuth) {
-          rememberCompareReturn(pathname);
-          router.replace('/(auth)');
-        }
+      if (!inAuth) {
+        router.replace('/(auth)');
       }
       return;
     }
@@ -91,25 +70,13 @@ function AuthGuard({ session, onboardingComplete }: {
       return;
     }
 
-    if (onInviteLink) {
-      clearWatchTogetherReturn();
-      resetCompareHandoff();
-    } else if (inAuth || inOnboarding) {
-      const back = consumeWatchTogetherReturn();
-      if (back) router.replace(back as Href);
-      else if (!watchTogetherHandedOff()) {
-        const handoff = consumeCompareHandoff();
-        if (handoff.go) router.replace((handoff.path ?? '/(app)') as Href);
-      }
-    } else {
-      resetCompareHandoff();
-    }
-  }, [decision, inAuth, inOnboarding, onInviteLink, pathname, router]);
+    if (inAuth || inOnboarding) router.replace('/(app)');
+  }, [decision, inAuth, inOnboarding, router]);
 
   // Cover the screen we are about to leave so a finished account never sees
   // the setup flow, even for a frame, while the replace runs.
   const cover =
-    (decision === 'login' && !inAuth && !onInviteLink) ||
+    (decision === 'login' && !inAuth) ||
     (decision === 'onboarding' && !inOnboarding) ||
     (decision === 'app' && (inAuth || inOnboarding));
 

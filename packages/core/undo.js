@@ -37,7 +37,7 @@ export const UNDO_ACTIONS = Object.freeze({
   WATCHING_STOP:    'watching_stop',
   WATCH_PROGRESS:   'watch_progress',
   // Creating a list is undone by deleting it (customListCreation.js
-  // createdListRevert). Not offered for shared lists: see there.
+  // createdListRevert).
   LIST_CREATE:       'list_create',
   SMART_LIST_CREATE: 'smart_list_create',
 });

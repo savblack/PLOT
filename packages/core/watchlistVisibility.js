@@ -85,8 +85,8 @@ export function useWatchlistVisibility(userId, isPublic) {
  */
 
 /**
- * Followers and Watch together partners the signed-in user can share their
- * watchlist with, and toggling each on the selected list.
+ * Followers and connected viewers who can see the signed-in user's
+ * watchlist, and toggling each on the selected list.
  * @param {string | null | undefined} userId
  */
 export function useWatchlistViewers(userId) {

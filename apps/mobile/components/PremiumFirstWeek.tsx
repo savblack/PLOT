@@ -1,6 +1,6 @@
 /**
  * Home's card for a new Premium member: the RN counterpart of
- * apps/web/src/components/PremiumFirstWeek.jsx. Five things to try in the
+ * apps/web/src/components/PremiumFirstWeek.jsx. Four things to try in the
  * first week, each ticking only when it has really been done. The rules, the
  * copy and the stored state's shape live in @plot/core/premiumFirstWeek.js
  * and copy/premiumFirstWeek.js; the card is drawn with Finishing touches'
@@ -16,7 +16,6 @@ import { useRouter, type Href } from 'expo-router';
 import Svg, { Path } from 'react-native-svg';
 import { IconChevronDown } from './icons';
 import { usePeopleFollows } from '@plot/core/usePeopleFollows.js';
-import { useWatchTogether } from '@plot/core/useWatchTogether.js';
 import {
   derivePremiumFirstWeek, premiumFirstWeekVisible,
   type PremiumFirstWeekId, type PremiumFirstWeekState,
@@ -37,7 +36,6 @@ import { TextLink } from './Button';
 const ROUTES: Record<PremiumFirstWeekId, string> = {
   theme: '/(app)/themes',
   people: '/(app)/your-people',
-  together: '/(app)/together',
   // The calendar subscription is in Settings, Connections, as on web.
   calendar: '/(app)/settings?section=connections',
   smartList: '/(app)/my-lists',
@@ -82,24 +80,22 @@ export default function PremiumFirstWeek({ onState }: { onState: (next: PremiumF
   const { userId, profile, customLists } = useAppData();
   const [expanded, setExpanded] = useState(false);
   const people = usePeopleFollows(userId);
-  const together = useWatchTogether(userId);
 
   const peopleCount = people.follows.length;
   const smartListCount = (customLists?.smartLists || []).length;
   const { steps, doneCount, total, allDone } = derivePremiumFirstWeek({
     themeChosen: !!family && family !== DEFAULT_FAMILY,
     peopleCount,
-    togetherCount: (together.partners?.length ?? 0) + (together.outgoing?.length ?? 0),
     calendarOn: !!profile?.calendar_token,
     smartListCount,
   });
 
   useEffect(() => {
-    if (people.loading || together.loading) return;
+    if (people.loading) return;
     oncePerSession('premium_first_week_viewed', () => {
       track(EVENTS.PREMIUM_FIRST_WEEK_VIEWED, { done_count: doneCount, total });
     });
-  }, [people.loading, together.loading, doneCount, total]);
+  }, [people.loading, doneCount, total]);
 
   if (!userId) return null;
 

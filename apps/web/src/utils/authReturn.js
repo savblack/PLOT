@@ -1,7 +1,6 @@
 /**
  * Where to send someone after they sign in, when they were bounced to /login
- * from a page they were trying to open (a taste comparison link, /compare,
- * any protected route).
+ * from a protected page they were trying to open.
  *
  * Kept in sessionStorage rather than the URL so it survives the password,
  * magic-link and OAuth round trips alike, and expires so a stale path from an

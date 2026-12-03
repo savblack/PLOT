@@ -7,7 +7,7 @@
 // render (2026-09-18 to 2026-10-15, during which titles used TMDB backdrops
 // and everything else the static card).
 //
-// The static card is the fallback for pages with no card variant (watch-with)
+// The static card is the fallback for pages with no card variant
 // and for the proxy itself when a render fails.
 export const CARD = { width: 1200, height: 630 };
 

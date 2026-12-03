@@ -142,42 +142,22 @@ test('with WT off and shared lists on, splitListsBySharing still groups shared l
 });
 
 // --- sharedListMenuItems: the add-people/paused-note logic ---
+// Watch Together is removed; adding people is always paused on shared lists.
 
-test('sharedListMenuItems: WT on, owner gets invite', () => {
-  const items = sharedListMenuItems({ isOwner: true, isShared: true, sharedListsOn: true, wtOn: true });
-  assert.equal(items.length, 1);
-  assert.equal(items[0].label, 'invite');
-  assert.equal(items[0].action, 'invite');
-  assert.equal(items[0].disabled, undefined);
-});
-
-test('sharedListMenuItems: WT on, member gets addPeople', () => {
-  const items = sharedListMenuItems({ isOwner: false, isShared: true, sharedListsOn: true, wtOn: true });
-  assert.equal(items.length, 1);
-  assert.equal(items[0].label, 'addPeople');
-  assert.equal(items[0].action, 'invite');
-});
-
-test('sharedListMenuItems: WT off, shared lists on, shared list gets paused note', () => {
-  const items = sharedListMenuItems({ isOwner: true, isShared: true, sharedListsOn: true, wtOn: false });
+test('sharedListMenuItems: shared list with shared lists on gets paused note', () => {
+  const items = sharedListMenuItems({ isShared: true, sharedListsOn: true });
   assert.equal(items.length, 1);
   assert.equal(items[0].label, 'paused');
   assert.equal(items[0].disabled, true);
-  assert.equal(items[0].action, undefined);
 });
 
-test('sharedListMenuItems: WT off, shared lists on, unshared list gets nothing', () => {
-  const items = sharedListMenuItems({ isOwner: true, isShared: false, sharedListsOn: true, wtOn: false });
+test('sharedListMenuItems: unshared list gets nothing', () => {
+  const items = sharedListMenuItems({ isShared: false, sharedListsOn: true });
   assert.equal(items.length, 0);
 });
 
-test('sharedListMenuItems: both flags off, nothing shown', () => {
-  const items = sharedListMenuItems({ isOwner: true, isShared: true, sharedListsOn: false, wtOn: false });
-  assert.equal(items.length, 0);
-});
-
-test('sharedListMenuItems: WT off, shared lists off, nothing shown even for member', () => {
-  const items = sharedListMenuItems({ isOwner: false, isShared: true, sharedListsOn: false, wtOn: false });
+test('sharedListMenuItems: shared lists off, nothing shown', () => {
+  const items = sharedListMenuItems({ isShared: true, sharedListsOn: false });
   assert.equal(items.length, 0);
 });
 

@@ -3,7 +3,7 @@ import { SHARING } from '@plot/core/copy/sharing.js';
 import { CUSTOM_LISTS } from '@plot/core/copy/customLists.js';
 import { isListShareable, listVisibility } from '@plot/core/customLists.js';
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import BackLink from './BackLink.jsx';
 import { useApp } from '../hooks/useApp.js';
 import { useWide } from '../hooks/useWide.js';
@@ -19,7 +19,6 @@ import { localDateStr } from '../utils/date.js';
 import ListsLoading from './ListsLoading.jsx';
 import { CustomListSection, FavoritesSection, WantToWatchSection } from './ListSections.jsx';
 import { SmartListSection } from './SmartListSection.jsx';
-import { IconChevronLeft } from './navIcons.jsx';
 import { COLLABORATIVE_LISTS } from '@plot/core/copy/collaborativeLists.js';
 import { isSharedList } from '@plot/core/sharedLists.js';
 import { SHOW_SHARED_LISTS } from '../launchFeatures.js';
@@ -43,24 +42,16 @@ import { useHistory } from '../hooks/useHistory.js';
 
 const GridIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" /><rect x="4" y="13" width="7" height="7" rx="1.5" /><rect x="13" y="13" width="7" height="7" rx="1.5" /></svg>;
 const RowsIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="5.5" height="5.5" rx="1.5" /><rect x="3" y="13.5" width="5.5" height="5.5" rx="1.5" /><path d="M12 6.5h9M12 9.5h6M12 15h9M12 18h6" /></svg>;
-const PlusIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>;
 const SortIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v16M5 7l3-3 3 3M16 20V4M13 17l3 3 3-3" /></svg>;
 
 
 /* A list you can edit hands the frame `selectToggle`, the Select button at
-   the start of the toolbar; the selection bar itself is part of `children`.
-   A shared list (PLO-525) hands the frame four more things: `sidePanel`, the
-   people panel above the filters; `headerActions`, Watch together and Add a
-   title at the top right; `lead`, the phone and tablet people line (A8); and
-   `shared`, which on a phone turns the header into a bar with a search
-   button in place of the always-open field. */
-function ListPageFrame({ title, subtitle, count, progress, filter, toolbarFilter, headerRight, view, onView, onSort, sidePanel, headerActions, lead, onAdd, selectToggle, shared = false, children }) {
-  const side = sidePanel || filter;
+   the start of the toolbar; the selection bar itself is part of `children`. */
+function ListPageFrame({ title, subtitle, count, progress, filter, toolbarFilter, headerRight, view, onView, onSort, selectToggle, children }) {
   return (
-    <section className={`list-page list-page--${view}${shared ? ' list-page--shared' : ''}`}>
+    <section className={`list-page list-page--${view}`}>
       <BackLink className="list-page-back" to="/my-lists" label={CUSTOM_LISTS.backToMyLists} />
       <header className="list-page-head">
-        {shared && <Link className="list-page-bar-back" to="/my-lists" aria-label={CUSTOM_LISTS.backToMyLists}><IconChevronLeft /></Link>}
         <div className="list-page-heading">
           <h1 className="list-page-title">{title}</h1>
           <span className="list-page-sub">{titleCount(count)}{subtitle ? ` · ${subtitle}` : ''}</span>
@@ -73,13 +64,9 @@ function ListPageFrame({ title, subtitle, count, progress, filter, toolbarFilter
             </div>
           )}
         </div>
-        <div className="list-page-head-actions">
-          {headerActions && <div className="list-page-head-buttons">{headerActions}</div>}
-        </div>
       </header>
-      {lead && <div className="list-page-lead">{lead}</div>}
-      <div className={`list-page-body${side ? '' : ' list-page-body--no-side'}`}>
-        {side && <aside className="list-page-side">{sidePanel}{filter}</aside>}
+      <div className={`list-page-body${filter ? '' : ' list-page-body--no-side'}`}>
+        {filter && <aside className="list-page-side">{filter}</aside>}
         <div className="list-page-stream">
           <div className="list-page-toolbar">
             <div className="list-page-toolbar-actions">
@@ -99,9 +86,6 @@ function ListPageFrame({ title, subtitle, count, progress, filter, toolbarFilter
                   { label: CUSTOM_LISTS.titleDescending, onClick: () => onSort('title-desc') },
                 ]}
               />
-              {/* Below the sidebar width a shared list's Add is one more round
-                  control here, not a pink button (A8). */}
-              {onAdd && <button type="button" className="list-page-view list-page-add" aria-label={COLLABORATIVE_LISTS.page.addTitle} onClick={onAdd}><PlusIcon /></button>}
               <div className="list-page-actions">{headerRight}</div>
             </div>
           </div>

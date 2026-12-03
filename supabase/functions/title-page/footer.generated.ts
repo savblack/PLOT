@@ -14,7 +14,6 @@ export const FOOTER_HTML = `
         <ul class="footer-links" role="navigation" aria-label="Footer">
           <li><a href="/whats-on" data-cta="footer">What's On</a></li>
           <li><a href="/pricing" data-cta="footer">Pricing</a></li>
-          <li><a href="/taste-match" data-cta="footer">Taste match</a></li>
           <li><a href="/about" data-cta="footer">About</a></li>
           <li><a href="/community" data-cta="footer">Community</a></li>
           <li><a href="/support" data-cta="footer">Support</a></li>

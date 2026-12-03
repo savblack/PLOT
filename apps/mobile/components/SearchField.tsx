@@ -1,8 +1,8 @@
 /**
  * The app's one search field: a 40pt pill with a magnifier, the input, and a
  * clear button once there is text. The outline turns accent while focused.
- * Every "type to find" field uses it (My Lists, Your People, Compare, the
- * title picker, Settings, Watch together, onboarding). The global search
+ * Every "type to find" field uses it (My Lists, Your People, the title picker,
+ * Settings, onboarding). The global search
  * screen keeps its own full-bleed header input on purpose.
  */
 import { useMemo, useState, type Ref } from 'react';

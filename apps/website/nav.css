@@ -72,7 +72,7 @@ nav.scrolled {
 .nav-links a:hover { color: var(--text); }
 /* The page you're on reads in ink, like the What's On feed's current link. */
 .nav-links a[aria-current="page"] { color: var(--text); }
-/* Taste match, About and Support: in the phone menu only. Desktop keeps the
+/* About and Support: in the phone menu only. Desktop keeps the
    short bar; the footer links them on every page. */
 .nav-links .nav-more { display: none; }
 .nav-links a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }

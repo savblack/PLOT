@@ -44,21 +44,21 @@ test('an invited member is still recognised and listed on the shared list with W
   assert.ok(listMembers(invitedList, ME).some(m => m.isYou));
 });
 
-test('a member keeps rename, add and remove titles, and leave with Watch Together off', () => {
+test('shared list members can leave and owners can rename, without a Watch Together gate', () => {
   const sections = read('../../src/components/ListSections.jsx');
-  // Rename is offered to members and owners alike, with no flag around it.
-  assert.match(sections, /\{ label: 'Rename', onClick: \(\) => \{ setRenameValue\(list\.name\); setRenaming\(true\); \} \},/);
-  // Leaving is the member's menu entry, not behind a flag.
+  // Rename is owner-only; members can leave.
+  assert.match(sections, /label: 'Rename'/);
   assert.match(sections, /leaveList/);
-  assert.doesNotMatch(sections, /SHOW_WATCH_TOGETHER[^\n]*(Rename|leaveList|removeItem|addItem)/);
+  // None of the shared-list actions depend on SHOW_WATCH_TOGETHER.
+  assert.doesNotMatch(sections, /SHOW_WATCH_TOGETHER/);
 });
 
 test('only adding people is paused: no invite entry, a quiet note in its place', () => {
-  const items = sharedListMenuItems({ isOwner: false, isShared: true, sharedListsOn: true, wtOn: false });
+  const items = sharedListMenuItems({ isShared: true, sharedListsOn: true });
   assert.deepEqual(items, [{ label: 'paused', disabled: true }]);
   assert.equal(items.some(i => i.action === 'invite'), false);
 });
 
 test('turning shared lists off hides them too', () => {
-  assert.deepEqual(sharedListMenuItems({ isOwner: false, isShared: true, sharedListsOn: false, wtOn: false }), []);
+  assert.deepEqual(sharedListMenuItems({ isShared: true, sharedListsOn: false }), []);
 });

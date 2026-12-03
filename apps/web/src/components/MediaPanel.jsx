@@ -68,8 +68,7 @@ import TitleFootBar from './TitleFootBar.jsx';
 import { COMMON } from '../copy/common.js';
 import { MEDIA } from '../copy/media.js';
 import { MEDIA_PANEL } from '../copy/mediaPanel.js';
-import { SavedByTooRow } from './WatchTogetherParts.jsx';
-import { SHOW_WATCH_TOGETHER, SHOW_SHARED_LISTS } from '../launchFeatures.js';
+import { SHOW_SHARED_LISTS } from '../launchFeatures.js';
 import { isSharedList } from '@plot/core/sharedLists.js';
 import { MemberStack } from './CollaborativeListParts.jsx';
 import { clearUndo } from '@plot/core/undo.js';
@@ -1894,7 +1893,6 @@ export default function MediaPanel({ itemId, itemType, initialListOpen = false, 
                 provider logos, because that answers the question at a glance.
                 Everything it used to sit under — the overview, the cast, the
                 trailer, the episode guide — now sits under it. ── */}
-            {SHOW_WATCH_TOGETHER && details && <SavedByTooRow tmdbId={itemId} mediaType={itemType} />}
             {details && (
               <section className="panel-card panel-watch">
                 <button

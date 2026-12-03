@@ -68,7 +68,7 @@ test('the alerts upgrade sheet leads with alerts and has no Free cap meter', () 
   assert.equal(content.title, 'Follow the people you love watching.');
   assert.equal(content.body, 'Hear when they have something new.');
   assert.doesNotMatch(content.body + content.title, /season/i);
-  assert.deepEqual(content.also.map(r => r.label), ['Decide', 'Watch together']);
+  assert.deepEqual(content.also.map(r => r.label), ['Decide', 'Deeper viewing stats']);
 });
 
 test('the whole-season alert sheet is about seasons, not following people', () => {
@@ -77,7 +77,7 @@ test('the whole-season alert sheet is about seasons, not following people', () =
   assert.equal(content.context, 'Whole-season alerts are part of Premium');
   assert.match(content.title + content.body, /season/i);
   assert.doesNotMatch(content.context + content.title + content.body, /follow|—/i);
-  assert.deepEqual(content.also.map(r => r.label), ['Decide', 'Watch together']);
+  assert.deepEqual(content.also.map(r => r.label), ['Decide', 'Deeper viewing stats']);
 });
 
 test('people and season-ready alerts are live Premium features; episode alerts are live on Free', () => {
@@ -91,9 +91,8 @@ test('people and season-ready alerts are live Premium features; episode alerts a
   assert.doesNotMatch(faq, /planned for Free and are not available yet/);
   assert.match(faq, /whole-season-ready alerts are available with Plot Premium/);
   assert.doesNotMatch(faq, /People alerts.*still planned/);
-  // Taste overlap is live for Premium, so deeper stats are not "planned".
+  // Deeper stats are not "planned".
   assert.doesNotMatch(faq, /Deeper stats[^.]*planned/);
-  assert.match(faq, /taste overlap/);
   assert.doesNotMatch(PLANS_PAGE.freeFeatures.find(f => f.id === 'statistics').description, /planned/);
 });
 

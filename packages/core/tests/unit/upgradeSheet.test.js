@@ -14,7 +14,7 @@ test('the lists sheet names the free cap and fills the meter to it', () => {
 
 test('the lists sheet reuses the plans page rows, in order', () => {
   const labels = upgradeSheetContent('lists').also.map(row => row.label);
-  assert.deepEqual(labels, ['Decide', 'Watch together']);
+  assert.deepEqual(labels, ['Decide', 'Deeper viewing stats']);
 });
 
 test('an unknown reason returns null instead of an empty sheet', () => {
@@ -43,7 +43,7 @@ test('the smart lists sheet has no limit meter and sells the rules', () => {
   assert.ok(content.context.length > 0);
   assert.match(content.body, /keeps finding matches/);
   assert.doesNotMatch(`${content.context} ${content.title} ${content.body}`, /—/);
-  assert.deepEqual(content.also.map(row => row.label), ['Decide', 'Watch together']);
+  assert.deepEqual(content.also.map(row => row.label), ['Decide', 'Deeper viewing stats']);
 });
 
 test('upgradeSheetGateFeature maps sheet-only reasons and skips caller-tracked list gates', () => {
@@ -54,7 +54,6 @@ test('upgradeSheetGateFeature maps sheet-only reasons and skips caller-tracked l
   assert.equal(upgradeSheetGateFeature('alertEmail'), 'alert_email');
   assert.equal(upgradeSheetGateFeature('lists'), null);
   assert.equal(upgradeSheetGateFeature('smartLists'), null);
-  assert.equal(upgradeSheetGateFeature('collaborativeLists'), null);
   assert.equal(upgradeSheetGateFeature('nope'), null);
 
   const hits = [];
@@ -68,7 +67,7 @@ test('upgradeSheetGateFeature maps sheet-only reasons and skips caller-tracked l
 });
 
 test('every gate reason has sheet copy with no em dash, and the new ones report a feature', () => {
-  const reasons = ['artwork', 'stats', 'tasteOverlap', 'calendarFeed', 'autoImport', 'justDecide', 'watchTogether'];
+  const reasons = ['artwork', 'stats', 'calendarFeed', 'autoImport', 'justDecide'];
   for (const reason of reasons) {
     const content = upgradeSheetContent(reason);
     assert.ok(content, reason);
@@ -79,11 +78,8 @@ test('every gate reason has sheet copy with no em dash, and the new ones report 
   }
   assert.equal(upgradeSheetGateFeature('artwork'), 'custom_artwork');
   assert.equal(upgradeSheetGateFeature('stats'), 'history_drilldown');
-  assert.equal(upgradeSheetGateFeature('tasteOverlap'), 'taste_overlap');
   assert.equal(upgradeSheetGateFeature('calendarFeed'), 'calendar_feed');
   assert.equal(upgradeSheetGateFeature('autoImport'), 'auto_import');
   // The sheet replaced Just Decide's own card, so it carries that card's slug.
   assert.equal(upgradeSheetGateFeature('justDecide'), 'tonight_picker');
-  // The overlap page reports watch_together itself when it loads locked.
-  assert.equal(upgradeSheetGateFeature('watchTogether'), null);
 });

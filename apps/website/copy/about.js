@@ -48,8 +48,8 @@ export const ABOUT_PAGE = {
           detail: "What's new and trending on every service, on one page. <a href=\"/whats-on\" data-cta=\"about-features\">Browse What's On</a>",
         },
         {
-          title: "Friends and taste match",
-          detail: "Follow friends, read what they thought in their own words, and compare taste with one number. Nobody can resist finding out they're a 41. <a href=\"/taste-match\" data-cta=\"about-features\">Try Taste match</a>",
+          title: "Follow friends",
+          detail: "Follow friends, read what they thought in their own words, and share your profile.",
         },
       ],
       premiumNote: "Free to start. Moving from Letterboxd, Trakt, Netflix or TMDB? Bring your history with you, and confirm every entry before it's saved. Premium is $3 a month, or $2 a month paid yearly, with the first 7 days free, and adds Decide, a live calendar subscription and unlimited lists. <a href=\"/pricing\" data-cta=\"about-premium\">See what Premium adds</a>",

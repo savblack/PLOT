@@ -6,8 +6,7 @@ import { radii, spacing } from '../lib/tokens';
 /**
  * My Lists while its data loads (Nov 19, as web's ListsLoading.jsx): the
  * screen's own shape in the deeper cream, a section heading over a poster
- * grid, instead of the full-screen loader. Static blocks, like Compare's
- * LoadingSkeleton, so there is no motion to switch off.
+ * grid, instead of the full-screen loader. The static blocks use no motion.
  */
 export default function ListsLoading() {
   const { colors } = useTheme();

@@ -2,5 +2,10 @@
 /signup  https://app.theplot.tv/signup  302
 /login   https://app.theplot.tv/login   302
 
+# Removed feature page. Redirect to homepage.
+/taste-match  /  301
+/taste-match/  /  301
+/taste-match.html  /  301
+
 # Browsers and crawlers still request /favicon.ico by default; we ship SVG.
 /favicon.ico  /favicon.svg  301

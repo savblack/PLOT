@@ -117,6 +117,14 @@ export const COLLABORATIVE_LISTS = Object.freeze({
     whereNote: (owner) => `You’ll find it under Shared in My Lists. Joining doesn’t follow ${owner}.`,
   },
 
+  // Shared list membership strings (moved from watchTogether copy).
+  sharedWith: (names) => `Shared with ${names}`,
+  leave: 'Leave list',
+  leaveTitle: (name) => `Leave "${name}"?`,
+  leaveBody: 'You can be added back by anyone on the list.',
+  addedBy: (name) => `Added by ${name}`,
+  addedByYou: 'Added by you',
+
   errors: {
     premium_required: 'This list isn’t taking new people right now.',
     not_allowed: 'This invite doesn’t work for your account.',

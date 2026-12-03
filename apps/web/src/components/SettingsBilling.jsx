@@ -7,7 +7,6 @@ import { SettingsTextAction } from './SettingsPage.jsx';
 import { premiumPlansPath } from '../utils/premiumExplore.js';
 import { waitlistMailto } from '../utils/premiumCheckout.js';
 import { membershipState, membershipDate, MEMBERSHIP_FEATURE_PATHS } from '@plot/core/membership.js';
-import { SHOW_WATCH_TOGETHER } from '../launchFeatures.js';
 
 const M = T.billing.membership;
 
@@ -17,7 +16,7 @@ const M = T.billing.membership;
 function MembershipCard({ state, billing, canManage, busy, error, onManage, notice }) {
   const date = membershipDate(billing);
   const line = !date ? null : state === 'trial' ? M.trialEnds(date) : state === 'ending' ? M.ends(date) : state === 'active' ? M.renews(date) : null;
-  const rows = PLANS_PAGE.premiumCard.filter(row => MEMBERSHIP_FEATURE_PATHS[row.icon] && (row.icon !== 'together' || SHOW_WATCH_TOGETHER));
+  const rows = PLANS_PAGE.premiumCard.filter(row => MEMBERSHIP_FEATURE_PATHS[row.icon]);
   return (
     <div className="settings-premium-card settings-membership">
       <div className="settings-premium-heading">

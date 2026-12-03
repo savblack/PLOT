@@ -158,6 +158,16 @@ export function inviteLandingLayout(info) {
 }
 
 /**
+ * Display name for a person on a shared list. Falls back through
+ * display_name, username, then '?'.
+ *
+ * @param {{ display_name?: string | null, username?: string | null } | null | undefined} person
+ */
+export function personName(person) {
+  return person?.display_name || person?.username || '?';
+}
+
+/**
  * Names joined for a sentence: "Sam", "Sam and Priya", "Sam, Priya and Jo".
  *
  * @param {string[]} names
@@ -169,15 +179,15 @@ export function joinNames(names) {
 }
 
 /**
- * Shared list menu items for the add-people/invite entry, used by both web
- * and mobile. Returns an array of zero or one menu items (with `label` and
- * either `action` or `disabled`) depending on the flags and the list state.
+ * Shared list menu items for the add-people entry, used by both web and
+ * mobile. Returns an array of zero or one menu items. While adding people
+ * is paused (Watch Together removed), a shared list shows a quiet note;
+ * otherwise nothing.
  *
- * @param {{ isOwner: boolean, isShared: boolean, sharedListsOn: boolean, wtOn: boolean }} opts
- * @returns {{ label: string, action?: string, disabled?: boolean }[]}
+ * @param {{ isShared: boolean, sharedListsOn: boolean }} opts
+ * @returns {{ label: string, disabled?: boolean }[]}
  */
-export function sharedListMenuItems({ isOwner, isShared, sharedListsOn, wtOn }) {
-  if (wtOn) return [{ label: isOwner ? 'invite' : 'addPeople', action: 'invite' }];
+export function sharedListMenuItems({ isShared, sharedListsOn }) {
   if (sharedListsOn && isShared) return [{ label: 'paused', disabled: true }];
   return [];
 }

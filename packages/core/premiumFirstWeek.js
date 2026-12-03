@@ -2,7 +2,7 @@
 //
 // A new member used to land in Settings on one line of thanks, with nothing
 // showing what they had unlocked or where to start (design audit, 10 Nov
-// 2026, pick 3.3 B). This is a Premium version of Finishing touches: five
+// 2026, pick 3.3 B). This is a Premium version of Finishing touches: four
 // things to try, each ticking only when it has really been done. It takes
 // Finishing touches' place on Home while it shows, so the two never stack.
 //
@@ -14,10 +14,10 @@
 // Either way someone who has been a member for a year never gets a "first
 // week" card.
 
-/** @typedef {'theme' | 'people' | 'together' | 'calendar' | 'smartList'} PremiumFirstWeekId */
+/** @typedef {'theme' | 'people' | 'calendar' | 'smartList'} PremiumFirstWeekId */
 
 /** Order matters: it is the order on the card and in the progress bar. */
-export const PREMIUM_FIRST_WEEK_IDS = /** @type {const} */ (['theme', 'people', 'together', 'calendar', 'smartList']);
+export const PREMIUM_FIRST_WEEK_IDS = /** @type {const} */ (['theme', 'people', 'calendar', 'smartList']);
 
 /** The card shows for this long after the upgrade. */
 export const PREMIUM_FIRST_WEEK_DAYS = 7;
@@ -141,15 +141,13 @@ export function premiumFirstWeekVisible(state, { isPremium, now = Date.now() }) 
 /**
  * Each step and whether it is done, from real data only.
  *
- * @param {{ themeChosen: boolean, peopleCount: number, togetherCount: number, calendarOn: boolean, smartListCount: number }} facts
- *   togetherCount: partners plus requests this person has sent.
+ * @param {{ themeChosen: boolean, peopleCount: number, calendarOn: boolean, smartListCount: number }} facts
  * @returns {{ steps: Array<{ id: PremiumFirstWeekId, done: boolean }>, doneCount: number, total: number, allDone: boolean }}
  */
-export function derivePremiumFirstWeek({ themeChosen, peopleCount, togetherCount, calendarOn, smartListCount }) {
+export function derivePremiumFirstWeek({ themeChosen, peopleCount, calendarOn, smartListCount }) {
   const done = {
     theme: !!themeChosen,
     people: peopleCount > 0,
-    together: togetherCount > 0,
     calendar: !!calendarOn,
     smartList: smartListCount > 0,
   };
@@ -162,7 +160,6 @@ export function derivePremiumFirstWeek({ themeChosen, peopleCount, togetherCount
 export const PREMIUM_FIRST_WEEK_PATHS = Object.freeze({
   theme: '/settings/themes',
   people: '/your-people',
-  together: '/together',
   calendar: '/settings?section=connections',
   smartList: '/my-lists',
 });

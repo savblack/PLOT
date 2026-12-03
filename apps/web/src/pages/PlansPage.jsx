@@ -10,7 +10,7 @@ import { useTheme } from '../hooks/useTheme.js';
 import '../styles/app.css';
 import './PlansPage.css';
 import { PLANS_PAGE } from '../copy/plansPage.js';
-import { SHOW_COMPARE, SHOW_WATCH_TOGETHER, SHOW_SHARED_LISTS } from '../launchFeatures.js';
+import { SHOW_SHARED_LISTS } from '../launchFeatures.js';
 import { safeAppReturnPath } from '../utils/premiumExplore.js';
 import PremiumIcon from '../components/PremiumIcon.jsx';
 import PremiumPurchaseAction from '../components/PremiumPurchaseAction.jsx';
@@ -21,9 +21,7 @@ const { comparison: CMP } = PLANS_PAGE;
 // Comparison rows for features that already exist in the app link to them.
 // Premium members only: for a Free viewer the feature's own page is an upsell
 // that leads straight back here.
-const FEATURE_LINKS = {
-  ...(SHOW_COMPARE ? { fullStats: { to: '/compare', label: PLANS_PAGE.tryTasteOverlap } } : {}),
-};
+const FEATURE_LINKS = {};
 
 function Tick() {
   return (
@@ -109,26 +107,15 @@ export default function PlansPage() {
   const isPremium = authState === 'signed-in' && premium.isPremium;
   // Manage subscription follows the billing relationship, as Settings does, not the entitlement.
   const canManage = authState === 'signed-in' && premium.canManage;
-  // Hide WT-specific rows when Watch Together is off, and the "Watching with
-  // others" group only when both WT and shared lists are off. The "Find
-  // something you both want to watch" row is WT-only. "Join shared lists and
-  // watch sessions" stays when shared lists are on.
-  // Reference titles/labels from the catalog, not literals (copy:check).
-  const hideWT = !SHOW_WATCH_TOGETHER;
+  // The "Watching with others" group (shared lists) shows while shared lists
+  // are on and drops when SHOW_SHARED_LISTS is off. Watch Together's own rows
+  // are gone from the catalog.
+  // Reference titles from the catalog, not literals (copy:check).
   const hideShared = !SHOW_SHARED_LISTS;
-  const wtGroupTitle = CMP.groups[1].title;
-  const wtRowLabel = CMP.groups[0].rows[3].label;
-  const wtSessionLabel = CMP.groups[1].rows[1].label;
+  const sharedGroupTitle = CMP.groups[1].title;
   const groups = CMP.groups
-    .filter(group => !(hideWT && hideShared) || group.title !== wtGroupTitle)
-    .map(group => ({ ...group, rows: group.rows.filter(row => {
-      if (premiumOnly && row.free === row.premium) return false;
-      if (hideWT && row.label === wtRowLabel) return false;
-      // "Join shared lists and watch sessions" — hide when both are off;
-      // when only WT is off, the row is still true for shared lists.
-      if (hideWT && hideShared && row.label === wtSessionLabel) return false;
-      return true;
-    }) }))
+    .filter(group => !hideShared || group.title !== sharedGroupTitle)
+    .map(group => ({ ...group, rows: group.rows.filter(row => !(premiumOnly && row.free === row.premium)) }))
     .filter(group => group.rows.length);
 
   return (
@@ -205,7 +192,7 @@ export default function PlansPage() {
             )}
             {premium.error && <p className="plans-note plans-note--err" role="alert">{premium.error}</p>}
             <p className="plan-intro">{PLANS_PAGE.premiumIntro}</p>
-            <FeatureRows items={PLANS_PAGE.premiumCard.filter(row => row.icon !== 'together' || SHOW_WATCH_TOGETHER)} className="plan-rows--two" />
+            <FeatureRows items={PLANS_PAGE.premiumCard} className="plan-rows--two" />
             <p className="plan-availability">{premium.checkoutAvailable === false ? PLANS_PAGE.checkoutClosed : PLANS_PAGE.premium.availability}</p>
           </article>
         </div>
@@ -213,20 +200,6 @@ export default function PlansPage() {
         <ul className="plans-assure">
           {PLANS_PAGE.assurances.filter(line => SHOW_SHARED_LISTS || !line.includes('shared lists')).map(line => <li key={line}><Tick />{line}</li>)}
         </ul>
-
-        {SHOW_WATCH_TOGETHER && <section className="plans-host" aria-labelledby="host-title">
-          <div className="plans-avatars" aria-hidden="true">
-            <span className="plans-avatar plans-avatar--host">{PLANS_PAGE.host.you}</span>
-            <span className="plans-avatar" />
-            <span className="plans-avatar" />
-            <span className="plans-avatar" />
-          </div>
-          <div>
-            <h2 id="host-title">{PLANS_PAGE.host.title}</h2>
-            <p>{PLANS_PAGE.host.body}</p>
-          </div>
-          <span className="plan-pill plan-pill--soon">{PLANS_PAGE.host.status}</span>
-        </section>}
 
         <section className="plans-compare" aria-labelledby="compare-title">
           <div className="plans-compare-head">
