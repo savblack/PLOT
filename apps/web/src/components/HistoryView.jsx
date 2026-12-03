@@ -540,7 +540,7 @@ export function HistoryPage({ entries, details, detailsLoading, genreList, openP
           />
         </aside>
 
-        <div className="hist-stream">
+        <div className="hist-stream" translate="no">
           {drill && drillLabel && <DrilldownChip label={drillLabel} onRemove={onClearDrilldown} />}
           {monthGroups.length === 0 ? (
             <EmptyState title={T.noMatchesTitle} body={T.noMatchesBody} />
