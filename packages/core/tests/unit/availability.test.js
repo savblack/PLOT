@@ -155,5 +155,96 @@ test('fetchVerifiedAvailability keeps asking after other failures', async () => 
   };
   await fetchVerifiedAvailability({ tmdbId: 1, mediaType: 'movie', region: 'US' });
   await fetchVerifiedAvailability({ tmdbId: 2, mediaType: 'movie', region: 'US' });
+  // 4 fetch calls: each call makes 2 (initial 503 + one retry).
+  assert.equal(calls, 4);
+});
+
+/* ── Retry ──────────────────────────────────────────────────────────────── */
+
+test('fetchVerifiedAvailability retries once on a 429 and succeeds', async () => {
+  configure({ watchAvailabilityUrl: 'https://example.test/avail' });
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    if (calls === 1) return { ok: false, status: 429 };
+    return { ok: true, json: async () => ({ title_verified: true, offers: [{ providerId: 1 }] }) };
+  };
+  const result = await fetchVerifiedAvailability({ tmdbId: 100, mediaType: 'movie', region: 'US' });
+  assert.deepEqual(result, { title_verified: true, offers: [{ providerId: 1 }] });
   assert.equal(calls, 2);
+});
+
+test('fetchVerifiedAvailability does not retry a 404', async () => {
+  configure({ watchAvailabilityUrl: 'https://example.test/avail' });
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; return { ok: false, status: 404 }; };
+  const result = await fetchVerifiedAvailability({ tmdbId: 101, mediaType: 'movie', region: 'US' });
+  assert.equal(result, null);
+  assert.equal(calls, 1);
+});
+
+test('fetchVerifiedAvailability retries on a network error and succeeds', async () => {
+  configure({ watchAvailabilityUrl: 'https://example.test/avail' });
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    if (calls === 1) throw new Error('network');
+    return { ok: true, json: async () => ({ title_verified: true, offers: [] }) };
+  };
+  const result = await fetchVerifiedAvailability({ tmdbId: 102, mediaType: 'movie', region: 'US' });
+  assert.deepEqual(result, { title_verified: true, offers: [] });
+  assert.equal(calls, 2);
+});
+
+/* ── Cache and de-duplication ───────────────────────────────────────────── */
+
+test('fetchVerifiedAvailability caches a verified result and returns it on the next call', async () => {
+  configure({ watchAvailabilityUrl: 'https://example.test/avail' });
+  let calls = 0;
+  const data = { title_verified: true, offers: [{ providerId: 8 }] };
+  globalThis.fetch = async () => { calls++; return { ok: true, json: async () => data }; };
+
+  const first = await fetchVerifiedAvailability({ tmdbId: 200, mediaType: 'movie', region: 'US' });
+  assert.deepEqual(first, data);
+  assert.equal(calls, 1);
+
+  const second = await fetchVerifiedAvailability({ tmdbId: 200, mediaType: 'movie', region: 'US' });
+  assert.deepEqual(second, data);
+  assert.equal(calls, 1); // No new fetch
+});
+
+test('fetchVerifiedAvailability does not cache a null result', async () => {
+  configure({ watchAvailabilityUrl: 'https://example.test/avail' });
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    if (calls === 1) return { ok: false, status: 400 };
+    return { ok: true, json: async () => ({ title_verified: true, offers: [] }) };
+  };
+
+  const first = await fetchVerifiedAvailability({ tmdbId: 201, mediaType: 'movie', region: 'US' });
+  assert.equal(first, null);
+  // 400 is not retryable, so just 1 call.
+  assert.equal(calls, 1);
+
+  const second = await fetchVerifiedAvailability({ tmdbId: 201, mediaType: 'movie', region: 'US' });
+  assert.deepEqual(second, { title_verified: true, offers: [] });
+  // A new network call was made.
+  assert.equal(calls, 2);
+});
+
+test('fetchVerifiedAvailability de-duplicates concurrent requests for the same title', async () => {
+  configure({ watchAvailabilityUrl: 'https://example.test/avail' });
+  let calls = 0;
+  const data = { title_verified: true, offers: [] };
+  globalThis.fetch = async () => { calls++; return { ok: true, json: async () => data }; };
+
+  const [a, b] = await Promise.all([
+    fetchVerifiedAvailability({ tmdbId: 300, mediaType: 'tv', region: 'AU' }),
+    fetchVerifiedAvailability({ tmdbId: 300, mediaType: 'tv', region: 'AU' }),
+  ]);
+
+  assert.equal(calls, 1);
+  assert.deepEqual(a, data);
+  assert.deepEqual(b, data);
 });
