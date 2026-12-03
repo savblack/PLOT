@@ -323,6 +323,7 @@ export function renderTitlePage(data, type, id, slug, region, footerHtml) {
                 ...(trailer.published_at ? { uploadDate: trailer.published_at } : {}),
             } } : {}),
         url: canonicalUrl,
+        publisher: { '@type': 'Organization', name: 'Plot', url: SITE },
     });
     const head = `<meta name="description" content="${esc(desc)}">
 <link rel="canonical" href="${esc(canonicalUrl)}">

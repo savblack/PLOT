@@ -51,6 +51,7 @@ const PAGES = [
   'support.html',
   'taste-match.html',
   'changelog.html',
+  'authors/savannah-black.html',
 ];
 const EDGE_TS = join(ROOT, 'supabase', 'functions', 'marketing-feed', 'footer.generated.ts');
 const EDGE_TS_TITLE = join(ROOT, 'supabase', 'functions', 'title-page', 'footer.generated.ts');
