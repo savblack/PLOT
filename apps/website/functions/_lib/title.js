@@ -7,8 +7,18 @@ import { cacheable, keep, lookup, tagged } from './edgeCache.js';
 import { FOOTER_HTML } from './footer.generated.js';
 import { renderTitlePage } from './titleRenderer.generated.js';
 
-// Bumped 2026-12-03 for keep-list indexability (replaces AU-streaming rule).
-export const TITLE_CACHE_VERSION = 8;
+// Bumped when page markup changes so every data centre renders fresh copies.
+// 8 → keep-list indexability (replaces AU-streaming rule).
+// 9 → US default region for all requests; region in <title>.
+export const TITLE_CACHE_VERSION = 9;
+
+// Known search engine crawlers. Crawlers always see the canonical US page so
+// Google indexes one consistent version per title regardless of which data
+// centre or geo the crawl originates from.
+const CRAWLER_UA = /googlebot|google-inspectiontool|bingbot|slurp|duckduckbot|baiduspider|yandexbot/i;
+export function isCrawler(request) {
+  return CRAWLER_UA.test(request.headers.get('user-agent') || '');
+}
 
 export { cacheable };
 
@@ -104,15 +114,23 @@ async function directTitlePage(type, slug, region) {
  */
 export async function titlePage(request, type, slug, waitUntil) {
   const rawType = type === 'tv' ? 'tv' : 'movie';
-  // Geo is the default, not the verdict. A reader abroad, or one checking
-  // another country, can ask for a region with ?r=XX; this used to be built
-  // from request.cf alone and silently dropped anything the visitor asked for,
-  // which is why the page could not offer a region control at all.
-  const asked = new URL(request.url).searchParams.get('r');
-  const wanted = /^[A-Za-z]{2}$/.test(asked || '') ? asked.toUpperCase() : null;
-  const country = wanted || (request.cf && request.cf.country);
+  const crawler = isCrawler(request);
+  // Crawlers always see the canonical US page so Google indexes one consistent
+  // version. For regular visitors: an explicit ?r=XX from the region picker
+  // wins, otherwise default to US. (Before this change the fallback was
+  // request.cf.country, which made AU the de-facto default for crawlers
+  // hitting the Sydney data centre.) There is no saved-region mechanism
+  // (cookie/localStorage/profile) on the marketing site today.
+  let country;
+  if (crawler) {
+    country = 'US';
+  } else {
+    const asked = new URL(request.url).searchParams.get('r');
+    const wanted = /^[A-Za-z]{2}$/.test(asked || '') ? asked.toUpperCase() : null;
+    country = wanted || 'US';
+  }
   const params = new URLSearchParams({ type: rawType, slug: slug || '' });
-  if (country) params.set('r', country);
+  params.set('r', country);
 
   // The page is the same for everyone in a region, so one copy per title and
   // region serves them all. The key is built from what the page actually
@@ -128,7 +146,7 @@ export async function titlePage(request, type, slug, waitUntil) {
   // stale-while-revalidate window.
   const method = request.method === 'HEAD' ? 'HEAD' : 'GET';
   const cache = globalThis.caches && globalThis.caches.default;
-  const cacheKey = new Request(`${new URL(request.url).origin}/${rawType}/${encodeURIComponent(slug || '')}?r=${country || ''}&v=${TITLE_CACHE_VERSION}`, { method: 'GET' });
+  const cacheKey = new Request(`${new URL(request.url).origin}/${rawType}/${encodeURIComponent(slug || '')}?r=${country}&v=${TITLE_CACHE_VERSION}`, { method: 'GET' });
   const render = () => renderTitle(rawType, slug, country, params);
   if (cache) {
     const hit = await lookup(cache, cacheKey, { method, render, waitUntil });

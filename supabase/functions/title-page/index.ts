@@ -361,7 +361,7 @@ Deno.serve(async (req) => {
   // a GET form, not links: crawlers follow links, nofollow or not, and eighteen
   // ?r= links per title had audits counting thousands of near-duplicate,
   // nofollow-only pages. A form lands the reader on the same ?r= URL.
-  const regionPill = `<details class="region">
+  const regionPill = `<span class="region-status">Showing ${esc(region === 'US' ? 'US' : regionName(region))} availability</span><details class="region">
     <summary>${esc(regionName(region))}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg></summary>
     <form class="region-menu" method="get" action="${esc(canonicalUrl)}">${Object.keys(REGION_NAMES).map((code) =>
       `<button type="submit" name="r" value="${code}"${code === region ? ' aria-current="true"' : ''}>${esc(regionName(code))}</button>`
@@ -503,12 +503,15 @@ Deno.serve(async (req) => {
   // Overview pads the availability line past the "too short" mark; a title
   // with no overview gets a sentence about tracking it instead.
   const desc = clampDescription(`${availabilityDescription} ${overview || 'Get an alert on Plot the day it lands.'}`);
-  // No region in the title. The page is one canonical URL whatever the reader's
-  // country, so a geo-dependent title gave every crawler location a different
-  // one; it also pushed most titles past 60 characters.
+  // The canonical page is always US (crawlers are pinned to US in the
+  // Cloudflare proxy), so the title safely includes the region. The fallback
+  // candidates drop the region or the year to fit within 60 characters.
   const yrPart = yr ? ` (${yr})` : '';
+  const inRegion = ` in ${regionName(region)}`;
   const metaTitle = fitTitle([
+    `${title}${yrPart}: where to watch${inRegion} · Plot`,
     `${title}${yrPart}: where to watch · Plot`,
+    `Where to watch ${title}${yrPart}${inRegion}`,
     `Where to watch ${title}${yrPart}`,
     `Where to watch ${title}`,
     title,
@@ -546,6 +549,8 @@ Deno.serve(async (req) => {
 <meta property="og:image:width" content="${shareW}">
 <meta property="og:image:height" content="${shareH}">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${esc(metaTitle)}">
+<meta name="twitter:description" content="${esc(desc)}">
 <meta name="twitter:image" content="${esc(shareCard)}">
 <script type="application/ld+json">${jsonLd}</script>`;
 
