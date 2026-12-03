@@ -7,8 +7,8 @@ import { cacheable, keep, lookup, tagged } from './edgeCache.js';
 import { FOOTER_HTML } from './footer.generated.js';
 import { renderTitlePage } from './titleRenderer.generated.js';
 
-// Bumped 2026-11-24 so cached pages drop TMDB aggregateRating from JSON-LD.
-export const TITLE_CACHE_VERSION = 6;
+// Bumped 2026-12-03 so cached pages pick up noindex on adult-flagged titles.
+export const TITLE_CACHE_VERSION = 7;
 
 export { cacheable };
 
@@ -136,6 +136,7 @@ async function renderTitle(rawType, slug, country, params) {
     const cacheControl = shareable
       ? upstream.headers.get('cache-control') || 'public, s-maxage=86400, stale-while-revalidate=604800'
       : 'no-store';
+    const robotsTag = upstream.headers.get('x-robots-tag');
     if (upstream.status >= 300 && upstream.status < 400 && location) {
       response = new Response(null, {
         status: upstream.status,
@@ -143,6 +144,7 @@ async function renderTitle(rawType, slug, country, params) {
           Location: location,
           'Cache-Control': cacheControl,
           'X-Plot-Backend': 'supabase',
+          ...(robotsTag ? { 'X-Robots-Tag': robotsTag } : {}),
         },
       });
     } else {
@@ -154,6 +156,7 @@ async function renderTitle(rawType, slug, country, params) {
           'Content-Type': 'text/html; charset=utf-8',
           'Cache-Control': cacheControl,
           'X-Plot-Backend': 'supabase',
+          ...(robotsTag ? { 'X-Robots-Tag': robotsTag } : {}),
         },
       });
     }

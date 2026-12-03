@@ -472,3 +472,98 @@ test('a title page older than a day is served at once and refreshed behind it', 
     }
   }, () => new Response(`v${++version}`, { status: 200, headers: { 'cache-control': SHAREABLE } }));
 });
+
+// ── Adult content: noindex ───────────────────────────────────────────────
+
+import { TITLE_CACHE_VERSION } from './title.js';
+
+test('TITLE_CACHE_VERSION is 7', () => {
+  assert.equal(TITLE_CACHE_VERSION, 7);
+});
+
+test('a TMDB adult=true title renders noindex meta and X-Robots-Tag via the generated renderer', async () => {
+  const data = { id: 999999, title: 'Adult Movie', adult: true, release_date: '2026-01-01', overview: 'An adult movie.' };
+  const response = renderTitlePage(data, 'movie', 999999, 'adult-movie-999999', 'US', '');
+  const html = await response.text();
+  assert.equal(response.status, 200);
+  assert.match(html, /<meta name="robots" content="noindex,follow">/);
+  assert.equal(response.headers.get('x-robots-tag'), 'noindex, follow');
+  // Canonical still present
+  assert.match(html, /rel="canonical"/);
+});
+
+test('a denylisted title renders noindex meta and X-Robots-Tag via the generated renderer', async () => {
+  // The generated renderer has adultTitles inlined; add a temporary denylist entry.
+  // Since the generated file inlines a snapshot, we test using a keyword match instead.
+  const data = { id: 777777, title: 'Secret Porno Film', adult: false, release_date: '2026-01-01' };
+  const response = renderTitlePage(data, 'movie', 777777, 'secret-porno-film-777777', 'US', '');
+  const html = await response.text();
+  assert.equal(response.status, 200);
+  assert.match(html, /<meta name="robots" content="noindex,follow">/);
+  assert.equal(response.headers.get('x-robots-tag'), 'noindex, follow');
+});
+
+test('a normal title has NO robots meta and no X-Robots-Tag (regression)', async () => {
+  const data = {
+    ...videoFixture,
+    id: 1421903,
+    title: 'Werwulf',
+    adult: false,
+  };
+  const response = renderTitlePage(data, 'movie', 1421903, 'werwulf-1421903', 'US', '');
+  const html = await response.text();
+  assert.equal(response.status, 200);
+  assert.doesNotMatch(html, /<meta name="robots"/);
+  assert.equal(response.headers.get('x-robots-tag'), null);
+});
+
+test('the Supabase fallback passes through x-robots-tag on a 200', async () => {
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response('<!doctype html>adult page', {
+    status: 200,
+    headers: {
+      'cache-control': SHAREABLE,
+      'x-robots-tag': 'noindex, follow',
+    },
+  });
+  try {
+    const response = await titlePage(new Request('https://theplot.tv/movie/adult-movie-999999'), 'movie', 'adult-movie-999999');
+    assert.equal(response.headers.get('x-robots-tag'), 'noindex, follow');
+    assert.equal(response.headers.get('x-plot-backend'), 'supabase');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('the Supabase fallback passes through x-robots-tag on a redirect', async () => {
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(null, {
+    status: 301,
+    headers: {
+      location: 'https://theplot.tv/movie/canonical-slug-999999',
+      'cache-control': 'public, s-maxage=86400',
+      'x-robots-tag': 'noindex, follow',
+    },
+  });
+  try {
+    const response = await titlePage(new Request('https://theplot.tv/movie/wrong-slug-999999'), 'movie', 'wrong-slug-999999');
+    assert.equal(response.status, 301);
+    assert.equal(response.headers.get('x-robots-tag'), 'noindex, follow');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('a normal Supabase response has no x-robots-tag', async () => {
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response('<!doctype html>normal page', {
+    status: 200,
+    headers: { 'cache-control': SHAREABLE },
+  });
+  try {
+    const response = await titlePage(new Request('https://theplot.tv/movie/normal-title-123456'), 'movie', 'normal-title-123456');
+    assert.equal(response.headers.get('x-robots-tag'), null);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

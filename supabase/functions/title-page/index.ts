@@ -25,6 +25,7 @@ import { clampDescription, fitTitle } from '../_shared/seoText.ts';
 import { scheduleTitleIndexWrite, type IndexedTitle } from '../_shared/titlePageIndex.ts';
 import { reportError } from '../_shared/posthogLog.ts';
 import { renderTitlesSitemap } from '../_shared/titleSitemap.js';
+import { adultTitleReason } from '../_shared/adultTitles.js';
 
 const SITE = 'https://theplot.tv';
 const APP = 'https://app.theplot.tv';
@@ -65,7 +66,7 @@ const GTM_NOSCRIPT = `<noscript><iframe src="https://www.googletagmanager.com/ns
 
 
 
-function page(title: string, head: string, body: string, status = 200, cache = true) {
+function page(title: string, head: string, body: string, status = 200, cache = true, extraHeaders: Record<string, string> = {}) {
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -101,15 +102,14 @@ ${body}
 ${FOOTER_HTML}
 </body>
 </html>`;
-  return new Response(html, {
-    status,
-    headers: {
-      'Content-Type': 'text/html; charset=utf-8',
-      'Cache-Control': cache
-        ? 'public, s-maxage=86400, stale-while-revalidate=604800'
-        : 'no-store',
-    },
-  });
+  const headers: Record<string, string> = {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Cache-Control': cache
+      ? 'public, s-maxage=86400, stale-while-revalidate=604800'
+      : 'no-store',
+    ...extraHeaders,
+  };
+  return new Response(html, { status, headers });
 }
 
 function notFound() {
@@ -136,6 +136,7 @@ type SitemapTitle = {
   media_type?: 'movie' | 'tv';
   title?: string;
   name?: string;
+  adult?: boolean;
 };
 
 // Seed the sitemap from Plot's tracked catalogue plus TMDB's current discovery
@@ -226,6 +227,7 @@ async function buildTitlesSitemap(): Promise<{ xml: string; count: number }> {
           if (!response.ok) return;
           const payload = await response.json();
           for (const item of (payload.results || []) as SitemapTitle[]) {
+            if (item.adult === true) continue;
             add(item.media_type || type, item.id, item.title || item.name);
           }
         } catch {
@@ -333,6 +335,8 @@ Deno.serve(async (req) => {
       headers: { Location: `${SITE}/${type}/${canonicalSlug}`, 'Cache-Control': 'public, s-maxage=86400' },
     });
   }
+
+  const isAdult = adultTitleReason({ type, id, adult: data.adult, title }) !== null;
 
   const canonicalUrl = `${SITE}/${type}/${canonicalSlug}`;
   const poster = img(data.poster_path, 'w342');
@@ -549,7 +553,7 @@ Deno.serve(async (req) => {
     } } : {}),
     url: canonicalUrl,
   });
-  const head = `<meta name="description" content="${esc(desc)}">
+  const head = `${isAdult ? '<meta name="robots" content="noindex,follow">\n' : ''}<meta name="description" content="${esc(desc)}">
 <link rel="canonical" href="${esc(canonicalUrl)}">
 <meta property="og:type" content="${isMovie ? 'video.movie' : 'video.tv_show'}">
 <meta property="og:title" content="${esc(metaTitle)}">
@@ -615,5 +619,5 @@ ${relHtml}
     })).filter((r: IndexedTitle) => Number.isInteger(r.tmdb_id) && r.tmdb_id > 0),
   ]);
 
-  return page(metaTitle, head, body);
+  return page(metaTitle, head, body, 200, true, isAdult ? { 'X-Robots-Tag': 'noindex, follow' } : {});
 });

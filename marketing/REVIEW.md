@@ -390,3 +390,56 @@ all `active` subscribers): `node --env-file=.env marketing/newsletter/send-diges
 - Verify state with a read before and after each write. Report exactly what changed,
   plus Notion links when the post has them. Article status
   shows up on each board on the next mirror sweep.
+
+## Adult content
+
+Adult titles never get indexable pages and never appear in sitemaps. A title is flagged
+as adult when any of these is true:
+
+1. **TMDB `adult=true`** (from TMDB's own classification on the detail endpoint).
+2. **Static denylist** (`ADULT_TITLE_DENYLIST` in
+   `supabase/functions/_shared/adultTitles.js`). Entries are `movie:<tmdb_id>` or
+   `tv:<tmdb_id>`.
+3. **Title keyword match** (a narrow regex of explicit terms in the same file). The
+   regex uses whole-word boundaries and is tested against a false-positive list of
+   mainstream titles so it does not flag "Sex Education", "Sex and the City", etc.
+
+What happens to a flagged title:
+
+- The page still renders at 200 (anyone with the URL can see it), but the response
+  includes `<meta name="robots" content="noindex,follow">` and an `X-Robots-Tag:
+  noindex, follow` header. Search engines will drop the page from their index.
+- The title is excluded from `renderTitlesSitemap()`, which filters every source
+  (tracked, trending, title page index, TMDB feeds) in one place.
+- TMDB feed items with `adult === true` are also skipped before they enter the
+  sitemap builder in `buildTitlesSitemap()`.
+
+### When someone reports a title
+
+1. Add the entry to `ADULT_DENYLIST_ENTRIES` in
+   `supabase/functions/_shared/adultTitles.js` with a comment noting the reason,
+   date, and who checked.
+2. Run `node scripts/adult-title-health.mjs --offline` to verify it renders noindex
+   and is absent from a test sitemap.
+3. Merge to `main` to deploy. The Supabase function and Cloudflare renderer both
+   pick up the new denylist on deploy, and `TITLE_CACHE_VERSION` forces CDN caches
+   to rebuild.
+
+Savannah confirms borderline cases by hand; Jacob maintains the lists.
+
+### Automated checks
+
+- **CI unit tests** (`scripts/tests/adultTitles.test.mjs`): table tests for every
+  keyword, the false-positive list, denylist, and TMDB adult flag.
+- **`pnpm run title-renderer -- --check`**: ensures the Cloudflare-side renderer
+  stays in sync with the Supabase source (including the inlined `adultTitles.js`).
+- **Scheduled live health check** (`.github/workflows/adult-title-health.yml`):
+  daily, fetches the production sitemap, looks up every title in TMDB, and fails if
+  any adult title is still present. On failure it opens a GitHub issue labelled
+  `adult-title-found`; on the next clean run it closes it.
+- **Offline health check** (`node scripts/adult-title-health.mjs --offline`): runs
+  without network, asserts denylist entries render noindex and are absent from a
+  rendered sitemap. Can be added to CI.
+
+New catalog or ingest code that makes a title indexable must call `adultTitleReason()`
+before allowing indexing.

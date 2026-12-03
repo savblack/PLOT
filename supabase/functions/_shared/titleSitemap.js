@@ -1,4 +1,6 @@
 // Pure sitemap formatting. The slug rule matches the public title-page URL.
+import { adultTitleReason } from './adultTitles.js';
+
 const slugify = (s) => String(s || '')
   .toLowerCase()
   .normalize('NFKD').replace(/[̀-ͯ]/g, '')
@@ -16,6 +18,7 @@ export function renderTitlesSitemap(titles, site = 'https://theplot.tv') {
     const id = Number(title.tmdb_id ?? title.id);
     if (!Number.isInteger(id) || id <= 0) continue;
     const type = title.media_type === 'tv' ? 'tv' : 'movie';
+    if (adultTitleReason({ type, id, title: title.title || title.name }) !== null) continue;
     // Tracked titles are passed first. Keep their verified canonical spelling
     // if a later discovery feed names the same ID differently.
     if (!urls.has(`${type}:${id}`)) urls.set(`${type}:${id}`, `${site}/${type}/${slugify(title.title || title.name)}-${id}`);
