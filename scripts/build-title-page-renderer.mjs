@@ -17,7 +17,7 @@ const between = (start, end) => {
   return source.slice(from, to);
 };
 
-const helpers = (between('const SITE =', 'function notFound()') + between('type Prov =', 'type SitemapTitle ='))
+const helpers = (between('const SITE =', 'function notFound()') + between('type Prov =', '\n// The sitemap'))
   .replace('function page(title: string, head: string, body: string, status = 200, cache = true)',
     "function page(title: string, head: string, body: string, status = 200, cache = true, footerHtml = '')")
   .replace('${FOOTER_HTML}', '${footerHtml}');

@@ -97,7 +97,7 @@ ${footerHtml}
                 ? 'public, s-maxage=86400, stale-while-revalidate=604800'
                 : 'no-store',
             // Mirror the robots meta so cached HTML and non-HTML fetchers agree.
-            ...(/<meta name="robots" content="noindex/.test(head) ? { 'X-Robots-Tag': 'noindex' } : {}),
+            ...(/<meta name="robots" content="noindex,follow/.test(head) ? { 'X-Robots-Tag': 'noindex,follow' } : {}),
         },
     });
 }
@@ -105,14 +105,6 @@ const dedupe = (arr) => {
     const seen = new Set();
     return arr.filter((p) => p && !seen.has(p.provider_id) && seen.add(p.provider_id));
 };
-// Indexability uses Australia, not the visitor's region. Rent/buy is recorded
-// but is not a keep-index reason (see migration 20261124120000).
-const auProviderBuckets = (providers) => providers?.results?.AU || {};
-const hasAuStreaming = (providers) => dedupe([
-    ...(auProviderBuckets(providers).flatrate || []),
-    ...(auProviderBuckets(providers).free || []),
-    ...(auProviderBuckets(providers).ads || []),
-]).length > 0;
 const provChip = (p) => `<span class="prov">${img(p.logo_path, 'w45') ? `<img src="${esc(img(p.logo_path, 'w45'))}" alt="" loading="lazy">` : ''}${esc(p.provider_name)}</span>`;
 export function renderTitlePage(data, type, id, slug, region, footerHtml, keepIndexed = false) {
     const isMovie = type === 'movie';
@@ -148,10 +140,8 @@ export function renderTitlePage(data, type, id, slug, region, footerHtml, keepIn
     const regionData = data['watch/providers']?.results?.[region] || {};
     const streaming = dedupe([...(regionData.flatrate || []), ...(regionData.free || []), ...(regionData.ads || [])]);
     const rentBuy = dedupe([...(regionData.rent || []), ...(regionData.buy || [])]);
-    // keepIndexed is set by the Edge Function (DB allowlist) or passed into the
-    // Cloudflare renderer. AU streaming is computed from this payload so a
-    // first-time title does not depend on the backfill table.
-    const indexable = hasAuStreaming(data['watch/providers']) || keepIndexed === true;
+    // keepIndexed is true only if the title is on the keep-list AND not adult.
+    const indexable = keepIndexed === true;
     let inCinemas = false;
     if (isMovie && data.status === 'Released' && date) {
         const days = (Date.now() - new Date(date).getTime()) / 86400000;
@@ -338,7 +328,7 @@ export function renderTitlePage(data, type, id, slug, region, footerHtml, keepIn
             } } : {}),
         url: canonicalUrl,
     });
-    const head = `${indexable ? '' : '<meta name="robots" content="noindex">\n'}<meta name="description" content="${esc(desc)}">
+    const head = `${indexable ? '' : '<meta name="robots" content="noindex,follow">\n'}<meta name="description" content="${esc(desc)}">
 <link rel="canonical" href="${esc(canonicalUrl)}">
 <meta property="og:type" content="${isMovie ? 'video.movie' : 'video.tv_show'}">
 <meta property="og:title" content="${esc(metaTitle)}">

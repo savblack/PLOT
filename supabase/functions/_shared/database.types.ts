@@ -2629,26 +2629,74 @@ export type Database = {
         }
         Relationships: []
       }
-      title_au_providers: {
+      title_keep_list: {
         Row: {
-          checked_at: string
-          has_au_rent_buy: boolean
-          has_au_streaming: boolean
+          added_at: string
+          is_adult: boolean
           media_type: string
+          reasons: string[]
+          removed_at: string | null
+          signals: Json
+          tier: string
+          tmdb_id: number
+          updated_at: string
+        }
+        Insert: {
+          added_at?: string
+          is_adult?: boolean
+          media_type: string
+          reasons?: string[]
+          removed_at?: string | null
+          signals?: Json
+          tier?: string
+          tmdb_id: number
+          updated_at?: string
+        }
+        Update: {
+          added_at?: string
+          is_adult?: boolean
+          media_type?: string
+          reasons?: string[]
+          removed_at?: string | null
+          signals?: Json
+          tier?: string
+          tmdb_id?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      title_keep_list_log: {
+        Row: {
+          action: string
+          at: string
+          id: number
+          media_type: string
+          reasons: string[] | null
+          run_id: string | null
+          source: string | null
+          tier: string | null
           tmdb_id: number
         }
         Insert: {
-          checked_at?: string
-          has_au_rent_buy?: boolean
-          has_au_streaming?: boolean
+          action: string
+          at?: string
+          id?: never
           media_type: string
+          reasons?: string[] | null
+          run_id?: string | null
+          source?: string | null
+          tier?: string | null
           tmdb_id: number
         }
         Update: {
-          checked_at?: string
-          has_au_rent_buy?: boolean
-          has_au_streaming?: boolean
+          action?: string
+          at?: string
+          id?: never
           media_type?: string
+          reasons?: string[] | null
+          run_id?: string | null
+          source?: string | null
+          tier?: string | null
           tmdb_id?: number
         }
         Relationships: []
@@ -3817,17 +3865,10 @@ export type Database = {
           tmdb_id: number
         }[]
       }
+      import_title_keep_signals: { Args: { p_rows: Json }; Returns: number }
       record_kofi_tip: { Args: { p_payload: Json }; Returns: Json }
-      record_title_au_providers: {
-        Args: {
-          p_has_au_rent_buy: boolean
-          p_has_au_streaming: boolean
-          p_media_type: string
-          p_tmdb_id: number
-        }
-        Returns: undefined
-      }
       record_title_page_index: { Args: { p_rows: Json }; Returns: number }
+      refresh_title_keep_list: { Args: { p_run_id?: string }; Returns: Json }
       refresh_premium_badges: { Args: never; Returns: number }
       release_marketing_linear_mirror: {
         Args: { p_owner: string }

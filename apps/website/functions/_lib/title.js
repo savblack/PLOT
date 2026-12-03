@@ -7,8 +7,8 @@ import { cacheable, keep, lookup, tagged } from './edgeCache.js';
 import { FOOTER_HTML } from './footer.generated.js';
 import { renderTitlePage } from './titleRenderer.generated.js';
 
-// Bumped 2026-11-30 so cached pages pick up noindex on thin title pages.
-export const TITLE_CACHE_VERSION = 7;
+// Bumped 2026-12-03 for keep-list indexability (replaces AU-streaming rule).
+export const TITLE_CACHE_VERSION = 8;
 
 export { cacheable };
 
@@ -20,11 +20,6 @@ const FALLBACK = '<!doctype html><meta charset="utf-8">'
 
 const ALLOWLIST_TTL_MS = 60 * 60 * 1000;
 let allowlistMemory = { keys: null, at: 0 };
-
-function hasAuStreaming(providers) {
-  const au = (providers && providers.results && providers.results.AU) || {};
-  return Boolean((au.flatrate && au.flatrate.length) || (au.free && au.free.length) || (au.ads && au.ads.length));
-}
 
 async function loadKeepIndexKeys() {
   if (allowlistMemory.keys && (Date.now() - allowlistMemory.at) < ALLOWLIST_TTL_MS) {
@@ -66,7 +61,10 @@ async function directTitlePage(type, slug, region) {
   // Only the direct response is an egress reduction.
   if (!upstream.ok || upstream.headers.get('x-plot-backend') !== 'tmdb') return null;
   const data = await upstream.json();
-  const keepIndexed = hasAuStreaming(data['watch/providers']) ? true : await titleKeepIndexed(type, id);
+  // Adult titles are noindexed even if on the keep-list. TMDB movies have
+  // `adult`; TV payloads may not, so treat absent as false.
+  const isAdult = data.adult === true;
+  const keepIndexed = isAdult ? false : await titleKeepIndexed(type, id);
   const response = renderTitlePage(data, type, id, slug, region || 'US', FOOTER_HTML, keepIndexed);
   response.headers.set('X-Plot-Backend', 'tmdb');
   return response;

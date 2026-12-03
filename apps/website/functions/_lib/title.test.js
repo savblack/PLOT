@@ -91,46 +91,67 @@ test('a TV page also omits TMDB review structured data', async () => {
 });
 
 
-function providers(au) {
-  return { 'watch/providers': { results: { AU: au, US: { flatrate: [{ provider_id: 1, provider_name: 'Example', logo_path: null }] } } } };
-}
+// ── Keep-list indexability ───────────────────────────────────────────────
+// AU streaming no longer drives indexability: only the keep-list allowlist
+// does. These tests replace the old AU-streaming suite.
 
-test('an AU streaming title stays indexable even without the allowlist', async () => {
-  const response = renderTitlePage({ ...videoFixture, ...providers({ flatrate: [{ provider_id: 8, provider_name: 'Netflix', logo_path: null }] }) }, 'movie', 1421903, 'werwulf-1421903', 'US', '', false);
+test('a non-member renders noindex,follow and X-Robots-Tag', async () => {
+  const response = renderTitlePage(videoFixture, 'movie', 1421903, 'werwulf-1421903', 'US', '', false);
+  const html = await response.text();
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('x-robots-tag'), 'noindex,follow');
+  assert.match(html, /<meta name="robots" content="noindex,follow">/);
+});
+
+test('a keep-list member renders indexable (no noindex)', async () => {
+  const response = renderTitlePage(videoFixture, 'movie', 1421903, 'werwulf-1421903', 'US', '', true);
   const html = await response.text();
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('x-robots-tag'), null);
-  assert.doesNotMatch(html, /<meta name="robots" content="noindex">/);
+  assert.doesNotMatch(html, /<meta name="robots" content="noindex/);
 });
 
-test('a title with only AU rent or buy is noindexed unless it is on the allowlist', async () => {
-  const data = { ...videoFixture, ...providers({ rent: [{ provider_id: 2, provider_name: 'Apple TV Store', logo_path: null }], buy: [{ provider_id: 3, provider_name: 'Amazon Video', logo_path: null }] }) };
-  const blocked = renderTitlePage(data, 'movie', 1421903, 'werwulf-1421903', 'US', '', false);
-  const blockedHtml = await blocked.text();
-  assert.equal(blocked.status, 200);
-  assert.equal(blocked.headers.get('x-robots-tag'), 'noindex');
-  assert.match(blockedHtml, /<meta name="robots" content="noindex">/);
-
-  const kept = renderTitlePage(data, 'movie', 1421903, 'werwulf-1421903', 'US', '', true);
-  const keptHtml = await kept.text();
-  assert.equal(kept.status, 200);
-  assert.equal(kept.headers.get('x-robots-tag'), null);
-  assert.doesNotMatch(keptHtml, /<meta name="robots" content="noindex">/);
-});
-
-test('a title with no AU providers is noindexed unless it is on the allowlist', async () => {
-  const data = { id: 1421903, title: 'Werwulf', release_date: '2027-01-01', overview: 'A story in the dark.' };
+test('AU streaming alone no longer makes a title indexable', async () => {
+  // Even with AU flatrate providers, keepIndexed=false means noindex.
+  const data = {
+    ...videoFixture,
+    'watch/providers': { results: {
+      AU: { flatrate: [{ provider_id: 8, provider_name: 'Netflix', logo_path: null }] },
+      US: { flatrate: [{ provider_id: 1, provider_name: 'Example', logo_path: null }] },
+    } },
+  };
   const response = renderTitlePage(data, 'movie', 1421903, 'werwulf-1421903', 'US', '', false);
   assert.equal(response.status, 200);
-  assert.equal(response.headers.get('x-robots-tag'), 'noindex');
-  assert.match(await response.text(), /<meta name="robots" content="noindex">/);
+  assert.equal(response.headers.get('x-robots-tag'), 'noindex,follow');
+  assert.match(await response.text(), /<meta name="robots" content="noindex,follow">/);
+});
+
+test('a title with no providers is noindexed unless on the keep-list', async () => {
+  const data = { id: 1421903, title: 'Werwulf', release_date: '2027-01-01', overview: 'A story in the dark.' };
+  const blocked = renderTitlePage(data, 'movie', 1421903, 'werwulf-1421903', 'US', '', false);
+  assert.equal(blocked.status, 200);
+  assert.equal(blocked.headers.get('x-robots-tag'), 'noindex,follow');
+  assert.match(await blocked.text(), /<meta name="robots" content="noindex,follow">/);
+
+  const kept = renderTitlePage(data, 'movie', 1421903, 'werwulf-1421903', 'US', '', true);
+  assert.equal(kept.status, 200);
+  assert.equal(kept.headers.get('x-robots-tag'), null);
+  assert.doesNotMatch(await kept.text(), /<meta name="robots" content="noindex/);
 });
 
 test('a first title visit renders from direct TMDB without Supabase', async () => {
   const realFetch = globalThis.fetch;
   const calls = [];
   globalThis.fetch = async (url, options) => {
-    calls.push({ url: new URL(url), options });
+    const parsed = new URL(url);
+    calls.push({ url: parsed, options });
+    // The allowlist endpoint returns an empty set (title not on keep-list).
+    if (parsed.searchParams.get('index-allowlist') === '1') {
+      return new Response(JSON.stringify({ keys: [] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
     return new Response(JSON.stringify(tmdbTitle), {
       status: 200,
       headers: { 'x-plot-backend': 'tmdb', 'content-type': 'application/json' },
@@ -142,10 +163,12 @@ test('a first title visit renders from direct TMDB without Supabase', async () =
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('x-plot-backend'), 'tmdb');
     assert.match(await response.text(), /Where to watch in Australia/);
-    assert.equal(calls.length, 1);
-    assert.equal(calls[0].url.host, 'tmdb-proxy.sav-black.workers.dev');
-    assert.equal(calls[0].url.searchParams.get('path'), `movie/${tmdbTitle.id}`);
-    assert.equal(calls[0].options.headers.Origin, 'https://theplot.tv');
+    // Two calls: one to the TMDB Worker, one to the keep-list allowlist.
+    assert.equal(calls.length, 2);
+    const tmdbCall = calls.find((c) => c.url.host === 'tmdb-proxy.sav-black.workers.dev');
+    assert.ok(tmdbCall, 'expected a TMDB Worker call');
+    assert.equal(tmdbCall.url.searchParams.get('path'), `movie/${tmdbTitle.id}`);
+    assert.equal(tmdbCall.options.headers.Origin, 'https://theplot.tv');
   } finally {
     globalThis.fetch = realFetch;
   }
