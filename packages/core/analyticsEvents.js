@@ -30,6 +30,13 @@ export const EVENTS = Object.freeze({
   // never raw text) and `credential` (which *kind* of credential the URL held,
   // never its value).
   AUTH_CALLBACK_FAILED: 'auth_callback_failed',
+  // Turnstile loaded and is ready to issue tokens. { load_ms } from script
+  // injection to widget ready. Web only (mobile has no captcha).
+  SIGNUP_CAPTCHA_LOADED: 'signup_captcha_loaded',
+  // Turnstile failed to load or errored. { reason: 'challenge_error' |
+  // 'expired' | 'load_error' }. Separate from signup_captcha_blocked, which
+  // tracks the per-attempt block; this tracks why the widget itself broke.
+  SIGNUP_CAPTCHA_FAILED: 'signup_captcha_failed',
   SIGNUP_CAPTCHA_BLOCKED: 'signup_captcha_blocked',
   SIGNUP_BYPASS_OFFERED: 'signup_bypass_offered',
   USER_SIGNED_UP: 'user_signed_up',
@@ -43,6 +50,21 @@ export const EVENTS = Object.freeze({
   ONBOARDING_STARTED: 'onboarding_started',
   ONBOARDING_STEP_COMPLETED: 'onboarding_step_completed',
   ONBOARDING_COMPLETED: 'onboarding_completed',
+  // The onboarding seed step's poster tile grid finished loading (or timed out).
+  // { step, tile_count, loaded_count, load_ms, outcome, timed_out }.
+  // outcome: 'ok' (all measured tiles loaded with pixels) | 'partial' (some
+  // loaded) | 'failed' (none loaded, or tile_count = 0) | 'timeout' (10 s
+  // hard limit). load_ms = time from step mount (before TMDB data arrives)
+  // until the last measured tile settles. loaded_count counts images that
+  // arrived with pixels; errored images are settled but not loaded. On web,
+  // only viewport-visible images are measured; on mobile, the first rendered
+  // batch. Fires once per mount.
+  ONBOARDING_TILES_LOADED: 'onboarding_tiles_loaded',
+  // The Skip button on onboarding was clicked. { step, response_ms, repeat }.
+  // response_ms = time from click until the handler returns (on mobile this
+  // includes the save await, so it reflects the full round-trip). repeat =
+  // true if the same step's Skip was clicked again within 3 s (rage-click).
+  ONBOARDING_SKIP_CLICKED: 'onboarding_skip_clicked',
   // RETIRED 2026-08-18, no longer emitted by either app. It fired once per
   // browser/install behind a `plot_activated` storage key, which answered a
   // question about the person with state scoped to one device: it re-fired on a
@@ -110,6 +132,12 @@ export const EVENTS = Object.freeze({
   // and a stray call site stays a loud reference (see ACTIVATED).
   PREMIUM_ACTIVATED: 'premium_activated',
   PREMIUM_GATE_HIT: 'premium_gate_hit',
+  // The gate was shown to the viewer, not only tapped. Fired once per mount/open
+  // of an upgrade sheet or locked state, so a Free viewer who sees the lock but
+  // never taps it still registers. { feature } uses the same slugs as
+  // premium_gate_hit; { surface: 'upgrade_sheet' | 'inline' | 'page' } says
+  // which kind of gate rendered.
+  PREMIUM_GATE_VIEWED: 'premium_gate_viewed',
   // The empty-library nudge (activationNudge.js). All carry { surface:
   // 'home' | 'history' | 'insights' }; import_clicked also carries { source } (an import
   // page platform id such as 'trakt'). Shown once per mount while the account
@@ -317,6 +345,15 @@ export const EVENTS = Object.freeze({
   // Settings / account actions
   FEEDBACK_SUBMITTED: 'feedback_submitted',
   ACCOUNT_DELETED: 'account_deleted',
+  // The delete-account request was sent (before the response). Pairs with
+  // account_deleted (success) and account_delete_failed (failure) so the
+  // reliability gate can count 10-of-10 completions.
+  ACCOUNT_DELETE_STARTED: 'account_delete_started',
+  // The delete-account request failed. { reason: 'network' | 'auth' |
+  // 'http_error', status? }. status is present for 'auth' (401/403) and
+  // 'http_error'. The raw error message is never sent. action_failed with
+  // action account_delete also fires on the same failure.
+  ACCOUNT_DELETE_FAILED: 'account_delete_failed',
   DATA_EXPORTED: 'data_exported',
   CALENDAR_FEED_GENERATED: 'calendar_feed_generated',
   // The title panel's foot bar (Thoughts? / Watched it?) was folded or opened
@@ -372,6 +409,11 @@ export const EVENTS = Object.freeze({
   // One name for both providers, distinguished by a `provider` prop: churn off
   // an integration is the same question whichever one it was.
   INTEGRATION_DISCONNECTED: 'integration_disconnected',
+  // Mobile only: a Keychain/Keystore read or write failed.
+  // { operation: 'read' | 'write', code } where code is a short sanitized
+  // slug (never the message text or the stored value). Wired into the
+  // SecureStore catch blocks in apps/mobile/lib/secureStorage.ts.
+  KEYCHAIN_ERROR: 'keychain_error',
 });
 
 // Ko-fi sends no cancellation signal, so a supporter's most recent tip is the

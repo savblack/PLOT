@@ -196,6 +196,14 @@ export function captureException(error: unknown, props?: AnalyticsProps) {
   withPostHog(ph => ph.captureException(error, props));
 }
 
+/**
+ * Track a Keychain/Keystore failure (reliability gate). `code` is a short
+ * sanitized slug — never the error message or the stored value.
+ */
+export function trackKeychainError(operation: 'read' | 'write' | 'delete', code: string) {
+  track(EVENTS.KEYCHAIN_ERROR, { operation, code });
+}
+
 /*
  * Activation is no longer computed here. See the matching note in
  * apps/web/src/lib/analytics.js: the old `plot_activated` guard answered a

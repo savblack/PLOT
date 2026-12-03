@@ -222,3 +222,28 @@ export function reportLoadFailure(resource, error) {
     });
   } catch { /* analytics is best-effort */ }
 }
+
+// ── Account delete lifecycle (reliability gate) ─────────────────────────────
+// Three events bracket the delete flow: account_delete_started (before the
+// request), account_deleted (the app fires on success), and
+// account_delete_failed (the request failed). The first and last fire from
+// deleteAccount.js through these helpers; the middle fires from the app's
+// settings screen as it always has.
+
+/**
+ * Report the start of an account-delete attempt.
+ */
+export function reportDeleteAccountStarted() {
+  try { getConfig().onDeleteAccountStarted?.(); } catch { /* analytics is best-effort */ }
+}
+
+/**
+ * Report a failed account-delete attempt. `reason` is a short slug, never
+ * the raw error message. `status` is the HTTP status when available.
+ *
+ * @param {'network' | 'http_error' | 'cors_or_fetch' | 'auth' | 'unknown'} reason
+ * @param {number} [status]
+ */
+export function reportDeleteAccountFailed(reason, status) {
+  try { getConfig().onDeleteAccountFailed?.({ reason, ...(status ? { status } : {}) }); } catch { /* analytics is best-effort */ }
+}

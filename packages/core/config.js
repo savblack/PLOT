@@ -127,6 +127,10 @@
  *   Analytics seam — fired when a library read (watchlist, history, custom
  *   lists, series progress, favourites) fails. Kept apart from onActionFailed
  *   so failed reads never skew a failed-write rate. See reportLoadFailure.
+ * @property {() => void} [onDeleteAccountStarted]
+ *   Analytics seam — fired before the delete-account request is sent.
+ * @property {(payload: { reason: string, status?: number }) => void} [onDeleteAccountFailed]
+ *   Analytics seam — fired when the delete-account request fails.
  */
 
 /** @type {PlotCoreConfig} */

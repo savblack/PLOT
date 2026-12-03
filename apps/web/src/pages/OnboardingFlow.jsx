@@ -32,6 +32,7 @@ import { readStorage, writeStorage } from '../utils/storage.js';
 import { clearPremiumTrialPrompt, requestPremiumTrialPrompt } from '@plot/core/premiumTrialPrompt.js';
 import { cacheOnboardingComplete } from '../utils/sessionCache.js';
 import { isPreviewDeployment } from '../utils/previewDeployment.js';
+import { runGuardedExit } from '../utils/onboardingExit.js';
 import {
   previousOnboardingComplete,
   readOnboardingUntilDecided,
@@ -100,6 +101,12 @@ export default function OnboardingFlow() {
   const [selectedServiceIds, setSelectedServiceIds] = useState([]);
 
   const firstName = useMemo(() => firstNameFromAuthUser(user), [user]);
+
+  // Once any exit path fires (Skip, Continue on the last step), ignore further
+  // clicks. Set synchronously at the top of the handler so a second tap in the
+  // same frame is a no-op. Navigation happens only after the profile write
+  // succeeds, so the 10 Nov gate loop cannot start.
+  const committedRef = useRef(false);
 
   /* ── Auth ── */
   useEffect(() => {
@@ -302,25 +309,48 @@ export default function OnboardingFlow() {
     return path;
   };
 
+  // ── Skip click tracking (reliability gate) ──
+  // response_ms = time from click until handler returns.
+  // repeat = true if the same Skip was clicked within 3 s on the same step (rage-click).
+  const skipClickRef = useRef({ step: '', time: 0 });
+  const trackSkip = async (handler) => {
+    const now = performance.now();
+    const prev = skipClickRef.current;
+    const repeat = prev.step === step && now - prev.time < 3000;
+    skipClickRef.current = { step, time: now };
+    await handler();
+    const response_ms = Math.round(performance.now() - now);
+    track(EVENTS.ONBOARDING_SKIP_CLICKED, { step: ONBOARDING_PROGRESS[step], response_ms, repeat });
+  };
+
   // Skip saves nothing: titles already picked on step 1 are forgotten, on
   // purpose (decided 2026-11-16). Mobile's Skip does the same.
-  const skipToHome = async () => {
-    completeStep(step, { skipped: true });
-    const ok = await save({ seeds: [], providers: [] });
-    if (!ok) return;
-    const path = await exitPath();
-    if (path) navigate(path, { replace: true });
+  //
+  // The profile write must land before we leave this page. Navigating first
+  // reopened the 10 Nov loop: Home's gate read a still-false flag and sent
+  // the account back here. Instant feedback is the Skip button disabling as
+  // soon as save() sets `saving`. A failed write stays here, shows the
+  // error, and releases the guard so they can retry.
+  const skipToHome = () => {
+    runGuardedExit({
+      guard: committedRef,
+      onStart: () => completeStep(step, { skipped: true }),
+      persist: () => save({ seeds: [], providers: [] }),
+      resolvePath: exitPath,
+      navigate: (path) => navigate(path, { replace: true }),
+    });
   };
 
   // The last step. The save runs with the services step still on screen (its
-  // buttons hold while it does), and Home opens as soon as it lands. There
-  // was a building screen between the two until 2026-11-16. A failed save
-  // stays here and shows why.
+  // buttons hold while it does), and Home opens as soon as it lands. A failed
+  // save resets the guard so the user can retry.
   const finish = async ({ skipped = false } = {}) => {
+    if (committedRef.current) return;
+    committedRef.current = true;
     completeStep('services', { skipped });
     const providers = skipped ? [] : services.filter(s => selectedServiceIds.includes(s.id));
     const ok = await save({ seeds: seedSelected, providers });
-    if (!ok) return;
+    if (!ok) { committedRef.current = false; return; }
     const path = await exitPath();
     if (path) navigate(path, { replace: true });
   };
@@ -353,7 +383,7 @@ export default function OnboardingFlow() {
       saveError={saveError}
       canGoBack={step === 'import' || (step === 'services' && !pendingSave)}
       onBack={goBack}
-      onSkip={step === 'services' ? () => finish({ skipped: true }) : skipToHome}
+      onSkip={() => trackSkip(step === 'services' ? () => finish({ skipped: true }) : skipToHome)}
       seed={{
         query: seedQuery,
         onQuery: setSeedQuery,

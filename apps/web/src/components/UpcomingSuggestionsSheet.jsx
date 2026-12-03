@@ -47,7 +47,7 @@ function SuggestionRow({ item, saved, pending, failed, onAdd }) {
         onClick={() => onAdd(item)}
       >
         {saved ? <Icon name="check" size={13} strokeWidth={2.4} /> : <Icon name="bookmark" size={13} />}
-        {pending ? COMMON.saving : saved ? COPY.added : COMMON.add}
+        <span translate="no">{pending ? COMMON.saving : saved ? COPY.added : COMMON.add}</span>
       </button>
     </li>
   );

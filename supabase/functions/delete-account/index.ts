@@ -16,7 +16,7 @@ import { reportError } from '../_shared/posthogLog.ts'
 // browser hides the error message from the app.
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-supabase-api-version',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 }
 const JSON_HEADERS = { ...CORS_HEADERS, 'Content-Type': 'application/json' }
@@ -53,14 +53,14 @@ async function removeImportUploads(client: { storage: { from: (bucket: string) =
   return removeError ? (removeError.message || 'Failed to delete import files.') : null
 }
 
-Deno.serve(async (req) => {
+async function handleRequest(req: Request): Promise<Response> {
   // Browsers send the preflight without a bearer token. It deletes nothing:
   // the POST below still needs a verified user and the typed phrase.
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS_HEADERS })
   if (req.method !== 'POST') return jsonError('Method not allowed', 405)
 
   const authHeader = req.headers.get('Authorization')
-  if (!authHeader) return new Response('Unauthorized', { status: 401, headers: CORS_HEADERS })
+  if (!authHeader) return jsonError('Unauthorized', 401)
 
   // Client with user context (RLS enforced)
   const supabaseClient = createClient(
@@ -70,7 +70,26 @@ Deno.serve(async (req) => {
   )
 
   const { data: { user }, error: authError } = await supabaseClient.auth.getUser()
-  if (authError || !user) return new Response('Unauthorized', { status: 401, headers: CORS_HEADERS })
+  if (authError || !user) {
+    // The token is valid JWT but the user no longer exists in auth. This
+    // happens on a retry after the first attempt already deleted the account
+    // (the auth row is gone but the client still holds the old token). Treat
+    // it as success so the caller can finish signing out instead of showing a
+    // scary "Unauthorized" error on what is effectively a completed deletion.
+    // GoTrue answers a token for a deleted user with code `user_not_found`
+    // ("User from sub claim in JWT does not exist", status 403 or 404).
+    const authMessage = authError?.message?.toLowerCase() ?? ''
+    const isUserGone = (authError as { code?: string } | null)?.code === 'user_not_found'
+      || authMessage.includes('user not found')
+      || authMessage.includes('does not exist')
+      || authError?.status === 404
+    if (isUserGone) {
+      return new Response(JSON.stringify({ success: true, already_deleted: true }), {
+        headers: JSON_HEADERS,
+      })
+    }
+    return jsonError('Unauthorized', 401)
+  }
 
   // A guessed/typed phrase alone doesn't verify identity — a valid bearer
   // token already does that. This guards against a misclick or a UI bug
@@ -159,4 +178,15 @@ Deno.serve(async (req) => {
   return new Response(JSON.stringify({ success: true }), {
     headers: JSON_HEADERS,
   })
+}
+
+Deno.serve(async (req) => {
+  try {
+    return await handleRequest(req)
+  } catch (error) {
+    // Catch-all so an uncaught throw still returns CORS headers and a JSON
+    // body instead of a bare 500 that the browser hides as "Failed to fetch".
+    reportError('delete-account', 'delete-account: unhandled error:', error instanceof Error ? error.message : error)
+    return jsonError('An unexpected error occurred. Please try again.', 500)
+  }
 })

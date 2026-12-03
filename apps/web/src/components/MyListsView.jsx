@@ -463,7 +463,7 @@ export default function MyListsView({ newCounts: seedNewCounts = null } = {}) {
           {SHOW_SHARED_LISTS && <SharedJumpCard collections={sharedCollections} onOpen={jumpTo} onNew={SHOW_WATCH_TOGETHER ? requestShared : undefined} />}
         </aside>
 
-        <div className="cal-stream mylists-stream">
+        <div className="cal-stream mylists-stream" translate="no">
           {nudge.show && !startedLists ? (
             <ActivationNudge surface="my_lists" sources={nudge.sources} />
           ) : (
