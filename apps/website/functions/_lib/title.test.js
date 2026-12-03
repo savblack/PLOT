@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { titlePage, _resetAllowlistForTest } from './title.js';
+import { titlePage, isCrawler, _resetAllowlistForTest } from './title.js';
 import { renderTitlePage } from './titleRenderer.generated.js';
 
 // TMDB returned this ID and title through Plot's Worker on 2026-10-13.
@@ -139,6 +139,27 @@ test('a title with no providers is noindexed unless on the keep-list', async () 
   assert.doesNotMatch(await kept.text(), /<meta name="robots" content="noindex/);
 });
 
+test('US metadata and region control identify the canonical availability', async () => {
+  const html = await renderTitlePage(videoFixture, 'movie', 1421903, 'werwulf-1421903', 'US', '', true).text();
+  assert.match(html, /<title>Werwulf \(2027\): where to watch in the US · Plot<\/title>/);
+  assert.match(html, /<meta name="description" content="[^"]*in the US/);
+  assert.match(html, /<meta property="og:title" content="Werwulf \(2027\): where to watch in the US · Plot">/);
+  assert.match(html, /<meta property="og:description" content="[^"]*in the US/);
+  assert.match(html, /<meta name="twitter:title" content="Werwulf \(2027\): where to watch in the US · Plot">/);
+  assert.match(html, /<meta name="twitter:description" content="[^"]*in the US/);
+  assert.match(html, /Showing US availability/);
+  assert.match(html, /<form class="region-menu" method="get"[^>]*>/);
+  assert.match(html, /name="r" value="AU"/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/theplot.tv\/movie\/werwulf-1421903">/);
+});
+
+test('chosen AU region renders AU content with the US canonical URL', async () => {
+  const html = await renderTitlePage(videoFixture, 'movie', 1421903, 'werwulf-1421903', 'AU', '', true).text();
+  assert.match(html, /Where to watch in Australia/);
+  assert.match(html, /Showing Australia availability/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/theplot.tv\/movie\/werwulf-1421903">/);
+});
+
 test('a first title visit renders from direct TMDB without Supabase', async () => {
   const realFetch = globalThis.fetch;
   const calls = [];
@@ -213,7 +234,7 @@ test('sampled titles keep the Supabase sitemap index path', async () => {
 
 // Captures the region this proxy asks the Edge Function for. The function reads
 // ?r= and defaults to US, so whatever lands here is what the reader sees.
-const upstreamRegion = async (href, cf) => {
+const upstreamRegion = async (href, cf, headers = {}) => {
   const real = globalThis.fetch;
   let asked = null;
   globalThis.fetch = (url) => {
@@ -221,15 +242,15 @@ const upstreamRegion = async (href, cf) => {
     return Promise.resolve(new Response('<!doctype html>', { status: 200 }));
   };
   try {
-    await titlePage(Object.assign(new Request(href), { cf }), 'movie', 'cacheable-title');
+    await titlePage(Object.assign(new Request(href, { headers }), { cf }), 'movie', 'cacheable-title');
   } finally {
     globalThis.fetch = real;
   }
   return asked;
 };
 
-test('geo decides when the reader asks for nothing', async () => {
-  assert.equal(await upstreamRegion('https://theplot.tv/movie/cacheable-title', { country: 'AU' }), 'AU');
+test('AU geo without a chosen region defaults to US', async () => {
+  assert.equal(await upstreamRegion('https://theplot.tv/movie/cacheable-title', { country: 'AU' }), 'US');
 });
 
 // This is the bug the region control could not be built around: the proxy used
@@ -243,17 +264,24 @@ test('a requested region is normalised to upper case', async () => {
   assert.equal(await upstreamRegion('https://theplot.tv/movie/cacheable-title?r=gb', { country: 'AU' }), 'GB');
 });
 
-test('junk in ?r= falls back to geo rather than through to TMDB', async () => {
-  assert.equal(await upstreamRegion('https://theplot.tv/movie/cacheable-title?r=zzzz', { country: 'AU' }), 'AU');
-  assert.equal(await upstreamRegion('https://theplot.tv/movie/cacheable-title?r=1', { country: 'AU' }), 'AU');
+test('junk in ?r= falls back to US rather than through to TMDB', async () => {
+  assert.equal(await upstreamRegion('https://theplot.tv/movie/cacheable-title?r=zzzz', { country: 'AU' }), 'US');
+  assert.equal(await upstreamRegion('https://theplot.tv/movie/cacheable-title?r=1', { country: 'AU' }), 'US');
 });
 
-test('no region at all is left for the function to default', async () => {
-  assert.equal(await upstreamRegion('https://theplot.tv/movie/cacheable-title', {}), null);
+test('no region or geo explicitly passes US to the function', async () => {
+  assert.equal(await upstreamRegion('https://theplot.tv/movie/cacheable-title', {}), 'US');
 });
 
 test('a requested region still works when geo is missing', async () => {
   assert.equal(await upstreamRegion('https://theplot.tv/movie/cacheable-title?r=NZ', {}), 'NZ');
+});
+
+test('known crawlers ignore geo and explicit region', async () => {
+  for (const ua of ['Googlebot', 'Google-InspectionTool', 'bingbot']) {
+    assert.equal(isCrawler(new Request('https://theplot.tv/', { headers: { 'user-agent': ua } })), true);
+    assert.equal(await upstreamRegion('https://theplot.tv/movie/cacheable-title?r=AU', { country: 'AU' }, { 'user-agent': ua }), 'US');
+  }
 });
 
 // ── Caching ────────────────────────────────────────────────────────────────
@@ -285,8 +313,8 @@ async function withCache(run, upstream = () => new Response('<!doctype html>page
   globalThis.caches = { default: cache };
   globalThis.fetch = (url) => { calls.push(new URL(url)); return Promise.resolve(upstream(calls.length)); };
   const pending = [];
-  const get = (href, cf = { country: 'AU' }, slug = 'cacheable-title', type = 'movie', method = 'GET') =>
-    titlePage(Object.assign(new Request(href, { method }), { cf }), type, slug, (p) => pending.push(p));
+  const get = (href, cf = { country: 'AU' }, slug = 'cacheable-title', type = 'movie', method = 'GET', headers = {}) =>
+    titlePage(Object.assign(new Request(href, { method, headers }), { cf }), type, slug, (p) => pending.push(p));
   try {
     await run({ get, cache, calls, settle: () => Promise.all(pending) });
   } finally {
@@ -322,25 +350,38 @@ test('a second request for the same title and region is served without calling t
 
 // The reason the key carries the region: the page is region-specific, and the
 // URL is the same for everyone.
-test('a different region never shares an entry', async () => {
+test('explicit AU and default US never share a cache entry', async () => {
   await withCache(async ({ get, calls, settle }) => {
     await get('https://theplot.tv/movie/cacheable-title', { country: 'AU' });
     await settle();
-    const us = await get('https://theplot.tv/movie/cacheable-title', { country: 'US' });
-    assert.equal(us.headers.get('x-plot-cache'), 'miss');
+    const au = await get('https://theplot.tv/movie/cacheable-title?r=AU', { country: 'AU' });
+    assert.equal(au.headers.get('x-plot-cache'), 'miss');
     assert.equal(calls.length, 2);
-    assert.equal(calls[1].searchParams.get('r'), 'US');
+    assert.equal(calls[0].searchParams.get('r'), 'US');
+    assert.equal(calls[1].searchParams.get('r'), 'AU');
     await settle();
-    // And each one is then served from its own entry.
     assert.equal((await get('https://theplot.tv/movie/cacheable-title', { country: 'AU' })).headers.get('x-plot-cache'), 'hit');
-    assert.equal((await get('https://theplot.tv/movie/cacheable-title', { country: 'US' })).headers.get('x-plot-cache'), 'hit');
+    assert.equal((await get('https://theplot.tv/movie/cacheable-title?r=AU', { country: 'AU' })).headers.get('x-plot-cache'), 'hit');
     assert.equal(calls.length, 2);
   });
 });
 
-test('an explicit ?r= shares the entry of the same region reached by geo', async () => {
+test('crawler requesting AU shares only the default US cache entry', async () => {
   await withCache(async ({ get, calls, settle }) => {
-    await get('https://theplot.tv/movie/cacheable-title', { country: 'GB' });
+    await get('https://theplot.tv/movie/cacheable-title?r=AU', { country: 'AU' });
+    await settle();
+    const crawler = await get('https://theplot.tv/movie/cacheable-title?r=AU', { country: 'AU' }, 'cacheable-title', 'movie', 'GET', { 'user-agent': 'Googlebot' });
+    assert.equal(crawler.headers.get('x-plot-cache'), 'miss');
+    assert.equal(calls[1].searchParams.get('r'), 'US');
+    await settle();
+    assert.equal((await get('https://theplot.tv/movie/cacheable-title', { country: 'AU' })).headers.get('x-plot-cache'), 'hit');
+    assert.equal(calls.length, 2);
+  });
+});
+
+test('an explicit ?r= shares the entry of the same requested region', async () => {
+  await withCache(async ({ get, calls, settle }) => {
+    await get('https://theplot.tv/movie/cacheable-title?r=GB', { country: 'GB' });
     await settle();
     const asked = await get('https://theplot.tv/movie/cacheable-title?r=gb', { country: 'AU' });
     assert.equal(asked.headers.get('x-plot-cache'), 'hit');
