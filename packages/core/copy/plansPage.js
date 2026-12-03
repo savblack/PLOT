@@ -242,6 +242,13 @@ export const PLANS_PAGE = {
         { label: 'More like this', free: true, premium: true },
         { label: 'Decide', free: false, premium: true },
       ] },
+      // Shared lists stay (Emma, 2 Dec 2026), on SHOW_SHARED_LISTS. PlansPage
+      // drops this group when that flag is off.
+      { title: 'Watching with others', rows: [
+        { label: 'Follow friends and share profiles', free: true, premium: true },
+        { label: 'Join shared lists and watch sessions', free: true, premium: true, tag: 'Free with a Premium host' },
+        { label: 'Create collaborative lists', free: false, premium: true },
+      ] },
       { title: 'Keeping track', rows: [
         { label: 'Movies, shows and episode progress', free: true, premium: true },
         { label: 'Watchlist, ratings, reviews and private notes', free: true, premium: true },

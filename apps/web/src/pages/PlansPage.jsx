@@ -107,24 +107,15 @@ export default function PlansPage() {
   const isPremium = authState === 'signed-in' && premium.isPremium;
   // Manage subscription follows the billing relationship, as Settings does, not the entitlement.
   const canManage = authState === 'signed-in' && premium.canManage;
-  // Hide WT-specific rows (Watch Together is deleted) and the "Watching with
-  // others" group when shared lists are also off. The "Find something you both
-  // want to watch" row is WT-only and always hidden. "Join shared lists and
-  // watch sessions" stays when shared lists are on.
-  // Reference titles/labels from the catalog, not literals (copy:check).
+  // The "Watching with others" group (shared lists) shows while shared lists
+  // are on and drops when SHOW_SHARED_LISTS is off. Watch Together's own rows
+  // are gone from the catalog.
+  // Reference titles from the catalog, not literals (copy:check).
   const hideShared = !SHOW_SHARED_LISTS;
-  const wtGroupTitle = CMP.groups[1].title;
-  const wtRowLabel = CMP.groups[0].rows[3].label;
-  const wtSessionLabel = CMP.groups[1].rows[1].label;
+  const sharedGroupTitle = CMP.groups[1].title;
   const groups = CMP.groups
-    .filter(group => !hideShared || group.title !== wtGroupTitle)
-    .map(group => ({ ...group, rows: group.rows.filter(row => {
-      if (premiumOnly && row.free === row.premium) return false;
-      if (row.label === wtRowLabel) return false;
-      // "Join shared lists and watch sessions" — hide when shared lists are off.
-      if (hideShared && row.label === wtSessionLabel) return false;
-      return true;
-    }) }))
+    .filter(group => !hideShared || group.title !== sharedGroupTitle)
+    .map(group => ({ ...group, rows: group.rows.filter(row => !(premiumOnly && row.free === row.premium)) }))
     .filter(group => group.rows.length);
 
   return (
