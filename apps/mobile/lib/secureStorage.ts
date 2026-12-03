@@ -8,7 +8,7 @@
 import 'react-native-get-random-values';
 import * as SecureStore from 'expo-secure-store';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { captureException } from './analytics';
+import { captureException, trackKeychainError } from './analytics';
 import {
   KEY_BYTES,
   NONCE_BYTES,
@@ -66,6 +66,17 @@ function warn(what: string, error?: unknown) {
   console.warn(`[secureStorage] ${what}`, error instanceof Error ? error.message : '');
 }
 
+// Sanitize a Keychain error into a short slug (never the message or stored value).
+function keychainCode(error: unknown): string {
+  if (error instanceof Error) {
+    const name = error.name || '';
+    // iOS Keychain errors carry codes like errSecItemNotFound / errSecMissingEntitlement.
+    if (/errSec\w+/.test(error.message)) return error.message.match(/errSec\w+/)?.[0] ?? 'unknown';
+    if (name && name !== 'Error') return name.slice(0, 40);
+  }
+  return 'unknown';
+}
+
 async function decrypt(key: string, value: string): Promise<string | null> {
   let encryptionKeyHex: string | null;
   try {
@@ -77,6 +88,7 @@ async function decrypt(key: string, value: string): Promise<string | null> {
     // All retries exhausted or the error is not retryable.
     warn('could not read the encryption key', error);
     reporter.report(error, 'get');
+    trackKeychainError('read', keychainCode(error));
     // Return the in-memory cached session so the user stays signed in for
     // this app lifetime. Do NOT delete the ciphertext from AsyncStorage: a
     // later launch (once the Keychain is available again) can still recover.
@@ -118,6 +130,7 @@ async function decrypt(key: string, value: string): Promise<string | null> {
   } catch (error) {
     warn('could not decrypt the stored session', error);
     reporter.report(error, 'decrypt');
+    trackKeychainError('read', keychainCode(error));
     return null;
   }
 }
@@ -158,6 +171,7 @@ export const secureSessionStorage = {
       sessionCache.set(key, value);
     } catch (error) {
       reporter.report(error, 'set');
+      trackKeychainError('write', keychainCode(error));
       // The in-memory cache keeps the session alive for this app lifetime even
       // when persisting failed. On next launch the user may need to sign in,
       // but during this session they stay signed in.

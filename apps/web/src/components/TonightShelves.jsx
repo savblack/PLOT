@@ -5,7 +5,7 @@
 // Mockups: https://claude.ai/artifact/VMDXnp5BmJJd9ekX2FS7QH (round 3)
 // Mobile parity: apps/mobile/app/(app)/tonight.tsx.
 import { DEFAULT_REGION } from '@plot/core/regions.js';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTonightShelves } from '@plot/core/tonightShelves.js';
 import { useApp } from '../hooks/useApp.js';
 import { TONIGHT_PICKER as T } from '../copy/tonightPicker.js';
@@ -48,6 +48,14 @@ export default function TonightShelves({ picker, premium, useShelves = useTonigh
   const ordered = [...shelves.filter(s => !s.locked), ...shelves.filter(s => s.locked)];
   const [more, setMore] = useState(false);
   const shown = more ? ordered : ordered.slice(0, 1);
+  const hasLocked = shelves.some(s => s.locked);
+  const viewedRef = useRef(false);
+  useEffect(() => {
+    if (hasLocked && !viewedRef.current) {
+      viewedRef.current = true;
+      track(EVENTS.PREMIUM_GATE_VIEWED, { feature: 'tonight_picker', surface: 'inline' });
+    }
+  }, [hasLocked]);
   // Free, nothing of theirs fits, and today's pick is unused: offer the pick
   // before the Premium shelf.
   const freePickFirst = !premium && !loading && !error && !filled.length && picker.freePickLeft;

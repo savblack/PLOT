@@ -17,6 +17,7 @@ import { Palette, fontFamily, fontSize, logoUrl, spacing, radii } from '../../li
 import { useImportJobs, importPillFor } from '@plot/core/importJobs.js';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAppData } from '../../contexts/AppDataContext';
+import { track, EVENTS } from '../../lib/analytics';
 import { useOnboardingFlow, type PickedService } from '../../contexts/OnboardingFlowContext';
 import OnboardingScaffold from '../../components/OnboardingScaffold';
 import BottomSheet from '../../components/BottomSheet';
@@ -69,11 +70,21 @@ export default function Services() {
   // The last step, as web's `finish`: the save runs with this screen still up
   // (the scaffold holds its buttons while `saving`), and Home opens as soon as
   // it lands. A failed save resets the guard so the user can retry.
+  const skipClickRef = useRef({ time: 0 });
   const finish = async (skipped: boolean) => {
-    if (committedRef.current) return;
+    const now = Date.now();
+    const repeat = skipped && now - skipClickRef.current.time < 3000;
+    if (skipped) skipClickRef.current = { time: now };
+    // Every Skip tap is tracked, including ones the guard ignores, so
+    // rage-clicks still show up in the gate.
+    const trackSkip = () => {
+      if (skipped) track(EVENTS.ONBOARDING_SKIP_CLICKED, { step: ONBOARDING_PROGRESS.services, response_ms: Date.now() - now, repeat });
+    };
+    if (committedRef.current) { trackSkip(); return; }
     committedRef.current = true;
     flow.completeStep('services', { skipped });
     const ok = await flow.save({ skipServices: skipped });
+    trackSkip();
     if (!ok) { committedRef.current = false; return; }
     router.replace('/(app)');
   };

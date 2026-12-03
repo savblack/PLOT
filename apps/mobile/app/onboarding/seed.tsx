@@ -22,11 +22,13 @@ import { ONBOARDING_FLOW } from '@plot/core/copy/onboardingFlow.js';
 import { tmdb } from '../../lib/tmdb';
 import { posterUrl, Palette, fontFamily, fontSize, spacing, radii } from '../../lib/tokens';
 import { useTheme } from '../../contexts/ThemeContext';
+import { track, EVENTS } from '../../lib/analytics';
 import { TextLink } from '../../components/Button';
 import { useOnboardingFlow } from '../../contexts/OnboardingFlowContext';
 import { useAppData } from '../../contexts/AppDataContext';
 import { ONBOARDING_PROGRESS, findImportSource } from '@plot/core/onboardingSetup.js';
 import { loadSeedTrending, searchSeedTitles } from '@plot/core/onboardingSeed.js';
+import { TILE_LOAD_TIMEOUT_MS, tileLoadPayload } from '@plot/core/onboardingTileTimer.js';
 import { IMPORT_ENTRY_POINTS } from '@plot/core/importPipeline.js';
 import { importSourceName } from '@plot/core/importJobs.js';
 import { useImportStart } from '../../hooks/useImportStart';
@@ -152,15 +154,79 @@ export default function Seed() {
   // matching web and the 10 Nov gate-loop fix.
   const committedRef = useRef(false);
 
+  // ── Tile load timing for reliability gate ──
+  // Clock starts at mount (before TMDB arrives). Measures the first batch of
+  // images rendered by FlatList via onLoad/onError. 10 s hard timeout.
+  const tileTimer = useRef({ fired: false, startMs: 0, measured: 0, settled: 0, loaded: 0 });
+  useEffect(() => {
+    tileTimer.current.startMs = Date.now();
+    const timeout = setTimeout(() => {
+      const t = tileTimer.current;
+      if (!t.fired) {
+        t.fired = true;
+        track(EVENTS.ONBOARDING_TILES_LOADED, tileLoadPayload({
+          step: 'seed', tileCount: t.measured, loadedCount: t.loaded,
+          startMs: t.startMs, endMs: Date.now(), timedOut: true,
+        }));
+      }
+    }, TILE_LOAD_TIMEOUT_MS);
+    return () => clearTimeout(timeout);
+  }, []);
+  // Snapshot the measured count when real trending items first arrive.
+  useEffect(() => {
+    const t = tileTimer.current;
+    if (t.fired || t.measured > 0 || loadingTrending || hasQuery) return;
+    if (trending && trending.length > 0) {
+      // FlatList only renders initially visible items; cap at 2 rows (the
+      // skeleton placeholder count) as a viewport approximation.
+      t.measured = Math.min(trending.length, COLUMNS * 2);
+    }
+  }, [trending, loadingTrending, hasQuery]);
+  const onTileLoad = useCallback(() => {
+    const t = tileTimer.current;
+    if (t.fired || t.settled >= t.measured) return;
+    t.settled++;
+    t.loaded++;
+    if (t.measured > 0 && t.settled >= t.measured) {
+      t.fired = true;
+      track(EVENTS.ONBOARDING_TILES_LOADED, tileLoadPayload({
+        step: 'seed', tileCount: t.measured, loadedCount: t.loaded,
+        startMs: t.startMs, endMs: Date.now(), timedOut: false,
+      }));
+    }
+  }, []);
+  const onTileError = useCallback(() => {
+    const t = tileTimer.current;
+    if (t.fired || t.settled >= t.measured) return;
+    t.settled++;
+    if (t.measured > 0 && t.settled >= t.measured) {
+      t.fired = true;
+      track(EVENTS.ONBOARDING_TILES_LOADED, tileLoadPayload({
+        step: 'seed', tileCount: t.measured, loadedCount: t.loaded,
+        startMs: t.startMs, endMs: Date.now(), timedOut: false,
+      }));
+    }
+  }, []);
+
   // Skip saves nothing and goes straight to Home: titles already picked are
   // forgotten, on purpose (decided 2026-11-16). It is offered whatever is
   // picked and from the import sources too, exactly as web's top-bar Skip
   // (skipToHome in apps/web/src/pages/OnboardingFlow.jsx).
+  const skipClickRef = useRef({ step: '', time: 0 });
   const skip = async () => {
-    if (committedRef.current) return;
+    const now = Date.now();
+    const stepName = showSources ? 'import' : 'seed';
+    const prev = skipClickRef.current;
+    const repeat = prev.step === stepName && now - prev.time < 3000;
+    skipClickRef.current = { step: stepName, time: now };
+    // Every tap is tracked, including ones the guard ignores, so rage-clicks
+    // still show up in the gate.
+    const trackSkip = () => track(EVENTS.ONBOARDING_SKIP_CLICKED, { step: ONBOARDING_PROGRESS[stepName as keyof typeof ONBOARDING_PROGRESS], response_ms: Date.now() - now, repeat });
+    if (committedRef.current) { trackSkip(); return; }
     committedRef.current = true;
-    flow.completeStep(showSources ? 'import' : 'seed', { skipped: true });
+    flow.completeStep(stepName as never, { skipped: true });
     const ok = await flow.save({ skipSeeds: true, skipServices: true });
+    trackSkip();
     if (!ok) { committedRef.current = false; return; }
     router.replace('/(app)');
   };
@@ -278,7 +344,7 @@ export default function Seed() {
                 >
                   <View style={[styles.card, active && styles.cardActive]}>
                     {img
-                      ? <Image source={{ uri: img }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+                      ? <Image source={{ uri: img }} style={StyleSheet.absoluteFill} resizeMode="cover" onLoad={onTileLoad} onError={onTileError} />
                       : <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.surfaceSunken }]} />
                     }
                     {active && <View style={styles.cardTint} />}

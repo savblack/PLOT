@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { EVENTS, track } from '../lib/analytics.js';
 import { AUTH_PAGE } from '../copy/authPage.js';
 import { CAPTCHA_SCRIPT_LOAD_TIMEOUT_MS, CAPTCHA_SCRIPT_LOAD_RETRIES } from '@plot/core/captchaGate.js';
 
@@ -132,6 +133,9 @@ export default function Turnstile({
   const runExecuteRef = useRef(() => {});
   const onStartRef = useRef(onStart);
   useEffect(() => { onStartRef.current = onStart; }, [onStart]);
+  // Reliability gate: track captcha load time and failures. Fires once per mount.
+  const captchaLoadStartRef = useRef(0);
+  const captchaLoadedRef = useRef(false);
   // The check waits for the person to do something on the page. Run on load,
   // Cloudflare's "Verify you are human" box could appear before anyone had
   // touched the form. Any trusted tap, click, key or focus counts, not just the
@@ -189,6 +193,7 @@ export default function Turnstile({
     };
     // Allow a fresh script load attempt on manual retry.
     if (retryNonce > 0) scriptPromise = null;
+    if (!captchaLoadStartRef.current) captchaLoadStartRef.current = performance.now();
     loadScript()
       .then(() => {
         if (cancelled || !containerRef.current || !window.turnstile) return;
@@ -209,12 +214,31 @@ export default function Turnstile({
           callback: (token) => {
             onTokenRef.current?.(token);
             if (cancelled) return;
+            if (!captchaLoadedRef.current) {
+              captchaLoadedRef.current = true;
+              track(EVENTS.SIGNUP_CAPTCHA_LOADED, { load_ms: Math.round(performance.now() - captchaLoadStartRef.current) });
+            }
             setFailCount((n) => { if (n >= PERSISTENT_FAILURE_THRESHOLD) onPersistentlyBlockedRef.current?.(false); return 0; });
           },
-          'expired-callback': () => onTokenRef.current?.(null),
-          'error-callback': () => { onTokenRef.current?.(null); reportFailure('widget_error'); },
-          'timeout-callback': () => { onTokenRef.current?.(null); reportFailure('widget_timeout'); },
-          'unsupported-callback': () => { onTokenRef.current?.(null); reportFailure('unsupported'); },
+          'expired-callback': () => {
+            onTokenRef.current?.(null);
+            track(EVENTS.SIGNUP_CAPTCHA_FAILED, { reason: 'expired' });
+          },
+          'error-callback': () => {
+            onTokenRef.current?.(null);
+            track(EVENTS.SIGNUP_CAPTCHA_FAILED, { reason: 'challenge_error' });
+            reportFailure('widget_error');
+          },
+          'timeout-callback': () => {
+            onTokenRef.current?.(null);
+            track(EVENTS.SIGNUP_CAPTCHA_FAILED, { reason: 'timeout' });
+            reportFailure('widget_timeout');
+          },
+          'unsupported-callback': () => {
+            onTokenRef.current?.(null);
+            track(EVENTS.SIGNUP_CAPTCHA_FAILED, { reason: 'unsupported' });
+            reportFailure('unsupported');
+          },
           // The invisible check escalated to the checkbox. The token now
           // waits on a tap, so the page must keep waiting for it.
           'before-interactive-callback': () => onInteractiveRef.current?.(),
@@ -223,6 +247,7 @@ export default function Turnstile({
       })
       .catch(() => {
         onTokenRef.current?.(null);
+        track(EVENTS.SIGNUP_CAPTCHA_FAILED, { reason: 'load_error' });
         reportFailure('script_load');
         onScriptLoadFailedRef.current?.();
       });

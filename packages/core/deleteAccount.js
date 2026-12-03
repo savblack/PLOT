@@ -9,7 +9,7 @@
  * Callers inject `supabase`, `fetchImpl` and `deleteAccountUrl` so this stays
  * platform-agnostic and testable without a live client.
  */
-import { reportActionFailure, FAILED_ACTIONS } from './actionFailures.js';
+import { reportActionFailure, reportDeleteAccountStarted, reportDeleteAccountFailed, FAILED_ACTIONS } from './actionFailures.js';
 
 export const DELETE_ACCOUNT_NETWORK_ERROR = 'Could not reach Plot. Check your connection and try again.';
 export const DELETE_ACCOUNT_TIMEOUT_ERROR = 'The request is taking too long. Check your connection and try again.';
@@ -111,6 +111,8 @@ export async function deleteAccountAndSignOut({
     }
   }
 
+  reportDeleteAccountStarted();
+
   // A network failure or abort rejects with a TypeError / AbortError.
   let response;
   try {
@@ -118,9 +120,11 @@ export async function deleteAccountAndSignOut({
   } catch (err) {
     if (err?.name === 'AbortError') {
       reportActionFailure(FAILED_ACTIONS.ACCOUNT_DELETE, err, { kind: 'timeout' });
+      reportDeleteAccountFailed('timeout');
       return { ok: false, error: DELETE_ACCOUNT_TIMEOUT_ERROR };
     }
     reportActionFailure(FAILED_ACTIONS.ACCOUNT_DELETE, err, { kind: 'network' });
+    reportDeleteAccountFailed('network');
     return { ok: false, error: DELETE_ACCOUNT_NETWORK_ERROR };
   }
 
@@ -135,9 +139,11 @@ export async function deleteAccountAndSignOut({
       } catch (err) {
         if (err?.name === 'AbortError') {
           reportActionFailure(FAILED_ACTIONS.ACCOUNT_DELETE, err, { kind: 'timeout' });
+          reportDeleteAccountFailed('timeout');
           return { ok: false, error: DELETE_ACCOUNT_TIMEOUT_ERROR };
         }
         reportActionFailure(FAILED_ACTIONS.ACCOUNT_DELETE, err, { kind: 'network' });
+        reportDeleteAccountFailed('network');
         return { ok: false, error: DELETE_ACCOUNT_NETWORK_ERROR };
       }
     }
@@ -148,6 +154,8 @@ export async function deleteAccountAndSignOut({
     // The server refused or failed. Only the status goes out; the body's
     // message is shown to the person and never sent (see actionFailures.js).
     reportActionFailure(FAILED_ACTIONS.ACCOUNT_DELETE, { status: response.status });
+    const reason = response.status === 401 || response.status === 403 ? 'auth' : 'http_error';
+    reportDeleteAccountFailed(reason, response.status);
     return {
       ok: false,
       error: await parseDeleteAccountError(response),
