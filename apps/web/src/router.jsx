@@ -3,7 +3,7 @@ import { createBrowserRouter, Navigate, Outlet, useLocation, useSearchParams } f
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import RouteErrorBoundary from './components/RouteErrorBoundary.jsx';
 import LoadingSpinner from './components/LoadingSpinner.jsx';
-import { SHOW_PRICING_PAGE, SHOW_WATCH_TOGETHER } from './launchFeatures.js';
+import { SHOW_PRICING_PAGE, SHOW_WATCH_TOGETHER, SHOW_COMPARE } from './launchFeatures.js';
 import { GUIDE_ENABLED } from '@plot/core/features.js';
 import {
   loadDiscoverView, loadTonightView, loadGuideView, loadCalendarView, loadMyListsView,
@@ -153,8 +153,11 @@ const router = createBrowserRouter([
       { path: 'u/:username/history', element: wrap(<ProfileSectionPage section="history" />) },
       { path: 'u/:username/favourites', element: wrap(<ProfileSectionPage section="favourites" />) },
       { path: 'u/:username/lists', element: wrap(<ProfileSectionPage section="lists" />) },
-      { path: 'u/:username/compare', element: wrap(<TasteOverlapPage />) },
-      { path: 'compare',  element: wrap(<ComparePickerPage />) },
+      // Hidden while SHOW_COMPARE is off: old links land on the profile / Home.
+      ...(SHOW_COMPARE ? [
+        { path: 'u/:username/compare', element: wrap(<TasteOverlapPage />) },
+        { path: 'compare',  element: wrap(<ComparePickerPage />) },
+      ] : []),
       { path: 'home',     element: wrap(<HomeRoute />) },
       { path: 'new-releases', element: wrap(<NewReleasesView />) },
       { path: 'tonight',  element: wrap(<TonightView />) },

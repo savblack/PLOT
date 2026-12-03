@@ -23,6 +23,7 @@ import { RailSection } from './DiscoverView.jsx';
 import MediaCard from './MediaCard.jsx';
 import PremiumGateButton from './PremiumGateButton.jsx';
 import CompareTasteCard from './CompareTasteCard.jsx';
+import { SHOW_COMPARE } from '../launchFeatures.js';
 import './WatchTogetherHub.css';
 
 const H = T.hub;
@@ -281,7 +282,7 @@ export default function WatchTogetherHub({ wt, premium, profile }) {
             : <ExampleDemo premium={premium} />}
 
           {/* The other thing two people can do with their lists and ratings. */}
-          <CompareTasteCard />
+          {SHOW_COMPARE && <CompareTasteCard />}
         </aside>
 
         <div className="hist-stream wth-stream">

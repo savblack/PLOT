@@ -36,6 +36,7 @@ import { useSharePreset } from '../hooks/useSharePreset.js';
 import { MEDIA } from '../copy/media.js';
 import { premiumPlansPath } from '../utils/premiumExplore.js';
 import CompareTasteCard from './CompareTasteCard.jsx';
+import { SHOW_COMPARE } from '../launchFeatures.js';
 import PremiumMark from './PremiumMark.jsx';
 import UpgradeSheet from './UpgradeSheet.jsx';
 import ActivationNudge from './ActivationNudge.jsx';
@@ -531,7 +532,7 @@ export function HistoryPage({ entries, details, detailsLoading, genreList, openP
             onShare={canShare ? () => setShareCard(CARD_IDS.CROWD) : null} />
           <PeopleCard entries={yearEntries} details={details} openPanel={openPanel}
             onShare={canShare ? () => setShareCard(CARD_IDS.PERSON) : null} />
-          <CompareTasteCard />
+          {SHOW_COMPARE && <CompareTasteCard />}
           <Filters
             types={types} setTypes={setTypes}
             genres={genres} setGenres={setGenres} genreOptions={genreOptions}

@@ -22,7 +22,7 @@ import { useFavorites } from '../hooks/useFavorites';
 import { useCustomLists } from '../hooks/useCustomLists';
 import { useTopLists } from '../hooks/useTopLists';
 import { useHistory } from '../hooks/useHistory';
-import { SHOW_WATCH_TOGETHER } from '../lib/launchFeatures';
+import { SHOW_SHARED_LISTS } from '../lib/launchFeatures';
 
 const readPromptSeen = async (id: string) => (await readStorage(premiumTrialPromptKey(id))) === PREMIUM_TRIAL_PROMPT_SEEN;
 
@@ -66,7 +66,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const privateNotes = usePrivateNotes(userId);
   const watching    = useWatching(userId);
   const favorites   = useFavorites(userId, { watching, watchlist });
-  const customLists = useCustomLists(userId, { includeShared: SHOW_WATCH_TOGETHER });
+  const customLists = useCustomLists(userId, { includeShared: SHOW_SHARED_LISTS });
   const topLists    = useTopLists(userId);
   const history     = useHistory(userId);
   const sessionCount = useAccountSession(profile?.id === userId ? userId : null, profile?.timezone, active, sessionActivityAt);

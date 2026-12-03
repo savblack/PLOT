@@ -14,6 +14,10 @@ const titles = (n) => `${n} ${n === 1 ? 'title' : 'titles'}`;
 
 export const COLLABORATIVE_LISTS = Object.freeze({
   invite: 'Invite people',
+  // Shown in place of the Invite/Add people entry when SHOW_WATCH_TOGETHER is
+  // off but SHOW_SHARED_LISTS is on. Members and owners of a shared list see
+  // it; it replaces the menu entry with a quiet non-clickable note.
+  addPeoplePaused: 'Sharing is being rebuilt. Adding people is paused for now.',
   // Shell header for /join-list/<key> (navigation.js VIEW_TITLES). The page's own h1 names the list.
   pageTitle: 'Shared list',
 

@@ -167,3 +167,17 @@ export function joinNames(names) {
   if (list.length <= 1) return list[0] || '';
   return `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
 }
+
+/**
+ * Shared list menu items for the add-people/invite entry, used by both web
+ * and mobile. Returns an array of zero or one menu items (with `label` and
+ * either `action` or `disabled`) depending on the flags and the list state.
+ *
+ * @param {{ isOwner: boolean, isShared: boolean, sharedListsOn: boolean, wtOn: boolean }} opts
+ * @returns {{ label: string, action?: string, disabled?: boolean }[]}
+ */
+export function sharedListMenuItems({ isOwner, isShared, sharedListsOn, wtOn }) {
+  if (wtOn) return [{ label: isOwner ? 'invite' : 'addPeople', action: 'invite' }];
+  if (sharedListsOn && isShared) return [{ label: 'paused', disabled: true }];
+  return [];
+}

@@ -10,7 +10,8 @@ import SearchField from '../../components/SearchField';
 import Button from '../../components/Button';
 import BackBar from '../../components/BackBar';
 import { Tag } from '../../components/Chip';
-import { useFocusEffect, useRouter, type Href } from 'expo-router';
+import { Redirect, useFocusEffect, useRouter, type Href } from 'expo-router';
+import { SHOW_COMPARE } from '../../lib/launchFeatures';
 import { IconClose, IconRefresh } from '../../components/icons';
 import { useSavedComparisons } from '@plot/core/useSavedComparisons.js';
 import { EVENTS } from '@plot/core/analyticsEvents.js';
@@ -47,7 +48,7 @@ function asCandidates(value: unknown): Candidate[] {
   });
 }
 
-export default function ComparePickerScreen() {
+function ComparePickerBody() {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
@@ -253,3 +254,9 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   h2: { flexShrink: 1, fontFamily: fontFamily.display, fontSize: 24, lineHeight: 28, letterSpacing: -0.5, color: colors.textPrimary },
   note: { fontFamily: fontFamily.sans, fontSize: 14, lineHeight: 20, color: colors.textSecondary },
 });
+
+// Hidden while the flag is off (pivot cut), so an old link or deep link lands on Home.
+export default function ComparePickerScreen() {
+  if (!SHOW_COMPARE) return <Redirect href="/(app)" />;
+  return <ComparePickerBody />;
+}

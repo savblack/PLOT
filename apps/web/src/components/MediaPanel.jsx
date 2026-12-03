@@ -69,7 +69,7 @@ import { COMMON } from '../copy/common.js';
 import { MEDIA } from '../copy/media.js';
 import { MEDIA_PANEL } from '../copy/mediaPanel.js';
 import { SavedByTooRow } from './WatchTogetherParts.jsx';
-import { SHOW_WATCH_TOGETHER } from '../launchFeatures.js';
+import { SHOW_WATCH_TOGETHER, SHOW_SHARED_LISTS } from '../launchFeatures.js';
 import { isSharedList } from '@plot/core/sharedLists.js';
 import { MemberStack } from './CollaborativeListParts.jsx';
 import { clearUndo } from '@plot/core/undo.js';
@@ -1153,7 +1153,7 @@ function AddToCustomListSheet({ details, itemId, itemType, onClose }) {
                   <small>{MEDIA.titleCount((list.items || []).length)}</small>
                 </span>
                 {/* Shared lists sit among yours, marked by who is on them (canvas A6). */}
-                {SHOW_WATCH_TOGETHER && isSharedList(list, user?.id) && (
+                {SHOW_SHARED_LISTS && isSharedList(list, user?.id) && (
                   <MemberStack people={(list.people || []).filter(p => p.user_id !== user?.id)} />
                 )}
                 <span className="add-list-check">

@@ -4,11 +4,11 @@
 import { APP_NAV_ITEMS as CORE_NAV_ITEMS } from '@plot/core/navigation.js';
 import { guideInMenu } from '@plot/core/broadcastGuide.js';
 import { SIDEBAR_FIXED_FIRST, orderSidebarItems } from '@plot/core/uiPrefs.js';
-import { SHOW_WATCH_TOGETHER } from './launchFeatures.js';
+import { SHOW_WATCH_TOGETHER, SHOW_COMPARE } from './launchFeatures.js';
 
 export * from '@plot/core/navigation.js';
 
-const FEATURES = { watchTogether: SHOW_WATCH_TOGETHER };
+const FEATURES = { watchTogether: SHOW_WATCH_TOGETHER, compare: SHOW_COMPARE };
 
 // Flagged items are never primary, so core's PRIMARY_NAV_ITEMS needs no filter.
 export const APP_NAV_ITEMS = CORE_NAV_ITEMS.filter(item => !item.feature || FEATURES[item.feature]);

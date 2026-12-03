@@ -29,7 +29,7 @@ import { COLLABORATIVE_LISTS as C } from '@plot/core/copy/collaborativeLists.js'
 import { SHARING } from '@plot/core/copy/sharing.js';
 import { COMMON } from '../copy/common.js';
 import { EVENTS, track } from '../lib/analytics.js';
-import { SHOW_WATCH_TOGETHER } from '../launchFeatures.js';
+import { SHOW_WATCH_TOGETHER, SHOW_SHARED_LISTS } from '../launchFeatures.js';
 import { isPreviewDeployment } from '../utils/previewDeployment.js';
 import { shareUrl } from '../utils/share.js';
 import './WatchTogetherView.css';
@@ -223,7 +223,11 @@ export function ListCoverMenu({ list }) {
 
   const items = [
     { label: C.myLists.rename, onClick: () => setOpen('rename') },
-    ...(SHOW_WATCH_TOGETHER ? [{ label: isOwner ? C.invite : T.sharedList.addPeople, onClick: () => setOpen('invite') }] : []),
+    ...(SHOW_WATCH_TOGETHER
+      ? [{ label: isOwner ? C.invite : T.sharedList.addPeople, onClick: () => setOpen('invite') }]
+      : SHOW_SHARED_LISTS && (!isOwner || list.people?.length > 0)
+        ? [{ label: C.addPeoplePaused, disabled: true }]
+        : []),
     ...(shareable ? [{
       label: C.myLists.share,
       onClick: () => share({ url: buildListShareUrl({ listId: list.id }), title: `${list.name} · Plot`, text: SHARING.listText(list.name), event: EVENTS.LIST_SHARED, eventProps: { list_id: list.id } }),
@@ -370,7 +374,9 @@ export function ListPeoplePanel({ members, total, filter, onFilter, onInvite, in
           </button>
         ))}
       </div>
-      <div><button type="button" className="btn btn-secondary btn-sm cl-invite-btn" onClick={onInvite}><PeopleIcon />{inviteLabel}</button></div>
+      {inviteLabel
+        ? <div><button type="button" className="btn btn-secondary btn-sm cl-invite-btn" onClick={onInvite}><PeopleIcon />{inviteLabel}</button></div>
+        : <p className="cl-paused-note">{C.addPeoplePaused}</p>}
     </section>
   );
 }
@@ -397,13 +403,18 @@ export function ListPeopleLine({ members, total, onOpen }) {
  * Tapping the people on the phone list: who is on it and how many titles
  * each person added, with Add a person and Watch together.
  *
- * @param {{ members: import('@plot/core/sharedLists.js').ListMember[], onInvite: () => void, onWatchTogether: (() => void) | null, onClose: () => void }} props
+ * Adding people is paused while Watch Together is off (onInvite is null): the
+ * quiet paused note shows in its place.
+ *
+ * @param {{ members: import('@plot/core/sharedLists.js').ListMember[], onInvite: (() => void) | null, onWatchTogether: (() => void) | null, onClose: () => void }} props
  */
 export function ListPeopleSheet({ members, onInvite, onWatchTogether, onClose }) {
   return (
     <ResponsiveDialog title={P.onThisList} onClose={onClose}
       footer={<div className="wt-dialog-actions cl-sheet-actions">
-        <button type="button" className="btn btn-secondary" onClick={onInvite}><PeopleIcon />{P.addPerson}</button>
+        {onInvite
+          ? <button type="button" className="btn btn-secondary" onClick={onInvite}><PeopleIcon />{P.addPerson}</button>
+          : <p className="cl-paused-note">{C.addPeoplePaused}</p>}
         {onWatchTogether && <button type="button" className="btn btn-primary" onClick={onWatchTogether}><SofaIcon />{T.navLabel}</button>}
       </div>}>
       <div className="wt-accept cl-people-sheet">
