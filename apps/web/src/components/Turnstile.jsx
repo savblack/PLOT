@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AUTH_PAGE } from '../copy/authPage.js';
+import { CAPTCHA_SCRIPT_LOAD_TIMEOUT_MS, CAPTCHA_SCRIPT_LOAD_RETRIES } from '@plot/core/captchaGate.js';
 
 // Cloudflare Turnstile — invisible/managed CAPTCHA for Supabase Auth.
 // Renders nothing when no site key is configured (local dev / CI), so the
@@ -8,29 +9,69 @@ import { AUTH_PAGE } from '../copy/authPage.js';
 const SCRIPT_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 
 let scriptPromise = null;
+let scriptLoadAttempt = 0;
+
+/**
+ * Load the Turnstile script with a per-attempt timeout and automatic retries.
+ * On failure, retries up to CAPTCHA_SCRIPT_LOAD_RETRIES times with a
+ * cache-busting query parameter so a CDN edge cache cannot serve the same
+ * broken response. Resets the shared promise between retries so a later
+ * render effect or manual Retry can try again.
+ */
 function loadScript() {
   if (typeof window === 'undefined') return Promise.reject(new Error('no window'));
   if (window.turnstile) return Promise.resolve();
-  if (!scriptPromise) {
-    scriptPromise = new Promise((resolve, reject) => {
-      const s = document.createElement('script');
-      s.src = SCRIPT_SRC;
-      s.async = true;
-      s.defer = true;
-      // Without this, anything thrown inside Cloudflare's script reaches
-      // window.onerror as the opaque "Script error." with no message and no
-      // stack — the browser's same-origin policy for script errors. PostHog
-      // then captures an Error Tracking issue nobody can act on, which is
-      // exactly what happened on 2026-08-31. challenges.cloudflare.com serves
-      // the script with `access-control-allow-origin: *` on both the 302 and
-      // the redirect target, so opting into CORS here costs nothing and makes
-      // any future Turnstile breakage legible on the signup path.
-      s.crossOrigin = 'anonymous';
-      s.onload = () => resolve();
-      s.onerror = () => { scriptPromise = null; reject(new Error('Turnstile failed to load')); };
-      document.head.appendChild(s);
-    });
-  }
+  if (scriptPromise) return scriptPromise;
+
+  scriptPromise = (async () => {
+    const maxAttempts = 1 + CAPTCHA_SCRIPT_LOAD_RETRIES;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      if (window.turnstile) return;
+      try {
+        await new Promise((resolve, reject) => {
+          const s = document.createElement('script');
+          // Cache-bust on retries so a CDN edge cannot serve the same
+          // broken response (e.g. a blocked 403 that was cached).
+          scriptLoadAttempt += 1;
+          s.src = attempt === 1
+            ? SCRIPT_SRC
+            : `${SCRIPT_SRC}&_cb=${scriptLoadAttempt}`;
+          s.async = true;
+          s.defer = true;
+          // Without this, anything thrown inside Cloudflare's script reaches
+          // window.onerror as the opaque "Script error." with no message and
+          // no stack — the browser's same-origin policy for script errors.
+          // challenges.cloudflare.com serves the script with
+          // `access-control-allow-origin: *` on both the 302 and the redirect
+          // target, so opting into CORS here costs nothing and makes any
+          // future Turnstile breakage legible on the signup path.
+          s.crossOrigin = 'anonymous';
+          let settled = false;
+          const timer = setTimeout(() => {
+            if (!settled) { settled = true; reject(new Error('Turnstile script load timed out')); }
+          }, CAPTCHA_SCRIPT_LOAD_TIMEOUT_MS);
+          s.onload = () => {
+            if (!settled) { settled = true; clearTimeout(timer); resolve(); }
+          };
+          s.onerror = () => {
+            if (!settled) { settled = true; clearTimeout(timer); reject(new Error('Turnstile failed to load')); }
+          };
+          document.head.appendChild(s);
+        });
+        // Success — script loaded.
+        return;
+      } catch {
+        // Backoff before the next retry: 1 s after first failure, 2 s after second.
+        if (attempt < maxAttempts) {
+          await new Promise((r) => setTimeout(r, attempt * 1000));
+        }
+      }
+    }
+    // All attempts exhausted.
+    scriptPromise = null;
+    throw new Error('Turnstile failed to load after retries');
+  })();
+
   return scriptPromise;
 }
 
@@ -48,12 +89,16 @@ const PERSISTENT_FAILURE_THRESHOLD = 1;
  *                                      also runs on load, so this is only for retries.
  * @param {Function} [props.onInteractive] Called when Cloudflare escalates to its "Verify you are
  *                                      human" checkbox. No token arrives until the person taps it.
- * @param {Function} [props.onBlocked]  Called with the 1-based attempt number each time the
- *                                      widget fails to load or errors, for tracking incidence.
+ * @param {Function} [props.onBlocked]  Called with the 1-based attempt number and a kind string
+ *                                      ('script_load' | 'widget_error' | 'widget_timeout' |
+ *                                      'unsupported') each time the widget fails to load or errors.
  * @param {Function} [props.onPersistentlyBlocked] Called with true once failures cross
  *                                      PERSISTENT_FAILURE_THRESHOLD (signals a caller may want
  *                                      to offer an alternate path), and again with false if the
  *                                      widget later succeeds (e.g. after Retry actually works).
+ * @param {Function} [props.onScriptLoadFailed] Called when the Turnstile script could not be
+ *                                      loaded after all retries. Callers should skip the widget
+ *                                      wait on submit — there is nothing to wait for.
  * @param {string}   [props.failureMessage] First-failure line. Neutral unless the caller
  *                                      passes signup copy. Login, reset, and magic link have no bypass.
  * @param {string}   [props.blockedMessage] Persistent-failure line. Same rule as failureMessage.
@@ -68,6 +113,7 @@ export default function Turnstile({
   onInteractive,
   onBlocked,
   onPersistentlyBlocked,
+  onScriptLoadFailed,
   failureMessage = AUTH_PAGE.verificationFailed,
   blockedMessage = AUTH_PAGE.verificationBlocked,
   onStart,
@@ -78,6 +124,7 @@ export default function Turnstile({
   const onBlockedRef = useRef(onBlocked);
   const onInteractiveRef = useRef(onInteractive);
   const onPersistentlyBlockedRef = useRef(onPersistentlyBlocked);
+  const onScriptLoadFailedRef = useRef(onScriptLoadFailed);
   const [failCount, setFailCount] = useState(0);
   const [retryNonce, setRetryNonce] = useState(0);
   const executeSignalRef = useRef(0);
@@ -111,6 +158,7 @@ export default function Turnstile({
   useEffect(() => { onBlockedRef.current = onBlocked; }, [onBlocked]);
   useEffect(() => { onInteractiveRef.current = onInteractive; }, [onInteractive]);
   useEffect(() => { onPersistentlyBlockedRef.current = onPersistentlyBlocked; }, [onPersistentlyBlocked]);
+  useEffect(() => { onScriptLoadFailedRef.current = onScriptLoadFailed; }, [onScriptLoadFailed]);
 
   useEffect(() => {
     runExecuteRef.current = () => {
@@ -130,15 +178,17 @@ export default function Turnstile({
   useEffect(() => {
     if (!siteKey || !started) return undefined;
     let cancelled = false;
-    const reportFailure = () => {
+    const reportFailure = (kind) => {
       if (cancelled) return;
       setFailCount((n) => {
         const next = n + 1;
-        onBlockedRef.current?.(next);
+        onBlockedRef.current?.(next, kind);
         if (next === PERSISTENT_FAILURE_THRESHOLD) onPersistentlyBlockedRef.current?.(true);
         return next;
       });
     };
+    // Allow a fresh script load attempt on manual retry.
+    if (retryNonce > 0) scriptPromise = null;
     loadScript()
       .then(() => {
         if (cancelled || !containerRef.current || !window.turnstile) return;
@@ -162,14 +212,20 @@ export default function Turnstile({
             setFailCount((n) => { if (n >= PERSISTENT_FAILURE_THRESHOLD) onPersistentlyBlockedRef.current?.(false); return 0; });
           },
           'expired-callback': () => onTokenRef.current?.(null),
-          'error-callback': () => { onTokenRef.current?.(null); reportFailure(); },
+          'error-callback': () => { onTokenRef.current?.(null); reportFailure('widget_error'); },
+          'timeout-callback': () => { onTokenRef.current?.(null); reportFailure('widget_timeout'); },
+          'unsupported-callback': () => { onTokenRef.current?.(null); reportFailure('unsupported'); },
           // The invisible check escalated to the checkbox. The token now
           // waits on a tap, so the page must keep waiting for it.
           'before-interactive-callback': () => onInteractiveRef.current?.(),
         });
         runExecuteRef.current();
       })
-      .catch(() => { onTokenRef.current?.(null); reportFailure(); });
+      .catch(() => {
+        onTokenRef.current?.(null);
+        reportFailure('script_load');
+        onScriptLoadFailedRef.current?.();
+      });
     return () => {
       cancelled = true;
       if (widgetIdRef.current && window.turnstile) {
@@ -203,9 +259,9 @@ export default function Turnstile({
         className="auth-turnstile"
         style={{ display: 'flex', justifyContent: 'center' }}
       />
-      {failCount > 1 ? (
+      {failCount >= 1 ? (
         <p className="auth-turnstile-error">
-          {failCount > PERSISTENT_FAILURE_THRESHOLD + 1 ? blockedMessage : failureMessage}{' '}
+          {failCount > PERSISTENT_FAILURE_THRESHOLD ? blockedMessage : failureMessage}{' '}
           <button type="button" onClick={() => setRetryNonce((n) => n + 1)}>
             {AUTH_PAGE.verificationRetry}
           </button>
