@@ -38,7 +38,7 @@ export function DayGutter({ ds, children }) {
 export default function CalendarStream({ days, countOf, todayYear, countLabel, renderDay, loading, empty, variant = 'rows', streamRef }) {
   const months = useMemo(() => groupCalendarDaysByMonth(days, countOf), [days, countOf]);
   return (
-    <div className={`cal-stream cal-stream--${variant}`} ref={streamRef}>
+    <div className={`cal-stream cal-stream--${variant}`} ref={streamRef} translate="no">
       {loading ? (
         <LoadingSpinner />
       ) : months.length === 0 ? (

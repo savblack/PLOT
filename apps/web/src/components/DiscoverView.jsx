@@ -851,7 +851,7 @@ function DiscoverContent({ openPanel, openSearch, watchlist, typeFilters, setTyp
         <HomePageNav sections={pageSections} />
         <SideFilters className="home-filter-card" typeFilters={typeFilters} setTypeFilters={setTypeFilters} genreFilters={genreFilters} setGenreFilters={setGenreFilters} genres={genres} />
       </aside>
-      <div className="discover-sections home-stream">
+      <div className="discover-sections home-stream" translate="no">
       {savedItems.length > 0 && (
         <RailSection id={HOME_SECTION.saved.id} title={HOME_SECTION.saved.label}>
           {savedItems.map(item => (
