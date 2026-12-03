@@ -4,6 +4,9 @@ import { AUTH_HEADERS } from './proxy.js';
 import { keep, lookup, tagged } from './edgeCache.js';
 
 const EMPTY = '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>';
+// Bumped 2026-12-03 (adult titles removed from the title sitemap). Cache API entries are not
+// cleared by a zone purge-by-URL, so a bump is how a stored sitemap is dropped before its 24h expiry.
+export const SITEMAP_CACHE_VERSION = 2;
 const SHAREABLE = 'public, s-maxage=86400, stale-while-revalidate=604800';
 
 /**
@@ -42,7 +45,7 @@ async function renderSitemap(upstream) {
 export async function sitemapPage(request, upstream, waitUntil) {
   const method = request.method === 'HEAD' ? 'HEAD' : 'GET';
   const cache = globalThis.caches && globalThis.caches.default;
-  const cacheKey = new Request(new URL(request.url).origin + new URL(request.url).pathname, { method: 'GET' });
+  const cacheKey = new Request(new URL(request.url).origin + new URL(request.url).pathname + `?plot-sitemap-v=${SITEMAP_CACHE_VERSION}`, { method: 'GET' });
   if (cache) {
     const hit = await lookup(cache, cacheKey, { method, render: () => renderSitemap(upstream), waitUntil });
     if (hit) return hit;
