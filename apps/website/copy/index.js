@@ -87,17 +87,17 @@ export const LISTS = {
   ],
 };
 
-// Premium: headline and price on one line, three feature tiles, one line for the
-// rest. The markup is in index.html; /pricing keeps the longer stories (copy/plans.js).
+// Premium: headline and price on one line, one wide Decide tile, one line for the
+// rest. The other tiles sold features cut on 2 Dec 2026. The markup is in
+// index.html; /pricing has the longer version (copy/plans.js).
 export const PREMIUM = {
   headline: 'Less deciding. More watching.',
   tiles: [
     { title: 'Something to watch, in under a minute.', body: 'Tell Plot how long you’ve got and what you’re in the mood for.' },
-    { title: "Every story has a plot. Here's yours.", body: "The genres you lean on, the hours you've put in, the titles you keep going back to." },
   ],
   price: '$2/mo billed yearly, 4 months free.',
   alsoLabel: 'Also in Premium',
-  also: 'themes and widgets, unlimited lists including smart lists, calendar dates, actor and director alerts.',
+  also: 'unlimited lists including smart lists, release dates in your calendar app, and the titles behind your viewing stats.',
 };
 
 // Plot mobile, coming soon: one line, with the launch waitlist form opening

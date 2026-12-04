@@ -29,7 +29,6 @@ export default {
 };
 
 export const Lists = {};
-export const Themes = { args: { reason: 'themes' } };
 
 // Focus opens on the sheet itself; Shift+Tab from there must wrap inside it.
 export const ReverseTabStaysInside = {
@@ -165,18 +164,5 @@ export const HeldUntilBillingIsKnown = {
     await expect(dialog.querySelector('.upgrade-sheet-title')).not.toBeVisible();
     // Cancel still works while it waits.
     await expect(within(dialog).getByRole('button', { name: COMMON.cancel })).toBeVisible();
-  },
-};
-
-// The themes sheet keeps its light and dark preview and its line under a trial headline.
-export const TrialFirstThemes = {
-  ...view(billingState({ trialEligible: true }), 'themes'),
-  args: { family: 'sage' },
-  tags: ['interaction-test'],
-  play: async () => {
-    const body = within(document.body);
-    await expect(body.getByRole('heading', { name: S.trialTitle })).toBeVisible();
-    await expect(body.getByText(S.reasons.themes.title)).toBeVisible();
-    await expect(body.getByText(/That’s Sage, in light and dark\./)).toBeVisible();
   },
 };

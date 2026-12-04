@@ -53,5 +53,5 @@ export const MEMBERSHIP_FEATURE_PATHS = {
   pick: '/tonight',
   lists: '/my-lists',
   stats: '/history',
-  customise: '/settings/themes',
+  calendar: '/settings?section=connections',
 };

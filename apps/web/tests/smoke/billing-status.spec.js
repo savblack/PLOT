@@ -33,7 +33,7 @@ test('a member sees a membership card, not the sales pitch', async ({ page }) =>
   // Each Premium feature is a link into the app.
   await expect(active.getByRole('link', { name: 'Open Decide' })).toHaveAttribute('href', '/tonight');
   await expect(active.getByRole('link', { name: 'Open Unlimited and smart lists' })).toHaveAttribute('href', '/my-lists');
-  await expect(active.getByRole('link', { name: 'Open Customize your plot' })).toHaveAttribute('href', '/settings/themes');
+  await expect(active.getByRole('link', { name: 'Open Live calendar subscription' })).toHaveAttribute('href', '/settings?section=connections');
   // The Free pitch (price and trial terms) is gone for a member.
   await expect(active.getByText('US$3/month or US$24/year, taxes included')).toHaveCount(0);
 
