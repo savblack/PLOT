@@ -6,10 +6,10 @@
  *            HTML and X-Robots-Tag header, and are absent from a rendered sitemap.
  *
  * --live     (scheduled): fetches the production sitemap, looks up every title
- *            in TMDB, and fails if any adult title is still in the sitemap or
+ *            in TMDB (adult flag + keywords), and fails if any adult title is still in the sitemap or
  *            missing noindex on a sample of flagged pages.
  */
-import { adultTitleReason, ADULT_TITLE_DENYLIST, ADULT_TITLE_KEYWORDS } from '../supabase/functions/_shared/adultTitles.js';
+import { adultTitleReason, tmdbKeywordNames, ADULT_TITLE_DENYLIST, ADULT_TITLE_ALLOW } from '../supabase/functions/_shared/adultTitles.js';
 import { renderTitlesSitemap } from '../supabase/functions/_shared/titleSitemap.js';
 
 // ── Pure helpers (exported for testing) ──────────────────────────────────
@@ -87,17 +87,35 @@ async function runOffline() {
     failures++;
   }
 
-  // Check keyword match renders noindex
-  const keywordData = { id: 888888, title: 'Secret Porno Film', name: 'Secret Porno Film', adult: false };
-  const keywordResponse = renderTitlePage(keywordData, 'movie', 888888, 'secret-porno-film-888888', 'US', '');
+  // Check a TMDB explicit keyword renders noindex (no title words involved)
+  const keywordData = { id: 888888, title: 'Plain Title', name: 'Plain Title', adult: false, keywords: { keywords: [{ id: 1, name: 'hentai' }] } };
+  const keywordResponse = renderTitlePage(keywordData, 'movie', 888888, 'plain-title-888888', 'US', '');
   const keywordHtml = await keywordResponse.text();
   if (!hasNoindexMeta(keywordHtml)) {
-    console.error('FAIL: keyword-match fixture missing noindex meta');
+    console.error('FAIL: TMDB-keyword fixture missing noindex meta');
     failures++;
   }
   if (!hasNoindexHeader(keywordResponse.headers.get('x-robots-tag'))) {
-    console.error('FAIL: keyword-match fixture missing X-Robots-Tag');
+    console.error('FAIL: TMDB-keyword fixture missing X-Robots-Tag');
     failures++;
+  }
+
+  // Title words alone never hide a page; an allow-listed title with an explicit keyword stays indexable
+  const wordsData = { id: 777777, title: 'Zack and Miri Make a Porno', name: 'Zack and Miri Make a Porno', adult: false, keywords: { keywords: [] } };
+  const wordsResponse = renderTitlePage(wordsData, 'movie', 777777, 'zack-and-miri-make-a-porno-777777', 'US', '');
+  if (hasNoindexMeta(await wordsResponse.text()) || hasNoindexHeader(wordsResponse.headers.get('x-robots-tag'))) {
+    console.error('FAIL: title words alone made a page noindex');
+    failures++;
+  }
+  for (const key of ADULT_TITLE_ALLOW) {
+    const [type, idStr] = key.split(':');
+    const id = Number(idStr);
+    const data = { id, title: 'Allowed Title', name: 'Allowed Title', adult: false, keywords: { keywords: [{ id: 1, name: 'softcore' }] } };
+    const response = renderTitlePage(data, type, id, `allowed-title-${id}`, 'US', '');
+    if (hasNoindexMeta(await response.text()) || hasNoindexHeader(response.headers.get('x-robots-tag'))) {
+      console.error(`FAIL: allow-listed ${key} rendered noindex`);
+      failures++;
+    }
   }
 
   // Check denylist entries are absent from a rendered sitemap
@@ -166,7 +184,7 @@ async function runLive() {
       let retries = 0;
       while (retries < 3) {
         try {
-          const url = `https://api.themoviedb.org/3/${entry.type}/${entry.tmdb_id}?api_key=${key}&language=en-US`;
+          const url = `https://api.themoviedb.org/3/${entry.type}/${entry.tmdb_id}?api_key=${key}&language=en-US&append_to_response=keywords`;
           const res = await fetch(url);
           if (res.status === 429) {
             const wait = Number(res.headers.get('retry-after') || '2') * 1000;
@@ -201,7 +219,7 @@ async function runLive() {
       if (!data) continue;
 
       const title = data.title || data.name || '';
-      const reason = adultTitleReason({ type: entry.type, id: entry.tmdb_id, adult: data.adult, title });
+      const reason = adultTitleReason({ type: entry.type, id: entry.tmdb_id, adult: data.adult, keywords: tmdbKeywordNames(data) });
       if (reason) {
         offending.push({ url: entry.url, type: entry.type, id: entry.tmdb_id, title, reason });
       }

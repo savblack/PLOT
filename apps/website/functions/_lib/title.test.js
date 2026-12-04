@@ -477,8 +477,8 @@ test('a title page older than a day is served at once and refreshed behind it', 
 
 import { TITLE_CACHE_VERSION } from './title.js';
 
-test('TITLE_CACHE_VERSION is 7', () => {
-  assert.equal(TITLE_CACHE_VERSION, 7);
+test('TITLE_CACHE_VERSION is 8', () => {
+  assert.equal(TITLE_CACHE_VERSION, 8);
 });
 
 test('a TMDB adult=true title renders noindex meta and X-Robots-Tag via the generated renderer', async () => {
@@ -492,14 +492,47 @@ test('a TMDB adult=true title renders noindex meta and X-Robots-Tag via the gene
   assert.match(html, /rel="canonical"/);
 });
 
-test('a denylisted title renders noindex meta and X-Robots-Tag via the generated renderer', async () => {
-  // The generated renderer has adultTitles inlined; add a temporary denylist entry.
-  // Since the generated file inlines a snapshot, we test using a keyword match instead.
-  const data = { id: 777777, title: 'Secret Porno Film', adult: false, release_date: '2026-01-01' };
-  const response = renderTitlePage(data, 'movie', 777777, 'secret-porno-film-777777', 'US', '');
+test('a title with an explicit TMDB keyword renders noindex (no title words involved)', async () => {
+  const data = { id: 777777, title: 'Plain Title', adult: false, release_date: '2026-01-01', keywords: { keywords: [{ id: 1, name: 'Hentai' }] } };
+  const response = renderTitlePage(data, 'movie', 777777, 'plain-title-777777', 'US', '');
   const html = await response.text();
   assert.equal(response.status, 200);
   assert.match(html, /<meta name="robots" content="noindex,follow">/);
+  assert.equal(response.headers.get('x-robots-tag'), 'noindex, follow');
+});
+
+test('a TV title with the ecchi keyword (keywords.results) renders noindex', async () => {
+  const data = { id: 888881, name: 'Some Anime', adult: false, first_air_date: '2026-01-01', keywords: { results: [{ id: 2, name: 'ecchi' }] } };
+  const response = renderTitlePage(data, 'tv', 888881, 'some-anime-888881', 'US', '');
+  assert.equal(response.headers.get('x-robots-tag'), 'noindex, follow');
+});
+
+test('a deny-listed title renders noindex even with no keywords (Overflow, tv 95897)', async () => {
+  const data = { id: 95897, name: 'Overflow', adult: false, first_air_date: '2020-01-06' };
+  const response = renderTitlePage(data, 'tv', 95897, 'overflow-95897', 'US', '');
+  assert.equal(response.headers.get('x-robots-tag'), 'noindex, follow');
+  assert.match(await response.text(), /<meta name="robots" content="noindex,follow">/);
+});
+
+test('title words alone never make a page noindex (Zack and Miri Make a Porno, Naked, Naked and Afraid)', async () => {
+  for (const [id, title] of [[10358, 'Zack and Miri Make a Porno'], [21450, 'Naked'], [58832, 'Naked and Afraid'], [574883, 'An Affair to Die For'], [1240889, 'Teenage Sex and Death at Camp Miasma']]) {
+    const data = { id, title, name: title, adult: false, release_date: '2008-01-01', keywords: { keywords: [], results: [] } };
+    const response = renderTitlePage(data, 'movie', id, `x-${id}`, 'US', '');
+    assert.equal(response.headers.get('x-robots-tag'), null, title);
+    assert.doesNotMatch(await response.text(), /<meta name="robots"/, title);
+  }
+});
+
+test('an allow-listed title with a softcore keyword stays indexable (Carry On Camping, movie 19307)', async () => {
+  const data = { id: 19307, title: 'Carry On Camping', adult: false, release_date: '1969-01-01', keywords: { keywords: [{ id: 3, name: 'softcore' }] } };
+  const response = renderTitlePage(data, 'movie', 19307, 'carry-on-camping-19307', 'US', '');
+  assert.equal(response.headers.get('x-robots-tag'), null);
+  assert.doesNotMatch(await response.text(), /<meta name="robots"/);
+});
+
+test('TMDB adult=true wins over the allow list', async () => {
+  const data = { id: 19307, title: 'Carry On Camping', adult: true, release_date: '1969-01-01' };
+  const response = renderTitlePage(data, 'movie', 19307, 'carry-on-camping-19307', 'US', '');
   assert.equal(response.headers.get('x-robots-tag'), 'noindex, follow');
 });
 
