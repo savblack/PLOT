@@ -12,6 +12,7 @@ import LoadingSpinner from './LoadingSpinner.jsx';
 import ResponsiveDialog from './ResponsiveDialog.jsx';
 import './ArtworkSheet.css';
 import UpgradeSheet from './UpgradeSheet.jsx';
+import { CUSTOM_LOOKS_ENABLED } from '@plot/core/features.js';
 
 function tileUrl(kind, path) {
   if (!path) return null;
@@ -37,7 +38,14 @@ function fallbackPath(section, defaults) {
  * beside the ✕, so the panel's title area carries only the title. The text
  * link stays for any other host.
  */
-export default function CustomizeArtwork({ mediaType, tmdbId, seasonNumber, defaults = {}, icon = false }) {
+// Custom artwork is hidden with CUSTOM_LOOKS_ENABLED (features.js): the button
+// is drawn nowhere, whichever surface asks. Stories render CustomizeArtworkButton.
+export default function CustomizeArtwork(props) {
+  if (!CUSTOM_LOOKS_ENABLED) return null;
+  return <CustomizeArtworkButton {...props} />;
+}
+
+export function CustomizeArtworkButton({ mediaType, tmdbId, seasonNumber, defaults = {}, icon = false }) {
   const { user, profile } = useApp();
   const art = useUserArtwork();
   const [open, setOpen] = useState(false);

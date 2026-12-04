@@ -11,7 +11,7 @@
 // would read is in core.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
-import { parsePanelParam, searchWithPanel, samePanel } from '@plot/core/panelLink.js';
+import { parsePanelParam, searchWithPanel, samePanel, panelTypeAllowed } from '@plot/core/panelLink.js';
 
 /**
  * @param {{ onView?: (id: number, type: string, source?: string) => void }} [options]
@@ -78,6 +78,9 @@ export function usePanelRoute({ onView } = {}) {
   }, []);
 
   const openPanel = useCallback((id, type, source, options) => {
+    // A hidden panel type (a person, while talent pages are off) never opens,
+    // whichever surface asked.
+    if (!panelTypeAllowed(type)) return;
     const target = { id: Number(id), type };
     const loc = locationRef.current;
     const current = parsePanelParam(loc.search);

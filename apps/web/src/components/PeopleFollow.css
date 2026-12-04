@@ -10,6 +10,9 @@
 .cast-follow-text { width: 100%; text-align: center; }
 .cast-follow-open:focus-visible, .cast-follow-badge:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .cast-follow-open img, .cast-follow-open .panel-cast-fallback { pointer-events: none; }
+/* Plain face and name, not links, while talent pages are hidden. */
+.cast-follow-open--plain, .cast-follow-text--plain, .crew-follow-open--plain { cursor: default; }
+.crew-follow-open--plain:hover .crew-follow-name { color: inherit; }
 
 /* The darker beige of the page's sunken surface, with a charcoal plus. */
 .cast-follow-badge {

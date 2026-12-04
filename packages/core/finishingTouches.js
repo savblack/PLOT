@@ -9,6 +9,8 @@
 // differs per platform, so like sectionOpenState.js this module owns only the
 // key and the encoding; web reads localStorage, mobile reads AsyncStorage.
 
+import { FOLLOWS_ENABLED, PERSON_ALERTS_ENABLED } from './features.js';
+
 /** @typedef {'watchlist' | 'progress' | 'friends' | 'import' | 'people'} FinishingTouchId */
 
 /**
@@ -153,6 +155,10 @@ export function hideFinishingTouches(state, now = Date.now()) {
  * @property {boolean} [traktImportDone] a Trakt import wrote at least one history row
  * @property {boolean} [showProgress] false hides the step when the watchlist
  *   has no show
+ * @property {boolean} [showFriends] false drops "follow a friend". Defaults to
+ *   FOLLOWS_ENABLED (features.js), so the step goes while follows are hidden
+ * @property {boolean} [showPeople] false drops "follow an actor or director".
+ *   Defaults to PERSON_ALERTS_ENABLED
  */
 
 /**
@@ -165,7 +171,7 @@ export function hideFinishingTouches(state, now = Date.now()) {
  * @param {FinishingTouchSignals} signals
  * @returns {{ steps: FinishingTouchStep[], doneCount: number, total: number, allDone: boolean }}
  */
-export function deriveFinishingTouches({ savedCount = 0, followingCount = 0, importDone = false, peopleCount = 0, progressDone = false, traktImportDone = false, showProgress = true }) {
+export function deriveFinishingTouches({ savedCount = 0, followingCount = 0, importDone = false, peopleCount = 0, progressDone = false, traktImportDone = false, showProgress = true, showFriends = FOLLOWS_ENABLED, showPeople = PERSON_ALERTS_ENABLED }) {
   /** @type {Record<FinishingTouchId, boolean>} */
   const done = {
     watchlist: savedCount > 0,
@@ -174,7 +180,7 @@ export function deriveFinishingTouches({ savedCount = 0, followingCount = 0, imp
     import: importDone === true,
     people: peopleCount > 0,
   };
-  const ids = showProgress ? FINISHING_TOUCH_IDS : FINISHING_TOUCH_IDS.filter(id => id !== 'progress');
+  const ids = FINISHING_TOUCH_IDS.filter(id => (showProgress || id !== 'progress') && (showFriends || id !== 'friends') && (showPeople || id !== 'people'));
   const steps = ids.map(id => ({ id, done: done[id] }));
   const doneCount = steps.filter(s => s.done).length;
   return { steps, doneCount, total: steps.length, allDone: doneCount === steps.length };

@@ -14,7 +14,7 @@ import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { SMART_LISTS } from '@plot/core/copy/smartLists.js';
 import { wantToWatchItems, TOP_LIST_SIZE } from '@plot/core/listCollections.js';
 import { APP_NAV_ITEMS, MY_LISTS_TABS } from '@plot/core/navigation.js';
-import { FAVOURITES_ENABLED } from '@plot/core/features.js';
+import { FAVOURITES_ENABLED, PUBLIC_PROFILES_ENABLED, TALENT_PAGES_ENABLED } from '@plot/core/features.js';
 import { localDateStr, shortDayMonth } from '@plot/core/date.js';
 import { useCalendar } from '../hooks/useCalendar.js';
 import { posterUrl, profileUrl } from '../utils/images.js';
@@ -287,7 +287,7 @@ export default function SearchPalette({ onClose, initialQuery = '' }) {
       openPanel(data.id, 'collection', 'search');
     } else if (kind === 'person') {
       openPanel(data.id, 'person', 'search');
-    } else if (kind === 'friend') {
+    } else if (kind === 'friend' && PUBLIC_PROFILES_ENABLED) {
       navigate(`/u/${data.username}`);
     }
     // Picking something is what makes a search worth remembering; a query
@@ -457,9 +457,10 @@ export default function SearchPalette({ onClose, initialQuery = '' }) {
           <span><Kbd>↵</Kbd> {SEARCH_PALETTE.open}</span>
           {!local && <span><Kbd>{MOD_KEY}</Kbd><Kbd>↵</Kbd> {SEARCH_PALETTE.saveToList}</span>}
           <span className="search-palette-foot-spacer" />
-          {!local && (
+          {/* The @ and / filters are only offered while friends and people show in search. */}
+          {!local && (PUBLIC_PROFILES_ENABLED || TALENT_PAGES_ENABLED) && (
             <span>
-              {SEARCH_PALETTE.filters} <Kbd>@</Kbd> {SEARCH_PALETTE.filterFriends}<span aria-hidden="true">·</span><Kbd>/</Kbd> {SEARCH_PALETTE.filterPeople}
+              {SEARCH_PALETTE.filters}{PUBLIC_PROFILES_ENABLED && <> <Kbd>@</Kbd> {SEARCH_PALETTE.filterFriends}</>}{PUBLIC_PROFILES_ENABLED && TALENT_PAGES_ENABLED && <span aria-hidden="true">·</span>}{TALENT_PAGES_ENABLED && <><Kbd>/</Kbd> {SEARCH_PALETTE.filterPeople}</>}
             </span>
           )}
         </div>

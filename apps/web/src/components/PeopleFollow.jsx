@@ -16,6 +16,7 @@ import { on, PERSON_FOLLOWED_EVENT } from '@plot/core/events.js';
 import { PEOPLE as P } from '@plot/core/copy/people.js';
 import { profileUrl } from '../utils/images.js';
 import { useUserArtwork } from '@plot/core/useUserArtwork.js';
+import { FOLLOWS_ENABLED } from '@plot/core/features.js';
 import './PeopleFollow.css';
 
 export const PlusIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>;
@@ -25,6 +26,7 @@ export const TickIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><polyl
  * A cast headshot with its own Follow badge (variant A on board 1b). The face
  * opens the person; the badge is a separate button. Desktop shows the badge on
  * hover or focus, phones always; a followed person keeps the accent tick.
+ * Without `onOpen` (talent pages hidden) the face and name are plain, not links.
  */
 export function CastFollowCard({ person, following, busy, onOpen, onToggle, showFollow = true }) {
   const art = useUserArtwork();
@@ -33,11 +35,19 @@ export function CastFollowCard({ person, following, busy, onOpen, onToggle, show
   return (
     <div className={`panel-cast-card cast-follow${following ? ' cast-follow--on' : ''}`}>
       <span className="cast-follow-face">
-        <button type="button" className="cast-follow-open" onClick={onOpen} aria-label={P.viewLabel(person.name)}>
-          {image
-            ? <img src={image} alt="" loading="lazy" />
-            : <span className="panel-cast-fallback" aria-hidden="true">{person.name?.charAt(0)}</span>}
-        </button>
+        {onOpen ? (
+          <button type="button" className="cast-follow-open" onClick={onOpen} aria-label={P.viewLabel(person.name)}>
+            {image
+              ? <img src={image} alt="" loading="lazy" />
+              : <span className="panel-cast-fallback" aria-hidden="true">{person.name?.charAt(0)}</span>}
+          </button>
+        ) : (
+          <span className="cast-follow-open cast-follow-open--plain">
+            {image
+              ? <img src={image} alt="" loading="lazy" />
+              : <span className="panel-cast-fallback" aria-hidden="true">{person.name?.charAt(0)}</span>}
+          </span>
+        )}
         {showFollow && (
           <button
             type="button"
@@ -51,27 +61,38 @@ export function CastFollowCard({ person, following, busy, onOpen, onToggle, show
           </button>
         )}
       </span>
-      <button type="button" className="cast-follow-text" onClick={onOpen} tabIndex={-1} aria-hidden="true">
-        <span className="panel-cast-name">{person.name}</span>
-        {role && <span className="panel-cast-role">{role}</span>}
-      </button>
+      {onOpen ? (
+        <button type="button" className="cast-follow-text" onClick={onOpen} tabIndex={-1} aria-hidden="true">
+          <span className="panel-cast-name">{person.name}</span>
+          {role && <span className="panel-cast-role">{role}</span>}
+        </button>
+      ) : (
+        <span className="cast-follow-text cast-follow-text--plain">
+          <span className="panel-cast-name">{person.name}</span>
+          {role && <span className="panel-cast-role">{role}</span>}
+        </span>
+      )}
     </div>
   );
 }
 
-/** "Directed by" / "Created by": headshot, name, role, and Follow to the right. */
+/** "Directed by" / "Created by": headshot, name, role, and Follow to the right.
+ * Without `onOpen` (talent pages hidden) the row is plain, not a link. */
 export function CrewFollowRow({ person, roleLabel, following, busy, onOpen, onToggle, showFollow = true }) {
   const art = useUserArtwork();
   const image = profileUrl(art.path('person', person.id, 'profile') || person.profile_path);
+  const body = <>
+    {image ? <img src={image} alt="" loading="lazy" /> : <span className="crew-follow-fallback" aria-hidden="true">{person.name?.charAt(0)}</span>}
+    <span className="crew-follow-text">
+      <span className="crew-follow-name">{person.name}</span>
+      <span className="crew-follow-role">{roleLabel}</span>
+    </span>
+  </>;
   return (
     <div className="crew-follow-row">
-      <button type="button" className="crew-follow-open" onClick={onOpen} aria-label={P.viewLabel(person.name)}>
-        {image ? <img src={image} alt="" loading="lazy" /> : <span className="crew-follow-fallback" aria-hidden="true">{person.name?.charAt(0)}</span>}
-        <span className="crew-follow-text">
-          <span className="crew-follow-name">{person.name}</span>
-          <span className="crew-follow-role">{roleLabel}</span>
-        </span>
-      </button>
+      {onOpen
+        ? <button type="button" className="crew-follow-open" onClick={onOpen} aria-label={P.viewLabel(person.name)}>{body}</button>
+        : <span className="crew-follow-open crew-follow-open--plain">{body}</span>}
       {showFollow && <FollowPill following={following} busy={busy} name={person.name} onClick={onToggle} size="xs" />}
     </div>
   );
@@ -104,7 +125,7 @@ export function PersonFollow({ person }) {
     <div className="person-follow">
       <FollowPill following={following} busy={f.busyId === person.id} name={person.name} onClick={() => f.toggle(person)} />
       {following
-        ? <button type="button" className="person-follow-note person-follow-link" onClick={() => navigate('/your-people')}>{P.page.title}</button>
+        ? (FOLLOWS_ENABLED && <button type="button" className="person-follow-note person-follow-link" onClick={() => navigate('/your-people')}>{P.page.title}</button>)
         : <span className="person-follow-note">{P.explainer}</span>}
       {f.failed && <span className="person-follow-note" role="alert">{P.error}</span>}
       {f.sheet}
@@ -146,7 +167,7 @@ export function FollowToastHost() {
   return (
     <FollowToastView
       {...toast}
-      onView={() => { setToast(null); navigate('/your-people'); }}
+      onView={() => { setToast(null); if (FOLLOWS_ENABLED) navigate('/your-people'); }}
       onDismiss={() => setToast(null)}
     />
   );

@@ -7,6 +7,7 @@ import './AuthPage.css';
 import { loadSupabase } from '../utils/loadSupabase.js';
 import PlotLogo from '../components/PlotLogo.jsx';
 import AuthShelf from '../components/AuthShelf.jsx';
+import { COMMUNITY_PAGE_ENABLED } from '@plot/core/features.js';
 
 // The marketing site doubles as the logged-out home.
 const MARKETING_URL = 'https://theplot.tv';
@@ -79,7 +80,7 @@ export default function LogoutPage() {
         </div>
 
         <p className="auth-panel-footer">
-          By continuing you agree to our <Link to="/terms">Terms</Link>, <Link to="/community">Community Standards</Link> and <Link to="/privacy">Privacy Policy</Link>.
+          By continuing you agree to our <Link to="/terms">Terms</Link>{COMMUNITY_PAGE_ENABLED && <>, <Link to="/community">Community Standards</Link></>} and <Link to="/privacy">Privacy Policy</Link>.
         </p>
       </div>
     </div>

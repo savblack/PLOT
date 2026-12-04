@@ -14,6 +14,7 @@ import { cachePage } from '../_lib/edgeCache.js';
 // Routing: file path functions/list/[id].js → /list/<id>.
 import { ogCard } from '../_lib/og-card.js';
 import { colors } from '../../packages/core/tokens.js';
+import { PUBLIC_PROFILES_ENABLED } from '../../packages/core/features.js';
 
 // Warm brand neutrals from the canonical token source, so this page can't drift
 // from the app the way the old zinc literals did.
@@ -115,8 +116,13 @@ async function listPage({ request, params }) {
   const url = `https://${host}/list/${encodeURIComponent(id)}`;
   // The branded list card: name, owner, first five posters — see _lib/og-card.js.
   const ogImage = ogCard(host, { list: id });
+  // The owner's name links to their profile only while public profiles are
+  // shown (PUBLIC_PROFILES_ENABLED in packages/core/features.js). Hidden, it is
+  // plain text, so a shared list never points at a page that only leads Home.
   const ownerLine = owner
-    ? `<span class="by">by <a href="https://${host}/u/${encodeURIComponent(owner.username)}">@${esc(owner.username)}</a></span>`
+    ? (PUBLIC_PROFILES_ENABLED
+      ? `<span class="by">by <a href="https://${host}/u/${encodeURIComponent(owner.username)}">@${esc(owner.username)}</a></span>`
+      : `<span class="by">by @${esc(owner.username)}</span>`)
     : '';
   const count = items.length;
   const desc = `${count} title${count === 1 ? '' : 's'} in "${list.name}"${owner ? ` by @${owner.username}` : ''} on plot.`;

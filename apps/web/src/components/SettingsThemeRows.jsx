@@ -6,6 +6,7 @@
 // this file only renders.
 import { THEME_FAMILIES, THEME_MODES, isPremiumFamily } from '@plot/core/themes.js';
 import ThemeChip from './ThemeChip.jsx';
+import { CUSTOM_LOOKS_ENABLED } from '@plot/core/features.js';
 import { SETTINGS_VIEW } from '../copy/settingsView.js';
 import { regionalWords } from '../utils/spelling.js';
 import { SettingsTextAction } from './SettingsPage.jsx';
@@ -61,7 +62,9 @@ export default function SettingsThemeRows({ mode, family, setMode, setFamily, is
         </div>
       </div>
 
-      <div className="settings-row settings-theme-row" style={{ cursor: 'default' }}>
+      {/* The Premium themes row and its gallery link are hidden with
+          CUSTOM_LOOKS_ENABLED. Light, Dark and System above stay. */}
+      {CUSTOM_LOOKS_ENABLED && <div className="settings-row settings-theme-row" style={{ cursor: 'default' }}>
         <div className="settings-row-left">
           <div className="settings-row-icon">
             <svg viewBox="0 0 24 24" strokeLinecap="round" strokeLinejoin="round"><circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c3.31 0 6-2.69 6-6 0-4.96-4.49-9-10-9z"/></svg>
@@ -95,7 +98,7 @@ export default function SettingsThemeRows({ mode, family, setMode, setFamily, is
             <SettingsTextAction onClick={onPreview} label={A.previewLabel}>{A.preview}</SettingsTextAction>
           </span>
         </div>
-      </div>
+      </div>}
     </>
   );
 }

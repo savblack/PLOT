@@ -7,15 +7,20 @@ import { usePremium } from './usePremium.js';
 import { usePeopleFollows } from '@plot/core/usePeopleFollows.js';
 import { emit, PERSON_FOLLOWED_EVENT } from '@plot/core/events.js';
 import UpgradeSheet from '../components/UpgradeSheet.jsx';
+import { PERSON_ALERTS_ENABLED } from '@plot/core/features.js';
 
 /**
  * Follow / unfollow one person, with the Premium gate and the toast.
  * Returns the state for a control plus the upgrade sheet to render.
+ *
+ * While following people is hidden (PERSON_ALERTS_ENABLED in features.js) it
+ * reads nothing and reports signedIn false, which is what every surface
+ * checks before drawing a Follow control, so none is drawn.
  */
 export function useFollowPerson() {
   const app = useApp() ?? {};
   const premium = usePremium(app.profile);
-  const people = usePeopleFollows(app.user?.id);
+  const people = usePeopleFollows(PERSON_ALERTS_ENABLED ? app.user?.id : null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [busyId, setBusyId] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -23,7 +28,7 @@ export function useFollowPerson() {
   const knownFree = premium.billing !== null && !premium.isPremium;
 
   const toggle = async (person) => {
-    if (!person?.id || busyId) return;
+    if (!PERSON_ALERTS_ENABLED || !person?.id || busyId) return;
     setFailed(false);
     if (people.isFollowing(person.id)) {
       setBusyId(person.id);
@@ -42,7 +47,7 @@ export function useFollowPerson() {
   };
 
   return {
-    signedIn: !!app.user?.id,
+    signedIn: PERSON_ALERTS_ENABLED && !!app.user?.id,
     isFollowing: people.isFollowing,
     busyId,
     failed,

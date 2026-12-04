@@ -1,5 +1,6 @@
 // Web-only Stripe portal navigation is injected by SettingsView. Checkout is
 // deliberately informational: this component never invokes a billing endpoint.
+import { SUPPORT_LINK_ENABLED } from '@plot/core/features.js';
 import { Link, useNavigate } from 'react-router-dom';
 import { SETTINGS_VIEW as T } from '../copy/settingsView.js';
 import { PLANS_PAGE } from '../copy/plansPage.js';
@@ -59,7 +60,8 @@ export default function SettingsBilling({ isPremium, canManage = false, billing,
   const state = membershipState(billing, { isPremium, canManage });
   // Someone paying for Premium is not asked for a tip as well. Premium given
   // by Plot, and everyone on Free, still see the support note.
-  const support = (
+  // The Ko-fi note is hidden with SUPPORT_LINK_ENABLED (features.js).
+  const support = SUPPORT_LINK_ENABLED && (
     <div className="settings-support">
       <h3>{T.billing.supportTitle}</h3>
       <p>{T.billing.supportHint}</p>

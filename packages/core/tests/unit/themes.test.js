@@ -34,23 +34,36 @@ test('every family in the data ships (no hidden candidates right now)', () => {
 });
 
 test('only a confirmed entitlement unlocks a Premium family', () => {
-  assert.equal(canUseFamily('sage', true), true);
-  assert.equal(canUseFamily('sage', false), false);
-  assert.equal(canUseFamily('sage', null), false);
-  assert.equal(canUseFamily('sage', undefined), false);
-  assert.equal(canUseFamily('sepia', true), false);
-  assert.equal(canUseFamily('toString', true), false);
+  // The third argument is "Premium themes are on": the rule as it is with the gallery showing.
+  assert.equal(canUseFamily('sage', true, true), true);
+  assert.equal(canUseFamily('sage', false, true), false);
+  assert.equal(canUseFamily('sage', null, true), false);
+  assert.equal(canUseFamily('sage', undefined, true), false);
+  assert.equal(canUseFamily('sepia', true, true), false);
+  assert.equal(canUseFamily('toString', true, true), false);
+});
+
+test('with Premium themes hidden, nobody can pick one and a stored one shows as the default', () => {
+  for (const id of PREMIUM_FAMILIES) {
+    assert.equal(canUseFamily(id, true), false);
+    assert.equal(effectiveFamily(id, true), 'default');
+    assert.equal(effectiveFamily(id, null), 'default');
+  }
+  assert.equal(canUseFamily('default', false), true);
+  assert.equal(effectiveFamily('default', true), 'default');
+  // What is stored is read back untouched, so the pick returns with the switch.
+  assert.deepEqual(readThemePreference('dark', 'sage'), { family: 'sage', mode: 'dark', migrated: false });
 });
 
 test('a Premium family falls back to the default once Premium is known to be off, and is kept while loading', () => {
   for (const id of PREMIUM_FAMILIES) {
-    assert.equal(effectiveFamily(id, false), 'default');
-    assert.equal(effectiveFamily(id, true), id);
-    assert.equal(effectiveFamily(id, null), id);
-    assert.equal(effectiveFamily(id, undefined), id);
+    assert.equal(effectiveFamily(id, false, true), 'default');
+    assert.equal(effectiveFamily(id, true, true), id);
+    assert.equal(effectiveFamily(id, null, true), id);
+    assert.equal(effectiveFamily(id, undefined, true), id);
   }
-  assert.equal(effectiveFamily('default', false), 'default');
-  assert.equal(effectiveFamily('sepia', true), 'default');
+  assert.equal(effectiveFamily('default', false, true), 'default');
+  assert.equal(effectiveFamily('sepia', true, true), 'default');
 });
 
 test('the stored mode and family read back as a preference', () => {

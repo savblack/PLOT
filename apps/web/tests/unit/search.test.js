@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { ALL_SCOPE_PREFIXES } from '@plot/core/search.js';
 import { classifySearchResults, demotePlaceholderTitles, isPlaceholderTitle, matchLibrary, mergeSearchResults, parseSearchQuery, parseSearchScope, pickLeadingMatch, pushRecentSearch, rankSearchResults } from '../../src/utils/search.js';
 
 test('classifySearchResults keeps playable movie and tv results', () => {
@@ -49,11 +50,18 @@ test('rankSearchResults puts the exact title above a more popular near-miss', ()
 });
 
 test('parseSearchScope reads the @ and / prefixes and leaves everything else alone', () => {
-  assert.deepEqual(parseSearchScope('@sam'), { scope: 'friends', term: 'sam' });
-  assert.deepEqual(parseSearchScope('/ damon'), { scope: 'people', term: 'damon' });
-  assert.deepEqual(parseSearchScope('  dune 2021 '), { scope: 'all', term: 'dune 2021' });
-  assert.deepEqual(parseSearchScope(''), { scope: 'all', term: '' });
-  assert.deepEqual(parseSearchScope('@'), { scope: 'friends', term: '' });
+  // The full rule, with accounts and people both searchable.
+  const all = ALL_SCOPE_PREFIXES;
+  assert.deepEqual(parseSearchScope('@sam', all), { scope: 'friends', term: 'sam' });
+  assert.deepEqual(parseSearchScope('/ damon', all), { scope: 'people', term: 'damon' });
+  assert.deepEqual(parseSearchScope('  dune 2021 ', all), { scope: 'all', term: 'dune 2021' });
+  assert.deepEqual(parseSearchScope('', all), { scope: 'all', term: '' });
+  assert.deepEqual(parseSearchScope('@', all), { scope: 'friends', term: '' });
+});
+
+test('with public profiles and talent pages hidden, @ and / are searched as typed', () => {
+  assert.deepEqual(parseSearchScope('@sam'), { scope: 'all', term: '@sam' });
+  assert.deepEqual(parseSearchScope('/ damon'), { scope: 'all', term: '/ damon' });
 });
 
 const buckets = {

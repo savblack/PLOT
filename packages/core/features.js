@@ -32,3 +32,142 @@ export const ALERT_EMAIL_ENABLED = false;
  * - The store description in docs/ops/app-store-listing.md.
  */
 export const GUIDE_ENABLED = false;
+
+/* ── Pivot cuts (Savannah, 2 Dec 2026) ──────────────────────────────────────
+ * Plot keeps its core loop (save, track, discover) and hides the low-use
+ * features below. Each switch is off by default and hides its feature on web
+ * and on iPhone: every way in is removed, and its page or screen sends you
+ * Home, so an old link or bookmark never lands on a dead end. Nothing is
+ * deleted: the code, the tables, the saved choices, data export and
+ * delete-account are all kept, so flipping a switch to true brings that
+ * feature back as it was. Server jobs cannot read these switches; the ones
+ * still running for a hidden feature are listed in docs/ops/pivot-cut-flags.md.
+ * The pricing and marketing copy still names some of these and is rewritten
+ * separately (see the same doc).
+ */
+
+/**
+ * INSIGHTS_ENABLED: the Insights page (/insights, mobile (app)/insights) and
+ * its menu item on both apps.
+ */
+export const INSIGHTS_ENABLED = false;
+
+/**
+ * NEW_RELEASES_PAGE_ENABLED: the New Releases page (/new-releases, mobile
+ * (app)/new-releases) and its menu item. Shelves on Home are not part of it.
+ */
+export const NEW_RELEASES_PAGE_ENABLED = false;
+
+/**
+ * BROWSE_ENABLED: the Browse page (/browse, mobile (app)/browse), which lists
+ * titles sharing a keyword. Off, the keyword chips on a title are plain labels.
+ * Genre chips are not part of it: they open Home filtered to that genre.
+ */
+export const BROWSE_ENABLED = false;
+
+/**
+ * TALENT_PAGES_ENABLED: a person's page (/person/:id, the person panel, mobile
+ * (app)/person/[id]) and people in search. Off, cast and crew names are plain
+ * text. Following a person is PERSON_ALERTS_ENABLED.
+ */
+export const TALENT_PAGES_ENABLED = false;
+
+/**
+ * PUBLIC_PROFILES_ENABLED: public profiles (/u/:username and its history,
+ * favorites and lists sections; mobile (app)/u/[username], profile and
+ * profile-section), "View your profile", the profile link and share rows in
+ * Settings, and accounts in search. A single list shared by link
+ * (app.theplot.tv/list/<id>) is a separate page and keeps working. Name,
+ * username, photo and email stay in Settings. So do the two privacy controls
+ * (public or private profile, who sees the watchlist): the server-rendered
+ * profile page and the profile sitemap cannot read this switch and still serve
+ * a public profile, so the way to make one private must stay reachable.
+ */
+export const PUBLIC_PROFILES_ENABLED = false;
+
+/**
+ * FOLLOWS_ENABLED: Your people (/your-people) and its Home shelf and
+ * suggestions, follow requests, follow buttons for accounts, and the follow
+ * rows in Notifications.
+ */
+export const FOLLOWS_ENABLED = false;
+
+/**
+ * TOP_FIVE_ENABLED: Top 5 movies and shows: the My Lists section (the `top10`
+ * tab on mobile), "Add to Top 5" on a title, the search rows and the Top 5
+ * share card.
+ */
+export const TOP_FIVE_ENABLED = false;
+
+/**
+ * CUSTOM_LOOKS_ENABLED: the Premium ways to restyle Plot: the themes gallery
+ * and theme chips, alternate app icons, pinned shelves on Home and custom
+ * artwork. Off, everyone sees Light or Dark (or System), no pinned shelves and
+ * the standard artwork, and nobody can pick a new icon. A saved theme, pin or
+ * artwork choice is left exactly as stored and returns with the switch. An
+ * alternate icon already on someone's Home Screen stays there: iOS keeps no
+ * second copy of that choice, so putting the standard icon back would discard
+ * it (and show a system alert). The free Customize Home (shelf order and
+ * hidden shelves) is not part of it.
+ */
+export const CUSTOM_LOOKS_ENABLED = false;
+
+/**
+ * PERSON_ALERTS_ENABLED: following a person for alerts about their new work,
+ * and season-ready alerts (the Premium alert buttons on a title, the People
+ * and alerts group in Settings, and their rows in Notifications). The free
+ * in-app episode and streaming alerts are not part of it.
+ */
+export const PERSON_ALERTS_ENABLED = false;
+
+/**
+ * COMMUNITY_PAGE_ENABLED: the community guidelines page inside the app
+ * (/community on web, the Settings row on iPhone) and the links to it. The
+ * marketing site's own page (theplot.tv/community.html) is separate.
+ */
+export const COMMUNITY_PAGE_ENABLED = false;
+
+/**
+ * SUPPORT_LINK_ENABLED: the Ko-fi "Support Plot" link in the account menu, the
+ * drawer and Settings. Supporter badges on avatars are not part of it.
+ */
+export const SUPPORT_LINK_ENABLED = false;
+
+/** Nav ids (navigation.js) whose page is behind a switch above that is off. */
+export const HIDDEN_NAV_IDS = Object.freeze([
+  ...(INSIGHTS_ENABLED ? [] : ['insights']),
+  ...(NEW_RELEASES_PAGE_ENABLED ? [] : ['new-releases']),
+]);
+
+/**
+ * Upgrade-sheet reasons (upgradeSheet.js) that belong to a hidden feature.
+ * Nothing may open the Premium upgrade sheet for one of these.
+ * @type {readonly string[]}
+ */
+export const HIDDEN_UPGRADE_REASONS = Object.freeze([
+  ...(CUSTOM_LOOKS_ENABLED ? [] : ['themes', 'pins', 'artwork']),
+  ...(PERSON_ALERTS_ENABLED ? [] : ['alerts', 'seasonAlerts']),
+]);
+
+/**
+ * The reason to open the upgrade sheet with, or null when it belongs to a
+ * hidden feature. Both apps pass every reason through this where the sheet is
+ * drawn, so a missed call site still cannot show it.
+ * @template {string | null | undefined} T
+ * @param {T} reason
+ * @returns {T | null}
+ */
+export function upgradeReasonAllowed(reason) {
+  return reason && HIDDEN_UPGRADE_REASONS.includes(reason) ? null : reason;
+}
+
+/**
+ * Notification types (notifications.type) that point at a hidden feature.
+ * Rows of these types are not listed or counted while the switch is off, so
+ * nobody taps one and lands nowhere. They stay in the database.
+ * @type {readonly string[]}
+ */
+export const HIDDEN_NOTIFICATION_TYPES = Object.freeze([
+  ...(FOLLOWS_ENABLED ? [] : ['follow_request', 'new_follower', 'follow_accepted']),
+  ...(PERSON_ALERTS_ENABLED ? [] : ['person_release', 'season_ready']),
+]);

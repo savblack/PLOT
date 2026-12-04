@@ -1,5 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from './supabase.js';
+import { HIDDEN_NOTIFICATION_TYPES } from './features.js';
+
+// Rows about a hidden feature (a follow, a person alert) are neither counted
+// nor listed while its switch is off (features.js). They stay in the table.
+const HIDDEN_TYPES_FILTER = `(${HIDDEN_NOTIFICATION_TYPES.join(',')})`;
 
 /**
  * In-app notifications for the signed-in user: accepted follow requests, new
@@ -13,8 +18,10 @@ export function useNotifications(userId) {
 
   const refreshCount = useCallback(async () => {
     if (!userId) { setUnread(0); return; }
-    const { count } = await supabase.from('notifications')
+    let query = supabase.from('notifications')
       .select('id', { count: 'exact', head: true }).is('read_at', null);
+    if (HIDDEN_NOTIFICATION_TYPES.length) query = query.not('type', 'in', HIDDEN_TYPES_FILTER);
+    const { count } = await query;
     setUnread(count || 0);
   }, [userId]);
 
@@ -22,7 +29,7 @@ export function useNotifications(userId) {
     if (!userId) { setList([]); return; }
     setLoading(true);
     const { data } = await supabase.rpc('list_notifications');
-    setList(data || []);
+    setList((data || []).filter(n => !HIDDEN_NOTIFICATION_TYPES.includes(n.type)));
     setLoading(false);
   }, [userId]);
 

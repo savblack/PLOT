@@ -8,6 +8,8 @@ import { useMemo } from 'react';
 import {
   View, Text, ScrollView, StyleSheet,
 } from 'react-native';
+import { Redirect } from 'expo-router';
+import { FOLLOWS_ENABLED } from '@plot/core/features.js';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -22,7 +24,7 @@ import { Palette, fontFamily, fontSize, spacing } from '../../lib/tokens';
 import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
 import Button from '../../components/Button';
 
-export default function RequestsScreen() {
+function RequestsScreenBody() {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
@@ -100,3 +102,9 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   rowHandle: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, color: colors.textMuted, marginTop: 1 },
   rowActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 0 },
 });
+
+/** Hidden while FOLLOWS_ENABLED is off (@plot/core/features.js): a link here goes Home. */
+export default function RequestsScreen() {
+  if (!FOLLOWS_ENABLED) return <Redirect href="/(app)" />;
+  return <RequestsScreenBody />;
+}

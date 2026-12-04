@@ -13,7 +13,7 @@
     // themes.js by `pnpm run tokens:build`. The Premium check happens once
     // React has the profile; this only paints the stored choice.
     // @palettes:start
-    var families = { 'sage': 1, 'mist': 1, 'blush': 1, 'plum': 1, 'ink': 1 };
+    var families = {  };
     var legacy = { 'sage': ['sage', 'light'], 'cinema': ['sage', 'dark'], 'mist': ['mist', 'light'], 'midnight': ['mist', 'dark'], 'ink': ['ink', 'light'], 'linen': ['default', 'light'], 'espresso': ['default', 'dark'], 'clay': ['default', 'dark'], 'burgundy': ['default', 'dark'], 'rose': ['blush', 'light'] };
     var familyAliases = { 'rose': 'blush' };
     // @palettes:end

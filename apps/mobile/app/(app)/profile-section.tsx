@@ -10,7 +10,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconChevronLeft } from '../../components/icons';
 import Loader from '../../components/Loader';
@@ -20,7 +20,7 @@ import { useMediaPanel } from '../../contexts/MediaPanelContext';
 import { useAppData } from '../../contexts/AppDataContext';
 import { usePublicProfile } from '../../hooks/usePublicProfile';
 import { favoriteWords } from '../../lib/spelling';
-import { FAVOURITES_ENABLED } from '@plot/core/features.js';
+import { FAVOURITES_ENABLED, PUBLIC_PROFILES_ENABLED } from '@plot/core/features.js';
 import { Palette, fontFamily, fontSize, spacing } from '../../lib/tokens';
 import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
 import { profileHistoryPage, profileFavouritesPage } from '@plot/core/publicProfileLayout.js';
@@ -36,7 +36,7 @@ type Section = 'history' | 'favourites' | 'lists';
 
 interface PageResult { items: ShelfItem[]; hasMore: boolean; page: number; retry: number; error: boolean }
 
-export default function ProfileSectionScreen() {
+function ProfileSectionScreenBody() {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
@@ -143,3 +143,9 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   sparse: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, color: colors.textSecondary },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
 });
+
+/** Hidden while PUBLIC_PROFILES_ENABLED is off (@plot/core/features.js): a link here goes Home. */
+export default function ProfileSectionScreen() {
+  if (!PUBLIC_PROFILES_ENABLED) return <Redirect href="/(app)" />;
+  return <ProfileSectionScreenBody />;
+}
