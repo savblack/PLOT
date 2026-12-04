@@ -4,9 +4,9 @@ import { AUTH_HEADERS } from './proxy.js';
 import { keep, lookup, tagged } from './edgeCache.js';
 
 const EMPTY = '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>';
-// Bumped 2026-12-03 (adult titles removed from the title sitemap). Cache API entries are not
+// Bumped 2026-12-04 (adult list changes drop titles from the title sitemap). Cache API entries are not
 // cleared by a zone purge-by-URL, so a bump is how a stored sitemap is dropped before its 24h expiry.
-export const SITEMAP_CACHE_VERSION = 3;
+export const SITEMAP_CACHE_VERSION = 4;
 const SHAREABLE = 'public, s-maxage=86400, stale-while-revalidate=604800';
 
 /**
