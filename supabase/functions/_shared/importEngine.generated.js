@@ -2404,130 +2404,8 @@ function importRpc(name, args, userId) {
   return supabase.rpc(`${name}_as`, { p_user: userId, ...args });
 }
 
-// packages/core/importAnnotations.js
-async function writeImportedAnnotations({ userId, resolved, onProgress }) {
-  const matched = resolved.filter((row) => row.status === "matched");
-  if (!userId || !getConfig().importAnnotationsEnabled) return { inserted: 0, duplicates: 0, failed: matched.length };
-  let records;
-  try {
-    records = matched.map((row) => {
-      if (!row.annotation || !["rating", "review"].includes(row.annotation.kind) || !Number.isSafeInteger(row.tmdbId) || row.tmdbId <= 0 || !["movie", "tv"].includes(row.mediaType)) throw new Error("A confirmed annotation is required");
-      return {
-        source: row.source,
-        source_key: importEventIdentity(row),
-        tmdb_id: row.tmdbId,
-        media_type: row.mediaType,
-        annotation_scope: row.annotationScope,
-        season_number: row.seasonNumber ?? null,
-        episode_number: row.episodeNumber ?? null,
-        annotation: row.annotation,
-        external_ids: row.externalIds || {}
-      };
-    });
-  } catch {
-    return { inserted: 0, duplicates: 0, failed: matched.length };
-  }
-  let inserted = 0, duplicates = 0, failed = 0;
-  for (let offset = 0; offset < records.length; offset += 50) {
-    const batch = records.slice(offset, offset + 50);
-    try {
-      const { data, error } = await importRpc("import_saved_annotations", { p_records: batch }, userId);
-      if (error) failed += batch.length;
-      else {
-        inserted += data.inserted;
-        duplicates += data.duplicates;
-      }
-    } catch {
-      failed += batch.length;
-    }
-    onProgress?.(Math.min(offset + batch.length, records.length), records.length);
-  }
-  return { inserted, duplicates, failed };
-}
-
-// packages/core/events.js
-var LISTS_CHANGED_EVENT = "plot:lists-changed";
-var HISTORY_CHANGED_EVENT = "plot:history-changed";
-var listeners = /* @__PURE__ */ new Map();
-function emit(event, payload) {
-  listeners.get(event)?.forEach((fn) => {
-    try {
-      fn(payload);
-    } catch (err2) {
-      console.error(`[events] listener for "${event}" threw`, err2);
-    }
-  });
-}
-
-// packages/core/importLists.js
-async function writeImportedList({ userId, resolved, onProgress }) {
-  const destination = resolved[0]?.destination;
-  const matched = resolved.filter((row) => row.status === "matched");
-  const unavailable = (reason) => ({ inserted: 0, duplicates: 0, failed: matched.length, notImported: reason });
-  if (!getConfig().importEventsEnabled) return unavailable("not_available");
-  if (!userId || !destination || resolved.some((row) => row.destination?.key !== destination.key)) return unavailable("invalid_list");
-  if (resolved[0].listSelected === false) return { inserted: 0, duplicates: 0, failed: 0, notImported: "not_selected" };
-  let inserted = 0, duplicates = 0, failed = 0;
-  for (let offset = 0; offset < matched.length; offset += 50) {
-    const batch = matched.slice(offset, offset + 50);
-    try {
-      if (batch.some((row) => !Number.isSafeInteger(row.tmdbId) || row.tmdbId <= 0 || !["movie", "tv"].includes(row.mediaType) || !row.tmdbTitle)) throw new Error("A confirmed title is required");
-      const records = batch.map((row) => ({
-        source_key: importEventIdentity(row),
-        note: row.listNote || null,
-        source_rating: row.rating ?? null,
-        source_rated_at: row.ratedAt || null,
-        source_metadata: row.sourceMetadata || null,
-        summary: { tmdb_id: row.tmdbId, media_type: row.mediaType, title: row.tmdbTitle, poster_path: row.posterPath || null }
-      }));
-      const { data, error } = await importRpc("import_saved_list", { p_list: destination, p_records: records }, userId);
-      if (error) failed += batch.length;
-      else if (data.not_imported) return { inserted, duplicates, failed: matched.length - inserted - duplicates, notImported: data.not_imported };
-      else {
-        inserted += data.inserted;
-        duplicates += data.duplicates;
-      }
-    } catch {
-      failed += batch.length;
-    }
-    onProgress?.(Math.min(offset + batch.length, matched.length), matched.length);
-  }
-  if (inserted) emit(LISTS_CHANGED_EVENT);
-  return { inserted, duplicates, failed, notImported: "" };
-}
-
-// packages/core/importPlan.js
-var titleKey = (r) => `${r.tmdb_id}::${r.media_type}`;
-function planHistoryImport({ rows, existing = [] }) {
-  const known = new Set(existing.map(titleKey));
-  const planned = /* @__PURE__ */ new Map();
-  let alreadyInHistory = 0;
-  let collapsed = 0;
-  for (const row of rows) {
-    const k = titleKey(row);
-    if (known.has(k)) {
-      alreadyInHistory++;
-      continue;
-    }
-    const seen = planned.get(k);
-    if (!seen) {
-      planned.set(k, row);
-      continue;
-    }
-    if (row.watched_at && (!seen.watched_at || row.watched_at > seen.watched_at)) planned.set(k, row);
-    collapsed++;
-  }
-  return { rows: [...planned.values()], alreadyInHistory, collapsed };
-}
-
-// packages/core/media.js
-function genreIdsFromItem(item) {
-  if (Array.isArray(item?.genre_ids)) return item.genre_ids.filter(Number.isInteger);
-  if (Array.isArray(item?.genres)) {
-    return item.genres.map((g) => typeof g === "number" ? g : g?.id).filter(Number.isInteger);
-  }
-  return [];
-}
+// packages/core/authTimeout.js
+var AUTH_TIMEOUT_MESSAGE = "auth-timeout";
 
 // packages/core/actionFailures.js
 var FAILED_ACTIONS = Object.freeze({
@@ -2593,6 +2471,243 @@ var FAILED_LOADS = Object.freeze({
   // (reviews.js). The panel hides both rows rather than erroring.
   CRITIC_SCORE: "critic_score"
 });
+var SQLSTATE = /^[0-9A-Z]{5}$/;
+var POSTGREST = /^PGRST\d+$/;
+function classifyFailure(error) {
+  if (!error) return "no_data";
+  const code = typeof error.code === "string" ? error.code : "";
+  const status = Number(error.status) || 0;
+  const message = String(error.message || "");
+  if (code === "PGRST301" || code === "PGRST302" || status === 401 || /jwt/i.test(message)) return "auth";
+  if (code === "42501" || status === 403) return "permission";
+  if (code === "23505" || status === 409) return "conflict";
+  if (code.startsWith("23")) return "constraint";
+  if (code === "PGRST116" || status === 404) return "not_found";
+  if (code === "57014") return "timeout";
+  if (message === AUTH_TIMEOUT_MESSAGE) return "timeout";
+  if (code.startsWith("42") || code === "PGRST204" || code === "PGRST205") return "schema";
+  if (status >= 500 || code.startsWith("P0") || code.startsWith("XX")) return "server";
+  if (!code && !status && /fetch|network|load failed/i.test(message)) return "network";
+  return "unknown";
+}
+function errorIdentity(error) {
+  const out = {};
+  const code = typeof error?.code === "string" ? error.code : "";
+  if (SQLSTATE.test(code) || POSTGREST.test(code)) out.error_code = code;
+  const status = Number(error?.status);
+  if (Number.isInteger(status) && status > 0) out.http_status = status;
+  return out;
+}
+
+// packages/core/importRetry.js
+var RETRY_DELAYS = [400, 1200];
+var RETRY_BUDGET_MS = 8e3;
+var sleep = (ms) => new Promise((res) => setTimeout(res, ms));
+var jitter = (ms) => Math.round(ms * (0.75 + Math.random() * 0.5));
+function createImportRetry(overrides = {}) {
+  return { delays: RETRY_DELAYS, budgetMs: RETRY_BUDGET_MS, sleep, jitter, ...overrides, waited: 0 };
+}
+function describeImportFailure(error, status) {
+  const http = Number(error?.status) || Number(status) || 0;
+  const code = typeof error?.code === "string" ? error.code : "";
+  let kind = classifyFailure(error ? { code, status: http, message: error.message } : null);
+  if (kind === "unknown" && status === 0) kind = "network";
+  const transient = kind === "network" || kind === "timeout" || http === 408 || http === 429 || kind === "server" && !code.startsWith("P0");
+  return { error_kind: kind, ...errorIdentity({ code, status: http }), transient };
+}
+var IMPORT_NOT_SENT = Object.freeze({ error_kind: (
+  /** @type {FailureKind} */
+  "client_state"
+), transient: false });
+async function runImportWrite(call, retry) {
+  for (let attempt = 0; ; attempt++) {
+    let failure;
+    try {
+      const result = await call();
+      if (!result?.error && result?.data != null) return { data: result.data, failure: null };
+      failure = describeImportFailure(result?.error ?? null, result?.status);
+    } catch (error) {
+      failure = describeImportFailure(error || {});
+    }
+    const delay = retry.delays[attempt];
+    if (!failure.transient || delay === void 0) return { data: null, failure };
+    const wait = retry.jitter(delay);
+    if (retry.waited + wait > retry.budgetMs) return { data: null, failure };
+    retry.waited += wait;
+    await retry.sleep(wait);
+  }
+}
+function noteImportFailure(failures, failure, count) {
+  if (!(count > 0)) return;
+  const known = failures.find((f) => f.error_kind === failure.error_kind && f.error_code === failure.error_code && f.http_status === failure.http_status);
+  if (known) {
+    known.count += count;
+    known.transient = known.transient && failure.transient;
+  } else failures.push({ ...failure, count });
+}
+function withImportFailures(outcome, failures) {
+  return failures.length ? { ...outcome, failures } : outcome;
+}
+function mergeImportFailures(...lists) {
+  const merged = [];
+  for (const list of lists) for (const failure of list || []) {
+    const { count, ...reason } = failure;
+    noteImportFailure(merged, reason, count);
+  }
+  return merged;
+}
+function mainImportFailure(failures) {
+  const main = (failures || []).reduce(
+    (top, f) => !top || f.count > top.count ? f : top,
+    /** @type {ImportFailureCount | null} */
+    null
+  );
+  if (!main) return {};
+  const out = { error_kind: main.error_kind };
+  if (main.error_code) out.error_code = main.error_code;
+  if (main.http_status) out.http_status = main.http_status;
+  return out;
+}
+function importFailuresRetryable(outcome) {
+  return (outcome?.failed || 0) > 0 && (outcome?.failures || []).some((f) => f.transient);
+}
+
+// packages/core/importAnnotations.js
+async function writeImportedAnnotations({ userId, resolved, onProgress, retry = createImportRetry() }) {
+  const matched = resolved.filter((row) => row.status === "matched");
+  const notSent = () => withImportFailures({ inserted: 0, duplicates: 0, failed: matched.length }, matched.length ? [{ ...IMPORT_NOT_SENT, count: matched.length }] : []);
+  if (!userId || !getConfig().importAnnotationsEnabled) return notSent();
+  let records;
+  try {
+    records = matched.map((row) => {
+      if (!row.annotation || !["rating", "review"].includes(row.annotation.kind) || !Number.isSafeInteger(row.tmdbId) || row.tmdbId <= 0 || !["movie", "tv"].includes(row.mediaType)) throw new Error("A confirmed annotation is required");
+      return {
+        source: row.source,
+        source_key: importEventIdentity(row),
+        tmdb_id: row.tmdbId,
+        media_type: row.mediaType,
+        annotation_scope: row.annotationScope,
+        season_number: row.seasonNumber ?? null,
+        episode_number: row.episodeNumber ?? null,
+        annotation: row.annotation,
+        external_ids: row.externalIds || {}
+      };
+    });
+  } catch {
+    return notSent();
+  }
+  let inserted = 0, duplicates = 0, failed = 0;
+  const failures = [];
+  for (let offset = 0; offset < records.length; offset += 50) {
+    const batch = records.slice(offset, offset + 50);
+    const { data, failure } = await runImportWrite(() => importRpc("import_saved_annotations", { p_records: batch }, userId), retry);
+    if (failure) {
+      failed += batch.length;
+      noteImportFailure(failures, failure, batch.length);
+    } else {
+      inserted += data.inserted;
+      duplicates += data.duplicates;
+    }
+    onProgress?.(Math.min(offset + batch.length, records.length), records.length);
+  }
+  return withImportFailures({ inserted, duplicates, failed }, failures);
+}
+
+// packages/core/events.js
+var LISTS_CHANGED_EVENT = "plot:lists-changed";
+var HISTORY_CHANGED_EVENT = "plot:history-changed";
+var listeners = /* @__PURE__ */ new Map();
+function emit(event, payload) {
+  listeners.get(event)?.forEach((fn) => {
+    try {
+      fn(payload);
+    } catch (err2) {
+      console.error(`[events] listener for "${event}" threw`, err2);
+    }
+  });
+}
+
+// packages/core/importLists.js
+async function writeImportedList({ userId, resolved, onProgress, retry = createImportRetry() }) {
+  const destination = resolved[0]?.destination;
+  const matched = resolved.filter((row) => row.status === "matched");
+  const unavailable = (reason) => withImportFailures(
+    { inserted: 0, duplicates: 0, failed: matched.length, notImported: reason },
+    matched.length ? [{ ...IMPORT_NOT_SENT, count: matched.length }] : []
+  );
+  if (!getConfig().importEventsEnabled) return unavailable("not_available");
+  if (!userId || !destination || resolved.some((row) => row.destination?.key !== destination.key)) return unavailable("invalid_list");
+  if (resolved[0].listSelected === false) return { inserted: 0, duplicates: 0, failed: 0, notImported: "not_selected" };
+  let inserted = 0, duplicates = 0, failed = 0;
+  const failures = [];
+  for (let offset = 0; offset < matched.length; offset += 50) {
+    const batch = matched.slice(offset, offset + 50);
+    let records;
+    try {
+      if (batch.some((row) => !Number.isSafeInteger(row.tmdbId) || row.tmdbId <= 0 || !["movie", "tv"].includes(row.mediaType) || !row.tmdbTitle)) throw new Error("A confirmed title is required");
+      records = batch.map((row) => ({
+        source_key: importEventIdentity(row),
+        note: row.listNote || null,
+        source_rating: row.rating ?? null,
+        source_rated_at: row.ratedAt || null,
+        source_metadata: row.sourceMetadata || null,
+        summary: { tmdb_id: row.tmdbId, media_type: row.mediaType, title: row.tmdbTitle, poster_path: row.posterPath || null }
+      }));
+    } catch {
+      records = null;
+    }
+    if (!records) {
+      failed += batch.length;
+      noteImportFailure(failures, IMPORT_NOT_SENT, batch.length);
+    } else {
+      const { data, failure } = await runImportWrite(() => importRpc("import_saved_list", { p_list: destination, p_records: records }, userId), retry);
+      if (failure) {
+        failed += batch.length;
+        noteImportFailure(failures, failure, batch.length);
+      } else if (data.not_imported) return withImportFailures({ inserted, duplicates, failed: matched.length - inserted - duplicates, notImported: data.not_imported }, failures);
+      else {
+        inserted += data.inserted;
+        duplicates += data.duplicates;
+      }
+    }
+    onProgress?.(Math.min(offset + batch.length, matched.length), matched.length);
+  }
+  if (inserted) emit(LISTS_CHANGED_EVENT);
+  return withImportFailures({ inserted, duplicates, failed, notImported: "" }, failures);
+}
+
+// packages/core/importPlan.js
+var titleKey = (r) => `${r.tmdb_id}::${r.media_type}`;
+function planHistoryImport({ rows, existing = [] }) {
+  const known = new Set(existing.map(titleKey));
+  const planned = /* @__PURE__ */ new Map();
+  let alreadyInHistory = 0;
+  let collapsed = 0;
+  for (const row of rows) {
+    const k = titleKey(row);
+    if (known.has(k)) {
+      alreadyInHistory++;
+      continue;
+    }
+    const seen = planned.get(k);
+    if (!seen) {
+      planned.set(k, row);
+      continue;
+    }
+    if (row.watched_at && (!seen.watched_at || row.watched_at > seen.watched_at)) planned.set(k, row);
+    collapsed++;
+  }
+  return { rows: [...planned.values()], alreadyInHistory, collapsed };
+}
+
+// packages/core/media.js
+function genreIdsFromItem(item) {
+  if (Array.isArray(item?.genre_ids)) return item.genre_ids.filter(Number.isInteger);
+  if (Array.isArray(item?.genres)) {
+    return item.genres.map((g) => typeof g === "number" ? g : g?.id).filter(Number.isInteger);
+  }
+  return [];
+}
 
 // packages/core/userMedia.js
 var HISTORY_CONFLICT_TARGET = "user_id,tmdb_id,media_type";
@@ -2610,7 +2725,7 @@ async function readSafely(query) {
     return { data: null, error };
   }
 }
-var sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+var sleep2 = (ms) => new Promise((r) => setTimeout(r, ms));
 function chunk(items, size) {
   const out = [];
   for (let i2 = 0; i2 < items.length; i2 += size) out.push(items.slice(i2, i2 + size));
@@ -2691,7 +2806,7 @@ async function resolveImportEntries(entries, { search, findByImdbId, findByTvdbI
           const lookup = () => getTitle(ref.mediaType, ref.id);
           if (!searches.has(titleKey2)) {
             requested = true;
-            searches.set(titleKey2, lookup().catch(() => sleep(1e3).then(lookup)));
+            searches.set(titleKey2, lookup().catch(() => sleep2(1e3).then(lookup)));
           }
           const item = await searches.get(titleKey2);
           if (item?.id !== ref.id) return { ...entry, status: "unmatched", candidates: [], reason: "not_found" };
@@ -2758,8 +2873,8 @@ async function resolveImportEntries(entries, { search, findByImdbId, findByTvdbI
     resolved.push(...settled);
     onProgress?.(resolved.length, entries.length);
     if (resolved.length < entries.length) {
-      if (requested) await sleep(RESOLVE_DELAY_MS);
-      else if (resolved.length % 1e3 === 0) await sleep(0);
+      if (requested) await sleep2(RESOLVE_DELAY_MS);
+      else if (resolved.length % 1e3 === 0) await sleep2(0);
     }
   }
   return resolved;
@@ -2796,52 +2911,56 @@ function buildImportRows({ userId, resolved = [] }) {
     return [{ index, row }];
   });
 }
-async function writeImportRows(rows = [], { onProgress } = {}) {
+async function writeImportRows(rows = [], { onProgress, retry = createImportRetry() } = {}) {
   let inserted = 0;
   let failed = 0;
   let done = 0;
+  const failures = [];
   for (const batch of chunk(rows, WRITE_BATCH)) {
-    try {
-      const { data, error } = await supabase.from("history").upsert(batch, { onConflict: HISTORY_CONFLICT_TARGET, ignoreDuplicates: true }).select("id");
-      if (error) failed += batch.length;
-      else inserted += data?.length ?? 0;
-    } catch {
+    const { data, failure } = await runImportWrite(async () => {
+      const result = await supabase.from("history").upsert(batch, { onConflict: HISTORY_CONFLICT_TARGET, ignoreDuplicates: true }).select("id");
+      return result.error ? result : { ...result, data: result.data ?? [] };
+    }, retry);
+    if (failure) {
       failed += batch.length;
-    }
+      noteImportFailure(failures, failure, batch.length);
+    } else inserted += data.length;
     done += batch.length;
     onProgress?.(done, rows.length);
   }
   if (inserted) emit(HISTORY_CHANGED_EVENT);
-  return { inserted, failed, duplicates: rows.length - inserted - failed };
+  return withImportFailures({ inserted, failed, duplicates: rows.length - inserted - failed }, failures);
 }
-async function writeImportDocument({ userId, resolved, summaryRows }, { onProgress } = {}) {
+function importNotSent(resolved) {
+  const failed = resolved.filter((row) => row.status === "matched").length;
+  return withImportFailures({ inserted: 0, duplicates: 0, failed }, failed ? [{ ...IMPORT_NOT_SENT, count: failed }] : []);
+}
+async function writeImportDocument({ userId, resolved, summaryRows }, { onProgress, retry = createImportRetry() } = {}) {
   resolved = reviewPendingWatchSummaries(resolved);
   const annotations = resolved.filter((row) => row.annotation);
-  if (!annotations.length) return writeImportSelection({ userId, resolved, summaryRows }, { onProgress });
-  if (!getConfig().importAnnotationsEnabled || !getConfig().importEventsEnabled) {
-    return { inserted: 0, duplicates: 0, failed: resolved.filter((row) => row.status === "matched").length };
-  }
+  if (!annotations.length) return writeImportSelection({ userId, resolved, summaryRows }, { onProgress, retry });
+  if (!getConfig().importAnnotationsEnabled || !getConfig().importEventsEnabled) return importNotSent(resolved);
   const watchesAndLists = resolved.filter((row) => !row.annotation);
   if (watchesAndLists.some(needsDuplicateReview)) throw new Error("Duplicate review is required before import");
   const total = resolved.filter((row) => row.status === "matched").length;
   const firstCount = watchesAndLists.filter((row) => row.status === "matched").length;
-  const outcome = watchesAndLists.length ? await writeImportSelection({ userId, resolved: watchesAndLists, summaryRows }, { onProgress: (done) => onProgress?.(done, total) }) : { inserted: 0, duplicates: 0, failed: 0 };
-  const saved = await writeImportedAnnotations({ userId, resolved: annotations, onProgress: (done) => onProgress?.(firstCount + done, total) });
-  return {
+  const outcome = watchesAndLists.length ? await writeImportSelection({ userId, resolved: watchesAndLists, summaryRows }, { onProgress: (done) => onProgress?.(done, total), retry }) : { inserted: 0, duplicates: 0, failed: 0 };
+  const saved = await writeImportedAnnotations({ userId, resolved: annotations, onProgress: (done) => onProgress?.(firstCount + done, total), retry });
+  return withImportFailures({
     ...outcome,
     inserted: outcome.inserted + saved.inserted,
     duplicates: outcome.duplicates + saved.duplicates,
     failed: outcome.failed + saved.failed,
     annotations: saved
-  };
+  }, mergeImportFailures(outcome.failures, saved.failures));
 }
-async function writeImportSelection({ userId, resolved, summaryRows }, { onProgress } = {}) {
+async function writeImportSelection({ userId, resolved, summaryRows }, { onProgress, retry = createImportRetry() } = {}) {
   resolved = reviewPendingWatchSummaries(resolved);
-  if (resolved.some((row) => row.annotation)) return { inserted: 0, failed: resolved.filter((row) => row.status === "matched").length, duplicates: 0 };
+  if (resolved.some((row) => row.annotation)) return importNotSent(resolved);
   if (!getConfig().importEventsEnabled && resolved.some((row) => ["trakt", "tvtime"].includes(row.source) || row.source === "imdb" && (row.annotation || row.destination || row.episodeNumber != null || row.seasonNumber != null))) {
-    return { inserted: 0, failed: resolved.filter((row) => row.status === "matched").length, duplicates: 0 };
+    return importNotSent(resolved);
   }
-  if (resolved.some((row) => row.source === "tvtime") && !getConfig().tvTimeImportEnabled) return { inserted: 0, failed: resolved.filter((row) => row.status === "matched").length, duplicates: 0 };
+  if (resolved.some((row) => row.source === "tvtime") && !getConfig().tvTimeImportEnabled) return importNotSent(resolved);
   const listRows = resolved.filter((row) => row.destination);
   if (listRows.length) {
     const watches = resolved.filter((row) => !row.destination);
@@ -2851,33 +2970,36 @@ async function writeImportSelection({ userId, resolved, summaryRows }, { onProgr
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(row);
     }
-    if (!watches.length && groups.size === 1) return writeImportedList({ userId, resolved, onProgress });
-    if (!getConfig().importEventsEnabled) return { inserted: 0, duplicates: 0, failed: resolved.filter((row) => row.status === "matched").length };
+    if (!watches.length && groups.size === 1) return writeImportedList({ userId, resolved, onProgress, retry });
+    if (!getConfig().importEventsEnabled) return importNotSent(resolved);
     if (watches.some(needsDuplicateReview)) throw new Error("Duplicate review is required before import");
     const total = resolved.filter((row) => row.status === "matched").length;
     let done2 = 0;
     const result = { inserted: 0, duplicates: 0, failed: 0, lists: [] };
+    let failures2 = [];
     const accumulate = (outcome) => {
       result.inserted += outcome.inserted;
       result.duplicates += outcome.duplicates;
       result.failed += outcome.failed;
+      failures2 = mergeImportFailures(failures2, outcome.failures);
     };
     if (watches.length) {
       accumulate(await writeImportSelection({ userId, resolved: watches, summaryRows: [] }, {
-        onProgress: (count) => onProgress?.(done2 + count, total)
+        onProgress: (count) => onProgress?.(done2 + count, total),
+        retry
       }));
       done2 += watches.filter((row) => row.status === "matched").length;
     }
     for (const rows2 of groups.values()) {
-      const outcome = await writeImportedList({ userId, resolved: rows2, onProgress: (count) => onProgress?.(done2 + count, total) });
+      const outcome = await writeImportedList({ userId, resolved: rows2, onProgress: (count) => onProgress?.(done2 + count, total), retry });
       accumulate(outcome);
       result.lists.push({ destination: rows2[0].destination, ...outcome });
       done2 += rows2.filter((row) => row.status === "matched").length;
       onProgress?.(done2, total);
     }
-    return result;
+    return withImportFailures(result, failures2);
   }
-  if (!getConfig().importEventsEnabled) return writeImportRows(summaryRows, { onProgress });
+  if (!getConfig().importEventsEnabled) return writeImportRows(summaryRows, { onProgress, retry });
   if (resolved.some(needsDuplicateReview)) throw new Error("Duplicate review is required before import");
   const rows = buildImportRows({ userId, resolved });
   const summaries = new Map(planHistoryImport({ rows: rows.filter(({ index }) => resolved[index].episodeNumber == null).map(({ row }) => row) }).rows.map((row) => [`${row.tmdb_id}:${row.media_type}`, row]));
@@ -2889,28 +3011,27 @@ async function writeImportSelection({ userId, resolved, summaryRows }, { onProgr
       summary: resolved[index].episodeNumber != null ? row : summaries.get(`${row.tmdb_id}:${row.media_type}`)
     }));
   } catch {
-    return { inserted: 0, failed: rows.length, duplicates: 0 };
+    return withImportFailures({ inserted: 0, failed: rows.length, duplicates: 0 }, rows.length ? [{ ...IMPORT_NOT_SENT, count: rows.length }] : []);
   }
   let inserted = 0;
   let failed = 0;
   let done = 0;
   let duplicates = 0;
+  const failures = [];
   for (const batch of chunk(records, WRITE_BATCH)) {
-    try {
-      const { data, error } = await importRpc("import_watch_events", { p_records: batch }, userId);
-      if (error) failed += batch.length;
-      else {
-        inserted += data.inserted;
-        duplicates += data.duplicates;
-      }
-    } catch {
+    const { data, failure } = await runImportWrite(() => importRpc("import_watch_events", { p_records: batch }, userId), retry);
+    if (failure) {
       failed += batch.length;
+      noteImportFailure(failures, failure, batch.length);
+    } else {
+      inserted += data.inserted;
+      duplicates += data.duplicates;
     }
     done += batch.length;
     onProgress?.(done, records.length);
   }
   if (inserted) emit(HISTORY_CHANGED_EVENT);
-  return { inserted, failed, duplicates };
+  return withImportFailures({ inserted, failed, duplicates }, failures);
 }
 async function reviewImportDuplicates({ userId, resolved }) {
   if (!getConfig().importEventsEnabled || resolved.every((row) => row.destination)) return { resolved, error: null };
@@ -2970,6 +3091,17 @@ function splitImportForBackground(resolved) {
 function importSavedNothing(outcome) {
   return (outcome?.failed || 0) > 0 && !(outcome?.inserted || 0) && !(outcome?.duplicates || 0);
 }
+var BACKGROUND_WRITE_RETRIES = 3;
+function settleBackgroundWrite(outcome, { attempts = 0, savedEarlier = 0 } = {}) {
+  const earlier = Math.max(0, Number(savedEarlier) || 0);
+  const failed = outcome?.failed || 0;
+  return {
+    retry: failed > 0 && attempts < BACKGROUND_WRITE_RETRIES && importFailuresRetryable(outcome),
+    imported: earlier + (outcome?.inserted || 0),
+    duplicates: Math.max(0, (outcome?.duplicates || 0) - earlier),
+    failed
+  };
+}
 export {
   buildImportRows,
   configure,
@@ -2977,6 +3109,7 @@ export {
   importListResultMessage,
   importReportMessages,
   importSavedNothing,
+  mainImportFailure,
   needsDuplicateReview,
   planHistoryImport,
   readExistingHistory,
@@ -2984,6 +3117,7 @@ export {
   resolveImportEntries,
   reviewImportDuplicates,
   reviewPendingWatchSummaries,
+  settleBackgroundWrite,
   splitImportForBackground,
   writeImportDocument
 };

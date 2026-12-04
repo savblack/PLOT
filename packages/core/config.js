@@ -110,7 +110,7 @@
  * @property {(payload: { tmdb_id: number | null, media_type: string | null, won: boolean, has_critic_score: boolean }) => void} [onAwardsShown]
  *   Analytics seam — fired from reportAwardsShown when a title panel shows
  *   the awards row. Shapes only, never the awards text.
- * @property {(payload: { stage: 'selected' | 'started' | 'completed' | 'failed' | 'export_opened' | 'abandoned', source: string, count?: number, failed_count?: number, reason?: string, entry?: string }) => void} [onImport]
+ * @property {(payload: { stage: 'selected' | 'started' | 'completed' | 'failed' | 'export_opened' | 'abandoned', source: string, count?: number, failed_count?: number, reason?: string, entry?: string, error_kind?: string, error_code?: string, http_status?: number }) => void} [onImport]
  *   Analytics seam — a history import's lifecycle, via reportImport in
  *   importPipeline.js. `reason` is an IMPORT_FAILURE_REASONS slug, never the
  *   parser's message (it can quote file contents).

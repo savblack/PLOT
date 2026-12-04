@@ -26,6 +26,7 @@ import { HISTORY_CONFLICT_TARGET } from './userMedia.js';
 import { watchedAtFor } from './importParsing.js';
 import { emit, HISTORY_CHANGED_EVENT } from './events.js';
 import { markBrevoImported } from './brevoLifecycleClient.js';
+import { createImportRetry, runImportWrite, noteImportFailure, withImportFailures, mergeImportFailures, mainImportFailure, IMPORT_NOT_SENT } from './importRetry.js';
 
 /** TMDB searches run concurrently in batches, with a pause between them. */
 const RESOLVE_BATCH = 4;
@@ -135,7 +136,7 @@ export function createImportReporter({ entry = IMPORT_ENTRY_POINTS.IMPORT_PAGE, 
     },
     /** The confirm tap: the write starts now. */
     writing() { writeAt = now(); },
-    /** @param {string} source @param {{ inserted: number, failed: number }} outcome */
+    /** @param {string} source @param {{ inserted: number, failed: number, failures?: import('./importRetry.js').ImportFailureCount[] }} outcome */
     outcome(source, outcome) {
       const extra = { entry, ...timing() };
       reportImportOutcome(source, outcome, extra);
@@ -152,7 +153,8 @@ export function createImportReporter({ entry = IMPORT_ENTRY_POINTS.IMPORT_PAGE, 
  * import_failed mean the same thing on web and mobile. Never throws.
  *
  * @param {'selected' | 'started' | 'completed' | 'failed' | 'export_opened' | 'abandoned'} stage
- * @param {{ source: string, count?: number, failed_count?: number, reason?: string, entry?: string, duration_ms?: number, write_ms?: number }} props
+ * @param {{ source: string, count?: number, failed_count?: number, reason?: string, entry?: string, duration_ms?: number, write_ms?: number,
+ *   error_kind?: string, error_code?: string, http_status?: number }} props
  */
 export function reportImport(stage, props) {
   try { getConfig().onImport?.({ stage, ...props }); } catch { /* analytics is best-effort */ }
@@ -166,15 +168,20 @@ export function reportImport(stage, props) {
  * row failed is a failure, not a completion: import_completed is a Tier 2
  * activation event, and an import that saved nothing must not activate anyone.
  *
+ * When rows went unsaved, the event says why: `error_kind`, `error_code` and
+ * `http_status`, the props action_failed uses, for the reason behind the most
+ * unsaved rows. Never the error's message.
+ *
  * @param {string} source
- * @param {{ inserted: number, failed: number }} outcome
+ * @param {{ inserted: number, failed: number, failures?: import('./importRetry.js').ImportFailureCount[] }} outcome
  * @param {{ entry?: string, duration_ms?: number, write_ms?: number }} [extra] added to the event
  */
-export function reportImportOutcome(source, { inserted, failed }, extra = {}) {
+export function reportImportOutcome(source, { inserted, failed, failures }, extra = {}) {
+  const why = failed ? mainImportFailure(failures) : {};
   if (!inserted && failed) {
-    reportImport('failed', { source, reason: IMPORT_FAILURE_REASONS.WRITE_FAILED, failed_count: failed, ...extra });
+    reportImport('failed', { source, reason: IMPORT_FAILURE_REASONS.WRITE_FAILED, failed_count: failed, ...why, ...extra });
   } else {
-    reportImport('completed', { source, count: inserted, failed_count: failed, ...extra });
+    reportImport('completed', { source, count: inserted, failed_count: failed, ...why, ...extra });
   }
 }
 
@@ -398,27 +405,33 @@ export function buildImportRows({ userId, resolved = [] }) {
  * known collisions. Inserts ignore concurrent conflicts on the real constraint;
  * existing edits are never replaced and nothing is deleted. Failed batches are counted, not swallowed — an earlier
  * version discarded the error and reported the rows as imported anyway, which
- * is how a two-week outage went unnoticed.
+ * is how a two-week outage went unnoticed. A batch that fails on a passing
+ * error is tried again first (importRetry.js); the upsert ignores rows that
+ * are already there, so a repeat adds nothing twice.
  */
 /**
  * @param {any[]} [rows]
- * @param {{ onProgress?: (done: number, total: number) => void }} [opts]
- * @returns {Promise<{ inserted: number, failed: number, duplicates: number }>}
+ * @param {{ onProgress?: (done: number, total: number) => void, retry?: import('./importRetry.js').ImportRetry }} [opts]
+ * @returns {Promise<{ inserted: number, failed: number, duplicates: number, failures?: import('./importRetry.js').ImportFailureCount[] }>}
  */
-export async function writeImportRows(rows = [], { onProgress } = {}) {
+export async function writeImportRows(rows = [], { onProgress, retry = createImportRetry() } = {}) {
   let inserted = 0;
   let failed = 0;
   let done = 0;
+  /** @type {import('./importRetry.js').ImportFailureCount[]} */
+  const failures = [];
 
   for (const batch of chunk(rows, WRITE_BATCH)) {
-    try {
-      const { data, error } = await supabase
+    // No error and no rows back is a batch of duplicates here, not a failure.
+    const { data, failure } = await runImportWrite(async () => {
+      const result = await supabase
         .from('history')
         .upsert(batch, { onConflict: HISTORY_CONFLICT_TARGET, ignoreDuplicates: true })
         .select('id');
-      if (error) failed += batch.length;
-      else inserted += data?.length ?? 0;
-    } catch { failed += batch.length; }
+      return result.error ? result : { ...result, data: result.data ?? [] };
+    }, retry);
+    if (failure) { failed += batch.length; noteImportFailure(failures, failure, batch.length); }
+    else inserted += data.length;
 
     done += batch.length;
     onProgress?.(done, rows.length);
@@ -428,43 +441,52 @@ export async function writeImportRows(rows = [], { onProgress } = {}) {
   // keeps serving the pre-import list.
   if (inserted) emit(HISTORY_CHANGED_EVENT);
 
-  return { inserted, failed, duplicates: rows.length - inserted - failed };
+  return withImportFailures({ inserted, failed, duplicates: rows.length - inserted - failed }, failures);
+}
+
+/** Nothing was sent: the importer for these records is switched off.
+ * @param {any[]} resolved
+ */
+function importNotSent(resolved) {
+  const failed = resolved.filter(row => row.status === 'matched').length;
+  return withImportFailures({ inserted: 0, duplicates: 0, failed }, failed ? [{ ...IMPORT_NOT_SENT, count: failed }] : []);
 }
 
 /** Route confirmed annotations separately from watches and list membership.
  * Validate review decisions before either path can write. Results remain
  * explicit when one path fails, so retrying can use each store's source keys.
+ * `failures` on the result says why any rows went unsaved (importRetry.js).
  * @param {{userId: string, resolved: any[], summaryRows: any[]}} input
- * @param {{onProgress?: (done: number, total: number) => void}} [options]
+ * @param {{onProgress?: (done: number, total: number) => void, retry?: import('./importRetry.js').ImportRetry}} [options]
+ *   retry: the allowance for trying a failed batch again, shared by every
+ *   writer in this import. Tests inject one; the apps leave it out.
  */
-export async function writeImportDocument({ userId, resolved, summaryRows }, { onProgress } = {}) {
+export async function writeImportDocument({ userId, resolved, summaryRows }, { onProgress, retry = createImportRetry() } = {}) {
   resolved = reviewPendingWatchSummaries(resolved);
   const annotations = resolved.filter(row => row.annotation);
-  if (!annotations.length) return writeImportSelection({ userId, resolved, summaryRows }, { onProgress });
-  if (!getConfig().importAnnotationsEnabled || !getConfig().importEventsEnabled) {
-    return { inserted: 0, duplicates: 0, failed: resolved.filter(row => row.status === 'matched').length };
-  }
+  if (!annotations.length) return writeImportSelection({ userId, resolved, summaryRows }, { onProgress, retry });
+  if (!getConfig().importAnnotationsEnabled || !getConfig().importEventsEnabled) return importNotSent(resolved);
   const watchesAndLists = resolved.filter(row => !row.annotation);
   if (watchesAndLists.some(needsDuplicateReview)) throw new Error('Duplicate review is required before import');
   const total = resolved.filter(row => row.status === 'matched').length;
   const firstCount = watchesAndLists.filter(row => row.status === 'matched').length;
   const outcome = watchesAndLists.length
-    ? await writeImportSelection({ userId, resolved: watchesAndLists, summaryRows }, { onProgress: done => onProgress?.(done, total) })
+    ? await writeImportSelection({ userId, resolved: watchesAndLists, summaryRows }, { onProgress: done => onProgress?.(done, total), retry })
     : { inserted: 0, duplicates: 0, failed: 0 };
-  const saved = await writeImportedAnnotations({ userId, resolved: annotations, onProgress: done => onProgress?.(firstCount + done, total) });
-  return { ...outcome, inserted: outcome.inserted + saved.inserted, duplicates: outcome.duplicates + saved.duplicates,
-    failed: outcome.failed + saved.failed, annotations: saved };
+  const saved = await writeImportedAnnotations({ userId, resolved: annotations, onProgress: done => onProgress?.(firstCount + done, total), retry });
+  return withImportFailures({ ...outcome, inserted: outcome.inserted + saved.inserted, duplicates: outcome.duplicates + saved.duplicates,
+    failed: outcome.failed + saved.failed, annotations: saved }, mergeImportFailures(outcome.failures, saved.failures));
 }
 
 /** Import confirmed events atomically with their title summaries, or use the
  * existing summary path while the additive schema is not deployed.
  * @param {{ userId: string, resolved: any[], summaryRows: any[] }} input
- * @param {{ onProgress?: (done: number, total: number) => void }} [opts]
+ * @param {{ onProgress?: (done: number, total: number) => void, retry?: import('./importRetry.js').ImportRetry }} [opts]
  */
-export async function writeImportSelection({ userId, resolved, summaryRows }, { onProgress } = {}) {
+export async function writeImportSelection({ userId, resolved, summaryRows }, { onProgress, retry = createImportRetry() } = {}) {
   resolved = reviewPendingWatchSummaries(resolved);
   // Annotation storage is a separate path. Fail closed even on legacy builds.
-  if (resolved.some(row => row.annotation)) return { inserted: 0, failed: resolved.filter(row => row.status === 'matched').length, duplicates: 0 };
+  if (resolved.some(row => row.annotation)) return importNotSent(resolved);
   // A preview can outlive a flag change. Never route event-only formats through
   // the legacy title-summary writer, which would discard episode identity.
   // IMDb is not one: its parser never emits an episode, and a rated movie is a
@@ -473,9 +495,9 @@ export async function writeImportSelection({ userId, resolved, summaryRows }, { 
   // rows cannot reach this point with the event importer off.
   if (!getConfig().importEventsEnabled && resolved.some(row => ['trakt', 'tvtime'].includes(row.source) ||
     (row.source === 'imdb' && (row.annotation || row.destination || row.episodeNumber != null || row.seasonNumber != null)))) {
-    return { inserted: 0, failed: resolved.filter(row => row.status === 'matched').length, duplicates: 0 };
+    return importNotSent(resolved);
   }
-  if (resolved.some(row => row.source === 'tvtime') && !getConfig().tvTimeImportEnabled) return { inserted: 0, failed: resolved.filter(row => row.status === 'matched').length, duplicates: 0 };
+  if (resolved.some(row => row.source === 'tvtime') && !getConfig().tvTimeImportEnabled) return importNotSent(resolved);
   const listRows = resolved.filter(row => row.destination);
   if (listRows.length) {
     // Keep membership and watches separate even when they share a title.
@@ -488,34 +510,37 @@ export async function writeImportSelection({ userId, resolved, summaryRows }, { 
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(row);
     }
-    if (!watches.length && groups.size === 1) return writeImportedList({ userId, resolved, onProgress });
-    if (!getConfig().importEventsEnabled) return { inserted: 0, duplicates: 0, failed: resolved.filter(row => row.status === 'matched').length };
+    if (!watches.length && groups.size === 1) return writeImportedList({ userId, resolved, onProgress, retry });
+    if (!getConfig().importEventsEnabled) return importNotSent(resolved);
     // Validate every watch before making any membership writes.
     if (watches.some(needsDuplicateReview)) throw new Error('Duplicate review is required before import');
     const total = resolved.filter(row => row.status === 'matched').length;
     let done = 0;
     const result = { inserted: 0, duplicates: 0, failed: 0, lists: [] };
+    /** @type {import('./importRetry.js').ImportFailureCount[]} */
+    let failures = [];
     const accumulate = outcome => {
       result.inserted += outcome.inserted;
       result.duplicates += outcome.duplicates;
       result.failed += outcome.failed;
+      failures = mergeImportFailures(failures, outcome.failures);
     };
     if (watches.length) {
       accumulate(await writeImportSelection({ userId, resolved: watches, summaryRows: [] }, {
-        onProgress: count => onProgress?.(done + count, total),
+        onProgress: count => onProgress?.(done + count, total), retry,
       }));
       done += watches.filter(row => row.status === 'matched').length;
     }
     for (const rows of groups.values()) {
-      const outcome = await writeImportedList({ userId, resolved: rows, onProgress: count => onProgress?.(done + count, total) });
+      const outcome = await writeImportedList({ userId, resolved: rows, onProgress: count => onProgress?.(done + count, total), retry });
       accumulate(outcome);
       result.lists.push({ destination: rows[0].destination, ...outcome });
       done += rows.filter(row => row.status === 'matched').length;
       onProgress?.(done, total);
     }
-    return result;
+    return withImportFailures(result, failures);
   }
-  if (!getConfig().importEventsEnabled) return writeImportRows(summaryRows, { onProgress });
+  if (!getConfig().importEventsEnabled) return writeImportRows(summaryRows, { onProgress, retry });
   if (resolved.some(needsDuplicateReview)) throw new Error('Duplicate review is required before import');
   const rows = buildImportRows({ userId, resolved });
   const summaries = new Map(planHistoryImport({ rows: rows.filter(({ index }) => resolved[index].episodeNumber == null).map(({ row }) => row) }).rows
@@ -526,23 +551,25 @@ export async function writeImportSelection({ userId, resolved, summaryRows }, { 
       // Episode metadata cannot supply a whole-series date, rating or review.
       summary: resolved[index].episodeNumber != null ? row : summaries.get(`${row.tmdb_id}:${row.media_type}`) }));
   } catch {
-    return { inserted: 0, failed: rows.length, duplicates: 0 };
+    return withImportFailures({ inserted: 0, failed: rows.length, duplicates: 0 }, rows.length ? [{ ...IMPORT_NOT_SENT, count: rows.length }] : []);
   }
   let inserted = 0;
   let failed = 0;
   let done = 0;
   let duplicates = 0;
+  /** @type {import('./importRetry.js').ImportFailureCount[]} */
+  const failures = [];
   for (const batch of chunk(records, WRITE_BATCH)) {
-    try {
-      const { data, error } = await importRpc('import_watch_events', { p_records: batch }, userId);
-      if (error) failed += batch.length;
-      else { inserted += data.inserted; duplicates += data.duplicates; }
-    } catch { failed += batch.length; }
+    // The function skips any source_key it already holds, so a batch tried
+    // again after a passing failure cannot save a watch twice (importRetry.js).
+    const { data, failure } = await runImportWrite(() => importRpc('import_watch_events', { p_records: batch }, userId), retry);
+    if (failure) { failed += batch.length; noteImportFailure(failures, failure, batch.length); }
+    else { inserted += data.inserted; duplicates += data.duplicates; }
     done += batch.length;
     onProgress?.(done, records.length);
   }
   if (inserted) emit(HISTORY_CHANGED_EVENT);
-  return { inserted, failed, duplicates };
+  return withImportFailures({ inserted, failed, duplicates }, failures);
 }
 
 /** Read potential collisions before confirmation, including every search candidate

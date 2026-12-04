@@ -226,7 +226,10 @@ async function runFileJob(admin: Db, job: Job, startedAt: number) {
     });
     if (existingError) throw new Error(ERRORS.historyRead);
     const split = engine.splitImportForBackground(engine.reviewPendingWatchSummaries(review.resolved));
-    let outcome = { inserted: 0, failed: 0, duplicates: 0 };
+    // deno-lint-ignore no-explicit-any
+    let outcome: any = { inserted: 0, failed: 0, duplicates: 0 };
+    // What earlier runs of this write saved (see the retry below).
+    const savedEarlier = Number(checkpoint.saved) || 0;
     if (split.ready.length) {
       // deno-lint-ignore no-explicit-any
       const rows: any[] = engine.buildImportRows({ userId: job.user_id, resolved: split.ready }).map((c: any) => c.row);
@@ -238,13 +241,27 @@ async function runFileJob(admin: Db, job: Job, startedAt: number) {
       // one. Throw before the files are removed: the job retries the write
       // (saves are keyed, so a retry adds nothing twice) and, if it keeps
       // failing, ends "failed" with the gaveUp message and an error in PostHog.
-      if (engine.importSavedNothing(outcome)) throw new Error(`write saved none of ${outcome.failed} entries`);
+      if (engine.importSavedNothing(outcome) && !savedEarlier) throw new Error(`write saved none of ${outcome.failed} entries`);
+    }
+    // Some entries saved and some did not. If the ones left behind failed on
+    // something passing (no response, a timeout, a 5xx), finishing here would
+    // file the job as "partial" and delete the upload with those rows still
+    // unsaved. Keep the files, note what is saved so far, and let the job
+    // retry the write with its usual backoff. After BACKGROUND_WRITE_RETRIES
+    // tries, or for a refusal a retry cannot fix, it finishes as "partial"
+    // with the unsaved count, as before (core's settleBackgroundWrite).
+    const settled = engine.settleBackgroundWrite(outcome, { attempts: job.attempts, savedEarlier });
+    if (settled.retry) {
+      job = await progress(admin, job, { checkpoint: { ...checkpoint, saved: settled.imported } });
+      if (job.status === 'cancelled') return cleanup(admin, job, true);
+      const why = engine.mainImportFailure(outcome.failures);
+      throw new Error(`write left ${settled.failed} entries unsaved (${why.error_kind}${why.error_code ? ` ${why.error_code}` : ''}${why.http_status ? ` ${why.http_status}` : ''}); retrying`);
     }
     const kept = split.review.slice(0, REVIEW_CAP);
     if (kept.length) await writeArtifact(admin, job, '_review.json', kept);
     await removeArtifacts(admin, job, [...job.files, '_entries.json', '_resolved.json']);
     return finish(admin, job, {
-      imported: outcome.inserted, duplicates: outcome.duplicates, failed: outcome.failed, review_count: kept.length,
+      imported: settled.imported, duplicates: settled.duplicates, failed: settled.failed, review_count: kept.length,
       checkpoint: { report: checkpoint.report || [], leftOut: split.leftOut.length, reviewDropped: split.review.length - kept.length },
       last_error: null,
     }, true);
