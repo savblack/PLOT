@@ -579,8 +579,8 @@ the import page's `?from=` param.
 |---|---|---|
 | `import_source_selected` | A source was tapped, before any file or account | `source`, `entry` |
 | `import_started` | The file parsed, or the account import began | `source`, `entry`, `count` (file rows) |
-| `import_completed` | The write finished and saved something. A Trakt account import uses the same event | `source`, `entry`, `count` when the result includes how many rows were written, `failed_count`, `duration_ms`, `write_ms` for file imports |
-| `import_failed` | The import stopped, or saved nothing | `source`, `entry`, `reason` (an `IMPORT_FAILURE_REASONS` slug), `failed_count`, `duration_ms` once it had started |
+| `import_completed` | The write finished and saved something. A Trakt account import uses the same event | `source`, `entry`, `count` when the result includes how many rows were written, `failed_count`, `duration_ms`, `write_ms` for file imports. When `failed_count` is above 0: `error_kind`, `error_code`, `http_status` (see below) |
+| `import_failed` | The import stopped, or saved nothing | `source`, `entry`, `reason` (an `IMPORT_FAILURE_REASONS` slug), `failed_count`, `duration_ms` once it had started. With `reason: write_failed`: `error_kind`, `error_code`, `http_status` |
 | `letterboxd_export_opened` | They opened Letterboxd's data export from the upload step | `source` (`letterboxd`), `entry` |
 | `letterboxd_import_abandoned` | They left the upload step without a file, or dismissed the reminder | `source` (`letterboxd`), `entry`, `reason` (`left` or `dismissed`) |
 | `onboarding_completed` | Setup saved | `region`, `seed_titles_added`, `services_added`, `import_source` (null unless they took the switching-apps step), `skipped` |
@@ -601,6 +601,19 @@ only while the card was expanded. Web starts expanded at 1024px and up. Mobile
 starts collapsed, and so does web below that width, so a phone never had the
 button. The `track()` call itself was already correct. Hide now sits in the
 header on both apps, collapsed or not. The event name is unchanged.
+
+Rows that went unsaved carry their reason from 2026-12-04: `error_kind`,
+`error_code` and `http_status`, the same props and buckets as `action_failed`
+(below), for the reason behind the most unsaved rows. Never the error's
+message. `client_state` here means nothing was sent (the importer for that
+kind of record is switched off, or a record failed its own checks). A 429 has
+no bucket of its own: it is `unknown` with `http_status: 429`. The props are
+absent when the server gave an answer rather than an error (the free list
+allowance). A batch that fails on something passing (no response, a timeout,
+a 5xx, 408 or 429) is tried up to three times before it is counted, so
+`failed_count` is what was still unsaved after those tries
+(`packages/core/importRetry.js`). These are import events, not
+`action_failed`: an import's unsaved rows are counted once, here.
 
 `duration_ms` runs from `import_started` to the end, so for a file import it
 includes the time spent reviewing the preview; `write_ms` is just the write,
