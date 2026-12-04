@@ -80,7 +80,10 @@ export default function LogoutPage() {
         </div>
 
         <p className="auth-panel-footer">
-          By continuing you agree to our <Link to="/terms">Terms</Link>{COMMUNITY_PAGE_ENABLED && <>, <Link to="/community">Community Standards</Link></>} and <Link to="/privacy">Privacy Policy</Link>.
+          By continuing you agree to our <Link to="/terms">Terms</Link>, {COMMUNITY_PAGE_ENABLED
+            ? <Link to="/community">Community Standards</Link>
+            /* The in-app page is hidden; the agreement still names the standards, on the website. */
+            : <a href={`${MARKETING_URL}/community`}>Community Standards</a>} and <Link to="/privacy">Privacy Policy</Link>.
         </p>
       </div>
     </div>

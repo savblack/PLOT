@@ -1085,7 +1085,10 @@ export default function AuthPage({ initialMode = 'signup' }) {
         </div>
 
         <p className="auth-panel-footer">
-          {AUTH_PAGE.termsAgreement} <Link to="/terms">{AUTH_PAGE.terms}</Link>{COMMUNITY_PAGE_ENABLED && <>, <Link to="/community">{COMMON.communityStandards}</Link></>} {AUTH_PAGE.and} <Link to="/privacy">{COMMON.privacyPolicy}</Link>.
+          {AUTH_PAGE.termsAgreement} <Link to="/terms">{AUTH_PAGE.terms}</Link>, {COMMUNITY_PAGE_ENABLED
+            ? <Link to="/community">{COMMON.communityStandards}</Link>
+            /* The in-app page is hidden; the agreement still names the standards, on the website. */
+            : <a href="https://theplot.tv/community">{COMMON.communityStandards}</a>} {AUTH_PAGE.and} <Link to="/privacy">{COMMON.privacyPolicy}</Link>.
         </p>
       </div>
     </div>
