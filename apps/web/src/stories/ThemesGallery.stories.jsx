@@ -33,8 +33,9 @@ export const FreeTapStaysLocked = {
   play: async () => {
     const body = within(document.body);
     fireEvent.click(body.getByRole('button', { name: SETTINGS_VIEW.appearance.lockedTheme('Sage') }));
-    // The sheet opens on the next render, so wait for it rather than checking at once.
-    await expect(await body.findByRole('dialog')).toHaveTextContent('That’s Sage, in light and dark.');
+    // Themes were cut on 2 Dec 2026: the themes upgrade sheet has no copy, so
+    // no sheet opens. The tap still must not apply the theme.
+    await expect(body.queryByRole('dialog')).toBeNull();
     await expect(document.documentElement.dataset.palette).toBeUndefined();
   },
 };
