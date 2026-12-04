@@ -15,7 +15,8 @@ import { setUserTimezone } from '@plot/core/date.js';
 import { personPropsFromProfile } from '@plot/core/analyticsEvents.js';
 import { touchLastSeen } from '@plot/core/brevoLifecycleClient.js';
 import { onboardingGuardDecision, readOnboardingUntilDecided } from '@plot/core/onboardingGate.js';
-import { initAnalytics, identifyUser, resetAnalytics, setPersonProps } from '../lib/analytics';
+import { initAnalytics, identifyUser, resetAnalytics, setPersonProps, trackScreenView } from '../lib/analytics';
+import { screenNameFromSegments } from '../lib/screenName';
 import { hydrateSectionOpenState } from '../lib/sectionOpenState';
 import { consumeTraktState, exchangeTraktCode } from '../hooks/useTraktSync';
 import { consumeSimklState, exchangeSimklCode } from '../hooks/useSimklSync';
@@ -79,6 +80,15 @@ function AuthGuard({ session, onboardingComplete }: {
     (decision === 'login' && !inAuth) ||
     (decision === 'onboarding' && !inOnboarding) ||
     (decision === 'app' && (inAuth || inOnboarding));
+
+  // One screen view per screen shown, for every route, from this one place.
+  // Nothing is counted while the guard is still deciding or is covering a
+  // screen it is about to replace: nobody saw that screen. The name is the
+  // route pattern, so the effect does not re-run when only params change.
+  const screenName = decision === 'loading' || cover ? null : screenNameFromSegments(segments);
+  useEffect(() => {
+    trackScreenView(screenName);
+  }, [screenName]);
 
   return (
     <View style={{ flex: 1 }}>
