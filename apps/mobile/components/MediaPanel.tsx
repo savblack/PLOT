@@ -43,7 +43,7 @@ import { backdropUrl, posterUrl, logoUrl, Palette, fontFamily, fontSize, spacing
 import { useTheme } from '../contexts/ThemeContext';
 import { useAppData } from '../contexts/AppDataContext';
 import { favoriteWords } from '../lib/spelling';
-import { FAVOURITES_ENABLED } from '@plot/core/features.js';
+import { BROWSE_ENABLED, FAVOURITES_ENABLED, TALENT_PAGES_ENABLED, TOP_FIVE_ENABLED } from '@plot/core/features.js';
 import { findDuplicateCustomList } from '@plot/core/customLists.js';
 import { cardMetaLine, mediaTypeFromItem, recommendationsFromDetails, titleFromItem } from '@plot/core/media.js';
 import { useMediaPanel } from '../contexts/MediaPanelContext';
@@ -1241,10 +1241,12 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
     onClose();
     router.push(href);
   };
-  const openPerson = (id: number) => {
+  // Talent pages are hidden with TALENT_PAGES_ENABLED: cast and crew are then
+  // plain names (no onOpen), as on web.
+  const openPerson = TALENT_PAGES_ENABLED ? (id: number) => {
     onClose();
     router.push(`/(app)/person/${id}` as Href);
-  };
+  } : null;
   const audienceScore = audienceScoreFromDetails(details);
   const hasWatchOffers = whereToWatch.streaming.length > 0 || whereToWatch.rentBuy.length > 0 || whereToWatch.inCinemas;
   const watchNetworks = isMovie ? [] : networksFromDetails(details);
@@ -1382,7 +1384,8 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
                         Two show before "+N more": this column is narrower than web's. */}
                     {keywordChips.length > 0 && (
                     <View style={styles.keywordRow} accessibilityLabel={BROWSE.keywordsLabel}>
-                      {keywordChips.map(k => (
+                      {/* Browse is hidden with BROWSE_ENABLED: keywords are then plain labels. */}
+                      {keywordChips.map(k => !BROWSE_ENABLED ? <Tag key={k.id} label={k.name} /> : (
                         <TouchableOpacity
                           key={k.id}
                           accessibilityRole="link"
@@ -1684,7 +1687,7 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
                           following={followPerson.isFollowing(person.id)}
                           busy={followPerson.busyId === person.id}
                           showFollow={followPerson.signedIn}
-                          onOpen={() => openPerson(person.id)}
+                          onOpen={openPerson ? () => openPerson(person.id) : undefined}
                           onToggle={() => followPerson.toggle(person)}
                         />
                       ))}
@@ -1704,7 +1707,7 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
                           following={followPerson.isFollowing(person.id)}
                           busy={followPerson.busyId === person.id}
                           showFollow={followPerson.signedIn}
-                          onOpen={() => openPerson(person.id)}
+                          onOpen={openPerson ? () => openPerson(person.id) : undefined}
                           onToggle={() => followPerson.toggle(person)}
                         />
                       ))}
@@ -1816,7 +1819,7 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
         <AddToListSheet
           item={{ id: itemId, media_type: itemType, title, poster_path: details?.poster_path ?? null }}
           customLists={customLists}
-          topLists={topLists}
+          topLists={TOP_FIVE_ENABLED ? topLists : null}
           onClose={() => setShowListSheet(false)}
         />
       )}

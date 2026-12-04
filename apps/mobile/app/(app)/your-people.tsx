@@ -1,7 +1,8 @@
 import BackBar from '../../components/BackBar';
 import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
-import { useRouter, type Href } from 'expo-router';
+import { Redirect, useRouter, type Href } from 'expo-router';
+import { FOLLOWS_ENABLED } from '@plot/core/features.js';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BookmarkGlyph } from '../../components/Icon';
 import { IconCheck } from '../../components/icons';
@@ -154,7 +155,7 @@ function FollowSearch({ follow }: { follow: ReturnType<typeof useFollowPerson> }
   );
 }
 
-export default function YourPeopleScreen() {
+function YourPeopleScreenBody() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -290,4 +291,10 @@ export default function YourPeopleScreen() {
       {follow.sheet}
     </View>
   );
+}
+
+/** Hidden while FOLLOWS_ENABLED is off (@plot/core/features.js): a link here goes Home. */
+export default function YourPeopleScreen() {
+  if (!FOLLOWS_ENABLED) return <Redirect href="/(app)" />;
+  return <YourPeopleScreenBody />;
 }

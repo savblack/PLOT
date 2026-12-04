@@ -9,7 +9,7 @@ const keywords = {
   viewing: `streaming platforms providers channels ${GUIDE_ENABLED ? 'broadcast guide market ' : ''}country region timezone genres kids alerts notifications mute`,
   connections: 'plex trakt sync import watch history calendar feed ics',
   billing: `premium subscription plan payment invoice checkout${SUPPORT_LINK_ENABLED ? ' support tip ko-fi kofi' : ''}`,
-  privacy: `${PUBLIC_PROFILES_ENABLED ? 'public private profile share invite requests invite link ' : ''}blocked accounts export json csv clear lists history delete`,
+  privacy: `public private profile ${PUBLIC_PROFILES_ENABLED ? 'share invite requests invite link ' : ''}blocked accounts export json csv clear lists history delete`,
   help: 'feedback bug support terms privacy policy credits tmdb tvmaze omdb',
 };
 

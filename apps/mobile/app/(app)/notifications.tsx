@@ -25,6 +25,7 @@ import { relativeTime } from '@plot/core/date.js';
 import { Avatar } from '../../components/Avatar';
 import { posterUrl, profileUrl, Palette, fontFamily, fontSize, spacing, radii } from '../../lib/tokens';
 import { PEOPLE } from '@plot/core/copy/people.js';
+import { FOLLOWS_ENABLED, PUBLIC_PROFILES_ENABLED } from '@plot/core/features.js';
 import { STREAMING_ALERTS } from '@plot/core/copy/streamingAlerts.js';
 import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
 import { SHOW_SHARED_LISTS } from '../../lib/launchFeatures';
@@ -88,10 +89,13 @@ export default function NotificationsScreen() {
   const go = (n: NotificationRow) => {
     if (SHOW_SHARED_LISTS && n.type === 'watch_together_list') router.push('/(app)/my-lists');
     else if ((isTitleNotification(n) || isAlertNotification(n)) && n.tmdb_id != null) openPanel(n.tmdb_id, n.media_type === 'movie' ? 'movie' : 'tv');
-    else if (n.type === 'follow_request') router.push('/(app)/requests');
+    // Rows for hidden features are not listed (HIDDEN_NOTIFICATION_TYPES in
+    // useNotifications); the guards here keep any other row from opening a
+    // hidden screen.
+    else if (n.type === 'follow_request') { if (FOLLOWS_ENABLED) router.push('/(app)/requests'); }
     // No feed surface on mobile yet (SHOW_SOCIAL_FEED is off on both
     // platforms), so post activity opens the actor instead of a dead route.
-    else if (n.actor_username) router.push(`/(app)/u/${n.actor_username}`);
+    else if (n.actor_username && PUBLIC_PROFILES_ENABLED) router.push(`/(app)/u/${n.actor_username}`);
   };
 
   return (
@@ -223,7 +227,7 @@ export default function NotificationsScreen() {
               </TouchableOpacity>
             );
           })}
-          {list.some((n: NotificationRow) => n.type === 'person_release') && (
+          {FOLLOWS_ENABLED && list.some((n: NotificationRow) => n.type === 'person_release') && (
             <TouchableOpacity
               onPress={() => router.push('/(app)/your-people' as Href)}
               accessibilityRole="button"

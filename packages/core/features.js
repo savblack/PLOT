@@ -75,10 +75,13 @@ export const TALENT_PAGES_ENABLED = false;
 /**
  * PUBLIC_PROFILES_ENABLED: public profiles (/u/:username and its history,
  * favorites and lists sections; mobile (app)/u/[username], profile and
- * profile-section), "View your profile", the profile-only settings (bio, who
- * can see the profile and the watchlist, profile link) and accounts in search.
- * A single list shared by link (app.theplot.tv/list/<id>) is a separate page
- * and keeps working. Name, username, photo and email stay in Settings.
+ * profile-section), "View your profile", the profile link and share rows in
+ * Settings, and accounts in search. A single list shared by link
+ * (app.theplot.tv/list/<id>) is a separate page and keeps working. Name,
+ * username, photo and email stay in Settings. So do the two privacy controls
+ * (public or private profile, who sees the watchlist): the server-rendered
+ * profile page and the profile sitemap cannot read this switch and still serve
+ * a public profile, so the way to make one private must stay reachable.
  */
 export const PUBLIC_PROFILES_ENABLED = false;
 
@@ -99,10 +102,13 @@ export const TOP_FIVE_ENABLED = false;
 /**
  * CUSTOM_LOOKS_ENABLED: the Premium ways to restyle Plot: the themes gallery
  * and theme chips, alternate app icons, pinned shelves on Home and custom
- * artwork. Off, everyone sees Light or Dark (or System), the standard icon, no
- * pinned shelves and the standard artwork. A saved theme, icon, pin or artwork
- * choice is left exactly as stored and returns with the switch. The free
- * Customize Home (shelf order and hidden shelves) is not part of it.
+ * artwork. Off, everyone sees Light or Dark (or System), no pinned shelves and
+ * the standard artwork, and nobody can pick a new icon. A saved theme, pin or
+ * artwork choice is left exactly as stored and returns with the switch. An
+ * alternate icon already on someone's Home Screen stays there: iOS keeps no
+ * second copy of that choice, so putting the standard icon back would discard
+ * it (and show a system alert). The free Customize Home (shelf order and
+ * hidden shelves) is not part of it.
  */
 export const CUSTOM_LOOKS_ENABLED = false;
 

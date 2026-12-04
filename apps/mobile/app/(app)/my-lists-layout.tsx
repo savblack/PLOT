@@ -22,6 +22,7 @@ import { PUBLIC_PROFILE_PAGE } from '@plot/core/copy/publicProfilePage.js';
 import { SMART_LISTS } from '@plot/core/copy/smartLists.js';
 import { COLLABORATIVE_LISTS } from '@plot/core/copy/collaborativeLists.js';
 import { isSharedList } from '@plot/core/sharedLists.js';
+import { TOP_FIVE_ENABLED } from '@plot/core/features.js';
 import { SHOW_SHARED_LISTS } from '../../lib/launchFeatures';
 import { EVENTS, track } from '../../lib/analytics';
 import { Palette, fontFamily, fontSize, spacing } from '../../lib/tokens';
@@ -54,7 +55,8 @@ export default function MyListsLayoutScreen() {
   // and the first move changes only what they moved.
   const labels = hasShared ? { ...LABELS, shared: COLLABORATIVE_LISTS.myLists.shared } : LABELS;
   const base = saved.length ? (orderMyListsSections(saved) as string[]) : MOBILE_DEFAULT;
-  const shown = base.filter(id => id in labels);
+  // Top 5 has no row while it is hidden (TOP_FIVE_ENABLED in features.js).
+  const shown = base.filter(id => id in labels && (id !== 'top' || TOP_FIVE_ENABLED));
   const isDefault = saved.length === 0;
 
   const nudge = (id: string, delta: -1 | 1) => {

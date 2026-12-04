@@ -24,7 +24,7 @@ import { isPremiumProfile } from '@plot/core/premium.js';
 import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { wantToWatchItems, TOP_LIST_SIZE } from '@plot/core/listCollections.js';
 import { APP_NAV_ITEMS, MY_LISTS_TABS } from '@plot/core/navigation.js';
-import { FAVOURITES_ENABLED } from '@plot/core/features.js';
+import { FAVOURITES_ENABLED, PUBLIC_PROFILES_ENABLED, TALENT_PAGES_ENABLED } from '@plot/core/features.js';
 import { localDateStr, shortDayMonth } from '@plot/core/date.js';
 import { SMART_LISTS } from '@plot/core/copy/smartLists.js';
 import { CUSTOM_LISTS } from '@plot/core/copy/customLists.js';
@@ -312,9 +312,12 @@ export default function SearchScreen() {
       if (!Number.isFinite(id)) return;
       openPanel(id, 'collection');
     } else if (kind === 'person') {
-      if (data.id == null) return;
+      // People and accounts are not searched while their pages are hidden
+      // (useUnifiedSearch); these guards keep a stray row from opening one.
+      if (!TALENT_PAGES_ENABLED || data.id == null) return;
       router.push(`/(app)/person/${data.id}`);
     } else if (kind === 'friend' && data.username) {
+      if (!PUBLIC_PROFILES_ENABLED) return;
       router.push(`/(app)/u/${data.username}`);
     } else {
       return;
