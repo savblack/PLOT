@@ -5,6 +5,7 @@ import { PLANS_PAGE } from '@plot/core/copy/plansPage.js';
 import { AppContext } from '../hooks/useApp.js';
 import UpgradeSheet, { UpgradeSheetView } from '../components/UpgradeSheet.jsx';
 import PremiumPurchaseAction from '../components/PremiumPurchaseAction.jsx';
+import { figma } from './figma.js';
 
 /* The in-app upgrade sheet for a Free viewer who has hit the list limit. It
    portals to document.body, so the story canvas is the whole viewport. */
@@ -15,7 +16,7 @@ const S = PLANS_PAGE.upgradeSheet;
 export default {
   title: 'Premium/UpgradeSheet',
   component: UpgradeSheet,
-  parameters: { layout: 'fullscreen' },
+  parameters: { ...figma('UpgradeSheet'), layout: 'fullscreen' },
   args: { reason: 'lists', onClose: () => {} },
   decorators: [
     (Story) => (

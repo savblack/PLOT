@@ -20,6 +20,8 @@ configure({
   // all three surfaces in step, or a file reads one way here and another in
   // the background worker.
   importAnnotationsEnabled: process.env.EXPO_PUBLIC_IMPORT_ANNOTATIONS_ENABLED === 'true',
+  // On unless set to 'false', the same rule as web and the import-worker.
+  tvTimeImportEnabled: process.env.EXPO_PUBLIC_TVTIME_IMPORT_ENABLED !== 'false',
   supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL ?? '',
   supabaseAnonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '',
   tmdbProxyUrl: process.env.EXPO_PUBLIC_TMDB_PROXY_URL ?? '',

@@ -1,7 +1,9 @@
 import PlotLoader from '@plot/ui/PlotLoader.jsx';
+import { figma } from './figma.js';
 
 export default {
   title: 'Components/PlotLoader',
+  parameters: figma('Spinner'),
   component: PlotLoader,
   argTypes: {
     size: { control: 'select', options: ['xs', 'sm', 'md', 'lg', 'button'] },

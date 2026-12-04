@@ -407,8 +407,9 @@ and native TV Time GDPR journeys remain incomplete.
 Both apps now use the shared document adapter, show its omission/precision
 report before confirmation, retain it on results, and allow each list in a
 multi-list file to be selected independently. Per-list outcomes remain visible.
-A separate `tvTimeImportEnabled` config flag defaults false and is not injected
-from production environment variables. The isolated browser fixture enables it.
+A separate `tvTimeImportEnabled` config flag was off in production until
+2026-12-04. Both apps and the import-worker now turn it on unless their own
+setting is `false`. The isolated browser fixture enables it.
 A browser test verifies a saved movie snapshot with aggregate rewatches: no
 writes before confirmation, one unknown-date event afterward, and the omitted
 rewatch warning retained. This is synthetic format evidence, not real-file or
