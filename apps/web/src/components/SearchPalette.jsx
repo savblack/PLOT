@@ -13,7 +13,7 @@ import { isPremiumProfile } from '@plot/core/premium.js';
 import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { SMART_LISTS } from '@plot/core/copy/smartLists.js';
 import { wantToWatchItems, TOP_LIST_SIZE } from '@plot/core/listCollections.js';
-import { APP_NAV_ITEMS, MY_LISTS_TABS } from '@plot/core/navigation.js';
+import { APP_NAV_ITEMS, LIBRARY_TABS, MY_LISTS_TABS, titleForView } from '@plot/core/navigation.js';
 import { FAVOURITES_ENABLED, PUBLIC_PROFILES_ENABLED, TALENT_PAGES_ENABLED } from '@plot/core/features.js';
 import { localDateStr, shortDayMonth } from '@plot/core/date.js';
 import { useCalendar } from '../hooks/useCalendar.js';
@@ -50,12 +50,13 @@ const STATUS_LABEL = {
   watched: MEDIA.watched,
 };
 
-// Each place is a page, so it carries that page's nav name.
-const NAV_ID = { home: 'home', calendar: 'calendar', lists: 'my-lists', history: 'history' };
+// Each place carries the name it has in the app: a page's nav name, or its
+// Library tab (Lists and History are the two halves of Library).
 const placeLabel = (place) => (place === 'everywhere'
   ? SEARCH_PALETTE.everywhere
   : place === 'smart' ? SMART_LISTS.section
-  : APP_NAV_ITEMS.find(item => item.id === NAV_ID[place])?.label || place);
+  : place === 'lists' ? LIBRARY_TABS.find(tab => tab.id === 'lists').label
+  : APP_NAV_ITEMS.find(item => item.id === place)?.label ?? titleForView(place));
 const TOP_LABEL = MY_LISTS_TABS.find(tab => tab.id === 'top10')?.label;
 const NO_ROWS = [];
 

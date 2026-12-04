@@ -40,7 +40,7 @@ import SelectCircle from '../../components/SelectCircle';
 import KebabMenu, { KebabMenuItem } from '../../components/KebabMenu';
 import SearchPickModal from '../../components/SearchPickModal';
 import { TopTenSection } from '../../components/TopTenSection';
-import { MY_LISTS_TABS } from '@plot/core/navigation.js';
+import { LIBRARY_TAB_PARAM, MY_LISTS_TABS, titleForView } from '@plot/core/navigation.js';
 import { TOP_FIVE_ENABLED } from '@plot/core/features.js';
 import GroupedFilterMenu from '../../components/GroupedFilterMenu';
 import { filterByType } from '@plot/core/mediaFilters.js';
@@ -443,8 +443,8 @@ function CreateListModal({ onConfirm, onClose, onLimit }: { onConfirm: (name: st
 }
 
 // ── Main screen ───────────────────────────────────────────────────────
-/** `history` is the History tab's own screen: the same body with the list tabs left out. */
-export function MyListsScreen({ mode = 'lists' }: { mode?: 'lists' | 'history' }) {
+/** Library: every list, and History, behind the Show menu in the title bar. */
+export function MyListsScreen() {
   const { colors } = useTheme();
   const { confirm, dialog } = useDialog();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -472,7 +472,13 @@ export function MyListsScreen({ mode = 'lists' }: { mode?: 'lists' | 'history' }
     router.setParams(drilldownParams(d));
   };
   const clearDrilldown = () => router.setParams({ stat: '', year: '', genre: '', weekday: '' });
-  const [tab,          setTab]          = useState(mode === 'history' ? 'history' : 'all');
+  // ?tab=history opens Library on History: the old /(app)/history address, the
+  // import card and Home's "this week" line all arrive this way. The screen
+  // param holds the view on History, as ?share= does below, until the viewer
+  // picks another view (the Show menu or the back row), which clears it. That
+  // way the same link works again later, with no effect to keep in step.
+  const tabParam = Array.isArray(routeParams[LIBRARY_TAB_PARAM]) ? routeParams[LIBRARY_TAB_PARAM]?.[0] : routeParams[LIBRARY_TAB_PARAM];
+  const [tab,          setTab]          = useState(tabParam === 'history' ? 'history' : 'all');
   const [topDragging, setTopDragging]  = useState(false);
   // A custom or shared list opened from its cover: the page shows that one
   // list, as web's cover opens the list's own page.
@@ -481,7 +487,7 @@ export function MyListsScreen({ mode = 'lists' }: { mode?: 'lists' | 'history' }
   const [topType, setTopType] = useState<'movies' | 'tv'>('movies');
   // ?share=<card> opens History on that card. The param holds the tab on
   // History until the sheet closes, so a cold link does not land on All.
-  const viewTab = sharePreset ? 'history' : tab;
+  const viewTab = sharePreset || tabParam === 'history' ? 'history' : tab;
   const [typeFilters,  setTypeFilters]  = useState<string[]>([]);
   // core's filterByType passes null/undefined straight through, which is the
   // right contract for it but not worth threading through every call site here.
@@ -657,9 +663,13 @@ export function MyListsScreen({ mode = 'lists' }: { mode?: 'lists' | 'history' }
       />
     );
   };
-  const openList = openListId ? manualLists.find((list: { id: string }) => list.id === openListId) ?? null : null;
+  const openList = openListId && !isHistory ? manualLists.find((list: { id: string }) => list.id === openListId) ?? null : null;
   // Back to the whole page from one list or one section's own view.
-  const backToAll = () => { setOpenListId(null); setTab('all'); };
+  const backToAll = () => {
+    if (sharePreset || tabParam) router.setParams({ share: '', [LIBRARY_TAB_PARAM]: '' });
+    setOpenListId(null);
+    setTab('all');
+  };
   const renderListCard = (list: any) => (
     <CustomListCard
       key={list.id}
@@ -677,15 +687,15 @@ export function MyListsScreen({ mode = 'lists' }: { mode?: 'lists' | 'history' }
   );
   const keptNote = rulesKept ? upgradeSheetContent('smartLists', { kept: true })?.kept ?? null : null;
 
-  // The Show choices: every list tab except History, which has its own screen. The
-  // favourites tab carries a null label in the shared list (region-spelled).
+  // The Show choices: every Library view, History included. The favourites
+  // tab carries a null label in the shared list (region-spelled).
   // The sections in the viewer's saved order (Customize, or set on web). With
   // nothing saved this is mobile's own order. History is its own view, first.
   const sectionOrder = ['history', ...arrangeByMyListsOrder(
     normalizeUiPrefs(profile?.ui_prefs).myLists.order, [...LIST_SECTION_IDS, SMART_SECTION_ID], sharedSectionOf)];
   const inOrder = (nodes: Record<string, ReactNode>) => sectionOrder.map(id => <Fragment key={id}>{nodes[id]}</Fragment>);
 
-  const listTabs = TABS.filter(t => t.id !== 'history').map(t => ({ id: t.id, label: t.label ?? fw.plural }));
+  const listTabs = TABS.map(t => ({ id: t.id, label: t.label ?? fw.plural }));
   // The title bar alone, as on Home, Calendar and Settings. The page's other
   // controls live in the page: the filter in the bar, Customize at the foot
   // of the All view. Search is the header's button, which opens the app's one
@@ -706,7 +716,7 @@ export function MyListsScreen({ mode = 'lists' }: { mode?: 'lists' | 'history' }
 
         {/* One list or one section on its own: a way back to the whole page,
             as web's list page has. */}
-        {!isHistory && (openList || !isAll) && (
+        {(isHistory || openList || !isAll) && (
           <TouchableOpacity style={styles.backRow} onPress={backToAll} hitSlop={{ top: 8, bottom: 8 }} accessibilityRole="button" accessibilityLabel={CUSTOM_LISTS.backToMyLists}>
             <IconChevronLeft size={14} color={colors.textSecondary} strokeWidth={2.2} />
             <Text style={styles.backRowText}>{CUSTOM_LISTS.backToMyLists}</Text>
@@ -953,7 +963,7 @@ export function MyListsScreen({ mode = 'lists' }: { mode?: 'lists' | 'history' }
         {showLists && !isAll && (
           <CollapsibleSection
             id="lists"
-            label="My Lists"
+            label={CUSTOM_LISTS.yourLists}
             count={manualLists.length}
             open={isSectionOpen('lists')}
             onOpenChange={(next) => setSectionOpenFor('lists', next)}
@@ -1022,25 +1032,25 @@ export function MyListsScreen({ mode = 'lists' }: { mode?: 'lists' | 'history' }
       {/* Fixed blurred header */}
       <GlassHeader scrollY={glass.scrollY} height={HEADER_H}>
         <ScreenHeaderBar
-          title={mode === 'history' ? 'History' : 'My Lists'}
+          title={titleForView('my-lists')}
           // The filter sits in the title bar, after the bell, where Home has
           // its filter: the same control in the same place on every page.
           rightExtra={
                 <GroupedFilterMenu
                   accessibilityLabel="Filter lists"
                   groups={[
-                    ...(mode === 'history' ? [] : [{
+                    {
                       heading: 'Show',
                       mode: 'single' as const,
                       options: listTabs.map(t => ({ id: t.id, label: t.label })),
-                      value: [tab],
+                      value: [viewTab],
                       defaultValue: ['all'],
                       onChange: ([next]: string[]) => {
                         if (!next) return;
-                        if (sharePreset) router.setParams({ share: '' });
+                        if (sharePreset || tabParam) router.setParams({ share: '', [LIBRARY_TAB_PARAM]: '' });
                         setTab(next);
                       },
-                    }]),
+                    },
                     {
                       heading: 'Type',
                       options: TYPE_OPTIONS,
@@ -1372,5 +1382,5 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
 });
 
 export default function MyListsRoute() {
-  return <MyListsScreen mode="lists" />;
+  return <MyListsScreen />;
 }

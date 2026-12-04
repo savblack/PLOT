@@ -114,7 +114,7 @@ export const COLLABORATIVE_LISTS = Object.freeze({
     // "Mia, Sam and Priya · 12 titles". More than shown: "and 3 more".
     members: (names, more, n) => `${joinNames(more > 0 ? [...names, `${more} more`] : names)} · ${titles(n)}`,
     listBody: 'Add what you want to watch and see what everyone else added. It’s free.',
-    whereNote: (owner) => `You’ll find it under Shared in My Lists. Joining doesn’t follow ${owner}.`,
+    whereNote: (owner) => `You’ll find it under Shared in Library. Joining doesn’t follow ${owner}.`,
   },
 
   // Shared list membership strings (moved from watchTogether copy).

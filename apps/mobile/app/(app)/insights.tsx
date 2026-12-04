@@ -219,7 +219,7 @@ function InsightsScreenBody() {
 
   const back = () => {
     if (router.canGoBack()) router.back();
-    else router.replace('/(app)/history' as Href);
+    else router.replace('/(app)/my-lists?tab=history' as Href);
   };
   const openTitle = (e: Entry) => {
     const id = Number(e.tmdb_id);
@@ -347,7 +347,7 @@ function InsightsScreenBody() {
         ) : rows.length > 0 && (
           <Card label={T.highestHeading} styles={styles} colors={colors}>
             {ranked.items.length === 0
-              ? <View style={styles.selfStart}><Button size="sm" variant="secondary" label={T.rateSome} onPress={() => router.push('/(app)/history' as Href)} /></View>
+              ? <View style={styles.selfStart}><Button size="sm" variant="secondary" label={T.rateSome} onPress={() => router.push('/(app)/my-lists?tab=history' as Href)} /></View>
               : ranked.items.map((item: { entry: Entry; rank: number; move: string | null; by: number }, i: number) => (
                 <Pressable key={item.entry.id} accessibilityRole="button" accessibilityLabel={H.openTitle(item.entry.title || '')}
                   onPress={() => openTitle(item.entry)} style={[styles.row, i > 0 && styles.rowBorder]}>

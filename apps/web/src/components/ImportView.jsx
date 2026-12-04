@@ -5,6 +5,7 @@ import { getConfig } from '@plot/core/config.js';
 import { needsDuplicateReview, leftOutWatchSummary, alreadyImportedEvent, reviewPendingWatchSummaries } from '@plot/core/importEvents.js';
 import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { libraryHistoryPath } from '@plot/core/navigation.js';
 import { useApp } from '../hooks/useApp.js';
 import { markImportDone } from '../utils/finishingTouchesState.js';
 import { clearLetterboxdImport, rememberLetterboxdImport } from '../utils/letterboxdImportPrompt.js';
@@ -946,7 +947,7 @@ function AccountImportView() {
             </div>
           )}
           <button
-            onClick={() => navigate('/history')}
+            onClick={() => navigate(libraryHistoryPath())}
             style={{
               padding: '0.75rem 2rem', borderRadius: 'var(--radius-lg)',
               background: 'var(--accent)', color: '#fff',

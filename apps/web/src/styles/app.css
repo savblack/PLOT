@@ -370,6 +370,10 @@ svg { stroke-width: 1.5; }
      start on the line too, not 12px under it. */
   .app-main-inner .hist-toolbar { padding-top: 0; }
 
+  /* Library's Lists / History switch is the page's first row here, so it sits
+     on that line and leaves the usual gap before the page under it. */
+  .app-main-inner .library-tabs { padding-top: 0; padding-bottom: 1rem; }
+
   /* Sub-pages and the profile carried their own top padding on top of the
      shell's. Scoped to .app-main-inner so it outranks those pages' own
      stylesheets, which load after this one. */
@@ -5974,6 +5978,10 @@ button.provider-chip--link:hover {
 
 .hist-page { padding: 0 var(--gut) 2.5rem; }
 
+/* Library's Lists / History switch (LibraryView.jsx): the shared segmented
+   control, on the pages' own gutter, above whichever page is showing. */
+.library-tabs { display: flex; padding: 0.75rem var(--gut) 0.5rem; }
+
 .hist-toolbar {
   display: flex;
   justify-content: space-between;
@@ -6491,7 +6499,7 @@ button.provider-chip--link:hover {
 
 /* ═══════════════════════════════════════
    PHONE TAB BAR (< 1024px)
-   Home, Calendar, My Lists, History and More. The same primary items the
+   Home, Calendar, Library and More. The same primary items the
    mobile app's tab bar uses, so the two feel like one product. More opens
    the menu. Hidden at sidebar widths, where the sidebar takes over.
 ═══════════════════════════════════════ */
@@ -6504,7 +6512,10 @@ button.provider-chip--link:hover {
     bottom: 0;
     z-index: 210;
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    /* One equal column per tab, however many there are (four since History
+       moved into Library). */
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
     height: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px));
     padding-bottom: env(safe-area-inset-bottom, 0px);
     background: var(--surface);

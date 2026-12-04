@@ -10,7 +10,8 @@
 
 // Routes that only redirect. Nobody sees them, so they are not screen views;
 // the screen they hand over to is counted instead.
-const PASS_THROUGH = new Set(['/list', '/save', '/not-found']);
+// /history hands over to Library (/my-lists), where History now lives.
+const PASS_THROUGH = new Set(['/list', '/save', '/not-found', '/history']);
 
 // A static segment as it appears in a route file name.
 const STATIC_SEGMENT = /^[a-z0-9][a-z0-9-]*$/;

@@ -40,8 +40,8 @@ const NAV_ITEMS: { id: string; label: string; path: string; icon: NavIconName; p
   { id: 'index',    label: 'Home',                  path: '/(app)/',         icon: 'home' },
   { id: 'new-releases', label: titleForView('new-releases'), path: '/(app)/new-releases', icon: 'new-releases' },
   { id: 'calendar', label: 'Calendar',              path: '/(app)/calendar', icon: 'calendar' },
-  { id: 'my-lists', label: 'My Lists',              path: '/(app)/my-lists', icon: 'lists' },
-  { id: 'history',  label: titleForView('history'), path: '/(app)/history',  icon: 'history' },
+  // Library holds History too (the Show menu), so History has no row of its own.
+  { id: 'my-lists', label: titleForView('my-lists'), path: '/(app)/my-lists', icon: 'lists' },
   { id: 'insights', label: titleForView('insights'), path: '/(app)/insights', icon: 'insights' },
   { id: 'guide',    label: titleForView('guide'),   path: '/(app)/guide',    icon: 'guide' },
   { id: 'tonight',  label: titleForView('tonight'), path: '/(app)/tonight',  icon: 'tonight', premium: true },

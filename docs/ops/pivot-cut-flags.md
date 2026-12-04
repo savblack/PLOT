@@ -141,7 +141,9 @@ marketing site.
 ### Tests
 
 - `packages/core/tests/unit/pivotCutFlags.test.js`: every switch is off, the
-  menu is exactly Home, Calendar, My Lists, History, Decide, Search, Settings.
+  menu is exactly Home, Calendar, Library, Decide, Search, Settings (Library
+  is My Lists and History in one place since 4 Dec 2026; see
+  `packages/core/tests/unit/library.test.js`).
 - `apps/web/tests/unit/pivotCutRoutes.test.js`: each hidden route (web) and
   screen (iPhone) is behind its switch and sends an old link Home.
 - `apps/web/tests/unit/pivotCutServerJobs.test.js`: the server-rendered

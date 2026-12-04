@@ -23,7 +23,7 @@ import { pickerProviderIds } from '@plot/core/tonightPicker.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
 import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { wantToWatchItems, TOP_LIST_SIZE } from '@plot/core/listCollections.js';
-import { APP_NAV_ITEMS, MY_LISTS_TABS } from '@plot/core/navigation.js';
+import { APP_NAV_ITEMS, LIBRARY_TABS, MY_LISTS_TABS, titleForView } from '@plot/core/navigation.js';
 import { FAVOURITES_ENABLED, PUBLIC_PROFILES_ENABLED, TALENT_PAGES_ENABLED } from '@plot/core/features.js';
 import { localDateStr, shortDayMonth } from '@plot/core/date.js';
 import { SMART_LISTS } from '@plot/core/copy/smartLists.js';
@@ -69,12 +69,13 @@ type Hit = { kind: string; key: string; data: HitData };
 
 type Place = (typeof SEARCH_PLACES)[number];
 
-// Each place is a page, so it carries that page's nav name.
-const NAV_ID: Partial<Record<Place, string>> = { home: 'home', calendar: 'calendar', lists: 'my-lists', history: 'history' };
+// Each place carries the name it has in the app: a page's nav name, or its
+// Library tab (Lists and History are the two halves of Library), as on web.
 const placeLabel = (place: Place): string => {
   if (place === 'everywhere') return SEARCH_PALETTE.everywhere;
   if (place === 'smart') return SMART_LISTS.section;
-  return APP_NAV_ITEMS.find(item => item.id === NAV_ID[place])?.label || place;
+  if (place === 'lists') return LIBRARY_TABS.find(tab => tab.id === 'lists')?.label || place;
+  return APP_NAV_ITEMS.find(item => item.id === place)?.label ?? titleForView(place);
 };
 const TOP_LABEL = MY_LISTS_TABS.find(tab => tab.id === 'top10')?.label || '';
 const NO_ROWS: never[] = [];

@@ -9,8 +9,8 @@ import {
   NEW_RELEASES_PAGE_ENABLED, PUBLIC_PROFILES_ENABLED, TALENT_PAGES_ENABLED,
 } from '@plot/core/features.js';
 import {
-  loadDiscoverView, loadTonightView, loadGuideView, loadCalendarView, loadMyListsView,
-  loadHistoryView, loadInsightsView, loadListPage, loadSearchView, loadSettingsView,
+  loadDiscoverView, loadTonightView, loadGuideView, loadCalendarView,
+  loadInsightsView, loadListPage, loadSearchView, loadSettingsView,
 } from './routeChunks.js';
 
 // The auth entry/exit points must never fail, so they're bundled eagerly (not
@@ -34,8 +34,8 @@ const BroadcastRegionSettingsPreview = lazy(() => import('./components/Broadcast
 const BroadcastGuidePreview = lazy(() => import('./components/BroadcastGuidePreview.jsx'));
 const GuideView   = lazy(loadGuideView);
 const CalendarView= lazy(loadCalendarView);
-const MyListsView   = lazy(loadMyListsView);
-const HistoryView   = lazy(loadHistoryView);
+const LibraryView   = lazy(() => import('./components/LibraryView.jsx'));
+const HistoryRedirect = lazy(() => import('./components/LibraryView.jsx').then(m => ({ default: m.HistoryRedirect })));
 const InsightsView  = lazy(loadInsightsView);
 const ListPage      = lazy(loadListPage);
 const SearchView  = lazy(loadSearchView);
@@ -163,9 +163,10 @@ const router = createBrowserRouter([
       { path: 'calendar', element: wrap(<CalendarView />) },
       { path: 'watching', element: <Navigate to="/my-lists" replace /> },
       { path: 'list',     element: <Navigate to="/my-lists" replace /> },
-      { path: 'history',  element: wrap(<HistoryView />) },
+      // History lives inside Library now; its old address keeps working.
+      { path: 'history',  element: wrap(<HistoryRedirect />) },
       { path: 'insights', element: gated(INSIGHTS_ENABLED, <InsightsView />) },
-      { path: 'my-lists', element: wrap(<MyListsView />) },
+      { path: 'my-lists', element: wrap(<LibraryView />) },
       { path: 'my-lists/:key', element: wrap(<ListPage />) },
       { path: 'search',   element: wrap(<SearchView />) },
       { path: 'person/:personId', element: gated(TALENT_PAGES_ENABLED, <TalentPage />) },

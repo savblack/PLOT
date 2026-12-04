@@ -1125,7 +1125,7 @@ function DiscoverScreen({ mode }: { mode: 'home' | 'new' }) {
         {!history.loading && weekNights > 0 && (
           <TouchableOpacity
             style={styles.weekLine}
-            onPress={() => router.push('/(app)/history' as Href)}
+            onPress={() => router.push('/(app)/my-lists?tab=history' as Href)}
             accessibilityRole="link"
             hitSlop={{ top: 6, bottom: 6 }}
           >

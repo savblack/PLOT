@@ -23,10 +23,10 @@ for (const name of SWITCHES) {
   });
 }
 
-test('the menu is Home, Calendar, My Lists, History, Decide, Search and Settings, and nothing else', () => {
+test('the menu is Home, Calendar, Library, Decide, Search and Settings, and nothing else', () => {
   const ids = APP_NAV_ITEMS.map(item => item.id).filter(id => id !== 'guide');
-  assert.deepEqual(ids, ['home', 'calendar', 'my-lists', 'history', 'tonight', 'search', 'settings']);
-  assert.deepEqual(PRIMARY_NAV_ITEMS.map(item => item.label), ['Home', 'Calendar', 'My Lists', 'History']);
+  assert.deepEqual(ids, ['home', 'calendar', 'my-lists', 'tonight', 'search', 'settings']);
+  assert.deepEqual(PRIMARY_NAV_ITEMS.map(item => item.label), ['Home', 'Calendar', 'Library']);
   assert.deepEqual(features.HIDDEN_NAV_IDS, ['insights', 'new-releases']);
   for (const id of features.HIDDEN_NAV_IDS) assert.equal(isMoreView(id), false, id);
 });
