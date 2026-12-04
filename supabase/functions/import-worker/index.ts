@@ -343,7 +343,8 @@ serve(async (req) => {
     importActsForUser: true,
     importEventsEnabled: Deno.env.get('IMPORT_EVENTS_ENABLED') === 'true',
     importAnnotationsEnabled: Deno.env.get('IMPORT_ANNOTATIONS_ENABLED') === 'true',
-    tvTimeImportEnabled: Deno.env.get('TVTIME_IMPORT_ENABLED') === 'true',
+    // On unless the secret is 'false' (the apps use the same rule).
+    tvTimeImportEnabled: Deno.env.get('TVTIME_IMPORT_ENABLED') !== 'false',
   });
 
   let job: Job | null;
