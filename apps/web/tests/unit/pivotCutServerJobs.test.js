@@ -84,7 +84,7 @@ test('shown: the profile sitemap lists public profiles again', async () => {
 // switch can bring each one back. A later edit that unschedules or drops
 // instead would not be reversible the same way.
 test('the hidden-feature jobs are paused, not removed', () => {
-  const sql = readFileSync(join(import.meta.dirname, '../../../../supabase/migrations/20261204130000_pause_hidden_feature_jobs.sql'), 'utf8');
+  const sql = readFileSync(join(import.meta.dirname, '../../../../supabase/migrations/20261204140000_pause_hidden_feature_jobs.sql'), 'utf8');
   const code = sql.split('\n').filter(line => !line.trim().startsWith('--')).join('\n');
   for (const job of ['premium-alerts-people', 'premium-alerts-seasons', 'alert-email-delivery']) {
     assert.ok(code.includes(`'${job}'`), `${job} is paused`);
