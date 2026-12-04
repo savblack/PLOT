@@ -1,7 +1,9 @@
 import ProfileBadges from '../components/ProfileBadges.jsx';
+import { figma } from './figma.js';
 
 export default {
   title: 'Components/ProfileBadges',
+  parameters: figma('PremiumBadge'),
   component: ProfileBadges,
   argTypes: {
     isPremium: { control: 'boolean' },

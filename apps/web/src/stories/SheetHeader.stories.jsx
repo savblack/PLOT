@@ -1,8 +1,10 @@
 import { COMMON } from '@plot/core/copy/common.js';
 import SheetHeader from '../components/SheetHeader.jsx';
+import { figma } from './figma.js';
 
 export default {
   title: 'Components/SheetHeader',
+  parameters: figma('SheetHeader'),
   component: SheetHeader,
   args: {
     title: 'Edit list',

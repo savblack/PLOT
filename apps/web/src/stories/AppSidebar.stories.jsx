@@ -9,6 +9,7 @@ import UpgradeSheet from '../components/UpgradeSheet.jsx';
 import { AppContext } from '../hooks/useApp.js';
 import { APP_SHELL } from '../copy/appShell.js';
 import { SETTINGS_VIEW } from '../copy/settingsView.js';
+import { figma } from './figma.js';
 
 /* The sidebar only appears above 1024px in the app, and its two most stateful
    rows (notifications, profile) only render for a signed-in viewer — which is
@@ -40,7 +41,7 @@ const AVATAR = 'data:image/svg+xml;utf8,' + encodeURIComponent(
 export default {
   title: 'Components/AppSidebar',
   component: AppSidebar,
-  parameters: { layout: 'centered' },
+  parameters: { ...figma('WebNav'), layout: 'centered' },
   decorators: [
     (Story, { args }) => (
       <div

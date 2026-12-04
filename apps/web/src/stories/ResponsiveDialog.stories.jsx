@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { fn } from 'storybook/test';
 import ResponsiveDialog from '../components/ResponsiveDialog.jsx';
+import { figma } from './figma.js';
 
 function AddToListExample({ onClose }) {
   const [creating, setCreating] = useState(false);
@@ -47,7 +48,7 @@ function AddToListExample({ onClose }) {
 export default {
   title: 'Components/ResponsiveDialog',
   component: ResponsiveDialog,
-  parameters: { layout: 'fullscreen', a11y: { test: 'error' } },
+  parameters: { ...figma('ResponsiveDialog'), layout: 'fullscreen', a11y: { test: 'error' } },
   decorators: [
     Story => (
       <div style={{ minHeight: '100vh', background: 'var(--bg)', padding: '2rem' }}>
