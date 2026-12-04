@@ -18,19 +18,28 @@ test('the Week 1 tracked titles render as nine canonical movie URLs', async () =
   assert.equal(withFeedDuplicate.count, 9);
 });
 
-test('renderTitlesSitemap drops titles matching the keyword rule', () => {
+test('renderTitlesSitemap never drops a title for its words (Zack and Miri Make a Porno, Naked)', () => {
   const titles = [
-    { media_type: 'movie', tmdb_id: 1, title: 'Normal Movie' },
-    { media_type: 'movie', tmdb_id: 2, title: 'Secret Porno Film' },
-    { media_type: 'tv', tmdb_id: 3, title: 'Hentai Show' },
-    { media_type: 'movie', tmdb_id: 4, title: 'Another Normal Film' },
+    { media_type: 'movie', tmdb_id: 10358, title: 'Zack and Miri Make a Porno' },
+    { media_type: 'movie', tmdb_id: 21450, title: 'Naked' },
+    { media_type: 'tv', tmdb_id: 58832, title: 'Naked and Afraid' },
   ];
   const { xml, count } = renderTitlesSitemap(titles);
-  assert.equal(count, 2);
+  assert.equal(count, 3);
+  assert.match(xml, /zack-and-miri-make-a-porno-10358/);
+});
+
+test('renderTitlesSitemap drops TMDB adult=true and the seeded deny/review lists', () => {
+  const titles = [
+    { media_type: 'movie', tmdb_id: 1, title: 'Normal Movie' },
+    { media_type: 'movie', tmdb_id: 2, title: 'Flagged By TMDB', adult: true },
+    { media_type: 'tv', tmdb_id: 95897, title: 'Overflow' },
+    { media_type: 'movie', tmdb_id: 20567, title: 'Sex and Fury' },
+  ];
+  const { xml, count } = renderTitlesSitemap(titles);
+  assert.equal(count, 1);
   assert.match(xml, /normal-movie-1/);
-  assert.match(xml, /another-normal-film-4/);
-  assert.doesNotMatch(xml, /secret-porno-film-2/);
-  assert.doesNotMatch(xml, /hentai-show-3/);
+  assert.doesNotMatch(xml, /overflow-95897|flagged-by-tmdb-2|sex-and-fury/);
 });
 
 test('renderTitlesSitemap drops denylisted titles from all sources', () => {
@@ -56,9 +65,9 @@ test('renderTitlesSitemap drops denylisted titles from all sources', () => {
 test('renderTitlesSitemap count reflects the filtered result', () => {
   const titles = [
     { media_type: 'movie', tmdb_id: 1, title: 'OK Movie' },
-    { media_type: 'movie', tmdb_id: 2, title: 'Hentai Collection' },
+    { media_type: 'movie', tmdb_id: 2, title: 'Adult One', adult: true },
     { media_type: 'movie', tmdb_id: 3, title: 'Fine Movie' },
-    { media_type: 'movie', tmdb_id: 4, title: 'Erotica Anthology' },
+    { media_type: 'tv', tmdb_id: 81044, title: 'Denied Show' },
   ];
   const { count } = renderTitlesSitemap(titles);
   assert.equal(count, 2);

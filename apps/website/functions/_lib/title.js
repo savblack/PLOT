@@ -7,8 +7,8 @@ import { cacheable, keep, lookup, tagged } from './edgeCache.js';
 import { FOOTER_HTML } from './footer.generated.js';
 import { renderTitlePage } from './titleRenderer.generated.js';
 
-// Bumped 2026-12-03 so cached pages pick up noindex on adult-flagged titles.
-export const TITLE_CACHE_VERSION = 7;
+// Bumped 2026-12-04 so cached pages pick up the data-driven adult rule (TMDB keywords + override lists).
+export const TITLE_CACHE_VERSION = 8;
 
 export { cacheable };
 
@@ -31,7 +31,7 @@ async function directTitlePage(type, slug, region) {
   url.searchParams.set('language', 'en-US');
   // Movies also need release_dates: the facts show the visitor's own release
   // date (title-page/index.ts asks for the same thing).
-  url.searchParams.set('append_to_response', `watch/providers,credits,videos,recommendations${type === 'movie' ? ',release_dates' : ''}`);
+  url.searchParams.set('append_to_response', `watch/providers,credits,videos,recommendations,keywords${type === 'movie' ? ',release_dates' : ''}`);
   const upstream = await fetch(url, { headers: { Origin: 'https://theplot.tv', Accept: 'application/json' } });
   // The Worker can fall back to Supabase when its direct TMDB key is absent.
   // Only the direct response is an egress reduction.

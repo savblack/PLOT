@@ -393,55 +393,76 @@ all `active` subscribers): `node --env-file=.env marketing/newsletter/send-diges
 
 ## Adult content
 
-Adult titles never get indexable pages and never appear in sitemaps. A title is flagged
-as adult when any of these is true:
+Adult titles never get indexable pages and never appear in sitemaps. The rule is
+**data-driven. Words in a title never flag a page** ("Zack and Miri Make a Porno",
+"Naked", "Naked and Afraid" and "Teenage Sex and Death at Camp Miasma" are mainstream
+and stay indexable). A title is flagged when, in this order:
 
-1. **TMDB `adult=true`** (from TMDB's own classification on the detail endpoint).
-2. **Static denylist** (`ADULT_TITLE_DENYLIST` in
-   `supabase/functions/_shared/adultTitles.js`). Entries are `movie:<tmdb_id>` or
-   `tv:<tmdb_id>`.
-3. **Title keyword match** (a narrow regex of explicit terms in the same file). The
-   regex uses whole-word boundaries and is tested against a false-positive list of
-   mainstream titles so it does not flag "Sex Education", "Sex and the City", etc.
+1. **TMDB `adult=true`.** Always hides. Not overridable.
+2. **Allow list** (`ADULT_ALLOW_ENTRIES`): a human decided it is mainstream. Indexable.
+3. **Review list** (`ADULT_REVIEW_ENTRIES`): unsure. Hidden until Savannah decides.
+4. **Deny list** (`ADULT_DENY_ENTRIES`): a human judged it adult or explicit. Hidden.
+5. **Explicit TMDB keyword** (`ADULT_KEYWORDS`: `hentai`, `animated porn`, `softcore`,
+   `pink film`, `ecchi`). TMDB keywords are read at render time. Broad keywords such as
+   "erotic thriller", "pornography", "prostitute" and "bdsm" tag many mainstream films
+   and are deliberately not used.
+
+All three lists are in `supabase/functions/_shared/adultTitles.js`. Keys are
+`movie:<tmdb_id>` or `tv:<tmdb_id>`, each with a comment (title, why, date, who decided).
+**Savannah's hand-check decisions go in these lists so they stick.** A title that a
+keyword wrongly catches goes on the allow list; a title the rules miss goes on the deny list.
+
+How a title is judged (the 4 Dec 2026 review): TMDB adult flag, genres, TMDB keywords,
+US/JP certification (NC-17/X/R18+), overview, and whether it is a mainstream release
+(popularity, votes, studio or network). Adult or explicit erotica is hidden. Mainstream
+titles with sexual themes or titles stay indexable. Unsure goes on the review list.
+Japanese ecchi/hentai anime, erotic films and porn-industry titles lean towards hidden.
 
 What happens to a flagged title:
 
 - The page still renders at 200 (anyone with the URL can see it), but the response
   includes `<meta name="robots" content="noindex,follow">` and an `X-Robots-Tag:
   noindex, follow` header. Search engines will drop the page from their index.
-- The stored sitemap is also filtered when served (`stripAdultFromSitemapXml()`), so a
-  denylist change drops URLs on deploy without waiting for the daily refresh.
-- The title is excluded from `renderTitlesSitemap()`, which filters every source
-  (tracked, trending, title page index, TMDB feeds) in one place.
-- TMDB feed items with `adult === true` are also skipped before they enter the
-  sitemap builder in `buildTitlesSitemap()`.
+- It is left out of the sitemap: TMDB feed items with `adult === true` are skipped in
+  `buildTitlesSitemap()`, `renderTitlesSitemap()` drops deny/review/adult titles, and the
+  stored sitemap is also filtered when served (`stripAdultFromSitemapXml()`), so a list
+  change drops URLs on deploy without waiting for the daily refresh. That serve-time
+  filter only sees the lists (sitemap rows carry no keywords); the keyword rule is
+  enforced at render time and by the daily live check below.
 
-### When someone reports a title
+### When someone reports a title, or a mainstream title is hidden by mistake
 
-1. Add the entry to `ADULT_DENYLIST_ENTRIES` in
-   `supabase/functions/_shared/adultTitles.js` with a comment noting the reason,
-   date, and who checked.
-2. Run `node scripts/adult-title-health.mjs --offline` to verify it renders noindex
-   and is absent from a test sitemap.
-3. Merge to `main` to deploy. The Supabase function and Cloudflare renderer both
-   pick up the new denylist on deploy, and `TITLE_CACHE_VERSION` forces CDN caches
-   to rebuild.
+1. Add the key to the right list in `supabase/functions/_shared/adultTitles.js` (deny to
+   hide, allow to unhide) with a comment: why, date, who checked. Remove it from the list
+   it was on before (the tests fail if a key is in both allow and deny/review).
+2. Run `pnpm run title-renderer` (regenerates the Cloudflare renderer) and
+   `node scripts/adult-title-health.mjs --offline`.
+3. Bump `TITLE_CACHE_VERSION` in `apps/website/functions/_lib/title.js` and merge to
+   `main`. The Supabase function and Cloudflare renderer both pick up the lists on
+   deploy. A zone purge by URL does not clear the stored sitemap; bump
+   `SITEMAP_CACHE_VERSION` in `apps/website/functions/_lib/sitemap.js` too when a sitemap
+   change must apply immediately.
 
 Savannah confirms borderline cases by hand; Jacob maintains the lists.
 
 ### Automated checks
 
-- **CI unit tests** (`scripts/tests/adultTitles.test.mjs`): table tests for every
-  keyword, the false-positive list, denylist, and TMDB adult flag.
-- **`pnpm run title-renderer -- --check`**: ensures the Cloudflare-side renderer
-  stays in sync with the Supabase source (including the inlined `adultTitles.js`).
-- **Scheduled live health check** (`.github/workflows/adult-title-health.yml`):
-  daily, fetches the production sitemap, looks up every title in TMDB, and fails if
-  any adult title is still present. On failure it opens a GitHub issue labelled
-  `adult-title-found`; on the next clean run it closes it.
+- **CI unit tests** (`scripts/tests/adultTitles.test.mjs`, `titleSitemap.test.mjs`,
+  `title.test.js`): the rule order, every keyword, the allow/deny/review lists, Savannah's
+  24 confirmed titles stay hidden, the mainstream titles she named stay indexable, and
+  title words alone never flag a page.
+- **`pnpm run title-renderer -- --check`**: ensures the Cloudflare-side renderer stays in
+  sync with the Supabase source (including the inlined `adultTitles.js`).
+- **Scheduled live health check** (`.github/workflows/adult-title-health.yml`): daily,
+  fetches the production sitemap, looks up every title in TMDB (adult flag and
+  keywords), and fails if any flagged title is in the sitemap, then samples flagged pages
+  for noindex. On failure it opens a GitHub issue labelled `adult-title-found`; on the
+  next clean run it closes it.
 - **Offline health check** (`node scripts/adult-title-health.mjs --offline`): runs
-  without network, asserts denylist entries render noindex and are absent from a
-  rendered sitemap. It runs in CI as part of `pnpm run test:unit`.
+  without network, asserts deny/review entries and TMDB-keyword fixtures render noindex,
+  that title words alone do not, that allow-listed titles stay indexable, and that
+  deny/review entries are absent from a rendered sitemap. It runs in CI as part of
+  `pnpm run test:unit`.
 
 New catalog or ingest code that makes a title indexable must call `adultTitleReason()`
-before allowing indexing.
+(pass TMDB `adult` and `tmdbKeywordNames(data)`) before allowing indexing.

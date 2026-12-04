@@ -25,7 +25,7 @@ import { clampDescription, fitTitle } from '../_shared/seoText.ts';
 import { scheduleTitleIndexWrite, type IndexedTitle } from '../_shared/titlePageIndex.ts';
 import { reportError } from '../_shared/posthogLog.ts';
 import { renderTitlesSitemap, stripAdultFromSitemapXml } from '../_shared/titleSitemap.js';
-import { adultTitleReason } from '../_shared/adultTitles.js';
+import { adultTitleReason, tmdbKeywordNames } from '../_shared/adultTitles.js';
 
 const SITE = 'https://theplot.tv';
 const APP = 'https://app.theplot.tv';
@@ -257,6 +257,9 @@ const sitemapResponse = (xml: string) =>
     headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': SITEMAP_CACHE },
   });
 
+// Bump when the adult rule or its lists change what the sitemap should contain.
+const ADULT_RULE_EFFECTIVE_MS = Date.parse('2026-12-04T08:10:00Z');
+
 async function titlesSitemap(req: Request, mode: string): Promise<Response> {
   if (mode === 'refresh') {
     if (req.method !== 'POST' || !hasServiceKeyBearer(req)) {
@@ -271,8 +274,19 @@ async function titlesSitemap(req: Request, mode: string): Promise<Response> {
     });
   }
 
-  const { data } = await admin().from('title_sitemap_cache').select('xml').eq('id', 1).maybeSingle();
-  if (data?.xml) return sitemapResponse(stripAdultFromSitemapXml(data.xml));
+  const { data } = await admin().from('title_sitemap_cache').select('xml, generated_at').eq('id', 1).maybeSingle();
+  if (data?.xml) {
+    // A stored sitemap built before the current adult rule is rebuilt once on first serve, so
+    // titles the rule now allows come back without waiting for the daily pg_cron refresh.
+    if (!data.generated_at || Date.parse(data.generated_at) < ADULT_RULE_EFFECTIVE_MS) {
+      try {
+        return sitemapResponse((await storeTitlesSitemap()).xml);
+      } catch (err) {
+        reportError('title-page', 'sitemap rebuild after adult rule change failed:', String(err));
+      }
+    }
+    return sitemapResponse(stripAdultFromSitemapXml(data.xml));
+  }
   // Bootstrap: nothing stored yet. Build once, store, serve.
   return sitemapResponse((await storeTitlesSitemap()).xml);
 }
@@ -310,7 +324,7 @@ Deno.serve(async (req) => {
   let data: any;
   try {
     const r = await fetch(
-      `${TMDB}/${type}/${id}?api_key=${key}&language=en-US&append_to_response=watch/providers,credits,videos,recommendations${type === 'movie' ? ',release_dates' : ''}`,
+      `${TMDB}/${type}/${id}?api_key=${key}&language=en-US&append_to_response=watch/providers,credits,videos,recommendations,keywords${type === 'movie' ? ',release_dates' : ''}`,
     );
     if (r.status === 404) return notFound();
     if (!r.ok) return page('Plot', '<meta name="robots" content="noindex">', '<p>Temporarily unavailable.</p>', 502, false);
@@ -336,7 +350,7 @@ Deno.serve(async (req) => {
     });
   }
 
-  const isAdult = adultTitleReason({ type, id, adult: data.adult, title }) !== null;
+  const isAdult = adultTitleReason({ type, id, adult: data.adult, keywords: tmdbKeywordNames(data) }) !== null;
 
   const canonicalUrl = `${SITE}/${type}/${canonicalSlug}`;
   const poster = img(data.poster_path, 'w342');
