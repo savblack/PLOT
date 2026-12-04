@@ -16,9 +16,21 @@ const catalog = {
 const sub = (providerId) => ({ providerId, offerType: 'Subscription' });
 const picked = (...ids) => ids.map((id) => ({ id }));
 
-test('ships with no approved programs, so every chip keeps its usual link', () => {
-  assert.deepEqual(SIGNUP_SERVICES.US, []);
-  assert.equal(signupLinkFor({ offer: sub(9001), streamingProviders: picked(1), region: 'US' }), null);
+test('every shipped program link is https and carries that region\'s Amazon tag', () => {
+  const tags = { US: 'theplot0f-20', AU: 'theplot0c-22' };
+  for (const [region, services] of Object.entries(SIGNUP_SERVICES)) {
+    assert.ok(tags[region], `no expected tag for ${region}`);
+    for (const entry of services) {
+      const url = new URL(entry.url);
+      assert.equal(url.protocol, 'https:');
+      assert.equal(url.searchParams.get('tag'), tags[region]);
+      assert.ok(entry.providerIds.length > 0 && entry.providerIds.every(Number.isInteger));
+    }
+  }
+});
+
+test('regions without a program show nothing with the shipped catalog', () => {
+  assert.equal(signupLinkFor({ offer: sub(9001), streamingProviders: picked(1), region: 'GB' }), null);
 });
 
 test('a service the title streams on that the person has not picked gets a link', () => {

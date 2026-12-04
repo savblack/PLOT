@@ -34,13 +34,34 @@
  * @property {string} url
  */
 
+// Prime Video's TMDB provider ids, from /watch/providers/{movie,tv} on
+// 2026-12-04: 9 is Amazon Prime Video in the US, 119 in Australia, and 2100 is
+// Amazon Prime Video with Ads in both. All three are listed in each region so
+// someone who picked any of them counts as having Prime Video. Not included:
+// 10 (Amazon Video, rent and buy) and 613 (Free with Ads), which are not
+// subscription offers, and the "... Amazon Channel" add-ons, which are other
+// services sold through Prime.
+const PRIME_VIDEO_IDS = Object.freeze([9, 119, 2100]);
+
 /**
- * Approved programs by region. Empty until a program approves Plot, so nothing
- * shows until then.
+ * Approved programs by region. A region with no entry shows nothing.
+ *
+ * Amazon Associates (US store theplot0f-20, Australian store theplot0c-22).
+ * Each link goes to the bounty home page in that store's rate table; a sign-up
+ * pays only when it starts from that page:
+ * - US: amazon.com/prime, the Prime free trial or paid sign-up bounty ($12 on
+ *   2026-12-04). Prime includes Prime Video, and this pays more than the
+ *   Prime Video storefront bounty ($2) for the same sign-up.
+ * - AU: primevideo.com, the Prime Video free trial bounty (A$4).
  * @type {Readonly<Record<string, ReadonlyArray<SignupService>>>}
  */
 export const SIGNUP_SERVICES = Object.freeze({
-  US: Object.freeze([]),
+  US: Object.freeze([
+    Object.freeze({ service: 'Prime Video', providerIds: PRIME_VIDEO_IDS, url: 'https://www.amazon.com/prime?tag=theplot0f-20' }),
+  ]),
+  AU: Object.freeze([
+    Object.freeze({ service: 'Prime Video', providerIds: PRIME_VIDEO_IDS, url: 'https://www.primevideo.com/?tag=theplot0c-22' }),
+  ]),
 });
 
 const httpsUrl = (value) => {
