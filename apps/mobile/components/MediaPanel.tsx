@@ -894,7 +894,7 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
   const { open: openTitle } = useMediaPanel();
   const router = useRouter();
   const followPerson = useFollowPerson();
-  const { notify, confirm, dialog } = useDialog();
+  const { notify, confirm, choose, dialog } = useDialog();
   const fw = favoriteWords(profile?.region);
 
   const [showListSheet, setShowListSheet] = useState(false);
@@ -1250,18 +1250,24 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
   } : null;
   const audienceScore = audienceScoreFromDetails(details);
   const hasWatchOffers = whereToWatch.streaming.length > 0 || whereToWatch.rentBuy.length > 0 || whereToWatch.inCinemas;
-  // A subscription service the viewer has not picked, with an affiliate
-  // program (core/signupLinks.js), opens a "Sign up for <service>" pop-up in
-  // place of the JustWatch page (mirrors web).
-  const openStreamingChip = async (p: { provider_id?: number; provider_name?: string; offerType?: string; providerUrl?: string | null }) => {
-    const link = signupLinkFor({ offer: p, streamingProviders: profile?.streaming_providers, region: whereToWatch.region });
+  // A chip for a service with an affiliate program (core/signupLinks.js)
+  // opens a "Sign up for <service>" pop-up in place of the JustWatch page,
+  // with "Open <service>" beside Sign up for people who already have it
+  // (mirrors web).
+  const openOfferChip = async (p: { provider_id?: number; provider_name?: string; offerType?: string; providerUrl?: string | null }) => {
+    const link = signupLinkFor({ offer: p, region: whereToWatch.region });
     if (!link) { openWatchLink(p); return; }
-    const ok = await confirm({
-      title: MEDIA_PANEL.signUpTitle(link.service),
-      message: MEDIA_PANEL.signUpMessage(title, link.service),
-      confirmLabel: MEDIA_PANEL.signUpConfirm,
-    });
-    if (!ok) return;
+    const canOpen = !!buildWatchLink({ providerUrl: p.providerUrl, justwatchLink: whereToWatch.justwatchLink })?.url;
+    const prompt = { title: MEDIA_PANEL.signUpTitle(link.service, link.via), message: MEDIA_PANEL.signUpMessage(title, link.service, link.via) };
+    let signUp: boolean;
+    if (canOpen) {
+      const picked = await choose({ ...prompt, options: [{ label: MEDIA_PANEL.signUpConfirm }, { label: MEDIA_PANEL.signUpOpen(link.opens) }] });
+      if (picked === 1) { openWatchLink(p); return; }
+      signUp = picked === 0;
+    } else {
+      signUp = await confirm({ ...prompt, confirmLabel: MEDIA_PANEL.signUpConfirm });
+    }
+    if (!signUp) return;
     track(EVENTS.SIGNUP_LINK_CLICKED, signupLinkClickProps({ link, tmdbId: itemId, mediaType: itemType, region: whereToWatch.region }));
     Linking.openURL(link.url).catch((e) => {
       console.warn('[MediaPanel] failed to open sign-up link', e);
@@ -1591,7 +1597,7 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
                         {whereToWatch.streaming.length > 0 && (
                           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm, paddingBottom: spacing.md }}>
                             {whereToWatch.streaming.map(p => (
-                              <TouchableOpacity key={`${p.provider_id}-${p.offerType}`} style={styles.providerChip} activeOpacity={0.7} onPress={() => openStreamingChip(p)}>
+                              <TouchableOpacity key={`${p.provider_id}-${p.offerType}`} style={styles.providerChip} activeOpacity={0.7} onPress={() => openOfferChip(p)}>
                                 {p.logo_path && <Image source={{ uri: p.logo_path.startsWith('http') ? p.logo_path : (logoUrl(p.logo_path, 'w45') ?? '') }} style={styles.providerLogo} resizeMode="contain" />}
                                 <Text style={styles.providerName} numberOfLines={1}>{p.provider_name}</Text>
                               </TouchableOpacity>
@@ -1603,7 +1609,7 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
                             {whereToWatch.streaming.length > 0 && <Text style={styles.providerSublabel}>Rent or Buy</Text>}
                             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm, paddingBottom: spacing.md }}>
                               {whereToWatch.rentBuy.map(p => (
-                                <TouchableOpacity key={`${p.provider_id}-${p.offerType}`} style={[styles.providerChip, styles.providerChipRentBuy]} activeOpacity={0.7} onPress={() => openWatchLink(p)}>
+                                <TouchableOpacity key={`${p.provider_id}-${p.offerType}`} style={[styles.providerChip, styles.providerChipRentBuy]} activeOpacity={0.7} onPress={() => openOfferChip(p)}>
                                   {p.logo_path && <Image source={{ uri: p.logo_path.startsWith('http') ? p.logo_path : (logoUrl(p.logo_path, 'w45') ?? '') }} style={styles.providerLogo} resizeMode="contain" />}
                                   <Text style={styles.providerName} numberOfLines={1}>{p.provider_name}</Text>
                                 </TouchableOpacity>

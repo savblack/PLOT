@@ -1026,7 +1026,7 @@ All events carry `platform` (`web`, `ios`, `android`) automatically.
 | `onboarding_skip_clicked` | Skip on any onboarding step (web and mobile) | `step`, `response_ms` (click to handler return; on mobile this includes the save await), `repeat` (same step within 3 s, a rage-click signal) |
 | `account_delete_started` | The delete request was sent (before the response) | none |
 | `account_delete_failed` | The server refused or the network failed | `reason` (`network`, `timeout`, `auth`, `http_error`), `status` (HTTP status code, present for `auth` and `http_error`) |
-| `signup_link_clicked` | The Sign up button was tapped in the "Sign up for <service>" pop-up that a Where to watch subscription chip opens (web and iPhone). Shown only for a subscription service the viewer has not picked; opening it is the success, there is no save | `service`, `provider_id`, `tmdb_id`, `media_type`, `region` |
+| `signup_link_clicked` | The Sign up button was tapped in the "Sign up for <service>" pop-up that a Where to watch chip opens for a service with a sign-up link (web and iPhone). Shown to everyone on any of that service's chips, rent and buy included. The pop-up's "Open <service>" button sends `watch_link_clicked` instead; opening it is the success, there is no save | `service`, `provider_id`, `tmdb_id`, `media_type`, `region` |
 | `keychain_error` | iOS Keychain / Android Keystore failed (mobile only) | `operation` (`read`, `write`), `code` (sanitised errSec code or error name, never the message or stored value) |
 
 ### Gate criteria

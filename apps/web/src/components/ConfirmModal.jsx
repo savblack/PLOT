@@ -31,7 +31,12 @@ function brandTitle(title, parts) {
   );
 }
 
-export default function ConfirmModal({ title, message, confirmLabel = COMMON.confirm, danger = false, onConfirm, onClose, confirmPhrase = null, informational = false }) {
+/**
+ * `secondaryLabel` with `onSecondary` turns Cancel into a second way forward
+ * (the sign-up pop-up's "Open Prime Video"). Escape and a click outside still
+ * only close. `onSecondary` runs inside the click, so it may open a tab.
+ */
+export default function ConfirmModal({ title, message, confirmLabel = COMMON.confirm, danger = false, onConfirm, onClose, confirmPhrase = null, informational = false, secondaryLabel = null, onSecondary = null }) {
   const cancelRef = useRef(null);
   const confirmRef = useRef(null);
   const restoreFocusRef = useRef(null);
@@ -191,7 +196,7 @@ export default function ConfirmModal({ title, message, confirmLabel = COMMON.con
           <div style={{ display: 'flex', gap: '0.625rem', justifyContent: 'flex-end' }}>
             {!informational && <button
               ref={cancelRef}
-              onClick={onClose}
+              onClick={secondaryLabel && onSecondary ? () => { onSecondary(); onClose(); } : onClose}
               disabled={submitting}
               style={{
                 background: 'transparent',
@@ -204,9 +209,10 @@ export default function ConfirmModal({ title, message, confirmLabel = COMMON.con
                 color: 'var(--text-secondary)',
                 cursor: 'pointer',
                 transition: 'border-color 0.15s, color 0.15s',
+                whiteSpace: 'nowrap',
               }}
             >
-              {COMMON.cancel}
+              {secondaryLabel && onSecondary ? secondaryLabel : COMMON.cancel}
             </button>}
             <button
               ref={confirmRef}

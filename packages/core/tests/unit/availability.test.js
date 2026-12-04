@@ -58,3 +58,12 @@ test('regionDisplayName rejects anything that is not a two-letter code', () => {
   assert.equal(regionDisplayName(null), null);
   assert.equal(regionDisplayName('australia'), null);
 });
+
+test('offersFromTmdb leaves out Amazon MX Player', () => {
+  // Ids and names as TMDB's US /watch/providers lists give them (2026-12-04).
+  const offers = offersFromTmdb({
+    flatrate: [{ provider_id: 9, provider_name: 'Amazon Prime Video', logo_path: '/a.png' }],
+    ads: [{ provider_id: 1898, provider_name: 'Amazon MX Player', logo_path: '/b.png' }],
+  });
+  assert.deepEqual(offers.map((offer) => offer.providerId), [9]);
+});
