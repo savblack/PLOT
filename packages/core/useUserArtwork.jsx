@@ -3,6 +3,7 @@ import { applyArtwork, artworkMap, artworkPath, artworkSubject } from './artwork
 import { clearUserArtwork, readUserArtwork, saveUserArtwork } from './artworkStore.js';
 import { ARTWORK } from './copy/artwork.js';
 import { ArtworkContext } from './userArtworkContext.js';
+import { CUSTOM_LOOKS_ENABLED } from './features.js';
 
 const EMPTY_ROWS = [];
 
@@ -18,11 +19,13 @@ function withoutSubject(rows, subject) {
 
 /**
  * Loads this account's artwork once. Children resolve paths from that map.
- * Nothing is fetched or applied unless premium is true.
+ * Nothing is fetched or applied unless premium is true, or while custom
+ * artwork is hidden (CUSTOM_LOOKS_ENABLED in features.js): everyone then sees
+ * the standard artwork and the saved choices stay in the database.
  * @param {{ userId?: string | null, premium?: boolean, children?: import('react').ReactNode }} props
  */
 export function ArtworkProvider({ userId = null, premium = false, children }) {
-  const enabled = !!userId && premium === true;
+  const enabled = CUSTOM_LOOKS_ENABLED && !!userId && premium === true;
   const [state, setState] = useState({ userId: '', rows: EMPTY_ROWS, loaded: false, error: false });
   const [revision, setRevision] = useState(0);
   const [saveError, setSaveError] = useState(null);

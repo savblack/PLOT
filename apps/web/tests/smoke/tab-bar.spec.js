@@ -48,13 +48,13 @@ test('More opens the menu with everything that is not a tab, in the saved order'
   await expect(menu).toHaveClass(/open/);
   // The saved order puts Watch together first, but Watch Together and Compare
   // are off by default (pivot cut), so neither is listed. The tabs are not
-  // repeated here. New Releases and Insights aren't in that saved order, so
-  // they come after the items that are, in the menu's own order.
-  await expect(menu.locator('.nav-drawer-nav .nav-drawer-label')).toHaveText(['Decide', 'New Releases', 'Insights']);
+  // repeated here. New Releases and Insights are hidden too (their switches in
+  // @plot/core/features.js are off), which leaves Decide.
+  await expect(menu.locator('.nav-drawer-nav .nav-drawer-label')).toHaveText(['Decide']);
   await expect(menu.getByRole('button', { name: 'Settings' })).toBeVisible();
 
-  await menu.getByRole('button', { name: 'New Releases' }).click();
-  await expect(page.getByTestId('view')).toHaveText('new-releases');
+  await menu.getByRole('button', { name: 'Decide' }).click();
+  await expect(page.getByTestId('view')).toHaveText('tonight');
   await expect(menu).not.toHaveClass(/open/);
   // No tab is marked current while a menu page is showing, but More is lit,
   // so the bar still says where you are.

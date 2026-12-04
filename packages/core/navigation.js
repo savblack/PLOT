@@ -1,6 +1,6 @@
 import { PEOPLE } from './copy/people.js';
 import { BROWSE } from './copy/browse.js';
-import { FAVOURITES_ENABLED, GUIDE_ENABLED } from './features.js';
+import { FAVOURITES_ENABLED, GUIDE_ENABLED, HIDDEN_NAV_IDS, TOP_FIVE_ENABLED } from './features.js';
 
 export const APP_NAV_ITEMS = [
   { id: 'home', label: 'Home', path: '/home', primary: true },
@@ -26,7 +26,11 @@ export const APP_NAV_ITEMS = [
   { id: 'tonight', label: 'Decide', path: '/tonight', primary: false, premium: true },
   { id: 'search', label: 'Search', path: '/search', primary: false },
   { id: 'settings', label: 'Settings', path: '/settings', primary: false },
-].filter(item => GUIDE_ENABLED || item.id !== 'guide');
+// New Releases and Insights are dropped the same way while their pivot-cut
+// switches are off (HIDDEN_NAV_IDS in features.js). A saved sidebar order that
+// still names a dropped item is harmless: orderSidebarItems (uiPrefs.js) only
+// orders the items it is given.
+].filter(item => (GUIDE_ENABLED || item.id !== 'guide') && !HIDDEN_NAV_IDS.includes(item.id));
 
 export const PRIMARY_NAV_ITEMS = APP_NAV_ITEMS.filter(item => item.primary);
 
@@ -115,4 +119,4 @@ export const MY_LISTS_TABS = [
   { id: 'favorites', label: null            }, // region-spelled at the call site
   { id: 'lists',     label: 'Lists'         },
   { id: 'history',   label: 'History'       },
-].filter(tab => FAVOURITES_ENABLED || tab.id !== 'favorites');
+].filter(tab => (FAVOURITES_ENABLED || tab.id !== 'favorites') && (TOP_FIVE_ENABLED || tab.id !== 'top10'));

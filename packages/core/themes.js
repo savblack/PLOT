@@ -25,6 +25,7 @@
  * the family list and LEGACY_THEMES because it runs before any module loads.
  */
 import { colors, themeFamilies } from './tokens.js';
+import { CUSTOM_LOOKS_ENABLED } from './features.js';
 
 /** @typedef {'light' | 'dark' | 'system'} ThemeMode */
 /** @typedef {keyof typeof themeFamilies} PremiumFamily */
@@ -115,12 +116,16 @@ export function readThemePreference(storedMode, storedFamily) {
  * true, false, or null/undefined while it is still loading. Only a confirmed
  * true unlocks a Premium family, so a picker never grants one on a guess.
  *
+ * While Premium themes are hidden (CUSTOM_LOOKS_ENABLED in features.js) nobody
+ * may pick one, Premium or not.
+ *
  * @param {unknown} family
  * @param {boolean | null | undefined} isPremium
+ * @param {boolean} [premiumThemesOn]  tests pass true to check the rule with themes on
  */
-export function canUseFamily(family, isPremium) {
+export function canUseFamily(family, isPremium, premiumThemesOn = CUSTOM_LOOKS_ENABLED) {
   if (!isKnownFamily(family)) return false;
-  return !isPremiumFamily(family) || isPremium === true;
+  return !isPremiumFamily(family) || (premiumThemesOn && isPremium === true);
 }
 
 /**
@@ -128,13 +133,19 @@ export function canUseFamily(family, isPremium) {
  * unknown (so a member's theme does not flicker off while the profile loads)
  * and drops to the default once the viewer is known not to have Premium.
  *
+ * While Premium themes are hidden (CUSTOM_LOOKS_ENABLED in features.js) a
+ * stored Premium family shows as the default in the same mode for everyone.
+ * Like the lapsed-member fallback, this never rewrites what is stored, so the
+ * pick is back when the switch is.
+ *
  * @param {unknown} family
  * @param {boolean | null | undefined} isPremium
+ * @param {boolean} [premiumThemesOn]  tests pass true to check the rule with themes on
  * @returns {ThemeFamily}
  */
-export function effectiveFamily(family, isPremium) {
+export function effectiveFamily(family, isPremium, premiumThemesOn = CUSTOM_LOOKS_ENABLED) {
   if (!isKnownFamily(family)) return DEFAULT_FAMILY;
-  if (isPremiumFamily(family) && isPremium === false) return DEFAULT_FAMILY;
+  if (isPremiumFamily(family) && (!premiumThemesOn || isPremium === false)) return DEFAULT_FAMILY;
   return /** @type {ThemeFamily} */ (family);
 }
 

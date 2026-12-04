@@ -23,7 +23,7 @@ import { resolveMediaPanelEscapeAction } from '../utils/mediaPanel.js';
 import { nextSheetSnap } from '../utils/mobileSheets.js';
 import { pickBestTvmazeShowMatch } from '../utils/tvmaze.js';
 import { favoriteWords } from '../utils/spelling.js';
-import { FAVOURITES_ENABLED } from '@plot/core/features.js';
+import { BROWSE_ENABLED, CUSTOM_LOOKS_ENABLED, FAVOURITES_ENABLED, PERSON_ALERTS_ENABLED, TALENT_PAGES_ENABLED, TOP_FIVE_ENABLED } from '@plot/core/features.js';
 import { STAR_COUNT } from '../utils/ratings.js';
 import { useShareTitle } from '../hooks/useShareTitle.js';
 import { track, EVENTS, captureException } from '../lib/analytics.js';
@@ -56,6 +56,8 @@ import {
 } from '@plot/core/watchingProgress.js';
 import { fallbackEpisodeRuntime, showTimeLeft, timeLeftCaption } from '@plot/core/timeLeft.js';
 import { formatOfferPrice, offersFromTmdb, networksFromDetails, regionDisplayName } from '@plot/core/availability.js';
+import { signupLinkFor, signupLinkClickProps } from '@plot/core/signupLinks.js';
+import ConfirmModal from './ConfirmModal.jsx';
 import { fetchCriticScore, reportAwardsShown, pickAudienceQuote, getConsensusLine, audienceScoreFromDetails } from '@plot/core/reviews.js';
 import LoadingSpinner from './LoadingSpinner.jsx';
 import ResponsiveDialog from './ResponsiveDialog.jsx';
@@ -792,7 +794,9 @@ function StopSmallIcon() {
 
 /* ── Where-to-watch provider chip ── */
 // Clickable only for a verified provider offer or the region-specific title page.
-function ProviderChip({ provider, tmdbId, mediaType, region, justwatchLink }) {
+// A subscription service the viewer has not picked, with an affiliate program
+// (core/signupLinks.js), opens the sign-up pop-up instead.
+function ProviderChip({ provider, tmdbId, mediaType, region, justwatchLink, signupLink, onSignup }) {
   const link = buildWatchLink({
     providerUrl: provider.providerUrl,
     justwatchLink,
@@ -808,6 +812,13 @@ function ProviderChip({ provider, tmdbId, mediaType, region, justwatchLink }) {
       <span className="provider-chip-offer">{price || provider.offerType}</span>
     </>
   );
+  if (signupLink) {
+    return (
+      <button type="button" className={`${className} provider-chip--link`} onClick={() => onSignup(signupLink)}>
+        {inner}
+      </button>
+    );
+  }
   if (!link) return <div className={className}>{inner}</div>;
   return (
     <a
@@ -989,7 +1000,7 @@ function AddToCustomListSheet({ details, itemId, itemType, onClose }) {
               <strong>{item.title || MEDIA.unknown}</strong>
             </span>
           </div>
-        {!!topLists && (
+        {TOP_FIVE_ENABLED && !!topLists && (
           <div className={`add-list-top-five${topOpen ? ' open' : ''}`}>
             <button
               type="button"
@@ -1468,6 +1479,13 @@ export default function MediaPanel({ itemId, itemType, initialListOpen = false, 
     ? getConsensusLine(criticScore.criticScore, audienceScore, { audienceVoteCount: details?.vote_count, seed: details?.id })
     : null;
   const hasWatchOffers = whereToWatch.streaming.length > 0 || whereToWatch.rentBuy.length > 0 || whereToWatch.inCinemas;
+  // The "Sign up for <service>" pop-up a subscription chip opens.
+  const [signupPrompt, setSignupPrompt] = useState(null);
+  const signupFor = (offer) => signupLinkFor({
+    offer,
+    streamingProviders: profile?.streaming_providers,
+    region: whereToWatch.region,
+  });
   const watchNetworks = isMovie ? [] : networksFromDetails(details);
 
   // ── What this is, in one line under the title ──
@@ -1704,7 +1722,7 @@ export default function MediaPanel({ itemId, itemType, initialListOpen = false, 
             </button>
             {/* Customize artwork sits on the artwork it changes, beside the ✕
                 (Nov 19), rather than as a link competing with the title. */}
-            {!talentId && !loading && !detailsError && details && (
+            {CUSTOM_LOOKS_ENABLED && !talentId && !loading && !detailsError && details && (
               <CustomizeArtwork
                 icon
                 mediaType={artworkSubject}
@@ -1770,10 +1788,11 @@ export default function MediaPanel({ itemId, itemType, initialListOpen = false, 
                     before "+N more" so the column stays about one row deep. */}
                 {onBrowse && keywordChips.length > 0 && (
                   <div className="panel-genres panel-keywords" role="group" aria-label={BROWSE.keywordsLabel}>
-                    {keywordChips.map(k => (
+                    {/* Plain labels while the Browse page is hidden (BROWSE_ENABLED). */}
+                    {keywordChips.map(k => BROWSE_ENABLED ? (
                       <button type="button" className="panel-tag-link" key={k.id} aria-label={BROWSE.keywordLink(k.name)}
                         onClick={() => browse('keyword', k.id, k.name, `/browse?${new URLSearchParams(keywordBrowseParams({ mediaType: itemType, keywordId: k.id, name: k.name }))}`)}><Tag label={k.name} /></button>
-                    ))}
+                    ) : <Tag key={k.id} label={k.name} />)}
                     {(hiddenKeywords > 0 || keywordsOpen) && (
                       <button type="button" className="panel-tag-link" aria-expanded={keywordsOpen} onClick={() => setKeywordsOpenFor(o => (o === titleKey ? null : titleKey))}>
                         <Tag label={keywordsOpen ? BROWSE.fewerKeywords : BROWSE.moreKeywords(hiddenKeywords)} />
@@ -1938,6 +1957,8 @@ export default function MediaPanel({ itemId, itemType, initialListOpen = false, 
                             tmdbId={itemId}
                             region={whereToWatch.region}
                             justwatchLink={whereToWatch.justwatchLink}
+                            signupLink={signupFor(p)}
+                            onSignup={setSignupPrompt}
                           />
                         ))}
                       </div>
@@ -2000,26 +2021,27 @@ export default function MediaPanel({ itemId, itemType, initialListOpen = false, 
                         )}
                       </>
                     )}
-                    {hasWatchOffers && (
-                      <p className="providers-attribution">
-                        Streaming availability by JustWatch.
-                        {[...whereToWatch.streaming, ...whereToWatch.rentBuy].some(p =>
-                          buildWatchLink({
-                            providerUrl: p.providerUrl,
-                            justwatchLink: whereToWatch.justwatchLink,
-                          })?.kind === 'provider'
-                        ) && ' Links open the verified title offer.'}
-                      </p>
-                    )}
                   </div>
                 )}
               </section>
+            )}
+            {signupPrompt && (
+              <ConfirmModal
+                title={MEDIA_PANEL.signUpTitle(signupPrompt.service)}
+                message={MEDIA_PANEL.signUpMessage(details?.title || details?.name || '', signupPrompt.service)}
+                confirmLabel={MEDIA_PANEL.signUpConfirm}
+                onConfirm={() => {
+                  track(EVENTS.SIGNUP_LINK_CLICKED, signupLinkClickProps({ link: signupPrompt, tmdbId: itemId, mediaType: itemType, region: whereToWatch.region }));
+                  window.open(signupPrompt.url, '_blank', 'noopener');
+                }}
+                onClose={() => setSignupPrompt(null)}
+              />
             )}
 
             {/* Premium: a heads-up once every episode of a finished season is
                 on the viewer's services. Beside Where to watch, because it is
                 the same question asked of the future. */}
-            {!isMovie && details && <SeasonReadyAlert show={details} />}
+            {PERSON_ALERTS_ENABLED && !isMovie && details && <SeasonReadyAlert show={details} />}
             {/* Free: the film equivalent, for a film on the watchlist. The watchlist
                 is the opt-in, so this is only a way to mute it. */}
             {isMovie && details && inList && <StreamingAlertsCard movie={details} />}
@@ -2079,7 +2101,7 @@ export default function MediaPanel({ itemId, itemType, initialListOpen = false, 
                       following={followPerson.isFollowing(person.id)}
                       busy={followPerson.busyId === person.id}
                       showFollow={followPerson.signedIn}
-                      onOpen={() => goToTalent(person.id)}
+                      onOpen={TALENT_PAGES_ENABLED ? () => goToTalent(person.id) : undefined}
                       onToggle={() => followPerson.toggle(person)}
                     />
                   ))}
@@ -2099,7 +2121,7 @@ export default function MediaPanel({ itemId, itemType, initialListOpen = false, 
                       following={followPerson.isFollowing(person.id)}
                       busy={followPerson.busyId === person.id}
                       showFollow={followPerson.signedIn}
-                      onOpen={() => goToTalent(person.id)}
+                      onOpen={TALENT_PAGES_ENABLED ? () => goToTalent(person.id) : undefined}
                       onToggle={() => followPerson.toggle(person)}
                     />
                   ))}

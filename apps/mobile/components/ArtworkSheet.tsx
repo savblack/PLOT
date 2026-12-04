@@ -9,6 +9,7 @@ import { ARTWORK } from '@plot/core/copy/artwork.js';
 import { COMMON } from '@plot/core/copy/common.js';
 import { SETTINGS_VIEW } from '@plot/core/copy/settingsView.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
+import { CUSTOM_LOOKS_ENABLED } from '@plot/core/features.js';
 import { useUserArtwork } from '@plot/core/useUserArtwork.js';
 import { useAppData } from '../contexts/AppDataContext';
 import { useTheme } from '../contexts/ThemeContext';
@@ -56,7 +57,7 @@ function fallbackPath(section: Section, defaults: { poster?: string | null; back
   return defaults.poster || null;
 }
 
-export default function CustomizeArtwork({
+function CustomizeArtworkButton({
   mediaType,
   tmdbId,
   seasonNumber,
@@ -179,6 +180,15 @@ export default function CustomizeArtwork({
       {dialog}
     </>
   );
+}
+
+/**
+ * Custom artwork is hidden with CUSTOM_LOOKS_ENABLED (@plot/core/features.js):
+ * the button is drawn nowhere, whichever surface asks.
+ */
+export default function CustomizeArtwork(props: Parameters<typeof CustomizeArtworkButton>[0]) {
+  if (!CUSTOM_LOOKS_ENABLED) return null;
+  return <CustomizeArtworkButton {...props} />;
 }
 
 function Tile({

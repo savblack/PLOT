@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { SUPPORT_LINK_ENABLED } from '../../../../packages/core/features.js';
 
 const PAYING = ['Active subscription', 'Free trial', 'Ending subscription'];
 const MANAGEABLE = ['Expired subscription', ...PAYING];
@@ -10,7 +11,8 @@ test('Billing states retain portal access, and only someone not paying is asked 
   for (const name of ['No subscription', 'Expired subscription', 'Premium provided by Plot', ...PAYING]) {
     const section = page.getByRole('region', { name, exact: true });
     // Optional support sits after the plan card. A paying member is not asked for a tip too.
-    if (PAYING.includes(name)) {
+    // The Ko-fi note is hidden for everyone while SUPPORT_LINK_ENABLED is off.
+    if (PAYING.includes(name) || !SUPPORT_LINK_ENABLED) {
       await expect(section.locator('.settings-support')).toHaveCount(0);
     } else {
       await expect(section.locator('.settings-premium-card + .settings-support')).toBeVisible();
@@ -34,6 +36,8 @@ test('a member sees a membership card, not the sales pitch', async ({ page }) =>
   await expect(active.getByRole('link', { name: 'Open Decide' })).toHaveAttribute('href', '/tonight');
   await expect(active.getByRole('link', { name: 'Open Unlimited and smart lists' })).toHaveAttribute('href', '/my-lists');
   await expect(active.getByRole('link', { name: 'Open Live calendar subscription' })).toHaveAttribute('href', '/settings?section=connections');
+  // Themes were cut on 2 Dec 2026, so the card never links to them.
+  await expect(active.locator('a[href="/settings/themes"]')).toHaveCount(0);
   // The Free pitch (price and trial terms) is gone for a member.
   await expect(active.getByText('US$3/month or US$24/year, taxes included')).toHaveCount(0);
 

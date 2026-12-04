@@ -12,7 +12,8 @@ import { ratingToStars } from './ratings.js';
 import { lastMonth } from './shareMoments.js';
 import { emit, SHARE_CARD_REQUESTED_EVENT } from './events.js';
 import { TOP_LIST_SIZE } from './listCollections.js';
-import { buildProfileShareUrl } from './sharing.js';
+import { buildProfileShareUrl, SHARE_ORIGIN } from './sharing.js';
+import { PUBLIC_PROFILES_ENABLED, TOP_FIVE_ENABLED } from './features.js';
 import { themeFamilyVariants } from './tokens.js';
 
 export const CARD_IDS = Object.freeze({
@@ -342,18 +343,22 @@ export function personCard({ entries = [], details = new Map() }) {
  * @param {{
  *   entries?: any[], details?: Map<string, any>, genreName?: Function, year: number, now?: Date,
  *   topLists?: { movies?: any[], tv?: any[] }, profile?: object,
- *   allEntries?: any[],
+ *   allEntries?: any[], topFive?: boolean,
  * }} a  `entries` are the year's rows; `allEntries` (default: the same) is
  *   the whole history, for the month wrap when last month was last year.
+ *   `topFive` false leaves out both Top 5 cards; it defaults to
+ *   TOP_FIVE_ENABLED (features.js), so they go while Top 5 is hidden.
  */
-export function buildShareCards({ entries = [], details, genreName, year, now = new Date(), topLists = {}, profile = {}, allEntries }) {
+export function buildShareCards({ entries = [], details, genreName, year, now = new Date(), topLists = {}, profile = {}, allEntries, topFive = TOP_FIVE_ENABLED }) {
   return [
     highlightsCard({ entries, details, genreName, year, now }),
     streakCard({ entries, now }),
     activityCard({ entries: allEntries ?? entries, now }),
     crowdCard({ entries, details }),
-    top5Card({ items: topLists.movies, kind: 'movies', profile }),
-    top5Card({ items: topLists.tv, kind: 'tv', profile }),
+    ...(topFive ? [
+      top5Card({ items: topLists.movies, kind: 'movies', profile }),
+      top5Card({ items: topLists.tv, kind: 'tv', profile }),
+    ] : []),
     genresCard({ entries, genreName }),
     personCard({ entries, details }),
     monthWrapCard({ entries: allEntries ?? entries, now }),
@@ -388,12 +393,15 @@ export function presetIndex(cards, presetId) {
 /**
  * The prewritten post text. The profile link goes in the caption, never on
  * the image (the image carries the @handle). `copy` is SHARE_CARDS.captions.
+ * While public profiles are hidden (features.js) the link is Plot itself, so
+ * nobody is sent to a profile page that only leads Home.
  * @param {object} card
  * @param {{ username?: string|null }} profile
  * @param {{ highlights: Function, streak: Function, top5: Function }} copy
+ * @param {boolean} [profilesOn]  tests pass true to check the profile link
  */
-export function shareCaption(card, profile, copy) {
-  const url = buildProfileShareUrl({ username: profile?.username || '' }) || '';
+export function shareCaption(card, profile, copy, profilesOn = PUBLIC_PROFILES_ENABLED) {
+  const url = profilesOn ? buildProfileShareUrl({ username: profile?.username || '' }) || '' : SHARE_ORIGIN;
   switch (card.id) {
     case CARD_IDS.HIGHLIGHTS: return copy.highlights(card, url);
     case CARD_IDS.STREAK: return copy.streak(card, url);

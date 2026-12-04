@@ -17,7 +17,8 @@ test('nested My Lists pages keep their parent lit', () => {
 });
 
 test('isMoreView: More lights for the places it opens, not for tabs', async () => {
-  for (const view of ['tonight', 'notifications', 'new-releases', 'settings', 'profile', 'your-people']) {
+  // New Releases is out of the menu while its page is hidden (features.js).
+  for (const view of ['tonight', 'notifications', 'settings', 'profile', 'your-people']) {
     assert.equal(isMoreView(view), true, view);
   }
   for (const view of ['home', 'calendar', 'my-lists', 'my-lists/want', 'history', 'search', 'u/maya', '']) {

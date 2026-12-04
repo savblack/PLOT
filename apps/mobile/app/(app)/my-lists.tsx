@@ -41,6 +41,7 @@ import KebabMenu, { KebabMenuItem } from '../../components/KebabMenu';
 import SearchPickModal from '../../components/SearchPickModal';
 import { TopTenSection } from '../../components/TopTenSection';
 import { MY_LISTS_TABS } from '@plot/core/navigation.js';
+import { TOP_FIVE_ENABLED } from '@plot/core/features.js';
 import GroupedFilterMenu from '../../components/GroupedFilterMenu';
 import { filterByType } from '@plot/core/mediaFilters.js';
 import { filterByWatchStatus, isFinishedStatus, listProgress, listWatchStatus, LIST_STATUS_FILTER_IDS, type ListWatchStatus } from '@plot/core/listWatchStatus.js';
@@ -626,7 +627,8 @@ export function MyListsScreen({ mode = 'lists' }: { mode?: 'lists' | 'history' }
   // On All, Watchlist and Favorites are covers under Lists (web's layout);
   // each still has its own view, opened from its cover or the Show filter.
   const showWant      = viewTab === 'want';
-  const showTop10     = isAll || viewTab === 'top10';
+  // Top 5 is hidden with TOP_FIVE_ENABLED (@plot/core/features.js); its tab is already gone from MY_LISTS_TABS.
+  const showTop10     = TOP_FIVE_ENABLED && (isAll || viewTab === 'top10');
   const showFavs      = FAVOURITES_ENABLED && viewTab === 'favorites';
   const showLists     = isAll || viewTab === 'lists';
   // History is the one tab that isn't part of "All" — web scopes it the

@@ -5,6 +5,8 @@
 // Before this, a paying member saw the same three-line sales pitch as a Free
 // viewer (design audit, 10 Nov 2026, pick 3.4 A: a membership card).
 
+import { CUSTOM_LOOKS_ENABLED } from './features.js';
+
 /**
  * @typedef {'attention' | 'ending' | 'trial' | 'active' | 'granted'} MembershipState
  *   attention  a payment failed and Stripe is retrying
@@ -46,7 +48,9 @@ export function membershipDate(billing) {
 /**
  * Where each row of the plans page's Premium card leads inside the app, keyed
  * by that row's `icon`. The card's own labels are reused, so the membership
- * card and the plans page can never describe Premium differently.
+ * card and the plans page can never describe Premium differently. A row whose
+ * page is hidden (themes, while CUSTOM_LOOKS_ENABLED is off) has no path, so
+ * the membership card leaves it out rather than link to a page that goes Home.
  * @type {Record<string, string>}
  */
 export const MEMBERSHIP_FEATURE_PATHS = {
@@ -54,4 +58,5 @@ export const MEMBERSHIP_FEATURE_PATHS = {
   lists: '/my-lists',
   stats: '/history',
   calendar: '/settings?section=connections',
+  ...(CUSTOM_LOOKS_ENABLED ? { customise: '/settings/themes' } : {}),
 };

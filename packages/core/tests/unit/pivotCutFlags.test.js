@@ -1,0 +1,74 @@
+// The pivot cuts of 2 Dec 2026: every switch is off by default, and with it
+// off the shared rules both apps read leave no way in. The rule with a switch
+// on is covered where each rule lives (themes, homeLayout, shareCards,
+// premiumFirstWeek, onboardingRedesign, panelLink, and web's search test).
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import * as features from '../../features.js';
+import { APP_NAV_ITEMS, MY_LISTS_TABS, PRIMARY_NAV_ITEMS, isMoreView } from '../../navigation.js';
+import { orderSidebarItems } from '../../uiPrefs.js';
+import { SETTINGS_SECTIONS } from '../../settings.js';
+import { SEARCH_PALETTE } from '../../copy/searchPalette.js';
+import { upgradeSheetContent } from '../../upgradeSheet.js';
+
+const SWITCHES = [
+  'INSIGHTS_ENABLED', 'NEW_RELEASES_PAGE_ENABLED', 'BROWSE_ENABLED', 'TALENT_PAGES_ENABLED',
+  'PUBLIC_PROFILES_ENABLED', 'FOLLOWS_ENABLED', 'TOP_FIVE_ENABLED', 'CUSTOM_LOOKS_ENABLED',
+  'PERSON_ALERTS_ENABLED', 'COMMUNITY_PAGE_ENABLED', 'SUPPORT_LINK_ENABLED',
+];
+
+for (const name of SWITCHES) {
+  test(`${name} is off by default`, () => {
+    assert.equal(features[name], false);
+  });
+}
+
+test('the menu is Home, Calendar, My Lists, History, Decide, Search and Settings, and nothing else', () => {
+  const ids = APP_NAV_ITEMS.map(item => item.id).filter(id => id !== 'guide');
+  assert.deepEqual(ids, ['home', 'calendar', 'my-lists', 'history', 'tonight', 'search', 'settings']);
+  assert.deepEqual(PRIMARY_NAV_ITEMS.map(item => item.label), ['Home', 'Calendar', 'My Lists', 'History']);
+  assert.deepEqual(features.HIDDEN_NAV_IDS, ['insights', 'new-releases']);
+  for (const id of features.HIDDEN_NAV_IDS) assert.equal(isMoreView(id), false, id);
+});
+
+test('a sidebar order saved before the cut still loads, without the hidden pages', () => {
+  const saved = ['insights', 'tonight', 'new-releases', 'home'];
+  const ordered = orderSidebarItems(APP_NAV_ITEMS, saved).map(item => item.id);
+  assert.equal(ordered.includes('insights'), false);
+  assert.equal(ordered.includes('new-releases'), false);
+  assert.deepEqual([...ordered].sort(), APP_NAV_ITEMS.map(item => item.id).sort());
+});
+
+test('My Lists has no Top 5 tab', () => {
+  assert.equal(MY_LISTS_TABS.some(tab => tab.id === 'top10'), false);
+});
+
+test('the upgrade sheet cannot open for a hidden feature, and still opens for the rest', () => {
+  for (const reason of ['themes', 'pins', 'artwork', 'alerts', 'seasonAlerts']) {
+    // Stopped twice: the sheet copy for these was removed with the cuts, and
+    // the guard refuses the reason even if copy is ever added back.
+    assert.equal(upgradeSheetContent(reason), null, reason);
+    assert.equal(features.upgradeReasonAllowed(reason), null, reason);
+  }
+  for (const reason of ['lists', 'smartLists', 'stats']) {
+    assert.equal(features.upgradeReasonAllowed(reason), reason);
+  }
+  assert.equal(features.upgradeReasonAllowed(null), null);
+});
+
+test('notifications about follows, followed people and season-ready alerts are not listed', () => {
+  assert.deepEqual(
+    [...features.HIDDEN_NOTIFICATION_TYPES].sort(),
+    ['follow_accepted', 'follow_request', 'new_follower', 'person_release', 'season_ready'],
+  );
+});
+
+test('search and Settings search do not name a hidden feature', () => {
+  for (const text of [SEARCH_PALETTE.placeholder, SEARCH_PALETTE.hintBody]) {
+    assert.doesNotMatch(text, /people|friends|@|Top 5/i);
+  }
+  const words = SETTINGS_SECTIONS.map(section => section.keywords).join(' ');
+  assert.doesNotMatch(words, /ko-fi|kofi|sage|plum|invite/);
+  // The two privacy controls stay, so their words do too.
+  assert.match(words, /public private profile/);
+});

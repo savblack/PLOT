@@ -1,5 +1,6 @@
 /* global process */
 import { test, expect } from '@playwright/test';
+import { CUSTOM_LOOKS_ENABLED, PUBLIC_PROFILES_ENABLED, SUPPORT_LINK_ENABLED } from '../../../../packages/core/features.js';
 
 // Set GO_PREMIUM_SHOTS to a folder to also save the review screenshots.
 const SHOTS = process.env.GO_PREMIUM_SHOTS;
@@ -116,11 +117,14 @@ test('phone web: the profile row in the menu drawer opens the account menu', asy
   for (const mode of ['Light', 'Dark', 'System']) {
     await expect(menu.getByRole('menuitemradio', { name: mode, exact: true })).toBeVisible();
   }
-  await expect(menu.locator('.account-menu-swatch')).toHaveCount(6);
-  for (const item of ['View your profile', 'Settings', 'Give feedback', 'Sign out']) {
+  // Theme chips, View your profile and the Ko-fi link each sit behind a switch
+  // in @plot/core/features.js. Off, the menu has none of them.
+  await expect(menu.locator('.account-menu-swatch')).toHaveCount(CUSTOM_LOOKS_ENABLED ? 6 : 0);
+  for (const item of ['Settings', 'Give feedback', 'Sign out']) {
     await expect(menu.getByRole('menuitem', { name: item, exact: true })).toBeVisible();
   }
-  await expect(menu.getByRole('menuitem', { name: /Support Plot/ })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'View your profile', exact: true })).toHaveCount(PUBLIC_PROFILES_ENABLED ? 1 : 0);
+  await expect(menu.getByRole('menuitem', { name: /Support Plot/ })).toHaveCount(SUPPORT_LINK_ENABLED ? 1 : 0);
 
   // The panel stays inside the drawer and on screen.
   const [panel, box] = await drawer.evaluate(el => [el.querySelector('.account-menu-panel'), el]
@@ -133,6 +137,7 @@ test('phone web: the profile row in the menu drawer opens the account menu', asy
   // Themes were cut on 2 Dec 2026, so the themes upgrade sheet is gone (its
   // copy left packages/core/copy/plansPage.js). The swatches themselves are
   // removed with the rest of the themes UI, so nothing is tapped here.
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
 test('small phone: the account menu fits the drawer and Sign out can be reached', async ({ page }) => {
@@ -154,6 +159,8 @@ test('small phone: the account menu fits the drawer and Sign out can be reached'
 });
 
 test('phone web: View your profile in the account menu closes the drawer and opens the profile', async ({ page }) => {
+  // The row's absence while hidden is checked in the account menu test above.
+  test.skip(!PUBLIC_PROFILES_ENABLED, 'public profiles are hidden');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(url);
   await page.getByRole('button', { name: 'More' }).click();

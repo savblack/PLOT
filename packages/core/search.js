@@ -8,6 +8,7 @@
  * endpoint when the user told us the type, and re-rank what comes back so an
  * exact title match beats a popular near-miss.
  */
+import { PUBLIC_PROFILES_ENABLED, TALENT_PAGES_ENABLED } from './features.js';
 
 /** Qualifiers that name a media type. Longest first — 'tv series' before 'tv'. */
 const TYPE_QUALIFIERS = [
@@ -379,8 +380,16 @@ export function describeSearchResult(item, genres = []) {
 /**
  * Prefixes that scope a query to one kind of thing, command-palette style.
  * "@sam" is a friend; "/damon" is a person. Anything else searches everything.
+ * A prefix whose results are hidden (accounts with public profiles, people
+ * with talent pages; features.js) is not a scope: it is searched as typed.
  */
-const SCOPE_PREFIXES = { '@': 'friends', '/': 'people' };
+/** Every scope prefix, whatever is hidden. Tests pass it to check the full rule. */
+export const ALL_SCOPE_PREFIXES = Object.freeze({ '@': 'friends', '/': 'people' });
+
+const SCOPE_PREFIXES = {
+  ...(PUBLIC_PROFILES_ENABLED ? { '@': 'friends' } : {}),
+  ...(TALENT_PAGES_ENABLED ? { '/': 'people' } : {}),
+};
 
 /**
  * @typedef {'all'|'friends'|'people'} SearchScope
@@ -390,13 +399,14 @@ const SCOPE_PREFIXES = { '@': 'friends', '/': 'people' };
  * Split a typed query into its scope and the text to actually search for.
  *
  * @param {string} [raw]
+ * @param {Record<string, string>} [prefixes] the prefixes in use; defaults to the ones not hidden
  * @returns {{ scope: SearchScope, term: string }}
  */
-export function parseSearchScope(raw = '') {
+export function parseSearchScope(raw = '', prefixes = SCOPE_PREFIXES) {
   const text = String(raw ?? '').trim();
-  const scope = SCOPE_PREFIXES[text.charAt(0)];
+  const scope = Object.hasOwn(prefixes, text.charAt(0)) ? prefixes[text.charAt(0)] : null;
   if (!scope) return { scope: 'all', term: text };
-  return { scope, term: text.slice(1).trim() };
+  return { scope: /** @type {SearchScope} */ (scope), term: text.slice(1).trim() };
 }
 
 /** How many of each kind the merged list carries when searching everything. */

@@ -5,7 +5,7 @@ import { useApp } from '../hooks/useApp.js';
 import { useSelection } from '../hooks/useSelection.js';
 import { localDateStr } from '../utils/date.js';
 import { favoriteWords } from '../utils/spelling.js';
-import { FAVOURITES_ENABLED } from '@plot/core/features.js';
+import { FAVOURITES_ENABLED, TOP_FIVE_ENABLED } from '@plot/core/features.js';
 import { COMMON } from '../copy/common.js';
 import { PROFILE_PRIVACY } from '../copy/profilePrivacy.js';
 import { listVisibility } from '@plot/core/customLists.js';
@@ -385,7 +385,8 @@ export default function MyListsView({ newCounts: seedNewCounts = null } = {}) {
     watching: MEDIA_PANEL.watching, top: PUBLIC_PROFILE_PAGE.topFive, lists: PUBLIC_PROFILE_PAGE.lists,
     smart: SMART_LISTS.section, shared: S.shared,
   };
-  const shownSections = orderMyListsSections(layout.prefs.order).filter(id => id !== 'shared' || SHOW_SHARED_LISTS);
+  // Top 5 is left out while it is hidden (TOP_FIVE_ENABLED in features.js).
+  const shownSections = orderMyListsSections(layout.prefs.order).filter(id => (id !== 'shared' || SHOW_SHARED_LISTS) && (id !== 'top' || TOP_FIVE_ENABLED));
   const toggleSection = (id) => {
     track(EVENTS.MY_LISTS_LAYOUT_CHANGED, { action: layout.prefs.collapsed.includes(id) ? 'expand' : 'collapse', section: id });
     layout.toggle(id);

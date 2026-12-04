@@ -23,6 +23,7 @@ import { useCustomLists } from '../hooks/useCustomLists';
 import { useTopLists } from '../hooks/useTopLists';
 import { useHistory } from '../hooks/useHistory';
 import { SHOW_SHARED_LISTS } from '../lib/launchFeatures';
+import { TOP_FIVE_ENABLED } from '@plot/core/features.js';
 
 const readPromptSeen = async (id: string) => (await readStorage(premiumTrialPromptKey(id))) === PREMIUM_TRIAL_PROMPT_SEEN;
 
@@ -67,7 +68,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const watching    = useWatching(userId);
   const favorites   = useFavorites(userId, { watching, watchlist });
   const customLists = useCustomLists(userId, { includeShared: SHOW_SHARED_LISTS });
-  const topLists    = useTopLists(userId);
+  // Top 5 is hidden with TOP_FIVE_ENABLED (@plot/core/features.js): not read while off.
+  const topLists    = useTopLists(TOP_FIVE_ENABLED ? userId : null);
   const history     = useHistory(userId);
   const sessionCount = useAccountSession(profile?.id === userId ? userId : null, profile?.timezone, active, sessionActivityAt);
   const accountValue = useAccountValue({

@@ -87,7 +87,11 @@ test('buildShareCards keeps carousel order and marks availability', () => {
     entries: days(12), year: 2026, now: NOW,
     topLists: { movies: five, tv: five.slice(0, 2) },
     profile: { username: 'sav' },
+    topFive: true,
   });
+  // Top 5 is hidden for now (TOP_FIVE_ENABLED): by default neither card is built.
+  const hidden = buildShareCards({ entries: days(12), year: 2026, now: NOW, topLists: { movies: five, tv: five }, profile: { username: 'sav' } });
+  assert.equal(hidden.some(c => c.id === CARD_IDS.TOP5_MOVIES || c.id === CARD_IDS.TOP5_TV), false);
   assert.deepEqual(cards.map(c => c.id), [CARD_IDS.HIGHLIGHTS, CARD_IDS.STREAK, CARD_IDS.ACTIVITY, CARD_IDS.CROWD, CARD_IDS.TOP5_MOVIES, CARD_IDS.TOP5_TV, CARD_IDS.GENRES, CARD_IDS.PERSON, CARD_IDS.MONTH_WRAP]);
   assert.deepEqual(cards.map(c => c.available), [true, false, false, false, true, false, false, false, false]);
   assert.equal(presetIndex(cards, CARD_IDS.TOP5_MOVIES), 4);
@@ -101,12 +105,21 @@ test('captions end with the profile link and read as a post', () => {
   const profile = { username: 'savannah' };
   const hl = highlightsCard({ entries: days(12), genreName: () => 'Horror', year: 2026, now: NOW });
   hl.genre = 'Horror';
-  assert.equal(shareCaption(hl, profile, SHARE_CARDS.captions), '12 titles in 2026 so far, mostly horror. https://app.theplot.tv/u/savannah?src=profile_share&ref=savannah');
+  // With public profiles on (the fourth argument), the link is the profile.
+  assert.equal(shareCaption(hl, profile, SHARE_CARDS.captions, true), '12 titles in 2026 so far, mostly horror. https://app.theplot.tv/u/savannah?src=profile_share&ref=savannah');
   const st = { id: CARD_IDS.STREAK, days: 7 };
-  assert.match(shareCaption(st, profile, SHARE_CARDS.captions), /^7-day watch streak on Plot\. https:/);
+  assert.match(shareCaption(st, profile, SHARE_CARDS.captions, true), /^7-day watch streak on Plot\. https:/);
   const t5 = { id: CARD_IDS.TOP5_TV, kind: 'tv' };
-  assert.match(shareCaption(t5, profile, SHARE_CARDS.captions), /^My Top 5 TV series on Plot\. Follow me: https:/);
-  assert.equal(shareCaption({ id: 'x' }, {}, SHARE_CARDS.captions), '');
+  assert.match(shareCaption(t5, profile, SHARE_CARDS.captions, true), /^My Top 5 TV series on Plot\. Follow me: https:/);
+  assert.equal(shareCaption({ id: 'x' }, {}, SHARE_CARDS.captions, true), '');
+});
+
+test('with public profiles hidden, a caption links to Plot, never to a profile page', () => {
+  const hl = highlightsCard({ entries: days(12), genreName: () => 'Horror', year: 2026, now: NOW });
+  hl.genre = 'Horror';
+  const caption = shareCaption(hl, { username: 'savannah' }, SHARE_CARDS.captions);
+  assert.equal(caption.includes('/u/'), false);
+  assert.match(caption, /https:\/\/app\.theplot\.tv$/);
 });
 
 test('formats and filenames', () => {

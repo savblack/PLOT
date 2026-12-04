@@ -18,7 +18,8 @@ import {
   View, Text, ScrollView, TouchableOpacity, StyleSheet,
 } from 'react-native';
 import { Linking } from 'react-native';
-import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { PUBLIC_PROFILES_ENABLED } from '@plot/core/features.js';
 import EditProfileModal from '../../../../components/EditProfileModal';
 import Loader from '../../../../components/Loader';
 import { SOCIAL_LINKS } from '@plot/core/profileFields.js';
@@ -53,7 +54,7 @@ import {
  * renders its icon ~16pt above the other tabs, which the static `profile`
  * route does not.
  */
-export default function ProfileScreen({ usernameOverride }: { usernameOverride?: string } = {}) {
+function ProfileScreenBody({ usernameOverride }: { usernameOverride?: string } = {}) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
@@ -380,3 +381,12 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   lockKicker: { fontFamily: fontFamily.sansBold, fontSize: 11, letterSpacing: 1, color: colors.accent },
   lockCopy: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, color: colors.textSecondary, lineHeight: 21, marginTop: spacing.sm },
 });
+
+/**
+ * Hidden while PUBLIC_PROFILES_ENABLED is off (@plot/core/features.js): a link
+ * here, or to the static /profile route that reuses this screen, goes Home.
+ */
+export default function ProfileScreen(props: { usernameOverride?: string } = {}) {
+  if (!PUBLIC_PROFILES_ENABLED) return <Redirect href="/(app)" />;
+  return <ProfileScreenBody {...props} />;
+}

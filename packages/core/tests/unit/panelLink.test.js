@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parsePanelParam, searchWithPanel, samePanel, panelParamValue } from '../../panelLink.js';
+import { parsePanelParam, panelTypeAllowed, searchWithPanel, samePanel, panelParamValue } from '../../panelLink.js';
 
 test('a panel link round-trips through the query string and keeps other parameters', () => {
   const search = searchWithPanel('?type=tv&genre=18', { id: 1396, type: 'tv' });
@@ -33,6 +33,11 @@ test('samePanel compares id and type, and nothing is the same as no panel', () =
 });
 
 test('a person has a panel address, like a title', () => {
-  assert.deepEqual(parsePanelParam('?panel=person-287'), { id: 287, type: 'person' });
+  assert.deepEqual(parsePanelParam('?panel=person-287', true), { id: 287, type: 'person' });
+  // Talent pages are hidden for now (TALENT_PAGES_ENABLED): the address opens nothing.
+  assert.equal(parsePanelParam('?panel=person-287'), null);
+  assert.equal(panelTypeAllowed('person'), false);
+  assert.equal(panelTypeAllowed('person', true), true);
+  assert.equal(panelTypeAllowed('movie'), true);
   assert.equal(searchWithPanel('?view=upcoming', { id: 287, type: 'person' }), '?view=upcoming&panel=person-287');
 });

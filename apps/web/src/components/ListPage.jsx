@@ -10,7 +10,7 @@ import { useWide } from '../hooks/useWide.js';
 import { useGenres } from '../hooks/useGenres.js';
 import { useShare } from '../hooks/useShare.js';
 import { favoriteWords } from '../utils/spelling.js';
-import { FAVOURITES_ENABLED } from '@plot/core/features.js';
+import { FAVOURITES_ENABLED, TOP_FIVE_ENABLED } from '@plot/core/features.js';
 import { EVENTS } from '../lib/analytics.js';
 import { filterByTypeAndGenre, genresInItems, usesFilterRail } from '@plot/core/mediaFilters.js';
 import { filterByWatchStatus, LIST_STATUS_FILTER_IDS } from '@plot/core/listWatchStatus.js';
@@ -280,7 +280,7 @@ export default function ListPage({ smartList: smartSeams = null } = {}) {
       <EmptyState
         className="empty-state--below"
         title="List not found"
-        body={`${FAVOURITES_ENABLED ? `${fw.plural}, ` : ''}Watchlist, your Top 5s and your own lists live on My Lists.`}
+        body={`${FAVOURITES_ENABLED ? `${fw.plural}, ` : ''}Watchlist${TOP_FIVE_ENABLED ? ', your Top 5s' : ''} and your own lists live on My Lists.`}
         action={<button type="button" className="btn btn-ghost btn-sm" onClick={() => navigate('/my-lists')}>Back to My Lists</button>}
       />
     );

@@ -66,7 +66,10 @@ import { STREAMING_ALERTS } from '@plot/core/copy/streamingAlerts.js';
 import { EPISODE_ALERTS } from '@plot/core/copy/episodeAlerts.js';
 import { useEpisodeAlertSettings } from '@plot/core/useEpisodeAlertSettings.js';
 import { ALERT_EMAIL } from '@plot/core/copy/alertEmail.js';
-import { ALERT_EMAIL_ENABLED, GUIDE_ENABLED } from '@plot/core/features.js';
+import {
+  ALERT_EMAIL_ENABLED, COMMUNITY_PAGE_ENABLED, CUSTOM_LOOKS_ENABLED, FOLLOWS_ENABLED, GUIDE_ENABLED,
+  PERSON_ALERTS_ENABLED, PUBLIC_PROFILES_ENABLED, SUPPORT_LINK_ENABLED,
+} from '@plot/core/features.js';
 import { MODERATION } from '@plot/core/copy/moderation.js';
 import { useBlocks } from '@plot/core/useBlocks.js';
 import { COMMON } from '@plot/core/copy/common.js';
@@ -910,7 +913,8 @@ export default function SettingsScreen() {
   const username    = profile?.username || '';
   const isPublic    = !!profile?.is_public;
   const includeKidsContent = profile?.include_kids_content ?? true;
-  const { count: requestCount } = useFollowRequests(userId);
+  // Follow requests are hidden with FOLLOWS_ENABLED, so they are not read either.
+  const { count: requestCount } = useFollowRequests(FOLLOWS_ENABLED ? userId : null);
   const { visibility: watchlistVisibility, refresh: refreshWatchlistVisibility } = useWatchlistVisibility(userId, isPublic);
   // The choice is made on its own screen; re-read it on the way back.
   useFocusEffect(useCallback(() => { refreshWatchlistVisibility(); }, [refreshWatchlistVisibility]));
@@ -1215,7 +1219,7 @@ export default function SettingsScreen() {
           </View>
           <View style={styles.accountFoot}>
             <Text style={styles.accountPlan}>{premium ? SETTINGS_VIEW.page.planPremium : SETTINGS_VIEW.page.planFree}</Text>
-            {username ? (
+            {PUBLIC_PROFILES_ENABLED && username ? (
               <TextLink tone="accent" label={SETTINGS_VIEW.page.viewProfile} onPress={() => router.push(`/(app)/u/${username}` as Href)} />
             ) : null}
           </View>
@@ -1296,7 +1300,9 @@ export default function SettingsScreen() {
               </View>
             }
           />
-          <View style={styles.themeFamily}>
+          {/* Premium themes and app icons are hidden with CUSTOM_LOOKS_ENABLED.
+              Light, Dark and System above and Customize Home below stay. */}
+          {CUSTOM_LOOKS_ENABLED && <><View style={styles.themeFamily}>
             <Text style={styles.rowLabel}>{A.themesLabel}{premium ? '' : ` · ${APP_SHELL.premium}`}</Text>
             <Text style={styles.rowDescription}>{premium ? A.themesHint(colour) : A.themesLockedHint}</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.swatches} accessibilityRole="radiogroup" accessibilityLabel={A.themesOptionsLabel}>
@@ -1328,7 +1334,7 @@ export default function SettingsScreen() {
             label="App icon"
             description={premium ? 'Choose a color and logo for your Home Screen' : 'Premium colors and logos for your Home Screen'}
             onPress={() => router.push('/(app)/app-icon' as Href)}
-          />
+          /></>}
           <SettingsRow
             icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Rect x={3} y={4} width={18} height={4} rx={1} /><Rect x={3} y={11} width={18} height={4} rx={1} /><Rect x={3} y={18} width={18} height={3} rx={1} /></Svg>}
             label={DISCOVER_VIEW.customize.title}
@@ -1348,7 +1354,10 @@ export default function SettingsScreen() {
 
         {active.id === 'privacy' && <>
         <SettingsGroup title={SETTINGS_VIEW.page.privacyLabel}>
-          {username && <SettingsRow
+          {/* The profile page is hidden with PUBLIC_PROFILES_ENABLED, so the two
+              rows that open or share it go. The two visibility rows under them
+              stay: they are privacy controls over data that is still stored. */}
+          {PUBLIC_PROFILES_ENABLED && username && <SettingsRow
             icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2}><Path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M19 8v6M16 11h6"/><Circle cx={9} cy={7} r={4}/></Svg>}
             label={PUBLIC_PROFILE_PAGE.shareProfile}
             onPress={() => { void shareLink({
@@ -1359,12 +1368,12 @@ export default function SettingsScreen() {
             }); }}
           />}
 
-          <SettingsRow
+          {PUBLIC_PROFILES_ENABLED && <SettingsRow
             icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><Circle cx={12} cy={7} r={4}/></Svg>}
             label="My profile"
             value={username ? `@${username}` : undefined}
             onPress={username ? () => router.push(`/(app)/u/${username}` as Href) : undefined}
-          />
+          />}
           <SettingsRow
             icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Circle cx={12} cy={12} r={10}/><Line x1={2} y1={12} x2={22} y2={12}/><Path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></Svg>}
             label={isPublic ? PROFILE_PRIVACY.publicLabel : PROFILE_PRIVACY.privateLabel}
@@ -1376,12 +1385,12 @@ export default function SettingsScreen() {
             value={PROFILE_PRIVACY.watchlist.option[watchlistVisibility]}
             onPress={() => router.push('/(app)/watchlist-visibility')}
           />
-          <SettingsRow
+          {FOLLOWS_ENABLED && <SettingsRow
             icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><Circle cx={9} cy={7} r={4}/><Path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></Svg>}
             label="Follow requests"
             value={requestCount > 0 ? String(requestCount) : undefined}
             onPress={() => router.push('/(app)/requests' as Href)}
-          />
+          />}
         </SettingsGroup>
         </>}
 
@@ -1452,7 +1461,8 @@ export default function SettingsScreen() {
         <StreamingAlertsSettings userId={userId} isPremium={!!profile?.is_premium} onCompare={() => { setSection('billing'); setPremiumExpanded(true); }} />
         <EpisodeAlertsSettings userId={userId} />
         <PushAlertsSettings userId={userId} />
-        <PeopleFollowSettings userId={userId} isPremium={!!profile?.is_premium} />
+        {/* People you follow and season-ready alerts: hidden with PERSON_ALERTS_ENABLED. */}
+        {PERSON_ALERTS_ENABLED && <PeopleFollowSettings userId={userId} isPremium={!!profile?.is_premium} />}
         </>}
 
         {active.id === 'connections' && <>
@@ -1528,14 +1538,14 @@ export default function SettingsScreen() {
         )}
         <ManageSubscription userId={userId} />
         {!profile?.is_premium && <PremiumPreview expanded={premiumExpanded} setExpanded={setPremiumExpanded} />}
-        <SettingsGroup title={SETTINGS_VIEW.billing.supportTitle}>
+        {SUPPORT_LINK_ENABLED && <SettingsGroup title={SETTINGS_VIEW.billing.supportTitle}>
           <SettingsRow
             icon={null}
             label={SETTINGS_VIEW.billing.supportAction}
             description={SETTINGS_VIEW.billing.supportNote}
             onPress={() => { void Linking.openURL(KOFI_URL).catch(() => {}); }}
           />
-        </SettingsGroup>
+        </SettingsGroup>}
         </>}
 
         {active.id === 'help' && <>
@@ -1562,11 +1572,11 @@ export default function SettingsScreen() {
           />
           {/* Guideline 1.2 holds Plot to its own community standards, so they
               have to be reachable from inside the app, not only from the site. */}
-          <SettingsRow
+          {COMMUNITY_PAGE_ENABLED && <SettingsRow
             icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><Circle cx={9} cy={7} r={4}/><Path d="M23 21v-2a4 4 0 0 0-3-3.87"/></Svg>}
             label={COMMON.communityStandards}
             onPress={() => Linking.openURL('https://theplot.tv/community.html')}
-          />
+          />}
         </SettingsGroup>
 
         <SettingsGroup title={SETTINGS_VIEW.credits.groupTitle}>

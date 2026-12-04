@@ -26,6 +26,7 @@ import { useDialog } from './Dialog';
 import { signOutOfPlot } from '../lib/signOut';
 import { PREMIUM_SETTINGS_PATH } from '../lib/premium';
 import { guideInMenu } from '@plot/core/broadcastGuide.js';
+import { CUSTOM_LOOKS_ENABLED, HIDDEN_NAV_IDS, PUBLIC_PROFILES_ENABLED, SUPPORT_LINK_ENABLED } from '@plot/core/features.js';
 
 // Web's drawer is min(300px, 85vw). The old 58% width was sized for bare labels.
 const DRAWER_W = Math.min(300, Dimensions.get('window').width * 0.85);
@@ -205,7 +206,8 @@ export default function DrawerMenu({ visible, onClose }: DrawerMenuProps) {
           <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
           {/* Main nav */}
           <View style={styles.nav}>
-            {NAV_ITEMS.filter(item => item.id !== 'guide' || guideInMenu(profile?.region)).map(item => {
+            {/* Pages behind an off switch in @plot/core/features.js (HIDDEN_NAV_IDS) are not listed. */}
+            {NAV_ITEMS.filter(item => !HIDDEN_NAV_IDS.includes(item.id) && (item.id !== 'guide' || guideInMenu(profile?.region))).map(item => {
               const active = isActive(item.id);
               const color = active ? colors.textPrimary : colors.textSecondary;
               return (
@@ -269,7 +271,8 @@ export default function DrawerMenu({ visible, onClose }: DrawerMenuProps) {
                       </TouchableOpacity>
                     ))}
                   </View>
-                  <View style={styles.menuHead}>
+                  {/* Premium theme chips are hidden with CUSTOM_LOOKS_ENABLED; Light, Dark and System stay. */}
+                  {CUSTOM_LOOKS_ENABLED && <><View style={styles.menuHead}>
                     <Text style={styles.menuTitle}>{A.themesLabel}</Text>
                     <Text style={styles.menuNote} numberOfLines={1}>{A.switcher.current(A.families[family as keyof typeof A.families], isPremiumFamily(family))}</Text>
                   </View>
@@ -292,18 +295,18 @@ export default function DrawerMenu({ visible, onClose }: DrawerMenuProps) {
                         </TouchableOpacity>
                       );
                     })}
-                  </View>
+                  </View></>}
                 </View>
 
                 <View style={styles.menuSection}>
-                  {profile?.username && (menuRow({ label: APP_SHELL.viewYourProfile, icon: 'profile', onPress: () => navigate(`/(app)/u/${profile.username}`) }))}
+                  {PUBLIC_PROFILES_ENABLED && profile?.username && (menuRow({ label: APP_SHELL.viewYourProfile, icon: 'profile', onPress: () => navigate(`/(app)/u/${profile.username}`) }))}
                   {BOTTOM_NAV_ITEMS.map(item => (menuRow({ key: item.id, label: item.label, icon: item.icon, onPress: () => navigate(item.path) })))}
                 </View>
 
                 <View style={styles.menuSection}>
                   <Text style={styles.helpTitle}>{APP_SHELL.helpBuild}</Text>
                   {menuRow({ label: APP_SHELL.giveFeedback, icon: 'feedback', onPress: () => openFeedback('general') })}
-                  {menuRow({ label: SETTINGS_VIEW.support.supportPlot, icon: 'support', link: true, onPress: openSupport })}
+                  {SUPPORT_LINK_ENABLED && menuRow({ label: SETTINGS_VIEW.support.supportPlot, icon: 'support', link: true, onPress: openSupport })}
                 </View>
 
                 <View style={styles.menuSection}>

@@ -3,6 +3,7 @@ import { useRouter, type Href } from 'expo-router';
 import { usePeopleFollows } from '@plot/core/usePeopleFollows.js';
 import { emit, PERSON_FOLLOWED_EVENT } from '@plot/core/events.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
+import { PERSON_ALERTS_ENABLED } from '@plot/core/features.js';
 import { useAppData } from '../../contexts/AppDataContext';
 import { PREMIUM_SETTINGS_PATH } from '../../lib/premium';
 import UpgradeSheet from '../UpgradeSheet';
@@ -14,17 +15,22 @@ export interface FollowTarget {
   known_for_department?: string | null;
 }
 
+/**
+ * While following people is hidden (PERSON_ALERTS_ENABLED in features.js) this
+ * reads nothing and reports signedIn false, which is what every surface checks
+ * before drawing a Follow control, so none is drawn. Same rule as web's hook.
+ */
 export function useFollowPerson() {
   const router = useRouter();
   const { userId, profile } = useAppData();
-  const people = usePeopleFollows(userId);
+  const people = usePeopleFollows(PERSON_ALERTS_ENABLED ? userId : null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
   const knownFree = profile != null && !isPremiumProfile(profile);
 
   const toggle = async (person: FollowTarget) => {
-    if (!person?.id || busyId) return;
+    if (!PERSON_ALERTS_ENABLED || !person?.id || busyId) return;
     setFailed(false);
     if (people.isFollowing(person.id)) {
       setBusyId(person.id);
@@ -65,7 +71,7 @@ export function useFollowPerson() {
   );
 
   return {
-    signedIn: !!userId,
+    signedIn: PERSON_ALERTS_ENABLED && !!userId,
     isFollowing: people.isFollowing,
     busyId,
     failed,

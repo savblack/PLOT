@@ -2,7 +2,8 @@ import { useMemo } from 'react';
 import { Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { PosterCaption, posterColumnWidth } from '../../components/PosterCard';
 import { cardMetaLine } from '@plot/core/media.js';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
+import { BROWSE_ENABLED } from '@plot/core/features.js';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconChevronLeft } from '../../components/icons';
 import Loader from '../../components/Loader';
@@ -28,7 +29,7 @@ interface BrowseItem {
 }
 
 /** Titles that share one TMDB keyword, reached from a keyword chip on a title. */
-export default function BrowseScreen() {
+function BrowseScreenBody() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -98,4 +99,10 @@ export default function BrowseScreen() {
       </View>
     </ScrollView>
   );
+}
+
+/** Hidden while BROWSE_ENABLED is off (@plot/core/features.js): a link here goes Home. */
+export default function BrowseScreen() {
+  if (!BROWSE_ENABLED) return <Redirect href="/(app)" />;
+  return <BrowseScreenBody />;
 }

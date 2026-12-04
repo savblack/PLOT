@@ -14,6 +14,8 @@
 // Either way someone who has been a member for a year never gets a "first
 // week" card.
 
+import { CUSTOM_LOOKS_ENABLED, FOLLOWS_ENABLED, PERSON_ALERTS_ENABLED } from './features.js';
+
 /** @typedef {'theme' | 'people' | 'calendar' | 'smartList'} PremiumFirstWeekId */
 
 /** Order matters: it is the order on the card and in the progress bar. */
@@ -141,17 +143,23 @@ export function premiumFirstWeekVisible(state, { isPremium, now = Date.now() }) 
 /**
  * Each step and whether it is done, from real data only.
  *
- * @param {{ themeChosen: boolean, peopleCount: number, calendarOn: boolean, smartListCount: number }} facts
+ * "Pick a theme" goes while Premium themes are hidden, and "Follow someone"
+ * while person alerts or Your people are (features.js). Tests pass
+ * showTheme / showPeople to check the full card.
+ *
+ * @param {{ themeChosen: boolean, peopleCount: number, calendarOn: boolean, smartListCount: number, showTheme?: boolean, showPeople?: boolean }} facts
  * @returns {{ steps: Array<{ id: PremiumFirstWeekId, done: boolean }>, doneCount: number, total: number, allDone: boolean }}
  */
-export function derivePremiumFirstWeek({ themeChosen, peopleCount, calendarOn, smartListCount }) {
+export function derivePremiumFirstWeek({ themeChosen, peopleCount, calendarOn, smartListCount, showTheme = CUSTOM_LOOKS_ENABLED, showPeople = PERSON_ALERTS_ENABLED && FOLLOWS_ENABLED }) {
   const done = {
     theme: !!themeChosen,
     people: peopleCount > 0,
     calendar: !!calendarOn,
     smartList: smartListCount > 0,
   };
-  const steps = PREMIUM_FIRST_WEEK_IDS.map(id => ({ id, done: done[id] }));
+  const steps = PREMIUM_FIRST_WEEK_IDS
+    .filter(id => (showTheme || id !== 'theme') && (showPeople || id !== 'people'))
+    .map(id => ({ id, done: done[id] }));
   const doneCount = steps.filter(step => step.done).length;
   return { steps, doneCount, total: steps.length, allDone: doneCount === steps.length };
 }
