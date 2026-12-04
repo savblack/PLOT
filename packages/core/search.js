@@ -8,6 +8,7 @@
  * endpoint when the user told us the type, and re-rank what comes back so an
  * exact title match beats a popular near-miss.
  */
+import { PUBLIC_PROFILES_ENABLED, TALENT_PAGES_ENABLED } from './features.js';
 
 /** Qualifiers that name a media type. Longest first — 'tv series' before 'tv'. */
 const TYPE_QUALIFIERS = [
@@ -379,8 +380,13 @@ export function describeSearchResult(item, genres = []) {
 /**
  * Prefixes that scope a query to one kind of thing, command-palette style.
  * "@sam" is a friend; "/damon" is a person. Anything else searches everything.
+ * A prefix whose results are hidden (accounts with public profiles, people
+ * with talent pages; features.js) is not a scope: it is searched as typed.
  */
-const SCOPE_PREFIXES = { '@': 'friends', '/': 'people' };
+const SCOPE_PREFIXES = {
+  ...(PUBLIC_PROFILES_ENABLED ? { '@': 'friends' } : {}),
+  ...(TALENT_PAGES_ENABLED ? { '/': 'people' } : {}),
+};
 
 /**
  * @typedef {'all'|'friends'|'people'} SearchScope

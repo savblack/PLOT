@@ -3,6 +3,7 @@ import { tmdb } from './tmdb.js';
 import { supabase } from './supabase.js';
 import { classifySearchResults, demotePlaceholderTitles, matchLibrary, mergeSearchResults, parseSearchScope, PLACE_MATCH_LIMIT } from './search.js';
 import { collectionSearchHits } from './collections.js';
+import { PUBLIC_PROFILES_ENABLED, TALENT_PAGES_ENABLED } from './features.js';
 
 // 200 rather than the old page's 350: the palette is read while typing, and
 // the stale-response guard below makes a quicker tick safe.
@@ -81,8 +82,10 @@ export function useUnifiedSearch(query, { enabled = true, signedIn = false, libr
 
     const timer = setTimeout(async () => {
       const wantTitles = scope === 'all';
-      const wantPeople = scope === 'all' || scope === 'people';
-      const wantFriends = (scope === 'all' || scope === 'friends') && signedIn;
+      // People open a talent page and accounts open a public profile. While
+      // either is hidden (features.js) its results are not fetched or listed.
+      const wantPeople = TALENT_PAGES_ENABLED && (scope === 'all' || scope === 'people');
+      const wantFriends = PUBLIC_PROFILES_ENABLED && (scope === 'all' || scope === 'friends') && signedIn;
 
       const safe = (promise) => promise.catch(() => null);
       const [titleData, collectionData, peopleData, friendData] = await Promise.all([

@@ -9,6 +9,7 @@ import { useNotifications } from '../hooks/useNotifications.js';
 import { useFollowRequests } from '../hooks/useFollowRequests.js';
 import EmptyState from './EmptyState.jsx';
 import { SHOW_SHARED_LISTS } from '../launchFeatures.js';
+import { FOLLOWS_ENABLED, PUBLIC_PROFILES_ENABLED } from '@plot/core/features.js';
 import { COMMON } from '../copy/common.js';
 import { notificationPhrase, alertPhrase, alertBadge, ALERT_NOTIFICATIONS, NOTIFICATIONS_EMPTY, NOTIFICATIONS_PAGE as T, titleBadge, titleFallback, titlePhrase, SMART_LIST_DIGEST } from '@plot/core/copy/notifications.js';
 import { STREAMING_ALERTS } from '@plot/core/copy/streamingAlerts.js';
@@ -196,16 +197,18 @@ export function NotificationsPage({ list, requests, loading, onApprove, onDeclin
 }
 
 // Shared list notifications open My Lists, not the sender's profile.
+// With public profiles hidden (PUBLIC_PROFILES_ENABLED) a row about a person
+// has nowhere to go, so it opens nothing.
 function notificationPath(username, type) {
   if (SHOW_SHARED_LISTS && type === 'watch_together_list') return '/my-lists';
-  return `/u/${username}`;
+  return PUBLIC_PROFILES_ENABLED ? `/u/${username}` : null;
 }
 
 export default function NotificationsView() {
   const { user, profile, openPanel } = useApp();
   const navigate = useNavigate();
   const { list, loading, refreshList, markAllRead } = useNotifications(user?.id);
-  const { requests, loading: requestsLoading, approve, decline } = useFollowRequests(user?.id);
+  const { requests, loading: requestsLoading, approve, decline } = useFollowRequests(FOLLOWS_ENABLED ? user?.id : null);
   // Snapshot the rows that were unread when the page opened. They keep their
   // dots until the person explicitly uses the Option C "Mark all read" action.
   const [unreadIds, setUnreadIds] = useState(null);
@@ -224,9 +227,9 @@ export default function NotificationsView() {
   };
   return <>
     <NotificationsPage list={list} requests={requests} loading={loading || requestsLoading} now={now} region={profile?.region}
-      onApprove={approve} onDecline={decline} onOpen={(username, type) => { if (username) navigate(notificationPath(username, type)); }}
+      onApprove={approve} onDecline={decline} onOpen={(username, type) => { const path = username ? notificationPath(username, type) : null; if (path) navigate(path); }}
       onOpenTitle={(tmdbId, mediaType) => openPanel(tmdbId, mediaType === 'movie' ? 'movie' : 'tv', 'notification')}
-      onOpenPeople={() => navigate('/your-people')}
+      onOpenPeople={() => { if (FOLLOWS_ENABLED) navigate('/your-people'); }}
       /* One list: open it. Several: My Lists, where each says how many are new. */
       onOpenSmartLists={digest => navigate(digest.lists.length === 1 ? collectionPath(customListKey(digest.lists[0].id)) : '/my-lists')}
       onManageSmartLists={() => navigate('/my-lists')}

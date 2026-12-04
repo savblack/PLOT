@@ -4,7 +4,10 @@ import ErrorBoundary from './components/ErrorBoundary.jsx';
 import RouteErrorBoundary from './components/RouteErrorBoundary.jsx';
 import LoadingSpinner from './components/LoadingSpinner.jsx';
 import { SHOW_PRICING_PAGE } from './launchFeatures.js';
-import { GUIDE_ENABLED } from '@plot/core/features.js';
+import {
+  BROWSE_ENABLED, COMMUNITY_PAGE_ENABLED, CUSTOM_LOOKS_ENABLED, FOLLOWS_ENABLED, GUIDE_ENABLED, INSIGHTS_ENABLED,
+  NEW_RELEASES_PAGE_ENABLED, PUBLIC_PROFILES_ENABLED, TALENT_PAGES_ENABLED,
+} from '@plot/core/features.js';
 import {
   loadDiscoverView, loadTonightView, loadGuideView, loadCalendarView, loadMyListsView,
   loadHistoryView, loadInsightsView, loadListPage, loadSearchView, loadSettingsView,
@@ -73,6 +76,10 @@ function HomeRoute() {
 }
 
 const wrap = (el) => <Suspense fallback={<LoadingSpinner />}>{el}</Suspense>;
+// A page behind a switch in @plot/core/features.js: while the switch is off an
+// old link or bookmark lands on Home (signed out, on sign-in first), never on a
+// 404 or a blank page.
+const gated = (on, el) => (on ? wrap(el) : <Navigate to="/home" replace />);
 // Onboarding shows no loader before its last step, so its chunk loads behind a plain background.
 const quietWrap = (el) => <Suspense fallback={<div className="app-boot-loader" aria-busy="true" />}>{el}</Suspense>;
 
@@ -95,7 +102,7 @@ const router = createBrowserRouter([
   // Static
   { path: '/terms',          element: wrap(<TermsPage />) },
   { path: '/privacy',        element: wrap(<PrivacyPage />) },
-  { path: '/community',      element: wrap(<CommunityPage />) },
+  { path: '/community',      element: gated(COMMUNITY_PAGE_ENABLED, <CommunityPage />) },
   { path: '/pricing',        element: SHOW_PRICING_PAGE ? wrap(<PlansPage />) : <Navigate to="/app" replace /> },
   // /plans was the page's first name; old links still open it.
   { path: '/plans',          element: SHOW_PRICING_PAGE ? wrap(<PlansPage />) : <Navigate to="/app" replace /> },
@@ -138,18 +145,18 @@ const router = createBrowserRouter([
   // App shell — layout route with child views
   {
     element: wrap(
-      <ProtectedRoute publicPrefixes={['/u/']}>
+      <ProtectedRoute publicPrefixes={PUBLIC_PROFILES_ENABLED ? ['/u/'] : []}>
         <AppErrorBoundary><App /></AppErrorBoundary>
       </ProtectedRoute>
     ),
     children: [
       { path: 'app',      element: <Navigate to="/home" replace /> },
-      { path: 'u/:username', element: wrap(<PublicProfilePage />) },
-      { path: 'u/:username/history', element: wrap(<ProfileSectionPage section="history" />) },
-      { path: 'u/:username/favourites', element: wrap(<ProfileSectionPage section="favourites" />) },
-      { path: 'u/:username/lists', element: wrap(<ProfileSectionPage section="lists" />) },
+      { path: 'u/:username', element: gated(PUBLIC_PROFILES_ENABLED, <PublicProfilePage />) },
+      { path: 'u/:username/history', element: gated(PUBLIC_PROFILES_ENABLED, <ProfileSectionPage section="history" />) },
+      { path: 'u/:username/favourites', element: gated(PUBLIC_PROFILES_ENABLED, <ProfileSectionPage section="favourites" />) },
+      { path: 'u/:username/lists', element: gated(PUBLIC_PROFILES_ENABLED, <ProfileSectionPage section="lists" />) },
       { path: 'home',     element: wrap(<HomeRoute />) },
-      { path: 'new-releases', element: wrap(<NewReleasesView />) },
+      { path: 'new-releases', element: gated(NEW_RELEASES_PAGE_ENABLED, <NewReleasesView />) },
       { path: 'tonight',  element: wrap(<TonightView />) },
       // Hidden while GUIDE_ENABLED is off: an old link or bookmark lands on Home.
       { path: 'guide',    element: GUIDE_ENABLED ? wrap(<GuideView />) : <Navigate to="/home" replace /> },
@@ -157,18 +164,18 @@ const router = createBrowserRouter([
       { path: 'watching', element: <Navigate to="/my-lists" replace /> },
       { path: 'list',     element: <Navigate to="/my-lists" replace /> },
       { path: 'history',  element: wrap(<HistoryView />) },
-      { path: 'insights', element: wrap(<InsightsView />) },
+      { path: 'insights', element: gated(INSIGHTS_ENABLED, <InsightsView />) },
       { path: 'my-lists', element: wrap(<MyListsView />) },
       { path: 'my-lists/:key', element: wrap(<ListPage />) },
       { path: 'search',   element: wrap(<SearchView />) },
-      { path: 'person/:personId', element: wrap(<TalentPage />) },
-      { path: 'browse',   element: wrap(<BrowsePage />) },
+      { path: 'person/:personId', element: gated(TALENT_PAGES_ENABLED, <TalentPage />) },
+      { path: 'browse',   element: gated(BROWSE_ENABLED, <BrowsePage />) },
       { path: 'settings', element: wrap(<SettingsView />) },
-      { path: 'settings/themes', element: wrap(<ThemesGallery />) },
+      { path: 'settings/themes', element: gated(CUSTOM_LOOKS_ENABLED, <ThemesGallery />) },
       // Follow requests live on the Notifications page now (17 Sep 2026).
-      { path: 'requests', element: <Navigate to="/notifications" replace /> },
+      { path: 'requests', element: <Navigate to={FOLLOWS_ENABLED ? '/notifications' : '/home'} replace /> },
       { path: 'notifications', element: wrap(<NotificationsView />) },
-      { path: 'your-people', element: wrap(<YourPeopleView />) },
+      { path: 'your-people', element: gated(FOLLOWS_ENABLED, <YourPeopleView />) },
       { path: 'import',   element: wrap(<ImportView />) },
     ],
   },

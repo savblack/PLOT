@@ -7,6 +7,7 @@
 // then the section list as .cal-filter-row rows; below the sidebar breakpoint
 // the whole column is hidden by .cal-side and the sections move into a chip row
 // at the top of the stream, the way the Guide moves its day picker.
+import { PUBLIC_PROFILES_ENABLED } from '@plot/core/features.js';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { SETTINGS_SECTIONS, searchSettingsSections } from '@plot/core/settings.js';
@@ -143,7 +144,7 @@ function AccountCard({ account, action = null }) {
       </div>
       <div className="settings-account-foot">
         <span className="settings-account-plan">{isPremium ? T.page.planPremium : T.page.planFree}</span>
-        {username && (
+        {PUBLIC_PROFILES_ENABLED && username && (
           <Link className="settings-text-action" to={`/u/${username}`}>
             <span>{T.page.viewProfile}</span><span aria-hidden="true">→</span>
           </Link>

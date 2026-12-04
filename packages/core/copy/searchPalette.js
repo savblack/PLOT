@@ -1,13 +1,23 @@
 // The search palette: one box that finds titles, franchises, people and
 // friends. Web renders it as a command palette (Cmd/Ctrl+K, or the Search
 // item); mobile as its search screen, opened from the header's search button.
+import { PUBLIC_PROFILES_ENABLED, TALENT_PAGES_ENABLED } from '../features.js';
+
+// People and friends are only named while their results show: people open a
+// talent page and friends a public profile, and both are behind switches in
+// features.js. "a, b and c" from whichever parts are on.
+const listOf = (parts) => {
+  const on = parts.filter(Boolean);
+  return on.length > 1 ? `${on.slice(0, -1).join(', ')} and ${on[on.length - 1]}` : on[0];
+};
+
 export const SEARCH_PALETTE = {
-  placeholder: 'Search titles, people and friends…',
+  placeholder: `Search ${listOf(['titles', TALENT_PAGES_ENABLED && 'people', PUBLIC_PROFILES_ENABLED && 'friends'])}…`,
   label: 'Search Plot',
   loading: 'Searching',
   // Before anything is typed.
   hintTitle: 'Find anything',
-  hintBody: 'Titles, franchises, actors, directors and friends, all from one box.',
+  hintBody: `${listOf(['Titles', 'franchises', TALENT_PAGES_ENABLED && 'actors', TALENT_PAGES_ENABLED && 'directors', PUBLIC_PROFILES_ENABLED && 'friends'])}, all from one box.`,
   // The "Search in" row: look everywhere, or only at one page's own titles.
   // The page names themselves come from the nav (APP_NAV_ITEMS).
   searchIn: 'Search in:',

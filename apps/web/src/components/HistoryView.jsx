@@ -32,6 +32,7 @@ import { HISTORY_VIEW as T } from '../copy/historyView.js';
 import { SHARE_CARDS } from '../copy/shareCards.js';
 import { buildShareCards, CARD_IDS } from '@plot/core/shareCards.js';
 import { useTopLists } from '../hooks/useTopLists.js';
+import { TALENT_PAGES_ENABLED, TOP_FIVE_ENABLED } from '@plot/core/features.js';
 import { useSharePreset } from '../hooks/useSharePreset.js';
 import { MEDIA } from '../copy/media.js';
 import { premiumPlansPath } from '../utils/premiumExplore.js';
@@ -272,15 +273,17 @@ function PeopleCard({ entries, details, openPanel, onShare }) {
       <div className="hist-card-body">
         {people.map(p => {
           const img = profileUrl(art.path('person', p.id, 'profile') || p.profile_path, 'w185');
-          return (
-            <button key={p.id} type="button" className="hist-person" onClick={() => openPanel(p.id, 'person', 'history')}>
-              <Avatar src={img} name={p.name} size={36} headshot />
-              <span className="hist-person-text">
-                <span className="hist-person-name">{p.name}</span>
-                <span className="hist-card-note">{p.line}</span>
-              </span>
-            </button>
-          );
+          const body = <>
+            <Avatar src={img} name={p.name} size={36} headshot />
+            <span className="hist-person-text">
+              <span className="hist-person-name">{p.name}</span>
+              <span className="hist-card-note">{p.line}</span>
+            </span>
+          </>;
+          // A plain row, not a link, while talent pages are hidden.
+          return TALENT_PAGES_ENABLED
+            ? <button key={p.id} type="button" className="hist-person" onClick={() => openPanel(p.id, 'person', 'history')}>{body}</button>
+            : <div key={p.id} className="hist-person hist-person--plain">{body}</div>;
         })}
       </div>
     </div>
@@ -564,7 +567,7 @@ export function HistoryPage({ entries, details, detailsLoading, genreList, openP
    year, and the genre list. */
 export default function HistoryView() {
   const { user, profile, openPanel } = useApp();
-  const { lists: topLists } = useTopLists(user?.id);
+  const { lists: topLists } = useTopLists(TOP_FIVE_ENABLED ? user?.id : null);
   // ?share=<card> opens the sheet on that card once, then leaves the URL clean.
   const [sharePreset, clearSharePreset] = useSharePreset();
   const { entries, loading } = useHistory(user?.id);

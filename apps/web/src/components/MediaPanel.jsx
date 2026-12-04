@@ -23,7 +23,7 @@ import { resolveMediaPanelEscapeAction } from '../utils/mediaPanel.js';
 import { nextSheetSnap } from '../utils/mobileSheets.js';
 import { pickBestTvmazeShowMatch } from '../utils/tvmaze.js';
 import { favoriteWords } from '../utils/spelling.js';
-import { FAVOURITES_ENABLED } from '@plot/core/features.js';
+import { BROWSE_ENABLED, CUSTOM_LOOKS_ENABLED, FAVOURITES_ENABLED, PERSON_ALERTS_ENABLED, TALENT_PAGES_ENABLED, TOP_FIVE_ENABLED } from '@plot/core/features.js';
 import { STAR_COUNT } from '../utils/ratings.js';
 import { useShareTitle } from '../hooks/useShareTitle.js';
 import { track, EVENTS, captureException } from '../lib/analytics.js';
@@ -989,7 +989,7 @@ function AddToCustomListSheet({ details, itemId, itemType, onClose }) {
               <strong>{item.title || MEDIA.unknown}</strong>
             </span>
           </div>
-        {!!topLists && (
+        {TOP_FIVE_ENABLED && !!topLists && (
           <div className={`add-list-top-five${topOpen ? ' open' : ''}`}>
             <button
               type="button"
@@ -1704,7 +1704,7 @@ export default function MediaPanel({ itemId, itemType, initialListOpen = false, 
             </button>
             {/* Customize artwork sits on the artwork it changes, beside the ✕
                 (Nov 19), rather than as a link competing with the title. */}
-            {!talentId && !loading && !detailsError && details && (
+            {CUSTOM_LOOKS_ENABLED && !talentId && !loading && !detailsError && details && (
               <CustomizeArtwork
                 icon
                 mediaType={artworkSubject}
@@ -1770,10 +1770,11 @@ export default function MediaPanel({ itemId, itemType, initialListOpen = false, 
                     before "+N more" so the column stays about one row deep. */}
                 {onBrowse && keywordChips.length > 0 && (
                   <div className="panel-genres panel-keywords" role="group" aria-label={BROWSE.keywordsLabel}>
-                    {keywordChips.map(k => (
+                    {/* Plain labels while the Browse page is hidden (BROWSE_ENABLED). */}
+                    {keywordChips.map(k => BROWSE_ENABLED ? (
                       <button type="button" className="panel-tag-link" key={k.id} aria-label={BROWSE.keywordLink(k.name)}
                         onClick={() => browse('keyword', k.id, k.name, `/browse?${new URLSearchParams(keywordBrowseParams({ mediaType: itemType, keywordId: k.id, name: k.name }))}`)}><Tag label={k.name} /></button>
-                    ))}
+                    ) : <Tag key={k.id} label={k.name} />)}
                     {(hiddenKeywords > 0 || keywordsOpen) && (
                       <button type="button" className="panel-tag-link" aria-expanded={keywordsOpen} onClick={() => setKeywordsOpenFor(o => (o === titleKey ? null : titleKey))}>
                         <Tag label={keywordsOpen ? BROWSE.fewerKeywords : BROWSE.moreKeywords(hiddenKeywords)} />
@@ -2019,7 +2020,7 @@ export default function MediaPanel({ itemId, itemType, initialListOpen = false, 
             {/* Premium: a heads-up once every episode of a finished season is
                 on the viewer's services. Beside Where to watch, because it is
                 the same question asked of the future. */}
-            {!isMovie && details && <SeasonReadyAlert show={details} />}
+            {PERSON_ALERTS_ENABLED && !isMovie && details && <SeasonReadyAlert show={details} />}
             {/* Free: the film equivalent, for a film on the watchlist. The watchlist
                 is the opt-in, so this is only a way to mute it. */}
             {isMovie && details && inList && <StreamingAlertsCard movie={details} />}
@@ -2079,7 +2080,7 @@ export default function MediaPanel({ itemId, itemType, initialListOpen = false, 
                       following={followPerson.isFollowing(person.id)}
                       busy={followPerson.busyId === person.id}
                       showFollow={followPerson.signedIn}
-                      onOpen={() => goToTalent(person.id)}
+                      onOpen={TALENT_PAGES_ENABLED ? () => goToTalent(person.id) : undefined}
                       onToggle={() => followPerson.toggle(person)}
                     />
                   ))}
@@ -2099,7 +2100,7 @@ export default function MediaPanel({ itemId, itemType, initialListOpen = false, 
                       following={followPerson.isFollowing(person.id)}
                       busy={followPerson.busyId === person.id}
                       showFollow={followPerson.signedIn}
-                      onOpen={() => goToTalent(person.id)}
+                      onOpen={TALENT_PAGES_ENABLED ? () => goToTalent(person.id) : undefined}
                       onToggle={() => followPerson.toggle(person)}
                     />
                   ))}

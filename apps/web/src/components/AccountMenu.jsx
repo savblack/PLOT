@@ -9,6 +9,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { THEME_FAMILIES, THEME_MODES, isPremiumFamily } from '@plot/core/themes.js';
 import ThemeChip from './ThemeChip.jsx';
+import { CUSTOM_LOOKS_ENABLED, PUBLIC_PROFILES_ENABLED, SUPPORT_LINK_ENABLED } from '@plot/core/features.js';
 import { IconSettings } from './navIcons.jsx';
 import { SETTINGS_VIEW } from '../copy/settingsView.js';
 import { APP_SHELL } from '../copy/appShell.js';
@@ -195,7 +196,8 @@ export default function AccountMenu({
                   </button>
                 ))}
               </div>
-              <div className="account-menu-head" aria-hidden="true">
+              {/* Premium theme chips are hidden with CUSTOM_LOOKS_ENABLED; Light, Dark and System stay. */}
+              {CUSTOM_LOOKS_ENABLED && <><div className="account-menu-head" aria-hidden="true">
                 <span className="account-menu-title">{A.themesLabel}</span>
                 <span className="account-menu-note">{S.current(A.families[family], isPremiumFamily(family))}</span>
               </div>
@@ -219,15 +221,15 @@ export default function AccountMenu({
                     </button>
                   );
                 })}
-              </div>
+              </div></>}
             </div>
           )}
 
           <div className="account-menu-section" role="group">
-            <button type="button" role="menuitem" className="account-menu-item" onClick={() => select(onViewProfile)}>
+            {PUBLIC_PROFILES_ENABLED && <button type="button" role="menuitem" className="account-menu-item" onClick={() => select(onViewProfile)}>
               <IconProfile />
               {APP_SHELL.viewYourProfile}
-            </button>
+            </button>}
             <button type="button" role="menuitem" className="account-menu-item" onClick={() => select(onSettings)}>
               <IconSettings />
               {settingsLabel}
@@ -240,7 +242,7 @@ export default function AccountMenu({
               <IconFeedback />
               {APP_SHELL.giveFeedback}
             </button>
-            <a
+            {SUPPORT_LINK_ENABLED && <a
               role="menuitem"
               className="account-menu-item"
               href={SUPPORT_URL}
@@ -251,7 +253,7 @@ export default function AccountMenu({
             >
               <IconSupport />
               {SETTINGS_VIEW.support.supportPlot}
-            </a>
+            </a>}
           </div>
 
           <div className="account-menu-section" role="group">

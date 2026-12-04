@@ -8,6 +8,7 @@
 import { useEffect, useId, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { upgradeSheetContent, upgradeSheetGateFeature, upgradeSheetViewedFeature } from '@plot/core/upgradeSheet.js';
+import { upgradeReasonAllowed } from '@plot/core/features.js';
 import { EVENTS, track } from '../lib/analytics.js';
 import { useApp } from '../hooks/useApp.js';
 import { usePremium } from '../hooks/usePremium.js';
@@ -42,6 +43,9 @@ export default function UpgradeSheet(props) {
   // some of which render on their own in Storybook.
   const { profile } = useApp() ?? {};
   const premium = usePremium(profile);
+  // Never for a hidden feature (themes, pins, artwork, person and season
+  // alerts while their switches are off): a missed caller draws nothing.
+  if (!upgradeReasonAllowed(props.reason)) return null;
   return <UpgradeSheetView {...props} premium={premium} />;
 }
 

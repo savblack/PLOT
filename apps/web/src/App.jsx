@@ -51,6 +51,7 @@ import { updateProfile } from '@plot/core/profile.js';
 import { loadPremiumEntitlement } from '@plot/core/billing.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
 import { ArtworkProvider } from '@plot/core/useUserArtwork.js';
+import { PERSON_ALERTS_ENABLED, TOP_FIVE_ENABLED } from '@plot/core/features.js';
 import { AppContext, useApp } from './hooks/useApp.js';
 import { SHOW_SHARED_LISTS } from './launchFeatures.js';
 import { useHistory } from '@plot/core/useHistory.js';
@@ -379,7 +380,8 @@ export default function App() {
     readPromptSeen,
   });
   const reminders    = useReminders(user?.id);
-  const topLists     = useTopLists(user?.id);
+  // Not read while Top 5 is hidden (TOP_FIVE_ENABLED): every surface that draws it is gone.
+  const topLists     = useTopLists(TOP_FIVE_ENABLED ? user?.id : null);
   const favorites    = useFavorites(user?.id, { watching, watchlist });
   const customLists  = useCustomLists(user?.id, { includeShared: SHOW_SHARED_LISTS });
 
@@ -537,7 +539,7 @@ export default function App() {
       <NoticeToast />
       <EpisodeAlertsPrompt userId={user?.id} />
       <StreakToast />
-      <FollowToastHost />
+      {PERSON_ALERTS_ENABLED && <FollowToastHost />}
       <ShareCardHost />
 
       {tzBanner && (
