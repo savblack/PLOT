@@ -91,7 +91,12 @@ stale; run `pnpm run import-engine` after touching the import pipeline.
 - **Production state (2026-11-11, approved by Savannah):** `IMPORT_EVENTS_ENABLED`
   and `IMPORT_ANNOTATIONS_ENABLED` are `true` on the function, and
   `VITE_IMPORT_EVENTS_ENABLED` / `VITE_IMPORT_ANNOTATIONS_ENABLED` are set on
-  the `plot` Pages project. `TVTIME_IMPORT_ENABLED` is still off. Mobile's
+  the `plot` Pages project. TV Time import was off until 2026-12-04, when
+  Savannah asked for it to be on for everyone: the apps and the worker now
+  treat it as on unless their setting is `false` (`VITE_TVTIME_IMPORT_ENABLED`,
+  `EXPO_PUBLIC_TVTIME_IMPORT_ENABLED`, `TVTIME_IMPORT_ENABLED`). A
+  `TVTIME_IMPORT_ENABLED=false` secret left on the function keeps background
+  TV Time imports off while the page offers them, so remove it. Mobile's
   `EXPO_PUBLIC_IMPORT_EVENTS_ENABLED` / `EXPO_PUBLIC_IMPORT_ANNOTATIONS_ENABLED`
   must be set on the EAS `production` environment before the next store build.
   Staging's function has both on since 2026-11-17, to match production: with
