@@ -94,21 +94,44 @@ its owner's profile is public (`isListShareable` in
 stays in Settings. While profiles are hidden the owner's name on that page is
 plain text, not a link to their profile.
 
-### What these switches cannot reach
+### Server work for hidden features
 
-Server code cannot read `features.js`. Still running, unchanged:
+Savannah asked on 4 Dec 2026 for the background work behind hidden features
+to be turned off. What was done, and how each piece comes back:
 
-- `functions/u/[username].js` (the server-rendered public profile) and
-  `functions/sitemap-profiles.xml.js`. A public profile is still served to
-  search engines and to anyone who opens the link signed out; inside the app
-  the link then goes Home. Taking these down is a separate decision.
-- Cron jobs `premium-alerts-people` and `premium-alerts-seasons` (edge function
-  `premium-alerts`) still write `person_release` and `season_ready` rows for
-  existing follows. The apps do not list them. They are not push types
-  (`PUSH_TYPES` in `supabase/functions/_shared/pushDelivery.js`).
-- `people-feed-refresh` still refreshes the Your people feed.
-- `kofi-webhook` still records Ko-fi tips and supporter badges.
-- Follow, follow-request and Top 5 tables, RPCs and their notification triggers.
+| Server work | State | Follows the switch by itself? | To bring it back |
+|---|---|---|---|
+| `functions/u/[username].js` (server-rendered public profile) | Off. Every handle gets the plain app shell with `noindex` (meta tag and `X-Robots-Tag`), `no-store`, and Supabase is not asked. Not a 404, so an old shared link still opens Plot, which sends it Home | Yes, it imports `PUBLIC_PROFILES_ENABLED` | Flip the switch |
+| `functions/sitemap-profiles.xml.js` | Off. Served as an empty sitemap, Supabase is not asked. `robots.txt` and `sitemap.xml` still point at it | Yes, same import | Flip the switch |
+| pg_cron `premium-alerts-people` (person alerts, and the Your people feed) | Paused by `20261204140000_pause_hidden_feature_jobs.sql` | No. The database cannot read `features.js` | A migration, in the same change as `PERSON_ALERTS_ENABLED`: `select cron.alter_job(job_id := jobid, active := true) from cron.job where jobname = 'premium-alerts-people';` |
+| pg_cron `premium-alerts-seasons` (season-ready alerts) | Paused, same migration | No | The same, for `premium-alerts-seasons` |
+| pg_cron `alert-email-delivery` (the "also email me" option, `ALERT_EMAIL_ENABLED`) | Paused, same migration. It was never switched on: each daily run planned and sent nothing | No | The same, for `alert-email-delivery`, with the `ALERT_EMAIL_DELIVER` secret |
+
+Paused means `active = false` on the job: its schedule and command are kept,
+nothing is dropped, and the hourly pg_cron health check skips a paused job. A
+job un-paused later only looks back three days (people) or seven days (email),
+so nobody gets a backlog.
+
+Left running on purpose:
+
+- `kofi-webhook` still records Ko-fi tips and supporter badges. Ko-fi calls it
+  whenever a supporter pays, whether or not the app shows the link, and a
+  recurring supporter keeps paying. Turning it off would lose real payments
+  and the badge that stays visible.
+- `people-feed-refresh` is not a scheduled job. It runs only when a signed-in
+  Premium person follows someone, and that button is hidden, so nothing calls it.
+- Follow, follow-request and Top 5 tables, RPCs and their notification
+  triggers. They run only when someone uses the hidden feature, which no
+  screen offers now. The rows they would write are not listed
+  (`HIDDEN_NOTIFICATION_TYPES`).
+- The free alerts: `new-episode-notifications`, `movie-release-notifications`,
+  `streaming-arrival-alerts`, `episode-drop-alerts`, `send-push`,
+  `push-receipts`. Also `smart-list-digest` and `refresh-premium-badges`.
+- `.github/workflows/broadcast-guide.yml` (TV guide listings) was already
+  switched off in GitHub on 2026-11-16 (`GUIDE_ENABLED`).
+
+Insights, New Releases, Browse, Talent pages, Top 5, custom looks and the
+community page have no scheduled or server-rendered work of their own.
 
 Copy that still names a hidden feature and is being rewritten separately:
 `packages/core/copy/plansPage.js` (the Premium feature lists on web's Plans
@@ -121,6 +144,9 @@ marketing site.
   menu is exactly Home, Calendar, My Lists, History, Decide, Search, Settings.
 - `apps/web/tests/unit/pivotCutRoutes.test.js`: each hidden route (web) and
   screen (iPhone) is behind its switch and sends an old link Home.
+- `apps/web/tests/unit/pivotCutServerJobs.test.js`: the server-rendered
+  profile and the profile sitemap are off with the switch and back with it,
+  and the three jobs are paused, not removed.
 - The rule with a switch on is still tested where it lives, by passing the
   "on" argument (`canUseFamily`, `effectiveFamily`, `visibleHomePins`,
   `buildShareCards`, `shareCaption`, `deriveFinishingTouches`,
