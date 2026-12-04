@@ -134,15 +134,10 @@ test('phone web: the profile row in the menu drawer opens the account menu', asy
   expect(panel.top).toBeGreaterThanOrEqual(0);
   await shot(page, 'web-phone-account-menu');
 
-  // A Premium theme a Free viewer taps opens the upgrade sheet, not the theme.
-  // With themes hidden there is no chip to tap and so no sheet.
-  if (!CUSTOM_LOOKS_ENABLED) {
-    await expect(page.getByRole('dialog')).toHaveCount(0);
-    return;
-  }
-  await menu.locator('.account-menu-swatch').nth(1).click();
-  await expect(drawer).not.toHaveClass(/open/);
-  await expect(page.getByRole('dialog')).toBeVisible();
+  // Themes were cut on 2 Dec 2026, so the themes upgrade sheet is gone (its
+  // copy left packages/core/copy/plansPage.js). The swatches themselves are
+  // removed with the rest of the themes UI, so nothing is tapped here.
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
 test('small phone: the account menu fits the drawer and Sign out can be reached', async ({ page }) => {

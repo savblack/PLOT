@@ -45,8 +45,9 @@ test('My Lists has no Top 5 tab', () => {
 
 test('the upgrade sheet cannot open for a hidden feature, and still opens for the rest', () => {
   for (const reason of ['themes', 'pins', 'artwork', 'alerts', 'seasonAlerts']) {
-    // Each is a real reason with its own sheet, so the guard is what stops it.
-    assert.ok(upgradeSheetContent(reason), reason);
+    // Stopped twice: the sheet copy for these was removed with the cuts, and
+    // the guard refuses the reason even if copy is ever added back.
+    assert.equal(upgradeSheetContent(reason), null, reason);
     assert.equal(features.upgradeReasonAllowed(reason), null, reason);
   }
   for (const reason of ['lists', 'smartLists', 'stats']) {

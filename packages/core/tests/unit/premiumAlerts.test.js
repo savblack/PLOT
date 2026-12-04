@@ -61,54 +61,29 @@ test('an RLS refusal on an opt-in insert means Premium is required', () => {
   assert.equal(alertWriteError({}), 'alert_failed');
 });
 
-test('the alerts upgrade sheet leads with alerts and has no Free cap meter', () => {
-  const content = upgradeSheetContent('alerts');
-  assert.equal(content.meter, 0);
-  assert.equal(content.context, 'Following people is part of Premium');
-  assert.equal(content.title, 'Follow the people you love watching.');
-  assert.equal(content.body, 'Hear when they have something new.');
-  assert.doesNotMatch(content.body + content.title, /season/i);
-  assert.deepEqual(content.also.map(r => r.label), ['Decide', 'Deeper viewing stats']);
-});
-
-test('the whole-season alert sheet is about seasons, not following people', () => {
-  const content = upgradeSheetContent('seasonAlerts');
-  assert.equal(content.meter, 0);
-  assert.equal(content.context, 'Whole-season alerts are part of Premium');
-  assert.match(content.title + content.body, /season/i);
-  assert.doesNotMatch(content.context + content.title + content.body, /follow|—/i);
-  assert.deepEqual(content.also.map(r => r.label), ['Decide', 'Deeper viewing stats']);
-});
-
-test('people and season-ready alerts are live Premium features; episode alerts are live on Free', () => {
+test('people and whole-season alerts were cut on 2 Dec 2026: no sheet, no plans row, no FAQ promise', () => {
+  assert.equal(upgradeSheetContent('alerts'), null);
+  assert.equal(upgradeSheetContent('seasonAlerts'), null);
   for (const id of ['peopleAlerts', 'seasonReady']) {
-    assert.equal(PLANS_PAGE.premiumFeatures.find(f => f.id === id).live, true, id);
+    assert.equal(PLANS_PAGE.premiumFeatures.some(f => f.id === id), false, id);
   }
+  const rows = PLANS_PAGE.comparison.groups.flatMap(g => g.rows);
+  assert.equal(rows.some(r => /actor|director|season/i.test(r.label)), false);
   assert.equal(PLANS_PAGE.freeFeatures.find(f => f.id === 'episodeAlerts').planned, undefined);
   assert.equal(PLANS_PAGE.freeFeatures.find(f => f.id === 'releaseAlerts'), undefined);
   const faq = PLANS_PAGE.faqs.find(item => item.q === 'Are these alerts available now?').a;
-  // The alerts answer covers what is live; Free's plans are in 'What happens to Free?'.
-  assert.doesNotMatch(faq, /planned for Free and are not available yet/);
-  assert.match(faq, /whole-season-ready alerts are available with Plot Premium/);
-  assert.doesNotMatch(faq, /People alerts.*still planned/);
-  // Deeper stats are not "planned".
-  assert.doesNotMatch(faq, /Deeper stats[^.]*planned/);
+  assert.doesNotMatch(faq, /actor|director|season|theme/i);
+  assert.match(faq, /New episode notifications are free and arrive in the app/);
   assert.doesNotMatch(PLANS_PAGE.freeFeatures.find(f => f.id === 'statistics').description, /planned/);
 });
 
-test('streaming alerts on the watchlist are a live Free feature; push is not listed until it is built; email is Premium and not built yet', () => {
+test('streaming alerts on the watchlist are a live Free feature; push and email are not listed until they are built', () => {
   const rows = PLANS_PAGE.comparison.groups.flatMap(g => g.rows);
   const inApp = rows.find(r => r.label === 'Streaming alerts for your watchlist');
   assert.deepEqual([inApp.free, inApp.premium, inApp.tag], [true, true, 'In the app']);
-  // Push is not built: a tick with no qualifier would read as available.
-  assert.equal(rows.some(r => /push/i.test(r.label)), false);
-  const email = rows.find(r => r.label === 'Email alerts');
-  assert.deepEqual([email.free, email.premium, email.tag], [false, true, undefined]);
-  assert.equal(rows.some(r => r.label === 'Push and email alerts'), false);
-  // Email is not built: never listed as live. Push is no longer a Premium feature.
-  const feature = PLANS_PAGE.premiumFeatures.find(f => f.id === 'emailAlerts');
-  assert.ok(feature);
-  assert.notEqual(feature.live, true);
+  // Neither is built: a tick with no qualifier would read as available.
+  assert.equal(rows.some(r => /push|email/i.test(r.label)), false);
+  assert.equal(PLANS_PAGE.premiumFeatures.some(f => f.id === 'emailAlerts'), false);
   assert.equal(PLANS_PAGE.premiumFeatures.some(f => f.id === 'pushAlerts'), false);
   assert.equal(PLANS_PAGE.upgradeSheet.reasons.pushAlerts, undefined);
   // Live, so it is on Free's feature list (mobile Settings prints every label) and says "in the app".

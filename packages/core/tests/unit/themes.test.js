@@ -226,16 +226,10 @@ test('the default family is exactly the base tokens', () => {
   assert.deepEqual(themeColors('default', 'dark'), { ...colors.light, ...colors.dark });
 });
 
-test('the plans copy sells themes as live and promises nothing that is not built', () => {
-  const themes = PLANS_PAGE.premiumFeatures.find(row => row.id === 'themes');
-  assert.equal(themes.live, true);
-  // Widgets and app icons are not built, so nothing lists them or says they are coming.
-  assert.equal(PLANS_PAGE.premiumFeatures.some(row => row.id === 'customize'), false);
-  const rows = PLANS_PAGE.comparison.groups.flatMap(group => group.rows);
-  assert.equal(rows.some(row => /widget|app icon/i.test(row.label)), false);
-  const card = PLANS_PAGE.premiumCard.find(row => row.icon === 'customise');
-  assert.equal(card.label, 'Customize your Plot');
+test('the plans copy no longer sells themes, widgets or app icons (cut 2 Dec 2026)', () => {
+  assert.equal(PLANS_PAGE.premiumFeatures.some(row => row.id === 'themes' || row.id === 'customize'), false);
+  assert.equal(PLANS_PAGE.premiumCard.some(row => row.icon === 'customise'), false);
   const everything = JSON.stringify(PLANS_PAGE);
-  assert.doesNotMatch(everything, /widget|app icons/i);
+  assert.doesNotMatch(everything, /every theme|themes\b|widget|app icons/i);
   assert.doesNotMatch(everything, /to come|are coming|still planned|are planned|is planned/i);
 });

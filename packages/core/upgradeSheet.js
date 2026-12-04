@@ -5,11 +5,14 @@
  * sheet lists and the web sheet no longer does.
  */
 import { PLANS_PAGE } from './copy/plansPage.js';
-import { SETTINGS_VIEW } from './copy/settingsView.js';
 import { FREE_CUSTOM_LIST_CAP } from './premium.js';
-import { isPremiumFamily } from './themes.js';
 
 /**
+ * 'themes', 'pins', 'alerts', 'seasonAlerts', 'artwork' and 'autoImport' were
+ * cut on 2 Dec 2026. They stay in this type only so the callers that still
+ * pass them keep compiling until they are removed. They have no copy, so
+ * upgradeSheetContent returns null for them and no sheet opens.
+ *
  * @typedef {'lists' | 'themes' | 'pins' | 'smartLists' | 'alerts' | 'seasonAlerts' | 'alertEmail'
  *   | 'artwork' | 'stats' | 'calendarFeed' | 'autoImport' | 'justDecide'
  *   | 'trialAfterOnboarding' | 'trialAfterTraktImport' | 'trialAfterValue'} UpgradeReason
@@ -24,18 +27,18 @@ import { isPremiumFamily } from './themes.js';
  * @property {Array<{icon: string, label: string, note?: string}>} also
  * @property {string | null} kept  for 'smartLists' after a Free viewer pressed
  *   Create: "Your rules are kept. Upgrade and the list is ready." (B5)
- * @property {{ family: string, line: string } | null} preview  for 'themes': the
- *   Premium family the viewer tapped, drawn light and dark with its line
- *   ("That’s Sage, in light and dark."). Only a picture: never applied.
+ * @property {{ family: string, line: string } | null} preview  always null since
+ *   the themes sheet was cut. Kept so the web and mobile sheets, which still
+ *   read it, need no change.
  */
 
 /**
  * @param {UpgradeReason} reason
- * @param {{ family?: string, kept?: boolean }} [options]  family: for 'themes', the Premium family tapped;
+ * @param {{ family?: string, kept?: boolean }} [options]  family: unused since the themes sheet was cut;
  *   kept: the viewer's smart list rules were kept for after upgrading
- * @returns {UpgradeSheetContent | null} null for an unknown reason
+ * @returns {UpgradeSheetContent | null} null for an unknown reason, or one whose feature was cut
  */
-export function upgradeSheetContent(reason, { family, kept = false } = {}) {
+export function upgradeSheetContent(reason, { kept = false } = {}) {
   const copy = PLANS_PAGE.upgradeSheet.reasons[reason];
   if (!copy) return null;
   const cap = reason === 'lists' ? FREE_CUSTOM_LIST_CAP : 0;
@@ -48,22 +51,16 @@ export function upgradeSheetContent(reason, { family, kept = false } = {}) {
     also: copy.also
       .map(icon => PLANS_PAGE.premiumCard.find(row => row.icon === icon))
       .filter(Boolean),
-    preview: reason === 'themes' && isPremiumFamily(family)
-      ? { family, line: SETTINGS_VIEW.appearance.previewing(SETTINGS_VIEW.appearance.families[family]) }
-      : null,
+    preview: null,
   };
 }
 
+// Only reasons that still have sheet copy. A cut reason opens no sheet, so it
+// must not report a gate that nobody saw.
 const UNTRACKED_GATE_FEATURES = {
-  themes: 'themes',
-  pins: 'pins',
-  alerts: 'people_alerts',
-  seasonAlerts: 'season_alerts',
   alertEmail: 'alert_email',
-  artwork: 'custom_artwork',
   stats: 'history_drilldown',
   calendarFeed: 'calendar_feed',
-  autoImport: 'auto_import',
   // The sheet replaced Just Decide's own unlock card, which fired this slug.
   justDecide: 'tonight_picker',
 };
@@ -127,8 +124,6 @@ const ALL_GATE_FEATURES = {
   ...UNTRACKED_GATE_FEATURES,
   lists: 'custom_lists',
   smartLists: 'smart_lists',
-  collaborativeLists: 'collaborative_lists',
-  watchTogether: 'watch_together',
 };
 
 /**

@@ -42,10 +42,10 @@ export const SETTINGS_VIEW = {
   billing: {
     freePlan: 'Your plan: Free',
     active: 'Active',
-    intro: 'A movie that fits your evening. A new episode you won’t miss. Something you both want to watch.',
+    intro: 'A movie that fits your evening. A new episode you won’t miss.',
     // Keep this list aligned with PLANS_PAGE.planSummary — SettingsBilling also
     // reads the plans catalog for price copy so the two surfaces cannot drift.
-    features: ['Pick a movie or show by time and service', 'Deeper viewing stats', 'Every theme, in light and dark'],
+    features: ['Pick a movie or show by time and service', 'Unlimited and smart lists', 'Deeper viewing stats', 'Live calendar subscription'],
     cycle: 'Choose your billing cycle',
     monthly: 'Monthly',
     yearly: 'Yearly',

@@ -310,8 +310,10 @@ export const AccountMenuFreeLocked = {
       return;
     }
     await userEvent.click(within(menu).getByRole('menuitemradio', { name: SETTINGS_VIEW.appearance.lockedTheme('Sage') }));
-    await expect(await body.findByRole('dialog')).toHaveTextContent(SETTINGS_VIEW.appearance.previewing('Sage'));
-    await expect(canvas.queryByRole('menu')).toBeNull();
+    // Themes were cut on 2 Dec 2026: the themes upgrade sheet has no copy, so
+    // no sheet opens. The tap still must not apply the theme.
+    await waitFor(() => expect(canvas.queryByRole('menu')).toBeNull());
+    await expect(body.queryByRole('dialog')).toBeNull();
     await expect(document.documentElement.dataset.palette).toBeUndefined();
   },
 };

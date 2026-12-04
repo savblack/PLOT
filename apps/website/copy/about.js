@@ -47,10 +47,6 @@ export const ABOUT_PAGE = {
           title: "What's On, daily",
           detail: "What's new and trending on every service, on one page. <a href=\"/whats-on\" data-cta=\"about-features\">Browse What's On</a>",
         },
-        {
-          title: "Follow friends",
-          detail: "Follow friends, read what they thought in their own words, and share your profile.",
-        },
       ],
       premiumNote: "Free to start. Moving from Letterboxd, Trakt, Netflix or TMDB? Bring your history with you, and confirm every entry before it's saved. Premium is $3 a month, or $2 a month paid yearly, with the first 7 days free, and adds Decide, a live calendar subscription and unlimited lists. <a href=\"/pricing\" data-cta=\"about-premium\">See what Premium adds</a>",
     },
@@ -68,7 +64,7 @@ export const ABOUT_PAGE = {
       facts: [
         {
           term: "What it is",
-          detail: "Your whole watching life in one place. Reviews and notes for how it felt, a watchlist with a memory, a calendar for what's coming, a guide to what's on, and a way to share it with the people you watch with.",
+          detail: "Your whole watching life in one place. Reviews and notes for how it felt, a watchlist with a memory, a calendar for what's coming, and a guide to what's on.",
         },
         {
           term: "Who it's for",
@@ -100,7 +96,7 @@ export const ABOUT_PAGE = {
       faq: [
         {
           q: "Is Plot free?",
-          a: "Yes. Tracking, your watchlist, the release calendar, What's On, up to 5 lists and following friends are free. Premium adds unlimited lists, a live calendar subscription and Decide for $3 a month, or $2 a month paid yearly, with a 7-day free trial.",
+          a: "Yes. Tracking, your watchlist, the release calendar, What's On and up to 5 lists are free. Premium adds unlimited lists, a live calendar subscription and Decide for $3 a month, or $2 a month paid yearly, with a 7-day free trial.",
         },
         {
           q: "How is Plot different from Letterboxd, Trakt or IMDb?",
@@ -116,7 +112,7 @@ export const ABOUT_PAGE = {
         },
         {
           q: "Who owns my data?",
-          a: "You do. New profiles start private, so only followers you approve see your activity, and private notes are only ever visible to you. Plot doesn't sell your data and runs no ads. You can export everything, and the full detail is in the <a href=\"/privacy\" data-cta=\"about-faq\">privacy policy</a>.",
+          a: "You do. Private notes are only ever visible to you. Plot doesn't sell your data and runs no ads. You can export everything, and the full detail is in the <a href=\"/privacy\" data-cta=\"about-faq\">privacy policy</a>.",
         },
       ],
     },

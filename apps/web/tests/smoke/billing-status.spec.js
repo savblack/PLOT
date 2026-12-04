@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { CUSTOM_LOOKS_ENABLED, SUPPORT_LINK_ENABLED } from '../../../../packages/core/features.js';
+import { SUPPORT_LINK_ENABLED } from '../../../../packages/core/features.js';
 
 const PAYING = ['Active subscription', 'Free trial', 'Ending subscription'];
 const MANAGEABLE = ['Expired subscription', ...PAYING];
@@ -35,9 +35,9 @@ test('a member sees a membership card, not the sales pitch', async ({ page }) =>
   // Each Premium feature is a link into the app.
   await expect(active.getByRole('link', { name: 'Open Decide' })).toHaveAttribute('href', '/tonight');
   await expect(active.getByRole('link', { name: 'Open Unlimited and smart lists' })).toHaveAttribute('href', '/my-lists');
-  // Themes are hidden while CUSTOM_LOOKS_ENABLED is off, so the card does not link to them.
-  if (CUSTOM_LOOKS_ENABLED) await expect(active.getByRole('link', { name: 'Open Customize your plot' })).toHaveAttribute('href', '/settings/themes');
-  else await expect(active.locator('a[href="/settings/themes"]')).toHaveCount(0);
+  await expect(active.getByRole('link', { name: 'Open Live calendar subscription' })).toHaveAttribute('href', '/settings?section=connections');
+  // Themes were cut on 2 Dec 2026, so the card never links to them.
+  await expect(active.locator('a[href="/settings/themes"]')).toHaveCount(0);
   // The Free pitch (price and trial terms) is gone for a member.
   await expect(active.getByText('US$3/month or US$24/year, taxes included')).toHaveCount(0);
 

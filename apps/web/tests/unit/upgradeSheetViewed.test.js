@@ -11,12 +11,16 @@ import {
 
 test('viewed feature returns a slug for every sheet-based gate reason', () => {
   // Every UNTRACKED reason (the ones that only fire from the sheet).
-  const untrackedReasons = [
-    'themes', 'pins', 'alerts', 'seasonAlerts', 'alertEmail',
-    'artwork', 'stats', 'calendarFeed', 'autoImport', 'justDecide',
-  ];
+  const untrackedReasons = ['alertEmail', 'stats', 'calendarFeed', 'justDecide'];
   for (const reason of untrackedReasons) {
     assert.ok(upgradeSheetViewedFeature(reason), `expected a slug for ${reason}`);
+  }
+});
+
+test('reasons for cut features report nothing, because no sheet opens for them', () => {
+  for (const reason of ['themes', 'pins', 'alerts', 'seasonAlerts', 'artwork', 'autoImport', 'collaborativeLists', 'watchTogether']) {
+    assert.equal(upgradeSheetViewedFeature(reason), null, reason);
+    assert.equal(upgradeSheetGateFeature(reason), null, reason);
   }
 });
 
@@ -25,8 +29,6 @@ test('viewed feature returns a slug for direct-fire gate reasons too', () => {
   // event still fires when the sheet opens.
   assert.equal(upgradeSheetViewedFeature('lists'), 'custom_lists');
   assert.equal(upgradeSheetViewedFeature('smartLists'), 'smart_lists');
-  assert.equal(upgradeSheetViewedFeature('collaborativeLists'), 'collaborative_lists');
-  assert.equal(upgradeSheetViewedFeature('watchTogether'), 'watch_together');
 });
 
 test('viewed feature returns null for unknown reasons', () => {
@@ -35,10 +37,7 @@ test('viewed feature returns null for unknown reasons', () => {
 
 test('every gate-hit feature is also a gate-viewed feature', () => {
   // If a reason has a gate-hit slug, it must also have a gate-viewed slug.
-  const reasons = [
-    'themes', 'pins', 'alerts', 'seasonAlerts', 'alertEmail',
-    'artwork', 'stats', 'calendarFeed', 'autoImport', 'justDecide',
-  ];
+  const reasons = ['alertEmail', 'stats', 'calendarFeed', 'justDecide'];
   for (const reason of reasons) {
     const hitSlug = upgradeSheetGateFeature(reason);
     const viewedSlug = upgradeSheetViewedFeature(reason);
@@ -54,9 +53,9 @@ test('reportUpgradeSheetGateViewed calls listeners with feature and surface', ()
   const unsub = onUpgradeSheetGateViewed((feature, surface) => {
     calls.push({ feature, surface });
   });
-  reportUpgradeSheetGateViewed('themes');
+  reportUpgradeSheetGateViewed('calendarFeed');
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].feature, 'themes');
+  assert.equal(calls[0].feature, 'calendar_feed');
   assert.equal(calls[0].surface, 'upgrade_sheet');
   unsub();
 });
@@ -74,9 +73,9 @@ test('reportUpgradeSheetGateViewed swallows listener errors', () => {
   const unsub1 = onUpgradeSheetGateViewed(() => { throw new Error('boom'); });
   const unsub2 = onUpgradeSheetGateViewed((feature) => { calls.push(feature); });
   // Should not throw, and the second listener should still be called.
-  reportUpgradeSheetGateViewed('pins');
+  reportUpgradeSheetGateViewed('stats');
   assert.equal(calls.length, 1);
-  assert.equal(calls[0], 'pins');
+  assert.equal(calls[0], 'history_drilldown');
   unsub1();
   unsub2();
 });
@@ -85,7 +84,7 @@ test('unsubscribing removes the listener', () => {
   const calls = [];
   const unsub = onUpgradeSheetGateViewed(() => { calls.push(true); });
   unsub();
-  reportUpgradeSheetGateViewed('themes');
+  reportUpgradeSheetGateViewed('calendarFeed');
   assert.equal(calls.length, 0);
 });
 
