@@ -8,7 +8,7 @@ import CustomizeArtwork from './ArtworkSheet.jsx';
 import ParentalGuide from './ParentalGuide.jsx';
 import PrivateNote from './PrivateNote.jsx';
 import { customListCreationError, isCustomListLimitError } from '@plot/core/customListCreation.js';
-import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useApp } from '../hooks/useApp.js';
 import { countdownChip, formatDate } from '../utils/countdown.js';
 import { backdropUrl, logoUrl, posterUrl } from '../utils/images.js';
@@ -56,7 +56,8 @@ import {
 } from '@plot/core/watchingProgress.js';
 import { fallbackEpisodeRuntime, showTimeLeft, timeLeftCaption } from '@plot/core/timeLeft.js';
 import { formatOfferPrice, offersFromTmdb, networksFromDetails, regionDisplayName } from '@plot/core/availability.js';
-import { signupLinksFor, signupLinkClickProps } from '@plot/core/signupLinks.js';
+import { signupLinkFor, signupLinkClickProps } from '@plot/core/signupLinks.js';
+import ConfirmModal from './ConfirmModal.jsx';
 import { fetchCriticScore, reportAwardsShown, pickAudienceQuote, getConsensusLine, audienceScoreFromDetails } from '@plot/core/reviews.js';
 import LoadingSpinner from './LoadingSpinner.jsx';
 import ResponsiveDialog from './ResponsiveDialog.jsx';
@@ -793,7 +794,9 @@ function StopSmallIcon() {
 
 /* ── Where-to-watch provider chip ── */
 // Clickable only for a verified provider offer or the region-specific title page.
-function ProviderChip({ provider, tmdbId, mediaType, region, justwatchLink }) {
+// A subscription service the viewer has not picked, with an affiliate program
+// (core/signupLinks.js), opens the sign-up pop-up instead.
+function ProviderChip({ provider, tmdbId, mediaType, region, justwatchLink, signupLink, onSignup }) {
   const link = buildWatchLink({
     providerUrl: provider.providerUrl,
     justwatchLink,
@@ -809,6 +812,13 @@ function ProviderChip({ provider, tmdbId, mediaType, region, justwatchLink }) {
       <span className="provider-chip-offer">{price || provider.offerType}</span>
     </>
   );
+  if (signupLink) {
+    return (
+      <button type="button" className={`${className} provider-chip--link`} onClick={() => onSignup(signupLink)}>
+        {inner}
+      </button>
+    );
+  }
   if (!link) return <div className={className}>{inner}</div>;
   return (
     <a
@@ -830,29 +840,6 @@ function ProviderChip({ provider, tmdbId, mediaType, region, justwatchLink }) {
     >
       {inner}
     </a>
-  );
-}
-
-/* ── Affiliate sign-up links under the subscription offers ──
-   Only for services the viewer has not picked (core/signupLinks.js), with the
-   commission note beside them. */
-function SignupLinks({ links, tmdbId, mediaType, region }) {
-  if (links.length === 0) return null;
-  return (
-    <p className="providers-signup">
-      {links.map(link => (
-        <a
-          key={link.service}
-          href={link.url}
-          target="_blank"
-          rel="noopener nofollow sponsored"
-          onClick={() => track(EVENTS.SIGNUP_LINK_CLICKED, signupLinkClickProps({ link, tmdbId, mediaType, region }))}
-        >
-          {MEDIA_PANEL.signUpFor(link.service)}
-        </a>
-      ))}
-      <span className="providers-signup-note">{MEDIA_PANEL.signUpCommission}</span>
-    </p>
   );
 }
 
@@ -1492,11 +1479,13 @@ export default function MediaPanel({ itemId, itemType, initialListOpen = false, 
     ? getConsensusLine(criticScore.criticScore, audienceScore, { audienceVoteCount: details?.vote_count, seed: details?.id })
     : null;
   const hasWatchOffers = whereToWatch.streaming.length > 0 || whereToWatch.rentBuy.length > 0 || whereToWatch.inCinemas;
-  const signupLinks = useMemo(() => signupLinksFor({
-    offers: whereToWatch.streaming,
+  // The "Sign up for <service>" pop-up a subscription chip opens.
+  const [signupPrompt, setSignupPrompt] = useState(null);
+  const signupFor = (offer) => signupLinkFor({
+    offer,
     streamingProviders: profile?.streaming_providers,
     region: whereToWatch.region,
-  }), [whereToWatch.streaming, whereToWatch.region, profile?.streaming_providers]);
+  });
   const watchNetworks = isMovie ? [] : networksFromDetails(details);
 
   // ── What this is, in one line under the title ──
@@ -1967,16 +1956,12 @@ export default function MediaPanel({ itemId, itemType, initialListOpen = false, 
                             tmdbId={itemId}
                             region={whereToWatch.region}
                             justwatchLink={whereToWatch.justwatchLink}
+                            signupLink={signupFor(p)}
+                            onSignup={setSignupPrompt}
                           />
                         ))}
                       </div>
                     )}
-                    <SignupLinks
-                      links={signupLinks}
-                      tmdbId={itemId}
-                      mediaType={itemType}
-                      region={whereToWatch.region}
-                    />
                     {whereToWatch.rentBuy.length > 0 && (
                       <>
                         {whereToWatch.streaming.length > 0 && (
@@ -2035,20 +2020,21 @@ export default function MediaPanel({ itemId, itemType, initialListOpen = false, 
                         )}
                       </>
                     )}
-                    {hasWatchOffers && (
-                      <p className="providers-attribution">
-                        Streaming availability by JustWatch.
-                        {[...whereToWatch.streaming, ...whereToWatch.rentBuy].some(p =>
-                          buildWatchLink({
-                            providerUrl: p.providerUrl,
-                            justwatchLink: whereToWatch.justwatchLink,
-                          })?.kind === 'provider'
-                        ) && ' Links open the verified title offer.'}
-                      </p>
-                    )}
                   </div>
                 )}
               </section>
+            )}
+            {signupPrompt && (
+              <ConfirmModal
+                title={MEDIA_PANEL.signUpTitle(signupPrompt.service)}
+                message={MEDIA_PANEL.signUpMessage(details?.title || details?.name || '', signupPrompt.service)}
+                confirmLabel={MEDIA_PANEL.signUpConfirm}
+                onConfirm={() => {
+                  track(EVENTS.SIGNUP_LINK_CLICKED, signupLinkClickProps({ link: signupPrompt, tmdbId: itemId, mediaType: itemType, region: whereToWatch.region }));
+                  window.open(signupPrompt.url, '_blank', 'noopener');
+                }}
+                onClose={() => setSignupPrompt(null)}
+              />
             )}
 
             {/* Premium: a heads-up once every episode of a finished season is

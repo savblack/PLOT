@@ -1,6 +1,7 @@
 /**
- * Affiliate sign-up links for streaming services, shown under a title's
- * subscription offers in Where to watch.
+ * Affiliate sign-up links for streaming services. Tapping a subscription
+ * offer's chip in Where to watch opens a "Sign up for <service>" pop-up in
+ * place of the JustWatch page, when this module has a link for it.
  *
  * A sign-up link goes to the service's own sign-up page, never to a title, so
  * it cannot open the wrong film. It is offered only for a service the title is
@@ -53,40 +54,33 @@ const httpsUrl = (value) => {
 };
 
 /**
- * The sign-up links to show for one title, in the order its subscription
- * offers are listed.
+ * The sign-up link for one offer chip, or null when the chip should keep its
+ * usual JustWatch link.
  *
  * @param {{
- *   offers: Array<{providerId?: number|string, provider_id?: number|string, offerType?: string}>|null|undefined,
+ *   offer: {providerId?: number|string, provider_id?: number|string, offerType?: string}|null|undefined,
  *   streamingProviders: Array<{id?: number|string}>|null|undefined,
  *   region: string|null|undefined,
  *   catalog?: Record<string, ReadonlyArray<SignupService>>,
- * }} args `offers` are display offers (offersFromTmdb on web; iPhone's
+ * }} args `offer` is a display offer (offersFromTmdb on web; iPhone's
  *   snake_case copy works too). `streamingProviders` is the viewer's
  *   `profile.streaming_providers`.
- * @returns {SignupLink[]}
+ * @returns {SignupLink|null}
  */
-export function signupLinksFor({ offers, streamingProviders, region, catalog = SIGNUP_SERVICES }) {
+export function signupLinkFor({ offer, streamingProviders, region, catalog = SIGNUP_SERVICES }) {
+  if (offer?.offerType !== 'Subscription') return null;
   const services = (region && catalog[region]) || [];
+  if (services.length === 0) return null;
   const mine = new Set((streamingProviders || [])
     .map((p) => Number(p?.id))
     .filter((id) => Number.isFinite(id) && id > 0));
-  if (services.length === 0 || mine.size === 0) return [];
+  if (mine.size === 0) return null;
 
-  const links = [];
-  const seen = new Set();
-  for (const offer of offers || []) {
-    if (offer?.offerType !== 'Subscription') continue;
-    const providerId = Number(offer.providerId ?? offer.provider_id);
-    const entry = services.find((s) => s.providerIds.includes(providerId));
-    if (!entry || seen.has(entry.service)) continue;
-    if (entry.providerIds.some((id) => mine.has(id))) continue;
-    const url = httpsUrl(entry.url);
-    if (!url) continue;
-    seen.add(entry.service);
-    links.push({ service: entry.service, providerId, url });
-  }
-  return links;
+  const providerId = Number(offer.providerId ?? offer.provider_id);
+  const entry = services.find((s) => s.providerIds.includes(providerId));
+  if (!entry || entry.providerIds.some((id) => mine.has(id))) return null;
+  const url = httpsUrl(entry.url);
+  return url ? { service: entry.service, providerId, url } : null;
 }
 
 /**

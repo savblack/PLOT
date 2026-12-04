@@ -91,11 +91,12 @@ export const MEDIA_PANEL = {
   offersIn: (region) => `Offers in ${region}`,
   changeRegion: 'Change region',
   moreProviders: (count) => `+${count}`,
-  // Affiliate sign-up links under the subscription offers, for a service the
-  // viewer has not picked (core/signupLinks.js). The note is the disclosure the
-  // FTC expects beside the link itself, not only in the Terms.
-  signUpFor: (service) => `Sign up for ${service}`,
-  signUpCommission: 'Plot may earn a commission if you sign up.',
+  // The pop-up a subscription chip opens for a service the viewer has not
+  // picked (core/signupLinks.js). The commission line is the disclosure the FTC
+  // expects beside the link itself, not only in the Terms.
+  signUpTitle: (service) => `Sign up for ${service}`,
+  signUpMessage: (title, service) => `${title ? `${title} is` : 'This is'} streaming on ${service}, which isn't one of your services. Plot may earn a commission if you sign up.`,
+  signUpConfirm: 'Sign up',
   // The two scores read as a pair, with the audience review beside them.
   critics: 'Critics',
   audience: 'Audience',

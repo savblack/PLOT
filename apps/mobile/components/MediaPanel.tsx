@@ -75,7 +75,7 @@ import { CastFollowCard, CrewFollowRow } from './people/FollowControls';
 import { useFollowPerson } from './people/useFollowPerson';
 import { PREMIUM_SETTINGS_PATH } from '../lib/premium';
 import { offersFromTmdb, networksFromDetails, regionDisplayName } from '@plot/core/availability.js';
-import { signupLinksFor, signupLinkClickProps, type SignupLink } from '@plot/core/signupLinks.js';
+import { signupLinkFor, signupLinkClickProps } from '@plot/core/signupLinks.js';
 import { fetchCriticScore, reportAwardsShown, pickAudienceQuote, getConsensusLine, audienceScoreFromDetails } from '@plot/core/reviews.js';
 import { canCreateCustomList } from '@plot/core/premium.js';
 import { TOP_LIST_SIZE } from '@plot/core/listCollections.js';
@@ -894,7 +894,7 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
   const { open: openTitle } = useMediaPanel();
   const router = useRouter();
   const followPerson = useFollowPerson();
-  const { notify, dialog } = useDialog();
+  const { notify, confirm, dialog } = useDialog();
   const fw = favoriteWords(profile?.region);
 
   const [showListSheet, setShowListSheet] = useState(false);
@@ -1248,13 +1248,18 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
   };
   const audienceScore = audienceScoreFromDetails(details);
   const hasWatchOffers = whereToWatch.streaming.length > 0 || whereToWatch.rentBuy.length > 0 || whereToWatch.inCinemas;
-  // Affiliate sign-up links for services the viewer has not picked (mirrors web).
-  const signupLinks = useMemo(() => signupLinksFor({
-    offers: whereToWatch.streaming,
-    streamingProviders: profile?.streaming_providers,
-    region: whereToWatch.region,
-  }), [whereToWatch.streaming, whereToWatch.region, profile?.streaming_providers]);
-  const openSignupLink = (link: SignupLink) => {
+  // A subscription service the viewer has not picked, with an affiliate
+  // program (core/signupLinks.js), opens a "Sign up for <service>" pop-up in
+  // place of the JustWatch page (mirrors web).
+  const openStreamingChip = async (p: { provider_id?: number; provider_name?: string; offerType?: string; providerUrl?: string | null }) => {
+    const link = signupLinkFor({ offer: p, streamingProviders: profile?.streaming_providers, region: whereToWatch.region });
+    if (!link) { openWatchLink(p); return; }
+    const ok = await confirm({
+      title: MEDIA_PANEL.signUpTitle(link.service),
+      message: MEDIA_PANEL.signUpMessage(title, link.service),
+      confirmLabel: MEDIA_PANEL.signUpConfirm,
+    });
+    if (!ok) return;
     track(EVENTS.SIGNUP_LINK_CLICKED, signupLinkClickProps({ link, tmdbId: itemId, mediaType: itemType, region: whereToWatch.region }));
     Linking.openURL(link.url).catch((e) => {
       console.warn('[MediaPanel] failed to open sign-up link', e);
@@ -1583,22 +1588,12 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
                         {whereToWatch.streaming.length > 0 && (
                           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm, paddingBottom: spacing.md }}>
                             {whereToWatch.streaming.map(p => (
-                              <TouchableOpacity key={`${p.provider_id}-${p.offerType}`} style={styles.providerChip} activeOpacity={0.7} onPress={() => openWatchLink(p)}>
+                              <TouchableOpacity key={`${p.provider_id}-${p.offerType}`} style={styles.providerChip} activeOpacity={0.7} onPress={() => openStreamingChip(p)}>
                                 {p.logo_path && <Image source={{ uri: p.logo_path.startsWith('http') ? p.logo_path : (logoUrl(p.logo_path, 'w45') ?? '') }} style={styles.providerLogo} resizeMode="contain" />}
                                 <Text style={styles.providerName} numberOfLines={1}>{p.provider_name}</Text>
                               </TouchableOpacity>
                             ))}
                           </ScrollView>
-                        )}
-                        {signupLinks.length > 0 && (
-                          <View style={styles.signupRow}>
-                            {signupLinks.map(link => (
-                              <TouchableOpacity key={link.service} onPress={() => openSignupLink(link)} accessibilityRole="link" hitSlop={8}>
-                                <Text style={styles.signupLink} numberOfLines={1}>{MEDIA_PANEL.signUpFor(link.service)}</Text>
-                              </TouchableOpacity>
-                            ))}
-                            <Text style={styles.signupNote}>{MEDIA_PANEL.signUpCommission}</Text>
-                          </View>
                         )}
                         {whereToWatch.rentBuy.length > 0 && (
                           <>
@@ -1643,14 +1638,6 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
                               />
                             )}
                           </>
-                        )}
-                        {hasWatchOffers && (
-                          <Text style={styles.providersAttribution}>
-                            Streaming availability by JustWatch.
-                            {[...whereToWatch.streaming, ...whereToWatch.rentBuy].some(p =>
-                              buildWatchLink({ providerUrl: p.providerUrl, justwatchLink: whereToWatch.justwatchLink })?.kind === 'provider'
-                            ) ? ' Links open the verified title offer.' : ''}
-                          </Text>
                         )}
                       </View>
                     )}
@@ -1994,10 +1981,6 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   providerLogo: { width: 24, height: 24, borderRadius: 6 },
   providerName: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.xs, color: colors.textPrimary, maxWidth: 90 },
   providersEmpty: { fontFamily: fontFamily.sans, fontSize: fontSize.xs, color: colors.textMuted, marginBottom: spacing.md, lineHeight: 18 },
-  providersAttribution: { fontFamily: fontFamily.sans, fontSize: 11, color: colors.textMuted, marginBottom: spacing.md, lineHeight: 15 },
-  signupRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: spacing.md, rowGap: 4, marginBottom: spacing.md },
-  signupLink: { fontFamily: fontFamily.sans, fontSize: fontSize.xs, color: colors.textSecondary, textDecorationLine: 'underline' },
-  signupNote: { fontFamily: fontFamily.sans, fontSize: 11, color: colors.textMuted },
   providerSublabel: { fontFamily: fontFamily.sansBold, fontSize: 10, letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textMuted, marginTop: spacing.xs, marginBottom: spacing.sm },
   // Trailer card — 16:9 backdrop with a play affordance; opens YouTube on tap.
   trailerCard: { height: (SCREEN_W - spacing.xl * 2) * 9 / 16, borderRadius: radii.md, overflow: 'hidden', backgroundColor: colors.surfaceSunken, alignItems: 'center', justifyContent: 'center', marginTop: spacing.md, marginBottom: spacing.sm },

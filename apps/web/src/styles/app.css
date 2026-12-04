@@ -3529,7 +3529,6 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
 }
 .panel-watch .providers-grid { margin-bottom: 0.5rem; }
 .panel-watch .provider-chip { background: var(--surface); }
-.panel-watch .providers-attribution,
 .panel-watch .providers-empty { margin-bottom: 0; }
 
 /* ═══════════════════════════════════════
@@ -3724,22 +3723,20 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
 .provider-chip--rentbuy {
   opacity: 0.8;
 }
-a.provider-chip--link {
+a.provider-chip--link,
+button.provider-chip--link {
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 600;
   color: var(--text-secondary);
   text-decoration: none;
   cursor: pointer;
   transition: border-color 0.15s ease, background 0.15s ease;
 }
-a.provider-chip--link:hover {
+a.provider-chip--link:hover,
+button.provider-chip--link:hover {
   border-color: color-mix(in srgb, var(--accent) 45%, transparent);
   background: var(--surface);
-}
-.providers-attribution {
-  margin: 0.35rem 0 0;
-  font-size: 0.68rem;
-  line-height: 1.4;
-  text-align: right;
-  color: var(--text-muted);
 }
 .providers-empty {
   margin: 0.35rem 0 0;
@@ -3751,29 +3748,6 @@ a.provider-chip--link:hover {
   color: var(--text-secondary);
   text-decoration: underline;
   text-underline-offset: 2px;
-}
-
-/* Affiliate sign-up links: quiet text links, never accent (they are not an
-   approved accent cue). Each link stays on one line; the row wraps. */
-.providers-signup {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.2rem 0.75rem;
-  margin: 0.4rem 0 0;
-  font-size: 0.78rem;
-  line-height: 1.4;
-}
-.providers-signup a {
-  color: var(--text-secondary);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  white-space: nowrap;
-}
-.providers-signup a:hover { color: var(--text-primary); }
-.providers-signup-note {
-  font-size: 0.68rem;
-  color: var(--text-muted);
 }
 
 .providers-sublabel {
