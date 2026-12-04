@@ -153,6 +153,9 @@ export const EVENTS = Object.freeze({
   TONIGHT_SEARCH_SAVED: 'tonight_search_saved',
   TONIGHT_SAVED_SEARCH_OPENED: 'tonight_saved_search_opened',
   WATCH_LINK_CLICKED: 'watch_link_clicked',
+  // An affiliate "Sign up for <service>" link in Where to watch was tapped
+  // (core/signupLinks.js). Properties: signupLinkClickProps.
+  SIGNUP_LINK_CLICKED: 'signup_link_clicked',
   TIP_JAR_CLICKED: 'tip_jar_clicked',
   // Plot's second paid-conversion type alongside premium_converted — a Ko-fi
   // tip (recognition-only, see kofi_supporters/is_supporter; grants no
