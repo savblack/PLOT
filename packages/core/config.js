@@ -20,7 +20,8 @@
  * @property {string} traktClientId
  * @property {boolean} [trackingJobsEnabled] Enable only after worker pilots and migrations.
  * @property {boolean} [importAnnotationsEnabled] Enable only after annotation storage and review are verified.
- * @property {boolean} [tvTimeImportEnabled] Internal preview only until saved-file validation is complete.
+ * @property {boolean} [tvTimeImportEnabled] Both apps and the import-worker turn this on unless their
+ *   own setting is 'false'. It also needs importEventsEnabled. Verified against sample files only.
  * @property {boolean} [importEventsEnabled] Enable only after the event import migrations are installed.
  * @property {boolean} [importActsForUser] Set only by the import-worker edge function, which is the
  *   service role and has no session: import saves then name the account explicitly (importRpc.js).
@@ -109,7 +110,7 @@
  * @property {(payload: { tmdb_id: number | null, media_type: string | null, won: boolean, has_critic_score: boolean }) => void} [onAwardsShown]
  *   Analytics seam — fired from reportAwardsShown when a title panel shows
  *   the awards row. Shapes only, never the awards text.
- * @property {(payload: { stage: 'selected' | 'started' | 'completed' | 'failed' | 'export_opened' | 'abandoned', source: string, count?: number, failed_count?: number, reason?: string, entry?: string }) => void} [onImport]
+ * @property {(payload: { stage: 'selected' | 'started' | 'completed' | 'failed' | 'export_opened' | 'abandoned', source: string, count?: number, failed_count?: number, reason?: string, entry?: string, error_kind?: string, error_code?: string, http_status?: number }) => void} [onImport]
  *   Analytics seam — a history import's lifecycle, via reportImport in
  *   importPipeline.js. `reason` is an IMPORT_FAILURE_REASONS slug, never the
  *   parser's message (it can quote file contents).

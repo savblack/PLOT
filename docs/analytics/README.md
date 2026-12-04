@@ -579,8 +579,8 @@ the import page's `?from=` param.
 |---|---|---|
 | `import_source_selected` | A source was tapped, before any file or account | `source`, `entry` |
 | `import_started` | The file parsed, or the account import began | `source`, `entry`, `count` (file rows) |
-| `import_completed` | The write finished and saved something. A Trakt account import uses the same event | `source`, `entry`, `count` when the result includes how many rows were written, `failed_count`, `duration_ms`, `write_ms` for file imports |
-| `import_failed` | The import stopped, or saved nothing | `source`, `entry`, `reason` (an `IMPORT_FAILURE_REASONS` slug), `failed_count`, `duration_ms` once it had started |
+| `import_completed` | The write finished and saved something. A Trakt account import uses the same event | `source`, `entry`, `count` when the result includes how many rows were written, `failed_count`, `duration_ms`, `write_ms` for file imports. When `failed_count` is above 0: `error_kind`, `error_code`, `http_status` (see below) |
+| `import_failed` | The import stopped, or saved nothing | `source`, `entry`, `reason` (an `IMPORT_FAILURE_REASONS` slug), `failed_count`, `duration_ms` once it had started. With `reason: write_failed`: `error_kind`, `error_code`, `http_status` |
 | `letterboxd_export_opened` | They opened Letterboxd's data export from the upload step | `source` (`letterboxd`), `entry` |
 | `letterboxd_import_abandoned` | They left the upload step without a file, or dismissed the reminder | `source` (`letterboxd`), `entry`, `reason` (`left` or `dismissed`) |
 | `onboarding_completed` | Setup saved | `region`, `seed_titles_added`, `services_added`, `import_source` (null unless they took the switching-apps step), `skipped` |
@@ -601,6 +601,19 @@ only while the card was expanded. Web starts expanded at 1024px and up. Mobile
 starts collapsed, and so does web below that width, so a phone never had the
 button. The `track()` call itself was already correct. Hide now sits in the
 header on both apps, collapsed or not. The event name is unchanged.
+
+Rows that went unsaved carry their reason from 2026-12-04: `error_kind`,
+`error_code` and `http_status`, the same props and buckets as `action_failed`
+(below), for the reason behind the most unsaved rows. Never the error's
+message. `client_state` here means nothing was sent (the importer for that
+kind of record is switched off, or a record failed its own checks). A 429 has
+no bucket of its own: it is `unknown` with `http_status: 429`. The props are
+absent when the server gave an answer rather than an error (the free list
+allowance). A batch that fails on something passing (no response, a timeout,
+a 5xx, 408 or 429) is tried up to three times before it is counted, so
+`failed_count` is what was still unsaved after those tries
+(`packages/core/importRetry.js`). These are import events, not
+`action_failed`: an import's unsaved rows are counted once, here.
 
 `duration_ms` runs from `import_started` to the end, so for a file import it
 includes the time spent reviewing the preview; `write_ms` is just the write,
@@ -937,6 +950,66 @@ their own. The four snippet surfaces build the same URL via
 `api_host.replace('.i.posthog.com', '-assets.i.posthog.com')`, which is a no-op
 for a non-PostHog host and therefore also lands on the proxy.
 
+## Screen views (mobile)
+
+The iPhone app sends PostHog's standard `$screen` event when a screen is
+shown. It is the counterpart of web's `$pageview`, so one insight can read
+both: `$pageview` broken down by `$pathname` for web, `$screen` broken down by
+`$screen_name` for the app. Added on 2026-12-04. It reaches people with the
+next App Store build; earlier builds send none, so `$screen` starts from zero.
+
+| Event | When | Properties |
+|---|---|---|
+| `$screen` | A screen was shown (see the rules below) | `$screen_name` (the route pattern), plus the `platform` super property |
+
+`$screen_name` is the route **pattern**, never the address the person was on:
+`/u/[username]`, `/person/[personId]`, `/smart-list/[id]`. It is built from the
+route file's own segments (`useSegments()`), and the filled-in path and query
+string are never read, so no username, list key, invite token, search text or
+id can reach it. Web is looser: `$pageview` carries the real `$pathname` and
+`$current_url` (`/u/<username>` included) with only credential parameters
+redacted (`apps/web/src/utils/redactUrl.js`).
+
+Names today: `/home`, `/calendar`, `/my-lists`, `/history`, `/search`,
+`/browse`, `/guide`, `/insights`, `/new-releases`, `/tonight`,
+`/notifications`, `/requests`, `/your-people`, `/profile`, `/profile-section`,
+`/settings`, `/themes`, `/app-icon`, `/home-layout`, `/my-lists-layout`,
+`/watchlist-visibility`, `/menu`, `/u/[username]`, `/person/[personId]`,
+`/smart-list/[id]`, `/auth`, `/auth/callback`, `/onboarding/seed`,
+`/onboarding/services` (and `/storybook`, a development-only route). A new
+route file gets a name without any code change. The names line up with web's
+paths for the main pages but are not identical: sign-in and sign-up are one
+screen (`/auth`, against web's `/login` and `/signup`), onboarding is one name
+per step, and Themes is `/themes` (web: `/settings/themes`).
+
+The rules, all in `apps/mobile/lib/screenName.js` (naming and de-duplication,
+unit tested) and `AuthGuard` in `apps/mobile/app/_layout.tsx` (the one caller):
+
+- **One event per change of screen name.** A re-render sends nothing. Moving
+  between two profiles, two people or two smart lists is the same name and
+  sends nothing. Leaving and coming back sends it again.
+- **Panels and sheets are not screens.** The title panel, the collection
+  panel, the drawer and the upgrade sheet are not routes. A title opening is
+  still `title_viewed`.
+- **Screens nobody saw are not counted**: the loader at launch, a screen the
+  sign-in or onboarding guard is about to replace, and the redirect-only routes
+  (`/list`, `/save`, unmatched links).
+- **Returning to the app** sends nothing after a short absence (that is
+  "Application Became Active"). After 30 minutes in the background, which is
+  when PostHog starts a new session, the current screen is sent once more so
+  the new session has a screen view.
+- Same gate as every other mobile event: nothing in a development build
+  unless `EXPO_PUBLIC_POSTHOG_FORCE=1`.
+
+`posthog.screen()` also registers `$screen_name` on the client, so every later
+mobile event carries the screen it happened on, `$exception` included, until
+sign-out resets it.
+
+`$screen` is not in the Tier 1 action, for the same reason `$pageview` is not:
+looking at a screen is not an action. It is not in `analyticsEvents.js`
+either, because that catalog holds Plot's own event names and `$screen`, like
+`$pageview`, is PostHog's.
+
 ## Reliability gate (7-day)
 
 A time-boxed check that every critical path has a measurable PostHog signal.
@@ -960,13 +1033,14 @@ All events carry `platform` (`web`, `ios`, `android`) automatically.
 The gate has six numbered criteria plus the premium-gate-viewed signal.
 
 **Core page paths** for crash and failure filtering (web `$current_url`
-patterns; mobile `$exception` does not yet carry a route):
+patterns; mobile `$exception` carries `$screen_name` instead, from builds that
+send screen views):
 `/home`, `/`, `/calendar`, `/my-lists`, `/history`, `/watchlist`, `/movie/*`,
 `/tv/*`, `/search`, `/onboarding`, `/settings`, `/for-you`.
 
 | # | Criterion | Pass condition | Events and filters |
 |---|---|---|---|
-| 1 | Save failures and crashes on core pages | Zero unresolved spikes during the gate period | `action_failed` with `action` in `watchlist_save`, `mark_watched`, `rating_set`, `review_save`, `history_update`, `favourite_add`, `list_item_add`, `custom_list_create`, `watch_progress`. `$exception` on the core page paths above. Mobile `$exception` carries `fatal` and `source` (`global_handler`, `unhandled_rejection`) but not a route (known gap) |
+| 1 | Save failures and crashes on core pages | Zero unresolved spikes during the gate period | `action_failed` with `action` in `watchlist_save`, `mark_watched`, `rating_set`, `review_save`, `history_update`, `favourite_add`, `list_item_add`, `custom_list_create`, `watch_progress`. `$exception` on the core page paths above. Mobile `$exception` carries `fatal` and `source` (`global_handler`, `unhandled_rejection`), and `$screen_name` from builds that send screen views (see Screen views) |
 | 2 | Onboarding tiles within 2 s | >= 99 % of `onboarding_tiles_loaded` events have `outcome = ok` and `load_ms <= 2000` | `onboarding_tiles_loaded` where `outcome = ok` and `load_ms <= 2000` as a share of all `onboarding_tiles_loaded` events. `outcome = timeout` means 10 s passed. `timed_out = true` with `tile_count = 0` means TMDB data never arrived |
 | 3 | Signup success and captcha | >= 95 % signup success; captcha block rate < 2 % | Signup success: funnel `signup_submit_clicked` (method `email` or `password`) then `user_signed_up`. Captcha block rate: unique persons with `signup_captcha_blocked` / unique persons with `signup_form_started`. `signup_captcha_failed` with `reason = load_error` means the script never loaded |
 | 4 | Delete account 10/10 | Every `account_delete_started` reaches `account_deleted` | Funnel: `account_delete_started` then `account_deleted`. `account_delete_failed` carries the `reason`. `action_failed` with `action = account_delete` also fires on failure, with `error_kind` and `error_code` |
@@ -986,7 +1060,8 @@ direct-fire gate that opens no sheet (`custom_lists`, `smart_lists`,
 `$current_url` and `$pathname`, scrubbed through the `before_send` hook. Mobile
 uses `ErrorUtils.setGlobalHandler` and
 `HermesInternal.enablePromiseRejectionTracker`, with `fatal` and `source` tags.
-Mobile exceptions do not carry a screen/route property.
+Mobile exceptions carry `$screen_name` (the route pattern) once a screen view
+has been sent; builds from before screen views shipped carry no route.
 
 ## Where things live
 

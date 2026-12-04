@@ -2,10 +2,11 @@
 // pattern used across apps/website/index.html, about.html, pricing.html.
 // The live site and this story both read the canonical rules from ui.css.
 import '../ui.css';
+import { figma } from './figma.js';
 
 export default {
   title: 'Foundations/Buttons',
-  parameters: { layout: 'padded' },
+  parameters: { ...figma('Button'), layout: 'padded' },
 };
 
 export const Primary = () => {

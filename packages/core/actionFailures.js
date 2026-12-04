@@ -142,7 +142,7 @@ export function classifyFailure(error) {
  * @param {any} error
  * @returns {{ error_code?: string, http_status?: number }}
  */
-function errorIdentity(error) {
+export function errorIdentity(error) {
   const out = {};
   const code = typeof error?.code === 'string' ? error.code : '';
   if (SQLSTATE.test(code) || POSTGREST.test(code)) out.error_code = code;

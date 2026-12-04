@@ -39,7 +39,7 @@ This repo is a pnpm-workspaces monorepo. `pnpm install --frozen-lockfile` at the
    VITE_IMPORT_EVENTS_ENABLED=false
    VITE_IMPORT_ANNOTATIONS_ENABLED=false
    VITE_TRACKING_JOBS_ENABLED=false
-   VITE_TVTIME_IMPORT_ENABLED=false
+   VITE_TVTIME_IMPORT_ENABLED=<optional; TV Time import is on unless this is false>
    VITE_SIMKL_CLIENT_ID=<Simkl OAuth app client ID>
    VITE_SHOW_SHARED_LISTS=<optional; set false to hide shared/collaborative lists, on by default>
    ```

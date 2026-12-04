@@ -199,7 +199,7 @@ Each brief: intent, acceptance sketch, existing hooks, constraints. Expand into 
 
 **Safety already handled (from Greptile review):** results, watched history and the pool are keyed to the viewer; stale overlapping draws are dropped; picks hide the moment Premium ends; a saved watchlist-only request waits for the watchlist to load; failed TMDB requests show an error, not "nothing fits"; watch history is paged.
 
-**Key files:** `packages/core/tonightPicker.js` (all logic, hook `useTonightPicker`), `packages/core/copy/tonightPicker.js` (copy, genre moods), `apps/web/src/components/TonightView.jsx` + `.css`, `apps/mobile/app/(app)/tonight.tsx`, `apps/web/src/stories/TonightView.stories.jsx` (incl. Free Answering, Free Unlock Pop Up, With Saved Searches, Results Saved). Design canvas: https://claude.ai/artifact/EGHxCibeReUW63RoNvesCZ (gate mockups show older copy; the loading-animation rows include the chosen "K · Finding…").
+**Key files:** `packages/core/tonightPicker.js` (all logic, hook `useTonightPicker`), `packages/core/copy/tonightPicker.js` (copy, genre moods), `apps/web/src/components/TonightView.jsx` + `.css`, `apps/mobile/app/(app)/tonight.tsx`, (its page story, `TonightView.stories.jsx`, was removed on 2026-12-04: full screens now live in Figma, not Storybook). Design canvas: https://claude.ai/artifact/EGHxCibeReUW63RoNvesCZ (gate mockups show older copy; the loading-animation rows include the chosen "K · Finding…").
 
 **Still to do:**
 - Test the mobile screen on a device or simulator (type-checks only so far), especially the Finding fade and the saved-searches list.

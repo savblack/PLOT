@@ -1,7 +1,9 @@
 import Spinner from '../components/Spinner.jsx';
+import { figma } from './figma.js';
 
 export default {
   title: 'Components/Spinner',
+  parameters: figma('Spinner'),
   component: Spinner,
   argTypes: {
     size: { control: 'select', options: ['xs', 'sm', 'md', 'button'] },

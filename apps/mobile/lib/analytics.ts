@@ -13,9 +13,14 @@
  *    queued here and replayed in order once init() resolves.
  *
  * Deliberately unlike web:
- *  - No interaction autocapture. There's no DOM to autocapture, and RN screen
- *    tracking would need the navigation container wired up, so the curated
+ *  - No interaction autocapture. There's no DOM to autocapture, so the curated
  *    track() calls are the only user-action events mobile emits.
+ *  - Screen views are sent by hand, not by the SDK. Its `captureScreens`
+ *    option needs the navigation container, which expo-router does not expose,
+ *    so app/_layout.tsx reads the route from useSegments() and calls
+ *    trackScreenView() below. That sends PostHog's standard `$screen` event
+ *    (web's counterpart is `$pageview`). The name is the route pattern
+ *    (`/u/[username]`), never the filled-in path: see lib/screenName.js.
  *  - No cross-subdomain cookie. That exists on web to stitch
  *    theplot.tv → app.theplot.tv into one funnel; a native app has no such
  *    hand-off, so mobile users are their own distinct_id until identify().
@@ -30,8 +35,9 @@
  * PostHog free-tier event budget.
  */
 import PostHog from 'posthog-react-native';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { EVENTS } from '@plot/core/analyticsEvents.js';
+import { createScreenTracker } from './screenName';
 
 export { EVENTS };
 
@@ -91,6 +97,7 @@ export function initAnalytics() {
     const queued = pendingCalls.splice(0, pendingCalls.length);
     queued.forEach(fn => { try { fn(ph); } catch { /* analytics must never break UX */ } });
     installGlobalErrorHandlers();
+    installScreenResumeListener();
   } catch {
     // A failed analytics init must not stop the app booting.
   }
@@ -194,6 +201,44 @@ export function setPersonProps(props?: AnalyticsProps) {
 
 export function captureException(error: unknown, props?: AnalyticsProps) {
   withPostHog(ph => ph.captureException(error, props));
+}
+
+// One `$screen` per change of screen: see createScreenTracker for what does
+// and does not count. posthog.screen() also registers `$screen_name` on the
+// client until the next reset(), so every later event (an `$exception`
+// included) says which screen it happened on. That is one more reason the
+// name must stay a pattern.
+const screens = createScreenTracker({
+  send: (name: string) => withPostHog(ph => {
+    void ph.screen(name).catch(() => { /* analytics must never break UX */ });
+  }),
+});
+
+/**
+ * Report the screen on show. Called from app/_layout.tsx with the name from
+ * screenNameFromSegments(); null (no screen, or one about to be redirected
+ * away from) is ignored. Safe to call on every render: repeats send nothing.
+ */
+export function trackScreenView(name: string | null) {
+  screens.view(name);
+}
+
+/**
+ * Tell the screen tracker when the app leaves and returns, so a return after
+ * the session window re-sends the screen the person came back to. Only
+ * 'background' counts as leaving: iOS reports 'inactive' for Control Centre,
+ * the app switcher and system prompts, with the app still on screen.
+ *
+ * Called from initAnalytics(), so it inherits the same gate: never in dev,
+ * never without a token.
+ */
+function installScreenResumeListener() {
+  try {
+    AppState.addEventListener('change', state => {
+      if (state === 'background') screens.background();
+      else if (state === 'active') screens.foreground();
+    });
+  } catch { /* analytics must never break UX */ }
 }
 
 /**

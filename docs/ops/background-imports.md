@@ -91,7 +91,12 @@ stale; run `pnpm run import-engine` after touching the import pipeline.
 - **Production state (2026-11-11, approved by Savannah):** `IMPORT_EVENTS_ENABLED`
   and `IMPORT_ANNOTATIONS_ENABLED` are `true` on the function, and
   `VITE_IMPORT_EVENTS_ENABLED` / `VITE_IMPORT_ANNOTATIONS_ENABLED` are set on
-  the `plot` Pages project. `TVTIME_IMPORT_ENABLED` is still off. Mobile's
+  the `plot` Pages project. TV Time import was off until 2026-12-04, when
+  Savannah asked for it to be on for everyone: the apps and the worker now
+  treat it as on unless their setting is `false` (`VITE_TVTIME_IMPORT_ENABLED`,
+  `EXPO_PUBLIC_TVTIME_IMPORT_ENABLED`, `TVTIME_IMPORT_ENABLED`). A
+  `TVTIME_IMPORT_ENABLED=false` secret left on the function keeps background
+  TV Time imports off while the page offers them, so remove it. Mobile's
   `EXPO_PUBLIC_IMPORT_EVENTS_ENABLED` / `EXPO_PUBLIC_IMPORT_ANNOTATIONS_ENABLED`
   must be set on the EAS `production` environment before the next store build.
   Staging's function has both on since 2026-11-17, to match production: with
@@ -116,3 +121,30 @@ created_at desc limit 20;`
 
 A job in `retry_wait` retries with backoff up to five attempts, then `failed`
 with `last_error` shown on the Home card. `cancelled` is the user's Cancel.
+
+## When a save fails
+
+Saves go in batches of 50, and every writer is keyed (`source_key`, or the
+title for the legacy history upsert), so saving the same batch twice adds
+nothing twice. Two layers use that (`packages/core/importRetry.js`):
+
+1. **The batch.** A batch that fails on something passing (no response, a
+   timeout, a 5xx, 408 or 429) is tried again after about 0.4 s and 1.2 s. A
+   refusal (permission, validation, a constraint, a switched-off importer, the
+   free list allowance) is not retried. One import waits at most 8 s in total,
+   so an outage cannot hold a job past its lease. The page's import does the
+   same.
+2. **The job.** If rows are still unsaved after that and the reason was a
+   passing one, the worker does not finish the job as `partial`. It keeps the
+   upload, records how many rows are saved so far in `checkpoint.saved`, and
+   fails the slice so the job goes to `retry_wait` and runs the write again
+   (30 s, 1 min, 2 min: `BACKGROUND_WRITE_RETRIES` in `importBackground.js`).
+   Rows saved by an earlier run come back as duplicates, so the worker adds
+   `checkpoint.saved` back into `imported` and takes it out of `duplicates`.
+   After the third retry, or straight away for a refusal, the job finishes as
+   `partial` with `failed` set, as it always did. A write that saved nothing
+   at all still retries up to the job's five attempts and ends `failed`.
+
+Each retry logs `write left N entries unsaved (<kind> <code> <status>);
+retrying` to PostHog through `reportError`. `import_jobs` has no column for
+the reason, so a job that ends `partial` does not record why its rows failed.
