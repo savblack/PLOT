@@ -29,6 +29,10 @@ When you add or change a feature in `apps/web`:
   already existed in core.
 - **Copy strings live in the shared catalog**, not inline in JSX, so both apps read the same
   wording. See `apps/web/src/copy/`.
+- **A feature is hidden on both apps or on neither.** The pivot-cut switches in
+  `packages/core/features.js` are read by web and iPhone alike; hide a new way into one of
+  those features in both apps in the same PR. What each switch covers:
+  `docs/ops/pivot-cut-flags.md`.
 
 Nothing in CI enforces this — lint and `tsc --noEmit` can't tell that a feature is missing.
 It's a review-time responsibility.
@@ -134,6 +138,10 @@ The drawer's **Support Plot** row is the first outbound donation link in the
 iOS app. Before an App Store submission, decide whether to remove it or gate it
 in `lib/launchFeatures.ts`; Apple guideline 3.1.1's donation carve-outs are not
 an obvious fit for a Ko-fi tip to an individual developer.
+
+Since 4 Dec 2026 the row is hidden on both apps (`SUPPORT_LINK_ENABLED` in
+`packages/core/features.js`, off). The question comes back if that switch is
+turned on.
 
 ## The app has now been run (2026-09-11)
 
