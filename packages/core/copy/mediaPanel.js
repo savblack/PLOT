@@ -91,11 +91,13 @@ export const MEDIA_PANEL = {
   offersIn: (region) => `Offers in ${region}`,
   changeRegion: 'Change region',
   moreProviders: (count) => `+${count}`,
-  // The pop-up a subscription chip opens for a service the viewer has not
-  // picked (core/signupLinks.js). No commission line here by Savannah's choice
-  // (2026-12-04): the affiliate disclosure lives in the Terms and Privacy pages.
+  // The pop-up a streaming chip opens for a service with a sign-up link
+  // (core/signupLinks.js). Everyone sees it, including people who already
+  // have the service, so the message does not assume either. No commission
+  // line here by Savannah's choice (2026-12-04): the affiliate disclosure lives
+  // in the Terms and Privacy pages.
   signUpTitle: (service) => `Sign up for ${service}`,
-  signUpMessage: (title, service) => `${title ? `${title} is` : 'This is'} streaming on ${service}, which isn't one of your services.`,
+  signUpMessage: (title, service) => `Watch ${title || 'this'} on ${service}. New to ${service}? Sign up here.`,
   signUpConfirm: 'Sign up',
   // The two scores read as a pair, with the audience review beside them.
   critics: 'Critics',

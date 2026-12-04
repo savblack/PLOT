@@ -1,25 +1,25 @@
 /**
- * Affiliate sign-up links for streaming services. Tapping a subscription
- * offer's chip in Where to watch opens a "Sign up for <service>" pop-up in
- * place of the JustWatch page, when this module has a link for it.
+ * Affiliate sign-up links for streaming services. Tapping a Where to watch
+ * chip for a service this module has a link for opens a "Sign up for
+ * <service>" pop-up in place of the JustWatch page.
  *
  * A sign-up link goes to the service's own sign-up page, never to a title, so
- * it cannot open the wrong film. It is offered only for a service the title is
- * on by subscription, and only to someone who has picked their services in
- * settings and did not pick this one: anyone who has not picked services might
- * already subscribe, and an offer to sign up for what you already pay for is
- * noise. Links never change which services Where to watch lists or their order
- * (the Terms promise that), so this module only reads offers; it never filters
- * or sorts them.
+ * it cannot open the wrong film. It is offered on every chip of that service
+ * (subscription, with ads, free with ads) but never on a rent or buy offer, and
+ * to everyone, whether or not they picked the service in settings: Savannah
+ * chose that on 2026-12-04, as picked services are often incomplete. Links
+ * never change which services Where to watch lists or their order (the Terms
+ * promise that), so this module only reads offers; it never filters or sorts
+ * them.
  *
  * Adding a service once its affiliate program has approved Plot:
  * - `url` is the tracking link the affiliate network issued (Impact, CJ,
  *   Amazon Associates, ...), copied as is. It is public: it ends up in the page.
  * - `providerIds` are TMDB watch-provider ids taken from a real TMDB response
  *   (`/watch/providers/movie?watch_region=US` and the `tv` equivalent), never
- *   typed from memory. List every id TMDB uses for the service (a base plan and
- *   an ad-free plan are often separate providers), so someone who picked either
- *   one is never offered the other.
+ *   typed from memory. List every id TMDB uses for the service (a base plan, an
+ *   ad plan and a free-with-ads tier are often separate providers), so every
+ *   chip for it opens the pop-up.
  * - Key the entry by the region the program pays for. Most only pay for US
  *   sign-ups.
  *
@@ -35,13 +35,12 @@
  */
 
 // Prime Video's TMDB provider ids, from /watch/providers/{movie,tv} on
-// 2026-12-04: 9 is Amazon Prime Video in the US, 119 in Australia, and 2100 is
-// Amazon Prime Video with Ads in both. All three are listed in each region so
-// someone who picked any of them counts as having Prime Video. Not included:
-// 10 (Amazon Video, rent and buy) and 613 (Free with Ads), which are not
-// subscription offers, and the "... Amazon Channel" add-ons, which are other
+// 2026-12-04: 9 is Amazon Prime Video in the US, 119 in Australia, 2100 is
+// Amazon Prime Video with Ads in both, and 613 is Amazon Prime Video Free with
+// Ads (US). Not included: 10 (Amazon Video, rent and buy, a different store),
+// 1898 (Amazon MX Player) and the "... Amazon Channel" add-ons, which are other
 // services sold through Prime.
-const PRIME_VIDEO_IDS = Object.freeze([9, 119, 2100]);
+const PRIME_VIDEO_IDS = Object.freeze([9, 119, 2100, 613]);
 
 /**
  * Approved programs by region. A region with no entry shows nothing.
@@ -80,26 +79,18 @@ const httpsUrl = (value) => {
  *
  * @param {{
  *   offer: {providerId?: number|string, provider_id?: number|string, offerType?: string}|null|undefined,
- *   streamingProviders: Array<{id?: number|string}>|null|undefined,
  *   region: string|null|undefined,
  *   catalog?: Record<string, ReadonlyArray<SignupService>>,
  * }} args `offer` is a display offer (offersFromTmdb on web; iPhone's
- *   snake_case copy works too). `streamingProviders` is the viewer's
- *   `profile.streaming_providers`.
+ *   snake_case copy works too).
  * @returns {SignupLink|null}
  */
-export function signupLinkFor({ offer, streamingProviders, region, catalog = SIGNUP_SERVICES }) {
-  if (offer?.offerType !== 'Subscription') return null;
+export function signupLinkFor({ offer, region, catalog = SIGNUP_SERVICES }) {
+  if (!offer || offer.offerType === 'Rent' || offer.offerType === 'Buy') return null;
   const services = (region && catalog[region]) || [];
-  if (services.length === 0) return null;
-  const mine = new Set((streamingProviders || [])
-    .map((p) => Number(p?.id))
-    .filter((id) => Number.isFinite(id) && id > 0));
-  if (mine.size === 0) return null;
-
   const providerId = Number(offer.providerId ?? offer.provider_id);
   const entry = services.find((s) => s.providerIds.includes(providerId));
-  if (!entry || entry.providerIds.some((id) => mine.has(id))) return null;
+  if (!entry) return null;
   const url = httpsUrl(entry.url);
   return url ? { service: entry.service, providerId, url } : null;
 }

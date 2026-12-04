@@ -1254,7 +1254,7 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
   // program (core/signupLinks.js), opens a "Sign up for <service>" pop-up in
   // place of the JustWatch page (mirrors web).
   const openStreamingChip = async (p: { provider_id?: number; provider_name?: string; offerType?: string; providerUrl?: string | null }) => {
-    const link = signupLinkFor({ offer: p, streamingProviders: profile?.streaming_providers, region: whereToWatch.region });
+    const link = signupLinkFor({ offer: p, region: whereToWatch.region });
     if (!link) { openWatchLink(p); return; }
     const ok = await confirm({
       title: MEDIA_PANEL.signUpTitle(link.service),

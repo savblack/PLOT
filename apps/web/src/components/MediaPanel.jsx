@@ -1479,13 +1479,9 @@ export default function MediaPanel({ itemId, itemType, initialListOpen = false, 
     ? getConsensusLine(criticScore.criticScore, audienceScore, { audienceVoteCount: details?.vote_count, seed: details?.id })
     : null;
   const hasWatchOffers = whereToWatch.streaming.length > 0 || whereToWatch.rentBuy.length > 0 || whereToWatch.inCinemas;
-  // The "Sign up for <service>" pop-up a subscription chip opens.
+  // The "Sign up for <service>" pop-up a streaming chip opens.
   const [signupPrompt, setSignupPrompt] = useState(null);
-  const signupFor = (offer) => signupLinkFor({
-    offer,
-    streamingProviders: profile?.streaming_providers,
-    region: whereToWatch.region,
-  });
+  const signupFor = (offer) => signupLinkFor({ offer, region: whereToWatch.region });
   const watchNetworks = isMovie ? [] : networksFromDetails(details);
 
   // ── What this is, in one line under the title ──

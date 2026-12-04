@@ -13,8 +13,7 @@ const catalog = {
   ],
 };
 
-const sub = (providerId) => ({ providerId, offerType: 'Subscription' });
-const picked = (...ids) => ids.map((id) => ({ id }));
+const offer = (providerId, offerType = 'Subscription') => ({ providerId, offerType });
 
 test('every shipped program link is https and carries that region\'s Amazon tag', () => {
   const tags = { US: 'theplot0f-20', AU: 'theplot0c-22' };
@@ -30,48 +29,42 @@ test('every shipped program link is https and carries that region\'s Amazon tag'
 });
 
 test('regions without a program show nothing with the shipped catalog', () => {
-  assert.equal(signupLinkFor({ offer: sub(9001), streamingProviders: picked(1), region: 'GB' }), null);
+  assert.equal(signupLinkFor({ offer: offer(9001), region: 'GB' }), null);
 });
 
-test('a service the title streams on that the person has not picked gets a link', () => {
+test('a service with a program gets a link', () => {
   assert.deepEqual(
-    signupLinkFor({ offer: sub(9003), streamingProviders: picked(9001), region: 'US', catalog }),
+    signupLinkFor({ offer: offer(9003), region: 'US', catalog }),
     { service: 'Stream B', providerId: 9003, url: 'https://example.test/b' },
   );
 });
 
 test('every plan of a service opens the same sign-up link', () => {
-  const a = signupLinkFor({ offer: sub(9001), streamingProviders: picked(1), region: 'US', catalog });
-  const b = signupLinkFor({ offer: sub(9002), streamingProviders: picked(1), region: 'US', catalog });
+  const a = signupLinkFor({ offer: offer(9001), region: 'US', catalog });
+  const b = signupLinkFor({ offer: offer(9002, 'Free with ads'), region: 'US', catalog });
   assert.equal(a.url, b.url);
   assert.equal(a.service, 'Stream A');
 });
 
-test('no link for someone who has not picked any services', () => {
-  assert.equal(signupLinkFor({ offer: sub(9003), streamingProviders: [], region: 'US', catalog }), null);
-  assert.equal(signupLinkFor({ offer: sub(9003), streamingProviders: null, region: 'US', catalog }), null);
-});
-
-test('picking any plan of a service counts as having it', () => {
-  assert.equal(signupLinkFor({ offer: sub(9001), streamingProviders: picked(9002), region: 'US', catalog }), null);
-});
-
-test('only subscription offers get a link, not rent, buy or free', () => {
-  for (const offerType of ['Rent', 'Buy', 'Free', 'Free with ads']) {
-    assert.equal(signupLinkFor({ offer: { providerId: 9003, offerType }, streamingProviders: picked(1), region: 'US', catalog }), null);
+test('subscription, free and free-with-ads chips get a link; rent and buy do not', () => {
+  for (const offerType of ['Subscription', 'Free', 'Free with ads']) {
+    assert.ok(signupLinkFor({ offer: offer(9003, offerType), region: 'US', catalog }), offerType);
+  }
+  for (const offerType of ['Rent', 'Buy']) {
+    assert.equal(signupLinkFor({ offer: offer(9003, offerType), region: 'US', catalog }), null, offerType);
   }
 });
 
 test('services without a program, other regions and non-https links get no link', () => {
-  assert.equal(signupLinkFor({ offer: sub(1234), streamingProviders: picked(1), region: 'US', catalog }), null);
-  assert.equal(signupLinkFor({ offer: sub(9003), streamingProviders: picked(1), region: 'GB', catalog }), null);
-  assert.equal(signupLinkFor({ offer: sub(9003), streamingProviders: picked(1), region: null, catalog }), null);
-  assert.equal(signupLinkFor({ offer: sub(9004), streamingProviders: picked(1), region: 'US', catalog }), null);
-  assert.equal(signupLinkFor({ offer: null, streamingProviders: picked(1), region: 'US', catalog }), null);
+  assert.equal(signupLinkFor({ offer: offer(1234), region: 'US', catalog }), null);
+  assert.equal(signupLinkFor({ offer: offer(9003), region: 'GB', catalog }), null);
+  assert.equal(signupLinkFor({ offer: offer(9003), region: null, catalog }), null);
+  assert.equal(signupLinkFor({ offer: offer(9004), region: 'US', catalog }), null);
+  assert.equal(signupLinkFor({ offer: null, region: 'US', catalog }), null);
 });
 
 test('accepts string ids and the iPhone offer shape', () => {
-  const link = signupLinkFor({ offer: { provider_id: '9003', offerType: 'Subscription' }, streamingProviders: [{ id: '9001' }, { name: 'no id' }], region: 'US', catalog });
+  const link = signupLinkFor({ offer: { provider_id: '9003', offerType: 'Subscription' }, region: 'US', catalog });
   assert.equal(link?.providerId, 9003);
 });
 
