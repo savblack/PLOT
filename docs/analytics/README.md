@@ -970,7 +970,8 @@ id can reach it. Web is looser: `$pageview` carries the real `$pathname` and
 `$current_url` (`/u/<username>` included) with only credential parameters
 redacted (`apps/web/src/utils/redactUrl.js`).
 
-Names today: `/home`, `/calendar`, `/my-lists`, `/history`, `/search`,
+Names today: `/home`, `/calendar`, `/my-lists` (Library, which includes
+History since #1892; `/history` only redirects there and is not sent), `/search`,
 `/browse`, `/guide`, `/insights`, `/new-releases`, `/tonight`,
 `/notifications`, `/requests`, `/your-people`, `/profile`, `/profile-section`,
 `/settings`, `/themes`, `/app-icon`, `/home-layout`, `/my-lists-layout`,
@@ -1038,6 +1039,9 @@ patterns; mobile `$exception` carries `$screen_name` instead, from builds that
 send screen views):
 `/home`, `/`, `/calendar`, `/my-lists`, `/history`, `/watchlist`, `/movie/*`,
 `/tv/*`, `/search`, `/onboarding`, `/settings`, `/for-you`.
+`/history` stays in the list for events from before 2026-12-05 and from
+installed iPhone builds that predate #1892; from then on History is counted
+under `/my-lists` (web: `/my-lists?tab=history`).
 
 | # | Criterion | Pass condition | Events and filters |
 |---|---|---|---|

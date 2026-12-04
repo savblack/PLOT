@@ -188,13 +188,16 @@ Order and content:
 
 1. Home with the Up next rail and a full-width Pick (the hero of the app).
 2. A title panel with the Watched it? / Thoughts? foot bar filled in.
-3. My Lists with a couple of custom lists and the status filter.
+3. Library (called My Lists before 2026-12-05) with a couple of custom lists
+   and the status filter.
 4. Calendar with upcoming episodes.
 5. Discover ▸ New Releases with the Type and Genre filters.
 6. A public profile with stats and the Favourites rail.
 
 Items 5 and 6 are out of date since 2026-12-04: the New Releases page and
-public profiles are hidden. Do not shoot them.
+public profiles are hidden. Do not shoot them. Since 2026-12-05 (#1892) My
+Lists and History are one screen, Library, with History in its Show menu, so
+shoot History from there and caption both as Library.
 
 Caption each with one line of the app's own copy, not marketing adjectives.
 Take them on an iPhone 17 Pro Max simulator with
@@ -205,7 +208,9 @@ so create the Max device type before capturing.
 ### Current set (2026-11-13, app 1.4.0)
 
 Needs a retake before the next submission: the My Lists shot shows "Top 5
-movies", and Top 5 was cut on 2026-12-04.
+movies", and Top 5 was cut on 2026-12-04. The My Lists and History shots also
+show the old screen names and tab bar: both are Library since 2026-12-05
+(#1892).
 
 Four screenshots, in this order: Home, the Ted Lasso title panel (Watching,
 with Up next), My Lists (Watching row and Top 5 movies), History (2026 stats).
