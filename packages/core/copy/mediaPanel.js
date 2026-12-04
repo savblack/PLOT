@@ -96,9 +96,13 @@ export const MEDIA_PANEL = {
   // have the service, so the message does not assume either. No commission
   // line here by Savannah's choice (2026-12-04): the affiliate disclosure lives
   // in the Terms and Privacy pages.
-  signUpTitle: (service) => `Sign up for ${service}`,
-  signUpMessage: (title, service) => `Watch ${title || 'this'} on ${service}. New to ${service}? Sign up here.`,
+  // `via` is the store an add-on is sold through ("Paramount+" on "Prime Video").
+  signUpTitle: (service, via) => (via ? `Sign up for ${service} on ${via}` : `Sign up for ${service}`),
+  signUpMessage: (title, service, via) => `Watch ${title || 'this'} on ${service}${via ? ` through ${via}` : ''}. New to ${service}? Sign up here.`,
   signUpConfirm: 'Sign up',
+  // The pop-up's other button, for people who already have the service: it
+  // goes where the chip went before the pop-up existed.
+  signUpOpen: (service) => `Open ${service}`,
   // The two scores read as a pair, with the audience review beside them.
   critics: 'Critics',
   audience: 'Audience',

@@ -6,6 +6,12 @@ const OFFER_TYPES = {
   ads: 'Free with ads',
 };
 
+// Providers Where to watch leaves out. 1898 is Amazon MX Player (from TMDB's
+// /watch/providers lists, 2026-12-04): a separate free Amazon app that sat
+// beside the Prime Video chips and read as one of them. Savannah asked for it
+// to go on 2026-12-04.
+const HIDDEN_PROVIDER_IDS = new Set([1898]);
+
 /**
  * Convert TMDB's region bucket into explicit offers. TMDB verifies availability
  * but intentionally does not include provider clickouts or prices.
@@ -15,7 +21,7 @@ const OFFER_TYPES = {
  */
 export function offersFromTmdb(regionData = {}) {
   return Object.entries(OFFER_TYPES).flatMap(([key, offerType]) =>
-    (regionData?.[key] || []).map((provider) => ({
+    (regionData?.[key] || []).filter((provider) => !HIDDEN_PROVIDER_IDS.has(provider?.provider_id)).map((provider) => ({
       providerId: provider.provider_id,
       providerName: provider.provider_name,
       logoPath: provider.logo_path || null,

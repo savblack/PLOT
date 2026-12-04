@@ -814,7 +814,7 @@ function ProviderChip({ provider, tmdbId, mediaType, region, justwatchLink, sign
   );
   if (signupLink) {
     return (
-      <button type="button" className={`${className} provider-chip--link`} onClick={() => onSignup(signupLink)}>
+      <button type="button" className={`${className} provider-chip--link`} onClick={() => onSignup({ link: signupLink, offer: provider })}>
         {inner}
       </button>
     );
@@ -1479,9 +1479,13 @@ export default function MediaPanel({ itemId, itemType, initialListOpen = false, 
     ? getConsensusLine(criticScore.criticScore, audienceScore, { audienceVoteCount: details?.vote_count, seed: details?.id })
     : null;
   const hasWatchOffers = whereToWatch.streaming.length > 0 || whereToWatch.rentBuy.length > 0 || whereToWatch.inCinemas;
-  // The "Sign up for <service>" pop-up a streaming chip opens.
+  // The "Sign up for <service>" pop-up a chip opens: { link, offer }. Its
+  // "Open" button goes where the chip itself would otherwise go.
   const [signupPrompt, setSignupPrompt] = useState(null);
   const signupFor = (offer) => signupLinkFor({ offer, region: whereToWatch.region });
+  const signupPromptWatchLink = signupPrompt
+    ? buildWatchLink({ providerUrl: signupPrompt.offer.providerUrl, justwatchLink: whereToWatch.justwatchLink })
+    : null;
   const watchNetworks = isMovie ? [] : networksFromDetails(details);
 
   // ── What this is, in one line under the title ──
@@ -1973,6 +1977,8 @@ export default function MediaPanel({ itemId, itemType, initialListOpen = false, 
                               tmdbId={itemId}
                               region={whereToWatch.region}
                               justwatchLink={whereToWatch.justwatchLink}
+                              signupLink={signupFor(p)}
+                              onSignup={setSignupPrompt}
                               />
                           ))}
                         </div>
@@ -2023,13 +2029,27 @@ export default function MediaPanel({ itemId, itemType, initialListOpen = false, 
             )}
             {signupPrompt && (
               <ConfirmModal
-                title={MEDIA_PANEL.signUpTitle(signupPrompt.service)}
-                message={MEDIA_PANEL.signUpMessage(details?.title || details?.name || '', signupPrompt.service)}
+                title={MEDIA_PANEL.signUpTitle(signupPrompt.link.service, signupPrompt.link.via)}
+                message={MEDIA_PANEL.signUpMessage(details?.title || details?.name || '', signupPrompt.link.service, signupPrompt.link.via)}
                 confirmLabel={MEDIA_PANEL.signUpConfirm}
                 onConfirm={() => {
-                  track(EVENTS.SIGNUP_LINK_CLICKED, signupLinkClickProps({ link: signupPrompt, tmdbId: itemId, mediaType: itemType, region: whereToWatch.region }));
-                  window.open(signupPrompt.url, '_blank', 'noopener');
+                  track(EVENTS.SIGNUP_LINK_CLICKED, signupLinkClickProps({ link: signupPrompt.link, tmdbId: itemId, mediaType: itemType, region: whereToWatch.region }));
+                  window.open(signupPrompt.link.url, '_blank', 'noopener');
                 }}
+                secondaryLabel={signupPromptWatchLink ? MEDIA_PANEL.signUpOpen(signupPrompt.link.opens) : null}
+                onSecondary={signupPromptWatchLink ? () => {
+                  const { offer } = signupPrompt;
+                  track(EVENTS.WATCH_LINK_CLICKED, {
+                    provider_id: offer.providerId,
+                    provider_name: offer.providerName,
+                    tmdb_id: itemId,
+                    media_type: itemType,
+                    monetization: offer.offerType.toLowerCase().replaceAll(' ', '_'),
+                    link_kind: signupPromptWatchLink.kind,
+                    region: whereToWatch.region,
+                  });
+                  window.open(signupPromptWatchLink.url, '_blank', 'noopener');
+                } : null}
                 onClose={() => setSignupPrompt(null)}
               />
             )}
