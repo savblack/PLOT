@@ -2,6 +2,7 @@ import '../index.css';
 import { MemoryRouter } from 'react-router-dom';
 import { expect, fireEvent, within } from 'storybook/test';
 import { SETTINGS_VIEW } from '@plot/core/copy/settingsView.js';
+import { CUSTOM_LOOKS_ENABLED } from '@plot/core/features.js';
 import { AppContext } from '../hooks/useApp.js';
 import { useTheme } from '../hooks/useTheme.js';
 import ThemesGallery from '../components/ThemesGallery.jsx';
@@ -33,6 +34,13 @@ export const FreeTapStaysLocked = {
   play: async () => {
     const body = within(document.body);
     fireEvent.click(body.getByRole('button', { name: SETTINGS_VIEW.appearance.lockedTheme('Sage') }));
+    // While Premium themes are hidden (CUSTOM_LOOKS_ENABLED off) this page is
+    // not routed; a tap here must still apply nothing and sell nothing.
+    if (!CUSTOM_LOOKS_ENABLED) {
+      await expect(body.queryByRole('dialog')).toBeNull();
+      await expect(document.documentElement.dataset.palette).toBeUndefined();
+      return;
+    }
     // The sheet opens on the next render, so wait for it rather than checking at once.
     await expect(await body.findByRole('dialog')).toHaveTextContent('That’s Sage, in light and dark.');
     await expect(document.documentElement.dataset.palette).toBeUndefined();

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  HOME_SECTION_IDS, defaultHomeLayout, isDefaultHomeLayout, moveHomeSection,
+  HOME_SECTION_IDS, defaultHomeLayout, homeSectionAvailable, isDefaultHomeLayout, moveHomeSection,
   normalizeHomeLayout, nudgeHomeSection, dedupeHomeShelves, setHomeSectionVisible, visibleHomeSections,
 } from '../../homeLayout.js';
 
@@ -27,12 +27,26 @@ test('isDefault: order and hidden both matter', () => {
 });
 
 test('move: clamps and keeps the rest in place', () => {
+  // A move counts the shelves Customize Home lists; one hidden by a feature
+  // switch (Your people, while follows are off) is not among them.
+  const listed = (order) => order.filter(homeSectionAvailable);
   const moved = moveHomeSection(defaultHomeLayout(), 'anticipated', 0);
   assert.equal(moved.order[0], 'anticipated');
-  assert.deepEqual(moved.order.slice(1), HOME_SECTION_IDS.filter(id => id !== 'anticipated'));
+  assert.deepEqual(listed(moved.order).slice(1), listed(HOME_SECTION_IDS).filter(id => id !== 'anticipated'));
   const clamped = moveHomeSection(defaultHomeLayout(), 'picks', 99);
-  assert.equal(clamped.order.at(-1), 'picks');
+  assert.equal(listed(clamped.order).at(-1), 'picks');
   assert.deepEqual(moveHomeSection(defaultHomeLayout(), 'nope', 0), defaultHomeLayout());
+});
+
+test('a shelf hidden by a feature switch is not listed, cannot be moved, and keeps its saved place', () => {
+  assert.equal(homeSectionAvailable('people'), false);
+  assert.equal(homeSectionAvailable('picks'), true);
+  assert.equal(visibleHomeSections(defaultHomeLayout(), HOME_SECTION_IDS).includes('people'), false);
+  const at = HOME_SECTION_IDS.indexOf('people');
+  assert.equal(moveHomeSection(defaultHomeLayout(), 'anticipated', 0).order[at], 'people');
+  assert.deepEqual(moveHomeSection(defaultHomeLayout(), 'people', 0), defaultHomeLayout());
+  // Nothing is dropped from the saved order.
+  assert.deepEqual([...moveHomeSection(defaultHomeLayout(), 'picks', 99).order].sort(), [...HOME_SECTION_IDS].sort());
 });
 
 test('nudge at the edges is a no-op', () => {
@@ -108,8 +122,10 @@ test('pins: only Premium sees them, and only ones that still resolve', () => {
   l = addHomePin(l, { kind: 'list', id: 'gone' });
   l = addHomePin(l, { kind: 'person', id: 5 });
   const exists = (p) => p.id !== 'gone';
-  assert.deepEqual(visibleHomePins(l, { premium: false, exists }), []);
-  assert.deepEqual(visibleHomePins(l, { premium: true, exists }).map(p => p.id), ['watchlist', '5']);
+  assert.deepEqual(visibleHomePins(l, { premium: false, exists, pinsOn: true }), []);
+  assert.deepEqual(visibleHomePins(l, { premium: true, exists, pinsOn: true }).map(p => p.id), ['watchlist', '5']);
+  // Pinned shelves are hidden for now (CUSTOM_LOOKS_ENABLED): nobody sees one.
+  assert.deepEqual(visibleHomePins(l, { premium: true, exists }), []);
   // A lapsed member keeps their pins stored: nothing was removed.
   assert.equal(l.pins.length, 3);
 });

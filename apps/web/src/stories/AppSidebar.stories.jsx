@@ -1,6 +1,7 @@
 import { useLayoutEffect, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { themeAttributes } from '@plot/core/themes.js';
+import { CUSTOM_LOOKS_ENABLED, SUPPORT_LINK_ENABLED } from '@plot/core/features.js';
 import { FeedbackPanel } from '../components/SettingsView.jsx';
 import { MemoryRouter } from 'react-router-dom';
 import AppSidebar from '../components/AppSidebar.jsx';
@@ -235,7 +236,10 @@ export const AccountMenuKeyboard = {
 
     // Help build Plot lives in the menu now, not the rail.
     await expect(within(menu).getByRole('menuitem', { name: APP_SHELL.giveFeedback })).toBeInTheDocument();
-    await expect(within(menu).getByRole('menuitem', { name: new RegExp(SETTINGS_VIEW.support.supportPlot) })).toBeInTheDocument();
+    // The Ko-fi link is hidden while SUPPORT_LINK_ENABLED is off (features.js).
+    const support = within(menu).queryByRole('menuitem', { name: new RegExp(SETTINGS_VIEW.support.supportPlot) });
+    if (SUPPORT_LINK_ENABLED) await expect(support).toBeInTheDocument();
+    else await expect(support).toBeNull();
 
     await userEvent.keyboard('{Escape}');
     await expect(canvas.queryByRole('menu')).toBeNull();
@@ -267,10 +271,17 @@ export const AccountMenuThemePick = {
     const canvas = within(canvasElement);
     await userEvent.click(profileRow(canvas));
     const menu = await canvas.findByRole('menu');
-    const sage = within(menu).getByRole('menuitemradio', { name: SETTINGS_VIEW.appearance.families.sage });
-    await userEvent.click(sage);
-    await expect(sage).toHaveAttribute('aria-checked', 'true');
-    await expect(document.documentElement.dataset.palette).toBe('sage');
+    // Theme chips are hidden while CUSTOM_LOOKS_ENABLED is off (features.js);
+    // Light, Dark and System below always stay.
+    if (CUSTOM_LOOKS_ENABLED) {
+      const sage = within(menu).getByRole('menuitemradio', { name: SETTINGS_VIEW.appearance.families.sage });
+      await userEvent.click(sage);
+      await expect(sage).toHaveAttribute('aria-checked', 'true');
+      await expect(document.documentElement.dataset.palette).toBe('sage');
+    } else {
+      await expect(within(menu).queryByRole('menuitemradio', { name: SETTINGS_VIEW.appearance.families.sage })).toBeNull();
+      await expect(within(menu).getAllByRole('menuitemradio')).toHaveLength(3);
+    }
 
     const dark = within(menu).getByRole('menuitemradio', { name: SETTINGS_VIEW.appearance.modes.dark });
     await userEvent.click(dark);
@@ -291,6 +302,13 @@ export const AccountMenuFreeLocked = {
     const body = within(canvasElement.ownerDocument.body);
     await userEvent.click(profileRow(canvas));
     const menu = await canvas.findByRole('menu');
+    // With Premium themes hidden (CUSTOM_LOOKS_ENABLED off) a Free viewer has no
+    // locked chip to tap, so nothing here can open the upgrade sheet.
+    if (!CUSTOM_LOOKS_ENABLED) {
+      await expect(within(menu).queryByRole('menuitemradio', { name: SETTINGS_VIEW.appearance.lockedTheme('Sage') })).toBeNull();
+      await expect(body.queryByRole('dialog')).toBeNull();
+      return;
+    }
     await userEvent.click(within(menu).getByRole('menuitemradio', { name: SETTINGS_VIEW.appearance.lockedTheme('Sage') }));
     await expect(await body.findByRole('dialog')).toHaveTextContent(SETTINGS_VIEW.appearance.previewing('Sage'));
     await expect(canvas.queryByRole('menu')).toBeNull();

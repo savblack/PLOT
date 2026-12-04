@@ -6,11 +6,13 @@ import { PREMIUM_FIRST_WEEK as T } from '@plot/core/copy/premiumFirstWeek.js';
 
 // The card a new Premium member sees on Home for their first week. Render
 // only: PremiumFirstWeek.jsx owns the data. Each story passes the facts the
-// real card derives from the account.
+// real card derives from the account. The stories show the full card: the
+// theme and people steps are hidden in the app for now (features.js), and
+// showTheme / showPeople bring them back here so their wording stays checked.
 function Card({ facts = {}, open = true }) {
   const [expanded, setExpanded] = useState(open);
   const { steps, doneCount, total, allDone } = derivePremiumFirstWeek({
-    themeChosen: false, peopleCount: 0, calendarOn: false, smartListCount: 0, ...facts,
+    themeChosen: false, peopleCount: 0, calendarOn: false, smartListCount: 0, showTheme: true, showPeople: true, ...facts,
   });
   const tiles = steps.map(step => {
     const copy = T.steps[step.id];
