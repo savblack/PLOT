@@ -44,6 +44,9 @@ client.rpc = async (name, args) => {
     document.getElementById('saved-lists').textContent = JSON.stringify(lists);
     return { data: { inserted: args.p_records.length, duplicates: 0 } };
   }
+  // Not a writer: a finished import marks the account for the lifecycle
+  // email sync (markBrevoImported). Accept it so the guard below stays about saves.
+  if (name === 'mark_brevo_imported') return { data: null, error: null };
   if (name !== 'import_watch_events') throw new Error('Unexpected import writer');
   if (failWatchBatch > 0 && --failWatchBatch === 0) return { error: { message: 'connection interrupted' } };
   if (failNext) { failNext = false; return { error: { message: 'offline' } }; }
