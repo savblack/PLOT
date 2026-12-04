@@ -14,7 +14,9 @@ export const FAVOURITES_ENABLED = false;
  * notification_deliveries): nothing is sent unless the ALERT_EMAIL_DELIVER
  * function secret is "true". This keeps the Settings row hidden until delivery
  * is switched on, so nobody is offered an email that will not arrive. Flip it to
- * true in the same change that sets the secret.
+ * true in the same change that sets the secret and un-pauses the
+ * alert-email-delivery job (paused on 4 Dec 2026; the one-line migration is in
+ * docs/ops/pivot-cut-flags.md).
  */
 export const ALERT_EMAIL_ENABLED = false;
 
@@ -40,8 +42,11 @@ export const GUIDE_ENABLED = false;
  * Home, so an old link or bookmark never lands on a dead end. Nothing is
  * deleted: the code, the tables, the saved choices, data export and
  * delete-account are all kept, so flipping a switch to true brings that
- * feature back as it was. Server jobs cannot read these switches; the ones
- * still running for a hidden feature are listed in docs/ops/pivot-cut-flags.md.
+ * feature back as it was. The database cannot read these switches: the
+ * scheduled jobs for hidden features are paused by a migration, and each needs
+ * a one-line migration to un-pause it when its switch is flipped. Those, and
+ * the server work left running on purpose, are listed in
+ * docs/ops/pivot-cut-flags.md.
  * The pricing and marketing copy still names some of these and is rewritten
  * separately (see the same doc).
  */
@@ -79,9 +84,11 @@ export const TALENT_PAGES_ENABLED = false;
  * Settings, and accounts in search. A single list shared by link
  * (app.theplot.tv/list/<id>) is a separate page and keeps working. Name,
  * username, photo and email stay in Settings. So do the two privacy controls
- * (public or private profile, who sees the watchlist): the server-rendered
- * profile page and the profile sitemap cannot read this switch and still serve
- * a public profile, so the way to make one private must stay reachable.
+ * (public or private profile, who sees the watchlist): a list shared as
+ * "public" opens only while its owner's profile is public, so the way to make
+ * one private must stay reachable. The server-rendered profile page
+ * (functions/u/[username].js) and the profile sitemap read this switch too:
+ * off, the page is the plain noindex app shell and the sitemap is empty.
  */
 export const PUBLIC_PROFILES_ENABLED = false;
 
@@ -116,7 +123,9 @@ export const CUSTOM_LOOKS_ENABLED = false;
  * PERSON_ALERTS_ENABLED: following a person for alerts about their new work,
  * and season-ready alerts (the Premium alert buttons on a title, the People
  * and alerts group in Settings, and their rows in Notifications). The free
- * in-app episode and streaming alerts are not part of it.
+ * in-app episode and streaming alerts are not part of it. The two daily jobs
+ * that write these alerts (premium-alerts-people, premium-alerts-seasons) are
+ * paused and need un-pausing with this switch: docs/ops/pivot-cut-flags.md.
  */
 export const PERSON_ALERTS_ENABLED = false;
 

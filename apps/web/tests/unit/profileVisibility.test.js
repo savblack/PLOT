@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { onRequest as listPage } from '../../../../functions/list/[id].js';
-import { onRequest as profilePage } from '../../../../functions/u/[username].js';
+import { handleProfilePage } from '../../../../functions/u/[username].js';
 import { onRequest as listSitemap } from '../../../../functions/sitemap-lists.xml.js';
 import { PROFILE_PRIVACY } from '../../../../packages/core/copy/profilePrivacy.js';
 
@@ -101,6 +101,10 @@ test('the list sitemap lists only public lists', async () => {
     assert.doesNotMatch(calls[0].url, /is_public/);
   });
 });
+
+// Public profiles are hidden (PUBLIC_PROFILES_ENABLED), so the snapshot rules
+// are tested with the switch passed as on. Off is pivotCutServerJobs.test.js.
+const profilePage = (context) => handleProfilePage(context, { profilesEnabled: true });
 
 const card = { id: 'test-owner', username: 'sam', display_name: 'Sam', is_public: true, profile_sections: ['recent'] };
 // ID resolved from a TMDB search response for Severance (same as publicListSharing.test.js).
