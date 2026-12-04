@@ -6,7 +6,7 @@ import Svg, { Path, Rect, Line, Polyline, Circle } from 'react-native-svg';
 import { ICON_PATHS } from '@plot/core/icons.js';
 import { useTheme } from '../../contexts/ThemeContext';
 import { spacing, fontFamily } from '../../lib/tokens';
-import { isMoreView } from '@plot/core/navigation.js';
+import { isMoreView, titleForView } from '@plot/core/navigation.js';
 import { TAB_BAR_HEIGHT, tabBarBottom } from '../../lib/tabBar';
 import AppIconEntitlement from '../../components/AppIconEntitlement';
 import { useDrawer } from '../../contexts/DrawerContext';
@@ -45,15 +45,6 @@ function IconSettings({ color }: { color: any }) {
     <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
       <Circle cx={12} cy={12} r={3} />
       <Path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
-    </Svg>
-  );
-}
-
-function IconHistory({ color }: { color: any }) {
-  return (
-    <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-      <Circle cx={12} cy={12} r={9} />
-      <Polyline points="12,7 12,12 15,14" />
     </Svg>
   );
 }
@@ -143,17 +134,11 @@ function TabsLayout() {
       />
       <Tabs.Screen
         name="my-lists"
-        options={{ title: 'My Lists', tabBarIcon: ({ color }) => <IconLists color={color} /> }}
+        options={{ title: titleForView('my-lists'), tabBarIcon: ({ color }) => <IconLists color={color} /> }}
       />
-      {/* Fourth primary destination, same order as web: Home, Calendar,
-          My Lists, History. Profile stays in the drawer. */}
-      <Tabs.Screen
-        name="history"
-        options={{
-          title: 'History',
-          tabBarIcon: ({ color }) => <IconHistory color={color} />,
-        }}
-      />
+      {/* Same primary items as web: Home, Calendar, Library. History is inside
+          Library now; its old screen only redirects there. */}
+      <Tabs.Screen name="history" options={{ href: null }} />
       {/* More: the menu, last in the bar as on web. It opens the drawer and
           never navigates, so it is a button in a tab's place. */}
       <Tabs.Screen

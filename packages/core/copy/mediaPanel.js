@@ -74,7 +74,7 @@ export const MEDIA_PANEL = {
   collectionAllWatched: 'You have seen every one.',
   collectionYears: (first, last) => (first === last ? `${first}` : `${first} – ${last}`),
   savingCollection: 'Saving…',
-  collectionSaved: 'Saved to My Lists',
+  collectionSaved: 'Saved to Library',
   couldNotSaveCollection: 'Could not save this collection. Please try again.',
   viewing: 'Viewing',
   // Search: the group of franchise hits above the title results, and the

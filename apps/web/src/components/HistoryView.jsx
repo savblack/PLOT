@@ -41,6 +41,7 @@ import UpgradeSheet from './UpgradeSheet.jsx';
 import ActivationNudge from './ActivationNudge.jsx';
 import { useActivationNudge } from '../hooks/useActivationNudge.js';
 import Avatar from './Avatar.jsx';
+import { libraryHistoryPath } from '@plot/core/navigation.js';
 
 /* History is its own page: the poster shelf, one month at a time, with a
    sticky column of small cards beside it that say something about the year
@@ -395,7 +396,7 @@ export function HistoryPage({ entries, details, detailsLoading, genreList, openP
   // A Free viewer's tiles stay text. One line under the card goes to the plans
   // page instead, and fires no drill-down event: nothing was drilled into.
   const drillFor = premium
-    ? (d, label) => ({ to: `/history?${new URLSearchParams(drilldownParams(d))}`, label, onFollow: () => onDrilldown?.(d) })
+    ? (d, label) => ({ to: libraryHistoryPath(drilldownParams(d)), label, onFollow: () => onDrilldown?.(d) })
     : null;
   const drillLabel = drill && (
     drill.stat === DRILLDOWN_STATS.GENRE ? T.drilldownGenre(genreName(drill.genre) ?? '')
@@ -512,7 +513,7 @@ export function HistoryPage({ entries, details, detailsLoading, genreList, openP
             genreName={genreName}
             onShare={canShare ? () => setShareCard(CARD_IDS.HIGHLIGHTS) : null}
             drillFor={drillFor}
-            upgradeTo={premium ? null : premiumPlansPath('/history')}
+            upgradeTo={premium ? null : premiumPlansPath(libraryHistoryPath())}
             // The line opens the upgrade sheet for deeper stats. The href stays
             // the plans page, so opening it in a new tab still leads somewhere.
             onUpgrade={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return; e.preventDefault(); setStatsGate(true); }}

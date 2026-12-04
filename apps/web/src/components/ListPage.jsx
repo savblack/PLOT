@@ -280,8 +280,8 @@ export default function ListPage({ smartList: smartSeams = null } = {}) {
       <EmptyState
         className="empty-state--below"
         title="List not found"
-        body={`${FAVOURITES_ENABLED ? `${fw.plural}, ` : ''}Watchlist${TOP_FIVE_ENABLED ? ', your Top 5s' : ''} and your own lists live on My Lists.`}
-        action={<button type="button" className="btn btn-ghost btn-sm" onClick={() => navigate('/my-lists')}>Back to My Lists</button>}
+        body={`${FAVOURITES_ENABLED ? `${fw.plural}, ` : ''}Watchlist${TOP_FIVE_ENABLED ? ', your Top 5s' : ''} and your own lists live in Library.`}
+        action={<button type="button" className="btn btn-ghost btn-sm" onClick={() => navigate('/my-lists')}>Back to Library</button>}
       />
     );
   }

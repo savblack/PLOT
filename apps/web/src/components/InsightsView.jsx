@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { libraryHistoryPath } from '@plot/core/navigation.js';
 import { useApp } from '../hooks/useApp.js';
 import { useHistory } from '../hooks/useHistory.js';
 import { useHistoryDetails } from '../hooks/useHistoryDetails.js';
@@ -562,7 +563,7 @@ export default function InsightsView() {
       onPeriod={setPeriod}
       onFindTitle={() => { if (!entries.length) track(EVENTS.ACTIVATION_NUDGE_ADD_CLICKED, { surface: 'insights' }); openSearch?.(); }}
       onImport={(id) => { track(EVENTS.ACTIVATION_NUDGE_IMPORT_CLICKED, { surface: 'insights', source: id }); navigate(`/import?source=${id}`); }}
-      onRate={() => navigate('/history')}
+      onRate={() => navigate(libraryHistoryPath())}
       importSources={importSources}
       profile={profile}
       topLists={topLists}

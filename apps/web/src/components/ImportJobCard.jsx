@@ -4,6 +4,7 @@
 // Mobile: apps/mobile/components/ImportJobCard.tsx, on the same core hook.
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { libraryHistoryPath } from '@plot/core/navigation.js';
 import { importCardsShown, importJobTitle, importJobStatusLine, importJobActive, importJobFinished, importSourceName } from '@plot/core/importJobs.js';
 import { IMPORT_ENTRY_POINTS, createImportReporter, IMPORT_FAILURE_REASONS } from '@plot/core/importPipeline.js';
 import { IMPORT_JOBS } from '../copy/importJobs.js';
@@ -66,7 +67,7 @@ function JobCard({ user, job, queued, cancel, dismiss }) {
           <button type="button" className="btn btn-primary btn-sm" onClick={() => navigate(`/import?job=${job.id}&from=${IMPORT_ENTRY_POINTS.ONBOARDING}`)}>{C.reviewCta}</button>
         )}
         {!active && job.status !== 'cancelled' && job.imported > 0 && job.review_count === 0 && (
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => { dismiss(); navigate('/history'); }}>{C.historyCta}</button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => { dismiss(); navigate(libraryHistoryPath()); }}>{C.historyCta}</button>
         )}
         {job.status === 'failed' && (
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => { dismiss(); navigate(`/settings?section=connections&source=${job.source}`); }}>{C.retryCta}</button>

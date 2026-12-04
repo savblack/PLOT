@@ -38,7 +38,7 @@ export const CUSTOM_LISTS = Object.freeze({
     next_air_date: 'Next episode air date',
     recently_added: 'Recently added',
   }),
-  backToMyLists: 'My Lists',
+  backToMyLists: 'Library',
   yourLists: 'Your lists',
   gridView: 'Grid view',
   listView: 'List view',
@@ -51,11 +51,11 @@ export const CUSTOM_LISTS = Object.freeze({
   // My Lists sections: fold one shut, or put them in your own order
   // (profile.ui_prefs.myLists, rules in uiPrefs.js).
   sections: Object.freeze({
-    title: 'Customize My Lists',
-    body: 'Drag a section, or use the arrows, to put My Lists in the order you like.',
+    title: 'Customize Library',
+    body: 'Drag a section, or use the arrows, to put your lists in the order you like.',
     // Mobile has no drag, and draws Watchlist, Favorites and custom lists as
     // separate sections that move together as one row.
-    bodyArrows: 'Use the arrows to put My Lists in the order you like. The same order shows on the web.',
+    bodyArrows: 'Use the arrows to put your lists in the order you like. The same order shows on the web.',
     listsGroup: 'Watchlist and your lists',
     moveUp: (name) => `Move ${name} up`,
     moveDown: (name) => `Move ${name} down`,

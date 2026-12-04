@@ -9,10 +9,13 @@ export const APP_NAV_ITEMS = [
   // Mobile lists it in its drawer (DrawerMenu.tsx) in the same place.
   { id: 'new-releases', label: 'New Releases', path: '/new-releases', primary: false },
   { id: 'calendar', label: 'Calendar', path: '/calendar', primary: true },
-  { id: 'my-lists', label: 'My Lists', path: '/my-lists', primary: true },
-  // Own page on web. Mobile keeps the My Lists tab and also opens this from
-  // the drawer and the tab bar. MY_LISTS_TABS below keeps its 'history' entry.
-  { id: 'history', label: 'History', path: '/history', primary: true },
+  // Library: everything you have saved and watched in one place (Savannah,
+  // 4 Dec 2026). It is the old My Lists page with History inside it as a tab
+  // (LIBRARY_TABS below on web, MY_LISTS_TABS on mobile). The id and the path
+  // stay `my-lists` so saved sidebar orders, bookmarks and every existing
+  // link keep working. /history is not a nav item any more: it redirects to
+  // libraryHistoryPath().
+  { id: 'my-lists', label: 'Library', path: '/my-lists', primary: true },
   // Insights: what your watching says about you, Free and Premium on one page
   // (Savannah, 21 Nov 2026). Not primary, so it stays out of the tab bar.
   // Mobile lists it in its drawer (DrawerMenu.tsx) in the same place.
@@ -38,6 +41,9 @@ export const VIEW_TITLES = APP_NAV_ITEMS.reduce(
   (titles, item) => ({ ...titles, [item.id]: item.id === 'home' ? 'plot' : item.label }),
   {
     'design-system': 'Design System',
+    // Not a nav item since it moved into Library, but still a name the search
+    // scope chips and the Library tab read.
+    history: 'History',
     requests: 'Follow requests',
     notifications: 'Notifications',
     // No sidebar item yet (round 2 decision): reached from Home, the follow
@@ -109,8 +115,44 @@ export function viewFromPath(pathname) {
   return navItem?.id ?? fallbackView;
 }
 
-/* Sub-tabs nested under My Lists on MOBILE. Web no longer has them: My Lists
-   is one scroll of every list and History has its own route (/history). */
+/** The query parameter that picks a Library tab, on web and on mobile. */
+export const LIBRARY_TAB_PARAM = 'tab';
+
+/* The two tabs of the Library page on WEB: every list in one scroll, and
+   History. `lists` is the default and carries no parameter. */
+export const LIBRARY_TABS = [
+  { id: 'lists',   label: 'Lists'   },
+  { id: 'history', label: 'History' },
+];
+
+/**
+ * Which Library tab a URL's query names. Anything but `history` is Lists, so
+ * an unknown or missing value never lands on an empty page.
+ *
+ * @param {{ get: (key: string) => string | null | undefined } | null | undefined} params
+ * @returns {'lists' | 'history'}
+ */
+export function libraryTabFromParams(params) {
+  return params?.get(LIBRARY_TAB_PARAM) === 'history' ? 'history' : 'lists';
+}
+
+/**
+ * The address of History inside Library, keeping whatever query the caller
+ * already had (a stat drill-down, ?share=), so an old /history link lands on
+ * the same view it always opened.
+ *
+ * @param {string | URLSearchParams | Record<string, string> | null} [search]
+ * @returns {string}
+ */
+export function libraryHistoryPath(search) {
+  const params = new URLSearchParams(typeof search === 'string' ? search.replace(/^\?/, '') : search || undefined);
+  params.delete(LIBRARY_TAB_PARAM);
+  const rest = params.toString();
+  return `/my-lists?${LIBRARY_TAB_PARAM}=history${rest ? `&${rest}` : ''}`;
+}
+
+/* Sub-tabs of Library on MOBILE (the Show menu). Web has two tabs instead
+   (LIBRARY_TABS above): every list in one scroll, and History. */
 export const MY_LISTS_TABS = [
   { id: 'all',       label: 'All'           },
   { id: 'watching',  label: 'Watching'      },

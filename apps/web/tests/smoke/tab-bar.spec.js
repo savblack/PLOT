@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 const url = '/tests/smoke/fixtures/tab-bar.html';
 
-test('a phone gets a bottom tab bar with the four everyday places and More', async ({ page }) => {
+test('a phone gets a bottom tab bar with the three everyday places and More', async ({ page }) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.setViewportSize({ width: 390, height: 800 });
@@ -11,11 +11,11 @@ test('a phone gets a bottom tab bar with the four everyday places and More', asy
   const bar = page.getByRole('navigation', { name: 'Main navigation' });
   await expect(bar).toBeVisible();
   // Each tab shows its name under the icon (Nov 20), and that word is its name.
-  await expect(bar.getByRole('button')).toHaveCount(5);
-  for (const name of ['Home', 'Calendar', 'My Lists', 'History', 'More']) {
+  await expect(bar.getByRole('button')).toHaveCount(4);
+  for (const name of ['Home', 'Calendar', 'Library', 'More']) {
     await expect(bar.getByRole('button', { name, exact: true })).toBeVisible();
   }
-  await expect(bar.getByRole('button')).toHaveText(['Home', 'Calendar', 'My Lists', 'History', 'More']);
+  await expect(bar.getByRole('button')).toHaveText(['Home', 'Calendar', 'Library', 'More']);
   await expect(bar.getByRole('button', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
 
   // One tap moves between places.
