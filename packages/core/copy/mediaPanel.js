@@ -92,10 +92,10 @@ export const MEDIA_PANEL = {
   changeRegion: 'Change region',
   moreProviders: (count) => `+${count}`,
   // The pop-up a subscription chip opens for a service the viewer has not
-  // picked (core/signupLinks.js). The commission line is the disclosure the FTC
-  // expects beside the link itself, not only in the Terms.
+  // picked (core/signupLinks.js). No commission line here by Savannah's choice
+  // (2026-12-04): the affiliate disclosure lives in the Terms and Privacy pages.
   signUpTitle: (service) => `Sign up for ${service}`,
-  signUpMessage: (title, service) => `${title ? `${title} is` : 'This is'} streaming on ${service}, which isn't one of your services. Plot may earn a commission if you sign up.`,
+  signUpMessage: (title, service) => `${title ? `${title} is` : 'This is'} streaming on ${service}, which isn't one of your services.`,
   signUpConfirm: 'Sign up',
   // The two scores read as a pair, with the audience review beside them.
   critics: 'Critics',
