@@ -3753,6 +3753,29 @@ a.provider-chip--link:hover {
   text-underline-offset: 2px;
 }
 
+/* Affiliate sign-up links: quiet text links, never accent (they are not an
+   approved accent cue). Each link stays on one line; the row wraps. */
+.providers-signup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.75rem;
+  margin: 0.4rem 0 0;
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+.providers-signup a {
+  color: var(--text-secondary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+}
+.providers-signup a:hover { color: var(--text-primary); }
+.providers-signup-note {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+}
+
 .providers-sublabel {
   font-size: 0.7rem;
   font-weight: 600;

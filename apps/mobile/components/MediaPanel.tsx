@@ -75,6 +75,7 @@ import { CastFollowCard, CrewFollowRow } from './people/FollowControls';
 import { useFollowPerson } from './people/useFollowPerson';
 import { PREMIUM_SETTINGS_PATH } from '../lib/premium';
 import { offersFromTmdb, networksFromDetails, regionDisplayName } from '@plot/core/availability.js';
+import { signupLinksFor, signupLinkClickProps, type SignupLink } from '@plot/core/signupLinks.js';
 import { fetchCriticScore, reportAwardsShown, pickAudienceQuote, getConsensusLine, audienceScoreFromDetails } from '@plot/core/reviews.js';
 import { canCreateCustomList } from '@plot/core/premium.js';
 import { TOP_LIST_SIZE } from '@plot/core/listCollections.js';
@@ -1247,6 +1248,19 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
   };
   const audienceScore = audienceScoreFromDetails(details);
   const hasWatchOffers = whereToWatch.streaming.length > 0 || whereToWatch.rentBuy.length > 0 || whereToWatch.inCinemas;
+  // Affiliate sign-up links for services the viewer has not picked (mirrors web).
+  const signupLinks = useMemo(() => signupLinksFor({
+    offers: whereToWatch.streaming,
+    streamingProviders: profile?.streaming_providers,
+    region: whereToWatch.region,
+  }), [whereToWatch.streaming, whereToWatch.region, profile?.streaming_providers]);
+  const openSignupLink = (link: SignupLink) => {
+    track(EVENTS.SIGNUP_LINK_CLICKED, signupLinkClickProps({ link, tmdbId: itemId, mediaType: itemType, region: whereToWatch.region }));
+    Linking.openURL(link.url).catch((e) => {
+      console.warn('[MediaPanel] failed to open sign-up link', e);
+      notify("Couldn't open link", 'Please try again in a moment.');
+    });
+  };
   const watchNetworks = isMovie ? [] : networksFromDetails(details);
   const watchRegionName = regionDisplayName(whereToWatch.region);
   const stackProviders = (hasWatchOffers
@@ -1575,6 +1589,16 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
                               </TouchableOpacity>
                             ))}
                           </ScrollView>
+                        )}
+                        {signupLinks.length > 0 && (
+                          <View style={styles.signupRow}>
+                            {signupLinks.map(link => (
+                              <TouchableOpacity key={link.service} onPress={() => openSignupLink(link)} accessibilityRole="link" hitSlop={8}>
+                                <Text style={styles.signupLink} numberOfLines={1}>{MEDIA_PANEL.signUpFor(link.service)}</Text>
+                              </TouchableOpacity>
+                            ))}
+                            <Text style={styles.signupNote}>{MEDIA_PANEL.signUpCommission}</Text>
+                          </View>
                         )}
                         {whereToWatch.rentBuy.length > 0 && (
                           <>
@@ -1971,6 +1995,9 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   providerName: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.xs, color: colors.textPrimary, maxWidth: 90 },
   providersEmpty: { fontFamily: fontFamily.sans, fontSize: fontSize.xs, color: colors.textMuted, marginBottom: spacing.md, lineHeight: 18 },
   providersAttribution: { fontFamily: fontFamily.sans, fontSize: 11, color: colors.textMuted, marginBottom: spacing.md, lineHeight: 15 },
+  signupRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: spacing.md, rowGap: 4, marginBottom: spacing.md },
+  signupLink: { fontFamily: fontFamily.sans, fontSize: fontSize.xs, color: colors.textSecondary, textDecorationLine: 'underline' },
+  signupNote: { fontFamily: fontFamily.sans, fontSize: 11, color: colors.textMuted },
   providerSublabel: { fontFamily: fontFamily.sansBold, fontSize: 10, letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textMuted, marginTop: spacing.xs, marginBottom: spacing.sm },
   // Trailer card — 16:9 backdrop with a play affordance; opens YouTube on tap.
   trailerCard: { height: (SCREEN_W - spacing.xl * 2) * 9 / 16, borderRadius: radii.md, overflow: 'hidden', backgroundColor: colors.surfaceSunken, alignItems: 'center', justifyContent: 'center', marginTop: spacing.md, marginBottom: spacing.sm },
