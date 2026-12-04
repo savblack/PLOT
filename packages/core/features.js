@@ -122,8 +122,11 @@ export const PERSON_ALERTS_ENABLED = false;
 
 /**
  * COMMUNITY_PAGE_ENABLED: the community guidelines page inside the app
- * (/community on web, the Settings row on iPhone) and the links to it. The
- * marketing site's own page (theplot.tv/community.html) is separate.
+ * (/community on web). Off, the Community Standards link in the sign-in and
+ * sign-out agreement lines opens the marketing site's page instead
+ * (theplot.tv/community), so the agreement still names the standards. The
+ * iPhone Settings row always opens that website page and is not behind this
+ * switch: App Store guideline 1.2 needs the standards reachable in the app.
  */
 export const COMMUNITY_PAGE_ENABLED = false;
 

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { PUBLIC_PROFILES_ENABLED } from '../../../../packages/core/features.js';
+import { COMMUNITY_PAGE_ENABLED, PUBLIC_PROFILES_ENABLED } from '../../../../packages/core/features.js';
 
 const pageErrors = [];
 
@@ -27,6 +27,9 @@ test('auth routes render their forms', async ({ page }) => {
 
   await page.goto('/signup');
   await expect(page.getByRole('button', { name: /create account|sign up/i })).toBeVisible();
+  // The agreement line names the Community Standards even while the in-app page
+  // is hidden (COMMUNITY_PAGE_ENABLED): the link then opens the website's page.
+  await expect(page.getByRole('link', { name: 'Community Standards' })).toHaveAttribute('href', COMMUNITY_PAGE_ENABLED ? '/community' : 'https://theplot.tv/community');
 });
 
 test('legal routes render', async ({ page }) => {
