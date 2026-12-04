@@ -27,7 +27,7 @@ import { errorText, reportLog } from '../_shared/posthogLog.ts';
 // Wildcard CORS was needless here — unlike newsletter-subscribe (called by
 // arbitrary email clients and marketing embeds), this is only ever called
 // from the app itself. Not directly exploitable given the bearer-token auth
-// below, but tightened for defense-in-depth, matching watch-availability's pattern.
+// below, but tightened for defense-in-depth.
 function allowedOrigin(origin: string | null) {
   if (!origin) return 'https://app.theplot.tv';
   try {
