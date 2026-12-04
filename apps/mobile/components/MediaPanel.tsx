@@ -74,7 +74,7 @@ import { PEOPLE } from '@plot/core/copy/people.js';
 import { CastFollowCard, CrewFollowRow } from './people/FollowControls';
 import { useFollowPerson } from './people/useFollowPerson';
 import { PREMIUM_SETTINGS_PATH } from '../lib/premium';
-import { fetchVerifiedAvailability, offersFromTmdb, networksFromDetails, regionDisplayName } from '@plot/core/availability.js';
+import { offersFromTmdb, networksFromDetails, regionDisplayName } from '@plot/core/availability.js';
 import { fetchCriticScore, reportAwardsShown, pickAudienceQuote, getConsensusLine, audienceScoreFromDetails } from '@plot/core/reviews.js';
 import { canCreateCustomList } from '@plot/core/premium.js';
 import { TOP_LIST_SIZE } from '@plot/core/listCollections.js';
@@ -1135,31 +1135,22 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
       setLoading(true); setError(false); setTrailerPlaying(false);
       setCriticScore(null); setAudienceQuote(null);
       const region = getTmdbRegion();
-      const [det, prov, verified] = await Promise.all([
+      const [det, prov] = await Promise.all([
         isMovie ? tmdb.getMovieDetails(itemId) : tmdb.getTVDetails(itemId),
         tmdb.getWatchProviders(itemId, itemType),
-        fetchVerifiedAvailability({ tmdbId: itemId, mediaType: itemType, region }),
       ]);
       if (cancelled) return;
       if (!det) { setError(true); } else {
         setDetails(det);
         track(EVENTS.TITLE_VIEWED, { tmdb_id: itemId, media_type: itemType });
         const regionData = prov?.results?.[region] || {};
-        const fallbackOffers = offersFromTmdb(regionData).map((offer) => ({
+        const offers = offersFromTmdb(regionData).map((offer) => ({
           provider_id: offer.providerId,
           provider_name: offer.providerName,
           logo_path: offer.logoPath,
           offerType: offer.offerType,
           providerUrl: offer.providerUrl,
         }));
-        const offerTypeLabels: Record<string, string> = { flatrate: 'Subscription', rent: 'Rent', buy: 'Buy', free: 'Free', ads: 'Free with ads' };
-        const offers = verified?.offers?.length ? verified.offers.map((offer: any) => ({
-          provider_id: offer.providerId,
-          provider_name: offer.providerName,
-          logo_path: offer.logoPath,
-          offerType: offerTypeLabels[offer.offerType] || offer.offerType,
-          providerUrl: offer.providerUrl,
-        })) : fallbackOffers;
         const dedupe = (list: any[]) => {
           const seen = new Set<number>();
           return list.filter((p: any) => (seen.has(p.provider_id) ? false : (seen.add(p.provider_id), true)));
@@ -1172,7 +1163,7 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
           const days = (Date.now() - new Date(det.release_date).getTime()) / 86400000;
           inCinemas = det.status === 'Released' && days >= 0 && days <= 90 && streaming.length === 0 && rentBuy.length === 0;
         }
-        setWhereToWatch({ streaming, rentBuy, inCinemas, region, justwatchLink: verified?.title_url || regionData.link || null });
+        setWhereToWatch({ streaming, rentBuy, inCinemas, region, justwatchLink: regionData.link || null });
         const hasOffers = streaming.length > 0 || rentBuy.length > 0 || inCinemas;
         if (showStreamingArrivalAsk(itemType, hasOffers)) setWatchOpen(true);
         // Critic score + audience quote depend on the imdb_id this same call just

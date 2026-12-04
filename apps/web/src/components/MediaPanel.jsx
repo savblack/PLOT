@@ -55,7 +55,7 @@ import {
   isSeriesComplete,
 } from '@plot/core/watchingProgress.js';
 import { fallbackEpisodeRuntime, showTimeLeft, timeLeftCaption } from '@plot/core/timeLeft.js';
-import { fetchVerifiedAvailability, formatOfferPrice, offersFromTmdb, networksFromDetails, regionDisplayName } from '@plot/core/availability.js';
+import { formatOfferPrice, offersFromTmdb, networksFromDetails, regionDisplayName } from '@plot/core/availability.js';
 import { fetchCriticScore, reportAwardsShown, pickAudienceQuote, getConsensusLine, audienceScoreFromDetails } from '@plot/core/reviews.js';
 import LoadingSpinner from './LoadingSpinner.jsx';
 import ResponsiveDialog from './ResponsiveDialog.jsx';
@@ -1388,10 +1388,9 @@ export default function MediaPanel({ itemId, itemType, initialListOpen = false, 
     setCriticScore(null);
     setAudienceQuote(null);
     const region = getTmdbRegion();
-    const [det, prov, verified] = await Promise.all([
+    const [det, prov] = await Promise.all([
       isMovie ? tmdb.getMovieDetails(itemId) : tmdb.getTVDetails(itemId),
       tmdb.getWatchProviders(itemId, itemType),
-      fetchVerifiedAvailability({ tmdbId: itemId, mediaType: itemType, region }),
     ]);
     // A newer title (or a close) started while this one loaded; its load owns
     // the panel and the loading flag now.
@@ -1401,11 +1400,7 @@ export default function MediaPanel({ itemId, itemType, initialListOpen = false, 
     } else {
       setDetails(det);
       const regionData = prov?.results?.[region] || {};
-      const fallbackOffers = offersFromTmdb(regionData);
-      const offers = verified?.offers?.length ? verified.offers.map((offer) => ({
-        ...offer,
-        offerType: { flatrate: 'Subscription', rent: 'Rent', buy: 'Buy', free: 'Free', ads: 'Free with ads' }[offer.offerType] || offer.offerType,
-      })) : fallbackOffers;
+      const offers = offersFromTmdb(regionData);
       const streaming = offers.filter((offer) => ['Subscription', 'Free', 'Free with ads'].includes(offer.offerType));
       const rentBuy = offers.filter((offer) => ['Rent', 'Buy'].includes(offer.offerType));
       // Cinema detection: movie released within last 90 days with no digital availability yet
@@ -1428,7 +1423,7 @@ export default function MediaPanel({ itemId, itemType, initialListOpen = false, 
         streaming,
         rentBuy,
         inCinemas,
-        justwatchLink: verified?.title_url || regionData.link || null,
+        justwatchLink: regionData.link || null,
         region,
       });
       const hasOffers = streaming.length > 0 || rentBuy.length > 0 || inCinemas;

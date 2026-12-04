@@ -6,7 +6,6 @@ var defaults = {
   supabaseUrl: "",
   supabaseAnonKey: "",
   tmdbProxyUrl: "",
-  watchAvailabilityUrl: "",
   criticScoreUrl: "",
   traktClientId: "",
   simklClientId: "",

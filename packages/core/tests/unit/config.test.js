@@ -8,7 +8,6 @@ test('getConfig starts with the documented defaults', () => {
     supabaseUrl: '',
     supabaseAnonKey: '',
     tmdbProxyUrl: '',
-    watchAvailabilityUrl: '',
     criticScoreUrl: '',
     traktClientId: '',
     simklClientId: '',
