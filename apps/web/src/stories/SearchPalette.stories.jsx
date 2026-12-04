@@ -3,6 +3,7 @@ import { configure } from '@plot/core/config.js';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import { AppContext } from '../hooks/useApp.js';
 import SearchPalette from '../components/SearchPalette.jsx';
+import { figma } from './figma.js';
 
 /* The real palette against live TMDB via the proxy in .env. `user` is null so
    the friends RPC is never called and useHistory never touches Supabase. The
@@ -30,7 +31,7 @@ export default {
   title: 'Search/SearchPalette',
   component: SearchPalette,
   tags: ['interaction-test'],
-  parameters: { layout: 'fullscreen', a11y: { test: 'error' } },
+  parameters: { ...figma('SearchField'), layout: 'fullscreen', a11y: { test: 'error' } },
   decorators: [
     (Story) => (
       <MemoryRouter>
