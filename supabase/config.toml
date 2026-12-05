@@ -255,3 +255,9 @@ verify_jwt = true
 # never falls back to the default for this one function.
 [functions.critic-score]
 verify_jwt = true
+
+# Books and games search for the stage D/E catalog. Signed-in users only: the
+# function also checks the token belongs to a user, because verify_jwt alone
+# admits the public anon key. Declared so a deploy never falls back to default.
+[functions.catalog-search]
+verify_jwt = true

@@ -23,8 +23,10 @@ on merge to main.
 - Done: `packages/core/mediaCatalog.js` (+ unit test, 8 pass), `MEDIA_CATALOG_ENABLED=false` in `packages/core/features.js`, migration `supabase/migrations/20261205100000_media_items_catalog.sql` (additive, read-only RLS).
 - Checks passed: core unit tests (1653 pass, 0 fail), core:check, migrations:check, migrations:contract, lint (0 errors).
 - Checks pending: `pnpm run db:migration-test` (needs postgresql@17 and prod credentials), `pnpm run staging:test`, `pnpm run build`, `pnpm run check`.
+- Done (2nd checkpoint): edge function `supabase/functions/catalog-search/index.ts` (books via Open Library, games via IGDB, signed-in users only, caches into `media_items` + `media_book`/`media_game`), `verify_jwt` entry in `supabase/config.toml`, generated bundle `_shared/mediaCatalog.generated.js` via `scripts/build-media-catalog.mjs` (wired into `pnpm run lint`), doc line in `docs/ops/ci-sync-guards.md`. `pnpm run edge:check`: 43 functions clean. NOT run against live providers (no Twitch keys, no deployed function, tables not on any database yet), so the HTTP calls are untested.
+- Needed before launch: secrets `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET` (after the IGDB agreement), optional `OPENLIBRARY_CONTACT`; a per-caller rate limit like `critic-score`'s (none yet); a Staging run of the function after the migration is applied there.
 - Next actions, in order:
-  1. Edge function `catalog-search` (Deno): query Open Library search.json and IGDB (Twitch app token; secrets `TWITCH_CLIENT_ID`/`TWITCH_CLIENT_SECRET` server-side only), map with `mediaCatalog.js`, upsert into `media_items` + extension tables with the service role, declare `verify_jwt` in `supabase/config.toml`, run `pnpm run edge:check`.
+  1. (done, see above)
   2. Hardcover adapter: check the live GraphQL response shape with a key before writing the normalizer (not guessed here).
   3. Library rows for the new kinds (status + progress columns), widen the `media_type` CHECKs on user tables expand-then-contract, add `media_item_id` beside `tmdb_id`.
   4. Search chips (All, Screen, Books, Games), title panel for new kinds, onboarding verbs, one PostHog event per new action via `packages/core/analyticsEvents.js`.

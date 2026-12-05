@@ -25,5 +25,8 @@ run its regenerate command. Never hand-edit the generated side:
 - `migrations:check` — no migration may recreate a function with a different
   `ON CONFLICT` target without acknowledging it. See `docs/ops/migrations.md`.
 - `copy:check` — no app file may hardcode a string that `packages/core/copy` owns.
+- `media-catalog` (run by `pnpm run lint` with `--check`) — `supabase/functions/_shared/mediaCatalog.generated.js`
+  must match `packages/core/mediaCatalog.js`, which the `catalog-search` edge function uses
+  (edge functions cannot import core). Edit `mediaCatalog.js`, run `pnpm run media-catalog`.
 - `core:check` — every `@plot/core/…` import must resolve to a file in this checkout.
   Why it exists alongside `tsc`, and why worktrees must be siblings: `docs/ops/agent-worktrees.md`.
