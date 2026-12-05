@@ -5,6 +5,9 @@
  * POST { q: string, kinds?: ('book'|'game')[] }   (kinds optional; default both)
  * -> { results: MediaItem[] (each with its catalog `id`), failed: string[] }
  *
+ * - Off until the function secret CATALOG_SEARCH_ENABLED is "true". The app's
+ *   MEDIA_CATALOG_ENABLED switch cannot stop a direct call, so this does: merged
+ *   and deployed, the function answers 503 and makes no provider request.
  * - Signed-in users only. verify_jwt alone also admits the public anon key, so
  *   the function checks the token belongs to a real user before it spends a
  *   provider request.
@@ -157,6 +160,7 @@ Deno.serve(async (req) => {
   const origin = req.headers.get('Origin');
   if (req.method === 'OPTIONS') return new Response(null, { headers: cors(origin) });
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, origin, 405);
+  if (Deno.env.get('CATALOG_SEARCH_ENABLED') !== 'true') return json({ error: 'Not available' }, origin, 503);
 
   const body = await req.json().catch(() => null);
   const q = typeof body?.q === 'string' ? body.q.trim() : '';
