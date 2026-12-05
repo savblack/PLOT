@@ -5,6 +5,16 @@
  * POST { q: string, kinds?: ('book'|'game')[] }   (kinds optional; default both)
  * -> { results: MediaItem[] (each with its catalog `id`), failed: string[] }
  *
+ * POST { isbns: string[] }   (1 to 20; used by the Goodreads and StoryGraph import)
+ * -> { results: MediaItem[], matches: { [isbn]: catalog id }, failed: string[] }
+ *    One Open Library request for the whole batch. An ISBN with no match is
+ *    simply absent from `matches`.
+ *
+ * Either shape answers { results: [], failed: [], rateLimited: true } (status
+ * 200, so the client can read it) when the caller or Plot as a whole is over
+ * the allowance in admit_catalog_search_request (20261205120000): 40 a minute
+ * and 600 an hour for one account, 120 a minute for everyone together.
+ *
  * - Off until the function secret CATALOG_SEARCH_ENABLED is "true". The app's
  *   MEDIA_CATALOG_ENABLED switch cannot stop a direct call, so this does: merged
  *   and deployed, the function answers 503 and makes no provider request.
@@ -19,8 +29,9 @@
  * - IGDB needs TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET as function secrets and
  *   a commercial agreement with IGDB before launch. Optional OPENLIBRARY_CONTACT
  *   (an email or URL) goes in the User-Agent, which Open Library asks for.
- * - No per-caller rate limit yet (see AGENT_HANDOFF.md): add one like
- *   critic-score's before MEDIA_CATALOG_ENABLED goes on.
+ * - Every admitted request counts against the caller's hourly allowance and a
+ *   shared per-minute one. If the count cannot be read, the request is refused
+ *   rather than let through uncounted.
  */
 import { adminClient } from '../_shared/supabaseAdmin.ts';
 import { reportError } from '../_shared/posthogLog.ts';
@@ -63,13 +74,43 @@ function userAgent() {
   return contact ? `Plot (theplot.tv; ${contact})` : 'Plot (theplot.tv)';
 }
 
-async function searchBooks(q: string): Promise<Item[]> {
-  const fields = 'key,title,author_name,first_publish_year,cover_i,isbn,number_of_pages_median,subject';
-  const url = `https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=${LIMIT}&fields=${fields}`;
-  const res = await fetch(url, { headers: { 'User-Agent': userAgent() }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+const OPENLIBRARY_FIELDS = 'key,title,author_name,first_publish_year,cover_i,isbn,number_of_pages_median,subject';
+
+// deno-lint-ignore no-explicit-any
+async function openLibraryDocs(q: string, limit: number, timeoutMs = TIMEOUT_MS): Promise<any[]> {
+  const url = `https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=${limit}&fields=${OPENLIBRARY_FIELDS}`;
+  const res = await fetch(url, { headers: { 'User-Agent': userAgent() }, signal: AbortSignal.timeout(timeoutMs) });
   if (!res.ok) throw new Error(`openlibrary ${res.status}`);
   const body = await res.json();
-  return (Array.isArray(body?.docs) ? body.docs : []).map(normalizeOpenLibraryBook).filter(Boolean);
+  return Array.isArray(body?.docs) ? body.docs : [];
+}
+
+async function searchBooks(q: string): Promise<Item[]> {
+  return (await openLibraryDocs(q, LIMIT)).map(normalizeOpenLibraryBook).filter(Boolean);
+}
+
+const MAX_ISBNS = 20;
+const ISBN_TIMEOUT_MS = 10_000; // a 20-ISBN query is slower than a title search
+const ISBN = /^(\d{13}|\d{9}[\dX])$/;
+
+/**
+ * Every requested ISBN's work, in one request. A work's `isbn` list holds all
+ * its editions' ISBNs (10 and 13 digit), so the requested ones are matched
+ * against the raw list before the mapping trims it. Each item carries
+ * `matchedIsbns`, which the handler turns into `matches` once the catalog ids
+ * are known.
+ */
+async function lookupIsbns(isbns: string[]): Promise<Item[]> {
+  const docs = await openLibraryDocs(`isbn:(${isbns.join(' OR ')})`, MAX_ISBNS * 2, ISBN_TIMEOUT_MS);
+  const wanted = new Set(isbns);
+  const items: Item[] = [];
+  for (const doc of docs) {
+    const item = normalizeOpenLibraryBook(doc);
+    if (!item) continue;
+    const matchedIsbns = (Array.isArray(doc.isbn) ? doc.isbn : []).filter((i: unknown) => typeof i === 'string' && wanted.has(i));
+    if (matchedIsbns.length) items.push({ ...item, matchedIsbns });
+  }
+  return items;
 }
 
 // The Twitch app token lasts weeks; keep it for the life of the isolate.
@@ -163,19 +204,39 @@ Deno.serve(async (req) => {
   if (Deno.env.get('CATALOG_SEARCH_ENABLED') !== 'true') return json({ error: 'Not available' }, origin, 503);
 
   const body = await req.json().catch(() => null);
-  const q = typeof body?.q === 'string' ? body.q.trim() : '';
-  if (q.length < 2 || q.length > 100) return json({ error: 'Invalid q' }, origin, 400);
-  const requested: unknown[] = Array.isArray(body?.kinds) ? body.kinds : [...KINDS];
-  const kinds = KINDS.filter((k) => requested.includes(k));
-  if (!kinds.length) return json({ error: 'Invalid kinds' }, origin, 400);
+  const isbnMode = Array.isArray(body?.isbns);
+  let q = '';
+  let isbns: string[] = [];
+  let kinds: Kind[] = ['book'];
+  if (isbnMode) {
+    isbns = [...new Set((body.isbns as unknown[]).filter((i): i is string => typeof i === 'string' && ISBN.test(i)))];
+    if (!isbns.length || body.isbns.length > MAX_ISBNS) return json({ error: 'Invalid isbns' }, origin, 400);
+  } else {
+    q = typeof body?.q === 'string' ? body.q.trim() : '';
+    if (q.length < 2 || q.length > 100) return json({ error: 'Invalid q' }, origin, 400);
+    const requested: unknown[] = Array.isArray(body?.kinds) ? body.kinds : [...KINDS];
+    kinds = KINDS.filter((k) => requested.includes(k));
+    if (!kinds.length) return json({ error: 'Invalid kinds' }, origin, 400);
+  }
 
   const admin = adminClient();
   const jwt = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
   const { data: userData, error: userError } = await admin.auth.getUser(jwt);
   if (userError || !userData?.user) return json({ error: 'Sign in to search' }, origin, 401);
 
+  // Counted before any provider request. An unreadable count refuses the
+  // request: letting it through would make the limit optional exactly when
+  // the database is struggling.
+  const { data: admitted, error: quotaError } = await admin.rpc('admit_catalog_search_request', {
+    p_user_id: userData.user.id,
+  });
+  if (quotaError) reportError('catalog-search', '[catalog-search] quota check failed', quotaError.message);
+  if (quotaError || !admitted) {
+    return json({ results: [], failed: [], rateLimited: true, ...(isbnMode ? { matches: {} } : {}) }, origin);
+  }
+
   const searches: Record<Kind, () => Promise<Item[]>> = {
-    book: () => searchBooks(q),
+    book: () => (isbnMode ? lookupIsbns(isbns) : searchBooks(q)),
     game: () => searchGames(q),
   };
   const settled = await Promise.allSettled(kinds.map((k) => searches[k]()));
@@ -190,6 +251,17 @@ Deno.serve(async (req) => {
     }
   });
 
-  const results = await cacheItems(admin, items);
-  return json({ results, failed }, origin);
+  const cached = await cacheItems(admin, items);
+  if (!isbnMode) return json({ results: cached, failed }, origin);
+
+  // Without catalog ids nothing can be matched. Say the lookup failed, so the
+  // import retries these ISBNs later instead of reporting "no such book".
+  if (cached.some((i: Item) => !i.id) && !failed.includes('book')) failed.push('book');
+
+  const matches: Record<string, string> = {};
+  const results = cached.map(({ matchedIsbns, ...item }: Item) => {
+    if (item.id) for (const isbn of matchedIsbns ?? []) matches[isbn] ??= item.id;
+    return item;
+  });
+  return json({ results, matches, failed }, origin);
 });

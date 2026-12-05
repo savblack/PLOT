@@ -47,6 +47,9 @@ export const FAILED_ACTIONS = Object.freeze({
   WATCH_PROGRESS:          'watch_progress',
   // Saving a book, audiobook or game to the library (mediaLibrary.js).
   MEDIA_ITEM_SAVE:         'media_item_save',
+  // Changing its progress, rating or note, and taking it out of the library.
+  MEDIA_ITEM_UPDATE:       'media_item_update',
+  MEDIA_ITEM_REMOVE:       'media_item_remove',
   PROFILE_UPDATE:          'profile_update',
   FOLLOW:                  'follow',
   UNFOLLOW:                'unfollow',
