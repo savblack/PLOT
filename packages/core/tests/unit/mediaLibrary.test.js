@@ -5,7 +5,9 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { configure } from '../../config.js';
-import { saveMediaItem, searchCatalog, loadMediaLibrary } from '../../mediaLibrary.js';
+import {
+  saveMediaItem, searchCatalog, loadMediaLibrary, lookupCatalogIsbns, updateMediaItem, removeMediaItem,
+} from '../../mediaLibrary.js';
 import { createInMemorySupabase } from '../support/inMemorySupabase.js';
 
 // Inline ids stand in for catalog rows; nothing here names a real title.
@@ -82,6 +84,53 @@ test('loadMediaLibrary returns the rows it reads', async () => {
   assert.equal(rows.length, 1);
 });
 
+test('lookupCatalogIsbns does nothing while the catalog switch is off', async () => {
+  setup();
+  assert.deepEqual(await lookupCatalogIsbns(['9780000000002']), { results: [], matches: {}, failed: [] });
+});
+
+const ROW = { id: 'r1', media_item_id: 'item-1', status: 'in_progress', progress_unit: 'percent', progress_value: 10, rating: null, note: null };
+
+test('an update sends only the fields that changed, plus updated_at', async () => {
+  const { client, failures } = setup({ media_library: [{ ...ROW }] });
+  assert.equal((await updateMediaItem(ROW, { progressValue: 55 })).ok, true);
+  const row = client.__db.tables.media_library[0];
+  assert.equal(row.progress_value, 55);
+  assert.equal(row.status, 'in_progress');
+  assert.ok(row.updated_at);
+  assert.equal((await updateMediaItem(ROW, { rating: 4.5, note: '  ' })).ok, true);
+  assert.equal(row.rating, 4.5);
+  assert.equal(row.note, null); // a blank note clears it
+  assert.equal(row.progress_value, 55);
+  assert.equal((await updateMediaItem(ROW, { rating: null })).ok, true);
+  assert.equal(row.rating, null);
+  assert.equal(failures.length, 0);
+});
+
+test('an update refuses impossible values before anything is sent', async () => {
+  const { client, failures } = setup({ media_library: [{ ...ROW }] });
+  for (const change of [{ progressValue: 101 }, { progressValue: -1 }, { rating: 4.3 }, { rating: 0 }, { rating: 5.5 }, { note: 3 }, {}]) {
+    assert.equal((await updateMediaItem(ROW, change)).ok, false, JSON.stringify(change));
+  }
+  assert.equal((await updateMediaItem({ ...ROW, progress_unit: 'hours' }, { progressValue: 250 })).ok, true); // hours are not capped
+  assert.equal((await updateMediaItem({ id: 'gone', progress_unit: 'percent' }, { rating: 3 })).ok, false);
+  assert.equal(client.__db.tables.media_library[0].progress_value, 250);
+  assert.equal(failures.length, 8);
+  assert.equal(failures[0].action, 'media_item_update');
+  assert.equal(failures[0].error_kind, 'client_state');
+});
+
+test('removing an item deletes only that row, and a failed delete is reported', async () => {
+  const { client, failures } = setup({ media_library: [{ ...ROW }, { ...ROW, id: 'r2', media_item_id: 'item-2' }] });
+  assert.equal((await removeMediaItem('r1')).ok, true);
+  assert.deepEqual(client.__db.tables.media_library.map((r) => r.id), ['r2']);
+  assert.equal((await removeMediaItem('r1')).ok, true); // already gone is still gone
+  client.failNext('media_library', 'delete', { code: '42501', message: 'permission denied' });
+  assert.equal((await removeMediaItem('r2')).ok, false);
+  assert.equal((await removeMediaItem('')).ok, false);
+  assert.deepEqual(failures.map((f) => f.action), ['media_item_remove', 'media_item_remove']);
+});
+
 /* media_library grants columns one by one, like profiles. Every column a save
  * writes must be in the migration's grant, and the owner column must not be:
  * nobody should be able to send user_id. The columns here are the keys
@@ -95,10 +144,12 @@ test('the migration grants exactly the columns a save writes, and never user_id'
   };
   const insertGrant = cols('insert');
   const updateGrant = cols('update');
-  for (const c of ['media_item_id', 'status', 'progress_unit', 'started_at', 'finished_at']) {
+  // Insert: saveMediaItem, plus every key of bookImport.js's bookLibraryRow.
+  for (const c of ['media_item_id', 'status', 'progress_unit', 'started_at', 'finished_at', 'rating', 'note']) {
     assert.ok(insertGrant.has(c), `insert grant is missing ${c}`);
   }
-  for (const c of ['status', 'progress_unit', 'started_at', 'finished_at', 'updated_at']) {
+  // Update: saveMediaItem and updateMediaItem.
+  for (const c of ['status', 'progress_unit', 'started_at', 'finished_at', 'updated_at', 'progress_value', 'rating', 'note']) {
     assert.ok(updateGrant.has(c), `update grant is missing ${c}`);
   }
   for (const grant of [insertGrant, updateGrant]) {

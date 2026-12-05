@@ -37,22 +37,50 @@ export const MIN_CATALOG_TERM = 2;
  * show whatever else came back.
  * @param {string} term
  * @param {{ kinds?: Array<'book'|'game'> }} [options]
- * @returns {Promise<{ results: CatalogResult[], failed: string[] }>}
+ * @returns {Promise<{ results: CatalogResult[], failed: string[], rateLimited?: boolean }>}
+ *   `rateLimited` is set only when the search was refused for being over the
+ *   allowance; `failed` is empty then, because no source was asked.
  */
 export async function searchCatalog(term, { kinds } = {}) {
   const q = String(term ?? '').trim();
   if (!MEDIA_CATALOG_ENABLED || q.length < MIN_CATALOG_TERM) return { results: [], failed: [] };
+  return invokeCatalogSearch({ q, ...(kinds ? { kinds } : {}) }, kinds ?? ['book', 'game']);
+}
+
+/** The most ISBNs one lookup accepts (the function refuses more). */
+export const ISBN_LOOKUP_MAX = 20;
+
+/**
+ * Find the catalog items for up to ISBN_LOOKUP_MAX ISBNs in one request. Used
+ * by the Goodreads and StoryGraph import (bookImport.js). Never throws.
+ * @param {string[]} isbns
+ * @returns {Promise<{ results: CatalogResult[], matches: Record<string, string>, failed: string[], rateLimited?: boolean }>}
+ *   `matches` maps each ISBN that was found to its catalog id.
+ */
+export async function lookupCatalogIsbns(isbns) {
+  const wanted = [...new Set(isbns || [])].slice(0, ISBN_LOOKUP_MAX);
+  if (!MEDIA_CATALOG_ENABLED || !wanted.length) return { results: [], matches: {}, failed: [] };
+  const answer = await invokeCatalogSearch({ isbns: wanted }, ['book']);
+  return { ...answer, matches: answer.matches || {} };
+}
+
+/**
+ * @param {Object} body
+ * @param {string[]} asked What to list as failed when the call itself fails.
+ * @returns {Promise<{ results: CatalogResult[], failed: string[], rateLimited?: boolean, matches?: Record<string, string> }>}
+ */
+async function invokeCatalogSearch(body, asked) {
   try {
-    const { data, error } = await supabase.functions.invoke('catalog-search', {
-      body: { q, ...(kinds ? { kinds } : {}) },
-    });
-    if (error || !data) return { results: [], failed: kinds ?? ['book', 'game'] };
+    const { data, error } = await supabase.functions.invoke('catalog-search', { body });
+    if (error || !data) return { results: [], failed: asked };
     return {
       results: Array.isArray(data.results) ? data.results : [],
       failed: Array.isArray(data.failed) ? data.failed : [],
+      ...(data.rateLimited ? { rateLimited: true } : {}),
+      ...(data.matches && typeof data.matches === 'object' ? { matches: data.matches } : {}),
     };
   } catch {
-    return { results: [], failed: kinds ?? ['book', 'game'] };
+    return { results: [], failed: asked };
   }
 }
 
@@ -104,6 +132,77 @@ export async function saveMediaItem(item, status = 'planned', { source = 'search
     return { ok: false, created: false, error: updateError };
   }
   return { ok: true, created: false, error: null };
+}
+
+/**
+ * Change an item's progress, rating or note. Only the fields named in
+ * `changes` are sent, plus updated_at; a status change goes through
+ * saveMediaItem, which also keeps the start and finish dates.
+ *
+ * `null` clears a field. Progress is in the row's own unit (percent for a
+ * book, minutes for an audiobook, hours for a game); a percent above 100, a
+ * negative number, or a rating that is not a half step from 0.5 to 5 is
+ * refused before anything is sent.
+ *
+ * @param {Pick<LibraryRow, 'id'|'progress_unit'>} row
+ * @param {{ progressValue?: number|null, rating?: number|null, note?: string|null }} changes
+ * @param {{ source?: string }} [options]
+ * @returns {Promise<{ ok: boolean, error: any }>}
+ */
+export async function updateMediaItem(row, changes = {}, { source = 'library' } = {}) {
+  /** @type {Record<string, any>} */
+  const fields = {};
+  let valid = Boolean(row?.id);
+  if ('progressValue' in changes) {
+    const v = changes.progressValue;
+    if (v !== null && !(Number.isFinite(v) && v >= 0 && (row?.progress_unit !== 'percent' || v <= 100))) valid = false;
+    fields.progress_value = v;
+  }
+  if ('rating' in changes) {
+    const r = changes.rating;
+    if (r !== null && !(Number.isFinite(r) && r >= 0.5 && r <= 5 && Number.isInteger(r * 2))) valid = false;
+    fields.rating = r;
+  }
+  if ('note' in changes) {
+    const n = changes.note;
+    if (n !== null && typeof n !== 'string') valid = false;
+    fields.note = typeof n === 'string' && n.trim() ? n : null;
+  }
+  if (!valid || !Object.keys(fields).length) {
+    reportActionFailure(FAILED_ACTIONS.MEDIA_ITEM_UPDATE, null, { kind: 'client_state', source });
+    return { ok: false, error: new Error('invalid_change') };
+  }
+  const { data, error } = await supabase
+    .from('media_library')
+    .update({ ...fields, updated_at: new Date().toISOString() })
+    .eq('id', row.id)
+    .select('id')
+    .maybeSingle();
+  if (error || !data) {
+    reportActionFailure(FAILED_ACTIONS.MEDIA_ITEM_UPDATE, error, { source, fields: Object.keys(fields) });
+    return { ok: false, error: error || new Error('not_found') };
+  }
+  return { ok: true, error: null };
+}
+
+/**
+ * Take an item out of the library. Removing one that is already gone is a
+ * success: the person wanted it gone and it is.
+ * @param {string} libraryId The library row's id, not the catalog item's.
+ * @param {{ source?: string }} [options]
+ * @returns {Promise<{ ok: boolean, error: any }>}
+ */
+export async function removeMediaItem(libraryId, { source = 'library' } = {}) {
+  if (!libraryId) {
+    reportActionFailure(FAILED_ACTIONS.MEDIA_ITEM_REMOVE, null, { kind: 'client_state', source });
+    return { ok: false, error: new Error('invalid_item') };
+  }
+  const { error } = await supabase.from('media_library').delete().eq('id', libraryId);
+  if (error) {
+    reportActionFailure(FAILED_ACTIONS.MEDIA_ITEM_REMOVE, error, { source });
+    return { ok: false, error };
+  }
+  return { ok: true, error: null };
 }
 
 /**
