@@ -2,7 +2,7 @@
  * Searches books (Open Library) and games (IGDB) and caches what it finds in
  * the media_items catalog, so the apps read one shape for every kind.
  *
- * GET ?q=<text>&kinds=book,game   (kinds optional; default both)
+ * POST { q: string, kinds?: ('book'|'game')[] }   (kinds optional; default both)
  * -> { results: MediaItem[] (each with its catalog `id`), failed: string[] }
  *
  * - Signed-in users only. verify_jwt alone also admits the public anon key, so
@@ -156,12 +156,12 @@ async function cacheItems(admin: any, items: Item[]): Promise<Item[]> {
 Deno.serve(async (req) => {
   const origin = req.headers.get('Origin');
   if (req.method === 'OPTIONS') return new Response(null, { headers: cors(origin) });
-  if (req.method !== 'GET') return json({ error: 'Method not allowed' }, origin, 405);
+  if (req.method !== 'POST') return json({ error: 'Method not allowed' }, origin, 405);
 
-  const params = new URL(req.url).searchParams;
-  const q = (params.get('q') ?? '').trim();
+  const body = await req.json().catch(() => null);
+  const q = typeof body?.q === 'string' ? body.q.trim() : '';
   if (q.length < 2 || q.length > 100) return json({ error: 'Invalid q' }, origin, 400);
-  const requested = (params.get('kinds') ?? KINDS.join(',')).split(',').map((k) => k.trim());
+  const requested: unknown[] = Array.isArray(body?.kinds) ? body.kinds : [...KINDS];
   const kinds = KINDS.filter((k) => requested.includes(k));
   if (!kinds.length) return json({ error: 'Invalid kinds' }, origin, 400);
 

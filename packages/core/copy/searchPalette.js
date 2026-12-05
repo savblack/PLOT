@@ -63,3 +63,15 @@ export const SEARCH_PALETTE = {
   filterFriends: 'friends',
   filterPeople: 'people',
 };
+
+// Books and games in the palette (stage D/E; shown only while
+// MEDIA_CATALOG_ENABLED is on). The save button names the status with the word
+// for the kind: see STATUS_LABELS in mediaCatalog.js.
+export const CATALOG_SEARCH = {
+  heading: 'Books and games',
+  saved: 'Saved',
+  saving: 'Saving',
+  saveFailed: "Couldn't save. Try again.",
+  searchFailed: "Couldn't search books and games right now.",
+  kind: { book: 'Book', audiobook: 'Audiobook', game: 'Game' },
+};

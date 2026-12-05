@@ -35,6 +35,7 @@ test('getConfig starts with the documented defaults', () => {
     onProfileUpdate: undefined,
     onActionFailed: undefined,
     onLoadFailed: undefined,
+    onMediaItemSave: undefined,
     onReview: undefined,
     onTonightPicker: undefined,
     onEpisodeSearch: undefined,

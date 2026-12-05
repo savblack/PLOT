@@ -73,6 +73,9 @@
  *   Analytics seam — fired on block (blocked:true) / unblock (blocked:false).
  *   Deliberately carries no user id: PostHog is not where a moderation trail
  *   belongs, and neither party consented to being counted there.
+ * @property {(payload: { kind: string, status: string, source: string }) => void} [onMediaItemSave]
+ *   Analytics seam — fired once when a book, audiobook or game is saved to the
+ *   library for the first time (not when its status changes later).
  * @property {(payload: { reason: string, surface: string }) => void} [onReport]
  *   Analytics seam — fired when a report is submitted. Reason and surface only,
  *   for the same reason: enough to see which surfaces need attention, not who.
@@ -159,6 +162,7 @@ const defaults = {
   onWatchProgress: undefined,
   onProfileUpdate: undefined,
   onActionFailed: undefined,
+  onMediaItemSave: undefined,
   onLoadFailed: undefined,
   onReview: undefined,
   onTonightPicker: undefined,

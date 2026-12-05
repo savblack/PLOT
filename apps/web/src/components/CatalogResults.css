@@ -1,0 +1,12 @@
+.catalog-results { padding: 4px 8px 8px; border-top: 1px solid var(--border); }
+.catalog-results-heading {
+  margin: 10px 4px 4px;
+  font-size: 0.73rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.catalog-results-note,
+.catalog-results-error { margin: 2px 4px; font-size: 0.73rem; color: var(--text-secondary); }
+.catalog-results-list { list-style: none; margin: 0; padding: 0; }
+.catalog-results-row { display: flex; align-items: center; gap: 12px; padding: 8px 12px; }
+.catalog-results-row .btn-secondary { flex-shrink: 0; white-space: nowrap; }
