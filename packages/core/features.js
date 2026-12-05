@@ -183,3 +183,13 @@ export const HIDDEN_NOTIFICATION_TYPES = Object.freeze([
   ...(FOLLOWS_ENABLED ? [] : ['follow_request', 'new_follower', 'follow_accepted']),
   ...(PERSON_ALERTS_ENABLED ? [] : ['person_release', 'season_ready']),
 ]);
+
+/**
+ * MEDIA_CATALOG_ENABLED: books, audiobooks and games (stage D and E of the
+ * pivot plan). Off, no screen on either app reaches the new catalog tables or
+ * their search. The shared shapes and provider mapping live in
+ * @plot/core/mediaCatalog.js. Do not flip this until the data agreements for
+ * IGDB (partner@igdb.com) and Hardcover are in place; see the Notion strategy
+ * page, "Gates and blockers".
+ */
+export const MEDIA_CATALOG_ENABLED = false;

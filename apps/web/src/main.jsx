@@ -108,6 +108,7 @@ configure({
   // Failed writes, from the same canonical sites as the seams above. The
   // payload is already PII-free (codes and field names, never the message).
   onActionFailed: (payload) => track(EVENTS.ACTION_FAILED, payload),
+  onMediaItemSave: (payload) => track(EVENTS.MEDIA_ITEM_SAVED, payload),
   onLoadFailed: (payload) => track(EVENTS.LOAD_FAILED, payload),
   onEpisodeSearch: (payload) => track(EVENTS.EPISODE_SEARCH_RESULT_OPENED, payload),
   onAwardsShown: (payload) => track(EVENTS.TITLE_AWARDS_SHOWN, payload),

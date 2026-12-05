@@ -47,6 +47,11 @@ export const EVENTS = Object.freeze({
   USER_SIGNED_OUT: 'user_signed_out',
   PASSWORD_RESET_REQUESTED: 'password_reset_requested',
   WATCHLIST_SAVED: 'watchlist_saved',
+  // A book, audiobook or game saved to the library for the first time
+  // (mediaLibrary.js). { kind, status, source }. Not yet in the PostHog Tier 2
+  // action (docs/analytics/README.md), so it does not count as activation until
+  // someone adds it there.
+  MEDIA_ITEM_SAVED: 'media_item_saved',
   ONBOARDING_STARTED: 'onboarding_started',
   ONBOARDING_STEP_COMPLETED: 'onboarding_step_completed',
   ONBOARDING_COMPLETED: 'onboarding_completed',

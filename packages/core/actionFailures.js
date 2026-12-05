@@ -45,6 +45,8 @@ export const FAILED_ACTIONS = Object.freeze({
   LIST_ITEM_ADD:           'list_item_add',
   LIST_ITEM_REMOVE:        'list_item_remove',
   WATCH_PROGRESS:          'watch_progress',
+  // Saving a book, audiobook or game to the library (mediaLibrary.js).
+  MEDIA_ITEM_SAVE:         'media_item_save',
   PROFILE_UPDATE:          'profile_update',
   FOLLOW:                  'follow',
   UNFOLLOW:                'unfollow',
@@ -82,6 +84,7 @@ export const FAILED_LOADS = Object.freeze({
   HISTORY:      'history',
   WATCHING:     'watching',
   FAVOURITES:   'favourites',
+  MEDIA_LIBRARY: 'media_library',
   TONIGHT_PICKS: 'tonight_picks',
   SMART_LIST:   'smart_list',
   ONBOARDING_SERVICES: 'onboarding_services',

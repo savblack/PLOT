@@ -27,6 +27,7 @@ import { MEDIA } from '../copy/media.js';
 import { MEDIA_PANEL } from '../copy/mediaPanel.js';
 import { COMMON } from '../copy/common.js';
 import { CUSTOM_LISTS } from '@plot/core/copy/customLists.js';
+import CatalogResults from './CatalogResults.jsx';
 import Spinner from './Spinner.jsx';
 import Icon from './Icon.jsx';
 import EmptyState from './EmptyState.jsx';
@@ -413,6 +414,8 @@ export default function SearchPalette({ onClose, initialQuery = '' }) {
               ))}
             </div>
           )}
+
+          {!local && !showHint && <CatalogResults term={term} signedIn={!!user} />}
 
           {showHint && !local && !items.length && recent.length > 0 && (
             <div className="search-palette-recent">
