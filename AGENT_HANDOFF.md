@@ -1,9 +1,36 @@
 # stage-d-catalog
 
-Status: active
+Status: paused (checkpoint, unfinished)
 Branch: agent/2026-12-05-stage-d-catalog
-Updated: 2026-12-05T00:18:21.835Z
+Updated: 2026-12-05
 
-## Next
+## In plain words
+This is the first slice of getting books, audiobooks and games into Plot. It adds the
+place to store them (four new database tables), the shared rules for how a book or game
+looks and what "finished" is called, and code that turns Open Library and IGDB answers
+into that shape. Nothing in the app shows any of it yet, and the switch for it is off.
+Savannah's instruction (5 Dec): keep building stages D and E now; the IGDB and Hardcover
+agreement emails wait until go-live.
 
-Started. Write what to do next before pausing.
+What Savannah needs to do: nothing yet. Before launch: email partner@igdb.com (commercial
+partnership), ask Hardcover for written OK, decide on AniList (its terms ban competing
+trackers). Do not merge this branch until she says so: the migration applies to PRODUCTION
+on merge to main.
+
+## Record
+- Goal: stage D/E foundation per Notion "Strategy: Plot pivot to core loop + books, audiobooks & games" (PLO-646).
+- Owner: Claude Code for Savannah. Worktree `~/Developer/PLOT-worktrees/2026-12-05-stage-d-catalog`.
+- Done: `packages/core/mediaCatalog.js` (+ unit test, 8 pass), `MEDIA_CATALOG_ENABLED=false` in `packages/core/features.js`, migration `supabase/migrations/20261205100000_media_items_catalog.sql` (additive, read-only RLS).
+- Checks passed: core unit tests (1653 pass, 0 fail), core:check, migrations:check, migrations:contract, lint (0 errors).
+- Checks pending: `pnpm run db:migration-test` (needs postgresql@17 and prod credentials), `pnpm run staging:test`, `pnpm run build`, `pnpm run check`.
+- Next actions, in order:
+  1. Edge function `catalog-search` (Deno): query Open Library search.json and IGDB (Twitch app token; secrets `TWITCH_CLIENT_ID`/`TWITCH_CLIENT_SECRET` server-side only), map with `mediaCatalog.js`, upsert into `media_items` + extension tables with the service role, declare `verify_jwt` in `supabase/config.toml`, run `pnpm run edge:check`.
+  2. Hardcover adapter: check the live GraphQL response shape with a key before writing the normalizer (not guessed here).
+  3. Library rows for the new kinds (status + progress columns), widen the `media_type` CHECKs on user tables expand-then-contract, add `media_item_id` beside `tmdb_id`.
+  4. Search chips (All, Screen, Books, Games), title panel for new kinds, onboarding verbs, one PostHog event per new action via `packages/core/analyticsEvents.js`.
+  5. Goodreads/StoryGraph CSV parsers in the import engine.
+- Approvals given: build ahead of the retention gate (Savannah, 5 Dec). Emails deferred to go-live.
+- Approvals still needed: merging the migration to production; flipping `MEDIA_CATALOG_ENABLED`.
+- Blockers: none for building. Launch blockers: IGDB agreement, Hardcover OK, AniList decision, Audnexus legal review (do not depend on it).
+- Note: the reliability gate (Notion stage A) is not confirmed passed; this work stays behind the flag.
+- Delete this file in the last commit before merge.
