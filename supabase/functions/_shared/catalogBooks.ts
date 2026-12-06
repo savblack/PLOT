@@ -31,9 +31,11 @@ class OpenLibraryBusy extends Error {}
 // deno-lint-ignore no-explicit-any
 async function openLibraryDocsOnce(q: string, limit: number, timeoutMs: number): Promise<any[]> {
   const url = `https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=${limit}&fields=${OPENLIBRARY_FIELDS}`;
+  // Built outside the try: only the request itself counts as "busy".
+  const headers = { 'User-Agent': userAgent() };
   let res: Response;
   try {
-    res = await fetch(url, { headers: { 'User-Agent': userAgent() }, signal: AbortSignal.timeout(timeoutMs) });
+    res = await fetch(url, { headers, signal: AbortSignal.timeout(timeoutMs) });
   } catch (reason) {
     // Too slow, or the connection dropped.
     throw new OpenLibraryBusy(`openlibrary ${reason instanceof Error ? reason.name : 'unreachable'}`);

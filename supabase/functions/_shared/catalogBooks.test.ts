@@ -4,6 +4,10 @@ import { lookupIsbns, searchBooks } from './catalogBooks.ts';
 // Inline documents stand in for Open Library's answer; nothing names a real work.
 const DOCS = { docs: [{ key: '/works/OL1W', title: 'A Test Book', author_name: ['A. Writer'], isbn: ['9780000000002'] }] };
 
+// The suite runs with no permissions (scripts/check-edge-types.sh), and the
+// User-Agent reads an optional env var. Answer "not set" instead of asking.
+Deno.env.get = () => undefined;
+
 /** Replace fetch with a script of answers; returns how many requests were made. */
 async function withFetch(answers: Array<() => Response | Promise<Response>>, run: () => Promise<unknown>) {
   const real = globalThis.fetch;
