@@ -9,7 +9,7 @@
  */
 import { reportError } from './posthogLog.ts';
 // @ts-ignore generated JS bundle, no types
-import { normalizeOpenLibraryBook } from './mediaCatalog.generated.js';
+import { normalizeOpenLibraryBook, openLibraryWorkDescription } from './mediaCatalog.generated.js';
 
 // deno-lint-ignore no-explicit-any
 export type Item = any;
@@ -61,6 +61,30 @@ export async function lookupIsbns(isbns: string[]): Promise<Item[]> {
   return items;
 }
 
+/** An Open Library work id, as an earlier search stored it in source_id. */
+export const OPENLIBRARY_WORK_ID = /^OL\d+W$/;
+/** A work record is a few kilobytes. Anything far larger is not read. */
+const WORK_MAX_BYTES = 500_000;
+
+/**
+ * A book's description, from its work record. `olid` is checked because it
+ * goes into the URL. Null when the work has no description, or no longer
+ * exists (404): both are final answers. Throws when Open Library does not
+ * answer properly, so the caller can try again another time.
+ */
+export async function fetchWorkDescription(olid: string): Promise<string | null> {
+  if (!OPENLIBRARY_WORK_ID.test(olid)) throw new Error('not an Open Library work id');
+  const res = await fetch(`https://openlibrary.org/works/${olid}.json`, {
+    headers: { 'User-Agent': userAgent() },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`openlibrary work ${res.status}`);
+  const text = await res.text();
+  if (text.length > WORK_MAX_BYTES) throw new Error(`openlibrary work too large (${text.length})`);
+  return openLibraryWorkDescription(JSON.parse(text));
+}
+
 // deno-lint-ignore no-explicit-any
 export async function cacheItems(admin: any, items: Item[], caller: string): Promise<Item[]> {
   if (!items.length) return items;
@@ -79,12 +103,23 @@ export async function cacheItems(admin: any, items: Item[], caller: string): Pro
     external_ids: i.externalIds,
     source_updated_at: new Date().toISOString(),
   }));
-  const { data, error } = await admin.from('media_items')
-    .upsert(rows, { onConflict: 'source,source_id' })
-    .select('id, source, source_id');
-  if (error || !data) {
-    reportError(caller, `[${caller}] cache write failed`, error?.message ?? 'no rows');
-    return items;
+  // Open Library's search carries no description; the item's detail fetch
+  // fills it in later (catalog-search, `detail`). Rows with none are written
+  // without the column, so searching for a book again never wipes it.
+  // deno-lint-ignore no-explicit-any
+  const data: any[] = [];
+  for (const group of [rows.filter((r) => r.description != null), rows.filter((r) => r.description == null)]) {
+    if (!group.length) continue;
+    const payload = group[0].description == null ? group.map(({ description: _none, ...row }) => row) : group;
+    const { data: written, error } = await admin.from('media_items')
+      .upsert(payload, { onConflict: 'source,source_id' })
+      .select('id, source, source_id');
+    if (error || !written) {
+      // Keep the ids the other group got; these items go back without one.
+      reportError(caller, `[${caller}] cache write failed`, error?.message ?? 'no rows');
+      continue;
+    }
+    data.push(...written);
   }
   const idFor = new Map(data.map((r: { id: string; source: string; source_id: string }) => [`${r.source}:${r.source_id}`, r.id]));
   const withIds = items.map((i) => ({ ...i, id: idFor.get(`${i.source}:${i.sourceId}`) ?? null }));

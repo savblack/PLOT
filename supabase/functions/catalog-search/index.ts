@@ -10,6 +10,13 @@
  *    One Open Library request for the whole batch. An ISBN with no match is
  *    simply absent from `matches`.
  *
+ * POST { detail: string }   (a catalog item's id; used when a title is opened)
+ * -> { item: the media_items row with its media_book / media_game row, failed: string[] }
+ *    Fills in what search does not carry: a book's description (Open Library
+ *    work record) or a game's time to beat (IGDB). Fetched once per item and
+ *    kept for DETAIL_TTL_DAYS; an item fetched recently is returned as stored,
+ *    with no provider request and nothing counted against the allowance.
+ *
  * Either shape answers { results: [], failed: [], rateLimited: true } (status
  * 200, so the client can read it) when the caller or Plot as a whole is over
  * the allowance in admit_catalog_search_request (20261205120000): 40 a minute
@@ -37,9 +44,11 @@
  */
 import { adminClient } from '../_shared/supabaseAdmin.ts';
 import { reportError } from '../_shared/posthogLog.ts';
-import { cacheItems, ISBN, type Item, lookupIsbns, MAX_ISBNS, searchBooks } from '../_shared/catalogBooks.ts';
+import {
+  cacheItems, fetchWorkDescription, ISBN, type Item, lookupIsbns, MAX_ISBNS, OPENLIBRARY_WORK_ID, searchBooks,
+} from '../_shared/catalogBooks.ts';
 // @ts-ignore generated JS bundle, no types
-import { normalizeIgdbGame } from '../_shared/mediaCatalog.generated.js';
+import { normalizeIgdbGame, normalizeIgdbTimeToBeat } from '../_shared/mediaCatalog.generated.js';
 
 function allowedOrigin(origin: string | null) {
   if (!origin) return 'https://app.theplot.tv';
@@ -106,6 +115,98 @@ async function searchGames(q: string): Promise<Item[]> {
   return (Array.isArray(body) ? body : []).map(normalizeIgdbGame).filter(Boolean);
 }
 
+/** IGDB's three "time to beat" figures for one game, in minutes. */
+async function fetchTimeToBeat(igdbId: string) {
+  const clientId = Deno.env.get('TWITCH_CLIENT_ID');
+  const clientSecret = Deno.env.get('TWITCH_CLIENT_SECRET');
+  if (!clientId || !clientSecret) throw new Error('igdb not configured');
+  if (!/^\d+$/.test(igdbId)) throw new Error('not an IGDB id');
+  const token = await igdbAccessToken(clientId, clientSecret);
+  const res = await fetch('https://api.igdb.com/v4/game_time_to_beats', {
+    method: 'POST',
+    headers: { 'Client-ID': clientId, Authorization: `Bearer ${token}`, 'Content-Type': 'text/plain' },
+    body: `fields game_id,hastily,normally,completely; where game_id = ${igdbId}; limit 1;`,
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (res.status === 401) igdbToken = null;
+  if (!res.ok) throw new Error(`igdb time to beat ${res.status}`);
+  const body = await res.json();
+  return normalizeIgdbTimeToBeat(Array.isArray(body) ? body[0] : null);
+}
+
+const DETAIL_TTL_DAYS = 30;
+const DETAIL_SELECT = '*, media_book(*), media_audiobook(*), media_game(*)';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The `detail` request. `admit` counts one provider request for the caller
+ * and says whether it may go ahead; it is asked only when a fetch is needed.
+ */
+// deno-lint-ignore no-explicit-any
+async function itemDetail(admin: any, id: string, admit: () => Promise<boolean>, origin: string | null) {
+  const { data: item, error } = await admin.from('media_items').select(DETAIL_SELECT).eq('id', id).maybeSingle();
+  if (error) {
+    reportError('catalog-search', '[catalog-search] detail read failed', error.message);
+    return json({ error: 'Could not read the item' }, origin, 500);
+  }
+  if (!item) return json({ error: 'Not found' }, origin, 404);
+  const fetchedAt = item.details_fetched_at ? new Date(item.details_fetched_at).getTime() : 0;
+  if (Date.now() - fetchedAt < DETAIL_TTL_DAYS * 86_400_000) return json({ item, failed: [] }, origin);
+
+  // Everything that can be settled without a provider request is settled
+  // before the caller's allowance is touched.
+  const now = new Date().toISOString();
+  const stamp = () => admin.from('media_items').update({ details_fetched_at: now }).eq('id', id);
+  const book = item.source === 'openlibrary';
+  const game = item.source === 'igdb';
+  // A source with nothing more to fetch (or none this function knows).
+  if (!book && !game) return json({ item, failed: [] }, origin);
+  // An id no provider would answer for will never work: record that it was
+  // checked, so it is not tried again on every open.
+  if (book ? !OPENLIBRARY_WORK_ID.test(item.source_id) : !/^\d+$/.test(item.source_id)) {
+    await stamp();
+    return json({ item, failed: [] }, origin);
+  }
+  // Not set up yet: nothing to spend a request on.
+  if (game && !(Deno.env.get('TWITCH_CLIENT_ID') && Deno.env.get('TWITCH_CLIENT_SECRET'))) {
+    return json({ item, failed: ['game'] }, origin);
+  }
+  if (!(await admit())) return json({ item, failed: [], rateLimited: true }, origin);
+
+  try {
+    if (book) {
+      // No description (or the work is gone) keeps whatever is stored; the
+      // timestamp alone records that it was checked.
+      const description = await fetchWorkDescription(item.source_id);
+      const { error: writeError } = await admin.from('media_items')
+        .update({ ...(description ? { description } : {}), details_fetched_at: now }).eq('id', id);
+      if (writeError) throw new Error(writeError.message);
+    } else {
+      const time = await fetchTimeToBeat(item.source_id);
+      // Only the figures IGDB gave: a refresh that comes back empty must not
+      // blank what an earlier one stored.
+      const figures = {
+        ...(time.mainMinutes != null ? { time_to_beat_main_min: time.mainMinutes } : {}),
+        ...(time.extrasMinutes != null ? { time_to_beat_extras_min: time.extrasMinutes } : {}),
+        ...(time.completeMinutes != null ? { time_to_beat_complete_min: time.completeMinutes } : {}),
+      };
+      if (Object.keys(figures).length) {
+        const { error: gameError } = await admin.from('media_game')
+          .upsert({ media_item_id: id, ...figures }, { onConflict: 'media_item_id' });
+        if (gameError) throw new Error(gameError.message);
+      }
+      const { error: writeError } = await stamp();
+      if (writeError) throw new Error(writeError.message);
+    }
+  } catch (reason) {
+    // Not marked as fetched, so a later open tries again.
+    reportError('catalog-search', `[catalog-search] ${item.kind} detail failed`, String(reason));
+    return json({ item, failed: [item.kind] }, origin);
+  }
+  const { data: fresh } = await admin.from('media_items').select(DETAIL_SELECT).eq('id', id).maybeSingle();
+  return json({ item: fresh ?? item, failed: [] }, origin);
+}
+
 Deno.serve(async (req) => {
   const origin = req.headers.get('Origin');
   if (req.method === 'OPTIONS') return new Response(null, { headers: cors(origin) });
@@ -114,10 +215,14 @@ Deno.serve(async (req) => {
 
   const body = await req.json().catch(() => null);
   const isbnMode = Array.isArray(body?.isbns);
+  const detailId = typeof body?.detail === 'string' ? body.detail : null;
+  if (detailId !== null && !UUID.test(detailId)) return json({ error: 'Invalid detail' }, origin, 400);
   let q = '';
   let isbns: string[] = [];
   let kinds: Kind[] = ['book'];
-  if (isbnMode) {
+  if (detailId) {
+    // Nothing else to validate.
+  } else if (isbnMode) {
     isbns = [...new Set((body.isbns as unknown[]).filter((i): i is string => typeof i === 'string' && ISBN.test(i)))];
     if (!isbns.length || body.isbns.length > MAX_ISBNS) return json({ error: 'Invalid isbns' }, origin, 400);
   } else {
@@ -136,11 +241,15 @@ Deno.serve(async (req) => {
   // Counted before any provider request. An unreadable count refuses the
   // request: letting it through would make the limit optional exactly when
   // the database is struggling.
-  const { data: admitted, error: quotaError } = await admin.rpc('admit_catalog_search_request', {
-    p_user_id: userData.user.id,
-  });
-  if (quotaError) reportError('catalog-search', '[catalog-search] quota check failed', quotaError.message);
-  if (quotaError || !admitted) {
+  const admit = async () => {
+    const { data: admitted, error: quotaError } = await admin.rpc('admit_catalog_search_request', {
+      p_user_id: userData.user.id,
+    });
+    if (quotaError) reportError('catalog-search', '[catalog-search] quota check failed', quotaError.message);
+    return !quotaError && Boolean(admitted);
+  };
+  if (detailId) return itemDetail(admin, detailId, admit, origin);
+  if (!(await admit())) {
     return json({ results: [], failed: [], rateLimited: true, ...(isbnMode ? { matches: {} } : {}) }, origin);
   }
 

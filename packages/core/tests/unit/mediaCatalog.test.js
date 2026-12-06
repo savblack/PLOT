@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  normalizeOpenLibraryBook, normalizeIgdbGame, statusLabel, groupForKind, hoursForItem, MEDIA_STATUSES, STATUS_LABELS,
+  normalizeOpenLibraryBook, normalizeIgdbGame, statusLabel, groupForKind, hoursForItem, MEDIA_STATUSES, STATUS_LABELS, openLibraryWorkDescription, normalizeIgdbTimeToBeat, DESCRIPTION_MAX,
 } from '../../mediaCatalog.js';
 
 // The IDs below are inline provider-response shapes, not looked-up titles: the
@@ -96,4 +96,36 @@ test('hoursForItem estimates pages, trusts audiobook length and game hours', () 
   assert.equal(hoursForItem('audiobook', { lengthMinutes: 90 }), 1.5);
   assert.equal(hoursForItem('game', { hoursPlayed: 12 }), 12);
   assert.equal(hoursForItem('book', {}), 0);
+});
+
+test('a work description is read from either shape Open Library uses', () => {
+  assert.equal(openLibraryWorkDescription({ description: 'Plain text.' }), 'Plain text.');
+  assert.equal(openLibraryWorkDescription({ description: { type: '/type/text', value: 'In a value.' } }), 'In a value.');
+  assert.equal(openLibraryWorkDescription({}), null);
+  assert.equal(openLibraryWorkDescription({ description: '   ' }), null);
+  assert.equal(openLibraryWorkDescription(null), null);
+});
+
+test('a work description loses its source credit, link markup and reference block', () => {
+  const raw = 'A tale. ([source][1])\r\n\r\nSee [the site](https://example.invalid/a).\n\n----------\nAlso contained in:\n- [Another](https://example.invalid/b)\n\n  [1]: https://example.invalid/c';
+  assert.equal(openLibraryWorkDescription({ description: { value: raw } }), 'A tale.\n\nSee the site.');
+  assert.equal(openLibraryWorkDescription({ description: 'One.\n\n\n\nTwo.\n\n[1]: https://example.invalid/c' }), 'One.\n\nTwo.');
+  assert.equal(openLibraryWorkDescription({ description: 'x'.repeat(DESCRIPTION_MAX + 50) }).length, DESCRIPTION_MAX);
+});
+
+test('time to beat is whole minutes, and a missing figure is null rather than zero', () => {
+  assert.deepEqual(normalizeIgdbTimeToBeat({ hastily: 36000, normally: 54030, completely: 0 }),
+    { mainMinutes: 600, extrasMinutes: 901, completeMinutes: null });
+  assert.deepEqual(normalizeIgdbTimeToBeat(null), { mainMinutes: null, extrasMinutes: null, completeMinutes: null });
+});
+
+/* Open Library is publicly editable. Each of these inputs made an earlier,
+ * unbounded version of the patterns take seconds; bounded, they are instant. */
+test('a hostile description is handled quickly and cut to length', () => {
+  for (const flood of ['\n', '[', ' ', '-', '[a](', '\n[1]']) {
+    const started = Date.now();
+    const out = openLibraryWorkDescription({ description: `Real text. ${flood.repeat(300000)}` });
+    assert.ok(Date.now() - started < 500, `slow on ${JSON.stringify(flood)}`);
+    assert.ok(out === null || out.length <= DESCRIPTION_MAX);
+  }
 });

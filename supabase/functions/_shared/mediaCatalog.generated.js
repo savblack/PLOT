@@ -101,6 +101,21 @@ function normalizeIgdbGame(game) {
     }
   };
 }
+var DESCRIPTION_MAX = 4e3;
+function openLibraryWorkDescription(work) {
+  const raw = typeof work?.description === "string" ? work.description : work?.description?.value;
+  if (typeof raw !== "string") return null;
+  const text = raw.slice(0, DESCRIPTION_MAX * 3).replace(/\r\n?/g, "\n").replace(/[ \t]+/g, " ").replace(/ \n/g, "\n").split(/\n ?-{4,}/)[0].split(/\n ?\[\d{1,3}\]: /)[0].replace(/\(?\[[^\]\n]{0,200}\]\[\d{1,3}\]\)?/g, "").replace(/\(?\[([^\]\n]{0,200})\]\([^)\n]{0,500}\)\)?/g, "$1").replace(/ \n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  return text ? text.slice(0, DESCRIPTION_MAX) : null;
+}
+function normalizeIgdbTimeToBeat(row) {
+  const minutes = (seconds) => Number.isFinite(seconds) && seconds > 0 ? Math.round(seconds / 60) : null;
+  return {
+    mainMinutes: minutes(row?.hastily),
+    extrasMinutes: minutes(row?.normally),
+    completeMinutes: minutes(row?.completely)
+  };
+}
 function hoursForItem(kind, facts = {}) {
   if (kind === "book") return facts.pageCount > 0 ? facts.pageCount * MINUTES_PER_PAGE / 60 : 0;
   if (kind === "audiobook") return facts.lengthMinutes > 0 ? facts.lengthMinutes / 60 : 0;
@@ -108,6 +123,7 @@ function hoursForItem(kind, facts = {}) {
   return 0;
 }
 export {
+  DESCRIPTION_MAX,
   MEDIA_STATUSES,
   MINUTES_PER_PAGE,
   PROGRESS_UNITS,
@@ -115,6 +131,8 @@ export {
   groupForKind,
   hoursForItem,
   normalizeIgdbGame,
+  normalizeIgdbTimeToBeat,
   normalizeOpenLibraryBook,
+  openLibraryWorkDescription,
   statusLabel
 };

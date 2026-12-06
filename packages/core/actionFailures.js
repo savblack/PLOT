@@ -88,6 +88,8 @@ export const FAILED_LOADS = Object.freeze({
   WATCHING:     'watching',
   FAVOURITES:   'favourites',
   MEDIA_LIBRARY: 'media_library',
+  // One book or game's own page (mediaLibrary.js, loadCatalogItem).
+  MEDIA_ITEM: 'media_item',
   TONIGHT_PICKS: 'tonight_picks',
   SMART_LIST:   'smart_list',
   ONBOARDING_SERVICES: 'onboarding_services',

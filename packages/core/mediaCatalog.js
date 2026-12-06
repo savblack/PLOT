@@ -168,6 +168,55 @@ export function normalizeIgdbGame(game) {
   };
 }
 
+/** A longer description is cut here. Open Library's run to a few paragraphs. */
+export const DESCRIPTION_MAX = 4000;
+
+/**
+ * The description from an Open Library work record (/works/OL…W.json). The
+ * field is either a string or `{ type, value }`. Editors often append a
+ * source credit and a block of reference links below a rule; those are not
+ * part of the description and are dropped.
+ * @param {Object} work
+ * @returns {string|null}
+ */
+export function openLibraryWorkDescription(work) {
+  const raw = typeof work?.description === 'string' ? work.description : work?.description?.value;
+  if (typeof raw !== 'string') return null;
+  // Open Library is publicly editable, so this text is not trusted. Cut it
+  // before any pattern runs, and keep every pattern bounded (no `\s*` that
+  // can swallow newlines, no unbounded bracket contents): each is linear in
+  // the input, whatever somebody plants in a description.
+  const text = raw.slice(0, DESCRIPTION_MAX * 3)
+    .replace(/\r\n?/g, '\n')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/ \n/g, '\n')
+    .split(/\n ?-{4,}/)[0]                                  // everything below a "----------" rule
+    .split(/\n ?\[\d{1,3}\]: /)[0]                          // a trailing "[1]: https://…" reference list
+    .replace(/\(?\[[^\]\n]{0,200}\]\[\d{1,3}\]\)?/g, '')        // "([source][1])"
+    .replace(/\(?\[([^\]\n]{0,200})\]\([^)\n]{0,500}\)\)?/g, '$1') // "[text](url)" keeps its text
+    .replace(/ \n/g, '\n')                                  // a space the removals left behind
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  return text ? text.slice(0, DESCRIPTION_MAX) : null;
+}
+
+/**
+ * One row from IGDB's /v4/game_time_to_beats, requested with
+ * `fields game_id,hastily,normally,completely`. Each figure is in seconds:
+ * `hastily` is the main story, `normally` the story plus extras, `completely`
+ * everything. Returned in whole minutes; a missing or zero figure is null.
+ * @param {Object} row
+ * @returns {{ mainMinutes: number|null, extrasMinutes: number|null, completeMinutes: number|null }}
+ */
+export function normalizeIgdbTimeToBeat(row) {
+  const minutes = (seconds) => (Number.isFinite(seconds) && seconds > 0 ? Math.round(seconds / 60) : null);
+  return {
+    mainMinutes: minutes(row?.hastily),
+    extrasMinutes: minutes(row?.normally),
+    completeMinutes: minutes(row?.completely),
+  };
+}
+
 /**
  * Hours a finished item adds to stats. Pages are an estimate; audiobook length
  * and game hours are as recorded. Returns 0 when there is nothing to count.
