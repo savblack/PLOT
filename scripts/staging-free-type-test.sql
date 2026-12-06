@@ -32,6 +32,10 @@ select case when not has_function_privilege('anon', 'public.choose_free_type(tex
                   and not has_function_privilege('anon', 'public.can_track_type(text)', 'execute')
                   and not has_function_privilege('anon', 'public.can_track_media_item(uuid)', 'execute')
             then 'PASS' else 'FAIL' end || '  only a signed-in person can choose';
+select case when not has_function_privilege('anon', 'public.can_user_track_type(uuid, text)', 'execute')
+                  and not has_function_privilege('authenticated', 'public.can_user_track_type(uuid, text)', 'execute')
+                  and has_function_privilege('service_role', 'public.can_user_track_type(uuid, text)', 'execute')
+            then 'PASS' else 'FAIL' end || '  asking about a named account is service-only';
 
 \echo ''
 \echo '=== before any choice: nobody is limited ==='
@@ -49,7 +53,7 @@ end $$;
 \echo ''
 \echo '=== A chooses Books ==='
 do $$
-declare v text;
+declare v boolean;
 begin
   begin
     perform public.choose_free_type('podcasts');
@@ -65,9 +69,9 @@ begin
   end;
 
   v := public.choose_free_type('books');
-  if v = 'books' then raise notice 'PASS  the first choice is saved'; else raise notice 'FAIL  first choice returned %', v; end if;
+  if v then raise notice 'PASS  the first choice is saved, and says it was made now'; else raise notice 'FAIL  first choice returned %', v; end if;
   v := public.choose_free_type('books');
-  if v = 'books' then raise notice 'PASS  the same choice again is fine'; else raise notice 'FAIL  repeat returned %', v; end if;
+  if v is false then raise notice 'PASS  the same choice again is fine, and is not a new choice'; else raise notice 'FAIL  repeat returned %', v; end if;
   begin
     perform public.choose_free_type('games');
     raise notice 'FAIL  a second, different choice was accepted';
@@ -129,6 +133,17 @@ select case when (select count(*) from public.account_free_type) = 0 then 'PASS'
   || '  B cannot read A''s choice';
 select case when public.can_track_type('games') and public.can_track_type('books') then 'PASS' else 'FAIL' end
   || '  A''s choice does not limit B';
+reset role;
+
+\echo ''
+\echo '=== the background import asks about a named account ==='
+set local role service_role;
+select case when not public.can_user_track_type('467ce784-39eb-480e-8593-4632667fc9c3', 'games')
+                  and public.can_user_track_type('467ce784-39eb-480e-8593-4632667fc9c3', 'books')
+                  and public.can_user_track_type('e4e955fb-19f0-4e7d-b234-29c8eafa88fb', 'games')
+                  and not public.can_user_track_type(null, 'books')
+                  and not public.can_user_track_type('467ce784-39eb-480e-8593-4632667fc9c3', 'podcasts')
+            then 'PASS' else 'FAIL' end || '  A keeps Books only, B is open, nobody is nobody';
 reset role;
 
 \echo ''

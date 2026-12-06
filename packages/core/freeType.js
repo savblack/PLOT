@@ -53,6 +53,10 @@ export function typeGroupFor(kind) {
  * What a person can do with each type.
  *
  * - Premium, or inside the 14 days: everything, whatever they picked before.
+ *   (The database knows Premium but not the trial, which is not built yet.
+ *   Whoever ships the trial must teach can_user_track_type() about it, or a
+ *   person on trial who somehow already has a choice would be shown
+ *   everything and refused on save.)
  * - Picked a type: that type in full, the others read-only.
  * - The 14 days are over and nothing picked: `needsChoice`.
  * - No trial end known (`trialEnded` false or missing): everything. That is
@@ -116,6 +120,7 @@ export async function chooseFreeType(type, { source = 'unknown' } = {}) {
   }
   // Read first so a repeat of the same choice is not counted as a new one.
   const before = await loadFreeType();
+  if (before.error) return { ok: false, freeType: null, alreadyChosen: false, error: before.error };
   if (before.freeType) {
     return { ok: before.freeType === type, freeType: before.freeType, alreadyChosen: before.freeType !== type, error: null };
   }
@@ -124,11 +129,17 @@ export async function chooseFreeType(type, { source = 'unknown' } = {}) {
     // Somebody (another tab, the other app) chose between the read and the save.
     if (/free_type_already_chosen/.test(error.message || '')) {
       const now = await loadFreeType();
+      if (now.error || !now.freeType) return { ok: false, freeType: null, alreadyChosen: false, error: now.error || error };
       return { ok: now.freeType === type, freeType: now.freeType, alreadyChosen: now.freeType !== type, error: null };
     }
     reportActionFailure(FAILED_ACTIONS.FREE_TYPE_CHOOSE, error, { source });
     return { ok: false, freeType: null, alreadyChosen: false, error };
   }
-  try { getConfig().onFreeTypeChosen?.({ type: data }); } catch { /* analytics is best-effort */ }
-  return { ok: true, freeType: data, alreadyChosen: false, error: null };
+  // The function answers true only when this call made the choice. Another
+  // tab or the other app choosing the same type first is a success here, but
+  // theirs is the one that was counted.
+  if (data === true) {
+    try { getConfig().onFreeTypeChosen?.({ type }); } catch { /* analytics is best-effort */ }
+  }
+  return { ok: true, freeType: type, alreadyChosen: false, error: null };
 }

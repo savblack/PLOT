@@ -80,6 +80,7 @@ const ERRORS = {
   noEntries: 'No watch history was found in this file. Check you exported from the right source.',
   noBooks: 'No books were found in this file. Check you exported your library from the right site.',
   booksUnavailable: 'Importing books isn’t available yet.',
+  booksNotTracked: 'Books aren’t the type you chose to track. Go Premium to track every type.',
   unreadable: 'We couldn’t read this file. Make sure it’s the unmodified export.',
   connectionMissing: (source: string) => `${source} isn’t connected any more. Reconnect it in Settings and try again.`,
   plexSelection: 'Pick a Plex server and profile in Settings, then try again.',
@@ -304,6 +305,12 @@ async function admittedBookRequest(admin: Db, job: Job, call: () => Promise<Book
 
 async function runBookJob(admin: Db, job: Job, startedAt: number) {
   if (Deno.env.get('CATALOG_SEARCH_ENABLED') !== 'true') throw new TerminalError(ERRORS.booksUnavailable);
+  // This worker writes with the service role, which skips the library's row
+  // security. Ask the rule it enforces (20261206150000) before doing any work:
+  // a free account that keeps another type must not gain books this way.
+  if (!(await rpc<boolean>(admin, 'can_user_track_type', { p_user: job.user_id, p_type: 'books' }))) {
+    throw new TerminalError(ERRORS.booksNotTracked);
+  }
   const outOfTime = () => Date.now() - startedAt > BUDGET_MS;
   // deno-lint-ignore no-explicit-any
   let checkpoint: any = job.checkpoint || {};

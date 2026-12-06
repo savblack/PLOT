@@ -13,7 +13,11 @@
 --     policy on live data is touched.
 --   * choose_free_type(): the only way to write it. The first choice stands;
 --     whether a person may change it later is not decided yet, so this does
---     not allow it (asking again for the same type is fine).
+--     not allow it (asking again for the same type is fine). It answers
+--     true only when this call made the choice, so it is counted once.
+--   * can_user_track_type(): the same rule for a named account, for the
+--     service role only. The background import writes with the service role,
+--     which skips row security, so it asks this before saving anything.
 --   * can_track_type(): Premium tracks everything; a person who has chosen
 --     tracks that type; a person who has NOT chosen is not restricted. That
 --     last rule is what keeps today's accounts exactly as they are: nobody
@@ -45,7 +49,7 @@ revoke all on public.account_free_type from public, anon, authenticated;
 grant select on public.account_free_type to authenticated;
 
 create or replace function public.choose_free_type(p_type text)
-returns text
+returns boolean
 language plpgsql
 security definer
 set search_path = public
@@ -53,6 +57,7 @@ as $$
 declare
   v_user uuid := auth.uid();
   v_type text;
+  v_made integer;
 begin
   if v_user is null then
     raise exception 'not_signed_in' using errcode = '28000';
@@ -64,18 +69,43 @@ begin
   insert into public.account_free_type (user_id, free_type)
   values (v_user, p_type)
   on conflict (user_id) do nothing;
+  get diagnostics v_made = row_count;
 
   select free_type into v_type from public.account_free_type where user_id = v_user;
   if v_type is distinct from p_type then
     raise exception 'free_type_already_chosen' using errcode = 'P0001';
   end if;
-  return v_type;
+  return v_made = 1;
 end;
 $$;
 
 revoke all on function public.choose_free_type(text) from public, anon;
 grant execute on function public.choose_free_type(text) to authenticated;
 
+-- The rule itself, for a named account. Service role only: it would
+-- otherwise tell anyone which type another person keeps.
+create or replace function public.can_user_track_type(p_user uuid, p_type text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select p_user is not null
+    and p_type in ('screen', 'books', 'games')
+    and (
+      public.is_premium(p_user)
+      or not exists (
+        select 1 from public.account_free_type
+        where user_id = p_user and free_type <> p_type
+      )
+    );
+$$;
+
+revoke all on function public.can_user_track_type(uuid, text) from public, anon, authenticated;
+grant execute on function public.can_user_track_type(uuid, text) to service_role;
+
+-- The same rule for whoever is signed in. With nobody signed in it is false.
 create or replace function public.can_track_type(p_type text)
 returns boolean
 language sql
@@ -83,18 +113,11 @@ stable
 security definer
 set search_path = public
 as $$
-  select p_type in ('screen', 'books', 'games')
-    and (
-      public.is_premium()
-      or not exists (
-        select 1 from public.account_free_type
-        where user_id = auth.uid() and free_type <> p_type
-      )
-    );
+  select public.can_user_track_type(auth.uid(), p_type);
 $$;
 
 revoke all on function public.can_track_type(text) from public, anon;
-grant execute on function public.can_track_type(text) to authenticated, service_role;
+grant execute on function public.can_track_type(text) to authenticated;
 
 -- The type a catalog item belongs to. media_items.grp is 'books' or 'games'.
 create or replace function public.can_track_media_item(p_item uuid)
@@ -111,7 +134,7 @@ as $$
 $$;
 
 revoke all on function public.can_track_media_item(uuid) from public, anon;
-grant execute on function public.can_track_media_item(uuid) to authenticated, service_role;
+grant execute on function public.can_track_media_item(uuid) to authenticated;
 
 -- media_library is new and tiny; fail fast rather than queue behind anything.
 set lock_timeout = '5s';

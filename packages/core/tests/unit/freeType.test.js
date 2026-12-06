@@ -58,7 +58,7 @@ test('canTrack follows the access for the kind\'s type', () => {
 });
 
 /** A client whose choose_free_type behaves like the database's: the first choice stands. */
-function setup(rows = [], { rpcError = null, raceTo = null } = {}) {
+function setup(rows = [], { rpcError = null, raceTo = null, readError = null } = {}) {
   const chosen = [];
   const failures = [];
   const calls = [];
@@ -69,9 +69,16 @@ function setup(rows = [], { rpcError = null, raceTo = null } = {}) {
     const table = client.__db.tables.account_free_type;
     if (raceTo) table.push({ free_type: raceTo });
     if (table.length && table[0].free_type !== args.p_type) return { data: null, error: { message: 'free_type_already_chosen', code: 'P0001' } };
-    if (!table.length) table.push({ free_type: args.p_type });
-    return { data: args.p_type, error: null };
+    const made = !table.length;
+    if (made) table.push({ free_type: args.p_type });
+    return { data: made, error: null };
   };
+  if (readError) {
+    const from = client.from.bind(client);
+    client.from = (table) => (table === 'account_free_type'
+      ? { select: () => ({ maybeSingle: async () => ({ data: null, error: readError }) }) }
+      : from(table));
+  }
   configure({
     supabaseClient: client,
     onFreeTypeChosen: (payload) => chosen.push(payload),
@@ -117,6 +124,22 @@ test('a choice made elsewhere in the meantime is reported as already chosen, not
   const { chosen, failures } = setup([], { raceTo: 'screen' });
   assert.deepEqual(await chooseFreeType('games'), { ok: false, freeType: 'screen', alreadyChosen: true, error: null });
   assert.equal(chosen.length + failures.length, 0);
+});
+
+test('the same choice made elsewhere a moment earlier succeeds without being counted again', async () => {
+  const { chosen, failures, calls } = setup([], { raceTo: 'games' });
+  assert.deepEqual(await chooseFreeType('games'), { ok: true, freeType: 'games', alreadyChosen: false, error: null });
+  assert.equal(calls.length, 1);
+  assert.equal(chosen.length + failures.length, 0);
+});
+
+test('when the current choice cannot be read, nothing is saved or counted', async () => {
+  const { chosen, calls } = setup([], { readError: { message: 'timeout', code: '57014' } });
+  const result = await chooseFreeType('books');
+  assert.equal(result.ok, false);
+  assert.equal(result.alreadyChosen, false);
+  assert.ok(result.error);
+  assert.equal(calls.length + chosen.length, 0);
 });
 
 test('a failed save reports action_failed and no choice', async () => {
