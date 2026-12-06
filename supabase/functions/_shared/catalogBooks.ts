@@ -25,17 +25,47 @@ export function userAgent() {
 
 const OPENLIBRARY_FIELDS = 'key,title,author_name,first_publish_year,cover_i,isbn,number_of_pages_median,subject';
 
+/** Open Library answered, but not usefully: worth one more try. */
+class OpenLibraryBusy extends Error {}
+
 // deno-lint-ignore no-explicit-any
-async function openLibraryDocs(q: string, limit: number, timeoutMs = TIMEOUT_MS): Promise<any[]> {
+async function openLibraryDocsOnce(q: string, limit: number, timeoutMs: number): Promise<any[]> {
   const url = `https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=${limit}&fields=${OPENLIBRARY_FIELDS}`;
-  const res = await fetch(url, { headers: { 'User-Agent': userAgent() }, signal: AbortSignal.timeout(timeoutMs) });
+  // Built outside the try: only the request itself counts as "busy".
+  const headers = { 'User-Agent': userAgent() };
+  let res: Response;
+  try {
+    res = await fetch(url, { headers, signal: AbortSignal.timeout(timeoutMs) });
+  } catch (reason) {
+    // Too slow, or the connection dropped.
+    throw new OpenLibraryBusy(`openlibrary ${reason instanceof Error ? reason.name : 'unreachable'}`);
+  }
+  if (res.status >= 500 || res.status === 429) throw new OpenLibraryBusy(`openlibrary ${res.status}`);
   if (!res.ok) throw new Error(`openlibrary ${res.status}`);
   const body = await res.json();
   return Array.isArray(body?.docs) ? body.docs : [];
 }
 
+/**
+ * `retry` asks once more when Open Library was too slow or busy. On Staging
+ * (6 Dec 2026) a plain title search missed the 5 second limit on 2 runs in 4
+ * and answered in about 2 seconds straight afterwards, so one more try turns
+ * most "books could not be searched" into results. A request Open Library
+ * refuses outright (a 4xx) is not tried again.
+ */
+// deno-lint-ignore no-explicit-any
+async function openLibraryDocs(q: string, limit: number, timeoutMs = TIMEOUT_MS, retry = false): Promise<any[]> {
+  try {
+    return await openLibraryDocsOnce(q, limit, timeoutMs);
+  } catch (reason) {
+    if (!retry || !(reason instanceof OpenLibraryBusy)) throw reason;
+    return await openLibraryDocsOnce(q, limit, timeoutMs);
+  }
+}
+
+/** A person is waiting on this one, so it gets the second try. */
 export async function searchBooks(q: string): Promise<Item[]> {
-  return (await openLibraryDocs(q, LIMIT)).map(normalizeOpenLibraryBook).filter(Boolean);
+  return (await openLibraryDocs(q, LIMIT, TIMEOUT_MS, true)).map(normalizeOpenLibraryBook).filter(Boolean);
 }
 
 export const MAX_ISBNS = 20;
