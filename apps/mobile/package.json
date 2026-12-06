@@ -48,7 +48,7 @@
     "@storybook/addon-ondevice-backgrounds": "^10.7.3",
     "@storybook/addon-ondevice-controls": "^10.7.3",
     "@storybook/addon-ondevice-notes": "^10.7.3",
-    "@storybook/react-native": "^10.7.3",
+    "@storybook/react-native": "^11.0.1",
     "@storybook/react-vite": "^10.6.9",
     "@types/aes-js": "^3.1.4",
     "@types/react": "~19.2.18",
