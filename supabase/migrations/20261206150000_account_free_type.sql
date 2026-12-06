@@ -11,9 +11,9 @@
 --   * one new table, account_free_type, holding that one choice. It is its
 --     own table, not a column on profiles, so no existing table, grant or
 --     policy on live data is touched.
---   * choose_free_type(): the only way to write it. The first choice stands;
---     whether a person may change it later is not decided yet, so this does
---     not allow it (asking again for the same type is fine). It answers
+--   * choose_free_type(): the only way to write it. The first choice stands
+--     (Savannah, 6 Dec 2026: permanent for now), so asking for a different
+--     type later is refused; asking again for the same type is fine. It answers
 --     true only when this call made the choice, so it is counted once.
 --   * can_user_track_type(): the same rule for a named account, for the
 --     service role only. The background import writes with the service role,

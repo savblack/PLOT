@@ -13,8 +13,8 @@
  *
  * typeAccess() is the rule both apps draw from. The database is the
  * authority for writes (can_track_type() in 20261206150000); this decides
- * what to show. Whether a person may change their free type later is not
- * decided, so there is no way to here: the first choice stands.
+ * what to show. The first choice stands: a person cannot change their
+ * free type later (Savannah, 6 Dec 2026: permanent for now).
  */
 import { supabase } from './supabase.js';
 import { getConfig } from './config.js';
