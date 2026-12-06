@@ -295,3 +295,24 @@ export async function loadMediaLibrary() {
   }
   return { rows: data || [], error: null };
 }
+
+/**
+ * The library as stats need it: each row's status, progress and finish date,
+ * with only the facts time is worked out from (a book's page count, an
+ * audiobook's length, a game's main-story time). Planned rows add no time and
+ * are left out. Feed `rows` to libraryMinutes in mediaStats.js.
+ * @returns {Promise<{ rows: import('./mediaStats.js').StatsRow[], error: any }>}
+ */
+export async function loadMediaLibraryStats() {
+  if (!MEDIA_CATALOG_ENABLED) return { rows: [], error: null };
+  const { data, error } = await supabase
+    .from('media_library')
+    .select('status, progress_value, progress_unit, finished_at, '
+      + 'media_items(kind, media_book(page_count), media_audiobook(length_min), media_game(time_to_beat_main_min))')
+    .neq('status', 'planned');
+  if (error) {
+    reportLoadFailure(FAILED_LOADS.MEDIA_LIBRARY, error);
+    return { rows: [], error };
+  }
+  return { rows: data || [], error: null };
+}
