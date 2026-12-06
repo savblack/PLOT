@@ -160,15 +160,30 @@ test('wikidataScreenClaims keeps at most ALSO_AS_MAX', () => {
 });
 
 test('wikidataBookWorks keeps only Open Library work ids, oldest first', () => {
+  const body = { id: 11, title: 'A Test Movie', release_date: '1977-11-27' };
+  const from = { title: cellOf('A Test Movie'), released: cellOf('1977-11-27T00:00:00Z') };
   assert.deepEqual(wikidataBookWorks([
-    { olid: cellOf('OL2W'), first: cellOf('1999-01-01T00:00:00Z') },
-    { olid: cellOf('OL1W'), first: cellOf('1996-08-01T00:00:00Z') },
-    { olid: cellOf('OL3W') },
-    { olid: cellOf('OL1W'), first: cellOf('2001-01-01T00:00:00Z') },
-    { olid: cellOf('OL9M') },          // an edition, not a work
-    { olid: cellOf('OL1W) OR key:(*') }, // would break out of the Open Library query
+    { ...from, olid: cellOf('OL2W'), first: cellOf('1999-01-01T00:00:00Z') },
+    { ...from, olid: cellOf('OL1W'), first: cellOf('1996-08-01T00:00:00Z') },
+    { ...from, olid: cellOf('OL3W') },
+    { ...from, olid: cellOf('OL1W'), first: cellOf('2001-01-01T00:00:00Z') },
+    { ...from, olid: cellOf('OL9M') },            // an edition, not a work
+    { ...from, olid: cellOf('OL1W) OR key:(*') }, // would break out of the Open Library query
     {},
-  ]), ['OL1W', 'OL2W', 'OL3W']);
+  ], 'movie', 11, body), ['OL1W', 'OL2W', 'OL3W']);
+});
+
+test('wikidataBookWorks ignores an entry TMDB does not recognise as this title', () => {
+  const body = { id: 11, title: 'A Test Movie', release_date: '1977-11-27' };
+  const rows = [
+    { olid: cellOf('OL1W'), title: cellOf('A Test Movie'), released: cellOf('1977-11-27T00:00:00Z') },
+    // Some other entry carrying this TMDB id: its books are not this movie's.
+    { olid: cellOf('OL7W'), title: cellOf('Something Else'), released: cellOf('1977-06-01T00:00:00Z') },
+    { olid: cellOf('OL8W') },
+  ];
+  assert.deepEqual(wikidataBookWorks(rows, 'movie', 11, body), ['OL1W']);
+  // TMDB has no such title (or Plot treats it as adult): no books at all.
+  assert.deepEqual(wikidataBookWorks(rows, 'movie', 11, null), []);
 });
 
 test('confirmTmdbLink keeps a link only when TMDB describes the same title', () => {
@@ -176,15 +191,16 @@ test('confirmTmdbLink keeps a link only when TMDB describes the same title', () 
   const body = { id: 11, title: 'A Test Movie', original_title: 'Un film', release_date: '1977-11-27', poster_path: '/p.jpg' };
   assert.deepEqual(confirmTmdbLink(claim, body),
     { kind: 'movie', tmdbId: 11, title: 'A Test Movie', year: 1977, posterPath: '/p.jpg' });
-  // Same title, punctuation and case aside, whatever the year.
-  assert.equal(confirmTmdbLink(claim, { ...body, title: 'a test: movie!', release_date: '2020-01-01' }).year, 2020);
-  // The original title counts.
+  // Punctuation and case aside; a date a year out is the same release.
+  assert.equal(confirmTmdbLink(claim, { ...body, title: 'a test: movie!', release_date: '1978-01-01' }).year, 1978);
+  // The original title counts, and a missing date on either side does not rule it out.
   assert.ok(confirmTmdbLink({ ...claim, title: 'Un Film', year: null }, body));
-  // A different title is kept only when the dates are within a year.
-  assert.ok(confirmTmdbLink(claim, { ...body, title: 'Renamed', original_title: 'Renamed', release_date: '1978-02-01' }));
-  assert.equal(confirmTmdbLink(claim, { ...body, title: 'Renamed', original_title: 'Renamed', release_date: '1990-02-01' }), null);
-  // Nothing to compare: not kept.
-  assert.equal(confirmTmdbLink({ ...claim, title: null, year: null }, body), null);
+  assert.ok(confirmTmdbLink(claim, { ...body, release_date: '' }));
+  // Same title, a different decade: a remake, not this one.
+  assert.equal(confirmTmdbLink(claim, { ...body, release_date: '1990-02-01' }), null);
+  // A matching year is not enough without the title.
+  assert.equal(confirmTmdbLink(claim, { ...body, title: 'Renamed', original_title: 'Renamed' }), null);
+  assert.equal(confirmTmdbLink({ ...claim, title: null }, body), null);
   // TMDB answered for a different id, has no such title, or flags it adult.
   assert.equal(confirmTmdbLink(claim, { ...body, id: 12 }), null);
   assert.equal(confirmTmdbLink(claim, null), null);
@@ -192,7 +208,7 @@ test('confirmTmdbLink keeps a link only when TMDB describes the same title', () 
 });
 
 test('confirmTmdbLink reads a show by its name and first air date', () => {
-  const claim = { kind: 'tv', tmdbId: 22, title: null, year: 2011 };
+  const claim = { kind: 'tv', tmdbId: 22, title: 'A Test Show', year: 2011 };
   assert.deepEqual(confirmTmdbLink(claim, { id: 22, name: 'A Test Show', first_air_date: '2011-04-17', poster_path: null }),
     { kind: 'tv', tmdbId: 22, title: 'A Test Show', year: 2011, posterPath: null });
   // A movie's fields do not stand in for a show's.

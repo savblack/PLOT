@@ -36,29 +36,33 @@ Last updated: 2026-12-06.
 - No new switch: it sits behind `MEDIA_CATALOG_ENABLED` (apps) and
   `CATALOG_SEARCH_ENABLED` (function), because a link to a book needs book pages.
 - The "never guess a TMDB ID" rule: a TMDB id from Wikidata is used only to ask TMDB for
-  that title, and kept only if TMDB's answer has the same title or a release within a
-  year of Wikidata's date. What is stored is TMDB's own id, title and poster. Flagged to
-  Savannah as a judgement call.
-- Adult-flagged TMDB titles are dropped.
+  that title, and kept only if TMDB's answer has the same title and no conflicting date.
+  What is stored is TMDB's own id, title and poster. Flagged to Savannah as a judgement call.
+- A movie or show Plot treats as adult (`adultTitleReason`) is never linked.
+
+## Review
+
+A second agent read the diff on 2026-12-06. Six findings, all fixed: the movie/show to
+book direction now confirms the Wikidata entry with TMDB; a matching year alone no longer
+confirms a link; the full adult rule is applied; the TMDB key cannot reach an error
+report; the work-id pattern matches the table's check; an Open Library answer with none
+of the works is a failure, not "no books".
 
 ## Checks
 
-Passed locally: `pnpm run check`, `pnpm --filter @plot/core run test:unit` (1702 pass),
+Passed locally: `pnpm run check`, `pnpm --filter @plot/core run test:unit` (1703 pass),
 `migrations:check`, `migrations:contract`, `copy:check`, `core:check`, `deno check` on
 catalog-search and import-worker, `deno lint` on `supabase/functions`, `deno test` on
-`_shared` (186 pass). The lookup itself was run locally against live Wikidata, TMDB and
-Open Library with a stand-in database (The Hobbit → 5 films; A Game of Thrones → the
-show; a film → its book).
+`_shared`. Migration applied to Staging; `pnpm run staging:test -- catalog-quota` passes.
+The lookup was run locally against live Wikidata, TMDB and Open Library with a stand-in
+database (The Hobbit to its films; A Game of Thrones to the show; a film back to its book).
 
-Not done: the new request has not run on a deployed function (Staging deploy needs
-Savannah's yes each time). The `media_also_as` migration must be on Staging before
-`pnpm run staging:test -- catalog-quota` passes.
+Not done: the new request has not run on a deployed function (a Staging deploy needs
+Savannah's yes each time).
 
 ## Next action
 
-Second-agent review of the diff (required for a migration), fix findings, apply the
-migration to Staging, run the Staging test, open the PR. Delete this file in the last
-commit before merge.
+Wait for Savannah's yes, then delete this file in the last commit (no `[skip ci]`) and merge.
 
 ## Approvals
 

@@ -144,11 +144,18 @@ function wikidataScreenClaims(bindings) {
   }
   return claims.sort((a, b) => (b.year ?? 0) - (a.year ?? 0)).slice(0, ALSO_AS_MAX);
 }
-function wikidataBookWorks(bindings) {
+function wikidataBookWorks(bindings, kind, tmdbId, tmdbBody) {
   const years = /* @__PURE__ */ new Map();
   for (const row of Array.isArray(bindings) ? bindings : []) {
     const olid = String(row?.olid?.value ?? "");
     if (!/^OL\d{1,12}W$/.test(olid) || years.has(olid)) continue;
+    const claim = {
+      kind,
+      tmdbId,
+      title: cleanString(row?.title?.value),
+      year: yearFrom(String(row?.released?.value ?? "").slice(0, 4))
+    };
+    if (!confirmTmdbLink(claim, tmdbBody)) continue;
     years.set(olid, yearFrom(String(row?.first?.value ?? "").slice(0, 4)) ?? 9999);
   }
   return [...years.keys()].sort((a, b) => years.get(a) - years.get(b)).slice(0, ALSO_AS_MAX);
@@ -161,8 +168,8 @@ function confirmTmdbLink(claim, body) {
   const year = yearFrom(String((movie ? body.release_date : body.first_air_date) ?? "").slice(0, 4));
   const wanted = matchKey(claim.title);
   const sameTitle = Boolean(wanted) && [title, movie ? body.original_title : body.original_name].some((t) => matchKey(t) === wanted);
-  const closeYear = claim.year != null && year != null && Math.abs(claim.year - year) <= 1;
-  if (!sameTitle && !closeYear) return null;
+  const farYear = claim.year != null && year != null && Math.abs(claim.year - year) > 1;
+  if (!sameTitle || farYear) return null;
   return { kind: claim.kind, tmdbId: claim.tmdbId, title, year, posterPath: cleanString(body.poster_path) };
 }
 export {

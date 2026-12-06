@@ -280,16 +280,30 @@ export function wikidataScreenClaims(bindings) {
 }
 
 /**
- * Rows of the "books behind this movie or show" query (`olid`, `first`) as
- * Open Library work ids, oldest first, at most ALSO_AS_MAX.
+ * Rows of the "books behind this movie or show" query (`olid`, `first`, and
+ * the adaptation's own `title` and `released`) as Open Library work ids,
+ * oldest first, at most ALSO_AS_MAX.
+ *
+ * Each row says "the Wikidata entry with this TMDB id is based on this book".
+ * A row counts only when that entry really is the title TMDB has under the
+ * id (confirmTmdbLink), so a wrong or planted TMDB id on some other entry
+ * cannot attach its books to this one.
  * @param {Array<Record<string, { value?: string }>>} bindings
+ * @param {'movie'|'tv'} kind
+ * @param {number} tmdbId The id the app was given by TMDB.
+ * @param {Object} tmdbBody TMDB's record for that id.
  * @returns {string[]}
  */
-export function wikidataBookWorks(bindings) {
+export function wikidataBookWorks(bindings, kind, tmdbId, tmdbBody) {
   const years = new Map();
   for (const row of Array.isArray(bindings) ? bindings : []) {
     const olid = String(row?.olid?.value ?? '');
     if (!/^OL\d{1,12}W$/.test(olid) || years.has(olid)) continue;
+    const claim = {
+      kind, tmdbId, title: cleanString(row?.title?.value),
+      year: yearFrom(String(row?.released?.value ?? '').slice(0, 4)),
+    };
+    if (!confirmTmdbLink(claim, tmdbBody)) continue;
     years.set(olid, yearFrom(String(row?.first?.value ?? '').slice(0, 4)) ?? 9999);
   }
   return [...years.keys()].sort((a, b) => years.get(a) - years.get(b)).slice(0, ALSO_AS_MAX);
@@ -298,9 +312,12 @@ export function wikidataBookWorks(bindings) {
 /**
  * Check a claim against TMDB's own record for that id (/movie/{id} or
  * /tv/{id}). Kept only when TMDB describes the same thing Wikidata did: the
- * same title, or a release within a year of Wikidata's date. A claim with
- * neither a title nor a date cannot be checked and is dropped, as is anything
- * TMDB flags as adult. Everything in the result is TMDB's.
+ * same title (or original title), and, when both give a date, a release
+ * within a year of Wikidata's. The date only ever rules a link out: a remake
+ * shares its title, and a year alone would let any title of that year through.
+ * A claim with no title cannot be checked and is dropped, as is anything TMDB
+ * flags as adult (the function applies the rest of Plot's adult rule).
+ * Everything in the result is TMDB's.
  * @param {ScreenLinkClaim} claim
  * @param {Object} body TMDB's response.
  * @returns {ScreenLink|null}
@@ -314,7 +331,7 @@ export function confirmTmdbLink(claim, body) {
   const wanted = matchKey(claim.title);
   const sameTitle = Boolean(wanted)
     && [title, movie ? body.original_title : body.original_name].some((t) => matchKey(t) === wanted);
-  const closeYear = claim.year != null && year != null && Math.abs(claim.year - year) <= 1;
-  if (!sameTitle && !closeYear) return null;
+  const farYear = claim.year != null && year != null && Math.abs(claim.year - year) > 1;
+  if (!sameTitle || farYear) return null;
   return { kind: claim.kind, tmdbId: claim.tmdbId, title, year, posterPath: cleanString(body.poster_path) };
 }

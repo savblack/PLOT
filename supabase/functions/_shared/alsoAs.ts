@@ -13,8 +13,13 @@
  *   The link is kept when TMDB's own record agrees with what Wikidata
  *   described, and what is stored is TMDB's id, title and poster
  *   (confirmTmdbLink in packages/core/mediaCatalog.js);
+ * - the other way round, the app's TMDB id is looked up in Wikidata. The
+ *   entry that carries it counts only when TMDB's record for that id matches
+ *   the entry (same check), so a planted id cannot attach books to a title;
  * - an Open Library id from Wikidata is only used to ask Open Library for
- *   that work, which then goes into the catalog like any search result.
+ *   that work, which then goes into the catalog like any search result;
+ * - a movie or show Plot treats as adult (adultTitleReason) is never linked
+ *   to, and never gets links of its own.
  *
  * Answers are kept in media_also_as (20261206130000) for ALSO_AS_TTL_DAYS,
  * "no links" included, so a title is looked up once however often it is
@@ -22,6 +27,7 @@
  * allowance.
  */
 import { reportError } from './posthogLog.ts';
+import { adultTitleReason, tmdbKeywordNames } from './adultTitles.js';
 import { cacheItems, type Item, lookupWorks, OPENLIBRARY_WORK_ID, userAgent } from './catalogBooks.ts';
 // @ts-ignore generated JS bundle, no types
 import { confirmTmdbLink, wikidataBookWorks, wikidataScreenClaims } from './mediaCatalog.generated.js';
@@ -68,27 +74,40 @@ const screenQuery = (olid: string) => `SELECT ?adapt (SAMPLE(?label) AS ?title) 
   { ?adapt wdt:P144 ?work } UNION { ?work wdt:P179 ?series. ?adapt wdt:P144 ?series }
   OPTIONAL { ?adapt wdt:P4947 ?m } OPTIONAL { ?adapt wdt:P4983 ?t }
   FILTER(BOUND(?m) || BOUND(?t))
-  OPTIONAL { ?adapt rdfs:label ?label FILTER(LANG(?label) = "en") }
+  OPTIONAL { ?adapt rdfs:label ?label FILTER(LANG(?label) IN ("en", "mul")) }
   OPTIONAL { ?adapt wdt:P577 ?date } OPTIONAL { ?adapt wdt:P580 ?date }
 } GROUP BY ?adapt LIMIT 40`;
 
-const bookQuery = (kind: 'movie' | 'tv', tmdbId: number) => `SELECT ?work (SAMPLE(?o) AS ?olid) (MIN(?date) AS ?first) WHERE {
+const bookQuery = (kind: 'movie' | 'tv', tmdbId: number) => `SELECT ?adapt ?work (SAMPLE(?o) AS ?olid) (MIN(?date) AS ?first) (SAMPLE(?label) AS ?title) (MIN(?shown) AS ?released) WHERE {
   ?adapt wdt:${kind === 'movie' ? 'P4947' : 'P4983'} "${tmdbId}".
   { ?adapt wdt:P144 ?work } UNION { ?adapt wdt:P144 ?series. ?work wdt:P179 ?series }
   ?work wdt:P648 ?o. FILTER(REGEX(?o, "^OL[0-9]+W$"))
   OPTIONAL { ?work wdt:P577 ?date }
-} GROUP BY ?work LIMIT 40`;
+  OPTIONAL { ?adapt rdfs:label ?label FILTER(LANG(?label) IN ("en", "mul")) }
+  OPTIONAL { ?adapt wdt:P577 ?shown } OPTIONAL { ?adapt wdt:P580 ?shown }
+} GROUP BY ?adapt ?work LIMIT 60`;
 
-/** TMDB's record for one id, or null when TMDB has no such title. */
+/**
+ * TMDB's record for one id, with its keywords. Null when TMDB has no such
+ * title, or when Plot treats it as adult.
+ */
 // deno-lint-ignore no-explicit-any
 async function tmdbTitle(kind: 'movie' | 'tv', tmdbId: number, key: string): Promise<any | null> {
-  const res = await fetch(
-    `https://api.themoviedb.org/3/${kind}/${tmdbId}?api_key=${encodeURIComponent(key)}&language=en-US`,
-    { signal: AbortSignal.timeout(TIMEOUT_MS) },
-  );
+  let res: Response;
+  try {
+    res = await fetch(
+      `https://api.themoviedb.org/3/${kind}/${tmdbId}?api_key=${encodeURIComponent(key)}&language=en-US&append_to_response=keywords`,
+      { signal: AbortSignal.timeout(TIMEOUT_MS) },
+    );
+  } catch {
+    // The runtime's own message quotes the URL, key included. Never pass it on.
+    throw new Error(`tmdb ${kind} unreachable`);
+  }
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`tmdb ${kind} ${res.status}`);
-  return await res.json();
+  const body = await res.json();
+  const adult = adultTitleReason({ type: kind, id: tmdbId, adult: body?.adult === true, keywords: tmdbKeywordNames(body) });
+  return adult ? null : body;
 }
 
 async function screenLinks(olid: string, tmdbKey: string) {
@@ -100,8 +119,10 @@ async function screenLinks(olid: string, tmdbKey: string) {
 }
 
 // deno-lint-ignore no-explicit-any
-async function bookLinks(admin: any, kind: 'movie' | 'tv', tmdbId: number) {
-  const olids = wikidataBookWorks(await wikidata(bookQuery(kind, tmdbId)));
+async function bookLinks(admin: any, kind: 'movie' | 'tv', tmdbId: number, tmdbKey: string) {
+  const rows = await wikidata(bookQuery(kind, tmdbId));
+  if (!rows.length) return [];
+  const olids = wikidataBookWorks(rows, kind, tmdbId, await tmdbTitle(kind, tmdbId, tmdbKey));
   if (!olids.length) return [];
   const cached = await cacheItems(admin, await lookupWorks(olids), 'catalog-search');
   // Without a catalog id there is nothing to open. Fail, so it is tried again.
@@ -152,12 +173,12 @@ export async function alsoAs(admin: any, subject: AlsoAsSubject, admit: () => Pr
 
   const tmdbKey = Deno.env.get('TMDB_API_KEY') ?? '';
   // Not set up: nothing to spend a request on.
-  if (subject.kind === 'book' && !tmdbKey) return { links: old, failed: ['tmdb'] };
+  if (!tmdbKey) return { links: old, failed: ['tmdb'] };
   if (!(await admit())) return { links: old, failed: [], rateLimited: true };
 
   let links: unknown[];
   try {
-    links = subject.kind === 'book' ? await screenLinks(olid, tmdbKey) : await bookLinks(admin, subject.kind, subject.tmdbId);
+    links = subject.kind === 'book' ? await screenLinks(olid, tmdbKey) : await bookLinks(admin, subject.kind, subject.tmdbId, tmdbKey);
   } catch (reason) {
     reportError('catalog-search', '[catalog-search] also-as lookup failed', String(reason));
     return { links: old, failed: ['links'] };
