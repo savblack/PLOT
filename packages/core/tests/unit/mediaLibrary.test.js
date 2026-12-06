@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 import { configure } from '../../config.js';
 import {
-  saveMediaItem, searchCatalog, loadMediaLibrary, lookupCatalogIsbns, updateMediaItem, removeMediaItem, loadCatalogItem,
+  saveMediaItem, searchCatalog, loadMediaLibrary, lookupCatalogIsbns, updateMediaItem, removeMediaItem, loadCatalogItem, loadMediaLibraryStats,
 } from '../../mediaLibrary.js';
 import { createInMemorySupabase } from '../support/inMemorySupabase.js';
 
@@ -92,6 +92,11 @@ test('lookupCatalogIsbns does nothing while the catalog switch is off', async ()
 test('loadCatalogItem reads nothing while the catalog switch is off', async () => {
   setup({ media_items: [{ id: 'item-1', kind: 'book', title: 'A Test Book' }] });
   assert.deepEqual(await loadCatalogItem('item-1'), { item: null, detailsPending: false, error: null });
+});
+
+test('loadMediaLibraryStats reads nothing while the catalog switch is off', async () => {
+  setup({ media_library: [{ id: 'r1', status: 'finished', media_item_id: 'item-1' }] });
+  assert.deepEqual(await loadMediaLibraryStats(), { rows: [], error: null });
 });
 
 const ROW = { id: 'r1', media_item_id: 'item-1', status: 'in_progress', progress_unit: 'percent', progress_value: 10, rating: null, note: null };
