@@ -104,6 +104,42 @@ export async function loadCatalogItem(id) {
 }
 
 /**
+ * "Also as" for one title: the movies and shows made from a book, or the
+ * books behind a movie or show. Worked out by the catalog-search function
+ * (Wikidata's "based on" links, each confirmed with TMDB or Open Library) and
+ * stored there, so asking again is cheap.
+ *
+ * Never throws and never reports a failure: the links are an extra, and a
+ * page without them is still whole. `pending` means the answer could not be
+ * worked out this time, so "no links" is not yet known.
+ *
+ * @param {{ kind: 'book', id: string } | { kind: 'movie'|'tv', tmdbId: number }} subject
+ *   A book by its catalog id; a movie or show by the id TMDB gave for it.
+ * @returns {Promise<{ links: AlsoAsLink[], pending: boolean }>}
+ *
+ * @typedef {import('./mediaCatalog.js').ScreenLink
+ *   | { kind: 'book', id: string, title: string, year: number|null, coverUrl: string|null,
+ *       creators: Array<{ name: string, role: string }> }} AlsoAsLink
+ */
+export async function loadAlsoAs(subject) {
+  const none = { links: [], pending: false };
+  if (!MEDIA_CATALOG_ENABLED || !subject) return none;
+  const alsoAs = subject.kind === 'book'
+    ? (subject.id ? { kind: 'book', id: subject.id } : null)
+    : ((subject.kind === 'movie' || subject.kind === 'tv') && Number.isInteger(subject.tmdbId) && subject.tmdbId > 0
+      ? { kind: subject.kind, tmdbId: subject.tmdbId } : null);
+  if (!alsoAs) return none;
+  try {
+    const { data, error } = await supabase.functions.invoke('catalog-search', { body: { alsoAs } });
+    if (error || !data) return { links: [], pending: true };
+    const pending = Boolean(data.rateLimited) || (Array.isArray(data.failed) && data.failed.length > 0);
+    return { links: Array.isArray(data.links) ? data.links : [], pending };
+  } catch {
+    return { links: [], pending: true };
+  }
+}
+
+/**
  * @param {Object} body
  * @param {string[]} asked What to list as failed when the call itself fails.
  * @returns {Promise<{ results: CatalogResult[], failed: string[], rateLimited?: boolean, matches?: Record<string, string> }>}

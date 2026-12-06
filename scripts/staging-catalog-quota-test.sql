@@ -128,4 +128,33 @@ begin
 end $$;
 reset role;
 
+\echo ''
+\echo '=== "Also as" links (20261206130000) ==='
+select case when not has_table_privilege('anon', 'public.media_also_as', 'select')
+                  and not has_table_privilege('authenticated', 'public.media_also_as', 'select, insert, update, delete')
+                  and (select relrowsecurity from pg_class where oid = 'public.media_also_as'::regclass)
+            then 'PASS' else 'FAIL' end || '  the links table is closed to clients';
+set local role service_role;
+do $$
+begin
+  -- Placeholder subjects: the shape of an id, not a real title.
+  insert into public.media_also_as (subject, links) values
+    ('openlibrary:OL1W', '[]'), ('tmdb:movie:1', '[{"kind":"book"}]'), ('tmdb:tv:1', '[]');
+  update public.media_also_as set links = '[]', fetched_at = now() where subject = 'tmdb:movie:1';
+  raise notice 'PASS  the service role stores and refreshes links';
+  begin
+    insert into public.media_also_as (subject) values ('tmdb:person:1');
+    raise notice 'FAIL  an unknown kind of subject was stored';
+  exception when check_violation then
+    raise notice 'PASS  only a book, movie or show can be a subject';
+  end;
+  begin
+    insert into public.media_also_as (subject, links) values ('tmdb:tv:2', '{}');
+    raise notice 'FAIL  links that are not a list were stored';
+  exception when check_violation then
+    raise notice 'PASS  links must be a list';
+  end;
+end $$;
+reset role;
+
 rollback;
