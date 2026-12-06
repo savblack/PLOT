@@ -1,0 +1,134 @@
+/**
+ * "One type is free, combining types is Premium" (stage C/D of the pivot
+ * plan; Savannah, 5 and 6 Dec 2026).
+ *
+ * Every signup gets 14 days of everything. When that ends the person is asked
+ * to subscribe to keep every type. If they do not, they pick the one type
+ * they want to keep tracking and stay free. The other types become
+ * read-only: everything saved stays visible, nothing is ever removed, and
+ * nothing new can be added or changed there.
+ *
+ * The three types: Screen (movies and TV), Books (books and audiobooks) and
+ * Games.
+ *
+ * typeAccess() is the rule both apps draw from. The database is the
+ * authority for writes (can_track_type() in 20261206150000); this decides
+ * what to show. Whether a person may change their free type later is not
+ * decided, so there is no way to here: the first choice stands.
+ */
+import { supabase } from './supabase.js';
+import { getConfig } from './config.js';
+import { reportActionFailure, reportLoadFailure, FAILED_ACTIONS, FAILED_LOADS } from './actionFailures.js';
+
+/** @typedef {'screen'|'books'|'games'} TypeGroup */
+
+/** The types a person can pick between, in the order they are offered. */
+export const TYPE_GROUPS = Object.freeze(['screen', 'books', 'games']);
+
+const GROUP_OF = { movie: 'screen', tv: 'screen', book: 'books', audiobook: 'books', game: 'games' };
+
+/**
+ * The type a kind of title belongs to, or null for a kind Plot does not have.
+ * @param {string} kind 'movie' | 'tv' | 'book' | 'audiobook' | 'game'
+ * @returns {TypeGroup|null}
+ */
+export function typeGroupFor(kind) {
+  return Object.hasOwn(GROUP_OF, kind) ? GROUP_OF[kind] : null;
+}
+
+/**
+ * @typedef {Object} TypeAccess
+ * @property {'full'|'read_only'} screen
+ * @property {'full'|'read_only'} books
+ * @property {'full'|'read_only'} games
+ * @property {boolean} everything  Every type is open (Premium, or still in the 14 days).
+ * @property {boolean} needsChoice The 14 days are over, they are not Premium
+ *   and have not picked: ask them to subscribe or pick a type. Until they do,
+ *   every type is read-only.
+ * @property {TypeGroup|null} freeType The type they picked, when that is what
+ *   limits them; null while everything is open or no choice has been made.
+ */
+
+/**
+ * What a person can do with each type.
+ *
+ * - Premium, or inside the 14 days: everything, whatever they picked before.
+ * - Picked a type: that type in full, the others read-only.
+ * - The 14 days are over and nothing picked: `needsChoice`.
+ * - No trial end known (`trialEnded` false or missing): everything. That is
+ *   every account today, since the 14-day trial has not shipped; nobody is
+ *   limited until they have actually been asked.
+ *
+ * @param {{ isPremium?: boolean, trialActive?: boolean, trialEnded?: boolean, freeType?: string|null }} account
+ * @returns {TypeAccess}
+ */
+export function typeAccess({ isPremium = false, trialActive = false, trialEnded = false, freeType = null } = {}) {
+  const all = (level) => Object.fromEntries(TYPE_GROUPS.map((g) => [g, level]));
+  if (isPremium || trialActive) return { ...all('full'), everything: true, needsChoice: false, freeType: null };
+  if (TYPE_GROUPS.includes(freeType)) {
+    return { ...all('read_only'), [freeType]: 'full', everything: false, needsChoice: false, freeType };
+  }
+  if (trialEnded) return { ...all('read_only'), everything: false, needsChoice: true, freeType: null };
+  return { ...all('full'), everything: true, needsChoice: false, freeType: null };
+}
+
+/**
+ * Whether a title of this kind can be added or changed. A kind Plot does not
+ * have is never trackable.
+ * @param {TypeAccess} access
+ * @param {string} kind
+ * @returns {boolean}
+ */
+export function canTrack(access, kind) {
+  const group = typeGroupFor(kind);
+  return Boolean(group) && access?.[group] === 'full';
+}
+
+/**
+ * The type the signed-in person picked, or null when they have not. Read
+ * from their own row; nobody else's is visible.
+ * @returns {Promise<{ freeType: TypeGroup|null, error: any }>}
+ */
+export async function loadFreeType() {
+  const { data, error } = await supabase.from('account_free_type').select('free_type').maybeSingle();
+  if (error) {
+    reportLoadFailure(FAILED_LOADS.FREE_TYPE, error);
+    return { freeType: null, error };
+  }
+  return { freeType: TYPE_GROUPS.includes(data?.free_type) ? data.free_type : null, error: null };
+}
+
+/**
+ * Save the one type to keep tracking for free. The first choice stands:
+ * picking the same type again succeeds quietly, and picking a different one
+ * comes back `alreadyChosen` with nothing changed.
+ *
+ * Reports `onFreeTypeChosen` only when this call made the choice, and an
+ * `action_failed` event when the save fails.
+ *
+ * @param {string} type One of TYPE_GROUPS.
+ * @param {{ source?: string }} [options] Where in the app this was done, for the failure report.
+ * @returns {Promise<{ ok: boolean, freeType: TypeGroup|null, alreadyChosen: boolean, error: any }>}
+ */
+export async function chooseFreeType(type, { source = 'unknown' } = {}) {
+  if (!TYPE_GROUPS.includes(type)) {
+    return { ok: false, freeType: null, alreadyChosen: false, error: new Error('Unknown type') };
+  }
+  // Read first so a repeat of the same choice is not counted as a new one.
+  const before = await loadFreeType();
+  if (before.freeType) {
+    return { ok: before.freeType === type, freeType: before.freeType, alreadyChosen: before.freeType !== type, error: null };
+  }
+  const { data, error } = await supabase.rpc('choose_free_type', { p_type: type });
+  if (error) {
+    // Somebody (another tab, the other app) chose between the read and the save.
+    if (/free_type_already_chosen/.test(error.message || '')) {
+      const now = await loadFreeType();
+      return { ok: now.freeType === type, freeType: now.freeType, alreadyChosen: now.freeType !== type, error: null };
+    }
+    reportActionFailure(FAILED_ACTIONS.FREE_TYPE_CHOOSE, error, { source });
+    return { ok: false, freeType: null, alreadyChosen: false, error };
+  }
+  try { getConfig().onFreeTypeChosen?.({ type: data }); } catch { /* analytics is best-effort */ }
+  return { ok: true, freeType: data, alreadyChosen: false, error: null };
+}

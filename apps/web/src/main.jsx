@@ -109,6 +109,7 @@ configure({
   // payload is already PII-free (codes and field names, never the message).
   onActionFailed: (payload) => track(EVENTS.ACTION_FAILED, payload),
   onMediaItemSave: (payload) => track(EVENTS.MEDIA_ITEM_SAVED, payload),
+  onFreeTypeChosen: (payload) => track(EVENTS.FREE_TYPE_CHOSEN, payload),
   onLoadFailed: (payload) => track(EVENTS.LOAD_FAILED, payload),
   onEpisodeSearch: (payload) => track(EVENTS.EPISODE_SEARCH_RESULT_OPENED, payload),
   onAwardsShown: (payload) => track(EVENTS.TITLE_AWARDS_SHOWN, payload),
