@@ -16,13 +16,25 @@
 -- applies to neither.
 --
 --   * Adding a row (before insert, each row): judged for the signed-in person,
---     or, when nobody is signed in (a background import working for someone),
---     for the row's owner. So a one-off import cannot be used to get round it.
+--     or, when the caller is the service role (a background import or a
+--     connected-account pull working for someone), for the row's owner. So a
+--     one-off import cannot be used to get round it.
+--   * A migration, the SQL editor or a restore carries no caller at all and
+--     is never judged: a backfill must not fail because one of the accounts
+--     it touches keeps another type.
 --   * Changing a row (before update, once per statement): judged for the
 --     signed-in person only. Background jobs that tidy existing rows are left
 --     alone; they act for nobody.
 --   * Removing a row is never blocked, and neither is anything another
 --     trigger does as a result of a write that was itself allowed.
+--
+-- Known and accepted:
+--   * Un-ticking an episode is a change (it writes a row saying "not
+--     watched"), so it is refused like any other change. The apps hide the
+--     control; removing the whole title still works.
+--   * A shared list is judged by who is adding, not who owns it: someone who
+--     can track movies and TV can still add to a list owned by someone who
+--     cannot.
 --   * Premium is never blocked, whatever was chosen earlier.
 --
 -- The function reads no column by name (it takes user_id out of the row as
@@ -49,7 +61,7 @@ begin
     return null;
   end if;
 
-  if v_user is null and tg_level = 'ROW' then
+  if v_user is null and tg_level = 'ROW' and auth.role() = 'service_role' then
     v_user := nullif(to_jsonb(new) ->> 'user_id', '')::uuid;
   end if;
 
@@ -78,6 +90,10 @@ revoke all on function public.enforce_screen_tracking() from public, anon, authe
 
 -- Creating a trigger briefly locks the table against writes. Fail fast rather
 -- than queue behind a long write; the migration then rolls back as a whole.
+-- The order follows the one live writes take these tables in (a list item or
+-- watch event first, history next, watching_progress last, because triggers
+-- on the others update it), so this cannot hold a later table while waiting
+-- on an earlier one that a live write holds the other way round.
 set lock_timeout = '5s';
 
 do $$
@@ -85,7 +101,7 @@ declare
   t text;
 begin
   foreach t in array array[
-    'history', 'list_items', 'watching_progress', 'watch_events', 'episode_watch_overrides',
+    'list_items', 'watch_events', 'episode_watch_overrides', 'history', 'watching_progress',
     'user_custom_list_items', 'user_favourites', 'user_top_lists', 'private_title_notes', 'reminders'
   ] loop
     execute format('drop trigger if exists screen_read_only_insert on public.%I', t);

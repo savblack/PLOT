@@ -4,7 +4,8 @@
 --   pnpm run staging:test -- screen-read-only
 --
 -- Viewpoints: A (keeps Games, then goes Premium), B (never chooses), C (keeps
--- Screen), and a background job acting for nobody. The title is one Staging
+-- Screen), the service role working for an account, and a migration or
+-- restore with no caller at all. The title is one Staging
 -- already holds in somebody's history: no TMDB id is written here.
 -- Everything is in one transaction ending in rollback.
 \set ON_ERROR_STOP on
@@ -126,8 +127,8 @@ begin
 end $$;
 
 \echo ''
-\echo '=== a background job, acting for nobody ==='
-select set_config('request.jwt.claims', '', true) \gset
+\echo '=== the service role, working for an account ==='
+select set_config('request.jwt.claims', '{"role":"service_role"}', true) \gset
 do $$
 begin
   begin
@@ -143,6 +144,19 @@ begin
   update public.history set note = note where user_id = '467ce784-39eb-480e-8593-4632667fc9c3';
   update public.list_items set tmdb_id = tmdb_id where user_id = '467ce784-39eb-480e-8593-4632667fc9c3';
   raise notice 'PASS  a job that tidies existing rows is not blocked, even for A';
+end $$;
+
+\echo ''
+\echo '=== a migration or restore, with no caller at all ==='
+select set_config('request.jwt.claims', '', true) \gset
+do $$
+begin
+  delete from public.history h using screen_fixture f
+    where h.user_id = '467ce784-39eb-480e-8593-4632667fc9c3' and h.tmdb_id = f.tmdb_id and h.media_type = f.media_type;
+  perform pg_temp.add_watched('467ce784-39eb-480e-8593-4632667fc9c3');
+  raise notice 'PASS  a backfill is not stopped by an account that keeps another type';
+  delete from public.history h using screen_fixture f
+    where h.user_id = '467ce784-39eb-480e-8593-4632667fc9c3' and h.tmdb_id = f.tmdb_id and h.media_type = f.media_type;
 end $$;
 
 \echo ''
