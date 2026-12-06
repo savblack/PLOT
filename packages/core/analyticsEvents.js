@@ -52,6 +52,9 @@ export const EVENTS = Object.freeze({
   // action (docs/analytics/README.md), so it does not count as activation until
   // someone adds it there.
   MEDIA_ITEM_SAVED: 'media_item_saved',
+  // A person picked the one type they keep tracking for free (freeType.js),
+  // after the choice was saved. { type: 'screen' | 'books' | 'games' }.
+  FREE_TYPE_CHOSEN: 'free_type_chosen',
   ONBOARDING_STARTED: 'onboarding_started',
   ONBOARDING_STEP_COMPLETED: 'onboarding_step_completed',
   ONBOARDING_COMPLETED: 'onboarding_completed',

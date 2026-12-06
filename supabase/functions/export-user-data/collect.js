@@ -24,6 +24,9 @@ export const EXPORT_STEPS = Object.freeze([
   { table: 'user_top_lists', match: { type: 'eq', column: 'user_id' } },
   { table: 'user_custom_lists', match: { type: 'eq', column: 'user_id' } },
   { table: 'user_custom_list_items', match: { type: 'eq', column: 'user_id' } },
+  // Books, audiobooks and games, and the one type a free account keeps.
+  { table: 'media_library', match: { type: 'eq', column: 'user_id' } },
+  { table: 'account_free_type', match: { type: 'eq', column: 'user_id' } },
   {
     table: 'media_integrations',
     match: { type: 'eq', column: 'user_id' },

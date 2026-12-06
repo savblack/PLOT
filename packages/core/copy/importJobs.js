@@ -96,6 +96,8 @@ export const IMPORT_JOBS = {
     // A Goodreads or StoryGraph job (bookImport.js).
     noBooks: 'No books were found in this file. Check you exported your library from the right site.',
     booksUnavailable: 'Importing books isn’t available yet.',
+    // The person kept another type for free (freeType.js); the worker refuses the job.
+    booksNotTracked: 'You chose to keep tracking something else for free. Go Premium to track books too.',
     unreadable: 'We couldn’t read this file. Make sure it’s the unmodified export.',
     connectionMissing: (source) => `${source} isn’t connected any more. Reconnect it in Settings and try again.`,
     plexSelection: 'Pick a Plex server and profile in Settings, then try again.',

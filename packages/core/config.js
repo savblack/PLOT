@@ -76,6 +76,9 @@
  * @property {(payload: { kind: string, status: string, source: string }) => void} [onMediaItemSave]
  *   Analytics seam — fired once when a book, audiobook or game is saved to the
  *   library for the first time (not when its status changes later).
+ * @property {(payload: { type: string }) => void} [onFreeTypeChosen]
+ *   Analytics seam — fired once the one free type a person picked has been
+ *   saved (not when the same choice is confirmed again).
  * @property {(payload: { reason: string, surface: string }) => void} [onReport]
  *   Analytics seam — fired when a report is submitted. Reason and surface only,
  *   for the same reason: enough to see which surfaces need attention, not who.
@@ -163,6 +166,7 @@ const defaults = {
   onProfileUpdate: undefined,
   onActionFailed: undefined,
   onMediaItemSave: undefined,
+  onFreeTypeChosen: undefined,
   onLoadFailed: undefined,
   onReview: undefined,
   onTonightPicker: undefined,

@@ -173,6 +173,18 @@ checkout return page, because a refresh would double-count a conversion.
 Currency values are normalised to uppercase ISO 4217 codes before capture, so a
 Ko-fi `AUD` tip and a Stripe `aud` payment land in the same dashboard series.
 
+### Picking the free type
+
+When the 14-day trial ends, a person who does not subscribe picks the one type
+they keep tracking for free: Screen, Books or Games (`packages/core/freeType.js`).
+
+| Event | Fires when | Properties |
+|---|---|---|
+| `free_type_chosen` | The choice was saved. Once per account: confirming the same type again, or trying a different one, fires nothing | `type`: `screen`, `books` or `games` |
+
+A save that fails sends `action_failed` with `action: free_type_choose`. Nothing
+calls this yet: the trial-end screen is not built. It is not an activation event.
+
 ### The 7-day trial prompt
 
 A signed-in Free member who can still have the trial is offered it once per

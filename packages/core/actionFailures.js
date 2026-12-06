@@ -50,6 +50,8 @@ export const FAILED_ACTIONS = Object.freeze({
   // Changing its progress, rating or note, and taking it out of the library.
   MEDIA_ITEM_UPDATE:       'media_item_update',
   MEDIA_ITEM_REMOVE:       'media_item_remove',
+  // Picking the one type to keep tracking for free (freeType.js).
+  FREE_TYPE_CHOOSE:        'free_type_choose',
   PROFILE_UPDATE:          'profile_update',
   FOLLOW:                  'follow',
   UNFOLLOW:                'unfollow',
@@ -90,6 +92,8 @@ export const FAILED_LOADS = Object.freeze({
   MEDIA_LIBRARY: 'media_library',
   // One book or game's own page (mediaLibrary.js, loadCatalogItem).
   MEDIA_ITEM: 'media_item',
+  // The type a free account keeps (freeType.js, loadFreeType).
+  FREE_TYPE: 'free_type',
   TONIGHT_PICKS: 'tonight_picks',
   SMART_LIST:   'smart_list',
   ONBOARDING_SERVICES: 'onboarding_services',
