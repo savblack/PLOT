@@ -15,11 +15,14 @@
 --   fetched_at  when it was worked out; catalog-search asks again after 30 days
 
 create table if not exists public.media_also_as (
-  subject    text primary key
+  subject    text not null
              check (subject ~ '^(openlibrary:OL[0-9]{1,12}W|tmdb:(movie|tv):[0-9]{1,9})$'),
   links      jsonb not null default '[]'::jsonb
              check (jsonb_typeof(links) = 'array'),
-  fetched_at timestamptz not null default now()
+  fetched_at timestamptz not null default now(),
+  -- Written at table level so scripts/check-db-write-paths.mjs can see the key
+  -- catalog-search upserts on before this migration has run.
+  primary key (subject)
 );
 
 -- Service role only: RLS on with no policy, and no table privileges. The apps
