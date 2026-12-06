@@ -2466,6 +2466,8 @@ var FAILED_LOADS = Object.freeze({
   WATCHING: "watching",
   FAVOURITES: "favourites",
   MEDIA_LIBRARY: "media_library",
+  // One book or game's own page (mediaLibrary.js, loadCatalogItem).
+  MEDIA_ITEM: "media_item",
   TONIGHT_PICKS: "tonight_picks",
   SMART_LIST: "smart_list",
   ONBOARDING_SERVICES: "onboarding_services",
@@ -3293,6 +3295,7 @@ async function lookupCatalogIsbns(isbns) {
   const answer = await invokeCatalogSearch({ isbns: wanted }, ["book"]);
   return { ...answer, matches: answer.matches || {} };
 }
+var DETAIL_TTL_MS = 30 * 24 * 60 * 60 * 1e3;
 async function invokeCatalogSearch(body, asked) {
   try {
     const { data, error } = await supabase.functions.invoke("catalog-search", { body });

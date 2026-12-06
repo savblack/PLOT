@@ -64,6 +64,45 @@ export async function lookupCatalogIsbns(isbns) {
   return { ...answer, matches: answer.matches || {} };
 }
 
+/** How long a fetched description or time to beat is trusted (the function's own rule). */
+const DETAIL_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const ITEM_SELECT = '*, media_book(*), media_audiobook(*), media_game(*)';
+
+/**
+ * One catalog item for its own page: the stored row with its per-kind row
+ * (`media_book`, `media_audiobook` or `media_game`).
+ *
+ * The catalog is public to read, so the row comes straight from the table.
+ * What search does not carry (a book's description, a game's time to beat) is
+ * fetched once by the catalog-search function, the first time somebody opens
+ * the item, and again after 30 days. If that fetch fails or is refused, the
+ * stored row is still returned: `detailsPending` tells the page the extra
+ * details may yet arrive, so it can leave the space rather than say "none".
+ *
+ * Never throws.
+ * @param {string} id The catalog item's id.
+ * @returns {Promise<{ item: any|null, detailsPending: boolean, error: any }>}
+ */
+export async function loadCatalogItem(id) {
+  if (!MEDIA_CATALOG_ENABLED || !id) return { item: null, detailsPending: false, error: null };
+  const { data: stored, error } = await supabase.from('media_items').select(ITEM_SELECT).eq('id', id).maybeSingle();
+  if (error) {
+    reportLoadFailure(FAILED_LOADS.MEDIA_ITEM, error);
+    return { item: null, detailsPending: false, error };
+  }
+  if (!stored) return { item: null, detailsPending: false, error: null };
+  const fetchedAt = stored.details_fetched_at ? new Date(stored.details_fetched_at).getTime() : 0;
+  if (Date.now() - fetchedAt < DETAIL_TTL_MS) return { item: stored, detailsPending: false, error: null };
+  try {
+    const { data, error: detailError } = await supabase.functions.invoke('catalog-search', { body: { detail: id } });
+    if (detailError || !data?.item) return { item: stored, detailsPending: true, error: null };
+    const pending = Boolean(data.rateLimited) || (Array.isArray(data.failed) && data.failed.length > 0);
+    return { item: data.item, detailsPending: pending, error: null };
+  } catch {
+    return { item: stored, detailsPending: true, error: null };
+  }
+}
+
 /**
  * @param {Object} body
  * @param {string[]} asked What to list as failed when the call itself fails.
