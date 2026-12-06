@@ -80,6 +80,15 @@ now run through `pickOutNow` / `groupFuture` in `packages/core/useUpcoming.js`.
 These are interactive/visual mobile work. None should ship without running
 the app — see the blocker below.
 
+The Books and games tab of Library is on web only (`MediaLibraryView.jsx`, a
+third Library tab, hidden on both apps while `MEDIA_CATALOG_ENABLED` is off).
+Mobile needs the same screen before that switch is flipped: read the rows with
+`useMediaLibrary`, and draw each one from `libraryCard`, `libraryCounts` and
+`filterLibrary` in `@plot/core/mediaShelves.js`, as the same 2:3 poster a movie
+gets with the cover filling the frame ("One poster for every media" in
+`docs/design/shared-design-system.md`). Copy is `MEDIA_LIBRARY` in
+`@plot/core/copy/mediaLibraryView.js`. Nothing in the mobile tree yet.
+
 Top 5 drag-to-reorder is in the mobile working tree, not on main, and has not
 been opened on a device. Edit mode keeps the ↑/↓ buttons. A vertical drag
 lands on the slot under the finger (`moveToRank`, same as the web drop),

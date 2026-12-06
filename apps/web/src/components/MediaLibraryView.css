@@ -1,0 +1,27 @@
+/* The Books and games tab of Library. The poster itself is the shared
+   .media-card-img / -title / -meta from app.css, so a book, an audiobook and a
+   game are drawn exactly like a movie. Only the page layout lives here. */
+.media-lib { padding: 0 var(--gut) 2rem; }
+.media-lib-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 1.25rem; }
+.media-lib-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--poster-w), 1fr));
+  gap: 1.25rem 1rem;
+}
+.media-lib-card { min-width: 0; }
+
+/* How far through, along the foot of the cover. A continuous bar, because it
+   is progress through one thing; --accent like every other progress fill. The
+   track is a scrim so the bar stays legible on any cover. */
+.media-lib-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: color-mix(in srgb, var(--text-primary) 45%, transparent);
+}
+.media-lib-progress > span { display: block; height: 100%; background: var(--accent); }

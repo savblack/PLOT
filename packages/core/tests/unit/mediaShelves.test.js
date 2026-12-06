@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  libraryCounts, filterLibrary, continueShelf, progressPercent, releaseDay, upcomingShelf,
+  libraryCounts, filterLibrary, continueShelf, libraryCard, progressPercent, releaseDay, upcomingShelf,
 } from '../../mediaShelves.js';
 
 // Inline rows stand in for a library; nothing here names a real title.
@@ -84,4 +84,26 @@ test('upcomingShelf lists what is not out yet, soonest first', () => {
   // Without a real day to compare against, nothing is claimed.
   assert.deepEqual(upcomingShelf(rows, undefined), []);
   assert.deepEqual(upcomingShelf(rows, 'today'), []);
+});
+
+test('libraryCard gives every kind the same poster facts, and says what it is in words', () => {
+  const book = libraryCard(row('a', 'book', 'in_progress', { progress_value: 45, progress_unit: 'percent' }, { cover_url: 'https://covers.example/a.jpg' }));
+  assert.deepEqual(book, { id: 'a', kind: 'book', title: 'Title a', coverUrl: 'https://covers.example/a.jpg', meta: 'Book · Reading', percent: 45 });
+  assert.equal(libraryCard(row('b', 'audiobook', 'planned')).meta, 'Audiobook · Want to listen');
+  assert.equal(libraryCard(row('c', 'game', 'finished')).meta, 'Game · Beaten');
+});
+
+test('libraryCard shows a bar only while the item is under way and the amount is known', () => {
+  // Finished with a stored percent: no bar.
+  assert.equal(libraryCard(row('a', 'book', 'finished', { progress_value: 100, progress_unit: 'percent' })).percent, null);
+  // A game with hours but no main-story time: under way, amount unknown.
+  assert.equal(libraryCard(row('b', 'game', 'in_progress', { progress_value: 6, progress_unit: 'hours' })).percent, null);
+  assert.equal(libraryCard(row('c', 'game', 'in_progress', { progress_value: 6, progress_unit: 'hours' }, { media_game: { time_to_beat_main_min: 720 } })).percent, 50);
+});
+
+test('libraryCard never throws on a row with no cover, no item or an unknown kind', () => {
+  assert.deepEqual(libraryCard(row('a', 'book', 'planned', {}, { cover_url: '' })).coverUrl, null);
+  assert.deepEqual(libraryCard({ id: 'x', status: 'planned' }), { id: 'x', kind: null, title: '', coverUrl: null, meta: '', percent: null });
+  assert.equal(libraryCard(row('b', 'podcast', 'planned')).meta, '');
+  assert.equal(libraryCard(null).title, '');
 });
