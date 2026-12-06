@@ -124,12 +124,26 @@ async function bookLinks(admin: any, kind: 'movie' | 'tv', tmdbId: number, tmdbK
   if (!rows.length) return [];
   const olids = wikidataBookWorks(rows, kind, tmdbId, await tmdbTitle(kind, tmdbId, tmdbKey));
   if (!olids.length) return [];
-  const cached = await cacheItems(admin, await lookupWorks(olids), 'catalog-search');
-  // Without a catalog id there is nothing to open. Fail, so it is tried again.
-  if (cached.some((i: Item) => !i.id)) throw new Error('catalog write failed');
-  return cached.map((i: Item) => ({
-    kind: 'book', id: i.id, title: i.title, year: i.year, coverUrl: i.coverUrl, creators: i.creators,
-  }));
+  // Books the catalog already holds need no request: Open Library is the
+  // slowest source here, and a book somebody has searched for is already in.
+  const { data: held, error } = await admin.from('media_items')
+    .select('id, source_id, title, year, cover_url, creators').eq('source', 'openlibrary').in('source_id', olids);
+  if (error) throw new Error(`catalog read failed: ${error.message}`);
+  // deno-lint-ignore no-explicit-any
+  const byOlid = new Map<string, any>((held ?? []).map((r: any) => [r.source_id, {
+    kind: 'book', id: r.id, title: r.title, year: r.year, coverUrl: r.cover_url, creators: r.creators ?? [],
+  }]));
+  const missing = olids.filter((o: string) => !byOlid.has(o));
+  if (missing.length) {
+    const cached = await cacheItems(admin, await lookupWorks(missing), 'catalog-search');
+    // Without a catalog id there is nothing to open. Fail, so it is tried again.
+    if (cached.some((i: Item) => !i.id)) throw new Error('catalog write failed');
+    for (const i of cached) {
+      byOlid.set(i.sourceId, { kind: 'book', id: i.id, title: i.title, year: i.year, coverUrl: i.coverUrl, creators: i.creators });
+    }
+  }
+  // Oldest first, as wikidataBookWorks ordered them.
+  return olids.map((o: string) => byOlid.get(o)).filter(Boolean);
 }
 
 export type AlsoAsAnswer = { links: unknown[]; failed: string[]; rateLimited?: boolean; notFound?: boolean };
