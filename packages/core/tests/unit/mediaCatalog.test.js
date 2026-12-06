@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import {
   normalizeOpenLibraryBook, normalizeIgdbGame, statusLabel, groupForKind, hoursForItem, MEDIA_STATUSES, STATUS_LABELS, openLibraryWorkDescription, normalizeIgdbTimeToBeat, DESCRIPTION_MAX,
+  wikidataScreenClaims, wikidataBookWorks, confirmTmdbLink, ALSO_AS_MAX,
 } from '../../mediaCatalog.js';
 
 // The IDs below are inline provider-response shapes, not looked-up titles: the
@@ -128,4 +129,72 @@ test('a hostile description is handled quickly and cut to length', () => {
     assert.ok(Date.now() - started < 500, `slow on ${JSON.stringify(flood)}`);
     assert.ok(out === null || out.length <= DESCRIPTION_MAX);
   }
+});
+
+// "Also as". The numbers below are placeholders for the shape of an id; none
+// was looked up and none names a real title.
+const cellOf = (value) => ({ value });
+
+test('wikidataScreenClaims reads movies and shows, newest first, once each', () => {
+  const claims = wikidataScreenClaims([
+    { title: cellOf('A Test Movie'), movie: cellOf('11'), first: cellOf('1977-11-27T00:00:00Z') },
+    { tv: cellOf('22'), first: cellOf('2011-04-17T00:00:00Z') },
+    { title: cellOf('A Test Movie'), movie: cellOf('11'), first: cellOf('1980-01-01T00:00:00Z') },
+    { title: cellOf('No id') },
+    { title: cellOf('Not a number'), movie: cellOf('tt0000001') },
+    { title: cellOf('Zero'), movie: cellOf('0') },
+    null,
+  ]);
+  assert.deepEqual(claims, [
+    { kind: 'tv', tmdbId: 22, title: null, year: 2011 },
+    { kind: 'movie', tmdbId: 11, title: 'A Test Movie', year: 1977 },
+  ]);
+  assert.deepEqual(wikidataScreenClaims(undefined), []);
+});
+
+test('wikidataScreenClaims keeps at most ALSO_AS_MAX', () => {
+  const rows = Array.from({ length: ALSO_AS_MAX + 5 }, (_, i) => ({ movie: cellOf(String(100 + i)), first: cellOf(`${1950 + i}-01-01`) }));
+  const claims = wikidataScreenClaims(rows);
+  assert.equal(claims.length, ALSO_AS_MAX);
+  assert.equal(claims[0].year, 1950 + ALSO_AS_MAX + 4);
+});
+
+test('wikidataBookWorks keeps only Open Library work ids, oldest first', () => {
+  assert.deepEqual(wikidataBookWorks([
+    { olid: cellOf('OL2W'), first: cellOf('1999-01-01T00:00:00Z') },
+    { olid: cellOf('OL1W'), first: cellOf('1996-08-01T00:00:00Z') },
+    { olid: cellOf('OL3W') },
+    { olid: cellOf('OL1W'), first: cellOf('2001-01-01T00:00:00Z') },
+    { olid: cellOf('OL9M') },          // an edition, not a work
+    { olid: cellOf('OL1W) OR key:(*') }, // would break out of the Open Library query
+    {},
+  ]), ['OL1W', 'OL2W', 'OL3W']);
+});
+
+test('confirmTmdbLink keeps a link only when TMDB describes the same title', () => {
+  const claim = { kind: 'movie', tmdbId: 11, title: 'A Test Movie', year: 1977 };
+  const body = { id: 11, title: 'A Test Movie', original_title: 'Un film', release_date: '1977-11-27', poster_path: '/p.jpg' };
+  assert.deepEqual(confirmTmdbLink(claim, body),
+    { kind: 'movie', tmdbId: 11, title: 'A Test Movie', year: 1977, posterPath: '/p.jpg' });
+  // Same title, punctuation and case aside, whatever the year.
+  assert.equal(confirmTmdbLink(claim, { ...body, title: 'a test: movie!', release_date: '2020-01-01' }).year, 2020);
+  // The original title counts.
+  assert.ok(confirmTmdbLink({ ...claim, title: 'Un Film', year: null }, body));
+  // A different title is kept only when the dates are within a year.
+  assert.ok(confirmTmdbLink(claim, { ...body, title: 'Renamed', original_title: 'Renamed', release_date: '1978-02-01' }));
+  assert.equal(confirmTmdbLink(claim, { ...body, title: 'Renamed', original_title: 'Renamed', release_date: '1990-02-01' }), null);
+  // Nothing to compare: not kept.
+  assert.equal(confirmTmdbLink({ ...claim, title: null, year: null }, body), null);
+  // TMDB answered for a different id, has no such title, or flags it adult.
+  assert.equal(confirmTmdbLink(claim, { ...body, id: 12 }), null);
+  assert.equal(confirmTmdbLink(claim, null), null);
+  assert.equal(confirmTmdbLink(claim, { ...body, adult: true }), null);
+});
+
+test('confirmTmdbLink reads a show by its name and first air date', () => {
+  const claim = { kind: 'tv', tmdbId: 22, title: null, year: 2011 };
+  assert.deepEqual(confirmTmdbLink(claim, { id: 22, name: 'A Test Show', first_air_date: '2011-04-17', poster_path: null }),
+    { kind: 'tv', tmdbId: 22, title: 'A Test Show', year: 2011, posterPath: null });
+  // A movie's fields do not stand in for a show's.
+  assert.equal(confirmTmdbLink(claim, { id: 22, title: 'A Test Show', release_date: '2011-04-17' }), null);
 });

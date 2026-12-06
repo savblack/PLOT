@@ -17,7 +17,8 @@ export type Item = any;
 const LIMIT = 10;
 const TIMEOUT_MS = 5000;
 
-function userAgent() {
+/** Open Library and Wikidata both ask automated clients to say who they are. */
+export function userAgent() {
   const contact = Deno.env.get('OPENLIBRARY_CONTACT');
   return contact ? `Plot (theplot.tv; ${contact})` : 'Plot (theplot.tv)';
 }
@@ -141,6 +142,24 @@ export async function cacheItems(admin: any, items: Item[], caller: string): Pro
     if (extError) reportError(caller, `[${caller}] ${table} write failed`, extError.message);
   }
   return withIds;
+}
+
+/**
+ * The works for these Open Library work ids, in one request. Used for "Also
+ * as": the books behind a movie or show. Ids are checked because they go into
+ * the query. A work Open Library no longer has is simply absent.
+ */
+export async function lookupWorks(olids: string[]): Promise<Item[]> {
+  const wanted = [...new Set(olids)].filter((o) => OPENLIBRARY_WORK_ID.test(o)).slice(0, MAX_ISBNS);
+  if (!wanted.length) return [];
+  const docs = await openLibraryDocs(`key:(${wanted.map((o) => `/works/${o}`).join(' OR ')})`, wanted.length, ISBN_TIMEOUT_MS);
+  const byId = new Map<string, Item>();
+  for (const doc of docs) {
+    const item: Item = normalizeOpenLibraryBook(doc);
+    if (item && wanted.includes(item.sourceId)) byId.set(item.sourceId, item);
+  }
+  // In the order asked for.
+  return wanted.map((o) => byId.get(o)).filter(Boolean);
 }
 
 /** What the apps' lookupCatalogIsbns and searchCatalog expect back. */

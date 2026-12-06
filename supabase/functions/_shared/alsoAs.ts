@@ -1,0 +1,170 @@
+/**
+ * "Also as": the movies and shows made from a book, and the books behind a
+ * movie or show. Used by catalog-search (`alsoAs`).
+ *
+ * Where the links come from: Wikidata's "based on" statements, read through
+ * its public query service. A book is found by its Open Library work id and a
+ * movie or show by its TMDB id, both of which Wikidata records. A screen
+ * adaptation of a *series* ("Game of Thrones", from "A Song of Ice and Fire")
+ * counts for each book in that series.
+ *
+ * Wikidata is publicly editable, so nothing from it is shown unchecked:
+ * - a TMDB id from Wikidata is only ever used to ask TMDB for that title.
+ *   The link is kept when TMDB's own record agrees with what Wikidata
+ *   described, and what is stored is TMDB's id, title and poster
+ *   (confirmTmdbLink in packages/core/mediaCatalog.js);
+ * - an Open Library id from Wikidata is only used to ask Open Library for
+ *   that work, which then goes into the catalog like any search result.
+ *
+ * Answers are kept in media_also_as (20261206130000) for ALSO_AS_TTL_DAYS,
+ * "no links" included, so a title is looked up once however often it is
+ * opened. Only a lookup that reaches Wikidata is counted against the caller's
+ * allowance.
+ */
+import { reportError } from './posthogLog.ts';
+import { cacheItems, type Item, lookupWorks, OPENLIBRARY_WORK_ID, userAgent } from './catalogBooks.ts';
+// @ts-ignore generated JS bundle, no types
+import { confirmTmdbLink, wikidataBookWorks, wikidataScreenClaims } from './mediaCatalog.generated.js';
+
+const ALSO_AS_TTL_DAYS = 30;
+const TIMEOUT_MS = 8000;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export type AlsoAsSubject =
+  | { kind: 'movie' | 'tv'; tmdbId: number }
+  | { kind: 'book'; id: string };
+
+/** The request's `alsoAs` value as a subject, or null when it is not one. */
+export function readAlsoAsSubject(raw: unknown): AlsoAsSubject | null {
+  // deno-lint-ignore no-explicit-any
+  const value = raw as any;
+  if (!value || typeof value !== 'object') return null;
+  if (value.kind === 'book') {
+    return typeof value.id === 'string' && UUID.test(value.id) ? { kind: 'book', id: value.id } : null;
+  }
+  if (value.kind === 'movie' || value.kind === 'tv') {
+    const tmdbId = value.tmdbId;
+    return Number.isInteger(tmdbId) && tmdbId > 0 && tmdbId < 1_000_000_000 ? { kind: value.kind, tmdbId } : null;
+  }
+  return null;
+}
+
+// deno-lint-ignore no-explicit-any
+async function wikidata(query: string): Promise<any[]> {
+  const res = await fetch(`https://query.wikidata.org/sparql?query=${encodeURIComponent(query)}`, {
+    headers: { 'User-Agent': userAgent(), Accept: 'application/sparql-results+json' },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (!res.ok) throw new Error(`wikidata ${res.status}`);
+  const body = await res.json();
+  return Array.isArray(body?.results?.bindings) ? body.results.bindings : [];
+}
+
+// P648 Open Library ID, P144 based on, P179 part of the series, P4947 TMDB
+// movie ID, P4983 TMDB TV series ID, P577 publication date, P580 start time.
+// `olid` and `tmdbId` are checked by the callers before they are put in.
+const screenQuery = (olid: string) => `SELECT ?adapt (SAMPLE(?label) AS ?title) (SAMPLE(?m) AS ?movie) (SAMPLE(?t) AS ?tv) (MIN(?date) AS ?first) WHERE {
+  ?work wdt:P648 "${olid}".
+  { ?adapt wdt:P144 ?work } UNION { ?work wdt:P179 ?series. ?adapt wdt:P144 ?series }
+  OPTIONAL { ?adapt wdt:P4947 ?m } OPTIONAL { ?adapt wdt:P4983 ?t }
+  FILTER(BOUND(?m) || BOUND(?t))
+  OPTIONAL { ?adapt rdfs:label ?label FILTER(LANG(?label) = "en") }
+  OPTIONAL { ?adapt wdt:P577 ?date } OPTIONAL { ?adapt wdt:P580 ?date }
+} GROUP BY ?adapt LIMIT 40`;
+
+const bookQuery = (kind: 'movie' | 'tv', tmdbId: number) => `SELECT ?work (SAMPLE(?o) AS ?olid) (MIN(?date) AS ?first) WHERE {
+  ?adapt wdt:${kind === 'movie' ? 'P4947' : 'P4983'} "${tmdbId}".
+  { ?adapt wdt:P144 ?work } UNION { ?adapt wdt:P144 ?series. ?work wdt:P179 ?series }
+  ?work wdt:P648 ?o. FILTER(REGEX(?o, "^OL[0-9]+W$"))
+  OPTIONAL { ?work wdt:P577 ?date }
+} GROUP BY ?work LIMIT 40`;
+
+/** TMDB's record for one id, or null when TMDB has no such title. */
+// deno-lint-ignore no-explicit-any
+async function tmdbTitle(kind: 'movie' | 'tv', tmdbId: number, key: string): Promise<any | null> {
+  const res = await fetch(
+    `https://api.themoviedb.org/3/${kind}/${tmdbId}?api_key=${encodeURIComponent(key)}&language=en-US`,
+    { signal: AbortSignal.timeout(TIMEOUT_MS) },
+  );
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`tmdb ${kind} ${res.status}`);
+  return await res.json();
+}
+
+async function screenLinks(olid: string, tmdbKey: string) {
+  const claims = wikidataScreenClaims(await wikidata(screenQuery(olid)));
+  // deno-lint-ignore no-explicit-any
+  const checked = await Promise.all(claims.map(async (claim: any) =>
+    confirmTmdbLink(claim, await tmdbTitle(claim.kind, claim.tmdbId, tmdbKey))));
+  return checked.filter(Boolean);
+}
+
+// deno-lint-ignore no-explicit-any
+async function bookLinks(admin: any, kind: 'movie' | 'tv', tmdbId: number) {
+  const olids = wikidataBookWorks(await wikidata(bookQuery(kind, tmdbId)));
+  if (!olids.length) return [];
+  const cached = await cacheItems(admin, await lookupWorks(olids), 'catalog-search');
+  // Without a catalog id there is nothing to open. Fail, so it is tried again.
+  if (cached.some((i: Item) => !i.id)) throw new Error('catalog write failed');
+  return cached.map((i: Item) => ({
+    kind: 'book', id: i.id, title: i.title, year: i.year, coverUrl: i.coverUrl, creators: i.creators,
+  }));
+}
+
+export type AlsoAsAnswer = { links: unknown[]; failed: string[]; rateLimited?: boolean; notFound?: boolean };
+
+/**
+ * The links for one subject. `admit` counts one request for the caller and
+ * says whether it may go ahead; it is asked only when Wikidata is. Never
+ * throws: a source that fails is named in `failed`, nothing is stored, and the
+ * next open tries again.
+ */
+// deno-lint-ignore no-explicit-any
+export async function alsoAs(admin: any, subject: AlsoAsSubject, admit: () => Promise<boolean>): Promise<AlsoAsAnswer> {
+  let key: string;
+  let olid = '';
+  if (subject.kind === 'book') {
+    const { data: item, error } = await admin.from('media_items').select('source, source_id').eq('id', subject.id).maybeSingle();
+    if (error) {
+      reportError('catalog-search', '[catalog-search] also-as item read failed', error.message);
+      return { links: [], failed: ['catalog'] };
+    }
+    if (!item) return { links: [], failed: [], notFound: true };
+    // Only Open Library books can be found in Wikidata this way.
+    if (item.source !== 'openlibrary' || !OPENLIBRARY_WORK_ID.test(item.source_id)) return { links: [], failed: [] };
+    olid = item.source_id;
+    key = `openlibrary:${olid}`;
+  } else {
+    key = `tmdb:${subject.kind}:${subject.tmdbId}`;
+  }
+
+  const { data: stored, error: readError } = await admin.from('media_also_as').select('links, fetched_at').eq('subject', key).maybeSingle();
+  if (readError) {
+    // Without the stored answer every open would go to Wikidata. Refuse instead.
+    reportError('catalog-search', '[catalog-search] also-as read failed', readError.message);
+    return { links: [], failed: ['catalog'] };
+  }
+  const fetchedAt = stored?.fetched_at ? new Date(stored.fetched_at).getTime() : 0;
+  if (Date.now() - fetchedAt < ALSO_AS_TTL_DAYS * 86_400_000) {
+    return { links: Array.isArray(stored.links) ? stored.links : [], failed: [] };
+  }
+  const old = Array.isArray(stored?.links) ? stored.links : [];
+
+  const tmdbKey = Deno.env.get('TMDB_API_KEY') ?? '';
+  // Not set up: nothing to spend a request on.
+  if (subject.kind === 'book' && !tmdbKey) return { links: old, failed: ['tmdb'] };
+  if (!(await admit())) return { links: old, failed: [], rateLimited: true };
+
+  let links: unknown[];
+  try {
+    links = subject.kind === 'book' ? await screenLinks(olid, tmdbKey) : await bookLinks(admin, subject.kind, subject.tmdbId);
+  } catch (reason) {
+    reportError('catalog-search', '[catalog-search] also-as lookup failed', String(reason));
+    return { links: old, failed: ['links'] };
+  }
+  const { error: writeError } = await admin.from('media_also_as')
+    .upsert({ subject: key, links, fetched_at: new Date().toISOString() }, { onConflict: 'subject' });
+  // The answer is still good; it just will be looked up again next time.
+  if (writeError) reportError('catalog-search', '[catalog-search] also-as write failed', writeError.message);
+  return { links, failed: [] };
+}

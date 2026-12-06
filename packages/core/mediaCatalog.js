@@ -230,3 +230,91 @@ export function hoursForItem(kind, facts = {}) {
   if (kind === 'game') return facts.hoursPlayed > 0 ? facts.hoursPlayed : 0;
   return 0;
 }
+
+/* ── "Also as": a book's screen adaptations, and the books behind a movie or
+ * show. The links come from Wikidata ("based on"), which anyone can edit, so
+ * nothing here is trusted until it is checked: a TMDB id from Wikidata is used
+ * only to ask TMDB for that title, and the link is kept only when TMDB's own
+ * answer agrees with what Wikidata described (confirmTmdbLink). The id, title
+ * and poster that are stored are the ones TMDB returned.
+ */
+
+/** The most links one title shows. */
+export const ALSO_AS_MAX = 8;
+
+const matchKey = (value) => String(value ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+
+/**
+ * A movie or show to link from a book, as Wikidata described it. Not yet
+ * checked with TMDB.
+ * @typedef {{ kind: 'movie'|'tv', tmdbId: number, title: string|null, year: number|null }} ScreenLinkClaim
+ * The same link once TMDB has confirmed it.
+ * @typedef {{ kind: 'movie'|'tv', tmdbId: number, title: string, year: number|null, posterPath: string|null }} ScreenLink
+ */
+
+/**
+ * Rows of the "adaptations of this book" query (`adapt`, `title`, `movie`,
+ * `tv`, `first`) as claims to check, newest first, at most ALSO_AS_MAX.
+ * @param {Array<Record<string, { value?: string }>>} bindings
+ * @returns {ScreenLinkClaim[]}
+ */
+export function wikidataScreenClaims(bindings) {
+  const seen = new Set();
+  const claims = [];
+  for (const row of Array.isArray(bindings) ? bindings : []) {
+    const movie = String(row?.movie?.value ?? '');
+    const tv = String(row?.tv?.value ?? '');
+    const kind = /^\d{1,9}$/.test(movie) ? 'movie' : /^\d{1,9}$/.test(tv) ? 'tv' : null;
+    if (!kind) continue;
+    const tmdbId = Number(kind === 'movie' ? movie : tv);
+    if (tmdbId < 1 || seen.has(`${kind}:${tmdbId}`)) continue;
+    seen.add(`${kind}:${tmdbId}`);
+    claims.push({
+      kind,
+      tmdbId,
+      title: cleanString(row?.title?.value),
+      year: yearFrom(String(row?.first?.value ?? '').slice(0, 4)),
+    });
+  }
+  return claims.sort((a, b) => (b.year ?? 0) - (a.year ?? 0)).slice(0, ALSO_AS_MAX);
+}
+
+/**
+ * Rows of the "books behind this movie or show" query (`olid`, `first`) as
+ * Open Library work ids, oldest first, at most ALSO_AS_MAX.
+ * @param {Array<Record<string, { value?: string }>>} bindings
+ * @returns {string[]}
+ */
+export function wikidataBookWorks(bindings) {
+  const years = new Map();
+  for (const row of Array.isArray(bindings) ? bindings : []) {
+    const olid = String(row?.olid?.value ?? '');
+    if (!/^OL\d{1,12}W$/.test(olid) || years.has(olid)) continue;
+    years.set(olid, yearFrom(String(row?.first?.value ?? '').slice(0, 4)) ?? 9999);
+  }
+  return [...years.keys()].sort((a, b) => years.get(a) - years.get(b)).slice(0, ALSO_AS_MAX);
+}
+
+/**
+ * Check a claim against TMDB's own record for that id (/movie/{id} or
+ * /tv/{id}). Kept only when TMDB describes the same thing Wikidata did: the
+ * same title, or a release within a year of Wikidata's date. A claim with
+ * neither a title nor a date cannot be checked and is dropped, as is anything
+ * TMDB flags as adult. Everything in the result is TMDB's.
+ * @param {ScreenLinkClaim} claim
+ * @param {Object} body TMDB's response.
+ * @returns {ScreenLink|null}
+ */
+export function confirmTmdbLink(claim, body) {
+  if (!claim || Number(body?.id) !== claim.tmdbId || body.adult) return null;
+  const movie = claim.kind === 'movie';
+  const title = cleanString(movie ? body.title : body.name);
+  if (!title) return null;
+  const year = yearFrom(String((movie ? body.release_date : body.first_air_date) ?? '').slice(0, 4));
+  const wanted = matchKey(claim.title);
+  const sameTitle = Boolean(wanted)
+    && [title, movie ? body.original_title : body.original_name].some((t) => matchKey(t) === wanted);
+  const closeYear = claim.year != null && year != null && Math.abs(claim.year - year) <= 1;
+  if (!sameTitle && !closeYear) return null;
+  return { kind: claim.kind, tmdbId: claim.tmdbId, title, year, posterPath: cleanString(body.poster_path) };
+}
