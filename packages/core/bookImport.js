@@ -16,15 +16,21 @@
  * are skipped before any lookup, so running an import again after it stopped
  * part-way spends its allowance only on the books still missing.
  *
- * Runs in the page, like the foreground watch-history imports. Does nothing
- * while MEDIA_CATALOG_ENABLED is off, because both lookups answer empty then.
- * Moving it onto the background import-worker is a later slice.
+ * Two ways to run it, sharing every step:
+ * - in the page: importBookExport. Does nothing while MEDIA_CATALOG_ENABLED
+ *   is off, because both lookups answer empty then.
+ * - in the background: the import-worker edge function runs the same parse,
+ *   resolve and write in slices for a queued job (importJobs.js,
+ *   BOOK_IMPORT_SOURCES), with its own Open Library lookups injected. The
+ *   worker is the service role and has no session, so it names the account:
+ *   see `userId` on readSavedBooks and writeBookEntries.
  */
 import { supabase } from './supabase.js';
+import { getConfig } from './config.js';
 import { parseBookExport, pickBookMatch, plainBookTitle } from './bookImportParsing.js';
 import { lookupCatalogIsbns, searchCatalog, ISBN_LOOKUP_MAX } from './mediaLibrary.js';
 import { reportImport, reportImportOutcome, IMPORT_FAILURE_REASONS, IMPORT_ENTRY_POINTS } from './importPipeline.js';
-import { createImportRetry, runImportWrite, noteImportFailure, withImportFailures } from './importRetry.js';
+import { createImportRetry, runImportWrite, noteImportFailure, withImportFailures, IMPORT_NOT_SENT } from './importRetry.js';
 
 /**
  * @typedef {import('./bookImportParsing.js').BookImportEntry} BookImportEntry
@@ -52,14 +58,24 @@ function searchTerm(entry) {
  * The books already in the signed-in person's library, as catalog items.
  * A failed read is an empty list: the write still refuses duplicates, so the
  * only cost is lookups that turn out not to have been needed.
+ *
+ * @param {string} [userId] Only for the import-worker (`importActsForUser`).
+ *   In the apps the session and row-level security already limit the read to
+ *   the signed-in person. The worker reads as the service role, which sees
+ *   every account, so there the account is required: without one it reads
+ *   nothing rather than everybody's library.
  * @returns {Promise<any[]>}
  */
-export async function readSavedBooks() {
+export async function readSavedBooks(userId) {
   const saved = [];
+  const acting = Boolean(getConfig().importActsForUser);
+  if (acting && !userId) return saved;
   for (let from = 0; ; from += LIBRARY_PAGE) {
-    const { data, error } = await supabase
+    let query = supabase
       .from('media_library')
-      .select('media_items(id, kind, title, creators, external_ids)')
+      .select('media_items(id, kind, title, creators, external_ids)');
+    if (acting) query = query.eq('user_id', userId);
+    const { data, error } = await query
       .order('created_at', { ascending: true })
       .range(from, from + LIBRARY_PAGE - 1);
     if (error || !Array.isArray(data)) return saved;
@@ -146,11 +162,15 @@ const atNoon = (date) => (date ? `${date}T12:00:00.000Z` : null);
 
 /**
  * The library row for a matched book. Only fields an insert may send (see the
- * column grants in 20261205110000_media_library.sql): never an id or an owner.
+ * column grants in 20261205110000_media_library.sql): never an id, and never
+ * an owner from the apps, where the database fills it in from the session.
  * @param {ResolvedBook} match
+ * @param {string} [userId] The import-worker only: it has no session, so it
+ *   names the owner. A signed-in client that sent this would be refused.
  */
-export function bookLibraryRow({ entry, item }) {
+export function bookLibraryRow({ entry, item }, userId) {
   return {
+    ...(userId ? { user_id: userId } : {}),
     media_item_id: item.id,
     status: entry.status,
     progress_unit: 'percent',
@@ -167,16 +187,25 @@ export function bookLibraryRow({ entry, item }) {
  * duplicate, not a failure, and is left untouched.
  *
  * @param {ResolvedBook[]} resolved
- * @param {{ onProgress?: (done: number, total: number) => void, retry?: import('./importRetry.js').ImportRetry }} [options]
+ * @param {{ userId?: string, onProgress?: (done: number, total: number) => void, retry?: import('./importRetry.js').ImportRetry }} [options]
+ *   `userId` is used only by the import-worker (`importActsForUser`), where it
+ *   is required; the apps' rows never name an owner.
  * @returns {Promise<{ inserted: number, duplicates: number, failed: number, failures?: import('./importRetry.js').ImportFailureCount[] }>}
  */
-export async function writeBookEntries(resolved, { onProgress, retry = createImportRetry() } = {}) {
+export async function writeBookEntries(resolved, { userId, onProgress, retry = createImportRetry() } = {}) {
+  const acting = Boolean(getConfig().importActsForUser);
+  if (acting && !userId) {
+    // The service role would write rows with no owner. Refuse the lot.
+    const failures = [];
+    noteImportFailure(failures, IMPORT_NOT_SENT, resolved.length);
+    return withImportFailures({ inserted: 0, duplicates: 0, failed: resolved.length }, failures);
+  }
   const seen = new Set();
   const rows = [];
   for (const match of resolved) {
     if (seen.has(match.item.id)) continue;
     seen.add(match.item.id);
-    rows.push(bookLibraryRow(match));
+    rows.push(bookLibraryRow(match, acting ? userId : undefined));
   }
   let inserted = 0;
   let duplicates = resolved.length - rows.length;

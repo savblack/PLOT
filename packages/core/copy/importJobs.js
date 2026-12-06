@@ -93,6 +93,9 @@ export const IMPORT_JOBS = {
   // Worker-side failure messages. The row's last_error is shown on the card.
   errors: {
     noEntries: 'No watch history was found in this file. Check you exported from the right source.',
+    // A Goodreads or StoryGraph job (bookImport.js).
+    noBooks: 'No books were found in this file. Check you exported your library from the right site.',
+    booksUnavailable: 'Importing books isn’t available yet.',
     unreadable: 'We couldn’t read this file. Make sure it’s the unmodified export.',
     connectionMissing: (source) => `${source} isn’t connected any more. Reconnect it in Settings and try again.`,
     plexSelection: 'Pick a Plex server and profile in Settings, then try again.',

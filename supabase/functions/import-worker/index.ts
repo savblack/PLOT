@@ -16,6 +16,11 @@
  * this function's service-role client, so the writers' duplicate protection
  * (never overwrite a rating, review or note) applies unchanged.
  *
+ * A books job (Goodreads, StoryGraph) takes the same three steps on its own
+ * path, runBookJob: it matches against Open Library instead of TMDB and saves
+ * to media_library instead of history. It is refused outright until the
+ * CATALOG_SEARCH_ENABLED secret is "true", the switch catalog-search uses.
+ *
  * A connection job (Trakt, Plex, Simkl) delegates to that provider's sync
  * function, acting for the user (_shared/workerActingUser.ts).
  *
@@ -38,6 +43,7 @@ import { hasServiceKeyBearer } from '../_shared/serviceBearer.ts';
 // @ts-ignore: generated JavaScript bundle (scripts/build-import-engine.mjs)
 import * as engineModule from '../_shared/importEngine.generated.js';
 import { reportError } from '../_shared/posthogLog.ts';
+import { type BookAnswer, lookupIsbnMatches, searchBookItems } from '../_shared/catalogBooks.ts';
 
 // The bundle keeps core's JSDoc, which Deno reads as types looser than the
 // code (an `[]` default infers never[]). Core's own suite covers the engine;
@@ -72,6 +78,8 @@ function json(data: unknown, status = 200) {
 // (errors): the card shows last_error verbatim.
 const ERRORS = {
   noEntries: 'No watch history was found in this file. Check you exported from the right source.',
+  noBooks: 'No books were found in this file. Check you exported your library from the right site.',
+  booksUnavailable: 'Importing books isn’t available yet.',
   unreadable: 'We couldn’t read this file. Make sure it’s the unmodified export.',
   connectionMissing: (source: string) => `${source} isn’t connected any more. Reconnect it in Settings and try again.`,
   plexSelection: 'Pick a Plex server and profile in Settings, then try again.',
@@ -270,6 +278,137 @@ async function runFileJob(admin: Db, job: Job, startedAt: number) {
   return job;
 }
 
+// ── Books jobs (Goodreads, StoryGraph) ───────────────────────────────────────
+
+const BOOK_SOURCES = ['goodreads', 'storygraph'];
+/** Books matched per slice before the row is checkpointed. */
+const BOOK_SLICE = 15;
+/** Between Open Library requests: about 37 a minute, under the account's 40. */
+const BOOK_REQUEST_GAP_MS = 1600;
+
+/**
+ * One Open Library request for this job, counted against the job owner's
+ * allowance exactly as a search from the app is. Over the allowance answers
+ * `rateLimited`, which stops the slice; the job carries on from the same book
+ * on a later tick. A count that cannot be read throws instead: that is a
+ * fault, so the job retries with its backoff and eventually fails, rather
+ * than waiting for ever on an allowance that is not the problem.
+ */
+async function admittedBookRequest(admin: Db, job: Job, call: () => Promise<BookAnswer>) {
+  // deno-lint-ignore no-explicit-any
+  const { data: admitted, error } = await (admin as any).rpc('admit_catalog_search_request', { p_user_id: job.user_id });
+  if (error) throw new Error(`quota check failed: ${error.message}`);
+  if (!admitted) return { results: [], matches: {}, failed: [], rateLimited: true };
+  return call();
+}
+
+async function runBookJob(admin: Db, job: Job, startedAt: number) {
+  if (Deno.env.get('CATALOG_SEARCH_ENABLED') !== 'true') throw new TerminalError(ERRORS.booksUnavailable);
+  const outOfTime = () => Date.now() - startedAt > BUDGET_MS;
+  // deno-lint-ignore no-explicit-any
+  let checkpoint: any = job.checkpoint || {};
+
+  if (job.phase === 'parse') {
+    const files = await downloadUploads(admin, job);
+    // deno-lint-ignore no-explicit-any
+    let parsed: any;
+    try {
+      parsed = engine.parseBookExport(await files[0].text());
+    } catch {
+      throw new TerminalError(ERRORS.unreadable);
+    }
+    // The file must be the export the job says it is.
+    if (parsed.source !== job.source) throw new TerminalError(ERRORS.unreadable);
+    if (!parsed.entries.length) throw new TerminalError(ERRORS.noBooks);
+    await writeArtifact(admin, job, '_entries.json', parsed.entries);
+    checkpoint = { offset: 0, resolvedCount: 0, alreadySaved: 0, unmatched: 0, notTried: 0 };
+    job = await progress(admin, job, { phase: 'resolve', progress_total: parsed.entries.length, progress_done: 0, checkpoint });
+    if (job.status === 'cancelled') return cleanup(admin, job, true);
+  }
+
+  if (job.phase === 'resolve') {
+    // deno-lint-ignore no-explicit-any
+    const entries = await readArtifact<any[]>(admin, job, '_entries.json');
+    if (!entries) throw new TerminalError(ERRORS.unreadable);
+    let offset: number = Math.min(entries.length, Number(checkpoint.offset) || 0);
+    // The checkpoint says how many matches the file held when it was taken.
+    // Fewer than that (the file unreadable, or gone) must not be mistaken for
+    // "no matches so far": stop and retry. More than that is a slice whose
+    // checkpoint never landed; it is about to be matched again, so drop it.
+    const resolvedCount = Number(checkpoint.resolvedCount) || 0;
+    // deno-lint-ignore no-explicit-any
+    const resolved: any[] = (offset > 0 && await readArtifact<any[]>(admin, job, '_resolved.json')) || [];
+    if (resolved.length < resolvedCount) throw new Error(`matches so far could not be read (${resolved.length} of ${resolvedCount})`);
+    resolved.length = resolvedCount;
+    // Stop for now, to carry on from `offset` on a later tick.
+    const pauseHere = async () => {
+      const paused = await finish(admin, job, { checkpoint, progress_done: offset }, false);
+      return paused.status === 'cancelled' ? cleanup(admin, paused, true) : paused;
+    };
+    const saved = await engine.readSavedBooks(job.user_id);
+    const deps = {
+      saved,
+      lookup: (isbns: string[]) => admittedBookRequest(admin, job, () => lookupIsbnMatches(admin, isbns, 'import-worker')),
+      search: (term: string) => admittedBookRequest(admin, job, () => searchBookItems(admin, term, 'import-worker')),
+      pause: () => new Promise((r) => setTimeout(r, BOOK_REQUEST_GAP_MS)),
+    };
+    while (offset < entries.length) {
+      if (outOfTime()) return pauseHere();
+      const slice = entries.slice(offset, offset + BOOK_SLICE);
+      const out = await engine.resolveBookEntries(slice, deps);
+      // Over the allowance: keep nothing from this slice and come back to it.
+      if (out.rateLimited) return pauseHere();
+      // Every lookup in the slice failed: Open Library or the catalog is
+      // down. Retry with the job's backoff rather than count them as lost.
+      // After two retries, count this slice as not imported and move on, so
+      // one book that never answers cannot cost the books already matched.
+      if (out.notTried.length === slice.length && job.attempts < 2) {
+        throw new Error(`book lookups failed for all ${slice.length} entries at ${offset}`);
+      }
+      resolved.push(...out.resolved);
+      offset += slice.length;
+      await writeArtifact(admin, job, '_resolved.json', resolved);
+      checkpoint = {
+        offset,
+        resolvedCount: resolved.length,
+        alreadySaved: (Number(checkpoint.alreadySaved) || 0) + out.alreadySaved.length,
+        unmatched: (Number(checkpoint.unmatched) || 0) + out.unmatched.length,
+        notTried: (Number(checkpoint.notTried) || 0) + out.notTried.length,
+      };
+      job = await progress(admin, job, { progress_done: offset, checkpoint });
+      if (job.status === 'cancelled') return cleanup(admin, job, true);
+    }
+    job = await progress(admin, job, { phase: 'write', progress_done: entries.length, checkpoint });
+    if (job.status === 'cancelled') return cleanup(admin, job, true);
+  }
+
+  if (job.phase === 'write') {
+    // deno-lint-ignore no-explicit-any
+    const resolved = await readArtifact<any[]>(admin, job, '_resolved.json');
+    // Unreadable is not "nothing matched": retry rather than finish empty.
+    if (!resolved || resolved.length < (Number(checkpoint.resolvedCount) || 0)) throw new Error('matches could not be read for the write');
+    const outcome = await engine.writeBookEntries(resolved, { userId: job.user_id });
+    // Nothing saved and something refused: retry the write. A book saved by
+    // an earlier try is a duplicate on the next, never a second row.
+    if (!outcome.inserted && outcome.failed > 0) {
+      const why = engine.mainImportFailure(outcome.failures);
+      throw new Error(`book write saved none of ${outcome.failed} (${why.error_kind}${why.error_code ? ` ${why.error_code}` : ''})`);
+    }
+    await removeArtifacts(admin, job, [...job.files, '_entries.json', '_resolved.json']);
+    return finish(admin, job, {
+      imported: outcome.inserted,
+      duplicates: outcome.duplicates + (Number(checkpoint.alreadySaved) || 0),
+      failed: outcome.failed + (Number(checkpoint.notTried) || 0),
+      review_count: 0,
+      // `leftOut`: books with no match, under the key watch-history jobs use.
+      checkpoint: { report: [], leftOut: Number(checkpoint.unmatched) || 0 },
+      last_error: null,
+    }, true);
+  }
+
+  return job;
+}
+
 /** A cancelled job leaves nothing in the bucket. */
 async function cleanup(admin: Db, job: Job, _cancelled: boolean) {
   await removeArtifacts(admin, job, [...job.files, '_entries.json', '_resolved.json', '_review.json']);
@@ -375,7 +514,9 @@ serve(async (req) => {
 
   const startedAt = Date.now();
   try {
-    const result = job.kind === 'connection' ? await runConnectionJob(admin, job) : await runFileJob(admin, job, startedAt);
+    const result = job.kind === 'connection' ? await runConnectionJob(admin, job)
+      : BOOK_SOURCES.includes(job.source) ? await runBookJob(admin, job, startedAt)
+      : await runFileJob(admin, job, startedAt);
     // A nudge may run someone else's job (oldest first); it learns nothing about it.
     if (scope.user && job.user_id !== scope.user) return json({ ran: true });
     return json({ jobId: job.id, status: result.status, phase: result.phase, progress: result.progress_done });
