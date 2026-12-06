@@ -1294,7 +1294,7 @@ function parseImdbWatchlist(text, destination = { kind: "watchlist", key: "imdb:
   const required = ["Position", "Const", "Created", "Modified", "Description", "Title", "URL", "Title Type", "Year", "Your Rating", "Date Rated"];
   if (required.some((name) => !headers.includes(name)) || new Set(headers).size !== headers.length) throw new Error("Unsupported IMDb watchlist format.");
   const value = (row, name) => row[headers.indexOf(name)]?.trim() || "";
-  return rows.filter((row) => row.some((cell) => cell.trim())).flatMap((row) => {
+  return rows.filter((row) => row.some((cell2) => cell2.trim())).flatMap((row) => {
     const title = value(row, "Title"), imdb = value(row, "Const"), year = value(row, "Year"), rawRating = value(row, "Your Rating");
     const type = value(row, "Title Type").toLowerCase().replace(/\s+/g, "");
     const hint = IMDB_MOVIE_TYPES.has(type) ? "movie" : IMDB_SERIES_TYPES.has(type) ? "tv" : null;
@@ -1924,7 +1924,7 @@ function parseOfficialCsv(text, fileName) {
   const entries = [];
   const warnings = [];
   for (const [index, row] of rows.slice(1).entries()) {
-    if (!row.some((cell) => cell.trim())) continue;
+    if (!row.some((cell2) => cell2.trim())) continue;
     const watchKey = value(row, key).toLowerCase();
     const recordType = value(row, type).toLowerCase();
     const recordEntity = value(row, entityType).toLowerCase();
@@ -3109,6 +3109,369 @@ function settleBackgroundWrite(outcome, { attempts = 0, savedEarlier = 0 } = {})
     failed
   };
 }
+
+// packages/core/bookImportParsing.js
+var BOOK_NOTE_MAX = 1e4;
+function col(headers, ...names) {
+  const normalised = headers.map(fuzzyCol);
+  for (const name of names) {
+    const index = normalised.indexOf(fuzzyCol(name));
+    if (index !== -1) return index;
+  }
+  return -1;
+}
+var cell = (row, index) => index === -1 ? "" : String(row[index] ?? "").trim();
+function isbnChecks(value) {
+  const digit = (ch) => ch === "X" ? 10 : Number(ch);
+  if (value.length === 13) {
+    return [...value].reduce((sum, ch, i2) => sum + digit(ch) * (i2 % 2 ? 3 : 1), 0) % 10 === 0;
+  }
+  return [...value].reduce((sum, ch, i2) => sum + digit(ch) * (10 - i2), 0) % 11 === 0;
+}
+function cleanIsbn(raw) {
+  const text = String(raw ?? "").trim().toUpperCase();
+  if (!/^(=?")?[\dX\s-]*"?$/.test(text)) return null;
+  const value = text.replace(/[^0-9X]/g, "");
+  if (!(/^\d{13}$/.test(value) || /^\d{9}[\dX]$/.test(value))) return null;
+  return isbnChecks(value) ? value : null;
+}
+function bookDate(raw) {
+  const m = String(raw ?? "").trim().match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/);
+  if (!m) return null;
+  const iso = `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+  const parsed = /* @__PURE__ */ new Date(`${iso}T00:00:00Z`);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === iso ? iso : null;
+}
+function bookRating(raw) {
+  const stars = parseFloat(String(raw ?? "").trim());
+  if (!Number.isFinite(stars) || stars <= 0) return null;
+  return Math.min(5, Math.max(0.5, Math.round(stars * 2) / 2));
+}
+var SHELF_STATUS = {
+  read: "finished",
+  currentlyreading: "in_progress",
+  toread: "planned",
+  didnotfinish: "dropped",
+  dnf: "dropped",
+  abandoned: "dropped",
+  paused: "paused",
+  onhold: "paused"
+};
+function bookStatus(raw) {
+  return SHELF_STATUS[fuzzyCol(String(raw ?? ""))] || "planned";
+}
+function note(...texts) {
+  const text = texts.map((t) => String(t ?? "").trim()).find(Boolean);
+  return text ? text.slice(0, BOOK_NOTE_MAX) : null;
+}
+function isGoodreadsExport(headers) {
+  return col(headers, "Exclusive Shelf") !== -1 && col(headers, "Title") !== -1;
+}
+function isStoryGraphExport(headers) {
+  return col(headers, "Read Status") !== -1 && col(headers, "Title") !== -1;
+}
+function readGoodreads(rows) {
+  const h = rows[0];
+  const at = {
+    title: col(h, "Title"),
+    author: col(h, "Author"),
+    isbn: col(h, "ISBN"),
+    isbn13: col(h, "ISBN13"),
+    rating: col(h, "My Rating"),
+    read: col(h, "Date Read"),
+    shelf: col(h, "Exclusive Shelf"),
+    review: col(h, "My Review"),
+    notes: col(h, "Private Notes")
+  };
+  return rows.slice(1).map((r) => {
+    const title = cell(r, at.title);
+    if (!title) return null;
+    const status = bookStatus(cell(r, at.shelf));
+    return {
+      title,
+      author: cell(r, at.author) || null,
+      isbns: [cleanIsbn(cell(r, at.isbn13)), cleanIsbn(cell(r, at.isbn))].filter(Boolean),
+      status,
+      rating: bookRating(cell(r, at.rating)),
+      note: note(cell(r, at.notes), cell(r, at.review)),
+      startedAt: null,
+      // the export has no start date
+      finishedAt: status === "finished" ? bookDate(cell(r, at.read)) : null
+    };
+  }).filter(Boolean);
+}
+function storyGraphStart(raw) {
+  const last = String(raw ?? "").split(",").map((s) => s.trim()).filter(Boolean).pop() || "";
+  const m = last.match(/^(\d{4}\/\d{1,2}\/\d{1,2})(?:\s*-\s*(\d{4}\/\d{1,2}\/\d{1,2})?)?$/);
+  return m ? bookDate(m[1]) : null;
+}
+function readStoryGraph(rows) {
+  const h = rows[0];
+  const at = {
+    title: col(h, "Title"),
+    authors: col(h, "Authors"),
+    isbn: col(h, "ISBN/UID", "ISBN"),
+    rating: col(h, "Star Rating"),
+    read: col(h, "Last Date Read"),
+    dates: col(h, "Dates Read"),
+    status: col(h, "Read Status"),
+    review: col(h, "Review")
+  };
+  return rows.slice(1).map((r) => {
+    const title = cell(r, at.title);
+    if (!title) return null;
+    const status = bookStatus(cell(r, at.status));
+    return {
+      title,
+      author: cell(r, at.authors).split(",")[0].trim() || null,
+      isbns: [cleanIsbn(cell(r, at.isbn))].filter(Boolean),
+      status,
+      rating: bookRating(cell(r, at.rating)),
+      note: note(cell(r, at.review)),
+      startedAt: status === "planned" ? null : storyGraphStart(cell(r, at.dates)),
+      finishedAt: status === "finished" ? bookDate(cell(r, at.read)) : null
+    };
+  }).filter(Boolean);
+}
+function parseBookExport(text) {
+  const raw = String(text ?? "");
+  const rows = parseCSV(raw.charCodeAt(0) === 65279 ? raw.slice(1) : raw);
+  if (rows.length < 1) return { source: null, entries: [] };
+  if (isGoodreadsExport(rows[0])) return { source: "goodreads", entries: readGoodreads(rows) };
+  if (isStoryGraphExport(rows[0])) return { source: "storygraph", entries: readStoryGraph(rows) };
+  return { source: null, entries: [] };
+}
+function plainBookTitle(title) {
+  return String(title ?? "").replace(/\s*\([^()]*\)\s*$/, "").trim();
+}
+var matchText = (value) => String(value ?? "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim().replace(/^(the|a|an) /, "");
+var lastName = (name) => matchText(name).split(" ").pop() || "";
+function pickBookMatch(entry, results = []) {
+  const plain = plainBookTitle(entry.title);
+  const wanted = matchText(plain);
+  if (!wanted) return null;
+  const wantedMain = matchText(plain.split(":")[0]);
+  const surname = entry.author ? lastName(entry.author) : "";
+  const eligible = results.filter((r) => r && (!r.kind || r.kind === "book") && (!surname || (r.creators || []).some((c) => lastName(c?.name) === surname)));
+  const exact = eligible.filter((r) => matchText(r.title) === wanted);
+  if (exact.length) return surname || exact.length === 1 ? exact[0] : null;
+  const loose = eligible.filter((r) => matchText(r.title) === wantedMain || matchText(String(r.title ?? "").split(":")[0]) === wanted);
+  return loose.length === 1 ? loose[0] : null;
+}
+
+// packages/core/features.js
+var INSIGHTS_ENABLED = false;
+var NEW_RELEASES_PAGE_ENABLED = false;
+var FOLLOWS_ENABLED = false;
+var CUSTOM_LOOKS_ENABLED = false;
+var PERSON_ALERTS_ENABLED = false;
+var HIDDEN_NAV_IDS = Object.freeze([
+  ...INSIGHTS_ENABLED ? [] : ["insights"],
+  ...NEW_RELEASES_PAGE_ENABLED ? [] : ["new-releases"]
+]);
+var HIDDEN_UPGRADE_REASONS = Object.freeze([
+  ...CUSTOM_LOOKS_ENABLED ? [] : ["themes", "pins", "artwork"],
+  ...PERSON_ALERTS_ENABLED ? [] : ["alerts", "seasonAlerts"]
+]);
+var HIDDEN_NOTIFICATION_TYPES = Object.freeze([
+  ...FOLLOWS_ENABLED ? [] : ["follow_request", "new_follower", "follow_accepted"],
+  ...PERSON_ALERTS_ENABLED ? [] : ["person_release", "season_ready"]
+]);
+var MEDIA_CATALOG_ENABLED = false;
+
+// packages/core/mediaLibrary.js
+var MIN_CATALOG_TERM = 2;
+async function searchCatalog(term, { kinds } = {}) {
+  const q = String(term ?? "").trim();
+  if (!MEDIA_CATALOG_ENABLED || q.length < MIN_CATALOG_TERM) return { results: [], failed: [] };
+  return invokeCatalogSearch({ q, ...kinds ? { kinds } : {} }, kinds ?? ["book", "game"]);
+}
+var ISBN_LOOKUP_MAX = 20;
+async function lookupCatalogIsbns(isbns) {
+  const wanted = [...new Set(isbns || [])].slice(0, ISBN_LOOKUP_MAX);
+  if (!MEDIA_CATALOG_ENABLED || !wanted.length) return { results: [], matches: {}, failed: [] };
+  const answer = await invokeCatalogSearch({ isbns: wanted }, ["book"]);
+  return { ...answer, matches: answer.matches || {} };
+}
+async function invokeCatalogSearch(body, asked) {
+  try {
+    const { data, error } = await supabase.functions.invoke("catalog-search", { body });
+    if (error || !data) return { results: [], failed: asked };
+    return {
+      results: Array.isArray(data.results) ? data.results : [],
+      failed: Array.isArray(data.failed) ? data.failed : [],
+      ...data.rateLimited ? { rateLimited: true } : {},
+      ...data.matches && typeof data.matches === "object" ? { matches: data.matches } : {}
+    };
+  } catch {
+    return { results: [], failed: asked };
+  }
+}
+
+// packages/core/bookImport.js
+var WRITE_BATCH2 = 50;
+var REQUEST_GAP_MS = 1600;
+var LIBRARY_PAGE = 1e3;
+var sleep3 = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+var MAX_TERM = 100;
+var chunks = (list, size) => Array.from({ length: Math.ceil(list.length / size) }, (_, i2) => list.slice(i2 * size, (i2 + 1) * size));
+function searchTerm(entry) {
+  const title = plainBookTitle(entry.title);
+  const full = entry.author ? `${title} ${entry.author}` : title;
+  return (full.length <= MAX_TERM ? full : title).slice(0, MAX_TERM);
+}
+async function readSavedBooks(userId) {
+  const saved = [];
+  const acting = Boolean(getConfig().importActsForUser);
+  if (acting && !userId) return saved;
+  for (let from = 0; ; from += LIBRARY_PAGE) {
+    let query = supabase.from("media_library").select("media_items(id, kind, title, creators, external_ids)");
+    if (acting) query = query.eq("user_id", userId);
+    const { data, error } = await query.order("created_at", { ascending: true }).range(from, from + LIBRARY_PAGE - 1);
+    if (error || !Array.isArray(data)) return saved;
+    for (const row of data) if (row?.media_items?.kind === "book") saved.push(row.media_items);
+    if (data.length < LIBRARY_PAGE) return saved;
+  }
+}
+function alreadySaved(entry, saved, savedIsbns) {
+  return entry.isbns.some((i2) => savedIsbns.has(i2)) || Boolean(pickBookMatch(entry, saved));
+}
+async function resolveBookEntries(entries, {
+  lookup = lookupCatalogIsbns,
+  search = searchCatalog,
+  saved = [],
+  pause = () => sleep3(REQUEST_GAP_MS),
+  onProgress
+} = {}) {
+  const resolved = [];
+  const skipped = [];
+  const unmatched = [];
+  const notTried = [];
+  let rateLimited = false;
+  let done = 0;
+  const progress = (count) => {
+    done += count;
+    try {
+      onProgress?.(done, entries.length);
+    } catch {
+    }
+  };
+  let requests = 0;
+  const paced = async (call) => {
+    if (requests++) await pause();
+    return call();
+  };
+  const savedIsbns = new Set(saved.flatMap((item) => [].concat(item?.external_ids?.isbn13 ?? [])));
+  const wanted = [];
+  for (const entry of entries) {
+    if (saved.length && alreadySaved(entry, saved, savedIsbns)) {
+      skipped.push(entry);
+      progress(1);
+    } else wanted.push(entry);
+  }
+  const byIsbn = /* @__PURE__ */ new Map();
+  const answered = /* @__PURE__ */ new Set();
+  const isbns = [...new Set(wanted.flatMap((e) => e.isbns))];
+  for (const batch of chunks(isbns, ISBN_LOOKUP_MAX)) {
+    const answer = await paced(() => lookup(batch));
+    if (answer.rateLimited) {
+      rateLimited = true;
+      break;
+    }
+    if (answer.failed.length) continue;
+    const byId = new Map(answer.results.filter((r) => r?.id).map((r) => [r.id, r]));
+    for (const isbn of batch) {
+      answered.add(isbn);
+      const item = byId.get(answer.matches[isbn]);
+      if (item) byIsbn.set(isbn, item);
+    }
+  }
+  for (const entry of wanted) {
+    const isbn = entry.isbns.find((i2) => byIsbn.has(i2));
+    if (isbn) {
+      resolved.push({ entry, item: byIsbn.get(isbn) });
+      progress(1);
+      continue;
+    }
+    if (entry.isbns.some((i2) => !answered.has(i2)) || rateLimited) {
+      notTried.push(entry);
+      progress(1);
+      continue;
+    }
+    const answer = await paced(() => search(searchTerm(entry), { kinds: ["book"] }));
+    if (answer.rateLimited) {
+      rateLimited = true;
+      notTried.push(entry);
+      progress(1);
+      continue;
+    }
+    const item = pickBookMatch(entry, answer.results.filter((r) => r?.id));
+    if (item) resolved.push({ entry, item });
+    else if (answer.failed.length) notTried.push(entry);
+    else unmatched.push(entry);
+    progress(1);
+  }
+  return { resolved, alreadySaved: skipped, unmatched, notTried, rateLimited };
+}
+var atNoon = (date) => date ? `${date}T12:00:00.000Z` : null;
+function bookLibraryRow({ entry, item }, userId) {
+  return {
+    ...userId ? { user_id: userId } : {},
+    media_item_id: item.id,
+    status: entry.status,
+    progress_unit: "percent",
+    rating: entry.rating,
+    note: entry.note,
+    started_at: atNoon(entry.startedAt),
+    finished_at: atNoon(entry.finishedAt)
+  };
+}
+async function writeBookEntries(resolved, { userId, onProgress, retry = createImportRetry() } = {}) {
+  const acting = Boolean(getConfig().importActsForUser);
+  if (acting && !userId) {
+    const failures2 = [];
+    noteImportFailure(failures2, IMPORT_NOT_SENT, resolved.length);
+    return withImportFailures({ inserted: 0, duplicates: 0, failed: resolved.length }, failures2);
+  }
+  const seen = /* @__PURE__ */ new Set();
+  const rows = [];
+  for (const match of resolved) {
+    if (seen.has(match.item.id)) continue;
+    seen.add(match.item.id);
+    rows.push(bookLibraryRow(match, acting ? userId : void 0));
+  }
+  let inserted = 0;
+  let duplicates = resolved.length - rows.length;
+  let failed = 0;
+  const failures = [];
+  let done = 0;
+  const insert = (payload) => runImportWrite(() => supabase.from("media_library").insert(payload).select("id"), retry);
+  for (const batch of chunks(rows, WRITE_BATCH2)) {
+    const whole = await insert(batch);
+    if (!whole.failure) {
+      inserted += batch.length;
+    } else if (whole.failure.error_code === "23505") {
+      for (const row of batch) {
+        const one = await insert([row]);
+        if (!one.failure) inserted += 1;
+        else if (one.failure.error_code === "23505") duplicates += 1;
+        else {
+          failed += 1;
+          noteImportFailure(failures, one.failure, 1);
+        }
+      }
+    } else {
+      failed += batch.length;
+      noteImportFailure(failures, whole.failure, batch.length);
+    }
+    done += batch.length;
+    try {
+      onProgress?.(done, rows.length);
+    } catch {
+    }
+  }
+  return withImportFailures({ inserted, duplicates, failed }, failures);
+}
 export {
   buildImportRows,
   configure,
@@ -3118,13 +3481,17 @@ export {
   importSavedNothing,
   mainImportFailure,
   needsDuplicateReview,
+  parseBookExport,
   planHistoryImport,
   readExistingHistory,
   readImportSelection,
+  readSavedBooks,
+  resolveBookEntries,
   resolveImportEntries,
   reviewImportDuplicates,
   reviewPendingWatchSummaries,
   settleBackgroundWrite,
   splitImportForBackground,
+  writeBookEntries,
   writeImportDocument
 };

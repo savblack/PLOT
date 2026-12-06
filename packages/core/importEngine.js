@@ -21,3 +21,6 @@ export { planHistoryImport } from './importPlan.js';
 export { needsDuplicateReview, reviewPendingWatchSummaries } from './importEvents.js';
 export { splitImportForBackground, importSavedNothing, settleBackgroundWrite } from './importBackground.js';
 export { mainImportFailure } from './importRetry.js';
+// The Goodreads and StoryGraph import (books into media_library). Same rule.
+export { parseBookExport } from './bookImportParsing.js';
+export { resolveBookEntries, writeBookEntries, readSavedBooks } from './bookImport.js';

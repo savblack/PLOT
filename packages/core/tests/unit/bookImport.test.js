@@ -4,7 +4,9 @@ import test from 'node:test';
 import { configure } from '../../config.js';
 import {
   resolveBookEntries as resolveWithPauses, writeBookEntries, importBookExport as importWithPauses, bookLibraryRow,
+  readSavedBooks,
 } from '../../bookImport.js';
+import { startFileImport } from '../../importJobs.js';
 import { createImportRetry } from '../../importRetry.js';
 import { createInMemorySupabase } from '../support/inMemorySupabase.js';
 
@@ -199,4 +201,60 @@ test('while the catalog switch is off, an import matches nothing and writes noth
   const out = await importBookExport(CSV, { retry: retry() });
   assert.equal(out.inserted, 0);
   assert.equal(client.__db.tables.media_library.length, 0);
+});
+
+/* The import-worker is the service role: no session, and row-level security
+ * does not apply to it. These are the three places that matters. */
+function setupWorker(tables = {}) {
+  const client = createInMemorySupabase({
+    tables: { media_library: [], ...tables },
+    unique: { media_library: ['user_id', 'media_item_id'] },
+  });
+  configure({ supabaseClient: client, importActsForUser: true });
+  return client;
+}
+
+test('the worker names the owner on every row it writes', async () => {
+  const client = setupWorker();
+  const out = await writeBookEntries([{ entry: entry(), item: item('item-1') }], { userId: 'user-a', retry: retry() });
+  assert.deepEqual(out, { inserted: 1, duplicates: 0, failed: 0 });
+  assert.equal(client.__db.tables.media_library[0].user_id, 'user-a');
+  configure({ importActsForUser: false });
+});
+
+test('the worker writes nothing when it has no account to write for', async () => {
+  const client = setupWorker();
+  const out = await writeBookEntries([{ entry: entry(), item: item('item-1') }], { retry: retry() });
+  assert.equal(out.inserted, 0);
+  assert.equal(out.failed, 1);
+  assert.equal(client.__db.tables.media_library.length, 0);
+  configure({ importActsForUser: false });
+});
+
+test('the worker reads only the named account\'s library, and nobody\'s without one', async () => {
+  setupWorker({
+    media_library: [
+      { id: 'r1', user_id: 'user-a', media_item_id: 'item-1', media_items: item('item-1', 'Mine') },
+      { id: 'r2', user_id: 'user-b', media_item_id: 'item-2', media_items: item('item-2', 'Theirs') },
+    ],
+  });
+  assert.deepEqual((await readSavedBooks('user-a')).map((b) => b.title), ['Mine']);
+  assert.deepEqual(await readSavedBooks(), []);
+  configure({ importActsForUser: false });
+});
+
+test('in the apps an owner is never sent, even if one is passed', async () => {
+  const { client } = setup();
+  await writeBookEntries([{ entry: entry(), item: item('item-1') }], { userId: 'user-a', retry: retry() });
+  assert.equal('user_id' in client.__db.tables.media_library[0], false);
+});
+
+test('a books import cannot be queued while the catalog switch is off', async () => {
+  const { client } = setup();
+  const { job, error } = await startFileImport({
+    userId: 'user-a', source: 'goodreads', files: [{ name: 'goodreads_library_export.csv', body: new Uint8Array([1]) }],
+  });
+  assert.equal(job, null);
+  assert.ok(error);
+  assert.equal(client.__db.tables.import_jobs, undefined);
 });
