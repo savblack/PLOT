@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 
 import { configure } from '../../config.js';
 import {
-  saveMediaItem, searchCatalog, loadMediaLibrary, lookupCatalogIsbns, updateMediaItem, removeMediaItem, loadCatalogItem, loadMediaLibraryStats,
+  saveMediaItem, searchCatalog, loadMediaLibrary, lookupCatalogIsbns, updateMediaItem, removeMediaItem, loadCatalogItem,
+  loadAlsoAs, loadMediaLibraryStats,
 } from '../../mediaLibrary.js';
 import { createInMemorySupabase } from '../support/inMemorySupabase.js';
 
@@ -97,6 +98,15 @@ test('loadCatalogItem reads nothing while the catalog switch is off', async () =
 test('loadMediaLibraryStats reads nothing while the catalog switch is off', async () => {
   setup({ media_library: [{ id: 'r1', status: 'finished', media_item_id: 'item-1' }] });
   assert.deepEqual(await loadMediaLibraryStats(), { rows: [], error: null });
+});
+
+test('loadAlsoAs asks for nothing while the catalog switch is off', async () => {
+  const { client } = setup();
+  let asked = 0;
+  client.functions = { invoke: async () => { asked += 1; return { data: { links: [{ kind: 'book' }] }, error: null }; } };
+  assert.deepEqual(await loadAlsoAs({ kind: 'book', id: 'item-1' }), { links: [], pending: false });
+  assert.deepEqual(await loadAlsoAs({ kind: 'movie', tmdbId: 11 }), { links: [], pending: false });
+  assert.equal(asked, 0);
 });
 
 const ROW = { id: 'r1', media_item_id: 'item-1', status: 'in_progress', progress_unit: 'percent', progress_value: 10, rating: null, note: null };

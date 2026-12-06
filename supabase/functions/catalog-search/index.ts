@@ -17,6 +17,16 @@
  *    kept for DETAIL_TTL_DAYS; an item fetched recently is returned as stored,
  *    with no provider request and nothing counted against the allowance.
  *
+ * POST { alsoAs: { kind: 'book', id: string } }              (a catalog item's id)
+ * POST { alsoAs: { kind: 'movie'|'tv', tmdbId: number } }     (an id TMDB gave the app)
+ * -> { links: [...], failed: string[] }
+ *    For a book: the movies and shows made from it, each
+ *    { kind, tmdbId, title, year, posterPath } as TMDB returned them. For a
+ *    movie or show: the books behind it, each { kind: 'book', id, title, year,
+ *    coverUrl, creators }. See _shared/alsoAs.ts for where the links come from
+ *    and how each is checked. Stored for 30 days; only a lookup that has to be
+ *    worked out is counted against the allowance.
+ *
  * Either shape answers { results: [], failed: [], rateLimited: true } (status
  * 200, so the client can read it) when the caller or Plot as a whole is over
  * the allowance in admit_catalog_search_request (20261205120000): 40 a minute
@@ -44,6 +54,7 @@
  */
 import { adminClient } from '../_shared/supabaseAdmin.ts';
 import { reportError } from '../_shared/posthogLog.ts';
+import { alsoAs, readAlsoAsSubject } from '../_shared/alsoAs.ts';
 import {
   cacheItems, fetchWorkDescription, ISBN, type Item, lookupIsbns, MAX_ISBNS, OPENLIBRARY_WORK_ID, searchBooks,
 } from '../_shared/catalogBooks.ts';
@@ -217,10 +228,12 @@ Deno.serve(async (req) => {
   const isbnMode = Array.isArray(body?.isbns);
   const detailId = typeof body?.detail === 'string' ? body.detail : null;
   if (detailId !== null && !UUID.test(detailId)) return json({ error: 'Invalid detail' }, origin, 400);
+  const linksFor = body?.alsoAs === undefined ? null : readAlsoAsSubject(body.alsoAs);
+  if (body?.alsoAs !== undefined && !linksFor) return json({ error: 'Invalid alsoAs' }, origin, 400);
   let q = '';
   let isbns: string[] = [];
   let kinds: Kind[] = ['book'];
-  if (detailId) {
+  if (detailId || linksFor) {
     // Nothing else to validate.
   } else if (isbnMode) {
     isbns = [...new Set((body.isbns as unknown[]).filter((i): i is string => typeof i === 'string' && ISBN.test(i)))];
@@ -249,6 +262,10 @@ Deno.serve(async (req) => {
     return !quotaError && Boolean(admitted);
   };
   if (detailId) return itemDetail(admin, detailId, admit, origin);
+  if (linksFor) {
+    const { notFound, ...answer } = await alsoAs(admin, linksFor, admit);
+    return notFound ? json({ error: 'Not found' }, origin, 404) : json(answer, origin);
+  }
   if (!(await admit())) {
     return json({ results: [], failed: [], rateLimited: true, ...(isbnMode ? { matches: {} } : {}) }, origin);
   }
