@@ -31,14 +31,23 @@ switched off, so nobody sees a change. Savannah needs to do nothing now.
   `migrations:check`, `migrations:contract`, `copy:check`, `core:check`,
   `deno check` on every edge function, `deno lint`, `_shared` deno tests,
   `staging:test book-import-job` (10 checks) and `rls-coverage`.
-- Not run: the worker has never run a real books job (it is off, and Staging
-  has no `CATALOG_SEARCH_ENABLED`). `runBookJob` has no automated test of its
-  own; the steps it calls are unit-tested in core.
+- Run on Staging, 6 Dec 2026 (`scripts/staging-book-import-e2e.mjs`, new):
+  a 26-book Goodreads-format file went through the deployed worker. 24 saved,
+  1 second edition counted as a duplicate, 1 made-up title left unmatched,
+  0 failed, in 36 seconds. Statuses, ratings, notes and dates came across.
+  The same file again added nothing (13 seconds). Uploads were removed.
+  The file was built in Goodreads' export layout with ISBNs taken from Open
+  Library; it was not Savannah's own export, and no StoryGraph file was run.
+- Staging state after the test: migration 20261206100000 applied and
+  recorded; this branch's `import-worker` deployed; `CATALOG_SEARCH_ENABLED`
+  set for the test and unset again afterwards.
+- `runBookJob` still has no unit test of its own; the e2e script is its test.
 
 ## Next action
 - Savannah: merge or not.
-- Before the switch goes on: run one real Goodreads file through the worker
-  on Staging; wording on the import card for books ("titles", "history").
+- Before the switch goes on: try Savannah's own Goodreads export and a
+  StoryGraph export with the e2e script; wording on the import card for books
+  ("titles", "history").
 - Then: book and game detail lookups, "Also as" links, Hardcover.
 
 ## Approvals
