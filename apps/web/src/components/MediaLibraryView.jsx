@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useMediaLibrary } from '@plot/core/useMediaLibrary.js';
 import { filterLibrary, libraryCard, libraryCounts } from '@plot/core/mediaShelves.js';
+import { mediaItemPath } from '@plot/core/navigation.js';
 import { useApp } from '../hooks/useApp.js';
 import { MEDIA_LIBRARY } from '../copy/mediaLibraryView.js';
 import Chip from './Chip.jsx';
@@ -17,8 +19,8 @@ const KINDS = ['book', 'audiobook', 'game'];
    Every item is the same poster a movie gets: the shared .media-card-img
    frame (2:3, cover zoomed to fill, so a square audiobook cover loses its
    sides). Savannah, 6 Dec 2026; see "One poster for every media" in
-   docs/design/shared-design-system.md. The posters do not open anything yet:
-   books and games have no title page. */
+   docs/design/shared-design-system.md. Each poster opens the item's own page
+   (MediaItemPage.jsx). */
 
 /** @param {{ rows: import('@plot/core/mediaLibrary.js').LibraryRow[] }} props */
 export function MediaLibraryGrid({ rows }) {
@@ -45,25 +47,27 @@ export function MediaLibraryGrid({ rows }) {
             const card = libraryCard(row);
             return (
               <li key={card.id} className="media-lib-card">
-                <div className="media-card-img">
-                  {card.coverUrl
-                    ? <img src={card.coverUrl} alt="" loading="lazy" />
-                    : <div className="media-card-img-placeholder" aria-hidden="true">{card.title.charAt(0).toUpperCase()}</div>}
-                  {card.percent != null && (
-                    <div
-                      className="media-lib-progress"
-                      role="progressbar"
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      aria-valuenow={card.percent}
-                      aria-label={MEDIA_LIBRARY.progress(card.percent)}
-                    >
-                      <span style={{ width: `${card.percent}%` }} />
-                    </div>
-                  )}
-                </div>
-                <div className="media-card-title">{card.title}</div>
-                <div className="media-card-meta">{card.meta}</div>
+                <Link className="media-lib-link" to={mediaItemPath(row.media_item_id)}>
+                  <div className="media-card-img">
+                    {card.coverUrl
+                      ? <img src={card.coverUrl} alt="" loading="lazy" />
+                      : <div className="media-card-img-placeholder" aria-hidden="true">{card.title.charAt(0).toUpperCase()}</div>}
+                    {card.percent != null && (
+                      <div
+                        className="media-lib-progress"
+                        role="progressbar"
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={card.percent}
+                        aria-label={MEDIA_LIBRARY.progress(card.percent)}
+                      >
+                        <span style={{ width: `${card.percent}%` }} />
+                      </div>
+                    )}
+                  </div>
+                  <div className="media-card-title">{card.title}</div>
+                  <div className="media-card-meta">{card.meta}</div>
+                </Link>
               </li>
             );
           })}

@@ -364,7 +364,8 @@ uses `--accent`, one pink on both apps) and otherwise reserved for interaction a
   is, the line under the title does, in words ("Audiobook · Listening"). For books,
   audiobooks and games that line and the progress bar come from `libraryCard` in
   `packages/core/mediaShelves.js`; the first screen built this way is the Books and games
-  tab of Library (`MediaLibraryView.jsx`, hidden while `MEDIA_CATALOG_ENABLED` is off).
+  tab of Library (`MediaLibraryView.jsx`), and each item's own page is the second
+  (`MediaItemPage.jsx`); both are hidden while `MEDIA_CATALOG_ENABLED` is off.
   The agreed picture is the frame "FINAL / Media display (decided 6 Dec 2026)" in the
   Plot design system Figma file; the older shape and ticket concepts there are marked
   "NOT USED". Do not re-propose a shape per media.

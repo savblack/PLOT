@@ -12,6 +12,11 @@
   gap: 1.25rem 1rem;
 }
 .media-lib-card { min-width: 0; }
+.media-lib-link { display: block; color: inherit; text-decoration: none; transition: transform 0.2s var(--ease); }
+.media-lib-link:hover { transform: scale(0.97); }
+.media-lib-link:active { transform: scale(0.93); }
+.media-lib-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: var(--radius-md); }
+@media (prefers-reduced-motion: reduce) { .media-lib-link { transition: none; } .media-lib-link:hover, .media-lib-link:active { transform: none; } }
 
 /* How far through, along the foot of the cover. A continuous bar, because it
    is progress through one thing; --accent like every other progress fill. The

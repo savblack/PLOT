@@ -161,8 +161,9 @@ async function invokeCatalogSearch(body, asked) {
 
 /**
  * Save an item to the library, or change its status if it is already there.
- * Reports `onMediaItemSave` only for a genuinely new save, and an
- * `action_failed` event when the write fails.
+ * Reports `onMediaItemSave` only for a genuinely new save, `onMediaItemUpdate`
+ * when it changed the status of one already there, and an `action_failed`
+ * event when the write fails.
  *
  * @param {CatalogResult} item A search result that has a catalog `id`.
  * @param {string} [status] One of MEDIA_STATUSES. Defaults to 'planned'.
@@ -206,7 +207,13 @@ export async function saveMediaItem(item, status = 'planned', { source = 'search
     reportActionFailure(FAILED_ACTIONS.MEDIA_ITEM_SAVE, updateError, { source });
     return { ok: false, created: false, error: updateError };
   }
+  reportUpdate({ change: 'status', kind: item.kind, status, source });
   return { ok: true, created: false, error: null };
+}
+
+/** One `media_item_updated` per successful change. Analytics is best-effort. */
+function reportUpdate(payload) {
+  try { getConfig().onMediaItemUpdate?.(payload); } catch { /* never fail a save over analytics */ }
 }
 
 /**
@@ -257,6 +264,9 @@ export async function updateMediaItem(row, changes = {}, { source = 'library' } 
     reportActionFailure(FAILED_ACTIONS.MEDIA_ITEM_UPDATE, error, { source, fields: Object.keys(fields) });
     return { ok: false, error: error || new Error('not_found') };
   }
+  if ('progressValue' in changes) reportUpdate({ change: 'progress', source });
+  if ('rating' in changes) reportUpdate({ change: 'rating', source });
+  if ('note' in changes) reportUpdate({ change: 'note', source });
   return { ok: true, error: null };
 }
 
@@ -277,6 +287,7 @@ export async function removeMediaItem(libraryId, { source = 'library' } = {}) {
     reportActionFailure(FAILED_ACTIONS.MEDIA_ITEM_REMOVE, error, { source });
     return { ok: false, error };
   }
+  reportUpdate({ change: 'removed', source });
   return { ok: true, error: null };
 }
 
@@ -294,6 +305,26 @@ export async function loadMediaLibrary() {
     return { rows: [], error };
   }
   return { rows: data || [], error: null };
+}
+
+/**
+ * The signed-in person's library row for one catalog item, or null when they
+ * have not saved it. For the item's own page. Never throws.
+ * @param {string} itemId The catalog item's id.
+ * @returns {Promise<{ row: LibraryRow|null, error: any }>}
+ */
+export async function loadLibraryRow(itemId) {
+  if (!MEDIA_CATALOG_ENABLED || !itemId) return { row: null, error: null };
+  const { data, error } = await supabase
+    .from('media_library')
+    .select('id, media_item_id, status, progress_value, progress_unit, rating, note')
+    .eq('media_item_id', itemId)
+    .maybeSingle();
+  if (error) {
+    reportLoadFailure(FAILED_LOADS.MEDIA_LIBRARY, error);
+    return { row: null, error };
+  }
+  return { row: data || null, error: null };
 }
 
 /**

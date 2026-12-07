@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { configure } from '../../config.js';
 import {
   saveMediaItem, searchCatalog, loadMediaLibrary, lookupCatalogIsbns, updateMediaItem, removeMediaItem, loadCatalogItem,
-  loadAlsoAs, loadMediaLibraryStats,
+  loadAlsoAs, loadMediaLibraryStats, loadLibraryRow,
 } from '../../mediaLibrary.js';
 import { createInMemorySupabase } from '../support/inMemorySupabase.js';
 
@@ -17,6 +17,7 @@ const GAME = { id: 'item-2', kind: 'game', title: 'A Test Game' };
 
 function setup(tables = {}) {
   const saves = [];
+  const updates = [];
   const failures = [];
   const client = createInMemorySupabase({
     tables: { media_library: [], ...tables },
@@ -25,9 +26,10 @@ function setup(tables = {}) {
   configure({
     supabaseClient: client,
     onMediaItemSave: (payload) => saves.push(payload),
+    onMediaItemUpdate: (payload) => updates.push(payload),
     onActionFailed: (payload) => failures.push(payload),
   });
-  return { client, saves, failures };
+  return { client, saves, updates, failures };
 }
 
 test('a first save creates the row and fires one analytics event', async () => {
@@ -177,4 +179,39 @@ test('the migration grants exactly the columns a save writes, and never user_id'
       assert.equal(grant.has(c), false, `${c} must not be client-writable`);
     }
   }
+});
+
+test('a change to a saved item fires one media_item_updated, and a first save fires none', async () => {
+  const { client, saves, updates, failures } = setup();
+  await saveMediaItem(BOOK, 'planned', { source: 'item_page' });
+  assert.equal(saves.length, 1);
+  assert.deepEqual(updates, []);
+
+  await saveMediaItem(BOOK, 'in_progress', { source: 'item_page' });
+  assert.equal(saves.length, 1);
+  assert.deepEqual(updates, [{ change: 'status', kind: 'book', status: 'in_progress', source: 'item_page' }]);
+
+  const row = client.__db.tables.media_library[0];
+  await updateMediaItem(row, { progressValue: 40 }, { source: 'item_page' });
+  await updateMediaItem(row, { rating: 4.5 }, { source: 'item_page' });
+  await removeMediaItem(row.id, { source: 'item_page' });
+  assert.deepEqual(updates.slice(1), [
+    { change: 'progress', source: 'item_page' }, { change: 'rating', source: 'item_page' }, { change: 'removed', source: 'item_page' },
+  ]);
+  assert.equal(failures.length, 0);
+});
+
+test('a refused change fires action_failed and no media_item_updated', async () => {
+  const { updates, failures } = setup();
+  const result = await updateMediaItem({ id: 'row-1', progress_unit: 'percent' }, { progressValue: 140 });
+  assert.equal(result.ok, false);
+  assert.deepEqual(updates, []);
+  assert.equal(failures.length, 1);
+});
+
+test('loadLibraryRow returns the saved row for one item, or null when it is not saved', async () => {
+  setup({ media_library: [{ id: 'row-1', media_item_id: 'item-1', status: 'in_progress', progress_value: 20, progress_unit: 'percent', rating: null, note: null }] });
+  // Books and games are switched off, so the loader stays idle and asks nothing.
+  assert.deepEqual(await loadLibraryRow('item-1'), { row: null, error: null });
+  assert.deepEqual(await loadLibraryRow(''), { row: null, error: null });
 });

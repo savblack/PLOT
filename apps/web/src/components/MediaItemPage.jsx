@@ -1,0 +1,236 @@
+import { useId, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { useMediaItem } from '@plot/core/useMediaItem.js';
+import { itemFacts, parseProgress, ratingFromTen, ratingToTen } from '@plot/core/mediaItemPage.js';
+import { MEDIA_STATUSES, statusLabel } from '@plot/core/mediaCatalog.js';
+import { LIBRARY_TAB_PARAM, mediaItemPath } from '@plot/core/navigation.js';
+import { STAR_COUNT, nextRating, ratingFromPointer, starFillPercent } from '../utils/ratings.js';
+import { useApp } from '../hooks/useApp.js';
+import { MEDIA_ITEM } from '../copy/mediaItemPage.js';
+import { MEDIA_PANEL } from '../copy/mediaPanel.js';
+import Chip, { Tag } from './Chip.jsx';
+import EmptyState from './EmptyState.jsx';
+import LoadingSpinner from './LoadingSpinner.jsx';
+import StarIcon from './StarIcon.jsx';
+import './MediaItemPage.css';
+
+/* Web-only rendering of a book's, audiobook's or game's own page (/media/:id).
+   Loading, saving and every fact shown live in @plot/core (useMediaItem,
+   mediaItemPage, mediaLibrary), so mobile draws the same page its own way.
+
+   The cover is the same poster a movie gets: the shared .media-card-img frame
+   (2:3, cover zoomed to fill). See "One poster for every media" in
+   docs/design/shared-design-system.md. */
+
+const LIBRARY_PATH = `/my-lists?${LIBRARY_TAB_PARAM}=media`;
+
+/** Five half-star targets on the 1-10 scale, like the title panel's. */
+function Stars({ value, disabled, onPick }) {
+  const [hover, setHover] = useState(0);
+  const shown = hover || value;
+  return (
+    <div className="media-item-stars" role="group" aria-label={MEDIA_ITEM.ratingLabel} onPointerLeave={() => setHover(0)}>
+      {Array.from({ length: STAR_COUNT }, (_, i) => i + 1).map(n => (
+        <button
+          key={n}
+          type="button"
+          className="media-item-star"
+          disabled={disabled}
+          aria-label={MEDIA_PANEL.foot.ratingStars(n)}
+          onPointerMove={e => { if (e.pointerType !== 'touch') setHover(ratingFromPointer(e, n)); }}
+          onClick={e => onPick(ratingFromPointer(e, n))}
+        >
+          <StarIcon fillPercent={starFillPercent(shown, n)} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Progress({ row, disabled, onSave }) {
+  const id = useId();
+  const [text, setText] = useState(row.progress_value == null ? '' : String(row.progress_value));
+  const [invalid, setInvalid] = useState(false);
+  const unit = row.progress_unit;
+  const submit = (event) => {
+    event.preventDefault();
+    const value = parseProgress(text, unit);
+    setInvalid(value === undefined);
+    if (value !== undefined) onSave(value);
+  };
+  return (
+    <form className="media-item-progress" onSubmit={submit} noValidate>
+      <label className="media-item-label" htmlFor={id}>{MEDIA_ITEM.progressLabel[unit]}</label>
+      <div className="media-item-progress-row">
+        <input
+          id={id}
+          type="text"
+          inputMode="decimal"
+          autoComplete="off"
+          value={text}
+          aria-invalid={invalid || undefined}
+          aria-describedby={invalid ? `${id}-error` : undefined}
+          onChange={e => { setText(e.target.value); setInvalid(false); }}
+        />
+        <button type="submit" className="btn-secondary btn-sm" disabled={disabled}>{MEDIA_ITEM.progressSave}</button>
+      </div>
+      {invalid && <p id={`${id}-error`} className="media-item-error" role="alert">{MEDIA_ITEM.progressInvalid[unit]}</p>}
+    </form>
+  );
+}
+
+/**
+ * The page itself, given everything it shows. Kept apart from the loading so
+ * the smoke test can draw it over made-up rows.
+ * @param {object} props
+ * @param {any} props.item
+ * @param {import('@plot/core/mediaLibrary.js').LibraryRow|null} props.row
+ * @param {boolean} [props.signedIn]
+ * @param {boolean} [props.detailsPending]
+ * @param {any[]} [props.links]
+ * @param {string|null} [props.saving]
+ * @param {boolean} [props.failed]
+ * @param {(status: string) => void} props.onStatus
+ * @param {(value: number|null) => void} props.onProgress
+ * @param {(rating: number|null) => void} props.onRating
+ * @param {() => void} props.onRemove
+ * @param {(tmdbId: number, kind: string) => void} [props.onOpenTitle]
+ */
+export function MediaItemDetail({
+  item, row, signedIn = false, detailsPending = false, links = [], saving = null, failed = false,
+  onStatus, onProgress, onRating, onRemove, onOpenTitle,
+}) {
+  const { kindLabel, year, credits, facts } = itemFacts(item);
+  const busy = Boolean(saving);
+  const ten = ratingToTen(row?.rating);
+  const tracked = row && row.status !== 'planned';
+
+  return (
+    <article className="media-item" translate="no">
+      <Link className="media-item-back" to={LIBRARY_PATH}>{MEDIA_ITEM.back}</Link>
+      <div className="media-item-head">
+        <div className="media-item-poster">
+          <div className="media-card-img">
+            {item.cover_url
+              ? <img src={item.cover_url} alt="" />
+              : <div className="media-card-img-placeholder" aria-hidden="true">{item.title.charAt(0).toUpperCase()}</div>}
+          </div>
+        </div>
+        <div className="media-item-info">
+          {kindLabel && <Tag label={kindLabel} />}
+          <h1 className="media-item-title">{item.title}</h1>
+          <p className="media-item-meta">{[year, ...credits].filter(Boolean).join(' · ')}</p>
+          {facts.length > 0 && <p className="media-item-meta">{facts.join(' · ')}</p>}
+
+          {signedIn ? (
+            <section className="media-item-track" aria-busy={busy}>
+              <h2 className="media-item-label" id="media-item-status">{MEDIA_ITEM.statusHeading}</h2>
+              <div className="media-item-statuses" role="radiogroup" aria-labelledby="media-item-status">
+                {MEDIA_STATUSES.map(status => (
+                  <Chip
+                    key={status}
+                    size="sm"
+                    role="radio"
+                    label={statusLabel(item.kind, status)}
+                    selected={row?.status === status}
+                    disabled={busy}
+                    onClick={() => { if (row?.status !== status) onStatus(status); }}
+                  />
+                ))}
+              </div>
+              {tracked && row.id && (
+                <>
+                  <Progress key={`${row.id}:${row.progress_value}`} row={row} disabled={busy} onSave={onProgress} />
+                  <h2 className="media-item-label">{MEDIA_ITEM.ratingHeading}</h2>
+                  <Stars value={ten} disabled={busy} onPick={picked => onRating(ratingFromTen(nextRating(ten, picked)))} />
+                </>
+              )}
+              {failed && <p className="media-item-error" role="alert">{MEDIA_ITEM.saveFailed}</p>}
+              {row?.id && (
+                <button type="button" className="btn-ghost btn-sm media-item-remove" disabled={busy} onClick={onRemove}>
+                  {saving === 'remove' ? MEDIA_ITEM.removing : MEDIA_ITEM.remove}
+                </button>
+              )}
+            </section>
+          ) : (
+            <p className="media-item-meta">{MEDIA_ITEM.signedOut}</p>
+          )}
+        </div>
+      </div>
+
+      <section className="media-item-section">
+        <h2 className="media-item-heading">{MEDIA_ITEM.aboutHeading}</h2>
+        {item.description
+          ? <p className="media-item-description">{item.description}</p>
+          : <p className="media-item-meta">{detailsPending ? MEDIA_ITEM.detailsPending : MEDIA_ITEM.noDescription}</p>}
+        {Array.isArray(item.genres) && item.genres.length > 0 && (
+          <div className="media-item-genres">
+            {item.genres.map(genre => <Tag key={genre} label={genre} tone="genre" />)}
+          </div>
+        )}
+      </section>
+
+      {links.length > 0 && (
+        <section className="media-item-section">
+          <h2 className="media-item-heading">{MEDIA_ITEM.alsoAsHeading}</h2>
+          <ul className="media-item-links">
+            {links.map(link => {
+              const label = [link.kind === 'book' ? itemFacts(link).kindLabel : MEDIA_ITEM.alsoAsKind[link.kind], link.year].filter(Boolean).join(' · ');
+              const body = <><span className="media-item-link-title">{link.title}</span><span className="media-item-meta">{label}</span></>;
+              return (
+                <li key={`${link.kind}:${link.id ?? link.tmdbId}`}>
+                  {link.kind === 'book'
+                    ? <Link className="media-item-link" to={mediaItemPath(link.id)}>{body}</Link>
+                    : <button type="button" className="media-item-link" onClick={() => onOpenTitle?.(link.tmdbId, link.kind)}>{body}</button>}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+    </article>
+  );
+}
+
+export default function MediaItemPage() {
+  const { itemId } = useParams();
+  const { user, openPanel } = useApp();
+  const page = useMediaItem(itemId, { signedIn: Boolean(user) });
+
+  if (!page.active) return null;
+  if (page.loading) return <LoadingSpinner />;
+  if (page.error) {
+    return (
+      <EmptyState
+        role="alert"
+        title={MEDIA_ITEM.loadFailedTitle}
+        action={<button type="button" className="btn-secondary btn-sm" onClick={page.reload}>{MEDIA_ITEM.retry}</button>}
+      />
+    );
+  }
+  if (!page.item) {
+    return (
+      <EmptyState
+        title={MEDIA_ITEM.notFoundTitle}
+        body={MEDIA_ITEM.notFoundBody}
+        action={<Link className="btn-secondary btn-sm" to={LIBRARY_PATH}>{MEDIA_ITEM.back}</Link>}
+      />
+    );
+  }
+  return (
+    <MediaItemDetail
+      item={page.item}
+      row={page.row}
+      signedIn={Boolean(user)}
+      detailsPending={page.detailsPending}
+      links={page.links}
+      saving={page.saving}
+      failed={page.failed}
+      onStatus={page.setStatus}
+      onProgress={page.setProgress}
+      onRating={page.setRating}
+      onRemove={page.remove}
+      onOpenTitle={openPanel}
+    />
+  );
+}

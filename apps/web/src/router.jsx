@@ -6,7 +6,7 @@ import LoadingSpinner from './components/LoadingSpinner.jsx';
 import { SHOW_PRICING_PAGE } from './launchFeatures.js';
 import {
   BROWSE_ENABLED, COMMUNITY_PAGE_ENABLED, CUSTOM_LOOKS_ENABLED, FOLLOWS_ENABLED, GUIDE_ENABLED, INSIGHTS_ENABLED,
-  NEW_RELEASES_PAGE_ENABLED, PUBLIC_PROFILES_ENABLED, TALENT_PAGES_ENABLED,
+  MEDIA_CATALOG_ENABLED, NEW_RELEASES_PAGE_ENABLED, PUBLIC_PROFILES_ENABLED, TALENT_PAGES_ENABLED,
 } from '@plot/core/features.js';
 import {
   loadDiscoverView, loadTonightView, loadGuideView, loadCalendarView,
@@ -35,6 +35,7 @@ const BroadcastGuidePreview = lazy(() => import('./components/BroadcastGuidePrev
 const GuideView   = lazy(loadGuideView);
 const CalendarView= lazy(loadCalendarView);
 const LibraryView   = lazy(() => import('./components/LibraryView.jsx'));
+const MediaItemPage = lazy(() => import('./components/MediaItemPage.jsx'));
 const HistoryRedirect = lazy(() => import('./components/LibraryView.jsx').then(m => ({ default: m.HistoryRedirect })));
 const InsightsView  = lazy(loadInsightsView);
 const ListPage      = lazy(loadListPage);
@@ -168,6 +169,8 @@ const router = createBrowserRouter([
       { path: 'insights', element: gated(INSIGHTS_ENABLED, <InsightsView />) },
       { path: 'my-lists', element: wrap(<LibraryView />) },
       { path: 'my-lists/:key', element: wrap(<ListPage />) },
+      // A book's, audiobook's or game's own page. Sends you Home while books and games are off.
+      { path: 'media/:itemId', element: gated(MEDIA_CATALOG_ENABLED, <MediaItemPage />) },
       { path: 'search',   element: wrap(<SearchView />) },
       { path: 'person/:personId', element: gated(TALENT_PAGES_ENABLED, <TalentPage />) },
       { path: 'browse',   element: gated(BROWSE_ENABLED, <BrowsePage />) },

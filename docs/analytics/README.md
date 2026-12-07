@@ -173,6 +173,21 @@ checkout return page, because a refresh would double-count a conversion.
 Currency values are normalised to uppercase ISO 4217 codes before capture, so a
 Ko-fi `AUD` tip and a Stripe `aud` payment land in the same dashboard series.
 
+### Books, audiobooks and games
+
+Hidden while `MEDIA_CATALOG_ENABLED` is off, so neither event fires today. Both
+are fired from `packages/core/mediaLibrary.js` after the write succeeds, so web
+and iPhone count the same action once.
+
+| Event | Fires when | Properties |
+|---|---|---|
+| `media_item_saved` | A book, audiobook or game is saved to the library for the first time | `kind`, `status`, `source` (`search`, `item_page`) |
+| `media_item_updated` | Something already in the library is changed or taken out: one event per change | `change`: `status`, `progress`, `rating`, `note` or `removed`; `source`; a status change also carries `kind` and `status` |
+
+A write that fails sends `action_failed` with `action: media_item_save`,
+`media_item_update` or `media_item_remove` and no success event. Neither event
+is in the Tier 2 action yet, so neither counts as activation.
+
 ### Picking the free type
 
 When the 14-day trial ends, a person who does not subscribe picks the one type

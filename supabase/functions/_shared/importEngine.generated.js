@@ -33,6 +33,7 @@ var defaults = {
   onProfileUpdate: void 0,
   onActionFailed: void 0,
   onMediaItemSave: void 0,
+  onMediaItemUpdate: void 0,
   onFreeTypeChosen: void 0,
   onLoadFailed: void 0,
   onReview: void 0,

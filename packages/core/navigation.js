@@ -152,6 +152,16 @@ export function libraryTabFromParams(params, tabs = LIBRARY_TABS) {
 }
 
 /**
+ * The address of a book's, audiobook's or game's own page on web. The id is
+ * the catalog item's (media_items.id), never a provider's.
+ * @param {string} itemId
+ * @returns {string}
+ */
+export function mediaItemPath(itemId) {
+  return `/media/${encodeURIComponent(itemId)}`;
+}
+
+/**
  * The address of History inside Library, keeping whatever query the caller
  * already had (a stat drill-down, ?share=), so an old /history link lands on
  * the same view it always opened.

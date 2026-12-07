@@ -52,6 +52,11 @@ export const EVENTS = Object.freeze({
   // action (docs/analytics/README.md), so it does not count as activation until
   // someone adds it there.
   MEDIA_ITEM_SAVED: 'media_item_saved',
+  // A book, audiobook or game already in the library was changed or taken out
+  // (mediaLibrary.js), after the write succeeded. { change: 'status' |
+  // 'progress' | 'rating' | 'note' | 'removed', source }, plus `kind` and
+  // `status` for a status change. One event for every edit on the item's page.
+  MEDIA_ITEM_UPDATED: 'media_item_updated',
   // A person picked the one type they keep tracking for free (freeType.js),
   // after the choice was saved. { type: 'screen' | 'books' | 'games' }.
   FREE_TYPE_CHOSEN: 'free_type_chosen',

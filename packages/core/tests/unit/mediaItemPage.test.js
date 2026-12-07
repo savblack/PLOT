@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { formatLength, itemFacts, parseProgress, ratingFromTen, ratingToTen } from '../../mediaItemPage.js';
+import { mediaItemPath } from '../../navigation.js';
+
+// Inline rows stand in for catalog items; nothing here names a real title.
+test('formatLength reads minutes as hours and minutes', () => {
+  assert.equal(formatLength(690), '11 h 30 min');
+  assert.equal(formatLength(120), '2 h');
+  assert.equal(formatLength(45), '45 min');
+  assert.equal(formatLength(0), '');
+  assert.equal(formatLength(null), '');
+});
+
+test('itemFacts for a book: author and pages', () => {
+  const facts = itemFacts({
+    kind: 'book', year: 2021, creators: [{ name: 'Author One', role: 'author' }, { name: 'Author Two', role: 'author' }],
+    media_book: { page_count: 476 },
+  });
+  assert.deepEqual(facts, { kindLabel: 'Book', year: 2021, credits: ['By Author One, Author Two'], facts: ['476 pages'] });
+});
+
+test('itemFacts for an audiobook: author, narrator and length', () => {
+  const facts = itemFacts({
+    kind: 'audiobook', year: 2020, creators: [{ name: 'Author One', role: 'author' }],
+    media_audiobook: [{ narrators: ['Reader One'], length_min: 970 }],
+  });
+  assert.deepEqual(facts.credits, ['By Author One', 'Read by Reader One']);
+  assert.deepEqual(facts.facts, ['16 h 10 min']);
+});
+
+test('itemFacts for a game: makers, platforms and time to finish', () => {
+  const facts = itemFacts({
+    kind: 'game', year: 2025, creators: [{ name: 'Studio One', role: 'developer' }, { name: 'Label One', role: 'publisher' }],
+    media_game: { platforms: ['PC', 'Console A', 'Console B', 'Console C', 'Console D'], developers: [], time_to_beat_main_min: 1320 },
+  });
+  assert.equal(facts.kindLabel, 'Game');
+  assert.deepEqual(facts.credits, ['Made by Studio One']);
+  assert.deepEqual(facts.facts, ['PC, Console A, Console B, Console C', 'About 22 h to finish']);
+});
+
+test('itemFacts leaves out what the catalog does not have, and never throws', () => {
+  assert.deepEqual(itemFacts({ kind: 'book', creators: [] }), { kindLabel: 'Book', year: null, credits: [], facts: [] });
+  assert.deepEqual(itemFacts(null), { kindLabel: '', year: null, credits: [], facts: [] });
+  assert.deepEqual(itemFacts({ kind: 'podcast', year: 0 }), { kindLabel: '', year: null, credits: [], facts: [] });
+});
+
+test('parseProgress: empty clears, a bad entry is refused, the unit sets the limits', () => {
+  assert.equal(parseProgress('', 'percent'), null);
+  assert.equal(parseProgress('  ', 'hours'), null);
+  assert.equal(parseProgress('45', 'percent'), 45);
+  assert.equal(parseProgress('100', 'percent'), 100);
+  assert.equal(parseProgress('101', 'percent'), undefined);
+  assert.equal(parseProgress('-3', 'minutes'), undefined);
+  assert.equal(parseProgress('abc', 'minutes'), undefined);
+  assert.equal(parseProgress('12.5', 'hours'), 12.5);
+  assert.equal(parseProgress('12,5', 'hours'), 12.5);
+  assert.equal(parseProgress('250', 'minutes'), 250);
+  assert.equal(parseProgress('33.6', 'percent'), 34);
+});
+
+test('a library rating maps onto the ten half-star steps and back', () => {
+  assert.equal(ratingToTen(4.5), 9);
+  assert.equal(ratingToTen(0.5), 1);
+  assert.equal(ratingToTen(null), 0);
+  assert.equal(ratingToTen(7), 0);
+  assert.equal(ratingFromTen(9), 4.5);
+  assert.equal(ratingFromTen(10), 5);
+  assert.equal(ratingFromTen(0), null);
+  assert.equal(ratingFromTen(11), null);
+});
+
+test('an item page is addressed by its catalog id', () => {
+  assert.equal(mediaItemPath('0b6c1f6e-1111-4222-8333-444455556666'), '/media/0b6c1f6e-1111-4222-8333-444455556666');
+  assert.equal(mediaItemPath('a/b'), '/media/a%2Fb');
+});
