@@ -186,4 +186,8 @@ export const MY_LISTS_TABS = [
   { id: 'favorites', label: null            }, // region-spelled at the call site
   { id: 'lists',     label: 'Lists'         },
   { id: 'history',   label: 'History'       },
-].filter(tab => (FAVOURITES_ENABLED || tab.id !== 'favorites') && (TOP_FIVE_ENABLED || tab.id !== 'top10'));
+  // Books, audiobooks and games (web's third Library tab). Like History it is
+  // its own view, not part of All.
+  { id: 'media',     label: MEDIA_LIBRARY.tab },
+].filter(tab => (FAVOURITES_ENABLED || tab.id !== 'favorites') && (TOP_FIVE_ENABLED || tab.id !== 'top10')
+  && (MEDIA_CATALOG_ENABLED || tab.id !== 'media'));
