@@ -12,8 +12,10 @@
  * Games.
  *
  * typeAccess() is the rule both apps draw from. The database is the
- * authority for writes (can_track_type() in 20261206150000); this decides
- * what to show. The first choice stands: a person cannot change their
+ * authority for writes: can_track_type() guards books, audiobooks and games
+ * (20261206150000), and a trigger guards the movie and TV tables
+ * (20261207100000), answering `screen_read_only` (code 42501). This decides
+ * what to show, so nobody is offered a button that would be refused. The first choice stands: a person cannot change their
  * free type later (Savannah, 6 Dec 2026: permanent for now).
  */
 import { supabase } from './supabase.js';
