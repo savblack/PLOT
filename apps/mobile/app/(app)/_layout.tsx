@@ -170,6 +170,7 @@ function TabsLayout() {
       <Tabs.Screen name="my-lists-layout" options={{ href: null }} />
       <Tabs.Screen name="app-icon" options={{ href: null }} />
       <Tabs.Screen name="smart-list/[id]" options={{ href: null }} />
+      <Tabs.Screen name="media/[id]" options={{ href: null }} />
       <Tabs.Screen name="profile-section" options={{ href: null }} />
       <Tabs.Screen name="person/[personId]" options={{ href: null }} />
       <Tabs.Screen name="browse" options={{ href: null }} />

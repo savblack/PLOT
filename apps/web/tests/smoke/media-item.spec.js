@@ -1,0 +1,87 @@
+import { test, expect } from '@playwright/test';
+
+const url = '/tests/smoke/fixtures/media-item.html';
+
+test('a book page shows its facts and saves with the first status picked', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(`${url}?kind=book`);
+
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('A made-up book');
+  await expect(page.getByText('2021 · By Author One')).toBeVisible();
+  await expect(page.getByText('476 pages')).toBeVisible();
+  await expect(page.getByText('A made-up description.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Back to Library' })).toHaveAttribute('href', '/my-lists?tab=media');
+
+  // Not saved: the five statuses in a book's own words, none chosen, nothing to track yet.
+  const statuses = page.getByRole('radiogroup', { name: 'Your status' });
+  await expect(statuses.getByRole('radio')).toHaveText(['Want to read', 'Reading', 'Read', 'Paused', "Didn't finish"]);
+  await expect(statuses.getByRole('radio', { checked: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Remove from Library' })).toHaveCount(0);
+  await expect(page.getByLabel('Percent read')).toHaveCount(0);
+
+  await statuses.getByRole('radio', { name: 'Want to read' }).click();
+  await expect(statuses.getByRole('radio', { name: 'Want to read' })).toBeChecked();
+  // Planned: saved, but there is no progress or rating to give yet.
+  await expect(page.getByLabel('Percent read')).toHaveCount(0);
+  await statuses.getByRole('radio', { name: 'Reading' }).click();
+  await expect(page.getByLabel('Percent read')).toBeVisible();
+  await expect(page.getByTestId('log').getByRole('listitem')).toHaveText(['status planned', 'status in_progress']);
+
+  // "Also as" opens the movie the app already knows.
+  await page.getByRole('button', { name: /A made-up movie/ }).click();
+  await expect(page.getByTestId('log').getByRole('listitem').last()).toHaveText('open movie 1');
+  expect(errors).toEqual([]);
+});
+
+test('progress refuses a bad entry beside the box, and a rating is saved in half stars', async ({ page }) => {
+  await page.goto(`${url}?kind=book&saved=1`);
+  const box = page.getByLabel('Percent read');
+  await box.fill('140');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Enter a number from 0 to 100.');
+  await expect(page.getByTestId('log').getByRole('listitem')).toHaveCount(0);
+
+  await box.fill('45');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByTestId('log').getByRole('listitem')).toHaveText(['progress 45']);
+
+  // The right half of the fourth star is four stars; the same pick again clears it.
+  const fourth = page.getByRole('group', { name: 'Rate out of five stars' }).getByRole('button').nth(3);
+  const { width, height } = await fourth.boundingBox();
+  await fourth.click({ position: { x: width * 0.75, y: height / 2 } });
+  await fourth.click({ position: { x: width * 0.75, y: height / 2 } });
+  await expect(page.getByTestId('log').getByRole('listitem')).toHaveText(['progress 45', 'rating 4', 'rating null']);
+
+  await page.getByRole('button', { name: 'Remove from Library' }).click();
+  await expect(page.getByRole('radiogroup', { name: 'Your status' }).getByRole('radio', { checked: true })).toHaveCount(0);
+  await expect(page.getByLabel('Percent read')).toHaveCount(0);
+});
+
+test('every kind gets the same poster: a square audiobook cover and a missing game cover fill a 2:3 frame', async ({ page }) => {
+  const frame = async (kind) => {
+    await page.goto(`${url}?kind=${kind}&saved=1`);
+    const box = await page.locator('.media-item-poster .media-card-img').boundingBox();
+    return { width: Math.round(box.width), ratio: Math.round((box.height / box.width) * 100) / 100 };
+  };
+  const book = await frame('book');
+  const audiobook = await frame('audiobook');
+  await expect(page.locator('.media-item-poster img')).toHaveCSS('object-fit', 'cover');
+  await expect(page.getByText('2020 · By Author One · Read by Reader One')).toBeVisible();
+  await expect(page.getByText('16 h 10 min')).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: 'Your status' }).getByRole('radio')).toHaveText(['Want to listen', 'Listening', 'Listened', 'Paused', "Didn't finish"]);
+  await expect(page.getByLabel('Minutes listened')).toBeVisible();
+  const game = await frame('game');
+  await expect(page.getByText('PC · About 22 h to finish')).toBeVisible();
+  await expect(page.getByLabel('Hours played')).toBeVisible();
+  expect([book.ratio, audiobook.ratio, game.ratio]).toEqual([1.5, 1.5, 1.5]);
+  expect(new Set([book.width, audiobook.width, game.width]).size).toBe(1);
+});
+
+test('signed out, the page reads but offers nothing to save; missing details say they are on the way', async ({ page }) => {
+  await page.goto(`${url}?kind=audiobook&out=1&pending=1`);
+  await expect(page.getByText('Sign in to save this and keep track of it.')).toBeVisible();
+  await expect(page.getByRole('radiogroup')).toHaveCount(0);
+  await expect(page.getByText('More details are on the way. Check back soon.')).toBeVisible();
+});

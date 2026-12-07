@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  APP_NAV_ITEMS, LIBRARY_TABS, MY_LISTS_TABS, isActiveView, libraryHistoryPath, libraryTabFromParams,
+  APP_NAV_ITEMS, LIBRARY_TABS, MY_LISTS_TABS, isActiveView, libraryHistoryPath, libraryTabFromParams, libraryTabs,
   pathForView, titleForView, viewFromPath,
 } from '../../navigation.js';
+import { MEDIA_CATALOG_ENABLED } from '../../features.js';
 import { screenNameFromSegments } from '../../../../apps/mobile/lib/screenName.js';
 
 const read = path => readFileSync(new URL(`../../../../${path}`, import.meta.url), 'utf8');
@@ -31,6 +32,22 @@ test('only ?tab=history opens History; anything else is Lists', () => {
   assert.equal(tab('tab=lists'), 'lists');
   assert.equal(tab('tab=nonsense'), 'lists');
   assert.equal(libraryTabFromParams(null), 'lists');
+});
+
+test('books and games are a third Library tab only while their switch is on', () => {
+  assert.deepEqual(libraryTabs({ mediaCatalog: false }).map(tab => tab.id), ['lists', 'history']);
+  const on = libraryTabs({ mediaCatalog: true });
+  assert.deepEqual(on.map(tab => [tab.id, tab.label]), [['lists', 'Lists'], ['history', 'History'], ['media', 'Books and games']]);
+  // The switch is off today, so the app's own tabs do not offer it.
+  assert.equal(MEDIA_CATALOG_ENABLED, false);
+  assert.deepEqual(LIBRARY_TABS, libraryTabs({ mediaCatalog: false }));
+
+  const tab = (query, tabs) => libraryTabFromParams(new URLSearchParams(query), tabs);
+  assert.equal(tab('tab=media', on), 'media');
+  assert.equal(tab('tab=history', on), 'history');
+  assert.equal(tab('tab=nonsense', on), 'lists');
+  // Off, a saved ?tab=media link opens Lists, never an empty page.
+  assert.equal(tab('tab=media'), 'lists');
 });
 
 test('an old /history link lands on the History tab with its query kept', () => {

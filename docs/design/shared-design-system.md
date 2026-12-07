@@ -354,6 +354,21 @@ uses `--accent`, one pink on both apps) and otherwise reserved for interaction a
   one segment per item: 8px tall, pill radius, `--accent` when done and a 12%
   `--text-primary` mix when not. It reads as "three of seven films" without a label. A
   continuous bar is still right for progress through one thing (an episode, an upload).
+- **One poster for every media** (Savannah, 6 Dec 2026). A movie, a show, anime, a book,
+  an audiobook, a comic, a game and a podcast are all drawn as the same upright 2:3 poster:
+  on web the shared `.media-card-img` frame with `.media-card-title` and `.media-card-meta`
+  under it. No per-media shapes (no episode stack, book spine, cartridge corner, sound band
+  or round podcast tile), no 3D and no gloss. Audiobook and podcast covers are square, so
+  they are zoomed to fill the frame (`object-fit: cover`) and lose their sides; they are not
+  letterboxed and they do not stay square. Because the shape no longer says what an item
+  is, the line under the title does, in words ("Audiobook · Listening"). For books,
+  audiobooks and games that line and the progress bar come from `libraryCard` in
+  `packages/core/mediaShelves.js`; the first screen built this way is the Books and games
+  tab of Library (`MediaLibraryView.jsx`), and each item's own page is the second
+  (`MediaItemPage.jsx`); both are hidden while `MEDIA_CATALOG_ENABLED` is off.
+  The agreed picture is the frame "FINAL / Media display (decided 6 Dec 2026)" in the
+  Plot design system Figma file; the older shape and ticket concepts there are marked
+  "NOT USED". Do not re-propose a shape per media.
 - **Shared building blocks:** `PlotLogo` for the wordmark, `PlotLoader` for loading, and
   the same button families, input treatments, chips, legal-page layouts and quiet
   empty-state tone on both surfaces.

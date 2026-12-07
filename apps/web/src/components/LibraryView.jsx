@@ -3,14 +3,13 @@ import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import {
   LIBRARY_TABS, LIBRARY_TAB_PARAM, libraryHistoryPath, libraryTabFromParams, titleForView,
 } from '@plot/core/navigation.js';
-import { loadHistoryView, loadMyListsView } from '../routeChunks.js';
+import { loadHistoryView, loadMediaLibraryView, loadMyListsView } from '../routeChunks.js';
 import LoadingSpinner from './LoadingSpinner.jsx';
 import Segmented from './Segmented.jsx';
 
 const MyListsView = lazy(loadMyListsView);
 const HistoryView = lazy(loadHistoryView);
-
-const TAB_OPTIONS = LIBRARY_TABS.map(tab => ({ value: tab.id, label: tab.label }));
+const MediaLibraryView = lazy(loadMediaLibraryView);
 
 /* Library (/my-lists): everything you have saved and watched in one place
    (Savannah, 4 Dec 2026). It is the two pages that used to be separate menu
@@ -18,22 +17,26 @@ const TAB_OPTIONS = LIBRARY_TABS.map(tab => ({ value: tab.id, label: tab.label }
    still owns its own data, filters and empty state. The tab is in the URL
    (?tab=history) so a link, Back and a refresh all land on the same one.
    Mobile parity: app/(app)/my-lists.tsx, where History is in the Show menu.
-   `lists` and `history` stand in for the two pages in the smoke test
+   Books, audiobooks and games are a third tab (?tab=media), which is only in
+   LIBRARY_TABS while MEDIA_CATALOG_ENABLED is on; off, the address falls back
+   to Lists. Mobile has no screen for it yet.
+   `lists`, `history` and `media` stand in for the pages in the smoke test
    (tests/smoke/library.spec.js), which has no session to load them with. */
-/** @param {{ lists?: import('react').ReactNode, history?: import('react').ReactNode }} props */
-export default function LibraryView({ lists = <MyListsView />, history = <HistoryView /> }) {
+/** @param {{ lists?: import('react').ReactNode, history?: import('react').ReactNode, media?: import('react').ReactNode, tabs?: typeof LIBRARY_TABS }} props */
+export default function LibraryView({ lists = <MyListsView />, history = <HistoryView />, media = <MediaLibraryView />, tabs = LIBRARY_TABS }) {
   const [params, setParams] = useSearchParams();
-  const tab = libraryTabFromParams(params);
+  const tab = libraryTabFromParams(params, tabs);
   // Leaving History drops its own query (a stat filter, ?share=) with it, so
-  // the Lists tab never carries a filter that means nothing there.
-  const choose = (next) => setParams(next === 'history' ? { [LIBRARY_TAB_PARAM]: 'history' } : {});
+  // the other tabs never carry a filter that means nothing there.
+  const choose = (next) => setParams(next === 'lists' ? {} : { [LIBRARY_TAB_PARAM]: next });
+  const options = tabs.map(t => ({ value: t.id, label: t.label }));
   return (
     <>
       <div className="library-tabs">
-        <Segmented options={TAB_OPTIONS} value={tab} onChange={choose} ariaLabel={titleForView('my-lists')} />
+        <Segmented options={options} value={tab} onChange={choose} ariaLabel={titleForView('my-lists')} />
       </div>
       <Suspense fallback={<LoadingSpinner />}>
-        {tab === 'history' ? history : lists}
+        {tab === 'history' ? history : tab === 'media' ? media : lists}
       </Suspense>
     </>
   );

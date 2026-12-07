@@ -57,6 +57,7 @@ import { useLocalSearchParams, usePathname, useRouter, type Href } from 'expo-ro
 import { PREMIUM_SETTINGS_PATH } from '../../lib/premium';
 import UpgradeSheet from '../../components/UpgradeSheet';
 import HistorySection from '../../components/HistorySection';
+import MediaLibrarySection from '../../components/MediaLibrarySection';
 import { groupEntriesByMonth } from '@plot/core/history.js';
 import { filterEntries } from '@plot/core/historyStats.js';
 import { drilldownParams, parseDrilldown, drilldownFilter, drilldownEventProps, type Drilldown } from '@plot/core/historyDrilldown.js';
@@ -640,6 +641,9 @@ export function MyListsScreen() {
   // History is the one tab that isn't part of "All" — web scopes it the
   // same way, since a full watch history would bury every other section.
   const isHistory     = viewTab === 'history';
+  // Books, audiobooks and games: their own view too. The tab only exists
+  // while MEDIA_CATALOG_ENABLED is on (MY_LISTS_TABS).
+  const isMedia       = viewTab === 'media';
 
   const allManualLists = customLists.lists.filter((list: { rules?: unknown }) => !isSmartList(list));
   // Shared lists get their own section, split by who started them, as on web.
@@ -723,6 +727,7 @@ export function MyListsScreen() {
           </TouchableOpacity>
         )}
         {openList && !isHistory ? renderListCard(openList) : null}
+        {isMedia && !openList ? <MediaLibrarySection signedIn={Boolean(userId)} /> : null}
         {/* Each section is a keyed piece so the viewer's saved order can place it
             (ui_prefs.myLists, shared with web). */}
         {!isHistory && isAll && !openList && nudgeVisible && !startedLists ? (

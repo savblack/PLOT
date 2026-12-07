@@ -8,7 +8,8 @@
  * Movies and TV are not library rows; their shelves (Watching, the calendar)
  * are built from their own tables as today.
  */
-import { MEDIA_STATUSES } from './mediaCatalog.js';
+import { MEDIA_STATUSES, statusLabel } from './mediaCatalog.js';
+import { CATALOG_SEARCH } from './copy/searchPalette.js';
 
 const KINDS = ['book', 'audiobook', 'game'];
 
@@ -85,6 +86,29 @@ export function progressPercent(row) {
     : row.progress_unit === 'hours' ? positive(one(item.media_game).time_to_beat_main_min) / 60
       : 0;
   return whole ? clamp((value / whole) * 100) : null;
+}
+
+/**
+ * What a library poster needs, the same for every kind. Every media is drawn
+ * as one upright 2:3 poster with its cover filling the frame (Savannah,
+ * 6 Dec 2026; docs/design/shared-design-system.md, "One poster for every
+ * media"), so the shape says nothing about what the item is: the line under
+ * the title does. `meta` is that line, "Audiobook · Listening"; `percent` is
+ * for the bar on the cover and is only set while the item is under way.
+ * @param {LibraryRow} row
+ * @returns {{ id: string, kind: string|null, title: string, coverUrl: string|null, meta: string, percent: number|null }}
+ */
+export function libraryCard(row) {
+  const item = row?.media_items || {};
+  const kind = kindOf(row);
+  return {
+    id: row?.id,
+    kind,
+    title: typeof item.title === 'string' ? item.title : '',
+    coverUrl: typeof item.cover_url === 'string' && item.cover_url ? item.cover_url : null,
+    meta: [CATALOG_SEARCH.kind[kind], statusLabel(kind, row?.status)].filter(Boolean).join(' · '),
+    percent: row?.status === 'in_progress' ? progressPercent(row) : null,
+  };
 }
 
 /**

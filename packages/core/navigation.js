@@ -1,6 +1,7 @@
 import { PEOPLE } from './copy/people.js';
 import { BROWSE } from './copy/browse.js';
-import { FAVOURITES_ENABLED, GUIDE_ENABLED, HIDDEN_NAV_IDS, TOP_FIVE_ENABLED } from './features.js';
+import { MEDIA_LIBRARY } from './copy/mediaLibraryView.js';
+import { FAVOURITES_ENABLED, GUIDE_ENABLED, HIDDEN_NAV_IDS, MEDIA_CATALOG_ENABLED, TOP_FIVE_ENABLED } from './features.js';
 
 export const APP_NAV_ITEMS = [
   { id: 'home', label: 'Home', path: '/home', primary: true },
@@ -118,22 +119,46 @@ export function viewFromPath(pathname) {
 /** The query parameter that picks a Library tab, on web and on mobile. */
 export const LIBRARY_TAB_PARAM = 'tab';
 
-/* The two tabs of the Library page on WEB: every list in one scroll, and
-   History. `lists` is the default and carries no parameter. */
-export const LIBRARY_TABS = [
-  { id: 'lists',   label: 'Lists'   },
-  { id: 'history', label: 'History' },
-];
+/* The tabs of the Library page on WEB: every list in one scroll, and History.
+   `lists` is the default and carries no parameter. Books, audiobooks and games
+   get a third tab, `media`, only while MEDIA_CATALOG_ENABLED is on; the switch
+   is an argument so the tests can ask for both answers. */
+/**
+ * @param {{ mediaCatalog?: boolean }} [options]
+ * @returns {Array<{ id: 'lists' | 'history' | 'media', label: string }>}
+ */
+export function libraryTabs({ mediaCatalog = MEDIA_CATALOG_ENABLED } = {}) {
+  return [
+    { id: 'lists',   label: 'Lists'   },
+    { id: 'history', label: 'History' },
+    ...(mediaCatalog ? [{ id: 'media', label: MEDIA_LIBRARY.tab }] : []),
+  ];
+}
+
+export const LIBRARY_TABS = libraryTabs();
 
 /**
- * Which Library tab a URL's query names. Anything but `history` is Lists, so
- * an unknown or missing value never lands on an empty page.
+ * Which Library tab a URL's query names. Anything that is not one of the tabs
+ * on offer is Lists, so an unknown or missing value (or `media` while books
+ * and games are switched off) never lands on an empty page.
  *
  * @param {{ get: (key: string) => string | null | undefined } | null | undefined} params
- * @returns {'lists' | 'history'}
+ * @param {Array<{ id: string }>} [tabs]
+ * @returns {'lists' | 'history' | 'media'}
  */
-export function libraryTabFromParams(params) {
-  return params?.get(LIBRARY_TAB_PARAM) === 'history' ? 'history' : 'lists';
+export function libraryTabFromParams(params, tabs = LIBRARY_TABS) {
+  const named = params?.get(LIBRARY_TAB_PARAM);
+  return named && named !== 'lists' && tabs.some(tab => tab.id === named) ? /** @type {'history' | 'media'} */ (named) : 'lists';
+}
+
+/**
+ * The address of a book's, audiobook's or game's own page on web. The id is
+ * the catalog item's (media_items.id), never a provider's.
+ * @param {string} itemId
+ * @returns {string}
+ */
+export function mediaItemPath(itemId) {
+  return `/media/${encodeURIComponent(itemId)}`;
 }
 
 /**
@@ -161,4 +186,8 @@ export const MY_LISTS_TABS = [
   { id: 'favorites', label: null            }, // region-spelled at the call site
   { id: 'lists',     label: 'Lists'         },
   { id: 'history',   label: 'History'       },
-].filter(tab => (FAVOURITES_ENABLED || tab.id !== 'favorites') && (TOP_FIVE_ENABLED || tab.id !== 'top10'));
+  // Books, audiobooks and games (web's third Library tab). Like History it is
+  // its own view, not part of All.
+  { id: 'media',     label: MEDIA_LIBRARY.tab },
+].filter(tab => (FAVOURITES_ENABLED || tab.id !== 'favorites') && (TOP_FIVE_ENABLED || tab.id !== 'top10')
+  && (MEDIA_CATALOG_ENABLED || tab.id !== 'media'));

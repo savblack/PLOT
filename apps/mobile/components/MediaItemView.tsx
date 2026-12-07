@@ -1,0 +1,223 @@
+/**
+ * A book's, audiobook's or game's own page. Hidden while MEDIA_CATALOG_ENABLED
+ * is off (the screen sends you to Library). The RN counterpart of web's
+ * MediaItemPage.jsx: loading, saving and every fact shown come from
+ * @plot/core (useMediaItem, mediaItemPage, mediaLibrary).
+ *
+ * The cover is the same poster a movie gets (PosterArt: 2:3, cover filling the
+ * frame). "One poster for every media", docs/design/shared-design-system.md.
+ */
+import { useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Redirect, useRouter, type Href } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useMediaItem } from '@plot/core/useMediaItem.js';
+import { itemFacts, parseProgress, ratingFromTen, ratingToTen } from '@plot/core/mediaItemPage.js';
+import { MEDIA_STATUSES, statusLabel } from '@plot/core/mediaCatalog.js';
+import { MEDIA_CATALOG_ENABLED } from '@plot/core/features.js';
+import { nextRating } from '@plot/core/ratings.js';
+import { MEDIA_ITEM } from '@plot/core/copy/mediaItemPage.js';
+import { useAppData } from '../contexts/AppDataContext';
+import { useMediaPanel } from '../contexts/MediaPanelContext';
+import { useTheme } from '../contexts/ThemeContext';
+import { TAB_BAR_CLEARANCE } from '../lib/tabBar';
+import { Palette, fontFamily, fontSize, radii, spacing } from '../lib/tokens';
+import BackBar from './BackBar';
+import Button, { TextLink } from './Button';
+import Chip, { Tag } from './Chip';
+import EmptyState from './EmptyState';
+import Loader from './Loader';
+import { PosterArt } from './PosterCard';
+import Stars from './Stars';
+import { TextInput } from './TextInput';
+
+const POSTER_W = 132;
+
+/** An "Also as" link: a movie or show TMDB confirmed, or a book in the catalog. */
+type AlsoAsLink = { kind: 'movie' | 'tv' | 'book'; title: string; year: number | null; id?: string; tmdbId?: number };
+
+function Progress({ unit, value, disabled, onSave }: {
+  unit: 'percent' | 'minutes' | 'hours'; value: number | null; disabled: boolean; onSave: (value: number | null) => void;
+}) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const [text, setText] = useState(value == null ? '' : String(value));
+  const [invalid, setInvalid] = useState(false);
+  const submit = () => {
+    const parsed = parseProgress(text, unit);
+    setInvalid(parsed === undefined);
+    if (parsed !== undefined) onSave(parsed);
+  };
+  return (
+    <View>
+      <Text style={styles.label}>{MEDIA_ITEM.progressLabel[unit]}</Text>
+      <View style={styles.progressRow}>
+        <TextInput
+          style={[styles.input, invalid && styles.inputInvalid]}
+          value={text}
+          onChangeText={(next) => { setText(next); setInvalid(false); }}
+          onSubmitEditing={submit}
+          keyboardType="decimal-pad"
+          returnKeyType="done"
+          accessibilityLabel={MEDIA_ITEM.progressLabel[unit]}
+        />
+        <Button label={MEDIA_ITEM.progressSave} size="sm" disabled={disabled} onPress={submit} />
+      </View>
+      {invalid && <Text style={styles.error} accessibilityRole="alert">{MEDIA_ITEM.progressInvalid[unit]}</Text>}
+    </View>
+  );
+}
+
+export default function MediaItemView({ itemId }: { itemId: string }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const { userId } = useAppData();
+  const { open } = useMediaPanel();
+  const signedIn = Boolean(userId);
+  const page = useMediaItem(itemId, { signedIn });
+
+  if (!MEDIA_CATALOG_ENABLED) return <Redirect href={'/(app)/my-lists' as Href} />;
+
+  const { item, row } = page;
+  const busy = Boolean(page.saving);
+  let body;
+  if (page.loading) {
+    body = <Loader />;
+  } else if (page.error) {
+    body = <EmptyState title={MEDIA_ITEM.loadFailedTitle} action={<Button label={MEDIA_ITEM.retry} size="sm" onPress={page.reload} />} />;
+  } else if (!item) {
+    body = <EmptyState title={MEDIA_ITEM.notFoundTitle} body={MEDIA_ITEM.notFoundBody} />;
+  } else {
+    const { kindLabel, year, credits, facts } = itemFacts(item);
+    const ten = ratingToTen(row?.rating);
+    const tracked = row && row.id && row.status !== 'planned';
+    body = (
+      <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingBottom: insets.bottom + TAB_BAR_CLEARANCE }} keyboardShouldPersistTaps="handled">
+        <View style={styles.head}>
+          <PosterArt uri={item.cover_url} width={POSTER_W}>
+            {!item.cover_url && <View style={styles.blank}><Text style={styles.initial}>{String(item.title).charAt(0).toUpperCase()}</Text></View>}
+          </PosterArt>
+          <View style={styles.info}>
+            {!!kindLabel && <Tag label={kindLabel} style={styles.tag} />}
+            <Text style={styles.title} accessibilityRole="header">{item.title}</Text>
+            <Text style={styles.meta}>{[year, ...credits].filter(Boolean).join(' · ')}</Text>
+            {facts.length > 0 && <Text style={styles.meta}>{facts.join(' · ')}</Text>}
+          </View>
+        </View>
+
+        {signedIn ? (
+          <View style={styles.track}>
+            <Text style={styles.label}>{MEDIA_ITEM.statusHeading}</Text>
+            <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel={MEDIA_ITEM.statusHeading}>
+              {MEDIA_STATUSES.map((status: string) => (
+                <Chip
+                  key={status}
+                  size="sm"
+                  accessibilityRole="radio"
+                  label={statusLabel(item.kind, status)}
+                  selected={row?.status === status}
+                  disabled={busy}
+                  onPress={() => { if (row?.status !== status) page.setStatus(status); }}
+                />
+              ))}
+            </View>
+            {tracked && (
+              <>
+                <Progress
+                  key={`${row.id}:${row.progress_value}`}
+                  unit={row.progress_unit as 'percent' | 'minutes' | 'hours'}
+                  value={row.progress_value}
+                  disabled={busy}
+                  onSave={page.setProgress}
+                />
+                <Text style={styles.label}>{MEDIA_ITEM.ratingHeading}</Text>
+                <Stars value={ten} disabled={busy} label={MEDIA_ITEM.ratingLabel} onPick={(picked) => page.setRating(ratingFromTen(nextRating(ten, picked)))} />
+              </>
+            )}
+            {page.failed && <Text style={styles.error} accessibilityRole="alert">{MEDIA_ITEM.saveFailed}</Text>}
+            {!!row?.id && (
+              <TextLink
+                quiet
+                disabled={busy}
+                label={page.saving === 'remove' ? MEDIA_ITEM.removing : MEDIA_ITEM.remove}
+                onPress={page.remove}
+                style={styles.remove}
+              />
+            )}
+          </View>
+        ) : (
+          <Text style={[styles.meta, styles.track]}>{MEDIA_ITEM.signedOut}</Text>
+        )}
+
+        <View style={styles.section}>
+          <Text style={styles.heading} accessibilityRole="header">{MEDIA_ITEM.aboutHeading}</Text>
+          {item.description
+            ? <Text style={styles.description}>{item.description}</Text>
+            : <Text style={styles.meta}>{page.detailsPending ? MEDIA_ITEM.detailsPending : MEDIA_ITEM.noDescription}</Text>}
+          {Array.isArray(item.genres) && item.genres.length > 0 && (
+            <View style={styles.chips}>
+              {item.genres.map((genre: string) => <Tag key={genre} label={genre} tone="genre" />)}
+            </View>
+          )}
+        </View>
+
+        {page.links.length > 0 && (
+          <View style={styles.section}>
+            <Text style={styles.heading} accessibilityRole="header">{MEDIA_ITEM.alsoAsHeading}</Text>
+            {(page.links as AlsoAsLink[]).map((link) => (
+              <Pressable
+                key={`${link.kind}:${link.id ?? link.tmdbId}`}
+                style={styles.link}
+                accessibilityRole="button"
+                onPress={() => (link.kind === 'book'
+                  ? router.push({ pathname: '/(app)/media/[id]', params: { id: link.id } } as unknown as Href)
+                  : link.tmdbId != null && open(link.tmdbId, link.kind))}
+              >
+                <Text style={styles.linkTitle}>{link.title}</Text>
+                <Text style={styles.meta}>
+                  {[link.kind === 'book' ? itemFacts(link).kindLabel : MEDIA_ITEM.alsoAsKind[link.kind], link.year].filter(Boolean).join(' · ')}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
+      </ScrollView>
+    );
+  }
+
+  return (
+    <View style={[styles.screen, { paddingTop: insets.top }]}>
+      <BackBar label={MEDIA_ITEM.back} />
+      {body}
+    </View>
+  );
+}
+
+const makeStyles = (colors: Palette) => StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.bg },
+  head: { flexDirection: 'row', gap: spacing.lg, alignItems: 'flex-start' },
+  info: { flex: 1, minWidth: 0 },
+  tag: { alignSelf: 'flex-start' },
+  blank: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
+  initial: { fontFamily: fontFamily.display, fontSize: fontSize.hero, color: colors.textMuted },
+  title: { marginTop: spacing.sm, marginBottom: spacing.xs, fontFamily: fontFamily.display, fontSize: fontSize.xxl, lineHeight: 30, color: colors.textPrimary },
+  meta: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, lineHeight: 19, color: colors.textSecondary },
+  track: { marginTop: spacing.xl },
+  label: { marginTop: spacing.lg, marginBottom: spacing.sm, fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, color: colors.textSecondary },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  progressRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  input: {
+    width: 96, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radii.sm, borderWidth: 1,
+    borderColor: colors.borderStrong, backgroundColor: colors.surface, fontFamily: fontFamily.sans, fontSize: fontSize.md, color: colors.textPrimary,
+  },
+  inputInvalid: { borderColor: colors.danger },
+  error: { marginTop: spacing.xs, fontFamily: fontFamily.sans, fontSize: fontSize.xs, color: colors.danger },
+  remove: { marginTop: spacing.md, alignSelf: 'flex-start' },
+  section: { marginTop: spacing.xxl, paddingTop: spacing.lg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, gap: spacing.sm },
+  heading: { fontFamily: fontFamily.displaySemi, fontSize: fontSize.lg, color: colors.textPrimary },
+  description: { fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },
+  link: { paddingVertical: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  linkTitle: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, color: colors.textPrimary },
+});
