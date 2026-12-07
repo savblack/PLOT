@@ -93,8 +93,8 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   note: { paddingVertical: spacing.lg },
   blank: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
   initial: { fontFamily: fontFamily.display, fontSize: fontSize.hero, color: colors.textMuted },
-  // How far through, along the foot of the cover: --accent like every other
-  // progress fill, on a scrim so it reads on any cover.
-  track: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 4, backgroundColor: 'rgba(41,41,36,0.45)' },
+  // How far through, along the foot of the cover: the accent like every other
+  // progress fill, on the same sunken track a list's progress bar uses.
+  track: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 4, backgroundColor: colors.surfaceSunken },
   fill: { height: '100%', backgroundColor: colors.accent },
 });
