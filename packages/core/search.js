@@ -294,10 +294,24 @@ export function scoreSearchResult(result, intent = {}) {
  * @returns {boolean}
  */
 export function hasStrongTitleMatch(results = [], title = '') {
+  return hasTitleMatch(results, title, STRONG_MATCH_SCORE);
+}
+
+/**
+ * Does any result's title at least contain what was typed? Looser than
+ * `hasStrongTitleMatch` on purpose: a half-typed word ("game of thr") is
+ * contained in its title without being a whole-word prefix of it.
+ *
+ * @param {Record<string, any>[]} results
+ * @param {string} title
+ * @param {number} [minScore] On the titleMatchScore ladder; any match by default.
+ * @returns {boolean}
+ */
+export function hasTitleMatch(results = [], title = '', minScore = 1) {
   const query = normalizeTitle(title);
   if (!query) return false;
   return (Array.isArray(results) ? results : [])
-    .some(result => bestTitleScore(result, [query]) >= STRONG_MATCH_SCORE);
+    .some(result => bestTitleScore(result, [query]) >= minScore);
 }
 
 /**
@@ -317,6 +331,92 @@ export function rankSearchResults(results = [], intent = {}) {
       (b.result?.popularity ?? 0) - (a.result?.popularity ?? 0) ||
       a.index - b.index)
     .map(entry => entry.result);
+}
+
+/* ── Title + person ("falling aj kapa") ──
+   People add an actor or director after a title to say which one they mean.
+   TMDB matches the whole string against titles, so that finds nothing. These
+   three helpers let tmdb.searchTitles read the tail as a name instead. */
+
+/** A name is rarely longer than this, and each extra length is a request. */
+const MAX_NAME_WORDS = 3;
+/** A lone "up" or "it" is a title word far more often than a surname. */
+const MIN_LONE_NAME_LENGTH = 3;
+
+/**
+ * The ways a query could be a title followed by a name, longest name first:
+ * "falling aj kapa" gives ("falling", "aj kapa") then ("falling aj", "kapa").
+ * The name only ever comes off the end, and at least one real title word
+ * (not just "the") has to be left.
+ *
+ * @param {string} [title] The parsed title (parseSearchQuery().title).
+ * @returns {{ title: string, name: string }[]}
+ */
+export function titleNameSplits(title = '') {
+  const words = String(title ?? '').trim().split(/\s+/).filter(Boolean);
+  const splits = [];
+  for (let count = Math.min(MAX_NAME_WORDS, words.length - 1); count >= 1; count--) {
+    const titlePart = words.slice(0, words.length - count).join(' ');
+    const name = words.slice(words.length - count).join(' ');
+    const normalizedName = normalizeTitle(name);
+    if (!withoutFillerWords(normalizeTitle(titlePart))) continue;
+    if (!/[a-z]/.test(normalizedName) || !withoutFillerWords(normalizedName)) continue;
+    if (count === 1 && normalizedName.length < MIN_LONE_NAME_LENGTH) continue;
+    splits.push({ title: titlePart, name });
+  }
+  return splits;
+}
+
+/** titleMatchScore's rung for "contains the query as whole words". */
+const WHOLE_WORD_MATCH_SCORE = 45;
+
+const squash = (normalized) => normalized.replace(/ /g, '');
+
+/**
+ * Is this the person the typed name means? Every typed word has to be one of
+ * the name's words ("kapa" or "aj kapa" for "AJ Kapa"), or the two agree once
+ * spaces are ignored, so "aj" still finds "A.J.".
+ *
+ * @param {string} personName
+ * @param {string} typedName
+ * @returns {boolean}
+ */
+export function personNameMatches(personName, typedName) {
+  const candidate = normalizeTitle(personName);
+  const typed = normalizeTitle(typedName);
+  if (!candidate || !typed) return false;
+  const candidateWords = new Set(candidate.split(' '));
+  if (typed.split(' ').every(word => candidateWords.has(word))) return true;
+  return squash(candidate) === squash(typed);
+}
+
+/**
+ * The titles in a person's credits (TMDB combined_credits: cast and crew)
+ * that answer the title half of the query. One row per title, however many
+ * jobs the person had on it. The typed title has to appear as whole words:
+ * "her spike jonze" must not bring up "Where the Wild Things Are" for the
+ * "her" inside "Where". An empty list means the tail was not a name
+ * after all, or not this person, and the caller should change nothing.
+ *
+ * @param {{ cast?: any[], crew?: any[] } | null | undefined} credits
+ * @param {string} title
+ * @param {{ mediaType?: 'movie'|'tv'|null }} [options]
+ * @returns {Record<string, any>[]}
+ */
+export function creditsMatchingTitle(credits, title, { mediaType = null } = {}) {
+  const query = normalizeTitle(title);
+  if (!query) return [];
+  const seen = new Set();
+  return [...(Array.isArray(credits?.cast) ? credits.cast : []), ...(Array.isArray(credits?.crew) ? credits.crew : [])]
+    .filter(row => row?.id && !row.adult && (row.media_type === 'movie' || row.media_type === 'tv'))
+    .filter(row => !mediaType || row.media_type === mediaType)
+    .filter(row => bestTitleScore(row, [query]) >= WHOLE_WORD_MATCH_SCORE)
+    .filter(row => {
+      const key = `${row.media_type}:${row.id}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
 }
 
 export function classifySearchResults(rawResults = []) {

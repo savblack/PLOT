@@ -1,6 +1,6 @@
 import { localDateStr, dateToLocalStr } from './date.js';
 import { getConfig } from './config.js';
-import { parseSearchQuery, rankSearchResults, hasStrongTitleMatch } from './search.js';
+import { parseSearchQuery, rankSearchResults, hasStrongTitleMatch, hasTitleMatch, titleNameSplits, personNameMatches, creditsMatchingTitle } from './search.js';
 
 let userRegion = 'US';
 export const setTmdbRegion = (region) => { userRegion = region; };
@@ -360,6 +360,87 @@ const dedupeResults = (results) => {
   });
 };
 
+/** Credits requests per search, at most. Each person costs one. */
+const MAX_NAME_PEOPLE = 3;
+
+/**
+ * "falling aj kapa": the titles called something like "falling" that someone
+ * called "aj kapa" worked on, best match first. Empty when the tail of the
+ * query is not a person, or that person has no such title, so a query that is
+ * simply a title nobody has heard of comes back unchanged.
+ *
+ * Only runs once the ordinary search has failed to answer the query, so a
+ * plain title search still costs one request. When it does run it costs one
+ * person search per split (three at most), then one credits request per
+ * person (three at most). Failures read as "no person": this is an extra,
+ * and must never take the ordinary results down with it.
+ *
+ * @param {string} title parseSearchQuery().title
+ * @param {{ mediaType?: 'movie'|'tv'|null, year?: number|null }} intent
+ * @returns {Promise<Record<string, any>[]>}
+ */
+const searchTitlesByPerson = async (title, intent) => {
+  const splits = titleNameSplits(title);
+  if (!splits.length) return [];
+
+  const quiet = (promise) => promise.catch(() => null);
+  const found = await Promise.all(
+    splits.map(split => quiet(fetchFromTMDB('/search/person', { query: split.name }))),
+  );
+
+  // Longest name first, so "aj kapa" is tried before every "kapa".
+  const people = [];
+  const seen = new Set();
+  splits.forEach((split, index) => {
+    for (const person of found[index]?.results ?? []) {
+      if (!person?.id || person.adult || seen.has(person.id)) continue;
+      if (!personNameMatches(person.name, split.name)) continue;
+      seen.add(person.id);
+      people.push({ id: person.id, title: split.title });
+    }
+  });
+  const picked = people.slice(0, MAX_NAME_PEOPLE);
+  if (!picked.length) return [];
+
+  const credits = await Promise.all(
+    picked.map(person => quiet(fetchFromTMDB(`/person/${person.id}/combined_credits`))),
+  );
+  // Each person's titles are ranked against their own half of the split, and
+  // the people stay in the order above.
+  return dedupeResults(picked.flatMap((person, index) => rankSearchResults(
+    creditsMatchingTitle(credits[index], person.title, { mediaType: intent.mediaType }),
+    { ...intent, title: person.title, rawQuery: person.title },
+  )));
+};
+
+/**
+ * Last resort for a query with no results: drop the words after the title
+ * and search for what is left, keeping as much of the title as still finds
+ * something. "falling aj kapa", with no such person on TMDB, becomes
+ * "falling". One request per split (three at most), and only ever for a
+ * query that would otherwise show an empty list.
+ *
+ * @param {string} title parseSearchQuery().title
+ * @param {{ mediaType?: 'movie'|'tv'|null, year?: number|null }} intent
+ * @returns {Promise<Record<string, any>[]>}
+ */
+const searchTitleWithoutTail = async (title, intent) => {
+  // titleNameSplits lists the longest name first; here the longest title wins.
+  const splits = titleNameSplits(title).reverse();
+  if (!splits.length) return [];
+
+  const endpoint = intent.mediaType ? `/search/${intent.mediaType}` : '/search/multi';
+  const found = await Promise.all(splits.map(split =>
+    fetchFromTMDB(endpoint, { query: split.title }).catch(() => null)));
+
+  for (const [index, split] of splits.entries()) {
+    const results = withMediaType(found[index]?.results, intent.mediaType);
+    if (!hasTitleMatch(results, split.title)) continue;
+    return rankSearchResults(results, { ...intent, title: split.title, rawQuery: split.title });
+  }
+  return [];
+};
+
 export const tmdb = {
   findByTvdbId: (id) => {
     if (!/^[1-9]\d*$/.test(String(id))) throw new Error('Invalid TVDB identifier');
@@ -388,6 +469,10 @@ export const tmdb = {
    * Costs one request in the common case. A second only happens when the first
    * came back with nothing that looks like the query, which is the signal that
    * a stripped qualifier was part of the title all along ("The Truman Show").
+   *
+   * A query that still has no answer is read once more as a title followed by
+   * a person ("falling aj kapa"): see searchTitlesByPerson. If that finds
+   * nobody and the list is empty, searchTitleWithoutTail tries the title alone.
    *
    * Import matching stays on `search` — its queries are already exact titles,
    * and `matchTmdbResult` does its own scoring.
@@ -442,7 +527,23 @@ export const tmdb = {
       results = dedupeResults([...results, ...(fallback?.results ?? [])]);
     }
 
-    return { results: rankSearchResults(results, intent) };
+    const ranked = rankSearchResults(results, intent);
+
+    // Still nothing that looks like what was typed: the tail may be a person
+    // ("falling aj kapa"). Their matching titles lead; the rest stay below.
+    // "Contains" is enough to count as answered, so a half-typed title
+    // ("game of thr") does not set off person searches on every keystroke.
+    const answered = hasTitleMatch(results, parsed.title)
+      || hasTitleMatch(results, parsed.rawQuery);
+    if (answered) return { results: ranked };
+
+    const credited = await searchTitlesByPerson(parsed.title, intent);
+    const combined = dedupeResults([...credited, ...ranked]);
+    if (combined.length) return { results: combined };
+
+    // Nothing at all, so the name is one TMDB does not have. The title on
+    // its own is a better answer than an empty list.
+    return { results: await searchTitleWithoutTail(parsed.title, intent) };
   },
   resolveTitle: async (query, mediaType) => {
     const data = await fetchFromTMDB('/search/multi', { query });

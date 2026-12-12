@@ -16,6 +16,10 @@ import {
   LIBRARY_MATCH_LIMIT,
   SEARCH_PLACES,
   PLACE_MATCH_LIMIT,
+  titleNameSplits,
+  personNameMatches,
+  creditsMatchingTitle,
+  hasTitleMatch,
 } from '../../search.js';
 
 test('classifySearchResults keeps playable movie and tv results', () => {
@@ -398,4 +402,64 @@ test('homePlaceShelves: watching first, then the Discover shelves, gaps tolerate
   const shelves = homePlaceShelves({ hero: { id: 'fx-h', title: 'Hero' }, hotRail: [{ id: 'fx-r', name: 'Rail', media_type: 'tv' }], weekly: null }, [{ tmdb_id: 'fx-w', title: 'Quiet Days' }]);
   assert.deepEqual(placeSearchRows('home', { shelves }).map(r => [r.tmdb_id, r.media_type]), [['fx-w', 'tv'], ['fx-h', 'movie'], ['fx-r', 'tv']]);
   assert.deepEqual(placeSearchRows('home', { shelves: homePlaceShelves(null) }), []);
+});
+
+/* ── Title + person ── */
+
+test('titleNameSplits reads the tail of a query as a name, longest first', () => {
+  assert.deepEqual(titleNameSplits('falling aj kapa'), [
+    { title: 'falling', name: 'aj kapa' },
+    { title: 'falling aj', name: 'kapa' },
+  ]);
+  // Never more than three words of name, and a title word is always left.
+  assert.deepEqual(
+    titleNameSplits('one two three four five').map(split => split.name),
+    ['three four five', 'four five', 'five'],
+  );
+});
+
+test('titleNameSplits leaves alone what cannot be a title and a name', () => {
+  assert.deepEqual(titleNameSplits('falling'), []);
+  assert.deepEqual(titleNameSplits(''), []);
+  // "the" is not a title, and a lone two-letter word or a number is not a name.
+  assert.deepEqual(titleNameSplits('the office'), []);
+  assert.deepEqual(titleNameSplits('7 up'), []);
+  assert.deepEqual(titleNameSplits('apollo 13'), []);
+});
+
+test('personNameMatches wants every typed word in the name', () => {
+  assert.equal(personNameMatches('AJ Kapa', 'aj kapa'), true);
+  assert.equal(personNameMatches('AJ Kapa', 'kapa'), true);
+  assert.equal(personNameMatches('A.J. Kapa', 'aj kapa'), true);
+  assert.equal(personNameMatches('Zoë Kravitz', 'zoe kravitz'), true);
+  assert.equal(personNameMatches('AJ Kapadia', 'kapa'), false);
+  assert.equal(personNameMatches('Sam Kapa', 'aj kapa'), false);
+  assert.equal(personNameMatches('', 'kapa'), false);
+});
+
+test('creditsMatchingTitle keeps the credits that answer the title, once each', () => {
+  const credits = {
+    cast: [
+      { id: 1, media_type: 'movie', title: 'Falling' },
+      { id: 2, media_type: 'movie', title: 'Something Else' },
+      { id: 3, media_type: 'tv', name: 'Falling Water' },
+      { id: 4, media_type: 'movie', title: 'Falling', adult: true },
+      // "fall" is inside the word, not a word of the title.
+      { id: 5, media_type: 'movie', title: 'Freefalling' },
+      { id: 6, media_type: 'movie', title: 'Before the Falling' },
+    ],
+    crew: [{ id: 1, media_type: 'movie', title: 'Falling', job: 'Director' }],
+  };
+
+  assert.deepEqual(creditsMatchingTitle(credits, 'falling').map(row => row.id), [1, 3, 6]);
+  assert.deepEqual(creditsMatchingTitle(credits, 'falling', { mediaType: 'tv' }).map(row => row.id), [3]);
+  assert.deepEqual(creditsMatchingTitle(credits, 'heat'), []);
+  assert.deepEqual(creditsMatchingTitle(null, 'falling'), []);
+});
+
+test('hasTitleMatch counts a half-typed title as a match', () => {
+  const results = [{ id: 1, name: 'Game of Thrones' }];
+  assert.equal(hasTitleMatch(results, 'game of thr'), true);
+  assert.equal(hasStrongTitleMatch(results, 'game of thr'), false);
+  assert.equal(hasTitleMatch(results, 'falling aj kapa'), false);
 });
