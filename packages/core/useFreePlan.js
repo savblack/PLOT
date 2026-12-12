@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { chooseFreeType, freePlanAccess, loadFreePlan } from './freeType.js';
-import { on, FREE_PLAN_CHANGED_EVENT } from './events.js';
+import { chooseFreeType, forgetFreePlan, freePlanAccess, loadFreePlan } from './freeType.js';
+import { emit, on, FREE_PLAN_CHANGED_EVENT } from './events.js';
 import { MEDIA_CATALOG_ENABLED } from './features.js';
+
+const RECHECK_MIN_MS = 60_000;
+// setTimeout cannot wait longer than about 24.8 days.
+const RECHECK_MAX_MS = 2_000_000_000;
 
 /**
  * What the signed-in person can track on their plan, for a screen deciding
@@ -32,23 +36,41 @@ export function useFreePlan({ userId = null, isPremium = false, source = 'unknow
   useEffect(() => {
     if (!active) return undefined;
     let live = true;
+    let timer = null;
     // Keyed by Premium too, so a change there is a fresh read.
     const read = () => loadFreePlan(`${userId}:${isPremium}`).then((plan) => {
-      // `at` is when it was read: the 14 days are judged once per read, so a
-      // page does not change under somebody at the stroke of the hour.
-      if (live && !plan.error) setHeld({ userId, plan, at: Date.now() });
+      if (!live || plan.error) return;
+      setHeld({ userId, plan });
+      // An app left open across the end of the 14 days: ask the database
+      // again when they should be over, so the question arrives without a
+      // restart. The phone's clock only times the asking; the answer is the
+      // database's. Never sooner than a minute, so a wrong clock cannot spin.
+      clearTimeout(timer);
+      const ends = plan.trialEndsAt ? Date.parse(plan.trialEndsAt) : NaN;
+      if (!plan.trialEnded && !plan.freeType && Number.isFinite(ends)) {
+        const wait = Math.min(Math.max(ends - Date.now() + 1000, RECHECK_MIN_MS), RECHECK_MAX_MS);
+        timer = setTimeout(() => { forgetFreePlan(); emit(FREE_PLAN_CHANGED_EVENT); }, wait);
+      }
     });
     read();
     const stop = on(FREE_PLAN_CHANGED_EVENT, read);
-    return () => { live = false; stop(); };
+    return () => { live = false; clearTimeout(timer); stop(); };
   }, [active, userId, isPremium]);
 
   const current = active && held?.userId === userId ? held : null;
   const access = useMemo(
-    () => freePlanAccess(current?.plan, { isPremium: isPremium === true, now: current?.at }),
+    () => freePlanAccess(current?.plan, { isPremium: isPremium === true }),
     [current, isPremium],
   );
-  const choose = useCallback((type) => chooseFreeType(type, { source }), [source]);
+  const choose = useCallback(async (type) => {
+    const result = await chooseFreeType(type, { source });
+    // Hold the answer here at once. The read that follows can fail, and the
+    // question must not stay on screen after it has been answered.
+    if (result.freeType) {
+      setHeld((now) => (now?.userId === userId ? { ...now, plan: { ...now.plan, freeType: result.freeType } } : now));
+    }
+    return result;
+  }, [source, userId]);
 
   return { access, ready: Boolean(current), choose };
 }

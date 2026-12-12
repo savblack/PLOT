@@ -44,6 +44,12 @@ sandbox-only failure, `record_title_page_index`); mobile typecheck;
 `db:block-clause`; `deno lint`; Playwright `media-item` and `library` specs (12);
 `pnpm run staging:test -- all` (371 PASS, 0 FAIL, rolled back).
 
+A second agent read the diff: no way to make the permanent choice wrongly; six
+smaller findings, all fixed (the database now judges when the 14 days are over, an app
+left open asks without a restart, the question cannot stick on Saving, no misleading
+notice for books and games, the question waits for onboarding and stays off every
+Settings page).
+
 Not verified: anything on a real iPhone or simulator (the feature is off in every
 build); `db:migration-test` and `db:function-diff`.
 

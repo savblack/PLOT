@@ -126,11 +126,14 @@ export function FreePlanChoiceDialog({ onChoose, premiumPath }) {
  * @param {string|null|undefined} props.userId
  * @param {boolean|null} props.isPremium null while it is still being read.
  * @param {string|null} [props.currentView] The app view on screen.
+ * @param {boolean} [props.onboarded] False until onboarding is finished: the
+ *   question waits for it.
  */
-export default function FreePlanChoice({ userId, isPremium, currentView = null }) {
+export default function FreePlanChoice({ userId, isPremium, currentView = null, onboarded = true }) {
   const location = useLocation();
   const { access, choose } = useFreePlan({ userId, isPremium, source: 'trial_end' });
-  if (!access.needsChoice || currentView === 'settings') return null;
+  // Settings and the pages under it (settings/themes) stay usable.
+  if (!access.needsChoice || !onboarded || String(currentView || '').startsWith('settings')) return null;
   return (
     <FreePlanChoiceDialog
       onChoose={choose}

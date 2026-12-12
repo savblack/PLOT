@@ -184,27 +184,29 @@ export function isReadOnlyRefusal(error) {
 }
 
 /**
- * The sentence for a refused save, or null when the failure was something
- * else. Movies and TV are named; the books and games library cannot tell
- * which of the two was refused from the error alone.
+ * The sentence to show for a refused save, or null when there is none to
+ * show. Only the movie and TV tables say why they refused (`screen_read_only`).
+ * The books and games library refuses a missing item with the same
+ * row-security error as a read-only plan, so that one is not announced: its
+ * pages hide the controls and say why themselves.
  * @param {any} error
  * @returns {string|null}
  */
 export function readOnlyRefusalMessage(error) {
-  if (!isReadOnlyRefusal(error)) return null;
-  const screen = error.code === 'screen_read_only' || String(error.message || '').includes('screen_read_only');
-  return screen ? FREE_PLAN.readOnly.screen : FREE_PLAN.readOnly.any;
+  if (!error) return null;
+  const named = error.code === 'screen_read_only'
+    || (error.code === '42501' && String(error.message || '').includes('screen_read_only'));
+  return named ? FREE_PLAN.readOnly.screen : null;
 }
 
 /**
  * Report a failed write through the platform-injected onActionFailed seam.
  * Never throws: analytics must not be the thing that breaks a failure path.
  *
- * Every write to a movie, show, book or game reports its failure here, so
- * this is also where a save refused because that part of the app is read-only
- * says so, once, on both apps (the shared notice toast). The apps hide the
- * controls they know about; this covers the ones they do not, an old tab and
- * the other app.
+ * Every write to a movie or show reports its failure here, so this is also
+ * where a save refused because movies and TV are read-only on the person's
+ * plan says so, on both apps (the shared notice toast). It covers every
+ * control on the older screens, an old tab and the other app.
  *
  * @param {string} action one of FAILED_ACTIONS
  * @param {any} error the Supabase error, or null when the call returned no row

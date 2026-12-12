@@ -15,7 +15,7 @@
  */
 import { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { usePathname, useRouter, type Href } from 'expo-router';
+import { usePathname, useRouter, useSegments, type Href } from 'expo-router';
 import { TYPE_GROUPS } from '@plot/core/freeType.js';
 import { VIEW_TITLES } from '@plot/core/navigation.js';
 import { useFreePlan } from '@plot/core/useFreePlan.js';
@@ -36,12 +36,15 @@ type FreeType = 'screen' | 'books' | 'games';
 export default function FreePlanChoice() {
   const { userId, profile } = useAppData();
   const pathname = usePathname();
+  const segments = useSegments();
   const { access, choose } = useFreePlan({
     userId,
     isPremium: profile ? isPremiumProfile(profile) : null,
     source: 'trial_end',
   });
-  if (!access.needsChoice || pathname.includes('settings')) return null;
+  // Only inside the app itself: not over sign-in or onboarding. Settings
+  // stays usable.
+  if (!access.needsChoice || segments[0] !== '(app)' || pathname.startsWith('/settings')) return null;
   return <ChoiceSheet onChoose={choose} />;
 }
 

@@ -9,7 +9,8 @@
 --     No row (today) means the rule is off: nobody has a trial end, nobody is
 --     asked, and choose_free_type() refuses. Service role only.
 --   * my_free_plan(): what the apps read to decide what to show. Answers the
---     signed-in person's own choice, the moment their 14 days end, and
+--     signed-in person's own choice, the moment their 14 days end, whether
+--     they are over yet (by the database's clock, not the phone's), and
 --     whether they are Premium by the same is_premium() the save rules use,
 --     so nobody Premium is asked because an app's own copy was out of date.
 --     An account that already existed when the rule starts gets a fresh 14
@@ -51,7 +52,13 @@ as $$
     'trial_ends_at', (
       select greatest(u.created_at, r.starts_at) + interval '14 days'
       from public.free_type_rule r
-    )
+    ),
+    -- Judged here, by this clock: a phone whose own clock is wrong must not
+    -- ask early (every answer would be refused) or late.
+    'trial_ended', coalesce((
+      select greatest(u.created_at, r.starts_at) + interval '14 days' <= now()
+      from public.free_type_rule r
+    ), false)
   )
   from auth.users u
   where u.id = auth.uid();

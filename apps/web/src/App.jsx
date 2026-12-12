@@ -538,7 +538,7 @@ export default function App() {
 
       <UndoToast />
       <NoticeToast />
-      <FreePlanChoice userId={user?.id} isPremium={profile ? isPremiumProfile(profile) : null} currentView={currentView} />
+      <FreePlanChoice userId={user?.id} isPremium={profile ? isPremiumProfile(profile) : null} currentView={currentView} onboarded={profile?.onboarding_complete === true} />
       <EpisodeAlertsPrompt userId={user?.id} />
       <StreakToast />
       {PERSON_ALERTS_ENABLED && <FollowToastHost />}

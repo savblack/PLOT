@@ -99,12 +99,15 @@ export { isReadOnlyRefusal };
  * @property {TypeGroup|null} freeType What they picked, or null.
  * @property {string|null} trialEndsAt When their 14 days end (ISO), or null
  *   while the rule is off (no row in free_type_rule: today).
+ * @property {boolean} trialEnded Whether those 14 days are over, judged by the
+ *   database's clock. A phone's own clock is never asked.
  * @property {boolean} premium Premium by the database's own is_premium(), the
  *   one the save rules use. An app's copy of it can be out of date.
  */
 
-// One read per signed-in person, shared by every screen that asks. Cleared
-// when a choice is made and when somebody else signs in.
+// One read per signed-in person, shared by every screen that asks, so they
+// all draw from the same answer. Forgotten when a choice is made and when the
+// 14 days run out (useFreePlan); somebody else signing in is a different key.
 let planRead = null;
 
 /**
@@ -120,11 +123,12 @@ export function loadFreePlan(key) {
     if (error) {
       reportLoadFailure(FAILED_LOADS.FREE_TYPE, error);
       if (planRead?.promise === promise) planRead = null;
-      return { freeType: null, trialEndsAt: null, premium: false, error };
+      return { freeType: null, trialEndsAt: null, trialEnded: false, premium: false, error };
     }
     return {
       freeType: TYPE_GROUPS.includes(data?.free_type) ? data.free_type : null,
       trialEndsAt: typeof data?.trial_ends_at === 'string' ? data.trial_ends_at : null,
+      trialEnded: data?.trial_ended === true,
       premium: data?.premium === true,
       error: null,
     };
@@ -149,18 +153,17 @@ export function forgetFreePlan() {
  * back from checkout).
  *
  * @param {FreePlan|null|undefined} plan
- * @param {{ isPremium?: boolean, now?: number }} [options]
+ * @param {{ isPremium?: boolean }} [options]
  * @returns {TypeAccess}
  */
-export function freePlanAccess(plan, { isPremium = false, now = Date.now() } = {}) {
-  const ends = plan?.trialEndsAt ? Date.parse(plan.trialEndsAt) : NaN;
-  const known = Number.isFinite(ends);
+export function freePlanAccess(plan, { isPremium = false } = {}) {
   const freeType = plan?.freeType ?? null;
+  const ended = plan?.trialEnded === true;
   return typeAccess({
     isPremium: isPremium || plan?.premium === true,
     freeType,
-    trialActive: !freeType && known && now < ends,
-    trialEnded: known && now >= ends,
+    trialActive: !freeType && !ended && Boolean(plan?.trialEndsAt),
+    trialEnded: ended,
   });
 }
 

@@ -203,7 +203,7 @@ are over (`FreePlanChoice`, through `useFreePlan`). Nobody is asked until a star
 is written to `free_type_rule` (migration `20261213100000`), so it stays at zero
 until then. It is not an activation event.
 
-A save refused because that part of the app is read-only on the person's plan
+A movie or TV save refused because those are read-only on the person's plan
 still sends the ordinary `action_failed` for that action (`error_kind:
 permission`, `error_code: 42501`). It adds no event of its own:
 `reportActionFailure` also shows the shared notice saying why.

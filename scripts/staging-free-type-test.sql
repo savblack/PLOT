@@ -47,7 +47,7 @@ select case when not has_table_privilege('anon', 'public.free_type_rule', 'selec
 delete from public.free_type_rule;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"467ce784-39eb-480e-8593-4632667fc9c3","role":"authenticated"}';
-select case when public.my_free_plan() = '{"free_type": null, "premium": false, "trial_ends_at": null}'::jsonb
+select case when public.my_free_plan() = '{"free_type": null, "premium": false, "trial_ends_at": null, "trial_ended": false}'::jsonb
             then 'PASS' else 'FAIL' end || '  with the rule off there is no trial end and no choice';
 do $$
 begin
@@ -64,6 +64,7 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"467ce784-39eb-480e-8593-4632667fc9c3","role":"authenticated"}';
 select case when (public.my_free_plan() ->> 'trial_ends_at')::timestamptz
                    between now() + interval '12 days 23 hours' and now() + interval '13 days 1 hour'
+                  and not (public.my_free_plan() ->> 'trial_ended')::boolean
             then 'PASS' else 'FAIL' end || '  an account older than the rule gets 14 days from its start';
 do $$
 begin
@@ -236,6 +237,7 @@ select case when (select free_type from public.account_free_type) = 'books' then
   || '  the earlier choice is kept for when Premium ends';
 select case when public.my_free_plan() ->> 'free_type' = 'books'
                   and (public.my_free_plan() ->> 'premium')::boolean
+                  and (public.my_free_plan() ->> 'trial_ended')::boolean
                   and (public.my_free_plan() ->> 'trial_ends_at')::timestamptz < now()
             then 'PASS' else 'FAIL' end || '  the plan answers the choice, Premium and a trial end in the past';
 reset role;
