@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { configure } from '../../config.js';
-import { TYPE_GROUPS, typeGroupFor, typeAccess, canTrack, loadFreeType, chooseFreeType } from '../../freeType.js';
+import { TYPE_GROUPS, typeGroupFor, typeAccess, canTrack, loadFreeType, chooseFreeType, isReadOnlyRefusal } from '../../freeType.js';
 import { createInMemorySupabase } from '../support/inMemorySupabase.js';
 
 test('every kind belongs to one of the three types', () => {
@@ -156,4 +156,16 @@ test('something that is not a type is refused before any request', async () => {
   const { calls, failures } = setup();
   assert.equal((await chooseFreeType('podcasts')).ok, false);
   assert.equal(calls.length + failures.length, 0);
+});
+
+test('isReadOnlyRefusal recognises the database refusing a read-only type, and nothing else', () => {
+  assert.equal(isReadOnlyRefusal({ code: '42501', message: 'screen_read_only' }), true);
+  assert.equal(isReadOnlyRefusal({ code: '42501', message: 'new row violates row-level security policy for table "media_library"' }), true);
+  // An import or a pull refused by an edge function.
+  assert.equal(isReadOnlyRefusal({ error: 'Movies and TV are read-only', code: 'screen_read_only' }), true);
+  // Another table's refusal, another error, or no error at all.
+  assert.equal(isReadOnlyRefusal({ code: '42501', message: 'new row violates row-level security policy for table "profiles"' }), false);
+  assert.equal(isReadOnlyRefusal({ code: '23505', message: 'screen_read_only' }), false);
+  assert.equal(isReadOnlyRefusal({ message: 'screen_read_only' }), false);
+  assert.equal(isReadOnlyRefusal(null), false);
 });

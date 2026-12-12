@@ -35,6 +35,7 @@
  *
  * Private: verify_jwt = false in config.toml; both paths verify in code.
  */
+import { SCREEN_READ_ONLY_CODE, SCREEN_READ_ONLY_MESSAGE, screenReadOnly } from '../_shared/freeTypeGuard.ts';
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import type { Database } from '../_shared/database.types.ts';
@@ -80,6 +81,7 @@ const ERRORS = {
   noEntries: 'No watch history was found in this file. Check you exported from the right source.',
   noBooks: 'No books were found in this file. Check you exported your library from the right site.',
   booksUnavailable: 'Importing books isn’t available yet.',
+  screenNotTracked: SCREEN_READ_ONLY_MESSAGE,
   booksNotTracked: 'You chose to keep tracking something else for free. Go Premium to track books too.',
   unreadable: 'We couldn’t read this file. Make sure it’s the unmodified export.',
   connectionMissing: (source: string) => `${source} isn’t connected any more. Reconnect it in Settings and try again.`,
@@ -177,6 +179,9 @@ async function downloadUploads(admin: Db, job: Job) {
 }
 
 async function runFileJob(admin: Db, job: Job, startedAt: number) {
+  // Watch-history files are movies and TV. An account that keeps Books or
+  // Games cannot bring them in; stop here with a sentence it can read.
+  if (await screenReadOnly(admin, job.user_id, 'import-worker')) throw new TerminalError(ERRORS.screenNotTracked);
   const outOfTime = () => Date.now() - startedAt > BUDGET_MS;
   // deno-lint-ignore no-explicit-any
   let checkpoint: any = job.checkpoint || {};
@@ -438,6 +443,7 @@ async function runConnectionJob(admin: Db, job: Job) {
   const body = await res.json().catch(() => ({})) as Record<string, unknown>;
   if (res.status === 404) throw new TerminalError(ERRORS.connectionMissing(SOURCE_NAMES[job.source] || job.source));
   if (res.status === 409) throw new TerminalError(ERRORS.plexSelection);
+  if (res.status === 403 && body.code === SCREEN_READ_ONLY_CODE) throw new TerminalError(ERRORS.screenNotTracked);
   if (!res.ok) throw new Error(typeof body.error === 'string' ? body.error : `${fn} failed (${res.status})`);
   return finish(admin, job, {
     imported: Number(body.importedCount) || 0, duplicates: Number(body.alreadyCount) || 0, failed: 0, review_count: 0,

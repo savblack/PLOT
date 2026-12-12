@@ -4,8 +4,14 @@ import { trackingWorkerAuthorized } from '../_shared/trackingWorkerAuth.ts';
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { serviceKey } from '../_shared/serviceKey.ts';
 import { trackingRequest, trackingPilotUsers } from '../_shared/trackingApi.ts';
+import { SCREEN_READ_ONLY_MESSAGE } from '../_shared/freeTypeGuard.ts';
 import { decryptToken, encryptToken, refreshAccessToken } from '../_shared/traktAuth.ts';
 import { retryDelay, traktWatchRecord, traktWatchlistRecord } from '../_shared/trackingPolicy.ts';
+
+/** The account keeps Books or Games for free: movies and TV cannot be brought in. */
+class ScreenReadOnly extends Error {
+  constructor() { super(SCREEN_READ_ONLY_MESSAGE); }
+}
 
 class ProviderError extends Error {
   constructor(public status: number, public retryAfter: string | null) { super(`Trakt request failed (${status}). ${status === 401 ? 'Reconnect your account.' : 'The job can be retried.'}`); }
@@ -20,6 +26,13 @@ async function requestTrakt(path: string, token: string) {
 }
 
 async function runPage(job: Record<string, any>) {
+  // Asked before any provider request. The database would refuse the rows
+  // anyway (screen_read_only); this ends the job at once with a sentence the
+  // person can read, instead of after every retry.
+  // A failed question is not a refusal (as in _shared/freeTypeGuard.ts): carry
+  // on, and the database still refuses the rows of a read-only account.
+  const allowed = await trackingRequest('rpc/can_user_track_type', 'POST', { p_user: job.user_id, p_type: 'screen' }).catch(() => null);
+  if (allowed === false) throw new ScreenReadOnly();
   const [integration] = await trackingRequest(`media_integrations?id=eq.${encodeURIComponent(job.integration_id)}&user_id=eq.${encodeURIComponent(job.user_id)}&select=*`);
   if (!integration || integration.status !== 'active') throw new Error('Reconnect this integration before retrying.');
   if (job.provider === 'plex') {
@@ -118,9 +131,9 @@ serve(async request => {
       await trackingRequest('rpc/fail_tracking_job', 'POST', { p_job: job.id, p_lease: job.lease_token,
         p_error: error instanceof Error ? error.message : 'Sync failed. Retry the job.',
         p_retry_seconds: retryDelay(job.attempts, provider?.retryAfter ?? null),
-        p_terminal: provider?.status === 401 || provider?.status === 403,
+        p_terminal: provider?.status === 401 || provider?.status === 403 || error instanceof ScreenReadOnly,
       });
-      return Response.json({ jobId: job.id, retryScheduled: !provider || ![401,403].includes(provider.status) });
+      return Response.json({ jobId: job.id, retryScheduled: !(error instanceof ScreenReadOnly) && (!provider || ![401,403].includes(provider.status)) });
     }
   } catch { return Response.json({ error: 'Tracking storage is unavailable. No job was reported as complete.' }, { status: 503 }); }
 });

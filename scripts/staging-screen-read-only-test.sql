@@ -147,6 +147,43 @@ begin
 end $$;
 
 \echo ''
+\echo '=== a row added for somebody else (a shared list) ==='
+-- B can track movies and TV; A (the owner here) cannot. And the other way round.
+create temporary table screen_lists as
+  select 'a'::text as whose, gen_random_uuid() as id union all select 'b', gen_random_uuid();
+insert into public.user_custom_lists (id, user_id, name)
+  select id, case whose when 'a' then '467ce784-39eb-480e-8593-4632667fc9c3'::uuid else 'e4e955fb-19f0-4e7d-b234-29c8eafa88fb'::uuid end, 'Screen read-only test ' || whose
+  from screen_lists;
+select set_config('request.jwt.claims', '{"sub":"e4e955fb-19f0-4e7d-b234-29c8eafa88fb","role":"authenticated"}', true) \gset
+do $$
+begin
+  begin
+    insert into public.user_custom_list_items (list_id, user_id, tmdb_id, media_type, title, added_by)
+    select l.id, '467ce784-39eb-480e-8593-4632667fc9c3', f.tmdb_id, f.media_type, 'x', 'e4e955fb-19f0-4e7d-b234-29c8eafa88fb'
+    from screen_fixture f, screen_lists l where l.whose = 'a';
+    raise notice 'FAIL  B added a title to a list owned by A';
+  exception when insufficient_privilege then
+    raise notice 'PASS  B cannot add to a list whose owner keeps Games';
+  end;
+  insert into public.user_custom_list_items (list_id, user_id, tmdb_id, media_type, title, added_by)
+  select l.id, 'e4e955fb-19f0-4e7d-b234-29c8eafa88fb', f.tmdb_id, f.media_type, 'x', 'e4e955fb-19f0-4e7d-b234-29c8eafa88fb'
+  from screen_fixture f, screen_lists l where l.whose = 'b';
+  raise notice 'PASS  B still adds to their own list';
+end $$;
+select set_config('request.jwt.claims', '{"sub":"467ce784-39eb-480e-8593-4632667fc9c3","role":"authenticated"}', true) \gset
+do $$
+begin
+  begin
+    insert into public.user_custom_list_items (list_id, user_id, tmdb_id, media_type, title, added_by)
+    select l.id, 'e4e955fb-19f0-4e7d-b234-29c8eafa88fb', f.tmdb_id + 0, f.media_type, 'y', '467ce784-39eb-480e-8593-4632667fc9c3'
+    from screen_fixture f, screen_lists l where l.whose = 'b';
+    raise notice 'FAIL  A added a title to a list owned by B';
+  exception when insufficient_privilege then
+    raise notice 'PASS  A cannot add to somebody else''s list either';
+  end;
+end $$;
+
+\echo ''
 \echo '=== a migration or restore, with no caller at all ==='
 select set_config('request.jwt.claims', '', true) \gset
 do $$

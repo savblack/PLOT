@@ -91,6 +91,26 @@ export function canTrack(access, kind) {
 }
 
 /**
+ * Whether a failed save was the database refusing a read-only type: the
+ * movie and TV tables answer `screen_read_only`, and the books and games
+ * library answers a row-security refusal. Both carry Postgres code 42501. An
+ * import or a pull refused by an edge function carries `code:
+ * 'screen_read_only'` in its answer instead, and counts too. A
+ * screen uses this to say "read-only on your free plan" instead of "something
+ * went wrong" when a control it should have hidden was reached anyway (an
+ * un-tick on an episode, an old tab, the other app).
+ * @param {{ code?: string, message?: string }|null|undefined} error
+ * @returns {boolean}
+ */
+export function isReadOnlyRefusal(error) {
+  if (!error) return false;
+  if (error.code === 'screen_read_only') return true;
+  if (error.code !== '42501') return false;
+  const message = String(error.message || '');
+  return message.includes('screen_read_only') || /row-level security policy for table "media_library"/.test(message);
+}
+
+/**
  * The type the signed-in person picked, or null when they have not. Read
  * from their own row; nobody else's is visible.
  * @returns {Promise<{ freeType: TypeGroup|null, error: any }>}
