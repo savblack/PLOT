@@ -2,11 +2,16 @@
 // rows. Mounted by media-item.jsx for tests/smoke/media-item.spec.js. Nothing
 // here reaches a server: each action only changes the row held in this page
 // and is written to the log under it.
-// ?kind=book|audiobook|game picks the item; ?saved=1 starts with it saved.
+// ?kind=book|audiobook|game picks the item; ?saved=1 starts with it saved;
+// ?readonly=1 draws it for a free plan that keeps something else.
+// ?ask=1 draws the question asked when the 14 days are over on top
+// (FreePlanChoiceDialog); ?taken=games answers as if Games was already chosen
+// elsewhere, and ?fail=1 as if the save failed.
 import React, { useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { PROGRESS_UNITS } from '@plot/core/mediaCatalog.js';
 import { MediaItemDetail } from '../../../src/components/MediaItemPage.jsx';
+import { FreePlanChoiceDialog } from '../../../src/components/FreePlanChoice.jsx';
 
 const picture = (w, h, fill) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="${fill}"/></svg>`)}`;
 const ITEMS = {
@@ -34,12 +39,21 @@ export default function Harness() {
   const [row, setRow] = useState(query.get('saved') === '1' ? { ...blank, status: 'in_progress' } : null);
   const [log, setLog] = useState([]);
   const note = (line) => setLog(lines => [...lines, line]);
+  const [asking, setAsking] = useState(query.get('ask') === '1');
+  const choose = async (type) => {
+    note(`choose ${type}`);
+    if (query.get('fail') === '1') return { ok: false, freeType: null, alreadyChosen: false };
+    if (query.get('taken')) return { ok: false, freeType: query.get('taken'), alreadyChosen: true };
+    setAsking(false);
+    return { ok: true, freeType: type, alreadyChosen: false };
+  };
   return (
     <MemoryRouter>
       <MediaItemDetail
         item={item}
         row={row}
         signedIn={query.get('out') !== '1'}
+        readOnly={query.get('readonly') === '1'}
         detailsPending={query.get('pending') === '1'}
         links={item.kind === 'book' ? LINKS : []}
         onStatus={status => { note(`status ${status}`); setRow(held => ({ ...(held || blank), status })); }}
@@ -48,6 +62,7 @@ export default function Harness() {
         onRemove={() => { note('remove'); setRow(null); }}
         onOpenTitle={(id, kind) => note(`open ${kind} ${id}`)}
       />
+      {asking && <FreePlanChoiceDialog onChoose={choose} premiumPath="/pricing?from=%2Fmy-lists" />}
       <ol data-testid="log">{log.map((line, i) => <li key={i}>{line}</li>)}</ol>
     </MemoryRouter>
   );

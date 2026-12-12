@@ -22,6 +22,8 @@
  */
 import { getConfig } from './config.js';
 import { AUTH_TIMEOUT_MESSAGE } from './authTimeout.js';
+import { emit, NOTICE_EVENT } from './events.js';
+import { FREE_PLAN } from './copy/freePlan.js';
 
 /** The actions a failure can be reported for. Add here, never inline. */
 export const FAILED_ACTIONS = Object.freeze({
@@ -164,8 +166,45 @@ export function errorIdentity(error) {
 }
 
 /**
+ * Whether a failed save was the database refusing a read-only part of a free
+ * plan ("one type is free", freeType.js): the movie and TV tables answer
+ * `screen_read_only`, and the books and games library answers a row-security
+ * refusal. Both carry Postgres code 42501. An import or a pull refused by an
+ * edge function carries `code: 'screen_read_only'` in its answer instead, and
+ * counts too.
+ * @param {{ code?: string, message?: string }|null|undefined} error
+ * @returns {boolean}
+ */
+export function isReadOnlyRefusal(error) {
+  if (!error) return false;
+  if (error.code === 'screen_read_only') return true;
+  if (error.code !== '42501') return false;
+  const message = String(error.message || '');
+  return message.includes('screen_read_only') || /row-level security policy for table "media_library"/.test(message);
+}
+
+/**
+ * The sentence for a refused save, or null when the failure was something
+ * else. Movies and TV are named; the books and games library cannot tell
+ * which of the two was refused from the error alone.
+ * @param {any} error
+ * @returns {string|null}
+ */
+export function readOnlyRefusalMessage(error) {
+  if (!isReadOnlyRefusal(error)) return null;
+  const screen = error.code === 'screen_read_only' || String(error.message || '').includes('screen_read_only');
+  return screen ? FREE_PLAN.readOnly.screen : FREE_PLAN.readOnly.any;
+}
+
+/**
  * Report a failed write through the platform-injected onActionFailed seam.
  * Never throws: analytics must not be the thing that breaks a failure path.
+ *
+ * Every write to a movie, show, book or game reports its failure here, so
+ * this is also where a save refused because that part of the app is read-only
+ * says so, once, on both apps (the shared notice toast). The apps hide the
+ * controls they know about; this covers the ones they do not, an old tab and
+ * the other app.
  *
  * @param {string} action one of FAILED_ACTIONS
  * @param {any} error the Supabase error, or null when the call returned no row
@@ -184,6 +223,10 @@ export function reportActionFailure(action, error, context = {}) {
       ...props,
     });
   } catch { /* analytics is best-effort */ }
+  try {
+    const message = readOnlyRefusalMessage(error);
+    if (message) emit(NOTICE_EVENT, { message });
+  } catch { /* the notice is best-effort too */ }
 }
 
 /**

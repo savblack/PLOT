@@ -34,6 +34,7 @@ import UndoToast from '../components/UndoToast';
 import RateToast from '../components/RateToast';
 import useRateReminders from '../hooks/useRateReminders';
 import NoticeToast from '../components/NoticeToast';
+import FreePlanChoice from '../components/FreePlanChoice';
 import { EpisodeAlertsPromptController, EpisodeAlertsPromptToast } from '../components/EpisodeAlertsPrompt';
 import { FollowToastHost } from '../components/people/FollowControls';
 import PushHost from '../components/PushHost';
@@ -376,6 +377,7 @@ function RootInner() {
             <RateToast />
             <RateReminders />
             <NoticeToast />
+            <FreePlanChoice />
             <EpisodeAlertsPromptController />
             <EpisodeAlertsPromptToast />
             <FollowToastHost />

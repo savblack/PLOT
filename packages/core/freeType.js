@@ -20,7 +20,8 @@
  */
 import { supabase } from './supabase.js';
 import { getConfig } from './config.js';
-import { reportActionFailure, reportLoadFailure, FAILED_ACTIONS, FAILED_LOADS } from './actionFailures.js';
+import { reportActionFailure, reportLoadFailure, isReadOnlyRefusal, FAILED_ACTIONS, FAILED_LOADS } from './actionFailures.js';
+import { emit, FREE_PLAN_CHANGED_EVENT } from './events.js';
 
 /** @typedef {'screen'|'books'|'games'} TypeGroup */
 
@@ -90,24 +91,77 @@ export function canTrack(access, kind) {
   return Boolean(group) && access?.[group] === 'full';
 }
 
+// Kept importable from here; it lives with the failure reporter that uses it.
+export { isReadOnlyRefusal };
+
 /**
- * Whether a failed save was the database refusing a read-only type: the
- * movie and TV tables answer `screen_read_only`, and the books and games
- * library answers a row-security refusal. Both carry Postgres code 42501. An
- * import or a pull refused by an edge function carries `code:
- * 'screen_read_only'` in its answer instead, and counts too. A
- * screen uses this to say "read-only on your free plan" instead of "something
- * went wrong" when a control it should have hidden was reached anyway (an
- * un-tick on an episode, an old tab, the other app).
- * @param {{ code?: string, message?: string }|null|undefined} error
- * @returns {boolean}
+ * @typedef {Object} FreePlan
+ * @property {TypeGroup|null} freeType What they picked, or null.
+ * @property {string|null} trialEndsAt When their 14 days end (ISO), or null
+ *   while the rule is off (no row in free_type_rule: today).
+ * @property {boolean} premium Premium by the database's own is_premium(), the
+ *   one the save rules use. An app's copy of it can be out of date.
  */
-export function isReadOnlyRefusal(error) {
-  if (!error) return false;
-  if (error.code === 'screen_read_only') return true;
-  if (error.code !== '42501') return false;
-  const message = String(error.message || '');
-  return message.includes('screen_read_only') || /row-level security policy for table "media_library"/.test(message);
+
+// One read per signed-in person, shared by every screen that asks. Cleared
+// when a choice is made and when somebody else signs in.
+let planRead = null;
+
+/**
+ * The signed-in person's free plan, from my_free_plan() (20261213100000). The
+ * 14 days are counted by the database, from signup or from the day the rule
+ * started, whichever is later.
+ * @param {string} key Whose plan is being read; only keys the shared read.
+ * @returns {Promise<FreePlan & { error: any }>}
+ */
+export function loadFreePlan(key) {
+  if (planRead?.key === key) return planRead.promise;
+  const promise = Promise.resolve(supabase.rpc('my_free_plan')).then(({ data, error }) => {
+    if (error) {
+      reportLoadFailure(FAILED_LOADS.FREE_TYPE, error);
+      if (planRead?.promise === promise) planRead = null;
+      return { freeType: null, trialEndsAt: null, premium: false, error };
+    }
+    return {
+      freeType: TYPE_GROUPS.includes(data?.free_type) ? data.free_type : null,
+      trialEndsAt: typeof data?.trial_ends_at === 'string' ? data.trial_ends_at : null,
+      premium: data?.premium === true,
+      error: null,
+    };
+  });
+  planRead = { key, promise };
+  return promise;
+}
+
+/** Forget the shared read, so the next loadFreePlan asks again. */
+export function forgetFreePlan() {
+  planRead = null;
+}
+
+/**
+ * typeAccess() for a plan as the database answered it.
+ *
+ * A choice wins over the clock: the database refuses a choice before the 14
+ * days are over, so a plan with one is past them, and can_user_track_type()
+ * limits that account whatever the date says. No plan yet (still loading, or
+ * the read failed) is everything: the database stays the authority on saves.
+ * Premium is the plan's own answer, or the app's when it knows first (just
+ * back from checkout).
+ *
+ * @param {FreePlan|null|undefined} plan
+ * @param {{ isPremium?: boolean, now?: number }} [options]
+ * @returns {TypeAccess}
+ */
+export function freePlanAccess(plan, { isPremium = false, now = Date.now() } = {}) {
+  const ends = plan?.trialEndsAt ? Date.parse(plan.trialEndsAt) : NaN;
+  const known = Number.isFinite(ends);
+  const freeType = plan?.freeType ?? null;
+  return typeAccess({
+    isPremium: isPremium || plan?.premium === true,
+    freeType,
+    trialActive: !freeType && known && now < ends,
+    trialEnded: known && now >= ends,
+  });
 }
 
 /**
@@ -144,6 +198,9 @@ export async function chooseFreeType(type, { source = 'unknown' } = {}) {
   const before = await loadFreeType();
   if (before.error) return { ok: false, freeType: null, alreadyChosen: false, error: before.error };
   if (before.freeType) {
+    // This screen was behind (another tab or the other app chose): catch up.
+    forgetFreePlan();
+    emit(FREE_PLAN_CHANGED_EVENT);
     return { ok: before.freeType === type, freeType: before.freeType, alreadyChosen: before.freeType !== type, error: null };
   }
   const { data, error } = await supabase.rpc('choose_free_type', { p_type: type });
@@ -152,6 +209,8 @@ export async function chooseFreeType(type, { source = 'unknown' } = {}) {
     if (/free_type_already_chosen/.test(error.message || '')) {
       const now = await loadFreeType();
       if (now.error || !now.freeType) return { ok: false, freeType: null, alreadyChosen: false, error: now.error || error };
+      forgetFreePlan();
+      emit(FREE_PLAN_CHANGED_EVENT);
       return { ok: now.freeType === type, freeType: now.freeType, alreadyChosen: now.freeType !== type, error: null };
     }
     reportActionFailure(FAILED_ACTIONS.FREE_TYPE_CHOOSE, error, { source });
@@ -163,5 +222,8 @@ export async function chooseFreeType(type, { source = 'unknown' } = {}) {
   if (data === true) {
     try { getConfig().onFreeTypeChosen?.({ type }); } catch { /* analytics is best-effort */ }
   }
+  // Every screen holding the old plan reads it again.
+  forgetFreePlan();
+  emit(FREE_PLAN_CHANGED_EVENT);
   return { ok: true, freeType: type, alreadyChosen: false, error: null };
 }

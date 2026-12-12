@@ -2,7 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { configure } from '../../config.js';
-import { TYPE_GROUPS, typeGroupFor, typeAccess, canTrack, loadFreeType, chooseFreeType, isReadOnlyRefusal } from '../../freeType.js';
+import {
+  TYPE_GROUPS, typeGroupFor, typeAccess, canTrack, loadFreeType, chooseFreeType, isReadOnlyRefusal,
+  freePlanAccess, loadFreePlan, forgetFreePlan,
+} from '../../freeType.js';
+import { on, FREE_PLAN_CHANGED_EVENT, NOTICE_EVENT } from '../../events.js';
+import { reportActionFailure, readOnlyRefusalMessage, FAILED_ACTIONS } from '../../actionFailures.js';
+import { FREE_PLAN } from '../../copy/freePlan.js';
 import { createInMemorySupabase } from '../support/inMemorySupabase.js';
 
 test('every kind belongs to one of the three types', () => {
@@ -168,4 +174,137 @@ test('isReadOnlyRefusal recognises the database refusing a read-only type, and n
   assert.equal(isReadOnlyRefusal({ code: '23505', message: 'screen_read_only' }), false);
   assert.equal(isReadOnlyRefusal({ message: 'screen_read_only' }), false);
   assert.equal(isReadOnlyRefusal(null), false);
+});
+
+// ── The 14 days (my_free_plan, 20261213100000) ──────────────────────────────
+
+const DAY = 86_400_000;
+const NOW = Date.parse('2027-01-20T00:00:00Z');
+const iso = (ms) => new Date(ms).toISOString();
+
+test('while the rule is off, or before the plan is read, everything is open', () => {
+  for (const plan of [null, undefined, { freeType: null, trialEndsAt: null }, { freeType: null, trialEndsAt: 'soon' }]) {
+    const access = freePlanAccess(plan, { now: NOW });
+    assert.equal(access.everything, true);
+    assert.equal(access.needsChoice, false);
+  }
+});
+
+test('inside the 14 days everything is open and nobody is asked', () => {
+  const access = freePlanAccess({ freeType: null, trialEndsAt: iso(NOW + DAY) }, { now: NOW });
+  assert.equal(access.everything, true);
+  assert.equal(access.needsChoice, false);
+});
+
+test('when the 14 days are over and nothing is picked, the question is due', () => {
+  const access = freePlanAccess({ freeType: null, trialEndsAt: iso(NOW - 1) }, { now: NOW });
+  assert.equal(access.needsChoice, true);
+  assert.equal(canTrack(access, 'movie') || canTrack(access, 'book') || canTrack(access, 'game'), false);
+  // The moment itself counts as over.
+  assert.equal(freePlanAccess({ freeType: null, trialEndsAt: iso(NOW) }, { now: NOW }).needsChoice, true);
+});
+
+test('a choice limits the account whatever the clock says, as the database does', () => {
+  for (const trialEndsAt of [iso(NOW - DAY), iso(NOW + DAY), null]) {
+    const access = freePlanAccess({ freeType: 'games', trialEndsAt }, { now: NOW });
+    assert.equal(access.freeType, 'games');
+    assert.equal(canTrack(access, 'game'), true);
+    assert.equal(canTrack(access, 'movie'), false);
+    assert.equal(access.needsChoice, false);
+  }
+});
+
+test('Premium is never asked and never limited', () => {
+  for (const plan of [{ freeType: 'books', trialEndsAt: iso(NOW - DAY) }, { freeType: null, trialEndsAt: iso(NOW - DAY) }]) {
+    for (const access of [
+      freePlanAccess(plan, { isPremium: true, now: NOW }),
+      // The database's answer is enough when the app's own copy says no.
+      freePlanAccess({ ...plan, premium: true }, { isPremium: false, now: NOW }),
+    ]) {
+      assert.equal(access.everything, true);
+      assert.equal(access.needsChoice, false);
+    }
+  }
+});
+
+function planSetup(answer) {
+  const client = createInMemorySupabase({});
+  let calls = 0;
+  client.rpc = async (name) => { assert.equal(name, 'my_free_plan'); calls += 1; return answer(); };
+  const loadFailures = [];
+  configure({ supabaseClient: client, onLoadFailed: (p) => loadFailures.push(p) });
+  forgetFreePlan();
+  return { loadFailures, calls: () => calls };
+}
+
+test('the plan is read once per person and shared', async () => {
+  const { calls } = planSetup(() => ({ data: { free_type: 'books', trial_ends_at: '2027-01-01T00:00:00+00:00' }, error: null }));
+  const [a, b] = await Promise.all([loadFreePlan('user-a'), loadFreePlan('user-a')]);
+  assert.deepEqual(a, { freeType: 'books', trialEndsAt: '2027-01-01T00:00:00+00:00', premium: false, error: null });
+  assert.equal(a, b);
+  assert.equal(calls(), 1);
+  // Somebody else signs in: their own read.
+  await loadFreePlan('user-b');
+  assert.equal(calls(), 2);
+});
+
+test('an answer that is not a plan is read as no plan', async () => {
+  planSetup(() => ({ data: { free_type: 'podcasts', trial_ends_at: 12 }, error: null }));
+  assert.deepEqual(await loadFreePlan('user-a'), { freeType: null, trialEndsAt: null, premium: false, error: null });
+  planSetup(() => ({ data: null, error: null }));
+  assert.deepEqual(await loadFreePlan('user-a'), { freeType: null, trialEndsAt: null, premium: false, error: null });
+});
+
+test('a failed read is reported, not kept, and asked again next time', async () => {
+  let fail = true;
+  const { loadFailures, calls } = planSetup(() => (fail
+    ? { data: null, error: { message: 'timeout', code: '57014' } }
+    : { data: { free_type: null, trial_ends_at: null }, error: null }));
+  const first = await loadFreePlan('user-a');
+  assert.ok(first.error);
+  assert.equal(first.freeType, null);
+  assert.equal(loadFailures.length, 1);
+  assert.equal(loadFailures[0].resource, 'free_type');
+  fail = false;
+  assert.equal((await loadFreePlan('user-a')).error, null);
+  assert.equal(calls(), 2);
+});
+
+test('making the choice tells every screen to read the plan again', async () => {
+  setup();
+  let told = 0;
+  const stop = on(FREE_PLAN_CHANGED_EVENT, () => { told += 1; });
+  try {
+    assert.equal((await chooseFreeType('books')).ok, true);
+    assert.equal(told, 1);
+    // Refused before any request: nothing changed, nobody is told.
+    assert.equal((await chooseFreeType('podcasts')).ok, false);
+    assert.equal(told, 1);
+  } finally { stop(); }
+});
+
+// ── A refused save explains itself ──────────────────────────────────────────
+
+test('a save refused as read-only shows the reason once, and other failures show nothing', () => {
+  configure({ onActionFailed: () => {} });
+  const notices = [];
+  const stop = on(NOTICE_EVENT, (payload) => notices.push(payload.message));
+  try {
+    reportActionFailure(FAILED_ACTIONS.WATCH_PROGRESS, { code: '42501', message: 'screen_read_only' });
+    reportActionFailure(FAILED_ACTIONS.MEDIA_ITEM_SAVE, { code: '42501', message: 'new row violates row-level security policy for table "media_library"' });
+    reportActionFailure(FAILED_ACTIONS.WATCHLIST_SAVE, { code: '42501', message: 'new row violates row-level security policy for table "list_items"' });
+    reportActionFailure(FAILED_ACTIONS.MARK_WATCHED, { code: '23505', message: 'duplicate key' });
+    reportActionFailure(FAILED_ACTIONS.MARK_WATCHED, null);
+  } finally { stop(); }
+  assert.deepEqual(notices, [FREE_PLAN.readOnly.screen, FREE_PLAN.readOnly.any]);
+  assert.equal(readOnlyRefusalMessage({ code: 'screen_read_only' }), FREE_PLAN.readOnly.screen);
+  assert.equal(readOnlyRefusalMessage({ code: '57014', message: 'timeout' }), null);
+});
+
+test('the notice is still shown when nothing listens for the failure event', () => {
+  configure({ onActionFailed: () => { throw new Error('analytics down'); } });
+  const notices = [];
+  const stop = on(NOTICE_EVENT, (payload) => notices.push(payload.message));
+  try { reportActionFailure(FAILED_ACTIONS.RATING_SET, { code: '42501', message: 'screen_read_only' }); } finally { stop(); }
+  assert.deepEqual(notices, [FREE_PLAN.readOnly.screen]);
 });

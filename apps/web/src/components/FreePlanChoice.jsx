@@ -1,0 +1,140 @@
+import { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { TYPE_GROUPS } from '@plot/core/freeType.js';
+import { useFreePlan } from '@plot/core/useFreePlan.js';
+import { VIEW_TITLES } from '@plot/core/navigation.js';
+import { FREE_PLAN } from '../copy/freePlan.js';
+import { PLANS_PAGE } from '../copy/plansPage.js';
+import { premiumPlansPath } from '../utils/premiumExplore.js';
+import Chip from './Chip.jsx';
+import './FreePlanChoice.css';
+
+/* The question asked when the 14 days of everything are over: go Premium, or
+   pick the one thing to keep tracking for free. Web-only rendering; when to
+   ask, what each answer means and the save itself live in @plot/core
+   (useFreePlan, freeType). Mobile's counterpart is
+   apps/mobile/components/FreePlanChoice.tsx.
+
+   It cannot be closed without an answer: until there is one, the plan has
+   nothing a person can track. Its ways out are the two answers and a quiet
+   link to Settings (sign out, export, delete account), where it steps aside.
+   /pricing is outside the app shell this is mounted in. */
+
+/**
+ * The dialog itself, given what it needs. Apart from the plan read so the
+ * smoke test can draw it.
+ * @param {object} props
+ * @param {(type: string) => Promise<{ ok: boolean, freeType: string|null, alreadyChosen: boolean }>} props.onChoose
+ * @param {string} props.premiumPath
+ */
+export function FreePlanChoiceDialog({ onChoose, premiumPath }) {
+  const [picked, setPicked] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState(null);
+  const titleId = useId();
+  const bodyId = useId();
+  const pickId = useId();
+  const cardRef = useRef(null);
+
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    cardRef.current?.focus();
+    // Keep the keyboard inside: there is nothing behind it to act on.
+    const onKeyDown = (event) => {
+      if (event.key !== 'Tab') return;
+      const focusables = [...(cardRef.current?.querySelectorAll('a[href], button:not([disabled])') ?? [])];
+      if (!focusables.length) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const inside = cardRef.current.contains(document.activeElement);
+      if (event.shiftKey && (!inside || document.activeElement === first || document.activeElement === cardRef.current)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (!inside || document.activeElement === last)) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, []);
+
+  const confirm = async () => {
+    if (!picked || saving) return;
+    setSaving(true);
+    setProblem(null);
+    const result = await onChoose(picked);
+    // On success the plan is read again and this dialog goes away with it.
+    if (!result.ok) {
+      setProblem(result.alreadyChosen && result.freeType
+        ? FREE_PLAN.choice.taken(FREE_PLAN.names[result.freeType])
+        : FREE_PLAN.choice.failed);
+      setSaving(false);
+    }
+  };
+
+  return createPortal(
+    <div className="free-plan-choice-overlay">
+      <div
+        ref={cardRef}
+        className="free-plan-choice"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={bodyId}
+        tabIndex={-1}
+      >
+        <h2 id={titleId} className="free-plan-choice-title">{FREE_PLAN.choice.title}</h2>
+        <p id={bodyId} className="free-plan-choice-body">{FREE_PLAN.choice.body} {FREE_PLAN.choice.kept}</p>
+        <Link className="btn btn-primary btn-sm free-plan-choice-premium" to={premiumPath}>{PLANS_PAGE.goPremium.plain}</Link>
+
+        <h3 id={pickId} className="free-plan-choice-heading">{FREE_PLAN.choice.pickHeading}</h3>
+        <div className="free-plan-choice-options" role="radiogroup" aria-labelledby={pickId}>
+          {TYPE_GROUPS.map(type => (
+            <Chip
+              key={type}
+              role="radio"
+              label={FREE_PLAN.names[type]}
+              selected={picked === type}
+              disabled={saving}
+              onClick={() => { setPicked(type); setProblem(null); }}
+            />
+          ))}
+        </div>
+        <p className="free-plan-choice-note">{FREE_PLAN.choice.permanent}</p>
+        {problem && <p className="free-plan-choice-error" role="alert">{problem}</p>}
+        <div className="free-plan-choice-actions">
+          {/* Sign out, export and delete account live there, and stay reachable. */}
+          <Link className="free-plan-choice-settings" to="/settings">{VIEW_TITLES.settings}</Link>
+          <button type="button" className="btn btn-secondary btn-sm" disabled={!picked || saving} onClick={confirm}>
+            {saving ? FREE_PLAN.choice.saving : picked ? FREE_PLAN.choice.confirm(FREE_PLAN.names[picked]) : FREE_PLAN.choice.pickHeading}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+/**
+ * @param {object} props
+ * @param {string|null|undefined} props.userId
+ * @param {boolean|null} props.isPremium null while it is still being read.
+ * @param {string|null} [props.currentView] The app view on screen.
+ */
+export default function FreePlanChoice({ userId, isPremium, currentView = null }) {
+  const location = useLocation();
+  const { access, choose } = useFreePlan({ userId, isPremium, source: 'trial_end' });
+  if (!access.needsChoice || currentView === 'settings') return null;
+  return (
+    <FreePlanChoiceDialog
+      onChoose={choose}
+      premiumPath={premiumPlansPath(`${location.pathname}${location.search}`)}
+    />
+  );
+}

@@ -1,5 +1,5 @@
--- Prove "one type is free" (20261206150000): a person's choice of free type
--- is theirs alone, the first choice stands, and the library accepts new and
+-- Prove "one type is free" (20261206150000, and the 14 days in
+-- 20261213100000): a person's choice of free type is theirs alone, the first choice stands, and the library accepts new and
 -- changed rows only for a type they may track.
 --
 --   pnpm run staging:test -- free-type
@@ -36,6 +36,58 @@ select case when not has_function_privilege('anon', 'public.can_user_track_type(
                   and not has_function_privilege('authenticated', 'public.can_user_track_type(uuid, text)', 'execute')
                   and has_function_privilege('service_role', 'public.can_user_track_type(uuid, text)', 'execute')
             then 'PASS' else 'FAIL' end || '  asking about a named account is service-only';
+
+\echo ''
+\echo '=== the 14 days (20261213100000) ==='
+select case when not has_table_privilege('anon', 'public.free_type_rule', 'select')
+                  and not has_table_privilege('authenticated', 'public.free_type_rule', 'select')
+                  and not has_function_privilege('anon', 'public.my_free_plan()', 'execute')
+                  and has_function_privilege('authenticated', 'public.my_free_plan()', 'execute')
+            then 'PASS' else 'FAIL' end || '  the start is service-only; a signed-in person reads their own plan';
+delete from public.free_type_rule;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"467ce784-39eb-480e-8593-4632667fc9c3","role":"authenticated"}';
+select case when public.my_free_plan() = '{"free_type": null, "premium": false, "trial_ends_at": null}'::jsonb
+            then 'PASS' else 'FAIL' end || '  with the rule off there is no trial end and no choice';
+do $$
+begin
+  perform public.choose_free_type('books');
+  raise notice 'FAIL  a choice was accepted while the rule is off';
+exception when raise_exception then
+  if sqlerrm = 'free_type_too_early' then raise notice 'PASS  no choice while the rule is off';
+  else raise notice 'FAIL  refused for another reason: %', sqlerrm; end if;
+end $$;
+reset role;
+-- The rule started yesterday: an older account gets a fresh 14 days from then.
+insert into public.free_type_rule (starts_at) values (now() - interval '1 day');
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"467ce784-39eb-480e-8593-4632667fc9c3","role":"authenticated"}';
+select case when (public.my_free_plan() ->> 'trial_ends_at')::timestamptz
+                   between now() + interval '12 days 23 hours' and now() + interval '13 days 1 hour'
+            then 'PASS' else 'FAIL' end || '  an account older than the rule gets 14 days from its start';
+do $$
+begin
+  perform public.choose_free_type('books');
+  raise notice 'FAIL  a choice was accepted inside the 14 days';
+exception when raise_exception then
+  if sqlerrm = 'free_type_too_early' then raise notice 'PASS  no choice inside the 14 days';
+  else raise notice 'FAIL  refused for another reason: %', sqlerrm; end if;
+end $$;
+select case when (select count(*) from public.account_free_type) = 0 then 'PASS' else 'FAIL' end
+  || '  a refused choice wrote nothing';
+reset role;
+set local role anon;
+set local request.jwt.claims = '{"role":"anon"}';
+do $$
+begin
+  perform public.my_free_plan();
+  raise notice 'FAIL  an anonymous caller read a plan';
+exception when insufficient_privilege then
+  raise notice 'PASS  an anonymous caller cannot read a plan';
+end $$;
+reset role;
+-- For the rest of this test the 14 days are long over.
+update public.free_type_rule set starts_at = now() - interval '30 days';
 
 \echo ''
 \echo '=== before any choice: nobody is limited ==='
@@ -182,6 +234,10 @@ begin
 end $$;
 select case when (select free_type from public.account_free_type) = 'books' then 'PASS' else 'FAIL' end
   || '  the earlier choice is kept for when Premium ends';
+select case when public.my_free_plan() ->> 'free_type' = 'books'
+                  and (public.my_free_plan() ->> 'premium')::boolean
+                  and (public.my_free_plan() ->> 'trial_ends_at')::timestamptz < now()
+            then 'PASS' else 'FAIL' end || '  the plan answers the choice, Premium and a trial end in the past';
 reset role;
 
 rollback;

@@ -197,8 +197,16 @@ they keep tracking for free: Screen, Books or Games (`packages/core/freeType.js`
 |---|---|---|
 | `free_type_chosen` | The choice was saved. Once per account: confirming the same type again, or trying a different one, fires nothing | `type`: `screen`, `books` or `games` |
 
-A save that fails sends `action_failed` with `action: free_type_choose`. Nothing
-calls this yet: the trial-end screen is not built. It is not an activation event.
+A save that fails sends `action_failed` with `action: free_type_choose` and
+`source: trial_end`. It fires from the question both apps ask when the 14 days
+are over (`FreePlanChoice`, through `useFreePlan`). Nobody is asked until a start
+is written to `free_type_rule` (migration `20261213100000`), so it stays at zero
+until then. It is not an activation event.
+
+A save refused because that part of the app is read-only on the person's plan
+still sends the ordinary `action_failed` for that action (`error_kind:
+permission`, `error_code: 42501`). It adds no event of its own:
+`reportActionFailure` also shows the shared notice saying why.
 
 ### The 7-day trial prompt
 
