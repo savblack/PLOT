@@ -7,7 +7,7 @@
 // A file rather than an inline <script> on purpose: the app's CSP allows no
 // inline script (functions/_middleware.js). Also means the page's cached HTML
 // (functions/_lib/edgeCache.js) carries nothing that varies per request.
-if (['theplot.tv','www.theplot.tv','app.theplot.tv'].indexOf(location.hostname)>-1) {
+function plotStartPostHog() {
 !function(t,e){var o,n,p,r;e.__SV||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}(p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js",(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r);var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],u.toString=function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e},u.people.toString=function(){return u.toString(1)+".people (stub)"},o="init capture register register_once register_for_session unregister unregister_for_session getFeatureFlag getFeatureFlagPayload isFeatureEnabled reloadFeatureFlags updateEarlyAccessFeatureEnrollment getEarlyAccessFeatures on onFeatureFlags onSessionId getSurveys getActiveMatchingSurveys renderSurvey canRenderSurvey getNextSurveyStep identify setPersonProperties group resetGroups setPersonPropertiesForFlags resetPersonPropertiesForFlags setGroupPropertiesForFlags resetGroupPropertiesForFlags reset get_distinct_id getGroups get_session_id get_session_replay_url alias set_config startSessionRecording stopSessionRecording sessionRecordingStarted captureException loadToolbar get_property getSessionProperty createPersonProfile opt_in_capturing opt_out_capturing has_opted_in_capturing has_opted_out_capturing clear_opt_in_out_capturing debug getPageViewId".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
 /* Report unhandled errors and promise rejections to PostHog Error Tracking.
    Only the app had this; these server-rendered pages ship real JavaScript to
@@ -27,5 +27,22 @@ document.addEventListener('click',function(ev){var a=ev.target&&ev.target.closes
    visitor who arrived here from social or search keeps their true source
    across the hop. Mirrors forwardAttribution in apps/website/js/config.js.
    Existing params win, so each page's own ?src= identity survives. */
-document.addEventListener('DOMContentLoaded',function(){var K=['utm_source','utm_medium','utm_campaign','utm_term','utm_content','gclid','fbclid','msclkid','ref','src'],H=new URLSearchParams(location.search),C=new URLSearchParams();K.forEach(function(k){if(H.get(k))C.set(k,H.get(k));});try{var R=document.referrer&&new URL(document.referrer).hostname;if(R&&R!==location.hostname)C.set('referrer',R);}catch(e){}if(C.toString()){document.querySelectorAll('a[href*="app.theplot.tv/"],a[href^="/signup"],a[href^="/login"]').forEach(function(a){try{var u=new URL(a.href,location.origin);C.forEach(function(v,k){if(!u.searchParams.has(k))u.searchParams.set(k,v);});a.href=u.toString();}catch(e){}});}});
+(function(f){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',f);else f();})(function(){var K=['utm_source','utm_medium','utm_campaign','utm_term','utm_content','gclid','fbclid','msclkid','ref','src'],H=new URLSearchParams(location.search),C=new URLSearchParams();K.forEach(function(k){if(H.get(k))C.set(k,H.get(k));});try{var R=document.referrer&&new URL(document.referrer).hostname;if(R&&R!==location.hostname)C.set('referrer',R);}catch(e){}if(C.toString()){document.querySelectorAll('a[href*="app.theplot.tv/"],a[href^="/signup"],a[href^="/login"]').forEach(function(a){try{var u=new URL(a.href,location.origin);C.forEach(function(v,k){if(!u.searchParams.has(k))u.searchParams.set(k,v);});a.href=u.toString();}catch(e){}});}});
 }
+
+/* Nothing above runs until the analytics gate says so. The gate keeps
+   analytics off on localhost and previews, for a visitor who said no, and for
+   a visitor in the EU, the EEA, the UK or Switzerland until they press Allow;
+   it also shows them the question. Rules: apps/website/js/analytics-gate.js.
+   This file fetches the gate itself, so a cached page that predates it is
+   covered too. If the gate cannot be loaded, analytics stays off. */
+(function (start) {
+  if (window.plotAnalytics) { start(); return; }
+  var gate = document.createElement('script');
+  gate.src = '/boot/analytics-gate.js';
+  gate.onload = start;
+  document.head.appendChild(gate);
+})(function () {
+  if (!window.plotAnalytics) return;
+  window.plotAnalytics(plotStartPostHog);
+});

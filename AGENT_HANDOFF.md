@@ -1,50 +1,51 @@
-# analytics-optout
+# analytics-consent
 
-The privacy page now says what Plot's analytics really collects, and people can turn analytics off from the page itself. Before this the page said the data was anonymous (it is not, once you have an account), did not mention session recordings, and the only way to opt out was a hidden web address. Savannah needs to review and merge the pull request. Nothing is live until she does.
+Visitors whose device is set to a time zone in the EU, the EEA, the UK or Switzerland now get no analytics on the website or the web app until they press "Accept" on a small cookie card. Everyone else is unchanged. The answer is remembered for a year across theplot.tv and app.theplot.tv, and can be changed from the privacy page. Savannah needs to review the pull request, look at the card on the preview, and pick card or bar. Nothing is live until she merges.
 
 Status: active
-Branch: agent/2026-12-13-analytics-optout
-Worktree: ~/Developer/PLOT-worktrees/2026-12-13-analytics-optout
+Branch: agent/2026-12-13-analytics-consent (stacked on agent/2026-12-13-analytics-optout, PR #1922)
+Worktree: bb thread worktree (thr_bthc2yh83a-1), not under ~/Developer/PLOT-worktrees
 Owner: Claude Code (bb thread), for Savannah
 Updated: 2026-12-13
 
 ## Goal
 
-Steps 1 and 2 of the analytics plan Savannah approved on 2026-12-13 ("go"):
+Approved by Savannah on 2026-12-13 ("build it wherever makes most sense"): no PostHog, Google Analytics, Tag Manager, session recording or heatmaps for consent-region visitors before "Allow". Two pull requests: website and web app (this branch), then the iPhone app.
 
-1. Make the privacy page accurate.
-2. Give people a visible way to say no to analytics.
+## Done (this branch)
 
-## Done
-
-- `apps/website/privacy.html`: usage data is no longer called "aggregate and anonymised"; a Session recordings item is added; section 7 mentions recordings and gains a "Turning analytics off" paragraph with a link to `/privacy?dnt=1#analytics`.
-- `apps/website/js/analytics-choice.js` (new): once the `plot_dnt` cookie is set, shows "Analytics is off in this browser." and a "Turn analytics back on" button that deletes the cookie.
-- `apps/website/_partials/footer.html`: "Analytics preferences" link to `/privacy#analytics`. `pnpm run footer` regenerated the eight pages and three generated footer files.
-- `apps/web/src/pages/PrivacyPage.jsx`: the in-app privacy page gets the same facts and points to the website for the switch.
-- `docs/analytics/README.md`: records where the opt-out is reachable and why it sends no event.
+- `packages/core/analyticsConsent.js`: the time zone rule and the decision. `packages/core/copy/analyticsConsent.js`: the wording.
+- `apps/website/js/analytics-gate.js` (new): the one gate for every non-app surface. Cookie `plot_dnt` is now `1` = off, `0` = explicit yes. Replaces the inline bootstrap in the eight static pages.
+- `apps/website/js/analytics-consent.js` and `.css` (new): the card, the toast, and a phone-only spacer so the card never covers the foot of a page. `?consent=card` shows it anywhere. The slim bar was removed on 2026-12-13 (Savannah: the card is final).
+- `apps/website/js/analytics-choice.js` and `privacy.html`: the "Analytics preferences" box with both states. One sentence added to section 7 about the time zone rule.
+- `config.js`, `whats-on-head.js`, `title-page.js`, `apps/web/public/boot/public-page.js`: start analytics through the gate. This also closes the gap where What's On, title pages and the list page ignored the opt-out.
+- `apps/web/public/boot/analytics-*`: byte-identical copies for the list page on app.theplot.tv.
+- Web app: `apps/web/src/lib/analyticsChoice.js`, `components/AnalyticsConsent.jsx`, `main.jsx`, `lib/analytics.js`.
+- The `<noscript>` Google Tag Manager frame is removed from the eight pages and the two templates.
+- `supabase/functions/marketing-feed` and `title-page`: script version stamps bumped, noscript frame removed. These two functions redeploy on merge.
+- Docs: "Consent and the opt-out" in `docs/analytics/README.md`; AGENTS.md analytics bullet.
 
 ## Checks
 
 - `pnpm run check`: pass.
-- `pnpm run copy:check`, `footer:check`, `csp:check`: pass.
-- `pnpm run test:unit`: pass (run outside the sandbox; inside it one Postgres test cannot start).
-- `pnpm run edge:check`: pass, 43 functions (run outside the sandbox; inside it the script cannot write `/tmp/edge-lint.out`).
-- Headless browser against `pnpm run dev:website`: both states of the choice render, no console errors, footer link present on desktop and at 390px.
-- Not checked: the real cookie round trip. The cookie is scoped to `.theplot.tv`, so it cannot be set on localhost. The off state was simulated by forcing `window.PLOT_DNT`. Check on the Cloudflare preview is not possible either (`*.pages.dev`); verify on production after merge.
+- `pnpm run test:unit`: pass (the Postgres-backed title index test needs to run outside the sandbox; it passes there).
+- `pnpm run edge:check`: pass, 43 functions.
+- `csp:check`, `footer:check`, `copy:check`, `colors:check`, `changelog:check`, `core:check`, `tokens:check`: pass.
+- Chromium (Playwright), the repo's files served as https://theplot.tv and https://app.theplot.tv with the real CSP, every outside request recorded then aborted. 26 website scenarios and 5 web app scenarios. Berlin, London, Paris, Zurich, Madrid, Dublin and UTC: no analytics request and no cookie before Allow. After Allow: only `plot_dnt=0`, then gtag, GTM and PostHog load. After No thanks, and for a returning visitor with `plot_dnt=1`: nothing. New York: unchanged.
+- Not checked: production itself, and the Cloudflare preview (not built until the PR is open).
 
 ## Next
 
-- Open the pull request, then wait for Savannah's review.
-- Before merge: `pnpm run worktrees -- done` and commit the deletion of this file.
+- iPhone app: PR #1934 is a draft on hold (2026-12-13) until Savannah decides whether the app needs a prompt at all. If it resumes, its branch must pick up the renamed copy keys (`accept`, `accepted`, `privacyLink`) and its wording needs revisiting.
+- Before merge: commit the deletion of this file.
 
-## Deferred, with reasons
+## Needs Savannah
 
-- **Settings switch (web and iPhone).** PR #1919 is editing `SettingsView.jsx`, `apps/mobile/app/(app)/settings.tsx`, `analyticsEvents.js` and `config.js`. Do it as a second pull request after #1919 merges. The iPhone app has no opt-out until then, and the privacy page says so.
-- **Consent for EU and UK visitors.** Savannah uses Google Analytics, so removing it is out. The remaining option is a consent banner. Not decided, not started.
-- **"By using the Service, you consent to this use."** Left as is. Needs a lawyer.
-- **Other approved wording, Figma only so far:** `support@theplot.tv` in place of "contact us via the app", and "Stripe processes payments on Plot's behalf" in place of "merchant of record", on Privacy and Terms. Savannah approved the wording for the mockups; she has not yet been asked to approve it for the live pages in this pull request, so it is not included.
+- Card or bar: decided 2026-12-13, the card is final and the bar is removed. Wording approved, including "Privacy Policy".
+- The one new sentence on the privacy page (website and in-app).
+- Merge order: #1922 first, then this.
 
 ## Approvals
 
-- Given: steps 1 and 2 as one pull request for review (2026-12-13).
+- Given: build (2026-12-13), region by time zone, card shape for now. Wording replaced the same day with standard cookie-banner wording ("We use cookies", Accept / Decline, "Privacy policy").
 - Still needed: merge. Do not merge without an explicit yes.

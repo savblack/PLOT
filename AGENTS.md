@@ -169,9 +169,13 @@ hand-port a core module into `apps/mobile/lib`, and read the rule in
   (`VITE_TMDB_PROXY_URL`), *not* the edge function directly.
 - **PostHog** uses a cross-subdomain cookie so theplot.tv ↔ app.theplot.tv is one funnel;
   keep `apps/web/src/lib/analytics.js` and `website/js/config.js` in agreement.
-  Analytics only runs on the three production hosts — the allowlist in
-  `apps/web/src/utils/analyticsHost.js` is duplicated in four surfaces that
-  can't import it, so change all five together. Activation and the engagement
+  Analytics only runs on the three production hosts — the allowlist is in
+  `apps/web/src/utils/analyticsHost.js` (the app) and
+  `apps/website/js/analytics-gate.js` (every other browser surface), so change
+  both together. Visitors in the EU, EEA, UK and Switzerland get no analytics
+  until they press Accept; never start an analytics vendor outside the gate
+  (`plotAnalytics(fn)` on the website, `analyticsChoiceState()` in the app). See
+  "Consent and the opt-out" in `docs/analytics/README.md`. Activation and the engagement
   tiers are PostHog cohorts, not events. See `docs/analytics/README.md` before
   adding an event or reading a number off a dashboard.
 
