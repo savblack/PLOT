@@ -3,29 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <!-- Opt out of all analytics on this device: visit with ?dnt=1 once. -->
-  <script>
-    (function () {
-      if (new URLSearchParams(location.search).get('dnt') === '1') {
-        document.cookie = 'plot_dnt=1; domain=.theplot.tv; path=/; max-age=31536000';
-      }
-      window.PLOT_DNT = /(?:^|; )plot_dnt=1/.test(document.cookie);
-      // Two separate reasons not to send analytics, kept apart on purpose.
-      // PLOT_DNT is the visitor's own choice. PLOT_ANALYTICS_OFF adds the
-      // production-host allowlist: one GA property and one PostHog project
-      // serve every environment, so without this a `wrangler pages dev` on
-      // localhost or a *.pages.dev preview reports straight into the numbers
-      // you read. The ?dnt=1 cookie cannot cover that case — it is scoped to
-      // domain=.theplot.tv, which the browser rejects on those very hosts.
-      // Mirrors apps/web/src/utils/analyticsHost.js; keep the host lists in
-      // agreement.
-      window.PLOT_ANALYTICS_OFF = window.PLOT_DNT ||
-        ['theplot.tv','www.theplot.tv','app.theplot.tv'].indexOf(location.hostname) === -1;
-    })();
-  </script>
+  <!-- Decides whether analytics may run on this page, and asks first where
+       the law requires it. Blocking on purpose: the two blocks below wait on it.
+       See js/analytics-gate.js. -->
+  <script src="/js/analytics-gate.js"></script>
   <!-- Google tag (gtag.js) -->
   <script>
-    if (!window.PLOT_ANALYTICS_OFF) {
+    if (window.plotAnalytics) window.plotAnalytics(function () {
       window.dataLayer = window.dataLayer || [];
       window.gtag = function () { dataLayer.push(arguments); };
       var gtagScript = document.createElement('script');
@@ -40,17 +24,17 @@
       document.head.appendChild(gtagScript);
       gtag('js', new Date());
       gtag('config', 'G-PYLHY9JMK1');
-    }
+    });
   </script>
   <!-- Google Tag Manager -->
   <script>
-    if (!window.PLOT_ANALYTICS_OFF) {
+    if (window.plotAnalytics) window.plotAnalytics(function () {
       (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
       new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
       j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.crossOrigin='anonymous';j.src=
       'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
       })(window,document,'script','dataLayer','GTM-PC72PHBN');
-    }
+    });
   </script>
   <!-- End Google Tag Manager -->
   <title>Plot · Movie &amp; TV Tracker</title>
@@ -1056,10 +1040,6 @@
   </style>
 </head>
 <body>
-<!-- Google Tag Manager (noscript) -->
-<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-PC72PHBN"
-height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
-<!-- End Google Tag Manager (noscript) -->
 
   <!-- ── Navbar ──────────────────────────────────────────────── -->
   <nav id="navbar">

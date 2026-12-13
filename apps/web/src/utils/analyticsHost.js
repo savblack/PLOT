@@ -13,12 +13,14 @@
  * reporting. A denylist has to be updated every time infrastructure grows a new
  * hostname; an allowlist fails closed instead.
  *
- * The same three-host rule is duplicated, deliberately, in four other places
- * that cannot import this module: apps/website/js/config.js (a plain script
- * tag), and the PostHog snippets injected by supabase/functions/title-page,
- * supabase/functions/marketing-feed, and functions/list/[id].js (Deno / Pages
- * Functions rendering HTML). Keep all five in agreement — AGENTS.md already
- * asks for the same discipline between analytics.js and config.js.
+ * The same three-host rule lives once more in
+ * apps/website/js/analytics-gate.js, a plain script that cannot import this
+ * module. Every other browser surface (the marketing pages, What's On, the
+ * title pages and the public list page) goes through that gate. Keep the two
+ * lists in agreement.
+ *
+ * This is only the host question. Whether this visitor has said yes or no is
+ * @plot/core/analyticsConsent.js, read through lib/analyticsChoice.js.
  */
 const ANALYTICS_HOSTS = ['theplot.tv', 'www.theplot.tv', 'app.theplot.tv'];
 
