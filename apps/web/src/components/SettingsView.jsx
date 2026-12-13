@@ -45,6 +45,7 @@ import { beginPremiumFirstWeek } from '../utils/premiumFirstWeekState.js';
 import { SETTINGS_SECTIONS, settingsSelectionSummary } from '@plot/core/settings.js';
 import SettingsPage, { SettingsPreferenceRow, SettingsSwitch, SettingsTextAction } from './SettingsPage.jsx';
 import SettingsBilling from './SettingsBilling.jsx';
+import FreePlanSetting from './FreePlanSetting.jsx';
 import GoPremiumLink from './GoPremiumLink.jsx';
 import SettingsThemeRows from './SettingsThemeRows.jsx';
 import SidebarOrderSheet from './SidebarOrderSheet.jsx';
@@ -1980,6 +1981,7 @@ export default function SettingsView() {
 
       </div>
         </>}
+        {activeSection === 'billing' && <FreePlanSetting profile={profile} />}
         {activeSection === 'billing' && <SettingsBilling
           isPremium={premium.isPremium} canManage={premium.canManage} billing={premium.billing} busy={premium.busy} error={premium.error} onManage={premium.openPortal} checkoutAvailable={premium.checkoutAvailable}
           notice={billingReturn === 'tip' ? SETTINGS_VIEW.premium.thanksForTip : billingReturn === 'premium' ? (premium.isPremium ? SETTINGS_VIEW.premium.activeThankYou : SETTINGS_VIEW.billing.confirming) : null}

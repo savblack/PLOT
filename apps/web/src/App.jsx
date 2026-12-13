@@ -33,6 +33,7 @@ import { useFavorites }    from './hooks/useFavorites.js';
 import { useCustomLists }  from './hooks/useCustomLists.js';
 import UndoToast from './components/UndoToast.jsx';
 import NoticeToast from './components/NoticeToast.jsx';
+import FreePlanChoice from './components/FreePlanChoice.jsx';
 import EpisodeAlertsPrompt from './components/EpisodeAlertsPrompt.jsx';
 import StreakToast from './components/StreakToast.jsx';
 import { FollowToastHost } from './components/PeopleFollow.jsx';
@@ -537,6 +538,7 @@ export default function App() {
 
       <UndoToast />
       <NoticeToast />
+      <FreePlanChoice userId={user?.id} isPremium={profile ? isPremiumProfile(profile) : null} currentView={currentView} onboarded={profile?.onboarding_complete === true} />
       <EpisodeAlertsPrompt userId={user?.id} />
       <StreakToast />
       {PERSON_ALERTS_ENABLED && <FollowToastHost />}

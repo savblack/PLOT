@@ -12,12 +12,16 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Redirect, useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMediaItem } from '@plot/core/useMediaItem.js';
+import { useFreePlan } from '@plot/core/useFreePlan.js';
+import { canTrack, typeGroupFor } from '@plot/core/freeType.js';
+import { isPremiumProfile } from '@plot/core/premium.js';
 import { itemFacts, parseProgress, ratingFromTen, ratingToTen } from '@plot/core/mediaItemPage.js';
 import { MEDIA_STATUSES, statusLabel } from '@plot/core/mediaCatalog.js';
 import { MEDIA_CATALOG_ENABLED } from '@plot/core/features.js';
 import { LIBRARY_TAB_PARAM } from '@plot/core/navigation.js';
 import { nextRating } from '@plot/core/ratings.js';
 import { MEDIA_ITEM } from '@plot/core/copy/mediaItemPage.js';
+import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
 import { useAppData } from '../contexts/AppDataContext';
 import { useMediaPanel } from '../contexts/MediaPanelContext';
 import { useTheme } from '../contexts/ThemeContext';
@@ -74,8 +78,9 @@ export default function MediaItemView({ itemId }: { itemId: string }) {
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { userId } = useAppData();
+  const { userId, profile } = useAppData();
   const { open } = useMediaPanel();
+  const { access } = useFreePlan({ userId, isPremium: profile ? isPremiumProfile(profile) : null });
   const signedIn = Boolean(userId);
   const page = useMediaItem(itemId, { signedIn });
 
@@ -94,6 +99,10 @@ export default function MediaItemView({ itemId }: { itemId: string }) {
     const { kindLabel, year, credits, facts } = itemFacts(item);
     const ten = ratingToTen(row?.rating);
     const tracked = row && row.id && row.status !== 'planned';
+    // Their free plan keeps something else: show what they saved and why it
+    // cannot change. Removing it is still allowed.
+    const readOnly = !canTrack(access, item.kind);
+    const group = typeGroupFor(item.kind) as 'screen' | 'books' | 'games' | null;
     body = (
       <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingBottom: insets.bottom + TAB_BAR_CLEARANCE }} keyboardShouldPersistTaps="handled">
         <View style={styles.head}>
@@ -110,8 +119,14 @@ export default function MediaItemView({ itemId }: { itemId: string }) {
 
         {signedIn ? (
           <View style={styles.track}>
-            <Text style={styles.label}>{MEDIA_ITEM.statusHeading}</Text>
-            <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel={MEDIA_ITEM.statusHeading}>
+            {readOnly && (
+              <>
+                {!!row && <Text style={styles.meta}>{statusLabel(item.kind, row.status)}</Text>}
+                <Text style={styles.meta}>{group ? FREE_PLAN.readOnly[group] : FREE_PLAN.readOnly.any}</Text>
+              </>
+            )}
+            {!readOnly && <Text style={styles.label}>{MEDIA_ITEM.statusHeading}</Text>}
+            {!readOnly && <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel={MEDIA_ITEM.statusHeading}>
               {MEDIA_STATUSES.map((status: string) => (
                 <Chip
                   key={status}
@@ -123,8 +138,8 @@ export default function MediaItemView({ itemId }: { itemId: string }) {
                   onPress={() => { if (row?.status !== status) page.setStatus(status); }}
                 />
               ))}
-            </View>
-            {tracked && (
+            </View>}
+            {!readOnly && tracked && (
               <>
                 <Progress
                   key={`${row.id}:${row.progress_value}`}

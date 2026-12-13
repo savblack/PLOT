@@ -101,6 +101,10 @@ import ImportHistoryModal from '../../components/ImportHistoryModal';
 import ThemeChip from '../../components/ThemeChip';
 import UpgradeSheet from '../../components/UpgradeSheet';
 import { usePremiumCheckout } from '../../lib/usePremiumCheckout';
+import { useFreePlan } from '@plot/core/useFreePlan.js';
+import { planDate } from '@plot/core/freeType.js';
+import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
+import { FreePlanChangeSheet } from '../../components/FreePlanChoice';
 import { useBillingStatus } from '@plot/core/useBillingStatus.js';
 import { EmptyNote } from '../../components/EmptyState';
 
@@ -394,6 +398,29 @@ function PushAlertsSettings({ userId }: { userId: string | null }) {
       </SettingsGroup>
       {dialog}
     </>
+  );
+}
+
+// For a free account that has picked what it keeps: what that is, and Change.
+// A change is allowed once every 30 days; before that the row says from when.
+// Nothing for anyone else. Web's counterpart is FreePlanSetting.jsx.
+function FreePlanSettings({ userId, isPremium }: { userId: string | null; isPremium: boolean | null }) {
+  const { access, plan, choose } = useFreePlan({ userId, isPremium, source: 'settings' });
+  const [open, setOpen] = useState(false);
+  const kept = access.freeType as 'screen' | 'books' | 'games' | null;
+  if (!kept || !plan) return null;
+  const from = planDate(plan.canChangeAt);
+  return (
+    <SettingsGroup title={FREE_PLAN.settings.label}>
+      <SettingsRow
+        icon={null}
+        label={FREE_PLAN.settings.keeps(FREE_PLAN.names[kept])}
+        description={!plan.canChange && from ? FREE_PLAN.settings.changeFrom(from) : undefined}
+        onPress={plan.canChange ? () => setOpen(true) : undefined}
+        trailing={plan.canChange ? <RowAction label={FREE_PLAN.settings.change} /> : undefined}
+      />
+      {open && <FreePlanChangeSheet current={kept} onChange={(type) => choose(type, { change: true })} onClose={() => setOpen(false)} />}
+    </SettingsGroup>
   );
 }
 
@@ -1536,6 +1563,7 @@ export default function SettingsScreen() {
             />
           </SettingsGroup>
         )}
+        <FreePlanSettings userId={userId} isPremium={profile ? profile.is_premium === true : null} />
         <ManageSubscription userId={userId} />
         {!profile?.is_premium && <PremiumPreview expanded={premiumExpanded} setExpanded={setPremiumExpanded} />}
         {SUPPORT_LINK_ENABLED && <SettingsGroup title={SETTINGS_VIEW.billing.supportTitle}>

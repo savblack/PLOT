@@ -1,0 +1,81 @@
+/* FreePlanChoice.jsx: the question at the end of the 14 days. A plain card
+   over a scrim; structure from spacing and one hairline, no decoration. */
+.free-plan-choice-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(0, 0, 0, 0.5);
+}
+.free-plan-choice {
+  width: 100%;
+  max-width: 400px;
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 1.5rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-overlay);
+}
+.free-plan-choice:focus { outline: none; }
+.free-plan-choice-title {
+  margin: 0 0 0.5rem;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--text-primary);
+}
+.free-plan-choice-body {
+  margin: 0 0 1rem;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+.free-plan-choice-premium { white-space: nowrap; text-decoration: none; }
+.free-plan-choice-heading {
+  margin: 1.25rem 0 0.625rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.free-plan-choice-heading--first { margin-top: 0; padding-top: 0; border-top: 0; }
+.free-plan-choice-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.free-plan-choice-note,
+.free-plan-choice-error {
+  margin: 0.75rem 0 0;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+.free-plan-choice-error { color: var(--danger); }
+.free-plan-choice-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+.free-plan-choice-settings {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  text-decoration: underline;
+  white-space: nowrap;
+}
+.free-plan-choice-settings:hover { color: var(--text-primary); }
+.free-plan-choice-actions .btn { white-space: nowrap; max-width: max-content; }
