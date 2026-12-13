@@ -112,6 +112,24 @@ export function libraryCard(row) {
 }
 
 /**
+ * What a search row needs for a book, audiobook or game, the same on web and
+ * iPhone: the line under the title ("1965 · Frank Herbert") and the label at
+ * the end of the row ("Book"), where a movie's says "Movie".
+ * @param {import('./mediaLibrary.js').CatalogResult} item
+ * @returns {{ id: string|null, kind: string, title: string, coverUrl: string|null, meta: string, kindLabel: string }}
+ */
+export function catalogResultCard(item) {
+  return {
+    id: item?.id ?? null,
+    kind: item?.kind,
+    title: typeof item?.title === 'string' ? item.title : '',
+    coverUrl: typeof item?.coverUrl === 'string' && item.coverUrl ? item.coverUrl : null,
+    meta: [item?.year, item?.creators?.[0]?.name].filter(Boolean).join(' · '),
+    kindLabel: CATALOG_SEARCH.kind[item?.kind] ?? '',
+  };
+}
+
+/**
  * The day an item comes out, when the catalog knows the day. Open Library
  * gives only a first-published year, which the catalog stores as 1 January
  * of that year; that is not a release day and is never treated as one.

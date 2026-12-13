@@ -522,10 +522,11 @@ export const UNIFIED_SEARCH_LIMITS = { collections: 2, titles: 8, people: 4, fri
 
 /**
  * @typedef {object} UnifiedSearchItem
- * @property {'collection'|'title'|'person'|'friend'|'library'} kind
+ * @property {'collection'|'title'|'person'|'friend'|'library'|'catalog'} kind
  * @property {string} key Stable React key, unique across kinds.
  * @property {Record<string, any>} data The raw record: a TMDB collection hit,
- *   a TMDB title (with media_type), a TMDB person, or a search_users row.
+ *   a TMDB title (with media_type), a TMDB person, a search_users row, or
+ *   (kind 'catalog') a book, audiobook or game from catalog-search.
  */
 
 /**
@@ -588,6 +589,56 @@ export function mergeSearchResults(buckets = {}, { scope = 'all', limits = {}, t
     ...people.filter(p => p.key !== leadKey).slice(0, caps.people),
     ...friends.filter(f => f.key !== leadKey).slice(0, caps.friends),
   ];
+}
+
+/**
+ * Put books, audiobooks and games into the one list, by how well each title
+ * answers what was typed (Savannah, 13 Dec 2026: one list ordered by relevance,
+ * not a second section under it).
+ *
+ * Only the text is compared, with titleMatchScore: a book has no popularity
+ * number that means anything next to a movie's. Movies and TV keep the order
+ * their source gave them, books and games keep theirs, and the two are woven:
+ * a book goes above the first movie or show that answers the query less well.
+ * On a tie the two take turns (best movie, best book, second movie, second
+ * book), so a book that matches as well as a run of movies is not buried
+ * under them. Franchises, people and accounts stay where they were: with no
+ * movie or show in the list, books go after the franchises and before people.
+ *
+ * @param {UnifiedSearchItem[]} items mergeSearchResults' list (with the viewer's own titles first, if any).
+ * @param {any[]} catalog Results from catalog-search; one with no id is skipped (it can be neither opened nor saved).
+ * @param {string} term
+ * @returns {UnifiedSearchItem[]}
+ */
+export function weaveCatalogResults(items = [], catalog = [], term = '') {
+  const found = (Array.isArray(catalog) ? catalog : []).filter(c => c?.id && typeof c.title === 'string' && c.title);
+  if (!found.length) return items;
+  const query = normalizeTitle(term);
+  const score = (text) => titleMatchScore(normalizeTitle(text), query);
+  const isTitle = (item) => item.kind === 'title' || item.kind === 'library';
+
+  // A merge, not a sort: each side keeps its own order. At every step the
+  // next book goes first only if it answers better than the next movie, or
+  // equally well and it has had fewer turns.
+  const titles = items.filter(isTitle).map(item => ({ item, score: score(item.data.title || item.data.name) }));
+  const books = found.map(c => ({ item: { kind: 'catalog', key: `catalog-${c.id}`, data: c }, score: score(c.title) }));
+  const woven = [];
+  let t = 0;
+  let b = 0;
+  while (t < titles.length || b < books.length) {
+    const bookNext = t >= titles.length
+      || (b < books.length && (books[b].score > titles[t].score || (books[b].score === titles[t].score && b < t)));
+    woven.push(bookNext ? books[b++].item : titles[t++].item);
+  }
+
+  // The woven run takes the place the movies and shows held.
+  const first = items.findIndex(isTitle);
+  if (first === -1) {
+    const people = items.findIndex(item => item.kind === 'person' || item.kind === 'friend');
+    const at = people === -1 ? items.length : people;
+    return [...items.slice(0, at), ...woven, ...items.slice(at)];
+  }
+  return [...items.slice(0, first), ...woven, ...items.slice(first).filter(item => !isTitle(item))];
 }
 
 /**
