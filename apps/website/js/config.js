@@ -174,6 +174,9 @@ posthog.init('phc_uS3JEJC7s6T2WdsQToCZA3eRjLNakgc3EF3YPbza9Q6U', {
   document.addEventListener('submit', function (ev) {
     var form = ev.target;
     if (!form || !form.getAttribute || !/app\.theplot\.tv\/signup/.test(form.getAttribute('action') || '')) return;
+    // Try before sign-up (js/try-list.js): the button searches this page and
+    // nobody leaves for signup, so there is no signup click to count.
+    if (document.body.classList.contains('try-enabled')) return;
     var q = form.querySelector('input[name="q"]');
     if (!window.posthog) return; // analytics is off for this visitor
     posthog.capture('signup_cta_clicked', {

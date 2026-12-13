@@ -101,7 +101,11 @@ import ImportHistoryModal from '../../components/ImportHistoryModal';
 import ThemeChip from '../../components/ThemeChip';
 import UpgradeSheet from '../../components/UpgradeSheet';
 import { usePremiumCheckout } from '../../lib/usePremiumCheckout';
-import { useBillingStatus } from '@plot/core/useBillingStatus.js';
+import { useFreePlan } from '@plot/core/useFreePlan.js';
+import { planDate } from '@plot/core/freeType.js';
+import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
+import { FreePlanChangeSheet } from '../../components/FreePlanChoice';
+import { useBillingStatus, useCardTrialOffered } from '@plot/core/useBillingStatus.js';
 import { EmptyNote } from '../../components/EmptyState';
 
 const KOFI_URL = 'https://ko-fi.com/J7P123TYGK';
@@ -397,6 +401,29 @@ function PushAlertsSettings({ userId }: { userId: string | null }) {
   );
 }
 
+// For a free account that has picked what it keeps: what that is, and Change.
+// A change is allowed once every 30 days; before that the row says from when.
+// Nothing for anyone else. Web's counterpart is FreePlanSetting.jsx.
+function FreePlanSettings({ userId, isPremium }: { userId: string | null; isPremium: boolean | null }) {
+  const { access, plan, choose } = useFreePlan({ userId, isPremium, source: 'settings' });
+  const [open, setOpen] = useState(false);
+  const kept = access.freeType as 'screen' | 'books' | 'games' | null;
+  if (!kept || !plan) return null;
+  const from = planDate(plan.canChangeAt);
+  return (
+    <SettingsGroup title={FREE_PLAN.settings.label}>
+      <SettingsRow
+        icon={null}
+        label={FREE_PLAN.settings.keeps(FREE_PLAN.names[kept])}
+        description={!plan.canChange && from ? FREE_PLAN.settings.changeFrom(from) : undefined}
+        onPress={plan.canChange ? () => setOpen(true) : undefined}
+        trailing={plan.canChange ? <RowAction label={FREE_PLAN.settings.change} /> : undefined}
+      />
+      {open && <FreePlanChangeSheet current={kept} onChange={(type) => choose(type, { change: true })} onClose={() => setOpen(false)} />}
+    </SettingsGroup>
+  );
+}
+
 // The Premium summary in Settings. Upgrade opens Stripe Checkout in the browser once checkout is open.
 /** Cancel, payment method and invoices live in Stripe's portal, in the phone's browser. */
 function ManageSubscription({ userId }: { userId: string | null }) {
@@ -423,6 +450,8 @@ function ManageSubscription({ userId }: { userId: string | null }) {
 function PremiumPreview({ expanded, setExpanded }: { expanded: boolean; setExpanded: (open: boolean) => void }) {
   const { colors } = useTheme();
   const checkout = usePremiumCheckout(expanded);
+  // No trial sentence once the 14 days of everything are on.
+  const cardTrial = useCardTrialOffered(useAppData().userId);
   return (
     <SettingsGroup title={SETTINGS_VIEW.premium.groupTitle}>
       <SettingsRow icon={null} label={PLANS_PAGE.previewAction}
@@ -436,7 +465,7 @@ function PremiumPreview({ expanded, setExpanded }: { expanded: boolean; setExpan
         <Text style={{ color: colors.textSecondary }}>{PLANS_PAGE.customLists(FREE_CUSTOM_LIST_CAP)}</Text>
         <Text style={{ color: colors.textPrimary, fontFamily: fontFamily.sansMedium }}>{PLANS_PAGE.premium.name}</Text>
         <Text style={{ color: colors.textPrimary }}>{PLANS_PAGE.premium.priceTerms}</Text>
-        <Text style={{ color: colors.textSecondary }}>{PLANS_PAGE.premium.trialNote}</Text>
+        {cardTrial && <Text style={{ color: colors.textSecondary }}>{PLANS_PAGE.premium.trialNote}</Text>}
         {PLANS_PAGE.premiumFeatures.filter(f => f.id !== 'watchTogether' && (SHOW_SHARED_LISTS || f.id !== 'collaborativeLists')).map(feature => <View key={feature.id} style={{ gap: spacing.xs }}>
           <Text style={{ color: colors.textPrimary }}>{feature.label}</Text>
           <Text style={{ color: colors.textSecondary }}>{feature.description}</Text>
@@ -1536,6 +1565,7 @@ export default function SettingsScreen() {
             />
           </SettingsGroup>
         )}
+        <FreePlanSettings userId={userId} isPremium={profile ? profile.is_premium === true : null} />
         <ManageSubscription userId={userId} />
         {!profile?.is_premium && <PremiumPreview expanded={premiumExpanded} setExpanded={setPremiumExpanded} />}
         {SUPPORT_LINK_ENABLED && <SettingsGroup title={SETTINGS_VIEW.billing.supportTitle}>

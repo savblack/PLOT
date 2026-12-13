@@ -27,7 +27,8 @@ import { MEDIA } from '../copy/media.js';
 import { MEDIA_PANEL } from '../copy/mediaPanel.js';
 import { COMMON } from '../copy/common.js';
 import { CUSTOM_LISTS } from '@plot/core/copy/customLists.js';
-import CatalogResults from './CatalogResults.jsx';
+import { catalogResultCard } from '@plot/core/mediaShelves.js';
+import { mediaItemPath } from '@plot/core/navigation.js';
 import Spinner from './Spinner.jsx';
 import Icon from './Icon.jsx';
 import EmptyState from './EmptyState.jsx';
@@ -96,6 +97,13 @@ function Row({ item, active, index, onHover, onSelect, watchlist, history, genre
     kindLabel = SEARCH_PALETTE.kind[type] || SEARCH_PALETTE.kind.movie;
     inList = watchlist.isInList(data.id);
     watched = history.isWatched(data.id, type);
+  } else if (kind === 'catalog') {
+    // A book, audiobook or game: the same row, labelled as a movie's is.
+    const card = catalogResultCard(data);
+    thumb = card.coverUrl;
+    title = card.title || MEDIA.unknown;
+    meta = card.meta;
+    kindLabel = card.kindLabel;
   } else if (kind === 'collection') {
     thumb = posterUrl(data.poster_path, 'w92');
     title = data.name;
@@ -144,7 +152,7 @@ function Row({ item, active, index, onHover, onSelect, watchlist, history, genre
 }
 
 export default function SearchPalette({ onClose, initialQuery = '' }) {
-  const { openPanel, watchlist, watching, user, profile, reminders, topLists, favorites, customLists } = useApp();
+  const { openPanel, watchlist, watching, user, profile, reminders, topLists, favorites, customLists, screenReadOnly } = useApp();
   const navigate = useNavigate();
   const history = useHistory(user?.id);
   const { genres } = useGenres();
@@ -281,7 +289,8 @@ export default function SearchPalette({ onClose, initialQuery = '' }) {
     const { kind, data } = item;
     if (kind === 'title') {
       const type = data.media_type || 'movie';
-      if (save) { watchlist.toggle({ ...data, id: data.id, media_type: type }); return; }
+      // Read-only on their free plan: the save shortcut may remove, never add.
+      if (save && !(screenReadOnly && !watchlist.isInList(data.id))) { watchlist.toggle({ ...data, id: data.id, media_type: type }); return; }
       openPanel(data.id, type, 'search');
     } else if (kind === 'library') {
       openPanel(data.tmdb_id, data.media_type || 'movie', 'search');
@@ -291,12 +300,14 @@ export default function SearchPalette({ onClose, initialQuery = '' }) {
       openPanel(data.id, 'person', 'search');
     } else if (kind === 'friend' && PUBLIC_PROFILES_ENABLED) {
       navigate(`/u/${data.username}`);
+    } else if (kind === 'catalog') {
+      navigate(mediaItemPath(data.id));
     }
     // Picking something is what makes a search worth remembering; a query
     // that was abandoned or came back empty is not.
     remember(query);
     onClose();
-  }, [openPanel, watchlist, navigate, onClose, remember, query]);
+  }, [openPanel, watchlist, navigate, onClose, remember, query, screenReadOnly]);
 
   const handleKeyDown = (e) => {
     if (e.key === 'Escape') { e.preventDefault(); onClose(); return; }
@@ -414,8 +425,6 @@ export default function SearchPalette({ onClose, initialQuery = '' }) {
               ))}
             </div>
           )}
-
-          {!local && !showHint && <CatalogResults term={term} signedIn={!!user} />}
 
           {showHint && !local && !items.length && recent.length > 0 && (
             <div className="search-palette-recent">

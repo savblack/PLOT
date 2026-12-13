@@ -77,9 +77,10 @@
  * @property {(payload: { change: string, source: string, kind?: string, status?: string }) => void} [onMediaItemUpdate]
  *   Analytics seam — fired once when a book, audiobook or game is saved to the
  *   library for the first time (not when its status changes later).
- * @property {(payload: { type: string }) => void} [onFreeTypeChosen]
+ * @property {(payload: { type: string, changed: boolean }) => void} [onFreeTypeChosen]
  *   Analytics seam — fired once the one free type a person picked has been
- *   saved (not when the same choice is confirmed again).
+ *   saved (not when the same choice is confirmed again). `changed` is true
+ *   when it replaced an earlier choice.
  * @property {(payload: { reason: string, surface: string }) => void} [onReport]
  *   Analytics seam — fired when a report is submitted. Reason and surface only,
  *   for the same reason: enough to see which surfaces need attention, not who.

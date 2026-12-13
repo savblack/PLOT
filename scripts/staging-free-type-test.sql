@@ -1,5 +1,6 @@
--- Prove "one type is free" (20261206150000): a person's choice of free type
--- is theirs alone, the first choice stands, and the library accepts new and
+-- Prove "one type is free" (20261206150000, and the 14 days in
+-- 20261213100000): a person's choice of free type is theirs alone, it can be changed
+-- only once every 30 days, and the library accepts new and
 -- changed rows only for a type they may track.
 --
 --   pnpm run staging:test -- free-type
@@ -36,6 +37,66 @@ select case when not has_function_privilege('anon', 'public.can_user_track_type(
                   and not has_function_privilege('authenticated', 'public.can_user_track_type(uuid, text)', 'execute')
                   and has_function_privilege('service_role', 'public.can_user_track_type(uuid, text)', 'execute')
             then 'PASS' else 'FAIL' end || '  asking about a named account is service-only';
+
+\echo ''
+\echo '=== the 14 days (20261213100000) ==='
+select case when not has_table_privilege('anon', 'public.free_type_rule', 'select')
+                  and not has_table_privilege('authenticated', 'public.free_type_rule', 'select')
+                  and not has_function_privilege('anon', 'public.my_free_plan()', 'execute')
+                  and has_function_privilege('authenticated', 'public.my_free_plan()', 'execute')
+            then 'PASS' else 'FAIL' end || '  the start is service-only; a signed-in person reads their own plan';
+delete from public.free_type_rule;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"467ce784-39eb-480e-8593-4632667fc9c3","role":"authenticated"}';
+select case when public.my_free_plan() = '{"free_type": null, "premium": false, "trial_ends_at": null, "trial_ended": false, "can_change": false, "can_change_at": null}'::jsonb
+            then 'PASS' else 'FAIL' end || '  with the rule off there is no trial end and no choice';
+select case when (public.get_my_billing_status() ->> 'cardTrial')::boolean
+                  and public.get_my_billing_status() ? 'isPremium' and public.get_my_billing_status() ? 'canManage'
+                  and public.get_my_billing_status() ? 'status' and public.get_my_billing_status() ? 'cancelAtPeriodEnd'
+                  and public.get_my_billing_status() ? 'periodEnd'
+            then 'PASS' else 'FAIL' end || '  with the rule off the card trial is still offered, and billing status keeps its fields (20261213120000)';
+do $$
+begin
+  perform public.choose_free_type('books');
+  raise notice 'FAIL  a choice was accepted while the rule is off';
+exception when raise_exception then
+  if sqlerrm = 'free_type_too_early' then raise notice 'PASS  no choice while the rule is off';
+  else raise notice 'FAIL  refused for another reason: %', sqlerrm; end if;
+end $$;
+reset role;
+-- The rule started yesterday: an older account gets a fresh 14 days from then.
+insert into public.free_type_rule (starts_at) values (now() - interval '1 day');
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"467ce784-39eb-480e-8593-4632667fc9c3","role":"authenticated"}';
+select case when (public.my_free_plan() ->> 'trial_ends_at')::timestamptz
+                   between now() + interval '12 days 23 hours' and now() + interval '13 days 1 hour'
+                  and not (public.my_free_plan() ->> 'trial_ended')::boolean
+            then 'PASS' else 'FAIL' end || '  an account older than the rule gets 14 days from its start';
+select case when not (public.get_my_billing_status() ->> 'cardTrial')::boolean then 'PASS' else 'FAIL' end
+  || '  with the rule on there is no card trial on top of the 14 days';
+do $$
+begin
+  perform public.choose_free_type('books');
+  raise notice 'FAIL  a choice was accepted inside the 14 days';
+exception when raise_exception then
+  if sqlerrm = 'free_type_too_early' then raise notice 'PASS  no choice inside the 14 days';
+  else raise notice 'FAIL  refused for another reason: %', sqlerrm; end if;
+end $$;
+select case when (select count(*) from public.account_free_type) = 0 then 'PASS' else 'FAIL' end
+  || '  a refused choice wrote nothing';
+reset role;
+set local role anon;
+set local request.jwt.claims = '{"role":"anon"}';
+do $$
+begin
+  perform public.my_free_plan();
+  raise notice 'FAIL  an anonymous caller read a plan';
+exception when insufficient_privilege then
+  raise notice 'PASS  an anonymous caller cannot read a plan';
+end $$;
+reset role;
+-- For the rest of this test the 14 days are long over.
+update public.free_type_rule set starts_at = now() - interval '30 days';
 
 \echo ''
 \echo '=== before any choice: nobody is limited ==='
@@ -76,7 +137,7 @@ begin
     perform public.choose_free_type('games');
     raise notice 'FAIL  a second, different choice was accepted';
   exception when raise_exception then
-    if sqlerrm = 'free_type_already_chosen' then raise notice 'PASS  a different choice later is refused';
+    if sqlerrm = 'free_type_already_chosen' then raise notice 'PASS  a different choice straight away is refused';
     else raise notice 'FAIL  unexpected error %', sqlerrm; end if;
   end;
   if (select count(*) = 1 and min(free_type) = 'books' from public.account_free_type) then
@@ -168,6 +229,64 @@ end $$;
 reset role;
 
 \echo ''
+\echo '=== changing the choice, once every 30 days ==='
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"467ce784-39eb-480e-8593-4632667fc9c3","role":"authenticated"}';
+select case when not (public.my_free_plan() ->> 'can_change')::boolean
+                  and (public.my_free_plan() ->> 'can_change_at')::timestamptz
+                      between now() + interval '29 days 23 hours' and now() + interval '30 days 1 hour'
+            then 'PASS' else 'FAIL' end || '  a fresh choice can be changed in 30 days, not before';
+reset role;
+update public.account_free_type set chosen_at = now() - interval '31 days'
+  where user_id = '467ce784-39eb-480e-8593-4632667fc9c3';
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"467ce784-39eb-480e-8593-4632667fc9c3","role":"authenticated"}';
+select case when (public.my_free_plan() ->> 'can_change')::boolean then 'PASS' else 'FAIL' end
+  || '  after 30 days the plan says it can be changed';
+do $$
+declare v boolean; n integer;
+begin
+  select count(*) into n from public.media_library;
+  v := public.choose_free_type('games');
+  if v then raise notice 'PASS  the change to Games is saved, and says it was made now'; else raise notice 'FAIL  change returned %', v; end if;
+  if public.can_track_type('games') and not public.can_track_type('books') and not public.can_track_type('screen')
+  then raise notice 'PASS  Games opens and Books becomes read-only at once';
+  else raise notice 'FAIL  the change did not move what can be tracked'; end if;
+  if (select count(*) from public.media_library) = n
+  then raise notice 'PASS  nothing saved was removed by the change';
+  else raise notice 'FAIL  rows went missing in the change'; end if;
+  begin
+    update public.media_library set status = 'finished' where media_item_id = '20000000-0000-0000-0000-0000000000f1';
+    raise notice 'FAIL  a book was changed after moving to Games';
+  exception when insufficient_privilege then
+    raise notice 'PASS  the books they saved can no longer be changed';
+  end;
+  begin
+    perform public.choose_free_type('books');
+    raise notice 'FAIL  hopped straight back';
+  exception when raise_exception then
+    if sqlerrm = 'free_type_already_chosen' then raise notice 'PASS  changing straight back is refused';
+    else raise notice 'FAIL  unexpected error %', sqlerrm; end if;
+  end;
+  if not (public.my_free_plan() ->> 'can_change')::boolean and public.my_free_plan() ->> 'free_type' = 'games'
+  then raise notice 'PASS  the 30 days start again from the change';
+  else raise notice 'FAIL  the plan after a change: %', public.my_free_plan(); end if;
+end $$;
+reset role;
+-- Back to Books for the rest of this test, the same way a person would.
+update public.account_free_type set chosen_at = now() - interval '31 days'
+  where user_id = '467ce784-39eb-480e-8593-4632667fc9c3';
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"467ce784-39eb-480e-8593-4632667fc9c3","role":"authenticated"}';
+select case when public.choose_free_type('books') then 'PASS' else 'FAIL' end
+  || '  30 days on, they can move back';
+-- Its own statement: can_track_type is stable, so it reads the choice as it
+-- was when the statement began.
+select case when public.can_track_type('books') and not public.can_track_type('games') then 'PASS' else 'FAIL' end
+  || '  and their books open again';
+reset role;
+
+\echo ''
 \echo '=== Premium opens everything again ==='
 insert into public.billing_customers (user_id, stripe_customer_id, stripe_subscription_id, subscription_status, current_period_end, last_event_at)
 values ('467ce784-39eb-480e-8593-4632667fc9c3', 'cus_free_type_test', 'sub_free_type_test', 'active', now() + interval '1 month', now());
@@ -182,6 +301,11 @@ begin
 end $$;
 select case when (select free_type from public.account_free_type) = 'books' then 'PASS' else 'FAIL' end
   || '  the earlier choice is kept for when Premium ends';
+select case when public.my_free_plan() ->> 'free_type' = 'books'
+                  and (public.my_free_plan() ->> 'premium')::boolean
+                  and (public.my_free_plan() ->> 'trial_ended')::boolean
+                  and (public.my_free_plan() ->> 'trial_ends_at')::timestamptz < now()
+            then 'PASS' else 'FAIL' end || '  the plan answers the choice, Premium and a trial end in the past';
 reset role;
 
 rollback;

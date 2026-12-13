@@ -33,6 +33,7 @@ import { linkArticleTitles } from '../_shared/articleTitleLinks.js';
 import { ARTICLE_TABLE_CSS, articleExcerpt, isArticleTable, renderArticleBlock } from '../_shared/articleBody.js';
 import { selectTmdbMatch } from '../_shared/tmdbMatch.js';
 import { articleSignupPromptHtml } from '../_shared/articleSignupPrompt.js';
+import { articleBylineHtml, articleDateModified, articleJsonLd, filterIndexablePosts, isNoindexSlug } from '../_shared/articleSeo.js';
 import { clampDescription, fitTitle } from '../_shared/seoText.ts';
 import { reportError } from '../_shared/posthogLog.ts';
 import { labelRelease } from '../_shared/countdownDate.ts';
@@ -196,6 +197,7 @@ type FeedPost = {
   media: { portrait_path?: string; landscape_path?: string }[] | null;
   post_type: string;
   scheduled_for: string;
+  updated_at?: string | null;
   status: string;
   tmdb_refs?: TmdbRef[] | null;
   payload?: {
@@ -1492,7 +1494,7 @@ const handle = async (req: Request): Promise<Response> => {
 
   const baseQuery = () => supabase
     .from('marketing_posts')
-    .select('slug, copy, media, post_type, scheduled_for, status, tmdb_refs, payload')
+    .select('slug, copy, media, post_type, scheduled_for, updated_at, status, tmdb_refs, payload')
     .not('slug', 'is', null)
     // The trending chart lives on its own page (/whats-on/chart), not as a
     // dated article — keep it out of every feed surface.
@@ -1504,9 +1506,9 @@ const handle = async (req: Request): Promise<Response> => {
   // sitemap-articles.xml). Mirrors the title-page sitemap mode.
   if (url.searchParams.get('sitemap') === '1') {
     const posts = rows(await baseQuery().order('scheduled_for', { ascending: false }).limit(5000));
-    const urls = (posts || [])
-      .map((p) => `${SITE}${FEED_PATH}/${p.slug}`)
-      .map((loc) => `<url><loc>${esc(loc)}</loc><changefreq>weekly</changefreq></url>`)
+    const urls = (filterIndexablePosts(posts || []) as FeedPost[])
+      .map((p: FeedPost) => `${SITE}${FEED_PATH}/${p.slug}`)
+      .map((loc: string) => `<url><loc>${esc(loc)}</loc><changefreq>weekly</changefreq></url>`)
       .join('\n');
     return new Response(
       `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>`,
@@ -1784,18 +1786,18 @@ const handle = async (req: Request): Promise<Response> => {
       </div>`
     : '';
 
-  const jsonLd = JSON.stringify({
-    '@context': 'https://schema.org',
-    '@type': 'Article',
-    headline: title,
-    datePublished: typed.scheduled_for,
-    ...(hero ? { image: [hero] } : {}),
+  const dateMod = articleDateModified(typed.scheduled_for, typed.updated_at);
+  const jsonLd = JSON.stringify(articleJsonLd({
+    title,
     url: pageUrl,
-    publisher: { '@type': 'Organization', name: 'Plot', url: SITE },
-  }).replace(/</g, '\\u003c');
+    datePublished: typed.scheduled_for,
+    dateModified: dateMod,
+    image: hero,
+  })).replace(/</g, '\\u003c');
+  const noindex = isNoindexSlug(typed.slug);
 
   const head = `${SUBSCRIBE_HEAD}
-<meta name="description" content="${esc(description)}">
+${noindex ? '<meta name="robots" content="noindex,follow">\n' : ''}<meta name="description" content="${esc(description)}">
 <link rel="canonical" href="${esc(pageUrl)}">
 <meta property="og:type" content="article">
 <meta property="og:title" content="${esc(title)}">
@@ -1979,13 +1981,13 @@ const handle = async (req: Request): Promise<Response> => {
   const bodyHtml = bodyChunks.map((chunk) => chunk.html).join('');
 
   const docTitle = fitTitle([`${title} · Plot`, title]);
-  return page(docTitle, head, `
+  const resp = page(docTitle, head, `
     <nav class="crumbs" aria-label="Breadcrumb">
       <a href="${SITE}">Home</a><span class="sep2">/</span><a href="${FEED_PATH}">What's On</a>${k ? `<span class="sep2">/</span><span>${esc(TYPE_META[typed.post_type]?.label ?? 'Update')}</span>` : ''}
     </nav>
     <article class="post r2${heroShown ? '' : ' text-led'}">
       <header class="post-head">
-        <div class="a-meta"><span class="d sc">${esc(fmtDate(typed.scheduled_for))}</span><span class="sep"></span><span class="d sc">${readMins} min read</span></div>
+        ${articleBylineHtml({ date: fmtDate(typed.scheduled_for), readMins, esc })}
         <h1>${esc(title)}</h1>
       </header>
       ${heroShown ? `<figure class="hero"><img src="${esc(heroShown)}" alt=""></figure>` : ''}
@@ -2004,6 +2006,8 @@ const handle = async (req: Request): Promise<Response> => {
       ${subscribeForm('whats_on_article')}
     </div>
   `, 200, 'whats-on', ARTICLE_CACHE);
+  if (noindex) resp.headers.set('X-Robots-Tag', 'noindex,follow');
+  return resp;
 };
 
 // A failed read answers 503 no-store, never a page built from no rows: the

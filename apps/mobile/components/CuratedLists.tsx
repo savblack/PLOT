@@ -17,6 +17,7 @@ import { useUserArtwork } from '@plot/core/useUserArtwork.js';
 import { useTheme } from '../contexts/ThemeContext';
 import { EVENTS } from '@plot/core/analyticsEvents.js';
 import UpgradeSheet from './UpgradeSheet';
+import { useOptionalAppData } from '../contexts/AppDataContext';
 import BottomSheet from './BottomSheet';
 import Button from './Button';
 import { Tag } from './Chip';
@@ -124,6 +125,9 @@ export function CuratedListPanel({ curated, user, profile, customLists, track, o
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const art = useUserArtwork();
+  // Their free plan keeps Books or Games: copying the list adds movies and
+  // shows, which is refused. Null outside the app shell (Storybook).
+  const screenReadOnly = useOptionalAppData()?.screenReadOnly ?? false;
   const [state, setState] = useState<SaveState>({ status: 'idle', message: '', listId: null });
   const [showUpgrade, setShowUpgrade] = useState(false);
   const existingList = findDuplicateCustomList(customLists?.lists || [], curated.title);
@@ -176,7 +180,7 @@ export function CuratedListPanel({ curated, user, profile, customLists, track, o
           {!!user && state.status === 'saved' && (
             <Button variant="primary" label={COPY.openMine} onPress={openMine} style={styles.primaryBtn} />
           )}
-          {!!user && state.status !== 'saved' && (
+          {!!user && state.status !== 'saved' && !screenReadOnly && (
             <Button variant="primary" label={saving ? COPY.saving : COPY.save} onPress={save} disabled={saving} style={styles.primaryBtn} />
           )}
         </View>

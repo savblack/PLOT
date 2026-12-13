@@ -7,7 +7,7 @@ type Attempt = { operation_id: string; price_id: string; settings_url: string; s
 
 // Only explicitly safe checkout messages may be returned to the client.
 export class CheckoutPendingError extends Error {}
-/** The client promised a free trial that this customer has already had. Nothing was created or charged. */
+/** The client promised a free trial this customer cannot have: they have had one, or the 14 days of everything are on. Nothing was created or charged. */
 export class TrialUnavailableError extends Error {}
 
 /**
@@ -45,10 +45,18 @@ export async function subscriptionCheckout(admin: Admin, stripe: Stripe, userId:
       if (!['canceled', 'incomplete_expired'].includes(sub.status)) return { url: await portal(customer), destination: 'portal' as const };
       if (sub.status === 'canceled') hadSubscription = true;
     }
+    // Once "one type is free" is on (a row in free_type_rule, 20261213100000)
+    // every account has had 14 days of everything, and that is the trial: no
+    // card trial on top of it. A failed read stops the checkout: guessing
+    // either way would give a trial nobody is meant to have or charge someone
+    // who was promised one.
+    const { data: rule, error: ruleError } = await admin.from('free_type_rule').select('id').limit(1);
+    if (ruleError) throw ruleError;
+    const noTrial = hadSubscription || (rule?.length ?? 0) > 0;
     // Before any session is reused or created: a trial was promised on screen
-    // and Stripe says this customer has had one. Fail closed, as the missing
-    // trial below does, instead of opening a checkout that charges at once.
-    if (expectTrial && hadSubscription) throw new TrialUnavailableError('The free trial is for new subscribers');
+    // and this customer cannot have one. Fail closed, as the missing trial
+    // below does, instead of opening a checkout that charges at once.
+    if (expectTrial && noTrial) throw new TrialUnavailableError('The free trial is not available');
     if (attempt.session_id) {
       const session = await stripe.checkout.sessions.retrieve(attempt.session_id);
       if (session.status === 'complete') {
@@ -81,7 +89,7 @@ export async function subscriptionCheckout(admin: Admin, stripe: Stripe, userId:
     }
     // Never replay an uncertain creation beyond Stripe's 24-hour idempotency window.
     if (Date.now() - Date.parse(attempt.started_at) > 23 * 3600000) throw new CheckoutPendingError('Checkout needs review before another payment can be started. Please contact Plot support.');
-    const subscriptionData = checkoutSubscriptionData(userId, hadSubscription);
+    const subscriptionData = checkoutSubscriptionData(userId, noTrial);
     // plot_platform is analytics only. Stripe rejects a replayed idempotency key
     // whose parameters differ, so an uncertain attempt started before this field
     // existed, or from another device, is replayed with the tag it was first sent with.

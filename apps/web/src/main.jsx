@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { configure } from '@plot/core/config.js';
 import { notifyPendingWatchQueued } from '@plot/core/watchQueued.js';
 import { captureAttribution, currentArticleAttribution, currentCampaignAttribution } from './utils/attribution.js';
+import { PENDING_PICKS_SOURCE } from './utils/pendingPicks.js';
 import { analyticsAllowed } from './utils/analyticsHost.js';
 import { isAutomatedBrowser, isSaveBotFingerprint } from './utils/saveBotFingerprint.js';
 import { isChunkError, markChunkReload, recentlyReloaded } from './utils/chunkError.js';
@@ -56,8 +57,10 @@ configure({
   onWatchlistSave: ({ tmdb_id, media_type, source }) => {
     track(EVENTS.WATCHLIST_SAVED, { tmdb_id, media_type, source, already_saved: false });
     // Tell the app shell about any non-onboarding save so it can open the title
-    // panel straight away, where the foot bar already asks "Watched it?".
-    if (source === 'onboarding') return;
+    // panel straight away, where the foot bar already asks "Watched it?". The
+    // titles picked on the theplot.tv homepage arrive several at once, like
+    // onboarding's, so they get their one toast and no panel either.
+    if (source === 'onboarding' || source === PENDING_PICKS_SOURCE) return;
     notifyPendingWatchQueued({ tmdb_id, media_type, source });
   },
   // Engagement seams — core fires these from the single canonical spot for each

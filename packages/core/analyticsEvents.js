@@ -58,7 +58,8 @@ export const EVENTS = Object.freeze({
   // `status` for a status change. One event for every edit on the item's page.
   MEDIA_ITEM_UPDATED: 'media_item_updated',
   // A person picked the one type they keep tracking for free (freeType.js),
-  // after the choice was saved. { type: 'screen' | 'books' | 'games' }.
+  // after the choice was saved. { type: 'screen' | 'books' | 'games',
+  // changed: boolean }. `changed` is true when it replaced an earlier choice.
   FREE_TYPE_CHOSEN: 'free_type_chosen',
   ONBOARDING_STARTED: 'onboarding_started',
   ONBOARDING_STEP_COMPLETED: 'onboarding_step_completed',
@@ -187,6 +188,22 @@ export const EVENTS = Object.freeze({
   // search had one clear match and that title opened, else 'search'). Never
   // the query.
   SIGNUP_SEARCH_RESUMED: 'signup_search_resumed',
+  // Try before sign-up: a visitor adds up to five titles on the theplot.tv
+  // homepage, then makes an account to keep them. On for everyone since
+  // 2026-12-13. See docs/analytics/README.md.
+  // The first two fire from apps/website/js/try-list.js, which cannot import
+  // this file and repeats the strings. Props: placement ('hero_search' |
+  // 'hero_shelf' | 'tray'), list_count (after the change), media_type (added
+  // only), source 'marketing'. "Save my list" itself is the existing marketing
+  // save_cta_clicked (placement 'try_list').
+  TRY_LIST_TITLE_ADDED: 'try_list_title_added',
+  TRY_LIST_TITLE_REMOVED: 'try_list_title_removed',
+  // The picks reached the account (web's usePendingPicks), once per list.
+  // Props: picked, saved, already_saved, failed (counts). Each new save also
+  // fires watchlist_saved with source 'homepage_try'.
+  TRY_LIST_SAVED: 'try_list_saved',
+  // "Not now, keep browsing" on the signup page. Props: list_count.
+  TRY_LIST_SAVE_DISMISSED: 'try_list_save_dismissed',
   TITLE_VIEWED: 'title_viewed',
   DISCOVER_TAB_CHANGED: 'discover_tab_changed',
   // RETIRED 2026-09-27, never emitted since the feed engagement layer was

@@ -8,7 +8,12 @@
    exact match, or search with the title typed.
 
    If the Worker refuses (a preview host it does not admit) or fails, the list
-   simply stays shut: the form works the same without it. */
+   simply stays shut: the form works the same without it.
+
+   Try before sign-up (js/try-list.js, on for everyone unless switched off):
+   each result is then a row that adds the title to the visitor's list, or
+   takes it back off, and the list stays open so several can be picked. The
+   button searches instead of leaving for signup. */
 (function () {
   var form = document.querySelector('.hero-search');
   var input = document.getElementById('heroSearch');
@@ -26,6 +31,10 @@
   var timer = null;
   var items = [];
   var active = -1;
+
+  function picking() {
+    return !!(window.PlotTryList && window.PlotTryList.enabled());
+  }
 
   function esc(t) {
     return String(t).replace(/[&<>"]/g, function (c) {
@@ -73,39 +82,97 @@
 
   function render(results) {
     items = results;
-    if (!results.length) { close(); return; }
+    var pick = picking();
+    if (!results.length && !pick) { close(); return; }
+    if (!results.length) {
+      list.innerHTML = '<li class="hero-result-empty" role="presentation">No matches. Try another title.</li>';
+      list.hidden = false;
+      input.setAttribute('aria-expanded', 'true');
+      active = -1;
+      return;
+    }
     list.innerHTML = results.map(function (r, i) {
       var title = r.media_type === 'movie' ? r.title : r.name;
       var year = String(r.media_type === 'movie' ? r.release_date || '' : r.first_air_date || '').slice(0, 4);
       var kind = r.media_type === 'movie' ? 'Movie' : 'TV show';
+      var inner = '<img src="' + esc(IMG + r.poster_path) + '" alt="" width="40" height="60" loading="lazy" decoding="async">' +
+        '<span class="hero-result-text"><span class="hero-result-title">' + esc(title) + '</span>' +
+        '<span class="hero-result-meta">' + esc(year ? year + ' · ' + kind : kind) + '</span></span>';
+      if (pick) {
+        var added = window.PlotTryList.has(r.id);
+        var blocked = !added && window.PlotTryList.full();
+        return '<li role="presentation"><button type="button" class="hero-result hero-result--pick' + (added ? ' is-added' : '') + '" role="option" ' +
+          'id="heroResult' + i + '" aria-selected="false"' + (blocked ? ' aria-disabled="true"' : '') + ' data-i="' + i + '">' + inner +
+          '<span class="hero-result-pill">' + (added ? '✓ Added' : '+ Add') + '</span></button></li>';
+      }
       // Same slug rule as the title-page edge function's canonical URL.
       var slug = String(title || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
         .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'title';
       var href = '/' + r.media_type + '/' + slug + '-' + r.id;
       return '<li role="presentation"><a class="hero-result" role="option" id="heroResult' + i + '" aria-selected="false" ' +
-        'href="' + esc(href) + '" data-cta="hero_search_result">' +
-        '<img src="' + esc(IMG + r.poster_path) + '" alt="" width="40" height="60" loading="lazy" decoding="async">' +
-        '<span class="hero-result-text"><span class="hero-result-title">' + esc(title) + '</span>' +
-        '<span class="hero-result-meta">' + esc(year ? year + ' · ' + kind : kind) + '</span></span></a></li>';
+        'href="' + esc(href) + '" data-cta="hero_search_result">' + inner + '</a></li>';
     }).join('');
     list.hidden = false;
     input.setAttribute('aria-expanded', 'true');
     active = -1;
   }
 
+  function run(q) {
+    var mine = ++seq;
+    search(q).then(function (results) {
+      if (mine === seq) render(results);
+    }).catch(function () {
+      if (mine === seq) close();
+    });
+  }
+
   input.addEventListener('input', function () {
     clearTimeout(timer);
     var q = input.value.trim();
     if (q.length < MIN_CHARS) { seq++; close(); return; }
-    timer = setTimeout(function () {
-      var mine = ++seq;
-      search(q).then(function (results) {
-        if (mine === seq) render(results);
-      }).catch(function () {
-        if (mine === seq) close();
-      });
-    }, DEBOUNCE_MS);
+    timer = setTimeout(function () { run(q); }, DEBOUNCE_MS);
   });
+
+  // Picking: the button searches. With it switched off the form submits to signup
+  // as it always has.
+  form.addEventListener('submit', function (e) {
+    if (!picking()) return;
+    e.preventDefault();
+    clearTimeout(timer);
+    var q = input.value.trim();
+    input.focus();
+    if (q.length >= MIN_CHARS) run(q);
+  });
+
+  // Picking: a row adds or removes its title and the list stays open. The
+  // press must not take focus from the field, or the arrow keys stop working.
+  list.addEventListener('mousedown', function (e) {
+    if (picking()) e.preventDefault();
+  });
+  list.addEventListener('click', function (e) {
+    var row = e.target && e.target.closest && e.target.closest('.hero-result--pick');
+    if (!row) return;
+    var r = items[Number(row.getAttribute('data-i'))];
+    if (!r || row.getAttribute('aria-disabled') === 'true') return;
+    window.PlotTryList.toggle({
+      id: r.id,
+      media_type: r.media_type,
+      title: r.media_type === 'movie' ? r.title : r.name,
+      poster_path: r.poster_path,
+      year: String(r.media_type === 'movie' ? r.release_date || '' : r.first_air_date || '').slice(0, 4),
+    }, 'hero_search');
+  });
+  // The list changed (here, on the shelf, or in the tray), or the flag
+  // arrived: redraw the open rows so each says Add or Added, keeping the
+  // highlighted row.
+  if (window.PlotTryList) {
+    window.PlotTryList.onChange(function () {
+      if (list.hidden) return;
+      var keep = active;
+      render(items);
+      if (keep >= 0) setActive(keep);
+    });
+  }
 
   input.addEventListener('keydown', function (e) {
     if (list.hidden) return;

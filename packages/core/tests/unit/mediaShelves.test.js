@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  libraryCounts, filterLibrary, continueShelf, libraryCard, progressPercent, releaseDay, upcomingShelf,
+  libraryCounts, filterLibrary, continueShelf, libraryCard, catalogResultCard, progressPercent, releaseDay, upcomingShelf,
 } from '../../mediaShelves.js';
 
 // Inline rows stand in for a library; nothing here names a real title.
@@ -106,4 +106,11 @@ test('libraryCard never throws on a row with no cover, no item or an unknown kin
   assert.deepEqual(libraryCard({ id: 'x', status: 'planned' }), { id: 'x', kind: null, title: '', coverUrl: null, meta: '', percent: null });
   assert.equal(libraryCard(row('b', 'podcast', 'planned')).meta, '');
   assert.equal(libraryCard(null).title, '');
+});
+
+test('catalogResultCard gives a search row its line and the label a movie row has', () => {
+  const card = catalogResultCard({ id: 'item-1', kind: 'book', title: 'A Test Book', year: 1965, coverUrl: 'https://covers.example/a.jpg', creators: [{ name: 'Test Author' }] });
+  assert.deepEqual(card, { id: 'item-1', kind: 'book', title: 'A Test Book', coverUrl: 'https://covers.example/a.jpg', meta: '1965 · Test Author', kindLabel: 'Book' });
+  assert.equal(catalogResultCard({ id: 'item-2', kind: 'game', title: 'A Test Game' }).kindLabel, 'Game');
+  assert.equal(catalogResultCard({ id: 'item-2', kind: 'game', title: 'A Test Game' }).meta, '');
 });

@@ -1,0 +1,126 @@
+# Switching on "14 days of everything, then keep one for free"
+
+**In plain words:** the free-plan rule is built and switched off. Switching it on is one
+row in the production database. It starts a 14-day clock for every account, so it must
+happen on the day books and games go live, not before. This page is the checklist for
+that day. Nothing here should be done without Savannah's explicit yes for production.
+
+## What the rule does once it is on
+
+- Every account gets 14 days of everything. An account that already exists gets a fresh
+  14 days from the moment of switch-on (Savannah, 13 Dec 2026).
+- After that, both apps ask the question: go Premium, or pick one thing to keep tracking
+  for free (Movies and TV, Books and audiobooks, or Games). The rest becomes read-only.
+  Nothing is ever removed.
+- The pick can be changed once every 30 days, from Settings.
+- There is no 7-day card trial at checkout any more. The 14 days are the trial.
+
+## Why it cannot be switched on early
+
+The clock starts at switch-on. If the row is written while books and games are still
+hidden (`MEDIA_CATALOG_ENABLED` is `false` in `packages/core/features.js`), nobody sees
+anything, the 14 days run out unseen, and on the day books and games appear every
+existing account is asked the question at once. The apps also only read the rule while
+`MEDIA_CATALOG_ENABLED` is on.
+
+Checkout is different: it stops giving the 7-day card trial the moment the row exists,
+whether or not books and games are visible.
+
+## Before the day
+
+- [ ] The IGDB commercial agreement and Hardcover's written OK are in hand.
+- [ ] `MEDIA_CATALOG_ENABLED` is `true` on `main` and deployed on web, and the edge
+      secret `CATALOG_SEARCH_ENABLED` is set in production.
+- [ ] An iPhone build with books, games and the question is live in the App Store. An
+      older build cannot ask the question. The database does not limit an account that
+      has not answered, so older builds keep working, but they also never ask.
+- [ ] The question, the Settings row and a read-only page have been opened on the
+      simulator against Staging (see the two free-plan rows in
+      `docs/agents/web-mobile-parity.md`).
+- [ ] The copy below is rewritten and ready to merge. It is true today and wrong the
+      moment the rule is on.
+
+### Copy that mentions the 7-day trial, or describes the old free plan
+
+Some of it switches by itself, for a signed-in person, because the apps read
+`cardTrial` from the billing status:
+
+- The buttons (`startTrialAction`, `goPremium.trial`) and the upgrade sheet's trial
+  title, through `trialEligible()` in `packages/core/billing.js`.
+- The fixed trial sentences beside a price: `premium.trialNote` on the web plans page,
+  in web Settings › Billing, in iPhone Settings and on the iPhone Tonight lock screen;
+  `billing.exploreHint` (`packages/core/copy/settingsView.js`) in web Settings; and the
+  three trial lines of `assurances` on the web plans page.
+
+A signed-out visitor to the web plans page still sees the trial sentences, because
+there is no account to read. That is why the copy still has to be rewritten:
+
+- `packages/core/copy/plansPage.js`: `premium.trialNote`, `assurances`, the
+  upgrade-sheet bodies, `checkoutClosed*`, the FAQ answers about upgrading and refunds,
+  and `fineprint`. `packages/core/copy/settingsView.js`: `billing.exploreHint`.
+  `packages/core/tests/unit/premiumCopy.test.js` asserts the trial wording and changes
+  with it.
+- Copy in the iPhone app ships inside the build. Rewritten wording reaches people only
+  with the next App Store release, so it goes in the build named in the checklist above.
+- `apps/web/src/pages/TermsPage.jsx` and `apps/website/terms.html`: the Refunds
+  paragraph. Legal pages keep their wording unless the terms themselves change, so
+  decide this with care.
+- `apps/website/pricing.html`, `apps/website/copy/plans.js`, `apps/website/about.html`,
+  `apps/website/copy/about.js`, `apps/website/llms.txt`.
+- Wherever the Free plan is described as it is today. It needs the new description:
+  14 days of everything, then one thing free.
+
+The one-time "Try Premium free for 7 days" prompt (`premiumTrialPrompt.js`) stops
+showing by itself, because it only shows to someone who can still have the trial.
+
+## On the day
+
+1. Merge the copy.
+2. Staging first (ordinary work, no approval needed beyond the usual consent for a
+   Staging write):
+   ```sql
+   insert into public.free_type_rule (starts_at) values (now());
+   ```
+   Sign in to Staging on web. `select public.my_free_plan();` as that user should show a
+   `trial_ends_at` 14 days out, and Settings › Billing should no longer say "Start free
+   trial".
+3. Production, only with Savannah's yes in that conversation:
+   ```sql
+   insert into public.free_type_rule (starts_at) values (now());
+   ```
+   The table holds one row at most. A second insert fails, which is the intended guard.
+   For up to a day either side, someone who opened checkout before the switch and comes
+   back to it finishes on the terms they were shown (Stripe keeps an open checkout page
+   for 24 hours). So a few people may still get the 7-day card trial that day. This is
+   left alone on purpose: changing a checkout someone already has open is riskier than
+   honouring it.
+4. Check `pnpm run staging:test -- free-type` still passes (it sets and removes its own
+   row inside a rolled-back transaction, so it works with the rule on or off).
+5. In PostHog, watch `free_type_chosen` from day 14, and `action_failed` with
+   `action: free_type_choose`.
+
+## Switching it off again
+
+```sql
+delete from public.free_type_rule;
+```
+
+Nobody is asked from then on, and checkout gives the 7-day card trial again. An account
+that already picked stays limited to its pick, because the limit follows the pick, not
+the rule. Such an account also cannot change its pick while the rule is off. To release
+those accounts as well, their rows in `account_free_type` have to be removed, which is a
+write to live user data and needs its own yes.
+
+Writing the row again later starts a fresh 14 days for everyone who has not picked.
+
+## Where it lives
+
+- Rule and clock: `supabase/migrations/20261213100000_free_plan_trial.sql`
+  (`free_type_rule`, `my_free_plan()`, `choose_free_type()`).
+- No card trial under the rule: `supabase/migrations/20261213120000_no_card_trial_under_free_plan.sql`
+  and `supabase/functions/_shared/checkout.ts`.
+- What is read-only: `20261206150000_account_free_type.sql` (books and games),
+  `20261207100000_screen_read_only.sql` and `20261207110000_screen_read_only_owner.sql`
+  (movies and TV).
+- The apps: `packages/core/freeType.js`, `packages/core/useFreePlan.js`,
+  `packages/core/copy/freePlan.js`.

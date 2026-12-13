@@ -23,17 +23,22 @@ export function billingAccess(status) {
  * manageable (canManage, which needs a Stripe customer and a subscription id)
  * and no status. A failed or pending read and a signed-out visitor are no.
  *
+ * It is also no once the 14 days of everything are on (`cardTrial: false`,
+ * migration 20261213120000): those 14 days are the trial, and checkout gives
+ * no card trial on top. A read from before that field existed has none, and
+ * is treated as today: the trial is on.
+ *
  * Plot's record can disagree with Stripe (a missed webhook, a restore), so
  * this is a label, not the decision. The checkout request says the trial was
  * promised (`expectTrial`) and the server refuses instead of charging when
  * Stripe says otherwise; usePremium then drops the promise.
  *
- * @param {{ isPremium?: boolean, canManage?: boolean, status?: string | null } | null | undefined} status
+ * @param {{ isPremium?: boolean, canManage?: boolean, status?: string | null, cardTrial?: boolean } | null | undefined} status
  * @returns {boolean}
  */
 export function trialEligible(status) {
   if (!status || typeof status !== 'object') return false;
-  return status.isPremium === false && status.canManage === false && status.status == null;
+  return status.isPremium === false && status.canManage === false && status.status == null && status.cardTrial !== false;
 }
 
 /**

@@ -195,10 +195,19 @@ they keep tracking for free: Screen, Books or Games (`packages/core/freeType.js`
 
 | Event | Fires when | Properties |
 |---|---|---|
-| `free_type_chosen` | The choice was saved. Once per account: confirming the same type again, or trying a different one, fires nothing | `type`: `screen`, `books` or `games` |
+| `free_type_chosen` | The choice was saved, or changed from Settings (allowed once every 30 days). Confirming the same type again, or a change refused as too soon, fires nothing | `type`: `screen`, `books` or `games`. `changed`: `false` for the first choice, `true` when it replaced an earlier one |
 
-A save that fails sends `action_failed` with `action: free_type_choose`. Nothing
-calls this yet: the trial-end screen is not built. It is not an activation event.
+A save that fails sends `action_failed` with `action: free_type_choose` and
+`source: trial_end` (the question both apps ask when the 14 days are over,
+`FreePlanChoice`) or `source: settings` (the Free plan row's Change), both
+through `useFreePlan`. Count first choices with `changed = false`. Nobody is asked until a start
+is written to `free_type_rule` (migration `20261213100000`), so it stays at zero
+until then. It is not an activation event.
+
+A movie or TV save refused because those are read-only on the person's plan
+still sends the ordinary `action_failed` for that action (`error_kind:
+permission`, `error_code: 42501`). It adds no event of its own:
+`reportActionFailure` also shows the shared notice saying why.
 
 ### The 7-day trial prompt
 
@@ -641,6 +650,50 @@ Before 2026-11-19 a picked result was a save intent with `src=hero_search`; it n
 The query text is never sent from either side, only whether one was typed and
 its length. The title waits in the browser for 24 hours, so a signup confirmed
 on another device or a day later does not resume it.
+
+## Try before sign-up (homepage)
+
+The theplot.tv hero: the visitor adds up to five titles on the homepage and
+makes an account only to keep them. Web only; the flow starts on the website.
+
+**On for everyone since 2026-12-13.** It shipped behind a flag earlier that
+day and was turned on for all visitors the same day, by Savannah's decision,
+without an A/B test. So there is no control group: compare sign-ups before and
+after that date, not between variants.
+
+**Off switch.** The old "Start tracking" hero still ships in the page.
+`apps/website/js/try-list.js` puts it back for everyone PostHog reaches if a
+flag named `homepage_try_before_signup` answers the variant `off`. No such flag
+exists today; create it only to turn the flow off. Visitors PostHog cannot
+reach (Do Not Track, blockers) keep the new flow until a deploy removes it.
+`?try=0` shows the old hero in one tab, and `?try=1` undoes that.
+
+| Event | Where | When | Props |
+|---|---|---|---|
+| `try_list_title_added` | marketing site | A title went onto the list | `placement` (`hero_search` or `hero_shelf`), `list_count` (after the add), `media_type`, `source: marketing` |
+| `try_list_title_removed` | marketing site | A title came off the list | `placement` (`hero_search`, `hero_shelf` or `tray`), `list_count`, `source: marketing` |
+| `save_cta_clicked` | marketing site | "Save my list" or, at five, "Sign up free". The existing app-link listener in `js/config.js` | `placement: try_list`, `source: marketing` |
+| `try_list_save_dismissed` | web app | "Not now, keep browsing" on the signup page | `list_count` |
+| `watchlist_saved` | web app | Each picked title saved to the new account, from core's usual seam | `source: homepage_try`, `already_saved` |
+| `try_list_saved` | web app | The whole list settled, once | `picked`, `saved`, `already_saved`, `failed` |
+
+The Search button searches the page, so the search bar's `signup_cta_clicked`
+(placement `hero_search`) stopped firing on 2026-12-13 except from the old
+hero. A drop in it from that date is this change, not lost traffic. A refused save sends the existing `action_failed`
+(`watchlist_save`, `source: homepage_try`).
+
+These saves are deliberate choices, so they count toward the committed-action
+tier like any other `watchlist_saved`. They carry `source: homepage_try`, not
+`onboarding`, so "Self-directed committed action" includes them too.
+
+The picks wait in the visitor's browser for 24 hours on each side of the hop
+(the homepage, then the app), so a signup finished on another device or a day
+later saves nothing. The search text is never sent.
+
+Still to do in PostHog: add `try_list_title_added` and
+`try_list_title_removed` to the human-intent list in the Bots / Real visitors
+cohort (see "If you add an event that signals human intent" above): they fire
+from theplot.tv, which Tier 1 does not cover.
 
 ## Title awards
 

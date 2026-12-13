@@ -2410,6 +2410,20 @@ function importRpc(name, args, userId) {
 // packages/core/authTimeout.js
 var AUTH_TIMEOUT_MESSAGE = "auth-timeout";
 
+// packages/core/events.js
+var LISTS_CHANGED_EVENT = "plot:lists-changed";
+var HISTORY_CHANGED_EVENT = "plot:history-changed";
+var listeners = /* @__PURE__ */ new Map();
+function emit(event, payload) {
+  listeners.get(event)?.forEach((fn) => {
+    try {
+      fn(payload);
+    } catch (err2) {
+      console.error(`[events] listener for "${event}" threw`, err2);
+    }
+  });
+}
+
 // packages/core/actionFailures.js
 var FAILED_ACTIONS = Object.freeze({
   WATCHLIST_SAVE: "watchlist_save",
@@ -2626,20 +2640,6 @@ async function writeImportedAnnotations({ userId, resolved, onProgress, retry = 
     onProgress?.(Math.min(offset + batch.length, records.length), records.length);
   }
   return withImportFailures({ inserted, duplicates, failed }, failures);
-}
-
-// packages/core/events.js
-var LISTS_CHANGED_EVENT = "plot:lists-changed";
-var HISTORY_CHANGED_EVENT = "plot:history-changed";
-var listeners = /* @__PURE__ */ new Map();
-function emit(event, payload) {
-  listeners.get(event)?.forEach((fn) => {
-    try {
-      fn(payload);
-    } catch (err2) {
-      console.error(`[events] listener for "${event}" threw`, err2);
-    }
-  });
 }
 
 // packages/core/importLists.js

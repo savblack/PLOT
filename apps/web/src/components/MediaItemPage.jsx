@@ -1,12 +1,16 @@
 import { useId, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMediaItem } from '@plot/core/useMediaItem.js';
+import { useFreePlan } from '@plot/core/useFreePlan.js';
+import { canTrack, typeGroupFor } from '@plot/core/freeType.js';
+import { isPremiumProfile } from '@plot/core/premium.js';
 import { itemFacts, parseProgress, ratingFromTen, ratingToTen } from '@plot/core/mediaItemPage.js';
 import { MEDIA_STATUSES, statusLabel } from '@plot/core/mediaCatalog.js';
 import { LIBRARY_TAB_PARAM, mediaItemPath } from '@plot/core/navigation.js';
 import { STAR_COUNT, nextRating, ratingFromPointer, starFillPercent } from '../utils/ratings.js';
 import { useApp } from '../hooks/useApp.js';
 import { MEDIA_ITEM } from '../copy/mediaItemPage.js';
+import { FREE_PLAN } from '../copy/freePlan.js';
 import { MEDIA_PANEL } from '../copy/mediaPanel.js';
 import Chip, { Tag } from './Chip.jsx';
 import EmptyState from './EmptyState.jsx';
@@ -90,6 +94,8 @@ function Progress({ row, disabled, onSave }) {
  * @param {any[]} [props.links]
  * @param {string|null} [props.saving]
  * @param {boolean} [props.failed]
+ * @param {boolean} [props.readOnly] Their free plan keeps something else: show
+ *   what they saved and why it cannot change. Removing it is still allowed.
  * @param {(status: string) => void} props.onStatus
  * @param {(value: number|null) => void} props.onProgress
  * @param {(rating: number|null) => void} props.onRating
@@ -97,7 +103,7 @@ function Progress({ row, disabled, onSave }) {
  * @param {(tmdbId: number, kind: string) => void} [props.onOpenTitle]
  */
 export function MediaItemDetail({
-  item, row, signedIn = false, detailsPending = false, links = [], saving = null, failed = false,
+  item, row, signedIn = false, detailsPending = false, links = [], saving = null, failed = false, readOnly = false,
   onStatus, onProgress, onRating, onRemove, onOpenTitle,
 }) {
   const { kindLabel, year, credits, facts } = itemFacts(item);
@@ -124,8 +130,14 @@ export function MediaItemDetail({
 
           {signedIn ? (
             <section className="media-item-track" aria-busy={busy}>
-              <h2 className="media-item-label" id="media-item-status">{MEDIA_ITEM.statusHeading}</h2>
-              <div className="media-item-statuses" role="radiogroup" aria-labelledby="media-item-status">
+              {readOnly && (
+                <>
+                  {row && <p className="media-item-meta">{statusLabel(item.kind, row.status)}</p>}
+                  <p className="media-item-meta">{FREE_PLAN.readOnly[typeGroupFor(item.kind)] ?? FREE_PLAN.readOnly.any}</p>
+                </>
+              )}
+              {!readOnly && <h2 className="media-item-label" id="media-item-status">{MEDIA_ITEM.statusHeading}</h2>}
+              {!readOnly && <div className="media-item-statuses" role="radiogroup" aria-labelledby="media-item-status">
                 {MEDIA_STATUSES.map(status => (
                   <Chip
                     key={status}
@@ -137,8 +149,8 @@ export function MediaItemDetail({
                     onClick={() => { if (row?.status !== status) onStatus(status); }}
                   />
                 ))}
-              </div>
-              {tracked && row.id && (
+              </div>}
+              {!readOnly && tracked && row.id && (
                 <>
                   <Progress key={`${row.id}:${row.progress_value}`} row={row} disabled={busy} onSave={onProgress} />
                   <h2 className="media-item-label">{MEDIA_ITEM.ratingHeading}</h2>
@@ -194,8 +206,9 @@ export function MediaItemDetail({
 
 export default function MediaItemPage() {
   const { itemId } = useParams();
-  const { user, openPanel } = useApp();
+  const { user, profile, openPanel } = useApp();
   const page = useMediaItem(itemId, { signedIn: Boolean(user) });
+  const { access } = useFreePlan({ userId: user?.id, isPremium: profile ? isPremiumProfile(profile) : null });
 
   if (!page.active) return null;
   if (page.loading) return <LoadingSpinner />;
@@ -226,6 +239,7 @@ export default function MediaItemPage() {
       links={page.links}
       saving={page.saving}
       failed={page.failed}
+      readOnly={!canTrack(access, page.item.kind)}
       onStatus={page.setStatus}
       onProgress={page.setProgress}
       onRating={page.setRating}

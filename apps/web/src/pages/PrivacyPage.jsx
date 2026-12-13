@@ -45,7 +45,7 @@ export default function PrivacyPage() {
         <p>The Service relies on third-party infrastructure and data providers. By using Plot, you acknowledge and accept that your data may be processed by these third parties under their own policies, over which Savannah Black has no control:</p>
         <ul>
           <li><strong>Supabase</strong>: authentication, database, storage, and edge functions</li>
-          <li><strong>Stripe</strong>: payment processing for Plot Premium. When you subscribe, Stripe receives your email address, billing country and payment details and acts as the merchant of record for the purchase under its own privacy policy. Plot stores a Stripe customer reference and your subscription status, never your full card number.</li>
+          <li><strong>Stripe</strong>: payment processing for Plot Premium. When you subscribe, Stripe receives your email address, billing country and payment details and processes the payment on Plot's behalf under its own privacy policy. Plot stores a Stripe customer reference and your subscription status, never your full card number.</li>
           <li><strong>The Movie Database (TMDB)</strong>: movie and TV metadata. This product uses the TMDB API but is not endorsed or certified by TMDB.</li>
           <li><strong>JustWatch</strong>: streaming availability ("where to watch") data, delivered via the TMDB API.</li>
           <li><strong>Cloudflare</strong>: website and application hosting and content delivery. Your requests are routed through Cloudflare's infrastructure.</li>
@@ -73,7 +73,7 @@ export default function PrivacyPage() {
         <p><strong>Turning analytics on or off.</strong> You can turn analytics, including session recordings, on or off in this browser from the <a href="https://theplot.tv/privacy#analytics">privacy page on theplot.tv</a>. Where the law requires your consent, such as in the European Union and the United Kingdom, analytics stays off until you accept. Outside those regions, analytics is on by default and you can turn it off at any time. Your choice is saved in a cookie for one year and covers theplot.tv and app.theplot.tv. It applies to this browser only, so it does not cover other browsers, other devices or the iPhone app.</p>
 
         <h2>8. Your Rights</h2>
-        <p>Depending on your jurisdiction, you may have rights regarding your personal data. To exercise any such rights, contact us via the app. We will respond to reasonable requests in accordance with applicable law but are not liable for any inability to fully comply where doing so conflicts with our legal obligations or technical constraints. You can download a copy of your data at any time from Settings.</p>
+        <p>Depending on your jurisdiction, you may have rights regarding your personal data. To exercise any such rights, email contact@theplot.tv. We will respond to reasonable requests in accordance with applicable law but are not liable for any inability to fully comply where doing so conflicts with our legal obligations or technical constraints. You can download a copy of your data at any time from Settings.</p>
 
         <h2>9. Children's Privacy</h2>
         <p>The Service is not directed at children under the age of 13. We do not knowingly collect personal data from children under 13. If we become aware that we have collected such data, we will delete it immediately.</p>
