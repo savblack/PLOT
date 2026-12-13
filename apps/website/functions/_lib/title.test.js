@@ -947,7 +947,8 @@ test('only a service with an approved affiliate link is a link, and it goes to t
   assert.match(html, /href="https:\/\/www\.amazon\.com\/gp\/video\/storefront\/subscription\/default\?tag=theplot0f-20"[^>]*data-signup-service="Example Plus"/);
   assert.equal(html.match(/class="prov prov-link"/g).length, 3);
   assert.match(html, /\(opens in a new tab\)/);
-  assert.match(html, /Plot may earn a commission on sign-ups\./);
+  // No commission line on the page (Savannah, 2026-12-13); the Terms carry the disclosure.
+  assert.doesNotMatch(html, /commission/);
   // Every service is still listed, in TMDB's order; the one without a program stays a label.
   assert.match(html, /Amazon Prime Video<.*<span class="prov"><span>Example<\/span><\/span>.*Example Plus Amazon Channel</s);
   assert.doesNotMatch(html, /themoviedb\.org\/movie\/1421903\/watch/);

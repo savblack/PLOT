@@ -142,6 +142,8 @@ const AD_TIER = /\s+(?:free|standard|basic|premium)?\s*with\s+ads$/i;
 // service Plot has an approved affiliate sign-up link for in this region
 // (packages/core/signupLinks.js, bundled into _shared): that pill is a link to
 // it. Which services are listed, and their order, never changes.
+// No commission line beside it, by Savannah's choice (2026-12-13, "for now"):
+// the affiliate disclosure lives in the Terms, as it does for the app.
 // `withAds` marks TMDB's ad-supported bucket; an ad tier's own name sets it too.
 // The data-* attributes are read by the click event in apps/website/title-page.js.
 const provChip = (p: Prov, region: string, withAds = false) => {
@@ -497,9 +499,6 @@ Deno.serve(async (req) => {
     const days = (Date.now() - new Date(date).getTime()) / 86400000;
     inCinemas = days >= 0 && days <= 90 && streaming.length === 0 && rentBuy.length === 0;
   }
-  // True when a listed service's pill is an affiliate link, so the small print
-  // can say Plot may earn from it.
-  const hasAffiliateLink = [...streaming, ...rentBuy].some((provider) => signupLinkFor({ offer: provider, region }) !== null);
   const saveHref = `${APP}/save?media_type=${type}&tmdb_id=${id}&src=title_page`;
   const available = streaming.length > 0 || rentBuy.length > 0;
   const experimentCopy = available ? 'Save to your watchlist.' : 'Get notified when it streams.';
@@ -539,7 +538,7 @@ Deno.serve(async (req) => {
     ].filter(Boolean).join('');
     watchBody = `<div class="watch">${rows}</div>
   <div class="card-foot">
-    <span class="src">Availability from JustWatch via TMDB. Changes over time.${hasAffiliateLink ? ' Plot may earn a commission on sign-ups.' : ''}</span>
+    <span class="src">Availability from JustWatch via TMDB. Changes over time.</span>
     <a class="cta" href="${esc(saveHref)}" data-cta="title_save"><span class="cta-control-copy">Save to your Plot</span><span class="cta-test-copy">Save to your watchlist.</span></a>
   </div>`;
   } else if (inCinemas) {
