@@ -53,8 +53,9 @@ export const MEMORIES = {
 
 // Never miss a drop: the "Coming up" card fills from /api/discover movie/upcoming.
 export const DROPS = {
-  headline: 'Every release date, in your calendar.',
+  headline: 'Every release date, in one place.',
   body: 'Save what you’re waiting for and Plot tells you when it’s out, in theaters or streaming.',
+  note: 'Premium puts them in the calendar you already use.',
   cardTitle: 'Coming up',
   cardSub: 'From your watchlist',
   saved: 'On your list',
@@ -111,9 +112,9 @@ export const APP = {
 
 // Replaces "Built by a solo developer" and its Ko-fi button.
 export const INDIE = {
-  headline: 'Made by an independent developer, not a studio or streaming platform.',
-  body: 'Plot answers to the people who use it, not advertisers or investors. Premium keeps it that way.',
-  pills: ['No ads', 'Independent', 'Free plan, forever'],
+  headline: 'Independent. Built to stay that way.',
+  body: 'Enjoying Plot? Back it with Premium to keep it going.',
+  pills: ['No ads', 'No investors', 'Free plan, forever'],
   cta: 'Start tracking',
   premiumCta: 'See Premium', // links to /pricing
   story: 'Read the story',
