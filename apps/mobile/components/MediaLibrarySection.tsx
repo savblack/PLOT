@@ -10,9 +10,9 @@
  * 6 Dec 2026; "One poster for every media" in
  * docs/design/shared-design-system.md.
  */
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useRouter, type Href } from 'expo-router';
+import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useMediaLibrary } from '@plot/core/useMediaLibrary.js';
 import { filterLibrary, libraryCard, libraryCounts } from '@plot/core/mediaShelves.js';
 import { MEDIA_LIBRARY } from '@plot/core/copy/mediaLibraryView.js';
@@ -33,6 +33,15 @@ export default function MediaLibrarySection({ signedIn }: { signedIn: boolean })
   const router = useRouter();
   const { rows, error, loading, active, reload } = useMediaLibrary({ signedIn });
   const [kind, setKind] = useState<'all' | Kind>('all');
+  // Library stays mounted under an item's page, so a status change or a
+  // removal made there would still show the old row on the way back. Ask
+  // again each time the screen comes back into view. Not on the first focus:
+  // the hook has just loaded. (Web leaves the route, so it reloads anyway.)
+  const seen = useRef(false);
+  useFocusEffect(useCallback(() => {
+    if (seen.current) reload();
+    seen.current = true;
+  }, [reload]));
 
   if (!active) return null;
   if (loading && !rows.length) return <Loader fill={false} />;

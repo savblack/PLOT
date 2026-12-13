@@ -7,8 +7,9 @@ import { fileURLToPath } from 'node:url';
 import { configure } from '../../config.js';
 import {
   saveMediaItem, searchCatalog, loadMediaLibrary, lookupCatalogIsbns, updateMediaItem, removeMediaItem, loadCatalogItem,
-  loadAlsoAs, loadMediaLibraryStats, loadLibraryRow,
+  loadAlsoAs, loadMediaLibraryStats, loadLibraryRow, LIBRARY_SELECT,
 } from '../../mediaLibrary.js';
+import { progressPercent } from '../../mediaShelves.js';
 import { createInMemorySupabase } from '../support/inMemorySupabase.js';
 
 // Inline ids stand in for catalog rows; nothing here names a real title.
@@ -85,6 +86,16 @@ test('loadMediaLibrary returns the rows it reads', async () => {
   const { rows, error } = await loadMediaLibrary();
   assert.equal(error, null);
   assert.equal(rows.length, 1);
+});
+
+// Found on the simulator, 13 Dec 2026: the read left these out, so a poster's
+// progress bar could only ever appear for a book.
+test('the library read brings what a progress bar needs for an audiobook and a game', () => {
+  assert.match(LIBRARY_SELECT, /media_audiobook\(length_min\)/);
+  assert.match(LIBRARY_SELECT, /media_game\(time_to_beat_main_min\)/);
+  const row = (unit, value, detail) => ({ status: 'in_progress', progress_unit: unit, progress_value: value, media_items: detail });
+  assert.equal(progressPercent(row('minutes', 90, { media_audiobook: { length_min: 900 } })), 10);
+  assert.equal(progressPercent(row('hours', 11, { media_game: { time_to_beat_main_min: 1320 } })), 50);
 });
 
 test('lookupCatalogIsbns does nothing while the catalog switch is off', async () => {

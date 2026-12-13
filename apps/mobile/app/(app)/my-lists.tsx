@@ -479,7 +479,10 @@ export function MyListsScreen() {
   // picks another view (the Show menu or the back row), which clears it. That
   // way the same link works again later, with no effect to keep in step.
   const tabParam = Array.isArray(routeParams[LIBRARY_TAB_PARAM]) ? routeParams[LIBRARY_TAB_PARAM]?.[0] : routeParams[LIBRARY_TAB_PARAM];
-  const [tab,          setTab]          = useState(tabParam === 'history' ? 'history' : 'all');
+  // ?tab=media does the same for Books and games (web's link to that view),
+  // but only while the view exists (MEDIA_CATALOG_ENABLED, via MY_LISTS_TABS).
+  const linkedTab = tabParam === 'history' || (tabParam === 'media' && TABS.some(t => t.id === 'media')) ? tabParam : null;
+  const [tab,          setTab]          = useState(linkedTab ?? 'all');
   const [topDragging, setTopDragging]  = useState(false);
   // A custom or shared list opened from its cover: the page shows that one
   // list, as web's cover opens the list's own page.
@@ -488,7 +491,7 @@ export function MyListsScreen() {
   const [topType, setTopType] = useState<'movies' | 'tv'>('movies');
   // ?share=<card> opens History on that card. The param holds the tab on
   // History until the sheet closes, so a cold link does not land on All.
-  const viewTab = sharePreset || tabParam === 'history' ? 'history' : tab;
+  const viewTab = sharePreset ? 'history' : linkedTab ?? tab;
   const [typeFilters,  setTypeFilters]  = useState<string[]>([]);
   // core's filterByType passes null/undefined straight through, which is the
   // right contract for it but not worth threading through every call site here.
