@@ -2,7 +2,7 @@
 
 The iPhone app now asks the same question as the website. On an iPhone set to a time zone in the EU, the EEA, the UK or Switzerland, the first open shows "OK if Plot counts how you use the app?" and nothing is sent to PostHog until the person presses Allow. Everyone gets a "Share analytics with Plot" switch in Settings under Data & privacy. This has not been run on an iPhone or a simulator: it compiles and passes lint, nothing more. Savannah needs to try it in a TestFlight build before trusting it.
 
-Status: active
+Status: paused (on hold since 2026-12-13: Savannah is deciding whether the iPhone app needs a prompt at all. The app is not released yet. Do not continue or merge until she says so.)
 Branch: agent/2026-12-13-analytics-consent-iphone (stacked on agent/2026-12-13-analytics-consent, PR #1933, which is stacked on PR #1922)
 Worktree: bb thread worktree (thr_bthc2yh83a-1), not under ~/Developer/PLOT-worktrees
 Owner: Claude Code (bb thread), for Savannah
