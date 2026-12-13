@@ -8,7 +8,7 @@ import {
   StyleSheet, ActivityIndicator,
 } from 'react-native';
 import { TextInput } from '../../components/TextInput';
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ICON_PATHS } from '@plot/core/icons.js';
@@ -31,6 +31,7 @@ import { CUSTOM_LISTS } from '@plot/core/copy/customLists.js';
 import { useCalendarEvents, type CalendarEvent } from '../../hooks/useCalendarEvents';
 import { useGenres } from '@plot/core/useGenres.js';
 import { SEARCH_PALETTE } from '@plot/core/copy/searchPalette.js';
+import { catalogResultCard } from '@plot/core/mediaShelves.js';
 import { MEDIA } from '@plot/core/copy/media.js';
 import { MEDIA_PANEL } from '@plot/core/copy/mediaPanel.js';
 import { COMMON } from '@plot/core/copy/common.js';
@@ -157,6 +158,11 @@ function rowFacts(item: Hit, genres: { id: number; name: string }[], art: Return
       round: false,
       own: false,
     };
+  }
+  if (kind === 'catalog') {
+    // A book, audiobook or game: the same row, labelled as a movie's is.
+    const card = catalogResultCard(data as never);
+    return { title: card.title || MEDIA.unknown, meta: card.meta, kindLabel: card.kindLabel, thumb: card.coverUrl, round: false, own: false };
   }
   if (kind === 'collection') {
     return {
@@ -320,6 +326,8 @@ export default function SearchScreen() {
     } else if (kind === 'friend' && data.username) {
       if (!PUBLIC_PROFILES_ENABLED) return;
       router.push(`/(app)/u/${data.username}`);
+    } else if (kind === 'catalog' && data.id != null) {
+      router.push({ pathname: '/(app)/media/[id]', params: { id: String(data.id) } } as unknown as Href);
     } else {
       return;
     }
