@@ -34,10 +34,13 @@ test('samePanel compares id and type, and nothing is the same as no panel', () =
 
 test('a person has a panel address, like a title', () => {
   assert.deepEqual(parsePanelParam('?panel=person-287', true), { id: 287, type: 'person' });
-  // Talent pages are hidden for now (TALENT_PAGES_ENABLED): the address opens nothing.
-  assert.equal(parsePanelParam('?panel=person-287'), null);
-  assert.equal(panelTypeAllowed('person'), false);
+  // With talent pages hidden (TALENT_PAGES_ENABLED off) the address opens nothing.
+  assert.equal(parsePanelParam('?panel=person-287', false), null);
+  assert.equal(panelTypeAllowed('person', false), false);
   assert.equal(panelTypeAllowed('person', true), true);
+  // They are on, so that is also what happens by default.
+  assert.deepEqual(parsePanelParam('?panel=person-287'), { id: 287, type: 'person' });
+  assert.equal(panelTypeAllowed('person'), true);
   assert.equal(panelTypeAllowed('movie'), true);
   assert.equal(searchWithPanel('?view=upcoming', { id: 287, type: 'person' }), '?view=upcoming&panel=person-287');
 });

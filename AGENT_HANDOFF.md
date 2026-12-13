@@ -9,7 +9,12 @@ Search now understands a title with a person's name before or after it,
 such as "falling kj apa", "kj apa falling" or "al pacino heat". It shows the
 titles with that name that the person worked on, on web and iPhone. If the
 name is one TMDB (the film database Plot reads from) does not have, it shows
-the titles matching the title words instead of an empty list. Savannah needs
+the titles matching the title words instead of an empty list.
+
+Searching for an actor or director on their own is also back. It had been
+switched off on 2 Dec 2026 along with person pages; Savannah chose on
+13 Dec 2026 to bring all of it back: people in search, a person's page, and
+tappable cast and crew names. Following a person stays hidden. Savannah needs
 to decide whether to open a pull request.
 
 ## Record
@@ -26,8 +31,12 @@ to decide whether to open a pull request.
     `searchTitleWithoutTail`, only when the ordinary search found no title
     containing the query. A plain title search still costs one request.
   - Tests in `packages/core/tests/unit/search.test.js` and `tmdb.test.js`.
+  - `packages/core/features.js`: `TALENT_PAGES_ENABLED` is `true` (approved by
+    Savannah, 13 Dec 2026). No server job or migration belongs to it. Tests
+    and `docs/ops/pivot-cut-flags.md` updated to match.
 - **Checks passed:** `pnpm run check`, `pnpm run core:check`,
-  `pnpm run copy:check`, core unit tests (1767), web unit tests (754).
+  `pnpm run copy:check`, core unit tests (1767), web unit tests (754),
+  `tests/smoke/panel-route.spec.js` (6 passed, 1 skipped: the people-hidden case).
   `scripts/tests/titlePageIndexWrite.test.mjs` could not run in the sandbox
   (it starts a local Postgres); unrelated to this change.
 - **Tried against real TMDB data through the Staging proxy:** "falling kj apa",
@@ -43,4 +52,5 @@ to decide whether to open a pull request.
   rows at the top of the palette still match on the whole typed text. A
   query nothing answers can cost up to 13 requests (1 title, 6 person,
   then either 3 credits or 6 shortened titles); the Worker caches each.
-- **Approvals:** none needed so far; none given for merge.
+- **Approvals:** turning talent pages back on, given by Savannah on 13 Dec 2026. None given for merge.
+- **Still to check before merge:** a person in search and a person's page in the Cloudflare preview and on iPhone; the pricing and marketing copy was being rewritten on the assumption this stayed hidden.
