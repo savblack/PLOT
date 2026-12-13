@@ -27,7 +27,7 @@
     bodyChoice: 'You can accept or decline analytics cookies.',
     accept: 'Accept',
     decline: 'Decline',
-    privacyLink: 'Privacy policy',
+    privacyLink: 'Privacy Policy',
     accepted: 'Analytics cookies are on.',
     declined: 'Analytics cookies are off.',
     label: 'Analytics',

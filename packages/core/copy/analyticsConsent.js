@@ -14,6 +14,8 @@
    place of the first draft. "Cookies" here covers local storage too: PostHog
    keeps its identifier in both, and the privacy page says so. Both buttons carry the same
    weight on purpose: neither answer is the easy one. */
+import { COMMON } from './common.js';
+
 export const ANALYTICS_CONSENT = {
   // Screen-reader name for the card's region.
   label: 'Analytics',
@@ -26,7 +28,8 @@ export const ANALYTICS_CONSENT = {
   appBodyWhy: 'Analytics shows us which screens work and what breaks.',
   accept: 'Accept',
   decline: 'Decline',
-  privacyLink: 'Privacy policy',
+  // The app's one "Privacy Policy" label: read from common, not retyped here.
+  privacyLink: COMMON.privacyPolicy,
   accepted: 'Analytics cookies are on.',
   declined: 'Analytics cookies are off.',
   // The box on the privacy page.
