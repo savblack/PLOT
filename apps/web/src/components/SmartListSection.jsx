@@ -58,7 +58,7 @@ const dayLabel = (iso) => (iso ? shortDayMonth(dateToLocalStr(new Date(iso))) : 
  * }} props
  */
 export function SmartListSection({ list, customLists, historyEntries, historyReady, refine = (i) => i, onDeleted, Frame = ListSection, pageLayout = false, catalog: seedCatalog = null, clients = null }) {
-  const { user, openPanel, favorites, watchlist, watching, privateNotes, profile } = useApp();
+  const { user, openPanel, favorites, watchlist, watching, privateNotes, profile, screenReadOnly } = useApp();
   const art = useUserArtwork();
   const catalog = useGenreCatalog(seedCatalog);
   const fw = favoriteWords(profile?.region);
@@ -163,7 +163,7 @@ export function SmartListSection({ list, customLists, historyEntries, historyRea
         img={posterUrl(displayPosterPath(art.apply(item)), 'w185')}
         meta={meta(item)}
         {...(pageLayout ? cardState(item, historyEntries, privateNotes, watching?.items) : {})}
-        {...(pageLayout ? cardActions(item, favorites, watchlist, fw) : {})}
+        {...(pageLayout ? cardActions(item, favorites, watchlist, fw, screenReadOnly) : {})}
         onOpen={() => openPanel(item.tmdb_id, item.media_type)}
       />
     );

@@ -452,7 +452,7 @@ export function MyListsScreen() {
   const insets = useSafeAreaInsets();
   const glass = useGlassOnScroll();
   const { open: openPanel } = useMediaPanel();
-  const { userId, watchlist, watching, favorites, customLists, topLists, history, profile, refreshProfile, privateNotes } = useAppData();
+  const { userId, watchlist, watching, favorites, customLists, topLists, history, profile, refreshProfile, privateNotes, screenReadOnly } = useAppData();
   const markersOf = (item: any) => listCardMarkers(item, history.entries, privateNotes);
   const ui = useUiPrefs({ userId, saved: profile?.ui_prefs, onPersisted: refreshProfile });
   const fw = favoriteWords(profile?.region);
@@ -885,7 +885,7 @@ export function MyListsScreen() {
                     favSel.exit();
                   }}
                 />
-                <SectionAddButton onPress={() => setShowAddFav(true)} label={`Add to ${fw.pluralLower}`} />
+                {!screenReadOnly && <SectionAddButton onPress={() => setShowAddFav(true)} label={`Add to ${fw.pluralLower}`} />}
               </>
             }
           >
@@ -893,9 +893,9 @@ export function MyListsScreen() {
               favList.length === 0 ? (
                 <View style={styles.empty}>
                   <Text style={styles.emptyBody}>{favorites.favorites.length === 0 ? CUSTOM_LISTS.favoritesEmptyTap : CUSTOM_LISTS.noMatchingTitles}</Text>
-                  <TouchableOpacity style={styles.emptyAddBtn} onPress={() => setShowAddFav(true)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityLabel={`Add to ${fw.pluralLower}`} accessibilityRole="button">
+                  {!screenReadOnly && <TouchableOpacity style={styles.emptyAddBtn} onPress={() => setShowAddFav(true)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityLabel={`Add to ${fw.pluralLower}`} accessibilityRole="button">
                     <Text style={{ color: colors.textMuted, fontSize: 20 }}>+</Text>
-                  </TouchableOpacity>
+                  </TouchableOpacity>}
                 </View>
               ) : (
                 <PosterGrid
@@ -1132,7 +1132,9 @@ function CustomListCard({
   const { confirm, dialog } = useDialog();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { open: openPanel } = useMediaPanel();
-  const { userId, profile, history, watching, customLists, privateNotes } = useAppData();
+  // screenReadOnly: their free plan keeps Books or Games, so adding to a list
+  // is refused. Removing, renaming and sharing still work.
+  const { userId, profile, history, watching, customLists, privateNotes, screenReadOnly } = useAppData();
   const [open,     setOpen]     = useState(true);
   const [statusFilters, setStatusFilters] = useState<string[]>([]);
   const [view, setView] = useState<'grid' | 'rows'>('grid');
@@ -1239,9 +1241,9 @@ function CustomListCard({
             {shareable && <TouchableOpacity onPress={(event) => { event.stopPropagation(); onShare(); }} accessibilityRole="button" accessibilityLabel={COMMON.share} style={{ marginRight: spacing.sm }}>
               <Text style={styles.sectionActionText}>{COMMON.share}</Text>
             </TouchableOpacity>}
-            <TouchableOpacity onPress={onAddItem} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityLabel="Add item to list" accessibilityRole="button">
+            {!screenReadOnly && <TouchableOpacity onPress={onAddItem} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityLabel="Add item to list" accessibilityRole="button">
               <Text style={{ color: colors.textMuted, fontSize: 16, marginLeft: spacing.sm }}>+</Text>
-            </TouchableOpacity>
+            </TouchableOpacity>}
             <KebabMenu accessibilityLabel={`Open options for ${list.name}`} items={menuItems} />
           </>
         )}
@@ -1281,7 +1283,7 @@ function CustomListCard({
 
       {open && (
         items.length === 0 ? (
-          <TouchableOpacity style={styles.empty} onPress={onAddItem}>
+          <TouchableOpacity style={styles.empty} onPress={onAddItem} disabled={screenReadOnly}>
             <EmptyNote>{(list.items?.length || 0) === 0 ? CUSTOM_LISTS.listEmptyTap : CUSTOM_LISTS.noMatchingTitles}</EmptyNote>
           </TouchableOpacity>
         ) : view === 'rows' ? (

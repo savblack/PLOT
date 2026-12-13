@@ -24,7 +24,7 @@ import UpgradeSheet from './UpgradeSheet.jsx';
  * }} props
  */
 export default function CollectionFilms({ stub, parts, items, onOpenTitle }) {
-  const { user, customLists, profile } = useApp();
+  const { user, customLists, profile, screenReadOnly } = useApp();
   const [saveState, setSaveState] = useState({ status: 'idle', message: '' });
   const [showUpgrade, setShowUpgrade] = useState(false);
   const existingList = findDuplicateCustomList(customLists?.lists || [], stub.name);
@@ -118,7 +118,7 @@ export default function CollectionFilms({ stub, parts, items, onOpenTitle }) {
               {saveState.message}
             </span>
           )}
-          {saveState.status !== 'saved' && (
+          {saveState.status !== 'saved' && !screenReadOnly && (
             <button
               type="button"
               className="collection-card-save"

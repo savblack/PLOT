@@ -369,7 +369,7 @@ export function RankedCard({ item, rank, showRank = true, showMeta = true, openP
 const HERO_SYNOPSIS_MAX_CHARS = 200;
 function HeroCard({ item, openPanel, watchlist, badge = 'Trending #1' }) {
   const art = useUserArtwork();
-  const { favorites, profile } = useApp();
+  const { favorites, profile, screenReadOnly } = useApp();
   const fw       = favoriteWords(profile?.region);
   const [hovered, setHovered] = useState(false);
   const title    = item.title || item.name;
@@ -417,7 +417,8 @@ function HeroCard({ item, openPanel, watchlist, badge = 'Trending #1' }) {
         <button type="button" className="discover-hero-action discover-hero-action-secondary" onClick={openDetails}>
           View details
         </button>
-        <button
+        {/* Read-only on their free plan: only drawn where it would remove. */}
+        {(!screenReadOnly || saved) && <button
           type="button"
           className="discover-hero-action discover-hero-action-primary"
           onClick={() => watchlist.toggle({ ...item })}
@@ -426,7 +427,7 @@ function HeroCard({ item, openPanel, watchlist, badge = 'Trending #1' }) {
         >
           {saved ? <Icon name="check" size={14} strokeWidth={2.4} /> : <Icon name="bookmark" size={14} />}
           {saved ? MEDIA_PANEL.inWatchlist : MEDIA.saveToWatchlist}
-        </button>
+        </button>}
       </div>
 
       {/* Corner action buttons. Each shows itself when its own state is

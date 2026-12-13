@@ -2,6 +2,8 @@ import { useBroadcastPreferences } from '@plot/core/useBroadcastPreferences.js';
 import { usePrivateNotes } from '@plot/core/usePrivateNotes.js';
 import { ArtworkProvider } from '@plot/core/useUserArtwork.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
+import { useFreePlan } from '@plot/core/useFreePlan.js';
+import { screenReadOnly as isScreenReadOnly } from '@plot/core/freeType.js';
 /**
  * App-wide user data — mirrors web's AppProvider (src/App.jsx): the shared
  * core hooks are instantiated ONCE here and every screen consumes them via
@@ -41,6 +43,10 @@ interface AppData {
   topLists: any;
   history: any;
   accountValue: { titleCount: number | null; sessionCount: number | null; feltValue: boolean; importRefreshReady: boolean };
+  /** Their free plan keeps Books or Games: movie and TV controls that add or
+   *  change are hidden, because the database refuses them. Removing stays.
+   *  Always false while MEDIA_CATALOG_ENABLED is off. */
+  screenReadOnly: boolean;
 }
 
 const AppDataContext = createContext<AppData | null>(null);
@@ -62,6 +68,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     const timer = setInterval(() => setSessionActivityAt(Date.now()), 60_000);
     return () => clearInterval(timer);
   }, [active, userId]);
+  const { access } = useFreePlan({ userId, isPremium: profile ? isPremiumProfile(profile) : null });
+  const screenReadOnly = isScreenReadOnly(access);
   const broadcastPreferences = useBroadcastPreferences(userId);
   const watchlist   = useWatchlist(userId);
   const privateNotes = usePrivateNotes(userId);
@@ -78,7 +86,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   });
 
   return (
-    <AppDataContext.Provider value={{ broadcastPreferences, userId, user, profile, refreshProfile, privateNotes, watchlist, watching, favorites, customLists, topLists, history, accountValue }}>
+    <AppDataContext.Provider value={{ broadcastPreferences, userId, user, profile, refreshProfile, privateNotes, watchlist, watching, favorites, customLists, topLists, history, accountValue, screenReadOnly }}>
       <ArtworkProvider userId={userId} premium={!!profile && isPremiumProfile(profile)}>
         {children}
       </ArtworkProvider>

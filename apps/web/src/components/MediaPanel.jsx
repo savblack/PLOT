@@ -70,6 +70,7 @@ import TitleFootBar from './TitleFootBar.jsx';
 import { COMMON } from '../copy/common.js';
 import { MEDIA } from '../copy/media.js';
 import { MEDIA_PANEL } from '../copy/mediaPanel.js';
+import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
 import { SHOW_SHARED_LISTS } from '../launchFeatures.js';
 import { isSharedList } from '@plot/core/sharedLists.js';
 import { MemberStack } from './CollaborativeListParts.jsx';
@@ -267,7 +268,7 @@ function UpNextCard({ tvId, details, progress, whereToWatch, onSeriesFinished })
 
 /* ── Season selector + episode list ── */
 export function EpisodeGuide({ tvId, currentProgress, details, timezone, onSeriesFinished, onSeasonChange }) {
-  const { watching, user } = useApp();
+  const { watching, user, screenReadOnly } = useApp();
   const sparse = useEpisodeWatches(user?.id, tvId);
   const specials = useSpecialEpisodeWatches(user?.id, tvId);
   const episodeStates = { ...specials.states, ...sparse.states };
@@ -540,7 +541,10 @@ export function EpisodeGuide({ tvId, currentProgress, details, timezone, onSerie
     setSeasonPending(false);
   };
 
-  const isTracking = !!currentProgress || sparse.hasEpisodes;
+  // No ticks when movies and TV are read-only on their free plan: ticking and
+  // unticking both rewrite progress, which the database refuses. What they
+  // watched still shows.
+  const isTracking = (!!currentProgress || sparse.hasEpisodes) && !screenReadOnly;
 
   return (
     <div>
@@ -1180,7 +1184,7 @@ function AddToCustomListSheet({ details, itemId, itemType, onClose }) {
 }
 
 export default function MediaPanel({ itemId, itemType, initialListOpen = false, closing, onClose, onBrowse }) {
-  const { watchlist, watching, user, profile, favorites, customLists, openPanel } = useApp();
+  const { watchlist, watching, user, profile, favorites, customLists, openPanel, screenReadOnly } = useApp();
   const art = useUserArtwork();
   const followPerson = useFollowPerson();
   const [talentId, setTalentId] = useState(null);
@@ -1672,7 +1676,7 @@ export default function MediaPanel({ itemId, itemType, initialListOpen = false, 
 
   return (
     <>
-      {showListSheet && details && (
+      {showListSheet && details && !screenReadOnly && (
         <AddToCustomListSheet
           details={details}
           itemId={itemId}
@@ -1808,16 +1812,20 @@ export default function MediaPanel({ itemId, itemType, initialListOpen = false, 
                 share are icons. Every one is sized to itself rather than
                 stretched to a share of the panel, so the row reads as controls
                 rather than as a wall. ── */}
+            {/* Movies and TV read-only on their free plan (App.jsx): say so
+                once, and keep only what removes (the database refuses the
+                rest) and Share. */}
+            {screenReadOnly && <p className="panel-read-only">{FREE_PLAN.readOnly.screen}</p>}
             <div className="panel-actions-row">
-              <button
+              {(!screenReadOnly || inList) && <button
                 className={`panel-pill${inList ? ' panel-pill--saved' : ''}`}
                 onClick={handleSaveFromPanel}
               >
                 {inList ? <Icon name="check" size={14} strokeWidth={2.4} /> : <Icon name="bookmark" size={15} />}
                 <span className="panel-pill-label" translate="no">{inList ? MEDIA_PANEL.inWatchlist : MEDIA_PANEL.addToWatchlist}</span>
-              </button>
+              </button>}
 
-              <div className="panel-status" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setShowStatusDropdown(false); }}>
+              {(!screenReadOnly || isWatching || watched) && <div className="panel-status" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setShowStatusDropdown(false); }}>
                 <button
                   className={`panel-pill panel-pill--status${isWatching ? ' panel-pill--watching' : watched ? ' panel-pill--watched' : ''}`}
                   onClick={() => setShowStatusDropdown(v => !v)}
@@ -1840,8 +1848,8 @@ export default function MediaPanel({ itemId, itemType, initialListOpen = false, 
                       { label: MEDIA_PANEL.watching, action: () => runStatusAction(MEDIA_PANEL.updating, handleWatchingStatus), hidden: isMovie },
                       { label: MEDIA.watched, action: () => runStatusAction(MEDIA_PANEL.updating, () => handleWatchedStatus(false)) },
                       { label: MEDIA_PANEL.didntFinish, action: () => runStatusAction(MEDIA_PANEL.updating, () => handleWatchedStatus(true)) },
-                      { label: MEDIA_PANEL.clearStatus, action: () => runStatusAction(MEDIA_PANEL.clearing, handleClearStatus), hidden: !(isWatching || watched), muted: true },
-                    ].filter(o => !o.hidden).map(opt => (
+                      { label: MEDIA_PANEL.clearStatus, action: () => runStatusAction(MEDIA_PANEL.clearing, handleClearStatus), hidden: !(isWatching || watched), muted: true, removes: true },
+                    ].filter(o => !o.hidden && (!screenReadOnly || o.removes)).map(opt => (
                       <button
                         key={opt.label}
                         className={`panel-status-option${opt.muted ? ' panel-status-option--muted' : ''}`}
@@ -1853,10 +1861,10 @@ export default function MediaPanel({ itemId, itemType, initialListOpen = false, 
                     ))}
                   </div>
                 )}
-              </div>
+              </div>}
 
               <div className="panel-icon-group">
-              {FAVOURITES_ENABLED && (
+              {FAVOURITES_ENABLED && (!screenReadOnly || isFav) && (
                 <button
                   className={`panel-icon-btn${isFav ? ' panel-icon-btn--fav' : ''}`}
                   onClick={() => favorites.toggleFavorite({ ...details, id: itemId, media_type: itemType })}
@@ -1866,13 +1874,13 @@ export default function MediaPanel({ itemId, itemType, initialListOpen = false, 
                   <HeartIcon filled={isFav} size={17} />
                 </button>
               )}
-              <button
+              {!screenReadOnly && <button
                 className={`panel-icon-btn${isInAnyList ? ' panel-icon-btn--on' : ''}`}
                 onClick={() => setShowListSheet(true)}
                 aria-label={isInAnyList ? MEDIA_PANEL.onList : MEDIA_PANEL.list}
               >
                 <ListIcon size={17} />
-              </button>
+              </button>}
               <button
                 className={`panel-icon-btn${shareCopied ? ' panel-icon-btn--fav' : ''}`}
                 onClick={() => shareTitle({ tmdbId: itemId, mediaType: itemType, title })}
@@ -1892,7 +1900,7 @@ export default function MediaPanel({ itemId, itemType, initialListOpen = false, 
                 show they follow (saved or watching), since that is who gets them. */}
             {!isMovie && details && (inList || isWatching) && <EpisodeAlertsCard show={details} />}
 
-            {!isMovie && isWatching && details && (
+            {!isMovie && isWatching && details && !screenReadOnly && (
               <UpNextCard
                 tvId={itemId}
                 details={details}
@@ -2010,7 +2018,7 @@ export default function MediaPanel({ itemId, itemType, initialListOpen = false, 
                             <> <a href={whereToWatch.justwatchLink} target="_blank" rel="noopener">Check JustWatch</a></>
                           )}
                         </p>
-                        {showStreamingArrivalAsk(itemType, hasWatchOffers) && (
+                        {showStreamingArrivalAsk(itemType, hasWatchOffers) && !screenReadOnly && (
                           <StreamingArrivalAsk
                             userId={user?.id}
                             movie={details}
@@ -2215,7 +2223,9 @@ export default function MediaPanel({ itemId, itemType, initialListOpen = false, 
           </div>
         )}
 
-        {!talentId && !loading && !detailsError && details && (
+        {/* Read-only on their free plan: no question for an unwatched title; a
+            watched one keeps its rating and review on show, not editable. */}
+        {!talentId && !loading && !detailsError && details && (!screenReadOnly || watched) && (
           <TitleFootBar
             key={`${itemType}:${itemId}`}
             itemId={itemId}
@@ -2228,7 +2238,8 @@ export default function MediaPanel({ itemId, itemType, initialListOpen = false, 
             watchedAt={savedWatchedAt}
             isTv={!isMovie}
             isWatching={isWatching}
-            busy={footBusy || !!statusActionPending}
+            busy={footBusy || !!statusActionPending || screenReadOnly}
+            readOnly={screenReadOnly}
             isPublicProfile={!!profile?.is_public}
             hasUser={!!user}
             onMarkWatched={footMarkWatched}

@@ -69,10 +69,10 @@ export function FeedRow({ item, today, saved, onSave, onOpen }) {
         </span>
       </button>
       <span className="people-row-when">{whenLine(item, today)}</span>
-      <button type="button" className={`btn btn-secondary btn-xs people-row-save${saved ? ' people-row-save--on' : ''}`} onClick={onSave} aria-pressed={saved}>
+      {onSave && <button type="button" className={`btn btn-secondary btn-xs people-row-save${saved ? ' people-row-save--on' : ''}`} onClick={onSave} aria-pressed={saved}>
         <Icon name="bookmark" filled={saved} />
         {saved ? P.page.saved : P.page.save}
-      </button>
+      </button>}
     </div>
   );
 }
@@ -118,7 +118,7 @@ function PersonAvatar({ path, name }) {
 }
 
 /** Pure layout; data comes from YourPeopleView (and from a story). */
-export function YourPeoplePage({ follows, items, today, loading, view, setView, typeFilters, setTypeFilters, follow, onUnfollow, onOpenPerson, onOpenTitle, isSaved, onSave }) {
+export function YourPeoplePage({ follows, items, today, loading, view, setView, typeFilters, setTypeFilters, follow, onUnfollow, onOpenPerson, onOpenTitle, isSaved, onSave, readOnly = false }) {
   const art = useUserArtwork();
   const filtered = filterFeedByType(items, typeFilters);
   const todayYear = Number(today.slice(0, 4));
@@ -171,7 +171,7 @@ export function YourPeoplePage({ follows, items, today, loading, view, setView, 
               <div className="cal-stream-month"><h2 className="cal-stream-month-name">{section.title}</h2><span className="cal-stream-month-count">{P.page.titleCount(section.items.length)}</span></div>
               <div className="people-rows">
                 {section.items.map(item => (
-                  <FeedRow key={item.key} item={item} today={today} saved={isSaved(item)} onSave={() => onSave(item)} onOpen={() => onOpenTitle(item)} />
+                  <FeedRow key={item.key} item={item} today={today} saved={isSaved(item)} onSave={readOnly && !isSaved(item) ? undefined : () => onSave(item)} onOpen={() => onOpenTitle(item)} />
                 ))}
               </div>
             </section>
@@ -184,7 +184,7 @@ export function YourPeoplePage({ follows, items, today, loading, view, setView, 
 }
 
 export default function YourPeopleView() {
-  const { user, profile, openPanel, watchlist } = useApp();
+  const { user, profile, openPanel, watchlist, screenReadOnly } = useApp();
   const people = usePeopleFollows(user?.id);
   const follow = useFollowPerson();
   const [view, setView] = useState('date');
@@ -208,6 +208,7 @@ export default function YourPeopleView() {
       onOpenPerson={id => openPanel(id, 'person', 'your_people')}
       onOpenTitle={item => openPanel(item.tmdbId, item.mediaType, 'your_people')}
       isSaved={item => watchlist.isInList(item.tmdbId)}
+      readOnly={screenReadOnly}
       onSave={item => watchlist.toggle({ id: item.tmdbId, media_type: item.mediaType, title: item.title, name: item.title, poster_path: item.posterPath })}
     />
   );

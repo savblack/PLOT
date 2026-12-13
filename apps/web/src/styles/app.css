@@ -3442,6 +3442,9 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
 .panel-status-option--muted { color: var(--text-muted); }
 .panel-status-option:disabled { opacity: 0.6; cursor: default; }
 
+/* Movies and TV read-only on their free plan: a quiet line above the actions. */
+.panel-read-only { margin: 0 0 0.75rem; font-size: 0.85rem; color: var(--text-secondary); }
+
 .panel-status-error {
   margin: -0.25rem 0 1rem;
   padding: 0.7rem 0.85rem;

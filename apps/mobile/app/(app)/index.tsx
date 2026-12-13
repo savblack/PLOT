@@ -154,7 +154,9 @@ function PosterCard({ item, onPress, saved, onSave, isFav, onFavorite }: {
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const { profile } = useAppData();
+  // screenReadOnly: their free plan keeps Books or Games. A card then only
+  // offers taking a title off (removing is allowed), never adding it.
+  const { profile, screenReadOnly } = useAppData();
   const row = useRowLayout();
   const posterScale = useHomePosterScale();
   const art = useUserArtwork();
@@ -171,7 +173,7 @@ function PosterCard({ item, onPress, saved, onSave, isFav, onFavorite }: {
         onPress={onPress}
         trailing={(
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            {FAVOURITES_ENABLED && (
+            {FAVOURITES_ENABLED && (!screenReadOnly || isFav) && (
               <TouchableOpacity
                 onPress={onFavorite}
                 hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
@@ -182,7 +184,7 @@ function PosterCard({ item, onPress, saved, onSave, isFav, onFavorite }: {
                 <HeartIcon color={isFav ? colors.accent : colors.textMuted} filled={isFav} />
               </TouchableOpacity>
             )}
-            <TouchableOpacity
+            {(!screenReadOnly || saved) && <TouchableOpacity
               onPress={onSave}
               hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
               style={{ padding: spacing.sm }}
@@ -190,7 +192,7 @@ function PosterCard({ item, onPress, saved, onSave, isFav, onFavorite }: {
               accessibilityRole="button"
             >
               <BookmarkGlyph saved={saved} size={16} colors={colors} />
-            </TouchableOpacity>
+            </TouchableOpacity>}
           </View>
         )}
       />
@@ -205,7 +207,7 @@ function PosterCard({ item, onPress, saved, onSave, isFav, onFavorite }: {
           : <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.surfaceSunken }]} />
         }
         {/* Heart — favourite (top left, in the former type-chip slot) */}
-        {FAVOURITES_ENABLED && (
+        {FAVOURITES_ENABLED && (!screenReadOnly || isFav) && (
           <TouchableOpacity
             style={[styles.cardActionBtn, styles.cardActionBtnLeft]}
             onPress={onFavorite}
@@ -217,7 +219,7 @@ function PosterCard({ item, onPress, saved, onSave, isFav, onFavorite }: {
           </TouchableOpacity>
         )}
         {/* Bookmark — watchlist (top right) */}
-        <TouchableOpacity
+        {(!screenReadOnly || saved) && <TouchableOpacity
           style={styles.cardActionBtn}
           onPress={onSave}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -225,7 +227,7 @@ function PosterCard({ item, onPress, saved, onSave, isFav, onFavorite }: {
           accessibilityRole="button"
         >
           <BookmarkGlyph saved={saved} onImage size={15} colors={colors} />
-        </TouchableOpacity>
+        </TouchableOpacity>}
       </View>
       <PosterCaption title={title} meta={cardMetaLine(item)} />
     </TouchableOpacity>
@@ -242,6 +244,7 @@ function ChartRow({ item, rank, saved, onSave, onPress }: {
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const { screenReadOnly } = useAppData();
   const art = useUserArtwork();
   const title = item.title || item.name || '';
   const img   = posterUrl(displayPosterPath(art.apply(item)), 'w92');
@@ -262,7 +265,7 @@ function ChartRow({ item, rank, saved, onSave, onPress }: {
         <Text style={styles.chartTitle} numberOfLines={2}>{title}</Text>
         <Text style={styles.chartMeta}>{cardMetaLine(item)}</Text>
       </View>
-      <TouchableOpacity
+      {(!screenReadOnly || saved) && <TouchableOpacity
         style={[styles.chartSaveBtn, saved && styles.chartSaveBtnSaved]}
         onPress={onSave}
         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -270,7 +273,7 @@ function ChartRow({ item, rank, saved, onSave, onPress }: {
         accessibilityRole="button"
       >
         <BookmarkGlyph saved={saved} size={13} colors={colors} />
-      </TouchableOpacity>
+      </TouchableOpacity>}
     </TouchableOpacity>
   );
 }
@@ -288,6 +291,7 @@ function HeroCard({ item, onPress, saved, onSave, cardStyle, badge = 'TRENDING #
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const { screenReadOnly } = useAppData();
   const art = useUserArtwork();
   const shown = art.apply(item);
   const title    = item.title || item.name || '';
@@ -299,7 +303,7 @@ function HeroCard({ item, onPress, saved, onSave, cardStyle, badge = 'TRENDING #
         <Image source={{ uri: backdrop }} style={StyleSheet.absoluteFill} resizeMode="cover" />
       )}
       <View style={styles.heroGradient} />
-      <TouchableOpacity
+      {(!screenReadOnly || saved) && <TouchableOpacity
         style={styles.heroSaveCircle}
         onPress={onSave}
         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -307,7 +311,7 @@ function HeroCard({ item, onPress, saved, onSave, cardStyle, badge = 'TRENDING #
         accessibilityRole="button"
       >
         <BookmarkGlyph saved={saved} onImage size={16} strokeWidth={2} colors={colors} />
-      </TouchableOpacity>
+      </TouchableOpacity>}
       <View style={styles.heroContent}>
         <View style={styles.trendingBadge}>
           <Text style={styles.trendingBadgeText}>{badge}</Text>
@@ -471,7 +475,7 @@ function PosterCardRanked({ item, rank, onPress, saved, onSave, isFav, onFavorit
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const posterScale = useHomePosterScale();
-  const { profile } = useAppData();
+  const { profile, screenReadOnly } = useAppData();
   const art = useUserArtwork();
   const fw        = favoriteWords(profile?.region);
   const title     = item.title || item.name || '';
@@ -487,7 +491,7 @@ function PosterCardRanked({ item, rank, onPress, saved, onSave, isFav, onFavorit
         {/* Rank number — bottom left, no circle (matches web) */}
         <Text style={styles.rankBadgeText}>{rank}</Text>
         {/* Heart — favourite (top left, in the former type-chip slot) */}
-        {FAVOURITES_ENABLED && (
+        {FAVOURITES_ENABLED && (!screenReadOnly || isFav) && (
           <TouchableOpacity
             style={[styles.cardActionBtn, styles.cardActionBtnLeft]}
             onPress={onFavorite}
@@ -499,7 +503,7 @@ function PosterCardRanked({ item, rank, onPress, saved, onSave, isFav, onFavorit
           </TouchableOpacity>
         )}
         {/* Bookmark — watchlist (top right) */}
-        <TouchableOpacity
+        {(!screenReadOnly || saved) && <TouchableOpacity
           style={styles.cardActionBtn}
           onPress={onSave}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -507,7 +511,7 @@ function PosterCardRanked({ item, rank, onPress, saved, onSave, isFav, onFavorit
           accessibilityRole="button"
         >
           <BookmarkGlyph saved={saved} onImage size={15} colors={colors} />
-        </TouchableOpacity>
+        </TouchableOpacity>}
       </View>
       <PosterCaption title={title} meta={cardMetaLine(item)} />
     </TouchableOpacity>

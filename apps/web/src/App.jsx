@@ -34,6 +34,8 @@ import { useCustomLists }  from './hooks/useCustomLists.js';
 import UndoToast from './components/UndoToast.jsx';
 import NoticeToast from './components/NoticeToast.jsx';
 import FreePlanChoice from './components/FreePlanChoice.jsx';
+import { useFreePlan } from '@plot/core/useFreePlan.js';
+import { screenReadOnly as isScreenReadOnly } from '@plot/core/freeType.js';
 import EpisodeAlertsPrompt from './components/EpisodeAlertsPrompt.jsx';
 import StreakToast from './components/StreakToast.jsx';
 import { FollowToastHost } from './components/PeopleFollow.jsx';
@@ -385,6 +387,11 @@ export default function App() {
   const topLists     = useTopLists(TOP_FIVE_ENABLED ? user?.id : null);
   const favorites    = useFavorites(user?.id, { watching, watchlist });
   const customLists  = useCustomLists(user?.id, { includeShared: SHOW_SHARED_LISTS });
+  // Their free plan keeps Books or Games: movie and TV controls that add or
+  // change are not drawn (the database refuses them). Always false while
+  // MEDIA_CATALOG_ENABLED is off.
+  const { access: planAccess } = useFreePlan({ userId: user?.id, isPremium: profile ? isPremiumProfile(profile) : null });
+  const screenReadOnly = isScreenReadOnly(planAccess);
 
   /* ── Pending "save to watchlist" deep link (newsletter / chart page) ── */
   const handleSaveResult = useCallback((result) => {
@@ -471,6 +478,7 @@ export default function App() {
     customLists,
     refreshProfile,
     uiPrefs,
+    screenReadOnly,
   };
 
   return (
@@ -491,7 +499,7 @@ export default function App() {
 
       {searchOpen && <SearchPalette onClose={closeSearch} initialQuery={searchSeed} />}
 
-      {savePrompt && (
+      {savePrompt && !screenReadOnly && (
         <SaveRecommendationPrompt
           {...savePrompt}
           watchlist={watchlist}

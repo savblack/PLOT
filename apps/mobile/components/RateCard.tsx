@@ -21,7 +21,7 @@ type Entry = { tmdb_id: number; media_type: string; title?: string; poster_path?
 export default function RateCard({ userId }: { userId: string }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const { history } = useAppData();
+  const { history, screenReadOnly } = useAppData();
   const { open } = useMediaPanel();
   const [dismissed, setDismissed] = useState<Set<string> | null>(null);
   const [busy, setBusy] = useState(false);
@@ -46,7 +46,8 @@ export default function RateCard({ userId }: { userId: string }) {
     return () => clearTimeout(t);
   }, [justRated]);
 
-  if (!entry && !justRated) return null;
+  // Their free plan keeps Books or Games: a rating would be refused, so do not ask.
+  if (screenReadOnly || (!entry && !justRated)) return null;
 
   const mediaType = (entry?.media_type === 'tv' ? 'tv' : 'movie') as 'movie' | 'tv';
 

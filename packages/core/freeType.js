@@ -94,6 +94,22 @@ export function canTrack(access, kind) {
   return Boolean(group) && access?.[group] === 'full';
 }
 
+/**
+ * Whether the movie and TV controls should be hidden: the person picked Books
+ * or Games, so the database refuses every movie and TV save
+ * (enforce_screen_tracking). Controls that only remove something stay.
+ *
+ * Not true for someone who has not answered the question yet, although
+ * typeAccess() calls everything read-only for them: the database does not
+ * limit them, and the question is what they see.
+ *
+ * @param {TypeAccess|null|undefined} access
+ * @returns {boolean}
+ */
+export function screenReadOnly(access) {
+  return Boolean(access?.freeType) && access.screen === 'read_only';
+}
+
 // Kept importable from here; it lives with the failure reporter that uses it.
 export { isReadOnlyRefusal };
 

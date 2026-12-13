@@ -14,18 +14,21 @@ export function cardState(item, historyEntries, privateNotes, watchingItems) {
   };
 }
 
-export function cardActions(item, favorites, watchlist, fw) {
+// `readOnly`: movies and TV are read-only on their free plan (useApp().screenReadOnly).
+// A toggle that would add is left out; one that removes stays.
+export function cardActions(item, favorites, watchlist, fw, readOnly = false) {
   const id = Number(item.tmdb_id);
   const type = item.media_type || 'movie';
   const normalized = { ...item, id, tmdb_id: id, media_type: type };
   const isFavorite = favorites.isFavorite(id);
   const isBookmarked = watchlist.isInList(id);
   // No onToggleFavorite means ListCard draws no heart.
-  const favourite = FAVOURITES_ENABLED ? {
+  const favourite = FAVOURITES_ENABLED && !(readOnly && !isFavorite) ? {
     isFavorite,
     favoriteLabel: isFavorite ? `Remove ${item.title || item.name} from ${fw.pluralLower}` : `Add ${item.title || item.name} to ${fw.pluralLower}`,
     onToggleFavorite: () => favorites.toggleFavorite(normalized),
   } : {};
+  if (readOnly && !isBookmarked) return favourite;
   return {
     ...favourite,
     isBookmarked,

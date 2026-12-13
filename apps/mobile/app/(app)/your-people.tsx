@@ -65,6 +65,9 @@ function FeedRow({ item, today, saved, onSave, onOpen }: {
   onOpen: () => void;
 }) {
   const { colors } = useTheme();
+  // Their free plan keeps Books or Games: saving a movie or show is refused,
+  // so the button stays only where it takes a saved title off.
+  const { screenReadOnly } = useAppData();
   const art = useUserArtwork();
   const poster = posterUrl(displayPosterPath(art.apply(feedDisplayItem(item))), 'w92');
   const chips: { key: string; tone: 'today' | 'quiet' | 'default'; label: string }[] = [];
@@ -87,7 +90,7 @@ function FeedRow({ item, today, saved, onSave, onOpen }: {
           {chips.map(c => <PeopleChip key={c.key} label={c.label} tone={c.tone} />)}
         </View>
       ) : null}
-      trailing={(
+      trailing={screenReadOnly && !saved ? undefined : (
         <TouchableOpacity
           onPress={onSave}
           accessibilityRole="button"

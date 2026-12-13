@@ -34,7 +34,7 @@ const countItems  = (day) => day.items.length;
    CalendarView
 ═══════════════════════════════════════ */
 export default function CalendarView() {
-  const { openPanel, watchlist, watching, reminders } = useApp();
+  const { openPanel, watchlist, watching, reminders, screenReadOnly } = useApp();
   const [searchParams] = useSearchParams();
   const fromLink = calendarSuggestRequested(searchParams);
   const [suggestOpen, setSuggestOpen] = useState(false);
@@ -98,7 +98,9 @@ export default function CalendarView() {
   // something different beside it. The card is for My dates only; All
   // releases is the feed you add from.
   const calendarEmpty = suggestState === 'start' || suggestState === 'quiet';
-  const suggestCard = view === 'mine' && suggestState === 'more' ? <CalendarSuggestCard state={suggestState} onOpen={openSuggest} /> : null;
+  // Read-only on their free plan: the suggestions sheet only adds, so it is
+  // not offered and a link does not open it.
+  const suggestCard = view === 'mine' && suggestState === 'more' && !screenReadOnly ? <CalendarSuggestCard state={suggestState} onOpen={openSuggest} /> : null;
   const emptyCopy = calendarEmpty ? CALENDAR_VIEW.suggestCard[suggestState] : null;
 
   /* ── All releases ── */
@@ -208,7 +210,7 @@ export default function CalendarView() {
                 ? <EmptyState title={CALENDAR_VIEW.empty.filtered} body={CALENDAR_VIEW.empty.filteredBody} />
                 : emptyCopy
                   ? <EmptyState title={emptyCopy.title} body={emptyCopy.body}
-                      action={<button type="button" className="btn btn-secondary btn-sm" onClick={openSuggest}>{emptyCopy.action}</button>} />
+                      action={screenReadOnly ? null : <button type="button" className="btn btn-secondary btn-sm" onClick={openSuggest}>{emptyCopy.action}</button>} />
                   : <EmptyState title={CALENDAR_VIEW.empty.title} body={CALENDAR_VIEW.empty.body} />}
               renderDay={(day) => <CalendarEventRows day={day} openPanel={openPanel} />}
             />
@@ -234,7 +236,7 @@ export default function CalendarView() {
         </div>
       </div>
       <UpcomingSuggestionsSheet
-        open={suggestOpen}
+        open={suggestOpen && !screenReadOnly}
         onClose={closeSuggest}
         watchlist={watchlist}
         watching={watching}
