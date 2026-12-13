@@ -175,7 +175,7 @@ Ko-fi `AUD` tip and a Stripe `aud` payment land in the same dashboard series.
 
 ### Books, audiobooks and games
 
-Hidden while `MEDIA_CATALOG_ENABLED` is off, so neither event fires today. Both
+On with `MEDIA_CATALOG_ENABLED` (neither event fires while that switch is off). Both
 are fired from `packages/core/mediaLibrary.js` after the write succeeds, so web
 and iPhone count the same action once.
 

@@ -18,7 +18,7 @@ that day. Nothing here should be done without Savannah's explicit yes for produc
 ## Why it cannot be switched on early
 
 The clock starts at switch-on. If the row is written while books and games are still
-hidden (`MEDIA_CATALOG_ENABLED` is `false` in `packages/core/features.js`), nobody sees
+hidden (`MEDIA_CATALOG_ENABLED` is `false` on `main` in `packages/core/features.js`), nobody sees
 anything, the 14 days run out unseen, and on the day books and games appear every
 existing account is asked the question at once. The apps also only read the rule while
 `MEDIA_CATALOG_ENABLED` is on.
@@ -28,7 +28,12 @@ whether or not books and games are visible.
 
 ## Before the day
 
-- [ ] The IGDB commercial agreement and Hardcover's written OK are in hand.
+- [x] The IGDB commercial agreement is in hand (in writing; Savannah, 13 Dec 2026).
+- [ ] Hardcover's written OK. No code calls Hardcover yet (books come from Open Library),
+      so this is needed before that source is added, not before books go live.
+- [ ] A Twitch developer app exists and its `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET` are
+      set as function secrets in production. IGDB is reached through them; without both, a
+      game search finds nothing.
 - [ ] `MEDIA_CATALOG_ENABLED` is `true` on `main` and deployed on web, and the edge
       secret `CATALOG_SEARCH_ENABLED` is set in production.
 - [ ] An iPhone build with books, games and the question is live in the App Store. An
