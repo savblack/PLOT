@@ -26,6 +26,7 @@ import { scheduleTitleIndexWrite, type IndexedTitle } from '../_shared/titlePage
 import { reportError } from '../_shared/posthogLog.ts';
 import { renderTitlesSitemap, stripAdultFromSitemapXml } from '../_shared/titleSitemap.js';
 import { adultTitleReason, tmdbKeywordNames } from '../_shared/adultTitles.js';
+import { signupLinkFor } from '../_shared/signupLinks.generated.js';
 
 const SITE = 'https://theplot.tv';
 const APP = 'https://app.theplot.tv';
@@ -77,8 +78,8 @@ ${head}
 <link rel="preload" href="${SITE}/fonts/DMSans-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="${SITE}/fonts/Gabarito-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${SITE}/_partials/footer.css">
-<link rel="stylesheet" href="${SITE}/title-page.css?v=8f16ac3d2512">
-<script defer src="${SITE}/title-page.js?v=4c16ecc073d2"></script>
+<link rel="stylesheet" href="${SITE}/title-page.css?v=9d4f7f73a963">
+<script defer src="${SITE}/title-page.js?v=54b2b60e16ca"></script>
 </head>
 <body>
 ${GTM_NOSCRIPT}
@@ -407,6 +408,26 @@ Deno.serve(async (req) => {
     const days = (Date.now() - new Date(date).getTime()) / 86400000;
     inCinemas = days >= 0 && days <= 90 && streaming.length === 0 && rentBuy.length === 0;
   }
+  // Affiliate sign-up links, from the same list and matching the apps use
+  // (packages/core/signupLinks.js, bundled into _shared). A quiet text link per
+  // service, beside the pills and never instead of them: the pills still open
+  // the where-to-watch page, and which services are listed, and their order,
+  // does not change. Capped at three so a title sold through many Amazon
+  // add-ons does not grow a wall of links.
+  const signups: { label: string; url: string; service: string; providerId: number }[] = [];
+  for (const provider of [...streaming, ...rentBuy]) {
+    const link = signupLinkFor({ offer: provider, region });
+    if (!link) continue;
+    const label = link.via ? `Sign up for ${link.service} on ${link.via}` : `Sign up for ${link.service}`;
+    if (signups.length < 3 && !signups.some((s) => s.label === label)) {
+      signups.push({ label, url: link.url, service: link.service, providerId: link.providerId });
+    }
+  }
+  const signupRow = signups.length
+    ? `<div class="watch-row"><span class="watch-label">No account?</span><div class="signups">${signups.map((s) =>
+        `<a class="signup-link" href="${esc(s.url)}" target="_blank" rel="noopener nofollow sponsored" data-signup-service="${esc(s.service)}" data-provider-id="${s.providerId}" data-region="${esc(region)}">${esc(s.label)}<span class="sr-only"> (opens in a new tab)</span></a>`
+      ).join('')}</div></div>`
+    : '';
   const saveHref = `${APP}/save?media_type=${type}&tmdb_id=${id}&src=title_page`;
   const available = streaming.length > 0 || rentBuy.length > 0;
   const experimentCopy = available ? 'Save to your watchlist.' : 'Get notified when it streams.';
@@ -443,10 +464,11 @@ Deno.serve(async (req) => {
       rentBuy.length
         ? `<div class="watch-row"><span class="watch-label">Rent or buy</span><div class="provs">${rentBuy.map((p) => provChip(p, watchHref, region)).join('')}</div></div>`
         : '',
+      signupRow,
     ].filter(Boolean).join('');
     watchBody = `<div class="watch">${rows}</div>
   <div class="card-foot">
-    <span class="src">Availability from JustWatch via TMDB. Changes over time.${watchHref ? ' Watch links open this title on TMDB, where you can pick your service.' : ''}</span>
+    <span class="src">Availability from JustWatch via TMDB. Changes over time.${watchHref ? ' Watch links open this title on TMDB, where you can pick your service.' : ''}${signups.length ? ' Plot may earn a commission on sign-ups.' : ''}</span>
     <a class="cta" href="${esc(saveHref)}" data-cta="title_save"><span class="cta-control-copy">Save to your Plot</span><span class="cta-test-copy">Save to your watchlist.</span></a>
   </div>`;
   } else if (inCinemas) {

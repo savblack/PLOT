@@ -29,6 +29,10 @@ document.addEventListener('click',function(ev){var a=ev.target&&ev.target.closes
    signed-in people, and an anonymous visit here must not count towards it.
    The page URL is /movie|tv/<slug>-<tmdb id>, so type and id are read from it. */
 document.addEventListener('click',function(ev){var a=ev.target&&ev.target.closest&&ev.target.closest('a.prov-link');if(!a)return;var m=/^\/(movie|tv)\/.*?(\d+)$/.exec(location.pathname);posthog.capture('title_page_watch_link_clicked',{provider_name:a.getAttribute('data-provider')||'',with_ads:!!a.querySelector('.prov-tier'),media_type:m?m[1]:null,tmdb_id:m?Number(m[2]):null,region:a.getAttribute('data-region')||null,source:'title_page'});},true);
+/* A "Sign up for <service>" affiliate link was clicked. The same event and
+   properties as the app's pop-up (signupLinkClickProps in
+   packages/core/signupLinks.js), plus source, so one chart counts both. */
+document.addEventListener('click',function(ev){var a=ev.target&&ev.target.closest&&ev.target.closest('a.signup-link');if(!a)return;var m=/^\/(movie|tv)\/.*?(\d+)$/.exec(location.pathname);posthog.capture('signup_link_clicked',{service:a.getAttribute('data-signup-service')||'',provider_id:Number(a.getAttribute('data-provider-id'))||null,tmdb_id:m?Number(m[2]):null,media_type:m?m[1]:null,region:a.getAttribute('data-region')||null,source:'title_page'});},true);
 /* Forward this visit's real acquisition params onto the app links, so a
    visitor who arrived here from social or search keeps their true source
    across the hop. Mirrors forwardAttribution in apps/website/js/config.js.

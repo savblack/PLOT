@@ -8,7 +8,8 @@ import { FOOTER_HTML } from './footer.generated.js';
 import { renderTitlePage } from './titleRenderer.generated.js';
 
 // Bumped 2026-12-04 so cached pages pick up the data-driven adult rule (TMDB keywords + override lists).
-export const TITLE_CACHE_VERSION = 8;
+// Bumped 2026-12-13 for the Watch on links and sign-up links in Where to watch.
+export const TITLE_CACHE_VERSION = 9;
 
 export { cacheable };
 

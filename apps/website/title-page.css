@@ -84,6 +84,10 @@ a.prov-link:hover{background:var(--surface);border-color:var(--ink);}
 .prov-out{width:13px;height:13px;flex-shrink:0;color:var(--mut);}
 a.prov-link:hover .prov-out{color:var(--ink);}
 .prov-tier{font-weight:500;color:var(--mut);}
+/* Affiliate sign-up links: plain underlined text, quieter than the pills. */
+.signups{display:flex;gap:6px 18px;flex-wrap:wrap;flex:1 1 260px;min-width:0;}
+.signup-link{font-size:.84rem;font-weight:600;color:var(--ink);text-decoration:underline;text-decoration-color:var(--faint);text-underline-offset:3px;}
+.signup-link:hover{text-decoration-color:var(--ink);}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
 .avail{background:var(--sage);color:var(--on-fill);font-size:.7rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;padding:5px 11px;border-radius:999px;white-space:nowrap;}
 .answer{display:flex;align-items:center;gap:20px;margin-top:16px;}

@@ -477,8 +477,8 @@ test('a title page older than a day is served at once and refreshed behind it', 
 
 import { TITLE_CACHE_VERSION } from './title.js';
 
-test('TITLE_CACHE_VERSION is 8', () => {
-  assert.equal(TITLE_CACHE_VERSION, 8);
+test('TITLE_CACHE_VERSION is 9', () => {
+  assert.equal(TITLE_CACHE_VERSION, 9);
 });
 
 test('a TMDB adult=true title renders noindex meta and X-Robots-Tag via the generated renderer', async () => {
@@ -660,4 +660,35 @@ test('watch links do not change the adult rule: an adult title is still noindex'
   const response = renderTitlePage({ ...providersFixture(region), adult: true }, 'movie', 1421903, 'werwulf-1421903', 'US', '');
   assert.equal(response.headers.get('X-Robots-Tag'), 'noindex, follow');
   assert.match(await response.text(), /<meta name="robots" content="noindex,follow">/);
+});
+
+// 9 is one of the Prime Video provider ids packages/core/signupLinks.js lists
+// (taken from a TMDB response on 2026-12-04); 1 is a placeholder with no program.
+test('a service with an approved sign-up link gets one quiet affiliate link beside the pills', async () => {
+  const region = {
+    link: tmdbWatchLink,
+    flatrate: [
+      { provider_id: 9, provider_name: 'Amazon Prime Video', logo_path: null },
+      { provider_id: 1, provider_name: 'Example', logo_path: null },
+      { provider_id: 5, provider_name: 'Example Plus Amazon Channel', logo_path: null },
+    ],
+    buy: [{ provider_id: 10, provider_name: 'Amazon Video', logo_path: null }],
+  };
+  const html = await render(region);
+  assert.match(html, /<a class="signup-link" href="https:\/\/www\.amazon\.com\/prime\?tag=theplot0f-20" target="_blank" rel="noopener nofollow sponsored" data-signup-service="Prime Video" data-provider-id="9" data-region="US">Sign up for Prime Video</);
+  assert.match(html, />Sign up for Example Plus on Prime Video</);
+  // Prime Video is listed twice (stream and buy) and still gets one link.
+  assert.equal(html.match(/class="signup-link"/g).length, 2);
+  assert.match(html, /Plot may earn a commission on sign-ups\./);
+  // The pills are untouched: every service is still listed, in TMDB's order, and still opens TMDB.
+  assert.match(html, /Watch on Amazon Prime Video<.*Watch on Example<.*Watch on Example Plus Amazon Channel</s);
+  assert.doesNotMatch(html, /class="prov prov-link" href="https:\/\/www\.amazon/);
+});
+
+test('no sign-up link where no program covers the service or the region', async () => {
+  const prime = { link: tmdbWatchLink, flatrate: [{ provider_id: 9, provider_name: 'Amazon Prime Video', logo_path: null }] };
+  const elsewhere = { ...providersFixture(prime), 'watch/providers': { results: { DE: prime } } };
+  const german = await renderTitlePage(elsewhere, 'movie', 1421903, 'werwulf-1421903', 'DE', '').text();
+  const other = await render({ link: tmdbWatchLink, flatrate: [{ provider_id: 1, provider_name: 'Example', logo_path: null }] });
+  for (const html of [german, other]) assert.doesNotMatch(html, /signup-link|No account|commission/);
 });

@@ -318,7 +318,9 @@ and none of `signup_cta_clicked` / `login_click` / `save_cta_clicked` /
 `signup_form_viewed` / `signup_form_started` / `signup_submit_clicked` /
 `user_signed_up` / `user_logged_in` / `premium_link_clicked` /
 `search_result_opened` (the last two are the marketing site's See Premium links
-and homepage search picks, added to the cohort on 2026-11-19).
+and homepage search picks, added to the cohort on 2026-11-19) /
+`title_page_watch_link_clicked` / `signup_link_clicked` (the Watch on and Sign
+up links on the public title pages, added on 2026-12-13).
 
 Those first three matter more than they look. They fire from the marketing and
 server-rendered surfaces on `theplot.tv` — the very host the crawlers hit — so
@@ -588,10 +590,19 @@ for that title and region. TMDB gives no link into the service itself.
 
 It is deliberately not the app's `watch_link_clicked`. That event is a Tier 1
 action and these visitors are anonymous, so sharing the name would count
-crawlers and drive-by visits as engaged people. It is not yet in the Bots
-cohort's list of "a real person did this" events (see "Bots" above); a visitor
-whose only action is this click can still be filed as a bot until it is added
-in PostHog.
+crawlers and drive-by visits as engaged people.
+
+Where the app has an approved affiliate program for a listed service in the
+visitor's region (`packages/core/signupLinks.js`), the card also shows a "Sign
+up for <service>" text link. Clicking it sends the app's own
+`signup_link_clicked`, with the same properties plus `source: 'title_page'`.
+That event is not in the Tier 1 action, so sharing it is safe, and one chart
+counts sign-up clicks from the app and the site. App events carry no `source`.
+
+Both events were added to the Bots cohort's negations on 2026-12-13 (see
+"Bots" above). Each opens a new tab, so the visitor may never send
+`$pageleave`, and a real person whose only action was one of these clicks
+would otherwise be filed as a bot.
 
 The query text is never sent from either side, only whether one was typed and
 its length. The title waits in the browser for 24 hours, so a signup confirmed
