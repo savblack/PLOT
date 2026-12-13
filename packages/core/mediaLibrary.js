@@ -292,13 +292,22 @@ export async function removeMediaItem(libraryId, { source = 'library' } = {}) {
 }
 
 /**
+ * What a library row is read with. The audiobook's length and the game's time
+ * to finish come along because progressPercent (mediaShelves.js) needs them to
+ * turn minutes listened or hours played into a poster's progress bar. Without
+ * them only a book, tracked in percent, could ever show one.
+ */
+export const LIBRARY_SELECT = 'id, media_item_id, status, progress_value, progress_unit, rating, note, '
+  + 'media_items(*, media_audiobook(length_min), media_game(time_to_beat_main_min))';
+
+/**
  * The signed-in person's library, newest first, each row with its catalog item.
  * @returns {Promise<{ rows: LibraryRow[], error: any }>}
  */
 export async function loadMediaLibrary() {
   const { data, error } = await supabase
     .from('media_library')
-    .select('id, media_item_id, status, progress_value, progress_unit, rating, note, media_items(*)')
+    .select(LIBRARY_SELECT)
     .order('updated_at', { ascending: false });
   if (error) {
     reportLoadFailure(FAILED_LOADS.MEDIA_LIBRARY, error);
