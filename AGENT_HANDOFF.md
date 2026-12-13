@@ -12,9 +12,9 @@ only makes sense once books and games are live. Savannah needs to confirm one de
 **Decided 13 Dec 2026:** a person can change what they keep once every 30 days, from
 Settings. Nothing is removed by a change. (It was permanent before.)
 
-**Decision to confirm:** accounts that already exist when the rule is switched on get
-a fresh 14 days from that day, then the question. Built that way because it is the
-gentlest option; it is one line in the migration if she wants something else.
+**Decided 13 Dec 2026:** accounts that already exist when the rule is switched on get
+a fresh 14 days from that day, then the question. Savannah confirmed it; it is what
+the migration does.
 
 - **Status:** active
 - **Owner:** Claude Code (bb thread thr_bcnve4rmvf)
@@ -62,7 +62,8 @@ build); `db:migration-test` and `db:function-diff`.
 
 ## Next action
 
-Wait for CI, then ask Savannah to confirm the decision above and say yes to merge.
+Nothing until Savannah says to merge. She said on 13 Dec 2026 that she does not want
+to merge yet. Do not ask again unprompted.
 Delete this file in the last commit before merge.
 
 ## Approvals
