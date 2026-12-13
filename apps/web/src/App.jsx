@@ -562,7 +562,6 @@ export default function App() {
           title={FREE_PLAN.removeAsk.title}
           message={FREE_PLAN.removeAsk.message}
           confirmLabel={COMMON.remove}
-          danger
           onConfirm={() => { removeAsk.resolve(true); }}
           onClose={() => { removeAsk.resolve(false); setRemoveAsk(null); }}
         />
