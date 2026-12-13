@@ -54,6 +54,8 @@ export function membershipDate(billing) {
  * @type {Record<string, string>}
  */
 export const MEMBERSHIP_FEATURE_PATHS = {
+  // The Books and games tab of Library; it opens Lists while that tab is hidden.
+  track: '/my-lists?tab=media',
   pick: '/tonight',
   lists: '/my-lists',
   stats: '/history',

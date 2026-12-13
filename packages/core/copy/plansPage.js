@@ -1,6 +1,15 @@
 // Shared plan preview for web and mobile. Planned features are never shown as live entitlements.
-// Pricing is US$3/month or US$24/year, taxes included, with a 7-day free trial for new subscribers.
-// The first charge is 7 days after the trial starts. Cancel during the trial and the charge is $0.
+// Pricing is US$3/month or US$24/year, taxes included.
+//
+// Two ways in, and the wording follows which one is on (docs/ops/free-plan-switch-on.md):
+// - The 14 days of everything (core/freeType.js): every account starts with them, then it is
+//   Premium or one thing kept for free. Checkout gives no card trial. This is what a signed-out
+//   visitor is told, because there is no billing read to say otherwise.
+// - The 7-day card trial at checkout, while that rule is off. Every string that names the 7 days
+//   (goPremium.trial, startTrialAction, premium.trialNote, assurances, settings exploreHint,
+//   upgradeSheet.trialTitle, afterTrial and the trialAfter* reasons) is drawn only for an account
+//   whose billing read says it can still have that trial. Keep it that way: do not put the 7 days
+//   in a string everyone sees.
 // Stripe Adaptive Pricing shows the price in local currency at checkout. $24/year is exactly
 // four months free against monthly. On web the Upgrade button starts Stripe checkout when
 // billing-availability says checkout is open. When it is closed, that button is a waitlist
@@ -37,8 +46,8 @@ export const PLANS_PAGE = {
   checkoutMessage: 'We couldn’t start checkout. Please try again in a moment.',
   // Closed checkout. The plans page and upgrade sheet show this instead of calling Stripe.
   checkoutClosed: 'Checkout isn’t open yet.',
-  checkoutClosedDetail: 'When checkout opens, Premium is US$3/month or US$24/year, taxes included, with a 7-day free trial for new subscribers. You won’t be charged until 7 days after you start. Cancel during the trial and you pay $0.',
-  checkoutClosedAnswer: 'Not yet. Checkout isn’t open yet. When it opens, Premium is US$3/month or US$24/year, taxes included, with a 7-day free trial for new subscribers. Join the waitlist and we’ll email you.',
+  checkoutClosedDetail: 'When checkout opens, Premium is US$3/month or US$24/year, taxes included. Cancel anytime.',
+  checkoutClosedAnswer: 'Not yet. Checkout isn’t open yet. When it opens, Premium is US$3/month or US$24/year, taxes included. Join the waitlist and we’ll email you.',
   waitlistAction: 'Join the waitlist',
   waitlistSubject: 'Plot Premium waitlist',
   waitlistHint: 'We’ll email you when checkout opens.',
@@ -50,7 +59,7 @@ export const PLANS_PAGE = {
     perpetual: 'forever',
     planNote: 'Free plan, always',
     status: 'Available now',
-    tagline: 'Your everyday watching, all in one place.',
+    tagline: 'Keep tracking the one you care about most.',
     yourCurrentPlan: 'Your current plan',
     includedWithPremium: 'Included with Premium',
     getStartedFree: 'Get started free',
@@ -64,6 +73,9 @@ export const PLANS_PAGE = {
     priceSummary: '$3/month or $24/year',
     priceTerms: 'US$3/month or US$24/year, taxes included',
     trialNote: '7-day free trial for new subscribers. You won’t be charged until 7 days after you start. Cancel during the trial and you pay $0.',
+    // Beside the price where trialNote is not shown: a signed-out visitor, or an
+    // account with no card trial.
+    startNote: 'Every account starts with 14 days of everything, no card needed. Premium is charged when you subscribe. Cancel anytime.',
     monthlyBilled: 'US$3 billed monthly · taxes included',
     annualBilled: 'US$24 billed yearly · taxes included',
     availability: 'Premium is available now.',
@@ -77,9 +89,9 @@ export const PLANS_PAGE = {
     annualBadge: '4 months free',
   },
   // Plan cards. `icon` keys map to the web page's icon set.
-  freeIntro: 'Your everyday watching, all in one place:',
+  freeIntro: '14 days of everything, then keep one for free:',
   freeCard: [
-    { icon: 'track', label: 'Track movies, shows and episodes', note: 'Watch history and episode progress' },
+    { icon: 'track', label: 'Movies and TV, books and audiobooks, or games', note: 'Pick the one you keep tracking. The rest stays in your library, read-only' },
     { icon: 'rate', label: 'Ratings, reviews and private notes', note: 'Remember why you saved something' },
     { icon: 'lists', label: 'Up to five custom lists' },
     { icon: 'discover', label: 'Where to watch and More like this' },
@@ -87,6 +99,7 @@ export const PLANS_PAGE = {
   ],
   premiumIntro: 'Everything in Free, plus:',
   premiumCard: [
+    { icon: 'track', label: 'Track everything together', note: 'Movies and TV, books, audiobooks and games' },
     { icon: 'pick', label: 'Decide', note: 'A shortlist for tonight, sized to your time and services' },
     { icon: 'lists', label: 'Unlimited and smart lists', note: 'Rules that keep finding matches' },
     { icon: 'stats', label: 'Deeper viewing stats', note: 'The titles behind each stat in your history' },
@@ -96,7 +109,14 @@ export const PLANS_PAGE = {
     '7-day free trial for new subscribers',
     'You won’t be charged until 7 days after you start',
     'Cancel during the trial and you pay $0',
-    'Everything free today stays free',
+    'Nothing you save is ever removed',
+  ],
+  // The same list for a signed-out visitor, or an account with no card trial.
+  // Its last line is taken from the list above (ASSURANCES_WITHOUT_CARD_TRIAL).
+  assurancesStart: [
+    '14 days of everything for every account',
+    'No card needed to start',
+    'Cancel Premium anytime',
   ],
   // In-app upgrade sheet, opened where a Free limit is hit. Each reason names the
   // Premium feature that lifts that limit. `also` picks premiumCard rows by icon;
@@ -205,6 +225,7 @@ export const PLANS_PAGE = {
         { label: 'Decide', free: 'One pick a day', premium: 'Unlimited' },
       ] },
       { title: 'Keeping track', rows: [
+        { label: 'Movies and TV, books and audiobooks, games', free: 'Keep one', premium: 'All', tag: 'After 14 days of everything' },
         { label: 'Movies, shows and episode progress', free: true, premium: true },
         { label: 'Watchlist, ratings, reviews and private notes', free: true, premium: true },
         { id: 'fullStats', label: 'Viewing stats', free: 'Overview', premium: 'Deeper' },
@@ -265,22 +286,26 @@ export const PLANS_PAGE = {
   faqTitle: 'Before you ask',
   faqs: [
     // `closed` swaps the answer for checkoutClosedAnswer while checkout is shut.
-    { q: 'Can I upgrade now?', closed: true, a: 'Yes. Choose Monthly or Annual, then Start free trial, or Upgrade to Premium if you have subscribed before. Premium is US$3/month or US$24/year, taxes included, with a 7-day free trial for new subscribers. You won’t be charged until 7 days after you start. Cancel during the trial and you pay $0.' },
-    { q: 'What happens to Free?', a: 'Free stays free. It includes tracking, your watchlist, private watchlist notes, five custom lists, today’s limited viewing stats, one Decide pick a day, and More like this on a title. Free does not include personally tailored recommendations.' },
+    { q: 'Can I upgrade now?', closed: true, a: 'Yes. Choose Monthly or Annual, then Upgrade to Premium. Premium is US$3/month or US$24/year, taxes included. Cancel anytime and keep Premium until the end of the period you’ve paid for.' },
+    { q: 'What happens to Free?', a: 'Free stays free. Every account starts with 14 days of everything. After that you keep tracking one for free: movies and TV, books and audiobooks, or games. The rest becomes read-only, nothing you saved is removed, and you can change your pick once every 30 days. Free also includes your watchlist, private watchlist notes, five custom lists, today’s limited viewing stats, one Decide pick a day, and More like this on a title. Free does not include personally tailored recommendations.' },
     { q: 'What does Decide actually do?', a: 'It asks four quick questions: movie or show, how long you’ve got, what kind of story, and how new or how good. You get a shortlist of up to five, and you can limit it to your streaming services or your watchlist. Can’t decide? Surprise me gives you one pick.' },
     { q: 'How many lists are included in Free?', a: 'Free includes up to five custom lists.' },
-    { q: 'Can I get a refund?', a: 'The 7-day free trial is there so you can try Premium before you pay, so charges after the trial aren’t refundable and we don’t refund partial months or years. Cancel anytime and keep Premium until the end of the period you’ve paid for. If you think you were charged by mistake, email support@theplot.tv within 14 days and we’ll look into it. Your consumer-law rights still apply.' },
+    { q: 'Can I get a refund?', a: 'Every account gets 14 days of everything before it has to choose, so Premium charges aren’t refundable and we don’t refund partial months or years. Cancel anytime and keep Premium until the end of the period you’ve paid for. If you think you were charged by mistake, email support@theplot.tv within 14 days and we’ll look into it. Your consumer-law rights still apply.' },
     { q: 'What currency will I pay in?', a: 'Prices are in US dollars and include tax. At checkout, Stripe shows the price in your local currency, so you see the exact amount before you pay.' },
     { q: 'Are these alerts available now?', a: 'Live calendar subscription is available with Plot Premium. A private link keeps upcoming releases updated in your calendar app. New episode notifications are free and arrive in the app. Streaming alerts for films on your watchlist are free and arrive in the app.' },
   ],
-  fineprint: 'Prices in US dollars, taxes included. Premium has a 7-day free trial for new subscribers. You won’t be charged until 7 days after you start. Cancel during the trial and you pay $0. At checkout, Stripe shows the price in your local currency. Payments are processed securely by Stripe. Need a hand? support@theplot.tv',
+  fineprint: 'Prices in US dollars, taxes included. Every account starts with 14 days of everything, no card needed. At checkout, Stripe shows the price in your local currency. Payments are processed securely by Stripe. Need a hand? support@theplot.tv',
   terms: 'Terms',
   privacy: 'Privacy',
 };
 
 /**
- * The assurance lines that stay true when checkout gives no 7-day card trial
- * (the 14 days of everything are on, `cardTrial: false` in the billing read).
- * Taken from the list above so no line is typed twice.
+ * The assurance lines when checkout gives no 7-day card trial (the 14 days of
+ * everything are on, `cardTrial: false` in the billing read), and for a
+ * signed-out visitor, who has no billing read. The lines of `assurances` that
+ * do not name the trial are taken from it, so no line is typed twice.
  */
-export const ASSURANCES_WITHOUT_CARD_TRIAL = PLANS_PAGE.assurances.filter(line => !/trial|7 days/i.test(line));
+export const ASSURANCES_WITHOUT_CARD_TRIAL = [
+  ...PLANS_PAGE.assurancesStart,
+  ...PLANS_PAGE.assurances.filter(line => !/trial|7 days/i.test(line)),
+];
