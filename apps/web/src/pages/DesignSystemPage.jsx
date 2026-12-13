@@ -55,7 +55,8 @@ const spacingScale = [
 ];
 
 const accentRules = [
-  ['Actions and controls', 'Save, favorite, delete / destructive confirm, logout, active tabs or indicators, and focus / hover states on interactive controls.'],
+  ['Actions and controls', 'Save, favorite, active tabs or indicators, and focus / hover states on interactive controls.'],
+  ['Delete, remove and sign out are red', 'A control that takes something away uses the danger red, not pink: the confirm button in an "are you sure?" pop-up and the Sign out hover.'],
   ['Selection and progress', 'Selected filters and provider cards, onboarding / import / watching progress, completion, calendar today / selected days, and the EPG now line / active program.'],
   ['Status and hierarchy', 'List, profile, settings, featured, and chart status cues: ranks, official labels, Premium / public-list badges, and Discover hero actions.'],
   ['Everything else is grayscale', 'Do not use pink for decorative fills, large surfaces, generic branding, or inactive content. Marketing and transactional surfaces retain their established treatment.'],

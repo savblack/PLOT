@@ -338,11 +338,12 @@ soft charcoal ink (never `#000`), the brand pink, and a sage green as the quiete
 voice (availability, "now at home"); structure from hairlines and surface tokens, compact
 buttons never full-width. The accent
 (`#E05578` on Light and Dark; its hue is per theme under Premium themes, the roles are
-unchanged) is reserved for approved interaction and hierarchy cues: Save, favourite, delete,
-logout, active tabs/indicators, focus and hover states, selected filters/providers,
+unchanged) is reserved for approved interaction and hierarchy cues: Save, favourite,
+active tabs/indicators, focus and hover states, selected filters/providers,
 genre tags (the pale `--accent-dim` tint with charcoal text only),
 progress/completion, calendar selection/today, list/profile/settings status, and featured or
-chart hierarchy. It is not decorative. Image overlays may use a scrim for readability;
+chart hierarchy. It is not decorative. Delete, remove and sign out are the danger red, never
+the accent. Image overlays may use a scrim for readability;
 avoid decorative gradients or glows. Shadows only to keep an element legible against what's
 behind it (`--shadow-overlay`), never on text. Full rules and canonical sources:
 `docs/design/shared-design-system.md`. If you can't meet the bar, stop and say why rather

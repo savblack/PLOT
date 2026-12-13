@@ -666,7 +666,7 @@ function AccountImportView() {
           ) : <>
 
           {parseError && (
-            <div style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 8, padding: '0.75rem', fontSize: '0.82rem', color: '#ef4444', marginBottom: '1rem' }}>
+            <div style={{ background: 'var(--danger-dim)', border: '1px solid var(--danger-border)', borderRadius: 8, padding: '0.75rem', fontSize: '0.82rem', color: 'var(--danger)', marginBottom: '1rem' }}>
               {parseError}
             </div>
           )}
@@ -946,7 +946,7 @@ function AccountImportView() {
           </div>
           {listResult && <p role="status">{listResult}</p>}
           {importError && (
-            <div style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 8, padding: '0.75rem', fontSize: '0.8rem', color: '#ef4444', marginBottom: '2rem', textAlign: 'left' }}>
+            <div style={{ background: 'var(--danger-dim)', border: '1px solid var(--danger-border)', borderRadius: 8, padding: '0.75rem', fontSize: '0.8rem', color: 'var(--danger)', marginBottom: '2rem', textAlign: 'left' }}>
               {importError}
             </div>
           )}

@@ -4562,7 +4562,7 @@ button.provider-chip--link:hover {
   cursor: pointer;
 }
 .kebab-menu-item:hover { background: color-mix(in srgb, var(--surface-raised) 85%, var(--text-primary) 15%); }
-.kebab-menu-item--danger { color: #ef4444; }
+.kebab-menu-item--danger { color: var(--danger); }
 .kebab-menu-check { color: var(--accent); }
 
 /* ═══════════════════════════════════════
