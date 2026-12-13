@@ -108,10 +108,9 @@ test('libraryCard never throws on a row with no cover, no item or an unknown kin
   assert.equal(libraryCard(null).title, '');
 });
 
-test('catalogResultCard gives a search result its line and its save word, and skips one with no id', () => {
+test('catalogResultCard gives a search row its line and the label a movie row has', () => {
   const card = catalogResultCard({ id: 'item-1', kind: 'book', title: 'A Test Book', year: 1965, coverUrl: 'https://covers.example/a.jpg', creators: [{ name: 'Test Author' }] });
-  assert.deepEqual(card, { id: 'item-1', kind: 'book', title: 'A Test Book', coverUrl: 'https://covers.example/a.jpg', meta: 'Book · 1965 · Test Author', saveLabel: 'Want to read' });
-  assert.equal(catalogResultCard({ id: 'item-2', kind: 'game', title: 'A Test Game' }).meta, 'Game');
-  assert.equal(catalogResultCard({ id: 'item-2', kind: 'game', title: 'A Test Game' }).saveLabel, 'Want to play');
-  assert.equal(catalogResultCard({ id: null, kind: 'book', title: 'No id yet' }), null);
+  assert.deepEqual(card, { id: 'item-1', kind: 'book', title: 'A Test Book', coverUrl: 'https://covers.example/a.jpg', meta: '1965 · Test Author', kindLabel: 'Book' });
+  assert.equal(catalogResultCard({ id: 'item-2', kind: 'game', title: 'A Test Game' }).kindLabel, 'Game');
+  assert.equal(catalogResultCard({ id: 'item-2', kind: 'game', title: 'A Test Game' }).meta, '');
 });

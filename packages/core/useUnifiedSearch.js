@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { tmdb } from './tmdb.js';
 import { supabase } from './supabase.js';
-import { classifySearchResults, demotePlaceholderTitles, matchLibrary, mergeSearchResults, parseSearchScope, PLACE_MATCH_LIMIT } from './search.js';
+import { classifySearchResults, demotePlaceholderTitles, matchLibrary, mergeSearchResults, parseSearchScope, weaveCatalogResults, PLACE_MATCH_LIMIT } from './search.js';
+import { useCatalogSearch } from './useCatalogSearch.js';
 import { collectionSearchHits } from './collections.js';
 import { PUBLIC_PROFILES_ENABLED, TALENT_PAGES_ENABLED } from './features.js';
 
@@ -122,9 +123,17 @@ export function useUnifiedSearch(query, { enabled = true, signedIn = false, libr
   // do not blink away on every keystroke.
   const shown = idle || local ? null : (current || result);
   const remote = shown?.items || NO_ITEMS;
-  const items = useMemo(
+  const titles = useMemo(
     () => (own.length ? [...own, ...remote.filter(i => i.kind !== 'title' || !ownKeys.includes(`${i.data.media_type}-${i.data.id}`))] : remote),
     [own, ownKeys, remote],
+  );
+  // Books, audiobooks and games join the same list (weaveCatalogResults).
+  // Idle while MEDIA_CATALOG_ENABLED is off, signed out, scoped to people or
+  // accounts, or searching inside one page.
+  const catalog = useCatalogSearch(term, { enabled: enabled && !local && scope === 'all', signedIn });
+  const items = useMemo(
+    () => (catalog.active ? weaveCatalogResults(titles, catalog.results, term) : titles),
+    [titles, catalog.active, catalog.results, term],
   );
 
   if (local) {
@@ -133,9 +142,11 @@ export function useUnifiedSearch(query, { enabled = true, signedIn = false, libr
 
   return {
     items,
-    loading: !idle && !current,
+    // Still loading while books and games are on their way, so "no results"
+    // is not said a moment before one arrives.
+    loading: (!idle && !current) || (catalog.active && catalog.loading),
     searched: !!current,
-    emptyMode: current && !own.length ? current.emptyMode : 'none',
+    emptyMode: current && !items.length ? current.emptyMode : 'none',
     scope,
     term,
   };

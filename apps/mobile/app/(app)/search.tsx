@@ -8,14 +8,13 @@ import {
   StyleSheet, ActivityIndicator,
 } from 'react-native';
 import { TextInput } from '../../components/TextInput';
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ICON_PATHS } from '@plot/core/icons.js';
 import Svg, { Path } from 'react-native-svg';
 import { IconSearch, IconChevronLeft, IconClose } from '../../components/icons';
 import Chip from '../../components/Chip';
-import CatalogResults from '../../components/CatalogResults';
 import { useUnifiedSearch } from '@plot/core/useUnifiedSearch.js';
 import { describeSearchResult, homePlaceShelves, listsPlaceSources, placeSearchRows, pushRecentSearch, SEARCH_PLACES } from '@plot/core/search.js';
 import { loadDiscoverData } from '@plot/core/useDiscover.js';
@@ -32,6 +31,7 @@ import { CUSTOM_LISTS } from '@plot/core/copy/customLists.js';
 import { useCalendarEvents, type CalendarEvent } from '../../hooks/useCalendarEvents';
 import { useGenres } from '@plot/core/useGenres.js';
 import { SEARCH_PALETTE } from '@plot/core/copy/searchPalette.js';
+import { catalogResultCard } from '@plot/core/mediaShelves.js';
 import { MEDIA } from '@plot/core/copy/media.js';
 import { MEDIA_PANEL } from '@plot/core/copy/mediaPanel.js';
 import { COMMON } from '@plot/core/copy/common.js';
@@ -158,6 +158,11 @@ function rowFacts(item: Hit, genres: { id: number; name: string }[], art: Return
       round: false,
       own: false,
     };
+  }
+  if (kind === 'catalog') {
+    // A book, audiobook or game: the same row, labelled as a movie's is.
+    const card = catalogResultCard(data as never);
+    return { title: card.title || MEDIA.unknown, meta: card.meta, kindLabel: card.kindLabel, thumb: card.coverUrl, round: false, own: false };
   }
   if (kind === 'collection') {
     return {
@@ -321,6 +326,8 @@ export default function SearchScreen() {
     } else if (kind === 'friend' && data.username) {
       if (!PUBLIC_PROFILES_ENABLED) return;
       router.push(`/(app)/u/${data.username}`);
+    } else if (kind === 'catalog' && data.id != null) {
+      router.push({ pathname: '/(app)/media/[id]', params: { id: String(data.id) } } as unknown as Href);
     } else {
       return;
     }
@@ -416,9 +423,6 @@ export default function SearchScreen() {
           keyExtractor={item => item.key}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ padding: spacing.sm, paddingBottom: insets.bottom + TAB_BAR_CLEARANCE }}
-          // Books, audiobooks and games under the titles, as on web. Not when
-          // searching inside one page: those are that page's own titles.
-          ListFooterComponent={local ? null : <CatalogResults term={term} onOpen={() => { void remember(query); }} />}
           renderItem={({ item }) => {
             const facts = rowFacts(item, genres || [], art);
             const mediaType = item.data.media_type === 'tv' ? 'tv' : 'movie';
@@ -491,7 +495,6 @@ export default function SearchScreen() {
               <Text style={styles.emptyBody}>{emptyCopy.body}</Text>
             </View>
           )}
-          {!local && !showHint && <CatalogResults term={term} onOpen={() => { void remember(query); }} />}
         </ScrollView>
       )}
     </View>

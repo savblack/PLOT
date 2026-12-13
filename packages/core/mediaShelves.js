@@ -112,23 +112,20 @@ export function libraryCard(row) {
 }
 
 /**
- * What a search result row needs, the same on web and iPhone: the line under
- * the title ("Book · 1965 · Frank Herbert") and what its save button says
- * ("Want to read"). Null for a result the catalog could not give an id, which
- * can be neither saved nor opened.
+ * What a search row needs for a book, audiobook or game, the same on web and
+ * iPhone: the line under the title ("1965 · Frank Herbert") and the label at
+ * the end of the row ("Book"), where a movie's says "Movie".
  * @param {import('./mediaLibrary.js').CatalogResult} item
- * @returns {{ id: string, kind: string, title: string, coverUrl: string|null, meta: string, saveLabel: string }|null}
+ * @returns {{ id: string|null, kind: string, title: string, coverUrl: string|null, meta: string, kindLabel: string }}
  */
 export function catalogResultCard(item) {
-  if (!item?.id) return null;
-  const title = typeof item.title === 'string' ? item.title : '';
   return {
-    id: item.id,
-    kind: item.kind,
-    title,
-    coverUrl: typeof item.coverUrl === 'string' && item.coverUrl ? item.coverUrl : null,
-    meta: [CATALOG_SEARCH.kind[item.kind], item.year, item.creators?.[0]?.name].filter(Boolean).join(' · '),
-    saveLabel: statusLabel(item.kind, 'planned'),
+    id: item?.id ?? null,
+    kind: item?.kind,
+    title: typeof item?.title === 'string' ? item.title : '',
+    coverUrl: typeof item?.coverUrl === 'string' && item.coverUrl ? item.coverUrl : null,
+    meta: [item?.year, item?.creators?.[0]?.name].filter(Boolean).join(' · '),
+    kindLabel: CATALOG_SEARCH.kind[item?.kind] ?? '',
   };
 }
 
