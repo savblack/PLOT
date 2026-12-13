@@ -5,7 +5,7 @@ import { supabase } from './supabase.js';
 import { genreIdsFromItem, mediaIdentityRow, tmdbIdFromItem } from './media.js';
 import { getConfig } from './config.js';
 import { reportActionFailure, reportLoadFailure, FAILED_ACTIONS, FAILED_LOADS } from './actionFailures.js';
-import { registerUndo, restoreRow, UNDO_ACTIONS } from './undo.js';
+import { registerUndo, removalConfirmed, restoreRow, UNDO_ACTIONS } from './undo.js';
 import { createCustomListRecord, createdListRevert, deleteCustomListRecord, CUSTOM_LIST_LIMIT_CODE, SMART_LIST_PREMIUM_CODE } from './customListCreation.js';
 import { LIST_VISIBILITIES, listVisibility, findDuplicateCustomList } from './customLists.js';
 import { curatedListRows } from './curatedLists.js';
@@ -356,6 +356,7 @@ export function useCustomLists(userId, { includeShared = false } = {}) {
   // opts.undo: see useWatchlist.removeFromList.
   const removeItem = useCallback(async (listId, tmdbId, opts) => {
     if (!userId) return false;
+    if (!(await removalConfirmed(opts?.undo))) return false;
     const { error } = isShared(listId)
       ? await supabase.rpc('remove_shared_list_item', { p_list: listId, p_tmdb_id: Number(tmdbId) })
       : await supabase.from('user_custom_list_items')

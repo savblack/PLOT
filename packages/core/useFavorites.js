@@ -6,7 +6,7 @@ import { markMediaAsWatched } from './mediaStatus.js';
 import { on, emit, HISTORY_CHANGED_EVENT, FAVOURITES_CHANGED_EVENT } from './events.js';
 import { getConfig } from './config.js';
 import { reportActionFailure, reportLoadFailure, FAILED_ACTIONS, FAILED_LOADS } from './actionFailures.js';
-import { registerUndo, restoreRow, UNDO_ACTIONS } from './undo.js';
+import { registerUndo, removalConfirmed, restoreRow, UNDO_ACTIONS } from './undo.js';
 
 /**
  * Favourited titles for a user.
@@ -92,6 +92,7 @@ export function useFavorites(userId, { watching, watchlist } = {}) {
     if (!tmdbId) return;
 
     if (isFavorite(tmdbId)) {
+      if (!(await removalConfirmed(opts?.undo ?? true))) return;
       const previous = favorites;
       setFavorites(prev => prev.filter(f => f.tmdb_id !== tmdbId));
 

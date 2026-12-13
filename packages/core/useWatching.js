@@ -5,7 +5,7 @@ import { baseMediaRow, tmdbIdFromItem } from './media.js';
 import { getNextEpisodeProgress, isRewind } from './watchingProgress.js';
 import { getConfig } from './config.js';
 import { reportActionFailure, reportLoadFailure, FAILED_ACTIONS, FAILED_LOADS } from './actionFailures.js';
-import { registerUndo, restoreRow, UNDO_ACTIONS } from './undo.js';
+import { registerUndo, removalConfirmed, restoreRow, UNDO_ACTIONS } from './undo.js';
 import { on, emit, WATCHING_CHANGED_EVENT, HISTORY_CHANGED_EVENT, EPISODES_CHANGED_EVENT } from './events.js';
 import { episodeAlertsPromptForTick, noteEpisodeAlertsCandidate } from './episodeAlertsPrompt.js';
 import { sortWatching, withLastActivity } from './watchingOrder.js';
@@ -306,6 +306,7 @@ export function useWatching(userId) {
   // opts.undo: see useWatchlist.removeFromList. Never set it when stopping is
   // one step of Mark as watched.
   const stopWatching = useCallback(async (tmdbId, opts) => {
+    if (!(await removalConfirmed(opts?.undo))) return false;
     const { error } = await supabase
       .from('watching_progress')
       .delete()

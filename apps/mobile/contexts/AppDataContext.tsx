@@ -12,7 +12,10 @@ import { screenReadOnly as isScreenReadOnly } from '@plot/core/freeType.js';
  */
 import { createContext, useContext, ReactNode } from 'react';
 import { useEffect, useState } from 'react';
-import { AppState } from 'react-native';
+import { Alert, AppState } from 'react-native';
+import { setRemovalAsker } from '@plot/core/undo.js';
+import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
+import { COMMON } from '@plot/core/copy/common.js';
 import { useAccountSession } from '@plot/core/accountSession.js';
 import { useAccountValue } from '@plot/core/useAccountValue.js';
 import { premiumTrialPromptKey, PREMIUM_TRIAL_PROMPT_SEEN } from '@plot/core/premiumTrialPrompt.js';
@@ -70,6 +73,18 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   }, [active, userId]);
   const { access } = useFreePlan({ userId, isPremium: profile ? isPremiumProfile(profile) : null });
   const screenReadOnly = isScreenReadOnly(access);
+  // That account cannot put a removed title back (Undo would be an add), so
+  // it is asked before a removal instead. Core calls the asker (undo.js).
+  useEffect(() => {
+    if (!screenReadOnly) return undefined;
+    setRemovalAsker(() => new Promise<boolean>((resolve) => {
+      Alert.alert(FREE_PLAN.removeAsk.title, FREE_PLAN.removeAsk.message, [
+        { text: COMMON.cancel, style: 'cancel', onPress: () => resolve(false) },
+        { text: COMMON.remove, style: 'destructive', onPress: () => resolve(true) },
+      ], { cancelable: true, onDismiss: () => resolve(false) });
+    }));
+    return () => setRemovalAsker(null);
+  }, [screenReadOnly]);
   const broadcastPreferences = useBroadcastPreferences(userId);
   const watchlist   = useWatchlist(userId);
   const privateNotes = usePrivateNotes(userId);

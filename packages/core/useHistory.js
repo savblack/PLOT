@@ -6,7 +6,7 @@ import { tmdbIdFromItem } from './media.js';
 import { on, emit, HISTORY_CHANGED_EVENT } from './events.js';
 import { getConfig } from './config.js';
 import { reportActionFailure, reportLoadFailure, historyFailureAction, FAILED_ACTIONS, FAILED_LOADS } from './actionFailures.js';
-import { registerUndo, UNDO_ACTIONS } from './undo.js';
+import { registerUndo, removalConfirmed, UNDO_ACTIONS } from './undo.js';
 
 // Moved to events.js, alongside the bus. Re-exported so existing import sites
 // keep resolving.
@@ -226,6 +226,7 @@ export function useHistory(userId) {
   const removeEntry = useCallback(async (tmdbId, mediaType, opts) => {
     const target = entries.find(e => e.tmdb_id === Number(tmdbId) && (!mediaType || e.media_type === mediaType));
     if (!target) return false;
+    if (!(await removalConfirmed(opts?.undo))) return false;
 
     const { error } = await supabase
       .from('history')

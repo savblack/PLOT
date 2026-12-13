@@ -239,3 +239,30 @@ test('a batch offers a created list only when the caller is done with it', async
   assert.equal(getUndo().action, 'list_create');
   assert.equal(getUndo().count, 1);
 });
+
+test('a removal asks first only when an asker is set and the caller opted in to Undo', async () => {
+  const { setRemovalAsker, removalConfirmed, createUndoBatch: batchOf } = await import('../../undo.js');
+  // Nobody set: everything goes through unasked.
+  assert.equal(await removalConfirmed(true), true);
+
+  let asked = 0;
+  let answer = false;
+  setRemovalAsker(async () => { asked += 1; return answer; });
+  try {
+    // One step of a bigger action passes no undo: never asked.
+    assert.equal(await removalConfirmed(undefined), true);
+    assert.equal(asked, 0);
+    assert.equal(await removalConfirmed(true), false);
+    answer = true;
+    assert.equal(await removalConfirmed(true), true);
+    assert.equal(asked, 2);
+    // A bulk action asks once for the whole batch.
+    const batch = batchOf({ action: 'watchlist_remove' });
+    assert.equal(await removalConfirmed(batch), true);
+    assert.equal(await removalConfirmed(batch), true);
+    assert.equal(asked, 3);
+  } finally {
+    setRemovalAsker(null);
+  }
+  assert.equal(await removalConfirmed(true), true);
+});

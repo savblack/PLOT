@@ -33,12 +33,19 @@ switched off. Savannah has two small decisions listed under "Open questions".
   keep/skip buttons on a pending tracked watch in Settings sources. A save there is
   refused by the database and explains itself.
 
-## Open questions for Savannah
+## Decided by Savannah, 13 Dec 2026
 
-1. Undo is hidden for these accounts (putting a title back is an add, which is refused),
-   so removing a movie or show cannot be taken back until they go Premium.
-2. Two empty-list messages on iPhone still say "Tap + to add one" and "Heart any title"
-   with no + or heart to tap. Fixing them needs new wording.
+1. Undo stays hidden for these accounts, and they are asked "Are you sure?" before a
+   movie or show is removed. Built: `setRemovalAsker` / `removalConfirmed` in
+   `packages/core/undo.js`, called by the five removal functions; the question is drawn
+   in `apps/web/src/App.jsx` (ConfirmModal) and `apps/mobile/contexts/AppDataContext.tsx`
+   (Alert). Wording: `FREE_PLAN.removeAsk`.
+2. The two iPhone empty-list messages show `FREE_PLAN.readOnly.screen` for these
+   accounts (my recommendation, done; she had asked for one and can change it).
+
+Checked after this: `pnpm run check`, core unit 1785, web unit 754, mobile typecheck,
+`copy:check`, `core:check`, Playwright media-item 11 pass. The question itself has not
+been seen in a browser or on a simulator.
 
 ## Next action
 

@@ -68,6 +68,7 @@ import { displayPosterPath } from '@plot/core/artwork.js';
 import { useUserArtwork } from '@plot/core/useUserArtwork.js';
 import { useTheme } from '../../contexts/ThemeContext';
 import { COMMON } from '@plot/core/copy/common.js';
+import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
 import { PROFILE_PRIVACY } from '@plot/core/copy/profilePrivacy.js';
 import { LIST_VISIBILITIES, listVisibility, isListShareable, type ListVisibility } from '@plot/core/customLists.js';
 import { isSmartList, serialiseSmartListDraft, smartListDraftKey } from '@plot/core/smartLists.js';
@@ -892,7 +893,7 @@ export function MyListsScreen() {
             {(
               favList.length === 0 ? (
                 <View style={styles.empty}>
-                  <Text style={styles.emptyBody}>{favorites.favorites.length === 0 ? CUSTOM_LISTS.favoritesEmptyTap : CUSTOM_LISTS.noMatchingTitles}</Text>
+                  <Text style={styles.emptyBody}>{favorites.favorites.length === 0 ? (screenReadOnly ? FREE_PLAN.readOnly.screen : CUSTOM_LISTS.favoritesEmptyTap) : CUSTOM_LISTS.noMatchingTitles}</Text>
                   {!screenReadOnly && <TouchableOpacity style={styles.emptyAddBtn} onPress={() => setShowAddFav(true)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityLabel={`Add to ${fw.pluralLower}`} accessibilityRole="button">
                     <Text style={{ color: colors.textMuted, fontSize: 20 }}>+</Text>
                   </TouchableOpacity>}
@@ -1284,7 +1285,7 @@ function CustomListCard({
       {open && (
         items.length === 0 ? (
           <TouchableOpacity style={styles.empty} onPress={onAddItem} disabled={screenReadOnly}>
-            <EmptyNote>{(list.items?.length || 0) === 0 ? CUSTOM_LISTS.listEmptyTap : CUSTOM_LISTS.noMatchingTitles}</EmptyNote>
+            <EmptyNote>{(list.items?.length || 0) === 0 ? (screenReadOnly ? FREE_PLAN.readOnly.screen : CUSTOM_LISTS.listEmptyTap) : CUSTOM_LISTS.noMatchingTitles}</EmptyNote>
           </TouchableOpacity>
         ) : view === 'rows' ? (
           <View>
