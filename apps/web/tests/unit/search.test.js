@@ -59,9 +59,11 @@ test('parseSearchScope reads the @ and / prefixes and leaves everything else alo
   assert.deepEqual(parseSearchScope('@', all), { scope: 'friends', term: '' });
 });
 
-test('with public profiles and talent pages hidden, @ and / are searched as typed', () => {
+test('with public profiles hidden, @ is searched as typed; / still means people', () => {
   assert.deepEqual(parseSearchScope('@sam'), { scope: 'all', term: '@sam' });
-  assert.deepEqual(parseSearchScope('/ damon'), { scope: 'all', term: '/ damon' });
+  assert.deepEqual(parseSearchScope('/ damon'), { scope: 'people', term: 'damon' });
+  // A prefix that is not in use at all is just text.
+  assert.deepEqual(parseSearchScope('/ damon', {}), { scope: 'all', term: '/ damon' });
 });
 
 const buckets = {
