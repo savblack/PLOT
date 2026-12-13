@@ -27,9 +27,18 @@ if (!supportedGroups.has(args[0])) {
   process.exit(1);
 }
 
-const result = spawnSync('npx', ['supabase', ...args, '--project-ref', STAGING_PROJECT_REF], {
+// An installed Supabase CLI (Homebrew, say) is used when there is one. `npx
+// supabase` is the fallback, not the default: on 2026-12-13 its cached copy on
+// an Apple Silicon Mac had lost its platform binary and every run died with
+// "No matching Supabase CLI binary package found for darwin-arm64", while the
+// installed CLI on the same machine worked. The project ref is fixed either way.
+const shell = process.platform === 'win32';
+const installed = spawnSync('supabase', ['--version'], { stdio: 'ignore', shell });
+const [command, prefix] = installed.status === 0 ? ['supabase', []] : ['npx', ['supabase']];
+
+const result = spawnSync(command, [...prefix, ...args, '--project-ref', STAGING_PROJECT_REF], {
   stdio: 'inherit',
-  shell: process.platform === 'win32',
+  shell,
 });
 
 if (result.error) {

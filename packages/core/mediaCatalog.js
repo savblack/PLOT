@@ -79,6 +79,83 @@ export function groupForKind(kind) {
   return kind === 'game' ? 'games' : 'books';
 }
 
+// Open Library's "subjects" are library catalog headings, not genres: "Brothers
+// and sisters", "Fiction, Romance, Historical, Regency", "series:Harry_Potter",
+// "genre:tragedy", "Great Gatsby (Fitzgerald, F. Scott)". A tag row built from
+// the first five was unreadable. So a subject only counts when it names one of
+// these genres, and the tag is the genre's own name. More specific first.
+const BOOK_GENRES = [
+  ['Science fiction', ['science fiction', 'sci-fi', 'ciencia-ficcion', 'ciencia ficcion']],
+  ['Historical fiction', ['historical fiction', 'fiction, historical']],
+  ['Fantasy', ['fantasy']],
+  ['Horror', ['horror']],
+  ['Romance', ['romance', 'love stories']],
+  ['Mystery', ['mystery', 'detective']],
+  ['Thriller', ['thriller', 'suspense']],
+  ['Crime', ['crime']],
+  ['Dystopian', ['dystopia']],
+  ['Adventure', ['adventure']],
+  ['Tragedy', ['tragedy', 'tragedies']],
+  ['Gothic', ['gothic']],
+  ['Young adult', ['young adult']],
+  ["Children's", ["children's", 'childrens', 'juvenile']],
+  ['Comics', ['comic books', 'comics', 'graphic novel']],
+  ['Poetry', ['poetry']],
+  ['Short stories', ['short stories']],
+  ['Biography', ['biography', 'autobiography']],
+  ['Memoir', ['memoir']],
+  ['Humor', ['humor', 'humour', 'satire']],
+  ['Classics', ['classic']],
+  ['Literary criticism', ['literary criticism', 'criticism and interpretation', 'history and criticism', 'study guides']],
+  ['Drama', ['drama']],
+  ['Nonfiction', ['nonfiction', 'non-fiction']],
+];
+/** The most genre tags a book shows. */
+export const BOOK_GENRE_MAX = 4;
+
+/**
+ * A book's genre tags from Open Library subjects (or from tags stored before
+ * this existed: it is safe to run on its own output). At most BOOK_GENRE_MAX,
+ * in the order the subjects first name them. "Fiction" is kept only when
+ * nothing more specific was found. A subject that names no known genre is
+ * dropped, so a book can end up with none: no tags beats wrong ones.
+ * @param {unknown} subjects
+ * @returns {string[]}
+ */
+export function bookGenres(subjects) {
+  const found = [];
+  let fiction = false;
+  for (const raw of Array.isArray(subjects) ? subjects : []) {
+    if (typeof raw !== 'string') continue;
+    // "genre:tragedy" names one; any other "word:" prefix is a catalog key.
+    const prefixed = /^([a-z_]+):(.*)$/i.exec(raw.trim());
+    if (prefixed && prefixed[1].toLowerCase() !== 'genre') continue;
+    const text = (prefixed ? prefixed[2] : raw).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/_/g, ' ').trim();
+    if (!text) continue;
+    if (text === 'fiction') { fiction = true; continue; }
+    const match = BOOK_GENRES.find(([, words]) => words.some((word) => text.includes(word)));
+    if (match && !found.includes(match[0])) found.push(match[0]);
+  }
+  if (!found.length && fiction) return ['Fiction'];
+  return found.slice(0, BOOK_GENRE_MAX);
+}
+
+/**
+ * A cover sized for a small row (search results), from the full-size address
+ * the catalog stores. Open Library's "-L" is about 500px wide and its "-M"
+ * about 180; IGDB's "t_cover_big" is 264px and "t_cover_small" 90. A 30pt
+ * thumb on a 3x screen is 90px, so the smaller file is enough and arrives
+ * several times sooner. Any other address is returned as it is.
+ * @param {string|null|undefined} url
+ * @returns {string|null}
+ */
+export function coverThumbUrl(url) {
+  if (typeof url !== 'string' || !url) return null;
+  if (url.startsWith('https://covers.openlibrary.org/')) return url.replace(/-L\.jpg$/, '-M.jpg');
+  if (url.startsWith('https://images.igdb.com/')) return url.replace('/t_cover_big/', '/t_cover_small/');
+  return url;
+}
+
 function cleanString(value) {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
 }
@@ -113,7 +190,7 @@ export function normalizeOpenLibraryBook(doc) {
     year,
     coverUrl: Number.isInteger(doc.cover_i) ? `https://covers.openlibrary.org/b/id/${doc.cover_i}-L.jpg` : null,
     description: null, // search.json carries none; the work page does.
-    genres: Array.isArray(doc.subject) ? doc.subject.filter(cleanString).slice(0, 5) : [],
+    genres: bookGenres(doc.subject),
     creators: authors.map((name) => ({ name, role: 'author' })),
     externalIds: { olid, ...(isbns.length ? { isbn13: isbns.slice(0, 20) } : {}) },
     extension: {

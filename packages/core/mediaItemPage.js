@@ -9,6 +9,7 @@
  */
 import { CATALOG_SEARCH } from './copy/searchPalette.js';
 import { MEDIA_ITEM } from './copy/mediaItemPage.js';
+import { bookGenres } from './mediaCatalog.js';
 
 const one = (value) => (Array.isArray(value) ? value[0] : value) || {};
 const positive = (value) => { const n = Number(value); return Number.isFinite(n) && n > 0 ? n : 0; };
@@ -33,7 +34,9 @@ export function formatLength(minutes) {
  * The short lines under the title: what it is, when, who made it, how long.
  * A fact the catalog does not have is left out, never shown as a blank.
  * @param {any} item A media_items row with its per-kind row, as loadCatalogItem returns it.
- * @returns {{ kindLabel: string, year: number|null, credits: string[], facts: string[] }}
+ * `genres` are the tags to draw: a book's are tidied (bookGenres), since rows
+ * saved before that existed hold raw library subjects; a game's are IGDB's own.
+ * @returns {{ kindLabel: string, year: number|null, credits: string[], facts: string[], genres: string[] }}
  */
 export function itemFacts(item) {
   const kind = item?.kind;
@@ -67,7 +70,9 @@ export function itemFacts(item) {
     if (length) facts.push(MEDIA_ITEM.timeToBeat(length));
   }
   const year = Number.isInteger(item?.year) && item.year > 0 ? item.year : null;
-  return { kindLabel: CATALOG_SEARCH.kind[kind] || '', year, credits, facts };
+  const stored = names(item?.genres);
+  const genres = kind === 'book' || kind === 'audiobook' ? bookGenres(stored) : stored;
+  return { kindLabel: CATALOG_SEARCH.kind[kind] || '', year, credits, facts, genres };
 }
 
 /**

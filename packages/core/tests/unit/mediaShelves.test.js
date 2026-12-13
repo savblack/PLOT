@@ -114,3 +114,8 @@ test('catalogResultCard gives a search row its line and the label a movie row ha
   assert.equal(catalogResultCard({ id: 'item-2', kind: 'game', title: 'A Test Game' }).kindLabel, 'Game');
   assert.equal(catalogResultCard({ id: 'item-2', kind: 'game', title: 'A Test Game' }).meta, '');
 });
+
+test('a search row asks for the small cover', () => {
+  assert.equal(catalogResultCard({ id: 'a', kind: 'book', title: 'A', coverUrl: 'https://covers.openlibrary.org/b/id/1-L.jpg' }).coverUrl, 'https://covers.openlibrary.org/b/id/1-M.jpg');
+  assert.equal(catalogResultCard({ id: 'a', kind: 'book', title: 'A' }).coverUrl, null);
+});
