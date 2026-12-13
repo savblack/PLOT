@@ -1,6 +1,6 @@
 # analytics-consent
 
-Visitors whose device is set to a time zone in the EU, the EEA, the UK or Switzerland now get no analytics on the website or the web app until they press "Allow" on a small card. Everyone else is unchanged. The answer is remembered for a year across theplot.tv and app.theplot.tv, and can be changed from the privacy page. Savannah needs to review the pull request, look at the card on the preview, and pick card or bar. Nothing is live until she merges.
+Visitors whose device is set to a time zone in the EU, the EEA, the UK or Switzerland now get no analytics on the website or the web app until they press "Accept" on a small cookie card. Everyone else is unchanged. The answer is remembered for a year across theplot.tv and app.theplot.tv, and can be changed from the privacy page. Savannah needs to review the pull request, look at the card on the preview, and pick card or bar. Nothing is live until she merges.
 
 Status: active
 Branch: agent/2026-12-13-analytics-consent (stacked on agent/2026-12-13-analytics-optout, PR #1922)
@@ -36,7 +36,7 @@ Approved by Savannah on 2026-12-13 ("build it wherever makes most sense"): no Po
 
 ## Next
 
-- Second pull request: iPhone app (bottom sheet on first open, "Share analytics with Plot" switch in Settings), stacked on this branch.
+- iPhone app: PR #1934 is a draft on hold (2026-12-13) until Savannah decides whether the app needs a prompt at all. If it resumes, its branch must pick up the renamed copy keys (`accept`, `accepted`, `privacyLink`) and its wording needs revisiting.
 - Before merge: commit the deletion of this file.
 
 ## Needs Savannah
@@ -47,5 +47,5 @@ Approved by Savannah on 2026-12-13 ("build it wherever makes most sense"): no Po
 
 ## Approvals
 
-- Given: build (2026-12-13), wording, region by time zone, card shape for now.
+- Given: build (2026-12-13), region by time zone, card shape for now. Wording replaced the same day with standard cookie-banner wording ("We use cookies", Accept / Decline, "Privacy policy").
 - Still needed: merge. Do not merge without an explicit yes.

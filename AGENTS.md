@@ -173,7 +173,7 @@ hand-port a core module into `apps/mobile/lib`, and read the rule in
   `apps/web/src/utils/analyticsHost.js` (the app) and
   `apps/website/js/analytics-gate.js` (every other browser surface), so change
   both together. Visitors in the EU, EEA, UK and Switzerland get no analytics
-  until they press Allow; never start an analytics vendor outside the gate
+  until they press Accept; never start an analytics vendor outside the gate
   (`plotAnalytics(fn)` on the website, `analyticsChoiceState()` in the app). See
   "Consent and the opt-out" in `docs/analytics/README.md`. Activation and the engagement
   tiers are PostHog cohorts, not events. See `docs/analytics/README.md` before

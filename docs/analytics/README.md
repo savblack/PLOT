@@ -363,13 +363,13 @@ Three separate reasons analytics stays off. Do not collapse them into one
 boolean.
 
 1. **The visitor said no.** Cookie `plot_dnt=1`, one year, scoped to
-   `.theplot.tv` so theplot.tv and app.theplot.tv share it. Set by "No thanks"
+   `.theplot.tv` so theplot.tv and app.theplot.tv share it. Set by "Decline"
    on the consent card, by "Turn analytics off" on the privacy page, or by
    visiting any page once with `?dnt=1`.
 2. **The visitor has not been asked yet and must be.** A device whose time zone
    is in the EU, the EEA, the UK or Switzerland gets no PostHog, no Google
    Analytics, no Tag Manager, no session recording and no heatmaps until the
-   visitor presses Allow, which sets `plot_dnt=0`. Everyone else is on unless
+   visitor presses Accept, which sets `plot_dnt=0`. Everyone else is on unless
    they say no.
 3. **Not a production host.** See above.
 
@@ -393,7 +393,7 @@ Where the rules live:
   publishes `window.PLOT_DNT` (the visitor's own no), `window.PLOT_CONSENT_PENDING`
   and `window.PLOT_ANALYTICS_OFF` (any of the three reasons), and
   `window.plotAnalytics(fn)`, which runs `fn` now if analytics is allowed, on
-  Allow if the visitor is being asked, and never otherwise. Every analytics
+  Accept if the visitor is being asked, and never otherwise. Every analytics
   start-up on those surfaces goes through `plotAnalytics`.
 - `apps/web/tests/unit/analyticsGateParity.test.js` runs the shipped gate over
   every time zone the runtime knows and holds it to core, checks the `/boot/`
@@ -418,12 +418,12 @@ What a no does beyond not loading anything: it removes the PostHog and Google
 Analytics identifiers already in the browser (`ph_*`, `_ga*` cookies and
 PostHog's localStorage keys). In the web app, analytics calls made while the
 answer is no or still open are dropped, not queued, so nothing done before
-Allow is sent after it.
+Accept is sent after it.
 
 **No event is sent for either answer**, on any surface. Someone who has just
 said no is not counted for saying so, and a yes is already counted by the
 pageview that follows it. This is a deliberate exception to "a new button gets
-one PostHog event": the decline could never be counted, so an `Allow` count
+one PostHog event": the decline could never be counted, so an `Accept` count
 would have no denominator. Do not add one.
 
 One request still reaches `a.theplot.tv` from the web app before an answer,

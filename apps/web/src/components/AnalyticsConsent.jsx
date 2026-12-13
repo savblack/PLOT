@@ -7,7 +7,7 @@ import './UndoToast.css';
 /* The analytics question for people in the EU, the EEA, the UK and
    Switzerland. main.jsx renders this only when the question is open, outside
    the router, so it shows on every page including sign-in. Analytics is off
-   until Allow; main.jsx starts it when the answer is saved.
+   until Accept; main.jsx starts it when the answer is saved.
 
    Same card, wording and cookie as the marketing site
    (apps/website/js/analytics-consent.js), so an answer given on either holds
@@ -21,7 +21,7 @@ const TOAST_MS = 4000;
 const LAYOUT = 'card';
 // The switch that changes the answer later lives on the marketing site's
 // privacy page, next to the full list of what is collected.
-const WHAT_WE_COLLECT_URL = 'https://theplot.tv/privacy#analytics';
+const PRIVACY_URL = 'https://theplot.tv/privacy#analytics';
 
 export default function AnalyticsConsent() {
   const [open, setOpen] = useState(() => analyticsChoiceState().needsPrompt);
@@ -43,7 +43,7 @@ export default function AnalyticsConsent() {
     return (
       <div className="undo-toast notice-toast analytics-consent-toast" role="status" aria-live="polite">
         <span className="undo-toast-message">
-          {answer === 'allowed' ? ANALYTICS_CONSENT.allowed : ANALYTICS_CONSENT.declined}
+          {answer === 'allowed' ? ANALYTICS_CONSENT.accepted : ANALYTICS_CONSENT.declined}
         </span>
       </div>
     );
@@ -61,12 +61,12 @@ export default function AnalyticsConsent() {
       </div>
       <div className="analytics-consent-actions">
         <button type="button" className="analytics-consent-button" onClick={() => choose('allowed')}>
-          {ANALYTICS_CONSENT.allow}
+          {ANALYTICS_CONSENT.accept}
         </button>
         <button type="button" className="analytics-consent-button" onClick={() => choose('declined')}>
           {ANALYTICS_CONSENT.decline}
         </button>
-        <a className="analytics-consent-link" href={WHAT_WE_COLLECT_URL}>{ANALYTICS_CONSENT.whatWeCollect}</a>
+        <a className="analytics-consent-link" href={PRIVACY_URL}>{ANALYTICS_CONSENT.privacyLink}</a>
       </div>
     </section>
   );

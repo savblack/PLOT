@@ -1,5 +1,5 @@
 /* The analytics question for visitors in the EU, the EEA, the UK and
-   Switzerland: "OK if Plot counts your visit?".
+   Switzerland: "We use cookies".
 
    js/analytics-gate.js loads this file only when the question has to be asked
    (or ?consent=card / ?consent=bar asks to see it), so everyone else downloads
@@ -22,14 +22,14 @@
   if (!choice || document.querySelector('.analytics-consent')) return;
 
   var COPY = {
-    title: 'OK if Plot counts your visit?',
-    bodyWhy: 'Analytics shows us which pages work and what breaks.',
-    bodyOff: 'It stays off unless you say yes.',
-    allow: 'Allow',
-    decline: 'No thanks',
-    whatWeCollect: 'What we collect',
-    allowed: 'Thanks. Analytics is on.',
-    declined: 'No problem. Analytics stays off.',
+    title: 'We use cookies',
+    bodyWhy: 'We use analytics cookies to see how Plot is used and make it better.',
+    bodyOff: 'They stay off unless you accept.',
+    accept: 'Accept',
+    decline: 'Decline',
+    privacyLink: 'Privacy policy',
+    accepted: 'Analytics cookies are on.',
+    declined: 'Analytics cookies are off.',
     label: 'Analytics',
   };
 
@@ -60,11 +60,11 @@
     // Two buttons of the same size and weight, so neither answer is the
     // easier one to give.
     var actions = el('div', 'analytics-consent-actions');
-    var allow = el('button', 'analytics-consent-button', COPY.allow);
+    var allow = el('button', 'analytics-consent-button', COPY.accept);
     allow.type = 'button';
     var decline = el('button', 'analytics-consent-button', COPY.decline);
     decline.type = 'button';
-    var link = el('a', 'analytics-consent-link', COPY.whatWeCollect);
+    var link = el('a', 'analytics-consent-link', COPY.privacyLink);
     link.href = 'https://theplot.tv/privacy#analytics';
     actions.appendChild(allow);
     actions.appendChild(decline);
@@ -79,7 +79,7 @@
     function answer(allowed) {
       if (allowed) choice.allow(); else choice.deny();
       card.remove();
-      var toast = el('p', 'analytics-consent-toast', allowed ? COPY.allowed : COPY.declined);
+      var toast = el('p', 'analytics-consent-toast', allowed ? COPY.accepted : COPY.declined);
       toast.setAttribute('role', 'status');
       document.body.appendChild(toast);
       setTimeout(function () { toast.remove(); }, 4000);

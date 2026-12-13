@@ -21,9 +21,9 @@
   if (!slot || !choice) return;
 
   var COPY = {
-    offStatus: 'Analytics is off in this browser. Plot is not counting your visits or recording sessions.',
+    offStatus: 'Analytics cookies are off in this browser. Plot is not counting your visits or recording sessions.',
     turnOn: 'Turn analytics on',
-    onStatus: 'Analytics is on in this browser. You can turn it off at any time.',
+    onStatus: 'Analytics cookies are on in this browser. You can turn them off at any time.',
     turnOff: 'Turn analytics off',
   };
 

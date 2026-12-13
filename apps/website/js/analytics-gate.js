@@ -8,11 +8,11 @@
 
    Three reasons analytics stays off, kept apart on purpose:
 
-   - The visitor said no. Cookie plot_dnt=1, set by "No thanks", by the
+   - The visitor said no. Cookie plot_dnt=1, set by "Decline", by the
      privacy page, or by visiting once with ?dnt=1.
    - The visitor has not been asked yet and their device looks like it is in
      the EU, the EEA, the UK or Switzerland. Nothing loads until they press
-     Allow (cookie plot_dnt=0). Everyone else is on unless they say no.
+     Accept (cookie plot_dnt=0). Everyone else is on unless they say no.
    - This is not a production host. One PostHog project and one GA property
      serve every environment, so localhost and *.pages.dev previews never
      report.

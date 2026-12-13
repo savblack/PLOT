@@ -98,7 +98,7 @@ test('a saved answer wins over the region, both ways, as it does in core', () =>
   }
 });
 
-test('in a consent region nothing starts, and no cookie is written, before Allow', () => {
+test('in a consent region nothing starts, and no cookie is written, before Accept', () => {
   const { window, written, appended } = runGate({ timeZone: 'Europe/Paris' });
   let started = 0;
   window.plotAnalytics(() => { started += 1; });
@@ -113,7 +113,7 @@ test('in a consent region nothing starts, and no cookie is written, before Allow
   assert.equal(window.plotAnalyticsChoice.state(), 'on');
 });
 
-test('No thanks starts nothing, then or later', () => {
+test('Decline starts nothing, then or later', () => {
   const { window, written } = runGate({ timeZone: 'Europe/London' });
   let started = 0;
   window.plotAnalytics(() => { started += 1; });
@@ -193,7 +193,7 @@ function copyOf(path) {
 
 test('the marketing site words the question as the catalog does', () => {
   const card = copyOf('apps/website/js/analytics-consent.js');
-  for (const key of ['title', 'bodyWhy', 'bodyOff', 'allow', 'decline', 'whatWeCollect', 'allowed', 'declined', 'label']) {
+  for (const key of ['title', 'bodyWhy', 'bodyOff', 'accept', 'decline', 'privacyLink', 'accepted', 'declined', 'label']) {
     assert.equal(card[key], ANALYTICS_CONSENT[key], `analytics-consent.js ${key}`);
   }
   const box = copyOf('apps/website/js/analytics-choice.js');

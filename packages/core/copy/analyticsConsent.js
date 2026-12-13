@@ -10,28 +10,30 @@
    apps/web/tests/unit/analyticsGateParity.test.js holds their wording to this
    module, so reword here first and copy the change across.
 
-   Wording approved by Savannah on 2026-12-13. Both buttons carry the same
+   Standard cookie-banner wording, asked for by Savannah on 2026-12-13 in
+   place of the first draft. "Cookies" here covers local storage too: PostHog
+   keeps its identifier in both, and the privacy page says so. Both buttons carry the same
    weight on purpose: neither answer is the easy one. */
 export const ANALYTICS_CONSENT = {
   // Screen-reader name for the card's region.
   label: 'Analytics',
-  // Web and the marketing site: the visit is what gets counted.
-  title: 'OK if Plot counts your visit?',
-  bodyWhy: 'Analytics shows us which pages work and what breaks.',
-  bodyOff: 'It stays off unless you say yes.',
-  // iPhone: there is no "visit" and no "page" in an app.
+  title: 'We use cookies',
+  bodyWhy: 'We use analytics cookies to see how Plot is used and make it better.',
+  bodyOff: 'They stay off unless you accept.',
+  // iPhone (on hold, not shipped): an app has no cookies, so it keeps its own
+  // wording. Not yet revised to match the banner above.
   appTitle: 'OK if Plot counts how you use the app?',
   appBodyWhy: 'Analytics shows us which screens work and what breaks.',
-  allow: 'Allow',
-  decline: 'No thanks',
-  whatWeCollect: 'What we collect',
-  allowed: 'Thanks. Analytics is on.',
-  declined: 'No problem. Analytics stays off.',
+  accept: 'Accept',
+  decline: 'Decline',
+  privacyLink: 'Privacy policy',
+  accepted: 'Analytics cookies are on.',
+  declined: 'Analytics cookies are off.',
   // The box on the privacy page.
   preferences: 'Analytics preferences',
-  offStatus: 'Analytics is off in this browser. Plot is not counting your visits or recording sessions.',
+  offStatus: 'Analytics cookies are off in this browser. Plot is not counting your visits or recording sessions.',
   turnOn: 'Turn analytics on',
-  onStatus: 'Analytics is on in this browser. You can turn it off at any time.',
+  onStatus: 'Analytics cookies are on in this browser. You can turn them off at any time.',
   turnOff: 'Turn analytics off',
   // iPhone Settings, under "Your data".
   shareSwitch: 'Share analytics with Plot',
