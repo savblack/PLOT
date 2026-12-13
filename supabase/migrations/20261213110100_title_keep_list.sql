@@ -14,7 +14,7 @@
 --   3. Deploy code, refresh title_sitemap_cache, purge Cloudflare.
 
 -- ═══════════════════════════════════════════════════════════════════════════════
--- 1. Drop #1836's AU-streaming objects (migration 20261124120000, not applied).
+-- 1. Drop #1836's AU-streaming objects (migration 20261213110000, which runs just before this one).
 -- ═══════════════════════════════════════════════════════════════════════════════
 
 -- Drop the function that read the old view first, then the view, then the table.

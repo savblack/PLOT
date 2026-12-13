@@ -60,15 +60,18 @@ test('member: no noindex meta tag', async () => {
   assert.equal(response.headers.get('x-robots-tag'), null);
 });
 
-test('adult member is noindexed (keepIndexed=false for adult)', async () => {
-  // The edge function and Cloudflare proxy set keepIndexed=false when
-  // data.adult === true. The renderer receives keepIndexed=false.
+test('adult member is noindexed, even when the keep-list says to index it', async () => {
+  // The renderer applies the adult rule (adultTitleReason) itself, so an
+  // adult title is noindexed whatever keepIndexed it is handed. An adult
+  // page keeps the header spelling it has always had on main.
   const adultData = { ...baseData, adult: true };
-  const response = renderTitlePage(adultData, 'movie', 999999, 'test-title-999999', 'US', '', false);
-  const html = await response.text();
-  assert.equal(response.status, 200);
-  assert.match(html, /<meta name="robots" content="noindex,follow">/);
-  assert.equal(response.headers.get('x-robots-tag'), 'noindex,follow');
+  for (const keepIndexed of [false, true]) {
+    const response = renderTitlePage(adultData, 'movie', 999999, 'test-title-999999', 'US', '', keepIndexed);
+    const html = await response.text();
+    assert.equal(response.status, 200);
+    assert.match(html, /<meta name="robots" content="noindex,follow">/);
+    assert.equal(response.headers.get('x-robots-tag'), 'noindex, follow');
+  }
 });
 
 // ── Sitemap: contains exactly the fixture set ───────────────────────────────

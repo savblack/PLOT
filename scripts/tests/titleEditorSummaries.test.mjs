@@ -32,6 +32,6 @@ test('empty seed dry-run prints zero counts and succeeds', () => {
   assert.match(output, /rows=0, movies=0, tv=0, words min\/median\/max=0\/0\/0, rejected=0/);
 });
 test('migration restricts visibility and logs every change', () => {
-  const sql = readFileSync('supabase/migrations/20261203120000_title_editor_summaries.sql', 'utf8');
+  const sql = readFileSync('supabase/migrations/20261213110200_title_editor_summaries.sql', 'utf8');
   for (const term of ['char_length(summary) between 200 and 600', 'word_count between 40 and 70', "status in ('draft', 'approved')", 'approved_at is not null', 'enable row level security', 'for select using (false)', 'after insert or update or delete', 'join public.title_keep_list', 'k.removed_at is null and not k.is_adult']) assert.ok(sql.includes(term), term);
 });
