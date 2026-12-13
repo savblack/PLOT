@@ -782,6 +782,9 @@
       color: var(--text);
     }
     .hx-body { margin: 0 0 2.1rem; font-size: 1.2rem; line-height: 1.45; color: var(--text-secondary); }
+    /* A smaller second line under a section's body copy. */
+    .hx-body:has(+ .hx-note) { margin-bottom: 0.7rem; }
+    .hx-note { margin: 0 0 2.1rem; font-size: 1rem; line-height: 1.45; color: var(--text-secondary); }
     .hx-card {
       width: 100%;
       max-width: 480px;
@@ -1158,8 +1161,9 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <section id="drops" class="hx hx--flip" aria-labelledby="dropsHeadline">
     <div class="hx-inner">
       <div class="hx-copy reveal">
-        <h2 class="hx-headline" id="dropsHeadline">Every release date, in your calendar.</h2>
+        <h2 class="hx-headline" id="dropsHeadline">Every release date, in one place.</h2>
         <p class="hx-body">Save what you’re waiting for and Plot tells you when it’s out, in theaters or streaming.</p>
+        <p class="hx-note">Premium puts them in the calendar you already use.</p>
       </div>
       <div class="hx-visual reveal" aria-hidden="true">
         <div class="hx-card">
@@ -1262,12 +1266,12 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <section id="indie" class="hx" aria-labelledby="indieHeadline">
     <div class="hx-inner reveal">
       <div class="hx-copy">
-        <h2 class="hx-headline" id="indieHeadline">Made by an independent developer, not a studio or streaming platform.</h2>
-        <p class="hx-body">Plot answers to the people who use it, not advertisers or investors. Premium keeps it that way.</p>
+        <h2 class="hx-headline" id="indieHeadline">Independent. Built to stay that way.</h2>
+        <p class="hx-body">Enjoying Plot? Back it with Premium to keep it going.</p>
       </div>
       <ul class="in-pills">
         <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>No ads</li>
-        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Independent</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>No investors</li>
         <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Free plan, forever</li>
       </ul>
       <div class="hx-actions">
