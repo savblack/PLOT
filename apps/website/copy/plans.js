@@ -79,7 +79,6 @@ export const PLANS_PAGE = {
     columns: { feature: 'Feature', free: 'Free', premium: 'Premium' },
     rows: [
       { feature: 'Movies and TV, books and audiobooks, games', free: 'Keep one', premium: 'All' },
-      { feature: 'Track movies & TV', free: true, premium: true },
       { feature: 'Watchlist & watch history', free: true, premium: true },
       { feature: 'Upcoming release calendar', free: true, premium: true },
       { feature: 'Discover feed + Top 10 charts', free: true, premium: true },

@@ -226,7 +226,6 @@ export const PLANS_PAGE = {
       ] },
       { title: 'Keeping track', rows: [
         { label: 'Movies and TV, books and audiobooks, games', free: 'Keep one', premium: 'All', tag: 'After 14 days of everything' },
-        { label: 'Movies, shows and episode progress', free: true, premium: true },
         { label: 'Watchlist, ratings, reviews and private notes', free: true, premium: true },
         { id: 'fullStats', label: 'Viewing stats', free: 'Overview', premium: 'Deeper' },
         { label: 'Import history from your other apps', free: true, premium: true },

@@ -27,6 +27,8 @@ Last updated: 2026-12-13
 ## Checks
 - `pnpm run check`: pass, 0 errors. `copy:check`, `core:check`, `csp:check`, `footer:check`: pass.
 - `pnpm run test:unit`: web 796, core 1802 pass. `titlePageIndexWrite` cannot start its local Postgres inside the agent sandbox; unrelated.
+- `npx playwright test tests/smoke/premium-preview.spec.js` (apps/web): 4 passed.
+- A second agent read the diff (billing change). Fixed from it: the smoke test, the Free ticks for movies and TV in the comparison tables and the About answer, the Premium row's link gated on `MEDIA_CATALOG_ENABLED`, and a Terms sentence for a 7-day trial already running. Left, and not from this branch: web Settings and the iPhone still show the 7-day lines while the billing read is pending or has failed (`SettingsBilling.jsx:63`, `useBillingStatus.js:70`).
 - Not done: looking at the pages in a browser. The Premium card now has five rows in a two-column list; check it on the preview.
 
 ## Exact next action
