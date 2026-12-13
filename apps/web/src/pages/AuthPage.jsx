@@ -19,6 +19,8 @@ import { advanceAuthEpoch, authAttemptIsCurrent } from '../utils/authAttempt.js'
 import { createSignupBypassClient } from '@plot/core/signupBypassClient.js';
 import { markSignupReferralPending } from '../utils/attribution.js';
 import { writePendingSearch } from '../utils/pendingSearch.js';
+import { readPendingPicks, clearPendingPicks } from '../utils/pendingPicks.js';
+import TryListHeader from '../components/TryListHeader.jsx';
 import { loadSupabase } from '../utils/loadSupabase.js';
 import PlotLogo from '../components/PlotLogo.jsx';
 import Icon from '../components/Icon.jsx';
@@ -132,6 +134,7 @@ function AppleIcon() {
 
 export default function AuthPage({ initialMode = 'signup' }) {
   const [mode, setMode]               = useState(initialMode);
+  const [pendingPicks]                = useState(() => readPendingPicks()?.picks ?? null);
   const [email, setEmail]             = useState('');
   const [password, setPassword]       = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -864,7 +867,27 @@ export default function AuthPage({ initialMode = 'signup' }) {
 
   const headings = AUTH_PAGE.heading;
   const subheadings = AUTH_PAGE.subheading;
-  const ctaLabels = AUTH_PAGE.submitLabel;
+  // Try before sign-up: a visitor who picked titles on the theplot.tv homepage
+  // sees them here, with the page worded around keeping them. Only the words
+  // and the order of the two sign-in buttons change; every handler is the same.
+  const tryList = mode === 'signup' && pendingPicks ? AUTH_PAGE.tryList : null;
+  const ctaLabels = tryList ? { ...AUTH_PAGE.submitLabel, signup: tryList.submitLabel } : AUTH_PAGE.submitLabel;
+  const googleButton = SHOW_GOOGLE_LOGIN && (
+    <button key="google" type="button" className="auth-social-btn" onClick={() => beginOAuth('google')} disabled={loading} aria-busy={loading}>
+      <GoogleIcon /> Continue with Google
+    </button>
+  );
+  const appleButton = SHOW_APPLE_LOGIN && (
+    <button key="apple" type="button" className="auth-social-btn" onClick={() => beginOAuth('apple')} disabled={loading} aria-busy={loading}>
+      <AppleIcon /> {AUTH_PAGE.continueWithApple}
+    </button>
+  );
+  const keepBrowsing = () => {
+    track(EVENTS.TRY_LIST_SAVE_DISMISSED, { list_count: pendingPicks.length });
+    // "Not now" means not now: the homepage still holds the list, so drop this
+    // copy rather than save it later behind their back.
+    clearPendingPicks();
+  };
   const captchaCopy = captchaFailureCopy(mode);
 
   return (
@@ -929,26 +952,19 @@ export default function AuthPage({ initialMode = 'signup' }) {
 
           {!success && !magicSent && (
             <>
-              <div className="auth-header">
-                <h1>{headings[mode]}</h1>
-                <p>{subheadings[mode]}</p>
-              </div>
+              {tryList ? <TryListHeader picks={pendingPicks} /> : (
+                <div className="auth-header">
+                  <h1>{headings[mode]}</h1>
+                  <p>{subheadings[mode]}</p>
+                </div>
+              )}
 
               {mode !== 'forgot' && (SHOW_GOOGLE_LOGIN || SHOW_APPLE_LOGIN) && (
                 <>
                   <div className="auth-social">
-                    {SHOW_GOOGLE_LOGIN && (
-                      <button type="button" className="auth-social-btn" onClick={() => beginOAuth('google')} disabled={loading} aria-busy={loading}>
-                        <GoogleIcon /> Continue with Google
-                      </button>
-                    )}
-                    {SHOW_APPLE_LOGIN && (
-                      <button type="button" className="auth-social-btn" onClick={() => beginOAuth('apple')} disabled={loading} aria-busy={loading}>
-                        <AppleIcon /> {AUTH_PAGE.continueWithApple}
-                      </button>
-                    )}
+                    {tryList ? [appleButton, googleButton] : [googleButton, appleButton]}
                   </div>
-                  <div className="auth-divider"><span>{AUTH_PAGE.socialDivider}</span></div>
+                  <div className="auth-divider"><span>{tryList ? tryList.socialDivider : AUTH_PAGE.socialDivider}</span></div>
                 </>
               )}
 
@@ -1080,6 +1096,13 @@ export default function AuthPage({ initialMode = 'signup' }) {
                   <p>{AUTH_PAGE.noAccountYet} <button type="button" onClick={() => switchMode('signup')} disabled={loading}>{AUTH_PAGE.signUp}</button></p>
                 )}
               </div>
+
+              {tryList && (
+                <div className="auth-try-foot">
+                  <p>{tryList.note}</p>
+                  <a href="https://theplot.tv/" onClick={keepBrowsing}>{tryList.notNow}</a>
+                </div>
+              )}
             </>
           )}
         </div>

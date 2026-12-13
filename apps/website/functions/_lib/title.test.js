@@ -1,10 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { titlePage } from './title.js';
+import { titlePage, isCrawler, _resetAllowlistForTest } from './title.js';
 import { renderTitlePage } from './titleRenderer.generated.js';
 
 // TMDB returned this ID and title through Plot's Worker on 2026-10-13.
-const tmdbTitle = { id: 969681, title: 'Spider-Man: Brand New Day', release_date: '2026-07-29' };
+const tmdbTitle = { id: 969681, title: 'Spider-Man: Brand New Day', release_date: '2026-07-29',
+  'watch/providers': { results: { AU: { flatrate: [{ provider_id: 8, provider_name: 'Netflix', logo_path: null }] } } } };
 // Plot's Worker returned this ID and title on 2026-10-13.
 const sitemapTitle = { id: 1204680, title: 'Coyote vs. Acme' };
 
@@ -13,7 +14,10 @@ const videoFixture = {
   title: 'Werwulf',
   release_date: '2027-01-01',
   overview: 'A story in the dark.',
-  'watch/providers': { results: { US: { flatrate: [{ provider_id: 1, provider_name: 'Example', logo_path: null }] } } },
+  'watch/providers': { results: {
+    US: { flatrate: [{ provider_id: 1, provider_name: 'Example', logo_path: null }] },
+    AU: { flatrate: [{ provider_id: 8, provider_name: 'Netflix', logo_path: null }] },
+  } },
 };
 
 test('an official YouTube trailer renders a lite player and VideoObject', async () => {
@@ -71,7 +75,10 @@ test('a TV page also omits TMDB review structured data', async () => {
     overview: 'A story in the dark.',
     vote_average: 7.2,
     vote_count: 690,
-    'watch/providers': { results: { US: { flatrate: [{ provider_id: 1, provider_name: 'Example', logo_path: null }] } } },
+    'watch/providers': { results: {
+      US: { flatrate: [{ provider_id: 1, provider_name: 'Example', logo_path: null }] },
+      AU: { flatrate: [{ provider_id: 8, provider_name: 'Netflix', logo_path: null }] },
+    } },
   };
   const html = await renderTitlePage(data, 'tv', 90228, 'dune-prophecy-90228', 'US', '').text();
   assert.match(html, /<span class="k">TMDB rating<\/span><span class="v">7\.2 \/ 10<\/span>/);
@@ -83,11 +90,140 @@ test('a TV page also omits TMDB review structured data', async () => {
   assert.doesNotMatch(html, /aggregateRating|AggregateRating|ratingValue|ratingCount/);
 });
 
+
+// ── Keep-list indexability ───────────────────────────────────────────────
+// AU streaming no longer drives indexability: only the keep-list allowlist
+// does. These tests replace the old AU-streaming suite.
+
+test('a non-member renders noindex,follow and X-Robots-Tag', async () => {
+  const response = renderTitlePage(videoFixture, 'movie', 1421903, 'werwulf-1421903', 'US', '', false);
+  const html = await response.text();
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('x-robots-tag'), 'noindex,follow');
+  assert.match(html, /<meta name="robots" content="noindex,follow">/);
+});
+
+test('a keep-list member renders indexable (no noindex)', async () => {
+  const response = renderTitlePage(videoFixture, 'movie', 1421903, 'werwulf-1421903', 'US', '', true);
+  const html = await response.text();
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('x-robots-tag'), null);
+  assert.doesNotMatch(html, /<meta name="robots" content="noindex/);
+});
+
+test('kept pages render Plot articles, kept similar titles, and sourced US release dates', async () => {
+  const data = { ...videoFixture, genres: [{ id: 18, name: 'Drama' }],
+    release_dates: { results: [{ iso_3166_1: 'US', release_dates: [
+      { type: 3, release_date: '2027-01-01T00:00:00Z' },
+      { type: 4, release_date: '2027-02-03T00:00:00Z' },
+    ] }] } };
+  const content = { articles: [{ slug: 'werwulf-story', title: 'Inside Werwulf' }],
+    similar: [{ media_type: 'movie', tmdb_id: 969681, title: 'Spider-Man: Brand New Day', poster_path: null }] };
+  const kept = await renderTitlePage(data, 'movie', 1421903, 'werwulf-1421903', 'US', '', true, content).text();
+  assert.match(kept, /Related stories from Plot/);
+  assert.match(kept, /whats-on\/werwulf-story/);
+  assert.match(kept, /Similar titles on Plot/);
+  assert.match(kept, /movie\/spider-man-brand-new-day-969681/);
+  assert.match(kept, /<time datetime="2027-01-01">Jan 1, 2027<\/time>/);
+  assert.match(kept, /<time datetime="2027-02-03">Feb 3, 2027<\/time>/);
+  assert.doesNotMatch(kept, /Streaming date|aggregateRating|AggregateRating|ratingValue|review/);
+  const thin = await renderTitlePage(data, 'movie', 1421903, 'werwulf-1421903', 'US', '', false, content).text();
+  assert.doesNotMatch(thin, /Related stories from Plot|Similar titles on Plot|US release timeline/);
+});
+
+test('a release timeline does not invent dates from availability or a primary release', async () => {
+  const html = await renderTitlePage(videoFixture, 'movie', 1421903, 'werwulf-1421903', 'US', '', true).text();
+  assert.doesNotMatch(html, /US release timeline|<time datetime=/);
+});
+
+test('a failed Plot-content lookup still serves a kept page as 200', async () => {
+  _resetAllowlistForTest();
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const parsed = new URL(url);
+    if (parsed.searchParams.get('index-allowlist') === '1') {
+      return Response.json({ keys: ['movie:969681'] });
+    }
+    if (parsed.searchParams.get('plot-content') === '1') throw new Error('lookup unavailable');
+    return new Response(JSON.stringify(tmdbTitle), { headers: { 'x-plot-backend': 'tmdb' } });
+  };
+  try {
+    const response = await titlePage(new Request('https://theplot.tv/movie/spider-man-brand-new-day-969681'),
+      'movie', 'spider-man-brand-new-day-969681');
+    const html = await response.text();
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('x-plot-backend'), 'tmdb');
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.equal(cacheable(response.status, response.headers.get('cache-control')), false);
+    assert.doesNotMatch(html, /Related stories from Plot|Similar titles on Plot/);
+  } finally {
+    globalThis.fetch = realFetch;
+    _resetAllowlistForTest();
+  }
+});
+
+test('AU streaming alone no longer makes a title indexable', async () => {
+  // Even with AU flatrate providers, keepIndexed=false means noindex.
+  const data = {
+    ...videoFixture,
+    'watch/providers': { results: {
+      AU: { flatrate: [{ provider_id: 8, provider_name: 'Netflix', logo_path: null }] },
+      US: { flatrate: [{ provider_id: 1, provider_name: 'Example', logo_path: null }] },
+    } },
+  };
+  const response = renderTitlePage(data, 'movie', 1421903, 'werwulf-1421903', 'US', '', false);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('x-robots-tag'), 'noindex,follow');
+  assert.match(await response.text(), /<meta name="robots" content="noindex,follow">/);
+});
+
+test('a title with no providers is noindexed unless on the keep-list', async () => {
+  const data = { id: 1421903, title: 'Werwulf', release_date: '2027-01-01', overview: 'A story in the dark.' };
+  const blocked = renderTitlePage(data, 'movie', 1421903, 'werwulf-1421903', 'US', '', false);
+  assert.equal(blocked.status, 200);
+  assert.equal(blocked.headers.get('x-robots-tag'), 'noindex,follow');
+  assert.match(await blocked.text(), /<meta name="robots" content="noindex,follow">/);
+
+  const kept = renderTitlePage(data, 'movie', 1421903, 'werwulf-1421903', 'US', '', true);
+  assert.equal(kept.status, 200);
+  assert.equal(kept.headers.get('x-robots-tag'), null);
+  assert.doesNotMatch(await kept.text(), /<meta name="robots" content="noindex/);
+});
+
+test('US metadata and region control identify the canonical availability', async () => {
+  const html = await renderTitlePage(videoFixture, 'movie', 1421903, 'werwulf-1421903', 'US', '', true).text();
+  assert.match(html, /<title>Werwulf \(2027\): where to watch in the US · Plot<\/title>/);
+  assert.match(html, /<meta name="description" content="[^"]*in the US/);
+  assert.match(html, /<meta property="og:title" content="Werwulf \(2027\): where to watch in the US · Plot">/);
+  assert.match(html, /<meta property="og:description" content="[^"]*in the US/);
+  assert.match(html, /<meta name="twitter:title" content="Werwulf \(2027\): where to watch in the US · Plot">/);
+  assert.match(html, /<meta name="twitter:description" content="[^"]*in the US/);
+  assert.match(html, /Showing US availability/);
+  assert.match(html, /<form class="region-menu" method="get"[^>]*>/);
+  assert.match(html, /name="r" value="AU"/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/theplot.tv\/movie\/werwulf-1421903">/);
+});
+
+test('chosen AU region renders AU content with the US canonical URL', async () => {
+  const html = await renderTitlePage(videoFixture, 'movie', 1421903, 'werwulf-1421903', 'AU', '', true).text();
+  assert.match(html, /Where to watch in Australia/);
+  assert.match(html, /Showing Australia availability/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/theplot.tv\/movie\/werwulf-1421903">/);
+});
+
 test('a first title visit renders from direct TMDB without Supabase', async () => {
   const realFetch = globalThis.fetch;
   const calls = [];
   globalThis.fetch = async (url, options) => {
-    calls.push({ url: new URL(url), options });
+    const parsed = new URL(url);
+    calls.push({ url: parsed, options });
+    // The allowlist holds other titles, not this one (title not on keep-list).
+    if (parsed.searchParams.get('index-allowlist') === '1') {
+      return new Response(JSON.stringify({ keys: ['tv:1'] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
     return new Response(JSON.stringify(tmdbTitle), {
       status: 200,
       headers: { 'x-plot-backend': 'tmdb', 'content-type': 'application/json' },
@@ -99,10 +235,12 @@ test('a first title visit renders from direct TMDB without Supabase', async () =
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('x-plot-backend'), 'tmdb');
     assert.match(await response.text(), /Where to watch in Australia/);
-    assert.equal(calls.length, 1);
-    assert.equal(calls[0].url.host, 'tmdb-proxy.sav-black.workers.dev');
-    assert.equal(calls[0].url.searchParams.get('path'), `movie/${tmdbTitle.id}`);
-    assert.equal(calls[0].options.headers.Origin, 'https://theplot.tv');
+    // Two calls: one to the TMDB Worker, one to the keep-list allowlist.
+    assert.equal(calls.length, 2);
+    const tmdbCall = calls.find((c) => c.url.host === 'tmdb-proxy.sav-black.workers.dev');
+    assert.ok(tmdbCall, 'expected a TMDB Worker call');
+    assert.equal(tmdbCall.url.searchParams.get('path'), `movie/${tmdbTitle.id}`);
+    assert.equal(tmdbCall.options.headers.Origin, 'https://theplot.tv');
   } finally {
     globalThis.fetch = realFetch;
   }
@@ -147,7 +285,7 @@ test('sampled titles keep the Supabase sitemap index path', async () => {
 
 // Captures the region this proxy asks the Edge Function for. The function reads
 // ?r= and defaults to US, so whatever lands here is what the reader sees.
-const upstreamRegion = async (href, cf) => {
+const upstreamRegion = async (href, cf, headers = {}) => {
   const real = globalThis.fetch;
   let asked = null;
   globalThis.fetch = (url) => {
@@ -155,15 +293,15 @@ const upstreamRegion = async (href, cf) => {
     return Promise.resolve(new Response('<!doctype html>', { status: 200 }));
   };
   try {
-    await titlePage(Object.assign(new Request(href), { cf }), 'movie', 'cacheable-title');
+    await titlePage(Object.assign(new Request(href, { headers }), { cf }), 'movie', 'cacheable-title');
   } finally {
     globalThis.fetch = real;
   }
   return asked;
 };
 
-test('geo decides when the reader asks for nothing', async () => {
-  assert.equal(await upstreamRegion('https://theplot.tv/movie/cacheable-title', { country: 'AU' }), 'AU');
+test('AU geo without a chosen region defaults to US', async () => {
+  assert.equal(await upstreamRegion('https://theplot.tv/movie/cacheable-title', { country: 'AU' }), 'US');
 });
 
 // This is the bug the region control could not be built around: the proxy used
@@ -177,17 +315,24 @@ test('a requested region is normalised to upper case', async () => {
   assert.equal(await upstreamRegion('https://theplot.tv/movie/cacheable-title?r=gb', { country: 'AU' }), 'GB');
 });
 
-test('junk in ?r= falls back to geo rather than through to TMDB', async () => {
-  assert.equal(await upstreamRegion('https://theplot.tv/movie/cacheable-title?r=zzzz', { country: 'AU' }), 'AU');
-  assert.equal(await upstreamRegion('https://theplot.tv/movie/cacheable-title?r=1', { country: 'AU' }), 'AU');
+test('junk in ?r= falls back to US rather than through to TMDB', async () => {
+  assert.equal(await upstreamRegion('https://theplot.tv/movie/cacheable-title?r=zzzz', { country: 'AU' }), 'US');
+  assert.equal(await upstreamRegion('https://theplot.tv/movie/cacheable-title?r=1', { country: 'AU' }), 'US');
 });
 
-test('no region at all is left for the function to default', async () => {
-  assert.equal(await upstreamRegion('https://theplot.tv/movie/cacheable-title', {}), null);
+test('no region or geo explicitly passes US to the function', async () => {
+  assert.equal(await upstreamRegion('https://theplot.tv/movie/cacheable-title', {}), 'US');
 });
 
 test('a requested region still works when geo is missing', async () => {
   assert.equal(await upstreamRegion('https://theplot.tv/movie/cacheable-title?r=NZ', {}), 'NZ');
+});
+
+test('known crawlers ignore geo and explicit region', async () => {
+  for (const ua of ['Googlebot', 'Google-InspectionTool', 'bingbot']) {
+    assert.equal(isCrawler(new Request('https://theplot.tv/', { headers: { 'user-agent': ua } })), true);
+    assert.equal(await upstreamRegion('https://theplot.tv/movie/cacheable-title?r=AU', { country: 'AU' }, { 'user-agent': ua }), 'US');
+  }
 });
 
 // ── Caching ────────────────────────────────────────────────────────────────
@@ -219,8 +364,8 @@ async function withCache(run, upstream = () => new Response('<!doctype html>page
   globalThis.caches = { default: cache };
   globalThis.fetch = (url) => { calls.push(new URL(url)); return Promise.resolve(upstream(calls.length)); };
   const pending = [];
-  const get = (href, cf = { country: 'AU' }, slug = 'cacheable-title', type = 'movie', method = 'GET') =>
-    titlePage(Object.assign(new Request(href, { method }), { cf }), type, slug, (p) => pending.push(p));
+  const get = (href, cf = { country: 'AU' }, slug = 'cacheable-title', type = 'movie', method = 'GET', headers = {}) =>
+    titlePage(Object.assign(new Request(href, { method, headers }), { cf }), type, slug, (p) => pending.push(p));
   try {
     await run({ get, cache, calls, settle: () => Promise.all(pending) });
   } finally {
@@ -256,25 +401,38 @@ test('a second request for the same title and region is served without calling t
 
 // The reason the key carries the region: the page is region-specific, and the
 // URL is the same for everyone.
-test('a different region never shares an entry', async () => {
+test('explicit AU and default US never share a cache entry', async () => {
   await withCache(async ({ get, calls, settle }) => {
     await get('https://theplot.tv/movie/cacheable-title', { country: 'AU' });
     await settle();
-    const us = await get('https://theplot.tv/movie/cacheable-title', { country: 'US' });
-    assert.equal(us.headers.get('x-plot-cache'), 'miss');
+    const au = await get('https://theplot.tv/movie/cacheable-title?r=AU', { country: 'AU' });
+    assert.equal(au.headers.get('x-plot-cache'), 'miss');
     assert.equal(calls.length, 2);
-    assert.equal(calls[1].searchParams.get('r'), 'US');
+    assert.equal(calls[0].searchParams.get('r'), 'US');
+    assert.equal(calls[1].searchParams.get('r'), 'AU');
     await settle();
-    // And each one is then served from its own entry.
     assert.equal((await get('https://theplot.tv/movie/cacheable-title', { country: 'AU' })).headers.get('x-plot-cache'), 'hit');
-    assert.equal((await get('https://theplot.tv/movie/cacheable-title', { country: 'US' })).headers.get('x-plot-cache'), 'hit');
+    assert.equal((await get('https://theplot.tv/movie/cacheable-title?r=AU', { country: 'AU' })).headers.get('x-plot-cache'), 'hit');
     assert.equal(calls.length, 2);
   });
 });
 
-test('an explicit ?r= shares the entry of the same region reached by geo', async () => {
+test('crawler requesting AU shares only the default US cache entry', async () => {
   await withCache(async ({ get, calls, settle }) => {
-    await get('https://theplot.tv/movie/cacheable-title', { country: 'GB' });
+    await get('https://theplot.tv/movie/cacheable-title?r=AU', { country: 'AU' });
+    await settle();
+    const crawler = await get('https://theplot.tv/movie/cacheable-title?r=AU', { country: 'AU' }, 'cacheable-title', 'movie', 'GET', { 'user-agent': 'Googlebot' });
+    assert.equal(crawler.headers.get('x-plot-cache'), 'miss');
+    assert.equal(calls[1].searchParams.get('r'), 'US');
+    await settle();
+    assert.equal((await get('https://theplot.tv/movie/cacheable-title', { country: 'AU' })).headers.get('x-plot-cache'), 'hit');
+    assert.equal(calls.length, 2);
+  });
+});
+
+test('an explicit ?r= shares the entry of the same requested region', async () => {
+  await withCache(async ({ get, calls, settle }) => {
+    await get('https://theplot.tv/movie/cacheable-title?r=GB', { country: 'GB' });
     await settle();
     const asked = await get('https://theplot.tv/movie/cacheable-title?r=gb', { country: 'AU' });
     assert.equal(asked.headers.get('x-plot-cache'), 'hit');
@@ -477,8 +635,8 @@ test('a title page older than a day is served at once and refreshed behind it', 
 
 import { TITLE_CACHE_VERSION } from './title.js';
 
-test('TITLE_CACHE_VERSION is 9', () => {
-  assert.equal(TITLE_CACHE_VERSION, 9);
+test('TITLE_CACHE_VERSION is 13', () => {
+  assert.equal(TITLE_CACHE_VERSION, 13);
 });
 
 test('a TMDB adult=true title renders noindex meta and X-Robots-Tag via the generated renderer', async () => {
@@ -514,20 +672,46 @@ test('a deny-listed title renders noindex even with no keywords (Overflow, tv 95
   assert.match(await response.text(), /<meta name="robots" content="noindex,follow">/);
 });
 
-test('title words alone never make a page noindex (Zack and Miri Make a Porno, Naked, Naked and Afraid)', async () => {
+test('title words alone never make a kept page noindex (Zack and Miri Make a Porno, Naked, Naked and Afraid)', async () => {
   for (const [id, title] of [[10358, 'Zack and Miri Make a Porno'], [21450, 'Naked'], [58832, 'Naked and Afraid'], [574883, 'An Affair to Die For'], [1240889, 'Teenage Sex and Death at Camp Miasma']]) {
     const data = { id, title, name: title, adult: false, release_date: '2008-01-01', keywords: { keywords: [], results: [] } };
-    const response = renderTitlePage(data, 'movie', id, `x-${id}`, 'US', '');
+    const response = renderTitlePage(data, 'movie', id, `x-${id}`, 'US', '', true);
     assert.equal(response.headers.get('x-robots-tag'), null, title);
     assert.doesNotMatch(await response.text(), /<meta name="robots"/, title);
   }
 });
 
-test('an allow-listed title with a softcore keyword stays indexable (Carry On Camping, movie 19307)', async () => {
+test('a kept, allow-listed title with a softcore keyword stays indexable (Carry On Camping, movie 19307)', async () => {
   const data = { id: 19307, title: 'Carry On Camping', adult: false, release_date: '1969-01-01', keywords: { keywords: [{ id: 3, name: 'softcore' }] } };
-  const response = renderTitlePage(data, 'movie', 19307, 'carry-on-camping-19307', 'US', '');
+  const response = renderTitlePage(data, 'movie', 19307, 'carry-on-camping-19307', 'US', '', true);
   assert.equal(response.headers.get('x-robots-tag'), null);
   assert.doesNotMatch(await response.text(), /<meta name="robots"/);
+});
+
+// The keep-list and the adult rule both have to clear a title. These ids come
+// from the adult lists in supabase/functions/_shared/adultTitles.js.
+test('the keep-list never makes an adult title indexable, and it gets no Plot content', async () => {
+  const plotContent = { articles: [], similar: [], editorSummary: 'A summary that must not show.' };
+  const cases = [
+    ['deny list', 'tv', 'overflow-95897', { id: 95897, name: 'Overflow', adult: false, first_air_date: '2020-01-06' }],
+    ['keyword', 'movie', 'plain-title-777777', { id: 777777, title: 'Plain Title', adult: false, release_date: '2026-01-01', keywords: { keywords: [{ id: 1, name: 'Hentai' }] } }],
+    ['TMDB flag', 'movie', 'adult-movie-999999', { id: 999999, title: 'Adult Movie', adult: true, release_date: '2026-01-01' }],
+  ];
+  for (const [why, type, slug, data] of cases) {
+    const response = renderTitlePage(data, type, data.id, slug, 'US', '', true, plotContent);
+    const html = await response.text();
+    assert.equal(response.status, 200, why);
+    assert.match(html, /<meta name="robots" content="noindex,follow">/, why);
+    assert.equal(response.headers.get('x-robots-tag'), 'noindex, follow', why);
+    assert.doesNotMatch(html, /From Plot/, why);
+  }
+});
+
+test('a title off the keep-list is noindex even when the adult rule clears it', async () => {
+  const data = { id: 19307, title: 'Carry On Camping', adult: false, release_date: '1969-01-01' };
+  const response = renderTitlePage(data, 'movie', 19307, 'carry-on-camping-19307', 'US', '', false);
+  assert.equal(response.headers.get('x-robots-tag'), 'noindex,follow');
+  assert.match(await response.text(), /<meta name="robots" content="noindex,follow">/);
 });
 
 test('TMDB adult=true wins over the allow list', async () => {
@@ -536,14 +720,14 @@ test('TMDB adult=true wins over the allow list', async () => {
   assert.equal(response.headers.get('x-robots-tag'), 'noindex, follow');
 });
 
-test('a normal title has NO robots meta and no X-Robots-Tag (regression)', async () => {
+test('a normal title on the keep-list has NO robots meta and no X-Robots-Tag (regression)', async () => {
   const data = {
     ...videoFixture,
     id: 1421903,
     title: 'Werwulf',
     adult: false,
   };
-  const response = renderTitlePage(data, 'movie', 1421903, 'werwulf-1421903', 'US', '');
+  const response = renderTitlePage(data, 'movie', 1421903, 'werwulf-1421903', 'US', '', true);
   const html = await response.text();
   assert.equal(response.status, 200);
   assert.doesNotMatch(html, /<meta name="robots"/);
@@ -583,6 +767,109 @@ test('the Supabase fallback passes through x-robots-tag on a redirect', async ()
     assert.equal(response.status, 301);
     assert.equal(response.headers.get('x-robots-tag'), 'noindex, follow');
   } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+// ── Fail-safe: never cache a noindex page when the keep-list lookup fails ──
+
+test('cold allowlist failure falls back to edge function and does not cache a noindex page', async () => {
+  _resetAllowlistForTest();
+  const realFetch = globalThis.fetch;
+  const realCaches = globalThis.caches;
+  const cache = fakeCache();
+  const calls = [];
+  globalThis.caches = { default: cache };
+  globalThis.fetch = async (url) => {
+    const parsed = new URL(url);
+    calls.push(parsed);
+    // Allowlist fetch: network error (cold isolate, Supabase unreachable)
+    if (parsed.searchParams.get('index-allowlist') === '1') {
+      throw new Error('Supabase unreachable');
+    }
+    // TMDB Worker: succeeds
+    if (parsed.host === 'tmdb-proxy.sav-black.workers.dev') {
+      return new Response(JSON.stringify(tmdbTitle), {
+        status: 200,
+        headers: { 'x-plot-backend': 'tmdb', 'content-type': 'application/json' },
+      });
+    }
+    // Edge function fallback: returns no-store (its own DB lookup also failed)
+    return new Response('<!doctype html>edge render', {
+      status: 200,
+      headers: { 'cache-control': 'no-store', 'x-robots-tag': 'noindex,follow', 'x-plot-index-state': 'unknown' },
+    });
+  };
+  try {
+    const request = Object.assign(new Request('https://theplot.tv/movie/spider-man-brand-new-day-969681'), { cf: { country: 'US' } });
+    const pending = [];
+    const response = await titlePage(request, 'movie', 'spider-man-brand-new-day-969681', (p) => pending.push(p));
+    await Promise.all(pending);
+    // Fell back to edge function, not the local TMDB render
+    assert.equal(response.headers.get('x-plot-backend'), 'supabase');
+    // The edge function's no-store is passed through
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    // Not stored in the edge cache
+    assert.equal(cache.store.size, 0, 'a no-store page must not be cached');
+    // All three legs were attempted
+    assert.ok(calls.some((u) => u.host === 'tmdb-proxy.sav-black.workers.dev'), 'TMDB Worker was called');
+    assert.ok(calls.some((u) => u.searchParams.get('index-allowlist') === '1'), 'allowlist was attempted');
+    assert.ok(calls.some((u) => u.pathname === '/functions/v1/title-page' && !u.searchParams.has('index-allowlist')), 'edge function was called as fallback');
+  } finally {
+    _resetAllowlistForTest();
+    globalThis.fetch = realFetch;
+    if (realCaches === undefined) delete globalThis.caches; else globalThis.caches = realCaches;
+  }
+});
+
+test('stale allowlist is served for up to 24 h when refresh fails', async () => {
+  _resetAllowlistForTest();
+  const realFetch = globalThis.fetch;
+  const realNow = Date.now;
+  const start = 2_000_000_000_000;
+  try {
+    // Step 1: load the allowlist successfully at t=0
+    Date.now = () => start;
+    globalThis.fetch = async (url) => {
+      const parsed = new URL(url);
+      if (parsed.searchParams.get('index-allowlist') === '1') {
+        return new Response(JSON.stringify({ keys: ['movie:969681'] }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      return new Response(JSON.stringify(tmdbTitle), {
+        status: 200,
+        headers: { 'x-plot-backend': 'tmdb', 'content-type': 'application/json' },
+      });
+    };
+    const r1 = Object.assign(new Request('https://theplot.tv/movie/spider-man-brand-new-day-969681'), { cf: { country: 'US' } });
+    const first = await titlePage(r1, 'movie', 'spider-man-brand-new-day-969681');
+    assert.equal(first.headers.get('x-plot-backend'), 'tmdb');
+    // The title is on the keep-list, so it should be indexable
+    assert.doesNotMatch(await first.text(), /<meta name="robots" content="noindex/);
+
+    // Step 2: advance 2 h (past 1 h TTL, within 24 h stale window), and fail the refresh
+    Date.now = () => start + 2 * 60 * 60 * 1000;
+    globalThis.fetch = async (url) => {
+      const parsed = new URL(url);
+      if (parsed.searchParams.get('index-allowlist') === '1') {
+        throw new Error('Supabase unreachable');
+      }
+      return new Response(JSON.stringify(tmdbTitle), {
+        status: 200,
+        headers: { 'x-plot-backend': 'tmdb', 'content-type': 'application/json' },
+      });
+    };
+    const r2 = Object.assign(new Request('https://theplot.tv/movie/spider-man-brand-new-day-969681'), { cf: { country: 'US' } });
+    const second = await titlePage(r2, 'movie', 'spider-man-brand-new-day-969681');
+    // Still renders via direct TMDB (stale allowlist used, not unknown)
+    assert.equal(second.headers.get('x-plot-backend'), 'tmdb');
+    // Title is still indexable (member of stale allowlist)
+    assert.doesNotMatch(await second.text(), /<meta name="robots" content="noindex/, 'stale allowlist should still know this title is a member');
+  } finally {
+    _resetAllowlistForTest();
+    Date.now = realNow;
     globalThis.fetch = realFetch;
   }
 });
@@ -691,4 +978,42 @@ test('no sign-up link where no program covers the service or the region', async 
   const german = await renderTitlePage(elsewhere, 'movie', 1421903, 'werwulf-1421903', 'DE', '').text();
   const other = await render({ link: tmdbWatchLink, flatrate: [{ provider_id: 1, provider_name: 'Example', logo_path: null }] });
   for (const html of [german, other]) assert.doesNotMatch(html, /signup-link|No account|commission/);
+});
+
+test('edge function no-store response (keep-list unknown) is never cached by the Cloudflare layer', async () => {
+  // This is the second half of the fail-safe: even when the edge function
+  // renders a page under 'unknown' state (no-store + noindex,follow), the
+  // Cloudflare cache must not store it.
+  await withCache(async ({ get, cache, settle }) => {
+    await get('https://theplot.tv/movie/cacheable-title');
+    await settle();
+    assert.equal(cache.store.size, 0, 'no-store must not be stored');
+  }, () => new Response('<!doctype html>noindex-unknown', {
+    status: 200,
+    headers: { 'cache-control': 'no-store', 'x-robots-tag': 'noindex,follow', 'x-plot-index-state': 'unknown' },
+  }));
+});
+
+test('editor summary appears only for kept approved content before the synopsis', async () => {
+  const base = { articles: [], similar: [] };
+  const missing = await renderTitlePage(videoFixture, 'movie', 1421903, 'werwulf-1421903', 'US', '', true, base).text();
+  const draft = await renderTitlePage(videoFixture, 'movie', 1421903, 'werwulf-1421903', 'US', '', true, { ...base, editorSummary: null }).text();
+  const summary = 'Plot says & "hello" and keeps this plain.';
+  const approved = await renderTitlePage(videoFixture, 'movie', 1421903, 'werwulf-1421903', 'US', '', true, { ...base, editorSummary: summary }).text();
+  const thin = await renderTitlePage(videoFixture, 'movie', 1421903, 'werwulf-1421903', 'US', '', false, { ...base, editorSummary: summary }).text();
+  assert.doesNotMatch(missing, /From Plot/);
+  assert.doesNotMatch(draft, /From Plot/);
+  assert.doesNotMatch(thin, /From Plot/);
+  assert.match(approved, /<h2>From Plot<\/h2><p class="overview"[^>]*>Plot says &amp; &quot;hello&quot;/);
+  assert.ok(approved.indexOf('From Plot') < approved.indexOf('Synopsis'));
+  assert.deepEqual(jsonLdFrom(approved), jsonLdFrom(missing));
+  assert.equal(approved.match(/<meta name="description"[^>]*>/)?.[0], missing.match(/<meta name="description"[^>]*>/)?.[0]);
+  assert.doesNotMatch(approved, /aggregateRating|ratingValue|reviewRating|"@type":"Person"/);
+});
+
+test('summary text is always escaped, even if an invalid value reaches the renderer', async () => {
+  const html = await renderTitlePage(videoFixture, 'movie', 1421903, 'werwulf-1421903', 'US', '', true,
+    { articles: [], similar: [], editorSummary: '<script>alert("x")</script> & ok' }).text();
+  assert.match(html, /&lt;script&gt;alert\(&quot;x&quot;\)&lt;\/script&gt; &amp; ok/);
+  assert.doesNotMatch(html, /<script>alert/);
 });

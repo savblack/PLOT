@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ALL_SCOPE_PREFIXES } from '@plot/core/search.js';
+import { ALL_SCOPE_PREFIXES, weaveCatalogResults } from '@plot/core/search.js';
 import { classifySearchResults, demotePlaceholderTitles, isPlaceholderTitle, matchLibrary, mergeSearchResults, parseSearchQuery, parseSearchScope, pickLeadingMatch, pushRecentSearch, rankSearchResults } from '../../src/utils/search.js';
 
 test('classifySearchResults keeps playable movie and tv results', () => {
@@ -162,4 +162,48 @@ test('pushRecentSearch dedupes case-insensitively, keeps the newest first and ca
   for (const term of ['Dune', 'severance', 'DUNE', 'bourne', 'the bear', 'alien', 'wicked']) recent = pushRecentSearch(recent, term);
   assert.deepEqual(recent, ['wicked', 'alien', 'the bear', 'bourne', 'DUNE']);
   assert.deepEqual(pushRecentSearch(['dune'], ' d '), ['dune']);
+});
+
+// Made-up titles and inline ids throughout: nothing here names a catalog row.
+const title = (id, name) => ({ kind: 'title', key: `title-movie-${id}`, data: { id, media_type: 'movie', title: name } });
+const order = (items) => items.map(item => `${item.kind}:${item.data.title || item.data.name}`);
+
+test('weaveCatalogResults puts a book above movies that answer the search less well', () => {
+  const items = [title(1, 'Night Garden Returns'), title(2, 'The Other Night Garden Story')];
+  const woven = weaveCatalogResults(items, [{ id: 'b1', kind: 'book', title: 'Night Garden' }], 'night garden');
+  assert.deepEqual(order(woven), ['catalog:Night Garden', 'title:Night Garden Returns', 'title:The Other Night Garden Story']);
+  assert.equal(woven[0].key, 'catalog-b1');
+});
+
+test('weaveCatalogResults takes turns when books and movies match equally well', () => {
+  const items = [title(1, 'Night Garden One'), title(2, 'Night Garden Two'), title(3, 'Night Garden Three')];
+  const books = [{ id: 'b1', kind: 'book', title: 'Night Garden Book' }, { id: 'b2', kind: 'game', title: 'Night Garden Game' }];
+  assert.deepEqual(order(weaveCatalogResults(items, books, 'night garden')), [
+    'title:Night Garden One', 'catalog:Night Garden Book', 'title:Night Garden Two', 'catalog:Night Garden Game', 'title:Night Garden Three',
+  ]);
+});
+
+test('weaveCatalogResults never reorders the movies among themselves', () => {
+  // The second movie answers better than the first; its source put it second, and it stays second.
+  const items = [title(1, 'Night Garden: The Long Version'), title(2, 'Night Garden'), title(3, 'Night Garden Again')];
+  const woven = weaveCatalogResults(items, [{ id: 'b1', kind: 'book', title: 'Night Garden' }], 'night garden');
+  assert.deepEqual(order(woven).filter(row => row.startsWith('title:')), ['title:Night Garden: The Long Version', 'title:Night Garden', 'title:Night Garden Again']);
+  assert.equal(order(woven)[0], 'catalog:Night Garden');
+});
+
+test('weaveCatalogResults leaves franchises first and people last, and skips a result with no id', () => {
+  const items = [
+    { kind: 'collection', key: 'collection-9', data: { id: 9, name: 'Night Garden Collection' } },
+    title(1, 'Something Else Entirely'),
+    { kind: 'person', key: 'person-5', data: { id: 5, name: 'Night Gardener' } },
+  ];
+  const woven = weaveCatalogResults(items, [{ id: 'b1', kind: 'book', title: 'Night Garden' }, { id: null, kind: 'book', title: 'No id yet' }], 'night garden');
+  assert.deepEqual(woven.map(item => item.kind), ['collection', 'catalog', 'title', 'person']);
+});
+
+test('weaveCatalogResults with no movie or show puts books before people, and changes nothing with no books', () => {
+  const person = { kind: 'person', key: 'person-5', data: { id: 5, name: 'Night Gardener' } };
+  assert.deepEqual(weaveCatalogResults([person], [{ id: 'b1', kind: 'book', title: 'Night Garden' }], 'night').map(item => item.kind), ['catalog', 'person']);
+  const items = [title(1, 'Night Garden')];
+  assert.equal(weaveCatalogResults(items, [], 'night'), items);
 });

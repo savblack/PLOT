@@ -27,7 +27,8 @@ import { MEDIA } from '../copy/media.js';
 import { MEDIA_PANEL } from '../copy/mediaPanel.js';
 import { COMMON } from '../copy/common.js';
 import { CUSTOM_LISTS } from '@plot/core/copy/customLists.js';
-import CatalogResults from './CatalogResults.jsx';
+import { catalogResultCard } from '@plot/core/mediaShelves.js';
+import { mediaItemPath } from '@plot/core/navigation.js';
 import Spinner from './Spinner.jsx';
 import Icon from './Icon.jsx';
 import EmptyState from './EmptyState.jsx';
@@ -96,6 +97,13 @@ function Row({ item, active, index, onHover, onSelect, watchlist, history, genre
     kindLabel = SEARCH_PALETTE.kind[type] || SEARCH_PALETTE.kind.movie;
     inList = watchlist.isInList(data.id);
     watched = history.isWatched(data.id, type);
+  } else if (kind === 'catalog') {
+    // A book, audiobook or game: the same row, labelled as a movie's is.
+    const card = catalogResultCard(data);
+    thumb = card.coverUrl;
+    title = card.title || MEDIA.unknown;
+    meta = card.meta;
+    kindLabel = card.kindLabel;
   } else if (kind === 'collection') {
     thumb = posterUrl(data.poster_path, 'w92');
     title = data.name;
@@ -291,6 +299,8 @@ export default function SearchPalette({ onClose, initialQuery = '' }) {
       openPanel(data.id, 'person', 'search');
     } else if (kind === 'friend' && PUBLIC_PROFILES_ENABLED) {
       navigate(`/u/${data.username}`);
+    } else if (kind === 'catalog') {
+      navigate(mediaItemPath(data.id));
     }
     // Picking something is what makes a search worth remembering; a query
     // that was abandoned or came back empty is not.
@@ -414,8 +424,6 @@ export default function SearchPalette({ onClose, initialQuery = '' }) {
               ))}
             </div>
           )}
-
-          {!local && !showHint && <CatalogResults term={term} signedIn={!!user} />}
 
           {showHint && !local && !items.length && recent.length > 0 && (
             <div className="search-palette-recent">

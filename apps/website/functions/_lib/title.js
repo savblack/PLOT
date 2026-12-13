@@ -7,9 +7,19 @@ import { cacheable, keep, lookup, tagged } from './edgeCache.js';
 import { FOOTER_HTML } from './footer.generated.js';
 import { renderTitlePage } from './titleRenderer.generated.js';
 
-// Bumped 2026-12-04 so cached pages pick up the data-driven adult rule (TMDB keywords + override lists).
-// Bumped 2026-12-13 for the Watch on links and sign-up links in Where to watch.
-export const TITLE_CACHE_VERSION = 9;
+// Bumped 2026-12-13 when the SEO recovery stack (keep-list, US default region,
+// kept-page Plot content, editor summaries) was rebuilt on top of the
+// data-driven adult rule. Above every version those branches used (9 to 11).
+// Bumped 2026-12-13 again for the Watch on links and sign-up links in Where to watch.
+export const TITLE_CACHE_VERSION = 13;
+
+// Known search engine crawlers. Crawlers always see the canonical US page so
+// Google indexes one consistent version per title regardless of which data
+// centre or geo the crawl originates from.
+const CRAWLER_UA = /googlebot|google-inspectiontool|bingbot|slurp|duckduckbot|baiduspider|yandexbot/i;
+export function isCrawler(request) {
+  return CRAWLER_UA.test(request.headers.get('user-agent') || '');
+}
 
 export { cacheable };
 
@@ -18,6 +28,55 @@ const TMDB_WORKER = 'https://tmdb-proxy.sav-black.workers.dev/';
 const FALLBACK = '<!doctype html><meta charset="utf-8">'
   + '<title>Plot</title>'
   + '<p style="font-family:sans-serif;padding:40px">This page is briefly unavailable. Please try again in a moment.</p>';
+
+const ALLOWLIST_TTL_MS = 60 * 60 * 1000;
+// Serve the last good in-memory allowlist for up to 24 h when refresh fails,
+// so a transient Supabase blip does not noindex kept pages for a full day.
+const ALLOWLIST_STALE_TTL_MS = 24 * 60 * 60 * 1000;
+let allowlistMemory = { keys: null, at: 0 };
+
+/**
+ * Load the keep-list allowlist. Returns `{ keys, state }` where state is
+ * 'loaded' (keys are trustworthy) or 'unknown' (the allowlist could not be
+ * loaded and no stale in-memory copy exists within the 24 h window).
+ */
+async function loadKeepIndexKeys() {
+  if (allowlistMemory.keys && (Date.now() - allowlistMemory.at) < ALLOWLIST_TTL_MS) {
+    return { keys: allowlistMemory.keys, state: 'loaded' };
+  }
+  const staleUsable = allowlistMemory.keys && (Date.now() - allowlistMemory.at) < ALLOWLIST_STALE_TTL_MS;
+  try {
+    const res = await fetch(`${UPSTREAM}?index-allowlist=1`, { headers: { accept: 'application/json', ...AUTH_HEADERS } });
+    if (!res.ok) {
+      return staleUsable ? { keys: allowlistMemory.keys, state: 'loaded' } : { keys: new Set(), state: 'unknown' };
+    }
+    const body = await res.json();
+    const keys = new Set(Array.isArray(body.keys) ? body.keys : []);
+    // The keep-list is never legitimately empty. Trusting an empty answer
+    // would noindex every title page for an hour.
+    if (keys.size === 0) {
+      return staleUsable ? { keys: allowlistMemory.keys, state: 'loaded' } : { keys: new Set(), state: 'unknown' };
+    }
+    allowlistMemory = { keys, at: Date.now() };
+    return { keys, state: 'loaded' };
+  } catch {
+    return staleUsable ? { keys: allowlistMemory.keys, state: 'loaded' } : { keys: new Set(), state: 'unknown' };
+  }
+}
+
+/**
+ * @returns {'member' | 'not-member' | 'unknown'}
+ */
+async function titleKeepIndexed(type, id) {
+  const { keys, state } = await loadKeepIndexKeys();
+  if (state === 'unknown') return 'unknown';
+  return keys.has(`${type}:${id}`) ? 'member' : 'not-member';
+}
+
+/** Reset the in-memory allowlist. Test-only. */
+export function _resetAllowlistForTest() {
+  allowlistMemory = { keys: null, at: 0 };
+}
 
 // Unique title URLs rarely hit the Pages cache. Render from the Cloudflare
 // TMDB Worker so each first visit avoids a Supabase function response. Keep
@@ -37,7 +96,35 @@ async function directTitlePage(type, slug, region) {
   // The Worker can fall back to Supabase when its direct TMDB key is absent.
   // Only the direct response is an egress reduction.
   if (!upstream.ok || upstream.headers.get('x-plot-backend') !== 'tmdb') return null;
-  const response = renderTitlePage(await upstream.json(), type, id, slug, region || 'US', FOOTER_HTML);
+  const data = await upstream.json();
+  // Adult titles are noindexed even if on the keep-list. TMDB movies have
+  // `adult`; TV payloads may not, so treat absent as false.
+  const isAdult = data.adult === true;
+  const keepState = isAdult ? 'not-member' : await titleKeepIndexed(type, id);
+  // If the allowlist could not be loaded (cold isolate + Supabase blip), do
+  // not render locally — fall through to the Edge Function, which does its
+  // own DB lookup and can return no-store when that also fails.
+  if (keepState === 'unknown') return null;
+  const keepIndexed = keepState === 'member';
+  let plotContent = { articles: [], similar: [] };
+  let summaryUnknown = false;
+  if (keepIndexed) {
+    try {
+      const contentUrl = new URL(UPSTREAM);
+      contentUrl.searchParams.set('plot-content', '1');
+      contentUrl.searchParams.set('type', type);
+      contentUrl.searchParams.set('id', String(id));
+      contentUrl.searchParams.set('genres', (data.genres || []).map((genre) => genre.id).filter(Number.isInteger).slice(0, 10).join(','));
+      const contentResponse = await fetch(contentUrl, { headers: { accept: 'application/json', ...AUTH_HEADERS } });
+      summaryUnknown = !contentResponse.ok || contentResponse.headers.get('x-plot-summary-state') === 'unknown';
+      if (contentResponse.ok) {
+        const parsed = await contentResponse.json();
+        if (Array.isArray(parsed?.articles) && Array.isArray(parsed?.similar)) plotContent = parsed;
+      }
+    } catch { summaryUnknown = true; }
+  }
+  const response = renderTitlePage(data, type, id, slug, region || 'US', FOOTER_HTML, keepIndexed, plotContent);
+  if (summaryUnknown) response.headers.set('Cache-Control', 'no-store');
   response.headers.set('X-Plot-Backend', 'tmdb');
   return response;
 }
@@ -51,15 +138,23 @@ async function directTitlePage(type, slug, region) {
  */
 export async function titlePage(request, type, slug, waitUntil) {
   const rawType = type === 'tv' ? 'tv' : 'movie';
-  // Geo is the default, not the verdict. A reader abroad, or one checking
-  // another country, can ask for a region with ?r=XX; this used to be built
-  // from request.cf alone and silently dropped anything the visitor asked for,
-  // which is why the page could not offer a region control at all.
-  const asked = new URL(request.url).searchParams.get('r');
-  const wanted = /^[A-Za-z]{2}$/.test(asked || '') ? asked.toUpperCase() : null;
-  const country = wanted || (request.cf && request.cf.country);
+  const crawler = isCrawler(request);
+  // Crawlers always see the canonical US page so Google indexes one consistent
+  // version. For regular visitors: an explicit ?r=XX from the region picker
+  // wins, otherwise default to US. (Before this change the fallback was
+  // request.cf.country, which made AU the de-facto default for crawlers
+  // hitting the Sydney data centre.) There is no saved-region mechanism
+  // (cookie/localStorage/profile) on the marketing site today.
+  let country;
+  if (crawler) {
+    country = 'US';
+  } else {
+    const asked = new URL(request.url).searchParams.get('r');
+    const wanted = /^[A-Za-z]{2}$/.test(asked || '') ? asked.toUpperCase() : null;
+    country = wanted || 'US';
+  }
   const params = new URLSearchParams({ type: rawType, slug: slug || '' });
-  if (country) params.set('r', country);
+  params.set('r', country);
 
   // The page is the same for everyone in a region, so one copy per title and
   // region serves them all. The key is built from what the page actually
@@ -75,7 +170,7 @@ export async function titlePage(request, type, slug, waitUntil) {
   // stale-while-revalidate window.
   const method = request.method === 'HEAD' ? 'HEAD' : 'GET';
   const cache = globalThis.caches && globalThis.caches.default;
-  const cacheKey = new Request(`${new URL(request.url).origin}/${rawType}/${encodeURIComponent(slug || '')}?r=${country || ''}&v=${TITLE_CACHE_VERSION}`, { method: 'GET' });
+  const cacheKey = new Request(`${new URL(request.url).origin}/${rawType}/${encodeURIComponent(slug || '')}?r=${country}&v=${TITLE_CACHE_VERSION}`, { method: 'GET' });
   const render = () => renderTitle(rawType, slug, country, params);
   if (cache) {
     const hit = await lookup(cache, cacheKey, { method, render, waitUntil });
