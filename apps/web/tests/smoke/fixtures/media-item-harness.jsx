@@ -7,11 +7,14 @@
 // ?ask=1 draws the question asked when the 14 days are over on top
 // (FreePlanChoiceDialog); ?taken=games answers as if Games was already chosen
 // elsewhere, and ?fail=1 as if the save failed.
+// ?plan=books draws the Free plan row from Settings for someone who keeps
+// Books (FreePlanSettingRow); add ?wait=1 for one who changed it recently.
 import React, { useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { PROGRESS_UNITS } from '@plot/core/mediaCatalog.js';
 import { MediaItemDetail } from '../../../src/components/MediaItemPage.jsx';
 import { FreePlanChoiceDialog } from '../../../src/components/FreePlanChoice.jsx';
+import { FreePlanSettingRow } from '../../../src/components/FreePlanSetting.jsx';
 
 const picture = (w, h, fill) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="${fill}"/></svg>`)}`;
 const ITEMS = {
@@ -62,6 +65,14 @@ export default function Harness() {
         onRemove={() => { note('remove'); setRow(null); }}
         onOpenTitle={(id, kind) => note(`open ${kind} ${id}`)}
       />
+      {query.get('plan') && (
+        <FreePlanSettingRow
+          freeType={query.get('plan')}
+          canChange={query.get('wait') !== '1'}
+          canChangeAt="2027-01-12T12:00:00+00:00"
+          onChange={choose}
+        />
+      )}
       {asking && <FreePlanChoiceDialog onChoose={choose} premiumPath="/pricing?from=%2Fmy-lists" />}
       <ol data-testid="log">{log.map((line, i) => <li key={i}>{line}</li>)}</ol>
     </MemoryRouter>

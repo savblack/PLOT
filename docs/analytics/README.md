@@ -195,11 +195,12 @@ they keep tracking for free: Screen, Books or Games (`packages/core/freeType.js`
 
 | Event | Fires when | Properties |
 |---|---|---|
-| `free_type_chosen` | The choice was saved. Once per account: confirming the same type again, or trying a different one, fires nothing | `type`: `screen`, `books` or `games` |
+| `free_type_chosen` | The choice was saved, or changed from Settings (allowed once every 30 days). Confirming the same type again, or a change refused as too soon, fires nothing | `type`: `screen`, `books` or `games`. `changed`: `false` for the first choice, `true` when it replaced an earlier one |
 
 A save that fails sends `action_failed` with `action: free_type_choose` and
-`source: trial_end`. It fires from the question both apps ask when the 14 days
-are over (`FreePlanChoice`, through `useFreePlan`). Nobody is asked until a start
+`source: trial_end` (the question both apps ask when the 14 days are over,
+`FreePlanChoice`) or `source: settings` (the Free plan row's Change), both
+through `useFreePlan`. Count first choices with `changed = false`. Nobody is asked until a start
 is written to `free_type_rule` (migration `20261213100000`), so it stays at zero
 until then. It is not an activation event.
 

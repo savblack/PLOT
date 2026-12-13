@@ -28,10 +28,23 @@ export const FREE_PLAN = {
     bodyPickOnly: 'Pick one to keep tracking for free.',
     kept: 'Everything you saved stays in your library.',
     pickHeading: 'Keep one for free',
-    permanent: "You can't change this later.",
+    changeLater: 'You can change this once every 30 days in Settings.',
     confirm: (name) => `Keep ${name}`,
     saving: 'Saving',
     failed: "Couldn't save. Try again.",
     taken: (name) => `You already chose ${name}.`,
+  },
+
+  // The row in Settings for a free account that has picked, and the dialog
+  // its Change button opens. `date` is planDate() of FreePlan.canChangeAt.
+  settings: {
+    label: 'Free plan',
+    keeps: (name) => `You track ${name} for free.`,
+    change: 'Change',
+    changeFrom: (date) => `You can change this from ${date}.`,
+    changeTitle: 'Change what you track for free',
+    changeBody: (name) => `${name} will become read-only. Everything you saved stays in your library.`,
+    changeAgain: 'You can change again in 30 days.',
+    tooSoon: "You can't change this yet. Try again later.",
   },
 };

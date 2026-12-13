@@ -4,7 +4,10 @@
  * FreePlanChoice.jsx; when to ask, what each answer means and the save itself
  * live in @plot/core (useFreePlan, freeType).
  *
- * It cannot be closed without an answer: until there is one, the plan has
+ * The same sheet changes an earlier answer from Settings (FreePlanChangeSheet,
+ * opened by the Free plan row in app/(app)/settings.tsx), where it has Cancel.
+ *
+ * As the question it cannot be closed without an answer: until there is one, the plan has
  * nothing a person can track. Its ways out are the answers and a quiet link
  * to Settings (sign out, delete account, and the Premium page the first
  * button opens), where it steps aside.
@@ -48,8 +51,21 @@ export default function FreePlanChoice() {
   return <ChoiceSheet onChoose={choose} />;
 }
 
-function ChoiceSheet({ onChoose }: {
+/**
+ * Changing an earlier answer, from the Free plan row in Settings: the one
+ * kept now is not offered, there is no pitch, and it can be closed.
+ */
+export function FreePlanChangeSheet({ current, onChange, onClose }: {
+  current: FreeType;
+  onChange: (type: string) => Promise<{ ok: boolean; freeType: string | null; alreadyChosen: boolean }>;
+  onClose: () => void;
+}) {
+  return <ChoiceSheet onChoose={onChange} change={{ current, onClose }} />;
+}
+
+function ChoiceSheet({ onChoose, change = null }: {
   onChoose: (type: string) => Promise<{ ok: boolean; freeType: string | null; alreadyChosen: boolean }>;
+  change?: { current: FreeType; onClose: () => void } | null;
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -64,26 +80,26 @@ function ChoiceSheet({ onChoose }: {
     setSaving(true);
     setProblem(null);
     const result = await onChoose(picked);
-    // On success the plan is read again and this sheet goes away with it.
-    if (!result.ok) {
-      setProblem(result.alreadyChosen && result.freeType
-        ? FREE_PLAN.choice.taken(FREE_PLAN.names[result.freeType as FreeType])
-        : FREE_PLAN.choice.failed);
-      setSaving(false);
-    }
+    // On success the plan is read again and the question goes away with it.
+    if (result.ok) { change?.onClose(); return; }
+    setProblem(!result.alreadyChosen || !result.freeType ? FREE_PLAN.choice.failed
+      : change ? FREE_PLAN.settings.tooSoon
+        : FREE_PLAN.choice.taken(FREE_PLAN.names[result.freeType as FreeType]));
+    setSaving(false);
   };
 
   return (
     <BottomSheet
       visible
-      // No way out but an answer: the backdrop and the back gesture do nothing.
-      onClose={() => {}}
-      closeLabel={null}
-      title={FREE_PLAN.choice.title}
+      // As the question there is no way out but an answer: the backdrop and
+      // the back gesture do nothing. A change from Settings has Cancel.
+      onClose={change && !saving ? change.onClose : () => {}}
+      closeLabel={change ? undefined : null}
+      title={change ? FREE_PLAN.settings.changeTitle : FREE_PLAN.choice.title}
       footer={(
         <View style={styles.foot}>
           {/* Sign out and delete account live there, and stay reachable. */}
-          <TextLink quiet label={(VIEW_TITLES as Record<string, string>).settings} onPress={() => router.push('/(app)/settings' as Href)} />
+          {change ? <View /> : <TextLink quiet label={(VIEW_TITLES as Record<string, string>).settings} onPress={() => router.push('/(app)/settings' as Href)} />}
           <Button
             variant="secondary"
             label={picked ? FREE_PLAN.choice.confirm(FREE_PLAN.names[picked]) : FREE_PLAN.choice.pickHeading}
@@ -95,9 +111,11 @@ function ChoiceSheet({ onChoose }: {
       )}
     >
       <Text style={styles.body}>
-        {checkout.allowed ? FREE_PLAN.choice.body : FREE_PLAN.choice.bodyPickOnly} {FREE_PLAN.choice.kept}
+        {change
+          ? FREE_PLAN.settings.changeBody(FREE_PLAN.names[change.current])
+          : `${checkout.allowed ? FREE_PLAN.choice.body : FREE_PLAN.choice.bodyPickOnly} ${FREE_PLAN.choice.kept}`}
       </Text>
-      {checkout.allowed && (
+      {!change && checkout.allowed && (
         <Button
           variant="primary"
           size="sm"
@@ -106,10 +124,10 @@ function ChoiceSheet({ onChoose }: {
           style={styles.premium}
         />
       )}
-      <View style={styles.pick}>
+      <View style={change ? styles.pickOnly : styles.pick}>
         <Text style={styles.heading} accessibilityRole="header">{FREE_PLAN.choice.pickHeading}</Text>
         <View style={styles.options} accessibilityRole="radiogroup" accessibilityLabel={FREE_PLAN.choice.pickHeading}>
-          {(TYPE_GROUPS as readonly FreeType[]).map((type) => (
+          {(TYPE_GROUPS as readonly FreeType[]).filter((type) => type !== change?.current).map((type) => (
             <Chip
               key={type}
               accessibilityRole="radio"
@@ -120,7 +138,7 @@ function ChoiceSheet({ onChoose }: {
             />
           ))}
         </View>
-        <Text style={styles.note}>{FREE_PLAN.choice.permanent}</Text>
+        <Text style={styles.note}>{change ? FREE_PLAN.settings.changeAgain : FREE_PLAN.choice.changeLater}</Text>
         {!!problem && <Text style={styles.error} accessibilityRole="alert">{problem}</Text>}
       </View>
     </BottomSheet>
@@ -131,6 +149,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   body: { fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: colors.textSecondary },
   premium: { alignSelf: 'flex-start' },
   pick: { paddingTop: spacing.lg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, gap: spacing.sm },
+  pickOnly: { gap: spacing.sm },
   heading: { fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, color: colors.textSecondary },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   note: { fontFamily: fontFamily.sans, fontSize: fontSize.xs, lineHeight: 17, color: colors.textSecondary },

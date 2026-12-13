@@ -5,6 +5,7 @@ import { TYPE_GROUPS } from '@plot/core/freeType.js';
 import { useFreePlan } from '@plot/core/useFreePlan.js';
 import { VIEW_TITLES } from '@plot/core/navigation.js';
 import { FREE_PLAN } from '../copy/freePlan.js';
+import { COMMON } from '../copy/common.js';
 import { PLANS_PAGE } from '../copy/plansPage.js';
 import { premiumPlansPath } from '../utils/premiumExplore.js';
 import Chip from './Chip.jsx';
@@ -16,7 +17,10 @@ import './FreePlanChoice.css';
    (useFreePlan, freeType). Mobile's counterpart is
    apps/mobile/components/FreePlanChoice.tsx.
 
-   It cannot be closed without an answer: until there is one, the plan has
+   The same dialog changes an earlier answer from Settings
+   (FreePlanSetting.jsx, `change`), where it can be closed.
+
+   As the question it cannot be closed without an answer: until there is one, the plan has
    nothing a person can track. Its ways out are the two answers and a quiet
    link to Settings (sign out, export, delete account), where it steps aside.
    /pricing is outside the app shell this is mounted in. */
@@ -26,9 +30,12 @@ import './FreePlanChoice.css';
  * smoke test can draw it.
  * @param {object} props
  * @param {(type: string) => Promise<{ ok: boolean, freeType: string|null, alreadyChosen: boolean }>} props.onChoose
- * @param {string} props.premiumPath
+ * @param {string} [props.premiumPath]
+ * @param {{ current: string, onClose: () => void }} [props.change] Changing an
+ *   earlier answer from Settings: the one kept now is not offered, there is
+ *   no pitch, and it can be closed.
  */
-export function FreePlanChoiceDialog({ onChoose, premiumPath }) {
+export function FreePlanChoiceDialog({ onChoose, premiumPath, change = null }) {
   const [picked, setPicked] = useState(null);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState(null);
@@ -36,6 +43,11 @@ export function FreePlanChoiceDialog({ onChoose, premiumPath }) {
   const bodyId = useId();
   const pickId = useId();
   const cardRef = useRef(null);
+  // Held in a ref so the effect below runs once, not on every render of the
+  // row that passes a new `change` object each time.
+  const closeRef = useRef(null);
+  useEffect(() => { closeRef.current = change && !saving ? change.onClose : null; });
+  const closable = Boolean(change);
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -43,6 +55,7 @@ export function FreePlanChoiceDialog({ onChoose, premiumPath }) {
     cardRef.current?.focus();
     // Keep the keyboard inside: there is nothing behind it to act on.
     const onKeyDown = (event) => {
+      if (event.key === 'Escape' && closable) { event.preventDefault(); closeRef.current?.(); return; }
       if (event.key !== 'Tab') return;
       const focusables = [...(cardRef.current?.querySelectorAll('a[href], button:not([disabled])') ?? [])];
       if (!focusables.length) return;
@@ -62,20 +75,19 @@ export function FreePlanChoiceDialog({ onChoose, premiumPath }) {
       document.removeEventListener('keydown', onKeyDown);
       document.body.style.overflow = previousOverflow;
     };
-  }, []);
+  }, [closable]);
 
   const confirm = async () => {
     if (!picked || saving) return;
     setSaving(true);
     setProblem(null);
     const result = await onChoose(picked);
-    // On success the plan is read again and this dialog goes away with it.
-    if (!result.ok) {
-      setProblem(result.alreadyChosen && result.freeType
-        ? FREE_PLAN.choice.taken(FREE_PLAN.names[result.freeType])
-        : FREE_PLAN.choice.failed);
-      setSaving(false);
-    }
+    // On success the plan is read again and the question goes away with it.
+    if (result.ok) { change?.onClose(); return; }
+    setProblem(!result.alreadyChosen || !result.freeType ? FREE_PLAN.choice.failed
+      : change ? FREE_PLAN.settings.tooSoon
+        : FREE_PLAN.choice.taken(FREE_PLAN.names[result.freeType]));
+    setSaving(false);
   };
 
   return createPortal(
@@ -89,13 +101,17 @@ export function FreePlanChoiceDialog({ onChoose, premiumPath }) {
         aria-describedby={bodyId}
         tabIndex={-1}
       >
-        <h2 id={titleId} className="free-plan-choice-title">{FREE_PLAN.choice.title}</h2>
-        <p id={bodyId} className="free-plan-choice-body">{FREE_PLAN.choice.body} {FREE_PLAN.choice.kept}</p>
-        <Link className="btn btn-primary btn-sm free-plan-choice-premium" to={premiumPath}>{PLANS_PAGE.goPremium.plain}</Link>
+        <h2 id={titleId} className="free-plan-choice-title">{change ? FREE_PLAN.settings.changeTitle : FREE_PLAN.choice.title}</h2>
+        <p id={bodyId} className="free-plan-choice-body">
+          {change
+            ? FREE_PLAN.settings.changeBody(FREE_PLAN.names[change.current])
+            : `${FREE_PLAN.choice.body} ${FREE_PLAN.choice.kept}`}
+        </p>
+        {!change && <Link className="btn btn-primary btn-sm free-plan-choice-premium" to={premiumPath}>{PLANS_PAGE.goPremium.plain}</Link>}
 
-        <h3 id={pickId} className="free-plan-choice-heading">{FREE_PLAN.choice.pickHeading}</h3>
+        <h3 id={pickId} className={`free-plan-choice-heading${change ? ' free-plan-choice-heading--first' : ''}`}>{FREE_PLAN.choice.pickHeading}</h3>
         <div className="free-plan-choice-options" role="radiogroup" aria-labelledby={pickId}>
-          {TYPE_GROUPS.map(type => (
+          {TYPE_GROUPS.filter(type => type !== change?.current).map(type => (
             <Chip
               key={type}
               role="radio"
@@ -106,11 +122,13 @@ export function FreePlanChoiceDialog({ onChoose, premiumPath }) {
             />
           ))}
         </div>
-        <p className="free-plan-choice-note">{FREE_PLAN.choice.permanent}</p>
+        <p className="free-plan-choice-note">{change ? FREE_PLAN.settings.changeAgain : FREE_PLAN.choice.changeLater}</p>
         {problem && <p className="free-plan-choice-error" role="alert">{problem}</p>}
         <div className="free-plan-choice-actions">
-          {/* Sign out, export and delete account live there, and stay reachable. */}
-          <Link className="free-plan-choice-settings" to="/settings">{VIEW_TITLES.settings}</Link>
+          {change
+            ? <button type="button" className="free-plan-choice-settings" disabled={saving} onClick={change.onClose}>{COMMON.cancel}</button>
+            /* Sign out, export and delete account live there, and stay reachable. */
+            : <Link className="free-plan-choice-settings" to="/settings">{VIEW_TITLES.settings}</Link>}
           <button type="button" className="btn btn-secondary btn-sm" disabled={!picked || saving} onClick={confirm}>
             {saving ? FREE_PLAN.choice.saving : picked ? FREE_PLAN.choice.confirm(FREE_PLAN.names[picked]) : FREE_PLAN.choice.pickHeading}
           </button>

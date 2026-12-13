@@ -4,7 +4,7 @@ import test from 'node:test';
 import { configure } from '../../config.js';
 import {
   TYPE_GROUPS, typeGroupFor, typeAccess, canTrack, loadFreeType, chooseFreeType, isReadOnlyRefusal,
-  freePlanAccess, loadFreePlan, forgetFreePlan,
+  freePlanAccess, loadFreePlan, forgetFreePlan, planDate,
 } from '../../freeType.js';
 import { on, FREE_PLAN_CHANGED_EVENT, NOTICE_EVENT } from '../../events.js';
 import { reportActionFailure, readOnlyRefusalMessage, FAILED_ACTIONS } from '../../actionFailures.js';
@@ -63,8 +63,8 @@ test('canTrack follows the access for the kind\'s type', () => {
   assert.equal(canTrack(null, 'movie'), false);
 });
 
-/** A client whose choose_free_type behaves like the database's: the first choice stands. */
-function setup(rows = [], { rpcError = null, raceTo = null, readError = null } = {}) {
+/** A client whose choose_free_type behaves like the database's: a change needs a 30-day-old choice (`oldEnough`). */
+function setup(rows = [], { rpcError = null, raceTo = null, readError = null, oldEnough = false } = {}) {
   const chosen = [];
   const failures = [];
   const calls = [];
@@ -74,7 +74,12 @@ function setup(rows = [], { rpcError = null, raceTo = null, readError = null } =
     if (rpcError) return { data: null, error: rpcError };
     const table = client.__db.tables.account_free_type;
     if (raceTo) table.push({ free_type: raceTo });
-    if (table.length && table[0].free_type !== args.p_type) return { data: null, error: { message: 'free_type_already_chosen', code: 'P0001' } };
+    if (table.length && table[0].free_type !== args.p_type) {
+      // A change: saved once the current choice is 30 days old.
+      if (!oldEnough) return { data: null, error: { message: 'free_type_already_chosen', code: 'P0001' } };
+      table[0].free_type = args.p_type;
+      return { data: true, error: null };
+    }
     const made = !table.length;
     if (made) table.push({ free_type: args.p_type });
     return { data: made, error: null };
@@ -108,7 +113,7 @@ test('a first choice is saved and counted once', async () => {
   assert.deepEqual(await chooseFreeType('books', { source: 'trial_end' }),
     { ok: true, freeType: 'books', alreadyChosen: false, error: null });
   assert.deepEqual(calls, [['choose_free_type', { p_type: 'books' }]]);
-  assert.deepEqual(chosen, [{ type: 'books' }]);
+  assert.deepEqual(chosen, [{ type: 'books', changed: false }]);
   assert.equal(failures.length, 0);
 });
 
@@ -119,7 +124,7 @@ test('the same choice again succeeds without saving or counting twice', async ()
   assert.equal(chosen.length, 0);
 });
 
-test('a different choice later changes nothing', async () => {
+test('answering the question again with something else changes nothing', async () => {
   const { client, chosen, failures, calls } = setup([{ free_type: 'books' }]);
   assert.deepEqual(await chooseFreeType('games'), { ok: false, freeType: 'books', alreadyChosen: true, error: null });
   assert.equal(client.__db.tables.account_free_type[0].free_type, 'books');
@@ -237,9 +242,9 @@ function planSetup(answer) {
 }
 
 test('the plan is read once per person and shared', async () => {
-  const { calls } = planSetup(() => ({ data: { free_type: 'books', trial_ends_at: '2027-01-01T00:00:00+00:00', trial_ended: true, premium: false }, error: null }));
+  const { calls } = planSetup(() => ({ data: { free_type: 'books', trial_ends_at: '2027-01-01T00:00:00+00:00', trial_ended: true, can_change: true, can_change_at: '2027-02-14T00:00:00+00:00', premium: false }, error: null }));
   const [a, b] = await Promise.all([loadFreePlan('user-a'), loadFreePlan('user-a')]);
-  assert.deepEqual(a, { freeType: 'books', trialEndsAt: '2027-01-01T00:00:00+00:00', trialEnded: true, premium: false, error: null });
+  assert.deepEqual(a, { freeType: 'books', trialEndsAt: '2027-01-01T00:00:00+00:00', trialEnded: true, canChange: true, canChangeAt: '2027-02-14T00:00:00+00:00', premium: false, error: null });
   assert.equal(a, b);
   assert.equal(calls(), 1);
   // Somebody else signs in: their own read.
@@ -248,10 +253,10 @@ test('the plan is read once per person and shared', async () => {
 });
 
 test('an answer that is not a plan is read as no plan', async () => {
-  planSetup(() => ({ data: { free_type: 'podcasts', trial_ends_at: 12, trial_ended: 'yes' }, error: null }));
-  assert.deepEqual(await loadFreePlan('user-a'), { freeType: null, trialEndsAt: null, trialEnded: false, premium: false, error: null });
+  planSetup(() => ({ data: { free_type: 'podcasts', trial_ends_at: 12, trial_ended: 'yes', can_change: 1, can_change_at: 3 }, error: null }));
+  assert.deepEqual(await loadFreePlan('user-a'), { freeType: null, trialEndsAt: null, trialEnded: false, canChange: false, canChangeAt: null, premium: false, error: null });
   planSetup(() => ({ data: null, error: null }));
-  assert.deepEqual(await loadFreePlan('user-a'), { freeType: null, trialEndsAt: null, trialEnded: false, premium: false, error: null });
+  assert.deepEqual(await loadFreePlan('user-a'), { freeType: null, trialEndsAt: null, trialEnded: false, canChange: false, canChangeAt: null, premium: false, error: null });
 });
 
 test('a failed read is reported, not kept, and asked again next time', async () => {
@@ -308,4 +313,37 @@ test('the notice is still shown when nothing listens for the failure event', () 
   const stop = on(NOTICE_EVENT, (payload) => notices.push(payload.message));
   try { reportActionFailure(FAILED_ACTIONS.RATING_SET, { code: '42501', message: 'screen_read_only' }); } finally { stop(); }
   assert.deepEqual(notices, [FREE_PLAN.readOnly.screen]);
+});
+
+// ── Changing the choice, once every 30 days ─────────────────────────────────
+
+test('a change from Settings is saved when the choice is old enough, and counted as a change', async () => {
+  const { client, chosen, failures, calls } = setup([{ free_type: 'books' }], { oldEnough: true });
+  assert.deepEqual(await chooseFreeType('games', { source: 'settings', change: true }),
+    { ok: true, freeType: 'games', alreadyChosen: false, error: null });
+  assert.deepEqual(calls, [['choose_free_type', { p_type: 'games' }]]);
+  assert.equal(client.__db.tables.account_free_type[0].free_type, 'games');
+  assert.deepEqual(chosen, [{ type: 'games', changed: true }]);
+  assert.equal(failures.length, 0);
+});
+
+test('a change too soon is refused by the database, keeps the choice and is not a failure', async () => {
+  const { client, chosen, failures, calls } = setup([{ free_type: 'books' }]);
+  assert.deepEqual(await chooseFreeType('games', { change: true }),
+    { ok: false, freeType: 'books', alreadyChosen: true, error: null });
+  assert.equal(calls.length, 1);
+  assert.equal(client.__db.tables.account_free_type[0].free_type, 'books');
+  assert.equal(chosen.length + failures.length, 0);
+});
+
+test('changing to what is already kept saves nothing', async () => {
+  const { chosen, calls } = setup([{ free_type: 'books' }], { oldEnough: true });
+  assert.equal((await chooseFreeType('books', { change: true })).ok, true);
+  assert.equal(calls.length + chosen.length, 0);
+});
+
+test('a plan date reads as a US date, and nothing for something that is not a date', () => {
+  assert.equal(planDate('2027-01-12T12:00:00+00:00'), 'January 12');
+  assert.equal(planDate(null), '');
+  assert.equal(planDate('soon'), '');
 });

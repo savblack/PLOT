@@ -15,10 +15,10 @@
 --     so nobody Premium is asked because an app's own copy was out of date.
 --     An account that already existed when the rule starts gets a fresh 14
 --     days from that start, so nobody meets the question on day one.
---   * choose_free_type(): unchanged except for one refusal. The choice is
---     permanent, so it cannot be made before the person's 14 days are over
---     (free_type_too_early). A bug in an app that showed the question early
---     can then not lock anybody in.
+--   * choose_free_type(): cannot be used before the person's 14 days are
+--     over (free_type_too_early), so a bug in an app that showed the question
+--     early cannot commit anybody. And the choice can now be changed, once
+--     every 30 days. It was permanent in 20261206150000.
 --
 -- Turning it on is one row, written by hand when books and games are live:
 --   insert into public.free_type_rule (starts_at) values (now());
@@ -49,6 +49,14 @@ as $$
   select jsonb_build_object(
     'free_type', (select f.free_type from public.account_free_type f where f.user_id = u.id),
     'premium', public.is_premium(u.id),
+    -- When the choice may next be changed (30 days after it was made), and
+    -- whether that moment has come, by this clock.
+    'can_change_at', (select f.chosen_at + interval '30 days' from public.account_free_type f where f.user_id = u.id),
+    -- Never while the rule is off: choose_free_type() would refuse it.
+    'can_change', coalesce((
+      select f.chosen_at + interval '30 days' <= now() and exists (select 1 from public.free_type_rule)
+      from public.account_free_type f where f.user_id = u.id
+    ), false),
     'trial_ends_at', (
       select greatest(u.created_at, r.starts_at) + interval '14 days'
       from public.free_type_rule r
@@ -67,8 +75,14 @@ $$;
 revoke all on function public.my_free_plan() from public, anon;
 grant execute on function public.my_free_plan() to authenticated;
 
--- Whole body of 20261206150000's choose_free_type, plus the free_type_too_early
--- refusal after the argument checks. Nothing else differs.
+-- Whole body of 20261206150000's choose_free_type, with two differences:
+--   * the free_type_too_early refusal after the argument checks;
+--   * a different choice is no longer refused for ever. It is accepted once
+--     the current one is 30 days old (Savannah, 13 Dec 2026: a person can
+--     change what they keep, but not hop between them), and refused with the
+--     same free_type_already_chosen before that. Nothing is removed by a
+--     change: what they leave becomes read-only, what they move to opens.
+-- It answers true when this call made or changed the choice.
 create or replace function public.choose_free_type(p_type text)
 returns boolean
 language plpgsql
@@ -80,6 +94,7 @@ declare
   v_type text;
   v_made integer;
   v_ends timestamptz;
+  v_chosen timestamptz;
 begin
   if v_user is null then
     raise exception 'not_signed_in' using errcode = '28000';
@@ -88,8 +103,7 @@ begin
     raise exception 'invalid_free_type' using errcode = '22023';
   end if;
 
-  -- The choice is permanent: not before the 14 days are over, and not at all
-  -- while the rule is off.
+  -- Not before the 14 days are over, and not at all while the rule is off.
   select greatest(u.created_at, r.starts_at) + interval '14 days' into v_ends
   from auth.users u, public.free_type_rule r
   where u.id = v_user;
@@ -102,9 +116,20 @@ begin
   on conflict (user_id) do nothing;
   get diagnostics v_made = row_count;
 
-  select free_type into v_type from public.account_free_type where user_id = v_user;
+  select free_type, chosen_at into v_type, v_chosen
+  from public.account_free_type where user_id = v_user;
   if v_type is distinct from p_type then
-    raise exception 'free_type_already_chosen' using errcode = 'P0001';
+    if v_chosen > now() - interval '30 days' then
+      raise exception 'free_type_already_chosen' using errcode = 'P0001';
+    end if;
+    -- Only if nobody changed it in the meantime (another tab, the other app).
+    update public.account_free_type
+    set free_type = p_type, chosen_at = now()
+    where user_id = v_user and chosen_at = v_chosen;
+    get diagnostics v_made = row_count;
+    if v_made = 0 then
+      raise exception 'free_type_already_chosen' using errcode = 'P0001';
+    end if;
   end if;
   return v_made = 1;
 end;

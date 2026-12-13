@@ -45,6 +45,7 @@
   font-weight: 600;
   color: var(--text-secondary);
 }
+.free-plan-choice-heading--first { margin-top: 0; padding-top: 0; border-top: 0; }
 .free-plan-choice-options {
   display: flex;
   flex-wrap: wrap;
@@ -66,6 +67,11 @@
   margin-top: 1rem;
 }
 .free-plan-choice-settings {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
   font-size: 0.75rem;
   color: var(--text-secondary);
   text-decoration: underline;

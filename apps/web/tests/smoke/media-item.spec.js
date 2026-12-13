@@ -115,7 +115,7 @@ test('the question at the end of the 14 days: Premium, or one pick that is confi
   await expect(dialog.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
   const options = dialog.getByRole('radiogroup', { name: 'Keep one for free' });
   await expect(options.getByRole('radio')).toHaveText(['Movies and TV', 'Books and audiobooks', 'Games']);
-  await expect(dialog.getByText("You can't change this later.")).toBeVisible();
+  await expect(dialog.getByText('You can change this once every 30 days in Settings.')).toBeVisible();
 
   // Nothing picked: nothing to confirm, and Escape does not close it.
   await expect(dialog.getByRole('button', { name: 'Keep one for free' })).toBeDisabled();
@@ -143,4 +143,46 @@ test('the question says so when the save fails or another device already answere
   await dialog.getByRole('radio', { name: 'Books and audiobooks' }).click();
   await dialog.getByRole('button', { name: 'Keep Books and audiobooks' }).click();
   await expect(dialog.getByRole('alert')).toHaveText('You already chose Games.');
+});
+
+test('Settings shows what a free account keeps and lets it change, once every 30 days', async ({ page }) => {
+  await page.goto(`${url}?plan=books`);
+  await expect(page.getByText('You track Books and audiobooks for free.')).toBeVisible();
+  await page.getByRole('button', { name: 'Change' }).click();
+
+  const dialog = page.getByRole('dialog', { name: 'Change what you track for free' });
+  await expect(dialog.getByText('Books and audiobooks will become read-only. Everything you saved stays in your library.')).toBeVisible();
+  // What they keep now is not offered, and there is no pitch here.
+  await expect(dialog.getByRole('radio')).toHaveText(['Movies and TV', 'Games']);
+  await expect(dialog.getByRole('link', { name: 'Go Premium' })).toHaveCount(0);
+  await expect(dialog.getByText('You can change again in 30 days.')).toBeVisible();
+
+  // It can be left without changing anything.
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole('button', { name: 'Change' }).click();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByTestId('log').getByRole('listitem')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Change' }).click();
+  await dialog.getByRole('radio', { name: 'Games' }).click();
+  await dialog.getByRole('button', { name: 'Keep Games' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByTestId('log').getByRole('listitem')).toHaveText(['choose games']);
+});
+
+test('a free account that changed recently sees from when it can change again, and no button', async ({ page }) => {
+  await page.goto(`${url}?plan=games&wait=1`);
+  await expect(page.getByText('You track Games for free. You can change this from January 12.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Change' })).toHaveCount(0);
+});
+
+test('a change the database refuses as too soon says so and keeps the dialog', async ({ page }) => {
+  await page.goto(`${url}?plan=books&taken=books`);
+  await page.getByRole('button', { name: 'Change' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('radio', { name: 'Games' }).click();
+  await dialog.getByRole('button', { name: 'Keep Games' }).click();
+  await expect(dialog.getByRole('alert')).toHaveText("You can't change this yet. Try again later.");
 });

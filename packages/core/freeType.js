@@ -15,8 +15,11 @@
  * authority for writes: can_track_type() guards books, audiobooks and games
  * (20261206150000), and a trigger guards the movie and TV tables
  * (20261207100000), answering `screen_read_only` (code 42501). This decides
- * what to show, so nobody is offered a button that would be refused. The first choice stands: a person cannot change their
- * free type later (Savannah, 6 Dec 2026: permanent for now).
+ * what to show, so nobody is offered a button that would be refused.
+ *
+ * The choice can be changed once every 30 days (Savannah, 13 Dec 2026; it was
+ * permanent before that). A change removes nothing: what they leave becomes
+ * read-only and what they move to opens, with everything saved there intact.
  */
 import { supabase } from './supabase.js';
 import { getConfig } from './config.js';
@@ -101,6 +104,10 @@ export { isReadOnlyRefusal };
  *   while the rule is off (no row in free_type_rule: today).
  * @property {boolean} trialEnded Whether those 14 days are over, judged by the
  *   database's clock. A phone's own clock is never asked.
+ * @property {boolean} canChange Whether the choice may be changed now: it is
+ *   at least 30 days old, by the database's clock. False with no choice.
+ * @property {string|null} canChangeAt When it next may be (ISO), or null with
+ *   no choice.
  * @property {boolean} premium Premium by the database's own is_premium(), the
  *   one the save rules use. An app's copy of it can be out of date.
  */
@@ -123,18 +130,32 @@ export function loadFreePlan(key) {
     if (error) {
       reportLoadFailure(FAILED_LOADS.FREE_TYPE, error);
       if (planRead?.promise === promise) planRead = null;
-      return { freeType: null, trialEndsAt: null, trialEnded: false, premium: false, error };
+      return { freeType: null, trialEndsAt: null, trialEnded: false, canChange: false, canChangeAt: null, premium: false, error };
     }
     return {
       freeType: TYPE_GROUPS.includes(data?.free_type) ? data.free_type : null,
       trialEndsAt: typeof data?.trial_ends_at === 'string' ? data.trial_ends_at : null,
       trialEnded: data?.trial_ended === true,
+      canChange: data?.can_change === true,
+      canChangeAt: typeof data?.can_change_at === 'string' ? data.can_change_at : null,
       premium: data?.premium === true,
       error: null,
     };
   });
   planRead = { key, promise };
   return promise;
+}
+
+/**
+ * A plan date for a sentence: "January 12". US English, like the rest of the
+ * copy. Empty for something that is not a date.
+ * @param {string|null|undefined} iso
+ * @returns {string}
+ */
+export function planDate(iso) {
+  const at = iso ? new Date(iso) : null;
+  if (!at || Number.isNaN(at.getTime())) return '';
+  return at.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
 }
 
 /** Forget the shared read, so the next loadFreePlan asks again. */
@@ -182,25 +203,32 @@ export async function loadFreeType() {
 }
 
 /**
- * Save the one type to keep tracking for free. The first choice stands:
- * picking the same type again succeeds quietly, and picking a different one
- * comes back `alreadyChosen` with nothing changed.
+ * Save the one type to keep tracking for free, or change it.
  *
- * Reports `onFreeTypeChosen` only when this call made the choice, and an
- * `action_failed` event when the save fails.
+ * Picking the type already kept succeeds quietly. Picking a different one:
+ * - answering the question (`change` false) comes back `alreadyChosen` with
+ *   nothing changed: another tab or the other app answered first;
+ * - changing it from Settings (`change` true) is saved when the current choice
+ *   is at least 30 days old, and comes back `alreadyChosen` when it is not.
+ *   The database decides; FreePlan.canChange says so beforehand.
+ *
+ * Reports `onFreeTypeChosen` only when this call made or changed the choice
+ * (`changed` true for a change), and an `action_failed` event when the save
+ * fails.
  *
  * @param {string} type One of TYPE_GROUPS.
- * @param {{ source?: string }} [options] Where in the app this was done, for the failure report.
+ * @param {{ source?: string, change?: boolean }} [options] `source`: where in
+ *   the app this was done, for the failure report.
  * @returns {Promise<{ ok: boolean, freeType: TypeGroup|null, alreadyChosen: boolean, error: any }>}
  */
-export async function chooseFreeType(type, { source = 'unknown' } = {}) {
+export async function chooseFreeType(type, { source = 'unknown', change = false } = {}) {
   if (!TYPE_GROUPS.includes(type)) {
     return { ok: false, freeType: null, alreadyChosen: false, error: new Error('Unknown type') };
   }
   // Read first so a repeat of the same choice is not counted as a new one.
   const before = await loadFreeType();
   if (before.error) return { ok: false, freeType: null, alreadyChosen: false, error: before.error };
-  if (before.freeType) {
+  if (before.freeType && (before.freeType === type || !change)) {
     // This screen was behind (another tab or the other app chose): catch up.
     forgetFreePlan();
     emit(FREE_PLAN_CHANGED_EVENT);
@@ -208,7 +236,8 @@ export async function chooseFreeType(type, { source = 'unknown' } = {}) {
   }
   const { data, error } = await supabase.rpc('choose_free_type', { p_type: type });
   if (error) {
-    // Somebody (another tab, the other app) chose between the read and the save.
+    // Somebody (another tab, the other app) chose between the read and the
+    // save, or it is too soon to change.
     if (/free_type_already_chosen/.test(error.message || '')) {
       const now = await loadFreeType();
       if (now.error || !now.freeType) return { ok: false, freeType: null, alreadyChosen: false, error: now.error || error };
@@ -219,11 +248,11 @@ export async function chooseFreeType(type, { source = 'unknown' } = {}) {
     reportActionFailure(FAILED_ACTIONS.FREE_TYPE_CHOOSE, error, { source });
     return { ok: false, freeType: null, alreadyChosen: false, error };
   }
-  // The function answers true only when this call made the choice. Another
-  // tab or the other app choosing the same type first is a success here, but
-  // theirs is the one that was counted.
+  // The function answers true only when this call made or changed the choice.
+  // Another tab or the other app choosing the same type first is a success
+  // here, but theirs is the one that was counted.
   if (data === true) {
-    try { getConfig().onFreeTypeChosen?.({ type }); } catch { /* analytics is best-effort */ }
+    try { getConfig().onFreeTypeChosen?.({ type, changed: Boolean(before.freeType) }); } catch { /* analytics is best-effort */ }
   }
   // Every screen holding the old plan reads it again.
   forgetFreePlan();

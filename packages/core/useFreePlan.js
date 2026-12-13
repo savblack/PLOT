@@ -22,12 +22,13 @@ const RECHECK_MAX_MS = 2_000_000_000;
  * a true there opens everything at once.
  *
  * `access.needsChoice` is the cue for the question (the 14 days are over, not
- * Premium, nothing picked). `choose` saves the answer and every mounted copy
- * of this hook follows.
+ * Premium, nothing picked). `choose` saves the answer, or with `{ change:
+ * true }` changes it (once every 30 days; `plan.canChange` and
+ * `plan.canChangeAt` say when), and every mounted copy of this hook follows.
  *
  * @param {{ userId?: string|null, isPremium?: boolean|null, source?: string }} [account]
- * @returns {{ access: import('./freeType.js').TypeAccess, ready: boolean,
- *   choose: (type: string) => Promise<{ ok: boolean, freeType: string|null, alreadyChosen: boolean, error: any }> }}
+ * @returns {{ access: import('./freeType.js').TypeAccess, plan: import('./freeType.js').FreePlan|null, ready: boolean,
+ *   choose: (type: string, options?: { change?: boolean }) => Promise<{ ok: boolean, freeType: string|null, alreadyChosen: boolean, error: any }> }}
  */
 export function useFreePlan({ userId = null, isPremium = false, source = 'unknown' } = {}) {
   const active = MEDIA_CATALOG_ENABLED && Boolean(userId);
@@ -62,15 +63,23 @@ export function useFreePlan({ userId = null, isPremium = false, source = 'unknow
     () => freePlanAccess(current?.plan, { isPremium: isPremium === true }),
     [current, isPremium],
   );
-  const choose = useCallback(async (type) => {
-    const result = await chooseFreeType(type, { source });
+  const choose = useCallback(async (type, { change = false } = {}) => {
+    const result = await chooseFreeType(type, { source, change });
     // Hold the answer here at once. The read that follows can fail, and the
     // question must not stay on screen after it has been answered.
     if (result.freeType) {
-      setHeld((now) => (now?.userId === userId ? { ...now, plan: { ...now.plan, freeType: result.freeType } } : now));
+      setHeld((now) => (now?.userId === userId ? {
+        ...now,
+        plan: {
+          ...now.plan,
+          freeType: result.freeType,
+          // A choice just made or changed cannot be changed again yet.
+          ...(result.ok && !result.alreadyChosen && now.plan.freeType !== result.freeType ? { canChange: false, canChangeAt: null } : {}),
+        },
+      } : now));
     }
     return result;
   }, [source, userId]);
 
-  return { access, ready: Boolean(current), choose };
+  return { access, plan: current?.plan ?? null, ready: Boolean(current), choose };
 }

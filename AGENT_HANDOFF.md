@@ -9,6 +9,9 @@ nobody is asked anything until one row is written to the database by hand, and t
 only makes sense once books and games are live. Savannah needs to confirm one decision
 (below) and say yes before this merges, because it adds a database rule.
 
+**Decided 13 Dec 2026:** a person can change what they keep once every 30 days, from
+Settings. Nothing is removed by a change. (It was permanent before.)
+
 **Decision to confirm:** accounts that already exist when the rule is switched on get
 a fresh 14 days from that day, then the question. Built that way because it is the
 gentlest option; it is one line in the migration if she wants something else.
@@ -33,6 +36,10 @@ gentlest option; it is one line in the migration if she wants something else.
   read-only `MediaItemPage.jsx`, no save button in `CatalogResults.jsx`.
 - iPhone: `apps/mobile/components/FreePlanChoice.tsx` (mounted in `app/_layout.tsx`),
   read-only `MediaItemView.tsx`.
+- Changing the choice: `choose_free_type()` accepts a change once the current choice is
+  30 days old; `my_free_plan()` answers `can_change` and `can_change_at`. Web:
+  `FreePlanSetting.jsx` in Settings, Billing. iPhone: `FreePlanSettings` in
+  `app/(app)/settings.tsx`.
 - Tests: `packages/core/tests/unit/freeType.test.js`,
   `apps/web/tests/smoke/media-item.spec.js`, `scripts/staging-free-type-test.sql`.
 
