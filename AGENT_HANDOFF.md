@@ -21,6 +21,7 @@ gentlest option; it is one line in the migration if she wants something else.
 - **Branch:** `agent/2026-12-13-free-plan-screens`
 - **Worktree:** `~/.bb/plugins/environment-git-worktree/host-data/worktrees/thr_bcnve4rmvf-1/PLOT`
 - **Last updated:** 2026-12-13
+- **Note for the owner:** main was merged into this branch on 2026-12-13 by bb thread thr_z4wjqcw27w, at Savannah's request, after #1921 put it in conflict (one row of `docs/agents/web-mobile-parity.md`; both rows kept). Run `git pull` in this worktree before the next commit.
 
 ## Done
 

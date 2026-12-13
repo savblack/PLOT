@@ -18,6 +18,7 @@ import { isPremiumProfile } from '@plot/core/premium.js';
 import { itemFacts, parseProgress, ratingFromTen, ratingToTen } from '@plot/core/mediaItemPage.js';
 import { MEDIA_STATUSES, statusLabel } from '@plot/core/mediaCatalog.js';
 import { MEDIA_CATALOG_ENABLED } from '@plot/core/features.js';
+import { LIBRARY_TAB_PARAM } from '@plot/core/navigation.js';
 import { nextRating } from '@plot/core/ratings.js';
 import { MEDIA_ITEM } from '@plot/core/copy/mediaItemPage.js';
 import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
@@ -204,7 +205,10 @@ export default function MediaItemView({ itemId }: { itemId: string }) {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
-      <BackBar label={MEDIA_ITEM.back} />
+      {/* Always to Library's Books and games view, as web's link does. Going
+          back through the tab history lands on Home whenever this page was
+          opened from a link, and the button says where it goes. */}
+      <BackBar label={MEDIA_ITEM.back} onBack={() => router.navigate(`/(app)/my-lists?${LIBRARY_TAB_PARAM}=media` as Href)} />
       {body}
     </View>
   );

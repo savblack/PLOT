@@ -60,7 +60,7 @@ untouched.
 | `INSIGHTS_ENABLED` | Insights page and its menu item | The stats beside History, and its Premium drill-downs |
 | `NEW_RELEASES_PAGE_ENABLED` | New Releases page and its menu item | Shelves on Home |
 | `BROWSE_ENABLED` | Browse page (titles sharing a keyword); keyword chips on a title become plain labels | Genre chips, which open Home filtered to that genre |
-| `TALENT_PAGES_ENABLED` | Person pages and the person panel; people in search; cast and crew names become plain text | The names and photos themselves |
+| `TALENT_PAGES_ENABLED` (**back on since 13 Dec 2026**) | Person pages and the person panel; people in search; cast and crew names become plain text | The names and photos themselves |
 | `PUBLIC_PROFILES_ENABLED` | Profile pages and their History, Favorites and Lists sections; "View your profile"; the profile link and share rows in Settings; accounts in search; the profile link in share-card captions (it points at Plot instead) | Name, username, photo and email in Settings. The two privacy controls (public or private profile, who sees the watchlist). A list shared by link |
 | `FOLLOWS_ENABLED` | Your people page, its Home shelf and suggestions, follow requests, follow rows in Notifications, the "find friends" first-run step | Nothing |
 | `TOP_FIVE_ENABLED` | Top 5 section and tab in My Lists, "Add to Top 5" on a title, Top 5 rows in search, the Top 5 share cards | Nothing |

@@ -1,5 +1,6 @@
 // The pivot cuts of 2 Dec 2026: every switch is off by default, and with it
-// off the shared rules both apps read leave no way in. The rule with a switch
+// off the shared rules both apps read leave no way in. One cut was reversed:
+// talent pages (and people in search) came back on 13 Dec 2026. The rule with a switch
 // on is covered where each rule lives (themes, homeLayout, shareCards,
 // premiumFirstWeek, onboardingRedesign, panelLink, and web's search test).
 import assert from 'node:assert/strict';
@@ -12,7 +13,7 @@ import { SEARCH_PALETTE } from '../../copy/searchPalette.js';
 import { upgradeSheetContent } from '../../upgradeSheet.js';
 
 const SWITCHES = [
-  'INSIGHTS_ENABLED', 'NEW_RELEASES_PAGE_ENABLED', 'BROWSE_ENABLED', 'TALENT_PAGES_ENABLED',
+  'INSIGHTS_ENABLED', 'NEW_RELEASES_PAGE_ENABLED', 'BROWSE_ENABLED',
   'PUBLIC_PROFILES_ENABLED', 'FOLLOWS_ENABLED', 'TOP_FIVE_ENABLED', 'CUSTOM_LOOKS_ENABLED',
   'PERSON_ALERTS_ENABLED', 'COMMUNITY_PAGE_ENABLED', 'SUPPORT_LINK_ENABLED',
 ];
@@ -22,6 +23,12 @@ for (const name of SWITCHES) {
     assert.equal(features[name], false);
   });
 }
+
+test('talent pages are back on, and search says so', () => {
+  assert.equal(features.TALENT_PAGES_ENABLED, true);
+  assert.match(SEARCH_PALETTE.placeholder, /people/);
+  assert.match(SEARCH_PALETTE.hintBody, /actors and directors/);
+});
 
 test('the menu is Home, Calendar, Library, Decide, Search and Settings, and nothing else', () => {
   const ids = APP_NAV_ITEMS.map(item => item.id).filter(id => id !== 'guide');
@@ -65,7 +72,7 @@ test('notifications about follows, followed people and season-ready alerts are n
 
 test('search and Settings search do not name a hidden feature', () => {
   for (const text of [SEARCH_PALETTE.placeholder, SEARCH_PALETTE.hintBody]) {
-    assert.doesNotMatch(text, /people|friends|@|Top 5/i);
+    assert.doesNotMatch(text, /friends|@|Top 5/i);
   }
   const words = SETTINGS_SECTIONS.map(section => section.keywords).join(' ');
   assert.doesNotMatch(words, /ko-fi|kofi|sage|plum|invite/);

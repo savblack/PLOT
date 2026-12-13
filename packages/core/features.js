@@ -74,8 +74,11 @@ export const BROWSE_ENABLED = false;
  * TALENT_PAGES_ENABLED: a person's page (/person/:id, the person panel, mobile
  * (app)/person/[id]) and people in search. Off, cast and crew names are plain
  * text. Following a person is PERSON_ALERTS_ENABLED.
+ *
+ * Back on since 13 Dec 2026 (Savannah): it was one of the 2 Dec cuts, but
+ * searching for an actor or director is part of deciding what to watch.
  */
-export const TALENT_PAGES_ENABLED = false;
+export const TALENT_PAGES_ENABLED = true;
 
 /**
  * PUBLIC_PROFILES_ENABLED: public profiles (/u/:username and its history,
