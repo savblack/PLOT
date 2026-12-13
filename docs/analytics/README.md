@@ -582,19 +582,20 @@ on another device or a day later does not resume it.
 
 ## Try before sign-up (homepage)
 
-A second behaviour for the theplot.tv hero: the visitor adds up to five titles
-on the homepage and makes an account only to keep them. Web only; the flow
-starts on the website.
+The theplot.tv hero: the visitor adds up to five titles on the homepage and
+makes an account only to keep them. Web only; the flow starts on the website.
 
-**Off switch and test.** The PostHog flag `homepage_try_before_signup`
-(variants `control` / `test`) decides it, read in
-`apps/website/js/try-list.js` the same way `title_page_cta_experiment` is: the
-page ships both heroes and shows today's until the flag answers `test`. No
-flag, a blocked PostHog, or Do Not Track all mean today's hero. Setting the
-flag to 0% is the off switch. `?try=1` turns it on for one tab on any host
-(PostHog does not run on localhost or previews), and that tab's events on the
-production hosts are real, so do not read a rollout number off a day someone
-previewed heavily. Exposure is PostHog's own `$feature_flag_called`.
+**On for everyone since 2026-12-13.** It shipped behind a flag earlier that
+day and was turned on for all visitors the same day, by Savannah's decision,
+without an A/B test. So there is no control group: compare sign-ups before and
+after that date, not between variants.
+
+**Off switch.** The old "Start tracking" hero still ships in the page.
+`apps/website/js/try-list.js` puts it back for everyone PostHog reaches if a
+flag named `homepage_try_before_signup` answers the variant `off`. No such flag
+exists today; create it only to turn the flow off. Visitors PostHog cannot
+reach (Do Not Track, blockers) keep the new flow until a deploy removes it.
+`?try=0` shows the old hero in one tab, and `?try=1` undoes that.
 
 | Event | Where | When | Props |
 |---|---|---|---|
@@ -605,9 +606,9 @@ previewed heavily. Exposure is PostHog's own `$feature_flag_called`.
 | `watchlist_saved` | web app | Each picked title saved to the new account, from core's usual seam | `source: homepage_try`, `already_saved` |
 | `try_list_saved` | web app | The whole list settled, once | `picked`, `saved`, `already_saved`, `failed` |
 
-In the test variant the Search button searches the page, so the search bar's
-`signup_cta_clicked` does not fire; compare the two variants on `user_signed_up`,
-not on that click. A refused save sends the existing `action_failed`
+The Search button searches the page, so the search bar's `signup_cta_clicked`
+(placement `hero_search`) stopped firing on 2026-12-13 except from the old
+hero. A drop in it from that date is this change, not lost traffic. A refused save sends the existing `action_failed`
 (`watchlist_save`, `source: homepage_try`).
 
 These saves are deliberate choices, so they count toward the committed-action
@@ -618,7 +619,7 @@ The picks wait in the visitor's browser for 24 hours on each side of the hop
 (the homepage, then the app), so a signup finished on another device or a day
 later saves nothing. The search text is never sent.
 
-When the flag is created, add `try_list_title_added` and
+Still to do in PostHog: add `try_list_title_added` and
 `try_list_title_removed` to the human-intent list in the Bots / Real visitors
 cohort (see "If you add an event that signals human intent" above): they fire
 from theplot.tv, which Tier 1 does not cover.

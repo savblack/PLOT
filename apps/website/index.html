@@ -378,9 +378,11 @@
 
 
     /* ── Try before sign-up (js/try-list.js) ─────────────────────
-       A second hero behaviour, off unless body.try-enabled is set from the
-       PostHog flag homepage_try_before_signup. Both wordings ship in the page;
-       today's stays visible until the class arrives. */
+       The hero for everyone since 2026-12-13: <body> ships with try-enabled.
+       Both wordings are still in the page. try-list.js takes the class off
+       (and the old "Start tracking" hero is back) for a tab opened with
+       ?try=0, or for everyone if a PostHog flag homepage_try_before_signup
+       ever answers "off". */
     .try-on { display: none; }
     body.try-enabled .try-on { display: inline; }
     body.try-enabled .try-off { display: none; }
@@ -1204,7 +1206,7 @@
     #indie .in-pills li { background: var(--surface); }
   </style>
 </head>
-<body>
+<body class="try-enabled">
 <!-- Google Tag Manager (noscript) -->
 <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-PC72PHBN"
 height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
