@@ -580,6 +580,49 @@ The query text is never sent from either side, only whether one was typed and
 its length. The title waits in the browser for 24 hours, so a signup confirmed
 on another device or a day later does not resume it.
 
+## Try before sign-up (homepage)
+
+A second behaviour for the theplot.tv hero: the visitor adds up to five titles
+on the homepage and makes an account only to keep them. Web only; the flow
+starts on the website.
+
+**Off switch and test.** The PostHog flag `homepage_try_before_signup`
+(variants `control` / `test`) decides it, read in
+`apps/website/js/try-list.js` the same way `title_page_cta_experiment` is: the
+page ships both heroes and shows today's until the flag answers `test`. No
+flag, a blocked PostHog, or Do Not Track all mean today's hero. Setting the
+flag to 0% is the off switch. `?try=1` turns it on for one tab on any host
+(PostHog does not run on localhost or previews), and that tab's events on the
+production hosts are real, so do not read a rollout number off a day someone
+previewed heavily. Exposure is PostHog's own `$feature_flag_called`.
+
+| Event | Where | When | Props |
+|---|---|---|---|
+| `try_list_title_added` | marketing site | A title went onto the list | `placement` (`hero_search` or `hero_shelf`), `list_count` (after the add), `media_type`, `source: marketing` |
+| `try_list_title_removed` | marketing site | A title came off the list | `placement` (`hero_search`, `hero_shelf` or `tray`), `list_count`, `source: marketing` |
+| `save_cta_clicked` | marketing site | "Save my list" or, at five, "Sign up free". The existing app-link listener in `js/config.js` | `placement: try_list`, `source: marketing` |
+| `try_list_save_dismissed` | web app | "Not now, keep browsing" on the signup page | `list_count` |
+| `watchlist_saved` | web app | Each picked title saved to the new account, from core's usual seam | `source: homepage_try`, `already_saved` |
+| `try_list_saved` | web app | The whole list settled, once | `picked`, `saved`, `already_saved`, `failed` |
+
+In the test variant the Search button searches the page, so the search bar's
+`signup_cta_clicked` does not fire; compare the two variants on `user_signed_up`,
+not on that click. A refused save sends the existing `action_failed`
+(`watchlist_save`, `source: homepage_try`).
+
+These saves are deliberate choices, so they count toward the committed-action
+tier like any other `watchlist_saved`. They carry `source: homepage_try`, not
+`onboarding`, so "Self-directed committed action" includes them too.
+
+The picks wait in the visitor's browser for 24 hours on each side of the hop
+(the homepage, then the app), so a signup finished on another device or a day
+later saves nothing. The search text is never sent.
+
+When the flag is created, add `try_list_title_added` and
+`try_list_title_removed` to the human-intent list in the Bots / Real visitors
+cohort (see "If you add an event that signals human intent" above): they fire
+from theplot.tv, which Tier 1 does not cover.
+
 ## Title awards
 
 The title panel's Awards row (issue 1273) shows OMDb's awards line when a title

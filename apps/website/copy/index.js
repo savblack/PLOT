@@ -16,6 +16,22 @@ export const HERO = {
   sub: 'Every movie and show you’ve seen, saved, or can’t wait for. Finally in one place.',
   cta: 'Start tracking',
   note: 'Free to start. Your watchlist starts here.',
+  // Try before sign-up (js/try-list.js), shown instead of the two lines above
+  // while the PostHog flag homepage_try_before_signup answers "test".
+  tryList: {
+    cta: 'Search',
+    note: 'Add a title to start your Plot. No account needed.',
+    add: '+ Add',
+    added: '✓ Added',
+    noMatches: 'No matches. Try another title.',
+    trayCount: 'Your list · {count} titles', // "1 title" for one
+    save: 'Save my list',
+    fullTitle: 'That’s 5. Want more?',
+    fullSub: 'Sign up free to keep adding.',
+    fullCta: 'Sign up free',
+    addLabel: 'Add {title} to your list',
+    removeLabel: 'Remove {title} from your list',
+  },
   // "Up next": a fan of three posters with a notification over them. Titles
   // and dates come from /api/discover at runtime; these are the patterns.
   upNext: {
