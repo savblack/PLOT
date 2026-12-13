@@ -24,15 +24,11 @@ posthog.init('phc_uS3JEJC7s6T2WdsQToCZA3eRjLNakgc3EF3YPbza9Q6U',{api_host:'https
 // missing flag, blocked request, or still-loading PostHog leaves test UI hidden.
 posthog.onFeatureFlags(function(){document.body.classList.toggle('cta-test-enabled',posthog.getFeatureFlag('title_page_cta_experiment')==='test');});
 document.addEventListener('click',function(ev){var a=ev.target&&ev.target.closest&&ev.target.closest('a[href*="app.theplot.tv/"]');if(!a)return;var path;try{path=new URL(a.href).pathname;}catch(e){return;}var action=path.indexOf('/signup')===0?'signup_cta_clicked':path.indexOf('/login')===0?'login_click':path.indexOf('/save')===0?'save_cta_clicked':null;if(!action)return;posthog.capture(action,{placement:a.getAttribute('data-cta')||'title_page',source:'title_page'});},true);
-/* A "Watch on <service>" pill in Where to watch was clicked. Its own event, not
-   the app's watch_link_clicked: that one is a Tier 1 engagement action for
-   signed-in people, and an anonymous visit here must not count towards it.
-   The page URL is /movie|tv/<slug>-<tmdb id>, so type and id are read from it. */
-document.addEventListener('click',function(ev){var a=ev.target&&ev.target.closest&&ev.target.closest('a.prov-link');if(!a)return;var m=/^\/(movie|tv)\/.*?(\d+)$/.exec(location.pathname);posthog.capture('title_page_watch_link_clicked',{provider_name:a.getAttribute('data-provider')||'',with_ads:!!a.querySelector('.prov-tier'),media_type:m?m[1]:null,tmdb_id:m?Number(m[2]):null,region:a.getAttribute('data-region')||null,source:'title_page'});},true);
-/* A "Sign up for <service>" affiliate link was clicked. The same event and
-   properties as the app's pop-up (signupLinkClickProps in
-   packages/core/signupLinks.js), plus source, so one chart counts both. */
-document.addEventListener('click',function(ev){var a=ev.target&&ev.target.closest&&ev.target.closest('a.signup-link');if(!a)return;var m=/^\/(movie|tv)\/.*?(\d+)$/.exec(location.pathname);posthog.capture('signup_link_clicked',{service:a.getAttribute('data-signup-service')||'',provider_id:Number(a.getAttribute('data-provider-id'))||null,tmdb_id:m?Number(m[2]):null,media_type:m?m[1]:null,region:a.getAttribute('data-region')||null,source:'title_page'});},true);
+/* A Where to watch pill that is an affiliate sign-up link was clicked (only
+   services in packages/core/signupLinks.js are links). The same event and
+   properties as the app's pop-up (signupLinkClickProps there), plus source,
+   so one chart counts both. The page URL is /movie|tv/<slug>-<tmdb id>. */
+document.addEventListener('click',function(ev){var a=ev.target&&ev.target.closest&&ev.target.closest('a.prov-link[data-signup-service]');if(!a)return;var m=/^\/(movie|tv)\/.*?(\d+)$/.exec(location.pathname);posthog.capture('signup_link_clicked',{service:a.getAttribute('data-signup-service')||'',provider_id:Number(a.getAttribute('data-provider-id'))||null,tmdb_id:m?Number(m[2]):null,media_type:m?m[1]:null,region:a.getAttribute('data-region')||null,source:'title_page'});},true);
 /* Forward this visit's real acquisition params onto the app links, so a
    visitor who arrived here from social or search keeps their true source
    across the hop. Mirrors forwardAttribution in apps/website/js/config.js.

@@ -461,8 +461,8 @@ ${head}
 <link rel="preload" href="${SITE}/fonts/DMSans-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="${SITE}/fonts/Gabarito-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${SITE}/_partials/footer.css">
-<link rel="stylesheet" href="${SITE}/title-page.css?v=0078863d3f6e">
-<script defer src="${SITE}/title-page.js?v=54b2b60e16ca"></script>
+<link rel="stylesheet" href="${SITE}/title-page.css?v=d7b3fb51a595">
+<script defer src="${SITE}/title-page.js?v=d3481baee2ad"></script>
 </head>
 <body>
 ${GTM_NOSCRIPT}
@@ -505,31 +505,24 @@ const dedupe = (arr) => {
 // The pill shows the service's plain name and says "with ads" beside it, the
 // same split as providerBaseName in packages/core/tonightPicker.js.
 const AD_TIER = /\s+(?:free|standard|basic|premium)?\s*with\s+ads$/i;
-// TMDB gives one link per title and region (its own where-to-watch page, which
-// carries JustWatch's click-outs), never a link into each service. Anything
-// else is ignored so a pill cannot point somewhere unexpected.
-const watchPageUrl = (link) => {
-    try {
-        const url = new URL(String(link || ''));
-        return url.protocol === 'https:' && url.hostname === 'www.themoviedb.org' ? url.toString() : null;
-    }
-    catch {
-        return null;
-    }
-};
-// A viewing option. With a link it is a real link that names its action
-// ("Watch on Prime Video"); without one it stays a plain label, as before.
+// A viewing option: the service's logo and name, a plain label. Savannah's
+// call on 2026-12-13: showing where a title is available is enough, and a pill
+// must not send people to TMDB's where-to-watch page. The one exception is a
+// service Plot has an approved affiliate sign-up link for in this region
+// (packages/core/signupLinks.js, bundled into _shared): that pill is a link to
+// it. Which services are listed, and their order, never changes.
 // `withAds` marks TMDB's ad-supported bucket; an ad tier's own name sets it too.
-// data-provider and data-region are read by the click event in apps/website/title-page.js.
-const provChip = (p, href, region, withAds = false) => {
+// The data-* attributes are read by the click event in apps/website/title-page.js.
+const provChip = (p, region, withAds = false) => {
     const fullName = String(p.provider_name || '');
     const name = fullName.replace(AD_TIER, '').trim() || fullName;
     const ads = withAds || name !== fullName;
     const logo = img(p.logo_path, 'w45') ? `<img src="${esc(img(p.logo_path, 'w45'))}" alt="" loading="lazy">` : '';
     const tier = ads ? ' <span class="prov-tier">with ads</span>' : '';
-    if (!href)
+    const signup = signupLinkFor({ offer: p, region });
+    if (!signup)
         return `<span class="prov">${logo}<span>${esc(name)}${tier}</span></span>`;
-    return `<a class="prov prov-link" href="${esc(href)}" target="_blank" rel="noopener" data-provider="${esc(fullName)}" data-region="${esc(region)}">${logo}<span>Watch on ${esc(name)}${tier}</span><svg class="prov-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg><span class="sr-only"> (opens in a new tab)</span></a>`;
+    return `<a class="prov prov-link" href="${esc(signup.url)}" target="_blank" rel="noopener nofollow sponsored" data-signup-service="${esc(signup.service)}" data-provider-id="${signup.providerId}" data-region="${esc(region)}">${logo}<span>${esc(name)}${tier}</span><svg class="prov-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg><span class="sr-only"> (opens in a new tab)</span></a>`;
 };
 export function renderTitlePage(data, type, id, slug, region, footerHtml, keepIndexed = false, plotContent = { articles: [], similar: [] }) {
     const isMovie = type === 'movie';
@@ -566,7 +559,6 @@ export function renderTitlePage(data, type, id, slug, region, footerHtml, keepIn
     const regionData = data['watch/providers']?.results?.[region] || {};
     const streaming = dedupe([...(regionData.flatrate || []), ...(regionData.free || []), ...(regionData.ads || [])]);
     const rentBuy = dedupe([...(regionData.rent || []), ...(regionData.buy || [])]);
-    const watchHref = watchPageUrl(regionData.link);
     // Ad-supported only: a service also listed as a subscription keeps the plain pill.
     const paidIds = new Set([...(regionData.flatrate || []), ...(regionData.free || [])].map((p) => p?.provider_id));
     const adIds = new Set((regionData.ads || []).map((p) => p?.provider_id).filter((pid) => !paidIds.has(pid)));
@@ -578,25 +570,9 @@ export function renderTitlePage(data, type, id, slug, region, footerHtml, keepIn
         const days = (Date.now() - new Date(date).getTime()) / 86400000;
         inCinemas = days >= 0 && days <= 90 && streaming.length === 0 && rentBuy.length === 0;
     }
-    // Affiliate sign-up links, from the same list and matching the apps use
-    // (packages/core/signupLinks.js, bundled into _shared). A quiet text link per
-    // service, beside the pills and never instead of them: the pills still open
-    // the where-to-watch page, and which services are listed, and their order,
-    // does not change. Capped at three so a title sold through many Amazon
-    // add-ons does not grow a wall of links.
-    const signups = [];
-    for (const provider of [...streaming, ...rentBuy]) {
-        const link = signupLinkFor({ offer: provider, region });
-        if (!link)
-            continue;
-        const label = link.via ? `Sign up for ${link.service} on ${link.via}` : `Sign up for ${link.service}`;
-        if (signups.length < 3 && !signups.some((s) => s.label === label)) {
-            signups.push({ label, url: link.url, service: link.service, providerId: link.providerId });
-        }
-    }
-    const signupRow = signups.length
-        ? `<div class="watch-row"><span class="watch-label">No account?</span><div class="signups">${signups.map((s) => `<a class="signup-link" href="${esc(s.url)}" target="_blank" rel="noopener nofollow sponsored" data-signup-service="${esc(s.service)}" data-provider-id="${s.providerId}" data-region="${esc(region)}">${esc(s.label)}<span class="sr-only"> (opens in a new tab)</span></a>`).join('')}</div></div>`
-        : '';
+    // True when a listed service's pill is an affiliate link, so the small print
+    // can say Plot may earn from it.
+    const hasAffiliateLink = [...streaming, ...rentBuy].some((provider) => signupLinkFor({ offer: provider, region }) !== null);
     const saveHref = `${APP}/save?media_type=${type}&tmdb_id=${id}&src=title_page`;
     const available = streaming.length > 0 || rentBuy.length > 0;
     const experimentCopy = available ? 'Save to your watchlist.' : 'Get notified when it streams.';
@@ -625,16 +601,15 @@ export function renderTitlePage(data, type, id, slug, region, footerHtml, keepIn
     if (streaming.length || rentBuy.length) {
         const rows = [
             streaming.length
-                ? `<div class="watch-row"><span class="watch-label">Stream</span><div class="provs">${streaming.map((p) => provChip(p, watchHref, region, adIds.has(p.provider_id))).join('')}</div><span class="avail">Included</span></div>`
+                ? `<div class="watch-row"><span class="watch-label">Stream</span><div class="provs">${streaming.map((p) => provChip(p, region, adIds.has(p.provider_id))).join('')}</div><span class="avail">Included</span></div>`
                 : '',
             rentBuy.length
-                ? `<div class="watch-row"><span class="watch-label">Rent or buy</span><div class="provs">${rentBuy.map((p) => provChip(p, watchHref, region)).join('')}</div></div>`
+                ? `<div class="watch-row"><span class="watch-label">Rent or buy</span><div class="provs">${rentBuy.map((p) => provChip(p, region)).join('')}</div></div>`
                 : '',
-            signupRow,
         ].filter(Boolean).join('');
         watchBody = `<div class="watch">${rows}</div>
   <div class="card-foot">
-    <span class="src">Availability from JustWatch via TMDB. Changes over time.${watchHref ? ' Watch links open this title on TMDB, where you can pick your service.' : ''}${signups.length ? ' Plot may earn a commission on sign-ups.' : ''}</span>
+    <span class="src">Availability from JustWatch via TMDB. Changes over time.${hasAffiliateLink ? ' Plot may earn a commission on sign-ups.' : ''}</span>
     <a class="cta" href="${esc(saveHref)}" data-cta="title_save"><span class="cta-control-copy">Save to your Plot</span><span class="cta-test-copy">Save to your watchlist.</span></a>
   </div>`;
     }

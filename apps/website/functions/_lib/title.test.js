@@ -888,34 +888,32 @@ test('a normal Supabase response has no x-robots-tag', async () => {
   }
 });
 
-// Provider ids and names here are placeholders, in the shape TMDB returns.
-const providersFixture = (region) => ({
+// Provider ids and names here are placeholders, in the shape TMDB returns,
+// except 9 and 10: Prime Video ids packages/core/signupLinks.js lists (taken
+// from a TMDB response on 2026-12-04).
+const providersFixture = (region, code = 'US') => ({
   ...videoFixture,
-  'watch/providers': { results: { US: region } },
+  'watch/providers': { results: { [code]: region } },
 });
-const render = (region, adult = false) =>
-  renderTitlePage({ ...providersFixture(region), adult }, 'movie', 1421903, 'werwulf-1421903', 'US', '').text();
-// TMDB's own where-to-watch page for the fixture title, the only link TMDB gives.
+const render = (region, code = 'US') =>
+  renderTitlePage(providersFixture(region, code), 'movie', 1421903, 'werwulf-1421903', code, '').text();
+// TMDB's own where-to-watch page for the fixture title. Pills must never link to it.
 const tmdbWatchLink = 'https://www.themoviedb.org/movie/1421903/watch?locale=US';
 
-test('viewing options are links that name their action, and Save stays the main button', async () => {
+test('viewing options are plain labels, never links to TMDB, and Save stays the main button', async () => {
   const html = await render({
     link: tmdbWatchLink,
     flatrate: [{ provider_id: 1, provider_name: 'Example', logo_path: null }],
     rent: [{ provider_id: 4, provider_name: 'Example Store', logo_path: null }],
   });
-  assert.match(html, /<a class="prov prov-link" href="https:\/\/www\.themoviedb\.org\/movie\/1421903\/watch\?locale=US" target="_blank" rel="noopener" data-provider="Example" data-region="US">/);
-  assert.match(html, /Watch on Example</);
-  assert.match(html, /Watch on Example Store</);
-  assert.match(html, /\(opens in a new tab\)/);
-  assert.match(html, /Watch links open this title on TMDB/);
-  assert.doesNotMatch(html, /<span class="prov">/);
+  assert.match(html, /<span class="prov"><span>Example<\/span><\/span>/);
+  assert.match(html, /<span class="prov"><span>Example Store<\/span><\/span>/);
+  assert.doesNotMatch(html, /prov-link|themoviedb\.org\/movie\/1421903\/watch|Watch on|commission/);
   assert.match(html, /<a class="cta" href="[^"]+" data-cta="title_save">/);
 });
 
 test('ad-supported options say "with ads" once, whether TMDB says so by bucket or by name', async () => {
   const html = await render({
-    link: tmdbWatchLink,
     flatrate: [
       { provider_id: 1, provider_name: 'Example', logo_path: null },
       { provider_id: 2, provider_name: 'Example Standard with Ads', logo_path: null },
@@ -926,33 +924,16 @@ test('ad-supported options say "with ads" once, whether TMDB says so by bucket o
     ],
   });
   // Also a subscription, so the plain pill wins and is not marked.
-  assert.match(html, /Watch on Example</);
-  assert.match(html, /data-provider="Example Standard with Ads" data-region="US">.*?Watch on Example <span class="prov-tier">with ads<\/span>/);
-  assert.match(html, /Watch on Example Free TV <span class="prov-tier">with ads<\/span>/);
+  assert.match(html, /<span>Example<\/span>/);
+  assert.match(html, /<span>Example <span class="prov-tier">with ads<\/span><\/span>/);
+  assert.match(html, /<span>Example Free TV <span class="prov-tier">with ads<\/span><\/span>/);
   assert.equal(html.match(/class="prov-tier"/g).length, 2);
   // The pill shows the plain service name; the ad tier is the tag beside it.
-  assert.doesNotMatch(html, /Watch on Example Standard/);
+  assert.doesNotMatch(html, /<span>Example Standard/);
 });
 
-test('with no TMDB link, or one that is not TMDB, the options stay plain labels', async () => {
-  for (const link of [undefined, 'https://example.com/watch', 'javascript:alert(1)', 'http://www.themoviedb.org/movie/1421903/watch']) {
-    const html = await render({ link, flatrate: [{ provider_id: 1, provider_name: 'Example', logo_path: null }] });
-    assert.match(html, /<span class="prov"><span>Example<\/span><\/span>/);
-    assert.doesNotMatch(html, /prov-link|Watch on Example|Watch links open/);
-  }
-});
-
-test('watch links do not change the adult rule: an adult title is still noindex', async () => {
-  const region = { link: tmdbWatchLink, flatrate: [{ provider_id: 1, provider_name: 'Example', logo_path: null }] };
-  const response = renderTitlePage({ ...providersFixture(region), adult: true }, 'movie', 1421903, 'werwulf-1421903', 'US', '');
-  assert.equal(response.headers.get('X-Robots-Tag'), 'noindex, follow');
-  assert.match(await response.text(), /<meta name="robots" content="noindex,follow">/);
-});
-
-// 9 is one of the Prime Video provider ids packages/core/signupLinks.js lists
-// (taken from a TMDB response on 2026-12-04); 1 is a placeholder with no program.
-test('a service with an approved sign-up link gets one quiet affiliate link beside the pills', async () => {
-  const region = {
+test('only a service with an approved affiliate link is a link, and it goes to that link', async () => {
+  const html = await render({
     link: tmdbWatchLink,
     flatrate: [
       { provider_id: 9, provider_name: 'Amazon Prime Video', logo_path: null },
@@ -960,24 +941,29 @@ test('a service with an approved sign-up link gets one quiet affiliate link besi
       { provider_id: 5, provider_name: 'Example Plus Amazon Channel', logo_path: null },
     ],
     buy: [{ provider_id: 10, provider_name: 'Amazon Video', logo_path: null }],
-  };
-  const html = await render(region);
-  assert.match(html, /<a class="signup-link" href="https:\/\/www\.amazon\.com\/prime\?tag=theplot0f-20" target="_blank" rel="noopener nofollow sponsored" data-signup-service="Prime Video" data-provider-id="9" data-region="US">Sign up for Prime Video</);
-  assert.match(html, />Sign up for Example Plus on Prime Video</);
-  // Prime Video is listed twice (stream and buy) and still gets one link.
-  assert.equal(html.match(/class="signup-link"/g).length, 2);
+  });
+  assert.match(html, /<a class="prov prov-link" href="https:\/\/www\.amazon\.com\/prime\?tag=theplot0f-20" target="_blank" rel="noopener nofollow sponsored" data-signup-service="Prime Video" data-provider-id="9" data-region="US"><span>Amazon Prime Video<\/span>/);
+  // An add-on channel goes to the add-on storefront, and the store pill is a link too.
+  assert.match(html, /href="https:\/\/www\.amazon\.com\/gp\/video\/storefront\/subscription\/default\?tag=theplot0f-20"[^>]*data-signup-service="Example Plus"/);
+  assert.equal(html.match(/class="prov prov-link"/g).length, 3);
+  assert.match(html, /\(opens in a new tab\)/);
   assert.match(html, /Plot may earn a commission on sign-ups\./);
-  // The pills are untouched: every service is still listed, in TMDB's order, and still opens TMDB.
-  assert.match(html, /Watch on Amazon Prime Video<.*Watch on Example<.*Watch on Example Plus Amazon Channel</s);
-  assert.doesNotMatch(html, /class="prov prov-link" href="https:\/\/www\.amazon/);
+  // Every service is still listed, in TMDB's order; the one without a program stays a label.
+  assert.match(html, /Amazon Prime Video<.*<span class="prov"><span>Example<\/span><\/span>.*Example Plus Amazon Channel</s);
+  assert.doesNotMatch(html, /themoviedb\.org\/movie\/1421903\/watch/);
 });
 
-test('no sign-up link where no program covers the service or the region', async () => {
-  const prime = { link: tmdbWatchLink, flatrate: [{ provider_id: 9, provider_name: 'Amazon Prime Video', logo_path: null }] };
-  const elsewhere = { ...providersFixture(prime), 'watch/providers': { results: { DE: prime } } };
-  const german = await renderTitlePage(elsewhere, 'movie', 1421903, 'werwulf-1421903', 'DE', '').text();
-  const other = await render({ link: tmdbWatchLink, flatrate: [{ provider_id: 1, provider_name: 'Example', logo_path: null }] });
-  for (const html of [german, other]) assert.doesNotMatch(html, /signup-link|No account|commission/);
+test('no affiliate link where no program covers the region', async () => {
+  const html = await render({ flatrate: [{ provider_id: 9, provider_name: 'Amazon Prime Video', logo_path: null }] }, 'DE');
+  assert.match(html, /<span class="prov"><span>Amazon Prime Video<\/span><\/span>/);
+  assert.doesNotMatch(html, /prov-link|commission/);
+});
+
+test('affiliate links do not change the adult rule: an adult title is still noindex', async () => {
+  const region = { flatrate: [{ provider_id: 9, provider_name: 'Amazon Prime Video', logo_path: null }] };
+  const response = renderTitlePage({ ...providersFixture(region), adult: true }, 'movie', 1421903, 'werwulf-1421903', 'US', '');
+  assert.equal(response.headers.get('X-Robots-Tag'), 'noindex, follow');
+  assert.match(await response.text(), /<meta name="robots" content="noindex,follow">/);
 });
 
 test('edge function no-store response (keep-list unknown) is never cached by the Cloudflare layer', async () => {

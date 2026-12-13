@@ -30,7 +30,7 @@ run its regenerate command. Never hand-edit the generated side:
   (edge functions cannot import core). Edit `mediaCatalog.js`, run `pnpm run media-catalog`.
 - `signup-links` (run by `pnpm run lint` with `--check`) — `supabase/functions/_shared/signupLinks.generated.js`
   must match `packages/core/signupLinks.js`, which the `title-page` edge function uses for the
-  "Sign up for <service>" links on public title pages. Edit `signupLinks.js`, run
+  affiliate pills on public title pages. Edit `signupLinks.js`, run
   `pnpm run signup-links`, then `pnpm run title-renderer` (the Cloudflare renderer inlines it).
 - `core:check` — every `@plot/core/…` import must resolve to a file in this checkout.
   Why it exists alongside `tsc`, and why worktrees must be siblings: `docs/ops/agent-worktrees.md`.
