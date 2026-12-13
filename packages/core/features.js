@@ -191,8 +191,15 @@ export const HIDDEN_NOTIFICATION_TYPES = Object.freeze([
  * MEDIA_CATALOG_ENABLED: books, audiobooks and games (stage D and E of the
  * pivot plan). Off, no screen on either app reaches the new catalog tables or
  * their search. The shared shapes and provider mapping live in
- * @plot/core/mediaCatalog.js. Do not flip this until the data agreements for
- * IGDB (partner@igdb.com) and Hardcover are in place; see the Notion strategy
- * page, "Gates and blockers".
+ * @plot/core/mediaCatalog.js.
+ *
+ * IGDB agreed to commercial use in writing (Savannah, 13 Dec 2026). Hardcover
+ * is not called anywhere yet: books come from Open Library, so its permission
+ * is only needed before that source is added.
+ *
+ * On here means on for everyone on web the moment it reaches `main`. Before
+ * that, the steps in docs/ops/free-plan-switch-on.md ("Before the day") have
+ * to be done: the production function secrets, the iPhone build and the
+ * rewritten plan copy.
  */
-export const MEDIA_CATALOG_ENABLED = false;
+export const MEDIA_CATALOG_ENABLED = true;

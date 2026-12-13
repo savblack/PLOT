@@ -1,0 +1,33 @@
+# Books and games: try them on a private preview (not live)
+
+**In plain words:** games (and books) are already built on web and iPhone and were switched off. This branch switches them on so a private preview link can show them against Staging, the practice copy of Plot. Nothing here is live. **Do not merge this branch yet**: merging turns books and games on for every web user.
+
+Status: paused, waiting on Savannah for the game data keys (see Blockers).
+Last updated: 2026-12-13
+
+## Goal
+Let Savannah try games on Staging. Later, the same switch is what puts them live.
+
+## Record
+- Branch: `bb/implement-game-integration-thr_wr756j4x8s` (a bb harness worktree, outside the main checkout, not under `PLOT-worktrees/`).
+- Approvals given (Savannah, 13 Dec 2026): IGDB agreed to commercial use in writing; books and games go on together, not games alone; take it as far as Staging only.
+- Approvals still needed: anything in production (function secrets, the `free_type_rule` row, merging this branch).
+
+## Done
+- `MEDIA_CATALOG_ENABLED` is `true` in `packages/core/features.js`; `importEngine.generated.js` regenerated from it (`pnpm run import-engine`).
+- Eight unit tests that pinned the switched-off behaviour now describe the switched-on behaviour. `neq` added to the in-memory Supabase test double.
+- Checked on Staging (read-only): `catalog-search` is deployed (v6, 13 Dec 2026) and a `CATALOG_SEARCH_ENABLED` secret exists (value not read). `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET` do not exist, on Staging or in `.env`.
+
+## Checks
+- `pnpm run check`: pass (0 errors). `core:check`, `copy:check`: pass.
+- `pnpm run test:unit`: web 783/783, core 1789 pass and 1 skipped. `scripts/tests/titlePageIndexWrite.test.mjs` could not start its local Postgres inside the agent sandbox (shmget not permitted); it does not touch this change. Re-run it outside the sandbox.
+- Not run: `edge:check` (only the generated bundle changed), a browser pass on the preview.
+
+## Blockers
+- IGDB data is fetched with a Twitch developer app's Client ID and Client Secret. Savannah has to create that app (dev.twitch.tv, Applications, Register). Until both are set as Staging function secrets, a game search answers with `failed: ['game']` and shows no games. Books do not need them.
+
+## Exact next action
+1. Set `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET` and `CATALOG_SEARCH_ENABLED=true` on Staging: `pnpm run supabase:staging -- secrets set ...` (the npx copy of the CLI was broken on this machine; `/opt/homebrew/bin/supabase ... --project-ref uzrhfivnhdcfieuaxzip` works).
+2. Open the branch's Cloudflare preview, search for a game, save it, open its page.
+3. Before going live, work through "Before the day" in `docs/ops/free-plan-switch-on.md`, and update the docs that say books and games are hidden (`docs/agents/web-mobile-parity.md` rows, `docs/analytics/README.md`, `docs/design/shared-design-system.md`).
+4. Delete this file in the last commit before merge.
