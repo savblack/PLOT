@@ -112,6 +112,27 @@ export function libraryCard(row) {
 }
 
 /**
+ * What a search result row needs, the same on web and iPhone: the line under
+ * the title ("Book · 1965 · Frank Herbert") and what its save button says
+ * ("Want to read"). Null for a result the catalog could not give an id, which
+ * can be neither saved nor opened.
+ * @param {import('./mediaLibrary.js').CatalogResult} item
+ * @returns {{ id: string, kind: string, title: string, coverUrl: string|null, meta: string, saveLabel: string }|null}
+ */
+export function catalogResultCard(item) {
+  if (!item?.id) return null;
+  const title = typeof item.title === 'string' ? item.title : '';
+  return {
+    id: item.id,
+    kind: item.kind,
+    title,
+    coverUrl: typeof item.coverUrl === 'string' && item.coverUrl ? item.coverUrl : null,
+    meta: [CATALOG_SEARCH.kind[item.kind], item.year, item.creators?.[0]?.name].filter(Boolean).join(' · '),
+    saveLabel: statusLabel(item.kind, 'planned'),
+  };
+}
+
+/**
  * The day an item comes out, when the catalog knows the day. Open Library
  * gives only a first-published year, which the catalog stores as 1 January
  * of that year; that is not a release day and is never treated as one.

@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { searchCatalog, MIN_CATALOG_TERM } from './mediaLibrary.js';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { saveMediaItem, searchCatalog, MIN_CATALOG_TERM } from './mediaLibrary.js';
 import { MEDIA_CATALOG_ENABLED } from './features.js';
 
 const DEBOUNCE_MS = 350; // slower than title search: each call reaches two outside services
@@ -39,4 +39,23 @@ export function useCatalogSearch(term, { enabled = true, signedIn = false } = {}
     loading: !current,
     active: true,
   };
+}
+
+/**
+ * Saving straight from a search result, for the list both apps draw. Each
+ * result's button goes 'saving', then 'saved' or 'failed'; absent means it has
+ * not been saved from here. A save is "Want to read" (planned), and
+ * saveMediaItem reports it once (media_item_saved, source "search").
+ * @returns {{ saveState: Record<string, 'saving'|'saved'|'failed'>, save: (item: import('./mediaLibrary.js').CatalogResult) => Promise<boolean> }}
+ */
+export function useCatalogSaves() {
+  const [saveState, setSaveState] = useState({});
+  const save = useCallback(async (item) => {
+    if (!item?.id) return false;
+    setSaveState((held) => ({ ...held, [item.id]: 'saving' }));
+    const { ok } = await saveMediaItem(item, 'planned', { source: 'search' });
+    setSaveState((held) => ({ ...held, [item.id]: ok ? 'saved' : 'failed' }));
+    return ok;
+  }, []);
+  return { saveState, save };
 }

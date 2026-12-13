@@ -15,6 +15,7 @@ import { ICON_PATHS } from '@plot/core/icons.js';
 import Svg, { Path } from 'react-native-svg';
 import { IconSearch, IconChevronLeft, IconClose } from '../../components/icons';
 import Chip from '../../components/Chip';
+import CatalogResults from '../../components/CatalogResults';
 import { useUnifiedSearch } from '@plot/core/useUnifiedSearch.js';
 import { describeSearchResult, homePlaceShelves, listsPlaceSources, placeSearchRows, pushRecentSearch, SEARCH_PLACES } from '@plot/core/search.js';
 import { loadDiscoverData } from '@plot/core/useDiscover.js';
@@ -415,6 +416,9 @@ export default function SearchScreen() {
           keyExtractor={item => item.key}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ padding: spacing.sm, paddingBottom: insets.bottom + TAB_BAR_CLEARANCE }}
+          // Books, audiobooks and games under the titles, as on web. Not when
+          // searching inside one page: those are that page's own titles.
+          ListFooterComponent={local ? null : <CatalogResults term={term} onOpen={() => { void remember(query); }} />}
           renderItem={({ item }) => {
             const facts = rowFacts(item, genres || [], art);
             const mediaType = item.data.media_type === 'tv' ? 'tv' : 'movie';
@@ -487,6 +491,7 @@ export default function SearchScreen() {
               <Text style={styles.emptyBody}>{emptyCopy.body}</Text>
             </View>
           )}
+          {!local && !showHint && <CatalogResults term={term} onOpen={() => { void remember(query); }} />}
         </ScrollView>
       )}
     </View>

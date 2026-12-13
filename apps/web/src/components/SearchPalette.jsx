@@ -415,7 +415,7 @@ export default function SearchPalette({ onClose, initialQuery = '' }) {
             </div>
           )}
 
-          {!local && !showHint && <CatalogResults term={term} signedIn={!!user} />}
+          {!local && !showHint && <CatalogResults term={term} signedIn={!!user} onOpen={() => { remember(query); onClose(); }} />}
 
           {showHint && !local && !items.length && recent.length > 0 && (
             <div className="search-palette-recent">
