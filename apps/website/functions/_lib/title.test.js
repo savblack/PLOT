@@ -617,7 +617,7 @@ test('viewing options are links that name their action, and Save stays the main 
     flatrate: [{ provider_id: 1, provider_name: 'Example', logo_path: null }],
     rent: [{ provider_id: 4, provider_name: 'Example Store', logo_path: null }],
   });
-  assert.match(html, /<a class="prov prov-link" href="https:\/\/www\.themoviedb\.org\/movie\/1421903\/watch\?locale=US" target="_blank" rel="noopener" data-provider="Example">/);
+  assert.match(html, /<a class="prov prov-link" href="https:\/\/www\.themoviedb\.org\/movie\/1421903\/watch\?locale=US" target="_blank" rel="noopener" data-provider="Example" data-region="US">/);
   assert.match(html, /Watch on Example</);
   assert.match(html, /Watch on Example Store</);
   assert.match(html, /\(opens in a new tab\)/);
@@ -640,7 +640,7 @@ test('ad-supported options say "with ads" once, whether TMDB says so by bucket o
   });
   // Also a subscription, so the plain pill wins and is not marked.
   assert.match(html, /Watch on Example</);
-  assert.match(html, /data-provider="Example Standard with Ads">.*?Watch on Example <span class="prov-tier">with ads<\/span>/);
+  assert.match(html, /data-provider="Example Standard with Ads" data-region="US">.*?Watch on Example <span class="prov-tier">with ads<\/span>/);
   assert.match(html, /Watch on Example Free TV <span class="prov-tier">with ads<\/span>/);
   assert.equal(html.match(/class="prov-tier"/g).length, 2);
   // The pill shows the plain service name; the ad tier is the tag beside it.

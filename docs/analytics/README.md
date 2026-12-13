@@ -576,6 +576,23 @@ marketing site never hands off to mobile.
 
 Before 2026-11-19 a picked result was a save intent with `src=hero_search`; it now opens the public title page, and saving from there carries `src=title_page`. The app side of `src=hero_search` (open the title after signup, save nothing on its own) still applies to links that carry it.
 
+### Watch links on the public title pages
+
+Since 2026-12-13 each service under Where to watch on `/movie/<slug>-<id>` and
+`/tv/<slug>-<id>` is a link ("Watch on Netflix") to TMDB's where-to-watch page
+for that title and region. TMDB gives no link into the service itself.
+
+| Event | Fires from | When | Properties |
+|---|---|---|---|
+| `title_page_watch_link_clicked` | `apps/website/title-page.js` | A Watch on pill was clicked. It opens in a new tab, so there is no failure to report | `provider_name` (TMDB's full name, ad tier included), `with_ads`, `media_type`, `tmdb_id`, `region`, `source: 'title_page'` |
+
+It is deliberately not the app's `watch_link_clicked`. That event is a Tier 1
+action and these visitors are anonymous, so sharing the name would count
+crawlers and drive-by visits as engaged people. It is not yet in the Bots
+cohort's list of "a real person did this" events (see "Bots" above); a visitor
+whose only action is this click can still be filed as a bot until it is added
+in PostHog.
+
 The query text is never sent from either side, only whether one was typed and
 its length. The title waits in the browser for 24 hours, so a signup confirmed
 on another device or a day later does not resume it.

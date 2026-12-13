@@ -78,7 +78,7 @@ ${head}
 <link rel="preload" href="${SITE}/fonts/Gabarito-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${SITE}/_partials/footer.css">
 <link rel="stylesheet" href="${SITE}/title-page.css?v=8f16ac3d2512">
-<script defer src="${SITE}/title-page.js?v=2d490a01fc6d"></script>
+<script defer src="${SITE}/title-page.js?v=4c16ecc073d2"></script>
 </head>
 <body>
 ${GTM_NOSCRIPT}
@@ -146,14 +146,15 @@ const watchPageUrl = (link: unknown): string | null => {
 // A viewing option. With a link it is a real link that names its action
 // ("Watch on Prime Video"); without one it stays a plain label, as before.
 // `withAds` marks TMDB's ad-supported bucket; an ad tier's own name sets it too.
-const provChip = (p: Prov, href: string | null, withAds = false) => {
+// data-provider and data-region are read by the click event in apps/website/title-page.js.
+const provChip = (p: Prov, href: string | null, region: string, withAds = false) => {
   const fullName = String(p.provider_name || '');
   const name = fullName.replace(AD_TIER, '').trim() || fullName;
   const ads = withAds || name !== fullName;
   const logo = img(p.logo_path, 'w45') ? `<img src="${esc(img(p.logo_path, 'w45'))}" alt="" loading="lazy">` : '';
   const tier = ads ? ' <span class="prov-tier">with ads</span>' : '';
   if (!href) return `<span class="prov">${logo}<span>${esc(name)}${tier}</span></span>`;
-  return `<a class="prov prov-link" href="${esc(href)}" target="_blank" rel="noopener" data-provider="${esc(fullName)}">${logo}<span>Watch on ${esc(name)}${tier}</span><svg class="prov-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg><span class="sr-only"> (opens in a new tab)</span></a>`;
+  return `<a class="prov prov-link" href="${esc(href)}" target="_blank" rel="noopener" data-provider="${esc(fullName)}" data-region="${esc(region)}">${logo}<span>Watch on ${esc(name)}${tier}</span><svg class="prov-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg><span class="sr-only"> (opens in a new tab)</span></a>`;
 };
 
 type SitemapTitle = {
@@ -437,10 +438,10 @@ Deno.serve(async (req) => {
   if (streaming.length || rentBuy.length) {
     const rows = [
       streaming.length
-        ? `<div class="watch-row"><span class="watch-label">Stream</span><div class="provs">${streaming.map((p) => provChip(p, watchHref, adIds.has(p.provider_id))).join('')}</div><span class="avail">Included</span></div>`
+        ? `<div class="watch-row"><span class="watch-label">Stream</span><div class="provs">${streaming.map((p) => provChip(p, watchHref, region, adIds.has(p.provider_id))).join('')}</div><span class="avail">Included</span></div>`
         : '',
       rentBuy.length
-        ? `<div class="watch-row"><span class="watch-label">Rent or buy</span><div class="provs">${rentBuy.map((p) => provChip(p, watchHref)).join('')}</div></div>`
+        ? `<div class="watch-row"><span class="watch-label">Rent or buy</span><div class="provs">${rentBuy.map((p) => provChip(p, watchHref, region)).join('')}</div></div>`
         : '',
     ].filter(Boolean).join('');
     watchBody = `<div class="watch">${rows}</div>
