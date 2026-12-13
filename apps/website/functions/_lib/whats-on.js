@@ -34,7 +34,7 @@ export function feedCacheKey(url, slug) {
   const type = url.searchParams.get('type') || '';
   const path = slug ? `/whats-on/${encodeURIComponent(slug)}` : '/whats-on';
   // v bumps when a deploy must not be answered from pages cached before it.
-  return new Request(`${url.origin}${path}?page=${page}&type=${type}&v=2`, { method: 'GET' });
+  return new Request(`${url.origin}${path}?page=${page}&type=${type}&v=3`, { method: 'GET' });
 }
 
 /**
