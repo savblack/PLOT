@@ -334,7 +334,11 @@ function startPostHog() {
 
 // The question itself, for the visitors who have to be asked. Its own chunk,
 // so nobody else downloads it. Outside the router: it shows on every page.
-const AnalyticsConsent = analyticsChoice.needsPrompt
+// Not in the small window Plot opens to connect an account
+// (hooks/useImportStart.js names it plot-trakt): it shows one message and
+// closes. The question waits in the page that opened it.
+const inConnectPopup = Boolean(window.opener) && window.name.startsWith('plot-');
+const AnalyticsConsent = analyticsChoice.needsPrompt && !inConnectPopup
   ? lazy(() => import('./components/AnalyticsConsent.jsx'))
   : null;
 

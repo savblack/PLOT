@@ -43,7 +43,9 @@ export default function AnalyticsConsent() {
     // From the top of the card to the bottom of the screen: the strip of the
     // page nothing else should need.
     const measure = () => {
-      const space = window.innerHeight - node.getBoundingClientRect().top;
+      const box = node.getBoundingClientRect();
+      // No height: the card has stepped aside for a sheet (see the CSS).
+      const space = box.height ? window.innerHeight - box.top : 0;
       root.style.setProperty(SPACE, `${Math.max(0, Math.ceil(space))}px`);
     };
     measure();

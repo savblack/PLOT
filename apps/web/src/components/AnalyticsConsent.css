@@ -98,6 +98,12 @@
   }
   .analytics-consent-text { gap: 6px; }
 
+  /* A sheet or panel is open (an import step, a title, a confirm). On a phone
+     those fill the bottom of the screen, where their own buttons are, so the
+     card steps aside and comes back when it closes. Analytics stays off
+     meanwhile: nothing has been answered. */
+  html:has([role="dialog"], [role="alertdialog"]) .analytics-consent { display: none; }
+
   /* Sign in, create account, reset password. These screens have no tab bar,
      so the card sits at the foot of the screen, and the page, normally one
      fixed screen with the form scrolling inside it, becomes an ordinary
