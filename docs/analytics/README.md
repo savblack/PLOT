@@ -367,6 +367,14 @@ Don't collapse them into one boolean. The `?dnt=1` cookie is scoped to
 `domain=.theplot.tv`, which the browser rejects on localhost and `*.pages.dev`,
 so it can never express the host case anyway.
 
+Visitors reach the opt-out from the privacy page: section 7 has a "Turn off
+analytics in this browser" link to `/privacy?dnt=1#analytics`, and the footer's
+"Analytics preferences" link goes to the same anchor. Once the cookie is set,
+`apps/website/js/analytics-choice.js` shows that analytics is off and offers
+"Turn analytics back on", which deletes the cookie. Neither action sends an
+event: someone who has just said no to analytics is not counted for saying so.
+The iPhone app has no opt-out yet, and the privacy page says so.
+
 When adding a script tag for any analytics vendor, inject it from JavaScript
 inside the guard. A bare `<script src>` loads regardless of an enclosing `if` —
 that was the actual bug in the two server-rendered surfaces.
