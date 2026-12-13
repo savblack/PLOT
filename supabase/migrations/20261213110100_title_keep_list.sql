@@ -5,16 +5,16 @@
 -- weeks) and DB-derivable rules (recent/upcoming US release, trending, Plot user
 -- activity >= 3 distinct users). Every add and remove is logged.
 --
--- DO NOT apply to production until the Google December 2026 core update is
--- complete AND Savannah gives a final OK.
+-- Savannah approved this for production on 2026-12-13. It applies on merge.
 --
--- After apply:
---   1. Seed the keep-list from the CSV via import_title_keep_signals().
---   2. Run refresh_title_keep_list('initial') to compute DB-derivable rules.
---   3. Deploy code, refresh title_sitemap_cache, purge Cloudflare.
+-- The next migration (20261213110300_title_keep_list_seed.sql) loads the seed
+-- rows in the same deploy, so the list is never empty while the code that
+-- reads it is live. Nothing schedules refresh_title_keep_list() yet: run it
+-- by hand only after checking what it would remove.
 
 -- ═══════════════════════════════════════════════════════════════════════════════
--- 1. Drop #1836's AU-streaming objects (migration 20261213110000, which runs just before this one).
+-- 1. Drop #1836's AU-streaming objects, where a database still has them.
+--    #1836's own migration never reached main, so on production these are no-ops.
 -- ═══════════════════════════════════════════════════════════════════════════════
 
 -- Drop the function that read the old view first, then the view, then the table.
@@ -167,7 +167,7 @@ begin
 
   -- (a) Recent/upcoming US release from marketing_tracked_titles.
   insert into _keep_candidates (media_type, tmdb_id, reasons)
-  select
+  select distinct
     lower(media_type),
     tmdb_id,
     array['us_release_recent_or_upcoming']
@@ -183,16 +183,20 @@ begin
 
   -- (b) Trending now (latest marketing_trending_snapshots).
   insert into _keep_candidates (media_type, tmdb_id, reasons)
-  select
-    lower(item->>'media_type'),
-    (item->>'tmdb_id')::integer,
-    array['trending_now']
-  from public.marketing_trending_snapshots,
-    lateral jsonb_array_elements(items) as item
-  where snapshot_date = (select max(snapshot_date) from public.marketing_trending_snapshots)
-    and (item->>'tmdb_id') ~ '^[0-9]+$'
-    and (item->>'tmdb_id')::integer > 0
-    and lower(item->>'media_type') in ('movie', 'tv')
+  -- `distinct`: one title listed twice in a snapshot would make the upsert
+  -- touch the same row twice and fail the whole refresh. The cast sits inside
+  -- a CASE so it can never run on a value the pattern has not cleared.
+  select distinct t.media_type, t.tmdb_id, array['trending_now']
+  from (
+    select
+      lower(item->>'media_type') as media_type,
+      case when (item->>'tmdb_id') ~ '^[0-9]{1,9}$' then (item->>'tmdb_id')::integer end as tmdb_id
+    from public.marketing_trending_snapshots,
+      lateral jsonb_array_elements(items) as item
+    where snapshot_date = (select max(snapshot_date) from public.marketing_trending_snapshots)
+  ) t
+  where t.tmdb_id > 0
+    and t.media_type in ('movie', 'tv')
   on conflict (media_type, tmdb_id) do update
     set reasons = _keep_candidates.reasons || excluded.reasons;
 
@@ -304,44 +308,26 @@ comment on function public.refresh_title_keep_list(text) is
   'Recompute DB-derivable keep-list rules (recent US release, trending, >= 3 Plot users) and merge into title_keep_list. Imported-signal rows are never auto-removed. Logs every add/remove.';
 
 -- ═══════════════════════════════════════════════════════════════════════════════
--- 6. Recreate the view and function with the same names and column shapes.
+-- 6. The view every reader uses. (#1836's list_title_index_allowlist() is not
+--    recreated: PostgREST caps a set-returning call at 1,000 rows, so the edge
+--    function pages this view instead.)
 -- ═══════════════════════════════════════════════════════════════════════════════
 
--- title_indexable_titles: now reads from title_keep_list only.
+-- title_indexable_titles: active, non-adult keep-list rows. The title comes
+-- from title_page_index (written when a title page renders) and is null until
+-- that page has been seen; the sitemap builder fills the gaps from TMDB.
 create or replace view public.title_indexable_titles as
 select
-  media_type,
-  tmdb_id,
-  media_type || '/' || tmdb_id as title,  -- placeholder; seed CSV has no title
-  false as has_au_streaming,               -- kept for column shape compatibility
-  true as has_user_activity,
-  true as is_tracked,
-  true as is_trending,
-  true as is_indexable
-from public.title_keep_list
-where removed_at is null
-  and not is_adult;
+  k.media_type,
+  k.tmdb_id,
+  nullif(btrim(p.title), '') as title
+from public.title_keep_list k
+left join public.title_page_index p
+  on p.media_type = k.media_type and p.tmdb_id = k.tmdb_id
+where k.removed_at is null
+  and not k.is_adult;
 
 comment on view public.title_indexable_titles is
-  'Active, non-adult keep-list rows. Replaces the AU-streaming view. Column shape preserved for downstream consumers.';
+  'Active, non-adult keep-list rows with the stored page title (null until the page has rendered once). The only source for title-page indexability and the titles sitemap.';
 
 revoke all on public.title_indexable_titles from anon, authenticated, public;
-
--- list_title_index_allowlist: compact list for the Cloudflare renderer.
-create or replace function public.list_title_index_allowlist()
-returns table (media_type text, tmdb_id integer)
-language sql
-stable
-security definer
-set search_path = public
-as $$
-  select media_type, tmdb_id
-  from public.title_keep_list
-  where removed_at is null
-    and not is_adult;
-$$;
-
-revoke all on function public.list_title_index_allowlist() from public, anon, authenticated;
-
-comment on function public.list_title_index_allowlist() is
-  'Service-role list of active, non-adult keep-list title keys for the Cloudflare title renderer indexability check.';

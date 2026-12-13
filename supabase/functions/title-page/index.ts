@@ -145,41 +145,90 @@ const INDEX_PAGE = 1000; // PostgREST's default max rows per request
 
 const SITEMAP_CACHE = 'public, s-maxage=86400, stale-while-revalidate=604800';
 
-async function buildTitlesSitemap(): Promise<{ xml: string; count: number }> {
-  const supabase = admin();
-  const titles: { media_type: 'movie' | 'tv'; tmdb_id: number; title: string }[] = [];
-  const add = (mt: unknown, rawId: unknown, t: unknown) => {
-    const id = Number(rawId);
-    if (!Number.isInteger(id) || id <= 0) return;
-    const type = mt === 'tv' ? 'tv' : 'movie';
-    titles.push({ media_type: type, tmdb_id: id, title: String(t || '') });
-  };
+type KeepRow = { media_type: 'movie' | 'tv'; tmdb_id: number; title: string };
 
-  // The view reads from title_keep_list: only active, non-adult rows.
-  // No live TMDB trending add-ons: the sitemap lists only keep-list pages.
-  let viewError: string | null = null;
-  for (let from = 0; from < INDEX_LIMIT; from += INDEX_PAGE) {
-    const { data: indexable, error } = await supabase
+// Every active, non-adult keep-list row. Pages until a page comes back empty
+// rather than trusting a page size: PostgREST silently caps a request at its
+// max-rows setting, and reading only the first page once hid 2,703 of 3,703
+// kept titles. Throws on a query error so no caller mistakes it for "empty".
+async function readKeepList(): Promise<KeepRow[]> {
+  const supabase = admin();
+  const rows: KeepRow[] = [];
+  for (let from = 0; from < INDEX_LIMIT;) {
+    const { data, error } = await supabase
       .from('title_indexable_titles')
       .select('media_type, tmdb_id, title')
+      .order('media_type', { ascending: true })
       .order('tmdb_id', { ascending: true })
       .range(from, from + INDEX_PAGE - 1);
-    if (error) {
-      viewError = error.message;
-      break;
+    if (error) throw new Error(`title_indexable_titles: ${error.message}`);
+    if (!data?.length) break;
+    for (const row of data) {
+      const id = Number(row.tmdb_id);
+      if ((row.media_type !== 'movie' && row.media_type !== 'tv') || !Number.isInteger(id) || id <= 0) continue;
+      rows.push({ media_type: row.media_type, tmdb_id: id, title: String(row.title || '').trim() });
     }
-    if (!indexable?.length) break;
-    for (const t of indexable) add(t.media_type, t.tmdb_id, t.title);
-    if (indexable.length < INDEX_PAGE) break;
+    from += data.length;
   }
-  if (viewError) {
+  return rows;
+}
+
+// A kept title whose page has not rendered since title_page_index began has no
+// stored title, and a sitemap URL built without one only redirects. Look those
+// up in TMDB, a few at a time, and remember them so the next build skips this.
+const TITLE_FILL_LIMIT = 4000;
+const TITLE_FILL_CONCURRENCY = 6;
+const TITLE_FILL_CHUNK = 300;
+
+async function fillMissingTitles(rows: KeepRow[]): Promise<void> {
+  const key = Deno.env.get('TMDB_API_KEY');
+  const missing = rows.filter((row) => !row.title).slice(0, TITLE_FILL_LIMIT);
+  if (!key || missing.length === 0) return;
+  // In chunks, each saved before the next starts, so a build that runs out of
+  // time still leaves the titles it found for the next one.
+  for (let start = 0; start < missing.length; start += TITLE_FILL_CHUNK) {
+    const chunk = missing.slice(start, start + TITLE_FILL_CHUNK);
+    const filled: IndexedTitle[] = [];
+    let next = 0;
+    await Promise.all(Array.from({ length: TITLE_FILL_CONCURRENCY }, async () => {
+      while (next < chunk.length) {
+        const row = chunk[next++];
+        try {
+          const r = await fetch(`${TMDB}/${row.media_type}/${row.tmdb_id}?api_key=${key}&language=en-US`);
+          if (!r.ok) continue;
+          const data = await r.json();
+          // The id list and TMDB's own flag; keywords are checked when the page renders.
+          if (adultTitleReason({ type: row.media_type, id: row.tmdb_id, adult: data.adult }) !== null) continue;
+          const title = String(data.title || data.name || '').trim();
+          if (!title) continue;
+          row.title = title;
+          filled.push({ media_type: row.media_type, tmdb_id: row.tmdb_id, title });
+        } catch { /* Left untitled, so it is left out of this build. */ }
+      }
+    }));
+    if (filled.length === 0) continue;
+    const { error } = await admin().rpc('record_title_page_index', { p_rows: filled });
+    if (error) reportError('title-page', 'title_page_index write failed:', error.message);
+  }
+}
+
+// The sitemap lists keep-list pages only. No live TMDB trending add-ons.
+async function buildTitlesSitemap(): Promise<{ xml: string; count: number }> {
+  let rows: KeepRow[];
+  try {
+    rows = await readKeepList();
+  } catch (err) {
     // Fail closed: never republish the unfiltered 25k catalogue if the
     // keep-list view is missing (migration not applied yet).
-    reportError('title-page', 'title_indexable_titles read failed:', viewError);
-    throw new Error(`title_indexable_titles: ${viewError}`);
+    reportError('title-page', 'title_indexable_titles read failed:', String(err));
+    throw err;
   }
-
-  return renderTitlesSitemap(titles, SITE);
+  await fillMissingTitles(rows);
+  const built = renderTitlesSitemap(rows.filter((row) => row.title), SITE);
+  // An empty keep-list means it has not loaded, not that Plot has no pages.
+  // Throwing keeps the stored sitemap; storing this would blank it for a day.
+  if (built.count === 0) throw new Error('titles sitemap would be empty; keeping the stored copy');
+  return built;
 }
 
 async function storeTitlesSitemap(): Promise<{ xml: string; count: number }> {
@@ -207,10 +256,19 @@ async function titlesSitemap(req: Request, mode: string): Promise<Response> {
         headers: { 'Content-Type': 'application/json' },
       });
     }
-    const { count } = await storeTitlesSitemap();
-    return new Response(JSON.stringify({ ok: true, url_count: count }), {
-      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
-    });
+    try {
+      const { count } = await storeTitlesSitemap();
+      return new Response(JSON.stringify({ ok: true, url_count: count }), {
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+      });
+    } catch (err) {
+      // The stored sitemap is untouched; say so instead of a bare 500.
+      reportError('title-page', 'sitemap refresh failed, stored copy kept:', String(err));
+      return new Response(JSON.stringify({ ok: false, error: 'sitemap not rebuilt; stored copy kept' }), {
+        status: 503,
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+      });
+    }
   }
 
   const { data } = await admin().from('title_sitemap_cache').select('xml, generated_at').eq('id', 1).maybeSingle();
@@ -230,10 +288,20 @@ async function titlesSitemap(req: Request, mode: string): Promise<Response> {
   return sitemapResponse((await storeTitlesSitemap()).xml);
 }
 
+// Set the first time the keep-list is seen holding a row. Until then a miss
+// may mean "the list has not loaded", which is not the same as "not kept".
+let keepListSeen = false;
+
+async function keepListIsEmpty(): Promise<boolean | null> {
+  const { data, error } = await admin().from('title_indexable_titles').select('tmdb_id').limit(1);
+  if (error) return null;
+  return (data?.length ?? 0) === 0;
+}
+
 // Check whether this title is on the keep-list (active, non-adult).
-// The view reads from title_keep_list directly.
-// Returns 'member', 'not-member', or 'unknown' (RPC error — the caller
-// must not cache a noindex page rendered under 'unknown').
+// Returns 'member', 'not-member', or 'unknown'. 'unknown' covers a failed
+// lookup and an empty keep-list: the caller must not cache a noindex page
+// rendered under it, or an unloaded list would hide every page for a day.
 async function titleIsKeepIndexed(type: 'movie' | 'tv', id: number): Promise<'member' | 'not-member' | 'unknown'> {
   const { data, error } = await admin()
     .from('title_indexable_titles')
@@ -245,24 +313,40 @@ async function titleIsKeepIndexed(type: 'movie' | 'tv', id: number): Promise<'me
     reportError('title-page', 'title_indexable_titles lookup failed:', error.message);
     return 'unknown';
   }
-  return data !== null ? 'member' : 'not-member';
+  if (data !== null) {
+    keepListSeen = true;
+    return 'member';
+  }
+  if (!keepListSeen) {
+    const empty = await keepListIsEmpty();
+    if (empty !== false) {
+      reportError('title-page', 'keep-list is empty or unreadable; treating the lookup as unknown');
+      return 'unknown';
+    }
+    keepListSeen = true;
+  }
+  return 'not-member';
 }
 
-
 async function titleIndexAllowlist(): Promise<Response> {
-  const { data, error } = await admin().rpc('list_title_index_allowlist');
-  if (error) {
-    reportError('title-page', 'list_title_index_allowlist failed:', error.message);
-    // 503 so the Cloudflare layer can distinguish a real empty list from an
-    // error and fall back to its stale in-memory copy or return 'unknown'.
+  let keys: string[] = [];
+  let failed = false;
+  try {
+    keys = (await readKeepList()).map((row) => `${row.media_type}:${row.tmdb_id}`);
+  } catch (err) {
+    reportError('title-page', 'keep-list allowlist read failed:', String(err));
+    failed = true;
+  }
+  if (failed || keys.length === 0) {
+    // 503 for an error and for an empty list alike. The Cloudflare layer then
+    // keeps its last good copy or answers 'unknown'; a 200 with no keys would
+    // have it noindex every title page for an hour.
+    if (!failed) reportError('title-page', 'keep-list allowlist is empty; answering 503');
     return new Response(JSON.stringify({ keys: [], error: true }), {
       status: 503,
       headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
     });
   }
-  const keys = ((data || []) as { media_type: string; tmdb_id: number }[])
-    .filter((row) => row && (row.media_type === 'movie' || row.media_type === 'tv') && Number.isInteger(row.tmdb_id) && row.tmdb_id > 0)
-    .map((row) => `${row.media_type}:${row.tmdb_id}`);
   return new Response(JSON.stringify({ keys }), {
     headers: {
       'Content-Type': 'application/json',

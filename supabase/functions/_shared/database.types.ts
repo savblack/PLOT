@@ -3497,11 +3497,6 @@ export type Database = {
       }
       title_indexable_titles: {
         Row: {
-          has_au_streaming: boolean | null
-          has_user_activity: boolean | null
-          is_indexable: boolean | null
-          is_tracked: boolean | null
-          is_trending: boolean | null
           media_type: string | null
           title: string | null
           tmdb_id: number | null
@@ -3857,13 +3852,6 @@ export type Database = {
       prune_watchlist_viewer: {
         Args: { p_owner: string; p_viewer: string }
         Returns: undefined
-      }
-      list_title_index_allowlist: {
-        Args: never
-        Returns: {
-          media_type: string
-          tmdb_id: number
-        }[]
       }
       import_title_keep_signals: { Args: { p_rows: Json }; Returns: number }
       record_kofi_tip: { Args: { p_payload: Json }; Returns: Json }
