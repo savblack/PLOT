@@ -8,7 +8,7 @@
  * Movies and TV are not library rows; their shelves (Watching, the calendar)
  * are built from their own tables as today.
  */
-import { MEDIA_STATUSES, statusLabel } from './mediaCatalog.js';
+import { MEDIA_STATUSES, statusLabel, coverThumbUrl } from './mediaCatalog.js';
 import { CATALOG_SEARCH } from './copy/searchPalette.js';
 
 const KINDS = ['book', 'audiobook', 'game'];
@@ -113,8 +113,9 @@ export function libraryCard(row) {
 
 /**
  * What a search row needs for a book, audiobook or game, the same on web and
- * iPhone: the line under the title ("1965 · Frank Herbert") and the label at
- * the end of the row ("Book"), where a movie's says "Movie".
+ * iPhone: the line under the title ("1965 · Frank Herbert"), the label at the
+ * end of the row ("Book"), where a movie's says "Movie", and a cover sized for
+ * the row.
  * @param {import('./mediaLibrary.js').CatalogResult} item
  * @returns {{ id: string|null, kind: string, title: string, coverUrl: string|null, meta: string, kindLabel: string }}
  */
@@ -123,7 +124,8 @@ export function catalogResultCard(item) {
     id: item?.id ?? null,
     kind: item?.kind,
     title: typeof item?.title === 'string' ? item.title : '',
-    coverUrl: typeof item?.coverUrl === 'string' && item.coverUrl ? item.coverUrl : null,
+    // A small file for a small row (coverThumbUrl).
+    coverUrl: coverThumbUrl(item?.coverUrl),
     meta: [item?.year, item?.creators?.[0]?.name].filter(Boolean).join(' · '),
     kindLabel: CATALOG_SEARCH.kind[item?.kind] ?? '',
   };

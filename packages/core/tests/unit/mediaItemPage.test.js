@@ -18,7 +18,7 @@ test('itemFacts for a book: author and pages', () => {
     kind: 'book', year: 2021, creators: [{ name: 'Author One', role: 'author' }, { name: 'Author Two', role: 'author' }],
     media_book: { page_count: 476 },
   });
-  assert.deepEqual(facts, { kindLabel: 'Book', year: 2021, credits: ['By Author One, Author Two'], facts: ['476 pages'] });
+  assert.deepEqual(facts, { kindLabel: 'Book', year: 2021, credits: ['By Author One, Author Two'], facts: ['476 pages'], genres: [] });
 });
 
 test('itemFacts for an audiobook: author, narrator and length', () => {
@@ -41,9 +41,9 @@ test('itemFacts for a game: makers, platforms and time to finish', () => {
 });
 
 test('itemFacts leaves out what the catalog does not have, and never throws', () => {
-  assert.deepEqual(itemFacts({ kind: 'book', creators: [] }), { kindLabel: 'Book', year: null, credits: [], facts: [] });
-  assert.deepEqual(itemFacts(null), { kindLabel: '', year: null, credits: [], facts: [] });
-  assert.deepEqual(itemFacts({ kind: 'podcast', year: 0 }), { kindLabel: '', year: null, credits: [], facts: [] });
+  assert.deepEqual(itemFacts({ kind: 'book', creators: [] }), { kindLabel: 'Book', year: null, credits: [], facts: [], genres: [] });
+  assert.deepEqual(itemFacts(null), { kindLabel: '', year: null, credits: [], facts: [], genres: [] });
+  assert.deepEqual(itemFacts({ kind: 'podcast', year: 0 }), { kindLabel: '', year: null, credits: [], facts: [], genres: [] });
 });
 
 test('parseProgress: empty clears, a bad entry is refused, the unit sets the limits', () => {
@@ -74,4 +74,11 @@ test('a library rating maps onto the ten half-star steps and back', () => {
 test('an item page is addressed by its catalog id', () => {
   assert.equal(mediaItemPath('0b6c1f6e-1111-4222-8333-444455556666'), '/media/0b6c1f6e-1111-4222-8333-444455556666');
   assert.equal(mediaItemPath('a/b'), '/media/a%2Fb');
+});
+
+test('itemFacts tidies a book\'s stored subjects and leaves a game\'s genres alone', () => {
+  assert.deepEqual(itemFacts({ kind: 'book', genres: ['form:novel', 'genre:tragedy', 'Brothers and sisters'] }).genres, ['Tragedy']);
+  assert.deepEqual(itemFacts({ kind: 'audiobook', genres: ['Fiction'] }).genres, ['Fiction']);
+  assert.deepEqual(itemFacts({ kind: 'game', genres: ['Role-playing (RPG)', 'Indie'] }).genres, ['Role-playing (RPG)', 'Indie']);
+  assert.deepEqual(itemFacts({ kind: 'book' }).genres, []);
 });
