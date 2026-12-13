@@ -94,7 +94,7 @@ export default function FinishingTouches({ state, onState }: {
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const { userId, profile, watchlist, watching, history } = useAppData();
+  const { userId, profile, watchlist, watching, history, screenReadOnly } = useAppData();
   const follows = useFollows(userId, userId);
   const followPerson = useFollowPerson();
   const [expanded, setExpanded] = useState(false);
@@ -130,7 +130,9 @@ export default function FinishingTouches({ state, onState }: {
     });
   }, [visible, watchlist?.loading, doneCount, total]);
 
-  if (!visible) return null;
+  // Most of these steps save or import movies and TV, which is refused when
+  // their free plan keeps Books or Games. The checklist is not for them.
+  if (!visible || screenReadOnly) return null;
 
   const first = followPerson.follows[0]?.name;
   const tiles = steps.map(step => {

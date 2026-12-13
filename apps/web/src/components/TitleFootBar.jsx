@@ -53,7 +53,7 @@ function Stars({ value, disabled, ghost = false, label, onPick }) {
 }
 
 /** One of the two boxes under the stars. Empty it has a plus, written it has a pencil. */
-function TakeBox({ kind, label, icon, text, draft = false, empty, labelEmpty, labelFilled, onOpen }) {
+function TakeBox({ kind, label, icon, text, draft = false, empty, labelEmpty, labelFilled, onOpen, disabled = false }) {
   const filled = !!text;
   return (
     <button
@@ -61,6 +61,7 @@ function TakeBox({ kind, label, icon, text, draft = false, empty, labelEmpty, la
       className={`foot-bar-box foot-bar-box--${kind}${filled ? '' : ' foot-bar-box--empty'}`}
       aria-label={filled ? labelFilled : labelEmpty}
       onClick={onOpen}
+      disabled={disabled}
     >
       <span className="foot-bar-box-edit" aria-hidden="true">{filled ? <PencilIcon /> : <PlusIcon />}</span>
       <span className="foot-bar-box-label">{icon}{label}{draft && <Tag className="foot-bar-box-draft" tone={kind === 'private' ? 'neutral' : 'accent'} label={FOOT.draft} />}</span>
@@ -120,6 +121,8 @@ function usePanelScrolled(ref) {
  * @param {boolean} props.busy a status change is in flight elsewhere in the panel
  * @param {boolean} props.isPublicProfile picks the review audience line
  * @param {boolean} props.hasUser private notes need an account
+ * @param {boolean} [props.readOnly] movies and TV are read-only on their free plan:
+ *   the review and note stay on show and cannot be opened for editing
  * @param {(opts?: { rating?: number }) => Promise<{ ok: boolean }>} props.onMarkWatched
  * @param {() => Promise<unknown>} props.onStartWatching
  * @param {() => Promise<boolean>} props.onUndoWatched
@@ -145,6 +148,7 @@ export default function TitleFootBar({
   onUndoWatched,
   onRate,
   onSaveReview,
+  readOnly = false,
 }) {
   const { privateNotes } = useApp();
   const root = useRef(null);
@@ -303,6 +307,7 @@ export default function TitleFootBar({
                   labelEmpty={FOOT.addReview}
                   labelFilled={FOOT.editReview}
                   onOpen={() => openEditor('review')}
+                  disabled={readOnly}
                 />
                 {showNote && (
                   <TakeBox
@@ -315,6 +320,7 @@ export default function TitleFootBar({
                     labelEmpty={FOOT.addNote}
                     labelFilled={FOOT.editNote}
                     onOpen={() => openEditor('note')}
+                    disabled={readOnly}
                   />
                 )}
               </div>

@@ -4,7 +4,7 @@ import test from 'node:test';
 import { configure } from '../../config.js';
 import {
   TYPE_GROUPS, typeGroupFor, typeAccess, canTrack, loadFreeType, chooseFreeType, isReadOnlyRefusal,
-  freePlanAccess, loadFreePlan, forgetFreePlan, planDate,
+  freePlanAccess, loadFreePlan, forgetFreePlan, planDate, screenReadOnly,
 } from '../../freeType.js';
 import { on, FREE_PLAN_CHANGED_EVENT, NOTICE_EVENT } from '../../events.js';
 import { reportActionFailure, readOnlyRefusalMessage, FAILED_ACTIONS } from '../../actionFailures.js';
@@ -346,4 +346,16 @@ test('a plan date reads as a US date, and nothing for something that is not a da
   assert.equal(planDate('2027-01-12T12:00:00+00:00'), 'January 12');
   assert.equal(planDate(null), '');
   assert.equal(planDate('soon'), '');
+});
+
+test('movie and TV controls hide only for someone who picked something else', () => {
+  assert.equal(screenReadOnly(typeAccess({ trialEnded: true, freeType: 'books' })), true);
+  assert.equal(screenReadOnly(typeAccess({ trialEnded: true, freeType: 'games' })), true);
+  assert.equal(screenReadOnly(typeAccess({ trialEnded: true, freeType: 'screen' })), false);
+  // Premium, whatever they picked before.
+  assert.equal(screenReadOnly(typeAccess({ isPremium: true, freeType: 'books' })), false);
+  // Not answered yet: the database does not limit them, so nothing hides.
+  assert.equal(screenReadOnly(typeAccess({ trialEnded: true })), false);
+  assert.equal(screenReadOnly(typeAccess({})), false);
+  assert.equal(screenReadOnly(null), false);
 });

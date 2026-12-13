@@ -20,6 +20,14 @@ export const FREE_PLAN = {
     any: 'This is read-only on your free plan. Go Premium to track everything.',
   },
 
+  // Asked before a movie or show is removed by an account that cannot add it
+  // back (undo.js setRemovalAsker). The buttons are COMMON.remove and
+  // COMMON.cancel.
+  removeAsk: {
+    title: 'Are you sure?',
+    message: "You can't add movies or TV back on your free plan. Go Premium to track them again.",
+  },
+
   choice: {
     title: 'Your 14 days of everything are up',
     body: 'Go Premium to keep tracking everything. Or pick one to keep tracking for free.',

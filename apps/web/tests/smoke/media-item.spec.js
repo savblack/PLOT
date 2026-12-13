@@ -186,3 +186,14 @@ test('a change the database refuses as too soon says so and keeps the dialog', a
   await dialog.getByRole('button', { name: 'Keep Games' }).click();
   await expect(dialog.getByRole('alert')).toHaveText("You can't change this yet. Try again later.");
 });
+
+test('movies and TV read-only on a free plan: Save is only drawn where it removes', async ({ page }) => {
+  await page.goto(`${url}?screen=1`);
+  const area = page.getByTestId('screen');
+  // The movie that is not saved has no button: saving it would be refused.
+  await expect(area.getByRole('button')).toHaveCount(1);
+  await area.getByRole('button', { name: 'Remove Saved movie from watchlist' }).click();
+  await expect(page.getByTestId('log').getByRole('listitem')).toHaveText(['toggle 2']);
+  // A list card: nothing for the new movie, only the bookmark (remove) for the saved one.
+  await expect(page.getByTestId('card-actions')).toHaveText('|onToggleBookmark');
+});
