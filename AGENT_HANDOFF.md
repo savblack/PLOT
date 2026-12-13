@@ -16,7 +16,7 @@ Approved by Savannah on 2026-12-13 ("build it wherever makes most sense"): no Po
 
 - `packages/core/analyticsConsent.js`: the time zone rule and the decision. `packages/core/copy/analyticsConsent.js`: the wording.
 - `apps/website/js/analytics-gate.js` (new): the one gate for every non-app surface. Cookie `plot_dnt` is now `1` = off, `0` = explicit yes. Replaces the inline bootstrap in the eight static pages.
-- `apps/website/js/analytics-consent.js` and `.css` (new): the card, the toast, and a `data-layout="bar"` alternative. `?consent=card` or `?consent=bar` shows it anywhere.
+- `apps/website/js/analytics-consent.js` and `.css` (new): the card, the toast, and a phone-only spacer so the card never covers the foot of a page. `?consent=card` shows it anywhere. The slim bar was removed on 2026-12-13 (Savannah: the card is final).
 - `apps/website/js/analytics-choice.js` and `privacy.html`: the "Analytics preferences" box with both states. One sentence added to section 7 about the time zone rule.
 - `config.js`, `whats-on-head.js`, `title-page.js`, `apps/web/public/boot/public-page.js`: start analytics through the gate. This also closes the gap where What's On, title pages and the list page ignored the opt-out.
 - `apps/web/public/boot/analytics-*`: byte-identical copies for the list page on app.theplot.tv.
@@ -41,7 +41,7 @@ Approved by Savannah on 2026-12-13 ("build it wherever makes most sense"): no Po
 
 ## Needs Savannah
 
-- Card or bar. Look at both on the preview with `?consent=card` and `?consent=bar`.
+- Card or bar: decided 2026-12-13, the card is final and the bar is removed. Wording approved, including "Privacy Policy".
 - The one new sentence on the privacy page (website and in-app).
 - Merge order: #1922 first, then this.
 

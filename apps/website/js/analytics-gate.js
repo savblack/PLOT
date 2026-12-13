@@ -88,11 +88,9 @@
 
   var params = new URLSearchParams(location.search);
   if (params.get('dnt') === '1') save('1');
-  // ?consent=card or ?consent=bar shows the prompt wherever you are, in that
-  // layout, so it can be looked at from outside Europe. It changes nothing
-  // about whether analytics runs.
-  var preview = params.get('consent');
-  if (preview !== 'card' && preview !== 'bar') preview = null;
+  // ?consent=card shows the card wherever you are, so it can be looked at from
+  // outside Europe. It changes nothing about whether analytics runs.
+  var preview = params.get('consent') === 'card';
 
   var choice = saved();
   var pending = choice === null && consentZone(timeZone());
@@ -117,7 +115,6 @@
   };
 
   window.plotAnalyticsChoice = {
-    layout: preview || 'card',
     /* 'on' or 'off': what this browser has settled on, whatever the host. */
     state: function () { return choice === '1' || pending ? 'off' : 'on'; },
     pending: function () { return pending; },

@@ -5,7 +5,7 @@
    secondary #5f5a52, and their dark counterparts from theme.css.
 
    A small card in the bottom corner on desktop, pinned to the bottom on
-   phones. data-layout="bar" is the slim full-width alternative. */
+   phones. */
 .analytics-consent,
 .analytics-consent-toast {
   --ac-card: #fffaf3;
@@ -138,34 +138,16 @@
     right: 16px;
     width: auto;
     max-width: none;
+    gap: 12px;
+    padding: 14px 16px;
   }
+  .analytics-consent-text { gap: 6px; }
 }
 
-/* The slim bar: one line across the bottom, same words and buttons. */
-.analytics-consent[data-layout='bar'] {
-  left: 0;
-  right: 0;
-  bottom: 0;
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px 24px;
-  width: auto;
-  max-width: none;
-  padding: 14px 32px calc(14px + env(safe-area-inset-bottom, 0px));
-  border-width: 1px 0 0;
-  border-radius: 0;
-  box-shadow: none;
-}
-.analytics-consent[data-layout='bar'] .analytics-consent-text {
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 8px;
-}
-.analytics-consent[data-layout='bar'] .analytics-consent-title { font-size: 14px; }
-.analytics-consent[data-layout='bar'] .analytics-consent-choice { display: none; }
+/* Room for the card after the last thing on the page, phones only, so the
+   card never ends up sitting on a link. analytics-consent.js sets the height
+   and removes it with the card. */
+.analytics-consent-spacer { display: none; }
 @media (max-width: 600px) {
-  .analytics-consent[data-layout='bar'] { padding-left: 16px; padding-right: 16px; }
+  .analytics-consent-spacer { display: block; flex: none; }
 }

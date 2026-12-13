@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ANALYTICS_CONSENT } from '../copy/analyticsConsent.js';
 import { analyticsChoiceState, setAnalyticsChoice } from '../lib/analyticsChoice.js';
 import './AnalyticsConsent.css';
@@ -14,11 +14,13 @@ import './UndoToast.css';
    on both. The two buttons share one class on purpose: neither answer is the
    easier one to give. No analytics event is sent for either answer.
 
-   The layout is one attribute: data-layout="card" is the corner card,
-   data-layout="bar" the slim full-width bar. */
+   On a phone the card would sit on whatever is at the foot of the page (the
+   "Sign up" link under the sign-in form, for one). While it is open it
+   publishes how much of the screen it takes as --analytics-consent-space, and
+   AnalyticsConsent.css ends the pages that much sooner. */
 
 const TOAST_MS = 4000;
-const LAYOUT = 'card';
+const SPACE = '--analytics-consent-space';
 // The switch that changes the answer later lives on the marketing site's
 // privacy page, next to the full list of what is collected.
 const PRIVACY_URL = 'https://theplot.tv/privacy#analytics';
@@ -32,6 +34,28 @@ export default function AnalyticsConsent() {
     const id = setTimeout(() => setAnswer(null), TOAST_MS);
     return () => clearTimeout(id);
   }, [answer]);
+
+  const card = useRef(null);
+  useLayoutEffect(() => {
+    const node = card.current;
+    if (!open || answer || !node) return undefined;
+    const root = document.documentElement;
+    // From the top of the card to the bottom of the screen: the strip of the
+    // page nothing else should need.
+    const measure = () => {
+      const space = window.innerHeight - node.getBoundingClientRect().top;
+      root.style.setProperty(SPACE, `${Math.max(0, Math.ceil(space))}px`);
+    };
+    measure();
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+    observer?.observe(node);
+    window.addEventListener('resize', measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', measure);
+      root.style.removeProperty(SPACE);
+    };
+  }, [open, answer]);
 
   const choose = (choice) => {
     setAnalyticsChoice(choice);
@@ -51,12 +75,11 @@ export default function AnalyticsConsent() {
   if (!open) return null;
 
   return (
-    <section className="analytics-consent" data-layout={LAYOUT} aria-labelledby="analytics-consent-title">
+    <section className="analytics-consent" ref={card} aria-labelledby="analytics-consent-title">
       <div className="analytics-consent-text">
         <h2 className="analytics-consent-title" id="analytics-consent-title">{ANALYTICS_CONSENT.title}</h2>
         <p className="analytics-consent-body">
-          <span>{ANALYTICS_CONSENT.bodyWhy} </span>
-          <span className="analytics-consent-choice">{ANALYTICS_CONSENT.bodyChoice}</span>
+          {ANALYTICS_CONSENT.body}
         </p>
       </div>
       <div className="analytics-consent-actions">

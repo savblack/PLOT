@@ -402,11 +402,15 @@ Where the rules live:
 
 The question is a small card (`apps/website/js/analytics-consent.js` and
 `.css`; `apps/web/src/components/AnalyticsConsent.jsx` in the app). The gate
-loads the website card only for visitors who have to be asked. Its layout is
-one attribute, `data-layout="card"` or `"bar"`. `?consent=card` or
-`?consent=bar` on any website page shows the card in that layout wherever you
-are, for looking at it from outside Europe; it does not change whether
-analytics runs.
+loads the website card only for visitors who have to be asked. `?consent=card`
+on any website page shows the card wherever you are, for looking at it from
+outside Europe; it does not change whether analytics runs. (A slim full-width
+bar was built as an alternative and dropped on 2026-12-13.)
+
+On phones the card must not sit on a link or button. While it is open the
+website adds a spacer of the card's height after the page's last element, and
+the app sets `--analytics-consent-space` on `<html>`, which the sign-in screens
+and the signed-in shell read (`AnalyticsConsent.css`) to end above the card.
 
 Visitors change their answer from the privacy page: section 7 has an "Analytics
 preferences" box (`apps/website/js/analytics-choice.js`) that says whether

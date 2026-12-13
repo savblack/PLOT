@@ -165,11 +165,12 @@ test('localhost and previews never report, whatever the answer', () => {
   }
 });
 
-test('?consent=card and ?consent=bar show the question without changing analytics', () => {
-  const { window, appended } = runGate({ timeZone: 'America/Chicago', search: '?consent=bar' });
+test('?consent=card shows the question without changing analytics', () => {
+  const { window, appended } = runGate({ timeZone: 'America/Chicago', search: '?consent=card' });
   assert.equal(window.PLOT_ANALYTICS_OFF, false);
-  assert.equal(window.plotAnalyticsChoice.layout, 'bar');
   assert.equal(appended.length, 1);
+  // The slim bar was dropped on 2026-12-13; its switch does nothing now.
+  assert.equal(runGate({ timeZone: 'America/Chicago', search: '?consent=bar' }).appended.length, 0);
 });
 
 test('the list page on app.theplot.tv ships the same gate and card', () => {
@@ -193,7 +194,7 @@ function copyOf(path) {
 
 test('the marketing site words the question as the catalog does', () => {
   const card = copyOf('apps/website/js/analytics-consent.js');
-  for (const key of ['title', 'bodyWhy', 'bodyChoice', 'accept', 'decline', 'privacyLink', 'accepted', 'declined', 'label']) {
+  for (const key of ['title', 'body', 'accept', 'decline', 'privacyLink', 'accepted', 'declined', 'label']) {
     assert.equal(card[key], ANALYTICS_CONSENT[key], `analytics-consent.js ${key}`);
   }
   const box = copyOf('apps/website/js/analytics-choice.js');

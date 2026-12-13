@@ -3,8 +3,13 @@
    width inside the side margins. Above the toasts and the title panel: until
    it is answered it is the one thing that must not be covered.
 
-   data-layout="bar" is the slim full-width alternative. The marketing site
-   draws the same card from apps/website/js/analytics-consent.css. */
+   The marketing site draws the same card from
+   apps/website/js/analytics-consent.css.
+
+   On phones the card must not sit on a link or button. While it is open,
+   AnalyticsConsent.jsx sets --analytics-consent-space on <html> to the height
+   the card takes up from the bottom of the screen, and the pages end that
+   much sooner (the rules at the foot of this file). */
 .analytics-consent {
   position: fixed;
   right: 1.5rem;
@@ -88,31 +93,35 @@
     bottom: calc(var(--bottom-inset) + env(safe-area-inset-bottom, 0px) + 1rem);
     width: auto;
     max-width: none;
+    gap: 12px;
+    padding: 14px 16px;
+  }
+  .analytics-consent-text { gap: 6px; }
+
+  /* Sign in, create account, reset password. These screens have no tab bar,
+     so the card sits at the foot of the screen, and the page, normally one
+     fixed screen with the form scrolling inside it, becomes an ordinary
+     scrolling page that ends above the card. */
+  html:has(.auth-page) .analytics-consent {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 1rem);
+  }
+  /* flex-start: the panel is as tall as its contents, not stretched to the
+     screen, so the room left for the card is part of what scrolls. */
+  html:has(.analytics-consent) .auth-page { overflow-y: auto; align-items: flex-start; }
+  html:has(.analytics-consent) .auth-panel {
+    box-sizing: border-box;
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+    padding-bottom: var(--analytics-consent-space, 0px);
+  }
+  html:has(.analytics-consent) .auth-panel-body {
+    flex: 1 0 auto;
+    overflow: visible;
+  }
+  /* Signed-in pages already end above the tab bar, so they give up only the
+     part of the card that stands above it. */
+  .app-main {
+    padding-bottom: max(0px, calc(var(--analytics-consent-space, 0px) - var(--bottom-inset) - env(safe-area-inset-bottom, 0px)));
   }
 }
-
-/* The slim bar: one line across the bottom, same words and buttons. */
-.analytics-consent[data-layout='bar'] {
-  left: 0;
-  right: 0;
-  bottom: calc(var(--bottom-inset) + env(safe-area-inset-bottom, 0px));
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px 24px;
-  width: auto;
-  max-width: none;
-  padding: 14px 32px;
-  border-width: 1px 0 0;
-  border-radius: 0;
-  box-shadow: none;
-}
-.analytics-consent[data-layout='bar'] .analytics-consent-text {
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 8px;
-}
-.analytics-consent[data-layout='bar'] .analytics-consent-title { font-size: 0.875rem; }
-.analytics-consent[data-layout='bar'] .analytics-consent-choice { display: none; }

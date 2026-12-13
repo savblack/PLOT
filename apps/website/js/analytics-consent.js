@@ -2,7 +2,7 @@
    Switzerland: "We use cookies".
 
    js/analytics-gate.js loads this file only when the question has to be asked
-   (or ?consent=card / ?consent=bar asks to see it), so everyone else downloads
+   (or ?consent=card asks to see it), so everyone else downloads
    nothing. The gate owns the decision and the cookie; this file is only the
    card. It brings its own stylesheet (analytics-consent.css, next to it)
    because it runs on pages with four different sets of CSS.
@@ -11,9 +11,9 @@
    which the web app and the iPhone app read. This file cannot import it;
    apps/web/tests/unit/analyticsGateParity.test.js fails if the two differ.
 
-   The layout is one attribute. data-layout="card" is the corner card;
-   data-layout="bar" is the slim full-width bar. Nothing else changes between
-   them, so switching is a one-word edit to `layout` in the gate.
+   On a phone the card would sit on whatever is at the foot of the page. While
+   it is open, a spacer of the card's height is added after the page's last
+   element, so everything can be scrolled clear of it.
 
    A byte-identical copy lives at apps/web/public/boot/analytics-consent.js
    for the public list page on app.theplot.tv. */
@@ -23,8 +23,7 @@
 
   var COPY = {
     title: 'We use cookies',
-    bodyWhy: 'We use cookies to understand how Plot is used and to improve it.',
-    bodyChoice: 'You can accept or decline analytics cookies.',
+    body: 'We use cookies to understand how Plot is used and to improve it. You can accept or decline analytics cookies.',
     accept: 'Accept',
     decline: 'Decline',
     privacyLink: 'Privacy Policy',
@@ -47,15 +46,12 @@
 
   function build() {
     var card = el('section', 'analytics-consent');
-    card.setAttribute('data-layout', choice.layout === 'bar' ? 'bar' : 'card');
     card.setAttribute('aria-labelledby', 'analytics-consent-title');
 
     var title = el('h2', 'analytics-consent-title', COPY.title);
     title.id = 'analytics-consent-title';
 
-    var body = el('p', 'analytics-consent-body');
-    body.appendChild(el('span', '', COPY.bodyWhy + ' '));
-    body.appendChild(el('span', 'analytics-consent-choice', COPY.bodyChoice));
+    var body = el('p', 'analytics-consent-body', COPY.body);
 
     // Two buttons of the same size and weight, so neither answer is the
     // easier one to give.
@@ -76,9 +72,23 @@
     card.appendChild(text);
     card.appendChild(actions);
 
+    // Phones only (the CSS hides it elsewhere): as tall as the strip the card
+    // takes from the bottom of the screen.
+    var spacer = el('div', 'analytics-consent-spacer');
+    spacer.setAttribute('aria-hidden', 'true');
+    function makeRoom() {
+      if (!card.isConnected) return;
+      spacer.style.height = Math.max(0, Math.ceil(window.innerHeight - card.getBoundingClientRect().top)) + 'px';
+    }
+    function close() {
+      card.remove();
+      spacer.remove();
+      window.removeEventListener('resize', makeRoom);
+    }
+
     function answer(allowed) {
       if (allowed) choice.allow(); else choice.deny();
-      card.remove();
+      close();
       var toast = el('p', 'analytics-consent-toast', allowed ? COPY.accepted : COPY.declined);
       toast.setAttribute('role', 'status');
       document.body.appendChild(toast);
@@ -87,11 +97,16 @@
     allow.addEventListener('click', function () { answer(true); });
     decline.addEventListener('click', function () { answer(false); });
     // Answered somewhere else on the page (the privacy page's own switch).
-    document.addEventListener('plot:analytics-choice', function () { card.remove(); });
+    document.addEventListener('plot:analytics-choice', close);
 
     // First in the body, so a keyboard or screen reader reaches the question
     // before the page. It is fixed to the bottom, so nothing moves.
-    styles.addEventListener('load', function () { document.body.insertBefore(card, document.body.firstChild); });
+    styles.addEventListener('load', function () {
+      document.body.insertBefore(card, document.body.firstChild);
+      document.body.appendChild(spacer);
+      makeRoom();
+      window.addEventListener('resize', makeRoom);
+    });
     document.head.appendChild(styles);
   }
 
