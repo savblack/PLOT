@@ -34,6 +34,7 @@ import UndoToast from '../components/UndoToast';
 import RateToast from '../components/RateToast';
 import useRateReminders from '../hooks/useRateReminders';
 import NoticeToast from '../components/NoticeToast';
+import AnalyticsConsentSheet from '../components/AnalyticsConsentSheet';
 import { EpisodeAlertsPromptController, EpisodeAlertsPromptToast } from '../components/EpisodeAlertsPrompt';
 import { FollowToastHost } from '../components/people/FollowControls';
 import PushHost from '../components/PushHost';
@@ -376,6 +377,8 @@ function RootInner() {
             <RateToast />
             <RateReminders />
             <NoticeToast />
+            {/* First open in the EU, EEA, UK or Switzerland: ask before any analytics. */}
+            <AnalyticsConsentSheet />
             <EpisodeAlertsPromptController />
             <EpisodeAlertsPromptToast />
             <FollowToastHost />

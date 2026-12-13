@@ -432,7 +432,25 @@ which sends one fixed id and nothing about the visitor. There is no `<noscript>`
 Manager frame any more: with JavaScript off nobody can be asked, so nothing
 loads.
 
-The iPhone app has no opt-out yet, and the privacy page says so.
+**iPhone app.** Same rules from `packages/core/analyticsConsent.js`, with the
+answer kept on the device (AsyncStorage key `plot.analytics.choice`,
+`apps/mobile/lib/analyticsConsent.ts`) instead of in a cookie, so it is
+separate from the browser's answer. On a device set to a consent-region time
+zone, `components/AnalyticsConsentSheet.tsx` asks on first open and PostHog is
+not created until Allow. Everyone gets "Share analytics with Plot" in Settings
+under Data & privacy. Turning it off resets the PostHog identity and opts the
+SDK out; calls made while it is off are dropped, not queued. Closing the sheet
+without answering leaves analytics off and asks again on the next launch.
+
+Apple's App Tracking Transparency prompt is not used and not needed: the app
+ships one analytics SDK (`posthog-react-native`, sent to Plot's own
+`a.theplot.tv`), no advertising SDK, and does not read the advertising
+identifier or share data with a data broker. Re-check that if an ad, attribution
+or social SDK is ever added to `apps/mobile/package.json`.
+
+The website privacy page still says the browser's choice does not cover the
+iPhone app, which stays true. It does not yet mention the app's own switch;
+add that when the app version carrying it is in the App Store.
 
 When adding a script tag for any analytics vendor, inject it from JavaScript
 inside the guard. A bare `<script src>` loads regardless of an enclosing `if` —

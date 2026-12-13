@@ -38,6 +38,7 @@ import PostHog from 'posthog-react-native';
 import { AppState, Platform } from 'react-native';
 import { EVENTS } from '@plot/core/analyticsEvents.js';
 import { createScreenTracker } from './screenName';
+import { loadAnalyticsChoice, onAnalyticsChoice, type AnalyticsChoiceState } from './analyticsConsent';
 
 export { EVENTS };
 
@@ -55,8 +56,13 @@ const host  = process.env.EXPO_PUBLIC_POSTHOG_HOST || 'https://a.theplot.tv';
 
 let client: PostHog | null = null;
 const pendingCalls: ((ph: PostHog) => void)[] = [];
+// True once the person's answer is known to be no, or is still open in a
+// region where they must be asked first (lib/analyticsConsent.ts). Calls made
+// meanwhile are dropped, not queued: nothing done before a yes is sent after it.
+let blocked = false;
 
 function withPostHog(fn: (ph: PostHog) => void) {
+  if (blocked) return;
   if (client) {
     try { fn(client); } catch { /* analytics must never break UX */ }
   } else {
@@ -79,14 +85,63 @@ function analyticsAllowed() {
 }
 
 /**
- * Called once from app/_layout.tsx. Safe to call when no token is configured —
+ * Called once from app/_layout.tsx. Safe to call when no token is configured:
  * it just leaves the queue unflushed, so every track() is a silent no-op
  * (which is what we want in dev and in CI).
+ *
+ * Nothing starts here. The SDK is only created once the person's answer
+ * allows it: straight away outside the EU, the EEA, the UK and Switzerland
+ * unless they turned analytics off, and only after "Allow" inside them. Until
+ * the stored answer has been read, calls wait in the queue; they are sent if
+ * the answer is yes and thrown away if it is not.
  */
+let initStarted = false;
 export function initAnalytics() {
-  if (client || !token || !analyticsAllowed()) return;
+  if (initStarted || !token || !analyticsAllowed()) return;
+  initStarted = true;
+  onAnalyticsChoice(applyAnalyticsChoice);
+  void loadAnalyticsChoice().then(applyAnalyticsChoice);
+}
+
+/** Start, resume or stop PostHog to match the person's answer. */
+function applyAnalyticsChoice(state: AnalyticsChoiceState) {
+  if (!state.loaded) return;
+  if (!state.enabled) {
+    blocked = true;
+    pendingCalls.length = 0;
+    // Already running (the Settings switch was turned off): stop sending and
+    // drop the identity. optOut() is remembered by the SDK across launches.
+    if (client) {
+      const running = client;
+      try {
+        running.reset();
+        void running.optOut().catch(() => { /* analytics must never break UX */ });
+      } catch { /* analytics must never break UX */ }
+    }
+    return;
+  }
+  blocked = false;
+  if (client) {
+    const resumed = client;
+    try {
+      void resumed.optIn()
+        // reset() on the way out cleared the super properties; keep platform.
+        .then(() => resumed.register({ platform: Platform.OS }))
+        .catch(() => { /* analytics must never break UX */ });
+    } catch { /* analytics must never break UX */ }
+    return;
+  }
+  startClient();
+}
+
+function startClient() {
+  if (client || !token) return;
   try {
     const ph = new PostHog(token, { host });
+    // A no from an earlier launch is persisted inside the SDK. This yes is
+    // newer, so clear it.
+    try { void ph.optIn().catch(() => { /* analytics must never break UX */ }); }
+    catch { /* analytics must never break UX */ }
     // Super property so every mobile event (signup, onboarding, gate hits)
     // carries platform: 'ios' | 'android', matching platform: 'web' on web.
     // register() goes through the same init queue as capture(), so it is

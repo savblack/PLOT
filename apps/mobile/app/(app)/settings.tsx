@@ -78,6 +78,8 @@ import { AVATAR_MAX_MB } from '@plot/core/profileFields.js';
 import { BROADCAST_GUIDE } from '@plot/core/copy/broadcastGuide.js';
 import { broadcastRegionLabel } from '@plot/core/broadcastGuide.js';
 import { PROFILE_PRIVACY } from '@plot/core/copy/profilePrivacy.js';
+import { ANALYTICS_CONSENT } from '@plot/core/copy/analyticsConsent.js';
+import { setAnalyticsChoice, useAnalyticsChoice } from '../../lib/analyticsConsent';
 import { useWatchlistVisibility } from '@plot/core/watchlistVisibility.js';
 import { SHOW_SHARED_LISTS } from '../../lib/launchFeatures';
 import { buildCalendarEvents } from '@plot/core/calendar.js';
@@ -196,6 +198,29 @@ function SettingsGroup({ title, children }: { title?: string; children: React.Re
       {title ? <Text style={styles.groupTitle}>{title}</Text> : null}
       <View style={styles.groupCard}>{children}</View>
     </View>
+  );
+}
+
+// ── Analytics ─────────────────────────────────────────────────────────
+// "Share analytics with Plot": on unless the person said no, and off until
+// they say yes on a device set to the EU, the EEA, the UK or Switzerland
+// (lib/analyticsConsent.ts). Saved on the device, so it applies before
+// sign-in and after sign-out. No event is sent for the change itself.
+function AnalyticsSharing() {
+  const analytics = useAnalyticsChoice();
+  return (
+    <SettingsGroup title={ANALYTICS_CONSENT.label}>
+      <SettingsRow
+        icon={null}
+        label={ANALYTICS_CONSENT.shareSwitch}
+        trailing={<Toggle
+          value={analytics.enabled}
+          onValueChange={(next) => { void setAnalyticsChoice(next ? 'allowed' : 'declined'); }}
+          disabled={!analytics.loaded}
+          accessibilityLabel={ANALYTICS_CONSENT.shareSwitch}
+        />}
+      />
+    </SettingsGroup>
   );
 }
 
@@ -1600,6 +1625,7 @@ export default function SettingsScreen() {
 
         {active.id === 'privacy' && <>
         <BlockedAccounts viewerId={userId} />
+        <AnalyticsSharing />
         <SettingsGroup title={SETTINGS_VIEW.export.label}>
           <SettingsRow
             icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><Polyline points="7 10 12 15 17 10"/><Line x1={12} y1={15} x2={12} y2={3}/></Svg>}
