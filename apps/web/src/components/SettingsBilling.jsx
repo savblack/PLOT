@@ -58,6 +58,9 @@ export default function SettingsBilling({ isPremium, canManage = false, billing,
   const navigate = useNavigate();
   const explore = () => navigate(premiumPlansPath('/settings?section=billing'));
   const state = membershipState(billing, { isPremium, canManage });
+  // No trial sentences once the 14 days of everything are on (cardTrial false
+  // in the billing read). Unknown or failed reads keep them, as before.
+  const cardTrial = billing?.cardTrial !== false;
   // Someone paying for Premium is not asked for a tip as well. Premium given
   // by Plot, and everyone on Free, still see the support note.
   // The Ko-fi note is hidden with SUPPORT_LINK_ENABLED (features.js).
@@ -92,7 +95,7 @@ export default function SettingsBilling({ isPremium, canManage = false, billing,
         {!canManage && (
           <>
             <p className="settings-selection">{PLANS_PAGE.premium.priceTerms}</p>
-            <p className="settings-selection">{PLANS_PAGE.premium.trialNote}</p>
+            {cardTrial && <p className="settings-selection">{PLANS_PAGE.premium.trialNote}</p>}
           </>
         )}
         <ul className="settings-premium-features">
@@ -116,7 +119,7 @@ export default function SettingsBilling({ isPremium, canManage = false, billing,
           </div>
         ) : (
           <div className="settings-billing-actions">
-            <p>{T.billing.exploreHint}</p>
+            {cardTrial && <p>{T.billing.exploreHint}</p>}
             <SettingsTextAction onClick={explore}>{T.premium.upgradeButton}</SettingsTextAction>
           </div>
         )}

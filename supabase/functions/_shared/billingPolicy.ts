@@ -29,15 +29,16 @@ export const PREMIUM_TRIAL_DAYS = 7;
 
 /**
  * Subscription settings for a new Checkout session. First-time subscribers get the trial;
- * anyone who has already had a subscription pays from the start. Throws if a first-time
- * session would be built without the trial, so checkout fails closed instead of charging early.
+ * anyone who has already had a subscription pays from the start, and so does everyone once
+ * the 14 days of everything are on (`noTrial`, decided in checkout.ts). Throws if a session
+ * owed the trial would be built without it, so checkout fails closed instead of charging early.
  */
-export function checkoutSubscriptionData(userId: string, hadSubscription: boolean) {
+export function checkoutSubscriptionData(userId: string, noTrial: boolean) {
   const data = {
     metadata: { supabase_user_id: userId },
-    ...(hadSubscription ? {} : { trial_period_days: PREMIUM_TRIAL_DAYS }),
+    ...(noTrial ? {} : { trial_period_days: PREMIUM_TRIAL_DAYS }),
   };
-  if (!hadSubscription && data.trial_period_days !== PREMIUM_TRIAL_DAYS) throw new Error('First checkout must include the trial');
+  if (!noTrial && data.trial_period_days !== PREMIUM_TRIAL_DAYS) throw new Error('First checkout must include the trial');
   return data;
 }
 

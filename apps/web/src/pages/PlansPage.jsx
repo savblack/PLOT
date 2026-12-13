@@ -9,7 +9,7 @@ import { useTheme } from '../hooks/useTheme.js';
 // App.jsx's lazy chunk. Import it here so a direct /plans load gets real buttons.
 import '../styles/app.css';
 import './PlansPage.css';
-import { PLANS_PAGE } from '../copy/plansPage.js';
+import { PLANS_PAGE, ASSURANCES_WITHOUT_CARD_TRIAL } from '../copy/plansPage.js';
 import { safeAppReturnPath } from '../utils/premiumExplore.js';
 import PremiumIcon from '../components/PremiumIcon.jsx';
 import PremiumPurchaseAction from '../components/PremiumPurchaseAction.jsx';
@@ -168,7 +168,7 @@ export default function PlansPage() {
                 <span className="plan-per">{PLANS_PAGE.premium.period}</span>
               </div>
               <p className="plan-billed">{annual ? PLANS_PAGE.premium.annualBilled : PLANS_PAGE.premium.monthlyBilled}</p>
-              <p className="plan-trial">{PLANS_PAGE.premium.trialNote}</p>
+              {premium.billing?.cardTrial !== false && <p className="plan-trial">{PLANS_PAGE.premium.trialNote}</p>}
             </div>
             {canManage ? (
               <button className="btn btn-secondary" onClick={premium.openPortal} disabled={premium.busy}>
@@ -193,7 +193,7 @@ export default function PlansPage() {
         </div>
 
         <ul className="plans-assure">
-          {PLANS_PAGE.assurances.map(line => <li key={line}><Tick />{line}</li>)}
+          {(premium.billing?.cardTrial !== false ? PLANS_PAGE.assurances : ASSURANCES_WITHOUT_CARD_TRIAL).map(line => <li key={line}><Tick />{line}</li>)}
         </ul>
 
         <section className="plans-compare" aria-labelledby="compare-title">

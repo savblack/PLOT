@@ -277,3 +277,10 @@ export const PLANS_PAGE = {
   terms: 'Terms',
   privacy: 'Privacy',
 };
+
+/**
+ * The assurance lines that stay true when checkout gives no 7-day card trial
+ * (the 14 days of everything are on, `cardTrial: false` in the billing read).
+ * Taken from the list above so no line is typed twice.
+ */
+export const ASSURANCES_WITHOUT_CARD_TRIAL = PLANS_PAGE.assurances.filter(line => !/trial|7 days/i.test(line));

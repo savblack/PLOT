@@ -45,6 +45,7 @@ import { titleForView } from '@plot/core/navigation.js';
 import { TONIGHT_PICKER as T } from '@plot/core/copy/tonightPicker.js';
 import { COMMON } from '@plot/core/copy/common.js';
 import { PLANS_PAGE } from '@plot/core/copy/plansPage.js';
+import { useCardTrialOffered } from '@plot/core/useBillingStatus.js';
 import { Palette, fontFamily, fontSize, radii, spacing, posterUrl, backdropUrl } from '../../lib/tokens';
 import { TAB_BAR_HEIGHT, tabBarBottom } from '../../lib/tabBar';
 import PlotWordmark from '../../components/PlotWordmark';
@@ -420,6 +421,8 @@ function Shelves({ picker, premium, onOpen, onUpgrade, styles, colors, between }
 function Locked({ picker, onUpgrade, styles, colors, dark }: {
   picker: Picker; onUpgrade: () => void; styles: Styles; colors: Palette; dark: boolean;
 }) {
+  // No trial sentence once the 14 days of everything are on.
+  const cardTrial = useCardTrialOffered(useAppData().userId);
   useEffect(() => {
     track(EVENTS.PREMIUM_GATE_HIT, { feature: 'tonight_picker' });
     track(EVENTS.PREMIUM_GATE_VIEWED, { feature: 'tonight_picker', surface: 'page' });
@@ -463,7 +466,7 @@ function Locked({ picker, onUpgrade, styles, colors, dark }: {
         </View>
         <Button variant="primary" label={PLANS_PAGE.upgradeAction} onPress={onUpgrade} style={styles.unlockCta} />
         <Text style={styles.unlockPrice}>{PLANS_PAGE.premium.priceTerms}</Text>
-        <Text style={styles.unlockPrice}>{PLANS_PAGE.premium.trialNote}</Text>
+        {cardTrial && <Text style={styles.unlockPrice}>{PLANS_PAGE.premium.trialNote}</Text>}
       </View>
     </View>
   );
