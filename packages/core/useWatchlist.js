@@ -6,7 +6,7 @@ import { tmdb, getTmdbRegion } from './tmdb.js';
 import { providerIdsForRegion, tmdbIdFromItem } from './media.js';
 import { deleteListItem, saveListItem, getOrCreateMyListId } from './userMedia.js';
 import { getConfig } from './config.js';
-import { reportActionFailure, reportLoadFailure, FAILED_ACTIONS, FAILED_LOADS } from './actionFailures.js';
+import { reportActionFailure, reportLoadFailure, isReadOnlyRefusal, FAILED_ACTIONS, FAILED_LOADS } from './actionFailures.js';
 import { registerUndo, removalConfirmed, restoreRow, UNDO_ACTIONS } from './undo.js';
 
 /** Fire-and-forget: enqueue a watchlist change to the Trakt outbox. */
@@ -145,7 +145,11 @@ export function useWatchlist(userId) {
     });
 
     if (error) {
-      console.error('[useWatchlist] INSERT list_items failed:', error);
+      // A read-only refusal (the free plan, after the trial) is the database
+      // doing its job, and the person is told so by reportActionFailure's
+      // notice. Logging it as an error raised the red developer bar in test
+      // builds for something that is not a fault.
+      if (!isReadOnlyRefusal(error)) console.error('[useWatchlist] INSERT list_items failed:', error);
       reportActionFailure(FAILED_ACTIONS.WATCHLIST_SAVE, error, {
         tmdb_id, media_type: row?.media_type ?? item.media_type,
         ...(opts?.source ? { source: opts.source } : {}),

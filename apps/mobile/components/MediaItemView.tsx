@@ -96,7 +96,7 @@ export default function MediaItemView({ itemId }: { itemId: string }) {
   } else if (!item) {
     body = <EmptyState title={MEDIA_ITEM.notFoundTitle} body={MEDIA_ITEM.notFoundBody} />;
   } else {
-    const { kindLabel, year, credits, facts } = itemFacts(item);
+    const { kindLabel, year, credits, facts, genres } = itemFacts(item);
     const ten = ratingToTen(row?.rating);
     const tracked = row && row.id && row.status !== 'planned';
     // Their free plan keeps something else: show what they saved and why it
@@ -172,9 +172,9 @@ export default function MediaItemView({ itemId }: { itemId: string }) {
           {item.description
             ? <Text style={styles.description}>{item.description}</Text>
             : <Text style={styles.meta}>{page.detailsPending ? MEDIA_ITEM.detailsPending : MEDIA_ITEM.noDescription}</Text>}
-          {Array.isArray(item.genres) && item.genres.length > 0 && (
+          {genres.length > 0 && (
             <View style={styles.chips}>
-              {item.genres.map((genre: string) => <Tag key={genre} label={genre} tone="genre" />)}
+              {genres.map((genre: string) => <Tag key={genre} label={genre} tone="genre" />)}
             </View>
           )}
         </View>

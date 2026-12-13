@@ -106,7 +106,7 @@ export function MediaItemDetail({
   item, row, signedIn = false, detailsPending = false, links = [], saving = null, failed = false, readOnly = false,
   onStatus, onProgress, onRating, onRemove, onOpenTitle,
 }) {
-  const { kindLabel, year, credits, facts } = itemFacts(item);
+  const { kindLabel, year, credits, facts, genres } = itemFacts(item);
   const busy = Boolean(saving);
   const ten = ratingToTen(row?.rating);
   const tracked = row && row.status !== 'planned';
@@ -175,9 +175,9 @@ export function MediaItemDetail({
         {item.description
           ? <p className="media-item-description">{item.description}</p>
           : <p className="media-item-meta">{detailsPending ? MEDIA_ITEM.detailsPending : MEDIA_ITEM.noDescription}</p>}
-        {Array.isArray(item.genres) && item.genres.length > 0 && (
+        {genres.length > 0 && (
           <div className="media-item-genres">
-            {item.genres.map(genre => <Tag key={genre} label={genre} tone="genre" />)}
+            {genres.map(genre => <Tag key={genre} label={genre} tone="genre" />)}
           </div>
         )}
       </section>
