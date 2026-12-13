@@ -105,7 +105,7 @@ import { useFreePlan } from '@plot/core/useFreePlan.js';
 import { planDate } from '@plot/core/freeType.js';
 import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
 import { FreePlanChangeSheet } from '../../components/FreePlanChoice';
-import { useBillingStatus } from '@plot/core/useBillingStatus.js';
+import { useBillingStatus, useCardTrialOffered } from '@plot/core/useBillingStatus.js';
 import { EmptyNote } from '../../components/EmptyState';
 
 const KOFI_URL = 'https://ko-fi.com/J7P123TYGK';
@@ -450,6 +450,8 @@ function ManageSubscription({ userId }: { userId: string | null }) {
 function PremiumPreview({ expanded, setExpanded }: { expanded: boolean; setExpanded: (open: boolean) => void }) {
   const { colors } = useTheme();
   const checkout = usePremiumCheckout(expanded);
+  // No trial sentence once the 14 days of everything are on.
+  const cardTrial = useCardTrialOffered(useAppData().userId);
   return (
     <SettingsGroup title={SETTINGS_VIEW.premium.groupTitle}>
       <SettingsRow icon={null} label={PLANS_PAGE.previewAction}
@@ -463,7 +465,7 @@ function PremiumPreview({ expanded, setExpanded }: { expanded: boolean; setExpan
         <Text style={{ color: colors.textSecondary }}>{PLANS_PAGE.customLists(FREE_CUSTOM_LIST_CAP)}</Text>
         <Text style={{ color: colors.textPrimary, fontFamily: fontFamily.sansMedium }}>{PLANS_PAGE.premium.name}</Text>
         <Text style={{ color: colors.textPrimary }}>{PLANS_PAGE.premium.priceTerms}</Text>
-        <Text style={{ color: colors.textSecondary }}>{PLANS_PAGE.premium.trialNote}</Text>
+        {cardTrial && <Text style={{ color: colors.textSecondary }}>{PLANS_PAGE.premium.trialNote}</Text>}
         {PLANS_PAGE.premiumFeatures.filter(f => f.id !== 'watchTogether' && (SHOW_SHARED_LISTS || f.id !== 'collaborativeLists')).map(feature => <View key={feature.id} style={{ gap: spacing.xs }}>
           <Text style={{ color: colors.textPrimary }}>{feature.label}</Text>
           <Text style={{ color: colors.textSecondary }}>{feature.description}</Text>
