@@ -14,8 +14,10 @@ export type PlotContent = {
 export async function loadTitleEditorSummary(db: Client, type: 'movie' | 'tv', id: number): Promise<{ summary: string | null; state: 'loaded' | 'unknown' }> {
   try {
     // The RPC is introduced by the pending migration, so generated production types lag this branch.
-    const rpc = db.rpc as unknown as (name: string, args: { p_media_type: string; p_tmdb_id: number }) => Promise<{ data: unknown; error: { message: string } | null }>;
-    const { data, error } = await rpc('get_title_editor_summary', { p_media_type: type, p_tmdb_id: id });
+    // Called on `db`, not as a detached function: supabase-js reads `this` inside rpc(), so a
+    // detached call threw on every request and every kept page was served uncached.
+    const client = db as unknown as { rpc(name: string, args: { p_media_type: string; p_tmdb_id: number }): PromiseLike<{ data: unknown; error: { message: string } | null }> };
+    const { data, error } = await client.rpc('get_title_editor_summary', { p_media_type: type, p_tmdb_id: id });
     if (error) return { summary: null, state: 'unknown' };
     return { summary: typeof data === 'string' ? data : null, state: 'loaded' };
   } catch {

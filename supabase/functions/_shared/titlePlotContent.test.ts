@@ -46,3 +46,12 @@ Deno.test('editor summary returns approved text, null for missing or draft, and 
   assertEquals(await loadTitleEditorSummary(db(null) as never, 'movie', 1421903), { summary: null, state: 'loaded' });
   assertEquals(await loadTitleEditorSummary(db(null, true) as never, 'movie', 1421903), { summary: null, state: 'unknown' });
 });
+
+Deno.test('editor summary calls rpc on the client, the way supabase-js needs', async () => {
+  // supabase-js's rpc() reads `this`. A stub that does the same fails if the call is ever detached again.
+  const db = {
+    rest: { data: 'Approved summary' },
+    rpc(this: { rest: { data: string } }) { return Promise.resolve({ data: this.rest.data, error: null }); },
+  };
+  assertEquals(await loadTitleEditorSummary(db as never, 'movie', 1421903), { summary: 'Approved summary', state: 'loaded' });
+});
