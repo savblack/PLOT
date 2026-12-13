@@ -102,7 +102,8 @@ async function runOffline() {
 
   // Title words alone never hide a page; an allow-listed title with an explicit keyword stays indexable
   const wordsData = { id: 777777, title: 'Zack and Miri Make a Porno', name: 'Zack and Miri Make a Porno', adult: false, keywords: { keywords: [] } };
-  const wordsResponse = renderTitlePage(wordsData, 'movie', 777777, 'zack-and-miri-make-a-porno-777777', 'US', '');
+  // `true` puts the fixture on the keep-list, so only the adult rule can make it noindex.
+  const wordsResponse = renderTitlePage(wordsData, 'movie', 777777, 'zack-and-miri-make-a-porno-777777', 'US', '', true);
   if (hasNoindexMeta(await wordsResponse.text()) || hasNoindexHeader(wordsResponse.headers.get('x-robots-tag'))) {
     console.error('FAIL: title words alone made a page noindex');
     failures++;
@@ -111,7 +112,7 @@ async function runOffline() {
     const [type, idStr] = key.split(':');
     const id = Number(idStr);
     const data = { id, title: 'Allowed Title', name: 'Allowed Title', adult: false, keywords: { keywords: [{ id: 1, name: 'softcore' }] } };
-    const response = renderTitlePage(data, type, id, `allowed-title-${id}`, 'US', '');
+    const response = renderTitlePage(data, type, id, `allowed-title-${id}`, 'US', '', true);
     if (hasNoindexMeta(await response.text()) || hasNoindexHeader(response.headers.get('x-robots-tag'))) {
       console.error(`FAIL: allow-listed ${key} rendered noindex`);
       failures++;
