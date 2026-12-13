@@ -9,6 +9,8 @@ function fixture(managed = true) {
   let failMetadata = false;
   let failExpire = false;
   let creates = 0;
+  let ruleOn = false;
+  let failRule = false;
   const sessions = new Map<string, { id: string; status: string; url: string; subscription?: string; managed_payments?: { enabled: boolean }; trial_period_days?: number; metadata?: Record<string, string>; subscription_metadata?: Record<string, string> }>();
   const subs: { status: string }[] = [];
   const admin = {
@@ -26,10 +28,11 @@ function fixture(managed = true) {
           if (values.session_id && failPersist) { failPersist = false; return { error: new Error('response lost') }; }
           Object.assign(attempt!, values);
         }
+        if (table === 'free_type_rule') return failRule ? { data: null, error: new Error('rule unavailable') } : { data: ruleOn ? [{ id: true }] : [] };
         return { data: table === 'billing_customers' ? customer ? { stripe_customer_id: customer } : null : [{ operation_id: attempt?.operation_id }] };
       };
       const query = {
-        select: () => query, eq: (name: string, value: unknown) => { if (name === 'lease_token') token = value; return query; },
+        select: () => query, limit: () => query, eq: (name: string, value: unknown) => { if (name === 'lease_token') token = value; return query; },
         update: (v: Record<string, unknown>) => { values = v; return query; },
         upsert: (v: { stripe_customer_id: string }) => { customer ||= v.stripe_customer_id; return query; },
         single: execute, maybeSingle: execute,
@@ -62,7 +65,7 @@ function fixture(managed = true) {
     } },
   };
   const call = (price = 'monthly', expectTrial = false, platform: 'web' | 'ios' | 'android' | null = null) => subscriptionCheckout(admin as unknown as Parameters<typeof subscriptionCheckout>[0], stripe as unknown as Parameters<typeof subscriptionCheckout>[1], 'qa', price, 'https://example.invalid/settings', async () => 'portal', expectTrial, platform);
-  return { call, subs, sessions, creates: () => creates, loseResponse: () => { failPersist = true; }, loseMetadata: () => { failMetadata = true; }, loseExpiry: () => { failExpire = true; }, age: () => { attempt!.started_at = new Date(Date.now() - 25 * 3600000).toISOString(); } };
+  return { call, startRule: () => { ruleOn = true; }, loseRule: () => { failRule = true; }, subs, sessions, creates: () => creates, loseResponse: () => { failPersist = true; }, loseMetadata: () => { failMetadata = true; }, loseExpiry: () => { failExpire = true; }, age: () => { attempt!.started_at = new Date(Date.now() - 25 * 3600000).toISOString(); } };
 }
 function assert(value: unknown, message: string) { if (!value) throw Error(message); }
 Deno.test('simultaneous first checkouts cannot create two sessions', async () => {
@@ -169,4 +172,25 @@ Deno.test('an uncertain attempt replayed from another platform reuses its first 
   const recovered = await f.call('monthly', false, 'ios');
   assert(recovered.destination === 'checkout' && recovered.session.id === 'cs_1' && f.creates() === 1, 'no duplicate and no idempotency failure');
   assert([...f.sessions.values()][0].metadata?.plot_platform === 'web', 'original platform tag kept');
+});
+
+Deno.test('once the 14 days of everything are on, a first checkout has no card trial', async () => {
+  const f = fixture(); f.startRule();
+  const result = await f.call();
+  assert(result.destination === 'checkout', 'checkout still opens');
+  assert(f.sessions.get('plot-checkout-operation')?.trial_period_days === undefined, 'no trial days are sent to Stripe');
+});
+Deno.test('a trial promised by an older app is refused once the 14 days of everything are on', async () => {
+  const f = fixture(); f.startRule();
+  const error = await f.call('monthly', true).catch(e => e);
+  assert(error instanceof TrialUnavailableError, 'refused with the trial-unavailable error the apps already handle');
+  assert(f.creates() === 0, 'nothing was created or charged');
+  const retried = await f.call('monthly', false);
+  assert(retried.destination === 'checkout' && f.creates() === 1, 'the same person can then check out without the promise');
+});
+Deno.test('checkout stops when it cannot tell whether the 14 days of everything are on', async () => {
+  const f = fixture(); f.loseRule();
+  const error = await f.call().catch(e => e);
+  assert(error instanceof Error && !(error instanceof TrialUnavailableError), 'the read failure is surfaced');
+  assert(f.creates() === 0, 'no session is created on a guess');
 });

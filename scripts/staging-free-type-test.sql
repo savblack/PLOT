@@ -50,6 +50,11 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"467ce784-39eb-480e-8593-4632667fc9c3","role":"authenticated"}';
 select case when public.my_free_plan() = '{"free_type": null, "premium": false, "trial_ends_at": null, "trial_ended": false, "can_change": false, "can_change_at": null}'::jsonb
             then 'PASS' else 'FAIL' end || '  with the rule off there is no trial end and no choice';
+select case when (public.get_my_billing_status() ->> 'cardTrial')::boolean
+                  and public.get_my_billing_status() ? 'isPremium' and public.get_my_billing_status() ? 'canManage'
+                  and public.get_my_billing_status() ? 'status' and public.get_my_billing_status() ? 'cancelAtPeriodEnd'
+                  and public.get_my_billing_status() ? 'periodEnd'
+            then 'PASS' else 'FAIL' end || '  with the rule off the card trial is still offered, and billing status keeps its fields (20261213120000)';
 do $$
 begin
   perform public.choose_free_type('books');
@@ -67,6 +72,8 @@ select case when (public.my_free_plan() ->> 'trial_ends_at')::timestamptz
                    between now() + interval '12 days 23 hours' and now() + interval '13 days 1 hour'
                   and not (public.my_free_plan() ->> 'trial_ended')::boolean
             then 'PASS' else 'FAIL' end || '  an account older than the rule gets 14 days from its start';
+select case when not (public.get_my_billing_status() ->> 'cardTrial')::boolean then 'PASS' else 'FAIL' end
+  || '  with the rule on there is no card trial on top of the 14 days';
 do $$
 begin
   perform public.choose_free_type('books');

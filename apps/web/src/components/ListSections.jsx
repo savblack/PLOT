@@ -465,7 +465,7 @@ function readWatchingSort(key) {
 
 /* ── Watching ── */
 export function WatchingSection({ watching, hidden, Frame = ListSection }) {
-  const { openPanel, openSearch, user } = useApp();
+  const { openPanel, openSearch, user, screenReadOnly } = useApp();
   const art = useUserArtwork();
   const [sort, setSort] = useStoredWatchingSort(user?.id);
   // The hook's rows are already last watched first and re-sorted after a tick.
@@ -523,7 +523,8 @@ export function WatchingSection({ watching, hidden, Frame = ListSection }) {
     >
       {items.length === 0 ? (
         <div className="list-covers">
-          <NewTile label={CUSTOM_LISTS.watchingEmptyTile} note={CUSTOM_LISTS.watchingEmptyNote} onClick={openSearch} />
+          {/* Read-only on their free plan: nothing to start, so no tile. */}
+          {!screenReadOnly && <NewTile label={CUSTOM_LISTS.watchingEmptyTile} note={CUSTOM_LISTS.watchingEmptyNote} onClick={openSearch} />}
         </div>
       ) : (
         <CardGrid>
@@ -593,7 +594,7 @@ function addSelectedTo(customLists, listId, items, tmdbId) {
 }
 
 export function WantToWatchSection({ items, count = items.length, narrowed, Frame = ListSection, pageLayout = false, historyEntries = [] }) {
-  const { openPanel, watchlist, watching, privateNotes, favorites, profile, customLists } = useApp();
+  const { openPanel, watchlist, watching, privateNotes, favorites, profile, customLists, screenReadOnly } = useApp();
   const art = useUserArtwork();
   const fw = favoriteWords(profile?.region);
   const selection = useListSelection();
@@ -616,7 +617,7 @@ export function WantToWatchSection({ items, count = items.length, narrowed, Fram
       selectToggle={pageLayout && (items.length > 0 || selection.editMode) ? <SelectToggle active={selection.editMode} onToggle={selection.editMode ? selection.finish : selection.start} buttonRef={selection.bindToggle} /> : null}
       headerRight={
         <>
-          {pageLayout && (
+          {pageLayout && !screenReadOnly && (
             <HeaderIconButton label={MEDIA.saveToWatchlist} onClick={() => setShowAdd(true)}>
               <PlusIcon />
             </HeaderIconButton>
@@ -642,7 +643,7 @@ export function WantToWatchSection({ items, count = items.length, narrowed, Fram
           {pageLayout && <CardGrid>{items.map(item => {
             const title = item.title || item.name || MEDIA.unknown;
             const type = item.media_type || 'movie';
-            return <ListCard key={`${type}:${item.tmdb_id}`} title={title} img={shownPoster(art, item)} meta={wantMeta(item)} {...cardState(item, historyEntries, privateNotes, watching?.items)} {...cardActions(item, favorites, watchlist, fw)} onOpen={() => openPanel(item.tmdb_id, type)} editMode={selection.editMode} selected={selection.selected.has(item.tmdb_id)} onToggleSelect={() => selection.toggle(item.tmdb_id)} />;
+            return <ListCard key={`${type}:${item.tmdb_id}`} title={title} img={shownPoster(art, item)} meta={wantMeta(item)} {...cardState(item, historyEntries, privateNotes, watching?.items)} {...cardActions(item, favorites, watchlist, fw, screenReadOnly)} onOpen={() => openPanel(item.tmdb_id, type)} editMode={selection.editMode} selected={selection.selected.has(item.tmdb_id)} onToggleSelect={() => selection.toggle(item.tmdb_id)} />;
           })}</CardGrid>}
           <div className="private-watchlist">
             {items.map(item => {
@@ -689,7 +690,7 @@ export function WantToWatchSection({ items, count = items.length, narrowed, Fram
 
 /* ── Favourites ── */
 export function FavoritesSection({ favorites: favsHook, visibleItems, count, typeFilters, genreFilters = [], narrowed, Frame = ListSection, pageLayout = false, historyEntries = [] }) {
-  const { openPanel, profile, watchlist, watching, privateNotes } = useApp();
+  const { openPanel, profile, watchlist, watching, privateNotes, screenReadOnly } = useApp();
   const art = useUserArtwork();
   const fw = favoriteWords(profile?.region);
   const [showAdd, setShowAdd] = useState(false);
@@ -718,9 +719,9 @@ export function FavoritesSection({ favorites: favsHook, visibleItems, count, typ
       count={count ?? favorites.length}
       headerRight={
         <>
-          <HeaderIconButton label={`Add ${fw.nounLower}`} onClick={() => setShowAdd(true)}>
+          {!screenReadOnly && <HeaderIconButton label={`Add ${fw.nounLower}`} onClick={() => setShowAdd(true)}>
             <PlusIcon />
-          </HeaderIconButton>
+          </HeaderIconButton>}
           <SelectControls
             selection={selection}
             hasItems={visible.length > 0}
@@ -745,7 +746,7 @@ export function FavoritesSection({ favorites: favsHook, visibleItems, count, typ
                 img={shownPoster(art, item)}
                 meta={item.media_type === 'tv' ? MEDIA.series : MEDIA.movie}
                 {...(pageLayout ? cardState(item, historyEntries, privateNotes, watching?.items) : {})}
-                {...(pageLayout ? cardActions(item, favsHook, watchlist, fw) : {})}
+                {...(pageLayout ? cardActions(item, favsHook, watchlist, fw, screenReadOnly) : {})}
                 onOpen={() => openPanel(item.tmdb_id, item.media_type)}
                 editMode={selection.editMode}
                 selected={selection.selected.has(item.tmdb_id)}
@@ -778,7 +779,7 @@ export function FavoritesSection({ favorites: favsHook, visibleItems, count, typ
 
 /* ── One custom list, as a page: grid plus rename / public / share / delete ── */
 export function CustomListSection({ list, visibleItems, count, customLists, typeFilters, genreFilters = [], narrowed, share, shareCopied = false, onDeleted, Frame = ListSection, pageLayout = false, historyEntries = [] }) {
-  const { openPanel, favorites, watchlist, watching, privateNotes, profile, user } = useApp();
+  const { openPanel, favorites, watchlist, watching, privateNotes, profile, user, screenReadOnly } = useApp();
   const art = useUserArtwork();
   const fw = favoriteWords(profile?.region);
   const { renameList, setListVisibility, addItem, removeItem, deleteList } = customLists;
@@ -862,13 +863,14 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
     sidePanel: (
       <ListPeoplePanel members={members} total={allItems.length} filter={addedBy} onFilter={setAddedBy} />
     ),
-    headerActions: (
+    // Read-only on their free plan: adding to a list is refused, so no Add.
+    headerActions: screenReadOnly ? null : (
       <>
         <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowAdd(true)}><PlusSmallIcon />{P.addTitle}</button>
       </>
     ),
     lead: <ListPeopleLine members={members} total={allItems.length} onOpen={() => setPeopleOpen(true)} />,
-    onAdd: () => setShowAdd(true),
+    onAdd: screenReadOnly ? undefined : () => setShowAdd(true),
   } : {};
 
   return (
@@ -881,9 +883,9 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
       headerRight={
         <>
           {shareable && share && <button type="button" className="btn btn-ghost btn-sm" onClick={() => share(list)}>{shareCopied ? COMMON.copied : COMMON.share}</button>}
-          <HeaderIconButton label={`Add item to ${list.name}`} onClick={() => setShowAdd(true)}>
+          {!screenReadOnly && <HeaderIconButton label={`Add item to ${list.name}`} onClick={() => setShowAdd(true)}>
             <PlusIcon />
-          </HeaderIconButton>
+          </HeaderIconButton>}
           {pageLayout ? (
             // The toolbar's Select button and the bar below take selecting
             // over on the page, so the kebab keeps only the list's own options.
@@ -918,7 +920,7 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
       )}
 
       {allItems.length === 0 ? (
-        <Empty onAdd={() => setShowAdd(true)} addLabel={`Add item to ${list.name}`}>No items yet.</Empty>
+        <Empty onAdd={screenReadOnly ? undefined : () => setShowAdd(true)} addLabel={`Add item to ${list.name}`}>No items yet.</Empty>
       ) : narrowed && visible.length === 0 ? (
         <Empty>{CUSTOM_LISTS.noMatch}</Empty>
       ) : (
@@ -933,7 +935,7 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
                 img={shownPoster(art, item)}
                 meta={cardMeta(item)}
                 {...(pageLayout ? cardState(item, historyEntries, privateNotes, watching?.items) : {})}
-                {...(pageLayout ? cardActions(item, favorites, watchlist, fw) : {})}
+                {...(pageLayout ? cardActions(item, favorites, watchlist, fw, screenReadOnly) : {})}
                 onOpen={() => openPanel(item.tmdb_id, item.media_type)}
                 editMode={selection.editMode}
                 selected={selection.selected.has(item.tmdb_id)}
@@ -1000,7 +1002,7 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
    a list people finish, where ten was mostly dashed boxes. Edit mode supports
    dragging between ranks, with arrow controls as a precise fallback. */
 export function TopFiveSection({ topLists, Frame = ListSection }) {
-  const { openPanel } = useApp();
+  const { openPanel, screenReadOnly } = useApp();
   const art = useUserArtwork();
   const [listType,   setListType]   = useState('movies');
   const [editMode,   setEditMode]   = useState(null);
@@ -1053,6 +1055,7 @@ export function TopFiveSection({ topLists, Frame = ListSection }) {
               type="button"
               className="top5-slot--empty interactive-surface"
               onClick={() => setAddingRank(rank)}
+              disabled={screenReadOnly}
               aria-label={`Add your #${rank} ${typeLabel}`}
             >
               <PlusIcon />
@@ -1149,7 +1152,8 @@ export function TopFiveSection({ topLists, Frame = ListSection }) {
         </>
       )
       : <KebabMenu ariaLabel="Top 5 options" items={[
-        { label: 'Reorder', onClick: () => setEditMode('reorder') },
+        // Reordering rewrites ranks, which a read-only free plan is refused.
+        ...(screenReadOnly ? [] : [{ label: 'Reorder', onClick: () => setEditMode('reorder') }]),
         { label: COMMON.select, onClick: () => setEditMode('select') },
       ]} />
   );

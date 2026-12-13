@@ -10,6 +10,8 @@ import {
   View, Text, ScrollView, TouchableOpacity, StyleSheet, FlatList, Linking, AppState,
 } from 'react-native';
 import AppModal from './AppModal';
+import { useOptionalAppData } from '../contexts/AppDataContext';
+import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -190,8 +192,29 @@ interface Props {
 }
 
 export default function ImportHistoryModal(props: Props) {
+  // Their free plan keeps Books or Games: every source here brings movies and
+  // TV, and the database refuses the import. Say so instead of starting one.
+  // Null outside the app shell (Storybook).
+  const screenReadOnly = useOptionalAppData()?.screenReadOnly ?? false;
+  if (screenReadOnly) return <ReadOnlyImport onClose={props.onClose} />;
   // Remount the full review workflow when the account changes.
   return <AccountImportHistoryModal key={props.userId} {...props} />;
+}
+
+function ReadOnlyImport({ onClose }: { onClose: () => void }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const sheetTop = usePageSheetTop();
+  return (
+    <AppModal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+      <View style={[styles.container, { paddingTop: sheetTop }]}>
+        <ModalHeader title={SETTINGS_VIEW.integrations.importWatchHistoryLabel} actionLabel={COMMON.close} onAction={onClose} />
+        <View style={styles.body}>
+          <Text style={styles.stepSub}>{FREE_PLAN.readOnly.screen}</Text>
+        </View>
+      </View>
+    </AppModal>
+  );
 }
 
 function AccountImportHistoryModal({ userId, onClose, entry = IMPORT_ENTRY_POINTS.IMPORT_PAGE, initialPlatform, reviewJob, onImported }: Props) {

@@ -33,8 +33,14 @@ import { useTopLists }     from './hooks/useTopLists.js';
 import { useFavorites }    from './hooks/useFavorites.js';
 import { useCustomLists }  from './hooks/useCustomLists.js';
 import UndoToast from './components/UndoToast.jsx';
+import ConfirmModal from './components/ConfirmModal.jsx';
+import { setRemovalAsker } from '@plot/core/undo.js';
+import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
+import { COMMON } from './copy/common.js';
 import NoticeToast from './components/NoticeToast.jsx';
 import FreePlanChoice from './components/FreePlanChoice.jsx';
+import { useFreePlan } from '@plot/core/useFreePlan.js';
+import { screenReadOnly as isScreenReadOnly } from '@plot/core/freeType.js';
 import EpisodeAlertsPrompt from './components/EpisodeAlertsPrompt.jsx';
 import StreakToast from './components/StreakToast.jsx';
 import { FollowToastHost } from './components/PeopleFollow.jsx';
@@ -386,6 +392,19 @@ export default function App() {
   const topLists     = useTopLists(TOP_FIVE_ENABLED ? user?.id : null);
   const favorites    = useFavorites(user?.id, { watching, watchlist });
   const customLists  = useCustomLists(user?.id, { includeShared: SHOW_SHARED_LISTS });
+  // Their free plan keeps Books or Games: movie and TV controls that add or
+  // change are not drawn (the database refuses them). Always false while
+  // MEDIA_CATALOG_ENABLED is off.
+  const { access: planAccess } = useFreePlan({ userId: user?.id, isPremium: profile ? isPremiumProfile(profile) : null });
+  const screenReadOnly = isScreenReadOnly(planAccess);
+  // That account cannot put a removed title back (Undo would be an add), so
+  // it is asked before a removal instead. Core calls the asker (undo.js).
+  const [removeAsk, setRemoveAsk] = useState(null);
+  useEffect(() => {
+    if (!screenReadOnly) return undefined;
+    setRemovalAsker(() => new Promise((resolve) => setRemoveAsk({ resolve })));
+    return () => setRemovalAsker(null);
+  }, [screenReadOnly]);
 
   /* ── Pending "save to watchlist" deep link (newsletter / chart page) ── */
   const handleSaveResult = useCallback((result) => {
@@ -474,6 +493,7 @@ export default function App() {
     customLists,
     refreshProfile,
     uiPrefs,
+    screenReadOnly,
   };
 
   return (
@@ -494,7 +514,7 @@ export default function App() {
 
       {searchOpen && <SearchPalette onClose={closeSearch} initialQuery={searchSeed} />}
 
-      {savePrompt && (
+      {savePrompt && !screenReadOnly && (
         <SaveRecommendationPrompt
           {...savePrompt}
           watchlist={watchlist}
@@ -540,6 +560,16 @@ export default function App() {
       )}
 
       <UndoToast />
+      {removeAsk && (
+        <ConfirmModal
+          title={FREE_PLAN.removeAsk.title}
+          message={FREE_PLAN.removeAsk.message}
+          confirmLabel={COMMON.remove}
+          danger
+          onConfirm={() => { removeAsk.resolve(true); }}
+          onClose={() => { removeAsk.resolve(false); setRemoveAsk(null); }}
+        />
+      )}
       <NoticeToast />
       <FreePlanChoice userId={user?.id} isPremium={profile ? isPremiumProfile(profile) : null} currentView={currentView} onboarded={profile?.onboarding_complete === true} />
       <EpisodeAlertsPrompt userId={user?.id} />

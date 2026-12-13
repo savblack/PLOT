@@ -7,7 +7,7 @@ import { providerIdsForRegion, tmdbIdFromItem } from './media.js';
 import { deleteListItem, saveListItem, getOrCreateMyListId } from './userMedia.js';
 import { getConfig } from './config.js';
 import { reportActionFailure, reportLoadFailure, isReadOnlyRefusal, FAILED_ACTIONS, FAILED_LOADS } from './actionFailures.js';
-import { registerUndo, restoreRow, UNDO_ACTIONS } from './undo.js';
+import { registerUndo, removalConfirmed, restoreRow, UNDO_ACTIONS } from './undo.js';
 
 /** Fire-and-forget: enqueue a watchlist change to the Trakt outbox. */
 function enqueueTraktAction(userId, integrationId, action, payload) {
@@ -188,6 +188,7 @@ export function useWatchlist(userId) {
      when this is one step of a bigger action such as Mark as watched. */
   const removeFromList = useCallback(async (tmdbId, opts) => {
     if (!listId) return false;
+    if (!(await removalConfirmed(opts?.undo))) return false;
 
     const { error } = await deleteListItem({ listId, tmdbId, userId });
 

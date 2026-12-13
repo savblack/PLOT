@@ -21,6 +21,8 @@ import { COMMON } from '@plot/core/copy/common.js';
 import { Palette, fontFamily, fontSize, spacing, radii } from '../lib/tokens';
 import { useTheme } from '../contexts/ThemeContext';
 import { useImportStart, type ImportStart } from '../hooks/useImportStart';
+import { useOptionalAppData } from '../contexts/AppDataContext';
+import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
 import type { MediaIntegration } from '../hooks/useTraktSync';
 import ImportSourceIcon from './ImportSourceIcon';
 import ImportSourceLanes, { ImportPill } from './ImportSourceLanes';
@@ -150,6 +152,9 @@ function SourceDetail({ src, integration, jobs, current, connection, tracking, s
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  // Their free plan keeps Books or Games: every source here brings movies and
+  // TV, and the import is refused. Say so in place of the button.
+  const screenReadOnly = useOptionalAppData()?.screenReadOnly ?? false;
   const status = statusFor({ src, integration, jobs, current, connection, trackingEnabled: tracking.enabled });
   const reviews = (tracking.reviews || []).filter(review => review.payload?.event?.source === src.id);
   const sourceJobs = jobs.filter(job => job.status !== 'cancelled' || job.id === current?.id);
@@ -189,22 +194,23 @@ function SourceDetail({ src, integration, jobs, current, connection, tracking, s
             {plexSource && plexLoaded && (
               <PlexPicker plex={{ servers: plexSource.servers || [], profiles: plexSource.profiles || [], serverId: plexSource.serverId || null, selected: !!plexSource.selected, selection: plexSource.selection || null, busy: plexSource.busy, error: plexSource.error || null, choose: plexSource.choose }} />
             )}
-            <Button variant="primary" label={src.id === 'plex' ? T.importFromProfile : T.importHistory} onPress={onImport} disabled={ctaOff} />
+            {!screenReadOnly && <Button variant="primary" label={src.id === 'plex' ? T.importFromProfile : T.importHistory} onPress={onImport} disabled={ctaOff} />}
           </>
         )}
-        {src.lane === 'upload' && (
+        {src.lane === 'upload' && !screenReadOnly && (
           <>
             <Button variant="primary" label={T.importNewerExport} onPress={onImport} disabled={!!status.active} />
             <Text style={styles.hint}>{T.importNewerHint}</Text>
           </>
         )}
         {/* TMDB keeps no connection, so it is never "connected": offer the sign-in again. */}
-        {src.id === 'tmdb' && (
+        {src.id === 'tmdb' && !screenReadOnly && (
           <>
             <Button variant="primary" label={T.importTmdbAgain} onPress={onImport} disabled={!!status.active} />
             <Text style={styles.hint}>{T.importNewerHint}</Text>
           </>
         )}
+        {screenReadOnly && <Text style={[styles.hint, { marginTop: 0 }]}>{FREE_PLAN.readOnly.screen}</Text>}
         <Text style={styles.label}>{T.history}</Text>
         <View style={styles.card}>
           {sourceJobs.length === 0 && reviews.length === 0 && <EmptyNote style={{ padding: spacing.md }}>{T.noHistory}</EmptyNote>}
@@ -255,6 +261,8 @@ export default function SettingsSources({ userId, isPremium, onPremium, onFinish
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const start = useImportStart({ userId, entry: IMPORT_ENTRY_POINTS.SETTINGS, history: true });
+  // No new source when their free plan keeps Books or Games (see SourceDetail).
+  const screenReadOnly = useOptionalAppData()?.screenReadOnly ?? false;
   const tracking = useTrackingJobs(userId);
   const { confirm, dialog } = useDialog();
   const [adding, setAdding] = useState(false);
@@ -324,8 +332,8 @@ export default function SettingsSources({ userId, isPremium, onPremium, onFinish
                 {['trakt', 'letterboxd', 'netflix', 'plex', 'disney', 'apple'].map(id => <ImportSourceIcon key={id} id={id} name={id} size={26} />)}
               </View>
               <Text style={styles.emptyTitle}>{T.emptyTitle}</Text>
-              <Text style={styles.emptyBody}>{T.emptyBody}</Text>
-              <Button variant="primary" size="sm" label={T.addSource} onPress={() => setAdding(true)} style={styles.rowButton} />
+              <Text style={styles.emptyBody}>{screenReadOnly ? FREE_PLAN.readOnly.screen : T.emptyBody}</Text>
+              {!screenReadOnly && <Button variant="primary" size="sm" label={T.addSource} onPress={() => setAdding(true)} style={styles.rowButton} />}
             </View>
           ) : (
             <>
@@ -351,11 +359,11 @@ export default function SettingsSources({ userId, isPremium, onPremium, onFinish
                   </TouchableOpacity>
                 );
               })}
-              <TouchableOpacity style={styles.row} onPress={() => setAdding(true)} accessibilityRole="button">
+              {!screenReadOnly && <TouchableOpacity style={styles.row} onPress={() => setAdding(true)} accessibilityRole="button">
                 <View style={styles.plus}><Text style={styles.plusText}>+</Text></View>
                 <Text style={[styles.rowLabel, { flex: 1 }]}>{T.addSource}</Text>
                 <Chevron />
-              </TouchableOpacity>
+              </TouchableOpacity>}
             </>
           )}
         </View>

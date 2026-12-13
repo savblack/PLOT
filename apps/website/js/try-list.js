@@ -1,11 +1,15 @@
 /* Homepage "try before sign-up": a visitor adds up to five titles here, and
    makes an account only to keep them.
 
-   Off unless the PostHog flag homepage_try_before_signup answers "test". The
-   page ships both heroes; body.try-enabled shows this one. A missing flag, a
-   blocked or slow PostHog, or Do Not Track all leave today's hero in place.
-   ?try=1 turns it on for one tab (PostHog does not run on localhost or
-   *.pages.dev, so that is the only way to see it there); ?try=0 clears it.
+   On for everyone since 2026-12-13 (it shipped behind a flag earlier that
+   day and was never A/B tested). The page still ships both heroes and
+   body.try-enabled shows this one, so if this file fails to load the old
+   "Start tracking" form is what is left, and it still works.
+
+   Off switch: a PostHog flag homepage_try_before_signup that answers "off"
+   puts the old hero back, for everyone PostHog reaches, without a deploy. No
+   such flag exists today. ?try=0 turns it off for one tab and ?try=1 clears
+   that, which is how to compare the two.
 
    Picks live in this browser only (localStorage, 24 hours from the last
    change). Nothing is sent to Plot until "Save my list", which links to
@@ -267,22 +271,27 @@
 
   var param = null;
   try { param = new URLSearchParams(window.location.search).get('try'); } catch { /* no URL API */ }
-  if (param === '1') write('sessionStorage', PREVIEW_KEY, '1');
-  if (param === '0') write('sessionStorage', PREVIEW_KEY, null);
-  var preview = read('sessionStorage', PREVIEW_KEY) === '1';
+  if (param === '0') write('sessionStorage', PREVIEW_KEY, '0');
+  if (param === '1') write('sessionStorage', PREVIEW_KEY, null);
+  var tabOff = read('sessionStorage', PREVIEW_KEY) === '0';
 
   clearIfSaved();
   items = load();
 
-  /* Last visit's answer first, so someone already in the test does not watch
-     the button change its label when the flags arrive. */
-  setEnabled(preview || read('localStorage', VARIANT_KEY) === 'test');
+  /* On, unless this tab asked for the old hero or the off switch was thrown.
+     Last visit's answer is used until the flags arrive, so the button does
+     not change its label under someone while the switch is thrown. */
+  enabled = !tabOff && read('localStorage', VARIANT_KEY) !== 'off';
+  // The page arrives with the class already on <body> (so nobody watches the
+  // button change), which is why this draws once here whatever the answer.
+  body.classList.toggle('try-enabled', enabled);
+  changed();
 
   if (window.posthog && typeof window.posthog.onFeatureFlags === 'function') {
     window.posthog.onFeatureFlags(function () {
       var variant = window.posthog.getFeatureFlag(FLAG);
-      write('localStorage', VARIANT_KEY, variant === 'test' ? 'test' : null);
-      setEnabled(preview || variant === 'test');
+      write('localStorage', VARIANT_KEY, variant === 'off' ? 'off' : null);
+      setEnabled(!tabOff && variant !== 'off');
     });
   }
 

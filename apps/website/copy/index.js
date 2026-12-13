@@ -17,10 +17,10 @@ export const HERO = {
   cta: 'Start tracking',
   note: 'Free to start. Your watchlist starts here.',
   // Try before sign-up (js/try-list.js), shown instead of the two lines above
-  // while the PostHog flag homepage_try_before_signup answers "test".
+  // for everyone since 2026-12-13. The two above remain as the fallback.
   tryList: {
     cta: 'Search',
-    note: 'Add a title to start your Plot. No account needed.',
+    note: 'Add a few titles to start your Plot. Sign up free to keep them.',
     add: '+ Add',
     added: '✓ Added',
     noMatches: 'No matches. Try another title.',

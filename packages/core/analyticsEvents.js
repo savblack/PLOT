@@ -189,8 +189,8 @@ export const EVENTS = Object.freeze({
   // the query.
   SIGNUP_SEARCH_RESUMED: 'signup_search_resumed',
   // Try before sign-up: a visitor adds up to five titles on the theplot.tv
-  // homepage, then makes an account to keep them. Behind the PostHog flag
-  // homepage_try_before_signup. See docs/analytics/README.md.
+  // homepage, then makes an account to keep them. On for everyone since
+  // 2026-12-13. See docs/analytics/README.md.
   // The first two fire from apps/website/js/try-list.js, which cannot import
   // this file and repeats the strings. Props: placement ('hero_search' |
   // 'hero_shelf' | 'tray'), list_count (after the change), media_type (added
