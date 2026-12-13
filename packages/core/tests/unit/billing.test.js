@@ -30,6 +30,10 @@ test('the trial is only promised to a signed-in viewer with no subscription on r
   // Never subscribed: the read succeeded and shows nothing.
   assert.equal(trialEligible({ isPremium: false, canManage: false, status: null, cancelAtPeriodEnd: false, periodEnd: null }), true);
   // A failed or pending read, or a signed-out visitor: say nothing about a trial.
+  // The 14 days of everything are on: no card trial on top (cardTrial false).
+  // A read from before that field existed is treated as today.
+  assert.equal(trialEligible({ isPremium: false, canManage: false, status: null, cardTrial: false }), false);
+  assert.equal(trialEligible({ isPremium: false, canManage: false, status: null, cardTrial: true }), true);
   assert.equal(trialEligible(null), false);
   assert.equal(trialEligible(undefined), false);
   assert.equal(trialEligible({}), false);

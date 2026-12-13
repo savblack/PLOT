@@ -1,3 +1,4 @@
+import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
 import { usePlexSource } from '@plot/core/usePlexSource.js';
 import { TRACKING } from '@plot/core/copy/tracking.js';
 import { readImportSelection } from '@plot/core/importArchive.js';
@@ -204,7 +205,10 @@ function PosterThumb({ path }) {
 /* ─────────────────────────── Main component ─────────────────────────── */
 
 export default function ImportView() {
-  const { user } = useApp();
+  const { user, screenReadOnly } = useApp();
+  // Movies and TV read-only on their free plan: an import would be refused
+  // (freeTypeGuard.ts), so the page says so and offers nothing to start.
+  if (screenReadOnly) return <div className="import-page" style={{ maxWidth: 480, margin: '0 auto', paddingInline: '1rem' }}><p>{FREE_PLAN.readOnly.screen}</p></div>;
   // A file and its confirmed matches belong only to the account that chose it.
   return <AccountImportView key={user?.id || 'signed-out'} />;
 }
@@ -662,7 +666,7 @@ function AccountImportView() {
           ) : <>
 
           {parseError && (
-            <div style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 8, padding: '0.75rem', fontSize: '0.82rem', color: '#ef4444', marginBottom: '1rem' }}>
+            <div style={{ background: 'var(--danger-dim)', border: '1px solid var(--danger-border)', borderRadius: 8, padding: '0.75rem', fontSize: '0.82rem', color: 'var(--danger)', marginBottom: '1rem' }}>
               {parseError}
             </div>
           )}
@@ -942,7 +946,7 @@ function AccountImportView() {
           </div>
           {listResult && <p role="status">{listResult}</p>}
           {importError && (
-            <div style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 8, padding: '0.75rem', fontSize: '0.8rem', color: '#ef4444', marginBottom: '2rem', textAlign: 'left' }}>
+            <div style={{ background: 'var(--danger-dim)', border: '1px solid var(--danger-border)', borderRadius: 8, padding: '0.75rem', fontSize: '0.8rem', color: 'var(--danger)', marginBottom: '2rem', textAlign: 'left' }}>
               {importError}
             </div>
           )}

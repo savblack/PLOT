@@ -10,7 +10,7 @@
    If the Worker refuses (a preview host it does not admit) or fails, the list
    simply stays shut: the form works the same without it.
 
-   Try before sign-up (js/try-list.js, off unless its flag says otherwise):
+   Try before sign-up (js/try-list.js, on for everyone unless switched off):
    each result is then a row that adds the title to the visitor's list, or
    takes it back off, and the list stays open so several can be picked. The
    button searches instead of leaving for signup. */
@@ -133,7 +133,7 @@
     timer = setTimeout(function () { run(q); }, DEBOUNCE_MS);
   });
 
-  // Picking: the button searches. Without the flag the form submits to signup
+  // Picking: the button searches. With it switched off the form submits to signup
   // as it always has.
   form.addEventListener('submit', function (e) {
     if (!picking()) return;

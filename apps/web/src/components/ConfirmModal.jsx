@@ -219,14 +219,17 @@ export default function ConfirmModal({ title, message, confirmLabel = COMMON.con
               onClick={handleConfirm}
               disabled={submitting || !phraseMatches}
               style={{
-                background: danger ? '#dc2626' : 'var(--accent-fill)',
+                // The danger red is the theme's own. --bg is the text on it: danger is
+                // deep on a light theme and pale on a dark one, so the page ground
+                // reads against it either way.
+                background: danger ? 'var(--danger)' : 'var(--accent-fill)',
                 border: 'none',
                 borderRadius: '9999px',
                 padding: '0.55rem 1.1rem',
                 fontSize: '0.8rem',
                 fontWeight: 600,
                 fontFamily: 'var(--font-sans)',
-                color: danger ? '#fff' : 'var(--on-accent-fill)',
+                color: danger ? 'var(--bg)' : 'var(--on-accent-fill)',
                 cursor: phraseMatches ? 'pointer' : 'not-allowed',
                 opacity: phraseMatches ? 1 : 0.5,
                 transition: 'opacity 0.15s',

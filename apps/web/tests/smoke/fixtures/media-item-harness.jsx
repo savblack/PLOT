@@ -9,12 +9,17 @@
 // elsewhere, and ?fail=1 as if the save failed.
 // ?plan=books draws the Free plan row from Settings for someone who keeps
 // Books (FreePlanSettingRow); add ?wait=1 for one who changed it recently.
+// ?screen=1 draws the shared Save button for two movies (one saved) and a
+// card's actions as an account whose free plan makes movies and TV read-only.
 import React, { useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { PROGRESS_UNITS } from '@plot/core/mediaCatalog.js';
 import { MediaItemDetail } from '../../../src/components/MediaItemPage.jsx';
 import { FreePlanChoiceDialog } from '../../../src/components/FreePlanChoice.jsx';
 import { FreePlanSettingRow } from '../../../src/components/FreePlanSetting.jsx';
+import { SaveButton } from '../../../src/components/TitleActions.jsx';
+import { cardActions } from '../../../src/components/listCardActions.js';
+import { AppContext } from '../../../src/hooks/useApp.js';
 
 const picture = (w, h, fill) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="${fill}"/></svg>`)}`;
 const ITEMS = {
@@ -73,6 +78,22 @@ export default function Harness() {
           onChange={choose}
         />
       )}
+      {query.get('screen') === '1' && (() => {
+        const watchlist = { loading: false, isInList: id => id === 2, toggle: movie => note(`toggle ${movie.id}`) };
+        const favorites = { isFavorite: () => false, toggleFavorite: () => note('favourite') };
+        const words = { pluralLower: 'favorites' };
+        const kept = cardActions({ tmdb_id: 2, title: 'Saved movie' }, favorites, watchlist, words, true);
+        const fresh = cardActions({ tmdb_id: 1, title: 'New movie' }, favorites, watchlist, words, true);
+        return (
+          <AppContext.Provider value={{ screenReadOnly: true }}>
+            <div data-testid="screen">
+              <SaveButton variant="row" item={{ id: 1, title: 'New movie', media_type: 'movie' }} watchlist={watchlist} />
+              <SaveButton variant="row" item={{ id: 2, title: 'Saved movie', media_type: 'movie' }} watchlist={watchlist} />
+              <span data-testid="card-actions">{`${Object.keys(fresh).join(',')}|${Object.keys(kept).filter(k => k.startsWith('on')).join(',')}`}</span>
+            </div>
+          </AppContext.Provider>
+        );
+      })()}
       {asking && <FreePlanChoiceDialog onChoose={choose} premiumPath="/pricing?from=%2Fmy-lists" />}
       <ol data-testid="log">{log.map((line, i) => <li key={i}>{line}</li>)}</ol>
     </MemoryRouter>

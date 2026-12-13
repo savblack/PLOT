@@ -214,3 +214,38 @@ test('confirmTmdbLink reads a show by its name and first air date', () => {
   // A movie's fields do not stand in for a show's.
   assert.equal(confirmTmdbLink(claim, { id: 22, title: 'A Test Show', release_date: '2011-04-17' }), null);
 });
+
+test('bookGenres keeps real genres and drops library catalog headings', async () => {
+  const { bookGenres, BOOK_GENRE_MAX } = await import('../../mediaCatalog.js');
+  assert.deepEqual(
+    bookGenres(['Brothers and sisters', 'series:A_Series', 'award:some_award=1970', 'genre:tragedy', 'form:novel', 'Ciencia-ficción', 'Science fiction', 'Fiction, Romance, Historical, Regency', 'LITERARY CRITICISM']),
+    ['Tragedy', 'Science fiction', 'Romance', 'Literary criticism'],
+  );
+  // "Fiction" alone is better than nothing, but never sits beside a real genre.
+  assert.deepEqual(bookGenres(['Fiction', 'A place (imaginary)']), ['Fiction']);
+  assert.deepEqual(bookGenres(['Fiction', 'Fantasy fiction']), ['Fantasy']);
+  assert.deepEqual(bookGenres(['Historical fiction', 'Fiction, historical, general']), ['Historical fiction']);
+  // No known genre means no tags, and its own output passes through unchanged.
+  assert.deepEqual(bookGenres(['Brothers and sisters', 42, null]), []);
+  assert.deepEqual(bookGenres(undefined), []);
+  const many = bookGenres(['Fantasy', 'Horror', 'Romance', 'Mystery', 'Thriller', 'Crime']);
+  assert.equal(many.length, BOOK_GENRE_MAX);
+  assert.deepEqual(bookGenres(many), many);
+});
+
+test('a book is stored with tidy genres from all of its subjects', () => {
+  const book = normalizeOpenLibraryBook({
+    key: '/works/OL1W', title: 'A Book',
+    subject: ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Horror tales'],
+  });
+  assert.deepEqual(book.genres, ['Horror']);
+});
+
+test('coverThumbUrl asks each provider for its small cover', async () => {
+  const { coverThumbUrl } = await import('../../mediaCatalog.js');
+  assert.equal(coverThumbUrl('https://covers.openlibrary.org/b/id/1-L.jpg'), 'https://covers.openlibrary.org/b/id/1-M.jpg');
+  assert.equal(coverThumbUrl('https://images.igdb.com/igdb/image/upload/t_cover_big/abc.jpg'), 'https://images.igdb.com/igdb/image/upload/t_cover_small/abc.jpg');
+  assert.equal(coverThumbUrl('https://example.com/c-L.jpg'), 'https://example.com/c-L.jpg');
+  assert.equal(coverThumbUrl(''), null);
+  assert.equal(coverThumbUrl(null), null);
+});

@@ -15,17 +15,31 @@ import { EVENTS } from '@plot/core/analyticsEvents.js';
  * posthog-js is dynamically imported in main.jsx (it's the largest chunk in the
  * app) so it isn't ready the instant the app renders. Calls made before then are
  * queued here and replayed in order once _setPostHogClient() hands us the real
- * client.
+ * client. If analytics is off for this visitor that never happens, and the
+ * calls are dropped instead (_setAnalyticsBlocked).
  */
 let posthogClient = null;
 const pendingCalls = [];
+let blocked = false;
 
 function withPostHog(fn) {
   if (posthogClient) {
     try { fn(posthogClient); } catch { /* analytics must never break UX */ }
-  } else {
+  } else if (!blocked) {
     pendingCalls.push(fn);
   }
+}
+
+/**
+ * main.jsx sets this while the visitor has said no to analytics, or has not
+ * been asked yet in a region where they must be (see
+ * @plot/core/analyticsConsent.js). Calls made meanwhile are dropped rather
+ * than queued, so nothing someone did before saying yes is sent afterwards.
+ * @param {boolean} next
+ */
+export function _setAnalyticsBlocked(next) {
+  blocked = Boolean(next);
+  if (blocked) pendingCalls.length = 0;
 }
 
 export function _setPostHogClient(client) {

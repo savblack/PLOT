@@ -42,6 +42,7 @@ import { tmdb, getTmdbRegion } from '../lib/tmdb';
 import { backdropUrl, posterUrl, logoUrl, Palette, fontFamily, fontSize, spacing, radii } from '../lib/tokens';
 import { useTheme } from '../contexts/ThemeContext';
 import { useAppData } from '../contexts/AppDataContext';
+import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
 import { favoriteWords } from '../lib/spelling';
 import { BROWSE_ENABLED, FAVOURITES_ENABLED, TALENT_PAGES_ENABLED, TOP_FIVE_ENABLED } from '@plot/core/features.js';
 import { findDuplicateCustomList } from '@plot/core/customLists.js';
@@ -177,7 +178,9 @@ function IconBookmark({ saved }: { saved: boolean }) {
 // ── Episode guide ─────────────────────────────────────────────────────
 function EpisodeGuide({ tvId, progress, details, watching, onSeriesFinished, onSeasonChange, scrollRef }: { tvId: number; progress: any; details: any; watching: any; onSeriesFinished?: () => Promise<{ ok: boolean; error?: string }>; onSeasonChange?: (season: number) => void; scrollRef?: RefObject<ScrollView | null> }) {
   const { colors } = useTheme();
-  const { userId } = useAppData();
+  // screenReadOnly: their free plan keeps Books or Games, so a tick (a write
+  // either way, even un-ticking) would be refused. The guide stays to read.
+  const { userId, screenReadOnly } = useAppData();
   const sparse = useEpisodeWatches(userId, tvId);
   const specials = useSpecialEpisodeWatches(userId, tvId);
   const episodeStates = { ...specials.states, ...sparse.states };
@@ -471,7 +474,7 @@ function EpisodeGuide({ tvId, progress, details, watching, onSeriesFinished, onS
             <Text style={styles.seasonPillText}>{MEDIA_PANEL.seasonListLabel(guideSeason)}</Text>
           </View>
         )}
-        {isTracking && episodes.length > 0 && (
+        {isTracking && !screenReadOnly && episodes.length > 0 && (
           <TextLink
             tone="accent"
             onPress={handleToggleSeason}
@@ -514,7 +517,7 @@ function EpisodeGuide({ tvId, progress, details, watching, onSeriesFinished, onS
                 <Text style={[styles.epTitle, watched && styles.epTitleWatched, current && styles.epTitleCurrent]} numberOfLines={2}>{ep.name}</Text>
                 {ep.air_date ? <Text style={styles.epAirDate}>{ep.air_date}</Text> : null}
               </View>
-              {isTracking && (
+              {isTracking && !screenReadOnly && (
                 isToggling ? (
                   <Spinner />
                 ) : (
@@ -552,7 +555,7 @@ function UpNextCard({ tvId, details, progress, whereToWatch, onSeriesFinished }:
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const { watching } = useAppData();
+  const { watching, screenReadOnly } = useAppData();
   const [episodes, setEpisodes] = useState<UpNextEpisode[]>([]);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
@@ -617,7 +620,7 @@ function UpNextCard({ tvId, details, progress, whereToWatch, onSeriesFinished }:
           <Text style={styles.upNextName} numberOfLines={2}>{episode?.name || MEDIA_PANEL.seasonEpisode(season, episodeNumber)}</Text>
           {!!where && <Text style={styles.upNextWhere} numberOfLines={1}>{where}</Text>}
         </View>
-        <Button
+        {!screenReadOnly && <Button
           variant="primary"
           size="sm"
           label={pending ? MEDIA_PANEL.updating : MEDIA.markWatched}
@@ -625,7 +628,7 @@ function UpNextCard({ tvId, details, progress, whereToWatch, onSeriesFinished }:
           onPress={markWatched}
           disabled={pending}
           style={styles.btnInRow}
-        />
+        />}
       </View>
       {seasonTotal > 0 && (
         <View
@@ -710,7 +713,9 @@ function AddToListSheet({ item, customLists, topLists, onClose }: {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { lists, isInList, addItem, removeItem, createList } = customLists;
-  const { profile } = useAppData();
+  // screenReadOnly (free plan keeps Books or Games): the sheet only opens for
+  // a title already on a list, and only offers taking it off.
+  const { profile, screenReadOnly } = useAppData();
   const [showUpgrade, setShowUpgrade] = useState(false);
   const router = useRouter();
   const { choose, dialog: chooseDialog } = useDialog();
@@ -753,7 +758,7 @@ function AddToListSheet({ item, customLists, topLists, onClose }: {
       <UpgradeSheet visible={showUpgrade} reason="lists" onClose={() => setShowUpgrade(false)} onCompare={() => { onClose(); router.push(PREMIUM_SETTINGS_PATH as any); }} />
       <View style={styles.lsBody}>
 
-        {!!topLists && (
+        {!!topLists && !screenReadOnly && (
           <View style={styles.lsTopSection}>
             <TouchableOpacity style={styles.lsRow} onPress={() => setTopOpen(o => !o)} activeOpacity={0.7}>
               <View style={{ flex: 1 }}>
@@ -808,6 +813,7 @@ function AddToListSheet({ item, customLists, topLists, onClose }: {
           )}
           {lists.map((list: any) => {
             const checked = isInList(list.id, item.id);
+            if (screenReadOnly && !checked) return null;
             return (
               <TouchableOpacity
                 key={list.id}
@@ -827,7 +833,7 @@ function AddToListSheet({ item, customLists, topLists, onClose }: {
           })}
         </ScrollView>
 
-        {creating ? (
+        {screenReadOnly ? null : creating ? (
           <View style={styles.lsCreateRow}>
             <TextInput
               style={styles.lsInput}
@@ -889,7 +895,7 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const { userId, profile, watchlist, watching, favorites, history, customLists, topLists, privateNotes } = useAppData();
+  const { userId, profile, watchlist, watching, favorites, history, customLists, topLists, privateNotes, screenReadOnly } = useAppData();
   const art = useUserArtwork();
   const { open: openTitle } = useMediaPanel();
   const router = useRouter();
@@ -1434,8 +1440,12 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
                   </View>
                 </View>
 
+                {/* screenReadOnly: their free plan keeps Books or Games, and the
+                    database refuses every movie and TV add or change. Only the
+                    controls that take something off stay (removing is allowed),
+                    with one line saying why. */}
                 <View style={styles.actionsRow}>
-                  <TouchableOpacity
+                  {(!screenReadOnly || inList) && <TouchableOpacity
                     style={[styles.pill, inList && styles.pillSaved]}
                     onPress={handleSaveFromPanel}
                     accessibilityRole="button"
@@ -1444,9 +1454,9 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
                     <Text style={[styles.pillText, inList ? { color: colors.statusWatched } : { color: colors.textPrimary }]} numberOfLines={1}>
                       {inList ? MEDIA_PANEL.inWatchlist : MEDIA_PANEL.addToWatchlist}
                     </Text>
-                  </TouchableOpacity>
+                  </TouchableOpacity>}
 
-                  <View>
+                  {(!screenReadOnly || isWatching || watched) && <View>
                     <TouchableOpacity
                       style={[styles.pill, isWatching && styles.pillWatching, watched && !isWatching && styles.pillSaved]}
                       onPress={() => setStatusMenuOpen(open => !open)}
@@ -1473,7 +1483,7 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
                     )}
                     {statusMenuOpen && (
                       <View style={styles.statusMenu}>
-                        {!isMovie && (
+                        {!isMovie && !screenReadOnly && (
                           <TouchableOpacity
                             style={styles.statusOption}
                             onPress={() => runStatusAction(async () => {
@@ -1491,12 +1501,12 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
                             <Text style={styles.statusOptionText}>{MEDIA_PANEL.watching}</Text>
                           </TouchableOpacity>
                         )}
-                        <TouchableOpacity style={styles.statusOption} onPress={() => runStatusAction(() => markWatchedNow(false))}>
+                        {!screenReadOnly && <TouchableOpacity style={styles.statusOption} onPress={() => runStatusAction(() => markWatchedNow(false))}>
                           <Text style={styles.statusOptionText}>{MEDIA.watched}</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity style={styles.statusOption} onPress={() => runStatusAction(() => markWatchedNow(true))}>
+                        </TouchableOpacity>}
+                        {!screenReadOnly && <TouchableOpacity style={styles.statusOption} onPress={() => runStatusAction(() => markWatchedNow(true))}>
                           <Text style={styles.statusOptionText}>{MEDIA_PANEL.didntFinish}</Text>
-                        </TouchableOpacity>
+                        </TouchableOpacity>}
                         {(isWatching || watched) && (
                           <TouchableOpacity
                             style={styles.statusOption}
@@ -1514,10 +1524,10 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
                         )}
                       </View>
                     )}
-                  </View>
+                  </View>}
 
                   <View style={styles.iconGroup}>
-                    {FAVOURITES_ENABLED && (
+                    {FAVOURITES_ENABLED && (!screenReadOnly || isFav) && (
                       <TouchableOpacity
                         style={[styles.iconBtn, isFav && styles.iconBtnFav]}
                         onPress={() => favorites.toggleFavorite({ ...details, id: itemId, media_type: itemType })}
@@ -1528,19 +1538,21 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
                         <IconHeart filled={isFav} />
                       </TouchableOpacity>
                     )}
-                    <TouchableOpacity
+                    {(!screenReadOnly || isInAnyList) && <TouchableOpacity
                       style={[styles.iconBtn, isInAnyList && styles.iconBtnOn]}
                       onPress={() => { setStatusMenuOpen(false); setShowListSheet(true); }}
                       accessibilityRole="button"
                       accessibilityLabel={isInAnyList ? MEDIA_PANEL.onList : MEDIA_PANEL.list}
                     >
                       <IconList active={isInAnyList} />
-                    </TouchableOpacity>
+                    </TouchableOpacity>}
                     <TouchableOpacity style={styles.iconBtn} onPress={handleShare} accessibilityRole="button" accessibilityLabel={COMMON.share}>
                       <IconShare />
                     </TouchableOpacity>
                   </View>
                 </View>
+
+                {screenReadOnly && <Text style={styles.readOnlyNote}>{FREE_PLAN.readOnly.screen}</Text>}
 
                 {!isMovie && details && (inList || isWatching) && (
                   <EpisodeAlertsCard show={details} />
@@ -1635,7 +1647,7 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
                             <Text style={styles.providersEmpty}>
                               {watchRegionName ? `Not streaming in ${watchRegionName} yet.` : 'Not streaming anywhere yet.'}
                             </Text>
-                            {showStreamingArrivalAsk(itemType, hasWatchOffers) && details?.title && (
+                            {showStreamingArrivalAsk(itemType, hasWatchOffers) && details?.title && (!screenReadOnly || inList) && (
                               <StreamingArrivalAsk
                                 userId={userId}
                                 movie={{ id: details.id, title: details.title }}
@@ -1796,7 +1808,9 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
           </View>
         </ScrollView>
 
-        {!loading && !error && details && (
+        {/* Read-only on their free plan: nothing to offer an unwatched title,
+            and a watched one shows its rating, review and note without editing. */}
+        {!loading && !error && details && (!screenReadOnly || watched) && (
           <TitleFootBar
             key={`${itemType}:${itemId}`}
             itemId={itemId}
@@ -1809,7 +1823,7 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
             watchedAt={savedWatchedAt}
             isTv={!isMovie}
             isWatching={isWatching}
-            busy={footBusy || !!statusPending}
+            busy={footBusy || !!statusPending || screenReadOnly}
             isPublicProfile={!!profile?.is_public}
             hasUser={!!userId}
             privateNotes={privateNotes}
@@ -1989,6 +2003,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   providerChipRentBuy: { opacity: 0.8 },
   providerLogo: { width: 24, height: 24, borderRadius: 6 },
   providerName: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.xs, color: colors.textPrimary, maxWidth: 90 },
+  readOnlyNote: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, lineHeight: 19, color: colors.textSecondary, marginBottom: spacing.md },
   providersEmpty: { fontFamily: fontFamily.sans, fontSize: fontSize.xs, color: colors.textMuted, marginBottom: spacing.md, lineHeight: 18 },
   providerSublabel: { fontFamily: fontFamily.sansBold, fontSize: 10, letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textMuted, marginTop: spacing.xs, marginBottom: spacing.sm },
   // Trailer card — 16:9 backdrop with a play affordance; opens YouTube on tap.

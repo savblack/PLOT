@@ -20,7 +20,7 @@ import ActivationNudge from './ActivationNudge.jsx';
 import { useActivationNudge } from '../hooks/useActivationNudge.js';
 
 export default function HomeTopCards() {
-  const { user, profile } = useApp();
+  const { user, profile, screenReadOnly } = useApp();
   const imports = useImportJobs(user?.id);
   const importShowing = importCardsShown(imports).length > 0;
   const allowed = homeTopCardsAllowed({ importsLoading: imports.loading });
@@ -40,7 +40,9 @@ export default function HomeTopCards() {
   return (
     <>
       <ImportJobCard imports={imports} />
-      {allowed.checklist && (nudgeShowing
+      {/* Read-only on their free plan: the checklist and the nudge only ask for
+          movie and TV saves, which are refused, so neither shows. */}
+      {allowed.checklist && !screenReadOnly && (nudgeShowing
         ? <ActivationNudge surface="home" sources={nudge.sources} />
         : firstWeekShowing ? <PremiumFirstWeek onChange={setFirstWeek} /> : <FinishingTouches />)}
     </>

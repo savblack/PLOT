@@ -7,6 +7,7 @@ import { emit, NOTICE_EVENT } from '@plot/core/events.js';
 import { addTargets, isAllSelected, runBulk, toggleAllSelection, visibleSelection } from '@plot/core/listSelection.js';
 import { EVENTS, track } from '../lib/analytics.js';
 import ResponsiveDialog from './ResponsiveDialog.jsx';
+import { useApp } from '../hooks/useApp.js';
 import './ListSelection.css';
 
 const S = CUSTOM_LISTS.selection;
@@ -52,7 +53,10 @@ export function SelectToggle({ active, onToggle, buttonRef }) {
  *   ids: selectableIds() of the titles showing; removeOne / addOne: the same
  *   single-title paths the rest of the app uses, returning truthy on success
  */
-export function SelectionBar({ selection, ids, kind, removeOne, undoAction, undoMeta, lists = [], currentListId = null, addOne }) {
+export function SelectionBar({ selection, ids, kind, removeOne, undoAction, undoMeta, lists = [], currentListId = null, addOne: addOneProp }) {
+  // Movies and TV read-only on their free plan: removing stays, adding to
+  // another list is refused, so it is not offered.
+  const addOne = useApp()?.screenReadOnly ? undefined : addOneProp;
   const [busy, setBusy] = useState(/** @type {'remove' | 'add' | null} */ (null));
   const [error, setError] = useState(/** @type {string | null} */ (null));
   const [picking, setPicking] = useState(false);

@@ -34,6 +34,58 @@ function statusLabel(kind, status) {
 function groupForKind(kind) {
   return kind === "game" ? "games" : "books";
 }
+var BOOK_GENRES = [
+  ["Science fiction", ["science fiction", "sci-fi", "ciencia-ficcion", "ciencia ficcion"]],
+  ["Historical fiction", ["historical fiction", "fiction, historical"]],
+  ["Fantasy", ["fantasy"]],
+  ["Horror", ["horror"]],
+  ["Romance", ["romance", "love stories"]],
+  ["Mystery", ["mystery", "detective"]],
+  ["Thriller", ["thriller", "suspense"]],
+  ["Crime", ["crime"]],
+  ["Dystopian", ["dystopia"]],
+  ["Adventure", ["adventure"]],
+  ["Tragedy", ["tragedy", "tragedies"]],
+  ["Gothic", ["gothic"]],
+  ["Young adult", ["young adult"]],
+  ["Children's", ["children's", "childrens", "juvenile"]],
+  ["Comics", ["comic books", "comics", "graphic novel"]],
+  ["Poetry", ["poetry"]],
+  ["Short stories", ["short stories"]],
+  ["Biography", ["biography", "autobiography"]],
+  ["Memoir", ["memoir"]],
+  ["Humor", ["humor", "humour", "satire"]],
+  ["Classics", ["classic"]],
+  ["Literary criticism", ["literary criticism", "criticism and interpretation", "history and criticism", "study guides"]],
+  ["Drama", ["drama"]],
+  ["Nonfiction", ["nonfiction", "non-fiction"]]
+];
+var BOOK_GENRE_MAX = 4;
+function bookGenres(subjects) {
+  const found = [];
+  let fiction = false;
+  for (const raw of Array.isArray(subjects) ? subjects : []) {
+    if (typeof raw !== "string") continue;
+    const prefixed = /^([a-z_]+):(.*)$/i.exec(raw.trim());
+    if (prefixed && prefixed[1].toLowerCase() !== "genre") continue;
+    const text = (prefixed ? prefixed[2] : raw).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/_/g, " ").trim();
+    if (!text) continue;
+    if (text === "fiction") {
+      fiction = true;
+      continue;
+    }
+    const match = BOOK_GENRES.find(([, words]) => words.some((word) => text.includes(word)));
+    if (match && !found.includes(match[0])) found.push(match[0]);
+  }
+  if (!found.length && fiction) return ["Fiction"];
+  return found.slice(0, BOOK_GENRE_MAX);
+}
+function coverThumbUrl(url) {
+  if (typeof url !== "string" || !url) return null;
+  if (url.startsWith("https://covers.openlibrary.org/")) return url.replace(/-L\.jpg$/, "-M.jpg");
+  if (url.startsWith("https://images.igdb.com/")) return url.replace("/t_cover_big/", "/t_cover_small/");
+  return url;
+}
 function cleanString(value) {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
@@ -61,7 +113,7 @@ function normalizeOpenLibraryBook(doc) {
     coverUrl: Number.isInteger(doc.cover_i) ? `https://covers.openlibrary.org/b/id/${doc.cover_i}-L.jpg` : null,
     description: null,
     // search.json carries none; the work page does.
-    genres: Array.isArray(doc.subject) ? doc.subject.filter(cleanString).slice(0, 5) : [],
+    genres: bookGenres(doc.subject),
     creators: authors.map((name) => ({ name, role: "author" })),
     externalIds: { olid, ...isbns.length ? { isbn13: isbns.slice(0, 20) } : {} },
     extension: {
@@ -174,12 +226,15 @@ function confirmTmdbLink(claim, body) {
 }
 export {
   ALSO_AS_MAX,
+  BOOK_GENRE_MAX,
   DESCRIPTION_MAX,
   MEDIA_STATUSES,
   MINUTES_PER_PAGE,
   PROGRESS_UNITS,
   STATUS_LABELS,
+  bookGenres,
   confirmTmdbLink,
+  coverThumbUrl,
   groupForKind,
   hoursForItem,
   normalizeIgdbGame,
