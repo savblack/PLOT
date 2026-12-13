@@ -288,9 +288,10 @@ async function titlesSitemap(req: Request, mode: string): Promise<Response> {
   return sitemapResponse((await storeTitlesSitemap()).xml);
 }
 
-// Set the first time the keep-list is seen holding a row. Until then a miss
-// may mean "the list has not loaded", which is not the same as "not kept".
-let keepListSeen = false;
+// When the keep-list was last seen holding a row. Without a recent sighting a
+// miss may mean "the list is empty", which is not the same as "not kept".
+const KEEP_LIST_SEEN_TTL_MS = 10 * 60 * 1000;
+let keepListSeenAt = 0;
 
 async function keepListIsEmpty(): Promise<boolean | null> {
   const { data, error } = await admin().from('title_indexable_titles').select('tmdb_id').limit(1);
@@ -314,16 +315,16 @@ async function titleIsKeepIndexed(type: 'movie' | 'tv', id: number): Promise<'me
     return 'unknown';
   }
   if (data !== null) {
-    keepListSeen = true;
+    keepListSeenAt = Date.now();
     return 'member';
   }
-  if (!keepListSeen) {
+  if (Date.now() - keepListSeenAt > KEEP_LIST_SEEN_TTL_MS) {
     const empty = await keepListIsEmpty();
     if (empty !== false) {
       reportError('title-page', 'keep-list is empty or unreadable; treating the lookup as unknown');
       return 'unknown';
     }
-    keepListSeen = true;
+    keepListSeenAt = Date.now();
   }
   return 'not-member';
 }

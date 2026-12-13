@@ -51,6 +51,11 @@ async function loadKeepIndexKeys() {
     }
     const body = await res.json();
     const keys = new Set(Array.isArray(body.keys) ? body.keys : []);
+    // The keep-list is never legitimately empty. Trusting an empty answer
+    // would noindex every title page for an hour.
+    if (keys.size === 0) {
+      return staleUsable ? { keys: allowlistMemory.keys, state: 'loaded' } : { keys: new Set(), state: 'unknown' };
+    }
     allowlistMemory = { keys, at: Date.now() };
     return { keys, state: 'loaded' };
   } catch {

@@ -1,6 +1,6 @@
 # SEO recovery stack, rebuilt on today's main
 
-**Status:** paused (rebuild unfinished, usage limit reached; nothing merged, nothing written to production)
+**Status:** paused (rebuild finished, draft pull request open, waiting for Savannah's go to merge; nothing merged, nothing written to production)
 **Last updated:** 2026-12-13
 
 ## In everyday words
@@ -33,48 +33,45 @@ database.
     `adultTitleReason()` clears it, in the edge function and the generated
     Cloudflare renderer. `TITLE_CACHE_VERSION` is 12.
   - Article author is the Plot organization; `apps/website/authors/` is not added.
-  - Migrations renumbered to run after main's newest:
-    `20261213110000_title_indexability`, `20261213110100_title_keep_list`,
-    `20261213110200_title_editor_summaries`.
-- **Checks passed so far:** `pnpm run check`; `test:website` (130);
-  `test:marketing` (305); web unit (761); core unit (1783); `edge:check`
-  (43 functions, 197 tests); `migrations:check`; `migrations:contract`;
-  `db:block-clause`.
-- **Checks not run:** `db:migration-test` and `db:function-diff` (no local
-  Postgres 17 on this machine); `staging:test` (CI runs it on a pull request
-  that touches migrations); `scripts/tests/titlePageIndexWrite.test.mjs`
-  (starts a local Postgres, blocked by the sandbox).
-- **Migration review (second agent, 13 Dec 2026): ship only after fixes.**
-  Fixed in `20261213110100_title_keep_list.sql`:
-  - `import_title_keep_signals` raised on every call (`r.elem`); confirmed on
-    a local Postgres 17 and fixed.
-  - A re-import cleared `is_adult`; now it never clears it.
-  - The refresh removed seeded rows whose reasons are `us_streaming_top10` or
-    `tracked_title`; both are now protected.
-  STILL OPEN, do not merge until done:
-  1. Allowlist is capped at 1,000 rows (PostgREST) but the list has 3,703.
-     `titleIndexAllowlist()` in `supabase/functions/title-page/index.ts` must
-     page through `title_indexable_titles` ordered by media_type, tmdb_id.
-  2. Empty keep-list window: every page noindex, and the 02:20 UTC cron
-     stores an empty sitemap. Plan: a fourth migration that loads the 3,703
-     CSV rows through `import_title_keep_signals`, plus guards (503 from the
-     allowlist on zero keys, never store a 0-URL sitemap, edge lookup returns
-     `unknown` while the list is empty). Add a test that the migration's row
-     count equals the CSV's.
-  3. Sitemap URLs all redirect: the view's title is `movie/123`. Join
-     `title_page_index` for the real title, fill missing ones from TMDB in
-     `buildTitlesSitemap` and record them, and leave untitled rows out.
-  4. `refresh_title_keep_list`: add `distinct` to the trending insert (a
-     duplicate item aborts it). Nothing schedules it yet.
-  5. Sitemap paging orders by `tmdb_id` only; add `media_type`.
-  6. Delete `20261213110000_title_indexability.sql`: the next migration drops
-     everything it creates. Update the "DO NOT apply" header comments.
-  7. `database.types.ts` was hand-edited and lacks the editor summary
-     objects; regenerate after the migrations apply.
-  8. Re-running either seed script undoes later decisions (reactivates
-     removed rows; demotes approved summaries to draft).
-  Then rerun every check, run the migrations on the local Postgres 17
-  (`/opt/homebrew/opt/postgresql@17/bin`, needs `LC_ALL=en_US.UTF-8`), and
-  open one draft pull request.
-- **Next action:** item 1 above.
+  - Three migrations, numbered after main's newest:
+    `20261213110100_title_keep_list`, `20261213110200_title_editor_summaries`,
+    `20261213110300_title_keep_list_seed`. #1836's own migration is dropped
+    (the keep-list one removed everything it created).
+  - The seed migration loads the 3,703 CSV rows in the same deploy, marks the
+    29 that `adultTitleReason()` flagged against TMDB on 13 Dec 2026, and
+    writes log rows. TMDB still had all 3,703.
+  - `title-page/index.ts` pages the whole keep-list (ordered by media_type,
+    tmdb_id, until an empty page). An empty or unreadable list gives a 503
+    allowlist, an `unknown` lookup and no sitemap write. The Cloudflare layer
+    also refuses an empty allowlist.
+  - The view takes titles from `title_page_index`; the sitemap build fills
+    missing ones from TMDB in saved chunks of 300 and leaves untitled rows out.
+  - `origin/main` (a3a22e875) merged in on 13 Dec 2026.
+- **Checks passed (13 Dec 2026, after the last code change):** `pnpm run check`;
+  `pnpm run lint`; `test:website` (130); `test:marketing` (305); web unit
+  (764); core unit (1783); `scripts/tests/*` incl. `titlePageIndexWrite`
+  (outside the sandbox); `edge:check` (43 functions, 197 tests);
+  `migrations:check`; `migrations:contract`; `db:block-clause`. The three
+  migrations ran in order on a throwaway local Postgres 17: 3,703 loaded,
+  29 adult, 3,674 in the view, 3,674 log rows.
+- **Checks not run:** `db:migration-test`, `db:function-diff`, `db:write-paths`
+  and `db:drift` read production, which was not asked for; `staging:test`.
+  CI runs the scrubbed-snapshot and Staging versions on the pull request.
+- **Migration review (second agent, twice on 13 Dec 2026):** second pass says
+  no blocking defects. Its open notes, none fixed here:
+  1. Do not run or schedule `refresh_title_keep_list()` yet. It adds rows
+     without the adult check, and its first run removes seed rows whose only
+     reasons are database-derived (108 on an empty local database).
+  2. After the deploy, trigger `title-page?sitemap=refresh` once and check
+     `url_count` is near 3,674. The first build may need more than one run
+     while it looks up titles. Until a build finishes the old sitemap stays.
+  3. `20261213110200_title_editor_summaries.sql` is not re-runnable; it fails
+     on a database that already has those objects (Staging was not checked).
+  4. `database.types.ts` lacks the editor summary objects; regenerate with
+     `pnpm run gen:db-types` after the migrations apply.
+  5. Re-running `scripts/seed-title-keep-list.mjs --apply` or the summaries
+     seed undoes later decisions. The migration has replaced the first one.
+- **Next action:** wait for Savannah's go, then delete this file in the last
+  commit and squash-merge with a hand-written message (no `[skip ci]`).
+  Close #1836, #1860, #1861, #1863, #1864, #1865 only after it merges.
 - **Not included:** #1837 (sitemap lastmod), which also conflicts with main.

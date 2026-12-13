@@ -217,9 +217,9 @@ test('a first title visit renders from direct TMDB without Supabase', async () =
   globalThis.fetch = async (url, options) => {
     const parsed = new URL(url);
     calls.push({ url: parsed, options });
-    // The allowlist endpoint returns an empty set (title not on keep-list).
+    // The allowlist holds other titles, not this one (title not on keep-list).
     if (parsed.searchParams.get('index-allowlist') === '1') {
-      return new Response(JSON.stringify({ keys: [] }), {
+      return new Response(JSON.stringify({ keys: ['tv:1'] }), {
         status: 200,
         headers: { 'content-type': 'application/json' },
       });
