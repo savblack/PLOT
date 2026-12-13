@@ -115,7 +115,7 @@ test('the question at the end of the 14 days: Premium, or one pick that is confi
   await expect(dialog.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
   const options = dialog.getByRole('radiogroup', { name: 'Keep one for free' });
   await expect(options.getByRole('radio')).toHaveText(['Movies and TV', 'Books and audiobooks', 'Games']);
-  await expect(dialog.getByText('You can change this once every 30 days in Settings.')).toBeVisible();
+  await expect(dialog.getByText('You can change this later in Settings.')).toBeVisible();
 
   // Nothing picked: nothing to confirm, and Escape does not close it.
   await expect(dialog.getByRole('button', { name: 'Keep one for free' })).toBeDisabled();

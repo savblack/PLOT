@@ -28,7 +28,9 @@ export const FREE_PLAN = {
     bodyPickOnly: 'Pick one to keep tracking for free.',
     kept: 'Everything you saved stays in your library.',
     pickHeading: 'Keep one for free',
-    changeLater: 'You can change this once every 30 days in Settings.',
+    // Only that it is possible. How often is said in Settings, when they go
+    // to change it (Savannah, 13 Dec 2026: the question should not invite it).
+    changeLater: 'You can change this later in Settings.',
     confirm: (name) => `Keep ${name}`,
     saving: 'Saving',
     failed: "Couldn't save. Try again.",
