@@ -406,25 +406,33 @@ test('homePlaceShelves: watching first, then the Discover shelves, gaps tolerate
 
 /* ── Title + person ── */
 
-test('titleNameSplits reads the tail of a query as a name, longest first', () => {
-  assert.deepEqual(titleNameSplits('falling aj kapa'), [
-    { title: 'falling', name: 'aj kapa' },
-    { title: 'falling aj', name: 'kapa' },
+test('titleNameSplits reads either end of a query as a name, longest first', () => {
+  // "kj" alone is too short to be a name, so that one split is missing.
+  assert.deepEqual(titleNameSplits('falling kj apa'), [
+    { title: 'falling', name: 'kj apa' },
+    { title: 'apa', name: 'falling kj' },
+    { title: 'falling kj', name: 'apa' },
+    { title: 'kj apa', name: 'falling' },
+  ]);
+  assert.deepEqual(titleNameSplits('kj apa falling'), [
+    { title: 'kj', name: 'apa falling' },
+    { title: 'falling', name: 'kj apa' },
+    { title: 'kj apa', name: 'falling' },
   ]);
   // Never more than three words of name, and a title word is always left.
   assert.deepEqual(
     titleNameSplits('one two three four five').map(split => split.name),
-    ['three four five', 'four five', 'five'],
+    ['three four five', 'one two three', 'four five', 'one two', 'five', 'one'],
   );
 });
 
 test('titleNameSplits leaves alone what cannot be a title and a name', () => {
   assert.deepEqual(titleNameSplits('falling'), []);
   assert.deepEqual(titleNameSplits(''), []);
-  // "the" is not a title, and a lone two-letter word or a number is not a name.
+  // "the" is neither a title nor a name; nor is a lone two-letter word or a number a name.
   assert.deepEqual(titleNameSplits('the office'), []);
   assert.deepEqual(titleNameSplits('7 up'), []);
-  assert.deepEqual(titleNameSplits('apollo 13'), []);
+  assert.deepEqual(titleNameSplits('apollo 13'), [{ title: '13', name: 'apollo' }]);
 });
 
 test('personNameMatches wants every typed word in the name', () => {
@@ -444,7 +452,7 @@ test('creditsMatchingTitle keeps the credits that answer the title, once each', 
       { id: 2, media_type: 'movie', title: 'Something Else' },
       { id: 3, media_type: 'tv', name: 'Falling Water' },
       { id: 4, media_type: 'movie', title: 'Falling', adult: true },
-      // "fall" is inside the word, not a word of the title.
+      // "falling" is inside the word here, not the start of one.
       { id: 5, media_type: 'movie', title: 'Freefalling' },
       { id: 6, media_type: 'movie', title: 'Before the Falling' },
     ],
@@ -453,6 +461,8 @@ test('creditsMatchingTitle keeps the credits that answer the title, once each', 
 
   assert.deepEqual(creditsMatchingTitle(credits, 'falling').map(row => row.id), [1, 3, 6]);
   assert.deepEqual(creditsMatchingTitle(credits, 'falling', { mediaType: 'tv' }).map(row => row.id), [3]);
+  // A half-typed word still finds its title.
+  assert.deepEqual(creditsMatchingTitle(credits, 'fal').map(row => row.id), [1, 3, 6]);
   assert.deepEqual(creditsMatchingTitle(credits, 'heat'), []);
   assert.deepEqual(creditsMatchingTitle(null, 'falling'), []);
 });

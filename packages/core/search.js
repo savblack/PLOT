@@ -333,10 +333,10 @@ export function rankSearchResults(results = [], intent = {}) {
     .map(entry => entry.result);
 }
 
-/* ── Title + person ("falling aj kapa") ──
-   People add an actor or director after a title to say which one they mean.
+/* ── Title + person ("falling kj apa", "kj apa falling") ──
+   People add an actor or director beside a title to say which one they mean.
    TMDB matches the whole string against titles, so that finds nothing. These
-   three helpers let tmdb.searchTitles read the tail as a name instead. */
+   three helpers let tmdb.searchTitles read one end of it as a name instead. */
 
 /** A name is rarely longer than this, and each extra length is a request. */
 const MAX_NAME_WORDS = 3;
@@ -344,10 +344,12 @@ const MAX_NAME_WORDS = 3;
 const MIN_LONE_NAME_LENGTH = 3;
 
 /**
- * The ways a query could be a title followed by a name, longest name first:
- * "falling aj kapa" gives ("falling", "aj kapa") then ("falling aj", "kapa").
- * The name only ever comes off the end, and at least one real title word
- * (not just "the") has to be left.
+ * The ways a query could be a title with a name beside it, longest name
+ * first, and for each length the name after the title before the name in
+ * front of it. "falling kj apa" gives ("falling", "kj apa"), then
+ * ("apa", "falling kj"), then ("falling kj", "apa"); "kj" alone is too short
+ * to be a name. The name only ever comes off one end, and at least one real
+ * title word (not just "the") has to be left.
  *
  * @param {string} [title] The parsed title (parseSearchQuery().title).
  * @returns {{ title: string, name: string }[]}
@@ -355,20 +357,25 @@ const MIN_LONE_NAME_LENGTH = 3;
 export function titleNameSplits(title = '') {
   const words = String(title ?? '').trim().split(/\s+/).filter(Boolean);
   const splits = [];
-  for (let count = Math.min(MAX_NAME_WORDS, words.length - 1); count >= 1; count--) {
-    const titlePart = words.slice(0, words.length - count).join(' ');
-    const name = words.slice(words.length - count).join(' ');
+  const add = (titleWords, nameWords) => {
+    const titlePart = titleWords.join(' ');
+    const name = nameWords.join(' ');
     const normalizedName = normalizeTitle(name);
-    if (!withoutFillerWords(normalizeTitle(titlePart))) continue;
-    if (!/[a-z]/.test(normalizedName) || !withoutFillerWords(normalizedName)) continue;
-    if (count === 1 && normalizedName.length < MIN_LONE_NAME_LENGTH) continue;
+    if (!withoutFillerWords(normalizeTitle(titlePart))) return;
+    if (!/[a-z]/.test(normalizedName) || !withoutFillerWords(normalizedName)) return;
+    if (nameWords.length === 1 && normalizedName.length < MIN_LONE_NAME_LENGTH) return;
     splits.push({ title: titlePart, name });
+  };
+  for (let count = Math.min(MAX_NAME_WORDS, words.length - 1); count >= 1; count--) {
+    add(words.slice(0, words.length - count), words.slice(words.length - count));
+    add(words.slice(count), words.slice(0, count));
   }
   return splits;
 }
 
-/** titleMatchScore's rung for "contains the query as whole words". */
-const WHOLE_WORD_MATCH_SCORE = 45;
+/** Does `query` begin the title, or begin one of its words? Both normalized. */
+const startsAWord = (candidate, query) =>
+  candidate.startsWith(query) || candidate.includes(` ${query}`);
 
 const squash = (normalized) => normalized.replace(/ /g, '');
 
@@ -393,10 +400,11 @@ export function personNameMatches(personName, typedName) {
 /**
  * The titles in a person's credits (TMDB combined_credits: cast and crew)
  * that answer the title half of the query. One row per title, however many
- * jobs the person had on it. The typed title has to appear as whole words:
- * "her spike jonze" must not bring up "Where the Wild Things Are" for the
- * "her" inside "Where". An empty list means the tail was not a name
- * after all, or not this person, and the caller should change nothing.
+ * jobs the person had on it. The typed title has to start a word of the
+ * title: "kj apa fal" already finds "Falling" while it is being typed, but
+ * "her spike jonze" does not bring up "Where the Wild Things Are" for the
+ * "her" inside "Where". An empty list means that end of the query was not a
+ * name after all, or not this person, and the caller should change nothing.
  *
  * @param {{ cast?: any[], crew?: any[] } | null | undefined} credits
  * @param {string} title
@@ -410,7 +418,7 @@ export function creditsMatchingTitle(credits, title, { mediaType = null } = {}) 
   return [...(Array.isArray(credits?.cast) ? credits.cast : []), ...(Array.isArray(credits?.crew) ? credits.crew : [])]
     .filter(row => row?.id && !row.adult && (row.media_type === 'movie' || row.media_type === 'tv'))
     .filter(row => !mediaType || row.media_type === mediaType)
-    .filter(row => bestTitleScore(row, [query]) >= WHOLE_WORD_MATCH_SCORE)
+    .filter(row => candidateTitles(row).some(candidate => startsAWord(normalizeTitle(candidate), query)))
     .filter(row => {
       const key = `${row.media_type}:${row.id}`;
       if (seen.has(key)) return false;

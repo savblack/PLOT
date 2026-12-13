@@ -364,14 +364,15 @@ const dedupeResults = (results) => {
 const MAX_NAME_PEOPLE = 3;
 
 /**
- * "falling aj kapa": the titles called something like "falling" that someone
- * called "aj kapa" worked on, best match first. Empty when the tail of the
- * query is not a person, or that person has no such title, so a query that is
- * simply a title nobody has heard of comes back unchanged.
+ * "falling kj apa" or "kj apa falling": the titles called something like
+ * "falling" that someone called "kj apa" worked on, best match first. Empty
+ * when neither end of the query is a person, or that person has no such
+ * title, so a query that is simply a title nobody has heard of comes back
+ * unchanged.
  *
  * Only runs once the ordinary search has failed to answer the query, so a
  * plain title search still costs one request. When it does run it costs one
- * person search per split (three at most), then one credits request per
+ * person search per split (six at most), then one credits request per
  * person (three at most). Failures read as "no person": this is an extra,
  * and must never take the ordinary results down with it.
  *
@@ -388,7 +389,7 @@ const searchTitlesByPerson = async (title, intent) => {
     splits.map(split => quiet(fetchFromTMDB('/search/person', { query: split.name }))),
   );
 
-  // Longest name first, so "aj kapa" is tried before every "kapa".
+  // Longest name first, so "kj apa" is tried before everyone called "Apa".
   const people = [];
   const seen = new Set();
   splits.forEach((split, index) => {
@@ -413,30 +414,42 @@ const searchTitlesByPerson = async (title, intent) => {
   )));
 };
 
+/** titleMatchScore's rungs, best first: exact, exact bar "the", prefix, whole words. */
+const TITLE_MATCH_RUNGS = [100, 90, 70, 45];
+
 /**
- * Last resort for a query with no results: drop the words after the title
- * and search for what is left, keeping as much of the title as still finds
- * something. "falling aj kapa", with no such person on TMDB, becomes
- * "falling". One request per split (three at most), and only ever for a
- * query that would otherwise show an empty list.
+ * Last resort for a query with no results: drop the words at one end and
+ * search for what is left. "falling aj kapa" and "aj kapa falling", with no
+ * such person on TMDB, both become "falling". Whichever shortened title TMDB
+ * answers best wins (an exact title beats a title that merely contains the
+ * words), then the one that keeps the most words. One request per split (six
+ * at most), and only ever for a query that would otherwise show an empty list.
  *
  * @param {string} title parseSearchQuery().title
  * @param {{ mediaType?: 'movie'|'tv'|null, year?: number|null }} intent
  * @returns {Promise<Record<string, any>[]>}
  */
 const searchTitleWithoutTail = async (title, intent) => {
-  // titleNameSplits lists the longest name first; here the longest title wins.
-  const splits = titleNameSplits(title).reverse();
+  // titleNameSplits lists the longest name first; here the longest title goes
+  // first. The sort is stable, so dropping the tail still precedes dropping the head.
+  const wordCount = (text) => text.split(' ').length;
+  const splits = titleNameSplits(title).sort((a, b) => wordCount(b.title) - wordCount(a.title));
   if (!splits.length) return [];
 
   const endpoint = intent.mediaType ? `/search/${intent.mediaType}` : '/search/multi';
   const found = await Promise.all(splits.map(split =>
     fetchFromTMDB(endpoint, { query: split.title }).catch(() => null)));
+  // Titles only: /search/multi also returns people, and a person called "AJ"
+  // is not an answer to the title "aj".
+  const answers = splits.map((split, index) => ({
+    title: split.title,
+    results: withMediaType(found[index]?.results, intent.mediaType)
+      .filter(result => result?.media_type === 'movie' || result?.media_type === 'tv'),
+  }));
 
-  for (const [index, split] of splits.entries()) {
-    const results = withMediaType(found[index]?.results, intent.mediaType);
-    if (!hasTitleMatch(results, split.title)) continue;
-    return rankSearchResults(results, { ...intent, title: split.title, rawQuery: split.title });
+  for (const rung of TITLE_MATCH_RUNGS) {
+    const best = answers.find(answer => hasTitleMatch(answer.results, answer.title, rung));
+    if (best) return rankSearchResults(best.results, { ...intent, title: best.title, rawQuery: best.title });
   }
   return [];
 };
@@ -470,8 +483,8 @@ export const tmdb = {
    * came back with nothing that looks like the query, which is the signal that
    * a stripped qualifier was part of the title all along ("The Truman Show").
    *
-   * A query that still has no answer is read once more as a title followed by
-   * a person ("falling aj kapa"): see searchTitlesByPerson. If that finds
+   * A query that still has no answer is read once more as a title with a
+   * person before or after it ("falling kj apa"): see searchTitlesByPerson. If that finds
    * nobody and the list is empty, searchTitleWithoutTail tries the title alone.
    *
    * Import matching stays on `search` — its queries are already exact titles,
@@ -529,8 +542,8 @@ export const tmdb = {
 
     const ranked = rankSearchResults(results, intent);
 
-    // Still nothing that looks like what was typed: the tail may be a person
-    // ("falling aj kapa"). Their matching titles lead; the rest stay below.
+    // Still nothing that looks like what was typed: one end may be a person
+    // ("falling kj apa"). Their matching titles lead; the rest stay below.
     // "Contains" is enough to count as answered, so a half-typed title
     // ("game of thr") does not set off person searches on every keystroke.
     const answered = hasTitleMatch(results, parsed.title)

@@ -266,11 +266,23 @@ test('searchTitles reads "falling aj kapa" as a title and a person', async () =>
     [
       'search/multi|falling aj kapa',
       'search/person|aj kapa',
+      'search/person|falling aj',
       'search/person|kapa',
+      'search/person|falling',
       // Only the person whose name is what was typed; "Kapa Lane" is not.
       'person/501/combined_credits|',
     ],
   );
+});
+
+test('searchTitles reads the person first too: "aj kapa falling"', async () => {
+  const { result, requests } = await withStubbedProxy(
+    titlePlusPersonProxy,
+    () => tmdb.searchTitles('aj kapa falling'),
+  );
+
+  assert.deepEqual(result.results.map(r => r.id), [11]);
+  assert.equal(requests[0].searchParams.get('query'), 'aj kapa falling');
 });
 
 test('searchTitles keeps the type and year typed around a title and a person', async () => {
@@ -322,8 +334,8 @@ test('searchTitles survives the person lookup failing', async () => {
 
 test('searchTitles falls back to the title alone when nobody has that name', async () => {
   const { result, requests } = await withStubbedProxy(
-    (request) => (request.searchParams.get('query') === 'tumbling'
-      ? { results: [{ id: 41, media_type: 'movie', title: 'Tumbling' }, { id: 42, media_type: 'person', name: 'Tumbling Sam' }] }
+    (request) => (request.searchParams.get('path') === 'search/multi' && request.searchParams.get('query') === 'tumbling'
+      ? { results: [{ id: 41, media_type: 'movie', title: 'Tumbling' }] }
       : { results: [] }),
     () => tmdb.searchTitles('tumbling bo nemo'),
   );
@@ -333,12 +345,38 @@ test('searchTitles falls back to the title alone when nobody has that name', asy
     [
       'search/multi|tumbling bo nemo',
       'search/person|bo nemo',
+      'search/person|tumbling bo',
       'search/person|nemo',
+      'search/person|tumbling',
       'search/multi|tumbling bo',
+      'search/multi|bo nemo',
       'search/multi|tumbling',
+      'search/multi|nemo',
     ],
   );
   assert.equal(result.results[0].id, 41);
+});
+
+test('searchTitles falls back to the title alone when the unknown name came first', async () => {
+  const { result } = await withStubbedProxy(
+    (request) => {
+      const query = request.searchParams.get('query');
+      // "bo" starts some other title; the exact title is the better answer.
+      if (request.searchParams.get('path') !== 'search/multi') return { results: [] };
+      if (query === 'bo') {
+        return { results: [
+          { id: 43, media_type: 'movie', title: 'Bo and Friends', vote_count: 9000 },
+          // A person of that exact name is not a title.
+          { id: 44, media_type: 'person', name: 'Bo' },
+        ] };
+      }
+      if (query === 'stumbling') return { results: [{ id: 41, media_type: 'movie', title: 'Stumbling' }] };
+      return { results: [] };
+    },
+    () => tmdb.searchTitles('bo nemo stumbling'),
+  );
+
+  assert.deepEqual(result.results.map(r => r.id), [41]);
 });
 
 test('searchTitles stays empty when dropping the tail finds no such title either', async () => {
