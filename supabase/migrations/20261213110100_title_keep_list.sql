@@ -92,7 +92,9 @@ declare
   row_count integer := 0;
   r record;
 begin
-  for r in select * from jsonb_array_elements(p_rows) as elem loop
+  -- `select value as elem`, not `select * ... as elem`: the function's own
+  -- column is called `value`, and `r.elem` raised on every call.
+  for r in select value as elem from jsonb_array_elements(p_rows) loop
     insert into public.title_keep_list (
       media_type, tmdb_id, tier, reasons, signals, is_adult, added_at, updated_at
     )
@@ -113,7 +115,8 @@ begin
       set tier = excluded.tier,
           reasons = excluded.reasons,
           signals = excluded.signals,
-          is_adult = coalesce(excluded.is_adult, title_keep_list.is_adult),
+          -- A re-import never clears an adult flag that is already set.
+          is_adult = title_keep_list.is_adult or excluded.is_adult,
           removed_at = null,
           updated_at = now();
     row_count := row_count + 1;
@@ -271,6 +274,9 @@ begin
       -- Only auto-remove if all reasons are DB-derivable.
       and not (k.reasons && array[
         'google_clicks', 'google_impressions_10plus', 'plot_visits_3plus',
+        -- The seed CSV spells these two this way; without them the first
+        -- refresh removed 114 seeded rows.
+        'us_streaming_top10', 'tracked_title',
         'us_top10', 'manual'
       ])
   loop

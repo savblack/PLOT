@@ -1,6 +1,6 @@
 # SEO recovery stack, rebuilt on today's main
 
-**Status:** active (rebuild in progress; nothing merged, nothing written to production)
+**Status:** paused (rebuild unfinished, usage limit reached; nothing merged, nothing written to production)
 **Last updated:** 2026-12-13
 
 ## In everyday words
@@ -44,11 +44,37 @@ database.
   Postgres 17 on this machine); `staging:test` (CI runs it on a pull request
   that touches migrations); `scripts/tests/titlePageIndexWrite.test.mjs`
   (starts a local Postgres, blocked by the sandbox).
-- **In progress:** an independent read of the three migrations by a second agent.
-- **Open problem:** the keep-list starts empty. Between the merge and the
-  keep-list load, every title page would be noindex and the sitemap empty.
-  The release must not have that window.
-- **Next action:** act on the migration review; close the empty keep-list
-  window; open one draft pull request; close #1836, #1860, #1861, #1863,
-  #1864, #1865 only after it merges.
+- **Migration review (second agent, 13 Dec 2026): ship only after fixes.**
+  Fixed in `20261213110100_title_keep_list.sql`:
+  - `import_title_keep_signals` raised on every call (`r.elem`); confirmed on
+    a local Postgres 17 and fixed.
+  - A re-import cleared `is_adult`; now it never clears it.
+  - The refresh removed seeded rows whose reasons are `us_streaming_top10` or
+    `tracked_title`; both are now protected.
+  STILL OPEN, do not merge until done:
+  1. Allowlist is capped at 1,000 rows (PostgREST) but the list has 3,703.
+     `titleIndexAllowlist()` in `supabase/functions/title-page/index.ts` must
+     page through `title_indexable_titles` ordered by media_type, tmdb_id.
+  2. Empty keep-list window: every page noindex, and the 02:20 UTC cron
+     stores an empty sitemap. Plan: a fourth migration that loads the 3,703
+     CSV rows through `import_title_keep_signals`, plus guards (503 from the
+     allowlist on zero keys, never store a 0-URL sitemap, edge lookup returns
+     `unknown` while the list is empty). Add a test that the migration's row
+     count equals the CSV's.
+  3. Sitemap URLs all redirect: the view's title is `movie/123`. Join
+     `title_page_index` for the real title, fill missing ones from TMDB in
+     `buildTitlesSitemap` and record them, and leave untitled rows out.
+  4. `refresh_title_keep_list`: add `distinct` to the trending insert (a
+     duplicate item aborts it). Nothing schedules it yet.
+  5. Sitemap paging orders by `tmdb_id` only; add `media_type`.
+  6. Delete `20261213110000_title_indexability.sql`: the next migration drops
+     everything it creates. Update the "DO NOT apply" header comments.
+  7. `database.types.ts` was hand-edited and lacks the editor summary
+     objects; regenerate after the migrations apply.
+  8. Re-running either seed script undoes later decisions (reactivates
+     removed rows; demotes approved summaries to draft).
+  Then rerun every check, run the migrations on the local Postgres 17
+  (`/opt/homebrew/opt/postgresql@17/bin`, needs `LC_ALL=en_US.UTF-8`), and
+  open one draft pull request.
+- **Next action:** item 1 above.
 - **Not included:** #1837 (sitemap lastmod), which also conflicts with main.
