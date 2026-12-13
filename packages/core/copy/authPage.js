@@ -49,6 +49,18 @@ export const AUTH_PAGE = {
   continueWithApple: 'Continue with Apple',
   continueWithGoogle: 'Continue with Google',
   socialDivider: 'or',
+  // Try before sign-up: the signup page as the visitor reaches it from the
+  // theplot.tv homepage with titles already picked. Web only; the flow starts
+  // on the website, so the iPhone app has no counterpart.
+  tryList: {
+    badge: (count) => `${count} on your list`,
+    heading: 'Nice picks. Keep them.',
+    subheading: "Make a free account and they'll be waiting in your Plot.",
+    socialDivider: 'Or use your email',
+    submitLabel: 'Save my list',
+    note: 'Free. No card needed. Your picks stay on this device until you save them.',
+    notNow: 'Not now, keep browsing',
+  },
   appleSignInFailed: "We couldn't sign you in with Apple. Please try again.",
   googleSignInFailed: "We couldn't sign you in with Google. Please try again.",
 

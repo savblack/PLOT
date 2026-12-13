@@ -270,7 +270,8 @@
 
     /* Search bar: one field with Start tracking inside it. Submitting goes to
        signup with the typed title as ?q=, and the app opens search for it once
-       the account exists. */
+       the account exists. With try before sign-up on (see below) the button
+       says Search and stays on this page. */
     .hero-search {
       display: flex;
       align-items: center;
@@ -373,6 +374,118 @@
       letter-spacing: 0.12em;
       text-transform: uppercase;
       white-space: nowrap;
+    }
+
+
+    /* ── Try before sign-up (js/try-list.js) ─────────────────────
+       A second hero behaviour, off unless body.try-enabled is set from the
+       PostHog flag homepage_try_before_signup. Both wordings ship in the page;
+       today's stays visible until the class arrives. */
+    .try-on { display: none; }
+    body.try-enabled .try-on { display: inline; }
+    body.try-enabled .try-off { display: none; }
+    /* "Search" stays on this page, so it loses the leaving arrow. */
+    body.try-enabled .hero-search .btn::after { display: none; }
+
+    /* Results open straight under the field, over the list tray, so the tray
+       never pushes them down the page. 68px field + 8px gap. */
+    body.try-enabled .hero-results { top: 76px; }
+
+    /* Result rows that add to the list: the row is the button. */
+    .hero-result--pick { width: 100%; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+    .hero-result--pick .hero-result-text { flex: 1; }
+    .hero-result-pill, .shelf-add {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      height: 32px;
+      padding: 0 16px;
+      border-radius: var(--r-pill);
+      font-family: var(--sans);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      line-height: 1;
+      white-space: nowrap;
+      color: var(--text);
+    }
+    .hero-result-pill { border: 1px solid var(--rule); }
+    .hero-result--pick.is-added .hero-result-pill { border-color: transparent; background: var(--sage); color: var(--on-fill); }
+    .hero-result--pick[aria-disabled="true"] { cursor: default; }
+    .hero-result--pick[aria-disabled="true"] .hero-result-pill { opacity: 0.45; }
+    .hero-result-empty { padding: 14px 12px; font-size: 0.9375rem; color: var(--text-secondary); }
+
+    /* "+ Add" on this week's posters: on hover or keyboard focus where there
+       is a pointer, always there on touch screens. */
+    .shelf-add { display: none; }
+    body.try-enabled .shelf-add:not([hidden]) {
+      display: inline-flex;
+      position: absolute;
+      left: 50%;
+      bottom: 14px;
+      transform: translateX(-50%);
+      border: 0;
+      background: var(--fill);
+      color: var(--on-fill);
+      cursor: pointer;
+      opacity: 0;
+      transition: opacity 0.15s var(--ease);
+    }
+    body.try-enabled .shelf-add.is-added { background: var(--sage); opacity: 1; }
+    body.try-enabled .hero-shelf li:hover .shelf-add,
+    body.try-enabled .shelf-add:focus-visible { opacity: 1; }
+    body.try-enabled.try-full .shelf-add:not(.is-added) { display: none; }
+    @media (hover: none) {
+      body.try-enabled .shelf-add:not([hidden]) { opacity: 1; }
+      /* A 44px tap area around the 32px pill. */
+      body.try-enabled .shelf-add::before { content: ""; position: absolute; inset: -6px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      body.try-enabled .shelf-add { transition: none; }
+    }
+
+    /* The list so far: covers, the count, and Save. Shown from the first title. */
+    .try-tray {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-top: 12px;
+      padding: 14px 16px;
+      box-sizing: border-box;
+      background: var(--card);
+      border: 1px solid var(--rule);
+      border-radius: 20px;
+      text-align: left;
+    }
+    .try-tray[hidden] { display: none; }
+    .try-covers { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; flex-shrink: 0; }
+    .try-cover { position: relative; display: block; padding: 0; border: 0; border-radius: 6px; background: var(--surface); cursor: pointer; }
+    .try-cover img, .try-cover-blank { display: block; width: 44px; height: 66px; object-fit: cover; border-radius: 6px; }
+    .try-cover-x {
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--text);
+      color: var(--bg);
+      font-size: 13px;
+      line-height: 17px;
+      text-align: center;
+      opacity: 0;
+      transition: opacity 0.15s var(--ease);
+    }
+    .try-cover:hover .try-cover-x, .try-cover:focus-visible .try-cover-x { opacity: 1; }
+    @media (hover: none) { .try-cover-x { opacity: 1; } }
+    .try-tray-text { flex: 1; min-width: 0; margin: 0; display: flex; flex-direction: column; gap: 2px; }
+    .try-tray-title { font-size: 0.9375rem; font-weight: 600; color: var(--text); }
+    .try-tray-sub { font-size: 0.8125rem; color: var(--text-secondary); }
+    .try-tray-sub[hidden] { display: none; }
+    .try-tray .try-save { flex-shrink: 0; height: 36px; padding: 0 16px; font-size: 0.8125rem; font-weight: 600; }
+    .try-tray .try-save::after { display: none; }
+    /* The tray says what happens next, so the line under the search steps aside. */
+    @media (min-width: 601px) {
+      body.try-has-picks .hero-note { display: none; }
     }
 
 
@@ -747,6 +860,39 @@
       .hero-shelf li:nth-child(1), .hero-shelf li:nth-child(5) { display: none; }
       .hero-shelf .shelf-mid img { width: 100px; height: 150px; }
       .hero-shelf .shelf-center img { width: 124px; height: 186px; }
+      /* Try before sign-up on phones: the list is pinned to the bottom of the
+         screen (try-list.js moves it to the body), one compact row. */
+      body.try-enabled .hero-results { top: 68px; }
+      .hero-result--pick { min-height: 56px; }
+      .hero-result-pill { height: 36px; }
+      body.try-enabled .shelf-add:not([hidden]) { bottom: 10px; padding: 0 12px; }
+      .try-tray {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 90;
+        margin: 0;
+        gap: 10px;
+        padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+        border: 0;
+        border-top: 1px solid var(--rule);
+        border-radius: 0;
+        box-shadow: var(--shadow-overlay, 0 -10px 30px -18px rgba(41, 41, 36, 0.45));
+      }
+      .try-covers { gap: 5px; }
+      .try-cover img, .try-cover-blank { width: 32px; height: 48px; border-radius: 5px; }
+      .try-cover-x { top: -5px; right: -5px; width: 15px; height: 15px; font-size: 11px; line-height: 14px; }
+      .try-tray-title { font-size: 0.875rem; }
+      .try-tray-sub { font-size: 0.75rem; }
+      .try-tray .try-save { padding: 0 14px; }
+      /* Five covers leave no width for two lines of text beside them, so at
+         the limit the message takes its own line above the covers. */
+      body.try-full .try-tray { flex-wrap: wrap; row-gap: 8px; justify-content: space-between; }
+      body.try-full .try-tray-text { order: -1; flex: 0 0 100%; flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 6px; }
+      /* Room to scroll the footer clear of the pinned list. */
+      body.try-has-picks { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+      body.try-has-picks.try-full { padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
 
     }
 
@@ -1095,11 +1241,11 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <label class="sr-only" for="heroSearch">Search any movie or show</label>
         <input id="heroSearch" name="q" type="search" placeholder="Search any title" autocomplete="off" maxlength="100" enterkeyhint="go" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="heroResults">
         <input type="hidden" name="src" value="hero_search">
-        <button type="submit" class="btn btn-primary">Start tracking</button>
+        <button type="submit" class="btn btn-primary"><span class="try-off">Start tracking</span><span class="try-on">Search</span></button>
       </form>
       <ul class="hero-results" id="heroResults" role="listbox" aria-label="Matching movies and shows" hidden></ul>
       </div>
-      <p class="hero-note">Free to start. Your watchlist starts here.</p>
+      <p class="hero-note"><span class="try-off">Free to start. Your watchlist starts here.</span><span class="try-on">Add a title to start your Plot. No account needed.</span></p>
     </div>
 
     <ul class="hero-shelf" id="heroShelf" aria-label="Movies and shows this week">
@@ -1342,6 +1488,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <!-- footer:end -->
 
   <script src="js/config.js"></script>
+  <script src="js/try-list.js"></script>
   <script src="js/hero-search.js" defer></script>
   <script>
 
@@ -1520,7 +1667,18 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
             imgs[i].alt = (r.title || r.name) + ' poster';
             // This week's posters open their public page (where to watch).
             // The committed fallbacks carry no TMDB id, so they stay unlinked.
-            var url = titlePageUrl(r, i === 0 || i === 4 ? 'tv' : 'movie');
+            var kind = i === 0 || i === 4 ? 'tv' : 'movie';
+            var url = titlePageUrl(r, kind);
+            // Try before sign-up (js/try-list.js) reads these to offer "+ Add".
+            // The id is set last: it is the attribute that script watches.
+            var li = imgs[i].closest('li');
+            if (li && Number.isInteger(r.id)) {
+              li.setAttribute('data-media-type', kind);
+              li.setAttribute('data-title', r.title || r.name || '');
+              li.setAttribute('data-poster-path', r.poster_path);
+              li.setAttribute('data-year', String(r.release_date || r.first_air_date || '').slice(0, 4));
+              li.setAttribute('data-tmdb-id', r.id);
+            }
             if (url && imgs[i].parentNode.tagName !== 'A') {
               var a = document.createElement('a');
               a.href = url;

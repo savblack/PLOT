@@ -26,6 +26,7 @@ import { usePremium } from '../hooks/usePremium.js';
 import { takePremiumCheckoutIntent } from '../utils/premiumCheckoutIntent.js';
 import { SHOW_PRICING_PAGE } from '../launchFeatures.js';
 import { readPendingSave } from '../utils/pendingSave.js';
+import { readPendingPicks } from '../utils/pendingPicks.js';
 import { writeOnboardingStash, takeOnboardingStash } from '../utils/onboardingStash.js';
 import { notifyOnboardingCompleted } from '@plot/core/brevoLifecycleClient.js';
 import { readStorage, writeStorage } from '../utils/storage.js';
@@ -52,10 +53,11 @@ export default function OnboardingFlow() {
   // flow. Previews skip this so a branch can still open the page directly.
   const previewOnboarding = isPreviewDeployment();
   const [setupGate, setSetupGate] = useState(() => (previewOnboarding ? 'show' : 'pending'));
-  const [pendingSave] = useState(readPendingSave);
   // Someone who already chose a title on the way in skips "save a few"; that
-  // title opens once setup is done.
-  const [step, setStep] = useState(() => (searchParams.get('import') ? 'import' : readPendingSave() ? 'services' : 'seed'));
+  // title opens once setup is done. The same goes for a list picked on the
+  // theplot.tv homepage (try before sign-up), which the app shell saves.
+  const [pendingSave] = useState(() => readPendingSave() || readPendingPicks());
+  const [step, setStep] = useState(() => (searchParams.get('import') ? 'import' : pendingSave ? 'services' : 'seed'));
   const [saveError, setSaveError] = useState(null);
   const [saving, setSaving] = useState(false);
   const premium = usePremium(null);

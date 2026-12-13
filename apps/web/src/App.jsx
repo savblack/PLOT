@@ -24,6 +24,7 @@ import SaveRecommendationPrompt from './components/SaveRecommendationPrompt.jsx'
 import { useTheme } from './hooks/useTheme.js';
 import { useWatchlist }    from './hooks/useWatchlist.js';
 import { usePendingSave }  from './hooks/usePendingSave.js';
+import { usePendingPicks } from './hooks/usePendingPicks.js';
 import { takePendingSearch } from './utils/pendingSearch.js';
 import { usePendingReferral } from './hooks/usePendingReferral.js';
 import { useWatching }     from './hooks/useWatching.js';
@@ -394,6 +395,8 @@ export default function App() {
     setSavePrompt({ itemId, itemType, source });
   }, []);
   usePendingSave({ user, watchlist, openPanel, openSavePrompt, onResult: handleSaveResult });
+  /* ── Titles picked on the theplot.tv homepage before signing up ── */
+  usePendingPicks({ user, watchlist, onResult: handleSaveResult });
 
   /* ── Pending homepage search (theplot.tv search bar → signup → here) ── */
   useEffect(() => {

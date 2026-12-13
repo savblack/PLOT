@@ -21,4 +21,8 @@ export const SHARING = {
   previewBenefit: 'Keep the recommendations worth watching, all in one place.',
   listBenefit: 'Found your next watch? Select a title to save it to your own watchlist.',
   listSignup: 'Create your free watchlist',
+  // Try before sign-up: the titles picked on the theplot.tv homepage, saved to
+  // the new account in one go (web's usePendingPicks).
+  picksSaved: (count) => `Saved ${count} ${count === 1 ? 'title' : 'titles'} to your watchlist`,
+  picksFailed: "Couldn't save your list. Please try again.",
 };
