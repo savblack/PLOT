@@ -5,6 +5,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { renderTitlePage } from '../../../website/functions/_lib/titleRenderer.generated.js';
 import { renderTitlesSitemap } from '../../../../supabase/functions/_shared/titleSitemap.js';
+import { adultTitleReason } from '../../../../supabase/functions/_shared/adultTitles.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../../../..');
 
@@ -30,6 +31,51 @@ test('seed CSV has the expected columns and row counts', () => {
   assert.equal(tv, 423, 'expected 423 TV');
   assert.equal(tierA, 1030, 'expected 1,030 Tier A');
   assert.equal(tierB, 2673, 'expected 2,673 Tier B');
+});
+
+// ── Seed migration: the list loads in the deploy that starts reading it ─────
+
+const seedMigration = () => readFileSync(join(root, 'supabase/migrations/20261213110300_title_keep_list_seed.sql'), 'utf8');
+
+test('the seed migration loads exactly the rows in the seed CSV', () => {
+  // The migration is what production ran. To change the keep-list, write a new
+  // migration; do not edit the CSV and this one to match.
+  const csv = readFileSync(join(root, 'marketing/seo/title-keep-list.seed.csv'), 'utf8').trim().split('\n').slice(1);
+  const embedded = seedMigration().match(/\$csv\$\n([\s\S]*?)\n\$csv\$/);
+  assert.ok(embedded, 'the migration should hold the rows between $csv$ markers');
+  assert.deepEqual(embedded[1].split('\n'), csv);
+  assert.match(seedMigration(), /if v_loaded <> 3703 then\s+raise exception/);
+});
+
+test('the seed migration marks every seed row Plot\'s adult lists name', () => {
+  const sql = seedMigration();
+  const block = sql.match(/-- adult:start\n([\s\S]*?)-- adult:end/);
+  assert.ok(block, 'the migration should list the adult rows it marks');
+  const marked = new Set([...block[1].matchAll(/\('(movie|tv)', (\d+)\)/g)].map((m) => `${m[1]}:${m[2]}`));
+  assert.ok(marked.size > 0);
+  const csv = readFileSync(join(root, 'marketing/seo/title-keep-list.seed.csv'), 'utf8').trim().split('\n').slice(1);
+  const keys = new Set();
+  for (const line of csv) {
+    const [type, rawId] = line.split(',');
+    const id = Number(rawId);
+    keys.add(`${type}:${id}`);
+    // Without TMDB data this is the id-list part of the rule, the part a test can run offline.
+    if (adultTitleReason({ type, id }) !== null) assert.ok(marked.has(`${type}:${id}`), `${type}:${id} is on an adult list but not marked`);
+  }
+  for (const key of marked) assert.ok(keys.has(key), `${key} is marked adult but is not a seed row`);
+  assert.match(sql, /set is_adult = true/);
+});
+
+test('the page code never acts on an empty or partly read keep-list', () => {
+  const page = readFileSync(join(root, 'supabase/functions/title-page/index.ts'), 'utf8');
+  // Paged until empty, in a stable order, not one capped request.
+  assert.match(page, /\.order\('media_type', \{ ascending: true \}\)\s+\.order\('tmdb_id', \{ ascending: true \}\)/);
+  assert.match(page, /from \+= data\.length;/);
+  assert.doesNotMatch(page, /list_title_index_allowlist/);
+  // Empty allowlist answers 503, an empty sitemap is never stored, an empty list is 'unknown'.
+  assert.match(page, /if \(failed \|\| keys\.length === 0\)/);
+  assert.match(page, /if \(built\.count === 0\) throw new Error/);
+  assert.match(page, /if \(empty !== false\) \{[\s\S]*?return 'unknown';/);
 });
 
 // ── Indexability: noindex,follow for non-members ────────────────────────────
