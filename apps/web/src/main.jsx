@@ -1,4 +1,4 @@
-import { StrictMode } from 'react';
+import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 import { configure } from '@plot/core/config.js';
 import { notifyPendingWatchQueued } from '@plot/core/watchQueued.js';
@@ -9,7 +9,8 @@ import { isAutomatedBrowser, isSaveBotFingerprint } from './utils/saveBotFingerp
 import { isChunkError, markChunkReload, recentlyReloaded } from './utils/chunkError.js';
 import { redactSensitiveUrl } from './utils/redactUrl.js';
 import { isOpaqueBrowserException } from './utils/opaqueException.js';
-import { track, EVENTS, _setPostHogClient } from './lib/analytics.js';
+import { track, EVENTS, _setAnalyticsBlocked, _setPostHogClient } from './lib/analytics.js';
+import { analyticsChoiceState, onAnalyticsChoice } from './lib/analyticsChoice.js';
 import { startHumanWebVitalsCapture } from './lib/webVitals.js';
 import { premiumTrialPromptTriggerForImport, requestPremiumTrialPrompt } from '@plot/core/premiumTrialPrompt.js';
 
@@ -149,17 +150,22 @@ configure({
   onDeleteAccountFailed: (payload) => track(EVENTS.ACCOUNT_DELETE_FAILED, payload),
 });
 
-// Opt this browser out of analytics: visit either theplot.tv or app.theplot.tv
-// once with ?dnt=1 to set a 1yr cookie shared across both subdomains.
-if (new URLSearchParams(window.location.search).get('dnt') === '1') {
-  document.cookie = 'plot_dnt=1; domain=.theplot.tv; path=/; max-age=31536000';
-}
-const isDnt = /(?:^|; )plot_dnt=1/.test(document.cookie);
+// Whether this visitor's own answer lets analytics run. Someone who said no
+// (the plot_dnt cookie, shared with theplot.tv, or one visit with ?dnt=1) gets
+// none. Someone whose device looks like it is in the EU, the EEA, the UK or
+// Switzerland gets none until they press Allow on the card below. Everyone
+// else is on. Rules: @plot/core/analyticsConsent.js.
+let analyticsChoice = analyticsChoiceState();
 
 // analyticsAllowed() keeps localhost, preview builds and CI out of the one
 // production project. Gating the TOKEN means posthog-js is never imported
 // off-production: no cookie, session or replay starts there.
-const posthogToken = !isDnt && analyticsAllowed() && import.meta.env.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN;
+const posthogProjectToken = analyticsAllowed() && import.meta.env.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN;
+// Read at call time, not once: the answer can arrive after the page loaded.
+const posthogToken = () => (analyticsChoice.enabled ? posthogProjectToken : false);
+// While the answer is no, or not given yet, analytics calls are dropped, not
+// queued. What someone did before saying yes is not sent after they say yes.
+_setAnalyticsBlocked(!analyticsChoice.enabled);
 
 // Read the acquisition attribution the marketing site forwarded onto this link
 // (utm_*, click ids, referrer, src) and attach it to every event + the person,
@@ -185,14 +191,15 @@ const currentCampaign = currentCampaignAttribution();
 // human interaction, so real app performance remains measurable without
 // reopening that ingestion problem. Started now, not with PostHog: it only
 // listens for the first interaction, and its events queue like any other.
-if (posthogToken) startHumanWebVitalsCapture();
+if (posthogToken()) startHumanWebVitalsCapture();
 
 let posthogStarted = false;
 function startPostHog() {
-  if (!posthogToken || posthogStarted) return;
+  const token = posthogToken();
+  if (!token || posthogStarted) return;
   posthogStarted = true;
   import('posthog-js').then(({ default: posthog }) => {
-    posthog.init(posthogToken, {
+    posthog.init(token, {
       // Default to the managed reverse proxy rather than to posthog-js's own
       // us.i.posthog.com, which ad blockers target. The deployed value comes
       // from the Cloudflare Pages dashboard, outside this repo, so without a
@@ -328,6 +335,16 @@ function startPostHog() {
   });
 }
 
+// The question itself, for the visitors who have to be asked. Its own chunk,
+// so nobody else downloads it. Outside the router: it shows on every page.
+// Not in the small window Plot opens to connect an account
+// (hooks/useImportStart.js names it plot-trakt): it shows one message and
+// closes. The question waits in the page that opened it.
+const inConnectPopup = Boolean(window.opener) && window.name.startsWith('plot-');
+const AnalyticsConsent = analyticsChoice.needsPrompt && !inConnectPopup
+  ? lazy(() => import('./components/AnalyticsConsent.jsx'))
+  : null;
+
 // Keep every external stylesheet and the route graph off the browser's
 // render-blocking path. index.html has the tiny styles needed for its wordmark;
 // Vite resolves these imports only after the app CSS is ready, preventing an
@@ -341,13 +358,14 @@ Promise.all([
     const mount = () => createRoot(document.getElementById('root')).render(
       <StrictMode>
         <RouterProvider router={router} />
+        {AnalyticsConsent && <Suspense fallback={null}><AnalyticsConsent /></Suspense>}
       </StrictMode>,
     );
     if (document.getElementById('root')) mount();
     else document.addEventListener('DOMContentLoaded', mount, { once: true });
     startPostHog();
     // Kill switches read PostHog flags with a fixed id, not the visitor's, so
-    // they run even when analytics is opted out (isDnt). Production hosts only:
+    // they run even when analytics is off for this visitor. Production hosts only:
     // previews and localhost keep their launch settings.
     if (analyticsAllowed()) {
       import('./lib/killSwitches.js').then(({ startKillSwitches }) => startKillSwitches({
@@ -368,3 +386,14 @@ Promise.all([
     // A broken start is exactly what Error Tracking should see.
     startPostHog();
   });
+
+// The visitor answered the analytics question on this page. A yes starts
+// everything that was held back; nothing needs stopping on a no, because
+// nothing had started.
+onAnalyticsChoice((next) => {
+  analyticsChoice = next;
+  _setAnalyticsBlocked(!next.enabled);
+  if (!next.enabled || !posthogToken()) return;
+  startHumanWebVitalsCapture();
+  startPostHog();
+});

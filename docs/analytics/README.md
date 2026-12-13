@@ -359,22 +359,93 @@ Analytics runs only on `theplot.tv`, `www.theplot.tv` and `app.theplot.tv`. This
 covers **both** PostHog and Google Analytics / GTM (`G-PYLHY9JMK1`,
 `GTM-PC72PHBN`), which had the same defect and were fixed separately.
 
-The allowlist lives in `apps/web/src/utils/analyticsHost.js` and is duplicated,
-deliberately, in places that cannot import it: `apps/website/js/config.js`, the
-`PLOT_ANALYTICS_OFF` bootstrap in the six `apps/website/*.html` pages, and the
-snippets injected by `supabase/functions/title-page`,
-`supabase/functions/marketing-feed` and `functions/list/[id].js`. Keep them in
-agreement. Mobile has no hostname and gates on `__DEV__`.
+The allowlist lives in `apps/web/src/utils/analyticsHost.js` (the web app) and
+once more in `apps/website/js/analytics-gate.js`, the gate every other browser
+surface goes through: the static pages, What's On, the title pages, and the
+public list page (which loads a byte-identical copy from
+`apps/web/public/boot/`). Keep the two lists in agreement. Mobile has no
+hostname and gates on `__DEV__`.
 
-Two flags on the marketing site, kept apart on purpose:
+## Consent and the opt-out
 
-- `window.PLOT_DNT` — the visitor opted out via `?dnt=1`. A privacy choice.
-- `window.PLOT_ANALYTICS_OFF` — `PLOT_DNT` **or** a non-production host. This is
-  what the GA and GTM guards read.
+Three separate reasons analytics stays off. Do not collapse them into one
+boolean.
 
-Don't collapse them into one boolean. The `?dnt=1` cookie is scoped to
-`domain=.theplot.tv`, which the browser rejects on localhost and `*.pages.dev`,
-so it can never express the host case anyway.
+1. **The visitor said no.** Cookie `plot_dnt=1`, one year, scoped to
+   `.theplot.tv` so theplot.tv and app.theplot.tv share it. Set by "Decline"
+   on the consent card, by "Turn analytics off" on the privacy page, or by
+   visiting any page once with `?dnt=1`.
+2. **The visitor has not been asked yet and must be.** A device whose time zone
+   is in the EU, the EEA, the UK or Switzerland gets no PostHog, no Google
+   Analytics, no Tag Manager, no session recording and no heatmaps until the
+   visitor presses Accept, which sets `plot_dnt=0`. Everyone else is on unless
+   they say no.
+3. **Not a production host.** See above.
+
+The region is read from the device's time zone
+(`Intl.DateTimeFormat().resolvedOptions().timeZone`), not from the IP address.
+The static pages run no server code, and new Function invocations are not
+available (the Workers allowance ran out on 2026-11-11). The rule errs toward
+asking: every `Europe/` zone counts, which also takes in Turkey, Ukraine,
+Serbia and other countries outside the four regions, and so does a zone that
+says nothing about a place (`UTC`, or one that cannot be read). The cost is
+that visitors on UTC, which includes most crawlers and privacy browsers, are
+not counted until they answer. Someone in Europe whose device is set to a
+non-European zone is not asked.
+
+Where the rules live:
+
+- `packages/core/analyticsConsent.js`: the zone list and the decision. Used by
+  the web app (`apps/web/src/lib/analyticsChoice.js`, `main.jsx`) and the iPhone
+  app.
+- `apps/website/js/analytics-gate.js`: the same rules as a plain script. It
+  publishes `window.PLOT_DNT` (the visitor's own no), `window.PLOT_CONSENT_PENDING`
+  and `window.PLOT_ANALYTICS_OFF` (any of the three reasons), and
+  `window.plotAnalytics(fn)`, which runs `fn` now if analytics is allowed, on
+  Accept if the visitor is being asked, and never otherwise. Every analytics
+  start-up on those surfaces goes through `plotAnalytics`.
+- `apps/web/tests/unit/analyticsGateParity.test.js` runs the shipped gate over
+  every time zone the runtime knows and holds it to core, checks the `/boot/`
+  copies are identical, and checks the website's wording against
+  `packages/core/copy/analyticsConsent.js`.
+
+The question is a small card (`apps/website/js/analytics-consent.js` and
+`.css`; `apps/web/src/components/AnalyticsConsent.jsx` in the app). The gate
+loads the website card only for visitors who have to be asked. `?consent=card`
+on any website page shows the card wherever you are, for looking at it from
+outside Europe; it does not change whether analytics runs. (A slim full-width
+bar was built as an alternative and dropped on 2026-12-13.)
+
+On phones the card must not sit on a link or button. While it is open the
+website adds a spacer of the card's height after the page's last element, and
+the app sets `--analytics-consent-space` on `<html>`, which the sign-in screens
+and the signed-in shell read (`AnalyticsConsent.css`) to end above the card.
+
+Visitors change their answer from the privacy page: section 7 has an "Analytics
+preferences" box (`apps/website/js/analytics-choice.js`) that says whether
+analytics is on or off in this browser and offers the other answer. The
+footer's "Analytics preferences" link goes there, and so does the in-app
+privacy page.
+
+What a no does beyond not loading anything: it removes the PostHog and Google
+Analytics identifiers already in the browser (`ph_*`, `_ga*` cookies and
+PostHog's localStorage keys). In the web app, analytics calls made while the
+answer is no or still open are dropped, not queued, so nothing done before
+Accept is sent after it.
+
+**No event is sent for either answer**, on any surface. Someone who has just
+said no is not counted for saying so, and a yes is already counted by the
+pageview that follows it. This is a deliberate exception to "a new button gets
+one PostHog event": the decline could never be counted, so an `Accept` count
+would have no denominator. Do not add one.
+
+One request still reaches `a.theplot.tv` from the web app before an answer,
+and it is not analytics: the kill-switch read (`packages/core/killSwitches.js`),
+which sends one fixed id and nothing about the visitor. There is no `<noscript>` Tag
+Manager frame any more: with JavaScript off nobody can be asked, so nothing
+loads.
+
+The iPhone app has no opt-out yet, and the privacy page says so.
 
 When adding a script tag for any analytics vendor, inject it from JavaScript
 inside the guard. A bare `<script src>` loads regardless of an enclosing `if` —
@@ -1154,7 +1225,8 @@ has been sent; builds from before screen views shipped carry no route.
 - Seam contracts: `packages/core/config.js`
 - Seam wiring: `apps/web/src/main.jsx`, `apps/mobile/lib/configureCore.ts`
 - Transport: `apps/web/src/lib/analytics.js`, `apps/mobile/lib/analytics.ts`
-- Host allowlist: `apps/web/src/utils/analyticsHost.js` (+ four copies)
+- Host allowlist: `apps/web/src/utils/analyticsHost.js` and `apps/website/js/analytics-gate.js`
+- Consent rules: `packages/core/analyticsConsent.js` (+ the gate's copy)
 - Opaque-error filter: `apps/web/src/utils/opaqueException.js` (+ four copies)
 
 Engagement events fire from core seams, at the single canonical mutation site

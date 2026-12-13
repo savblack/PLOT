@@ -33,11 +33,13 @@ function dropOpaqueException(event) {
   return opaque ? null : event;
 }
 
-/* Host allowlist: one PostHog project serves everything, so without this a
-   `wrangler pages dev` on localhost or a *.pages.dev preview reports straight
-   into production. Mirrors apps/web/src/utils/analyticsHost.js — keep the two
-   host lists in agreement. */
-if (!window.PLOT_DNT && ['theplot.tv','www.theplot.tv','app.theplot.tv'].indexOf(location.hostname)>-1) {
+/* js/analytics-gate.js decides whether this runs: not on localhost or a
+   *.pages.dev preview (one PostHog project serves everything, so those would
+   report straight into production), not for a visitor who said no, and not
+   for a visitor in the EU, the EEA, the UK or Switzerland until they press
+   Allow, at which point the gate calls this function. A page that did not
+   load the gate gets no analytics. */
+if (window.plotAnalytics) window.plotAnalytics(function () {
 !function(t,e){var o,n,p,r;e.__SV||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}(p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js",(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r);var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],u.toString=function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e},u.people.toString=function(){return u.toString(1)+".people (stub)"},o="init capture register register_once register_for_session unregister unregister_for_session getFeatureFlag getFeatureFlagPayload isFeatureEnabled reloadFeatureFlags updateEarlyAccessFeatureEnrollment getEarlyAccessFeatures on onFeatureFlags onSessionId getSurveys getActiveMatchingSurveys renderSurvey canRenderSurvey getNextSurveyStep identify setPersonProperties group resetGroups setPersonPropertiesForFlags resetPersonPropertiesForFlags setGroupPropertiesForFlags resetGroupPropertiesForFlags reset get_distinct_id getGroups get_session_id get_session_replay_url alias set_config startSessionRecording stopSessionRecording sessionRecordingStarted captureException loadToolbar get_property getSessionProperty createPersonProfile opt_in_capturing opt_out_capturing has_opted_in_capturing has_opted_out_capturing clear_opt_in_out_capturing debug getPageViewId".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
 posthog.init('phc_uS3JEJC7s6T2WdsQToCZA3eRjLNakgc3EF3YPbza9Q6U', {
   api_host: 'https://a.theplot.tv',
@@ -56,7 +58,7 @@ posthog.init('phc_uS3JEJC7s6T2WdsQToCZA3eRjLNakgc3EF3YPbza9Q6U', {
   capture_exceptions: true,
   before_send: dropOpaqueException,
 });
-}
+});
 
 /* ── Acquisition attribution (SUS-115) ─────────────────────────────────
    Forward UTM / click-id params and the original referrer from this visit
@@ -129,6 +131,7 @@ posthog.init('phc_uS3JEJC7s6T2WdsQToCZA3eRjLNakgc3EF3YPbza9Q6U', {
                : path.indexOf('/save') === 0 ? 'save_cta_clicked'
                : null;
     if (!action) return;
+    if (!window.posthog) return; // analytics is off for this visitor
     posthog.capture(action, {
       placement: a.getAttribute('data-cta') || 'unknown',
       source: 'marketing',
@@ -144,6 +147,7 @@ posthog.init('phc_uS3JEJC7s6T2WdsQToCZA3eRjLNakgc3EF3YPbza9Q6U', {
   document.addEventListener('click', function (ev) {
     var a = ev.target && ev.target.closest && ev.target.closest('a[data-premium-link]');
     if (!a) return;
+    if (!window.posthog) return; // analytics is off for this visitor
     posthog.capture('premium_link_clicked', {
       placement: a.getAttribute('data-cta') || 'unknown',
       source: 'marketing',
@@ -158,6 +162,7 @@ posthog.init('phc_uS3JEJC7s6T2WdsQToCZA3eRjLNakgc3EF3YPbza9Q6U', {
   document.addEventListener('click', function (ev) {
     var a = ev.target && ev.target.closest && ev.target.closest('a[data-cta="hero_search_result"]');
     if (!a) return;
+    if (!window.posthog) return; // analytics is off for this visitor
     posthog.capture('search_result_opened', { placement: 'hero_search', source: 'marketing' });
   }, true);
 })();
@@ -173,6 +178,7 @@ posthog.init('phc_uS3JEJC7s6T2WdsQToCZA3eRjLNakgc3EF3YPbza9Q6U', {
     // nobody leaves for signup, so there is no signup click to count.
     if (document.body.classList.contains('try-enabled')) return;
     var q = form.querySelector('input[name="q"]');
+    if (!window.posthog) return; // analytics is off for this visitor
     posthog.capture('signup_cta_clicked', {
       placement: form.getAttribute('data-cta') || 'unknown',
       source: 'marketing',
