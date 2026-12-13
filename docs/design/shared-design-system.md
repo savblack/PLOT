@@ -115,8 +115,14 @@ are the separate, permitted exception.
 
 ### Where the accent may go
 
-- **Actions and controls:** Save, favorite, delete/destructive confirm, logout, active
-  tabs or indicators, and focus/hover states on interactive controls.
+- **Actions and controls:** Save, favorite, active tabs or indicators, and focus/hover
+  states on interactive controls.
+- **Not delete, remove or sign out.** Anything that takes something away is the danger
+  red, not the accent: the confirm button in a "are you sure?" pop-up (`danger` on web's
+  `ConfirmModal`, `destructive` / `variant="danger"` on mobile, the system destructive
+  style in an iPhone alert) and the Sign out item's hover. Pink says "this is yours";
+  red says "this cannot be taken back". This list said the accent until 13 Dec 2026,
+  while the apps had always drawn these red.
 - **Selection and progress:** selected filters and provider cards, onboarding/import/watch
   progress and completion, checked/current episodes, calendar today/selected days, and the
   EPG now line/active program.
@@ -249,7 +255,8 @@ The full list, with values per theme, is `tokens.js`. Grouped by job:
     `--accent-text`), since it is progress; done is `--status-watched` (and `-dim`).
     The indigo `--status-watching` is retired in the apps (Nov 2026).
   - Outcome of an action: `--success`, `--success-dim`, `--success-border`; `--danger`,
-    `--danger-dim`, `--danger-border`. Success and watched share a green today on purpose;
+    `--danger-dim`, `--danger-border`. Danger is also the color of a control that deletes,
+    removes or signs out (see above). Success and watched share a green today on purpose;
     keep them separate tokens so either can move.
   - Profile badges: `--badge-premium` (blue, paid Premium) and `--badge-supporter`
     (pink, Ko-fi supporter). Two different things, so two different hues.
