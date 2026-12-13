@@ -20,7 +20,7 @@ export const HERO = {
   // while the PostHog flag homepage_try_before_signup answers "test".
   tryList: {
     cta: 'Search',
-    note: 'Add a title to start your Plot. No account needed.',
+    note: 'Add a few titles to start your Plot. Sign up free to keep them.',
     add: '+ Add',
     added: '✓ Added',
     noMatches: 'No matches. Try another title.',
