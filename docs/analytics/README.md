@@ -320,7 +320,8 @@ and none of `signup_cta_clicked` / `login_click` / `save_cta_clicked` /
 `search_result_opened` (the last two are the marketing site's See Premium links
 and homepage search picks, added to the cohort on 2026-11-19) /
 `signup_link_clicked` (the affiliate pills on the public title pages, added on
-2026-12-13).
+2026-12-13) / `try_list_title_added` / `try_list_title_removed` (the homepage's
+try before sign-up list, added on 2026-12-13).
 
 Those first three matter more than they look. They fire from the marketing and
 server-rendered surfaces on `theplot.tv` — the very host the crawlers hit — so
@@ -711,10 +712,11 @@ The picks wait in the visitor's browser for 24 hours on each side of the hop
 (the homepage, then the app), so a signup finished on another device or a day
 later saves nothing. The search text is never sent.
 
-Still to do in PostHog: add `try_list_title_added` and
-`try_list_title_removed` to the human-intent list in the Bots / Real visitors
-cohort (see "If you add an event that signals human intent" above): they fire
-from theplot.tv, which Tier 1 does not cover.
+`try_list_title_added` and `try_list_title_removed` are on the human-intent
+list of the Bots cohort (553124) since 2026-12-13 (see "If you add an event
+that signals human intent" above): they fire from theplot.tv, which Tier 1 does
+not cover. Real visitors (494034) was left alone. It lists no marketing-site
+click, and a visitor who adds a title is already kept out of Bots.
 
 ## Title awards
 
