@@ -7,8 +7,10 @@ import { cacheable, keep, lookup, tagged } from './edgeCache.js';
 import { FOOTER_HTML } from './footer.generated.js';
 import { renderTitlePage } from './titleRenderer.generated.js';
 
-// Bumped 2026-12-04 so cached pages pick up the data-driven adult rule (TMDB keywords + override lists).
-export const TITLE_CACHE_VERSION = 8;
+// Bumped 2026-12-13 when the SEO recovery stack (keep-list, US default region,
+// kept-page Plot content, editor summaries) was rebuilt on top of the
+// data-driven adult rule. Above every version those branches used (9 to 11).
+export const TITLE_CACHE_VERSION = 12;
 
 export { cacheable };
 
@@ -17,6 +19,50 @@ const TMDB_WORKER = 'https://tmdb-proxy.sav-black.workers.dev/';
 const FALLBACK = '<!doctype html><meta charset="utf-8">'
   + '<title>Plot</title>'
   + '<p style="font-family:sans-serif;padding:40px">This page is briefly unavailable. Please try again in a moment.</p>';
+
+const ALLOWLIST_TTL_MS = 60 * 60 * 1000;
+// Serve the last good in-memory allowlist for up to 24 h when refresh fails,
+// so a transient Supabase blip does not noindex kept pages for a full day.
+const ALLOWLIST_STALE_TTL_MS = 24 * 60 * 60 * 1000;
+let allowlistMemory = { keys: null, at: 0 };
+
+/**
+ * Load the keep-list allowlist. Returns `{ keys, state }` where state is
+ * 'loaded' (keys are trustworthy) or 'unknown' (the allowlist could not be
+ * loaded and no stale in-memory copy exists within the 24 h window).
+ */
+async function loadKeepIndexKeys() {
+  if (allowlistMemory.keys && (Date.now() - allowlistMemory.at) < ALLOWLIST_TTL_MS) {
+    return { keys: allowlistMemory.keys, state: 'loaded' };
+  }
+  const staleUsable = allowlistMemory.keys && (Date.now() - allowlistMemory.at) < ALLOWLIST_STALE_TTL_MS;
+  try {
+    const res = await fetch(`${UPSTREAM}?index-allowlist=1`, { headers: { accept: 'application/json', ...AUTH_HEADERS } });
+    if (!res.ok) {
+      return staleUsable ? { keys: allowlistMemory.keys, state: 'loaded' } : { keys: new Set(), state: 'unknown' };
+    }
+    const body = await res.json();
+    const keys = new Set(Array.isArray(body.keys) ? body.keys : []);
+    allowlistMemory = { keys, at: Date.now() };
+    return { keys, state: 'loaded' };
+  } catch {
+    return staleUsable ? { keys: allowlistMemory.keys, state: 'loaded' } : { keys: new Set(), state: 'unknown' };
+  }
+}
+
+/**
+ * @returns {'member' | 'not-member' | 'unknown'}
+ */
+async function titleKeepIndexed(type, id) {
+  const { keys, state } = await loadKeepIndexKeys();
+  if (state === 'unknown') return 'unknown';
+  return keys.has(`${type}:${id}`) ? 'member' : 'not-member';
+}
+
+/** Reset the in-memory allowlist. Test-only. */
+export function _resetAllowlistForTest() {
+  allowlistMemory = { keys: null, at: 0 };
+}
 
 // Unique title URLs rarely hit the Pages cache. Render from the Cloudflare
 // TMDB Worker so each first visit avoids a Supabase function response. Keep
@@ -36,7 +82,35 @@ async function directTitlePage(type, slug, region) {
   // The Worker can fall back to Supabase when its direct TMDB key is absent.
   // Only the direct response is an egress reduction.
   if (!upstream.ok || upstream.headers.get('x-plot-backend') !== 'tmdb') return null;
-  const response = renderTitlePage(await upstream.json(), type, id, slug, region || 'US', FOOTER_HTML);
+  const data = await upstream.json();
+  // Adult titles are noindexed even if on the keep-list. TMDB movies have
+  // `adult`; TV payloads may not, so treat absent as false.
+  const isAdult = data.adult === true;
+  const keepState = isAdult ? 'not-member' : await titleKeepIndexed(type, id);
+  // If the allowlist could not be loaded (cold isolate + Supabase blip), do
+  // not render locally — fall through to the Edge Function, which does its
+  // own DB lookup and can return no-store when that also fails.
+  if (keepState === 'unknown') return null;
+  const keepIndexed = keepState === 'member';
+  let plotContent = { articles: [], similar: [] };
+  let summaryUnknown = false;
+  if (keepIndexed) {
+    try {
+      const contentUrl = new URL(UPSTREAM);
+      contentUrl.searchParams.set('plot-content', '1');
+      contentUrl.searchParams.set('type', type);
+      contentUrl.searchParams.set('id', String(id));
+      contentUrl.searchParams.set('genres', (data.genres || []).map((genre) => genre.id).filter(Number.isInteger).slice(0, 10).join(','));
+      const contentResponse = await fetch(contentUrl, { headers: { accept: 'application/json', ...AUTH_HEADERS } });
+      summaryUnknown = !contentResponse.ok || contentResponse.headers.get('x-plot-summary-state') === 'unknown';
+      if (contentResponse.ok) {
+        const parsed = await contentResponse.json();
+        if (Array.isArray(parsed?.articles) && Array.isArray(parsed?.similar)) plotContent = parsed;
+      }
+    } catch { summaryUnknown = true; }
+  }
+  const response = renderTitlePage(data, type, id, slug, region || 'US', FOOTER_HTML, keepIndexed, plotContent);
+  if (summaryUnknown) response.headers.set('Cache-Control', 'no-store');
   response.headers.set('X-Plot-Backend', 'tmdb');
   return response;
 }

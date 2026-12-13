@@ -404,7 +404,7 @@ ${head}
 <link rel="preload" href="${SITE}/fonts/DMSans-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="${SITE}/fonts/Gabarito-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${SITE}/_partials/footer.css">
-<link rel="stylesheet" href="${SITE}/title-page.css?v=236c8906b0ae">
+<link rel="stylesheet" href="${SITE}/title-page.css?v=97dd002c206b">
 <script defer src="${SITE}/title-page.js?v=2d490a01fc6d"></script>
 </head>
 <body>
@@ -434,6 +434,8 @@ ${footerHtml}
         'Cache-Control': cache
             ? 'public, s-maxage=86400, stale-while-revalidate=604800'
             : 'no-store',
+        // Mirror the robots meta so cached HTML and non-HTML fetchers agree.
+        ...(/<meta name="robots" content="noindex,follow/.test(head) ? { 'X-Robots-Tag': 'noindex,follow' } : {}),
         ...extraHeaders,
     };
     return new Response(html, { status, headers });
@@ -443,7 +445,7 @@ const dedupe = (arr) => {
     return arr.filter((p) => p && !seen.has(p.provider_id) && seen.add(p.provider_id));
 };
 const provChip = (p) => `<span class="prov">${img(p.logo_path, 'w45') ? `<img src="${esc(img(p.logo_path, 'w45'))}" alt="" loading="lazy">` : ''}${esc(p.provider_name)}</span>`;
-export function renderTitlePage(data, type, id, slug, region, footerHtml) {
+export function renderTitlePage(data, type, id, slug, region, footerHtml, keepIndexed = false, plotContent = { articles: [], similar: [] }) {
     const isMovie = type === 'movie';
     const title = (isMovie ? data.title : data.name) || 'Untitled';
     const date = isMovie ? data.release_date : data.first_air_date;
@@ -478,6 +480,9 @@ export function renderTitlePage(data, type, id, slug, region, footerHtml) {
     const regionData = data['watch/providers']?.results?.[region] || {};
     const streaming = dedupe([...(regionData.flatrate || []), ...(regionData.free || []), ...(regionData.ads || [])]);
     const rentBuy = dedupe([...(regionData.rent || []), ...(regionData.buy || [])]);
+    // Indexable only when the title is on the keep-list AND the adult rule
+    // (adultTitleReason, above) clears it. Both renderers decide it here.
+    const indexable = keepIndexed === true && !isAdult;
     let inCinemas = false;
     if (isMovie && data.status === 'Released' && date) {
         const days = (Date.now() - new Date(date).getTime()) / 86400000;
@@ -610,6 +615,26 @@ export function renderTitlePage(data, type, id, slug, region, footerHtml) {
             return `<a href="${esc(href)}"><img src="${esc(img(r.poster_path, 'w185'))}" alt="${esc(rTitle)}" loading="lazy"><div class="rt">${esc(rTitle)}</div></a>`;
         }).join('')}</div></div>`
         : '';
+    // Plot's own links appear only on kept pages. The recommendations above
+    // remain a separate legacy block; these links are checked against the keep-list.
+    const articlesHtml = indexable && plotContent.articles.length
+        ? `<section class="section"><h2>Related stories from Plot</h2><ul class="plot-links">${plotContent.articles.map((article) => `<li><a href="${SITE}/whats-on/${esc(encodeURIComponent(article.slug))}">${esc(article.title)}</a></li>`).join('')}</ul></section>`
+        : '';
+    const similarHtml = indexable && plotContent.similar.length
+        ? `<section class="section"><h2>Similar titles on Plot</h2><div class="rel">${plotContent.similar.map((item) => `<a href="${SITE}/${item.media_type}/${slugify(item.title)}-${item.tmdb_id}">${item.poster_path ? `<img src="${esc(img(item.poster_path, 'w185'))}" alt="" loading="lazy">` : '<span class="noart2"></span>'}<span class="rt">${esc(item.title)}</span></a>`).join('')}</div></section>`
+        : '';
+    const usReleases = data.release_dates?.results?.find((entry) => entry.iso_3166_1 === 'US')?.release_dates || [];
+    const timelineItems = isMovie ? [
+        [3, 'Theaters'], [4, 'Digital'],
+    ].map(([releaseType, label]) => {
+        const iso = usReleases.filter((entry) => entry.type === releaseType && /^\d{4}-\d{2}-\d{2}/.test(entry.release_date || '')
+            && !isNaN(Date.parse(entry.release_date.slice(0, 10))))
+            .map((entry) => entry.release_date.slice(0, 10)).sort()[0];
+        return iso ? { label, iso } : null;
+    }).filter((entry) => entry !== null) : [];
+    const timelineHtml = indexable && timelineItems.length
+        ? `<section class="section"><h2>US release timeline</h2><ol class="plot-timeline">${timelineItems.map((item) => `<li><span>${item.label}</span><time datetime="${item.iso}">${esc(fmtDate(item.iso))}</time></li>`).join('')}</ol></section>`
+        : '';
     // TMDB's appended videos are the only source of keys. Only an official
     // YouTube Trailer gets a player; the iframe is created after a click.
     const trailer = (data.videos?.results || []).find((video) => video?.site === 'YouTube' && video?.type === 'Trailer' && video?.official === true && /^[A-Za-z0-9_-]{11}$/.test(video.key || ''));
@@ -664,7 +689,7 @@ export function renderTitlePage(data, type, id, slug, region, footerHtml) {
             } } : {}),
         url: canonicalUrl,
     });
-    const head = `${isAdult ? '<meta name="robots" content="noindex,follow">\n' : ''}<meta name="description" content="${esc(desc)}">
+    const head = `${indexable ? '' : '<meta name="robots" content="noindex,follow">\n'}<meta name="description" content="${esc(desc)}">
 <link rel="canonical" href="${esc(canonicalUrl)}">
 <meta property="og:type" content="${isMovie ? 'video.movie' : 'video.tv_show'}">
 <meta property="og:title" content="${esc(metaTitle)}">
@@ -710,6 +735,7 @@ ${watchHtml}
 
 <div class="cols">
   <div class="col-main">
+    ${indexable && plotContent.editorSummary ? `<section class="plot-editor-summary"><h2>From Plot</h2><p class="overview" style="margin-top:12px">${esc(plotContent.editorSummary)}</p></section>` : ''}
     ${overview ? `<h2>${isMovie ? 'Synopsis' : 'About'}</h2><p class="overview" style="margin-top:12px">${esc(overview)}</p>` : ''}
   </div>
   ${factsHtml}
@@ -717,6 +743,11 @@ ${watchHtml}
 ${trailerHtml}
 ${castHtml}
 ${relHtml}
+${articlesHtml}
+${similarHtml}
+${timelineHtml}
 `;
-    return page(metaTitle, head, body, 200, true, isAdult ? { 'X-Robots-Tag': 'noindex, follow' } : {}, footerHtml);
+    // An adult title keeps the header main has always sent for it.
+    const robotsHeaders = isAdult ? { 'X-Robots-Tag': 'noindex, follow' } : {};
+    return page(metaTitle, head, body, 200, true, robotsHeaders, footerHtml);
 }
