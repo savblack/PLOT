@@ -26,6 +26,7 @@ import { scheduleTitleIndexWrite, type IndexedTitle } from '../_shared/titlePage
 import { reportError } from '../_shared/posthogLog.ts';
 import { renderTitlesSitemap, stripAdultFromSitemapXml } from '../_shared/titleSitemap.js';
 import { adultTitleReason, tmdbKeywordNames } from '../_shared/adultTitles.js';
+import { loadTitlePlotContent, loadTitleEditorSummary, type PlotContent } from '../_shared/titlePlotContent.ts';
 
 const SITE = 'https://theplot.tv';
 const APP = 'https://app.theplot.tv';
@@ -77,7 +78,7 @@ ${head}
 <link rel="preload" href="${SITE}/fonts/DMSans-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="${SITE}/fonts/Gabarito-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${SITE}/_partials/footer.css">
-<link rel="stylesheet" href="${SITE}/title-page.css?v=236c8906b0ae">
+<link rel="stylesheet" href="${SITE}/title-page.css?v=97dd002c206b">
 <script defer src="${SITE}/title-page.js?v=2d490a01fc6d"></script>
 </head>
 <body>
@@ -107,6 +108,8 @@ ${FOOTER_HTML}
     'Cache-Control': cache
       ? 'public, s-maxage=86400, stale-while-revalidate=604800'
       : 'no-store',
+    // Mirror the robots meta so cached HTML and non-HTML fetchers agree.
+    ...(/<meta name="robots" content="noindex,follow/.test(head) ? { 'X-Robots-Tag': 'noindex,follow' } : {}),
     ...extraHeaders,
   };
   return new Response(html, { status, headers });
@@ -115,7 +118,7 @@ ${FOOTER_HTML}
 function notFound() {
   return page(
     'Not found · Plot',
-    '<meta name="robots" content="noindex">',
+    '<meta name="robots" content="noindex,follow">',
     `<div class="section"><h1 class="title">We couldn't find that title.</h1>
      <p class="overview" style="margin-top:16px">It may have moved or never existed. Try <a href="${SITE}/whats-on" style="color:var(--accent-2);font-weight:600">What's On</a>.</p></div>`,
     404,
@@ -131,27 +134,9 @@ const dedupe = (arr: Prov[]) => {
 const provChip = (p: Prov) =>
   `<span class="prov">${img(p.logo_path, 'w45') ? `<img src="${esc(img(p.logo_path, 'w45'))}" alt="" loading="lazy">` : ''}${esc(p.provider_name)}</span>`;
 
-type SitemapTitle = {
-  id?: number;
-  media_type?: 'movie' | 'tv';
-  title?: string;
-  name?: string;
-  adult?: boolean;
-};
-
-// Seed the sitemap from Plot's tracked catalogue plus TMDB's current discovery
-// feeds. Fetching the live feeds means newly popular and newly released titles
-// become crawlable within a day, without hardcoding opaque TMDB IDs or
-// creating thin duplicate pages.
-//
-// Built once a day, not per request. This function is public (verify_jwt is
-// off so the Pages proxy can fetch it), and a live build is 21 TMDB fetches,
-// up to 45 index pages and a service-role upsert, so serving it on demand was
-// an amplifier for anyone who added a query parameter the proxy's cache did
-// not key on. pg_cron (run_title_sitemap_refresh, migration 20261014090200)
-// calls `?sitemap=refresh` with the service bearer; `?sitemap=1` serves the
-// stored copy. The one exception is an empty cache, before the first refresh
-// has run: that request builds and stores the sitemap so it is never missing.
+// The sitemap lists keep-list pages only (active, non-adult). No live TMDB
+// trending add-ons. Built once a day by pg_cron (run_title_sitemap_refresh,
+// migration 20261014090200); `?sitemap=1` serves the stored copy.
 const admin = () => createClient<Database>(Deno.env.get('SUPABASE_URL')!, serviceKey());
 
 // A sitemap file may hold 50,000 URLs; leave room for the seeded sources.
@@ -160,87 +145,90 @@ const INDEX_PAGE = 1000; // PostgREST's default max rows per request
 
 const SITEMAP_CACHE = 'public, s-maxage=86400, stale-while-revalidate=604800';
 
-async function buildTitlesSitemap(): Promise<{ xml: string; count: number }> {
+type KeepRow = { media_type: 'movie' | 'tv'; tmdb_id: number; title: string };
+
+// Every active, non-adult keep-list row. Pages until a page comes back empty
+// rather than trusting a page size: PostgREST silently caps a request at its
+// max-rows setting, and reading only the first page once hid 2,703 of 3,703
+// kept titles. Throws on a query error so no caller mistakes it for "empty".
+async function readKeepList(): Promise<KeepRow[]> {
   const supabase = admin();
-  const titles: { media_type: 'movie' | 'tv'; tmdb_id: number; title: string }[] = [];
-  const add = (mt: unknown, rawId: unknown, t: unknown) => {
-    const id = Number(rawId);
-    if (!Number.isInteger(id) || id <= 0) return;
-    const type = mt === 'tv' ? 'tv' : 'movie';
-    titles.push({ media_type: type, tmdb_id: id, title: String(t || '') });
-  };
-
-  // Do not cap the tracked catalogue at 1,500. New Thursday seeds can have
-  // null popularity and would otherwise fall below that cutoff.
-  for (let from = 0; from < INDEX_LIMIT; from += INDEX_PAGE) {
-    const { data: tracked, error } = await supabase
-      .from('marketing_tracked_titles')
+  const rows: KeepRow[] = [];
+  for (let from = 0; from < INDEX_LIMIT;) {
+    const { data, error } = await supabase
+      .from('title_indexable_titles')
       .select('media_type, tmdb_id, title')
-      .order('popularity', { ascending: false })
+      .order('media_type', { ascending: true })
+      .order('tmdb_id', { ascending: true })
       .range(from, from + INDEX_PAGE - 1);
-    if (error || !tracked?.length) break;
-    for (const t of tracked) add(t.media_type, t.tmdb_id, t.title);
-    if (tracked.length < INDEX_PAGE) break;
+    if (error) throw new Error(`title_indexable_titles: ${error.message}`);
+    if (!data?.length) break;
+    for (const row of data) {
+      const id = Number(row.tmdb_id);
+      if ((row.media_type !== 'movie' && row.media_type !== 'tv') || !Number.isInteger(id) || id <= 0) continue;
+      rows.push({ media_type: row.media_type, tmdb_id: id, title: String(row.title || '').trim() });
+    }
+    from += data.length;
   }
+  return rows;
+}
 
-  const { data: snaps } = await supabase
-    .from('marketing_trending_snapshots')
-    .select('items')
-    .order('snapshot_date', { ascending: false })
-    .limit(1);
-  for (const it of ((snaps?.[0]?.items as unknown[] | null) || [])) add((it as any).media_type, (it as any).tmdb_id, (it as any).title);
+// A kept title whose page has not rendered since title_page_index began has no
+// stored title, and a sitemap URL built without one only redirects. Look those
+// up in TMDB, a few at a time, and remember them so the next build skips this.
+const TITLE_FILL_LIMIT = 4000;
+const TITLE_FILL_CONCURRENCY = 6;
+const TITLE_FILL_CHUNK = 300;
 
-  // Every title a title page has rendered or linked to, most recently seen
-  // first. last_seen_at moves at most once a week unless the stored title
-  // changed (record_title_page_index). This sitemap is the only reader and
-  // only uses the order; the 45,000 cap is still above the table, so a week
-  // of staleness does not drop a URL.
-  for (let from = 0; from < INDEX_LIMIT; from += INDEX_PAGE) {
-    const { data: seen, error } = await supabase
-      .from('title_page_index')
-      .select('media_type, tmdb_id, title')
-      .order('last_seen_at', { ascending: false })
-      .range(from, from + INDEX_PAGE - 1);
-    if (error || !seen?.length) break;
-    for (const t of seen) add(t.media_type, t.tmdb_id, t.title);
-    if (seen.length < INDEX_PAGE) break;
-  }
-
+async function fillMissingTitles(rows: KeepRow[]): Promise<void> {
   const key = Deno.env.get('TMDB_API_KEY');
-  if (key) {
-    const feeds: { path: string; type: 'movie' | 'tv' }[] = [
-      { path: 'trending/movie/week', type: 'movie' },
-      { path: 'movie/popular', type: 'movie' },
-      { path: 'movie/now_playing', type: 'movie' },
-      { path: 'movie/upcoming', type: 'movie' },
-      { path: 'trending/tv/week', type: 'tv' },
-      { path: 'tv/popular', type: 'tv' },
-      { path: 'tv/on_the_air', type: 'tv' },
-      { path: 'tv/airing_today', type: 'tv' },
-    ];
-    const requests = feeds.flatMap(({ path, type }) =>
-      [1, 2, 3].map(async (pageNumber) => {
+  const missing = rows.filter((row) => !row.title).slice(0, TITLE_FILL_LIMIT);
+  if (!key || missing.length === 0) return;
+  // In chunks, each saved before the next starts, so a build that runs out of
+  // time still leaves the titles it found for the next one.
+  for (let start = 0; start < missing.length; start += TITLE_FILL_CHUNK) {
+    const chunk = missing.slice(start, start + TITLE_FILL_CHUNK);
+    const filled: IndexedTitle[] = [];
+    let next = 0;
+    await Promise.all(Array.from({ length: TITLE_FILL_CONCURRENCY }, async () => {
+      while (next < chunk.length) {
+        const row = chunk[next++];
         try {
-          const response = await fetch(
-            `${TMDB}/${path}?api_key=${key}&language=en-US&page=${pageNumber}`,
-          );
-          if (!response.ok) return;
-          const payload = await response.json();
-          for (const item of (payload.results || []) as SitemapTitle[]) {
-            if (item.adult === true) continue;
-            add(item.media_type || type, item.id, item.title || item.name);
-          }
-        } catch {
-          // The stored catalogue still produces a valid sitemap if one live
-          // feed is temporarily unavailable. A partial refresh is preferable
-          // to turning the entire sitemap into a 5xx response.
-        }
-      })
-    );
-    await Promise.all(requests);
+          const r = await fetch(`${TMDB}/${row.media_type}/${row.tmdb_id}?api_key=${key}&language=en-US`);
+          if (!r.ok) continue;
+          const data = await r.json();
+          // The id list and TMDB's own flag; keywords are checked when the page renders.
+          if (adultTitleReason({ type: row.media_type, id: row.tmdb_id, adult: data.adult }) !== null) continue;
+          const title = String(data.title || data.name || '').trim();
+          if (!title) continue;
+          row.title = title;
+          filled.push({ media_type: row.media_type, tmdb_id: row.tmdb_id, title });
+        } catch { /* Left untitled, so it is left out of this build. */ }
+      }
+    }));
+    if (filled.length === 0) continue;
+    const { error } = await admin().rpc('record_title_page_index', { p_rows: filled });
+    if (error) reportError('title-page', 'title_page_index write failed:', error.message);
   }
+}
 
-  return renderTitlesSitemap(titles, SITE);
+// The sitemap lists keep-list pages only. No live TMDB trending add-ons.
+async function buildTitlesSitemap(): Promise<{ xml: string; count: number }> {
+  let rows: KeepRow[];
+  try {
+    rows = await readKeepList();
+  } catch (err) {
+    // Fail closed: never republish the unfiltered 25k catalogue if the
+    // keep-list view is missing (migration not applied yet).
+    reportError('title-page', 'title_indexable_titles read failed:', String(err));
+    throw err;
+  }
+  await fillMissingTitles(rows);
+  const built = renderTitlesSitemap(rows.filter((row) => row.title), SITE);
+  // An empty keep-list means it has not loaded, not that Plot has no pages.
+  // Throwing keeps the stored sitemap; storing this would blank it for a day.
+  if (built.count === 0) throw new Error('titles sitemap would be empty; keeping the stored copy');
+  return built;
 }
 
 async function storeTitlesSitemap(): Promise<{ xml: string; count: number }> {
@@ -268,10 +256,19 @@ async function titlesSitemap(req: Request, mode: string): Promise<Response> {
         headers: { 'Content-Type': 'application/json' },
       });
     }
-    const { count } = await storeTitlesSitemap();
-    return new Response(JSON.stringify({ ok: true, url_count: count }), {
-      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
-    });
+    try {
+      const { count } = await storeTitlesSitemap();
+      return new Response(JSON.stringify({ ok: true, url_count: count }), {
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+      });
+    } catch (err) {
+      // The stored sitemap is untouched; say so instead of a bare 500.
+      reportError('title-page', 'sitemap refresh failed, stored copy kept:', String(err));
+      return new Response(JSON.stringify({ ok: false, error: 'sitemap not rebuilt; stored copy kept' }), {
+        status: 503,
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+      });
+    }
   }
 
   const { data } = await admin().from('title_sitemap_cache').select('xml, generated_at').eq('id', 1).maybeSingle();
@@ -291,10 +288,74 @@ async function titlesSitemap(req: Request, mode: string): Promise<Response> {
   return sitemapResponse((await storeTitlesSitemap()).xml);
 }
 
-// Remember a rendered page and the related titles it links, so the sitemap
-// names the pages crawlers reach through "More like this". Never holds up
-// the response: the write is handed to EdgeRuntime.waitUntil, and a failed
-// write just means the sitemap learns of the title next time.
+// When the keep-list was last seen holding a row. Without a recent sighting a
+// miss may mean "the list is empty", which is not the same as "not kept".
+const KEEP_LIST_SEEN_TTL_MS = 10 * 60 * 1000;
+let keepListSeenAt = 0;
+
+async function keepListIsEmpty(): Promise<boolean | null> {
+  const { data, error } = await admin().from('title_indexable_titles').select('tmdb_id').limit(1);
+  if (error) return null;
+  return (data?.length ?? 0) === 0;
+}
+
+// Check whether this title is on the keep-list (active, non-adult).
+// Returns 'member', 'not-member', or 'unknown'. 'unknown' covers a failed
+// lookup and an empty keep-list: the caller must not cache a noindex page
+// rendered under it, or an unloaded list would hide every page for a day.
+async function titleIsKeepIndexed(type: 'movie' | 'tv', id: number): Promise<'member' | 'not-member' | 'unknown'> {
+  const { data, error } = await admin()
+    .from('title_indexable_titles')
+    .select('media_type')
+    .eq('media_type', type)
+    .eq('tmdb_id', id)
+    .maybeSingle();
+  if (error) {
+    reportError('title-page', 'title_indexable_titles lookup failed:', error.message);
+    return 'unknown';
+  }
+  if (data !== null) {
+    keepListSeenAt = Date.now();
+    return 'member';
+  }
+  if (Date.now() - keepListSeenAt > KEEP_LIST_SEEN_TTL_MS) {
+    const empty = await keepListIsEmpty();
+    if (empty !== false) {
+      reportError('title-page', 'keep-list is empty or unreadable; treating the lookup as unknown');
+      return 'unknown';
+    }
+    keepListSeenAt = Date.now();
+  }
+  return 'not-member';
+}
+
+async function titleIndexAllowlist(): Promise<Response> {
+  let keys: string[] = [];
+  let failed = false;
+  try {
+    keys = (await readKeepList()).map((row) => `${row.media_type}:${row.tmdb_id}`);
+  } catch (err) {
+    reportError('title-page', 'keep-list allowlist read failed:', String(err));
+    failed = true;
+  }
+  if (failed || keys.length === 0) {
+    // 503 for an error and for an empty list alike. The Cloudflare layer then
+    // keeps its last good copy or answers 'unknown'; a 200 with no keys would
+    // have it noindex every title page for an hour.
+    if (!failed) reportError('title-page', 'keep-list allowlist is empty; answering 503');
+    return new Response(JSON.stringify({ keys: [], error: true }), {
+      status: 503,
+      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+    });
+  }
+  return new Response(JSON.stringify({ keys }), {
+    headers: {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400',
+    },
+  });
+}
+
 function recordTitles(rows: IndexedTitle[]) {
   const runtime = (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime;
   scheduleTitleIndexWrite(rows, async (unique) => {
@@ -305,8 +366,22 @@ function recordTitles(rows: IndexedTitle[]) {
 
 Deno.serve(async (req) => {
   const url = new URL(req.url);
+  if (url.searchParams.get('plot-content') === '1') {
+    const type = url.searchParams.get('type');
+    const id = Number(url.searchParams.get('id'));
+    const genres = (url.searchParams.get('genres') || '').split(',').map(Number)
+      .filter((value) => Number.isInteger(value) && value > 0).slice(0, 10);
+    if ((type !== 'movie' && type !== 'tv') || !Number.isInteger(id) || id <= 0) return new Response(null, { status: 400 });
+    if (await titleIsKeepIndexed(type, id) !== 'member') return new Response(null, { status: 404 });
+    let content: PlotContent = { articles: [], similar: [] };
+    try { content = await loadTitlePlotContent(admin(), type, id, genres); } catch { /* Optional content must not fail the page. */ }
+    const editor = await loadTitleEditorSummary(admin(), type, id);
+    content.editorSummary = editor.summary;
+    return new Response(JSON.stringify(content), { headers: { 'Content-Type': 'application/json', 'Cache-Control': editor.state === 'unknown' ? 'no-store' : 'public, s-maxage=3600', 'X-Plot-Summary-State': editor.state } });
+  }
   const sitemapMode = url.searchParams.get('sitemap');
   if (sitemapMode === '1' || sitemapMode === 'refresh') return titlesSitemap(req, sitemapMode);
+  if (url.searchParams.get('index-allowlist') === '1') return titleIndexAllowlist();
   const type = url.searchParams.get('type') === 'tv' ? 'tv' : url.searchParams.get('type') === 'movie' ? 'movie' : null;
   const slug = url.searchParams.get('slug') || '';
   const region = (url.searchParams.get('r') || 'US').toUpperCase().slice(0, 2) || 'US';
@@ -319,7 +394,7 @@ Deno.serve(async (req) => {
   if (!Number.isInteger(id) || id <= 0) return notFound();
 
   const key = Deno.env.get('TMDB_API_KEY');
-  if (!key) return page('Plot', '<meta name="robots" content="noindex">', '<p>Temporarily unavailable.</p>', 503, false);
+  if (!key) return page('Plot', '<meta name="robots" content="noindex,follow">', '<p>Temporarily unavailable.</p>', 503, false);
 
   let data: any;
   try {
@@ -327,10 +402,28 @@ Deno.serve(async (req) => {
       `${TMDB}/${type}/${id}?api_key=${key}&language=en-US&append_to_response=watch/providers,credits,videos,recommendations,keywords${type === 'movie' ? ',release_dates' : ''}`,
     );
     if (r.status === 404) return notFound();
-    if (!r.ok) return page('Plot', '<meta name="robots" content="noindex">', '<p>Temporarily unavailable.</p>', 502, false);
+    if (!r.ok) return page('Plot', '<meta name="robots" content="noindex,follow">', '<p>Temporarily unavailable.</p>', 502, false);
     data = await r.json();
   } catch {
-    return page('Plot', '<meta name="robots" content="noindex">', '<p>Temporarily unavailable.</p>', 502, false);
+    return page('Plot', '<meta name="robots" content="noindex,follow">', '<p>Temporarily unavailable.</p>', 502, false);
+  }
+
+  // Look up the keep-list before the shared renderer body (starts at `const isMovie`).
+  // An adult title is never indexable, keep-list or not, so it skips the lookup.
+  // The shared body below works out `isAdult` again for the Cloudflare renderer.
+  const adultBeforeLookup = adultTitleReason({ type, id, adult: data.adult, keywords: tmdbKeywordNames(data) }) !== null;
+  const keepState = adultBeforeLookup ? 'not-member' as const : await titleIsKeepIndexed(type, id);
+  const keepIndexed = keepState === 'member';
+  let plotContent: PlotContent = { articles: [], similar: [] };
+  let summaryState: 'loaded' | 'unknown' = 'loaded';
+  if (keepIndexed) {
+    try {
+      plotContent = await loadTitlePlotContent(admin(), type, id,
+        (data.genres || []).map((g: { id: number }) => g.id).filter(Number.isInteger));
+    } catch { /* Optional content must not fail the page. */ }
+    const editor = await loadTitleEditorSummary(admin(), type, id);
+    plotContent.editorSummary = editor.summary;
+    summaryState = editor.state;
   }
 
   const isMovie = type === 'movie';
@@ -372,6 +465,9 @@ Deno.serve(async (req) => {
   const regionData = data['watch/providers']?.results?.[region] || {};
   const streaming = dedupe([...(regionData.flatrate || []), ...(regionData.free || []), ...(regionData.ads || [])]);
   const rentBuy = dedupe([...(regionData.rent || []), ...(regionData.buy || [])]);
+  // Indexable only when the title is on the keep-list AND the adult rule
+  // (adultTitleReason, above) clears it. Both renderers decide it here.
+  const indexable = keepIndexed === true && !isAdult;
   let inCinemas = false;
   if (isMovie && data.status === 'Released' && date) {
     const days = (Date.now() - new Date(date).getTime()) / 86400000;
@@ -392,7 +488,7 @@ Deno.serve(async (req) => {
   // a GET form, not links: crawlers follow links, nofollow or not, and eighteen
   // ?r= links per title had audits counting thousands of near-duplicate,
   // nofollow-only pages. A form lands the reader on the same ?r= URL.
-  const regionPill = `<details class="region">
+  const regionPill = `<span class="region-status">Showing ${esc(region === 'US' ? 'US' : regionName(region))} availability</span><details class="region">
     <summary>${esc(regionName(region))}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg></summary>
     <form class="region-menu" method="get" action="${esc(canonicalUrl)}">${Object.keys(REGION_NAMES).map((code) =>
       `<button type="submit" name="r" value="${code}"${code === region ? ' aria-current="true"' : ''}>${esc(regionName(code))}</button>`
@@ -511,6 +607,31 @@ Deno.serve(async (req) => {
       }).join('')}</div></div>`
     : '';
 
+  // Plot's own links appear only on kept pages. The recommendations above
+  // remain a separate legacy block; these links are checked against the keep-list.
+  const articlesHtml = indexable && plotContent.articles.length
+    ? `<section class="section"><h2>Related stories from Plot</h2><ul class="plot-links">${plotContent.articles.map((article) =>
+      `<li><a href="${SITE}/whats-on/${esc(encodeURIComponent(article.slug))}">${esc(article.title)}</a></li>`).join('')}</ul></section>`
+    : '';
+  const similarHtml = indexable && plotContent.similar.length
+    ? `<section class="section"><h2>Similar titles on Plot</h2><div class="rel">${plotContent.similar.map((item) =>
+      `<a href="${SITE}/${item.media_type}/${slugify(item.title)}-${item.tmdb_id}">${item.poster_path ? `<img src="${esc(img(item.poster_path, 'w185'))}" alt="" loading="lazy">` : '<span class="noart2"></span>'}<span class="rt">${esc(item.title)}</span></a>`).join('')}</div></section>`
+    : '';
+  const usReleases: { type?: number; release_date?: string }[] =
+    data.release_dates?.results?.find((entry: { iso_3166_1: string }) => entry.iso_3166_1 === 'US')?.release_dates || [];
+  const timelineItems = isMovie ? [
+    [3, 'Theaters'], [4, 'Digital'],
+  ].map(([releaseType, label]) => {
+    const iso = usReleases.filter((entry) => entry.type === releaseType && /^\d{4}-\d{2}-\d{2}/.test(entry.release_date || '')
+      && !isNaN(Date.parse(entry.release_date!.slice(0, 10))))
+      .map((entry) => entry.release_date!.slice(0, 10)).sort()[0];
+    return iso ? { label, iso } : null;
+  }).filter((entry): entry is { label: string; iso: string } => entry !== null) : [];
+  const timelineHtml = indexable && timelineItems.length
+    ? `<section class="section"><h2>US release timeline</h2><ol class="plot-timeline">${timelineItems.map((item) =>
+      `<li><span>${item.label}</span><time datetime="${item.iso}">${esc(fmtDate(item.iso))}</time></li>`).join('')}</ol></section>`
+    : '';
+
   // TMDB's appended videos are the only source of keys. Only an official
   // YouTube Trailer gets a player; the iframe is created after a click.
   const trailer = (data.videos?.results || []).find((video: any) =>
@@ -534,12 +655,15 @@ Deno.serve(async (req) => {
   // Overview pads the availability line past the "too short" mark; a title
   // with no overview gets a sentence about tracking it instead.
   const desc = clampDescription(`${availabilityDescription} ${overview || 'Get an alert on Plot the day it lands.'}`);
-  // No region in the title. The page is one canonical URL whatever the reader's
-  // country, so a geo-dependent title gave every crawler location a different
-  // one; it also pushed most titles past 60 characters.
+  // The canonical page is always US (crawlers are pinned to US in the
+  // Cloudflare proxy), so the title safely includes the region. The fallback
+  // candidates drop the region or the year to fit within 60 characters.
   const yrPart = yr ? ` (${yr})` : '';
+  const inRegion = ` in ${regionName(region)}`;
   const metaTitle = fitTitle([
+    `${title}${yrPart}: where to watch${inRegion} · Plot`,
     `${title}${yrPart}: where to watch · Plot`,
+    `Where to watch ${title}${yrPart}${inRegion}`,
     `Where to watch ${title}${yrPart}`,
     `Where to watch ${title}`,
     title,
@@ -566,8 +690,9 @@ Deno.serve(async (req) => {
       ...(trailer.published_at ? { uploadDate: trailer.published_at } : {}),
     } } : {}),
     url: canonicalUrl,
+    publisher: { '@type': 'Organization', name: 'Plot', url: SITE },
   });
-  const head = `${isAdult ? '<meta name="robots" content="noindex,follow">\n' : ''}<meta name="description" content="${esc(desc)}">
+  const head = `${indexable ? '' : '<meta name="robots" content="noindex,follow">\n'}<meta name="description" content="${esc(desc)}">
 <link rel="canonical" href="${esc(canonicalUrl)}">
 <meta property="og:type" content="${isMovie ? 'video.movie' : 'video.tv_show'}">
 <meta property="og:title" content="${esc(metaTitle)}">
@@ -577,6 +702,8 @@ Deno.serve(async (req) => {
 <meta property="og:image:width" content="${shareW}">
 <meta property="og:image:height" content="${shareH}">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${esc(metaTitle)}">
+<meta name="twitter:description" content="${esc(desc)}">
 <meta name="twitter:image" content="${esc(shareCard)}">
 <script type="application/ld+json">${jsonLd}</script>`;
 
@@ -615,6 +742,7 @@ ${watchHtml}
 
 <div class="cols">
   <div class="col-main">
+    ${indexable && plotContent.editorSummary ? `<section class="plot-editor-summary"><h2>From Plot</h2><p class="overview" style="margin-top:12px">${esc(plotContent.editorSummary)}</p></section>` : ''}
     ${overview ? `<h2>${isMovie ? 'Synopsis' : 'About'}</h2><p class="overview" style="margin-top:12px">${esc(overview)}</p>` : ''}
   </div>
   ${factsHtml}
@@ -622,6 +750,9 @@ ${watchHtml}
 ${trailerHtml}
 ${castHtml}
 ${relHtml}
+${articlesHtml}
+${similarHtml}
+${timelineHtml}
 `;
 
   recordTitles([
@@ -633,5 +764,13 @@ ${relHtml}
     })).filter((r: IndexedTitle) => Number.isInteger(r.tmdb_id) && r.tmdb_id > 0),
   ]);
 
-  return page(metaTitle, head, body, 200, true, isAdult ? { 'X-Robots-Tag': 'noindex, follow' } : {});
+  // An adult title keeps the header main has always sent for it.
+  const robotsHeaders: Record<string, string> = isAdult ? { 'X-Robots-Tag': 'noindex, follow' } : {};
+  // An uncertain keep-list or summary lookup must not cache a partial page.
+  if (keepState === 'unknown' || summaryState === 'unknown') {
+    const result = page(metaTitle, head, body, 200, false, robotsHeaders);
+    if (keepState === 'unknown') result.headers.set('X-Plot-Index-State', 'unknown');
+    return result;
+  }
+  return page(metaTitle, head, body, 200, true, robotsHeaders);
 });

@@ -2629,6 +2629,78 @@ export type Database = {
         }
         Relationships: []
       }
+      title_keep_list: {
+        Row: {
+          added_at: string
+          is_adult: boolean
+          media_type: string
+          reasons: string[]
+          removed_at: string | null
+          signals: Json
+          tier: string
+          tmdb_id: number
+          updated_at: string
+        }
+        Insert: {
+          added_at?: string
+          is_adult?: boolean
+          media_type: string
+          reasons?: string[]
+          removed_at?: string | null
+          signals?: Json
+          tier?: string
+          tmdb_id: number
+          updated_at?: string
+        }
+        Update: {
+          added_at?: string
+          is_adult?: boolean
+          media_type?: string
+          reasons?: string[]
+          removed_at?: string | null
+          signals?: Json
+          tier?: string
+          tmdb_id?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      title_keep_list_log: {
+        Row: {
+          action: string
+          at: string
+          id: number
+          media_type: string
+          reasons: string[] | null
+          run_id: string | null
+          source: string | null
+          tier: string | null
+          tmdb_id: number
+        }
+        Insert: {
+          action: string
+          at?: string
+          id?: never
+          media_type: string
+          reasons?: string[] | null
+          run_id?: string | null
+          source?: string | null
+          tier?: string | null
+          tmdb_id: number
+        }
+        Update: {
+          action?: string
+          at?: string
+          id?: never
+          media_type?: string
+          reasons?: string[] | null
+          run_id?: string | null
+          source?: string | null
+          tier?: string | null
+          tmdb_id?: number
+        }
+        Relationships: []
+      }
       title_page_index: {
         Row: {
           last_seen_at: string
@@ -3423,6 +3495,14 @@ export type Database = {
         }
         Relationships: []
       }
+      title_indexable_titles: {
+        Row: {
+          media_type: string | null
+          title: string | null
+          tmdb_id: number | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       accept_list_invite: { Args: { p_key: string }; Returns: string }
@@ -3773,8 +3853,10 @@ export type Database = {
         Args: { p_owner: string; p_viewer: string }
         Returns: undefined
       }
+      import_title_keep_signals: { Args: { p_rows: Json }; Returns: number }
       record_kofi_tip: { Args: { p_payload: Json }; Returns: Json }
       record_title_page_index: { Args: { p_rows: Json }; Returns: number }
+      refresh_title_keep_list: { Args: { p_run_id?: string }; Returns: Json }
       refresh_premium_badges: { Args: never; Returns: number }
       release_marketing_linear_mirror: {
         Args: { p_owner: string }
