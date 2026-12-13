@@ -600,3 +600,64 @@ test('a normal Supabase response has no x-robots-tag', async () => {
     globalThis.fetch = realFetch;
   }
 });
+
+// Provider ids and names here are placeholders, in the shape TMDB returns.
+const providersFixture = (region) => ({
+  ...videoFixture,
+  'watch/providers': { results: { US: region } },
+});
+const render = (region, adult = false) =>
+  renderTitlePage({ ...providersFixture(region), adult }, 'movie', 1421903, 'werwulf-1421903', 'US', '').text();
+// TMDB's own where-to-watch page for the fixture title, the only link TMDB gives.
+const tmdbWatchLink = 'https://www.themoviedb.org/movie/1421903/watch?locale=US';
+
+test('viewing options are links that name their action, and Save stays the main button', async () => {
+  const html = await render({
+    link: tmdbWatchLink,
+    flatrate: [{ provider_id: 1, provider_name: 'Example', logo_path: null }],
+    rent: [{ provider_id: 4, provider_name: 'Example Store', logo_path: null }],
+  });
+  assert.match(html, /<a class="prov prov-link" href="https:\/\/www\.themoviedb\.org\/movie\/1421903\/watch\?locale=US" target="_blank" rel="noopener" data-provider="Example">/);
+  assert.match(html, /Watch on Example</);
+  assert.match(html, /Watch on Example Store</);
+  assert.match(html, /\(opens in a new tab\)/);
+  assert.match(html, /Watch links open this title on TMDB/);
+  assert.doesNotMatch(html, /<span class="prov">/);
+  assert.match(html, /<a class="cta" href="[^"]+" data-cta="title_save">/);
+});
+
+test('ad-supported options say "with ads" once, whether TMDB says so by bucket or by name', async () => {
+  const html = await render({
+    link: tmdbWatchLink,
+    flatrate: [
+      { provider_id: 1, provider_name: 'Example', logo_path: null },
+      { provider_id: 2, provider_name: 'Example Standard with Ads', logo_path: null },
+    ],
+    ads: [
+      { provider_id: 1, provider_name: 'Example', logo_path: null },
+      { provider_id: 3, provider_name: 'Example Free TV', logo_path: null },
+    ],
+  });
+  // Also a subscription, so the plain pill wins and is not marked.
+  assert.match(html, /Watch on Example</);
+  assert.match(html, /data-provider="Example Standard with Ads">.*?Watch on Example <span class="prov-tier">with ads<\/span>/);
+  assert.match(html, /Watch on Example Free TV <span class="prov-tier">with ads<\/span>/);
+  assert.equal(html.match(/class="prov-tier"/g).length, 2);
+  // The pill shows the plain service name; the ad tier is the tag beside it.
+  assert.doesNotMatch(html, /Watch on Example Standard/);
+});
+
+test('with no TMDB link, or one that is not TMDB, the options stay plain labels', async () => {
+  for (const link of [undefined, 'https://example.com/watch', 'javascript:alert(1)', 'http://www.themoviedb.org/movie/1421903/watch']) {
+    const html = await render({ link, flatrate: [{ provider_id: 1, provider_name: 'Example', logo_path: null }] });
+    assert.match(html, /<span class="prov"><span>Example<\/span><\/span>/);
+    assert.doesNotMatch(html, /prov-link|Watch on Example|Watch links open/);
+  }
+});
+
+test('watch links do not change the adult rule: an adult title is still noindex', async () => {
+  const region = { link: tmdbWatchLink, flatrate: [{ provider_id: 1, provider_name: 'Example', logo_path: null }] };
+  const response = renderTitlePage({ ...providersFixture(region), adult: true }, 'movie', 1421903, 'werwulf-1421903', 'US', '');
+  assert.equal(response.headers.get('X-Robots-Tag'), 'noindex, follow');
+  assert.match(await response.text(), /<meta name="robots" content="noindex,follow">/);
+});

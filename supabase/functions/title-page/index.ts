@@ -77,7 +77,7 @@ ${head}
 <link rel="preload" href="${SITE}/fonts/DMSans-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="${SITE}/fonts/Gabarito-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${SITE}/_partials/footer.css">
-<link rel="stylesheet" href="${SITE}/title-page.css?v=236c8906b0ae">
+<link rel="stylesheet" href="${SITE}/title-page.css?v=8f16ac3d2512">
 <script defer src="${SITE}/title-page.js?v=2d490a01fc6d"></script>
 </head>
 <body>
@@ -128,8 +128,33 @@ const dedupe = (arr: Prov[]) => {
   const seen = new Set<number>();
   return arr.filter((p) => p && !seen.has(p.provider_id) && seen.add(p.provider_id));
 };
-const provChip = (p: Prov) =>
-  `<span class="prov">${img(p.logo_path, 'w45') ? `<img src="${esc(img(p.logo_path, 'w45'))}" alt="" loading="lazy">` : ''}${esc(p.provider_name)}</span>`;
+// TMDB names an ad tier as its own provider ("Netflix Standard with Ads").
+// The pill shows the service's plain name and says "with ads" beside it, the
+// same split as providerBaseName in packages/core/tonightPicker.js.
+const AD_TIER = /\s+(?:free|standard|basic|premium)?\s*with\s+ads$/i;
+// TMDB gives one link per title and region (its own where-to-watch page, which
+// carries JustWatch's click-outs), never a link into each service. Anything
+// else is ignored so a pill cannot point somewhere unexpected.
+const watchPageUrl = (link: unknown): string | null => {
+  try {
+    const url = new URL(String(link || ''));
+    return url.protocol === 'https:' && url.hostname === 'www.themoviedb.org' ? url.toString() : null;
+  } catch {
+    return null;
+  }
+};
+// A viewing option. With a link it is a real link that names its action
+// ("Watch on Prime Video"); without one it stays a plain label, as before.
+// `withAds` marks TMDB's ad-supported bucket; an ad tier's own name sets it too.
+const provChip = (p: Prov, href: string | null, withAds = false) => {
+  const fullName = String(p.provider_name || '');
+  const name = fullName.replace(AD_TIER, '').trim() || fullName;
+  const ads = withAds || name !== fullName;
+  const logo = img(p.logo_path, 'w45') ? `<img src="${esc(img(p.logo_path, 'w45'))}" alt="" loading="lazy">` : '';
+  const tier = ads ? ' <span class="prov-tier">with ads</span>' : '';
+  if (!href) return `<span class="prov">${logo}<span>${esc(name)}${tier}</span></span>`;
+  return `<a class="prov prov-link" href="${esc(href)}" target="_blank" rel="noopener" data-provider="${esc(fullName)}">${logo}<span>Watch on ${esc(name)}${tier}</span><svg class="prov-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg><span class="sr-only"> (opens in a new tab)</span></a>`;
+};
 
 type SitemapTitle = {
   id?: number;
@@ -372,6 +397,10 @@ Deno.serve(async (req) => {
   const regionData = data['watch/providers']?.results?.[region] || {};
   const streaming = dedupe([...(regionData.flatrate || []), ...(regionData.free || []), ...(regionData.ads || [])]);
   const rentBuy = dedupe([...(regionData.rent || []), ...(regionData.buy || [])]);
+  const watchHref = watchPageUrl(regionData.link);
+  // Ad-supported only: a service also listed as a subscription keeps the plain pill.
+  const paidIds = new Set([...(regionData.flatrate || []), ...(regionData.free || [])].map((p: Prov) => p?.provider_id));
+  const adIds = new Set((regionData.ads || []).map((p: Prov) => p?.provider_id).filter((pid: number) => !paidIds.has(pid)));
   let inCinemas = false;
   if (isMovie && data.status === 'Released' && date) {
     const days = (Date.now() - new Date(date).getTime()) / 86400000;
@@ -408,15 +437,15 @@ Deno.serve(async (req) => {
   if (streaming.length || rentBuy.length) {
     const rows = [
       streaming.length
-        ? `<div class="watch-row"><span class="watch-label">Stream</span><div class="provs">${streaming.map(provChip).join('')}</div><span class="avail">Included</span></div>`
+        ? `<div class="watch-row"><span class="watch-label">Stream</span><div class="provs">${streaming.map((p) => provChip(p, watchHref, adIds.has(p.provider_id))).join('')}</div><span class="avail">Included</span></div>`
         : '',
       rentBuy.length
-        ? `<div class="watch-row"><span class="watch-label">Rent or buy</span><div class="provs">${rentBuy.map(provChip).join('')}</div></div>`
+        ? `<div class="watch-row"><span class="watch-label">Rent or buy</span><div class="provs">${rentBuy.map((p) => provChip(p, watchHref)).join('')}</div></div>`
         : '',
     ].filter(Boolean).join('');
     watchBody = `<div class="watch">${rows}</div>
   <div class="card-foot">
-    <span class="src">Availability from JustWatch via TMDB. Changes over time.</span>
+    <span class="src">Availability from JustWatch via TMDB. Changes over time.${watchHref ? ' Watch links open this title on TMDB, where you can pick your service.' : ''}</span>
     <a class="cta" href="${esc(saveHref)}" data-cta="title_save"><span class="cta-control-copy">Save to your Plot</span><span class="cta-test-copy">Save to your watchlist.</span></a>
   </div>`;
   } else if (inCinemas) {
