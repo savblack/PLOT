@@ -10,7 +10,8 @@ import { renderTitlePage } from './titleRenderer.generated.js';
 // Bumped 2026-12-13 when the SEO recovery stack (keep-list, US default region,
 // kept-page Plot content, editor summaries) was rebuilt on top of the
 // data-driven adult rule. Above every version those branches used (9 to 11).
-export const TITLE_CACHE_VERSION = 12;
+// Bumped 2026-12-13 again for the Watch on links and sign-up links in Where to watch.
+export const TITLE_CACHE_VERSION = 13;
 
 // Known search engine crawlers. Crawlers always see the canonical US page so
 // Google indexes one consistent version per title regardless of which data

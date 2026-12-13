@@ -26,6 +26,7 @@ import { scheduleTitleIndexWrite, type IndexedTitle } from '../_shared/titlePage
 import { reportError } from '../_shared/posthogLog.ts';
 import { renderTitlesSitemap, stripAdultFromSitemapXml } from '../_shared/titleSitemap.js';
 import { adultTitleReason, tmdbKeywordNames } from '../_shared/adultTitles.js';
+import { signupLinkFor } from '../_shared/signupLinks.generated.js';
 import { loadTitlePlotContent, loadTitleEditorSummary, type PlotContent } from '../_shared/titlePlotContent.ts';
 
 const SITE = 'https://theplot.tv';
@@ -77,8 +78,8 @@ ${head}
 <link rel="preload" href="${SITE}/fonts/DMSans-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="${SITE}/fonts/Gabarito-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${SITE}/_partials/footer.css">
-<link rel="stylesheet" href="${SITE}/title-page.css?v=97dd002c206b">
-<script defer src="${SITE}/title-page.js?v=16d4719cc0fa"></script>
+<link rel="stylesheet" href="${SITE}/title-page.css?v=d7b3fb51a595">
+<script defer src="${SITE}/title-page.js?v=0be9ac53dd01"></script>
 </head>
 <body>
 <nav class="topnav" id="topnav">
@@ -129,8 +130,30 @@ const dedupe = (arr: Prov[]) => {
   const seen = new Set<number>();
   return arr.filter((p) => p && !seen.has(p.provider_id) && seen.add(p.provider_id));
 };
-const provChip = (p: Prov) =>
-  `<span class="prov">${img(p.logo_path, 'w45') ? `<img src="${esc(img(p.logo_path, 'w45'))}" alt="" loading="lazy">` : ''}${esc(p.provider_name)}</span>`;
+// TMDB names an ad tier as its own provider ("Netflix Standard with Ads").
+// The pill shows the service's plain name and says "with ads" beside it, the
+// same split as providerBaseName in packages/core/tonightPicker.js.
+const AD_TIER = /\s+(?:free|standard|basic|premium)?\s*with\s+ads$/i;
+// A viewing option: the service's logo and name, a plain label. Savannah's
+// call on 2026-12-13: showing where a title is available is enough, and a pill
+// must not send people to TMDB's where-to-watch page. The one exception is a
+// service Plot has an approved affiliate sign-up link for in this region
+// (packages/core/signupLinks.js, bundled into _shared): that pill is a link to
+// it. Which services are listed, and their order, never changes.
+// No commission line beside it, by Savannah's choice (2026-12-13, "for now"):
+// the affiliate disclosure lives in the Terms, as it does for the app.
+// `withAds` marks TMDB's ad-supported bucket; an ad tier's own name sets it too.
+// The data-* attributes are read by the click event in apps/website/title-page.js.
+const provChip = (p: Prov, region: string, withAds = false) => {
+  const fullName = String(p.provider_name || '');
+  const name = fullName.replace(AD_TIER, '').trim() || fullName;
+  const ads = withAds || name !== fullName;
+  const logo = img(p.logo_path, 'w45') ? `<img src="${esc(img(p.logo_path, 'w45'))}" alt="" loading="lazy">` : '';
+  const tier = ads ? ' <span class="prov-tier">with ads</span>' : '';
+  const signup = signupLinkFor({ offer: p, region });
+  if (!signup) return `<span class="prov">${logo}<span>${esc(name)}${tier}</span></span>`;
+  return `<a class="prov prov-link" href="${esc(signup.url)}" target="_blank" rel="noopener nofollow sponsored" data-signup-service="${esc(signup.service)}" data-provider-id="${signup.providerId}" data-region="${esc(region)}">${logo}<span>${esc(name)}${tier}</span><svg class="prov-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg><span class="sr-only"> (opens in a new tab)</span></a>`;
+};
 
 // The sitemap lists keep-list pages only (active, non-adult). No live TMDB
 // trending add-ons. Built once a day by pg_cron (run_title_sitemap_refresh,
@@ -463,6 +486,9 @@ Deno.serve(async (req) => {
   const regionData = data['watch/providers']?.results?.[region] || {};
   const streaming = dedupe([...(regionData.flatrate || []), ...(regionData.free || []), ...(regionData.ads || [])]);
   const rentBuy = dedupe([...(regionData.rent || []), ...(regionData.buy || [])]);
+  // Ad-supported only: a service also listed as a subscription keeps the plain pill.
+  const paidIds = new Set([...(regionData.flatrate || []), ...(regionData.free || [])].map((p: Prov) => p?.provider_id));
+  const adIds = new Set((regionData.ads || []).map((p: Prov) => p?.provider_id).filter((pid: number) => !paidIds.has(pid)));
   // Indexable only when the title is on the keep-list AND the adult rule
   // (adultTitleReason, above) clears it. Both renderers decide it here.
   const indexable = keepIndexed === true && !isAdult;
@@ -502,10 +528,10 @@ Deno.serve(async (req) => {
   if (streaming.length || rentBuy.length) {
     const rows = [
       streaming.length
-        ? `<div class="watch-row"><span class="watch-label">Stream</span><div class="provs">${streaming.map(provChip).join('')}</div><span class="avail">Included</span></div>`
+        ? `<div class="watch-row"><span class="watch-label">Stream</span><div class="provs">${streaming.map((p) => provChip(p, region, adIds.has(p.provider_id))).join('')}</div><span class="avail">Included</span></div>`
         : '',
       rentBuy.length
-        ? `<div class="watch-row"><span class="watch-label">Rent or buy</span><div class="provs">${rentBuy.map(provChip).join('')}</div></div>`
+        ? `<div class="watch-row"><span class="watch-label">Rent or buy</span><div class="provs">${rentBuy.map((p) => provChip(p, region)).join('')}</div></div>`
         : '',
     ].filter(Boolean).join('');
     watchBody = `<div class="watch">${rows}</div>

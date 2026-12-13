@@ -318,7 +318,9 @@ and none of `signup_cta_clicked` / `login_click` / `save_cta_clicked` /
 `signup_form_viewed` / `signup_form_started` / `signup_submit_clicked` /
 `user_signed_up` / `user_logged_in` / `premium_link_clicked` /
 `search_result_opened` (the last two are the marketing site's See Premium links
-and homepage search picks, added to the cohort on 2026-11-19).
+and homepage search picks, added to the cohort on 2026-11-19) /
+`signup_link_clicked` (the affiliate pills on the public title pages, added on
+2026-12-13).
 
 Those first three matter more than they look. They fire from the marketing and
 server-rendered surfaces on `theplot.tv` — the very host the crawlers hit — so
@@ -646,6 +648,25 @@ marketing site never hands off to mobile.
 | `signup_search_resumed` | web app | A signed-in visit acted on that typed title, at most once | `query_length`, `opened` (`title` when the search had one clear match and that title opened, else `search`) |
 
 Before 2026-11-19 a picked result was a save intent with `src=hero_search`; it now opens the public title page, and saving from there carries `src=title_page`. The app side of `src=hero_search` (open the title after signup, save nothing on its own) still applies to links that carry it.
+
+### Affiliate links on the public title pages
+
+Under Where to watch on `/movie/<slug>-<id>` and `/tv/<slug>-<id>` the services
+are plain labels. Since 2026-12-13 the one exception is a service the app has
+an approved affiliate program for in the visitor's region
+(`packages/core/signupLinks.js`): that pill is a link to the sign-up page.
+
+| Event | Fires from | When | Properties |
+|---|---|---|---|
+| `signup_link_clicked` | `apps/website/title-page.js` | An affiliate pill was clicked. It opens in a new tab, so there is no failure to report | the app's `signupLinkClickProps` (`service`, `provider_id`, `tmdb_id`, `media_type`, `region`) plus `source: 'title_page'` |
+
+It is the app's own event, so one chart counts sign-up clicks from the app and
+the site. App events carry no `source`. The event is not in the Tier 1 action,
+so anonymous site visitors do not count as engaged people.
+
+It was added to the Bots cohort's negations on 2026-12-13 (see "Bots" above).
+The link opens a new tab, so the visitor may never send `$pageleave`, and a
+real person whose only action was this click would otherwise be filed as a bot.
 
 The query text is never sent from either side, only whether one was typed and
 its length. The title waits in the browser for 24 hours, so a signup confirmed
