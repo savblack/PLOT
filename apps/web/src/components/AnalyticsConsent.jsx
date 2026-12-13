@@ -55,8 +55,8 @@ export default function AnalyticsConsent() {
       <div className="analytics-consent-text">
         <h2 className="analytics-consent-title" id="analytics-consent-title">{ANALYTICS_CONSENT.title}</h2>
         <p className="analytics-consent-body">
-          <span className="analytics-consent-why">{ANALYTICS_CONSENT.bodyWhy} </span>
-          <span>{ANALYTICS_CONSENT.bodyOff}</span>
+          <span>{ANALYTICS_CONSENT.bodyWhy} </span>
+          <span className="analytics-consent-choice">{ANALYTICS_CONSENT.bodyChoice}</span>
         </p>
       </div>
       <div className="analytics-consent-actions">

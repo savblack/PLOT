@@ -193,7 +193,7 @@ function copyOf(path) {
 
 test('the marketing site words the question as the catalog does', () => {
   const card = copyOf('apps/website/js/analytics-consent.js');
-  for (const key of ['title', 'bodyWhy', 'bodyOff', 'accept', 'decline', 'privacyLink', 'accepted', 'declined', 'label']) {
+  for (const key of ['title', 'bodyWhy', 'bodyChoice', 'accept', 'decline', 'privacyLink', 'accepted', 'declined', 'label']) {
     assert.equal(card[key], ANALYTICS_CONSENT[key], `analytics-consent.js ${key}`);
   }
   const box = copyOf('apps/website/js/analytics-choice.js');

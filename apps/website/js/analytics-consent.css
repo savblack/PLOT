@@ -165,7 +165,7 @@
   gap: 4px 8px;
 }
 .analytics-consent[data-layout='bar'] .analytics-consent-title { font-size: 14px; }
-.analytics-consent[data-layout='bar'] .analytics-consent-why { display: none; }
+.analytics-consent[data-layout='bar'] .analytics-consent-choice { display: none; }
 @media (max-width: 600px) {
   .analytics-consent[data-layout='bar'] { padding-left: 16px; padding-right: 16px; }
 }

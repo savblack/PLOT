@@ -23,8 +23,8 @@
 
   var COPY = {
     title: 'We use cookies',
-    bodyWhy: 'We use analytics cookies to see how Plot is used and make it better.',
-    bodyOff: 'They stay off unless you accept.',
+    bodyWhy: 'We use cookies to understand how Plot is used and to improve it.',
+    bodyChoice: 'You can accept or decline analytics cookies.',
     accept: 'Accept',
     decline: 'Decline',
     privacyLink: 'Privacy policy',
@@ -54,8 +54,8 @@
     title.id = 'analytics-consent-title';
 
     var body = el('p', 'analytics-consent-body');
-    body.appendChild(el('span', 'analytics-consent-why', COPY.bodyWhy + ' '));
-    body.appendChild(el('span', '', COPY.bodyOff));
+    body.appendChild(el('span', '', COPY.bodyWhy + ' '));
+    body.appendChild(el('span', 'analytics-consent-choice', COPY.bodyChoice));
 
     // Two buttons of the same size and weight, so neither answer is the
     // easier one to give.

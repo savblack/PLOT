@@ -18,8 +18,8 @@ export const ANALYTICS_CONSENT = {
   // Screen-reader name for the card's region.
   label: 'Analytics',
   title: 'We use cookies',
-  bodyWhy: 'We use analytics cookies to see how Plot is used and make it better.',
-  bodyOff: 'They stay off unless you accept.',
+  bodyWhy: 'We use cookies to understand how Plot is used and to improve it.',
+  bodyChoice: 'You can accept or decline analytics cookies.',
   // iPhone (on hold, not shipped): an app has no cookies, so it keeps its own
   // wording. Not yet revised to match the banner above.
   appTitle: 'OK if Plot counts how you use the app?',

@@ -115,4 +115,4 @@
   gap: 4px 8px;
 }
 .analytics-consent[data-layout='bar'] .analytics-consent-title { font-size: 0.875rem; }
-.analytics-consent[data-layout='bar'] .analytics-consent-why { display: none; }
+.analytics-consent[data-layout='bar'] .analytics-consent-choice { display: none; }
