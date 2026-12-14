@@ -14,6 +14,7 @@ const FILE = 'https://www.figma.com/design/IKQq2pMF7Z98NeiUs5GGnI/Plot-design-sy
 const NODES = {
   Avatar: '5:177',
   Button: '4:104',
+  CalendarStageB: '133:10025',
   Chip: '4:135',
   ConfirmModal: '8:659',
   EmptyState: '8:754',

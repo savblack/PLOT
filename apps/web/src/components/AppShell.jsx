@@ -31,6 +31,8 @@ const FeedbackPanel = lazy(() => import('./SettingsView.jsx').then(module => ({ 
 // Before this, every move between Home and Calendar was two taps through a
 // menu button, and the menu ignored the saved order (design audit pick 1.4 A).
 const TAB_ITEMS = APP_NAV_ITEMS.filter(item => item.primary);
+// Stage B pages that draw their own h1, so the shell does not add a second.
+const STAGE_B_OWN_HEADING = new Set(['home', 'for-you', 'search', 'calendar']);
 const menuItems = (order, region) => sidebarNavItems(order, region).filter(item => !item.primary && item.id !== 'search');
 
 export default function AppShell({ currentView, navigateTo, children, profile, user, panelOpen, onOpenSearch }) {
@@ -184,8 +186,8 @@ export default function AppShell({ currentView, navigateTo, children, profile, u
         )}
         <main className="app-main animate-in" ref={mainRef}>
           <div className="app-main-inner">
-            {/* Home's greeting and For You's title are their own h1. */}
-            {!isListDetail && currentView !== 'home' && currentView !== 'for-you' && <h1 className="app-page-heading">{desktopTitle}</h1>}
+            {/* These pages draw their own h1. */}
+            {!isListDetail && !STAGE_B_OWN_HEADING.has(currentView) && <h1 className="app-page-heading">{desktopTitle}</h1>}
             {children}
           </div>
         </main>

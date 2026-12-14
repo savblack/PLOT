@@ -31,6 +31,7 @@ const ProtectedRoute = lazy(() => import('./components/ProtectedRoute.jsx'));
 const DiscoverView = lazy(loadDiscoverView);
 const HomeStageB = lazy(() => import('./components/stageB/HomeStageB.jsx'));
 const ForYouStageB = lazy(() => import('./components/stageB/ForYouStageB.jsx'));
+const CalendarStageB = lazy(() => import('./components/stageB/CalendarStageB.jsx'));
 const NewReleasesView = lazy(() => import('./components/NewReleasesView.jsx'));
 const BroadcastRegionSettingsPreview = lazy(() => import('./components/BroadcastRegionSettings.jsx'));
 const BroadcastGuidePreview = lazy(() => import('./components/BroadcastGuidePreview.jsx'));
@@ -165,7 +166,8 @@ const router = createBrowserRouter([
       { path: 'tonight',  element: wrap(<TonightView />) },
       // Hidden while GUIDE_ENABLED is off: an old link or bookmark lands on Home.
       { path: 'guide',    element: GUIDE_ENABLED ? wrap(<GuideView />) : <Navigate to="/home" replace /> },
-      { path: 'calendar', element: wrap(<CalendarView />) },
+      // Stage B replaces Calendar with the new screen (components/stageB/CalendarStageB.jsx).
+      { path: 'calendar', element: wrap(STAGE_B_ENABLED ? <CalendarStageB /> : <CalendarView />) },
       { path: 'watching', element: <Navigate to="/my-lists" replace /> },
       { path: 'list',     element: <Navigate to="/my-lists" replace /> },
       // History lives inside Library now; its old address keeps working.
