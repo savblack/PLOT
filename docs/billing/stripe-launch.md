@@ -1,5 +1,18 @@
 # Plot Premium launch checklist
 
+> **Note, 14 December 2026.** The 7-day free trial described below is what
+> checkout does today. It stops when the new free-plan rule is switched on: once a
+> row exists in `free_type_rule`, checkout gives no card trial, because every
+> account gets 14 days of everything instead
+> (`supabase/functions/_shared/checkout.ts`). The rule is built and switched off.
+> On that day, the trial-reminder steps in "Before going live" (the
+> `customer.subscription.trial_will_end` event and its email) stop applying to
+> new subscribers. See [free-plan-switch-on.md](../ops/free-plan-switch-on.md).
+> This page says public checkout is closed. Whether the production
+> `STRIPE_CHECKOUT_ENABLED` secret has been set to `true` since is not recorded in
+> this repo. Current state of each Premium feature:
+> [features-to-build.md](../premium/features-to-build.md).
+
 Current release decision (26 September 2026): US$3/month or US$24/year,
 tax-inclusive Managed Payments with Adaptive Pricing and AUD settlement.
 The launch package adds a 7-day free trial. The trial is requested by the

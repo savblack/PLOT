@@ -95,5 +95,4 @@ does not play video.
   Stripe, which matches the above.
 - If a menu path above changes (Settings rows, the profile "..." menu), update
   this text in the same pull request.
-- Android: no purchase button is shown at all until Google Play's payments
-  policy has been read and a rule added.
+- There is no Android build. Mobile is iPhone only.
