@@ -22,11 +22,15 @@ import { FOOTER_HTML } from './footer.generated.ts';
 import { serviceKey } from '../_shared/serviceKey.ts';
 import { hasServiceKeyBearer } from '../_shared/serviceBearer.ts';
 import { clampDescription, fitTitle } from '../_shared/seoText.ts';
-import { scheduleTitleIndexWrite, type IndexedTitle } from '../_shared/titlePageIndex.ts';
+import { createTitleIndexThrottle, scheduleTitleIndexWrite, type IndexedTitle } from '../_shared/titlePageIndex.ts';
+import { createTitlePageData } from '../_shared/titlePageData.ts';
+import type { CacheEvent } from '../_shared/ttlCache.ts';
+import { parseKeepHint } from '../_shared/titleKeepList.ts';
 import { reportError } from '../_shared/posthogLog.ts';
 import { renderTitlesSitemap, stripAdultFromSitemapXml } from '../_shared/titleSitemap.js';
 import { adultTitleReason, tmdbKeywordNames } from '../_shared/adultTitles.js';
-import { loadTitlePlotContent, loadTitleEditorSummary, type PlotContent } from '../_shared/titlePlotContent.ts';
+import { signupLinkFor } from '../_shared/signupLinks.generated.js';
+import type { PlotContent } from '../_shared/titlePlotContent.ts';
 
 const SITE = 'https://theplot.tv';
 const APP = 'https://app.theplot.tv';
@@ -77,8 +81,8 @@ ${head}
 <link rel="preload" href="${SITE}/fonts/DMSans-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="${SITE}/fonts/Gabarito-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${SITE}/_partials/footer.css">
-<link rel="stylesheet" href="${SITE}/title-page.css?v=97dd002c206b">
-<script defer src="${SITE}/title-page.js?v=16d4719cc0fa"></script>
+<link rel="stylesheet" href="${SITE}/title-page.css?v=d7b3fb51a595">
+<script defer src="${SITE}/title-page.js?v=0be9ac53dd01"></script>
 </head>
 <body>
 <nav class="topnav" id="topnav">
@@ -104,7 +108,9 @@ ${FOOTER_HTML}
   const headers: Record<string, string> = {
     'Content-Type': 'text/html; charset=utf-8',
     'Cache-Control': cache
-      ? 'public, s-maxage=86400, stale-while-revalidate=604800'
+      // A day fresh, then at most one more day served at once while it rebuilds:
+      // where-to-watch is the shortest-lived thing on the page (titleCachePolicy.js).
+      ? 'public, s-maxage=86400, stale-while-revalidate=86400'
       : 'no-store',
     // Mirror the robots meta so cached HTML and non-HTML fetchers agree.
     ...(/<meta name="robots" content="noindex,follow/.test(head) ? { 'X-Robots-Tag': 'noindex,follow' } : {}),
@@ -129,8 +135,30 @@ const dedupe = (arr: Prov[]) => {
   const seen = new Set<number>();
   return arr.filter((p) => p && !seen.has(p.provider_id) && seen.add(p.provider_id));
 };
-const provChip = (p: Prov) =>
-  `<span class="prov">${img(p.logo_path, 'w45') ? `<img src="${esc(img(p.logo_path, 'w45'))}" alt="" loading="lazy">` : ''}${esc(p.provider_name)}</span>`;
+// TMDB names an ad tier as its own provider ("Netflix Standard with Ads").
+// The pill shows the service's plain name and says "with ads" beside it, the
+// same split as providerBaseName in packages/core/tonightPicker.js.
+const AD_TIER = /\s+(?:free|standard|basic|premium)?\s*with\s+ads$/i;
+// A viewing option: the service's logo and name, a plain label. Savannah's
+// call on 2026-12-13: showing where a title is available is enough, and a pill
+// must not send people to TMDB's where-to-watch page. The one exception is a
+// service Plot has an approved affiliate sign-up link for in this region
+// (packages/core/signupLinks.js, bundled into _shared): that pill is a link to
+// it. Which services are listed, and their order, never changes.
+// No commission line beside it, by Savannah's choice (2026-12-13, "for now"):
+// the affiliate disclosure lives in the Terms, as it does for the app.
+// `withAds` marks TMDB's ad-supported bucket; an ad tier's own name sets it too.
+// The data-* attributes are read by the click event in apps/website/title-page.js.
+const provChip = (p: Prov, region: string, withAds = false) => {
+  const fullName = String(p.provider_name || '');
+  const name = fullName.replace(AD_TIER, '').trim() || fullName;
+  const ads = withAds || name !== fullName;
+  const logo = img(p.logo_path, 'w45') ? `<img src="${esc(img(p.logo_path, 'w45'))}" alt="" loading="lazy">` : '';
+  const tier = ads ? ' <span class="prov-tier">with ads</span>' : '';
+  const signup = signupLinkFor({ offer: p, region });
+  if (!signup) return `<span class="prov">${logo}<span>${esc(name)}${tier}</span></span>`;
+  return `<a class="prov prov-link" href="${esc(signup.url)}" target="_blank" rel="noopener nofollow sponsored" data-signup-service="${esc(signup.service)}" data-provider-id="${signup.providerId}" data-region="${esc(region)}">${logo}<span>${esc(name)}${tier}</span><svg class="prov-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg><span class="sr-only"> (opens in a new tab)</span></a>`;
+};
 
 // The sitemap lists keep-list pages only (active, non-adult). No live TMDB
 // trending add-ons. Built once a day by pg_cron (run_title_sitemap_refresh,
@@ -286,6 +314,8 @@ async function titlesSitemap(req: Request, mode: string): Promise<Response> {
   return sitemapResponse((await storeTitlesSitemap()).xml);
 }
 
+// The per-title keep-list lookup. Only used when there is no keep-list snapshot
+// to answer from (see titleKeepList.ts): a cold isolate whose first load failed.
 // When the keep-list was last seen holding a row. Without a recent sighting a
 // miss may mean "the list is empty", which is not the same as "not kept".
 const KEEP_LIST_SEEN_TTL_MS = 10 * 60 * 1000;
@@ -301,7 +331,7 @@ async function keepListIsEmpty(): Promise<boolean | null> {
 // Returns 'member', 'not-member', or 'unknown'. 'unknown' covers a failed
 // lookup and an empty keep-list: the caller must not cache a noindex page
 // rendered under it, or an unloaded list would hide every page for a day.
-async function titleIsKeepIndexed(type: 'movie' | 'tv', id: number): Promise<'member' | 'not-member' | 'unknown'> {
+async function titleIsKeepIndexedFromDb(type: 'movie' | 'tv', id: number): Promise<'member' | 'not-member' | 'unknown'> {
   const { data, error } = await admin()
     .from('title_indexable_titles')
     .select('media_type')
@@ -327,11 +357,47 @@ async function titleIsKeepIndexed(type: 'movie' | 'tv', id: number): Promise<'me
   return 'not-member';
 }
 
+// Cache activity as one structured line per cache and event per minute: names
+// and counts only, never a row, an id or a key.
+const cacheLogAt = new Map<string, number>();
+function logCacheEvent(event: CacheEvent) {
+  const id = event.cache + ':' + event.event;
+  const now = Date.now();
+  if (now - (cacheLogAt.get(id) ?? 0) < 60_000) return;
+  cacheLogAt.set(id, now);
+  console.warn(JSON.stringify({ fn: 'title-page', ...event }));
+}
+
+// The keep-list is read once per 10 minutes per isolate, not once per render.
+// Reads for articles, genre candidates and editor summaries are cached alike.
+const pageData = createTitlePageData({
+  db: admin,
+  read: async () => {
+    try {
+      return await readKeepList();
+    } catch (err) {
+      reportError('title-page', 'title_indexable_titles read failed:', String(err));
+      throw err;
+    }
+  },
+  fallback: titleIsKeepIndexedFromDb,
+  onEvent: logCacheEvent,
+});
+const titleIsKeepIndexed = pageData.keepStateFor;
+const indexThrottle = createTitleIndexThrottle();
+
 async function titleIndexAllowlist(): Promise<Response> {
   let keys: string[] = [];
+  let stale = false;
   let failed = false;
   try {
-    keys = (await readKeepList()).map((row) => `${row.media_type}:${row.tmdb_id}`);
+    const snapshot = await pageData.keepKeys();
+    if (snapshot) {
+      keys = [...snapshot.keys];
+      stale = snapshot.stale;
+    } else {
+      failed = true;
+    }
   } catch (err) {
     reportError('title-page', 'keep-list allowlist read failed:', String(err));
     failed = true;
@@ -349,31 +415,44 @@ async function titleIndexAllowlist(): Promise<Response> {
   return new Response(JSON.stringify({ keys }), {
     headers: {
       'Content-Type': 'application/json',
-      'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400',
+      // Served from a stale snapshot (the refresh failed): let the edge ask again soon.
+      'Cache-Control': stale ? 'public, s-maxage=300' : 'public, s-maxage=3600, stale-while-revalidate=86400',
     },
   });
 }
 
 function recordTitles(rows: IndexedTitle[]) {
   const runtime = (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime;
-  scheduleTitleIndexWrite(rows, async (unique) => {
-    const { error } = await admin().rpc('record_title_page_index', { p_rows: unique });
-    if (error) reportError('title-page', 'title_page_index write failed:', error.message);
+  // Rows this isolate already recorded within the hour are not sent again.
+  const fresh = indexThrottle.claim(rows);
+  scheduleTitleIndexWrite(fresh, async (unique) => {
+    try {
+      const { error } = await admin().rpc('record_title_page_index', { p_rows: unique });
+      if (!error) return;
+      indexThrottle.release(unique);
+      reportError('title-page', 'title_page_index write failed:', error.message);
+    } catch (err) {
+      indexThrottle.release(unique);
+      throw err;
+    }
   }, runtime ? (promise) => runtime.waitUntil(promise) : undefined);
 }
 
 Deno.serve(async (req) => {
   const url = new URL(req.url);
+  // What the caller already knows about this title's keep-list state, so a cold
+  // isolate does not read the database to answer it again.
+  const keepHint = parseKeepHint(url.searchParams.get('keep'));
   if (url.searchParams.get('plot-content') === '1') {
     const type = url.searchParams.get('type');
     const id = Number(url.searchParams.get('id'));
     const genres = (url.searchParams.get('genres') || '').split(',').map(Number)
       .filter((value) => Number.isInteger(value) && value > 0).slice(0, 10);
     if ((type !== 'movie' && type !== 'tv') || !Number.isInteger(id) || id <= 0) return new Response(null, { status: 400 });
-    if (await titleIsKeepIndexed(type, id) !== 'member') return new Response(null, { status: 404 });
+    if (await titleIsKeepIndexed(type, id, keepHint) !== 'member') return new Response(null, { status: 404 });
     let content: PlotContent = { articles: [], similar: [] };
-    try { content = await loadTitlePlotContent(admin(), type, id, genres); } catch { /* Optional content must not fail the page. */ }
-    const editor = await loadTitleEditorSummary(admin(), type, id);
+    try { content = await pageData.plotContent(type, id, genres); } catch { /* Optional content must not fail the page. */ }
+    const editor = await pageData.editorSummary(type, id);
     content.editorSummary = editor.summary;
     return new Response(JSON.stringify(content), { headers: { 'Content-Type': 'application/json', 'Cache-Control': editor.state === 'unknown' ? 'no-store' : 'public, s-maxage=3600', 'X-Plot-Summary-State': editor.state } });
   }
@@ -410,16 +489,16 @@ Deno.serve(async (req) => {
   // An adult title is never indexable, keep-list or not, so it skips the lookup.
   // The shared body below works out `isAdult` again for the Cloudflare renderer.
   const adultBeforeLookup = adultTitleReason({ type, id, adult: data.adult, keywords: tmdbKeywordNames(data) }) !== null;
-  const keepState = adultBeforeLookup ? 'not-member' as const : await titleIsKeepIndexed(type, id);
+  const keepState = adultBeforeLookup ? 'not-member' as const : await titleIsKeepIndexed(type, id, keepHint);
   const keepIndexed = keepState === 'member';
   let plotContent: PlotContent = { articles: [], similar: [] };
   let summaryState: 'loaded' | 'unknown' = 'loaded';
   if (keepIndexed) {
     try {
-      plotContent = await loadTitlePlotContent(admin(), type, id,
+      plotContent = await pageData.plotContent(type, id,
         (data.genres || []).map((g: { id: number }) => g.id).filter(Number.isInteger));
     } catch { /* Optional content must not fail the page. */ }
-    const editor = await loadTitleEditorSummary(admin(), type, id);
+    const editor = await pageData.editorSummary(type, id);
     plotContent.editorSummary = editor.summary;
     summaryState = editor.state;
   }
@@ -463,6 +542,9 @@ Deno.serve(async (req) => {
   const regionData = data['watch/providers']?.results?.[region] || {};
   const streaming = dedupe([...(regionData.flatrate || []), ...(regionData.free || []), ...(regionData.ads || [])]);
   const rentBuy = dedupe([...(regionData.rent || []), ...(regionData.buy || [])]);
+  // Ad-supported only: a service also listed as a subscription keeps the plain pill.
+  const paidIds = new Set([...(regionData.flatrate || []), ...(regionData.free || [])].map((p: Prov) => p?.provider_id));
+  const adIds = new Set((regionData.ads || []).map((p: Prov) => p?.provider_id).filter((pid: number) => !paidIds.has(pid)));
   // Indexable only when the title is on the keep-list AND the adult rule
   // (adultTitleReason, above) clears it. Both renderers decide it here.
   const indexable = keepIndexed === true && !isAdult;
@@ -502,10 +584,10 @@ Deno.serve(async (req) => {
   if (streaming.length || rentBuy.length) {
     const rows = [
       streaming.length
-        ? `<div class="watch-row"><span class="watch-label">Stream</span><div class="provs">${streaming.map(provChip).join('')}</div><span class="avail">Included</span></div>`
+        ? `<div class="watch-row"><span class="watch-label">Stream</span><div class="provs">${streaming.map((p) => provChip(p, region, adIds.has(p.provider_id))).join('')}</div><span class="avail">Included</span></div>`
         : '',
       rentBuy.length
-        ? `<div class="watch-row"><span class="watch-label">Rent or buy</span><div class="provs">${rentBuy.map(provChip).join('')}</div></div>`
+        ? `<div class="watch-row"><span class="watch-label">Rent or buy</span><div class="provs">${rentBuy.map((p) => provChip(p, region)).join('')}</div></div>`
         : '',
     ].filter(Boolean).join('');
     watchBody = `<div class="watch">${rows}</div>

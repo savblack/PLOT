@@ -650,9 +650,11 @@
     }
     /* The ticker belongs to the opening screen: once it scrolls away the bar
        slides off the bottom and stops moving, and returns at the top. */
-    .ticker-section.is-away { transform: translateY(100%); pointer-events: none; }
-    .ticker-section.is-away .ticker-track { animation-play-state: paused; }
-    @media (prefers-reduced-motion: reduce) { .ticker-section { transition: none; } }
+    /* Hidden once it has slid away, so the pause button cannot take keyboard
+       focus while it is off screen. */
+    .ticker-section.is-away { transform: translateY(100%); pointer-events: none; visibility: hidden; transition: transform 0.35s var(--ease), visibility 0s 0.35s; }
+    .ticker-section.is-away .ticker-track,
+    .ticker-section.is-paused .ticker-track { animation-play-state: paused; }
 
     .ticker-badge {
       flex-shrink: 0;
@@ -682,8 +684,34 @@
       margin-right: 0.5em;
     }
 
+    /* Pause and play for the moving row. A real button, outside the
+       aria-hidden track, so it is reachable by keyboard and named for
+       screen readers. Hidden until the script that drives it has run. */
+    .ticker-pause {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 44px;
+      height: 100%;
+      padding: 0;
+      border: 0;
+      border-right: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+      background: none;
+      color: var(--on-ink);
+      cursor: pointer;
+    }
+    .ticker-pause[hidden] { display: none; }
+    .ticker-pause:hover { color: var(--accent-on-dark); }
+    .ticker-pause:focus-visible { outline: 2px solid var(--accent-on-dark); outline-offset: -4px; }
+    .ticker-pause svg { width: 14px; height: 14px; display: block; }
+    .ticker-pause .icon-play,
+    .ticker-section.is-paused .ticker-pause .icon-pause { display: none; }
+    .ticker-section.is-paused .ticker-pause .icon-play { display: block; }
+
     .ticker-outer {
       flex: 1;
+      min-width: 0;
       overflow: hidden;
       height: 100%;
       display: flex;
@@ -730,6 +758,18 @@
       color: var(--on-ink);
       padding: 0 0.2rem;
       opacity: 0.4;
+    }
+
+    /* Reduced motion: no scrolling at all. The row sits still from its first
+       title and can be moved by hand (swipe, trackpad or shift + wheel), so
+       every title is still readable. Nothing moves, so there is no pause button.
+       Kept below the rules it overrides. */
+    @media (prefers-reduced-motion: reduce) {
+      .ticker-section { transition: none; }
+      .ticker-track { animation: none; }
+      .ticker-outer { overflow-x: auto; scrollbar-width: none; }
+      .ticker-outer::-webkit-scrollbar { display: none; }
+      .ticker-pause { display: none; }
     }
 
 
@@ -1031,8 +1071,13 @@
     .pm-tile p { margin: 0 0 clamp(20px, 3vw, 26px); max-width: 34ch; color: var(--text-secondary); }
     .pm-vis { display: flex; flex-direction: column; justify-content: center; gap: clamp(12px, 2vw, 16px); min-width: 0; padding: clamp(14px, 2.4vw, 20px); border-radius: 16px; background: var(--surface); }
     .pm-vis b { font-family: var(--display); letter-spacing: -0.03em; }
-    .pm-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-    .pm-chips span { padding: 7px 13px; border-radius: var(--r-pill); background: var(--bg); font-size: 0.82rem; }
+    /* One labelled row per question (Time, Service, Genre), so a time limit
+       does not read as a fourth genre. Labels share one column. The root
+       size here is 14px, so 0.86rem is 12px, the smallest that stays readable. */
+    .pm-chips { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px 14px; }
+    .pm-chip-label { font-size: 0.86rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-secondary); }
+    .pm-chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .pm-chips span { padding: 7px 13px; border-radius: var(--r-pill); background: var(--bg); font-size: 0.82rem; white-space: nowrap; }
     .pm-chips .on { background: var(--text); color: var(--bg); }
     .pm-poster { display: block; flex: none; width: clamp(48px, 7vw, 56px); height: auto; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 6px; }
     .pm-pick { display: flex; align-items: center; gap: 14px; }
@@ -1367,7 +1412,7 @@
       </div>
       <div class="pm-grid">
         <div class="pm-tile pm-tile--wide"><h3>Something to watch, in under a minute.</h3><p>Tell Plot how long you’ve got and what you’re in the mood for.</p>
-          <div class="pm-vis" role="img" aria-label="Decide: 120 minutes, Comedy. Tonight’s pick is The Grand Budapest Hotel, 100 minutes on Disney+."><div class="pm-chips"><span>90 min</span><span class="on">120 min</span><span>Disney+</span><span class="on">Comedy</span></div><div class="pm-pick"><img class="pm-poster" src="https://image.tmdb.org/t/p/w185/eWdyYQreja6JGCzqHWXpWHDrrPo.jpg" alt="" loading="lazy" decoding="async" width="185" height="278"><div><b>The Grand Budapest Hotel</b><small>100 min · Disney+</small></div></div></div></div>
+          <div class="pm-vis" role="img" aria-label="Decide. Time: under 2 hours. Genre: Comedy. Tonight’s pick is The Grand Budapest Hotel, 100 minutes on Disney+."><div class="pm-chips"><small class="pm-chip-label">Time</small><div class="pm-chip-row"><span>Under 90 min</span><span class="on">Under 2 hours</span></div><small class="pm-chip-label">Service</small><div class="pm-chip-row"><span>Disney+</span></div><small class="pm-chip-label">Genre</small><div class="pm-chip-row"><span class="on">Comedy</span></div></div><div class="pm-pick"><img class="pm-poster" src="https://image.tmdb.org/t/p/w185/eWdyYQreja6JGCzqHWXpWHDrrPo.jpg" alt="" loading="lazy" decoding="async" width="185" height="278"><div><b>The Grand Budapest Hotel</b><small>100 min · Disney+</small></div></div></div></div>
       </div>
       <p class="pm-also"><b>Also in Premium:</b> unlimited lists including smart lists, release dates in your calendar app, and the titles behind your viewing stats.</p>
     </div>
@@ -1411,9 +1456,13 @@
   </section>
 
   <!-- ── Live Ticker ──────────────────────────────────────────── -->
-  <div class="ticker-section" aria-hidden="true">
-    <div class="ticker-badge"><span class="ticker-badge-mark"><svg style="display:inline-block;height:.871em;width:1.568em;vertical-align:-.19em;overflow:visible" viewBox="52 -681 1568 871" role="img" aria-label="plot" fill="currentColor"><path d="M52 190V-489H161L176 -440Q233 -501 323 -501Q389 -501 440.0 -468.5Q491 -436 519.5 -378.0Q548 -320 548 -244Q548 -169 519.0 -111.0Q490 -53 439.0 -20.5Q388 12 322 12Q249 12 198 -25V190ZM295 -125Q341 -125 370.0 -158.5Q399 -192 399 -244Q399 -297 370.0 -330.5Q341 -364 295 -364Q251 -364 221.0 -330.5Q191 -297 191 -245Q191 -192 221.0 -158.5Q251 -125 295 -125ZM715.0 5Q678.0 5 647.0 -9.5Q616.0 -24 597.0 -56.0Q578.0 -88 578.0 -141V-681H723.0V-193Q723 -132 768 -134Q796 -137 801 -175L880 -80L910 -18Q850 7 715 5ZM1032.0 12Q955.0 12 897.0 -20.5Q839.0 -53 807.0 -111.0Q775.0 -169 775.0 -244Q775.0 -320 807.0 -378.0Q839.0 -436 897.0 -468.5Q955.0 -501 1032.0 -501Q1108.0 -501 1166.0 -468.5Q1224.0 -436 1256.5 -378.0Q1289.0 -320 1289.0 -244Q1289.0 -169 1256.5 -111.0Q1224.0 -53 1166.0 -20.5Q1108.0 12 1032.0 12ZM1032.0 -130Q1080.0 -130 1110.5 -161.5Q1141.0 -193 1141.0 -245Q1141.0 -296 1110.5 -328.0Q1080.0 -360 1032.0 -360Q983.0 -360 953.0 -328.5Q923.0 -297 923.0 -245Q923.0 -193 953.0 -161.5Q983.0 -130 1032.0 -130ZM1539.0 8Q1457.0 8 1411.0 -32.0Q1365.0 -72 1365.0 -163V-355H1289.0V-489H1363.0L1393.0 -607H1511.0V-489H1620.0V-355H1511.0V-195Q1511.0 -161 1527.0 -146.5Q1543.0 -132 1569.0 -132Q1584.0 -132 1597.5 -134.5Q1611.0 -137 1620.0 -140V-3Q1602.0 2 1583.0 5.0Q1564.0 8 1539.0 8Z"/></svg></span> <span class="ticker-badge-live">Live</span></div>
-    <div class="ticker-outer">
+  <div class="ticker-section">
+    <div class="ticker-badge" aria-hidden="true"><span class="ticker-badge-mark"><svg style="display:inline-block;height:.871em;width:1.568em;vertical-align:-.19em;overflow:visible" viewBox="52 -681 1568 871" role="img" aria-label="plot" fill="currentColor"><path d="M52 190V-489H161L176 -440Q233 -501 323 -501Q389 -501 440.0 -468.5Q491 -436 519.5 -378.0Q548 -320 548 -244Q548 -169 519.0 -111.0Q490 -53 439.0 -20.5Q388 12 322 12Q249 12 198 -25V190ZM295 -125Q341 -125 370.0 -158.5Q399 -192 399 -244Q399 -297 370.0 -330.5Q341 -364 295 -364Q251 -364 221.0 -330.5Q191 -297 191 -245Q191 -192 221.0 -158.5Q251 -125 295 -125ZM715.0 5Q678.0 5 647.0 -9.5Q616.0 -24 597.0 -56.0Q578.0 -88 578.0 -141V-681H723.0V-193Q723 -132 768 -134Q796 -137 801 -175L880 -80L910 -18Q850 7 715 5ZM1032.0 12Q955.0 12 897.0 -20.5Q839.0 -53 807.0 -111.0Q775.0 -169 775.0 -244Q775.0 -320 807.0 -378.0Q839.0 -436 897.0 -468.5Q955.0 -501 1032.0 -501Q1108.0 -501 1166.0 -468.5Q1224.0 -436 1256.5 -378.0Q1289.0 -320 1289.0 -244Q1289.0 -169 1256.5 -111.0Q1224.0 -53 1166.0 -20.5Q1108.0 12 1032.0 12ZM1032.0 -130Q1080.0 -130 1110.5 -161.5Q1141.0 -193 1141.0 -245Q1141.0 -296 1110.5 -328.0Q1080.0 -360 1032.0 -360Q983.0 -360 953.0 -328.5Q923.0 -297 923.0 -245Q923.0 -193 953.0 -161.5Q983.0 -130 1032.0 -130ZM1539.0 8Q1457.0 8 1411.0 -32.0Q1365.0 -72 1365.0 -163V-355H1289.0V-489H1363.0L1393.0 -607H1511.0V-489H1620.0V-355H1511.0V-195Q1511.0 -161 1527.0 -146.5Q1543.0 -132 1569.0 -132Q1584.0 -132 1597.5 -134.5Q1611.0 -137 1620.0 -140V-3Q1602.0 2 1583.0 5.0Q1564.0 8 1539.0 8Z"/></svg></span> <span class="ticker-badge-live">Live</span></div>
+    <button class="ticker-pause" id="tickerPause" type="button" aria-label="Pause the live ticker" hidden>
+      <svg class="icon-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+      <svg class="icon-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z"/></svg>
+    </button>
+    <div class="ticker-outer" aria-hidden="true">
       <div class="ticker-track" id="tickerTrack">
         <!-- populated by JS -->
       </div>
@@ -1473,6 +1522,7 @@
   <!-- ?v= so a browser holding the earlier, flag-gated copy (scripts are kept for 4 hours) fetches this one with the page that expects it. -->
   <script src="js/try-list.js?v=2"></script>
   <script src="js/hero-search.js" defer></script>
+  <script src="js/ticker-pause.js" defer></script>
   <script>
 
     // The marketing site presents its own Plot-owned endpoints. Their
@@ -1839,8 +1889,8 @@
           frag.appendChild(cat);
 
           items.forEach(entry => {
-            // A title with a TMDB id links to its public page. The ticker is
-            // aria-hidden and runs three copies, so its links stay out of the
+            // A title with a TMDB id links to its public page. The moving row
+            // is aria-hidden and runs three copies, so its links stay out of the
             // tab order; the same titles are reachable from search and What's On.
             const href = typeof entry === 'string' ? null : entry.href;
             const item = document.createElement(href ? 'a' : 'span');
