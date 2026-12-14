@@ -107,7 +107,9 @@ ${FOOTER_HTML}
   const headers: Record<string, string> = {
     'Content-Type': 'text/html; charset=utf-8',
     'Cache-Control': cache
-      ? 'public, s-maxage=86400, stale-while-revalidate=604800'
+      // A day fresh, then at most one more day served at once while it rebuilds:
+      // where-to-watch is the shortest-lived thing on the page (titleCachePolicy.js).
+      ? 'public, s-maxage=86400, stale-while-revalidate=86400'
       : 'no-store',
     // Mirror the robots meta so cached HTML and non-HTML fetchers agree.
     ...(/<meta name="robots" content="noindex,follow/.test(head) ? { 'X-Robots-Tag': 'noindex,follow' } : {}),
