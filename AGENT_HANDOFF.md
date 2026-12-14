@@ -45,7 +45,7 @@ Savannah searched "grand theft auto" on the preview and got movies and books abo
 - `packages/core/mediaCatalog.js`: results carry `reach` (IGDB `total_rating_count`, Open Library `readinglog_count`). It is sent with search results and not stored, so there is no migration.
 - `supabase/functions/catalog-search/index.ts`: IGDB is asked two things at once (its text search, and the most-rated games whose name contains the words), and editions, add-ons, mods, packs and updates are left out. **Deployed to Staging by hand from this branch** (`supabase functions deploy catalog-search`), so Staging's copy is ahead of `main` until this merges.
 - Checked with real searches through Staging and TMDB: grand theft auto, gta, zelda, minecraft and the last of us lead with the game; pride and prejudice, the hobbit and the lord of the rings with the book; dune, inception, severance and the bear with the movie or show.
-- Known and left: halo, fallout and the witcher lead with the TV show of that exact name, with the games straight after. Each game's title is longer than the search ("Halo: Combat Evolved"), so the exact-name show wins. Savannah has been asked whether she wants a series of games to outrank one show.
+- Known and left: halo, fallout and the witcher lead with the TV show of that exact name, with the games straight after. Each game's title is longer than the search ("Halo: Combat Evolved"), so the exact-name show wins. Savannah confirmed on 14 Dec 2026 that this is right: in these cases the show has overtaken the game in popularity. Do not add a boost for a series of games.
 - Each game search now makes two IGDB requests. IGDB allows 4 a second; Plot's own limit is 120 searches a minute for everyone together, which is exactly that.
 
 ## Exact next action
