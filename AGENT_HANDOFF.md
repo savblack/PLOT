@@ -2,8 +2,8 @@
 
 **In plain words:** games (and books) are already built on web and iPhone and were switched off. This branch switches them on so a private preview link can show them against Staging, the practice copy of Plot. Nothing here is live. **Do not merge this branch yet**: merging turns books and games on for every web user.
 
-Status: paused, waiting on Savannah for the game data keys (see Blockers).
-Last updated: 2026-12-13
+Status: paused, waiting on Savannah to try the preview.
+Last updated: 2026-12-14
 
 ## Goal
 Let Savannah try games on Staging. Later, the same switch is what puts them live.
@@ -29,10 +29,18 @@ Let Savannah try games on Staging. Later, the same switch is what puts them live
 - Docs updated here: `docs/agents/web-mobile-parity.md`, `docs/analytics/README.md`, `docs/design/shared-design-system.md`, and the checklist in `docs/ops/free-plan-switch-on.md` (IGDB ticked, Twitch keys added as their own line).
 
 ## Blockers
-- IGDB data is fetched with a Twitch developer app's Client ID and Client Secret. Savannah has to create that app (dev.twitch.tv, Applications, Register). Until both are set as Staging function secrets, a game search answers with `failed: ['game']` and shows no games. Books do not need them.
+- None for Staging. The Twitch application exists (Savannah, 14 Dec 2026). `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET` are in the main checkout's `.env` and set as function secrets on Staging. They are not set in production.
+
+## Proof on Staging (14 Dec 2026)
+Through the deployed `catalog-search`, signed in as the dedicated test account (`plot-import-e2e@example.invalid`, emptied afterwards), with a one-off script that was not committed:
+- a game search returned 10 results with `failed: []`; the first had a catalog id, a cover and genres, `source: igdb`
+- a search with no kinds returned 10 books and 10 games
+- `detail` filled `media_game` (platforms, developers, publishers, the three time-to-beat figures)
+- saving that game to `media_library` as `in_progress` succeeded
+Not done: seeing a game on the preview in a browser.
 
 ## Exact next action
-1. Set `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET` and `CATALOG_SEARCH_ENABLED=true` on Staging: `pnpm run supabase:staging -- secrets set ...` (the npx copy of the CLI was broken on this machine; `/opt/homebrew/bin/supabase ... --project-ref uzrhfivnhdcfieuaxzip` works).
-2. Open the branch's Cloudflare preview, search for a game, save it, open its page.
+1. Savannah tries the preview (sign in with a Staging account, search for a game, save it, open its page).
+2. If IGDB's agreement asks for a visible credit, add it before go-live. Their FAQ is reported to ask for "user-facing attribution to IGDB.com in a static, visible location"; Savannah has not yet said what her agreement asks for.
 3. Before going live, work through "Before the day" in `docs/ops/free-plan-switch-on.md`. Production secrets, the merge and the `free_type_rule` row each need Savannah's yes.
 4. Delete this file in the last commit before merge.
