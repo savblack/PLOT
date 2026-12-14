@@ -16,6 +16,9 @@ import { CreateListModal } from '../ListSections.jsx';
 import UpgradeSheet from '../UpgradeSheet.jsx';
 import LibraryStageBView from './LibraryStageBView.jsx';
 
+import { HISTORY_STAGE_B } from '@plot/core/copy/historyStageB.js';
+import { SMART_LIST_STAGE_B } from '@plot/core/copy/smartListStageB.js';
+
 export default function LibraryStageB() {
   const { openPanel, watchlist, watching, history, customLists, profile, user, screenReadOnly } = useApp();
   const navigate = useNavigate();
@@ -77,6 +80,9 @@ export default function LibraryStageB() {
         onOpen={(item) => openPanel(item.tmdbId, item.mediaType, 'library')}
         onUnsave={screenReadOnly ? null : (item) => watchlist.toggle({ id: item.tmdbId, media_type: item.mediaType, title: item.title, poster_path: item.posterPath }, { source: 'library' })}
         onOpenList={(card) => navigate(collectionPath(customListKey(card.id)))}
+        more={tab === 'watched' ? { label: HISTORY_STAGE_B.title, onOpen: () => navigate('/history') }
+          : tab === 'lists' ? { label: SMART_LIST_STAGE_B.title, onOpen: () => navigate('/smart-lists') }
+          : null}
         onEmptyAction={tab === 'lists' ? (screenReadOnly ? null : requestCreate) : tab === 'want' ? () => navigate('/search') : null}
       />
       {capNotice && <UpgradeSheet reason="lists" onClose={() => setCapNotice(false)} returnFocusRef={newListRef} />}

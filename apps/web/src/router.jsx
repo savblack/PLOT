@@ -34,6 +34,10 @@ const ForYouStageB = lazy(() => import('./components/stageB/ForYouStageB.jsx'));
 const LibraryStageB = lazy(() => import('./components/stageB/LibraryStageB.jsx'));
 const SettingsStageB = lazy(() => import('./components/stageB/SettingsStageB.jsx'));
 const ImportsStageBRoute = lazy(() => import('./components/stageB/ImportsStageBRoute.jsx'));
+const NotificationsStageB = lazy(() => import('./components/stageB/NotificationsStageB.jsx'));
+const HistoryStageB = lazy(() => import('./components/stageB/HistoryStageB.jsx'));
+const InsightsStageB = lazy(() => import('./components/stageB/InsightsStageB.jsx'));
+const SmartListStageB = lazy(() => import('./components/stageB/SmartListStageB.jsx'));
 const CalendarStageB = lazy(() => import('./components/stageB/CalendarStageB.jsx'));
 const NewReleasesView = lazy(() => import('./components/NewReleasesView.jsx'));
 const BroadcastRegionSettingsPreview = lazy(() => import('./components/BroadcastRegionSettings.jsx'));
@@ -176,8 +180,9 @@ const router = createBrowserRouter([
       { path: 'watching', element: <Navigate to="/my-lists" replace /> },
       { path: 'list',     element: <Navigate to="/my-lists" replace /> },
       // History lives inside Library now; its old address keeps working.
-      { path: 'history',  element: wrap(<HistoryRedirect />) },
-      { path: 'insights', element: gated(INSIGHTS_ENABLED, <InsightsView />) },
+      { path: 'history',  element: wrap(STAGE_B_ENABLED ? <HistoryStageB /> : <HistoryRedirect />) },
+      // Insights keeps its own switch: Stage B changes how it looks, not whether it is on.
+      { path: 'insights', element: gated(INSIGHTS_ENABLED, STAGE_B_ENABLED ? <InsightsStageB /> : <InsightsView />) },
       // Stage B replaces Library with the new screen (components/stageB/LibraryStageB.jsx).
       // A list's own page (/my-lists/:key) is unchanged.
       { path: 'my-lists', element: wrap(STAGE_B_ENABLED ? <LibraryStageB /> : <LibraryView />) },
@@ -187,13 +192,15 @@ const router = createBrowserRouter([
       { path: 'search',   element: wrap(<SearchView />) },
       // For You (issue #1872) arrives with Stage B. Sends you Home until then.
       { path: 'for-you',  element: gated(STAGE_B_ENABLED, <ForYouStageB />) },
+      // Stage B gives smart lists a page of their own; live keeps them inside Library.
+      { path: 'smart-lists', element: gated(STAGE_B_ENABLED, <SmartListStageB />) },
       { path: 'person/:personId', element: gated(TALENT_PAGES_ENABLED, <TalentPage />) },
       { path: 'browse',   element: gated(BROWSE_ENABLED, <BrowsePage />) },
       { path: 'settings', element: wrap(STAGE_B_ENABLED ? <SettingsStageB /> : <SettingsView />) },
       { path: 'settings/themes', element: gated(CUSTOM_LOOKS_ENABLED, <ThemesGallery />) },
       // Follow requests live on the Notifications page now (17 Sep 2026).
       { path: 'requests', element: <Navigate to={FOLLOWS_ENABLED ? '/notifications' : '/home'} replace /> },
-      { path: 'notifications', element: wrap(<NotificationsView />) },
+      { path: 'notifications', element: wrap(STAGE_B_ENABLED ? <NotificationsStageB /> : <NotificationsView />) },
       { path: 'your-people', element: gated(FOLLOWS_ENABLED, <YourPeopleView />) },
       { path: 'import',   element: wrap(STAGE_B_ENABLED ? <ImportsStageBRoute /> : <ImportView />) },
     ],

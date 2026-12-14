@@ -84,6 +84,7 @@ function ListCard({ card, onOpen, art }) {
  *   sort: import('@plot/core/libraryStageB.js').LibrarySort,
  *   onSort: (sort: any) => void,
  *   onNewList: (() => void) | null,
+ *   more?: { label: string, onOpen: () => void } | null,
  *   newListRef?: import('react').Ref<HTMLButtonElement>,
  *   onOpen: (item: any) => void,
  *   onUnsave: ((item: any) => void) | null,
@@ -93,7 +94,7 @@ function ListCard({ card, onOpen, art }) {
  * }} props  `hasAny` says the shelf holds something before the kind chip is applied. `onNewList` and `onUnsave` are null on a read-only account.
  */
 export default function LibraryStageBView({
-  kind, onKind, tab, onTab, counts, items, lists, hasAny, loading, view, onView, sort, onSort, onNewList, newListRef,
+  kind, onKind, tab, onTab, counts, items, lists, hasAny, loading, view, onView, sort, onSort, onNewList, newListRef, more = null,
   onOpen, onUnsave, onOpenList, onEmptyAction = null, art = (path, size) => (path ? posterUrl(path, size) : null),
 }) {
   const onLists = tab === 'lists';
@@ -152,6 +153,12 @@ export default function LibraryStageBView({
           <ul className={view === 'grid' ? 'lb-grid' : 'lb-rows'}>
             {items.map(item => <Item key={item.key} item={item} view={view} canUnsave={tab === 'want' && !!onUnsave} onOpen={onOpen} onUnsave={onUnsave} art={art} />)}
           </ul>
+        )}
+        {/* The fuller page behind this shelf: History behind Watched, Smart lists behind Lists. */}
+        {!loading && more && (
+          <button type="button" className="lb-more" onClick={more.onOpen}>
+            {more.label}<Icon name="chevronRight" size={14} />
+          </button>
         )}
       </div>
     </div>

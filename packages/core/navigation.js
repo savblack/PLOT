@@ -1,6 +1,7 @@
 import { PEOPLE } from './copy/people.js';
 import { BROWSE } from './copy/browse.js';
 import { MEDIA_LIBRARY } from './copy/mediaLibraryView.js';
+import { SMART_LISTS } from './copy/smartLists.js';
 import { FAVOURITES_ENABLED, GUIDE_ENABLED, HIDDEN_NAV_IDS, MEDIA_CATALOG_ENABLED, TOP_FIVE_ENABLED } from './features.js';
 
 export const APP_NAV_ITEMS = [
@@ -69,6 +70,8 @@ export const VIEW_TITLES = APP_NAV_ITEMS.reduce(
     history: 'History',
     requests: 'Follow requests',
     notifications: 'Notifications',
+    // Stage B only: smart lists get a page of their own (live keeps them in Library).
+    'smart-lists': SMART_LISTS.section,
     // No sidebar item yet (round 2 decision): reached from Home, the follow
     // toast, Notifications, a person's page and Settings.
     'your-people': PEOPLE.page.title,
