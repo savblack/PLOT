@@ -3,7 +3,7 @@
 **In plain words:** the pricing wording still promised a 7-day free trial and a free plan with no limits. Both stop being true on the day the new free plan is switched on. This branch holds the rewritten wording, ready for that day. **It must not merge before that day**, because until then the old wording is the true one.
 
 Status: paused, waiting on Savannah to read the wording (the Terms page most of all).
-Last updated: 2026-12-13
+Last updated: 2026-12-14
 
 ## Record
 - Branch: `agent/2026-12-13-free-plan-copy`, cut from `origin/main` at 4d2f73f51. Worked in the bb harness worktree of thread thr_wr756j4x8s (same folder as `bb/implement-game-integration-thr_wr756j4x8s`, PR #1940, which switches books and games on).
@@ -29,7 +29,23 @@ Last updated: 2026-12-13
 - `pnpm run test:unit`: web 796, core 1802 pass. `titlePageIndexWrite` cannot start its local Postgres inside the agent sandbox; unrelated.
 - `npx playwright test tests/smoke/premium-preview.spec.js` (apps/web): 4 passed.
 - A second agent read the diff (billing change). Fixed from it: the smoke test, the Free ticks for movies and TV in the comparison tables and the About answer, the Premium row's link gated on `MEDIA_CATALOG_ENABLED`, and a Terms sentence for a 7-day trial already running. Left, and not from this branch: web Settings and the iPhone still show the 7-day lines while the billing read is pending or has failed (`SettingsBilling.jsx:63`, `useBillingStatus.js:70`).
-- Not done: looking at the pages in a browser. The Premium card now has five rows in a two-column list; check it on the preview.
+
+## 14 Dec 2026: brought up to date and looked at in a browser
+- Merged `origin/main` (835ddc0b4) into the branch. No conflicts, nothing to regenerate.
+- After the merge: `pnpm install --frozen-lockfile` ok. `pnpm run check`: pass. `pnpm run test:unit`: web 796, core 1802 pass and 1 skipped, scripts 142 pass. `npx playwright test tests/smoke/premium-preview.spec.js` (apps/web): 4 passed. Check and the smoke test were run again after the fix below: pass.
+- Browser pass, signed out, at 1440px and 390px, with Playwright against a local `vite` and `wrangler pages dev` of this branch. The web app's Cloudflare preview sits behind the Cloudflare Access login, so an agent cannot open it; the marketing preview is open. Pages: app `/plans` and `/terms`, website `/pricing`, `/about`, `/terms`, with every FAQ answer opened.
+  - No sideways overflow, no wrapped button or nav text, no console errors on any of the ten views.
+  - Prices: $3 monthly, $24 yearly (shown as $2 a month) everywhere.
+  - No 7-day promise left for a signed-out visitor. The only mention is the Terms sentence for a trial already running.
+  - No em dashes, British spellings, "type" or "journal" in the changed wording. The website Terms has three older em dashes (sections on availability, warranties and liability) and both Terms keep their British legal spellings; neither is from this branch and legal wording was not touched.
+- Fixed: on desktop the Premium card's five rows left "Live calendar subscription" alone in the left column. `apps/web/src/pages/PlansPage.css` now lets the first row ("Track everything together") take the full width when the count is odd, so the other four sit two by two. Phones were already one column.
+
+## For Savannah to decide (wording, left as written)
+- The pricing page still opens with "Free forever" and its description says "Plot is free to use, forever", next to a Free plan that now keeps one of three after 14 days. True, but she may want it to say so sooner.
+- Free card on the pricing page: "Track movies and TV, books and audiobooks, or games" can be read as all of them. The app's card says "then keep one for free" above the same row.
+- A signed-out visitor on app `/plans` sees the button "Upgrade to Premium"; the website says "Go Premium".
+- About still says "What it costs: Nothing." and describes Plot as movies and TV only (see the choice above about the marketing site).
+- App Terms says "Savannah Black may change the price", website Terms says "We may". Older difference, not from this branch.
 
 ## Exact next action
 1. Savannah reads the wording on the preview, the Terms paragraph first.

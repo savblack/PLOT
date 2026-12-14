@@ -49,6 +49,8 @@
 .plan-intro { width: 100%; padding-top: 0.9rem; border-top: 1px solid var(--border); font-size: 0.68rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); }
 .plan-rows { list-style: none; display: grid; gap: 0.85rem; width: 100%; }
 .plan-rows--two { grid-template-columns: 1fr 1fr; column-gap: 1.25rem; }
+/* An odd number of rows would leave the last one alone in its column, so the first row takes the full width. */
+.plan-rows--two li:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
 .plan-rows li { display: grid; grid-template-columns: 28px 1fr; gap: 0.65rem; align-items: start; font-size: 0.85rem; line-height: 1.4; }
 .plan-row-label { display: block; font-weight: 600; }
 .plan-row-note { display: block; margin-top: 0.1rem; font-size: 0.75rem; color: var(--text-secondary); }
