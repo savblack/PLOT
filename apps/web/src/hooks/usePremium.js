@@ -1,4 +1,4 @@
-// Browser navigation and beacon transport are web-specific. Native parity: https://github.com/savblack/PLOT/issues/1459.
+// Browser navigation and beacon transport are web-specific. The phone passes its own to the same helper (apps/mobile/lib/usePremiumCheckout.ts).
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@plot/core/supabase.js';
 import { loadCheckoutAvailability } from '@plot/core/checkoutAvailability.js';
