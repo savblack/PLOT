@@ -15,7 +15,10 @@ import type { CacheEvent } from './ttlCache.ts';
 export function createTitlePageData(options: {
   db: () => TitleDb;
   read: () => Promise<readonly { media_type: 'movie' | 'tv'; tmdb_id: number }[]>;
-  /** The one-title lookup used while no keep-list snapshot is available. */
+  /**
+   * The one-title lookup. Used while no keep-list snapshot is available, and to
+   * check a caller's 'member' claim without loading the whole list.
+   */
   fallback: (type: 'movie' | 'tv', id: number) => Promise<KeepState>;
   onEvent?: (event: CacheEvent) => void;
   now?: () => number;
@@ -30,15 +33,39 @@ export function createTitlePageData(options: {
   // has one. Otherwise one small in(...) read answers it, so a cold isolate
   // never loads the whole keep-list for a single page.
   const caches = createPlotContentCaches(() => Promise.resolve(keepList.warmKeys()), options.onEvent, options.now);
+  /**
+   * The keep state for a request that may carry the caller's own answer.
+   * 'member' is checked before it is believed (a snapshot this isolate holds,
+   * else one cached one-row read), because anyone can send it. 'not-member' is
+   * taken as given. No hint: the lookup runs as it always did.
+   */
+  const keepStateFor = (type: 'movie' | 'tv', id: number, hint: 'member' | 'not-member' | null): Promise<KeepState> => {
+    if (hint === 'member') return keepList.confirmMember(type, id);
+    return hint ? Promise.resolve(hint) : keepList.state(type, id);
+  };
+  const plotContent = (type: 'movie' | 'tv', id: number, genres: number[]): Promise<PlotContent> =>
+    loadTitlePlotContent(options.db(), type, id, genres, caches);
+  const editorSummary = (type: 'movie' | 'tv', id: number) =>
+    loadTitleEditorSummaryCached(options.db(), type, id, caches.summaries);
   return {
     keepState: keepList.state,
-    /** The caller's keep state when it sent one, else the lookup. */
-    keepStateFor: (type: 'movie' | 'tv', id: number, hint: 'member' | 'not-member' | null): Promise<KeepState> =>
-      hint ? Promise.resolve(hint) : keepList.state(type, id),
+    keepStateFor,
     keepKeys: keepList.keys,
-    plotContent: (type: 'movie' | 'tv', id: number, genres: number[]): Promise<PlotContent> =>
-      loadTitlePlotContent(options.db(), type, id, genres, caches),
-    editorSummary: (type: 'movie' | 'tv', id: number) =>
-      loadTitleEditorSummaryCached(options.db(), type, id, caches.summaries),
+    plotContent,
+    editorSummary,
+    /**
+     * What ?plot-content=1 answers with: a kept title's Plot content, or null
+     * for any other title (a 404). The keep check comes first, so a title that
+     * is not kept never reaches the content reads, whatever the caller claims.
+     */
+    async keptPlotContent(type: 'movie' | 'tv', id: number, genres: number[], hint: 'member' | 'not-member' | null):
+      Promise<{ content: PlotContent; summaryState: 'loaded' | 'unknown' } | null> {
+      if (await keepStateFor(type, id, hint) !== 'member') return null;
+      let content: PlotContent = { articles: [], similar: [] };
+      try { content = await plotContent(type, id, genres); } catch { /* Optional content must not fail the page. */ }
+      const editor = await editorSummary(type, id);
+      content.editorSummary = editor.summary;
+      return { content, summaryState: editor.state };
+    },
   };
 }
