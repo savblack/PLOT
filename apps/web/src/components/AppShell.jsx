@@ -32,6 +32,8 @@ const FeedbackPanel = lazy(() => import('./SettingsView.jsx').then(module => ({ 
 // menu button, and the menu ignored the saved order (design audit pick 1.4 A).
 const TAB_ITEMS = APP_NAV_ITEMS.filter(item => item.primary);
 // Stage B pages that draw their own h1, so the shell does not add a second.
+// A profile's view id carries the username (u/<name>); its sub-pages keep the shell heading.
+const STAGE_B_PROFILE_VIEW = /^u\/[^/]+$/;
 const STAGE_B_OWN_HEADING = new Set(['home', 'for-you', 'search', 'calendar', 'my-lists']);
 const menuItems = (order, region) => sidebarNavItems(order, region).filter(item => !item.primary && item.id !== 'search');
 
@@ -187,7 +189,7 @@ export default function AppShell({ currentView, navigateTo, children, profile, u
         <main className="app-main animate-in" ref={mainRef}>
           <div className="app-main-inner">
             {/* These pages draw their own h1. */}
-            {!isListDetail && !STAGE_B_OWN_HEADING.has(currentView) && <h1 className="app-page-heading">{desktopTitle}</h1>}
+            {!isListDetail && !STAGE_B_OWN_HEADING.has(currentView) && !STAGE_B_PROFILE_VIEW.test(currentView || '') && <h1 className="app-page-heading">{desktopTitle}</h1>}
             {children}
           </div>
         </main>

@@ -63,6 +63,7 @@ const TermsPage         = lazy(() => import('./pages/TermsPage.jsx'));
 const PrivacyPage       = lazy(() => import('./pages/PrivacyPage.jsx'));
 const CommunityPage     = lazy(() => import('./pages/CommunityPage.jsx'));
 const PublicProfilePage = lazy(() => import('./pages/PublicProfilePage.jsx'));
+const PublicProfileStageB = lazy(() => import('./components/stageB/PublicProfileStageB.jsx'));
 const ProfileSectionPage = lazy(() => import('./pages/PublicProfilePage.jsx').then(m => ({ default: m.ProfileSectionPage })));
 const RootRoute         = lazy(() => import('./pages/RootRoute.jsx'));
 const DesignSystemPage  = lazy(() => import('./pages/DesignSystemPage.jsx'));
@@ -158,7 +159,8 @@ const router = createBrowserRouter([
     ),
     children: [
       { path: 'app',      element: <Navigate to="/home" replace /> },
-      { path: 'u/:username', element: gated(PUBLIC_PROFILES_ENABLED, <PublicProfilePage />) },
+      // Stage B draws the profile itself (yours and a visitor's); the three sub-pages below are unchanged.
+      { path: 'u/:username', element: gated(PUBLIC_PROFILES_ENABLED, STAGE_B_ENABLED ? <PublicProfileStageB /> : <PublicProfilePage />) },
       { path: 'u/:username/history', element: gated(PUBLIC_PROFILES_ENABLED, <ProfileSectionPage section="history" />) },
       { path: 'u/:username/favourites', element: gated(PUBLIC_PROFILES_ENABLED, <ProfileSectionPage section="favourites" />) },
       { path: 'u/:username/lists', element: gated(PUBLIC_PROFILES_ENABLED, <ProfileSectionPage section="lists" />) },
