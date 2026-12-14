@@ -202,6 +202,12 @@ async function fetchPlotContent(type, id, genres) {
   if (!res.ok || res.headers.get('x-plot-summary-state') === 'unknown') throw new Error('plot content unavailable');
   const parsed = await res.json();
   if (!Array.isArray(parsed?.articles) || !Array.isArray(parsed?.similar)) throw new Error('plot content malformed');
+  // The function says when an article or similar-titles read failed, so an empty
+  // block may not mean "none". Such an answer is stored for an hour, not a week
+  // (directTitlePage). A function too old to send the header answers as before.
+  // Only the header counts: the body cannot mark itself.
+  delete parsed.partial;
+  if (res.headers.get('x-plot-content-state') === 'partial') parsed.partial = true;
   return parsed;
 }
 
@@ -231,7 +237,8 @@ async function directTitlePage(type, slug, region, shared) {
     const hit = await readThrough({
       cache: shared.cache, waitUntil: shared.waitUntil, tier: 'content',
       key: tierKey('content', `${type}:${id}:${genres}`, TITLE_CACHE_VERSION),
-      fresh: TIERS.content.fresh, stale: TIERS.content.stale,
+      fresh: (value) => (value?.partial ? TIERS.contentPartial : TIERS.content).fresh,
+      stale: (value) => (value?.partial ? TIERS.contentPartial : TIERS.content).stale,
       load: () => fetchPlotContent(type, id, genres),
     });
     if (hit) plotContent = hit.value; else summaryUnknown = true;

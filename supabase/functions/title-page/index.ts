@@ -454,7 +454,10 @@ Deno.serve(async (req) => {
     // The keep check runs inside, before any content read, and does not take a 'member' hint on trust.
     const kept = await pageData.keptPlotContent(type, id, genres, keepHint);
     if (!kept) return new Response(null, { status: 404 });
-    return new Response(JSON.stringify(kept.content), { headers: { 'Content-Type': 'application/json', 'Cache-Control': kept.summaryState === 'unknown' ? 'no-store' : 'public, s-maxage=3600', 'X-Plot-Summary-State': kept.summaryState } });
+    // X-Plot-Content-State is 'partial' when an article or similar-titles read failed, so the
+    // Cloudflare layer keeps the answer for an hour, not a week. A caller that does not know
+    // the header treats the answer as it always did.
+    return new Response(JSON.stringify(kept.content), { headers: { 'Content-Type': 'application/json', 'Cache-Control': kept.summaryState === 'unknown' ? 'no-store' : 'public, s-maxage=3600', 'X-Plot-Summary-State': kept.summaryState, 'X-Plot-Content-State': kept.contentState } });
   }
   const sitemapMode = url.searchParams.get('sitemap');
   if (sitemapMode === '1' || sitemapMode === 'refresh') return titlesSitemap(req, sitemapMode);

@@ -57,15 +57,19 @@ export function createTitlePageData(options: {
      * What ?plot-content=1 answers with: a kept title's Plot content, or null
      * for any other title (a 404). The keep check comes first, so a title that
      * is not kept never reaches the content reads, whatever the caller claims.
+     * contentState is 'partial' when an article or similar-titles read failed:
+     * the blocks may be empty because they could not be read.
      */
     async keptPlotContent(type: 'movie' | 'tv', id: number, genres: number[], hint: 'member' | 'not-member' | null):
-      Promise<{ content: PlotContent; summaryState: 'loaded' | 'unknown' } | null> {
+      Promise<{ content: PlotContent; summaryState: 'loaded' | 'unknown'; contentState: 'loaded' | 'partial' } | null> {
       if (await keepStateFor(type, id, hint) !== 'member') return null;
-      let content: PlotContent = { articles: [], similar: [] };
-      try { content = await plotContent(type, id, genres); } catch { /* Optional content must not fail the page. */ }
+      let loaded: PlotContent = { articles: [], similar: [], partial: true };
+      try { loaded = await plotContent(type, id, genres); } catch { /* Optional content must not fail the page. */ }
+      // The state travels as a header, so the body keeps the shape it always had.
+      const { partial, ...content }: PlotContent = loaded;
       const editor = await editorSummary(type, id);
       content.editorSummary = editor.summary;
-      return { content, summaryState: editor.state };
+      return { content, summaryState: editor.state, contentState: partial ? 'partial' : 'loaded' };
     },
   };
 }

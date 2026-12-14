@@ -354,3 +354,51 @@ Deno.test('a member hint that cannot be checked is unknown, never member, and th
   // One failed one-row read, then the retry window. No content read at all.
   assertEquals(calls, { title_indexable_titles: 1 });
 });
+
+// A failed article or similar-titles read used to look exactly like "none", and
+// the Cloudflare layer stored that for a week. keptPlotContent is what ?plot-content=1 answers with.
+Deno.test('a complete content answer says loaded, including a genuine "no articles"', async () => {
+  const { db } = fakeDb();
+  const data = createTitlePageData({ db: () => db, read: pagedRead(db), fallback: legacyKeep(db) });
+  const kept = await data.keptPlotContent('movie', 5, [18], 'member');
+  assertEquals(kept?.content.articles, []);
+  assertEquals(kept?.contentState, 'loaded');
+  assertEquals(kept?.summaryState, 'loaded');
+  // The state is a header in index.ts; the body keeps its old shape.
+  assertEquals(Object.keys(kept!.content).sort(), ['articles', 'editorSummary', 'similar']);
+});
+
+Deno.test('a failed article or similar-titles read says partial, and heals once the read works again', async () => {
+  let t = 0;
+  const { db, state } = fakeDb();
+  const data = createTitlePageData({ db: () => db, read: pagedRead(db), fallback: legacyKeep(db), now: () => t });
+  assertEquals(await data.keepStateFor('movie', 5, 'member'), 'member');
+  await data.editorSummary('movie', 5);
+  state.down = true;
+  const during = await data.keptPlotContent('movie', 5, [18], 'member');
+  assertEquals(during?.content.articles, []);
+  assertEquals(during?.content.similar, []);
+  assertEquals(during?.contentState, 'partial');
+  // The summary came from the cache, so only the content state says anything went wrong.
+  assertEquals(during?.summaryState, 'loaded');
+  assertEquals('partial' in during!.content, false);
+  state.down = false;
+  t += 31_000;
+  const after = await data.keptPlotContent('movie', 5, [18], 'member');
+  assertEquals(after?.contentState, 'loaded');
+  assertEquals(after?.content.similar.map((row) => row.tmdb_id), [11]);
+});
+
+Deno.test('a last good answer served while the database is down is not partial', async () => {
+  let t = 0;
+  const { db, state } = fakeDb();
+  const data = createTitlePageData({ db: () => db, read: pagedRead(db), fallback: legacyKeep(db), now: () => t });
+  await data.keepKeys();
+  const good = await data.keptPlotContent('movie', 5, [18], 'member');
+  state.down = true;
+  // Inside the keep-list snapshot's TTL, past nothing else: content is still fresh in memory.
+  t += 5 * 60_000;
+  const held = await data.keptPlotContent('movie', 5, [18], 'member');
+  assertEquals(held?.contentState, 'loaded');
+  assertEquals(held?.content, good?.content);
+});
