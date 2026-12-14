@@ -1281,11 +1281,11 @@ export default function MediaPanel({ itemId, itemType, initialListOpen = false, 
   }
 
   const isMovie    = itemType === 'movie';
-  const inList     = watchlist.isInList(itemId);
+  const inList     = watchlist.isInList(itemId, { media_type: itemType, title: details?.title || details?.name });
   const isWatching = !isMovie && watching.isWatching(itemId);
-  const progress   = watching.getProgress(itemId);
+  const progress   = watching.getProgress(itemId, itemType);
   const watched    = history.isWatched(itemId, itemType);
-  const isFav        = favorites.isFavorite(itemId);
+  const isFav        = favorites.isFavorite(itemId, { media_type: itemType, title: details?.title || details?.name });
   const fw           = favoriteWords(profile?.region);
   const isInAnyList  = customLists?.lists?.some(list => customLists.isInList(list.id, itemId)) ?? false;
   const watchedEntry = history.entries.find(e => e.tmdb_id === Number(itemId) && e.media_type === itemType);
@@ -1558,10 +1558,10 @@ export default function MediaPanel({ itemId, itemType, initialListOpen = false, 
 
     return moveSavedShowToWatching({
       startWatching: () => watching.startWatching({ ...details, id: itemId, media_type: 'tv' }),
-      removeFromSaved: () => inList ? watchlist.removeFromList(itemId) : Promise.resolve(true),
+      removeFromSaved: () => inList ? watchlist.removeFromList(itemId, { mediaType: itemType, title: details?.title || details?.name }) : Promise.resolve(true),
       rollbackWatching: () => watching.stopWatching(itemId),
     });
-  }, [details, inList, isWatching, itemId, watchlist, watching]);
+  }, [details, inList, isWatching, itemId, itemType, watchlist, watching]);
 
   // `rating` lets the foot bar log a title as watched and rated in one write, so a
   // star tap on an unwatched title goes through the same save-side effects as
@@ -1584,7 +1584,7 @@ export default function MediaPanel({ itemId, itemType, initialListOpen = false, 
         { dnf, rating, watchedAt: defaultWatchedAt },
       ),
       clearWatching: () => watching.stopWatching(itemId),
-      removeFromSaved: () => watchlist.removeFromList(itemId),
+      removeFromSaved: () => watchlist.removeFromList(itemId, { mediaType: itemType, title: details?.title || details?.name }),
       rollbackHistory: () => history.removeEntry(itemId, itemType),
       mediaType: itemType,
       isWatching,
@@ -1631,7 +1631,7 @@ export default function MediaPanel({ itemId, itemType, initialListOpen = false, 
   const handleSaveFromPanel = useCallback(async () => {
     if (!details) return;
     if (inList) {
-      await watchlist.removeFromList(itemId, { undo: true });
+      await watchlist.removeFromList(itemId, { undo: true, mediaType: itemType, title: details?.title || details?.name });
       return;
     }
     await watchlist.addToList({ ...details, id: itemId, media_type: itemType });

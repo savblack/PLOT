@@ -36,11 +36,14 @@ export function useBroadcastPreferences(userId) {
       if (generation.current === current) { busy.current = false; setSaving(false); }
     }
   }, [userId, state.userId, state.error]);
+  // Stable, like save: this object sits in the web app's context, and a new
+  // function on every render would make every reader of it draw again.
+  const retry = useCallback(() => setRevision(v => v + 1), []);
   return {
     value: state.userId === userId ? state.value : EMPTY_BROADCAST_PREFERENCES,
     loading: Boolean(userId) && state.userId !== userId,
     error: state.userId === userId && state.error,
     saving, save,
-    retry: () => setRevision(v => v + 1),
+    retry,
   };
 }

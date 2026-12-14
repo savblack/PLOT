@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  groupPushes, inQuietHours, localHour, pushAction, pushBlocked, pushMessage, pushMessageFor,
+  PUSH_MAX_ATTEMPTS, PUSH_UNKNOWN_ERROR, RECEIPT_DELAY_MS, RECEIPT_RETENTION_MS, groupPushes, inQuietHours, localHour,
+  pushAction, pushBlocked, pushMessage, pushMessageFor, pushSendFailure, receiptUpdate, receiptWindow,
 } from '../../../../supabase/functions/_shared/pushDelivery.js';
 
 test('push needs current Premium, an opt-in before the row, and the streaming switch', () => {
@@ -85,4 +86,45 @@ test('the summary names up to three shows and opens the first', () => {
   assert.equal(msg.data.notificationId, '0');
   assert.equal(pushMessageFor([episode('a', 'A').notification, episode('b', 'B').notification]).body, 'A and B');
   assert.deepEqual(pushMessageFor([episode('a', 'A').notification]), pushMessage(episode('a', 'A').notification));
+});
+
+test('a send whose outcome is unknown is never retried; one that never connected is', () => {
+  const named = (name) => Object.assign(new Error('x'), { name });
+  assert.equal(pushSendFailure(named('TimeoutError')), 'unknown');
+  assert.equal(pushSendFailure(named('AbortError')), 'unknown');
+  assert.equal(pushSendFailure(new TypeError('error sending request for url (https://exp.host/): connection reset by peer')), 'unknown');
+  assert.equal(pushSendFailure(new TypeError('something new')), 'unknown');
+  assert.equal(pushSendFailure(null), 'unknown');
+  assert.equal(pushSendFailure(new TypeError('error sending request for url (https://exp.host/): client error (Connect): dns error: failed to lookup address')), 'not_sent');
+  assert.equal(pushSendFailure(new TypeError('client error (Connect): tcp connect error: Connection refused (os error 61)')), 'not_sent');
+  // How send-push stores the unknown case: failed, with the attempts used up.
+  const now = Date.parse('2026-10-12T10:30:00Z');
+  assert.equal(pushAction({ status: 'failed', attempts: PUSH_MAX_ATTEMPTS, claimed_at: '2026-10-12T09:00:00Z', error: PUSH_UNKNOWN_ERROR }, now), null);
+  assert.equal(pushAction({ status: 'failed', attempts: PUSH_MAX_ATTEMPTS, claimed_at: null }, now + 86_400_000), null);
+});
+
+test('receipts are asked for from 15 minutes after sending until Expo drops them at 24 hours', () => {
+  const now = Date.parse('2026-10-12T10:30:00.000Z');
+  const window = receiptWindow(now);
+  assert.deepEqual(window, { from: '2026-10-11T10:30:00.000Z', to: '2026-10-12T10:15:00.000Z' });
+  assert.equal(Date.parse(window.to), now - RECEIPT_DELAY_MS);
+  assert.equal(Date.parse(window.from), now - RECEIPT_RETENTION_MS);
+  const waiting = (sentAt) => sentAt >= window.from && sentAt <= window.to;
+  assert.equal(waiting('2026-10-12T10:20:00.000Z'), false); // too fresh: no receipt yet
+  assert.equal(waiting('2026-10-12T10:00:00.000Z'), true);
+  assert.equal(waiting('2026-10-11T10:31:00.000Z'), true);
+  assert.equal(waiting('2026-10-11T10:29:00.000Z'), false); // past retention: final, never blocks the queue
+});
+
+test('a receipt becomes one ledger change; no receipt changes nothing', () => {
+  assert.equal(receiptUpdate(undefined), null);
+  assert.equal(receiptUpdate(null), null);
+  assert.deepEqual(receiptUpdate({ status: 'ok' }), { status: 'sent', error: null, invalid: false });
+  assert.deepEqual(receiptUpdate({ status: 'error', details: { error: 'DeviceNotRegistered' } }),
+    { status: 'disabled', error: 'DeviceNotRegistered', invalid: true });
+  assert.deepEqual(receiptUpdate({ status: 'error', details: { error: 'MessageRateExceeded' } }),
+    { status: 'failed', error: 'MessageRateExceeded', invalid: false });
+  assert.deepEqual(receiptUpdate({ status: 'error', message: 'm'.repeat(300) }),
+    { status: 'failed', error: 'm'.repeat(120), invalid: false });
+  assert.deepEqual(receiptUpdate({ status: 'error' }), { status: 'failed', error: 'receipt failed', invalid: false });
 });

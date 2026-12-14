@@ -64,6 +64,37 @@ If you add a dependency that needs its install script, pnpm prints an
 "Ignored build scripts" warning. Add it to that list (or run
 `pnpm approve-builds`) rather than ignoring the warning.
 
+## Reviewed replacement packages
+
+An `overrides` entry that swaps a package for one from a different publisher
+runs that publisher's code on CI and on a machine whose `.env` holds production
+keys. Before adding or bumping one, download both tarballs, diff them without
+running either, and record the result here.
+
+- **`braces` → `@dieub/braces-depth-guard@3.0.3-pn.0`** (reviewed 2026-12-14).
+  Diffed against `braces@3.0.3` from the npm registry. The file list is
+  identical. The code changes are confined to `lib/parse.js`, `lib/compile.js`,
+  `lib/expand.js`, `lib/stringify.js` and `lib/constants.js`, and add only a
+  `MAX_DEPTH` of 100 with the checks that throw past it. No new files, no
+  network or filesystem access, no install scripts, and the one dependency
+  (`fill-range ^7.1.1`) is unchanged. `package.json` differs in name, version,
+  repository links and dev dependencies; `README.md` is rewritten. The reviewed
+  tarball's sha512 is the `integrity` value recorded for the package in
+  `pnpm-lock.yaml`, and a frozen-lockfile install refuses anything else, so the
+  reviewed bytes are the installed bytes. The package's own README says this
+  version carries no build provenance and that a `3.0.3-pn.1` with provenance
+  is intended: diff that one the same way before moving to it, and drop the
+  override once upstream `braces` ships a fix for GHSA-vfj7-8cjw-p6xm.
+
+  ```bash
+  mkdir -p "$TMPDIR/braces-diff"/{orig,fork} && cd "$TMPDIR/braces-diff"
+  curl -sSfo orig.tgz https://registry.npmjs.org/braces/-/braces-3.0.3.tgz
+  curl -sSfo fork.tgz https://registry.npmjs.org/@dieub/braces-depth-guard/-/braces-depth-guard-3.0.3-pn.0.tgz
+  tar -xzf orig.tgz -C orig && tar -xzf fork.tgz -C fork
+  diff -ru -x README.md orig/package fork/package
+  openssl dgst -sha512 -binary fork.tgz | base64   # must equal the lockfile's integrity
+  ```
+
 ## Cloudflare Pages
 
 The `plot` and `plot-site` projects build from settings in the Cloudflare

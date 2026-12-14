@@ -8,7 +8,11 @@ import type { Database } from '../_shared/database.types.ts';
 import { serviceKey } from '../_shared/serviceKey.ts';
 import { hasServiceRoleBearer } from '../_shared/internalWebhook.ts';
 import { errorText, reportLog } from '../_shared/posthogLog.ts';
-import { PUSH_LOOK_BACK_DAYS, PUSH_TYPES, groupPushes, inQuietHours, pushAction, pushBlocked, pushMessageFor } from '../_shared/pushDelivery.js';
+import {
+  PUSH_LOOK_BACK_DAYS, PUSH_MAX_ATTEMPTS, PUSH_TYPES, PUSH_UNKNOWN_ERROR, groupPushes, inQuietHours, pushAction, pushBlocked,
+  pushMessageFor, pushSendFailure,
+} from '../_shared/pushDelivery.js';
+import { writeDeliveries, type DeliveryPatch } from '../_shared/pushLedger.ts';
 
 type Db = SupabaseClient<Database>;
 type Notification = Pick<Database['public']['Tables']['notifications']['Row'],
@@ -25,6 +29,7 @@ const CHUNK = 100;
 const PAGE = 1000;
 const MAX_MESSAGES = 500;
 const MAX_RUN_MS = 100_000;
+const CLAIM_CHUNK = 500;
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const chunks = <T>(items: T[], size: number) => Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size));
 const key = (id: string, token: string) => `${id}:${token}`;
@@ -95,7 +100,7 @@ async function muted(db: Db, rows: Notification[]) {
     for (const group of chunks(ids, 100)) {
       for (let from = 0; ; from += PAGE) {
         const { data, error } = await db.from(kind.table).select('user_id,tmdb_id')
-          .in('tmdb_id', group).order('user_id').range(from, from + PAGE - 1);
+          .in('tmdb_id', group).order('user_id').order('tmdb_id').range(from, from + PAGE - 1);
         if (error) throw new Error(`mutes read failed: ${error.message}`);
         for (const row of data ?? []) if (users.has(row.user_id)) out.add(`${kind.type}:${row.user_id}:${row.tmdb_id}`);
         if (!data || data.length < PAGE) break;
@@ -108,23 +113,49 @@ async function muted(db: Db, rows: Notification[]) {
 async function deliveries(db: Db, rows: Notification[]) {
   const out = new Map<string, Delivery>();
   for (const group of chunks(rows.map(r => r.id), 100)) {
-    const { data, error } = await db.from('push_deliveries')
-      .select('notification_id,token,status,attempts,claimed_at').in('notification_id', group);
-    if (error) throw new Error(`deliveries read failed: ${error.message}`);
-    for (const row of data ?? []) out.set(key(row.notification_id, row.token), row);
+    // One notification has a row per device, so 100 notifications can pass the
+    // 1000 rows returned at once. A failed row cut off here would never be retried.
+    for (let from = 0; ; from += PAGE) {
+      const { data, error } = await db.from('push_deliveries')
+        .select('notification_id,token,status,attempts,claimed_at').in('notification_id', group)
+        .order('notification_id').order('token').range(from, from + PAGE - 1);
+      if (error) throw new Error(`deliveries read failed: ${error.message}`);
+      for (const row of data ?? []) out.set(key(row.notification_id, row.token), row);
+      if (!data || data.length < PAGE) break;
+    }
   }
   return out;
 }
 
-async function claim(db: Db, candidate: Candidate, nowIso: string) {
-  const { notification: n, token: t, delivery: d, action } = candidate;
-  if (action === 'claim') {
-    const { data, error } = await db.from('push_deliveries').upsert({
-      notification_id: n.id, token: t.token, status: 'pending', attempts: 1, claimed_at: nowIso,
-    }, { onConflict: 'notification_id,token', ignoreDuplicates: true }).select('notification_id');
+/**
+ * Take these deliveries for this run, as alert-email-delivery's claimItems does.
+ * Returns the keys actually taken; one lost to a run going on at the same moment
+ * is simply not returned, and is not sent here.
+ *   claim    insert pending rows in one statement. The primary key lets exactly
+ *            one run insert each row, and only inserted rows come back.
+ *   retry    flip a failed row back to pending, only if its attempts are what we saw.
+ *   reclaim  retake an abandoned pending row, only if its claim time is what we saw.
+ * The last two are rare and each depends on that row's own earlier values, so
+ * they stay one guarded update per row.
+ */
+async function claimAll(db: Db, candidates: Candidate[], nowIso: string): Promise<Set<string>> {
+  const taken = new Set<string>();
+  for (const batch of chunks(candidates.filter(c => c.action === 'claim'), CLAIM_CHUNK)) {
+    const { data, error } = await db.from('push_deliveries').upsert(
+      batch.map(c => ({ notification_id: c.notification.id, token: c.token.token, status: 'pending', attempts: 1, claimed_at: nowIso })),
+      { onConflict: 'notification_id,token', ignoreDuplicates: true },
+    ).select('notification_id,token');
     if (error) throw new Error(`delivery claim failed: ${error.message}`);
-    return !!data?.length;
+    for (const row of data ?? []) taken.add(key(row.notification_id, row.token));
   }
+  for (const c of candidates.filter(c => c.action !== 'claim')) {
+    if (await retake(db, c, nowIso)) taken.add(key(c.notification.id, c.token.token));
+  }
+  return taken;
+}
+
+async function retake(db: Db, candidate: Candidate, nowIso: string) {
+  const { notification: n, token: t, delivery: d, action } = candidate;
   let query = db.from('push_deliveries').update({ status: 'pending', attempts: (d?.attempts ?? 0) + 1, claimed_at: nowIso, error: null })
     .eq('notification_id', n.id).eq('token', t.token).eq('attempts', d!.attempts);
   query = action === 'retry' ? query.eq('status', 'failed')
@@ -174,59 +205,79 @@ Deno.serve(async req => {
     for (const list of byToken.values()) groups.push(...groupPushes(list, started, zones.get(list[0].token.user_id)));
     const chosen = groups.slice(0, MAX_MESSAGES);
     if (!deliver) return json({ ok: true, dry_run: dryRun, delivery_enabled: false, candidates: candidates.length, messages: groups.length, held });
-    let sent = 0, failed = 0, disabled = 0;
+    let sent = 0, failed = 0, unknown = 0, disabled = 0;
     for (const group of chunks(chosen, CHUNK)) {
       if (Date.now() - started > MAX_RUN_MS) break;
-      const claimed: Candidate[][] = [];
-      for (const message of group) {
-        const mine: Candidate[] = [];
-        for (const c of message) if (await claim(db, c, nowIso)) mine.push(c);
-        if (mine.length) claimed.push(mine);
-      }
+      // One statement claims the whole chunk; a message keeps only what this run won.
+      const taken = await claimAll(db, group.flat(), nowIso);
+      const claimed = group.map(m => m.filter(c => taken.has(key(c.notification.id, c.token.token)))).filter(m => m.length);
       if (!claimed.length) continue;
+      const mark = (list: Candidate[], patch: Omit<DeliveryPatch, 'notification_id' | 'token'>): DeliveryPatch[] =>
+        list.map(c => ({ notification_id: c.notification.id, token: c.token.token, ...patch }));
       let tickets: Array<{ status: string; id?: string; details?: { error?: string } }> = [];
+      // Set as soon as it is known whether a failure left the pushes unsent or in doubt.
+      let failure = null as 'not_sent' | 'unknown' | null;
       try {
-        const response = await fetch(SEND_URL, {
-          method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify(claimed.map(m => ({ to: m[0].token.token, sound: 'default', ...pushMessageFor(m.map(c => c.notification)) }))),
-          signal: AbortSignal.timeout(30_000),
-        });
-        if (!response.ok) throw new Error(`Expo returned ${response.status}`);
+        let response: Response;
+        try {
+          response = await fetch(SEND_URL, {
+            method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify(claimed.map(m => ({ to: m[0].token.token, sound: 'default', ...pushMessageFor(m.map(c => c.notification)) }))),
+            signal: AbortSignal.timeout(30_000),
+          });
+        } catch (error) {
+          failure = pushSendFailure(error);
+          throw error;
+        }
+        if (!response.ok) {
+          // Expo answered and refused the whole request. A 504 is a gateway that
+          // stopped waiting, which says nothing about what Expo did with it.
+          failure = response.status === 504 ? 'unknown' : 'not_sent';
+          throw new Error(`Expo returned ${response.status}`);
+        }
+        // Expo took the request. If its answer cannot be read, the pushes may
+        // still be on their way, so that is no reason to send them again.
+        failure = 'unknown';
         const body = await response.json();
+        if (!Array.isArray(body?.data) && Array.isArray(body?.errors)) {
+          failure = 'not_sent';
+          throw new Error('Expo refused the request');
+        }
         tickets = Array.isArray(body?.data) ? body.data : [];
         if (tickets.length !== claimed.length) throw new Error('Expo ticket count mismatch');
+        failure = null;
       } catch (error) {
-        reportLog('send-push', 'error', `send-push request failed: ${errorText(error)}`);
-        for (const c of claimed.flat()) await db.from('push_deliveries').update({ status: 'failed', error: 'provider request failed' })
-          .eq('notification_id', c.notification.id).eq('token', c.token.token);
-        failed += claimed.length;
+        reportLog('send-push', 'error', `send-push request ${failure === 'unknown' ? 'outcome unknown, not retried' : 'failed'}: ${errorText(error)}`);
+        // In doubt: use up the attempts so no later run sends it again (pushAction).
+        await writeDeliveries(db, mark(claimed.flat(), failure === 'unknown'
+          ? { status: 'failed', attempts: PUSH_MAX_ATTEMPTS, error: PUSH_UNKNOWN_ERROR }
+          : { status: 'failed', error: 'provider request failed' }));
+        if (failure === 'unknown') unknown += claimed.length; else failed += claimed.length;
         continue;
       }
+      const sentAt = new Date().toISOString();
+      const sentRows: DeliveryPatch[] = [], failedRows: DeliveryPatch[] = [], deadTokens: string[] = [];
       for (let i = 0; i < claimed.length; i++) {
         const message = claimed[i], ticket = tickets[i];
-        const token = message[0].token.token;
         if (ticket.status === 'ok' && ticket.id) {
           // Every notification in a summary shares the one ticket.
-          for (const c of message) {
-            const { error } = await db.from('push_deliveries').update({ status: 'sent', provider_ref: ticket.id, sent_at: new Date().toISOString(), receipted_at: null, error: null })
-              .eq('notification_id', c.notification.id).eq('token', token);
-            if (error) throw new Error(`delivery status failed: ${error.message}`);
-          }
+          sentRows.push(...mark(message, { status: 'sent', provider_ref: ticket.id, sent_at: sentAt, receipted_at: null, error: null }));
           sent++;
         } else {
           const invalid = ticket.details?.error === 'DeviceNotRegistered';
-          for (const c of message) {
-            await db.from('push_deliveries').update({ status: invalid ? 'disabled' : 'failed', error: ticket.details?.error ?? 'provider rejected' })
-              .eq('notification_id', c.notification.id).eq('token', token);
-          }
-          if (invalid) {
-            await db.from('push_tokens').update({ disabled_at: new Date().toISOString() }).eq('token', token);
-            disabled++;
-          } else failed++;
+          failedRows.push(...mark(message, { status: invalid ? 'disabled' : 'failed', error: ticket.details?.error ?? 'provider rejected' }));
+          if (invalid) { deadTokens.push(message[0].token.token); disabled++; } else failed++;
         }
       }
+      // Accepted pushes first: those are the rows that must never be sent again.
+      await writeDeliveries(db, sentRows);
+      await writeDeliveries(db, failedRows);
+      for (const dead of chunks(deadTokens, 50)) {
+        const { error } = await db.from('push_tokens').update({ disabled_at: sentAt }).in('token', dead);
+        if (error) throw new Error(`token disable failed: ${error.message}`);
+      }
     }
-    return json({ ok: true, candidates: candidates.length, selected: chosen.length, held, sent, failed, disabled });
+    return json({ ok: true, candidates: candidates.length, selected: chosen.length, held, sent, failed, unknown, disabled });
   } catch (error) {
     reportLog('send-push', 'error', `send-push failed: ${errorText(error)}`);
     return json({ ok: false, error: 'Push delivery failed' }, 500);

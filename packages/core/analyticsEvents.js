@@ -107,6 +107,10 @@ export const EVENTS = Object.freeze({
   // the address (double opt-in). The theplot.tv form's newsletter_subscribed
   // now means a confirmation email was requested, not a subscription.
   NEWSLETTER_CONFIRMED: 'newsletter_confirmed',
+  // The same button for the iPhone app waitlist (the link carries list=app),
+  // once the server has added the address. Kept apart so newsletter_confirmed
+  // stays the digest's confirmation rate. No properties.
+  WAITLIST_CONFIRMED: 'waitlist_confirmed',
   // A Premium viewer tapped a History stat tile and landed on the titles
   // behind it. Carries { stat: 'titles' | 'genre' | 'weekday', source }.
   // Fires only once the filtered list is on screen. Tier 1 at most.

@@ -142,7 +142,9 @@ async function watchedKeys(db: Db, userId: string): Promise<Set<string>> {
   const out = new Set<string>();
   for (let from = 0; ; from += PAGE_SIZE) {
     const { data, error } = await db.from('history').select('tmdb_id, media_type')
-      .eq('user_id', userId).range(from, from + PAGE_SIZE - 1);
+      // Without an order the database may hand back pages in any arrangement, so
+      // a row can appear twice or not at all. id is unique, so this is stable.
+      .eq('user_id', userId).order('id').range(from, from + PAGE_SIZE - 1);
     if (error) throw new Error(`history read failed: ${error.message}`);
     for (const r of data ?? []) out.add(matchKey(r.media_type === 'tv' ? 'tv' : 'movie', r.tmdb_id));
     if (!data || data.length < PAGE_SIZE) break;
@@ -179,6 +181,10 @@ Deno.serve(async (req) => {
   const pendingUpdates: Array<{ list_id: string; pending_keys: string[] }> = [];
   let listsChecked = 0;
   let capped = false;
+  // People whose own read failed. They are skipped for this run only: no row is
+  // written for them, so the next run this week finds them still unsent.
+  let peopleFailed = 0;
+  let peopleTotal = 0;
 
   try {
     const all = await readSmartLists(db, onlyUser);
@@ -197,9 +203,21 @@ Deno.serve(async (req) => {
     const byUser = new Map<string, typeof work>();
     for (const l of work) byUser.set(l.user_id, [...(byUser.get(l.user_id) ?? []), l]);
 
+    peopleTotal = byUser.size;
     for (const [userId, userLists] of byUser) {
       const person = people.get(userId)!;
-      const watched = userLists.some(l => l.clean!.hideWatched) ? await watchedKeys(db, userId) : new Set<string>();
+      let watched = new Set<string>();
+      try {
+        if (userLists.some(l => l.clean!.hideWatched)) watched = await watchedKeys(db, userId);
+      } catch (err) {
+        // One person's failed read must not throw away everyone else's roll-up
+        // (all the writes happen after this loop). Without their history a list
+        // that hides watched titles would count things they have seen, so this
+        // person gets nothing this run rather than a wrong number.
+        peopleFailed++;
+        reportError('smart-list-digest', err);
+        continue;
+      }
       const results = await mapWithConcurrency(userLists, TMDB_CONCURRENCY, async (list) => {
         const rules = list.clean!;
         // A services rule with no services saved matches nothing: skip it.
@@ -278,13 +296,14 @@ Deno.serve(async (req) => {
 
   const failureRate = calls ? failures / calls : 0;
   return json({
-    ok: failureRate <= MAX_FAILURE_RATE,
+    ok: failureRate <= MAX_FAILURE_RATE && peopleFailed * 2 <= peopleTotal,
     dry_run: dryRun,
     week,
     lists_checked: listsChecked,
     lists_capped: capped,
     tmdb_calls: calls,
     tmdb_failures: failures,
+    people_failed: peopleFailed,
     seen_rows_written: seenWritten,
     rows_candidate: notifications.length,
     rows_written: written,

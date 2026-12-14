@@ -275,7 +275,7 @@ function YourPeopleScreenBody() {
                   key={item.key}
                   item={item}
                   today={today}
-                  saved={watchlist.isInList(item.tmdbId)}
+                  saved={watchlist.isInList(item.tmdbId, { media_type: item.mediaType, title: item.title })}
                   onSave={() => watchlist.toggle({
                     id: item.tmdbId,
                     tmdb_id: item.tmdbId,

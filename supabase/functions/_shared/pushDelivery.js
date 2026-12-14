@@ -88,6 +88,69 @@ export function pushMessageFor(group) {
   };
 }
 
+// The ledger has no status for "we cannot tell whether this went out" (the
+// status check allows pending, sent, failed, disabled). Such a delivery is
+// stored as failed with its attempts already used up, which pushAction below
+// never retries, and with this note so it can be told apart from a real failure.
+export const PUSH_UNKNOWN_ERROR = 'outcome unknown: not retried';
+
+/**
+ * What a thrown request to the provider means for the deliveries it carried.
+ *
+ *   'not_sent'  the connection was never made (name lookup or connect failed),
+ *               so no push left. Safe to retry.
+ *   'unknown'   anything else, above all a timeout: the request may have been
+ *               written and accepted before we stopped listening. Retrying would
+ *               put the same push on someone's phone twice, so it is not retried.
+ *
+ * Anything unrecognised is 'unknown'. Missing a push is the smaller harm: the
+ * notification is still in the app, which is the source of truth.
+ *
+ * @param {unknown} error
+ * @returns {'not_sent' | 'unknown'}
+ */
+export function pushSendFailure(error) {
+  const name = /** @type {{ name?: unknown }} */ (error)?.name;
+  if (name === 'TimeoutError' || name === 'AbortError') return 'unknown';
+  const message = String(/** @type {{ message?: unknown }} */ (error)?.message ?? '');
+  // Deno's fetch names the stage that failed; these all happen before a byte of the request is written.
+  return /dns error|tcp connect error|connection refused|client error \(Connect\)/i.test(message) ? 'not_sent' : 'unknown';
+}
+
+// Receipts (push-receipts). Expo has a receipt ready within about 15 minutes of
+// taking a push and keeps it for 24 hours.
+export const RECEIPT_DELAY_MS = 15 * 60 * 1000;
+export const RECEIPT_RETENTION_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The sent_at range worth asking Expo about. Older than `from`, the receipt is
+ * gone for good: the delivery stays "sent" and is final, and it falls out of
+ * this range, so it can never hold up the tickets behind it.
+ *
+ * @param {number} nowMs
+ * @returns {{ from: string, to: string }}
+ */
+export function receiptWindow(nowMs) {
+  return { from: new Date(nowMs - RECEIPT_RETENTION_MS).toISOString(), to: new Date(nowMs - RECEIPT_DELAY_MS).toISOString() };
+}
+
+/**
+ * The ledger change for one receipt. null when Expo has none yet: the row is
+ * left as it is and asked about again next run.
+ *
+ * @param {{ status?: string, message?: string, details?: { error?: string } } | null | undefined} receipt
+ * @returns {{ status: 'sent' | 'failed' | 'disabled', error: string | null, invalid: boolean } | null}
+ */
+export function receiptUpdate(receipt) {
+  if (!receipt) return null;
+  const invalid = receipt.details?.error === 'DeviceNotRegistered';
+  return {
+    status: invalid ? 'disabled' : receipt.status === 'ok' ? 'sent' : 'failed',
+    error: receipt.status === 'error' ? String(receipt.details?.error ?? receipt.message ?? 'receipt failed').slice(0, 120) : null,
+    invalid,
+  };
+}
+
 /** @param {{ status: string, attempts: number, claimed_at: string | null } | null} delivery
  *  @param {number} now */
 export function pushAction(delivery, now) {

@@ -17,6 +17,7 @@ import { parsePlexItems, parsePlexResources, xmlAttrs } from '../_shared/plexXml
 import { serviceKey } from '../_shared/serviceKey.ts'
 import { workerActingUser } from '../_shared/workerActingUser.ts'
 import { reportError } from '../_shared/posthogLog.ts'
+import { clientSafeError } from '../_shared/safeError.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -331,23 +332,33 @@ async function fetchPlexResources(token: string) {
   const url = new URL('https://plex.tv/api/resources')
   url.searchParams.set('includeHttps', '1')
   url.searchParams.set('includeRelay', '1')
-  url.searchParams.set('X-Plex-Token', token)
-  const res = await fetch(url, { headers: { Accept: 'application/xml' } })
+  // The token goes in a header, never the URL (URLs end up in logs and error
+  // text), and a redirect is refused so it cannot be carried to another host.
+  // Same call as plexResources in _shared/plexTracking.ts.
+  const res = await fetch(url, {
+    headers: { Accept: 'application/xml', 'X-Plex-Token': token },
+    signal: AbortSignal.timeout(15000),
+    redirect: 'error',
+  })
   if (!res.ok) return []
   return parsePlexResources(await res.text())
 }
 
 const MAX_PLEX_HISTORY_BYTES = 2 * 1024 * 1024
+// The companion snapshot has no other limit: one request is one upsert per
+// list, and every row is written. Far above any real watchlist.
+const MAX_SNAPSHOT_ITEMS = 2000
 const PLEX_HISTORY_PAGE_SIZE = 100
 const MAX_PLEX_HISTORY_ITEMS = 10_000
 const PLEX_METADATA_CONCURRENCY = 5
 
-async function fetchPlexXmlWithTimeout(url: URL, timeoutMs = 8000, maxBytes = MAX_PLEX_HISTORY_BYTES) {
+async function fetchPlexXmlWithTimeout(url: URL, token: string, timeoutMs = 8000, maxBytes = MAX_PLEX_HISTORY_BYTES) {
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), timeoutMs)
   try {
     const response = await fetch(url, {
-      headers: { Accept: 'application/xml' },
+      // Header, not a query parameter: see fetchPlexResources.
+      headers: { Accept: 'application/xml', 'X-Plex-Token': token },
       signal: controller.signal,
       redirect: 'error',
     })
@@ -415,7 +426,6 @@ async function fetchPlexWatched(
       }
       // SSRF guard: a malicious Plex server can advertise an internal address.
       if (!isSafePlexConnectionUrl(url)) continue
-      url.searchParams.set('X-Plex-Token', serverToken)
       url.searchParams.set('X-Plex-Container-Size', String(PLEX_HISTORY_PAGE_SIZE))
       url.searchParams.set('sort', 'viewedAt:desc')
       url.searchParams.set('accountID', selection.accountID)
@@ -424,7 +434,7 @@ async function fetchPlexWatched(
         let totalSize = Number.POSITIVE_INFINITY
         for (let start = 0; start < totalSize && start < maxItems; start += PLEX_HISTORY_PAGE_SIZE) {
           url.searchParams.set('X-Plex-Container-Start', String(start))
-          const res = await fetchPlexXmlWithTimeout(url)
+          const res = await fetchPlexXmlWithTimeout(url, serverToken)
           if (!res.ok) throw new Error(`Plex history request failed (${res.status})`)
           const containerTag = res.text.match(/<MediaContainer\b[^>]*>/)?.[0]
           const attrs = containerTag ? xmlAttrs(containerTag) : {}
@@ -458,7 +468,10 @@ async function fetchPlexWatched(
           })).filter(item => item.tmdb_id),
         }
       } catch (err) {
-        lastError = (err as Error).message
+        // This text is returned to the app. Keep the messages written here
+        // and in plexTracking; anything fetch threw (it quotes the URL) or the
+        // TMDB lookup threw (its URL carries our key) becomes a fixed line.
+        lastError = clientSafeError(err, 'Could not reach the Plex server. Check remote access and retry.')
         // Try the next connection.
       }
     }
@@ -676,6 +689,11 @@ async function handleLegacySnapshot(req: Request, supabaseAdmin: Db, integration
   const body = await req.json()
   const watchlistItems = Array.isArray(body.watchlistItems) ? body.watchlistItems : []
   const watchedItems = Array.isArray(body.watchedItems) ? body.watchedItems : []
+  // Refused whole, not truncated: upsertSnapshot marks every watchlist item
+  // missing from the request as stale, so a cut-off list would drop real ones.
+  if (watchlistItems.length > MAX_SNAPSHOT_ITEMS || watchedItems.length > MAX_SNAPSHOT_ITEMS) {
+    return json({ error: `Snapshot too large. Send at most ${MAX_SNAPSHOT_ITEMS} watchlist items and ${MAX_SNAPSHOT_ITEMS} watched items.`, code: 'snapshot_too_large', limit: MAX_SNAPSHOT_ITEMS }, 413)
+  }
   const counts = await upsertSnapshot(supabaseAdmin, integration, watchlistItems, watchedItems)
   await supabaseAdmin
     .from('media_integrations')

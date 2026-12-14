@@ -9,6 +9,15 @@ updates:
       timezone: Australia/Sydney
     open-pull-requests-limit: 5
 
+    # Wait a week after a version is published before proposing it. Minor and
+    # patch bumps self-merge on green CI (dependabot-automerge.yml) and a merge
+    # deploys, so without this a release that turns out to be malicious or
+    # broken could reach production within hours of being published. Most such
+    # releases are pulled from the registry inside a few days. Security updates
+    # are not delayed: Dependabot exempts them from cooldown.
+    cooldown:
+      default-days: 7
+
     # Expo owns these versions, not Dependabot. Expo SDK 57 pins an exact
     # react-native (0.86.3) and exact or tilde ranges for the rest, and the
     # native build only compiles against that set — apps/mobile's Swift is built

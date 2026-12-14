@@ -17,8 +17,9 @@ const safeJson = (value) => JSON.stringify(value).replace(/[<>&\u2028\u2029]/g, 
 }[char]));
 
 export async function onRequest({ request, env }) {
-  const host = request.headers.get('host') || 'app.theplot.tv';
-  const { searchParams } = new URL(request.url);
+  // From the URL Cloudflare routed, not the Host header: this goes into a
+  // self-fetch and into tags that are then cached for everyone.
+  const { host, searchParams } = new URL(request.url);
   const mediaType = searchParams.get('media_type') || 'movie';
   const tmdbId = searchParams.get('tmdb_id');
 
