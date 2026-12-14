@@ -17,6 +17,7 @@ const NODES = {
   Chip: '4:135',
   ConfirmModal: '8:659',
   EmptyState: '8:754',
+  ForYou: '85:1401',
   GridTile: '25:10124',
   HomeStageB: '209:14206',
   StageBNav: '209:14244',

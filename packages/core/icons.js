@@ -40,6 +40,7 @@ export const ICON_PATHS = {
   library: 'M5 4h3v16H5z M10.5 4h3v16h-3z M16 6.2l2.9-.8 3.1 13.4-2.9.8z',
   calendar: 'M5 6h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z M4 10.5h16 M8 3.5v4 M16 3.5v4',
   // For You: a hand of cards, the top one facing you.
+  offline: 'M4 4l16 16 M8.5 16.5a5 5 0 0 1 5-1.2 M5.5 13a9.5 9.5 0 0 1 4-2.4 M13.5 10.2a9.5 9.5 0 0 1 5 2.8 M12 19.5h.01',
   forYou: 'M9 5h9a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z M5 7.5v10',
 };
 

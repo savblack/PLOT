@@ -184,8 +184,8 @@ export default function AppShell({ currentView, navigateTo, children, profile, u
         )}
         <main className="app-main animate-in" ref={mainRef}>
           <div className="app-main-inner">
-            {/* Home's greeting is its own h1. */}
-            {!isListDetail && currentView !== 'home' && <h1 className="app-page-heading">{desktopTitle}</h1>}
+            {/* Home's greeting and For You's title are their own h1. */}
+            {!isListDetail && currentView !== 'home' && currentView !== 'for-you' && <h1 className="app-page-heading">{desktopTitle}</h1>}
             {children}
           </div>
         </main>

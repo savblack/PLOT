@@ -30,6 +30,7 @@ const ProtectedRoute = lazy(() => import('./components/ProtectedRoute.jsx'));
 // Layout + views
 const DiscoverView = lazy(loadDiscoverView);
 const HomeStageB = lazy(() => import('./components/stageB/HomeStageB.jsx'));
+const ForYouStageB = lazy(() => import('./components/stageB/ForYouStageB.jsx'));
 const NewReleasesView = lazy(() => import('./components/NewReleasesView.jsx'));
 const BroadcastRegionSettingsPreview = lazy(() => import('./components/BroadcastRegionSettings.jsx'));
 const BroadcastGuidePreview = lazy(() => import('./components/BroadcastGuidePreview.jsx'));
@@ -175,6 +176,8 @@ const router = createBrowserRouter([
       // A book's, audiobook's or game's own page. Sends you Home while books and games are off.
       { path: 'media/:itemId', element: gated(MEDIA_CATALOG_ENABLED, <MediaItemPage />) },
       { path: 'search',   element: wrap(<SearchView />) },
+      // For You (issue #1872) arrives with Stage B. Sends you Home until then.
+      { path: 'for-you',  element: gated(STAGE_B_ENABLED, <ForYouStageB />) },
       { path: 'person/:personId', element: gated(TALENT_PAGES_ENABLED, <TalentPage />) },
       { path: 'browse',   element: gated(BROWSE_ENABLED, <BrowsePage />) },
       { path: 'settings', element: wrap(<SettingsView />) },

@@ -319,6 +319,19 @@ export const EVENTS = Object.freeze({
   // home_setup_dismissed: the X on the card (`done_count`).
   HOME_SETUP_STEP_COMPLETED: 'home_setup_step_completed',
   HOME_SETUP_DISMISSED: 'home_setup_dismissed',
+  // For You, the one-pick-at-a-time feed (issue #1872, behind STAGE_B_ENABLED).
+  // Fired from useForYou.js so web and iPhone count the same action once.
+  // Saving a pick is watchlist_saved with source `for_you`, and "Seen it" is
+  // the ordinary history write, so neither has an event of its own here.
+  // for_you_viewed: the feed showed its first pick (`personal`: that pick came
+  //   from the viewer's own titles, `count`). Once per app session.
+  // for_you_dismissed: "Not for me" (`media_type`, `kind`, `reason_type`).
+  // for_you_less_asked: a reason chip under Not for me (`ask`: genre | kind).
+  // for_you_premium_control_opened: a locked chip was pressed (`control`).
+  FOR_YOU_VIEWED: 'for_you_viewed',
+  FOR_YOU_DISMISSED: 'for_you_dismissed',
+  FOR_YOU_LESS_ASKED: 'for_you_less_asked',
+  FOR_YOU_PREMIUM_CONTROL_OPENED: 'for_you_premium_control_opened',
   // Home's card for a new Premium member ("Your first week of Premium").
   // started: the person came back from a successful checkout and the week
   // was switched on for this browser. Once per account per browser; not sent

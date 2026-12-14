@@ -1,13 +1,13 @@
 # Handoff: build the redesign screens from Figma (Stage B first)
 
-**In plain words:** Two redesigned screens are built so far: "Pick 5 to get going" (the new first step after sign-up) for web and iPhone, and the new Home for web (new account, skipped, and returning), including the "Get set up" card that asks for services and alerts. They sit behind a switch that is off, so nobody using Plot sees any change yet. Nothing is needed from Savannah to keep going; turning it on later needs her yes.
+**In plain words:** Built so far: "Pick 5 to get going" (the new first step after sign-up) for web and iPhone; and on web the new Home (new account, skipped, and returning) with its "Get set up" card, the new top menu and five-icon phone bar, and For You (one pick at a time, with the reason it was picked). The iPhone versions of Home, the menu and For You are next. They sit behind a switch that is off, so nobody using Plot sees any change yet. Nothing is needed from Savannah to keep going; turning it on later needs her yes.
 
 - **Status:** active, unfinished (checkpoint)
 - **Goal:** build the Figma "Stage B /" first-session screens (movies and TV only) into web and iPhone, then the rest of the redesign (issues #1871 to #1876)
 - **Owner:** Claude Code in bb thread thr_rtnidsypax
 - **Branch:** `bb/implement-figma-designs-in-apps-thr_rtnidsypax`
 - **Worktree:** `~/.bb/plugins/environment-git-worktree/host-data/worktrees/thr_rtnidsypax-1/PLOT` (opened by bb; outside the main checkout, not nested in it)
-- **Last updated:** 2026-12-14
+- **Last updated:** 2026-12-15
 - **Design source:** Figma file `IKQq2pMF7Z98NeiUs5GGnI` (Plot design system), page "Screens (Light)". Pick 5 frames: web `209:14095`, mobile `209:14290`. Home frames still to build: `209:14206`, `209:14244`, `209:15504` (web), `209:14329`, `209:14375`, `209:15542` (mobile).
 
 ## Done
@@ -25,7 +25,17 @@
   - Up next's check: a show in progress marks the next episode, a saved show not started marks S1 E1, a movie is logged as watched.
   - The For You card on Home deals from today's recommendation shelves until the real For You feed (#1872) is built.
 
+- **Navigation on web (2026-12-14, #1874):** `apps/web/src/components/stageB/StageBNav.jsx` + `.css`, used by `AppShell.jsx` when the switch is on; `STAGE_B_NAV_ITEMS` in `packages/core/navigation.js`. Stories: `Shell/Navigation (Stage B)`, two interaction tests.
+
+- **For You on web (2026-12-15, #1872):** rules in `packages/core/forYou.js` (+ 14 tests), the feed and its buttons in `packages/core/useForYou.js` (shared, so iPhone deals the same picks), wording `copy/forYou.js`, an `offline` icon. Screen: `apps/web/src/components/stageB/ForYouView.jsx` (render), `ForYouStageB.jsx` (data, Premium sheet), `ForYou.css`; route `/for-you` in `router.jsx` (sends you Home while the switch is off). Stories: `For You/For You (Stage B)`, six interaction tests that run the real feed over made-up titles.
+  - Picks: the recommendation shelves first ("Because you rated X"), then TMDB's suggestions for up to two saved titles when there is no history, then this week's trending. Titles already saved, watched or turned down are never dealt.
+  - Want to watch saves to the watchlist (toast with Undo). Seen it logs it, asks "How was it?", and moves on three seconds after a rating. Not for me hides the title on this device (`plot.forYou.<userId>`) and offers "Less {genre}" / "Fewer {kind}", which move those picks to the back of the deck.
+  - Four events: `for_you_viewed`, `for_you_dismissed`, `for_you_less_asked`, `for_you_premium_control_opened` (docs/analytics/README.md). Saves and watches use the existing events.
+  - Premium chips (Advanced filters, Mood, Media mix, The titles behind each pick) open a sheet that leads to the Premium page. The controls themselves are not built; no frame shows them unlocked.
+
 ## Checks
+
+- 2026-12-15, after For You: `pnpm run check` passed (bundle initial 78.2 / 82.0 KB), `pnpm run copy:check`, `pnpm run core:check`, `node --test packages/core/tests/unit/forYou.test.js` (14 pass), story tests for For You, Home and navigation (12 pass). `pnpm run test:unit` was last run before For You: one failure, `record_title_page_index inserts, then writes only when stale or renamed` (Postgres-backed, touches no file on this branch, cause not found yet). Re-check before a pull request.
 
 - Passed: `pnpm run check`, `pnpm run test:unit` (the one Postgres-backed test only outside the sandbox), `pnpm run copy:check`, `pnpm run core:check`, `pnpm --filter @plot/mobile run typecheck`, the story's three interaction tests.
 - **Not done:** the screen has not been run with the switch on against real TMDB titles or a real save, on web or on an iPhone simulator. Do that before the switch is flipped.
@@ -44,13 +54,15 @@
 
 ## Next action
 
-Web top navigation and the five-item phone tab bar (#1874), then the iPhone Home (`apps/mobile/components/stageB/HomeStageB.tsx`, same core rules), then For You (#1872), then the remaining frames on "Screens (Light)" (auth, search, title pages, library, calendar, profile, settings, paywall, imports, notifications, history, insights, share card, public profile, smart lists, states, trial).
+iPhone: Stage B Home (`apps/mobile/components/stageB/HomeStageB.tsx`, same core rules), the five-icon glass tab bar and header bell/avatar in `app/(app)/_layout.tsx` from `STAGE_B_NAV_ITEMS`, and For You (`app/(app)/for-you.tsx` on `useForYou`). Then the remaining frames on "Screens (Light)" (auth, search, title pages, library, calendar, profile, settings, paywall, imports, notifications, history, insights, share card, public profile, smart lists, states, trial). `stageBLanding` in `forYou.js` (returning people land on For You when Up next is empty) is written and tested but not wired to anything yet.
 
 ## Known departures from the Home mockup
 
 - Rail cards show the kind only ("TV"), not "TV · Apple TV+": the service needs one more TMDB request per card.
 - Rail covers carry a + badge (the mockup's subtitle says "Tap + to save" but draws none).
 - The phone "Get set up" card has no close button or search, as in the phone mockup; its first step opens Search.
+
+- For You: "Coming up" is headed "Coming up next"; kinds are Movies, TV and Anime only (Stage B); "Your taste so far" shows genres from watched titles and titles saved in this visit; the Premium controls open the Premium sheet and do nothing else yet.
 
 ## Approvals
 
