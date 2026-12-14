@@ -45,6 +45,8 @@
 
 - **Library on web (2026-12-15):** `/my-lists` shows `apps/web/src/components/stageB/LibraryStageB.jsx` (+ `LibraryStageBView.jsx`, `.css`) when the switch is on; a list's own page (`/my-lists/:key`) is unchanged. Rules `packages/core/libraryStageB.js` (+ 4 tests), wording `copy/libraryStageB.js`, a new `sort` icon. Stories: `Library/Library (Stage B)`, three interaction tests. Compared with frame `85:948` at 1440 and 390 wide. Departures: kind chips are All, Movies, TV, Anime only (the frame also shows books, games and podcasts, which the app does not hold yet); smart lists stay on their own pages and are not in the Lists tab; Grid / List and the sort are remembered on this device only; the bookmark on a cover removes the title from Want to watch and the other shelves have no cover button.
 
+- **iPhone Library (2026-12-15, written by a helper agent, reviewed here):** `apps/mobile/components/stageB/LibraryStageB.tsx`, shown from `app/(app)/my-lists.tsx` (the old screen is now `LiveLibraryScreen`). Same shared rules and wording as web. Typecheck and lint pass. **Never run on a device.** Departures: phone tabs carry no count (the frame puts it on the line below); no row "..." menu; a list opens in place and is read-only there (rename, share and delete for a list are not reachable from the new screen yet); it has its own small new-list sheet because the live one is not exported.
+
 ## Checks
 
 - 2026-12-15, after For You: `pnpm run check` passed (bundle initial 78.2 / 82.0 KB), `pnpm run copy:check`, `pnpm run core:check`, `node --test packages/core/tests/unit/forYou.test.js` (14 pass), story tests for For You, Home and navigation (12 pass). `pnpm run test:unit` was last run before For You: one failure, `record_title_page_index inserts, then writes only when stale or renamed` (Postgres-backed, touches no file on this branch, cause not found yet). Re-check before a pull request.
@@ -66,7 +68,7 @@
 
 ## Next action
 
-Web: title pages (`139:23973` and on), then profile, settings, paywall, imports, delete account, notifications, history, insights, share card, public profile, smart lists, the remaining state frames, trial screens. iPhone: Library on `libraryStageB.js`, then the same list. Before the switch is flipped: run every Stage B screen on web and in an iPhone simulator against Staging with the switch on locally. `stageBLanding` in `forYou.js` is written and tested but not wired.
+Web: title pages (`139:23973` and on), then profile, settings, paywall, imports, delete account, notifications, history, insights, share card, public profile, smart lists, the remaining state frames, trial screens. iPhone: the same list. iPhone Library still needs a way to manage a list (rename, share, delete). Before the switch is flipped: run every Stage B screen on web and in an iPhone simulator against Staging with the switch on locally. `stageBLanding` in `forYou.js` is written and tested but not wired.
 
 ## Known departures from the Home mockup
 

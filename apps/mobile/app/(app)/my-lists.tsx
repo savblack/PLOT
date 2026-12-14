@@ -1,3 +1,5 @@
+import { STAGE_B_ENABLED } from '@plot/core/features.js';
+import LibraryStageB from '../../components/stageB/LibraryStageB';
 import ListCardMarkers from '../../components/ListCardMarkers';
 import { listCardMarkers } from '@plot/core/listCardMarkers.js';
 import { buildListShareUrl } from '@plot/core/sharing.js';
@@ -1392,6 +1394,10 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   createModalInput: { backgroundColor: colors.surface, borderRadius: radii.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, fontFamily: fontFamily.sans, fontSize: fontSize.md, color: colors.textPrimary, borderWidth: 1, borderColor: colors.border },
 });
 
-export default function MyListsRoute() {
+function LiveLibraryScreen() {
   return <MyListsScreen />;
+}
+
+export default function MyListsRoute() {
+  return STAGE_B_ENABLED ? <LibraryStageB /> : <LiveLibraryScreen />;
 }
