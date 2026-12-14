@@ -8,7 +8,7 @@
 //
 // Add an icon here when a second surface needs it. Do not redraw one inline.
 
-/** @typedef {'bookmark' | 'heart' | 'check' | 'spark' | 'eye' | 'eyeClosed' | 'plus' | 'upload' | 'arrowRight' | 'search' | 'close' | 'chevronRight' | 'bell' | 'home' | 'library' | 'calendar' | 'forYou' | 'offline' | 'film' | 'tv' | 'bolt' | 'play'} IconName */
+/** @typedef {'bookmark' | 'heart' | 'check' | 'spark' | 'eye' | 'eyeClosed' | 'plus' | 'upload' | 'arrowRight' | 'search' | 'close' | 'chevronRight' | 'bell' | 'home' | 'library' | 'calendar' | 'forYou' | 'offline' | 'film' | 'tv' | 'bolt' | 'play' | 'sort'} IconName */
 
 /** @type {Record<IconName, string>} */
 export const ICON_PATHS = {
@@ -44,6 +44,7 @@ export const ICON_PATHS = {
   tv: 'M4 8h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z M8 3l4 5 4-5',
   bolt: 'M13 3L5 13.5h6L10 21l8-10.5h-6z',
   play: 'M7 4.5v15l12-7.5z',
+  sort: 'M8 5v14 M4.5 15.5L8 19l3.5-3.5 M16 19V5 M12.5 8.5L16 5l3.5 3.5',
   offline: 'M4 4l16 16 M8.5 16.5a5 5 0 0 1 5-1.2 M5.5 13a9.5 9.5 0 0 1 4-2.4 M13.5 10.2a9.5 9.5 0 0 1 5 2.8 M12 19.5h.01',
   forYou: 'M9 5h9a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z M5 7.5v10',
 };

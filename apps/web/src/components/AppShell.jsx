@@ -32,7 +32,7 @@ const FeedbackPanel = lazy(() => import('./SettingsView.jsx').then(module => ({ 
 // menu button, and the menu ignored the saved order (design audit pick 1.4 A).
 const TAB_ITEMS = APP_NAV_ITEMS.filter(item => item.primary);
 // Stage B pages that draw their own h1, so the shell does not add a second.
-const STAGE_B_OWN_HEADING = new Set(['home', 'for-you', 'search', 'calendar']);
+const STAGE_B_OWN_HEADING = new Set(['home', 'for-you', 'search', 'calendar', 'my-lists']);
 const menuItems = (order, region) => sidebarNavItems(order, region).filter(item => !item.primary && item.id !== 'search');
 
 export default function AppShell({ currentView, navigateTo, children, profile, user, panelOpen, onOpenSearch }) {

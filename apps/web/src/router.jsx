@@ -31,6 +31,7 @@ const ProtectedRoute = lazy(() => import('./components/ProtectedRoute.jsx'));
 const DiscoverView = lazy(loadDiscoverView);
 const HomeStageB = lazy(() => import('./components/stageB/HomeStageB.jsx'));
 const ForYouStageB = lazy(() => import('./components/stageB/ForYouStageB.jsx'));
+const LibraryStageB = lazy(() => import('./components/stageB/LibraryStageB.jsx'));
 const CalendarStageB = lazy(() => import('./components/stageB/CalendarStageB.jsx'));
 const NewReleasesView = lazy(() => import('./components/NewReleasesView.jsx'));
 const BroadcastRegionSettingsPreview = lazy(() => import('./components/BroadcastRegionSettings.jsx'));
@@ -173,7 +174,9 @@ const router = createBrowserRouter([
       // History lives inside Library now; its old address keeps working.
       { path: 'history',  element: wrap(<HistoryRedirect />) },
       { path: 'insights', element: gated(INSIGHTS_ENABLED, <InsightsView />) },
-      { path: 'my-lists', element: wrap(<LibraryView />) },
+      // Stage B replaces Library with the new screen (components/stageB/LibraryStageB.jsx).
+      // A list's own page (/my-lists/:key) is unchanged.
+      { path: 'my-lists', element: wrap(STAGE_B_ENABLED ? <LibraryStageB /> : <LibraryView />) },
       { path: 'my-lists/:key', element: wrap(<ListPage />) },
       // A book's, audiobook's or game's own page. Sends you Home while books and games are off.
       { path: 'media/:itemId', element: gated(MEDIA_CATALOG_ENABLED, <MediaItemPage />) },

@@ -22,6 +22,7 @@ const NODES = {
   ForYou: '85:1401',
   GridTile: '25:10124',
   HomeStageB: '209:14206',
+  LibraryStageB: '85:948',
   SearchStageB: '85:571',
   StageBNav: '209:14244',
   Icons: '2:2',
