@@ -8,9 +8,13 @@
 > On that day, the trial-reminder steps in "Before going live" (the
 > `customer.subscription.trial_will_end` event and its email) stop applying to
 > new subscribers. See [free-plan-switch-on.md](../ops/free-plan-switch-on.md).
-> This page says public checkout is closed. Whether the production
-> `STRIPE_CHECKOUT_ENABLED` secret has been set to `true` since is not recorded in
-> this repo. Current state of each Premium feature:
+> This page says public checkout is closed. That is out of date: public checkout
+> is open in production. The production `billing-availability` endpoint answered
+> `{"checkoutAvailable":true}` to a request with no account at 23:06 Sydney time
+> on 14 December 2026, which the code gives a signed-out caller only when
+> `STRIPE_CHECKOUT_ENABLED` is exactly `true`
+> (`supabase/functions/billing-availability/index.ts`). Whether a real purchase
+> has completed is not recorded in this repo. Current state of each Premium feature:
 > [features-to-build.md](../premium/features-to-build.md).
 
 Current release decision (26 September 2026): US$3/month or US$24/year,

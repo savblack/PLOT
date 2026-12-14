@@ -27,8 +27,12 @@ where it was checked on 14 December.
    switches that are off ([pivot-cut-flags.md](../ops/pivot-cut-flags.md),
    `packages/core/features.js`).
 4. **Positioning.** Plot is a movie and TV companion, not a journal (`AGENTS.md`).
-5. **Web checkout is wired to Stripe** behind the server switch
-   (`apps/web/src/hooks/usePremium.js`). The September line "public pricing and
+5. **Public checkout is open in production.** Web checkout is wired to Stripe
+   (`apps/web/src/hooks/usePremium.js`), and the public production endpoint `billing-availability` answered `{"checkoutAvailable":true}` (HTTP 200) to a request with no account at 23:06 Sydney time on 14 December 2026.
+   For a signed-out caller that answer is true only when `STRIPE_CHECKOUT_ENABLED`
+   is exactly `true` (`supabase/functions/billing-availability/index.ts`,
+   `mayStartCheckout` in `supabase/functions/_shared/billingPolicy.ts`). Whether a
+   real purchase has ever completed is not recorded in this repo. The September line "public pricing and
    media-sync flags remain disabled" is no longer true: both flags are on
    (`apps/web/src/launchFeatures.js`).
 
@@ -101,9 +105,11 @@ noted.
 
 ## Required before accepting payments
 
-Whether public checkout is already open in production is not recorded in this
-repo: the switch is the `STRIPE_CHECKOUT_ENABLED` server secret. That is an open
-question for Savannah, listed in features-to-build.md, section 10. Items 2 to 5
+This heading is the September one. Public checkout has since opened in production
+(item 5 of "What changed since September"), so this list is now a record of what
+was required and what evidence exists, not a gate still ahead. Whether a real
+purchase has ever completed, and whether the Plex + Trakt gate was lifted, are open
+questions for Savannah, listed in features-to-build.md, section 10. Items 2 to 5
 below are engineering evidence from September and October 2026 and were not re-run
 for this review.
 
@@ -162,7 +168,8 @@ for this review.
 7. **Operational setup:** live prices, portal, webhook and support details follow
    [stripe-launch.md](stripe-launch.md); the first real purchase follows
    [pilot-purchase-checklist.md](pilot-purchase-checklist.md), whose boxes are
-   unticked. Obtain launch approval before the server switch is set.
+   unticked. The server switch is already set in production (see above); no
+   record of the launch approval or of a completed purchase is in this repo.
 8. **Free-plan rule (new, 13 December 2026):** before the `free_type_rule` row is
    written in production, the copy that mentions the 7-day trial has to change
    and an iPhone build that can ask the question has to be live. Follow
