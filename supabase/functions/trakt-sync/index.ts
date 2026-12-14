@@ -28,6 +28,9 @@ import { insertMissingHistory, type ImportedHistoryRow } from '../_shared/import
 import { serviceKey } from '../_shared/serviceKey.ts'
 import { workerActingUser } from '../_shared/workerActingUser.ts'
 import { reportError } from '../_shared/posthogLog.ts'
+import {
+  OutboxPayloadError, TraktAuthError, TraktHttpError, historySectionsToPull, outboxFailure, safeTraktError, splitByPoster, watchlistStamps,
+} from '../_shared/traktSyncPolicy.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -35,6 +38,19 @@ const corsHeaders = {
 }
 
 const TRAKT_API = 'https://api.trakt.tv'
+// No single Trakt or TMDB request may hold the function open for longer.
+const TRAKT_TIMEOUT_MS = 15_000
+const TMDB_TIMEOUT_MS = 10_000
+// After this long a sync stops starting two kinds of optional work, and only
+// these two, because both are resumed first by the next sync: poster lookups
+// (stored posters are skipped next time, so the ones not reached are the ones
+// asked) and the outbox (rows are read oldest first and finished rows leave the
+// queue). The history download is never cut short: it has no saved position, so
+// stopping it early would drop the same oldest pages on every run.
+const SYNC_DEADLINE_MS = 100_000
+const PAGE_SIZE = 1000
+// PostgREST puts .in() lists in the URL, so keep each one short.
+const STAMP_CHUNK = 200
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -69,10 +85,6 @@ async function authUser(req: Request) {
 
 // ── Trakt API helpers ─────────────────────────────────────────────────────────
 
-class TraktAuthError extends Error {
-  constructor(msg: string) { super(msg); this.name = 'TraktAuthError' }
-}
-
 function traktHeaders(accessToken: string) {
   return {
     'Authorization': `Bearer ${accessToken}`,
@@ -99,10 +111,10 @@ async function traktGetAll(path: string, accessToken: string) {
   for (let page = 1; ; page++) {
     const res = await fetch(
       `${TRAKT_API}${path}${separator}page=${page}&limit=250`,
-      { headers: traktHeaders(accessToken) },
+      { headers: traktHeaders(accessToken), signal: AbortSignal.timeout(TRAKT_TIMEOUT_MS) },
     )
     if (res.status === 401) throw new TraktAuthError('Trakt session expired')
-    if (!res.ok) throw new Error(`Trakt API error ${res.status} at ${path}`)
+    if (!res.ok) throw new TraktHttpError(res.status, path.split('?')[0])
     const pageItems = await res.json() as Record<string, unknown>[]
     items.push(...pageItems)
 
@@ -113,14 +125,31 @@ async function traktGetAll(path: string, accessToken: string) {
   return items
 }
 
+/**
+ * Trakt's record of when this person last changed each kind of thing, or null
+ * if it could not be read. null always means "download everything".
+ */
+async function traktLastActivities(accessToken: string): Promise<unknown> {
+  try {
+    const res = await fetch(`${TRAKT_API}/sync/last_activities`, {
+      headers: traktHeaders(accessToken), signal: AbortSignal.timeout(TRAKT_TIMEOUT_MS),
+    })
+    if (!res.ok) return null
+    return await res.json()
+  } catch {
+    return null
+  }
+}
+
 async function traktPost(path: string, body: unknown, accessToken: string) {
   const res = await fetch(`${TRAKT_API}${path}`, {
     method: 'POST',
     headers: traktHeaders(accessToken),
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(TRAKT_TIMEOUT_MS),
   })
   if (res.status === 401) throw new TraktAuthError('Trakt session expired')
-  if (!res.ok) throw new Error(`Trakt API error ${res.status} at ${path}`)
+  if (!res.ok) throw new TraktHttpError(res.status, path)
   return res.status === 204 ? {} : res.json()
 }
 
@@ -130,26 +159,62 @@ async function fetchTmdbPoster(tmdbId: number, mediaType: string): Promise<strin
   const key = Deno.env.get('TMDB_API_KEY')
   if (!key) return null
   const path = mediaType === 'tv' ? `/tv/${tmdbId}` : `/movie/${tmdbId}`
-  const res = await fetch(
-    `https://api.themoviedb.org/3${path}?api_key=${key}&language=en-US`,
-  )
-  if (!res.ok) return null
-  const data = await res.json()
-  return (data.poster_path as string) || null
+  // A poster is decoration: a slow or failed lookup is "none yet", tried again
+  // on a later sync. Nothing is thrown, because a fetch error can quote this
+  // URL, and the URL carries the API key.
+  try {
+    const res = await fetch(
+      `https://api.themoviedb.org/3${path}?api_key=${encodeURIComponent(key)}&language=en-US`,
+      { signal: AbortSignal.timeout(TMDB_TIMEOUT_MS) },
+    )
+    if (!res.ok) return null
+    const data = await res.json()
+    return (data.poster_path as string) || null
+  } catch {
+    return null
+  }
 }
 
+/** Posters for these titles. Stops looking at the deadline; the rest have none until a later sync. */
 async function buildPosterMap(
   items: Array<{ tmdb_id: number; media_type: string }>,
+  deadline = Infinity,
 ): Promise<Map<string, string | null>> {
   const map = new Map<string, string | null>()
   const BATCH = 5
   const DELAY = 250 // ms — stays within TMDB's 40 req/10s free-tier limit
 
   for (let i = 0; i < items.length; i += BATCH) {
+    if (Date.now() > deadline) break
     const batch = items.slice(i, i + BATCH)
     const posters = await Promise.all(batch.map(it => fetchTmdbPoster(it.tmdb_id, it.media_type)))
     batch.forEach((it, idx) => map.set(`${it.media_type}:${it.tmdb_id}`, posters[idx]))
     if (i + BATCH < items.length) await new Promise(r => setTimeout(r, DELAY))
+  }
+  return map
+}
+
+/**
+ * Posters already stored for this connection's watchlist, by `${media_type}:${tmdb_id}`.
+ * A sync used to ask TMDB about every title every time (about 80 seconds per
+ * thousand); with these, only titles new to the watchlist cost a call.
+ */
+async function storedPosters(supabaseAdmin: Db, integrationId: string): Promise<Map<string, string>> {
+  const map = new Map<string, string>()
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await supabaseAdmin
+      .from('integration_items')
+      .select('tmdb_id, media_type, poster_path')
+      .eq('integration_id', integrationId)
+      .eq('source', 'trakt_watchlist')
+      .not('poster_path', 'is', null)
+      .order('id')
+      .range(from, from + PAGE_SIZE - 1)
+    if (error) throw error
+    for (const row of data ?? []) {
+      if (row.tmdb_id != null && row.media_type && row.poster_path) map.set(`${row.media_type}:${row.tmdb_id}`, row.poster_path)
+    }
+    if (!data || data.length < PAGE_SIZE) break
   }
   return map
 }
@@ -248,10 +313,18 @@ async function fetchTraktWatchlist(accessToken: string): Promise<TraktItem[]> {
   return [...movieItems, ...showItems]
 }
 
-async function fetchTraktHistory(accessToken: string): Promise<HistoryItem[]> {
+/**
+ * Watched titles from Trakt. Each half is always read whole or not at all:
+ * `pull` says which halves changed since the last good sync
+ * (historySectionsToPull). The default is both.
+ */
+async function fetchTraktHistory(
+  accessToken: string,
+  pull: { movies: boolean; shows: boolean } = { movies: true, shows: true },
+): Promise<HistoryItem[]> {
   const [movies, shows] = await Promise.all([
-    traktGetAll('/users/me/history/movies?extended=full', accessToken),
-    traktGetAll('/users/me/history/shows?extended=full', accessToken),
+    pull.movies ? traktGetAll('/users/me/history/movies?extended=full', accessToken) : [],
+    pull.shows ? traktGetAll('/users/me/history/shows?extended=full', accessToken) : [],
   ])
 
   const seen = new Set<string>()
@@ -316,16 +389,28 @@ async function upsertTraktData(
   integration: IntegrationRef,
   watchlistItems: TraktItem[],
   historyItems: HistoryItem[],
+  deadline = Infinity,
+  // When the read of the Trakt watchlist began. Defaults to "now", which only
+  // makes this run judge less stale, never more.
+  fetchStartedAt = Date.now(),
 ) {
   const userId = integration.user_id
   const integrationId = integration.id
 
-  // Fetch TMDB posters for items with a TMDB ID
-  const needsPosters = watchlistItems.filter(i => i.tmdb_id != null) as Array<{ tmdb_id: number; media_type: string }>
-  const posterMap = await buildPosterMap(needsPosters)
+  // Posters: reuse what an earlier sync stored, and ask TMDB only for the rest.
+  const stored = await storedPosters(supabaseAdmin, integrationId)
+  const needsPosters = watchlistItems.filter(
+    i => i.tmdb_id != null && !stored.has(`${i.media_type}:${i.tmdb_id}`),
+  ) as Array<{ tmdb_id: number; media_type: string }>
+  const posterMap: Map<string, string | null> = new Map(stored)
+  for (const [key, value] of await buildPosterMap(needsPosters, deadline)) posterMap.set(key, value)
 
   const poster = (mediaType: string, tmdbId: number | null) =>
     tmdbId != null ? (posterMap.get(`${mediaType}:${tmdbId}`) ?? null) : null
+
+  // seenAt stamps what this run saw; staleBefore is the line for what it may
+  // call gone. See "Watchlist: seen stamps and going stale" in traktSyncPolicy.ts.
+  const { seenAt, staleBefore } = watchlistStamps(fetchStartedAt, Date.now())
 
   // Upsert integration_items
   const integrationRows = watchlistItems.map(item => ({
@@ -343,7 +428,10 @@ async function upsertTraktData(
     sync_state: 'active',
     availability: {},
     raw: {},
-    last_seen_at: new Date().toISOString(),
+    // last_seen_at is deliberately not written here. An upsert would overwrite
+    // it whatever was there, and an overlapping sync that read Trakt earlier
+    // would pull a newer stamp back. It is stamped forward-only just below; a
+    // new row has none until then, and a row with none is never marked stale.
     watched_at: null,
   }))
 
@@ -354,24 +442,35 @@ async function upsertTraktData(
     if (error) throw error
   }
 
-  // Mark previously active items that are no longer in the watchlist as stale
-  const activeExternalIds = integrationRows.map(r => r.external_id)
-  const staleBase = supabaseAdmin
+  // Stamp what this run saw, forward only: a row keeps a later stamp another
+  // sync gave it. The ids go in the URL, so a couple of hundred at a time.
+  const seenIds = [...new Set(integrationRows.map(r => r.external_id))]
+  for (let i = 0; i < seenIds.length; i += STAMP_CHUNK) {
+    const { error } = await supabaseAdmin
+      .from('integration_items')
+      .update({ last_seen_at: seenAt })
+      .eq('integration_id', integrationId)
+      .eq('source', 'trakt_watchlist')
+      .in('external_id', seenIds.slice(i, i + STAMP_CHUNK))
+      .or(`last_seen_at.is.null,last_seen_at.lt.${seenAt}`)
+    if (error) throw error
+  }
+
+  // Mark previously active items that are no longer in the watchlist as stale:
+  // anything last seen before this run began reading Trakt. No id list in the
+  // URL (the old filter listed every id still on the watchlist; a large one
+  // overflowed it, the request was refused, nobody checked, and removed titles
+  // stayed active for good). A row with no stamp is one another sync has just
+  // inserted and not yet stamped, so `lt` leaving it out is intended.
+  // Only reached when the whole watchlist was read and the writes above worked.
+  const { error: staleError } = await supabaseAdmin
     .from('integration_items')
     .update({ sync_state: 'stale' })
     .eq('integration_id', integrationId)
     .eq('source', 'trakt_watchlist')
     .eq('sync_state', 'active')
-
-  if (activeExternalIds.length > 0) {
-    await staleBase.not(
-      'external_id',
-      'in',
-      `(${activeExternalIds.map(id => `"${String(id).replaceAll('"', '\\"')}"`).join(',')})`,
-    )
-  } else {
-    await staleBase
-  }
+    .lt('last_seen_at', staleBefore)
+  if (staleError) throw staleError
 
   // Upsert matched items into the user's Plot watchlist
   const watchlistId = await ensureWatchlist(supabaseAdmin, userId)
@@ -388,10 +487,15 @@ async function upsertTraktData(
       }]
       : [])
 
-  if (listRows.length > 0) {
+  // Rows whose poster is not known are written without the column, in a call
+  // of their own, so a lookup that failed or was not reached never blanks a
+  // poster the list already has (see splitByPoster).
+  const { withPoster, withoutPoster } = splitByPoster(listRows)
+  for (const rows of [withPoster, withoutPoster]) {
+    if (rows.length === 0) continue
     const { error } = await supabaseAdmin
       .from('list_items')
-      .upsert(listRows, { onConflict: 'list_id,tmdb_id' })
+      .upsert(rows, { onConflict: 'list_id,tmdb_id' })
     if (error) throw error
   }
 
@@ -415,6 +519,7 @@ async function processOutbox(
   supabaseAdmin: Db,
   integration: IntegrationRef,
   accessToken: string,
+  deadline = Infinity,
 ) {
   if (!await outgoingTrackingAllowed(integration.id, integration.user_id)) return 0
   const { data: actions, error } = await supabaseAdmin
@@ -430,14 +535,20 @@ async function processOutbox(
   if (error) throw error
   let processed = 0
 
+  // Rows are read as 'pending' only. A send that failed for a passing reason
+  // (Trakt busy, down or slow) stays 'pending' and is tried again on the next
+  // sync, up to OUTBOX_MAX_ATTEMPTS; one Trakt refused outright becomes 'error'
+  // straight away. See outboxFailure in _shared/traktSyncPolicy.ts.
   for (const action of actions || []) {
+    if (Date.now() > deadline) break
     if (!await outgoingTrackingAllowed(integration.id, integration.user_id)) break
+    const attempts = Number(action.attempts || 0) + 1
     try {
       const payload = (action.payload ?? {}) as Record<string, unknown>
       const tmdbId = Number(payload.tmdb_id)
       const mediaType = String(payload.media_type || '')
 
-      if (!tmdbId || !mediaType) throw new Error('Missing tmdb_id or media_type in outbox row')
+      if (!tmdbId || !mediaType) throw new OutboxPayloadError('Missing tmdb_id or media_type in outbox row')
 
       const traktItem = { ids: { tmdb: tmdbId } }
       const body = mediaType === 'tv' ? { shows: [traktItem] } : { movies: [traktItem] }
@@ -446,23 +557,27 @@ async function processOutbox(
         : '/users/me/watchlist'
 
       await traktPost(path, body, accessToken)
-
-      await supabaseAdmin
-        .from('integration_outbox')
-        .update({ status: 'done', attempts: Number(action.attempts || 0) + 1, last_error: null })
-        .eq('id', action.id)
-
-      processed += 1
     } catch (err) {
-      await supabaseAdmin
+      const next = outboxFailure(attempts, err)
+      const { error: writeError } = await supabaseAdmin
         .from('integration_outbox')
-        .update({
-          status: 'error',
-          attempts: Number(action.attempts || 0) + 1,
-          last_error: (err as Error).message,
-        })
+        .update({ status: next.status, attempts, last_error: next.lastError })
         .eq('id', action.id)
+      // The row is still 'pending' with its old count, so it is simply tried again.
+      if (writeError) reportError('trakt-sync', '[trakt-sync] outbox failure not recorded:', writeError.message)
+      if (next.stop) break
+      continue
     }
+
+    // Trakt has the change. If this write fails the row stays 'pending' and is
+    // sent again next sync, which is harmless: adding a title already on the
+    // watchlist, or removing one already gone, changes nothing on Trakt.
+    const { error: doneError } = await supabaseAdmin
+      .from('integration_outbox')
+      .update({ status: 'done', attempts, last_error: null })
+      .eq('id', action.id)
+    if (doneError) reportError('trakt-sync', '[trakt-sync] outbox done not recorded:', doneError.message)
+    processed += 1
   }
 
   return processed
@@ -526,6 +641,10 @@ async function handleExchange(
     trakt_token_expires_at:   new Date(Date.now() + tokens.expires_in * 1000).toISOString(),
     trakt_redirect_uri:       redirectUri,
     last_error: null,
+    // A repeat sync skips the history download when Trakt reports no change
+    // since the last one. A fresh authorisation may be a different Trakt
+    // account, so the next sync downloads everything.
+    last_sync_at: null,
   }
 
   // Reauthorising may select a different Trakt account. Cancel old leases and
@@ -550,7 +669,12 @@ async function handleExchange(
 async function handleSync(
   supabaseAdmin: Db,
   userId: string,
+  full = false,
 ) {
+  // Taken before anything is asked of Trakt: it becomes the next sync's starting
+  // point, so a play logged while this run is working is not skipped.
+  const startedAt = Date.now()
+  const deadline = startedAt + SYNC_DEADLINE_MS
   const integration = await findTraktIntegration(supabaseAdmin, userId)
   if (!integration) return json({ error: 'Trakt is not connected' }, 404)
 
@@ -562,17 +686,28 @@ async function handleSync(
     .eq('id', integration.id)
 
   try {
+    // The watchlist is always read whole (it decides what goes stale). History
+    // is read whole too, unless Trakt says nothing was watched or logged since
+    // the last good sync, in which case that half is not downloaded at all. A
+    // first sync, {"full": true}, or any doubt about Trakt's answer downloads
+    // everything, as every sync used to.
+    const pull = historySectionsToPull(
+      full || !integration.last_sync_at ? null : await traktLastActivities(accessToken),
+      integration.last_sync_at, full)
     const [watchlistItems, historyItems] = await Promise.all([
       fetchTraktWatchlist(accessToken),
-      fetchTraktHistory(accessToken),
+      fetchTraktHistory(accessToken, pull),
     ])
 
-    const counts = await upsertTraktData(supabaseAdmin, integration, watchlistItems, historyItems)
-    const outboxProcessed = await processOutbox(supabaseAdmin, integration, accessToken)
+    const counts = await upsertTraktData(supabaseAdmin, integration, watchlistItems, historyItems, deadline, startedAt)
+    const outboxProcessed = await processOutbox(supabaseAdmin, integration, accessToken, deadline)
 
+    // Reached only when every read and write above succeeded (each throws
+    // otherwise), so last_sync_at always marks a complete sync. It is the time
+    // this run began, so anything logged while it was working is seen as new.
     const { data, error } = await supabaseAdmin
       .from('media_integrations')
-      .update({ status: 'active', last_sync_at: new Date().toISOString(), last_error: null })
+      .update({ status: 'active', last_error: null, last_sync_at: new Date(startedAt).toISOString() })
       .eq('id', integration.id)
       .select('id, provider, display_name, status, last_sync_at, last_error')
       .single()
@@ -580,10 +715,12 @@ async function handleSync(
 
     return json({ ok: true, integration: data, ...counts, outboxProcessed })
   } catch (err) {
-    await supabaseAdmin
+    // A fixed sentence, never the raw message: see safeTraktError.
+    const { error: writeError } = await supabaseAdmin
       .from('media_integrations')
-      .update({ status: 'error', last_error: (err as Error).message })
+      .update({ status: 'error', last_error: safeTraktError(err) })
       .eq('id', integration.id)
+    if (writeError) reportError('trakt-sync', '[trakt-sync] sync error not recorded:', writeError.message)
     throw err
   }
 }
@@ -630,7 +767,9 @@ async function handleImportHistory(supabaseAdmin: Db, userId: string) {
   const integration = await findTraktIntegration(supabaseAdmin, userId)
   if (!integration) return json({ error: 'Trakt is not connected' }, 404)
 
+  const startedAt = Date.now()
   const accessToken = await accessTokenFor(integration, supabaseAdmin)
+  // Always everything: this is the explicit full import.
   const historyItems = await fetchTraktHistory(accessToken)
   // A full history can contain thousands of titles. Poster hydration would
   // turn a one-off import into thousands of extra TMDB requests and can exceed
@@ -638,9 +777,11 @@ async function handleImportHistory(supabaseAdmin: Db, userId: string) {
   const rows = historyRowsFor(userId, historyItems, new Map())
   const counts = await insertMissingHistory(supabaseAdmin, userId, rows)
 
+  // As in handleSync: the time this run began, written only after the whole
+  // history was read and stored.
   const { error } = await supabaseAdmin
     .from('media_integrations')
-    .update({ status: 'active', last_sync_at: new Date().toISOString(), last_error: null })
+    .update({ status: 'active', last_sync_at: new Date(startedAt).toISOString(), last_error: null })
     .eq('id', integration.id)
   if (error) throw error
 
@@ -725,7 +866,7 @@ serve(async (req) => {
 
     if (req.method === 'POST' && action === 'exchange')   return await handleExchange(body, supabaseAdmin, user.id)
     if (req.method === 'POST' && action === 'import-history') return await handleImportHistory(supabaseAdmin, user.id)
-    if (req.method === 'POST' && action === 'sync')       return await handleSync(supabaseAdmin, user.id)
+    if (req.method === 'POST' && action === 'sync')       return await handleSync(supabaseAdmin, user.id, body.full === true)
     if (req.method === 'POST' && action === 'disconnect') return await handleDisconnect(supabaseAdmin, user.id)
 
     return json({ error: 'Unknown action' }, 404)

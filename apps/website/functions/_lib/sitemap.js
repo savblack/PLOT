@@ -14,11 +14,12 @@ const SHAREABLE = 'public, s-maxage=86400, stale-while-revalidate=604800';
  * empty no-store urlset, which is never stored.
  *
  * @param {string} upstream
+ * @param {Record<string, string>} [auth] headers for the Edge Function (proxy.js)
  */
-async function renderSitemap(upstream) {
+async function renderSitemap(upstream, auth = AUTH_HEADERS) {
   let upstreamRes;
   try {
-    upstreamRes = await fetch(upstream, { headers: { accept: 'application/xml', ...AUTH_HEADERS } });
+    upstreamRes = await fetch(upstream, { headers: { accept: 'application/xml', ...auth } });
   } catch {
     // Prefer an empty 200 over a 5xx: Search Console counts sitemap fetch
     // failures as server errors and slows re-crawl of every article URL.
@@ -41,17 +42,18 @@ async function renderSitemap(upstream) {
  * @param {Request} request
  * @param {string} upstream
  * @param {(promise: Promise<unknown>) => void} [waitUntil]
+ * @param {Record<string, string>} [auth] headers for the Edge Function (proxy.js)
  */
-export async function sitemapPage(request, upstream, waitUntil) {
+export async function sitemapPage(request, upstream, waitUntil, auth) {
   const method = request.method === 'HEAD' ? 'HEAD' : 'GET';
   const cache = globalThis.caches && globalThis.caches.default;
   const cacheKey = new Request(new URL(request.url).origin + new URL(request.url).pathname + `?plot-sitemap-v=${SITEMAP_CACHE_VERSION}`, { method: 'GET' });
   if (cache) {
-    const hit = await lookup(cache, cacheKey, { method, render: () => renderSitemap(upstream), waitUntil });
+    const hit = await lookup(cache, cacheKey, { method, render: () => renderSitemap(upstream, auth), waitUntil });
     if (hit) return hit;
   }
 
-  const response = await renderSitemap(upstream);
+  const response = await renderSitemap(upstream, auth);
   if (cache && method === 'GET') {
     const stored = keep(cache, cacheKey, response);
     if (waitUntil) waitUntil(stored); else await stored;

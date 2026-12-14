@@ -56,7 +56,8 @@ import {
   alertRegion, finishedSeason, isoDay, PEOPLE_LOOK_BACK_DAYS, personReleaseKey, readyOnSelectedServices,
   releaseForRegion, seasonFullyAired, seasonReadyKey, selectedProviderIds,
 } from '../_shared/premiumAlerts.js';
-import { mapWithConcurrency, refreshPeopleFeed, tmdbGet, TMDB_CONCURRENCY, type FeedRow } from '../_shared/peopleFeedJob.ts';
+import { mapWithConcurrency, refreshPeopleFeed, TMDB_CONCURRENCY, type FeedRow } from '../_shared/peopleFeedJob.ts';
+import { tmdbGetWithRetry } from '../_shared/tmdbRetry.ts';
 import { reportError } from '../_shared/posthogLog.ts';
 
 type Db = SupabaseClient<Database>;
@@ -79,12 +80,18 @@ const MAX_FAILURE_RATE = 0.5;
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-/** Every row of an opt-in table, paged. */
-async function readAll<T>(db: Db, table: 'person_alerts' | 'season_ready_alerts', columns: string): Promise<T[]> {
+/**
+ * Every row of an opt-in table, paged. `subject` is the followed id column: with
+ * it the order is unique, so two rows saved in the same instant by one person
+ * cannot swap places between pages and be skipped.
+ */
+async function readAll<T>(
+  db: Db, table: 'person_alerts' | 'season_ready_alerts', columns: string, subject: 'tmdb_person_id' | 'tmdb_id',
+): Promise<T[]> {
   const rows: T[] = [];
   for (let from = 0; ; from += PAGE_SIZE) {
     const { data, error } = await db.from(table).select(columns)
-      .order('created_at').order('user_id')
+      .order('created_at').order('user_id').order(subject)
       .range(from, from + PAGE_SIZE - 1);
     if (error) throw new Error(`${table} read failed: ${error.message}`);
     rows.push(...((data ?? []) as unknown as T[]));
@@ -136,13 +143,26 @@ async function showFollowers(db: Db, userIds: string[], showIds: number[]): Prom
     const ids = showIds.slice(i, i + ID_CHUNK);
     for (let u = 0; u < userIds.length; u += ID_CHUNK) {
       const users = userIds.slice(u, u + ID_CHUNK);
-      const [lists, watching] = await Promise.all([
-        db.from('list_items').select('user_id, tmdb_id').eq('media_type', 'tv').in('tmdb_id', ids).in('user_id', users),
-        db.from('watching_progress').select('user_id, tmdb_id').in('tmdb_id', ids).in('user_id', users),
-      ]);
-      if (lists.error) throw new Error(`list_items read failed: ${lists.error.message}`);
-      if (watching.error) throw new Error(`watching_progress read failed: ${watching.error.message}`);
-      for (const r of [...(lists.data ?? []), ...(watching.data ?? [])]) out.add(`${r.user_id}:${r.tmdb_id}`);
+      // 200 shows by 200 people can match far more than the 1000 rows PostgREST
+      // returns at once, and it cuts the rest off without an error. A pair missed
+      // here gets its premiere announced twice (here and by #1032), so page both
+      // reads in a stable order until a short page.
+      for (let from = 0; ; from += PAGE_SIZE) {
+        const { data, error } = await db.from('list_items').select('user_id, tmdb_id')
+          .eq('media_type', 'tv').in('tmdb_id', ids).in('user_id', users)
+          .order('id').range(from, from + PAGE_SIZE - 1);
+        if (error) throw new Error(`list_items read failed: ${error.message}`);
+        for (const r of data ?? []) out.add(`${r.user_id}:${r.tmdb_id}`);
+        if (!data || data.length < PAGE_SIZE) break;
+      }
+      for (let from = 0; ; from += PAGE_SIZE) {
+        const { data, error } = await db.from('watching_progress').select('user_id, tmdb_id')
+          .in('tmdb_id', ids).in('user_id', users)
+          .order('id').range(from, from + PAGE_SIZE - 1);
+        if (error) throw new Error(`watching_progress read failed: ${error.message}`);
+        for (const r of data ?? []) out.add(`${r.user_id}:${r.tmdb_id}`);
+        if (!data || data.length < PAGE_SIZE) break;
+      }
     }
   }
   return out;
@@ -159,7 +179,7 @@ async function showFollowers(db: Db, userIds: string[], showIds: number[]): Prom
  */
 async function peopleAlerts(db: Db, tmdbKey: string, now: Date, dryRun: boolean): Promise<Outcome> {
   const follows = await readAll<{ user_id: string; tmdb_person_id: number; name: string; profile_path: string | null }>(
-    db, 'person_alerts', 'user_id, tmdb_person_id, name, profile_path');
+    db, 'person_alerts', 'user_id, tmdb_person_id, name, profile_path', 'tmdb_person_id');
   const recipients = await premiumRecipients(db, [...new Set(follows.map(f => f.user_id))]);
   const followers = bySubject(follows, f => f.tmdb_person_id, recipients);
   const byPerson = new Map(follows.map(f => [f.tmdb_person_id, f]));
@@ -214,7 +234,7 @@ async function peopleAlerts(db: Db, tmdbKey: string, now: Date, dryRun: boolean)
 }
 
 async function seasonAlerts(db: Db, tmdbKey: string, now: Date): Promise<Outcome> {
-  const optIns = await readAll<{ user_id: string; tmdb_id: number }>(db, 'season_ready_alerts', 'user_id, tmdb_id');
+  const optIns = await readAll<{ user_id: string; tmdb_id: number }>(db, 'season_ready_alerts', 'user_id, tmdb_id', 'tmdb_id');
   const recipients = await premiumRecipients(db, [...new Set(optIns.map(o => o.user_id))]);
   // Nobody without a selected service can be told a season is on their services.
   for (const [id, r] of recipients) if (!r.providerIds.length) recipients.delete(id);
@@ -226,18 +246,22 @@ async function seasonAlerts(db: Db, tmdbKey: string, now: Date): Promise<Outcome
   let calls = 0;
   const rows: NotificationInsert[] = [];
   let hits = 0;
+  // A timeout or an outage throws, like any other failure: the show is counted
+  // as failed and checked again next run. Nothing here reads a failed call as
+  // "this season is not ready".
+  const tmdbGet = (path: string) => tmdbGetWithRetry(path, tmdbKey);
 
   await mapWithConcurrency(showIds, TMDB_CONCURRENCY, async (showId) => {
     try {
       calls++;
-      const show = await tmdbGet(`/tv/${showId}`, tmdbKey);
+      const show = await tmdbGet(`/tv/${showId}`);
       const finished = finishedSeason(show, today);
       if (!finished) return;
       calls++;
-      const seasonBody = await tmdbGet(`/tv/${showId}/season/${finished.season}`, tmdbKey);
+      const seasonBody = await tmdbGet(`/tv/${showId}/season/${finished.season}`);
       if (!seasonFullyAired(seasonBody, finished.episodeCount, today)) return;
       calls++;
-      const providers = await tmdbGet(`/tv/${showId}/season/${finished.season}/watch/providers`, tmdbKey);
+      const providers = await tmdbGet(`/tv/${showId}/season/${finished.season}/watch/providers`);
       for (const userId of followers.get(showId) ?? []) {
         const r = recipients.get(userId)!;
         const on = readyOnSelectedServices(providers, r.region, r.providerIds);

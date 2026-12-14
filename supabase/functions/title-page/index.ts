@@ -31,6 +31,11 @@ import { renderTitlesSitemap, stripAdultFromSitemapXml } from '../_shared/titleS
 import { adultTitleReason, tmdbKeywordNames } from '../_shared/adultTitles.js';
 import { signupLinkFor } from '../_shared/signupLinks.generated.js';
 import type { PlotContent } from '../_shared/titlePlotContent.ts';
+import { callerAllowed, callerRefused } from './callerSecret.ts';
+
+// No TMDB request may hang a render. A timeout rejects like any other network
+// failure, so it takes the same path: a 502 no-store page, nothing cached.
+const TMDB_TIMEOUT_MS = 10_000;
 
 const SITE = 'https://theplot.tv';
 const APP = 'https://app.theplot.tv';
@@ -220,7 +225,7 @@ async function fillMissingTitles(rows: KeepRow[]): Promise<void> {
       while (next < chunk.length) {
         const row = chunk[next++];
         try {
-          const r = await fetch(`${TMDB}/${row.media_type}/${row.tmdb_id}?api_key=${key}&language=en-US`);
+          const r = await fetch(`${TMDB}/${row.media_type}/${row.tmdb_id}?api_key=${key}&language=en-US`, { signal: AbortSignal.timeout(TMDB_TIMEOUT_MS) });
           if (!r.ok) continue;
           const data = await r.json();
           // The id list and TMDB's own flag; keywords are checked when the page renders.
@@ -440,6 +445,15 @@ function recordTitles(rows: IndexedTitle[]) {
 
 Deno.serve(async (req) => {
   const url = new URL(req.url);
+  // The daily sitemap rebuild is pg_cron calling with the service key, which
+  // titlesSitemap checks itself. It is answered here, ahead of the caller
+  // check and of every other branch, so adding sitemap=refresh to some other
+  // request cannot carry that request past the check below.
+  if (url.searchParams.get('sitemap') === 'refresh') return titlesSitemap(req, 'refresh');
+  // Only the theplot.tv Pages Functions (apps/website/functions) should call
+  // anything else. Off until the secret is set on the project: see
+  // callerSecret.ts.
+  if (!callerAllowed(req)) return callerRefused();
   // What the caller already knows about this title's keep-list state, so a cold
   // isolate does not read the database to answer it again.
   const keepHint = parseKeepHint(url.searchParams.get('keep'));
@@ -457,7 +471,7 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify(content), { headers: { 'Content-Type': 'application/json', 'Cache-Control': editor.state === 'unknown' ? 'no-store' : 'public, s-maxage=3600', 'X-Plot-Summary-State': editor.state } });
   }
   const sitemapMode = url.searchParams.get('sitemap');
-  if (sitemapMode === '1' || sitemapMode === 'refresh') return titlesSitemap(req, sitemapMode);
+  if (sitemapMode === '1') return titlesSitemap(req, sitemapMode);
   if (url.searchParams.get('index-allowlist') === '1') return titleIndexAllowlist();
   const type = url.searchParams.get('type') === 'tv' ? 'tv' : url.searchParams.get('type') === 'movie' ? 'movie' : null;
   const slug = url.searchParams.get('slug') || '';
@@ -477,6 +491,7 @@ Deno.serve(async (req) => {
   try {
     const r = await fetch(
       `${TMDB}/${type}/${id}?api_key=${key}&language=en-US&append_to_response=watch/providers,credits,videos,recommendations,keywords${type === 'movie' ? ',release_dates' : ''}`,
+      { signal: AbortSignal.timeout(TMDB_TIMEOUT_MS) },
     );
     if (r.status === 404) return notFound();
     if (!r.ok) return page('Plot', '<meta name="robots" content="noindex,follow">', '<p>Temporarily unavailable.</p>', 502, false);
@@ -695,7 +710,7 @@ Deno.serve(async (req) => {
     : '';
   const similarHtml = indexable && plotContent.similar.length
     ? `<section class="section"><h2>Similar titles on Plot</h2><div class="rel">${plotContent.similar.map((item) =>
-      `<a href="${SITE}/${item.media_type}/${slugify(item.title)}-${item.tmdb_id}">${item.poster_path ? `<img src="${esc(img(item.poster_path, 'w185'))}" alt="" loading="lazy">` : '<span class="noart2"></span>'}<span class="rt">${esc(item.title)}</span></a>`).join('')}</div></section>`
+      `<a href="${esc(`${SITE}/${item.media_type === 'tv' ? 'tv' : 'movie'}/${slugify(item.title)}-${Math.trunc(Number(item.tmdb_id)) || 0}`)}">${item.poster_path ? `<img src="${esc(img(item.poster_path, 'w185'))}" alt="" loading="lazy">` : '<span class="noart2"></span>'}<span class="rt">${esc(item.title)}</span></a>`).join('')}</div></section>`
     : '';
   const usReleases: { type?: number; release_date?: string }[] =
     data.release_dates?.results?.find((entry: { iso_3166_1: string }) => entry.iso_3166_1 === 'US')?.release_dates || [];

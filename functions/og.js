@@ -32,17 +32,47 @@ const ANON_KEY = 'sb_publishable_sbB7Jrs3Uz97Xm3qiuQgOQ_7dg6kKWk';
 // 3: drops blank fallback cards cached during a 2026-10-17 database blip.
 export const CARD_VERSION = 3;
 
-// Only these reach the function; the cache key is built from them too, so
-// attribution parameters on a shared link do not fragment the cache.
-const PARAMS = ['u', 'list', 'post', 'type', 'id'];
+// Sent to the function when this project has it set, so the function can
+// refuse callers that go around this cache (supabase/functions/og-card/callerSecret.ts).
+// Without it nothing changes. See "Supabase Functions" in README.md.
+const CALLER_SECRET_HEADER = 'x-plot-pages-secret';
 
-/** @param {URL} url */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const HANDLE = /^[a-z0-9_.-]{1,40}$/;
+const TV_TYPES = new Set(['tv', 'show', 'series']);
+
+/**
+ * The one card a request asks for, in one spelling. This is both the cache key
+ * and what reaches the function, so it holds only what changes the picture:
+ * attribution parameters are dropped, and so is every variant that would draw
+ * the same card under a second key (a second target the function ignores,
+ * `id=0603`, `type=series`, `u=@Name`). The order is the function's own: list,
+ * post, title, profile. Returns null when the request names nothing drawable,
+ * which is answered with the static card without calling the function.
+ *
+ * @param {URL} url
+ * @returns {URLSearchParams | null}
+ */
 export function cardQuery(url) {
+  const get = (name) => (url.searchParams.get(name) || '').trim();
   const q = new URLSearchParams();
-  for (const name of PARAMS) {
-    const value = url.searchParams.get(name);
-    if (value) q.set(name, value.trim().slice(0, 80));
+  for (const name of ['list', 'post']) {
+    const value = get(name).toLowerCase();
+    if (!value) continue;
+    if (!UUID.test(value)) return null;
+    q.set(name, value);
+    return q;
   }
+  const id = get('id');
+  if (id) {
+    if (!/^\d{1,12}$/.test(id) || Number(id) <= 0) return null;
+    q.set('type', TV_TYPES.has(get('type').toLowerCase()) ? 'tv' : 'movie');
+    q.set('id', String(Number(id)));
+    return q;
+  }
+  const handle = get('u').replace(/^@/, '').trim().toLowerCase();
+  if (!HANDLE.test(handle)) return null;
+  q.set('u', handle);
   return q;
 }
 
@@ -55,14 +85,13 @@ async function fallback(host) {
   return new Response(null, { status: 503, headers });
 }
 
-async function render(request) {
-  const host = request.headers.get('host') || 'app.theplot.tv';
-  const q = cardQuery(new URL(request.url));
+async function render(host, q, env) {
+  const headers = { apikey: ANON_KEY, authorization: `Bearer ${ANON_KEY}` };
+  const secret = env?.PLOT_PAGES_SHARED_SECRET;
+  if (secret) headers[CALLER_SECRET_HEADER] = secret;
   let upstream;
   try {
-    upstream = await fetch(`${UPSTREAM}?${q}`, {
-      headers: { apikey: ANON_KEY, authorization: `Bearer ${ANON_KEY}` },
-    });
+    upstream = await fetch(`${UPSTREAM}?${q}`, { headers });
   } catch {
     return fallback(host);
   }
@@ -87,10 +116,14 @@ export async function onRequest(context) {
     return new Response('Method not allowed', { status: 405 });
   }
   const url = new URL(request.url);
+  // The host Cloudflare routed, not the Host header.
+  const host = url.host;
   const q = cardQuery(url);
-  q.set('v', String(CARD_VERSION));
-  url.search = q.toString();
+  if (!q) return fallback(host);
+  const keyed = new URLSearchParams(q);
+  keyed.set('v', String(CARD_VERSION));
+  url.search = keyed.toString();
   url.hash = '';
   const key = new Request(url.toString(), { method: 'GET' });
-  return cachePage(request, () => render(request), context.waitUntil, key);
+  return cachePage(request, () => render(host, q, context.env), context.waitUntil, key);
 }

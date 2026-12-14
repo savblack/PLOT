@@ -18,3 +18,18 @@ export const NEWSLETTER_CONFIRM = Object.freeze({
   errorBody: 'Please check your connection and try again.',
   home: 'Go to Plot',
 });
+
+/**
+ * The same page, opened from the iPhone app waitlist's confirmation email
+ * (the link carries list=app; supabase/functions/_shared/waitlistConfirm.ts).
+ * Only the lines that name the digest differ.
+ */
+export const WAITLIST_CONFIRM = Object.freeze({
+  ...NEWSLETTER_CONFIRM,
+  title: 'Confirm your email',
+  body: 'Press the button and we will email this address when the Plot iPhone app is ready.',
+  doneTitle: 'You’re on the list',
+  doneBody: 'We will email you the moment the iPhone app lands.',
+  invalidBody: 'It may be incomplete. If you still want the launch email, sign up again on theplot.tv.',
+  expiredBody: 'Sign up again on theplot.tv and we will send you a new one.',
+});

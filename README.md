@@ -139,6 +139,16 @@ Required function secrets:
 - `TRAKT_TOKEN_SECRET` for encrypting Trakt auth tokens at rest
 - `OMDB_API_KEY` for the `critic-score` function's Rotten Tomatoes lookups (already used by the marketing scripts — same key, needs setting separately for Supabase via `supabase secrets set OMDB_API_KEY=...`)
 
+Optional function secret (off until set):
+
+- `PLOT_PAGES_SHARED_SECRET` closes the `og-card` and `title-page` functions to anyone but Plot's own Cloudflare Pages Functions, which sit in front of them and cache their output. Both functions are public (`verify_jwt = false`), so without it anyone can call them directly and each call costs a TMDB request and a render or a database write. It is one long random value set in three places, in this order:
+  1. Cloudflare Pages project for the app (`plot`, app.theplot.tv): variable `PLOT_PAGES_SHARED_SECRET`, as a secret, for Production and Preview. `functions/og.js` sends it.
+  2. Cloudflare Pages project for the marketing site (theplot.tv): the same name and value, for Production and Preview. `apps/website/functions/_lib/proxy.js` sends it.
+  3. Redeploy both Pages projects (a Pages variable only reaches deployments made after it was set), and check a title page and a share card still load.
+  4. Supabase function secrets on Production: `PLOT_PAGES_SHARED_SECRET` with the same value. This is the step that turns the check on. Until it is set the functions answer everyone, exactly as before.
+
+  Doing step 4 before steps 1 to 3 breaks title pages and share cards (the functions answer 403). To turn the check off again, delete the Supabase secret. To rotate the value, delete the Supabase secret, change both Pages projects, redeploy them, then set the Supabase secret again. The daily sitemap rebuild (`title-page?sitemap=refresh`, called by the database with the service key) is not asked for this header.
+
 ## Connected history imports and sync
 
 One-off watch-history imports from Plex and Trakt are Free. Public copy does not list automatic Plex or Trakt sync as a Premium benefit. Plex tokens are handled by `media-sync`; Trakt OAuth tokens are handled by `trakt-sync`. Both are encrypted server-side and are never shown in the browser.
