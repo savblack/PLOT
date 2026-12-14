@@ -45,7 +45,8 @@ import { favoriteWords } from '../../lib/spelling';
 import { useHomePosterScale } from '../../lib/homeLook';
 import PosterRail, { useRowLayout } from '../../components/PosterRail';
 import ListRow from '../../components/ListRow';
-import { FAVOURITES_ENABLED } from '@plot/core/features.js';
+import { FAVOURITES_ENABLED, STAGE_B_ENABLED } from '@plot/core/features.js';
+import HomeStageB from '../../components/stageB/HomeStageB';
 import { MEDIA } from '@plot/core/copy/media.js';
 import { cardMetaLine } from '@plot/core/media.js';
 import { PosterCaption, posterColumnWidth } from '../../components/PosterCard';
@@ -1237,6 +1238,8 @@ function DiscoverScreen({ mode }: { mode: 'home' | 'new' }) {
 }
 
 export default function HomeScreen() {
+  // Stage B's Home (components/stageB/HomeStageB.tsx) takes this screen's place while its switch is on.
+  if (STAGE_B_ENABLED) return <HomeStageB />;
   return <DiscoverScreen mode="home" />;
 }
 

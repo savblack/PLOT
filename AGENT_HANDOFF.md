@@ -37,6 +37,8 @@
 
 - **Calendar on web (2026-12-15):** `/calendar` shows `apps/web/src/components/stageB/CalendarStageB.jsx` (+ `CalendarStageBView.jsx`, `.css`) when the switch is on. Rules `packages/core/calendarStageB.js` (+ 7 tests), wording `copy/calendarStageB.js`. Stories: `Calendar/Calendar (Stage B)`, three interaction tests. The dates are the live Calendar's (`useCalendar`). Departures: "Released" lists saved movies that came out in the last 60 days (the app builds no past episode dates); the tag says "On {network}" or "Coming to {network}" for shows and "In theaters", "Streaming" or "Out now" for movies (no per-title service lookup); the live Calendar's "All releases" feed, type and genre filters and the suggestions sheet are not on the new page, as in the frame.
 
+- **iPhone Home, tab bar and For You (2026-12-15, written by a helper agent, reviewed here):** `apps/mobile/components/stageB/HomeStageB.tsx`, `ServicesSheet.tsx`, `ForYouStageB.tsx`, `app/(app)/for-you.tsx`; `StageBTabsLayout` in `app/(app)/_layout.tsx`; Stage B branches in `components/ScreenHeaderBar.tsx`; two lines in `app/(app)/index.tsx`. The live tab layout gained one line (`for-you` hidden from the bar) so the new route file is not drawn as a sixth tab. `pnpm --filter @plot/mobile run typecheck` passes; lint has no errors and no new warnings. **Never run on a device or simulator.** Recorded in `docs/agents/web-mobile-parity.md`.
+
 ## Checks
 
 - 2026-12-15, after For You: `pnpm run check` passed (bundle initial 78.2 / 82.0 KB), `pnpm run copy:check`, `pnpm run core:check`, `node --test packages/core/tests/unit/forYou.test.js` (14 pass), story tests for For You, Home and navigation (12 pass). `pnpm run test:unit` was last run before For You: one failure, `record_title_page_index inserts, then writes only when stale or renamed` (Postgres-backed, touches no file on this branch, cause not found yet). Re-check before a pull request.
@@ -58,7 +60,7 @@
 
 ## Next action
 
-iPhone: Stage B Home (`apps/mobile/components/stageB/HomeStageB.tsx`, same core rules), the five-icon glass tab bar and header bell/avatar in `app/(app)/_layout.tsx` from `STAGE_B_NAV_ITEMS`, and For You (`app/(app)/for-you.tsx` on `useForYou`). Then the remaining frames on "Screens (Light)" (auth, search, title pages, library, calendar, profile, settings, paywall, imports, notifications, history, insights, share card, public profile, smart lists, states, trial). `stageBLanding` in `forYou.js` (returning people land on For You when Up next is empty) is written and tested but not wired to anything yet.
+Web: Library (`85:948`), then title pages (`139:23973` and on), auth, profile, settings, paywall, imports, delete account, notifications, history, insights, share card, public profile, smart lists, the remaining state frames, trial screens. iPhone: Search and Calendar on the shared rules (`searchStageB.js`, `calendarStageB.js`), then the same list. Before the switch is flipped: run every Stage B screen on web and in an iPhone simulator against Staging with the switch on locally. `stageBLanding` in `forYou.js` is written and tested but not wired.
 
 ## Known departures from the Home mockup
 

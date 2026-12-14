@@ -13,7 +13,7 @@ const C = CALENDAR_STAGE_B;
 const TODAY = '2026-12-04';
 const noArt = () => null;
 const episode = (id, title, date, s, e, place, extra = {}) => ({ date, type: 'episode', label: `S${s} E${e}`, item: { tmdb_id: -id, media_type: 'tv', title, poster_path: null, network_name: place, episode: { season_number: s, episode_number: e }, ...extra } });
-const EVENTS = [
+const DATES = [
   episode(1, 'The Long Winter', TODAY, 2, 5, 'Service A'),
   episode(2, 'Kitchen Hours', TODAY, 4, 2, 'Service B'),
   episode(3, 'Paper Lanterns', '2026-12-08', 2, 1, 'Service C', { genre_ids: [16], original_language: 'ja' }),
@@ -22,7 +22,7 @@ const EVENTS = [
 ];
 const WATCHLIST = [{ tmdb_id: -5, media_type: 'movie', title: 'Past Summers', poster_path: null, release_date: '2026-11-20' }];
 
-function Preview({ events = EVENTS, watchlist = WATCHLIST, loading = false }) {
+function Preview({ events = DATES, watchlist = WATCHLIST, loading = false }) {
   const [scope, setScope] = useState('upcoming');
   const [month, setMonth] = useState({ year: 2026, month: 11 });
   const [opened, setOpened] = useState('');

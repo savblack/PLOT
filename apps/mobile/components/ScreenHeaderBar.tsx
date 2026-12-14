@@ -1,5 +1,5 @@
 import { ReactNode, useMemo } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, Image, TouchableOpacity, StyleSheet } from 'react-native';
 import PlotWordmark from './PlotWordmark';
 import { useRouter } from 'expo-router';
 import Svg, { Path } from 'react-native-svg';
@@ -8,6 +8,10 @@ import { useAppData } from '../contexts/AppDataContext';
 import { useNotifications } from '@plot/core/useNotifications.js';
 import { useTheme } from '../contexts/ThemeContext';
 import { Palette, fontFamily, fontSize, spacing } from '../lib/tokens';
+import { STAGE_B_ENABLED } from '@plot/core/features.js';
+import { APP_SHELL } from '@plot/core/copy/appShell.js';
+import { useDrawer } from '../contexts/DrawerContext';
+import Icon from './Icon';
 
 // The search + title + bell row shared by every fixed blurred screen header.
 // Search sits on the left, where the menu button used to be: the menu is now
@@ -16,6 +20,33 @@ import { Palette, fontFamily, fontSize, spacing } from '../lib/tokens';
 /** The title bar's height below the status bar. Every screen with a fixed
  *  header is this one row, so the pages line up. */
 export const SCREEN_HEADER_H = 56;
+
+// Stage B (web's StageBNav.jsx, phone): the wordmark sits at the left on Home,
+// the bell is a round button with a dot when something is unread, and the
+// avatar after it opens the account menu (the drawer), which is where the
+// old bar's More button led. Search is a tab, so Home has no search button.
+// The other screens keep their title and their own search button.
+function StageBAccount() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const drawer = useDrawer();
+  const { profile, user } = useAppData();
+  const name = profile?.first_name || profile?.username || user?.email || '';
+  return (
+    <TouchableOpacity
+      style={styles.avatar}
+      onPress={drawer.open}
+      hitSlop={{ top: 8, bottom: 8, left: 4, right: 8 }}
+      accessibilityRole="button"
+      accessibilityLabel={APP_SHELL.openAccountMenu}
+      accessibilityState={{ expanded: drawer.isOpen }}
+    >
+      {profile?.avatar_url
+        ? <Image source={{ uri: profile.avatar_url }} style={styles.avatarImage} />
+        : <Text style={styles.avatarInitial}>{(name || '?').charAt(0).toUpperCase()}</Text>}
+    </TouchableOpacity>
+  );
+}
 
 // The wordmark's font size on Home: a little larger than a screen title, so
 // the logo reads at the same weight as the words it replaces.
@@ -54,7 +85,11 @@ export default function ScreenHeaderBar({
 
   return (
     <View style={styles.row}>
-      {showSearch ? (
+      {STAGE_B_ENABLED && logo ? (
+        <View accessible accessibilityRole="header" accessibilityLabel={title}>
+          <PlotWordmark size={LOGO_SIZE} color={colors.textPrimary} label={null} />
+        </View>
+      ) : showSearch ? (
         <TouchableOpacity
           style={styles.iconBtn}
           onPress={onSearchPress ?? (() => router.push('/(app)/search'))}
@@ -69,14 +104,25 @@ export default function ScreenHeaderBar({
         <View style={styles.iconBtn} />
       )}
 
-      {center ?? (logo ? (
+      {center ?? (STAGE_B_ENABLED && logo ? null : logo ? (
         <View style={styles.logo} pointerEvents="none" accessible accessibilityRole="header" accessibilityLabel={title}>
           <PlotWordmark size={LOGO_SIZE} color={colors.textPrimary} label={null} />
         </View>
       ) : title ? <Text style={styles.title} pointerEvents="none">{title}</Text> : null)}
 
-      <View style={styles.rightGroup}>
-      {showNotifications ? (
+      <View style={[styles.rightGroup, STAGE_B_ENABLED && styles.rightGroupStageB]}>
+      {showNotifications && STAGE_B_ENABLED ? (
+        <TouchableOpacity
+          style={styles.roundBtn}
+          onPress={() => router.push('/(app)/notifications')}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 4 }}
+          accessibilityLabel={unread > 0 ? APP_SHELL.notificationsUnread(unread) : APP_SHELL.notifications}
+          accessibilityRole="button"
+        >
+          <Icon name="bell" size={20} color={colors.textPrimary} />
+          {unread > 0 && <View style={styles.dot} />}
+        </TouchableOpacity>
+      ) : showNotifications ? (
         <TouchableOpacity
           style={styles.iconBtn}
           onPress={() => router.push('/(app)/notifications')}
@@ -99,6 +145,7 @@ export default function ScreenHeaderBar({
       {/* A screen's extra takes the same 36pt slot as the bell, so every page's
           filter lands in the same place without styling its own wrapper. */}
       {rightExtra ? <View style={styles.iconBtn}>{rightExtra}</View> : (showNotifications ? null : <View style={styles.iconBtn} />)}
+      {STAGE_B_ENABLED ? <StageBAccount /> : null}
       </View>
     </View>
   );
@@ -117,6 +164,13 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   // The bell and a screen's extra share the right slot; the title stays absolutely centred, so
   // grouping them keeps the row's space-between layout intact.
   rightGroup: { flexDirection: 'row', alignItems: 'center' },
+  rightGroupStageB: { gap: spacing.sm },
+  roundBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceRaised },
+  dot: { position: 'absolute', top: 7, right: 8, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accent, borderWidth: 1.5, borderColor: colors.surfaceRaised },
+  // The pink disc with the initial, as in the frame; a photo fills it.
+  avatar: { width: 36, height: 36, borderRadius: 18, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentFill },
+  avatarImage: { width: 36, height: 36 },
+  avatarInitial: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, color: colors.onAccentFill },
   badge: {
     position: 'absolute', top: 2, right: 2,
     minWidth: 16, height: 16, paddingHorizontal: 4, borderRadius: 8,

@@ -1,0 +1,701 @@
+/**
+ * Stage B Home (Figma, Plot design system, "Stage B / Home": new user with
+ * titles saved, new user who skipped, and returning). The iPhone counterpart
+ * of web's components/stageB/HomeStageB.jsx and HomeStageBView.jsx, shown by
+ * app/(app)/index.tsx in place of the current Home while STAGE_B_ENABLED is
+ * on. The three faces, the "Get set up" steps, Up next, the For You card,
+ * "Out this week" and the rails all come from @plot/core/homeStageB.js and
+ * its hooks, and the wording from @plot/core/copy/homeStageB.js, so the two
+ * apps cannot drift.
+ *
+ * Where it departs from the mockup, on purpose (the same as web): real
+ * posters carry their own title, so only the kind label is set on the
+ * artwork. Where it departs from web, because this is a phone: the card has
+ * no close button, no search field and no import line (its first step opens
+ * Search), and "Turn on alerts" asks for the phone's own notifications
+ * first (usePushAlerts), falling back to alerts inside the app.
+ */
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useRouter, type Href } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { DEFAULT_REGION } from '@plot/core/regions.js';
+import { useContinueWatching, useRecommendationShelves } from '@plot/core/useHomeShelves.js';
+import { ownedKeys, recKey } from '@plot/core/recommendations.js';
+import { pickKind } from '@plot/core/onboardingPick5.js';
+import { logLastEpisodeSeen } from '@plot/core/watchingProgress.js';
+import { titleForView } from '@plot/core/navigation.js';
+import { localDateStr } from '@plot/core/date.js';
+import {
+  countOwnTitles, deriveHomeSetup, episodesOutToday, greetingPart, homeDateLine, homeForYouPicks,
+  homeStageBMode, homeUpNextRows, outThisWeek, railTitles, runtimeLabel, savedSeed, serviceForTitle,
+  serviceNames, upNextText, weekdayShort, HOME_SETUP_TITLE_TARGET,
+  type HomeSetupStep, type HomeUpNextRow,
+} from '@plot/core/homeStageB.js';
+import { useHomeRailSources, useHomeUpNextDetails } from '@plot/core/useHomeStageB.js';
+import { useHomeSetupAlerts } from '@plot/core/useHomeSetupAlerts.js';
+import { usePushAlerts } from '@plot/core/usePushAlerts.js';
+import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
+import { ONBOARDING_FLOW } from '@plot/core/copy/onboardingFlow.js';
+import { PUSH_ALERTS } from '@plot/core/copy/pushAlerts.js';
+import { tmdb } from '../../lib/tmdb';
+import { readStorage, writeStorage } from '../../lib/storage';
+import { registerPushToken } from '../../lib/pushNotifications';
+import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
+import { backdropUrl, posterUrl, Palette, fontFamily, fontSize, radii, spacing } from '../../lib/tokens';
+import { track, EVENTS } from '../../lib/analytics';
+import { useTheme } from '../../contexts/ThemeContext';
+import { useAppData } from '../../contexts/AppDataContext';
+import { useMediaPanel } from '../../contexts/MediaPanelContext';
+import { useCalendarEvents } from '../../hooks/useCalendarEvents';
+import { fetchContinueWatchingTv, fetchHomeTitle } from '../people/HomeShelves';
+import GlassHeader, { useGlassOnScroll } from '../GlassHeader';
+import ScreenHeaderBar, { SCREEN_HEADER_H } from '../ScreenHeaderBar';
+import { useDialog } from '../Dialog';
+import Icon from '../Icon';
+import ServicesSheet, { type Service } from './ServicesSheet';
+
+const H = HOME_STAGE_B;
+const KINDS: Record<'movie' | 'tv' | 'anime', string> = ONBOARDING_FLOW.pick5.kinds;
+// The day's recommendation shelves are kept here, as the current Home keeps them.
+const RECS_STORAGE = { getItem: (key: string) => readStorage(key), setItem: writeStorage };
+const NO_SERVICES: Service[] = [];
+const CARD_W = 148;
+
+type Mode = 'skipped' | 'new' | 'returning';
+type Title = { id: number; media_type: 'movie' | 'tv'; title: string; poster_path?: string | null; backdrop_path?: string | null };
+type Rail = { id: string; title: string; sub: string; items: Title[]; seeAll?: string; onSeeAll?: () => void };
+type UpNextRow = HomeUpNextRow & { eyebrow: string; meta: string };
+
+export default function HomeStageB() {
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const glass = useGlassOnScroll();
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const { open: openPanel } = useMediaPanel();
+  const { watchlist, watching, history, profile, userId, refreshProfile } = useAppData();
+  const { confirm, notify, dialog } = useDialog();
+  const region: string = profile?.region || DEFAULT_REGION;
+  const services: Service[] = profile?.streaming_providers ?? NO_SERVICES;
+  const todayStr = localDateStr();
+  const listsReady = !watchlist.loading && !watching.loading;
+
+  /* ── Get set up ── */
+  const alerts = useHomeSetupAlerts(userId);
+  const push = usePushAlerts(userId);
+  const titlesCount = useMemo(
+    () => countOwnTitles(watchlist.items, watching.items, history.entries),
+    [watchlist.items, watching.items, history.entries],
+  );
+  const setup = useMemo(
+    () => deriveHomeSetup({ titlesCount, servicesCount: services.length, alertsOn: alerts.on }),
+    [titlesCount, services.length, alerts.on],
+  );
+  // Until the lists and the alerts choice have loaded nobody is "new": the
+  // card would flash for someone who finished it long ago.
+  const settled = listsReady && !history.loading && !alerts.loading;
+  // The phone card has no close button, so nothing is ever dismissed here.
+  const mode: Mode = settled ? homeStageBMode({ setup, state: { dismissed: false }, titlesCount }) : 'returning';
+  const isNew = mode !== 'returning';
+  const [servicesOpen, setServicesOpen] = useState(false);
+  const [alertsBusy, setAlertsBusy] = useState(false);
+
+  // The phone's own notifications first; if the phone says no, alerts inside
+  // the app still turn on, so the step can always be finished.
+  const turnOnAlerts = useCallback(async () => {
+    if (alertsBusy) return;
+    if (!(await confirm({ title: PUSH_ALERTS.permissionTitle, message: PUSH_ALERTS.permissionBody, confirmLabel: PUSH_ALERTS.permissionYes, cancelLabel: PUSH_ALERTS.permissionNo }))) return;
+    setAlertsBusy(true);
+    let ok = false;
+    try {
+      const result = await registerPushToken(true);
+      if (result === 'ok') {
+        ok = !(await push.setEnabled(true)).error;
+        if (ok) await alerts.refresh();
+        else notify(PUSH_ALERTS.error);
+      } else {
+        notify(result === 'denied' ? PUSH_ALERTS.permissionDenied
+          : result === 'in_use' ? PUSH_ALERTS.inUse : PUSH_ALERTS.permissionUnavailable);
+        ok = await alerts.turnOn();
+      }
+    } catch {
+      notify(PUSH_ALERTS.error);
+    }
+    setAlertsBusy(false);
+    if (ok) track(EVENTS.HOME_SETUP_STEP_COMPLETED, { step: 'alerts' });
+  }, [alertsBusy, confirm, notify, push, alerts]);
+
+  const onStep = useCallback((id: HomeSetupStep['id']) => {
+    if (id === 'titles') router.push('/(app)/search' as Href);
+    else if (id === 'services') setServicesOpen(true);
+    else void turnOnAlerts();
+  }, [router, turnOnAlerts]);
+
+  /* ── Up next ── */
+  const { events } = useCalendarEvents(watchlist.items, watching.items);
+  const { items: continueItems } = useContinueWatching(watching.items ?? [], fetchContinueWatchingTv);
+  const upNextBase = useMemo(
+    () => homeUpNextRows({ continueItems, watching: watching.items, watchlist: watchlist.items }),
+    [continueItems, watching.items, watchlist.items],
+  );
+  const upNextDetails = useHomeUpNextDetails(upNextBase, { tmdb, region, services });
+  const upNextRows: UpNextRow[] = useMemo(() => upNextBase.map(row => ({
+    ...row,
+    ...upNextText(row, upNextDetails.get(row.key), { isNew, kinds: KINDS, copy: H.upNext }),
+  })), [upNextBase, upNextDetails, isNew]);
+  const [markBusy, setMarkBusy] = useState<string | null>(null);
+  const [markFailed, setMarkFailed] = useState(false);
+  const markRow = useCallback(async (row: HomeUpNextRow) => {
+    setMarkBusy(row.key);
+    setMarkFailed(false);
+    const run = async (): Promise<boolean> => {
+      if (row.mediaType === 'movie') {
+        return !!(await history.logWatched({ id: row.tmdbId, media_type: 'movie', title: row.title, poster_path: row.posterPath }));
+      }
+      if (row.source === 'watching') {
+        return (await watching.markEpisodeWatched(row.tmdbId, { undo: true }))?.ok !== false;
+      }
+      // A saved show not started yet: the tick is its first episode.
+      const season = await watching.fetchSeason(row.tmdbId, 1);
+      const episodeCount: number = season?.episodes?.length ?? 0;
+      if (!episodeCount) return false;
+      return (await logLastEpisodeSeen({
+        startWatching: watching.startWatching,
+        setProgress: watching.setProgress,
+        show: { id: row.tmdbId, media_type: 'tv', title: row.title, poster_path: row.posterPath },
+        season: 1,
+        episodeNumber: 1,
+        episodeCount,
+      })).ok;
+    };
+    const ok = await run().catch(() => false);
+    setMarkBusy(null);
+    setMarkFailed(!ok);
+  }, [history, watching]);
+
+  /* ── Rails and For You ── */
+  const owned = useMemo(
+    () => ownedKeys(history.entries, watchlist.items, watching.items),
+    [history.entries, watchlist.items, watching.items],
+  );
+  const seed = useMemo(() => (isNew ? savedSeed(watchlist.items) : null), [isNew, watchlist.items]);
+  const sources = useHomeRailSources({ tmdb, seed, popular: true });
+  const recs = useRecommendationShelves({
+    history: history.entries ?? [],
+    watchlist: watchlist.items,
+    watching: watching.items,
+    fetchDetails: fetchHomeTitle,
+    today: todayStr,
+    enabled: settled && !isNew,
+    userId,
+    storage: RECS_STORAGE,
+  });
+
+  // The rails keep a title in place after it is saved (the + turns into a
+  // check), so only what was owned when the rail was built is left out.
+  const [railOwned, setRailOwned] = useState<Set<string> | null>(null);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- frozen once, when the lists first settle
+    if (settled && !railOwned) setRailOwned(owned);
+  }, [settled, railOwned, owned]);
+  const rails: Rail[] = useMemo(() => {
+    if (!railOwned) return [];
+    const popular = (): Rail => ({ id: 'popular', title: H.popular.title, sub: H.popular.sub, items: railTitles(sources.popular, { owned: railOwned }) });
+    if (mode === 'skipped') return [popular()];
+    if (mode === 'new') {
+      const similar = railTitles(sources.similar, { owned: railOwned, fallbackType: seed?.media_type ?? 'tv' });
+      return similar.length && seed
+        ? [{ id: 'because-saved', title: H.becauseSaved.title(seed.title), sub: H.becauseSaved.sub, items: similar }]
+        : [popular()];
+    }
+    return recs.because
+      ? [{ id: 'because-loved', title: H.becauseLoved.title(recs.because.seed.title), sub: H.becauseLoved.sub, items: railTitles(recs.because.items, { owned: railOwned }), seeAll: H.becauseLoved.seeAll, onSeeAll: () => router.push('/(app)/for-you' as Href) }]
+      : [];
+  }, [railOwned, mode, sources.popular, sources.similar, seed, recs.because, router]);
+
+  const picks = useMemo(
+    () => (mode === 'returning' && railOwned ? homeForYouPicks({ forYou: recs.forYou, because: recs.because, popular: sources.popular, owned: railOwned }) : []),
+    [mode, railOwned, recs.forYou, recs.because, sources.popular],
+  );
+  const [pickIndex, setPickIndex] = useState(0);
+  const pick = picks.length ? picks[pickIndex % picks.length] : null;
+  const pickKey = pick ? recKey(pick.item.media_type, pick.item.id) : '';
+  const [pickDetails, setPickDetails] = useState<{ key: string; details: unknown }>({ key: '', details: null });
+  useEffect(() => {
+    if (!pick) return undefined;
+    let active = true;
+    (pick.item.media_type === 'tv' ? tmdb.getTVDetails(pick.item.id) : tmdb.getMovieDetails(pick.item.id))
+      .then((details: unknown) => { if (active) setPickDetails({ key: pickKey, details }); })
+      .catch(() => {});
+    return () => { active = false; };
+    // pick is captured through pickKey.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pickKey]);
+  const [wantBusy, setWantBusy] = useState(false);
+  const hasNext = picks.length > 1;
+
+  /* ── Greeting ── */
+  const head = useMemo(() => {
+    if (mode === 'skipped') return { eyebrow: H.welcomeEyebrow, title: H.welcomeTitle, sub: H.skippedLine };
+    if (mode === 'new') return { eyebrow: H.welcomeEyebrow, title: H.welcomeTitle, sub: H.addedLine(titlesCount) };
+    const now = new Date();
+    const tonight = episodesOutToday(events, todayStr);
+    return {
+      eyebrow: homeDateLine(now),
+      title: H.greeting[greetingPart(now)](profile?.first_name || ''),
+      sub: tonight > 0 ? H.episodesTonight(tonight) : H.nothingTonight,
+    };
+  }, [mode, titlesCount, events, todayStr, profile?.first_name]);
+
+  const releases = useMemo(() => {
+    if (mode !== 'returning') return null;
+    const names = serviceNames(services);
+    return {
+      cards: outThisWeek(events, todayStr).map(card => ({ ...card, meta: H.outThisWeek.meta(KINDS[card.kind], card.label, weekdayShort(card.date)) })),
+      sub: names.length ? H.outThisWeek.subServices(names) : H.outThisWeek.subPlain,
+    };
+  }, [mode, services, events, todayStr]);
+
+  const shelfBelow = rails.some(rail => rail.items.length > 0);
+  const HEADER_H = insets.top + SCREEN_HEADER_H;
+
+  const forYouCard = () => {
+    if (!pick) return null;
+    const item: Title = pick.item;
+    const details = pickDetails.key === pickKey ? pickDetails.details as { runtime?: number } | null : null;
+    const service = serviceForTitle(details, region, services);
+    const length = item.media_type === 'movie' ? runtimeLabel(details?.runtime) : '';
+    const detail = [length, service ? H.forYou.onService(service) : ''].filter(Boolean).join(' · ');
+    const reason = pick.because ? H.forYou.because(pick.because) : H.forYou.popular;
+    const saved: boolean = watchlist.isInList(item.id);
+    const backdrop = backdropUrl(item.backdrop_path, 'w780');
+    const off = saved || wantBusy;
+    return (
+      <View style={styles.forYou}>
+        {backdrop ? <Image source={{ uri: backdrop }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
+        {/* A scrim so the words stay readable over any artwork. */}
+        <View style={[StyleSheet.absoluteFill, styles.forYouScrim]} />
+        <View style={styles.forYouTop}>
+          <View style={styles.forYouStack} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            {hasNext ? <View style={[styles.forYouPeek, styles.forYouPeekFar]} /> : null}
+            {hasNext ? <View style={styles.forYouPeek} /> : null}
+            <Cover path={item.poster_path} title={item.title} kind={KINDS[pickKind(item)]} width={96} styles={styles} />
+          </View>
+          <View style={styles.forYouTitles}>
+            <Text style={styles.forYouEyebrow}>{H.forYou.eyebrow.toUpperCase()}</Text>
+            <Text
+              style={styles.forYouTitle}
+              numberOfLines={3}
+              onPress={() => openPanel(item.id, item.media_type)}
+              accessibilityRole="button"
+              accessibilityLabel={H.forYou.open(item.title)}
+            >
+              {item.title}
+            </Text>
+          </View>
+        </View>
+        <Text style={styles.forYouReason}>{[reason, detail].filter(Boolean).join(' ')}</Text>
+        <View style={styles.forYouActions}>
+          <TouchableOpacity
+            style={[styles.btn, styles.btnAccent, off && styles.btnOff]}
+            activeOpacity={0.75}
+            disabled={off}
+            onPress={async () => {
+              setWantBusy(true);
+              await watchlist.addToList(item, { source: 'home_for_you' });
+              setWantBusy(false);
+            }}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: off }}
+          >
+            <Icon name={saved ? 'check' : 'bookmark'} size={16} color={colors.onAccentFill} />
+            <Text style={styles.btnAccentText} numberOfLines={1}>{saved ? H.forYou.saved : H.forYou.want}</Text>
+          </TouchableOpacity>
+          {hasNext ? (
+            <TouchableOpacity style={[styles.btn, styles.btnGlass]} activeOpacity={0.75} onPress={() => setPickIndex(i => i + 1)} accessibilityRole="button">
+              <Text style={styles.btnGlassText} numberOfLines={1}>{H.forYou.nextMobile}</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      </View>
+    );
+  };
+
+  return (
+    <View style={styles.screen}>
+      <ScrollView
+        style={styles.screen}
+        contentContainerStyle={[styles.page, { paddingTop: HEADER_H + spacing.sm, paddingBottom: insets.bottom + TAB_BAR_CLEARANCE + spacing.xl }]}
+        showsVerticalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={glass.onScroll}
+      >
+        <View style={styles.greeting}>
+          <Text style={styles.eyebrow}>{head.eyebrow.toUpperCase()}</Text>
+          <Text style={styles.headline} accessibilityRole="header">{head.title}</Text>
+          <Text style={styles.lede}>{head.sub}</Text>
+        </View>
+
+        {isNew ? (
+          <View style={styles.setup}>
+            <View style={styles.setupHead}>
+              <Text style={styles.shelfTitle} accessibilityRole="header">{H.setup.title}</Text>
+              <Text style={styles.setupCount} accessibilityLabel={H.setup.progress(setup.doneCount, setup.total)}>
+                {H.setup.progressShort(setup.doneCount, setup.total)}
+              </Text>
+            </View>
+            <View style={styles.steps}>
+              {setup.steps.map(step => (
+                <SetupStep
+                  key={step.id}
+                  step={step}
+                  titlesCount={setup.titlesCount}
+                  servicesCount={services.length}
+                  shelfBelow={shelfBelow}
+                  alertsBusy={alertsBusy || alerts.busy}
+                  alertsFailed={alerts.failed}
+                  onStep={onStep}
+                  styles={styles}
+                  colors={colors}
+                />
+              ))}
+            </View>
+          </View>
+        ) : null}
+
+        {upNextRows.length > 0 ? (
+          <View style={styles.shelf}>
+            <ShelfHeader
+              title={H.upNext.title}
+              sub={isNew ? H.upNext.subNew(titlesCount) : H.upNext.subReturning}
+              seeAll={isNew ? undefined : titleForView('my-lists')}
+              onSeeAll={() => router.push('/(app)/my-lists' as Href)}
+              styles={styles}
+              colors={colors}
+            />
+            <View style={styles.nextList}>
+              {upNextRows.map(row => {
+                const busy = markBusy === row.key;
+                return (
+                  <View key={row.key} style={styles.next}>
+                    <TouchableOpacity style={styles.nextOpen} activeOpacity={0.75} onPress={() => openPanel(row.tmdbId, row.mediaType)} accessibilityRole="button">
+                      <Cover path={row.posterPath} title="" width={51} radius={10} size="w154" styles={styles} />
+                      <View style={styles.nextBody}>
+                        <Text style={[styles.eyebrow, styles.eyebrowAccent]} numberOfLines={1}>{row.eyebrow.toUpperCase()}</Text>
+                        <Text style={styles.nextTitle} numberOfLines={1}>{row.title}</Text>
+                        <Text style={styles.nextMeta} numberOfLines={1}>{row.meta}</Text>
+                        <View style={styles.bar}>
+                          <View style={[styles.barFill, { width: `${Math.round(Math.max(0, Math.min(1, row.progress)) * 100)}%` }]} />
+                        </View>
+                      </View>
+                    </TouchableOpacity>
+                    {/* The 44pt button is the tap target; the ring drawn inside it is 28pt. */}
+                    <TouchableOpacity
+                      style={styles.check}
+                      onPress={() => { void markRow(row); }}
+                      disabled={busy}
+                      accessibilityRole="button"
+                      accessibilityState={{ disabled: busy }}
+                      accessibilityLabel={row.mediaType === 'tv' && row.season && row.episode
+                        ? H.upNext.markEpisode(row.title, row.season, row.episode)
+                        : H.upNext.markWatched(row.title)}
+                    >
+                      <View style={[styles.checkRing, busy && styles.checkRingBusy]}>
+                        {busy ? <Icon name="check" size={16} color={colors.onAccentFill} strokeWidth={2.25} /> : null}
+                      </View>
+                    </TouchableOpacity>
+                  </View>
+                );
+              })}
+            </View>
+            {markFailed ? <Text style={styles.error} accessibilityLiveRegion="polite">{H.upNext.markError}</Text> : null}
+          </View>
+        ) : null}
+
+        {forYouCard()}
+
+        {releases && releases.cards.length > 0 ? (
+          <View style={styles.shelf}>
+            <ShelfHeader title={H.outThisWeek.title} sub={releases.sub} seeAll={titleForView('calendar')} onSeeAll={() => router.push('/(app)/calendar' as Href)} styles={styles} colors={colors} />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.railBleed} contentContainerStyle={styles.rail}>
+              {releases.cards.map(card => (
+                <PosterCard
+                  key={card.key}
+                  title={card.title}
+                  path={card.posterPath}
+                  kind={KINDS[card.kind]}
+                  meta={card.meta}
+                  onOpen={() => openPanel(card.tmdbId, card.mediaType)}
+                  styles={styles}
+                  colors={colors}
+                />
+              ))}
+            </ScrollView>
+          </View>
+        ) : null}
+
+        {rails.filter(rail => rail.items.length > 0).map(rail => (
+          <View key={rail.id} style={styles.shelf}>
+            <ShelfHeader title={rail.title} sub={rail.sub} seeAll={rail.seeAll} onSeeAll={rail.onSeeAll} styles={styles} colors={colors} />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.railBleed} contentContainerStyle={styles.rail}>
+              {rail.items.map(item => {
+                const kind = KINDS[pickKind(item)];
+                return (
+                  <PosterCard
+                    key={`${item.media_type}-${item.id}`}
+                    title={item.title}
+                    path={item.poster_path}
+                    kind={kind}
+                    meta={kind}
+                    saved={watchlist.isInList(item.id)}
+                    onOpen={() => openPanel(item.id, item.media_type)}
+                    onToggleSave={() => watchlist.toggle(item, { source: 'home_rail', undo: true })}
+                    styles={styles}
+                    colors={colors}
+                  />
+                );
+              })}
+            </ScrollView>
+          </View>
+        ))}
+      </ScrollView>
+
+      <GlassHeader scrollY={glass.scrollY} height={HEADER_H}>
+        <ScreenHeaderBar title={titleForView('home')} logo />
+      </GlassHeader>
+
+      {userId ? (
+        <ServicesSheet
+          visible={servicesOpen}
+          userId={userId}
+          region={region}
+          selected={services}
+          onClose={() => setServicesOpen(false)}
+          onSaved={(count) => {
+            setServicesOpen(false);
+            track(EVENTS.HOME_SETUP_STEP_COMPLETED, { step: 'services', services_added: count });
+            refreshProfile();
+          }}
+        />
+      ) : null}
+      {dialog}
+    </View>
+  );
+}
+
+type Styles = ReturnType<typeof makeStyles>;
+
+function Cover({ path, title, kind, width, radius = radii.md, size = 'w342', styles }: {
+  path: string | null | undefined; title: string; kind?: string; width: number; radius?: number; size?: string; styles: Styles;
+}) {
+  const img = posterUrl(path, size);
+  return (
+    <View style={[styles.cover, { width, borderRadius: radius }]}>
+      {img
+        ? <Image source={{ uri: img }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+        : title ? <Text style={styles.coverTitle} numberOfLines={3}>{title}</Text> : null}
+      {kind ? (
+        // A scrim behind the kind label only, so it reads on any poster.
+        <View style={[styles.kindWrap, !!img && styles.kindScrim]}>
+          <Text style={[styles.kind, !img && styles.kindBare]} numberOfLines={1}>{kind.toUpperCase()}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function ShelfHeader({ title, sub, seeAll, onSeeAll, styles, colors }: {
+  title: string; sub?: string; seeAll?: string; onSeeAll?: () => void; styles: Styles; colors: Palette;
+}) {
+  return (
+    <View style={styles.shelfHead}>
+      <View style={styles.shelfTitles}>
+        <Text style={styles.shelfTitle} accessibilityRole="header" numberOfLines={2}>{title}</Text>
+        {sub ? <Text style={styles.shelfSub}>{sub}</Text> : null}
+      </View>
+      {/* Phones show the chevron alone, as in the mockup; its name is spoken. */}
+      {seeAll && onSeeAll ? (
+        <TouchableOpacity style={styles.seeAll} onPress={onSeeAll} hitSlop={{ top: 8, bottom: 8, left: 12, right: 8 }} accessibilityRole="button" accessibilityLabel={seeAll}>
+          <Icon name="chevronRight" size={20} color={colors.textPrimary} />
+        </TouchableOpacity>
+      ) : null}
+    </View>
+  );
+}
+
+function SetupStep({ step, titlesCount, servicesCount, shelfBelow, alertsBusy, alertsFailed, onStep, styles, colors }: {
+  step: HomeSetupStep;
+  titlesCount: number;
+  servicesCount: number;
+  shelfBelow: boolean;
+  alertsBusy: boolean;
+  alertsFailed: boolean;
+  onStep: (id: HomeSetupStep['id']) => void;
+  styles: Styles;
+  colors: Palette;
+}) {
+  const S = H.setup.steps;
+  let title: string;
+  let sub: string;
+  if (step.id === 'titles') {
+    title = S.titles.title(HOME_SETUP_TITLE_TARGET);
+    // With no shelf under the card the phone's way in is Search, not a field on the card.
+    sub = (step.done ? S.titles.subDone : shelfBelow ? S.titles.subOpen : S.titles.subOpenSearch)(titlesCount, HOME_SETUP_TITLE_TARGET);
+  } else if (step.id === 'services') {
+    title = S.services.title;
+    sub = step.done ? S.services.subDone(servicesCount) : S.services.sub;
+  } else {
+    title = S.alerts.title;
+    sub = alertsFailed ? S.alerts.error : step.done ? S.alerts.subDone : S.alerts.sub;
+  }
+  const body = (
+    <>
+      <View style={[styles.stepDot, step.current && styles.stepDotCurrent, step.done && styles.stepDotDone]}>
+        {step.done
+          ? <Icon name="check" size={16} color={colors.surface} strokeWidth={2.25} />
+          : <Text style={[styles.stepNumber, step.current && styles.stepNumberCurrent]}>{step.number}</Text>}
+      </View>
+      <View style={styles.stepText}>
+        <Text style={[styles.stepTitle, step.done && styles.stepTitleDone]} numberOfLines={1}>{title}</Text>
+        <Text style={styles.stepSub} numberOfLines={2}>{sub}</Text>
+      </View>
+      {step.current ? <Icon name="arrowRight" size={20} color={colors.textPrimary} /> : null}
+    </>
+  );
+  // A finished step has nothing to open.
+  if (step.done) {
+    return (
+      <View style={styles.step} accessible accessibilityLabel={`${H.setup.stepNumber(step.number)}, ${title}, ${H.setup.done}`}>
+        {body}
+      </View>
+    );
+  }
+  const off = step.id === 'alerts' && alertsBusy;
+  return (
+    <TouchableOpacity
+      style={[styles.step, step.current && styles.stepCurrent]}
+      activeOpacity={0.75}
+      onPress={() => onStep(step.id)}
+      disabled={off}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: off }}
+    >
+      {body}
+    </TouchableOpacity>
+  );
+}
+
+function PosterCard({ title, path, kind, meta, saved = false, onOpen, onToggleSave, styles, colors }: {
+  title: string; path: string | null | undefined; kind: string; meta: string; saved?: boolean;
+  onOpen: () => void; onToggleSave?: () => void; styles: Styles; colors: Palette;
+}) {
+  return (
+    <View style={styles.card}>
+      <View>
+        <TouchableOpacity activeOpacity={0.85} onPress={onOpen} accessibilityRole="button" accessibilityLabel={H.forYou.open(title)}>
+          <Cover path={path} title={title} kind={kind} width={CARD_W} styles={styles} />
+        </TouchableOpacity>
+        {onToggleSave ? (
+          <TouchableOpacity
+            style={styles.badge}
+            onPress={onToggleSave}
+            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+            accessibilityRole="button"
+            accessibilityState={{ selected: saved }}
+            accessibilityLabel={saved ? H.unsave(title) : H.save(title)}
+          >
+            <Icon name={saved ? 'check' : 'plus'} size={18} color={colors.onAccentFill} strokeWidth={2.25} />
+          </TouchableOpacity>
+        ) : null}
+      </View>
+      <Text style={styles.cardTitle} numberOfLines={1}>{title}</Text>
+      <Text style={styles.cardMeta} numberOfLines={1}>{meta}</Text>
+    </View>
+  );
+}
+
+const makeStyles = (colors: Palette) => StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.bg },
+  page: { paddingHorizontal: spacing.lg, gap: 32 },
+
+  greeting: { gap: spacing.sm },
+  eyebrow: { fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, lineHeight: 14, letterSpacing: 0.88, color: colors.textMuted },
+  eyebrowAccent: { color: colors.accentText },
+  headline: { fontFamily: fontFamily.display, fontSize: 30, lineHeight: 34, letterSpacing: -0.75, color: colors.textPrimary },
+  lede: { fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: colors.textSecondary },
+
+  setup: { gap: spacing.lg, paddingVertical: 20, paddingHorizontal: spacing.lg, borderWidth: 1, borderColor: colors.border, borderRadius: 24, backgroundColor: colors.surface },
+  setupHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+  setupCount: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
+  steps: { gap: 4 },
+  step: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14, paddingHorizontal: spacing.lg, borderWidth: 1, borderColor: 'transparent', borderRadius: 16 },
+  stepCurrent: { backgroundColor: colors.surfaceRaised, borderColor: colors.borderStrong },
+  stepDot: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' },
+  stepDotCurrent: { borderColor: 'transparent', backgroundColor: colors.accentFill },
+  // Done is the sage green, the quieter second voice.
+  stepDotDone: { borderColor: 'transparent', backgroundColor: colors.accentSecondary },
+  stepNumber: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
+  stepNumberCurrent: { color: colors.onAccentFill },
+  stepText: { flex: 1, minWidth: 0, gap: 2 },
+  stepTitle: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },
+  stepTitleDone: { color: colors.textSecondary },
+  stepSub: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
+
+  shelf: { gap: spacing.lg },
+  shelfHead: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.lg },
+  shelfTitles: { flex: 1, minWidth: 0, gap: 4 },
+  shelfTitle: { fontFamily: fontFamily.displaySemi, fontSize: 22, lineHeight: 26, letterSpacing: -0.33, color: colors.textPrimary },
+  shelfSub: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
+  seeAll: { minHeight: 32, justifyContent: 'center' },
+  error: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, lineHeight: 18, color: colors.danger },
+
+  cover: { aspectRatio: 2 / 3, overflow: 'hidden', backgroundColor: colors.surfaceSunken },
+  coverTitle: { position: 'absolute', left: spacing.md, right: spacing.md, bottom: spacing.md, fontFamily: fontFamily.displaySemi, fontSize: 18, lineHeight: 24, color: colors.textPrimary },
+  kindWrap: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: spacing.md, paddingTop: spacing.md, paddingBottom: spacing.lg },
+  // The legibility case over artwork (the design rules allow a scrim there).
+  kindScrim: { backgroundColor: 'rgba(41,41,36,0.35)' },
+  kind: { fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, lineHeight: 14, letterSpacing: 0.88, color: colors.imageTextSecondary },
+  kindBare: { color: colors.textSecondary },
+
+  nextList: { gap: spacing.md },
+  next: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 100, paddingVertical: spacing.md, paddingLeft: spacing.md, paddingRight: spacing.sm, borderWidth: 1, borderColor: colors.border, borderRadius: 20, backgroundColor: colors.surface },
+  nextOpen: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
+  nextBody: { flex: 1, minWidth: 0, gap: 6 },
+  nextTitle: { fontFamily: fontFamily.displaySemi, fontSize: 18, lineHeight: 24, letterSpacing: -0.18, color: colors.textPrimary },
+  nextMeta: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
+  bar: { height: 4, borderRadius: radii.pill, backgroundColor: colors.borderStrong, overflow: 'hidden' },
+  barFill: { height: 4, borderRadius: radii.pill, backgroundColor: colors.accentFill },
+  check: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  checkRing: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' },
+  checkRingBusy: { borderColor: 'transparent', backgroundColor: colors.accentFill },
+
+  // The rail runs to the screen's edges; its first card lines up with the page.
+  railBleed: { marginHorizontal: -spacing.lg },
+  rail: { paddingHorizontal: spacing.lg, gap: spacing.md },
+  card: { width: CARD_W },
+  badge: { position: 'absolute', top: 10, right: 10, width: 34, height: 34, borderRadius: 17, backgroundColor: colors.accentFill, alignItems: 'center', justifyContent: 'center' },
+  cardTitle: { marginTop: spacing.sm, fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },
+  cardMeta: { marginTop: 2, fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
+
+  // The card sits on artwork in both themes, so its ground is the ink
+  // colour and its words use the image text tokens.
+  forYou: { gap: spacing.md, paddingVertical: 20, paddingHorizontal: spacing.lg, borderRadius: 24, overflow: 'hidden', backgroundColor: '#292924' },
+  forYouScrim: { backgroundColor: 'rgba(41,41,36,0.72)' },
+  forYouTop: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.lg, paddingTop: spacing.sm },
+  forYouStack: { width: 104 },
+  forYouPeek: { position: 'absolute', top: 0, left: 0, width: 96, aspectRatio: 2 / 3, borderRadius: radii.md, backgroundColor: 'rgba(255,255,255,0.28)', transform: [{ translateX: 8 }, { translateY: -4 }] },
+  forYouPeekFar: { backgroundColor: 'rgba(255,255,255,0.14)', transform: [{ translateX: 16 }, { translateY: -8 }] },
+  forYouTitles: { flex: 1, minWidth: 0, gap: 10, paddingTop: spacing.md },
+  forYouEyebrow: { fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, lineHeight: 14, letterSpacing: 0.88, color: 'rgba(255,255,255,0.8)' },
+  forYouTitle: { fontFamily: fontFamily.display, fontSize: 28, lineHeight: 32, letterSpacing: -0.84, color: colors.imageTextPrimary },
+  forYouReason: { fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: 'rgba(255,255,255,0.82)' },
+  forYouActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.md, paddingTop: spacing.sm },
+
+  btn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, minHeight: 44, paddingHorizontal: 20, borderRadius: radii.pill, borderWidth: 1, borderColor: 'transparent' },
+  btnAccent: { backgroundColor: colors.accentFill },
+  btnOff: { opacity: 0.6 },
+  btnAccentText: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.onAccentFill },
+  btnGlass: { backgroundColor: 'rgba(255,255,255,0.16)', borderColor: 'rgba(255,255,255,0.32)' },
+  btnGlassText: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.imageTextPrimary },
+});
