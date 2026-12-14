@@ -2,6 +2,7 @@
 // ones the live Calendar builds (useCalendar); the rules for what each scope
 // lists are shared with the iPhone app through @plot/core/calendarStageB.js.
 import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { calendarDays, shiftMonth } from '@plot/core/calendarStageB.js';
 import { msUntilNextLocalMidnight } from '@plot/core/calendar.js';
 import { useApp } from '../../hooks/useApp.js';
@@ -13,6 +14,7 @@ const monthOf = (dateStr) => ({ year: Number(dateStr.slice(0, 4)), month: Number
 
 export default function CalendarStageB() {
   const { openPanel, watchlist, watching, reminders } = useApp();
+  const navigate = useNavigate();
   const [todayStr, setTodayStr] = useState(() => localDateStr());
   const [scope, setScope] = useState(/** @type {import('@plot/core/calendarStageB.js').CalendarScope} */ ('upcoming'));
   const [month, setMonth] = useState(() => monthOf(todayStr));
@@ -35,6 +37,7 @@ export default function CalendarStageB() {
   return (
     <CalendarStageBView
       scope={scope}
+      onEmptyAction={() => navigate('/search')}
       onScope={setScope}
       days={days}
       // Released reads the watchlist alone, so it does not wait for episode dates.

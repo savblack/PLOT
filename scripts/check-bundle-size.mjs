@@ -23,7 +23,10 @@ const DIST = join(import.meta.dirname, '..', 'apps', 'web', 'dist');
 const KB = 1024;
 export const BUDGET = {
   initial: 82 * KB,
-  total: 860 * KB,
+  // Raised from 860 on 2026-12-15: the Stage B redesign ships as on-demand files beside the
+  // screens it will replace (888.5 KB measured). First load is unchanged (initial stays 82).
+  // Bring this back down when the old screens are deleted after Stage B is switched on.
+  total: 920 * KB,
   largest: 125 * KB,
 };
 

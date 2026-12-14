@@ -37,6 +37,8 @@ export const CALENDAR_STAGE_B = {
 
   loading: 'Loading your calendar',
   empty: CALENDAR_VIEW.empty,
+  // The button under it (Figma "States / Calendar / Empty").
+  emptyAction: 'See what’s coming',
   releasedEmpty: {
     title: 'Nothing released lately.',
     body: 'Saved movies that came out in the last two months are listed here.',

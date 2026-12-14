@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import CalendarStageBView from '../components/stageB/CalendarStageBView.jsx';
 import { CALENDAR_STAGE_B } from '@plot/core/copy/calendarStageB.js';
+import { STATE_STAGE_B } from '@plot/core/copy/stateStageB.js';
 import { calendarDayLabel, calendarDays, monthTitle, shiftMonth } from '@plot/core/calendarStageB.js';
 import { figma } from './figma.js';
 
@@ -22,7 +23,7 @@ const DATES = [
 ];
 const WATCHLIST = [{ tmdb_id: -5, media_type: 'movie', title: 'Past Summers', poster_path: null, release_date: '2026-11-20' }];
 
-function Preview({ events = DATES, watchlist = WATCHLIST, loading = false }) {
+function Preview({ events = DATES, watchlist = WATCHLIST, loading = false, failed = false }) {
   const [scope, setScope] = useState('upcoming');
   const [month, setMonth] = useState({ year: 2026, month: 11 });
   const [opened, setOpened] = useState('');
@@ -37,6 +38,9 @@ function Preview({ events = DATES, watchlist = WATCHLIST, loading = false }) {
         month={month}
         onShiftMonth={(step) => setMonth(at => shiftMonth(at, step))}
         onOpen={(row) => setOpened(row.title)}
+        onEmptyAction={() => setOpened('what is coming')}
+        failed={failed}
+        onRetry={() => setOpened('again')}
         art={noArt}
       />
       <p role="status" style={{ position: 'absolute', left: -9999 }}>{opened && `opened ${opened}`}</p>
@@ -53,6 +57,7 @@ export default {
 export const Upcoming = { render: () => <Preview /> };
 export const Loading = { render: () => <Preview loading /> };
 export const Empty = { render: () => <Preview events={[]} watchlist={[]} /> };
+export const LoadError = { render: () => <Preview failed /> };
 
 /* ── Interaction tests ── */
 export const ScopesAndRows = {
@@ -97,7 +102,24 @@ export const NothingComingUp = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText(C.empty.title)).toBeInTheDocument();
+    // Upcoming offers a way on; Released has nowhere to send them.
+    await userEvent.click(canvas.getByRole('button', { name: C.emptyAction }));
+    await expect(canvas.getByText('opened what is coming')).toBeInTheDocument();
     await userEvent.click(canvas.getByRole('tab', { name: C.scopes.released }));
     await expect(canvas.getByText(C.releasedEmpty.title)).toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: C.emptyAction })).toBeNull();
+  },
+};
+
+// A load that failed is the shared error state, and Try again asks again.
+export const LoadErrorRetries = {
+  tags: ['interaction-test'],
+  render: () => <Preview failed />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const state = within(canvas.getByRole('alert'));
+    await expect(state.getByRole('heading', { name: STATE_STAGE_B.error.title })).toBeInTheDocument();
+    await userEvent.click(state.getByRole('button', { name: STATE_STAGE_B.error.retry }));
+    await expect(canvas.getByText('opened again')).toBeInTheDocument();
   },
 };

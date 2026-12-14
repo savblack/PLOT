@@ -13,6 +13,7 @@ import { titleForView } from '@plot/core/navigation.js';
 import { posterUrl } from '../../utils/images.js';
 import Icon from '../Icon.jsx';
 import Segmented from '../Segmented.jsx';
+import StateStageB, { StateStageBSkeleton } from './StateStageB.jsx';
 import './CalendarStageB.css';
 
 const C = CALENDAR_STAGE_B;
@@ -96,10 +97,13 @@ function Month({ month, todayStr, eventDates, onShift, onPick }) {
  *   month: { year: number, month: number },
  *   onShiftMonth: (step: number) => void,
  *   onOpen: (row: import('@plot/core/calendarStageB.js').CalendarRow) => void,
+ *   onEmptyAction?: (() => void) | null,
+ *   failed?: boolean,
+ *   onRetry?: (() => void) | null,
  *   art?: (path: string | null | undefined, size: string) => string | null,
  * }} props
  */
-export default function CalendarStageBView({ scope, onScope, days, loading, todayStr, month, onShiftMonth, onOpen, art = (path, size) => (path ? posterUrl(path, size) : null) }) {
+export default function CalendarStageBView({ scope, onScope, days, loading, todayStr, month, onShiftMonth, onOpen, onEmptyAction = null, failed = false, onRetry = null, art = (path, size) => (path ? posterUrl(path, size) : null) }) {
   const listRef = useRef(null);
   const eventDates = new Set(days.map(day => day.ds));
   // An empty day lands on the next day that has something.
@@ -120,14 +124,12 @@ export default function CalendarStageBView({ scope, onScope, days, loading, toda
       <div className="cb-body">
         <div className="cb-list" ref={listRef} aria-busy={loading}>
           {loading ? (
-            <ul className="cb-rows" role="status" aria-label={C.loading}>
-              {Array.from({ length: 5 }, (_, i) => <li key={i}><div className="cb-row cb-row--skeleton"><span className="cb-thumb" /><span className="cb-row-text"><span /><span /></span></div></li>)}
-            </ul>
+            <StateStageBSkeleton kind="rows" label={C.loading} />
+          ) : failed ? (
+            <StateStageB kind="error" fill onAction={onRetry} />
           ) : days.length === 0 ? (
-            <div className="cb-empty" role="status">
-              <p className="cb-empty-title">{empty.title}</p>
-              <p className="cb-empty-body">{empty.body}</p>
-            </div>
+            // "See what's coming" leads away from an empty Upcoming; Released has nowhere to send them.
+            <StateStageB fill title={empty.title} body={empty.body} action={scope === 'released' ? null : C.emptyAction} onAction={onEmptyAction} />
           ) : days.map(day => (
             <section key={day.ds} className="cb-daygroup" data-day={day.ds} tabIndex={-1} aria-labelledby={`cb-day-${day.ds}`}>
               <h2 id={`cb-day-${day.ds}`} className={`cb-daylabel${day.ds === todayStr ? ' is-today' : ''}`}>

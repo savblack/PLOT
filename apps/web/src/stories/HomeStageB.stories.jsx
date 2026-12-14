@@ -3,6 +3,7 @@ import { expect, userEvent, within } from 'storybook/test';
 import HomeStageBView from '../components/stageB/HomeStageBView.jsx';
 import { ONBOARDING_FLOW } from '../copy/onboardingFlow.js';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
+import { STATE_STAGE_B } from '@plot/core/copy/stateStageB.js';
 import { deriveHomeSetup, HOME_SETUP_TITLE_TARGET } from '@plot/core/homeStageB.js';
 import { pickKind } from '@plot/core/onboardingPick5.js';
 import { figma } from './figma.js';
@@ -121,6 +122,34 @@ export const NewUserFiveSaved = { render: () => <Preview mode="new" titlesCount=
 export const NewUserSkipped = { render: () => <Preview mode="skipped" /> };
 export const Returning = { render: () => <Preview mode="returning" titlesCount={12} servicesCount={3} alertsOn /> };
 
+// Before Home has loaded, with nothing to show, and after a load failed
+// (Figma "States / Home"). Only the greeting is drawn above the state.
+function StatePreview({ kind }) {
+  const [pressed, setPressed] = useState(0);
+  const press = () => setPressed(n => n + 1);
+  const state = kind === 'loading' ? { kind } : kind === 'error' ? { kind, onRetry: press } : { kind, onAction: press };
+  return (
+    <div style={{ padding: '0 16px', background: 'var(--bg)', minHeight: '100vh' }}>
+      <HomeStageBView
+        mode="returning"
+        head={{ eyebrow: '', title: H.greeting.evening('Sam'), sub: '' }}
+        kinds={KINDS}
+        setup={null}
+        upNext={{ rows: [], sub: '', onOpen: noop, onMark: noop, busyKey: null, failed: false }}
+        forYou={null}
+        releases={null}
+        rails={[]}
+        cards={{ kindOf: pickKind, isSaved: () => false, onOpen: noop, onToggleSave: noop }}
+        state={state}
+      />
+      <p data-testid="pressed" style={{ position: 'absolute', left: -9999 }}>{`pressed ${pressed}`}</p>
+    </div>
+  );
+}
+export const Loading = { render: () => <StatePreview kind="loading" /> };
+export const Empty = { render: () => <StatePreview kind="empty" /> };
+export const LoadError = { render: () => <StatePreview kind="error" /> };
+
 // Saving from the shelf counts toward "Add 5 titles", and the step ticks at five.
 export const SkippedSavesFive = {
   tags: ['interaction-test'],
@@ -174,5 +203,30 @@ export const ReturningActions = {
     await expect(canvas.getByRole('heading', { name: 'Past Summers' })).toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: new RegExp(`${H.forYou.next}|${H.forYou.nextMobile}`) }));
     await expect(canvas.getByRole('heading', { name: 'Open Water' })).toBeInTheDocument();
+  },
+};
+
+// The empty and error states each have one button, and it does the one thing.
+export const EmptyThenError = {
+  tags: ['interaction-test'],
+  render: () => <StatePreview kind="empty" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { level: 1, name: H.greeting.evening('Sam') })).toBeInTheDocument();
+    await expect(canvas.getByRole('heading', { name: H.states.empty.title })).toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: H.states.empty.action }));
+    await expect(canvas.getByTestId('pressed')).toHaveTextContent('pressed 1');
+  },
+};
+
+export const LoadErrorRetries = {
+  tags: ['interaction-test'],
+  render: () => <StatePreview kind="error" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const state = within(canvas.getByRole('alert'));
+    await expect(state.getByRole('heading', { name: STATE_STAGE_B.error.title })).toBeInTheDocument();
+    await userEvent.click(state.getByRole('button', { name: STATE_STAGE_B.error.retry }));
+    await expect(canvas.getByTestId('pressed')).toHaveTextContent('pressed 1');
   },
 };

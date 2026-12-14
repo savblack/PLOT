@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import LibraryStageBView from '../components/stageB/LibraryStageBView.jsx';
 import { LIBRARY_STAGE_B } from '@plot/core/copy/libraryStageB.js';
+import { STATE_STAGE_B } from '@plot/core/copy/stateStageB.js';
 import { filterLibrary, libraryCounts, libraryListCard, libraryShelves, sortLibrary } from '@plot/core/libraryStageB.js';
 import { figma } from './figma.js';
 
@@ -22,7 +23,7 @@ const WATCHING = [{ tmdb_id: -5, title: 'The Long Winter', poster_path: null }, 
 const HISTORY = [saved(7, 'Night Shift', 2018, '2026-08-01', { watched_at: '2026-08-02' }), saved(8, 'Slow Trains', 2022, '2026-07-01', { watched_at: '2026-07-02' })];
 const CUSTOM = [{ id: 'a', name: 'Cozy rewatches', items: [{}, {}, {}] }, { id: 'b', name: 'For the long weekend', items: [{}] }];
 
-function Preview({ empty = false, loading = false, readOnly = false }) {
+function Preview({ empty = false, loading = false, readOnly = false, failed = false }) {
   const [watchlist, setWatchlist] = useState(empty ? [] : WATCHLIST);
   const [kind, setKind] = useState('all');
   const [tab, setTab] = useState('want');
@@ -47,6 +48,8 @@ function Preview({ empty = false, loading = false, readOnly = false }) {
         onUnsave={readOnly ? null : (item) => setWatchlist(rows => rows.filter(row => row.tmdb_id !== item.tmdbId))}
         onOpenList={(card) => setNote(`opened list ${card.name}`)}
         onEmptyAction={() => setNote('empty action')}
+        failed={failed}
+        onRetry={() => setNote('tried again')}
         art={noArt}
       />
       <p role="status" style={{ position: 'absolute', left: -9999 }}>{note}</p>
@@ -63,6 +66,7 @@ export default {
 export const WantToWatch = { render: () => <Preview /> };
 export const Loading = { render: () => <Preview loading /> };
 export const Empty = { render: () => <Preview empty /> };
+export const LoadError = { render: () => <Preview failed /> };
 
 const titles = (canvasElement) => [...canvasElement.querySelectorAll('.lb-card-title, .lb-row-title')].map(el => el.textContent);
 
@@ -115,5 +119,20 @@ export const NothingSaved = {
     await expect(canvas.getByText(L.empty.want.title)).toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: L.empty.want.action }));
     await expect(canvas.getByText('empty action')).toBeInTheDocument();
+  },
+};
+
+// Loading is rows of placeholders under the shelves; a load that failed is the
+// shared error state, and Try again asks again.
+export const LoadingThenError = {
+  tags: ['interaction-test'],
+  render: () => <Preview failed />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const state = within(canvas.getByRole('alert'));
+    await expect(state.getByRole('heading', { name: STATE_STAGE_B.error.title })).toBeInTheDocument();
+    await expect(state.getByText(STATE_STAGE_B.error.body)).toBeInTheDocument();
+    await userEvent.click(state.getByRole('button', { name: STATE_STAGE_B.error.retry }));
+    await expect(canvas.getByText('tried again')).toBeInTheDocument();
   },
 };

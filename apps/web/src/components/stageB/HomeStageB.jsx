@@ -24,6 +24,7 @@ import { useCalendar } from '../../hooks/useCalendar.js';
 import { localDateStr } from '../../utils/date.js';
 import { readStorage, writeStorage } from '../../utils/storage.js';
 import { track, EVENTS } from '../../lib/analytics.js';
+import TrialStageBNotice from './TrialStageBNotice.jsx';
 import HomeStageBView from './HomeStageBView.jsx';
 import ServicesDialog from './ServicesDialog.jsx';
 
@@ -256,6 +257,8 @@ export default function HomeStageB() {
     <>
       <HomeStageBView
         mode={mode}
+        state={settled ? null : { kind: 'loading' }}
+        notice={<TrialStageBNotice />}
         head={head}
         kinds={KINDS}
         setup={isNew ? {

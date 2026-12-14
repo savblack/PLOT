@@ -33,6 +33,9 @@ export const SEARCH_STAGE_B = {
   noResults: SEARCH_PALETTE.noResults,
   noResultsBody: SEARCH_PALETTE.noResultsBody,
   noneOfKind: 'Nothing of this kind matches.',
+  // Nothing at all matched (Figma "States / Search / Empty"). The button is `clear`.
+  noMatches: (query) => `No matches for “${query}”`,
+  noMatchesBody: 'Check the spelling, or try a different filter.',
   rowKind: SEARCH_PALETTE.kind,
 
   want: ONBOARDING_FLOW.pick5.want,

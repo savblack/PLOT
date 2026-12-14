@@ -13,6 +13,13 @@ import { safeImageSrc } from '../../utils/safeImageSrc.js';
  * the shelves, and what a tap on a cover does.
  * @param {{ profile: any, data: any, locked?: boolean }} input  `data` is what usePublicProfile returned
  */
+// One line per sub-page, spelled out, so each is a route router.jsx declares.
+const SEE_ALL_PATHS = {
+  history: (username) => `/u/${username}/history`,
+  favourites: (username) => `/u/${username}/favourites`,
+  lists: (username) => `/u/${username}/lists`,
+};
+
 export function useProfilePage({ profile, data, locked = false }) {
   const { user: viewer, openPanel, watchlist, profile: viewerProfile, screenReadOnly } = useApp();
   const navigate = useNavigate();
@@ -44,6 +51,6 @@ export function useProfilePage({ profile, data, locked = false }) {
       ? (card) => watchlist.toggle({ id: card.tmdbId, media_type: card.mediaType, title: card.title, poster_path: card.posterPath })
       : null,
     // The three pages behind "See all" are the live ones (/u/:username/history, /favourites, /lists).
-    onSeeAll: (section) => navigate(`/u/${username}/${section}`),
+    onSeeAll: (section) => navigate(SEE_ALL_PATHS[section](username)),
   };
 }

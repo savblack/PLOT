@@ -135,4 +135,15 @@ export const HOME_STAGE_B = {
 
   save: (title) => `Save ${title}`,
   unsave: (title) => `Remove ${title} from your watchlist`,
+
+  // Home before it has loaded, and with nothing to show (Figma "States / Home").
+  // The words for a load that failed are shared: STATE_STAGE_B.error.
+  states: {
+    loading: 'Loading Home',
+    empty: {
+      title: 'Nothing here yet',
+      body: 'Save something you want to watch and Home fills in.',
+      action: 'Find something',
+    },
+  },
 };

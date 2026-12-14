@@ -16,6 +16,7 @@ import { CreateListModal } from '../ListSections.jsx';
 import UpgradeSheet from '../UpgradeSheet.jsx';
 import LibraryStageBView from './LibraryStageBView.jsx';
 
+import { TrialStageBReadOnly } from './TrialStageBNotice.jsx';
 import { HISTORY_STAGE_B } from '@plot/core/copy/historyStageB.js';
 import { SMART_LIST_STAGE_B } from '@plot/core/copy/smartListStageB.js';
 
@@ -61,6 +62,7 @@ export default function LibraryStageB() {
   const loading = watchlist.loading || watching.loading || history.loading || customLists.loading;
   return (
     <>
+      <TrialStageBReadOnly />
       <LibraryStageBView
         kind={kind}
         onKind={setKind}

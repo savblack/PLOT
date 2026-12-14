@@ -10,6 +10,7 @@
 import { useState } from 'react';
 import { SEARCH_STAGE_B } from '@plot/core/copy/searchStageB.js';
 import { SEARCH_KINDS } from '@plot/core/searchStageB.js';
+import StateStageB from './StateStageB.jsx';
 import { titleForView } from '@plot/core/navigation.js';
 import Icon from '../Icon.jsx';
 import KebabMenu from '../KebabMenu.jsx';
@@ -55,6 +56,8 @@ function TrendingCard({ item, kind, saved, onOpen, onToggleSave, art }) {
 function Browse({ trending, kind, onKind, cards }) {
   const [all, setAll] = useState(false);
   const shown = all ? trending.items : trending.items.slice(0, RAIL_COUNT);
+  // Nothing to browse without it: the one shared message and Try again.
+  if (trending.failed) return <StateStageB kind="error" fill onAction={trending.retry} />;
   return (
     <>
       <section className="sb-section" aria-labelledby="sb-trending">
@@ -71,11 +74,6 @@ function Browse({ trending, kind, onKind, cards }) {
           <ul className="sb-rail" role="status" aria-label={S.loading}>
             {Array.from({ length: RAIL_COUNT }, (_, i) => <li key={i} className="sb-card sb-card--skeleton"><span className="sb-cover" /></li>)}
           </ul>
-        ) : trending.failed ? (
-          <p className="sb-note">
-            <span>{S.trendingError}</span>
-            <button type="button" className="sb-link" onClick={trending.retry}>{S.retry}</button>
-          </p>
         ) : (
           <ul className={`sb-rail${all ? ' sb-rail--grid' : ''}`}>
             {shown.map(item => (
@@ -197,10 +195,9 @@ export default function SearchStageBView({ query, onQuery, kind, onKind, trendin
           ) : results.loading || !results.searched ? (
             <p className="sb-note" role="status">{S.loading}</p>
           ) : (
-            <div className="sb-empty" role="status">
-              <p className="sb-empty-title">{results.counts.all > 0 ? S.noneOfKind : S.noResults}</p>
-              {results.counts.all === 0 && <p className="sb-empty-body">{S.noResultsBody}</p>}
-            </div>
+            results.counts.all > 0
+              ? <StateStageB fill title={S.noneOfKind} body={null} action={null} />
+              : <StateStageB fill title={S.noMatches(query.trim())} body={S.noMatchesBody} action={S.clear} onAction={() => onQuery('')} />
           )}
         </section>
       )}

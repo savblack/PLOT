@@ -6,7 +6,7 @@
 //   Settings section that holds that control (SettingsView.jsx, drawn inside
 //   this page), so its saves are the live ones, untouched.
 // - What you track is the live free-plan row's hook and dialog (useFreePlan,
-//   FreePlanChoiceDialog), as FreePlanSetting.jsx wires them.
+//   TrialStageBChoiceView in place of FreePlanChoiceDialog), as FreePlanSetting.jsx wires them.
 // - The email switch is the live "Also email me" switch (useStreamingEmailSwitch),
 //   with the rule StreamingAlertsSettings.jsx has: off always works, on needs Premium.
 // - Manage subscription is usePremium's openPortal, the live button's handler.
@@ -30,7 +30,7 @@ import { FREE_PLAN } from '../../copy/freePlan.js';
 import { useApp } from '../../hooks/useApp.js';
 import { usePremium } from '../../hooks/usePremium.js';
 import { loadSettingsView } from '../../routeChunks.js';
-import { FreePlanChoiceDialog } from '../FreePlanChoice.jsx';
+import TrialStageBChoiceView from './TrialStageBChoiceView.jsx';
 import LoadingSpinner from '../LoadingSpinner.jsx';
 import DeleteAccountStageB from './DeleteAccountStageB.jsx';
 import ImportsStageB from './ImportsStageB.jsx';
@@ -153,7 +153,7 @@ export default function SettingsStageB() {
         error={mode === 'live' ? null : (premium.error || (email.error ? ALERT_EMAIL.settings.error : null))}
       />
       {changingTrack && track && (
-        <FreePlanChoiceDialog onChoose={type => choose(type, { change: true })} change={{ current: access.freeType, onClose: () => setChangingTrack(false) }} />
+        <TrialStageBChoiceView onChoose={type => choose(type, { change: true })} change={{ current: access.freeType, onClose: () => setChangingTrack(false) }} />
       )}
       {paywall === 'alertEmail' && <PaywallStageB reason="alertEmail" onClose={() => setPaywall(null)} />}
       {paywall === 'settings' && <PaywallStageBView premium={premium} onClose={() => setPaywall(null)} />}

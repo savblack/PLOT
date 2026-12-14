@@ -7,7 +7,7 @@
 - **Owner:** Claude Code in bb thread thr_rtnidsypax
 - **Branch:** `bb/implement-figma-designs-in-apps-thr_rtnidsypax`
 - **Worktree:** `~/.bb/plugins/environment-git-worktree/host-data/worktrees/thr_rtnidsypax-1/PLOT` (opened by bb; outside the main checkout, not nested in it)
-- **Last updated:** 2026-12-15
+- **Last updated:** 2026-12-15 (all screens built, switched off)
 - **Design source:** Figma file `IKQq2pMF7Z98NeiUs5GGnI` (Plot design system), page "Screens (Light)". Pick 5 frames: web `209:14095`, mobile `209:14290`. Home frames still to build: `209:14206`, `209:14244`, `209:15504` (web), `209:14329`, `209:14375`, `209:15542` (mobile).
 
 ## Done
@@ -63,12 +63,12 @@
 
 - **iPhone Notifications, History, Insights and Smart lists (2026-12-15, written by a helper agent, routed here):** `apps/mobile/components/stageB/NotificationsStageB.tsx`, `HistoryStageB.tsx`, `InsightsStageB.tsx`, `SmartListStageB.tsx`; switched in `app/(app)/notifications.tsx`, `history.tsx`, `insights.tsx` (Insights also still needs `INSIGHTS_ENABLED`); new route `app/(app)/smart-lists.tsx`, registered hidden in `app/(app)/_layout.tsx`; iPhone Library links to History and Smart lists. Typecheck and lint pass. **Never run on a device.** To decide: the new Notifications screen no longer marks everything read on open, so the bell badge stays until "Mark all read" (the old iPhone screen cleared it on open); it also repeats the live screen's one-row `read_at` update for push deep links, because the live file could only be wrapped.
 
+- **Loading, empty and error states, and the trial screens, on web (2026-12-15, written by a helper agent, connected here):** one shared look, `components/stageB/StateStageB.jsx` (+ `.css`, wording `copy/stateStageB.js`, an `alert` icon), used by Home, Search, Library and Calendar (frames `85:2869` to `85:2974`). Home now shows the loading state until its lists settle; Calendar's empty button goes to Search. Trial: `TrialStageBNotice.jsx` (the note on Home, and the read-only note on Library), `TrialStageBChoice.jsx` (the trial-end question, mounted in `App.jsx` in place of `FreePlanChoice`), `TrialStageBChoiceView.jsx` (also the "change" form in the new Settings), `TrialStageBPremiumView.jsx`; rules `packages/core/trialStageB.js` (7 tests), wording `copy/trialStageB.js`. Saves and checkout are the live ones (`useFreePlan`, `PremiumPurchaseAction`). **None of the trial pieces can appear today:** `useFreePlan` is idle while `MEDIA_CATALOG_ENABLED` is off. Not done: Home, Library and Calendar have no error trigger (their hooks report no failure); the Home note's "See Premium" and "Not now" buttons have no PostHog event yet (needed before the catalog switch goes on); title counts in the trial question are not passed; iPhone trial surfaces and iPhone shared states are not built.
+
 ## Checks
 
-- 2026-12-15, after For You: `pnpm run check` passed (bundle initial 78.2 / 82.0 KB), `pnpm run copy:check`, `pnpm run core:check`, `node --test packages/core/tests/unit/forYou.test.js` (14 pass), story tests for For You, Home and navigation (12 pass). `pnpm run test:unit` was last run before For You: one failure, `record_title_page_index inserts, then writes only when stale or renamed` (Postgres-backed, touches no file on this branch, cause not found yet). Re-check before a pull request.
-
-- Passed: `pnpm run check`, `pnpm run test:unit` (the one Postgres-backed test only outside the sandbox), `pnpm run copy:check`, `pnpm run core:check`, `pnpm --filter @plot/mobile run typecheck`, the story's three interaction tests.
-- **Not done:** the screen has not been run with the switch on against real TMDB titles or a real save, on web or on an iPhone simulator. Do that before the switch is flipped.
+- **2026-12-15, whole branch, after every slice above:** `pnpm run check` passes (lint 0 errors, 166 warnings, the count before this work; build; bundle initial 78.2 / 82.0 KB, total 888.5 / 920 KB). The total budget in `scripts/check-bundle-size.mjs` was raised from 860 to 920 because the new screens ship as on-demand files beside the old ones; lower it when the old screens are deleted. `pnpm --filter @plot/core run test:unit` 1942 pass. `pnpm run test:unit`: web 796 pass, core 1942 pass, scripts 141 pass and 1 fail: `record_title_page_index inserts, then writes only when stale or renamed` (`scripts/tests/titlePageIndexWrite.test.mjs`). That test starts a local Postgres, which fails on this Mac with a shared-memory error before any code runs; this branch touches neither the test nor a migration. Let CI decide it. `pnpm run copy:check`, `pnpm run core:check`, `pnpm --filter @plot/mobile run typecheck` pass. Story tests: 22 files, 104 tests pass (every `*StageB` story, For You, Pick 5, UpgradeSheet). Two tests were updated for the new routes: `packages/core/tests/unit/library.test.js` (route shape) and the profile "See all" paths were spelled out for `apps/web/tests/unit/inAppRoutes.test.js`.
+- **Not run:** `pnpm run test:smoke`, `pnpm run edge:check` (no edge function changed here). **Nothing has been run with the switch on**, on web or on an iPhone simulator, against real titles or a real account.
 
 ## Decided by Savannah (2026-12-14)
 
@@ -84,7 +84,7 @@
 
 ## Next action
 
-Web: settings, paywall, imports, delete account, notifications, history, insights, share card, public profile, smart lists, the remaining state frames, trial screens. iPhone: the same list. iPhone Library still needs a way to manage a list (rename, share, delete). Before the switch is flipped: run every Stage B screen on web and in an iPhone simulator against Staging with the switch on locally. `stageBLanding` in `forYou.js` is written and tested but not wired.
+Every frame on "Screens (Light)" for Movies, TV and Anime has a built screen on web and iPhone behind `STAGE_B_ENABLED`, except: iPhone trial surfaces and iPhone loading/empty/error states (web has them). Next, in order: (1) turn the switch on locally only and walk every screen on web against Staging, then in an iPhone simulator (`docs/qa/mobile-device-smoke.md`); nothing here has been run that way. (2) Get Savannah's answers to the open decisions listed in each slice above (what the title page leaves out, iPhone "Copy link", iPhone notifications no longer clearing on open, managing a list from the iPhone Library). (3) Add the PostHog events for the Home trial note. (4) Before a pull request: another agent reads the billing and deletion diffs (web and iPhone settings, paywall, trial), `/unslop` the title and body, delete this file in the last commit. Do not flip `STAGE_B_ENABLED` without Savannah's yes. `stageBLanding` in `forYou.js` is written and tested but not wired.
 
 ## Known departures from the Home mockup
 

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import SearchStageBView from '../components/stageB/SearchStageBView.jsx';
 import { SEARCH_STAGE_B } from '@plot/core/copy/searchStageB.js';
+import { STATE_STAGE_B } from '@plot/core/copy/stateStageB.js';
 import { countSearchKinds, filterSearchRows, searchRowMeta, searchRows } from '@plot/core/searchStageB.js';
 import { pickKind } from '@plot/core/onboardingPick5.js';
 import { figma } from './figma.js';
@@ -24,6 +25,7 @@ const GENRES = { 18: 'Drama', 9648: 'Mystery', 16: 'Animation' };
 
 function Preview({ trending = 'ready', startQuery = '' }) {
   const [query, setQuery] = useState(startQuery);
+  const [retries, setRetries] = useState(0);
   const [kind, setKind] = useState('all');
   const [saved, setSaved] = useState(() => new Set([-4]));
   const [watched, setWatched] = useState(() => new Set([-3]));
@@ -39,7 +41,7 @@ function Preview({ trending = 'ready', startQuery = '' }) {
         onQuery={setQuery}
         kind={kind}
         onKind={setKind}
-        trending={{ items: trending === 'ready' ? browse : [], loading: trending === 'loading', failed: trending === 'failed', retry: () => {} }}
+        trending={{ items: trending === 'ready' ? browse : [], loading: trending === 'loading', failed: trending === 'failed', retry: () => setRetries(n => n + 1) }}
         cards={{ kindOf: pickKind, isSaved: (item) => saved.has(item.id), onOpen: () => {}, onToggleSave: toggle, art: noArt }}
         results={term ? {
           rows: filterSearchRows(rows, kind),
@@ -52,6 +54,7 @@ function Preview({ trending = 'ready', startQuery = '' }) {
           actions: { onOpen: () => {}, onOpenOther: () => {}, onToggleSave: toggle, onSeen: (item) => setWatched(now => new Set([...now, item.id])) },
         } : null}
       />
+      <p data-testid="retries" style={{ position: 'absolute', left: -9999 }}>{`retries ${retries}`}</p>
     </div>
   );
 }
@@ -116,7 +119,25 @@ export const NothingFound = {
   render: () => <Preview startQuery="zzzz" />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText(S.noResults)).toBeInTheDocument();
-    await expect(canvas.getByText(S.noResultsBody)).toBeInTheDocument();
+    // One state: what was typed, a hint, and a way back to browsing.
+    const state = within(canvas.getByRole('status'));
+    await expect(state.getByRole('heading', { name: S.noMatches('zzzz') })).toBeInTheDocument();
+    await expect(state.getByText(S.noMatchesBody)).toBeInTheDocument();
+    await userEvent.click(state.getByRole('button', { name: S.clear }));
+    await expect(canvas.getByRole('heading', { name: S.trending })).toBeInTheDocument();
+  },
+};
+
+// Trending did not load: the shared error state, and Try again asks again.
+export const TrendingFailedRetries = {
+  tags: ['interaction-test'],
+  render: () => <Preview trending="failed" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const state = within(canvas.getByRole('alert'));
+    await expect(state.getByRole('heading', { name: STATE_STAGE_B.error.title })).toBeInTheDocument();
+    await expect(canvas.queryByRole('heading', { name: S.trending })).toBeNull();
+    await userEvent.click(state.getByRole('button', { name: STATE_STAGE_B.error.retry }));
+    await expect(canvas.getByTestId('retries')).toHaveTextContent('retries 1');
   },
 };

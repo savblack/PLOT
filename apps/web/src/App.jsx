@@ -62,6 +62,8 @@ import { ArtworkProvider } from '@plot/core/useUserArtwork.js';
 import { PERSON_ALERTS_ENABLED, STAGE_B_ENABLED, TOP_FIVE_ENABLED } from '@plot/core/features.js';
 
 // The Stage B title page. Loaded on demand so the live app's first download does not grow.
+// The Stage B trial-end question (same props as FreePlanChoice).
+const TrialStageBChoice = lazy(() => import('./components/stageB/TrialStageBChoice.jsx'));
 const TitleStageB = lazy(() => import('./components/stageB/TitleStageB.jsx'));
 import { AppContext, useApp } from './hooks/useApp.js';
 import { SHOW_SHARED_LISTS } from './launchFeatures.js';
@@ -587,7 +589,9 @@ export default function App() {
         />
       )}
       <NoticeToast />
-      <FreePlanChoice userId={user?.id} isPremium={profile ? isPremiumProfile(profile) : null} currentView={currentView} onboarded={profile?.onboarding_complete === true} />
+      {STAGE_B_ENABLED
+        ? <Suspense fallback={null}><TrialStageBChoice userId={user?.id} isPremium={profile ? isPremiumProfile(profile) : null} currentView={currentView} onboarded={profile?.onboarding_complete === true} /></Suspense>
+        : <FreePlanChoice userId={user?.id} isPremium={profile ? isPremiumProfile(profile) : null} currentView={currentView} onboarded={profile?.onboarding_complete === true} />}
       <EpisodeAlertsPrompt userId={user?.id} />
       <StreakToast />
       {PERSON_ALERTS_ENABLED && <FollowToastHost />}

@@ -13,6 +13,7 @@ import { posterUrl, backdropUrl } from '../../utils/images.js';
 import Icon from '../Icon.jsx';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
 import { HOME_SETUP_TITLE_TARGET } from '@plot/core/homeStageB.js';
+import StateStageB, { StateStageBSkeleton } from './StateStageB.jsx';
 import './HomeStageB.css';
 
 const H = HOME_STAGE_B;
@@ -251,9 +252,27 @@ function ForYouCard({ forYou, kinds }) {
  *   releases: { cards: any[], sub: string, onSeeAll: () => void, onOpen: (card: any) => void } | null,
  *   rails: Array<{ id: string, title: string, sub: string, items: any[], seeAll?: string, onSeeAll?: () => void }>,
  *   cards: { kindOf: (item: any) => 'movie' | 'tv' | 'anime', isSaved: (item: any) => boolean, onOpen: (item: any) => void, onToggleSave: (item: any) => void },
- * }} props
+ *   state?: null | { kind: 'loading' } | { kind: 'empty', onAction: () => void } | { kind: 'error', onRetry: () => void },
+ * }} props  `state`: Home before it has loaded, with nothing to show, or after
+ *   a load failed (Figma "States / Home"). Then only `head.title` is read.
  */
-export default function HomeStageBView({ mode, head, kinds, setup, upNext, forYou, releases, rails, cards }) {
+export default function HomeStageBView({ mode, head, kinds, setup, upNext, forYou, releases, rails, cards, state = null, notice = null }) {
+  if (state) {
+    return (
+      <div className="hb-page hb-page--state">
+        <header className="hb-greeting">
+          <h1 className="hb-headline">{head.title}</h1>
+        </header>
+        {state.kind === 'loading' ? (
+          <StateStageBSkeleton kind="shelves" label={H.states.loading} />
+        ) : state.kind === 'error' ? (
+          <StateStageB kind="error" fill onAction={state.onRetry} />
+        ) : (
+          <StateStageB fill title={H.states.empty.title} body={H.states.empty.body} action={H.states.empty.action} onAction={state.onAction} />
+        )}
+      </div>
+    );
+  }
   return (
     <div className={`hb-page hb-page--${mode}`}>
       <header className="hb-greeting">
@@ -261,6 +280,9 @@ export default function HomeStageBView({ mode, head, kinds, setup, upNext, forYo
         <h1 className="hb-headline">{head.title}</h1>
         <p className="hb-lede">{head.sub}</p>
       </header>
+
+      {/* A slot for a note above the page (the free-trial note). */}
+      {notice}
 
       {setup && <SetupCard setup={setup} kinds={kinds} />}
 
