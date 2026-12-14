@@ -6,7 +6,7 @@
  * file previously carried a byte-identical local copy, hoisted in Phase 1 and
  * never adopted.
  */
-import { useState, useMemo } from 'react';
+import { memo, useState, useMemo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, LayoutAnimation } from 'react-native';
 import { IconChevronDown } from './icons';
 import ListRow from './ListRow';
@@ -17,9 +17,11 @@ import { posterUrl, Palette, fontFamily, fontSize, spacing, iconButtonSize } fro
 import { displayPosterPath } from '@plot/core/artwork.js';
 import { useUserArtwork } from '@plot/core/useUserArtwork.js';
 import { historyRatingLabel } from '@plot/core/history.js';
+import { shortDayMonth } from '@plot/core/date.js';
 import { MEDIA } from '@plot/core/copy/media.js';
 
-export default function HistoryRow({ entry }: { entry: HistoryEntry }) {
+// Memoised: it is a row of a virtualized list (see HistorySection).
+export default memo(function HistoryRow({ entry }: { entry: HistoryEntry }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { open: openPanel } = useMediaPanel();
@@ -27,8 +29,12 @@ export default function HistoryRow({ entry }: { entry: HistoryEntry }) {
   const art = useUserArtwork();
   const img   = posterUrl(displayPosterPath(art.apply(entry)), 'w92');
   const type  = entry.media_type === 'tv' ? MEDIA.series : MEDIA.movie;
+  // watched_at is a calendar date stored as UTC midnight, so new Date() shows
+  // the day before anywhere west of UTC. The core helper reads the digits.
+  // Passing the entry's own year keeps it to "Nov 5": the month heading
+  // above the row already carries the year.
   const date  = entry.watched_at
-    ? new Date(entry.watched_at).toLocaleDateString('en', { month: 'short', day: 'numeric' })
+    ? shortDayMonth(entry.watched_at, Number(entry.watched_at.slice(0, 4)))
     : '';
   const ratingLabel = historyRatingLabel(entry.rating);
   const hasNote = !!entry.note;
@@ -79,7 +85,7 @@ export default function HistoryRow({ entry }: { entry: HistoryEntry }) {
       )}
     </View>
   );
-}
+});
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
   row: {

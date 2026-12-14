@@ -767,7 +767,7 @@ export function FavoritesSection({ favorites: favsHook, visibleItems, count, typ
         <AddToFavoritesModal
           title={`Add to ${fw.plural}`}
           onAdd={(item) => {
-            if (!isFavorite(item.id || item.tmdb_id)) toggleFavorite(item);
+            if (!isFavorite(item.id || item.tmdb_id, item)) toggleFavorite(item);
           }}
           onClose={() => setShowAdd(false)}
         />

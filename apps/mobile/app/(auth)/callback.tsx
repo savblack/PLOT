@@ -8,7 +8,6 @@ import { useEffect } from 'react';
 import { View } from 'react-native';
 import * as Linking from 'expo-linking';
 import type { EmailOtpType } from '@supabase/supabase-js';
-import { supabase } from '../../lib/supabase';
 import { consumeMagicLink } from '../../lib/magicLink';
 import { useTheme } from '../../contexts/ThemeContext';
 import Loader from '../../components/Loader';
@@ -23,19 +22,10 @@ export default function AuthCallback() {
   useEffect(() => {
     // Handle the URL that launched this screen
     const handleUrl = async (url: string) => {
-      const parsed = Linking.parse(url);
-      // Supabase's default email templates redirect with `token_hash` (the
-      // PKCE/OTP-verify convention); accept the older `token` name too in
-      // case a custom template still uses it.
-      const tokenHash = (parsed.queryParams?.token_hash ?? parsed.queryParams?.token) as string | undefined;
-      const type = parsed.queryParams?.type as string | undefined;
-
+      // Every link goes through consumeMagicLink, which refuses one this
+      // device did not ask for (see lib/magicLink.ts). It reads `token_hash`
+      // (Supabase's default email templates) or the older `token` name.
       // The root layout may already have verified this link on cold start.
-      if (type === 'magiclink') { await consumeMagicLink(url); return; }
-      if (tokenHash && type && APP_EMAIL_TYPES.includes(type as EmailOtpType)) {
-        await supabase.auth.verifyOtp({ token_hash: tokenHash, type: type as EmailOtpType });
-        return;
-      }
       // OAuth (Google) returns the session in the URL fragment. The sign-in
       // screen normally consumes it from openAuthSessionAsync's result, but a
       // redirect that reaches the app as a plain deep link lands here instead.
@@ -43,7 +33,7 @@ export default function AuthCallback() {
       // detectSessionInUrl is off (lib/configureCore.ts), so parse it by hand.
       // Shared with the root layout so a link handled by both signs in, and
       // is counted, once.
-      await consumeMagicLink(url);
+      await consumeMagicLink(url, APP_EMAIL_TYPES);
     };
 
     // Get the URL that opened the app (cold start)

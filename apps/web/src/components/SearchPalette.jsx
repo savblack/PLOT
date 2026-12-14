@@ -95,7 +95,7 @@ function Row({ item, active, index, onHover, onSelect, watchlist, history, genre
     meta = [d.year, ...d.genres].filter(Boolean).join(' · ');
     if (d.rating) meta = `${meta}${meta ? ' · ' : ''}${MEDIA.criticsScore(d.rating)}`;
     kindLabel = SEARCH_PALETTE.kind[type] || SEARCH_PALETTE.kind.movie;
-    inList = watchlist.isInList(data.id);
+    inList = watchlist.isInList(data.id, data);
     watched = history.isWatched(data.id, type);
   } else if (kind === 'catalog') {
     // A book, audiobook or game: the same row, labelled as a movie's is.
@@ -290,7 +290,7 @@ export default function SearchPalette({ onClose, initialQuery = '' }) {
     if (kind === 'title') {
       const type = data.media_type || 'movie';
       // Read-only on their free plan: the save shortcut may remove, never add.
-      if (save && !(screenReadOnly && !watchlist.isInList(data.id))) { watchlist.toggle({ ...data, id: data.id, media_type: type }); return; }
+      if (save && !(screenReadOnly && !watchlist.isInList(data.id, data))) { watchlist.toggle({ ...data, id: data.id, media_type: type }); return; }
       openPanel(data.id, type, 'search');
     } else if (kind === 'library') {
       openPanel(data.tmdb_id, data.media_type || 'movie', 'search');

@@ -384,7 +384,7 @@ function HeroCard({ item, openPanel, watchlist, badge = 'Trending #1' }) {
       ? String(archiveYear)
     : (item.release_date || item.first_air_date || '').slice(0, 4);
   const synopsis = clampToSentences(item.overview, HERO_SYNOPSIS_MAX_CHARS);
-  const saved    = watchlist.isInList(item.id);
+  const saved    = watchlist.isInList(item.id, item);
   const openDetails = () => openPanel(item.id, type);
 
   return (

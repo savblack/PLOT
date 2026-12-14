@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from './supabase.js';
 import { mediaIdentityRow, tmdbIdFromItem } from './media.js';
-import { findHistoryEntry, logWatchedItem, saveFavorite } from './userMedia.js';
+import { findHistoryEntry, logWatchedItem, saveFavorite, findTitle, hasTitle, matchesTitle, statedMediaType } from './userMedia.js';
+import { readAllPages } from './pagedRead.js';
 import { markMediaAsWatched } from './mediaStatus.js';
 import { on, emit, HISTORY_CHANGED_EVENT, FAVOURITES_CHANGED_EVENT } from './events.js';
 import { getConfig } from './config.js';
@@ -10,13 +11,17 @@ import { registerUndo, removalConfirmed, restoreRow, UNDO_ACTIONS } from './undo
 
 /**
  * Favourited titles for a user.
+ *
+ * `isFavorite` takes the title it is asking about (the item itself, or just a
+ * media type) because a TMDB number names a movie and an unrelated show; see
+ * userMedia.js. Left off, it matches on the number alone, as before.
  * @param {string|null|undefined} userId
  * @param {{ watching?: any, watchlist?: any }} [deps] - sibling hooks consulted
  *   (and updated) when favouriting defaults a title's watch status to watched.
  * @returns {{
  *   favorites: any[];
  *   loading: boolean;
- *   isFavorite: (tmdbId: number) => boolean;
+ *   isFavorite: (tmdbId: number, ref?: import('./userMedia.js').TitleRef) => boolean;
  *   toggleFavorite: (item: any, opts?: { undo?: import('./undo.js').UndoOption }) => Promise<any>;
  * }}
  */
@@ -26,13 +31,23 @@ export function useFavorites(userId, { watching, watchlist } = {}) {
 
   const load = useCallback(async () => {
     if (!userId) { setLoading(false); return; }
-    const { data, error } = await supabase
-      .from('user_favourites')
-      .select('*')
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false });
-    if (error) reportLoadFailure(FAILED_LOADS.FAVOURITES, error);
-    setFavorites(data || []);
+    try {
+      // Paged: one request stops at 1,000 rows with no error. `id` breaks ties
+      // (created_at can repeat after an import) so pages never overlap.
+      const rows = await readAllPages((from, to) => supabase
+        .from('user_favourites')
+        .select('*')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false })
+        .order('id')
+        .range(from, to));
+      setFavorites(rows);
+    } catch (error) {
+      // As before, a failed load shows no favourites rather than a stale or
+      // partial set (a partial one would read as "these are all of them").
+      reportLoadFailure(FAILED_LOADS.FAVOURITES, error);
+      setFavorites([]);
+    }
     setLoading(false);
   }, [userId]);
 
@@ -41,7 +56,7 @@ export function useFavorites(userId, { watching, watchlist } = {}) {
   useEffect(() => on(FAVOURITES_CHANGED_EVENT, load), [load]);
 
   const isFavorite = useCallback(
-    (tmdbId) => favorites.some(f => f.tmdb_id === Number(tmdbId)),
+    (tmdbId, ref) => hasTitle(favorites, tmdbId, ref),
     [favorites]
   );
 
@@ -67,15 +82,15 @@ export function useFavorites(userId, { watching, watchlist } = {}) {
           return true;
         },
         clearWatching:   () => watching.stopWatching(tmdbId),
-        removeFromSaved: () => watchlist.removeFromList(tmdbId),
+        removeFromSaved: () => watchlist.removeFromList(tmdbId, { mediaType, title: item?.title || item?.name }),
         rollbackHistory: async () => {
           if (!insertedId) return;
           await supabase.from('history').delete().eq('id', insertedId);
           emit(HISTORY_CHANGED_EVENT);
         },
         mediaType,
-        isWatching: !!watching?.isWatching?.(tmdbId),
-        inList:     !!watchlist?.isInList?.(tmdbId),
+        isWatching: !!watching?.isWatching?.(tmdbId, mediaType),
+        inList:     !!watchlist?.isInList?.(tmdbId, { media_type: mediaType, title: item?.title || item?.name }),
       });
 
       if (!result.ok) console.error('[useFavorites] could not default watch status to watched:', result.error);
@@ -91,26 +106,40 @@ export function useFavorites(userId, { watching, watchlist } = {}) {
     const tmdbId = tmdbIdFromItem(item);
     if (!tmdbId) return;
 
-    if (isFavorite(tmdbId)) {
-      if (!(await removalConfirmed(opts?.undo ?? true))) return;
-      const previous = favorites;
-      setFavorites(prev => prev.filter(f => f.tmdb_id !== tmdbId));
+    // Only the type the item states. With none, the match is on the number
+    // alone, as before.
+    const statedType = statedMediaType(item);
 
-      const { error } = await supabase.from('user_favourites')
+    if (isFavorite(tmdbId, item)) {
+      const previous = favorites;
+      // The one row being removed. Its stored type scopes the delete, so
+      // unfavouriting the movie can never take the show with the same number.
+      // (user_favourites.media_type is not null, so the filter cannot miss an
+      // old row for want of a value.)
+      const removed = findTitle(previous, tmdbId, item);
+      // Held only under the other type and the item brought no name to prove
+      // it is the same title: leave that row alone.
+      if (!removed) return;
+      if (!(await removalConfirmed(opts?.undo ?? true))) return;
+      const removedType = removed?.media_type ?? statedType;
+      setFavorites(prev => prev.filter(f => f !== removed));
+
+      let removal = supabase.from('user_favourites')
         .delete()
         .eq('user_id', userId)
         .eq('tmdb_id', tmdbId);
+      if (removedType) removal = removal.eq('media_type', removedType);
+      const { error } = await removal;
 
       if (error) {
         console.error('Failed to remove favourite', error);
         setFavorites(previous);
         reportActionFailure(FAILED_ACTIONS.FAVOURITE_REMOVE, error, {
-          tmdb_id: tmdbId, media_type: previous.find(f => f.tmdb_id === tmdbId)?.media_type,
+          tmdb_id: tmdbId, media_type: removedType,
         });
       } else {
         // Analytics seam (platform-injected; see config.js) — fired from the one
         // canonical spot so every surface that toggles a favourite is covered.
-        const removed = previous.find(f => f.tmdb_id === tmdbId);
         getConfig().onFavourite?.({
           tmdb_id: tmdbId,
           media_type: removed?.media_type,
@@ -132,25 +161,28 @@ export function useFavorites(userId, { watching, watchlist } = {}) {
       if (!row) return;
 
       const optimistic = {
-        id: `optimistic-${tmdbId}`,
+        id: `optimistic-${row.media_type}-${tmdbId}`,
         user_id: userId,
         ...row,
       };
       setFavorites(prev => (
-        prev.some(f => f.tmdb_id === tmdbId) ? prev : [optimistic, ...prev]
+        prev.some(f => matchesTitle(f, tmdbId, item)) ? prev : [optimistic, ...prev]
       ));
 
+      // Refused (as an error) when the number is already a favourite under
+      // the other media type: see saveFavorite. Only the optimistic row comes
+      // back out, so that other favourite stays on screen.
       const { data, error } = await saveFavorite({ userId, item });
 
       if (error) {
         console.error('Failed to save favourite', error);
-        setFavorites(prev => prev.filter(f => f.tmdb_id !== tmdbId));
+        setFavorites(prev => prev.filter(f => f.id !== optimistic.id));
         reportActionFailure(FAILED_ACTIONS.FAVOURITE_ADD, error, { tmdb_id: tmdbId, media_type: row.media_type });
         return;
       }
 
       if (data) {
-        setFavorites(prev => [data, ...prev.filter(f => f.tmdb_id !== tmdbId)]);
+        setFavorites(prev => [data, ...prev.filter(f => f.id !== optimistic.id && f.id !== data.id)]);
         getConfig().onFavourite?.({ tmdb_id: tmdbId, media_type: row.media_type, favourited: true });
         await defaultToWatched(item, tmdbId, row.media_type);
       }

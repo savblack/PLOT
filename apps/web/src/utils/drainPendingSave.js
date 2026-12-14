@@ -52,7 +52,7 @@ export async function drainPendingSave({ intent }, deps) {
 
   // Already on the list — pure confirmation, nothing to fetch or add. Idempotent.
   // No add happens here, so this is where the (already_saved) signal is emitted.
-  if (isInList(tmdb_id)) {
+  if (isInList(tmdb_id, media_type)) {
     track(EVENTS.WATCHLIST_SAVED, { tmdb_id, media_type, source: src, already_saved: true });
     confirm({ title: '', message: 'This title is already on your watchlist' });
     return { terminal: true, status: 'already_saved' };
@@ -87,7 +87,7 @@ export async function drainPendingSave({ intent }, deps) {
 
   const title = details?.title || details?.name || '';
   // Idempotent: a concurrent add (or a slow isInList) still counts as saved.
-  if (added || isInList(tmdb_id)) {
+  if (added || isInList(tmdb_id, { media_type, title })) {
     confirm({ title, message: `Saved${title ? ` ${title}` : ''} to your watchlist` });
     return { terminal: true, status: 'success' };
   }

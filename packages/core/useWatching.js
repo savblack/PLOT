@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from './supabase.js';
 import { tmdb } from './tmdb.js';
-import { baseMediaRow, tmdbIdFromItem } from './media.js';
+import { baseMediaRow, tmdbIdFromItem, normalizeMediaType } from './media.js';
 import { getNextEpisodeProgress, isRewind } from './watchingProgress.js';
 import { getConfig } from './config.js';
 import { reportActionFailure, reportLoadFailure, FAILED_ACTIONS, FAILED_LOADS } from './actionFailures.js';
@@ -10,6 +10,7 @@ import { on, emit, WATCHING_CHANGED_EVENT, HISTORY_CHANGED_EVENT, EPISODES_CHANG
 import { episodeAlertsPromptForTick, noteEpisodeAlertsCandidate } from './episodeAlertsPrompt.js';
 import { sortWatching, withLastActivity } from './watchingOrder.js';
 import { readWatchingActivity } from './watchingActivity.js';
+import { readAllPages } from './pagedRead.js';
 
 /** Put a show's episode pointer back where it was (undo toast). The old
  * updated_at goes back too, so undoing a tick does not move the show to the
@@ -45,8 +46,48 @@ export function replaceWatchingRow(rows, tmdbId, data) {
 }
 
 /**
+ * Run tasks that share a key one after another, in the order they were asked
+ * for; tasks under different keys do not wait for each other. A task that
+ * throws does not block the ones queued behind it.
+ * @returns {<T>(key: any, task: () => Promise<T> | T) => Promise<T>}
+ */
+export function createKeyedQueue() {
+  const tails = new Map();
+  return (key, task) => {
+    const run = (tails.get(key) ?? Promise.resolve()).then(task, task);
+    const tail = run.catch(() => {});
+    tails.set(key, tail);
+    tail.then(() => { if (tails.get(key) === tail) tails.delete(key); });
+    return run;
+  };
+}
+
+/**
+ * Every watching_progress row for a user. Paged, because one request stops at
+ * 1,000 rows with no error and someone who imported more shows than that lost
+ * the oldest from view. Ordered by `id`: unique and never rewritten, so pages
+ * cannot overlap, where `updated_at` moves whenever an episode is ticked. The
+ * caller sorts for display (sortWatching).
+ * @param {string} userId
+ * @returns {Promise<any[]>} throws if any page fails
+ */
+export function readWatchingRows(userId) {
+  return readAllPages((from, to) => supabase
+    .from('watching_progress')
+    .select('*')
+    .eq('user_id', userId)
+    .order('id')
+    .range(from, to));
+}
+
+/**
  * Currently-watching shows + episode progress for a user, last watched first
  * (see watchingOrder.js).
+ *
+ * watching_progress has no media_type column: it only ever holds shows. So
+ * its writes need no type, but a movie can share a show's number, and
+ * `isWatching` / `getProgress` take an optional media type so a movie's page
+ * is never told it is "being watched".
  * @param {string|null|undefined} userId
  * @returns {{
  *   items: any[];
@@ -57,8 +98,8 @@ export function replaceWatchingRow(rows, tmdbId, data) {
  *   stopWatching: (tmdbId: number, opts?: { undo?: import('./undo.js').UndoOption }) => Promise<any>;
  *   setProgress: (tmdbId: number, season: number, episode: number, opts?: { reason?: 'episode' | 'season', undo?: import('./undo.js').UndoOption }) => Promise<{ ok: boolean; code?: string; error?: string|null; data?: any }>;
  *   fetchSeason: (tmdbId: number, seasonNum: number) => Promise<any>;
- *   isWatching: (tmdbId: number) => boolean;
- *   getProgress: (tmdbId: number) => any;
+ *   isWatching: (tmdbId: number, mediaType?: string | null) => boolean;
+ *   getProgress: (tmdbId: number, mediaType?: string | null) => any;
  *   reload: () => Promise<void>;
  * }}
  */
@@ -69,21 +110,25 @@ export function useWatching(userId) {
   const seasonCache = useRef({}); // keyed by "tmdbId-sN" — useRef avoids re-creating fetchSeason on every write
   const itemsRef = useRef(items);
   useEffect(() => { itemsRef.current = items; }, [items]);
+  // The account whose rows are on screen. `loading` is for the first load of
+  // an account only: a reload (undo, every import tick) keeps the rows up, so
+  // nothing gated on `loading` flashes. Switching account is a first load.
+  const loadedFor = useRef(null);
+  // One episode tick per show at a time (see markEpisodeWatched).
+  const [queueTick] = useState(createKeyedQueue);
 
   /* ── Load all watching_progress rows ── */
   const loadWatching = useCallback(async () => {
     if (!userId) { setLoading(false); return; }
     setError(false);
-    setLoading(true);
+    if (loadedFor.current !== userId) setLoading(true);
     try {
-      const { data, error: selErr } = await supabase
-        .from('watching_progress')
-        .select('*')
-        .eq('user_id', userId)
-        .order('updated_at', { ascending: false });
-      if (selErr) throw selErr;
+      const data = await readWatchingRows(userId);
       // select('*') includes last_activity_at, the outside activity.
-      setItems(sortWatching(data || []));
+      const sorted = sortWatching(data);
+      itemsRef.current = sorted;
+      setItems(sorted);
+      loadedFor.current = userId;
     } catch (e) {
       console.error('[useWatching] load failed', e);
       setError(true);
@@ -164,8 +209,15 @@ export function useWatching(userId) {
   /* ── Mark current episode watched (advance) ── */
   // opts.undo offers the tick to the undo toast. Reverting moves the pointer
   // back.
-  const markEpisodeWatched = useCallback(async (tmdbId, opts) => {
-    const progress = items.find(i => i.tmdb_id === Number(tmdbId));
+  //
+  // Ticks for one show run one after another, and each reads the pointer from
+  // itemsRef, which the tick before it has already moved. Reading `items` from
+  // the closure meant a fast double tap worked out the same "next episode"
+  // twice and wrote it twice, so one tick was lost. Queued, the second tap
+  // waits for the first to land and advances from there: two taps, two
+  // episodes, each written once.
+  const markEpisodeWatched = useCallback((tmdbId, opts) => queueTick(Number(tmdbId), async () => {
+    const progress = itemsRef.current.find(i => i.tmdb_id === Number(tmdbId));
     if (!progress) {
       // Never reached the server: the panel offered a tick for a show this
       // hook has no progress row for.
@@ -210,6 +262,10 @@ export function useWatching(userId) {
       };
     }
 
+    // The ref moves now, not at the next render, so a tick queued behind this
+    // one starts from the new pointer.
+    const rowsBefore = itemsRef.current;
+    itemsRef.current = replaceWatchingRow(rowsBefore, tmdbId, data);
     setItems(prev => replaceWatchingRow(prev, tmdbId, data));
     getConfig().onWatchProgress?.({
       tmdb_id: Number(tmdbId),
@@ -218,7 +274,7 @@ export function useWatching(userId) {
       episode: progress.current_episode,
     });
     const episodePrompt = episodeAlertsPromptForTick({
-      rows: items,
+      rows: rowsBefore,
       userId,
       tmdbId,
       title: data.title || progress.title || '',
@@ -243,7 +299,7 @@ export function useWatching(userId) {
     });
 
     return { ok: true, data };
-  }, [items, userId, fetchSeason]);
+  }), [userId, fetchSeason, queueTick]);
 
   /* ── Set progress manually (jump to episode) ── */
   // `reason` names the action for analytics: the same pointer write backs both
@@ -335,13 +391,15 @@ export function useWatching(userId) {
   }, [userId, items]);
 
   /* ── Check if watching ── */
+  // Every row here is a show. A caller that says it is asking about a movie
+  // gets "no", whatever show happens to share the number.
   const isWatching = useCallback(
-    (tmdbId) => items.some(i => i.tmdb_id === Number(tmdbId)),
+    (tmdbId, mediaType) => normalizeMediaType(mediaType) !== 'movie' && items.some(i => i.tmdb_id === Number(tmdbId)),
     [items]
   );
 
   const getProgress = useCallback(
-    (tmdbId) => items.find(i => i.tmdb_id === Number(tmdbId)) || null,
+    (tmdbId, mediaType) => (normalizeMediaType(mediaType) !== 'movie' && items.find(i => i.tmdb_id === Number(tmdbId))) || null,
     [items]
   );
 
