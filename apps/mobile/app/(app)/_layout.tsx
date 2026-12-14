@@ -172,6 +172,7 @@ function TabsLayout() {
       <Tabs.Screen name="my-lists-layout" options={{ href: null }} />
       <Tabs.Screen name="app-icon" options={{ href: null }} />
       <Tabs.Screen name="smart-list/[id]" options={{ href: null }} />
+      <Tabs.Screen name="smart-lists" options={{ href: null }} />
       <Tabs.Screen name="media/[id]" options={{ href: null }} />
       <Tabs.Screen name="profile-section" options={{ href: null }} />
       <Tabs.Screen name="person/[personId]" options={{ href: null }} />
@@ -199,7 +200,7 @@ const STAGE_B_ROUTES: Record<string, string> = {
 const STAGE_B_HIDDEN = [
   'history', 'menu', 'profile', 'guide', 'new-releases', 'u/[username]', 'insights', 'settings',
   'requests', 'notifications', 'tonight', 'watchlist-visibility', 'themes', 'home-layout',
-  'my-lists-layout', 'app-icon', 'smart-list/[id]', 'media/[id]', 'profile-section',
+  'my-lists-layout', 'app-icon', 'smart-list/[id]', 'smart-lists', 'media/[id]', 'profile-section',
   'person/[personId]', 'browse', 'your-people',
 ];
 

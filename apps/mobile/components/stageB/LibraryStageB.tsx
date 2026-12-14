@@ -21,6 +21,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
+import { HISTORY_STAGE_B } from '@plot/core/copy/historyStageB.js';
+import { SMART_LIST_STAGE_B } from '@plot/core/copy/smartListStageB.js';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   filterLibrary, libraryItem, libraryListCard, libraryPrefsKey, libraryShelves, parseLibraryPrefs, sortLibrary,
@@ -304,6 +306,18 @@ export default function LibraryStageB() {
             ))}
           </View>
         )}
+        {/* The fuller page behind this shelf, as on web: History behind Watched, Smart lists behind Lists. */}
+        {!loading && !openList && (tab === 'watched' || tab === 'lists') ? (
+          <TouchableOpacity
+            style={styles.more}
+            activeOpacity={0.7}
+            onPress={() => router.push((tab === 'watched' ? '/(app)/history' : '/(app)/smart-lists') as Href)}
+            accessibilityRole="link"
+          >
+            <Text style={styles.moreText} numberOfLines={1}>{tab === 'watched' ? HISTORY_STAGE_B.title : SMART_LIST_STAGE_B.title}</Text>
+            <Icon name="chevronRight" size={14} color={colors.textSecondary} />
+          </TouchableOpacity>
+        ) : null}
       </ScrollView>
 
       <BottomSheet visible={sorting} onClose={() => setSorting(false)} title={L.sortBy} closeLabel={COMMON.done}>
@@ -478,6 +492,8 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
 
   // ── The shelf's count, with Grid / List ──
   bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+  more: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 4, minHeight: 44, marginTop: spacing.md },
+  moreText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, color: colors.textSecondary },
   count: { flexShrink: 1, fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.textSecondary },
   views: { flexDirection: 'row', gap: spacing.xs, padding: spacing.xs, borderRadius: radii.pill, backgroundColor: colors.surface },
   viewOption: { paddingVertical: 6, paddingHorizontal: 14, borderRadius: radii.pill },

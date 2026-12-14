@@ -4,6 +4,8 @@
  * new episodes of followed shows (title rows: a poster instead of an avatar,
  * and they open the title rather than a profile).
  */
+import { STAGE_B_ENABLED } from '@plot/core/features.js';
+import NotificationsStageB from '../../components/stageB/NotificationsStageB';
 import BackBar from '../../components/BackBar';
 import Button from '../../components/Button';
 import Loader from '../../components/Loader';
@@ -61,7 +63,7 @@ interface NotificationRow {
 
 const POST_TYPES = new Set(['post_like', 'post_comment', 'comment_like']);
 
-export default function NotificationsScreen() {
+function LiveNotificationsScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
@@ -252,6 +254,10 @@ export default function NotificationsScreen() {
       </ScrollView>
     </View>
   );
+}
+
+export default function NotificationsScreen() {
+  return STAGE_B_ENABLED ? <NotificationsStageB /> : <LiveNotificationsScreen />;
 }
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
