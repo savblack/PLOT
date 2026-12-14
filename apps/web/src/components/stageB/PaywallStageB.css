@@ -1,0 +1,85 @@
+/* The Premium paywall (PaywallStageBView.jsx), inside SettingsStageBDialog's
+   sheet. Sage is the Premium spark; the accent marks the chosen plan and the
+   one primary button. */
+
+.pw-sheet { display: flex; flex-direction: column; gap: 20px; }
+.pw-spark { flex: none; color: var(--accent-secondary); }
+
+.pw-head { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.pw-title { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 24px; line-height: 28px; letter-spacing: -0.015em; color: var(--text-primary); }
+.pw-subtitle { margin: 0; font-size: 15px; line-height: 22px; color: var(--text-secondary); }
+
+.pw-features { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.pw-features li { display: flex; align-items: center; gap: 10px; font-size: 15px; line-height: 22px; color: var(--text-primary); }
+.pw-features li span { flex: 1; min-width: 0; }
+
+.pw-offer { display: flex; flex-direction: column; gap: 20px; }
+/* Held back until billing has answered: the space is kept, so nothing jumps. */
+.pw-offer.is-pending { visibility: hidden; }
+
+.pw-plans { display: flex; gap: 8px; }
+.pw-plan {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  /* 1.5px all round at both states, so choosing a plan moves nothing. */
+  padding: 12px 40px 12px 14px;
+  border: 1.5px solid transparent;
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pw-plan.is-on { border-color: var(--accent); box-shadow: none; }
+.pw-plan:disabled { cursor: default; }
+.pw-plan-name { font-size: 15px; font-weight: 600; line-height: 22px; white-space: nowrap; }
+.pw-plan-price { font-size: 13px; font-weight: 500; line-height: 18px; color: var(--text-muted); white-space: nowrap; }
+.pw-plan-mark {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 50%;
+  color: var(--on-accent-fill);
+}
+.pw-plan.is-on .pw-plan-mark { border-color: transparent; background: var(--accent-fill); }
+
+.pw-actions { display: flex; align-items: center; gap: 8px; }
+.pw-cta, .pw-later {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 20px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+}
+.pw-cta { background: var(--accent-fill); color: var(--on-accent-fill); }
+.pw-cta:hover:not(:disabled) { background: var(--accent-fill-hover); }
+.pw-later { background: none; color: var(--text-primary); }
+.pw-later:hover:not(:disabled) { background: var(--surface-sunken); }
+.pw-cta:disabled, .pw-later:disabled { opacity: 0.6; cursor: default; }
+
+.pw-terms { margin: 0; font-size: 13px; font-weight: 500; line-height: 18px; color: var(--text-muted); }
+.pw-error { margin: 0; font-size: 13px; font-weight: 500; line-height: 18px; color: var(--danger); }

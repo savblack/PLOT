@@ -32,6 +32,8 @@ const DiscoverView = lazy(loadDiscoverView);
 const HomeStageB = lazy(() => import('./components/stageB/HomeStageB.jsx'));
 const ForYouStageB = lazy(() => import('./components/stageB/ForYouStageB.jsx'));
 const LibraryStageB = lazy(() => import('./components/stageB/LibraryStageB.jsx'));
+const SettingsStageB = lazy(() => import('./components/stageB/SettingsStageB.jsx'));
+const ImportsStageBRoute = lazy(() => import('./components/stageB/ImportsStageBRoute.jsx'));
 const CalendarStageB = lazy(() => import('./components/stageB/CalendarStageB.jsx'));
 const NewReleasesView = lazy(() => import('./components/NewReleasesView.jsx'));
 const BroadcastRegionSettingsPreview = lazy(() => import('./components/BroadcastRegionSettings.jsx'));
@@ -187,13 +189,13 @@ const router = createBrowserRouter([
       { path: 'for-you',  element: gated(STAGE_B_ENABLED, <ForYouStageB />) },
       { path: 'person/:personId', element: gated(TALENT_PAGES_ENABLED, <TalentPage />) },
       { path: 'browse',   element: gated(BROWSE_ENABLED, <BrowsePage />) },
-      { path: 'settings', element: wrap(<SettingsView />) },
+      { path: 'settings', element: wrap(STAGE_B_ENABLED ? <SettingsStageB /> : <SettingsView />) },
       { path: 'settings/themes', element: gated(CUSTOM_LOOKS_ENABLED, <ThemesGallery />) },
       // Follow requests live on the Notifications page now (17 Sep 2026).
       { path: 'requests', element: <Navigate to={FOLLOWS_ENABLED ? '/notifications' : '/home'} replace /> },
       { path: 'notifications', element: wrap(<NotificationsView />) },
       { path: 'your-people', element: gated(FOLLOWS_ENABLED, <YourPeopleView />) },
-      { path: 'import',   element: wrap(<ImportView />) },
+      { path: 'import',   element: wrap(STAGE_B_ENABLED ? <ImportsStageBRoute /> : <ImportView />) },
     ],
   },
 
