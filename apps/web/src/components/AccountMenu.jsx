@@ -66,12 +66,14 @@ function IconSupport() {
  *   isPremium: boolean,
  *   onLocked?: (family: string) => void,
  *   defaultOpen?: boolean,
+ *   variant?: 'row' | 'avatar',
  * }} props  active: the row reads as selected (own profile, or a Settings
  *   page now that Settings lives in this menu). current: also mark it
  *   aria-current="page". The theme section only
  *   renders when onPickFamily is given. onPickFamily returns false for a family
  *   the viewer cannot use; onLocked then opens the upgrade sheet for it.
- *   defaultOpen is for Storybook.
+ *   defaultOpen is for Storybook. variant "avatar" draws the avatar alone as
+ *   the trigger, for Stage B's top bar.
  */
 export default function AccountMenu({
   profile,
@@ -89,6 +91,7 @@ export default function AccountMenu({
   isPremium,
   onLocked,
   defaultOpen = false,
+  variant = 'row',
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const rootRef = useRef(null);
@@ -263,22 +266,38 @@ export default function AccountMenu({
           </div>
         </div>
       )}
-      <button
-        ref={triggerRef}
-        type="button"
-        className={`app-sidebar-item app-sidebar-profile interactive-surface${active || open ? ' active' : ''}`}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-current={current ? 'page' : undefined}
-        aria-controls={open ? panelId : undefined}
-        onClick={toggle}
-      >
-        <Avatar src={profile.avatar_url} name={name} size={24} tone="raised" className="app-sidebar-avatar" />
-        <span className="app-sidebar-profile-copy">
-          <span className="app-sidebar-profile-name"><span className="app-sidebar-label">{name}</span>{isPremium && <PremiumBadge className="app-sidebar-verified" />}</span>
-          <small>{APP_SHELL.accountAndSettings}</small>
-        </span>
-      </button>
+      {variant === 'avatar' ? (
+        // Stage B top bar: the avatar alone is the trigger (StageBNav.jsx).
+        <button
+          ref={triggerRef}
+          type="button"
+          className="account-menu-avatar-trigger"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          aria-controls={open ? panelId : undefined}
+          aria-label={APP_SHELL.openAccountMenu}
+          onClick={toggle}
+        >
+          <Avatar src={profile.avatar_url} name={name} size={40} tone="accent" />
+        </button>
+      ) : (
+        <button
+          ref={triggerRef}
+          type="button"
+          className={`app-sidebar-item app-sidebar-profile interactive-surface${active || open ? ' active' : ''}`}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          aria-current={current ? 'page' : undefined}
+          aria-controls={open ? panelId : undefined}
+          onClick={toggle}
+        >
+          <Avatar src={profile.avatar_url} name={name} size={24} tone="raised" className="app-sidebar-avatar" />
+          <span className="app-sidebar-profile-copy">
+            <span className="app-sidebar-profile-name"><span className="app-sidebar-label">{name}</span>{isPremium && <PremiumBadge className="app-sidebar-verified" />}</span>
+            <small>{APP_SHELL.accountAndSettings}</small>
+          </span>
+        </button>
+      )}
     </div>
   );
 }

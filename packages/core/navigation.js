@@ -38,6 +38,28 @@ export const APP_NAV_ITEMS = [
 
 export const PRIMARY_NAV_ITEMS = APP_NAV_ITEMS.filter(item => item.primary);
 
+/** Stage B's fifth destination. Its page replaces Decide (issue #1872). */
+export const FOR_YOU_NAV_ITEM = { id: 'for-you', label: 'For You', path: '/for-you' };
+
+const stageBItem = (id, icon) => {
+  const item = id === FOR_YOU_NAV_ITEM.id ? FOR_YOU_NAV_ITEM : APP_NAV_ITEMS.find(entry => entry.id === id);
+  return { id, label: item?.label ?? id, path: item?.path ?? `/${id}`, icon };
+};
+
+/**
+ * Stage B navigation (issue #1874): the five destinations of the web top bar
+ * and of the phone tab bar on web and iPhone, in order. `icon` is a name in
+ * icons.js. Used only while STAGE_B_ENABLED is on.
+ * @type {Array<{ id: string, label: string, path: string, icon: import('./icons.js').IconName }>}
+ */
+export const STAGE_B_NAV_ITEMS = [
+  stageBItem('home', 'home'),
+  stageBItem('search', 'search'),
+  stageBItem('my-lists', 'library'),
+  stageBItem('calendar', 'calendar'),
+  stageBItem('for-you', 'forYou'),
+];
+
 export const VIEW_TITLES = APP_NAV_ITEMS.reduce(
   (titles, item) => ({ ...titles, [item.id]: item.id === 'home' ? 'plot' : item.label }),
   {
@@ -56,6 +78,7 @@ export const VIEW_TITLES = APP_NAV_ITEMS.reduce(
     // you are.
     person: 'Talent',
     browse: BROWSE.pageTitle,
+    [FOR_YOU_NAV_ITEM.id]: FOR_YOU_NAV_ITEM.label,
   },
 );
 
