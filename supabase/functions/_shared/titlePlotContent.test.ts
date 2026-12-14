@@ -1,4 +1,5 @@
-import { assertEquals } from 'jsr:@std/assert@1';
+import { assertEquals, assertStringIncludes } from 'jsr:@std/assert@1';
+import { createClient } from 'npm:@supabase/supabase-js@2';
 import { loadTitlePlotContent, loadTitleEditorSummary } from './titlePlotContent.ts';
 
 function client(fail = false) {
@@ -54,4 +55,31 @@ Deno.test('editor summary calls rpc on the client, the way supabase-js needs', a
     rpc(this: { rest: { data: string } }) { return Promise.resolve({ data: this.rest.data, error: null }); },
   };
   assertEquals(await loadTitleEditorSummary(db as never, 'movie', 1421903), { summary: 'Approved summary', state: 'loaded' });
+});
+
+// The stub above ignores what contains() is given, so it could never catch a bad
+// filter. This one uses the real supabase-js client and records the URL it would
+// send to the database, so the serialization itself is under test.
+Deno.test('article lookups send JSON containment filters, never "[object Object]"', async () => {
+  const urls: URL[] = [];
+  const db = createClient('https://example.supabase.co', 'test-key', {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: (input: RequestInfo | URL) => {
+        urls.push(new URL(input instanceof Request ? input.url : String(input)));
+        return Promise.resolve(new Response('[]', { headers: { 'content-type': 'application/json' } }));
+      },
+    },
+  });
+  await loadTitlePlotContent(db as never, 'movie', 1421903, []);
+  const filters = urls
+    .filter((url) => url.pathname === '/rest/v1/marketing_posts')
+    .map((url) => url.searchParams.get('tmdb_refs'))
+    .sort();
+  assertEquals(filters, [
+    'cs.[{"media_type":"movie","id":1421903}]',
+    'cs.[{"media_type":"movie","tmdb_id":1421903}]',
+  ]);
+  for (const url of urls) assertEquals(url.href.includes('object'), false, url.href);
+  assertStringIncludes(urls[0].search, 'status=in.');
 });

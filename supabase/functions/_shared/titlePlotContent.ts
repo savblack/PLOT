@@ -91,7 +91,10 @@ async function fetchArticles(db: TitleDb, type: 'movie' | 'tv', id: number): Pro
   const articleQuery = (ref: { media_type: string; id?: number; tmdb_id?: number }) =>
     db.from('marketing_posts')
       .select('slug,copy,tmdb_refs,scheduled_for')
-      .contains('tmdb_refs', [ref])
+      // tmdb_refs is jsonb, so the filter value must be a JSON string. Passing the
+      // array itself makes supabase-js build a Postgres array literal and print each
+      // object as "[object Object]", which the database rejects with a 400.
+      .contains('tmdb_refs', JSON.stringify([ref]))
       .in('status', visible)
       .lte('scheduled_for', new Date().toISOString())
       .order('scheduled_for', { ascending: false })
