@@ -6,7 +6,7 @@
 // Where it departs from the mockup, on purpose: the mockup's covers are
 // placeholders with the title set on them. Real posters carry their own
 // title, so only the kind label is set on the artwork here.
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { posterUrl } from '../utils/images.js';
 import PlotLogo from '../components/PlotLogo.jsx';
 import Icon from '../components/Icon.jsx';
@@ -25,8 +25,12 @@ const F = ONBOARDING_FLOW;
 const P = F.pick5;
 const S = F.importSources;
 
-// Two rows of four on desktop while a tab loads.
+// Two rows of four on desktop while a tab loads; one row while the next
+// stretch of the list is on its way.
 const SKELETON_COUNT = 8;
+const MORE_SKELETON_COUNT = 4;
+// Fetch the next stretch this far before the end of the grid comes into view.
+const LOAD_MORE_MARGIN = '800px';
 
 function Tile({ item, status, onPick, onRemove }) {
   const title = item.title || item.name || F.untitled;
@@ -70,6 +74,7 @@ function SkeletonTile() {
  * @param {{
  *   saving: boolean, saveError: string | null, onSkip: () => void, onContinue: () => void,
  *   titles: ReturnType<typeof import('@plot/core/onboardingPick5.js').useOnboardingPickTitles>,
+ *   onContinue: saves the picks and leaves for Home; there is no later step.
  *   picks: import('@plot/core/onboardingPick5.js').Pick[],
  *   progress: { count: number, remaining: number, ready: boolean },
  *   onPick: (item: any, status: 'want' | 'seen') => void, onRemove: (item: any) => void,
@@ -82,6 +87,24 @@ export default function OnboardingPick5({ saving, saveError, onSkip, onContinue,
   const gridRef = useRef(null);
   useSeedTileTimer({ active: true, gridRef, itemCount: titles.items.length });
 
+  // The grid scrolls on: when its end nears, ask for the next stretch. The
+  // observer is rebuilt as titles arrive, so a screen tall enough to still
+  // show the end asks again.
+  const pageRef = useRef(null);
+  const endRef = useRef(null);
+  const { hasMore, loadMore } = titles;
+  const shownCount = titles.items.length;
+  useEffect(() => {
+    const end = endRef.current;
+    if (!hasMore || !end || typeof IntersectionObserver === 'undefined') return undefined;
+    const observer = new IntersectionObserver(
+      (entries) => { if (entries.some(entry => entry.isIntersecting)) loadMore(); },
+      { root: pageRef.current, rootMargin: LOAD_MORE_MARGIN },
+    );
+    observer.observe(end);
+    return () => observer.disconnect();
+  }, [hasMore, loadMore, shownCount]);
+
   const sources = availableImportSources(getConfig());
   const failed = titles.searchFailed || titles.loadFailed;
   const noResults = titles.hasQuery && !titles.searching && !titles.searchFailed && titles.items.length === 0;
@@ -93,7 +116,7 @@ export default function OnboardingPick5({ saving, saveError, onSkip, onContinue,
   );
 
   return (
-    <div className="p5-page">
+    <div className="p5-page" ref={pageRef}>
       <div className="p5-topbar">
         <PlotLogo />
         <button type="button" className="p5-skip p5-only-wide" disabled={saving} onClick={onSkip}>{P.skip}</button>
@@ -157,7 +180,9 @@ export default function OnboardingPick5({ saving, saveError, onSkip, onContinue,
               : titles.items.map(item => (
                 <Tile key={pickKey(item)} item={item} status={pickStatus(picks, item)} onPick={onPick} onRemove={onRemove} />
               ))}
+            {titles.loadingMore && Array.from({ length: MORE_SKELETON_COUNT }, (_, i) => <SkeletonTile key={`more-${i}`} />)}
           </ul>
+          <div ref={endRef} aria-hidden="true" />
         </main>
 
         <aside className={`p5-side${sourcesOpen ? ' is-open' : ''}`}>

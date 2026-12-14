@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  PICK_TARGET, filterPickTab, loadPickTitles, pickKey, pickKind, pickProgress, pickStatus, removePick, setPick, splitPicks,
+  PICK_TARGET, appendPickTitles, filterPickTab, loadPickTitles, pickKey, pickKind, pickProgress, pickStatus, removePick, setPick, splitPicks,
 } from '../../onboardingPick5.js';
 import { STAGE_B_ENABLED } from '../../features.js';
 import { ONBOARDING_FLOW } from '../../copy/onboardingFlow.js';
@@ -73,7 +73,7 @@ test('the save gets wanted and seen titles apart', () => {
 test('each tab loads from its own source and stamps the type', async () => {
   const calls = [];
   const tmdb = {
-    getTrending: async (type, time) => { calls.push(['trending', type, time]); return { results: [{ id: -1, poster_path: '/a.jpg' }, { id: -2, poster_path: null }] }; },
+    getTrending: async (type, time, pages) => { calls.push(['trending', type, time, pages]); return { results: [{ id: -1, poster_path: '/a.jpg' }, { id: -2, poster_path: null }] }; },
     discoverTV: async (params) => { calls.push(['discover', params]); return { results: [{ id: -3, poster_path: '/c.jpg', genre_ids: [16], original_language: 'ja' }] }; },
   };
   const movies = await loadPickTitles(tmdb, 'movie');
@@ -83,8 +83,15 @@ test('each tab loads from its own source and stamps the type', async () => {
   const animeLoad = await loadPickTitles(tmdb, 'anime');
   assert.equal(animeLoad.ok, true);
   assert.equal(pickKind(animeLoad.items[0]), 'anime');
-  assert.deepEqual(calls[0], ['trending', 'movie', 'week']);
-  assert.deepEqual(calls[2], ['discover', { with_genres: '16', with_original_language: 'ja', sort_by: 'popularity.desc' }]);
+  assert.deepEqual(calls[0], ['trending', 'movie', 'week', [1, 2, 3]]);
+  assert.deepEqual(calls[2], ['discover', { with_genres: '16', with_original_language: 'ja', sort_by: 'popularity.desc', page: 1 }]);
+  // The grid scrolls on: each later batch is the next stretch of the same list.
+  await loadPickTitles(tmdb, 'tv', 2);
+  await loadPickTitles(tmdb, 'anime', 2);
+  await loadPickTitles(tmdb, 'all', 1);
+  assert.deepEqual(calls[3], ['trending', 'tv', 'week', [7, 8, 9]]);
+  assert.equal(calls[4][1].page, 3);
+  assert.deepEqual(calls[5], ['trending', 'all', 'week', [4, 5, 6]]);
 });
 
 test('a load that failed says so instead of showing an empty grid', async () => {
@@ -93,6 +100,17 @@ test('a load that failed says so instead of showing an empty grid', async () => 
   assert.deepEqual(await loadPickTitles(down, 'anime'), { ok: false, items: [] });
   const throws = { getTrending: async () => { throw new Error('offline'); }, discoverTV: async () => { throw new Error('offline'); } };
   assert.deepEqual(await loadPickTitles(throws, 'tv'), { ok: false, items: [] });
+});
+
+test('a later batch joins on without repeats, and nothing new ends the list', () => {
+  const shown = [movie(1), show(2)];
+  const joined = appendPickTitles(shown, [show(2), movie(3), movie(3)]);
+  assert.deepEqual(joined.items.map((i) => i.id), [-1, -2, -3]);
+  assert.equal(joined.done, false);
+  const ended = appendPickTitles(shown, [movie(1)]);
+  assert.equal(ended.items, shown);
+  assert.equal(ended.done, true);
+  assert.equal(appendPickTitles(shown, []).done, true);
 });
 
 test('the button counts down, and the copy has no em dashes', () => {

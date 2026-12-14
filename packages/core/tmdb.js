@@ -565,9 +565,11 @@ export const tmdb = {
   },
 
   /* ── Trending ── */
-  getTrending: async (type = 'all', time = 'day') => {
+  // `pageNumbers` is for a caller that keeps going past the first three pages
+  // (onboarding's Pick 5 grid, which scrolls on).
+  getTrending: async (type = 'all', time = 'day', pageNumbers = [1, 2, 3]) => {
     const pages = await Promise.all(
-      [1, 2, 3].map(page => fetchFromTMDB(`/trending/${type}/${time}`, { page }))
+      pageNumbers.map(page => fetchFromTMDB(`/trending/${type}/${time}`, { page }))
     );
     return { results: pages.flatMap(p => p?.results ?? []) };
   },

@@ -5,8 +5,9 @@
  * app/onboarding/seed.tsx in place of the old poster grid while
  * STAGE_B_ENABLED is on. The titles, the tabs, the search and the rules for
  * a pick all come from @plot/core/onboardingPick5.js, so the two apps cannot
- * drift. The picks live in the flow context and are saved once, when the
- * services step finishes.
+ * drift. Pick 5 is the whole of setup: Continue saves the picks and opens
+ * Home, where the "Get set up" card asks about services. The grid scrolls
+ * on, fetching the next stretch of the list as its end nears.
  *
  * Where it departs from the mockup, on purpose (the same two as web): real
  * posters carry their own title, so only the kind label is set on the
@@ -146,9 +147,15 @@ export default function OnboardingPick5() {
   };
   const closeSheet = () => { start.close(); };
 
-  const onContinue = () => {
+  // Continue is the end of setup. Same guard as Skip: the write lands before
+  // anyone navigates, and a failed save stays here so it can be retried.
+  const onContinue = async () => {
+    if (committedRef.current) return;
+    committedRef.current = true;
     flow.completeStep('seed');
-    router.push('/onboarding/services');
+    const ok = await flow.save({ skipServices: true });
+    if (!ok) { committedRef.current = false; return; }
+    router.replace('/(app)');
   };
 
   const failed = titles.searchFailed || titles.loadFailed;
@@ -316,6 +323,13 @@ export default function OnboardingPick5() {
         }
         columnWrapperStyle={styles.row}
         contentContainerStyle={[styles.list, { paddingBottom: BAR_H + insets.bottom + spacing.xl }]}
+        onEndReached={titles.hasMore ? titles.loadMore : undefined}
+        onEndReachedThreshold={0.8}
+        ListFooterComponent={titles.loadingMore ? (
+          <View style={styles.row}>
+            {SKELETON.slice(0, COLUMNS).map(item => <View key={item.id}>{renderTile({ item })}</View>)}
+          </View>
+        ) : null}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       />
@@ -360,7 +374,7 @@ export default function OnboardingPick5() {
 const makeStyles = (colors: Palette) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   list: { width: '100%', maxWidth: 420, alignSelf: 'center', paddingHorizontal: spacing.lg, paddingTop: spacing.lg },
-  row: { gap: GUTTER, marginBottom: spacing.xl },
+  row: { flexDirection: 'row', gap: GUTTER, marginBottom: spacing.xl },
 
   meter: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.lg },
   meterBar: { flex: 1, flexDirection: 'row', gap: 6 },

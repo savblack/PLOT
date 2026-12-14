@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import OnboardingPick5 from '../pages/OnboardingPick5.jsx';
 import { ONBOARDING_FLOW } from '../copy/onboardingFlow.js';
 import { filterPickTab, pickProgress, removePick, setPick } from '@plot/core/onboardingPick5.js';
@@ -25,15 +25,20 @@ const importStart = {
   pick: noop, close: noop, attachFiles: noop, upload: noop, connect: noop, startJob: noop, addAnother: noop,
 };
 
-function Preview({ initialPicks = [], loading = false, loadFailed = false }) {
+// The next stretch of the list, handed over once when the grid asks for more.
+const MORE_TITLES = [movie(9, 'Second Wind'), show(10, 'Late Trains'), anime(11, 'Salt and Ink'), movie(12, 'Harbor Lights')];
+
+function Preview({ initialPicks = [], loading = false, loadFailed = false, endless = false }) {
   const [picks, setPicks] = useState(initialPicks);
+  const [all, setAll] = useState(TITLES);
   const [tab, setTab] = useState('all');
   const [query, setQuery] = useState('');
   const hasQuery = !!query.trim();
-  const shown = filterPickTab(TITLES, tab).filter(t => !hasQuery || (t.title || t.name).toLowerCase().includes(query.trim().toLowerCase()));
+  const shown = filterPickTab(all, tab).filter(t => !hasQuery || (t.title || t.name).toLowerCase().includes(query.trim().toLowerCase()));
   const titles = {
     tab, setTab, query, setQuery, hasQuery, items: loading || loadFailed ? [] : shown,
     loading, loadFailed, retryLoad: noop, searching: false, searchFailed: false, retrySearch: noop,
+    hasMore: endless && all.length === TITLES.length, loadMore: () => setAll([...TITLES, ...MORE_TITLES]), loadingMore: false,
   };
   return (
     <OnboardingPick5
@@ -89,6 +94,17 @@ export const UnlocksAtFive = {
     // The same answer again takes the pick back.
     await userEvent.click(canvas.getByRole('button', { name: P.seenLabel('Rainy Sunday') }));
     await expect(continueButton()).toBeDisabled();
+  },
+};
+
+// The grid scrolls on: with its end in view it asks for the next stretch.
+export const LoadsMore = {
+  tags: ['interaction-test'],
+  render: () => <Preview endless />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await waitFor(() => expect(canvas.getByText(P.caption('Harbor Lights', P.kinds.movie))).toBeInTheDocument());
+    await expect(canvas.getByText(P.caption('The Quiet Night', P.kinds.movie))).toBeInTheDocument();
   },
 };
 

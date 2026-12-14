@@ -21,21 +21,24 @@
 
 ## Checks
 
-- Passed: `pnpm run check`, `pnpm run test:unit` (the one Postgres-backed test only outside the sandbox), `pnpm run copy:check`, `pnpm run core:check`, `pnpm --filter @plot/mobile run typecheck`, the story's two interaction tests.
+- Passed: `pnpm run check`, `pnpm run test:unit` (the one Postgres-backed test only outside the sandbox), `pnpm run copy:check`, `pnpm run core:check`, `pnpm --filter @plot/mobile run typecheck`, the story's three interaction tests.
 - **Not done:** the screen has not been run with the switch on against real TMDB titles or a real save, on web or on an iPhone simulator. Do that before the switch is flipped.
+
+## Decided by Savannah (2026-12-14)
+
+- "Do what Figma says": Pick 5 is the whole of setup and Continue opens Home. "Where do you watch?" is no longer asked during setup when the switch is on. Figma puts it on Home's "Get set up" card, which is **not built yet**, so with the switch on a new account can only choose services in Settings. Build that card before the switch is turned on.
+- The grid scrolls on (endless), as the Figma GridTile note says. Built: trending pages three at a time, anime one discover page at a time, repeats dropped, an empty batch ends the list.
+- The phone mockups get a search field. Done in Figma: a SearchField instance ("Search for one you love") under the type tabs in `209:14290` (node `342:15168`) and `152:364` (node `342:15173`).
 
 ## Decisions made (reversible)
 
-- Until Home's "Get set up" card exists, "Where do you watch?" still follows Pick 5. The design moves services onto that card.
 - A queued import unlocks Continue ("Imported titles count toward your 5"): imported titles arrive in the background and cannot be counted on the screen.
 - Anime means Japanese animation (TMDB genre 16, original language `ja`). It is a label; the title is still saved as a movie or a show.
 - Real posters carry their own title, so only the kind label sits on the artwork. The mockup's covers are placeholders.
-- The grid shows one load per tab (48 titles), not the endless scroll the Figma note describes.
-- iPhone keeps a search field; the mobile mockup shows none.
 
 ## Next action
 
-Build the Stage B Home (new user with the "Get set up" card, returning, skipped) on web, then iPhone, behind the same switch. Then the web top navigation and five-item iPhone tab bar (#1874), then For You (#1872).
+Build the Stage B Home, starting with the "Get set up" card (it now carries the services step) (new user, returning, skipped) on web, then iPhone, behind the same switch. Then the web top navigation and five-item iPhone tab bar (#1874), then For You (#1872).
 
 ## Approvals
 

@@ -202,8 +202,11 @@ export const MEDIA_CATALOG_ENABLED = false;
  * design system, "Stage B /" frames): movies and TV only. Off, both apps show
  * the onboarding and Home they have always shown. On, each screen that has
  * been built so far swaps to its Stage B version:
- * - Onboarding step 1 is "Pick 5 to get going" (@plot/core/onboardingPick5.js).
- *   Until Home's "Get set up" card exists, "Where do you watch?" still follows.
+ * - Onboarding is one step, "Pick 5 to get going" (@plot/core/onboardingPick5.js),
+ *   then Home. "Where do you watch?" is not asked during setup: the design
+ *   moves it to Home's "Get set up" card, which is NOT built yet. Until it is,
+ *   a new account can only choose services in Settings, so build that card
+ *   before this switch is turned on.
  * Not built yet, so not behind this switch yet: the new Home, the web top
  * navigation, the five-item iPhone tab bar and For You. Do not flip this
  * without Savannah's yes.

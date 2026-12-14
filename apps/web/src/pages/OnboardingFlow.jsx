@@ -61,7 +61,9 @@ export default function OnboardingFlow() {
   // title opens once setup is done. The same goes for a list picked on the
   // theplot.tv homepage (try before sign-up), which the app shell saves.
   const [pendingSave] = useState(() => readPendingSave() || readPendingPicks());
-  const [step, setStep] = useState(() => (searchParams.get('import') ? 'import' : pendingSave ? 'services' : 'seed'));
+  // Stage B has one step, Pick 5: its import sources open in place, and
+  // services are chosen from Home, so there is nowhere else to start.
+  const [step, setStep] = useState(() => (STAGE_B_ENABLED ? 'seed' : searchParams.get('import') ? 'import' : pendingSave ? 'services' : 'seed'));
   const [saveError, setSaveError] = useState(null);
   const [saving, setSaving] = useState(false);
   const premium = usePremium(null);
@@ -369,8 +371,21 @@ export default function OnboardingFlow() {
     committedRef.current = true;
     completeStep('services', { skipped });
     const providers = skipped ? [] : services.filter(s => selectedServiceIds.includes(s.id));
-    const picked = STAGE_B_ENABLED ? splitPicks(picks) : { want: seedSelected, seen: [] };
-    const ok = await save({ seeds: picked.want, seen: picked.seen, providers });
+    const ok = await save({ seeds: seedSelected, providers });
+    if (!ok) { committedRef.current = false; return; }
+    const path = await exitPath();
+    if (path) navigate(path, { replace: true });
+  };
+
+  // Stage B: Pick 5 is the whole of setup. Continue saves the picks and opens
+  // Home, where the "Get set up" card asks about services (Figma, "Stage B /
+  // Home"). Same guard as finish(): a failed save stays here and can be retried.
+  const finishFromPicks = async () => {
+    if (committedRef.current) return;
+    committedRef.current = true;
+    completeStep('seed');
+    const { want, seen } = splitPicks(picks);
+    const ok = await save({ seeds: want, seen, providers: [] });
     if (!ok) { committedRef.current = false; return; }
     const path = await exitPath();
     if (path) navigate(path, { replace: true });
@@ -402,7 +417,7 @@ export default function OnboardingFlow() {
         saving={saving}
         saveError={saveError}
         onSkip={() => trackSkip(skipToHome)}
-        onContinue={() => { completeStep('seed'); setStep('services'); }}
+        onContinue={finishFromPicks}
         titles={pickTitles}
         picks={picks}
         progress={pickProgress(picks, { importQueued: importStart.jobs.length > 0 })}
