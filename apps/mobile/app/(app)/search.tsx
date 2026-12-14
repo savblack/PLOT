@@ -2,6 +2,8 @@
 // no key hints. Fetching and merging stay in useUnifiedSearch. The "Search
 // in" row narrows it to one page's own titles; which rows a page holds is
 // core's (placeSearchRows and friends), gathering them is this screen's.
+import { STAGE_B_ENABLED } from '@plot/core/features.js';
+import SearchStageB from '../../components/stageB/SearchStageB';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, FlatList, Image, Pressable, ScrollView,
@@ -195,7 +197,7 @@ function rowFacts(item: Hit, genres: { id: number; name: string }[], art: Return
   };
 }
 
-export default function SearchScreen() {
+function LiveSearchScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
@@ -594,3 +596,8 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     maxWidth: 300,
   },
 });
+
+// Stage B's screen (components/stageB/SearchStageB.tsx) takes this one's place while its switch is on.
+export default function SearchScreen() {
+  return STAGE_B_ENABLED ? <SearchStageB /> : <LiveSearchScreen />;
+}

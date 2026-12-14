@@ -41,6 +41,8 @@
 
 - **Sign in and Create account on web (2026-12-15):** a restyle only. `apps/web/src/pages/AuthPage.jsx` takes a `stageB` prop (default: the switch) that adds the class `auth-page--stage-b` and swaps the left shelf for three covers (`components/stageB/AuthCoversStageB.jsx`); the look is `components/stageB/AuthStageB.css`. The form, captcha, magic link and sign-in logic are untouched. Seen once in Storybook with a throwaway full-page story (1440 wide); the committed story draws the covers only, because the real form needs Supabase. Departures: "Forgot password?" stays under the password field instead of sharing a row with the button; the magic link line stays; the sub-heading keeps the live wording.
 
+- **iPhone Search and Calendar (2026-12-15):** `apps/mobile/components/stageB/SearchStageB.tsx` and `CalendarStageB.tsx`, on the same shared rules as web (`searchStageB.js`, `calendarStageB.js`). A helper agent wrote both and was cut off by a usage limit before wiring or reporting; the coordinator added the switch in `app/(app)/search.tsx` and `calendar.tsx` (the old screens are now `LiveSearchScreen` and `LiveCalendarScreen`). Typecheck and lint pass. **Not compared against the Figma frames by eye, and never run on a device.**
+
 ## Checks
 
 - 2026-12-15, after For You: `pnpm run check` passed (bundle initial 78.2 / 82.0 KB), `pnpm run copy:check`, `pnpm run core:check`, `node --test packages/core/tests/unit/forYou.test.js` (14 pass), story tests for For You, Home and navigation (12 pass). `pnpm run test:unit` was last run before For You: one failure, `record_title_page_index inserts, then writes only when stale or renamed` (Postgres-backed, touches no file on this branch, cause not found yet). Re-check before a pull request.
