@@ -117,6 +117,45 @@ export function historySectionsToPull(
   return { movies: changed('movies'), shows: changed('episodes') };
 }
 
+// ── Watchlist: seen stamps and going stale ────────────────────────────────────
+//
+// Two syncs for one account can overlap. Each reads the Trakt watchlist at its
+// own moment, so neither may undo what the other learned. Two rules do that:
+//
+//   1. last_seen_at only moves forward (laterStamp). A run that read Trakt
+//      earlier but writes later cannot pull a row's stamp back.
+//   2. A run stamps what it saw with a time taken AFTER its read finished
+//      (seenAt), and marks stale only rows last seen BEFORE its read began
+//      (staleBefore), and never a row with no stamp yet.
+//
+// Why no title on Trakt can end stale: say run R marks row X stale while X is on
+// Trakt. X was not in R's read (R stamps its own rows with seenAt, which is not
+// before staleBefore), so X was added after R's read began. Any run that did see
+// X read Trakt after that, so stamped it with a time after R's read began, and
+// rule 1 keeps it there. A row just inserted and not yet stamped has no stamp,
+// and is left alone. Either way X is not "before staleBefore".
+
+/** Slack for two function instances whose clocks differ slightly. */
+export const STALE_MARGIN_MS = 60_000;
+
+/** The two times one sync uses. `fetchStartedMs` is taken before the watchlist is asked for, `nowMs` after it arrived. */
+export function watchlistStamps(fetchStartedMs: number, nowMs: number, marginMs = STALE_MARGIN_MS): { seenAt: string; staleBefore: string } {
+  return {
+    seenAt: new Date(Math.max(nowMs, fetchStartedMs)).toISOString(),
+    staleBefore: new Date(fetchStartedMs - marginMs).toISOString(),
+  };
+}
+
+/** Rule 1, as the stamping update applies it: write only over nothing or an older time. */
+export function laterStamp(existing: string | null, seenAt: string): string {
+  return existing !== null && Date.parse(existing) >= Date.parse(seenAt) ? existing : seenAt;
+}
+
+/** Rule 2, as the stale update applies it. */
+export function judgedStale(lastSeenAt: string | null, staleBefore: string): boolean {
+  return lastSeenAt !== null && Date.parse(lastSeenAt) < Date.parse(staleBefore);
+}
+
 // ── Watchlist rows with and without a poster ──────────────────────────────────
 
 /**

@@ -105,6 +105,11 @@ set local request.jwt.claims = :A_CLAIMS;
 set local request.path = '/rpc/is_premium';
 select case when public.is_premium(:B) = false then 'PASS' else 'FAIL' end
   || '  a direct call cannot read another account''s Premium state';
+-- The same question through GraphQL, which serves functions as query fields.
+set local request.path = '/rpc/graphql';
+select case when public.is_premium(:B) = false then 'PASS' else 'FAIL' end
+  || '  a GraphQL call cannot read another account''s Premium state';
+set local request.path = '/rpc/is_premium';
 -- A asks about itself, both ways the apps can.
 select case when public.is_premium() = false and public.is_premium(:A) = false then 'PASS' else 'FAIL' end
   || '  a free account still reads its own state as free';

@@ -30,7 +30,7 @@ import { AUTH_PAGE, MIN_PASSWORD_LENGTH } from '@plot/core/copy/authPage.js';
 import { SHOW_APPLE_LOGIN, SHOW_GOOGLE_LOGIN } from '../../lib/launchFeatures';
 import { hasSignedInBefore } from '../../lib/signedInBefore';
 import { rememberBypassSignup, reportBypassSignupConfirmed } from '../../lib/bypassSignupReport';
-import { rememberPendingAuthLink } from '../../lib/magicLink';
+import { rememberPendingAuthLink, settlePendingOAuth } from '../../lib/magicLink';
 import PlotWordmark from '../../components/PlotWordmark';
 import { useDialog } from '../../components/Dialog';
 
@@ -741,6 +741,7 @@ export default function AuthScreen() {
       if (error) throw error;
       if (!data.url) throw new Error('Google sign-in returned no URL');
       const result = await WebBrowser.openAuthSessionAsync(data.url, AUTH_APP_CALLBACK);
+      await settlePendingOAuth(result.type === 'success');
       if (result.type !== 'success') return; // cancelled or dismissed
       const tokens = sessionFromRedirect(result.url);
       if (!tokens) throw new Error('Google sign-in returned no session');

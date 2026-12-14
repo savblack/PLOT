@@ -90,9 +90,24 @@ export function pushMessageFor(group) {
 
 // The ledger has no status for "we cannot tell whether this went out" (the
 // status check allows pending, sent, failed, disabled). Such a delivery is
-// stored as failed with its attempts already used up, which pushAction below
-// never retries, and with this note so it can be told apart from a real failure.
-export const PUSH_UNKNOWN_ERROR = 'outcome unknown: not retried';
+// stored as failed with this note, and gets exactly one more try on a later
+// run: dropping a whole batch for good during a provider slowdown is worse than
+// a rare repeat. A second unknown outcome is final.
+export const PUSH_UNKNOWN_ERROR = 'outcome unknown';
+
+/**
+ * The attempts to store on a delivery whose outcome is unknown. `claimed` is the
+ * count it was claimed with for the send that just ended (1 for a first send).
+ *
+ * One below the limit leaves room for exactly one retry: taking it again raises
+ * the count to the limit, and nothing at the limit is ever sent again, whatever
+ * that last try ends as. A delivery already at the limit stays there (final).
+ *
+ * @param {number} claimed
+ */
+export function unknownAttempts(claimed) {
+  return claimed >= PUSH_MAX_ATTEMPTS ? PUSH_MAX_ATTEMPTS : PUSH_MAX_ATTEMPTS - 1;
+}
 
 /**
  * What a thrown request to the provider means for the deliveries it carried.
@@ -100,11 +115,10 @@ export const PUSH_UNKNOWN_ERROR = 'outcome unknown: not retried';
  *   'not_sent'  the connection was never made (name lookup or connect failed),
  *               so no push left. Safe to retry.
  *   'unknown'   anything else, above all a timeout: the request may have been
- *               written and accepted before we stopped listening. Retrying would
- *               put the same push on someone's phone twice, so it is not retried.
+ *               written and accepted before we stopped listening. It is retried
+ *               once, on a later run, and never again (unknownAttempts).
  *
- * Anything unrecognised is 'unknown'. Missing a push is the smaller harm: the
- * notification is still in the app, which is the source of truth.
+ * Anything unrecognised is 'unknown'.
  *
  * @param {unknown} error
  * @returns {'not_sent' | 'unknown'}
@@ -151,11 +165,15 @@ export function receiptUpdate(receipt) {
   };
 }
 
-/** @param {{ status: string, attempts: number, claimed_at: string | null } | null} delivery
+/** @param {{ status: string, attempts: number, claimed_at: string | null, error?: string | null } | null} delivery
  *  @param {number} now */
 export function pushAction(delivery, now) {
   if (!delivery) return 'claim';
   if (delivery.status === 'sent' || delivery.status === 'disabled' || delivery.attempts >= PUSH_MAX_ATTEMPTS) return null;
+  // An unknown outcome waits out the lease before its one retry, so the retry is
+  // a later run's, well after whatever made the provider slow.
+  if (delivery.status === 'failed' && delivery.error === PUSH_UNKNOWN_ERROR
+    && delivery.claimed_at && now - Date.parse(delivery.claimed_at) < PUSH_LEASE_MS) return null;
   if (delivery.status === 'failed') return 'retry';
   if (delivery.status === 'pending' && (!delivery.claimed_at || now - Date.parse(delivery.claimed_at) >= PUSH_LEASE_MS)) return 'reclaim';
   return null;

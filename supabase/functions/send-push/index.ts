@@ -9,8 +9,8 @@ import { serviceKey } from '../_shared/serviceKey.ts';
 import { hasServiceRoleBearer } from '../_shared/internalWebhook.ts';
 import { errorText, reportLog } from '../_shared/posthogLog.ts';
 import {
-  PUSH_LOOK_BACK_DAYS, PUSH_MAX_ATTEMPTS, PUSH_TYPES, PUSH_UNKNOWN_ERROR, groupPushes, inQuietHours, pushAction, pushBlocked,
-  pushMessageFor, pushSendFailure,
+  PUSH_LOOK_BACK_DAYS, PUSH_TYPES, PUSH_UNKNOWN_ERROR, groupPushes, inQuietHours, pushAction, pushBlocked,
+  pushMessageFor, pushSendFailure, unknownAttempts,
 } from '../_shared/pushDelivery.js';
 import { writeDeliveries, type DeliveryPatch } from '../_shared/pushLedger.ts';
 
@@ -20,7 +20,7 @@ type Notification = Pick<Database['public']['Tables']['notifications']['Row'],
   'season_number' | 'episode_number' | 'episode_count' | 'release_kind' | 'provider_name'>;
 type Token = Pick<Database['public']['Tables']['push_tokens']['Row'], 'token' | 'user_id'>;
 type Delivery = Pick<Database['public']['Tables']['push_deliveries']['Row'],
-  'notification_id' | 'token' | 'status' | 'attempts' | 'claimed_at'>;
+  'notification_id' | 'token' | 'status' | 'attempts' | 'claimed_at' | 'error'>;
 type Candidate = { notification: Notification; token: Token; delivery: Delivery | null; action: 'claim' | 'retry' | 'reclaim' };
 
 const DB_URL = Deno.env.get('SUPABASE_URL')!;
@@ -117,7 +117,7 @@ async function deliveries(db: Db, rows: Notification[]) {
     // 1000 rows returned at once. A failed row cut off here would never be retried.
     for (let from = 0; ; from += PAGE) {
       const { data, error } = await db.from('push_deliveries')
-        .select('notification_id,token,status,attempts,claimed_at').in('notification_id', group)
+        .select('notification_id,token,status,attempts,claimed_at,error').in('notification_id', group)
         .order('notification_id').order('token').range(from, from + PAGE - 1);
       if (error) throw new Error(`deliveries read failed: ${error.message}`);
       for (const row of data ?? []) out.set(key(row.notification_id, row.token), row);
@@ -248,10 +248,16 @@ Deno.serve(async req => {
         failure = null;
       } catch (error) {
         reportLog('send-push', 'error', `send-push request ${failure === 'unknown' ? 'outcome unknown, not retried' : 'failed'}: ${errorText(error)}`);
-        // In doubt: use up the attempts so no later run sends it again (pushAction).
-        await writeDeliveries(db, mark(claimed.flat(), failure === 'unknown'
-          ? { status: 'failed', attempts: PUSH_MAX_ATTEMPTS, error: PUSH_UNKNOWN_ERROR }
-          : { status: 'failed', error: 'provider request failed' }));
+        // In doubt: one more try on a later run, then final (unknownAttempts). This
+        // run cannot pick the row up again: its candidates were chosen before the
+        // loop, and the row is 'failed', which the lease reclaim never touches.
+        await writeDeliveries(db, failure === 'unknown'
+          ? claimed.flat().map(c => ({
+            notification_id: c.notification.id, token: c.token.token, status: 'failed', error: PUSH_UNKNOWN_ERROR,
+            // What claimAll stored for this send: 1 for a fresh claim, one more than before for a retake.
+            attempts: unknownAttempts(c.action === 'claim' ? 1 : (c.delivery?.attempts ?? 0) + 1),
+          }))
+          : mark(claimed.flat(), { status: 'failed', error: 'provider request failed' }));
         if (failure === 'unknown') unknown += claimed.length; else failed += claimed.length;
         continue;
       }

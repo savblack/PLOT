@@ -29,7 +29,7 @@ import { serviceKey } from '../_shared/serviceKey.ts'
 import { workerActingUser } from '../_shared/workerActingUser.ts'
 import { reportError } from '../_shared/posthogLog.ts'
 import {
-  OutboxPayloadError, TraktAuthError, TraktHttpError, historySectionsToPull, outboxFailure, safeTraktError, splitByPoster,
+  OutboxPayloadError, TraktAuthError, TraktHttpError, historySectionsToPull, outboxFailure, safeTraktError, splitByPoster, watchlistStamps,
 } from '../_shared/traktSyncPolicy.ts'
 
 const corsHeaders = {
@@ -49,6 +49,8 @@ const TMDB_TIMEOUT_MS = 10_000
 // stopping it early would drop the same oldest pages on every run.
 const SYNC_DEADLINE_MS = 100_000
 const PAGE_SIZE = 1000
+// PostgREST puts .in() lists in the URL, so keep each one short.
+const STAMP_CHUNK = 200
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -388,6 +390,9 @@ async function upsertTraktData(
   watchlistItems: TraktItem[],
   historyItems: HistoryItem[],
   deadline = Infinity,
+  // When the read of the Trakt watchlist began. Defaults to "now", which only
+  // makes this run judge less stale, never more.
+  fetchStartedAt = Date.now(),
 ) {
   const userId = integration.user_id
   const integrationId = integration.id
@@ -403,9 +408,9 @@ async function upsertTraktData(
   const poster = (mediaType: string, tmdbId: number | null) =>
     tmdbId != null ? (posterMap.get(`${mediaType}:${tmdbId}`) ?? null) : null
 
-  // Every row seen in this run carries this one stamp, which is what marks the
-  // rest stale below.
-  const seenStamp = new Date().toISOString()
+  // seenAt stamps what this run saw; staleBefore is the line for what it may
+  // call gone. See "Watchlist: seen stamps and going stale" in traktSyncPolicy.ts.
+  const { seenAt, staleBefore } = watchlistStamps(fetchStartedAt, Date.now())
 
   // Upsert integration_items
   const integrationRows = watchlistItems.map(item => ({
@@ -423,7 +428,10 @@ async function upsertTraktData(
     sync_state: 'active',
     availability: {},
     raw: {},
-    last_seen_at: seenStamp,
+    // last_seen_at is deliberately not written here. An upsert would overwrite
+    // it whatever was there, and an overlapping sync that read Trakt earlier
+    // would pull a newer stamp back. It is stamped forward-only just below; a
+    // new row has none until then, and a row with none is never marked stale.
     watched_at: null,
   }))
 
@@ -434,23 +442,35 @@ async function upsertTraktData(
     if (error) throw error
   }
 
-  // Mark previously active items that are no longer in the watchlist as stale.
-  // Everything still on it was just stamped with seenStamp, so anything active
-  // with an older stamp (or none) has gone. The old filter listed every id still
-  // on the watchlist in the URL; a large watchlist overflowed it, the request
-  // was refused, nobody checked, and removed titles stayed active for good.
-  // Only reached when the whole watchlist was read and the upsert above worked.
-  const staleBase = () => supabaseAdmin
+  // Stamp what this run saw, forward only: a row keeps a later stamp another
+  // sync gave it. The ids go in the URL, so a couple of hundred at a time.
+  const seenIds = [...new Set(integrationRows.map(r => r.external_id))]
+  for (let i = 0; i < seenIds.length; i += STAMP_CHUNK) {
+    const { error } = await supabaseAdmin
+      .from('integration_items')
+      .update({ last_seen_at: seenAt })
+      .eq('integration_id', integrationId)
+      .eq('source', 'trakt_watchlist')
+      .in('external_id', seenIds.slice(i, i + STAMP_CHUNK))
+      .or(`last_seen_at.is.null,last_seen_at.lt.${seenAt}`)
+    if (error) throw error
+  }
+
+  // Mark previously active items that are no longer in the watchlist as stale:
+  // anything last seen before this run began reading Trakt. No id list in the
+  // URL (the old filter listed every id still on the watchlist; a large one
+  // overflowed it, the request was refused, nobody checked, and removed titles
+  // stayed active for good). A row with no stamp is one another sync has just
+  // inserted and not yet stamped, so `lt` leaving it out is intended.
+  // Only reached when the whole watchlist was read and the writes above worked.
+  const { error: staleError } = await supabaseAdmin
     .from('integration_items')
     .update({ sync_state: 'stale' })
     .eq('integration_id', integrationId)
     .eq('source', 'trakt_watchlist')
     .eq('sync_state', 'active')
-
-  const { error: staleError } = await staleBase().lt('last_seen_at', seenStamp)
+    .lt('last_seen_at', staleBefore)
   if (staleError) throw staleError
-  const { error: unseenError } = await staleBase().is('last_seen_at', null)
-  if (unseenError) throw unseenError
 
   // Upsert matched items into the user's Plot watchlist
   const watchlistId = await ensureWatchlist(supabaseAdmin, userId)
@@ -679,7 +699,7 @@ async function handleSync(
       fetchTraktHistory(accessToken, pull),
     ])
 
-    const counts = await upsertTraktData(supabaseAdmin, integration, watchlistItems, historyItems, deadline)
+    const counts = await upsertTraktData(supabaseAdmin, integration, watchlistItems, historyItems, deadline, startedAt)
     const outboxProcessed = await processOutbox(supabaseAdmin, integration, accessToken, deadline)
 
     // Reached only when every read and write above succeeded (each throws

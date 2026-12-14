@@ -11,23 +11,30 @@
 -- overload would make every existing is_premium() call ambiguous.
 --
 -- So the function keeps its signature and grants, and refuses one shape only:
--- a direct RPC call (PostgREST sets request.path to the route it is serving)
--- that names somebody else, from a caller that is not the service role. That
--- call now answers false. Everything else is untouched:
---   * no argument, or the caller's own id: as before;
+-- a direct call that names somebody else, from a caller that is not the
+-- service role. "Direct" is read from request.path, which PostgREST sets to
+-- the route it is serving: /rpc/is_premium for the REST call, and the GraphQL
+-- routes (/rpc/graphql, /rpc/resolve), because pg_graphql offers any stable
+-- function the caller may execute as a query field. That call now answers
+-- false. Everything else is untouched:
+--   * no argument, or the caller's own id: as before, on every route;
 --   * the service role (trakt-sync, media-sync, calendar-feed): as before;
---   * calls nested inside a policy, a trigger or another function
---     (list_host_is_premium and the Premium gates): request.path is that
+--   * calls nested inside a policy, a trigger or another function reached by
+--     REST (list_host_is_premium and the Premium gates): request.path is that
 --     outer route, or unset under cron, so they are as before.
+-- Neither app uses GraphQL, so nothing legitimate asks about another account
+-- on those routes.
 --
 -- The CASE is deliberate. It guarantees auth.uid() and auth.role() are only
 -- evaluated on a real PostgREST request. Cron and pooled backends can carry
 -- an empty request.jwt.claims, which those helpers fail to parse (see
 -- 20260913100000), and today's body never evaluates them when p_user is set.
 --
--- Known limit: this closes the REST route. A caller reaching the function by
--- another transport would have a different request.path. Nothing in the repo
--- exposes one today.
+-- Known limit: the guard recognises routes by name. If a new transport is ever
+-- switched on, add its route here. The sturdier shape is a private-schema
+-- function for cross-account checks with this public one answering only for
+-- the caller; that means redefining every function that calls
+-- is_premium(<someone else>), so it is left for its own change.
 --
 -- Body copied from 20260924030000, the newest definition. The only change is
 -- the added `and case … end`.
@@ -42,7 +49,7 @@ returns boolean language sql stable security definer set search_path = public as
       and (subscription_status <> 'past_due' or past_due_since > now() - interval '3 days')
       and case
         when p_user is null then true
-        when coalesce(current_setting('request.path', true), '') not like '%/rpc/is_premium' then true
+        when coalesce(current_setting('request.path', true), '') !~ '(/rpc/is_premium|/rpc/graphql|/rpc/resolve)$' then true
         else coalesce(p_user = auth.uid(), false)
           or coalesce(auth.role() = 'service_role', false)
       end

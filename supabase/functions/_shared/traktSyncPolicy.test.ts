@@ -3,7 +3,7 @@
 import { assertEquals } from 'jsr:@std/assert@1';
 import {
   ACTIVITY_MARGIN_MS, OUTBOX_MAX_ATTEMPTS, OutboxPayloadError, TraktAuthError, TraktHttpError, historySectionsToPull,
-  outboxFailure, safeTraktError, splitByPoster, traktFailureKind,
+  judgedStale, laterStamp, outboxFailure, safeTraktError, splitByPoster, traktFailureKind, watchlistStamps,
 } from './traktSyncPolicy.ts';
 
 const timeout = new DOMException('The signal timed out', 'TimeoutError');
@@ -110,4 +110,62 @@ Deno.test('rows are split so no call mixes rows with and without a poster', () =
   assertEquals(columns(withoutPoster), ['title,tmdb_id']);
   assertEquals(withoutPoster.some(r => 'poster_path' in r), false);
   assertEquals(splitByPoster([]), { withPoster: [], withoutPoster: [] });
+});
+
+// A small model of integration_items for two overlapping syncs, using the same
+// three rules the function applies: upsert makes a row active without touching
+// its stamp, stamping only moves forward, and stale needs a stamp before the line.
+type Item = { active: boolean; seen: string | null };
+function run(fetchStartedMs: number, stampedMs: number, snapshot: string[]) {
+  const { seenAt, staleBefore } = watchlistStamps(fetchStartedMs, stampedMs, 0);
+  return {
+    upsert: (db: Map<string, Item>) => { for (const id of snapshot) db.set(id, { active: true, seen: db.get(id)?.seen ?? null }); },
+    stamp: (db: Map<string, Item>) => { for (const id of snapshot) db.get(id)!.seen = laterStamp(db.get(id)!.seen, seenAt); },
+    mark: (db: Map<string, Item>) => { for (const item of db.values()) if (item.active && judgedStale(item.seen, staleBefore)) item.active = false; },
+  };
+}
+const t = (minutes: number) => Date.parse('2026-12-10T08:00:00.000Z') + minutes * 60_000;
+const seeded = () => new Map<string, Item>(['kept', 'removed'].map(id => [id, { active: true, seen: new Date(t(-600)).toISOString() }]));
+// On Trakt throughout: kept. Removed before either read: removed. Added between the reads (only B sees it): added.
+const A = () => run(t(0), t(1), ['kept']);
+const B = () => run(t(2), t(3), ['kept', 'added']);
+
+Deno.test('a stamp never moves back, and a row with no stamp is never judged', () => {
+  assertEquals(laterStamp('2026-12-10T08:05:00.000Z', '2026-12-10T08:01:00.000Z'), '2026-12-10T08:05:00.000Z');
+  assertEquals(laterStamp('2026-12-10T08:01:00.000Z', '2026-12-10T08:05:00.000Z'), '2026-12-10T08:05:00.000Z');
+  assertEquals(laterStamp(null, '2026-12-10T08:05:00.000Z'), '2026-12-10T08:05:00.000Z');
+  assertEquals(judgedStale(null, '2026-12-10T08:00:00.000Z'), false);
+  assertEquals(judgedStale('2026-12-10T08:00:00.000Z', '2026-12-10T08:00:00.000Z'), false);
+  assertEquals(judgedStale('2026-12-10T07:59:59.999Z', '2026-12-10T08:00:00.000Z'), true);
+  const stamps = watchlistStamps(t(0), t(1));
+  assertEquals(stamps, { seenAt: '2026-12-10T08:01:00.000Z', staleBefore: '2026-12-10T07:59:00.000Z' });
+  // What a run stamps is never something it would itself call stale.
+  assertEquals(judgedStale(stamps.seenAt, stamps.staleBefore), false);
+});
+
+Deno.test('overlap, A stamps then B stamps then A marks then B marks: nothing on Trakt goes stale', () => {
+  const db = seeded(), a = A(), b = B();
+  a.upsert(db); a.stamp(db); b.upsert(db); b.stamp(db); a.mark(db); b.mark(db);
+  assertEquals([db.get('kept')!.active, db.get('added')!.active, db.get('removed')!.active], [true, true, false]);
+});
+
+Deno.test('overlap, B runs entirely inside A: the late writer cannot pull stamps back', () => {
+  const db = seeded(), a = A(), b = B();
+  b.upsert(db); b.stamp(db); b.mark(db); a.upsert(db); a.stamp(db); a.mark(db);
+  assertEquals([db.get('kept')!.active, db.get('added')!.active, db.get('removed')!.active], [true, true, false]);
+  assertEquals(db.get('kept')!.seen, new Date(t(3)).toISOString());
+});
+
+Deno.test('overlap, every other order of the six steps also keeps what is on Trakt', () => {
+  // A's steps stay in order, as do B's; try every way of weaving the two.
+  const weave = (x: string[], y: string[]): string[][] =>
+    !x.length ? [y] : !y.length ? [x] : [...weave(x.slice(1), y).map(r => [x[0], ...r]), ...weave(x, y.slice(1)).map(r => [y[0], ...r])];
+  for (const order of weave(['a.upsert', 'a.stamp', 'a.mark'], ['b.upsert', 'b.stamp', 'b.mark'])) {
+    const db = seeded(), runs = { a: A(), b: B() };
+    for (const step of order) {
+      const [who, what] = step.split('.') as ['a' | 'b', 'upsert' | 'stamp' | 'mark'];
+      runs[who][what](db);
+    }
+    assertEquals([db.get('kept')!.active, db.get('added')!.active], [true, true], order.join(' '));
+  }
 });

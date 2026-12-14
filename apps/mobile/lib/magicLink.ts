@@ -9,7 +9,8 @@
 // matches, so +not-found sends it home. Handling it here is what makes these
 // links sign in at all.
 import * as Linking from 'expo-linking';
-import type { EmailOtpType } from '@supabase/supabase-js';
+import { createClient, type EmailOtpType } from '@supabase/supabase-js';
+import { getConfig } from '@plot/core/config.js';
 import { supabase } from './supabase';
 import { reportBypassSignupConfirmed } from './bypassSignupReport';
 import { readStorage, removeStorage, writeStorage } from './storage';
@@ -85,6 +86,37 @@ export async function rememberPendingAuthLink(email: string | null) {
   await writeStorage(PENDING_KEY, JSON.stringify(Object.fromEntries(newest)));
 }
 
+// How long a Google marker lives once the sign-in sheet has closed without a
+// session: long enough for a redirect that arrives as a deep link a moment
+// after the sheet reports "dismissed", and no longer.
+const PENDING_OAUTH_GRACE_MS = 30 * 1000;
+
+/**
+ * Call when the Google sign-in sheet returns. A finished sign-in needs no
+ * marker; a cancelled one keeps it for a few seconds only, so cancelling does
+ * not leave a ten-minute window in which any link would be accepted.
+ */
+export async function settlePendingOAuth(signedIn: boolean) {
+  const pending = await readPendingAuthLinks();
+  if (!pending[ANY_ACCOUNT]) return;
+  if (signedIn) delete pending[ANY_ACCOUNT];
+  else pending[ANY_ACCOUNT] = Math.min(pending[ANY_ACCOUNT], Date.now() + PENDING_OAUTH_GRACE_MS);
+  if (Object.keys(pending).length === 0) await removeStorage(PENDING_KEY);
+  else await writeStorage(PENDING_KEY, JSON.stringify(pending));
+}
+
+// A client that keeps nothing: no stored session, no refresh timer, and none
+// of the app's onAuthStateChange listeners. A link is checked here first, so a
+// link this phone did not ask for never signs the real client in, even for a
+// moment. (The real client's listeners identify the person to analytics and
+// load their profile the instant a session appears.)
+function probeClient() {
+  const { supabaseUrl, supabaseAnonKey } = getConfig();
+  return createClient(supabaseUrl, supabaseAnonKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+}
+
 function pendingAllows(pending: PendingAuthLinks, email: string | null | undefined) {
   if (pending[ANY_ACCOUNT]) return true;
   const key = normalizeEmail(email);
@@ -139,20 +171,26 @@ export async function consumeMagicLink(url: string | null, otpTypes: ReadonlyArr
   const pending = await readPendingAuthLinks();
   if (Object.keys(pending).length === 0) return;
 
-  const { data, error } = link.kind === 'otp'
-    ? await supabase.auth.verifyOtp({ token_hash: link.tokenHash, type: link.type })
-    : await supabase.auth.setSession({ access_token: link.access_token, refresh_token: link.refresh_token });
-  // A failed link (expired, already used) leaves the marker for a newer one.
-  if (error || !data.user) return;
-
   // Whose link it is can only be known after GoTrue answers: a token_hash is
   // opaque, and the access token's claims cannot be trusted beforehand
   // (setSession refreshes an expired one from the refresh token without ever
-  // checking it). So check now, and drop a session this device did not ask for.
-  if (!pendingAllows(pending, data.user.email)) {
-    await supabase.auth.signOut({ scope: 'local' });
-    return;
-  }
+  // checking it). So ask on the probe client, and hand the session to the real
+  // client only when it is for an address this device asked about.
+  const probe = probeClient();
+  const { data, error } = link.kind === 'otp'
+    ? await probe.auth.verifyOtp({ token_hash: link.tokenHash, type: link.type })
+    : await probe.auth.setSession({ access_token: link.access_token, refresh_token: link.refresh_token });
+  // A failed link (expired, already used) leaves the marker for a newer one.
+  if (error || !data.user || !data.session) return;
+  if (!pendingAllows(pending, data.user.email)) return;
+
+  // The probe's tokens, not the link's: verifying or refreshing may have
+  // rotated the refresh token, and only the newest one is still valid.
+  const adopted = await supabase.auth.setSession({
+    access_token: data.session.access_token,
+    refresh_token: data.session.refresh_token,
+  });
+  if (adopted.error) return;
   await removeStorage(PENDING_KEY);
   if (link.kind === 'session') await reportBypassSignupConfirmed(data.user);
 }

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  PUSH_MAX_ATTEMPTS, PUSH_UNKNOWN_ERROR, RECEIPT_DELAY_MS, RECEIPT_RETENTION_MS, groupPushes, inQuietHours, localHour,
-  pushAction, pushBlocked, pushMessage, pushMessageFor, pushSendFailure, receiptUpdate, receiptWindow,
+  PUSH_LEASE_MS, PUSH_MAX_ATTEMPTS, PUSH_UNKNOWN_ERROR, RECEIPT_DELAY_MS, RECEIPT_RETENTION_MS, groupPushes, inQuietHours, localHour,
+  pushAction, pushBlocked, pushMessage, pushMessageFor, pushSendFailure, receiptUpdate, receiptWindow, unknownAttempts,
 } from '../../../../supabase/functions/_shared/pushDelivery.js';
 
 test('push needs current Premium, an opt-in before the row, and the streaming switch', () => {
@@ -88,7 +88,7 @@ test('the summary names up to three shows and opens the first', () => {
   assert.deepEqual(pushMessageFor([episode('a', 'A').notification]), pushMessage(episode('a', 'A').notification));
 });
 
-test('a send whose outcome is unknown is never retried; one that never connected is', () => {
+test('a timeout or an unrecognised error is an unknown outcome; a connection never made is not sent', () => {
   const named = (name) => Object.assign(new Error('x'), { name });
   assert.equal(pushSendFailure(named('TimeoutError')), 'unknown');
   assert.equal(pushSendFailure(named('AbortError')), 'unknown');
@@ -97,10 +97,42 @@ test('a send whose outcome is unknown is never retried; one that never connected
   assert.equal(pushSendFailure(null), 'unknown');
   assert.equal(pushSendFailure(new TypeError('error sending request for url (https://exp.host/): client error (Connect): dns error: failed to lookup address')), 'not_sent');
   assert.equal(pushSendFailure(new TypeError('client error (Connect): tcp connect error: Connection refused (os error 61)')), 'not_sent');
-  // How send-push stores the unknown case: failed, with the attempts used up.
+});
+
+test('an unknown outcome gets exactly one retry on a later run; a second is final', () => {
+  const claimedAt = '2026-10-12T10:00:00Z';
+  const at = (minutes) => Date.parse(claimedAt) + minutes * 60_000;
+  // First send (claimed with attempts 1) ends unknown.
+  const first = { status: 'failed', attempts: unknownAttempts(1), claimed_at: claimedAt, error: PUSH_UNKNOWN_ERROR };
+  assert.equal(first.attempts, PUSH_MAX_ATTEMPTS - 1);
+  // Not again straight away, nor by anything inside the lease.
+  assert.equal(pushAction(first, at(0)), null);
+  assert.equal(pushAction(first, at(PUSH_LEASE_MS / 60_000 - 1)), null);
+  // A later run may retry it once.
+  assert.equal(pushAction(first, at(15)), 'retry');
+  // Taking it raises attempts by one, to the limit. Whatever that try ends as, it is over.
+  const retaken = first.attempts + 1;
+  assert.equal(retaken, PUSH_MAX_ATTEMPTS);
+  assert.equal(unknownAttempts(retaken), PUSH_MAX_ATTEMPTS);
+  for (const end of [
+    { status: 'failed', error: PUSH_UNKNOWN_ERROR }, { status: 'failed', error: 'provider request failed' }, { status: 'pending', error: null },
+  ]) {
+    assert.equal(pushAction({ ...end, attempts: unknownAttempts(retaken), claimed_at: claimedAt }, at(60 * 24)), null);
+  }
+  // An unknown outcome after earlier definite failures still leaves one retry, never more.
+  assert.equal(unknownAttempts(2), PUSH_MAX_ATTEMPTS - 1);
+  assert.equal(unknownAttempts(PUSH_MAX_ATTEMPTS + 1), PUSH_MAX_ATTEMPTS);
+});
+
+test('definite failures keep the existing retry rules', () => {
   const now = Date.parse('2026-10-12T10:30:00Z');
-  assert.equal(pushAction({ status: 'failed', attempts: PUSH_MAX_ATTEMPTS, claimed_at: '2026-10-12T09:00:00Z', error: PUSH_UNKNOWN_ERROR }, now), null);
-  assert.equal(pushAction({ status: 'failed', attempts: PUSH_MAX_ATTEMPTS, claimed_at: null }, now + 86_400_000), null);
+  const justNow = '2026-10-12T10:29:00Z';
+  // No waiting, and up to the usual limit.
+  assert.equal(pushAction({ status: 'failed', attempts: 1, claimed_at: justNow, error: 'provider request failed' }, now), 'retry');
+  assert.equal(pushAction({ status: 'failed', attempts: 2, claimed_at: justNow, error: 'MessageRateExceeded' }, now), 'retry');
+  assert.equal(pushAction({ status: 'failed', attempts: 2, claimed_at: justNow, error: null }, now), 'retry');
+  assert.equal(pushAction({ status: 'failed', attempts: 2, claimed_at: justNow }, now), 'retry');
+  assert.equal(pushAction({ status: 'failed', attempts: PUSH_MAX_ATTEMPTS, claimed_at: justNow, error: 'provider request failed' }, now), null);
 });
 
 test('receipts are asked for from 15 minutes after sending until Expo drops them at 24 hours', () => {

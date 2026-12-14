@@ -445,11 +445,15 @@ function recordTitles(rows: IndexedTitle[]) {
 
 Deno.serve(async (req) => {
   const url = new URL(req.url);
+  // The daily sitemap rebuild is pg_cron calling with the service key, which
+  // titlesSitemap checks itself. It is answered here, ahead of the caller
+  // check and of every other branch, so adding sitemap=refresh to some other
+  // request cannot carry that request past the check below.
+  if (url.searchParams.get('sitemap') === 'refresh') return titlesSitemap(req, 'refresh');
   // Only the theplot.tv Pages Functions (apps/website/functions) should call
-  // this. Off until the secret is set on the project: see callerSecret.ts. The
-  // daily sitemap rebuild is pg_cron calling with the service key, which
-  // titlesSitemap checks itself, so it is not asked for this header too.
-  if (url.searchParams.get('sitemap') !== 'refresh' && !callerAllowed(req)) return callerRefused();
+  // anything else. Off until the secret is set on the project: see
+  // callerSecret.ts.
+  if (!callerAllowed(req)) return callerRefused();
   // What the caller already knows about this title's keep-list state, so a cold
   // isolate does not read the database to answer it again.
   const keepHint = parseKeepHint(url.searchParams.get('keep'));
@@ -467,7 +471,7 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify(content), { headers: { 'Content-Type': 'application/json', 'Cache-Control': editor.state === 'unknown' ? 'no-store' : 'public, s-maxage=3600', 'X-Plot-Summary-State': editor.state } });
   }
   const sitemapMode = url.searchParams.get('sitemap');
-  if (sitemapMode === '1' || sitemapMode === 'refresh') return titlesSitemap(req, sitemapMode);
+  if (sitemapMode === '1') return titlesSitemap(req, sitemapMode);
   if (url.searchParams.get('index-allowlist') === '1') return titleIndexAllowlist();
   const type = url.searchParams.get('type') === 'tv' ? 'tv' : url.searchParams.get('type') === 'movie' ? 'movie' : null;
   const slug = url.searchParams.get('slug') || '';
