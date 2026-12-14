@@ -8,7 +8,7 @@
 //
 // Add an icon here when a second surface needs it. Do not redraw one inline.
 
-/** @typedef {'bookmark' | 'heart' | 'check' | 'spark' | 'eye' | 'eyeClosed' | 'plus' | 'upload' | 'arrowRight' | 'search' | 'close' | 'chevronRight' | 'bell' | 'home' | 'library' | 'calendar' | 'forYou' | 'offline' | 'film' | 'tv' | 'bolt' | 'play' | 'sort'} IconName */
+/** @typedef {'bookmark' | 'heart' | 'check' | 'spark' | 'eye' | 'eyeClosed' | 'plus' | 'upload' | 'download' | 'copy' | 'arrowRight' | 'search' | 'close' | 'chevronRight' | 'bell' | 'home' | 'library' | 'calendar' | 'forYou' | 'offline' | 'film' | 'tv' | 'bolt' | 'play' | 'sort' | 'more' | 'settings'} IconName */
 
 /** @type {Record<IconName, string>} */
 export const ICON_PATHS = {
@@ -30,6 +30,9 @@ export const ICON_PATHS = {
   // add a title, send an export file, carry on to another site, search.
   plus: 'M12 5v14 M5 12h14',
   upload: 'M12 16V4 M7 9l5-5 5 5 M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2',
+  // The Stage B share sheet: save the image, copy the link.
+  download: 'M12 4v11 M8 11l4 4 4-4 M5 19h14',
+  copy: 'M11 9h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z M5 15V6a2 2 0 0 1 2-2h9',
   arrowRight: 'M5 12h14 M13 6l6 6-6 6',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Z M20 20l-3.5-3.5',
   // Stage B navigation and Home (Figma "icon/…" set, Dec 2026).
@@ -44,6 +47,10 @@ export const ICON_PATHS = {
   tv: 'M4 8h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z M8 3l4 5 4-5',
   bolt: 'M13 3L5 13.5h6L10 21l8-10.5h-6z',
   play: 'M7 4.5v15l12-7.5z',
+  // The "more" menu: three dots, each a small circle the stroke fills in.
+  more: 'M4.5 12a.5.5 0 1 0 1 0a.5.5 0 1 0-1 0 M11.5 12a.5.5 0 1 0 1 0a.5.5 0 1 0-1 0 M18.5 12a.5.5 0 1 0 1 0a.5.5 0 1 0-1 0',
+  // The gear on Stage B Notifications (phone): opens the alert settings.
+  settings: 'M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
   sort: 'M8 5v14 M4.5 15.5L8 19l3.5-3.5 M16 19V5 M12.5 8.5L16 5l3.5 3.5',
   offline: 'M4 4l16 16 M8.5 16.5a5 5 0 0 1 5-1.2 M5.5 13a9.5 9.5 0 0 1 4-2.4 M13.5 10.2a9.5 9.5 0 0 1 5 2.8 M12 19.5h.01',
   forYou: 'M9 5h9a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z M5 7.5v10',

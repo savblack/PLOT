@@ -1,6 +1,6 @@
 import { useBroadcastPreferences } from '@plot/core/useBroadcastPreferences.js';
 import { usePrivateNotes } from '@plot/core/usePrivateNotes.js';
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { usePanelRoute } from './hooks/usePanelRoute.js';
 // The bulk of the app's CSS (~4800 lines: every authenticated view — Discover,
@@ -59,7 +59,10 @@ import { updateProfile } from '@plot/core/profile.js';
 import { loadPremiumEntitlement } from '@plot/core/billing.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
 import { ArtworkProvider } from '@plot/core/useUserArtwork.js';
-import { PERSON_ALERTS_ENABLED, TOP_FIVE_ENABLED } from '@plot/core/features.js';
+import { PERSON_ALERTS_ENABLED, STAGE_B_ENABLED, TOP_FIVE_ENABLED } from '@plot/core/features.js';
+
+// The Stage B title page. Loaded on demand so the live app's first download does not grow.
+const TitleStageB = lazy(() => import('./components/stageB/TitleStageB.jsx'));
 import { AppContext, useApp } from './hooks/useApp.js';
 import { SHOW_SHARED_LISTS } from './launchFeatures.js';
 import { useHistory } from '@plot/core/useHistory.js';
@@ -545,14 +548,27 @@ export default function App() {
       )}
 
       {panelItem && panelItem.type !== 'collection' && panelItem.type !== 'person' && (
-        <MediaPanel
-          itemId={panelItem.id}
-          itemType={panelItem.type}
-          initialListOpen={panelItem.initialListOpen}
-          closing={panelClosing}
-          onClose={closePanel}
-          onBrowse={handleBrowse}
-        />
+        STAGE_B_ENABLED ? (
+          <Suspense fallback={null}>
+            <TitleStageB
+              itemId={panelItem.id}
+              itemType={panelItem.type}
+              initialListOpen={panelItem.initialListOpen}
+              closing={panelClosing}
+              onClose={closePanel}
+              onBrowse={handleBrowse}
+            />
+          </Suspense>
+        ) : (
+          <MediaPanel
+            itemId={panelItem.id}
+            itemType={panelItem.type}
+            initialListOpen={panelItem.initialListOpen}
+            closing={panelClosing}
+            onClose={closePanel}
+            onBrowse={handleBrowse}
+          />
+        )
       )}
 
       {saveToast && (

@@ -47,6 +47,8 @@
 
 - **iPhone Library (2026-12-15, written by a helper agent, reviewed here):** `apps/mobile/components/stageB/LibraryStageB.tsx`, shown from `app/(app)/my-lists.tsx` (the old screen is now `LiveLibraryScreen`). Same shared rules and wording as web. Typecheck and lint pass. **Never run on a device.** Departures: phone tabs carry no count (the frame puts it on the line below); no row "..." menu; a list opens in place and is read-only there (rename, share and delete for a list are not reachable from the new screen yet); it has its own small new-list sheet because the live one is not exported.
 
+- **Title page on web (2026-12-15, written by a helper agent, reviewed and mounted here):** `apps/web/src/components/stageB/TitleStageB.jsx` (+ `TitleStageBView.jsx`, `.css`), rules `packages/core/titleStageB.js` (+ 12 tests), wording `copy/titleStageB.js`, a `more` icon. `apps/web/src/App.jsx` shows it instead of `MediaPanel` for a movie or show when the switch is on (loaded on demand). Stories `Title/Title page (Stage B)`, five interaction tests; seen at 1440 and 390 wide. Saves are the old panel's. Departures: a movie's second button is "I've watched" (a movie has no watching state); no prices (TMDB has none); provider chips are plain labels and only affiliate services open the sign-up step; Details table is movies only; "See all" expands in place. **Left out of the new page and waiting on a decision:** cast and crew with follow, trailer, critic and audience scores, parental guide detail, keywords, collection card, custom artwork, private note and editing the watched date, episode and streaming alerts, creating a new list or Top 5 from the Add to list dialog. Never run against real TMDB or saves.
+
 ## Checks
 
 - 2026-12-15, after For You: `pnpm run check` passed (bundle initial 78.2 / 82.0 KB), `pnpm run copy:check`, `pnpm run core:check`, `node --test packages/core/tests/unit/forYou.test.js` (14 pass), story tests for For You, Home and navigation (12 pass). `pnpm run test:unit` was last run before For You: one failure, `record_title_page_index inserts, then writes only when stale or renamed` (Postgres-backed, touches no file on this branch, cause not found yet). Re-check before a pull request.
@@ -68,7 +70,7 @@
 
 ## Next action
 
-Web: title pages (`139:23973` and on), then profile, settings, paywall, imports, delete account, notifications, history, insights, share card, public profile, smart lists, the remaining state frames, trial screens. iPhone: the same list. iPhone Library still needs a way to manage a list (rename, share, delete). Before the switch is flipped: run every Stage B screen on web and in an iPhone simulator against Staging with the switch on locally. `stageBLanding` in `forYou.js` is written and tested but not wired.
+Web: profile, settings, paywall, imports, delete account, notifications, history, insights, share card, public profile, smart lists, the remaining state frames, trial screens. iPhone: the same list. iPhone Library still needs a way to manage a list (rename, share, delete). Before the switch is flipped: run every Stage B screen on web and in an iPhone simulator against Staging with the switch on locally. `stageBLanding` in `forYou.js` is written and tested but not wired.
 
 ## Known departures from the Home mockup
 
