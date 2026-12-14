@@ -12,7 +12,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { PLANS_PAGE } from '@plot/core/copy/plansPage.js';
 import { SETTINGS_VIEW } from '@plot/core/copy/settingsView.js';
-import { upgradeReasonAllowed } from '@plot/core/features.js';
+import { STAGE_B_ENABLED, upgradeReasonAllowed } from '@plot/core/features.js';
 import { familySwatch, type ThemeFamily } from '@plot/core/themes.js';
 import { reportUpgradeSheetGateHit, reportUpgradeSheetGateViewed, upgradeSheetContent, type UpgradeReason } from '@plot/core/upgradeSheet.js';
 import { useTheme } from '../contexts/ThemeContext';
@@ -21,6 +21,7 @@ import BottomSheet from './BottomSheet';
 import Button, { TextLink } from './Button';
 import { Tag } from './Chip';
 import { usePremiumCheckout } from '../lib/usePremiumCheckout';
+import PaywallStageB from './stageB/PaywallStageB';
 
 const S = PLANS_PAGE.upgradeSheet;
 // How long the offer waits for the first billing read before showing anyway,
@@ -177,7 +178,8 @@ function ThemePreview({ family }: { family: string }) {
  */
 export default function UpgradeSheet(props: Parameters<typeof UpgradeSheetBody>[0]) {
   if (!upgradeReasonAllowed(props.reason)) return null;
-  return <UpgradeSheetBody {...props} />;
+  // Stage B's sheet (components/stageB/PaywallStageB.tsx) takes this one's place while its switch is on.
+  return STAGE_B_ENABLED ? <PaywallStageB {...props} /> : <UpgradeSheetBody {...props} />;
 }
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
