@@ -83,6 +83,30 @@ async function loadKeepIndexKeys(shared) {
 }
 
 /**
+ * What the keep-list this data centre already holds says about a title, to hand
+ * to the Edge Function so it does not read the database for the same answer:
+ * 'member', 'not-member', or null when no fresh list is held (the function then
+ * looks it up itself). It only looks at what is already cached and never loads
+ * the list, so it adds no call to a database that is struggling.
+ * @returns {Promise<'member' | 'not-member' | null>}
+ */
+async function keepHintFor(type, id, shared) {
+  if (!Number.isInteger(id) || id <= 0) return null;
+  let keys = null;
+  if (allowlistMemory.keys && !allowlistMemory.stale && (Date.now() - allowlistMemory.at) < ALLOWLIST_TTL_MS) {
+    keys = allowlistMemory.keys;
+  } else {
+    const held = await peek(shared.cache, tierKey('keep', 'all', TITLE_CACHE_VERSION));
+    if (held && Array.isArray(held.keys) && held.keys.length > 0) {
+      keys = new Set(held.keys);
+      allowlistMemory = { keys, at: Date.now(), stale: false };
+    }
+  }
+  if (!keys) return null;
+  return keys.has(type + ':' + id) ? 'member' : 'not-member';
+}
+
+/**
  * @returns {'member' | 'not-member' | 'unknown'}
  */
 async function titleKeepIndexed(type, id, shared) {
@@ -171,6 +195,8 @@ async function fetchPlotContent(type, id, genres) {
   contentUrl.searchParams.set('type', type);
   contentUrl.searchParams.set('id', String(id));
   contentUrl.searchParams.set('genres', genres);
+  // Only kept titles ask for content, so the function need not check again.
+  contentUrl.searchParams.set('keep', 'member');
   const res = await fetch(contentUrl, { headers: { accept: 'application/json', ...AUTH_HEADERS } });
   // A failed read, or a summary the function could not load, is never stored.
   if (!res.ok || res.headers.get('x-plot-summary-state') === 'unknown') throw new Error('plot content unavailable');
@@ -307,7 +333,10 @@ async function renderTitle(rawType, slug, country, params, shared = sharedCtx(un
   if (!response) {
     // Keep the retry on the old renderer. Crawls hit brief upstream 503s that
     // clear on a second request; a crawler that sees one backs off from the site.
-    const get = () => fetch(`${UPSTREAM}?${params.toString()}`, {
+    const upstreamParams = new URLSearchParams(params);
+    const hint = await keepHintFor(rawType, titleId, shared);
+    if (hint) upstreamParams.set('keep', hint);
+    const get = () => fetch(`${UPSTREAM}?${upstreamParams.toString()}`, {
       redirect: 'manual',
       headers: { accept: 'text/html', ...AUTH_HEADERS },
     });

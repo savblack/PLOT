@@ -110,3 +110,13 @@ Deno.test('recent set claims a key once per TTL and releases failed ones', () =>
   c.advance(61_000);
   assertEquals(recent.claim(['a', 'b']), ['a', 'b']);
 });
+
+Deno.test('peek answers only from a fresh entry and never loads', async () => {
+  const c = clock();
+  const cache = createLoadingCache<string>(options(c));
+  assertEquals(cache.peek('k'), null);
+  await cache.get('k', () => Promise.resolve('v'));
+  assertEquals(cache.peek('k'), { value: 'v', stale: false });
+  c.advance(11 * 60_000);
+  assertEquals(cache.peek('k'), null);
+});

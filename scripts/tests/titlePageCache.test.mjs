@@ -24,7 +24,7 @@ test('title-page still decides adult titles from the rule before any keep-list l
   const adult = page.indexOf('const adultBeforeLookup = adultTitleReason(');
   const lookup = page.indexOf('adultBeforeLookup ? ', adult);
   assert.ok(adult > 0 && lookup > adult);
-  assert.match(page.slice(lookup, lookup + 160), /'not-member' as const : await titleIsKeepIndexed\(type, id\)/);
+  assert.match(page.slice(lookup, lookup + 160), /'not-member' as const : await titleIsKeepIndexed\(type, id, keepHint\)/);
   assert.match(page, /const indexable = keepIndexed === true && !isAdult;/);
   assert.match(page, /const isAdult = adultTitleReason\(\{ type, id, adult: data\.adult, keywords: tmdbKeywordNames\(data\) \}\) !== null;/);
 });
