@@ -2,9 +2,10 @@
 
 **In plain words:** on 14 Dec 2026 a security and code review of the website, the web app,
 the iPhone app and the server found one medium security gap in the database, a few smaller
-ones, and several bugs and slow spots. This branch holds the fixes for all of them. Nothing
-is merged. Savannah needs to do nothing until the pull requests are open; then the order to
-merge and the one secret to set are in the pull request descriptions.
+ones, and several bugs and slow spots. This branch holds the fixes for all of them. Three pull
+requests are open with every check green: #1959 (database rules), #1960 (server and site),
+#1961 (web and iPhone apps). Nothing is merged. Savannah decides when to merge; each pull
+request says in plain words what to check first.
 
 - **Owner:** Claude Code (bb thread `thr_5v6cn7fd48`), for Savannah
 - **Branch:** `bb/security-and-performance-audit-thr_5v6cn7fd48`
@@ -12,58 +13,39 @@ merge and the one secret to set are in the pull request descriptions.
   (a bb harness worktree: outside the main checkout, not nested)
 - **Last updated:** 2026-12-15
 
-## State
+## State (2026-12-15)
 
-This commit is a CHECKPOINT holding every fix in one place so nothing is lost. It is not
-the shape that merges. The plan is three pull requests cut from it, by path, each from
-`origin/main`:
+This branch is a CHECKPOINT of all the work in one place. It does not merge. The work that
+merges is three pull requests cut from it by path, each from `origin/main`, touching
+different files, mergeable in any order:
 
-1. **Database rules** (`supabase/migrations/20261214100000_*`, `20261214100100_*`,
-   `scripts/staging-list-item-owner-test.sql`). Applies to production on merge.
-2. **Server and site** (`supabase/functions/**`, `functions/**`, `apps/website/**`,
-   `README.md`, `docs/**`, `.github/dependabot.yml`, `pnpm-workspace.yaml`,
-   `apps/web/tests/unit/{middlewareNoindex,ogCardCache,pushDelivery}.test.js`,
-   `apps/web/src/pages/NewsletterConfirmPage.jsx`, `packages/core/analyticsEvents.js`,
-   `packages/core/copy/newsletterConfirm.js`).
-3. **Apps** (the rest of `packages/core/**`, `apps/web/**`, `apps/mobile/**`).
+| Pull request | Branch | Latest commit | Checks |
+|---|---|---|---|
+| #1959 database rules | `agent/2026-12-15-audit-db-rules` | `f0a3ecd8e` | all green, incl. Staging SQL tests (13/13 on `list-item-owner`) and `migration-test` |
+| #1960 server and site | `agent/2026-12-15-audit-server-site` | `7908dee8e` | all green |
+| #1961 web and iPhone apps | `agent/2026-12-15-audit-apps` | `486643eb2` | all green |
 
-The three sets touch different files and work in any merge order.
-
-## Done, with evidence (run on the combined tree, 2026-12-14)
-
-- `pnpm run check` (lint incl. mobile typecheck, build, bundle size): pass.
-- Sync guards `footer csp changelog skills tokens colors tokens:marketing emails copy core`: pass.
-- `migrations:check`, `migrations:contract`, `db:block-clause`: pass.
-- `test:unit`: core 1858 pass / 0 fail; web + scripts 141 of 142. The one failure,
-  `scripts/tests/titlePageIndexWrite.test.mjs`, needs a local Postgres that the sandbox
-  cannot start (shmget refused). CI runs it.
-- `test:website` 165, `test:workers` 120, `test:marketing` 305: pass.
-- `edge:check`: all 44 functions type-check, `_shared` tests 272 pass. The script's lint
-  step writes to `/tmp`, which the sandbox refuses; `deno lint` run directly is clean.
-
-## Not verified here
-
-- `pnpm run staging:test -- list-item-owner`: the permission check refused the direct
-  database connection from this session. `.github/workflows/staging-tests.yml` runs it on
-  any pull request touching `supabase/migrations/`. Read that result before merging.
-- `db:migration-test` and `db:function-diff` (both restore a copy of production): not run.
-  `is_premium` was copied from its newest definition (`20260924030000`) and only gains lines.
-- Nothing was run on a phone, in a browser, or against a live service.
+None of the three branches contains this file, so there is nothing to delete before merge.
+This checkpoint branch can be deleted once the three are merged.
 
 ## Next action
 
-1. Read the independent review of the risky pieces (migrations, iPhone sign-in link,
-   shared-secret gate, waitlist confirm, push, Trakt) and fix what it finds.
-2. Cut the three branches from `origin/main`, run the checks on each, push, open the three
-   pull requests. Delete this file in the last commit of each.
+Nothing until Savannah decides to merge. After #1960 merges, switching on the caller check
+needs `PLOT_PAGES_SHARED_SECRET` set in this order: Cloudflare Pages app project, Pages
+website project, redeploy both and check a title page and a share card, then Supabase
+production function secrets. Before the next App Store build, test on an iPhone: sign-in
+by emailed link (cold and warm start), sign-up confirmation, Google, tapping a link while
+signed in, and a long imported history in My Lists.
+
+## Not verified
+
+- Nothing was run in a browser, on a phone, or against a live service.
+- `db:function-diff` was not run.
 
 ## Approvals
 
 - Given: Savannah asked for every flagged issue to be fixed and reported (14 Dec 2026).
-- Still needed: merging each pull request; setting `PLOT_PAGES_SHARED_SECRET` (Cloudflare
-  Pages app project, then Pages website project, redeploy, then Supabase production
-  function secrets, in that order); an iPhone test of sign-in links and My Lists before the
-  next App Store build.
+- Still needed: merging each pull request; setting the secret above; the iPhone test.
 
 ## Decisions made (and why)
 
@@ -74,3 +56,16 @@ The three sets touch different files and work in any merge order.
   now tell a movie from a show themselves.
 - Favourites still load while the heart is hidden: My Lists counts an old favourite as
   "started", so skipping the read would show the activation nudge wrongly.
+
+## Follow-ups not done
+
+- Onboarding says "Nothing changes on Simkl until you choose Sync now" but an onboarding
+  import pushes to Simkl (`supabase/functions/import-worker/index.ts`).
+- `alert-email-delivery` can send a duplicate email after a timeout.
+- `packages/core/useCustomLists.js` has the movie/show flaw for custom lists (its remove is
+  an RPC, so it needs a migration).
+- iPhone wrapped poster grids still draw every poster.
+- Count rows already planted in other people's watchlists (read-only query in the header of
+  `20261214100000_list_items_parent_owner.sql`).
+- Smaller audit items never raised to Savannah: bare `auth.uid()` in three newer policies,
+  `media_integrations` writable columns, 12-character invite keys, sitemap 1,000-row cap.
