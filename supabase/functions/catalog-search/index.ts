@@ -104,16 +104,17 @@ async function igdbAccessToken(clientId: string, clientSecret: string): Promise<
   return body.access_token;
 }
 
-async function searchGames(q: string): Promise<Item[]> {
-  const clientId = Deno.env.get('TWITCH_CLIENT_ID');
-  const clientSecret = Deno.env.get('TWITCH_CLIENT_SECRET');
-  if (!clientId || !clientSecret) throw new Error('igdb not configured');
-  const token = await igdbAccessToken(clientId, clientSecret);
-  // IGDB's query language: a quoted string. Strip quotes and backslashes so the
-  // caller cannot break out of it.
-  const safe = q.replace(/["\\]/g, ' ');
-  const query = `search "${safe}"; fields name,summary,first_release_date,cover.image_id,genres.name,platforms.name,`
-    + `involved_companies.company.name,involved_companies.developer,involved_companies.publisher; limit ${LIMIT};`;
+const IGDB_GAME_FIELDS = 'fields name,summary,first_release_date,cover.image_id,genres.name,platforms.name,'
+  + 'involved_companies.company.name,involved_companies.developer,involved_companies.publisher,total_rating_count';
+// Not games in their own right: an edition of another game (version_parent),
+// and add-on content, mods, packs and updates (game_type 1, 5, 13, 14). On
+// 14 Dec 2026 they were 9 of the 10 results for "minecraft".
+const IGDB_GAMES_ONLY = 'version_parent = null & game_type != (1,5,13,14)';
+/** How many of the ten results the best-known matches may take. */
+const RATED_SHARE = 7;
+
+// deno-lint-ignore no-explicit-any
+async function igdbGames(clientId: string, token: string, query: string): Promise<any[]> {
   const res = await fetch('https://api.igdb.com/v4/games', {
     method: 'POST',
     headers: { 'Client-ID': clientId, Authorization: `Bearer ${token}`, 'Content-Type': 'text/plain' },
@@ -123,7 +124,43 @@ async function searchGames(q: string): Promise<Item[]> {
   if (res.status === 401) igdbToken = null; // expired or revoked: fetch a new one next time
   if (!res.ok) throw new Error(`igdb ${res.status}`);
   const body = await res.json();
-  return (Array.isArray(body) ? body : []).map(normalizeIgdbGame).filter(Boolean);
+  return Array.isArray(body) ? body : [];
+}
+
+/**
+ * Two questions to IGDB at once, because its text search does not know which
+ * game is the well-known one: "minecraft" came back without Minecraft itself,
+ * and "grand theft auto" led with a re-release and two mods.
+ * - `search`: its own text match, which also knows alternative names.
+ * - the most-rated games whose name contains the words.
+ * The best-known come first, then the text matches fill the rest. If one of
+ * the two fails the other still answers; the search fails only when both do.
+ */
+async function searchGames(q: string): Promise<Item[]> {
+  const clientId = Deno.env.get('TWITCH_CLIENT_ID');
+  const clientSecret = Deno.env.get('TWITCH_CLIENT_SECRET');
+  if (!clientId || !clientSecret) throw new Error('igdb not configured');
+  const token = await igdbAccessToken(clientId, clientSecret);
+  // IGDB's query language: a quoted string. Strip quotes and backslashes so the
+  // caller cannot break out of it; `*` is its wildcard inside a `~` match.
+  const safe = q.replace(/["\\*]/g, ' ').trim();
+  const [text, rated] = await Promise.allSettled([
+    igdbGames(clientId, token, `search "${safe}"; ${IGDB_GAME_FIELDS}; where ${IGDB_GAMES_ONLY}; limit ${LIMIT};`),
+    igdbGames(clientId, token, `${IGDB_GAME_FIELDS}; where name ~ *"${safe}"* & total_rating_count > 0 & ${IGDB_GAMES_ONLY}; `
+      + `sort total_rating_count desc; limit ${LIMIT};`),
+  ]);
+  if (text.status === 'rejected' && rated.status === 'rejected') throw text.reason;
+  const byText = text.status === 'fulfilled' ? text.value : [];
+  const byRating = rated.status === 'fulfilled' ? rated.value : [];
+  const seen = new Set<number>();
+  // deno-lint-ignore no-explicit-any
+  const games: any[] = [];
+  for (const game of [...byRating.slice(0, RATED_SHARE), ...byText, ...byRating.slice(RATED_SHARE)]) {
+    if (game?.id == null || seen.has(game.id)) continue;
+    seen.add(game.id);
+    games.push(game);
+  }
+  return games.slice(0, LIMIT).map(normalizeIgdbGame).filter(Boolean);
 }
 
 /** IGDB's three "time to beat" figures for one game, in minutes. */

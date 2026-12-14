@@ -23,7 +23,9 @@ export function userAgent() {
   return contact ? `Plot (theplot.tv; ${contact})` : 'Plot (theplot.tv)';
 }
 
-const OPENLIBRARY_FIELDS = 'key,title,author_name,first_publish_year,cover_i,isbn,number_of_pages_median,subject';
+// readinglog_count (how many people have shelved it) is what orders a book
+// against movies and games in search (core search.js resultReach).
+const OPENLIBRARY_FIELDS = 'key,title,author_name,first_publish_year,cover_i,isbn,number_of_pages_median,subject,readinglog_count';
 
 /** Open Library answered, but not usefully: worth one more try. */
 class OpenLibraryBusy extends Error {}

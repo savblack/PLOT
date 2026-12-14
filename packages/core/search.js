@@ -592,18 +592,84 @@ export function mergeSearchResults(buckets = {}, { scope = 'all', limits = {}, t
 }
 
 /**
- * Put books, audiobooks and games into the one list, by how well each title
- * answers what was typed (Savannah, 13 Dec 2026: one list ordered by relevance,
- * not a second section under it).
+ * How many people have rated or logged a title, at the point where its source
+ * has nothing better known. Each source counts different people on a
+ * different scale, so a raw count cannot be compared across them: 6,000
+ * ratings is the most-played game on IGDB and an unremarkable movie on TMDB.
+ * Taken from live searches on 14 Dec 2026 (the best-known title of each:
+ * TMDB about 30,000 votes, IGDB about 6,000 ratings, Open Library about
+ * 25,000 reading-log entries).
+ */
+export const REACH_CEILING = Object.freeze({ screen: 30000, game: 6000, book: 25000 });
+/** TMDB's popularity figure for a title everybody is looking up this week. */
+const SCREEN_POPULARITY_CEILING = 200;
+/** A title nobody has rated yet still ranks by how well its name matches. */
+const REACH_FLOOR = 0.15;
+/** A title whose name does not match at all keeps this much of its reach. */
+const NO_MATCH_WEIGHT = 0.35;
+
+const logShare = (count, ceiling) => {
+  const n = Number(count);
+  return Number.isFinite(n) && n > 0 ? Math.min(1, Math.log1p(n) / Math.log1p(ceiling)) : 0;
+};
+
+/**
+ * How well known a result is among its own kind, 0 to 1, so a movie, a book
+ * and a game can be put side by side. Logarithmic: the step from 10 ratings
+ * to 100 says as much as the step from 1,000 to 10,000.
  *
- * Only the text is compared, with titleMatchScore: a book has no popularity
- * number that means anything next to a movie's. Movies and TV keep the order
- * their source gave them, books and games keep theirs, and the two are woven:
- * a book goes above the first movie or show that answers the query less well.
- * On a tie the two take turns (best movie, best book, second movie, second
- * book), so a book that matches as well as a run of movies is not buried
- * under them. Franchises, people and accounts stay where they were: with no
- * movie or show in the list, books go after the franchises and before people.
+ * - A movie or show: TMDB's `vote_count`. One that is not out yet has no
+ *   votes, so its `popularity` (what people are looking up now) counts too,
+ *   for a little less.
+ * - A game: IGDB's `total_rating_count`, as `reach` (mediaCatalog.js).
+ * - A book or audiobook: Open Library's `readinglog_count`, as `reach`.
+ *
+ * @param {'screen'|'game'|'book'|'audiobook'} kind
+ * @param {{ vote_count?: number, popularity?: number, reach?: number|null }} data
+ * @returns {number}
+ */
+export function resultReach(kind, data = {}) {
+  if (kind === 'screen') {
+    return Math.max(
+      logShare(data?.vote_count, REACH_CEILING.screen),
+      0.85 * logShare(data?.popularity, SCREEN_POPULARITY_CEILING),
+    );
+  }
+  return logShare(data?.reach, kind === 'game' ? REACH_CEILING.game : REACH_CEILING.book);
+}
+
+/**
+ * One number for "is this what they meant": how well the name answers what
+ * was typed, scaled by how well known the result is among its own kind.
+ * @param {number} match titleMatchScore, 0 to 100.
+ * @param {number} reach resultReach, 0 to 1.
+ * @returns {number}
+ */
+export function resultRank(match, reach) {
+  const weight = NO_MATCH_WEIGHT + (1 - NO_MATCH_WEIGHT) * (Math.max(0, Math.min(100, match)) / 100);
+  return weight * (REACH_FLOOR + (1 - REACH_FLOOR) * reach);
+}
+
+/**
+ * Put books, audiobooks and games into the one list (Savannah, 13 Dec 2026:
+ * one list ordered by relevance, not a second section under it), so that
+ * what most people mean by the search comes first whatever kind of thing it
+ * is (Savannah, 14 Dec 2026: "grand theft auto" is a game before it is a
+ * 1977 movie or a strategy guide).
+ *
+ * Each result gets a rank from two things (resultRank): how well its name
+ * answers what was typed, and how well known it is among its own kind
+ * (resultReach). Books and games are sorted by that rank. Movies and TV keep
+ * the order their source gave them, which is already tuned (mergeSearchResults),
+ * and the two runs are woven: a book or game goes above the next movie or
+ * show only when it outranks that one and every movie and show after it. So
+ * a weak first movie never holds the well-known ones behind it under a run
+ * of books: "harry potter" opens with a series that has no votes yet, and
+ * without this all eight films sat below eight books. On a tie the two take
+ * turns (best movie, best book, second movie, second book), which is also
+ * what happens when no result carries any numbers. The viewer's own saved titles stay first. Franchises,
+ * people and accounts stay where they were: with no movie or show in the
+ * list, books and games go after the franchises and before people.
  *
  * @param {UnifiedSearchItem[]} items mergeSearchResults' list (with the viewer's own titles first, if any).
  * @param {any[]} catalog Results from catalog-search; one with no id is skipped (it can be neither opened nor saved).
@@ -614,14 +680,28 @@ export function weaveCatalogResults(items = [], catalog = [], term = '') {
   const found = (Array.isArray(catalog) ? catalog : []).filter(c => c?.id && typeof c.title === 'string' && c.title);
   if (!found.length) return items;
   const query = normalizeTitle(term);
-  const score = (text) => titleMatchScore(normalizeTitle(text), query);
+  const match = (text) => titleMatchScore(normalizeTitle(text), query);
   const isTitle = (item) => item.kind === 'title' || item.kind === 'library';
 
-  // A merge, not a sort: each side keeps its own order. At every step the
-  // next book goes first only if it answers better than the next movie, or
-  // equally well and it has had fewer turns.
-  const titles = items.filter(isTitle).map(item => ({ item, score: score(item.data.title || item.data.name) }));
-  const books = found.map(c => ({ item: { kind: 'catalog', key: `catalog-${c.id}`, data: c }, score: score(c.title) }));
+  // A merge, not a sort of everything: the movie side keeps its own order. At
+  // every step the next book or game goes first only if it ranks above every
+  // movie still to come, or equally and it has had fewer turns.
+  const titles = items.filter(isTitle).map(item => ({
+    item,
+    score: item.kind === 'library'
+      ? Infinity
+      : resultRank(match(item.data.title || item.data.name), resultReach('screen', item.data)),
+  }));
+  // What each movie or show stands for in the weave: the best rank from it
+  // to the end of the run.
+  for (let i = titles.length - 2; i >= 0; i--) titles[i].score = Math.max(titles[i].score, titles[i + 1].score);
+  const books = found
+    .map((c, index) => ({
+      item: { kind: 'catalog', key: `catalog-${c.id}`, data: c },
+      score: resultRank(match(c.title), resultReach(c.kind, c)),
+      index,
+    }))
+    .sort((a, b) => b.score - a.score || a.index - b.index);
   const woven = [];
   let t = 0;
   let b = 0;
