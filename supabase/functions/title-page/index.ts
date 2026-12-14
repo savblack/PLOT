@@ -25,6 +25,7 @@ import { clampDescription, fitTitle } from '../_shared/seoText.ts';
 import { createTitleIndexThrottle, scheduleTitleIndexWrite, type IndexedTitle } from '../_shared/titlePageIndex.ts';
 import { createTitlePageData } from '../_shared/titlePageData.ts';
 import type { CacheEvent } from '../_shared/ttlCache.ts';
+import { parseKeepHint } from '../_shared/titleKeepList.ts';
 import { reportError } from '../_shared/posthogLog.ts';
 import { renderTitlesSitemap, stripAdultFromSitemapXml } from '../_shared/titleSitemap.js';
 import { adultTitleReason, tmdbKeywordNames } from '../_shared/adultTitles.js';
@@ -382,7 +383,7 @@ const pageData = createTitlePageData({
   fallback: titleIsKeepIndexedFromDb,
   onEvent: logCacheEvent,
 });
-const titleIsKeepIndexed = pageData.keepState;
+const titleIsKeepIndexed = pageData.keepStateFor;
 const indexThrottle = createTitleIndexThrottle();
 
 async function titleIndexAllowlist(): Promise<Response> {
@@ -439,13 +440,16 @@ function recordTitles(rows: IndexedTitle[]) {
 
 Deno.serve(async (req) => {
   const url = new URL(req.url);
+  // What the caller already knows about this title's keep-list state, so a cold
+  // isolate does not read the database to answer it again.
+  const keepHint = parseKeepHint(url.searchParams.get('keep'));
   if (url.searchParams.get('plot-content') === '1') {
     const type = url.searchParams.get('type');
     const id = Number(url.searchParams.get('id'));
     const genres = (url.searchParams.get('genres') || '').split(',').map(Number)
       .filter((value) => Number.isInteger(value) && value > 0).slice(0, 10);
     if ((type !== 'movie' && type !== 'tv') || !Number.isInteger(id) || id <= 0) return new Response(null, { status: 400 });
-    if (await titleIsKeepIndexed(type, id) !== 'member') return new Response(null, { status: 404 });
+    if (await titleIsKeepIndexed(type, id, keepHint) !== 'member') return new Response(null, { status: 404 });
     let content: PlotContent = { articles: [], similar: [] };
     try { content = await pageData.plotContent(type, id, genres); } catch { /* Optional content must not fail the page. */ }
     const editor = await pageData.editorSummary(type, id);
@@ -485,7 +489,7 @@ Deno.serve(async (req) => {
   // An adult title is never indexable, keep-list or not, so it skips the lookup.
   // The shared body below works out `isAdult` again for the Cloudflare renderer.
   const adultBeforeLookup = adultTitleReason({ type, id, adult: data.adult, keywords: tmdbKeywordNames(data) }) !== null;
-  const keepState = adultBeforeLookup ? 'not-member' as const : await titleIsKeepIndexed(type, id);
+  const keepState = adultBeforeLookup ? 'not-member' as const : await titleIsKeepIndexed(type, id, keepHint);
   const keepIndexed = keepState === 'member';
   let plotContent: PlotContent = { articles: [], similar: [] };
   let summaryState: 'loaded' | 'unknown' = 'loaded';

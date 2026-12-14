@@ -25,6 +25,17 @@ export const KEEP_LIST_TTL_MS = 10 * 60 * 1000;
 export const KEEP_LIST_MAX_STALE_MS = 6 * 60 * 60 * 1000;
 export const keepKey = (type: string, id: number) => `${type}:${id}`;
 
+/**
+ * The keep state a caller says it already holds (the 'keep' query parameter).
+ * The Cloudflare layer keeps the keep-list for a week, so it asks for a render
+ * or Plot content with the answer attached and this function skips its own
+ * lookup. Anything else, including 'unknown', is no hint: the lookup runs.
+ * A caller can only change the page it is handed, never what is stored.
+ */
+export function parseKeepHint(value: string | null): 'member' | 'not-member' | null {
+  return value === 'member' || value === 'not-member' ? value : null;
+}
+
 export function createKeepListLookup(options: {
   read: () => Promise<readonly KeepRef[]>;
   fallback: (type: 'movie' | 'tv', id: number) => Promise<KeepState>;
@@ -57,6 +68,13 @@ export function createKeepListLookup(options: {
       if (!hit) return options.fallback(type, id);
       if (hit.value.has(keepKey(type, id))) return 'member';
       return hit.stale ? 'unknown' : 'not-member';
+    },
+    /**
+     * The kept keys if this isolate already holds a fresh snapshot. Never loads
+     * one: a cold isolate would pay a whole paged read to answer one question.
+     */
+    warmKeys(): ReadonlySet<string> | null {
+      return cache.peek('all')?.value ?? null;
     },
     /** The kept keys ("movie:123") while a snapshot exists, else null. */
     async keys(): Promise<{ keys: ReadonlySet<string>; stale: boolean } | null> {

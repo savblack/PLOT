@@ -26,9 +26,15 @@ export function createTitlePageData(options: {
     onEvent: options.onEvent,
     now: options.now,
   });
-  const caches = createPlotContentCaches(async () => (await keepList.keys())?.keys ?? null, options.onEvent, options.now);
+  // Similar titles are filtered by the snapshot only when this isolate already
+  // has one. Otherwise one small in(...) read answers it, so a cold isolate
+  // never loads the whole keep-list for a single page.
+  const caches = createPlotContentCaches(() => Promise.resolve(keepList.warmKeys()), options.onEvent, options.now);
   return {
     keepState: keepList.state,
+    /** The caller's keep state when it sent one, else the lookup. */
+    keepStateFor: (type: 'movie' | 'tv', id: number, hint: 'member' | 'not-member' | null): Promise<KeepState> =>
+      hint ? Promise.resolve(hint) : keepList.state(type, id),
     keepKeys: keepList.keys,
     plotContent: (type: 'movie' | 'tv', id: number, genres: number[]): Promise<PlotContent> =>
       loadTitlePlotContent(options.db(), type, id, genres, caches),

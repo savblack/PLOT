@@ -2,7 +2,7 @@ import { assertEquals } from 'jsr:@std/assert@1';
 import { createTitlePageData } from './titlePageData.ts';
 import { createTitleIndexThrottle, type IndexedTitle } from './titlePageIndex.ts';
 import { loadTitleEditorSummary, loadTitlePlotContent, type TitleDb } from './titlePlotContent.ts';
-import type { KeepState } from './titleKeepList.ts';
+import { parseKeepHint, type KeepState } from './titleKeepList.ts';
 
 // A stand-in for the database that counts every round trip by table or rpc.
 function fakeDb() {
@@ -221,4 +221,74 @@ Deno.test('the index write is skipped for a title this isolate just recorded', a
   const { render } = afterRenderer(db);
   for (let i = 0; i < 10; i++) await render('movie', 11);
   assertEquals(calls['record_title_page_index'], 1);
+});
+
+// Real traffic is mostly long-tail titles, each one rendered by an isolate that has just started.
+// This is the edge function's side of the sampled-title path: the Cloudflare layer holds the
+// keep-list and says what it knows, or says nothing.
+function coldIsolateRender(db: TitleDb, hintFor: (type: 'movie' | 'tv', id: number) => 'member' | 'not-member' | null) {
+  return async (type: 'movie' | 'tv', id: number): Promise<KeepState> => {
+    const data = createTitlePageData({ db: () => db, read: pagedRead(db), fallback: legacyKeep(db) });
+    const keep = await data.keepStateFor(type, id, hintFor(type, id));
+    if (keep === 'member') {
+      await data.plotContent(type, id, [18]);
+      await data.editorSummary(type, id);
+    }
+    // deno-lint-ignore no-explicit-any
+    await (db as any).rpc('record_title_page_index', { p_rows: [{ media_type: type, tmdb_id: id, title: `T${id}` }] });
+    return keep;
+  };
+}
+
+// 100 titles, 15 of them kept (ids 1-15 are on the 2,500-row keep-list), each on a cold isolate.
+const coldMix = Array.from({ length: 100 }, (_, i) => (i < 15 ? i + 1 : 900_000 + i));
+const truth = (_type: 'movie' | 'tv', id: number) => (id <= 2500 ? 'member' as const : 'not-member' as const);
+
+Deno.test('measured: cold-isolate renders, keep-list reads with and without the caller keep state', async () => {
+  const without = fakeDb();
+  const renderWithout = coldIsolateRender(without.db, () => null);
+  const withHint = fakeDb();
+  const renderWith = coldIsolateRender(withHint.db, truth);
+  for (const id of coldMix) {
+    assertEquals(await renderWithout('movie', id), id <= 2500 ? 'member' : 'not-member');
+    assertEquals(await renderWith('movie', id), id <= 2500 ? 'member' : 'not-member');
+  }
+  console.log('no keep state ', JSON.stringify(without.calls), 'total', total(without.calls));
+  console.log('with keep state', JSON.stringify(withHint.calls), 'total', total(withHint.calls));
+  // Without it, every cold isolate pages the whole keep-list (3 pages + the empty page that ends paging).
+  assertEquals(without.calls['title_indexable_titles'] >= 4 * coldMix.length, true);
+  // With it, the only keep-list read left is the one small "similar titles" lookup per kept title.
+  assertEquals(withHint.calls['title_indexable_titles'], 15);
+  assertEquals(total(withHint.calls) <= total(without.calls) * 0.35, true);
+});
+
+Deno.test('a cold isolate filters similar titles with one small read, not the whole keep-list', async () => {
+  const { db, calls } = fakeDb();
+  const data = createTitlePageData({ db: () => db, read: pagedRead(db), fallback: legacyKeep(db) });
+  const content = await data.plotContent('movie', 1, [18]);
+  assertEquals(content.similar.map((row) => row.tmdb_id), [11]);
+  assertEquals(calls['title_indexable_titles'], 1);
+});
+
+Deno.test('once an isolate holds a keep-list snapshot, similar titles use it', async () => {
+  const { db, calls } = fakeDb();
+  const data = createTitlePageData({ db: () => db, read: pagedRead(db), fallback: legacyKeep(db) });
+  await data.keepKeys();
+  const reads = calls['title_indexable_titles'];
+  await data.plotContent('movie', 1, [18]);
+  assertEquals(calls['title_indexable_titles'], reads);
+});
+
+Deno.test('a keep state from the caller skips the lookup; anything else does not', async () => {
+  const { db, calls } = fakeDb();
+  const data = createTitlePageData({ db: () => db, read: pagedRead(db), fallback: legacyKeep(db) });
+  assertEquals(await data.keepStateFor('movie', 5, 'not-member'), 'not-member');
+  assertEquals(await data.keepStateFor('movie', 900_000, 'member'), 'member');
+  assertEquals(calls['title_indexable_titles'], undefined);
+  assertEquals(parseKeepHint('member'), 'member');
+  assertEquals(parseKeepHint('not-member'), 'not-member');
+  for (const bad of [null, '', 'unknown', 'MEMBER', 'true', '1']) assertEquals(parseKeepHint(bad), null);
+  // No usable hint: the lookup runs, as before.
+  assertEquals(await data.keepStateFor('movie', 5, parseKeepHint('unknown')), 'member');
+  assertEquals(calls['title_indexable_titles'] > 0, true);
 });

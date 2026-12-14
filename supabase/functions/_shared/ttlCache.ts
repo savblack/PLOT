@@ -44,6 +44,8 @@ export type LoadingCacheOptions = {
 
 export type LoadingCache<V> = {
   get(key: string, load: () => Promise<V>): Promise<CacheHit<V> | null>;
+  /** The fresh answer if this isolate already holds one. Never loads and never counts as a failure. */
+  peek(key: string): CacheHit<V> | null;
   size(): number;
 };
 
@@ -109,6 +111,10 @@ export function createLoadingCache<V>(options: LoadingCacheOptions): LoadingCach
       const started = load(key, loader);
       inflight.set(key, started);
       return started;
+    },
+    peek(key) {
+      const entry = entries.get(key);
+      return entry && now() - entry.at < options.ttlMs ? { value: entry.value, stale: false } : null;
     },
     size: () => entries.size,
   };

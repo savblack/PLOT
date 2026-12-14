@@ -44,7 +44,7 @@ const tv = (id, extra = {}) => ({
  */
 function world({ records, kept, cache = fakeCache(), summary = 'Editor summary.' }) {
   let now = T0;
-  const counts = { tmdb: {}, allowlist: 0, content: 0, edgeRender: 0 };
+  const counts = { tmdb: {}, allowlist: 0, content: 0, edgeRender: 0, edgeKeep: [], contentKeep: [] };
   const state = { providerName: 'Netflix', contentDown: false, dbDown: false };
   const realFetch = globalThis.fetch;
   const realCaches = globalThis.caches;
@@ -75,10 +75,12 @@ function world({ records, kept, cache = fakeCache(), summary = 'Editor summary.'
     }
     if (u.searchParams.get('plot-content') === '1') {
       counts.content += 1;
+      counts.contentKeep.push(u.searchParams.get('keep'));
       if (state.contentDown) return new Response(null, { status: 503 });
       return new Response(JSON.stringify({ articles: [{ slug: 'a-story', title: 'A story about it' }], similar: [], editorSummary: summary }), { status: 200 });
     }
     counts.edgeRender += 1;
+    counts.edgeKeep.push(u.searchParams.get('keep'));
     return new Response('<!doctype html>edge render', { status: 200, headers: { 'cache-control': 'public, s-maxage=86400, stale-while-revalidate=86400' } });
   };
   const pending = [];
@@ -93,7 +95,7 @@ function world({ records, kept, cache = fakeCache(), summary = 'Editor summary.'
       await Promise.all(pending.splice(0));
       return response;
     },
-    reset: () => { for (const k of Object.keys(counts.tmdb)) delete counts.tmdb[k]; counts.allowlist = 0; counts.content = 0; counts.edgeRender = 0; },
+    reset: () => { for (const k of Object.keys(counts.tmdb)) delete counts.tmdb[k]; counts.allowlist = 0; counts.content = 0; counts.edgeRender = 0; counts.edgeKeep = []; counts.contentKeep = []; },
     done() { globalThis.fetch = realFetch; Date.now = realNow; if (realCaches === undefined) delete globalThis.caches; else globalThis.caches = realCaches; },
   };
 }
@@ -334,4 +336,53 @@ test('database-backed Edge Function calls over 30 days of daily visits: tiers vs
   console.log(JSON.stringify({ before, after }));
   assert.ok(after.db * 4 <= before.db, `database-backed calls fell from ${before.db} to ${after.db}`);
   assert.ok(after.tmdbBase * 5 <= before.tmdbBase, 'the big TMDB record is fetched far less often');
+});
+
+// The Edge Function re-read the whole keep-list on every cold isolate to answer a
+// question the Cloudflare layer already holds the answer to. It now passes it on.
+test('a title sent to the Supabase renderer carries the keep state this data centre already holds', async () => {
+  _resetAllowlistForTest();
+  // 5001 renders direct and loads the list; 5012 and 5016 are sampled (id divisible by 4).
+  const w = world({ records: { 'movie:5001': movie(5001), 'movie:5012': movie(5012), 'movie:5016': movie(5016) }, kept: ['movie:5001', 'movie:5012'] });
+  try {
+    await w.get('movie', 5001);
+    assert.equal(w.counts.allowlist, 1);
+    await w.get('movie', 5012);
+    await w.get('movie', 5016);
+    assert.deepEqual(w.counts.edgeKeep, ['member', 'not-member']);
+    assert.equal(w.counts.allowlist, 1, 'passing the state on makes no extra list read');
+  } finally { w.done(); }
+});
+
+test('with no list held yet, nothing is guessed and no list read is started for the hint', async () => {
+  _resetAllowlistForTest();
+  const w = world({ records: { 'movie:5020': movie(5020) }, kept: ['movie:5020'] });
+  try {
+    await w.get('movie', 5020);
+    assert.deepEqual(w.counts.edgeKeep, [null]);
+    assert.equal(w.counts.allowlist, 0);
+  } finally { w.done(); }
+});
+
+test('a list past its week is not passed on as the answer', async () => {
+  _resetAllowlistForTest();
+  const w = world({ records: { 'movie:5001': movie(5001), 'movie:5024': movie(5024) }, kept: ['movie:5001', 'movie:5024'] });
+  try {
+    await w.get('movie', 5001);
+    w.reset();
+    w.at(9);
+    _resetAllowlistForTest();
+    await w.get('movie', 5024);
+    assert.deepEqual(w.counts.edgeKeep, [null], 'the week-old list is not claimed as an answer');
+    assert.equal(w.counts.allowlist, 0, 'and no list read is started for the hint');
+  } finally { w.done(); }
+});
+
+test('Plot content is asked for as a kept title, so the function need not look the title up again', async () => {
+  _resetAllowlistForTest();
+  const w = world({ records: { 'movie:5030': movie(5030) }, kept: ['movie:5030'] });
+  try {
+    await w.get('movie', 5030);
+    assert.deepEqual(w.counts.contentKeep, ['member']);
+  } finally { w.done(); }
 });
