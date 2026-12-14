@@ -1,6 +1,8 @@
 // Phone share sheet. Web's modal keeps a per-network bar; here the system share
 // sheet is the only way out, plus Save to Photos. Captions, thresholds and
 // card order come from @plot/core/shareCards.js.
+import { STAGE_B_ENABLED } from '@plot/core/features.js';
+import ShareCardStageB from '../stageB/ShareCardStageB';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, Pressable, ScrollView, StyleSheet,
@@ -25,6 +27,15 @@ import { usePageSheetTop } from '../PageSheet';
 import Loader from '../Loader';
 import { SheetActions } from '../BottomSheet';
 
+type ShareCardSheetProps = {
+  cards: ShareCardModel[];
+  preset?: string | null;
+  profile: { username?: string | null } | null;
+  source: string;
+  loading?: boolean;
+  onClose: () => void;
+};
+
 function unlockLine(card: ShareCardModel) {
   const { have, needed } = card.need;
   if (card.id === 'streak') return T.unlockStreak(needed);
@@ -42,16 +53,9 @@ function Chevron({ dir, color }: { dir: 'left' | 'right'; color: string }) {
   return <Icon size={16} color={color} />;
 }
 
-export default function ShareCardSheet({
+function LiveShareCardSheet({
   cards, preset, profile, source, loading = false, onClose,
-}: {
-  cards: ShareCardModel[];
-  preset?: string | null;
-  profile: { username?: string | null } | null;
-  source: string;
-  loading?: boolean;
-  onClose: () => void;
-}) {
+}: ShareCardSheetProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
@@ -324,3 +328,8 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   status: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, color: colors.textSecondary },
   capture: { position: 'absolute', left: -4000, top: 0 },
 });
+
+// Stage B's sheet (components/stageB/ShareCardStageB.tsx) takes this one's place while its switch is on.
+export default function ShareCardSheet(props: ShareCardSheetProps) {
+  return STAGE_B_ENABLED ? <ShareCardStageB {...props} /> : <LiveShareCardSheet {...props} />;
+}

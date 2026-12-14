@@ -19,7 +19,8 @@ import {
 } from 'react-native';
 import { Linking } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { PUBLIC_PROFILES_ENABLED } from '@plot/core/features.js';
+import { PUBLIC_PROFILES_ENABLED, STAGE_B_ENABLED } from '@plot/core/features.js';
+import PublicProfileStageB from '../../../../components/stageB/PublicProfileStageB';
 import EditProfileModal from '../../../../components/EditProfileModal';
 import Loader from '../../../../components/Loader';
 import { SOCIAL_LINKS } from '@plot/core/profileFields.js';
@@ -388,5 +389,6 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
  */
 export default function ProfileScreen(props: { usernameOverride?: string } = {}) {
   if (!PUBLIC_PROFILES_ENABLED) return <Redirect href="/(app)" />;
-  return <ProfileScreenBody {...props} />;
+  // Stage B's screen (components/stageB/PublicProfileStageB.tsx) takes this one's place while its switch is on.
+  return STAGE_B_ENABLED ? <PublicProfileStageB {...props} /> : <ProfileScreenBody {...props} />;
 }
