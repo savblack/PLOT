@@ -6,7 +6,7 @@ import LoadingSpinner from './components/LoadingSpinner.jsx';
 import { SHOW_PRICING_PAGE } from './launchFeatures.js';
 import {
   BROWSE_ENABLED, COMMUNITY_PAGE_ENABLED, CUSTOM_LOOKS_ENABLED, FOLLOWS_ENABLED, GUIDE_ENABLED, INSIGHTS_ENABLED,
-  MEDIA_CATALOG_ENABLED, NEW_RELEASES_PAGE_ENABLED, PUBLIC_PROFILES_ENABLED, TALENT_PAGES_ENABLED,
+  MEDIA_CATALOG_ENABLED, NEW_RELEASES_PAGE_ENABLED, PUBLIC_PROFILES_ENABLED, STAGE_B_ENABLED, TALENT_PAGES_ENABLED,
 } from '@plot/core/features.js';
 import {
   loadDiscoverView, loadTonightView, loadGuideView, loadCalendarView,
@@ -29,6 +29,7 @@ const ProtectedRoute = lazy(() => import('./components/ProtectedRoute.jsx'));
 
 // Layout + views
 const DiscoverView = lazy(loadDiscoverView);
+const HomeStageB = lazy(() => import('./components/stageB/HomeStageB.jsx'));
 const NewReleasesView = lazy(() => import('./components/NewReleasesView.jsx'));
 const BroadcastRegionSettingsPreview = lazy(() => import('./components/BroadcastRegionSettings.jsx'));
 const BroadcastGuidePreview = lazy(() => import('./components/BroadcastGuidePreview.jsx'));
@@ -73,6 +74,8 @@ const BrowsePage        = lazy(() => import('./pages/BrowsePage.jsx'));
 // Home reads its starting filters once, so a new genre link has to remount it.
 function HomeRoute() {
   const [params] = useSearchParams();
+  // Stage B replaces Home with the new screen (components/stageB/HomeStageB.jsx).
+  if (STAGE_B_ENABLED) return <HomeStageB />;
   return <DiscoverView key={params.toString()} />;
 }
 

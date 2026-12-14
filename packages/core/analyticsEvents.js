@@ -311,6 +311,14 @@ export const EVENTS = Object.freeze({
   FINISHING_TOUCHES_VIEWED: 'finishing_touches_viewed',
   FINISHING_TOUCH_OPENED: 'finishing_touch_opened',
   FINISHING_TOUCHES_HIDDEN: 'finishing_touches_hidden',
+  // Stage B Home's "Get set up" card (behind STAGE_B_ENABLED).
+  // home_setup_step_completed: a step was finished from the card, after its
+  // save succeeded (`step`: services | alerts; services also carries
+  // `services_added`). Adding titles is the ordinary watchlist save with
+  // source `home_setup`, so it has no event of its own here.
+  // home_setup_dismissed: the X on the card (`done_count`).
+  HOME_SETUP_STEP_COMPLETED: 'home_setup_step_completed',
+  HOME_SETUP_DISMISSED: 'home_setup_dismissed',
   // Home's card for a new Premium member ("Your first week of Premium").
   // started: the person came back from a successful checkout and the week
   // was switched on for this browser. Once per account per browser; not sent

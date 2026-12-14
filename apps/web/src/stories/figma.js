@@ -18,6 +18,7 @@ const NODES = {
   ConfirmModal: '8:659',
   EmptyState: '8:754',
   GridTile: '25:10124',
+  HomeStageB: '209:14206',
   Icons: '2:2',
   ImportSourceRow: '9:1155',
   KebabMenu: '8:682',

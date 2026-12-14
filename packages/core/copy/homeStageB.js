@@ -1,0 +1,138 @@
+// Stage B Home (Figma "Stage B / Home", Dec 2026). Shared by web and iPhone so
+// both say the same thing. Shown only while STAGE_B_ENABLED is on.
+//
+// A string another catalog module already owns is read from there, never
+// retyped here.
+
+import { COMMON } from './common.js';
+import { DISCOVER_VIEW } from './discoverView.js';
+import { EPISODE_ALERTS } from './episodeAlerts.js';
+import { FINISHING_TOUCHES } from './finishingTouches.js';
+import { MEDIA_PANEL } from './mediaPanel.js';
+import { ONBOARDING_FLOW } from './onboardingFlow.js';
+import { TONIGHT_PICKER } from './tonightPicker.js';
+
+const NUMBER_WORDS = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
+const countWord = (n) => NUMBER_WORDS[n] ?? String(n);
+
+/** "Max", "Max and Netflix", "Max, Netflix and Apple TV+". */
+const joinNames = (names) => (names.length <= 1
+  ? names.join('')
+  : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
+
+export const HOME_STAGE_B = {
+  // New accounts.
+  welcomeEyebrow: 'Welcome to Plot',
+  welcomeTitle: 'Everything you watch, read, play and listen to.',
+  addedLine: (n) => `You’ve added ${n} ${n === 1 ? 'title' : 'titles'}. Here’s what’s next.`,
+  skippedLine: 'Start with five titles. It takes about a minute.',
+
+  // Everyone else.
+  greeting: {
+    morning: (name) => (name ? `Good morning, ${name}.` : 'Good morning.'),
+    afternoon: (name) => (name ? `Good afternoon, ${name}.` : 'Good afternoon.'),
+    evening: (name) => (name ? `Good evening, ${name}.` : 'Good evening.'),
+  },
+  episodesTonight: (n) => `${countWord(n)} new ${n === 1 ? 'episode' : 'episodes'} tonight.`,
+  nothingTonight: 'Here’s what’s next.',
+
+  setup: {
+    title: 'Get set up',
+    body: 'Three steps, about two minutes. Home fills in as you go.',
+    progress: (done, total) => `${done} of ${total} done`,
+    progressShort: (done, total) => `${done} of ${total}`,
+    dismiss: 'Close Get set up',
+    done: COMMON.done,
+    stepNumber: (n) => `Step ${n}`,
+    steps: {
+      titles: {
+        title: (target) => `Add ${target} titles`,
+        subDone: (count, target) => `${count} of ${target} · nice start`,
+        subOpen: (count, target) => `${count} of ${target} · pick from the shelf below`,
+        subOpenSearch: (count, target) => `${count} of ${target} · search below to add`,
+      },
+      services: {
+        title: 'Pick your services',
+        sub: 'So we can tell you where to watch',
+        subDone: (n) => `${n} ${n === 1 ? 'service' : 'services'} picked`,
+      },
+      alerts: {
+        title: EPISODE_ALERTS.promptAction,
+        sub: 'New episodes and release days',
+        subDone: 'Alerts are on',
+        error: 'Couldn’t turn on alerts. Try again.',
+      },
+    },
+    searchPlaceholder: 'Search movies, shows and anime…',
+    searchLabel: 'Search for a title to add',
+    add: COMMON.add,
+    added: 'Added to your list',
+    addTitle: (title) => `Add ${title}`,
+    noResults: 'No titles found. Try another spelling.',
+    searchError: 'Search didn’t load. Try again.',
+    importLead: 'Have a history elsewhere?',
+    importLink: 'Bring it over from Letterboxd, Trakt, Netflix or TMDB.',
+  },
+
+  services: {
+    title: 'Pick your services',
+    body: ONBOARDING_FLOW.services.subtitle,
+    save: 'Save services',
+    saving: COMMON.saving,
+    loadError: 'We couldn’t load services right now. Try again in a moment.',
+    saveError: 'Couldn’t save your services. Try again.',
+    retry: 'Load services again',
+  },
+
+  upNext: {
+    title: DISCOVER_VIEW.upNext,
+    subReturning: 'One tap marks the next episode',
+    subNew: (n) => `From the ${n === 1 ? 'title' : `${n} titles`} you just added`,
+    subNewShort: 'From the titles you just added',
+    episode: (season, episode) => `S${season} E${episode}`,
+    nextEpisode: EPISODE_ALERTS.nextEpisode,
+    minutes: (n) => `${n} min`,
+    onWatchlist: TONIGHT_PICKER.onYourWatchlist,
+    ready: 'Ready when you are',
+    markEpisode: (title, season, episode) => `Mark season ${season} episode ${episode} of ${title} watched`,
+    markWatched: (title) => `Mark ${title} watched`,
+    markError: FINISHING_TOUCHES.steps.progress.saveError,
+  },
+
+  becauseSaved: {
+    title: (name) => `Because you saved ${name}`,
+    sub: 'Tap + to save. Each one sharpens your picks.',
+  },
+  popular: {
+    title: 'Popular this week',
+    sub: 'Tap + to save. Five gets you started.',
+  },
+  outThisWeek: {
+    meta: (kind, label, day) => [kind, label, day].filter(Boolean).join(' · '),
+    title: 'Out this week',
+    subServices: (names) => `On ${joinNames(names)}`,
+    subPlain: 'From your lists',
+  },
+  becauseLoved: {
+    title: (name) => `Because you loved ${name}`,
+    sub: 'More like the things you rate highly',
+    seeAll: MEDIA_PANEL.moreLikeThis,
+  },
+
+  forYou: {
+    eyebrow: 'For You',
+    want: ONBOARDING_FLOW.pick5.want,
+    saved: TONIGHT_PICKER.onYourWatchlist,
+    next: 'Next pick',
+    nextMobile: 'Keep swiping',
+    keyHint: 'Or press the right arrow key',
+    because: (name) => `Because you watched ${name}.`,
+    popular: 'Popular this week.',
+    onService: (service) => `on ${service}, one of your services.`,
+    peek: 'More picks behind this one',
+    open: (title) => `Open ${title}`,
+  },
+
+  save: (title) => `Save ${title}`,
+  unsave: (title) => `Remove ${title} from your watchlist`,
+};

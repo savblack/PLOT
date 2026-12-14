@@ -8,7 +8,7 @@
 //
 // Add an icon here when a second surface needs it. Do not redraw one inline.
 
-/** @typedef {'bookmark' | 'heart' | 'check' | 'spark' | 'eye' | 'eyeClosed' | 'plus' | 'upload' | 'arrowRight' | 'search'} IconName */
+/** @typedef {'bookmark' | 'heart' | 'check' | 'spark' | 'eye' | 'eyeClosed' | 'plus' | 'upload' | 'arrowRight' | 'search' | 'close' | 'chevronRight' | 'bell' | 'home' | 'library' | 'calendar' | 'forYou'} IconName */
 
 /** @type {Record<IconName, string>} */
 export const ICON_PATHS = {
@@ -32,6 +32,15 @@ export const ICON_PATHS = {
   upload: 'M12 16V4 M7 9l5-5 5 5 M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2',
   arrowRight: 'M5 12h14 M13 6l6 6-6 6',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Z M20 20l-3.5-3.5',
+  // Stage B navigation and Home (Figma "icon/…" set, Dec 2026).
+  close: 'M6 6l12 12 M18 6L6 18',
+  chevronRight: 'M9 6l6 6-6 6',
+  bell: 'M6 9a6 6 0 0 1 12 0c0 5.5 2.5 7.5 2.5 7.5h-17S6 14.5 6 9z M10 20a2 2 0 0 0 4 0',
+  home: 'M4 10.5L12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z',
+  library: 'M5 4h3v16H5z M10.5 4h3v16h-3z M16 6.2l2.9-.8 3.1 13.4-2.9.8z',
+  calendar: 'M5 6h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z M4 10.5h16 M8 3.5v4 M16 3.5v4',
+  // For You: a hand of cards, the top one facing you.
+  forYou: 'M9 5h9a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z M5 7.5v10',
 };
 
 /** Icons that read as a shape and can be drawn solid. A line icon (check) cannot. */

@@ -1,6 +1,6 @@
 # Handoff: build the redesign screens from Figma (Stage B first)
 
-**In plain words:** The first redesigned screen, "Pick 5 to get going" (the new first step after sign-up), is built for web and iPhone. It sits behind a switch that is off, so nobody using Plot sees any change yet. Nothing is needed from Savannah to keep going; turning it on later needs her yes.
+**In plain words:** Two redesigned screens are built so far: "Pick 5 to get going" (the new first step after sign-up) for web and iPhone, and the new Home for web (new account, skipped, and returning), including the "Get set up" card that asks for services and alerts. They sit behind a switch that is off, so nobody using Plot sees any change yet. Nothing is needed from Savannah to keep going; turning it on later needs her yes.
 
 - **Status:** active, unfinished (checkpoint)
 - **Goal:** build the Figma "Stage B /" first-session screens (movies and TV only) into web and iPhone, then the rest of the redesign (issues #1871 to #1876)
@@ -19,6 +19,12 @@
 - "Want to watch" saves to the watchlist, "Seen it" to history, both when setup finishes. `onboarding_completed` gained `seen_titles_added` (docs/analytics/README.md).
 - Storybook: `Onboarding/Pick 5 (Stage B)`, the way to see the screen while the switch is off.
 
+- **Home on web (2026-12-14, second slice):** rules in `packages/core/homeStageB.js` (+ tests), data hooks `useHomeStageB.js` and `useHomeSetupAlerts.js`, wording `copy/homeStageB.js`, seven icons in `icons.js`. Screen: `apps/web/src/components/stageB/HomeStageBView.jsx` (render), `HomeStageB.jsx` (data and saves), `ServicesDialog.jsx`, `HomeStageB.css`. `router.jsx` shows it for `/home` when the switch is on. Stories: `Home/Home (Stage B)` with four interaction tests.
+  - "Get set up": Add 5 titles (ticks at five titles saved, watching or logged), Pick your services (dialog saves `profiles.streaming_providers` only), Turn on alerts (writes `notification_preferences.episode_alerts = true`; ticks once a row says yes or push is on). Closing the card is remembered per device (`plot.homeSetup.<userId>`).
+  - Two new events, `home_setup_step_completed` and `home_setup_dismissed`, and one new `action_failed` action, `home_setup_alerts` (documented in docs/analytics/README.md). Adding that action regenerated `supabase/functions/_shared/importEngine.generated.js` by two lines (the sync guard requires it); `pnpm run edge:check` passed.
+  - Up next's check: a show in progress marks the next episode, a saved show not started marks S1 E1, a movie is logged as watched.
+  - The For You card on Home deals from today's recommendation shelves until the real For You feed (#1872) is built.
+
 ## Checks
 
 - Passed: `pnpm run check`, `pnpm run test:unit` (the one Postgres-backed test only outside the sandbox), `pnpm run copy:check`, `pnpm run core:check`, `pnpm --filter @plot/mobile run typecheck`, the story's three interaction tests.
@@ -26,7 +32,7 @@
 
 ## Decided by Savannah (2026-12-14)
 
-- "Do what Figma says": Pick 5 is the whole of setup and Continue opens Home. "Where do you watch?" is no longer asked during setup when the switch is on. Figma puts it on Home's "Get set up" card, which is **not built yet**, so with the switch on a new account can only choose services in Settings. Build that card before the switch is turned on.
+- "Do what Figma says": Pick 5 is the whole of setup and Continue opens Home. "Where do you watch?" is no longer asked during setup when the switch is on. Figma puts it on Home's "Get set up" card. Built on web; the iPhone Home is still to do, so do not turn the switch on before it is.
 - The grid scrolls on (endless), as the Figma GridTile note says. Built: trending pages three at a time, anime one discover page at a time, repeats dropped, an empty batch ends the list.
 - The phone mockups get a search field. Done in Figma: a SearchField instance ("Search for one you love") under the type tabs in `209:14290` (node `342:15168`) and `152:364` (node `342:15173`).
 
@@ -38,7 +44,13 @@
 
 ## Next action
 
-Build the Stage B Home, starting with the "Get set up" card (it now carries the services step) (new user, returning, skipped) on web, then iPhone, behind the same switch. Then the web top navigation and five-item iPhone tab bar (#1874), then For You (#1872).
+Web top navigation and the five-item phone tab bar (#1874), then the iPhone Home (`apps/mobile/components/stageB/HomeStageB.tsx`, same core rules), then For You (#1872), then the remaining frames on "Screens (Light)" (auth, search, title pages, library, calendar, profile, settings, paywall, imports, notifications, history, insights, share card, public profile, smart lists, states, trial).
+
+## Known departures from the Home mockup
+
+- Rail cards show the kind only ("TV"), not "TV · Apple TV+": the service needs one more TMDB request per card.
+- Rail covers carry a + badge (the mockup's subtitle says "Tap + to save" but draws none).
+- The phone "Get set up" card has no close button or search, as in the phone mockup; its first step opens Search.
 
 ## Approvals
 

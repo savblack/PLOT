@@ -1,0 +1,178 @@
+import { useState } from 'react';
+import { expect, userEvent, within } from 'storybook/test';
+import HomeStageBView from '../components/stageB/HomeStageBView.jsx';
+import { ONBOARDING_FLOW } from '../copy/onboardingFlow.js';
+import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
+import { deriveHomeSetup, HOME_SETUP_TITLE_TARGET } from '@plot/core/homeStageB.js';
+import { pickKind } from '@plot/core/onboardingPick5.js';
+import { figma } from './figma.js';
+
+// Stage B Home (behind STAGE_B_ENABLED, so these stories are the way to see
+// it while the switch is off). Made-up titles: the ids are negative because
+// they are not TMDB ids, and there are no posters, so each cover shows its
+// title the way the Figma placeholders do. Nothing is saved.
+const H = HOME_STAGE_B;
+const KINDS = ONBOARDING_FLOW.pick5.kinds;
+const noop = () => {};
+
+const movie = (i, title) => ({ id: -i, media_type: 'movie', title, poster_path: null, genre_ids: [18], original_language: 'en' });
+const show = (i, title) => ({ id: -i, media_type: 'tv', title, poster_path: null, genre_ids: [18], original_language: 'en' });
+const anime = (i, title) => ({ id: -i, media_type: 'tv', title, poster_path: null, genre_ids: [16], original_language: 'ja' });
+const RAIL = [show(21, 'Quiet Days'), show(22, 'Night Shift'), show(23, 'Rainy Sunday'), anime(24, 'Paper Lanterns'), show(25, 'Late Trains'), movie(26, 'Harbor Lights')];
+const SEARCH = [movie(31, 'Second Wind'), show(32, 'Second Chances')];
+
+const row = (key, extra) => ({ key, tmdbId: -Number(key.split(':-')[1]), posterPath: null, season: null, episode: null, runtime: null, progress: 0.2, source: 'saved', ...extra });
+const NEW_ROWS = [
+  row('tv:-1', { mediaType: 'tv', kind: 'tv', title: 'The Long Winter', season: 1, episode: 1, eyebrow: 'TV · S1 E1', meta: 'Pilot · Service A' }),
+  row('movie:-2', { mediaType: 'movie', kind: 'movie', title: 'A Loud Morning', eyebrow: 'Movie · 2h 46m', meta: 'Ready when you are · Service B' }),
+  row('tv:-3', { mediaType: 'tv', kind: 'anime', title: 'Tin Robots', season: 1, episode: 1, eyebrow: 'Anime · S1 E1', meta: 'First Light · Service C' }),
+];
+const RETURNING_ROWS = [
+  row('tv:-1', { mediaType: 'tv', kind: 'tv', title: 'The Long Winter', season: 2, episode: 5, progress: 0.6, source: 'watching', eyebrow: 'TV · S2 E5', meta: 'Thaw · 58 min · Service A' }),
+  row('tv:-4', { mediaType: 'tv', kind: 'tv', title: 'Kitchen Hours', season: 4, episode: 2, progress: 0.75, source: 'watching', eyebrow: 'TV · S4 E2', meta: 'Next episode · 34 min · Service B' }),
+  row('movie:-2', { mediaType: 'movie', kind: 'movie', title: 'A Loud Morning', eyebrow: 'Movie · 2h 46m', meta: 'On your watchlist · Service A' }),
+];
+const RELEASES = [
+  { key: 'tv:-41', tmdbId: -41, mediaType: 'tv', kind: 'tv', title: 'Slow Trains', posterPath: null, meta: 'TV · S6 E3 · Thu' },
+  { key: 'tv:-42', tmdbId: -42, mediaType: 'tv', kind: 'anime', title: 'Salt and Ink', posterPath: null, meta: 'Anime · E10 · Sat' },
+  { key: 'movie:-43', tmdbId: -43, mediaType: 'movie', kind: 'movie', title: 'The Quiet Night', posterPath: null, meta: 'Movie · Wed' },
+];
+const PICKS = [
+  { item: movie(51, 'Past Summers'), reason: H.forYou.because('The Long Winter'), detail: `1h 46m · ${H.forYou.onService('Service A')}` },
+  { item: show(52, 'Open Water'), reason: H.forYou.popular, detail: '' },
+];
+
+function Preview({ mode, titlesCount = 0, servicesCount = 0, alertsOn = false }) {
+  const [saved, setSaved] = useState(() => new Set());
+  const [count, setCount] = useState(titlesCount);
+  const [services, setServices] = useState(servicesCount);
+  const [alerts, setAlerts] = useState(alertsOn);
+  const [dismissed, setDismissed] = useState(false);
+  const [query, setQuery] = useState('');
+  const [rows, setRows] = useState(mode === 'returning' ? RETURNING_ROWS : mode === 'new' ? NEW_ROWS : []);
+  const [pickIndex, setPickIndex] = useState(0);
+  const key = (item) => `${item.media_type}:${item.id}`;
+  const save = (item) => { if (!saved.has(key(item))) { setSaved(new Set([...saved, key(item)])); setCount(c => c + 1); } };
+  const toggle = (item) => {
+    const next = new Set(saved);
+    if (next.has(key(item))) { next.delete(key(item)); setCount(c => c - 1); } else { next.add(key(item)); setCount(c => c + 1); }
+    setSaved(next);
+  };
+  const setup = deriveHomeSetup({ titlesCount: count, servicesCount: services, alertsOn: alerts });
+  const isNew = mode !== 'returning' && !dismissed && !setup.allDone;
+  const q = query.trim().toLowerCase();
+  const pick = PICKS[pickIndex % PICKS.length];
+  return (
+    <div style={{ padding: '0 16px', background: 'var(--bg)' }}>
+      <HomeStageBView
+        mode={isNew ? (count > 0 ? 'new' : 'skipped') : 'returning'}
+        head={isNew
+          ? { eyebrow: H.welcomeEyebrow, title: H.welcomeTitle, sub: count > 0 ? H.addedLine(count) : H.skippedLine }
+          : { eyebrow: 'Wednesday, December 2', title: H.greeting.evening('Sam'), sub: H.episodesTonight(2) }}
+        kinds={KINDS}
+        setup={isNew ? {
+          ...setup,
+          servicesCount: services,
+          shelfBelow: true,
+          alertsBusy: false,
+          alertsFailed: false,
+          onStep: (id) => { if (id === 'services') setServices(2); else if (id === 'alerts') setAlerts(true); },
+          onDismiss: () => setDismissed(true),
+          onImport: noop,
+          quickAdd: {
+            query, onQuery: setQuery, active: q.length >= 2, searching: false, failed: false,
+            items: q.length >= 2 ? SEARCH.filter(t => t.title.toLowerCase().includes(q)) : [],
+            isSaved: (item) => saved.has(key(item)), onAdd: save, busyKey: null, kindOf: pickKind,
+          },
+        } : null}
+        upNext={{
+          rows,
+          sub: isNew ? H.upNext.subNew(count) : H.upNext.subReturning,
+          seeAll: 'Library',
+          onSeeAll: isNew ? undefined : noop,
+          onOpen: noop,
+          onMark: (marked) => setRows(now => now.filter(r => r.key !== marked.key)),
+          busyKey: null,
+          failed: false,
+        }}
+        forYou={isNew ? null : {
+          pick, saved: saved.has(key(pick.item)), busy: false, hasNext: true, kindOf: pickKind,
+          onWant: () => save(pick.item), onNext: () => setPickIndex(i => i + 1), onOpen: noop,
+        }}
+        releases={isNew ? null : { cards: RELEASES, sub: H.outThisWeek.subServices(['Service A', 'Service B', 'Service C']), seeAll: 'Calendar', onSeeAll: noop, onOpen: noop }}
+        rails={[isNew
+          ? (count > 0
+            ? { id: 'because-saved', title: H.becauseSaved.title('The Long Winter'), sub: H.becauseSaved.sub, items: RAIL }
+            : { id: 'popular', title: H.popular.title, sub: H.popular.sub, items: RAIL })
+          : { id: 'because-loved', title: H.becauseLoved.title('The Long Winter'), sub: H.becauseLoved.sub, items: RAIL, seeAll: H.becauseLoved.seeAll, onSeeAll: noop }]}
+        cards={{ kindOf: pickKind, isSaved: (item) => saved.has(key(item)), onOpen: noop, onToggleSave: toggle }}
+      />
+    </div>
+  );
+}
+
+export default {
+  title: 'Home/Home (Stage B)',
+  component: HomeStageBView,
+  parameters: { ...figma('HomeStageB'), layout: 'fullscreen' },
+};
+
+export const NewUserFiveSaved = { render: () => <Preview mode="new" titlesCount={HOME_SETUP_TITLE_TARGET} /> };
+export const NewUserSkipped = { render: () => <Preview mode="skipped" /> };
+export const Returning = { render: () => <Preview mode="returning" titlesCount={12} servicesCount={3} alertsOn /> };
+
+// Saving from the shelf counts toward "Add 5 titles", and the step ticks at five.
+export const SkippedSavesFive = {
+  tags: ['interaction-test'],
+  render: () => <Preview mode="skipped" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const S = H.setup.steps.titles;
+    await expect(canvas.getByText(S.subOpen(0, HOME_SETUP_TITLE_TARGET))).toBeInTheDocument();
+    for (const title of ['Quiet Days', 'Night Shift', 'Rainy Sunday', 'Paper Lanterns', 'Late Trains']) {
+      await userEvent.click(canvas.getByRole('button', { name: H.save(title) }));
+    }
+    await expect(canvas.getByText(S.subDone(HOME_SETUP_TITLE_TARGET, HOME_SETUP_TITLE_TARGET))).toBeInTheDocument();
+    await expect(canvas.getByText(H.setup.progress(1, 3))).toBeInTheDocument();
+  },
+};
+
+// Finishing the last two steps turns Home into the returning screen.
+export const SetupFinishes = {
+  tags: ['interaction-test'],
+  render: () => <Preview mode="new" titlesCount={HOME_SETUP_TITLE_TARGET} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: new RegExp(H.setup.steps.services.title) }));
+    await expect(canvas.getByText(H.setup.progress(2, 3))).toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: new RegExp(H.setup.steps.alerts.title) }));
+    await expect(canvas.queryByText(H.setup.title)).toBeNull();
+    await expect(canvas.getByRole('heading', { name: H.greeting.evening('Sam') })).toBeInTheDocument();
+  },
+};
+
+// The search on the card adds a title without leaving Home.
+export const QuickAdd = {
+  tags: ['interaction-test'],
+  render: () => <Preview mode="skipped" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(canvas.getByRole('searchbox', { name: H.setup.searchLabel }), 'second');
+    await userEvent.click(canvas.getByRole('button', { name: H.setup.addTitle('Second Wind') }));
+    await expect(canvas.getByText(H.setup.steps.titles.subOpen(1, HOME_SETUP_TITLE_TARGET))).toBeInTheDocument();
+  },
+};
+
+// The check on an Up next card marks it and the card leaves; Next pick deals another.
+export const ReturningActions = {
+  tags: ['interaction-test'],
+  render: () => <Preview mode="returning" titlesCount={12} servicesCount={3} alertsOn />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: H.upNext.markEpisode('The Long Winter', 2, 5) }));
+    await expect(canvas.queryByRole('button', { name: H.upNext.markEpisode('The Long Winter', 2, 5) })).toBeNull();
+    await expect(canvas.getByRole('heading', { name: 'Past Summers' })).toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: new RegExp(`${H.forYou.next}|${H.forYou.nextMobile}`) }));
+    await expect(canvas.getByRole('heading', { name: 'Open Water' })).toBeInTheDocument();
+  },
+};
