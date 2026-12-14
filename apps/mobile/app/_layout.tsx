@@ -28,6 +28,8 @@ import { DrawerProvider, useDrawer } from '../contexts/DrawerContext';
 import { MediaPanelProvider, useMediaPanel } from '../contexts/MediaPanelContext';
 import DrawerMenu from '../components/DrawerMenu';
 import MediaPanel from '../components/MediaPanel';
+import TitleStageB from '../components/stageB/TitleStageB';
+import { STAGE_B_ENABLED } from '@plot/core/features.js';
 import CollectionPanel from '../components/CollectionPanel';
 import type { Session } from '@supabase/supabase-js';
 import UndoToast from '../components/UndoToast';
@@ -117,6 +119,8 @@ function RootMediaPanel() {
   const { state, close } = useMediaPanel();
   if (!state.itemId || !state.itemType) return null;
   if (state.itemType === 'collection') return <CollectionPanel collectionId={state.itemId} onClose={close} />;
+  // Stage B's title page (components/stageB/TitleStageB.tsx) takes the panel's place while its switch is on.
+  if (STAGE_B_ENABLED) return <TitleStageB itemId={state.itemId} itemType={state.itemType} onClose={close} />;
   return <MediaPanel itemId={state.itemId} itemType={state.itemType} onClose={close} />;
 }
 

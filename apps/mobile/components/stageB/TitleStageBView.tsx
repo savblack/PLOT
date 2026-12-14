@@ -1,0 +1,493 @@
+/**
+ * The title page's sections (Figma "Mobile / Title / Movie", "TV" and
+ * "Anime"; Stage B). Render only: TitleStageB.tsx owns the data and the
+ * saves. The iPhone counterpart of web's stageB/TitleStageBView.jsx, with the
+ * same wording (copy/titleStageB.js) and the same rows (@plot/core/titleStageB.js).
+ */
+import { useState } from 'react';
+import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import type { TitleDetailRow, TitleEpisodeRow, TitleKind, TitleOffer, TitleStatus } from '@plot/core/titleStageB.js';
+import type { SignupLink } from '@plot/core/signupLinks.js';
+import { TITLE_STAGE_B } from '@plot/core/copy/titleStageB.js';
+import { Palette, fontFamily, fontSize, radii, spacing } from '../../lib/tokens';
+import Icon from '../Icon';
+import { IconChevronLeft } from '../icons';
+import Stars from '../Stars';
+
+const T = TITLE_STAGE_B;
+const KIND_NAMES: Record<TitleKind, string> = T.kinds;
+const KIND_ICON = { movie: 'film', tv: 'tv', anime: 'bolt' } as const;
+const DETAIL_LABELS: Record<TitleDetailRow['key'], string> = T.detailRows;
+// Charcoal behind a title with no artwork, so the cream text still reads (web's .tb-hero).
+const HERO_GROUND = '#3a3832';
+// A scrim so the buttons and the title read on any artwork (web's .tb-hero-scrim).
+const SCRIM = ['rgba(20,18,16,0.3)', 'rgba(20,18,16,0.05)', 'rgba(20,18,16,0.58)', 'rgba(20,18,16,0.92)'] as const;
+const SCRIM_STOPS = [0, 0.3, 0.7, 1] as const;
+// Similar titles on the rail before "See all".
+const SIMILAR_COUNT = 8;
+const CARD_W = 132;
+const HIT = { top: 8, bottom: 8, left: 8, right: 8 };
+
+export type Styles = ReturnType<typeof makeTitleStyles>;
+type Common = { styles: Styles; colors: Palette };
+
+export type HeroTitle = { name: string; kind: TitleKind; facts: string; backdrop: string | null };
+
+export function Hero({ title, onBack, onShare, onMore, styles, colors }: Common & {
+  title: HeroTitle | null; onBack: () => void; onShare: (() => void) | null; onMore: (() => void) | null;
+}) {
+  return (
+    <View style={styles.hero}>
+      {title?.backdrop ? <Image source={{ uri: title.backdrop }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
+      <LinearGradient colors={SCRIM} locations={SCRIM_STOPS} style={StyleSheet.absoluteFill} pointerEvents="none" />
+      <View style={styles.heroTop}>
+        <TouchableOpacity style={styles.round} activeOpacity={0.75} onPress={onBack} accessibilityRole="button" accessibilityLabel={T.back}>
+          <IconChevronLeft size={20} color={colors.imageTextPrimary} />
+        </TouchableOpacity>
+        <View style={styles.heroActions}>
+          {onShare ? (
+            <TouchableOpacity style={styles.round} activeOpacity={0.75} onPress={onShare} accessibilityRole="button" accessibilityLabel={T.share}>
+              <Icon name="upload" size={20} color={colors.imageTextPrimary} />
+            </TouchableOpacity>
+          ) : null}
+          {onMore ? (
+            <TouchableOpacity style={styles.round} activeOpacity={0.75} onPress={onMore} accessibilityRole="button" accessibilityLabel={T.more}>
+              <Icon name="more" size={20} color={colors.imageTextPrimary} strokeWidth={2.4} />
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      </View>
+      {title ? (
+        <View style={styles.heroText}>
+          <View style={styles.kind}>
+            <Icon name={KIND_ICON[title.kind]} size={12} color={colors.imageTextPrimary} />
+            <Text style={styles.kindText} numberOfLines={1}>{KIND_NAMES[title.kind]}</Text>
+          </View>
+          <Text style={styles.title} accessibilityRole="header">{title.name}</Text>
+          {title.facts ? <Text style={styles.facts}>{title.facts}</Text> : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+export type StatusProps = {
+  value: TitleStatus; isMovie: boolean; readOnly: boolean; busy: boolean; error: string;
+  rating: number; hasReview: boolean;
+  onToggleWant: () => void; onStart: () => void; onMarkWatched: () => void; onDidntFinish: () => void;
+  onRate: (picked: number) => void; onReview: () => void;
+};
+
+export function Status({ status, styles, colors }: Common & { status: StatusProps }) {
+  const { value, isMovie, readOnly, busy } = status;
+  const saved = value === 'want';
+  return (
+    <View style={styles.status}>
+      {(value === 'none' || value === 'want') && (!readOnly || saved) ? (
+        // Two equal buttons side by side, as the frame draws them.
+        <View style={styles.statusPair}>
+          <TouchableOpacity
+            style={[styles.btn, styles.btnPrimary, styles.btnHalf, busy && styles.off]}
+            activeOpacity={0.75}
+            onPress={status.onToggleWant}
+            disabled={busy}
+            accessibilityRole="button"
+            accessibilityState={{ selected: saved, disabled: busy }}
+          >
+            <Icon name="bookmark" size={16} color={colors.onAccentFill} filled={saved} />
+            <Text style={[styles.btnText, { color: colors.onAccentFill }]} numberOfLines={1}>{T.want}</Text>
+          </TouchableOpacity>
+          {readOnly ? null : (
+            <TouchableOpacity
+              style={[styles.btn, styles.btnSecondary, styles.btnHalf, busy && styles.off]}
+              activeOpacity={0.75}
+              onPress={isMovie ? status.onMarkWatched : status.onStart}
+              disabled={busy}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: busy }}
+            >
+              <Text style={styles.btnText} numberOfLines={1}>{isMovie ? T.iveWatched : T.imWatching}</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      ) : null}
+
+      {value === 'watching' ? (
+        <>
+          <View style={styles.statusRow}>
+            <View style={[styles.chip, { backgroundColor: colors.accentDim }]}>
+              <Icon name="play" size={12} color={colors.accentText} filled />
+              <Text style={[styles.chipText, { color: colors.accentText }]} numberOfLines={1}>{T.watching}</Text>
+            </View>
+            {readOnly ? null : (
+              <TouchableOpacity style={[styles.ghost, busy && styles.off]} onPress={status.onDidntFinish} disabled={busy} hitSlop={HIT} accessibilityRole="button" accessibilityState={{ disabled: busy }}>
+                <Text style={styles.ghostText} numberOfLines={1}>{T.didntFinish}</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+          {readOnly ? null : (
+            <TouchableOpacity style={[styles.btn, styles.btnPrimary, busy && styles.off]} activeOpacity={0.75} onPress={status.onMarkWatched} disabled={busy} accessibilityRole="button" accessibilityState={{ disabled: busy }}>
+              <Icon name="check" size={16} color={colors.onAccentFill} strokeWidth={2.4} />
+              <Text style={[styles.btnText, { color: colors.onAccentFill }]} numberOfLines={1}>{T.markWatched}</Text>
+            </TouchableOpacity>
+          )}
+        </>
+      ) : null}
+
+      {value === 'watched' || value === 'dnf' ? (
+        <>
+          <View style={styles.statusRow}>
+            {value === 'watched' ? (
+              <View style={[styles.chip, { backgroundColor: colors.accentSecondaryDim }]}>
+                <Icon name="check" size={12} color={colors.accentSecondary} strokeWidth={2.4} />
+                <Text style={[styles.chipText, { color: colors.accentSecondary }]} numberOfLines={1}>{T.watched}</Text>
+              </View>
+            ) : (
+              <View style={[styles.chip, { backgroundColor: colors.surfaceSunken }]}>
+                <Text style={[styles.chipText, { color: colors.textSecondary }]} numberOfLines={1}>{T.didntFinish}</Text>
+              </View>
+            )}
+            <Stars value={status.rating} disabled={busy || readOnly} label={T.yourRating} onPick={status.onRate} starWidth={28} size={18} />
+          </View>
+          {readOnly ? null : (
+            <TouchableOpacity style={[styles.btn, styles.btnSecondary, styles.btnSm, busy && styles.off]} activeOpacity={0.75} onPress={status.onReview} disabled={busy} accessibilityRole="button" accessibilityState={{ disabled: busy }}>
+              <Text style={styles.btnSmText} numberOfLines={1}>{status.hasReview ? T.editReview : T.writeReview}</Text>
+            </TouchableOpacity>
+          )}
+        </>
+      ) : null}
+
+      {status.error ? <Text style={styles.error} accessibilityRole="alert">{status.error}</Text> : null}
+    </View>
+  );
+}
+
+export type WatchProps = {
+  yours: TitleOffer[]; others: TitleOffer[]; rentBuy: TitleOffer[]; networks: TitleOffer[];
+  inTheaters: boolean; region: string | null;
+  logo: (path: string | null) => string | null;
+  signupFor: (offer: TitleOffer) => SignupLink | null;
+  onSignup: (offer: TitleOffer, link: SignupLink) => void;
+};
+
+function ProviderChip({ offer, yours, watch, styles, colors }: Common & { offer: TitleOffer; yours: boolean; watch: WatchProps }) {
+  const src = watch.logo(offer.logoPath);
+  const link = watch.signupFor(offer);
+  const inner = (
+    <>
+      <View style={[styles.providerMark, yours && { backgroundColor: colors.accentSecondaryFill }]}>
+        {src
+          ? <Image source={{ uri: src }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+          : <Text style={[styles.providerInitial, yours && { color: colors.onAccentSecondaryFill }]}>{offer.providerName.charAt(0).toUpperCase()}</Text>}
+      </View>
+      <Text style={styles.providerName} numberOfLines={1}>{offer.providerName}</Text>
+      {yours ? <Text style={styles.providerNote} numberOfLines={1}>{T.included}</Text> : null}
+      {link ? <Icon name="arrowRight" size={12} color={colors.textPrimary} /> : null}
+    </>
+  );
+  const chip = [styles.provider, yours && styles.providerYours];
+  // Plain labels. Only a service with a sign-up link (core/signupLinks.js) opens anything.
+  if (!link) return <View style={chip}>{inner}</View>;
+  return (
+    <TouchableOpacity style={chip} activeOpacity={0.75} onPress={() => watch.onSignup(offer, link)} hitSlop={{ top: 6, bottom: 6 }} accessibilityRole="button" accessibilityLabel={T.signUpChip(offer.providerName)}>
+      {inner}
+    </TouchableOpacity>
+  );
+}
+
+export function WhereToWatch({ watch, styles, colors }: Common & { watch: WatchProps }) {
+  const { yours, others, rentBuy, networks, inTheaters, region } = watch;
+  const group = (label: string, offers: TitleOffer[], mine = false) => (offers.length > 0 ? (
+    <View style={styles.watchGroup}>
+      <Text style={[styles.overline, mine && { color: colors.accentSecondary }]}>{label}</Text>
+      <View style={styles.providers}>
+        {offers.map(offer => <ProviderChip key={offer.providerId} offer={offer} yours={mine} watch={watch} styles={styles} colors={colors} />)}
+      </View>
+    </View>
+  ) : null);
+  const none = !yours.length && !others.length && !rentBuy.length;
+  return (
+    <View style={styles.watch}>
+      <Text style={styles.watchTitle} accessibilityRole="header">{T.whereToWatch}</Text>
+      {group(T.onYourServices, yours, true)}
+      {group(yours.length ? T.otherServices : T.streaming, others)}
+      {group(T.rentOrBuy, rentBuy)}
+      {none && inTheaters ? (
+        <View style={[styles.chip, { backgroundColor: colors.accentSecondaryDim }]}>
+          <Text style={[styles.chipText, { color: colors.accentSecondary }]} numberOfLines={1}>{T.inTheaters}</Text>
+        </View>
+      ) : null}
+      {none && !inTheaters ? group(T.airsOn, networks) : null}
+      {none && !inTheaters && !networks.length ? <Text style={styles.small}>{T.noOffers(region)}</Text> : null}
+    </View>
+  );
+}
+
+export function DetailsTable({ rows, styles }: { rows: TitleDetailRow[]; styles: Styles }) {
+  return (
+    <View style={styles.section}>
+      <Text style={styles.h2} accessibilityRole="header">{T.details}</Text>
+      <View>
+        {rows.map(row => (
+          <View key={row.key} style={styles.tableRow} accessible>
+            <Text style={styles.tableLabel}>{DETAIL_LABELS[row.key]}</Text>
+            <Text style={styles.tableValue}>{row.value}</Text>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+export type EpisodesProps = {
+  season: number; seasons: number[]; onSeason: (season: number) => void;
+  rows: TitleEpisodeRow[]; loading: boolean; error: boolean;
+  canTick: boolean; busy: number | null; tickError: string;
+  onTick: (row: TitleEpisodeRow) => void;
+  /** Every episode of the season is drawn, not the three around the next one. */
+  all: boolean; canShowAll: boolean; onToggleAll: () => void;
+};
+
+export function Episodes({ episodes, styles, colors }: Common & { episodes: EpisodesProps }) {
+  const { season, seasons, rows, loading, error, canTick, busy, all } = episodes;
+  const many = seasons.length > 1;
+  return (
+    <View style={styles.section}>
+      <View style={styles.sectionHead}>
+        {/* A show with one season is headed by it (the Anime frame); several get the chips (the TV frame). */}
+        <Text style={styles.h2} accessibilityRole="header">{many ? T.episodes : T.seasonLabel(season)}</Text>
+        {episodes.canShowAll ? (
+          <TouchableOpacity style={styles.seeAll} onPress={episodes.onToggleAll} hitSlop={HIT} accessibilityRole="button" accessibilityState={{ expanded: all }}>
+            <Text style={styles.seeAllText} numberOfLines={1}>{all ? T.showLess : T.allEpisodes}</Text>
+            <Icon name="chevronRight" size={16} color={colors.textSecondary} />
+          </TouchableOpacity>
+        ) : null}
+      </View>
+      {many ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.seasons} accessibilityRole="radiogroup" accessibilityLabel={T.chooseSeason}>
+          {seasons.map(n => {
+            const on = n === season;
+            return (
+              <TouchableOpacity key={n} style={[styles.season, on && styles.seasonOn]} activeOpacity={0.75} onPress={() => episodes.onSeason(n)} hitSlop={{ top: 7, bottom: 7 }} accessibilityRole="radio" accessibilityState={{ selected: on }}>
+                <Text style={[styles.seasonText, on && styles.seasonTextOn]} numberOfLines={1}>{T.seasonLabel(n)}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      ) : null}
+      {episodes.tickError ? <Text style={styles.error} accessibilityRole="alert">{episodes.tickError}</Text> : null}
+      {loading ? (
+        <View accessible accessibilityRole="progressbar" accessibilityLabel={T.loading}>
+          {[0, 1, 2].map(i => <View key={i} style={[styles.ep, styles.epSkeleton]} />)}
+        </View>
+      ) : rows.length === 0 ? (
+        <Text style={styles.note}>{error ? T.episodesError : T.noEpisodes}</Text>
+      ) : (
+        <View>
+          {rows.map(row => {
+            const watched = row.state === 'watched';
+            const meta = T.episodeMeta(row.date, row.runtime);
+            return (
+              <View key={row.number} style={[styles.ep, row.state === 'next' && styles.epNext]}>
+                <Text style={[styles.epNum, watched && { color: colors.textMuted }]}>{T.episodeNumber(row.number)}</Text>
+                <View style={styles.epBody}>
+                  <Text style={[styles.epName, watched && { color: colors.textSecondary }]}>{row.name || T.episodeName(row.number)}</Text>
+                  {meta ? <Text style={styles.epMeta}>{meta}</Text> : null}
+                </View>
+                {row.state === 'next' ? <View style={styles.upNext}><Text style={styles.upNextText} numberOfLines={1}>{T.upNext}</Text></View> : null}
+                {canTick ? (
+                  <TouchableOpacity
+                    style={styles.tick}
+                    onPress={() => episodes.onTick(row)}
+                    disabled={busy != null}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: watched, disabled: busy != null }}
+                    accessibilityLabel={watched ? T.unmarkEpisode(row.number) : T.markEpisode(row.number)}
+                  >
+                    <View style={[styles.tickRing, watched && styles.tickRingOn]}>
+                      {watched ? <Icon name="check" size={14} color={colors.accentSecondary} strokeWidth={2.4} /> : null}
+                    </View>
+                  </TouchableOpacity>
+                ) : watched ? (
+                  <View style={styles.tick} accessible accessibilityLabel={T.watched}>
+                    <View style={[styles.tickRing, styles.tickRingOn]}>
+                      <Icon name="check" size={14} color={colors.accentSecondary} strokeWidth={2.4} />
+                    </View>
+                  </View>
+                ) : null}
+              </View>
+            );
+          })}
+        </View>
+      )}
+    </View>
+  );
+}
+
+export type SimilarItem = { id: number; media_type: 'movie' | 'tv'; title: string; year: string; kind: TitleKind; poster: string | null };
+export type SimilarProps = {
+  items: SimilarItem[]; isSaved: (item: SimilarItem) => boolean; canSave: boolean;
+  onOpen: (item: SimilarItem) => void; onToggleSave: (item: SimilarItem) => void;
+};
+
+export function Similar({ similar, styles, colors }: Common & { similar: SimilarProps }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? similar.items : similar.items.slice(0, SIMILAR_COUNT);
+  const cards = shown.map(item => {
+    const saved = similar.isSaved(item);
+    return (
+      <View key={`${item.media_type}-${item.id}`} style={styles.card}>
+        <View>
+          <TouchableOpacity activeOpacity={0.85} onPress={() => similar.onOpen(item)} accessibilityRole="button" accessibilityLabel={T.open(item.title)}>
+            <View style={styles.cover}>
+              {/* A real poster carries its own title; only a bare cover prints one. */}
+              {item.poster
+                ? <Image source={{ uri: item.poster }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+                : <Text style={styles.coverTitle} numberOfLines={4}>{item.title}</Text>}
+            </View>
+          </TouchableOpacity>
+          {similar.canSave || saved ? (
+            <TouchableOpacity
+              style={[styles.cardSave, saved && { backgroundColor: colors.accentFill }]}
+              onPress={() => similar.onToggleSave(item)}
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+              accessibilityRole="button"
+              accessibilityState={{ selected: saved }}
+              accessibilityLabel={saved ? T.unsaveTitle(item.title) : T.saveTitle(item.title)}
+            >
+              <Icon name="bookmark" size={16} color={saved ? colors.onAccentFill : colors.imageTextPrimary} filled={saved} />
+            </TouchableOpacity>
+          ) : null}
+        </View>
+        <Text style={styles.cardTitle} numberOfLines={2}>{item.title}</Text>
+        <Text style={styles.cardMeta} numberOfLines={1}>{T.cardMeta(item.year, KIND_NAMES[item.kind])}</Text>
+      </View>
+    );
+  });
+  return (
+    <View style={styles.section}>
+      <View style={styles.sectionHead}>
+        <Text style={styles.h2} accessibilityRole="header">{T.moreLikeThis}</Text>
+        {similar.items.length > SIMILAR_COUNT ? (
+          <TouchableOpacity style={styles.seeAll} onPress={() => setAll(v => !v)} hitSlop={HIT} accessibilityRole="button" accessibilityState={{ expanded: all }}>
+            <Text style={styles.seeAllText} numberOfLines={1}>{all ? T.showLess : T.seeAll}</Text>
+            <Icon name="chevronRight" size={16} color={colors.textSecondary} />
+          </TouchableOpacity>
+        ) : null}
+      </View>
+      {all
+        ? <View style={styles.cardsAll}>{cards}</View>
+        : <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.cards}>{cards}</ScrollView>}
+    </View>
+  );
+}
+
+const TAG = { fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, lineHeight: 14, letterSpacing: 0.88, textTransform: 'uppercase' } as const;
+
+export const makeTitleStyles = (colors: Palette) => StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.bg },
+  content: { gap: spacing.lg, padding: spacing.lg },
+  // A sideways row runs to the screen's edges; its first item lines up with the page.
+  bleed: { flexGrow: 0, marginHorizontal: -spacing.lg },
+  note: { fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: colors.textSecondary },
+  small: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
+  error: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, lineHeight: 18, color: colors.danger },
+  wait: { height: 22, borderRadius: radii.badge, backgroundColor: colors.surfaceSunken },
+  waitShort: { width: '60%' },
+  off: { opacity: 0.6 },
+
+  // ── Hero ──
+  hero: { height: 320, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, justifyContent: 'space-between', backgroundColor: HERO_GROUND, overflow: 'hidden' },
+  heroTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
+  heroActions: { flexDirection: 'row', gap: spacing.sm },
+  round: { width: 44, height: 44, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.imageScrim },
+  heroText: { alignItems: 'flex-start', gap: 6 },
+  kind: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingVertical: 3, paddingHorizontal: spacing.sm, borderRadius: radii.badge, backgroundColor: colors.imageScrim },
+  kindText: { ...TAG, color: colors.imageTextPrimary },
+  title: { fontFamily: fontFamily.display, fontSize: 32, lineHeight: 36, letterSpacing: -0.64, color: colors.imageTextPrimary },
+  facts: { fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: colors.imageTextSecondary },
+
+  // ── Status ──
+  status: { alignItems: 'flex-start', gap: 10 },
+  statusPair: { flexDirection: 'row', gap: spacing.sm, alignSelf: 'stretch' },
+  statusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, alignSelf: 'stretch' },
+  btn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, minHeight: 44, paddingVertical: 10, paddingHorizontal: 20, borderWidth: 1, borderColor: 'transparent', borderRadius: radii.pill },
+  btnHalf: { flex: 1, minWidth: 0, paddingHorizontal: spacing.md },
+  btnPrimary: { backgroundColor: colors.accentFill },
+  btnSecondary: { backgroundColor: colors.surfaceRaised, borderColor: colors.borderStrong },
+  btnText: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },
+  btnSm: { minHeight: 32, paddingVertical: 6, paddingHorizontal: 13 },
+  btnSmText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textPrimary },
+  ghost: { minHeight: 32, justifyContent: 'center', paddingHorizontal: 13 },
+  ghostText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textPrimary },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 4, paddingHorizontal: 10, borderRadius: radii.pill },
+  chipText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18 },
+
+  // ── Where to watch ──
+  watch: { alignItems: 'flex-start', gap: spacing.md },
+  watchTitle: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },
+  watchGroup: { alignSelf: 'stretch', gap: 6 },
+  overline: { ...TAG, color: colors.textSecondary },
+  providers: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  provider: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, height: 32, maxWidth: '100%', paddingLeft: 4, paddingRight: spacing.md, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radii.pill },
+  providerYours: { borderColor: 'transparent', backgroundColor: colors.accentSecondaryDim },
+  providerMark: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: colors.surfaceRaised },
+  providerInitial: { fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, color: colors.textPrimary },
+  providerName: { flexShrink: 1, fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textPrimary },
+  providerNote: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.accentSecondary },
+
+  // ── Tags and overview ──
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  tag: { paddingVertical: 3, paddingHorizontal: spacing.sm, borderRadius: radii.badge, backgroundColor: colors.accentDim },
+  tagText: { ...TAG, color: colors.textPrimary },
+  overview: { fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: colors.textSecondary },
+
+  // ── Sections ──
+  section: { gap: spacing.md },
+  sectionHead: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.lg },
+  h2: { flexShrink: 1, fontFamily: fontFamily.displaySemi, fontSize: 24, lineHeight: 28, letterSpacing: -0.36, color: colors.textPrimary },
+  seeAll: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 28 },
+  seeAllText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
+
+  // ── Details ──
+  tableRow: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.lg, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.border },
+  tableLabel: { fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },
+  tableValue: { flex: 1, fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: colors.textSecondary, textAlign: 'right' },
+
+  // ── Episodes ──
+  seasons: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg },
+  season: { minHeight: 30, justifyContent: 'center', paddingVertical: 5, paddingHorizontal: 10, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radii.pill },
+  seasonOn: { backgroundColor: colors.textPrimary, borderColor: colors.textPrimary },
+  seasonText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
+  seasonTextOn: { color: colors.bg },
+  ep: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 66, padding: spacing.md, borderRadius: radii.md },
+  epNext: { backgroundColor: colors.surface },
+  epSkeleton: { marginBottom: spacing.xs, backgroundColor: colors.surface },
+  epNum: { width: 28, fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.textSecondary },
+  epBody: { flex: 1, minWidth: 0, gap: 2 },
+  epName: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },
+  epMeta: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
+  upNext: { paddingVertical: 3, paddingHorizontal: spacing.sm, borderRadius: radii.badge, backgroundColor: colors.accentFill },
+  upNextText: { ...TAG, color: colors.onAccentFill },
+  // The ring is drawn 28 x 28 inside a 44 x 44 hit area.
+  tick: { width: 44, height: 44, margin: -8, alignItems: 'center', justifyContent: 'center' },
+  tickRing: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' },
+  tickRingOn: { borderColor: 'transparent', backgroundColor: colors.accentSecondaryDim },
+
+  // ── More like this ──
+  cards: { flexDirection: 'row', gap: spacing.md, paddingHorizontal: spacing.lg },
+  cardsAll: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.md, rowGap: 20 },
+  card: { width: CARD_W },
+  cover: { width: CARD_W, aspectRatio: 2 / 3, borderRadius: radii.md, overflow: 'hidden', backgroundColor: colors.surfaceSunken },
+  coverTitle: { position: 'absolute', left: spacing.md, right: spacing.md, bottom: spacing.md, fontFamily: fontFamily.displaySemi, fontSize: 16, lineHeight: 22, color: colors.textPrimary },
+  cardSave: { position: 'absolute', top: spacing.sm, right: spacing.sm, width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.imageScrim },
+  cardTitle: { marginTop: spacing.sm, fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },
+  cardMeta: { marginTop: 2, fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
+
+  // ── Sheets (Add to list, Write a review) ──
+  listRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, minHeight: 48, paddingVertical: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.border },
+  listName: { flex: 1, fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },
+  review: { minHeight: 140, padding: spacing.md, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radii.md, backgroundColor: colors.surfaceRaised, fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary, textAlignVertical: 'top' },
+  reviewCount: { marginTop: spacing.sm, fontFamily: fontFamily.sans, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted, textAlign: 'right' },
+});
