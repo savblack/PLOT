@@ -8,7 +8,7 @@
 //
 // Add an icon here when a second surface needs it. Do not redraw one inline.
 
-/** @typedef {'bookmark' | 'heart' | 'check' | 'spark' | 'eye' | 'eyeClosed'} IconName */
+/** @typedef {'bookmark' | 'heart' | 'check' | 'spark' | 'eye' | 'eyeClosed' | 'plus' | 'upload' | 'arrowRight' | 'search'} IconName */
 
 /** @type {Record<IconName, string>} */
 export const ICON_PATHS = {
@@ -26,6 +26,12 @@ export const ICON_PATHS = {
   // open while the password is readable, closed while it is dots.
   eye: 'M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z',
   eyeClosed: 'M2 10c2.6 3.6 6 5.4 10 5.4s7.4-1.8 10-5.4 M4.6 13.4 2.8 15.6 M8.6 15.2 7.8 18 M15.4 15.2l.8 2.8 M19.4 13.4l1.8 2.2',
+  // Line icons the Stage B onboarding draws on web and on mobile (Pick 5):
+  // add a title, send an export file, carry on to another site, search.
+  plus: 'M12 5v14 M5 12h14',
+  upload: 'M12 16V4 M7 9l5-5 5 5 M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2',
+  arrowRight: 'M5 12h14 M13 6l6 6-6 6',
+  search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Z M20 20l-3.5-3.5',
 };
 
 /** Icons that read as a shape and can be drawn solid. A line icon (check) cannot. */

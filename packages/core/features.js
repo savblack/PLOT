@@ -196,3 +196,16 @@ export const HIDDEN_NOTIFICATION_TYPES = Object.freeze([
  * page, "Gates and blockers".
  */
 export const MEDIA_CATALOG_ENABLED = false;
+
+/**
+ * STAGE_B_ENABLED: the Stage B first session from the redesign (Figma, Plot
+ * design system, "Stage B /" frames): movies and TV only. Off, both apps show
+ * the onboarding and Home they have always shown. On, each screen that has
+ * been built so far swaps to its Stage B version:
+ * - Onboarding step 1 is "Pick 5 to get going" (@plot/core/onboardingPick5.js).
+ *   Until Home's "Get set up" card exists, "Where do you watch?" still follows.
+ * Not built yet, so not behind this switch yet: the new Home, the web top
+ * navigation, the five-item iPhone tab bar and For You. Do not flip this
+ * without Savannah's yes.
+ */
+export const STAGE_B_ENABLED = false;

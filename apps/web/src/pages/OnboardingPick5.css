@@ -1,0 +1,355 @@
+/* Stage B onboarding, step 1: Pick 5 (OnboardingPick5.jsx). Sizes are the
+   Figma frame's ("Stage B / Onboarding · Pick 5", web 1440 and mobile 390).
+   Below 1024px the side column folds: the sources sit behind the "Import
+   instead" row, and Skip and Continue move to a bar at the foot. */
+
+.p5-page {
+  /* Its own scroll container: the app shell locks body scrolling. */
+  height: 100dvh;
+  overflow-y: auto;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.p5-only-wide { display: none; }
+
+.p5-topbar {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 56px;
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+
+.p5-skip {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.p5-skip:hover:not(:disabled) { color: var(--text-primary); }
+.p5-skip:disabled { cursor: default; opacity: 0.5; }
+
+.p5-body {
+  width: 100%;
+  /* The frame's 1312px column, plus the side padding. */
+  max-width: 1392px;
+  box-sizing: border-box;
+  padding: 8px 20px 120px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.p5-main { min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+
+/* Phones lead with the meter, then the heading. */
+.p5-header { display: flex; flex-direction: column-reverse; gap: 16px; }
+.p5-heading { display: flex; flex-direction: column; gap: 8px; }
+.p5-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 32px;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+.p5-sub { margin: 0; font-size: 15px; line-height: 22px; color: var(--text-secondary); }
+
+.p5-meter { display: flex; flex-direction: row-reverse; align-items: center; gap: 12px; }
+.p5-meter-count { margin: 0; font-size: 13px; font-weight: 600; line-height: 18px; color: var(--text-secondary); white-space: nowrap; }
+.p5-meter-count strong { font-weight: 600; }
+.p5-meter-bar { flex: 1; display: flex; gap: 6px; }
+.p5-meter-bar span { flex: 1; height: 6px; border-radius: var(--radius-pill); background: var(--border-strong); transition: background 0.3s ease; }
+.p5-meter-bar span.is-on { background: var(--accent-fill); }
+
+.p5-import-row {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.p5-import-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.p5-import-row-text strong { font-size: 15px; font-weight: 600; line-height: 22px; }
+.p5-import-row-text span { font-size: 13px; font-weight: 500; line-height: 18px; color: var(--text-muted); }
+.p5-chevron { width: 18px; height: 18px; flex-shrink: 0; color: var(--text-muted); transition: transform 0.2s ease; }
+.p5-chevron.is-open { transform: rotate(90deg); }
+
+.p5-controls { display: flex; flex-direction: column; gap: 12px; }
+.p5-tabs { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+.p5-tabs::-webkit-scrollbar { display: none; }
+.p5-tab {
+  flex-shrink: 0;
+  padding: 7px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.p5-tab:hover { color: var(--text-primary); }
+.p5-tab[aria-checked='true'] { border-color: var(--text-primary); background: var(--text-primary); color: var(--bg); }
+
+.p5-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  color: var(--text-secondary);
+}
+.p5-search:focus-within { border-color: var(--accent); }
+.p5-search svg { flex-shrink: 0; }
+.p5-search input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: none;
+  padding: 8px 0;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 15px;
+  line-height: 22px;
+  outline: none;
+}
+.p5-search input::-webkit-search-cancel-button { cursor: pointer; }
+.p5-load-error { margin: 0; max-width: none; box-sizing: border-box; }
+
+.p5-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 12px;
+}
+.p5-tile { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.p5-cover {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--surface-sunken);
+  cursor: pointer;
+}
+.p5-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.p5-cover-title {
+  position: absolute;
+  inset: auto 12px 12px 12px;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+  text-align: left;
+}
+/* A scrim behind the kind label only, so it reads on any poster. */
+.p5-kind {
+  position: absolute;
+  inset: 0 0 auto 0;
+  padding: 12px 12px 28px;
+  background: linear-gradient(to bottom, rgba(41, 41, 36, 0.55), rgba(41, 41, 36, 0));
+  color: var(--image-text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 14px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: left;
+  pointer-events: none;
+}
+.p5-badge {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-fill);
+  color: var(--on-accent-fill);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.p5-caption {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.p5-actions { display: flex; flex-direction: column; gap: 6px; }
+.p5-action {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.p5-action:hover { color: var(--text-primary); border-color: var(--text-secondary); }
+.p5-action[aria-pressed='true'] { border-color: var(--accent-fill); background: var(--accent-fill); color: var(--on-accent-fill); }
+.p5-action[aria-pressed='true']:hover { border-color: var(--accent-fill-hover); background: var(--accent-fill-hover); }
+
+.p5-cover--bare .p5-kind { background: none; color: var(--text-secondary); }
+
+.p5-tile--skeleton .p5-cover { background: var(--surface-raised); cursor: default; }
+.p5-skeleton-line { display: block; width: 70%; height: 14px; margin: 2px 0; border-radius: var(--radius-pill); background: var(--surface-raised); }
+.p5-skeleton-pill { display: block; height: 30px; border-radius: var(--radius-pill); background: var(--surface-raised); }
+.p5-tile--skeleton { animation: ob-skeleton-pulse 1.5s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .p5-tile--skeleton { animation: none; } }
+
+/* The side column. On phones it only shows once "Import instead" opens it,
+   and it sits above the grid. */
+.p5-side { display: none; order: -1; }
+.p5-side.is-open { display: block; }
+.p5-express {
+  box-sizing: border-box;
+  padding: 24px 20px 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.p5-eyebrow { margin: 0; font-size: 11px; font-weight: 600; line-height: 14px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-text); }
+.p5-express-title { margin: 0; font-family: var(--font-display); font-size: 24px; font-weight: 600; line-height: 28px; letter-spacing: -0.015em; color: var(--text-primary); }
+.p5-express-body { margin: 0; font-size: 15px; line-height: 22px; color: var(--text-secondary); }
+.p5-sources { list-style: none; margin: 0; padding: 8px 0 0; display: flex; flex-direction: column; gap: 8px; }
+.p5-source {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px;
+  border: none;
+  border-radius: 14px;
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.p5-source:hover:not(:disabled) { background: var(--surface-sunken); }
+.p5-source:disabled { cursor: default; opacity: 0.7; }
+.p5-source > svg:last-child { flex-shrink: 0; }
+.p5-source-text { flex: 1; min-width: 0; display: flex; flex-direction: column; white-space: nowrap; }
+.p5-source-text strong { font-size: 15px; font-weight: 600; line-height: 22px; }
+.p5-source-text span { font-size: 13px; font-weight: 500; line-height: 18px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; }
+.p5-express-note { margin: 0; font-size: 13px; font-weight: 500; line-height: 18px; color: var(--text-muted); }
+
+.p5-continue {
+  min-height: 44px;
+  padding: 10px 20px;
+  border: 1px solid var(--accent-fill);
+  border-radius: var(--radius-pill);
+  background: var(--accent-fill);
+  color: var(--on-accent-fill);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.p5-continue:hover:not(:disabled) { border-color: var(--accent-fill-hover); background: var(--accent-fill-hover); }
+/* Still counting down: the label is the count, so it stays readable. */
+.p5-continue:disabled { border-color: var(--border-strong); background: var(--surface-raised); color: var(--text-primary); cursor: default; }
+.p5-hint { margin: 0; font-size: 13px; font-weight: 500; line-height: 18px; color: var(--text-muted); }
+
+/* The bar is glass over the grid scrolling under it (Stage B, 5 Dec 2026). */
+.p5-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.p5-bar-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+@media (min-width: 600px) {
+  .p5-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 16px; }
+}
+
+@media (min-width: 1024px) {
+  .p5-only-narrow { display: none; }
+  .p5-only-wide { display: revert; }
+  .p5-topbar { min-height: 72px; padding: 0 40px; }
+  .p5-body { flex-direction: row; align-items: flex-start; gap: 48px; padding: 40px 40px 80px; }
+  .p5-main { flex: 1; gap: 28px; }
+  .p5-header { flex-direction: row; align-items: flex-end; justify-content: space-between; gap: 24px; }
+  .p5-heading { gap: 10px; }
+  .p5-title { font-size: 44px; line-height: 48px; letter-spacing: -0.025em; }
+  .p5-sub { max-width: 600px; font-size: 17px; line-height: 26px; }
+  .p5-meter { flex-direction: column; align-items: flex-end; gap: 10px; flex-shrink: 0; }
+  .p5-meter-count { font-size: 17px; font-weight: 400; line-height: 26px; }
+  .p5-meter-count strong { font-family: var(--font-display); font-size: 32px; font-weight: 700; line-height: 36px; letter-spacing: -0.02em; color: var(--text-primary); }
+  .p5-meter-bar { flex: none; width: 220px; }
+  .p5-controls { flex-direction: row; align-items: center; justify-content: space-between; }
+  .p5-search { width: 260px; border-color: transparent; }
+  .p5-search:hover { border-color: var(--border-strong); }
+  .p5-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px 20px; }
+  /* Stays in view while the grid scrolls, so Continue is always reachable. */
+  .p5-side, .p5-side.is-open { display: flex; flex-direction: column; gap: 16px; order: 0; width: 340px; flex-shrink: 0; position: sticky; top: 24px; }
+  /* Short enough that Continue shows under it before any scrolling: the top
+     bar (72), the body's padding (40), the Continue box and hint (~130). */
+  .p5-express { max-height: calc(100dvh - 290px); }
+  .p5-express { min-height: 0; overflow-y: auto; }
+  .p5-continue-box { display: flex; flex-direction: column; gap: 10px; padding-top: 8px; }
+}
+
+/* Two answers side by side once a tile is wide enough for both labels. */
+@media (min-width: 1280px) {
+  .p5-actions { flex-direction: row; }
+}

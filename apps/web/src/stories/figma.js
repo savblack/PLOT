@@ -17,6 +17,7 @@ const NODES = {
   Chip: '4:135',
   ConfirmModal: '8:659',
   EmptyState: '8:754',
+  GridTile: '25:10124',
   Icons: '2:2',
   ImportSourceRow: '9:1155',
   KebabMenu: '8:682',

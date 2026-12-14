@@ -757,7 +757,7 @@ the import page's `?from=` param.
 | `import_failed` | The import stopped, or saved nothing | `source`, `entry`, `reason` (an `IMPORT_FAILURE_REASONS` slug), `failed_count`, `duration_ms` once it had started. With `reason: write_failed`: `error_kind`, `error_code`, `http_status` |
 | `letterboxd_export_opened` | They opened Letterboxd's data export from the upload step | `source` (`letterboxd`), `entry` |
 | `letterboxd_import_abandoned` | They left the upload step without a file, or dismissed the reminder | `source` (`letterboxd`), `entry`, `reason` (`left` or `dismissed`) |
-| `onboarding_completed` | Setup saved | `region`, `seed_titles_added`, `services_added`, `import_source` (null unless they took the switching-apps step), `skipped` |
+| `onboarding_completed` | Setup saved | `region`, `seed_titles_added` (every title picked on step 1), `seen_titles_added` (how many of those were answered "Seen it" on Stage B's Pick 5; 0 on the old step 1), `services_added`, `import_source` (null unless they took the switching-apps step), `skipped` |
 | `finishing_touches_viewed` | The Finishing touches card was on screen | `done_count`, `total`. Once per app session, after the watchlist has loaded |
 | `finishing_touch_opened` | A Finishing touches step's action was opened | `step` (`progress` / `friends` / `import` / `people`) |
 | `finishing_touches_hidden` | "Dismiss" (was "Hide for now") | `done_count` |
