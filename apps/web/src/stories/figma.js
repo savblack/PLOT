@@ -12,6 +12,7 @@
 const FILE = 'https://www.figma.com/design/IKQq2pMF7Z98NeiUs5GGnI/Plot-design-system';
 
 const NODES = {
+  AuthStageB: '133:9695',
   Avatar: '5:177',
   Button: '4:104',
   CalendarStageB: '133:10025',
