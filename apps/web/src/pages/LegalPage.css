@@ -39,15 +39,6 @@
   line-height: 1.2;
 }
 
-.legal-owner {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: #1a1a1a;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  margin-bottom: 0.75rem;
-}
-
 .legal-meta {
   font-size: 0.8rem;
   color: #999;
