@@ -25,6 +25,7 @@ Last updated: 2026-12-15
 - The runbook lists the upgrade-sheet trial bodies and `billing.exploreHint` for rewriting. They were left: they only show to an account that can still have the 7-day trial.
 
 ## Checks
+- 15 Dec 2026, Savannah's wording: every "No card needed" is now "No credit card needed" (plans page, pricing page and its copy file, the sign-up note in `authPage.js`). She said the other variations are fine, so only "card" became "credit card". Left as they are: "your card details" and "full card number" in the Stripe and legal sentences. After it: unit web 796, core 1802 pass, `check` exit 0, `copy:check` pass, `premium-preview.spec.js` 4 passed.
 - 15 Dec 2026, Savannah's wording: the Free card intro on the app's plans page is now "14 days of everything" (was "14 days of everything, then keep one for free:"), and the Terms paragraph in both copies is headed "The first 14 days free. No credit card required." (was "The first 14 days and the free plan"). Do not change these back. After it: unit web 796, core 1802 pass, `check` exit 0, `copy:check` pass, `premium-preview.spec.js` 4 passed.
 - 15 Dec 2026: main merged in with no conflicts (pushed `3ef31f887`). After the merge: unit web 796/796, core 1802 pass 0 fail, `check` exit 0, `copy:check` pass. `scripts/tests/titlePageIndexWrite.test.mjs` fails on this Mac only (initdb: shared memory limit), unrelated.
 - `pnpm run check`: pass, 0 errors. `copy:check`, `core:check`, `csp:check`, `footer:check`: pass.

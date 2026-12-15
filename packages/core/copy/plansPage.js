@@ -75,7 +75,7 @@ export const PLANS_PAGE = {
     trialNote: '7-day free trial for new subscribers. You won’t be charged until 7 days after you start. Cancel during the trial and you pay $0.',
     // Beside the price where trialNote is not shown: a signed-out visitor, or an
     // account with no card trial.
-    startNote: 'Every account starts with 14 days of everything, no card needed. Premium is charged when you subscribe. Cancel anytime.',
+    startNote: 'Every account starts with 14 days of everything, no credit card needed. Premium is charged when you subscribe. Cancel anytime.',
     monthlyBilled: 'US$3 billed monthly · taxes included',
     annualBilled: 'US$24 billed yearly · taxes included',
     availability: 'Premium is available now.',
@@ -115,7 +115,7 @@ export const PLANS_PAGE = {
   // Its last line is taken from the list above (ASSURANCES_WITHOUT_CARD_TRIAL).
   assurancesStart: [
     '14 days of everything for every account',
-    'No card needed to start',
+    'No credit card needed to start',
     'Cancel Premium anytime',
   ],
   // In-app upgrade sheet, opened where a Free limit is hit. Each reason names the
@@ -293,7 +293,7 @@ export const PLANS_PAGE = {
     { q: 'What currency will I pay in?', a: 'Prices are in US dollars and include tax. At checkout, Stripe shows the price in your local currency, so you see the exact amount before you pay.' },
     { q: 'Are these alerts available now?', a: 'Live calendar subscription is available with Plot Premium. A private link keeps upcoming releases updated in your calendar app. New episode notifications are free and arrive in the app. Streaming alerts for films on your watchlist are free and arrive in the app.' },
   ],
-  fineprint: 'Prices in US dollars, taxes included. Every account starts with 14 days of everything, no card needed. At checkout, Stripe shows the price in your local currency. Payments are processed securely by Stripe. Need a hand? support@theplot.tv',
+  fineprint: 'Prices in US dollars, taxes included. Every account starts with 14 days of everything, no credit card needed. At checkout, Stripe shows the price in your local currency. Payments are processed securely by Stripe. Need a hand? support@theplot.tv',
   terms: 'Terms',
   privacy: 'Privacy',
 };

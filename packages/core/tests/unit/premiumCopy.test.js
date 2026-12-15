@@ -165,7 +165,7 @@ test('the upgrade sheet states the same prices and trial as the plans page', () 
 test('the assurance lines without a card trial promise no trial', () => {
   assert.deepEqual(ASSURANCES_WITHOUT_CARD_TRIAL, [
     '14 days of everything for every account',
-    'No card needed to start',
+    'No credit card needed to start',
     'Cancel Premium anytime',
     'Nothing you save is ever removed',
   ]);
@@ -176,7 +176,7 @@ test('the assurance lines without a card trial promise no trial', () => {
 // to hide a trial sentence behind, so nothing everyone is shown may name it.
 test('what everyone is shown promises the 14 days, never the 7-day card trial', () => {
   const P = PLANS_PAGE;
-  assert.match(P.premium.startNote, /14 days of everything, no card needed/);
+  assert.match(P.premium.startNote, /14 days of everything, no credit card needed/);
   const shown = [
     P.premium.startNote, P.fineprint, P.checkoutClosedDetail, P.checkoutClosedAnswer, P.freeIntro, P.free.tagline,
     ...ASSURANCES_WITHOUT_CARD_TRIAL, ...P.faqs.map(item => item.a),

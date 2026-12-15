@@ -99,7 +99,7 @@ export const PLANS_PAGE = {
       {
         label: 'Plans',
         items: [
-          { q: 'Is Free really free?', a: 'Yes. No card needed. Every account starts with 14 days of everything. After that you keep tracking one for free: movies and TV, books and audiobooks, or games. The rest becomes read-only, nothing you saved is removed, and you can change your pick once every 30 days. Up to five lists stay free for as long as you like.' },
+          { q: 'Is Free really free?', a: 'Yes. No credit card needed. Every account starts with 14 days of everything. After that you keep tracking one for free: movies and TV, books and audiobooks, or games. The rest becomes read-only, nothing you saved is removed, and you can change your pick once every 30 days. Up to five lists stay free for as long as you like.' },
           { q: 'What do I get with Premium?', a: 'Movies and TV, books, audiobooks and games tracked together, plus Decide as often as you like (Free gets one pick a day), unlimited and smart lists, release dates in your calendar app, and the titles behind your viewing stats. The table above has the full list.' },
           { q: 'What happens to my lists if I downgrade?', a: 'Nothing is deleted. Your lists stay exactly as they are. You just can’t create new ones past the free limit until you upgrade again.' },
         ],
@@ -107,7 +107,7 @@ export const PLANS_PAGE = {
       {
         label: 'Billing',
         items: [
-          { q: 'How do the 14 days work?', a: 'Every account starts with 14 days of everything: movies and TV, books and audiobooks, and games. No card needed. When they end, go Premium to keep tracking everything, or pick one to keep for free.' },
+          { q: 'How do the 14 days work?', a: 'Every account starts with 14 days of everything: movies and TV, books and audiobooks, and games. No credit card needed. When they end, go Premium to keep tracking everything, or pick one to keep for free.' },
           { q: 'Can I switch between monthly and annual?', a: 'Yes, any time, from Manage subscription in Settings.' },
           { q: 'Can I cancel anytime?', a: 'Yes. Cancel from Manage subscription in Settings and keep Premium until the end of the period you’ve paid for.' },
           { q: 'Can I get a refund?', a: 'Every account gets 14 days of everything before it has to choose, so Premium charges aren’t refundable and we don’t refund partial months or years. If you think you were charged by mistake, email support@theplot.tv within 14 days and we’ll look into it. Your consumer-law rights still apply.' },
