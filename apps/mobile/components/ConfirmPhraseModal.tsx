@@ -124,7 +124,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   prompt: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, color: colors.textSecondary },
   input: {
     backgroundColor: colors.surface,
-    borderWidth: 1, borderColor: colors.border, borderRadius: radii.md,
+    borderWidth: 1, borderColor: colors.borderControl, borderRadius: radii.md,
     paddingHorizontal: spacing.lg, paddingVertical: spacing.sm,
     fontFamily: fontFamily.sans, fontSize: fontSize.md, color: colors.textPrimary,
   },

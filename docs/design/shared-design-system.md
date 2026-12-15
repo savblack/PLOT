@@ -246,8 +246,8 @@ The full list, with values per theme, is `tokens.js`. Grouped by job:
   label already identifies. `--border-control` is the outline of a control that is
   recognised by its edge (a search or text field, an empty select circle, an empty
   episode check) and clears 3:1 on every ground in all 12 themes. Do not use it for
-  dividers. Added 15 Dec 2026 with the Figma library; the live app's controls move to
-  it with the Core redesign.
+  dividers. Added 15 Dec 2026 with the Figma library; search fields, text inputs,
+  selects, empty checks and radios, and the empty episode check use it on web and iPhone.
 - **Pink, type and line:** `--accent`, `--accent-text`, `--accent-dim`, `--rating`.
 - **Pink, surface:** `--accent-fill`, `--accent-fill-hover`, `--on-accent-fill`,
   `--artwork-fill`, `--artwork-fill-hover`, `--on-artwork-fill`, `--highlight`.

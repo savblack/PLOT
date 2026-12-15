@@ -109,7 +109,7 @@ export default function ReportDialog({ targetId, targetName, surface, viewerId, 
               style={{
                 width: '100%', boxSizing: 'border-box', resize: 'vertical',
                 background: 'var(--surface-raised)', color: 'var(--text-primary)',
-                border: `1px solid ${overLimit ? 'var(--danger)' : 'var(--border)'}`,
+                border: `1px solid ${overLimit ? 'var(--danger)' : 'var(--border-control)'}`,
                 borderRadius: 'var(--radius-sm)', padding: '0.6rem',
                 fontFamily: 'var(--font-sans)', fontSize: '0.85rem',
               }}

@@ -229,7 +229,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   progressRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   input: {
     width: 96, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radii.sm, borderWidth: 1,
-    borderColor: colors.borderStrong, backgroundColor: colors.surface, fontFamily: fontFamily.sans, fontSize: fontSize.md, color: colors.textPrimary,
+    borderColor: colors.borderControl, backgroundColor: colors.surface, fontFamily: fontFamily.sans, fontSize: fontSize.md, color: colors.textPrimary,
   },
   inputInvalid: { borderColor: colors.danger },
   error: { marginTop: spacing.xs, fontFamily: fontFamily.sans, fontSize: fontSize.xs, color: colors.danger },

@@ -167,7 +167,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   hint: { fontFamily: fontFamily.sans, fontSize: fontSize.xs, color: colors.textMuted, marginTop: 2 },
   input: {
     backgroundColor: colors.surface,
-    borderWidth: 1, borderColor: colors.border, borderRadius: radii.md,
+    borderWidth: 1, borderColor: colors.borderControl, borderRadius: radii.md,
     paddingHorizontal: spacing.lg, paddingVertical: spacing.sm,
     minHeight: 80, textAlignVertical: 'top',
     fontFamily: fontFamily.sans, fontSize: fontSize.md, color: colors.textPrimary,

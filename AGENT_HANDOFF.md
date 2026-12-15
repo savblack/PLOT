@@ -1,6 +1,6 @@
 # Design review fixes (Figma library + one new colour token)
 
-**In plain words:** A design review of the Plot Figma library found four problems. All four are fixed in Figma. One small code change keeps the code's colour list in step with Figma: a new outline colour, `--border-control`, that is easy enough to see on every theme. Nothing in the live app looks different yet, because no screen uses the new colour until the Core redesign is built.
+**In plain words:** A design review of the Plot Figma library found four problems. All four are fixed in Figma. One small code change keeps the code's colour list in step with Figma: a new outline colour, `--border-control`, that is easy enough to see on every theme. The live app now uses it too: search fields, text boxes, dropdowns, empty checks and the empty episode check have a clearer outline on web and iPhone. The public changelog also gains a Removed entry for Watch together and Taste overlap.
 
 - **Status:** paused (work complete, not yet a pull request)
 - **Owner:** Claude Code (bb thread thr_yt8a8uw8av)
@@ -26,6 +26,13 @@ Code:
 - `packages/core/tests/unit/themes.test.js`: holds `borderControl` to 3:1 on every ground.
 - `docs/design/shared-design-system.md`: when to use it.
 
+Follow-ups actioned (15 Dec, second pass):
+
+- 53 outline declarations moved to `--border-control` / `colors.borderControl` across 38 web and mobile files (search, inputs, textareas, selects, empty checks and radios, episode check, the Plans billing switch track).
+- `scripts/build-changelog.mjs`: optional `removed` bucket. `apps/website/data/changelog.json`: entry 2026.12.2 under Removed; page and copy module regenerated.
+- Figma: SettingsSwitch off track outlined; phone Pricing frame now has the story band, Questions and footer.
+- Left alone on purpose: `.broadcast-guide button, .broadcast-guide select` (one rule shared with buttons), the mobile sign-in input (hard-coded colour, not a token), SelectCircle over artwork (white ring), wrapper cards and labelled tiles.
+
 ## Checks
 
 - `pnpm run check`: pass. `pnpm run tokens:check`, `pnpm run tokens:marketing`: pass.
@@ -34,9 +41,9 @@ Code:
 
 ## Next action
 
-1. Savannah decides whether the live changelog at theplot.tv/changelog should say Watch together and Taste overlap were removed. Not changed here (public copy).
+1. Look at the Cloudflare preview: sign-in, Settings, search, the episode guide and the Plans page, in Light and Dark. There is no visual-diff service.
 2. Open the pull request when asked. Delete this file in the last commit before merge.
 
 ## Approvals
 
-- Still needed: the live changelog wording above. Pressed-state colour rule (hover colour plus one `border/strong` layer) is new in Figma and worth a look.
+- Given 15 Dec: action all follow-ups, including the public changelog line. Still worth a look: Pressed-state colour rule (hover colour plus one `border/strong` layer) is new in Figma and worth a look.

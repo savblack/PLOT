@@ -877,7 +877,7 @@ function AccountImportView() {
                         value={r.status === 'matched' ? `${r.mediaType}:${r.tmdbId}` : ''}
                         disabled={resolvingMatch || importing}
                         onChange={event => handleMatch(i, event.target.value)}
-                        style={{ maxWidth: '100%', marginTop: '0.4rem', color: 'var(--text-primary)', background: 'var(--surface)', border: '1px solid var(--border)' }}>
+                        style={{ maxWidth: '100%', marginTop: '0.4rem', color: 'var(--text-primary)', background: 'var(--surface)', border: '1px solid var(--border-control)' }}>
                         <option value="">{IMPORT_VIEW.skipMatch}</option>
                         {r.candidates.map(candidate => <option key={`${candidate.media_type}:${candidate.id}`} value={`${candidate.media_type}:${candidate.id}`}>
                           {IMPORT_VIEW.matchOption(candidate.title || candidate.name, (candidate.release_date || candidate.first_air_date || '').slice(0, 4), candidate.media_type)}

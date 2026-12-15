@@ -607,7 +607,7 @@
 .ds-form-card select {
   width: 100%;
   padding: 0.62rem 3.25rem 0.62rem 0.8rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--text-primary);

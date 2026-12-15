@@ -455,7 +455,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     fontFamily: fontFamily.sans, fontSize: 16, lineHeight: 22, color: colors.textPrimary,
   },
   inputReview: { backgroundColor: colors.surface },
-  inputPrivate: { borderWidth: 1, borderStyle: 'dashed', borderColor: colors.borderStrong },
+  inputPrivate: { borderWidth: 1, borderStyle: 'dashed', borderColor: colors.borderControl },
   count: { fontFamily: fontFamily.sans, fontSize: fontSize.xs, color: colors.textMuted, textAlign: 'right', marginTop: 4 },
   dateRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   dateBtn: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: colors.surfaceSunken },

@@ -13,7 +13,8 @@
  *   node scripts/build-changelog.mjs --check  # verify sync (CI); exit 1 if not
  *   node scripts/build-changelog.mjs --add [--version V] [--date YYYY-MM-DD]
  *     Prepend a scaffold entry to the JSON (empty New/Improved/Fixed), then
- *     regenerate. Fill in the bullets before you ship.
+ *     regenerate. Fill in the bullets before you ship. An entry may also carry
+ *     a `removed` array, for a feature that has been taken out.
  *
  * The page chrome (nav, styles, footer) stays hand-edited. Only the <main>
  * body between the markers is generated.
@@ -115,7 +116,7 @@ function validate(data) {
       throw new Error(`entries must be newest-first; ${entry.version} (${entry.date}) is newer than the previous row`);
     }
     prevDate = entry.date;
-    for (const key of ['new', 'improved', 'fixed']) {
+    for (const key of ['new', 'improved', 'fixed', 'removed']) {
       if (entry[key] != null && !Array.isArray(entry[key])) {
         throw new Error(`entry ${entry.version}: ${key} must be an array`);
       }
@@ -134,7 +135,7 @@ ${lis}
 }
 
 function renderIntro(intro) {
-  const escaped = escapeHtml(intro).replace(/\b(New|Improved|Fixed)\b/g, '<strong>$1</strong>');
+  const escaped = escapeHtml(intro).replace(/\b(New|Improved|Fixed|Removed)\b/g, '<strong>$1</strong>');
   return `    <p class="page-intro">${escaped}</p>`;
 }
 
@@ -142,12 +143,14 @@ function renderEntry(entry, buckets) {
   const newItems = entry.new || [];
   const improved = entry.improved || [];
   const fixed = entry.fixed || [];
+  // Removed is rare, so it is optional: an entry without it renders as before.
+  const removed = entry.removed || [];
   return `    <article class="changelog-entry" id="${escapeHtml(entry.version)}">
       <header class="changelog-entry-header">
         <h2>${escapeHtml(entry.version)}</h2>
         <time datetime="${escapeHtml(entry.date)}">${escapeHtml(entry.dateLabel)}</time>
       </header>
-${renderBucket(buckets.new, newItems)}${renderBucket(buckets.improved, improved)}${renderBucket(buckets.fixed, fixed)}
+${renderBucket(buckets.new, newItems)}${renderBucket(buckets.improved, improved)}${renderBucket(buckets.fixed, fixed)}${renderBucket(buckets.removed || 'Removed', removed)}
     </article>`;
 }
 
@@ -175,7 +178,8 @@ function renderCopyModule(data) {
       dateLabel: '${escapeJsString(entry.dateLabel)}',
       new: ${jsStringArray(entry.new || [])},
       improved: ${jsStringArray(entry.improved || [])},
-      fixed: ${jsStringArray(entry.fixed || [])},
+      fixed: ${jsStringArray(entry.fixed || [])},${entry.removed?.length ? `
+      removed: ${jsStringArray(entry.removed)},` : ''}
     }`;
   }).join(',\n');
 
@@ -197,6 +201,7 @@ export const CHANGELOG_PAGE = {
     new: '${escapeJsString(buckets.new)}',
     improved: '${escapeJsString(buckets.improved)}',
     fixed: '${escapeJsString(buckets.fixed)}',
+    removed: '${escapeJsString(buckets.removed || 'Removed')}',
   },
   // Keep newest-first. Source of truth is data/changelog.json.
   entries: [

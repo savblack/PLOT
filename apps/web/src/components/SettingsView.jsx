@@ -147,7 +147,7 @@ function ClearListRow({ checked, onToggle, label, sublabel, danger = false }) {
         aria-hidden="true"
         style={{
           flexShrink: 0, width: 18, height: 18, borderRadius: 5,
-          border: `1.5px solid ${checked ? (danger ? 'var(--danger)' : 'var(--accent)') : 'var(--border)'}`,
+          border: `1.5px solid ${checked ? (danger ? 'var(--danger)' : 'var(--accent)') : 'var(--border-control)'}`,
           background: checked ? (danger ? 'var(--danger)' : 'var(--accent)') : 'transparent',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
         }}
@@ -1605,7 +1605,7 @@ export default function SettingsView() {
                       onChange={(e) => setUsernameDraft(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
                       style={{
                         flex: 1, minWidth: 0, padding: '0.45rem 0.6rem',
-                        borderRadius: 'var(--radius-sm, 8px)', border: '1px solid var(--border)',
+                        borderRadius: 'var(--radius-sm, 8px)', border: '1px solid var(--border-control)',
                         background: 'var(--surface)', color: 'var(--text-primary)', fontSize: '0.9rem',
                       }}
                     />
@@ -1676,7 +1676,7 @@ export default function SettingsView() {
                     }}
                     style={{
                       flex: 1, minWidth: 0, padding: '0.45rem 0.6rem',
-                      borderRadius: 'var(--radius-sm, 8px)', border: '1px solid var(--border)',
+                      borderRadius: 'var(--radius-sm, 8px)', border: '1px solid var(--border-control)',
                       background: 'var(--surface)', color: 'var(--text-primary)', fontSize: '0.9rem',
                     }}
                   />
@@ -1744,7 +1744,7 @@ export default function SettingsView() {
                     }}
                     style={{
                       flex: 1, minWidth: 0, padding: '0.45rem 0.6rem',
-                      borderRadius: 'var(--radius-sm, 8px)', border: '1px solid var(--border)',
+                      borderRadius: 'var(--radius-sm, 8px)', border: '1px solid var(--border-control)',
                       background: 'var(--surface)', color: 'var(--text-primary)', fontSize: '0.9rem',
                     }}
                   />

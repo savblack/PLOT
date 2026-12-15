@@ -65,7 +65,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   field: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
     height: SEARCH_FIELD_H, paddingHorizontal: spacing.md,
-    borderRadius: radii.pill, borderWidth: 1, borderColor: colors.borderStrong,
+    borderRadius: radii.pill, borderWidth: 1, borderColor: colors.borderControl,
     backgroundColor: colors.surface,
   },
   focused: { borderColor: colors.accent },
