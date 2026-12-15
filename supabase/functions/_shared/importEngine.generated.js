@@ -3285,7 +3285,7 @@ var HIDDEN_NOTIFICATION_TYPES = Object.freeze([
   ...FOLLOWS_ENABLED ? [] : ["follow_request", "new_follower", "follow_accepted"],
   ...PERSON_ALERTS_ENABLED ? [] : ["person_release", "season_ready"]
 ]);
-var MEDIA_CATALOG_ENABLED = true;
+var MEDIA_CATALOG_ENABLED = false;
 
 // packages/core/mediaLibrary.js
 var MIN_CATALOG_TERM = 2;
