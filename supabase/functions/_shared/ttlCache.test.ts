@@ -120,3 +120,112 @@ Deno.test('peek answers only from a fresh entry and never loads', async () => {
   c.advance(11 * 60_000);
   assertEquals(cache.peek('k'), null);
 });
+
+// A loader the test settles by hand, to stand in for a slow database.
+function slowLoader<V>() {
+  let loads = 0;
+  let resolve!: (value: V) => void;
+  let reject!: (err: Error) => void;
+  const load = () => { loads++; return new Promise<V>((res, rej) => { resolve = res; reject = rej; }); };
+  return { load, loads: () => loads, resolve: (v: V) => resolve(v), reject: (e: Error) => reject(e) };
+}
+const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+Deno.test('a load that succeeds after its timeout is stored, so the next read is a hit', async () => {
+  const c = clock();
+  const events: CacheEvent[] = [];
+  const cache = createLoadingCache<string>({ ...options(c, events), loadTimeoutMs: 20 });
+  const slow = slowLoader<string>();
+  // The caller that timed out gets what it got before: nothing.
+  assertEquals(await cache.get('k', slow.load), null);
+  assertEquals(cache.size(), 0);
+  slow.resolve('late');
+  await tick();
+  let again = 0;
+  assertEquals(await cache.get('k', () => { again++; return Promise.resolve('second'); }), { value: 'late', stale: false });
+  assertEquals(cache.peek('k'), { value: 'late', stale: false });
+  assertEquals(again, 0);
+  // The failure mark went with it: once the TTL ends the key loads again at once.
+  c.advance(11 * 60_000);
+  assertEquals((await cache.get('k', () => Promise.resolve('fresh')))?.value, 'fresh');
+  assertEquals(events.map((e) => e.event), ['refresh_failed']);
+});
+
+Deno.test('a load that fails after its timeout stores nothing and raises no unhandled rejection', async () => {
+  const c = clock();
+  const cache = createLoadingCache<string>({ ...options(c), loadTimeoutMs: 20 });
+  const slow = slowLoader<string>();
+  assertEquals(await cache.get('k', slow.load), null);
+  slow.reject(new Error('db gave up'));
+  // Deno fails the test on an unhandled rejection, so reaching the asserts is the check.
+  await tick();
+  assertEquals(cache.size(), 0);
+  assertEquals(cache.peek('k'), null);
+  // Still inside the retry window that began at the timeout.
+  assertEquals(await cache.get('k', slow.load), null);
+  assertEquals(slow.loads(), 1);
+  c.advance(31_000);
+  assertEquals((await cache.get('k', () => Promise.resolve('back')))?.value, 'back');
+});
+
+Deno.test('no second load starts while a timed-out one is still running, even past the retry window', async () => {
+  const c = clock();
+  const events: CacheEvent[] = [];
+  const cache = createLoadingCache<string>({ ...options(c, events), loadTimeoutMs: 20, giveUpAfterMs: 10 * 60_000 });
+  const slow = slowLoader<string>();
+  assertEquals(await cache.get('k', slow.load), null);
+  for (let i = 0; i < 5; i++) {
+    c.advance(31_000);
+    assertEquals(await cache.get('k', slow.load), null);
+  }
+  assertEquals(slow.loads(), 1);
+  assertEquals(events.filter((e) => e.event === 'load_still_running').length, 5);
+  slow.resolve('late');
+  await tick();
+  assertEquals(await cache.get('k', slow.load), { value: 'late', stale: false });
+  assertEquals(slow.loads(), 1);
+});
+
+Deno.test('a stale value is still served while a timed-out refresh is running', async () => {
+  const c = clock();
+  const cache = createLoadingCache<string>({ ...options(c), loadTimeoutMs: 20, giveUpAfterMs: 10 * 60_000 });
+  await cache.get('k', () => Promise.resolve('good'));
+  c.advance(11 * 60_000);
+  const slow = slowLoader<string>();
+  assertEquals(await cache.get('k', slow.load), { value: 'good', stale: true });
+  c.advance(31_000);
+  assertEquals(await cache.get('k', slow.load), { value: 'good', stale: true });
+  assertEquals(slow.loads(), 1);
+  slow.resolve('new');
+  await tick();
+  assertEquals(await cache.get('k', slow.load), { value: 'new', stale: false });
+});
+
+Deno.test('a load that never settles is given up on, and a late answer from it never replaces a newer one', async () => {
+  const c = clock();
+  const cache = createLoadingCache<string>({ ...options(c), loadTimeoutMs: 20, giveUpAfterMs: 60_000 });
+  const hung = slowLoader<string>();
+  assertEquals(await cache.get('k', hung.load), null);
+  // Past the retry window, not yet given up on: the key is left alone.
+  c.advance(31_000);
+  assertEquals(await cache.get('k', hung.load), null);
+  assertEquals(hung.loads(), 1);
+  // Given up on: the key may load again.
+  c.advance(31_000);
+  assertEquals((await cache.get('k', () => Promise.resolve('newer')))?.value, 'newer');
+  hung.resolve('older');
+  await tick();
+  assertEquals(cache.peek('k'), { value: 'newer', stale: false });
+});
+
+Deno.test('a loader that throws before returning a promise is a failed load, not a stuck key', async () => {
+  const c = clock();
+  const cache = createLoadingCache<string>(options(c));
+  const broken = (): Promise<string> => { throw new Error('broke before the query'); };
+  assertEquals(await cache.get('k', broken), null);
+  assertEquals(cache.size(), 0);
+  // Inside the retry window the key is left alone; after it, it loads again.
+  assertEquals(await cache.get('k', () => Promise.resolve('too soon')), null);
+  c.advance(31_000);
+  assertEquals(await cache.get('k', () => Promise.resolve('recovered')), { value: 'recovered', stale: false });
+});

@@ -36,9 +36,18 @@ Deno.test('Plot content links only indexable catalog titles and excludes noindex
   assertEquals(content.similar.map((row) => row.tmdb_id), [969681]);
 });
 
-Deno.test('failed content reads omit the blocks', async () => {
+Deno.test('failed content reads omit the blocks and mark the answer partial', async () => {
   const content = await loadTitlePlotContent(client(true) as never, 'movie', 1421903, [18]);
-  assertEquals(content, { articles: [], similar: [] });
+  assertEquals(content, { articles: [], similar: [], partial: true });
+});
+
+Deno.test('a successful read that finds nothing is a complete answer, not a partial one', async () => {
+  const db = client();
+  const content = await loadTitlePlotContent(db as never, 'movie', 555, [18]);
+  // No article names this title. That is "none", read successfully.
+  assertEquals(content.articles, []);
+  assertEquals('partial' in content, false);
+  assertEquals('partial' in await loadTitlePlotContent(db as never, 'movie', 555, []), false);
 });
 
 Deno.test('editor summary returns approved text, null for missing or draft, and unknown on failure', async () => {

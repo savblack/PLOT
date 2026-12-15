@@ -314,8 +314,9 @@ async function titlesSitemap(req: Request, mode: string): Promise<Response> {
   return sitemapResponse((await storeTitlesSitemap()).xml);
 }
 
-// The per-title keep-list lookup. Only used when there is no keep-list snapshot
-// to answer from (see titleKeepList.ts): a cold isolate whose first load failed.
+// The per-title keep-list lookup. Used when there is no keep-list snapshot to
+// answer from (see titleKeepList.ts): a cold isolate whose first load failed, or
+// one checking a caller's 'member' hint without loading the whole list.
 // When the keep-list was last seen holding a row. Without a recent sighting a
 // miss may mean "the list is empty", which is not the same as "not kept".
 const KEEP_LIST_SEEN_TTL_MS = 10 * 60 * 1000;
@@ -440,8 +441,9 @@ function recordTitles(rows: IndexedTitle[]) {
 
 Deno.serve(async (req) => {
   const url = new URL(req.url);
-  // What the caller already knows about this title's keep-list state, so a cold
-  // isolate does not read the database to answer it again.
+  // What the caller says it knows about this title's keep-list state, so a cold
+  // isolate does not load the whole list to answer it again. Anyone can send
+  // it, so 'member' is confirmed with one cached one-row read (titleKeepList.ts).
   const keepHint = parseKeepHint(url.searchParams.get('keep'));
   if (url.searchParams.get('plot-content') === '1') {
     const type = url.searchParams.get('type');
@@ -449,12 +451,13 @@ Deno.serve(async (req) => {
     const genres = (url.searchParams.get('genres') || '').split(',').map(Number)
       .filter((value) => Number.isInteger(value) && value > 0).slice(0, 10);
     if ((type !== 'movie' && type !== 'tv') || !Number.isInteger(id) || id <= 0) return new Response(null, { status: 400 });
-    if (await titleIsKeepIndexed(type, id, keepHint) !== 'member') return new Response(null, { status: 404 });
-    let content: PlotContent = { articles: [], similar: [] };
-    try { content = await pageData.plotContent(type, id, genres); } catch { /* Optional content must not fail the page. */ }
-    const editor = await pageData.editorSummary(type, id);
-    content.editorSummary = editor.summary;
-    return new Response(JSON.stringify(content), { headers: { 'Content-Type': 'application/json', 'Cache-Control': editor.state === 'unknown' ? 'no-store' : 'public, s-maxage=3600', 'X-Plot-Summary-State': editor.state } });
+    // The keep check runs inside, before any content read, and does not take a 'member' hint on trust.
+    const kept = await pageData.keptPlotContent(type, id, genres, keepHint);
+    if (!kept) return new Response(null, { status: 404 });
+    // X-Plot-Content-State is 'partial' when an article or similar-titles read failed, so the
+    // Cloudflare layer keeps the answer for an hour, not a week. A caller that does not know
+    // the header treats the answer as it always did.
+    return new Response(JSON.stringify(kept.content), { headers: { 'Content-Type': 'application/json', 'Cache-Control': kept.summaryState === 'unknown' ? 'no-store' : 'public, s-maxage=3600', 'X-Plot-Summary-State': kept.summaryState, 'X-Plot-Content-State': kept.contentState } });
   }
   const sitemapMode = url.searchParams.get('sitemap');
   if (sitemapMode === '1' || sitemapMode === 'refresh') return titlesSitemap(req, sitemapMode);
