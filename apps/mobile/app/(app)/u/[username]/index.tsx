@@ -18,7 +18,8 @@ import {
   View, Text, ScrollView, TouchableOpacity, StyleSheet,
 } from 'react-native';
 import { Linking } from 'react-native';
-import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { PUBLIC_PROFILES_ENABLED } from '@plot/core/features.js';
 import EditProfileModal from '../../../../components/EditProfileModal';
 import Loader from '../../../../components/Loader';
 import { SOCIAL_LINKS } from '@plot/core/profileFields.js';
@@ -38,7 +39,6 @@ import { UserList, SocialUser } from '../../../../components/UserList';
 import { Palette, fontFamily, fontSize, spacing, radii } from '../../../../lib/tokens';
 import { TAB_BAR_CLEARANCE } from '../../../../lib/tabBar';
 import { PUBLIC_PROFILE_PAGE } from '@plot/core/copy/publicProfilePage.js';
-import { TASTE_OVERLAP } from '@plot/core/copy/tasteOverlap.js';
 import { PROFILE_PRIVACY } from '@plot/core/copy/profilePrivacy.js';
 import EmptyState from '../../../../components/EmptyState';
 import { publicProfileLayout } from '@plot/core/publicProfileLayout.js';
@@ -46,8 +46,6 @@ import { MEDIA } from '@plot/core/copy/media.js';
 import {
   ShelfItem, ShelfList, PosterGrid, TopFiveGrid, PosterRail, ListCovers, HistoryRows, ShelfHeading, ShelfButton, ShelfSwitch,
 } from '../../../../components/ProfileShelves';
-import { SHOW_WATCH_TOGETHER } from '../../../../lib/launchFeatures';
-import { WatchTogetherTile } from '../../../../components/watch/WatchTogetherTile';
 
 /**
  * `usernameOverride` lets the profile tab reuse this screen for the signed-in
@@ -56,7 +54,7 @@ import { WatchTogetherTile } from '../../../../components/watch/WatchTogetherTil
  * renders its icon ~16pt above the other tabs, which the static `profile`
  * route does not.
  */
-export default function ProfileScreen({ usernameOverride }: { usernameOverride?: string } = {}) {
+function ProfileScreenBody({ usernameOverride }: { usernameOverride?: string } = {}) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
@@ -163,9 +161,6 @@ export default function ProfileScreen({ usernameOverride }: { usernameOverride?:
                 )
               )}
               <Button size="sm" label={PUBLIC_PROFILE_PAGE.shareProfile} onPress={share} />
-              {!!viewerId && !isOwn && !locked && (
-                <Button size="sm" label={TASTE_OVERLAP.compareTaste} onPress={() => router.push(`/(app)/u/${profile!.username}/compare` as Href)} />
-              )}
               {/* Report / block. Guideline 1.2 wants both wherever another
                   account's content is rendered. Renders nothing for your own
                   profile or when signed out. */}
@@ -184,18 +179,6 @@ export default function ProfileScreen({ usernameOverride }: { usernameOverride?:
                 />
               )}
             </View>
-
-            {SHOW_WATCH_TOGETHER && !isOwn && !!viewerId && !!profile?.id && (
-              <WatchTogetherTile
-                person={{
-                  id: profile.id,
-                  username: profile.username,
-                  display_name: profile.display_name,
-                  avatar_url: profile.avatar_url,
-                  is_public: profile.is_public,
-                }}
-              />
-            )}
 
             {!!profile!.bio && <Text style={styles.bio}>{profile!.bio}</Text>}
 
@@ -360,7 +343,7 @@ function FollowListModal({
 
   return users === null
     ? <Loader fill={false} />
-    : <UserList users={users} viewerId={viewerId} onNavigate={onClose} showCompare empty={kind === 'followers' ? PUBLIC_PROFILE_PAGE.noFollowersYet : PUBLIC_PROFILE_PAGE.notFollowingAnyoneYet} />;
+    : <UserList users={users} viewerId={viewerId} onNavigate={onClose} empty={kind === 'followers' ? PUBLIC_PROFILE_PAGE.noFollowersYet : PUBLIC_PROFILE_PAGE.notFollowingAnyoneYet} />;
 }
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
@@ -398,3 +381,12 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   lockKicker: { fontFamily: fontFamily.sansBold, fontSize: 11, letterSpacing: 1, color: colors.accent },
   lockCopy: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, color: colors.textSecondary, lineHeight: 21, marginTop: spacing.sm },
 });
+
+/**
+ * Hidden while PUBLIC_PROFILES_ENABLED is off (@plot/core/features.js): a link
+ * here, or to the static /profile route that reuses this screen, goes Home.
+ */
+export default function ProfileScreen(props: { usernameOverride?: string } = {}) {
+  if (!PUBLIC_PROFILES_ENABLED) return <Redirect href="/(app)" />;
+  return <ProfileScreenBody {...props} />;
+}

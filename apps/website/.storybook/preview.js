@@ -1,6 +1,5 @@
 import '../theme.css';
 import '../nav.css';
-import './docs.css';
 
 /** @type {import('@storybook/html-vite').Preview} */
 export default {

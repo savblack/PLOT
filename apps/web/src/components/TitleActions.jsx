@@ -27,8 +27,12 @@ const HERO_ICON = 16;
 function titleOf(item) { return item.title || item.name || ''; }
 
 export function SaveButton({ item, watchlist, variant = 'card', source, style }) {
+  // Movies and TV are read-only on their free plan: adding is refused, so the
+  // button is only drawn where it would remove.
+  const readOnly = useApp()?.screenReadOnly === true;
   const id = item.id || item.tmdb_id;
   const saved = watchlist.isInList(id);
+  if (readOnly && !saved) return null;
   const title = titleOf(item);
   const tip = saved ? MEDIA.removeFromWatchlist : MEDIA.saveToWatchlist;
   const label = variant === 'row' && title
@@ -68,6 +72,7 @@ export function FavoriteButton({ item, variant = 'card', favorites: favoritesPro
   const id = item.id || item.tmdb_id;
   const type = item.media_type || 'movie';
   const fav = favorites.isFavorite(id);
+  if (app?.screenReadOnly && !fav) return null;
   const title = titleOf(item);
   const label = variant === 'row' && title
     ? (fav ? `Remove ${title} from ${fw.pluralLower}` : `Add ${title} to ${fw.pluralLower}`)

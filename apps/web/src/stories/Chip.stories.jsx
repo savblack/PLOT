@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import Chip, { ChipRow, Tag } from '../components/Chip.jsx';
+import { figma } from './figma.js';
 
 // The web app's one chip and one tag, matching the phone app's.
 function Preview() {
@@ -25,5 +26,5 @@ function Preview() {
   );
 }
 
-export default { title: 'Components/Chip', component: Preview };
+export default { title: 'Components/Chip', parameters: figma('Chip'), component: Preview };
 export const Default = {};

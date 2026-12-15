@@ -1,4 +1,4 @@
-// The mood chips Just Decide and Watch together share, and the TMDB genres
+// Mood chips for Just Decide, and the TMDB genres
 // behind each one. Ids are TMDB's fixed genre catalog ids (the same ones
 // FEATURED_GENRES in tonightPicker.js uses), not title ids. Negative ids are
 // the picker's keyword-backed show genres: TMDB has no Romance, Thriller or

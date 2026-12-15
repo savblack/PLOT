@@ -32,15 +32,16 @@ import { HISTORY_VIEW as T } from '../copy/historyView.js';
 import { SHARE_CARDS } from '../copy/shareCards.js';
 import { buildShareCards, CARD_IDS } from '@plot/core/shareCards.js';
 import { useTopLists } from '../hooks/useTopLists.js';
+import { TALENT_PAGES_ENABLED, TOP_FIVE_ENABLED } from '@plot/core/features.js';
 import { useSharePreset } from '../hooks/useSharePreset.js';
 import { MEDIA } from '../copy/media.js';
 import { premiumPlansPath } from '../utils/premiumExplore.js';
-import CompareTasteCard from './CompareTasteCard.jsx';
 import PremiumMark from './PremiumMark.jsx';
 import UpgradeSheet from './UpgradeSheet.jsx';
 import ActivationNudge from './ActivationNudge.jsx';
 import { useActivationNudge } from '../hooks/useActivationNudge.js';
 import Avatar from './Avatar.jsx';
+import { libraryHistoryPath } from '@plot/core/navigation.js';
 
 /* History is its own page: the poster shelf, one month at a time, with a
    sticky column of small cards beside it that say something about the year
@@ -273,15 +274,17 @@ function PeopleCard({ entries, details, openPanel, onShare }) {
       <div className="hist-card-body">
         {people.map(p => {
           const img = profileUrl(art.path('person', p.id, 'profile') || p.profile_path, 'w185');
-          return (
-            <button key={p.id} type="button" className="hist-person" onClick={() => openPanel(p.id, 'person', 'history')}>
-              <Avatar src={img} name={p.name} size={36} headshot />
-              <span className="hist-person-text">
-                <span className="hist-person-name">{p.name}</span>
-                <span className="hist-card-note">{p.line}</span>
-              </span>
-            </button>
-          );
+          const body = <>
+            <Avatar src={img} name={p.name} size={36} headshot />
+            <span className="hist-person-text">
+              <span className="hist-person-name">{p.name}</span>
+              <span className="hist-card-note">{p.line}</span>
+            </span>
+          </>;
+          // A plain row, not a link, while talent pages are hidden.
+          return TALENT_PAGES_ENABLED
+            ? <button key={p.id} type="button" className="hist-person" onClick={() => openPanel(p.id, 'person', 'history')}>{body}</button>
+            : <div key={p.id} className="hist-person hist-person--plain">{body}</div>;
         })}
       </div>
     </div>
@@ -393,7 +396,7 @@ export function HistoryPage({ entries, details, detailsLoading, genreList, openP
   // A Free viewer's tiles stay text. One line under the card goes to the plans
   // page instead, and fires no drill-down event: nothing was drilled into.
   const drillFor = premium
-    ? (d, label) => ({ to: `/history?${new URLSearchParams(drilldownParams(d))}`, label, onFollow: () => onDrilldown?.(d) })
+    ? (d, label) => ({ to: libraryHistoryPath(drilldownParams(d)), label, onFollow: () => onDrilldown?.(d) })
     : null;
   const drillLabel = drill && (
     drill.stat === DRILLDOWN_STATS.GENRE ? T.drilldownGenre(genreName(drill.genre) ?? '')
@@ -510,7 +513,7 @@ export function HistoryPage({ entries, details, detailsLoading, genreList, openP
             genreName={genreName}
             onShare={canShare ? () => setShareCard(CARD_IDS.HIGHLIGHTS) : null}
             drillFor={drillFor}
-            upgradeTo={premium ? null : premiumPlansPath('/history')}
+            upgradeTo={premium ? null : premiumPlansPath(libraryHistoryPath())}
             // The line opens the upgrade sheet for deeper stats. The href stays
             // the plans page, so opening it in a new tab still leads somewhere.
             onUpgrade={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return; e.preventDefault(); setStatsGate(true); }}
@@ -531,7 +534,6 @@ export function HistoryPage({ entries, details, detailsLoading, genreList, openP
             onShare={canShare ? () => setShareCard(CARD_IDS.CROWD) : null} />
           <PeopleCard entries={yearEntries} details={details} openPanel={openPanel}
             onShare={canShare ? () => setShareCard(CARD_IDS.PERSON) : null} />
-          <CompareTasteCard />
           <Filters
             types={types} setTypes={setTypes}
             genres={genres} setGenres={setGenres} genreOptions={genreOptions}
@@ -540,7 +542,7 @@ export function HistoryPage({ entries, details, detailsLoading, genreList, openP
           />
         </aside>
 
-        <div className="hist-stream">
+        <div className="hist-stream" translate="no">
           {drill && drillLabel && <DrilldownChip label={drillLabel} onRemove={onClearDrilldown} />}
           {monthGroups.length === 0 ? (
             <EmptyState title={T.noMatchesTitle} body={T.noMatchesBody} />
@@ -566,7 +568,7 @@ export function HistoryPage({ entries, details, detailsLoading, genreList, openP
    year, and the genre list. */
 export default function HistoryView() {
   const { user, profile, openPanel } = useApp();
-  const { lists: topLists } = useTopLists(user?.id);
+  const { lists: topLists } = useTopLists(TOP_FIVE_ENABLED ? user?.id : null);
   // ?share=<card> opens the sheet on that card once, then leaves the URL clean.
   const [sharePreset, clearSharePreset] = useSharePreset();
   const { entries, loading } = useHistory(user?.id);

@@ -14,6 +14,8 @@ import { TRACKING } from '@plot/core/copy/tracking.js';
 import { SETTINGS_VIEW } from '../copy/settingsView.js';
 import { IMPORT_JOBS } from '../copy/importJobs.js';
 import { useImportStart } from '../hooks/useImportStart.js';
+import { useApp } from '../hooks/useApp.js';
+import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
 import ResponsiveDialog from './ResponsiveDialog.jsx';
 import ImportSourceIcon from './ImportSourceIcon.jsx';
 import EmptyState from './EmptyState.jsx';
@@ -111,7 +113,7 @@ function HistoryRow({ job, current, onFinish, onRetry, onCancel }) {
   );
 }
 
-function SourceDetail({ src, integration, jobs, current, connection, tracking, start, premium, onClose, onImport, onRemove, onFinish, onCancel, onPremiumGate }) {
+function SourceDetail({ src, integration, jobs, current, connection, tracking, start, premium, onClose, onImport, onRemove, onFinish, onCancel, onPremiumGate, readOnly = false }) {
   const status = statusFor({ src, integration, jobs, current, connection, trackingEnabled: tracking.enabled });
   const reviews = (tracking.reviews || []).filter(review => review.payload?.event?.source === src.id);
   const sourceJobs = jobs.filter(job => job.status !== 'cancelled' || job.id === current?.id);
@@ -155,7 +157,9 @@ function SourceDetail({ src, integration, jobs, current, connection, tracking, s
           </div>
         )}
         {/* TMDB keeps no connection, so it is never "connected": offer the sign-in again. */}
-        {(connected || src.lane === 'upload' || src.id === 'tmdb') && (
+        {/* Read-only on their free plan: an import would be refused, so none is offered. */}
+        {readOnly && <p className="ss-foot">{FREE_PLAN.readOnly.screen}</p>}
+        {!readOnly && (connected || src.lane === 'upload' || src.id === 'tmdb') && (
           <div className="ss-action">
             {connected ? (
               <button type="button" className="onboarding-cta" disabled={!!status.active || (plex && !plex.selected)} onClick={onImport}>
@@ -203,6 +207,8 @@ function SourceDetail({ src, integration, jobs, current, connection, tracking, s
  */
 export default function SettingsSources({ userId, premium, showConfirm, onPremiumGate }) {
   const navigate = useNavigate();
+  // Movies and TV read-only on their free plan (App.jsx): no new imports.
+  const readOnly = useApp()?.screenReadOnly === true;
   const [searchParams, setSearchParams] = useSearchParams();
   const start = useImportStart({
     userId,
@@ -292,7 +298,7 @@ export default function SettingsSources({ userId, premium, showConfirm, onPremiu
               icon={<div className="ss-empty-logos">{['trakt', 'letterboxd', 'netflix', 'plex', 'disney', 'apple'].map(id => <ImportSourceIcon key={id} id={id} name={id} size={26} />)}</div>}
               title={T.emptyTitle}
               body={T.emptyBody}
-              action={<button type="button" className="btn btn-primary btn-sm" onClick={() => setAdding(true)}>{T.addSource}</button>}
+              action={readOnly ? <p className="ss-foot">{FREE_PLAN.readOnly.screen}</p> : <button type="button" className="btn btn-primary btn-sm" onClick={() => setAdding(true)}>{T.addSource}</button>}
             />
           ) : (
             <>
@@ -319,11 +325,12 @@ export default function SettingsSources({ userId, premium, showConfirm, onPremiu
                   </div>
                 );
               })}
-              <button type="button" className="ss-row ss-row--add" onClick={() => setAdding(true)}>
+              {readOnly && <p className="ss-foot">{FREE_PLAN.readOnly.screen}</p>}
+              {!readOnly && <button type="button" className="ss-row ss-row--add" onClick={() => setAdding(true)}>
                 <span className="ss-plus" aria-hidden="true">+</span>
                 <span className="ss-row-text"><b>{T.addSource}</b></span>
                 <svg className="ss-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
-              </button>
+              </button>}
             </>
           )}
         </div>
@@ -353,6 +360,7 @@ export default function SettingsSources({ userId, premium, showConfirm, onPremiu
           onFinish={finishJob}
           onCancel={cancelJob}
           onPremiumGate={onPremiumGate}
+          readOnly={readOnly}
         />
       )}
 

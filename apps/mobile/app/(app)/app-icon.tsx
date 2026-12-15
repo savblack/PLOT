@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
+import { CUSTOM_LOOKS_ENABLED } from '@plot/core/features.js';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isPremiumProfile } from '@plot/core/premium.js';
 import { APP_ICON_OPTIONS, applyAppIcon, currentAppIcon } from '../../lib/appIcons';
@@ -16,7 +17,7 @@ const COPY = {
   error: 'Could not change the app icon. Please try again.', selected: 'Selected',
 };
 
-export default function AppIconScreen() {
+function AppIconScreenBody() {
   const { profile } = useAppData();
   const { colors } = useTheme();
   const router = useRouter();
@@ -100,3 +101,9 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   optionLabel: { color: colors.textPrimary, fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, textAlign: 'center' },
   selected: { color: colors.accentText, fontFamily: fontFamily.sansMedium, fontSize: fontSize.xs },
 });
+
+/** Hidden while CUSTOM_LOOKS_ENABLED is off (@plot/core/features.js): a link here goes Home. */
+export default function AppIconScreen() {
+  if (!CUSTOM_LOOKS_ENABLED) return <Redirect href="/(app)" />;
+  return <AppIconScreenBody />;
+}

@@ -37,7 +37,7 @@ export const UNDO_ACTIONS = Object.freeze({
   WATCHING_STOP:    'watching_stop',
   WATCH_PROGRESS:   'watch_progress',
   // Creating a list is undone by deleting it (customListCreation.js
-  // createdListRevert). Not offered for shared lists: see there.
+  // createdListRevert).
   LIST_CREATE:       'list_create',
   SMART_LIST_CREATE: 'smart_list_create',
 });
@@ -157,6 +157,48 @@ export function createUndoBatch({ action }) {
 }
 
 /** @typedef {true | ReturnType<typeof createUndoBatch> | null | undefined} UndoOption */
+
+/* ── Asking first, where Undo cannot be offered ──
+   An account whose free plan makes movies and TV read-only cannot put a
+   removed title back: the restore is an add, and the database refuses it. So
+   for that account the apps ask before the removal instead of offering Undo
+   after it (Savannah, 13 Dec 2026). The app sets the asker while that is the
+   case; with none set, which is everyone else, nothing is asked.
+
+   It rides on the same opt-in as Undo: only a removal that would have been
+   offered to the toast asks. A removal that is one step of a bigger action
+   passes no `undo` and goes straight through, and a bulk action asks once
+   for its whole batch. */
+
+/** @type {null | (() => Promise<boolean>)} */
+let removalAsker = null;
+/** @type {WeakMap<object, Promise<boolean>>} */
+const batchAnswers = new WeakMap();
+
+/**
+ * Set (or with null, clear) what asks "are you sure?" before a removal.
+ * @param {null | (() => Promise<boolean>)} ask resolves true to go ahead
+ */
+export function setRemovalAsker(ask) {
+  removalAsker = ask;
+}
+
+/**
+ * The hooks' side: whether this removal may go ahead. True at once unless an
+ * asker is set and the caller opted in to Undo.
+ * @param {UndoOption} option
+ * @returns {Promise<boolean>}
+ */
+export async function removalConfirmed(option) {
+  if (!removalAsker || !option) return true;
+  if (option === true) return removalAsker();
+  let answer = batchAnswers.get(option);
+  if (!answer) {
+    answer = removalAsker();
+    batchAnswers.set(option, answer);
+  }
+  return answer;
+}
 
 /**
  * The hooks' side of the opt-in: offer on `true`, add to a batch, or do

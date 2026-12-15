@@ -160,9 +160,9 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     paddingTop: spacing.xl,
   },
   // Both sides are the same width so the wordmark stays centered.
-  backBtn: { width: SIDE_W, height: 28, justifyContent: 'center' },
+  backBtn: { width: SIDE_W, minHeight: 44, justifyContent: 'center' },
   headerCenter: { flex: 1, alignItems: 'center' },
-  skipBtn: { width: SIDE_W, height: 28, alignItems: 'flex-end', justifyContent: 'center' },
+  skipBtn: { width: SIDE_W, minHeight: 44, alignItems: 'flex-end', justifyContent: 'center' },
   skipText: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, color: colors.textSecondary },
   progressWrap: {
     width: '100%',

@@ -19,7 +19,6 @@ export const PREMIUM_FIRST_WEEK = {
   steps: {
     theme: { title: 'Pick a favorite theme', sub: 'Make Plot look like yours.', doneSub: 'Your theme is on', cta: 'Pick a theme' },
     people: { title: 'Follow a favorite actor or director', sub: 'Never miss their next release.', doneSub: (n) => `Following ${n} ${n === 1 ? 'person' : 'people'}`, cta: 'Find people' },
-    together: { title: 'Invite someone to watch together', sub: 'Agree on what to watch, faster.', doneSub: 'Invitation sent', cta: 'Invite' },
     calendar: { title: 'Subscribe to your calendar', sub: 'See release dates where you plan.', doneSub: 'Your calendar is subscribed', cta: 'Subscribe' },
     smartList: { title: 'Make a smart list', sub: 'Set a few rules and it fills itself.', doneSub: (n) => `${n} smart ${n === 1 ? 'list' : 'lists'}`, cta: 'Make a list' },
   },

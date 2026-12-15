@@ -14,12 +14,12 @@ test('reads enabled kill flags from a /flags v2 answer, ignoring others', () => 
   const body = {
     errorsWhileComputingFlags: false,
     flags: {
-      'kill-watch-together': { key: 'kill-watch-together', enabled: true },
+      'kill-obsolete-feature': { key: 'kill-obsolete-feature', enabled: true },
       'kill-pricing-page': { key: 'kill-pricing-page', enabled: false },
       'some-experiment': { enabled: true },
     },
   };
-  assert.deepEqual(killedFromFlags(body), ['watchTogether']);
+  assert.deepEqual(killedFromFlags(body), []);
 });
 
 test('also reads the older featureFlags map', () => {
@@ -29,7 +29,7 @@ test('also reads the older featureFlags map', () => {
 test('no usable answer is null, so the caller keeps what it had', () => {
   assert.equal(killedFromFlags(null), null);
   assert.equal(killedFromFlags({}), null);
-  assert.equal(killedFromFlags({ errorsWhileComputingFlags: true, flags: { 'kill-watch-together': { enabled: true } } }), null);
+  assert.equal(killedFromFlags({ errorsWhileComputingFlags: true, flags: { 'kill-obsolete-feature': { enabled: true } } }), null);
   assert.deepEqual(killedFromFlags({ flags: {} }), [], 'an answer with nothing on is a real answer');
 });
 
@@ -49,23 +49,23 @@ test('fetch posts the fixed reader id, never a visitor id, and fails open', asyn
 });
 
 test('stored lists drop unknown names and survive junk', () => {
-  assert.deepEqual(parseStoredKilled('["watchTogether","gone"]'), ['watchTogether']);
+  assert.deepEqual(parseStoredKilled('["pricingPage","gone"]'), ['pricingPage']);
   assert.deepEqual(parseStoredKilled('not json'), []);
   assert.deepEqual(parseStoredKilled(null), []);
 });
 
 test('a switch only ever turns a feature off', () => {
-  assert.equal(featureOn('watchTogether', true, []), true);
-  assert.equal(featureOn('watchTogether', true, ['watchTogether']), false);
+  assert.equal(featureOn('pricingPage', true, []), true);
+  assert.equal(featureOn('pricingPage', true, ['pricingPage']), false);
   assert.equal(featureOn('googleLogin', false, []), false, 'never turns on what the build left off');
 });
 
 test('only a newly killed feature that is launched forces a reload', () => {
-  const defaults = { watchTogether: true, pricingPage: true, appleLogin: true, googleLogin: false };
-  assert.deepEqual(newlyKilled([], ['watchTogether'], defaults), ['watchTogether']);
-  assert.deepEqual(newlyKilled(['watchTogether'], ['watchTogether'], defaults), []);
+  const defaults = { pricingPage: true, appleLogin: true, googleLogin: false };
+  assert.deepEqual(newlyKilled([], ['pricingPage'], defaults), ['pricingPage']);
+  assert.deepEqual(newlyKilled(['pricingPage'], ['pricingPage'], defaults), []);
   assert.deepEqual(newlyKilled([], ['googleLogin'], defaults), [], 'already hidden');
-  assert.deepEqual(newlyKilled(['pricingPage'], [], defaults), [], 'lifting waits for the next load');
+  assert.deepEqual(newlyKilled(['appleLogin'], [], defaults), [], 'lifting waits for the next load');
 });
 
 test('every switch has a kill- flag key', () => {

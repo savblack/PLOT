@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { onRequest as publicProfile } from '../../../../functions/u/[username].js';
+import { handleProfilePage } from '../../../../functions/u/[username].js';
+
+// Public profiles are hidden (PUBLIC_PROFILES_ENABLED), so the cache rule is
+// tested with the switch passed as on.
+const publicProfile = (context) => handleProfilePage(context, { profilesEnabled: true });
 
 function fakeCache() {
   const store = new Map();

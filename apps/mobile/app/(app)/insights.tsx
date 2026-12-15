@@ -9,7 +9,8 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Image, Pressable, ScrollView, StyleSheet } from 'react-native';
-import { useRouter, type Href } from 'expo-router';
+import { Redirect, useRouter, type Href } from 'expo-router';
+import { INSIGHTS_ENABLED } from '@plot/core/features.js';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { BlurView } from 'expo-blur';
@@ -173,7 +174,7 @@ function TypeCard({ type, history, premium, sample, have, onFindTitle, year, sty
   );
 }
 
-export default function InsightsScreen() {
+function InsightsScreenBody() {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
@@ -218,7 +219,7 @@ export default function InsightsScreen() {
 
   const back = () => {
     if (router.canGoBack()) router.back();
-    else router.replace('/(app)/history' as Href);
+    else router.replace('/(app)/my-lists?tab=history' as Href);
   };
   const openTitle = (e: Entry) => {
     const id = Number(e.tmdb_id);
@@ -346,7 +347,7 @@ export default function InsightsScreen() {
         ) : rows.length > 0 && (
           <Card label={T.highestHeading} styles={styles} colors={colors}>
             {ranked.items.length === 0
-              ? <View style={styles.selfStart}><Button size="sm" variant="secondary" label={T.rateSome} onPress={() => router.push('/(app)/history' as Href)} /></View>
+              ? <View style={styles.selfStart}><Button size="sm" variant="secondary" label={T.rateSome} onPress={() => router.push('/(app)/my-lists?tab=history' as Href)} /></View>
               : ranked.items.map((item: { entry: Entry; rank: number; move: string | null; by: number }, i: number) => (
                 <Pressable key={item.entry.id} accessibilityRole="button" accessibilityLabel={H.openTitle(item.entry.title || '')}
                   onPress={() => openTitle(item.entry)} style={[styles.row, i > 0 && styles.rowBorder]}>
@@ -548,3 +549,9 @@ const makeStyles = (colors: Palette) => {
     weekBarTop: { backgroundColor: colors.accent },
   });
 };
+
+/** Hidden while INSIGHTS_ENABLED is off (@plot/core/features.js): a link here goes Home. */
+export default function InsightsScreen() {
+  if (!INSIGHTS_ENABLED) return <Redirect href="/(app)" />;
+  return <InsightsScreenBody />;
+}

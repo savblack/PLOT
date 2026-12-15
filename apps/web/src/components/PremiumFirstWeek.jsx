@@ -1,4 +1,4 @@
-// Home's card for a new Premium member: five things to try in the first
+// Home's card for a new Premium member: four things to try in the first
 // week, each ticking only when it has really been done. The rules and the
 // stored state's shape live in @plot/core/premiumFirstWeek.js; this file is
 // the web render, on the same card Finishing touches uses.
@@ -8,7 +8,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { usePeopleFollows } from '@plot/core/usePeopleFollows.js';
-import { useWatchTogether } from '@plot/core/useWatchTogether.js';
 import { derivePremiumFirstWeek, PREMIUM_FIRST_WEEK_PATHS } from '@plot/core/premiumFirstWeek.js';
 import { DEFAULT_FAMILY } from '@plot/core/themes.js';
 import { oncePerSession } from '@plot/core/oncePerSession.js';
@@ -30,24 +29,22 @@ export default function PremiumFirstWeek({ onChange }) {
   const navigate = useNavigate();
   const [expanded, setExpanded] = useState(isWide);
   const people = usePeopleFollows(user?.id);
-  const together = useWatchTogether(user?.id);
 
   const peopleCount = people.follows.length;
   const smartListCount = (customLists?.smartLists || []).length;
   const { steps, doneCount, total, allDone } = derivePremiumFirstWeek({
     themeChosen: !!themeFamily && themeFamily !== DEFAULT_FAMILY,
     peopleCount,
-    togetherCount: (together.partners?.length ?? 0) + (together.outgoing?.length ?? 0),
     calendarOn: !!profile?.calendar_token,
     smartListCount,
   });
 
   useEffect(() => {
-    if (people.loading || together.loading) return;
+    if (people.loading) return;
     oncePerSession('premium_first_week_viewed', () => {
       track(EVENTS.PREMIUM_FIRST_WEEK_VIEWED, { done_count: doneCount, total });
     });
-  }, [people.loading, together.loading, doneCount, total]);
+  }, [people.loading, doneCount, total]);
 
   const tiles = steps.map(step => {
     const copy = T.steps[step.id];

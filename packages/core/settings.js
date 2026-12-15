@@ -1,14 +1,15 @@
 import { SETTINGS_VIEW } from './copy/settingsView.js';
-import { GUIDE_ENABLED } from './features.js';
+import { CUSTOM_LOOKS_ENABLED, GUIDE_ENABLED, PUBLIC_PROFILES_ENABLED, SUPPORT_LINK_ENABLED } from './features.js';
 
 // Shared information architecture and selection summaries for web and mobile.
 const keywords = {
-  account: 'name photo avatar username email appearance theme themes palette accent light dark system sage mist blush plum ink digest',
+  // Premium theme names, Ko-fi and the public profile only count while shown.
+  account: `name photo avatar username email appearance theme light dark system ${CUSTOM_LOOKS_ENABLED ? 'themes palette accent sage mist blush plum ink ' : ''}digest`,
   // The TV guide's search words only count while the guide is shown.
   viewing: `streaming platforms providers channels ${GUIDE_ENABLED ? 'broadcast guide market ' : ''}country region timezone genres kids alerts notifications mute`,
   connections: 'plex trakt sync import watch history calendar feed ics',
-  billing: 'premium subscription plan payment invoice checkout support tip ko-fi kofi',
-  privacy: 'public private profile blocked accounts share invite export json csv clear lists history delete watch together requests invite link',
+  billing: `premium subscription plan payment invoice checkout${SUPPORT_LINK_ENABLED ? ' support tip ko-fi kofi' : ''}`,
+  privacy: `public private profile ${PUBLIC_PROFILES_ENABLED ? 'share invite requests invite link ' : ''}blocked accounts export json csv clear lists history delete`,
   help: 'feedback bug support terms privacy policy credits tmdb tvmaze omdb',
 };
 

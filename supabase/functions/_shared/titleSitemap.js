@@ -1,4 +1,6 @@
 // Pure sitemap formatting. The slug rule matches the public title-page URL.
+import { adultTitleReason } from './adultTitles.js';
+
 const slugify = (s) => String(s || '')
   .toLowerCase()
   .normalize('NFKD').replace(/[̀-ͯ]/g, '')
@@ -16,6 +18,7 @@ export function renderTitlesSitemap(titles, site = 'https://theplot.tv') {
     const id = Number(title.tmdb_id ?? title.id);
     if (!Number.isInteger(id) || id <= 0) continue;
     const type = title.media_type === 'tv' ? 'tv' : 'movie';
+    if (adultTitleReason({ type, id, adult: title.adult }) !== null) continue;
     // Tracked titles are passed first. Keep their verified canonical spelling
     // if a later discovery feed names the same ID differently.
     if (!urls.has(`${type}:${id}`)) urls.set(`${type}:${id}`, `${site}/${type}/${slugify(title.title || title.name)}-${id}`);
@@ -25,4 +28,19 @@ export function renderTitlesSitemap(titles, site = 'https://theplot.tv') {
 ${[...urls.values()].map((loc) => `<url><loc>${esc(loc)}</loc><changefreq>weekly</changefreq></url>`).join('\n')}
 </urlset>`;
   return { xml, count: urls.size };
+}
+
+/**
+ * Drop adult-flagged titles from an already-stored sitemap. The stored XML
+ * (title_sitemap_cache) is rebuilt only by the daily refresh, so the serve path
+ * runs this too: a denylist change takes effect on deploy, with no DB write.
+ * Only the deny/review lists can match here: the sitemap rows carry no TMDB
+ * keywords (the keyword rule and adult=true apply at render and in the health check).
+ */
+export function stripAdultFromSitemapXml(xml) {
+  return String(xml).replace(/<url>\s*<loc>([^<]*)<\/loc>[\s\S]*?<\/url>\n?/g, (block, loc) => {
+    const m = /\/(movie|tv)\/([^/?#]*)-(\d+)$/.exec(loc);
+    if (!m) return block;
+    return adultTitleReason({ type: m[1], id: Number(m[3]) }) === null ? block : '';
+  });
 }

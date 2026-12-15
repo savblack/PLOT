@@ -5,6 +5,7 @@ import { useTopLists } from './useTopLists.js';
 import { useGenres } from './useGenres.js';
 import { entriesInYear } from './historyStats.js';
 import { buildShareCards, leadWithTop5 } from './shareCards.js';
+import { TOP_FIVE_ENABLED } from './features.js';
 
 /**
  * The share cards for the signed-in user, from wherever the sheet opens.
@@ -25,7 +26,7 @@ export function useShareCards({ userId, profile, enabled = true, now, leadWith =
   const [today] = useState(() => now ?? new Date());
   const active = enabled && !!userId;
   const { entries, loading: historyLoading } = useHistory(active ? userId : null);
-  const { lists: topLists, loading: listsLoading } = useTopLists(active ? userId : null);
+  const { lists: topLists, loading: listsLoading } = useTopLists(active && TOP_FIVE_ENABLED ? userId : null);
   const { genres } = useGenres();
   const year = today.getFullYear();
   const yearEntries = useMemo(() => entriesInYear(entries, year), [entries, year]);

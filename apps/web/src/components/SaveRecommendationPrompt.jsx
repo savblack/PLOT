@@ -62,7 +62,7 @@ export default function SaveRecommendationPrompt({ itemId, itemType, source, wat
               <p className="save-prompt-body">{SHARING.savePromptBody}</p>
               <div className="save-prompt-actions">
                 <button type="button" className="btn btn-primary" onClick={addToWatchlist} disabled={saving || !details} autoFocus>
-                  {inWatchlist ? MEDIA_PANEL.inWatchlist : saving ? COMMON.saving : MEDIA_PANEL.addToWatchlist}
+                  <span translate="no">{inWatchlist ? MEDIA_PANEL.inWatchlist : saving ? COMMON.saving : MEDIA_PANEL.addToWatchlist}</span>
                 </button>
                 <button type="button" className="btn btn-secondary" onClick={onChooseList}>{SHARING.chooseList}</button>
               </div>

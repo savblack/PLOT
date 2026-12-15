@@ -1,5 +1,6 @@
 import { encryptToken, decryptToken } from '../_shared/plexAuth.ts'
 import { plexResources, publicPlexResources, plexProfiles, selectedPlexServer, validatePlexHistory, type PlexSelection } from '../_shared/plexTracking.ts'
+import { SCREEN_READ_ONLY_CODE, SCREEN_READ_ONLY_MESSAGE, screenReadOnly } from '../_shared/freeTypeGuard.ts'
 import { trackingRequest, trackingUserAllowed } from '../_shared/trackingApi.ts'
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
@@ -698,6 +699,10 @@ serve(async (req) => {
     if (queryAction === 'snapshot') {
       const { integration, error } = await authenticateCompanion(req, supabaseAdmin)
       if (error) return error
+      // The companion writes movies and TV too: same answer as the guard below.
+      if (await screenReadOnly(supabaseAdmin, integration.user_id, 'media-sync')) {
+        return json({ error: SCREEN_READ_ONLY_MESSAGE, code: SCREEN_READ_ONLY_CODE }, 403)
+      }
       return await handleLegacySnapshot(req, supabaseAdmin, integration)
     }
 
@@ -715,6 +720,12 @@ serve(async (req) => {
     if (action === 'sync') {
       const { data: premium } = await supabaseAdmin.rpc('is_premium', { p_user: user.id })
       if (!premium) return json({ error: 'premium_required' }, 403)
+    }
+
+    // "One type is free": an account that keeps Books or Games cannot bring
+    // movies and TV in. Say so now, before any provider request.
+    if (['sync', 'import-history'].includes(action) && await screenReadOnly(supabaseAdmin, user.id, 'media-sync')) {
+      return json({ error: SCREEN_READ_ONLY_MESSAGE, code: SCREEN_READ_ONLY_CODE }, 403)
     }
 
     if (req.method === 'POST' && action === 'start-auth') return await handleStartAuth(body, supabaseAdmin, user.id)

@@ -121,9 +121,9 @@ export default function AppShell({ currentView, navigateTo, children, profile, u
   // entry is the brand ("Plot"), which the sidebar already shows, so prefer
   // the nav item's own label here and fall back to the shared titles.
   //
-  // Profile sub-pages (u/:username/compare, /history, ...) keep the handle as
+  // Profile sub-pages (u/:username/history, /lists, ...) keep the handle as
   // their title: the page under it names the section. Taking only the second
-  // segment stops the rest of the path leaking in as "@savannah/compare".
+  // segment stops the rest of the path leaking into the displayed name.
   const isProfileView = (currentView || '').startsWith('u/');
   const profileHandle = isProfileView ? currentView.split('/')[1] : null;
   // The drawer's profile row reads as selected on the viewer's own profile

@@ -1,0 +1,85 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { chooseFreeType, forgetFreePlan, freePlanAccess, loadFreePlan } from './freeType.js';
+import { emit, on, FREE_PLAN_CHANGED_EVENT } from './events.js';
+import { MEDIA_CATALOG_ENABLED } from './features.js';
+
+const RECHECK_MIN_MS = 60_000;
+// setTimeout cannot wait longer than about 24.8 days.
+const RECHECK_MAX_MS = 2_000_000_000;
+
+/**
+ * What the signed-in person can track on their plan, for a screen deciding
+ * which controls to draw ("one type is free", freeType.js).
+ *
+ * Idle while MEDIA_CATALOG_ENABLED is off: there is nothing to choose between
+ * until books and games exist, so nothing is read and everything is open.
+ * Everything is also open while the plan is loading and when the read fails:
+ * a screen never hides a control on a guess, and the database refuses what it
+ * must.
+ *
+ * Premium comes with the plan, from the database. `isPremium` is the app's
+ * own copy: when it changes (back from checkout) the plan is read again, and
+ * a true there opens everything at once.
+ *
+ * `access.needsChoice` is the cue for the question (the 14 days are over, not
+ * Premium, nothing picked). `choose` saves the answer, or with `{ change:
+ * true }` changes it (once every 30 days; `plan.canChange` and
+ * `plan.canChangeAt` say when), and every mounted copy of this hook follows.
+ *
+ * @param {{ userId?: string|null, isPremium?: boolean|null, source?: string }} [account]
+ * @returns {{ access: import('./freeType.js').TypeAccess, plan: import('./freeType.js').FreePlan|null, ready: boolean,
+ *   choose: (type: string, options?: { change?: boolean }) => Promise<{ ok: boolean, freeType: string|null, alreadyChosen: boolean, error: any }> }}
+ */
+export function useFreePlan({ userId = null, isPremium = false, source = 'unknown' } = {}) {
+  const active = MEDIA_CATALOG_ENABLED && Boolean(userId);
+  const [held, setHeld] = useState(null);
+
+  useEffect(() => {
+    if (!active) return undefined;
+    let live = true;
+    let timer = null;
+    // Keyed by Premium too, so a change there is a fresh read.
+    const read = () => loadFreePlan(`${userId}:${isPremium}`).then((plan) => {
+      if (!live || plan.error) return;
+      setHeld({ userId, plan });
+      // An app left open across the end of the 14 days: ask the database
+      // again when they should be over, so the question arrives without a
+      // restart. The phone's clock only times the asking; the answer is the
+      // database's. Never sooner than a minute, so a wrong clock cannot spin.
+      clearTimeout(timer);
+      const ends = plan.trialEndsAt ? Date.parse(plan.trialEndsAt) : NaN;
+      if (!plan.trialEnded && !plan.freeType && Number.isFinite(ends)) {
+        const wait = Math.min(Math.max(ends - Date.now() + 1000, RECHECK_MIN_MS), RECHECK_MAX_MS);
+        timer = setTimeout(() => { forgetFreePlan(); emit(FREE_PLAN_CHANGED_EVENT); }, wait);
+      }
+    });
+    read();
+    const stop = on(FREE_PLAN_CHANGED_EVENT, read);
+    return () => { live = false; clearTimeout(timer); stop(); };
+  }, [active, userId, isPremium]);
+
+  const current = active && held?.userId === userId ? held : null;
+  const access = useMemo(
+    () => freePlanAccess(current?.plan, { isPremium: isPremium === true }),
+    [current, isPremium],
+  );
+  const choose = useCallback(async (type, { change = false } = {}) => {
+    const result = await chooseFreeType(type, { source, change });
+    // Hold the answer here at once. The read that follows can fail, and the
+    // question must not stay on screen after it has been answered.
+    if (result.freeType) {
+      setHeld((now) => (now?.userId === userId ? {
+        ...now,
+        plan: {
+          ...now.plan,
+          freeType: result.freeType,
+          // A choice just made or changed cannot be changed again yet.
+          ...(result.ok && !result.alreadyChosen && now.plan.freeType !== result.freeType ? { canChange: false, canChangeAt: null } : {}),
+        },
+      } : now));
+    }
+    return result;
+  }, [source, userId]);
+
+  return { access, plan: current?.plan ?? null, ready: Boolean(current), choose };
+}

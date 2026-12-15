@@ -1,6 +1,6 @@
 import { localDateStr, dateToLocalStr } from './date.js';
 import { getConfig } from './config.js';
-import { parseSearchQuery, rankSearchResults, hasStrongTitleMatch } from './search.js';
+import { parseSearchQuery, rankSearchResults, hasStrongTitleMatch, hasTitleMatch, titleNameSplits, personNameMatches, creditsMatchingTitle } from './search.js';
 
 let userRegion = 'US';
 export const setTmdbRegion = (region) => { userRegion = region; };
@@ -93,8 +93,16 @@ const withRegionalMovieReleaseDate = (movie) => {
 const RETRY_STATUSES = new Set([429, 500, 502, 503, 504]);
 const RETRY_DELAYS   = [400, 1200]; // ms — 2 retries with backoff
 const TMDB_MAX_CONCURRENT_REQUESTS = 8;
+// A 403 from the proxy is usually configuration, not transient, but one
+// courtesy retry avoids a false alarm on a momentary issue.
+const RETRY_403_MAX = 1;
+// Even with Retry-After headers asking for more, don't stall the UI.
+const MAX_TOTAL_RETRY_MS = 5000;
 
 const sleep = (ms) => new Promise(res => setTimeout(res, ms));
+
+/** ±25 % jitter so retries from multiple clients spread out. */
+const jitter = (ms) => Math.round(ms * (0.75 + Math.random() * 0.5));
 
 /** A repeatable 0..1 generator for a string seed (FNV-1a into mulberry32). */
 const dayRandom = (seed) => {
@@ -158,7 +166,7 @@ export function retryDelayFor(response, fallbackMs) {
 let warnedMisconfiguredProxy = false;
 let warnedProxyAuth = false;
 
-const fetchFromTMDBNetwork = async (endpoint, params = {}, { retryDelays = RETRY_DELAYS, sleepFn = sleep } = {}) => {
+const fetchFromTMDBNetwork = async (endpoint, params = {}, { retryDelays = RETRY_DELAYS, sleepFn = sleep, jitterFn = jitter } = {}) => {
   const { tmdbProxyUrl: PROXY_URL } = getConfig();
   const queryParams = new URLSearchParams({
     path: endpoint.replace(/^\//, ''),
@@ -198,14 +206,27 @@ const fetchFromTMDBNetwork = async (endpoint, params = {}, { retryDelays = RETRY
   // cache could answer still sent the preflight. The Worker calls TMDB with
   // its own key and never read these; its Supabase fallback attaches its own
   // (UPSTREAM_ANON_KEY in apps/web/workers/tmdb-proxy).
+  let totalDelayed = 0;
+
   for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
     try {
       const response = await runWithTmdbSlot(() => fetch(url));
       if (!response.ok) {
         const retryable = RETRY_STATUSES.has(response.status);
-        if (retryable && attempt < retryDelays.length) {
-          await sleepFn(retryDelayFor(response, retryDelays[attempt]));
-          continue;
+        const is403 = response.status === 403;
+        // 429/5xx: full retry schedule.  403: one courtesy retry, then give up.
+        const canRetry = (retryable || (is403 && attempt < RETRY_403_MAX))
+          && attempt < retryDelays.length;
+
+        if (canRetry) {
+          const baseDelay = retryDelayFor(response, retryDelays[attempt]);
+          const delay = jitterFn(baseDelay);
+          if (totalDelayed + delay <= MAX_TOTAL_RETRY_MS) {
+            totalDelayed += delay;
+            await sleepFn(delay);
+            continue;
+          }
+          // Would exceed the delay cap; treat as exhausted.
         }
         // A 401 here is always configuration, never data. The app sends no
         // credentials, so it can only come from the Worker's Supabase fallback
@@ -227,8 +248,12 @@ const fetchFromTMDBNetwork = async (endpoint, params = {}, { retryDelays = RETRY
     } catch (error) {
       // Network/abort errors are transient — retry, then report as retryable.
       if (attempt < retryDelays.length) {
-        await sleepFn(retryDelays[attempt]);
-        continue;
+        const delay = jitterFn(retryDelays[attempt]);
+        if (totalDelayed + delay <= MAX_TOTAL_RETRY_MS) {
+          totalDelayed += delay;
+          await sleepFn(delay);
+          continue;
+        }
       }
       console.error('TMDB Fetch Error:', error);
       return { ok: false, data: null, status: null, retryable: true };
@@ -335,6 +360,100 @@ const dedupeResults = (results) => {
   });
 };
 
+/** Credits requests per search, at most. Each person costs one. */
+const MAX_NAME_PEOPLE = 3;
+
+/**
+ * "falling kj apa" or "kj apa falling": the titles called something like
+ * "falling" that someone called "kj apa" worked on, best match first. Empty
+ * when neither end of the query is a person, or that person has no such
+ * title, so a query that is simply a title nobody has heard of comes back
+ * unchanged.
+ *
+ * Only runs once the ordinary search has failed to answer the query, so a
+ * plain title search still costs one request. When it does run it costs one
+ * person search per split (six at most), then one credits request per
+ * person (three at most). Failures read as "no person": this is an extra,
+ * and must never take the ordinary results down with it.
+ *
+ * @param {string} title parseSearchQuery().title
+ * @param {{ mediaType?: 'movie'|'tv'|null, year?: number|null }} intent
+ * @returns {Promise<Record<string, any>[]>}
+ */
+const searchTitlesByPerson = async (title, intent) => {
+  const splits = titleNameSplits(title);
+  if (!splits.length) return [];
+
+  const quiet = (promise) => promise.catch(() => null);
+  const found = await Promise.all(
+    splits.map(split => quiet(fetchFromTMDB('/search/person', { query: split.name }))),
+  );
+
+  // Longest name first, so "kj apa" is tried before everyone called "Apa".
+  const people = [];
+  const seen = new Set();
+  splits.forEach((split, index) => {
+    for (const person of found[index]?.results ?? []) {
+      if (!person?.id || person.adult || seen.has(person.id)) continue;
+      if (!personNameMatches(person.name, split.name)) continue;
+      seen.add(person.id);
+      people.push({ id: person.id, title: split.title });
+    }
+  });
+  const picked = people.slice(0, MAX_NAME_PEOPLE);
+  if (!picked.length) return [];
+
+  const credits = await Promise.all(
+    picked.map(person => quiet(fetchFromTMDB(`/person/${person.id}/combined_credits`))),
+  );
+  // Each person's titles are ranked against their own half of the split, and
+  // the people stay in the order above.
+  return dedupeResults(picked.flatMap((person, index) => rankSearchResults(
+    creditsMatchingTitle(credits[index], person.title, { mediaType: intent.mediaType }),
+    { ...intent, title: person.title, rawQuery: person.title },
+  )));
+};
+
+/** titleMatchScore's rungs, best first: exact, exact bar "the", prefix, whole words. */
+const TITLE_MATCH_RUNGS = [100, 90, 70, 45];
+
+/**
+ * Last resort for a query with no results: drop the words at one end and
+ * search for what is left. "falling aj kapa" and "aj kapa falling", with no
+ * such person on TMDB, both become "falling". Whichever shortened title TMDB
+ * answers best wins (an exact title beats a title that merely contains the
+ * words), then the one that keeps the most words. One request per split (six
+ * at most), and only ever for a query that would otherwise show an empty list.
+ *
+ * @param {string} title parseSearchQuery().title
+ * @param {{ mediaType?: 'movie'|'tv'|null, year?: number|null }} intent
+ * @returns {Promise<Record<string, any>[]>}
+ */
+const searchTitleWithoutTail = async (title, intent) => {
+  // titleNameSplits lists the longest name first; here the longest title goes
+  // first. The sort is stable, so dropping the tail still precedes dropping the head.
+  const wordCount = (text) => text.split(' ').length;
+  const splits = titleNameSplits(title).sort((a, b) => wordCount(b.title) - wordCount(a.title));
+  if (!splits.length) return [];
+
+  const endpoint = intent.mediaType ? `/search/${intent.mediaType}` : '/search/multi';
+  const found = await Promise.all(splits.map(split =>
+    fetchFromTMDB(endpoint, { query: split.title }).catch(() => null)));
+  // Titles only: /search/multi also returns people, and a person called "AJ"
+  // is not an answer to the title "aj".
+  const answers = splits.map((split, index) => ({
+    title: split.title,
+    results: withMediaType(found[index]?.results, intent.mediaType)
+      .filter(result => result?.media_type === 'movie' || result?.media_type === 'tv'),
+  }));
+
+  for (const rung of TITLE_MATCH_RUNGS) {
+    const best = answers.find(answer => hasTitleMatch(answer.results, answer.title, rung));
+    if (best) return rankSearchResults(best.results, { ...intent, title: best.title, rawQuery: best.title });
+  }
+  return [];
+};
+
 export const tmdb = {
   findByTvdbId: (id) => {
     if (!/^[1-9]\d*$/.test(String(id))) throw new Error('Invalid TVDB identifier');
@@ -363,6 +482,10 @@ export const tmdb = {
    * Costs one request in the common case. A second only happens when the first
    * came back with nothing that looks like the query, which is the signal that
    * a stripped qualifier was part of the title all along ("The Truman Show").
+   *
+   * A query that still has no answer is read once more as a title with a
+   * person before or after it ("falling kj apa"): see searchTitlesByPerson. If that finds
+   * nobody and the list is empty, searchTitleWithoutTail tries the title alone.
    *
    * Import matching stays on `search` — its queries are already exact titles,
    * and `matchTmdbResult` does its own scoring.
@@ -417,7 +540,23 @@ export const tmdb = {
       results = dedupeResults([...results, ...(fallback?.results ?? [])]);
     }
 
-    return { results: rankSearchResults(results, intent) };
+    const ranked = rankSearchResults(results, intent);
+
+    // Still nothing that looks like what was typed: one end may be a person
+    // ("falling kj apa"). Their matching titles lead; the rest stay below.
+    // "Contains" is enough to count as answered, so a half-typed title
+    // ("game of thr") does not set off person searches on every keystroke.
+    const answered = hasTitleMatch(results, parsed.title)
+      || hasTitleMatch(results, parsed.rawQuery);
+    if (answered) return { results: ranked };
+
+    const credited = await searchTitlesByPerson(parsed.title, intent);
+    const combined = dedupeResults([...credited, ...ranked]);
+    if (combined.length) return { results: combined };
+
+    // Nothing at all, so the name is one TMDB does not have. The title on
+    // its own is a better answer than an empty list.
+    return { results: await searchTitleWithoutTail(parsed.title, intent) };
   },
   resolveTitle: async (query, mediaType) => {
     const data = await fetchFromTMDB('/search/multi', { query });

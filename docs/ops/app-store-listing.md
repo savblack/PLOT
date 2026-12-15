@@ -66,7 +66,11 @@ Keywords: no spaces after commas, no words already in the name or subtitle
 (Apple indexes those for free), competitor names are allowed as plain words.
 "Plot" alone is not reservable as a name; the suffix is what makes it unique.
 
-**Description** (4000 max; this is ~1100):
+**Description** (4000 max; this is ~900). Updated 2026-12-04 for the 2 Dec
+cuts: the "Watch with friends" block is gone (follows, public profiles and
+Compare are no longer in the app) and the Premium line no longer names themes
+or collaborative lists. **App Store Connect still holds the October text. It
+has to be pasted in by hand; nothing in this repo updates the live listing.**
 
 ```
 Plot is your personal movie and TV companion: for everything you've watched and everything you want to watch, all in one beautiful home.
@@ -86,10 +90,7 @@ A calendar of upcoming films and episodes, built from your watchlist and the sho
 BRING YOUR HISTORY WITH YOU
 Import from Letterboxd, Trakt, Simkl, Plex or a Netflix viewing history CSV. Nothing is lost when you switch.
 
-WATCH WITH FRIENDS
-Follow people, compare taste, and see what your friends have saved. Profiles and watchlists are private by default, and you choose what to share.
-
-Plot is free to use. Premium adds themes, smart lists, collaborative lists and more.
+Plot is free to use. Premium adds unlimited Decide picks, unlimited lists, smart lists and a live calendar subscription.
 
 Film and TV data from TMDB. Streaming availability from JustWatch.
 ```
@@ -117,7 +118,7 @@ Apple's 2026 questionnaire, answered for what Plot actually does:
 | Cartoon or fantasy violence, realistic violence, sexual content, profanity, horror, drugs, alcohol, gambling, contests | None | Plot shows posters and plot summaries from TMDB; it does not play video. Poster art for adult-rated films is the only exposure and TMDB filters explicit titles by default |
 | Unrestricted web access | No | WebView is used only for the Turnstile captcha and OAuth callbacks |
 | User-generated content | Yes | reviews, notes, lists, profiles |
-| Messaging / user interaction | Yes, between users | follows, watch together, shared lists |
+| Messaging / user interaction | Yes, between users | shared lists. Follows and public profiles were hidden on 2026-12-04 and Watch Together is deleted, so re-answer this if shared lists go too |
 | Medical or treatment information | No | |
 | Mature or suggestive themes | Infrequent/Mild | film descriptions can describe adult themes |
 
@@ -187,10 +188,16 @@ Order and content:
 
 1. Home with the Up next rail and a full-width Pick (the hero of the app).
 2. A title panel with the Watched it? / Thoughts? foot bar filled in.
-3. My Lists with a couple of custom lists and the status filter.
+3. Library (called My Lists before 2026-12-05) with a couple of custom lists
+   and the status filter.
 4. Calendar with upcoming episodes.
 5. Discover ▸ New Releases with the Type and Genre filters.
 6. A public profile with stats and the Favourites rail.
+
+Items 5 and 6 are out of date since 2026-12-04: the New Releases page and
+public profiles are hidden. Do not shoot them. Since 2026-12-05 (#1892) My
+Lists and History are one screen, Library, with History in its Show menu, so
+shoot History from there and caption both as Library.
 
 Caption each with one line of the app's own copy, not marketing adjectives.
 Take them on an iPhone 17 Pro Max simulator with
@@ -199,6 +206,11 @@ Take them on an iPhone 17 Pro Max simulator with
 so create the Max device type before capturing.
 
 ### Current set (2026-11-13, app 1.4.0)
+
+Needs a retake before the next submission: the My Lists shot shows "Top 5
+movies", and Top 5 was cut on 2026-12-04. The My Lists and History shots also
+show the old screen names and tab bar: both are Library since 2026-12-05
+(#1892).
 
 Four screenshots, in this order: Home, the Ted Lasso title panel (Watching,
 with Up next), My Lists (Watching row and Top 5 movies), History (2026 stats).

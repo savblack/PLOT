@@ -1,6 +1,7 @@
 // Background imports: the onboarding step that starts one, the Home card that
 // follows it, and the review hand-off on the import page. Shared by web
 // (src/copy/importJobs.js re-exports it) and mobile.
+import { FREE_PLAN } from './freePlan.js';
 
 const plural = (n, one, many) => `${Number(n).toLocaleString()} ${n === 1 ? one : many}`;
 
@@ -93,6 +94,13 @@ export const IMPORT_JOBS = {
   // Worker-side failure messages. The row's last_error is shown on the card.
   errors: {
     noEntries: 'No watch history was found in this file. Check you exported from the right source.',
+    // A Goodreads or StoryGraph job (bookImport.js).
+    noBooks: 'No books were found in this file. Check you exported your library from the right site.',
+    booksUnavailable: 'Importing books isn’t available yet.',
+    // The person kept books or games for free (freeType.js): movies and TV are read-only.
+    screenNotTracked: FREE_PLAN.readOnly.screen,
+    // The person kept another type for free (freeType.js); the worker refuses the job.
+    booksNotTracked: 'You chose to keep tracking something else for free. Go Premium to track books too.',
     unreadable: 'We couldn’t read this file. Make sure it’s the unmodified export.',
     connectionMissing: (source) => `${source} isn’t connected any more. Reconnect it in Settings and try again.`,
     plexSelection: 'Pick a Plex server and profile in Settings, then try again.',

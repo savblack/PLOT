@@ -53,7 +53,7 @@ export function CuratedListCard({ curated, onOpen }) {
 /** The list in full, ranked, with "Save to my lists". */
 export function CuratedListDialog({ curated, onClose, onOpenTitle }) {
   const art = useUserArtwork();
-  const { user, customLists, profile } = useApp();
+  const { user, customLists, profile, screenReadOnly } = useApp();
   const navigate = useNavigate();
   const [state, setState] = useState({ status: 'idle', message: '', listId: null });
   const [showUpgrade, setShowUpgrade] = useState(false);
@@ -106,7 +106,7 @@ export function CuratedListDialog({ curated, onClose, onOpenTitle }) {
           {user && state.status === 'saved' && (
             <button type="button" className="btn btn-primary btn-sm" onClick={openMine}>{COPY.openMine}</button>
           )}
-          {user && state.status !== 'saved' && (
+          {user && state.status !== 'saved' && !screenReadOnly && (
             <button type="button" className="btn btn-primary btn-sm" disabled={saving} onClick={save}>
               {saving ? COPY.saving : COPY.save}
             </button>

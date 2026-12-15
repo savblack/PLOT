@@ -7,7 +7,8 @@
 // (apps/mobile/components/UpgradeSheet.tsx); content comes from @plot/core.
 import { useEffect, useId, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { upgradeSheetContent, upgradeSheetGateFeature } from '@plot/core/upgradeSheet.js';
+import { upgradeSheetContent, upgradeSheetGateFeature, upgradeSheetViewedFeature } from '@plot/core/upgradeSheet.js';
+import { upgradeReasonAllowed } from '@plot/core/features.js';
 import { EVENTS, track } from '../lib/analytics.js';
 import { useApp } from '../hooks/useApp.js';
 import { usePremium } from '../hooks/usePremium.js';
@@ -42,6 +43,9 @@ export default function UpgradeSheet(props) {
   // some of which render on their own in Storybook.
   const { profile } = useApp() ?? {};
   const premium = usePremium(profile);
+  // Never for a hidden feature (themes, pins, artwork, person and season
+  // alerts while their switches are off): a missed caller draws nothing.
+  if (!upgradeReasonAllowed(props.reason)) return null;
   return <UpgradeSheetView {...props} premium={premium} />;
 }
 
@@ -84,6 +88,11 @@ export function UpgradeSheetView({ reason, onClose, returnFocusRef, family, kept
   useEffect(() => {
     const feature = upgradeSheetGateFeature(reason);
     if (feature) track(EVENTS.PREMIUM_GATE_HIT, { feature });
+    // The viewed event fires for every sheet reason that represents a gate,
+    // including those whose callers already emit premium_gate_hit at their
+    // action site. Viewing the sheet means viewing the gate.
+    const viewedFeature = upgradeSheetViewedFeature(reason);
+    if (viewedFeature) track(EVENTS.PREMIUM_GATE_VIEWED, { feature: viewedFeature, surface: 'upgrade_sheet' });
   }, [reason]);
 
   if (!content) return null;

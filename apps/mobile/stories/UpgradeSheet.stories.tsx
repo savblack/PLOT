@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import UpgradeSheet from '../components/UpgradeSheet';
+import { figma } from './figma';
 
 // The list-limit upgrade sheet, open, as a Free viewer sees it.
 export function Preview() {
@@ -12,5 +13,5 @@ export function Preview() {
     </SafeAreaProvider>
   );
 }
-export default { title: 'Premium/UpgradeSheet', component: Preview };
+export default { title: 'Premium/UpgradeSheet', component: Preview, parameters: figma('UpgradeSheet') };
 export const Lists = {};

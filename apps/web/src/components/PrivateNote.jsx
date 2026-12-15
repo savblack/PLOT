@@ -12,8 +12,9 @@ function Lock() {
 }
 
 export default function PrivateNote(props) {
-  const { privateNotes, user } = useApp();
-  if (!privateNotes || !user) return null;
+  const { privateNotes, user, screenReadOnly } = useApp();
+  // Read-only on their free plan: writing a note is refused, so no editor.
+  if (!privateNotes || !user || screenReadOnly) return null;
   return <NoteEditor key={`${user.id}:${props.type}:${props.id}`} {...props} store={privateNotes} />;
 }
 

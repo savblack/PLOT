@@ -1,9 +1,7 @@
 // The cards above Home's feed: an import progress card and the checklist.
 // An import comes first. The checklist shows alongside it (Finishing touches,
 // or the Premium checklist for a member in their first week; the two never
-// stack). The Watch together invitation that used to sit here was removed on
-// 15 Nov 2026: Premium is asked for once, in the sidebar, and Watch together
-// explains itself on its own page.
+// stack). Premium is asked for once, in the sidebar.
 //
 // The rule is in @plot/core/homeTopCards.js so mobile can decide the same
 // way; its Home still mounts the three cards separately
@@ -22,7 +20,7 @@ import ActivationNudge from './ActivationNudge.jsx';
 import { useActivationNudge } from '../hooks/useActivationNudge.js';
 
 export default function HomeTopCards() {
-  const { user, profile } = useApp();
+  const { user, profile, screenReadOnly } = useApp();
   const imports = useImportJobs(user?.id);
   const importShowing = importCardsShown(imports).length > 0;
   const allowed = homeTopCardsAllowed({ importsLoading: imports.loading });
@@ -42,7 +40,9 @@ export default function HomeTopCards() {
   return (
     <>
       <ImportJobCard imports={imports} />
-      {allowed.checklist && (nudgeShowing
+      {/* Read-only on their free plan: the checklist and the nudge only ask for
+          movie and TV saves, which are refused, so neither shows. */}
+      {allowed.checklist && !screenReadOnly && (nudgeShowing
         ? <ActivationNudge surface="home" sources={nudge.sources} />
         : firstWeekShowing ? <PremiumFirstWeek onChange={setFirstWeek} /> : <FinishingTouches />)}
     </>

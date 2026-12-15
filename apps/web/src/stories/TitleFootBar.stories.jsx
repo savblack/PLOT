@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { AppContext } from '../hooks/useApp.js';
 import TitleFootBar from '../components/TitleFootBar.jsx';
+import { figma } from './figma.js';
 
 // The bar is driven by props, so the stories wrap it in a small stand-in for
 // MediaPanel's history writes: marking watched, rating and saving a review all
@@ -55,7 +56,7 @@ function Harness({ initial = {}, isTv = false, isPublicProfile = true, withNotes
 export default {
   title: 'Panels/TitleFootBar',
   component: Harness,
-  parameters: { layout: 'fullscreen' },
+  parameters: { ...figma('TitleFootBar'), layout: 'fullscreen' },
 };
 
 /** Not watched: the question, ghost stars, and one primary action. A star tap logs and rates in one go. */

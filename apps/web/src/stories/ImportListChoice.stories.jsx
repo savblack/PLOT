@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import ImportSourceDialog from '../components/ImportSourceDialog.jsx';
+import { figma } from './figma.js';
 
 // The IMDb import dialog after picking a list export: IMDb exports the
 // watchlist and every other list in one layout under a random file name, so
@@ -20,7 +21,7 @@ function Preview({ initialChoice = null }) {
 export default {
   title: 'Import/IMDb list question',
   component: ImportSourceDialog,
-  parameters: { layout: 'fullscreen' },
+  parameters: { ...figma('ImportSourceRow'), layout: 'fullscreen' },
 };
 
 export const Unanswered = { render: () => <Preview /> };

@@ -40,7 +40,8 @@ import SelectCircle from '../../components/SelectCircle';
 import KebabMenu, { KebabMenuItem } from '../../components/KebabMenu';
 import SearchPickModal from '../../components/SearchPickModal';
 import { TopTenSection } from '../../components/TopTenSection';
-import { MY_LISTS_TABS } from '@plot/core/navigation.js';
+import { LIBRARY_TAB_PARAM, MY_LISTS_TABS, titleForView } from '@plot/core/navigation.js';
+import { TOP_FIVE_ENABLED } from '@plot/core/features.js';
 import GroupedFilterMenu from '../../components/GroupedFilterMenu';
 import { filterByType } from '@plot/core/mediaFilters.js';
 import { filterByWatchStatus, isFinishedStatus, listProgress, listWatchStatus, LIST_STATUS_FILTER_IDS, type ListWatchStatus } from '@plot/core/listWatchStatus.js';
@@ -56,6 +57,7 @@ import { useLocalSearchParams, usePathname, useRouter, type Href } from 'expo-ro
 import { PREMIUM_SETTINGS_PATH } from '../../lib/premium';
 import UpgradeSheet from '../../components/UpgradeSheet';
 import HistorySection from '../../components/HistorySection';
+import MediaLibrarySection from '../../components/MediaLibrarySection';
 import { groupEntriesByMonth } from '@plot/core/history.js';
 import { filterEntries } from '@plot/core/historyStats.js';
 import { drilldownParams, parseDrilldown, drilldownFilter, drilldownEventProps, type Drilldown } from '@plot/core/historyDrilldown.js';
@@ -66,6 +68,7 @@ import { displayPosterPath } from '@plot/core/artwork.js';
 import { useUserArtwork } from '@plot/core/useUserArtwork.js';
 import { useTheme } from '../../contexts/ThemeContext';
 import { COMMON } from '@plot/core/copy/common.js';
+import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
 import { PROFILE_PRIVACY } from '@plot/core/copy/profilePrivacy.js';
 import { LIST_VISIBILITIES, listVisibility, isListShareable, type ListVisibility } from '@plot/core/customLists.js';
 import { isSmartList, serialiseSmartListDraft, smartListDraftKey } from '@plot/core/smartLists.js';
@@ -75,16 +78,10 @@ import { upgradeSheetContent } from '@plot/core/upgradeSheet.js';
 import { readStorage, removeStorage, writeStorage } from '../../lib/storage';
 import SmartListDialog from '../../components/smart/SmartListDialog';
 import { asDraft, asNamedLists, asSmartRow, type SmartRules } from '../../lib/smartListModel';
-import { addedById, isSharedList, joinNames, splitListsBySharing } from '@plot/core/sharedLists.js';
 import { useUiPrefs } from '@plot/core/useUiPrefs.js';
-import { personName } from '@plot/core/watchTogether.js';
-import { WATCH_TOGETHER } from '@plot/core/copy/watchTogether.js';
+import { splitListsBySharing, isSharedList } from '@plot/core/sharedLists.js';
 import { COLLABORATIVE_LISTS } from '@plot/core/copy/collaborativeLists.js';
-import { useListHostPremium } from '@plot/core/useListInvites.js';
-import { SHOW_WATCH_TOGETHER } from '../../lib/launchFeatures';
-import { AddPeopleSheet } from '../../components/watch/ShareListSheet';
-import { ListInviteSheet } from '../../components/watch/ListInviteSheet';
-import { openPremium } from '../../components/watch/WatchChrome';
+import { SHOW_SHARED_LISTS } from '../../lib/launchFeatures';
 import { createUndoBatch, UNDO_ACTIONS, type UndoOption } from '@plot/core/undo.js';
 import { WATCHING_SORTS, parseWatchingSort, watchingSortKey, type WatchingSort } from '@plot/core/watchingOrder.js';
 import { useWatchingSort } from '@plot/core/useWatchingSort.js';
@@ -107,14 +104,12 @@ const SMART_SECTION_ID = 'smart';
 // Which of web's My Lists sections (MY_LISTS_SECTION_IDS in uiPrefs.js) each
 // mobile section belongs to. Watchlist, Favorites and custom lists are one
 // Lists section there, so they move together here.
-const sharedSectionOf = (id: string) => ({ watching: 'watching', top10: 'top', smart: 'smart', shared: 'shared' }[id] ?? 'lists');
-// Shared lists, when Watch together is on: web's Shared section.
-const SHARED_SECTION_ID = 'shared';
+const sharedSectionOf = (id: string) => ({ watching: 'watching', top10: 'top', smart: 'smart' }[id] ?? 'lists');
 // Sections whose fold is saved to the profile (ui_prefs.myLists.collapsed), so
 // folding one on web folds it here and the other way round. Watchlist and
 // Favorites are covers inside web's Lists section and have no fold of their
 // own there, so theirs stays on this device (lib/sectionOpenState.ts).
-const FOLD_SYNCED: Record<string, string> = { watching: 'watching', top10: 'top', lists: 'lists', smart: 'smart', shared: 'shared' };
+const FOLD_SYNCED: Record<string, string> = { watching: 'watching', top10: 'top', lists: 'lists', smart: 'smart' };
 
 // Type filter options match web's, and the filtering itself runs through
 // core's filterByType so `cinema` (a client-side flag, not a TMDB
@@ -450,15 +445,15 @@ function CreateListModal({ onConfirm, onClose, onLimit }: { onConfirm: (name: st
 }
 
 // ── Main screen ───────────────────────────────────────────────────────
-/** `history` is the History tab's own screen: the same body with the list tabs left out. */
-export function MyListsScreen({ mode = 'lists' }: { mode?: 'lists' | 'history' }) {
+/** Library: every list, and History, behind the Show menu in the title bar. */
+export function MyListsScreen() {
   const { colors } = useTheme();
   const { confirm, dialog } = useDialog();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const glass = useGlassOnScroll();
   const { open: openPanel } = useMediaPanel();
-  const { userId, watchlist, watching, favorites, customLists, topLists, history, profile, refreshProfile, privateNotes } = useAppData();
+  const { userId, watchlist, watching, favorites, customLists, topLists, history, profile, refreshProfile, privateNotes, screenReadOnly } = useAppData();
   const markersOf = (item: any) => listCardMarkers(item, history.entries, privateNotes);
   const ui = useUiPrefs({ userId, saved: profile?.ui_prefs, onPersisted: refreshProfile });
   const fw = favoriteWords(profile?.region);
@@ -479,7 +474,16 @@ export function MyListsScreen({ mode = 'lists' }: { mode?: 'lists' | 'history' }
     router.setParams(drilldownParams(d));
   };
   const clearDrilldown = () => router.setParams({ stat: '', year: '', genre: '', weekday: '' });
-  const [tab,          setTab]          = useState(mode === 'history' ? 'history' : 'all');
+  // ?tab=history opens Library on History: the old /(app)/history address, the
+  // import card and Home's "this week" line all arrive this way. The screen
+  // param holds the view on History, as ?share= does below, until the viewer
+  // picks another view (the Show menu or the back row), which clears it. That
+  // way the same link works again later, with no effect to keep in step.
+  const tabParam = Array.isArray(routeParams[LIBRARY_TAB_PARAM]) ? routeParams[LIBRARY_TAB_PARAM]?.[0] : routeParams[LIBRARY_TAB_PARAM];
+  // ?tab=media does the same for Books and games (web's link to that view),
+  // but only while the view exists (MEDIA_CATALOG_ENABLED, via MY_LISTS_TABS).
+  const linkedTab = tabParam === 'history' || (tabParam === 'media' && TABS.some(t => t.id === 'media')) ? tabParam : null;
+  const [tab,          setTab]          = useState(linkedTab ?? 'all');
   const [topDragging, setTopDragging]  = useState(false);
   // A custom or shared list opened from its cover: the page shows that one
   // list, as web's cover opens the list's own page.
@@ -488,7 +492,7 @@ export function MyListsScreen({ mode = 'lists' }: { mode?: 'lists' | 'history' }
   const [topType, setTopType] = useState<'movies' | 'tv'>('movies');
   // ?share=<card> opens History on that card. The param holds the tab on
   // History until the sheet closes, so a cold link does not land on All.
-  const viewTab = sharePreset ? 'history' : tab;
+  const viewTab = sharePreset ? 'history' : linkedTab ?? tab;
   const [typeFilters,  setTypeFilters]  = useState<string[]>([]);
   // core's filterByType passes null/undefined straight through, which is the
   // right contract for it but not worth threading through every call site here.
@@ -634,33 +638,28 @@ export function MyListsScreen({ mode = 'lists' }: { mode?: 'lists' | 'history' }
   // On All, Watchlist and Favorites are covers under Lists (web's layout);
   // each still has its own view, opened from its cover or the Show filter.
   const showWant      = viewTab === 'want';
-  const showTop10     = isAll || viewTab === 'top10';
+  // Top 5 is hidden with TOP_FIVE_ENABLED (@plot/core/features.js); its tab is already gone from MY_LISTS_TABS.
+  const showTop10     = TOP_FIVE_ENABLED && (isAll || viewTab === 'top10');
   const showFavs      = FAVOURITES_ENABLED && viewTab === 'favorites';
   const showLists     = isAll || viewTab === 'lists';
   // History is the one tab that isn't part of "All" — web scopes it the
   // same way, since a full watch history would bury every other section.
   const isHistory     = viewTab === 'history';
+  // Books, audiobooks and games: their own view too. The tab only exists
+  // while MEDIA_CATALOG_ENABLED is on (MY_LISTS_TABS).
+  const isMedia       = viewTab === 'media';
 
   const allManualLists = customLists.lists.filter((list: { rules?: unknown }) => !isSmartList(list));
   // Shared lists get their own section, split by who started them, as on web.
-  // Off with Watch together, when every list is simply one of yours.
-  const listSplit = SHOW_WATCH_TOGETHER
+  const listSplit = SHOW_SHARED_LISTS
     ? splitListsBySharing(allManualLists, userId)
     : { own: allManualLists, sharedByMe: [], sharedWithMe: [] };
   const manualLists = listSplit.own;
-  const hasShared = listSplit.sharedByMe.length + listSplit.sharedWithMe.length > 0;
   // The three posters a cover fans: the list's newest titles first.
   const coverPosters = (items: { poster_path?: string | null }[]) => items.slice(0, 3).map(item => item.poster_path);
   const listCover = (list: any) => {
     const items = [...(list.items || [])].reverse();
     const visibility = listVisibility(list);
-    const others = (Array.isArray(list.people) ? list.people : []).filter((person: { user_id?: string }) => person.user_id !== userId);
-    const names = others.map((person: { display_name?: string | null; username?: string | null }) => person.display_name || person.username || '').filter(Boolean);
-    const owner = (Array.isArray(list.people) ? list.people : []).find((person: { user_id?: string }) => person.user_id === list.user_id);
-    const ownerName = owner?.display_name || owner?.username || '';
-    const byline = !names.length ? null
-      : list.role === 'member' && ownerName ? COLLABORATIVE_LISTS.myLists.from(ownerName)
-      : COLLABORATIVE_LISTS.myLists.withNames(names);
     return (
       <ListCover
         key={list.id}
@@ -668,14 +667,17 @@ export function MyListsScreen({ mode = 'lists' }: { mode?: 'lists' | 'history' }
         count={titleCount(items.length, 'Empty')}
         posters={coverPosters(items)}
         badge={visibility !== 'private' ? PROFILE_PRIVACY.listVisibilityBadge[visibility] : null}
-        byline={byline}
         onPress={() => setOpenListId(list.id)}
       />
     );
   };
-  const openList = openListId ? allManualLists.find((list: { id: string }) => list.id === openListId) ?? null : null;
+  const openList = openListId && !isHistory ? manualLists.find((list: { id: string }) => list.id === openListId) ?? null : null;
   // Back to the whole page from one list or one section's own view.
-  const backToAll = () => { setOpenListId(null); setTab('all'); };
+  const backToAll = () => {
+    if (sharePreset || tabParam) router.setParams({ share: '', [LIBRARY_TAB_PARAM]: '' });
+    setOpenListId(null);
+    setTab('all');
+  };
   const renderListCard = (list: any) => (
     <CustomListCard
       key={list.id}
@@ -693,15 +695,15 @@ export function MyListsScreen({ mode = 'lists' }: { mode?: 'lists' | 'history' }
   );
   const keptNote = rulesKept ? upgradeSheetContent('smartLists', { kept: true })?.kept ?? null : null;
 
-  // The Show choices: every list tab except History, which has its own screen. The
-  // favourites tab carries a null label in the shared list (region-spelled).
+  // The Show choices: every Library view, History included. The favourites
+  // tab carries a null label in the shared list (region-spelled).
   // The sections in the viewer's saved order (Customize, or set on web). With
   // nothing saved this is mobile's own order. History is its own view, first.
   const sectionOrder = ['history', ...arrangeByMyListsOrder(
-    normalizeUiPrefs(profile?.ui_prefs).myLists.order, [...LIST_SECTION_IDS, SHARED_SECTION_ID, SMART_SECTION_ID], sharedSectionOf)];
+    normalizeUiPrefs(profile?.ui_prefs).myLists.order, [...LIST_SECTION_IDS, SMART_SECTION_ID], sharedSectionOf)];
   const inOrder = (nodes: Record<string, ReactNode>) => sectionOrder.map(id => <Fragment key={id}>{nodes[id]}</Fragment>);
 
-  const listTabs = TABS.filter(t => t.id !== 'history').map(t => ({ id: t.id, label: t.label ?? fw.plural }));
+  const listTabs = TABS.map(t => ({ id: t.id, label: t.label ?? fw.plural }));
   // The title bar alone, as on Home, Calendar and Settings. The page's other
   // controls live in the page: the filter in the bar, Customize at the foot
   // of the All view. Search is the header's button, which opens the app's one
@@ -722,13 +724,14 @@ export function MyListsScreen({ mode = 'lists' }: { mode?: 'lists' | 'history' }
 
         {/* One list or one section on its own: a way back to the whole page,
             as web's list page has. */}
-        {!isHistory && (openList || !isAll) && (
+        {(isHistory || openList || !isAll) && (
           <TouchableOpacity style={styles.backRow} onPress={backToAll} hitSlop={{ top: 8, bottom: 8 }} accessibilityRole="button" accessibilityLabel={CUSTOM_LISTS.backToMyLists}>
             <IconChevronLeft size={14} color={colors.textSecondary} strokeWidth={2.2} />
             <Text style={styles.backRowText}>{CUSTOM_LISTS.backToMyLists}</Text>
           </TouchableOpacity>
         )}
         {openList && !isHistory ? renderListCard(openList) : null}
+        {isMedia && !openList ? <MediaLibrarySection signedIn={Boolean(userId)} /> : null}
         {/* Each section is a keyed piece so the viewer's saved order can place it
             (ui_prefs.myLists, shared with web). */}
         {!isHistory && isAll && !openList && nudgeVisible && !startedLists ? (
@@ -883,17 +886,17 @@ export function MyListsScreen({ mode = 'lists' }: { mode?: 'lists' | 'history' }
                     favSel.exit();
                   }}
                 />
-                <SectionAddButton onPress={() => setShowAddFav(true)} label={`Add to ${fw.pluralLower}`} />
+                {!screenReadOnly && <SectionAddButton onPress={() => setShowAddFav(true)} label={`Add to ${fw.pluralLower}`} />}
               </>
             }
           >
             {(
               favList.length === 0 ? (
                 <View style={styles.empty}>
-                  <Text style={styles.emptyBody}>{favorites.favorites.length === 0 ? CUSTOM_LISTS.favoritesEmptyTap : CUSTOM_LISTS.noMatchingTitles}</Text>
-                  <TouchableOpacity style={styles.emptyAddBtn} onPress={() => setShowAddFav(true)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityLabel={`Add to ${fw.pluralLower}`} accessibilityRole="button">
+                  <Text style={styles.emptyBody}>{favorites.favorites.length === 0 ? (screenReadOnly ? FREE_PLAN.readOnly.screen : CUSTOM_LISTS.favoritesEmptyTap) : CUSTOM_LISTS.noMatchingTitles}</Text>
+                  {!screenReadOnly && <TouchableOpacity style={styles.emptyAddBtn} onPress={() => setShowAddFav(true)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityLabel={`Add to ${fw.pluralLower}`} accessibilityRole="button">
                     <Text style={{ color: colors.textMuted, fontSize: 20 }}>+</Text>
-                  </TouchableOpacity>
+                  </TouchableOpacity>}
                 </View>
               ) : (
                 <PosterGrid
@@ -969,7 +972,7 @@ export function MyListsScreen({ mode = 'lists' }: { mode?: 'lists' | 'history' }
         {showLists && !isAll && (
           <CollapsibleSection
             id="lists"
-            label="My Lists"
+            label={CUSTOM_LISTS.yourLists}
             count={manualLists.length}
             open={isSectionOpen('lists')}
             onOpenChange={(next) => setSectionOpenFor('lists', next)}
@@ -988,25 +991,6 @@ export function MyListsScreen({ mode = 'lists' }: { mode?: 'lists' | 'history' }
           </CollapsibleSection>
         )}
 
-          </>),
-          shared: (<>
-        {/* ── Shared (web's Shared section). Only once there is a shared list:
-            starting one is Invite people on a list's own menu, so an empty
-            section here would offer nothing to press. ── */}
-        {showLists && hasShared && (
-          <CollapsibleSection
-            id={SHARED_SECTION_ID}
-            label={COLLABORATIVE_LISTS.myLists.shared}
-            count={listSplit.sharedByMe.length + listSplit.sharedWithMe.length}
-            open={isSectionOpen(SHARED_SECTION_ID)}
-            onOpenChange={(next) => setSectionOpenFor(SHARED_SECTION_ID, next)}
-          >
-            {listSplit.sharedByMe.length > 0 && <Text style={styles.sharedGroupLabel} accessibilityRole="header">{COLLABORATIVE_LISTS.myLists.sharedByMe}</Text>}
-            {isAll ? <View style={styles.covers}>{listSplit.sharedByMe.map(listCover)}</View> : listSplit.sharedByMe.map(renderListCard)}
-            {listSplit.sharedWithMe.length > 0 && <Text style={styles.sharedGroupLabel} accessibilityRole="header">{COLLABORATIVE_LISTS.myLists.sharedWithMe}</Text>}
-            {isAll ? <View style={styles.covers}>{listSplit.sharedWithMe.map(listCover)}</View> : listSplit.sharedWithMe.map(renderListCard)}
-          </CollapsibleSection>
-        )}
           </>),
           smart: (<>
         {showLists && (
@@ -1057,25 +1041,25 @@ export function MyListsScreen({ mode = 'lists' }: { mode?: 'lists' | 'history' }
       {/* Fixed blurred header */}
       <GlassHeader scrollY={glass.scrollY} height={HEADER_H}>
         <ScreenHeaderBar
-          title={mode === 'history' ? 'History' : 'My Lists'}
+          title={titleForView('my-lists')}
           // The filter sits in the title bar, after the bell, where Home has
           // its filter: the same control in the same place on every page.
           rightExtra={
                 <GroupedFilterMenu
                   accessibilityLabel="Filter lists"
                   groups={[
-                    ...(mode === 'history' ? [] : [{
+                    {
                       heading: 'Show',
                       mode: 'single' as const,
                       options: listTabs.map(t => ({ id: t.id, label: t.label })),
-                      value: [tab],
+                      value: [viewTab],
                       defaultValue: ['all'],
                       onChange: ([next]: string[]) => {
                         if (!next) return;
-                        if (sharePreset) router.setParams({ share: '' });
+                        if (sharePreset || tabParam) router.setParams({ share: '', [LIBRARY_TAB_PARAM]: '' });
                         setTab(next);
                       },
-                    }]),
+                    },
                     {
                       heading: 'Type',
                       options: TYPE_OPTIONS,
@@ -1149,35 +1133,17 @@ function CustomListCard({
   const { confirm, dialog } = useDialog();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { open: openPanel } = useMediaPanel();
-  const { profile, userId, customLists, history, watching, privateNotes } = useAppData();
-  const router = useRouter();
+  // screenReadOnly: their free plan keeps Books or Games, so adding to a list
+  // is refused. Removing, renaming and sharing still work.
+  const { userId, profile, history, watching, customLists, privateNotes, screenReadOnly } = useAppData();
   const [open,     setOpen]     = useState(true);
   const [statusFilters, setStatusFilters] = useState<string[]>([]);
   const [view, setView] = useState<'grid' | 'rows'>('grid');
   const [renaming, setRenaming] = useState(false);
   const [name,     setName]     = useState(list.name);
-  const [peopleOpen, setPeopleOpen] = useState(false);
-  const [inviteOpen, setInviteOpen] = useState(false);
-  const [inviteUpgrade, setInviteUpgrade] = useState(false);
   const sel = useSelection();
-  const shared = SHOW_WATCH_TOGETHER && isSharedList(list, userId);
+  const shared = SHOW_SHARED_LISTS && isSharedList(list, userId);
   const member = shared && list.role === 'member';
-  const hostPremium = useListHostPremium(list.id, { enabled: shared });
-  const people = Array.isArray(list.people) ? list.people : [];
-  const otherNames = people
-    .filter((person: { user_id?: string }) => !!person.user_id && person.user_id !== userId)
-    .map((person: { display_name?: string | null; username?: string | null }) => personName(person));
-  const sharedLine = shared && otherNames.length ? WATCH_TOGETHER.sharedList.sharedWith(joinNames(otherNames)) : '';
-  const ownerId = typeof list.user_id === 'string' ? list.user_id : null;
-  const addedCaption = shared
-    ? (item: { added_by?: string | null }) => {
-        const by = addedById(item, ownerId);
-        if (!by) return null;
-        if (by === userId) return WATCH_TOGETHER.sharedList.addedByYou;
-        const who = people.find((person: { user_id?: string; display_name?: string | null; username?: string | null }) => person.user_id === by);
-        return who ? WATCH_TOGETHER.sharedList.addedBy(personName(who)) : null;
-      }
-    : undefined;
 
   const statusOf = (item: any) => listWatchStatus(item, history.entries, watching.items) as ListWatchStatus | null;
   const progress = listProgress(list.items || [], history.entries, watching.items) as { total: number; watched: number; percent: number };
@@ -1187,26 +1153,16 @@ function CustomListCard({
   const visibility = listVisibility(list);
   const shareable = isListShareable(visibility, profile?.is_public);
   const confirmLeave = async () => {
-    if (await confirm({ title: WATCH_TOGETHER.sharedList.leaveTitle(list.name), message: WATCH_TOGETHER.sharedList.leaveBody, confirmLabel: WATCH_TOGETHER.sharedList.leave, cancelLabel: COMMON.cancel, destructive: true })) void customLists.leaveList(list.id);
-  };
-
-  const openInvite = () => {
-    if (!isPremiumProfile(profile)) {
-      track(EVENTS.PREMIUM_GATE_HIT, { feature: 'collaborative_lists' });
-      setInviteUpgrade(true);
-      return;
-    }
-    setInviteOpen(true);
+    if (await confirm({ title: COLLABORATIVE_LISTS.leaveTitle(list.name), message: COLLABORATIVE_LISTS.leaveBody, confirmLabel: COLLABORATIVE_LISTS.leave, cancelLabel: COMMON.cancel, destructive: true })) void customLists.leaveList(list.id);
   };
 
   // Same item order as web's list kebab: Select, Rename, visibility, Share,
-  // Delete. Invite people sits with Share while Watch together is on.
-  // A member adds people or leaves instead of deleting.
+  // Delete. A member sees rename + leave instead of full owner controls.
   const menuItems: KebabMenuItem[] = member ? [
     ...((list.items || []).length > 0 ? [{ label: COMMON.select, onPress: sel.enter }] : []),
     { label: COLLABORATIVE_LISTS.myLists.rename, onPress: () => setRenaming(true) },
-    { label: WATCH_TOGETHER.sharedList.addPeople, onPress: () => setPeopleOpen(true) },
-    { label: WATCH_TOGETHER.sharedList.leave, onPress: confirmLeave, danger: true },
+    { label: COLLABORATIVE_LISTS.addPeoplePaused, disabled: true as const },
+    { label: COLLABORATIVE_LISTS.leave, onPress: confirmLeave, danger: true },
   ] : [
     ...((list.items || []).length > 0 ? [{ label: COMMON.select, onPress: sel.enter }] : []),
     { label: 'Rename', onPress: () => setRenaming(true) },
@@ -1215,7 +1171,7 @@ function CustomListCard({
       onPress: () => { if (v !== visibility) onSetVisibility(v); },
     })),
     ...(shareable ? [{ label: 'Share link', onPress: onShare }] : []),
-    ...(SHOW_WATCH_TOGETHER ? [{ label: COLLABORATIVE_LISTS.invite, onPress: openInvite }] : []),
+    ...(shared ? [{ label: COLLABORATIVE_LISTS.addPeoplePaused, disabled: true as const }] : []),
     { label: COMMON.delete, onPress: onDelete, danger: true },
   ];
 
@@ -1247,13 +1203,9 @@ function CustomListCard({
           ) : (
             <Text style={[styles.customListName, { flex: 0 }]} numberOfLines={1}>{list.name}</Text>
           )}
-          {!!sharedLine && <Text style={styles.sharedLine} numberOfLines={1}>{sharedLine}</Text>}
         </View>
-        {!member && visibility !== 'private' && (
+        {visibility !== 'private' && (
           <Tag label={PROFILE_PRIVACY.listVisibilityBadge[visibility]} style={styles.publicBadge} />
-        )}
-        {shared && (
-          <Tag label={WATCH_TOGETHER.sharedList.shared} style={styles.publicBadge} />
         )}
         <Text style={styles.customListCount}>{list.items?.length || 0}</Text>
         {sel.editMode ? (
@@ -1287,12 +1239,12 @@ function CustomListCard({
           </>
         ) : (
           <>
-            {shareable && !member && <TouchableOpacity onPress={(event) => { event.stopPropagation(); onShare(); }} accessibilityRole="button" accessibilityLabel={COMMON.share} style={{ marginRight: spacing.sm }}>
+            {shareable && <TouchableOpacity onPress={(event) => { event.stopPropagation(); onShare(); }} accessibilityRole="button" accessibilityLabel={COMMON.share} style={{ marginRight: spacing.sm }}>
               <Text style={styles.sectionActionText}>{COMMON.share}</Text>
             </TouchableOpacity>}
-            <TouchableOpacity onPress={onAddItem} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityLabel="Add item to list" accessibilityRole="button">
+            {!screenReadOnly && <TouchableOpacity onPress={onAddItem} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityLabel="Add item to list" accessibilityRole="button">
               <Text style={{ color: colors.textMuted, fontSize: 16, marginLeft: spacing.sm }}>+</Text>
-            </TouchableOpacity>
+            </TouchableOpacity>}
             <KebabMenu accessibilityLabel={`Open options for ${list.name}`} items={menuItems} />
           </>
         )}
@@ -1332,8 +1284,8 @@ function CustomListCard({
 
       {open && (
         items.length === 0 ? (
-          <TouchableOpacity style={styles.empty} onPress={onAddItem}>
-            <EmptyNote>{(list.items?.length || 0) === 0 ? CUSTOM_LISTS.listEmptyTap : CUSTOM_LISTS.noMatchingTitles}</EmptyNote>
+          <TouchableOpacity style={styles.empty} onPress={onAddItem} disabled={screenReadOnly}>
+            <EmptyNote>{(list.items?.length || 0) === 0 ? (screenReadOnly ? FREE_PLAN.readOnly.screen : CUSTOM_LISTS.listEmptyTap) : CUSTOM_LISTS.noMatchingTitles}</EmptyNote>
           </TouchableOpacity>
         ) : view === 'rows' ? (
           <View>
@@ -1353,25 +1305,12 @@ function CustomListCard({
             sel={sel}
             statusOf={statusOf}
             markersOf={(item) => listCardMarkers(item, history.entries, privateNotes)}
-            caption={addedCaption}
             onPress={(item) => item.tmdb_id && openPanel(item.tmdb_id, item.media_type === 'tv' ? 'tv' : 'movie')}
             onRemove={(tmdbId: number) => onRemoveItem(tmdbId, { undo: true })}
             removeLabel={MEDIA.removeFromList}
           />
         )
       )}
-      {peopleOpen && (
-        <AddPeopleSheet listId={list.id} people={people} locked={hostPremium === false} onClose={() => setPeopleOpen(false)} />
-      )}
-      {inviteOpen && (
-        <ListInviteSheet listId={list.id} listName={list.name} people={people} onClose={() => setInviteOpen(false)} />
-      )}
-      <UpgradeSheet
-        visible={inviteUpgrade}
-        reason="collaborativeLists"
-        onClose={() => setInviteUpgrade(false)}
-        onCompare={() => openPremium(router)}
-      />
       {dialog}
     </View>
   );
@@ -1426,7 +1365,6 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   finishedArt: { opacity: 0.45 },
   finishedTitle: { color: colors.textMuted },
   removeBtn: { position: 'absolute', top: 4, right: 4, width: 18, height: 18, borderRadius: 9, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' },
-  sharedLine: { fontFamily: fontFamily.sans, fontSize: 10, color: colors.textMuted },
 
   empty: { padding: spacing.xl, alignItems: 'center' },
   covers: { flexDirection: 'row', flexWrap: 'wrap', gap: COVER_GAP, rowGap: spacing.xl, paddingHorizontal: spacing.xl, paddingTop: spacing.sm },
@@ -1437,7 +1375,6 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   topSwitchTabOn: { borderBottomColor: colors.accent },
   topSwitchText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, color: colors.textMuted },
   topSwitchTextOn: { color: colors.textPrimary },
-  sharedGroupLabel: { marginHorizontal: spacing.xl, marginTop: spacing.md, marginBottom: spacing.sm, fontFamily: fontFamily.sansBold, fontSize: 11, letterSpacing: 0.9, textTransform: 'uppercase', color: colors.textMuted },
   customize: { alignSelf: 'center', marginTop: spacing.xl },
   emptyBody: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, color: colors.textMuted, textAlign: 'center' },
   emptyAddBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', marginTop: spacing.sm },
@@ -1456,5 +1393,5 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
 });
 
 export default function MyListsRoute() {
-  return <MyListsScreen mode="lists" />;
+  return <MyListsScreen />;
 }

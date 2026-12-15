@@ -1,5 +1,6 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
+import { SCREEN_READ_ONLY_CODE, SCREEN_READ_ONLY_MESSAGE, screenReadOnly } from '../_shared/freeTypeGuard.ts'
 import type { Database } from '../_shared/database.types.ts'
 import { buildSimklHistoryBody, parseSimklHistory } from '../_shared/simklSync.js'
 import { insertMissingHistory, type ImportedHistoryRow } from '../_shared/importHistory.ts'
@@ -354,6 +355,12 @@ serve(async req => {
     if (error) return error
     const body = await req.clone().json().catch(() => ({})) as Record<string, unknown>
     const action = String(body.action || '')
+
+    // "One type is free": an account that keeps Books or Games cannot bring
+    // movies and TV in. Say so now, before any provider request.
+    if (['sync'].includes(action) && await screenReadOnly(admin, user.id, 'simkl-sync')) {
+      return json({ error: SCREEN_READ_ONLY_MESSAGE, code: SCREEN_READ_ONLY_CODE }, 403)
+    }
     if (action === 'prepare') return await handlePrepare(body, admin, user.id)
     if (action === 'exchange') return await handleExchange(body, admin, user.id)
     if (action === 'sync') return await handleSync(admin, user.id)

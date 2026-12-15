@@ -1,5 +1,6 @@
 // Web-only Stripe portal navigation is injected by SettingsView. Checkout is
 // deliberately informational: this component never invokes a billing endpoint.
+import { SUPPORT_LINK_ENABLED } from '@plot/core/features.js';
 import { Link, useNavigate } from 'react-router-dom';
 import { SETTINGS_VIEW as T } from '../copy/settingsView.js';
 import { PLANS_PAGE } from '../copy/plansPage.js';
@@ -7,7 +8,6 @@ import { SettingsTextAction } from './SettingsPage.jsx';
 import { premiumPlansPath } from '../utils/premiumExplore.js';
 import { waitlistMailto } from '../utils/premiumCheckout.js';
 import { membershipState, membershipDate, MEMBERSHIP_FEATURE_PATHS } from '@plot/core/membership.js';
-import { SHOW_WATCH_TOGETHER } from '../launchFeatures.js';
 
 const M = T.billing.membership;
 
@@ -17,7 +17,7 @@ const M = T.billing.membership;
 function MembershipCard({ state, billing, canManage, busy, error, onManage, notice }) {
   const date = membershipDate(billing);
   const line = !date ? null : state === 'trial' ? M.trialEnds(date) : state === 'ending' ? M.ends(date) : state === 'active' ? M.renews(date) : null;
-  const rows = PLANS_PAGE.premiumCard.filter(row => MEMBERSHIP_FEATURE_PATHS[row.icon] && (row.icon !== 'together' || SHOW_WATCH_TOGETHER));
+  const rows = PLANS_PAGE.premiumCard.filter(row => MEMBERSHIP_FEATURE_PATHS[row.icon]);
   return (
     <div className="settings-premium-card settings-membership">
       <div className="settings-premium-heading">
@@ -58,9 +58,13 @@ export default function SettingsBilling({ isPremium, canManage = false, billing,
   const navigate = useNavigate();
   const explore = () => navigate(premiumPlansPath('/settings?section=billing'));
   const state = membershipState(billing, { isPremium, canManage });
+  // No trial sentences once the 14 days of everything are on (cardTrial false
+  // in the billing read). Unknown or failed reads keep them, as before.
+  const cardTrial = billing?.cardTrial !== false;
   // Someone paying for Premium is not asked for a tip as well. Premium given
   // by Plot, and everyone on Free, still see the support note.
-  const support = (
+  // The Ko-fi note is hidden with SUPPORT_LINK_ENABLED (features.js).
+  const support = SUPPORT_LINK_ENABLED && (
     <div className="settings-support">
       <h3>{T.billing.supportTitle}</h3>
       <p>{T.billing.supportHint}</p>
@@ -91,7 +95,7 @@ export default function SettingsBilling({ isPremium, canManage = false, billing,
         {!canManage && (
           <>
             <p className="settings-selection">{PLANS_PAGE.premium.priceTerms}</p>
-            <p className="settings-selection">{PLANS_PAGE.premium.trialNote}</p>
+            {cardTrial && <p className="settings-selection">{PLANS_PAGE.premium.trialNote}</p>}
           </>
         )}
         <ul className="settings-premium-features">
@@ -115,7 +119,7 @@ export default function SettingsBilling({ isPremium, canManage = false, billing,
           </div>
         ) : (
           <div className="settings-billing-actions">
-            <p>{T.billing.exploreHint}</p>
+            {cardTrial && <p>{T.billing.exploreHint}</p>}
             <SettingsTextAction onClick={explore}>{T.premium.upgradeButton}</SettingsTextAction>
           </div>
         )}

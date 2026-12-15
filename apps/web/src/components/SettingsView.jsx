@@ -1,6 +1,6 @@
 import SettingsSources from './SettingsSources.jsx';
 import BroadcastAccountSettings from './BroadcastAccountSettings.jsx';
-import { GUIDE_ENABLED } from '@plot/core/features.js';
+import { GUIDE_ENABLED, PERSON_ALERTS_ENABLED, PUBLIC_PROFILES_ENABLED } from '@plot/core/features.js';
 // Web settings use DOM panels, browser sharing and Stripe portal redirects.
 // Shared navigation/copy lives in core; native layout parity: GitHub issue 922.
 import { SHARING } from '@plot/core/copy/sharing.js';
@@ -40,12 +40,12 @@ import { MODERATION } from '../copy/moderation.js';
 import { useBlocks } from '@plot/core/useBlocks.js';
 import { IANA_TIMEZONES } from '../utils/timezones.js';
 import { REGIONS, DEFAULT_REGION, regionName } from '@plot/core/regions.js';
-import { SHOW_WATCH_TOGETHER } from '../launchFeatures.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
 import { beginPremiumFirstWeek } from '../utils/premiumFirstWeekState.js';
 import { SETTINGS_SECTIONS, settingsSelectionSummary } from '@plot/core/settings.js';
 import SettingsPage, { SettingsPreferenceRow, SettingsSwitch, SettingsTextAction } from './SettingsPage.jsx';
 import SettingsBilling from './SettingsBilling.jsx';
+import FreePlanSetting from './FreePlanSetting.jsx';
 import GoPremiumLink from './GoPremiumLink.jsx';
 import SettingsThemeRows from './SettingsThemeRows.jsx';
 import SidebarOrderSheet from './SidebarOrderSheet.jsx';
@@ -57,9 +57,7 @@ import ResponsiveDialog from './ResponsiveDialog.jsx';
 import DialogActions from './DialogActions.jsx';
 import ConfirmModal from './ConfirmModal.jsx';
 import PlotLoader from '@plot/ui/PlotLoader.jsx';
-import { WatchTogetherSettings } from './WatchTogetherParts.jsx';
 import WatchlistVisibilitySetting from './WatchlistVisibilitySetting.jsx';
-import { WATCH_TOGETHER } from '@plot/core/copy/watchTogether.js';
 import { createImportReporter, IMPORT_ENTRY_POINTS } from '@plot/core/importPipeline.js';
 import { LETTERBOXD_IMPORT_ABANDON } from '@plot/core/letterboxdImportPrompt.js';
 import { clearLetterboxdImport, readLetterboxdImportPrompt } from '../utils/letterboxdImportPrompt.js';
@@ -737,7 +735,7 @@ function AvatarSetting({ user, profile, refreshProfile, onError }) {
           <div>
             <div className="settings-row-label">{SETTINGS_VIEW.avatar.profilePhoto}</div>
             <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-              {busy ? COMMON.saving : avatarUrl ? SETTINGS_VIEW.avatar.shownOnProfile : SETTINGS_VIEW.avatar.sizeHint(AVATAR_MAX_MB)}
+              {busy ? COMMON.saving : avatarUrl && PUBLIC_PROFILES_ENABLED ? SETTINGS_VIEW.avatar.shownOnProfile : SETTINGS_VIEW.avatar.sizeHint(AVATAR_MAX_MB)}
             </div>
           </div>
         </div>
@@ -1858,7 +1856,7 @@ export default function SettingsView() {
       </div>
       <StreamingAlertsSettings userId={user?.id} isPremium={premium.isPremium} />
       <EpisodeAlertsSettings userId={user?.id} />
-      <PremiumAlertsSettings userId={user?.id} isPremium={premium.isPremium} />
+      {PERSON_ALERTS_ENABLED && <PremiumAlertsSettings userId={user?.id} isPremium={premium.isPremium} />}
         </>}
         {activeSection === 'connections' && <>
         {letterboxdPrompt && (
@@ -1983,6 +1981,7 @@ export default function SettingsView() {
 
       </div>
         </>}
+        {activeSection === 'billing' && <FreePlanSetting profile={profile} />}
         {activeSection === 'billing' && <SettingsBilling
           isPremium={premium.isPremium} canManage={premium.canManage} billing={premium.billing} busy={premium.busy} error={premium.error} onManage={premium.openPortal} checkoutAvailable={premium.checkoutAvailable}
           notice={billingReturn === 'tip' ? SETTINGS_VIEW.premium.thanksForTip : billingReturn === 'premium' ? (premium.isPremium ? SETTINGS_VIEW.premium.activeThankYou : SETTINGS_VIEW.billing.confirming) : null}
@@ -2011,8 +2010,10 @@ export default function SettingsView() {
         </div>
 
         {/* Shareable link — works for private profiles too (logged-in visitors
-            can still request to follow). */}
-        {profileUrl && (
+            can still request to follow). Hidden with public profiles. The two
+            switches above stay on purpose: the profile's public data is still
+            served outside the app, so a person must be able to turn it off. */}
+        {PUBLIC_PROFILES_ENABLED && profileUrl && (
           <div className="settings-row" style={{ cursor: 'default' }}>
             <div className="settings-row-left" style={{ minWidth: 0 }}>
               <div className="settings-row-icon">
@@ -2042,14 +2043,6 @@ export default function SettingsView() {
 
       </div>
 
-          {SHOW_WATCH_TOGETHER && (
-            <div className="settings-group">
-              <div className="settings-group-title">{WATCH_TOGETHER.settings.title}</div>
-              <div className="settings-row" style={{ cursor: 'default', display: 'block' }}>
-                <WatchTogetherSettings user={user} profile={profile} />
-              </div>
-            </div>
-          )}
           <BlockedAccounts viewerId={user?.id} />
           <div className="settings-group">
         {/* Export all data */}
@@ -2206,6 +2199,12 @@ export default function SettingsView() {
             <span className="settings-credit-name">{SETTINGS_VIEW.credits.omdbName}</span>
             <p className="settings-credit-notice">{SETTINGS_VIEW.credits.omdbNotice}</p>
           </div>
+          {SETTINGS_VIEW.credits.igdbNotice && (
+            <div className="settings-credit">
+              <span className="settings-credit-name">{SETTINGS_VIEW.credits.igdbName}</span>
+              <p className="settings-credit-notice">{SETTINGS_VIEW.credits.igdbNotice}</p>
+            </div>
+          )}
         </div>
       </div>
 

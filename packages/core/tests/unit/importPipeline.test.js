@@ -347,7 +347,7 @@ test('interrupted event batches can be retried without duplicating saved watches
     },
   } });
   try {
-    assert.deepEqual(await writeImportSelection({ userId: 'u1', resolved, summaryRows: [] }), { inserted: 10, failed: 50, duplicates: 0 });
+    assert.deepEqual(await writeImportSelection({ userId: 'u1', resolved, summaryRows: [] }), { inserted: 10, failed: 50, duplicates: 0, failures: [{ error_kind: 'unknown', transient: false, count: 50 }] });
     assert.deepEqual(await writeImportSelection({ userId: 'u1', resolved, summaryRows: [] }), { inserted: 50, failed: 0, duplicates: 10 });
     assert.equal(saved.size, 60);
   } finally { configure({ importEventsEnabled: false }); }

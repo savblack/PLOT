@@ -29,7 +29,9 @@ export default function KebabMenu({ ariaLabel = 'Open menu', items, trigger = 'Â
         <>
           <div style={{ position: 'fixed', inset: 0, zIndex: 99 }} onClick={() => setOpen(false)} />
           <div className="kebab-menu-panel">
-            {items.map(item => (
+            {items.map(item => item.disabled ? (
+              <span key={item.label} className="kebab-menu-item kebab-menu-item--disabled">{item.label}</span>
+            ) : (
               <button
                 key={item.label}
                 type="button"

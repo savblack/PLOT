@@ -9,7 +9,7 @@ import { useTheme } from '../hooks/useTheme.js';
 // App.jsx's lazy chunk. Import it here so a direct /plans load gets real buttons.
 import '../styles/app.css';
 import './PlansPage.css';
-import { PLANS_PAGE } from '../copy/plansPage.js';
+import { PLANS_PAGE, ASSURANCES_WITHOUT_CARD_TRIAL } from '../copy/plansPage.js';
 import { safeAppReturnPath } from '../utils/premiumExplore.js';
 import PremiumIcon from '../components/PremiumIcon.jsx';
 import PremiumPurchaseAction from '../components/PremiumPurchaseAction.jsx';
@@ -20,9 +20,7 @@ const { comparison: CMP } = PLANS_PAGE;
 // Comparison rows for features that already exist in the app link to them.
 // Premium members only: for a Free viewer the feature's own page is an upsell
 // that leads straight back here.
-const FEATURE_LINKS = {
-  fullStats: { to: '/compare', label: PLANS_PAGE.tryTasteOverlap },
-};
+const FEATURE_LINKS = {};
 
 function Tick() {
   return (
@@ -108,8 +106,11 @@ export default function PlansPage() {
   const isPremium = authState === 'signed-in' && premium.isPremium;
   // Manage subscription follows the billing relationship, as Settings does, not the entitlement.
   const canManage = authState === 'signed-in' && premium.canManage;
+  // The "Watching with others" group left the catalog with the 2 Dec 2026 cuts
+  // (follows, public profiles, adding people to lists), so nothing is filtered
+  // by SHOW_SHARED_LISTS here any more.
   const groups = CMP.groups
-    .map(group => ({ ...group, rows: group.rows.filter(row => !premiumOnly || row.free !== row.premium) }))
+    .map(group => ({ ...group, rows: group.rows.filter(row => !(premiumOnly && row.free === row.premium)) }))
     .filter(group => group.rows.length);
 
   return (
@@ -167,7 +168,7 @@ export default function PlansPage() {
                 <span className="plan-per">{PLANS_PAGE.premium.period}</span>
               </div>
               <p className="plan-billed">{annual ? PLANS_PAGE.premium.annualBilled : PLANS_PAGE.premium.monthlyBilled}</p>
-              <p className="plan-trial">{PLANS_PAGE.premium.trialNote}</p>
+              {premium.billing?.cardTrial !== false && <p className="plan-trial">{PLANS_PAGE.premium.trialNote}</p>}
             </div>
             {canManage ? (
               <button className="btn btn-secondary" onClick={premium.openPortal} disabled={premium.busy}>
@@ -192,22 +193,8 @@ export default function PlansPage() {
         </div>
 
         <ul className="plans-assure">
-          {PLANS_PAGE.assurances.map(line => <li key={line}><Tick />{line}</li>)}
+          {(premium.billing?.cardTrial !== false ? PLANS_PAGE.assurances : ASSURANCES_WITHOUT_CARD_TRIAL).map(line => <li key={line}><Tick />{line}</li>)}
         </ul>
-
-        <section className="plans-host" aria-labelledby="host-title">
-          <div className="plans-avatars" aria-hidden="true">
-            <span className="plans-avatar plans-avatar--host">{PLANS_PAGE.host.you}</span>
-            <span className="plans-avatar" />
-            <span className="plans-avatar" />
-            <span className="plans-avatar" />
-          </div>
-          <div>
-            <h2 id="host-title">{PLANS_PAGE.host.title}</h2>
-            <p>{PLANS_PAGE.host.body}</p>
-          </div>
-          <span className="plan-pill plan-pill--soon">{PLANS_PAGE.host.status}</span>
-        </section>
 
         <section className="plans-compare" aria-labelledby="compare-title">
           <div className="plans-compare-head">

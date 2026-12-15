@@ -1,10 +1,14 @@
 /**
- * History — /(app)/history. Web gives History its own page. It is the My Lists
- * body with the list tabs left out, so the month jumper, type filter and share
- * cards live in one place.
+ * History: /(app)/history. History lives inside Library now (Savannah, 4 Dec
+ * 2026): it is the History choice in Library's Show menu. This address is
+ * still linked (older builds' deep links, the import card, a shared stat
+ * link), so it hands over to that view and keeps the query it came with
+ * (a stat filter, ?share=). Same redirect as web's /history.
  */
-import { MyListsScreen } from './my-lists';
+import { Redirect, useLocalSearchParams, type Href } from 'expo-router';
+import { LIBRARY_TAB_PARAM } from '@plot/core/navigation.js';
 
 export default function HistoryScreen() {
-  return <MyListsScreen mode="history" />;
+  const params = useLocalSearchParams() as Record<string, string | string[] | undefined>;
+  return <Redirect href={{ pathname: '/(app)/my-lists', params: { ...params, [LIBRARY_TAB_PARAM]: 'history' } } as Href} />;
 }

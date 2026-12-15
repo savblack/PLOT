@@ -14,6 +14,10 @@ const titles = (n) => `${n} ${n === 1 ? 'title' : 'titles'}`;
 
 export const COLLABORATIVE_LISTS = Object.freeze({
   invite: 'Invite people',
+  // Shown in place of the Invite/Add people entry when SHOW_WATCH_TOGETHER is
+  // off but SHOW_SHARED_LISTS is on. Members and owners of a shared list see
+  // it; it replaces the menu entry with a quiet non-clickable note.
+  addPeoplePaused: 'Sharing is being rebuilt. Adding people is paused for now.',
   // Shell header for /join-list/<key> (navigation.js VIEW_TITLES). The page's own h1 names the list.
   pageTitle: 'Shared list',
 
@@ -110,8 +114,16 @@ export const COLLABORATIVE_LISTS = Object.freeze({
     // "Mia, Sam and Priya · 12 titles". More than shown: "and 3 more".
     members: (names, more, n) => `${joinNames(more > 0 ? [...names, `${more} more`] : names)} · ${titles(n)}`,
     listBody: 'Add what you want to watch and see what everyone else added. It’s free.',
-    whereNote: (owner) => `You’ll find it under Shared in My Lists. Joining doesn’t follow ${owner}.`,
+    whereNote: (owner) => `You’ll find it under Shared in Library. Joining doesn’t follow ${owner}.`,
   },
+
+  // Shared list membership strings (moved from watchTogether copy).
+  sharedWith: (names) => `Shared with ${names}`,
+  leave: 'Leave list',
+  leaveTitle: (name) => `Leave "${name}"?`,
+  leaveBody: 'You can be added back by anyone on the list.',
+  addedBy: (name) => `Added by ${name}`,
+  addedByYou: 'Added by you',
 
   errors: {
     premium_required: 'This list isn’t taking new people right now.',

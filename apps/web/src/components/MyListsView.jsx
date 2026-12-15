@@ -5,7 +5,7 @@ import { useApp } from '../hooks/useApp.js';
 import { useSelection } from '../hooks/useSelection.js';
 import { localDateStr } from '../utils/date.js';
 import { favoriteWords } from '../utils/spelling.js';
-import { FAVOURITES_ENABLED } from '@plot/core/features.js';
+import { FAVOURITES_ENABLED, TOP_FIVE_ENABLED } from '@plot/core/features.js';
 import { COMMON } from '../copy/common.js';
 import { PROFILE_PRIVACY } from '../copy/profilePrivacy.js';
 import { listVisibility } from '@plot/core/customLists.js';
@@ -29,11 +29,10 @@ import { useUserArtwork } from '@plot/core/useUserArtwork.js';
 import {
   CreateListModal, HeaderIconButton, ListSection, NewTile, TickIcon, TopFiveSection, TrashIcon, WatchingSection,
 } from './ListSections.jsx';
-import { ListCoverMenu, MemberStack, NewSharedListDialog, PlusSmallIcon } from './CollaborativeListParts.jsx';
+import { ListCoverMenu, MemberStack, PlusSmallIcon } from './CollaborativeListParts.jsx';
 import { COLLABORATIVE_LISTS } from '@plot/core/copy/collaborativeLists.js';
-import { listOwner, splitListsBySharing } from '@plot/core/sharedLists.js';
-import { personName } from '@plot/core/watchTogether.js';
-import { SHOW_WATCH_TOGETHER } from '../launchFeatures.js';
+import { listOwner, splitListsBySharing, personName } from '@plot/core/sharedLists.js';
+import { SHOW_SHARED_LISTS } from '../launchFeatures.js';
 import {
   defaultUiPrefs, moveMyListsSection, nudgeMyListsSection, orderMyListsSections, resetMyListsOrder, setMyListsCollapsed,
 } from '@plot/core/uiPrefs.js';
@@ -127,9 +126,8 @@ function SmartJumpCard({ collections, newCounts, onOpen, onNew }) {
   );
 }
 
-/* B1's Shared group in the column: each shared list with its avatar stack,
-   and New shared list under them. */
-function SharedJumpCard({ collections, onOpen, onNew }) {
+/* B1's Shared group in the column: each shared list with its avatar stack. */
+function SharedJumpCard({ collections, onOpen }) {
   const S = COLLABORATIVE_LISTS.myLists;
   return (
     <div className="hist-card mylists-jump">
@@ -143,9 +141,6 @@ function SharedJumpCard({ collections, onOpen, onNew }) {
             <MemberStack people={c.others} />
           </button>
         ))}
-        <button type="button" className="cal-filter-row mylists-jump-more" onClick={onNew}>
-          <span className="cal-filter-name"><PlusSmallIcon /> {S.newShared}</span>
-        </button>
       </div>
     </div>
   );
@@ -192,7 +187,6 @@ export default function MyListsView({ newCounts: seedNewCounts = null } = {}) {
   const [smartDraft, setSmartDraft] = useState(null);
   const [rulesKept, setRulesKept] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [creatingShared, setCreatingShared] = useState(false);
 
   const want = useMemo(() => wantToWatchItems(watchlist.items, watching.items, localDateStr()), [watchlist.items, watching.items]);
   const smartIds = useMemo(() => (customLists.smartLists || []).map(l => l.id), [customLists.smartLists]);
@@ -213,8 +207,8 @@ export default function MyListsView({ newCounts: seedNewCounts = null } = {}) {
     || Object.values(topLists.lists || {}).some(items => items.length > 0)
     || (favorites.favorites?.length ?? 0) > 0;
   // Collaborative lists (PLO-525, canvas B1): shared lists get their own
-  // section, split by who started them. Off with Watch together.
-  const split = SHOW_WATCH_TOGETHER
+  // section, split by who started them. Off with SHOW_SHARED_LISTS.
+  const split = SHOW_SHARED_LISTS
     ? splitListsBySharing(lists, user.id)
     : { own: lists, sharedByMe: [], sharedWithMe: [] };
   // What Select can delete: lists you own, shared or not. A list you joined
@@ -236,7 +230,7 @@ export default function MyListsView({ newCounts: seedNewCounts = null } = {}) {
     })),
   ];
   // Smart lists find their titles when opened, so their covers are bare.
-  // Their own section and column group, after Lists and before Shared.
+  // Their own section and column group, after Lists.
   const smartCollections = smartLists.map(list => ({
     key: customListKey(list.id),
     name: list.name,
@@ -318,17 +312,6 @@ export default function MyListsView({ newCounts: seedNewCounts = null } = {}) {
     if (created) setCreatingList(false);
     return created;
   };
-  // New shared list (canvas B2) is Premium: Free accounts get the upgrade
-  // sheet (S1) first, the same one Invite people opens.
-  const requestShared = () => {
-    if (!isPremiumProfile(profile)) {
-      track(EVENTS.PREMIUM_GATE_HIT, { feature: 'collaborative_lists' });
-      setUpgradeReason('collaborativeLists');
-      setShowCapNotice(true);
-      return;
-    }
-    setCreatingShared(true);
-  };
   const deleteSelected = async () => {
     for (const id of selection.selected) await deleteList(id);
     setConfirmDelete(false);
@@ -364,7 +347,6 @@ export default function MyListsView({ newCounts: seedNewCounts = null } = {}) {
       items={[
         { label: 'New list', onClick: requestCreate },
         { label: SMART_LISTS.newSmartList, onClick: requestSmartCreate },
-        ...(SHOW_WATCH_TOGETHER ? [{ label: S.newShared, onClick: requestShared }] : []),
         ...(ownLists.length > 0 ? [{ label: 'Select lists', onClick: selection.start }] : []),
       ]}
     />
@@ -398,12 +380,13 @@ export default function MyListsView({ newCounts: seedNewCounts = null } = {}) {
   };
 
   // The sections, in the viewer's order. Each is wrapped in a fold below, so
-  // its heading folds it shut. Shared is only there with Watch together.
+  // its heading folds it shut. Shared is only there when the flag is on.
   const sectionLabels = {
     watching: MEDIA_PANEL.watching, top: PUBLIC_PROFILE_PAGE.topFive, lists: PUBLIC_PROFILE_PAGE.lists,
     smart: SMART_LISTS.section, shared: S.shared,
   };
-  const shownSections = orderMyListsSections(layout.prefs.order).filter(id => id !== 'shared' || SHOW_WATCH_TOGETHER);
+  // Top 5 is left out while it is hidden (TOP_FIVE_ENABLED in features.js).
+  const shownSections = orderMyListsSections(layout.prefs.order).filter(id => (id !== 'shared' || SHOW_SHARED_LISTS) && (id !== 'top' || TOP_FIVE_ENABLED));
   const toggleSection = (id) => {
     track(EVENTS.MY_LISTS_LAYOUT_CHANGED, { action: layout.prefs.collapsed.includes(id) ? 'expand' : 'collapse', section: id });
     layout.toggle(id);
@@ -441,7 +424,6 @@ export default function MyListsView({ newCounts: seedNewCounts = null } = {}) {
         <h3 className="mylists-shared-label">{S.sharedByMe}</h3>
         <div className="list-covers">
           {sharedByMe.map(cover)}
-          {!selection.editMode && <NewTile label={S.newShared} note={S.newSharedNote} onClick={requestShared} />}
         </div>
       </div>
       {sharedWithMe.length > 0 && (
@@ -460,10 +442,10 @@ export default function MyListsView({ newCounts: seedNewCounts = null } = {}) {
         <aside className="cal-side mylists-side">
           <JumpToCard collections={collections} onOpen={jumpTo} />
           <SmartJumpCard collections={smartCollections} newCounts={newCounts} onOpen={jumpTo} onNew={requestSmartCreate} />
-          {SHOW_WATCH_TOGETHER && <SharedJumpCard collections={sharedCollections} onOpen={jumpTo} onNew={requestShared} />}
+          {SHOW_SHARED_LISTS && <SharedJumpCard collections={sharedCollections} onOpen={jumpTo} />}
         </aside>
 
-        <div className="cal-stream mylists-stream">
+        <div className="cal-stream mylists-stream" translate="no">
           {nudge.show && !startedLists ? (
             <ActivationNudge surface="my_lists" sources={nudge.sources} />
           ) : (
@@ -500,7 +482,7 @@ export default function MyListsView({ newCounts: seedNewCounts = null } = {}) {
         <NewListChoice anchorRef={newListRef} onClose={() => setChoosingKind(false)}
           onList={() => { setChoosingKind(false); requestCreate(); }}
           onSmart={requestSmartCreate}
-          onShared={SHOW_WATCH_TOGETHER ? () => { setChoosingKind(false); requestShared(); } : undefined} />
+          onShared={undefined} />
       )}
       {showCapNotice && <UpgradeSheet reason={upgradeReason} kept={upgradeReason === 'smartLists' && rulesKept}
         onClose={() => setShowCapNotice(false)} returnFocusRef={newListRef} />}
@@ -521,7 +503,6 @@ export default function MyListsView({ newCounts: seedNewCounts = null } = {}) {
           onLimit={() => { setCreatingSmart(false); setUpgradeReason('lists'); setShowCapNotice(true); }}
         />
       )}
-      {creatingShared && <NewSharedListDialog onClose={() => setCreatingShared(false)} />}
       {confirmDelete && (
         <ConfirmModal
           title={selectedLists.length === 1 ? `Delete "${selectedLists[0].name}"?` : `Delete ${selectedLists.length} lists?`}

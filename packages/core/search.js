@@ -8,6 +8,7 @@
  * endpoint when the user told us the type, and re-rank what comes back so an
  * exact title match beats a popular near-miss.
  */
+import { PUBLIC_PROFILES_ENABLED, TALENT_PAGES_ENABLED } from './features.js';
 
 /** Qualifiers that name a media type. Longest first — 'tv series' before 'tv'. */
 const TYPE_QUALIFIERS = [
@@ -293,10 +294,24 @@ export function scoreSearchResult(result, intent = {}) {
  * @returns {boolean}
  */
 export function hasStrongTitleMatch(results = [], title = '') {
+  return hasTitleMatch(results, title, STRONG_MATCH_SCORE);
+}
+
+/**
+ * Does any result's title at least contain what was typed? Looser than
+ * `hasStrongTitleMatch` on purpose: a half-typed word ("game of thr") is
+ * contained in its title without being a whole-word prefix of it.
+ *
+ * @param {Record<string, any>[]} results
+ * @param {string} title
+ * @param {number} [minScore] On the titleMatchScore ladder; any match by default.
+ * @returns {boolean}
+ */
+export function hasTitleMatch(results = [], title = '', minScore = 1) {
   const query = normalizeTitle(title);
   if (!query) return false;
   return (Array.isArray(results) ? results : [])
-    .some(result => bestTitleScore(result, [query]) >= STRONG_MATCH_SCORE);
+    .some(result => bestTitleScore(result, [query]) >= minScore);
 }
 
 /**
@@ -316,6 +331,100 @@ export function rankSearchResults(results = [], intent = {}) {
       (b.result?.popularity ?? 0) - (a.result?.popularity ?? 0) ||
       a.index - b.index)
     .map(entry => entry.result);
+}
+
+/* ── Title + person ("falling kj apa", "kj apa falling") ──
+   People add an actor or director beside a title to say which one they mean.
+   TMDB matches the whole string against titles, so that finds nothing. These
+   three helpers let tmdb.searchTitles read one end of it as a name instead. */
+
+/** A name is rarely longer than this, and each extra length is a request. */
+const MAX_NAME_WORDS = 3;
+/** A lone "up" or "it" is a title word far more often than a surname. */
+const MIN_LONE_NAME_LENGTH = 3;
+
+/**
+ * The ways a query could be a title with a name beside it, longest name
+ * first, and for each length the name after the title before the name in
+ * front of it. "falling kj apa" gives ("falling", "kj apa"), then
+ * ("apa", "falling kj"), then ("falling kj", "apa"); "kj" alone is too short
+ * to be a name. The name only ever comes off one end, and at least one real
+ * title word (not just "the") has to be left.
+ *
+ * @param {string} [title] The parsed title (parseSearchQuery().title).
+ * @returns {{ title: string, name: string }[]}
+ */
+export function titleNameSplits(title = '') {
+  const words = String(title ?? '').trim().split(/\s+/).filter(Boolean);
+  const splits = [];
+  const add = (titleWords, nameWords) => {
+    const titlePart = titleWords.join(' ');
+    const name = nameWords.join(' ');
+    const normalizedName = normalizeTitle(name);
+    if (!withoutFillerWords(normalizeTitle(titlePart))) return;
+    if (!/[a-z]/.test(normalizedName) || !withoutFillerWords(normalizedName)) return;
+    if (nameWords.length === 1 && normalizedName.length < MIN_LONE_NAME_LENGTH) return;
+    splits.push({ title: titlePart, name });
+  };
+  for (let count = Math.min(MAX_NAME_WORDS, words.length - 1); count >= 1; count--) {
+    add(words.slice(0, words.length - count), words.slice(words.length - count));
+    add(words.slice(count), words.slice(0, count));
+  }
+  return splits;
+}
+
+/** Does `query` begin the title, or begin one of its words? Both normalized. */
+const startsAWord = (candidate, query) =>
+  candidate.startsWith(query) || candidate.includes(` ${query}`);
+
+const squash = (normalized) => normalized.replace(/ /g, '');
+
+/**
+ * Is this the person the typed name means? Every typed word has to be one of
+ * the name's words ("kapa" or "aj kapa" for "AJ Kapa"), or the two agree once
+ * spaces are ignored, so "aj" still finds "A.J.".
+ *
+ * @param {string} personName
+ * @param {string} typedName
+ * @returns {boolean}
+ */
+export function personNameMatches(personName, typedName) {
+  const candidate = normalizeTitle(personName);
+  const typed = normalizeTitle(typedName);
+  if (!candidate || !typed) return false;
+  const candidateWords = new Set(candidate.split(' '));
+  if (typed.split(' ').every(word => candidateWords.has(word))) return true;
+  return squash(candidate) === squash(typed);
+}
+
+/**
+ * The titles in a person's credits (TMDB combined_credits: cast and crew)
+ * that answer the title half of the query. One row per title, however many
+ * jobs the person had on it. The typed title has to start a word of the
+ * title: "kj apa fal" already finds "Falling" while it is being typed, but
+ * "her spike jonze" does not bring up "Where the Wild Things Are" for the
+ * "her" inside "Where". An empty list means that end of the query was not a
+ * name after all, or not this person, and the caller should change nothing.
+ *
+ * @param {{ cast?: any[], crew?: any[] } | null | undefined} credits
+ * @param {string} title
+ * @param {{ mediaType?: 'movie'|'tv'|null }} [options]
+ * @returns {Record<string, any>[]}
+ */
+export function creditsMatchingTitle(credits, title, { mediaType = null } = {}) {
+  const query = normalizeTitle(title);
+  if (!query) return [];
+  const seen = new Set();
+  return [...(Array.isArray(credits?.cast) ? credits.cast : []), ...(Array.isArray(credits?.crew) ? credits.crew : [])]
+    .filter(row => row?.id && !row.adult && (row.media_type === 'movie' || row.media_type === 'tv'))
+    .filter(row => !mediaType || row.media_type === mediaType)
+    .filter(row => candidateTitles(row).some(candidate => startsAWord(normalizeTitle(candidate), query)))
+    .filter(row => {
+      const key = `${row.media_type}:${row.id}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
 }
 
 export function classifySearchResults(rawResults = []) {
@@ -379,8 +488,16 @@ export function describeSearchResult(item, genres = []) {
 /**
  * Prefixes that scope a query to one kind of thing, command-palette style.
  * "@sam" is a friend; "/damon" is a person. Anything else searches everything.
+ * A prefix whose results are hidden (accounts with public profiles, people
+ * with talent pages; features.js) is not a scope: it is searched as typed.
  */
-const SCOPE_PREFIXES = { '@': 'friends', '/': 'people' };
+/** Every scope prefix, whatever is hidden. Tests pass it to check the full rule. */
+export const ALL_SCOPE_PREFIXES = Object.freeze({ '@': 'friends', '/': 'people' });
+
+const SCOPE_PREFIXES = {
+  ...(PUBLIC_PROFILES_ENABLED ? { '@': 'friends' } : {}),
+  ...(TALENT_PAGES_ENABLED ? { '/': 'people' } : {}),
+};
 
 /**
  * @typedef {'all'|'friends'|'people'} SearchScope
@@ -390,13 +507,14 @@ const SCOPE_PREFIXES = { '@': 'friends', '/': 'people' };
  * Split a typed query into its scope and the text to actually search for.
  *
  * @param {string} [raw]
+ * @param {Record<string, string>} [prefixes] the prefixes in use; defaults to the ones not hidden
  * @returns {{ scope: SearchScope, term: string }}
  */
-export function parseSearchScope(raw = '') {
+export function parseSearchScope(raw = '', prefixes = SCOPE_PREFIXES) {
   const text = String(raw ?? '').trim();
-  const scope = SCOPE_PREFIXES[text.charAt(0)];
+  const scope = Object.hasOwn(prefixes, text.charAt(0)) ? prefixes[text.charAt(0)] : null;
   if (!scope) return { scope: 'all', term: text };
-  return { scope, term: text.slice(1).trim() };
+  return { scope: /** @type {SearchScope} */ (scope), term: text.slice(1).trim() };
 }
 
 /** How many of each kind the merged list carries when searching everything. */
@@ -404,10 +522,11 @@ export const UNIFIED_SEARCH_LIMITS = { collections: 2, titles: 8, people: 4, fri
 
 /**
  * @typedef {object} UnifiedSearchItem
- * @property {'collection'|'title'|'person'|'friend'|'library'} kind
+ * @property {'collection'|'title'|'person'|'friend'|'library'|'catalog'} kind
  * @property {string} key Stable React key, unique across kinds.
  * @property {Record<string, any>} data The raw record: a TMDB collection hit,
- *   a TMDB title (with media_type), a TMDB person, or a search_users row.
+ *   a TMDB title (with media_type), a TMDB person, a search_users row, or
+ *   (kind 'catalog') a book, audiobook or game from catalog-search.
  */
 
 /**
@@ -470,6 +589,136 @@ export function mergeSearchResults(buckets = {}, { scope = 'all', limits = {}, t
     ...people.filter(p => p.key !== leadKey).slice(0, caps.people),
     ...friends.filter(f => f.key !== leadKey).slice(0, caps.friends),
   ];
+}
+
+/**
+ * How many people have rated or logged a title, at the point where its source
+ * has nothing better known. Each source counts different people on a
+ * different scale, so a raw count cannot be compared across them: 6,000
+ * ratings is the most-played game on IGDB and an unremarkable movie on TMDB.
+ * Taken from live searches on 14 Dec 2026 (the best-known title of each:
+ * TMDB about 30,000 votes, IGDB about 6,000 ratings, Open Library about
+ * 25,000 reading-log entries).
+ */
+export const REACH_CEILING = Object.freeze({ screen: 30000, game: 6000, book: 25000 });
+/** TMDB's popularity figure for a title everybody is looking up this week. */
+const SCREEN_POPULARITY_CEILING = 200;
+/** A title nobody has rated yet still ranks by how well its name matches. */
+const REACH_FLOOR = 0.15;
+/** A title whose name does not match at all keeps this much of its reach. */
+const NO_MATCH_WEIGHT = 0.35;
+
+const logShare = (count, ceiling) => {
+  const n = Number(count);
+  return Number.isFinite(n) && n > 0 ? Math.min(1, Math.log1p(n) / Math.log1p(ceiling)) : 0;
+};
+
+/**
+ * How well known a result is among its own kind, 0 to 1, so a movie, a book
+ * and a game can be put side by side. Logarithmic: the step from 10 ratings
+ * to 100 says as much as the step from 1,000 to 10,000.
+ *
+ * - A movie or show: TMDB's `vote_count`. One that is not out yet has no
+ *   votes, so its `popularity` (what people are looking up now) counts too,
+ *   for a little less.
+ * - A game: IGDB's `total_rating_count`, as `reach` (mediaCatalog.js).
+ * - A book or audiobook: Open Library's `readinglog_count`, as `reach`.
+ *
+ * @param {'screen'|'game'|'book'|'audiobook'} kind
+ * @param {{ vote_count?: number, popularity?: number, reach?: number|null }} data
+ * @returns {number}
+ */
+export function resultReach(kind, data = {}) {
+  if (kind === 'screen') {
+    return Math.max(
+      logShare(data?.vote_count, REACH_CEILING.screen),
+      0.85 * logShare(data?.popularity, SCREEN_POPULARITY_CEILING),
+    );
+  }
+  return logShare(data?.reach, kind === 'game' ? REACH_CEILING.game : REACH_CEILING.book);
+}
+
+/**
+ * One number for "is this what they meant": how well the name answers what
+ * was typed, scaled by how well known the result is among its own kind.
+ * @param {number} match titleMatchScore, 0 to 100.
+ * @param {number} reach resultReach, 0 to 1.
+ * @returns {number}
+ */
+export function resultRank(match, reach) {
+  const weight = NO_MATCH_WEIGHT + (1 - NO_MATCH_WEIGHT) * (Math.max(0, Math.min(100, match)) / 100);
+  return weight * (REACH_FLOOR + (1 - REACH_FLOOR) * reach);
+}
+
+/**
+ * Put books, audiobooks and games into the one list (Savannah, 13 Dec 2026:
+ * one list ordered by relevance, not a second section under it), so that
+ * what most people mean by the search comes first whatever kind of thing it
+ * is (Savannah, 14 Dec 2026: "grand theft auto" is a game before it is a
+ * 1977 movie or a strategy guide).
+ *
+ * Each result gets a rank from two things (resultRank): how well its name
+ * answers what was typed, and how well known it is among its own kind
+ * (resultReach). Books and games are sorted by that rank. Movies and TV keep
+ * the order their source gave them, which is already tuned (mergeSearchResults),
+ * and the two runs are woven: a book or game goes above the next movie or
+ * show only when it outranks that one and every movie and show after it. So
+ * a weak first movie never holds the well-known ones behind it under a run
+ * of books: "harry potter" opens with a series that has no votes yet, and
+ * without this all eight films sat below eight books. On a tie the two take
+ * turns (best movie, best book, second movie, second book), which is also
+ * what happens when no result carries any numbers. The viewer's own saved titles stay first. Franchises,
+ * people and accounts stay where they were: with no movie or show in the
+ * list, books and games go after the franchises and before people.
+ *
+ * @param {UnifiedSearchItem[]} items mergeSearchResults' list (with the viewer's own titles first, if any).
+ * @param {any[]} catalog Results from catalog-search; one with no id is skipped (it can be neither opened nor saved).
+ * @param {string} term
+ * @returns {UnifiedSearchItem[]}
+ */
+export function weaveCatalogResults(items = [], catalog = [], term = '') {
+  const found = (Array.isArray(catalog) ? catalog : []).filter(c => c?.id && typeof c.title === 'string' && c.title);
+  if (!found.length) return items;
+  const query = normalizeTitle(term);
+  const match = (text) => titleMatchScore(normalizeTitle(text), query);
+  const isTitle = (item) => item.kind === 'title' || item.kind === 'library';
+
+  // A merge, not a sort of everything: the movie side keeps its own order. At
+  // every step the next book or game goes first only if it ranks above every
+  // movie still to come, or equally and it has had fewer turns.
+  const titles = items.filter(isTitle).map(item => ({
+    item,
+    score: item.kind === 'library'
+      ? Infinity
+      : resultRank(match(item.data.title || item.data.name), resultReach('screen', item.data)),
+  }));
+  // What each movie or show stands for in the weave: the best rank from it
+  // to the end of the run.
+  for (let i = titles.length - 2; i >= 0; i--) titles[i].score = Math.max(titles[i].score, titles[i + 1].score);
+  const books = found
+    .map((c, index) => ({
+      item: { kind: 'catalog', key: `catalog-${c.id}`, data: c },
+      score: resultRank(match(c.title), resultReach(c.kind, c)),
+      index,
+    }))
+    .sort((a, b) => b.score - a.score || a.index - b.index);
+  const woven = [];
+  let t = 0;
+  let b = 0;
+  while (t < titles.length || b < books.length) {
+    const bookNext = t >= titles.length
+      || (b < books.length && (books[b].score > titles[t].score || (books[b].score === titles[t].score && b < t)));
+    woven.push(bookNext ? books[b++].item : titles[t++].item);
+  }
+
+  // The woven run takes the place the movies and shows held.
+  const first = items.findIndex(isTitle);
+  if (first === -1) {
+    const people = items.findIndex(item => item.kind === 'person' || item.kind === 'friend');
+    const at = people === -1 ? items.length : people;
+    return [...items.slice(0, at), ...woven, ...items.slice(at)];
+  }
+  return [...items.slice(0, first), ...woven, ...items.slice(first).filter(item => !isTitle(item))];
 }
 
 /**

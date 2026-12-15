@@ -3,6 +3,7 @@ import { configure } from '@plot/core/config.js';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import { AppContext } from '../hooks/useApp.js';
 import SearchPalette from '../components/SearchPalette.jsx';
+import { figma } from './figma.js';
 
 /* The real palette against live TMDB via the proxy in .env. `user` is null so
    the friends RPC is never called and useHistory never touches Supabase. The
@@ -30,7 +31,7 @@ export default {
   title: 'Search/SearchPalette',
   component: SearchPalette,
   tags: ['interaction-test'],
-  parameters: { layout: 'fullscreen', a11y: { test: 'error' } },
+  parameters: { ...figma('SearchField'), layout: 'fullscreen', a11y: { test: 'error' } },
   decorators: [
     (Story) => (
       <MemoryRouter>
@@ -64,7 +65,7 @@ export const Open = {
   },
 };
 
-/* "Search in: My Lists". Local only, so nothing is fetched: the rows come
+/* "Search in: Lists". Local only, so nothing is fetched: the rows come
    from the lists below. `user` has no id, so useHistory stays idle.
    Symbolic identifiers are local fixtures, never TMDB lookup IDs. */
 const signedInApp = {
@@ -97,8 +98,8 @@ export const SearchInMyLists = {
 
     // No smart lists on this account, so that place is not offered.
     await expect(dialog.queryByRole('radio', { name: 'Smart lists' })).toBeNull();
-    await userEvent.click(dialog.getByRole('radio', { name: 'My Lists' }));
-    await expect(dialog.getByRole('radio', { name: 'My Lists' })).toBeChecked();
+    await userEvent.click(dialog.getByRole('radio', { name: 'Lists' }));
+    await expect(dialog.getByRole('radio', { name: 'Lists' })).toBeChecked();
     // Picking a place hands focus back to the box.
     await expect(input).toHaveFocus();
 
@@ -114,7 +115,7 @@ export const SearchInMyLists = {
 
     await userEvent.clear(input);
     await userEvent.type(input, 'zzzz');
-    await expect(await dialog.findByText(/Nothing in My Lists matches/)).toBeInTheDocument();
+    await expect(await dialog.findByText(/Nothing in Lists matches/)).toBeInTheDocument();
   },
 };
 

@@ -1,5 +1,6 @@
 import { outgoingTrackingAllowed, trackingRequest, trackingUserAllowed } from '../_shared/trackingApi.ts'
 import { encryptToken, decryptToken, refreshAccessToken } from '../_shared/traktAuth.ts'
+import { SCREEN_READ_ONLY_CODE, SCREEN_READ_ONLY_MESSAGE, screenReadOnly } from '../_shared/freeTypeGuard.ts'
 import { readTraktPages } from '../_shared/traktPagination.ts'
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
@@ -706,6 +707,12 @@ serve(async (req) => {
     if (action === 'sync') {
       const { data: premium } = await supabaseAdmin.rpc('is_premium', { p_user: user.id })
       if (!premium) return json({ error: 'premium_required' }, 403)
+    }
+
+    // "One type is free": an account that keeps Books or Games cannot bring
+    // movies and TV in. Say so now, before any provider request.
+    if (['sync', 'import', 'import-history'].includes(action) && await screenReadOnly(supabaseAdmin, user.id, 'trakt-sync')) {
+      return json({ error: SCREEN_READ_ONLY_MESSAGE, code: SCREEN_READ_ONLY_CODE }, 403)
     }
 
     if (req.method === 'POST' && ['sync', 'import'].includes(action) && Deno.env.get('TRACKING_JOBS_ENABLED') === 'true') {

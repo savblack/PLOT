@@ -31,7 +31,7 @@ export default function Chip({ label, selected = false, onPress, size = 'md', qu
   /** A small glyph before the label. */
   icon?: ReactNode;
   /** How many results picking it would keep, muted after the label
-   *  (Watch together's mood step; web Chip's `count`). */
+   *  (web Chip's `count`). */
   count?: number;
   disabled?: boolean;
   accessibilityLabel?: string;

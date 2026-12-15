@@ -8,14 +8,18 @@ function canCall() {
   return !!(cfg.supabaseUrl || cfg.supabaseClient);
 }
 
+// Says what was skipped and that the user's own action still went through,
+// so the line is not read as "the import failed".
+const notSaved = (label) => `[brevo] ${label} not saved for lifecycle email; the user's action was unaffected`;
+
 async function quiet(label, run) {
   if (!canCall()) return { ok: false, skipped: true };
   try {
     const error = await run();
-    if (error) console.warn(`[brevo] ${label} failed`, error.message || error);
+    if (error) console.warn(notSaved(label), error.message || error);
     return { ok: !error };
   } catch (err) {
-    console.warn(`[brevo] ${label} failed`, err);
+    console.warn(notSaved(label), err);
     return { ok: false };
   }
 }
@@ -48,7 +52,7 @@ export function touchLastSeen() {
 
 /** A finished import. The nightly job copies IMPORTED onto the Brevo contact. */
 export function markBrevoImported() {
-  return quiet('import flag', async () => {
+  return quiet('import marker', async () => {
     const { error } = await supabase.rpc('mark_brevo_imported');
     return error;
   });

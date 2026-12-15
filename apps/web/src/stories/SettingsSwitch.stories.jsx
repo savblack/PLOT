@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { SettingsSwitch } from '../components/SettingsPage.jsx';
 import '../components/SettingsPage.css';
+import { figma } from './figma.js';
 
 // A switch that saves the moment it is flipped shows a small "Saved" beside it
 // once the change has landed (design audit pick 2.2 A). Each story stands in
@@ -31,6 +32,7 @@ function Row({ outcome = 'saves', delay = 150, refetch = 250 }) {
 
 export default {
   title: 'Components/SettingsSwitch',
+  parameters: figma('SettingsSwitch'),
   tags: ['interaction-test'],
 };
 

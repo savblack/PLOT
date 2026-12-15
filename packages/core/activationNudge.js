@@ -16,7 +16,7 @@ import { supabase } from './supabase.js';
  * Letterboxd, IMDb, Netflix and Prime Video pass fixtures and staging but have
  * no production success since the 11 Nov import-flag fix; Disney+, Max and
  * Apple TV+ have no real export file to test; Plex waits on deployment
- * approval; TV Time is off in production. Add a source here once it has
+ * approval; TV Time was switched on 4 Dec 2026 with no real export tested. Add a source here once it has
  * one confirmed production import.
  */
 export const ACTIVATION_NUDGE_SOURCE_IDS = Object.freeze(['trakt', 'simkl']);

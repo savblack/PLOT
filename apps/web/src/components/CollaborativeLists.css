@@ -128,3 +128,27 @@
    list, On this list): padded reads better on every one, desktop and phone,
    so it stays unscoped. */
 .responsive-dialog-content > .wt-accept { padding: 1rem 1.5rem 1.25rem; }
+
+/* Shared list base styles, formerly in WatchTogetherView.css. Only the rules
+   the remaining collaborative list components use are kept. */
+.wt-note { font-size: 0.8125rem; line-height: 1.45; color: var(--text-secondary); }
+.wt-stack { display: inline-flex; }
+.wt-row {
+  display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 0;
+  border-top: 1px solid var(--border); color: var(--text-primary);
+  text-decoration: none; background: none; border-left: 0; border-right: 0; border-bottom: 0;
+  font: inherit; text-align: left; width: 100%;
+}
+.wt-person { display: flex; align-items: center; gap: 0.75rem; }
+.wt-person-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.wt-person-name { font-weight: 600; font-size: 0.9375rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wt-accept { display: flex; flex-direction: column; gap: 0.9rem; }
+.wt-accept-label { margin: 0.2rem 0 0; font-size: 0.8125rem; font-weight: 700; color: var(--text-primary); }
+.wt-dialog-actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
+.wt-error { margin: 0; font-size: 0.875rem; color: var(--danger); }
+.wt-field { display: flex; flex-direction: column; gap: 0.4rem; }
+.wt-search {
+  height: 44px; padding: 0 1rem; border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-primary); font: inherit;
+}
+.cl-paused-note { margin: 0; padding: 0 8px; font-size: 0.8125rem; line-height: 1.45; color: var(--text-secondary); }

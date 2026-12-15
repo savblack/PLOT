@@ -16,6 +16,22 @@ export const HERO = {
   sub: 'Every movie and show you’ve seen, saved, or can’t wait for. Finally in one place.',
   cta: 'Start tracking',
   note: 'Free to start. Your watchlist starts here.',
+  // Try before sign-up (js/try-list.js), shown instead of the two lines above
+  // for everyone since 2026-12-13. The two above remain as the fallback.
+  tryList: {
+    cta: 'Search',
+    note: 'Add a few titles to start your Plot. Sign up free to keep them.',
+    add: '+ Add',
+    added: '✓ Added',
+    noMatches: 'No matches. Try another title.',
+    trayCount: 'Your list · {count} titles', // "1 title" for one
+    save: 'Save my list',
+    fullTitle: 'That’s 5. Want more?',
+    fullSub: 'Sign up free to keep adding.',
+    fullCta: 'Sign up free',
+    addLabel: 'Add {title} to your list',
+    removeLabel: 'Remove {title} from your list',
+  },
   // "Up next": a fan of three posters with a notification over them. Titles
   // and dates come from /api/discover at runtime; these are the patterns.
   upNext: {
@@ -53,8 +69,9 @@ export const MEMORIES = {
 
 // Never miss a drop: the "Coming up" card fills from /api/discover movie/upcoming.
 export const DROPS = {
-  headline: 'Every release date, in your calendar.',
+  headline: 'Every release date, in one place.',
   body: 'Save what you’re waiting for and Plot tells you when it’s out, in theaters or streaming.',
+  note: 'Premium puts them in the calendar you already use.',
   cardTitle: 'Coming up',
   cardSub: 'From your watchlist',
   saved: 'On your list',
@@ -87,18 +104,17 @@ export const LISTS = {
   ],
 };
 
-// Premium: headline and price on one line, three feature tiles, one line for the
-// rest. The markup is in index.html; /pricing keeps the longer stories (copy/plans.js).
+// Premium: headline and price on one line, one wide Decide tile, one line for the
+// rest. The other tiles sold features cut on 2 Dec 2026. The markup is in
+// index.html; /pricing has the longer version (copy/plans.js).
 export const PREMIUM = {
   headline: 'Less deciding. More watching.',
   tiles: [
     { title: 'Something to watch, in under a minute.', body: 'Tell Plot how long you’ve got and what you’re in the mood for.' },
-    { title: 'Find out your compatibility based on cinema.', body: 'The films you agree on, and the ones that are still a sore point.' },
-    { title: 'Every story has a plot. Here’s yours.', body: 'The genres you lean on, the hours you’ve put in, the titles you keep going back to.' },
   ],
   price: '$2/mo billed yearly, 4 months free.',
   alsoLabel: 'Also in Premium',
-  also: 'watch together, themes and widgets, unlimited lists including smart lists, calendar dates, actor and director alerts.',
+  also: 'unlimited lists including smart lists, release dates in your calendar app, and the titles behind your viewing stats.',
 };
 
 // Plot mobile, coming soon: one line, with the launch waitlist form opening
@@ -112,9 +128,9 @@ export const APP = {
 
 // Replaces "Built by a solo developer" and its Ko-fi button.
 export const INDIE = {
-  headline: 'Made by an independent developer, not a studio or streaming platform.',
-  body: 'Plot answers to the people who use it, not advertisers or investors. Premium keeps it that way.',
-  pills: ['No ads', 'Independent', 'Free plan, forever'],
+  headline: 'Independent. Built to stay that way.',
+  body: 'Enjoying Plot? Back it with Premium to keep it going.',
+  pills: ['No ads', 'No investors', 'Free plan, forever'],
   cta: 'Start tracking',
   premiumCta: 'See Premium', // links to /pricing
   story: 'Read the story',

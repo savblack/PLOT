@@ -9,11 +9,17 @@
 // and injects a server-rendered snapshot into #root. Humans boot the SPA, which
 // replaces #root on mount. Private/unknown handles get a noindex plain shell.
 //
+// While public profiles are hidden (PUBLIC_PROFILES_ENABLED in
+// packages/core/features.js) every handle is treated like a private one: the
+// plain shell, noindex, nothing read from Supabase. The app then sends the
+// link Home. Not a 404, so an old shared link still opens Plot.
+//
 // Routing: file path functions/u/[username].js → /u/<username>.
 import { ogCard } from '../_lib/og-card.js';
 import { colors } from '../../packages/core/tokens.js';
 import { isSectionEnabled } from '../../packages/core/profileFields.js';
 import { cachePage } from '../_lib/edgeCache.js';
+import { PUBLIC_PROFILES_ENABLED } from '../../packages/core/features.js';
 
 // Warm dark neutrals + the green accent from the canonical token source.
 const D = { ...colors.light, ...colors.dark };
@@ -107,7 +113,7 @@ function seoSnapshot(p) {
 </div>`;
 }
 
-async function profilePage({ request, params }) {
+async function profilePage({ request, params }, profilesEnabled) {
   const host = request.headers.get('host') || 'app.theplot.tv';
   const raw = Array.isArray(params?.username) ? params.username[0] : params?.username;
   const handle = (raw || '').replace(/^@/, '').trim().toLowerCase();
@@ -123,7 +129,7 @@ async function profilePage({ request, params }) {
   }
 
   let profile = null;
-  try { if (handle) profile = await loadProfile(handle); } catch { profile = null; }
+  try { if (handle && profilesEnabled) profile = await loadProfile(handle); } catch { profile = null; }
 
   if (profile) {
     const name = profile.display_name || profile.username;
@@ -175,7 +181,7 @@ async function profilePage({ request, params }) {
       // Server-rendered snapshot for crawlers; React replaces #root on mount.
       .replace('<div id="root"></div>', () => `<div id="root">${seoSnapshot(profile)}</div>`);
   } else {
-    // Private or unknown handle: don't index a content-less shell.
+    // Private or unknown handle, or profiles hidden: don't index a content-less shell.
     html = html.replace('</head>', `<meta name="robots" content="noindex"/></head>`);
   }
 
@@ -188,10 +194,23 @@ async function profilePage({ request, params }) {
       // private at any moment, and this snapshot (name, bio, recent titles)
       // would otherwise keep serving for an hour afterwards. Ten minutes.
       'Cache-Control': profile ? 'public, s-maxage=600, stale-while-revalidate=600' : 'no-store',
+      // The header as well as the meta tag, so a crawler that never parses
+      // the shell still drops a profile it indexed before profiles were hidden.
+      ...(profile ? {} : { 'X-Robots-Tag': 'noindex' }),
     },
   });
 }
 
+/**
+ * The handler with the switch as an argument, so the "on" behaviour stays
+ * tested while the switch is off.
+ * @param {{ request: Request, params?: Record<string, string | string[]>, waitUntil?: (p: Promise<unknown>) => void }} context
+ * @param {{ profilesEnabled?: boolean }} [options]
+ */
+export function handleProfilePage(context, { profilesEnabled = PUBLIC_PROFILES_ENABLED } = {}) {
+  return cachePage(context.request, () => profilePage(context, profilesEnabled), context.waitUntil);
+}
+
 export async function onRequest(context) {
-  return cachePage(context.request, () => profilePage(context), context.waitUntil);
+  return handleProfilePage(context);
 }

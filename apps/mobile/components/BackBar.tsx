@@ -13,7 +13,7 @@ import { Palette, fontFamily, fontSize, spacing } from '../lib/tokens';
 /**
  * `title` is optional: some screens carry their own large title under the bar.
  * `label` names the chevron for VoiceOver when it does more than go back
- * (Watch together's session: Leave).
+ * (for a screen-specific action).
  */
 export default function BackBar({ title, label, onBack }: { title?: string; label?: string; onBack?: () => void }) {
   const { colors } = useTheme();

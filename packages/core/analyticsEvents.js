@@ -30,6 +30,13 @@ export const EVENTS = Object.freeze({
   // never raw text) and `credential` (which *kind* of credential the URL held,
   // never its value).
   AUTH_CALLBACK_FAILED: 'auth_callback_failed',
+  // Turnstile loaded and is ready to issue tokens. { load_ms } from script
+  // injection to widget ready. Web only (mobile has no captcha).
+  SIGNUP_CAPTCHA_LOADED: 'signup_captcha_loaded',
+  // Turnstile failed to load or errored. { reason: 'challenge_error' |
+  // 'expired' | 'load_error' }. Separate from signup_captcha_blocked, which
+  // tracks the per-attempt block; this tracks why the widget itself broke.
+  SIGNUP_CAPTCHA_FAILED: 'signup_captcha_failed',
   SIGNUP_CAPTCHA_BLOCKED: 'signup_captcha_blocked',
   SIGNUP_BYPASS_OFFERED: 'signup_bypass_offered',
   USER_SIGNED_UP: 'user_signed_up',
@@ -40,9 +47,38 @@ export const EVENTS = Object.freeze({
   USER_SIGNED_OUT: 'user_signed_out',
   PASSWORD_RESET_REQUESTED: 'password_reset_requested',
   WATCHLIST_SAVED: 'watchlist_saved',
+  // A book, audiobook or game saved to the library for the first time
+  // (mediaLibrary.js). { kind, status, source }. Not yet in the PostHog Tier 2
+  // action (docs/analytics/README.md), so it does not count as activation until
+  // someone adds it there.
+  MEDIA_ITEM_SAVED: 'media_item_saved',
+  // A book, audiobook or game already in the library was changed or taken out
+  // (mediaLibrary.js), after the write succeeded. { change: 'status' |
+  // 'progress' | 'rating' | 'note' | 'removed', source }, plus `kind` and
+  // `status` for a status change. One event for every edit on the item's page.
+  MEDIA_ITEM_UPDATED: 'media_item_updated',
+  // A person picked the one type they keep tracking for free (freeType.js),
+  // after the choice was saved. { type: 'screen' | 'books' | 'games',
+  // changed: boolean }. `changed` is true when it replaced an earlier choice.
+  FREE_TYPE_CHOSEN: 'free_type_chosen',
   ONBOARDING_STARTED: 'onboarding_started',
   ONBOARDING_STEP_COMPLETED: 'onboarding_step_completed',
   ONBOARDING_COMPLETED: 'onboarding_completed',
+  // The onboarding seed step's poster tile grid finished loading (or timed out).
+  // { step, tile_count, loaded_count, load_ms, outcome, timed_out }.
+  // outcome: 'ok' (all measured tiles loaded with pixels) | 'partial' (some
+  // loaded) | 'failed' (none loaded, or tile_count = 0) | 'timeout' (10 s
+  // hard limit). load_ms = time from step mount (before TMDB data arrives)
+  // until the last measured tile settles. loaded_count counts images that
+  // arrived with pixels; errored images are settled but not loaded. On web,
+  // only viewport-visible images are measured; on mobile, the first rendered
+  // batch. Fires once per mount.
+  ONBOARDING_TILES_LOADED: 'onboarding_tiles_loaded',
+  // The Skip button on onboarding was clicked. { step, response_ms, repeat }.
+  // response_ms = time from click until the handler returns (on mobile this
+  // includes the save await, so it reflects the full round-trip). repeat =
+  // true if the same step's Skip was clicked again within 3 s (rage-click).
+  ONBOARDING_SKIP_CLICKED: 'onboarding_skip_clicked',
   // RETIRED 2026-08-18, no longer emitted by either app. It fired once per
   // browser/install behind a `plot_activated` storage key, which answered a
   // question about the person with state scoped to one device: it re-fired on a
@@ -67,24 +103,10 @@ export const EVENTS = Object.freeze({
   // instagram on web and share | save on mobile.
   SHARE_CARD_OPENED: 'share_card_opened',
   SHARE_CARD_SENT: 'share_card_sent',
-  // The saved comparisons list on Compare. `refreshed` is the refresh icon on
-  // a row (the comparison is asked for again); `removed` is the x. Neither
-  // carries who the other person is.
-  SAVED_COMPARISON_REFRESHED: 'saved_comparison_refreshed',
-  SAVED_COMPARISON_REMOVED: 'saved_comparison_removed',
   // The Confirm button on /newsletter/confirm, once the server has confirmed
   // the address (double opt-in). The theplot.tv form's newsletter_subscribed
   // now means a confirmation email was requested, not a subscription.
   NEWSLETTER_CONFIRMED: 'newsletter_confirmed',
-  // The Watch Together button on a comparison's shared-watchlist row. Carries
-  // { sample: boolean }: true on the picker's sample, which opens the Watch
-  // Together hub instead of one person. Fires on the tap, which always
-  // navigates, so there is no failure case to count.
-  COMPARE_WATCH_TOGETHER_TAPPED: 'compare_watch_together_tapped',
-  // "Compare with someone else" on Compare's Premium card, shown only when
-  // neither person has Premium. Fires on the tap, which always navigates back
-  // to the people list, so there is no failure case to count. No properties.
-  COMPARE_SOMEONE_ELSE_TAPPED: 'compare_someone_else_tapped',
   // A Premium viewer tapped a History stat tile and landed on the titles
   // behind it. Carries { stat: 'titles' | 'genre' | 'weekday', source }.
   // Fires only once the filtered list is on screen. Tier 1 at most.
@@ -110,6 +132,12 @@ export const EVENTS = Object.freeze({
   // and a stray call site stays a loud reference (see ACTIVATED).
   PREMIUM_ACTIVATED: 'premium_activated',
   PREMIUM_GATE_HIT: 'premium_gate_hit',
+  // The gate was shown to the viewer, not only tapped. Fired once per mount/open
+  // of an upgrade sheet or locked state, so a Free viewer who sees the lock but
+  // never taps it still registers. { feature } uses the same slugs as
+  // premium_gate_hit; { surface: 'upgrade_sheet' | 'inline' | 'page' } says
+  // which kind of gate rendered.
+  PREMIUM_GATE_VIEWED: 'premium_gate_viewed',
   // The empty-library nudge (activationNudge.js). All carry { surface:
   // 'home' | 'history' | 'insights' }; import_clicked also carries { source } (an import
   // page platform id such as 'trakt'). Shown once per mount while the account
@@ -138,21 +166,10 @@ export const EVENTS = Object.freeze({
   TONIGHT_PICK_OPENED: 'tonight_pick_opened',
   TONIGHT_SEARCH_SAVED: 'tonight_search_saved',
   TONIGHT_SAVED_SEARCH_OPENED: 'tonight_saved_search_opened',
-  // Watch together (Premium, one of you needs it). Fired from
-  // useWatchTogether via the onWatchTogether seam, except link_shared, which
-  // the share button reports through reportWatchTogether. Props are shapes,
-  // never who: no user ids, usernames or link keys.
-  WATCH_TOGETHER_INVITE_SENT: 'watch_together_invite_sent',
-  WATCH_TOGETHER_REQUEST_ACCEPTED: 'watch_together_request_accepted',
-  WATCH_TOGETHER_LINK_SHARED: 'watch_together_link_shared',
-  WATCH_TOGETHER_LINK_ACCEPTED: 'watch_together_link_accepted',
-  WATCH_TOGETHER_SESSION_STARTED: 'watch_together_session_started',
-  WATCH_TOGETHER_MATCH: 'watch_together_match',
-  // Collaborative lists (Premium host, friends join free), on the same seam:
-  // an invite link shared or copied, and someone joining a list from one.
-  COLLAB_LIST_INVITE_SHARED: 'collab_list_invite_shared',
-  COLLAB_LIST_JOINED: 'collab_list_joined',
   WATCH_LINK_CLICKED: 'watch_link_clicked',
+  // An affiliate "Sign up for <service>" link in Where to watch was tapped
+  // (core/signupLinks.js). Properties: signupLinkClickProps.
+  SIGNUP_LINK_CLICKED: 'signup_link_clicked',
   TIP_JAR_CLICKED: 'tip_jar_clicked',
   // Plot's second paid-conversion type alongside premium_converted — a Ko-fi
   // tip (recognition-only, see kofi_supporters/is_supporter; grants no
@@ -171,6 +188,22 @@ export const EVENTS = Object.freeze({
   // search had one clear match and that title opened, else 'search'). Never
   // the query.
   SIGNUP_SEARCH_RESUMED: 'signup_search_resumed',
+  // Try before sign-up: a visitor adds up to five titles on the theplot.tv
+  // homepage, then makes an account to keep them. On for everyone since
+  // 2026-12-13. See docs/analytics/README.md.
+  // The first two fire from apps/website/js/try-list.js, which cannot import
+  // this file and repeats the strings. Props: placement ('hero_search' |
+  // 'hero_shelf' | 'tray'), list_count (after the change), media_type (added
+  // only), source 'marketing'. "Save my list" itself is the existing marketing
+  // save_cta_clicked (placement 'try_list').
+  TRY_LIST_TITLE_ADDED: 'try_list_title_added',
+  TRY_LIST_TITLE_REMOVED: 'try_list_title_removed',
+  // The picks reached the account (web's usePendingPicks), once per list.
+  // Props: picked, saved, already_saved, failed (counts). Each new save also
+  // fires watchlist_saved with source 'homepage_try'.
+  TRY_LIST_SAVED: 'try_list_saved',
+  // "Not now, keep browsing" on the signup page. Props: list_count.
+  TRY_LIST_SAVE_DISMISSED: 'try_list_save_dismissed',
   TITLE_VIEWED: 'title_viewed',
   DISCOVER_TAB_CHANGED: 'discover_tab_changed',
   // RETIRED 2026-09-27, never emitted since the feed engagement layer was
@@ -317,6 +350,15 @@ export const EVENTS = Object.freeze({
   // Settings / account actions
   FEEDBACK_SUBMITTED: 'feedback_submitted',
   ACCOUNT_DELETED: 'account_deleted',
+  // The delete-account request was sent (before the response). Pairs with
+  // account_deleted (success) and account_delete_failed (failure) so the
+  // reliability gate can count 10-of-10 completions.
+  ACCOUNT_DELETE_STARTED: 'account_delete_started',
+  // The delete-account request failed. { reason: 'network' | 'auth' |
+  // 'http_error', status? }. status is present for 'auth' (401/403) and
+  // 'http_error'. The raw error message is never sent. action_failed with
+  // action account_delete also fires on the same failure.
+  ACCOUNT_DELETE_FAILED: 'account_delete_failed',
   DATA_EXPORTED: 'data_exported',
   CALENDAR_FEED_GENERATED: 'calendar_feed_generated',
   // The title panel's foot bar (Thoughts? / Watched it?) was folded or opened
@@ -372,6 +414,11 @@ export const EVENTS = Object.freeze({
   // One name for both providers, distinguished by a `provider` prop: churn off
   // an integration is the same question whichever one it was.
   INTEGRATION_DISCONNECTED: 'integration_disconnected',
+  // Mobile only: a Keychain/Keystore read or write failed.
+  // { operation: 'read' | 'write', code } where code is a short sanitized
+  // slug (never the message text or the stored value). Wired into the
+  // SecureStore catch blocks in apps/mobile/lib/secureStorage.ts.
+  KEYCHAIN_ERROR: 'keychain_error',
 });
 
 // Ko-fi sends no cancellation signal, so a supporter's most recent tip is the

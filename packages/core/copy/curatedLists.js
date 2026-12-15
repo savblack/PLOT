@@ -10,7 +10,7 @@ export const CURATED_LISTS = Object.freeze({
   viewSource: 'View the original list',
   save: 'Save to my lists',
   saving: 'Saving...',
-  saved: 'Saved to My Lists',
+  saved: 'Saved to Library',
   savedAgain: 'Added to your existing list',
   openMine: 'Open my list',
   signIn: 'Sign in to save this list',

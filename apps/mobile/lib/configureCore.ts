@@ -4,13 +4,14 @@
 import 'react-native-url-polyfill/auto';
 import { configure } from '@plot/core/config.js';
 import { notifyPendingWatchQueued } from '@plot/core/watchQueued.js';
-import { onUpgradeSheetGateHit } from '@plot/core/upgradeSheet.js';
+import { onUpgradeSheetGateHit, onUpgradeSheetGateViewed } from '@plot/core/upgradeSheet.js';
 import { premiumTrialPromptTriggerForImport, requestPremiumTrialPrompt } from '@plot/core/premiumTrialPrompt.js';
 import { secureSessionStorage } from './secureStorage';
 import { initAnalytics, track, EVENTS } from './analytics';
 
 initAnalytics();
 onUpgradeSheetGateHit((feature) => track(EVENTS.PREMIUM_GATE_HIT, { feature }));
+onUpgradeSheetGateViewed((feature, surface) => track(EVENTS.PREMIUM_GATE_VIEWED, { feature, surface }));
 
 configure({
   trackingJobsEnabled: process.env.EXPO_PUBLIC_TRACKING_JOBS_ENABLED === 'true',
@@ -19,6 +20,8 @@ configure({
   // all three surfaces in step, or a file reads one way here and another in
   // the background worker.
   importAnnotationsEnabled: process.env.EXPO_PUBLIC_IMPORT_ANNOTATIONS_ENABLED === 'true',
+  // On unless set to 'false', the same rule as web and the import-worker.
+  tvTimeImportEnabled: process.env.EXPO_PUBLIC_TVTIME_IMPORT_ENABLED !== 'false',
   supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL ?? '',
   supabaseAnonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '',
   tmdbProxyUrl: process.env.EXPO_PUBLIC_TMDB_PROXY_URL ?? '',
@@ -81,6 +84,9 @@ configure({
   // Failed writes, from the same canonical sites as the seams above. The
   // payload is already PII-free (codes and field names, never the message).
   onActionFailed: (payload) => track(EVENTS.ACTION_FAILED, payload),
+  onMediaItemSave: (payload) => track(EVENTS.MEDIA_ITEM_SAVED, payload),
+  onMediaItemUpdate: (payload) => track(EVENTS.MEDIA_ITEM_UPDATED, payload),
+  onFreeTypeChosen: (payload) => track(EVENTS.FREE_TYPE_CHOSEN, payload),
   onLoadFailed: (payload) => track(EVENTS.LOAD_FAILED, payload),
   onEpisodeSearch: (payload) => track(EVENTS.EPISODE_SEARCH_RESULT_OPENED, payload),
   onAwardsShown: (payload) => track(EVENTS.TITLE_AWARDS_SHOWN, payload),
@@ -91,20 +97,6 @@ configure({
       opened:              EVENTS.TONIGHT_PICK_OPENED,
       search_saved:        EVENTS.TONIGHT_SEARCH_SAVED,
       saved_search_opened: EVENTS.TONIGHT_SAVED_SEARCH_OPENED,
-    }[action];
-    if (name) track(name, props);
-  },
-  // Watch together: one seam, eight names (see analyticsEvents.js).
-  onWatchTogether: ({ action, ...props }) => {
-    const name = {
-      invite_sent:      EVENTS.WATCH_TOGETHER_INVITE_SENT,
-      request_accepted: EVENTS.WATCH_TOGETHER_REQUEST_ACCEPTED,
-      link_shared:      EVENTS.WATCH_TOGETHER_LINK_SHARED,
-      link_accepted:    EVENTS.WATCH_TOGETHER_LINK_ACCEPTED,
-      session_started:  EVENTS.WATCH_TOGETHER_SESSION_STARTED,
-      match:            EVENTS.WATCH_TOGETHER_MATCH,
-      list_invite_shared: EVENTS.COLLAB_LIST_INVITE_SHARED,
-      list_joined:      EVENTS.COLLAB_LIST_JOINED,
     }[action];
     if (name) track(name, props);
   },
@@ -125,6 +117,9 @@ configure({
   },
   // The undo toast reversed a removal. Never a committed action.
   onUndo: (payload) => track(EVENTS.ACTION_UNDONE, payload),
+  // Account-delete lifecycle (reliability gate).
+  onDeleteAccountStarted: () => track(EVENTS.ACCOUNT_DELETE_STARTED, {}),
+  onDeleteAccountFailed: (payload: { reason: string; status?: number }) => track(EVENTS.ACCOUNT_DELETE_FAILED, payload),
   // The storage seam: mobile persists the Supabase session encrypted, key held
   // in the Keychain/Keystore via SecureStore (see lib/secureStorage.ts).
   supabaseClientOptions: {

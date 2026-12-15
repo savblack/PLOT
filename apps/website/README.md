@@ -107,4 +107,4 @@ Beyond `llms.txt` and the API catalog above:
 pnpm run storybook:website
 ```
 
-This is a read-only visual reference for the site's shared patterns (tokens, buttons, nav, footer) — it does not build, bundle, or affect the deployed site in any way. Stories live in `stories/` and import directly from the real files (`theme.css`, `ui.css`, `nav.css`, `_partials/footer.html`), so they can't silently drift from what's live.
+This is a read-only visual reference for the site's shared buttons and its copy catalog — it does not build, bundle, or affect the deployed site in any way. Stories live in `stories/` and import directly from the real files (`theme.css`, `ui.css`, `nav.css`), so they can't silently drift from what's live. Tokens, navigation, the footer and whole pages are designed in Figma (the Plot design system file), not here; a story that has a Figma component links to it with `figma()` from `stories/figma.js`.

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
 import { themeFamilies } from '@plot/core/tokens.js';
-import { FAMILY_ALIASES, LEGACY_THEMES, THEME_FAMILIES, THEME_MODES, readThemePreference, themeAttributes } from '@plot/core/themes.js';
+import { FAMILY_ALIASES, LEGACY_THEMES, THEME_FAMILIES, THEME_MODES, effectiveFamily, readThemePreference, themeAttributes } from '@plot/core/themes.js';
 
 // The pre-paint script (public/boot/theme.js, loaded by index.html) runs
 // before any module loads, so it carries a generated copy of the family list
@@ -29,7 +29,9 @@ function prePaint(mode, family, systemDark = false) {
 
 const expected = (mode, family, systemDark) => {
   const pref = readThemePreference(mode, family);
-  const { mode: resolved, palette } = themeAttributes(pref, systemDark);
+  // Before the profile loads (entitlement unknown) useTheme shows the stored
+  // family, unless Premium themes are hidden: then everyone gets the default.
+  const { mode: resolved, palette } = themeAttributes({ ...pref, family: effectiveFamily(pref.family, null) }, systemDark);
   return palette ? { 'data-theme': resolved, 'data-palette': palette } : { 'data-theme': resolved };
 };
 
@@ -55,7 +57,8 @@ test('a retired theme id paints as the family and mode it became', () => {
 
 test('a renamed family paints as its new id', () => {
   for (const [from, to] of Object.entries(FAMILY_ALIASES)) {
-    assert.deepEqual(prePaint('dark', from), { 'data-theme': 'dark', 'data-palette': to }, from);
+    assert.equal(readThemePreference('dark', from).family, to);
+    assert.deepEqual(prePaint('dark', from), expected('dark', from, false), from);
   }
 });
 

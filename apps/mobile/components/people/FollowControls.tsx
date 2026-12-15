@@ -4,6 +4,7 @@ import { useRouter, type Href } from 'expo-router';
 import { IconCheck, IconClose, IconPlus } from '../icons';
 import { on, PERSON_FOLLOWED_EVENT } from '@plot/core/events.js';
 import { PEOPLE as P } from '@plot/core/copy/people.js';
+import { FOLLOWS_ENABLED } from '@plot/core/features.js';
 import { fontFamily, fontSize, profileUrl, radii, spacing } from '../../lib/tokens';
 import { useTheme } from '../../contexts/ThemeContext';
 import { tabBarBottom, TAB_BAR_HEIGHT } from '../../lib/tabBar';
@@ -57,22 +58,30 @@ export function FollowPill({ following, busy, name, onPress }: {
   );
 }
 
+/** Without `onOpen` (talent pages hidden) the face and name are plain, not buttons. */
 export function CastFollowCard({ person, following, busy, showFollow, onOpen, onToggle }: {
   person: FollowTarget & { character?: string; roles?: { character?: string }[] };
   following: boolean;
   busy: boolean;
   showFollow: boolean;
-  onOpen: () => void;
+  onOpen?: () => void;
   onToggle: () => void;
 }) {
   const { colors } = useTheme();
   const role = person.character || person.roles?.[0]?.character;
+  const face = <PersonFace name={person.name} path={person.profile_path} size={72} />;
+  const text = (
+    <>
+      <Text style={{ marginTop: spacing.xs, fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, color: colors.textPrimary }} numberOfLines={2}>{person.name}</Text>
+      {!!role && <Text style={{ fontFamily: fontFamily.sans, fontSize: 10, color: colors.textMuted }} numberOfLines={2}>{role}</Text>}
+    </>
+  );
   return (
     <View style={{ width: 84 }}>
       <View>
-        <TouchableOpacity onPress={onOpen} accessibilityRole="button" accessibilityLabel={P.viewLabel(person.name)}>
-          <PersonFace name={person.name} path={person.profile_path} size={72} />
-        </TouchableOpacity>
+        {onOpen
+          ? <TouchableOpacity onPress={onOpen} accessibilityRole="button" accessibilityLabel={P.viewLabel(person.name)}>{face}</TouchableOpacity>
+          : face}
         {showFollow && (
           <TouchableOpacity
             onPress={onToggle}
@@ -98,33 +107,39 @@ export function CastFollowCard({ person, following, busy, showFollow, onOpen, on
           </TouchableOpacity>
         )}
       </View>
-      <TouchableOpacity onPress={onOpen} accessibilityRole="button" accessibilityLabel={P.viewLabel(person.name)}>
-        <Text style={{ marginTop: spacing.xs, fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, color: colors.textPrimary }} numberOfLines={2}>{person.name}</Text>
-        {!!role && <Text style={{ fontFamily: fontFamily.sans, fontSize: 10, color: colors.textMuted }} numberOfLines={2}>{role}</Text>}
-      </TouchableOpacity>
+      {onOpen
+        ? <TouchableOpacity onPress={onOpen} accessibilityRole="button" accessibilityLabel={P.viewLabel(person.name)}>{text}</TouchableOpacity>
+        : <View>{text}</View>}
     </View>
   );
 }
 
+/** Without `onOpen` (talent pages hidden) the row is plain, not a button. */
 export function CrewFollowRow({ person, roleLabel, following, busy, showFollow, onOpen, onToggle }: {
   person: FollowTarget;
   roleLabel: string;
   following: boolean;
   busy: boolean;
   showFollow: boolean;
-  onOpen: () => void;
+  onOpen?: () => void;
   onToggle: () => void;
 }) {
   const { colors } = useTheme();
+  const rowStyle = { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md } as const;
+  const body = (
+    <>
+      <PersonFace name={person.name} path={person.profile_path} size={44} />
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontFamily: fontFamily.sansBold, fontSize: fontSize.sm, color: colors.textPrimary }} numberOfLines={1}>{person.name}</Text>
+        <Text style={{ fontFamily: fontFamily.sans, fontSize: fontSize.xs, color: colors.textMuted }}>{roleLabel}</Text>
+      </View>
+    </>
+  );
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-      <TouchableOpacity onPress={onOpen} accessibilityRole="button" accessibilityLabel={P.viewLabel(person.name)} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-        <PersonFace name={person.name} path={person.profile_path} size={44} />
-        <View style={{ flex: 1 }}>
-          <Text style={{ fontFamily: fontFamily.sansBold, fontSize: fontSize.sm, color: colors.textPrimary }} numberOfLines={1}>{person.name}</Text>
-          <Text style={{ fontFamily: fontFamily.sans, fontSize: fontSize.xs, color: colors.textMuted }}>{roleLabel}</Text>
-        </View>
-      </TouchableOpacity>
+      {onOpen
+        ? <TouchableOpacity onPress={onOpen} accessibilityRole="button" accessibilityLabel={P.viewLabel(person.name)} style={rowStyle}>{body}</TouchableOpacity>
+        : <View style={rowStyle}>{body}</View>}
       {showFollow && (
         <FollowPill following={following} busy={busy} name={person.name} onPress={onToggle} />
       )}
@@ -182,7 +197,7 @@ export function FollowToastHost() {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.sm, borderRadius: radii.md, backgroundColor: colors.surfaceRaised, borderWidth: 1, borderColor: colors.border }}>
         <PersonFace name={toast.name} path={toast.profilePath} size={36} />
         <Text style={{ flex: 1, fontFamily: fontFamily.sans, fontSize: fontSize.sm, color: colors.textPrimary }}>{P.toast.added(toast.name, toast.upcoming)}</Text>
-        <Button variant="outline" size="sm" label={P.toast.view} onPress={() => { setToast(null); router.push('/(app)/your-people' as Href); }} />
+        {FOLLOWS_ENABLED && <Button variant="outline" size="sm" label={P.toast.view} onPress={() => { setToast(null); router.push('/(app)/your-people' as Href); }} />}
         <TouchableOpacity onPress={() => setToast(null)} accessibilityRole="button" accessibilityLabel={P.toast.dismiss} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
           <IconClose size={14} color={colors.textMuted} />
         </TouchableOpacity>

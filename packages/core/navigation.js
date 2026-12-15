@@ -1,9 +1,7 @@
-import { WATCH_TOGETHER } from './copy/watchTogether.js';
 import { PEOPLE } from './copy/people.js';
 import { BROWSE } from './copy/browse.js';
-import { COLLABORATIVE_LISTS } from './copy/collaborativeLists.js';
-import { TASTE_OVERLAP } from './copy/tasteOverlap.js';
-import { FAVOURITES_ENABLED, GUIDE_ENABLED } from './features.js';
+import { MEDIA_LIBRARY } from './copy/mediaLibraryView.js';
+import { FAVOURITES_ENABLED, GUIDE_ENABLED, HIDDEN_NAV_IDS, MEDIA_CATALOG_ENABLED, TOP_FIVE_ENABLED } from './features.js';
 
 export const APP_NAV_ITEMS = [
   { id: 'home', label: 'Home', path: '/home', primary: true },
@@ -12,10 +10,13 @@ export const APP_NAV_ITEMS = [
   // Mobile lists it in its drawer (DrawerMenu.tsx) in the same place.
   { id: 'new-releases', label: 'New Releases', path: '/new-releases', primary: false },
   { id: 'calendar', label: 'Calendar', path: '/calendar', primary: true },
-  { id: 'my-lists', label: 'My Lists', path: '/my-lists', primary: true },
-  // Own page on web. Mobile keeps the My Lists tab and also opens this from
-  // the drawer and the tab bar. MY_LISTS_TABS below keeps its 'history' entry.
-  { id: 'history', label: 'History', path: '/history', primary: true },
+  // Library: everything you have saved and watched in one place (Savannah,
+  // 4 Dec 2026). It is the old My Lists page with History inside it as a tab
+  // (LIBRARY_TABS below on web, MY_LISTS_TABS on mobile). The id and the path
+  // stay `my-lists` so saved sidebar orders, bookmarks and every existing
+  // link keep working. /history is not a nav item any more: it redirects to
+  // libraryHistoryPath().
+  { id: 'my-lists', label: 'Library', path: '/my-lists', primary: true },
   // Insights: what your watching says about you, Free and Premium on one page
   // (Savannah, 21 Nov 2026). Not primary, so it stays out of the tab bar.
   // Mobile lists it in its drawer (DrawerMenu.tsx) in the same place.
@@ -27,17 +28,13 @@ export const APP_NAV_ITEMS = [
   // Just Decide, the tonight picker (Premium). Free viewers land on the Premium gate,
   // never on fake results. Mobile lists it in its drawer (DrawerMenu.tsx).
   { id: 'tonight', label: 'Decide', path: '/tonight', primary: false, premium: true },
-  // Watch together. On for web and mobile (SHOW_WATCH_TOGETHER, PLO-515).
-  // `feature` still lets an app hide it. The Premium mark stays: deciding
-  // together needs Premium on at least one side.
-  { id: 'together', label: WATCH_TOGETHER.navLabel, path: '/together', primary: false, premium: true, feature: 'watchTogether' },
-  // Compare (taste overlap): its own menu item on web and mobile (Savannah,
-  // 18 Nov 2026). The page shows a sample to anyone; comparing with a real
-  // person is Premium, hence the mark. Mobile lists it in DrawerMenu.tsx.
-  { id: 'compare', label: TASTE_OVERLAP.navLabel, path: '/compare', primary: false, premium: true },
   { id: 'search', label: 'Search', path: '/search', primary: false },
   { id: 'settings', label: 'Settings', path: '/settings', primary: false },
-].filter(item => GUIDE_ENABLED || item.id !== 'guide');
+// New Releases and Insights are dropped the same way while their pivot-cut
+// switches are off (HIDDEN_NAV_IDS in features.js). A saved sidebar order that
+// still names a dropped item is harmless: orderSidebarItems (uiPrefs.js) only
+// orders the items it is given.
+].filter(item => (GUIDE_ENABLED || item.id !== 'guide') && !HIDDEN_NAV_IDS.includes(item.id));
 
 export const PRIMARY_NAV_ITEMS = APP_NAV_ITEMS.filter(item => item.primary);
 
@@ -45,6 +42,9 @@ export const VIEW_TITLES = APP_NAV_ITEMS.reduce(
   (titles, item) => ({ ...titles, [item.id]: item.id === 'home' ? 'plot' : item.label }),
   {
     'design-system': 'Design System',
+    // Not a nav item since it moved into Library, but still a name the search
+    // scope chips and the Library tab read.
+    history: 'History',
     requests: 'Follow requests',
     notifications: 'Notifications',
     // No sidebar item yet (round 2 decision): reached from Home, the follow
@@ -55,12 +55,7 @@ export const VIEW_TITLES = APP_NAV_ITEMS.reduce(
     // page shows the person's own name, so the chrome only needs to say where
     // you are.
     person: 'Talent',
-    // Also keyed on the first segment (`join-list/<key>`,
-    // `watch-with/<username>/<key>`). Each page's own heading names the list
-    // or the person; without an entry the chrome showed the brand.
     browse: BROWSE.pageTitle,
-    'join-list': COLLABORATIVE_LISTS.pageTitle,
-    'watch-with': WATCH_TOGETHER.navLabel,
   },
 );
 
@@ -88,9 +83,6 @@ export function titleForView(view) {
  * @param {string} id
  */
 export function isActiveView(view, id) {
-  // A comparison with one person lives under their profile
-  // (u/<username>/compare) but is still Compare, so the menu keeps it lit.
-  if (id === 'compare' && /^u\/[^/]+\/compare$/.test(view || '')) return true;
   return view === id || (view || '').startsWith(`${id}/`);
 }
 
@@ -105,7 +97,7 @@ const MORE_VIEW_IDS = [
 /**
  * Whether the phone tab bar should light More: the view is one of the places
  * More opens, so no tab names it. Without this, nothing in the bar was lit on
- * Decide, Watch Together, Compare and the rest.
+ * Decide and the rest.
  *
  * @param {string} view A view id (web) or route path without the leading slash (mobile).
  */
@@ -124,8 +116,68 @@ export function viewFromPath(pathname) {
   return navItem?.id ?? fallbackView;
 }
 
-/* Sub-tabs nested under My Lists on MOBILE. Web no longer has them: My Lists
-   is one scroll of every list and History has its own route (/history). */
+/** The query parameter that picks a Library tab, on web and on mobile. */
+export const LIBRARY_TAB_PARAM = 'tab';
+
+/* The tabs of the Library page on WEB: every list in one scroll, and History.
+   `lists` is the default and carries no parameter. Books, audiobooks and games
+   get a third tab, `media`, only while MEDIA_CATALOG_ENABLED is on; the switch
+   is an argument so the tests can ask for both answers. */
+/**
+ * @param {{ mediaCatalog?: boolean }} [options]
+ * @returns {Array<{ id: 'lists' | 'history' | 'media', label: string }>}
+ */
+export function libraryTabs({ mediaCatalog = MEDIA_CATALOG_ENABLED } = {}) {
+  return [
+    { id: 'lists',   label: 'Lists'   },
+    { id: 'history', label: 'History' },
+    ...(mediaCatalog ? [{ id: 'media', label: MEDIA_LIBRARY.tab }] : []),
+  ];
+}
+
+export const LIBRARY_TABS = libraryTabs();
+
+/**
+ * Which Library tab a URL's query names. Anything that is not one of the tabs
+ * on offer is Lists, so an unknown or missing value (or `media` while books
+ * and games are switched off) never lands on an empty page.
+ *
+ * @param {{ get: (key: string) => string | null | undefined } | null | undefined} params
+ * @param {Array<{ id: string }>} [tabs]
+ * @returns {'lists' | 'history' | 'media'}
+ */
+export function libraryTabFromParams(params, tabs = LIBRARY_TABS) {
+  const named = params?.get(LIBRARY_TAB_PARAM);
+  return named && named !== 'lists' && tabs.some(tab => tab.id === named) ? /** @type {'history' | 'media'} */ (named) : 'lists';
+}
+
+/**
+ * The address of a book's, audiobook's or game's own page on web. The id is
+ * the catalog item's (media_items.id), never a provider's.
+ * @param {string} itemId
+ * @returns {string}
+ */
+export function mediaItemPath(itemId) {
+  return `/media/${encodeURIComponent(itemId)}`;
+}
+
+/**
+ * The address of History inside Library, keeping whatever query the caller
+ * already had (a stat drill-down, ?share=), so an old /history link lands on
+ * the same view it always opened.
+ *
+ * @param {string | URLSearchParams | Record<string, string> | null} [search]
+ * @returns {string}
+ */
+export function libraryHistoryPath(search) {
+  const params = new URLSearchParams(typeof search === 'string' ? search.replace(/^\?/, '') : search || undefined);
+  params.delete(LIBRARY_TAB_PARAM);
+  const rest = params.toString();
+  return `/my-lists?${LIBRARY_TAB_PARAM}=history${rest ? `&${rest}` : ''}`;
+}
+
+/* Sub-tabs of Library on MOBILE (the Show menu). Web has two tabs instead
+   (LIBRARY_TABS above): every list in one scroll, and History. */
 export const MY_LISTS_TABS = [
   { id: 'all',       label: 'All'           },
   { id: 'watching',  label: 'Watching'      },
@@ -134,4 +186,8 @@ export const MY_LISTS_TABS = [
   { id: 'favorites', label: null            }, // region-spelled at the call site
   { id: 'lists',     label: 'Lists'         },
   { id: 'history',   label: 'History'       },
-].filter(tab => FAVOURITES_ENABLED || tab.id !== 'favorites');
+  // Books, audiobooks and games (web's third Library tab). Like History it is
+  // its own view, not part of All.
+  { id: 'media',     label: MEDIA_LIBRARY.tab },
+].filter(tab => (FAVOURITES_ENABLED || tab.id !== 'favorites') && (TOP_FIVE_ENABLED || tab.id !== 'top10')
+  && (MEDIA_CATALOG_ENABLED || tab.id !== 'media'));

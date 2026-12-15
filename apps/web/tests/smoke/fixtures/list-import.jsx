@@ -13,6 +13,8 @@ import '../../../src/index.css';
 const client = createInMemorySupabase();
 const savedLists = [];
 client.rpc = async (name, args) => {
+  // Not a writer: the lifecycle email marker a finished import sets (markBrevoImported).
+  if (name === 'mark_brevo_imported') return { data: null, error: null };
   if (name !== 'import_saved_list') throw new Error('List membership was sent to a watch writer');
   if (new URLSearchParams(location.search).has('full')) return { data: { inserted: 0, duplicates: 0, not_imported: 'free_list_limit' } };
   savedLists.push(args.p_list.name);
