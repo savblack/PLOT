@@ -240,7 +240,14 @@ work should match it rather than invent a new distribution:
 The full list, with values per theme, is `tokens.js`. Grouped by job:
 
 - **Ground and ink:** `--bg`, `--surface`, `--surface-raised`, `--surface-sunken`,
-  `--text-primary`, `--text-secondary`, `--text-muted`, `--border`, `--border-strong`.
+  `--text-primary`, `--text-secondary`, `--text-muted`, `--border`, `--border-strong`,
+  `--border-control`.
+  `--border` and `--border-strong` are hairlines for dividers, cards and pills that a
+  label already identifies. `--border-control` is the outline of a control that is
+  recognised by its edge (a search or text field, an empty select circle, an empty
+  episode check) and clears 3:1 on every ground in all 12 themes. Do not use it for
+  dividers. Added 15 Dec 2026 with the Figma library; the live app's controls move to
+  it with the Core redesign.
 - **Pink, type and line:** `--accent`, `--accent-text`, `--accent-dim`, `--rating`.
 - **Pink, surface:** `--accent-fill`, `--accent-fill-hover`, `--on-accent-fill`,
   `--artwork-fill`, `--artwork-fill-hover`, `--on-artwork-fill`, `--highlight`.
