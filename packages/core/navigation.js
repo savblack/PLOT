@@ -54,11 +54,13 @@ const stageBItem = (id, icon) => {
  * @type {Array<{ id: string, label: string, path: string, icon: import('./icons.js').IconName }>}
  */
 export const STAGE_B_NAV_ITEMS = [
+  // For You sits in the middle and Search at the far end (Savannah, 15 Dec
+  // 2026). The mockups drew Home, Search, Library, Calendar, For You.
   stageBItem('home', 'home'),
-  stageBItem('search', 'search'),
   stageBItem('my-lists', 'library'),
-  stageBItem('calendar', 'calendar'),
   stageBItem('for-you', 'forYou'),
+  stageBItem('calendar', 'calendar'),
+  stageBItem('search', 'search'),
 ];
 
 export const VIEW_TITLES = APP_NAV_ITEMS.reduce(
