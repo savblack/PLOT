@@ -3,7 +3,7 @@
 // edge geo header (x-vercel-ip-country) becomes Cloudflare's request.cf.country,
 // forwarded as ?r=<country>; the function defaults to US when absent.
 import { SUPABASE_FN, AUTH_HEADERS, htmlError } from './proxy.js';
-import { cacheable, keep, lookup, tagged } from './edgeCache.js';
+import { cacheable, keep, lastGood, lookup, tagged } from './edgeCache.js';
 import { FOOTER_HTML } from './footer.generated.js';
 import { renderTitlePage, ADULT_RULES_VERSION } from './titleRenderer.generated.js';
 import { readThrough, tierKey, peek, put } from './sharedCache.js';
@@ -30,6 +30,17 @@ const TMDB_WORKER = 'https://tmdb-proxy.sav-black.workers.dev/';
 const FALLBACK = '<!doctype html><meta charset="utf-8">'
   + '<title>Plot</title>'
   + '<p style="font-family:sans-serif;padding:40px">This page is briefly unavailable. Please try again in a moment.</p>';
+
+// When a render fails (the 502 fallback, or a thrown error), serve the last
+// good copy of the page instead, if one was stored in the last 30 days. Pages
+// are held in the Cache API that long for this; freshness is unchanged. Added
+// after the 15 Dec 2026 database outage. The Cache API is per data centre and
+// may evict sooner, so this is best effort.
+export const STALE_ERROR_SECONDS = 30 * 24 * 60 * 60;
+// One attempt at the Supabase renderer. A hung database made each call wait
+// until the function itself timed out; 8 s is an estimate above a normal cold
+// render (about 4 s) and is worth tuning against real timings.
+const UPSTREAM_TIMEOUT_MS = 8000;
 
 const ALLOWLIST_TTL_MS = 60 * 60 * 1000;
 // Serve the last good in-memory allowlist for up to 24 h when refresh fails,
@@ -202,6 +213,12 @@ async function fetchPlotContent(type, id, genres) {
   if (!res.ok || res.headers.get('x-plot-summary-state') === 'unknown') throw new Error('plot content unavailable');
   const parsed = await res.json();
   if (!Array.isArray(parsed?.articles) || !Array.isArray(parsed?.similar)) throw new Error('plot content malformed');
+  // The function says when an article or similar-titles read failed, so an empty
+  // block may not mean "none". Such an answer is stored for an hour, not a week
+  // (directTitlePage). A function too old to send the header answers as before.
+  // Only the header counts: the body cannot mark itself.
+  delete parsed.partial;
+  if (res.headers.get('x-plot-content-state') === 'partial') parsed.partial = true;
   return parsed;
 }
 
@@ -231,7 +248,8 @@ async function directTitlePage(type, slug, region, shared) {
     const hit = await readThrough({
       cache: shared.cache, waitUntil: shared.waitUntil, tier: 'content',
       key: tierKey('content', `${type}:${id}:${genres}`, TITLE_CACHE_VERSION),
-      fresh: TIERS.content.fresh, stale: TIERS.content.stale,
+      fresh: (value) => (value?.partial ? TIERS.contentPartial : TIERS.content).fresh,
+      stale: (value) => (value?.partial ? TIERS.contentPartial : TIERS.content).stale,
       load: () => fetchPlotContent(type, id, genres),
     });
     if (hit) plotContent = hit.value; else summaryUnknown = true;
@@ -268,6 +286,11 @@ export async function titlePage(request, type, slug, waitUntil) {
   }
   const params = new URLSearchParams({ type: rawType, slug: slug || '' });
   params.set('r', country);
+  // A crawler's render does not write this title to title_page_index. Those
+  // writes were a steady database load and failed 896 times in the 15 Dec 2026
+  // outage; the daily sitemap build fills keep-list titles from TMDB anyway.
+  // Not a security control: a spoofed crawler only skips its own write.
+  if (crawler) params.set('record', '0');
 
   // The page is the same for everyone in a region, so one copy per title and
   // region serves them all. The key is built from what the page actually
@@ -290,13 +313,22 @@ export async function titlePage(request, type, slug, waitUntil) {
   const shared = sharedCtx(new URL(request.url).origin, waitUntil);
   const render = () => renderTitle(rawType, slug, country, params, shared);
   if (cache) {
-    const hit = await lookup(cache, cacheKey, { method, render, waitUntil });
+    const hit = await lookup(cache, cacheKey, { method, render, waitUntil, keepSeconds: STALE_ERROR_SECONDS });
     if (hit) return hit;
   }
 
-  const response = await render();
+  let response;
+  try {
+    response = await render();
+  } catch {
+    response = htmlError(502, FALLBACK);
+  }
+  if (cache && response.status >= 500) {
+    const old = await lastGood(cache, cacheKey, { maxAgeSeconds: STALE_ERROR_SECONDS });
+    if (old) return old;
+  }
   if (cache && method === 'GET') {
-    const stored = keep(cache, cacheKey, response);
+    const stored = keep(cache, cacheKey, response, { keepSeconds: STALE_ERROR_SECONDS });
     if (waitUntil) waitUntil(stored); else await stored;
   }
   return tagged(response, 'miss');
@@ -339,6 +371,7 @@ async function renderTitle(rawType, slug, country, params, shared = sharedCtx(un
     const get = () => fetch(`${UPSTREAM}?${upstreamParams.toString()}`, {
       redirect: 'manual',
       headers: { accept: 'text/html', ...AUTH_HEADERS },
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
     });
     let upstream;
     try {

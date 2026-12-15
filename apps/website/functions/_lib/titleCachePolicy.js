@@ -50,6 +50,11 @@ export const TIERS = {
     data: 'editor summary, Plot articles and bylines, similar titles and their genre candidates',
     reason: 'Editorial and slow-moving. The weekly refresh is the one batched read per title. A failed or unknown read is never stored.',
   },
+  contentPartial: {
+    fresh: HOUR, stale: HOUR, source: 'the same reads, when the function reports an article or similar-titles read failed',
+    data: 'Plot content whose articles or similar titles may be empty only because the read behind them failed',
+    reason: 'Stored so a struggling database is not asked again on every visit, but for an hour, not a week: an empty block from a failed read must not stand in for "none". Gone before the next daily page rebuild, which reads it again.',
+  },
   recommendations: {
     fresh: 7 * DAY, stale: DAY, source: 'TMDB (no database)',
     data: 'TMDB "more like this" recommendations',

@@ -70,17 +70,18 @@ export async function peek(cache, key) {
  * never cached.
  *
  * @template T
- * @param {{ cache?: Cache, key: Request, tier: string, fresh: number | ((value: T) => number), stale: number,
+ * @param {{ cache?: Cache, key: Request, tier: string, fresh: number | ((value: T) => number), stale: number | ((value: T) => number),
  *   load: () => Promise<T>, waitUntil?: (p: Promise<unknown>) => void }} options
  * @returns {Promise<{ value: T, state: 'hit' | 'stale' | 'miss' } | null>}
  */
 export async function readThrough({ cache, key, tier, fresh, stale, load, waitUntil }) {
   const freshFor = (value) => (typeof fresh === 'function' ? fresh(value) : fresh);
+  const staleFor = (value) => (typeof stale === 'function' ? stale(value) : stale);
   const reload = () => {
     const pending = inFlight.get(key.url);
     if (pending) return pending;
     const next = Promise.resolve().then(load).then(async (value) => {
-      await put(cache, key, value, freshFor(value), stale);
+      await put(cache, key, value, freshFor(value), staleFor(value));
       return value;
     }).finally(() => inFlight.delete(key.url));
     inFlight.set(key.url, next);

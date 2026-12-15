@@ -257,8 +257,9 @@ Deno.test('measured: cold-isolate renders, keep-list reads with and without the 
   console.log('with keep state', JSON.stringify(withHint.calls), 'total', total(withHint.calls));
   // Without it, every cold isolate pages the whole keep-list (3 pages + the empty page that ends paging).
   assertEquals(without.calls['title_indexable_titles'] >= 4 * coldMix.length, true);
-  // With it, the only keep-list read left is the one small "similar titles" lookup per kept title.
-  assertEquals(withHint.calls['title_indexable_titles'], 15);
+  // With it, a kept title costs two small reads (the one-row check of the claim, and the
+  // "similar titles" lookup) and a title that is not kept costs none.
+  assertEquals(withHint.calls['title_indexable_titles'], 30);
   assertEquals(total(withHint.calls) <= total(without.calls) * 0.35, true);
 });
 
@@ -279,11 +280,10 @@ Deno.test('once an isolate holds a keep-list snapshot, similar titles use it', a
   assertEquals(calls['title_indexable_titles'], reads);
 });
 
-Deno.test('a keep state from the caller skips the lookup; anything else does not', async () => {
+Deno.test('a not-member keep state from the caller skips the lookup; no usable hint runs it', async () => {
   const { db, calls } = fakeDb();
   const data = createTitlePageData({ db: () => db, read: pagedRead(db), fallback: legacyKeep(db) });
   assertEquals(await data.keepStateFor('movie', 5, 'not-member'), 'not-member');
-  assertEquals(await data.keepStateFor('movie', 900_000, 'member'), 'member');
   assertEquals(calls['title_indexable_titles'], undefined);
   assertEquals(parseKeepHint('member'), 'member');
   assertEquals(parseKeepHint('not-member'), 'not-member');
@@ -291,4 +291,114 @@ Deno.test('a keep state from the caller skips the lookup; anything else does not
   // No usable hint: the lookup runs, as before.
   assertEquals(await data.keepStateFor('movie', 5, parseKeepHint('unknown')), 'member');
   assertEquals(calls['title_indexable_titles'] > 0, true);
+});
+
+// The keep hint is a public query parameter on a function with no JWT check, so
+// anyone can claim any title is kept. These run the same code the two request
+// paths in index.ts run: keepStateFor (page render) and keptPlotContent (?plot-content=1).
+const contentReads = (calls: Record<string, number>) =>
+  (calls['marketing_posts'] ?? 0) + (calls['list_items'] ?? 0) + (calls['get_title_editor_summary'] ?? 0);
+
+Deno.test('a forged member hint for a title that is not kept gets the not-kept answer and starts no content read', async () => {
+  const { db, calls } = fakeDb();
+  const data = createTitlePageData({ db: () => db, read: pagedRead(db), fallback: legacyKeep(db) });
+  // ?plot-content=1: null is the 404. Different genres each time, as a caller dodging the cache would send.
+  for (let i = 0; i < 20; i++) assertEquals(await data.keptPlotContent('movie', 900_000, [18, 100 + i], 'member'), null);
+  // The page render path.
+  for (let i = 0; i < 20; i++) assertEquals(await data.keepStateFor('movie', 900_000, 'member'), 'not-member');
+  assertEquals(contentReads(calls), 0);
+  // One one-row read for the title, then memory. Never the paged full-list read.
+  assertEquals(calls, { title_indexable_titles: 1 });
+});
+
+Deno.test('forged member hints for many titles cost one small read each, and no content read', async () => {
+  const { db, calls } = fakeDb();
+  const data = createTitlePageData({ db: () => db, read: pagedRead(db), fallback: legacyKeep(db) });
+  for (let id = 900_000; id < 900_050; id++) assertEquals(await data.keptPlotContent('movie', id, [18], 'member'), null);
+  assertEquals(calls, { title_indexable_titles: 50 });
+});
+
+Deno.test('an honest member hint on a cold isolate costs exactly one keep read, once', async () => {
+  const { db, calls } = fakeDb();
+  const data = createTitlePageData({ db: () => db, read: pagedRead(db), fallback: legacyKeep(db) });
+  assertEquals(await data.keepStateFor('movie', 5, 'member'), 'member');
+  assertEquals(calls, { title_indexable_titles: 1 });
+  for (let i = 0; i < 20; i++) assertEquals(await data.keepStateFor('movie', 5, 'member'), 'member');
+  assertEquals(calls, { title_indexable_titles: 1 });
+  // And the content is served: the one-row check, then the content reads (the
+  // second keep-list read is the similar-titles filter, as before).
+  const kept = await data.keptPlotContent('movie', 5, [18], 'member');
+  assertEquals(kept?.summaryState, 'loaded');
+  assertEquals(kept?.content.editorSummary, 'Editor words');
+  assertEquals(kept?.content.similar.map((row) => row.tmdb_id), [11]);
+  assertEquals(calls, { title_indexable_titles: 2, marketing_posts: 2, list_items: 1, get_title_editor_summary: 1 });
+});
+
+Deno.test('with a fresh keep-list snapshot the member hint is ignored and costs no read', async () => {
+  const { db, calls } = fakeDb();
+  const data = createTitlePageData({ db: () => db, read: pagedRead(db), fallback: legacyKeep(db) });
+  await data.keepKeys();
+  const reads = calls['title_indexable_titles'];
+  assertEquals(await data.keepStateFor('movie', 900_000, 'member'), 'not-member');
+  assertEquals(await data.keptPlotContent('movie', 900_000, [18], 'member'), null);
+  assertEquals(await data.keepStateFor('movie', 5, 'member'), 'member');
+  assertEquals(calls, { title_indexable_titles: reads });
+});
+
+Deno.test('a member hint that cannot be checked is unknown, never member, and the database is not hammered', async () => {
+  const { db, state, calls } = fakeDb();
+  state.down = true;
+  const data = createTitlePageData({ db: () => db, read: pagedRead(db), fallback: legacyKeep(db) });
+  for (let i = 0; i < 20; i++) assertEquals(await data.keepStateFor('movie', 5, 'member'), 'unknown');
+  assertEquals(await data.keptPlotContent('movie', 5, [18], 'member'), null);
+  // One failed one-row read, then the retry window. No content read at all.
+  assertEquals(calls, { title_indexable_titles: 1 });
+});
+
+// A failed article or similar-titles read used to look exactly like "none", and
+// the Cloudflare layer stored that for a week. keptPlotContent is what ?plot-content=1 answers with.
+Deno.test('a complete content answer says loaded, including a genuine "no articles"', async () => {
+  const { db } = fakeDb();
+  const data = createTitlePageData({ db: () => db, read: pagedRead(db), fallback: legacyKeep(db) });
+  const kept = await data.keptPlotContent('movie', 5, [18], 'member');
+  assertEquals(kept?.content.articles, []);
+  assertEquals(kept?.contentState, 'loaded');
+  assertEquals(kept?.summaryState, 'loaded');
+  // The state is a header in index.ts; the body keeps its old shape.
+  assertEquals(Object.keys(kept!.content).sort(), ['articles', 'editorSummary', 'similar']);
+});
+
+Deno.test('a failed article or similar-titles read says partial, and heals once the read works again', async () => {
+  let t = 0;
+  const { db, state } = fakeDb();
+  const data = createTitlePageData({ db: () => db, read: pagedRead(db), fallback: legacyKeep(db), now: () => t });
+  assertEquals(await data.keepStateFor('movie', 5, 'member'), 'member');
+  await data.editorSummary('movie', 5);
+  state.down = true;
+  const during = await data.keptPlotContent('movie', 5, [18], 'member');
+  assertEquals(during?.content.articles, []);
+  assertEquals(during?.content.similar, []);
+  assertEquals(during?.contentState, 'partial');
+  // The summary came from the cache, so only the content state says anything went wrong.
+  assertEquals(during?.summaryState, 'loaded');
+  assertEquals('partial' in during!.content, false);
+  state.down = false;
+  t += 31_000;
+  const after = await data.keptPlotContent('movie', 5, [18], 'member');
+  assertEquals(after?.contentState, 'loaded');
+  assertEquals(after?.content.similar.map((row) => row.tmdb_id), [11]);
+});
+
+Deno.test('a last good answer served while the database is down is not partial', async () => {
+  let t = 0;
+  const { db, state } = fakeDb();
+  const data = createTitlePageData({ db: () => db, read: pagedRead(db), fallback: legacyKeep(db), now: () => t });
+  await data.keepKeys();
+  const good = await data.keptPlotContent('movie', 5, [18], 'member');
+  state.down = true;
+  // Inside the keep-list snapshot's TTL, past nothing else: content is still fresh in memory.
+  t += 5 * 60_000;
+  const held = await data.keptPlotContent('movie', 5, [18], 'member');
+  assertEquals(held?.contentState, 'loaded');
+  assertEquals(held?.content, good?.content);
 });

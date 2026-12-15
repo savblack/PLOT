@@ -151,7 +151,11 @@ test('the hourly cron runs the signed-in watch, and wrangler.toml agrees', () =>
   const toml = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
   const cron = toml.match(/^SIGNIN_CRON = "([^"]+)"/m)[1];
   const crons = JSON.parse(toml.match(/^crons = (\[.*\])$/m)[1]);
-  assert.ok(crons.includes(cron), 'SIGNIN_CRON is one of the triggers');
+  // Paused since the 15 Dec 2026 outage: the hourly trigger is left out on
+  // purpose, and the file must then carry the exact line that restores it.
+  const restore = toml.match(/^#\s+crons = (\[.*\])$/m);
+  const paused = /^# PAUSED since/m.test(toml) && restore && JSON.parse(restore[1]).includes(cron);
+  assert.ok(crons.includes(cron) || paused, 'SIGNIN_CRON is one of the triggers, or its pause says how to restore it');
   assert.equal(watchFor(cron, { SIGNIN_CRON: cron }), 'signin');
   assert.equal(watchFor('*/5 * * * *', { SIGNIN_CRON: cron }), 'uptime');
   assert.equal(watchFor(cron, {}), 'uptime');
