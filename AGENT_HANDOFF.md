@@ -13,7 +13,15 @@ request says in plain words what to check first.
   (a bb harness worktree: outside the main checkout, not nested)
 - **Last updated:** 2026-12-15
 
-## Production check, 2026-12-15 07:40 UTC (read this first)
+**RESOLVED 2026-12-15 (later): production now has both #1959 migrations.** Read back through the
+read-only connector: both list_items rules check the list's owner, `is_premium` has the probing
+guard, ledger has 219 rows, and 0 rows exist where a list item's owner differs from its list's
+owner (nothing was planted before the fix). The ledger rows read "manual: claude, 2026-12-15,
+Savannah approved", so another session applied them by hand; this thread wrote nothing to
+production. The temporary write connector this thread proposed was removed. The integration
+itself is still not deploying (free plan, see AGENTS.md Commands, Deploy).
+
+## Production check, 2026-12-15 07:40 UTC (history; superseded by the line above)
 
 **#1959 is merged to `main` (`e30b46904`, 2026-12-15 00:22 UTC) but production has NOT
 applied its two migrations.** Savannah asked for the merge and for this check. Read through
