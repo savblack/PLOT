@@ -142,7 +142,7 @@ function IconCircleCheck({ filled }: { filled: boolean }) {
       <Polyline points="9 12 11 14 15 10" stroke="#fff" strokeWidth={2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   ) : (
-    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.border} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
+    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.borderControl} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
       <Circle cx={12} cy={12} r={10} />
     </Svg>
   );
@@ -2059,7 +2059,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   lsCount: { fontFamily: fontFamily.sans, fontSize: fontSize.xs, color: colors.textMuted, marginTop: 2 },
   lsCheck: {
     width: 22, height: 22, borderRadius: 11,
-    borderWidth: 1.5, borderColor: colors.borderStrong,
+    borderWidth: 1.5, borderColor: colors.borderControl,
     alignItems: 'center', justifyContent: 'center',
   },
   lsCheckOn: { backgroundColor: colors.accent, borderColor: colors.accent },
@@ -2081,7 +2081,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     flex: 1, backgroundColor: colors.surfaceSunken, borderRadius: radii.md,
     paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
     fontFamily: fontFamily.sans, fontSize: fontSize.md, color: colors.textPrimary,
-    borderWidth: 1, borderColor: colors.border,
+    borderWidth: 1, borderColor: colors.borderControl,
   },
   lsError: { fontFamily: fontFamily.sans, fontSize: fontSize.xs, color: colors.danger, marginTop: spacing.sm },
 });

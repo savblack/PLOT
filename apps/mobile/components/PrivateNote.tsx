@@ -32,7 +32,7 @@ export function PrivateNoteEditor({ id, type, title, store }: Props & { store: R
         <Text style={{ color: colors.textSecondary }}>{COPY.label}</Text>
         <TextInput accessibilityLabel={COPY.label} multiline autoFocus value={editor.draft} onChangeText={editor.setDraft} editable={!editor.busy}
           placeholder={COPY.placeholder} placeholderTextColor={colors.textMuted} textAlignVertical="top"
-          style={{ minHeight: 110, borderWidth: 1, borderColor: colors.border, borderRadius: 8, padding: 12, color: colors.textPrimary, fontSize: 16 }} />
+          style={{ minHeight: 110, borderWidth: 1, borderColor: colors.borderControl, borderRadius: 8, padding: 12, color: colors.textPrimary, fontSize: 16 }} />
         <Text style={{ color: colors.textMuted, fontSize: 12 }}>{COPY.privacy} {noteLength(editor.draft)}/{PRIVATE_NOTE_LIMIT}</Text>
         {!!editor.error && <Text accessibilityRole="alert" style={{ color: colors.textSecondary }}>{editor.error}</Text>}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end' }}>

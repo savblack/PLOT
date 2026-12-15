@@ -1902,7 +1902,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   feedbackInput: {
     backgroundColor: colors.surface, borderRadius: radii.md,
     padding: spacing.md, fontFamily: fontFamily.sans, fontSize: fontSize.sm,
-    color: colors.textPrimary, borderWidth: 1.5, borderColor: colors.border,
+    color: colors.textPrimary, borderWidth: 1.5, borderColor: colors.borderControl,
     minHeight: 120, lineHeight: 22,
   },
 });

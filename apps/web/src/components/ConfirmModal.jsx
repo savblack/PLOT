@@ -173,7 +173,7 @@ export default function ConfirmModal({ title, message, confirmLabel = COMMON.con
                   width: '100%',
                   boxSizing: 'border-box',
                   background: 'var(--surface-inset, transparent)',
-                  border: '1px solid var(--border-strong)',
+                  border: '1px solid var(--border-control)',
                   borderRadius: 'var(--radius-md, 8px)',
                   padding: '0.55rem 0.7rem',
                   fontSize: '0.85rem',

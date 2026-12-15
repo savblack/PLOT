@@ -285,7 +285,7 @@ export const makeStyles = (colors: Palette) => StyleSheet.create({
   radios: { gap: spacing.xs },
   radio: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radii.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   radioOn: { borderColor: colors.accent, backgroundColor: colors.accentDim },
-  radioDot: { width: 16, height: 16, borderRadius: 8, borderWidth: 2, borderColor: colors.borderStrong },
+  radioDot: { width: 16, height: 16, borderRadius: 8, borderWidth: 2, borderColor: colors.borderControl },
   radioDotOn: { borderColor: colors.accent, backgroundColor: colors.accent },
   radioText: { flex: 1, fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, color: colors.textPrimary },
   radioNote: { fontFamily: fontFamily.sans, fontSize: fontSize.xs, color: colors.textMuted },
