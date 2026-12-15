@@ -89,7 +89,7 @@ export const PLANS_PAGE = {
     annualBadge: '4 months free',
   },
   // Plan cards. `icon` keys map to the web page's icon set.
-  freeIntro: '14 days of everything, then keep one for free:',
+  freeIntro: '14 days of everything',
   freeCard: [
     { icon: 'track', label: 'Movies and TV, books and audiobooks, or games', note: 'Pick the one you keep tracking. The rest stays in your library, read-only' },
     { icon: 'rate', label: 'Ratings, reviews and private notes', note: 'Remember why you saved something' },

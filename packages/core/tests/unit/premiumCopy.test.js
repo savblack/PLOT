@@ -193,5 +193,5 @@ test('the Free plan says what is kept after the 14 days', () => {
   assert.match(free.a, /movies and TV, books and audiobooks, or games/);
   assert.match(free.a, /read-only, nothing you saved is removed/);
   assert.match(free.a, /once every 30 days/);
-  assert.match(PLANS_PAGE.freeIntro, /14 days of everything, then keep one for free/);
+  assert.equal(PLANS_PAGE.freeIntro, '14 days of everything');
 });
