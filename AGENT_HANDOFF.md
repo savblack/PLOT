@@ -36,6 +36,18 @@ Cause not known. Nothing was written to production. Next: Savannah checks the Su
 dashboard (Production project, Integrations, GitHub) for the failed or skipped run, or
 approves another route. Applying the migrations by hand to production needs her explicit yes.
 
+Update 07:55 UTC: Savannah asked for this to be fixed. Watched production for 12 minutes
+after #1963 (`e791e8181`, changes `catalog-search`) merged: still no migrations and
+`catalog-search` still dated 2026-12-13, so the integration is not deploying anything at
+all, functions included. Last thing it deployed: `title-page` at 2026-12-14 11:38 UTC.
+Supabase's status page reads all operational. The agent could not fix it: the connector is
+read-only, and both a direct database connection and a write-capable connector were refused
+by the session's permission check (not worked around). If the migrations are ever applied
+by hand, record them under the file versions exactly (`20261214100000`
+`list_items_parent_owner`, `20261214100100` `is_premium_no_probing`; production's ledger
+columns are version, statements, name, created_by, idempotency_key, rollback), or the
+integration will fail later with "Remote migration versions not found".
+
 ## State (2026-12-15)
 
 This branch is a CHECKPOINT of all the work in one place. It does not merge. The work that
