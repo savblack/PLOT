@@ -262,11 +262,12 @@ Scheduled to move the day. `/copy` comments edit the article using `title:`,
 `body:`, or `cta:`; `/publish-now`, `/regenerate`, `/pause`, `/resume`,
 `/generate`, and `/help` are also available. Captions remain in Buffer.
 
-`marketing-notion-mirror` runs every five minutes, same cadence as the Linear
-mirror. It creates missing pages, applies a Status or date edit, applies slash
+`marketing-notion-mirror` runs once a day, at 20:41 UTC (07:41 in Sydney). It
+creates missing pages, applies a Status or date edit, applies slash
 comments, then rewrites the page from the row. `marketing-notion-sync` can wake
-that comparison for one page. The sweep is what makes a missed webhook harmless
-for Status and the date. Notion does not send the previous property value, so
+that comparison for one page as soon as Notion's webhook arrives, so most edits apply
+at once. The daily sweep is what makes a missed webhook harmless for Status and the
+date, but a missed one can wait up to a day. Notion does not send the previous property value, so
 the sweep stores `notion_observed_status` and `notion_observed_date` and treats
 a difference as the only decision. That is the polling stand-in for Linear's
 `updatedFrom.stateId`.
