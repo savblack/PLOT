@@ -55,6 +55,7 @@
 import { adminClient } from '../_shared/supabaseAdmin.ts';
 import { reportError } from '../_shared/posthogLog.ts';
 import { alsoAs, readAlsoAsSubject } from '../_shared/alsoAs.ts';
+import { createLoadingCache } from '../_shared/ttlCache.ts';
 import {
   cacheItems, fetchWorkDescription, ISBN, type Item, lookupIsbns, MAX_ISBNS, OPENLIBRARY_WORK_ID, searchBooks,
 } from '../_shared/catalogBooks.ts';
@@ -128,6 +129,30 @@ async function igdbGames(clientId: string, token: string, query: string): Promis
 }
 
 /**
+ * The last answers IGDB gave, kept in this worker's memory for ten minutes.
+ * A search costs IGDB two requests (see askIgdb) and the box searches as you
+ * type, so the same words arrive again and again: a repeat is answered from
+ * here and costs IGDB nothing. IGDB's multiquery endpoint cannot merge the two
+ * instead: tried 15 Dec 2026, any block that uses `search` comes back empty.
+ * A failed search is never kept (retryAfterMs 0: the next one asks again).
+ */
+const gameSearches = createLoadingCache<Item[]>({
+  name: 'igdb_search', ttlMs: 10 * 60_000, maxStaleMs: 0, retryAfterMs: 0, loadTimeoutMs: TIMEOUT_MS * 3, maxEntries: 300,
+});
+
+async function searchGames(q: string): Promise<Item[]> {
+  // IGDB's query language: a quoted string. Strip quotes and backslashes so the
+  // caller cannot break out of it; `*` is its wildcard inside a `~` match.
+  const safe = q.replace(/["\\*]/g, ' ').trim();
+  let reason: unknown;
+  const hit = await gameSearches.get(safe.toLowerCase().replace(/\s+/g, ' '), () =>
+    askIgdb(safe).catch((error) => { reason = error; throw error; }));
+  if (!hit) throw reason ?? new Error('igdb search failed');
+  // Copies, so whatever the caller adds to an item never lands in the memory.
+  return hit.value.map((item) => ({ ...item }));
+}
+
+/**
  * Two questions to IGDB at once, because its text search does not know which
  * game is the well-known one: "minecraft" came back without Minecraft itself,
  * and "grand theft auto" led with a re-release and two mods.
@@ -136,14 +161,11 @@ async function igdbGames(clientId: string, token: string, query: string): Promis
  * The best-known come first, then the text matches fill the rest. If one of
  * the two fails the other still answers; the search fails only when both do.
  */
-async function searchGames(q: string): Promise<Item[]> {
+async function askIgdb(safe: string): Promise<Item[]> {
   const clientId = Deno.env.get('TWITCH_CLIENT_ID');
   const clientSecret = Deno.env.get('TWITCH_CLIENT_SECRET');
   if (!clientId || !clientSecret) throw new Error('igdb not configured');
   const token = await igdbAccessToken(clientId, clientSecret);
-  // IGDB's query language: a quoted string. Strip quotes and backslashes so the
-  // caller cannot break out of it; `*` is its wildcard inside a `~` match.
-  const safe = q.replace(/["\\*]/g, ' ').trim();
   const [text, rated] = await Promise.allSettled([
     igdbGames(clientId, token, `search "${safe}"; ${IGDB_GAME_FIELDS}; where ${IGDB_GAMES_ONLY}; limit ${LIMIT};`),
     igdbGames(clientId, token, `${IGDB_GAME_FIELDS}; where name ~ *"${safe}"* & total_rating_count > 0 & ${IGDB_GAMES_ONLY}; `
