@@ -5,6 +5,8 @@
 // than 7 days or the stored title changed. This module only dedupes the
 // payload and keeps that write off the page response.
 
+import { createRecentSet } from './ttlCache.ts';
+
 export type IndexedTitle = {
   media_type: 'movie' | 'tv';
   tmdb_id: number;
@@ -38,3 +40,31 @@ export function scheduleTitleIndexWrite(
     .then(() => undefined, () => undefined);
   if (waitUntil) waitUntil(pending);
 }
+
+// A render records its own title and up to twelve recommendations, and the
+// database already ignores a row it saw within 7 days. The call is still a
+// round trip, so an isolate remembers what it recorded and skips repeats.
+// The title is part of the key: a changed title is written again.
+export const TITLE_INDEX_WRITE_TTL_MS = 60 * 60 * 1000;
+const rowKey = (row: IndexedTitle) => `${row.media_type}:${row.tmdb_id}:${row.title}`;
+
+export function createTitleIndexThrottle(options: { ttlMs?: number; maxEntries?: number; now?: () => number } = {}) {
+  const recent = createRecentSet({
+    ttlMs: options.ttlMs ?? TITLE_INDEX_WRITE_TTL_MS,
+    maxEntries: options.maxEntries ?? 20000,
+    now: options.now,
+  });
+  return {
+    /** The rows not recorded by this isolate within the TTL, marked as recorded. */
+    claim(rows: readonly IndexedTitle[]): IndexedTitle[] {
+      const unique = uniqueTitleIndexRows(rows);
+      const fresh = new Set(recent.claim(unique.map(rowKey)));
+      return unique.filter((row) => fresh.has(rowKey(row)));
+    },
+    /** Called when the write failed, so the next render tries again. */
+    release(rows: readonly IndexedTitle[]): void {
+      recent.release(rows.map(rowKey));
+    },
+  };
+}
+

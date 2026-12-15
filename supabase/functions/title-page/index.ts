@@ -22,12 +22,15 @@ import { FOOTER_HTML } from './footer.generated.ts';
 import { serviceKey } from '../_shared/serviceKey.ts';
 import { hasServiceKeyBearer } from '../_shared/serviceBearer.ts';
 import { clampDescription, fitTitle } from '../_shared/seoText.ts';
-import { scheduleTitleIndexWrite, type IndexedTitle } from '../_shared/titlePageIndex.ts';
+import { createTitleIndexThrottle, scheduleTitleIndexWrite, type IndexedTitle } from '../_shared/titlePageIndex.ts';
+import { createTitlePageData } from '../_shared/titlePageData.ts';
+import type { CacheEvent } from '../_shared/ttlCache.ts';
+import { parseKeepHint } from '../_shared/titleKeepList.ts';
 import { reportError } from '../_shared/posthogLog.ts';
 import { renderTitlesSitemap, stripAdultFromSitemapXml } from '../_shared/titleSitemap.js';
 import { adultTitleReason, tmdbKeywordNames } from '../_shared/adultTitles.js';
 import { signupLinkFor } from '../_shared/signupLinks.generated.js';
-import { loadTitlePlotContent, loadTitleEditorSummary, type PlotContent } from '../_shared/titlePlotContent.ts';
+import type { PlotContent } from '../_shared/titlePlotContent.ts';
 
 const SITE = 'https://theplot.tv';
 const APP = 'https://app.theplot.tv';
@@ -105,7 +108,9 @@ ${FOOTER_HTML}
   const headers: Record<string, string> = {
     'Content-Type': 'text/html; charset=utf-8',
     'Cache-Control': cache
-      ? 'public, s-maxage=86400, stale-while-revalidate=604800'
+      // A day fresh, then at most one more day served at once while it rebuilds:
+      // where-to-watch is the shortest-lived thing on the page (titleCachePolicy.js).
+      ? 'public, s-maxage=86400, stale-while-revalidate=86400'
       : 'no-store',
     // Mirror the robots meta so cached HTML and non-HTML fetchers agree.
     ...(/<meta name="robots" content="noindex,follow/.test(head) ? { 'X-Robots-Tag': 'noindex,follow' } : {}),
@@ -309,6 +314,8 @@ async function titlesSitemap(req: Request, mode: string): Promise<Response> {
   return sitemapResponse((await storeTitlesSitemap()).xml);
 }
 
+// The per-title keep-list lookup. Only used when there is no keep-list snapshot
+// to answer from (see titleKeepList.ts): a cold isolate whose first load failed.
 // When the keep-list was last seen holding a row. Without a recent sighting a
 // miss may mean "the list is empty", which is not the same as "not kept".
 const KEEP_LIST_SEEN_TTL_MS = 10 * 60 * 1000;
@@ -324,7 +331,7 @@ async function keepListIsEmpty(): Promise<boolean | null> {
 // Returns 'member', 'not-member', or 'unknown'. 'unknown' covers a failed
 // lookup and an empty keep-list: the caller must not cache a noindex page
 // rendered under it, or an unloaded list would hide every page for a day.
-async function titleIsKeepIndexed(type: 'movie' | 'tv', id: number): Promise<'member' | 'not-member' | 'unknown'> {
+async function titleIsKeepIndexedFromDb(type: 'movie' | 'tv', id: number): Promise<'member' | 'not-member' | 'unknown'> {
   const { data, error } = await admin()
     .from('title_indexable_titles')
     .select('media_type')
@@ -350,11 +357,47 @@ async function titleIsKeepIndexed(type: 'movie' | 'tv', id: number): Promise<'me
   return 'not-member';
 }
 
+// Cache activity as one structured line per cache and event per minute: names
+// and counts only, never a row, an id or a key.
+const cacheLogAt = new Map<string, number>();
+function logCacheEvent(event: CacheEvent) {
+  const id = event.cache + ':' + event.event;
+  const now = Date.now();
+  if (now - (cacheLogAt.get(id) ?? 0) < 60_000) return;
+  cacheLogAt.set(id, now);
+  console.warn(JSON.stringify({ fn: 'title-page', ...event }));
+}
+
+// The keep-list is read once per 10 minutes per isolate, not once per render.
+// Reads for articles, genre candidates and editor summaries are cached alike.
+const pageData = createTitlePageData({
+  db: admin,
+  read: async () => {
+    try {
+      return await readKeepList();
+    } catch (err) {
+      reportError('title-page', 'title_indexable_titles read failed:', String(err));
+      throw err;
+    }
+  },
+  fallback: titleIsKeepIndexedFromDb,
+  onEvent: logCacheEvent,
+});
+const titleIsKeepIndexed = pageData.keepStateFor;
+const indexThrottle = createTitleIndexThrottle();
+
 async function titleIndexAllowlist(): Promise<Response> {
   let keys: string[] = [];
+  let stale = false;
   let failed = false;
   try {
-    keys = (await readKeepList()).map((row) => `${row.media_type}:${row.tmdb_id}`);
+    const snapshot = await pageData.keepKeys();
+    if (snapshot) {
+      keys = [...snapshot.keys];
+      stale = snapshot.stale;
+    } else {
+      failed = true;
+    }
   } catch (err) {
     reportError('title-page', 'keep-list allowlist read failed:', String(err));
     failed = true;
@@ -372,31 +415,44 @@ async function titleIndexAllowlist(): Promise<Response> {
   return new Response(JSON.stringify({ keys }), {
     headers: {
       'Content-Type': 'application/json',
-      'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400',
+      // Served from a stale snapshot (the refresh failed): let the edge ask again soon.
+      'Cache-Control': stale ? 'public, s-maxage=300' : 'public, s-maxage=3600, stale-while-revalidate=86400',
     },
   });
 }
 
 function recordTitles(rows: IndexedTitle[]) {
   const runtime = (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime;
-  scheduleTitleIndexWrite(rows, async (unique) => {
-    const { error } = await admin().rpc('record_title_page_index', { p_rows: unique });
-    if (error) reportError('title-page', 'title_page_index write failed:', error.message);
+  // Rows this isolate already recorded within the hour are not sent again.
+  const fresh = indexThrottle.claim(rows);
+  scheduleTitleIndexWrite(fresh, async (unique) => {
+    try {
+      const { error } = await admin().rpc('record_title_page_index', { p_rows: unique });
+      if (!error) return;
+      indexThrottle.release(unique);
+      reportError('title-page', 'title_page_index write failed:', error.message);
+    } catch (err) {
+      indexThrottle.release(unique);
+      throw err;
+    }
   }, runtime ? (promise) => runtime.waitUntil(promise) : undefined);
 }
 
 Deno.serve(async (req) => {
   const url = new URL(req.url);
+  // What the caller already knows about this title's keep-list state, so a cold
+  // isolate does not read the database to answer it again.
+  const keepHint = parseKeepHint(url.searchParams.get('keep'));
   if (url.searchParams.get('plot-content') === '1') {
     const type = url.searchParams.get('type');
     const id = Number(url.searchParams.get('id'));
     const genres = (url.searchParams.get('genres') || '').split(',').map(Number)
       .filter((value) => Number.isInteger(value) && value > 0).slice(0, 10);
     if ((type !== 'movie' && type !== 'tv') || !Number.isInteger(id) || id <= 0) return new Response(null, { status: 400 });
-    if (await titleIsKeepIndexed(type, id) !== 'member') return new Response(null, { status: 404 });
+    if (await titleIsKeepIndexed(type, id, keepHint) !== 'member') return new Response(null, { status: 404 });
     let content: PlotContent = { articles: [], similar: [] };
-    try { content = await loadTitlePlotContent(admin(), type, id, genres); } catch { /* Optional content must not fail the page. */ }
-    const editor = await loadTitleEditorSummary(admin(), type, id);
+    try { content = await pageData.plotContent(type, id, genres); } catch { /* Optional content must not fail the page. */ }
+    const editor = await pageData.editorSummary(type, id);
     content.editorSummary = editor.summary;
     return new Response(JSON.stringify(content), { headers: { 'Content-Type': 'application/json', 'Cache-Control': editor.state === 'unknown' ? 'no-store' : 'public, s-maxage=3600', 'X-Plot-Summary-State': editor.state } });
   }
@@ -433,16 +489,16 @@ Deno.serve(async (req) => {
   // An adult title is never indexable, keep-list or not, so it skips the lookup.
   // The shared body below works out `isAdult` again for the Cloudflare renderer.
   const adultBeforeLookup = adultTitleReason({ type, id, adult: data.adult, keywords: tmdbKeywordNames(data) }) !== null;
-  const keepState = adultBeforeLookup ? 'not-member' as const : await titleIsKeepIndexed(type, id);
+  const keepState = adultBeforeLookup ? 'not-member' as const : await titleIsKeepIndexed(type, id, keepHint);
   const keepIndexed = keepState === 'member';
   let plotContent: PlotContent = { articles: [], similar: [] };
   let summaryState: 'loaded' | 'unknown' = 'loaded';
   if (keepIndexed) {
     try {
-      plotContent = await loadTitlePlotContent(admin(), type, id,
+      plotContent = await pageData.plotContent(type, id,
         (data.genres || []).map((g: { id: number }) => g.id).filter(Number.isInteger));
     } catch { /* Optional content must not fail the page. */ }
-    const editor = await loadTitleEditorSummary(admin(), type, id);
+    const editor = await pageData.editorSummary(type, id);
     plotContent.editorSummary = editor.summary;
     summaryState = editor.state;
   }

@@ -810,7 +810,8 @@ test('cold allowlist failure falls back to edge function and does not cache a no
     // The edge function's no-store is passed through
     assert.equal(response.headers.get('cache-control'), 'no-store');
     // Not stored in the edge cache
-    assert.equal(cache.store.size, 0, 'a no-store page must not be cached');
+    // (The stable TMDB record and recommendations have their own tiers and are stored.)
+    assert.equal([...cache.store.keys()].filter((k) => !k.includes('title-cache.plot.invalid')).length, 0, 'a no-store page must not be cached');
     // All three legs were attempted
     assert.ok(calls.some((u) => u.host === 'tmdb-proxy.sav-black.workers.dev'), 'TMDB Worker was called');
     assert.ok(calls.some((u) => u.searchParams.get('index-allowlist') === '1'), 'allowlist was attempted');

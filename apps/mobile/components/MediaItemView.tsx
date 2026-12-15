@@ -125,8 +125,8 @@ export default function MediaItemView({ itemId }: { itemId: string }) {
                 <Text style={styles.meta}>{group ? FREE_PLAN.readOnly[group] : FREE_PLAN.readOnly.any}</Text>
               </>
             )}
-            {!readOnly && <Text style={styles.label}>{MEDIA_ITEM.statusHeading}</Text>}
-            {!readOnly && <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel={MEDIA_ITEM.statusHeading}>
+            {!readOnly && <Text style={styles.label}>{row ? MEDIA_ITEM.statusHeading : MEDIA_ITEM.saveHeading}</Text>}
+            {!readOnly && <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel={row ? MEDIA_ITEM.statusHeading : MEDIA_ITEM.saveHeading}>
               {MEDIA_STATUSES.map((status: string) => (
                 <Chip
                   key={status}
