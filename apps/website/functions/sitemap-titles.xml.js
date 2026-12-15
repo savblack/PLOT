@@ -5,6 +5,6 @@ import { sitemapPage } from './_lib/sitemap.js';
 
 const UPSTREAM = `${SUPABASE_FN}/title-page?sitemap=1`;
 
-export async function onRequest({ request, waitUntil }) {
-  return sitemapPage(request, UPSTREAM, waitUntil);
+export async function onRequest({ request, waitUntil, env }) {
+  return sitemapPage(request, UPSTREAM, waitUntil, env);
 }
