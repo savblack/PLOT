@@ -4,7 +4,7 @@
 the iPhone app and the server found one medium security gap in the database, a few smaller
 ones, and several bugs and slow spots. This branch holds the fixes for all of them. Three pull
 requests are open with every check green: #1959 (database rules), #1960 (server and site),
-#1961 (web and iPhone apps). Nothing is merged. Savannah decides when to merge; each pull
+#1961 (web and iPhone apps). #1959 is merged (`e30b46904`) but not yet live on production, see "Production check" below; #1960 and #1961 are not merged. Savannah decides when to merge; each pull
 request says in plain words what to check first.
 
 - **Owner:** Claude Code (bb thread `thr_5v6cn7fd48`), for Savannah
@@ -12,6 +12,29 @@ request says in plain words what to check first.
 - **Worktree:** `~/.bb/plugins/environment-git-worktree/host-data/worktrees/thr_5v6cn7fd48-1/PLOT`
   (a bb harness worktree: outside the main checkout, not nested)
 - **Last updated:** 2026-12-15
+
+## Production check, 2026-12-15 07:40 UTC (read this first)
+
+**#1959 is merged to `main` (`e30b46904`, 2026-12-15 00:22 UTC) but production has NOT
+applied its two migrations.** Savannah asked for the merge and for this check. Read through
+the read-only Supabase connector in bb (`bb mcp-gateway call supabase__...`, slug `supabase`,
+account org `tvmrnepoujyqgsfqunzg`, projects PLOT Staging `uzrhfivnhdcfieuaxzip` and PLOT
+Production `mkegtssedjyqldysvzga`):
+
+- Production `supabase_migrations.schema_migrations`: 217 rows, latest `20261213120000`.
+  `20261214100000` and `20261214100100` are absent. The live `list_items` insert rule is
+  still `(select auth.uid()) = user_id` and `is_premium` has no `request.path` guard.
+- Staging has both (latest `20261214100100`, new rule and guard live).
+- The Supabase integration posted no check on `e30b46904` or on any commit since
+  `c4f6b901c` (2026-12-13 09:13 UTC, "Supabase Preview: success"). It did still deploy
+  functions after that: production `title-page` was updated 2026-12-14 11:38 UTC, matching
+  `835ddc0b4`. No trace of the migrations in production's Postgres log for 00:15 to 02:00 UTC.
+- "Supabase deploy guard" and "Migration drift (nightly)" are `disabled_manually`, so nothing
+  raised an alarm. Do not re-enable them without Savannah's yes.
+
+Cause not known. Nothing was written to production. Next: Savannah checks the Supabase
+dashboard (Production project, Integrations, GitHub) for the failed or skipped run, or
+approves another route. Applying the migrations by hand to production needs her explicit yes.
 
 ## State (2026-12-15)
 
