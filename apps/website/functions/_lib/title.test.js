@@ -374,6 +374,85 @@ async function withCache(run, upstream = () => new Response('<!doctype html>page
   }
 }
 
+// Crawler renders must not write title_page_index (15 Dec 2026 outage); people's do.
+test('a crawler render asks the function not to record; a browser render does not', async () => {
+  const fnCalls = (calls) => calls.filter((u) => u.pathname.endsWith('/title-page'));
+  await withCache(async ({ get, calls }) => {
+    await get('https://theplot.tv/movie/cacheable-title', { country: 'US' }, 'crawled-title', 'movie', 'GET', { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1)' });
+    const fn = fnCalls(calls);
+    assert.ok(fn.length > 0, 'the function rendered the page');
+    for (const u of fn) assert.equal(u.searchParams.get('record'), '0');
+  });
+  await withCache(async ({ get, calls }) => {
+    await get('https://theplot.tv/movie/cacheable-title', { country: 'US' }, 'visited-title', 'movie', 'GET', { 'user-agent': 'Mozilla/5.0 Safari/605' });
+    const fn = fnCalls(calls);
+    assert.ok(fn.length > 0, 'the function rendered the page');
+    for (const u of fn) assert.equal(u.searchParams.get('record'), null);
+  });
+});
+
+// Stale-on-error (15 Dec 2026 outage): a failed render serves the last good copy.
+function ageEntries(cache, ms) {
+  for (const [url, res] of cache.store) {
+    const headers = new Headers(res.headers);
+    headers.set('X-Plot-Stored-At', String(Number(headers.get('X-Plot-Stored-At')) - ms));
+    cache.store.set(url, new Response(res.body, { status: res.status, headers }));
+  }
+}
+const DAY = 24 * 3600 * 1000;
+const PAGE = () => new Response('<!doctype html>good page', { status: 200, headers: { 'cache-control': SHAREABLE } });
+const DOWN = () => new Response('error code: 522', { status: 522 });
+
+test('a failed render serves the last good copy, even long expired', async () => {
+  let failing = false;
+  await withCache(async ({ get, cache, settle }) => {
+    await get('https://theplot.tv/movie/cacheable-title');
+    await settle();
+    ageEntries(cache, 20 * DAY);
+    failing = true;
+    const res = await get('https://theplot.tv/movie/cacheable-title');
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('x-plot-cache'), 'stale-error');
+    assert.equal(await res.text(), '<!doctype html>good page');
+    await settle();
+    // The failure did not overwrite the good copy.
+    assert.equal((await get('https://theplot.tv/movie/cacheable-title')).headers.get('x-plot-cache'), 'stale-error');
+  }, () => (failing ? DOWN() : PAGE()));
+});
+
+test('a failed render with no copy, or one past 30 days, fails as before', async () => {
+  let failing = true;
+  await withCache(async ({ get }) => {
+    const res = await get('https://theplot.tv/movie/cacheable-title');
+    assert.ok(res.status >= 500);
+    assert.notEqual(res.headers.get('x-plot-cache'), 'stale-error');
+  }, () => DOWN());
+  await withCache(async ({ get, cache, settle }) => {
+    failing = false;
+    await get('https://theplot.tv/movie/cacheable-title');
+    await settle();
+    ageEntries(cache, 31 * DAY);
+    failing = true;
+    assert.ok((await get('https://theplot.tv/movie/cacheable-title')).status >= 500);
+  }, () => (failing ? DOWN() : PAGE()));
+});
+
+test('a stale-error copy keeps its noindex and its region', async () => {
+  let failing = false;
+  const adult = () => new Response('<!doctype html>adult', { status: 200, headers: { 'cache-control': SHAREABLE, 'x-robots-tag': 'noindex, follow' } });
+  await withCache(async ({ get, cache, settle }) => {
+    await get('https://theplot.tv/movie/cacheable-title?r=AU');
+    await settle();
+    ageEntries(cache, 10 * DAY);
+    failing = true;
+    const au = await get('https://theplot.tv/movie/cacheable-title?r=AU');
+    assert.equal(au.headers.get('x-plot-cache'), 'stale-error');
+    assert.equal(au.headers.get('x-robots-tag'), 'noindex, follow');
+    // The US page was never stored, so it is not served the AU copy.
+    assert.ok((await get('https://theplot.tv/movie/cacheable-title')).status >= 500);
+  }, () => (failing ? DOWN() : adult()));
+});
+
 test('cacheable: only pages and canonical redirects the function marked shareable', () => {
   assert.equal(cacheable(200, SHAREABLE), true);
   assert.equal(cacheable(301, 'public, s-maxage=86400'), true);

@@ -1,5 +1,5 @@
 import { assertEquals } from 'jsr:@std/assert@1';
-import { scheduleTitleIndexWrite, uniqueTitleIndexRows, type IndexedTitle } from './titlePageIndex.ts';
+import { scheduleTitleIndexWrite, shouldRecordTitles, uniqueTitleIndexRows, type IndexedTitle } from './titlePageIndex.ts';
 
 const movie = (id: number, title: string): IndexedTitle => ({ media_type: 'movie', tmdb_id: id, title });
 const show = (id: number, title: string): IndexedTitle => ({ media_type: 'tv', tmdb_id: id, title });
@@ -44,4 +44,11 @@ Deno.test('scheduleTitleIndexWrite skips an empty payload and swallows a failed 
     handed = promise;
   });
   await handed;
+});
+
+Deno.test('shouldRecordTitles skips only an explicit record=0 (a crawler render)', () => {
+  assertEquals(shouldRecordTitles('0'), false);
+  assertEquals(shouldRecordTitles(null), true);
+  assertEquals(shouldRecordTitles('1'), true);
+  assertEquals(shouldRecordTitles(''), true);
 });

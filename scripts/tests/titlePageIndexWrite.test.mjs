@@ -32,6 +32,10 @@ test('title index write is a conditional upsert and stays off the page response'
   assert.doesNotMatch(migration, /\b(drop|alter) table\b/i);
 
   assert.match(page, /rpc\('record_title_page_index'/);
+  // A crawler render (record=0 from Cloudflare) skips the write; the daily
+  // sitemap fill still records keep-list titles through the same RPC.
+  assert.match(page, /if \(shouldRecordTitles\(url\.searchParams\.get\('record'\)\)\) recordTitles\(/);
+  assert.match(page, /async function fillMissingTitles[\s\S]*?rpc\('record_title_page_index'/);
   assert.match(page, /runtime\.waitUntil\(promise\)/);
   assert.doesNotMatch(page, /from\('title_page_index'\)[\s\S]{0,240}upsert/);
 });
