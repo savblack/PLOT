@@ -45,6 +45,25 @@ whether or not books and games are visible.
 - [ ] The copy below is rewritten and ready to merge. It is true today and wrong the
       moment the rule is on.
 
+### To switch on books and games (the code is already on `main`, switched off)
+
+Everything for books and games is merged and idle. Each step needs Savannah's yes.
+
+1. Set three function secrets in production: `CATALOG_SEARCH_ENABLED`,
+   `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`. Until they exist, `catalog-search`
+   refuses every search, whatever the apps ask.
+2. Merge the on-switch pull request. It is three things and nothing else:
+   `MEDIA_CATALOG_ENABLED = true` in `packages/core/features.js`,
+   `pnpm run import-engine` (regenerates
+   `supabase/functions/_shared/importEngine.generated.js`, which is what lets the
+   import worker accept Goodreads and StoryGraph files), and the first test in
+   `packages/core/tests/unit/catalogSwitchedOff.test.js`, which pins the switch as off.
+   Web shows books and games as soon as this deploys. iPhone shows them with the next
+   App Store build cut after it.
+3. Merge the plan wording (pull request #1941). It has no switch of its own: the
+   pricing page, About and Terms change for everyone when it merges.
+4. Write the `free_type_rule` row ("On the day", below).
+
 ### Copy that mentions the 7-day trial, or describes the old free plan
 
 Some of it switches by itself, for a signed-in person, because the apps read
