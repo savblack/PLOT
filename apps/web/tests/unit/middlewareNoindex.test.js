@@ -98,3 +98,11 @@ test('the CSP permits the curated Australian Guide logo hosts', async () => {
     assert.match(csp, new RegExp(`https://${host.replaceAll('.', '\\.')}(?:[ ;]|$)`), host);
   }
 });
+
+test('book covers may follow Open Library\'s redirect to archive.org', async () => {
+  const { CSP, PREVIEW_CSP } = await import('../../../../functions/_middleware.js');
+  for (const policy of [CSP, PREVIEW_CSP]) {
+    const img = policy.split(';').find(part => part.trim().startsWith('img-src'));
+    for (const host of ['https://covers.openlibrary.org', 'https://archive.org', 'https://*.archive.org']) assert.ok(img.split(' ').includes(host), host);
+  }
+});
