@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { durableFrom, pullThrough, readDurable, writeDurable } from './durableStore.js';
+import { durableFrom, pullThrough, readDurable, readDurableValue, writeDurable } from './durableStore.js';
+import { readThrough, tierKey, durableKey } from './sharedCache.js';
 import { sitemapPage, sitemapDurableKey, SITEMAP_CACHE_VERSION } from './sitemap.js';
 import { marketingFeedPage } from './whats-on.js';
 import { ADULT_RULES_VERSION } from './titleRenderer.generated.js';
@@ -176,4 +177,70 @@ test('What\'s On: unreachable with no R2 copy is the 502 fallback as before', as
     const res = await marketingFeedPage(new Request('https://theplot.tv/whats-on'), null, waitUntil, env);
     assert.equal(res.status, 502);
   }, () => Promise.reject(new Error('unreachable')));
+});
+
+// Title content tier in R2 (sharedCache.readThrough's `durable` layer).
+
+const CKEY = tierKey('content', 'movie:603:18,28', 13);
+const contentRead = (bucket, load, cache) => readThrough({
+  cache, key: CKEY, tier: 'content', durable: bucket,
+  fresh: (v) => (v?.partial ? 3600 : 7 * 86400), stale: (v) => (v?.partial ? 3600 : 2 * 86400), load,
+});
+
+function ageValues(bucket, ms) {
+  for (const o of bucket.objects.values()) {
+    const entry = JSON.parse(o.body);
+    entry.storedAt -= ms;
+    o.body = JSON.stringify(entry);
+  }
+}
+// The fake bucket's put keeps options.customMetadata; values carry no metadata.
+const valueBucket = () => {
+  const b = fakeBucket();
+  b.put = async function (key, body) { this.puts++; this.objects.set(key, { body, customMetadata: {} }); };
+  return b;
+};
+
+test('content tier: a load is written to R2; the next cold data centre reads R2 without loading', async () => {
+  const bucket = valueBucket();
+  let loads = 0;
+  const first = await contentRead(bucket, async () => { loads++; return { articles: [{ slug: 'a' }], similar: [] }; });
+  assert.equal(first.state, 'miss');
+  const stored = await readDurableValue(bucket, durableKey(CKEY));
+  assert.equal(stored.fresh, 7 * 86400);
+  const second = await contentRead(bucket, async () => { loads++; return {}; });
+  assert.equal(second.state, 'durable');
+  assert.deepEqual(second.value.articles, [{ slug: 'a' }]);
+  assert.equal(loads, 1);
+});
+
+test('content tier: a partial answer keeps its one-hour windows in R2 too', async () => {
+  const bucket = valueBucket();
+  await contentRead(bucket, async () => ({ articles: [], similar: [], partial: true }));
+  const stored = await readDurableValue(bucket, durableKey(CKEY));
+  assert.equal(stored.fresh, 3600);
+  ageValues(bucket, 2 * HOUR);
+  let loads = 0;
+  await contentRead(bucket, async () => { loads++; return { articles: [], similar: [] }; });
+  assert.equal(loads, 1, 'past its hour, it is read again');
+});
+
+test('content tier: a failed load stores nothing, and falls back to R2 only inside its windows', async () => {
+  const empty = valueBucket();
+  assert.equal(await contentRead(empty, async () => { throw new Error('db down'); }), null);
+  assert.equal(empty.puts, 0, 'a failure is never stored');
+
+  const bucket = valueBucket();
+  await contentRead(bucket, async () => ({ articles: [{ slug: 'kept' }], similar: [] }));
+  ageValues(bucket, 8 * DAY);
+  const stale = await contentRead(bucket, async () => { throw new Error('db down'); });
+  assert.equal(stale.state, 'stale');
+  assert.equal(stale.value.articles[0].slug, 'kept');
+  ageValues(bucket, 2 * DAY);
+  assert.equal(await contentRead(bucket, async () => { throw new Error('db down'); }), null);
+});
+
+test('content tier: without a bucket readThrough is unchanged', async () => {
+  const hit = await contentRead(null, async () => ({ articles: [], similar: [] }));
+  assert.equal(hit.state, 'miss');
 });

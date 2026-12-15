@@ -154,3 +154,44 @@ export async function pullThrough({ bucket, key, kind, render, maxStaleSeconds, 
   if (failure) throw failure;
   return response;
 }
+
+/**
+ * A JSON value stored with its own windows, for sharedCache.readThrough's
+ * second layer. Null when missing, unbound, malformed, or on an R2 fault.
+ *
+ * @param {R2Bucket | null} bucket
+ * @param {string} key
+ * @returns {Promise<{ value: unknown, storedAt: number, fresh: number, stale: number } | null>}
+ */
+export async function readDurableValue(bucket, key) {
+  if (!bucket) return null;
+  try {
+    const object = await bucket.get(key);
+    if (!object) return null;
+    const entry = JSON.parse(await object.text());
+    if (!entry || !(Number(entry.storedAt) > 0) || entry.value === undefined) return null;
+    return { value: entry.value, storedAt: Number(entry.storedAt), fresh: Number(entry.fresh) || 0, stale: Number(entry.stale) || 0 };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Store a loaded JSON value with the windows it was given. Never throws. Only
+ * ever called with a value that loaded successfully: a failed load stores
+ * nothing, here as in the Cache API.
+ *
+ * @param {R2Bucket | null} bucket
+ * @param {string} key
+ * @param {unknown} value
+ * @param {number} fresh seconds
+ * @param {number} stale seconds
+ */
+export async function writeDurableValue(bucket, key, value, fresh, stale, now = Date.now()) {
+  if (!bucket || !(fresh > 0)) return;
+  try {
+    await bucket.put(key, JSON.stringify({ storedAt: now, fresh, stale, value }), { httpMetadata: { contentType: 'application/json' } });
+  } catch {
+    log('value-write', 'failed');
+  }
+}

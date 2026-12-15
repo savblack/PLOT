@@ -8,6 +8,7 @@ import { FOOTER_HTML } from './footer.generated.js';
 import { renderTitlePage, ADULT_RULES_VERSION } from './titleRenderer.generated.js';
 import { readThrough, tierKey, peek, put } from './sharedCache.js';
 import { TIERS, isSettled } from './titleCachePolicy.js';
+import { durableFrom } from './durableStore.js';
 
 // Bumped 2026-12-13 when the SEO recovery stack (keep-list, US default region,
 // kept-page Plot content, editor summaries) was rebuilt on top of the
@@ -50,8 +51,8 @@ let allowlistMemory = { keys: null, at: 0, stale: false };
 
 // Where shared, persistent data lives: the Cache API, keyed by tier. Absent
 // outside Cloudflare (local node tests), where every read loads directly.
-function sharedCtx(origin, waitUntil) {
-  return { cache: globalThis.caches && globalThis.caches.default, waitUntil, origin };
+function sharedCtx(origin, waitUntil, env) {
+  return { cache: globalThis.caches && globalThis.caches.default, waitUntil, origin, durable: durableFrom(env) };
 }
 
 async function fetchAllowlist() {
@@ -245,8 +246,10 @@ async function directTitlePage(type, slug, region, shared) {
   let summaryUnknown = false;
   if (keepIndexed) {
     const genres = (data.genres || []).map((genre) => genre.id).filter(Number.isInteger).slice(0, 10).join(',');
+    // The content tier also lives in R2 (SITE_CACHE) when bound: it is most of
+    // the marketing_posts reads, and every cold data centre asked again.
     const hit = await readThrough({
-      cache: shared.cache, waitUntil: shared.waitUntil, tier: 'content',
+      cache: shared.cache, waitUntil: shared.waitUntil, tier: 'content', durable: shared.durable,
       key: tierKey('content', `${type}:${id}:${genres}`, TITLE_CACHE_VERSION),
       fresh: (value) => (value?.partial ? TIERS.contentPartial : TIERS.content).fresh,
       stale: (value) => (value?.partial ? TIERS.contentPartial : TIERS.content).stale,
@@ -266,8 +269,9 @@ async function directTitlePage(type, slug, region, shared) {
  * @param {string} slug
  * @param {(promise: Promise<unknown>) => void} [waitUntil] Pages Functions' context.waitUntil,
  *   so storing a page never delays the reader. Without it the store is awaited.
+ * @param {{ SITE_CACHE?: R2Bucket }} [env] Pages bindings; the content tier uses R2 when SITE_CACHE is bound
  */
-export async function titlePage(request, type, slug, waitUntil) {
+export async function titlePage(request, type, slug, waitUntil, env) {
   const rawType = type === 'tv' ? 'tv' : 'movie';
   const crawler = isCrawler(request);
   // Crawlers always see the canonical US page so Google indexes one consistent
@@ -310,7 +314,7 @@ export async function titlePage(request, type, slug, waitUntil) {
   const method = request.method === 'HEAD' ? 'HEAD' : 'GET';
   const cache = globalThis.caches && globalThis.caches.default;
   const cacheKey = new Request(`${new URL(request.url).origin}/${rawType}/${encodeURIComponent(slug || '')}?r=${country}&v=${TITLE_CACHE_VERSION}&a=${ADULT_RULES_VERSION}`, { method: 'GET' });
-  const shared = sharedCtx(new URL(request.url).origin, waitUntil);
+  const shared = sharedCtx(new URL(request.url).origin, waitUntil, env);
   const render = () => renderTitle(rawType, slug, country, params, shared);
   if (cache) {
     const hit = await lookup(cache, cacheKey, { method, render, waitUntil, keepSeconds: STALE_ERROR_SECONDS });
