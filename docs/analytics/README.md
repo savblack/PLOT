@@ -318,7 +318,10 @@ and none of `signup_cta_clicked` / `login_click` / `save_cta_clicked` /
 `signup_form_viewed` / `signup_form_started` / `signup_submit_clicked` /
 `user_signed_up` / `user_logged_in` / `premium_link_clicked` /
 `search_result_opened` (the last two are the marketing site's See Premium links
-and homepage search picks, added to the cohort on 2026-11-19).
+and homepage search picks, added to the cohort on 2026-11-19) /
+`signup_link_clicked` (the affiliate pills on the public title pages, added on
+2026-12-13) / `try_list_title_added` / `try_list_title_removed` (the homepage's
+try before sign-up list, added on 2026-12-13).
 
 Those first three matter more than they look. They fire from the marketing and
 server-rendered surfaces on `theplot.tv` — the very host the crawlers hit — so
@@ -647,6 +650,25 @@ marketing site never hands off to mobile.
 
 Before 2026-11-19 a picked result was a save intent with `src=hero_search`; it now opens the public title page, and saving from there carries `src=title_page`. The app side of `src=hero_search` (open the title after signup, save nothing on its own) still applies to links that carry it.
 
+### Affiliate links on the public title pages
+
+Under Where to watch on `/movie/<slug>-<id>` and `/tv/<slug>-<id>` the services
+are plain labels. Since 2026-12-13 the one exception is a service the app has
+an approved affiliate program for in the visitor's region
+(`packages/core/signupLinks.js`): that pill is a link to the sign-up page.
+
+| Event | Fires from | When | Properties |
+|---|---|---|---|
+| `signup_link_clicked` | `apps/website/title-page.js` | An affiliate pill was clicked. It opens in a new tab, so there is no failure to report | the app's `signupLinkClickProps` (`service`, `provider_id`, `tmdb_id`, `media_type`, `region`) plus `source: 'title_page'` |
+
+It is the app's own event, so one chart counts sign-up clicks from the app and
+the site. App events carry no `source`. The event is not in the Tier 1 action,
+so anonymous site visitors do not count as engaged people.
+
+It was added to the Bots cohort's negations on 2026-12-13 (see "Bots" above).
+The link opens a new tab, so the visitor may never send `$pageleave`, and a
+real person whose only action was this click would otherwise be filed as a bot.
+
 The query text is never sent from either side, only whether one was typed and
 its length. The title waits in the browser for 24 hours, so a signup confirmed
 on another device or a day later does not resume it.
@@ -690,10 +712,11 @@ The picks wait in the visitor's browser for 24 hours on each side of the hop
 (the homepage, then the app), so a signup finished on another device or a day
 later saves nothing. The search text is never sent.
 
-Still to do in PostHog: add `try_list_title_added` and
-`try_list_title_removed` to the human-intent list in the Bots / Real visitors
-cohort (see "If you add an event that signals human intent" above): they fire
-from theplot.tv, which Tier 1 does not cover.
+`try_list_title_added` and `try_list_title_removed` are on the human-intent
+list of the Bots cohort (553124) since 2026-12-13 (see "If you add an event
+that signals human intent" above): they fire from theplot.tv, which Tier 1 does
+not cover. Real visitors (494034) was left alone. It lists no marketing-site
+click, and a visitor who adds a title is already kept out of Bots.
 
 ## Title awards
 

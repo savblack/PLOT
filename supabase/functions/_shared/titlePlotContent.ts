@@ -1,7 +1,8 @@
 import type { Database } from './database.types.ts';
 import noindexSlugs from '../../../marketing/seo/noindex-slugs.json' with { type: 'json' };
+import { createLoadingCache, type LoadingCache } from './ttlCache.ts';
 
-type Client = ReturnType<typeof import('npm:@supabase/supabase-js@2').createClient<Database>>;
+export type TitleDb = ReturnType<typeof import('npm:@supabase/supabase-js@2').createClient<Database>>;
 const excluded = new Set(noindexSlugs);
 const visible = ['approved', 'published', 'partially_published'];
 
@@ -11,7 +12,49 @@ export type PlotContent = {
   editorSummary?: string | null;
 };
 
-export async function loadTitleEditorSummary(db: Client, type: 'movie' | 'tv', id: number): Promise<{ summary: string | null; state: 'loaded' | 'unknown' }> {
+type Articles = PlotContent['articles'];
+type Candidate = {
+  media_type: string;
+  tmdb_id: number;
+  title: string | null;
+  poster_path: string | null;
+  genre_ids: number[];
+};
+
+/**
+ * Per-isolate caches for the reads one render makes. Passing none keeps the
+ * old behaviour of reading the database on every call.
+ *   articles / candidates / summaries: loaded once per TTL per title (or per
+ *     genre set) and served stale if a refresh fails.
+ *   keptKeys: the keep-list snapshot ("movie:123" keys), or null when none is
+ *     available, in which case the keep-list is read from the database.
+ */
+export type PlotContentCaches = {
+  articles: LoadingCache<Articles>;
+  candidates: LoadingCache<Candidate[]>;
+  summaries: LoadingCache<string | null>;
+  keptKeys?: () => Promise<ReadonlySet<string> | null>;
+};
+
+const CONTENT_TTL_MS = 10 * 60 * 1000;
+const CONTENT_MAX_STALE_MS = 6 * 60 * 60 * 1000;
+
+export function createPlotContentCaches(
+  keptKeys?: PlotContentCaches['keptKeys'],
+  onEvent?: Parameters<typeof createLoadingCache>[0]['onEvent'],
+  now?: () => number,
+): PlotContentCaches {
+  const common = { ttlMs: CONTENT_TTL_MS, maxStaleMs: CONTENT_MAX_STALE_MS, retryAfterMs: 30_000, loadTimeoutMs: 6_000, onEvent, now };
+  return {
+    articles: createLoadingCache<Articles>({ ...common, name: 'title_articles', maxEntries: 1000 }),
+    // Up to 300 rows each, and the key is a genre set, so keep few.
+    candidates: createLoadingCache<Candidate[]>({ ...common, name: 'genre_candidates', maxEntries: 60 }),
+    summaries: createLoadingCache<string | null>({ ...common, name: 'editor_summary', maxEntries: 1000 }),
+    keptKeys,
+  };
+}
+
+export async function loadTitleEditorSummary(db: TitleDb, type: 'movie' | 'tv', id: number): Promise<{ summary: string | null; state: 'loaded' | 'unknown' }> {
   try {
     // The RPC is introduced by the pending migration, so generated production types lag this branch.
     // Called on `db`, not as a detached function: supabase-js reads `this` inside rpc(), so a
@@ -25,28 +68,43 @@ export async function loadTitleEditorSummary(db: Client, type: 'movie' | 'tv', i
   }
 }
 
-// Each lookup is one bounded read. Failures omit only the affected block.
-export async function loadTitlePlotContent(db: Client, type: 'movie' | 'tv', id: number, genres: number[]): Promise<PlotContent> {
+/**
+ * The editor summary, read once per TTL per title. A missing summary (null) is
+ * a good answer and is cached; a failed read is not, and serves the last good
+ * summary if there is one, else 'unknown' so the page is not cached without it.
+ */
+export async function loadTitleEditorSummaryCached(
+  db: TitleDb,
+  type: 'movie' | 'tv',
+  id: number,
+  cache: LoadingCache<string | null>,
+): Promise<{ summary: string | null; state: 'loaded' | 'unknown' }> {
+  const hit = await cache.get(`${type}:${id}`, async () => {
+    const result = await loadTitleEditorSummary(db, type, id);
+    if (result.state === 'unknown') throw new Error('editor summary unavailable');
+    return result.summary;
+  });
+  return hit ? { summary: hit.value, state: 'loaded' } : { summary: null, state: 'unknown' };
+}
+
+async function fetchArticles(db: TitleDb, type: 'movie' | 'tv', id: number): Promise<{ articles: Articles; complete: boolean }> {
   const articleQuery = (ref: { media_type: string; id?: number; tmdb_id?: number }) =>
     db.from('marketing_posts')
       .select('slug,copy,tmdb_refs,scheduled_for')
-      .contains('tmdb_refs', [ref])
+      // tmdb_refs is jsonb, so the filter value must be a JSON string. Passing the
+      // array itself makes supabase-js build a Postgres array literal and print each
+      // object as "[object Object]", which the database rejects with a 400.
+      .contains('tmdb_refs', JSON.stringify([ref]))
       .in('status', visible)
       .lte('scheduled_for', new Date().toISOString())
       .order('scheduled_for', { ascending: false })
       .limit(30);
-  const [postsById, postsByTmdbId, titlesResult] = await Promise.allSettled([
+  const results = await Promise.allSettled([
     articleQuery({ media_type: type, id }),
     articleQuery({ media_type: type, tmdb_id: id }),
-    genres.length
-      ? db.from('list_items')
-        .select('media_type,tmdb_id,title,poster_path,genre_ids')
-        .overlaps('genre_ids', genres)
-        .order('tmdb_id', { ascending: true })
-        .limit(300)
-      : Promise.resolve({ data: [], error: null }),
   ]);
-  const posts = [postsById, postsByTmdbId]
+  const complete = results.every((result) => result.status === 'fulfilled' && !result.value.error);
+  const posts = results
     .flatMap((result) => result.status === 'fulfilled' && !result.value.error ? result.value.data || [] : []);
   const articles = [...new Map(posts.map((post) => [post.slug, post])).values()]
     .filter((p) => p.slug && !excluded.has(p.slug) && Array.isArray(p.tmdb_refs)
@@ -55,21 +113,66 @@ export async function loadTitlePlotContent(db: Client, type: 'movie' | 'tv', id:
     .sort((a, b) => b.scheduled_for.localeCompare(a.scheduled_for))
     .slice(0, 3)
     .map((p) => ({ slug: p.slug!, title: String((p.copy as { page_title?: string } | null)?.page_title || p.slug) }));
+  return { articles, complete };
+}
 
-  const candidates = titlesResult.status === 'fulfilled' && !titlesResult.value.error ? titlesResult.value.data || [] : [];
-  const unique = new Map<string, typeof candidates[number]>();
-  for (const row of candidates) {
+async function fetchCandidates(db: TitleDb, genres: number[]): Promise<{ rows: Candidate[]; complete: boolean }> {
+  if (!genres.length) return { rows: [], complete: true };
+  const [result] = await Promise.allSettled([
+    db.from('list_items')
+      .select('media_type,tmdb_id,title,poster_path,genre_ids')
+      .overlaps('genre_ids', genres)
+      .order('tmdb_id', { ascending: true })
+      .limit(300),
+  ]);
+  const ok = result.status === 'fulfilled' && !result.value.error;
+  return { rows: ok ? (result.value.data || []) as Candidate[] : [], complete: ok };
+}
+
+// Each lookup is one bounded read. Failures omit only the affected block.
+export async function loadTitlePlotContent(
+  db: TitleDb,
+  type: 'movie' | 'tv',
+  id: number,
+  genres: number[],
+  caches?: PlotContentCaches,
+): Promise<PlotContent> {
+  const [articleResult, candidateResult] = await Promise.all([
+    caches
+      ? caches.articles.get(`${type}:${id}`, async () => {
+        const { articles, complete } = await fetchArticles(db, type, id);
+        if (!complete) throw new Error('article read incomplete');
+        return articles;
+      }).then((hit) => hit?.value ?? [])
+      : fetchArticles(db, type, id).then((result) => result.articles),
+    caches
+      ? caches.candidates.get([...genres].sort((a, b) => a - b).join(','), async () => {
+        const { rows, complete } = await fetchCandidates(db, genres);
+        if (!complete) throw new Error('candidate read incomplete');
+        return rows;
+      }).then((hit) => hit?.value ?? [])
+      : fetchCandidates(db, genres).then((result) => result.rows),
+  ]);
+  const articles = articleResult;
+
+  const unique = new Map<string, Candidate>();
+  for (const row of candidateResult) {
     if ((row.media_type !== 'movie' && row.media_type !== 'tv') || !row.title || row.tmdb_id === id && row.media_type === type) continue;
     unique.set(`${row.media_type}:${row.tmdb_id}`, row);
   }
   const ids = [...unique.values()].map((row) => row.tmdb_id);
   if (!ids.length) return { articles, similar: [] };
-  const { data: kept, error } = await db.from('title_indexable_titles')
-    .select('media_type,tmdb_id').in('tmdb_id', ids);
-  if (error) return { articles, similar: [] };
-  const keptKeys = new Set((kept || []).map((row) => `${row.media_type}:${row.tmdb_id}`));
+  // The keep-list snapshot answers this in memory; with no snapshot, ask the database.
+  let keptKeys = caches?.keptKeys ? await caches.keptKeys() : null;
+  if (!keptKeys) {
+    const { data: kept, error } = await db.from('title_indexable_titles')
+      .select('media_type,tmdb_id').in('tmdb_id', ids);
+    if (error) return { articles, similar: [] };
+    keptKeys = new Set((kept || []).map((row) => `${row.media_type}:${row.tmdb_id}`));
+  }
+  const kept = keptKeys;
   const similar = [...unique.values()]
-    .filter((row) => keptKeys.has(`${row.media_type}:${row.tmdb_id}`))
+    .filter((row) => kept.has(`${row.media_type}:${row.tmdb_id}`))
     .map((row) => ({
       media_type: row.media_type as 'movie' | 'tv',
       tmdb_id: row.tmdb_id,
