@@ -25,6 +25,13 @@ export function uniqueTitleIndexRows(rows: readonly IndexedTitle[]): IndexedTitl
   return [...unique.values()];
 }
 
+// The Cloudflare side sends record=0 for a crawler's render: the daily sitemap
+// build fills keep-list titles itself, so a crawl need not write. Anything
+// else, including a request without the parameter, records as before.
+export function shouldRecordTitles(value: string | null): boolean {
+  return value !== '0';
+}
+
 // Starts the write and returns immediately. waitUntil, when the edge runtime
 // provides it, keeps the isolate alive until the promise settles. A rejection
 // is swallowed here so a failed index write cannot fail the page.

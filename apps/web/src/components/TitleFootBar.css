@@ -219,7 +219,7 @@
 .foot-bar-date input {
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   border-radius: 14px;
   background: var(--surface);
   color: var(--text-primary);
@@ -238,7 +238,7 @@
 .foot-bar-field--review textarea { border: none; background: var(--surface-sunken); }
 /* Private: outlined and see-through, so it never looks like the review above it. */
 .foot-bar-field--private { background: transparent; box-shadow: inset 0 0 0 1px var(--border-strong); }
-.foot-bar-field--private textarea { border: 1px dashed var(--border-strong); background: transparent; }
+.foot-bar-field--private textarea { border: 1px dashed var(--border-control); background: transparent; }
 
 .foot-bar-count { margin-top: 0.25rem; text-align: right; font-size: 0.7rem; color: var(--text-muted); }
 .foot-bar-count--near { color: var(--accent-text); }

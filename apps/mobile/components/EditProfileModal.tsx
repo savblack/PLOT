@@ -235,7 +235,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     backgroundColor: colors.surface, borderRadius: radii.md,
     paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
     fontFamily: fontFamily.sans, fontSize: fontSize.md, color: colors.textPrimary,
-    borderWidth: 1, borderColor: colors.border,
+    borderWidth: 1, borderColor: colors.borderControl,
   },
   bio: { minHeight: 90, textAlignVertical: 'top' },
 
@@ -251,7 +251,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   sectionRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
   checkbox: {
     width: 18, height: 18, borderRadius: 4, borderWidth: 1.5,
-    borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center',
+    borderColor: colors.borderControl, alignItems: 'center', justifyContent: 'center',
   },
   checkboxOn: { backgroundColor: colors.accent, borderColor: colors.accent },
   sectionLabel: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, color: colors.textPrimary },

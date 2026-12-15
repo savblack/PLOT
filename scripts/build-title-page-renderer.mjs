@@ -35,7 +35,9 @@ const helpers = (between('const SITE =', 'function notFound()') + between('type 
 const body = between('  const isMovie =', '\n});')
   // The sampled Supabase path records titles for the sitemap. The Cloudflare
   // renderer has no service role credential and must not make this write.
-  .replace(/\n  recordTitles\(\[\n[\s\S]*?\n  \]\);\n/, '\n')
+  // It is guarded by shouldRecordTitles (crawler renders skip it); the whole
+  // statement goes, guard included.
+  .replace(/\n  (?:if \(shouldRecordTitles\([^\n]*\)\) )?recordTitles\(\[\n[\s\S]*?\n  \]\);\n/, '\n')
   // The edge function's keepState-unknown early return is handled by the
   // Cloudflare layer (directTitlePage returns null); strip it here.
   .replace(/\n  \/\/ An uncertain keep-list or summary lookup[\s\S]*?return result;\n  \}\n/, '\n')

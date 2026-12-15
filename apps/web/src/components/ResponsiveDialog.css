@@ -139,7 +139,7 @@
   flex: 0 0 auto;
   display: grid;
   place-items: center;
-  border: 1.5px solid var(--border-strong);
+  border: 1.5px solid var(--border-control);
   border-radius: 6px;
 }
 .add-list-row.selected .add-list-check { border-color: var(--accent); background: var(--accent); }
@@ -149,7 +149,7 @@
 
 .add-list-create { padding: 1.25rem; }
 .add-list-create label { display: block; margin-bottom: 0.45rem; font-size: 0.8rem; font-weight: 600; }
-.add-list-create input { width: 100%; padding: 0.7rem 0.8rem; border: 1px solid var(--border-strong); border-radius: var(--radius-md); outline: 0; background: var(--surface-raised); color: var(--text-primary); }
+.add-list-create input { width: 100%; padding: 0.7rem 0.8rem; border: 1px solid var(--border-control); border-radius: var(--radius-md); outline: 0; background: var(--surface-raised); color: var(--text-primary); }
 .add-list-create input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }
 .add-list-create > p { margin: 0.55rem 0 1.25rem; color: var(--text-muted); font-size: 0.72rem; line-height: 1.5; }
 .add-list-error { margin: -0.65rem 0 1rem; color: var(--danger); font-size: 0.75rem; }

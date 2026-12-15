@@ -149,6 +149,6 @@
 .wt-field { display: flex; flex-direction: column; gap: 0.4rem; }
 .wt-search {
   height: 44px; padding: 0 1rem; border-radius: var(--radius-pill);
-  border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-primary); font: inherit;
+  border: 1px solid var(--border-control); background: var(--surface); color: var(--text-primary); font: inherit;
 }
 .cl-paused-note { margin: 0; padding: 0 8px; font-size: 0.8125rem; line-height: 1.45; color: var(--text-secondary); }

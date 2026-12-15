@@ -4,13 +4,19 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { configure } from '../../config.js';
-import {
+import { forceCatalogSwitch } from '../support/catalogSwitch.js';
+
+// Books and games are switched off on main (MEDIA_CATALOG_ENABLED). These tests
+// describe the switched-on behaviour, so they force the switch on before core
+// loads. The switched-off behaviour is pinned in catalogSwitchedOff.test.js.
+forceCatalogSwitch(true);
+const { configure } = await import('../../config.js');
+const {
   saveMediaItem, searchCatalog, loadMediaLibrary, lookupCatalogIsbns, updateMediaItem, removeMediaItem, loadCatalogItem,
   loadAlsoAs, loadMediaLibraryStats, loadLibraryRow, LIBRARY_SELECT,
-} from '../../mediaLibrary.js';
-import { progressPercent } from '../../mediaShelves.js';
-import { createInMemorySupabase } from '../support/inMemorySupabase.js';
+} = await import('../../mediaLibrary.js');
+const { progressPercent } = await import('../../mediaShelves.js');
+const { createInMemorySupabase } = await import('../support/inMemorySupabase.js');
 
 // Inline ids stand in for catalog rows; nothing here names a real title.
 const BOOK = { id: 'item-1', kind: 'book', title: 'A Test Book' };

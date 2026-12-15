@@ -198,8 +198,10 @@ export const HIDDEN_NOTIFICATION_TYPES = Object.freeze([
  * is only needed before that source is added.
  *
  * On here means on for everyone on web the moment it reaches `main`. Before
- * that, the steps in docs/ops/free-plan-switch-on.md ("Before the day") have
- * to be done: the production function secrets, the iPhone build and the
- * rewritten plan copy.
+ * that, the steps in docs/ops/free-plan-switch-on.md ("To switch on") had to
+ * be done: the production function secrets, the iPhone build and the
+ * rewritten plan copy. Switching it back off is this one line plus
+ * `pnpm run import-engine` and the pinned assertion at the top of
+ * tests/unit/catalogSwitchedOff.test.js.
  */
 export const MEDIA_CATALOG_ENABLED = true;
