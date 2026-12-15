@@ -31,7 +31,8 @@ Follow-ups actioned (15 Dec, second pass):
 - 53 outline declarations moved to `--border-control` / `colors.borderControl` across 38 web and mobile files (search, inputs, textareas, selects, empty checks and radios, episode check, the Plans billing switch track).
 - `scripts/build-changelog.mjs`: optional `removed` bucket. `apps/website/data/changelog.json`: entry 2026.12.2 under Removed; page and copy module regenerated.
 - Figma: SettingsSwitch off track outlined; phone Pricing frame now has the story band, Questions and footer.
-- Left alone on purpose: `.broadcast-guide button, .broadcast-guide select` (one rule shared with buttons), the mobile sign-in input (hard-coded colour, not a token), SelectCircle over artwork (white ring), wrapper cards and labelled tiles.
+- Third pass: broadcast guide selects and the iPhone sign-in fields moved to the new colour too. Figma changelog mockup shows the 2026.12.2 entry.
+- Left alone on purpose: SelectCircle over artwork (a white ring on a dark disc, already well over 3:1), wrapper cards and labelled tiles.
 
 ## Checks
 
