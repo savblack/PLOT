@@ -131,10 +131,23 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+/* The Stage B pages carry no side padding of their own: their rails and chip
+   rows bleed with `margin-inline: -16px`, which assumes the shell supplies the
+   gutter. The live shell supplies none (live pages pad themselves with --gut),
+   so it is added here, for the Stage B page roots only. For You opts out on
+   phones in ForYou.css; a live page shown inside this shell keeps its own. */
+.app-shell--stage-b .app-main-inner:has(> :is(.hb-page, .lb-page, .cb-page, .sb-page, .hs-page, .in-page, .st-page, .nt-page, .sl-page, .pf-page)) {
+  padding-inline: 16px;
+}
 @media (min-width: 1024px) {
   .app-shell--stage-b { --header-h: 72px; --tabbar-h: 0px; }
   .app-shell--stage-b .app-main { top: 72px; }
   .app-shell--stage-b .app-main-inner { max-width: 1200px; }
+  .app-shell--stage-b .app-main-inner:has(> :is(.hb-page, .lb-page, .cb-page, .sb-page, .hs-page, .in-page, .st-page, .nt-page, .sl-page, .pf-page, .fy-page)) {
+    /* border-box: 1200px of content plus the two gutters. */
+    max-width: 1264px;
+    padding-inline: 32px;
+  }
 }
 
 /* Without a photo the avatar is the solid accent circle from the mockup. */

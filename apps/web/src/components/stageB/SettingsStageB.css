@@ -36,6 +36,9 @@
 .st-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .st-row-label { flex: 1; min-width: 0; }
 .st-row-main .st-row-label { flex: none; }
+/* Beside a value the label keeps its width and the value gives way: a long
+   email used to squeeze "Email" to nothing and draw over it. */
+.st-row-label:has(+ .st-row-value) { flex: 1 0 auto; }
 .st-row-note { font-size: 13px; font-weight: 500; line-height: 18px; color: var(--text-muted); }
 .st-row-value { flex: 0 1 auto; min-width: 0; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .st-chevron { flex: none; color: var(--text-primary); }
