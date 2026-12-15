@@ -27,7 +27,6 @@ export default function CommunityPage() {
 
         <p className="legal-label">Legal</p>
         <h1>Community Standards</h1>
-        <p className="legal-owner">Operated by Savannah Black</p>
         <p className="legal-meta">Last updated: September 2026</p>
 
         <p>Plot is a place to keep track of what you watch and what you thought of it. It is small, and it is meant to feel calm. These standards describe what is not welcome here, what happens when something crosses the line, and how to tell us.</p>
