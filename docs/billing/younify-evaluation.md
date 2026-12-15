@@ -8,7 +8,7 @@ account connection has occurred. Direct streaming remains unadvertised.
 
 | Requirement | Public evidence | Plot decision / remaining proof |
 | --- | --- | --- |
-| Native compatibility | SDK 1.0.8 advertises React Native 0.81; Plot currently installs Expo 57 / RN 0.86.3 | Requires a development build and real iOS/Android compile/link tests; Expo Go cannot establish compatibility with an unbundled native SDK |
+| Native compatibility | SDK 1.0.8 advertises React Native 0.81; Plot currently installs Expo 57 / RN 0.86.3 | Requires a development build and real iPhone compile/link tests; Expo Go cannot establish compatibility with an unbundled native SDK |
 | Installation | React Native instructions require CocoaPods and an Android Maven dependency repository | Prepare an Expo config plugin after SDK approval; do not hand-edit generated native projects |
 | Linking | Published SDK platforms are native; no browser SDK is listed | Browser linking is unverified. Only after provider confirmation should web offer a mobile-linking handoff |
 | Australian coverage | Product page names services but provides no region matrix | Confirm Australian Netflix, Prime Video, Disney+, Apple TV, Paramount+ and HBO Max accounts separately; ask about Stan, Binge and other local services |
