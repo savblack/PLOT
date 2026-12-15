@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { PLANS_PAGE } from '../../copy/plansPage.js';
+import { PLANS_PAGE, ASSURANCES_WITHOUT_CARD_TRIAL } from '../../copy/plansPage.js';
 import { SETTINGS_VIEW } from '../../copy/settingsView.js';
 import { TRACKING } from '../../copy/tracking.js';
 
@@ -124,7 +124,8 @@ test('free stays free and does not inherit the premium trial', () => {
   assert.equal(PLANS_PAGE.free.price, '$0');
   assert.equal(PLANS_PAGE.free.planNote, 'Free plan, always');
   const free = PLANS_PAGE.faqs.find(item => item.q === 'What happens to Free?');
-  assert.match(free.a, /stay available/);
+  assert.match(free.a, /Free stays free/);
+  assert.doesNotMatch(free.a, /follow|profile/i);
 });
 
 test('smart lists are a Premium benefit that exists', () => {
@@ -160,4 +161,15 @@ test('the upgrade sheet states the same prices and trial as the plans page', () 
   assert.equal(PLANS_PAGE.billing.annualBadge, '4 months free');
   assert.equal((36 - 24) / 3, 4);
   for (const line of [S.trialTitle, S.seeAll, S.yearlyPrice, S.monthlyPrice, ...Object.values(S.price), ...Object.values(S.afterTrial)]) assert.doesNotMatch(line, /—/);
+});
+
+test('the assurance lines without a card trial promise no trial', () => {
+  assert.deepEqual(ASSURANCES_WITHOUT_CARD_TRIAL, ['Everything free today stays free']);
+});
+
+test('Settings credits name IGDB while games are switched on', async () => {
+  const { MEDIA_CATALOG_ENABLED } = await import('../../features.js');
+  assert.equal(SETTINGS_VIEW.credits.igdbName, 'IGDB');
+  if (MEDIA_CATALOG_ENABLED) assert.match(SETTINGS_VIEW.credits.igdbNotice, /IGDB/);
+  else assert.equal(SETTINGS_VIEW.credits.igdbNotice, null);
 });

@@ -41,7 +41,7 @@ test('annotations cannot reach event or legacy history writers', async () => {
   assert.throws(() => buildWatchEvent(annotation, 'owner'), /not a watch/);
   for (const enabled of [false, true]) {
     configure({ importEventsEnabled: enabled, supabaseClient: { rpc() { assert.fail('No annotation RPC on watch path'); }, from() { assert.fail('No annotation history writes'); } } });
-    assert.deepEqual(await writeImportSelection({ userId: 'owner', resolved: [{ ...annotation, status: 'matched' }], summaryRows: [] }), { inserted: 0, failed: 1, duplicates: 0 });
+    assert.deepEqual(await writeImportSelection({ userId: 'owner', resolved: [{ ...annotation, status: 'matched' }], summaryRows: [] }), { inserted: 0, failed: 1, duplicates: 0, failures: [{ error_kind: 'client_state', transient: false, count: 1 }] });
   }
 });
 
@@ -52,11 +52,11 @@ test('annotation writer uses dedicated batched storage and pauses behind its own
   const rows = identifyImportEntries(Array.from({ length: 51 }, (_, i) => ({ status: 'matched', tmdbId: matched.movie.id, mediaType: 'movie', annotationScope: 'movie', eventId: i, annotation: { kind: 'rating', rating: 8, ratedAt: null } })), 'trakt', 'synthetic batch');
   const calls = [];
   configure({ importAnnotationsEnabled: true, supabaseClient: { rpc: async (name, args) => { calls.push({ name, args }); return calls.length === 2 ? { error: new Error('offline') } : { data: { inserted: args.p_records.length, duplicates: 0 } }; } } });
-  assert.deepEqual(await writeImportedAnnotations({ userId: 'owner', resolved: rows }), { inserted: 50, duplicates: 0, failed: 1 });
+  assert.deepEqual(await writeImportedAnnotations({ userId: 'owner', resolved: rows }), { inserted: 50, duplicates: 0, failed: 1, failures: [{ error_kind: 'unknown', transient: false, count: 1 }] });
   assert.ok(calls.every(call => call.name === 'import_saved_annotations'));
   assert.deepEqual(calls.map(call => call.args.p_records.length), [50, 1]);
   configure({ importAnnotationsEnabled: false });
-  assert.deepEqual(await writeImportedAnnotations({ userId: 'owner', resolved: rows }), { inserted: 0, duplicates: 0, failed: 51 });
+  assert.deepEqual(await writeImportedAnnotations({ userId: 'owner', resolved: rows }), { inserted: 0, duplicates: 0, failed: 51, failures: [{ error_kind: 'client_state', transient: false, count: 51 }] });
   assert.equal(calls.length, 2);
 });
 
@@ -85,7 +85,7 @@ test('mixed document routes annotations independently and reports a retryable pa
   const first = await writeImportDocument(input, { onProgress: (done, total) => progress.push([done, total]) });
   assert.equal(first.inserted, 1);
   assert.equal(first.failed, 1);
-  assert.deepEqual(first.annotations, { inserted: 0, duplicates: 0, failed: 1 });
+  assert.deepEqual(first.annotations, { inserted: 0, duplicates: 0, failed: 1, failures: [{ error_kind: 'unknown', transient: false, count: 1 }] });
   assert.deepEqual(progress.at(-1), [2, 2]);
   assert.deepEqual(calls.map(call => call.name), ['import_watch_events', 'import_saved_annotations']);
   retry = true;
@@ -102,7 +102,7 @@ test('mixed document validates rollout flags and duplicate review before any wri
   const client = { rpc() { assert.fail('No writes before review'); }, from() { assert.fail('No history writes'); } };
   for (const [importEventsEnabled, importAnnotationsEnabled] of [[false, true], [true, false]]) {
     configure({ importEventsEnabled, importAnnotationsEnabled, supabaseClient: client });
-    assert.deepEqual(await writeImportDocument({ userId: 'owner', resolved: rows, summaryRows: [] }), { inserted: 0, duplicates: 0, failed: 2 });
+    assert.deepEqual(await writeImportDocument({ userId: 'owner', resolved: rows, summaryRows: [] }), { inserted: 0, duplicates: 0, failed: 2, failures: [{ error_kind: 'client_state', transient: false, count: 2 }] });
   }
   configure({ importEventsEnabled: true, importAnnotationsEnabled: true });
   await assert.rejects(writeImportDocument({ userId: 'owner', resolved: rows, summaryRows: [] }), /Duplicate review/);

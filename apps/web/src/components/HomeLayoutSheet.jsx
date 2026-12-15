@@ -11,6 +11,7 @@ import { useState } from 'react';
 import { DISCOVER_VIEW } from '@plot/core/copy/discoverView.js';
 import { CARD_STYLES, UI_DENSITIES } from '@plot/core/uiPrefs.js';
 import { MAX_HOME_PINS } from '@plot/core/homeLayout.js';
+import { CUSTOM_LOOKS_ENABLED } from '@plot/core/features.js';
 import ResponsiveDialog from './ResponsiveDialog.jsx';
 import { useStableClose } from '../hooks/useDialogClose.js';
 import ReorderRows, { Chevron } from './ReorderRows.jsx';
@@ -87,6 +88,9 @@ export default function HomeLayoutSheet({
         <SegmentedRow label={C.densityLabel} value={prefs.density} options={UI_DENSITIES} names={C.density} onChange={onDensity} />
         <SegmentedRow label={C.cardStyleLabel} value={prefs.cardStyle} options={CARD_STYLES} names={C.cardStyle} onChange={onCardStyle} />
 
+        {/* Pinned shelves (Premium) are hidden with CUSTOM_LOOKS_ENABLED. The free
+            Look and Shelves parts stay, and saved pins are left as stored. */}
+        {CUSTOM_LOOKS_ENABLED && <>
         <h3 className="home-layout-heading">{C.pinsTitle}</h3>
         <p className="home-layout-sheet-intro home-layout-sub">{premium ? C.pinsBody : C.pinsLocked}</p>
         {premium && pins.length === 0 && <p className="home-layout-empty">{C.pinsEmpty}</p>}
@@ -111,6 +115,7 @@ export default function HomeLayoutSheet({
         )}
         {premium && picking && <PinPicker groups={pinGroups} onPick={(pin) => { onPin(pin); setPicking(false); }} onCancel={() => setPicking(false)} />}
         {!premium && <button type="button" className="btn btn-secondary home-layout-pin-add" onClick={onUpgrade}>{C.pinsUpgrade}</button>}
+        </>}
 
         <h3 className="home-layout-heading">{C.shelvesTitle}</h3>
         <ReorderRows

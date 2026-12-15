@@ -35,6 +35,7 @@ class Query {
   eq(col, val) { this.filters.push([col, val]); return this; }
   in(col, vals) { this.filters.push([col, vals, 'in']); return this; }
   gte(col, val) { this.filters.push([col, val, 'gte']); return this; }
+  neq(col, val) { this.filters.push([col, val, 'neq']); return this; }
   not(col, op, val) {
     if (op !== 'is' || val !== null) throw new Error(`inMemorySupabase: unsupported not(${op}, ${val})`);
     this.filters.push([col, null, 'notnull']); return this;
@@ -47,7 +48,7 @@ class Query {
 
   matches(row) {
     return this.filters.every(([col, val, kind]) =>
-      kind === 'in' ? val.includes(row[col]) : kind === 'notnull' ? row[col] != null : kind === 'gte' ? row[col] >= val : row[col] === val);
+      kind === 'in' ? val.includes(row[col]) : kind === 'notnull' ? row[col] != null : kind === 'gte' ? row[col] >= val : kind === 'neq' ? row[col] !== val : row[col] === val);
   }
 
   rows() {

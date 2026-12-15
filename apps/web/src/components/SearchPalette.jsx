@@ -13,8 +13,8 @@ import { isPremiumProfile } from '@plot/core/premium.js';
 import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { SMART_LISTS } from '@plot/core/copy/smartLists.js';
 import { wantToWatchItems, TOP_LIST_SIZE } from '@plot/core/listCollections.js';
-import { APP_NAV_ITEMS, MY_LISTS_TABS } from '@plot/core/navigation.js';
-import { FAVOURITES_ENABLED } from '@plot/core/features.js';
+import { APP_NAV_ITEMS, LIBRARY_TABS, MY_LISTS_TABS, titleForView } from '@plot/core/navigation.js';
+import { FAVOURITES_ENABLED, PUBLIC_PROFILES_ENABLED, TALENT_PAGES_ENABLED } from '@plot/core/features.js';
 import { localDateStr, shortDayMonth } from '@plot/core/date.js';
 import { useCalendar } from '../hooks/useCalendar.js';
 import { posterUrl, profileUrl } from '../utils/images.js';
@@ -27,6 +27,8 @@ import { MEDIA } from '../copy/media.js';
 import { MEDIA_PANEL } from '../copy/mediaPanel.js';
 import { COMMON } from '../copy/common.js';
 import { CUSTOM_LISTS } from '@plot/core/copy/customLists.js';
+import { catalogResultCard } from '@plot/core/mediaShelves.js';
+import { mediaItemPath } from '@plot/core/navigation.js';
 import Spinner from './Spinner.jsx';
 import Icon from './Icon.jsx';
 import EmptyState from './EmptyState.jsx';
@@ -50,12 +52,13 @@ const STATUS_LABEL = {
   watched: MEDIA.watched,
 };
 
-// Each place is a page, so it carries that page's nav name.
-const NAV_ID = { home: 'home', calendar: 'calendar', lists: 'my-lists', history: 'history' };
+// Each place carries the name it has in the app: a page's nav name, or its
+// Library tab (Lists and History are the two halves of Library).
 const placeLabel = (place) => (place === 'everywhere'
   ? SEARCH_PALETTE.everywhere
   : place === 'smart' ? SMART_LISTS.section
-  : APP_NAV_ITEMS.find(item => item.id === NAV_ID[place])?.label || place);
+  : place === 'lists' ? LIBRARY_TABS.find(tab => tab.id === 'lists').label
+  : APP_NAV_ITEMS.find(item => item.id === place)?.label ?? titleForView(place));
 const TOP_LABEL = MY_LISTS_TABS.find(tab => tab.id === 'top10')?.label;
 const NO_ROWS = [];
 
@@ -94,6 +97,13 @@ function Row({ item, active, index, onHover, onSelect, watchlist, history, genre
     kindLabel = SEARCH_PALETTE.kind[type] || SEARCH_PALETTE.kind.movie;
     inList = watchlist.isInList(data.id);
     watched = history.isWatched(data.id, type);
+  } else if (kind === 'catalog') {
+    // A book, audiobook or game: the same row, labelled as a movie's is.
+    const card = catalogResultCard(data);
+    thumb = card.coverUrl;
+    title = card.title || MEDIA.unknown;
+    meta = card.meta;
+    kindLabel = card.kindLabel;
   } else if (kind === 'collection') {
     thumb = posterUrl(data.poster_path, 'w92');
     title = data.name;
@@ -142,7 +152,7 @@ function Row({ item, active, index, onHover, onSelect, watchlist, history, genre
 }
 
 export default function SearchPalette({ onClose, initialQuery = '' }) {
-  const { openPanel, watchlist, watching, user, profile, reminders, topLists, favorites, customLists } = useApp();
+  const { openPanel, watchlist, watching, user, profile, reminders, topLists, favorites, customLists, screenReadOnly } = useApp();
   const navigate = useNavigate();
   const history = useHistory(user?.id);
   const { genres } = useGenres();
@@ -279,7 +289,8 @@ export default function SearchPalette({ onClose, initialQuery = '' }) {
     const { kind, data } = item;
     if (kind === 'title') {
       const type = data.media_type || 'movie';
-      if (save) { watchlist.toggle({ ...data, id: data.id, media_type: type }); return; }
+      // Read-only on their free plan: the save shortcut may remove, never add.
+      if (save && !(screenReadOnly && !watchlist.isInList(data.id))) { watchlist.toggle({ ...data, id: data.id, media_type: type }); return; }
       openPanel(data.id, type, 'search');
     } else if (kind === 'library') {
       openPanel(data.tmdb_id, data.media_type || 'movie', 'search');
@@ -287,14 +298,16 @@ export default function SearchPalette({ onClose, initialQuery = '' }) {
       openPanel(data.id, 'collection', 'search');
     } else if (kind === 'person') {
       openPanel(data.id, 'person', 'search');
-    } else if (kind === 'friend') {
+    } else if (kind === 'friend' && PUBLIC_PROFILES_ENABLED) {
       navigate(`/u/${data.username}`);
+    } else if (kind === 'catalog') {
+      navigate(mediaItemPath(data.id));
     }
     // Picking something is what makes a search worth remembering; a query
     // that was abandoned or came back empty is not.
     remember(query);
     onClose();
-  }, [openPanel, watchlist, navigate, onClose, remember, query]);
+  }, [openPanel, watchlist, navigate, onClose, remember, query, screenReadOnly]);
 
   const handleKeyDown = (e) => {
     if (e.key === 'Escape') { e.preventDefault(); onClose(); return; }
@@ -396,7 +409,7 @@ export default function SearchPalette({ onClose, initialQuery = '' }) {
 
         <div className="search-palette-body">
           {items.length > 0 && (
-            <div id="search-palette-list" role="listbox" className="search-palette-list" ref={listRef}>
+            <div id="search-palette-list" role="listbox" className="search-palette-list" ref={listRef} translate="no">
               {items.map((item, index) => (
                 <Row
                   key={item.key}
@@ -457,9 +470,10 @@ export default function SearchPalette({ onClose, initialQuery = '' }) {
           <span><Kbd>↵</Kbd> {SEARCH_PALETTE.open}</span>
           {!local && <span><Kbd>{MOD_KEY}</Kbd><Kbd>↵</Kbd> {SEARCH_PALETTE.saveToList}</span>}
           <span className="search-palette-foot-spacer" />
-          {!local && (
+          {/* The @ and / filters are only offered while friends and people show in search. */}
+          {!local && (PUBLIC_PROFILES_ENABLED || TALENT_PAGES_ENABLED) && (
             <span>
-              {SEARCH_PALETTE.filters} <Kbd>@</Kbd> {SEARCH_PALETTE.filterFriends}<span aria-hidden="true">·</span><Kbd>/</Kbd> {SEARCH_PALETTE.filterPeople}
+              {SEARCH_PALETTE.filters}{PUBLIC_PROFILES_ENABLED && <> <Kbd>@</Kbd> {SEARCH_PALETTE.filterFriends}</>}{PUBLIC_PROFILES_ENABLED && TALENT_PAGES_ENABLED && <span aria-hidden="true">·</span>}{TALENT_PAGES_ENABLED && <><Kbd>/</Kbd> {SEARCH_PALETTE.filterPeople}</>}
             </span>
           )}
         </div>

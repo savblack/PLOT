@@ -102,7 +102,7 @@ test('mixed imports report a failed watch batch while completing independent lis
     rpc() { assert.fail('No writes after flag is disabled'); },
     from() { assert.fail('No legacy fallback for mixed records'); },
   } });
-  assert.deepEqual(await writeImportSelection({ userId: 'owner', resolved: rows, summaryRows: [] }), { inserted: 0, duplicates: 0, failed: 2 });
+  assert.deepEqual(await writeImportSelection({ userId: 'owner', resolved: rows, summaryRows: [] }), { inserted: 0, duplicates: 0, failed: 2, failures: [{ error_kind: 'client_state', transient: false, count: 2 }] });
 });
 
 test('Trakt watchlist writer retains source notes and rating metadata without writing history', async () => {

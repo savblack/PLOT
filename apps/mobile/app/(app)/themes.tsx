@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
+import { CUSTOM_LOOKS_ENABLED } from '@plot/core/features.js';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SETTINGS_VIEW } from '@plot/core/copy/settingsView.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
@@ -16,7 +17,7 @@ import PremiumMark from '../../components/PremiumMark';
 
 const A = SETTINGS_VIEW.appearance;
 
-export default function ThemesScreen() {
+function ThemesScreenBody() {
   const { colors, family, setFamily } = useTheme();
   const { profile } = useAppData();
   const router = useRouter();
@@ -86,3 +87,9 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 32 },
   meta: { fontFamily: fontFamily.sans, fontSize: fontSize.xs, color: colors.textMuted },
 });
+
+/** Hidden while CUSTOM_LOOKS_ENABLED is off (@plot/core/features.js): a link here goes Home. */
+export default function ThemesScreen() {
+  if (!CUSTOM_LOOKS_ENABLED) return <Redirect href="/(app)" />;
+  return <ThemesScreenBody />;
+}

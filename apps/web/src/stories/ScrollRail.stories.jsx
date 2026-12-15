@@ -1,6 +1,7 @@
 import RailArrows from '../components/RailArrows.jsx';
 import ScrollRail from '../components/ScrollRail.jsx';
 import { useRailScroll } from '../hooks/useRailScroll.js';
+import { figma } from './figma.js';
 
 /* The rails live on Discover, behind auth, so the controls can't be exercised
    on any public route. These stories stand them up with placeholder cards:
@@ -47,7 +48,7 @@ function Shelf({ title, subtitle, className, children }) {
 export default {
   title: 'Components/ScrollRail',
   component: ScrollRail,
-  parameters: { layout: 'padded' },
+  parameters: { ...figma('ShelfHeader'), layout: 'padded' },
   decorators: [
     (Story) => (
       <div className="sb-rail" style={{ maxWidth: 640 }}>

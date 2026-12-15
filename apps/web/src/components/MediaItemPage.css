@@ -1,0 +1,102 @@
+/* A book's, audiobook's or game's own page. The cover is the shared
+   .media-card-img frame from app.css, only wider, so it is the same poster a
+   movie gets. Flat: structure from spacing and one hairline per section. */
+.media-item { padding: 0 var(--gut) 3rem; max-width: 760px; }
+.media-item-back {
+  display: inline-block;
+  margin-bottom: 1rem;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  text-decoration: none;
+}
+.media-item-back:hover { color: var(--text-primary); text-decoration: underline; }
+
+.media-item-head { display: flex; gap: 1.5rem; align-items: flex-start; }
+.media-item-poster { flex: 0 0 auto; width: clamp(120px, 30vw, 200px); }
+.media-item-poster .media-card-img { margin-bottom: 0; }
+.media-item-info { flex: 1 1 0; min-width: 0; }
+.media-item-title {
+  margin: 0.5rem 0 0.35rem;
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  line-height: 1.15;
+  color: var(--text-primary);
+}
+.media-item-meta { margin: 0 0 0.25rem; font-size: 0.85rem; color: var(--text-secondary); }
+
+.media-item-track { margin-top: 1.25rem; }
+.media-item-label {
+  margin: 1rem 0 0.4rem;
+  font-size: 0.73rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.media-item-track > .media-item-label:first-child { margin-top: 0; }
+.media-item-statuses { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* The label names the unit (Percent read, Hours played), so it is shown. */
+.media-item-progress label { display: block; }
+.media-item-progress-row { display: flex; gap: 8px; align-items: center; }
+.media-item-progress input {
+  width: 6rem;
+  padding: 0.4rem 0.6rem;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--text-primary);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+}
+.media-item-progress input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.media-item-progress input[aria-invalid="true"] { border-color: var(--danger); }
+.media-item-error { margin: 0.35rem 0 0; font-size: 0.75rem; color: var(--danger); }
+
+.media-item-stars { display: flex; }
+.media-item-star {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* 34x36 keeps half-star picks usable on a coarse pointer (as the title panel's). */
+  width: 34px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--rating);
+  cursor: pointer;
+}
+.media-item-star:disabled { opacity: 0.55; cursor: default; }
+.media-item-star .half-star-glyph--svg,
+.media-item-star .half-star-svg { width: 26px; height: 26px; }
+.media-item-star .half-star-fill--svg { height: 26px; }
+.media-item-star .half-star-fill--svg .half-star-svg { width: 26px; }
+.media-item-remove { margin-top: 1rem; white-space: nowrap; }
+
+.media-item-section { margin-top: 2rem; padding-top: 1.25rem; border-top: 1px solid var(--border); }
+.media-item-heading { margin: 0 0 0.6rem; font-size: 1rem; font-weight: 600; color: var(--text-primary); }
+.media-item-description { margin: 0; font-size: 0.92rem; line-height: 1.55; color: var(--text-primary); white-space: pre-line; }
+.media-item-genres { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 0.9rem; }
+
+.media-item-links { list-style: none; margin: 0; padding: 0; }
+.media-item-link {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 0.6rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+}
+.media-item-link .media-item-meta { margin: 0; }
+.media-item-link-title { font-size: 0.9rem; font-weight: 600; color: var(--text-primary); }
+.media-item-link:hover .media-item-link-title { text-decoration: underline; }
+
+@media (max-width: 520px) {
+  .media-item-head { flex-direction: column; }
+}

@@ -58,3 +58,12 @@ test('every edge function the web app calls answers the browser preflight', () =
     assert.match(source, /['"]OPTIONS['"]/, `${name} has no OPTIONS branch for the preflight`);
   }
 });
+
+/* supabase-js may send x-supabase-api-version on requests. If the CORS
+   preflight doesn't allow it, the browser blocks the request with
+   "Failed to fetch" before the function ever runs. */
+test('delete-account allows the x-supabase-api-version header in its CORS preflight', () => {
+  const entry = join(repoRoot, 'supabase', 'functions', 'delete-account', 'index.ts');
+  const source = readFileSync(entry, 'utf8');
+  assert.match(source, /x-supabase-api-version/, 'delete-account must allow the x-supabase-api-version header');
+});

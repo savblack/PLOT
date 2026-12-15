@@ -22,7 +22,7 @@ import Button from './Button';
 export default function UndoToast({ placement = 'tabs' }: { placement?: 'tabs' | 'panel' }) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  const { profile } = useAppData();
+  const { profile, screenReadOnly } = useAppData();
   const { state: panel } = useMediaPanel();
   const toast = useUndoToast({ region: profile?.region });
 
@@ -52,7 +52,9 @@ export default function UndoToast({ placement = 'tabs' }: { placement?: 'tabs' |
         <Text style={[styles.message, { color: colors.textPrimary }]}>{toast.message}</Text>
         {toast.offer ? (
           <>
-            <Button variant="outline" size="sm" label={UNDO.button} onPress={toast.undo} />
+            {/* Every undo here puts a movie or show back, which the database
+                refuses on a free plan that keeps Books or Games. */}
+            {!screenReadOnly && <Button variant="outline" size="sm" label={UNDO.button} onPress={toast.undo} />}
             <TouchableOpacity
               onPress={toast.dismiss}
               style={styles.close}

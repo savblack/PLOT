@@ -6,7 +6,7 @@ import Svg, { Path, Rect, Line, Polyline, Circle } from 'react-native-svg';
 import { ICON_PATHS } from '@plot/core/icons.js';
 import { useTheme } from '../../contexts/ThemeContext';
 import { spacing, fontFamily } from '../../lib/tokens';
-import { isMoreView } from '@plot/core/navigation.js';
+import { isMoreView, titleForView } from '@plot/core/navigation.js';
 import { TAB_BAR_HEIGHT, tabBarBottom } from '../../lib/tabBar';
 import AppIconEntitlement from '../../components/AppIconEntitlement';
 import { useDrawer } from '../../contexts/DrawerContext';
@@ -49,15 +49,6 @@ function IconSettings({ color }: { color: any }) {
   );
 }
 
-function IconHistory({ color }: { color: any }) {
-  return (
-    <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-      <Circle cx={12} cy={12} r={9} />
-      <Polyline points="12,7 12,12 15,14" />
-    </Svg>
-  );
-}
-
 function IconMenu({ color }: { color: any }) {
   return (
     <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
@@ -89,7 +80,7 @@ function TabsLayout() {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const drawer = useDrawer();
-  // More is lit on the pages it opens (Decide, Compare, Notifications and the
+  // More is lit on the pages it opens (Decide, Notifications and the
   // rest), as on web, so the bar always says where you are.
   const pathname = usePathname();
   const moreActive = drawer.isOpen || isMoreView(pathname.split('?')[0].replace(/^\/(\(app\)\/?)?/, ''));
@@ -143,17 +134,11 @@ function TabsLayout() {
       />
       <Tabs.Screen
         name="my-lists"
-        options={{ title: 'My Lists', tabBarIcon: ({ color }) => <IconLists color={color} /> }}
+        options={{ title: titleForView('my-lists'), tabBarIcon: ({ color }) => <IconLists color={color} /> }}
       />
-      {/* Fourth primary destination, same order as web: Home, Calendar,
-          My Lists, History. Profile stays in the drawer. */}
-      <Tabs.Screen
-        name="history"
-        options={{
-          title: 'History',
-          tabBarIcon: ({ color }) => <IconHistory color={color} />,
-        }}
-      />
+      {/* Same primary items as web: Home, Calendar, Library. History is inside
+          Library now; its old screen only redirects there. */}
+      <Tabs.Screen name="history" options={{ href: null }} />
       {/* More: the menu, last in the bar as on web. It opens the drawer and
           never navigates, so it is a button in a tab's place. */}
       <Tabs.Screen
@@ -173,7 +158,6 @@ function TabsLayout() {
       <Tabs.Screen name="guide" options={{ href: null }} />
       <Tabs.Screen name="new-releases" options={{ href: null }} />
       <Tabs.Screen name="u/[username]" options={{ href: null }} />
-      <Tabs.Screen name="compare" options={{ href: null }} />
       <Tabs.Screen name="insights" options={{ href: null }} />
       <Tabs.Screen name="settings" options={{ href: null }} />
       <Tabs.Screen name="search"   options={{ href: null }} />
@@ -186,7 +170,7 @@ function TabsLayout() {
       <Tabs.Screen name="my-lists-layout" options={{ href: null }} />
       <Tabs.Screen name="app-icon" options={{ href: null }} />
       <Tabs.Screen name="smart-list/[id]" options={{ href: null }} />
-      <Tabs.Screen name="together" options={{ href: null }} />
+      <Tabs.Screen name="media/[id]" options={{ href: null }} />
       <Tabs.Screen name="profile-section" options={{ href: null }} />
       <Tabs.Screen name="person/[personId]" options={{ href: null }} />
       <Tabs.Screen name="browse" options={{ href: null }} />
@@ -199,4 +183,3 @@ function TabsLayout() {
 export default function AppLayout() {
   return <TabsLayout />;
 }
-

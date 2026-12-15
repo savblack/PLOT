@@ -22,6 +22,8 @@
  */
 import { getConfig } from './config.js';
 import { AUTH_TIMEOUT_MESSAGE } from './authTimeout.js';
+import { emit, NOTICE_EVENT } from './events.js';
+import { FREE_PLAN } from './copy/freePlan.js';
 
 /** The actions a failure can be reported for. Add here, never inline. */
 export const FAILED_ACTIONS = Object.freeze({
@@ -45,6 +47,13 @@ export const FAILED_ACTIONS = Object.freeze({
   LIST_ITEM_ADD:           'list_item_add',
   LIST_ITEM_REMOVE:        'list_item_remove',
   WATCH_PROGRESS:          'watch_progress',
+  // Saving a book, audiobook or game to the library (mediaLibrary.js).
+  MEDIA_ITEM_SAVE:         'media_item_save',
+  // Changing its progress, rating or note, and taking it out of the library.
+  MEDIA_ITEM_UPDATE:       'media_item_update',
+  MEDIA_ITEM_REMOVE:       'media_item_remove',
+  // Picking the one type to keep tracking for free (freeType.js).
+  FREE_TYPE_CHOOSE:        'free_type_choose',
   PROFILE_UPDATE:          'profile_update',
   FOLLOW:                  'follow',
   UNFOLLOW:                'unfollow',
@@ -53,19 +62,8 @@ export const FAILED_ACTIONS = Object.freeze({
   BLOCK:                   'block',
   UNBLOCK:                 'unblock',
   REPORT:                  'report',
-  // The x on a saved comparison (useSavedComparisons.js).
-  SAVED_COMPARISON_REMOVE: 'saved_comparison_remove',
   // Reverting an earlier removal from the undo toast (undo.js).
   UNDO:                    'undo',
-  // Watch together (useWatchTogether.js). Only unexpected failures: the
-  // server's premium_required and not_allowed answers are rules, not errors.
-  WATCH_TOGETHER_INVITE:        'watch_together_invite',
-  WATCH_TOGETHER_RESPOND:       'watch_together_respond',
-  WATCH_TOGETHER_LINK_ACCEPT:   'watch_together_link_accept',
-  WATCH_TOGETHER_SESSION_START: 'watch_together_session_start',
-  WATCH_TOGETHER_VOTE:          'watch_together_vote',
-  // Joining a collaborative list from its invite link (useListInvites.js).
-  LIST_INVITE_ACCEPT:           'list_invite_accept',
   // Deleting the account failed (deleteAccount.js): the request never reached
   // the edge function (`network`), or the function answered with an error.
   ACCOUNT_DELETE:               'account_delete',
@@ -93,6 +91,11 @@ export const FAILED_LOADS = Object.freeze({
   HISTORY:      'history',
   WATCHING:     'watching',
   FAVOURITES:   'favourites',
+  MEDIA_LIBRARY: 'media_library',
+  // One book or game's own page (mediaLibrary.js, loadCatalogItem).
+  MEDIA_ITEM: 'media_item',
+  // The type a free account keeps (freeType.js, loadFreeType).
+  FREE_TYPE: 'free_type',
   TONIGHT_PICKS: 'tonight_picks',
   SMART_LIST:   'smart_list',
   ONBOARDING_SERVICES: 'onboarding_services',
@@ -153,7 +156,7 @@ export function classifyFailure(error) {
  * @param {any} error
  * @returns {{ error_code?: string, http_status?: number }}
  */
-function errorIdentity(error) {
+export function errorIdentity(error) {
   const out = {};
   const code = typeof error?.code === 'string' ? error.code : '';
   if (SQLSTATE.test(code) || POSTGREST.test(code)) out.error_code = code;
@@ -163,8 +166,47 @@ function errorIdentity(error) {
 }
 
 /**
+ * Whether a failed save was the database refusing a read-only part of a free
+ * plan ("one type is free", freeType.js): the movie and TV tables answer
+ * `screen_read_only`, and the books and games library answers a row-security
+ * refusal. Both carry Postgres code 42501. An import or a pull refused by an
+ * edge function carries `code: 'screen_read_only'` in its answer instead, and
+ * counts too.
+ * @param {{ code?: string, message?: string }|null|undefined} error
+ * @returns {boolean}
+ */
+export function isReadOnlyRefusal(error) {
+  if (!error) return false;
+  if (error.code === 'screen_read_only') return true;
+  if (error.code !== '42501') return false;
+  const message = String(error.message || '');
+  return message.includes('screen_read_only') || /row-level security policy for table "media_library"/.test(message);
+}
+
+/**
+ * The sentence to show for a refused save, or null when there is none to
+ * show. Only the movie and TV tables say why they refused (`screen_read_only`).
+ * The books and games library refuses a missing item with the same
+ * row-security error as a read-only plan, so that one is not announced: its
+ * pages hide the controls and say why themselves.
+ * @param {any} error
+ * @returns {string|null}
+ */
+export function readOnlyRefusalMessage(error) {
+  if (!error) return null;
+  const named = error.code === 'screen_read_only'
+    || (error.code === '42501' && String(error.message || '').includes('screen_read_only'));
+  return named ? FREE_PLAN.readOnly.screen : null;
+}
+
+/**
  * Report a failed write through the platform-injected onActionFailed seam.
  * Never throws: analytics must not be the thing that breaks a failure path.
+ *
+ * Every write to a movie or show reports its failure here, so this is also
+ * where a save refused because movies and TV are read-only on the person's
+ * plan says so, on both apps (the shared notice toast). It covers every
+ * control on the older screens, an old tab and the other app.
  *
  * @param {string} action one of FAILED_ACTIONS
  * @param {any} error the Supabase error, or null when the call returned no row
@@ -183,6 +225,10 @@ export function reportActionFailure(action, error, context = {}) {
       ...props,
     });
   } catch { /* analytics is best-effort */ }
+  try {
+    const message = readOnlyRefusalMessage(error);
+    if (message) emit(NOTICE_EVENT, { message });
+  } catch { /* the notice is best-effort too */ }
 }
 
 /**
@@ -221,4 +267,29 @@ export function reportLoadFailure(resource, error) {
       ...errorIdentity(error),
     });
   } catch { /* analytics is best-effort */ }
+}
+
+// ── Account delete lifecycle (reliability gate) ─────────────────────────────
+// Three events bracket the delete flow: account_delete_started (before the
+// request), account_deleted (the app fires on success), and
+// account_delete_failed (the request failed). The first and last fire from
+// deleteAccount.js through these helpers; the middle fires from the app's
+// settings screen as it always has.
+
+/**
+ * Report the start of an account-delete attempt.
+ */
+export function reportDeleteAccountStarted() {
+  try { getConfig().onDeleteAccountStarted?.(); } catch { /* analytics is best-effort */ }
+}
+
+/**
+ * Report a failed account-delete attempt. `reason` is a short slug, never
+ * the raw error message. `status` is the HTTP status when available.
+ *
+ * @param {'network' | 'http_error' | 'cors_or_fetch' | 'auth' | 'unknown'} reason
+ * @param {number} [status]
+ */
+export function reportDeleteAccountFailed(reason, status) {
+  try { getConfig().onDeleteAccountFailed?.({ reason, ...(status ? { status } : {}) }); } catch { /* analytics is best-effort */ }
 }

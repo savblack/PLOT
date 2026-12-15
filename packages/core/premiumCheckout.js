@@ -76,10 +76,14 @@ export async function requestBillingUrl(action, body = {}, options = {}) {
 }
 
 /**
- * Open a prepared checkout through the platform's navigation API.
+ * Open a prepared checkout through the platform's navigation API: web passes
+ * a page redirect and its beacon transport, the phone passes Linking.openURL
+ * and its own track(). Both therefore count the same handoff once.
  * Reports only a session ID from Stripe's URL path, never its URL or fragment.
+ * Event props are strings and numbers only (plan, checkout_session_id, stage,
+ * error_kind, http_status), so either app's transport accepts them as they are.
  * @param {string} plan
- * @param {{ request: typeof requestBillingUrl, navigate: (url: string) => void | Promise<void>, track: (event: string, props: Record<string, unknown>) => void, expectTrial?: boolean, platform?: string }} options
+ * @param {{ request: typeof requestBillingUrl, navigate: (url: string) => void | Promise<void>, track: (event: string, props: Record<string, string | number>) => void, expectTrial?: boolean, platform?: string }} options
  *   expectTrial: the button said "Start free trial". The server then refuses
  *   (409, code `trial_unavailable`) instead of opening a checkout with no trial.
  */

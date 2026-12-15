@@ -25,5 +25,12 @@ run its regenerate command. Never hand-edit the generated side:
 - `migrations:check` — no migration may recreate a function with a different
   `ON CONFLICT` target without acknowledging it. See `docs/ops/migrations.md`.
 - `copy:check` — no app file may hardcode a string that `packages/core/copy` owns.
+- `media-catalog` (run by `pnpm run lint` with `--check`) — `supabase/functions/_shared/mediaCatalog.generated.js`
+  must match `packages/core/mediaCatalog.js`, which the `catalog-search` edge function uses
+  (edge functions cannot import core). Edit `mediaCatalog.js`, run `pnpm run media-catalog`.
+- `signup-links` (run by `pnpm run lint` with `--check`) — `supabase/functions/_shared/signupLinks.generated.js`
+  must match `packages/core/signupLinks.js`, which the `title-page` edge function uses for the
+  affiliate pills on public title pages. Edit `signupLinks.js`, run
+  `pnpm run signup-links`, then `pnpm run title-renderer` (the Cloudflare renderer inlines it).
 - `core:check` — every `@plot/core/…` import must resolve to a file in this checkout.
   Why it exists alongside `tsc`, and why worktrees must be siblings: `docs/ops/agent-worktrees.md`.

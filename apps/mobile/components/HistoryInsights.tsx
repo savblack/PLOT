@@ -1,6 +1,6 @@
 // History's year, month, crowd and people cards, stacked the way the phone
 // web page stacks `.hist-side` above the month list. Each share icon opens
-// the card sheet. Compare taste stays on the taste-overlap ticket.
+// the card sheet.
 import { useMemo, useState } from 'react';
 import { View, Text, Image, Pressable, StyleSheet } from 'react-native';
 import Svg, { Path } from 'react-native-svg';

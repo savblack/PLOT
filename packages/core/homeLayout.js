@@ -16,6 +16,8 @@
  * data migration.
  */
 
+import { CUSTOM_LOOKS_ENABLED, FOLLOWS_ENABLED } from './features.js';
+
 /** Shelves in their default order. Keep in step with HOME_SECTION in the apps. */
 export const HOME_SECTION_IDS = Object.freeze([
   'picks',
@@ -61,6 +63,17 @@ export function defaultHomeLayout() {
 
 const known = new Set(HOME_SECTION_IDS);
 
+/**
+ * Whether Home can draw a shelf at all. Your people is hidden with follows
+ * (FOLLOWS_ENABLED in features.js). The id stays in HOME_SECTION_IDS and in
+ * saved layouts, so a viewer's order and hidden shelves survive the switch;
+ * Home and Customize Home skip it through this instead.
+ * @param {string} id
+ */
+export function homeSectionAvailable(id) {
+  return known.has(id) && (FOLLOWS_ENABLED || id !== 'people');
+}
+
 /** Stable key for a pin: React keys, de-duplication, and "is this pinned". */
 export const homePinKey = (pin) => `${pin.kind}:${pin.id}`;
 
@@ -105,6 +118,9 @@ export function isDefaultHomeLayout(layout) {
 
 /**
  * Move a shelf to a new index. Out-of-range indices clamp; an unknown id is a no-op.
+ * The index counts the shelves Customize Home lists (homeSectionAvailable), so
+ * a move lands where the viewer dropped it; a shelf that is hidden by a
+ * feature switch keeps its own place in the saved order.
  * @param {HomeLayout} layout
  * @param {string} id
  * @param {number} toIndex
@@ -112,13 +128,15 @@ export function isDefaultHomeLayout(layout) {
  */
 export function moveHomeSection(layout, id, toIndex) {
   const l = normalizeHomeLayout(layout);
-  const from = l.order.indexOf(id);
+  const listed = l.order.filter(homeSectionAvailable);
+  const from = listed.indexOf(id);
   if (from < 0) return l;
-  const to = Math.max(0, Math.min(l.order.length - 1, toIndex));
+  const to = Math.max(0, Math.min(listed.length - 1, toIndex));
   if (from === to) return l;
-  const order = [...l.order];
-  order.splice(from, 1);
-  order.splice(to, 0, id);
+  listed.splice(from, 1);
+  listed.splice(to, 0, id);
+  let next = 0;
+  const order = l.order.map(existing => (homeSectionAvailable(existing) ? listed[next++] : existing));
   return { ...l, order };
 }
 
@@ -130,7 +148,7 @@ export function moveHomeSection(layout, id, toIndex) {
  */
 export function nudgeHomeSection(layout, id, delta) {
   const l = normalizeHomeLayout(layout);
-  const from = l.order.indexOf(id);
+  const from = l.order.filter(homeSectionAvailable).indexOf(id);
   if (from < 0) return l;
   return moveHomeSection(l, id, from + delta);
 }
@@ -163,7 +181,7 @@ export function setHomeSectionVisible(layout, id, visible) {
 export function visibleHomeSections(layout, available) {
   const l = normalizeHomeLayout(layout);
   const have = new Set(available);
-  return l.order.filter(id => have.has(id) && !l.hidden.includes(id));
+  return l.order.filter(id => have.has(id) && !l.hidden.includes(id) && homeSectionAvailable(id));
 }
 
 /**
@@ -218,12 +236,15 @@ export function nudgeHomePin(layout, pin, delta) {
  * Pins to draw: only when the viewer is Premium (a lapsed member keeps their
  * pins stored and they return with Premium), and only ones that still resolve
  * (a deleted list, an unfollowed person). `exists` answers per pin.
+ * None at all while pinned shelves are hidden (CUSTOM_LOOKS_ENABLED in
+ * features.js); the saved pins are untouched then too.
  * @param {HomeLayout} layout
- * @param {{ premium: boolean, exists: (pin: HomePin) => boolean }} opts
+ * @param {{ premium: boolean, exists: (pin: HomePin) => boolean, pinsOn?: boolean }} opts
+ *   pinsOn: tests pass true to check the rule with pins on
  * @returns {HomePin[]}
  */
-export function visibleHomePins(layout, { premium, exists }) {
-  if (!premium) return [];
+export function visibleHomePins(layout, { premium, exists, pinsOn = CUSTOM_LOOKS_ENABLED }) {
+  if (!premium || !pinsOn) return [];
   return normalizeHomeLayout(layout).pins.filter(pin => exists(pin));
 }
 

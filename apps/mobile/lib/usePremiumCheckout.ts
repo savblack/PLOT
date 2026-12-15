@@ -21,17 +21,22 @@
  * `expectTrial`. If Stripe knows of an earlier subscription, the server refuses
  * with `trial_unavailable` instead of charging; the promise is then dropped for
  * the rest of the session and the control goes back to Upgrade to Premium.
+ *
+ * The handoff to Stripe is counted by the same core helper as web
+ * (`redirectToCheckout`): one event just before the browser opens, one if the
+ * request or the open fails. See docs/analytics/checkout-outcomes.md.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Linking, Platform } from 'react-native';
 import { loadCheckoutAvailability } from '@plot/core/checkoutAvailability.js';
 import { trialEligible as billingTrialEligible } from '@plot/core/billing.js';
 import { useBillingStatusResult } from '@plot/core/useBillingStatus.js';
-import { checkoutErrorMessage, checkoutPlan, requestBillingUrl, waitlistMailto } from '@plot/core/premiumCheckout.js';
+import { checkoutErrorMessage, redirectToCheckout, requestBillingUrl, waitlistMailto } from '@plot/core/premiumCheckout.js';
 import { canLinkOutToPurchase } from '@plot/core/purchaseLinkOut.js';
 import { PLANS_PAGE } from '@plot/core/copy/plansPage.js';
 import { useOptionalAppData } from '../contexts/AppDataContext';
 import { BROWSER_CHECKOUT_ENABLED } from './launchFeatures';
+import { flushAnalytics, track } from './analytics';
 import { getStorefrontCountry } from '../modules/plot-storefront';
 
 export type CheckoutResult = 'opened' | 'closed' | 'failed';
@@ -92,10 +97,21 @@ export function usePremiumCheckout(active = true) {
     setError(null);
     setBusy(true);
     try {
-      const chosen = checkoutPlan(plan);
-      const url = await requestBillingUrl('checkout', trialEligible ? { plan: chosen, expectTrial: true, platform: Platform.OS } : { plan: chosen, platform: Platform.OS });
-      awaitingReturn.current = true;
-      await Linking.openURL(url);
+      // The shared handoff (also web's): it sends the request, records
+      // premium_checkout_redirect_attempted just before the browser opens, and
+      // premium_checkout_browser_failed if the request or the open throws.
+      await redirectToCheckout(plan, {
+        request: requestBillingUrl,
+        navigate: (url: string) => {
+          awaitingReturn.current = true;
+          return Linking.openURL(url);
+        },
+        // The app is about to go to the background, so send now rather than
+        // with the next batch (web's counterpart is its immediate beacon).
+        track: (event, props) => { track(event, props); flushAnalytics(); },
+        expectTrial: trialEligible,
+        platform: Platform.OS,
+      });
       return 'opened';
     } catch (e) {
       awaitingReturn.current = false;

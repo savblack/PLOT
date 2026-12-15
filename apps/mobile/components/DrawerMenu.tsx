@@ -17,7 +17,6 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { IconChevronDown, IconChevronUp } from './icons';
 import { Avatar } from './Avatar';
 import NavGlyph, { NavIconName } from './NavIcons';
-import { SHOW_WATCH_TOGETHER } from '../lib/launchFeatures';
 import PlotWordmark from './PlotWordmark';
 import { GoPremiumSpark, useGoPremiumLink } from './GoPremiumLink';
 import PremiumMark from './PremiumMark';
@@ -27,26 +26,25 @@ import { useDialog } from './Dialog';
 import { signOutOfPlot } from '../lib/signOut';
 import { PREMIUM_SETTINGS_PATH } from '../lib/premium';
 import { guideInMenu } from '@plot/core/broadcastGuide.js';
+import { CUSTOM_LOOKS_ENABLED, HIDDEN_NAV_IDS, PUBLIC_PROFILES_ENABLED, SUPPORT_LINK_ENABLED } from '@plot/core/features.js';
 
 // Web's drawer is min(300px, 85vw). The old 58% width was sized for bare labels.
 const DRAWER_W = Math.min(300, Dimensions.get('window').width * 0.85);
 
 // Guide shows only where the region has listings (core guideInMenu, as web).
 // Same order as the web phone drawer, with Search kept at the top because
-// the desktop rail leads with it. Settings stays pinned. Watch together is
-// included while SHOW_WATCH_TOGETHER is on. Follow requests live in Settings.
+// the desktop rail leads with it. Settings stays pinned. Follow requests
+// live in Settings.
 const NAV_ITEMS: { id: string; label: string; path: string; icon: NavIconName; premium?: boolean }[] = [
   { id: 'search',   label: APP_SHELL.search,       path: '/(app)/search',   icon: 'search' },
   { id: 'index',    label: 'Home',                  path: '/(app)/',         icon: 'home' },
   { id: 'new-releases', label: titleForView('new-releases'), path: '/(app)/new-releases', icon: 'new-releases' },
   { id: 'calendar', label: 'Calendar',              path: '/(app)/calendar', icon: 'calendar' },
-  { id: 'my-lists', label: 'My Lists',              path: '/(app)/my-lists', icon: 'lists' },
-  { id: 'history',  label: titleForView('history'), path: '/(app)/history',  icon: 'history' },
+  // Library holds History too (the Show menu), so History has no row of its own.
+  { id: 'my-lists', label: titleForView('my-lists'), path: '/(app)/my-lists', icon: 'lists' },
   { id: 'insights', label: titleForView('insights'), path: '/(app)/insights', icon: 'insights' },
   { id: 'guide',    label: titleForView('guide'),   path: '/(app)/guide',    icon: 'guide' },
   { id: 'tonight',  label: titleForView('tonight'), path: '/(app)/tonight',  icon: 'tonight', premium: true },
-  ...(SHOW_WATCH_TOGETHER ? [{ id: 'together', label: titleForView('together'), path: '/(app)/together', icon: 'together' as const, premium: true }] : []),
-  { id: 'compare',  label: titleForView('compare'), path: '/(app)/compare',  icon: 'compare', premium: true },
 ];
 
 
@@ -143,8 +141,6 @@ export default function DrawerMenu({ visible, onClose }: DrawerMenuProps) {
   const onHome = pathname === '/' || pathname === '/(app)' || pathname === '/(app)/';
   const isActive = (id: string) => {
     if (id === 'index') return onHome;
-    // Together is a stack, so /together/pick should still light the row.
-    if (id === 'together') return pathname.startsWith('/together');
     return segment === id;
   };
   const profileActive = segment === 'profile'
@@ -210,7 +206,8 @@ export default function DrawerMenu({ visible, onClose }: DrawerMenuProps) {
           <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
           {/* Main nav */}
           <View style={styles.nav}>
-            {NAV_ITEMS.filter(item => item.id !== 'guide' || guideInMenu(profile?.region)).map(item => {
+            {/* Pages behind an off switch in @plot/core/features.js (HIDDEN_NAV_IDS) are not listed. */}
+            {NAV_ITEMS.filter(item => !HIDDEN_NAV_IDS.includes(item.id) && (item.id !== 'guide' || guideInMenu(profile?.region))).map(item => {
               const active = isActive(item.id);
               const color = active ? colors.textPrimary : colors.textSecondary;
               return (
@@ -274,7 +271,8 @@ export default function DrawerMenu({ visible, onClose }: DrawerMenuProps) {
                       </TouchableOpacity>
                     ))}
                   </View>
-                  <View style={styles.menuHead}>
+                  {/* Premium theme chips are hidden with CUSTOM_LOOKS_ENABLED; Light, Dark and System stay. */}
+                  {CUSTOM_LOOKS_ENABLED && <><View style={styles.menuHead}>
                     <Text style={styles.menuTitle}>{A.themesLabel}</Text>
                     <Text style={styles.menuNote} numberOfLines={1}>{A.switcher.current(A.families[family as keyof typeof A.families], isPremiumFamily(family))}</Text>
                   </View>
@@ -297,18 +295,18 @@ export default function DrawerMenu({ visible, onClose }: DrawerMenuProps) {
                         </TouchableOpacity>
                       );
                     })}
-                  </View>
+                  </View></>}
                 </View>
 
                 <View style={styles.menuSection}>
-                  {profile?.username && (menuRow({ label: APP_SHELL.viewYourProfile, icon: 'profile', onPress: () => navigate(`/(app)/u/${profile.username}`) }))}
+                  {PUBLIC_PROFILES_ENABLED && profile?.username && (menuRow({ label: APP_SHELL.viewYourProfile, icon: 'profile', onPress: () => navigate(`/(app)/u/${profile.username}`) }))}
                   {BOTTOM_NAV_ITEMS.map(item => (menuRow({ key: item.id, label: item.label, icon: item.icon, onPress: () => navigate(item.path) })))}
                 </View>
 
                 <View style={styles.menuSection}>
                   <Text style={styles.helpTitle}>{APP_SHELL.helpBuild}</Text>
                   {menuRow({ label: APP_SHELL.giveFeedback, icon: 'feedback', onPress: () => openFeedback('general') })}
-                  {menuRow({ label: SETTINGS_VIEW.support.supportPlot, icon: 'support', link: true, onPress: openSupport })}
+                  {SUPPORT_LINK_ENABLED && menuRow({ label: SETTINGS_VIEW.support.supportPlot, icon: 'support', link: true, onPress: openSupport })}
                 </View>
 
                 <View style={styles.menuSection}>

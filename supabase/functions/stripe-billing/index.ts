@@ -27,7 +27,7 @@ import { errorText, reportLog } from '../_shared/posthogLog.ts';
 // Wildcard CORS was needless here — unlike newsletter-subscribe (called by
 // arbitrary email clients and marketing embeds), this is only ever called
 // from the app itself. Not directly exploitable given the bearer-token auth
-// below, but tightened for defense-in-depth, matching watch-availability's pattern.
+// below, but tightened for defense-in-depth.
 function allowedOrigin(origin: string | null) {
   if (!origin) return 'https://app.theplot.tv';
   try {
@@ -197,11 +197,12 @@ Deno.serve(async (req) => {
         await captureCheckoutFailure(user.id, 'checkout_pending', plan, platform);
         return json({ error: err.message }, 409);
       }
-      // The button promised a trial this customer has already had. No session
+      // The button promised a trial this customer cannot have: they have had
+      // one, or the 14 days of everything are on (checkout.ts). No session
       // was created. The client relabels the button and the person can ask again.
       if (err instanceof TrialUnavailableError) {
         await captureCheckoutFailure(user.id, 'trial_unavailable', plan, platform);
-        return json({ error: 'The free trial is for new subscribers. You can still upgrade to Premium.', code: 'trial_unavailable' }, 409);
+        return json({ error: 'The free trial isn’t available. You can still upgrade to Premium.', code: 'trial_unavailable' }, 409);
       }
       await captureCheckoutFailure(user.id, 'stripe_error', plan, platform);
       reportLog('stripe-billing', 'error', `Checkout session failed: ${errorText(err)}`, { distinctId: user.id });

@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { usePrivateNotes } from '@plot/core/usePrivateNotes.js';
 import TitleFootBar from '../components/TitleFootBar';
+import { figma } from './figma';
 
 // The bar is driven by props, so the story wraps it in a small stand-in for
 // MediaPanel's history writes: marking watched, rating and saving a review land in
@@ -55,7 +56,7 @@ function Harness({ initial = null, isTv = false, isPublicProfile = true, savedNo
   );
 }
 
-export default { title: 'Panels/TitleFootBar', component: Harness };
+export default { title: 'Panels/TitleFootBar', component: Harness, parameters: figma('TitleFootBar') };
 
 /** Not watched: the question, ghost stars and one primary action. A star tap logs and rates in one go. */
 export const NotWatched = {};

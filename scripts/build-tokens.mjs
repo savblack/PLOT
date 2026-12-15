@@ -20,6 +20,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { colors, themeFamilies, radii, cssVarName } from '@plot/core/tokens.js';
 import { FAMILY_ALIASES, LEGACY_THEMES } from '@plot/core/themes.js';
+import { CUSTOM_LOOKS_ENABLED } from '@plot/core/features.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const CSS_PATH = resolve(__dirname, '..', 'apps', 'web', 'src', 'styles', 'tokens.css');
@@ -91,7 +92,10 @@ next = replaceBetween(next, '/* @palettes:start', '/* @palettes:end */', emitPal
 const htmlCurrent = readFileSync(HTML_PATH, 'utf8');
 const themeJsCurrent = readFileSync(THEME_JS_PATH, 'utf8');
 const q = (value) => `'${value}'`;
-const familyList = Object.keys(themeFamilies).map(id => `${q(id)}: 1`).join(', ');
+// While Premium themes are hidden (CUSTOM_LOOKS_ENABLED in features.js) the
+// script knows no family, so a stored Premium palette is never painted, not
+// even for the moment before React applies the same rule (effectiveFamily).
+const familyList = CUSTOM_LOOKS_ENABLED ? Object.keys(themeFamilies).map(id => `${q(id)}: 1`).join(', ') : '';
 const legacyList = Object.entries(LEGACY_THEMES).map(([id, p]) => `${q(id)}: [${q(p.family)}, ${q(p.mode)}]`).join(', ');
 const themeJsNext = replaceBetween(themeJsCurrent, '// @palettes:start', '// @palettes:end', [
   `    var families = { ${familyList} };`,

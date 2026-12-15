@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { TALENT_PAGES_ENABLED } from '../../../../packages/core/features.js';
 
 const page_url = '/tests/smoke/fixtures/panel-route.html';
 const panel = (page, name) => page.getByRole('dialog', { name, exact: true });
@@ -82,7 +83,20 @@ test('an address this app did not write opens nothing', async ({ page }) => {
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
+test('with talent pages hidden, a person never opens in the panel', async ({ page }) => {
+  test.skip(TALENT_PAGES_ENABLED, 'talent pages are on');
+  await page.goto(page_url);
+  await page.getByRole('button', { name: 'Open person 5' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page).not.toHaveURL(/panel=/);
+  // An old link to a person's panel opens the page it was on, with no panel.
+  await page.goto(`${page_url}?panel=person-5`);
+  await expect(page.getByTestId('where')).toHaveText('home');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
 test('a person opens in the panel, and a film from their credits goes back to them', async ({ page }) => {
+  test.skip(!TALENT_PAGES_ENABLED, 'talent pages are hidden');
   await page.goto(page_url);
   await page.getByRole('button', { name: 'Open person 5' }).click();
   await expect(panel(page, 'person 5')).toBeVisible();

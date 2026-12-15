@@ -28,3 +28,4 @@ export const OnboardingCompleteContext = createContext<boolean | null>(null);
 export function useOnboardingRefresh() {
   return useContext(OnboardingRefreshContext);
 }
+

@@ -9,7 +9,7 @@
 //     is defence in depth rather than the only guard.
 //  2. Set the Content-Security-Policy on every HTML response. Pages' static
 //     `_headers` file does not apply to Function responses, and the public
-//     profile, list, save and watch-with pages are Functions, so the policy
+//     profile, list and save pages are Functions, so the policy
 //     has to be set here to cover them. Keep the allow-lists below in sync
 //     with apps/web/src and functions/*.js.
 //
@@ -43,12 +43,17 @@ const STAGING_CONNECT = [
 ];
 const connectSrc = (production) => `connect-src ${(production ? PRODUCTION_CONNECT : [...PRODUCTION_CONNECT, ...STAGING_CONNECT]).join(' ')}`;
 
+// Book covers: covers.openlibrary.org answers most cover addresses with a
+// redirect to https://archive.org/download/..., which redirects again to a
+// storage host such as https://ia800505.us.archive.org. A browser checks
+// img-src on every hop, so all three have to be listed or the cover is
+// blocked. Images only; nothing else may reach archive.org.
 const CSP = [
   "default-src 'self'",
   "base-uri 'self'",
   "object-src 'none'",
   "frame-ancestors 'none'",
-  "img-src 'self' data: blob: https://image.tmdb.org https://static.tvmaze.com https://mkegtssedjyqldysvzga.supabase.co https://uzrhfivnhdcfieuaxzip.supabase.co https://a.theplot.tv https://storage.ko-fi.com https://10.com.au https://10play.com.au https://cdn.iview.abc.net.au https://i.mjh.nz https://image.pr.sbsod.com https://imageresizer.static9.net.au",
+  "img-src 'self' data: blob: https://image.tmdb.org https://covers.openlibrary.org https://archive.org https://*.us.archive.org https://images.igdb.com https://static.tvmaze.com https://mkegtssedjyqldysvzga.supabase.co https://uzrhfivnhdcfieuaxzip.supabase.co https://a.theplot.tv https://storage.ko-fi.com https://10.com.au https://10play.com.au https://cdn.iview.abc.net.au https://i.mjh.nz https://image.pr.sbsod.com https://imageresizer.static9.net.au",
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self'",
   "script-src 'self' https://a.theplot.tv https://challenges.cloudflare.com",

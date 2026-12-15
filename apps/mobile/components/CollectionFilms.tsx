@@ -78,7 +78,7 @@ export function CollectionRun({ items, watched, total, compact = false }: {
 export default function CollectionFilms({ stub, parts, items }: { stub: { id: number; name: string }; parts: any[]; items: any[] }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const { user, profile, customLists } = useAppData();
+  const { user, profile, customLists, screenReadOnly } = useAppData();
   const { open: openTitle } = useMediaPanel();
   const [saveState, setSaveState] = useState<SaveState>({ status: 'idle', message: '' });
   const [showUpgrade, setShowUpgrade] = useState(false);
@@ -151,7 +151,8 @@ export default function CollectionFilms({ stub, parts, items }: { stub: { id: nu
           </TouchableOpacity>
         );
       })}
-      {!!user && (
+      {/* Not when their free plan keeps Books or Games: adding the films is refused. */}
+      {!!user && !screenReadOnly && (
         <View style={styles.footer}>
           {!!saveState.message && (
             <Text style={[styles.status, saveState.status === 'error' && { color: colors.danger }]}>{saveState.message}</Text>

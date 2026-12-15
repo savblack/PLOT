@@ -1,14 +1,16 @@
-import { StrictMode } from 'react';
+import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 import { configure } from '@plot/core/config.js';
 import { notifyPendingWatchQueued } from '@plot/core/watchQueued.js';
 import { captureAttribution, currentArticleAttribution, currentCampaignAttribution } from './utils/attribution.js';
+import { PENDING_PICKS_SOURCE } from './utils/pendingPicks.js';
 import { analyticsAllowed } from './utils/analyticsHost.js';
 import { isAutomatedBrowser, isSaveBotFingerprint } from './utils/saveBotFingerprint.js';
 import { isChunkError, markChunkReload, recentlyReloaded } from './utils/chunkError.js';
 import { redactSensitiveUrl } from './utils/redactUrl.js';
 import { isOpaqueBrowserException } from './utils/opaqueException.js';
-import { track, EVENTS, _setPostHogClient } from './lib/analytics.js';
+import { track, EVENTS, _setAnalyticsBlocked, _setPostHogClient } from './lib/analytics.js';
+import { analyticsChoiceState, onAnalyticsChoice } from './lib/analyticsChoice.js';
 import { startHumanWebVitalsCapture } from './lib/webVitals.js';
 import { premiumTrialPromptTriggerForImport, requestPremiumTrialPrompt } from '@plot/core/premiumTrialPrompt.js';
 
@@ -18,13 +20,12 @@ configure({
   trackingJobsEnabled: import.meta.env.VITE_TRACKING_JOBS_ENABLED === 'true',
   importEventsEnabled: import.meta.env.VITE_IMPORT_EVENTS_ENABLED === 'true',
   importAnnotationsEnabled: import.meta.env.VITE_IMPORT_ANNOTATIONS_ENABLED === 'true',
+  // On unless set to 'false'. Still needs importEventsEnabled; keep in step with
+  // mobile's EXPO_PUBLIC_TVTIME_IMPORT_ENABLED and the import-worker's TVTIME_IMPORT_ENABLED.
+  tvTimeImportEnabled: import.meta.env.VITE_TVTIME_IMPORT_ENABLED !== 'false',
   supabaseUrl: import.meta.env.VITE_SUPABASE_URL,
   supabaseAnonKey: import.meta.env.VITE_SUPABASE_ANON_KEY,
   tmdbProxyUrl: import.meta.env.VITE_TMDB_PROXY_URL,
-  // No watchAvailabilityUrl: the JustWatch partner API it would reach is paid
-  // and not in use, so the watch-availability function only ever answered
-  // 503. Left unset, fetchVerifiedAvailability skips the request and Where to
-  // Watch comes from TMDB alone, as on iPhone (Nov 2026).
   criticScoreUrl: `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/critic-score`,
   traktClientId: import.meta.env.VITE_TRAKT_CLIENT_ID,
   simklClientId: import.meta.env.VITE_SIMKL_CLIENT_ID,
@@ -56,8 +57,10 @@ configure({
   onWatchlistSave: ({ tmdb_id, media_type, source }) => {
     track(EVENTS.WATCHLIST_SAVED, { tmdb_id, media_type, source, already_saved: false });
     // Tell the app shell about any non-onboarding save so it can open the title
-    // panel straight away, where the foot bar already asks "Watched it?".
-    if (source === 'onboarding') return;
+    // panel straight away, where the foot bar already asks "Watched it?". The
+    // titles picked on the theplot.tv homepage arrive several at once, like
+    // onboarding's, so they get their one toast and no panel either.
+    if (source === 'onboarding' || source === PENDING_PICKS_SOURCE) return;
     notifyPendingWatchQueued({ tmdb_id, media_type, source });
   },
   // Engagement seams — core fires these from the single canonical spot for each
@@ -109,6 +112,9 @@ configure({
   // Failed writes, from the same canonical sites as the seams above. The
   // payload is already PII-free (codes and field names, never the message).
   onActionFailed: (payload) => track(EVENTS.ACTION_FAILED, payload),
+  onMediaItemSave: (payload) => track(EVENTS.MEDIA_ITEM_SAVED, payload),
+  onMediaItemUpdate: (payload) => track(EVENTS.MEDIA_ITEM_UPDATED, payload),
+  onFreeTypeChosen: (payload) => track(EVENTS.FREE_TYPE_CHOSEN, payload),
   onLoadFailed: (payload) => track(EVENTS.LOAD_FAILED, payload),
   onEpisodeSearch: (payload) => track(EVENTS.EPISODE_SEARCH_RESULT_OPENED, payload),
   onAwardsShown: (payload) => track(EVENTS.TITLE_AWARDS_SHOWN, payload),
@@ -119,20 +125,6 @@ configure({
       opened:              EVENTS.TONIGHT_PICK_OPENED,
       search_saved:        EVENTS.TONIGHT_SEARCH_SAVED,
       saved_search_opened: EVENTS.TONIGHT_SAVED_SEARCH_OPENED,
-    }[action];
-    if (name) track(name, props);
-  },
-  // Watch together: one seam, eight names (see analyticsEvents.js).
-  onWatchTogether: ({ action, ...props }) => {
-    const name = {
-      invite_sent:      EVENTS.WATCH_TOGETHER_INVITE_SENT,
-      request_accepted: EVENTS.WATCH_TOGETHER_REQUEST_ACCEPTED,
-      link_shared:      EVENTS.WATCH_TOGETHER_LINK_SHARED,
-      link_accepted:    EVENTS.WATCH_TOGETHER_LINK_ACCEPTED,
-      session_started:  EVENTS.WATCH_TOGETHER_SESSION_STARTED,
-      match:            EVENTS.WATCH_TOGETHER_MATCH,
-      list_invite_shared: EVENTS.COLLAB_LIST_INVITE_SHARED,
-      list_joined:      EVENTS.COLLAB_LIST_JOINED,
     }[action];
     if (name) track(name, props);
   },
@@ -153,19 +145,27 @@ configure({
   },
   // The undo toast reversed a removal. Never a committed action.
   onUndo: (payload) => track(EVENTS.ACTION_UNDONE, payload),
+  // Account-delete lifecycle (reliability gate).
+  onDeleteAccountStarted: () => track(EVENTS.ACCOUNT_DELETE_STARTED, {}),
+  onDeleteAccountFailed: (payload) => track(EVENTS.ACCOUNT_DELETE_FAILED, payload),
 });
 
-// Opt this browser out of analytics: visit either theplot.tv or app.theplot.tv
-// once with ?dnt=1 to set a 1yr cookie shared across both subdomains.
-if (new URLSearchParams(window.location.search).get('dnt') === '1') {
-  document.cookie = 'plot_dnt=1; domain=.theplot.tv; path=/; max-age=31536000';
-}
-const isDnt = /(?:^|; )plot_dnt=1/.test(document.cookie);
+// Whether this visitor's own answer lets analytics run. Someone who said no
+// (the plot_dnt cookie, shared with theplot.tv, or one visit with ?dnt=1) gets
+// none. Someone whose device looks like it is in the EU, the EEA, the UK or
+// Switzerland gets none until they press Allow on the card below. Everyone
+// else is on. Rules: @plot/core/analyticsConsent.js.
+let analyticsChoice = analyticsChoiceState();
 
 // analyticsAllowed() keeps localhost, preview builds and CI out of the one
 // production project. Gating the TOKEN means posthog-js is never imported
 // off-production: no cookie, session or replay starts there.
-const posthogToken = !isDnt && analyticsAllowed() && import.meta.env.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN;
+const posthogProjectToken = analyticsAllowed() && import.meta.env.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN;
+// Read at call time, not once: the answer can arrive after the page loaded.
+const posthogToken = () => (analyticsChoice.enabled ? posthogProjectToken : false);
+// While the answer is no, or not given yet, analytics calls are dropped, not
+// queued. What someone did before saying yes is not sent after they say yes.
+_setAnalyticsBlocked(!analyticsChoice.enabled);
 
 // Read the acquisition attribution the marketing site forwarded onto this link
 // (utm_*, click ids, referrer, src) and attach it to every event + the person,
@@ -191,14 +191,15 @@ const currentCampaign = currentCampaignAttribution();
 // human interaction, so real app performance remains measurable without
 // reopening that ingestion problem. Started now, not with PostHog: it only
 // listens for the first interaction, and its events queue like any other.
-if (posthogToken) startHumanWebVitalsCapture();
+if (posthogToken()) startHumanWebVitalsCapture();
 
 let posthogStarted = false;
 function startPostHog() {
-  if (!posthogToken || posthogStarted) return;
+  const token = posthogToken();
+  if (!token || posthogStarted) return;
   posthogStarted = true;
   import('posthog-js').then(({ default: posthog }) => {
-    posthog.init(posthogToken, {
+    posthog.init(token, {
       // Default to the managed reverse proxy rather than to posthog-js's own
       // us.i.posthog.com, which ad blockers target. The deployed value comes
       // from the Cloudflare Pages dashboard, outside this repo, so without a
@@ -334,6 +335,16 @@ function startPostHog() {
   });
 }
 
+// The question itself, for the visitors who have to be asked. Its own chunk,
+// so nobody else downloads it. Outside the router: it shows on every page.
+// Not in the small window Plot opens to connect an account
+// (hooks/useImportStart.js names it plot-trakt): it shows one message and
+// closes. The question waits in the page that opened it.
+const inConnectPopup = Boolean(window.opener) && window.name.startsWith('plot-');
+const AnalyticsConsent = analyticsChoice.needsPrompt && !inConnectPopup
+  ? lazy(() => import('./components/AnalyticsConsent.jsx'))
+  : null;
+
 // Keep every external stylesheet and the route graph off the browser's
 // render-blocking path. index.html has the tiny styles needed for its wordmark;
 // Vite resolves these imports only after the app CSS is ready, preventing an
@@ -347,13 +358,14 @@ Promise.all([
     const mount = () => createRoot(document.getElementById('root')).render(
       <StrictMode>
         <RouterProvider router={router} />
+        {AnalyticsConsent && <Suspense fallback={null}><AnalyticsConsent /></Suspense>}
       </StrictMode>,
     );
     if (document.getElementById('root')) mount();
     else document.addEventListener('DOMContentLoaded', mount, { once: true });
     startPostHog();
     // Kill switches read PostHog flags with a fixed id, not the visitor's, so
-    // they run even when analytics is opted out (isDnt). Production hosts only:
+    // they run even when analytics is off for this visitor. Production hosts only:
     // previews and localhost keep their launch settings.
     if (analyticsAllowed()) {
       import('./lib/killSwitches.js').then(({ startKillSwitches }) => startKillSwitches({
@@ -374,3 +386,14 @@ Promise.all([
     // A broken start is exactly what Error Tracking should see.
     startPostHog();
   });
+
+// The visitor answered the analytics question on this page. A yes starts
+// everything that was held back; nothing needs stopping on a no, because
+// nothing had started.
+onAnalyticsChoice((next) => {
+  analyticsChoice = next;
+  _setAnalyticsBlocked(!next.enabled);
+  if (!next.enabled || !posthogToken()) return;
+  startHumanWebVitalsCapture();
+  startPostHog();
+});

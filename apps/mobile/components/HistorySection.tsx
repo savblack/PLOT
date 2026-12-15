@@ -24,7 +24,6 @@ import { useGenres } from '@plot/core/useGenres.js';
 import { DRILLDOWN_STATS, type Drilldown } from '@plot/core/historyDrilldown.js';
 import { HISTORY_VIEW as T } from '@plot/core/copy/historyView.js';
 import EmptyState from './EmptyState';
-import ComparePrompt from './taste/ComparePrompt';
 
 export interface MonthGroup {
   key: string;
@@ -107,7 +106,6 @@ export default function HistorySection({
   return (
     <View>
       <HistoryInsights sharePreset={sharePreset} onSharePresetUsed={onSharePresetUsed} onDrilldown={onDrilldown} onUpgrade={onUpgrade} />
-      <ComparePrompt />
       {drilldown && drillLabel && (
         <Chip selected label={`${drillLabel}  ×`} accessibilityLabel={T.drilldownRemove(drillLabel)} onPress={() => onClearDrilldown?.()} style={styles.chip} />
       )}

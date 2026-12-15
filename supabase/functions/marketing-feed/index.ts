@@ -33,6 +33,7 @@ import { linkArticleTitles } from '../_shared/articleTitleLinks.js';
 import { ARTICLE_TABLE_CSS, articleExcerpt, isArticleTable, renderArticleBlock } from '../_shared/articleBody.js';
 import { selectTmdbMatch } from '../_shared/tmdbMatch.js';
 import { articleSignupPromptHtml } from '../_shared/articleSignupPrompt.js';
+import { articleBylineHtml, articleDateModified, articleJsonLd, filterIndexablePosts, isNoindexSlug } from '../_shared/articleSeo.js';
 import { clampDescription, fitTitle } from '../_shared/seoText.ts';
 import { reportError } from '../_shared/posthogLog.ts';
 import { labelRelease } from '../_shared/countdownDate.ts';
@@ -196,6 +197,7 @@ type FeedPost = {
   media: { portrait_path?: string; landscape_path?: string }[] | null;
   post_type: string;
   scheduled_for: string;
+  updated_at?: string | null;
   status: string;
   tmdb_refs?: TmdbRef[] | null;
   payload?: {
@@ -435,14 +437,16 @@ const kicker = (p: Pick<FeedPost, 'post_type' | 'payload'>, featured = false, sh
 
 // Analytics (PostHog, gtag and GTM) and page behaviour for these pages live in
 // static files on the marketing site, apps/website/js/whats-on-head.js and
-// whats-on.js. The site's CSP allows no un-hashed inline script, and a page
+// whats-on.js. whats-on-head.js loads js/analytics-gate.js, which keeps
+// analytics off for a visitor who said no and asks visitors in the EU, the
+// EEA, the UK and Switzerland first. There is no <noscript> Google Tag Manager
+// frame on purpose: with JavaScript off nobody can be asked, so nothing loads. The site's CSP allows no un-hashed inline script, and a page
 // rendered here has no build step to hash against. Same PostHog project token
 // as the app and marketing site, with cross_subdomain_cookie so a visit here
 // joins the same landing → signup funnel. The ?v= is a cache bust: bump it
 // when either file changes.
-const WHATS_ON_JS_VERSION = '20261119';
+const WHATS_ON_JS_VERSION = '20261213';
 const ANALYTICS_SCRIPT = `<script src="${SITE}/js/whats-on-head.js?v=${WHATS_ON_JS_VERSION}"></script>`;
-const GTM_NOSCRIPT = `<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-PC72PHBN" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>`;
 
 const SHORT_CACHE = 'public, s-maxage=3600, stale-while-revalidate=86400';
 // A published article does not change once it is live, and its "More from"
@@ -961,13 +965,11 @@ ${FOOTER_CSS}
 </style>
 </head>
 <body>
-${GTM_NOSCRIPT}
 <nav class="topnav" id="topnav">
   <a href="${SITE}" class="nav-logo" aria-label="Plot"><svg style="display:inline-block;height:.871em;width:1.568em;vertical-align:-.19em;overflow:visible" viewBox="52 -681 1568 871" aria-hidden="true" focusable="false" fill="currentColor"><path d="M52 190V-489H161L176 -440Q233 -501 323 -501Q389 -501 440.0 -468.5Q491 -436 519.5 -378.0Q548 -320 548 -244Q548 -169 519.0 -111.0Q490 -53 439.0 -20.5Q388 12 322 12Q249 12 198 -25V190ZM295 -125Q341 -125 370.0 -158.5Q399 -192 399 -244Q399 -297 370.0 -330.5Q341 -364 295 -364Q251 -364 221.0 -330.5Q191 -297 191 -245Q191 -192 221.0 -158.5Q251 -125 295 -125ZM715.0 5Q678.0 5 647.0 -9.5Q616.0 -24 597.0 -56.0Q578.0 -88 578.0 -141V-681H723.0V-193Q723 -132 768 -134Q796 -137 801 -175L880 -80L910 -18Q850 7 715 5ZM1032.0 12Q955.0 12 897.0 -20.5Q839.0 -53 807.0 -111.0Q775.0 -169 775.0 -244Q775.0 -320 807.0 -378.0Q839.0 -436 897.0 -468.5Q955.0 -501 1032.0 -501Q1108.0 -501 1166.0 -468.5Q1224.0 -436 1256.5 -378.0Q1289.0 -320 1289.0 -244Q1289.0 -169 1256.5 -111.0Q1224.0 -53 1166.0 -20.5Q1108.0 12 1032.0 12ZM1032.0 -130Q1080.0 -130 1110.5 -161.5Q1141.0 -193 1141.0 -245Q1141.0 -296 1110.5 -328.0Q1080.0 -360 1032.0 -360Q983.0 -360 953.0 -328.5Q923.0 -297 923.0 -245Q923.0 -193 953.0 -161.5Q983.0 -130 1032.0 -130ZM1539.0 8Q1457.0 8 1411.0 -32.0Q1365.0 -72 1365.0 -163V-355H1289.0V-489H1363.0L1393.0 -607H1511.0V-489H1620.0V-355H1511.0V-195Q1511.0 -161 1527.0 -146.5Q1543.0 -132 1569.0 -132Q1584.0 -132 1597.5 -134.5Q1611.0 -137 1620.0 -140V-3Q1602.0 2 1583.0 5.0Q1564.0 8 1539.0 8Z"/></svg></a>
   <ul class="nav-links" id="navLinks">
     <li><a href="${FEED_PATH}"${nav === 'whats-on' ? ' class="current" aria-current="page"' : ''}>What's On</a></li>
     <li><a href="${SITE}/pricing">Pricing</a></li>
-    <li class="nav-more"><a href="${SITE}/taste-match">Taste match</a></li>
     <li class="nav-more"><a href="${SITE}/about">About</a></li>
     <li class="nav-more"><a href="${SITE}/support">Support</a></li>
     <li><a href="${APP}/login?src=whats_on_nav" data-cta="nav">Log in</a></li>
@@ -1492,7 +1494,7 @@ const handle = async (req: Request): Promise<Response> => {
 
   const baseQuery = () => supabase
     .from('marketing_posts')
-    .select('slug, copy, media, post_type, scheduled_for, status, tmdb_refs, payload')
+    .select('slug, copy, media, post_type, scheduled_for, updated_at, status, tmdb_refs, payload')
     .not('slug', 'is', null)
     // The trending chart lives on its own page (/whats-on/chart), not as a
     // dated article — keep it out of every feed surface.
@@ -1504,9 +1506,9 @@ const handle = async (req: Request): Promise<Response> => {
   // sitemap-articles.xml). Mirrors the title-page sitemap mode.
   if (url.searchParams.get('sitemap') === '1') {
     const posts = rows(await baseQuery().order('scheduled_for', { ascending: false }).limit(5000));
-    const urls = (posts || [])
-      .map((p) => `${SITE}${FEED_PATH}/${p.slug}`)
-      .map((loc) => `<url><loc>${esc(loc)}</loc><changefreq>weekly</changefreq></url>`)
+    const urls = (filterIndexablePosts(posts || []) as FeedPost[])
+      .map((p: FeedPost) => `${SITE}${FEED_PATH}/${p.slug}`)
+      .map((loc: string) => `<url><loc>${esc(loc)}</loc><changefreq>weekly</changefreq></url>`)
       .join('\n');
     return new Response(
       `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>`,
@@ -1784,18 +1786,18 @@ const handle = async (req: Request): Promise<Response> => {
       </div>`
     : '';
 
-  const jsonLd = JSON.stringify({
-    '@context': 'https://schema.org',
-    '@type': 'Article',
-    headline: title,
-    datePublished: typed.scheduled_for,
-    ...(hero ? { image: [hero] } : {}),
+  const dateMod = articleDateModified(typed.scheduled_for, typed.updated_at);
+  const jsonLd = JSON.stringify(articleJsonLd({
+    title,
     url: pageUrl,
-    publisher: { '@type': 'Organization', name: 'Plot', url: SITE },
-  }).replace(/</g, '\\u003c');
+    datePublished: typed.scheduled_for,
+    dateModified: dateMod,
+    image: hero,
+  })).replace(/</g, '\\u003c');
+  const noindex = isNoindexSlug(typed.slug);
 
   const head = `${SUBSCRIBE_HEAD}
-<meta name="description" content="${esc(description)}">
+${noindex ? '<meta name="robots" content="noindex,follow">\n' : ''}<meta name="description" content="${esc(description)}">
 <link rel="canonical" href="${esc(pageUrl)}">
 <meta property="og:type" content="article">
 <meta property="og:title" content="${esc(title)}">
@@ -1979,13 +1981,13 @@ const handle = async (req: Request): Promise<Response> => {
   const bodyHtml = bodyChunks.map((chunk) => chunk.html).join('');
 
   const docTitle = fitTitle([`${title} · Plot`, title]);
-  return page(docTitle, head, `
+  const resp = page(docTitle, head, `
     <nav class="crumbs" aria-label="Breadcrumb">
       <a href="${SITE}">Home</a><span class="sep2">/</span><a href="${FEED_PATH}">What's On</a>${k ? `<span class="sep2">/</span><span>${esc(TYPE_META[typed.post_type]?.label ?? 'Update')}</span>` : ''}
     </nav>
     <article class="post r2${heroShown ? '' : ' text-led'}">
       <header class="post-head">
-        <div class="a-meta"><span class="d sc">${esc(fmtDate(typed.scheduled_for))}</span><span class="sep"></span><span class="d sc">${readMins} min read</span></div>
+        ${articleBylineHtml({ date: fmtDate(typed.scheduled_for), readMins, esc })}
         <h1>${esc(title)}</h1>
       </header>
       ${heroShown ? `<figure class="hero"><img src="${esc(heroShown)}" alt=""></figure>` : ''}
@@ -2004,6 +2006,8 @@ const handle = async (req: Request): Promise<Response> => {
       ${subscribeForm('whats_on_article')}
     </div>
   `, 200, 'whats-on', ARTICLE_CACHE);
+  if (noindex) resp.headers.set('X-Robots-Tag', 'noindex,follow');
+  return resp;
 };
 
 // A failed read answers 503 no-store, never a page built from no rows: the

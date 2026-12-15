@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useShareTitle } from '../hooks/useShareTitle.js';
-import { SHOW_WATCH_TOGETHER } from '../launchFeatures.js';
 import { COMMON } from '../copy/common.js';
 import { IconShare } from './navIcons.jsx';
 import { isPremiumProfile } from '@plot/core/premium.js';
@@ -293,12 +292,6 @@ function PickNext({ item }) {
         onClick={() => shareTitle({ tmdbId: item.id, mediaType: item.media_type, title: item.title, source: 'tonight' })}>
         <IconShare />{copied ? COMMON.copied : T.sendPick}
       </button>
-      {SHOW_WATCH_TOGETHER && (
-        <span className="tonight-pick-next-together">
-          {T.choosingTogether}
-          <Link className="tonight-quiet" to="/together">{T.watchTogetherLink}</Link>
-        </span>
-      )}
     </div>
   );
 }

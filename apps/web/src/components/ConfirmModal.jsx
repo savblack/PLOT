@@ -31,7 +31,12 @@ function brandTitle(title, parts) {
   );
 }
 
-export default function ConfirmModal({ title, message, confirmLabel = COMMON.confirm, danger = false, onConfirm, onClose, confirmPhrase = null, informational = false }) {
+/**
+ * `secondaryLabel` with `onSecondary` turns Cancel into a second way forward
+ * (the sign-up pop-up's "Open Prime Video"). Escape and a click outside still
+ * only close. `onSecondary` runs inside the click, so it may open a tab.
+ */
+export default function ConfirmModal({ title, message, confirmLabel = COMMON.confirm, danger = false, onConfirm, onClose, confirmPhrase = null, informational = false, secondaryLabel = null, onSecondary = null }) {
   const cancelRef = useRef(null);
   const confirmRef = useRef(null);
   const restoreFocusRef = useRef(null);
@@ -191,7 +196,7 @@ export default function ConfirmModal({ title, message, confirmLabel = COMMON.con
           <div style={{ display: 'flex', gap: '0.625rem', justifyContent: 'flex-end' }}>
             {!informational && <button
               ref={cancelRef}
-              onClick={onClose}
+              onClick={secondaryLabel && onSecondary ? () => { onSecondary(); onClose(); } : onClose}
               disabled={submitting}
               style={{
                 background: 'transparent',
@@ -204,23 +209,27 @@ export default function ConfirmModal({ title, message, confirmLabel = COMMON.con
                 color: 'var(--text-secondary)',
                 cursor: 'pointer',
                 transition: 'border-color 0.15s, color 0.15s',
+                whiteSpace: 'nowrap',
               }}
             >
-              {COMMON.cancel}
+              {secondaryLabel && onSecondary ? secondaryLabel : COMMON.cancel}
             </button>}
             <button
               ref={confirmRef}
               onClick={handleConfirm}
               disabled={submitting || !phraseMatches}
               style={{
-                background: danger ? '#dc2626' : 'var(--accent-fill)',
+                // The danger red is the theme's own. --bg is the text on it: danger is
+                // deep on a light theme and pale on a dark one, so the page ground
+                // reads against it either way.
+                background: danger ? 'var(--danger)' : 'var(--accent-fill)',
                 border: 'none',
                 borderRadius: '9999px',
                 padding: '0.55rem 1.1rem',
                 fontSize: '0.8rem',
                 fontWeight: 600,
                 fontFamily: 'var(--font-sans)',
-                color: danger ? '#fff' : 'var(--on-accent-fill)',
+                color: danger ? 'var(--bg)' : 'var(--on-accent-fill)',
                 cursor: phraseMatches ? 'pointer' : 'not-allowed',
                 opacity: phraseMatches ? 1 : 0.5,
                 transition: 'opacity 0.15s',

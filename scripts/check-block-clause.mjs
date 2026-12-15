@@ -50,24 +50,24 @@ const DIR = 'supabase/migrations';
 // — username, display name, avatar — to a viewer.
 const BLOCK_FILTERED = [
   'get_profile_card',      // the public profile page
-  'taste_overlap',         // Premium taste comparison: the target's identity and history
-  'list_saved_comparisons', // the people you have compared with, on the Compare page
+  'taste_overlap',         // Retained legacy RPC: the target's identity and history
+  'list_saved_comparisons', // Retained legacy RPC: comparison targets
   'search_users',          // user search
   'suggested_users',       // suggestion rails
   'list_followers',        // follower list
   'list_following',        // following list
   'list_follow_requests',  // the requests screen
   'list_notifications',    // "x started following you", with their avatar
-  'list_watch_together',   // Watch together partners and requests
-  'suggest_watch_together', // Suggested people to watch together with
+  'list_watch_together',   // Retained legacy partners and requests RPC
+  'suggest_watch_together', // Retained legacy partner suggestions RPC
   'send_watch_together_request', // reads the recipient's request setting
   'list_shared_list_people', // owner and members of a shared list
-  'watch_together_savers', // "Saved by Sam too" on a title page
+  'watch_together_savers', // Retained legacy title-savers RPC
   'add_shared_list_member', // checks the person exists before adding them
-  'watch_together_link_owner', // who an invite link belongs to, signed out too
-  'watch_together_link_status', // the visitor's side of an invite link
-  'list_invite_preview',   // who a collaborative list invite belongs to, signed out too
-  'list_invite_peek',      // who else is on a list behind an invite link, signed out too
+  'watch_together_link_owner', // retained legacy invite owner lookup
+  'watch_together_link_status', // retained legacy invite status lookup
+  'list_invite_preview',   // retained legacy collaborative list invite lookup
+  'list_invite_peek',      // retained legacy list member lookup
   'list_watchlist_viewer_candidates', // followers and partners you can share your watchlist with
 ];
 

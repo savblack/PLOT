@@ -173,6 +173,42 @@ checkout return page, because a refresh would double-count a conversion.
 Currency values are normalised to uppercase ISO 4217 codes before capture, so a
 Ko-fi `AUD` tip and a Stripe `aud` payment land in the same dashboard series.
 
+### Books, audiobooks and games
+
+Hidden while `MEDIA_CATALOG_ENABLED` is off, so neither event fires today. Both
+are fired from `packages/core/mediaLibrary.js` after the write succeeds, so web
+and iPhone count the same action once.
+
+| Event | Fires when | Properties |
+|---|---|---|
+| `media_item_saved` | A book, audiobook or game is saved to the library for the first time | `kind`, `status`, `source` (`search`, `item_page`) |
+| `media_item_updated` | Something already in the library is changed or taken out: one event per change | `change`: `status`, `progress`, `rating`, `note` or `removed`; `source`; a status change also carries `kind` and `status` |
+
+A write that fails sends `action_failed` with `action: media_item_save`,
+`media_item_update` or `media_item_remove` and no success event. Neither event
+is in the Tier 2 action yet, so neither counts as activation.
+
+### Picking the free type
+
+When the 14-day trial ends, a person who does not subscribe picks the one type
+they keep tracking for free: Screen, Books or Games (`packages/core/freeType.js`).
+
+| Event | Fires when | Properties |
+|---|---|---|
+| `free_type_chosen` | The choice was saved, or changed from Settings (allowed once every 30 days). Confirming the same type again, or a change refused as too soon, fires nothing | `type`: `screen`, `books` or `games`. `changed`: `false` for the first choice, `true` when it replaced an earlier one |
+
+A save that fails sends `action_failed` with `action: free_type_choose` and
+`source: trial_end` (the question both apps ask when the 14 days are over,
+`FreePlanChoice`) or `source: settings` (the Free plan row's Change), both
+through `useFreePlan`. Count first choices with `changed = false`. Nobody is asked until a start
+is written to `free_type_rule` (migration `20261213100000`), so it stays at zero
+until then. It is not an activation event.
+
+A movie or TV save refused because those are read-only on the person's plan
+still sends the ordinary `action_failed` for that action (`error_kind:
+permission`, `error_code: 42501`). It adds no event of its own:
+`reportActionFailure` also shows the shared notice saying why.
+
 ### The 7-day trial prompt
 
 A signed-in Free member who can still have the trial is offered it once per
@@ -282,7 +318,10 @@ and none of `signup_cta_clicked` / `login_click` / `save_cta_clicked` /
 `signup_form_viewed` / `signup_form_started` / `signup_submit_clicked` /
 `user_signed_up` / `user_logged_in` / `premium_link_clicked` /
 `search_result_opened` (the last two are the marketing site's See Premium links
-and homepage search picks, added to the cohort on 2026-11-19).
+and homepage search picks, added to the cohort on 2026-11-19) /
+`signup_link_clicked` (the affiliate pills on the public title pages, added on
+2026-12-13) / `try_list_title_added` / `try_list_title_removed` (the homepage's
+try before sign-up list, added on 2026-12-13).
 
 Those first three matter more than they look. They fire from the marketing and
 server-rendered surfaces on `theplot.tv` — the very host the crawlers hit — so
@@ -323,22 +362,93 @@ Analytics runs only on `theplot.tv`, `www.theplot.tv` and `app.theplot.tv`. This
 covers **both** PostHog and Google Analytics / GTM (`G-PYLHY9JMK1`,
 `GTM-PC72PHBN`), which had the same defect and were fixed separately.
 
-The allowlist lives in `apps/web/src/utils/analyticsHost.js` and is duplicated,
-deliberately, in places that cannot import it: `apps/website/js/config.js`, the
-`PLOT_ANALYTICS_OFF` bootstrap in the six `apps/website/*.html` pages, and the
-snippets injected by `supabase/functions/title-page`,
-`supabase/functions/marketing-feed` and `functions/list/[id].js`. Keep them in
-agreement. Mobile has no hostname and gates on `__DEV__`.
+The allowlist lives in `apps/web/src/utils/analyticsHost.js` (the web app) and
+once more in `apps/website/js/analytics-gate.js`, the gate every other browser
+surface goes through: the static pages, What's On, the title pages, and the
+public list page (which loads a byte-identical copy from
+`apps/web/public/boot/`). Keep the two lists in agreement. Mobile has no
+hostname and gates on `__DEV__`.
 
-Two flags on the marketing site, kept apart on purpose:
+## Consent and the opt-out
 
-- `window.PLOT_DNT` — the visitor opted out via `?dnt=1`. A privacy choice.
-- `window.PLOT_ANALYTICS_OFF` — `PLOT_DNT` **or** a non-production host. This is
-  what the GA and GTM guards read.
+Three separate reasons analytics stays off. Do not collapse them into one
+boolean.
 
-Don't collapse them into one boolean. The `?dnt=1` cookie is scoped to
-`domain=.theplot.tv`, which the browser rejects on localhost and `*.pages.dev`,
-so it can never express the host case anyway.
+1. **The visitor said no.** Cookie `plot_dnt=1`, one year, scoped to
+   `.theplot.tv` so theplot.tv and app.theplot.tv share it. Set by "Decline"
+   on the consent card, by "Turn analytics off" on the privacy page, or by
+   visiting any page once with `?dnt=1`.
+2. **The visitor has not been asked yet and must be.** A device whose time zone
+   is in the EU, the EEA, the UK or Switzerland gets no PostHog, no Google
+   Analytics, no Tag Manager, no session recording and no heatmaps until the
+   visitor presses Accept, which sets `plot_dnt=0`. Everyone else is on unless
+   they say no.
+3. **Not a production host.** See above.
+
+The region is read from the device's time zone
+(`Intl.DateTimeFormat().resolvedOptions().timeZone`), not from the IP address.
+The static pages run no server code, and new Function invocations are not
+available (the Workers allowance ran out on 2026-11-11). The rule errs toward
+asking: every `Europe/` zone counts, which also takes in Turkey, Ukraine,
+Serbia and other countries outside the four regions, and so does a zone that
+says nothing about a place (`UTC`, or one that cannot be read). The cost is
+that visitors on UTC, which includes most crawlers and privacy browsers, are
+not counted until they answer. Someone in Europe whose device is set to a
+non-European zone is not asked.
+
+Where the rules live:
+
+- `packages/core/analyticsConsent.js`: the zone list and the decision. Used by
+  the web app (`apps/web/src/lib/analyticsChoice.js`, `main.jsx`) and the iPhone
+  app.
+- `apps/website/js/analytics-gate.js`: the same rules as a plain script. It
+  publishes `window.PLOT_DNT` (the visitor's own no), `window.PLOT_CONSENT_PENDING`
+  and `window.PLOT_ANALYTICS_OFF` (any of the three reasons), and
+  `window.plotAnalytics(fn)`, which runs `fn` now if analytics is allowed, on
+  Accept if the visitor is being asked, and never otherwise. Every analytics
+  start-up on those surfaces goes through `plotAnalytics`.
+- `apps/web/tests/unit/analyticsGateParity.test.js` runs the shipped gate over
+  every time zone the runtime knows and holds it to core, checks the `/boot/`
+  copies are identical, and checks the website's wording against
+  `packages/core/copy/analyticsConsent.js`.
+
+The question is a small card (`apps/website/js/analytics-consent.js` and
+`.css`; `apps/web/src/components/AnalyticsConsent.jsx` in the app). The gate
+loads the website card only for visitors who have to be asked. `?consent=card`
+on any website page shows the card wherever you are, for looking at it from
+outside Europe; it does not change whether analytics runs. (A slim full-width
+bar was built as an alternative and dropped on 2026-12-13.)
+
+On phones the card must not sit on a link or button. While it is open the
+website adds a spacer of the card's height after the page's last element, and
+the app sets `--analytics-consent-space` on `<html>`, which the sign-in screens
+and the signed-in shell read (`AnalyticsConsent.css`) to end above the card.
+
+Visitors change their answer from the privacy page: section 7 has an "Analytics
+preferences" box (`apps/website/js/analytics-choice.js`) that says whether
+analytics is on or off in this browser and offers the other answer. The
+footer's "Analytics preferences" link goes there, and so does the in-app
+privacy page.
+
+What a no does beyond not loading anything: it removes the PostHog and Google
+Analytics identifiers already in the browser (`ph_*`, `_ga*` cookies and
+PostHog's localStorage keys). In the web app, analytics calls made while the
+answer is no or still open are dropped, not queued, so nothing done before
+Accept is sent after it.
+
+**No event is sent for either answer**, on any surface. Someone who has just
+said no is not counted for saying so, and a yes is already counted by the
+pageview that follows it. This is a deliberate exception to "a new button gets
+one PostHog event": the decline could never be counted, so an `Accept` count
+would have no denominator. Do not add one.
+
+One request still reaches `a.theplot.tv` from the web app before an answer,
+and it is not analytics: the kill-switch read (`packages/core/killSwitches.js`),
+which sends one fixed id and nothing about the visitor. There is no `<noscript>` Tag
+Manager frame any more: with JavaScript off nobody can be asked, so nothing
+loads.
+
+The iPhone app has no opt-out yet, and the privacy page says so.
 
 When adding a script tag for any analytics vendor, inject it from JavaScript
 inside the guard. A bare `<script src>` loads regardless of an enclosing `if` —
@@ -540,9 +650,73 @@ marketing site never hands off to mobile.
 
 Before 2026-11-19 a picked result was a save intent with `src=hero_search`; it now opens the public title page, and saving from there carries `src=title_page`. The app side of `src=hero_search` (open the title after signup, save nothing on its own) still applies to links that carry it.
 
+### Affiliate links on the public title pages
+
+Under Where to watch on `/movie/<slug>-<id>` and `/tv/<slug>-<id>` the services
+are plain labels. Since 2026-12-13 the one exception is a service the app has
+an approved affiliate program for in the visitor's region
+(`packages/core/signupLinks.js`): that pill is a link to the sign-up page.
+
+| Event | Fires from | When | Properties |
+|---|---|---|---|
+| `signup_link_clicked` | `apps/website/title-page.js` | An affiliate pill was clicked. It opens in a new tab, so there is no failure to report | the app's `signupLinkClickProps` (`service`, `provider_id`, `tmdb_id`, `media_type`, `region`) plus `source: 'title_page'` |
+
+It is the app's own event, so one chart counts sign-up clicks from the app and
+the site. App events carry no `source`. The event is not in the Tier 1 action,
+so anonymous site visitors do not count as engaged people.
+
+It was added to the Bots cohort's negations on 2026-12-13 (see "Bots" above).
+The link opens a new tab, so the visitor may never send `$pageleave`, and a
+real person whose only action was this click would otherwise be filed as a bot.
+
 The query text is never sent from either side, only whether one was typed and
 its length. The title waits in the browser for 24 hours, so a signup confirmed
 on another device or a day later does not resume it.
+
+## Try before sign-up (homepage)
+
+The theplot.tv hero: the visitor adds up to five titles on the homepage and
+makes an account only to keep them. Web only; the flow starts on the website.
+
+**On for everyone since 2026-12-13.** It shipped behind a flag earlier that
+day and was turned on for all visitors the same day, by Savannah's decision,
+without an A/B test. So there is no control group: compare sign-ups before and
+after that date, not between variants.
+
+**Off switch.** The old "Start tracking" hero still ships in the page.
+`apps/website/js/try-list.js` puts it back for everyone PostHog reaches if a
+flag named `homepage_try_before_signup` answers the variant `off`. No such flag
+exists today; create it only to turn the flow off. Visitors PostHog cannot
+reach (Do Not Track, blockers) keep the new flow until a deploy removes it.
+`?try=0` shows the old hero in one tab, and `?try=1` undoes that.
+
+| Event | Where | When | Props |
+|---|---|---|---|
+| `try_list_title_added` | marketing site | A title went onto the list | `placement` (`hero_search` or `hero_shelf`), `list_count` (after the add), `media_type`, `source: marketing` |
+| `try_list_title_removed` | marketing site | A title came off the list | `placement` (`hero_search`, `hero_shelf` or `tray`), `list_count`, `source: marketing` |
+| `save_cta_clicked` | marketing site | "Save my list" or, at five, "Sign up free". The existing app-link listener in `js/config.js` | `placement: try_list`, `source: marketing` |
+| `try_list_save_dismissed` | web app | "Not now, keep browsing" on the signup page | `list_count` |
+| `watchlist_saved` | web app | Each picked title saved to the new account, from core's usual seam | `source: homepage_try`, `already_saved` |
+| `try_list_saved` | web app | The whole list settled, once | `picked`, `saved`, `already_saved`, `failed` |
+
+The Search button searches the page, so the search bar's `signup_cta_clicked`
+(placement `hero_search`) stopped firing on 2026-12-13 except from the old
+hero. A drop in it from that date is this change, not lost traffic. A refused save sends the existing `action_failed`
+(`watchlist_save`, `source: homepage_try`).
+
+These saves are deliberate choices, so they count toward the committed-action
+tier like any other `watchlist_saved`. They carry `source: homepage_try`, not
+`onboarding`, so "Self-directed committed action" includes them too.
+
+The picks wait in the visitor's browser for 24 hours on each side of the hop
+(the homepage, then the app), so a signup finished on another device or a day
+later saves nothing. The search text is never sent.
+
+`try_list_title_added` and `try_list_title_removed` are on the human-intent
+list of the Bots cohort (553124) since 2026-12-13 (see "If you add an event
+that signals human intent" above): they fire from theplot.tv, which Tier 1 does
+not cover. Real visitors (494034) was left alone. It lists no marketing-site
+click, and a visitor who adds a title is already kept out of Bots.
 
 ## Title awards
 
@@ -579,8 +753,8 @@ the import page's `?from=` param.
 |---|---|---|
 | `import_source_selected` | A source was tapped, before any file or account | `source`, `entry` |
 | `import_started` | The file parsed, or the account import began | `source`, `entry`, `count` (file rows) |
-| `import_completed` | The write finished and saved something. A Trakt account import uses the same event | `source`, `entry`, `count` when the result includes how many rows were written, `failed_count`, `duration_ms`, `write_ms` for file imports |
-| `import_failed` | The import stopped, or saved nothing | `source`, `entry`, `reason` (an `IMPORT_FAILURE_REASONS` slug), `failed_count`, `duration_ms` once it had started |
+| `import_completed` | The write finished and saved something. A Trakt account import uses the same event | `source`, `entry`, `count` when the result includes how many rows were written, `failed_count`, `duration_ms`, `write_ms` for file imports. When `failed_count` is above 0: `error_kind`, `error_code`, `http_status` (see below) |
+| `import_failed` | The import stopped, or saved nothing | `source`, `entry`, `reason` (an `IMPORT_FAILURE_REASONS` slug), `failed_count`, `duration_ms` once it had started. With `reason: write_failed`: `error_kind`, `error_code`, `http_status` |
 | `letterboxd_export_opened` | They opened Letterboxd's data export from the upload step | `source` (`letterboxd`), `entry` |
 | `letterboxd_import_abandoned` | They left the upload step without a file, or dismissed the reminder | `source` (`letterboxd`), `entry`, `reason` (`left` or `dismissed`) |
 | `onboarding_completed` | Setup saved | `region`, `seed_titles_added`, `services_added`, `import_source` (null unless they took the switching-apps step), `skipped` |
@@ -601,6 +775,19 @@ only while the card was expanded. Web starts expanded at 1024px and up. Mobile
 starts collapsed, and so does web below that width, so a phone never had the
 button. The `track()` call itself was already correct. Hide now sits in the
 header on both apps, collapsed or not. The event name is unchanged.
+
+Rows that went unsaved carry their reason from 2026-12-04: `error_kind`,
+`error_code` and `http_status`, the same props and buckets as `action_failed`
+(below), for the reason behind the most unsaved rows. Never the error's
+message. `client_state` here means nothing was sent (the importer for that
+kind of record is switched off, or a record failed its own checks). A 429 has
+no bucket of its own: it is `unknown` with `http_status: 429`. The props are
+absent when the server gave an answer rather than an error (the free list
+allowance). A batch that fails on something passing (no response, a timeout,
+a 5xx, 408 or 429) is tried up to three times before it is counted, so
+`failed_count` is what was still unsaved after those tries
+(`packages/core/importRetry.js`). These are import events, not
+`action_failed`: an import's unsaved rows are counted once, here.
 
 `duration_ms` runs from `import_started` to the end, so for a file import it
 includes the time spent reviewing the preview; `write_ms` is just the write,
@@ -937,13 +1124,132 @@ their own. The four snippet surfaces build the same URL via
 `api_host.replace('.i.posthog.com', '-assets.i.posthog.com')`, which is a no-op
 for a non-PostHog host and therefore also lands on the proxy.
 
+## Screen views (mobile)
+
+The iPhone app sends PostHog's standard `$screen` event when a screen is
+shown. It is the counterpart of web's `$pageview`, so one insight can read
+both: `$pageview` broken down by `$pathname` for web, `$screen` broken down by
+`$screen_name` for the app. Added on 2026-12-04. It reaches people with the
+next App Store build; earlier builds send none, so `$screen` starts from zero.
+
+| Event | When | Properties |
+|---|---|---|
+| `$screen` | A screen was shown (see the rules below) | `$screen_name` (the route pattern), plus the `platform` super property |
+
+`$screen_name` is the route **pattern**, never the address the person was on:
+`/u/[username]`, `/person/[personId]`, `/smart-list/[id]`. It is built from the
+route file's own segments (`useSegments()`), and the filled-in path and query
+string are never read, so no username, list key, invite token, search text or
+id can reach it. Web is looser: `$pageview` carries the real `$pathname` and
+`$current_url` (`/u/<username>` included) with only credential parameters
+redacted (`apps/web/src/utils/redactUrl.js`).
+
+Names today: `/home`, `/calendar`, `/my-lists` (Library, which includes
+History since #1892; `/history` only redirects there and is not sent), `/search`,
+`/browse`, `/guide`, `/insights`, `/new-releases`, `/tonight`,
+`/notifications`, `/requests`, `/your-people`, `/profile`, `/profile-section`,
+`/settings`, `/themes`, `/app-icon`, `/home-layout`, `/my-lists-layout`,
+`/watchlist-visibility`, `/menu`, `/u/[username]`, `/person/[personId]`,
+`/smart-list/[id]`, `/auth`, `/auth/callback`, `/onboarding/seed`,
+`/onboarding/services` (and `/storybook`, a development-only route). A new
+route file gets a name without any code change. The names line up with web's
+paths for the main pages but are not identical: sign-in and sign-up are one
+screen (`/auth`, against web's `/login` and `/signup`), onboarding is one name
+per step, and Themes is `/themes` (web: `/settings/themes`).
+
+The rules, all in `apps/mobile/lib/screenName.js` (naming and de-duplication,
+unit tested) and `AuthGuard` in `apps/mobile/app/_layout.tsx` (the one caller):
+
+- **One event per change of screen name.** A re-render sends nothing. Moving
+  between two profiles, two people or two smart lists is the same name and
+  sends nothing. Leaving and coming back sends it again.
+- **Panels and sheets are not screens.** The title panel, the collection
+  panel, the drawer and the upgrade sheet are not routes. A title opening is
+  still `title_viewed`.
+- **Screens nobody saw are not counted**: the loader at launch, a screen the
+  sign-in or onboarding guard is about to replace, and the redirect-only routes
+  (`/list`, `/save`, unmatched links).
+- **Returning to the app** sends nothing after a short absence (that is
+  "Application Became Active"). After 30 minutes in the background, which is
+  when PostHog starts a new session, the current screen is sent once more so
+  the new session has a screen view.
+- Same gate as every other mobile event: nothing in a development build
+  unless `EXPO_PUBLIC_POSTHOG_FORCE=1`.
+
+`posthog.screen()` also registers `$screen_name` on the client, so every later
+mobile event carries the screen it happened on, `$exception` included, until
+sign-out resets it.
+
+`$screen` is not in the Tier 1 action, for the same reason `$pageview` is not:
+looking at a screen is not an action. It is not in `analyticsEvents.js`
+either, because that catalog holds Plot's own event names and `$screen`, like
+`$pageview`, is PostHog's.
+
+## Reliability gate (7-day)
+
+A time-boxed check that every critical path has a measurable PostHog signal.
+All events carry `platform` (`web`, `ios`, `android`) automatically.
+
+### New events
+
+| Event | When it fires | Properties |
+|---|---|---|
+| `premium_gate_viewed` | A Premium gate's UI was **shown** (not just tapped). Fires once per mount of an UpgradeSheet, inline locked shelf (Tonight web), or locked page (Tonight mobile) | `feature` (same slug as `premium_gate_hit`), `surface` (`upgrade_sheet`, `inline`, `page`) |
+| `signup_captcha_loaded` | Turnstile widget rendered and is ready (web only) | `load_ms` |
+| `signup_captcha_failed` | Turnstile challenge failed, expired, timed out, is unsupported in this browser, or the script did not load (web only) | `reason` (`challenge_error`, `expired`, `timeout`, `unsupported`, `load_error`; `load_error` fires once after all script-load retries fail) |
+| `onboarding_tiles_loaded` | The seed step's poster grid finished loading (or timed out at 10 s). Clock starts at step mount (before TMDB data arrives). On web, only viewport-visible images are measured. On mobile, the first rendered batch (FlatList's initially visible items, capped at two rows). `loaded_count` counts images that loaded with pixels; errored images are settled but not loaded | `step`, `tile_count`, `loaded_count`, `load_ms`, `outcome` (`ok`, `partial`, `failed`, `timeout`), `timed_out` |
+| `onboarding_skip_clicked` | Skip on any onboarding step (web and mobile) | `step`, `response_ms` (click to handler return; on mobile this includes the save await), `repeat` (same step within 3 s, a rage-click signal) |
+| `account_delete_started` | The delete request was sent (before the response) | none |
+| `account_delete_failed` | The server refused or the network failed | `reason` (`network`, `timeout`, `auth`, `http_error`), `status` (HTTP status code, present for `auth` and `http_error`) |
+| `signup_link_clicked` | The Sign up button was tapped in the "Sign up for <service>" pop-up that a Where to watch chip opens for a service with a sign-up link (web and iPhone). Shown to everyone on any of that service's chips, rent and buy included. The pop-up's "Open <service>" button sends `watch_link_clicked` instead; opening it is the success, there is no save | `service`, `provider_id`, `tmdb_id`, `media_type`, `region` |
+| `keychain_error` | iOS Keychain / Android Keystore failed (mobile only) | `operation` (`read`, `write`), `code` (sanitised errSec code or error name, never the message or stored value) |
+
+### Gate criteria
+
+The gate has six numbered criteria plus the premium-gate-viewed signal.
+
+**Core page paths** for crash and failure filtering (web `$current_url`
+patterns; mobile `$exception` carries `$screen_name` instead, from builds that
+send screen views):
+`/home`, `/`, `/calendar`, `/my-lists`, `/history`, `/watchlist`, `/movie/*`,
+`/tv/*`, `/search`, `/onboarding`, `/settings`, `/for-you`.
+`/history` stays in the list for events from before 2026-12-05 and from
+installed iPhone builds that predate #1892; from then on History is counted
+under `/my-lists` (web: `/my-lists?tab=history`).
+
+| # | Criterion | Pass condition | Events and filters |
+|---|---|---|---|
+| 1 | Save failures and crashes on core pages | Zero unresolved spikes during the gate period | `action_failed` with `action` in `watchlist_save`, `mark_watched`, `rating_set`, `review_save`, `history_update`, `favourite_add`, `list_item_add`, `custom_list_create`, `watch_progress`. `$exception` on the core page paths above. Mobile `$exception` carries `fatal` and `source` (`global_handler`, `unhandled_rejection`), and `$screen_name` from builds that send screen views (see Screen views) |
+| 2 | Onboarding tiles within 2 s | >= 99 % of `onboarding_tiles_loaded` events have `outcome = ok` and `load_ms <= 2000` | `onboarding_tiles_loaded` where `outcome = ok` and `load_ms <= 2000` as a share of all `onboarding_tiles_loaded` events. `outcome = timeout` means 10 s passed. `timed_out = true` with `tile_count = 0` means TMDB data never arrived |
+| 3 | Signup success and captcha | >= 95 % signup success; captcha block rate < 2 % | Signup success: funnel `signup_submit_clicked` (method `email` or `password`) then `user_signed_up`. Captcha block rate: unique persons with `signup_captcha_blocked` / unique persons with `signup_form_started`. `signup_captcha_failed` with `reason = load_error` means the script never loaded |
+| 4 | Delete account 10/10 | Every `account_delete_started` reaches `account_deleted` | Funnel: `account_delete_started` then `account_deleted`. `account_delete_failed` carries the `reason`. `action_failed` with `action = account_delete` also fires on failure, with `error_kind` and `error_code` |
+| 5 | Zero Keychain errors | 0 `keychain_error` events during the gate period | `keychain_error` split by `operation` and `code`. A spike in `write` errors means background token refreshes are failing while the device is locked |
+| 6 | Zero Skip rage-clicks | 0 `onboarding_skip_clicked` with `repeat = true` | `onboarding_skip_clicked` where `repeat = true`. Also check autocapture `$rageclick` on `/onboarding` paths |
+
+**Premium gate viewed** (not a numbered pass/fail criterion; a coverage signal):
+`premium_gate_viewed` next to `premium_gate_hit`. Both carry `feature`.
+`viewed` without a later `hit` for the same person means the sheet was shown
+but nothing was tapped. `hit` without `viewed` on the same feature means a
+direct-fire gate that opens no sheet (`custom_lists`, `smart_lists`,
+`collaborative_lists`, `watch_together`).
+
+### Exception and failure instrumentation
+
+`$exception` on web has `capture_exceptions: true` in production and carries
+`$current_url` and `$pathname`, scrubbed through the `before_send` hook. Mobile
+uses `ErrorUtils.setGlobalHandler` and
+`HermesInternal.enablePromiseRejectionTracker`, with `fatal` and `source` tags.
+Mobile exceptions carry `$screen_name` (the route pattern) once a screen view
+has been sent; builds from before screen views shipped carry no route.
+
 ## Where things live
 
 - Event names: `packages/core/analyticsEvents.js` (frozen, snake_case)
 - Seam contracts: `packages/core/config.js`
 - Seam wiring: `apps/web/src/main.jsx`, `apps/mobile/lib/configureCore.ts`
 - Transport: `apps/web/src/lib/analytics.js`, `apps/mobile/lib/analytics.ts`
-- Host allowlist: `apps/web/src/utils/analyticsHost.js` (+ four copies)
+- Host allowlist: `apps/web/src/utils/analyticsHost.js` and `apps/website/js/analytics-gate.js`
+- Consent rules: `packages/core/analyticsConsent.js` (+ the gate's copy)
 - Opaque-error filter: `apps/web/src/utils/opaqueException.js` (+ four copies)
 
 Engagement events fire from core seams, at the single canonical mutation site

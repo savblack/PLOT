@@ -9,7 +9,7 @@ import { PREMIUM_FIRST_WEEK } from '../../copy/premiumFirstWeek.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 const T0 = Date.UTC(2026, 10, 11);
-const none = { themeChosen: false, peopleCount: 0, togetherCount: 0, calendarOn: false, smartListCount: 0 };
+const none = { themeChosen: false, peopleCount: 0, calendarOn: false, smartListCount: 0 };
 
 test('the week starts once and a second checkout does not restart it', () => {
   const first = startPremiumFirstWeek(null, T0);
@@ -34,13 +34,21 @@ test('Dismiss hides it for two days, and closing it is for good', () => {
 });
 
 test('a step ticks only from real data', () => {
-  assert.equal(derivePremiumFirstWeek(none).doneCount, 0);
-  const some = derivePremiumFirstWeek({ ...none, themeChosen: true, togetherCount: 1 });
-  assert.deepEqual(some.steps.filter(s => s.done).map(s => s.id), ['theme', 'together']);
+  // The full card, with the two steps that are hidden for now.
+  const on = { showTheme: true, showPeople: true };
+  assert.equal(derivePremiumFirstWeek({ ...none, ...on }).doneCount, 0);
+  const some = derivePremiumFirstWeek({ ...none, themeChosen: true, peopleCount: 1, ...on });
+  assert.deepEqual(some.steps.filter(s => s.done).map(s => s.id), ['theme', 'people']);
   assert.equal(some.allDone, false);
-  const all = derivePremiumFirstWeek({ themeChosen: true, peopleCount: 2, togetherCount: 1, calendarOn: true, smartListCount: 1 });
+  const all = derivePremiumFirstWeek({ themeChosen: true, peopleCount: 2, calendarOn: true, smartListCount: 1, ...on });
   assert.equal(all.allDone, true);
-  assert.equal(all.total, 5);
+  assert.equal(all.total, 4);
+});
+
+test('with themes and person alerts hidden, the card keeps only the calendar and smart list steps', () => {
+  const card = derivePremiumFirstWeek({ themeChosen: false, peopleCount: 0, calendarOn: true, smartListCount: 1 });
+  assert.deepEqual(card.steps.map(s => s.id), ['calendar', 'smartList']);
+  assert.equal(card.allDone, true);
 });
 
 test('stored state survives a round trip and junk reads as no card', () => {

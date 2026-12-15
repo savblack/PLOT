@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '@plot/core/supabase.js';
 import { tmdb } from '@plot/core/tmdb.js';
 import { writePendingSave, skipsSavePreview } from '../utils/pendingSave.js';
+import { parsePicksParam, writePendingPicks } from '../utils/pendingPicks.js';
 import PlotLoader from '@plot/ui/PlotLoader.jsx';
 import { SAVE_PAGE } from '../copy/savePage.js';
 import { isKnownAccountBrowser } from '../utils/accountRecognition.js';
@@ -75,6 +76,23 @@ export default function SavePage() {
   useEffect(() => {
     if (handled.current) return;
     handled.current = true;
+
+    // Try before sign-up: the theplot.tv homepage sends a visitor's picked
+    // titles as ?picks=movie-1,tv-2. They just chose these, so there is no
+    // preview: store them and go straight to the app, sign-in or signup, where
+    // the signup page shows them back (AuthPage's "Nice picks" header).
+    if (params.has('picks')) {
+      const picks = writePendingPicks(parsePicksParam(params.get('picks')));
+      if (!picks) {
+        navigate('/home', { replace: true });
+        return;
+      }
+      const signedOutRoute = () => (isKnownAccountBrowser() ? '/login' : signupHref);
+      supabase.auth.getSession()
+        .then(({ data: { session } }) => navigate(session ? '/home' : signedOutRoute(), { replace: true }))
+        .catch(() => navigate(signedOutRoute(), { replace: true }));
+      return;
+    }
 
     const intent = writePendingSave({
       tmdb_id: params.get('tmdb_id'),

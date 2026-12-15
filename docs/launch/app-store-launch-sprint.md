@@ -1,5 +1,16 @@
 # Plot Maintenance → Relaunch Sprint
 
+> **Note, 14 December 2026.** This is the August 2026 plan of record, kept as
+> history. Three things in it are no longer true. Decision 5 says "Android comes
+> after": mobile is iPhone only and there is no Android build. Sprint 4 says
+> "`SHOW_PRICING_PAGE` stays off" and "Premium does not ship": the web plans page
+> is on and web checkout is wired to Stripe behind a server switch
+> (`apps/web/src/launchFeatures.js`, `apps/web/src/hooks/usePremium.js`).
+> Two features in the decisions table (public profiles and the New Releases
+> page) were hidden in the 2 December 2026 pivot
+> (`docs/ops/pivot-cut-flags.md`). Current Premium state:
+> `docs/premium/features-to-build.md`. The TMDB licence is settled (`AGENTS.md`).
+
 Written 2026-08-10, revised the same day after a full decision review.
 This is the plan of record for taking Plot dark to the public, finishing the iOS
 app, and relaunching web + iOS + pricing together.

@@ -12,8 +12,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { PLANS_PAGE } from '@plot/core/copy/plansPage.js';
 import { SETTINGS_VIEW } from '@plot/core/copy/settingsView.js';
+import { upgradeReasonAllowed } from '@plot/core/features.js';
 import { familySwatch, type ThemeFamily } from '@plot/core/themes.js';
-import { reportUpgradeSheetGateHit, upgradeSheetContent, type UpgradeReason } from '@plot/core/upgradeSheet.js';
+import { reportUpgradeSheetGateHit, reportUpgradeSheetGateViewed, upgradeSheetContent, type UpgradeReason } from '@plot/core/upgradeSheet.js';
 import { useTheme } from '../contexts/ThemeContext';
 import { Palette, fontFamily, fontSize, spacing, radii } from '../lib/tokens';
 import BottomSheet from './BottomSheet';
@@ -26,7 +27,7 @@ const S = PLANS_PAGE.upgradeSheet;
 // as on web: a slow read must not leave the sheet without a button.
 const HOLD_MS = 700;
 
-export default function UpgradeSheet({
+function UpgradeSheetBody({
   visible, reason, family, kept = false, onClose, onCompare, onAction, holdTrialPrompt = true,
 }: {
   visible: boolean;
@@ -52,7 +53,10 @@ export default function UpgradeSheet({
   const plan = annual ? 'yearly' : 'monthly';
   const [waited, setWaited] = useState(false);
   useEffect(() => {
-    if (visible) reportUpgradeSheetGateHit(reason);
+    if (visible) {
+      reportUpgradeSheetGateHit(reason);
+      reportUpgradeSheetGateViewed(reason);
+    }
   }, [visible, reason]);
   useEffect(() => {
     if (!visible || checkout.billingReady !== false) return undefined;
@@ -164,6 +168,16 @@ function ThemePreview({ family }: { family: string }) {
       })}
     </View>
   );
+}
+
+/**
+ * Never for a hidden feature (themes, pins, artwork, person and season alerts
+ * while their switches are off in @plot/core/features.js): a missed caller
+ * draws nothing, and no gate event is sent.
+ */
+export default function UpgradeSheet(props: Parameters<typeof UpgradeSheetBody>[0]) {
+  if (!upgradeReasonAllowed(props.reason)) return null;
+  return <UpgradeSheetBody {...props} />;
 }
 
 const makeStyles = (colors: Palette) => StyleSheet.create({

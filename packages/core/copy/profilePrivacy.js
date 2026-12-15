@@ -49,8 +49,7 @@ export const PROFILE_PRIVACY = {
     pickHeading: 'People who can see it',
     pickEmpty: 'Nobody to pick yet. Approved followers show up here.',
     follower: 'Follows you',
-    partner: 'Watch together',
-    followerAndPartner: 'Follows you · Watch together',
+    otherViewer: 'Connected viewer',
   },
 
   sectionsHeading: 'Sections shown',

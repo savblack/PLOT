@@ -1,4 +1,5 @@
 import { ListCard } from '../components/ListCards.jsx';
+import { figma } from './figma.js';
 
 /* The poster card My Lists and History are built from. Poster paths are
    deliberately absent (a TMDB path must come from a real response), so the
@@ -8,6 +9,7 @@ const noop = () => {};
 
 export default {
   title: 'Components/ListCards',
+  parameters: figma('ListPageRow'),
   component: ListCard,
 };
 

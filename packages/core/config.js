@@ -16,12 +16,12 @@
  * @property {string} supabaseUrl
  * @property {string} supabaseAnonKey
  * @property {string} tmdbProxyUrl
- * @property {string} watchAvailabilityUrl Server-side JustWatch partner availability resolver.
  * @property {string} criticScoreUrl Server-side OMDb-backed critic score resolver.
  * @property {string} traktClientId
  * @property {boolean} [trackingJobsEnabled] Enable only after worker pilots and migrations.
  * @property {boolean} [importAnnotationsEnabled] Enable only after annotation storage and review are verified.
- * @property {boolean} [tvTimeImportEnabled] Internal preview only until saved-file validation is complete.
+ * @property {boolean} [tvTimeImportEnabled] Both apps and the import-worker turn this on unless their
+ *   own setting is 'false'. It also needs importEventsEnabled. Verified against sample files only.
  * @property {boolean} [importEventsEnabled] Enable only after the event import migrations are installed.
  * @property {boolean} [importActsForUser] Set only by the import-worker edge function, which is the
  *   service role and has no session: import saves then name the account explicitly (importRpc.js).
@@ -73,6 +73,14 @@
  *   Analytics seam — fired on block (blocked:true) / unblock (blocked:false).
  *   Deliberately carries no user id: PostHog is not where a moderation trail
  *   belongs, and neither party consented to being counted there.
+ * @property {(payload: { kind: string, status: string, source: string }) => void} [onMediaItemSave]
+ * @property {(payload: { change: string, source: string, kind?: string, status?: string }) => void} [onMediaItemUpdate]
+ *   Analytics seam — fired once when a book, audiobook or game is saved to the
+ *   library for the first time (not when its status changes later).
+ * @property {(payload: { type: string, changed: boolean }) => void} [onFreeTypeChosen]
+ *   Analytics seam — fired once the one free type a person picked has been
+ *   saved (not when the same choice is confirmed again). `changed` is true
+ *   when it replaced an earlier choice.
  * @property {(payload: { reason: string, surface: string }) => void} [onReport]
  *   Analytics seam — fired when a report is submitted. Reason and surface only,
  *   for the same reason: enough to see which surfaces need attention, not who.
@@ -104,18 +112,13 @@
  *   spin or reroll; result_count 0 is an empty result), a pick opened, and
  *   saved searches. Picker settings are reported as shapes (counts, booleans),
  *   not the genre ids themselves.
- * @property {(payload: { action: 'invite_sent' | 'request_accepted' | 'link_shared' | 'link_accepted' | 'session_started' | 'match' | 'list_invite_shared' | 'list_joined', method?: string, can_decide?: boolean, share_full?: boolean, deck_size?: number, card_number?: number, with_mood?: boolean, mood_count?: number, media_type?: string, services?: boolean }) => void} [onWatchTogether]
- *   Analytics seam — Watch together, from useWatchTogether (and
- *   reportWatchTogether for the share button), plus collaborative list
- *   invites from useListInvites. Shapes only: never user ids, usernames,
- *   list ids or invite link keys.
  * @property {(payload: { tmdb_id: number | null, season: number, episode: number, position: number, result_count: number, query_length: number, total_seasons: number }) => void} [onEpisodeSearch]
  *   Analytics seam — fired from useEpisodeSearch when a person opens an
  *   episode they found by title. Carries the query's length, never its text.
  * @property {(payload: { tmdb_id: number | null, media_type: string | null, won: boolean, has_critic_score: boolean }) => void} [onAwardsShown]
  *   Analytics seam — fired from reportAwardsShown when a title panel shows
  *   the awards row. Shapes only, never the awards text.
- * @property {(payload: { stage: 'selected' | 'started' | 'completed' | 'failed' | 'export_opened' | 'abandoned', source: string, count?: number, failed_count?: number, reason?: string, entry?: string }) => void} [onImport]
+ * @property {(payload: { stage: 'selected' | 'started' | 'completed' | 'failed' | 'export_opened' | 'abandoned', source: string, count?: number, failed_count?: number, reason?: string, entry?: string, error_kind?: string, error_code?: string, http_status?: number }) => void} [onImport]
  *   Analytics seam — a history import's lifecycle, via reportImport in
  *   importPipeline.js. `reason` is an IMPORT_FAILURE_REASONS slug, never the
  *   parser's message (it can quote file contents).
@@ -127,6 +130,10 @@
  *   Analytics seam — fired when a library read (watchlist, history, custom
  *   lists, series progress, favourites) fails. Kept apart from onActionFailed
  *   so failed reads never skew a failed-write rate. See reportLoadFailure.
+ * @property {() => void} [onDeleteAccountStarted]
+ *   Analytics seam — fired before the delete-account request is sent.
+ * @property {(payload: { reason: string, status?: number }) => void} [onDeleteAccountFailed]
+ *   Analytics seam — fired when the delete-account request fails.
  */
 
 /** @type {PlotCoreConfig} */
@@ -134,7 +141,6 @@ const defaults = {
   supabaseUrl: '',
   supabaseAnonKey: '',
   tmdbProxyUrl: '',
-  watchAvailabilityUrl: '',
   criticScoreUrl: '',
   traktClientId: '',
   simklClientId: '',
@@ -161,10 +167,12 @@ const defaults = {
   onWatchProgress: undefined,
   onProfileUpdate: undefined,
   onActionFailed: undefined,
+  onMediaItemSave: undefined,
+  onMediaItemUpdate: undefined,
+  onFreeTypeChosen: undefined,
   onLoadFailed: undefined,
   onReview: undefined,
   onTonightPicker: undefined,
-  onWatchTogether: undefined,
   onEpisodeSearch: undefined,
   onAwardsShown: undefined,
   onImport: undefined,

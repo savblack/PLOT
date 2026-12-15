@@ -143,7 +143,9 @@ It returns entries plus explicit `notImported` and `warnings` reports. Its
 caller must display both reports before confirming. Both apps now use the
 report-bearing `parseImportDocument` wrapper, while the legacy array-only
 `parsePlatform` stays unchanged. TV Time is separately gated behind
-`tvTimeImportEnabled: false` pending real-file validation. Empty lists,
+`tvTimeImportEnabled`, which was off pending real-file validation and has been
+on by default since 2026-12-04 (Savannah's decision; no real export had been
+tested). Empty lists,
 unwatched ratings and aggregate rewatches remain reported limitations. A
 followed show with no watched episodes is reported rather than marked watched.
 Timezone-free timestamps retain their calendar day and report lost time precision.

@@ -232,6 +232,164 @@ test('searchTitles costs one request when the first search already answered it',
   assert.equal(requests.length, 1);
 });
 
+/* A title followed by a person. The ids below are stub values that only this
+   fake proxy answers to; none is a real TMDB id. */
+// core remembers a response per URL for the life of the process, so each test
+// below types the query a little differently to get its own requests.
+const titlePlusPersonProxy = (request) => {
+  const path = request.searchParams.get('path');
+  const query = request.searchParams.get('query');
+  if (path === 'search/person' && query?.toLowerCase() === 'aj kapa') {
+    return { results: [{ id: 501, name: 'AJ Kapa' }, { id: 502, name: 'Kapa Lane' }] };
+  }
+  if (path === 'person/501/combined_credits') {
+    return {
+      cast: [
+        { id: 11, media_type: 'movie', title: 'Falling', vote_count: 3 },
+        { id: 12, media_type: 'movie', title: 'Unrelated', vote_count: 900 },
+      ],
+      crew: [],
+    };
+  }
+  return { results: [] };
+};
+
+test('searchTitles reads "falling aj kapa" as a title and a person', async () => {
+  const { result, requests } = await withStubbedProxy(
+    titlePlusPersonProxy,
+    () => tmdb.searchTitles('falling aj kapa'),
+  );
+
+  assert.deepEqual(result.results.map(r => r.id), [11]);
+  assert.deepEqual(
+    requests.map(r => `${r.searchParams.get('path')}|${r.searchParams.get('query') ?? ''}`),
+    [
+      'search/multi|falling aj kapa',
+      'search/person|aj kapa',
+      'search/person|falling aj',
+      'search/person|kapa',
+      'search/person|falling',
+      // Only the person whose name is what was typed; "Kapa Lane" is not.
+      'person/501/combined_credits|',
+    ],
+  );
+});
+
+test('searchTitles reads the person first too: "aj kapa falling"', async () => {
+  const { result, requests } = await withStubbedProxy(
+    titlePlusPersonProxy,
+    () => tmdb.searchTitles('aj kapa falling'),
+  );
+
+  assert.deepEqual(result.results.map(r => r.id), [11]);
+  assert.equal(requests[0].searchParams.get('query'), 'aj kapa falling');
+});
+
+test('searchTitles keeps the type and year typed around a title and a person', async () => {
+  const { result, requests } = await withStubbedProxy(
+    titlePlusPersonProxy,
+    () => tmdb.searchTitles('falling aj kapa movie 2020'),
+  );
+
+  assert.equal(requests[0].searchParams.get('path'), 'search/movie');
+  assert.equal(requests[0].searchParams.get('query'), 'falling aj kapa');
+  assert.deepEqual(result.results.map(r => r.id), [11]);
+});
+
+test('searchTitles puts the person\'s title above what the plain search found', async () => {
+  const { result } = await withStubbedProxy(
+    (request) => (request.searchParams.get('path') === 'search/multi'
+      ? { results: [{ id: 30, media_type: 'movie', title: 'Kapa', vote_count: 4000 }] }
+      : titlePlusPersonProxy(request)),
+    () => tmdb.searchTitles('Falling AJ Kapa'),
+  );
+
+  assert.deepEqual(result.results.map(r => r.id), [11, 30]);
+});
+
+test('searchTitles does not look for a person once a title contains the query', async () => {
+  const { requests } = await withStubbedProxy(
+    () => ({ results: [{ id: 1, media_type: 'tv', name: 'Game of Thrones' }] }),
+    () => tmdb.searchTitles('game of thr'),
+  );
+
+  assert.equal(requests.length, 1);
+});
+
+test('searchTitles survives the person lookup failing', async () => {
+  const originalFetch = globalThis.fetch;
+  configure({ tmdbProxyUrl: 'https://proxy.test', supabaseAnonKey: 'anon' });
+  globalThis.fetch = async (url) => {
+    const path = new URL(url).searchParams.get('path');
+    if (path === 'search/person') throw new Error('network down');
+    return { ok: true, status: 200, json: async () => ({ results: [{ id: 30, media_type: 'movie', title: 'Kapa' }] }) };
+  };
+  try {
+    const result = await tmdb.searchTitles('falling sam orrin');
+    assert.deepEqual(result.results.map(r => r.id), [30]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('searchTitles falls back to the title alone when nobody has that name', async () => {
+  const { result, requests } = await withStubbedProxy(
+    (request) => (request.searchParams.get('path') === 'search/multi' && request.searchParams.get('query') === 'tumbling'
+      ? { results: [{ id: 41, media_type: 'movie', title: 'Tumbling' }] }
+      : { results: [] }),
+    () => tmdb.searchTitles('tumbling bo nemo'),
+  );
+
+  assert.deepEqual(
+    requests.map(r => `${r.searchParams.get('path')}|${r.searchParams.get('query')}`),
+    [
+      'search/multi|tumbling bo nemo',
+      'search/person|bo nemo',
+      'search/person|tumbling bo',
+      'search/person|nemo',
+      'search/person|tumbling',
+      'search/multi|tumbling bo',
+      'search/multi|bo nemo',
+      'search/multi|tumbling',
+      'search/multi|nemo',
+    ],
+  );
+  assert.equal(result.results[0].id, 41);
+});
+
+test('searchTitles falls back to the title alone when the unknown name came first', async () => {
+  const { result } = await withStubbedProxy(
+    (request) => {
+      const query = request.searchParams.get('query');
+      // "bo" starts some other title; the exact title is the better answer.
+      if (request.searchParams.get('path') !== 'search/multi') return { results: [] };
+      if (query === 'bo') {
+        return { results: [
+          { id: 43, media_type: 'movie', title: 'Bo and Friends', vote_count: 9000 },
+          // A person of that exact name is not a title.
+          { id: 44, media_type: 'person', name: 'Bo' },
+        ] };
+      }
+      if (query === 'stumbling') return { results: [{ id: 41, media_type: 'movie', title: 'Stumbling' }] };
+      return { results: [] };
+    },
+    () => tmdb.searchTitles('bo nemo stumbling'),
+  );
+
+  assert.deepEqual(result.results.map(r => r.id), [41]);
+});
+
+test('searchTitles stays empty when dropping the tail finds no such title either', async () => {
+  const { result } = await withStubbedProxy(
+    (request) => (request.searchParams.get('query') === 'zzqx'
+      ? { results: [{ id: 51, media_type: 'movie', title: 'Something Unrelated' }] }
+      : { results: [] }),
+    () => tmdb.searchTitles('zzqx vv wwyy'),
+  );
+
+  assert.deepEqual(result.results, []);
+});
+
 test('searchTitles makes no request for an empty query', async () => {
   const { result, requests } = await withStubbedProxy(
     () => ({ results: [] }),

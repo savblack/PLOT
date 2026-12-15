@@ -4,6 +4,8 @@ import test from 'node:test';
 import {
   CAPTCHA_INTERACTIVE_WAIT_MS,
   CAPTCHA_NO_FALLBACK_WAIT_MS,
+  CAPTCHA_SCRIPT_LOAD_RETRIES,
+  CAPTCHA_SCRIPT_LOAD_TIMEOUT_MS,
   CAPTCHA_SUBMIT_ATTEMPTS,
   CAPTCHA_TOKEN_WAIT_MS,
   captchaHasFallback,
@@ -174,4 +176,31 @@ test('the submit button stays on until the check has started', () => {
   assert.equal(captchaSubmitEnabled({ ...base, started: false }), true);
   assert.equal(captchaSubmitEnabled({ ...base, started: true }), false);
   assert.equal(captchaSubmitEnabled(base), false, 'started defaults to true for older callers');
+});
+
+test('script load timeout is long enough for a slow CDN and short enough to not hang', () => {
+  assert.ok(CAPTCHA_SCRIPT_LOAD_TIMEOUT_MS >= 10000);
+  assert.ok(CAPTCHA_SCRIPT_LOAD_TIMEOUT_MS <= 30000);
+});
+
+test('script load gets at least one retry', () => {
+  assert.ok(CAPTCHA_SCRIPT_LOAD_RETRIES >= 1);
+  assert.ok(CAPTCHA_SCRIPT_LOAD_RETRIES <= 5);
+});
+
+test('a script load failure that marks blocked+waited goes straight to bypass for signup', () => {
+  // This is the path resolveCaptchaPlan takes when captchaScriptFailedRef is true.
+  assert.equal(
+    captchaSubmitPlan({ siteKey: 'site', token: null, mode: 'signup', blocked: true, waited: true }),
+    'bypass',
+  );
+});
+
+test('a script load failure that marks blocked+waited goes to unavailable for login', () => {
+  for (const mode of ['login', 'forgot']) {
+    assert.equal(
+      captchaSubmitPlan({ siteKey: 'site', token: null, mode, blocked: true, waited: true }),
+      'unavailable',
+    );
+  }
 });

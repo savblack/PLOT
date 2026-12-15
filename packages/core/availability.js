@@ -1,5 +1,3 @@
-import { getConfig } from './config.js';
-
 const OFFER_TYPES = {
   flatrate: 'Subscription',
   rent: 'Rent',
@@ -7,6 +5,12 @@ const OFFER_TYPES = {
   free: 'Free',
   ads: 'Free with ads',
 };
+
+// Providers Where to watch leaves out. 1898 is Amazon MX Player (from TMDB's
+// /watch/providers lists, 2026-12-04): a separate free Amazon app that sat
+// beside the Prime Video chips and read as one of them. Savannah asked for it
+// to go on 2026-12-04.
+const HIDDEN_PROVIDER_IDS = new Set([1898]);
 
 /**
  * Convert TMDB's region bucket into explicit offers. TMDB verifies availability
@@ -17,7 +21,7 @@ const OFFER_TYPES = {
  */
 export function offersFromTmdb(regionData = {}) {
   return Object.entries(OFFER_TYPES).flatMap(([key, offerType]) =>
-    (regionData?.[key] || []).map((provider) => ({
+    (regionData?.[key] || []).filter((provider) => !HIDDEN_PROVIDER_IDS.has(provider?.provider_id)).map((provider) => ({
       providerId: provider.provider_id,
       providerName: provider.provider_name,
       logoPath: provider.logo_path || null,
@@ -36,48 +40,6 @@ export function formatOfferPrice(price, currency, locale = 'en-AU') {
     return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(price);
   } catch {
     return `${price} ${currency}`;
-  }
-}
-
-// Set once the server says the partner integration isn't set up.
-let partnerNotConfigured = false;
-
-/** Tests only: forget a "not configured" answer. */
-export function _resetVerifiedAvailability() { partnerNotConfigured = false; }
-
-/**
- * Fetch partner-verified offers by immutable TMDB id. Returns null when the
- * partner integration is not configured or temporarily unavailable so callers
- * can retain the verified TMDB availability display without fabricating prices.
- *
- * @param {{tmdbId: number|string, mediaType: 'movie'|'tv', region: string}} args
- */
-export async function fetchVerifiedAvailability({ tmdbId, mediaType, region }) {
-  const { watchAvailabilityUrl, supabaseAnonKey } = getConfig();
-  if (!watchAvailabilityUrl || !tmdbId || !region || partnerNotConfigured) return null;
-  try {
-    const url = new URL(watchAvailabilityUrl);
-    url.searchParams.set('tmdb_id', String(tmdbId));
-    url.searchParams.set('media_type', mediaType);
-    url.searchParams.set('region', region);
-    const response = await fetch(url, {
-      headers: supabaseAnonKey ? { Authorization: `Bearer ${supabaseAnonKey}`, apikey: supabaseAnonKey } : {},
-    });
-    if (!response.ok) {
-      // 503 with `configured: false` means the server has no partner token
-      // (the JustWatch partner API is paid and not in use), and won't for the
-      // rest of the visit. Stop asking: it was a failed request, and a console
-      // error, on every title opened (UI critique, Nov 20).
-      if (response.status === 503) {
-        const body = await response.json().catch(() => null);
-        if (body?.configured === false) partnerNotConfigured = true;
-      }
-      return null;
-    }
-    const data = await response.json();
-    return data?.title_verified === true && Array.isArray(data.offers) ? data : null;
-  } catch {
-    return null;
   }
 }
 

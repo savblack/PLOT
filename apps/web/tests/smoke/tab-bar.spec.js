@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 const url = '/tests/smoke/fixtures/tab-bar.html';
 
-test('a phone gets a bottom tab bar with the four everyday places and More', async ({ page }) => {
+test('a phone gets a bottom tab bar with the three everyday places and More', async ({ page }) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.setViewportSize({ width: 390, height: 800 });
@@ -11,11 +11,11 @@ test('a phone gets a bottom tab bar with the four everyday places and More', asy
   const bar = page.getByRole('navigation', { name: 'Main navigation' });
   await expect(bar).toBeVisible();
   // Each tab shows its name under the icon (Nov 20), and that word is its name.
-  await expect(bar.getByRole('button')).toHaveCount(5);
-  for (const name of ['Home', 'Calendar', 'My Lists', 'History', 'More']) {
+  await expect(bar.getByRole('button')).toHaveCount(4);
+  for (const name of ['Home', 'Calendar', 'Library', 'More']) {
     await expect(bar.getByRole('button', { name, exact: true })).toBeVisible();
   }
-  await expect(bar.getByRole('button')).toHaveText(['Home', 'Calendar', 'My Lists', 'History', 'More']);
+  await expect(bar.getByRole('button')).toHaveText(['Home', 'Calendar', 'Library', 'More']);
   await expect(bar.getByRole('button', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
 
   // One tap moves between places.
@@ -46,14 +46,15 @@ test('More opens the menu with everything that is not a tab, in the saved order'
 
   const menu = page.locator('#app-nav-drawer');
   await expect(menu).toHaveClass(/open/);
-  // The saved order puts Watch together first. The tabs are not repeated here.
-  // New Releases, Insights and Compare aren't in that saved order, so they come
-  // after the items that are, in the menu's own order.
-  await expect(menu.locator('.nav-drawer-nav .nav-drawer-label')).toHaveText(['Watch Together', 'Decide', 'New Releases', 'Insights', 'Compare']);
+  // The saved order puts Watch together first, but Watch Together and Compare
+  // are off by default (pivot cut), so neither is listed. The tabs are not
+  // repeated here. New Releases and Insights are hidden too (their switches in
+  // @plot/core/features.js are off), which leaves Decide.
+  await expect(menu.locator('.nav-drawer-nav .nav-drawer-label')).toHaveText(['Decide']);
   await expect(menu.getByRole('button', { name: 'Settings' })).toBeVisible();
 
-  await menu.getByRole('button', { name: 'New Releases' }).click();
-  await expect(page.getByTestId('view')).toHaveText('new-releases');
+  await menu.getByRole('button', { name: 'Decide' }).click();
+  await expect(page.getByTestId('view')).toHaveText('tonight');
   await expect(menu).not.toHaveClass(/open/);
   // No tab is marked current while a menu page is showing, but More is lit,
   // so the bar still says where you are.

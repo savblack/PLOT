@@ -25,7 +25,9 @@ for (const width of [390, 1440]) {
     await expect(page.getByText(/coming soon/i)).toHaveCount(0);
     await expect(page.getByRole('row', { name: /New episode notifications.*In the app/ })).toBeVisible();
     await expect(page.getByRole('row', { name: /Movie release notifications/ })).toHaveCount(0);
-    await expect(page.getByRole('row', { name: /Join shared lists and watch sessions.*Free with a Premium host/ })).toBeVisible();
+    // Cut on 2 Dec 2026: no row sells follows, profiles, watch sessions, themes or people alerts.
+    await expect(page.getByRole('row', { name: /Follow friends|watch sessions|collaborative|Themes|Actor and director|Whole-season|Email alerts/ })).toHaveCount(0);
+    await expect(page.getByRole('row', { name: /Decide.*One pick a day.*Unlimited/ })).toBeVisible();
     await expect(page.getByRole('row', { name: /Import history from your other apps/ })).toBeVisible();
     await expect(page.getByRole('row', { name: /Viewing stats.*Overview.*Deeper/ })).toBeVisible();
     await expect(page.getByRole('row', { name: /Plex and Trakt/ })).toHaveCount(0);

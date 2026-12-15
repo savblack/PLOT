@@ -1,0 +1,108 @@
+# Daily check that no adult-flagged titles are in the production sitemap.
+#
+# Fetches theplot.tv/sitemap-titles.xml, looks up every title in TMDB, and
+# fails if any title is TMDB adult=true, in the static denylist, or matches
+# the narrow title keyword rule. On failure a sample of flagged pages is
+# fetched to confirm noindex.
+#
+# Self-clearing: a run that FINDS flagged titles opens one issue labelled
+# adult-title-found; the next clean run closes it.
+#
+# The script ends in one of three states (its `state` output): clean, found,
+# or unreadable. Only `found` raises the issue and only `clean` closes it. A
+# run that could not read the sitemap (Cloudflare challenges GitHub's runners,
+# see whats-on-health.yml) or could not reach TMDB is `unreadable`: the run
+# goes red with an error annotation, but it raises nothing and closes nothing,
+# because it did not see the sitemap. From 4 to 13 Dec 2026 ten such runs were
+# each reported as "adult-flagged titles found" (#1868).
+
+name: Adult title health
+
+on:
+  schedule:
+    - cron: '23 5 * * *'   # daily at 05:23 UTC, off the hour
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: adult-title-health
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check sitemap for adult titles
+    runs-on: ubuntu-latest
+    # A full pass is one TMDB lookup per listed title; 27,000 titles took about
+    # 25 minutes on 14 Dec 2026, plus up to 4 minutes of sitemap retries.
+    timeout-minutes: 60
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Run the live health check
+        id: health
+        run: node scripts/adult-title-health.mjs --live
+        env:
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+
+      - name: Raise an issue on failure
+        if: failure() && steps.health.outputs.state == 'found'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+
+          label='adult-title-found'
+          gh label create "$label" \
+            --color 'b60205' \
+            --description 'Adult-flagged title found in production sitemap' \
+            2>/dev/null || true
+
+          body=$(
+            printf '%s\n' \
+              'The [adult title health check](${{ github.server_url }}/${{ github.repository }}/actions/workflows/adult-title-health.yml) found adult-flagged titles in the production sitemap.' \
+              '' \
+              'Check the [run log]('"$RUN_URL"') for the full list of offending URLs and their reasons.' \
+              '' \
+              'Next steps:' \
+              '- Check each listed title is on the keep-list. One that is not means the stored sitemap is out of date: rebuild it (see "Adult content" in `marketing/REVIEW.md`) instead of editing a list' \
+              '- Add confirmed adult titles to `ADULT_TITLE_DENYLIST` in `supabase/functions/_shared/adultTitles.js`' \
+              '- Run `node scripts/adult-title-health.mjs --offline` to verify the fix' \
+              '- Merge to `main` to deploy' \
+              '' \
+              'This issue closes itself on the next clean run.' \
+              '' \
+              "Raised by [Adult title health]($RUN_URL)."
+          )
+
+          existing=$(gh issue list --state open --label "$label" --limit 1 --json number --jq '.[0].number // ""')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "Still failing. [Run]($RUN_URL)."
+          else
+            gh issue create \
+              --title "Adult-flagged titles found in sitemap" \
+              --label "$label" \
+              --body "$body"
+          fi
+
+      - name: Stand the alarm down once clean
+        if: success() && steps.health.outputs.state == 'clean'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+
+          existing=$(gh issue list --state open --label 'adult-title-found' --limit 1 --json number --jq '.[0].number // ""')
+          [ -n "$existing" ] || exit 0
+
+          gh issue comment "$existing" --body "Recovered: sitemap is clean. Closing. [Run]($RUN_URL)."
+          gh issue close "$existing"

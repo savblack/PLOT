@@ -48,7 +48,7 @@ test('Trakt confirmed preview cannot fall back to summary writes after the flag 
     rpc() { throw new Error('Unexpected event write'); },
   } });
   const outcome = await writeImportSelection({ userId: 'owner', resolved: [{ source: 'trakt', status: 'matched' }], summaryRows: [] });
-  assert.deepEqual(outcome, { inserted: 0, failed: 1, duplicates: 0 });
+  assert.deepEqual(outcome, { inserted: 0, failed: 1, duplicates: 0, failures: [{ error_kind: 'client_state', transient: false, count: 1 }] });
 });
 
 test('Trakt watchlist exports preserve memberships without creating watch dates', () => {

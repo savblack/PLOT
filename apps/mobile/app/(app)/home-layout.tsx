@@ -20,7 +20,8 @@ import { useHomeLayout } from '@plot/core/useHomeLayout.js';
 import { useUiPrefs } from '@plot/core/useUiPrefs.js';
 import { usePeopleFollows } from '@plot/core/usePeopleFollows.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
-import { MAX_HOME_PINS } from '@plot/core/homeLayout.js';
+import { MAX_HOME_PINS, homeSectionAvailable } from '@plot/core/homeLayout.js';
+import { CUSTOM_LOOKS_ENABLED } from '@plot/core/features.js';
 import { pinLabel, pinOptions } from '@plot/core/homePins.js';
 import { CARD_STYLES, UI_DENSITIES } from '@plot/core/uiPrefs.js';
 import UpgradeSheet from '../../components/UpgradeSheet';
@@ -42,7 +43,8 @@ export default function HomeLayoutScreen() {
   const { layout, isDefault, error, nudge, setVisible, reset, pin, unpin, nudgePin } = useHomeLayout({ userId, saved: profile?.home_layout, onPersisted: refreshProfile });
   const ui = useUiPrefs({ userId, saved: profile?.ui_prefs, onPersisted: refreshProfile });
   const premium = profile != null && isPremiumProfile(profile);
-  const people = usePeopleFollows(premium ? userId : null);
+  // Follows only label pinned shelves, so they are not read while pins are hidden.
+  const people = usePeopleFollows(premium && CUSTOM_LOOKS_ENABLED ? userId : null);
   const lists = customLists?.lists ?? [];
   const [picking, setPicking] = useState(false);
   const [upgrade, setUpgrade] = useState(false);
@@ -87,6 +89,9 @@ export default function HomeLayoutScreen() {
           </View>
         </View>
 
+        {/* Pinned shelves (Premium) are hidden with CUSTOM_LOOKS_ENABLED. The free
+            Look and Shelves parts stay, and saved pins are left as stored. */}
+        {CUSTOM_LOOKS_ENABLED && <>
         <Text style={styles.heading} accessibilityRole="header">{C.pinsTitle}</Text>
         <Text style={styles.sub}>{premium ? C.pinsBody : C.pinsLocked}</Text>
         {premium && layout.pins.length === 0 ? <EmptyNote>{C.pinsEmpty}</EmptyNote> : null}
@@ -120,10 +125,11 @@ export default function HomeLayoutScreen() {
         {!premium ? (
           <Button label={C.pinsUpgrade} onPress={() => setUpgrade(true)} style={styles.action} />
         ) : null}
+        </>}
 
         <Text style={styles.heading} accessibilityRole="header">{C.shelvesTitle}</Text>
         <ReorderRows
-          rows={layout.order.map((id: string) => ({ id, label: HOME_SHELF_LABELS[id] ?? id, hidden: layout.hidden.includes(id) }))}
+          rows={layout.order.filter(homeSectionAvailable).map((id: string) => ({ id, label: HOME_SHELF_LABELS[id] ?? id, hidden: layout.hidden.includes(id) }))}
           onNudge={nudge}
           onToggle={setVisible}
           labels={{ moveUp: C.moveUp, moveDown: C.moveDown, hiddenTag: C.hiddenTag, show: C.show, hide: C.hide }}

@@ -7,7 +7,7 @@ import { posterUrl, backdropUrl } from '../utils/images.js';
 import { displayBackdropPath, displayPosterPath } from '@plot/core/artwork.js';
 import { useUserArtwork } from '@plot/core/useUserArtwork.js';
 import { favoriteWords } from '../utils/spelling.js';
-import { FAVOURITES_ENABLED } from '@plot/core/features.js';
+import { FAVOURITES_ENABLED, FOLLOWS_ENABLED } from '@plot/core/features.js';
 import ScrollRail from './ScrollRail.jsx';
 import PlotLogo from './PlotLogo.jsx';
 import RailArrows from './RailArrows.jsx';
@@ -27,7 +27,7 @@ import EmptyState from './EmptyState.jsx';
 import { DISCOVER_VIEW } from '@plot/core/copy/discoverView.js';
 import { clampToSentences } from '@plot/core/sentences.js';
 import { homePersonalState, selectHomeHero, selectHomeUpNext } from '@plot/core/home.js';
-import { dedupeHomeShelves, visibleHomeSections } from '@plot/core/homeLayout.js';
+import { dedupeHomeShelves, homeSectionAvailable, visibleHomeSections } from '@plot/core/homeLayout.js';
 import { useHomeLayout } from '@plot/core/useHomeLayout.js';
 import { usePinnedShelves } from '@plot/core/usePinnedShelves.js';
 import { pinLabel, pinOptions } from '@plot/core/homePins.js';
@@ -369,7 +369,7 @@ export function RankedCard({ item, rank, showRank = true, showMeta = true, openP
 const HERO_SYNOPSIS_MAX_CHARS = 200;
 function HeroCard({ item, openPanel, watchlist, badge = 'Trending #1' }) {
   const art = useUserArtwork();
-  const { favorites, profile } = useApp();
+  const { favorites, profile, screenReadOnly } = useApp();
   const fw       = favoriteWords(profile?.region);
   const [hovered, setHovered] = useState(false);
   const title    = item.title || item.name;
@@ -417,7 +417,8 @@ function HeroCard({ item, openPanel, watchlist, badge = 'Trending #1' }) {
         <button type="button" className="discover-hero-action discover-hero-action-secondary" onClick={openDetails}>
           View details
         </button>
-        <button
+        {/* Read-only on their free plan: only drawn where it would remove. */}
+        {(!screenReadOnly || saved) && <button
           type="button"
           className="discover-hero-action discover-hero-action-primary"
           onClick={() => watchlist.toggle({ ...item })}
@@ -426,7 +427,7 @@ function HeroCard({ item, openPanel, watchlist, badge = 'Trending #1' }) {
         >
           {saved ? <Icon name="check" size={14} strokeWidth={2.4} /> : <Icon name="bookmark" size={14} />}
           {saved ? MEDIA_PANEL.inWatchlist : MEDIA.saveToWatchlist}
-        </button>
+        </button>}
       </div>
 
       {/* Corner action buttons. Each shows itself when its own state is
@@ -604,8 +605,9 @@ const byWatchedDesc = (a, b) => String(b.watched_at ?? '').localeCompare(String(
 function useYourPeopleShelf() {
   const { user, profile } = useApp();
   const premium = usePremium(profile);
-  const people = usePeopleFollows(user?.id);
-  const history = useHistory(premium.isPremium && !people.loading && people.follows.length === 0 ? user?.id : null);
+  // Hidden with follows (FOLLOWS_ENABLED): nothing is read and the shelf never shows.
+  const people = usePeopleFollows(FOLLOWS_ENABLED ? user?.id : null);
+  const history = useHistory(FOLLOWS_ENABLED && premium.isPremium && !people.loading && people.follows.length === 0 ? user?.id : null);
   const today = localDateStr();
   const ids = useMemo(() => people.follows.map(f => f.tmdb_person_id), [people.follows]);
   const { rows } = usePeopleFeed(ids, { today, version: people.feedVersion });
@@ -613,10 +615,10 @@ function useYourPeopleShelf() {
   const logged = useMemo(() => [...history.entries].sort(byWatchedDesc), [history.entries]);
   const followed = useMemo(() => new Set(ids), [ids]);
   const { suggestions } = usePeopleSuggestions(logged, (type, id) => (type === 'tv' ? tmdb.getTVDetails(id) : tmdb.getMovieDetails(id)), {
-    enabled: premium.isPremium && !people.loading && people.follows.length === 0,
+    enabled: FOLLOWS_ENABLED && premium.isPremium && !people.loading && people.follows.length === 0,
     exclude: followed,
   });
-  if (people.loading) return { visible: false };
+  if (!FOLLOWS_ENABLED || people.loading) return { visible: false };
   if (people.follows.length === 0) {
     if (!premium.isPremium) return { visible: false };
     return { visible: suggestions.length > 0, invite: true, suggestions, today };
@@ -779,7 +781,7 @@ function DiscoverContent({ openPanel, openSearch, watchlist, typeFilters, setTyp
     ...pinned.shelves.map(shelf => ({ id: pinId(shelf), label: shelf.label, navLabel: shelf.label })),
     ...orderedIds.map(id => HOME_SECTION[id]),
   ].filter(Boolean);
-  const customizable = homeLayout.layout.order.map(id => ({ id, label: HOME_SECTION[id].navLabel }));
+  const customizable = homeLayout.layout.order.filter(homeSectionAvailable).map(id => ({ id, label: HOME_SECTION[id].navLabel }));
 
   if (!hasContent) {
     return (
@@ -851,7 +853,7 @@ function DiscoverContent({ openPanel, openSearch, watchlist, typeFilters, setTyp
         <HomePageNav sections={pageSections} />
         <SideFilters className="home-filter-card" typeFilters={typeFilters} setTypeFilters={setTypeFilters} genreFilters={genreFilters} setGenreFilters={setGenreFilters} genres={genres} />
       </aside>
-      <div className="discover-sections home-stream">
+      <div className="discover-sections home-stream" translate="no">
       {savedItems.length > 0 && (
         <RailSection id={HOME_SECTION.saved.id} title={HOME_SECTION.saved.label}>
           {savedItems.map(item => (

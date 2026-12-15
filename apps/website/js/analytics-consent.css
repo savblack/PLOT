@@ -1,0 +1,153 @@
+/* The analytics question (js/analytics-consent.js). Self-contained: it runs on
+   the static pages, What's On, the title pages and the public list page, which
+   share no stylesheet, so the colors are written out here instead of read from
+   one page's variables. They are the site's own: card #fffaf3, ink #292924,
+   secondary #5f5a52, and their dark counterparts from theme.css.
+
+   A small card in the bottom corner on desktop, pinned to the bottom on
+   phones. */
+.analytics-consent,
+.analytics-consent-toast {
+  --ac-card: #fffaf3;
+  --ac-ink: #292924;
+  --ac-muted: #5f5a52;
+  --ac-rule: rgba(41, 41, 36, 0.08);
+  --ac-shadow: rgba(41, 41, 36, 0.14);
+  position: fixed;
+  z-index: 2147483000;
+  left: 24px;
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+  margin: 0;
+  background: var(--ac-card);
+  color: var(--ac-ink);
+  border: 1px solid var(--ac-rule);
+  font-family: 'DM Sans', system-ui, sans-serif;
+  line-height: 1.3;
+  text-align: left;
+}
+@media (prefers-color-scheme: dark) {
+  .analytics-consent,
+  .analytics-consent-toast {
+    --ac-card: #191919;
+    --ac-ink: #f0efe8;
+    --ac-muted: #a8a69c;
+    --ac-rule: rgba(240, 239, 232, 0.12);
+    --ac-shadow: rgba(0, 0, 0, 0.5);
+  }
+}
+
+.analytics-consent {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 380px;
+  max-width: calc(100vw - 48px);
+  padding: 20px 22px 18px;
+  border-radius: 20px;
+  /* Lifts the card off the page it sits over; the only shadow here. */
+  box-shadow: 0 12px 32px var(--ac-shadow);
+}
+.analytics-consent-text {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.analytics-consent-title {
+  margin: 0;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.3;
+  color: var(--ac-ink);
+}
+.analytics-consent-body {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--ac-muted);
+}
+.analytics-consent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.analytics-consent-button {
+  box-sizing: border-box;
+  height: 40px;
+  padding: 0 18px;
+  border: 1.5px solid var(--ac-ink);
+  border-radius: 20px;
+  background: transparent;
+  color: var(--ac-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.analytics-consent-button:hover {
+  background: var(--ac-ink);
+  color: var(--ac-card);
+}
+.analytics-consent-button:focus-visible,
+.analytics-consent-link:focus-visible {
+  outline: 2px solid #E05578;
+  outline-offset: 2px;
+}
+.analytics-consent-link {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ac-muted);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+}
+.analytics-consent-link:hover { color: var(--ac-ink); }
+
+/* After an answer: one quiet line, gone in a few seconds. */
+.analytics-consent-toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px;
+  border-radius: 16px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.analytics-consent-toast::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--ac-muted);
+  opacity: 0.25;
+}
+
+/* Phones: pinned to the bottom, inside the side margins. */
+@media (max-width: 600px) {
+  .analytics-consent,
+  .analytics-consent-toast {
+    left: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+  .analytics-consent {
+    right: 16px;
+    width: auto;
+    max-width: none;
+    gap: 12px;
+    padding: 14px 16px;
+  }
+  .analytics-consent-text { gap: 6px; }
+}
+
+/* Room for the card after the last thing on the page, phones only, so the
+   card never ends up sitting on a link. analytics-consent.js sets the height
+   and removes it with the card. */
+.analytics-consent-spacer { display: none; }
+@media (max-width: 600px) {
+  .analytics-consent-spacer { display: block; flex: none; }
+}

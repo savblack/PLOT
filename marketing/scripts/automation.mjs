@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { isCliAvailable, runCli } from '../lib/cli-runner.mjs';
 import { saveExitAction } from '../lib/pipelineGate.mjs';
 import { retryCopyWriter } from '../lib/copyWriterRetry.mjs';
+import { BUFFER_PUSH_SKIPPED_MESSAGE, bufferPushEnabled } from '../lib/bufferPush.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const MARKETING_ROOT = join(HERE, '..');
@@ -165,11 +166,6 @@ const runCustomCopyWriter = (command) => {
   throw new Error('--copy-command is no longer supported because it bypasses the copy-worker sandbox.');
 };
 
-const bufferPushEnabled = () => {
-  const value = String(getEnv('BUFFER_PUSH_ENABLED') ?? '').trim().toLowerCase();
-  return !['0', 'false', 'off', 'no'].includes(value);
-};
-
 const runWeekly = (args) => {
   let copyRejections = false;
   let writerFailure = null;
@@ -237,11 +233,11 @@ const runWeekly = (args) => {
 
   // Straight into Buffer, dated. Not gated on article approval. A card post
   // with no rendered media stays queued. schedule.mjs refuses it.
-  // BUFFER_PUSH_ENABLED=0 (repo variable) skips only this push, for a week when
-  // the Buffer queue is already full. Everything above (articles included) has
-  // run and saved. The posts stay queued for the daily top-up. Unset means on.
-  if (bufferPushEnabled()) runSchedule(args);
-  else console.log('\nBUFFER_PUSH_ENABLED=0: skipping the Buffer push. Posts stay queued for the daily top-up.');
+  // BUFFER_PUSH_ENABLED=0 (repo variable) skips the Buffer write here and in
+  // the daily top-up / re-push. Everything above (articles included) has run
+  // and saved. Queued posts stay in the database. Unset means on.
+  if (bufferPushEnabled(BASE_ENV)) runSchedule(args);
+  else console.log(`\n${BUFFER_PUSH_SKIPPED_MESSAGE}`);
 
   if (writerFailure?.failed) {
     throw new Error(`Copy writer failed after ${writerFailure.attempts} attempts; ${writerFailure.missingCount} post(s) still have no copy and stay planned until the next run.${copyRejections ? ' Copy validation also rejected one or more posts.' : ''}`);

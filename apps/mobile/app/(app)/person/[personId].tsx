@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Dimensions, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { PosterCaption, posterColumnWidth } from '../../../components/PosterCard';
-import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { TALENT_PAGES_ENABLED } from '@plot/core/features.js';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconChevronLeft } from '../../../components/icons';
 import Loader from '../../../components/Loader';
@@ -97,6 +98,8 @@ function CreditCard({ title, image, role, meta, onPress }: {
 export default function PersonScreen() {
   const { personId } = useLocalSearchParams<{ personId: string }>();
   const raw = Array.isArray(personId) ? personId[0] : personId;
+  // Hidden while TALENT_PAGES_ENABLED is off (@plot/core/features.js): a link here goes Home.
+  if (!TALENT_PAGES_ENABLED) return <Redirect href="/(app)" />;
   return <PersonBody key={raw ?? ''} personId={raw ?? ''} />;
 }
 

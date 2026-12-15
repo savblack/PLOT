@@ -2,12 +2,13 @@ import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import ConfirmModal from '../components/ConfirmModal.jsx';
 import { SETTINGS_VIEW } from '../copy/settingsView.js';
 import { CONFIRM_MODAL } from '@plot/core/copy/confirmModal.js';
+import { figma } from './figma.js';
 
 export default {
   title: 'Components/ConfirmModal',
   component: ConfirmModal,
   tags: ['interaction-test'],
-  parameters: { layout: 'fullscreen', a11y: { test: 'error' } },
+  parameters: { ...figma('ConfirmModal'), layout: 'fullscreen', a11y: { test: 'error' } },
   args: {
     title: 'Remove from list?',
     message: 'This will remove the title from your watchlist. You can add it back any time.',

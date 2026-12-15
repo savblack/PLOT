@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { COMMUNITY_PAGE_ENABLED, PUBLIC_PROFILES_ENABLED } from '../../../../packages/core/features.js';
 
 const pageErrors = [];
 
@@ -26,6 +27,9 @@ test('auth routes render their forms', async ({ page }) => {
 
   await page.goto('/signup');
   await expect(page.getByRole('button', { name: /create account|sign up/i })).toBeVisible();
+  // The agreement line names the Community Standards even while the in-app page
+  // is hidden (COMMUNITY_PAGE_ENABLED): the link then opens the website's page.
+  await expect(page.getByRole('link', { name: 'Community Standards' })).toHaveAttribute('href', COMMUNITY_PAGE_ENABLED ? '/community' : 'https://theplot.tv/community');
 });
 
 test('legal routes render', async ({ page }) => {
@@ -61,6 +65,14 @@ test('public profile route is reachable without auth', async ({ page }) => {
     status: 200, contentType: 'application/json', body: '[]',
   }));
   await page.goto('/u/smoke-test-user');
+  // Public profiles are hidden for now (PUBLIC_PROFILES_ENABLED in
+  // @plot/core/features.js): the link is no longer a public page, so a
+  // signed-out visitor is sent to sign in, like any other app page.
+  if (!PUBLIC_PROFILES_ENABLED) {
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByRole('heading', { name: /isn't public/i })).toHaveCount(0);
+    return;
+  }
   await expect(page).toHaveURL(/\/u\/smoke-test-user$/);
   // A non-existent (or private, to an anon viewer) profile shows the placeholder.
   await expect(page.getByRole('heading', { name: /isn't public/i })).toBeVisible();

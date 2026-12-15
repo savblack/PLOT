@@ -3,6 +3,7 @@ import { expect, waitFor, within } from 'storybook/test';
 import { offerUndo, createUndoBatch, clearUndo, UNDO_ACTIONS } from '@plot/core/undo.js';
 import { AppContext } from '../hooks/useApp.js';
 import UndoToast from '../components/UndoToast.jsx';
+import { figma } from './figma.js';
 
 /* The undo toast, driven by offers made from buttons instead of real removals.
    Reverts are no-ops that resolve (or reject, for the failure story) after a
@@ -50,7 +51,7 @@ function Harness({ region, autoOffer }) {
 export default {
   title: 'Components/UndoToast',
   component: UndoToast,
-  parameters: { layout: 'fullscreen' },
+  parameters: { ...figma('UndoToast'), layout: 'fullscreen' },
   decorators: [(Story) => <div style={{ minHeight: '100vh', padding: '1.5rem' }}><Story /></div>],
 };
 

@@ -9,6 +9,7 @@ import PlotLoader from '@plot/ui/PlotLoader.jsx';
 import Turnstile from '../components/Turnstile.jsx';
 import { getPremiumCheckoutIntent, rememberPremiumCheckoutIntent } from '../utils/premiumCheckoutIntent.js';
 import { COMMON } from '../copy/common.js';
+import { COMMUNITY_PAGE_ENABLED } from '@plot/core/features.js';
 import { AUTH_PAGE, MIN_PASSWORD_LENGTH, captchaFailureCopy } from '../copy/authPage.js';
 import { authErrorReason } from '@plot/core/authErrors.js';
 import { FAILED_ACTIONS, reportActionFailure } from '@plot/core/actionFailures.js';
@@ -18,6 +19,8 @@ import { advanceAuthEpoch, authAttemptIsCurrent } from '../utils/authAttempt.js'
 import { createSignupBypassClient } from '@plot/core/signupBypassClient.js';
 import { markSignupReferralPending } from '../utils/attribution.js';
 import { writePendingSearch } from '../utils/pendingSearch.js';
+import { readPendingPicks, clearPendingPicks } from '../utils/pendingPicks.js';
+import TryListHeader from '../components/TryListHeader.jsx';
 import { loadSupabase } from '../utils/loadSupabase.js';
 import PlotLogo from '../components/PlotLogo.jsx';
 import Icon from '../components/Icon.jsx';
@@ -131,6 +134,7 @@ function AppleIcon() {
 
 export default function AuthPage({ initialMode = 'signup' }) {
   const [mode, setMode]               = useState(initialMode);
+  const [pendingPicks]                = useState(() => readPendingPicks()?.picks ?? null);
   const [email, setEmail]             = useState('');
   const [password, setPassword]       = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -156,6 +160,10 @@ export default function AuthPage({ initialMode = 'signup' }) {
   const captchaErroredRef = useRef(false);
   // Cloudflare is showing its "Verify you are human" checkbox and waits for a tap.
   const captchaInteractiveRef = useRef(false);
+  // The Turnstile script itself failed to load (all retries exhausted).
+  // When true, there is no widget to wait for — the submit path skips
+  // the polling loop and goes straight to bypass or unavailable.
+  const captchaScriptFailedRef = useRef(false);
   // The same facts as state, for the submit button. The widget starts on the
   // first interaction with the page, and the button waits for its token (see
   // captchaSubmitEnabled) instead of starting the check on click.
@@ -223,6 +231,7 @@ export default function AuthPage({ initialMode = 'signup' }) {
     captchaTokenRef.current = token;
     if (token) {
       captchaErroredRef.current = false;
+      captchaScriptFailedRef.current = false;
       setCaptchaHasToken(true);
       setCaptchaErrored(false);
       setCaptchaInteractive(false);
@@ -238,6 +247,10 @@ export default function AuthPage({ initialMode = 'signup' }) {
   const handleCaptchaInteractive = () => {
     captchaInteractiveRef.current = true;
     setCaptchaInteractive(true);
+  };
+
+  const handleCaptchaScriptLoadFailed = () => {
+    captchaScriptFailedRef.current = true;
   };
 
   // One attempt. A widget error ends the wait early so the retry can run.
@@ -287,6 +300,18 @@ export default function AuthPage({ initialMode = 'signup' }) {
     }
     // A challenge may finish after the previous submit stopped waiting.
     if (captchaTokenRef.current) return 'ready';
+    // The script failed to load (all retries exhausted). There is no widget
+    // to wait for, so skip the polling loop entirely. Signup goes to bypass;
+    // login/forgot get 'unavailable' immediately instead of a 45-second stall.
+    if (captchaScriptFailedRef.current) {
+      return captchaSubmitPlan({
+        siteKey: TURNSTILE_SITE_KEY,
+        token: null,
+        mode: authMode,
+        blocked: true,
+        waited: true,
+      });
+    }
     let plan = 'wait';
     // The widget starts on first interaction, and reaching the button takes
     // one, so a challenge is usually already in flight.
@@ -486,10 +511,12 @@ export default function AuthPage({ initialMode = 'signup' }) {
       // resolves the plan to 'ready' before we get here.
       if (plan === 'bypass') {
         if (!captchaBlockedRef.current) {
-          track(EVENTS.SIGNUP_CAPTCHA_BLOCKED, { attempt: 0, reason: 'timeout' });
+          track(EVENTS.SIGNUP_CAPTCHA_BLOCKED, { attempt: 0, reason: 'timeout', kind: 'timeout' });
           setError(AUTH_PAGE.verificationFailedSignup);
         }
-        track(EVENTS.SIGNUP_BYPASS_OFFERED);
+        track(EVENTS.SIGNUP_BYPASS_OFFERED, {
+          kind: captchaScriptFailedRef.current ? 'script_load' : 'widget',
+        });
         await submitViaBypass(submittedEmail, submittedPassword, epoch);
         return;
       }
@@ -840,7 +867,27 @@ export default function AuthPage({ initialMode = 'signup' }) {
 
   const headings = AUTH_PAGE.heading;
   const subheadings = AUTH_PAGE.subheading;
-  const ctaLabels = AUTH_PAGE.submitLabel;
+  // Try before sign-up: a visitor who picked titles on the theplot.tv homepage
+  // sees them here, with the page worded around keeping them. Only the words
+  // and the order of the two sign-in buttons change; every handler is the same.
+  const tryList = mode === 'signup' && pendingPicks ? AUTH_PAGE.tryList : null;
+  const ctaLabels = tryList ? { ...AUTH_PAGE.submitLabel, signup: tryList.submitLabel } : AUTH_PAGE.submitLabel;
+  const googleButton = SHOW_GOOGLE_LOGIN && (
+    <button key="google" type="button" className="auth-social-btn" onClick={() => beginOAuth('google')} disabled={loading} aria-busy={loading}>
+      <GoogleIcon /> Continue with Google
+    </button>
+  );
+  const appleButton = SHOW_APPLE_LOGIN && (
+    <button key="apple" type="button" className="auth-social-btn" onClick={() => beginOAuth('apple')} disabled={loading} aria-busy={loading}>
+      <AppleIcon /> {AUTH_PAGE.continueWithApple}
+    </button>
+  );
+  const keepBrowsing = () => {
+    track(EVENTS.TRY_LIST_SAVE_DISMISSED, { list_count: pendingPicks.length });
+    // "Not now" means not now: the homepage still holds the list, so drop this
+    // copy rather than save it later behind their back.
+    clearPendingPicks();
+  };
   const captchaCopy = captchaFailureCopy(mode);
 
   return (
@@ -905,26 +952,19 @@ export default function AuthPage({ initialMode = 'signup' }) {
 
           {!success && !magicSent && (
             <>
-              <div className="auth-header">
-                <h1>{headings[mode]}</h1>
-                <p>{subheadings[mode]}</p>
-              </div>
+              {tryList ? <TryListHeader picks={pendingPicks} /> : (
+                <div className="auth-header">
+                  <h1>{headings[mode]}</h1>
+                  <p>{subheadings[mode]}</p>
+                </div>
+              )}
 
               {mode !== 'forgot' && (SHOW_GOOGLE_LOGIN || SHOW_APPLE_LOGIN) && (
                 <>
                   <div className="auth-social">
-                    {SHOW_GOOGLE_LOGIN && (
-                      <button type="button" className="auth-social-btn" onClick={() => beginOAuth('google')} disabled={loading} aria-busy={loading}>
-                        <GoogleIcon /> Continue with Google
-                      </button>
-                    )}
-                    {SHOW_APPLE_LOGIN && (
-                      <button type="button" className="auth-social-btn" onClick={() => beginOAuth('apple')} disabled={loading} aria-busy={loading}>
-                        <AppleIcon /> {AUTH_PAGE.continueWithApple}
-                      </button>
-                    )}
+                    {tryList ? [appleButton, googleButton] : [googleButton, appleButton]}
                   </div>
-                  <div className="auth-divider"><span>{AUTH_PAGE.socialDivider}</span></div>
+                  <div className="auth-divider"><span>{tryList ? tryList.socialDivider : AUTH_PAGE.socialDivider}</span></div>
                 </>
               )}
 
@@ -1007,15 +1047,16 @@ export default function AuthPage({ initialMode = 'signup' }) {
                   onStart={startCaptchaWait}
                   failureMessage={captchaCopy.failed}
                   blockedMessage={captchaCopy.blocked}
-                  onBlocked={(attempt) => {
+                  onBlocked={(attempt, kind) => {
                     captchaErroredRef.current = true;
                     captchaInteractiveRef.current = false;
                     setCaptchaErrored(true);
                     setCaptchaInteractive(false);
                     captchaBlockedRef.current = true;
-                    if (mode === 'signup') track(EVENTS.SIGNUP_CAPTCHA_BLOCKED, { attempt });
+                    if (mode === 'signup') track(EVENTS.SIGNUP_CAPTCHA_BLOCKED, { attempt, kind });
                   }}
                   onPersistentlyBlocked={mode === 'signup' ? handleCaptchaPersistentlyBlocked : undefined}
+                  onScriptLoadFailed={handleCaptchaScriptLoadFailed}
                 />
 
                 <button
@@ -1055,12 +1096,22 @@ export default function AuthPage({ initialMode = 'signup' }) {
                   <p>{AUTH_PAGE.noAccountYet} <button type="button" onClick={() => switchMode('signup')} disabled={loading}>{AUTH_PAGE.signUp}</button></p>
                 )}
               </div>
+
+              {tryList && (
+                <div className="auth-try-foot">
+                  <p>{tryList.note}</p>
+                  <a href="https://theplot.tv/" onClick={keepBrowsing}>{tryList.notNow}</a>
+                </div>
+              )}
             </>
           )}
         </div>
 
         <p className="auth-panel-footer">
-          {AUTH_PAGE.termsAgreement} <Link to="/terms">{AUTH_PAGE.terms}</Link>, <Link to="/community">{COMMON.communityStandards}</Link> {AUTH_PAGE.and} <Link to="/privacy">{COMMON.privacyPolicy}</Link>.
+          {AUTH_PAGE.termsAgreement} <Link to="/terms">{AUTH_PAGE.terms}</Link>, {COMMUNITY_PAGE_ENABLED
+            ? <Link to="/community">{COMMON.communityStandards}</Link>
+            /* The in-app page is hidden; the agreement still names the standards, on the website. */
+            : <a href="https://theplot.tv/community">{COMMON.communityStandards}</a>} {AUTH_PAGE.and} <Link to="/privacy">{COMMON.privacyPolicy}</Link>.
         </p>
       </div>
     </div>

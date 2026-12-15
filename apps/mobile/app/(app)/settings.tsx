@@ -66,7 +66,10 @@ import { STREAMING_ALERTS } from '@plot/core/copy/streamingAlerts.js';
 import { EPISODE_ALERTS } from '@plot/core/copy/episodeAlerts.js';
 import { useEpisodeAlertSettings } from '@plot/core/useEpisodeAlertSettings.js';
 import { ALERT_EMAIL } from '@plot/core/copy/alertEmail.js';
-import { ALERT_EMAIL_ENABLED, GUIDE_ENABLED } from '@plot/core/features.js';
+import {
+  ALERT_EMAIL_ENABLED, CUSTOM_LOOKS_ENABLED, FOLLOWS_ENABLED, GUIDE_ENABLED,
+  PERSON_ALERTS_ENABLED, PUBLIC_PROFILES_ENABLED, SUPPORT_LINK_ENABLED,
+} from '@plot/core/features.js';
 import { MODERATION } from '@plot/core/copy/moderation.js';
 import { useBlocks } from '@plot/core/useBlocks.js';
 import { COMMON } from '@plot/core/copy/common.js';
@@ -76,11 +79,7 @@ import { BROADCAST_GUIDE } from '@plot/core/copy/broadcastGuide.js';
 import { broadcastRegionLabel } from '@plot/core/broadcastGuide.js';
 import { PROFILE_PRIVACY } from '@plot/core/copy/profilePrivacy.js';
 import { useWatchlistVisibility } from '@plot/core/watchlistVisibility.js';
-import { SHOW_WATCH_TOGETHER } from '../../lib/launchFeatures';
-import { WATCH_TOGETHER } from '@plot/core/copy/watchTogether.js';
-import { REQUESTS_FROM_OPTIONS, personName } from '@plot/core/watchTogether.js';
-import { useWatchTogether, useWatchTogetherLink } from '@plot/core/useWatchTogether.js';
-import { Avatar } from '../../components/Avatar';
+import { SHOW_SHARED_LISTS } from '../../lib/launchFeatures';
 import { buildCalendarEvents } from '@plot/core/calendar.js';
 import { generateICS } from '@plot/core/ics.js';
 import { shareCalendarFile } from '../../lib/shareCalendarFile';
@@ -102,7 +101,11 @@ import ImportHistoryModal from '../../components/ImportHistoryModal';
 import ThemeChip from '../../components/ThemeChip';
 import UpgradeSheet from '../../components/UpgradeSheet';
 import { usePremiumCheckout } from '../../lib/usePremiumCheckout';
-import { useBillingStatus } from '@plot/core/useBillingStatus.js';
+import { useFreePlan } from '@plot/core/useFreePlan.js';
+import { planDate } from '@plot/core/freeType.js';
+import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
+import { FreePlanChangeSheet } from '../../components/FreePlanChoice';
+import { useBillingStatus, useCardTrialOffered } from '@plot/core/useBillingStatus.js';
 import { EmptyNote } from '../../components/EmptyState';
 
 const KOFI_URL = 'https://ko-fi.com/J7P123TYGK';
@@ -398,6 +401,29 @@ function PushAlertsSettings({ userId }: { userId: string | null }) {
   );
 }
 
+// For a free account that has picked what it keeps: what that is, and Change.
+// A change is allowed once every 30 days; before that the row says from when.
+// Nothing for anyone else. Web's counterpart is FreePlanSetting.jsx.
+function FreePlanSettings({ userId, isPremium }: { userId: string | null; isPremium: boolean | null }) {
+  const { access, plan, choose } = useFreePlan({ userId, isPremium, source: 'settings' });
+  const [open, setOpen] = useState(false);
+  const kept = access.freeType as 'screen' | 'books' | 'games' | null;
+  if (!kept || !plan) return null;
+  const from = planDate(plan.canChangeAt);
+  return (
+    <SettingsGroup title={FREE_PLAN.settings.label}>
+      <SettingsRow
+        icon={null}
+        label={FREE_PLAN.settings.keeps(FREE_PLAN.names[kept])}
+        description={!plan.canChange && from ? FREE_PLAN.settings.changeFrom(from) : undefined}
+        onPress={plan.canChange ? () => setOpen(true) : undefined}
+        trailing={plan.canChange ? <RowAction label={FREE_PLAN.settings.change} /> : undefined}
+      />
+      {open && <FreePlanChangeSheet current={kept} onChange={(type) => choose(type, { change: true })} onClose={() => setOpen(false)} />}
+    </SettingsGroup>
+  );
+}
+
 // The Premium summary in Settings. Upgrade opens Stripe Checkout in the browser once checkout is open.
 /** Cancel, payment method and invoices live in Stripe's portal, in the phone's browser. */
 function ManageSubscription({ userId }: { userId: string | null }) {
@@ -424,6 +450,8 @@ function ManageSubscription({ userId }: { userId: string | null }) {
 function PremiumPreview({ expanded, setExpanded }: { expanded: boolean; setExpanded: (open: boolean) => void }) {
   const { colors } = useTheme();
   const checkout = usePremiumCheckout(expanded);
+  // No trial sentence once the 14 days of everything are on.
+  const cardTrial = useCardTrialOffered(useAppData().userId);
   return (
     <SettingsGroup title={SETTINGS_VIEW.premium.groupTitle}>
       <SettingsRow icon={null} label={PLANS_PAGE.previewAction}
@@ -431,14 +459,14 @@ function PremiumPreview({ expanded, setExpanded }: { expanded: boolean; setExpan
       {expanded && <View style={{ padding: spacing.md, gap: spacing.md }}>
         <Text style={{ color: colors.textPrimary }}>{PLANS_PAGE.lede}</Text>
         <Text style={{ color: colors.textPrimary, fontFamily: fontFamily.sansMedium }}>{PLANS_PAGE.free.name}</Text>
-        {PLANS_PAGE.freeFeatures.map(feature => <Text key={feature.id} style={{ color: colors.textSecondary }}>
+        {PLANS_PAGE.freeFeatures.filter(f => SHOW_SHARED_LISTS || f.id !== 'participation').map(feature => <Text key={feature.id} style={{ color: colors.textSecondary }}>
           {feature.label}
         </Text>)}
         <Text style={{ color: colors.textSecondary }}>{PLANS_PAGE.customLists(FREE_CUSTOM_LIST_CAP)}</Text>
         <Text style={{ color: colors.textPrimary, fontFamily: fontFamily.sansMedium }}>{PLANS_PAGE.premium.name}</Text>
         <Text style={{ color: colors.textPrimary }}>{PLANS_PAGE.premium.priceTerms}</Text>
-        <Text style={{ color: colors.textSecondary }}>{PLANS_PAGE.premium.trialNote}</Text>
-        {PLANS_PAGE.premiumFeatures.map(feature => <View key={feature.id} style={{ gap: spacing.xs }}>
+        {cardTrial && <Text style={{ color: colors.textSecondary }}>{PLANS_PAGE.premium.trialNote}</Text>}
+        {PLANS_PAGE.premiumFeatures.filter(f => f.id !== 'watchTogether' && (SHOW_SHARED_LISTS || f.id !== 'collaborativeLists')).map(feature => <View key={feature.id} style={{ gap: spacing.xs }}>
           <Text style={{ color: colors.textPrimary }}>{feature.label}</Text>
           <Text style={{ color: colors.textSecondary }}>{feature.description}</Text>
           {('pendingValidation' in feature && feature.pendingValidation) ? (
@@ -454,120 +482,6 @@ function PremiumPreview({ expanded, setExpanded }: { expanded: boolean; setExpan
           </>
         )}
       </View>}
-    </SettingsGroup>
-  );
-}
-
-// Settings › Privacy › Watch together. Same controls as web
-// WatchTogetherSettings: who can send requests, the people you watch with
-// (stop, and share the full watchlist while it is not already public), and
-// reset the invite link. Writes go through updateProfile and the shared RPCs.
-function WatchTogetherPrivacy({
-  userId, watchlistVisibility, onWatchlistChange,
-}: {
-  userId: string | null;
-  watchlistVisibility: string;
-  onWatchlistChange: () => void;
-}) {
-  const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
-  const S = WATCH_TOGETHER.settings;
-  const L = WATCH_TOGETHER.link;
-  const { partners, loading, setShareFull, end } = useWatchTogether(SHOW_WATCH_TOGETHER ? userId : null);
-  const { key, reset } = useWatchTogetherLink(SHOW_WATCH_TOGETHER ? userId : null);
-  const [from, setFrom] = useState<string | null>(null);
-  const [resetDone, setResetDone] = useState(false);
-
-  const load = useCallback(async () => {
-    if (!userId) return;
-    const { data } = await supabase.from('profiles').select('watch_together_requests_from').eq('id', userId).maybeSingle();
-    setFrom(data?.watch_together_requests_from ?? 'profile');
-  }, [userId]);
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- load the saved setting once
-  useEffect(() => { void load(); }, [load]);
-
-  if (!SHOW_WATCH_TOGETHER || !userId) return null;
-
-  const labels: Record<string, string> = {
-    profile: S.fromProfile,
-    following: S.fromFollowing,
-    none: S.fromNone,
-  };
-  const dateFmt = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' });
-
-  const choose = async (value: string) => {
-    setFrom(value);
-    const { error } = await updateProfile({ userId, patch: { watch_together_requests_from: value } });
-    if (error) void load();
-  };
-
-  return (
-    <SettingsGroup title={S.title}>
-      <View style={styles.wtBlock} accessibilityRole="radiogroup">
-        <Text style={styles.wtLabel}>{S.whoCanRequest}</Text>
-        {REQUESTS_FROM_OPTIONS.map(value => {
-          const checked = from === value;
-          return (
-            <TouchableOpacity
-              key={value}
-              style={styles.wtOption}
-              disabled={from === null}
-              onPress={() => { void choose(value); }}
-              accessibilityRole="radio"
-              accessibilityState={{ checked, disabled: from === null }}
-              accessibilityLabel={labels[value]}
-            >
-              <View style={[styles.wtRadio, checked && styles.wtRadioOn]}>
-                {checked ? <View style={styles.wtRadioDot} /> : null}
-              </View>
-              <Text style={styles.rowLabel}>{labels[value]}</Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-      <View style={styles.wtBlock}>
-        <Text style={styles.wtLabel}>{S.partners}</Text>
-        {!loading && partners.length === 0 ? <Text style={styles.wtNote}>{S.none}</Text> : null}
-        {partners.map((person, index) => {
-          const name = personName(person);
-          const when = person.accepted_at || person.created_at;
-          return (
-            <View key={person.other_id} style={[styles.wtPartner, index > 0 && styles.wtPartnerBorder]}>
-              <View style={styles.wtPerson}>
-                <Avatar url={person.avatar_url} name={name} size={36} colors={colors} />
-                <View style={styles.wtPersonText}>
-                  <Text style={styles.rowLabel} numberOfLines={1}>{name}</Text>
-                  {when ? <Text style={styles.wtNote}>{S.since(dateFmt.format(new Date(when)), person.overlap_count ?? 0)}</Text> : null}
-                </View>
-                <TextLink tone="accent" label={S.stop} onPress={() => { void end(person.other_id); }} accessibilityLabel={`${S.stop} ${name}`} />
-              </View>
-              {watchlistVisibility !== 'everyone' && (
-                <View style={styles.wtShare}>
-                  <Text style={styles.rowLabel}>{S.shareFull}</Text>
-                  <Toggle
-                    value={!!person.i_share_full}
-                    onValueChange={(next) => { void setShareFull(person.other_id, next).then(() => onWatchlistChange()); }}
-                    accessibilityLabel={`${S.shareFull}: ${name}`}
-                  />
-                </View>
-              )}
-            </View>
-          );
-        })}
-        <Text style={styles.wtNote}>{S.stopNote}</Text>
-      </View>
-      <View style={styles.wtBlock}>
-        <Text style={styles.wtLabel}>{L.kicker}</Text>
-        <View style={styles.wtPerson}>
-          <Text style={[styles.wtNote, styles.wtPersonText]}>{L.resetNote}</Text>
-          <TextLink
-            tone="accent"
-            label={L.reset}
-            disabled={!key || resetDone}
-            onPress={() => { void reset().then(result => { if (result.ok) setResetDone(true); }); }}
-          />
-        </View>
-      </View>
     </SettingsGroup>
   );
 }
@@ -1028,7 +942,8 @@ export default function SettingsScreen() {
   const username    = profile?.username || '';
   const isPublic    = !!profile?.is_public;
   const includeKidsContent = profile?.include_kids_content ?? true;
-  const { count: requestCount } = useFollowRequests(userId);
+  // Follow requests are hidden with FOLLOWS_ENABLED, so they are not read either.
+  const { count: requestCount } = useFollowRequests(FOLLOWS_ENABLED ? userId : null);
   const { visibility: watchlistVisibility, refresh: refreshWatchlistVisibility } = useWatchlistVisibility(userId, isPublic);
   // The choice is made on its own screen; re-read it on the way back.
   useFocusEffect(useCallback(() => { refreshWatchlistVisibility(); }, [refreshWatchlistVisibility]));
@@ -1333,7 +1248,7 @@ export default function SettingsScreen() {
           </View>
           <View style={styles.accountFoot}>
             <Text style={styles.accountPlan}>{premium ? SETTINGS_VIEW.page.planPremium : SETTINGS_VIEW.page.planFree}</Text>
-            {username ? (
+            {PUBLIC_PROFILES_ENABLED && username ? (
               <TextLink tone="accent" label={SETTINGS_VIEW.page.viewProfile} onPress={() => router.push(`/(app)/u/${username}` as Href)} />
             ) : null}
           </View>
@@ -1414,7 +1329,9 @@ export default function SettingsScreen() {
               </View>
             }
           />
-          <View style={styles.themeFamily}>
+          {/* Premium themes and app icons are hidden with CUSTOM_LOOKS_ENABLED.
+              Light, Dark and System above and Customize Home below stay. */}
+          {CUSTOM_LOOKS_ENABLED && <><View style={styles.themeFamily}>
             <Text style={styles.rowLabel}>{A.themesLabel}{premium ? '' : ` · ${APP_SHELL.premium}`}</Text>
             <Text style={styles.rowDescription}>{premium ? A.themesHint(colour) : A.themesLockedHint}</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.swatches} accessibilityRole="radiogroup" accessibilityLabel={A.themesOptionsLabel}>
@@ -1446,7 +1363,7 @@ export default function SettingsScreen() {
             label="App icon"
             description={premium ? 'Choose a color and logo for your Home Screen' : 'Premium colors and logos for your Home Screen'}
             onPress={() => router.push('/(app)/app-icon' as Href)}
-          />
+          /></>}
           <SettingsRow
             icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Rect x={3} y={4} width={18} height={4} rx={1} /><Rect x={3} y={11} width={18} height={4} rx={1} /><Rect x={3} y={18} width={18} height={3} rx={1} /></Svg>}
             label={DISCOVER_VIEW.customize.title}
@@ -1466,7 +1383,10 @@ export default function SettingsScreen() {
 
         {active.id === 'privacy' && <>
         <SettingsGroup title={SETTINGS_VIEW.page.privacyLabel}>
-          {username && <SettingsRow
+          {/* The profile page is hidden with PUBLIC_PROFILES_ENABLED, so the two
+              rows that open or share it go. The two visibility rows under them
+              stay: they are privacy controls over data that is still stored. */}
+          {PUBLIC_PROFILES_ENABLED && username && <SettingsRow
             icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2}><Path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M19 8v6M16 11h6"/><Circle cx={9} cy={7} r={4}/></Svg>}
             label={PUBLIC_PROFILE_PAGE.shareProfile}
             onPress={() => { void shareLink({
@@ -1477,12 +1397,12 @@ export default function SettingsScreen() {
             }); }}
           />}
 
-          <SettingsRow
+          {PUBLIC_PROFILES_ENABLED && <SettingsRow
             icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><Circle cx={12} cy={7} r={4}/></Svg>}
             label="My profile"
             value={username ? `@${username}` : undefined}
             onPress={username ? () => router.push(`/(app)/u/${username}` as Href) : undefined}
-          />
+          />}
           <SettingsRow
             icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Circle cx={12} cy={12} r={10}/><Line x1={2} y1={12} x2={22} y2={12}/><Path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></Svg>}
             label={isPublic ? PROFILE_PRIVACY.publicLabel : PROFILE_PRIVACY.privateLabel}
@@ -1494,12 +1414,12 @@ export default function SettingsScreen() {
             value={PROFILE_PRIVACY.watchlist.option[watchlistVisibility]}
             onPress={() => router.push('/(app)/watchlist-visibility')}
           />
-          <SettingsRow
+          {FOLLOWS_ENABLED && <SettingsRow
             icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><Circle cx={9} cy={7} r={4}/><Path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></Svg>}
             label="Follow requests"
             value={requestCount > 0 ? String(requestCount) : undefined}
             onPress={() => router.push('/(app)/requests' as Href)}
-          />
+          />}
         </SettingsGroup>
         </>}
 
@@ -1570,7 +1490,8 @@ export default function SettingsScreen() {
         <StreamingAlertsSettings userId={userId} isPremium={!!profile?.is_premium} onCompare={() => { setSection('billing'); setPremiumExpanded(true); }} />
         <EpisodeAlertsSettings userId={userId} />
         <PushAlertsSettings userId={userId} />
-        <PeopleFollowSettings userId={userId} isPremium={!!profile?.is_premium} />
+        {/* People you follow and season-ready alerts: hidden with PERSON_ALERTS_ENABLED. */}
+        {PERSON_ALERTS_ENABLED && <PeopleFollowSettings userId={userId} isPremium={!!profile?.is_premium} />}
         </>}
 
         {active.id === 'connections' && <>
@@ -1644,16 +1565,17 @@ export default function SettingsScreen() {
             />
           </SettingsGroup>
         )}
+        <FreePlanSettings userId={userId} isPremium={profile ? profile.is_premium === true : null} />
         <ManageSubscription userId={userId} />
         {!profile?.is_premium && <PremiumPreview expanded={premiumExpanded} setExpanded={setPremiumExpanded} />}
-        <SettingsGroup title={SETTINGS_VIEW.billing.supportTitle}>
+        {SUPPORT_LINK_ENABLED && <SettingsGroup title={SETTINGS_VIEW.billing.supportTitle}>
           <SettingsRow
             icon={null}
             label={SETTINGS_VIEW.billing.supportAction}
             description={SETTINGS_VIEW.billing.supportNote}
             onPress={() => { void Linking.openURL(KOFI_URL).catch(() => {}); }}
           />
-        </SettingsGroup>
+        </SettingsGroup>}
         </>}
 
         {active.id === 'help' && <>
@@ -1679,7 +1601,9 @@ export default function SettingsScreen() {
             onPress={() => Linking.openURL('https://theplot.tv/privacy.html')}
           />
           {/* Guideline 1.2 holds Plot to its own community standards, so they
-              have to be reachable from inside the app, not only from the site. */}
+              have to be reachable from inside the app, not only from the site.
+              The row opens the website's page, so it is not behind
+              COMMUNITY_PAGE_ENABLED (that switch hides web's in-app page). */}
           <SettingsRow
             icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><Circle cx={9} cy={7} r={4}/><Path d="M23 21v-2a4 4 0 0 0-3-3.87"/></Svg>}
             label={COMMON.communityStandards}
@@ -1694,7 +1618,8 @@ export default function SettingsScreen() {
               { name: SETTINGS_VIEW.credits.tmdbName,   notice: SETTINGS_VIEW.credits.tmdbNotice },
               { name: SETTINGS_VIEW.credits.tvmazeName, notice: SETTINGS_VIEW.credits.tvmazeNotice },
               { name: SETTINGS_VIEW.credits.omdbName,   notice: SETTINGS_VIEW.credits.omdbNotice },
-            ].map((c) => (
+              { name: SETTINGS_VIEW.credits.igdbName,   notice: SETTINGS_VIEW.credits.igdbNotice },
+            ].filter((c) => c.notice).map((c) => (
               <View key={c.name} style={styles.credit}>
                 <Text style={styles.creditName}>{c.name}</Text>
                 <Text style={styles.creditNotice}>{c.notice}</Text>
@@ -1705,11 +1630,6 @@ export default function SettingsScreen() {
         </>}
 
         {active.id === 'privacy' && <>
-        <WatchTogetherPrivacy
-          userId={userId}
-          watchlistVisibility={watchlistVisibility}
-          onWatchlistChange={refreshWatchlistVisibility}
-        />
         <BlockedAccounts viewerId={userId} />
         <SettingsGroup title={SETTINGS_VIEW.export.label}>
           <SettingsRow
@@ -1915,25 +1835,6 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   rowRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   rowDescription: { fontFamily: fontFamily.sans, fontSize: fontSize.xs, color: colors.textMuted, marginTop: 2 },
   rowValue: { fontFamily: fontFamily.sans, fontSize: fontSize.xs, color: colors.textMuted, maxWidth: 160 },
-  wtBlock: {
-    paddingHorizontal: spacing.lg, paddingVertical: 14, gap: spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border,
-  },
-  wtLabel: { fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, color: colors.textSecondary },
-  wtOption: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 44 },
-  wtRadio: {
-    width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: colors.border,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  wtRadioOn: { borderColor: colors.accent },
-  wtRadioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.accent },
-  wtNote: { fontFamily: fontFamily.sans, fontSize: fontSize.xs, lineHeight: 18, color: colors.textMuted },
-  wtPerson: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  wtPersonText: { flex: 1, minWidth: 0 },
-  wtPartner: { gap: spacing.sm, paddingTop: spacing.sm },
-  wtPartnerBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-  wtShare: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, minHeight: 44 },
-
   // Appearance segmented rail — mirrors web .settings-theme-tabs
   themeTabs: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.xs,

@@ -23,6 +23,8 @@ export const SHARE_CARD_REQUESTED_EVENT = 'plot:share-card-requested';
 export const PERSON_FOLLOWED_EVENT = 'plot:person-followed';
 // A short confirmation for the shared notice toast: { message }.
 export const NOTICE_EVENT = 'plot:notice';
+/* The free-plan choice was made (freeType.js): every useFreePlan reads again. */
+export const FREE_PLAN_CHANGED_EVENT = 'plot:free-plan-changed';
 
 const listeners = new Map(); // event name -> Set<fn>
 

@@ -1,10 +1,12 @@
 import { View } from 'react-native';
 import type { Meta, StoryObj } from '@storybook/react-native';
 import PlotLoader from '@plot/ui/PlotLoader';
+import { figma } from './figma';
 
 const meta = {
   title: 'Components/PlotLoader',
   component: PlotLoader,
+  parameters: figma('Spinner'),
   decorators: [
     (Story) => (
       <View style={{ height: 200 }}>

@@ -4,16 +4,23 @@ import { readFileSync } from 'node:fs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
-test('Watch together is on for web and mobile (PLO-515)', () => {
+// Watch Together and Compare are removed (PR #1859). These tests verify
+// only the shared lists flag, which stays.
+
+test('Shared lists flag is on by default, opt-out via env var', () => {
   const web = read('../../src/launchFeatures.js');
   const mobile = read('../../../mobile/lib/launchFeatures.ts');
 
-  // Launched in the build. Only the PostHog kill switch (docs/ops/kill-switches.md)
-  // may take it away at run time, and only through featureOn().
-  assert.match(web, /const WATCH_TOGETHER_LAUNCHED = true;/);
-  assert.match(web, /export const SHOW_WATCH_TOGETHER = featureOn\('watchTogether', WATCH_TOGETHER_LAUNCHED, KILLED_AT_LOAD\);/);
-  assert.doesNotMatch(web, /VITE_SHOW_WATCH_TOGETHER/);
-  assert.doesNotMatch(web, /isPreviewDeployment/);
-  assert.match(mobile, /export const SHOW_WATCH_TOGETHER = true/);
-  assert.doesNotMatch(mobile, /EXPO_PUBLIC_SHOW_WATCH_TOGETHER/);
+  // On by default: the launch setting reads an env var that is true unless
+  // set to exactly 'false'. This is independent of Watch Together (removed).
+  assert.match(web, /VITE_SHOW_SHARED_LISTS/);
+  assert.match(web, /const SHARED_LISTS_LAUNCHED = import\.meta\.env\.VITE_SHOW_SHARED_LISTS !== 'false';/);
+  assert.match(web, /export const SHOW_SHARED_LISTS = featureOn\('sharedLists', SHARED_LISTS_LAUNCHED, KILLED_AT_LOAD\);/);
+  assert.match(mobile, /EXPO_PUBLIC_SHOW_SHARED_LISTS/);
+  assert.match(mobile, /export const SHOW_SHARED_LISTS = process\.env\.EXPO_PUBLIC_SHOW_SHARED_LISTS !== 'false';/);
+});
+
+test('Watch Together flag is no longer exported', () => {
+  const web = read('../../src/launchFeatures.js');
+  assert.doesNotMatch(web, /export const SHOW_WATCH_TOGETHER/);
 });

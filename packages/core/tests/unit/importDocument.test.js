@@ -22,7 +22,7 @@ test('list review exposes every destination and reports each omitted list', () =
 
 test('TV Time preview cannot write after its separate flag is disabled', async () => {
   configure({ importEventsEnabled: true, tvTimeImportEnabled: false, supabaseClient: { rpc() { assert.fail('Unexpected RPC'); }, from() { assert.fail('Unexpected legacy write'); } } });
-  assert.deepEqual(await writeImportSelection({ userId: 'owner', resolved: [{ source: 'tvtime', status: 'matched' }], summaryRows: [] }), { inserted: 0, failed: 1, duplicates: 0 });
+  assert.deepEqual(await writeImportSelection({ userId: 'owner', resolved: [{ source: 'tvtime', status: 'matched' }], summaryRows: [] }), { inserted: 0, failed: 1, duplicates: 0, failures: [{ error_kind: 'client_state', transient: false, count: 1 }] });
 });
 
 test('bundled TV Time files retain the exact identities of individual-file imports', async () => {

@@ -3,29 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <!-- Opt out of all analytics on this device: visit with ?dnt=1 once. -->
-  <script>
-    (function () {
-      if (new URLSearchParams(location.search).get('dnt') === '1') {
-        document.cookie = 'plot_dnt=1; domain=.theplot.tv; path=/; max-age=31536000';
-      }
-      window.PLOT_DNT = /(?:^|; )plot_dnt=1/.test(document.cookie);
-      // Two separate reasons not to send analytics, kept apart on purpose.
-      // PLOT_DNT is the visitor's own choice. PLOT_ANALYTICS_OFF adds the
-      // production-host allowlist: one GA property and one PostHog project
-      // serve every environment, so without this a `wrangler pages dev` on
-      // localhost or a *.pages.dev preview reports straight into the numbers
-      // you read. The ?dnt=1 cookie cannot cover that case — it is scoped to
-      // domain=.theplot.tv, which the browser rejects on those very hosts.
-      // Mirrors apps/web/src/utils/analyticsHost.js; keep the host lists in
-      // agreement.
-      window.PLOT_ANALYTICS_OFF = window.PLOT_DNT ||
-        ['theplot.tv','www.theplot.tv','app.theplot.tv'].indexOf(location.hostname) === -1;
-    })();
-  </script>
+  <!-- Decides whether analytics may run on this page, and asks first where
+       the law requires it. Blocking on purpose: the two blocks below wait on it.
+       See js/analytics-gate.js. -->
+  <script src="/js/analytics-gate.js"></script>
   <!-- Google tag (gtag.js) -->
   <script>
-    if (!window.PLOT_ANALYTICS_OFF) {
+    if (window.plotAnalytics) window.plotAnalytics(function () {
       window.dataLayer = window.dataLayer || [];
       window.gtag = function () { dataLayer.push(arguments); };
       var gtagScript = document.createElement('script');
@@ -40,17 +24,17 @@
       document.head.appendChild(gtagScript);
       gtag('js', new Date());
       gtag('config', 'G-PYLHY9JMK1');
-    }
+    });
   </script>
   <!-- Google Tag Manager -->
   <script>
-    if (!window.PLOT_ANALYTICS_OFF) {
+    if (window.plotAnalytics) window.plotAnalytics(function () {
       (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
       new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
       j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.crossOrigin='anonymous';j.src=
       'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
       })(window,document,'script','dataLayer','GTM-PC72PHBN');
-    }
+    });
   </script>
   <!-- End Google Tag Manager -->
   <title>Plot · Movie &amp; TV Tracker</title>
@@ -58,6 +42,10 @@
   <link rel="canonical" href="https://theplot.tv/" />
   <meta name="theme-color" content="#f8f2ea" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#0c0c0c" media="(prefers-color-scheme: dark)" />
+  <!-- impact.com site ownership check for the affiliate account (2026-12-04).
+       Verification only, no script; `value` (not `content`) is how Impact's
+       snippet writes it. Remove only if Plot leaves Impact. -->
+  <meta name="impact-site-verification" value="3d363c03-c107-40e1-b179-d57859e2cf26" />
 
   <!-- Favicon / app icon -->
   <!-- Every poster on this page is served from TMDB's image CDN rather than
@@ -114,7 +102,7 @@
   <link rel="preload" href="/fonts/DMSans-Variable.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="/theme.css?v=8b708ffd" />
   <link rel="stylesheet" href="/ui.css?v=7fc314f1" />
-  <link rel="stylesheet" href="/nav.css?v=4a446fb1" />
+  <link rel="stylesheet" href="/nav.css?v=8a138f79" />
   <style>
     /* ── Reset & Tokens ─────────────────────────────────────── */
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -266,7 +254,8 @@
 
     /* Search bar: one field with Start tracking inside it. Submitting goes to
        signup with the typed title as ?q=, and the app opens search for it once
-       the account exists. */
+       the account exists. With try before sign-up on (see below) the button
+       says Search and stays on this page. */
     .hero-search {
       display: flex;
       align-items: center;
@@ -369,6 +358,120 @@
       letter-spacing: 0.12em;
       text-transform: uppercase;
       white-space: nowrap;
+    }
+
+
+    /* ── Try before sign-up (js/try-list.js) ─────────────────────
+       The hero for everyone since 2026-12-13: <body> ships with try-enabled.
+       Both wordings are still in the page. try-list.js takes the class off
+       (and the old "Start tracking" hero is back) for a tab opened with
+       ?try=0, or for everyone if a PostHog flag homepage_try_before_signup
+       ever answers "off". */
+    .try-on { display: none; }
+    body.try-enabled .try-on { display: inline; }
+    body.try-enabled .try-off { display: none; }
+    /* "Search" stays on this page, so it loses the leaving arrow. */
+    body.try-enabled .hero-search .btn::after { display: none; }
+
+    /* Results open straight under the field, over the list tray, so the tray
+       never pushes them down the page. 68px field + 8px gap. */
+    body.try-enabled .hero-results { top: 76px; }
+
+    /* Result rows that add to the list: the row is the button. */
+    .hero-result--pick { width: 100%; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+    .hero-result--pick .hero-result-text { flex: 1; }
+    .hero-result-pill, .shelf-add {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      height: 32px;
+      padding: 0 16px;
+      border-radius: var(--r-pill);
+      font-family: var(--sans);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      line-height: 1;
+      white-space: nowrap;
+      color: var(--text);
+    }
+    .hero-result-pill { border: 1px solid var(--rule); }
+    .hero-result--pick.is-added .hero-result-pill { border-color: transparent; background: var(--sage); color: var(--on-fill); }
+    .hero-result--pick[aria-disabled="true"] { cursor: default; }
+    .hero-result--pick[aria-disabled="true"] .hero-result-pill { opacity: 0.45; }
+    .hero-result-empty { padding: 14px 12px; font-size: 0.9375rem; color: var(--text-secondary); }
+
+    /* "+ Add" on this week's posters: on hover or keyboard focus where there
+       is a pointer, always there on touch screens. */
+    .shelf-add { display: none; }
+    body.try-enabled .shelf-add:not([hidden]) {
+      display: inline-flex;
+      position: absolute;
+      left: 50%;
+      bottom: 14px;
+      transform: translateX(-50%);
+      border: 0;
+      background: var(--fill);
+      color: var(--on-fill);
+      cursor: pointer;
+      opacity: 0;
+      transition: opacity 0.15s var(--ease);
+    }
+    body.try-enabled .shelf-add.is-added { background: var(--sage); opacity: 1; }
+    body.try-enabled .hero-shelf li:hover .shelf-add,
+    body.try-enabled .shelf-add:focus-visible { opacity: 1; }
+    body.try-enabled.try-full .shelf-add:not(.is-added) { display: none; }
+    @media (hover: none) {
+      body.try-enabled .shelf-add:not([hidden]) { opacity: 1; }
+      /* A 44px tap area around the 32px pill. */
+      body.try-enabled .shelf-add::before { content: ""; position: absolute; inset: -6px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      body.try-enabled .shelf-add { transition: none; }
+    }
+
+    /* The list so far: covers, the count, and Save. Shown from the first title. */
+    .try-tray {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-top: 12px;
+      padding: 14px 16px;
+      box-sizing: border-box;
+      background: var(--card);
+      border: 1px solid var(--rule);
+      border-radius: 20px;
+      text-align: left;
+    }
+    .try-tray[hidden] { display: none; }
+    .try-covers { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; flex-shrink: 0; }
+    .try-cover { position: relative; display: block; padding: 0; border: 0; border-radius: 6px; background: var(--surface); cursor: pointer; }
+    .try-cover img, .try-cover-blank { display: block; width: 44px; height: 66px; object-fit: cover; border-radius: 6px; }
+    .try-cover-x {
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--text);
+      color: var(--bg);
+      font-size: 13px;
+      line-height: 17px;
+      text-align: center;
+      opacity: 0;
+      transition: opacity 0.15s var(--ease);
+    }
+    .try-cover:hover .try-cover-x, .try-cover:focus-visible .try-cover-x { opacity: 1; }
+    @media (hover: none) { .try-cover-x { opacity: 1; } }
+    .try-tray-text { flex: 1; min-width: 0; margin: 0; display: flex; flex-direction: column; gap: 2px; }
+    .try-tray-title { font-size: 0.9375rem; font-weight: 600; color: var(--text); }
+    .try-tray-sub { font-size: 0.8125rem; color: var(--text-secondary); }
+    .try-tray-sub[hidden] { display: none; }
+    .try-tray .try-save { flex-shrink: 0; height: 36px; padding: 0 16px; font-size: 0.8125rem; font-weight: 600; }
+    .try-tray .try-save::after { display: none; }
+    /* The tray says what happens next, so the line under the search steps aside. */
+    @media (min-width: 601px) {
+      body.try-has-picks .hero-note { display: none; }
     }
 
 
@@ -547,9 +650,11 @@
     }
     /* The ticker belongs to the opening screen: once it scrolls away the bar
        slides off the bottom and stops moving, and returns at the top. */
-    .ticker-section.is-away { transform: translateY(100%); pointer-events: none; }
-    .ticker-section.is-away .ticker-track { animation-play-state: paused; }
-    @media (prefers-reduced-motion: reduce) { .ticker-section { transition: none; } }
+    /* Hidden once it has slid away, so the pause button cannot take keyboard
+       focus while it is off screen. */
+    .ticker-section.is-away { transform: translateY(100%); pointer-events: none; visibility: hidden; transition: transform 0.35s var(--ease), visibility 0s 0.35s; }
+    .ticker-section.is-away .ticker-track,
+    .ticker-section.is-paused .ticker-track { animation-play-state: paused; }
 
     .ticker-badge {
       flex-shrink: 0;
@@ -579,8 +684,34 @@
       margin-right: 0.5em;
     }
 
+    /* Pause and play for the moving row. A real button, outside the
+       aria-hidden track, so it is reachable by keyboard and named for
+       screen readers. Hidden until the script that drives it has run. */
+    .ticker-pause {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 44px;
+      height: 100%;
+      padding: 0;
+      border: 0;
+      border-right: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+      background: none;
+      color: var(--on-ink);
+      cursor: pointer;
+    }
+    .ticker-pause[hidden] { display: none; }
+    .ticker-pause:hover { color: var(--accent-on-dark); }
+    .ticker-pause:focus-visible { outline: 2px solid var(--accent-on-dark); outline-offset: -4px; }
+    .ticker-pause svg { width: 14px; height: 14px; display: block; }
+    .ticker-pause .icon-play,
+    .ticker-section.is-paused .ticker-pause .icon-pause { display: none; }
+    .ticker-section.is-paused .ticker-pause .icon-play { display: block; }
+
     .ticker-outer {
       flex: 1;
+      min-width: 0;
       overflow: hidden;
       height: 100%;
       display: flex;
@@ -627,6 +758,18 @@
       color: var(--on-ink);
       padding: 0 0.2rem;
       opacity: 0.4;
+    }
+
+    /* Reduced motion: no scrolling at all. The row sits still from its first
+       title and can be moved by hand (swipe, trackpad or shift + wheel), so
+       every title is still readable. Nothing moves, so there is no pause button.
+       Kept below the rules it overrides. */
+    @media (prefers-reduced-motion: reduce) {
+      .ticker-section { transition: none; }
+      .ticker-track { animation: none; }
+      .ticker-outer { overflow-x: auto; scrollbar-width: none; }
+      .ticker-outer::-webkit-scrollbar { display: none; }
+      .ticker-pause { display: none; }
     }
 
 
@@ -743,6 +886,39 @@
       .hero-shelf li:nth-child(1), .hero-shelf li:nth-child(5) { display: none; }
       .hero-shelf .shelf-mid img { width: 100px; height: 150px; }
       .hero-shelf .shelf-center img { width: 124px; height: 186px; }
+      /* Try before sign-up on phones: the list is pinned to the bottom of the
+         screen (try-list.js moves it to the body), one compact row. */
+      body.try-enabled .hero-results { top: 68px; }
+      .hero-result--pick { min-height: 56px; }
+      .hero-result-pill { height: 36px; }
+      body.try-enabled .shelf-add:not([hidden]) { bottom: 10px; padding: 0 12px; }
+      .try-tray {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 90;
+        margin: 0;
+        gap: 10px;
+        padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+        border: 0;
+        border-top: 1px solid var(--rule);
+        border-radius: 0;
+        box-shadow: var(--shadow-overlay, 0 -10px 30px -18px rgba(41, 41, 36, 0.45));
+      }
+      .try-covers { gap: 5px; }
+      .try-cover img, .try-cover-blank { width: 32px; height: 48px; border-radius: 5px; }
+      .try-cover-x { top: -5px; right: -5px; width: 15px; height: 15px; font-size: 11px; line-height: 14px; }
+      .try-tray-title { font-size: 0.875rem; }
+      .try-tray-sub { font-size: 0.75rem; }
+      .try-tray .try-save { padding: 0 14px; }
+      /* Five covers leave no width for two lines of text beside them, so at
+         the limit the message takes its own line above the covers. */
+      body.try-full .try-tray { flex-wrap: wrap; row-gap: 8px; justify-content: space-between; }
+      body.try-full .try-tray-text { order: -1; flex: 0 0 100%; flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 6px; }
+      /* Room to scroll the footer clear of the pinned list. */
+      body.try-has-picks { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+      body.try-has-picks.try-full { padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
 
     }
 
@@ -778,6 +954,9 @@
       color: var(--text);
     }
     .hx-body { margin: 0 0 2.1rem; font-size: 1.2rem; line-height: 1.45; color: var(--text-secondary); }
+    /* A smaller second line under a section's body copy. */
+    .hx-body:has(+ .hx-note) { margin-bottom: 0.7rem; }
+    .hx-note { margin: 0 0 2.1rem; font-size: 1rem; line-height: 1.45; color: var(--text-secondary); }
     .hx-card {
       width: 100%;
       max-width: 480px;
@@ -880,13 +1059,25 @@
     .pm-grid { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: clamp(14px, 2vw, 20px); row-gap: 0; margin-bottom: calc(-1 * clamp(14px, 2vw, 20px)); }
     @media (min-width: 900px) { .pm-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
     .pm-tile { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 0; min-width: 0; margin-bottom: clamp(14px, 2vw, 20px); padding: clamp(20px, 3vw, 28px); border-radius: var(--r-md); background: var(--card); border: 1px solid rgba(41,41,36,0.07); }
+    /* One tile is left since the 2 Dec 2026 cuts: it takes the full row, copy
+       beside its picture, instead of one third with two empty columns. */
+    @media (min-width: 900px) {
+      .pm-tile--wide { grid-column: 1 / -1; grid-row: auto; grid-template-rows: auto 1fr; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: clamp(28px, 4vw, 48px); align-items: start; }
+      .pm-tile--wide p { margin-bottom: 0; }
+      .pm-tile--wide .pm-vis { grid-column: 2; grid-row: 1 / span 2; }
+    }
     .pm-tile h3 { margin: 0 0 10px; font-family: var(--display); font-weight: 700; font-size: clamp(1.3rem, 2.2vw, 1.45rem); letter-spacing: -0.03em; line-height: 1.05; text-wrap: balance; }
     .pm-tile h3 s { text-decoration-thickness: 3px; text-decoration-color: var(--fill); color: var(--text-secondary); }
     .pm-tile p { margin: 0 0 clamp(20px, 3vw, 26px); max-width: 34ch; color: var(--text-secondary); }
     .pm-vis { display: flex; flex-direction: column; justify-content: center; gap: clamp(12px, 2vw, 16px); min-width: 0; padding: clamp(14px, 2.4vw, 20px); border-radius: 16px; background: var(--surface); }
     .pm-vis b { font-family: var(--display); letter-spacing: -0.03em; }
-    .pm-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-    .pm-chips span { padding: 7px 13px; border-radius: var(--r-pill); background: var(--bg); font-size: 0.82rem; }
+    /* One labelled row per question (Time, Service, Genre), so a time limit
+       does not read as a fourth genre. Labels share one column. The root
+       size here is 14px, so 0.86rem is 12px, the smallest that stays readable. */
+    .pm-chips { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px 14px; }
+    .pm-chip-label { font-size: 0.86rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-secondary); }
+    .pm-chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .pm-chips span { padding: 7px 13px; border-radius: var(--r-pill); background: var(--bg); font-size: 0.82rem; white-space: nowrap; }
     .pm-chips .on { background: var(--text); color: var(--bg); }
     .pm-poster { display: block; flex: none; width: clamp(48px, 7vw, 56px); height: auto; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 6px; }
     .pm-pick { display: flex; align-items: center; gap: 14px; }
@@ -1044,11 +1235,7 @@
     #indie .in-pills li { background: var(--surface); }
   </style>
 </head>
-<body>
-<!-- Google Tag Manager (noscript) -->
-<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-PC72PHBN"
-height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
-<!-- End Google Tag Manager (noscript) -->
+<body class="try-enabled">
 
   <!-- ── Navbar ──────────────────────────────────────────────── -->
   <nav id="navbar">
@@ -1056,7 +1243,6 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     <ul class="nav-links" id="navLinks">
       <li><a href="/whats-on">What's On</a></li>
       <li><a href="/pricing">Pricing</a></li>
-      <li class="nav-more"><a href="/taste-match">Taste match</a></li>
       <li class="nav-more"><a href="/about">About</a></li>
       <li class="nav-more"><a href="/support">Support</a></li>
       <li><a href="https://app.theplot.tv/login" data-cta="nav">Log in</a></li>
@@ -1082,11 +1268,11 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <label class="sr-only" for="heroSearch">Search any movie or show</label>
         <input id="heroSearch" name="q" type="search" placeholder="Search any title" autocomplete="off" maxlength="100" enterkeyhint="go" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="heroResults">
         <input type="hidden" name="src" value="hero_search">
-        <button type="submit" class="btn btn-primary">Start tracking</button>
+        <button type="submit" class="btn btn-primary"><span class="try-off">Start tracking</span><span class="try-on">Search</span></button>
       </form>
       <ul class="hero-results" id="heroResults" role="listbox" aria-label="Matching movies and shows" hidden></ul>
       </div>
-      <p class="hero-note">Free to start. Your watchlist starts here.</p>
+      <p class="hero-note"><span class="try-off">Free to start. Your watchlist starts here.</span><span class="try-on">Add a few titles to start your Plot. Sign up free to keep them.</span></p>
     </div>
 
     <ul class="hero-shelf" id="heroShelf" aria-label="Movies and shows this week">
@@ -1148,8 +1334,9 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <section id="drops" class="hx hx--flip" aria-labelledby="dropsHeadline">
     <div class="hx-inner">
       <div class="hx-copy reveal">
-        <h2 class="hx-headline" id="dropsHeadline">Every release date, in your calendar.</h2>
+        <h2 class="hx-headline" id="dropsHeadline">Every release date, in one place.</h2>
         <p class="hx-body">Save what you’re waiting for and Plot tells you when it’s out, in theaters or streaming.</p>
+        <p class="hx-note">Premium puts them in the calendar you already use.</p>
       </div>
       <div class="hx-visual reveal" aria-hidden="true">
         <div class="hx-card">
@@ -1214,9 +1401,9 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   </section>
 
   <!-- ── Premium ────────────────────────────────────────────────── -->
-  <!-- Premium: headline and trial on one line, three feature tiles, the rest in one
-       line. /pricing keeps the longer stories (premium-stories.css / .js). Copy in
-       copy/index.js PREMIUM. -->
+  <!-- Premium: headline and trial on one line, one wide Decide tile (the other
+       tiles sold features cut on 2 Dec 2026), the rest in one line. /pricing has
+       the longer version (premium-stories.css). Copy in copy/index.js PREMIUM. -->
   <section id="premium" class="hx" aria-labelledby="premiumHeadline">
     <div class="pm reveal">
       <div class="pm-head">
@@ -1224,14 +1411,10 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <div class="pm-cta"><p class="pm-price"><strong>$2/mo</strong> billed yearly, 4 months free.</p><a href="/pricing" class="btn btn-outline" data-cta="home-premium-see" data-premium-link>See Premium</a></div>
       </div>
       <div class="pm-grid">
-        <div class="pm-tile"><h3>Something to watch, in under a minute.</h3><p>Tell Plot how long you’ve got and what you’re in the mood for.</p>
-          <div class="pm-vis" role="img" aria-label="Decide: 120 minutes, Comedy. Tonight’s pick is The Grand Budapest Hotel, 100 minutes on Disney+."><div class="pm-chips"><span>90 min</span><span class="on">120 min</span><span>Disney+</span><span class="on">Comedy</span></div><div class="pm-pick"><img class="pm-poster" src="https://image.tmdb.org/t/p/w185/eWdyYQreja6JGCzqHWXpWHDrrPo.jpg" alt="" loading="lazy" decoding="async" width="185" height="278"><div><b>The Grand Budapest Hotel</b><small>100 min · Disney+</small></div></div></div></div>
-        <div class="pm-tile"><h3>Find out your compatibility based on <span aria-hidden="true"><s>science</s> cinema</span><span class="sr-only">cinema, not science</span>.</h3><p>The films you agree on, and the ones that are still a sore point.</p>
-          <div class="pm-vis" role="img" aria-label="Taste match with Priya: 74%, from 38 shared titles."><div class="pm-pct"><b>74%</b><small>with Priya, 38 shared titles</small></div><div class="pm-posters"><img class="pm-poster" src="https://image.tmdb.org/t/p/w185/eWdyYQreja6JGCzqHWXpWHDrrPo.jpg" alt="" loading="lazy" decoding="async" width="185" height="278"><img class="pm-poster" src="https://image.tmdb.org/t/p/w185/vKq8XEJKxQTHd2Bm5zZMFPUrke7.jpg" alt="" loading="lazy" decoding="async" width="185" height="278"><img class="pm-poster" src="https://image.tmdb.org/t/p/w185/bOVr292mwn3jxr1e0NmUPM1rcjo.jpg" alt="" loading="lazy" decoding="async" width="185" height="278"></div></div></div>
-        <div class="pm-tile"><h3>Every story has a <svg class="pun-wm" style="display:inline-block;height:.871em;width:1.568em;vertical-align:-.19em;overflow:visible" viewBox="52 -681 1568 871" role="img" aria-label="plot" focusable="false" fill="currentColor"><path d="M52 190V-489H161L176 -440Q233 -501 323 -501Q389 -501 440.0 -468.5Q491 -436 519.5 -378.0Q548 -320 548 -244Q548 -169 519.0 -111.0Q490 -53 439.0 -20.5Q388 12 322 12Q249 12 198 -25V190ZM295 -125Q341 -125 370.0 -158.5Q399 -192 399 -244Q399 -297 370.0 -330.5Q341 -364 295 -364Q251 -364 221.0 -330.5Q191 -297 191 -245Q191 -192 221.0 -158.5Q251 -125 295 -125ZM715.0 5Q678.0 5 647.0 -9.5Q616.0 -24 597.0 -56.0Q578.0 -88 578.0 -141V-681H723.0V-193Q723 -132 768 -134Q796 -137 801 -175L880 -80L910 -18Q850 7 715 5ZM1032.0 12Q955.0 12 897.0 -20.5Q839.0 -53 807.0 -111.0Q775.0 -169 775.0 -244Q775.0 -320 807.0 -378.0Q839.0 -436 897.0 -468.5Q955.0 -501 1032.0 -501Q1108.0 -501 1166.0 -468.5Q1224.0 -436 1256.5 -378.0Q1289.0 -320 1289.0 -244Q1289.0 -169 1256.5 -111.0Q1224.0 -53 1166.0 -20.5Q1108.0 12 1032.0 12ZM1032.0 -130Q1080.0 -130 1110.5 -161.5Q1141.0 -193 1141.0 -245Q1141.0 -296 1110.5 -328.0Q1080.0 -360 1032.0 -360Q983.0 -360 953.0 -328.5Q923.0 -297 923.0 -245Q923.0 -193 953.0 -161.5Q983.0 -130 1032.0 -130ZM1539.0 8Q1457.0 8 1411.0 -32.0Q1365.0 -72 1365.0 -163V-355H1289.0V-489H1363.0L1393.0 -607H1511.0V-489H1620.0V-355H1511.0V-195Q1511.0 -161 1527.0 -146.5Q1543.0 -132 1569.0 -132Q1584.0 -132 1597.5 -134.5Q1611.0 -137 1620.0 -140V-3Q1602.0 2 1583.0 5.0Q1564.0 8 1539.0 8Z"/></svg>. Here’s yours.</h3><p>The genres you lean on, the hours you’ve put in, the titles you keep going back to.</p>
-          <div class="pm-vis" role="img" aria-label="Your watch profile: 84 films, 31 shows, 212 hours. Thriller 38%, Comedy 22%."><div class="pm-nums"><div><b>84</b><small>films</small></div><div><b>31</b><small>shows</small></div><div><b>212</b><small>hours</small></div></div><div class="pm-bars"><div class="pm-bar">Thriller<i style="width:88%"></i><em>38%</em></div><div class="pm-bar">Comedy<i style="width:52%"></i><em>22%</em></div></div></div></div>
+        <div class="pm-tile pm-tile--wide"><h3>Something to watch, in under a minute.</h3><p>Tell Plot how long you’ve got and what you’re in the mood for.</p>
+          <div class="pm-vis" role="img" aria-label="Decide. Time: under 2 hours. Genre: Comedy. Tonight’s pick is The Grand Budapest Hotel, 100 minutes on Disney+."><div class="pm-chips"><small class="pm-chip-label">Time</small><div class="pm-chip-row"><span>Under 90 min</span><span class="on">Under 2 hours</span></div><small class="pm-chip-label">Service</small><div class="pm-chip-row"><span>Disney+</span></div><small class="pm-chip-label">Genre</small><div class="pm-chip-row"><span class="on">Comedy</span></div></div><div class="pm-pick"><img class="pm-poster" src="https://image.tmdb.org/t/p/w185/eWdyYQreja6JGCzqHWXpWHDrrPo.jpg" alt="" loading="lazy" decoding="async" width="185" height="278"><div><b>The Grand Budapest Hotel</b><small>100 min · Disney+</small></div></div></div></div>
       </div>
-      <p class="pm-also"><b>Also in Premium:</b> watch together, themes and widgets, unlimited lists including smart lists, calendar dates, actor and director alerts.</p>
+      <p class="pm-also"><b>Also in Premium:</b> unlimited lists including smart lists, release dates in your calendar app, and the titles behind your viewing stats.</p>
     </div>
   </section>
 
@@ -1256,12 +1439,12 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <section id="indie" class="hx" aria-labelledby="indieHeadline">
     <div class="hx-inner reveal">
       <div class="hx-copy">
-        <h2 class="hx-headline" id="indieHeadline">Made by an independent developer, not a studio or streaming platform.</h2>
-        <p class="hx-body">Plot answers to the people who use it, not advertisers or investors. Premium keeps it that way.</p>
+        <h2 class="hx-headline" id="indieHeadline">Independent. Built to stay that way.</h2>
+        <p class="hx-body">Enjoying Plot? Back it with Premium to keep it going.</p>
       </div>
       <ul class="in-pills">
         <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>No ads</li>
-        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Independent</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>No investors</li>
         <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Free plan, forever</li>
       </ul>
       <div class="hx-actions">
@@ -1273,9 +1456,13 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   </section>
 
   <!-- ── Live Ticker ──────────────────────────────────────────── -->
-  <div class="ticker-section" aria-hidden="true">
-    <div class="ticker-badge"><span class="ticker-badge-mark"><svg style="display:inline-block;height:.871em;width:1.568em;vertical-align:-.19em;overflow:visible" viewBox="52 -681 1568 871" role="img" aria-label="plot" fill="currentColor"><path d="M52 190V-489H161L176 -440Q233 -501 323 -501Q389 -501 440.0 -468.5Q491 -436 519.5 -378.0Q548 -320 548 -244Q548 -169 519.0 -111.0Q490 -53 439.0 -20.5Q388 12 322 12Q249 12 198 -25V190ZM295 -125Q341 -125 370.0 -158.5Q399 -192 399 -244Q399 -297 370.0 -330.5Q341 -364 295 -364Q251 -364 221.0 -330.5Q191 -297 191 -245Q191 -192 221.0 -158.5Q251 -125 295 -125ZM715.0 5Q678.0 5 647.0 -9.5Q616.0 -24 597.0 -56.0Q578.0 -88 578.0 -141V-681H723.0V-193Q723 -132 768 -134Q796 -137 801 -175L880 -80L910 -18Q850 7 715 5ZM1032.0 12Q955.0 12 897.0 -20.5Q839.0 -53 807.0 -111.0Q775.0 -169 775.0 -244Q775.0 -320 807.0 -378.0Q839.0 -436 897.0 -468.5Q955.0 -501 1032.0 -501Q1108.0 -501 1166.0 -468.5Q1224.0 -436 1256.5 -378.0Q1289.0 -320 1289.0 -244Q1289.0 -169 1256.5 -111.0Q1224.0 -53 1166.0 -20.5Q1108.0 12 1032.0 12ZM1032.0 -130Q1080.0 -130 1110.5 -161.5Q1141.0 -193 1141.0 -245Q1141.0 -296 1110.5 -328.0Q1080.0 -360 1032.0 -360Q983.0 -360 953.0 -328.5Q923.0 -297 923.0 -245Q923.0 -193 953.0 -161.5Q983.0 -130 1032.0 -130ZM1539.0 8Q1457.0 8 1411.0 -32.0Q1365.0 -72 1365.0 -163V-355H1289.0V-489H1363.0L1393.0 -607H1511.0V-489H1620.0V-355H1511.0V-195Q1511.0 -161 1527.0 -146.5Q1543.0 -132 1569.0 -132Q1584.0 -132 1597.5 -134.5Q1611.0 -137 1620.0 -140V-3Q1602.0 2 1583.0 5.0Q1564.0 8 1539.0 8Z"/></svg></span> <span class="ticker-badge-live">Live</span></div>
-    <div class="ticker-outer">
+  <div class="ticker-section">
+    <div class="ticker-badge" aria-hidden="true"><span class="ticker-badge-mark"><svg style="display:inline-block;height:.871em;width:1.568em;vertical-align:-.19em;overflow:visible" viewBox="52 -681 1568 871" role="img" aria-label="plot" fill="currentColor"><path d="M52 190V-489H161L176 -440Q233 -501 323 -501Q389 -501 440.0 -468.5Q491 -436 519.5 -378.0Q548 -320 548 -244Q548 -169 519.0 -111.0Q490 -53 439.0 -20.5Q388 12 322 12Q249 12 198 -25V190ZM295 -125Q341 -125 370.0 -158.5Q399 -192 399 -244Q399 -297 370.0 -330.5Q341 -364 295 -364Q251 -364 221.0 -330.5Q191 -297 191 -245Q191 -192 221.0 -158.5Q251 -125 295 -125ZM715.0 5Q678.0 5 647.0 -9.5Q616.0 -24 597.0 -56.0Q578.0 -88 578.0 -141V-681H723.0V-193Q723 -132 768 -134Q796 -137 801 -175L880 -80L910 -18Q850 7 715 5ZM1032.0 12Q955.0 12 897.0 -20.5Q839.0 -53 807.0 -111.0Q775.0 -169 775.0 -244Q775.0 -320 807.0 -378.0Q839.0 -436 897.0 -468.5Q955.0 -501 1032.0 -501Q1108.0 -501 1166.0 -468.5Q1224.0 -436 1256.5 -378.0Q1289.0 -320 1289.0 -244Q1289.0 -169 1256.5 -111.0Q1224.0 -53 1166.0 -20.5Q1108.0 12 1032.0 12ZM1032.0 -130Q1080.0 -130 1110.5 -161.5Q1141.0 -193 1141.0 -245Q1141.0 -296 1110.5 -328.0Q1080.0 -360 1032.0 -360Q983.0 -360 953.0 -328.5Q923.0 -297 923.0 -245Q923.0 -193 953.0 -161.5Q983.0 -130 1032.0 -130ZM1539.0 8Q1457.0 8 1411.0 -32.0Q1365.0 -72 1365.0 -163V-355H1289.0V-489H1363.0L1393.0 -607H1511.0V-489H1620.0V-355H1511.0V-195Q1511.0 -161 1527.0 -146.5Q1543.0 -132 1569.0 -132Q1584.0 -132 1597.5 -134.5Q1611.0 -137 1620.0 -140V-3Q1602.0 2 1583.0 5.0Q1564.0 8 1539.0 8Z"/></svg></span> <span class="ticker-badge-live">Live</span></div>
+    <button class="ticker-pause" id="tickerPause" type="button" aria-label="Pause the live ticker" hidden>
+      <svg class="icon-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+      <svg class="icon-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z"/></svg>
+    </button>
+    <div class="ticker-outer" aria-hidden="true">
       <div class="ticker-track" id="tickerTrack">
         <!-- populated by JS -->
       </div>
@@ -1297,7 +1484,6 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <ul class="footer-links" role="navigation" aria-label="Footer">
           <li><a href="/whats-on" data-cta="footer">What's On</a></li>
           <li><a href="/pricing" data-cta="footer">Pricing</a></li>
-          <li><a href="/taste-match" data-cta="footer">Taste match</a></li>
           <li><a href="/about" data-cta="footer">About</a></li>
           <li><a href="/community" data-cta="footer">Community</a></li>
           <li><a href="/support" data-cta="footer">Support</a></li>
@@ -1305,7 +1491,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         </ul>
       </div>
       <div class="footer-bottom">
-        <div class="footer-copy">&copy; 2026 Plot<a href="/privacy" data-cta="footer">Privacy</a><a href="/terms" data-cta="footer">Terms</a></div>
+        <div class="footer-copy">&copy; 2026 Plot<a href="/privacy" data-cta="footer">Privacy</a><a href="/terms" data-cta="footer">Terms</a><a href="/privacy#analytics" data-cta="footer">Analytics preferences</a></div>
         <div class="footer-social">
           <a href="https://www.instagram.com/theplottv" target="_blank" rel="noopener" aria-label="Plot on Instagram" data-cta="footer-social">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1.1" fill="currentColor" stroke="none"/></svg>
@@ -1333,7 +1519,10 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <!-- footer:end -->
 
   <script src="js/config.js"></script>
+  <!-- ?v= so a browser holding the earlier, flag-gated copy (scripts are kept for 4 hours) fetches this one with the page that expects it. -->
+  <script src="js/try-list.js?v=2"></script>
   <script src="js/hero-search.js" defer></script>
+  <script src="js/ticker-pause.js" defer></script>
   <script>
 
     // The marketing site presents its own Plot-owned endpoints. Their
@@ -1511,7 +1700,18 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
             imgs[i].alt = (r.title || r.name) + ' poster';
             // This week's posters open their public page (where to watch).
             // The committed fallbacks carry no TMDB id, so they stay unlinked.
-            var url = titlePageUrl(r, i === 0 || i === 4 ? 'tv' : 'movie');
+            var kind = i === 0 || i === 4 ? 'tv' : 'movie';
+            var url = titlePageUrl(r, kind);
+            // Try before sign-up (js/try-list.js) reads these to offer "+ Add".
+            // The id is set last: it is the attribute that script watches.
+            var li = imgs[i].closest('li');
+            if (li && Number.isInteger(r.id)) {
+              li.setAttribute('data-media-type', kind);
+              li.setAttribute('data-title', r.title || r.name || '');
+              li.setAttribute('data-poster-path', r.poster_path);
+              li.setAttribute('data-year', String(r.release_date || r.first_air_date || '').slice(0, 4));
+              li.setAttribute('data-tmdb-id', r.id);
+            }
             if (url && imgs[i].parentNode.tagName !== 'A') {
               var a = document.createElement('a');
               a.href = url;
@@ -1689,8 +1889,8 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
           frag.appendChild(cat);
 
           items.forEach(entry => {
-            // A title with a TMDB id links to its public page. The ticker is
-            // aria-hidden and runs three copies, so its links stay out of the
+            // A title with a TMDB id links to its public page. The moving row
+            // is aria-hidden and runs three copies, so its links stay out of the
             // tab order; the same titles are reachable from search and What's On.
             const href = typeof entry === 'string' ? null : entry.href;
             const item = document.createElement(href ? 'a' : 'span');

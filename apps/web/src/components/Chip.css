@@ -18,7 +18,7 @@
 .pick-chip:disabled { opacity: 0.45; cursor: default; }
 .pick-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .pick-chip svg { width: 14px; height: 14px; flex-shrink: 0; }
-/* A result count after the label (Watch together's mood step). */
+/* A result count after the label. */
 .pick-chip-count { font-variant-numeric: tabular-nums; opacity: 0.72; }
 
 .tag {
@@ -39,4 +39,3 @@
 .tag--warning { background: color-mix(in srgb, var(--chip-soon) 14%, transparent); color: color-mix(in srgb, var(--chip-soon) 70%, var(--text-primary)); }
 
 .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
-

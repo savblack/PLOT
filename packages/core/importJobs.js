@@ -13,6 +13,7 @@ import { callAuthenticatedFunction } from './functions.js';
 import { emit, HISTORY_CHANGED_EVENT } from './events.js';
 export { splitImportForBackground } from './importBackground.js';
 import { IMPORT_JOBS } from './copy/importJobs.js';
+import { MEDIA_CATALOG_ENABLED } from './features.js';
 import { IMPORT_ENTRY_POINTS } from './importPipeline.js';
 import { isImdbListExport, isLetterboxdFilmList, namesWatched, namesWatchlist } from './importParsing.js';
 
@@ -26,7 +27,15 @@ const POLL_MS = 4000;
 export const IMPORT_SOURCE_NAMES = Object.freeze({
   letterboxd: 'Letterboxd', netflix: 'Netflix', prime: 'Amazon Prime', disney: 'Disney+', max: 'Max', apple: 'Apple TV+',
   imdb: 'IMDb', 'trakt-export': 'Trakt', tvtime: 'TV Time', trakt: 'Trakt', plex: 'Plex', simkl: 'Simkl', tmdb: 'TMDB',
+  goodreads: 'Goodreads', storygraph: 'StoryGraph',
 });
+
+/**
+ * Sources whose export is a library of books, saved to media_library rather
+ * than to watch history (bookImport.js). The worker runs these on their own
+ * path. They can be queued only while MEDIA_CATALOG_ENABLED is on.
+ */
+export const BOOK_IMPORT_SOURCES = Object.freeze(['goodreads', 'storygraph']);
 
 /** @param {string} source */
 export const importSourceName = (source) => IMPORT_SOURCE_NAMES[source] || source;
@@ -240,6 +249,8 @@ export function importFileNameForListChoice(listChoice, source = 'imdb') {
  */
 export async function startFileImport({ userId, source, entry = IMPORT_ENTRY_POINTS.IMPORT_PAGE, listChoice = null, files }) {
   if (!userId || !source || !files?.length) return { job: null, error: new Error(IMPORT_JOBS.onboarding.uploadFailed) };
+  // Books are off: upload nothing. (The worker refuses such a job too.)
+  if (BOOK_IMPORT_SOURCES.includes(source) && !MEDIA_CATALOG_ENABLED) return { job: null, error: new Error(IMPORT_JOBS.onboarding.uploadFailed) };
   files = namedForListChoice(source, listChoice, files);
   // Checked before the upload so a repeat pick costs nothing; the enqueue
   // checks again, and a unique index settles two clicks racing.

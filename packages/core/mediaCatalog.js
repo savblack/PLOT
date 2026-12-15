@@ -1,0 +1,425 @@
+/**
+ * Shared catalog shapes for the stage D/E content types (books, audiobooks,
+ * games). Pure functions only: no network, no env, no Supabase. The edge
+ * function that talks to each provider calls these to turn a provider's
+ * response into one `MediaItem` row, so web and mobile read the same shape.
+ *
+ * Sources (see the Plot pivot strategy, Notion):
+ *   books      Open Library (search.json)
+ *   games      IGDB (/v4/games)
+ * Hardcover (books, audiobooks) is added in a later slice once its response
+ * shape has been checked against a live key.
+ *
+ * Never invent an external ID. Every `sourceId` here came from a provider
+ * response, never from a hardcoded list.
+ */
+
+/**
+ * @typedef {'book'|'audiobook'|'game'} MediaKind
+ * @typedef {'books'|'games'} MediaGroup
+ *
+ * @typedef {Object} MediaItem
+ * @property {MediaKind} kind
+ * @property {MediaGroup} group    Drives the free-type rule and the search chips.
+ * @property {string} source       Provider name, e.g. 'openlibrary', 'igdb'.
+ * @property {string} sourceId     The provider's own ID, as a string.
+ * @property {string} title
+ * @property {string|null} releaseDate  ISO date (YYYY-MM-DD) or null.
+ * @property {number|null} year
+ * @property {string|null} coverUrl
+ * @property {string|null} description
+ * @property {string[]} genres
+ * @property {Array<{name: string, role: string}>} creators
+ * @property {Record<string, string|string[]>} externalIds
+ * @property {Object} extension    Fields for the per-type table (media_book, media_game).
+ * @property {number|null} [reach]  How many people have rated or logged it at its source
+ *   (IGDB `total_rating_count`, Open Library `readinglog_count`). Sent with search results
+ *   so the list can be ordered (search.js resultReach); not stored in the catalog.
+ */
+
+/** Internal status scale. Every kind shares it; the UI shows the word that fits. */
+export const MEDIA_STATUSES = ['planned', 'in_progress', 'finished', 'paused', 'dropped'];
+
+/**
+ * The word shown for each internal status, by kind. Mirrors the "Status vocab
+ * by type" table in the strategy.
+ */
+export const STATUS_LABELS = {
+  book: {
+    planned: 'Want to read', in_progress: 'Reading', finished: 'Read',
+    paused: 'Paused', dropped: "Didn't finish",
+  },
+  audiobook: {
+    planned: 'Want to listen', in_progress: 'Listening', finished: 'Listened',
+    paused: 'Paused', dropped: "Didn't finish",
+  },
+  game: {
+    planned: 'Want to play', in_progress: 'Playing', finished: 'Beaten',
+    paused: 'Shelved', dropped: 'Dropped',
+  },
+};
+
+/** The unit each kind's progress is stored in. */
+export const PROGRESS_UNITS = { book: 'percent', audiobook: 'minutes', game: 'hours' };
+
+/** Estimated reading time, used only by stats and labeled as an estimate. */
+export const MINUTES_PER_PAGE = 1.5;
+
+/**
+ * @param {MediaKind} kind
+ * @param {string} status
+ * @returns {string}
+ */
+export function statusLabel(kind, status) {
+  return STATUS_LABELS[kind]?.[status] || '';
+}
+
+/**
+ * @param {MediaKind} kind
+ * @returns {MediaGroup}
+ */
+export function groupForKind(kind) {
+  return kind === 'game' ? 'games' : 'books';
+}
+
+// Open Library's "subjects" are library catalog headings, not genres: "Brothers
+// and sisters", "Fiction, Romance, Historical, Regency", "series:Harry_Potter",
+// "genre:tragedy", "Great Gatsby (Fitzgerald, F. Scott)". A tag row built from
+// the first five was unreadable. So a subject only counts when it names one of
+// these genres, and the tag is the genre's own name. More specific first.
+const BOOK_GENRES = [
+  ['Science fiction', ['science fiction', 'sci-fi', 'ciencia-ficcion', 'ciencia ficcion']],
+  ['Historical fiction', ['historical fiction', 'fiction, historical']],
+  ['Fantasy', ['fantasy']],
+  ['Horror', ['horror']],
+  ['Romance', ['romance', 'love stories']],
+  ['Mystery', ['mystery', 'detective']],
+  ['Thriller', ['thriller', 'suspense']],
+  ['Crime', ['crime']],
+  ['Dystopian', ['dystopia']],
+  ['Adventure', ['adventure']],
+  ['Tragedy', ['tragedy', 'tragedies']],
+  ['Gothic', ['gothic']],
+  ['Young adult', ['young adult']],
+  ["Children's", ["children's", 'childrens', 'juvenile']],
+  ['Comics', ['comic books', 'comics', 'graphic novel']],
+  ['Poetry', ['poetry']],
+  ['Short stories', ['short stories']],
+  ['Biography', ['biography', 'autobiography']],
+  ['Memoir', ['memoir']],
+  ['Humor', ['humor', 'humour', 'satire']],
+  ['Classics', ['classic']],
+  ['Literary criticism', ['literary criticism', 'criticism and interpretation', 'history and criticism', 'study guides']],
+  ['Drama', ['drama']],
+  ['Nonfiction', ['nonfiction', 'non-fiction']],
+];
+/** The most genre tags a book shows. */
+export const BOOK_GENRE_MAX = 4;
+
+/**
+ * A book's genre tags from Open Library subjects (or from tags stored before
+ * this existed: it is safe to run on its own output). At most BOOK_GENRE_MAX,
+ * in the order the subjects first name them. "Fiction" is kept only when
+ * nothing more specific was found. A subject that names no known genre is
+ * dropped, so a book can end up with none: no tags beats wrong ones.
+ * @param {unknown} subjects
+ * @returns {string[]}
+ */
+export function bookGenres(subjects) {
+  const found = [];
+  let fiction = false;
+  for (const raw of Array.isArray(subjects) ? subjects : []) {
+    if (typeof raw !== 'string') continue;
+    // "genre:tragedy" names one; any other "word:" prefix is a catalog key.
+    const prefixed = /^([a-z_]+):(.*)$/i.exec(raw.trim());
+    if (prefixed && prefixed[1].toLowerCase() !== 'genre') continue;
+    const text = (prefixed ? prefixed[2] : raw).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/_/g, ' ').trim();
+    if (!text) continue;
+    if (text === 'fiction') { fiction = true; continue; }
+    const match = BOOK_GENRES.find(([, words]) => words.some((word) => text.includes(word)));
+    if (match && !found.includes(match[0])) found.push(match[0]);
+  }
+  if (!found.length && fiction) return ['Fiction'];
+  return found.slice(0, BOOK_GENRE_MAX);
+}
+
+/**
+ * A cover sized for a small row (search results), from the full-size address
+ * the catalog stores. Open Library's "-L" is about 500px wide and its "-M"
+ * about 180; IGDB's "t_cover_big" is 264px and "t_cover_small" 90. A 30pt
+ * thumb on a 3x screen is 90px, so the smaller file is enough and arrives
+ * several times sooner. Any other address is returned as it is.
+ * @param {string|null|undefined} url
+ * @returns {string|null}
+ */
+export function coverThumbUrl(url) {
+  if (typeof url !== 'string' || !url) return null;
+  if (url.startsWith('https://covers.openlibrary.org/')) return url.replace(/-L\.jpg$/, '-M.jpg');
+  if (url.startsWith('https://images.igdb.com/')) return url.replace('/t_cover_big/', '/t_cover_small/');
+  return url;
+}
+
+function cleanString(value) {
+  return typeof value === 'string' && value.trim() ? value.trim() : null;
+}
+
+function yearFrom(value) {
+  const year = Number(value);
+  return Number.isInteger(year) && year > 0 && year < 3000 ? year : null;
+}
+
+/**
+ * One document from Open Library's search.json. A document is a *work*; the
+ * ISBN list is every edition's, so keep them as a list.
+ * @param {Object} doc
+ * @returns {MediaItem|null}
+ */
+export function normalizeOpenLibraryBook(doc) {
+  const title = cleanString(doc?.title);
+  const key = cleanString(doc?.key); // "/works/OL45883W"
+  if (!title || !key) return null;
+  const olid = key.split('/').filter(Boolean).pop();
+  const year = yearFrom(doc.first_publish_year);
+  const authors = Array.isArray(doc.author_name) ? doc.author_name.filter(cleanString) : [];
+  const isbns = Array.isArray(doc.isbn) ? doc.isbn.filter((i) => typeof i === 'string' && i.length === 13) : [];
+  const pages = Number(doc.number_of_pages_median);
+  return {
+    kind: 'book',
+    group: 'books',
+    source: 'openlibrary',
+    sourceId: olid,
+    title,
+    releaseDate: year ? `${year}-01-01` : null,
+    year,
+    coverUrl: Number.isInteger(doc.cover_i) ? `https://covers.openlibrary.org/b/id/${doc.cover_i}-L.jpg` : null,
+    description: null, // search.json carries none; the work page does.
+    genres: bookGenres(doc.subject),
+    creators: authors.map((name) => ({ name, role: 'author' })),
+    externalIds: { olid, ...(isbns.length ? { isbn13: isbns.slice(0, 20) } : {}) },
+    extension: {
+      pageCount: Number.isFinite(pages) && pages > 0 ? Math.round(pages) : null,
+    },
+    reach: reachCount(doc.readinglog_count),
+  };
+}
+
+/** A count of people from a provider, or null when it gave none. */
+function reachCount(value) {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
+}
+
+/**
+ * One game from IGDB's /v4/games, requested with
+ * `fields name,summary,first_release_date,cover.image_id,genres.name,
+ *  platforms.name,involved_companies.company.name,involved_companies.developer,
+ *  involved_companies.publisher,total_rating_count,url`.
+ * `first_release_date` is Unix seconds.
+ * @param {Object} game
+ * @returns {MediaItem|null}
+ */
+export function normalizeIgdbGame(game) {
+  const title = cleanString(game?.name);
+  if (!title || game?.id == null) return null;
+  const iso = Number.isFinite(game.first_release_date)
+    ? new Date(game.first_release_date * 1000).toISOString().slice(0, 10)
+    : null;
+  const companies = Array.isArray(game.involved_companies) ? game.involved_companies : [];
+  const names = (flag) => companies
+    .filter((c) => c?.[flag] && cleanString(c?.company?.name))
+    .map((c) => c.company.name);
+  const developers = names('developer');
+  const publishers = names('publisher');
+  const imageId = cleanString(game.cover?.image_id);
+  return {
+    kind: 'game',
+    group: 'games',
+    source: 'igdb',
+    sourceId: String(game.id),
+    title,
+    releaseDate: iso,
+    year: iso ? Number(iso.slice(0, 4)) : null,
+    coverUrl: imageId ? `https://images.igdb.com/igdb/image/upload/t_cover_big/${imageId}.jpg` : null,
+    description: cleanString(game.summary),
+    genres: Array.isArray(game.genres) ? game.genres.map((g) => g?.name).filter(cleanString) : [],
+    creators: [
+      ...developers.map((name) => ({ name, role: 'developer' })),
+      ...publishers.map((name) => ({ name, role: 'publisher' })),
+    ],
+    externalIds: { igdb: String(game.id) },
+    extension: {
+      platforms: Array.isArray(game.platforms) ? game.platforms.map((p) => p?.name).filter(cleanString) : [],
+      developers,
+      publishers,
+    },
+    reach: reachCount(game.total_rating_count),
+  };
+}
+
+/** A longer description is cut here. Open Library's run to a few paragraphs. */
+export const DESCRIPTION_MAX = 4000;
+
+/**
+ * The description from an Open Library work record (/works/OL…W.json). The
+ * field is either a string or `{ type, value }`. Editors often append a
+ * source credit and a block of reference links below a rule; those are not
+ * part of the description and are dropped.
+ * @param {Object} work
+ * @returns {string|null}
+ */
+export function openLibraryWorkDescription(work) {
+  const raw = typeof work?.description === 'string' ? work.description : work?.description?.value;
+  if (typeof raw !== 'string') return null;
+  // Open Library is publicly editable, so this text is not trusted. Cut it
+  // before any pattern runs, and keep every pattern bounded (no `\s*` that
+  // can swallow newlines, no unbounded bracket contents): each is linear in
+  // the input, whatever somebody plants in a description.
+  const text = raw.slice(0, DESCRIPTION_MAX * 3)
+    .replace(/\r\n?/g, '\n')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/ \n/g, '\n')
+    .split(/\n ?-{4,}/)[0]                                  // everything below a "----------" rule
+    .split(/\n ?\[\d{1,3}\]: /)[0]                          // a trailing "[1]: https://…" reference list
+    .replace(/\(?\[[^\]\n]{0,200}\]\[\d{1,3}\]\)?/g, '')        // "([source][1])"
+    .replace(/\(?\[([^\]\n]{0,200})\]\([^)\n]{0,500}\)\)?/g, '$1') // "[text](url)" keeps its text
+    .replace(/ \n/g, '\n')                                  // a space the removals left behind
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  return text ? text.slice(0, DESCRIPTION_MAX) : null;
+}
+
+/**
+ * One row from IGDB's /v4/game_time_to_beats, requested with
+ * `fields game_id,hastily,normally,completely`. Each figure is in seconds:
+ * `hastily` is the main story, `normally` the story plus extras, `completely`
+ * everything. Returned in whole minutes; a missing or zero figure is null.
+ * @param {Object} row
+ * @returns {{ mainMinutes: number|null, extrasMinutes: number|null, completeMinutes: number|null }}
+ */
+export function normalizeIgdbTimeToBeat(row) {
+  const minutes = (seconds) => (Number.isFinite(seconds) && seconds > 0 ? Math.round(seconds / 60) : null);
+  return {
+    mainMinutes: minutes(row?.hastily),
+    extrasMinutes: minutes(row?.normally),
+    completeMinutes: minutes(row?.completely),
+  };
+}
+
+/**
+ * Hours a finished item adds to stats. Pages are an estimate; audiobook length
+ * and game hours are as recorded. Returns 0 when there is nothing to count.
+ * @param {MediaKind} kind
+ * @param {{pageCount?: number|null, lengthMinutes?: number|null, hoursPlayed?: number|null}} facts
+ * @returns {number}
+ */
+export function hoursForItem(kind, facts = {}) {
+  if (kind === 'book') return facts.pageCount > 0 ? (facts.pageCount * MINUTES_PER_PAGE) / 60 : 0;
+  if (kind === 'audiobook') return facts.lengthMinutes > 0 ? facts.lengthMinutes / 60 : 0;
+  if (kind === 'game') return facts.hoursPlayed > 0 ? facts.hoursPlayed : 0;
+  return 0;
+}
+
+/* ── "Also as": a book's screen adaptations, and the books behind a movie or
+ * show. The links come from Wikidata ("based on"), which anyone can edit, so
+ * nothing here is trusted until it is checked: a TMDB id from Wikidata is used
+ * only to ask TMDB for that title, and the link is kept only when TMDB's own
+ * answer agrees with what Wikidata described (confirmTmdbLink). The id, title
+ * and poster that are stored are the ones TMDB returned.
+ */
+
+/** The most links one title shows. */
+export const ALSO_AS_MAX = 8;
+
+const matchKey = (value) => String(value ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+
+/**
+ * A movie or show to link from a book, as Wikidata described it. Not yet
+ * checked with TMDB.
+ * @typedef {{ kind: 'movie'|'tv', tmdbId: number, title: string|null, year: number|null }} ScreenLinkClaim
+ * The same link once TMDB has confirmed it.
+ * @typedef {{ kind: 'movie'|'tv', tmdbId: number, title: string, year: number|null, posterPath: string|null }} ScreenLink
+ */
+
+/**
+ * Rows of the "adaptations of this book" query (`adapt`, `title`, `movie`,
+ * `tv`, `first`) as claims to check, newest first, at most ALSO_AS_MAX.
+ * @param {Array<Record<string, { value?: string }>>} bindings
+ * @returns {ScreenLinkClaim[]}
+ */
+export function wikidataScreenClaims(bindings) {
+  const seen = new Set();
+  const claims = [];
+  for (const row of Array.isArray(bindings) ? bindings : []) {
+    const movie = String(row?.movie?.value ?? '');
+    const tv = String(row?.tv?.value ?? '');
+    const kind = /^\d{1,9}$/.test(movie) ? 'movie' : /^\d{1,9}$/.test(tv) ? 'tv' : null;
+    if (!kind) continue;
+    const tmdbId = Number(kind === 'movie' ? movie : tv);
+    if (tmdbId < 1 || seen.has(`${kind}:${tmdbId}`)) continue;
+    seen.add(`${kind}:${tmdbId}`);
+    claims.push({
+      kind,
+      tmdbId,
+      title: cleanString(row?.title?.value),
+      year: yearFrom(String(row?.first?.value ?? '').slice(0, 4)),
+    });
+  }
+  return claims.sort((a, b) => (b.year ?? 0) - (a.year ?? 0)).slice(0, ALSO_AS_MAX);
+}
+
+/**
+ * Rows of the "books behind this movie or show" query (`olid`, `first`, and
+ * the adaptation's own `title` and `released`) as Open Library work ids,
+ * oldest first, at most ALSO_AS_MAX.
+ *
+ * Each row says "the Wikidata entry with this TMDB id is based on this book".
+ * A row counts only when that entry really is the title TMDB has under the
+ * id (confirmTmdbLink), so a wrong or planted TMDB id on some other entry
+ * cannot attach its books to this one.
+ * @param {Array<Record<string, { value?: string }>>} bindings
+ * @param {'movie'|'tv'} kind
+ * @param {number} tmdbId The id the app was given by TMDB.
+ * @param {Object} tmdbBody TMDB's record for that id.
+ * @returns {string[]}
+ */
+export function wikidataBookWorks(bindings, kind, tmdbId, tmdbBody) {
+  const years = new Map();
+  for (const row of Array.isArray(bindings) ? bindings : []) {
+    const olid = String(row?.olid?.value ?? '');
+    if (!/^OL\d{1,12}W$/.test(olid) || years.has(olid)) continue;
+    const claim = {
+      kind, tmdbId, title: cleanString(row?.title?.value),
+      year: yearFrom(String(row?.released?.value ?? '').slice(0, 4)),
+    };
+    if (!confirmTmdbLink(claim, tmdbBody)) continue;
+    years.set(olid, yearFrom(String(row?.first?.value ?? '').slice(0, 4)) ?? 9999);
+  }
+  return [...years.keys()].sort((a, b) => years.get(a) - years.get(b)).slice(0, ALSO_AS_MAX);
+}
+
+/**
+ * Check a claim against TMDB's own record for that id (/movie/{id} or
+ * /tv/{id}). Kept only when TMDB describes the same thing Wikidata did: the
+ * same title (or original title), and, when both give a date, a release
+ * within a year of Wikidata's. The date only ever rules a link out: a remake
+ * shares its title, and a year alone would let any title of that year through.
+ * A claim with no title cannot be checked and is dropped, as is anything TMDB
+ * flags as adult (the function applies the rest of Plot's adult rule).
+ * Everything in the result is TMDB's.
+ * @param {ScreenLinkClaim} claim
+ * @param {Object} body TMDB's response.
+ * @returns {ScreenLink|null}
+ */
+export function confirmTmdbLink(claim, body) {
+  if (!claim || Number(body?.id) !== claim.tmdbId || body.adult) return null;
+  const movie = claim.kind === 'movie';
+  const title = cleanString(movie ? body.title : body.name);
+  if (!title) return null;
+  const year = yearFrom(String((movie ? body.release_date : body.first_air_date) ?? '').slice(0, 4));
+  const wanted = matchKey(claim.title);
+  const sameTitle = Boolean(wanted)
+    && [title, movie ? body.original_title : body.original_name].some((t) => matchKey(t) === wanted);
+  const farYear = claim.year != null && year != null && Math.abs(claim.year - year) > 1;
+  if (!sameTitle || farYear) return null;
+  return { kind: claim.kind, tmdbId: claim.tmdbId, title, year, posterPath: cleanString(body.poster_path) };
+}

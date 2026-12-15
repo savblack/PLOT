@@ -4,6 +4,7 @@
  */
 import { useMemo } from 'react';
 import { visibleHomePins } from './homeLayout.js';
+import { CUSTOM_LOOKS_ENABLED } from './features.js';
 import { pinExists, pinLabel, pinnedPersonItems, pinnedTitles } from './homePins.js';
 import { usePeopleFeed, usePeopleFollows } from './usePeopleFollows.js';
 
@@ -25,7 +26,8 @@ import { usePeopleFeed, usePeopleFollows } from './usePeopleFollows.js';
  */
 export function usePinnedShelves({ userId, layout, premium, watchlistItems, watchingItems, lists, region, today }) {
   // Follows are a Premium feature everywhere else too; do not read them for Free.
-  const people = usePeopleFollows(premium ? userId : null);
+  // Nor while pinned shelves are hidden: nothing would be drawn from them.
+  const people = usePeopleFollows(premium && CUSTOM_LOOKS_ENABLED ? userId : null);
   const follows = people.follows;
 
   const pins = useMemo(

@@ -28,7 +28,7 @@ export const SIDEBAR_FIXED_FIRST = Object.freeze(['search']);
 export const SIDEBAR_FIXED_LAST = Object.freeze(['settings']);
 
 /** The My Lists page's sections, in their default order. */
-export const MY_LISTS_SECTION_IDS = Object.freeze(['watching', 'top', 'lists', 'smart', 'shared']);
+export const MY_LISTS_SECTION_IDS = Object.freeze(['watching', 'top', 'lists', 'smart']);
 
 /**
  * @typedef {{ order: string[], collapsed: string[] }} MyListsPrefs

@@ -3,10 +3,11 @@
 import '../styles/tokens.css';
 import '../styles/app.css';
 import PlotLogo from '../components/PlotLogo.jsx';
+import { figma } from './figma.js';
 
 export default {
   title: 'Foundations/Design system',
-  parameters: { layout: 'padded' },
+  parameters: { ...figma('Button'), layout: 'padded' },
 };
 
 const Swatch = ({ name, token, text }) => (

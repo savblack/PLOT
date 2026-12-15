@@ -27,15 +27,13 @@ import { CardGrid, ListCard, SelectCircle, WatchStatusChip } from './ListCards.j
 import { isFinishedStatus, listProgress, listWatchStatus } from '@plot/core/listWatchStatus.js';
 import { MEDIA } from '../copy/media.js';
 import { TOP_LIST_SIZE } from '@plot/core/listCollections.js';
-import { WATCH_TOGETHER } from '@plot/core/copy/watchTogether.js';
-import { personName } from '@plot/core/watchTogether.js';
-import { PersonAvatar } from './WatchTogetherParts.jsx';
-import { InvitePeopleFlow, ListPeopleLine, ListPeoplePanel, ListPeopleSheet, PlusSmallIcon, SofaIcon } from './CollaborativeListParts.jsx';
+import { personName } from '@plot/core/sharedLists.js';
+import { ListPeopleLine, ListPeoplePanel, ListPeopleSheet, PlusSmallIcon } from './CollaborativeListParts.jsx';
 import { COLLABORATIVE_LISTS } from '@plot/core/copy/collaborativeLists.js';
-import { addedById, filterByAddedBy, listMembers, listOwner, watchTogetherPathFor } from '@plot/core/sharedLists.js';
+import { addedById, filterByAddedBy, listMembers, listOwner } from '@plot/core/sharedLists.js';
 import { relativeTime } from '@plot/core/date.js';
-import { useNavigate } from 'react-router-dom';
-import { SHOW_WATCH_TOGETHER } from '../launchFeatures.js';
+import { SHOW_SHARED_LISTS } from '../launchFeatures.js';
+import Avatar from './Avatar.jsx';
 import { createUndoBatch, UNDO_ACTIONS } from '@plot/core/undo.js';
 import { SMART_LISTS } from '@plot/core/copy/smartLists.js';
 import { CUSTOM_LISTS } from '@plot/core/copy/customLists.js';
@@ -467,7 +465,7 @@ function readWatchingSort(key) {
 
 /* ── Watching ── */
 export function WatchingSection({ watching, hidden, Frame = ListSection }) {
-  const { openPanel, openSearch, user } = useApp();
+  const { openPanel, openSearch, user, screenReadOnly } = useApp();
   const art = useUserArtwork();
   const [sort, setSort] = useStoredWatchingSort(user?.id);
   // The hook's rows are already last watched first and re-sorted after a tick.
@@ -525,7 +523,8 @@ export function WatchingSection({ watching, hidden, Frame = ListSection }) {
     >
       {items.length === 0 ? (
         <div className="list-covers">
-          <NewTile label={CUSTOM_LISTS.watchingEmptyTile} note={CUSTOM_LISTS.watchingEmptyNote} onClick={openSearch} />
+          {/* Read-only on their free plan: nothing to start, so no tile. */}
+          {!screenReadOnly && <NewTile label={CUSTOM_LISTS.watchingEmptyTile} note={CUSTOM_LISTS.watchingEmptyNote} onClick={openSearch} />}
         </div>
       ) : (
         <CardGrid>
@@ -595,7 +594,7 @@ function addSelectedTo(customLists, listId, items, tmdbId) {
 }
 
 export function WantToWatchSection({ items, count = items.length, narrowed, Frame = ListSection, pageLayout = false, historyEntries = [] }) {
-  const { openPanel, watchlist, watching, privateNotes, favorites, profile, customLists } = useApp();
+  const { openPanel, watchlist, watching, privateNotes, favorites, profile, customLists, screenReadOnly } = useApp();
   const art = useUserArtwork();
   const fw = favoriteWords(profile?.region);
   const selection = useListSelection();
@@ -618,7 +617,7 @@ export function WantToWatchSection({ items, count = items.length, narrowed, Fram
       selectToggle={pageLayout && (items.length > 0 || selection.editMode) ? <SelectToggle active={selection.editMode} onToggle={selection.editMode ? selection.finish : selection.start} buttonRef={selection.bindToggle} /> : null}
       headerRight={
         <>
-          {pageLayout && (
+          {pageLayout && !screenReadOnly && (
             <HeaderIconButton label={MEDIA.saveToWatchlist} onClick={() => setShowAdd(true)}>
               <PlusIcon />
             </HeaderIconButton>
@@ -644,7 +643,7 @@ export function WantToWatchSection({ items, count = items.length, narrowed, Fram
           {pageLayout && <CardGrid>{items.map(item => {
             const title = item.title || item.name || MEDIA.unknown;
             const type = item.media_type || 'movie';
-            return <ListCard key={`${type}:${item.tmdb_id}`} title={title} img={shownPoster(art, item)} meta={wantMeta(item)} {...cardState(item, historyEntries, privateNotes, watching?.items)} {...cardActions(item, favorites, watchlist, fw)} onOpen={() => openPanel(item.tmdb_id, type)} editMode={selection.editMode} selected={selection.selected.has(item.tmdb_id)} onToggleSelect={() => selection.toggle(item.tmdb_id)} />;
+            return <ListCard key={`${type}:${item.tmdb_id}`} title={title} img={shownPoster(art, item)} meta={wantMeta(item)} {...cardState(item, historyEntries, privateNotes, watching?.items)} {...cardActions(item, favorites, watchlist, fw, screenReadOnly)} onOpen={() => openPanel(item.tmdb_id, type)} editMode={selection.editMode} selected={selection.selected.has(item.tmdb_id)} onToggleSelect={() => selection.toggle(item.tmdb_id)} />;
           })}</CardGrid>}
           <div className="private-watchlist">
             {items.map(item => {
@@ -691,7 +690,7 @@ export function WantToWatchSection({ items, count = items.length, narrowed, Fram
 
 /* ── Favourites ── */
 export function FavoritesSection({ favorites: favsHook, visibleItems, count, typeFilters, genreFilters = [], narrowed, Frame = ListSection, pageLayout = false, historyEntries = [] }) {
-  const { openPanel, profile, watchlist, watching, privateNotes } = useApp();
+  const { openPanel, profile, watchlist, watching, privateNotes, screenReadOnly } = useApp();
   const art = useUserArtwork();
   const fw = favoriteWords(profile?.region);
   const [showAdd, setShowAdd] = useState(false);
@@ -720,9 +719,9 @@ export function FavoritesSection({ favorites: favsHook, visibleItems, count, typ
       count={count ?? favorites.length}
       headerRight={
         <>
-          <HeaderIconButton label={`Add ${fw.nounLower}`} onClick={() => setShowAdd(true)}>
+          {!screenReadOnly && <HeaderIconButton label={`Add ${fw.nounLower}`} onClick={() => setShowAdd(true)}>
             <PlusIcon />
-          </HeaderIconButton>
+          </HeaderIconButton>}
           <SelectControls
             selection={selection}
             hasItems={visible.length > 0}
@@ -747,7 +746,7 @@ export function FavoritesSection({ favorites: favsHook, visibleItems, count, typ
                 img={shownPoster(art, item)}
                 meta={item.media_type === 'tv' ? MEDIA.series : MEDIA.movie}
                 {...(pageLayout ? cardState(item, historyEntries, privateNotes, watching?.items) : {})}
-                {...(pageLayout ? cardActions(item, favsHook, watchlist, fw) : {})}
+                {...(pageLayout ? cardActions(item, favsHook, watchlist, fw, screenReadOnly) : {})}
                 onOpen={() => openPanel(item.tmdb_id, item.media_type)}
                 editMode={selection.editMode}
                 selected={selection.selected.has(item.tmdb_id)}
@@ -778,23 +777,17 @@ export function FavoritesSection({ favorites: favsHook, visibleItems, count, typ
 }
 
 
-/* ── One custom list, as a page: grid plus rename / public / share / delete ──
-   A shared list (PLO-525, Savannah's picks of 2 Oct 2026) adds B5's layout:
-   the people panel with A5's header merged into it at the top of the left
-   column, an Added by line on every title, Watch together beside Add a title,
-   and on a phone A8's people line, which opens who added what. */
+/* ── One custom list, as a page: grid plus rename / public / share / delete ── */
 export function CustomListSection({ list, visibleItems, count, customLists, typeFilters, genreFilters = [], narrowed, share, shareCopied = false, onDeleted, Frame = ListSection, pageLayout = false, historyEntries = [] }) {
-  const { openPanel, favorites, watchlist, watching, privateNotes, profile, user } = useApp();
+  const { openPanel, favorites, watchlist, watching, privateNotes, profile, user, screenReadOnly } = useApp();
   const art = useUserArtwork();
-  const navigate = useNavigate();
   const fw = favoriteWords(profile?.region);
-  const { renameList, setListVisibility, addItem, removeItem, deleteList, leaveList } = customLists;
+  const { renameList, setListVisibility, addItem, removeItem, deleteList } = customLists;
   const visibility = listVisibility(list);
   const shareable = isListShareable(visibility, profile?.is_public);
   const isOwner = list.role !== 'member';
-  const shared = SHOW_WATCH_TOGETHER && (!isOwner || list.people?.length > 0);
+  const shared = SHOW_SHARED_LISTS && (!isOwner || list.people?.length > 0);
   const others = (list.people || []).filter(p => p.user_id !== user?.id);
-  const [inviting, setInviting] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [addedBy, setAddedBy] = useState(/** @type {string | null} */ (null));
   const [peopleOpen, setPeopleOpen] = useState(false);
@@ -805,11 +798,10 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const allItems = list.items || [];
-  const members = shared ? listMembers(list, user?.id) : [];
-  const ownerId = list.user_id || listOwner(list)?.user_id;
   const filtered = visibleItems ?? filterByTypeAndGenre(allItems, typeFilters, genreFilters);
+  const members = shared ? listMembers(list, user?.id) : [];
+  const ownerId = members.find(m => m.isOwner)?.user_id ?? null;
   const visible = shared ? filterByAddedBy(filtered, addedBy, ownerId) : filtered;
-  const watchTogetherPath = shared ? watchTogetherPathFor(members) : null;
   const P = COLLABORATIVE_LISTS.page;
 
   const submitRename = async () => {
@@ -824,36 +816,27 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
     await Promise.all(ids.map(tmdbId => removeItem(list.id, tmdbId, { undo: batch })));
     batch.offer({ meta: { listName: list.name } });
   };
-  // Shared lists: members can rename, add people and leave; only the owner
-  // can change visibility or delete (docs/design/watch-together/README.md).
   const menuItems = [
-    { label: 'Rename', onClick: () => { setRenameValue(list.name); setRenaming(true); } },
-    // Owners invite (any of their lists can become collaborative); members add people.
-    ...(SHOW_WATCH_TOGETHER ? [{ label: isOwner ? COLLABORATIVE_LISTS.invite : WATCH_TOGETHER.sharedList.addPeople, onClick: () => setInviting(true) }] : []),
+    ...(isOwner ? [{ label: 'Rename', onClick: () => { setRenameValue(list.name); setRenaming(true); } }] : []),
+    // Adding new people is paused (Watch Together removed).
+    ...(shared ? [{ label: COLLABORATIVE_LISTS.addPeoplePaused, disabled: true }] : []),
     // Only the creator sets visibility, shares or deletes; members can leave.
     ...(isOwner ? LIST_VISIBILITIES.map(v => ({
       label: PROFILE_PRIVACY.listVisibility[v], hint: PROFILE_PRIVACY.listVisibilityHint[v],
       checked: v === visibility, onClick: () => { if (v !== visibility) setListVisibility(list.id, v); },
     })) : []),
     ...(isOwner && shareable && share ? [{ label: 'Share link', onClick: () => share(list) }] : []),
-    isOwner
-      ? { label: 'Delete list', onClick: () => setConfirmDelete(true), danger: true }
-      : { label: WATCH_TOGETHER.sharedList.leave, onClick: () => setConfirmLeave(true), danger: true },
+    ...(isOwner ? [{ label: 'Delete list', onClick: () => setConfirmDelete(true), danger: true }] : []),
+    ...(!isOwner && shared ? [{ label: COLLABORATIVE_LISTS.leave, onClick: () => setConfirmLeave(true), danger: true }] : []),
   ];
-  // On a shared list each title says who added it. added_by is null for titles
-  // the owner added before the list was shared, so those fall back to the owner.
-  const adder = (item) => {
-    const by = addedById(item, ownerId);
-    return members.find(m => m.user_id === by) || (list.people || []).find(p => p.user_id === by) || null;
-  };
-  const addedByLabel = (item) => {
-    if (!shared) return null;
-    const by = addedById(item, ownerId);
-    if (by === user?.id) return WATCH_TOGETHER.sharedList.addedByYou;
-    const person = adder(item);
-    return person ? WATCH_TOGETHER.sharedList.addedBy(personName(person)) : null;
-  };
   const kindOf = (item) => (item.media_type === 'tv' ? MEDIA.series : MEDIA.movie);
+  const PersonAvatarLocal = ({ person, size }) => <Avatar src={person?.avatar_url} name={personName(person)} size={size === 'xs' ? 24 : 44} />;
+  const adder = (item) => members.find(m => m.user_id === addedById(item, ownerId));
+  const addedByLabel = (item) => {
+    const a = adder(item);
+    if (!a) return null;
+    return a.user_id === user?.id ? COLLABORATIVE_LISTS.addedByYou : COLLABORATIVE_LISTS.addedBy(personName(a));
+  };
   // The grid on a shared list reads like A5: title, then who added it.
   const cardMeta = (item) => {
     const by = addedByLabel(item);
@@ -866,33 +849,28 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
     if (!by) return null;
     return (
       <div className="cl-byline">
-        <PersonAvatar person={adder(item) || {}} size="xs" />
+        <PersonAvatarLocal person={adder(item) || {}} size="xs" />
         <span>{P.addedAgo(by, item.added_at ? relativeTime(item.added_at, undefined, profile?.region) : '')}</span>
       </div>
     );
   };
   const ownerPerson = listOwner(list);
   const subtitle = shared
-    ? (isOwner ? P.sharedByYou : ownerPerson ? P.sharedBy(personName(ownerPerson)) : WATCH_TOGETHER.sharedList.sharedWith(others.map(personName).join(', ')))
+    ? (isOwner ? P.sharedByYou : ownerPerson ? P.sharedBy(personName(ownerPerson)) : COLLABORATIVE_LISTS.sharedWith(others.map(personName).join(', ')))
     : visibility === 'private' ? undefined : PROFILE_PRIVACY.listVisibility[visibility];
-  const inviteLabel = isOwner ? COLLABORATIVE_LISTS.invite : WATCH_TOGETHER.sharedList.addPeople;
-  const goWatchTogether = watchTogetherPath ? () => navigate(watchTogetherPath) : null;
-  const filteredPerson = addedBy ? members.find(m => m.user_id === addedBy) : null;
-
   const sharedProps = shared && pageLayout ? {
     shared: true,
     sidePanel: (
-      <ListPeoplePanel members={members} total={allItems.length} filter={addedBy} onFilter={setAddedBy}
-        onInvite={() => setInviting(true)} inviteLabel={inviteLabel} />
+      <ListPeoplePanel members={members} total={allItems.length} filter={addedBy} onFilter={setAddedBy} />
     ),
-    headerActions: (
+    // Read-only on their free plan: adding to a list is refused, so no Add.
+    headerActions: screenReadOnly ? null : (
       <>
-        {goWatchTogether && <button type="button" className="btn btn-secondary btn-sm" onClick={goWatchTogether}><SofaIcon />{WATCH_TOGETHER.navLabel}</button>}
         <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowAdd(true)}><PlusSmallIcon />{P.addTitle}</button>
       </>
     ),
     lead: <ListPeopleLine members={members} total={allItems.length} onOpen={() => setPeopleOpen(true)} />,
-    onAdd: () => setShowAdd(true),
+    onAdd: screenReadOnly ? undefined : () => setShowAdd(true),
   } : {};
 
   return (
@@ -905,11 +883,9 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
       headerRight={
         <>
           {shareable && share && <button type="button" className="btn btn-ghost btn-sm" onClick={() => share(list)}>{shareCopied ? COMMON.copied : COMMON.share}</button>}
-          {!sharedProps.shared && (
-            <HeaderIconButton label={`Add item to ${list.name}`} onClick={() => setShowAdd(true)}>
-              <PlusIcon />
-            </HeaderIconButton>
-          )}
+          {!screenReadOnly && <HeaderIconButton label={`Add item to ${list.name}`} onClick={() => setShowAdd(true)}>
+            <PlusIcon />
+          </HeaderIconButton>}
           {pageLayout ? (
             // The toolbar's Select button and the bar below take selecting
             // over on the page, so the kebab keeps only the list's own options.
@@ -944,10 +920,8 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
       )}
 
       {allItems.length === 0 ? (
-        <Empty onAdd={() => setShowAdd(true)} addLabel={`Add item to ${list.name}`}>No items yet.</Empty>
-      ) : filteredPerson && visible.length === 0 && filtered.length > 0 ? (
-        <Empty>{P.noneByPerson(filteredPerson.isYou ? P.you : personName(filteredPerson))}</Empty>
-      ) : (narrowed || addedBy) && visible.length === 0 ? (
+        <Empty onAdd={screenReadOnly ? undefined : () => setShowAdd(true)} addLabel={`Add item to ${list.name}`}>No items yet.</Empty>
+      ) : narrowed && visible.length === 0 ? (
         <Empty>{CUSTOM_LISTS.noMatch}</Empty>
       ) : (
         <div className={pageLayout ? 'list-page-items' : ''}>
@@ -961,7 +935,7 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
                 img={shownPoster(art, item)}
                 meta={cardMeta(item)}
                 {...(pageLayout ? cardState(item, historyEntries, privateNotes, watching?.items) : {})}
-                {...(pageLayout ? cardActions(item, favorites, watchlist, fw) : {})}
+                {...(pageLayout ? cardActions(item, favorites, watchlist, fw, screenReadOnly) : {})}
                 onOpen={() => openPanel(item.tmdb_id, item.media_type)}
                 editMode={selection.editMode}
                 selected={selection.selected.has(item.tmdb_id)}
@@ -973,7 +947,7 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
         {pageLayout && <div className="list-page-rows">{visible.map(item => {
           const title = item.title || MEDIA.unknown;
           const open = () => selection.editMode ? selection.toggle(item.tmdb_id) : openPanel(item.tmdb_id, item.media_type);
-          return <ListPageRow key={`row:${item.id}`} item={item} title={title} meta={shared ? kindOf(item) : cardMeta(item)} open={open} selection={selection} watchStatus={listWatchStatus(item, historyEntries, watching?.items)} note={shared ? rowByline(item) : null} />;
+          return <ListPageRow key={`row:${item.id}`} item={item} title={title} meta={kindOf(item)} open={open} selection={selection} watchStatus={listWatchStatus(item, historyEntries, watching?.items)} note={!selection.editMode && shared && rowByline(item)} />;
         })}</div>}
         </div>
       )}
@@ -994,25 +968,6 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
       {showAdd && (
         <AddToFavoritesModal title="Add to List" onAdd={(item) => addItem(list.id, item)} onClose={() => setShowAdd(false)} />
       )}
-      {inviting && <InvitePeopleFlow list={list} onClose={() => setInviting(false)} />}
-      {peopleOpen && (
-        <ListPeopleSheet
-          members={members}
-          onInvite={() => { setPeopleOpen(false); setInviting(true); }}
-          onWatchTogether={goWatchTogether}
-          onClose={() => setPeopleOpen(false)}
-        />
-      )}
-      {confirmLeave && (
-        <ConfirmModal
-          title={WATCH_TOGETHER.sharedList.leaveTitle(list.name)}
-          message={WATCH_TOGETHER.sharedList.leaveBody}
-          confirmLabel={WATCH_TOGETHER.sharedList.leave}
-          danger
-          onConfirm={async () => { await leaveList(list.id); onDeleted?.(); }}
-          onClose={() => setConfirmLeave(false)}
-        />
-      )}
       {confirmDelete && (
         <ConfirmModal
           title={`Delete "${list.name}"?`}
@@ -1025,6 +980,19 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
           onClose={() => setConfirmDelete(false)}
         />
       )}
+      {confirmLeave && (
+        <ConfirmModal
+          title={COLLABORATIVE_LISTS.leaveTitle(list.name)}
+          message={COLLABORATIVE_LISTS.leaveBody}
+          confirmLabel={COLLABORATIVE_LISTS.leave}
+          danger
+          onConfirm={async () => { await customLists.leaveList(list.id); onDeleted?.(); }}
+          onClose={() => setConfirmLeave(false)}
+        />
+      )}
+      {peopleOpen && (
+        <ListPeopleSheet members={members} onClose={() => setPeopleOpen(false)} />
+      )}
     </Frame>
   );
 }
@@ -1034,7 +1002,7 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
    a list people finish, where ten was mostly dashed boxes. Edit mode supports
    dragging between ranks, with arrow controls as a precise fallback. */
 export function TopFiveSection({ topLists, Frame = ListSection }) {
-  const { openPanel } = useApp();
+  const { openPanel, screenReadOnly } = useApp();
   const art = useUserArtwork();
   const [listType,   setListType]   = useState('movies');
   const [editMode,   setEditMode]   = useState(null);
@@ -1087,6 +1055,7 @@ export function TopFiveSection({ topLists, Frame = ListSection }) {
               type="button"
               className="top5-slot--empty interactive-surface"
               onClick={() => setAddingRank(rank)}
+              disabled={screenReadOnly}
               aria-label={`Add your #${rank} ${typeLabel}`}
             >
               <PlusIcon />
@@ -1183,7 +1152,8 @@ export function TopFiveSection({ topLists, Frame = ListSection }) {
         </>
       )
       : <KebabMenu ariaLabel="Top 5 options" items={[
-        { label: 'Reorder', onClick: () => setEditMode('reorder') },
+        // Reordering rewrites ranks, which a read-only free plan is refused.
+        ...(screenReadOnly ? [] : [{ label: 'Reorder', onClick: () => setEditMode('reorder') }]),
         { label: COMMON.select, onClick: () => setEditMode('select') },
       ]} />
   );

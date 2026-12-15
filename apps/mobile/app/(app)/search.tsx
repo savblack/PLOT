@@ -8,7 +8,7 @@ import {
   StyleSheet, ActivityIndicator,
 } from 'react-native';
 import { TextInput } from '../../components/TextInput';
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ICON_PATHS } from '@plot/core/icons.js';
@@ -23,14 +23,15 @@ import { pickerProviderIds } from '@plot/core/tonightPicker.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
 import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { wantToWatchItems, TOP_LIST_SIZE } from '@plot/core/listCollections.js';
-import { APP_NAV_ITEMS, MY_LISTS_TABS } from '@plot/core/navigation.js';
-import { FAVOURITES_ENABLED } from '@plot/core/features.js';
+import { APP_NAV_ITEMS, LIBRARY_TABS, MY_LISTS_TABS, titleForView } from '@plot/core/navigation.js';
+import { FAVOURITES_ENABLED, PUBLIC_PROFILES_ENABLED, TALENT_PAGES_ENABLED } from '@plot/core/features.js';
 import { localDateStr, shortDayMonth } from '@plot/core/date.js';
 import { SMART_LISTS } from '@plot/core/copy/smartLists.js';
 import { CUSTOM_LISTS } from '@plot/core/copy/customLists.js';
 import { useCalendarEvents, type CalendarEvent } from '../../hooks/useCalendarEvents';
 import { useGenres } from '@plot/core/useGenres.js';
 import { SEARCH_PALETTE } from '@plot/core/copy/searchPalette.js';
+import { catalogResultCard } from '@plot/core/mediaShelves.js';
 import { MEDIA } from '@plot/core/copy/media.js';
 import { MEDIA_PANEL } from '@plot/core/copy/mediaPanel.js';
 import { COMMON } from '@plot/core/copy/common.js';
@@ -69,12 +70,13 @@ type Hit = { kind: string; key: string; data: HitData };
 
 type Place = (typeof SEARCH_PLACES)[number];
 
-// Each place is a page, so it carries that page's nav name.
-const NAV_ID: Partial<Record<Place, string>> = { home: 'home', calendar: 'calendar', lists: 'my-lists', history: 'history' };
+// Each place carries the name it has in the app: a page's nav name, or its
+// Library tab (Lists and History are the two halves of Library), as on web.
 const placeLabel = (place: Place): string => {
   if (place === 'everywhere') return SEARCH_PALETTE.everywhere;
   if (place === 'smart') return SMART_LISTS.section;
-  return APP_NAV_ITEMS.find(item => item.id === NAV_ID[place])?.label || place;
+  if (place === 'lists') return LIBRARY_TABS.find(tab => tab.id === 'lists')?.label || place;
+  return APP_NAV_ITEMS.find(item => item.id === place)?.label ?? titleForView(place);
 };
 const TOP_LABEL = MY_LISTS_TABS.find(tab => tab.id === 'top10')?.label || '';
 const NO_ROWS: never[] = [];
@@ -156,6 +158,11 @@ function rowFacts(item: Hit, genres: { id: number; name: string }[], art: Return
       round: false,
       own: false,
     };
+  }
+  if (kind === 'catalog') {
+    // A book, audiobook or game: the same row, labelled as a movie's is.
+    const card = catalogResultCard(data as never);
+    return { title: card.title || MEDIA.unknown, meta: card.meta, kindLabel: card.kindLabel, thumb: card.coverUrl, round: false, own: false };
   }
   if (kind === 'collection') {
     return {
@@ -312,10 +319,15 @@ export default function SearchScreen() {
       if (!Number.isFinite(id)) return;
       openPanel(id, 'collection');
     } else if (kind === 'person') {
-      if (data.id == null) return;
+      // People and accounts are not searched while their pages are hidden
+      // (useUnifiedSearch); these guards keep a stray row from opening one.
+      if (!TALENT_PAGES_ENABLED || data.id == null) return;
       router.push(`/(app)/person/${data.id}`);
     } else if (kind === 'friend' && data.username) {
+      if (!PUBLIC_PROFILES_ENABLED) return;
       router.push(`/(app)/u/${data.username}`);
+    } else if (kind === 'catalog' && data.id != null) {
+      router.push({ pathname: '/(app)/media/[id]', params: { id: String(data.id) } } as unknown as Href);
     } else {
       return;
     }

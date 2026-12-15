@@ -28,6 +28,13 @@ test('the period end is written out in US date order, or left out', () => {
   assert.equal(membershipDate(null), null);
 });
 
-test('every row of the plans page Premium card has somewhere to go in the app', () => {
-  for (const row of PLANS_PAGE.premiumCard) assert.ok(MEMBERSHIP_FEATURE_PATHS[row.icon]?.startsWith('/'), row.icon);
+test('every row of the plans page Premium card has somewhere to go in the app, unless its page is hidden', () => {
+  // Themes are hidden for now (CUSTOM_LOOKS_ENABLED in features.js): that row
+  // has no path, so the membership card leaves it out.
+  const hidden = ['customise'];
+  for (const row of PLANS_PAGE.premiumCard) {
+    if (hidden.includes(row.icon)) assert.equal(MEMBERSHIP_FEATURE_PATHS[row.icon], undefined, row.icon);
+    else assert.ok(MEMBERSHIP_FEATURE_PATHS[row.icon]?.startsWith('/'), row.icon);
+  }
+  assert.equal(Object.values(MEMBERSHIP_FEATURE_PATHS).includes('/settings/themes'), false);
 });

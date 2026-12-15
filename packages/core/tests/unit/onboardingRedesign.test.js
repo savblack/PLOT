@@ -13,15 +13,23 @@ const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.UTC(2026, 9, 3, 12);
 
 test('a step is done only when its data says so', () => {
-  const fresh = deriveFinishingTouches({ savedCount: 3, followingCount: 0, importDone: false, peopleCount: 0 });
+  // The full card, with the two follow steps that are hidden for now.
+  const on = { showFriends: true, showPeople: true };
+  const fresh = deriveFinishingTouches({ savedCount: 3, followingCount: 0, importDone: false, peopleCount: 0, ...on });
   assert.deepEqual(fresh.steps.map(s => [s.id, s.done]), [
     ['watchlist', true], ['progress', false], ['friends', false], ['import', false], ['people', false],
   ]);
   assert.equal(fresh.doneCount, 1);
   assert.equal(fresh.total, 5);
   assert.equal(fresh.allDone, false);
-  const all = deriveFinishingTouches({ savedCount: 1, followingCount: 2, importDone: true, peopleCount: 1, progressDone: true });
+  const all = deriveFinishingTouches({ savedCount: 1, followingCount: 2, importDone: true, peopleCount: 1, progressDone: true, ...on });
   assert.equal(all.allDone, true);
+});
+
+test('with follows and person alerts hidden, the card has no follow steps and can still finish', () => {
+  const card = deriveFinishingTouches({ savedCount: 1, followingCount: 0, importDone: true, peopleCount: 0, progressDone: true });
+  assert.deepEqual(card.steps.map(s => s.id), ['watchlist', 'progress', 'import']);
+  assert.equal(card.allDone, true);
 });
 
 test('the progress step stays open after onboarding saves, and ticks once something is logged', () => {
@@ -45,7 +53,7 @@ test('the progress step uses the first show still on the watchlist', () => {
 });
 
 test('the progress step is hidden with no show, and a Trakt import completes it', () => {
-  const hidden = deriveFinishingTouches({ savedCount: 2, showProgress: false });
+  const hidden = deriveFinishingTouches({ savedCount: 2, showProgress: false, showFriends: true, showPeople: true });
   assert.equal(hidden.steps.some(step => step.id === 'progress'), false);
   assert.equal(hidden.total, 4);
   const trakt = deriveFinishingTouches({ savedCount: 2, showProgress: true, traktImportDone: true });

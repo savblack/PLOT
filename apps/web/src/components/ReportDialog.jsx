@@ -109,7 +109,7 @@ export default function ReportDialog({ targetId, targetName, surface, viewerId, 
               style={{
                 width: '100%', boxSizing: 'border-box', resize: 'vertical',
                 background: 'var(--surface-raised)', color: 'var(--text-primary)',
-                border: `1px solid ${overLimit ? '#dc2626' : 'var(--border)'}`,
+                border: `1px solid ${overLimit ? 'var(--danger)' : 'var(--border)'}`,
                 borderRadius: 'var(--radius-sm)', padding: '0.6rem',
                 fontFamily: 'var(--font-sans)', fontSize: '0.85rem',
               }}
@@ -133,7 +133,7 @@ export default function ReportDialog({ targetId, targetName, surface, viewerId, 
             )}
 
             {(error || overLimit) && (
-              <p role="alert" style={{ color: '#dc2626', fontSize: '0.78rem', margin: '0.9rem 0 0' }}>
+              <p role="alert" style={{ color: 'var(--danger)', fontSize: '0.78rem', margin: '0.9rem 0 0' }}>
                 {overLimit ? MODERATION.detailTooLong : error}
               </p>
             )}

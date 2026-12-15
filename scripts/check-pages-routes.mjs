@@ -44,7 +44,6 @@ function walk(dir) {
   });
 }
 
-// functions/watch-with/[username]/[key].js -> /watch-with/sample/sample
 function routeFor(file, base) {
   const rel = relative(base, file).replace(/\\/g, '/');
   if (!rel.endsWith('.js') || rel.endsWith('.test.js')) return null;

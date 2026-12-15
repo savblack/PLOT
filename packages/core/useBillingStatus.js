@@ -50,3 +50,22 @@ export function useBillingStatusResult(userId) {
 export function useBillingStatus(userId) {
   return useBillingStatusResult(userId).data;
 }
+
+/**
+ * Whether a sentence may say Premium starts with the 7-day card trial. No once
+ * the 14 days of everything are on (`cardTrial: false` in the billing read,
+ * migration 20261213120000): those 14 days are the trial. Also no while a
+ * signed-in person's billing is still being read, so the sentence never shows
+ * and then goes. Yes for a signed-out visitor and after a failed read, which
+ * is how it has always read.
+ *
+ * This is for fixed sentences beside a price. A button's own label comes from
+ * trialEligible() in billing.js, which also knows who has subscribed before.
+ *
+ * @param {string | null | undefined} userId
+ * @returns {boolean}
+ */
+export function useCardTrialOffered(userId) {
+  const { data, ready } = useBillingStatusResult(userId);
+  return ready && data?.cardTrial !== false;
+}

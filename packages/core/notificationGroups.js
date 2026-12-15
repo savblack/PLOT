@@ -5,7 +5,7 @@
 
 /** Which badge a row wears. @param {string} type */
 export function notificationKind(type) {
-  if (type === 'follow_request' || type === 'watch_together_request') return 'request';
+  if (type === 'follow_request') return 'request';
   if (type === 'new_follower' || type === 'follow_accepted') return 'follow';
   if (type === 'new_episode' || type === 'movie_release' || type === 'streaming_arrival') return 'episode';
   return 'activity';
@@ -73,8 +73,9 @@ export function daysAgo(iso, now) {
 }
 
 /**
- * Follow and watch together requests stay live on the page, so their
- * notification rows are dropped; new followers from the last week (two or more) collapse into one
+ * Follow requests stay live on the page, so their notification rows are
+ * dropped. Old Watch Together requests have no destination, so hide those
+ * rows too. New followers from the last week (two or more) collapse into one
  * row; the rest are bucketed today / yesterday / earlier.
  *
  * @param {NotificationRow[]} list newest first

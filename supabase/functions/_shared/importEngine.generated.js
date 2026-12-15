@@ -6,7 +6,6 @@ var defaults = {
   supabaseUrl: "",
   supabaseAnonKey: "",
   tmdbProxyUrl: "",
-  watchAvailabilityUrl: "",
   criticScoreUrl: "",
   traktClientId: "",
   simklClientId: "",
@@ -33,10 +32,12 @@ var defaults = {
   onWatchProgress: void 0,
   onProfileUpdate: void 0,
   onActionFailed: void 0,
+  onMediaItemSave: void 0,
+  onMediaItemUpdate: void 0,
+  onFreeTypeChosen: void 0,
   onLoadFailed: void 0,
   onReview: void 0,
   onTonightPicker: void 0,
-  onWatchTogether: void 0,
   onEpisodeSearch: void 0,
   onAwardsShown: void 0,
   onImport: void 0,
@@ -1295,7 +1296,7 @@ function parseImdbWatchlist(text, destination = { kind: "watchlist", key: "imdb:
   const required = ["Position", "Const", "Created", "Modified", "Description", "Title", "URL", "Title Type", "Year", "Your Rating", "Date Rated"];
   if (required.some((name) => !headers.includes(name)) || new Set(headers).size !== headers.length) throw new Error("Unsupported IMDb watchlist format.");
   const value = (row, name) => row[headers.indexOf(name)]?.trim() || "";
-  return rows.filter((row) => row.some((cell) => cell.trim())).flatMap((row) => {
+  return rows.filter((row) => row.some((cell2) => cell2.trim())).flatMap((row) => {
     const title = value(row, "Title"), imdb = value(row, "Const"), year = value(row, "Year"), rawRating = value(row, "Your Rating");
     const type = value(row, "Title Type").toLowerCase().replace(/\s+/g, "");
     const hint = IMDB_MOVIE_TYPES.has(type) ? "movie" : IMDB_SERIES_TYPES.has(type) ? "tv" : null;
@@ -1925,7 +1926,7 @@ function parseOfficialCsv(text, fileName) {
   const entries = [];
   const warnings = [];
   for (const [index, row] of rows.slice(1).entries()) {
-    if (!row.some((cell) => cell.trim())) continue;
+    if (!row.some((cell2) => cell2.trim())) continue;
     const watchKey = value(row, key).toLowerCase();
     const recordType = value(row, type).toLowerCase();
     const recordEntity = value(row, entityType).toLowerCase();
@@ -2406,10 +2407,205 @@ function importRpc(name, args, userId) {
   return supabase.rpc(`${name}_as`, { p_user: userId, ...args });
 }
 
+// packages/core/authTimeout.js
+var AUTH_TIMEOUT_MESSAGE = "auth-timeout";
+
+// packages/core/events.js
+var LISTS_CHANGED_EVENT = "plot:lists-changed";
+var HISTORY_CHANGED_EVENT = "plot:history-changed";
+var listeners = /* @__PURE__ */ new Map();
+function emit(event, payload) {
+  listeners.get(event)?.forEach((fn) => {
+    try {
+      fn(payload);
+    } catch (err2) {
+      console.error(`[events] listener for "${event}" threw`, err2);
+    }
+  });
+}
+
+// packages/core/actionFailures.js
+var FAILED_ACTIONS = Object.freeze({
+  WATCHLIST_SAVE: "watchlist_save",
+  WATCHLIST_REMOVE: "watchlist_remove",
+  WATCHLIST_CLEAR: "watchlist_clear",
+  MARK_WATCHED: "mark_watched",
+  RATING_SET: "rating_set",
+  REVIEW_SAVE: "review_save",
+  REVIEW_CLEAR: "review_clear",
+  HISTORY_UPDATE: "history_update",
+  HISTORY_REMOVE: "history_remove",
+  HISTORY_CLEAR: "history_clear",
+  FAVOURITE_ADD: "favourite_add",
+  FAVOURITE_REMOVE: "favourite_remove",
+  CUSTOM_LIST_CREATE: "custom_list_create",
+  CUSTOM_LIST_RENAME: "custom_list_rename",
+  CUSTOM_LIST_DELETE: "custom_list_delete",
+  CUSTOM_LIST_VISIBILITY: "custom_list_visibility",
+  SMART_LIST_UPDATE: "smart_list_update",
+  LIST_ITEM_ADD: "list_item_add",
+  LIST_ITEM_REMOVE: "list_item_remove",
+  WATCH_PROGRESS: "watch_progress",
+  // Saving a book, audiobook or game to the library (mediaLibrary.js).
+  MEDIA_ITEM_SAVE: "media_item_save",
+  // Changing its progress, rating or note, and taking it out of the library.
+  MEDIA_ITEM_UPDATE: "media_item_update",
+  MEDIA_ITEM_REMOVE: "media_item_remove",
+  // Picking the one type to keep tracking for free (freeType.js).
+  FREE_TYPE_CHOOSE: "free_type_choose",
+  PROFILE_UPDATE: "profile_update",
+  FOLLOW: "follow",
+  UNFOLLOW: "unfollow",
+  FOLLOW_REQUEST_DECISION: "follow_request_decision",
+  WATCHLIST_SHARE: "watchlist_share",
+  BLOCK: "block",
+  UNBLOCK: "unblock",
+  REPORT: "report",
+  // Reverting an earlier removal from the undo toast (undo.js).
+  UNDO: "undo",
+  // Deleting the account failed (deleteAccount.js): the request never reached
+  // the edge function (`network`), or the function answered with an error.
+  ACCOUNT_DELETE: "account_delete",
+  // Auth emails that are not a sign-in or a signup, so they stay out of
+  // login_submit_failed / signup_submit_failed and those funnels' rates.
+  // The "Send reset link" request (success: password_reset_requested).
+  PASSWORD_RESET_REQUEST: "password_reset_request",
+  // "resend" on the check-your-inbox screen after signup, through GoTrue or
+  // signup-bypass (`source: 'signup_bypass'`).
+  CONFIRMATION_RESEND: "confirmation_resend",
+  // The Confirm button on /newsletter/confirm (double opt-in for the digest).
+  // Only unexpected failures: an unknown, used or expired link is a page state.
+  NEWSLETTER_CONFIRM: "newsletter_confirm"
+});
+var FAILED_LOADS = Object.freeze({
+  WATCHLIST: "watchlist",
+  CUSTOM_LISTS: "custom_lists",
+  HISTORY: "history",
+  WATCHING: "watching",
+  FAVOURITES: "favourites",
+  MEDIA_LIBRARY: "media_library",
+  // One book or game's own page (mediaLibrary.js, loadCatalogItem).
+  MEDIA_ITEM: "media_item",
+  // The type a free account keeps (freeType.js, loadFreeType).
+  FREE_TYPE: "free_type",
+  TONIGHT_PICKS: "tonight_picks",
+  SMART_LIST: "smart_list",
+  ONBOARDING_SERVICES: "onboarding_services",
+  // Step 1's trending grid and its search (onboardingSeed.js).
+  ONBOARDING_TRENDING: "onboarding_trending",
+  ONBOARDING_SEARCH: "onboarding_search",
+  // Seasons the episode title search could not load (episodeSearch.js).
+  EPISODE_SEARCH: "episode_search",
+  // The critic-score lookup (Rotten Tomatoes % and OMDb awards) failed
+  // (reviews.js). The panel hides both rows rather than erroring.
+  CRITIC_SCORE: "critic_score"
+});
+var SQLSTATE = /^[0-9A-Z]{5}$/;
+var POSTGREST = /^PGRST\d+$/;
+function classifyFailure(error) {
+  if (!error) return "no_data";
+  const code = typeof error.code === "string" ? error.code : "";
+  const status = Number(error.status) || 0;
+  const message = String(error.message || "");
+  if (code === "PGRST301" || code === "PGRST302" || status === 401 || /jwt/i.test(message)) return "auth";
+  if (code === "42501" || status === 403) return "permission";
+  if (code === "23505" || status === 409) return "conflict";
+  if (code.startsWith("23")) return "constraint";
+  if (code === "PGRST116" || status === 404) return "not_found";
+  if (code === "57014") return "timeout";
+  if (message === AUTH_TIMEOUT_MESSAGE) return "timeout";
+  if (code.startsWith("42") || code === "PGRST204" || code === "PGRST205") return "schema";
+  if (status >= 500 || code.startsWith("P0") || code.startsWith("XX")) return "server";
+  if (!code && !status && /fetch|network|load failed/i.test(message)) return "network";
+  return "unknown";
+}
+function errorIdentity(error) {
+  const out = {};
+  const code = typeof error?.code === "string" ? error.code : "";
+  if (SQLSTATE.test(code) || POSTGREST.test(code)) out.error_code = code;
+  const status = Number(error?.status);
+  if (Number.isInteger(status) && status > 0) out.http_status = status;
+  return out;
+}
+
+// packages/core/importRetry.js
+var RETRY_DELAYS = [400, 1200];
+var RETRY_BUDGET_MS = 8e3;
+var sleep = (ms) => new Promise((res) => setTimeout(res, ms));
+var jitter = (ms) => Math.round(ms * (0.75 + Math.random() * 0.5));
+function createImportRetry(overrides = {}) {
+  return { delays: RETRY_DELAYS, budgetMs: RETRY_BUDGET_MS, sleep, jitter, ...overrides, waited: 0 };
+}
+function describeImportFailure(error, status) {
+  const http = Number(error?.status) || Number(status) || 0;
+  const code = typeof error?.code === "string" ? error.code : "";
+  let kind = classifyFailure(error ? { code, status: http, message: error.message } : null);
+  if (kind === "unknown" && status === 0) kind = "network";
+  const transient = kind === "network" || kind === "timeout" || http === 408 || http === 429 || kind === "server" && !code.startsWith("P0");
+  return { error_kind: kind, ...errorIdentity({ code, status: http }), transient };
+}
+var IMPORT_NOT_SENT = Object.freeze({ error_kind: (
+  /** @type {FailureKind} */
+  "client_state"
+), transient: false });
+async function runImportWrite(call, retry) {
+  for (let attempt = 0; ; attempt++) {
+    let failure;
+    try {
+      const result = await call();
+      if (!result?.error && result?.data != null) return { data: result.data, failure: null };
+      failure = describeImportFailure(result?.error ?? null, result?.status);
+    } catch (error) {
+      failure = describeImportFailure(error || {});
+    }
+    const delay = retry.delays[attempt];
+    if (!failure.transient || delay === void 0) return { data: null, failure };
+    const wait = retry.jitter(delay);
+    if (retry.waited + wait > retry.budgetMs) return { data: null, failure };
+    retry.waited += wait;
+    await retry.sleep(wait);
+  }
+}
+function noteImportFailure(failures, failure, count) {
+  if (!(count > 0)) return;
+  const known = failures.find((f) => f.error_kind === failure.error_kind && f.error_code === failure.error_code && f.http_status === failure.http_status);
+  if (known) {
+    known.count += count;
+    known.transient = known.transient && failure.transient;
+  } else failures.push({ ...failure, count });
+}
+function withImportFailures(outcome, failures) {
+  return failures.length ? { ...outcome, failures } : outcome;
+}
+function mergeImportFailures(...lists) {
+  const merged = [];
+  for (const list of lists) for (const failure of list || []) {
+    const { count, ...reason } = failure;
+    noteImportFailure(merged, reason, count);
+  }
+  return merged;
+}
+function mainImportFailure(failures) {
+  const main = (failures || []).reduce(
+    (top, f) => !top || f.count > top.count ? f : top,
+    /** @type {ImportFailureCount | null} */
+    null
+  );
+  if (!main) return {};
+  const out = { error_kind: main.error_kind };
+  if (main.error_code) out.error_code = main.error_code;
+  if (main.http_status) out.http_status = main.http_status;
+  return out;
+}
+function importFailuresRetryable(outcome) {
+  return (outcome?.failed || 0) > 0 && (outcome?.failures || []).some((f) => f.transient);
+}
+
 // packages/core/importAnnotations.js
-async function writeImportedAnnotations({ userId, resolved, onProgress }) {
+async function writeImportedAnnotations({ userId, resolved, onProgress, retry = createImportRetry() }) {
   const matched = resolved.filter((row) => row.status === "matched");
-  if (!userId || !getConfig().importAnnotationsEnabled) return { inserted: 0, duplicates: 0, failed: matched.length };
+  const notSent = () => withImportFailures({ inserted: 0, duplicates: 0, failed: matched.length }, matched.length ? [{ ...IMPORT_NOT_SENT, count: matched.length }] : []);
+  if (!userId || !getConfig().importAnnotationsEnabled) return notSent();
   let records;
   try {
     records = matched.map((row) => {
@@ -2427,54 +2623,44 @@ async function writeImportedAnnotations({ userId, resolved, onProgress }) {
       };
     });
   } catch {
-    return { inserted: 0, duplicates: 0, failed: matched.length };
+    return notSent();
   }
   let inserted = 0, duplicates = 0, failed = 0;
+  const failures = [];
   for (let offset = 0; offset < records.length; offset += 50) {
     const batch = records.slice(offset, offset + 50);
-    try {
-      const { data, error } = await importRpc("import_saved_annotations", { p_records: batch }, userId);
-      if (error) failed += batch.length;
-      else {
-        inserted += data.inserted;
-        duplicates += data.duplicates;
-      }
-    } catch {
+    const { data, failure } = await runImportWrite(() => importRpc("import_saved_annotations", { p_records: batch }, userId), retry);
+    if (failure) {
       failed += batch.length;
+      noteImportFailure(failures, failure, batch.length);
+    } else {
+      inserted += data.inserted;
+      duplicates += data.duplicates;
     }
     onProgress?.(Math.min(offset + batch.length, records.length), records.length);
   }
-  return { inserted, duplicates, failed };
-}
-
-// packages/core/events.js
-var LISTS_CHANGED_EVENT = "plot:lists-changed";
-var HISTORY_CHANGED_EVENT = "plot:history-changed";
-var listeners = /* @__PURE__ */ new Map();
-function emit(event, payload) {
-  listeners.get(event)?.forEach((fn) => {
-    try {
-      fn(payload);
-    } catch (err2) {
-      console.error(`[events] listener for "${event}" threw`, err2);
-    }
-  });
+  return withImportFailures({ inserted, duplicates, failed }, failures);
 }
 
 // packages/core/importLists.js
-async function writeImportedList({ userId, resolved, onProgress }) {
+async function writeImportedList({ userId, resolved, onProgress, retry = createImportRetry() }) {
   const destination = resolved[0]?.destination;
   const matched = resolved.filter((row) => row.status === "matched");
-  const unavailable = (reason) => ({ inserted: 0, duplicates: 0, failed: matched.length, notImported: reason });
+  const unavailable = (reason) => withImportFailures(
+    { inserted: 0, duplicates: 0, failed: matched.length, notImported: reason },
+    matched.length ? [{ ...IMPORT_NOT_SENT, count: matched.length }] : []
+  );
   if (!getConfig().importEventsEnabled) return unavailable("not_available");
   if (!userId || !destination || resolved.some((row) => row.destination?.key !== destination.key)) return unavailable("invalid_list");
   if (resolved[0].listSelected === false) return { inserted: 0, duplicates: 0, failed: 0, notImported: "not_selected" };
   let inserted = 0, duplicates = 0, failed = 0;
+  const failures = [];
   for (let offset = 0; offset < matched.length; offset += 50) {
     const batch = matched.slice(offset, offset + 50);
+    let records;
     try {
       if (batch.some((row) => !Number.isSafeInteger(row.tmdbId) || row.tmdbId <= 0 || !["movie", "tv"].includes(row.mediaType) || !row.tmdbTitle)) throw new Error("A confirmed title is required");
-      const records = batch.map((row) => ({
+      records = batch.map((row) => ({
         source_key: importEventIdentity(row),
         note: row.listNote || null,
         source_rating: row.rating ?? null,
@@ -2482,20 +2668,27 @@ async function writeImportedList({ userId, resolved, onProgress }) {
         source_metadata: row.sourceMetadata || null,
         summary: { tmdb_id: row.tmdbId, media_type: row.mediaType, title: row.tmdbTitle, poster_path: row.posterPath || null }
       }));
-      const { data, error } = await importRpc("import_saved_list", { p_list: destination, p_records: records }, userId);
-      if (error) failed += batch.length;
-      else if (data.not_imported) return { inserted, duplicates, failed: matched.length - inserted - duplicates, notImported: data.not_imported };
+    } catch {
+      records = null;
+    }
+    if (!records) {
+      failed += batch.length;
+      noteImportFailure(failures, IMPORT_NOT_SENT, batch.length);
+    } else {
+      const { data, failure } = await runImportWrite(() => importRpc("import_saved_list", { p_list: destination, p_records: records }, userId), retry);
+      if (failure) {
+        failed += batch.length;
+        noteImportFailure(failures, failure, batch.length);
+      } else if (data.not_imported) return withImportFailures({ inserted, duplicates, failed: matched.length - inserted - duplicates, notImported: data.not_imported }, failures);
       else {
         inserted += data.inserted;
         duplicates += data.duplicates;
       }
-    } catch {
-      failed += batch.length;
     }
     onProgress?.(Math.min(offset + batch.length, matched.length), matched.length);
   }
   if (inserted) emit(LISTS_CHANGED_EVENT);
-  return { inserted, duplicates, failed, notImported: "" };
+  return withImportFailures({ inserted, duplicates, failed, notImported: "" }, failures);
 }
 
 // packages/core/importPlan.js
@@ -2531,82 +2724,6 @@ function genreIdsFromItem(item) {
   return [];
 }
 
-// packages/core/actionFailures.js
-var FAILED_ACTIONS = Object.freeze({
-  WATCHLIST_SAVE: "watchlist_save",
-  WATCHLIST_REMOVE: "watchlist_remove",
-  WATCHLIST_CLEAR: "watchlist_clear",
-  MARK_WATCHED: "mark_watched",
-  RATING_SET: "rating_set",
-  REVIEW_SAVE: "review_save",
-  REVIEW_CLEAR: "review_clear",
-  HISTORY_UPDATE: "history_update",
-  HISTORY_REMOVE: "history_remove",
-  HISTORY_CLEAR: "history_clear",
-  FAVOURITE_ADD: "favourite_add",
-  FAVOURITE_REMOVE: "favourite_remove",
-  CUSTOM_LIST_CREATE: "custom_list_create",
-  CUSTOM_LIST_RENAME: "custom_list_rename",
-  CUSTOM_LIST_DELETE: "custom_list_delete",
-  CUSTOM_LIST_VISIBILITY: "custom_list_visibility",
-  SMART_LIST_UPDATE: "smart_list_update",
-  LIST_ITEM_ADD: "list_item_add",
-  LIST_ITEM_REMOVE: "list_item_remove",
-  WATCH_PROGRESS: "watch_progress",
-  PROFILE_UPDATE: "profile_update",
-  FOLLOW: "follow",
-  UNFOLLOW: "unfollow",
-  FOLLOW_REQUEST_DECISION: "follow_request_decision",
-  WATCHLIST_SHARE: "watchlist_share",
-  BLOCK: "block",
-  UNBLOCK: "unblock",
-  REPORT: "report",
-  // The x on a saved comparison (useSavedComparisons.js).
-  SAVED_COMPARISON_REMOVE: "saved_comparison_remove",
-  // Reverting an earlier removal from the undo toast (undo.js).
-  UNDO: "undo",
-  // Watch together (useWatchTogether.js). Only unexpected failures: the
-  // server's premium_required and not_allowed answers are rules, not errors.
-  WATCH_TOGETHER_INVITE: "watch_together_invite",
-  WATCH_TOGETHER_RESPOND: "watch_together_respond",
-  WATCH_TOGETHER_LINK_ACCEPT: "watch_together_link_accept",
-  WATCH_TOGETHER_SESSION_START: "watch_together_session_start",
-  WATCH_TOGETHER_VOTE: "watch_together_vote",
-  // Joining a collaborative list from its invite link (useListInvites.js).
-  LIST_INVITE_ACCEPT: "list_invite_accept",
-  // Deleting the account failed (deleteAccount.js): the request never reached
-  // the edge function (`network`), or the function answered with an error.
-  ACCOUNT_DELETE: "account_delete",
-  // Auth emails that are not a sign-in or a signup, so they stay out of
-  // login_submit_failed / signup_submit_failed and those funnels' rates.
-  // The "Send reset link" request (success: password_reset_requested).
-  PASSWORD_RESET_REQUEST: "password_reset_request",
-  // "resend" on the check-your-inbox screen after signup, through GoTrue or
-  // signup-bypass (`source: 'signup_bypass'`).
-  CONFIRMATION_RESEND: "confirmation_resend",
-  // The Confirm button on /newsletter/confirm (double opt-in for the digest).
-  // Only unexpected failures: an unknown, used or expired link is a page state.
-  NEWSLETTER_CONFIRM: "newsletter_confirm"
-});
-var FAILED_LOADS = Object.freeze({
-  WATCHLIST: "watchlist",
-  CUSTOM_LISTS: "custom_lists",
-  HISTORY: "history",
-  WATCHING: "watching",
-  FAVOURITES: "favourites",
-  TONIGHT_PICKS: "tonight_picks",
-  SMART_LIST: "smart_list",
-  ONBOARDING_SERVICES: "onboarding_services",
-  // Step 1's trending grid and its search (onboardingSeed.js).
-  ONBOARDING_TRENDING: "onboarding_trending",
-  ONBOARDING_SEARCH: "onboarding_search",
-  // Seasons the episode title search could not load (episodeSearch.js).
-  EPISODE_SEARCH: "episode_search",
-  // The critic-score lookup (Rotten Tomatoes % and OMDb awards) failed
-  // (reviews.js). The panel hides both rows rather than erroring.
-  CRITIC_SCORE: "critic_score"
-});
-
 // packages/core/userMedia.js
 var HISTORY_CONFLICT_TARGET = "user_id,tmdb_id,media_type";
 
@@ -2623,7 +2740,7 @@ async function readSafely(query) {
     return { data: null, error };
   }
 }
-var sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+var sleep2 = (ms) => new Promise((r) => setTimeout(r, ms));
 function chunk(items, size) {
   const out = [];
   for (let i2 = 0; i2 < items.length; i2 += size) out.push(items.slice(i2, i2 + size));
@@ -2704,7 +2821,7 @@ async function resolveImportEntries(entries, { search, findByImdbId, findByTvdbI
           const lookup = () => getTitle(ref.mediaType, ref.id);
           if (!searches.has(titleKey2)) {
             requested = true;
-            searches.set(titleKey2, lookup().catch(() => sleep(1e3).then(lookup)));
+            searches.set(titleKey2, lookup().catch(() => sleep2(1e3).then(lookup)));
           }
           const item = await searches.get(titleKey2);
           if (item?.id !== ref.id) return { ...entry, status: "unmatched", candidates: [], reason: "not_found" };
@@ -2771,8 +2888,8 @@ async function resolveImportEntries(entries, { search, findByImdbId, findByTvdbI
     resolved.push(...settled);
     onProgress?.(resolved.length, entries.length);
     if (resolved.length < entries.length) {
-      if (requested) await sleep(RESOLVE_DELAY_MS);
-      else if (resolved.length % 1e3 === 0) await sleep(0);
+      if (requested) await sleep2(RESOLVE_DELAY_MS);
+      else if (resolved.length % 1e3 === 0) await sleep2(0);
     }
   }
   return resolved;
@@ -2809,52 +2926,56 @@ function buildImportRows({ userId, resolved = [] }) {
     return [{ index, row }];
   });
 }
-async function writeImportRows(rows = [], { onProgress } = {}) {
+async function writeImportRows(rows = [], { onProgress, retry = createImportRetry() } = {}) {
   let inserted = 0;
   let failed = 0;
   let done = 0;
+  const failures = [];
   for (const batch of chunk(rows, WRITE_BATCH)) {
-    try {
-      const { data, error } = await supabase.from("history").upsert(batch, { onConflict: HISTORY_CONFLICT_TARGET, ignoreDuplicates: true }).select("id");
-      if (error) failed += batch.length;
-      else inserted += data?.length ?? 0;
-    } catch {
+    const { data, failure } = await runImportWrite(async () => {
+      const result = await supabase.from("history").upsert(batch, { onConflict: HISTORY_CONFLICT_TARGET, ignoreDuplicates: true }).select("id");
+      return result.error ? result : { ...result, data: result.data ?? [] };
+    }, retry);
+    if (failure) {
       failed += batch.length;
-    }
+      noteImportFailure(failures, failure, batch.length);
+    } else inserted += data.length;
     done += batch.length;
     onProgress?.(done, rows.length);
   }
   if (inserted) emit(HISTORY_CHANGED_EVENT);
-  return { inserted, failed, duplicates: rows.length - inserted - failed };
+  return withImportFailures({ inserted, failed, duplicates: rows.length - inserted - failed }, failures);
 }
-async function writeImportDocument({ userId, resolved, summaryRows }, { onProgress } = {}) {
+function importNotSent(resolved) {
+  const failed = resolved.filter((row) => row.status === "matched").length;
+  return withImportFailures({ inserted: 0, duplicates: 0, failed }, failed ? [{ ...IMPORT_NOT_SENT, count: failed }] : []);
+}
+async function writeImportDocument({ userId, resolved, summaryRows }, { onProgress, retry = createImportRetry() } = {}) {
   resolved = reviewPendingWatchSummaries(resolved);
   const annotations = resolved.filter((row) => row.annotation);
-  if (!annotations.length) return writeImportSelection({ userId, resolved, summaryRows }, { onProgress });
-  if (!getConfig().importAnnotationsEnabled || !getConfig().importEventsEnabled) {
-    return { inserted: 0, duplicates: 0, failed: resolved.filter((row) => row.status === "matched").length };
-  }
+  if (!annotations.length) return writeImportSelection({ userId, resolved, summaryRows }, { onProgress, retry });
+  if (!getConfig().importAnnotationsEnabled || !getConfig().importEventsEnabled) return importNotSent(resolved);
   const watchesAndLists = resolved.filter((row) => !row.annotation);
   if (watchesAndLists.some(needsDuplicateReview)) throw new Error("Duplicate review is required before import");
   const total = resolved.filter((row) => row.status === "matched").length;
   const firstCount = watchesAndLists.filter((row) => row.status === "matched").length;
-  const outcome = watchesAndLists.length ? await writeImportSelection({ userId, resolved: watchesAndLists, summaryRows }, { onProgress: (done) => onProgress?.(done, total) }) : { inserted: 0, duplicates: 0, failed: 0 };
-  const saved = await writeImportedAnnotations({ userId, resolved: annotations, onProgress: (done) => onProgress?.(firstCount + done, total) });
-  return {
+  const outcome = watchesAndLists.length ? await writeImportSelection({ userId, resolved: watchesAndLists, summaryRows }, { onProgress: (done) => onProgress?.(done, total), retry }) : { inserted: 0, duplicates: 0, failed: 0 };
+  const saved = await writeImportedAnnotations({ userId, resolved: annotations, onProgress: (done) => onProgress?.(firstCount + done, total), retry });
+  return withImportFailures({
     ...outcome,
     inserted: outcome.inserted + saved.inserted,
     duplicates: outcome.duplicates + saved.duplicates,
     failed: outcome.failed + saved.failed,
     annotations: saved
-  };
+  }, mergeImportFailures(outcome.failures, saved.failures));
 }
-async function writeImportSelection({ userId, resolved, summaryRows }, { onProgress } = {}) {
+async function writeImportSelection({ userId, resolved, summaryRows }, { onProgress, retry = createImportRetry() } = {}) {
   resolved = reviewPendingWatchSummaries(resolved);
-  if (resolved.some((row) => row.annotation)) return { inserted: 0, failed: resolved.filter((row) => row.status === "matched").length, duplicates: 0 };
+  if (resolved.some((row) => row.annotation)) return importNotSent(resolved);
   if (!getConfig().importEventsEnabled && resolved.some((row) => ["trakt", "tvtime"].includes(row.source) || row.source === "imdb" && (row.annotation || row.destination || row.episodeNumber != null || row.seasonNumber != null))) {
-    return { inserted: 0, failed: resolved.filter((row) => row.status === "matched").length, duplicates: 0 };
+    return importNotSent(resolved);
   }
-  if (resolved.some((row) => row.source === "tvtime") && !getConfig().tvTimeImportEnabled) return { inserted: 0, failed: resolved.filter((row) => row.status === "matched").length, duplicates: 0 };
+  if (resolved.some((row) => row.source === "tvtime") && !getConfig().tvTimeImportEnabled) return importNotSent(resolved);
   const listRows = resolved.filter((row) => row.destination);
   if (listRows.length) {
     const watches = resolved.filter((row) => !row.destination);
@@ -2864,33 +2985,36 @@ async function writeImportSelection({ userId, resolved, summaryRows }, { onProgr
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(row);
     }
-    if (!watches.length && groups.size === 1) return writeImportedList({ userId, resolved, onProgress });
-    if (!getConfig().importEventsEnabled) return { inserted: 0, duplicates: 0, failed: resolved.filter((row) => row.status === "matched").length };
+    if (!watches.length && groups.size === 1) return writeImportedList({ userId, resolved, onProgress, retry });
+    if (!getConfig().importEventsEnabled) return importNotSent(resolved);
     if (watches.some(needsDuplicateReview)) throw new Error("Duplicate review is required before import");
     const total = resolved.filter((row) => row.status === "matched").length;
     let done2 = 0;
     const result = { inserted: 0, duplicates: 0, failed: 0, lists: [] };
+    let failures2 = [];
     const accumulate = (outcome) => {
       result.inserted += outcome.inserted;
       result.duplicates += outcome.duplicates;
       result.failed += outcome.failed;
+      failures2 = mergeImportFailures(failures2, outcome.failures);
     };
     if (watches.length) {
       accumulate(await writeImportSelection({ userId, resolved: watches, summaryRows: [] }, {
-        onProgress: (count) => onProgress?.(done2 + count, total)
+        onProgress: (count) => onProgress?.(done2 + count, total),
+        retry
       }));
       done2 += watches.filter((row) => row.status === "matched").length;
     }
     for (const rows2 of groups.values()) {
-      const outcome = await writeImportedList({ userId, resolved: rows2, onProgress: (count) => onProgress?.(done2 + count, total) });
+      const outcome = await writeImportedList({ userId, resolved: rows2, onProgress: (count) => onProgress?.(done2 + count, total), retry });
       accumulate(outcome);
       result.lists.push({ destination: rows2[0].destination, ...outcome });
       done2 += rows2.filter((row) => row.status === "matched").length;
       onProgress?.(done2, total);
     }
-    return result;
+    return withImportFailures(result, failures2);
   }
-  if (!getConfig().importEventsEnabled) return writeImportRows(summaryRows, { onProgress });
+  if (!getConfig().importEventsEnabled) return writeImportRows(summaryRows, { onProgress, retry });
   if (resolved.some(needsDuplicateReview)) throw new Error("Duplicate review is required before import");
   const rows = buildImportRows({ userId, resolved });
   const summaries = new Map(planHistoryImport({ rows: rows.filter(({ index }) => resolved[index].episodeNumber == null).map(({ row }) => row) }).rows.map((row) => [`${row.tmdb_id}:${row.media_type}`, row]));
@@ -2902,28 +3026,27 @@ async function writeImportSelection({ userId, resolved, summaryRows }, { onProgr
       summary: resolved[index].episodeNumber != null ? row : summaries.get(`${row.tmdb_id}:${row.media_type}`)
     }));
   } catch {
-    return { inserted: 0, failed: rows.length, duplicates: 0 };
+    return withImportFailures({ inserted: 0, failed: rows.length, duplicates: 0 }, rows.length ? [{ ...IMPORT_NOT_SENT, count: rows.length }] : []);
   }
   let inserted = 0;
   let failed = 0;
   let done = 0;
   let duplicates = 0;
+  const failures = [];
   for (const batch of chunk(records, WRITE_BATCH)) {
-    try {
-      const { data, error } = await importRpc("import_watch_events", { p_records: batch }, userId);
-      if (error) failed += batch.length;
-      else {
-        inserted += data.inserted;
-        duplicates += data.duplicates;
-      }
-    } catch {
+    const { data, failure } = await runImportWrite(() => importRpc("import_watch_events", { p_records: batch }, userId), retry);
+    if (failure) {
       failed += batch.length;
+      noteImportFailure(failures, failure, batch.length);
+    } else {
+      inserted += data.inserted;
+      duplicates += data.duplicates;
     }
     done += batch.length;
     onProgress?.(done, records.length);
   }
   if (inserted) emit(HISTORY_CHANGED_EVENT);
-  return { inserted, failed, duplicates };
+  return withImportFailures({ inserted, failed, duplicates }, failures);
 }
 async function reviewImportDuplicates({ userId, resolved }) {
   if (!getConfig().importEventsEnabled || resolved.every((row) => row.destination)) return { resolved, error: null };
@@ -2983,6 +3106,381 @@ function splitImportForBackground(resolved) {
 function importSavedNothing(outcome) {
   return (outcome?.failed || 0) > 0 && !(outcome?.inserted || 0) && !(outcome?.duplicates || 0);
 }
+var BACKGROUND_WRITE_RETRIES = 3;
+function settleBackgroundWrite(outcome, { attempts = 0, savedEarlier = 0 } = {}) {
+  const earlier = Math.max(0, Number(savedEarlier) || 0);
+  const failed = outcome?.failed || 0;
+  return {
+    retry: failed > 0 && attempts < BACKGROUND_WRITE_RETRIES && importFailuresRetryable(outcome),
+    imported: earlier + (outcome?.inserted || 0),
+    duplicates: Math.max(0, (outcome?.duplicates || 0) - earlier),
+    failed
+  };
+}
+
+// packages/core/bookImportParsing.js
+var BOOK_NOTE_MAX = 1e4;
+function col(headers, ...names) {
+  const normalised = headers.map(fuzzyCol);
+  for (const name of names) {
+    const index = normalised.indexOf(fuzzyCol(name));
+    if (index !== -1) return index;
+  }
+  return -1;
+}
+var cell = (row, index) => index === -1 ? "" : String(row[index] ?? "").trim();
+function isbnChecks(value) {
+  const digit = (ch) => ch === "X" ? 10 : Number(ch);
+  if (value.length === 13) {
+    return [...value].reduce((sum, ch, i2) => sum + digit(ch) * (i2 % 2 ? 3 : 1), 0) % 10 === 0;
+  }
+  return [...value].reduce((sum, ch, i2) => sum + digit(ch) * (10 - i2), 0) % 11 === 0;
+}
+function cleanIsbn(raw) {
+  const text = String(raw ?? "").trim().toUpperCase();
+  if (!/^(=?")?[\dX\s-]*"?$/.test(text)) return null;
+  const value = text.replace(/[^0-9X]/g, "");
+  if (!(/^\d{13}$/.test(value) || /^\d{9}[\dX]$/.test(value))) return null;
+  return isbnChecks(value) ? value : null;
+}
+function bookDate(raw) {
+  const m = String(raw ?? "").trim().match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/);
+  if (!m) return null;
+  const iso = `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+  const parsed = /* @__PURE__ */ new Date(`${iso}T00:00:00Z`);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === iso ? iso : null;
+}
+function bookRating(raw) {
+  const stars = parseFloat(String(raw ?? "").trim());
+  if (!Number.isFinite(stars) || stars <= 0) return null;
+  return Math.min(5, Math.max(0.5, Math.round(stars * 2) / 2));
+}
+var SHELF_STATUS = {
+  read: "finished",
+  currentlyreading: "in_progress",
+  toread: "planned",
+  didnotfinish: "dropped",
+  dnf: "dropped",
+  abandoned: "dropped",
+  paused: "paused",
+  onhold: "paused"
+};
+function bookStatus(raw) {
+  return SHELF_STATUS[fuzzyCol(String(raw ?? ""))] || "planned";
+}
+function note(...texts) {
+  const text = texts.map((t) => String(t ?? "").trim()).find(Boolean);
+  return text ? text.slice(0, BOOK_NOTE_MAX) : null;
+}
+function isGoodreadsExport(headers) {
+  return col(headers, "Exclusive Shelf") !== -1 && col(headers, "Title") !== -1;
+}
+function isStoryGraphExport(headers) {
+  return col(headers, "Read Status") !== -1 && col(headers, "Title") !== -1;
+}
+function readGoodreads(rows) {
+  const h = rows[0];
+  const at = {
+    title: col(h, "Title"),
+    author: col(h, "Author"),
+    isbn: col(h, "ISBN"),
+    isbn13: col(h, "ISBN13"),
+    rating: col(h, "My Rating"),
+    read: col(h, "Date Read"),
+    shelf: col(h, "Exclusive Shelf"),
+    review: col(h, "My Review"),
+    notes: col(h, "Private Notes")
+  };
+  return rows.slice(1).map((r) => {
+    const title = cell(r, at.title);
+    if (!title) return null;
+    const status = bookStatus(cell(r, at.shelf));
+    return {
+      title,
+      author: cell(r, at.author) || null,
+      isbns: [cleanIsbn(cell(r, at.isbn13)), cleanIsbn(cell(r, at.isbn))].filter(Boolean),
+      status,
+      rating: bookRating(cell(r, at.rating)),
+      note: note(cell(r, at.notes), cell(r, at.review)),
+      startedAt: null,
+      // the export has no start date
+      finishedAt: status === "finished" ? bookDate(cell(r, at.read)) : null
+    };
+  }).filter(Boolean);
+}
+function storyGraphStart(raw) {
+  const last = String(raw ?? "").split(",").map((s) => s.trim()).filter(Boolean).pop() || "";
+  const m = last.match(/^(\d{4}\/\d{1,2}\/\d{1,2})(?:\s*-\s*(\d{4}\/\d{1,2}\/\d{1,2})?)?$/);
+  return m ? bookDate(m[1]) : null;
+}
+function readStoryGraph(rows) {
+  const h = rows[0];
+  const at = {
+    title: col(h, "Title"),
+    authors: col(h, "Authors"),
+    isbn: col(h, "ISBN/UID", "ISBN"),
+    rating: col(h, "Star Rating"),
+    read: col(h, "Last Date Read"),
+    dates: col(h, "Dates Read"),
+    status: col(h, "Read Status"),
+    review: col(h, "Review")
+  };
+  return rows.slice(1).map((r) => {
+    const title = cell(r, at.title);
+    if (!title) return null;
+    const status = bookStatus(cell(r, at.status));
+    return {
+      title,
+      author: cell(r, at.authors).split(",")[0].trim() || null,
+      isbns: [cleanIsbn(cell(r, at.isbn))].filter(Boolean),
+      status,
+      rating: bookRating(cell(r, at.rating)),
+      note: note(cell(r, at.review)),
+      startedAt: status === "planned" ? null : storyGraphStart(cell(r, at.dates)),
+      finishedAt: status === "finished" ? bookDate(cell(r, at.read)) : null
+    };
+  }).filter(Boolean);
+}
+function parseBookExport(text) {
+  const raw = String(text ?? "");
+  const rows = parseCSV(raw.charCodeAt(0) === 65279 ? raw.slice(1) : raw);
+  if (rows.length < 1) return { source: null, entries: [] };
+  if (isGoodreadsExport(rows[0])) return { source: "goodreads", entries: readGoodreads(rows) };
+  if (isStoryGraphExport(rows[0])) return { source: "storygraph", entries: readStoryGraph(rows) };
+  return { source: null, entries: [] };
+}
+function plainBookTitle(title) {
+  return String(title ?? "").replace(/\s*\([^()]*\)\s*$/, "").trim();
+}
+var matchText = (value) => String(value ?? "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim().replace(/^(the|a|an) /, "");
+var lastName = (name) => matchText(name).split(" ").pop() || "";
+function pickBookMatch(entry, results = []) {
+  const plain = plainBookTitle(entry.title);
+  const wanted = matchText(plain);
+  if (!wanted) return null;
+  const wantedMain = matchText(plain.split(":")[0]);
+  const surname = entry.author ? lastName(entry.author) : "";
+  const eligible = results.filter((r) => r && (!r.kind || r.kind === "book") && (!surname || (r.creators || []).some((c) => lastName(c?.name) === surname)));
+  const exact = eligible.filter((r) => matchText(r.title) === wanted);
+  if (exact.length) return surname || exact.length === 1 ? exact[0] : null;
+  const loose = eligible.filter((r) => matchText(r.title) === wantedMain || matchText(String(r.title ?? "").split(":")[0]) === wanted);
+  return loose.length === 1 ? loose[0] : null;
+}
+
+// packages/core/features.js
+var INSIGHTS_ENABLED = false;
+var NEW_RELEASES_PAGE_ENABLED = false;
+var FOLLOWS_ENABLED = false;
+var CUSTOM_LOOKS_ENABLED = false;
+var PERSON_ALERTS_ENABLED = false;
+var HIDDEN_NAV_IDS = Object.freeze([
+  ...INSIGHTS_ENABLED ? [] : ["insights"],
+  ...NEW_RELEASES_PAGE_ENABLED ? [] : ["new-releases"]
+]);
+var HIDDEN_UPGRADE_REASONS = Object.freeze([
+  ...CUSTOM_LOOKS_ENABLED ? [] : ["themes", "pins", "artwork"],
+  ...PERSON_ALERTS_ENABLED ? [] : ["alerts", "seasonAlerts"]
+]);
+var HIDDEN_NOTIFICATION_TYPES = Object.freeze([
+  ...FOLLOWS_ENABLED ? [] : ["follow_request", "new_follower", "follow_accepted"],
+  ...PERSON_ALERTS_ENABLED ? [] : ["person_release", "season_ready"]
+]);
+var MEDIA_CATALOG_ENABLED = false;
+
+// packages/core/mediaLibrary.js
+var MIN_CATALOG_TERM = 2;
+async function searchCatalog(term, { kinds } = {}) {
+  const q = String(term ?? "").trim();
+  if (!MEDIA_CATALOG_ENABLED || q.length < MIN_CATALOG_TERM) return { results: [], failed: [] };
+  return invokeCatalogSearch({ q, ...kinds ? { kinds } : {} }, kinds ?? ["book", "game"]);
+}
+var ISBN_LOOKUP_MAX = 20;
+async function lookupCatalogIsbns(isbns) {
+  const wanted = [...new Set(isbns || [])].slice(0, ISBN_LOOKUP_MAX);
+  if (!MEDIA_CATALOG_ENABLED || !wanted.length) return { results: [], matches: {}, failed: [] };
+  const answer = await invokeCatalogSearch({ isbns: wanted }, ["book"]);
+  return { ...answer, matches: answer.matches || {} };
+}
+var DETAIL_TTL_MS = 30 * 24 * 60 * 60 * 1e3;
+async function invokeCatalogSearch(body, asked) {
+  try {
+    const { data, error } = await supabase.functions.invoke("catalog-search", { body });
+    if (error || !data) return { results: [], failed: asked };
+    return {
+      results: Array.isArray(data.results) ? data.results : [],
+      failed: Array.isArray(data.failed) ? data.failed : [],
+      ...data.rateLimited ? { rateLimited: true } : {},
+      ...data.matches && typeof data.matches === "object" ? { matches: data.matches } : {}
+    };
+  } catch {
+    return { results: [], failed: asked };
+  }
+}
+
+// packages/core/bookImport.js
+var WRITE_BATCH2 = 50;
+var REQUEST_GAP_MS = 1600;
+var LIBRARY_PAGE = 1e3;
+var sleep3 = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+var MAX_TERM = 100;
+var chunks = (list, size) => Array.from({ length: Math.ceil(list.length / size) }, (_, i2) => list.slice(i2 * size, (i2 + 1) * size));
+function searchTerm(entry) {
+  const title = plainBookTitle(entry.title);
+  const full = entry.author ? `${title} ${entry.author}` : title;
+  return (full.length <= MAX_TERM ? full : title).slice(0, MAX_TERM);
+}
+async function readSavedBooks(userId) {
+  const saved = [];
+  const acting = Boolean(getConfig().importActsForUser);
+  if (acting && !userId) return saved;
+  for (let from = 0; ; from += LIBRARY_PAGE) {
+    let query = supabase.from("media_library").select("media_items(id, kind, title, creators, external_ids)");
+    if (acting) query = query.eq("user_id", userId);
+    const { data, error } = await query.order("created_at", { ascending: true }).range(from, from + LIBRARY_PAGE - 1);
+    if (error || !Array.isArray(data)) return saved;
+    for (const row of data) if (row?.media_items?.kind === "book") saved.push(row.media_items);
+    if (data.length < LIBRARY_PAGE) return saved;
+  }
+}
+function alreadySaved(entry, saved, savedIsbns) {
+  return entry.isbns.some((i2) => savedIsbns.has(i2)) || Boolean(pickBookMatch(entry, saved));
+}
+async function resolveBookEntries(entries, {
+  lookup = lookupCatalogIsbns,
+  search = searchCatalog,
+  saved = [],
+  pause = () => sleep3(REQUEST_GAP_MS),
+  onProgress
+} = {}) {
+  const resolved = [];
+  const skipped = [];
+  const unmatched = [];
+  const notTried = [];
+  let rateLimited = false;
+  let done = 0;
+  const progress = (count) => {
+    done += count;
+    try {
+      onProgress?.(done, entries.length);
+    } catch {
+    }
+  };
+  let requests = 0;
+  const paced = async (call) => {
+    if (requests++) await pause();
+    return call();
+  };
+  const savedIsbns = new Set(saved.flatMap((item) => [].concat(item?.external_ids?.isbn13 ?? [])));
+  const wanted = [];
+  for (const entry of entries) {
+    if (saved.length && alreadySaved(entry, saved, savedIsbns)) {
+      skipped.push(entry);
+      progress(1);
+    } else wanted.push(entry);
+  }
+  const byIsbn = /* @__PURE__ */ new Map();
+  const answered = /* @__PURE__ */ new Set();
+  const isbns = [...new Set(wanted.flatMap((e) => e.isbns))];
+  for (const batch of chunks(isbns, ISBN_LOOKUP_MAX)) {
+    const answer = await paced(() => lookup(batch));
+    if (answer.rateLimited) {
+      rateLimited = true;
+      break;
+    }
+    if (answer.failed.length) continue;
+    const byId = new Map(answer.results.filter((r) => r?.id).map((r) => [r.id, r]));
+    for (const isbn of batch) {
+      answered.add(isbn);
+      const item = byId.get(answer.matches[isbn]);
+      if (item) byIsbn.set(isbn, item);
+    }
+  }
+  for (const entry of wanted) {
+    const isbn = entry.isbns.find((i2) => byIsbn.has(i2));
+    if (isbn) {
+      resolved.push({ entry, item: byIsbn.get(isbn) });
+      progress(1);
+      continue;
+    }
+    if (entry.isbns.some((i2) => !answered.has(i2)) || rateLimited) {
+      notTried.push(entry);
+      progress(1);
+      continue;
+    }
+    const answer = await paced(() => search(searchTerm(entry), { kinds: ["book"] }));
+    if (answer.rateLimited) {
+      rateLimited = true;
+      notTried.push(entry);
+      progress(1);
+      continue;
+    }
+    const item = pickBookMatch(entry, answer.results.filter((r) => r?.id));
+    if (item) resolved.push({ entry, item });
+    else if (answer.failed.length) notTried.push(entry);
+    else unmatched.push(entry);
+    progress(1);
+  }
+  return { resolved, alreadySaved: skipped, unmatched, notTried, rateLimited };
+}
+var atNoon = (date) => date ? `${date}T12:00:00.000Z` : null;
+function bookLibraryRow({ entry, item }, userId) {
+  return {
+    ...userId ? { user_id: userId } : {},
+    media_item_id: item.id,
+    status: entry.status,
+    progress_unit: "percent",
+    rating: entry.rating,
+    note: entry.note,
+    started_at: atNoon(entry.startedAt),
+    finished_at: atNoon(entry.finishedAt)
+  };
+}
+async function writeBookEntries(resolved, { userId, onProgress, retry = createImportRetry() } = {}) {
+  const acting = Boolean(getConfig().importActsForUser);
+  if (acting && !userId) {
+    const failures2 = [];
+    noteImportFailure(failures2, IMPORT_NOT_SENT, resolved.length);
+    return withImportFailures({ inserted: 0, duplicates: 0, failed: resolved.length }, failures2);
+  }
+  const seen = /* @__PURE__ */ new Set();
+  const rows = [];
+  for (const match of resolved) {
+    if (seen.has(match.item.id)) continue;
+    seen.add(match.item.id);
+    rows.push(bookLibraryRow(match, acting ? userId : void 0));
+  }
+  let inserted = 0;
+  let duplicates = resolved.length - rows.length;
+  let failed = 0;
+  const failures = [];
+  let done = 0;
+  const insert = (payload) => runImportWrite(() => supabase.from("media_library").insert(payload).select("id"), retry);
+  for (const batch of chunks(rows, WRITE_BATCH2)) {
+    const whole = await insert(batch);
+    if (!whole.failure) {
+      inserted += batch.length;
+    } else if (whole.failure.error_code === "23505") {
+      for (const row of batch) {
+        const one = await insert([row]);
+        if (!one.failure) inserted += 1;
+        else if (one.failure.error_code === "23505") duplicates += 1;
+        else {
+          failed += 1;
+          noteImportFailure(failures, one.failure, 1);
+        }
+      }
+    } else {
+      failed += batch.length;
+      noteImportFailure(failures, whole.failure, batch.length);
+    }
+    done += batch.length;
+    try {
+      onProgress?.(done, rows.length);
+    } catch {
+    }
+  }
+  return withImportFailures({ inserted, duplicates, failed }, failures);
+}
 export {
   buildImportRows,
   configure,
@@ -2990,13 +3488,19 @@ export {
   importListResultMessage,
   importReportMessages,
   importSavedNothing,
+  mainImportFailure,
   needsDuplicateReview,
+  parseBookExport,
   planHistoryImport,
   readExistingHistory,
   readImportSelection,
+  readSavedBooks,
+  resolveBookEntries,
   resolveImportEntries,
   reviewImportDuplicates,
   reviewPendingWatchSummaries,
+  settleBackgroundWrite,
   splitImportForBackground,
+  writeBookEntries,
   writeImportDocument
 };

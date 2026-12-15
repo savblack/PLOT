@@ -97,7 +97,7 @@ function JobCard({ userId, job, queued, onReview, onFinished, cancel, dismiss }:
           <Button variant="primary" size="sm" label={C.reviewCta} onPress={() => onReview(job)} style={styles.button} />
         )}
         {done && job.imported > 0 && job.review_count === 0 && (
-          <Button size="sm" label={C.historyCta} onPress={() => { dismiss(); router.push('/(app)/history' as Href); }} style={styles.button} />
+          <Button size="sm" label={C.historyCta} onPress={() => { dismiss(); router.push('/(app)/my-lists?tab=history' as Href); }} style={styles.button} />
         )}
         {job.status === 'failed' && (
           <Button size="sm" label={C.retryCta} onPress={() => { dismiss(); router.push(`/(app)/settings?section=connections&source=${sourceId}` as Href); }} style={styles.button} />
