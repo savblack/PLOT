@@ -22,7 +22,7 @@ import { FOOTER_HTML } from './footer.generated.ts';
 import { serviceKey } from '../_shared/serviceKey.ts';
 import { hasServiceKeyBearer } from '../_shared/serviceBearer.ts';
 import { clampDescription, fitTitle } from '../_shared/seoText.ts';
-import { createTitleIndexThrottle, scheduleTitleIndexWrite, type IndexedTitle } from '../_shared/titlePageIndex.ts';
+import { createTitleIndexThrottle, scheduleTitleIndexWrite, shouldRecordTitles, type IndexedTitle } from '../_shared/titlePageIndex.ts';
 import { createTitlePageData } from '../_shared/titlePageData.ts';
 import type { CacheEvent } from '../_shared/ttlCache.ts';
 import { parseKeepHint } from '../_shared/titleKeepList.ts';
@@ -835,7 +835,7 @@ ${similarHtml}
 ${timelineHtml}
 `;
 
-  recordTitles([
+  if (shouldRecordTitles(url.searchParams.get('record'))) recordTitles([
     { media_type: type, tmdb_id: id, title },
     ...recs.map((r: any): IndexedTitle => ({
       media_type: r.media_type === 'tv' || (!r.media_type && !isMovie) ? 'tv' : 'movie',
