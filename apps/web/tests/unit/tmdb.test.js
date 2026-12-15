@@ -383,3 +383,31 @@ test('a candidate whose catalogue probes come back empty is kept, not dropped', 
     globalThis.fetch = originalFetch;
   }
 });
+
+test('getRegionalMovieDates returns the release and digital dates for the user region', async () => {
+  const originalFetch = globalThis.fetch;
+  configure({ tmdbProxyUrl: 'https://proxy.test', supabaseAnonKey: 'anon' });
+  setTmdbRegion('AU');
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ release_date: '2026-12-15', release_dates: {
+      results: [
+        { iso_3166_1: 'FR', release_dates: [{ type: 3, release_date: '2026-12-15T00:00:00.000Z' }] },
+        { iso_3166_1: 'AU', release_dates: [
+          { type: 3, release_date: '2026-12-17T00:00:00.000Z' },
+          { type: 4, release_date: '2027-02-02T00:00:00.000Z' },
+        ] },
+      ],
+    } }),
+  });
+
+  try {
+    assert.deepEqual(await tmdb.getRegionalMovieDates(124), { release: '2026-12-17', digital: '2027-02-02' });
+    setTmdbRegion('NZ');
+    assert.deepEqual(await tmdb.getRegionalMovieDates(125), { release: null, digital: null });
+  } finally {
+    globalThis.fetch = originalFetch;
+    setTmdbRegion('US');
+  }
+});

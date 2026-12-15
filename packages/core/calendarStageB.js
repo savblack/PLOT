@@ -27,6 +27,7 @@ const addDays = (dateStr, days) => new Date(utc(dateStr) + days * DAY_MS).toISOS
  * @property {string | null} posterPath
  * @property {number | null} season
  * @property {number | null} episode
+ * @property {number | null} lastEpisode the end of a same-day batch ("Episodes 9 to 15"), else null
  * @property {string} episodeName
  * @property {string} place the network an episode airs on, when known
  */
@@ -52,6 +53,7 @@ export function calendarRow(event) {
     posterPath: item.poster_path ?? null,
     season: ep ? Number(ep.season_number) : null,
     episode: ep ? Number(ep.episode_number) : null,
+    lastEpisode: ep && Number(event.lastEpisode) > Number(ep.episode_number) ? Number(event.lastEpisode) : null,
     episodeName: ep?.name || '',
     place: item.network_name || '',
   };
@@ -105,11 +107,12 @@ export function calendarDays({ events, watchlist, todayStr, scope }) {
  * which the screen draws in the sage "available" colour.
  * @param {CalendarRow} row
  * @param {string} todayStr
- * @param {{ episode: (s: number, e: number) => string, inTheaters: string, streaming: string, reminder: string, on: (place: string) => string, comingTo: (place: string) => string, outNow: string }} copy CALENDAR_STAGE_B
+ * @param {{ episode: (s: number, e: number) => string, episodes: (s: number, first: number, last: number) => string, inTheaters: string, streaming: string, reminder: string, on: (place: string) => string, comingTo: (place: string) => string, outNow: string }} copy CALENDAR_STAGE_B
  * @returns {{ sub: string, tag: string, now: boolean }}
  */
 export function calendarRowText(row, todayStr, copy) {
-  const sub = row.type === 'episode' && row.season != null && row.episode != null ? copy.episode(row.season, row.episode)
+  const sub = row.type === 'episode' && row.season != null && row.episode != null
+    ? (row.lastEpisode ? copy.episodes(row.season, row.episode, row.lastEpisode) : copy.episode(row.season, row.episode))
     : row.type === 'cinema' ? copy.inTheaters
       : row.type === 'reminder' ? copy.reminder
         : copy.streaming;

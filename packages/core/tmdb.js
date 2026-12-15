@@ -647,6 +647,27 @@ export const tmdb = {
     return digital?.release_date ? digital.release_date.slice(0, 10) : null;
   },
 
+  /* ── A movie's dates in the user's region, in one request ──
+     A movie taken from a grid, a search row or a recommendation carries only
+     TMDB's primary release_date, which is the first release anywhere. Saved as
+     it is, the Calendar put a film "in theaters today" days before it opened
+     in the user's country. `release` is null when TMDB records no date for
+     the region; the caller keeps the primary date then. */
+  /** @returns {Promise<{ release: string | null, digital: string | null }>} */
+  getRegionalMovieDates: async (movieId) => {
+    // Asked for as part of the movie itself: the proxy allows /movie/{id} and
+    // refuses /movie/{id}/release_dates (403), which is why
+    // getDigitalReleaseDate above has never returned a date through it.
+    const movie = await fetchFromTMDB(`/movie/${movieId}`, { append_to_response: 'release_dates' });
+    const data = movie?.release_dates;
+    const dates = (data?.results || []).find(entry => entry.iso_3166_1 === userRegion)?.release_dates || [];
+    const digital = dates.find(d => d.type === 4); // 4 = Digital
+    return {
+      release: regionalMovieReleaseDate(data),
+      digital: digital?.release_date ? digital.release_date.slice(0, 10) : null,
+    };
+  },
+
   /* ── Season & Episode (new) ── */
   getSeason: (tvId, seasonNumber) =>
     fetchFromTMDB(`/tv/${tvId}/season/${seasonNumber}`),

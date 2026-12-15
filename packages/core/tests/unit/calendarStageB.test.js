@@ -60,6 +60,8 @@ test('a row says what it is and where', () => {
   const C = CALENDAR_STAGE_B;
   assert.deepEqual(calendarRowText(calendarRow(episode(-1, TODAY, 2, 5)), TODAY, C), { sub: 'Season 2, Episode 5', tag: 'On Service A', now: true });
   assert.deepEqual(calendarRowText(calendarRow(episode(-1, '2026-12-11', 2, 6)), TODAY, C), { sub: 'Season 2, Episode 6', tag: 'Coming to Service A', now: false });
+  // A same-day batch names its whole run.
+  assert.equal(calendarRowText(calendarRow({ ...episode(-1, '2026-12-18', 1, 9), lastEpisode: 15 }), TODAY, C).sub, 'Season 1, Episodes 9 to 15');
   assert.deepEqual(calendarRowText(calendarRow({ date: '2026-12-18', type: 'cinema', item: movie(-2) }), TODAY, C), { sub: C.inTheaters, tag: C.inTheaters, now: false });
   assert.deepEqual(calendarRowText(calendarRow({ date: '2026-12-01', type: 'streaming', item: movie(-2) }), TODAY, C), { sub: C.streaming, tag: C.outNow, now: true });
 });

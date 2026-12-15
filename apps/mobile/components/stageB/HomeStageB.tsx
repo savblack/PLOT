@@ -237,13 +237,17 @@ export default function HomeStageB() {
 
   /* ── Greeting ── */
   const head = useMemo(() => {
-    if (mode === 'skipped') return { eyebrow: H.welcomeEyebrow, title: H.welcomeTitle, sub: H.skippedLine };
-    if (mode === 'new') return { eyebrow: H.welcomeEyebrow, title: H.welcomeTitle, sub: H.addedLine(titlesCount) };
+    // A new account is greeted like everyone else. The mockup's headline
+    // ("Everything you watch, read, play and listen to.") is not used: Plot
+    // holds movies and TV only, and Savannah asked for the earlier greeting.
     const now = new Date();
+    const title = H.greeting[greetingPart(now)](profile?.first_name || '');
+    if (mode === 'skipped') return { eyebrow: H.welcomeEyebrow, title, sub: H.skippedLine };
+    if (mode === 'new') return { eyebrow: H.welcomeEyebrow, title, sub: H.addedLine(titlesCount) };
     const tonight = episodesOutToday(events, todayStr);
     return {
       eyebrow: homeDateLine(now),
-      title: H.greeting[greetingPart(now)](profile?.first_name || ''),
+      title,
       sub: tonight > 0 ? H.episodesTonight(tonight) : H.nothingTonight,
     };
   }, [mode, titlesCount, events, todayStr, profile?.first_name]);

@@ -23,7 +23,6 @@ const joinNames = (names) => (names.length <= 1
 export const HOME_STAGE_B = {
   // New accounts.
   welcomeEyebrow: 'Welcome to Plot',
-  welcomeTitle: 'Everything you watch, read, play and listen to.',
   addedLine: (n) => `You’ve added ${n} ${n === 1 ? 'title' : 'titles'}. Here’s what’s next.`,
   skippedLine: 'Start with five titles. It takes about a minute.',
 

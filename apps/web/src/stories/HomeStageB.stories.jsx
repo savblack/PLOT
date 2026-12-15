@@ -68,7 +68,7 @@ function Preview({ mode, titlesCount = 0, servicesCount = 0, alertsOn = false })
       <HomeStageBView
         mode={isNew ? (count > 0 ? 'new' : 'skipped') : 'returning'}
         head={isNew
-          ? { eyebrow: H.welcomeEyebrow, title: H.welcomeTitle, sub: count > 0 ? H.addedLine(count) : H.skippedLine }
+          ? { eyebrow: H.welcomeEyebrow, title: H.greeting.evening('Sam'), sub: count > 0 ? H.addedLine(count) : H.skippedLine }
           : { eyebrow: 'Wednesday, December 2', title: H.greeting.evening('Sam'), sub: H.episodesTonight(2) }}
         kinds={KINDS}
         setup={isNew ? {

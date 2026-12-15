@@ -152,6 +152,29 @@ function fakeFetchers({ details = {}, seasons = {} } = {}) {
   };
 }
 
+test('buildCalendarEvents keeps one row for a same-day batch and records where it ends', async () => {
+  // A made-up show (negative id) that drops three episodes on one day, then one a week later.
+  const events = await buildCalendarEvents({
+    watchlist: [{ tmdb_id: -41, media_type: 'tv', title: 'Batch Show' }],
+    todayStr: TODAY,
+    ...fakeFetchers({
+      details: { [-41]: { next_episode_to_air: { season_number: 1 } } },
+      seasons: { '-41:1': { episodes: [
+        { season_number: 1, episode_number: 9, air_date: '2026-08-14', name: 'Nine' },
+        { season_number: 1, episode_number: 10, air_date: '2026-08-14', name: 'Ten' },
+        { season_number: 1, episode_number: 11, air_date: '2026-08-14', name: 'Eleven' },
+        { season_number: 1, episode_number: 12, air_date: '2026-08-21', name: 'Twelve' },
+      ] } },
+    }),
+  });
+  assert.deepEqual(events.map(e => [e.date, e.label, e.lastEpisode ?? null]), [
+    ['2026-08-14', 'S01E09-E11', 11],
+    ['2026-08-21', 'S01E12', null],
+  ]);
+  assert.equal(describeCalendarEvent(events[0]), 'S01E09-E11');
+  assert.equal(describeCalendarEvent(events[1]), 'S01E12 · Twelve');
+});
+
 test('buildCalendarEvents drops releases that already happened', async () => {
   const events = await buildCalendarEvents({
     watchlist: [

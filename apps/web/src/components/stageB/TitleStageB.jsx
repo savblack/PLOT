@@ -40,15 +40,19 @@ const NO_SERVICES = [];
 const NO_OFFERS = { offers: [], region: null };
 
 /** One title's details and where it can be watched, the same two calls MediaPanel makes. */
-function useTitleDetails(itemId, itemType) {
+function useTitleDetails(itemId, itemType, profileRegion) {
   const [loaded, setLoaded] = useState({ key: '', details: null, watch: NO_OFFERS, certification: null, failed: false });
   const [attempt, setAttempt] = useState(0);
-  const key = `${itemType}:${itemId}:${attempt}`;
+  // The saved region arrives with the profile, which can be after a page opened
+  // by its link has started loading. It is part of the key so the page loads
+  // again for the right country instead of keeping the default's ratings and
+  // services.
+  const region = profileRegion || getTmdbRegion();
+  const key = `${itemType}:${itemId}:${attempt}:${region}`;
   useEffect(() => {
     if (!itemId) return undefined;
     let cancelled = false;
     const isMovie = itemType === 'movie';
-    const region = getTmdbRegion();
     Promise.all([
       isMovie ? tmdb.getMovieDetails(itemId) : tmdb.getTVDetails(itemId),
       tmdb.getWatchProviders(itemId, itemType),
@@ -68,7 +72,7 @@ function useTitleDetails(itemId, itemType) {
       if (!cancelled) setLoaded({ key, details: null, watch: NO_OFFERS, certification: null, failed: true });
     });
     return () => { cancelled = true; };
-  }, [itemId, itemType, key]);
+  }, [itemId, itemType, key, region]);
   const current = loaded.key === key;
   return {
     details: current ? loaded.details : null,
@@ -101,7 +105,7 @@ export default function TitleStageB({ itemId, itemType, initialListOpen = false,
   const { watchlist, watching, history, favorites, customLists, user, profile, openPanel, screenReadOnly } = useApp();
   const { shareTitle, copied } = useShareTitle();
   const isMovie = itemType === 'movie';
-  const { details, watch, certification, state, retry } = useTitleDetails(itemId, itemType);
+  const { details, watch, certification, state, retry } = useTitleDetails(itemId, itemType, profile?.region);
   const titleKey = `${itemType}:${itemId}`;
 
   // Escape closes the page, unless a menu or a dialog on top of it took the key.

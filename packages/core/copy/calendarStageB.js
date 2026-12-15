@@ -18,6 +18,8 @@ export const CALENDAR_STAGE_B = {
 
   // The line under a title.
   episode: (season, episode) => `Season ${season}, Episode ${episode}`,
+  // Several episodes of one show out on the same day.
+  episodes: (season, first, last) => `Season ${season}, Episodes ${first} to ${last}`,
   inTheaters: CALENDAR_VIEW.inCinemas,
   streaming: CALENDAR_VIEW.eventLabel.streaming,
   reminder: CALENDAR_VIEW.eventLabel.reminder,
