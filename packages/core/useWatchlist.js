@@ -16,8 +16,8 @@ export const REGIONAL_DATE_LOOKBACK_DAYS = 120;
 /**
  * Whether a movie being saved should have its release date looked up for the
  * user's region. A title from a details page already has it (it carries
- * `release_dates`, and tmdb.js swapped the regional date in). One from a grid,
- * a search row or a recommendation has TMDB's primary date only, the first
+ * `release_dates`, and tmdb.js swapped the regional date in). One from a
+ * trending grid, a search row or a recommendation has TMDB's primary date only, the first
  * release anywhere, which can be days or weeks before the user's country.
  * Only recent and coming movies are worth the request.
  * @param {{ media_type?: string, release_date?: string | null, release_dates?: unknown }} item
@@ -26,6 +26,11 @@ export const REGIONAL_DATE_LOOKBACK_DAYS = 120;
  */
 export function needsRegionalMovieDates(item, sinceStr) {
   if (!item || item.media_type !== 'movie' || item.release_dates) return false;
+  // A title from a theaters or now-streaming rail (it carries `_cinema`) was
+  // found by a region-filtered search, so its date is already this region's:
+  // the cinema date on one rail, the digital date on the other. Looking it up
+  // again would swap a digital date for the cinema run months earlier.
+  if (item._cinema != null) return false;
   return !item.release_date || item.release_date >= sinceStr;
 }
 
