@@ -23,7 +23,7 @@ function personPath(username, type) {
 export default function NotificationsStageB() {
   const { user, profile, openPanel } = useApp();
   const navigate = useNavigate();
-  const { list, loading, refreshList, markAllRead } = useNotifications(user?.id);
+  const { list, loading, refreshList, markAllRead, markRead } = useNotifications(user?.id);
   const { requests, loading: requestsLoading, approve, decline } = useFollowRequests(FOLLOWS_ENABLED ? user?.id : null);
   // The rows that were unread when the page opened keep their dots until
   // Mark all read, as on the live page.
@@ -38,6 +38,9 @@ export default function NotificationsStageB() {
 
   const open = (item) => {
     const { target } = item;
+    // Opening a row clears that row's dot; the others wait for Mark all read.
+    void markRead(item.id);
+    setUnreadIds(ids => { if (!ids?.has(item.id)) return ids; const next = new Set(ids); next.delete(item.id); return next; });
     if (target.type === 'title') { openPanel(target.tmdbId, target.mediaType, 'notification'); return; }
     // One list: open it. Several: the Library, where each says how many are new.
     if (target.type === 'smartLists') { navigate(target.lists.length === 1 ? collectionPath(customListKey(target.lists[0].id)) : '/my-lists'); return; }

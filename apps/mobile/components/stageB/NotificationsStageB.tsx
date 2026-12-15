@@ -32,7 +32,6 @@ import { titleForView } from '@plot/core/navigation.js';
 import { notificationFeed, type NotificationItem } from '@plot/core/notificationsStageB.js';
 import { useNotifications } from '@plot/core/useNotifications.js';
 import { NOTIFICATIONS_STAGE_B } from '@plot/core/copy/notificationsStageB.js';
-import { supabase } from '../../lib/supabase';
 import { SHOW_SHARED_LISTS } from '../../lib/launchFeatures';
 import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
 import { posterUrl, Palette, fontFamily, fontSize, radii, spacing } from '../../lib/tokens';
@@ -60,7 +59,7 @@ export default function NotificationsStageB() {
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { open: openPanel } = useMediaPanel();
   const { userId, profile } = useAppData();
-  const { list, loading, refreshList, markAllRead } = useNotifications(userId);
+  const { list, loading, refreshList, markAllRead, markRead: markOneRead } = useNotifications(userId);
   const { requests, loading: requestsLoading, approve, decline } = useFollowRequests(FOLLOWS_ENABLED ? userId : null);
   const [now] = useState(() => Date.now());
   // The rows that were unread when the screen opened keep their dots until Mark all read, as on web.
@@ -81,9 +80,9 @@ export default function NotificationsStageB() {
     const tmdbId = Number(title);
     if (!userId || !open || openedPush.current === open || !Number.isSafeInteger(tmdbId) || tmdbId <= 0 || (kind !== 'movie' && kind !== 'tv')) return;
     openedPush.current = open;
-    void supabase.from('notifications').update({ read_at: new Date().toISOString() }).eq('id', open).eq('user_id', userId);
+    void markOneRead(open);
     openPanel(tmdbId, kind);
-  }, [pushParams, userId, openPanel]);
+  }, [pushParams, userId, openPanel, markOneRead]);
 
   const groups: FeedGroup[] = useMemo(() => notificationFeed(list, now), [list, now]);
   const isUnread = (id: string) => unreadIds?.has(id) ?? false;
@@ -97,6 +96,9 @@ export default function NotificationsStageB() {
   // Library, and with public profiles hidden a row about a person opens nothing.
   const open = (item: NotificationItem) => {
     const { target } = item;
+    // Opening a row clears that row's dot; the others wait for Mark all read.
+    void markOneRead(item.id);
+    setUnreadIds((ids: Set<string> | null) => { if (!ids?.has(item.id)) return ids; const next = new Set(ids); next.delete(item.id); return next; });
     if (target.type === 'title') { openPanel(target.tmdbId, target.mediaType); return; }
     // One list: open it. Several: the Library, as on web.
     if (target.type === 'smartLists') {

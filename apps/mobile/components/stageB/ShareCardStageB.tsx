@@ -15,13 +15,14 @@
  * Where it departs from web, because this is a phone: there is no image
  * clipboard, so Share hands the picture to the system share sheet and falls
  * back to Photos; Save image is a text link under the two buttons (the frame
- * draws Share and Copy link only); and Copy link opens the system share sheet
- * with the link, where Copy is the first action, because the app has no
- * clipboard module of its own.
+ * draws Share and Copy link only). Copy link copies through lib/clipboard.ts;
+ * in an app build older than that module it opens the system share sheet with
+ * the link instead, where Copy is the first action.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, useWindowDimensions, View, type View as RNView } from 'react-native';
 import { CARD_FORMATS, presetIndex, shareCaption } from '@plot/core/shareCards.js';
+import { copyText } from '../../lib/clipboard';
 import { shareRoutes, shareSheetLink, shareSheetTitle, shareStep, shareUnlockLine, type ShareRoute } from '@plot/core/shareCardStageB.js';
 import { SHARE_CARDS } from '@plot/core/copy/shareCards.js';
 import { PROFILE_STAGE_B } from '@plot/core/copy/profileStageB.js';
@@ -126,9 +127,18 @@ export default function ShareCardStageB({ cards, preset, profile, source, loadin
     setBusy(null);
   };
 
-  const copyLink = () => {
+  const copyLink = async () => {
     setStatus(null);
-    void shareLink({ url: shareSheetLink(profile), event: EVENTS.SHARE_CARD_SENT, eventProps: { card: card?.id, format, target: 'link' } });
+    const url = shareSheetLink(profile);
+    const eventProps = { card: card?.id, format, target: 'link' };
+    // An app build from before the clipboard module was added cannot copy
+    // (lib/clipboard.ts), so there the link goes to the system share sheet.
+    if (await copyText(url)) {
+      track(EVENTS.SHARE_CARD_SENT, eventProps);
+      setStatus(S.linkCopied);
+      return;
+    }
+    void shareLink({ url, event: EVENTS.SHARE_CARD_SENT, eventProps });
   };
 
   return (
