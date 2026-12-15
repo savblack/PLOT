@@ -315,7 +315,7 @@ function inspectZip(bytes, { maxFiles, maxExpanded }) {
   return entries;
 }
 
-// node_modules/fflate/esm/browser.js
+// packages/core/node_modules/fflate/esm/browser.js
 var u8 = Uint8Array;
 var u16 = Uint16Array;
 var i32 = Int32Array;

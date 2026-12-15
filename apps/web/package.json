@@ -18,7 +18,7 @@
     "@plot/ui": "*",
     "@supabase/supabase-js": "^2.120.0",
     "html-to-image": "1.11.13",
-    "posthog-js": "^1.455.4",
+    "posthog-js": "^1.458.7",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7",
