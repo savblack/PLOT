@@ -3,7 +3,7 @@
 **In plain words:** the pricing wording still promised a 7-day free trial and a free plan with no limits. Both stop being true on the day the new free plan is switched on. This branch holds the rewritten wording, ready for that day. **It must not merge before that day**, because until then the old wording is the true one.
 
 Status: paused, waiting on Savannah to read the wording (the Terms page most of all).
-Last updated: 2026-12-14
+Last updated: 2026-12-15
 
 ## Record
 - Branch: `agent/2026-12-13-free-plan-copy`, cut from `origin/main` at 4d2f73f51. Worked in the bb harness worktree of thread thr_wr756j4x8s (same folder as `bb/implement-game-integration-thr_wr756j4x8s`, PR #1940, which switches books and games on).
@@ -25,6 +25,7 @@ Last updated: 2026-12-14
 - The runbook lists the upgrade-sheet trial bodies and `billing.exploreHint` for rewriting. They were left: they only show to an account that can still have the 7-day trial.
 
 ## Checks
+- 15 Dec 2026: main merged in with no conflicts (pushed `3ef31f887`). After the merge: unit web 796/796, core 1802 pass 0 fail, `check` exit 0, `copy:check` pass. `scripts/tests/titlePageIndexWrite.test.mjs` fails on this Mac only (initdb: shared memory limit), unrelated.
 - `pnpm run check`: pass, 0 errors. `copy:check`, `core:check`, `csp:check`, `footer:check`: pass.
 - `pnpm run test:unit`: web 796, core 1802 pass. `titlePageIndexWrite` cannot start its local Postgres inside the agent sandbox; unrelated.
 - `npx playwright test tests/smoke/premium-preview.spec.js` (apps/web): 4 passed.
