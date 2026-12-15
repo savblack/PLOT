@@ -1,14 +1,20 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { configure } from '../../config.js';
-import {
-  resolveBookEntries as resolveWithPauses, writeBookEntries, importBookExport as importWithPauses, bookLibraryRow,
+import { forceCatalogSwitch } from '../support/catalogSwitch.js';
+
+// Books and games are switched off on main (MEDIA_CATALOG_ENABLED). These tests
+// describe the switched-on behaviour, so they force the switch on before core
+// loads. The switched-off behaviour is pinned in catalogSwitchedOff.test.js.
+forceCatalogSwitch(true);
+const { configure } = await import('../../config.js');
+const {
+  resolveBookEntries: resolveWithPauses, writeBookEntries, importBookExport: importWithPauses, bookLibraryRow,
   readSavedBooks,
-} from '../../bookImport.js';
-import { startFileImport } from '../../importJobs.js';
-import { createImportRetry } from '../../importRetry.js';
-import { createInMemorySupabase } from '../support/inMemorySupabase.js';
+} = await import('../../bookImport.js');
+const { startFileImport } = await import('../../importJobs.js');
+const { createImportRetry } = await import('../../importRetry.js');
+const { createInMemorySupabase } = await import('../support/inMemorySupabase.js');
 
 // Invented books, placeholder ISBNs and inline ids: nothing here names a real title.
 const entry = (over = {}) => ({

@@ -200,7 +200,7 @@ export const HIDDEN_NOTIFICATION_TYPES = Object.freeze([
  * Still off. Everything else for books and games is merged, so switching on
  * is this one line plus `pnpm run import-engine` (which regenerates
  * supabase/functions/_shared/importEngine.generated.js from it) and the one
- * pinned assertion in tests/unit/library.test.js. `true` here means on for
+ * pinned assertion at the top of tests/unit/catalogSwitchedOff.test.js. `true` here means on for
  * everyone on web the moment it reaches `main`. Before that, the steps in
  * docs/ops/free-plan-switch-on.md ("To switch on") have to be done: the
  * production function secrets, the iPhone build and the rewritten plan copy.
