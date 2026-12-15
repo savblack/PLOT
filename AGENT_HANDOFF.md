@@ -3,7 +3,7 @@
 **In plain words:** games (and books) are already built on web and iPhone and were switched off. This branch switches them on so a private preview link can show them against Staging, the practice copy of Plot. Nothing here is live. **Do not merge this branch yet**: merging turns books and games on for every web user.
 
 Status: paused, waiting on Savannah to try the preview.
-Last updated: 2026-12-15
+Last updated: 2026-12-15 (later)
 
 ## Goal
 Let Savannah try games on Staging. Later, the same switch is what puts them live.
@@ -57,6 +57,9 @@ Latest pushed commit with code: `4a3bde01c`. Main merged in (`1192a0255`, no con
 - Seen and not changed: "pride and prejudice" shows two near-identical book rows (Open Library has two 1813 Jane Austen records) and neither has a cover in the search row; books arrive 4 to 6 seconds after the screen results, and the list reorders when they land.
 - Checks on `4a3bde01c`: unit web 802/802, core 1804 pass 0 fail, `check` exit 0, `edge:check` 43 clean, `copy:check`, `core:check`, Playwright `media-item.spec.js` + `library.spec.js` 16 passed. `scripts/tests/titlePageIndexWrite.test.mjs` fails on this Mac only (initdb: shared memory limit), unrelated.
 - Book covers (Savannah, 15 Dec: "a lot of books aren't showing images"): the app's image rule blocked covers that Open Library redirects to archive.org. Main fixed the same thing in #1958 (allowing `https://archive.org` and `https://*.us.archive.org`); this branch's own copy of the fix conflicted with it and was dropped in favour of main's when main was merged in on 15 Dec. Web only. Left: a few Open Library records have no cover at all.
+
+## 15 Dec 2026, later: #1940 is now only the on-switch
+Main took most of this branch's work in #1963 (still switched off), so #1940 shrinks to the on-switch. Main merged in (`660a18c9f` plus the regenerated bundle). Against main this branch now changes only: `MEDIA_CATALOG_ENABLED = true` and its comment in `packages/core/features.js`, the regenerated `supabase/functions/_shared/importEngine.generated.js` (one line differs), the pinned assertion in `packages/core/tests/unit/catalogSwitchedOff.test.js` (now expects `true`), two docs lines, and this file. Delete this file in the last commit before merge. Merging still turns books and games on for every web user: it needs Savannah's yes plus the steps under "To switch on" in `docs/ops/free-plan-switch-on.md` (production function secrets incl. Twitch keys, the iPhone build, `free_type_rule`, rewritten plan copy #1941). Checks: lint pass, `edge:check` 43 clean, unit web 804, core 1817 pass; `vite build` cannot run on this Mac (undici needs Node 22.19+), so CI's `check` is the build gate.
 
 ## Exact next action
 1. Savannah tries the preview (sign in with a Staging account, search for a game, save it, open its page).
