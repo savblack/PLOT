@@ -1,5 +1,16 @@
 # Plot Premium: Reddit evidence and page direction
 
+> **Note, 14 December 2026.** This is a dated research record and is left as
+> written. Since then: Watch together was deleted and actor and director alerts,
+> season-ready alerts and custom looks were hidden in the 2 December 2026 pivot
+> (`docs/ops/pivot-cut-flags.md`); streaming-arrival alerts for the watchlist
+> shipped as a Free feature; books, audiobooks and games were added to the
+> product, built and switched off; and the free plan is set to change to "14 days
+> of everything, then keep one free" (`docs/ops/free-plan-switch-on.md`). Plot is
+> positioned as a movie and TV companion, not a journal (`AGENTS.md`). Current
+> truth: `packages/core/copy/plansPage.js` and
+> `docs/premium/features-to-build.md`.
+
 Research date: 16 September 2026. Qualitative, purposive sample of public Reddit discussions, found through searches for paid-plan value, watchlist filters, shared lists, notifications and private notes. This is not a representative survey, exhaustive comment census, or proof of willingness to pay for Plot. Votes below are approximate snapshots exposed by search results, not comparable market-size estimates. Search extracts were supplemented by opening the Letterboxd Pro and JustWatch discussions; two other direct thread opens failed, so those use indexed extracts. Developer launch posts and promotional app pitches were excluded as demand evidence. No Reddit users were contacted.
 
 ## Findings and decisions
