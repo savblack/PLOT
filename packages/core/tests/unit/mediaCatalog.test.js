@@ -249,3 +249,13 @@ test('coverThumbUrl asks each provider for its small cover', async () => {
   assert.equal(coverThumbUrl(''), null);
   assert.equal(coverThumbUrl(null), null);
 });
+
+// What search orders a book or game by (search.js resultReach). Made-up counts.
+test('a book and a game carry how many people rated or logged them, or null', () => {
+  assert.equal(normalizeOpenLibraryBook({ key: '/works/OLTEST9W', title: 'Counted', readinglog_count: 4699 }).reach, 4699);
+  assert.equal(normalizeOpenLibraryBook({ key: '/works/OLTEST9W', title: 'Uncounted' }).reach, null);
+  assert.equal(normalizeOpenLibraryBook({ key: '/works/OLTEST9W', title: 'Zero', readinglog_count: 0 }).reach, null);
+  assert.equal(normalizeIgdbGame({ id: 1, name: 'Counted', total_rating_count: 6122 }).reach, 6122);
+  assert.equal(normalizeIgdbGame({ id: 1, name: 'Uncounted' }).reach, null);
+  assert.equal(normalizeIgdbGame({ id: 1, name: 'Odd', total_rating_count: 'lots' }).reach, null);
+});

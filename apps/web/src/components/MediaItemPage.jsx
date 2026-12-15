@@ -136,7 +136,7 @@ export function MediaItemDetail({
                   <p className="media-item-meta">{FREE_PLAN.readOnly[typeGroupFor(item.kind)] ?? FREE_PLAN.readOnly.any}</p>
                 </>
               )}
-              {!readOnly && <h2 className="media-item-label" id="media-item-status">{MEDIA_ITEM.statusHeading}</h2>}
+              {!readOnly && <h2 className="media-item-label" id="media-item-status">{row ? MEDIA_ITEM.statusHeading : MEDIA_ITEM.saveHeading}</h2>}
               {!readOnly && <div className="media-item-statuses" role="radiogroup" aria-labelledby="media-item-status">
                 {MEDIA_STATUSES.map(status => (
                   <Chip

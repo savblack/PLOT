@@ -195,3 +195,10 @@ test('the Free plan says what is kept after the 14 days', () => {
   assert.match(free.a, /once every 30 days/);
   assert.equal(PLANS_PAGE.freeIntro, '14 days of everything');
 });
+
+test('Settings credits name IGDB while games are switched on', async () => {
+  const { MEDIA_CATALOG_ENABLED } = await import('../../features.js');
+  assert.equal(SETTINGS_VIEW.credits.igdbName, 'IGDB');
+  if (MEDIA_CATALOG_ENABLED) assert.match(SETTINGS_VIEW.credits.igdbNotice, /IGDB/);
+  else assert.equal(SETTINGS_VIEW.credits.igdbNotice, null);
+});

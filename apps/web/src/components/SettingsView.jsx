@@ -2199,6 +2199,12 @@ export default function SettingsView() {
             <span className="settings-credit-name">{SETTINGS_VIEW.credits.omdbName}</span>
             <p className="settings-credit-notice">{SETTINGS_VIEW.credits.omdbNotice}</p>
           </div>
+          {SETTINGS_VIEW.credits.igdbNotice && (
+            <div className="settings-credit">
+              <span className="settings-credit-name">{SETTINGS_VIEW.credits.igdbName}</span>
+              <p className="settings-credit-notice">{SETTINGS_VIEW.credits.igdbNotice}</p>
+            </div>
+          )}
         </div>
       </div>
 

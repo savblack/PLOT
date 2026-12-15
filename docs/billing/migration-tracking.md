@@ -1,5 +1,13 @@
 # Migration and automatic tracking
 
+> **Note, 14 December 2026.** This is a dated record. Since it was written: the
+> web pricing page and the Plex and Trakt rows in Settings were switched on
+> (`apps/web/src/launchFeatures.js`), and Plex and Trakt are a one-off history
+> import that Free accounts can use. Automatic or scheduled sync is not sold as a
+> Premium benefit (comment above `upgradeSheet.reasons` in
+> `packages/core/copy/plansPage.js`). Mobile is iPhone only. Current state:
+> [features-to-build.md](../premium/features-to-build.md), section 1.
+
 Implementation record, updated 23 September 2026. **Prepared locally, not launched.**
 TMDB clearance is confirmed. Pricing remains US$3/month and US$24/year. Public
 pricing, checkout and integration launch switches have not been enabled.

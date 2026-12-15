@@ -21,6 +21,8 @@ export const MEDIA_ITEM = {
   detailsPending: 'More details are on the way. Check back soon.',
   noDescription: 'No description yet.',
 
+  // Picking a status is the save, so the heading says so until one is picked.
+  saveHeading: 'Save to your Library as',
   statusHeading: 'Your status',
   remove: 'Remove from Library',
   removing: 'Removing',

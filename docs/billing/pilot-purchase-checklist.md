@@ -5,6 +5,12 @@ webhook, entitlement, the portal and cancellation end to end before public launc
 yourself with your own card. A trial is not charged, so if you cancel before day 7 the whole
 pilot costs US$0 (your bank may show a temporary authorisation).
 
+Note, 14 December 2026: the 7-day trial this checklist expects is correct while the new
+free-plan rule is switched off. At switch-on (a row in `free_type_rule`) checkout gives no
+card trial and the first charge is immediate, so the trial steps in sections 3 to 5 change
+on that day. See `docs/ops/free-plan-switch-on.md`. Step 2 says the web Upgrade button waits
+on #1161; that pull request has since merged, so the button now calls the server itself.
+
 Written 2 October 2026. Production: Supabase `mkegtssedjyqldysvzga`, Stripe account
 `acct_1TquJrIke4XlO34A`. Nothing here opens public checkout.
 
