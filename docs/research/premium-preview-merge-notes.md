@@ -1,5 +1,14 @@
 # Plot Premium preview: merge notes
 
+> **Note, 14 December 2026.** This is a dated record of a September 2026 merge
+> and is left as written. The Together and Following homepage panels it describes
+> are gone (the features were cut in the 2 December 2026 pivot,
+> `docs/ops/pivot-cut-flags.md`), "coming soon instead of checkout" is no longer
+> how the plans page works (`apps/web/src/hooks/usePremium.js`), and
+> "recommendations" and "social profiles" are not in the current Free list.
+> Current truth: `packages/core/copy/plansPage.js` and
+> `docs/premium/features-to-build.md`.
+
 The homepage now demonstrates three planned Premium benefits: choosing a film by time, service and mood; finding a shared watchlist match; and following actors/directors for new releases. Each panel animates once, rotates automatically, and can be selected with Tonight / Together / Following. Hover, focus, hidden tabs and offscreen sections pause rotation. Reduced-motion visitors can select panels without animations or automatic switching.
 
 The homepage links to the public app `/plans` page. `/pricing` remains an alias. Both display planned features, US$3/month or US$24/year (taxes included), and a coming-soon response instead of checkout. Mobile Settings reads the same feature catalog. Existing subscriber management and tips are preserved. The billing endpoint rejects subscription checkout before customer or payment work.

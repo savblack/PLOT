@@ -99,10 +99,29 @@ test('the CSP permits the curated Australian Guide logo hosts', async () => {
   }
 });
 
-test('book covers may follow Open Library\'s redirect to archive.org', async () => {
-  const { CSP, PREVIEW_CSP } = await import('../../../../functions/_middleware.js');
-  for (const policy of [CSP, PREVIEW_CSP]) {
-    const img = policy.split(';').find(part => part.trim().startsWith('img-src'));
-    for (const host of ['https://covers.openlibrary.org', 'https://archive.org', 'https://*.archive.org']) assert.ok(img.split(' ').includes(host), host);
+test('the CSP lets book and game covers load, redirects included', async () => {
+  // An Open Library cover is usually two redirects: covers.openlibrary.org ->
+  // archive.org -> ia<number>.us.archive.org. img-src is enforced on each hop,
+  // so dropping any one of these shows a broken image on every book.
+  const imgSrc = async (host) => {
+    const csp = (await call(`https://${host}/home`, HTML)).headers.get('Content-Security-Policy');
+    return csp.split(';').map((d) => d.trim()).find((d) => d.startsWith('img-src ')).split(' ');
+  };
+  for (const host of ['app.theplot.tv', '0379f55a.plot-5wr.pages.dev']) {
+    const sources = await imgSrc(host);
+    for (const source of ['https://covers.openlibrary.org', 'https://archive.org', 'https://*.us.archive.org', 'https://images.igdb.com']) {
+      assert.ok(sources.includes(source), `${host}: ${source}`);
+    }
+    // Narrow on purpose: not every archive.org subdomain, and never a bare wildcard.
+    assert.ok(!sources.includes('https://*.archive.org'), host);
+    assert.ok(!sources.includes('*') && !sources.includes('https:'), host);
+  }
+});
+
+test('archive.org is allowed for images only', async () => {
+  const csp = (await call('https://app.theplot.tv/home', HTML)).headers.get('Content-Security-Policy');
+  for (const directive of csp.split(';').map((d) => d.trim())) {
+    if (directive.startsWith('img-src ')) continue;
+    assert.doesNotMatch(directive, /archive\.org/, directive.split(' ')[0]);
   }
 });
