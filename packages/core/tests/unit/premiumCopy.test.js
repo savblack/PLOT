@@ -166,3 +166,10 @@ test('the upgrade sheet states the same prices and trial as the plans page', () 
 test('the assurance lines without a card trial promise no trial', () => {
   assert.deepEqual(ASSURANCES_WITHOUT_CARD_TRIAL, ['Everything free today stays free']);
 });
+
+test('Settings credits name IGDB while games are switched on', async () => {
+  const { MEDIA_CATALOG_ENABLED } = await import('../../features.js');
+  assert.equal(SETTINGS_VIEW.credits.igdbName, 'IGDB');
+  if (MEDIA_CATALOG_ENABLED) assert.match(SETTINGS_VIEW.credits.igdbNotice, /IGDB/);
+  else assert.equal(SETTINGS_VIEW.credits.igdbNotice, null);
+});

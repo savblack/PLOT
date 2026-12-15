@@ -32,6 +32,9 @@
  * @property {Array<{name: string, role: string}>} creators
  * @property {Record<string, string|string[]>} externalIds
  * @property {Object} extension    Fields for the per-type table (media_book, media_game).
+ * @property {number|null} [reach]  How many people have rated or logged it at its source
+ *   (IGDB `total_rating_count`, Open Library `readinglog_count`). Sent with search results
+ *   so the list can be ordered (search.js resultReach); not stored in the catalog.
  */
 
 /** Internal status scale. Every kind shares it; the UI shows the word that fits. */
@@ -196,14 +199,21 @@ export function normalizeOpenLibraryBook(doc) {
     extension: {
       pageCount: Number.isFinite(pages) && pages > 0 ? Math.round(pages) : null,
     },
+    reach: reachCount(doc.readinglog_count),
   };
+}
+
+/** A count of people from a provider, or null when it gave none. */
+function reachCount(value) {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
 }
 
 /**
  * One game from IGDB's /v4/games, requested with
  * `fields name,summary,first_release_date,cover.image_id,genres.name,
  *  platforms.name,involved_companies.company.name,involved_companies.developer,
- *  involved_companies.publisher,url`.
+ *  involved_companies.publisher,total_rating_count,url`.
  * `first_release_date` is Unix seconds.
  * @param {Object} game
  * @returns {MediaItem|null}
@@ -242,6 +252,7 @@ export function normalizeIgdbGame(game) {
       developers,
       publishers,
     },
+    reach: reachCount(game.total_rating_count),
   };
 }
 
