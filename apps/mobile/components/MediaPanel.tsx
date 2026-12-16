@@ -178,7 +178,7 @@ function IconBookmark({ saved }: { saved: boolean }) {
 // ── Episode guide ─────────────────────────────────────────────────────
 function EpisodeGuide({ tvId, progress, details, watching, onSeriesFinished, onSeasonChange, scrollRef }: { tvId: number; progress: any; details: any; watching: any; onSeriesFinished?: () => Promise<{ ok: boolean; error?: string }>; onSeasonChange?: (season: number) => void; scrollRef?: RefObject<ScrollView | null> }) {
   const { colors } = useTheme();
-  // screenReadOnly: their free plan keeps Books or Games, so a tick (a write
+  // screenReadOnly: their free plan keeps Books, Games or Anime, so a tick (a write
   // either way, even un-ticking) would be refused. The guide stays to read.
   const { userId, screenReadOnly } = useAppData();
   const sparse = useEpisodeWatches(userId, tvId);
@@ -713,7 +713,7 @@ function AddToListSheet({ item, customLists, topLists, onClose }: {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { lists, isInList, addItem, removeItem, createList } = customLists;
-  // screenReadOnly (free plan keeps Books or Games): the sheet only opens for
+  // screenReadOnly (free plan keeps Books, Games or Anime): the sheet only opens for
   // a title already on a list, and only offers taking it off.
   const { profile, screenReadOnly } = useAppData();
   const [showUpgrade, setShowUpgrade] = useState(false);
@@ -1442,7 +1442,7 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
                   </View>
                 </View>
 
-                {/* screenReadOnly: their free plan keeps Books or Games, and the
+                {/* screenReadOnly: their free plan keeps Books, Games or Anime, and the
                     database refuses every movie and TV add or change. Only the
                     controls that take something off stay (removing is allowed),
                     with one line saying why. */}

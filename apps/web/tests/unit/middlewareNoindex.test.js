@@ -156,7 +156,7 @@ test('the CSP lets book and game covers load, redirects included', async () => {
   };
   for (const host of ['app.theplot.tv', '0379f55a.plot-5wr.pages.dev']) {
     const sources = await imgSrc(host);
-    for (const source of ['https://covers.openlibrary.org', 'https://archive.org', 'https://*.us.archive.org', 'https://images.igdb.com']) {
+    for (const source of ['https://covers.openlibrary.org', 'https://archive.org', 'https://*.us.archive.org', 'https://images.igdb.com', 'https://s4.anilist.co']) {
       assert.ok(sources.includes(source), `${host}: ${source}`);
     }
     // Narrow on purpose: not every archive.org subdomain, and never a bare wildcard.

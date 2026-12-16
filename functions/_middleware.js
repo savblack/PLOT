@@ -53,7 +53,7 @@ const CSP = [
   "base-uri 'self'",
   "object-src 'none'",
   "frame-ancestors 'none'",
-  "img-src 'self' data: blob: https://image.tmdb.org https://covers.openlibrary.org https://archive.org https://*.us.archive.org https://images.igdb.com https://static.tvmaze.com https://mkegtssedjyqldysvzga.supabase.co https://uzrhfivnhdcfieuaxzip.supabase.co https://a.theplot.tv https://storage.ko-fi.com https://10.com.au https://10play.com.au https://cdn.iview.abc.net.au https://i.mjh.nz https://image.pr.sbsod.com https://imageresizer.static9.net.au",
+  "img-src 'self' data: blob: https://image.tmdb.org https://covers.openlibrary.org https://archive.org https://*.us.archive.org https://images.igdb.com https://s4.anilist.co https://static.tvmaze.com https://mkegtssedjyqldysvzga.supabase.co https://uzrhfivnhdcfieuaxzip.supabase.co https://a.theplot.tv https://storage.ko-fi.com https://10.com.au https://10play.com.au https://cdn.iview.abc.net.au https://i.mjh.nz https://image.pr.sbsod.com https://imageresizer.static9.net.au",
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self'",
   "script-src 'self' https://a.theplot.tv https://challenges.cloudflare.com",

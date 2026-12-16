@@ -1,5 +1,5 @@
 /**
- * What a book's, audiobook's or game's own page shows, worked out from the
+ * What a book's, audiobook's, game's, anime's or manga's own page shows, worked out from the
  * rows loadCatalogItem and loadLibraryRow return (mediaLibrary.js). Pure
  * functions: no fetching, so web and mobile draw the same facts.
  *
@@ -16,6 +16,28 @@ const positive = (value) => { const n = Number(value); return Number.isFinite(n)
 const names = (list) => (Array.isArray(list) ? list : []).filter((n) => typeof n === 'string' && n.trim());
 /** At most three names, so a long credit list does not push the page down. */
 const few = (list) => list.slice(0, 3).join(', ');
+
+/**
+ * AniList's format code as a word: TV becomes "TV series", ONE_SHOT
+ * "One-shot". A code Plot has no word for is left out, never shown raw.
+ * @param {unknown} format
+ * @returns {string}
+ */
+function formatLabel(format) {
+  return Object.hasOwn(MEDIA_ITEM.formats, String(format)) ? MEDIA_ITEM.formats[String(format)] : '';
+}
+
+/**
+ * "Fall 2024" from AniList's season and year, or just the year, or nothing.
+ * @param {unknown} season
+ * @param {unknown} year
+ * @returns {string}
+ */
+function seasonLabel(season, year) {
+  const word = Object.hasOwn(MEDIA_ITEM.seasons, String(season)) ? MEDIA_ITEM.seasons[String(season)] : '';
+  const y = Number.isInteger(Number(year)) && Number(year) > 0 ? String(Number(year)) : '';
+  return [word, y].filter(Boolean).join(' ');
+}
 
 /**
  * Minutes as "11 h 30 min", "2 h" or "45 min". Empty for nothing or less.
@@ -35,7 +57,8 @@ export function formatLength(minutes) {
  * A fact the catalog does not have is left out, never shown as a blank.
  * @param {any} item A media_items row with its per-kind row, as loadCatalogItem returns it.
  * `genres` are the tags to draw: a book's are tidied (bookGenres), since rows
- * saved before that existed hold raw library subjects; a game's are IGDB's own.
+ * saved before that existed hold raw library subjects; a game's are IGDB's own
+ * and an anime's or manga's are AniList's.
  * @returns {{ kindLabel: string, year: number|null, credits: string[], facts: string[], genres: string[] }}
  */
 export function itemFacts(item) {
@@ -69,6 +92,30 @@ export function itemFacts(item) {
     const length = formatLength(game.time_to_beat_main_min);
     if (length) facts.push(MEDIA_ITEM.timeToBeat(length));
   }
+  if (kind === 'anime') {
+    const anime = one(item.media_anime);
+    const studios = names(anime.studios).length ? names(anime.studios) : byRole('studio');
+    if (studios.length) credits.push(MEDIA_ITEM.madeBy(few(studios)));
+    const format = formatLabel(anime.format);
+    if (format) facts.push(format);
+    const episodes = Math.round(positive(anime.episodes));
+    if (episodes) facts.push(MEDIA_ITEM.episodes(episodes));
+    const each = Math.round(positive(anime.duration_min));
+    if (each) facts.push(MEDIA_ITEM.perEpisode(each));
+    const season = seasonLabel(anime.season, anime.season_year);
+    if (season) facts.push(season);
+  }
+  if (kind === 'manga') {
+    const manga = one(item.media_manga);
+    const authors = byRole('author');
+    if (authors.length) credits.push(MEDIA_ITEM.by(few(authors)));
+    const format = formatLabel(manga.format);
+    if (format) facts.push(format);
+    const volumes = Math.round(positive(manga.volumes));
+    if (volumes) facts.push(MEDIA_ITEM.volumes(volumes));
+    const chapters = Math.round(positive(manga.chapters));
+    if (chapters) facts.push(MEDIA_ITEM.chapters(chapters));
+  }
   const year = Number.isInteger(item?.year) && item.year > 0 ? item.year : null;
   const stored = names(item?.genres);
   const genres = kind === 'book' || kind === 'audiobook' ? bookGenres(stored) : stored;
@@ -81,7 +128,7 @@ export function itemFacts(item) {
  * a number, negative, or a percent above 100. The same limits updateMediaItem
  * applies, checked here first so the page can say so beside the box.
  * @param {string} text
- * @param {string|null} unit 'percent' | 'minutes' | 'hours'
+ * @param {string|null} unit 'percent' | 'minutes' | 'hours' | 'episodes' | 'chapters'
  * @returns {number|null|undefined}
  */
 export function parseProgress(text, unit) {
@@ -90,6 +137,7 @@ export function parseProgress(text, unit) {
   if (!/^\d+(\.\d+)?$/.test(raw)) return undefined;
   const value = Number(raw);
   if (!Number.isFinite(value) || (unit === 'percent' && value > 100)) return undefined;
+  // Hours keep a tenth; episodes and chapters are whole numbers.
   return unit === 'hours' ? Math.round(value * 10) / 10 : Math.round(value);
 }
 

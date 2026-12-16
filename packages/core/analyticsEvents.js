@@ -58,7 +58,7 @@ export const EVENTS = Object.freeze({
   // `status` for a status change. One event for every edit on the item's page.
   MEDIA_ITEM_UPDATED: 'media_item_updated',
   // A person picked the one type they keep tracking for free (freeType.js),
-  // after the choice was saved. { type: 'screen' | 'books' | 'games',
+  // after the choice was saved. { type: 'screen' | 'books' | 'games' | 'anime',
   // changed: boolean }. `changed` is true when it replaced an earlier choice.
   FREE_TYPE_CHOSEN: 'free_type_chosen',
   ONBOARDING_STARTED: 'onboarding_started',

@@ -18,7 +18,7 @@ import LoadingSpinner from './LoadingSpinner.jsx';
 import StarIcon from './StarIcon.jsx';
 import './MediaItemPage.css';
 
-/* Web-only rendering of a book's, audiobook's or game's own page (/media/:id).
+/* Web-only rendering of a book's, audiobook's, game's, anime's or manga's own page (/media/:id).
    Loading, saving and every fact shown live in @plot/core (useMediaItem,
    mediaItemPage, mediaLibrary), so mobile draws the same page its own way.
 

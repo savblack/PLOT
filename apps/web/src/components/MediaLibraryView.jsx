@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMediaLibrary } from '@plot/core/useMediaLibrary.js';
+import { LIBRARY_KINDS } from '@plot/core/mediaStats.js';
 import { filterLibrary, libraryCard, libraryCounts } from '@plot/core/mediaShelves.js';
 import { mediaItemPath } from '@plot/core/navigation.js';
 import { useApp } from '../hooks/useApp.js';
@@ -10,9 +11,10 @@ import EmptyState from './EmptyState.jsx';
 import LoadingSpinner from './LoadingSpinner.jsx';
 import './MediaLibraryView.css';
 
-const KINDS = ['book', 'audiobook', 'game'];
+// Books, audiobooks, games, anime and manga, in the order the chips show.
+const KINDS = LIBRARY_KINDS;
 
-/* Web-only rendering of the Books and games tab of Library. Loading, counting,
+/* Web-only rendering of the Books, games and anime tab of Library. Loading, counting,
    filtering and the line under each title live in @plot/core (useMediaLibrary,
    mediaShelves), so mobile draws the same library its own way.
 

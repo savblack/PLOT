@@ -423,6 +423,9 @@ export const SETTINGS_VIEW = {
     // Shown only while games are (MEDIA_CATALOG_ENABLED in features.js): null
     // hides the row, so Plot never credits a source it is not calling.
     igdbNotice: MEDIA_CATALOG_ENABLED ? 'Game details and cover art come from IGDB.' : null,
+    anilistName: 'AniList',
+    // Same rule as the IGDB row: hidden while anime and manga are off.
+    anilistNotice: MEDIA_CATALOG_ENABLED ? 'Anime and manga data from AniList.' : null,
   },
 
   dangerZone: {

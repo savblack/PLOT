@@ -53,7 +53,7 @@ export default function UndoToast({ placement = 'tabs' }: { placement?: 'tabs' |
         {toast.offer ? (
           <>
             {/* Every undo here puts a movie or show back, which the database
-                refuses on a free plan that keeps Books or Games. */}
+                refuses on a free plan that keeps Books, Games or Anime. */}
             {!screenReadOnly && <Button variant="outline" size="sm" label={UNDO.button} onPress={toast.undo} />}
             <TouchableOpacity
               onPress={toast.dismiss}

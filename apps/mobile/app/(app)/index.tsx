@@ -154,7 +154,7 @@ function PosterCard({ item, onPress, saved, onSave, isFav, onFavorite }: {
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  // screenReadOnly: their free plan keeps Books or Games. A card then only
+  // screenReadOnly: their free plan keeps Books, Games or Anime. A card then only
   // offers taking a title off (removing is allowed), never adding it.
   const { profile, screenReadOnly } = useAppData();
   const row = useRowLayout();

@@ -1,8 +1,9 @@
 /**
- * Searches books (Open Library) and games (IGDB) and caches what it finds in
- * the media_items catalog, so the apps read one shape for every kind.
+ * Searches books (Open Library), games (IGDB), and anime and manga (AniList) and
+ * caches what it finds in the media_items catalog, so the apps read one shape
+ * for every kind.
  *
- * POST { q: string, kinds?: ('book'|'game')[] }   (kinds optional; default both)
+ * POST { q: string, kinds?: ('book'|'game'|'anime'|'manga')[] }   (kinds optional; default all)
  * -> { results: MediaItem[] (each with its catalog `id`), failed: string[] }
  *
  * POST { isbns: string[] }   (1 to 20; used by the Goodreads and StoryGraph import)
@@ -11,7 +12,7 @@
  *    simply absent from `matches`.
  *
  * POST { detail: string }   (a catalog item's id; used when a title is opened)
- * -> { item: the media_items row with its media_book / media_game row, failed: string[] }
+ * -> { item: the media_items row with its media_book / media_game / media_anime / media_manga row, failed: string[] }
  *    Fills in what search does not carry: a book's description (Open Library
  *    work record) or a game's time to beat (IGDB). Fetched once per item and
  *    kept for DETAIL_TTL_DAYS; an item fetched recently is returned as stored,
@@ -45,6 +46,8 @@
  *   which the import-worker uses too.
  * - Mapping lives in packages/core/mediaCatalog.js; _shared/mediaCatalog.generated.js
  *   is its bundle (pnpm run media-catalog).
+ * - AniList (anime and manga, _shared/catalogAnilist.ts) needs no key; adult
+ *   titles are never requested and never kept. Its answers are kept ten minutes.
  * - IGDB needs TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET as function secrets and
  *   a commercial agreement with IGDB before launch. Optional OPENLIBRARY_CONTACT
  *   (an email or URL) goes in the User-Agent, which Open Library asks for.
@@ -56,6 +59,7 @@ import { adminClient } from '../_shared/supabaseAdmin.ts';
 import { reportError } from '../_shared/posthogLog.ts';
 import { alsoAs, readAlsoAsSubject } from '../_shared/alsoAs.ts';
 import { createLoadingCache } from '../_shared/ttlCache.ts';
+import { searchAnilist } from '../_shared/catalogAnilist.ts';
 import {
   cacheItems, fetchWorkDescription, ISBN, type Item, lookupIsbns, MAX_ISBNS, OPENLIBRARY_WORK_ID, searchBooks,
 } from '../_shared/catalogBooks.ts';
@@ -87,7 +91,7 @@ function json(body: unknown, origin: string | null, status = 200) {
 
 const LIMIT = 10;
 const TIMEOUT_MS = 5000;
-const KINDS = ['book', 'game'] as const;
+const KINDS = ['book', 'game', 'anime', 'manga'] as const;
 type Kind = typeof KINDS[number];
 
 // The Twitch app token lasts weeks; keep it for the life of the isolate.
@@ -205,7 +209,7 @@ async function fetchTimeToBeat(igdbId: string) {
 }
 
 const DETAIL_TTL_DAYS = 30;
-const DETAIL_SELECT = '*, media_book(*), media_audiobook(*), media_game(*)';
+const DETAIL_SELECT = '*, media_book(*), media_audiobook(*), media_game(*), media_anime(*), media_manga(*)';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
@@ -332,6 +336,8 @@ Deno.serve(async (req) => {
   const searches: Record<Kind, () => Promise<Item[]>> = {
     book: () => (isbnMode ? lookupIsbns(isbns) : searchBooks(q)),
     game: () => searchGames(q),
+    anime: () => searchAnilist('anime', q),
+    manga: () => searchAnilist('manga', q),
   };
   const settled = await Promise.allSettled(kinds.map((k) => searches[k]()));
   const failed: string[] = [];

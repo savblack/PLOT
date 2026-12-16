@@ -82,3 +82,37 @@ test('itemFacts tidies a book\'s stored subjects and leaves a game\'s genres alo
   assert.deepEqual(itemFacts({ kind: 'game', genres: ['Role-playing (RPG)', 'Indie'] }).genres, ['Role-playing (RPG)', 'Indie']);
   assert.deepEqual(itemFacts({ kind: 'book' }).genres, []);
 });
+
+test('itemFacts for an anime: studio, format, episodes, length, season', () => {
+  const facts = itemFacts({
+    kind: 'anime', year: 2024, creators: [{ name: 'Studio One', role: 'studio' }],
+    media_anime: { format: 'TV', episodes: 12, duration_min: 24, season: 'FALL', season_year: 2024, studios: ['Studio One', 'Studio Two'] },
+  });
+  assert.equal(facts.kindLabel, 'Anime');
+  assert.deepEqual(facts.credits, ['Made by Studio One, Studio Two']);
+  assert.deepEqual(facts.facts, ['TV series', '12 episodes', '24 min per episode', 'Fall 2024']);
+});
+
+test('itemFacts for an anime leaves out what is missing and any code it has no word for', () => {
+  const facts = itemFacts({ kind: 'anime', creators: [{ name: 'Studio One', role: 'studio' }], media_anime: [{ format: 'SOMETHING_NEW', episodes: 1, season: null }] });
+  assert.deepEqual(facts.credits, ['Made by Studio One']);
+  assert.deepEqual(facts.facts, ['1 episode']);
+});
+
+test('itemFacts for a manga: author, volumes and chapters', () => {
+  const facts = itemFacts({
+    kind: 'manga', year: 2010, genres: ['Action'],
+    creators: [{ name: 'Writer One', role: 'author' }, { name: 'Artist One', role: 'artist' }],
+    media_manga: { format: 'MANGA', volumes: 10, chapters: 1 },
+  });
+  assert.equal(facts.kindLabel, 'Manga');
+  assert.deepEqual(facts.credits, ['By Writer One']);
+  assert.deepEqual(facts.facts, ['Manga', '10 volumes', '1 chapter']);
+  assert.deepEqual(facts.genres, ['Action']);
+});
+
+test('parseProgress keeps episodes and chapters whole', () => {
+  assert.equal(parseProgress('7', 'episodes'), 7);
+  assert.equal(parseProgress('7.6', 'chapters'), 8);
+  assert.equal(parseProgress('x', 'episodes'), undefined);
+});

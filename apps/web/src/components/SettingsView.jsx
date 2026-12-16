@@ -2205,6 +2205,12 @@ export default function SettingsView() {
               <p className="settings-credit-notice">{SETTINGS_VIEW.credits.igdbNotice}</p>
             </div>
           )}
+          {SETTINGS_VIEW.credits.anilistNotice && (
+            <div className="settings-credit">
+              <span className="settings-credit-name">{SETTINGS_VIEW.credits.anilistName}</span>
+              <p className="settings-credit-notice">{SETTINGS_VIEW.credits.anilistNotice}</p>
+            </div>
+          )}
         </div>
       </div>
 

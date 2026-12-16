@@ -409,7 +409,7 @@ export default function App() {
   // show the activation nudge to someone who has already begun.
   const favorites    = useShallowStable(useFavorites(user?.id, { watching, watchlist }));
   const customLists  = useShallowStable(useCustomLists(user?.id, { includeShared: SHOW_SHARED_LISTS }));
-  // Their free plan keeps Books or Games: movie and TV controls that add or
+  // Their free plan keeps Books, Games or Anime: movie and TV controls that add or
   // change are not drawn (the database refuses them). Always false while
   // MEDIA_CATALOG_ENABLED is off.
   const { access: planAccess } = useFreePlan({ userId: user?.id, isPremium: profile ? isPremiumProfile(profile) : null });

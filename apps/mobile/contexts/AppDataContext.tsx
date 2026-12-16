@@ -46,7 +46,7 @@ interface AppData {
   topLists: any;
   history: any;
   accountValue: { titleCount: number | null; sessionCount: number | null; feltValue: boolean; importRefreshReady: boolean };
-  /** Their free plan keeps Books or Games: movie and TV controls that add or
+  /** Their free plan keeps Books, Games or Anime: movie and TV controls that add or
    *  change are hidden, because the database refuses them. Removing stays.
    *  Always false while MEDIA_CATALOG_ENABLED is off. */
   screenReadOnly: boolean;

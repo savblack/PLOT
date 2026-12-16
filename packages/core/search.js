@@ -526,7 +526,7 @@ export const UNIFIED_SEARCH_LIMITS = { collections: 2, titles: 8, people: 4, fri
  * @property {string} key Stable React key, unique across kinds.
  * @property {Record<string, any>} data The raw record: a TMDB collection hit,
  *   a TMDB title (with media_type), a TMDB person, a search_users row, or
- *   (kind 'catalog') a book, audiobook or game from catalog-search.
+ *   (kind 'catalog') a book, audiobook, game, anime or manga from catalog-search.
  */
 
 /**
@@ -598,9 +598,11 @@ export function mergeSearchResults(buckets = {}, { scope = 'all', limits = {}, t
  * ratings is the most-played game on IGDB and an unremarkable movie on TMDB.
  * Taken from live searches on 14 Dec 2026 (the best-known title of each:
  * TMDB about 30,000 votes, IGDB about 6,000 ratings, Open Library about
- * 25,000 reading-log entries).
+ * 25,000 reading-log entries). AniList's `popularity` (how many people have
+ * the title on a list) tops out near 150,000 for the best-known anime; manga
+ * share the ceiling.
  */
-export const REACH_CEILING = Object.freeze({ screen: 30000, game: 6000, book: 25000 });
+export const REACH_CEILING = Object.freeze({ screen: 30000, game: 6000, book: 25000, anime: 150000 });
 /** TMDB's popularity figure for a title everybody is looking up this week. */
 const SCREEN_POPULARITY_CEILING = 200;
 /** A title nobody has rated yet still ranks by how well its name matches. */
@@ -624,7 +626,9 @@ const logShare = (count, ceiling) => {
  * - A game: IGDB's `total_rating_count`, as `reach` (mediaCatalog.js).
  * - A book or audiobook: Open Library's `readinglog_count`, as `reach`.
  *
- * @param {'screen'|'game'|'book'|'audiobook'} kind
+ * - An anime or manga: AniList's `popularity`, as `reach`.
+ *
+ * @param {'screen'|'game'|'book'|'audiobook'|'anime'|'manga'} kind
  * @param {{ vote_count?: number, popularity?: number, reach?: number|null }} data
  * @returns {number}
  */
@@ -635,6 +639,7 @@ export function resultReach(kind, data = {}) {
       0.85 * logShare(data?.popularity, SCREEN_POPULARITY_CEILING),
     );
   }
+  if (kind === 'anime' || kind === 'manga') return logShare(data?.reach, REACH_CEILING.anime);
   return logShare(data?.reach, kind === 'game' ? REACH_CEILING.game : REACH_CEILING.book);
 }
 
@@ -650,8 +655,54 @@ export function resultRank(match, reach) {
   return weight * (REACH_FLOOR + (1 - REACH_FLOOR) * reach);
 }
 
+
+// A sequel season carries a suffix TMDB's one entry for the whole show does not.
+const SEASON_SUFFIX = /\s+(?:season \d{1,2}|\d{1,2}(?:st|nd|rd|th) season|part \d{1,2}|cour \d{1,2}|final season|the final season)$/;
+const baseTitle = (text) => {
+  let out = normalizeTitle(text);
+  for (let i = 0; i < 3 && SEASON_SUFFIX.test(out); i++) out = out.replace(SEASON_SUFFIX, '');
+  return out;
+};
+
 /**
- * Put books, audiobooks and games into the one list (Savannah, 13 Dec 2026:
+ * Is this AniList anime a title TMDB already has (Savannah, 16 Dec 2026: hide
+ * the AniList copy when TMDB has the same title, so mainstream anime stays
+ * under Movies and TV and AniList fills in what TMDB lacks)?
+ *
+ * Yes when one of its names (English, romaji or native, with a trailing
+ * "Season 2" / "Part 2" / "Final Season" ignored) equals a name of a movie or
+ * show in the same results, and the years fit: a show's later seasons may be
+ * any year after it began (one year earlier allowed), a movie must be within a
+ * year. A TMDB result that carries genres must include Animation (16), so an
+ * ordinary film with the same name does not hide an anime. Matching only sees
+ * the TMDB results in this search; one that did not come back hides nothing.
+ * Manga and every other kind are never hidden.
+ *
+ * @param {any} entry A catalog-search result.
+ * @param {UnifiedSearchItem[]} items The movies and shows in the same results.
+ * @returns {boolean}
+ */
+export function anilistIsOnTmdb(entry, items = []) {
+  if (entry?.kind !== 'anime' || entry.source !== 'anilist') return false;
+  const names = new Set([entry.title, ...(Array.isArray(entry.altTitles) ? entry.altTitles : [])]
+    .map(baseTitle).filter(Boolean));
+  if (!names.size) return false;
+  return items.some((item) => {
+    if (item.kind !== 'title' && item.kind !== 'library') return false;
+    const d = item.data || {};
+    const genres = d.genre_ids ?? d.genreIds;
+    if (Array.isArray(genres) && genres.length && !genres.includes(16)) return false;
+    const theirs = [d.title, d.name, d.original_title, d.original_name].map(baseTitle).filter(Boolean);
+    if (!theirs.some((n) => names.has(n))) return false;
+    const year = Number(String(d.release_date || d.first_air_date || d.year || '').slice(0, 4));
+    if (!entry.year || !year) return true;
+    const tv = d.media_type === 'tv' || Boolean(d.first_air_date || d.name);
+    return tv ? entry.year >= year - 1 : Math.abs(entry.year - year) <= 1;
+  });
+}
+
+/**
+ * Put books, audiobooks, games, anime and manga into the one list (Savannah, 13 Dec 2026:
  * one list ordered by relevance, not a second section under it), so that
  * what most people mean by the search comes first whatever kind of thing it
  * is (Savannah, 14 Dec 2026: "grand theft auto" is a game before it is a
@@ -659,7 +710,7 @@ export function resultRank(match, reach) {
  *
  * Each result gets a rank from two things (resultRank): how well its name
  * answers what was typed, and how well known it is among its own kind
- * (resultReach). Books and games are sorted by that rank. Movies and TV keep
+ * (resultReach). Everything from the catalog is sorted by that rank. Movies and TV keep
  * the order their source gave them, which is already tuned (mergeSearchResults),
  * and the two runs are woven: a book or game goes above the next movie or
  * show only when it outranks that one and every movie and show after it. So
@@ -669,7 +720,7 @@ export function resultRank(match, reach) {
  * turns (best movie, best book, second movie, second book), which is also
  * what happens when no result carries any numbers. The viewer's own saved titles stay first. Franchises,
  * people and accounts stay where they were: with no movie or show in the
- * list, books and games go after the franchises and before people.
+ * list, everything from the catalog goes after the franchises and before people.
  *
  * @param {UnifiedSearchItem[]} items mergeSearchResults' list (with the viewer's own titles first, if any).
  * @param {any[]} catalog Results from catalog-search; one with no id is skipped (it can be neither opened nor saved).
@@ -677,7 +728,8 @@ export function resultRank(match, reach) {
  * @returns {UnifiedSearchItem[]}
  */
 export function weaveCatalogResults(items = [], catalog = [], term = '') {
-  const found = (Array.isArray(catalog) ? catalog : []).filter(c => c?.id && typeof c.title === 'string' && c.title);
+  const found = (Array.isArray(catalog) ? catalog : [])
+    .filter(c => c?.id && typeof c.title === 'string' && c.title && !anilistIsOnTmdb(c, items));
   if (!found.length) return items;
   const query = normalizeTitle(term);
   const match = (text) => titleMatchScore(normalizeTitle(text), query);

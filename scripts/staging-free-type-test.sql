@@ -18,7 +18,13 @@ delete from public.billing_customers
 insert into public.media_items (id, kind, grp, source, source_id, title) values
   ('20000000-0000-0000-0000-0000000000f1', 'book', 'books', '__free_type_test', '1', 'Free type test book'),
   ('20000000-0000-0000-0000-0000000000f2', 'game', 'games', '__free_type_test', '2', 'Free type test game'),
-  ('20000000-0000-0000-0000-0000000000f3', 'game', 'games', '__free_type_test', '3', 'Free type test game two');
+  ('20000000-0000-0000-0000-0000000000f3', 'game', 'games', '__free_type_test', '3', 'Free type test game two'),
+  ('20000000-0000-0000-0000-0000000000f4', 'anime', 'anime', '__free_type_test', '4', 'Free type test anime'),
+  ('20000000-0000-0000-0000-0000000000f5', 'manga', 'anime', '__free_type_test', '5', 'Free type test manga');
+insert into public.media_anime (media_item_id, format, episodes, duration_min, studios)
+  values ('20000000-0000-0000-0000-0000000000f4', 'TV', 12, 24, '{Test Studio}');
+insert into public.media_manga (media_item_id, format, chapters, volumes)
+  values ('20000000-0000-0000-0000-0000000000f5', 'MANGA', 40, 4);
 
 \echo ''
 \echo '=== who may do what ==='
@@ -51,6 +57,7 @@ set local request.jwt.claims = '{"sub":"467ce784-39eb-480e-8593-4632667fc9c3","r
 select case when public.my_free_plan() = '{"free_type": null, "premium": false, "trial_ends_at": null, "trial_ended": false, "can_change": false, "can_change_at": null}'::jsonb
             then 'PASS' else 'FAIL' end || '  with the rule off there is no trial end and no choice';
 select case when public.can_track_type('screen') and public.can_track_type('books') and public.can_track_type('games')
+                  and public.can_track_type('anime')
             then 'PASS' else 'FAIL' end || '  with the rule off every type is open for an account that has not picked (20261216100000)';
 select case when (public.get_my_billing_status() ->> 'cardTrial')::boolean
                   and public.get_my_billing_status() ? 'isPremium' and public.get_my_billing_status() ? 'canManage'
@@ -87,6 +94,7 @@ end $$;
 select case when (select count(*) from public.account_free_type) = 0 then 'PASS' else 'FAIL' end
   || '  a refused choice wrote nothing';
 select case when public.can_track_type('screen') and public.can_track_type('books') and public.can_track_type('games')
+                  and public.can_track_type('anime')
             then 'PASS' else 'FAIL' end || '  inside the 14 days an account that has not picked is not limited';
 do $$
 begin
@@ -112,7 +120,7 @@ update public.free_type_rule set starts_at = now() - interval '30 days';
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"467ce784-39eb-480e-8593-4632667fc9c3","role":"authenticated"}';
 select case when not public.can_track_type('screen') and not public.can_track_type('books') and not public.can_track_type('games')
-                  and not public.can_track_type('podcasts')
+                  and not public.can_track_type('anime') and not public.can_track_type('podcasts')
             then 'PASS' else 'FAIL' end || '  with no pick made after the 14 days, no type can be tracked';
 do $$
 declare v_game uuid;
@@ -174,6 +182,7 @@ end $$;
 \echo ''
 \echo '=== Books in full, Games read-only ==='
 select case when public.can_track_type('books') and not public.can_track_type('games') and not public.can_track_type('screen')
+                  and not public.can_track_type('anime')
             then 'PASS' else 'FAIL' end || '  only Books can be tracked';
 do $$
 declare v_game uuid;
@@ -349,6 +358,81 @@ select case when public.choose_free_type('games') then 'PASS' else 'FAIL' end ||
 -- Its own statement: can_track_type is stable, so it reads the pick as it was when the statement began.
 select case when public.can_track_type('games') and not public.can_track_type('books') and not public.can_track_type('screen')
             then 'PASS' else 'FAIL' end || '  and only Games opens';
+reset role;
+
+\echo ''
+\echo '=== Anime and manga: the fourth group (20261216110000) ==='
+select case when has_table_privilege('anon', 'public.media_anime', 'select')
+                  and has_table_privilege('authenticated', 'public.media_manga', 'select')
+                  and not has_table_privilege('anon', 'public.media_anime', 'insert')
+                  and not has_table_privilege('authenticated', 'public.media_anime', 'insert')
+                  and not has_table_privilege('authenticated', 'public.media_anime', 'update')
+                  and not has_table_privilege('authenticated', 'public.media_manga', 'insert')
+                  and not has_table_privilege('authenticated', 'public.media_manga', 'delete')
+            then 'PASS' else 'FAIL' end || '  anime and manga details are public to read and writable by nobody but the service role';
+-- B moves from Games to Anime, 31 days on, the way a person would.
+update public.account_free_type set chosen_at = now() - interval '31 days'
+  where user_id = 'e4e955fb-19f0-4e7d-b234-29c8eafa88fb';
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"e4e955fb-19f0-4e7d-b234-29c8eafa88fb","role":"authenticated"}';
+select case when public.choose_free_type('anime') then 'PASS' else 'FAIL' end || '  B picks Anime';
+-- Its own statement: can_track_type is stable, so it reads the pick as it was when the statement began.
+select case when public.can_track_type('anime') and not public.can_track_type('games')
+                  and not public.can_track_type('books') and not public.can_track_type('screen')
+            then 'PASS' else 'FAIL' end || '  and only Anime opens: the pick refuses the other three';
+select case when (select count(*) from public.media_anime) >= 1 and (select count(*) from public.media_manga) >= 1
+            then 'PASS' else 'FAIL' end || '  a signed-in person reads the anime and manga details';
+do $$
+begin
+  insert into public.media_library (media_item_id, status, progress_value, progress_unit)
+    values ('20000000-0000-0000-0000-0000000000f4', 'in_progress', 5, 'episodes');
+  raise notice 'PASS  an anime saves with progress counted in episodes';
+  insert into public.media_library (media_item_id, status, progress_value, progress_unit)
+    values ('20000000-0000-0000-0000-0000000000f5', 'in_progress', 12, 'chapters');
+  raise notice 'PASS  a manga saves with progress counted in chapters';
+  update public.media_library set status = 'finished' where media_item_id = '20000000-0000-0000-0000-0000000000f4';
+  raise notice 'PASS  and they can be changed';
+  begin
+    insert into public.media_library (media_item_id, status) values ('20000000-0000-0000-0000-0000000000f3', 'planned');
+    raise notice 'FAIL  a game was added by an account that keeps Anime';
+  exception when insufficient_privilege then
+    raise notice 'PASS  a game cannot be added by an account that keeps Anime';
+  end;
+  begin
+    insert into public.media_anime (media_item_id, format) values ('20000000-0000-0000-0000-0000000000f4', 'x');
+    raise notice 'FAIL  a client wrote anime details';
+  exception when insufficient_privilege then
+    raise notice 'PASS  a client cannot write anime details';
+  end;
+end $$;
+reset role;
+do $$
+begin
+  begin
+    update public.media_library set progress_unit = 'pages' where media_item_id = '20000000-0000-0000-0000-0000000000f4';
+    raise notice 'FAIL  an unknown progress unit was accepted';
+  exception when check_violation then
+    raise notice 'PASS  an unknown progress unit is still refused';
+  end;
+end $$;
+-- A keeps Books (Premium taken away again): anime is read-only for them.
+delete from public.billing_customers where user_id = '467ce784-39eb-480e-8593-4632667fc9c3';
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"467ce784-39eb-480e-8593-4632667fc9c3","role":"authenticated"}';
+select case when public.can_track_type('books') and not public.can_track_type('anime') then 'PASS' else 'FAIL' end
+  || '  an account that keeps Books cannot track anime';
+do $$
+begin
+  insert into public.media_library (media_item_id, status) values ('20000000-0000-0000-0000-0000000000f4', 'planned');
+  raise notice 'FAIL  an anime was added by an account that keeps Books';
+exception when insufficient_privilege then
+  raise notice 'PASS  an anime cannot be saved by an account that keeps Books';
+end $$;
+reset role;
+set local role service_role;
+select case when public.can_user_track_type('e4e955fb-19f0-4e7d-b234-29c8eafa88fb', 'anime')
+                  and not public.can_user_track_type('467ce784-39eb-480e-8593-4632667fc9c3', 'anime')
+            then 'PASS' else 'FAIL' end || '  the background import agrees: B may track anime, A (Books) may not';
 reset role;
 
 rollback;

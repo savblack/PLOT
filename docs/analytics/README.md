@@ -191,7 +191,7 @@ is in the Tier 2 action yet, so neither counts as activation.
 ### Picking the free type
 
 When the 14-day trial ends, a person who does not subscribe picks the one type
-they keep tracking for free: Screen, Books or Games (`packages/core/freeType.js`).
+they keep tracking for free: Screen, Books, Games or Anime (`packages/core/freeType.js`).
 
 | Event | Fires when | Properties |
 |---|---|---|
