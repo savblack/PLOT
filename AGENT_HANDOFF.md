@@ -157,3 +157,4 @@ Plain words: the iPhone Home page under the three Up next cards now follows the 
 - Next: Figma "Remind me" decision, web parity for the swap if wanted, walk remaining screens.
 - 16 Dec: removed the 'Because you loved' row from the returning iPhone Home page (Savannah's request).
 - 16 Dec: iPhone header on every Stage B screen: notifications bell left, wordmark/title centred, Search right.
+- 16 Dec: iPhone profile tab is now the profile picture (pink disc with initial, or photo) from Figma 'Profile badge'; notifications stay on the bell, no number on the picture.

@@ -1,5 +1,5 @@
 import { Tabs, usePathname } from 'expo-router';
-import { StyleSheet, TouchableOpacity } from 'react-native';
+import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
 import Svg, { Path, Rect, Line, Polyline, Circle } from 'react-native-svg';
@@ -13,7 +13,6 @@ import { TAB_BAR_HEIGHT, tabBarBottom } from '../../lib/tabBar';
 import AppIconEntitlement from '../../components/AppIconEntitlement';
 import { useDrawer } from '../../contexts/DrawerContext';
 import { useAppData } from '../../contexts/AppDataContext';
-import { useNotifications } from '@plot/core/useNotifications.js';
 import { APP_SHELL } from '@plot/core/copy/appShell.js';
 
 function IconHome({ color }: { color: string | any }) {
@@ -242,8 +241,13 @@ function StageBTabsLayout() {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const drawer = useDrawer();
-  const { userId } = useAppData();
-  const { unread } = useNotifications(userId);
+  const { profile, user } = useAppData();
+  const styles = StyleSheet.create({
+    tabAvatar: { width: 30, height: 30, borderRadius: 15, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentFill },
+    tabAvatarImage: { width: 30, height: 30 },
+    tabAvatarInitial: { fontFamily: fontFamily.sansBold, fontSize: 14, lineHeight: 30, height: 30, textAlign: 'center', textAlignVertical: 'center', color: colors.onAccentFill },
+  });
+  const initial = (profile?.first_name || profile?.username || user?.email || '?').charAt(0).toUpperCase();
   return (
     <>
       <AppIconEntitlement />
@@ -288,10 +292,18 @@ function StageBTabsLayout() {
             listeners={item.id === 'profile' ? { tabPress: (e: { preventDefault: () => void }) => { e.preventDefault(); drawer.open(); } } : undefined}
             options={{
               title: item.label,
-              tabBarAccessibilityLabel: item.id === 'profile' && unread > 0 ? `${APP_SHELL.openAccountMenu}. ${APP_SHELL.notificationsUnread(unread)}` : item.id === 'profile' ? APP_SHELL.openAccountMenu : item.label,
-              tabBarBadge: item.id === 'profile' && unread > 0 ? (unread > 9 ? '9+' : unread) : undefined,
-              tabBarBadgeStyle: { backgroundColor: colors.accent, color: '#fff', fontFamily: fontFamily.sansBold },
-              tabBarIcon: ({ color }) => <Icon name={item.icon} size={26} color={String(color)} />,
+              tabBarAccessibilityLabel: item.id === 'profile' ? APP_SHELL.openAccountMenu : item.label,
+              // The profile tab is the profile picture (Figma "Profile badge"): the pink disc
+              // with the initial, or the photo. Notifications stay on the bell, separate.
+              tabBarIcon: ({ color }) => item.id === 'profile'
+                ? (
+                  <View style={styles.tabAvatar}>
+                    {profile?.avatar_url
+                      ? <Image source={{ uri: profile.avatar_url }} style={styles.tabAvatarImage} />
+                      : <Text style={styles.tabAvatarInitial}>{initial}</Text>}
+                  </View>
+                )
+                : <Icon name={item.icon} size={26} color={String(color)} />,
             }}
           />
         ))}
