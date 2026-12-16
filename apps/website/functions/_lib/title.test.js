@@ -356,7 +356,7 @@ function fakeCache() {
 
 // Runs titlePage against a fake upstream and cache. `upstream` is a function of
 // the call count so a test can change what the Edge Function answers.
-async function withCache(run, upstream = () => new Response('<!doctype html>page', { status: 200, headers: { 'cache-control': SHAREABLE } })) {
+async function withCache(run, upstream = () => new Response('<!doctype html>page', { status: 200, headers: { 'cache-control': SHAREABLE } }), env) {
   const realFetch = globalThis.fetch;
   const realCaches = globalThis.caches;
   const cache = fakeCache();
@@ -365,7 +365,7 @@ async function withCache(run, upstream = () => new Response('<!doctype html>page
   globalThis.fetch = (url) => { calls.push(new URL(url)); return Promise.resolve(upstream(calls.length)); };
   const pending = [];
   const get = (href, cf = { country: 'AU' }, slug = 'cacheable-title', type = 'movie', method = 'GET', headers = {}) =>
-    titlePage(Object.assign(new Request(href, { method, headers }), { cf }), type, slug, (p) => pending.push(p));
+    titlePage(Object.assign(new Request(href, { method, headers }), { cf }), type, slug, (p) => pending.push(p), env);
   try {
     await run({ get, cache, calls, settle: () => Promise.all(pending) });
   } finally {
@@ -451,6 +451,91 @@ test('a stale-error copy keeps its noindex and its region', async () => {
     // The US page was never stored, so it is not served the AU copy.
     assert.ok((await get('https://theplot.tv/movie/cacheable-title')).status >= 500);
   }, () => (failing ? DOWN() : adult()));
+});
+
+// The last good page in R2 (SITE_CACHE), for a data centre with no copy of its own.
+function fakeBucket() {
+  const objects = new Map();
+  return {
+    objects,
+    puts: 0,
+    heads: 0,
+    async head(key) { this.heads++; const o = objects.get(key); return o ? { customMetadata: o.customMetadata } : null; },
+    async get(key) { const o = objects.get(key); return o ? { customMetadata: o.customMetadata, text: async () => o.body } : null; },
+    async put(key, body, options) { this.puts++; objects.set(key, { body, customMetadata: options.customMetadata }); },
+  };
+}
+function ageObjects(bucket, ms) {
+  for (const o of bucket.objects.values()) o.customMetadata.storedAt = String(Number(o.customMetadata.storedAt) - ms);
+}
+
+test('an indexable page goes into R2 at most once a week', async () => {
+  const bucket = fakeBucket();
+  await withCache(async ({ get, cache, settle }) => {
+    await get('https://theplot.tv/movie/cacheable-title');
+    await settle();
+    assert.equal(bucket.puts, 1);
+    const [key] = bucket.objects.keys();
+    assert.match(key, /^title\/movie\/cacheable-title\?r=US&v=\d+&a=/);
+    // Another data centre renders it the next day: no second write.
+    cache.store.clear();
+    ageObjects(bucket, DAY);
+    await get('https://theplot.tv/movie/cacheable-title');
+    await settle();
+    assert.equal(bucket.puts, 1);
+    // A week on, the copy is refreshed.
+    cache.store.clear();
+    ageObjects(bucket, 7 * DAY);
+    await get('https://theplot.tv/movie/cacheable-title');
+    await settle();
+    assert.equal(bucket.puts, 2);
+    // A HEAD request never writes.
+    cache.store.clear();
+    ageObjects(bucket, 8 * DAY);
+    await get('https://theplot.tv/movie/cacheable-title', { country: 'US' }, 'cacheable-title', 'movie', 'HEAD');
+    await settle();
+    assert.equal(bucket.puts, 2);
+  }, () => PAGE(), { SITE_CACHE: bucket });
+});
+
+test('noindex pages, errors and unshareable pages never go into R2', async () => {
+  for (const upstream of [
+    () => new Response('<!doctype html>adult', { status: 200, headers: { 'cache-control': SHAREABLE, 'x-robots-tag': 'noindex, follow' } }),
+    () => DOWN(),
+    () => new Response('<!doctype html>private', { status: 200, headers: { 'cache-control': 'no-store' } }),
+  ]) {
+    const bucket = fakeBucket();
+    await withCache(async ({ get, settle }) => {
+      await get('https://theplot.tv/movie/cacheable-title');
+      await settle();
+      assert.equal(bucket.puts, 0);
+    }, upstream, { SITE_CACHE: bucket });
+  }
+});
+
+test('a failed render in a data centre with no copy serves the R2 copy, up to 30 days old', async () => {
+  const bucket = fakeBucket();
+  let failing = false;
+  await withCache(async ({ get, cache, settle }) => {
+    await get('https://theplot.tv/movie/cacheable-title');
+    await settle();
+    cache.store.clear();
+    ageObjects(bucket, 20 * DAY);
+    failing = true;
+    const res = await get('https://theplot.tv/movie/cacheable-title');
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('x-plot-cache'), 'stale-error');
+    assert.equal(res.headers.get('cache-control'), 'public, max-age=60');
+    assert.equal(await res.text(), '<!doctype html>good page');
+    await settle();
+    // The failure stored nothing, in either layer.
+    assert.equal(cache.store.size, 0);
+    assert.equal(bucket.puts, 1);
+    // Another region was never stored, so it is not served this copy.
+    assert.ok((await get('https://theplot.tv/movie/cacheable-title?r=AU')).status >= 500);
+    ageObjects(bucket, 11 * DAY);
+    assert.ok((await get('https://theplot.tv/movie/cacheable-title')).status >= 500);
+  }, () => (failing ? DOWN() : PAGE()), { SITE_CACHE: bucket });
 });
 
 test('cacheable: only pages and canonical redirects the function marked shareable', () => {

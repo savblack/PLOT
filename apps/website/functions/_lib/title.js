@@ -8,7 +8,7 @@ import { FOOTER_HTML } from './footer.generated.js';
 import { renderTitlePage, ADULT_RULES_VERSION } from './titleRenderer.generated.js';
 import { readThrough, tierKey, peek, put } from './sharedCache.js';
 import { TIERS, isSettled } from './titleCachePolicy.js';
-import { durableFrom } from './durableStore.js';
+import { ageSeconds, durableFrom, readDurable, refreshDurable, servedDurable } from './durableStore.js';
 
 // Bumped 2026-12-13 when the SEO recovery stack (keep-list, US default region,
 // kept-page Plot content, editor summaries) was rebuilt on top of the
@@ -42,6 +42,20 @@ export const STALE_ERROR_SECONDS = 30 * 24 * 60 * 60;
 // until the function itself timed out; 8 s is an estimate above a normal cold
 // render (about 4 s) and is worth tuning against real timings.
 const UPSTREAM_TIMEOUT_MS = 8000;
+// A second copy of the last good page in R2 (SITE_CACHE), one for every data
+// centre, read only when a render fails and this data centre holds no copy of
+// its own. Only indexable 200 pages are kept: they are the ones search engines
+// visit, and it keeps every noindex page (adult titles included) out of it.
+// Each page is written at most once a week so R2's free write allowance holds,
+// and an R2 lifecycle rule deletes title/ objects after 35 days.
+export const DURABLE_REFRESH_SECONDS = 7 * 24 * 60 * 60;
+
+/** Whether a rendered page goes into R2. */
+export function durableWorthy(response) {
+  return response.status === 200
+    && cacheable(response.status, response.headers.get('cache-control'))
+    && !/noindex/i.test(response.headers.get('x-robots-tag') || '');
+}
 
 const ALLOWLIST_TTL_MS = 60 * 60 * 1000;
 // Serve the last good in-memory allowlist for up to 24 h when refresh fails,
@@ -269,7 +283,8 @@ async function directTitlePage(type, slug, region, shared) {
  * @param {string} slug
  * @param {(promise: Promise<unknown>) => void} [waitUntil] Pages Functions' context.waitUntil,
  *   so storing a page never delays the reader. Without it the store is awaited.
- * @param {{ SITE_CACHE?: R2Bucket }} [env] Pages bindings; the content tier uses R2 when SITE_CACHE is bound
+ * @param {{ SITE_CACHE?: R2Bucket }} [env] Pages bindings; with SITE_CACHE bound, the content tier and
+ *   the last good indexable page are also kept in R2
  */
 export async function titlePage(request, type, slug, waitUntil, env) {
   const rawType = type === 'tv' ? 'tv' : 'movie';
@@ -315,7 +330,17 @@ export async function titlePage(request, type, slug, waitUntil, env) {
   const cache = globalThis.caches && globalThis.caches.default;
   const cacheKey = new Request(`${new URL(request.url).origin}/${rawType}/${encodeURIComponent(slug || '')}?r=${country}&v=${TITLE_CACHE_VERSION}&a=${ADULT_RULES_VERSION}`, { method: 'GET' });
   const shared = sharedCtx(new URL(request.url).origin, waitUntil, env);
-  const render = () => renderTitle(rawType, slug, country, params, shared);
+  // Same parts as the Cache API key, so an adult-rules or markup change never
+  // restores an old copy either.
+  const durableKey = `title/${rawType}/${encodeURIComponent(slug || '')}?r=${country}&v=${TITLE_CACHE_VERSION}&a=${ADULT_RULES_VERSION}`;
+  const render = async () => {
+    const page = await renderTitle(rawType, slug, country, params, shared);
+    if (shared.durable && method === 'GET' && durableWorthy(page)) {
+      const written = refreshDurable(shared.durable, durableKey, page, DURABLE_REFRESH_SECONDS);
+      if (waitUntil) waitUntil(written); else await written;
+    }
+    return page;
+  };
   if (cache) {
     const hit = await lookup(cache, cacheKey, { method, render, waitUntil, keepSeconds: STALE_ERROR_SECONDS });
     if (hit) return hit;
@@ -327,9 +352,11 @@ export async function titlePage(request, type, slug, waitUntil, env) {
   } catch {
     response = htmlError(502, FALLBACK);
   }
-  if (cache && response.status >= 500) {
-    const old = await lastGood(cache, cacheKey, { maxAgeSeconds: STALE_ERROR_SECONDS });
+  if (response.status >= 500) {
+    const old = cache && await lastGood(cache, cacheKey, { maxAgeSeconds: STALE_ERROR_SECONDS });
     if (old) return old;
+    const stored = await readDurable(shared.durable, durableKey);
+    if (stored && ageSeconds(stored) < STALE_ERROR_SECONDS) return tagged(servedDurable(stored, 'stale-error'), 'stale-error');
   }
   if (cache && method === 'GET') {
     const stored = keep(cache, cacheKey, response, { keepSeconds: STALE_ERROR_SECONDS });
