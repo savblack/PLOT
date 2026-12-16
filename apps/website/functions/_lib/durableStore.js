@@ -84,6 +84,33 @@ export async function writeDurable(bucket, key, response, now = Date.now()) {
   }
 }
 
+/**
+ * writeDurable, at most once per `refreshAfterSeconds` for a key: a copy
+ * stored more recently is left alone. For pages rendered often (title pages)
+ * where every render writing would spend R2's free write allowance; the check
+ * is a HEAD, a read. The response is cloned before anything waits, so the
+ * caller may use its body straight away. Never throws.
+ *
+ * @param {R2Bucket | null} bucket
+ * @param {string} key
+ * @param {Response} response
+ * @param {number} refreshAfterSeconds
+ * @param {number} [now]
+ */
+export async function refreshDurable(bucket, key, response, refreshAfterSeconds, now = Date.now()) {
+  if (!bucket || typeof bucket.head !== 'function' || !cacheable(response.status, response.headers.get('cache-control'))) return;
+  const copy = response.clone();
+  try {
+    const held = await bucket.head(key);
+    const storedAt = Number(held?.customMetadata?.storedAt);
+    if (storedAt && (now - storedAt) / 1000 < refreshAfterSeconds) return;
+  } catch {
+    log('head', 'failed');
+    return;
+  }
+  await writeDurable(bucket, key, copy, now);
+}
+
 /** Seconds since a stored copy was written. */
 export function ageSeconds(stored, now = Date.now()) {
   return (now - stored.storedAt) / 1000;
