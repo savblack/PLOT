@@ -1,0 +1,167 @@
+/**
+ * The part of the phone's Home page under the Up next cards (Figma "Proposal /
+ * Home feed · 4 After the 3, Home page"), for returning accounts: For You,
+ * Out this week, Library, Top TV, On this day, Movies of the moment, Top 20,
+ * Now on streaming, Calendar, Most anticipated and Top 10 by platform.
+ * HomeStageB.tsx hands over the cards it already builds (For You, Out this
+ * week) and the lists; the discovery shelves load here from the same
+ * @plot/core/useDiscover.js and usePlatformCharts.js the current Home uses.
+ */
+import { ReactNode, useMemo } from 'react';
+import { useRouter, type Href } from 'expo-router';
+import { useDiscover } from '@plot/core/useDiscover.js';
+import { usePlatformCharts } from '@plot/core/usePlatformCharts.js';
+import { outThisWeek, weekdayShort } from '@plot/core/homeStageB.js';
+import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
+import { SHARING } from '@plot/core/copy/sharing.js';
+import { buildTitleShareUrl } from '@plot/core/sharing.js';
+import { shareLink } from '../../lib/share';
+import { EVENTS } from '../../lib/analytics';
+import { useMediaPanel } from '../../contexts/MediaPanelContext';
+import { useAppData } from '../../contexts/AppDataContext';
+import { CaughtUpCard, ImageCard, PlatformChartCard, PosterShelf, WeekStrip, type ChartPlatform, type ShelfTile } from './HomeSections';
+
+const P = HOME_STAGE_B.page;
+
+type Row = { tmdbId: number; mediaType: 'movie' | 'tv'; title: string; posterPath: string | null; progress: number; meta: string; source?: string };
+type Item = { id: number; media_type: 'movie' | 'tv'; title?: string; name?: string; poster_path?: string | null; backdrop_path?: string | null; release_date?: string; anniversary_years?: number };
+
+const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+/** The seven days of today's week, Monday first. */
+function weekDays(todayStr: string, eventDates: Set<string>) {
+  const [y, m, d] = todayStr.split('-').map(Number);
+  const today = new Date(y, m - 1, d);
+  const monday = new Date(y, m - 1, d - ((today.getDay() + 6) % 7));
+  return DAY_LETTERS.map((letter, i) => {
+    const day = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
+    const key = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+    return { key, letter, num: day.getDate(), today: key === todayStr, dot: eventDates.has(key) };
+  });
+}
+
+export default function HomeShelvesStageB({
+  hideKids, todayStr, events, upNextRows, forYou, outThisWeekShelf, because,
+}: {
+  hideKids: boolean;
+  todayStr: string;
+  events: any[];
+  upNextRows: Row[];
+  /** The For You card, built by Home (it owns the picks). */
+  forYou: ReactNode;
+  /** The Out this week shelf, built by Home. */
+  outThisWeekShelf: ReactNode;
+  /** The "Because you loved" rail, kept after the mockup's sections. */
+  because: ReactNode;
+}) {
+  const router = useRouter();
+  const { open: openPanel } = useMediaPanel();
+  const { watchlist, watching } = useAppData();
+  const { data } = useDiscover({ hideKids });
+  const platforms = usePlatformCharts() as ChartPlatform[];
+  const open = (id: number, mediaType: 'movie' | 'tv') => openPanel(id, mediaType, { enter: 'right' });
+  const share = (id: number, mediaType: string, name: string) => shareLink({
+    url: buildTitleShareUrl({ tmdbId: id, mediaType, source: 'home' }),
+    title: name,
+    text: SHARING.titleText(name),
+    event: EVENTS.TITLE_SHARED,
+    eventProps: { tmdb_id: id, media_type: mediaType, source: 'home' },
+  });
+
+  const tiles = (items: Item[] | undefined, caption: (item: Item) => string, label: (item: Item, i: number) => string): ShelfTile[] =>
+    (items ?? []).slice(0, 12).map((item, i) => {
+      const title = item.title || item.name || '';
+      return { key: `${item.media_type}-${item.id}`, title, posterPath: item.poster_path, label: label(item, i), caption: caption(item), onOpen: () => open(item.id, item.media_type) };
+    });
+  const kindWord = (item: Item) => (item.media_type === 'tv' ? P.captions.tv : P.captions.movie);
+
+  // Library: the show being watched, else the first thing up next.
+  const library = upNextRows.find(row => row.source === 'watching') ?? upNextRows[0] ?? null;
+  const watchingCount: number = watching.items?.length ?? 0;
+
+  // Calendar: this week's releases from the person's lists.
+  const week = useMemo(() => outThisWeek(events, todayStr), [events, todayStr]);
+  const days = useMemo(() => weekDays(todayStr, new Set((events ?? []).map(e => e?.date).filter(Boolean))), [events, todayStr]);
+  const nextOut = week[0] ?? null;
+
+  const onThisDay = data.onThisDay as Item | null;
+  const year = onThisDay?.release_date ? Number(onThisDay.release_date.slice(0, 4)) : null;
+  const dayTitle = onThisDay?.title || onThisDay?.name || '';
+
+  const save = (item: { id: number; media_type: string }, title: string, poster: string | null | undefined, source: string) => {
+    void watchlist.addToList({ id: item.id, media_type: item.media_type, title, poster_path: poster }, { source });
+  };
+
+  return (
+    <>
+      {upNextRows.length === 0 ? <CaughtUpCard title={P.caughtUp.title} body={P.caughtUp.body} /> : null}
+      {forYou}
+      {outThisWeekShelf}
+
+      {library ? (
+        <ImageCard
+          badge={P.badges.library(watchingCount || 1)}
+          artPath={library.posterPath}
+          kind={library.mediaType === 'tv' ? P.captions.tv : P.captions.movie}
+          title={library.title}
+          meta={library.meta}
+          line={P.percentWatched(Math.round(Math.max(0, Math.min(1, library.progress)) * 100))}
+          progress={library.progress}
+          onOpen={() => open(library.tmdbId, library.mediaType)}
+          openLabel={HOME_STAGE_B.feed.open(library.title)}
+          actions={[
+            { icon: 'check', label: P.watched, spoken: HOME_STAGE_B.upNext.markWatched(library.title), onPress: () => router.push('/(app)/my-lists' as Href) },
+            { icon: 'plus', label: P.addToList, spoken: P.addToList, onPress: () => open(library.tmdbId, library.mediaType) },
+            { icon: 'upload', label: P.share, spoken: P.share, onPress: () => { void share(library.tmdbId, library.mediaType, library.title); } },
+          ]}
+        />
+      ) : null}
+
+      <PosterShelf title={P.topTv.title} sub={P.topTv.sub} tiles={tiles(data.bingedShows, () => P.captions.tv, () => P.captions.tv)} />
+
+      {onThisDay && dayTitle ? (
+        <ImageCard
+          badge={P.badges.onThisDay}
+          artPath={onThisDay.backdrop_path ?? onThisDay.poster_path}
+          backdrop={!!onThisDay.backdrop_path}
+          kind={P.captions.movie}
+          title={dayTitle}
+          meta={onThisDay.anniversary_years && year ? P.releasedThisDay(year) : undefined}
+          onOpen={() => open(onThisDay.id, 'movie')}
+          openLabel={HOME_STAGE_B.feed.open(dayTitle)}
+          actions={[
+            { icon: 'bookmark', label: P.save, spoken: HOME_STAGE_B.save(dayTitle), onPress: () => save(onThisDay, dayTitle, onThisDay.poster_path, 'home_on_this_day'), filled: watchlist.isInList(onThisDay.id) },
+            { icon: 'more', label: P.details, spoken: P.details, onPress: () => open(onThisDay.id, 'movie') },
+            { icon: 'upload', label: P.share, spoken: P.share, onPress: () => { void share(onThisDay.id, 'movie', dayTitle); } },
+          ]}
+        />
+      ) : null}
+
+      <PosterShelf title={P.cinema.title} sub={P.cinema.sub} tiles={tiles(data.cinemaMovies, () => P.captions.movie, () => P.captions.movie)} />
+      <PosterShelf title={P.weekly.title} sub={P.weekly.sub} tiles={tiles(data.weekly, kindWord, (_item, i) => `#${i + 1}`)} />
+      <PosterShelf title={P.streaming.title} sub={P.streaming.sub} tiles={tiles(data.streamingMovies, () => P.captions.rentOrBuy, () => P.captions.movie)} />
+
+      {nextOut ? (
+        <ImageCard
+          badge={P.badges.calendar(week.length)}
+          artPath={nextOut.posterPath}
+          kind={`${nextOut.mediaType === 'tv' ? P.captions.tv : P.captions.movie} · ${weekdayShort(nextOut.date)}`}
+          title={nextOut.title}
+          meta={nextOut.label || undefined}
+          strip={<WeekStrip days={days} />}
+          onOpen={() => open(nextOut.tmdbId, nextOut.mediaType)}
+          openLabel={HOME_STAGE_B.feed.open(nextOut.title)}
+          actions={[
+            { icon: 'more', label: P.details, spoken: P.details, onPress: () => open(nextOut.tmdbId, nextOut.mediaType) },
+            { icon: 'bookmark', label: P.save, spoken: HOME_STAGE_B.save(nextOut.title), onPress: () => save({ id: nextOut.tmdbId, media_type: nextOut.mediaType }, nextOut.title, nextOut.posterPath, 'home_calendar'), filled: watchlist.isInList(nextOut.tmdbId) },
+            { icon: 'upload', label: P.share, spoken: P.share, onPress: () => { void share(nextOut.tmdbId, nextOut.mediaType, nextOut.title); } },
+          ]}
+        />
+      ) : null}
+
+      <PosterShelf title={P.anticipated.title} sub={P.anticipated.sub} tiles={tiles(data.anticipatedMovies, () => P.captions.comingSoon, () => P.captions.movie)} />
+      <PlatformChartCard platforms={platforms} onOpen={open} />
+      {because}
+    </>
+  );
+}

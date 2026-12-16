@@ -13,14 +13,12 @@
 import { ReactNode, useMemo } from 'react';
 import { Image, PanResponder, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useNotifications } from '@plot/core/useNotifications.js';
 import { APP_SHELL } from '@plot/core/copy/appShell.js';
 import { TAB_BAR_HEIGHT, tabBarBottom } from '../../lib/tabBar';
 import { Palette, fontFamily, fontSize, radii, spacing } from '../../lib/tokens';
 import { useTheme } from '../../contexts/ThemeContext';
-import { useAppData } from '../../contexts/AppDataContext';
-import { useDrawer } from '../../contexts/DrawerContext';
 import Icon from '../Icon';
 
 // A swipe this long, mostly vertical, moves to the next or previous card.
@@ -119,7 +117,7 @@ export default function FeedCard({
             </TouchableOpacity>
           ))}
         </View>
-        <FeedAvatar />
+        <FeedSearch />
       </View>
 
       {toast ? <View style={[styles.toastWrap, { top: insets.top + 64 }]} pointerEvents="box-none">{toast}</View> : null}
@@ -168,30 +166,21 @@ export default function FeedCard({
   );
 }
 
-/** The account avatar, with the unread notifications number on it (the bell is gone on these screens). Opens the account menu. */
-function FeedAvatar() {
+/** Search, top right (it replaced the account avatar, which is now the tab bar's last tab). */
+function FeedSearch() {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const drawer = useDrawer();
-  const { profile, user, userId } = useAppData();
-  const { unread } = useNotifications(userId);
-  const name = profile?.first_name || profile?.username || user?.email || '';
+  const router = useRouter();
   return (
     <TouchableOpacity
       style={styles.avatar}
       activeOpacity={0.8}
-      onPress={drawer.open}
+      onPress={() => router.push('/(app)/search' as Href)}
       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
       accessibilityRole="button"
-      accessibilityLabel={unread > 0 ? `${APP_SHELL.openAccountMenu}. ${APP_SHELL.notificationsUnread(unread)}` : APP_SHELL.openAccountMenu}
-      accessibilityState={{ expanded: drawer.isOpen }}
+      accessibilityLabel={APP_SHELL.openSearch}
     >
-      {profile?.avatar_url
-        ? <Image source={{ uri: profile.avatar_url }} style={styles.avatarImage} />
-        : <Text style={styles.avatarInitial}>{(name || '?').charAt(0).toUpperCase()}</Text>}
-      {unread > 0 ? (
-        <View style={styles.badge}><Text style={styles.badgeText}>{unread > 9 ? '9+' : String(unread)}</Text></View>
-      ) : null}
+      <Icon name="search" size={20} color={colors.imageTextPrimary} />
     </TouchableOpacity>
   );
 }
@@ -210,10 +199,8 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   tabLine: { width: 22, height: 2, borderRadius: 1, backgroundColor: 'transparent' },
   tabLineOn: { backgroundColor: colors.imageTextPrimary },
 
-  avatar: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentFill },
-  avatarImage: { width: 36, height: 36, borderRadius: 18 },
+  avatar: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(41,41,36,0.55)' },
   // The line box is the circle's height so the letter is centred in it; at 22 it sat high.
-  avatarInitial: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 36, height: 36, textAlign: 'center', textAlignVertical: 'center', color: colors.onAccentFill },
   badge: { position: 'absolute', top: -5, right: -6, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentText },
   badgeText: { fontFamily: fontFamily.sansBold, fontSize: 10, lineHeight: 13, color: '#fff' },
 

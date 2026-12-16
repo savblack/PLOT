@@ -133,6 +133,37 @@ export const HOME_STAGE_B = {
     backToFeedLabel: 'Back to your Up next cards',
     open: (title) => `Open ${title}`,
   },
+  // The phone's Home page under the Up next cards (Figma "Home page").
+  page: {
+    caughtUp: { title: 'All caught up', body: 'Nothing left to watch next. Nice.' },
+    badges: { forYou: 'For You', library: (n) => `Library · ${n} watching`, onThisDay: 'On this day', calendar: (n) => `Calendar · ${n} out this week` },
+    because: (name, stars) => `Because you rated ${name} ${stars} stars.`,
+    watched: 'Watched',
+    seenIt: 'Seen it',
+    save: 'Save',
+    notForMe: 'Not for me',
+    addToList: 'Add to list',
+    share: 'Share',
+    // The mockup's "Remind me" has no reminder behind it yet, so the card opens the title instead.
+    details: 'Details',
+    percentWatched: (n) => `${n}% watched`,
+    releasedThisDay: (year) => `Released this day in ${year}.`,
+    topTv: { title: 'Top TV right now', sub: 'The shows everyone is watching' },
+    cinema: { title: 'Movies of the moment', sub: 'The films everyone is talking about' },
+    weekly: { title: 'Top 20 this week', sub: 'Worldwide, ranked' },
+    streaming: { title: 'Now on streaming', sub: 'Just left cinemas, now to rent or buy' },
+    anticipated: { title: 'Most anticipated', sub: 'Coming soon' },
+    captions: { tv: 'TV', movie: 'Movie', rentOrBuy: 'Movie · Rent or buy', comingSoon: 'Movie · Coming soon' },
+    charts: {
+      title: 'Top 10 by platform',
+      sub: 'Official chart for your region',
+      tv: 'TV',
+      movies: 'Movies',
+      movie: 'Movie',
+      rowSub: (kind) => `${kind} · in the top 10`,
+    },
+  },
+
   forYou: {
     eyebrow: 'For You',
     want: ONBOARDING_FLOW.pick5.want,

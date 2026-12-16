@@ -55,6 +55,9 @@ import { useDialog } from '../Dialog';
 import Icon from '../Icon';
 import ServicesSheet, { type Service } from './ServicesSheet';
 import HomeFeedStageB from './HomeFeedStageB';
+import HomeShelvesStageB from './HomeShelvesStageB';
+import { ImageCard, PosterShelf, type ShelfTile } from './HomeSections';
+import { forYouPrefsKey, hideCard, parseForYouPrefs, serialiseForYouPrefs, starsByTitle } from '@plot/core/forYou.js';
 
 const H = HOME_STAGE_B;
 const KINDS: Record<'movie' | 'tv' | 'anime', string> = ONBOARDING_FLOW.pick5.kinds;
@@ -328,6 +331,91 @@ export default function HomeStageB() {
     );
   };
 
+  // The returning page (Figma "Home page"): the For You card is an image card
+  // with Save, Seen it and Not for me; Out this week is a poster shelf with the
+  // title on the poster. New accounts keep the cards above.
+  const forYouImage = (() => {
+    if (!pick) return null;
+    const item: Title = pick.item;
+    const details = pickDetails.key === pickKey ? pickDetails.details as { runtime?: number } | null : null;
+    const service = serviceForTitle(details, region, services);
+    const length = item.media_type === 'movie' ? runtimeLabel(details?.runtime) : '';
+    const detail = [length, service ? H.forYou.onService(service) : ''].filter(Boolean).join(' · ');
+    const stars = pick.because ? starsByTitle(history.entries ?? []).get(pick.because) : undefined;
+    const reason = pick.because ? (stars ? H.page.because(pick.because, stars) : H.forYou.because(pick.because)) : H.forYou.popular;
+    const saved: boolean = watchlist.isInList(item.id);
+    const next = () => setPickIndex(i => i + 1);
+    return (
+      <ImageCard
+        badge={H.page.badges.forYou}
+        artPath={item.backdrop_path ?? item.poster_path}
+        backdrop={!!item.backdrop_path}
+        kind={KINDS[pickKind(item)]}
+        title={item.title}
+        meta={detail || undefined}
+        line={reason}
+        onOpen={() => openPanel(item.id, item.media_type, { enter: 'right' })}
+        openLabel={H.forYou.open(item.title)}
+        actions={[
+          { icon: 'bookmark', label: saved ? H.feed.saved : H.page.save, spoken: H.save(item.title), filled: saved, disabled: saved || wantBusy,
+            onPress: async () => { setWantBusy(true); await watchlist.addToList(item, { source: 'home_for_you' }); setWantBusy(false); } },
+          { icon: 'check', label: H.page.seenIt, spoken: H.upNext.markWatched(item.title),
+            onPress: () => { void history.logWatched({ id: item.id, media_type: item.media_type, title: item.title, poster_path: item.poster_path }); next(); } },
+          { icon: 'close', label: H.page.notForMe, spoken: H.page.notForMe,
+            onPress: () => {
+              if (userId) {
+                const key = forYouPrefsKey(userId);
+                void readStorage(key).then(raw => writeStorage(key, serialiseForYouPrefs(hideCard(parseForYouPrefs(raw), recKey(item.media_type, item.id)))));
+              }
+              next();
+            } },
+        ]}
+      />
+    );
+  })();
+
+  const outShelf = releases && releases.cards.length > 0 ? (
+    <PosterShelf
+      title={H.outThisWeek.title}
+      sub={releases.sub}
+      onSeeAll={() => router.push('/(app)/calendar' as Href)}
+      seeAllLabel={titleForView('calendar')}
+      tiles={releases.cards.map((card): ShelfTile => ({
+        key: card.key,
+        title: card.title,
+        posterPath: card.posterPath,
+        label: KINDS[card.kind],
+        caption: card.meta,
+        onOpen: () => openPanel(card.tmdbId, card.mediaType, { enter: 'right' }),
+      }))}
+    />
+  ) : null;
+
+  const becauseNode = rails.filter(rail => rail.items.length > 0).map(rail => (
+    <View key={rail.id} style={styles.shelf}>
+      <ShelfHeader title={rail.title} sub={rail.sub} seeAll={rail.seeAll} onSeeAll={rail.onSeeAll} styles={styles} colors={colors} />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.railBleed} contentContainerStyle={styles.rail}>
+        {rail.items.map(item => {
+          const kind = KINDS[pickKind(item)];
+          return (
+            <PosterCard
+              key={`${item.media_type}-${item.id}`}
+              title={item.title}
+              path={item.poster_path}
+              kind={kind}
+              meta={kind}
+              saved={watchlist.isInList(item.id)}
+              onOpen={() => openPanel(item.id, item.media_type)}
+              onToggleSave={() => watchlist.toggle(item, { source: 'home_rail', undo: true })}
+              styles={styles}
+              colors={colors}
+            />
+          );
+        })}
+      </ScrollView>
+    </View>
+  ));
+
   // Returning accounts with something to watch next get the full-screen Up next
   // cards first (up to three); a swipe up past the last lands on this page, and
   // the pill at its top goes back. New accounts keep the page: setup comes first.
@@ -357,6 +445,18 @@ export default function HomeStageB() {
         scrollEventThrottle={16}
         onScroll={glass.onScroll}
       >
+        {feedRows.length > 0 ? (
+          <TouchableOpacity
+            style={styles.backPill}
+            activeOpacity={0.8}
+            onPress={() => setView('feed')}
+            accessibilityRole="button"
+            accessibilityLabel={H.feed.backToFeedLabel}
+          >
+            <View style={styles.backIcon}><Icon name="chevronRight" size={14} color={colors.textPrimary} /></View>
+            <Text style={styles.backText}>{H.feed.backToFeed}</Text>
+          </TouchableOpacity>
+        ) : null}
         <View style={styles.greeting}>
           <Text style={styles.eyebrow}>{head.eyebrow.toUpperCase()}</Text>
           <Text style={styles.headline} accessibilityRole="header">{head.title}</Text>
@@ -439,70 +539,72 @@ export default function HomeStageB() {
           </View>
         ) : null}
 
-        {forYouCard()}
+        {mode === 'returning' ? (
+          <HomeShelvesStageB
+            hideKids={!(profile?.include_kids_content ?? true)}
+            todayStr={todayStr}
+            events={events}
+            upNextRows={upNextRows}
+            forYou={forYouImage}
+            outThisWeekShelf={outShelf}
+            because={becauseNode}
+          />
+        ) : (
+          <>
+            {forYouCard()}
 
-        {releases && releases.cards.length > 0 ? (
-          <View style={styles.shelf}>
-            <ShelfHeader title={H.outThisWeek.title} sub={releases.sub} seeAll={titleForView('calendar')} onSeeAll={() => router.push('/(app)/calendar' as Href)} styles={styles} colors={colors} />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.railBleed} contentContainerStyle={styles.rail}>
-              {releases.cards.map(card => (
-                <PosterCard
-                  key={card.key}
-                  title={card.title}
-                  path={card.posterPath}
-                  kind={KINDS[card.kind]}
-                  meta={card.meta}
-                  onOpen={() => openPanel(card.tmdbId, card.mediaType)}
-                  styles={styles}
-                  colors={colors}
-                />
-              ))}
-            </ScrollView>
-          </View>
-        ) : null}
+            {releases && releases.cards.length > 0 ? (
+              <View style={styles.shelf}>
+                <ShelfHeader title={H.outThisWeek.title} sub={releases.sub} seeAll={titleForView('calendar')} onSeeAll={() => router.push('/(app)/calendar' as Href)} styles={styles} colors={colors} />
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.railBleed} contentContainerStyle={styles.rail}>
+                  {releases.cards.map(card => (
+                    <PosterCard
+                      key={card.key}
+                      title={card.title}
+                      path={card.posterPath}
+                      kind={KINDS[card.kind]}
+                      meta={card.meta}
+                      onOpen={() => openPanel(card.tmdbId, card.mediaType)}
+                      styles={styles}
+                      colors={colors}
+                    />
+                  ))}
+                </ScrollView>
+              </View>
+            ) : null}
 
-        {rails.filter(rail => rail.items.length > 0).map(rail => (
-          <View key={rail.id} style={styles.shelf}>
-            <ShelfHeader title={rail.title} sub={rail.sub} seeAll={rail.seeAll} onSeeAll={rail.onSeeAll} styles={styles} colors={colors} />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.railBleed} contentContainerStyle={styles.rail}>
-              {rail.items.map(item => {
-                const kind = KINDS[pickKind(item)];
-                return (
-                  <PosterCard
-                    key={`${item.media_type}-${item.id}`}
-                    title={item.title}
-                    path={item.poster_path}
-                    kind={kind}
-                    meta={kind}
-                    saved={watchlist.isInList(item.id)}
-                    onOpen={() => openPanel(item.id, item.media_type)}
-                    onToggleSave={() => watchlist.toggle(item, { source: 'home_rail', undo: true })}
-                    styles={styles}
-                    colors={colors}
-                  />
-                );
-              })}
-            </ScrollView>
-          </View>
-        ))}
+            {rails.filter(rail => rail.items.length > 0).map(rail => (
+              <View key={rail.id} style={styles.shelf}>
+                <ShelfHeader title={rail.title} sub={rail.sub} seeAll={rail.seeAll} onSeeAll={rail.onSeeAll} styles={styles} colors={colors} />
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.railBleed} contentContainerStyle={styles.rail}>
+                  {rail.items.map(item => {
+                    const kind = KINDS[pickKind(item)];
+                    return (
+                      <PosterCard
+                        key={`${item.media_type}-${item.id}`}
+                        title={item.title}
+                        path={item.poster_path}
+                        kind={kind}
+                        meta={kind}
+                        saved={watchlist.isInList(item.id)}
+                        onOpen={() => openPanel(item.id, item.media_type)}
+                        onToggleSave={() => watchlist.toggle(item, { source: 'home_rail', undo: true })}
+                        styles={styles}
+                        colors={colors}
+                      />
+                    );
+                  })}
+                </ScrollView>
+              </View>
+            ))}
+          </>
+        )}
       </ScrollView>
 
       <GlassHeader scrollY={glass.scrollY} height={HEADER_H}>
         <ScreenHeaderBar title={titleForView('home')} logo />
       </GlassHeader>
 
-      {feedRows.length > 0 ? (
-        <TouchableOpacity
-          style={[styles.backPill, { top: HEADER_H + spacing.xs }]}
-          activeOpacity={0.8}
-          onPress={() => setView('feed')}
-          accessibilityRole="button"
-          accessibilityLabel={H.feed.backToFeedLabel}
-        >
-          <View style={styles.backIcon}><Icon name="chevronRight" size={14} color={colors.textPrimary} /></View>
-          <Text style={styles.backText}>{H.feed.backToFeed}</Text>
-        </TouchableOpacity>
-      ) : null}
 
       {userId ? (
         <ServicesSheet
@@ -659,7 +761,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   page: { paddingHorizontal: spacing.lg, gap: 32 },
 
   // The pill under the header that goes back to the Up next cards.
-  backPill: { position: 'absolute', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 32, paddingVertical: 4, paddingLeft: spacing.sm, paddingRight: spacing.md, borderRadius: radii.pill, backgroundColor: colors.surfaceRaised, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  backPill: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 32, paddingVertical: 4, paddingLeft: spacing.sm, paddingRight: spacing.md, borderRadius: radii.pill, backgroundColor: colors.surfaceRaised, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
   backIcon: { transform: [{ rotate: '-90deg' }] },
   backText: { fontFamily: fontFamily.sansBold, fontSize: fontSize.sm, lineHeight: 18, color: colors.textPrimary },
   greeting: { gap: spacing.sm },

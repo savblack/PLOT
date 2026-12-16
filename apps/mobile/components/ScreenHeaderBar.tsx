@@ -1,5 +1,5 @@
 import { ReactNode, useMemo } from 'react';
-import { View, Text, Image, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import PlotWordmark from './PlotWordmark';
 import { useRouter } from 'expo-router';
 import Svg, { Path } from 'react-native-svg';
@@ -10,7 +10,6 @@ import { useTheme } from '../contexts/ThemeContext';
 import { Palette, fontFamily, fontSize, spacing } from '../lib/tokens';
 import { STAGE_B_ENABLED } from '@plot/core/features.js';
 import { APP_SHELL } from '@plot/core/copy/appShell.js';
-import { useDrawer } from '../contexts/DrawerContext';
 import Icon from './Icon';
 
 // The search + title + bell row shared by every fixed blurred screen header.
@@ -21,29 +20,22 @@ import Icon from './Icon';
  *  header is this one row, so the pages line up. */
 export const SCREEN_HEADER_H = 56;
 
-// Stage B (web's StageBNav.jsx, phone): the wordmark sits at the left on Home,
-// the bell is a round button with a dot when something is unread, and the
-// avatar after it opens the account menu (the drawer), which is where the
-// old bar's More button led. Search is a tab, so Home has no search button.
-// The other screens keep their title and their own search button.
-function StageBAccount() {
+// Stage B (iPhone): the wordmark sits at the left on Home, the bell is a round
+// button with a dot when something is unread, and Search is a round button at
+// the right end of every screen's header (Savannah, 16 Dec 2026: Search moved
+// up here and the account menu took its place in the tab bar).
+function StageBSearch({ onPress, label }: { onPress: () => void; label: string }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const drawer = useDrawer();
-  const { profile, user } = useAppData();
-  const name = profile?.first_name || profile?.username || user?.email || '';
   return (
     <TouchableOpacity
-      style={styles.avatar}
-      onPress={drawer.open}
+      style={styles.roundBtn}
+      onPress={onPress}
       hitSlop={{ top: 8, bottom: 8, left: 4, right: 8 }}
       accessibilityRole="button"
-      accessibilityLabel={APP_SHELL.openAccountMenu}
-      accessibilityState={{ expanded: drawer.isOpen }}
+      accessibilityLabel={label}
     >
-      {profile?.avatar_url
-        ? <Image source={{ uri: profile.avatar_url }} style={styles.avatarImage} />
-        : <Text style={styles.avatarInitial}>{(name || '?').charAt(0).toUpperCase()}</Text>}
+      <Icon name="search" size={20} color={colors.textPrimary} />
     </TouchableOpacity>
   );
 }
@@ -89,6 +81,9 @@ export default function ScreenHeaderBar({
         <View accessible accessibilityRole="header" accessibilityLabel={title}>
           <PlotWordmark size={LOGO_SIZE} color={colors.textPrimary} label={null} />
         </View>
+      ) : STAGE_B_ENABLED ? (
+        // Search is at the right on Stage B; this keeps the title centred.
+        <View style={styles.iconBtn} />
       ) : showSearch ? (
         <TouchableOpacity
           style={styles.iconBtn}
@@ -145,7 +140,7 @@ export default function ScreenHeaderBar({
       {/* A screen's extra takes the same 36pt slot as the bell, so every page's
           filter lands in the same place without styling its own wrapper. */}
       {rightExtra ? <View style={styles.iconBtn}>{rightExtra}</View> : (showNotifications ? null : <View style={styles.iconBtn} />)}
-      {STAGE_B_ENABLED ? <StageBAccount /> : null}
+      {STAGE_B_ENABLED && showSearch ? <StageBSearch onPress={onSearchPress ?? (() => router.push('/(app)/search'))} label={searchLabel} /> : null}
       </View>
     </View>
   );
@@ -167,10 +162,6 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   rightGroupStageB: { gap: spacing.sm },
   roundBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceRaised },
   dot: { position: 'absolute', top: 7, right: 8, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accent, borderWidth: 1.5, borderColor: colors.surfaceRaised },
-  // The pink disc with the initial, as in the frame; a photo fills it.
-  avatar: { width: 36, height: 36, borderRadius: 18, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentFill },
-  avatarImage: { width: 36, height: 36 },
-  avatarInitial: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 36, height: 36, textAlign: 'center', textAlignVertical: 'center', color: colors.onAccentFill },
   badge: {
     position: 'absolute', top: 2, right: 2,
     minWidth: 16, height: 16, paddingHorizontal: 4, borderRadius: 8,

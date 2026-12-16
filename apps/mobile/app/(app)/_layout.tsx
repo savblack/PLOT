@@ -12,6 +12,8 @@ import Icon from '../../components/Icon';
 import { TAB_BAR_HEIGHT, tabBarBottom } from '../../lib/tabBar';
 import AppIconEntitlement from '../../components/AppIconEntitlement';
 import { useDrawer } from '../../contexts/DrawerContext';
+import { useAppData } from '../../contexts/AppDataContext';
+import { useNotifications } from '@plot/core/useNotifications.js';
 import { APP_SHELL } from '@plot/core/copy/appShell.js';
 
 function IconHome({ color }: { color: string | any }) {
@@ -217,19 +219,31 @@ const STAGE_B_ROUTES: Record<string, string> = {
   'my-lists': 'my-lists',
   calendar: 'calendar',
   'for-you': 'for-you',
+  // The phone's last tab is the account menu, not Search (Savannah, 16 Dec 2026):
+  // Search moved to the top of every screen. The tab opens the menu in place.
+  profile: 'profile',
 };
 // Every other screen in this group stays reachable and off the bar. More is
 // gone: what its drawer held is behind the avatar in the header.
 const STAGE_B_HIDDEN = [
-  'history', 'menu', 'profile', 'guide', 'new-releases', 'u/[username]', 'insights', 'settings',
+  'history', 'menu', 'search', 'guide', 'new-releases', 'u/[username]', 'insights', 'settings',
   'requests', 'notifications', 'tonight', 'watchlist-visibility', 'themes', 'home-layout',
   'my-lists-layout', 'app-icon', 'smart-list/[id]', 'smart-lists', 'media/[id]', 'profile-section',
   'person/[personId]', 'browse', 'your-people',
 ];
 
+// The same five tabs as web, except Search gives its place to the account menu.
+const STAGE_B_PHONE_ITEMS = [
+  ...STAGE_B_NAV_ITEMS.filter(item => item.id !== 'search'),
+  { id: 'profile', label: APP_SHELL.profile, path: '/profile', icon: 'profile' as const },
+];
+
 function StageBTabsLayout() {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
+  const drawer = useDrawer();
+  const { userId } = useAppData();
+  const { unread } = useNotifications(userId);
   return (
     <>
       <AppIconEntitlement />
@@ -267,13 +281,16 @@ function StageBTabsLayout() {
           tabBarInactiveTintColor: colors.textMuted,
         }}
       >
-        {STAGE_B_NAV_ITEMS.map(item => (
+        {STAGE_B_PHONE_ITEMS.map(item => (
           <Tabs.Screen
             key={item.id}
             name={STAGE_B_ROUTES[item.id]}
+            listeners={item.id === 'profile' ? { tabPress: (e: { preventDefault: () => void }) => { e.preventDefault(); drawer.open(); } } : undefined}
             options={{
               title: item.label,
-              tabBarAccessibilityLabel: item.label,
+              tabBarAccessibilityLabel: item.id === 'profile' && unread > 0 ? `${APP_SHELL.openAccountMenu}. ${APP_SHELL.notificationsUnread(unread)}` : item.id === 'profile' ? APP_SHELL.openAccountMenu : item.label,
+              tabBarBadge: item.id === 'profile' && unread > 0 ? (unread > 9 ? '9+' : unread) : undefined,
+              tabBarBadgeStyle: { backgroundColor: colors.accent, color: '#fff', fontFamily: fontFamily.sansBold },
               tabBarIcon: ({ color }) => <Icon name={item.icon} size={26} color={String(color)} />,
             }}
           />
