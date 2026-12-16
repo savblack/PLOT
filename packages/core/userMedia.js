@@ -1,9 +1,153 @@
 import { supabase } from './supabase.js';
-import { baseMediaRow, mediaIdentityRow, genreIdsFromItem } from './media.js';
+import { baseMediaRow, mediaIdentityRow, genreIdsFromItem, normalizeMediaType } from './media.js';
 import { localDateStr } from './date.js';
 import { normalizeRating } from './ratings.js';
 import { emit, HISTORY_CHANGED_EVENT } from './events.js';
 import { reportActionFailure, FAILED_ACTIONS } from './actionFailures.js';
+
+/* TMDB numbers movies and TV separately: movie 1399 and tv 1399 are unrelated
+   titles. Everything below that asks "is this the same saved title?" goes
+   through these helpers so the answer is the same in every hook.
+
+   Callers describe the title they mean with a `ref`: a media type string, or
+   better the item itself ({ media_type, title | name }), or nothing.
+
+   - No type: the match is on the number alone, exactly as it was before the
+     type was added. Plenty of callers hold only a number (a deep link, an old
+     call site, an installed app build).
+   - Type, and a row of that type: that row.
+   - Type, and only a row of the OTHER type: the same title only when the
+     names agree. This is for old rows saved with the wrong type. Every save
+     path has stored 'movie' for an item that arrived with no media_type
+     (`item.media_type || 'movie'` since May 2026, baseMediaRow's fallback
+     since), so a show saved from a surface that did not tag its results sits
+     in the table as a movie. A movie and a show sharing both a number and a
+     name does not happen in practice, so the name is the evidence.
+
+   A row with no readable type always matches, so nothing saved can become
+   unreachable. */
+
+/**
+ * The media type a caller actually stated ('movie' | 'tv'), or undefined when
+ * it did not say. Never falls back to a guess, unlike mediaTypeFromItem.
+ * @param {any} item
+ * @returns {'movie' | 'tv' | undefined}
+ */
+export function statedMediaType(item) {
+  return normalizeMediaType(item?.media_type ?? item?.type) ?? undefined;
+}
+
+/**
+ * A name reduced to what two spellings of it share: case, accents,
+ * punctuation and spacing are dropped.
+ * @param {unknown} title
+ */
+export function normalizeTitleText(title) {
+  return String(title ?? '')
+    .normalize('NFKD')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * @typedef {string | null | undefined | { media_type?: string | null, type?: string | null, title?: string | null, name?: string | null, original_title?: string | null, original_name?: string | null }} TitleRef
+ */
+
+/** @param {TitleRef} ref */
+function readRef(ref) {
+  if (!ref || typeof ref !== 'object') return { type: normalizeMediaType(ref), names: [] };
+  const names = [ref.title, ref.name, ref.original_title, ref.original_name].map(normalizeTitleText).filter(Boolean);
+  return { type: statedMediaType(ref) ?? null, names };
+}
+
+/** Same number, and nothing says it is a different title. */
+function exactMatch(row, tmdbId, type) {
+  if (!row || row.tmdb_id !== Number(tmdbId)) return false;
+  const stored = normalizeMediaType(row.media_type);
+  return !type || !stored || type === stored;
+}
+
+/** Same number under the other type, with a name that agrees (see above). */
+function mistypedMatch(row, tmdbId, names) {
+  if (!row || row.tmdb_id !== Number(tmdbId) || !names.length) return false;
+  const stored = normalizeTitleText(row.title);
+  return !!stored && names.includes(stored);
+}
+
+/**
+ * Is `row` the title `ref` describes?
+ * @param {{ tmdb_id?: number, media_type?: string | null, title?: string | null } | null | undefined} row
+ * @param {number | string} tmdbId
+ * @param {TitleRef} [ref] leave off to match on the number alone
+ */
+export function matchesTitle(row, tmdbId, ref) {
+  const { type, names } = readRef(ref);
+  return exactMatch(row, tmdbId, type) || mistypedMatch(row, tmdbId, names);
+}
+
+/**
+ * The row for this title. A row of the stated type wins over a mistyped one.
+ * @template {{ tmdb_id?: number, media_type?: string | null, title?: string | null }} T
+ * @param {T[]} rows @param {number | string} tmdbId @param {TitleRef} [ref]
+ * @returns {T | undefined}
+ */
+export function findTitle(rows, tmdbId, ref) {
+  const { type, names } = readRef(ref);
+  const all = rows || [];
+  return all.find(row => exactMatch(row, tmdbId, type)) ?? all.find(row => mistypedMatch(row, tmdbId, names));
+}
+
+/**
+ * The membership answer ("is it saved?"). As findTitle, with one more yes: a
+ * caller that stated a type but had no name to compare is told "saved" when
+ * the number is held under the other type. That is what every surface said
+ * before types were checked, and the safe way to be unsure: a bookmark that
+ * reads unsaved invites a save the database then refuses.
+ * @param {{ tmdb_id?: number, media_type?: string | null, title?: string | null }[]} rows
+ * @param {number | string} tmdbId @param {TitleRef} [ref]
+ */
+export function hasTitle(rows, tmdbId, ref) {
+  if (findTitle(rows, tmdbId, ref)) return true;
+  return !readRef(ref).names.length && !!findTitle(rows, tmdbId);
+}
+
+/**
+ * `rows` without the one title. A row of the other type with a different (or
+ * unknown) name stays.
+ * @template {{ tmdb_id?: number, media_type?: string | null, title?: string | null }} T
+ * @param {T[]} rows @param {number | string} tmdbId @param {TitleRef} [ref]
+ * @returns {T[]}
+ */
+export function withoutTitle(rows, tmdbId, ref) {
+  const target = findTitle(rows, tmdbId, ref);
+  if (!target) return rows || [];
+  const { type } = readRef(ref);
+  // Number-only removal clears every row with the number, as it always did.
+  return (rows || []).filter(row => (type ? row !== target : !exactMatch(row, tmdbId, null)));
+}
+
+/**
+ * True when `rows` holds this number, but not as the title `ref` describes:
+ * the other type, with no name evidence that it is the same title. A remove
+ * must leave that row alone. Never true for a caller that gave no type.
+ * @param {{ tmdb_id?: number, media_type?: string | null, title?: string | null }[]} rows
+ * @param {number | string} tmdbId @param {TitleRef} [ref]
+ */
+export function heldOnlyAsOtherType(rows, tmdbId, ref) {
+  if (!readRef(ref).type) return false;
+  return !findTitle(rows, tmdbId, ref) && !!findTitle(rows, tmdbId);
+}
+
+/**
+ * After a refused write: which of the rows holding this number is the title
+ * that was being saved? The row of that type, else a mistyped one whose name
+ * agrees. Not rewritten here: correcting a stored media_type is a data repair.
+ */
+function alreadySavedRow(rows, row) {
+  return findTitle(rows || [], row.tmdb_id, { media_type: row.media_type, title: row.title });
+}
 
 export async function saveListItem({ listId, userId, item, providerIds = [], streamingDate = null }) {
   const mediaRow = baseMediaRow(item);
@@ -28,16 +172,26 @@ export async function saveListItem({ listId, userId, item, providerIds = [], str
   // list — a concurrent add or a stale isInList won the race. That is "already
   // saved", not an error: re-read the winner and return it as success so the
   // caller never fires action_failed or shows an error toast.
+  //
+  // list_items is unique on (list_id, tmdb_id) today, so the row in the way
+  // can be the OTHER type with the same number (saving tv 1399 while movie
+  // 1399 is on the list). That is not "already saved": nothing was written and
+  // the show is not on the list, so the 23505 is returned and the caller
+  // reports a failed save. The exception is an old row stored with the wrong
+  // type, recognised by its name (see alreadySavedRow). The read takes every
+  // row with the number rather than one, so it also holds if the key later
+  // gains media_type and two rows share it.
   if (error && (error.code === '23505' || Number(error.status) === 409)) {
-    const { data: existing } = await supabase
+    const { data: holders } = await supabase
       .from('list_items')
       .select()
       .eq('list_id', listId)
-      .eq('tmdb_id', row.tmdb_id)
-      .maybeSingle();
+      .eq('tmdb_id', row.tmdb_id);
+    const existing = alreadySavedRow(holders, row);
     if (existing) return { data: existing, error: null, row };
-    // Re-read failed — fall through and surface the original error so the
-    // caller can still report a genuine problem.
+    // Re-read failed, or the number is held by a different title — fall
+    // through and surface the original error so the caller can still report a
+    // genuine problem.
   }
 
   return { data, error, row };
@@ -49,23 +203,57 @@ export async function saveFavorite({ userId, item }) {
   const row = mediaIdentityRow(item);
   if (!userId || !row) return { data: null, error: null, row: null };
 
-  const { data, error } = await supabase
+  // Insert, or do nothing when the key is taken. This used to update on
+  // conflict, and user_favourites is unique on (user_id, tmdb_id): favouriting
+  // tv 1399 while movie 1399 was a favourite rewrote the movie's row into the
+  // show, so the movie silently stopped being a favourite. Doing nothing on
+  // conflict can never overwrite what someone saved. The conflict target is
+  // unchanged because it has to name a real constraint.
+  const { data: written, error } = await supabase
     .from('user_favourites')
-    .upsert({ user_id: userId, ...row, genre_ids: genreIdsFromItem(item) }, { onConflict: 'user_id,tmdb_id' })
-    .select()
-    .single();
+    .upsert({ user_id: userId, ...row, genre_ids: genreIdsFromItem(item) }, { onConflict: 'user_id,tmdb_id', ignoreDuplicates: true })
+    .select();
+  if (error) return { data: null, error, row };
+  if (written?.[0]) return { data: written[0], error: null, row };
 
-  return { data, error, row };
+  // Nothing written, so the key is taken. By this same title (or an old row of
+  // it stored with the wrong type, recognised by its name): already a
+  // favourite, which is success. By a different title of the other media
+  // type: not saved, and the caller reports it like any other failed save.
+  const { data: holders, error: readError } = await supabase
+    .from('user_favourites')
+    .select()
+    .eq('user_id', userId)
+    .eq('tmdb_id', row.tmdb_id);
+  const existing = alreadySavedRow(holders, row);
+  if (existing) return { data: existing, error: null, row };
+  return {
+    data: null,
+    error: readError ?? { code: '23505', message: 'user_favourites: this number is already a favourite as a different title of the other media type' },
+    row,
+  };
 }
 
-export async function deleteListItem({ listId, tmdbId, userId }) {
+/**
+ * Remove one title from a list. Pass `mediaType` whenever it is known: the
+ * delete is then limited to that type, so removing movie 1399 can never take
+ * tv 1399 with it. Without it the delete is by number alone, as before.
+ * (list_items.media_type is not null, so a typed delete cannot miss an old
+ * row for want of a value.)
+ * @param {{ listId: string | null, tmdbId: number | string | null, userId?: string | null, mediaType?: string | null }} args
+ */
+export async function deleteListItem({ listId, tmdbId, userId, mediaType }) {
   if (!listId || !tmdbId) return { error: null };
 
-  const query = supabase
+  let query = supabase
     .from('list_items')
     .delete()
     .eq('list_id', listId)
     .eq('tmdb_id', Number(tmdbId));
+
+  // Compared as given, not normalised: callers pass the loaded row's own
+  // stored value when they have it, so the filter always matches that row.
+  if (mediaType) query = query.eq('media_type', mediaType);
 
   // Defence-in-depth: also filter by user_id when provided (RLS should enforce this too)
   return userId ? query.eq('user_id', userId) : query;

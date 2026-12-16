@@ -1,8 +1,14 @@
-import { useEffect, useState } from 'react';
+import { lazy, useEffect, useState } from 'react';
 import { on, SHARE_CARD_REQUESTED_EVENT } from '@plot/core/events.js';
 import { useShareCards } from '../hooks/useShareCards.js';
 import { useApp } from '../hooks/useApp.js';
-import ShareCardSheet from './ShareCardSheet.jsx';
+import LazyOverlay from './LazyOverlay.jsx';
+import { loadShareCardSheet } from '../routeChunks.js';
+
+// The sheet draws cards to an image (html-to-image), which nobody needs until
+// they share one. This host stays in the shell so a request is never missed;
+// the sheet arrives when the first one is made (routeChunks.js warms it).
+const ShareCardSheet = lazy(loadShareCardSheet);
 
 /* One place that answers requestShareCard() from anywhere in the app: the
    streak toast, the month-wrap notice, later a push. Mounted once in App.
@@ -17,13 +23,15 @@ export default function ShareCardHost() {
   const { cards, loading } = useShareCards({ userId: user?.id, profile, enabled: !!request });
   if (!request || !user) return null;
   return (
-    <ShareCardSheet
-      cards={cards}
-      loading={loading}
-      preset={request.card}
-      profile={profile}
-      source={request.source}
-      onClose={() => setRequest(null)}
-    />
+    <LazyOverlay onFail={() => setRequest(null)}>
+      <ShareCardSheet
+        cards={cards}
+        loading={loading}
+        preset={request.card}
+        profile={profile}
+        source={request.source}
+        onClose={() => setRequest(null)}
+      />
+    </LazyOverlay>
   );
 }

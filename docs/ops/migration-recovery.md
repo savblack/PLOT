@@ -3,7 +3,7 @@
 Every migration under `supabase/migrations/` is forward-only — there are no
 `down` scripts, which is normal for the Supabase CLI but means a bad migration
 has no automatic undo. It also applies to PRODUCTION the moment it merges to
-`main`, via the Supabase GitHub integration, with no staging gate in between.
+`main`, via `.github/workflows/supabase-deploy.yml`, with no staging gate in between.
 This is the plan for when one ships broken, written for a solo operator who
 won't have this memorized under pressure.
 
@@ -24,23 +24,25 @@ If the app broke right after a merge that included a new migration file, that's
 your suspect.
 
 There is a second, quieter failure to rule out here: the migration may never
-have applied at all. The Supabase integration runs *after* the push and out of
-band, so when it fails the merge still goes green and nothing in the repo
-notices — production just stops tracking `main`. That has happened twice: for
-four and a half days across 29 merges, and again for about a day across four
-merges (#872 to #881).
+have applied at all. A deploy runs *after* the push and out of band, so when it
+fails the merge still goes green and nothing in the PR notices; production just
+stops tracking `main`. Before 2026-12-16 the repo assumed a Supabase GitHub
+integration did this deploy. Plot's Supabase dashboard has no such integration,
+and merges went unapplied (three migrations after 13 December were applied by
+hand). `.github/workflows/supabase-deploy.yml` now does the deploy: it applies
+pending migrations in one transaction and redeploys the changed edge functions.
+Look at its run for the merge first: Actions, "Supabase deploy (on merge)". A
+failed run also opens an `incident` issue titled "Scheduled job failing:
+supabase-deploy".
 
-`.github/workflows/supabase-deploy-guard.yml` exists to raise the alarm — it
-opens (or comments on) a labelled GitHub issue. It asks production directly
-whether the commit's migrations are in `supabase_migrations.schema_migrations`,
-so it alarms on a missing migration whatever the integration's check runs say,
-and it alarms when it cannot establish that production received the commit at
-all. (The second incident got through the earlier version of the guard, which
-only read check runs: the integration never posted a verdict, and "no verdict"
-was treated as a pass.)
+`.github/workflows/supabase-deploy-guard.yml` is the second opinion. It asks
+production directly whether the commit's migrations are in
+`supabase_migrations.schema_migrations` and opens (or comments on) a labelled
+GitHub issue if they are not, or if it cannot establish that production
+received the commit at all.
 
 Edge functions leave no trace in the database, so a failed `supabase/functions/*`
-redeploy is still only visible through the integration's own verdict.
+redeploy is only visible in the deploy workflow's own run.
 
 Check that issue and the guard's most recent run before assuming the schema on
 production is the schema in `main`.
@@ -78,7 +80,7 @@ Common forward-fixes:
 ## 4. Apply and verify
 
 **Merge the fixing migration to `main` — that is what applies it.** The Supabase
-GitHub integration picks it up from there. Do not reach for `npx supabase db
+deploy workflow picks it up from there. Do not reach for `npx supabase db
 push`: this repository's default Supabase configuration is linked to Production
 (see the staging section of `README.md`), so an unqualified push fires straight
 at the live database, outside the migration history everything else trusts.

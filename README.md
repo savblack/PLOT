@@ -118,10 +118,12 @@ for browser tests, but must never print, commit, upload, or share the file.
 
 The frontend expects `VITE_TMDB_PROXY_URL` to point at the Cloudflare `tmdb-proxy` Worker. The Worker keeps the TMDB API key out of the browser, allows only the TMDB endpoints used by the app, and serves cache hits without contacting TMDB. Set `TMDB_API_KEY` as a Worker secret in staging and production; the Supabase Edge Function remains a rollout fallback until the direct path is verified.
 
-Functions deploy to Production automatically: the Supabase GitHub integration redeploys
-every `supabase/functions/*` function (and applies migrations) on each merge to `main`.
-`.github/workflows/supabase-deploy-guard.yml` opens an issue if that deploy fails. Do not
-deploy to Production by hand. To try a function on PLOT Staging first:
+Functions deploy to Production automatically: `.github/workflows/supabase-deploy.yml`
+redeploys the `supabase/functions/*` functions a merge to `main` changed (and applies
+migrations). There is no Supabase GitHub integration. The workflow opens an issue if the
+deploy fails, and `.github/workflows/supabase-deploy-guard.yml` checks production's
+migration list. Do not deploy to Production by hand unless that issue is open. To try a
+function on PLOT Staging first:
 
 ```sh
 pnpm run supabase:staging -- functions deploy <name>

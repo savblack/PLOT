@@ -1,10 +1,12 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useEffect, useCallback, useMemo, useRef, useSyncExternalStore } from 'react';
 import { supabase } from './supabase.js';
 import { logWatchedItem, restoreHistoryEntry } from './userMedia.js';
 import { normalizeRating } from './ratings.js';
 import { tmdbIdFromItem } from './media.js';
 import { on, emit, HISTORY_CHANGED_EVENT } from './events.js';
 import { getConfig } from './config.js';
+import { createHistoryStore } from './historyStore.js';
+import { isAppVisible, onAppVisibilityChange } from './appVisibility.js';
 import { reportActionFailure, reportLoadFailure, historyFailureAction, FAILED_ACTIONS, FAILED_LOADS } from './actionFailures.js';
 import { registerUndo, removalConfirmed, UNDO_ACTIONS } from './undo.js';
 
@@ -12,16 +14,62 @@ import { registerUndo, removalConfirmed, UNDO_ACTIONS } from './undo.js';
 // keep resolving.
 export { HISTORY_CHANGED_EVENT };
 
-// Last loaded rows per user, shared by every useHistory() instance. A page that
-// mounts later paints from here at once and refreshes behind it, so moving
-// between pages doesn't re-show a spinner for data we already have.
-const entriesCache = new Map();
+/** Every row of a user's history, newest first. Paged: no cap, so isWatched() is always accurate. */
+async function fetchAllHistory(userId) {
+  const PAGE_SIZE = 1000;
+  let all = [];
+  let page = 0;
+  let done = false;
+  while (!done) {
+    const from = page * PAGE_SIZE;
+    const { data, error } = await supabase
+      .from('history')
+      .select('*')
+      .eq('user_id', userId)
+      .order('watched_at', { ascending: false })
+      .range(from, from + PAGE_SIZE - 1);
+    if (error) throw error;
+    if (!data || data.length < PAGE_SIZE) done = true;
+    if (data) all = [...all, ...data];
+    page++;
+  }
+  return all;
+}
+
+// The one copy of each user's rows, shared by every useHistory() instance on
+// the page (see historyStore.js). A page that mounts later paints from it at
+// once, and a write made through one instance shows in all of them.
+const historyStore = createHistoryStore({
+  fetchAll: fetchAllHistory,
+  onLoadError: (e) => {
+    console.error('[useHistory] load failed', e);
+    reportLoadFailure(FAILED_LOADS.HISTORY, e);
+  },
+});
+
+// Anything that writes history signals it (events.js). The store reads again,
+// once, unless the writer was this hook and has already patched the rows.
+on(HISTORY_CHANGED_EVENT, () => historyStore.noteChanged());
+
+// Back on screen (web tab shown or focused, iPhone app reopened): pick up what
+// was logged on another device. Subscribed when the first reader mounts, not
+// at import, so the app's configure() has already supplied its visibility seam.
+let watchingVisibility = false;
+function watchVisibilityOnce() {
+  if (watchingVisibility) return;
+  watchingVisibility = true;
+  onAppVisibilityChange(() => { if (isAppVisible()) historyStore.appBecameVisible(); });
+}
 
 /** Test seam, and for sign-out. */
-export const _resetHistoryCache = () => entriesCache.clear();
+export const _resetHistoryCache = () => historyStore.reset();
 
+/* For a write this hook made directly: the rows are already patched, so tell
+   the other listeners (episode grid, Continue watching order, streak) and take
+   the store's own copy of the signal back. */
 function notifyHistoryChanged() {
   emit(HISTORY_CHANGED_EVENT);
+  historyStore.claimLocalWrite();
 }
 
 /**
@@ -73,67 +121,27 @@ function reportReview(args) {
  * }}
  */
 export function useHistory(userId) {
-  const [entries, setEntries] = useState(() => (userId && entriesCache.get(userId)) || []);
-  const [loading, setLoading] = useState(() => !(userId && entriesCache.has(userId)));
-  // Whose rows `entries` holds. It lags userId for a render when the user
-  // changes, and must not be cached under the new id.
-  const ownerRef = useRef(userId && entriesCache.has(userId) ? userId : null);
-  const [loadError, setLoadError] = useState(false);
+  const subscribe = useCallback((listener) => historyStore.subscribe(userId, listener), [userId]);
+  const getSnapshot = useCallback(() => historyStore.getSnapshot(userId), [userId]);
+  const { entries, loading, loadError } = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   // A ref, not state: callers read this synchronously right after an await
   // resolves (same tick), before any re-render — state would still hold the
   // pre-call value at that point since React re-renders are async relative to
   // the closure that triggered them.
   const lastErrorRef = useRef(null);
   const getLastError = useCallback(() => lastErrorRef.current, []);
-  // Read by logWatched to tell a new review from an unchanged one, without
-  // making logWatched's identity depend on every history change.
-  const entriesRef = useRef(entries);
-  useEffect(() => { entriesRef.current = entries; }, [entries]);
-  // Local edits (log, rate, remove) reach the cache too.
-  useEffect(() => {
-    if (userId && ownerRef.current === userId) entriesCache.set(userId, entries);
-  }, [userId, entries]);
 
-  const load = useCallback(async () => {
-    if (!userId) { setLoading(false); return; }
-    setLoadError(false);
-    // Rows we already have stay on screen while the refresh runs.
-    const cached = entriesCache.get(userId);
-    if (cached) { ownerRef.current = userId; setEntries(cached); setLoading(false); } else { setLoading(true); }
-    try {
-      // Fetch all entries — no cap, so isWatched() is always accurate
-      const PAGE_SIZE = 1000;
-      let all = [];
-      let page = 0;
-      let done = false;
-      while (!done) {
-        const from = page * PAGE_SIZE;
-        const { data, error } = await supabase
-          .from('history')
-          .select('*')
-          .eq('user_id', userId)
-          .order('watched_at', { ascending: false })
-          .range(from, from + PAGE_SIZE - 1);
-        if (error) throw error;
-        if (!data || data.length < PAGE_SIZE) done = true;
-        if (data) all = [...all, ...data];
-        page++;
-      }
-      entriesCache.set(userId, all);
-      ownerRef.current = userId;
-      setEntries(all);
-    } catch (e) {
-      console.error('[useHistory] load failed', e);
-      setLoadError(true);
-      reportLoadFailure(FAILED_LOADS.HISTORY, e);
-    } finally {
-      setLoading(false);
-    }
+  // Reads only if nobody has loaded this user's rows yet or they have gone
+  // stale; otherwise this instance shares what the others already hold.
+  useEffect(() => {
+    watchVisibilityOnce();
+    void historyStore.ensureLoaded(userId);
+    // The account changed or signed out: drop the old rows once the last
+    // reader of them is gone.
+    return () => { if (userId) queueMicrotask(() => historyStore.release(userId)); };
   }, [userId]);
 
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- loading is delegated to the stable loader callback
-  useEffect(() => { load(); }, [load]);
-  useEffect(() => on(HISTORY_CHANGED_EVENT, load), [load]);
+  const load = useCallback(() => historyStore.reload(userId), [userId]);
 
   /* ── Log a watched item ──
      One row per title: logging a title watched again updates the entry already
@@ -141,6 +149,9 @@ export function useHistory(userId) {
   const logWatched = useCallback(async (item, { rating, note, dnf, watchedAt } = {}) => {
     if (!userId) { lastErrorRef.current = 'You need to be signed in to log a watch.'; return null; }
     const { data, error, row } = await logWatchedItem({ userId, item, rating, note, dnf, watchedAt });
+    // logWatchedItem signalled its own write. The row is patched in below, so
+    // the store does not need to read the table again for it.
+    if (data && !error) historyStore.claimLocalWrite();
     if (error) {
       console.error('Failed to log watched item', error);
       lastErrorRef.current = error.message || 'Unknown error saving watch status.';
@@ -155,7 +166,10 @@ export function useHistory(userId) {
     }
 
     if (data) {
-      setEntries(prev => {
+      // Logging a title again updates its one row, so a note may already exist.
+      const previousNote = historyStore.getEntries(userId)
+        .find(e => e.tmdb_id === row.tmdb_id && e.media_type === row.media_type)?.note;
+      historyStore.mutate(userId, prev => {
         // The write replaced this title's only row, so drop any local entry
         // for it whatever its date — matching on watched_at as well would leave
         // the pre-update copy behind whenever the date moved.
@@ -171,20 +185,19 @@ export function useHistory(userId) {
       if (rating != null) {
         getConfig().onRating?.({ tmdb_id: row.tmdb_id, media_type: row.media_type, value: data.rating ?? rating });
       }
-      // Logging a title again updates its one row, so a note may already exist.
-      reportReview({ tmdb_id: row.tmdb_id, media_type: row.media_type, note, rating: data.rating ?? rating,
-        previousNote: entriesRef.current.find(e => e.tmdb_id === row.tmdb_id && e.media_type === row.media_type)?.note });
+      reportReview({ tmdb_id: row.tmdb_id, media_type: row.media_type, note, rating: data.rating ?? rating, previousNote });
     }
     return data ?? null;
   }, [userId]);
 
   /* ── Update rating / note ──
-     Targets the row by id rather than by a blind tmdb_id match. mediaType is
+     Reads the store's rows, not this render's, so a row another instance just
+     logged is found. Targets the row by id rather than by a blind tmdb_id match. mediaType is
      required to disambiguate: movie and TV TMDB ids are separate numbering
      sequences that can collide (e.g. movie 262 vs tv 262 are unrelated), so a
      tmdb_id-only match can silently grab the wrong title's row. */
   const updateEntry = useCallback(async (tmdbId, updates, mediaType) => {
-    const target = entries.find(e => e.tmdb_id === Number(tmdbId) && (!mediaType || e.media_type === mediaType));
+    const target = historyStore.getEntries(userId).find(e => e.tmdb_id === Number(tmdbId) && (!mediaType || e.media_type === mediaType));
     if (!target) return null;
 
     const normalizedUpdates = 'rating' in updates
@@ -206,7 +219,7 @@ export function useHistory(userId) {
       });
     }
     if (data) {
-      setEntries(prev => prev.map(e => e.id === target.id ? data : e));
+      historyStore.mutate(userId, prev => prev.map(e => e.id === target.id ? data : e));
       notifyHistoryChanged();
       if ('rating' in normalizedUpdates && normalizedUpdates.rating != null) {
         getConfig().onRating?.({ tmdb_id: Number(tmdbId), media_type: data.media_type, value: normalizedUpdates.rating });
@@ -217,14 +230,14 @@ export function useHistory(userId) {
       }
     }
     return data;
-  }, [entries]);
+  }, [userId]);
 
   /* ── Remove entry ──
      Same row-id targeting (and same mediaType disambiguation) as updateEntry. */
   // opts.undo offers the removal to the undo toast; the whole row comes back,
   // rating, review and date included. Never set it on a rollback.
   const removeEntry = useCallback(async (tmdbId, mediaType, opts) => {
-    const target = entries.find(e => e.tmdb_id === Number(tmdbId) && (!mediaType || e.media_type === mediaType));
+    const target = historyStore.getEntries(userId).find(e => e.tmdb_id === Number(tmdbId) && (!mediaType || e.media_type === mediaType));
     if (!target) return false;
     if (!(await removalConfirmed(opts?.undo))) return false;
 
@@ -237,7 +250,7 @@ export function useHistory(userId) {
       reportActionFailure(FAILED_ACTIONS.HISTORY_REMOVE, error, { tmdb_id: Number(tmdbId), media_type: target.media_type });
       return false;
     }
-    setEntries(prev => prev.filter(e => e.id !== target.id));
+    historyStore.mutate(userId, prev => prev.filter(e => e.id !== target.id));
     notifyHistoryChanged();
     // The undo half of onWatched — without it, watched counts only ratchet up.
     getConfig().onHistoryRemove?.({ tmdb_id: Number(tmdbId), media_type: target.media_type });
@@ -247,7 +260,7 @@ export function useHistory(userId) {
       revert: () => restoreHistoryEntry(target),
     });
     return true;
-  }, [entries]);
+  }, [userId]);
 
   // mediaType optional for back-compat, but always pass it when known — a
   // movie and TV show can share a tmdb_id (see note on updateEntry above).
@@ -256,5 +269,10 @@ export function useHistory(userId) {
     [entries]
   );
 
-  return { entries, loading, loadError, logWatched, updateEntry, removeEntry, isWatched, reload: load, getLastError };
+  // One object until something in it changes, so a context or memo holding
+  // the whole hook result does not redraw its readers on every render.
+  return useMemo(
+    () => ({ entries, loading, loadError, logWatched, updateEntry, removeEntry, isWatched, reload: load, getLastError }),
+    [entries, loading, loadError, logWatched, updateEntry, removeEntry, isWatched, load, getLastError],
+  );
 }

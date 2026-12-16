@@ -150,8 +150,11 @@ function PersonBody({ personId }: { personId: string }) {
   const image = profileUrl(art.path('person', person.id, 'profile') || person.profile_path, 'h632');
   const knownFor = person.known_for_department || MEDIA_PANEL.talentFallback;
   const biography = shortBiography(person.biography);
-  const born = person.birthday
-    ? new Date(person.birthday).toLocaleDateString('en', { month: 'long', day: 'numeric', year: 'numeric' })
+  // birthday is YYYY-MM-DD. new Date() reads that as UTC midnight, the day
+  // before anywhere west of UTC, so build the local date from its digits.
+  const [bornY, bornM, bornD] = String(person.birthday ?? '').slice(0, 10).split('-').map(Number);
+  const born = bornY && bornM && bornD
+    ? new Date(bornY, bornM - 1, bornD).toLocaleDateString('en', { month: 'long', day: 'numeric', year: 'numeric' })
     : '';
 
   return (

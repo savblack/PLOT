@@ -45,10 +45,16 @@ workers_dev = true
 # the 5-minute marks) for the signed-in check. SIGNIN_CRON below must match
 # the second entry exactly: it is how a firing knows which watch it is.
 # Cloudflare cron fires on time, unlike GitHub's schedule.
-# (The hourly entry was paused after the 15 Dec 2026 outage and restored the
-# same day, with cron-health.yml, on Savannah's OK.)
+#
+# PAUSED since the 15 Dec 2026 database outage: the hourly "23 * * * *" entry
+# is left out, matching the deployed Worker (version 6342bafe). It runs the
+# signed-in checks and starts cron-health.yml, which is disabled for now. A
+# merge here deploys this file, so leaving it in would quietly turn both back
+# on. Put it back as the second entry, in the same change that re-enables
+# cron-health.yml, and only with Savannah's OK:
+#   crons = ["*/5 * * * *", "23 * * * *", "30 18,19 * * SUN"]
 [triggers]
-crons = ["*/5 * * * *", "23 * * * *", "30 18,19 * * SUN"]
+crons = ["*/5 * * * *", "30 18,19 * * SUN"]
 
 # Last known state, so an outage sends one email rather than one per run.
 # Namespace "uptime-watch-state", created 2026-11-11.
