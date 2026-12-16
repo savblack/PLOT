@@ -54,6 +54,7 @@ import ScreenHeaderBar, { SCREEN_HEADER_H } from '../ScreenHeaderBar';
 import { useDialog } from '../Dialog';
 import Icon from '../Icon';
 import ServicesSheet, { type Service } from './ServicesSheet';
+import HomeFeedStageB from './HomeFeedStageB';
 
 const H = HOME_STAGE_B;
 const KINDS: Record<'movie' | 'tv' | 'anime', string> = ONBOARDING_FLOW.pick5.kinds;
@@ -218,6 +219,7 @@ export default function HomeStageB() {
     () => (mode === 'returning' && railOwned ? homeForYouPicks({ forYou: recs.forYou, because: recs.because, popular: sources.popular, owned: railOwned }) : []),
     [mode, railOwned, recs.forYou, recs.because, sources.popular],
   );
+  const [view, setView] = useState<'feed' | 'page'>('feed');
   const [pickIndex, setPickIndex] = useState(0);
   const pick = picks.length ? picks[pickIndex % picks.length] : null;
   const pickKey = pick ? recKey(pick.item.media_type, pick.item.id) : '';
@@ -325,6 +327,26 @@ export default function HomeStageB() {
       </View>
     );
   };
+
+  // Returning accounts with something to watch next get the full-screen Up next
+  // cards first (up to three); a swipe up past the last lands on this page, and
+  // the pill at its top goes back. New accounts keep the page: setup comes first.
+  const feedRows = mode === 'returning' ? upNextRows.slice(0, 3) : [];
+  if (feedRows.length > 0 && view === 'feed') {
+    return (
+      <HomeFeedStageB
+        rows={feedRows}
+        picks={picks}
+        markBusy={markBusy}
+        markFailed={markFailed}
+        onMark={row => { void markRow(row); }}
+        isSaved={id => watchlist.isInList(id)}
+        onSave={item => { void watchlist.addToList(item, { source: 'home_feed' }); }}
+        onOpen={openPanel}
+        onPage={() => setView('page')}
+      />
+    );
+  }
 
   return (
     <View style={styles.screen}>
@@ -468,6 +490,19 @@ export default function HomeStageB() {
       <GlassHeader scrollY={glass.scrollY} height={HEADER_H}>
         <ScreenHeaderBar title={titleForView('home')} logo />
       </GlassHeader>
+
+      {feedRows.length > 0 ? (
+        <TouchableOpacity
+          style={[styles.backPill, { top: HEADER_H + spacing.xs }]}
+          activeOpacity={0.8}
+          onPress={() => setView('feed')}
+          accessibilityRole="button"
+          accessibilityLabel={H.feed.backToFeedLabel}
+        >
+          <View style={styles.backIcon}><Icon name="chevronRight" size={14} color={colors.textPrimary} /></View>
+          <Text style={styles.backText}>{H.feed.backToFeed}</Text>
+        </TouchableOpacity>
+      ) : null}
 
       {userId ? (
         <ServicesSheet
@@ -623,6 +658,10 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   page: { paddingHorizontal: spacing.lg, gap: 32 },
 
+  // The pill under the header that goes back to the Up next cards.
+  backPill: { position: 'absolute', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 32, paddingVertical: 4, paddingLeft: spacing.sm, paddingRight: spacing.md, borderRadius: radii.pill, backgroundColor: colors.surfaceRaised, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  backIcon: { transform: [{ rotate: '-90deg' }] },
+  backText: { fontFamily: fontFamily.sansBold, fontSize: fontSize.sm, lineHeight: 18, color: colors.textPrimary },
   greeting: { gap: spacing.sm },
   eyebrow: { fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, lineHeight: 14, letterSpacing: 0.88, color: colors.textMuted },
   eyebrowAccent: { color: colors.accentText },

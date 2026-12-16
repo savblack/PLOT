@@ -65,6 +65,8 @@ export const FOR_YOU = {
   swipeHint: 'Swipe up for the next pick',
   open: (title) => `Open ${title}`,
 
+  viewDetails: 'View details',
+  shareLabel: (title) => `Share ${title}`,
   savedToast: 'Saved to Want to watch',
   undo: UNDO.button,
   rate: {
@@ -79,6 +81,7 @@ export const FOR_YOU = {
     lessGenre: (genre) => `Less ${genre.toLowerCase()}`,
     fewerKind: (kind) => `Fewer ${KIND_PLURAL[kind] === 'TV' ? 'TV shows' : KIND_PLURAL[kind].toLowerCase()}`,
     noted: 'Got it. You’ll see less of that.',
+    toast: (title) => `Got it. Fewer picks like ${title}.`,
   },
   saveError: FINISHING_TOUCHES.steps.progress.saveError,
 

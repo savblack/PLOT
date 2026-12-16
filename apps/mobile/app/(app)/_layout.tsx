@@ -74,7 +74,9 @@ function StageBTabBarBackground() {
       style={[StyleSheet.absoluteFill, {
         borderRadius: TAB_BAR_HEIGHT / 2,
         overflow: 'hidden',
-        backgroundColor: dark ? 'rgba(25,25,25,0.22)' : 'rgba(255,255,255,0.28)',
+        // Enough body that the grey icons still read over dark artwork (the feeds run
+        // full screen under the bar).
+        backgroundColor: dark ? 'rgba(25,25,25,0.4)' : 'rgba(255,252,247,0.62)',
         borderWidth: 1,
         borderColor: dark ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.75)',
       }]}

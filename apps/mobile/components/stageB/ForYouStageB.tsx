@@ -15,11 +15,10 @@
  * 1024px only), and "See Premium" opens Settings' Premium section, since
  * this app has no plans page.
  */
-import { useEffect, useMemo, useState } from 'react';
-import { Image, PanResponder, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useRecommendationShelves } from '@plot/core/useHomeShelves.js';
 import { useForYou } from '@plot/core/useForYou.js';
 import {
@@ -30,13 +29,17 @@ import { isPremiumProfile } from '@plot/core/premium.js';
 import { titleForView } from '@plot/core/navigation.js';
 import { localDateStr } from '@plot/core/date.js';
 import { FOR_YOU } from '@plot/core/copy/forYou.js';
+import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
+import { SHARING } from '@plot/core/copy/sharing.js';
+import { buildTitleShareUrl } from '@plot/core/sharing.js';
 import { ONBOARDING_FLOW } from '@plot/core/copy/onboardingFlow.js';
 import { tmdb } from '../../lib/tmdb';
 import { readStorage, writeStorage } from '../../lib/storage';
 import { PREMIUM_SETTINGS_PATH } from '../../lib/premium';
 import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
 import { posterUrl, Palette, fontFamily, fontSize, radii, spacing } from '../../lib/tokens';
-import { track, type AnalyticsProps } from '../../lib/analytics';
+import { track, EVENTS, type AnalyticsProps } from '../../lib/analytics';
+import { shareLink } from '../../lib/share';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAppData } from '../../contexts/AppDataContext';
 import { useMediaPanel } from '../../contexts/MediaPanelContext';
@@ -44,6 +47,7 @@ import { fetchHomeTitle } from '../people/HomeShelves';
 import BottomSheet from '../BottomSheet';
 import Button, { TextLink } from '../Button';
 import Icon from '../Icon';
+import FeedCard, { type FeedAction, type FeedTab } from './FeedCard';
 import { StarGlyph } from '../Stars';
 
 const F = FOR_YOU;
@@ -57,13 +61,9 @@ const STARS = [1, 2, 3, 4, 5];
 // The Premium controls with a chip of their own on a phone (web hides
 // "Advanced filters" below 1024px; "sources" lives in a desktop panel).
 const PHONE_CONTROLS = FOR_YOU_PREMIUM_CONTROLS.filter(c => c === 'mood' || c === 'mix');
-// A swipe this long, mostly vertical, moves to the next or previous pick.
-const SWIPE = 60;
-// The pick's ground and scrim are the ink colour, in both themes: the words
-// sit on artwork and use the image text tokens.
+
+// The ink colour, in both themes: chips drawn over artwork use it for text on a light chip.
 const INK = '#292924';
-const SCRIM = ['rgba(26,20,18,0.5)', 'rgba(26,20,18,0)', 'rgba(26,20,18,0)', 'rgba(26,20,18,0.82)', 'rgba(26,20,18,0.96)'] as const;
-const SCRIM_STOPS = [0, 0.22, 0.38, 0.66, 1] as const;
 
 type Feed = ReturnType<typeof useForYou>;
 type Control = typeof FOR_YOU_PREMIUM_CONTROLS[number];
@@ -125,15 +125,13 @@ export default function ForYouStageB() {
     router.push(PREMIUM_SETTINGS_PATH as Href);
   };
 
-  // A swipe up or down on the pick moves. Taps still reach the buttons: the
-  // responder is only claimed once the finger has travelled, mostly vertically.
-  const pan = useMemo(() => PanResponder.create({
-    onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dy) > 12 && Math.abs(g.dy) > Math.abs(g.dx) * 1.5,
-    onPanResponderRelease: (_e, g) => {
-      if (g.dy < -SWIPE && hasNext) next();
-      else if (g.dy > SWIPE && hasPrevious) previous();
-    },
-  }), [next, previous, hasNext, hasPrevious]);
+  const shareCurrent = (id: number, mediaType: string, name: string) => shareLink({
+    url: buildTitleShareUrl({ tmdbId: id, mediaType, source: 'for_you' }),
+    title: name,
+    text: SHARING.titleText(name),
+    event: EVENTS.TITLE_SHARED,
+    eventProps: { tmdb_id: id, media_type: mediaType, source: 'for_you' },
+  });
 
   const premium = isPremiumProfile(profile);
   const tabClear = insets.bottom + TAB_BAR_CLEARANCE;
@@ -193,95 +191,72 @@ export default function ForYouStageB() {
   const title: string = current.item.title;
   const poster = posterUrl(current.item.poster_path, 'w780');
   const quiet = !!state.seen || !!state.hidden;
-  const upcoming = feed.comingUp[0];
-  const peek = upcoming ? posterUrl(upcoming.item.poster_path, 'w342') : null;
+
+  const tabs: FeedTab[] = [
+    ...FOR_YOU_FILTERS.map(id => ({ id, label: F.filters[id], selected: feed.filter === id, onPress: () => feed.setFilter(id) })),
+    // The Premium controls share one spark at the end of the tabs.
+    ...(premium ? [] : [{ id: 'controls', label: '', selected: false, locked: true, spoken: F.controlLocked(F.moreControl), onPress: () => onControl(PHONE_CONTROLS[0]) }]),
+  ];
+  const actions: FeedAction[] = quiet ? [] : [
+    { icon: 'check', label: F.seen, spoken: F.seenLabel(title), onPress: feed.seen, disabled: feed.busy },
+    { icon: 'bookmark', label: state.saved ? F.saved : HOME_STAGE_B.feed.save, spoken: state.saved ? F.saved : F.wantLabel(title), onPress: state.saved ? feed.undoWant : feed.want, disabled: feed.busy, filled: !!state.saved },
+    { icon: 'upload', label: HOME_STAGE_B.feed.share, spoken: F.shareLabel(title), onPress: () => shareCurrent(current.item.id, current.item.media_type, title) },
+    { icon: 'close', label: F.notForMe, spoken: F.notForMeLabel(title), onPress: feed.notForMe },
+  ];
+
+  let toast: ReactNode = null;
+  if (feed.toast) {
+    toast = (
+      <View style={styles.toast} accessibilityLiveRegion="polite">
+        <Text style={styles.toastText} numberOfLines={1}>{F.savedToast}</Text>
+        <Pressable onPress={feed.undoWant} hitSlop={12} accessibilityRole="button">
+          <Text style={styles.undo}>{F.undo}</Text>
+        </Pressable>
+      </View>
+    );
+  } else if (showPersonal) {
+    toast = (
+      <View style={[styles.toast, styles.toastNote]}>
+        <Icon name="forYou" size={14} color={colors.accentText} />
+        <Text style={styles.toastText} numberOfLines={1}>{F.personal}</Text>
+      </View>
+    );
+  }
 
   return (
-    <View style={[styles.screen, { paddingBottom: tabClear }]}>
-      <View style={styles.card} {...pan.panHandlers}>
-        {poster ? <Image source={{ uri: poster }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
-        {/* A scrim so the chips and the words stay readable over any poster. */}
-        <LinearGradient colors={SCRIM} locations={SCRIM_STOPS} style={StyleSheet.absoluteFill} pointerEvents="none" />
-
-        <View style={[styles.chipsOnImage, { top: insets.top + spacing.md }]}>
-          <Chips feed={feed} premium={premium} onControl={onControl} onImage styles={styles} colors={colors} />
-        </View>
-
-        {feed.toast ? (
-          <View style={[styles.toast, { top: insets.top + 56 }]} accessibilityLiveRegion="polite">
-            <Text style={styles.toastText} numberOfLines={1}>{F.savedToast}</Text>
-            <Pressable onPress={feed.undoWant} hitSlop={12} accessibilityRole="button">
-              <Text style={styles.undo}>{F.undo}</Text>
-            </Pressable>
-          </View>
-        ) : showPersonal ? (
-          <View style={[styles.toast, styles.toastNote, { top: insets.top + 56 }]}>
-            <Icon name="forYou" size={14} color={colors.accentText} />
-            <Text style={styles.toastText} numberOfLines={1}>{F.personal}</Text>
-          </View>
-        ) : null}
-
-        {feed.swipeHint && hasNext && !quiet ? (
-          <View style={styles.swipeHintWrap} pointerEvents="none">
-            <Text style={styles.swipeHint} numberOfLines={1}>{F.swipeHint}</Text>
-          </View>
-        ) : null}
-
-        <View style={[styles.body, quiet && styles.bodyWide]}>
-          <View style={styles.kind}>
-            <Text style={styles.kindText} numberOfLines={1}>{KINDS[current.kind].toUpperCase()}</Text>
-          </View>
-          <Text
-            style={styles.title}
-            numberOfLines={3}
-            onPress={() => openPanel(current.item.id, current.item.media_type)}
-            accessibilityRole="button"
-            accessibilityLabel={F.open(title)}
-          >
-            {title}
-          </Text>
-          {!quiet && meta.length > 0 ? <Text style={styles.meta} numberOfLines={1}>{meta.join(' · ')}</Text> : null}
-          {!quiet && overview ? <Text style={styles.overview} numberOfLines={3}>{overview}</Text> : null}
-          {!quiet ? (
-            <View style={styles.reason}>
-              <Icon name="forYou" size={14} color={colors.imageTextPrimary} />
-              <Text style={styles.reasonText} numberOfLines={2}>{reasonLine(current.reason)}</Text>
-            </View>
-          ) : null}
-          {state.seen && !state.hidden ? <RateBox feed={feed} title={title} styles={styles} /> : null}
-          {state.hidden ? <HiddenBox feed={feed} styles={styles} /> : null}
-          {feed.saveFailed ? <Text style={styles.error} accessibilityLiveRegion="polite">{F.saveError}</Text> : null}
-          {!quiet ? (
-            <TouchableOpacity
-              style={[styles.want, state.saved ? styles.wantSaved : styles.wantAccent, feed.busy && styles.off]}
-              activeOpacity={0.75}
-              onPress={state.saved ? feed.undoWant : feed.want}
-              disabled={feed.busy}
-              accessibilityRole="button"
-              accessibilityState={{ selected: !!state.saved, disabled: feed.busy }}
-              accessibilityLabel={state.saved ? F.saved : F.wantLabel(title)}
-            >
-              <Icon name={state.saved ? 'check' : 'bookmark'} size={18} color={state.saved ? colors.imageTextPrimary : colors.onAccentFill} />
-              <Text style={[styles.wantText, state.saved && styles.wantSavedText]} numberOfLines={1}>{state.saved ? F.saved : F.want}</Text>
+    <View style={styles.screen}>
+      <FeedCard
+        artUri={poster}
+        tabs={tabs}
+        actions={actions}
+        eyebrow={KINDS[current.kind]}
+        title={title}
+        meta={quiet || meta.length === 0 ? undefined : meta.join(' · ')}
+        line={quiet ? undefined : [overview, reasonLine(current.reason)].filter(Boolean).join(' ')}
+        extra={quiet ? undefined : (
+          <>
+            {feed.saveFailed ? <Text style={styles.error} accessibilityLiveRegion="polite">{F.saveError}</Text> : null}
+            <TouchableOpacity style={styles.details} activeOpacity={0.75} onPress={() => openPanel(current.item.id, current.item.media_type)} accessibilityRole="button" accessibilityLabel={F.open(title)}>
+              <Text style={styles.detailsText}>{F.viewDetails}</Text>
+              <Icon name="chevronRight" size={16} color={colors.imageTextPrimary} />
             </TouchableOpacity>
-          ) : null}
-        </View>
-
-        {!quiet ? (
-          <View style={styles.round}>
-            <RoundAction icon="check" label={F.seen} spoken={F.seenLabel(title)} onPress={feed.seen} disabled={feed.busy} styles={styles} colors={colors} />
-            <RoundAction icon="close" label={F.notForMe} spoken={F.notForMeLabel(title)} onPress={feed.notForMe} styles={styles} colors={colors} />
+          </>
+        )}
+        footer={hasNext ? (
+          <View style={styles.nextRow}>
+            <View style={styles.nextIcon}><Icon name="chevronRight" size={16} color={colors.imageTextPrimary} /></View>
+            <Text style={styles.nextText}>{HOME_STAGE_B.forYou.next}</Text>
           </View>
-        ) : null}
-      </View>
-
-      {/* The top of the next pick, showing there is more below. */}
-      {upcoming ? (
-        <TouchableOpacity style={styles.peek} activeOpacity={0.85} onPress={next} accessibilityRole="button" accessibilityLabel={F.nextLabel}>
-          {peek ? <Image source={{ uri: peek }} style={styles.peekArt} resizeMode="cover" /> : null}
-        </TouchableOpacity>
-      ) : <View style={styles.peekGap} />}
-
+        ) : undefined}
+        toast={toast}
+        onOpen={() => openPanel(current.item.id, current.item.media_type)}
+        openLabel={F.open(title)}
+        onNext={hasNext ? next : undefined}
+        onPrevious={hasPrevious ? previous : undefined}
+        nextLabel={F.nextLabel}
+      >
+        {state.seen && !state.hidden ? <RateBox feed={feed} title={title} styles={styles} /> : state.hidden ? <HiddenBox feed={feed} title={title} styles={styles} /> : undefined}
+      </FeedCard>
       {sheet}
     </View>
   );
@@ -338,17 +313,6 @@ function Chips({ feed, premium, onControl, onImage, styles, colors }: {
   );
 }
 
-function RoundAction({ icon, label, spoken, onPress, disabled = false, styles, colors }: {
-  icon: 'check' | 'close'; label: string; spoken: string; onPress: () => void; disabled?: boolean; styles: Styles; colors: Palette;
-}) {
-  return (
-    <TouchableOpacity style={styles.roundBtn} activeOpacity={0.75} onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityState={{ disabled }} accessibilityLabel={spoken}>
-      <View style={styles.roundIcon}><Icon name={icon} size={20} color={colors.imageTextPrimary} /></View>
-      <Text style={styles.roundLabel} numberOfLines={1}>{label}</Text>
-    </TouchableOpacity>
-  );
-}
-
 function RateBox({ feed, title, styles }: { feed: Feed; title: string; styles: Styles }) {
   const stars: number = feed.state.stars ?? 0;
   return (
@@ -365,14 +329,14 @@ function RateBox({ feed, title, styles }: { feed: Feed; title: string; styles: S
   );
 }
 
-function HiddenBox({ feed, styles }: { feed: Feed; styles: Styles }) {
+function HiddenBox({ feed, title, styles }: { feed: Feed; title: string; styles: Styles }) {
   const less = feed.state.less ?? {};
   const genreOn = less.genre != null;
   const kindOn = less.kind != null;
   return (
     <View style={styles.box}>
       <View style={styles.boxHead}>
-        <Text style={styles.boxTitle}>{F.hidden.title}</Text>
+        <Text style={styles.boxTitle}>{F.hidden.toast(title)}</Text>
         <Pressable onPress={feed.undoNotForMe} hitSlop={12} accessibilityRole="button">
           <Text style={styles.undo}>{F.undo}</Text>
         </Pressable>
@@ -430,39 +394,19 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   chipTint: { backgroundColor: colors.accentDim, borderColor: 'transparent' },
   chipTintText: { color: colors.textPrimary },
 
-  // ── The pick ──
-  card: { flex: 1, justifyContent: 'flex-end', overflow: 'hidden', backgroundColor: INK },
-  body: { alignItems: 'flex-start', gap: spacing.sm, paddingTop: spacing.lg, paddingLeft: spacing.lg, paddingRight: 96, paddingBottom: spacing.xl },
-  bodyWide: { paddingRight: spacing.lg },
-  kind: { paddingVertical: 3, paddingHorizontal: spacing.sm, borderRadius: radii.pill, backgroundColor: 'rgba(41,41,36,0.72)' },
-  kindText: { fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, lineHeight: 14, letterSpacing: 0.88, color: colors.imageTextPrimary },
-  title: { fontFamily: fontFamily.display, fontSize: 30, lineHeight: 34, letterSpacing: -0.75, color: colors.imageTextPrimary },
-  meta: { fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: colors.imageTextSecondary },
-  overview: { fontFamily: fontFamily.sans, fontSize: 14, lineHeight: 22, color: colors.imageTextSecondary },
-  reason: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  reasonText: { flexShrink: 1, fontFamily: fontFamily.sans, fontSize: fontSize.sm, lineHeight: 18, color: colors.imageTextPrimary },
+  // ── The pick (the card itself is FeedCard) ──
   error: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, lineHeight: 18, color: colors.imageTextPrimary },
-  want: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, minHeight: 44, marginTop: spacing.sm, paddingHorizontal: 20, borderRadius: radii.pill, borderWidth: 1, borderColor: 'transparent' },
-  wantAccent: { backgroundColor: colors.accentFill },
-  wantSaved: { backgroundColor: 'rgba(255,255,255,0.16)', borderColor: 'rgba(255,255,255,0.32)' },
-  wantText: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.onAccentFill },
-  wantSavedText: { color: colors.imageTextPrimary },
-  off: { opacity: 0.6 },
-
-  // Seen it and Not for me, on the pick.
-  round: { position: 'absolute', right: spacing.md, bottom: 28, gap: 14 },
-  roundBtn: { alignItems: 'center', gap: 4, minWidth: 72 },
-  roundIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(41,41,36,0.72)' },
-  roundLabel: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, lineHeight: 18, color: colors.imageTextPrimary },
+  details: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 32 },
+  detailsText: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.imageTextPrimary },
+  nextRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  nextIcon: { transform: [{ rotate: '-90deg' }] },
+  nextText: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.imageTextPrimary },
 
   // "Saved to Want to watch · Undo", and "Picks are getting personal".
-  toast: { position: 'absolute', zIndex: 2, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm, paddingHorizontal: spacing.lg, borderRadius: radii.pill, backgroundColor: colors.surfaceRaised },
+  toast: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm, paddingHorizontal: spacing.lg, borderRadius: radii.pill, backgroundColor: colors.surfaceRaised },
   toastNote: { gap: 6 },
   toastText: { fontFamily: fontFamily.sansBold, fontSize: fontSize.sm, lineHeight: 18, color: colors.textPrimary },
   undo: { fontFamily: fontFamily.sansBold, fontSize: fontSize.sm, lineHeight: 18, color: colors.accentText },
-
-  swipeHintWrap: { position: 'absolute', top: '40%', left: 0, right: 0, alignItems: 'center' },
-  swipeHint: { overflow: 'hidden', paddingVertical: 6, paddingHorizontal: spacing.md, borderRadius: radii.pill, backgroundColor: 'rgba(41,41,36,0.72)', fontFamily: fontFamily.sans, fontSize: fontSize.sm, lineHeight: 18, color: colors.imageTextPrimary },
 
   // "How was it?" and "Not for me", in place of the pick's details.
   box: { alignSelf: 'stretch', gap: 10, marginTop: spacing.sm, padding: spacing.lg, borderRadius: 20, backgroundColor: colors.surfaceRaised },
@@ -472,10 +416,6 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   boxChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   stars: { flexDirection: 'row', gap: 4 },
   star: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-
-  peek: { height: 32, marginTop: spacing.md, marginHorizontal: 20, borderTopLeftRadius: 20, borderTopRightRadius: 20, overflow: 'hidden', backgroundColor: INK },
-  peekArt: { width: '100%', height: 160 },
-  peekGap: { height: 32 + spacing.md },
 
   // ── Loading, nothing left, offline ──
   bare: { paddingHorizontal: spacing.lg },

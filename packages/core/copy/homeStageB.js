@@ -118,6 +118,21 @@ export const HOME_STAGE_B = {
     seeAll: MEDIA_PANEL.moreLikeThis,
   },
 
+  // The phone's full-screen Up next feed (Figma "Home feed"): one card at a
+  // time, swipe up for the next, and past the last one the Home page.
+  feed: {
+    tabs: { upNext: 'Up next', moreLikeThis: 'More like this' },
+    watched: 'Watched',
+    save: 'Save',
+    saved: 'Saved',
+    share: 'Share',
+    more: 'More',
+    counter: (n, total) => `Up next ${n} of ${total}`,
+    counterLast: (n, total) => `Up next ${n} of ${total} · swipe up for more`,
+    backToFeed: 'Up next',
+    backToFeedLabel: 'Back to your Up next cards',
+    open: (title) => `Open ${title}`,
+  },
   forYou: {
     eyebrow: 'For You',
     want: ONBOARDING_FLOW.pick5.want,
