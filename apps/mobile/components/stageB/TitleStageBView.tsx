@@ -27,6 +27,9 @@ const SCRIM_STOPS = [0, 0.3, 0.7, 1] as const;
 // Similar titles on the rail before "See all".
 const SIMILAR_COUNT = 8;
 const CARD_W = 132;
+// The seam between the blurred top and the sharp picture: bands of this height, fading out.
+const SEAM_BAND = 8;
+const SEAM_FADE = [0.85, 0.65, 0.45, 0.28, 0.12];
 const HIT = { top: 8, bottom: 8, left: 8, right: 8 };
 
 export type Styles = ReturnType<typeof makeTitleStyles>;
@@ -41,7 +44,30 @@ export function Hero({ title, topInset = 0, onBack, onShare, onMore, styles, col
 }) {
   return (
     <View style={[styles.hero, { height: styles.hero.height + topInset, paddingTop: spacing.md + topInset }]}>
-      {title?.backdrop ? <Image source={{ uri: title.backdrop }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
+      {title?.backdrop ? (
+        <>
+          {/* Behind the status bar the artwork is a stretched, blurred copy of its own
+              colours, so the picture's focus starts below the bar instead of sitting under it. */}
+          {topInset > 0 ? <Image source={{ uri: title.backdrop }} style={[StyleSheet.absoluteFill, styles.heroBlur]} blurRadius={45} resizeMode="cover" /> : null}
+          <Image
+            source={{ uri: title.backdrop }}
+            style={topInset > 0 ? [styles.heroArt, { top: topInset }] : StyleSheet.absoluteFill}
+            resizeMode="cover"
+          />
+          {/* A short fade from the blur into the sharp picture: thin bands of the same
+              blurred copy, each a little fainter, so there is no hard line at the seam. */}
+          {topInset > 0 ? SEAM_FADE.map((opacity, i) => (
+            <View key={i} pointerEvents="none" style={[styles.heroSeam, { top: topInset + i * SEAM_BAND, height: SEAM_BAND, opacity }]}>
+              <Image
+                source={{ uri: title.backdrop ?? undefined }}
+                style={[styles.heroSeamArt, { top: -(topInset + i * SEAM_BAND), height: styles.hero.height + topInset }]}
+                blurRadius={45}
+                resizeMode="cover"
+              />
+            </View>
+          )) : null}
+        </>
+      ) : null}
       <LinearGradient colors={SCRIM} locations={SCRIM_STOPS} style={StyleSheet.absoluteFill} pointerEvents="none" />
       <View style={styles.heroTop}>
         <TouchableOpacity style={styles.round} activeOpacity={0.75} onPress={onBack} accessibilityRole="button" accessibilityLabel={T.back}>
@@ -401,6 +427,11 @@ export const makeTitleStyles = (colors: Palette) => StyleSheet.create({
 
   // ── Hero ──
   hero: { height: 320, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, justifyContent: 'space-between', backgroundColor: HERO_GROUND, overflow: 'hidden' },
+  // The blurred copy is drawn a little oversize so its soft edges never show.
+  heroBlur: { transform: [{ scale: 1.25 }] },
+  heroSeam: { position: 'absolute', left: 0, right: 0, overflow: 'hidden' },
+  heroSeamArt: { position: 'absolute', left: 0, right: 0, transform: [{ scale: 1.25 }] },
+  heroArt: { position: 'absolute', left: 0, right: 0, height: 320 },
   heroTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
   heroActions: { flexDirection: 'row', gap: spacing.sm },
   round: { width: 44, height: 44, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.imageScrim },
