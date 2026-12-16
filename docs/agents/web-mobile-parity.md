@@ -135,6 +135,24 @@ Settings gaps, rechecked against the code:
   `lib/shareCalendarFile.ts`). Do not ship this branch over the air to old
   builds. Static checks only, not run on a device.
 
+### Decide from a typed sentence is iPhone only, on purpose
+
+Savannah decided on 2026-12-16 that typing a request into Decide ("a funny movie
+under 2 hours") ships on iPhone only. This is the one place mobile is ahead of
+web, so do not read it as drift and do not port it without asking her.
+
+The reading itself is in `packages/core/pickerFromText.js` and is not tied to
+the phone: plain rules read the clear parts, and they would work on web as they
+are. Only the mood guess for vague sentences needs the phone's own language
+model (`apps/mobile/modules/plot-language-model`, Apple Intelligence, iOS 26 and
+later), which web does not have. A web version would be the rules alone, or a
+paid service per request; which one is her call.
+
+**Not run on a phone yet.** The model code was compiled for iPhone and run on a
+Mac against the Mac's on-device model (`node scripts/decide-from-text/try.mjs`).
+The text box itself has only been type-checked. It needs a new build, since it
+adds native code, and a look on a real iPhone before it ships.
+
 ### Ko-fi on iOS is an unresolved App Review question
 
 The drawer's **Support Plot** row is the first outbound donation link in the

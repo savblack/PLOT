@@ -58,6 +58,7 @@ test('the Tonight events are in the catalog', () => {
   assert.equal(EVENTS.TONIGHT_PICK_OPENED, 'tonight_pick_opened');
   assert.equal(EVENTS.TONIGHT_SEARCH_SAVED, 'tonight_search_saved');
   assert.equal(EVENTS.TONIGHT_SAVED_SEARCH_OPENED, 'tonight_saved_search_opened');
+  assert.equal(EVENTS.TONIGHT_REQUEST_DESCRIBED, 'tonight_request_described');
   assert.equal(EVENTS.REVIEW_WRITTEN, 'review_written');
   assert.equal(EVENTS.IMPORT_FAILED, 'import_failed');
 });

@@ -166,6 +166,14 @@ export const EVENTS = Object.freeze({
   TONIGHT_PICK_OPENED: 'tonight_pick_opened',
   TONIGHT_SEARCH_SAVED: 'tonight_search_saved',
   TONIGHT_SAVED_SEARCH_OPENED: 'tonight_saved_search_opened',
+  // A request typed into Decide as a sentence was understood and is being
+  // drawn (pickerFromText.js; iPhone only). Props: `fields` (which parts of
+  // the request the sentence set: type, moods, length, era, score, language,
+  // format, where, kids), `field_count`, `used_model` (the mood came from the
+  // phone's own language model, not the rules), `media_type`. Never the
+  // sentence. One that could not be read is action_failed, action
+  // tonight_describe. The draw that follows is tonight_picks_drawn.
+  TONIGHT_REQUEST_DESCRIBED: 'tonight_request_described',
   WATCH_LINK_CLICKED: 'watch_link_clicked',
   // An affiliate "Sign up for <service>" link in Where to watch was tapped
   // (core/signupLinks.js). Properties: signupLinkClickProps.
