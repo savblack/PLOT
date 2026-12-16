@@ -92,7 +92,7 @@ test('with books, games and anime on, every item is drawn as the same poster a m
   await show.getByRole('radio', { name: /Manga/ }).click();
   await expect(cards.locator('.media-card-title')).toHaveText(['A made-up manga']);
   await show.getByRole('radio', { name: /All/ }).click();
-  await expect(cards).toHaveCount(3);
+  await expect(cards).toHaveCount(5);
 
   // Leaving the tab drops ?tab=media.
   await tabs.getByRole('tab', { name: 'Lists' }).click();

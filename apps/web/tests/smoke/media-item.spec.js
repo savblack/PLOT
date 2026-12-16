@@ -89,7 +89,7 @@ test('an anime and a manga show their facts, their own status words and their ow
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('A made-up anime');
   await expect(page.getByText('2022 · Made by Studio One')).toBeVisible();
   await expect(page.getByText('TV series · 12 episodes · 24 min per episode · Fall 2022')).toBeVisible();
-  await expect(page.getByRole('radiogroup', { name: 'Your status' }).getByRole('radio')).toHaveText(['Want to watch', 'Watching', 'Watched', 'Paused', "Didn't finish"]);
+  await expect(page.getByRole('radiogroup', { name: 'Your status' }).getByRole('radio')).toHaveText(['Want to watch', 'Watching', 'Watched', 'Paused', 'Dropped']);
   await page.getByLabel('Episodes watched').fill('abc');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('alert')).toHaveText('Enter the episodes as a number.');
@@ -100,7 +100,7 @@ test('an anime and a manga show their facts, their own status words and their ow
   await page.goto(`${url}?kind=manga&saved=1`);
   await expect(page.getByText('2019 · By Author One')).toBeVisible();
   await expect(page.getByText('Manga · 9 volumes · 80 chapters')).toBeVisible();
-  await expect(page.getByRole('radiogroup', { name: 'Your status' }).getByRole('radio')).toHaveText(['Want to read', 'Reading', 'Read', 'Paused', "Didn't finish"]);
+  await expect(page.getByRole('radiogroup', { name: 'Your status' }).getByRole('radio')).toHaveText(['Want to read', 'Reading', 'Read', 'Paused', 'Dropped']);
   await expect(page.getByLabel('Chapters read')).toBeVisible();
   expect(errors).toEqual([]);
 });
