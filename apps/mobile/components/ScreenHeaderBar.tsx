@@ -77,13 +77,21 @@ export default function ScreenHeaderBar({
 
   return (
     <View style={styles.row}>
-      {STAGE_B_ENABLED && logo ? (
-        <View accessible accessibilityRole="header" accessibilityLabel={title}>
-          <PlotWordmark size={LOGO_SIZE} color={colors.textPrimary} label={null} />
-        </View>
-      ) : STAGE_B_ENABLED ? (
-        // Search is at the right on Stage B; this keeps the title centred.
-        <View style={styles.iconBtn} />
+      {STAGE_B_ENABLED ? (
+        // Stage B: notifications at the left, the title or wordmark in the middle,
+        // Search at the right (Savannah, 16 Dec 2026).
+        showNotifications ? (
+          <TouchableOpacity
+            style={styles.roundBtn}
+            onPress={() => router.push('/(app)/notifications')}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 4 }}
+            accessibilityLabel={unread > 0 ? APP_SHELL.notificationsUnread(unread) : APP_SHELL.notifications}
+            accessibilityRole="button"
+          >
+            <Icon name="bell" size={20} color={colors.textPrimary} />
+            {unread > 0 && <View style={styles.dot} />}
+          </TouchableOpacity>
+        ) : <View style={styles.iconBtn} />
       ) : showSearch ? (
         <TouchableOpacity
           style={styles.iconBtn}
@@ -99,25 +107,14 @@ export default function ScreenHeaderBar({
         <View style={styles.iconBtn} />
       )}
 
-      {center ?? (STAGE_B_ENABLED && logo ? null : logo ? (
+      {center ?? (logo ? (
         <View style={styles.logo} pointerEvents="none" accessible accessibilityRole="header" accessibilityLabel={title}>
           <PlotWordmark size={LOGO_SIZE} color={colors.textPrimary} label={null} />
         </View>
       ) : title ? <Text style={styles.title} pointerEvents="none">{title}</Text> : null)}
 
       <View style={[styles.rightGroup, STAGE_B_ENABLED && styles.rightGroupStageB]}>
-      {showNotifications && STAGE_B_ENABLED ? (
-        <TouchableOpacity
-          style={styles.roundBtn}
-          onPress={() => router.push('/(app)/notifications')}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 4 }}
-          accessibilityLabel={unread > 0 ? APP_SHELL.notificationsUnread(unread) : APP_SHELL.notifications}
-          accessibilityRole="button"
-        >
-          <Icon name="bell" size={20} color={colors.textPrimary} />
-          {unread > 0 && <View style={styles.dot} />}
-        </TouchableOpacity>
-      ) : showNotifications ? (
+      {STAGE_B_ENABLED ? null : showNotifications ? (
         <TouchableOpacity
           style={styles.iconBtn}
           onPress={() => router.push('/(app)/notifications')}
@@ -139,7 +136,7 @@ export default function ScreenHeaderBar({
 
       {/* A screen's extra takes the same 36pt slot as the bell, so every page's
           filter lands in the same place without styling its own wrapper. */}
-      {rightExtra ? <View style={styles.iconBtn}>{rightExtra}</View> : (showNotifications ? null : <View style={styles.iconBtn} />)}
+      {rightExtra ? <View style={styles.iconBtn}>{rightExtra}</View> : (showNotifications || STAGE_B_ENABLED ? null : <View style={styles.iconBtn} />)}
       {STAGE_B_ENABLED && showSearch ? <StageBSearch onPress={onSearchPress ?? (() => router.push('/(app)/search'))} label={searchLabel} /> : null}
       </View>
     </View>

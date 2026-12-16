@@ -156,3 +156,4 @@ Plain words: the iPhone Home page under the three Up next cards now follows the 
 - Not exercised: swipes, Top 10 chart (no chart data on Staging), dark theme, small phones, Seen it / Not for me taps. Test `scripts/tests/titlePageIndexWrite.test.mjs` fails (not touched by this work; look before PR).
 - Next: Figma "Remind me" decision, web parity for the swap if wanted, walk remaining screens.
 - 16 Dec: removed the 'Because you loved' row from the returning iPhone Home page (Savannah's request).
+- 16 Dec: iPhone header on every Stage B screen: notifications bell left, wordmark/title centred, Search right.
