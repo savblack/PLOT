@@ -21,7 +21,7 @@
  * @param {string} args.source
  * @param {object} deps
  * @param {(mediaType: string, id: number) => Promise<{ ok: boolean, data: any, retryable: boolean }>} deps.getDetails
- * @param {(id: number) => boolean} deps.isInList
+ * @param {(id: number, ref?: string | { media_type?: string, title?: string }) => boolean} deps.isInList
  * @param {(item: object, opts?: { source?: string }) => Promise<any>} deps.addToList
  * @param {(event: string, props?: object) => void} deps.track
  * @param {object} deps.EVENTS
@@ -34,7 +34,7 @@ export async function drainPendingPicks({ picks, source }, deps) {
   for (const pick of picks) {
     const { tmdb_id, media_type } = pick;
 
-    if (isInList(tmdb_id)) {
+    if (isInList(tmdb_id, media_type)) {
       // No add happens, so this is where the (already_saved) signal is emitted.
       track(EVENTS.WATCHLIST_SAVED, { tmdb_id, media_type, source, already_saved: true });
       result.already_saved += 1;
@@ -57,7 +57,7 @@ export async function drainPendingPicks({ picks, source }, deps) {
     }, { source }));
 
     // A concurrent add (or a slow isInList) still counts as saved.
-    if (added || isInList(tmdb_id)) result.saved += 1;
+    if (added || isInList(tmdb_id, { media_type, title: details.title || details.name })) result.saved += 1;
     else result.failed += 1;
   }
 

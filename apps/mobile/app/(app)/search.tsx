@@ -427,7 +427,7 @@ export default function SearchScreen() {
             const facts = rowFacts(item, genres || [], art);
             const mediaType = item.data.media_type === 'tv' ? 'tv' : 'movie';
             const titleId = Number(item.data.id);
-            const inList = item.kind === 'title' && Number.isFinite(titleId) && watchlist.isInList(titleId);
+            const inList = item.kind === 'title' && Number.isFinite(titleId) && watchlist.isInList(titleId, item.data);
             const watched = item.kind === 'title' && Number.isFinite(titleId) && history.isWatched(titleId, mediaType);
             return (
               <Pressable

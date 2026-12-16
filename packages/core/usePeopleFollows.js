@@ -3,6 +3,7 @@ import { supabase } from './supabase.js';
 import { callAuthenticatedFunction } from './functions.js';
 import { alertWriteError } from './usePremiumAlerts.js';
 import { shiftDay } from './peopleFeed.js';
+import { readAllPages } from './pagedRead.js';
 
 /**
  * The people someone follows (person_alerts), shared by every surface that
@@ -21,7 +22,7 @@ import { shiftDay } from './peopleFeed.js';
 
 /** @typedef {{ tmdb_person_id: number, name: string, profile_path: string | null, known_for: string | null, created_at?: string }} Follow */
 
-let store = /** @type {{ userId: string | null, follows: Follow[], loaded: boolean, feedVersion: number }} */ ({ userId: null, follows: [], loaded: false, feedVersion: 0 });
+let store = /** @type {{ userId: string | null, follows: Follow[], loaded: boolean, failed: boolean, feedVersion: number }} */ ({ userId: null, follows: [], loaded: false, failed: false, feedVersion: 0 });
 const subscribers = new Set();
 let inflight = /** @type {Promise<void> | null} */ (null);
 
@@ -30,15 +31,56 @@ function setStore(next) {
   subscribers.forEach(fn => fn(store));
 }
 
+/**
+ * Everyone a user follows. Paged, because one request stops at 1,000 rows
+ * with no error. Names repeat, so the person id (unique per user: the table's
+ * key is user_id + tmdb_person_id) breaks ties and pages never overlap.
+ * @param {string} userId
+ * @returns {Promise<Follow[]>} throws if any page fails
+ */
+export function readFollows(userId) {
+  return readAllPages((from, to) => supabase.from('person_alerts')
+    .select('tmdb_person_id, name, profile_path, known_for, created_at')
+    .eq('user_id', userId)
+    .order('name')
+    .order('tmdb_person_id')
+    .range(from, to));
+}
+
+/**
+ * people_feed rows for these people from `since` on. Paged for the same
+ * reason: 500 people with a few titles each pass 1,000 rows easily, and the
+ * cut was arbitrary because the read had no order. Ordered by the table's
+ * primary key (tmdb_person_id, media_type, tmdb_id, season_number).
+ * @param {number[]} personIds @param {string} since YYYY-MM-DD
+ * @returns {Promise<any[]>} throws if any page fails
+ */
+export function readPeopleFeed(personIds, since) {
+  return readAllPages((from, to) => supabase.from('people_feed').select('*')
+    .in('tmdb_person_id', personIds)
+    .gte('release_date', since)
+    .order('tmdb_person_id')
+    .order('media_type')
+    .order('tmdb_id')
+    .order('season_number')
+    .range(from, to));
+}
+
 async function load(userId) {
   if (inflight && store.userId === userId) return inflight;
-  setStore({ userId, follows: [], loaded: false });
+  setStore({ userId, follows: [], loaded: false, failed: false });
   inflight = (async () => {
-    const { data } = await supabase.from('person_alerts')
-      .select('tmdb_person_id, name, profile_path, known_for, created_at')
-      .eq('user_id', userId)
-      .order('name');
-    if (store.userId === userId) setStore({ follows: data ?? [], loaded: true });
+    try {
+      const follows = await readFollows(userId);
+      if (store.userId === userId) setStore({ follows, loaded: true, failed: false });
+    } catch (e) {
+      // The read used to drop its error, so a failed load looked exactly like
+      // following nobody. It still shows an empty list (there is nothing to
+      // show), but it is logged, flagged, and tried again by the next surface
+      // that mounts.
+      console.error('[usePeopleFollows] load failed', e);
+      if (store.userId === userId) setStore({ follows: [], loaded: true, failed: true });
+    }
   })();
   try { await inflight; } finally { inflight = null; }
 }
@@ -71,7 +113,7 @@ export function usePeopleFollows(userId) {
 
   useEffect(() => {
     if (!userId) return;
-    if (store.userId !== userId || (!store.loaded && !inflight)) load(userId);
+    if (store.userId !== userId || ((!store.loaded || store.failed) && !inflight)) load(userId);
   }, [userId]);
 
   const mine = snapshot.userId === userId && !!userId;
@@ -130,10 +172,14 @@ export function usePeopleFeed(personIds, { today, version = 0 }) {
   useEffect(() => {
     if (!personIds.length) return;
     let active = true;
-    supabase.from('people_feed').select('*')
-      .in('tmdb_person_id', personIds.slice(0, 500))
-      .gte('release_date', shiftDay(today, -60))
-      .then(({ data }) => { if (active) setState({ key, rows: data ?? [] }); });
+    readPeopleFeed(personIds.slice(0, 500), shiftDay(today, -60)).then(
+      rows => { if (active) setState({ key, rows }); },
+      (e) => {
+        // A failed page shows no feed rather than part of one.
+        console.error('[usePeopleFeed] load failed', e);
+        if (active) setState({ key, rows: [] });
+      },
+    );
     return () => { active = false; };
     // personIds is captured through key.
     // eslint-disable-next-line react-hooks/exhaustive-deps
