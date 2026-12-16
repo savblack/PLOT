@@ -42,8 +42,10 @@ So:
   daily via `.github/workflows/db-write-paths.yml` and on any PR touching migrations.
   Read-only; it deliberately does not write-and-rollback, because `http_request` triggers
   on `profiles`/`feedback` are not reliably transactional.
-- **A migration merged to `main` applies to PRODUCTION automatically** via the Supabase
-  GitHub integration. There is no staging gate — write it as if it runs immediately.
+- **A migration merged to `main` applies to PRODUCTION automatically** through
+  `.github/workflows/supabase-deploy.yml` (`scripts/production-apply-migrations.mjs`; there is
+  no Supabase GitHub integration). There is no staging gate — write it as if it runs
+  immediately.
 - **Staging follows main.** `.github/workflows/staging-migrate.yml` runs
   `pnpm run staging:migrate` (`scripts/staging-apply-migrations.mjs`) on every push to
   `main` that touches `supabase/migrations/`. It applies each migration Staging has not

@@ -1,5 +1,14 @@
 name: Supabase deploy guard
 
+# UPDATE 2026-12-16: Plot's Supabase dashboard has no GitHub integration, so
+# the check runs this file reads below never exist, and the history that follows
+# describes a deploy path that was never connected. Deploys now come from
+# .github/workflows/supabase-deploy.yml. This guard is kept as the independent
+# check: the database assertion (does production's migration list have this
+# commit's migrations?) is what decides, and the integration-verdict step now
+# just times out as `unknown`. Wording below that says "the integration" means
+# "whatever deploys to production".
+#
 # The Supabase GitHub integration applies migrations and redeploys
 # `supabase/functions/*` to PRODUCTION on every push to main. It runs out of
 # band, so when it fails the merge is still green and nothing in this repo
