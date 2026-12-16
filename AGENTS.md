@@ -334,7 +334,7 @@ Before reading or changing a connected product, check the account. Stop if it is
 - Mail and logins `sav.black@outlook.com` and `savannah@theplot.tv`.
 - Supabase: `PLOT Staging` for ordinary work. Production only when she explicitly asked for production, and a write there still waits for a yes.
 - PostHog: the private project named Plot.
-- Linear: the `savblack` workspace, team PLO.
+- Issue tracker: GitHub issues in `savblack/PLOT`. Do not file or update anything in Linear: from 16 Dec 2026 Savannah is starting Linear fresh, and nothing goes in Linear until she says so. Content work (social, articles, trailers, newsletter) stays on the Notion Plot board.
 
 ## Completion format & quality bar
 
