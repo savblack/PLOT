@@ -526,7 +526,7 @@ export const UNIFIED_SEARCH_LIMITS = { collections: 2, titles: 8, people: 4, fri
  * @property {string} key Stable React key, unique across kinds.
  * @property {Record<string, any>} data The raw record: a TMDB collection hit,
  *   a TMDB title (with media_type), a TMDB person, a search_users row, or
- *   (kind 'catalog') a book, audiobook or game from catalog-search.
+ *   (kind 'catalog') a book, audiobook, game, anime or manga from catalog-search.
  */
 
 /**
@@ -598,9 +598,11 @@ export function mergeSearchResults(buckets = {}, { scope = 'all', limits = {}, t
  * ratings is the most-played game on IGDB and an unremarkable movie on TMDB.
  * Taken from live searches on 14 Dec 2026 (the best-known title of each:
  * TMDB about 30,000 votes, IGDB about 6,000 ratings, Open Library about
- * 25,000 reading-log entries).
+ * 25,000 reading-log entries). AniList's `popularity` (how many people have
+ * the title on a list) tops out near 150,000 for the best-known anime; manga
+ * share the ceiling.
  */
-export const REACH_CEILING = Object.freeze({ screen: 30000, game: 6000, book: 25000 });
+export const REACH_CEILING = Object.freeze({ screen: 30000, game: 6000, book: 25000, anime: 150000 });
 /** TMDB's popularity figure for a title everybody is looking up this week. */
 const SCREEN_POPULARITY_CEILING = 200;
 /** A title nobody has rated yet still ranks by how well its name matches. */
@@ -624,7 +626,9 @@ const logShare = (count, ceiling) => {
  * - A game: IGDB's `total_rating_count`, as `reach` (mediaCatalog.js).
  * - A book or audiobook: Open Library's `readinglog_count`, as `reach`.
  *
- * @param {'screen'|'game'|'book'|'audiobook'} kind
+ * - An anime or manga: AniList's `popularity`, as `reach`.
+ *
+ * @param {'screen'|'game'|'book'|'audiobook'|'anime'|'manga'} kind
  * @param {{ vote_count?: number, popularity?: number, reach?: number|null }} data
  * @returns {number}
  */
@@ -635,6 +639,7 @@ export function resultReach(kind, data = {}) {
       0.85 * logShare(data?.popularity, SCREEN_POPULARITY_CEILING),
     );
   }
+  if (kind === 'anime' || kind === 'manga') return logShare(data?.reach, REACH_CEILING.anime);
   return logShare(data?.reach, kind === 'game' ? REACH_CEILING.game : REACH_CEILING.book);
 }
 
@@ -651,7 +656,7 @@ export function resultRank(match, reach) {
 }
 
 /**
- * Put books, audiobooks and games into the one list (Savannah, 13 Dec 2026:
+ * Put books, audiobooks, games, anime and manga into the one list (Savannah, 13 Dec 2026:
  * one list ordered by relevance, not a second section under it), so that
  * what most people mean by the search comes first whatever kind of thing it
  * is (Savannah, 14 Dec 2026: "grand theft auto" is a game before it is a
@@ -659,7 +664,7 @@ export function resultRank(match, reach) {
  *
  * Each result gets a rank from two things (resultRank): how well its name
  * answers what was typed, and how well known it is among its own kind
- * (resultReach). Books and games are sorted by that rank. Movies and TV keep
+ * (resultReach). Everything from the catalog is sorted by that rank. Movies and TV keep
  * the order their source gave them, which is already tuned (mergeSearchResults),
  * and the two runs are woven: a book or game goes above the next movie or
  * show only when it outranks that one and every movie and show after it. So
@@ -669,7 +674,7 @@ export function resultRank(match, reach) {
  * turns (best movie, best book, second movie, second book), which is also
  * what happens when no result carries any numbers. The viewer's own saved titles stay first. Franchises,
  * people and accounts stay where they were: with no movie or show in the
- * list, books and games go after the franchises and before people.
+ * list, everything from the catalog goes after the franchises and before people.
  *
  * @param {UnifiedSearchItem[]} items mergeSearchResults' list (with the viewer's own titles first, if any).
  * @param {any[]} catalog Results from catalog-search; one with no id is skipped (it can be neither opened nor saved).

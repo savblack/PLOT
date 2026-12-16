@@ -11,19 +11,21 @@ import { reportActionFailure, readOnlyRefusalMessage, FAILED_ACTIONS } from '../
 import { FREE_PLAN } from '../../copy/freePlan.js';
 import { createInMemorySupabase } from '../support/inMemorySupabase.js';
 
-test('every kind belongs to one of the three types', () => {
-  assert.deepEqual(TYPE_GROUPS, ['screen', 'books', 'games']);
+test('every kind belongs to one of the four types', () => {
+  assert.deepEqual(TYPE_GROUPS, ['screen', 'books', 'games', 'anime']);
   assert.equal(typeGroupFor('movie'), 'screen');
   assert.equal(typeGroupFor('tv'), 'screen');
   assert.equal(typeGroupFor('book'), 'books');
   assert.equal(typeGroupFor('audiobook'), 'books');
   assert.equal(typeGroupFor('game'), 'games');
+  assert.equal(typeGroupFor('anime'), 'anime');
+  assert.equal(typeGroupFor('manga'), 'anime');
   assert.equal(typeGroupFor('podcast'), null);
   assert.equal(typeGroupFor('toString'), null);
   assert.equal(typeGroupFor(undefined), null);
 });
 
-const EVERYTHING = { screen: 'full', books: 'full', games: 'full', everything: true, needsChoice: false, freeType: null };
+const EVERYTHING = { screen: 'full', books: 'full', games: 'full', anime: 'full', everything: true, needsChoice: false, freeType: null };
 
 test('Premium and the 14 days open everything, whatever was picked before', () => {
   assert.deepEqual(typeAccess({ isPremium: true }), EVERYTHING);
@@ -34,14 +36,17 @@ test('Premium and the 14 days open everything, whatever was picked before', () =
 
 test('a picked type stays in full and the others become read-only', () => {
   assert.deepEqual(typeAccess({ trialEnded: true, freeType: 'books' }),
-    { screen: 'read_only', books: 'full', games: 'read_only', everything: false, needsChoice: false, freeType: 'books' });
+    { screen: 'read_only', books: 'full', games: 'read_only', anime: 'read_only', everything: false, needsChoice: false, freeType: 'books' });
   assert.equal(typeAccess({ freeType: 'screen' }).games, 'read_only');
   assert.equal(typeAccess({ freeType: 'screen' }).screen, 'full');
+  assert.equal(typeAccess({ freeType: 'screen' }).anime, 'read_only');
+  assert.deepEqual(typeAccess({ trialEnded: true, freeType: 'anime' }),
+    { screen: 'read_only', books: 'read_only', games: 'read_only', anime: 'full', everything: false, needsChoice: false, freeType: 'anime' });
 });
 
 test('after the 14 days with nothing picked, the person has to choose', () => {
   assert.deepEqual(typeAccess({ trialEnded: true }),
-    { screen: 'read_only', books: 'read_only', games: 'read_only', everything: false, needsChoice: true, freeType: null });
+    { screen: 'read_only', books: 'read_only', games: 'read_only', anime: 'read_only', everything: false, needsChoice: true, freeType: null });
   // A stored value that is not a type is no choice at all.
   assert.equal(typeAccess({ trialEnded: true, freeType: 'podcasts' }).needsChoice, true);
 });
@@ -57,6 +62,12 @@ test('canTrack follows the access for the kind\'s type', () => {
   assert.equal(canTrack(access, 'audiobook'), true);
   assert.equal(canTrack(access, 'movie'), false);
   assert.equal(canTrack(access, 'game'), false);
+  assert.equal(canTrack(access, 'anime'), false);
+  assert.equal(canTrack(access, 'manga'), false);
+  const animeAccess = typeAccess({ trialEnded: true, freeType: 'anime' });
+  assert.equal(canTrack(animeAccess, 'anime'), true);
+  assert.equal(canTrack(animeAccess, 'manga'), true);
+  assert.equal(canTrack(animeAccess, 'tv'), false);
   assert.equal(canTrack(access, 'podcast'), false);
   assert.equal(canTrack(typeAccess({ trialEnded: true }), 'movie'), false);
   assert.equal(canTrack(typeAccess(), 'game'), true);

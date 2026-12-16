@@ -3,7 +3,7 @@
  * writes movie and TV data for an account.
  *
  * The database already refuses those writes for a non-Premium account that
- * keeps Books or Games (the screen_read_only triggers, 20261207100000). This
+ * keeps Books, Games or Anime (the screen_read_only triggers, 20261207100000). This
  * exists so an import or a connected-account pull can stop before it starts,
  * with a sentence a person can read, instead of failing part-way with
  * `screen_read_only` after its retries.

@@ -9,6 +9,10 @@
  *   audiobook  its length once finished, otherwise the minutes listened.
  *   game       the hours the person recorded. A finished game with none
  *              recorded counts IGDB's main-story time instead, as an estimate.
+ *   anime      episodes watched x minutes per episode (every episode once
+ *              finished). Always an estimate, and shown as one.
+ *   manga      no time: chapters have no length. A started or finished manga
+ *              still counts as an item, with no minutes.
  * Nothing is counted for a row that is only planned, and a started row with
  * no page count, length or hours to go on is counted as `unknown`, never
  * guessed.
@@ -21,7 +25,7 @@ import { hoursForItem } from './mediaCatalog.js';
 import { calendarParts } from './historyStats.js';
 
 /** The kinds a library row can be, in the order totals are listed. */
-export const LIBRARY_KINDS = Object.freeze(['book', 'audiobook', 'game']);
+export const LIBRARY_KINDS = Object.freeze(['book', 'audiobook', 'game', 'anime', 'manga']);
 /** Every kind a combined total can hold, in display order. */
 export const STAT_KINDS = Object.freeze(['movie', 'tv', ...LIBRARY_KINDS]);
 
@@ -32,10 +36,10 @@ export const STAT_KINDS = Object.freeze(['movie', 'tv', ...LIBRARY_KINDS]);
  * @property {number|string|null} progress_value
  * @property {string|null} progress_unit
  * @property {string|null} finished_at
- * @property {{ kind: string, media_book?: any, media_audiobook?: any, media_game?: any }|null} media_items
+ * @property {{ kind: string, media_book?: any, media_audiobook?: any, media_game?: any, media_anime?: any }|null} media_items
  *
  * @typedef {{ minutes: number, items: number, unknown: number, estimated: boolean }} KindTotal
- *   `items` is how many rows added time; `unknown` how many were started but
+ *   `items` is how many rows added time (or, for manga, were read); `unknown` how many were started but
  *   had nothing to count; `estimated` whether any of the minutes are a guess.
  */
 
@@ -67,6 +71,15 @@ export function libraryRowMinutes(row) {
     const minutes = finished && length ? length : (length ? Math.min(listened, length) : listened);
     return { kind, minutes: Math.round(minutes), estimated: false };
   }
+  if (kind === 'anime') {
+    const anime = one(row.media_items.media_anime);
+    const each = positive(anime.duration_min);
+    const total = positive(anime.episodes);
+    const watched = finished && total ? total : (row.progress_unit === 'episodes' ? (total ? Math.min(progress, total) : progress) : 0);
+    const minutes = Math.round(hoursForItem('anime', { episodes: watched, durationMinutes: each }) * 60);
+    return { kind, minutes, estimated: minutes > 0 };
+  }
+  if (kind === 'manga') return none;
   const played = row.progress_unit === 'hours' ? hoursForItem('game', { hoursPlayed: progress }) * 60 : 0;
   if (played) return { kind, minutes: Math.round(played), estimated: false };
   const mainStory = finished ? positive(one(row.media_items.media_game).time_to_beat_main_min) : 0;
@@ -83,7 +96,7 @@ export function libraryRowMinutes(row) {
  *
  * @param {StatsRow[]} rows
  * @param {{ year?: number|null }} [options]
- * @returns {{ byKind: Record<'book'|'audiobook'|'game', KindTotal>, minutes: number, estimated: boolean }}
+ * @returns {{ byKind: Record<'book'|'audiobook'|'game'|'anime'|'manga', KindTotal>, minutes: number, estimated: boolean }}
  */
 export function libraryMinutes(rows, { year = null } = {}) {
   const byKind = Object.fromEntries(LIBRARY_KINDS.map((k) => [k, { minutes: 0, items: 0, unknown: 0, estimated: false }]));
@@ -96,6 +109,8 @@ export function libraryMinutes(rows, { year = null } = {}) {
       total.minutes += minutes;
       total.items += 1;
       total.estimated = total.estimated || estimated;
+    } else if (kind === 'manga') {
+      total.items += 1; // no minutes to add, but it was read
     } else {
       total.unknown += 1;
     }

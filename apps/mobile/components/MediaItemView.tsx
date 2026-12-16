@@ -1,5 +1,5 @@
 /**
- * A book's, audiobook's or game's own page. Hidden while MEDIA_CATALOG_ENABLED
+ * A book's, audiobook's, game's, anime's or manga's own page. Hidden while MEDIA_CATALOG_ENABLED
  * is off (the screen sends you to Library). The RN counterpart of web's
  * MediaItemPage.jsx: loading, saving and every fact shown come from
  * @plot/core (useMediaItem, mediaItemPage, mediaLibrary).
@@ -42,7 +42,7 @@ const POSTER_W = 132;
 type AlsoAsLink = { kind: 'movie' | 'tv' | 'book'; title: string; year: number | null; id?: string; tmdbId?: number };
 
 function Progress({ unit, value, disabled, onSave }: {
-  unit: 'percent' | 'minutes' | 'hours'; value: number | null; disabled: boolean; onSave: (value: number | null) => void;
+  unit: 'percent' | 'minutes' | 'hours' | 'episodes' | 'chapters'; value: number | null; disabled: boolean; onSave: (value: number | null) => void;
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -102,7 +102,7 @@ export default function MediaItemView({ itemId }: { itemId: string }) {
     // Their free plan keeps something else: show what they saved and why it
     // cannot change. Removing it is still allowed.
     const readOnly = !canTrack(access, item.kind);
-    const group = typeGroupFor(item.kind) as 'screen' | 'books' | 'games' | null;
+    const group = typeGroupFor(item.kind) as 'screen' | 'books' | 'games' | 'anime' | null;
     body = (
       <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingBottom: insets.bottom + TAB_BAR_CLEARANCE }} keyboardShouldPersistTaps="handled">
         <View style={styles.head}>
@@ -143,7 +143,7 @@ export default function MediaItemView({ itemId }: { itemId: string }) {
               <>
                 <Progress
                   key={`${row.id}:${row.progress_value}`}
-                  unit={row.progress_unit as 'percent' | 'minutes' | 'hours'}
+                  unit={row.progress_unit as 'percent' | 'minutes' | 'hours' | 'episodes' | 'chapters'}
                   value={row.progress_value}
                   disabled={busy}
                   onSave={page.setProgress}
@@ -205,7 +205,7 @@ export default function MediaItemView({ itemId }: { itemId: string }) {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
-      {/* Always to Library's Books and games view, as web's link does. Going
+      {/* Always to Library's Books, games and anime view, as web's link does. Going
           back through the tab history lands on Home whenever this page was
           opened from a link, and the button says where it goes. */}
       <BackBar label={MEDIA_ITEM.back} onBack={() => router.navigate(`/(app)/my-lists?${LIBRARY_TAB_PARAM}=media` as Href)} />

@@ -101,7 +101,7 @@ test('searchCatalog asks the function, and skips a term that is too short', asyn
 test('searchCatalog names every source as failed when the function cannot be reached', async () => {
   const { client } = setup();
   stubCatalog(client, { data: null, error: { message: 'down' } });
-  assert.deepEqual(await searchCatalog('anything'), { results: [], failed: ['book', 'game'] });
+  assert.deepEqual(await searchCatalog('anything'), { results: [], failed: ['book', 'game', 'anime', 'manga'] });
   client.functions = { invoke: async () => { throw new Error('network'); } };
   assert.deepEqual(await searchCatalog('anything', { kinds: ['game'] }), { results: [], failed: ['game'] });
 });

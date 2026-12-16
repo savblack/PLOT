@@ -125,7 +125,7 @@ export function CuratedListPanel({ curated, user, profile, customLists, track, o
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const art = useUserArtwork();
-  // Their free plan keeps Books or Games: copying the list adds movies and
+  // Their free plan keeps Books, Games or Anime: copying the list adds movies and
   // shows, which is refused. Null outside the app shell (Storybook).
   const screenReadOnly = useOptionalAppData()?.screenReadOnly ?? false;
   const [state, setState] = useState<SaveState>({ status: 'idle', message: '', listId: null });

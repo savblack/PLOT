@@ -43,35 +43,35 @@ test('a plain /history link lands on the History tab', async ({ page }) => {
   await expect(page.getByText('Everything watched')).toBeVisible();
 });
 
-test('books and games are off: no third tab, and a ?tab=media link opens Lists', async ({ page }) => {
+test('books, games and anime are off: no third tab, and a ?tab=media link opens Lists', async ({ page }) => {
   await page.goto(at('/my-lists?tab=media'));
   await expect(page.getByRole('tablist', { name: 'Library' }).getByRole('tab')).toHaveText(['Lists', 'History']);
   await expect(page.getByText('Every list')).toBeVisible();
 });
 
-test('with books and games on, every item is drawn as the same poster a movie gets', async ({ page }) => {
+test('with books, games and anime on, every item is drawn as the same poster a movie gets', async ({ page }) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(`${url}?catalog=1`);
 
   const tabs = page.getByRole('tablist', { name: 'Library' });
-  await expect(tabs.getByRole('tab')).toHaveText(['Lists', 'History', 'Books and games']);
-  await tabs.getByRole('tab', { name: 'Books and games' }).click();
+  await expect(tabs.getByRole('tab')).toHaveText(['Lists', 'History', 'Books, games and anime']);
+  await tabs.getByRole('tab', { name: 'Books, games and anime' }).click();
   await expect(page.getByTestId('address')).toHaveText('/my-lists?tab=media');
 
   const cards = page.locator('.media-lib-card');
-  await expect(cards).toHaveCount(3);
-  await expect(cards.locator('.media-card-meta')).toHaveText(['Book · Reading', 'Audiobook · Want to listen', 'Game · Beaten']);
+  await expect(cards).toHaveCount(5);
+  await expect(cards.locator('.media-card-meta')).toHaveText(['Book · Reading', 'Audiobook · Want to listen', 'Game · Beaten', 'Anime · Watching', 'Manga · Want to read']);
   await expect(page.getByRole('progressbar', { name: '45% through' })).toBeVisible();
 
-  // One shape for all three: the tall cover, the square cover and the missing
+  // One shape for every kind: the tall cover, the square cover and the missing
   // cover all fill a frame of the same size, two wide by three tall.
   const frames = await cards.locator('.media-card-img').evaluateAll(nodes => nodes.map(node => {
     const { width, height } = node.getBoundingClientRect();
     return { width: Math.round(width), ratio: Math.round((height / width) * 100) / 100 };
   }));
   expect(new Set(frames.map(frame => frame.width)).size).toBe(1);
-  expect(frames.map(frame => frame.ratio)).toEqual([1.5, 1.5, 1.5]);
+  expect(frames.map(frame => frame.ratio)).toEqual([1.5, 1.5, 1.5, 1.5, 1.5]);
   // The square cover is zoomed to fill its frame, not letterboxed.
   const square = cards.nth(1).locator('img');
   await expect(square).toHaveCSS('object-fit', 'cover');
@@ -87,6 +87,10 @@ test('with books and games on, every item is drawn as the same poster a movie ge
   await show.getByRole('radio', { name: /Games/ }).click();
   await expect(cards).toHaveCount(1);
   await expect(cards.locator('.media-card-title')).toHaveText(['A made-up game']);
+  await show.getByRole('radio', { name: /Anime/ }).click();
+  await expect(cards.locator('.media-card-title')).toHaveText(['A made-up anime']);
+  await show.getByRole('radio', { name: /Manga/ }).click();
+  await expect(cards.locator('.media-card-title')).toHaveText(['A made-up manga']);
   await show.getByRole('radio', { name: /All/ }).click();
   await expect(cards).toHaveCount(3);
 

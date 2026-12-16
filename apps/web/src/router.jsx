@@ -169,7 +169,7 @@ const router = createBrowserRouter([
       { path: 'insights', element: gated(INSIGHTS_ENABLED, <InsightsView />) },
       { path: 'my-lists', element: wrap(<LibraryView />) },
       { path: 'my-lists/:key', element: wrap(<ListPage />) },
-      // A book's, audiobook's or game's own page. Sends you Home while books and games are off.
+      // A book's, audiobook's, game's, anime's or manga's own page. Sends you Home while books, games and anime are off.
       { path: 'media/:itemId', element: gated(MEDIA_CATALOG_ENABLED, <MediaItemPage />) },
       { path: 'search',   element: wrap(<SearchView />) },
       { path: 'person/:personId', element: gated(TALENT_PAGES_ENABLED, <TalentPage />) },

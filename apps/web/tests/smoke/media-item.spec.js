@@ -82,6 +82,29 @@ test('every kind gets the same poster: a square audiobook cover and a missing ga
   expect(new Set([book.width, audiobook.width, game.width]).size).toBe(1);
 });
 
+test('an anime and a manga show their facts, their own status words and their own progress box', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(`${url}?kind=anime&saved=1`);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('A made-up anime');
+  await expect(page.getByText('2022 · Made by Studio One')).toBeVisible();
+  await expect(page.getByText('TV series · 12 episodes · 24 min per episode · Fall 2022')).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: 'Your status' }).getByRole('radio')).toHaveText(['Want to watch', 'Watching', 'Watched', 'Paused', "Didn't finish"]);
+  await page.getByLabel('Episodes watched').fill('abc');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Enter the episodes as a number.');
+  await page.getByLabel('Episodes watched').fill('5');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByTestId('log').getByRole('listitem')).toHaveText(['progress 5']);
+
+  await page.goto(`${url}?kind=manga&saved=1`);
+  await expect(page.getByText('2019 · By Author One')).toBeVisible();
+  await expect(page.getByText('Manga · 9 volumes · 80 chapters')).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: 'Your status' }).getByRole('radio')).toHaveText(['Want to read', 'Reading', 'Read', 'Paused', "Didn't finish"]);
+  await expect(page.getByLabel('Chapters read')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('signed out, the page reads but offers nothing to save; missing details say they are on the way', async ({ page }) => {
   await page.goto(`${url}?kind=audiobook&out=1&pending=1`);
   await expect(page.getByText('Sign in to save this and keep track of it.')).toBeVisible();
@@ -117,7 +140,7 @@ test('the question at the end of the 14 days: Premium, or one pick that is confi
   await expect(dialog.getByRole('link', { name: 'Go Premium' })).toHaveAttribute('href', '/pricing?from=%2Fmy-lists');
   await expect(dialog.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
   const options = dialog.getByRole('radiogroup', { name: 'Keep one for free' });
-  await expect(options.getByRole('radio')).toHaveText(['Movies and TV', 'Books and audiobooks', 'Games']);
+  await expect(options.getByRole('radio')).toHaveText(['Movies and TV', 'Books and audiobooks', 'Games', 'Anime and manga']);
   await expect(dialog.getByText('You can change this later in Settings.')).toBeVisible();
 
   // Nothing picked: nothing to confirm, and Escape does not close it.
@@ -156,7 +179,7 @@ test('Settings shows what a free account keeps and lets it change, once every 30
   const dialog = page.getByRole('dialog', { name: 'Change what you track for free' });
   await expect(dialog.getByText('Books and audiobooks will become read-only. Everything you saved stays in your library.')).toBeVisible();
   // What they keep now is not offered, and there is no pitch here.
-  await expect(dialog.getByRole('radio')).toHaveText(['Movies and TV', 'Games']);
+  await expect(dialog.getByRole('radio')).toHaveText(['Movies and TV', 'Games', 'Anime and manga']);
   await expect(dialog.getByRole('link', { name: 'Go Premium' })).toHaveCount(0);
   await expect(dialog.getByText('You can change again in 30 days.')).toBeVisible();
 

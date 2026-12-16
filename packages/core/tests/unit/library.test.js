@@ -34,10 +34,10 @@ test('only ?tab=history opens History; anything else is Lists', () => {
   assert.equal(libraryTabFromParams(null), 'lists');
 });
 
-test('books and games are a third Library tab only while their switch is on', () => {
+test('books, games and anime are a third Library tab only while their switch is on', () => {
   assert.deepEqual(libraryTabs({ mediaCatalog: false }).map(tab => tab.id), ['lists', 'history']);
   const on = libraryTabs({ mediaCatalog: true });
-  assert.deepEqual(on.map(tab => [tab.id, tab.label]), [['lists', 'Lists'], ['history', 'History'], ['media', 'Books and games']]);
+  assert.deepEqual(on.map(tab => [tab.id, tab.label]), [['lists', 'Lists'], ['history', 'History'], ['media', 'Books, games and anime']]);
   // The app's own tabs follow the switch.
   assert.deepEqual(LIBRARY_TABS, libraryTabs({ mediaCatalog: MEDIA_CATALOG_ENABLED }));
 

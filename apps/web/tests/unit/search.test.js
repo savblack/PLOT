@@ -286,3 +286,27 @@ test('a title the viewer already saved stays first, however well known the rest 
   const woven = weaveCatalogResults([own, screen(1, 'Night Garden', { vote_count: 20000 })], [{ id: 'g1', kind: 'game', title: 'Night Garden', reach: 6000 }], 'night garden');
   assert.deepEqual(woven.map(item => item.key), ['library-movie-7', 'catalog-g1', 'title-movie-1']);
 });
+
+test('an anime ranks by AniList popularity against its own ceiling', () => {
+  assert.equal(REACH_CEILING.anime, 150000);
+  assert.equal(resultReach('anime', { reach: 150000 }), 1);
+  assert.equal(resultReach('manga', { reach: 150000 }), 1);
+  assert.equal(resultReach('anime', { reach: 0 }), 0);
+  assert.equal(resultReach('anime', {}), 0);
+  assert.ok(resultReach('anime', { reach: 15000 }) > resultReach('anime', { reach: 1500 }));
+  // The same count is far less known as an anime than as a game.
+  assert.ok(resultReach('anime', { reach: 5000 }) < resultReach('game', { reach: 5000 }));
+});
+
+test('weaveCatalogResults puts a popular anime and a modest manga above a stub movie, in rank order', () => {
+  const items = [
+    { kind: 'title', key: 'title-movie-1', data: { id: 1, media_type: 'movie', title: 'Night Garden', vote_count: 2 } },
+  ];
+  const catalog = [
+    { id: 'm1', kind: 'manga', title: 'Night Garden', reach: 900 },
+    { id: 'a1', kind: 'anime', title: 'Night Garden', reach: 140000 },
+  ];
+  assert.deepEqual(weaveCatalogResults(items, catalog, 'night garden').map(item => item.key), [
+    'catalog-a1', 'catalog-m1', 'title-movie-1',
+  ]);
+});

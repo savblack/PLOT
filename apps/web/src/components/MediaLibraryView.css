@@ -1,4 +1,4 @@
-/* The Books and games tab of Library. The poster itself is the shared
+/* The Books, games and anime tab of Library. The poster itself is the shared
    .media-card-img / -title / -meta from app.css, so a book, an audiobook and a
    game are drawn exactly like a movie. Only the page layout lives here. */
 .media-lib { padding: 0 var(--gut) 2rem; }

@@ -1,12 +1,13 @@
 /**
  * Shared catalog shapes for the stage D/E content types (books, audiobooks,
- * games). Pure functions only: no network, no env, no Supabase. The edge
+ * games, anime and manga). Pure functions only: no network, no env, no Supabase. The edge
  * function that talks to each provider calls these to turn a provider's
  * response into one `MediaItem` row, so web and mobile read the same shape.
  *
  * Sources (see the Plot pivot strategy, Notion):
  *   books      Open Library (search.json)
  *   games      IGDB (/v4/games)
+ *   anime, manga  AniList (GraphQL Media)
  * Hardcover (books, audiobooks) is added in a later slice once its response
  * shape has been checked against a live key.
  *
@@ -15,13 +16,13 @@
  */
 
 /**
- * @typedef {'book'|'audiobook'|'game'} MediaKind
- * @typedef {'books'|'games'} MediaGroup
+ * @typedef {'book'|'audiobook'|'game'|'anime'|'manga'} MediaKind
+ * @typedef {'books'|'games'|'anime'} MediaGroup
  *
  * @typedef {Object} MediaItem
  * @property {MediaKind} kind
  * @property {MediaGroup} group    Drives the free-type rule and the search chips.
- * @property {string} source       Provider name, e.g. 'openlibrary', 'igdb'.
+ * @property {string} source       Provider name, e.g. 'openlibrary', 'igdb', 'anilist'.
  * @property {string} sourceId     The provider's own ID, as a string.
  * @property {string} title
  * @property {string|null} releaseDate  ISO date (YYYY-MM-DD) or null.
@@ -31,9 +32,10 @@
  * @property {string[]} genres
  * @property {Array<{name: string, role: string}>} creators
  * @property {Record<string, string|string[]>} externalIds
- * @property {Object} extension    Fields for the per-type table (media_book, media_game).
+ * @property {Object} extension    Fields for the per-type table (media_book, media_game, media_anime, media_manga).
  * @property {number|null} [reach]  How many people have rated or logged it at its source
- *   (IGDB `total_rating_count`, Open Library `readinglog_count`). Sent with search results
+ *   (IGDB `total_rating_count`, Open Library `readinglog_count`,
+ *   AniList `popularity`). Sent with search results
  *   so the list can be ordered (search.js resultReach); not stored in the catalog.
  */
 
@@ -57,10 +59,20 @@ export const STATUS_LABELS = {
     planned: 'Want to play', in_progress: 'Playing', finished: 'Beaten',
     paused: 'Shelved', dropped: 'Dropped',
   },
+  anime: {
+    planned: 'Want to watch', in_progress: 'Watching', finished: 'Watched',
+    paused: 'Paused', dropped: 'Dropped',
+  },
+  manga: {
+    planned: 'Want to read', in_progress: 'Reading', finished: 'Read',
+    paused: 'Paused', dropped: 'Dropped',
+  },
 };
 
 /** The unit each kind's progress is stored in. */
-export const PROGRESS_UNITS = { book: 'percent', audiobook: 'minutes', game: 'hours' };
+export const PROGRESS_UNITS = {
+  book: 'percent', audiobook: 'minutes', game: 'hours', anime: 'episodes', manga: 'chapters',
+};
 
 /** Estimated reading time, used only by stats and labeled as an estimate. */
 export const MINUTES_PER_PAGE = 1.5;
@@ -79,6 +91,7 @@ export function statusLabel(kind, status) {
  * @returns {MediaGroup}
  */
 export function groupForKind(kind) {
+  if (kind === 'anime' || kind === 'manga') return 'anime';
   return kind === 'game' ? 'games' : 'books';
 }
 
@@ -146,7 +159,7 @@ export function bookGenres(subjects) {
 /**
  * A cover sized for a small row (search results), from the full-size address
  * the catalog stores. Open Library's "-L" is about 500px wide and its "-M"
- * about 180; IGDB's "t_cover_big" is 264px and "t_cover_small" 90. A 30pt
+ * about 180; AniList's "/cover/large/" is about 230px and "/cover/medium/" 100; IGDB's "t_cover_big" is 264px and "t_cover_small" 90. A 30pt
  * thumb on a 3x screen is 90px, so the smaller file is enough and arrives
  * several times sooner. Any other address is returned as it is.
  * @param {string|null|undefined} url
@@ -156,6 +169,8 @@ export function coverThumbUrl(url) {
   if (typeof url !== 'string' || !url) return null;
   if (url.startsWith('https://covers.openlibrary.org/')) return url.replace(/-L\.jpg$/, '-M.jpg');
   if (url.startsWith('https://images.igdb.com/')) return url.replace('/t_cover_big/', '/t_cover_small/');
+  // AniList's "large" is about 230px wide and its "medium" about 100.
+  if (url.startsWith('https://s4.anilist.co/')) return url.replace('/cover/large/', '/cover/medium/');
   return url;
 }
 
@@ -306,16 +321,159 @@ export function normalizeIgdbTimeToBeat(row) {
 }
 
 /**
+ * AniList's description is a little HTML (`<br>`, `<i>`, `<b>`, links) plus
+ * `~!spoiler!~` blocks, written by anyone who edits the entry. Returns plain
+ * text: breaks become newlines, tags go, spoilers go, the few entities
+ * AniList uses are decoded. Cut before any pattern runs and every pattern is
+ * bounded, so it is linear in the input whatever is planted in it.
+ * @param {unknown} raw
+ * @returns {string|null}
+ */
+export function anilistDescription(raw) {
+  if (typeof raw !== 'string') return null;
+  const text = raw.slice(0, DESCRIPTION_MAX * 3)
+    .replace(/\r\n?/g, '\n')
+    .replace(/<br ?\/?>/gi, '\n')
+    .replace(/<\/p>/gi, '\n\n')
+    .replace(/~!(?:(?!!~)[\s\S]){0,2000}!~/g, '')              // a spoiler block
+    .replace(/~!|!~/g, '')                                  // a marker with no partner
+    .replace(/<[^<>]{0,200}>/g, '')                         // any other tag
+    .replace(/&(?:nbsp|#160);/g, ' ')
+    .replace(/&quot;/g, '"')
+    .replace(/&(?:#39|apos|rsquo);/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&')                                 // last, so "&amp;lt;" stays "&lt;"
+    .replace(/[ \t]+/g, ' ')
+    .replace(/ \n/g, '\n')
+    .replace(/\n /g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  return text ? text.slice(0, DESCRIPTION_MAX) : null;
+}
+
+const MANGA_FORMATS = ['MANGA', 'NOVEL', 'ONE_SHOT'];
+
+/** A positive whole number, or null. */
+function wholeCount(value) {
+  const n = Number(value);
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+
+/**
+ * One Media from AniList's GraphQL API (POST https://graphql.anilist.co),
+ * requested with `isAdult: false` and the fields `id idMal type format status
+ * title{romaji english native} description(asHtml: true) startDate{year month
+ * day} season seasonYear episodes duration chapters volumes isAdult genres
+ * popularity coverImage{large} studios(isMain: true){nodes{name}}
+ * staff(perPage: 10){edges{role node{name{full}}}}`.
+ *
+ * Returns kind `anime` for type ANIME and `manga` for type MANGA (which holds
+ * manga, light novels and one-shots). An adult-flagged entry is null: Plot
+ * never surfaces one, whatever the request asked for. The release date is set
+ * only when AniList knows the year, month and day; a partial date keeps its
+ * year and has no release day.
+ * @param {Object} media
+ * @returns {MediaItem|null}
+ */
+/** An AniList cover, only from its own image host (the one the CSP allows). */
+function anilistCover(url) {
+  const clean = cleanString(url);
+  return clean && clean.startsWith('https://s4.anilist.co/') ? clean : null;
+}
+
+export function normalizeAnilistMedia(media) {
+  // Fail closed: anything not explicitly flagged non-adult is dropped.
+  if (!media || media.isAdult !== false) return null;
+  const id = Number(media.id);
+  if (!Number.isInteger(id) || id < 1) return null;
+  const t = media.title || {};
+  const title = cleanString(t.english) || cleanString(t.romaji) || cleanString(t.native);
+  if (!title) return null;
+  const format = cleanString(media.format);
+  const isManga = media.type === 'MANGA' || (media.type !== 'ANIME' && MANGA_FORMATS.includes(format));
+  const start = media.startDate || {};
+  const startYear = yearFrom(start.year);
+  const month = Number(start.month);
+  const day = Number(start.day);
+  const releaseDate = startYear && Number.isInteger(month) && month >= 1 && month <= 12
+    && Number.isInteger(day) && day >= 1 && day <= 31
+    ? `${startYear}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+    : null;
+  const mal = wholeCount(media.idMal);
+  const genres = Array.isArray(media.genres) ? media.genres.filter(cleanString) : [];
+  const studios = (Array.isArray(media.studios?.nodes) ? media.studios.nodes : [])
+    .map((n) => cleanString(n?.name)).filter(Boolean);
+  const base = {
+    group: 'anime',
+    source: 'anilist',
+    // AniList numbers anime and manga separately (anime 30 and manga 30 are
+    // different titles), but media_items is unique on (source, source_id).
+    sourceId: `${isManga ? 'manga' : 'anime'}:${id}`,
+    title,
+    releaseDate,
+    year: startYear ?? yearFrom(media.seasonYear),
+    coverUrl: anilistCover(media.coverImage?.large),
+    description: anilistDescription(media.description),
+    genres,
+    externalIds: { anilist: String(id), ...(mal ? { mal: String(mal) } : {}) },
+    reach: reachCount(media.popularity),
+  };
+  if (isManga) {
+    const creators = [];
+    const seen = new Set();
+    for (const edge of Array.isArray(media.staff?.edges) ? media.staff.edges : []) {
+      const name = cleanString(edge?.node?.name?.full);
+      const role = typeof edge?.role === 'string' ? edge.role.toLowerCase() : '';
+      if (!name) continue;
+      for (const [word, kind] of [['story', 'author'], ['art', 'artist']]) {
+        if (role.includes(word) && !seen.has(`${kind}:${name}`)) {
+          seen.add(`${kind}:${name}`);
+          creators.push({ name, role: kind });
+        }
+      }
+    }
+    return {
+      ...base,
+      kind: 'manga',
+      creators,
+      extension: {
+        format,
+        chapters: wholeCount(media.chapters),
+        volumes: wholeCount(media.volumes),
+        publishingStatus: cleanString(media.status),
+      },
+    };
+  }
+  return {
+    ...base,
+    kind: 'anime',
+    creators: studios.map((name) => ({ name, role: 'studio' })),
+    extension: {
+      format,
+      episodes: wholeCount(media.episodes),
+      durationMinutes: wholeCount(media.duration),
+      season: cleanString(media.season),
+      seasonYear: yearFrom(media.seasonYear),
+      studios,
+      airingStatus: cleanString(media.status),
+    },
+  };
+}
+
+/**
  * Hours a finished item adds to stats. Pages are an estimate; audiobook length
- * and game hours are as recorded. Returns 0 when there is nothing to count.
+ * and game hours are as recorded. An anime is episodes x minutes per episode,
+ * an estimate; a manga adds none. Returns 0 when there is nothing to count.
  * @param {MediaKind} kind
- * @param {{pageCount?: number|null, lengthMinutes?: number|null, hoursPlayed?: number|null}} facts
+ * @param {{pageCount?: number|null, lengthMinutes?: number|null, hoursPlayed?: number|null, episodes?: number|null, durationMinutes?: number|null}} facts
  * @returns {number}
  */
 export function hoursForItem(kind, facts = {}) {
   if (kind === 'book') return facts.pageCount > 0 ? (facts.pageCount * MINUTES_PER_PAGE) / 60 : 0;
   if (kind === 'audiobook') return facts.lengthMinutes > 0 ? facts.lengthMinutes / 60 : 0;
   if (kind === 'game') return facts.hoursPlayed > 0 ? facts.hoursPlayed : 0;
+  if (kind === 'anime') return facts.episodes > 0 && facts.durationMinutes > 0 ? (facts.episodes * facts.durationMinutes) / 60 : 0;
   return 0;
 }
 

@@ -98,7 +98,7 @@ function Row({ item, active, index, onHover, onSelect, watchlist, history, genre
     inList = watchlist.isInList(data.id, data);
     watched = history.isWatched(data.id, type);
   } else if (kind === 'catalog') {
-    // A book, audiobook or game: the same row, labelled as a movie's is.
+    // A book, audiobook, game, anime or manga: the same row, labelled as a movie's is.
     const card = catalogResultCard(data);
     thumb = card.coverUrl;
     title = card.title || MEDIA.unknown;

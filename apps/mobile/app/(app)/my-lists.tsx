@@ -488,7 +488,7 @@ export function MyListsScreen() {
   // picks another view (the Show menu or the back row), which clears it. That
   // way the same link works again later, with no effect to keep in step.
   const tabParam = Array.isArray(routeParams[LIBRARY_TAB_PARAM]) ? routeParams[LIBRARY_TAB_PARAM]?.[0] : routeParams[LIBRARY_TAB_PARAM];
-  // ?tab=media does the same for Books and games (web's link to that view),
+  // ?tab=media does the same for Books, games and anime (web's link to that view),
   // but only while the view exists (MEDIA_CATALOG_ENABLED, via MY_LISTS_TABS).
   const linkedTab = tabParam === 'history' || (tabParam === 'media' && TABS.some(t => t.id === 'media')) ? tabParam : null;
   const [tab,          setTab]          = useState(linkedTab ?? 'all');
@@ -658,7 +658,7 @@ export function MyListsScreen() {
   // History is the one tab that isn't part of "All" — web scopes it the
   // same way, since a full watch history would bury every other section.
   const isHistory     = viewTab === 'history';
-  // Books, audiobooks and games: their own view too. The tab only exists
+  // Books, audiobooks, games and anime: their own view too. The tab only exists
   // while MEDIA_CATALOG_ENABLED is on (MY_LISTS_TABS).
   const isMedia       = viewTab === 'media';
 
@@ -1154,7 +1154,7 @@ function CustomListCard({
   const { confirm, dialog } = useDialog();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { open: openPanel } = useMediaPanel();
-  // screenReadOnly: their free plan keeps Books or Games, so adding to a list
+  // screenReadOnly: their free plan keeps Books, Games or Anime, so adding to a list
   // is refused. Removing, renaming and sharing still work.
   const { userId, profile, history, watching, customLists, privateNotes, screenReadOnly } = useAppData();
   const [open,     setOpen]     = useState(true);

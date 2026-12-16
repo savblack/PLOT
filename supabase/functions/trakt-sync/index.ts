@@ -850,7 +850,7 @@ serve(async (req) => {
       if (!premium) return json({ error: 'premium_required' }, 403)
     }
 
-    // "One type is free": an account that keeps Books or Games cannot bring
+    // "One type is free": an account that keeps Books, Games or Anime cannot bring
     // movies and TV in. Say so now, before any provider request.
     if (['sync', 'import', 'import-history'].includes(action) && await screenReadOnly(supabaseAdmin, user.id, 'trakt-sync')) {
       return json({ error: SCREEN_READ_ONLY_MESSAGE, code: SCREEN_READ_ONLY_CODE }, 403)

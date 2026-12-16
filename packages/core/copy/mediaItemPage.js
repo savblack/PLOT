@@ -1,7 +1,7 @@
-// Copy for a book's, audiobook's or game's own page (web: MediaItemPage.jsx).
+// Copy for a book's, audiobook's, game's, anime's or manga's own page (web: MediaItemPage.jsx).
 // Hidden while MEDIA_CATALOG_ENABLED is off. The status words (Reading, Want
 // to play) are STATUS_LABELS in ../mediaCatalog.js, and the single-item names
-// (Book, Audiobook, Game) are CATALOG_SEARCH.kind.
+// (Book, Audiobook, Game, Anime, Manga) are CATALOG_SEARCH.kind.
 export const MEDIA_ITEM = {
   back: 'Back to Library',
   notFoundTitle: "We couldn't find that one",
@@ -14,6 +14,16 @@ export const MEDIA_ITEM = {
   madeBy: (names) => `Made by ${names}`,
   pages: (count) => `${count} pages`,
   timeToBeat: (length) => `About ${length} to finish`,
+  episodes: (count) => (count === 1 ? '1 episode' : `${count} episodes`),
+  perEpisode: (minutes) => `${minutes} min per episode`,
+  volumes: (count) => (count === 1 ? '1 volume' : `${count} volumes`),
+  chapters: (count) => (count === 1 ? '1 chapter' : `${count} chapters`),
+  // AniList's format codes, as words. A code not listed here is not shown.
+  formats: {
+    TV: 'TV series', TV_SHORT: 'TV short', MOVIE: 'Movie', SPECIAL: 'Special', OVA: 'OVA', ONA: 'ONA',
+    MUSIC: 'Music video', MANGA: 'Manga', NOVEL: 'Light novel', ONE_SHOT: 'One-shot',
+  },
+  seasons: { WINTER: 'Winter', SPRING: 'Spring', SUMMER: 'Summer', FALL: 'Fall' },
   hours: (count) => `${count} h`,
   minutes: (count) => `${count} min`,
 
@@ -29,12 +39,17 @@ export const MEDIA_ITEM = {
   saveFailed: "Couldn't save. Try again.",
   signedOut: 'Sign in to save this and keep track of it.',
 
-  progressLabel: { percent: 'Percent read', minutes: 'Minutes listened', hours: 'Hours played' },
+  progressLabel: {
+    percent: 'Percent read', minutes: 'Minutes listened', hours: 'Hours played',
+    episodes: 'Episodes watched', chapters: 'Chapters read',
+  },
   progressSave: 'Save',
   progressInvalid: {
     percent: 'Enter a number from 0 to 100.',
     minutes: 'Enter the minutes as a number.',
     hours: 'Enter the hours as a number.',
+    episodes: 'Enter the episodes as a number.',
+    chapters: 'Enter the chapters as a number.',
   },
 
   ratingHeading: 'Your rating',

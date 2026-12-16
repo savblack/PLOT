@@ -359,7 +359,7 @@ serve(async req => {
     const body = await req.clone().json().catch(() => ({})) as Record<string, unknown>
     const action = String(body.action || '')
 
-    // "One type is free": an account that keeps Books or Games cannot bring
+    // "One type is free": an account that keeps Books, Games or Anime cannot bring
     // movies and TV in. Say so now, before any provider request.
     if (['sync'].includes(action) && await screenReadOnly(admin, user.id, 'simkl-sync')) {
       return json({ error: SCREEN_READ_ONLY_MESSAGE, code: SCREEN_READ_ONLY_CODE }, 403)

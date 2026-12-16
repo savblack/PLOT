@@ -17,7 +17,7 @@ const MediaLibraryView = lazy(loadMediaLibraryView);
    still owns its own data, filters and empty state. The tab is in the URL
    (?tab=history) so a link, Back and a refresh all land on the same one.
    Mobile parity: app/(app)/my-lists.tsx, where History is in the Show menu.
-   Books, audiobooks and games are a third tab (?tab=media), which is only in
+   Books, audiobooks, games and anime are a third tab (?tab=media), which is only in
    LIBRARY_TABS while MEDIA_CATALOG_ENABLED is on; off, the address falls back
    to Lists. Mobile has no screen for it yet.
    `lists`, `history` and `media` stand in for the pages in the smoke test

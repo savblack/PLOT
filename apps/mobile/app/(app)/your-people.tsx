@@ -65,7 +65,7 @@ function FeedRow({ item, today, saved, onSave, onOpen }: {
   onOpen: () => void;
 }) {
   const { colors } = useTheme();
-  // Their free plan keeps Books or Games: saving a movie or show is refused,
+  // Their free plan keeps Books, Games or Anime: saving a movie or show is refused,
   // so the button stays only where it takes a saved title off.
   const { screenReadOnly } = useAppData();
   const art = useUserArtwork();

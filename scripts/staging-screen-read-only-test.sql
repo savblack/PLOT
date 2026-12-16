@@ -130,6 +130,22 @@ begin
 end $$;
 
 \echo ''
+\echo '=== C moves to Anime: movies and TV become read-only, like for any other pick ==='
+update public.account_free_type set free_type = 'anime' where user_id = '6afcff23-4194-4724-af1b-08328ff81f48';
+select set_config('request.jwt.claims', '{"sub":"6afcff23-4194-4724-af1b-08328ff81f48","role":"authenticated"}', true) \gset
+do $$
+begin
+  begin
+    perform pg_temp.add_watched('6afcff23-4194-4724-af1b-08328ff81f48');
+    raise notice 'FAIL  C added a watched title while keeping Anime';
+  exception when insufficient_privilege then
+    if sqlerrm = 'screen_read_only' then raise notice 'PASS  an account that keeps Anime cannot add movies or TV (screen_read_only)';
+    else raise notice 'FAIL  refused for another reason: %', sqlerrm; end if;
+  end;
+end $$;
+update public.account_free_type set free_type = 'screen' where user_id = '6afcff23-4194-4724-af1b-08328ff81f48';
+
+\echo ''
 \echo '=== the service role, working for an account ==='
 select set_config('request.jwt.claims', '{"role":"service_role"}', true) \gset
 do $$

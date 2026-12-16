@@ -160,7 +160,7 @@ function rowFacts(item: Hit, genres: { id: number; name: string }[], art: Return
     };
   }
   if (kind === 'catalog') {
-    // A book, audiobook or game: the same row, labelled as a movie's is.
+    // A book, audiobook, game, anime or manga: the same row, labelled as a movie's is.
     const card = catalogResultCard(data as never);
     return { title: card.title || MEDIA.unknown, meta: card.meta, kindLabel: card.kindLabel, thumb: card.coverUrl, round: false, own: false };
   }
