@@ -161,7 +161,6 @@ function useSeasonEpisodes(tvId: number, season: number | null) {
 function PushedTitle({ itemId, itemType, onClose }: Props) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeTitleStyles(colors), [colors]);
-  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const slideX = useRef(new Animated.Value(width)).current;
   const onCloseRef = useRef(onClose);
@@ -176,24 +175,33 @@ function PushedTitle({ itemId, itemType, onClose }: Props) {
   // A clear swipe to the right goes back, as the page follows the finger.
   const back = useMemo(() => {
     const release = (_e: unknown, g: { dx: number; vx: number }) => {
-      if (g.dx > width * 0.3 || g.vx > 0.6) slideOut();
+      if (g.dx > width * 0.25 || g.vx > 0.4) slideOut();
       else Animated.spring(slideX, { toValue: 0, useNativeDriver: true, damping: 26, stiffness: 260 }).start();
     };
-    return PanResponder.create({
-      onMoveShouldSetPanResponderCapture: (_e, g) => g.dx > 12 && g.dx > Math.abs(g.dy) * 1.5,
+    const follow = {
       onPanResponderGrant: () => slideX.stopAnimation(),
-      onPanResponderMove: (_e, g) => slideX.setValue(Math.max(0, g.dx)),
+      onPanResponderMove: (_e: unknown, g: { dx: number }) => slideX.setValue(Math.max(0, g.dx)),
       onPanResponderRelease: release,
       onPanResponderTerminate: release,
       onPanResponderTerminationRequest: () => false,
-    });
+    };
+    return {
+      // Anywhere on the page, for a swipe that is clearly to the right.
+      page: PanResponder.create({
+        onMoveShouldSetPanResponderCapture: (_e, g) => g.dx > 8 && g.dx > Math.abs(g.dy),
+        ...follow,
+      }),
+      // The left edge claims the touch at once, as iOS's own edge swipe does.
+      edge: PanResponder.create({ onStartShouldSetPanResponder: () => true, onMoveShouldSetPanResponder: () => true, ...follow }),
+    };
   }, [slideX, slideOut, width]);
   return (
     <AppModal visible transparent animationType="none" onRequestClose={slideOut} statusBarTranslucent>
-      <Animated.View style={{ flex: 1, transform: [{ translateX: slideX }] }} {...back.panHandlers}>
-        <View style={[styles.screen, { paddingTop: insets.top }]}>
+      <Animated.View style={{ flex: 1, transform: [{ translateX: slideX }] }} {...back.page.panHandlers}>
+        <View style={styles.screen}>
           <TitlePage key={`${itemType}:${itemId}`} itemId={itemId} itemType={itemType} onClose={slideOut} styles={styles} />
         </View>
+        <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 16 }} {...back.edge.panHandlers} />
       </Animated.View>
     </AppModal>
   );
@@ -202,12 +210,11 @@ function PushedTitle({ itemId, itemType, onClose }: Props) {
 export default function TitleStageB({ itemId, itemType, onClose, enter }: ShellProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeTitleStyles(colors), [colors]);
-  const insets = useSafeAreaInsets();
   if (enter === 'right') return <PushedTitle itemId={itemId} itemType={itemType} onClose={onClose} />;
   return (
     <AppModal visible animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       {/* The hero starts under the status bar, on the page's own ground (the frames). */}
-      <View style={[styles.screen, { paddingTop: insets.top }]}>
+      <View style={styles.screen}>
         {/* Keyed, so a title opened from More like this starts fresh, at its top. */}
         <TitlePage key={`${itemType}:${itemId}`} itemId={itemId} itemType={itemType} onClose={onClose} styles={styles} />
       </View>
@@ -435,6 +442,7 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
     <>
       <ScrollView style={styles.screen} contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xxl }} showsVerticalScrollIndicator={false}>
         <Hero
+          topInset={insets.top}
           title={ready ? {
             name,
             kind: titleStageBKind(details, itemType),
