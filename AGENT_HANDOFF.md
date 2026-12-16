@@ -130,3 +130,5 @@ Every frame on "Screens (Light)" for Movies, TV and Anime has a built screen on 
 - Still needed: Savannah's yes before `STAGE_B_ENABLED` is turned on. A saved note says the Stage B build waits on the 7-day reliability gate; building behind the switch does not change the live app, turning it on would.
 
 Delete this file in the last commit before merge.
+
+- **iPhone tab bar (Savannah, 2026-12-16):** Stage B bar is icons only and clearer glass (`StageBTabBarBackground` and `StageBTabsLayout` in `apps/mobile/app/(app)/_layout.tsx`; the live bar is untouched). Names stay for VoiceOver via `tabBarAccessibilityLabel`. Seen on the simulator (Metro needed `--clear` to pick up the edit). Not yet reflected in Figma `TabBar` (`25:10352`), which still draws labels; dark theme not checked.

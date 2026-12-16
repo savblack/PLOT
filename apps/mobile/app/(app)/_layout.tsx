@@ -61,6 +61,27 @@ function IconMenu({ color }: { color: any }) {
   );
 }
 
+// Stage B's bar: clearer glass than the live bar's. The ultra-thin material
+// lets the page show through, a faint tint keeps the icons readable on busy
+// posters, and a bright top edge reads as light catching glass.
+function StageBTabBarBackground() {
+  const { resolved } = useTheme();
+  const dark = resolved === 'dark';
+  return (
+    <BlurView
+      intensity={55}
+      tint={dark ? 'systemUltraThinMaterialDark' : 'systemUltraThinMaterialLight'}
+      style={[StyleSheet.absoluteFill, {
+        borderRadius: TAB_BAR_HEIGHT / 2,
+        overflow: 'hidden',
+        backgroundColor: dark ? 'rgba(25,25,25,0.22)' : 'rgba(255,255,255,0.28)',
+        borderWidth: 1,
+        borderColor: dark ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.75)',
+      }]}
+    />
+  );
+}
+
 function TabBarBackground() {
   const { colors, resolved } = useTheme();
   return (
@@ -213,14 +234,13 @@ function StageBTabsLayout() {
       <Tabs
         screenOptions={{
           headerShown: false,
-          tabBarShowLabel: true,
-          // One line, never scaled past the pill: five words share the bar.
-          tabBarAllowFontScaling: false,
-          tabBarLabelStyle: { fontFamily: fontFamily.sansBold, fontSize: 11, marginTop: 1 },
-          // The same floating glass pill as the bar it replaces.
+          // Icons only (Savannah, 16 Dec 2026). Each tab keeps its name for
+          // VoiceOver through tabBarAccessibilityLabel below.
+          tabBarShowLabel: false,
+          // A floating glass pill, narrower now that there are no words.
           tabBarStyle: {
             position: 'absolute',
-            marginHorizontal: spacing.lg,
+            marginHorizontal: spacing.xxl,
             bottom: tabBarBottom(insets.bottom),
             height: TAB_BAR_HEIGHT,
             borderRadius: TAB_BAR_HEIGHT / 2,
@@ -233,8 +253,8 @@ function StageBTabsLayout() {
             shadowOpacity: 0.12,
             shadowRadius: 16,
           },
-          tabBarItemStyle: { height: TAB_BAR_HEIGHT, paddingTop: 8, paddingBottom: 6 },
-          tabBarBackground: () => <TabBarBackground />,
+          tabBarItemStyle: { height: TAB_BAR_HEIGHT, paddingTop: 0, paddingBottom: 0, justifyContent: 'center' },
+          tabBarBackground: () => <StageBTabBarBackground />,
           tabBarActiveTintColor: colors.accentText,
           tabBarInactiveTintColor: colors.textMuted,
         }}
@@ -246,7 +266,7 @@ function StageBTabsLayout() {
             options={{
               title: item.label,
               tabBarAccessibilityLabel: item.label,
-              tabBarIcon: ({ color }) => <Icon name={item.icon} size={24} color={String(color)} />,
+              tabBarIcon: ({ color }) => <Icon name={item.icon} size={26} color={String(color)} />,
             }}
           />
         ))}
