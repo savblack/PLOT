@@ -391,31 +391,6 @@ export default function HomeStageB() {
     />
   ) : null;
 
-  const becauseNode = rails.filter(rail => rail.items.length > 0).map(rail => (
-    <View key={rail.id} style={styles.shelf}>
-      <ShelfHeader title={rail.title} sub={rail.sub} seeAll={rail.seeAll} onSeeAll={rail.onSeeAll} styles={styles} colors={colors} />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.railBleed} contentContainerStyle={styles.rail}>
-        {rail.items.map(item => {
-          const kind = KINDS[pickKind(item)];
-          return (
-            <PosterCard
-              key={`${item.media_type}-${item.id}`}
-              title={item.title}
-              path={item.poster_path}
-              kind={kind}
-              meta={kind}
-              saved={watchlist.isInList(item.id)}
-              onOpen={() => openPanel(item.id, item.media_type)}
-              onToggleSave={() => watchlist.toggle(item, { source: 'home_rail', undo: true })}
-              styles={styles}
-              colors={colors}
-            />
-          );
-        })}
-      </ScrollView>
-    </View>
-  ));
-
   // Returning accounts with something to watch next get the full-screen Up next
   // cards first (up to three); a swipe up past the last lands on this page, and
   // the pill at its top goes back. New accounts keep the page: setup comes first.
@@ -547,7 +522,6 @@ export default function HomeStageB() {
             upNextRows={upNextRows}
             forYou={forYouImage}
             outThisWeekShelf={outShelf}
-            because={becauseNode}
           />
         ) : (
           <>

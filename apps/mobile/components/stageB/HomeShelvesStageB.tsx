@@ -2,7 +2,8 @@
  * The part of the phone's Home page under the Up next cards (Figma "Proposal /
  * Home feed · 4 After the 3, Home page"), for returning accounts: For You,
  * Out this week, Library, Top TV, On this day, Movies of the moment, Top 20,
- * Now on streaming, Calendar, Most anticipated and Top 10 by platform.
+ * Now on streaming, Calendar, Most anticipated and Top 10 by platform (the
+ * "Because you loved" row is not on the returning page: Savannah, 16 Dec 2026).
  * HomeStageB.tsx hands over the cards it already builds (For You, Out this
  * week) and the lists; the discovery shelves load here from the same
  * @plot/core/useDiscover.js and usePlatformCharts.js the current Home uses.
@@ -41,7 +42,7 @@ function weekDays(todayStr: string, eventDates: Set<string>) {
 }
 
 export default function HomeShelvesStageB({
-  hideKids, todayStr, events, upNextRows, forYou, outThisWeekShelf, because,
+  hideKids, todayStr, events, upNextRows, forYou, outThisWeekShelf,
 }: {
   hideKids: boolean;
   todayStr: string;
@@ -51,8 +52,6 @@ export default function HomeShelvesStageB({
   forYou: ReactNode;
   /** The Out this week shelf, built by Home. */
   outThisWeekShelf: ReactNode;
-  /** The "Because you loved" rail, kept after the mockup's sections. */
-  because: ReactNode;
 }) {
   const router = useRouter();
   const { open: openPanel } = useMediaPanel();
@@ -161,7 +160,6 @@ export default function HomeShelvesStageB({
 
       <PosterShelf title={P.anticipated.title} sub={P.anticipated.sub} tiles={tiles(data.anticipatedMovies, () => P.captions.comingSoon, () => P.captions.movie)} />
       <PlatformChartCard platforms={platforms} onOpen={open} />
-      {because}
     </>
   );
 }

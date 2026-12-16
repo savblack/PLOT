@@ -155,3 +155,4 @@ Plain words: the iPhone Home page under the three Up next cards now follows the 
 - Deviations from the mockup: "Remind me" has no reminder behind it, so those cards say "Details" and open the title; "Global ranking" is "Worldwide, ranked" (copy check forbids duplicating an owned string); Library card uses poster art; "All caught up" shows only when nothing is up next.
 - Not exercised: swipes, Top 10 chart (no chart data on Staging), dark theme, small phones, Seen it / Not for me taps. Test `scripts/tests/titlePageIndexWrite.test.mjs` fails (not touched by this work; look before PR).
 - Next: Figma "Remind me" decision, web parity for the swap if wanted, walk remaining screens.
+- 16 Dec: removed the 'Because you loved' row from the returning iPhone Home page (Savannah's request).
