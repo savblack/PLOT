@@ -37,6 +37,8 @@
  *   (IGDB `total_rating_count`, Open Library `readinglog_count`,
  *   AniList `popularity`). Sent with search results
  *   so the list can be ordered (search.js resultReach); not stored in the catalog.
+ * @property {string[]} [altTitles]  AniList only, search only: its other names, used to
+ *   hide an anime TMDB already has (search.js anilistIsOnTmdb).
  */
 
 /** Internal status scale. Every kind shares it; the UI shows the word that fits. */
@@ -418,6 +420,9 @@ export function normalizeAnilistMedia(media) {
     genres,
     externalIds: { anilist: String(id), ...(mal ? { mal: String(mal) } : {}) },
     reach: reachCount(media.popularity),
+    // Search only (like reach): the other names it goes by, so search.js can
+    // tell it is the same title TMDB already has. Not stored in the catalog.
+    altTitles: [t.english, t.romaji, t.native].map(cleanString).filter((x) => x && x !== title),
   };
   if (isManga) {
     const creators = [];

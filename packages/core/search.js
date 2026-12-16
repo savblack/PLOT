@@ -655,6 +655,52 @@ export function resultRank(match, reach) {
   return weight * (REACH_FLOOR + (1 - REACH_FLOOR) * reach);
 }
 
+
+// A sequel season carries a suffix TMDB's one entry for the whole show does not.
+const SEASON_SUFFIX = /\s+(?:season \d{1,2}|\d{1,2}(?:st|nd|rd|th) season|part \d{1,2}|cour \d{1,2}|final season|the final season)$/;
+const baseTitle = (text) => {
+  let out = normalizeTitle(text);
+  for (let i = 0; i < 3 && SEASON_SUFFIX.test(out); i++) out = out.replace(SEASON_SUFFIX, '');
+  return out;
+};
+
+/**
+ * Is this AniList anime a title TMDB already has (Savannah, 16 Dec 2026: hide
+ * the AniList copy when TMDB has the same title, so mainstream anime stays
+ * under Movies and TV and AniList fills in what TMDB lacks)?
+ *
+ * Yes when one of its names (English, romaji or native, with a trailing
+ * "Season 2" / "Part 2" / "Final Season" ignored) equals a name of a movie or
+ * show in the same results, and the years fit: a show's later seasons may be
+ * any year after it began (one year earlier allowed), a movie must be within a
+ * year. A TMDB result that carries genres must include Animation (16), so an
+ * ordinary film with the same name does not hide an anime. Matching only sees
+ * the TMDB results in this search; one that did not come back hides nothing.
+ * Manga and every other kind are never hidden.
+ *
+ * @param {any} entry A catalog-search result.
+ * @param {UnifiedSearchItem[]} items The movies and shows in the same results.
+ * @returns {boolean}
+ */
+export function anilistIsOnTmdb(entry, items = []) {
+  if (entry?.kind !== 'anime' || entry.source !== 'anilist') return false;
+  const names = new Set([entry.title, ...(Array.isArray(entry.altTitles) ? entry.altTitles : [])]
+    .map(baseTitle).filter(Boolean));
+  if (!names.size) return false;
+  return items.some((item) => {
+    if (item.kind !== 'title' && item.kind !== 'library') return false;
+    const d = item.data || {};
+    const genres = d.genre_ids ?? d.genreIds;
+    if (Array.isArray(genres) && genres.length && !genres.includes(16)) return false;
+    const theirs = [d.title, d.name, d.original_title, d.original_name].map(baseTitle).filter(Boolean);
+    if (!theirs.some((n) => names.has(n))) return false;
+    const year = Number(String(d.release_date || d.first_air_date || d.year || '').slice(0, 4));
+    if (!entry.year || !year) return true;
+    const tv = d.media_type === 'tv' || Boolean(d.first_air_date || d.name);
+    return tv ? entry.year >= year - 1 : Math.abs(entry.year - year) <= 1;
+  });
+}
+
 /**
  * Put books, audiobooks, games, anime and manga into the one list (Savannah, 13 Dec 2026:
  * one list ordered by relevance, not a second section under it), so that
@@ -682,7 +728,8 @@ export function resultRank(match, reach) {
  * @returns {UnifiedSearchItem[]}
  */
 export function weaveCatalogResults(items = [], catalog = [], term = '') {
-  const found = (Array.isArray(catalog) ? catalog : []).filter(c => c?.id && typeof c.title === 'string' && c.title);
+  const found = (Array.isArray(catalog) ? catalog : [])
+    .filter(c => c?.id && typeof c.title === 'string' && c.title && !anilistIsOnTmdb(c, items));
   if (!found.length) return items;
   const query = normalizeTitle(term);
   const match = (text) => titleMatchScore(normalizeTitle(text), query);

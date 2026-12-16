@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ALL_SCOPE_PREFIXES, REACH_CEILING, resultRank, resultReach, weaveCatalogResults } from '@plot/core/search.js';
+import { ALL_SCOPE_PREFIXES, REACH_CEILING, anilistIsOnTmdb, resultRank, resultReach, weaveCatalogResults } from '@plot/core/search.js';
 import { classifySearchResults, demotePlaceholderTitles, isPlaceholderTitle, matchLibrary, mergeSearchResults, parseSearchQuery, parseSearchScope, pickLeadingMatch, pushRecentSearch, rankSearchResults } from '../../src/utils/search.js';
 
 test('classifySearchResults keeps playable movie and tv results', () => {
@@ -309,4 +309,44 @@ test('weaveCatalogResults puts a popular anime and a modest manga above a stub m
   assert.deepEqual(weaveCatalogResults(items, catalog, 'night garden').map(item => item.key), [
     'catalog-a1', 'catalog-m1', 'title-movie-1',
   ]);
+});
+
+// An anime TMDB already has is hidden; AniList fills in what TMDB lacks.
+const ani = (extra = {}) => ({
+  id: 'a1', kind: 'anime', source: 'anilist', title: 'Made-up Anime', altTitles: ['Mado-up Anime Romaji'], year: 2020, ...extra,
+});
+const tmdbTv = (data) => ({ kind: 'title', key: 't', data: { media_type: 'tv', ...data } });
+
+test('anilistIsOnTmdb hides an anime when TMDB has the same show', () => {
+  assert.equal(anilistIsOnTmdb(ani(), [tmdbTv({ name: 'Made-up Anime', first_air_date: '2020-04-01', genre_ids: [16, 10759] })]), true);
+  // Matches on an alternate name, too.
+  assert.equal(anilistIsOnTmdb(ani(), [tmdbTv({ name: 'Mado-up Anime Romaji', first_air_date: '2020-04-01' })]), true);
+});
+
+test('anilistIsOnTmdb treats a later season as the same show', () => {
+  const season2 = ani({ title: 'Made-up Anime Season 2', altTitles: [], year: 2022 });
+  assert.equal(anilistIsOnTmdb(season2, [tmdbTv({ name: 'Made-up Anime', first_air_date: '2020-04-01' })]), true);
+});
+
+test('anilistIsOnTmdb keeps an anime TMDB does not have, and a same-named live-action title', () => {
+  assert.equal(anilistIsOnTmdb(ani(), []), false);
+  assert.equal(anilistIsOnTmdb(ani(), [tmdbTv({ name: 'Something Else', first_air_date: '2020-04-01' })]), false);
+  // Same name but not an animation: not the same title.
+  assert.equal(anilistIsOnTmdb(ani(), [tmdbTv({ name: 'Made-up Anime', first_air_date: '2020-04-01', genre_ids: [18] })]), false);
+  // A movie of the same name made years apart is a different title.
+  assert.equal(anilistIsOnTmdb(ani(), [{ kind: 'title', key: 'm', data: { media_type: 'movie', title: 'Made-up Anime', release_date: '2001-01-01' } }]), false);
+});
+
+test('anilistIsOnTmdb never hides manga or a non-AniList result', () => {
+  const items = [tmdbTv({ name: 'Made-up Anime', first_air_date: '2020-04-01' })];
+  assert.equal(anilistIsOnTmdb(ani({ kind: 'manga' }), items), false);
+  assert.equal(anilistIsOnTmdb(ani({ source: 'igdb' }), items), false);
+});
+
+test('weaveCatalogResults drops the AniList copy of a show TMDB returned', () => {
+  const items = [tmdbTv({ name: 'Made-up Anime', first_air_date: '2020-04-01' })];
+  const woven = weaveCatalogResults(items, [ani(), ani({ id: 'a2', title: 'Niche Only Anime', altTitles: [], year: 2018 })], 'made-up anime');
+  const keys = woven.map((i) => i.key);
+  assert.equal(keys.includes('catalog-a1'), false);
+  assert.equal(keys.includes('catalog-a2'), true);
 });

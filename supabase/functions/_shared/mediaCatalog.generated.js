@@ -240,7 +240,10 @@ function normalizeAnilistMedia(media) {
     description: anilistDescription(media.description),
     genres,
     externalIds: { anilist: String(id), ...mal ? { mal: String(mal) } : {} },
-    reach: reachCount(media.popularity)
+    reach: reachCount(media.popularity),
+    // Search only (like reach): the other names it goes by, so search.js can
+    // tell it is the same title TMDB already has. Not stored in the catalog.
+    altTitles: [t.english, t.romaji, t.native].map(cleanString).filter((x) => x && x !== title)
   };
   if (isManga) {
     const creators = [];
