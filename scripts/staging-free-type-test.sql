@@ -50,6 +50,8 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"467ce784-39eb-480e-8593-4632667fc9c3","role":"authenticated"}';
 select case when public.my_free_plan() = '{"free_type": null, "premium": false, "trial_ends_at": null, "trial_ended": false, "can_change": false, "can_change_at": null}'::jsonb
             then 'PASS' else 'FAIL' end || '  with the rule off there is no trial end and no choice';
+select case when public.can_track_type('screen') and public.can_track_type('books') and public.can_track_type('games')
+            then 'PASS' else 'FAIL' end || '  with the rule off every type is open for an account that has not picked (20261216100000)';
 select case when (public.get_my_billing_status() ->> 'cardTrial')::boolean
                   and public.get_my_billing_status() ? 'isPremium' and public.get_my_billing_status() ? 'canManage'
                   and public.get_my_billing_status() ? 'status' and public.get_my_billing_status() ? 'cancelAtPeriodEnd'
@@ -84,6 +86,13 @@ exception when raise_exception then
 end $$;
 select case when (select count(*) from public.account_free_type) = 0 then 'PASS' else 'FAIL' end
   || '  a refused choice wrote nothing';
+select case when public.can_track_type('screen') and public.can_track_type('books') and public.can_track_type('games')
+            then 'PASS' else 'FAIL' end || '  inside the 14 days an account that has not picked is not limited';
+do $$
+begin
+  insert into public.media_library (media_item_id, status) values ('20000000-0000-0000-0000-0000000000f2', 'planned');
+  raise notice 'PASS  a game saves inside the 14 days, before any pick';
+end $$;
 reset role;
 set local role anon;
 set local request.jwt.claims = '{"role":"anon"}';
@@ -99,17 +108,32 @@ reset role;
 update public.free_type_rule set starts_at = now() - interval '30 days';
 
 \echo ''
-\echo '=== before any choice: nobody is limited ==='
+\echo '=== 14 days over, nothing picked: nothing new (20261216100000) ==='
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"467ce784-39eb-480e-8593-4632667fc9c3","role":"authenticated"}';
-select case when public.can_track_type('screen') and public.can_track_type('books') and public.can_track_type('games')
+select case when not public.can_track_type('screen') and not public.can_track_type('books') and not public.can_track_type('games')
                   and not public.can_track_type('podcasts')
-            then 'PASS' else 'FAIL' end || '  with no choice made, every real type is open';
+            then 'PASS' else 'FAIL' end || '  with no pick made after the 14 days, no type can be tracked';
 do $$
+declare v_game uuid;
 begin
-  insert into public.media_library (media_item_id, status) values ('20000000-0000-0000-0000-0000000000f2', 'planned');
-  raise notice 'PASS  a game saves before any choice';
+  begin
+    insert into public.media_library (media_item_id, status) values ('20000000-0000-0000-0000-0000000000f1', 'planned');
+    raise notice 'FAIL  a book was added without a pick';
+  exception when insufficient_privilege then
+    raise notice 'PASS  nothing new can be added before picking';
+  end;
+  select id into v_game from public.media_library where media_item_id = '20000000-0000-0000-0000-0000000000f2';
+  if v_game is not null then raise notice 'PASS  the game saved inside the 14 days is still there to read';
+  else raise notice 'FAIL  the saved game is gone'; end if;
+  begin
+    update public.media_library set status = 'finished', updated_at = now() where id = v_game;
+    raise notice 'FAIL  the saved game was changed without a pick';
+  exception when insufficient_privilege then
+    raise notice 'PASS  and it cannot be changed before picking';
+  end;
 end $$;
+-- Still signed in as A: the next section picks as A.
 
 \echo ''
 \echo '=== A chooses Books ==='
@@ -187,13 +211,13 @@ end $$;
 reset role;
 
 \echo ''
-\echo '=== B: sees nothing of A, and is not limited ==='
+\echo '=== B: sees nothing of A, and has not picked either ==='
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"e4e955fb-19f0-4e7d-b234-29c8eafa88fb","role":"authenticated"}';
 select case when (select count(*) from public.account_free_type) = 0 then 'PASS' else 'FAIL' end
   || '  B cannot read A''s choice';
-select case when public.can_track_type('games') and public.can_track_type('books') then 'PASS' else 'FAIL' end
-  || '  A''s choice does not limit B';
+select case when not public.can_track_type('games') and not public.can_track_type('books') and not public.can_track_type('screen')
+            then 'PASS' else 'FAIL' end || '  A''s pick does not open anything for B: B has not picked, so after the 14 days B is limited too';
 reset role;
 
 \echo ''
@@ -201,10 +225,11 @@ reset role;
 set local role service_role;
 select case when not public.can_user_track_type('467ce784-39eb-480e-8593-4632667fc9c3', 'games')
                   and public.can_user_track_type('467ce784-39eb-480e-8593-4632667fc9c3', 'books')
-                  and public.can_user_track_type('e4e955fb-19f0-4e7d-b234-29c8eafa88fb', 'games')
+                  and not public.can_user_track_type('e4e955fb-19f0-4e7d-b234-29c8eafa88fb', 'games')
+                  and not public.can_user_track_type('e4e955fb-19f0-4e7d-b234-29c8eafa88fb', 'books')
                   and not public.can_user_track_type(null, 'books')
                   and not public.can_user_track_type('467ce784-39eb-480e-8593-4632667fc9c3', 'podcasts')
-            then 'PASS' else 'FAIL' end || '  A keeps Books only, B is open, nobody is nobody';
+            then 'PASS' else 'FAIL' end || '  A keeps Books only, B has not picked so nothing is open, nobody is nobody';
 reset role;
 
 \echo ''
@@ -306,6 +331,24 @@ select case when public.my_free_plan() ->> 'free_type' = 'books'
                   and (public.my_free_plan() ->> 'trial_ended')::boolean
                   and (public.my_free_plan() ->> 'trial_ends_at')::timestamptz < now()
             then 'PASS' else 'FAIL' end || '  the plan answers the choice, Premium and a trial end in the past';
+reset role;
+
+\echo ''
+\echo '=== B: Premium, or a pick, opens the way back ==='
+insert into public.billing_customers (user_id, stripe_customer_id, stripe_subscription_id, subscription_status, current_period_end, last_event_at)
+values ('e4e955fb-19f0-4e7d-b234-29c8eafa88fb', 'cus_free_type_test_b', 'sub_free_type_test_b', 'active', now() + interval '1 month', now());
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"e4e955fb-19f0-4e7d-b234-29c8eafa88fb","role":"authenticated"}';
+select case when public.can_track_type('screen') and public.can_track_type('books') and public.can_track_type('games')
+            then 'PASS' else 'FAIL' end || '  B subscribes after the 14 days and every type opens';
+reset role;
+delete from public.billing_customers where user_id = 'e4e955fb-19f0-4e7d-b234-29c8eafa88fb';
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"e4e955fb-19f0-4e7d-b234-29c8eafa88fb","role":"authenticated"}';
+select case when public.choose_free_type('games') then 'PASS' else 'FAIL' end || '  B picks Games instead';
+-- Its own statement: can_track_type is stable, so it reads the pick as it was when the statement began.
+select case when public.can_track_type('games') and not public.can_track_type('books') and not public.can_track_type('screen')
+            then 'PASS' else 'FAIL' end || '  and only Games opens';
 reset role;
 
 rollback;

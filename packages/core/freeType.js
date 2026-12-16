@@ -59,15 +59,12 @@ export function typeGroupFor(kind) {
  * What a person can do with each type.
  *
  * - Premium, or inside the 14 days: everything, whatever they picked before.
- *   (The database knows Premium but not the trial, which is not built yet.
- *   Whoever ships the trial must teach can_user_track_type() about it, or a
- *   person on trial who somehow already has a choice would be shown
- *   everything and refused on save.)
+ *   (The database knows the trial too, through free_trial_over(), so a
+ *   person on trial is never refused on save for lack of a pick.)
  * - Picked a type: that type in full, the others read-only.
  * - The 14 days are over and nothing picked: `needsChoice`.
  * - No trial end known (`trialEnded` false or missing): everything. That is
- *   every account today, since the 14-day trial has not shipped; nobody is
- *   limited until they have actually been asked.
+ *   every account while the rule is off.
  *
  * @param {{ isPremium?: boolean, trialActive?: boolean, trialEnded?: boolean, freeType?: string|null }} account
  * @returns {TypeAccess}
@@ -100,8 +97,9 @@ export function canTrack(access, kind) {
  * (enforce_screen_tracking). Controls that only remove something stay.
  *
  * Not true for someone who has not answered the question yet, although
- * typeAccess() calls everything read-only for them: the database does not
- * limit them, and the question is what they see.
+ * typeAccess() calls everything read-only for them. The database refuses their
+ * saves too (free_trial_over, 20261216100000), but the question is what they
+ * see, and it opens the app again once they answer.
  *
  * @param {TypeAccess|null|undefined} access
  * @returns {boolean}
