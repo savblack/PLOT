@@ -11,6 +11,9 @@
 \set ON_ERROR_STOP on
 begin;
 
+-- Judged by picks in everything below until the last section, which turns the
+-- 14 days on. Whatever Staging holds, this transaction starts with the rule off.
+delete from public.free_type_rule;
 delete from public.account_free_type
   where user_id in ('467ce784-39eb-480e-8593-4632667fc9c3', 'e4e955fb-19f0-4e7d-b234-29c8eafa88fb', '6afcff23-4194-4724-af1b-08328ff81f48');
 delete from public.billing_customers
@@ -206,6 +209,71 @@ begin
   perform pg_temp.add_watched('467ce784-39eb-480e-8593-4632667fc9c3');
   update public.history set note = 'premium again' where user_id = '467ce784-39eb-480e-8593-4632667fc9c3';
   raise notice 'PASS  with Premium, A adds and changes history again';
+end $$;
+
+\echo ''
+\echo '=== 14 days over, nothing picked: movies and TV are read-only (20261216100000) ==='
+-- B has never picked. Their 14 days are over, so nothing new and nothing changed.
+select set_config('request.jwt.claims', '', true) \gset
+delete from public.history h using screen_fixture f
+  where h.user_id = 'e4e955fb-19f0-4e7d-b234-29c8eafa88fb' and h.tmdb_id = f.tmdb_id and h.media_type = f.media_type;
+insert into public.free_type_rule (starts_at) values (now() - interval '30 days');
+select set_config('request.jwt.claims', '{"sub":"e4e955fb-19f0-4e7d-b234-29c8eafa88fb","role":"authenticated"}', true) \gset
+do $$
+begin
+  begin
+    perform pg_temp.add_watched('e4e955fb-19f0-4e7d-b234-29c8eafa88fb');
+    raise notice 'FAIL  B added a watched title without a pick after the 14 days';
+  exception when insufficient_privilege then
+    if sqlerrm = 'screen_read_only' then raise notice 'PASS  B cannot add after the 14 days without a pick (screen_read_only)';
+    else raise notice 'FAIL  refused for another reason: %', sqlerrm; end if;
+  end;
+  begin
+    update public.history set note = 'x' where user_id = 'e4e955fb-19f0-4e7d-b234-29c8eafa88fb';
+    raise notice 'FAIL  B changed history without a pick';
+  exception when insufficient_privilege then
+    raise notice 'PASS  and cannot change history either';
+  end;
+end $$;
+select set_config('request.jwt.claims', '{"role":"service_role"}', true) \gset
+do $$
+begin
+  begin
+    perform pg_temp.add_watched('e4e955fb-19f0-4e7d-b234-29c8eafa88fb');
+    raise notice 'FAIL  an import added to B without a pick';
+  exception when insufficient_privilege then
+    raise notice 'PASS  an import cannot add for B either';
+  end;
+end $$;
+-- A migration or restore carries no caller and is still never judged.
+select set_config('request.jwt.claims', '', true) \gset
+do $$
+begin
+  perform pg_temp.add_watched('e4e955fb-19f0-4e7d-b234-29c8eafa88fb');
+  raise notice 'PASS  a backfill is not stopped by an account that has not picked';
+  delete from public.history h using screen_fixture f
+    where h.user_id = 'e4e955fb-19f0-4e7d-b234-29c8eafa88fb' and h.tmdb_id = f.tmdb_id and h.media_type = f.media_type;
+end $$;
+-- Still inside the 14 days, the same account is open: the rule started yesterday.
+update public.free_type_rule set starts_at = now() - interval '1 day';
+select set_config('request.jwt.claims', '{"sub":"e4e955fb-19f0-4e7d-b234-29c8eafa88fb","role":"authenticated"}', true) \gset
+do $$
+begin
+  perform pg_temp.add_watched('e4e955fb-19f0-4e7d-b234-29c8eafa88fb');
+  raise notice 'PASS  inside the 14 days B adds a watched title';
+  delete from public.history h using screen_fixture f
+    where h.user_id = 'e4e955fb-19f0-4e7d-b234-29c8eafa88fb' and h.tmdb_id = f.tmdb_id and h.media_type = f.media_type;
+end $$;
+-- And Premium opens it again once the 14 days are over.
+update public.free_type_rule set starts_at = now() - interval '30 days';
+select set_config('request.jwt.claims', '', true) \gset
+insert into public.billing_customers (user_id, stripe_customer_id, stripe_subscription_id, subscription_status, current_period_end, last_event_at)
+values ('e4e955fb-19f0-4e7d-b234-29c8eafa88fb', 'cus_screen_ro_test_b', 'sub_screen_ro_test_b', 'active', now() + interval '1 month', now());
+select set_config('request.jwt.claims', '{"sub":"e4e955fb-19f0-4e7d-b234-29c8eafa88fb","role":"authenticated"}', true) \gset
+do $$
+begin
+  perform pg_temp.add_watched('e4e955fb-19f0-4e7d-b234-29c8eafa88fb');
+  raise notice 'PASS  with Premium B adds again after the 14 days';
 end $$;
 
 rollback;

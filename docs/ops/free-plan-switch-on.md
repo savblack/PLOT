@@ -37,8 +37,9 @@ whether or not books and games are visible.
 - [ ] `MEDIA_CATALOG_ENABLED` is `true` on `main` and deployed on web, and the edge
       secret `CATALOG_SEARCH_ENABLED` is set in production.
 - [ ] An iPhone build with books, games and the question is live in the App Store. An
-      older build cannot ask the question. The database does not limit an account that
-      has not answered, so older builds keep working, but they also never ask.
+      older build cannot ask the question. Once an account's 14 days are over the database
+      refuses its saves until it picks or subscribes (20261216100000), so on an older build
+      that person is stuck read-only. Ship the build first.
 - [ ] The question, the Settings row and a read-only page have been opened on the
       simulator against Staging (see the two free-plan rows in
       `docs/agents/web-mobile-parity.md`).
