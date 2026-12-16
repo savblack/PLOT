@@ -236,7 +236,7 @@ export default function ForYouStageB() {
         extra={quiet ? undefined : (
           <>
             {feed.saveFailed ? <Text style={styles.error} accessibilityLiveRegion="polite">{F.saveError}</Text> : null}
-            <TouchableOpacity style={styles.details} activeOpacity={0.75} onPress={() => openPanel(current.item.id, current.item.media_type)} accessibilityRole="button" accessibilityLabel={F.open(title)}>
+            <TouchableOpacity style={styles.details} activeOpacity={0.75} onPress={() => openPanel(current.item.id, current.item.media_type, { enter: 'right' })} accessibilityRole="button" accessibilityLabel={F.open(title)}>
               <Text style={styles.detailsText}>{F.viewDetails}</Text>
               <Icon name="chevronRight" size={16} color={colors.imageTextPrimary} />
             </TouchableOpacity>
@@ -249,7 +249,7 @@ export default function ForYouStageB() {
           </View>
         ) : undefined}
         toast={toast}
-        onOpen={() => openPanel(current.item.id, current.item.media_type)}
+        onOpen={() => openPanel(current.item.id, current.item.media_type, { enter: 'right' })}
         openLabel={F.open(title)}
         onNext={hasNext ? next : undefined}
         onPrevious={hasPrevious ? previous : undefined}

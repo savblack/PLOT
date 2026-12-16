@@ -23,8 +23,8 @@
  * artwork picking, the parental guide, collections, specials (season 0) and
  * episode search.
  */
-import { useEffect, useMemo, useState } from 'react';
-import { Linking, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Easing, Linking, PanResponder, ScrollView, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tmdb, getTmdbRegion } from '@plot/core/tmdb.js';
 import { recommendationsFromDetails } from '@plot/core/media.js';
@@ -74,6 +74,8 @@ import {
 const T = TITLE_STAGE_B;
 type MediaType = 'movie' | 'tv';
 type Props = { itemId: number; itemType: MediaType; onClose: () => void };
+// `enter: 'right'` is the page pushed in from the right (a swipe left from a feed card).
+type ShellProps = Props & { enter?: 'right' };
 type Result = { ok: boolean; error?: string };
 type Offers = ReturnType<typeof offersFromTmdb>;
 /** The parts of a TMDB details payload this page reads itself; the rest goes to core as it came. */
@@ -151,10 +153,57 @@ function useSeasonEpisodes(tvId: number, season: number | null) {
   return { episodes: current ? loaded.episodes : [], loading: season != null && !current, failed: current && loaded.failed };
 }
 
-export default function TitleStageB({ itemId, itemType, onClose }: Props) {
+/**
+ * The title page pushed in from the right, as a swipe left from a feed card
+ * opens it. A swipe right (or Back) slides it away again. The page behind it
+ * stays visible while it moves, so a Modal with no animation of its own.
+ */
+function PushedTitle({ itemId, itemType, onClose }: Props) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeTitleStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const slideX = useRef(new Animated.Value(width)).current;
+  const onCloseRef = useRef(onClose);
+  useEffect(() => { onCloseRef.current = onClose; });
+  useEffect(() => {
+    Animated.timing(slideX, { toValue: 0, duration: 280, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  }, [slideX]);
+  const slideOut = useCallback(() => {
+    Animated.timing(slideX, { toValue: width, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: true })
+      .start(() => onCloseRef.current());
+  }, [slideX, width]);
+  // A clear swipe to the right goes back, as the page follows the finger.
+  const back = useMemo(() => {
+    const release = (_e: unknown, g: { dx: number; vx: number }) => {
+      if (g.dx > width * 0.3 || g.vx > 0.6) slideOut();
+      else Animated.spring(slideX, { toValue: 0, useNativeDriver: true, damping: 26, stiffness: 260 }).start();
+    };
+    return PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_e, g) => g.dx > 12 && g.dx > Math.abs(g.dy) * 1.5,
+      onPanResponderGrant: () => slideX.stopAnimation(),
+      onPanResponderMove: (_e, g) => slideX.setValue(Math.max(0, g.dx)),
+      onPanResponderRelease: release,
+      onPanResponderTerminate: release,
+      onPanResponderTerminationRequest: () => false,
+    });
+  }, [slideX, slideOut, width]);
+  return (
+    <AppModal visible transparent animationType="none" onRequestClose={slideOut} statusBarTranslucent>
+      <Animated.View style={{ flex: 1, transform: [{ translateX: slideX }] }} {...back.panHandlers}>
+        <View style={[styles.screen, { paddingTop: insets.top }]}>
+          <TitlePage key={`${itemType}:${itemId}`} itemId={itemId} itemType={itemType} onClose={slideOut} styles={styles} />
+        </View>
+      </Animated.View>
+    </AppModal>
+  );
+}
+
+export default function TitleStageB({ itemId, itemType, onClose, enter }: ShellProps) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeTitleStyles(colors), [colors]);
+  const insets = useSafeAreaInsets();
+  if (enter === 'right') return <PushedTitle itemId={itemId} itemType={itemType} onClose={onClose} />;
   return (
     <AppModal visible animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       {/* The hero starts under the status bar, on the page's own ground (the frames). */}

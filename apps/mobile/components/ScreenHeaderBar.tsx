@@ -170,7 +170,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   // The pink disc with the initial, as in the frame; a photo fills it.
   avatar: { width: 36, height: 36, borderRadius: 18, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentFill },
   avatarImage: { width: 36, height: 36 },
-  avatarInitial: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, color: colors.onAccentFill },
+  avatarInitial: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 36, height: 36, textAlign: 'center', textAlignVertical: 'center', color: colors.onAccentFill },
   badge: {
     position: 'absolute', top: 2, right: 2,
     minWidth: 16, height: 16, paddingHorizontal: 4, borderRadius: 8,

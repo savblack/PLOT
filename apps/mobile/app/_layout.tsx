@@ -120,7 +120,7 @@ function RootMediaPanel() {
   if (!state.itemId || !state.itemType) return null;
   if (state.itemType === 'collection') return <CollectionPanel collectionId={state.itemId} onClose={close} />;
   // Stage B's title page (components/stageB/TitleStageB.tsx) takes the panel's place while its switch is on.
-  if (STAGE_B_ENABLED) return <TitleStageB itemId={state.itemId} itemType={state.itemType} onClose={close} />;
+  if (STAGE_B_ENABLED) return <TitleStageB itemId={state.itemId} itemType={state.itemType} enter={state.enter} onClose={close} />;
   return <MediaPanel itemId={state.itemId} itemType={state.itemType} onClose={close} />;
 }
 

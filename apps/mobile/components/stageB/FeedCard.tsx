@@ -76,14 +76,18 @@ export default function FeedCard({
   const barTop = tabBarBottom(insets.bottom) + TAB_BAR_HEIGHT;
 
   // Taps still reach the buttons: the responder is only claimed once the
-  // finger has travelled, mostly vertically.
+  // finger has travelled, mostly vertically (next or previous card) or to the
+  // left (into the title's details).
   const pan = useMemo(() => PanResponder.create({
-    onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dy) > 12 && Math.abs(g.dy) > Math.abs(g.dx) * 1.5,
+    onMoveShouldSetPanResponder: (_e, g) => (Math.abs(g.dy) > 12 && Math.abs(g.dy) > Math.abs(g.dx) * 1.5)
+      || (g.dx < -12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5),
     onPanResponderRelease: (_e, g) => {
-      if (g.dy < -SWIPE) onNext?.();
+      if (Math.abs(g.dx) > Math.abs(g.dy)) {
+        if (g.dx < -SWIPE) onOpen();
+      } else if (g.dy < -SWIPE) onNext?.();
       else if (g.dy > SWIPE) onPrevious?.();
     },
-  }), [onNext, onPrevious]);
+  }), [onNext, onPrevious, onOpen]);
 
   return (
     <View style={styles.card} {...pan.panHandlers}>
@@ -208,7 +212,8 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
 
   avatar: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentFill },
   avatarImage: { width: 36, height: 36, borderRadius: 18 },
-  avatarInitial: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.onAccentFill },
+  // The line box is the circle's height so the letter is centred in it; at 22 it sat high.
+  avatarInitial: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 36, height: 36, textAlign: 'center', textAlignVertical: 'center', color: colors.onAccentFill },
   badge: { position: 'absolute', top: -5, right: -6, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentText },
   badgeText: { fontFamily: fontFamily.sansBold, fontSize: 10, lineHeight: 13, color: '#fff' },
 

@@ -342,7 +342,7 @@ export default function HomeStageB() {
         onMark={row => { void markRow(row); }}
         isSaved={id => watchlist.isInList(id)}
         onSave={item => { void watchlist.addToList(item, { source: 'home_feed' }); }}
-        onOpen={openPanel}
+        onOpen={(id, mediaType) => openPanel(id, mediaType, { enter: 'right' })}
         onPage={() => setView('page')}
       />
     );
