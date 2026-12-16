@@ -52,3 +52,19 @@ Make a development build (it adds native code, so an existing build will not sho
 
 - `supabase/functions/_shared/importEngine.generated.js` changed by four lines (the new `tonight_describe` name is part of a file that bundle includes). Merging will make the deploy workflow redeploy the functions that use it. Nothing about how they behave changes.
 - No approvals are outstanding. Merging and any production deploy still wait for Savannah's yes.
+
+## Design step added 2026-12-16 (waiting on Savannah)
+
+Savannah asked to design this on the iPhone Home screen before going further. Four
+proposal frames are in Figma (file `IKQq2pMF7Z98NeiUs5GGnI`, page "Screens (Light)",
+x 8170 to 9580, y -10000), cloned from the Stage B Home feed mockup `443:17422`:
+
+- `453:17598` 1 Resting: cream glass field above the menu on every Home card.
+- `454:17634` 2 Typing: field rides above the keyboard, go button, three suggestions.
+- `454:17778` 3 Your picks: picks open as a third top tab in the same full-screen cards.
+- `454:17720` 4 Could not work it out: the catalog message above the field.
+- `453:17669` the note beside them.
+
+The committed code still puts the box on the Decide screen's mood card. Do not move it
+to Home until Savannah says yes to the frames. Open questions put to her: Home in
+addition to Decide or instead of it; tab name "Your picks".
