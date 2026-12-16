@@ -105,16 +105,21 @@ gitignored so a stray one cannot be committed, but delete it rather than leave i
   watches and raises an issue for. So run `edge:check` before merging, and watch the guard
   after.
 - Deploy: web app and marketing site both auto-deploy via Cloudflare Pages on merge to `main`.
-  **Supabase is not deploying on merge right now (checked 2026-12-15).** The Supabase GitHub
-  integration was meant to deploy migrations and every `supabase/functions/*` function to
-  PRODUCTION on merge (watched by `.github/workflows/supabase-deploy-guard.yml`), but
-  `title-page` stayed on v1254 after #1950 to #1956 changed it, and #1959's two migrations
-  (`20261214100000`, `20261214100100`) were not applied after it merged. Until someone confirms
-  the integration is back: after a merge that touches `supabase/functions/`, deploy each changed
-  function by hand with Savannah's OK (`supabase functions deploy <name> --project-ref
-  mkegtssedjyqldysvzga --use-api`, from an up-to-date `main`), and check
-  `supabase_migrations.schema_migrations` on production after a merge that adds a migration.
-  Applying a migration by hand is a production write and needs her yes. For Staging use
+  **There is no Supabase GitHub integration** (Savannah checked the dashboard on 2026-12-16; it
+  does not exist for this project). Earlier notes here assumed one. Merges after 13 December
+  sat unapplied: `title-page` stayed on v1254 after #1950 to #1956 changed it, and three
+  migrations (`20261214100000`, `20261214100100`, `20261215120000`) were applied by hand.
+  `.github/workflows/supabase-deploy.yml` replaces it: on a push to `main` that touches
+  `supabase/migrations/`, `supabase/functions/` or `supabase/config.toml` it applies pending
+  migrations to PRODUCTION (all or nothing, `scripts/production-apply-migrations.mjs`), then
+  redeploys only the changed functions with the Supabase CLI. It needs the `SUPABASE_DB_URL` and
+  `SUPABASE_ACCESS_TOKEN` repo secrets. It opens an `incident` issue when it fails, and
+  `.github/workflows/supabase-deploy-guard.yml` still checks production's migration list against
+  `main`. Until the first real deploy through it has been seen to work, check
+  `supabase_migrations.schema_migrations` on production after a merge that adds a migration. If it
+  fails, deploy by hand with Savannah's OK (`supabase functions deploy <name> --project-ref
+  mkegtssedjyqldysvzga --use-api`, from an up-to-date `main`); applying a migration by hand is a
+  production write and needs her yes. For Staging use
   `pnpm run supabase:staging -- functions deploy <name>`. Workers under
   `apps/web/workers/` deploy on merge via `.github/workflows/workers-deploy.yml`
   (needs the `CLOUDFLARE_API_TOKEN` repo secret; by hand: `cd apps/web/workers/<name> && npx wrangler deploy`).
@@ -251,9 +256,9 @@ to prevent. The catalog being *shared* is necessary but not sufficient — it ha
   Supabase project (see README "Local Setup"); there is nothing to migrate locally after a pull.
   Everything wired to Staging (scripts, workflows, Worker, host checks, docs): `docs/ops/staging.md`.
 - **Write every migration as if it applies to PRODUCTION the moment it merges.** That is what
-  the Supabase GitHub integration does when it is working, and there is no staging gate. It
-  was not applying migrations on 2026-12-15 (see Commands, Deploy), so also confirm a merged
-  migration actually reached production.
+  `.github/workflows/supabase-deploy.yml` does (see Commands, Deploy), and there is no staging
+  gate. Confirm a merged migration actually reached production until that workflow has proven
+  itself.
 - **Before writing or reviewing anything under `supabase/migrations/` or `supabase/config.toml`,
   read `docs/ops/migrations.md`.** It holds the whole-body `create or replace function` trap,
   expand-then-contract, and the required `db:*` / `staging:test` checks.
