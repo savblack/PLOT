@@ -243,6 +243,10 @@ function StageBTabsLayout() {
             marginHorizontal: spacing.xxl,
             bottom: tabBarBottom(insets.bottom),
             height: TAB_BAR_HEIGHT,
+            // The navigator adds the home-indicator inset as padding inside the bar;
+            // the bar already floats clear of it, so that pushed icons up.
+            paddingTop: 0,
+            paddingBottom: 0,
             borderRadius: TAB_BAR_HEIGHT / 2,
             backgroundColor: 'transparent',
             borderTopWidth: 0,
@@ -253,7 +257,9 @@ function StageBTabsLayout() {
             shadowOpacity: 0.12,
             shadowRadius: 16,
           },
-          tabBarItemStyle: { height: TAB_BAR_HEIGHT, paddingTop: 0, paddingBottom: 0, justifyContent: 'center' },
+          // The navigator keeps room for a label even when none is shown, which left
+          // the icon about 6pt above the pill's middle; the top padding gives it back.
+          tabBarItemStyle: { height: TAB_BAR_HEIGHT, paddingTop: 12, paddingBottom: 0, justifyContent: 'center', alignItems: 'center' },
           tabBarBackground: () => <StageBTabBarBackground />,
           tabBarActiveTintColor: colors.accentText,
           tabBarInactiveTintColor: colors.textMuted,
