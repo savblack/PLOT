@@ -69,6 +69,29 @@ const PREVIEW_CSP = CSP.replace(connectSrc(true), connectSrc(false));
 
 export { CSP, PREVIEW_CSP };
 
+// The other security headers. apps/web/public/_headers sets these on every
+// static page, and like the policy above it never reaches a Function response,
+// so /u/*, /list/* and /save went out with the CSP alone. The values are the
+// ones in that file's main `/*` rule; apps/web/tests/unit/middlewareNoindex.test.js
+// fails if the two differ. Change both together.
+export const SECURITY_HEADERS = {
+  'Strict-Transport-Security': 'max-age=63072000; includeSubDomains; preload',
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), browsing-topics=()',
+};
+// These two mean something on any response (a card image, a sitemap, JSON).
+// The rest describe a document, so only HTML gets them.
+const ANY_RESPONSE = new Set(['Strict-Transport-Security', 'X-Content-Type-Options']);
+
+// Never overwrites: a route that set one of these on purpose keeps its value.
+function addSecurityHeaders(headers, html) {
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+    if ((html || ANY_RESPONSE.has(name)) && !headers.has(name)) headers.set(name, value);
+  }
+}
+
 export async function onRequest(context) {
   const response = await context.next();
   const { hostname } = new URL(context.request.url);
@@ -79,14 +102,15 @@ export async function onRequest(context) {
   const contentType = response.headers.get('content-type') || '';
 
   if (!contentType.includes('text/html')) {
-    if (!isPreview) return response;
     const headers = new Headers(response.headers);
-    headers.set('X-Robots-Tag', 'noindex, nofollow');
+    addSecurityHeaders(headers, false);
+    if (isPreview) headers.set('X-Robots-Tag', 'noindex, nofollow');
     return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
   }
 
   const headers = new Headers(response.headers);
   headers.set('Content-Security-Policy', isPreview ? PREVIEW_CSP : CSP);
+  addSecurityHeaders(headers, true);
   if (isPreview) headers.set('X-Robots-Tag', 'noindex, nofollow');
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }

@@ -2,7 +2,7 @@
 // Port of apps/website/api/title.mjs. Region-aware "where to watch": the Vercel
 // edge geo header (x-vercel-ip-country) becomes Cloudflare's request.cf.country,
 // forwarded as ?r=<country>; the function defaults to US when absent.
-import { SUPABASE_FN, AUTH_HEADERS, htmlError } from './proxy.js';
+import { SUPABASE_FN, AUTH_HEADERS, titlePageHeaders, htmlError } from './proxy.js';
 import { cacheable, keep, lastGood, lookup, tagged } from './edgeCache.js';
 import { FOOTER_HTML } from './footer.generated.js';
 import { renderTitlePage, ADULT_RULES_VERSION } from './titleRenderer.generated.js';
@@ -65,12 +65,14 @@ let allowlistMemory = { keys: null, at: 0, stale: false };
 
 // Where shared, persistent data lives: the Cache API, keyed by tier. Absent
 // outside Cloudflare (local node tests), where every read loads directly.
+// `auth` is what every call to the Edge Function carries (proxy.js): the
+// publishable key, plus the caller secret when this project has one set.
 function sharedCtx(origin, waitUntil, env) {
-  return { cache: globalThis.caches && globalThis.caches.default, waitUntil, origin, durable: durableFrom(env) };
+  return { cache: globalThis.caches && globalThis.caches.default, waitUntil, origin, auth: titlePageHeaders(env), durable: durableFrom(env) };
 }
 
-async function fetchAllowlist() {
-  const res = await fetch(`${UPSTREAM}?index-allowlist=1`, { headers: { accept: 'application/json', ...AUTH_HEADERS } });
+async function fetchAllowlist(shared) {
+  const res = await fetch(`${UPSTREAM}?index-allowlist=1`, { headers: { accept: 'application/json', ...(shared?.auth || AUTH_HEADERS) } });
   if (!res.ok) throw new Error('allowlist unavailable');
   const body = await res.json();
   const keys = Array.isArray(body.keys) ? body.keys : [];
@@ -98,7 +100,7 @@ async function loadKeepIndexKeys(shared) {
     tier: 'keep',
     fresh: TIERS.keep.fresh,
     stale: TIERS.keep.stale,
-    load: fetchAllowlist,
+    load: () => fetchAllowlist(shared),
     waitUntil: shared.waitUntil,
   });
   if (!hit) return staleUsable ? { keys: allowlistMemory.keys, state: 'stale' } : { keys: new Set(), state: 'unknown' };
@@ -215,7 +217,7 @@ async function loadTitleRecord(type, id, shared) {
   };
 }
 
-async function fetchPlotContent(type, id, genres) {
+async function fetchPlotContent(type, id, genres, shared) {
   const contentUrl = new URL(UPSTREAM);
   contentUrl.searchParams.set('plot-content', '1');
   contentUrl.searchParams.set('type', type);
@@ -223,7 +225,7 @@ async function fetchPlotContent(type, id, genres) {
   contentUrl.searchParams.set('genres', genres);
   // Only kept titles ask for content, so the function need not check again.
   contentUrl.searchParams.set('keep', 'member');
-  const res = await fetch(contentUrl, { headers: { accept: 'application/json', ...AUTH_HEADERS } });
+  const res = await fetch(contentUrl, { headers: { accept: 'application/json', ...(shared?.auth || AUTH_HEADERS) } });
   // A failed read, or a summary the function could not load, is never stored.
   if (!res.ok || res.headers.get('x-plot-summary-state') === 'unknown') throw new Error('plot content unavailable');
   const parsed = await res.json();
@@ -267,7 +269,7 @@ async function directTitlePage(type, slug, region, shared) {
       key: tierKey('content', `${type}:${id}:${genres}`, TITLE_CACHE_VERSION),
       fresh: (value) => (value?.partial ? TIERS.contentPartial : TIERS.content).fresh,
       stale: (value) => (value?.partial ? TIERS.contentPartial : TIERS.content).stale,
-      load: () => fetchPlotContent(type, id, genres),
+      load: () => fetchPlotContent(type, id, genres, shared),
     });
     if (hit) plotContent = hit.value; else summaryUnknown = true;
   }
@@ -277,14 +279,69 @@ async function directTitlePage(type, slug, region, shared) {
   return response;
 }
 
+// The regions the page's own region menu offers: REGION_NAMES in
+// supabase/functions/title-page/index.ts (title.test.js fails if the two
+// differ). ?r= is honoured for these only. Any other two letters used to get a
+// page, and a cache entry, of their own: 676 copies of every title for anyone
+// who cared to ask. They now get the US page, as any other junk in ?r= does.
+export const SUPPORTED_REGIONS = new Set([
+  'US', 'GB', 'AU', 'CA', 'NZ', 'IE', 'IN', 'DE', 'FR', 'ES', 'IT', 'NL', 'SE', 'BR', 'MX', 'JP', 'KR', 'SG',
+]);
+
+// Where the renderer sends a slug that is not the canonical one (SITE in
+// title-page/index.ts). Fixed, so a redirect never follows the request's host.
+const SITE = 'https://theplot.tv';
+const CANONICAL_SLUG = 'X-Plot-Slug';
+
+/** The TMDB id a slug ends in (the only part that picks the title), or null. */
+function titleIdOf(slug) {
+  const id = Number((slug || '').match(/(\d+)$/)?.[1]);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
+/**
+ * The slug a canonical redirect points at, when `response` is one for this
+ * title; otherwise null.
+ */
+function redirectedSlug(response, rawType, id) {
+  if (response.status !== 301) return null;
+  let path;
+  try { path = new URL(response.headers.get('location') || '', SITE).pathname; } catch { return null; }
+  const match = new RegExp(`^/${rawType}/([a-z0-9-]+)$`).exec(path);
+  return match && titleIdOf(match[1]) === id ? match[1] : null;
+}
+
+/** Mark a rendered page with the slug it is canonical for. */
+function named(page, slug) {
+  if (page.status === 200) page.headers.set(CANONICAL_SLUG, slug);
+  return page;
+}
+
+/**
+ * A stored page as this request should get it: the page itself under its own
+ * slug, and under any other slug the same 301 the renderer would have sent.
+ */
+function forSlug(hit, rawType, slug) {
+  const canonical = hit.headers.get(CANONICAL_SLUG);
+  if (hit.status !== 200 || !canonical || canonical === slug || !/^[a-z0-9-]+$/.test(canonical)) return hit;
+  return new Response(null, {
+    status: 301,
+    headers: {
+      Location: `${SITE}/${rawType}/${canonical}`,
+      'Cache-Control': 'public, s-maxage=86400',
+      'X-Plot-Cache': hit.headers.get('X-Plot-Cache') || 'hit',
+    },
+  });
+}
+
 /**
  * @param {Request} request
  * @param {'movie' | 'tv'} type
  * @param {string} slug
  * @param {(promise: Promise<unknown>) => void} [waitUntil] Pages Functions' context.waitUntil,
  *   so storing a page never delays the reader. Without it the store is awaited.
- * @param {{ SITE_CACHE?: R2Bucket }} [env] Pages bindings; with SITE_CACHE bound, the content tier and
- *   the last good indexable page are also kept in R2
+ * @param {{ PLOT_PAGES_SHARED_SECRET?: string, SITE_CACHE?: R2Bucket }} [env] Pages Functions' context.env. The secret goes to the Edge Function; with SITE_CACHE bound, the content tier and
+ *   the last good indexable page are also kept in R2.
  */
 export async function titlePage(request, type, slug, waitUntil, env) {
   const rawType = type === 'tv' ? 'tv' : 'movie';
@@ -301,15 +358,8 @@ export async function titlePage(request, type, slug, waitUntil, env) {
   } else {
     const asked = new URL(request.url).searchParams.get('r');
     const wanted = /^[A-Za-z]{2}$/.test(asked || '') ? asked.toUpperCase() : null;
-    country = wanted || 'US';
+    country = wanted && SUPPORTED_REGIONS.has(wanted) ? wanted : 'US';
   }
-  const params = new URLSearchParams({ type: rawType, slug: slug || '' });
-  params.set('r', country);
-  // A crawler's render does not write this title to title_page_index. Those
-  // writes were a steady database load and failed 896 times in the 15 Dec 2026
-  // outage; the daily sitemap build fills keep-list titles from TMDB anyway.
-  // Not a security control: a spoofed crawler only skips its own write.
-  if (crawler) params.set('record', '0');
 
   // The page is the same for everyone in a region, so one copy per title and
   // region serves them all. The key is built from what the page actually
@@ -326,40 +376,120 @@ export async function titlePage(request, type, slug, waitUntil, env) {
   // adultTitles.js, generated with the renderer: a deploy that changes the
   // adult lists changes the key, so a page cached before it can never be
   // served after it. Nothing user-specific is in the key or the page.
+  //
+  // The title is the trailing id, so that is what the key names, not the slug:
+  // the words in front of the id are decoration and anyone can vary them, and
+  // each variant used to be an entry (and a render) of its own. One entry per
+  // title and region holds the canonical page, stamped with its slug; a request
+  // under any other slug is answered from it with the 301 the renderer sends.
+  // `k=id` keeps these apart from the slug-keyed entries stored before this.
   const method = request.method === 'HEAD' ? 'HEAD' : 'GET';
   const cache = globalThis.caches && globalThis.caches.default;
-  const cacheKey = new Request(`${new URL(request.url).origin}/${rawType}/${encodeURIComponent(slug || '')}?r=${country}&v=${TITLE_CACHE_VERSION}&a=${ADULT_RULES_VERSION}`, { method: 'GET' });
-  const shared = sharedCtx(new URL(request.url).origin, waitUntil, env);
+  const origin = new URL(request.url).origin;
+  const versions = `r=${country}&v=${TITLE_CACHE_VERSION}&a=${ADULT_RULES_VERSION}`;
+  const shared = sharedCtx(origin, waitUntil, env);
+  // A crawler's render does not write this title to title_page_index. Those
+  // writes were a steady database load and failed 896 times in the 15 Dec 2026
+  // outage; the daily sitemap build fills keep-list titles from TMDB anyway.
+  // Not a security control: a spoofed crawler only skips its own write.
+  const paramsFor = (as) => {
+    const params = new URLSearchParams({ type: rawType, slug: as || '', r: country });
+    if (crawler) params.set('record', '0');
+    return params;
+  };
+  const id = titleIdOf(slug);
   // Same parts as the Cache API key, so an adult-rules or markup change never
-  // restores an old copy either.
-  const durableKey = `title/${rawType}/${encodeURIComponent(slug || '')}?r=${country}&v=${TITLE_CACHE_VERSION}&a=${ADULT_RULES_VERSION}`;
-  const render = async () => {
-    const page = await renderTitle(rawType, slug, country, params, shared);
-    if (shared.durable && method === 'GET' && durableWorthy(page)) {
+  // restores an old copy either. One entry per title, like the cache key.
+  // With no id in the slug the key is the slug, as before the id keying.
+  const durableKey = id
+    ? `title/${rawType}/${id}?k=id&r=${country}&v=${TITLE_CACHE_VERSION}&a=${ADULT_RULES_VERSION}`
+    : `title/${rawType}/${encodeURIComponent(slug || '')}?r=${country}&v=${TITLE_CACHE_VERSION}&a=${ADULT_RULES_VERSION}`;
+  const renderSlug = async (as) => {
+    const page = await renderTitle(rawType, as, country, paramsFor(as), shared);
+    // Only an indexable 200 is kept, and it is stamped with its slug first.
+    if (shared.durable && method === 'GET' && durableWorthy(id ? named(page, as) : page)) {
       const written = refreshDurable(shared.durable, durableKey, page, DURABLE_REFRESH_SECONDS);
       if (waitUntil) waitUntil(written); else await written;
     }
     return page;
   };
+  // Kept this long so a render that fails can be answered from the last good copy.
+  const keepOptions = { keepSeconds: STALE_ERROR_SECONDS };
+
+  if (!id) {
+    // No id: the renderer answers 404, which is never stored.
+    const cacheKey = new Request(`${origin}/${rawType}/${encodeURIComponent(slug || '')}?${versions}`, { method: 'GET' });
+    const render = () => renderSlug(slug);
+    if (cache) {
+      const hit = await lookup(cache, cacheKey, { method, render, waitUntil, ...keepOptions });
+      if (hit) return hit;
+    }
+    let response;
+    try {
+      response = await render();
+    } catch {
+      response = htmlError(502, FALLBACK);
+    }
+    if (response.status >= 500) {
+      const old = cache && await lastGood(cache, cacheKey, { maxAgeSeconds: STALE_ERROR_SECONDS });
+      if (old) return old;
+      const stored = await readDurable(shared.durable, durableKey);
+      if (stored && ageSeconds(stored) < STALE_ERROR_SECONDS) return tagged(servedDurable(stored, 'stale-error'), 'stale-error');
+    }
+    if (cache && method === 'GET') {
+      const stored = keep(cache, cacheKey, response, keepOptions);
+      if (waitUntil) waitUntil(stored); else await stored;
+    }
+    return tagged(response, 'miss');
+  }
+
+  const cacheKey = new Request(`${origin}/${rawType}/${id}?k=id&${versions}`, { method: 'GET' });
+  // Only the canonical page is ever stored under the key: a stored redirect
+  // would send the canonical URL to itself. Null when it cannot be rendered.
+  const canonicalPage = async (as) => {
+    const page = await renderSlug(as);
+    return page.status === 200 ? named(page, as) : null;
+  };
+  // The slug `response` redirects to, when it is this title's canonical redirect.
+  const elsewhere = (response) => {
+    const canonical = redirectedSlug(response, rawType, id);
+    return canonical && canonical !== slug ? canonical : null;
+  };
   if (cache) {
-    const hit = await lookup(cache, cacheKey, { method, render, waitUntil, keepSeconds: STALE_ERROR_SECONDS });
-    if (hit) return hit;
+    const render = async () => {
+      const first = await renderSlug(slug);
+      const canonical = elsewhere(first);
+      if (canonical) return canonicalPage(canonical);
+      return first.status === 200 ? named(first, slug) : null;
+    };
+    const hit = await lookup(cache, cacheKey, { method, render, waitUntil, ...keepOptions });
+    if (hit) return forSlug(hit, rawType, slug);
   }
 
   let response;
   try {
-    response = await render();
+    response = await renderSlug(slug);
   } catch {
     response = htmlError(502, FALLBACK);
   }
+  if (cache && response.status >= 500) {
+    const old = await lastGood(cache, cacheKey, { maxAgeSeconds: STALE_ERROR_SECONDS });
+    if (old) return forSlug(old, rawType, slug);
+  }
   if (response.status >= 500) {
-    const old = cache && await lastGood(cache, cacheKey, { maxAgeSeconds: STALE_ERROR_SECONDS });
-    if (old) return old;
+    // Then R2's last good page, when bound. It holds the canonical page for the
+    // title, stamped with its slug, so a variant slug still gets the redirect.
     const stored = await readDurable(shared.durable, durableKey);
-    if (stored && ageSeconds(stored) < STALE_ERROR_SECONDS) return tagged(servedDurable(stored, 'stale-error'), 'stale-error');
+    if (stored && ageSeconds(stored) < STALE_ERROR_SECONDS) return forSlug(tagged(servedDurable(stored, 'stale-error'), 'stale-error'), rawType, slug);
   }
   if (cache && method === 'GET') {
-    const stored = keep(cache, cacheKey, response, { keepSeconds: STALE_ERROR_SECONDS });
+    // Under a non-canonical slug the reader gets the redirect now, and the page
+    // it points at is rendered and stored behind it, so the next variant of
+    // this title is answered from the cache instead of costing a render.
+    const canonical = elsewhere(response);
+    const stored = canonical
+      ? canonicalPage(canonical).then((page) => page && keep(cache, cacheKey, page, keepOptions)).catch(() => {})
+      : (response.status === 200 ? keep(cache, cacheKey, named(response, slug), keepOptions) : Promise.resolve());
     if (waitUntil) waitUntil(stored); else await stored;
   }
   return tagged(response, 'miss');
@@ -401,7 +531,7 @@ async function renderTitle(rawType, slug, country, params, shared = sharedCtx(un
     if (hint) upstreamParams.set('keep', hint);
     const get = () => fetch(`${UPSTREAM}?${upstreamParams.toString()}`, {
       redirect: 'manual',
-      headers: { accept: 'text/html', ...AUTH_HEADERS },
+      headers: { accept: 'text/html', ...(shared.auth || AUTH_HEADERS) },
       signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
     });
     let upstream;

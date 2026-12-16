@@ -1,4 +1,5 @@
 import { constantTimeEqual } from '../_shared/serviceBearer.ts';
+import { safeErrorDetail } from '../_shared/safeError.ts';
 
 // Only browser origins we actually serve from may call the proxy. Requests
 // with no Origin header (curl, server-to-server) are allowed through. Cross-site
@@ -29,6 +30,9 @@ function corsHeaders(origin: string | null): Record<string, string> {
 
 const BASE = 'https://api.themoviedb.org/3';
 const PROXY_SECRET_HEADER = 'x-plot-tmdb-proxy-secret';
+// TMDB answers in well under a second. Without a limit a stalled connection
+// holds the request until the platform kills the function.
+const TMDB_TIMEOUT_MS = 10_000;
 const ALLOWED_PATHS = [
   /^find\/(tt\d+|[1-9]\d*)$/,
   /^search\/multi$/,
@@ -169,14 +173,18 @@ Deno.serve(async (req) => {
   tmdbUrl.searchParams.set('api_key', key);
 
   try {
-    const res = await fetch(tmdbUrl.toString());
+    const res = await fetch(tmdbUrl.toString(), { signal: AbortSignal.timeout(TMDB_TIMEOUT_MS) });
     const data = await res.json();
     return new Response(JSON.stringify(data), {
       status: res.status,
       headers: { ...CORS, 'Content-Type': 'application/json' },
     });
   } catch (err) {
-    return new Response(JSON.stringify({ error: (err as Error).message }), {
+    // Never send err.message: a failed fetch quotes the request URL, and that
+    // URL carries the TMDB key. The caller gets a fixed line; the log gets the
+    // detail with the key cut out.
+    console.error('[tmdb-proxy] TMDB request failed:', cleanPath, safeErrorDetail(err));
+    return new Response(JSON.stringify({ error: 'TMDB request failed' }), {
       status: 502,
       headers: { ...CORS, 'Content-Type': 'application/json' },
     });

@@ -123,7 +123,8 @@ export const APP = {
   line: 'The iPhone app is coming.',
   link: 'Get an email when it lands',
   notifyCta: 'Notify me',
-  notifySuccess: "You're on the list. We'll email you the moment the app lands.",
+  // The waitlist is double opt-in: the address joins once the emailed link is confirmed.
+  notifySuccess: 'Check your inbox. Open the link we just sent to confirm your spot.',
 };
 
 // Replaces "Built by a solo developer" and its Ko-fi button.

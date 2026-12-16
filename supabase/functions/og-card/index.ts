@@ -27,6 +27,7 @@ import { initWasm, Resvg } from 'npm:@resvg/resvg-wasm@2.6.2';
 import jpeg from 'npm:jpeg-js@0.4.4';
 import { WORDMARK_EM, WORDMARK_PATH, WORDMARK_VIEWBOX } from './wordmark.generated.ts';
 import { reportError } from '../_shared/posthogLog.ts';
+import { callerAllowed, callerRefused } from './callerSecret.ts';
 
 type Props = Record<string, unknown>;
 type El = { type: string; props: Props } | null;
@@ -40,6 +41,10 @@ const TMDB_KEY = Deno.env.get('TMDB_API_KEY') || '';
 // Where the .ttf brand fonts are served from. The deployed app serves /fonts.
 const FONT_BASE = Deno.env.get('OG_FONT_BASE') || 'https://app.theplot.tv';
 const RESVG_WASM = 'https://unpkg.com/@resvg/resvg-wasm@2.6.2/index_bg.wasm';
+// No outbound request may hang the render. A timeout rejects like any other
+// network failure, so it takes the same path: 503 no-store, nothing cached.
+const UPSTREAM_TIMEOUT_MS = 10_000;
+const timed = (init?: RequestInit): RequestInit => ({ ...init, signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) });
 
 const SUPABASE_URL = 'https://mkegtssedjyqldysvzga.supabase.co';
 // Publishable key — the same one the client ships.
@@ -110,7 +115,7 @@ async function loadTitle(mediaType: string | null, tmdbId: unknown): Promise<Tit
   const isV4 = TMDB_KEY.startsWith('eyJ'); // v4 read tokens are JWTs
   const url = `${TMDB}/${type}/${id}${isV4 ? '' : `?api_key=${encodeURIComponent(TMDB_KEY)}`}`;
   const init = isV4 ? { headers: { Authorization: `Bearer ${TMDB_KEY}` } } : undefined;
-  const res = await fetch(url, init);
+  const res = await fetch(url, timed(init));
   if (res.status === 404) return null; // no such title
   if (!res.ok) throw new Error(`TMDB ${res.status} for ${type}/${id}`);
   const d: any = await res.json();
@@ -135,7 +140,7 @@ const JSON_AUTH = { ...AUTH, 'Content-Type': 'application/json' };
 // rendered the blank fallback card with a 7-day s-maxage, and the edge kept
 // serving it for every profile after the database had recovered.
 async function rest(url: string, init?: RequestInit): Promise<Response> {
-  const res = await fetch(url, init);
+  const res = await fetch(url, timed(init));
   if (!res.ok) throw new Error(`Supabase ${res.status} for ${new URL(url).pathname}`);
   return res;
 }
@@ -232,9 +237,9 @@ type Font = { name: string; data: ArrayBuffer; weight: 400 | 500 | 700; style: '
 
 async function loadFont(file: string) {
   try {
-    const r = await fetch(`${FONT_BASE}/fonts/${file}`);
+    const r = await fetch(`${FONT_BASE}/fonts/${file}`, timed());
     if (r.ok) return await r.arrayBuffer();
-  } catch { /* fetchFonts rejects incomplete sets so the next request retries */ }
+  } catch { /* fetchFonts rejects incomplete sets (a timeout included) so the next request retries */ }
   return null;
 }
 async function fetchFonts(): Promise<Font[]> {
@@ -273,7 +278,7 @@ function loadFonts() {
 let wasmPromise: Promise<void> | null = null;
 function loadWasm() {
   if (!wasmPromise) {
-    wasmPromise = fetch(RESVG_WASM)
+    wasmPromise = fetch(RESVG_WASM, timed())
       .then((r) => { if (!r.ok) throw new Error(`resvg wasm ${r.status}`); return initWasm(r); })
       .catch((e) => { wasmPromise = null; throw e; });
   }
@@ -490,6 +495,9 @@ Deno.serve(async (request) => {
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     return new Response('Method not allowed', { status: 405 });
   }
+  // Only functions/og.js (app.theplot.tv/og) should call this. Off until the
+  // secret is set on the project: see callerSecret.ts.
+  if (!callerAllowed(request)) return callerRefused();
   const { searchParams } = new URL(request.url);
   try {
     const [{ el, miss }, fonts] = await Promise.all([card(searchParams), loadFonts()]);

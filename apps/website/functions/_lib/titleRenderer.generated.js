@@ -705,7 +705,7 @@ export function renderTitlePage(data, type, id, slug, region, footerHtml, keepIn
         ? `<section class="section"><h2>Related stories from Plot</h2><ul class="plot-links">${plotContent.articles.map((article) => `<li><a href="${SITE}/whats-on/${esc(encodeURIComponent(article.slug))}">${esc(article.title)}</a></li>`).join('')}</ul></section>`
         : '';
     const similarHtml = indexable && plotContent.similar.length
-        ? `<section class="section"><h2>Similar titles on Plot</h2><div class="rel">${plotContent.similar.map((item) => `<a href="${SITE}/${item.media_type}/${slugify(item.title)}-${item.tmdb_id}">${item.poster_path ? `<img src="${esc(img(item.poster_path, 'w185'))}" alt="" loading="lazy">` : '<span class="noart2"></span>'}<span class="rt">${esc(item.title)}</span></a>`).join('')}</div></section>`
+        ? `<section class="section"><h2>Similar titles on Plot</h2><div class="rel">${plotContent.similar.map((item) => `<a href="${esc(`${SITE}/${item.media_type === 'tv' ? 'tv' : 'movie'}/${slugify(item.title)}-${Math.trunc(Number(item.tmdb_id)) || 0}`)}">${item.poster_path ? `<img src="${esc(img(item.poster_path, 'w185'))}" alt="" loading="lazy">` : '<span class="noart2"></span>'}<span class="rt">${esc(item.title)}</span></a>`).join('')}</div></section>`
         : '';
     const usReleases = data.release_dates?.results?.find((entry) => entry.iso_3166_1 === 'US')?.release_dates || [];
     const timelineItems = isMovie ? [

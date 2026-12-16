@@ -25,6 +25,7 @@ import { serviceKey } from '../_shared/serviceKey.ts';
 import { hasServiceRoleBearer } from '../_shared/internalWebhook.ts';
 import { errorText, reportLog } from '../_shared/posthogLog.ts';
 import { getBrevoContact, trackBrevoEvent, upsertBrevoContact } from '../_shared/brevo.ts';
+import { mapWithConcurrency } from '../_shared/peopleFeedJob.ts';
 import {
   ONBOARDING_EVENT,
   isRetryableBrevoStatus,
@@ -39,6 +40,13 @@ const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const EVENT_BATCH = 100;
 const ATTRIBUTE_BATCH = 400;
 const HOUR_MS = 60 * 60 * 1000;
+// People handled at once. Each one is a few Brevo calls and touches only their
+// own row, so a handful side by side is safe and several times faster than one
+// at a time.
+const CRON_CONCURRENCY = 5;
+// pg_net gives up on the cron call at 120s. Stop starting on new people before
+// that; whoever is left is still pending or dirty and is picked up next run.
+const CRON_DEADLINE_MS = 90_000;
 
 // The new table and RPCs are not in the generated Database types until the
 // next gen:db-types. The default Supabase client types those rows as `never`,
@@ -285,17 +293,28 @@ async function runCron(db: any) {
   const noted = await db.rpc('brevo_note_recent_signins');
   if (noted.error) reportLog('brevo-lifecycle', 'error', `[brevo] sign-in fold failed: ${noted.error.message}`);
 
+  const startedAt = Date.now();
+  const outOfTime = () => Date.now() - startedAt > CRON_DEADLINE_MS;
+
   const pending = await db.from('brevo_sync_state')
     .select('user_id')
     .eq('onboarding_event_pending', true)
     .is('onboarding_event_at', null)
     .limit(EVENT_BATCH);
+  // A failed read is not "nobody is waiting": say so instead of reporting ok.
+  if (pending.error) reportLog('brevo-lifecycle', 'error', `[brevo] pending read failed: ${pending.error.message}`);
 
   let events = 0;
-  for (const row of pending.data || []) {
-    const result = await sendOnboarding(db, apiKey, row.user_id);
-    if (result.sent) events += 1;
-  }
+  await mapWithConcurrency<{ user_id: string }, void>(pending.data || [], CRON_CONCURRENCY, async (row) => {
+    if (outOfTime()) return;
+    try {
+      const result = await sendOnboarding(db, apiKey, row.user_id);
+      if (result.sent) events += 1;
+    } catch (err) {
+      // One person's failure must not stop the others (or leave their work running unattended).
+      reportLog('brevo-lifecycle', 'error', `[brevo] onboarding failed ${row.user_id}: ${errorText(err)}`, { distinctId: row.user_id });
+    }
+  });
 
   const hourAgo = new Date(Date.now() - HOUR_MS).toISOString();
   const dirty = await db.from('brevo_sync_state')
@@ -304,15 +323,21 @@ async function runCron(db: any) {
     .or(`synced_at.is.null,synced_at.lt.${hourAgo}`)
     .order('dirty_at', { ascending: true })
     .limit(ATTRIBUTE_BATCH);
+  if (dirty.error) reportLog('brevo-lifecycle', 'error', `[brevo] dirty read failed: ${dirty.error.message}`);
 
   let attributes = 0;
-  for (const row of dirty.data || []) {
-    if (!row.dirty_at) continue;
-    const pushed = await syncOne(db, apiKey, row);
-    if (pushed) attributes += 1;
-  }
+  type DirtyRow = Parameters<typeof syncOne>[2];
+  await mapWithConcurrency<DirtyRow, void>(dirty.data || [], CRON_CONCURRENCY, async (row) => {
+    if (!row.dirty_at || outOfTime()) return;
+    try {
+      const pushed = await syncOne(db, apiKey, row);
+      if (pushed) attributes += 1;
+    } catch (err) {
+      reportLog('brevo-lifecycle', 'error', `[brevo] attribute sync failed ${row.user_id}: ${errorText(err)}`, { distinctId: row.user_id });
+    }
+  });
 
-  return { ok: true, signins: noted.data ?? 0, events, attributes };
+  return { ok: !pending.error && !dirty.error, signins: noted.data ?? 0, events, attributes };
 }
 
 Deno.serve(async (req) => {

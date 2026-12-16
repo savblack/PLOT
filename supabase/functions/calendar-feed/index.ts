@@ -1,34 +1,21 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { serviceKey } from '../_shared/serviceKey.ts';
 import { confirmedPremium } from '../_shared/securityGuards.js';
+import { createSeasonFetcher, feedTooIncomplete, mapLimit } from '../_shared/calendarSeasons.ts';
 
-const TMDB_BASE = 'https://api.themoviedb.org/3';
+// Season payloads are cached per isolate, and a failed lookup is never cached:
+// see _shared/calendarSeasons.ts.
+const fetchSeason = createSeasonFetcher();
+// A feed is up to 500 shows. All at once is what gets a 429 from TMDB.
+const SEASON_CONCURRENCY = 6;
 
-// Per-isolate cache of TMDB season payloads keyed by (show, season). Calendar
-// clients poll a feed about hourly and a feed is up to 500 shows, each a live
-// TMDB fetch; episode air dates change rarely, so six hours is plenty.
-// In-flight fetches are shared too, so overlapping feeds (or one feed listing
-// a show twice) make one request. 2026-10-13 review finding.
-const SEASON_TTL_MS = 6 * 60 * 60 * 1000;
-const SEASON_CACHE_MAX = 2000;
-type SeasonPayload = { episodes?: { episode_number: number; air_date?: string; name?: string }[] } | null;
-const seasonCache = new Map<string, { at: number; value: Promise<SeasonPayload> }>();
-
-function fetchSeason(tmdbKey: string, tmdbId: number, season: number): Promise<SeasonPayload> {
-  const key = `${tmdbId}:${season}`;
-  const hit = seasonCache.get(key);
-  if (hit && Date.now() - hit.at < SEASON_TTL_MS) return hit.value;
-  const value = (async (): Promise<SeasonPayload> => {
-    const res = await fetch(`${TMDB_BASE}/tv/${tmdbId}/season/${season}?api_key=${tmdbKey}&language=en-US`);
-    if (!res.ok) return null;
-    return await res.json();
-  })().catch(() => {
-    seasonCache.delete(key); // never cache a network failure
-    return null;
+// A calendar app that gets an error keeps the copy it already has and asks
+// again later. A 401, or a 200 with events missing, makes it drop them.
+function unavailable(retryAfterSeconds: number): Response {
+  return new Response('Calendar temporarily unavailable', {
+    status: 503,
+    headers: { 'Retry-After': String(retryAfterSeconds), 'Cache-Control': 'no-store' },
   });
-  if (seasonCache.size >= SEASON_CACHE_MAX) seasonCache.delete(seasonCache.keys().next().value!);
-  seasonCache.set(key, { at: Date.now(), value });
-  return value;
 }
 
 // ── ICS helpers ──────────────────────────────────────────────────────────────
@@ -124,12 +111,19 @@ Deno.serve(async (req) => {
   const db = createClient(supabaseUrl, serviceRoleKey);
 
   // Resolve token → user
-  const { data: profile } = await db
+  // maybeSingle: no row is "unknown token" (data null, no error), so an error
+  // here is the database failing, not a bad link. Answering 401 for that made
+  // calendar apps drop the subscription over a blip.
+  const { data: profile, error: profileError } = await db
     .from('profiles')
     .select('id')
     .eq('calendar_token', token)
-    .single();
+    .maybeSingle();
 
+  if (profileError) {
+    console.error('[calendar-feed] token lookup failed:', profileError.code || 'unknown');
+    return unavailable(120);
+  }
   if (!profile) {
     return new Response('Invalid token', { status: 401 });
   }
@@ -142,6 +136,12 @@ Deno.serve(async (req) => {
   // A definite non-Premium result is an empty calendar (200), not a 401:
   // clients keep the subscription and simply stop showing events.
   const { data: premium, error: premiumError } = await db.rpc('is_premium', { p_user: userId });
+  // Not knowing is not "not Premium": an empty calendar would wipe a paying
+  // subscriber's events until the next poll.
+  if (premiumError) {
+    console.error('[calendar-feed] entitlement check failed:', premiumError.code || 'unknown');
+    return unavailable(120);
+  }
   if (!confirmedPremium({ data: premium, error: premiumError })) {
     return icsResponse([]);
   }
@@ -173,6 +173,13 @@ Deno.serve(async (req) => {
       .limit(500),
   ]);
 
+  // A source that could not be read would leave its events out of the feed.
+  const sourceError = watchlistRes.error || watchingRes.error || remindersRes.error;
+  if (sourceError) {
+    console.error('[calendar-feed] source read failed:', sourceError.code || 'unknown');
+    return unavailable(120);
+  }
+
   const events: CalEvent[] = [];
 
   // Watchlist releases
@@ -200,30 +207,43 @@ Deno.serve(async (req) => {
     });
   }
 
-  // Watching progress — fetch upcoming episode air dates from TMDB in parallel
-  if (tmdbKey) {
-    await Promise.all(
-      (watchingRes.data ?? []).map(async (show) => {
-        try {
-          const season = await fetchSeason(tmdbKey, show.tmdb_id, show.current_season);
-          if (!season) return;
-          for (const ep of season.episodes ?? []) {
-            if (ep.episode_number < show.current_episode) continue;
-            if (!ep.air_date || ep.air_date < today) continue;
-            const label = `S${String(show.current_season).padStart(2, '0')}E${String(ep.episode_number).padStart(2, '0')}`;
-            events.push({
-              date: ep.air_date,
-              type: 'episode',
-              summary: `${show.title} ${label}`,
-              description: ep.name || undefined,
-              uid: `plot-episode-${show.tmdb_id}-${label}@plot.tv`,
-            });
-          }
-        } catch {
-          // Skip this show if TMDB is unreachable
-        }
-      }),
-    );
+  // Watching progress: upcoming episode air dates from TMDB, a few at a time.
+  const watching = watchingRes.data ?? [];
+  if (watching.length > 0) {
+    // No key means no episode can be read at all.
+    if (!tmdbKey) {
+      console.error('[calendar-feed] TMDB_API_KEY is not configured');
+      return unavailable(300);
+    }
+    let failed = 0;
+    await mapLimit(watching, SEASON_CONCURRENCY, async (show) => {
+      // Already past the point of answering 503: stop asking TMDB.
+      if (feedTooIncomplete(watching.length, failed)) return;
+      const season = await fetchSeason(tmdbKey, show.tmdb_id, show.current_season);
+      if (!season.ok) {
+        failed++;
+        return;
+      }
+      for (const ep of season.episodes) {
+        if (ep.episode_number < show.current_episode) continue;
+        if (!ep.air_date || ep.air_date < today) continue;
+        const label = `S${String(show.current_season).padStart(2, '0')}E${String(ep.episode_number).padStart(2, '0')}`;
+        events.push({
+          date: ep.air_date,
+          type: 'episode',
+          summary: `${show.title} ${label}`,
+          description: ep.name || undefined,
+          uid: `plot-episode-${show.tmdb_id}-${label}@plot.tv`,
+        });
+      }
+    });
+    // Serving the feed without those shows would delete their episodes from
+    // the subscriber's calendar. See feedTooIncomplete for the threshold.
+    if (feedTooIncomplete(watching.length, failed)) {
+      console.error(`[calendar-feed] ${failed} of ${watching.length} season lookups failed; answering 503`);
+      return unavailable(300);
+    }
+    if (failed > 0) console.warn(`[calendar-feed] ${failed} of ${watching.length} season lookups failed; serving the rest`);
   }
 
   events.sort((a, b) => a.date.localeCompare(b.date));
