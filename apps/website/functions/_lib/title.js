@@ -400,11 +400,14 @@ export async function titlePage(request, type, slug, waitUntil, env) {
   const id = titleIdOf(slug);
   // Same parts as the Cache API key, so an adult-rules or markup change never
   // restores an old copy either. One entry per title, like the cache key.
-  const durableKey = `title/${rawType}/${id}?k=id&r=${country}&v=${TITLE_CACHE_VERSION}&a=${ADULT_RULES_VERSION}`;
+  // With no id in the slug the key is the slug, as before the id keying.
+  const durableKey = id
+    ? `title/${rawType}/${id}?k=id&r=${country}&v=${TITLE_CACHE_VERSION}&a=${ADULT_RULES_VERSION}`
+    : `title/${rawType}/${encodeURIComponent(slug || '')}?r=${country}&v=${TITLE_CACHE_VERSION}&a=${ADULT_RULES_VERSION}`;
   const renderSlug = async (as) => {
     const page = await renderTitle(rawType, as, country, paramsFor(as), shared);
     // Only an indexable 200 is kept, and it is stamped with its slug first.
-    if (id && shared.durable && method === 'GET' && durableWorthy(named(page, as))) {
+    if (shared.durable && method === 'GET' && durableWorthy(id ? named(page, as) : page)) {
       const written = refreshDurable(shared.durable, durableKey, page, DURABLE_REFRESH_SECONDS);
       if (waitUntil) waitUntil(written); else await written;
     }
@@ -427,9 +430,11 @@ export async function titlePage(request, type, slug, waitUntil, env) {
     } catch {
       response = htmlError(502, FALLBACK);
     }
-    if (cache && response.status >= 500) {
-      const old = await lastGood(cache, cacheKey, { maxAgeSeconds: STALE_ERROR_SECONDS });
+    if (response.status >= 500) {
+      const old = cache && await lastGood(cache, cacheKey, { maxAgeSeconds: STALE_ERROR_SECONDS });
       if (old) return old;
+      const stored = await readDurable(shared.durable, durableKey);
+      if (stored && ageSeconds(stored) < STALE_ERROR_SECONDS) return tagged(servedDurable(stored, 'stale-error'), 'stale-error');
     }
     if (cache && method === 'GET') {
       const stored = keep(cache, cacheKey, response, keepOptions);
