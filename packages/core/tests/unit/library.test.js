@@ -21,7 +21,7 @@ test('Library is one menu item at the old My Lists address, and History is not a
 });
 
 test('Library has a Lists tab and a History tab on web, and History in the Show menu on mobile', () => {
-  assert.deepEqual(LIBRARY_TABS.map(tab => tab.id), ['lists', 'history']);
+  assert.deepEqual(LIBRARY_TABS.slice(0, 2).map(tab => tab.id), ['lists', 'history']);
   assert.equal(MY_LISTS_TABS.some(tab => tab.id === 'history'), true);
 });
 
@@ -38,16 +38,15 @@ test('books and games are a third Library tab only while their switch is on', ()
   assert.deepEqual(libraryTabs({ mediaCatalog: false }).map(tab => tab.id), ['lists', 'history']);
   const on = libraryTabs({ mediaCatalog: true });
   assert.deepEqual(on.map(tab => [tab.id, tab.label]), [['lists', 'Lists'], ['history', 'History'], ['media', 'Books and games']]);
-  // The switch is off today, so the app's own tabs do not offer it.
-  assert.equal(MEDIA_CATALOG_ENABLED, false);
-  assert.deepEqual(LIBRARY_TABS, libraryTabs({ mediaCatalog: false }));
+  // The app's own tabs follow the switch.
+  assert.deepEqual(LIBRARY_TABS, libraryTabs({ mediaCatalog: MEDIA_CATALOG_ENABLED }));
 
   const tab = (query, tabs) => libraryTabFromParams(new URLSearchParams(query), tabs);
   assert.equal(tab('tab=media', on), 'media');
   assert.equal(tab('tab=history', on), 'history');
   assert.equal(tab('tab=nonsense', on), 'lists');
   // Off, a saved ?tab=media link opens Lists, never an empty page.
-  assert.equal(tab('tab=media'), 'lists');
+  assert.equal(tab('tab=media', libraryTabs({ mediaCatalog: false })), 'lists');
 });
 
 test('an old /history link lands on the History tab with its query kept', () => {

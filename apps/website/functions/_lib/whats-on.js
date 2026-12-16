@@ -2,6 +2,7 @@
 // Function. Port of apps/website/api/whats-on.mjs.
 import { SUPABASE_FN, AUTH_HEADERS, htmlError } from './proxy.js';
 import { keep, lookup, tagged } from './edgeCache.js';
+import { durableFrom, pullThrough } from './durableStore.js';
 
 const UPSTREAM = `${SUPABASE_FN}/marketing-feed`;
 const FALLBACK = '<!doctype html><meta charset="utf-8">'
@@ -9,6 +10,9 @@ const FALLBACK = '<!doctype html><meta charset="utf-8">'
   + '<p style="font-family:sans-serif;padding:40px">What\'s On is briefly unavailable. Please try again in a moment.</p>';
 
 const SHAREABLE = 'public, s-maxage=3600, stale-while-revalidate=86400';
+// How old an R2 copy may be and still be served when marketing-feed cannot
+// answer (15 Dec 2026 outage). A week, as for the sitemaps.
+const DURABLE_MAX_STALE_SECONDS = 7 * 24 * 60 * 60;
 
 const PAGE_HEADERS = {
   'Content-Type': 'text/html; charset=utf-8',
@@ -35,6 +39,17 @@ export function feedCacheKey(url, slug) {
   const path = slug ? `/whats-on/${encodeURIComponent(slug)}` : '/whats-on';
   // v bumps when a deploy must not be answered from pages cached before it.
   return new Request(`${url.origin}${path}?page=${page}&type=${type}&v=3`, { method: 'GET' });
+}
+
+/**
+ * The R2 key for a feed page: the same document identity as feedCacheKey().
+ *
+ * @param {URL} url
+ * @param {string|null} slug
+ */
+export function feedDurableKey(url, slug) {
+  const key = new URL(feedCacheKey(url, slug).url);
+  return `whats-on${key.pathname}${key.search}`;
 }
 
 /**
@@ -73,8 +88,9 @@ async function render(upstreamUrl, q) {
  * @param {Request} request
  * @param {string|null} slug trailing path segment, or null for an index
  * @param {(promise: Promise<unknown>) => void} [waitUntil]
+ * @param {{ SITE_CACHE?: R2Bucket }} [env] Pages bindings; R2 is used when SITE_CACHE is bound
  */
-export async function marketingFeedPage(request, slug, waitUntil) {
+export async function marketingFeedPage(request, slug, waitUntil, env) {
   // Forward only the params the renderer reads (page, type). The cache key
   // below ignores everything else, so forwarding more would let one visitor's
   // arbitrary query string be rendered and then served to everyone on that
@@ -96,14 +112,19 @@ export async function marketingFeedPage(request, slug, waitUntil) {
   const method = request.method === 'HEAD' ? 'HEAD' : 'GET';
   const cache = !q && globalThis.caches && globalThis.caches.default;
   const cacheKey = feedCacheKey(url, slug);
+  // Behind the Cache API: R2, when bound, and never for a search.
+  const bucket = q ? null : durableFrom(env);
+  const renderPage = bucket
+    ? () => pullThrough({ bucket, key: feedDurableKey(url, slug), kind: 'whats-on', render: () => render(upstreamUrl, q), maxStaleSeconds: DURABLE_MAX_STALE_SECONDS, extraHeaders: PAGE_HEADERS, waitUntil })
+    : () => render(upstreamUrl, q);
   if (cache) {
-    const hit = await lookup(cache, cacheKey, { method, render: () => render(upstreamUrl, q), waitUntil });
+    const hit = await lookup(cache, cacheKey, { method, render: renderPage, waitUntil });
     if (hit) return hit;
   }
 
   let response;
   try {
-    response = await render(upstreamUrl, q);
+    response = await renderPage();
   } catch {
     return htmlError(502, FALLBACK);
   }
@@ -115,4 +136,4 @@ export async function marketingFeedPage(request, slug, waitUntil) {
   return tagged(response, 'miss');
 }
 
-export const whatsOn = (request, slug, waitUntil) => marketingFeedPage(request, slug, waitUntil);
+export const whatsOn = (request, slug, waitUntil, env) => marketingFeedPage(request, slug, waitUntil, env);

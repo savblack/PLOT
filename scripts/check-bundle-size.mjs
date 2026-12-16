@@ -24,7 +24,9 @@ const KB = 1024;
 export const BUDGET = {
   initial: 82 * KB,
   total: 860 * KB,
-  largest: 125 * KB,
+  // Raised from 125 on 2026-12-15: posthog-js 1.458.7 takes the PostHog
+  // chunk (the largest file, loaded lazily) from 121.0 to 127.9 KB.
+  largest: 130 * KB,
 };
 
 const gz = (file) => gzipSync(readFileSync(file), { level: 9 }).length;

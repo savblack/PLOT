@@ -125,8 +125,8 @@ export default function MediaItemView({ itemId }: { itemId: string }) {
                 <Text style={styles.meta}>{group ? FREE_PLAN.readOnly[group] : FREE_PLAN.readOnly.any}</Text>
               </>
             )}
-            {!readOnly && <Text style={styles.label}>{MEDIA_ITEM.statusHeading}</Text>}
-            {!readOnly && <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel={MEDIA_ITEM.statusHeading}>
+            {!readOnly && <Text style={styles.label}>{row ? MEDIA_ITEM.statusHeading : MEDIA_ITEM.saveHeading}</Text>}
+            {!readOnly && <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel={row ? MEDIA_ITEM.statusHeading : MEDIA_ITEM.saveHeading}>
               {MEDIA_STATUSES.map((status: string) => (
                 <Chip
                   key={status}
@@ -229,7 +229,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   progressRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   input: {
     width: 96, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radii.sm, borderWidth: 1,
-    borderColor: colors.borderStrong, backgroundColor: colors.surface, fontFamily: fontFamily.sans, fontSize: fontSize.md, color: colors.textPrimary,
+    borderColor: colors.borderControl, backgroundColor: colors.surface, fontFamily: fontFamily.sans, fontSize: fontSize.md, color: colors.textPrimary,
   },
   inputInvalid: { borderColor: colors.danger },
   error: { marginTop: spacing.xs, fontFamily: fontFamily.sans, fontSize: fontSize.xs, color: colors.danger },

@@ -8,7 +8,8 @@
 #   npx wrangler kv namespace create uptime-watch-state   # paste the id below
 #   npx wrangler secret put RESEND_API_KEY     # same key backup-heartbeat uses
 #   npx wrangler secret put WATCH_TOKEN        # any long random string; gates the manual endpoint
-#   npx wrangler secret put SUPABASE_PUBLISHABLE_KEY   # optional; production publishable key
+#   npx wrangler secret put SUPABASE_PUBLISHABLE_KEY   # optional; production publishable key. The database
+#                                              # (REST) check needs it, or SIGNIN_PROD_PUBLISHABLE_KEY below
 #   npx wrangler secret put GITHUB_TOKEN       # optional; fine-grained, savblack/PLOT, Issues: read/write
 #   npx wrangler secret put GITHUB_DISPATCH_TOKEN  # fine-grained, savblack/PLOT, Actions: read/write and
 #                                              # nothing else; the hourly firing starts cron-health.yml
@@ -44,6 +45,8 @@ workers_dev = true
 # the 5-minute marks) for the signed-in check. SIGNIN_CRON below must match
 # the second entry exactly: it is how a firing knows which watch it is.
 # Cloudflare cron fires on time, unlike GitHub's schedule.
+# (The hourly entry was paused after the 15 Dec 2026 outage and restored the
+# same day, with cron-health.yml, on Savannah's OK.)
 [triggers]
 crons = ["*/5 * * * *", "23 * * * *", "30 18,19 * * SUN"]
 

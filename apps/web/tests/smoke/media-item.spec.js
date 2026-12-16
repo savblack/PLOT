@@ -14,7 +14,9 @@ test('a book page shows its facts and saves with the first status picked', async
   await expect(page.getByRole('link', { name: 'Back to Library' })).toHaveAttribute('href', '/my-lists?tab=media');
 
   // Not saved: the five statuses in a book's own words, none chosen, nothing to track yet.
-  const statuses = page.getByRole('radiogroup', { name: 'Your status' });
+  // The heading says picking one saves it; once saved it reads "Your status".
+  await expect(page.getByRole('radiogroup', { name: 'Save to your Library as' })).toBeVisible();
+  const statuses = page.getByRole('radiogroup');
   await expect(statuses.getByRole('radio')).toHaveText(['Want to read', 'Reading', 'Read', 'Paused', "Didn't finish"]);
   await expect(statuses.getByRole('radio', { checked: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Remove from Library' })).toHaveCount(0);
@@ -25,6 +27,7 @@ test('a book page shows its facts and saves with the first status picked', async
   // Planned: saved, but there is no progress or rating to give yet.
   await expect(page.getByLabel('Percent read')).toHaveCount(0);
   await statuses.getByRole('radio', { name: 'Reading' }).click();
+  await expect(page.getByRole('radiogroup', { name: 'Your status' })).toBeVisible();
   await expect(page.getByLabel('Percent read')).toBeVisible();
   await expect(page.getByTestId('log').getByRole('listitem')).toHaveText(['status planned', 'status in_progress']);
 
@@ -55,7 +58,7 @@ test('progress refuses a bad entry beside the box, and a rating is saved in half
   await expect(page.getByTestId('log').getByRole('listitem')).toHaveText(['progress 45', 'rating 4', 'rating null']);
 
   await page.getByRole('button', { name: 'Remove from Library' }).click();
-  await expect(page.getByRole('radiogroup', { name: 'Your status' }).getByRole('radio', { checked: true })).toHaveCount(0);
+  await expect(page.getByRole('radiogroup', { name: 'Save to your Library as' }).getByRole('radio', { checked: true })).toHaveCount(0);
   await expect(page.getByLabel('Percent read')).toHaveCount(0);
 });
 

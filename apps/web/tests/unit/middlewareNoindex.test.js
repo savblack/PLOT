@@ -145,3 +145,30 @@ test('a non-HTML response gets the transport headers only, with its body and sta
   for (const name of ['Content-Security-Policy', 'X-Frame-Options', 'Referrer-Policy', 'Permissions-Policy']) assert.equal(res.headers.get(name), null, name);
   assert.equal(await res.text(), 'card');
 });
+
+test('the CSP lets book and game covers load, redirects included', async () => {
+  // An Open Library cover is usually two redirects: covers.openlibrary.org ->
+  // archive.org -> ia<number>.us.archive.org. img-src is enforced on each hop,
+  // so dropping any one of these shows a broken image on every book.
+  const imgSrc = async (host) => {
+    const csp = (await call(`https://${host}/home`, HTML)).headers.get('Content-Security-Policy');
+    return csp.split(';').map((d) => d.trim()).find((d) => d.startsWith('img-src ')).split(' ');
+  };
+  for (const host of ['app.theplot.tv', '0379f55a.plot-5wr.pages.dev']) {
+    const sources = await imgSrc(host);
+    for (const source of ['https://covers.openlibrary.org', 'https://archive.org', 'https://*.us.archive.org', 'https://images.igdb.com']) {
+      assert.ok(sources.includes(source), `${host}: ${source}`);
+    }
+    // Narrow on purpose: not every archive.org subdomain, and never a bare wildcard.
+    assert.ok(!sources.includes('https://*.archive.org'), host);
+    assert.ok(!sources.includes('*') && !sources.includes('https:'), host);
+  }
+});
+
+test('archive.org is allowed for images only', async () => {
+  const csp = (await call('https://app.theplot.tv/home', HTML)).headers.get('Content-Security-Policy');
+  for (const directive of csp.split(';').map((d) => d.trim())) {
+    if (directive.startsWith('img-src ')) continue;
+    assert.doesNotMatch(directive, /archive\.org/, directive.split(' ')[0]);
+  }
+});

@@ -50,14 +50,19 @@ export function cacheWindows(cacheControl) {
  * together, stamped with when it was stored, and carrying the Cache-Control
  * readers should see so it can be restored on the way out.
  *
+ * `keepSeconds` holds the copy in the Cache API longer than both windows, for
+ * lastGood() only: freshness still comes from the stamps, so lookup() treats
+ * it as expired exactly as before.
+ *
  * @param {Response} response
  * @param {number} now ms since the epoch
+ * @param {number} [keepSeconds]
  */
-export function storedCopy(response, now) {
+export function storedCopy(response, now, keepSeconds = 0) {
   const cacheControl = response.headers.get('cache-control') || '';
   const { fresh, stale } = cacheWindows(cacheControl);
   const headers = new Headers(response.headers);
-  headers.set('Cache-Control', `public, max-age=${fresh + stale}`);
+  headers.set('Cache-Control', `public, max-age=${Math.max(fresh + stale, keepSeconds)}`);
   headers.set(STORED_AT, String(now));
   headers.set(SHARED_CC, cacheControl);
   return new Response(response.body, { status: response.status, headers });
@@ -98,10 +103,35 @@ function served(hit, state) {
  * @param {Cache} cache
  * @param {Request} cacheKey
  * @param {Response} response
+ * @param {{ keepSeconds?: number }} [options] see storedCopy()
  */
-export function keep(cache, cacheKey, response) {
+export function keep(cache, cacheKey, response, { keepSeconds = 0 } = {}) {
   if (!cacheable(response.status, response.headers.get('cache-control'))) return Promise.resolve();
-  return cache.put(cacheKey, storedCopy(response.clone(), Date.now())).catch(() => {});
+  return cache.put(cacheKey, storedCopy(response.clone(), Date.now(), keepSeconds)).catch(() => {});
+}
+
+/**
+ * The last good copy, however stale, for when a fresh render failed. Only a
+ * copy stored within `maxAgeSeconds` counts, and only one carrying a stamp,
+ * so its age is known. It is served as it was stored (status, X-Robots-Tag
+ * and all) with X-Plot-Cache: stale-error and a one-minute Cache-Control, so
+ * nothing downstream holds an old page for long. Null when there is none.
+ *
+ * @param {Cache} cache
+ * @param {Request} cacheKey
+ * @param {{ maxAgeSeconds: number, now?: number }} options
+ */
+export async function lastGood(cache, cacheKey, { maxAgeSeconds, now = Date.now() }) {
+  let hit;
+  try {
+    hit = await cache.match(cacheKey);
+  } catch { return null; }
+  if (!hit) return null;
+  const storedAt = Number(hit.headers.get(STORED_AT));
+  if (!storedAt || (now - storedAt) / 1000 > maxAgeSeconds) return null;
+  const response = served(hit, 'stale-error');
+  response.headers.set('Cache-Control', 'public, max-age=60');
+  return response;
 }
 
 /**
@@ -111,9 +141,9 @@ export function keep(cache, cacheKey, response) {
  *
  * @param {Cache} cache
  * @param {Request} cacheKey
- * @param {{ method: string, render: () => Promise<Response | null>, waitUntil?: (p: Promise<unknown>) => void }} options
+ * @param {{ method: string, render: () => Promise<Response | null>, waitUntil?: (p: Promise<unknown>) => void, keepSeconds?: number }} options
  */
-export async function lookup(cache, cacheKey, { method, render, waitUntil }) {
+export async function lookup(cache, cacheKey, { method, render, waitUntil, keepSeconds = 0 }) {
   let hit;
   try {
     hit = await cache.match(cacheKey);
@@ -125,7 +155,7 @@ export async function lookup(cache, cacheKey, { method, render, waitUntil }) {
   if (method === 'GET') {
     const refresh = Promise.resolve()
       .then(render)
-      .then((fresh) => fresh && keep(cache, cacheKey, fresh))
+      .then((fresh) => fresh && keep(cache, cacheKey, fresh, { keepSeconds }))
       .catch(() => {});
     if (waitUntil) waitUntil(refresh); else await refresh;
   }

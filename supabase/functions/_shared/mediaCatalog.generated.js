@@ -118,8 +118,13 @@ function normalizeOpenLibraryBook(doc) {
     externalIds: { olid, ...isbns.length ? { isbn13: isbns.slice(0, 20) } : {} },
     extension: {
       pageCount: Number.isFinite(pages) && pages > 0 ? Math.round(pages) : null
-    }
+    },
+    reach: reachCount(doc.readinglog_count)
   };
+}
+function reachCount(value) {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
 }
 function normalizeIgdbGame(game) {
   const title = cleanString(game?.name);
@@ -150,7 +155,8 @@ function normalizeIgdbGame(game) {
       platforms: Array.isArray(game.platforms) ? game.platforms.map((p) => p?.name).filter(cleanString) : [],
       developers,
       publishers
-    }
+    },
+    reach: reachCount(game.total_rating_count)
   };
 }
 var DESCRIPTION_MAX = 4e3;

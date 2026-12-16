@@ -6,9 +6,9 @@ import { libraryTabs } from '@plot/core/navigation.js';
 import LibraryView, { HistoryRedirect } from '../../../src/components/LibraryView.jsx';
 import { MediaLibraryGrid } from '../../../src/components/MediaLibraryView.jsx';
 
-// Books and games are switched off in the app, so the harness asks for the
-// tabs as they will be once the switch is on (?catalog=1) and draws the real
-// grid over made-up rows. The covers are inline pictures: one tall, one
+// The harness names its tabs itself, so both states are tested whichever way
+// the app's own switch (MEDIA_CATALOG_ENABLED) points: with books and games
+// (?catalog=1) and without. It draws the real grid over made-up rows. The covers are inline pictures: one tall, one
 // square (an audiobook), one missing.
 const picture = (w, h, fill) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="${fill}"/></svg>`)}`;
 const row = (id, kind, status, title, cover_url, fields = {}) => ({
@@ -21,6 +21,7 @@ const MEDIA_ROWS = [
   row('c', 'game', 'finished', 'A made-up game', null),
 ];
 const TABS_WITH_MEDIA = libraryTabs({ mediaCatalog: true });
+const TABS_WITHOUT_MEDIA = libraryTabs({ mediaCatalog: false });
 
 function Address() {
   const { pathname, search } = useLocation();
@@ -34,7 +35,7 @@ export default function Harness({ start, catalog = false }) {
       <Address />
       <Routes>
         <Route path="/history" element={<HistoryRedirect />} />
-        <Route path="/my-lists" element={<LibraryView lists={<p>Every list</p>} history={<p>Everything watched</p>} media={<MediaLibraryGrid rows={MEDIA_ROWS} />} {...(catalog ? { tabs: TABS_WITH_MEDIA } : {})} />} />
+        <Route path="/my-lists" element={<LibraryView lists={<p>Every list</p>} history={<p>Everything watched</p>} media={<MediaLibraryGrid rows={MEDIA_ROWS} />} tabs={catalog ? TABS_WITH_MEDIA : TABS_WITHOUT_MEDIA} />} />
       </Routes>
     </MemoryRouter>
   );

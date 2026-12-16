@@ -16,6 +16,13 @@
  *             A failure here right after a deploy rolls back (rollback.js).
  *   tmdb      TMDB_PROXY_URL returns trending titles (the Worker -> edge fn -> TMDB path)
  *   functions SUPABASE_URL's billing-availability answers with its boolean
+ *   rest      (only with a production publishable key) SUPABASE_URL's REST API
+ *             reads one row of a public table, so the database itself answers.
+ *             On 15 Dec 2026 the database stopped answering for about 8 hours
+ *             while title pages and edge functions still returned 200 (they
+ *             build from TMDB when the database fails), and none of the checks
+ *             above noticed. A 10-second limit, so a hung database reads as
+ *             broken rather than slow.
  *   stripe    (only when STRIPE_READ_KEY is set) Stripe's endpoint for
  *             stripe-webhook is enabled, and no event has gone undelivered
  *             for STRIPE_GRACE_MINUTES. Stripe counts a delivery as failed when
@@ -63,11 +70,11 @@ function refused(res) {
   return (res.status === 403 || res.status === 429) && res.headers.get('cf-mitigated') !== null;
 }
 
-async function get(url, init = {}, via = fetch) {
+async function get(url, init = {}, via = fetch, timeoutMs = 20_000) {
   return via(url, {
     ...init,
     headers: { 'user-agent': 'plot-uptime-watch', ...(init.headers || {}) },
-    signal: AbortSignal.timeout(20_000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
 }
 
@@ -106,6 +113,12 @@ export const classify = {
     if (status !== 200) return { ok: false, reason: `HTTP ${status}` };
     if (typeof json?.checkoutAvailable !== 'boolean') return { ok: false, reason: 'unexpected response shape' };
     return { ok: true, reason: 'answered' };
+  },
+  /** A REST read of a public table. 521/522/525 mean Cloudflare could not reach the database. */
+  rest(status, json) {
+    if (status !== 200) return { ok: false, reason: `database did not answer (HTTP ${status})` };
+    if (!Array.isArray(json)) return { ok: false, reason: 'unexpected response shape' };
+    return { ok: true, reason: 'database answered' };
   },
   /**
    * @param {{ status: number, json: any }} endpoints  GET /v1/webhook_endpoints
@@ -150,6 +163,20 @@ export const classify = {
     };
   },
 };
+
+/**
+ * The production publishable key for the REST check: SUPABASE_PUBLISHABLE_KEY,
+ * else the signed-in watch's production key when it points at the same project.
+ * Either is the public key that ships in the app bundle. Exported for tests.
+ */
+export function restPublishableKey(env) {
+  if (env.SUPABASE_PUBLISHABLE_KEY) return env.SUPABASE_PUBLISHABLE_KEY;
+  if (env.SIGNIN_PROD_PUBLISHABLE_KEY && env.SIGNIN_PROD_SUPABASE_URL
+    && trimSlashes(env.SIGNIN_PROD_SUPABASE_URL) === trimSlashes(env.SUPABASE_URL || '')) {
+    return env.SIGNIN_PROD_PUBLISHABLE_KEY;
+  }
+  return null;
+}
 
 /** The shell's same-origin module script(s), e.g. /assets/index-abc.js. Exported for tests. */
 export function entryScripts(html) {
@@ -242,6 +269,21 @@ export function checksFor(env) {
         if (env.SUPABASE_PUBLISHABLE_KEY) headers.apikey = env.SUPABASE_PUBLISHABLE_KEY;
         const res = await get(url, { method: 'POST', headers, body: '{}' });
         return classify.functions(res.status, await readJson(res));
+      }),
+    });
+  }
+  const restKey = restPublishableKey(env);
+  if (env.SUPABASE_URL && restKey) {
+    // episode_airings is readable by anyone (TV schedules are public), so the
+    // publishable key may read it. One column, one row, by primary key order:
+    // about 288 tiny reads a day.
+    const url = `${trimSlashes(env.SUPABASE_URL)}/rest/v1/episode_airings?select=tmdb_id&limit=1`;
+    checks.push({
+      name: 'rest',
+      label: 'database (REST)',
+      read: guarded(async () => {
+        const res = await get(url, { headers: { apikey: restKey, Accept: 'application/json' } }, fetch, 10_000);
+        return classify.rest(res.status, await readJson(res));
       }),
     });
   }
@@ -388,6 +430,7 @@ export function emailContent(email, { now, watch = 'uptime' }) {
   const checks = Array.isArray(email.checks) ? email.checks : [];
   const stripe = checks.includes('stripe');
   const stripeOnly = stripe && checks.every((c) => c === 'stripe');
+  const rest = checks.includes('rest');
   switch (email.kind) {
     case 'down':
       return {
@@ -399,6 +442,12 @@ export function emailContent(email, { now, watch = 'uptime' }) {
             ? ''
             : '<p>First checks: Cloudflare Pages deploys for the app, Supabase status and edge function logs, ' +
               'and <code>npx wrangler tail</code> on tmdb-proxy.</p>') +
+          (rest
+            ? '<p>Database: the Supabase database is not answering. Title pages can still look normal, because they ' +
+              'build from TMDB without it, but sign-in, saving and lists are failing. Open the PLOT Production project in ' +
+              'Supabase, check the Database report for memory and disk use, and restart the project from Project Settings ' +
+              'if it stays down.</p>'
+            : '') +
           (stripe
             ? '<p>Stripe: a payment, renewal or cancellation has not updated the member\'s Premium status. ' +
               'Open Stripe, Developers, Webhooks, the Plot endpoint, to see each failed delivery and what Plot answered. ' +
@@ -569,7 +618,7 @@ async function syncIssue(env, email, issue, now, watch = 'uptime') {
  * outage's "down" email.
  */
 const UPTIME_GROUPS = [
-  { key: STATE_KEYS.uptime, names: ['app', 'tmdb', 'functions'] },
+  { key: STATE_KEYS.uptime, names: ['app', 'tmdb', 'functions', 'rest'] },
   { key: 'stripe-state', names: ['stripe'] },
 ];
 

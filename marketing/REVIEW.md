@@ -262,11 +262,12 @@ Scheduled to move the day. `/copy` comments edit the article using `title:`,
 `body:`, or `cta:`; `/publish-now`, `/regenerate`, `/pause`, `/resume`,
 `/generate`, and `/help` are also available. Captions remain in Buffer.
 
-`marketing-notion-mirror` runs every five minutes, same cadence as the Linear
-mirror. It creates missing pages, applies a Status or date edit, applies slash
+`marketing-notion-mirror` runs once a day, at 20:41 UTC (07:41 in Sydney). It
+creates missing pages, applies a Status or date edit, applies slash
 comments, then rewrites the page from the row. `marketing-notion-sync` can wake
-that comparison for one page. The sweep is what makes a missed webhook harmless
-for Status and the date. Notion does not send the previous property value, so
+that comparison for one page as soon as Notion's webhook arrives, so most edits apply
+at once. The daily sweep is what makes a missed webhook harmless for Status and the
+date, but a missed one can wait up to a day. Notion does not send the previous property value, so
 the sweep stores `notion_observed_status` and `notion_observed_date` and treats
 a difference as the only decision. That is the polling stand-in for Linear's
 `updatedFrom.stateId`.
@@ -456,8 +457,23 @@ Savannah confirms borderline cases by hand; Jacob maintains the lists.
 - **Scheduled live health check** (`.github/workflows/adult-title-health.yml`): daily,
   fetches the production sitemap, looks up every title in TMDB (adult flag and
   keywords), and fails if any flagged title is in the sitemap, then samples flagged pages
-  for noindex. On failure it opens a GitHub issue labelled `adult-title-found`; on the
-  next clean run it closes it.
+  for noindex. When it finds one it opens a GitHub issue labelled `adult-title-found`;
+  on the next clean run it closes it. A run that could not read the sitemap or reach
+  TMDB ends as `unreadable`: the run goes red, but it opens and closes nothing, because
+  it saw nothing. Cloudflare challenges GitHub's runners, so the check retries and then
+  reads the same sitemap from the `title-page` function. (From 4 to 13 Dec 2026 every
+  run was refused with a 403 and reported as adult titles found, #1868.)
+
+  **When it finds a title, look before editing a list.** The sitemap should hold
+  keep-list titles only. A flagged title that is not on the keep-list is there because
+  the stored sitemap (`title_sitemap_cache`) is out of date, and a list edit hides the
+  symptom. The stored copy is rebuilt daily by the pg_cron job `title-sitemap-refresh`;
+  with Savannah's yes, `select public.run_title_sitemap_refresh();` in the production
+  SQL editor rebuilds it now. `select url_count, generated_at from
+  public.title_sitemap_cache;` shows whether it worked. The public copy then follows
+  within a day (the Pages cache), or at once if `SITEMAP_CACHE_VERSION` is bumped
+  after the rebuild. A flagged title that is on the keep-list goes on the deny list
+  (or the allow list if the keyword caught a mainstream title), as above.
 - **Offline health check** (`node scripts/adult-title-health.mjs --offline`): runs
   without network, asserts deny/review entries and TMDB-keyword fixtures render noindex,
   that title words alone do not, that allow-listed titles stay indexable, and that

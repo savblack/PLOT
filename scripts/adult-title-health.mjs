@@ -8,9 +8,23 @@
  * --live     (scheduled): fetches the production sitemap, looks up every title
  *            in TMDB (adult flag + keywords), and fails if any adult title is still in the sitemap or
  *            missing noindex on a sample of flagged pages.
+ *
+ * --live ends in one of three states, and they must not be confused:
+ *   clean       exit 0  the sitemap was read and no title is flagged
+ *   found       exit 1  the sitemap was read and flagged titles are listed
+ *   unreadable  exit 2  the check could not do its job (sitemap not readable,
+ *                       or too many TMDB lookups failed). It says nothing about
+ *                       the sitemap either way.
+ * WHY: from 4 to 13 Dec 2026 every scheduled run got HTTP 403 from Cloudflare
+ * (it challenges GitHub's runners, as scripts/check-whats-on.mjs already knew),
+ * exited 1, and the workflow reported "adult-flagged titles found" ten times
+ * (#1868) without ever having read the sitemap. The state is written to
+ * GITHUB_OUTPUT so the workflow raises that issue for `found` only.
  */
+import { appendFileSync } from 'node:fs';
 import { adultTitleReason, tmdbKeywordNames, ADULT_TITLE_DENYLIST, ADULT_TITLE_ALLOW } from '../supabase/functions/_shared/adultTitles.js';
 import { renderTitlesSitemap } from '../supabase/functions/_shared/titleSitemap.js';
+import { SUPABASE_FN, AUTH_HEADERS } from '../apps/website/functions/_lib/proxy.js';
 
 // ── Pure helpers (exported for testing) ──────────────────────────────────
 
@@ -48,6 +62,92 @@ export function hasNoindexMeta(html) {
  */
 export function hasNoindexHeader(headerValue) {
   return headerValue != null && /noindex/i.test(headerValue);
+}
+
+// ── Reading the sitemap (exported for testing) ───────────────────────────
+
+export const SITEMAP_URL = 'https://theplot.tv/sitemap-titles.xml';
+// The Edge Function theplot.tv proxies for that URL (apps/website/functions/sitemap-titles.xml.js).
+export const UPSTREAM_SITEMAP_URL = `${SUPABASE_FN}/title-page?sitemap=1`;
+const CHECKER_UA = 'plot-adult-title-health-check';
+
+// Statuses Cloudflare uses when it turns a client away. Every response Plot's
+// own Pages Functions send carries X-Plot-Cache (apps/website/functions/_lib/edgeCache.js),
+// so one of these without that header, or any response with cf-mitigated, is
+// Cloudflare refusing the checker. Same rule as scripts/lib/whatsOnHealth.mjs.
+const EDGE_REFUSALS = new Set([403, 429]);
+
+/**
+ * Whether a response is Cloudflare refusing the checker rather than Plot answering.
+ * @param {number} status
+ * @param {{ fromPlot?: boolean, mitigated?: string | null }} [edge]
+ */
+export function refusedByEdge(status, edge = { fromPlot: true }) {
+  return Boolean(edge.mitigated) || (EDGE_REFUSALS.has(status) && !edge.fromPlot);
+}
+
+/**
+ * Reduce a sitemap response to a verdict. An empty sitemap is never "clean":
+ * the Pages proxy answers an empty 200 urlset when its upstream fetch fails
+ * (apps/website/functions/_lib/sitemap.js), and zero URLs would otherwise pass
+ * as "all 0 titles clean" and close the alarm.
+ *
+ * @param {number} status
+ * @param {string} body
+ * @param {{ fromPlot?: boolean, mitigated?: string | null }} [edge]
+ * @returns {{ ok: true, entries: { url: string, type: string, tmdb_id: number }[] } | { ok: false, blocked: boolean, reason: string }}
+ */
+export function classifySitemapResponse(status, body, edge = { fromPlot: true }) {
+  if (refusedByEdge(status, edge)) {
+    const how = edge.mitigated ? `cf-mitigated: ${edge.mitigated}` : 'no X-Plot-Cache';
+    return { ok: false, blocked: true, reason: `Cloudflare turned the checker away (HTTP ${status}, ${how})` };
+  }
+  if (status !== 200) return { ok: false, blocked: false, reason: `HTTP ${status}` };
+  const entries = parseSitemap(String(body || ''));
+  if (entries.length === 0) return { ok: false, blocked: false, reason: 'HTTP 200 but no title URLs in the response' };
+  return { ok: true, entries };
+}
+
+/**
+ * Read the title sitemap the way a crawler does, retrying a refusal. If
+ * theplot.tv never yields a readable sitemap, read the same document from the
+ * Edge Function behind it, so a Cloudflare block cannot leave the check blind.
+ * Never throws.
+ *
+ * @param {{ fetchImpl?: typeof fetch, attempts?: number, waitMs?: number, sleep?: (ms: number) => Promise<unknown>, log?: (line: string) => void }} [options]
+ * @returns {Promise<{ entries: { url: string, type: string, tmdb_id: number }[], source: string } | { entries: null, reason: string }>}
+ */
+export async function readSitemap(options = {}) {
+  const fetchImpl = options.fetchImpl || fetch;
+  const attempts = Math.max(1, options.attempts ?? 4);
+  const waitMs = Math.max(0, options.waitMs ?? 60_000);
+  const sleep = options.sleep || ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+  const log = options.log || (() => {});
+
+  const attempt = async (url, headers, viaEdge) => {
+    try {
+      const res = await fetchImpl(url, { headers, signal: AbortSignal.timeout(60_000) });
+      const edge = viaEdge
+        ? { fromPlot: res.headers.get('x-plot-cache') !== null, mitigated: res.headers.get('cf-mitigated') }
+        : { fromPlot: true };
+      return classifySitemapResponse(res.status, await res.text(), edge);
+    } catch (err) {
+      return { ok: false, blocked: false, reason: `request failed: ${err?.message || err}` };
+    }
+  };
+
+  let last;
+  for (let i = 1; i <= attempts; i++) {
+    last = await attempt(SITEMAP_URL, { 'user-agent': CHECKER_UA }, true);
+    log(`sitemap attempt ${i}/${attempts}: ${last.ok ? `ok, ${last.entries.length} titles` : last.reason}`);
+    if (last.ok) return { entries: last.entries, source: SITEMAP_URL };
+    if (i < attempts) await sleep(waitMs);
+  }
+
+  const upstream = await attempt(UPSTREAM_SITEMAP_URL, { 'user-agent': CHECKER_UA, accept: 'application/xml', ...AUTH_HEADERS }, false);
+  log(`sitemap from the Edge Function: ${upstream.ok ? `ok, ${upstream.entries.length} titles` : upstream.reason}`);
+  if (upstream.ok) return { entries: upstream.entries, source: 'the title-page Edge Function (theplot.tv was not readable)' };
+  return { entries: null, reason: `theplot.tv: ${last.reason}; Edge Function: ${upstream.reason}` };
 }
 
 // ── Offline mode ─────────────────────────────────────────────────────────
@@ -151,23 +251,42 @@ async function runOffline() {
 
 // ── Live mode ────────────────────────────────────────────────────────────
 
-async function runLive() {
-  const key = process.env.TMDB_API_KEY;
-  if (!key) {
-    console.error('TMDB_API_KEY is required for --live mode.');
+/**
+ * Record the verdict for the workflow, say why, and exit.
+ * @param {'clean' | 'found' | 'unreadable'} state
+ * @param {string} message
+ * @returns {never}
+ */
+function finish(state, message) {
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `state=${state}\n`);
+  if (state === 'unreadable') {
+    console.error(`UNREADABLE: ${message}`);
+    console.error('The check could not run. This is not a finding: no adult title was found, and none was ruled out.');
+    console.log(`::error title=Adult title check could not run::${message}`);
+    process.exit(2);
+  }
+  if (state === 'found') {
+    console.error(`\nFAILED: ${message}`);
     process.exit(1);
   }
+  console.log(message);
+  process.exit(0);
+}
+
+async function runLive() {
+  const key = process.env.TMDB_API_KEY;
+  if (!key) finish('unreadable', 'TMDB_API_KEY is required for --live mode.');
 
   // 1. Fetch the production sitemap
   console.log('Fetching sitemap...');
-  const sitemapRes = await fetch('https://theplot.tv/sitemap-titles.xml');
-  if (!sitemapRes.ok) {
-    console.error(`Failed to fetch sitemap: ${sitemapRes.status}`);
-    process.exit(1);
-  }
-  const xml = await sitemapRes.text();
-  const entries = parseSitemap(xml);
-  console.log(`Parsed ${entries.length} titles from sitemap.`);
+  const sitemap = await readSitemap({
+    attempts: Number(process.env.ADULT_HEALTH_ATTEMPTS) || undefined,
+    waitMs: process.env.ADULT_HEALTH_WAIT_MS != null ? Number(process.env.ADULT_HEALTH_WAIT_MS) : undefined,
+    log: (line) => console.log(line),
+  });
+  if (!sitemap.entries) finish('unreadable', `could not read the title sitemap (${sitemap.reason})`);
+  const entries = sitemap.entries;
+  console.log(`Parsed ${entries.length} titles from sitemap (read from ${sitemap.source}).`);
 
   // 2. Look up every title in TMDB with concurrency and retry
   const CONCURRENCY = 16;
@@ -233,8 +352,7 @@ async function runLive() {
   // 3. Check error threshold
   const errorPct = entries.length > 0 ? errorCount / entries.length : 0;
   if (errorPct > 0.01) {
-    console.error(`Too many TMDB lookup errors: ${errorCount}/${entries.length} (${(errorPct * 100).toFixed(1)}%)`);
-    process.exit(1);
+    finish('unreadable', `too many TMDB lookup errors: ${errorCount}/${entries.length} (${(errorPct * 100).toFixed(1)}%)`);
   }
 
   // 4. Report offending titles
@@ -249,8 +367,13 @@ async function runLive() {
     console.log(`\nChecking noindex on ${sample.length} flagged page(s)...`);
     for (const t of sample) {
       try {
-        const pageRes = await fetch(t.url, { redirect: 'follow' });
+        const pageRes = await fetch(t.url, { redirect: 'follow', headers: { 'user-agent': CHECKER_UA } });
         const html = await pageRes.text();
+        // A refused request carries no page, so it cannot show a missing noindex.
+        if (refusedByEdge(pageRes.status, { fromPlot: pageRes.headers.get('x-plot-cache') !== null, mitigated: pageRes.headers.get('cf-mitigated') })) {
+          console.log(`  Not checked (Cloudflare turned the checker away, HTTP ${pageRes.status}): ${t.url}`);
+          continue;
+        }
         const hasMetaTag = hasNoindexMeta(html);
         const hasHeader = hasNoindexHeader(pageRes.headers.get('x-robots-tag'));
         if (!hasMetaTag) console.error(`  MISSING noindex meta: ${t.url}`);
@@ -261,11 +384,10 @@ async function runLive() {
       }
     }
 
-    console.error(`\nFAILED: ${offending.length} adult title(s) in sitemap.`);
-    process.exit(1);
+    finish('found', `${offending.length} adult title(s) in sitemap.`);
   }
 
-  console.log(`All ${entries.length} titles clean. ${errorCount} lookup error(s) within threshold.`);
+  finish('clean', `All ${entries.length} titles clean. ${errorCount} lookup error(s) within threshold.`);
 }
 
 // ── Entry point (skipped when imported for testing) ──────────────────────
