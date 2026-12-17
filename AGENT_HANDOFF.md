@@ -68,3 +68,20 @@ x 8170 to 9580, y -10000), cloned from the Stage B Home feed mockup `443:17422`:
 The committed code still puts the box on the Decide screen's mood card. Do not move it
 to Home until Savannah says yes to the frames. Open questions put to her: Home in
 addition to Decide or instead of it.
+
+## Simulator build, 2026-12-18
+
+- Node on this Mac is now 22.24.0 (Homebrew `node@22`, linked ahead of the old
+  22.14.0 in `/usr/local/bin`). `pnpm run build` passes with it.
+- `npx expo run:ios --configuration Release --no-bundler` built with 0 errors.
+  `PlotLanguageModelModule.swift` compiled and linked for the first time. The pods took
+  about 20 minutes and the compile over an hour from cold.
+- The app is installed and opens on a simulator made for this, "Plot describe test"
+  (iPhone 17 Pro, iOS 27.0, id `8D8F2EB6-FCC1-4FA7-9C5E-E5B188DC6288`), pointed at Staging.
+  It shows the sign-up screen.
+- **Still not done:** nobody has signed in and typed a sentence. `simctl` cannot tap or
+  type, and installing a tool that can (AXe) was refused by the agent's permission check.
+  A person has to do the three sentences by hand in the Simulator app, with a Staging
+  account, or approve a tap-and-type tool.
+- PostHog Tier 1 needs no change: an understood request always goes on to fire
+  `tonight_picks_drawn`, which is already in the Tier 1 action.
