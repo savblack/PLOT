@@ -63,6 +63,17 @@ const ALLOWLIST_TTL_MS = 60 * 60 * 1000;
 const ALLOWLIST_STALE_TTL_MS = 24 * 60 * 60 * 1000;
 let allowlistMemory = { keys: null, at: 0, stale: false };
 
+// After the Edge Function fails to answer a content read, stop asking for a
+// while. Without this every visit to a kept title whose content is not cached
+// asks again, each one holding a database connection for about six seconds
+// while the database is already struggling (16 Dec 2026: 428 reads in 12 hours,
+// every one a 404 after ~6 s). A page without its related-stories blocks is
+// still a good page, and it is served no-store, so it is rebuilt as soon as
+// the pause ends. Per isolate, in memory: each isolate learns from its own
+// first failure and a restart forgets it.
+const CONTENT_BACKOFF_MS = 2 * 60 * 1000;
+let contentBackoffUntil = 0;
+
 // Where shared, persistent data lives: the Cache API, keyed by tier. Absent
 // outside Cloudflare (local node tests), where every read loads directly.
 // `auth` is what every call to the Edge Function carries (proxy.js): the
@@ -72,7 +83,7 @@ function sharedCtx(origin, waitUntil, env) {
 }
 
 async function fetchAllowlist(shared) {
-  const res = await fetch(`${UPSTREAM}?index-allowlist=1`, { headers: { accept: 'application/json', ...(shared?.auth || AUTH_HEADERS) } });
+  const res = await fetch(`${UPSTREAM}?index-allowlist=1`, { headers: { accept: 'application/json', ...(shared?.auth || AUTH_HEADERS) }, signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) });
   if (!res.ok) throw new Error('allowlist unavailable');
   const body = await res.json();
   const keys = Array.isArray(body.keys) ? body.keys : [];
@@ -145,9 +156,10 @@ async function titleKeepIndexed(type, id, shared) {
   return state === 'stale' ? 'unknown' : 'not-member';
 }
 
-/** Reset the in-memory allowlist. Test-only. */
+/** Reset the in-memory allowlist and the content pause. Test-only. */
 export function _resetAllowlistForTest() {
   allowlistMemory = { keys: null, at: 0, stale: false };
+  contentBackoffUntil = 0;
 }
 
 // Unique title URLs rarely hit the Pages cache. Render from the Cloudflare
@@ -225,7 +237,7 @@ async function fetchPlotContent(type, id, genres, shared) {
   contentUrl.searchParams.set('genres', genres);
   // Only kept titles ask for content, so the function need not check again.
   contentUrl.searchParams.set('keep', 'member');
-  const res = await fetch(contentUrl, { headers: { accept: 'application/json', ...(shared?.auth || AUTH_HEADERS) } });
+  const res = await fetch(contentUrl, { headers: { accept: 'application/json', ...(shared?.auth || AUTH_HEADERS) }, signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) });
   // A failed read, or a summary the function could not load, is never stored.
   if (!res.ok || res.headers.get('x-plot-summary-state') === 'unknown') throw new Error('plot content unavailable');
   const parsed = await res.json();
@@ -269,7 +281,15 @@ async function directTitlePage(type, slug, region, shared) {
       key: tierKey('content', `${type}:${id}:${genres}`, TITLE_CACHE_VERSION),
       fresh: (value) => (value?.partial ? TIERS.contentPartial : TIERS.content).fresh,
       stale: (value) => (value?.partial ? TIERS.contentPartial : TIERS.content).stale,
-      load: () => fetchPlotContent(type, id, genres, shared),
+      load: async () => {
+        if (Date.now() < contentBackoffUntil) throw new Error('plot content paused after a failure');
+        try {
+          return await fetchPlotContent(type, id, genres, shared);
+        } catch (error) {
+          contentBackoffUntil = Date.now() + CONTENT_BACKOFF_MS;
+          throw error;
+        }
+      },
     });
     if (hit) plotContent = hit.value; else summaryUnknown = true;
   }
