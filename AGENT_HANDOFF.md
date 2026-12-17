@@ -61,10 +61,10 @@ x 8170 to 9580, y -10000), cloned from the Stage B Home feed mockup `443:17422`:
 
 - `453:17598` 1 Resting: cream glass field above the menu on every Home card.
 - `454:17634` 2 Typing: field rides above the keyboard, go button, three suggestions.
-- `454:17778` 3 Your picks: picks open as a third top tab in the same full-screen cards.
+- `454:17778` 3 Matches: picks open as a third top tab named "Matches" (Savannah chose the name 2026-12-17) in the same full-screen cards.
 - `454:17720` 4 Could not work it out: the catalog message above the field.
 - `453:17669` the note beside them.
 
 The committed code still puts the box on the Decide screen's mood card. Do not move it
 to Home until Savannah says yes to the frames. Open questions put to her: Home in
-addition to Decide or instead of it; tab name "Your picks".
+addition to Decide or instead of it.
