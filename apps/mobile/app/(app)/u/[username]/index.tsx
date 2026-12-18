@@ -385,10 +385,13 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
 
 /**
  * Hidden while PUBLIC_PROFILES_ENABLED is off (@plot/core/features.js): a link
- * here, or to the static /profile route that reuses this screen, goes Home.
+ * here goes Home. The static /profile route (your own page) stays open on Stage B.
  */
 export default function ProfileScreen(props: { usernameOverride?: string } = {}) {
-  if (!PUBLIC_PROFILES_ENABLED) return <Redirect href="/(app)" />;
+  // Your own page (the profile tab, Stage B) opens even while public profiles are off:
+  // it is only yours. Anyone else's page still goes Home (Savannah, 18 Dec 2026).
+  const ownPage = STAGE_B_ENABLED && props.usernameOverride !== undefined;
+  if (!PUBLIC_PROFILES_ENABLED && !ownPage) return <Redirect href="/(app)" />;
   // Stage B's screen (components/stageB/PublicProfileStageB.tsx) takes this one's place while its switch is on.
   return STAGE_B_ENABLED ? <PublicProfileStageB {...props} /> : <ProfileScreenBody {...props} />;
 }

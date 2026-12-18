@@ -158,3 +158,4 @@ Plain words: the iPhone Home page under the three Up next cards now follows the 
 - 16 Dec: removed the 'Because you loved' row from the returning iPhone Home page (Savannah's request).
 - 16 Dec: iPhone header on every Stage B screen: notifications bell left, wordmark/title centred, Search right.
 - 16 Dec: iPhone profile tab is now the profile picture (pink disc with initial, or photo) from Figma 'Profile badge'; notifications stay on the bell, no number on the picture.
+- 18 Dec: iPhone profile tab opens your own profile page (Figma 'Mobile / Profile', no notifications bar). Decision (Savannah): own page only; public profiles stay off (PUBLIC_PROFILES_ENABLED false), so visitors' pages still go Home and the Share button is hidden on your page. Tab shows a ring when open. Not checked: dark theme, accounts with a bio, See all, followers tiles.

@@ -218,8 +218,8 @@ const STAGE_B_ROUTES: Record<string, string> = {
   'my-lists': 'my-lists',
   calendar: 'calendar',
   'for-you': 'for-you',
-  // The phone's last tab is the account menu, not Search (Savannah, 16 Dec 2026):
-  // Search moved to the top of every screen. The tab opens the menu in place.
+  // The phone's last tab is your profile page (Figma "Mobile / Profile"), not Search
+  // (Savannah, 16 Dec 2026): Search moved to the top of every screen.
   profile: 'profile',
 };
 // Every other screen in this group stays reachable and off the bar. More is
@@ -240,10 +240,11 @@ const STAGE_B_PHONE_ITEMS = [
 function StageBTabsLayout() {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  const drawer = useDrawer();
   const { profile, user } = useAppData();
   const styles = StyleSheet.create({
     tabAvatar: { width: 30, height: 30, borderRadius: 15, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentFill },
+    // A ring in the ink colour marks the open tab, as the accent marks the other icons.
+    tabAvatarOn: { borderWidth: 2, borderColor: colors.accentText },
     tabAvatarImage: { width: 30, height: 30 },
     tabAvatarInitial: { fontFamily: fontFamily.sansBold, fontSize: 14, lineHeight: 30, height: 30, textAlign: 'center', textAlignVertical: 'center', color: colors.onAccentFill },
   });
@@ -289,15 +290,14 @@ function StageBTabsLayout() {
           <Tabs.Screen
             key={item.id}
             name={STAGE_B_ROUTES[item.id]}
-            listeners={item.id === 'profile' ? { tabPress: (e: { preventDefault: () => void }) => { e.preventDefault(); drawer.open(); } } : undefined}
             options={{
               title: item.label,
-              tabBarAccessibilityLabel: item.id === 'profile' ? APP_SHELL.openAccountMenu : item.label,
+              tabBarAccessibilityLabel: item.label,
               // The profile tab is the profile picture (Figma "Profile badge"): the pink disc
               // with the initial, or the photo. Notifications stay on the bell, separate.
-              tabBarIcon: ({ color }) => item.id === 'profile'
+              tabBarIcon: ({ color, focused }) => item.id === 'profile'
                 ? (
-                  <View style={styles.tabAvatar}>
+                  <View style={[styles.tabAvatar, focused && styles.tabAvatarOn]}>
                     {profile?.avatar_url
                       ? <Image source={{ uri: profile.avatar_url }} style={styles.tabAvatarImage} />
                       : <Text style={styles.tabAvatarInitial}>{initial}</Text>}

@@ -30,6 +30,7 @@ import {
   type ProfileCard, type ProfileListCard, type ProfileShelf, type ProfileStat,
 } from '@plot/core/profileStageB.js';
 import { SOCIAL_LINKS } from '@plot/core/profileFields.js';
+import { PUBLIC_PROFILES_ENABLED } from '@plot/core/features.js';
 import { CARD_IDS } from '@plot/core/shareCards.js';
 import { useShareCards } from '@plot/core/useShareCards.js';
 import { PROFILE_STAGE_B } from '@plot/core/copy/profileStageB.js';
@@ -407,7 +408,8 @@ export default function ProfileStageB({ data, follows }: { data: PublicProfileSt
           actions={(
             <>
               <PillButton label={P.editProfile} onPress={() => setEditing(true)} styles={styles} />
-              <PillButton label={P.share} onPress={() => setSharing(true)} icon={<Icon name="upload" size={14} color={colors.textPrimary} />} styles={styles} />
+              {/* Share sends people to public profile pages, which are off for now. */}
+              {PUBLIC_PROFILES_ENABLED ? <PillButton label={P.share} onPress={() => setSharing(true)} icon={<Icon name="upload" size={14} color={colors.textPrimary} />} styles={styles} /> : null}
             </>
           )}
           styles={styles}
@@ -426,7 +428,7 @@ export default function ProfileStageB({ data, follows }: { data: PublicProfileSt
           onSaved={(patch: { username?: string }) => {
             setEditing(false);
             // A new handle moves the page, so go to it; the old one no longer resolves.
-            if (patch.username && patch.username !== profile.username) router.replace(`/(app)/u/${patch.username}` as Href);
+            if (PUBLIC_PROFILES_ENABLED && patch.username && patch.username !== profile.username) router.replace(`/(app)/u/${patch.username}` as Href);
           }}
         />
       ) : null}
