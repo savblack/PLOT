@@ -181,12 +181,4 @@ export default defineConfig([
       sourceType: 'commonjs',
     },
   },
-  {
-    // Storybook config is Node too, but ESM.
-    files: ['apps/mobile/.storybook*/**/*.{js,ts}'],
-    languageOptions: {
-      globals: { ...globals.node },
-      sourceType: 'module',
-    },
-  },
 ])

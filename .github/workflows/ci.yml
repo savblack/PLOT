@@ -186,9 +186,6 @@ jobs:
           if [ "$PLOT_CI_WEBSITE_STORYBOOK" = 1 ]; then
             pnpm --filter @plot/website-storybook run build-storybook
           fi
-          if [ "$PLOT_CI_MOBILE_STORYBOOK" = 1 ]; then
-            pnpm --filter @plot/mobile run build-storybook
-          fi
 
       - name: Install Playwright Chromium
         if: env.PLOT_CI_TIER == 'full'
