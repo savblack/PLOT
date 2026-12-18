@@ -1273,6 +1273,23 @@ export function useTonightPicker({ enabled, storage = null, userId, watchlistIte
     if (storage) Promise.resolve(storage.setItem(savedKey, serialiseSavedSearches(next))).catch(() => {});
   }, [storage, savedKey]);
 
+  // A whole request set in one go, then drawn: a typed sentence
+  // (pickerFromText.js). go() draws the options it closed over, so the draw
+  // waits for the render that has the new ones. The mode sits in a ref until
+  // then; `next` is always a new object, so that render always comes.
+  const requested = useRef(/** @type {'five'|'surprise'|null} */ (null));
+  const applyRequest = useCallback((/** @type {PickerOptions} */ next, /** @type {'five'|'surprise'} */ nextMode = 'five') => {
+    servicesDefaulted.current = true;
+    requested.current = nextMode;
+    setOptions({ ...next });
+  }, []);
+  useEffect(() => {
+    const nextMode = requested.current;
+    if (!nextMode) return;
+    requested.current = null;
+    go(nextMode);
+  }, [options, go]);
+
   const spinAgain = useCallback(() => go(mode, { reroll: true }), [go, mode]);
   const backToOptions = useCallback(() => setPhase('setup'), []);
   // Closing the pop-up keeps the kept answers: upgrading from the plans page
@@ -1359,7 +1376,7 @@ export function useTonightPicker({ enabled, storage = null, userId, watchlistIte
     step, goToStep, nextStep, prevStep,
     sentence, filtersSummary, answers,
     topReason, topWhere,
-    go, spinAgain, backToOptions, closeLock, openPick,
+    go, applyRequest, spinAgain, backToOptions, closeLock, openPick,
     // Free viewers: today's one pick is unused / saving a search is Premium.
     freePickLeft, canSave: enabled,
     savedSearches: enabled ? saved : [], isSaved, toggleSaveSearch, removeSavedSearch, openSavedSearch,

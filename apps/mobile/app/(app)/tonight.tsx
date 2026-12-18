@@ -15,9 +15,10 @@ import CollapsibleSection from '../../components/CollapsibleSection';
 import Button, { TextLink } from '../../components/Button';
 import Chip, { Tag } from '../../components/Chip';
 import BottomSheet from '../../components/BottomSheet';
+import SearchField from '../../components/SearchField';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet, Image, Animated, Easing, AccessibilityInfo,
+  View, Text, ScrollView, TouchableOpacity, StyleSheet, Image, Animated, Easing, AccessibilityInfo, Keyboard,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { BlurView } from 'expo-blur';
@@ -52,6 +53,8 @@ import PlotWordmark from '../../components/PlotWordmark';
 import { PosterArt, PosterCaption, posterColumnWidth } from '../../components/PosterCard';
 import PremiumMark from '../../components/PremiumMark';
 import { EVENTS, track } from '../../lib/analytics';
+import { describePickerRequest, PICKER_TEXT_MAX } from '@plot/core/pickerFromText.js';
+import { fillForm, getLanguageModelStatus } from '../../modules/plot-language-model';
 
 type Styles = ReturnType<typeof makeStyles>;
 
@@ -75,6 +78,61 @@ function useReduceMotion() {
     return () => sub.remove();
   }, []);
   return reduce;
+}
+
+/* The same request, typed as a sentence (Dec 2026, iPhone only). Core reads it
+   (pickerFromText.js): plain rules for the clear parts, and the phone's own
+   language model for a mood the rules cannot find, where the phone has one
+   (Apple Intelligence). Without it the field still works on the rules alone.
+   A sentence that is understood sets the card's chips and draws, exactly as
+   Pick would; one that is not says so under the field and changes nothing. */
+function DescribeField({ picker, premium, styles }: { picker: Picker; premium: boolean; styles: Styles }) {
+  const { watchlist } = useAppData();
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [missed, setMissed] = useState(false);
+  const [modelReady, setModelReady] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    getLanguageModelStatus().then(status => { if (alive) setModelReady(status === 'available'); });
+    return () => { alive = false; };
+  }, []);
+  const submit = async () => {
+    if (busy || !text.trim()) return;
+    setBusy(true);
+    setMissed(false);
+    const request = await describePickerRequest(text, {
+      hasServices: picker.hasServices,
+      hasWatchlist: (watchlist.items?.length ?? 0) > 0,
+      askModel: modelReady ? fillForm : null,
+    });
+    setBusy(false);
+    if (!request) { setMissed(true); return; }
+    Keyboard.dismiss();
+    setText('');
+    picker.applyRequest(request.options, premium ? 'five' : 'surprise');
+  };
+  return (
+    <View style={{ gap: spacing.xs }}>
+      <SearchField
+        value={text}
+        onChangeText={(next) => { setText(next); if (missed) setMissed(false); }}
+        placeholder={T.describe.placeholder}
+        accessibilityLabel={T.describe.label}
+        maxLength={PICKER_TEXT_MAX}
+        autoCapitalize="sentences"
+        autoCorrect
+        returnKeyType="go"
+        editable={!busy}
+        onSubmitEditing={submit}
+      />
+      {(busy || missed) && (
+        <Text style={styles.describeNote} accessibilityLiveRegion="polite">
+          {busy ? T.describe.working : T.describe.notUnderstood}
+        </Text>
+      )}
+    </View>
+  );
 }
 
 /* The request, as one card (Nov 16, labelled rows, like web). A phone has no
@@ -106,6 +164,7 @@ function MoodCard({ picker, premium, styles, colors }: { picker: Picker; premium
   return (
     <View style={styles.moodCard}>
       <Text style={styles.moodTitle} accessibilityRole="header">{T.moodTitle}</Text>
+      <DescribeField picker={picker} premium={premium} styles={styles} />
       <View style={styles.typeRail} accessibilityRole="radiogroup" accessibilityLabel={T.steps.type.shortTitle}>
         {TYPE_CHIPS.map(c => {
           const on = chipOn(c, options);
@@ -590,6 +649,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   sheetRow: { gap: spacing.sm },
   rowLabel: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, color: colors.textMuted },
+  describeNote: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
 
 
   bar: {
