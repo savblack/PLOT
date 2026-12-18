@@ -1,5 +1,7 @@
 # Stripe test-mode verification
 
+> The `scripts/verify-*` scripts named in this log were removed on 2026-12-18. They needed the private pilot folder (`.playwright/import-pilot`), which no longer exists. They are in git history.
+
 Launch price is US$3/month or US$24/year. Dollar amounts below are what those
 sessions charged. A US$25 figure in this log is not the current price.
 

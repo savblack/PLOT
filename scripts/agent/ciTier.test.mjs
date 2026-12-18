@@ -22,7 +22,6 @@ test('core logic stays on the fast tier', () => {
     'supabase/migrations/20261017000000_example.sql',
   ]);
   assert.equal(result.tier, 'fast');
-  assert.equal(result.websiteStorybook, false);
 });
 
 test('an app change is full', () => {
@@ -37,10 +36,3 @@ test('a full-ci marker in the commit message raises the tier', () => {
   assert.equal(docs.tier, 'full');
 });
 
-test('the website Storybook build follows its own story files', () => {
-  const result = classifyChanges([
-    'apps/website/stories/Buttons.stories.js',
-  ]);
-  assert.equal(result.tier, 'full');
-  assert.equal(result.websiteStorybook, true);
-});

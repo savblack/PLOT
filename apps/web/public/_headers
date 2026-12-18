@@ -46,9 +46,6 @@ https://:version.:project.pages.dev/*
 /boot/*
   Cache-Control: public, max-age=300, must-revalidate
 
-/website-images/*
-  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
-
 # iOS universal links file must be served as JSON.
 /.well-known/apple-app-site-association
   Content-Type: application/json
@@ -97,7 +94,4 @@ https://:version.:project.pages.dev/*
   Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; sandbox
 
 /import-logos/*
-  Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; sandbox
-
-/website-images/*
   Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; sandbox

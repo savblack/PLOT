@@ -113,8 +113,9 @@ worker itself is given a stripped environment (no database or Buffer key) plus
 - A `marketing_batch_runs` row with `run_type = 'generate'`.
 - Buffer scheduled posts, as many as each channel's cap allows.
 
-**Dependencies.** The Grok CLI, installed each run from `https://x.ai/cli/install.sh`,
-and the carried login above. Claude Code CLI `@anthropic-ai/claude-code@2.1.226` only when `grok`
+**Dependencies.** The Grok CLI, one pinned build downloaded each run and checked against
+a checksum kept in the workflow (how to move to a newer build is in the comment above
+that step), and the carried login above. Claude Code CLI `@anthropic-ai/claude-code@2.1.226` only when `grok`
 is not on PATH. Playwright Chromium, TMDB, OMDb, Wikipedia (research pack),
 Supabase, Buffer, Resend.
 
@@ -441,7 +442,6 @@ Not production. Useful when the batch is down or a wording rule changes after po
 | --- | --- |
 | [`marketing/manual/`](../../marketing/manual/) | Build, schedule, and publish one day by hand. See [`marketing/manual/README.md`](../../marketing/manual/README.md). Artifacts land in `marketing/plot-posts/<date>`. |
 | [`marketing/preview/`](../../marketing/preview/) | Debug preview of the week sheet. Output in `marketing/preview/out`. |
-| [`marketing/copy/sweep-closer.mjs`](../../marketing/copy/sweep-closer.mjs) | One-off. Strips a retired closer ("no wrong answers") from drafts not yet approved. Dry run is the default. |
 | [`marketing/copy/rewrite-published.mjs`](../../marketing/copy/rewrite-published.mjs) | One-off. Pulls briefs for already-live articles that still read like a TMDB dump, then applies `<id>.rewrite.json` back onto live rows. |
 | [`marketing/REVIEW.md`](../../marketing/REVIEW.md) | Runbook for an agent sitting with you and editing the week through the database. The review-ready email mentions a `/marketing-week` command. That skill file is not in this repo. The runbook is the thing that is. |
 
@@ -554,7 +554,7 @@ Gaps:
 3. **Rejecting an article does not stop the post.** Correcting tone on the website leaves the social caption live unless you also delete it in Buffer. The Notion page shows social copy as read-only reference; captions are edited in Buffer.
 4. **There is no eval set.** Tests lock regexes (no em dash, no "according to", where-to-watch present). They cannot tell a warm specific note from a flat one that happens to pass. There is no labelled set of good and bad posts, no score, and no "run the new prompt on last month's briefs and diff".
 5. **One weekly writer.** Production and a local run both use Grok when `grok` is on PATH. Codex is the local fallback when Grok is not installed. Claude runs only if the weekly job cannot find `grok`. A prompt tried with a different `--copy-runner` is not the prompt Monday will use.
-6. **Regenerate is all or nothing.** `/regenerate` throws the copy away. There is no "rewrite the closer, keep the rest" in the production path. `sweep-closer.mjs` and `rewrite-published.mjs` are one-off scripts for that kind of repair.
+6. **Regenerate is all or nothing.** `/regenerate` throws the copy away. There is no "rewrite the closer, keep the rest" in the production path. `rewrite-published.mjs` is a one-off script for that kind of repair.
 7. **Guides and questions sit outside the review you see.** Guides have an article and a card but no social preview. Questions have social and no card. A tone pass that only reads Notion misses the questions. A pass that only reads Buffer misses the guides.
 8. **Nothing closes the loop.** The Learning prep chip is gone, and so is the workflow behind it. Shipped copy still does not teach the next week. That gap is intentional until an eval loop is actually built.
 
