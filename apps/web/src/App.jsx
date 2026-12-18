@@ -1,6 +1,6 @@
 import { useBroadcastPreferences } from '@plot/core/useBroadcastPreferences.js';
 import { usePrivateNotes } from '@plot/core/usePrivateNotes.js';
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef, lazy } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { usePanelRoute } from './hooks/usePanelRoute.js';
 // The bulk of the app's CSS (~4800 lines: every authenticated view — Discover,
@@ -16,10 +16,8 @@ import { setTmdbRegion, tmdb } from '@plot/core/tmdb.js';
 import { clearTitleMatch } from '@plot/core/searchMatch.js';
 import { setUserTimezone } from './utils/date.js';
 import AppShell from './components/AppShell.jsx';
-import MediaPanel from './components/MediaPanel.jsx';
-import CollectionPanel from './components/CollectionPanel.jsx';
-import PersonPanel from './components/PersonPanel.jsx';
-import SearchPalette from './components/SearchPalette.jsx';
+import LazyOverlay from './components/LazyOverlay.jsx';
+import { loadMediaPanel, loadCollectionPanel, loadPersonPanel, loadSearchPalette } from './routeChunks.js';
 import SaveRecommendationPrompt from './components/SaveRecommendationPrompt.jsx';
 import { useTheme } from './hooks/useTheme.js';
 import { useWatchlist }    from './hooks/useWatchlist.js';
@@ -61,6 +59,7 @@ import { isPremiumProfile } from '@plot/core/premium.js';
 import { ArtworkProvider } from '@plot/core/useUserArtwork.js';
 import { PERSON_ALERTS_ENABLED, TOP_FIVE_ENABLED } from '@plot/core/features.js';
 import { AppContext, useApp } from './hooks/useApp.js';
+import { useShallowStable } from './hooks/useShallowStable.js';
 import { SHOW_SHARED_LISTS } from './launchFeatures.js';
 import { useHistory } from '@plot/core/useHistory.js';
 import { useAccountSession } from '@plot/core/accountSession.js';
@@ -68,6 +67,16 @@ import { useAccountValue } from '@plot/core/useAccountValue.js';
 import { clearPremiumTrialPrompt, premiumTrialPromptKey, PREMIUM_TRIAL_PROMPT_SEEN } from '@plot/core/premiumTrialPrompt.js';
 
 export { useApp };
+
+/* The overlays. None is needed to draw the first screen, and together they
+   were most of the signed-in shell's code (the title panel alone is over two
+   thousand lines), so each loads when it is first opened. routeChunks.js
+   fetches them in idle time straight after first paint, so by the time anyone
+   opens a title or presses Cmd/Ctrl+K the code is normally already here. */
+const MediaPanel = lazy(loadMediaPanel);
+const CollectionPanel = lazy(loadCollectionPanel);
+const PersonPanel = lazy(loadPersonPanel);
+const SearchPalette = lazy(loadSearchPalette);
 
 /* ── Timezone mismatch banner ─────────── */
 const TZ_DISMISS_KEY = 'plot_tz_dismissed';
@@ -292,7 +301,9 @@ export default function App() {
     const refresh = async () => {
       if (document.visibilityState === 'hidden') return;
       const entitled = await loadPremiumEntitlement();
-      if (active) setProfile(current => current?.id === user.id
+      // The same object back unless the answer changed. A fresh copy every
+      // minute redrew every reader of the app context for nothing.
+      if (active) setProfile(current => current?.id === user.id && current.is_premium !== entitled
         ? { ...current, is_premium: entitled } : current);
     };
     window.addEventListener('focus', refresh);
@@ -376,23 +387,29 @@ export default function App() {
 
   const currentView = viewFromPath(location.pathname);
 
-  /* ── Global data hooks ── */
-  const broadcastPreferences = useBroadcastPreferences(user?.id);
-  const watchlist    = useWatchlist(user?.id);
-  const privateNotes = usePrivateNotes(user?.id);
-  const watching     = useWatching(user?.id);
+  /* ── Global data hooks ──
+     Each result goes through useShallowStable: the hooks return a new object
+     on every render, and the context value below is only worth memoising if
+     the things inside it keep their identity while nothing in them changed. */
+  const broadcastPreferences = useShallowStable(useBroadcastPreferences(user?.id));
+  const watchlist    = useShallowStable(useWatchlist(user?.id));
+  const privateNotes = useShallowStable(usePrivateNotes(user?.id));
+  const watching     = useShallowStable(useWatching(user?.id));
   const history      = useHistory(user?.id);
   const sessionCount = useAccountSession(user?.id && profile?.id === user.id ? user.id : null, profile?.timezone, visible, sessionActivityAt);
-  const accountValue = useAccountValue({
+  const accountValue = useShallowStable(useAccountValue({
     userId: user?.id, watchlist, watching, history, sessionCount,
     readPromptSeen,
-  });
-  const reminders    = useReminders(user?.id);
+  }));
+  const reminders    = useShallowStable(useReminders(user?.id));
   // Not read while Top 5 is hidden (TOP_FIVE_ENABLED): every surface that draws it is gone.
-  const topLists     = useTopLists(TOP_FIVE_ENABLED ? user?.id : null);
-  const favorites    = useFavorites(user?.id, { watching, watchlist });
-  const customLists  = useCustomLists(user?.id, { includeShared: SHOW_SHARED_LISTS });
-  // Their free plan keeps Books or Games: movie and TV controls that add or
+  const topLists     = useShallowStable(useTopLists(TOP_FIVE_ENABLED ? user?.id : null));
+  // Favourites still load while the heart is hidden (FAVOURITES_ENABLED): My
+  // Lists counts an old favourite towards "started", so skipping the read would
+  // show the activation nudge to someone who has already begun.
+  const favorites    = useShallowStable(useFavorites(user?.id, { watching, watchlist }));
+  const customLists  = useShallowStable(useCustomLists(user?.id, { includeShared: SHOW_SHARED_LISTS }));
+  // Their free plan keeps Books, Games or Anime: movie and TV controls that add or
   // change are not drawn (the database refuses them). Always false while
   // MEDIA_CATALOG_ENABLED is off.
   const { access: planAccess } = useFreePlan({ userId: user?.id, isPremium: profile ? isPremiumProfile(profile) : null });
@@ -460,17 +477,13 @@ export default function App() {
 
   // Density, card style and sidebar order. Held here, once, so the sidebar,
   // Home and Settings all read and change the same value.
-  const uiPrefs = useUiPrefs({ userId: user?.id, saved: profile?.ui_prefs, onPersisted: refreshProfile });
+  const uiPrefs = useShallowStable(useUiPrefs({ userId: user?.id, saved: profile?.ui_prefs, onPersisted: refreshProfile }));
 
-  if (loading) {
-    return (
-      <div className="app-boot-loader">
-        <PlotLoader />
-      </div>
-    );
-  }
-
-  const ctx = {
+  // What every useApp() reader gets. One object until something in it changes:
+  // built inline it was new on every render of this component (a toast, the
+  // search box opening, the once-a-minute session tick), and each of those
+  // redrew every reader in the app.
+  const ctx = useMemo(() => ({
     broadcastPreferences,
     user,
     profile,
@@ -494,7 +507,19 @@ export default function App() {
     refreshProfile,
     uiPrefs,
     screenReadOnly,
-  };
+  }), [
+    broadcastPreferences, user, profile, themeMode, themeFamily, setThemeMode, setThemeFamily,
+    openPanel, closePanel, openSearch, navigateTo, watchlist, privateNotes, watching, history,
+    accountValue, reminders, topLists, favorites, customLists, refreshProfile, uiPrefs, screenReadOnly,
+  ]);
+
+  if (loading) {
+    return (
+      <div className="app-boot-loader">
+        <PlotLoader />
+      </div>
+    );
+  }
 
   return (
     <AppContext.Provider value={ctx}>
@@ -512,7 +537,13 @@ export default function App() {
         <Outlet />
       </AppShell>
 
-      {searchOpen && <SearchPalette onClose={closeSearch} initialQuery={searchSeed} />}
+      {/* Open state lives here, so Cmd/Ctrl+K pressed before the code has
+          arrived still opens the box the moment it does. */}
+      {searchOpen && (
+        <LazyOverlay onFail={closeSearch}>
+          <SearchPalette onClose={closeSearch} initialQuery={searchSeed} />
+        </LazyOverlay>
+      )}
 
       {savePrompt && !screenReadOnly && (
         <SaveRecommendationPrompt
@@ -529,30 +560,36 @@ export default function App() {
       )}
 
       {panelItem && panelItem.type === 'collection' && (
-        <CollectionPanel
-          collectionId={panelItem.id}
-          closing={panelClosing}
-          onClose={closePanel}
-        />
+        <LazyOverlay onFail={closePanel}>
+          <CollectionPanel
+            collectionId={panelItem.id}
+            closing={panelClosing}
+            onClose={closePanel}
+          />
+        </LazyOverlay>
       )}
 
       {panelItem && panelItem.type === 'person' && (
-        <PersonPanel
-          personId={panelItem.id}
-          closing={panelClosing}
-          onClose={closePanel}
-        />
+        <LazyOverlay onFail={closePanel}>
+          <PersonPanel
+            personId={panelItem.id}
+            closing={panelClosing}
+            onClose={closePanel}
+          />
+        </LazyOverlay>
       )}
 
       {panelItem && panelItem.type !== 'collection' && panelItem.type !== 'person' && (
-        <MediaPanel
-          itemId={panelItem.id}
-          itemType={panelItem.type}
-          initialListOpen={panelItem.initialListOpen}
-          closing={panelClosing}
-          onClose={closePanel}
-          onBrowse={handleBrowse}
-        />
+        <LazyOverlay onFail={closePanel}>
+          <MediaPanel
+            itemId={panelItem.id}
+            itemType={panelItem.type}
+            initialListOpen={panelItem.initialListOpen}
+            closing={panelClosing}
+            onClose={closePanel}
+            onBrowse={handleBrowse}
+          />
+        </LazyOverlay>
       )}
 
       {saveToast && (

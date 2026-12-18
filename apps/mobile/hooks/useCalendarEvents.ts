@@ -44,7 +44,6 @@ export function useCalendarEvents(
 ) {
   const [events,  setEvents]  = useState<CalendarEvent[]>([]);
   const [loading, setLoading] = useState(true);
-  const cancelledRef = useRef(false);
   const hasLoadedOnce = useRef(false);
 
   // Stable refs so the async build always reads the latest values without
@@ -72,7 +71,10 @@ export function useCalendarEvents(
   }, [watchingSignature, watchingItems]);
 
   useEffect(() => {
-    cancelledRef.current = false;
+    // One flag per run. A flag shared across runs is reset by the next run,
+    // which let a superseded build commit its stale result after a newer one
+    // had started.
+    let cancelled = false;
     if (!hasLoadedOnce.current) setLoading(true);
 
     buildCalendarEvents({
@@ -81,16 +83,22 @@ export function useCalendarEvents(
       todayStr:  localDateStr(),
       fetchTvDetails: (tmdbId: number) => tmdb.getTVDetails(tmdbId),
       fetchSeason:    (tmdbId: number, seasonNumber: number) => tmdb.getSeason(tmdbId, seasonNumber),
-      isCancelled:    () => cancelledRef.current,
+      isCancelled:    () => cancelled,
     }).then((built: CalendarEvent[]) => withDropTimes(built, { todayStr: localDateStr() }) as Promise<CalendarEvent[]>)
       .then((built: CalendarEvent[]) => {
-      if (cancelledRef.current) return;
+      if (cancelled) return;
       setEvents(built);
       hasLoadedOnce.current = true;
       setLoading(false);
+    }).catch((error: unknown) => {
+      if (cancelled) return;
+      // Keep whatever events are already showing and stop the spinner, which
+      // otherwise never ends. The next list change builds again.
+      console.warn('[calendar] could not build events', error instanceof Error ? error.message : '');
+      setLoading(false);
     });
 
-    return () => { cancelledRef.current = true; };
+    return () => { cancelled = true; };
   }, [watchlistSignature, watchingSignature]);
 
   const eventsForDate = useCallback(

@@ -168,7 +168,26 @@ export async function cacheItems(admin: any, items: Item[], caller: string): Pro
     developers: i.extension.developers,
     publishers: i.extension.publishers,
   }));
-  for (const [table, extra] of [['media_book', books], ['media_game', games]] as const) {
+  const anime = withIds.filter((i) => i.kind === 'anime' && i.id).map((i) => ({
+    media_item_id: i.id,
+    format: i.extension.format ?? null,
+    episodes: i.extension.episodes ?? null,
+    duration_min: i.extension.durationMinutes ?? null,
+    season: i.extension.season ?? null,
+    season_year: i.extension.seasonYear ?? null,
+    studios: i.extension.studios ?? [],
+    airing_status: i.extension.airingStatus ?? null,
+  }));
+  const manga = withIds.filter((i) => i.kind === 'manga' && i.id).map((i) => ({
+    media_item_id: i.id,
+    format: i.extension.format ?? null,
+    chapters: i.extension.chapters ?? null,
+    volumes: i.extension.volumes ?? null,
+    publishing_status: i.extension.publishingStatus ?? null,
+  }));
+  for (const [table, extra] of [
+    ['media_book', books], ['media_game', games], ['media_anime', anime], ['media_manga', manga],
+  ] as const) {
     if (!extra.length) continue;
     const { error: extError } = await admin.from(table).upsert(extra, { onConflict: 'media_item_id' });
     if (extError) reportError(caller, `[${caller}] ${table} write failed`, extError.message);

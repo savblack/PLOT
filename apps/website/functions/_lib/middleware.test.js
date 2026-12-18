@@ -50,3 +50,53 @@ test('admin host returns 410 for the retired desk', async () => {
   assert.equal(res.headers.get('X-Robots-Tag'), 'noindex, nofollow');
   assert.match(res.headers.get('Content-Type') || '', /text\/plain/);
 });
+
+// ── Security headers ────────────────────────────────────────────────────────
+// _headers never reaches a Function response, so the middleware sets them.
+
+import { readFileSync } from 'node:fs';
+import { SECURITY_HEADERS } from '../_middleware.js';
+
+const html = (headers = {}) => async () => new Response('<!doctype html>', { headers: { 'Content-Type': 'text/html; charset=utf-8', ...headers } });
+
+test('a server-rendered page carries the static pages\' security headers as well as the policy', async () => {
+  const res = await onRequest(ctx('https://theplot.tv/movie/some-title-1', { next: html() }));
+  assert.ok(res.headers.get('Content-Security-Policy'));
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) assert.equal(res.headers.get(name), value, name);
+});
+
+test('the values are the ones _headers sets on static pages', () => {
+  const file = readFileSync(new URL('../../_headers', import.meta.url), 'utf8');
+  const rule = /^\/\*\n((?: {2}.*\n)+)/m.exec(file);
+  assert.ok(rule, 'the main /* rule');
+  const fromFile = Object.fromEntries(rule[1].trim().split('\n').map((line) => {
+    const at = line.indexOf(':');
+    return [line.slice(0, at).trim(), line.slice(at + 1).trim()];
+  }));
+  delete fromFile['Content-Security-Policy'];
+  assert.deepEqual(SECURITY_HEADERS, fromFile);
+});
+
+test('a header a route set on purpose is left alone', async () => {
+  const res = await onRequest(ctx('https://theplot.tv/whats-on', { next: html({ 'X-Frame-Options': 'SAMEORIGIN', 'Referrer-Policy': 'no-referrer' }) }));
+  assert.equal(res.headers.get('X-Frame-Options'), 'SAMEORIGIN');
+  assert.equal(res.headers.get('Referrer-Policy'), 'no-referrer');
+  assert.equal(res.headers.get('X-Content-Type-Options'), 'nosniff');
+});
+
+test('a non-HTML response gets the transport headers only, and no policy', async () => {
+  const xml = async () => new Response('<urlset/>', { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, s-maxage=86400' } });
+  const res = await onRequest(ctx('https://theplot.tv/sitemap-titles.xml', { next: xml }));
+  assert.equal(res.headers.get('Strict-Transport-Security'), SECURITY_HEADERS['Strict-Transport-Security']);
+  assert.equal(res.headers.get('X-Content-Type-Options'), 'nosniff');
+  assert.equal(res.headers.get('Cache-Control'), 'public, s-maxage=86400');
+  for (const name of ['Content-Security-Policy', 'X-Frame-Options', 'Referrer-Policy', 'Permissions-Policy']) assert.equal(res.headers.get(name), null, name);
+  assert.equal(await res.text(), '<urlset/>');
+});
+
+test('a redirect keeps its status and Location', async () => {
+  const res = await onRequest(ctx('https://theplot.tv/plans'));
+  assert.equal(res.status, 301);
+  assert.equal(new URL(res.headers.get('location')).pathname, '/pricing');
+  assert.equal(res.headers.get('X-Content-Type-Options'), 'nosniff');
+});

@@ -46,7 +46,7 @@ export default function RateCard({ userId }: { userId: string }) {
     return () => clearTimeout(t);
   }, [justRated]);
 
-  // Their free plan keeps Books or Games: a rating would be refused, so do not ask.
+  // Their free plan keeps Books, Games or Anime: a rating would be refused, so do not ask.
   if (screenReadOnly || (!entry && !justRated)) return null;
 
   const mediaType = (entry?.media_type === 'tv' ? 'tv' : 'movie') as 'movie' | 'tv';

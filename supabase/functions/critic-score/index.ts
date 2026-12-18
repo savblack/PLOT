@@ -110,7 +110,12 @@ Deno.serve(async (req) => {
   let awards: string | null = null;
   let providerResponded = false;
   try {
-    const res = await fetch(`${OMDB_BASE}?apikey=${encodeURIComponent(key)}&i=${encodeURIComponent(imdbId)}&tomatoes=true`);
+    // A stalled OMDb must not hold the title page's request open. A timeout
+    // throws into the catch below, so the cached score is kept and nothing is
+    // written: it is never stored as "no score".
+    const res = await fetch(`${OMDB_BASE}?apikey=${encodeURIComponent(key)}&i=${encodeURIComponent(imdbId)}&tomatoes=true`, {
+      signal: AbortSignal.timeout(10_000),
+    });
     const data = res.ok ? await res.json().catch(() => null) : null;
     // OMDb answers quota and key failures with 200 + Response 'False'. Only a
     // real "no such title" may overwrite the cache; anything else keeps the

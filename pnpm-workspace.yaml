@@ -43,6 +43,10 @@ overrides:
   # (GHSA-vfj7-8cjw-p6xm): a deeply nested pattern overflows the stack.
   # Upstream has no patched version. @dieub/braces-depth-guard@3.0.3-pn.0
   # is that release plus a nesting cap of 100, which throws instead.
+  # The publisher is not the upstream maintainer, so the tarball was diffed
+  # against braces@3.0.3 on 2026-12-14 before trusting it: see "Reviewed
+  # replacement packages" in docs/ops/package-manager.md. Repeat that diff
+  # before moving to any other version of it.
   braces: "npm:@dieub/braces-depth-guard@3.0.3-pn.0"
   # xcode 3.0.1 (Expo config plugins) depends on uuid ^7.0.3, which locks
   # 7.0.3. CVE-2026-41907 (GHSA-w5hq-g745-h8pq) is fixed in 11.1.1. 11.x is

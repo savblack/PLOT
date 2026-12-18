@@ -114,7 +114,9 @@ function seoSnapshot(p) {
 }
 
 async function profilePage({ request, params }, profilesEnabled) {
-  const host = request.headers.get('host') || 'app.theplot.tv';
+  // From the URL Cloudflare routed, not the Host header: this goes into a
+  // self-fetch and into tags that are then cached for everyone.
+  const { host } = new URL(request.url);
   const raw = Array.isArray(params?.username) ? params.username[0] : params?.username;
   const handle = (raw || '').replace(/^@/, '').trim().toLowerCase();
 

@@ -191,7 +191,7 @@ is in the Tier 2 action yet, so neither counts as activation.
 ### Picking the free type
 
 When the 14-day trial ends, a person who does not subscribe picks the one type
-they keep tracking for free: Screen, Books or Games (`packages/core/freeType.js`).
+they keep tracking for free: Screen, Books, Games or Anime (`packages/core/freeType.js`).
 
 | Event | Fires when | Properties |
 |---|---|---|
@@ -976,6 +976,11 @@ server has confirmed the address. It has no properties. The cross-subdomain
 cookie usually joins the two on one person, so confirmed / subscribed is the
 confirmation rate. A failed confirm (not an unknown, used or expired link,
 which are page states) sends `action_failed` with action `newsletter_confirm`.
+
+The iPhone app waitlist is double opt-in too (since 2026-12-14) and confirms on
+the same page, with `list=app` in the link. It fires `waitlist_confirmed`
+instead, also with no properties, so `newsletter_confirmed` stays the digest's
+number. A failed confirm sends the same `action_failed`.
 
 ## Failed writes
 

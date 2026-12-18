@@ -31,7 +31,7 @@ export function SaveButton({ item, watchlist, variant = 'card', source, style })
   // button is only drawn where it would remove.
   const readOnly = useApp()?.screenReadOnly === true;
   const id = item.id || item.tmdb_id;
-  const saved = watchlist.isInList(id);
+  const saved = watchlist.isInList(id, item);
   if (readOnly && !saved) return null;
   const title = titleOf(item);
   const tip = saved ? MEDIA.removeFromWatchlist : MEDIA.saveToWatchlist;
@@ -70,8 +70,10 @@ export function FavoriteButton({ item, variant = 'card', favorites: favoritesPro
   const fw = favWords || favoriteWords(app?.profile?.region);
   if (!FAVOURITES_ENABLED || !favorites) return null;
   const id = item.id || item.tmdb_id;
-  const type = item.media_type || 'movie';
-  const fav = favorites.isFavorite(id);
+  // The type goes through as the surface gave it, here and in the toggle, so
+  // the heart and the tap always agree. No guessed 'movie': a guess would be
+  // matched as if it were known (movie and TV share TMDB numbers).
+  const fav = favorites.isFavorite(id, item);
   if (app?.screenReadOnly && !fav) return null;
   const title = titleOf(item);
   const label = variant === 'row' && title
@@ -82,7 +84,7 @@ export function FavoriteButton({ item, variant = 'card', favorites: favoritesPro
       type="button"
       className={`${FAV_CLASS[variant]}${fav ? ` ${ON_CLASS.fav[variant]}` : ''}`}
       style={style}
-      onClick={e => { e.stopPropagation(); favorites.toggleFavorite({ ...item, id, tmdb_id: id, media_type: type }); }}
+      onClick={e => { e.stopPropagation(); favorites.toggleFavorite({ ...item, id, tmdb_id: id }); }}
       aria-label={label}
       aria-pressed={fav}
       data-tip={variant === 'row' ? (fav ? `Remove ${fw.nounLower}` : fw.noun) : undefined}

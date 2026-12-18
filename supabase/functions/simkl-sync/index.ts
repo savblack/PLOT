@@ -7,6 +7,7 @@ import { insertMissingHistory, type ImportedHistoryRow } from '../_shared/import
 import { serviceKey } from '../_shared/serviceKey.ts'
 import { workerActingUser } from '../_shared/workerActingUser.ts'
 import { reportError } from '../_shared/posthogLog.ts'
+import { clientSafeError } from '../_shared/safeError.ts'
 
 type Db = SupabaseClient<Database>
 type Integration = Database['public']['Tables']['media_integrations']['Row']
@@ -321,8 +322,10 @@ async function handleSync(admin: Db, userId: string) {
     if (error) throw error
     return json({ ok: true, ...pulled, pushedCount, lastSyncAt: now })
   } catch (error) {
+    // The app shows last_error. Store only a message written in this file: a
+    // failed fetch or a database error quotes URLs and internals.
     await admin.from('media_integrations').update({
-      status: 'error', last_error: (error as Error).message,
+      status: 'error', last_error: clientSafeError(error, 'Simkl sync did not finish. Try again.'),
     }).eq('id', integration.id)
     throw error
   }
@@ -356,7 +359,7 @@ serve(async req => {
     const body = await req.clone().json().catch(() => ({})) as Record<string, unknown>
     const action = String(body.action || '')
 
-    // "One type is free": an account that keeps Books or Games cannot bring
+    // "One type is free": an account that keeps Books, Games or Anime cannot bring
     // movies and TV in. Say so now, before any provider request.
     if (['sync'].includes(action) && await screenReadOnly(admin, user.id, 'simkl-sync')) {
       return json({ error: SCREEN_READ_ONLY_MESSAGE, code: SCREEN_READ_ONLY_CODE }, 403)

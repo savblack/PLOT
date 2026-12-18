@@ -178,7 +178,7 @@ function IconBookmark({ saved }: { saved: boolean }) {
 // ── Episode guide ─────────────────────────────────────────────────────
 function EpisodeGuide({ tvId, progress, details, watching, onSeriesFinished, onSeasonChange, scrollRef }: { tvId: number; progress: any; details: any; watching: any; onSeriesFinished?: () => Promise<{ ok: boolean; error?: string }>; onSeasonChange?: (season: number) => void; scrollRef?: RefObject<ScrollView | null> }) {
   const { colors } = useTheme();
-  // screenReadOnly: their free plan keeps Books or Games, so a tick (a write
+  // screenReadOnly: their free plan keeps Books, Games or Anime, so a tick (a write
   // either way, even un-ticking) would be refused. The guide stays to read.
   const { userId, screenReadOnly } = useAppData();
   const sparse = useEpisodeWatches(userId, tvId);
@@ -713,7 +713,7 @@ function AddToListSheet({ item, customLists, topLists, onClose }: {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { lists, isInList, addItem, removeItem, createList } = customLists;
-  // screenReadOnly (free plan keeps Books or Games): the sheet only opens for
+  // screenReadOnly (free plan keeps Books, Games or Anime): the sheet only opens for
   // a title already on a list, and only offers taking it off.
   const { profile, screenReadOnly } = useAppData();
   const [showUpgrade, setShowUpgrade] = useState(false);
@@ -932,11 +932,11 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
   const scrollRef = useRef<ScrollView>(null);
 
   const isMovie    = itemType === 'movie';
-  const inList     = watchlist.isInList(itemId);
+  const inList     = watchlist.isInList(itemId, { media_type: itemType, title: details?.title || details?.name });
   const isWatching = !isMovie && watching.isWatching(itemId);
-  const progress   = watching.getProgress(itemId);
+  const progress   = watching.getProgress(itemId, itemType);
   const watched    = history.isWatched(itemId, itemType);
-  const isFav      = favorites.isFavorite(itemId);
+  const isFav      = favorites.isFavorite(itemId, { media_type: itemType, title: details?.title || details?.name });
   const similar    = recommendationsFromDetails(details);
   const isInAnyList = customLists.lists.some((l: any) => customLists.isInList(l.id, itemId));
   const watchedEntry = history.entries?.find((e: any) => e.tmdb_id === Number(itemId) && e.media_type === itemType);
@@ -969,7 +969,7 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
         { dnf, rating, watchedAt: defaultWatchedAt },
       ),
       clearWatching:   () => watching.stopWatching(itemId),
-      removeFromSaved: () => watchlist.removeFromList(itemId),
+      removeFromSaved: () => watchlist.removeFromList(itemId, { mediaType: itemType, title: details?.title || details?.name }),
       rollbackHistory: () => history.removeEntry(itemId, itemType),
       mediaType: itemType,
       isWatching,
@@ -994,7 +994,7 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
   const handleSaveFromPanel = async () => {
     if (!details) return;
     if (inList) {
-      await watchlist.removeFromList(itemId, { undo: true });
+      await watchlist.removeFromList(itemId, { undo: true, mediaType: itemType, title: details?.title || details?.name });
       return;
     }
     await watchlist.addToList({ ...details, id: itemId, media_type: itemType });
@@ -1024,7 +1024,7 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
     try {
       const result = await moveSavedShowToWatching({
         startWatching: () => watching.startWatching({ ...details, id: itemId, media_type: 'tv' }),
-        removeFromSaved: () => inList ? watchlist.removeFromList(itemId) : Promise.resolve(true),
+        removeFromSaved: () => inList ? watchlist.removeFromList(itemId, { mediaType: itemType, title: details?.title || details?.name }) : Promise.resolve(true),
         rollbackWatching: () => watching.stopWatching(itemId),
       });
       if (!result.ok) notify('Could not update', result.error);
@@ -1210,7 +1210,9 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
     }
   };
   const releaseDate = details?.release_date || details?.first_air_date || '';
-  const year = releaseDate ? String(new Date(releaseDate).getFullYear()) : '';
+  // A date-only string: new Date() reads it as UTC, which is the year before
+  // for a January 1 release anywhere west of UTC.
+  const year = /^\d{4}/.test(releaseDate) ? releaseDate.slice(0, 4) : '';
   const runtimeText = isMovie
     ? (details?.runtime
         ? (details.runtime >= 60
@@ -1440,7 +1442,7 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
                   </View>
                 </View>
 
-                {/* screenReadOnly: their free plan keeps Books or Games, and the
+                {/* screenReadOnly: their free plan keeps Books, Games or Anime, and the
                     database refuses every movie and TV add or change. Only the
                     controls that take something off stay (removing is allowed),
                     with one line saying why. */}
@@ -1493,7 +1495,7 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
                               }
                               return moveSavedShowToWatching({
                                 startWatching: () => watching.startWatching({ ...details, id: itemId, media_type: 'tv' }),
-                                removeFromSaved: () => inList ? watchlist.removeFromList(itemId) : Promise.resolve(true),
+                                removeFromSaved: () => inList ? watchlist.removeFromList(itemId, { mediaType: itemType, title: details?.title || details?.name }) : Promise.resolve(true),
                                 rollbackWatching: () => watching.stopWatching(itemId),
                               });
                             })}

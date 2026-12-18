@@ -19,7 +19,7 @@ const game = (fields = {}, mainStory = 1200) => ({
 
 test('every library kind stores progress in the unit the stats read', () => {
   assert.deepEqual(Object.keys(PROGRESS_UNITS).sort(), [...LIBRARY_KINDS].sort());
-  assert.deepEqual(STAT_KINDS, ['movie', 'tv', 'book', 'audiobook', 'game']);
+  assert.deepEqual(STAT_KINDS, ['movie', 'tv', 'book', 'audiobook', 'game', 'anime', 'manga']);
 });
 
 test('a finished book counts its pages, as an estimate', () => {
@@ -115,4 +115,39 @@ test('combineMinutes puts screen and library time in one total', () => {
   assert.equal(all.estimated, true);
   assert.deepEqual(combineMinutes(), { parts: [], minutes: 0, estimated: false });
   assert.equal(combineMinutes({ movieMinutes: 90, tvMinutes: 45 }).estimated, false);
+});
+
+const anime = (fields = {}, item = {}) => ({
+  status: 'finished', progress_value: null, progress_unit: 'episodes', finished_at: '2026-02-01T12:00:00+00:00',
+  media_items: { kind: 'anime', media_anime: { episodes: 12, duration_min: 24, ...item } }, ...fields,
+});
+const manga = (fields = {}) => ({
+  status: 'finished', progress_value: null, progress_unit: 'chapters', finished_at: '2026-02-01T12:00:00+00:00',
+  media_items: { kind: 'manga', media_manga: { chapters: 100, volumes: 10 } }, ...fields,
+});
+
+test('a finished anime counts every episode, as an estimate', () => {
+  assert.deepEqual(libraryRowMinutes(anime()), { kind: 'anime', minutes: 288, estimated: true });
+});
+
+test('an anime part-way through counts the episodes watched, never more than it has', () => {
+  assert.equal(libraryRowMinutes(anime({ status: 'in_progress', progress_value: 5 })).minutes, 120);
+  assert.equal(libraryRowMinutes(anime({ status: 'in_progress', progress_value: 99 })).minutes, 288);
+  assert.equal(libraryRowMinutes(anime({ status: 'in_progress', progress_value: null })).minutes, 0);
+  assert.equal(libraryRowMinutes(anime({ status: 'planned' })).minutes, 0);
+  // No length per episode, or no episode count and nothing watched: nothing to count.
+  assert.equal(libraryRowMinutes(anime({}, { duration_min: null })).minutes, 0);
+  assert.equal(libraryRowMinutes(anime({}, { episodes: null })).minutes, 0);
+  assert.equal(libraryRowMinutes(anime({ progress_value: 3 }, { episodes: null })).minutes, 72);
+});
+
+test('a manga adds no minutes but still counts as an item', () => {
+  assert.deepEqual(libraryRowMinutes(manga()), { kind: 'manga', minutes: 0, estimated: false });
+  const total = libraryMinutes([manga(), manga({ status: 'planned' }), anime()]);
+  assert.deepEqual(total.byKind.manga, { minutes: 0, items: 1, unknown: 0, estimated: false });
+  assert.deepEqual(total.byKind.anime, { minutes: 288, items: 1, unknown: 0, estimated: true });
+  assert.equal(total.minutes, 288);
+  assert.equal(total.estimated, true);
+  const combined = combineMinutes({ library: total });
+  assert.deepEqual(combined.parts.map((p) => p.kind), ['anime']);
 });

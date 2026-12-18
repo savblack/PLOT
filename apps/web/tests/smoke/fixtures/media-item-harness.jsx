@@ -1,8 +1,8 @@
-// The real page for a book, audiobook or game (MediaItemDetail) over made-up
+// The real page for a book, audiobook, game, anime or manga (MediaItemDetail) over made-up
 // rows. Mounted by media-item.jsx for tests/smoke/media-item.spec.js. Nothing
 // here reaches a server: each action only changes the row held in this page
 // and is written to the log under it.
-// ?kind=book|audiobook|game picks the item; ?saved=1 starts with it saved;
+// ?kind=book|audiobook|game|anime|manga picks the item; ?saved=1 starts with it saved;
 // ?readonly=1 draws it for a free plan that keeps something else.
 // ?ask=1 draws the question asked when the 14 days are over on top
 // (FreePlanChoiceDialog); ?taken=games answers as if Games was already chosen
@@ -36,6 +36,15 @@ const ITEMS = {
   game: {
     id: 'item-game', kind: 'game', title: 'A made-up game', year: 2025, cover_url: null, description: null, genres: [],
     creators: [{ name: 'Studio One', role: 'developer' }], media_game: { platforms: ['PC'], developers: ['Studio One'], time_to_beat_main_min: 1320 },
+  },
+  anime: {
+    id: 'item-anime', kind: 'anime', title: 'A made-up anime', year: 2022, cover_url: picture(200, 300, '#5a7a8f'),
+    description: null, genres: ['Made-up genre'], creators: [{ name: 'Studio One', role: 'studio' }],
+    media_anime: { format: 'TV', episodes: 12, duration_min: 24, season: 'FALL', season_year: 2022, studios: ['Studio One'] },
+  },
+  manga: {
+    id: 'item-manga', kind: 'manga', title: 'A made-up manga', year: 2019, cover_url: null, description: null, genres: [],
+    creators: [{ name: 'Author One', role: 'author' }], media_manga: { format: 'MANGA', chapters: 80, volumes: 9 },
   },
 };
 const LINKS = [{ kind: 'movie', tmdbId: 1, title: 'A made-up movie', year: 2023, posterPath: null }];

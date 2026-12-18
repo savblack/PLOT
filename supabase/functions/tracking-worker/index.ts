@@ -8,7 +8,7 @@ import { SCREEN_READ_ONLY_MESSAGE } from '../_shared/freeTypeGuard.ts';
 import { decryptToken, encryptToken, refreshAccessToken } from '../_shared/traktAuth.ts';
 import { retryDelay, traktWatchRecord, traktWatchlistRecord } from '../_shared/trackingPolicy.ts';
 
-/** The account keeps Books or Games for free: movies and TV cannot be brought in. */
+/** The account keeps Books, Games or Anime for free: movies and TV cannot be brought in. */
 class ScreenReadOnly extends Error {
   constructor() { super(SCREEN_READ_ONLY_MESSAGE); }
 }

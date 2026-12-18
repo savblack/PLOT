@@ -49,7 +49,7 @@ export function usePendingPicks({ user, watchlist, onResult }) {
             { picks: pending.picks, source: PENDING_PICKS_SOURCE },
             {
               getDetails: tmdb.getDetails,
-              isInList: (id) => latest.current.isInList(id),
+              isInList: (id, ref) => latest.current.isInList(id, ref),
               addToList: (item, opts) => latest.current.addToList(item, opts),
               track,
               EVENTS,

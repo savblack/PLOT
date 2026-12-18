@@ -188,16 +188,17 @@ export const HIDDEN_NOTIFICATION_TYPES = Object.freeze([
 ]);
 
 /**
- * MEDIA_CATALOG_ENABLED: books, audiobooks and games (stage D and E of the
+ * MEDIA_CATALOG_ENABLED: books, audiobooks, games, anime and manga (stage D and E of the
  * pivot plan). Off, no screen on either app reaches the new catalog tables or
  * their search. The shared shapes and provider mapping live in
  * @plot/core/mediaCatalog.js.
  *
- * IGDB agreed to commercial use in writing (Savannah, 13 Dec 2026). Hardcover
+ * IGDB agreed to commercial use in writing (Savannah, 13 Dec 2026). AniList is
+ * free under $150 a month of revenue and needs no permission (16 Dec 2026). Hardcover
  * is not called anywhere yet: books come from Open Library, so its permission
  * is only needed before that source is added.
  *
- * Still off. Everything else for books and games is merged, so switching on
+ * Still off. Everything else for books, games, anime and manga is merged, so switching on
  * is this one line plus `pnpm run import-engine` (which regenerates
  * supabase/functions/_shared/importEngine.generated.js from it) and the one
  * pinned assertion at the top of tests/unit/catalogSwitchedOff.test.js. `true` here means on for
