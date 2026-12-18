@@ -185,9 +185,13 @@ export default function LibraryStageB() {
     return created;
   };
 
-  // One event when the panel closes with a filter on; closing it untouched is not one.
+  // One event when the panel closes with a filter on; closing it as it was opened is not one.
+  const filtersAtOpen = useRef<LibraryFilters>(NO_LIBRARY_FILTERS);
+  const openSheet = () => { filtersAtOpen.current = filters; setSheet(true); };
   const closeSheet = () => {
     setSheet(false);
+    const was = filtersAtOpen.current;
+    if (was.decade === filters.decade && was.rating === filters.rating) return;
     const props = libraryFiltersAppliedProps({ filters, sort: prefs.sort, kind, matches: page.total });
     if (props) track(EVENTS.LIBRARY_FILTERS_APPLIED, props);
   };
@@ -277,7 +281,7 @@ export default function LibraryStageB() {
               <View style={styles.tools}>
                 <TouchableOpacity
                   style={styles.tool}
-                  onPress={() => setSheet(true)}
+                  onPress={openSheet}
                   accessibilityRole="button"
                   accessibilityLabel={filterCount > 0 ? PG.filtersOn(filterCount) : PG.sortAndFilter}
                 >
@@ -376,8 +380,12 @@ export default function LibraryStageB() {
                 />
               ) : null}
 
-              {page.total === 0 && narrowed ? (
-                <EmptyNote empty={PG.noMatches} styles={styles} />
+              {page.total === 0 ? (
+                narrowed
+                  ? <EmptyNote empty={PG.noMatches} styles={styles} />
+                  : kind === 'all'
+                    ? <EmptyNote empty={EMPTY.want} onAction={() => router.push('/(app)/search' as Href)} styles={styles} />
+                    : <EmptyNote empty={EMPTY.kind} styles={styles} />
               ) : null}
 
               {SHELVES.map(id => (
