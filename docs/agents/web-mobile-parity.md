@@ -143,8 +143,19 @@ Settings gaps, rechecked against the code:
 Typing a request into Decide ("a funny movie under 2 hours") is on both apps.
 The reading is in `packages/core/pickerFromText.js`: plain rules read the clear
 parts (movie or show, a mood by its everyday name, a length, a decade, a rating,
-a language, where it streams). They cost nothing to run and nothing typed leaves
-the device.
+a language, where it streams). They cost nothing to run.
+
+What the request is about ("movies about zoos") is on both apps too. The words
+after "about", or left over beside something the rules read ("dog movies"), are
+looked up as a TMDB keyword by exact name, and every pick must carry it. It
+shows as an "About zoos" chip under the box, which takes it off when pressed. A
+subject TMDB has no keyword for is ignored. TMDB's tags are loose: a film with
+one scene in a zoo can carry "zoo". Those subject words are the only part of a
+sentence that leaves the device, to TMDB's keyword search through Plot's proxy;
+nothing stores them and analytics never carries them. Not handled: "like
+Succession" (a title, not a subject), and a subject beside Scary, Romantic or
+Gripping on a show, where the subject wins and the mood is dropped (TMDB takes
+one keyword filter per search, and those three moods are keywords for shows).
 
 The one difference is the mood guess for vague sentences ("something to cheer me
 up"). It needs the phone's own language model
@@ -156,6 +167,14 @@ request. On 2026-12-18 she asked for the rules-only box on web
 vague sentence gets the "couldn't work that out" line, as it does on an iPhone
 without the model. Do not read that as drift, and do not add a paid model to web
 without asking her.
+
+**Subjects, web, run in a headless browser against Staging (2026-12-18)**, a
+new Free test account: "movies about zoos" gave a pick TMDB tags with "zoo",
+reading "You asked for about zoos" (the wording was then changed to "something
+about zoos" and is covered by a unit test, not re-run on screen); Edit showed
+the "About zoos" chip, and pressing it took the subject off. **Not run**:
+subjects on iPhone (typecheck only), a subject with a mood or a length on
+screen, a show, a watchlist-only request, Premium.
 
 **Web, run in a headless browser against Staging (2026-12-18)**, local dev
 server, a new Free test account. Seen on screen: the box under the Movies / TV

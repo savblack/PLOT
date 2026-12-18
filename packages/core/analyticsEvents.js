@@ -180,7 +180,7 @@ export const EVENTS = Object.freeze({
   // A request typed into Decide as a sentence was understood and is being
   // drawn (pickerFromText.js; iPhone and web). Props: `fields` (which parts of
   // the request the sentence set: type, moods, length, era, score, language,
-  // format, where, kids), `field_count`, `used_model` (the mood came from the
+  // format, where, kids, subject), `field_count`, `used_model` (the mood came from the
   // phone's own language model, not the rules; always false on web),
   // `media_type`. Never the
   // sentence. One that could not be read is action_failed, action
