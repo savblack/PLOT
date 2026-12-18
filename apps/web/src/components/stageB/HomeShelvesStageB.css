@@ -63,7 +63,10 @@
 .hs-day-poster img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .hs-day-bare { display: flex; height: 100%; align-items: flex-end; padding: 6px; font-size: 12px; font-weight: 600; text-align: left; }
 .hs-day-title { font-size: 12px; font-weight: 600; line-height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hs-day-card--empty .hs-day-title { font-weight: 500; color: var(--text-muted); }
+.hs-day-card--empty .hs-day-title { font-weight: 500; color: var(--text-muted); white-space: normal; text-wrap: balance; }
+/* A free day: a dashed hairline outline with a small drawing in the soft accent tint. */
+.hs-day-poster--free { display: flex; align-items: center; justify-content: center; border: 1.5px dashed var(--border-strong); background: none; color: var(--accent-text); }
+.hs-day-poster--free svg { opacity: 0.85; transform: rotate(-6deg); }
 
 /* Chart */
 .hs-panel--chart { flex-direction: column; align-items: stretch; }

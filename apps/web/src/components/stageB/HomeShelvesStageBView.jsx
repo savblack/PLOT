@@ -24,6 +24,25 @@ function RoundButton({ icon, label, onClick, filled = false, disabled = false })
   );
 }
 
+// A day with nothing out gets a small drawing and a light line instead of a bare box: a
+// moon, popcorn or a sofa, by weekday. Flat, one colour, no extra weight on the page.
+const FREE_ART = [
+  <path key="moon" d="M24 10a11 11 0 1 0 10 15.5A13 13 0 0 1 24 10Z" />,
+  <g key="corn"><path d="M14 22h20l-3 16H17z" /><path d="M16 22a5 5 0 0 1 3-8 5 5 0 0 1 10 0 5 5 0 0 1 3 8" /></g>,
+  <g key="sofa"><path d="M10 26v-3a4 4 0 0 1 4-4h20a4 4 0 0 1 4 4v3" /><path d="M8 26h32v8H8z" /><path d="M12 34v3M36 34v3" /></g>,
+];
+
+function FreeDay({ index }) {
+  return (
+    <span className="hs-day-card hs-day-card--empty">
+      <span className="hs-day-poster hs-day-poster--free" aria-hidden="true">
+        <svg viewBox="0 0 48 48" width="56" height="56" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">{FREE_ART[index % FREE_ART.length]}</svg>
+      </span>
+      <span className="hs-day-title">{P.week.freeDays[index % P.week.freeDays.length]}</span>
+    </span>
+  );
+}
+
 function Rail({ children }) {
   return <div className="hs-rail">{children}</div>;
 }
@@ -95,7 +114,7 @@ function CalendarPanel({ week }) {
       <ShelfHeader id="hs-week" title={P.week.title} sub={P.week.sub} seeAll={week.seeAll} onSeeAll={week.onOpenCalendar} />
       <div className="hs-panel hs-panel--week">
         <ol className="hs-days">
-          {week.days.map(day => (
+          {week.days.map((day, index) => (
             <li key={day.key} className={`hs-day${day.today ? ' is-today' : ''}`}>
               <span className="hs-day-label">{day.label}</span>
               {day.card ? (
@@ -106,10 +125,7 @@ function CalendarPanel({ week }) {
                   <span className="hs-day-title">{day.card.title}</span>
                 </button>
               ) : (
-                <span className="hs-day-card hs-day-card--empty">
-                  <span className="hs-day-poster" aria-hidden="true" />
-                  <span className="hs-day-title">{P.week.nothingOut}</span>
-                </span>
+                <FreeDay index={index} />
               )}
             </li>
           ))}

@@ -11,6 +11,7 @@ import { THEME_FAMILIES, THEME_MODES, isPremiumFamily } from '@plot/core/themes.
 import ThemeChip from './ThemeChip.jsx';
 import { CUSTOM_LOOKS_ENABLED, PUBLIC_PROFILES_ENABLED, SUPPORT_LINK_ENABLED } from '@plot/core/features.js';
 import { IconSettings } from './navIcons.jsx';
+import Icon from './Icon.jsx';
 import { SETTINGS_VIEW } from '../copy/settingsView.js';
 import { APP_SHELL } from '../copy/appShell.js';
 import './AccountMenu.css';
@@ -67,13 +68,17 @@ function IconSupport() {
  *   onLocked?: (family: string) => void,
  *   defaultOpen?: boolean,
  *   variant?: 'row' | 'avatar',
+ *   unread?: number,
+ *   onNotifications?: () => void,
  * }} props  active: the row reads as selected (own profile, or a Settings
  *   page now that Settings lives in this menu). current: also mark it
  *   aria-current="page". The theme section only
  *   renders when onPickFamily is given. onPickFamily returns false for a family
  *   the viewer cannot use; onLocked then opens the upgrade sheet for it.
  *   defaultOpen is for Storybook. variant "avatar" draws the avatar alone as
- *   the trigger, for Stage B's top bar.
+ *   the trigger, for Stage B's top bar. With `onNotifications` the menu has a
+ *   Notifications row, and `unread` shows as a count chip on the avatar (the
+ *   bell is gone from the top bar; Figma "Proposal / Profile badge").
  */
 export default function AccountMenu({
   profile,
@@ -92,6 +97,8 @@ export default function AccountMenu({
   onLocked,
   defaultOpen = false,
   variant = 'row',
+  unread = 0,
+  onNotifications,
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const rootRef = useRef(null);
@@ -229,6 +236,11 @@ export default function AccountMenu({
           )}
 
           <div className="account-menu-section" role="group">
+            {onNotifications && <button type="button" role="menuitem" className="account-menu-item" onClick={() => select(onNotifications)}>
+              <Icon name="bell" size={16} />
+              {APP_SHELL.notifications}
+              {unread > 0 && <span className="account-menu-count">{unread}</span>}
+            </button>}
             {PUBLIC_PROFILES_ENABLED && <button type="button" role="menuitem" className="account-menu-item" onClick={() => select(onViewProfile)}>
               <IconProfile />
               {APP_SHELL.viewYourProfile}
@@ -275,10 +287,11 @@ export default function AccountMenu({
           aria-haspopup="menu"
           aria-expanded={open}
           aria-controls={open ? panelId : undefined}
-          aria-label={APP_SHELL.openAccountMenu}
+          aria-label={unread > 0 ? APP_SHELL.openAccountMenuUnread(unread) : APP_SHELL.openAccountMenu}
           onClick={toggle}
         >
           <Avatar src={profile.avatar_url} name={name} size={40} tone="accent" />
+          {unread > 0 && <span className="account-menu-chip" aria-hidden="true">{unread > 9 ? '9+' : unread}</span>}
         </button>
       ) : (
         <button

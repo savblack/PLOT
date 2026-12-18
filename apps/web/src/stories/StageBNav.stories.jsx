@@ -19,10 +19,11 @@ function Preview({ start = 'home', unread = 0 }) {
       <StageBNav
         currentView={view}
         onNavigate={setView}
-        unread={unread}
         account={(
           <AccountMenu
             variant="avatar"
+            unread={unread}
+            onNotifications={() => setView('notifications')}
             profile={PROFILE}
             settingsLabel="Settings"
             onViewProfile={noop}
@@ -67,15 +68,16 @@ export const MovesBetweenPages = {
   },
 };
 
-// The bell says how many are unread, and Settings is behind the avatar.
+// The avatar says how many are unread; Notifications and Settings are in its menu.
 export const BellAndAccount = {
   tags: ['interaction-test'],
   render: () => <Preview unread={3} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('link', { name: APP_SHELL.notificationsUnread(3) }));
+    await userEvent.click(canvas.getByRole('button', { name: APP_SHELL.openAccountMenuUnread(3) }));
+    await userEvent.click(canvas.getByRole('menuitem', { name: new RegExp(APP_SHELL.notifications) }));
     await expect(canvas.getByTestId('view')).toHaveTextContent('notifications');
-    await userEvent.click(canvas.getByRole('button', { name: APP_SHELL.openAccountMenu }));
+    await userEvent.click(canvas.getByRole('button', { name: APP_SHELL.openAccountMenuUnread(3) }));
     await userEvent.click(canvas.getByRole('menuitem', { name: 'Settings' }));
     await expect(canvas.getByTestId('view')).toHaveTextContent('settings');
   },

@@ -1,13 +1,13 @@
 // Stage B navigation (Figma "WebNav" and the phone tab bar, issue #1874): a
-// bar across the top with the wordmark, the five destinations in a pill, and
-// notifications and the account on the right. Phones keep the wordmark, bell
-// and account at the top and get the same five destinations in a floating
-// glass bar at the bottom, icons only. Replaces the sidebar, the phone header,
+// bar across the top with the wordmark, the destinations in a pill, and Search
+// and the account on the right. Notifications are in the account menu, with the
+// unread count as a chip on the avatar (Savannah, 18 Dec 2026). Phones keep the
+// wordmark, Search and account at the top and get the same destinations in a
+// floating glass bar at the bottom, icons only. Replaces the sidebar, the phone header,
 // the More drawer and the old tab bar while STAGE_B_ENABLED is on.
 //
 // Everything the sidebar's extra rows led to stays reachable: Settings, theme,
-// feedback and sign out are behind the avatar (AccountMenu), notifications
-// behind the bell.
+// feedback, notifications and sign out are behind the avatar (AccountMenu).
 //
 // Mobile: apps/mobile/app/(app)/_layout.tsx (the same five items from
 // STAGE_B_NAV_ITEMS).
@@ -57,13 +57,11 @@ function NavLinks({ currentView, onNavigate, className, labelled }) {
  * @param {{
  *   currentView: string,
  *   onNavigate: (id: string) => void,
- *   unread?: number,
- *   signedIn?: boolean,
  *   account?: import('react').ReactNode,
- * }} props `account` is the avatar and its menu (AccountMenu, variant "avatar").
+ * }} props `account` is the avatar and its menu (AccountMenu, variant "avatar"); notifications
+ *   are in that menu, with the unread count as a chip on the avatar.
  */
-export default function StageBNav({ currentView, onNavigate, unread = 0, signedIn = true, account = null }) {
-  const bellActive = isActiveView(currentView, 'notifications');
+export default function StageBNav({ currentView, onNavigate, account = null }) {
   const searchActive = isActiveView(currentView, 'search');
   return (
     <>
@@ -86,18 +84,6 @@ export default function StageBNav({ currentView, onNavigate, unread = 0, signedI
           >
             <Icon name="search" size={20} />
           </a>
-          {signedIn && (
-            <a
-              href={pathForView('notifications')}
-              className={`sbn-round${bellActive ? ' is-active' : ''}`}
-              aria-label={unread > 0 ? APP_SHELL.notificationsUnread(unread) : APP_SHELL.notifications}
-              aria-current={bellActive ? 'page' : undefined}
-              onClick={(event) => followLink(event, () => onNavigate('notifications'))}
-            >
-              <Icon name="bell" size={20} />
-              {unread > 0 && <span className="sbn-dot" aria-hidden="true" />}
-            </a>
-          )}
           {account}
         </div>
       </header>

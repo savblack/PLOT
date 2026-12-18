@@ -170,7 +170,14 @@ export const HOME_STAGE_B = {
       body: (n) => `${n} on your want to watch list, ready when you are.`,
       open: 'Open library',
     },
-    week: { title: 'This week on your calendar', sub: 'Releases from your list', nothingOut: 'Nothing out', open: 'Open calendar' },
+    // A day with no release is a little free night, not an empty box. One line per weekday,
+    // Monday first.
+    week: {
+      title: 'This week on your calendar',
+      sub: 'Releases from your list',
+      freeDays: ['Fresh start', 'Free night', 'Midweek lull', 'Plot twist: nothing', 'Friday vibes', 'Pick your own', 'Lazy Sunday'],
+      open: 'Open calendar',
+    },
     charts: {
       title: 'Top 10 by platform',
       sub: 'Official chart for your region',
