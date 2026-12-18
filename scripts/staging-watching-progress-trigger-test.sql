@@ -58,6 +58,21 @@ select case when updated_at = now() and current_episode = 1 then 'PASS' else 'FA
 from public.watching_progress where tmdb_id = -1;
 
 \echo ''
+\echo '=== release date (as A) ==='
+-- Filling in the first air date, as fillReleaseDates writes it
+-- (20261218120000). It is not watching, so the show keeps its place.
+update public.watching_progress set updated_at = '2026-01-01T00:00:00Z' where tmdb_id = -1;
+update public.watching_progress set release_date = '2020-02-03' where tmdb_id = -1 and release_date is null;
+select case when updated_at = '2026-01-01T00:00:00Z' and release_date = '2020-02-03' then 'PASS' else 'FAIL' end
+  || '  filling in the release date keeps updated_at (no jump to the front)'
+from public.watching_progress where tmdb_id = -1;
+
+-- A tick that also carries a date is still a tick.
+update public.watching_progress set current_episode = 2, release_date = '2020-02-04' where tmdb_id = -1;
+select case when updated_at = now() then 'PASS' else 'FAIL' end || '  a tick with a release date is still stamped with now()'
+from public.watching_progress where tmdb_id = -1;
+
+\echo ''
 \echo '=== AFTER (as B, a different user) ==='
 set local request.jwt.claims = :B_CLAIMS;
 with hit as (

@@ -3393,6 +3393,7 @@ export type Database = {
           current_season: number
           id: string
           poster_path: string | null
+          release_date: string | null
           started_at: string
           title: string
           tmdb_id: number
@@ -3406,6 +3407,7 @@ export type Database = {
           current_season?: number
           id?: string
           poster_path?: string | null
+          release_date?: string | null
           started_at?: string
           title: string
           tmdb_id: number
@@ -3419,6 +3421,7 @@ export type Database = {
           current_season?: number
           id?: string
           poster_path?: string | null
+          release_date?: string | null
           started_at?: string
           title?: string
           tmdb_id?: number

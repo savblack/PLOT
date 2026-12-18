@@ -8,7 +8,7 @@ import {
 import { readLatestWatching, readWatchingActivity } from '../../watchingActivity.js';
 import { continueWatchingItems } from '../../continueWatching.js';
 import { continueWatchingIds } from '../../useHomeShelves.js';
-import { replaceWatchingRow, restorePointer } from '../../useWatching.js';
+import { fillReleaseDates, replaceWatchingRow, restorePointer, rowsMissingReleaseDate } from '../../useWatching.js';
 
 // Ids are negative on purpose: not TMDB ids (AGENTS.md: never guess one).
 const row = (id, updated_at, extra = {}) => ({ tmdb_id: id, title: `Show ${id}`, current_season: 1, current_episode: 2, updated_at, ...extra });
@@ -159,6 +159,58 @@ test('undoing a tick writes the old updated_at back, so the show returns to its 
   // The trigger keeps this value (20261110140000); before that it stamped now().
   assert.equal(restored.updated_at, '2026-10-01T10:00:00Z');
   assert.deepEqual(ids(sortWatching(client.__db.tables.watching_progress)), [-1, -2]);
+});
+
+/* ── First air dates (20261218120000) ── */
+
+test('only shows with no date that were not tried are looked up, within the session limit', () => {
+  const rows = [row(-1, 'x', { release_date: '2020-01-01' }), row(-2, 'x'), row(-3, 'x', { release_date: null }), row(-4, 'x')];
+  assert.deepEqual(ids(rowsMissingReleaseDate(rows, new Set())), [-2, -3, -4]);
+  assert.deepEqual(ids(rowsMissingReleaseDate(rows, new Set([-2]))), [-3, -4]);
+  assert.deepEqual(ids(rowsMissingReleaseDate(rows, new Set([-2]), 2)), [-3]);
+  assert.deepEqual(ids(rowsMissingReleaseDate(rows, new Set([-9, -8]), 2)), []);
+});
+
+test('filling in a date writes only release_date, and only where it is empty', async () => {
+  const client = createInMemorySupabase({ tables: { watching_progress: [] } });
+  configure({ supabaseClient: client });
+  client.__db.tables.watching_progress.push(
+    row(-1, '2026-11-01T10:00:00Z', { user_id: 'u1', release_date: null }),
+    row(-2, '2026-10-01T10:00:00Z', { user_id: 'u1', release_date: null }),
+    row(-3, '2026-09-01T10:00:00Z', { user_id: 'u1', release_date: null }),
+    row(-1, '2026-08-01T10:00:00Z', { user_id: 'u2', release_date: null }),
+  );
+  const dates = { [-1]: '2019-05-06', [-2]: null, [-3]: 'soon' };
+  const seen = [];
+  const result = await fillReleaseDates('u1', [{ tmdb_id: -1 }, { tmdb_id: -2 }, { tmdb_id: -3 }], {
+    fetchDate: async id => dates[id],
+    onFilled: (id, date) => seen.push([id, date]),
+  });
+  assert.deepEqual(result, { filled: 1, stopped: false });
+  assert.deepEqual(seen, [[-1, '2019-05-06']]);
+  const mine = client.__db.tables.watching_progress.find(r => r.user_id === 'u1' && r.tmdb_id === -1);
+  // Nothing but the date: the pointer and its time are as they were.
+  assert.deepEqual(mine, row(-1, '2026-11-01T10:00:00Z', { user_id: 'u1', release_date: '2019-05-06' }));
+  // No date from TMDB, or something that is not a date, writes nothing.
+  assert.equal(client.__db.tables.watching_progress.find(r => r.user_id === 'u1' && r.tmdb_id === -2).release_date, null);
+  assert.equal(client.__db.tables.watching_progress.find(r => r.user_id === 'u1' && r.tmdb_id === -3).release_date, null);
+  assert.equal(client.__db.tables.watching_progress.find(r => r.user_id === 'u2').release_date, null);
+});
+
+test('a failed lookup is skipped, and the fill stops when it is no longer wanted', async () => {
+  const client = createInMemorySupabase({ tables: { watching_progress: [] } });
+  configure({ supabaseClient: client });
+  client.__db.tables.watching_progress.push(
+    row(-1, 'x', { user_id: 'u1', release_date: null }),
+    row(-2, 'x', { user_id: 'u1', release_date: null }),
+  );
+  const thrown = await fillReleaseDates('u1', [{ tmdb_id: -1 }, { tmdb_id: -2 }], {
+    fetchDate: async id => { if (id === -1) throw new Error('offline'); return '2021-01-02'; },
+  });
+  assert.deepEqual(thrown, { filled: 1, stopped: false });
+  const gone = await fillReleaseDates('u1', [{ tmdb_id: -1 }], { fetchDate: async () => '2021-01-02', stillWanted: () => false });
+  assert.deepEqual(gone, { filled: 0, stopped: true });
+  assert.equal(client.__db.tables.watching_progress.find(r => r.tmdb_id === -1).release_date, null);
 });
 
 /* ── The Home cap ── */

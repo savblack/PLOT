@@ -62,6 +62,67 @@ export function createKeyedQueue() {
   };
 }
 
+/** How many shows one session looks up a first air date for (see fillReleaseDates). */
+export const RELEASE_DATE_FILL_LIMIT = 24;
+
+/**
+ * The shows still missing a first air date that this session has not tried
+ * yet, in the order they are shown, up to what is left of the session's limit.
+ * @template {{ tmdb_id: number, release_date?: string | null }} T
+ * @param {T[]} rows
+ * @param {Set<number>} tried
+ * @param {number} [limit]
+ * @returns {T[]}
+ */
+export function rowsMissingReleaseDate(rows, tried, limit = RELEASE_DATE_FILL_LIMIT) {
+  const room = Math.max(0, limit - tried.size);
+  return rows.filter(row => !row.release_date && !tried.has(row.tmdb_id)).slice(0, room);
+}
+
+/**
+ * Fill in watching_progress.release_date (20261218120000) for rows that lack
+ * it, one show at a time, from the show's TMDB details. Rows saved before the
+ * column existed have none, and startWatching does not send one, so that a
+ * build older than the column keeps working. The write names only
+ * release_date and only where it is still empty; the table's trigger keeps
+ * updated_at for such a write, so a show does not move in Watching.
+ *
+ * A failed write stops the rest: the column may not be there yet, or the
+ * account is read-only. Nothing is reported, because nobody asked for this.
+ * @param {string} userId
+ * @param {Array<{ tmdb_id: number }>} rows
+ * @param {{
+ *   fetchDate?: (tmdbId: number) => Promise<string | null>,
+ *   onFilled?: (tmdbId: number, date: string) => void,
+ *   stillWanted?: () => boolean,
+ * }} [opts]
+ * @returns {Promise<{ filled: number, stopped: boolean }>}
+ */
+export async function fillReleaseDates(userId, rows, { fetchDate = tvFirstAirDate, onFilled, stillWanted } = {}) {
+  let filled = 0;
+  for (const row of rows) {
+    if (stillWanted && !stillWanted()) return { filled, stopped: true };
+    const date = await fetchDate(row.tmdb_id).catch(() => null);
+    if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+    if (stillWanted && !stillWanted()) return { filled, stopped: true };
+    const { error } = await supabase
+      .from('watching_progress')
+      .update({ release_date: date })
+      .eq('user_id', userId)
+      .eq('tmdb_id', Number(row.tmdb_id))
+      .is('release_date', null);
+    if (error) return { filled, stopped: true };
+    filled += 1;
+    onFilled?.(Number(row.tmdb_id), date);
+  }
+  return { filled, stopped: false };
+}
+
+async function tvFirstAirDate(tmdbId) {
+  const result = await tmdb.getDetails('tv', tmdbId);
+  return result?.ok ? result.data?.first_air_date || null : null;
+}
+
 /**
  * Every watching_progress row for a user. Paged, because one request stops at
  * 1,000 rows with no error and someone who imported more shows than that lost
@@ -147,6 +208,29 @@ export function useWatching(userId) {
   // pointer; their triggers move last_activity_at instead. Without this a
   // show logged there would not move up until the next full load. Only the
   // order changes; no loading state.
+  // First air dates for rows that lack one (see fillReleaseDates). One run at
+  // a time; a show is tried once a session, whether or not TMDB had a date.
+  const fillTried = useRef(/** @type {Set<number>} */ (new Set()));
+  const fillState = useRef({ running: false, off: false, userId: /** @type {string|null|undefined} */ (null) });
+  useEffect(() => {
+    const state = fillState.current;
+    if (state.userId !== userId) { fillTried.current = new Set(); state.off = false; state.userId = userId; }
+    if (!userId || loading || state.running || state.off) return;
+    const missing = rowsMissingReleaseDate(items, fillTried.current);
+    if (!missing.length) return;
+    missing.forEach(row => fillTried.current.add(row.tmdb_id));
+    state.running = true;
+    fillReleaseDates(userId, missing, {
+      stillWanted: () => fillState.current.userId === userId,
+      onFilled: (tmdbId, date) => {
+        if (fillState.current.userId !== userId) return;
+        setItems(prev => prev.map(i => i.tmdb_id === tmdbId && !i.release_date ? { ...i, release_date: date } : i));
+      },
+    }).then(result => {
+      if (result.stopped && fillState.current.userId === userId) state.off = true;
+    }).finally(() => { state.running = false; });
+  }, [userId, loading, items]);
+
   const refreshActivity = useCallback(async () => {
     const ids = itemsRef.current.map(r => r.tmdb_id);
     if (!userId || !ids.length) return;

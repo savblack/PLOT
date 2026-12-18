@@ -12,7 +12,6 @@ import Icon from '../../components/Icon';
 import { TAB_BAR_HEIGHT, tabBarBottom } from '../../lib/tabBar';
 import AppIconEntitlement from '../../components/AppIconEntitlement';
 import { useDrawer } from '../../contexts/DrawerContext';
-import { useAppData } from '../../contexts/AppDataContext';
 import { APP_SHELL } from '@plot/core/copy/appShell.js';
 
 function IconHome({ color }: { color: string | any }) {
@@ -218,37 +217,24 @@ const STAGE_B_ROUTES: Record<string, string> = {
   'my-lists': 'my-lists',
   calendar: 'calendar',
   'for-you': 'for-you',
-  // The phone's last tab is your profile page (Figma "Mobile / Profile"), not Search
-  // (Savannah, 16 Dec 2026): Search moved to the top of every screen.
-  profile: 'profile',
 };
 // Every other screen in this group stays reachable and off the bar. More is
 // gone: what its drawer held is behind the avatar in the header.
 const STAGE_B_HIDDEN = [
-  'history', 'menu', 'search', 'guide', 'new-releases', 'u/[username]', 'insights', 'settings',
+  'history', 'menu', 'search', 'profile', 'guide', 'new-releases', 'u/[username]', 'insights', 'settings',
   'requests', 'notifications', 'tonight', 'watchlist-visibility', 'themes', 'home-layout',
   'my-lists-layout', 'app-icon', 'smart-list/[id]', 'smart-lists', 'media/[id]', 'profile-section',
   'person/[personId]', 'browse', 'your-people',
 ];
 
-// The same five tabs as web, except Search gives its place to the account menu.
-const STAGE_B_PHONE_ITEMS = [
-  ...STAGE_B_NAV_ITEMS.filter(item => item.id !== 'search'),
-  { id: 'profile', label: APP_SHELL.profile, path: '/profile', icon: 'profile' as const },
-];
+// Four tabs on the phone (Savannah, 18 Dec 2026). Search is at the top of every
+// screen, and your profile opens from your picture on the Library page
+// (Figma "Proposal / Library + Profile · Option 1"), so neither has a tab.
+const STAGE_B_PHONE_ITEMS = STAGE_B_NAV_ITEMS.filter(item => item.id !== 'search');
 
 function StageBTabsLayout() {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  const { profile, user } = useAppData();
-  const styles = StyleSheet.create({
-    tabAvatar: { width: 30, height: 30, borderRadius: 15, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentFill },
-    // A ring in the ink colour marks the open tab, as the accent marks the other icons.
-    tabAvatarOn: { borderWidth: 2, borderColor: colors.accentText },
-    tabAvatarImage: { width: 30, height: 30 },
-    tabAvatarInitial: { fontFamily: fontFamily.sansBold, fontSize: 14, lineHeight: 30, height: 30, textAlign: 'center', textAlignVertical: 'center', color: colors.onAccentFill },
-  });
-  const initial = (profile?.first_name || profile?.username || user?.email || '?').charAt(0).toUpperCase();
   return (
     <>
       <AppIconEntitlement />
@@ -293,17 +279,7 @@ function StageBTabsLayout() {
             options={{
               title: item.label,
               tabBarAccessibilityLabel: item.label,
-              // The profile tab is the profile picture (Figma "Profile badge"): the pink disc
-              // with the initial, or the photo. Notifications stay on the bell, separate.
-              tabBarIcon: ({ color, focused }) => item.id === 'profile'
-                ? (
-                  <View style={[styles.tabAvatar, focused && styles.tabAvatarOn]}>
-                    {profile?.avatar_url
-                      ? <Image source={{ uri: profile.avatar_url }} style={styles.tabAvatarImage} />
-                      : <Text style={styles.tabAvatarInitial}>{initial}</Text>}
-                  </View>
-                )
-                : <Icon name={item.icon} size={26} color={String(color)} />,
+              tabBarIcon: ({ color }) => <Icon name={item.icon} size={26} color={String(color)} />,
             }}
           />
         ))}
