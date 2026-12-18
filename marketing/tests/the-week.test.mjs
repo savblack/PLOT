@@ -6,8 +6,12 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const { parseIssue, lintIssue, renderSubstack, renderEmail, renderIssueFile } =
+const { parseIssue, lintIssue, renderEmail, renderIssueFile } =
   await import('../newsletter/render-issue.mjs');
+const { issueRow, publishPlan } = await import('../newsletter/publish-issue.mjs');
+const {
+  isTheWeek, renderTheWeekBlock, theWeekBlocks, theWeekPlainText,
+} = await import('../../supabase/functions/_shared/theWeek.js');
 const { issueDate, formatChart, buildPrompt, draftCodexArgs, draftBlockedPaths, readDraft } = await import('../newsletter/write-issue.mjs');
 const { formatPeopleBrief, peopleOnPlotBrief, sqlFilters } = await import('../newsletter/people-on-plot.mjs');
 
@@ -80,14 +84,106 @@ Add these to your watchlist before the weekend: [Whalefall](https://app.theplot.
 Chart and title artwork: TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.
 `;
 
-test('the Substack file is the letter, without the gif note', () => {
+test('the What\'s On row is the letter, without the front matter or the gif note', () => {
   const issue = parseIssue(letter);
   assert.deepEqual(lintIssue(issue), []);
-  const posted = renderSubstack(issue);
+  const row = issueRow(letter);
+  const posted = row.copy.page_body.join('\n\n');
   assert.match(posted, /^Other Mommy won last weekend/);
   assert.equal(posted.includes('subject:'), false);
   assert.equal(posted.includes('GIF:'), false);
   assert.equal(posted.includes('Build your watchlist'), false);
+  assert.equal(row.post_type, 'guide');
+  assert.deepEqual(row.payload, { series: 'the_week', issue_date: '2026-10-19' });
+  assert.equal(row.topic_key, 'the_week:2026-10-19');
+  assert.equal(row.copy.page_title, 'This week in movies and TV, October 19');
+  assert.equal(row.copy.dek, issue.previewText);
+  assert.equal(row.slug, 'this-week-in-movies-and-tv-october-19-2026-10-19');
+  assert.equal(row.scheduled_for.slice(0, 10), '2026-10-19');
+  assert.equal(isTheWeek(row), true);
+  assert.equal(isTheWeek({ post_type: 'guide', payload: { archetype: 'best_of' } }), false);
+});
+
+test('an issue that fails its checks never becomes a row', () => {
+  assert.throws(() => issueRow(letter.replace('author: plot', 'author: Sam')), /author is plot/);
+});
+
+test('a new issue publishes on its Monday, a redraft replaces it, a live one changes only as a correction', () => {
+  const row = issueRow(letter);
+  const now = new Date('2026-10-18T12:00:00Z');
+  const fresh = publishPlan(row, null, { now });
+  assert.equal(fresh.action, 'insert');
+  assert.equal(fresh.values.status, 'approved');
+
+  for (const status of ['needs_review', 'vetoed', 'approved']) {
+    const again = publishPlan(row, { id: 'p1', status, scheduled_for: row.scheduled_for }, { now });
+    assert.equal(again.action, 'update');
+    // Only the words and the status. Never the id, slug, day or type.
+    assert.deepEqual(Object.keys(again.values).sort(), ['copy', 'status']);
+    assert.equal(again.values.status, 'approved');
+  }
+
+  const afterMonday = new Date('2026-10-20T12:00:00Z');
+  const live = { id: 'p1', status: 'approved', scheduled_for: row.scheduled_for };
+  assert.equal(publishPlan(row, live, { now: afterMonday }).action, 'refuse');
+  assert.equal(publishPlan(row, { ...live, status: 'published' }, { now }).action, 'refuse');
+  const fix = publishPlan(row, live, { now: afterMonday, correct: true });
+  assert.equal(fix.action, 'update');
+  assert.deepEqual(Object.keys(fix.values), ['copy']);
+});
+
+test('the cover and any image the site cannot load are dropped, and the cover names the hero', () => {
+  const { blocks, heroImage } = theWeekBlocks([
+    'The overview.',
+    '![Featured artwork](2026-10-19-assets/featured.jpg)',
+    'Image: Whalefall, backdrop. Source: [TMDB artwork](https://image.tmdb.org/t/p/original/abc.jpg). Text overlay by Plot.',
+    '## In theaters',
+    '![Whalefall promotional artwork](https://image.tmdb.org/t/p/w780/def.jpg)',
+    'Image: Whalefall, promotional artwork. Source: [TMDB](https://www.themoviedb.org/movie/1).',
+    '![A thread](https://i.redd.it/thread.png)',
+    'Image: A Reddit thread.',
+    'GIF: a ticket stub. Savannah to select.',
+    'The last paragraph.',
+  ].join('\n\n'));
+  assert.equal(heroImage, 'https://image.tmdb.org/t/p/w1280/abc.jpg');
+  assert.deepEqual(blocks, [
+    'The overview.',
+    '## In theaters',
+    '![Whalefall promotional artwork](https://image.tmdb.org/t/p/w780/def.jpg)',
+    'Image: Whalefall, promotional artwork. Source: [TMDB](https://www.themoviedb.org/movie/1).',
+    'The last paragraph.',
+  ]);
+});
+
+test('the web page renders the letter\'s markdown and nothing a writer could smuggle in', () => {
+  assert.equal(renderTheWeekBlock('## In theaters'), '<h2>In theaters</h2>');
+  assert.equal(renderTheWeekBlock('The *overview*.', { lede: true }), '<p class="lede">The <em>overview</em>.</p>');
+  assert.match(renderTheWeekBlock('TRAILER: https://www.youtube.com/watch?v=mo7-mJ6wKho'), /youtube-nocookie\.com\/embed\/mo7-mJ6wKho/);
+  assert.match(renderTheWeekBlock('![Art](https://image.tmdb.org/t/p/w780/def.jpg)'), /<img src="https:\/\/image\.tmdb\.org\/t\/p\/w780\/def\.jpg" alt="Art"/);
+  assert.equal(renderTheWeekBlock('![Art](https://evil.example/x.png)'), '');
+  assert.equal(renderTheWeekBlock('GIF: a ticket stub.'), '');
+  assert.equal(renderTheWeekBlock('1. [*Verity*](https://theplot.tv/movie/verity-1), film.\n2. Second'),
+    '<ol><li><a href="https://theplot.tv/movie/verity-1"><em>Verity</em></a>, film.</li><li>Second</li></ol>');
+  assert.match(renderTheWeekBlock('Image: Art. Source: [TMDB](https://www.themoviedb.org/movie/1).'), /^<p class="tw-cap">/);
+
+  // A save link written for the email is counted as a What's On save here.
+  const save = renderTheWeekBlock('[Save it](https://app.theplot.tv/save?media_type=movie&tmdb_id=42&src=newsletter)');
+  assert.match(save, /href="https:\/\/app\.theplot\.tv\/save\?media_type=movie&amp;tmdb_id=42&amp;src=whats_on_week"/);
+  assert.match(save, /data-cta="article_save"/);
+
+  const hostile = renderTheWeekBlock('<script>alert(1)</script> [x](javascript:alert(1)) <img src=x onerror=alert(1)> "quoted"');
+  assert.equal(hostile.includes('<script'), false);
+  assert.equal(hostile.includes('<img'), false);
+  assert.equal(hostile.includes('href="javascript'), false);
+  assert.match(hostile, /&lt;script&gt;/);
+  const attr = renderTheWeekBlock('[x](https://a.example/"onmouseover="alert(1))');
+  // The quote cannot close the href: the whole link is still one attribute.
+  assert.match(attr, /^<p><a href="[^"]*">x<\/a>\)<\/p>$/);
+});
+
+test('plain text drops the markdown, for the read time', () => {
+  assert.equal(theWeekPlainText('Open with *Whalefall* and [a review](https://variety.com/review).'), 'Open with Whalefall and a review.');
+  assert.equal(theWeekPlainText('TRAILER: https://www.youtube.com/watch?v=mo7-mJ6wKho'), '');
 });
 
 test('the email keeps the sentences and skips the old digest pitch', () => {
@@ -219,16 +315,14 @@ test('the date-led title, opener order, and chart date are required', () => {
   assert.ok(lintIssue(undatedChart).some((line) => line.includes('Date the trending top ten')));
 });
 
-test('render writes the post and keeps the gif note beside it', () => {
+test('render writes the email and keeps the gif note beside it', () => {
   const dir = mkdtempSync(join(tmpdir(), 'the-week-'));
   const path = join(dir, '2026-10-19.md');
   writeFileSync(path, letter);
   const out = renderIssueFile(path);
-  const posted = readFileSync(out.substackPath, 'utf8');
+  assert.equal('substackPath' in out, false);
   const html = readFileSync(out.emailPath, 'utf8');
   const notes = readFileSync(out.gifsPath, 'utf8');
-  assert.match(posted, /^Other Mommy won last weekend/);
-  assert.equal(posted.includes('GIF:'), false);
   assert.match(html, /Variety's review of <em>Street Fighter<\/em>/);
   assert.match(notes, /^GIF: a ticket stub/);
   assert.equal(html.includes('This week in film'), false);
@@ -248,9 +342,9 @@ test('the prompt tells the model to write the letter and to hide the machinery',
     date: '2026-10-19',
     chart: '1. Other Mommy (film, New on the chart this week) https://theplot.tv/movie/other-mommy-1400837',
   });
-  assert.match(prompt, /Savannah to review in Notion/);
-  assert.match(prompt, /Nothing is copied to Brevo or sent until she approves/);
-  assert.match(prompt, /Substack readers reject/);
+  assert.match(prompt, /published on What's On as written, with no review/);
+  assert.match(prompt, /Readers reject a letter that sounds assembled/);
+  assert.equal(/substack/i.test(prompt), false);
   assert.match(prompt, /author is plot/);
   assert.match(prompt, /People on Plot is paused/);
   assert.match(prompt, /TMDB/);
@@ -348,7 +442,7 @@ test('the chart preview will not email anyone', () => {
   });
   assert.equal(result.status, 1);
   assert.match(result.stderr, /chart preview/);
-  assert.match(result.stderr, /Substack/);
+  assert.match(result.stderr, /What's On/);
 });
 
 test('TMDB attribution stays in the last paragraph', () => {
@@ -371,7 +465,6 @@ test('every Coming up title has a trailer, which the review embeds and email ren
     assert.match(email, new RegExp(`i.ytimg.com/vi/${id}/hqdefault.jpg`));
   }
   assert.equal(email.includes('<iframe'), false);
-  assert.equal(renderSubstack(issue).includes('TRAILER:'), false);
 });
 
 test('Coming up rejects a missing trailer or promotional image', () => {
@@ -389,11 +482,11 @@ test('In theaters requires three titles', () => {
   assert.ok(lintIssue(parseIssue(two)).some((line) => line.includes('In theaters needs at least 3 titles')));
 });
 
-test('every issue needs a concise Substack preview kept outside the article', () => {
+test('every issue needs a concise preview kept outside the article', () => {
   const missing = parseIssue(letter.replace(/^preview_text:.*\n/m, ''));
   assert.ok(lintIssue(missing).some((x) => x.includes('preview_text')));
   const issue = parseIssue(letter);
-  assert.equal(renderSubstack(issue).includes(issue.previewText), false);
+  assert.equal(issueRow(letter).copy.page_body.join('\n').includes(issue.previewText), false);
   assert.ok(renderEmail(issue).includes(issue.previewText));
   assert.ok(lintIssue({ ...issue, previewText: 'x'.repeat(161) }).some((x) => x.includes('preview_text')));
 });

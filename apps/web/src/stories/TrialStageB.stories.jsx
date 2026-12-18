@@ -137,7 +137,7 @@ export const NothingIsPickedUntilYouPick = {
     await waitFor(() => expect(body.getByRole('dialog', { name: Q.title })).toBeVisible());
     // The rows are the ones the rule allows, and none is picked for them.
     const rows = body.getAllByRole('radio');
-    await expect(rows.map(row => row.textContent)).toEqual([NAMES.screen, NAMES.books, NAMES.games]);
+    await expect(rows.map(row => row.textContent)).toEqual([NAMES.screen, NAMES.books, NAMES.games, NAMES.anime]);
     for (const row of rows) await expect(row).toHaveAttribute('aria-checked', 'false');
     const stayFree = body.getByRole('button', { name: Q.stayFree });
     await expect(stayFree).toBeDisabled();
@@ -249,7 +249,7 @@ export const ChangingLeavesOutTheOneKeptAndCanBeCancelled = {
     const body = within(document.body);
     await waitFor(() => expect(body.getByRole('dialog', { name: T.change.title })).toBeVisible());
     await expect(body.getByText(T.change.body(NAMES.screen))).toBeVisible();
-    await expect(body.getAllByRole('radio').map(row => row.textContent)).toEqual([NAMES.books, NAMES.games]);
+    await expect(body.getAllByRole('radio').map(row => row.textContent)).toEqual([NAMES.books, NAMES.games, NAMES.anime]);
     // No pitch when changing: nothing to buy, and no Settings link (they are there).
     await expect(body.queryByRole('button', { name: Q.keepEverything })).toBeNull();
     await expect(body.queryByRole('link')).toBeNull();

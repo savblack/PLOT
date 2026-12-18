@@ -8,8 +8,7 @@
  *
  * Subscribed events (configure these on the Stripe endpoint):
  *   checkout.session.completed     first purchase — maps Stripe customer -> user
- *                                  and records paid one-time tips
- *   checkout.session.async_payment_succeeded  delayed-payment tips
+ *   checkout.session.async_payment_succeeded  delayed-payment checkout successes
  *   checkout.session.async_payment_failed  delayed-payment checkout failures
  *   checkout.session.expired        expired Premium Checkout sessions
  *   customer.subscription.created  subscription exists; same snapshot path as updated
@@ -197,24 +196,6 @@ async function capturePaymentFailure(userId: string, event: Stripe.Event) {
   }
 }
 
-async function captureStripeTip(session: Stripe.Checkout.Session, event: Stripe.Event) {
-  if (session.payment_status !== 'paid') return;
-  const userId = session.client_reference_id ?? session.metadata?.supabase_user_id;
-  if (!userId) return;
-  try {
-    await capturePostHogEvent('support_converted', userId, {
-      channel: 'stripe',
-      checkout_type: 'tip',
-      matched: true,
-      // Match Ko-fi's major-unit amount property (for example, 5.00 AUD).
-      amount: typeof session.amount_total === 'number' ? session.amount_total / 100 : null,
-      currency: normaliseCurrency(session.currency),
-    }, new Date(event.created * 1000).toISOString());
-  } catch (err) {
-    reportLog('stripe-webhook', 'error', `stripe-webhook: PostHog tip capture failed for ${event.id}: ${errorText(err)}`, { distinctId: userId, attributes: { stripe_event_id: event.id } });
-  }
-}
-
 /** Invoice events carry a subscription id, not the status we store. Refetch. */
 async function subscriptionForInvoice(event: Stripe.Event) {
   const invoice = event.data.object as Stripe.Invoice;
@@ -267,15 +248,6 @@ async function sendTrialReminder(event: Stripe.Event) {
   }
 }
 
-async function recordStripeTip(event: Stripe.Event) {
-  const session = event.data.object as Stripe.Checkout.Session;
-  if (session.mode !== 'payment' || session.metadata?.kind !== 'tip' || session.payment_status !== 'paid') return;
-  const { error: receiptError } = await admin().from('stripe_events').insert({ id: event.id, type: event.type });
-  if (receiptError?.code === '23505') return;
-  if (receiptError) throw receiptError;
-  await captureStripeTip(session, event);
-}
-
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
 
@@ -304,10 +276,9 @@ Deno.serve(async (req) => {
     switch (webhookAction(event.type)) {
       case 'checkout_completed': {
         const session = event.data.object as Stripe.Checkout.Session;
-        if (session.mode !== 'subscription') {
-          await recordStripeTip(event);
-          break;
-        }
+        // Plot only starts subscription checkouts (the one-time tip checkout
+        // was removed on 2026-12-18). Anything else is acknowledged, no write.
+        if (session.mode !== 'subscription') break;
         const userId = session.client_reference_id ?? session.metadata?.supabase_user_id;
         const customerId = typeof session.customer === 'string' ? session.customer : session.customer?.id;
         const subId = typeof session.subscription === 'string' ? session.subscription : session.subscription?.id;
@@ -321,7 +292,6 @@ Deno.serve(async (req) => {
         return json({ received: true, ...result });
       }
       case 'async_payment':
-        await recordStripeTip(event);
         await captureCheckoutOutcome(event);
         break;
       case 'checkout_payment_failed':
