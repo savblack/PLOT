@@ -138,6 +138,28 @@ Copy that still names a hidden feature and is being rewritten separately:
 page and in iPhone Settings, Billing), `packages/core/upgradeSheet.js`, and the
 marketing site.
 
+### Wording that changed while follows are hidden
+
+On 2026-12-18 the community guidelines (`apps/website/community.html` and its
+copy `apps/web/src/pages/CommunityPage.jsx`) stopped describing follow
+requests, because nobody can reach one. When `FOLLOWS_ENABLED` goes back on,
+put these three sentences back in both files:
+
+- Reporting: "Every profile, search result and follow request has a Report
+  option."
+- Blocking: "You can do it from anywhere you see them: their profile, your
+  followers and following lists, or a follow request."
+- Blocking: "Blocking removes any follows between you in both directions,
+  cancels a pending follow request, and hides each of you from the other."
+
+Keep the line added the same day ("If you cannot find a Report option, write
+to us at contact@theplot.tv..."). It is true with the switches on or off.
+
+Also check before the next App Store submission: the review notes in
+`docs/launch/app-review-notes.md` tell the reviewer to reach Report and Block
+through Followers on a profile, which is hidden while `PUBLIC_PROFILES_ENABLED`
+and `FOLLOWS_ENABLED` are off.
+
 ### Tests
 
 - `packages/core/tests/unit/pivotCutFlags.test.js`: every switch is off, the
