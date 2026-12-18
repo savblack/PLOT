@@ -3,7 +3,7 @@
 // The issue becomes a marketing_posts row at needs_review, which is not public.
 // The Notion mirror shows it on the What's On Articles board like any other
 // article. Setting its Status to Scheduled there is the approval, and the feed
-// then serves it at theplot.tv/whats-on in the Weekly roundup section from the
+// then serves it at theplot.tv/whats-on in the This week section from the
 // issue's Monday. This script never approves anything.
 //
 //   node --env-file=.env marketing/newsletter/publish-issue.mjs marketing/newsletter/issues/2026-11-02.md

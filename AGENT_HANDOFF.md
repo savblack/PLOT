@@ -4,7 +4,7 @@ Status: ready for review (pull request open). Remove this file in the last commi
 
 ## In plain words
 
-The weekly letter ("the week") now gets published on theplot.tv, in its own Weekly roundup section of What's On. A drafted issue lands on the What's On Articles board in Notion with the other articles. Savannah sets its Status to Scheduled and it goes live on the issue's Monday. Substack and the separate Notion Newsletters board are gone from the code and the instructions. Nothing is public until she approves an issue, and no database change is needed.
+The weekly letter ("the week") now gets published on theplot.tv, in its own This week section of What's On. A drafted issue lands on the What's On Articles board in Notion with the other articles. Savannah sets its Status to Scheduled and it goes live on the issue's Monday. Substack and the separate Notion Newsletters board are gone from the code and the instructions. Nothing is public until she approves an issue, and no database change is needed.
 
 ## Record
 
@@ -19,7 +19,7 @@ The weekly letter ("the week") now gets published on theplot.tv, in its own Week
 - An issue is a `marketing_posts` row with `post_type = 'guide'` and `payload.series = 'the_week'`. No new post type, no migration.
 - `marketing/newsletter/publish-issue.mjs` checks the issue file and inserts it at `needs_review` (or replaces the words of an unpublished one and sends it back to review). It refuses to touch an issue that is already public. `write-issue.mjs` calls it after a draft passes (`--no-queue` skips it).
 - `supabase/functions/_shared/theWeek.js` holds the shared logic: the row shape, the markdown-to-page renderer, and the Notion blocks for the review page.
-- `supabase/functions/marketing-feed/index.ts`: Weekly roundup section on the front page, `?type=the_week` filter, and the issue page layout.
+- `supabase/functions/marketing-feed/index.ts`: This week section on the front page, `?type=the_week` filter, and the issue page layout.
 - `/copy` comments in Notion are refused for an issue; it is corrected in its file and published again.
 
 ## Done and checked
@@ -35,7 +35,7 @@ The weekly letter ("the week") now gets published on theplot.tv, in its own Week
 - The Notion Newsletters board itself still exists in Notion. Archiving it is hers to do (or to ask for); this thread has no Notion connection.
 - Any Substack publication is untouched; that is outside the code.
 - The old saved issues under `marketing/newsletter/issues/` stay, minus their `.substack.md` files.
-- The section name "Weekly roundup" is a choice: "This week" is already the filter for the week's releases. It is one constant, `THE_WEEK_LABEL` in `theWeek.js`.
+- Names (Savannah, 18 Dec 2026): the letter's section is "This week" (`THE_WEEK_LABEL` in `theWeek.js`); the week's releases filter and tag, formerly "This week" and "Upcoming this week", are "New releases".
 
 ## Approvals
 

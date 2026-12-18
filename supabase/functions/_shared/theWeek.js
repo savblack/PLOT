@@ -12,9 +12,9 @@
 // interpreted, and everything is escaped before a tag is added.
 
 export const THE_WEEK_SERIES = 'the_week';
-// "This week" is already the filter for the week's releases, so the section is
-// not called that.
-export const THE_WEEK_LABEL = 'Weekly roundup';
+// The section's name on the site. The week's releases (post_type 'upcoming')
+// are "New releases", so the two do not read alike.
+export const THE_WEEK_LABEL = 'This week';
 // The filter key in /whats-on?type=. Not a post_type.
 export const THE_WEEK_FILTER = 'the_week';
 // The site's Content-Security-Policy (apps/website/_headers) only loads

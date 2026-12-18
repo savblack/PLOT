@@ -319,7 +319,7 @@ drafts it and [`marketing/newsletter/publish-issue.mjs`](../../marketing/newslet
 adds it to `marketing_posts` at `needs_review` (a `guide` row marked
 `payload.series = 'the_week'`), so it shows up on the What's On Articles board
 (section 5a) with the other articles. Setting Status to Scheduled there
-publishes it at theplot.tv/whats-on in the Weekly roundup section from the
+publishes it at theplot.tv/whats-on in the This week section from the
 issue's Monday; `/whats-on?type=the_week` lists every issue. The letter has no
 review board of its own and is not posted anywhere else. The email to
 subscribers is still a Brevo draft made by hand after approval. Rules:

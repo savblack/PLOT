@@ -173,7 +173,7 @@ const TYPE_META: Record<string, { label: string; tone: string }> = {
   now_streaming: { label: 'Now streaming', tone: '#0F6E56' },
   trending: { label: 'Trending', tone: '#534AB7' },
   trailer: { label: 'Trailer drop', tone: '#8A5410' },
-  upcoming: { label: 'Upcoming this week', tone: '#185FA5' },
+  upcoming: { label: 'New releases', tone: '#185FA5' },
   on_this_day: { label: 'On this day', tone: '#6b6b70' },
   watch_tonight: { label: 'What to watch tonight', tone: '#0F6E56' },
   hidden_gem: { label: 'Hidden gem', tone: '#534AB7' },
@@ -185,7 +185,7 @@ const TYPE_META: Record<string, { label: string; tone: string }> = {
 // top nav (not a feed filter).
 const FILTERS: { key: string | null; label: string }[] = [
   { key: null, label: 'Latest' },
-  { key: 'upcoming', label: 'This week' },
+  { key: 'upcoming', label: 'New releases' },
   // The Monday roundup. A guide row marked payload.series, not a post_type.
   { key: THE_WEEK_FILTER, label: THE_WEEK_LABEL },
   { key: 'now_streaming', label: 'New at home' },

@@ -1,6 +1,6 @@
 # the week
 
-Monday letter about movies, theaters, TV, and streaming. The same text is published on theplot.tv/whats-on in the Weekly roundup section and goes in the email to people who subscribed at theplot.tv.
+Monday letter about movies, theaters, TV, and streaming. The same text is published on theplot.tv/whats-on in the This week section and goes in the email to people who subscribed at theplot.tv.
 
 A model drafts it. Savannah reviews it on the What's On Articles board in Notion before it is published or a Brevo draft is approved. Readers leave when a letter sounds assembled, and they say so. Write it so that complaint has nothing to land on. Do not mention a model, a prompt, or a draft.
 
@@ -83,7 +83,7 @@ author: plot
 
 ## Review and delivery
 
-Put each draft on the What's On review board with `node --env-file=.env marketing/newsletter/publish-issue.mjs <issue>` (`write-issue.mjs` does this itself after a draft passes its checks). That adds the issue to `marketing_posts` at `needs_review`, which is not public, and the Notion mirror shows it on the What's On Articles board with the other articles, within a day. The letter has no review board of its own and is not posted anywhere else. Savannah approves by setting Status to Scheduled there; from the issue's Monday it is then live at theplot.tv/whats-on in the Weekly roundup section. Running the script again for the same date replaces the words and sends the issue back to review. An issue that is already public is left alone. After explicit approval, copy the approved words and artwork into a Brevo newsletter draft. Do not send it without explicit send approval.
+Put each draft on the What's On review board with `node --env-file=.env marketing/newsletter/publish-issue.mjs <issue>` (`write-issue.mjs` does this itself after a draft passes its checks). That adds the issue to `marketing_posts` at `needs_review`, which is not public, and the Notion mirror shows it on the What's On Articles board with the other articles, within a day. The letter has no review board of its own and is not posted anywhere else. Savannah approves by setting Status to Scheduled there; from the issue's Monday it is then live at theplot.tv/whats-on in the This week section. Running the script again for the same date replaces the words and sends the issue back to review. An issue that is already public is left alone. After explicit approval, copy the approved words and artwork into a Brevo newsletter draft. Do not send it without explicit send approval.
 
 Use a verified TMDB backdrop for the opening image, with a short Plot headline over a readability scrim. Do not generate a custom opening illustration. Every editorial image has an `Image:` caption naming the title, year, what the image shows, and its source with a link. Source names in image captions are allowed; TMDB stays out of the editorial prose and is credited again in the final footnote. Savannah chooses the GIF: leave a production note in the review, do not generate or insert a GIF. Add the chosen GIF's caption and source before sending. Render the featured artwork through the social feature template and include the resulting image in every output, so its wordmark, date stamp and readable subtitle remain consistent.
 
