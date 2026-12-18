@@ -18,14 +18,15 @@ in the Sign-In Information fields next to these notes. Leave
 `[password in Sign-In Information]` as it is, or replace it there by hand; never
 commit it.
 
-**The user-generated content paragraph below was rewritten on 2026-12-18 and
-is NOT yet in App Store Connect.** Profiles and follows are switched off
-(`PUBLIC_PROFILES_ENABLED`, `FOLLOWS_ENABLED`), so the old paragraph sent the
-reviewer to a Followers list and a second account, @plotreader, that the app
-no longer shows. Reports now go to reports@theplot.tv (Cloudflare Email
-Routing delivers it through the catch-all). Paste the new paragraph in before
-the next submission, and put the old one back from git history if profiles
-return.
+The user-generated content paragraph below was rewritten on 2026-12-18 and
+saved in App Store Connect the same day (iOS App Version 1.4.0, App Review
+Information > Notes; confirmed after a reload). Profiles and follows are
+switched off (`PUBLIC_PROFILES_ENABLED`, `FOLLOWS_ENABLED`), so the old
+paragraph sent the reviewer to a Followers list and a second account,
+@plotreader, that the app no longer shows. Reports now go to
+reports@theplot.tv, which has its own Cloudflare Email Routing rule. Put the
+old paragraph back from git history if profiles return. The TestFlight review
+notes (TestFlight > Test Information) were empty on that date and were left so.
 
 The rest of this block matches what was saved in App Store Connect on 2026-11-13. The
 Premium wording there was edited by hand on 2026-11-12 and is kept as written;
