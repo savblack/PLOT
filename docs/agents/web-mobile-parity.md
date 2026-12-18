@@ -136,18 +136,33 @@ Settings gaps, rechecked against the code:
   `lib/shareCalendarFile.ts`). Do not ship this branch over the air to old
   builds. Static checks only, not run on a device.
 
-### Decide from a typed sentence is iPhone only, on purpose
+### Decide from a typed sentence: the mood guess is iPhone only, on purpose
 
-Savannah decided on 2026-12-16 that typing a request into Decide ("a funny movie
-under 2 hours") ships on iPhone only. This is the one place mobile is ahead of
-web, so do not read it as drift and do not port it without asking her.
+Typing a request into Decide ("a funny movie under 2 hours") is on both apps.
+The reading is in `packages/core/pickerFromText.js`: plain rules read the clear
+parts (movie or show, a mood by its everyday name, a length, a decade, a rating,
+a language, where it streams). They cost nothing to run and nothing typed leaves
+the device.
 
-The reading itself is in `packages/core/pickerFromText.js` and is not tied to
-the phone: plain rules read the clear parts, and they would work on web as they
-are. Only the mood guess for vague sentences needs the phone's own language
-model (`apps/mobile/modules/plot-language-model`, Apple Intelligence, iOS 26 and
-later), which web does not have. A web version would be the rules alone, or a
-paid service per request; which one is her call.
+The one difference is the mood guess for vague sentences ("something to cheer me
+up"). It needs the phone's own language model
+(`apps/mobile/modules/plot-language-model`, Apple Intelligence, iOS 26 and
+later), which a browser does not have. Savannah decided on 2026-12-16 that
+iPhone gets it and web does not, because on web it would be a paid service per
+request. On 2026-12-18 she asked for the rules-only box on web
+(`DescribeField` in `apps/web/src/components/TonightView.jsx`). So on web a
+vague sentence gets the "couldn't work that out" line, as it does on an iPhone
+without the model. Do not read that as drift, and do not add a paid model to web
+without asking her.
+
+**Web, run in a headless browser against Staging (2026-12-18)**, local dev
+server, a new Free test account. Seen on screen: the box under the Movies / TV
+switch at desktop and phone width; "what is the weather" gave the "couldn't work
+that out" line and used no pick; "a funny movie under 2 hours" set Funny and
+Under 2 hours and gave a pick reading "You asked for funny, under 2 hours"; a
+second request the same day ("a scary show from the 90s") set TV, Scary and
+1990s and opened the free-pick gate. **Not run**: a Premium account (five
+picks), a screen reader, Safari and Firefox.
 
 **Run in the iOS simulator against Staging (2026-12-18)**, iPhone 17 Pro on
 iOS 27.0, local Release build, a new Free test account, taps and typing through
