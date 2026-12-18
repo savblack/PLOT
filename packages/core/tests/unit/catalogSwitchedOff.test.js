@@ -30,11 +30,10 @@ function setup(tables = {}) {
   return { client };
 }
 
-test('the switch is off on main', () => {
-  // The one line to change, with features.js, in the pull request that
-  // switches books and games on. Read from the file: the import above is forced.
+test('the switch is on', () => {
+  // Flipped to on by the pull request that switches books and games on (#1940). Read from the file: the import above is forced.
   const source = readFileSync(new URL('../../features.js', import.meta.url), 'utf8');
-  assert.match(source, /export const MEDIA_CATALOG_ENABLED = false;/);
+  assert.match(source, /export const MEDIA_CATALOG_ENABLED = true;/);
 });
 
 test('while the switch is off, neither app offers the Books and games view', () => {
