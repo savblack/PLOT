@@ -538,3 +538,44 @@ test('loadPickProviders lists the region\'s streaming services, the viewer\'s ow
   assert.deepEqual(providers.map(p => p.name), ['Max', 'Netflix']);
   assert.equal(await loadPickProviders({ id: 990002, media_type: 'movie' }, { region: '', client }), null);
 });
+
+// ── A typed subject ("movies about zoos", pickerFromText.js) ────────────────
+// Keyword ids here are stand-ins handed to the functions, not TMDB's.
+
+test('discoverParams asks TMDB for a subject: any id of one, every one of two', async () => {
+  const { pickerSubjects } = await import('../../tonightPicker.js');
+  const one = discoverParams(opts({ subjects: [{ name: 'zoos', ids: [11, 12] }] }), { providerIds: [NETFLIX], region: 'AU' });
+  assert.equal(one.with_keywords, '11|12');
+  const two = discoverParams(opts({ subjects: [{ name: 'zoos', ids: [11, 12] }, { name: 'robots', ids: [21] }] }), { providerIds: [NETFLIX], region: 'AU' });
+  assert.equal(two.with_keywords, '11,21');
+  assert.equal(discoverParams(opts({}), { providerIds: [NETFLIX], region: 'AU' }).with_keywords, undefined);
+  // Malformed subjects from storage are dropped, not sent.
+  assert.deepEqual(pickerSubjects([{ name: 'zoos', ids: [] }, { name: '', ids: [1] }, { name: 'x', ids: ['1'] }, null]), []);
+});
+
+test('a subject is in the sentence, the reason and the draw count, never in the payload as words', async () => {
+  const { pickerSentence, pickerDrawPayload } = await import('../../tonightPicker.js');
+  const options = opts({ maxRuntime: 120, subjects: [{ name: 'zoos', ids: [11] }] });
+  assert.ok(pickerSentence(options).some(p => p.kind === 'filled' && p.text.startsWith('about zoos')));
+  assert.equal(pickReason({ id: 1, genre_ids: [] }, options), 'You asked for under 2 hours, about zoos.');
+  assert.equal(pickReason({ id: 1, genre_ids: [] }, { ...options, maxRuntime: null }), 'You asked for something about zoos.');
+  const payload = pickerDrawPayload(options, { mode: 'five', resultCount: 5, reroll: false, hasServices: true });
+  assert.equal(payload.subject_count, 1);
+  assert.ok(!JSON.stringify(payload).includes('zoos'));
+});
+
+test('a subject survives being stored, and a watchlist title must carry it', async () => {
+  const { serialiseSavedRequest, parseSavedRequest, matchesOptions } = await import('../../tonightPicker.js');
+  const options = opts({ subjects: [{ name: 'zoos', ids: [11] }] });
+  const back = parseSavedRequest(serialiseSavedRequest({ options, step: 0, mode: 'five' }));
+  assert.deepEqual(back.options.subjects, [{ name: 'zoos', ids: [11] }]);
+  assert.equal('subjects' in parseSavedRequest(serialiseSavedRequest({ options: opts({}), step: 0, mode: 'five' })).options, false);
+
+  const plain = opts({ onlyServices: false, maxRuntime: null, genreIds: [], subjects: [{ name: 'zoos', ids: [11] }] });
+  const title = { id: 1, media_type: 'movie', runtime: 100, genre_ids: [], release_date: '2020-01-01', vote_average: 7, providers: [] };
+  assert.equal(matchesOptions({ ...title, keyword_ids: [11, 5] }, plain, []), true);
+  assert.equal(matchesOptions({ ...title, keyword_ids: [5] }, plain, []), false);
+  assert.equal(matchesOptions({ ...title, keyword_ids: [] }, plain, []), false);
+  // A discover result lists no keywords: TMDB already matched it.
+  assert.equal(matchesOptions(title, plain, []), true);
+});

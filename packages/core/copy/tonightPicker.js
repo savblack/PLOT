@@ -109,6 +109,8 @@ export const TONIGHT_PICKER = {
     },
     runtime: (minutes) => ({ 90: 'under 90 min', 120: 'under 2 hours', 150: 'under 2½ hours' }[minutes]),
     anyLength: 'any length',
+    // A typed subject, in the viewer's own words ("about zoos").
+    about: (subject) => `about ${subject}`,
     episodes: (minutes) => `with episodes under ${minutes} min`,
     anyKind: 'any kind',
     // Joins the length to the chosen genres: "under 2 hours, that’s funny or tense".
@@ -133,6 +135,8 @@ export const TONIGHT_PICKER = {
   // and where it streams. pickReason / pickWhereToWatch in tonightPicker.js.
   reason: {
     asked: (list) => `You asked for ${list}.`,
+    // A typed subject on its own ("You asked for something about zoos.").
+    somethingAbout: (subject) => `something about ${subject}`,
     onWatchlist: 'It’s on your watchlist.',
   },
   whereToWatch: {
@@ -241,6 +245,8 @@ export const TONIGHT_PICKER = {
       animated: 'Animated',
     },
     clearAll: 'Clear all',
+    // The chip for a typed subject. Pressing it takes the subject off.
+    about: (subject) => `About ${subject}`,
     // A chosen score in the phone's one-line filter summary.
     ratedMin: (min) => `Rated ${min}+`,
   },

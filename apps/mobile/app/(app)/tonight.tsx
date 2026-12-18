@@ -92,6 +92,9 @@ function DescribeField({ picker, premium, styles }: { picker: Picker; premium: b
   const [busy, setBusy] = useState(false);
   const [missed, setMissed] = useState(false);
   const [modelReady, setModelReady] = useState(false);
+  // What the sentence was about ("movies about zoos"), kept as a chip while
+  // it is part of the request. Pressing the chip takes it off.
+  const subjects = picker.options.subjects ?? [];
   useEffect(() => {
     let alive = true;
     getLanguageModelStatus().then(status => { if (alive) setModelReady(status === 'available'); });
@@ -130,6 +133,14 @@ function DescribeField({ picker, premium, styles }: { picker: Picker; premium: b
         <Text style={styles.describeNote} accessibilityLiveRegion="polite">
           {busy ? T.describe.working : T.describe.notUnderstood}
         </Text>
+      )}
+      {subjects.length > 0 && (
+        <View style={styles.chipWrap}>
+          {subjects.map(s => (
+            <Chip key={s.name} size="sm" label={T.chips.about(s.name)} selected accessibilityRole="checkbox"
+              onPress={() => picker.setOption('subjects', subjects.filter(x => x !== s))} />
+          ))}
+        </View>
       )}
     </View>
   );

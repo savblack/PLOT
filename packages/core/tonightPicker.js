@@ -148,9 +148,34 @@ const GAP_MS = 120;
  * @property {boolean} onlyServices Limit to the viewer's streaming services.
  * @property {boolean} onlyWatchlist Limit to the viewer's watchlist.
  * @property {boolean} hideKids Leave out kids and family titles.
+ * @property {PickerSubject[]} [subjects] What it is about, from a typed sentence ("movies about zoos",
+ *   pickerFromText.js). TMDB keywords, all of which a pick must carry. Absent when nothing was asked for.
  * @property {boolean} [kidsKeepAnimation] With hideKids, still allow animation. Smart lists set it: their weekly job
  *   (supabase/functions/_shared/smartListDigest.js) sends the same query and only hides Family and Kids.
  */
+
+/**
+ * A subject the viewer typed: their words, and the TMDB keyword ids that
+ * stand for them (from a TMDB keyword search, never guessed).
+ * @typedef {{ name: string, ids: number[] }} PickerSubject
+ */
+
+/** Most subjects one request carries. */
+export const PICKER_MAX_SUBJECTS = 2;
+
+/**
+ * The subjects of a request, well-formed or not at all.
+ * @param {unknown} value
+ * @returns {PickerSubject[]}
+ */
+export function pickerSubjects(value) {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter(s => s && typeof s === 'object' && typeof s.name === 'string' && s.name.trim()
+      && Array.isArray(s.ids) && s.ids.length && s.ids.every(n => Number.isInteger(n) && n > 0))
+    .slice(0, PICKER_MAX_SUBJECTS)
+    .map(s => ({ name: s.name.trim().slice(0, 60), ids: s.ids.slice(0, 5) }));
+}
 
 /**
  * @typedef {Object} PickerCandidate
@@ -263,6 +288,9 @@ function sanitiseOptions(value) {
     }
   }
   if (options.mediaType !== 'movie' && options.mediaType !== 'tv') options.mediaType = 'movie';
+  // Optional, so a request without one keeps the shape it always had.
+  const subjects = pickerSubjects(saved.subjects);
+  if (subjects.length) options.subjects = subjects;
   return options;
 }
 
@@ -476,6 +504,7 @@ export function pickerSentence(options, { genres = [], hasServices = false } = {
   const kind = moods.length > 2 ? `${moods.slice(0, -1).join(', ')} ${S.or} ${moods.at(-1)}` : moods.join(` ${S.or} `);
   if (kind) parts.push({ text: S.thats, kind: 'plain' }, { text: `${kind},`, kind: 'filled' });
   else parts.push({ text: `${S.anyKind},`, kind: 'placeholder' });
+  for (const subject of pickerSubjects(options.subjects)) parts.push({ text: `${S.about(subject.name)},`, kind: 'filled' });
   if (options.era !== 'any' && S.era[options.era]) parts.push({ text: `${S.era[options.era]},`, kind: 'filled' });
   if (options.minScore) parts.push({ text: `${S.rated(options.minScore)},`, kind: 'filled' });
   if (options.language) parts.push({ text: `${S.inLanguage(TONIGHT_PICKER.languages[options.language])},`, kind: 'filled' });
@@ -569,10 +598,16 @@ export function pickReason(item, options, { genres = [] } = {}) {
     .map(g => (g.mood || g.name).toLowerCase());
   const asked = [];
   if (moods.length) asked.push(joinWithAnd(moods));
+  // Every pick carries every subject: discover asked TMDB for them, and a
+  // watchlist title without them is not in the pool (matchesOptions).
+  const about = pickerSubjects(options.subjects).map(subject => subject.name);
   if (options.mediaType === 'tv' && options.maxEpisodeRuntime) asked.push(S.episodes(options.maxEpisodeRuntime));
   if (options.mediaType !== 'tv' && options.maxRuntime && S.runtime(options.maxRuntime)) asked.push(S.runtime(options.maxRuntime));
   if (options.era && options.era !== 'any' && S.era[options.era]) asked.push(S.era[options.era]);
   if (options.minScore) asked.push(S.rated(options.minScore));
+  // Last, so it reads on from the rest ("funny, under 2 hours, about zoos");
+  // alone it needs a noun ("something about zoos").
+  if (about.length) asked.push((asked.length ? S.about : R.somethingAbout)(joinWithAnd(about)));
   const lines = [];
   if (asked.length) lines.push(R.asked(asked.join(', ')));
   if (item.onWatchlist) lines.push(R.onWatchlist);
@@ -705,6 +740,12 @@ export function discoverParams(options, { providerIds, region, page = 1 }) {
   if (real.length) params.with_genres = real.join('|');
   const keywordIds = keywordIdsFor(options);
   if (keywordIds.length) params.with_keywords = keywordIds.join('|');
+  // A typed subject: every one of them (comma is AND), any id of each. TMDB
+  // cannot mix AND and OR in one with_keywords, so one id stands for each
+  // subject, and subjects take the param from keyword-backed genres
+  // (loadDiscoverPage leaves those out of a subject request).
+  const subjects = pickerSubjects(options.subjects);
+  if (subjects.length) params.with_keywords = subjects.length > 1 ? subjects.map(s => s.ids[0]).join(',') : subjects[0].ids.join('|');
   if (without.length) params.without_genres = [...new Set(without)].join(',');
   if (gte) params[`${dateKey}.gte`] = gte;
   if (lte) params[`${dateKey}.lte`] = lte;
@@ -741,6 +782,10 @@ export function matchesOptions(c, options, providerIds, { checkServices = true }
   if (options.genreIds.length && !options.genreIds.some(id => (isKeywordGenre(id)
     ? c.kw_genres?.includes(id) || (options.keywordGenres?.[id] ?? []).some(k => c.keyword_ids?.includes(k))
     : c.genre_ids.includes(id)))) return false;
+  // Subjects: checked where the title's keywords are known (a watchlist
+  // title's details). A discover result has none listed and was already
+  // matched by TMDB.
+  if (c.keyword_ids && !pickerSubjects(options.subjects).every(s => s.ids.some(k => c.keyword_ids?.includes(k)))) return false;
   const { gte, lte } = eraRange(options.era);
   if (gte && (!c.release_date || c.release_date < gte)) return false;
   if (lte && (!c.release_date || c.release_date > lte)) return false;
@@ -884,9 +929,16 @@ export async function loadWatchlistPool({
  * @returns {Promise<{ pool: PickerCandidate[], totalPages: number, totalResults: number }>}
  */
 export async function loadDiscoverPage({
-  options, providerIds, region, page = 1, excludeIds = new Set(), savedIds = new Set(),
+  options: asked, providerIds, region, page = 1, excludeIds = new Set(), savedIds = new Set(),
   client = tmdb, gapMs = GAP_MS,
 }) {
+  // With a typed subject, with_keywords is the subject's (discoverParams), so
+  // the keyword-backed genres (Horror, Romance and Thriller for shows) cannot
+  // be asked for in the same query and are left out: "a scary show about
+  // zoos" finds shows about zoos. pickReason only names a mood a pick has.
+  const options = pickerSubjects(asked.subjects).length
+    ? { ...asked, genreIds: asked.genreIds.filter(id => !isKeywordGenre(id)) }
+    : asked;
   const type = options.mediaType;
   const fetchPage = type === 'tv' ? client.discoverTV : client.discoverMovies;
   // Real genres and keyword-backed ones are separate queries, merged: TMDB
@@ -992,6 +1044,8 @@ export function pickerDrawPayload(options, { mode, resultCount, reroll, hasServi
     only_watchlist: !!options.onlyWatchlist,
     only_services: !!(options.onlyServices && hasServices),
     genre_count: options.genreIds?.length ?? 0,
+    // A typed subject ("about zoos"): how many, never the words.
+    subject_count: pickerSubjects(options.subjects).length,
     // The card's one-of rows (Nov 16), so their use can be counted.
     min_score: options.minScore ?? null,
     max_minutes: (options.mediaType === 'tv' ? options.maxEpisodeRuntime : options.maxRuntime) ?? null,

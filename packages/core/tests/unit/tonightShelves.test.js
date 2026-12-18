@@ -136,3 +136,15 @@ test('active choices list the rows that are off any, each with its reset', () =>
   // A show reads episode length, not movie length.
   assert.deepEqual(activeMoodChoices({ ...base, mediaType: 'tv', maxEpisodeRuntime: 30 }).map(a => a.key), ['maxEpisodeRuntime']);
 });
+
+test('a typed subject counts as a filter, and Clear all takes it off', async () => {
+  const { moodFiltersOn, clearMoodFilters } = await import('../../tonightShelves.js');
+  const { defaultPickerOptions } = await import('../../tonightPicker.js');
+  const base = defaultPickerOptions();
+  const about = { ...base, subjects: [{ name: 'zoos', ids: [11] }] };
+  assert.equal(moodFiltersOn(about), true);
+  assert.deepEqual(clearMoodFilters(about).subjects, []);
+  assert.equal(moodFiltersOn(clearMoodFilters(about)), false);
+  // A request without one keeps its shape.
+  assert.equal('subjects' in clearMoodFilters(base), false);
+});
