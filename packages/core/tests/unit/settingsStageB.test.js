@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  SETTINGS_STAGE_B_SECTIONS, deletePhraseMatches, settingsStageBDataGroups, settingsStageBForWidth, settingsStageBGroups, settingsStageBMode,
+  SETTINGS_STAGE_B_SECTIONS, billingNote, deletePhraseMatches, settingsStageBDataGroups, settingsStageBForWidth, settingsStageBGroups, settingsStageBMode,
   settingsStageBMoreSection, settingsStageBPath, settingsStageBPhoneTitle, settingsStageBSection, settingsStageBSummary,
 } from '../../settingsStageB.js';
 import { SETTINGS_STAGE_B } from '../../copy/settingsStageB.js';
@@ -153,4 +153,15 @@ test('the delete phrase: case and outer spaces do not matter, anything else does
 test('copy: no em dashes, and the phrase is the one the server checks', () => {
   assert.equal(JSON.stringify(C).includes('—'), false);
   assert.equal(C.deleteAccount.phrase, SETTINGS_VIEW.confirm.deleteAccountPhrase);
+});
+
+test('Manage subscription carries a note for a failed payment or a scheduled cancellation, and none otherwise', () => {
+  const manage = billing => settingsStageBGroups({ canManage: true, billingNote: billingNote(billing) }).find(group => group.id === 'premium').rows[1];
+  assert.equal(manage({ status: 'past_due' }).note, SETTINGS_VIEW.premium.paymentNeedsAttention);
+  assert.equal(manage({ status: 'unpaid' }).note, SETTINGS_VIEW.premium.paymentNeedsAttention);
+  assert.equal(manage({ status: 'active', cancelAtPeriodEnd: true }).note, SETTINGS_VIEW.premium.cancellationScheduled);
+  // A failed payment is the more urgent of the two.
+  assert.equal(manage({ status: 'past_due', cancelAtPeriodEnd: true }).note, SETTINGS_VIEW.premium.paymentNeedsAttention);
+  assert.equal('note' in manage({ status: 'active' }), false);
+  assert.equal(billingNote(null), null);
 });

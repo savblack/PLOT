@@ -45,7 +45,12 @@ function Row({ row, onRow, onToggle }) {
   }
   return (
     <button type="button" className={`st-row st-row--tap${row.kind === 'danger' ? ' st-row--danger' : ''}`} onClick={() => onRow(row.id)} disabled={!!row.disabled}>
-      <span className="st-row-label">{row.label}</span>
+      {row.note ? (
+        <span className="st-row-main">
+          <span className="st-row-label">{row.label}</span>
+          <span className="st-row-note">{row.note}</span>
+        </span>
+      ) : <span className="st-row-label">{row.label}</span>}
       {row.value && <span className="st-row-value">{row.value}</span>}
       <Icon name="chevronRight" size={18} className="st-chevron" />
     </button>

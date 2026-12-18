@@ -22,7 +22,7 @@ import { planDate } from '@plot/core/freeType.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
 import { useStreamingAlertsSwitch, useStreamingEmailSwitch } from '@plot/core/useStreamingAlerts.js';
 import {
-  settingsStageBDataGroups, settingsStageBGroups, settingsStageBMode, settingsStageBMoreSection, settingsStageBPath,
+  billingNote, settingsStageBDataGroups, settingsStageBGroups, settingsStageBMode, settingsStageBMoreSection, settingsStageBPath,
   settingsStageBSection, settingsStageBSummary,
 } from '@plot/core/settingsStageB.js';
 import { ALERT_EMAIL } from '@plot/core/copy/alertEmail.js';
@@ -123,6 +123,7 @@ export default function SettingsStageB() {
     alertEmail,
     canManage: premium.canManage,
     billingBusy: premium.busy,
+    billingNote: billingNote(premium.billing),
   });
   const summary = settingsStageBSummary({
     name: profile?.display_name || profile?.username || '',

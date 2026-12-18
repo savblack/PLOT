@@ -43,7 +43,7 @@ import { isPremiumProfile } from '@plot/core/premium.js';
 import { useBillingStatus } from '@plot/core/useBillingStatus.js';
 import { useStreamingAlertsSwitch, useStreamingEmailSwitch } from '@plot/core/useStreamingAlerts.js';
 import {
-  settingsStageBDataGroups, settingsStageBForWidth, settingsStageBGroups, settingsStageBMode, settingsStageBMoreSection,
+  billingNote, settingsStageBDataGroups, settingsStageBForWidth, settingsStageBGroups, settingsStageBMode, settingsStageBMoreSection,
   settingsStageBPhoneTitle, settingsStageBSection, settingsStageBSummary,
   type SettingsSectionId, type SettingsStageBGroup, type SettingsStageBRow,
 } from '@plot/core/settingsStageB.js';
@@ -126,9 +126,14 @@ function Row({ row, last, styles, colors, onRow, onToggle }: {
       disabled={!!row.disabled}
       activeOpacity={0.7}
       accessibilityRole="button"
-      accessibilityLabel={row.value ? `${row.label}, ${row.value}` : row.label}
+      accessibilityLabel={[row.label, row.value, row.note].filter(Boolean).join(', ')}
     >
-      <Text style={[styles.rowLabel, danger && styles.rowLabelDanger]} numberOfLines={1}>{row.label}</Text>
+      {row.note ? (
+        <View style={styles.rowMain}>
+          <Text style={styles.rowLabel} numberOfLines={1}>{row.label}</Text>
+          <Text style={styles.rowNote}>{row.note}</Text>
+        </View>
+      ) : <Text style={[styles.rowLabel, danger && styles.rowLabelDanger]} numberOfLines={1}>{row.label}</Text>}
       {row.value ? <Text style={[styles.rowValue, styles.rowValueFills]} numberOfLines={1}>{row.value}</Text> : <View style={styles.rowSpace} />}
       <IconChevronRight size={18} color={colors.textPrimary} strokeWidth={2} />
     </TouchableOpacity>
@@ -273,6 +278,7 @@ export default function SettingsStageB({ Live }: { Live: ComponentType }) {
     alertEmail,
     canManage,
     billingBusy: checkout.busy,
+    billingNote: billingNote(billing),
   }), 'phone');
   const dataGroups = settingsStageBForWidth(settingsStageBDataGroups(), 'phone');
   const summary = settingsStageBSummary({

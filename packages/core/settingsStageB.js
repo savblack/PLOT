@@ -107,6 +107,19 @@ function finish(groups) {
 }
 
 /**
+ * The line under Manage subscription when something needs the person's eye: a
+ * failed payment, or a cancellation that is scheduled. The live Settings shows
+ * the same two lines above its Manage button; otherwise nothing.
+ * @param {{ status?: string | null, cancelAtPeriodEnd?: boolean | null } | null | undefined} billing  the get_my_billing_status read
+ * @returns {string | null}
+ */
+export function billingNote(billing) {
+  if (billing?.status === 'past_due' || billing?.status === 'unpaid') return SETTINGS_VIEW.premium.paymentNeedsAttention;
+  if (billing?.cancelAtPeriodEnd) return SETTINGS_VIEW.premium.cancellationScheduled;
+  return null;
+}
+
+/**
  * The cards on the first Settings screen. A phone shows them all in one list
  * (Figma "Mobile / Settings"); desktop shows Account, Preferences and Danger
  * zone, with the rest behind the list on the left ("Web / Settings").
@@ -124,9 +137,10 @@ function finish(groups) {
  * @param {{ on: boolean, busy?: boolean, blocked?: boolean } | null} [state.alertEmail]
  * @param {boolean} [state.canManage]
  * @param {boolean} [state.billingBusy]
+ * @param {string | null} [state.billingNote]  billingNote(): shown under Manage subscription
  * @returns {SettingsStageBGroup[]}
  */
-export function settingsStageBGroups({ email = '', region = null, themeMode = 'system', track = null, alertEmail = null, canManage = false, billingBusy = false } = {}) {
+export function settingsStageBGroups({ email = '', region = null, themeMode = 'system', track = null, alertEmail = null, canManage = false, billingBusy = false, billingNote: note = null } = {}) {
   const appearance = (only) => ({ id: 'appearance', kind: 'value', label: C.rows.appearance, value: SETTINGS_VIEW.appearance.modes[themeMode] ?? SETTINGS_VIEW.appearance.modes.system, only });
   const more = (id, only) => ({ id: `more-${id}`, kind: 'action', label: C.moreSections[id], only });
   return finish([
@@ -168,7 +182,7 @@ export function settingsStageBGroups({ email = '', region = null, themeMode = 's
       title: C.groups.premium,
       rows: [
         { id: 'seePremium', kind: 'action', label: C.rows.seePremium, only: 'phone' },
-        canManage && { id: 'manage', kind: 'action', label: billingBusy ? C.opening : C.rows.manage, disabled: billingBusy, only: 'phone' },
+        canManage && { id: 'manage', kind: 'action', label: billingBusy ? C.opening : C.rows.manage, ...(note ? { note } : {}), disabled: billingBusy, only: 'phone' },
       ],
     },
     {
