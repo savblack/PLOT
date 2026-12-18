@@ -119,6 +119,11 @@ export const EVENTS = Object.freeze({
   // Carries { premium: boolean, source: 'web' | 'mobile' }. Fires once per
   // visit, on both apps, from insightsOpenedProps in @plot/core/insights.js.
   INSIGHTS_OPENED: 'insights_opened',
+  // Someone closed the Library's Sort and filter panel with at least one
+  // filter on (iPhone's one-page Library). Carries { decade, rating, sort,
+  // kind, matches }: the choices, and how many titles they left. Fires once
+  // per close, from libraryFiltersAppliedProps in @plot/core/libraryStageB.js.
+  LIBRARY_FILTERS_APPLIED: 'library_filters_applied',
   INVITE_SHARED: 'invite_shared',
   REFERRAL_COMPLETED: 'referral_completed',
   PREMIUM_CHECKOUT_REDIRECT_ATTEMPTED: 'premium_checkout_redirect_attempted',
