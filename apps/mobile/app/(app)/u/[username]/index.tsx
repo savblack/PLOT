@@ -19,7 +19,8 @@ import {
 } from 'react-native';
 import { Linking } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { PUBLIC_PROFILES_ENABLED, STAGE_B_ENABLED } from '@plot/core/features.js';
+import { PUBLIC_PROFILES_ENABLED } from '@plot/core/features.js';
+import { STAGE_B_ENABLED } from '../../../../lib/stageB';
 import PublicProfileStageB from '../../../../components/stageB/PublicProfileStageB';
 import EditProfileModal from '../../../../components/EditProfileModal';
 import Loader from '../../../../components/Loader';

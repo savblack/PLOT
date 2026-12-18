@@ -41,7 +41,7 @@ import ImportSourceIcon from '../../components/ImportSourceIcon';
 import ImportSourceLanes, { ImportPill } from '../../components/ImportSourceLanes';
 import ImportSourceSheet from '../../components/ImportSourceSheet';
 import { EmptyNote } from '../../components/EmptyState';
-import { STAGE_B_ENABLED } from '@plot/core/features.js';
+import { STAGE_B_ENABLED } from '../../lib/stageB';
 import OnboardingPick5 from '../../components/OnboardingPick5';
 
 const F = ONBOARDING_FLOW;

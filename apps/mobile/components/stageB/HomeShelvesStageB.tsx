@@ -42,7 +42,7 @@ function weekDays(todayStr: string, eventDates: Set<string>) {
 }
 
 export default function HomeShelvesStageB({
-  hideKids, todayStr, events, upNextRows, forYou, outThisWeekShelf,
+  hideKids, todayStr, events, upNextRows, forYou, outThisWeekShelf, reminders,
 }: {
   hideKids: boolean;
   todayStr: string;
@@ -52,6 +52,8 @@ export default function HomeShelvesStageB({
   forYou: ReactNode;
   /** The Out this week shelf, built by Home. */
   outThisWeekShelf: ReactNode;
+  /** Alerts for new episodes and release days: what "Remind me" turns on. */
+  reminders: { on: boolean; busy: boolean; turnOn: () => Promise<boolean>; notify: (message: string) => void };
 }) {
   const router = useRouter();
   const { open: openPanel } = useMediaPanel();
@@ -151,7 +153,17 @@ export default function HomeShelvesStageB({
           onOpen={() => open(nextOut.tmdbId, nextOut.mediaType)}
           openLabel={HOME_STAGE_B.feed.open(nextOut.title)}
           actions={[
-            { icon: 'more', label: P.details, spoken: P.details, onPress: () => open(nextOut.tmdbId, nextOut.mediaType) },
+            {
+              icon: 'bell',
+              label: reminders.on ? P.reminderSet : P.remind,
+              spoken: reminders.on ? P.reminderSet : P.remind,
+              filled: reminders.on,
+              disabled: reminders.busy,
+              onPress: async () => {
+                if (!reminders.on && !(await reminders.turnOn())) { reminders.notify(P.reminderError); return; }
+                reminders.notify(P.reminderBody(nextOut.title));
+              },
+            },
             { icon: 'bookmark', label: P.save, spoken: HOME_STAGE_B.save(nextOut.title), onPress: () => save({ id: nextOut.tmdbId, media_type: nextOut.mediaType }, nextOut.title, nextOut.posterPath, 'home_calendar'), filled: watchlist.isInList(nextOut.tmdbId) },
             { icon: 'upload', label: P.share, spoken: P.share, onPress: () => { void share(nextOut.tmdbId, nextOut.mediaType, nextOut.title); } },
           ]}

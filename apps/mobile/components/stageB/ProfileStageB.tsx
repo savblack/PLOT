@@ -160,7 +160,8 @@ export function ProfileTop({
   /** The top right control: Settings, or the report menu. */
   corner?: ReactNode;
   visitor?: boolean;
-  onBack: () => void;
+  /** Left out on your own page: it is a tab, so there is nothing to go back to. */
+  onBack?: () => void;
   styles: Styles;
   colors: Palette;
 }) {
@@ -168,7 +169,7 @@ export function ProfileTop({
   return (
     <>
       <View style={styles.bar}>
-        <TopIconButton label={P.back} onPress={onBack}><IconChevronLeft size={22} color={colors.textPrimary} /></TopIconButton>
+        {onBack ? <TopIconButton label={P.back} onPress={onBack}><IconChevronLeft size={22} color={colors.textPrimary} /></TopIconButton> : <View style={topStyles.iconButton} />}
         {corner}
       </View>
       <View style={styles.id}>
@@ -399,7 +400,6 @@ export default function ProfileStageB({ data, follows }: { data: PublicProfileSt
           links={page.links}
           stats={stats}
           onOpenPeople={setPeople}
-          onBack={page.onBack}
           corner={(
             <TopIconButton label={P.settings} onPress={() => router.push('/(app)/settings' as Href)}>
               <Icon name="settings" size={20} color={colors.textPrimary} />

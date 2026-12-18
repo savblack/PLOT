@@ -5,7 +5,7 @@
  * reaches this route goes Home.
  */
 import { Redirect, type Href } from 'expo-router';
-import { STAGE_B_ENABLED } from '@plot/core/features.js';
+import { STAGE_B_ENABLED } from '../../lib/stageB';
 import ForYouStageB from '../../components/stageB/ForYouStageB';
 
 export default function ForYouRoute() {

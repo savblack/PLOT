@@ -8,7 +8,7 @@ import { useAppData } from '../contexts/AppDataContext';
 import { useNotifications } from '@plot/core/useNotifications.js';
 import { useTheme } from '../contexts/ThemeContext';
 import { Palette, fontFamily, fontSize, spacing } from '../lib/tokens';
-import { STAGE_B_ENABLED } from '@plot/core/features.js';
+import { STAGE_B_ENABLED } from '../lib/stageB';
 import { APP_SHELL } from '@plot/core/copy/appShell.js';
 import Icon from './Icon';
 

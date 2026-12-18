@@ -1,4 +1,4 @@
-import { STAGE_B_ENABLED } from '@plot/core/features.js';
+import { STAGE_B_ENABLED } from '../../lib/stageB';
 import SettingsStageB from '../../components/stageB/SettingsStageB';
 import SettingsSources from '../../components/SettingsSources';
 import { BroadcastRegionSheet } from '../../components/BroadcastSettings';

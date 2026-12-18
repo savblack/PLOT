@@ -522,6 +522,7 @@ export default function HomeStageB() {
             upNextRows={upNextRows}
             forYou={forYouImage}
             outThisWeekShelf={outShelf}
+            reminders={{ on: alerts.on, busy: alerts.busy, turnOn: alerts.turnOn, notify }}
           />
         ) : (
           <>

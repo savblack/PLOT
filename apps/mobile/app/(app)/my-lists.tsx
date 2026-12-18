@@ -1,4 +1,4 @@
-import { STAGE_B_ENABLED } from '@plot/core/features.js';
+import { STAGE_B_ENABLED } from '../../lib/stageB';
 import LibraryStageB from '../../components/stageB/LibraryStageB';
 import ListCardMarkers from '../../components/ListCardMarkers';
 import { listCardMarkers } from '@plot/core/listCardMarkers.js';

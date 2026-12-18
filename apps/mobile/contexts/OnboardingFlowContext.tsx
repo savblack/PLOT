@@ -23,7 +23,7 @@ import { useAppData } from './AppDataContext';
 import { useOnboardingRefresh } from './OnboardingContext';
 import { previousOnboardingComplete, shouldTrackOnboardingCompleted } from '@plot/core/onboardingGate.js';
 import { requestPremiumTrialPrompt } from '@plot/core/premiumTrialPrompt.js';
-import { STAGE_B_ENABLED } from '@plot/core/features.js';
+import { STAGE_B_ENABLED } from '../lib/stageB';
 import { removePick as withoutPick, setPick, splitPicks, type Pick, type PickStatus } from '@plot/core/onboardingPick5.js';
 
 // Web detects region against its own /api/region Pages Function; mobile has no

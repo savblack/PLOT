@@ -7,7 +7,7 @@ import { ICON_PATHS } from '@plot/core/icons.js';
 import { useTheme } from '../../contexts/ThemeContext';
 import { spacing, fontFamily } from '../../lib/tokens';
 import { isMoreView, titleForView, STAGE_B_NAV_ITEMS } from '@plot/core/navigation.js';
-import { STAGE_B_ENABLED } from '@plot/core/features.js';
+import { STAGE_B_ENABLED } from '../../lib/stageB';
 import Icon from '../../components/Icon';
 import { TAB_BAR_HEIGHT, tabBarBottom } from '../../lib/tabBar';
 import AppIconEntitlement from '../../components/AppIconEntitlement';

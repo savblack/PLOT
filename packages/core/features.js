@@ -212,3 +212,12 @@ export const MEDIA_CATALOG_ENABLED = false;
  * without Savannah's yes.
  */
 export const STAGE_B_ENABLED = false;
+
+/**
+ * STAGE_B_IPHONE_ENABLED: the same Stage B, for the iPhone app only. On since
+ * 18 Dec 2026 (Savannah: the iPhone app is not live yet, so it can run the
+ * redesign while the web app, which has live users, stays on STAGE_B_ENABLED
+ * off). Every Stage B check in apps/mobile reads it through
+ * apps/mobile/lib/stageB.ts. Core never reads either switch for logic.
+ */
+export const STAGE_B_IPHONE_ENABLED = true;

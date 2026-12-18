@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   PICK_TARGET, appendPickTitles, filterPickTab, loadPickTitles, pickKey, pickKind, pickProgress, pickStatus, removePick, setPick, splitPicks,
 } from '../../onboardingPick5.js';
-import { STAGE_B_ENABLED } from '../../features.js';
+import { STAGE_B_ENABLED, STAGE_B_IPHONE_ENABLED } from '../../features.js';
 import { ONBOARDING_FLOW } from '../../copy/onboardingFlow.js';
 
 // Made-up rows. Ids are negative on purpose: they are not TMDB ids.
@@ -11,8 +11,11 @@ const movie = (i, extra = {}) => ({ id: -i, media_type: 'movie', poster_path: `/
 const show = (i, extra = {}) => ({ id: -i, media_type: 'tv', poster_path: `/t${i}.jpg`, ...extra });
 const anime = (i) => show(i, { genre_ids: [16, 10759], original_language: 'ja' });
 
-test('Stage B ships switched off', () => {
+// The web app has live users, so its switch stays off; the iPhone app is not live
+// yet and runs Stage B (Savannah, 18 Dec 2026). Neither moves without her yes.
+test('Stage B is off for web and on for the iPhone app', () => {
   assert.equal(STAGE_B_ENABLED, false);
+  assert.equal(STAGE_B_IPHONE_ENABLED, true);
 });
 
 test('anime is Japanese animation; everything else is its TMDB type', () => {

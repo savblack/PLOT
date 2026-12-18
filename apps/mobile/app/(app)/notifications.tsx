@@ -4,7 +4,7 @@
  * new episodes of followed shows (title rows: a poster instead of an avatar,
  * and they open the title rather than a profile).
  */
-import { STAGE_B_ENABLED } from '@plot/core/features.js';
+import { STAGE_B_ENABLED } from '../../lib/stageB';
 import NotificationsStageB from '../../components/stageB/NotificationsStageB';
 import BackBar from '../../components/BackBar';
 import Button from '../../components/Button';

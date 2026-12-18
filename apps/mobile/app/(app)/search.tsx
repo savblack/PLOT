@@ -2,7 +2,7 @@
 // no key hints. Fetching and merging stay in useUnifiedSearch. The "Search
 // in" row narrows it to one page's own titles; which rows a page holds is
 // core's (placeSearchRows and friends), gathering them is this screen's.
-import { STAGE_B_ENABLED } from '@plot/core/features.js';
+import { STAGE_B_ENABLED } from '../../lib/stageB';
 import SearchStageB from '../../components/stageB/SearchStageB';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {

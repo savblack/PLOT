@@ -29,7 +29,7 @@ import { MediaPanelProvider, useMediaPanel } from '../contexts/MediaPanelContext
 import DrawerMenu from '../components/DrawerMenu';
 import MediaPanel from '../components/MediaPanel';
 import TitleStageB from '../components/stageB/TitleStageB';
-import { STAGE_B_ENABLED } from '@plot/core/features.js';
+import { STAGE_B_ENABLED } from '../lib/stageB';
 import CollectionPanel from '../components/CollectionPanel';
 import type { Session } from '@supabase/supabase-js';
 import UndoToast from '../components/UndoToast';

@@ -10,7 +10,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Image, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { Redirect, useRouter, type Href } from 'expo-router';
-import { INSIGHTS_ENABLED, STAGE_B_ENABLED } from '@plot/core/features.js';
+import { INSIGHTS_ENABLED } from '@plot/core/features.js';
+import { STAGE_B_ENABLED } from '../../lib/stageB';
 import InsightsStageB from '../../components/stageB/InsightsStageB';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';

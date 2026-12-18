@@ -1,7 +1,7 @@
 // Phone share sheet. Web's modal keeps a per-network bar; here the system share
 // sheet is the only way out, plus Save to Photos. Captions, thresholds and
 // card order come from @plot/core/shareCards.js.
-import { STAGE_B_ENABLED } from '@plot/core/features.js';
+import { STAGE_B_ENABLED } from '../../lib/stageB';
 import ShareCardStageB from '../stageB/ShareCardStageB';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {

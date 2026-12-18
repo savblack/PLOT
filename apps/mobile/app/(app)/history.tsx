@@ -7,7 +7,7 @@
  */
 import { Redirect, useLocalSearchParams, type Href } from 'expo-router';
 import { LIBRARY_TAB_PARAM } from '@plot/core/navigation.js';
-import { STAGE_B_ENABLED } from '@plot/core/features.js';
+import { STAGE_B_ENABLED } from '../../lib/stageB';
 import HistoryStageB from '../../components/stageB/HistoryStageB';
 
 function LiveHistoryScreen() {

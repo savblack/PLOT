@@ -144,8 +144,13 @@ export const HOME_STAGE_B = {
     notForMe: 'Not for me',
     addToList: 'Add to list',
     share: 'Share',
-    // The mockup's "Remind me" has no reminder behind it yet, so the card opens the title instead.
     details: 'Details',
+    // Remind me turns on the alert for new episodes and release days (the same one as the
+    // "Turn on alerts" step), so the title, already on a list, tells you when it is out.
+    remind: 'Remind me',
+    reminderSet: 'Reminder set',
+    reminderBody: (title) => `We will remind you when ${title} is out.`,
+    reminderError: 'Could not turn on reminders. Try again.',
     percentWatched: (n) => `${n}% watched`,
     releasedThisDay: (year) => `Released this day in ${year}.`,
     topTv: { title: 'Top TV right now', sub: 'The shows everyone is watching' },
