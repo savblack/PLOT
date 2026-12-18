@@ -12,6 +12,7 @@ import { useDiscover } from '../../hooks/useDiscover.js';
 import { usePlatformCharts } from '../../hooks/usePlatformCharts.js';
 import { useShareTitle } from '../../hooks/useShareTitle.js';
 import HomeShelvesStageBView from './HomeShelvesStageBView.jsx';
+import ReleasesDayDialog from './ReleasesDayDialog.jsx';
 
 const P = HOME_STAGE_B.page;
 const DAY_LETTERS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -34,6 +35,7 @@ function weekDays(todayStr) {
  *   todayStr: string,
  *   events: any[],
  *   kinds: Record<'movie' | 'tv' | 'anime', string>,
+ *   hideKids: boolean,
  *   watchlist: any,
  *   reminders: { on: boolean, busy: boolean, turnOn: () => Promise<boolean> },
  *   openPanel: (id: number, type: string, source?: string) => void,
@@ -41,11 +43,12 @@ function weekDays(todayStr) {
  *   navigateTo: (view: string) => void,
  * }} props
  */
-export default function HomeShelvesStageB({ todayStr, events, kinds, watchlist, reminders, openPanel, openSearch, navigateTo }) {
+export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, watchlist, reminders, openPanel, openSearch, navigateTo }) {
   const { data } = useDiscover();
   const platforms = usePlatformCharts();
   const { shareTitle } = useShareTitle();
   const [status, setStatus] = useState('');
+  const [dayOpen, setDayOpen] = useState(/** @type {{ key: string, label: string } | null} */ (null));
 
   const open = (item, source = 'home_shelf') => openPanel(item.id, item.media_type, source);
   const typeOf = (item) => item.media_type || 'movie';
@@ -93,7 +96,7 @@ export default function HomeShelvesStageB({ todayStr, events, kinds, watchlist, 
   const days = useMemo(() => {
     const byDate = new Map();
     for (const card of cards) if (!byDate.has(card.date)) byDate.set(card.date, card);
-    return weekDays(todayStr).map(d => ({ ...d, card: byDate.get(d.key) ?? null }));
+    return weekDays(todayStr).map(d => ({ ...d, past: d.key < todayStr, card: byDate.get(d.key) ?? null }));
   }, [cards, todayStr]);
   const next = cards[0] ?? null;
   const week = {
@@ -102,7 +105,7 @@ export default function HomeShelvesStageB({ todayStr, events, kinds, watchlist, 
     nextSaved: next ? watchlist.isInList(next.tmdbId) : false,
     seeAll: titleForView('calendar'),
     onOpenCalendar: () => navigateTo('calendar'),
-    onAdd: openSearch,
+    onAdd: (day) => setDayOpen({ key: day.key, label: day.label }),
     onOpen: (card) => openPanel(card.tmdbId, card.mediaType, 'home_calendar'),
     reminderOn: reminders.on,
     reminderBusy: reminders.busy,
@@ -123,6 +126,7 @@ export default function HomeShelvesStageB({ todayStr, events, kinds, watchlist, 
   }), [watchlist, openPanel]);
 
   return (
+    <>
     <HomeShelvesStageBView
       library={library}
       shelves={shelves}
@@ -132,5 +136,17 @@ export default function HomeShelvesStageB({ todayStr, events, kinds, watchlist, 
       cards={itemCards}
       onOpenTitle={(item) => openPanel(item.id, item.media_type, 'home_chart')}
     />
+    {dayOpen && (
+      <ReleasesDayDialog
+        day={dayOpen}
+        kinds={kinds}
+        hideKids={hideKids}
+        isSaved={(item) => watchlist.isInList(item.id)}
+        onSave={(item) => watchlist.addToList(item, { source: 'home_calendar_day' })}
+        onSearch={() => { setDayOpen(null); openSearch(); }}
+        onClose={() => setDayOpen(null)}
+      />
+    )}
+    </>
   );
 }

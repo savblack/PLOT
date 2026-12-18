@@ -868,6 +868,21 @@ export const tmdb = {
     return { results: pages.flatMap(p => p?.results ?? []) };
   },
 
+  /* ── Releases on one day ── What is out on `date` (YYYY-MM-DD): movies by their
+     release date in the viewer's region (cinema, digital and physical), shows that
+     have an episode airing that day. Unfiltered by provider for the same reason as
+     getUpcoming. Backs the Home calendar's "Add a release" card. ── */
+  getReleasesOnDate: async (date) => {
+    const [movies, shows] = await Promise.all([
+      fetchFromTMDB('/discover/movie', {
+        'release_date.gte': date, 'release_date.lte': date,
+        with_release_type: '2|3|4', sort_by: 'popularity.desc', region: userRegion,
+      }),
+      fetchFromTMDB('/discover/tv', { 'air_date.gte': date, 'air_date.lte': date, sort_by: 'popularity.desc' }),
+    ]);
+    return { movies: movies?.results ?? [], shows: shows?.results ?? [] };
+  },
+
   /* ── Watch providers ── */
   getWatchProviders: (id, type) =>
     fetchFromTMDB(`/${type}/${id}/watch/providers`),

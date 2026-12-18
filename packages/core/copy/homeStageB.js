@@ -177,6 +177,16 @@ export const HOME_STAGE_B = {
       nothingOut: 'Nothing out',
       addOne: 'Add a release',
       addOneFor: (day) => `Add a show or movie for ${day}`,
+      // The list that opens from an empty day.
+      onDay: {
+        title: (day) => `Coming out ${day}`,
+        sub: 'Popular releases for this day. Save one and it is on your calendar.',
+        empty: 'Nothing big is out that day.',
+        search: 'Search instead',
+        loadError: 'Could not load releases.',
+        retry: 'Try again',
+        saved: 'Saved',
+      },
       open: 'Open calendar',
     },
     charts: {

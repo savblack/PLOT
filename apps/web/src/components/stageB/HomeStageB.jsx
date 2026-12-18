@@ -296,6 +296,7 @@ export default function HomeStageB() {
             todayStr={todayStr}
             events={events}
             kinds={KINDS}
+            hideKids={!(profile?.include_kids_content ?? true)}
             watchlist={watchlist}
             reminders={{ on: alerts.on, busy: alerts.busy, turnOn: alerts.turnOn }}
             openPanel={openPanel}

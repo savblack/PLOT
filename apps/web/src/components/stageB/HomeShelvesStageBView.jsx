@@ -24,9 +24,17 @@ function RoundButton({ icon, label, onClick, filled = false, disabled = false })
   );
 }
 
-// A day with nothing out asks for something: tapping it opens Search to add a show or
-// movie that comes out then.
-function FreeDay({ label, onAdd }) {
+// A day with nothing out asks for something: tapping it lists what is coming out that day
+// to save (HomeShelvesStageB.jsx opens the list).
+function FreeDay({ label, past, onAdd }) {
+  // A day that has gone has nothing left to add.
+  if (past) {
+    return (
+      <span className="hs-day-card hs-day-card--empty hs-day-card--past">
+        <span className="hs-day-poster hs-day-poster--free" aria-hidden="true"><span className="hs-free-line">{P.week.nothingOut}</span></span>
+      </span>
+    );
+  }
   return (
     <button type="button" className="hs-day-card hs-day-card--empty" onClick={onAdd} aria-label={P.week.addOneFor(label)}>
       <span className="hs-day-poster hs-day-poster--free" aria-hidden="true">
@@ -120,7 +128,7 @@ function CalendarPanel({ week }) {
                   <span className="hs-day-title">{day.card.title}</span>
                 </button>
               ) : (
-                <FreeDay label={day.label} onAdd={week.onAdd} />
+                <FreeDay label={day.label} past={day.past} onAdd={() => week.onAdd(day)} />
               )}
             </li>
           ))}

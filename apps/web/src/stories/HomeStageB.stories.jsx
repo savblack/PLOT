@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import HomeStageBView from '../components/stageB/HomeStageBView.jsx';
 import HomeShelvesStageBView from '../components/stageB/HomeShelvesStageBView.jsx';
+import ReleasesDayDialog from '../components/stageB/ReleasesDayDialog.jsx';
+import { tmdb } from '@plot/core/tmdb.js';
 import { ONBOARDING_FLOW } from '../copy/onboardingFlow.js';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
 import { STATE_STAGE_B } from '@plot/core/copy/stateStageB.js';
@@ -268,3 +270,38 @@ export const ReturningPanels = {
     await expect(canvas.getByRole('tab', { name: H.page.charts.movies })).toHaveAttribute('aria-selected', 'true');
   },
 };
+
+// "Add a release" on an empty calendar day opens what is coming out that day
+// (made-up titles; the day lookup is stubbed so no network is needed).
+// Runs as a story loader (before render): the dialog reads this day's releases from tmdb.
+function stubReleases(empty) {
+  tmdb.getReleasesOnDate = async () => (empty ? { movies: [], shows: [] } : {
+    movies: [{ id: -81, title: 'Harbor Lights', poster_path: '/none.jpg', popularity: 40, genre_ids: [18] }, { id: -82, title: 'Second Wind', poster_path: '/none.jpg', popularity: 12, genre_ids: [18] }],
+    shows: [{ id: -83, name: 'Open Water', poster_path: '/none.jpg', popularity: 25, genre_ids: [18] }],
+  });
+}
+function DayPreview() {
+  const [saved, setSaved] = useState(() => new Set());
+  return (
+    <ReleasesDayDialog
+      day={{ key: '2026-12-16', label: 'Wed 16' }}
+      kinds={KINDS}
+      hideKids={false}
+      isSaved={(item) => saved.has(item.id)}
+      onSave={(item) => setSaved(new Set([...saved, item.id]))}
+      onSearch={noop}
+      onClose={noop}
+    />
+  );
+}
+export const ReleasesOnADay = {
+  tags: ['interaction-test'],
+  loaders: [() => stubReleases(false)],
+  render: () => <DayPreview />,
+  play: async ({ canvasElement }) => {
+    const screen = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await screen.findByRole('button', { name: HOME_STAGE_B.save('Harbor Lights') }));
+    await expect(screen.getByText(H.page.week.onDay.saved)).toBeInTheDocument();
+  },
+};
+export const NothingOnThatDay = { loaders: [() => stubReleases(true)], render: () => <DayPreview /> };
