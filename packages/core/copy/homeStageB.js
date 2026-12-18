@@ -138,7 +138,7 @@ export const HOME_STAGE_B = {
   // The phone's Home page under the Up next cards (Figma "Home page").
   page: {
     caughtUp: { title: 'All caught up', body: 'Nothing left to watch next. Nice.' },
-    badges: { forYou: 'For You', library: (n) => `Library · ${n} watching`, onThisDay: 'On this day', calendar: (n) => `Calendar · ${n} out this week` },
+    badges: { forYou: 'For You', library: (n) => `Library · ${n} saved`, onThisDay: 'On this day', calendar: (n) => `Calendar · ${n} out this week` },
     because: (name, stars) => `Because you rated ${name} ${stars} stars.`,
     watched: 'Watched',
     seenIt: 'Seen it',
@@ -170,7 +170,7 @@ export const HOME_STAGE_B = {
       body: (n) => `${n} on your want to watch list, ready when you are.`,
       open: 'Open library',
     },
-    // A day with no release invites you to add one: the card opens Search.
+    // A day with no release invites you to add one: the card opens a list of what is out that day.
     week: {
       title: 'This week on your calendar',
       sub: 'Releases from your list',

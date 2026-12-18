@@ -72,7 +72,8 @@ const PublicProfilePage = lazy(() => import('./pages/PublicProfilePage.jsx'));
 const PublicProfileStageB = lazy(() => import('./components/stageB/PublicProfileStageB.jsx'));
 const ProfileSectionPage = lazy(() => import('./pages/PublicProfilePage.jsx').then(m => ({ default: m.ProfileSectionPage })));
 const RootRoute         = lazy(() => import('./pages/RootRoute.jsx'));
-const DesignSystemPage  = lazy(() => import('./pages/DesignSystemPage.jsx'));
+// Dev-only page (mounted below under import.meta.env.DEV). Guarding the import keeps it out of the production build.
+const DesignSystemPage  = import.meta.env.DEV ? lazy(() => import('./pages/DesignSystemPage.jsx')) : null;
 const SavePage          = lazy(() => import('./pages/SavePage.jsx'));
 const EmailUnsubscribePage = lazy(() => import('./pages/EmailUnsubscribePage.jsx'));
 const NewsletterUnsubscribePage = lazy(() => import('./pages/NewsletterUnsubscribePage.jsx'));

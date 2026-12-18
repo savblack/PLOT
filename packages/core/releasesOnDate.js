@@ -1,8 +1,10 @@
 // What is coming out on one day, for the Home calendar's "Add a release" card on
 // the empty days. The web dialog and (later) the iPhone sheet read it the same
 // way: popular titles first, movies and shows mixed, only ones with a poster.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { tmdb, excludeKidsContent } from './tmdb.js';
+import { EVENTS } from './analyticsEvents.js';
+import { FAILED_LOADS, reportLoadFailure } from './actionFailures.js';
 
 /**
  * @typedef {{ id: number, media_type: 'movie' | 'tv', title: string, poster_path: string, popularity: number }} DayRelease
@@ -36,10 +38,14 @@ export function releasesOnDateFrom(movies, shows, { hideKids = false, limit = 12
 
 /**
  * @param {string | null} date YYYY-MM-DD, or null to load nothing
- * @param {{ hideKids?: boolean }} [options]
+ * @param {{ hideKids?: boolean, track?: (event: string, props?: Record<string, unknown>) => void }} [options]
+ *   `track` is the app's analytics function: the list loading counts as the day
+ *   being opened (`home_calendar_day_opened`), a failed load as `load_failed`.
  * @returns {{ items: DayRelease[], loading: boolean, failed: boolean, retry: () => void }}
  */
-export function useReleasesOnDate(date, { hideKids = false } = {}) {
+export function useReleasesOnDate(date, { hideKids = false, track } = {}) {
+  const trackRef = useRef(track);
+  useEffect(() => { trackRef.current = track; });
   const [state, setState] = useState(/** @type {{ date: string | null, items: DayRelease[], failed: boolean }} */ ({ date: null, items: [], failed: false }));
   const [attempt, setAttempt] = useState(0);
 
@@ -47,8 +53,17 @@ export function useReleasesOnDate(date, { hideKids = false } = {}) {
     if (!date) return undefined;
     let alive = true;
     tmdb.getReleasesOnDate(date)
-      .then(({ movies, shows }) => { if (alive) setState({ date, items: releasesOnDateFrom(movies, shows, { hideKids }), failed: false }); })
-      .catch(() => { if (alive) setState({ date, items: [], failed: true }); });
+      .then(({ movies, shows }) => {
+        if (!alive) return;
+        const items = releasesOnDateFrom(movies, shows, { hideKids });
+        setState({ date, items, failed: false });
+        trackRef.current?.(EVENTS.HOME_CALENDAR_DAY_OPENED, { result_count: items.length });
+      })
+      .catch((error) => {
+        if (!alive) return;
+        setState({ date, items: [], failed: true });
+        reportLoadFailure(FAILED_LOADS.CALENDAR_DAY, error);
+      });
     return () => { alive = false; };
   }, [date, hideKids, attempt]);
 

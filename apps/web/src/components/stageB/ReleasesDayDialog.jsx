@@ -3,6 +3,7 @@
 // Data and shaping are shared: @plot/core/releasesOnDate.js.
 import { useReleasesOnDate } from '@plot/core/releasesOnDate.js';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
+import { track } from '../../lib/analytics.js';
 import { pickKind } from '@plot/core/onboardingPick5.js';
 import { posterUrl } from '../../utils/images.js';
 import ResponsiveDialog from '../ResponsiveDialog.jsx';
@@ -22,7 +23,7 @@ const D = HOME_STAGE_B.page.week.onDay;
  * }} props
  */
 export default function ReleasesDayDialog({ day, kinds, hideKids, isSaved, onSave, onSearch, onClose }) {
-  const { items, loading, failed, retry } = useReleasesOnDate(day.key, { hideKids });
+  const { items, loading, failed, retry } = useReleasesOnDate(day.key, { hideKids, track });
   return (
     <ResponsiveDialog title={D.title(day.label)} onClose={onClose} contentClassName="hs-dayrel-content">
       <p className="hs-dayrel-body">{D.sub}</p>

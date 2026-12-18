@@ -20,7 +20,7 @@ const CARD_SCRIM = ['rgba(26,20,18,0)', 'rgba(26,20,18,0.55)', 'rgba(26,20,18,0.
 const TILE_W = 150;
 
 export type CardAction = {
-  icon: 'check' | 'bookmark' | 'upload' | 'more' | 'close' | 'plus' | 'bell';
+  icon: 'check' | 'bookmark' | 'upload' | 'more' | 'close' | 'plus' | 'bell' | 'chevronRight';
   label: string;
   spoken: string;
   onPress: () => void;
@@ -53,7 +53,8 @@ export function ImageCard({
   artPath?: string | null;
   /** Wide artwork (a backdrop path) instead of the poster. */
   backdrop?: boolean;
-  kind: string;
+  /** The small caps line above the title; the Library card has none. */
+  kind?: string;
   title: string;
   meta?: string;
   line?: string;
@@ -96,7 +97,7 @@ export function ImageCard({
         ))}
       </View>
       <View style={styles.cardInfo} pointerEvents="none">
-        <Text style={styles.cardKind} numberOfLines={1}>{kind.toUpperCase()}</Text>
+        {kind ? <Text style={styles.cardKind} numberOfLines={1}>{kind.toUpperCase()}</Text> : null}
         <Text style={styles.cardTitle} numberOfLines={2}>{title}</Text>
         {meta ? <Text style={styles.cardMeta} numberOfLines={1}>{meta}</Text> : null}
         {line ? <Text style={styles.cardLine} numberOfLines={2}>{line}</Text> : null}

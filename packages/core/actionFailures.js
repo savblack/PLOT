@@ -110,6 +110,8 @@ export const FAILED_LOADS = Object.freeze({
   ONBOARDING_SEARCH: 'onboarding_search',
   // Seasons the episode title search could not load (episodeSearch.js).
   EPISODE_SEARCH: 'episode_search',
+  // What is coming out on one empty Home calendar day (releasesOnDate.js).
+  CALENDAR_DAY: 'calendar_day',
   // The critic-score lookup (Rotten Tomatoes % and OMDb awards) failed
   // (reviews.js). The panel hides both rows rather than erroring.
   CRITIC_SCORE: 'critic_score',
