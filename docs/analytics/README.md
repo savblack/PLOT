@@ -818,6 +818,17 @@ setup and Settings share (`useImportStart`'s `failConnect`, web). It fires once
 per failed attempt, when the dialog stops waiting. Read it against
 `trakt_connect_started` / `simkl_connect_started` and the `*_connected` events.
 
+A background import (the card on Home) reports `import_completed` or
+`import_failed` once per job per device, the first time the finished job is
+shown (`reportImportJob` in `importJobs.js`). Its `reason` is read from the job
+by `importJobFailureReason`: `unreadable_file`, `empty_file`, `not_allowed`
+(the account may not import this), `match_failed`, `history_read_failed`,
+`connection_failed` or `write_failed`. **Before 2026-12-18 every failed
+background job was `write_failed`, and it was sent again on each visit to Home
+until the card was dismissed.** Do not read `reason` or count `import_failed`
+from background imports before that date; the `import_jobs` table
+(`pnpm run imports:report`) has the real message and one row per attempt.
+
 ## Episode alerts (title panel)
 
 The Episode alerts card on a followed TV show's title panel.

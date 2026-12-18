@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { splitImportForBackground } from '../../importBackground.js';
-import { importJobStatusLine, importJobTitle, importJobActive, importJobFinished, importFileFingerprint, enqueueError } from '../../importJobs.js';
+import {
+  importJobStatusLine, importJobTitle, importJobActive, importJobFinished, importFileFingerprint, enqueueError,
+  importJobFailureReason, importJobsReportedKey, noteImportJobReported, reportImportJob,
+} from '../../importJobs.js';
+import { IMPORT_FAILURE_REASONS } from '../../importPipeline.js';
+import { configure } from '../../config.js';
 import { IMPORT_JOBS } from '../../copy/importJobs.js';
 
 /* A background import may only write what the preview would not have asked
@@ -185,4 +191,69 @@ test('the /import page and the background sheet read an answered IMDb list under
   } finally {
     configure({ importEventsEnabled: false });
   }
+});
+
+/* import_failed says why. Every failed job used to be reported as
+ * write_failed, and once per visit to Home. */
+
+test('a failed job reports the reason it stopped, not always write_failed', () => {
+  const E = IMPORT_JOBS.errors;
+  const reason = (job) => importJobFailureReason({ kind: 'file', ...job });
+  // The three refusals of 2026-11-09: parser messages, in the parse phase.
+  assert.equal(reason({ phase: 'parse', last_error: 'Unsupported IMDb list export. For a movie watchlist, keep the original watchlist.csv filename.' }), 'unreadable_file');
+  assert.equal(reason({ phase: 'parse', last_error: 'This file could be a watchlist or watched export.' }), 'unreadable_file');
+  assert.equal(reason({ phase: 'parse', last_error: E.unreadable }), 'unreadable_file');
+  assert.equal(reason({ phase: 'parse', last_error: E.noEntries }), 'empty_file');
+  // The worker appends what the parser left out to the sentence.
+  assert.equal(reason({ phase: 'parse', last_error: `${E.noEntries} 3 rows had no title.` }), 'empty_file');
+  assert.equal(reason({ phase: 'parse', last_error: E.noBooks }), 'empty_file');
+  assert.equal(reason({ phase: 'parse', last_error: E.screenNotTracked }), 'not_allowed');
+  assert.equal(reason({ phase: 'parse', last_error: E.booksNotTracked }), 'not_allowed');
+  assert.equal(reason({ phase: 'parse', last_error: E.booksUnavailable }), 'not_allowed');
+  assert.equal(reason({ phase: 'resolve', last_error: E.gaveUp }), 'match_failed');
+  assert.equal(reason({ phase: 'write', last_error: E.historyRead }), 'history_read_failed');
+  assert.equal(reason({ phase: 'write', last_error: E.gaveUp }), 'write_failed');
+  assert.equal(reason({ kind: 'connection', phase: 'parse', last_error: E.connectionMissing('Trakt') }), 'connection_failed');
+  assert.equal(reason({ kind: 'connection', phase: 'parse', last_error: E.plexSelection }), 'connection_failed');
+  assert.equal(reason({ kind: 'connection', phase: 'parse', last_error: E.screenNotTracked }), 'not_allowed');
+  for (const job of [null, {}, { phase: 'parse' }]) assert.ok(Object.values(IMPORT_FAILURE_REASONS).includes(importJobFailureReason(job)));
+});
+
+test('the worker writes the sentences the reason is read from', () => {
+  // import-worker cannot import core's copy, so its ERRORS repeat it. A
+  // reworded sentence on one side would send that reason back to the phase.
+  const worker = readFileSync(new URL('../../../../supabase/functions/import-worker/index.ts', import.meta.url), 'utf8');
+  for (const name of ['noEntries', 'noBooks', 'booksUnavailable', 'booksNotTracked', 'historyRead']) {
+    assert.ok(worker.includes(`${name}: '${IMPORT_JOBS.errors[name]}'`), `import-worker ERRORS.${name} differs from IMPORT_JOBS.errors.${name}`);
+  }
+});
+
+test('a finished job is reported once per device', () => {
+  const first = noteImportJobReported(null, 'job-a');
+  assert.deepEqual(first, { fresh: true, value: '["job-a"]' });
+  assert.equal(noteImportJobReported(first.value, 'job-a').fresh, false);
+  const second = noteImportJobReported(first.value, 'job-b');
+  assert.deepEqual(second, { fresh: true, value: '["job-a","job-b"]' });
+  // A value this device cannot read starts again rather than throwing.
+  assert.equal(noteImportJobReported('{not json', 'job-a').fresh, true);
+  assert.equal(noteImportJobReported('{"a":1}', 'job-a').fresh, true);
+  // Bounded: the oldest ids fall off.
+  let raw = null;
+  for (let i = 0; i < 60; i++) raw = noteImportJobReported(raw, `job-${i}`).value;
+  const kept = JSON.parse(raw);
+  assert.equal(kept.length, 50);
+  assert.equal(kept.at(-1), 'job-59');
+  assert.notEqual(importJobsReportedKey('u1'), importJobsReportedKey('u2'));
+});
+
+test('reportImportJob sends one event with the job\'s own reason', () => {
+  const sent = [];
+  configure({ onImport: (event) => sent.push(event) });
+  reportImportJob({ source: 'imdb', entry: 'onboarding', status: 'failed', kind: 'file', phase: 'parse', last_error: 'Unsupported IMDb list export.' });
+  reportImportJob({ source: 'letterboxd', entry: 'settings', status: 'succeeded', imported: 12, failed: 1 });
+  reportImportJob({ source: 'trakt', entry: 'settings', status: 'cancelled' });
+  configure({ onImport: undefined });
+  assert.equal(sent.length, 2);
+  assert.deepEqual({ stage: sent[0].stage, source: sent[0].source, reason: sent[0].reason, entry: sent[0].entry }, { stage: 'failed', source: 'imdb', reason: 'unreadable_file', entry: 'onboarding' });
+  assert.deepEqual({ stage: sent[1].stage, source: sent[1].source, count: sent[1].count, failed_count: sent[1].failed_count }, { stage: 'completed', source: 'letterboxd', count: 12, failed_count: 1 });
 });

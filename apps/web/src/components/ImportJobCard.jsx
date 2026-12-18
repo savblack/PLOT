@@ -5,11 +5,15 @@
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { libraryHistoryPath } from '@plot/core/navigation.js';
-import { importCardsShown, importJobTitle, importJobStatusLine, importJobActive, importJobFinished, importSourceName } from '@plot/core/importJobs.js';
-import { IMPORT_ENTRY_POINTS, createImportReporter, IMPORT_FAILURE_REASONS } from '@plot/core/importPipeline.js';
+import {
+  importCardsShown, importJobTitle, importJobStatusLine, importJobActive, importJobFinished, importSourceName,
+  importJobsReportedKey, noteImportJobReported, reportImportJob,
+} from '@plot/core/importJobs.js';
+import { IMPORT_ENTRY_POINTS } from '@plot/core/importPipeline.js';
 import { IMPORT_JOBS } from '../copy/importJobs.js';
 import { useApp } from '../hooks/useApp.js';
 import { markImportDone } from '../utils/finishingTouchesState.js';
+import { readStorage, writeStorage } from '../utils/storage.js';
 import ImportSourceIcon from './ImportSourceIcon.jsx';
 import './ImportJobCard.css';
 
@@ -39,10 +43,14 @@ function JobCard({ user, job, queued, cancel, dismiss }) {
   useEffect(() => {
     if (!user?.id || !job || !importJobFinished(job) || noted.current === job.id) return;
     noted.current = job.id;
-    // The same import_completed / import_failed the page import reports.
-    const reporter = createImportReporter({ entry: job.entry });
-    if (job.status === 'failed') reporter.report('failed', { source: job.source, reason: IMPORT_FAILURE_REASONS.WRITE_FAILED });
-    else if (job.status !== 'cancelled') reporter.report('completed', { source: job.source, count: job.imported, failed_count: job.failed });
+    // The same import_completed / import_failed the page import reports,
+    // once: this card mounts on every visit to Home until it is dismissed.
+    const key = importJobsReportedKey(user.id);
+    const reported = noteImportJobReported(readStorage(key), job.id);
+    if (reported.fresh) {
+      writeStorage(key, reported.value);
+      reportImportJob(job);
+    }
     if (job.imported > 0) markImportDone(user.id, job.source, job.imported);
   }, [user?.id, job]);
 
