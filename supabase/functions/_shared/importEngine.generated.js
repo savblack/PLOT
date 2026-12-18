@@ -2800,7 +2800,10 @@ var IMPORT_FAILURE_REASONS = Object.freeze({
   HISTORY_READ_FAILED: "history_read_failed",
   MATCH_FAILED: "match_failed",
   WRITE_FAILED: "write_failed",
-  CONNECTION_FAILED: "connection_failed"
+  CONNECTION_FAILED: "connection_failed",
+  // The account may not import this (a free plan that keeps another type, or
+  // books before they are on). The file and the connection were never tried.
+  NOT_ALLOWED: "not_allowed"
 });
 var IMPORT_ENTRY_POINTS = Object.freeze({
   ONBOARDING: "onboarding",
