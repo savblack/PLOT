@@ -21,9 +21,12 @@ const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2
  *   'none'    nothing aired in the window, and nothing later hides an episode
  *   'season'  the season's episode list is needed (seasonNumber says which)
  *   'single'  the last episode is in the window and is episode 1: no list needed
+ *   'previous' the last episode opens a new season today, so the window can only
+ *             hold the season before it (a finale one night, a premiere the next)
  */
 export function airedLookup(last: TmdbEpisode | null | undefined, since: string, until: string):
-  { kind: 'none' } | { kind: 'single'; block: AiredBlock } | { kind: 'season'; seasonNumber: number } {
+  { kind: 'none' } | { kind: 'single'; block: AiredBlock } | { kind: 'season'; seasonNumber: number }
+  | { kind: 'previous'; seasonNumber: number } {
   const airDate = last?.air_date;
   const season = last?.season_number;
   const number = last?.episode_number;
@@ -34,7 +37,7 @@ export function airedLookup(last: TmdbEpisode | null | undefined, since: string,
   }
   // In the window with earlier episodes (a same-day drop to widen), or dated
   // after the window with earlier episodes that may fall inside it.
-  if (number <= 1) return { kind: 'none' };
+  if (number <= 1) return season > 1 ? { kind: 'previous', seasonNumber: season - 1 } : { kind: 'none' };
   return { kind: 'season', seasonNumber: season };
 }
 
@@ -67,4 +70,37 @@ export function airedBlock(
   const sameDay = inWindow.filter(ep => ep.air_date === airDate).map(ep => ep.episode_number);
   const firstEpisode = Math.min(...sameDay);
   return { airDate, season, firstEpisode, count: Math.max(...sameDay) - firstEpisode + 1 };
+}
+
+/**
+ * True when the season TMDB's last episode belongs to began after the window:
+ * its last episode is dated after `until` and so is everything before it in the
+ * season (a premiere of several episodes today). Only then can the window hold
+ * an episode from the season before, and only then is that list worth fetching.
+ */
+export function seasonBeganAfter(
+  last: TmdbEpisode, episodes: TmdbEpisode[] | null | undefined, until: string,
+): boolean {
+  const season = last.season_number;
+  const lastNumber = last.episode_number;
+  if (typeof season !== 'number' || season <= 1 || typeof lastNumber !== 'number') return false;
+  if (!isDay(last.air_date) || last.air_date <= until) return false;
+  const dated = (episodes ?? []).filter(ep =>
+    isDay(ep.air_date) && typeof ep.episode_number === 'number' && ep.episode_number <= lastNumber);
+  return dated.length > 0 && dated.every(ep => (ep.air_date as string) > until);
+}
+
+/**
+ * The newest block dated inside [since, until] from the season before the one
+ * TMDB's last episode opened. Every episode of that season has aired, so none
+ * is left out. null when it has nothing in the window, or its list did not load.
+ */
+export function previousSeasonBlock(
+  seasonNumber: number, episodes: TmdbEpisode[] | null | undefined, since: string, until: string,
+): AiredBlock | null {
+  const numbers = (episodes ?? [])
+    .map(ep => ep.episode_number).filter((n): n is number => typeof n === 'number');
+  if (!numbers.length) return null;
+  const finale = { season_number: seasonNumber, episode_number: Math.max(...numbers), air_date: null };
+  return airedBlock(finale, episodes, since, until);
 }

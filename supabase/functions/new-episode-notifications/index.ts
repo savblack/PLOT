@@ -44,7 +44,9 @@ import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import type { Database } from '../_shared/database.types.ts';
 import { serviceKey } from '../_shared/serviceKey.ts';
 import { hasServiceRoleBearer } from '../_shared/internalWebhook.ts';
-import { airedBlock, airedLookup, type AiredBlock, type TmdbEpisode } from '../_shared/newEpisodeAired.ts';
+import {
+  airedBlock, airedLookup, previousSeasonBlock, seasonBeganAfter, type AiredBlock, type TmdbEpisode,
+} from '../_shared/newEpisodeAired.ts';
 import { skipReason, type Follower, type SkipReason } from '../_shared/newEpisodeRecipients.ts';
 import { followersByShow, markAlertsOff, markDnf, markMuted } from '../_shared/newEpisodeFollowers.ts';
 import { reportError } from '../_shared/posthogLog.ts';
@@ -112,7 +114,8 @@ const tmdbGet = (path: string, key: string): Promise<Record<string, unknown>> =>
 /**
  * The show's newest episode dated in [since, until], widened to the start of
  * its same-day drop. null when nothing new aired. The rule, including the show
- * that airs again the next day, is in _shared/newEpisodeAired.ts.
+ * that airs again the next day or opens a new season the day after a finale,
+ * is in _shared/newEpisodeAired.ts.
  */
 async function latestAired(tmdbId: number, since: string, until: string, key: string): Promise<Aired | null> {
   const show = await tmdbGet(`/tv/${tmdbId}`, key);
@@ -120,14 +123,24 @@ async function latestAired(tmdbId: number, since: string, until: string, key: st
   const lookup = airedLookup(last, since, until);
   if (lookup.kind === 'none' || !last) return null;
 
+  const seasonEpisodes = async (seasonNumber: number) =>
+    (await tmdbGet(`/tv/${tmdbId}/season/${seasonNumber}`, key)).episodes as TmdbEpisode[] | undefined;
+
   let block: AiredBlock | null;
   if (lookup.kind === 'single') {
     block = lookup.block;
+  } else if (lookup.kind === 'previous') {
+    // A new season opened today: yesterday can only be the season before.
+    block = previousSeasonBlock(lookup.seasonNumber, await seasonEpisodes(lookup.seasonNumber), since, until);
   } else {
     // Streaming drops release a whole block on one date, and a nightly show's
     // "last aired" can already be today's episode. The season list answers both.
-    const seasonBody = await tmdbGet(`/tv/${tmdbId}/season/${lookup.seasonNumber}`, key);
-    block = airedBlock(last, seasonBody.episodes as TmdbEpisode[] | undefined, since, until);
+    const episodes = await seasonEpisodes(lookup.seasonNumber);
+    block = airedBlock(last, episodes, since, until);
+    if (!block && seasonBeganAfter(last, episodes, until)) {
+      const before = lookup.seasonNumber - 1;
+      block = previousSeasonBlock(before, await seasonEpisodes(before), since, until);
+    }
   }
   if (!block) return null;
 
