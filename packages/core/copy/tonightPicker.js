@@ -111,6 +111,8 @@ export const TONIGHT_PICKER = {
     anyLength: 'any length',
     // A typed subject, in the viewer's own words ("about zoos").
     about: (subject) => `about ${subject}`,
+    // A title they asked for more like ("like Succession").
+    like: (title) => `like ${title}`,
     episodes: (minutes) => `with episodes under ${minutes} min`,
     anyKind: 'any kind',
     // Joins the length to the chosen genres: "under 2 hours, that’s funny or tense".
@@ -135,8 +137,9 @@ export const TONIGHT_PICKER = {
   // and where it streams. pickReason / pickWhereToWatch in tonightPicker.js.
   reason: {
     asked: (list) => `You asked for ${list}.`,
-    // A typed subject on its own ("You asked for something about zoos.").
-    somethingAbout: (subject) => `something about ${subject}`,
+    // A typed subject or title on its own needs a noun in front
+    // ("You asked for something about zoos.", "something like Succession").
+    something: (rest) => `something ${rest}`,
     onWatchlist: 'It’s on your watchlist.',
   },
   whereToWatch: {
@@ -241,6 +244,8 @@ export const TONIGHT_PICKER = {
     clearAll: 'Clear all',
     // The chip for a typed subject. Pressing it takes the subject off.
     about: (subject) => `About ${subject}`,
+    // The chip for "like Succession". The year says which title was found.
+    like: (title, year) => (year ? `Like ${title} (${year})` : `Like ${title}`),
     // A chosen score in the phone's one-line filter summary.
     ratedMin: (min) => `Rated ${min}+`,
   },

@@ -16,7 +16,7 @@ export const TV_KEYWORD_GENRES = {
 /** @type {Map<string, Promise<number[]>>} keyword name → ids, for the session */
 const cache = new Map();
 /** Test seam. */
-export const _resetKeywordGenreCache = () => cache.clear();
+export const _resetKeywordGenreCache = () => { cache.clear(); subjectCache.clear(); };
 
 /**
  * @param {string} name
@@ -36,15 +36,34 @@ function idsForName(name, client) {
   return /** @type {Promise<number[]>} */ (cache.get(name));
 }
 
+/** @type {Map<string, Promise<number[]>>} subject → ids, for the session */
+const subjectCache = new Map();
+
 /**
- * The TMDB keyword ids whose name is exactly `name` (lower case), cached for
- * the session. Decide's typed subjects use it ("movies about zoos",
- * pickerFromText.js). Rejects when TMDB cannot be reached.
+ * The TMDB keyword ids that name a subject someone typed into Decide ("movies
+ * about zoos", "set in Paris"; pickerFromText.js), cached for the session.
+ * The keyword named exactly that, and the two ways TMDB files a place:
+ * "paris, france" for "paris", and "new york city" for "new york". Exact
+ * name first. Nothing looser, so "dog" is never "police dog". Rejects when
+ * TMDB cannot be reached; a failure is not remembered.
  * @param {string} name
  * @param {{ searchKeyword: (q: string) => Promise<any> }} [client]
  * @returns {Promise<number[]>}
  */
-export const keywordIdsForName = (name, client = tmdb) => idsForName(String(name).toLowerCase(), client);
+export function subjectKeywordIds(name, client = tmdb) {
+  const wanted = String(name).toLowerCase().trim();
+  if (!subjectCache.has(wanted)) {
+    const lookup = Promise.resolve().then(() => client.searchKeyword(wanted)).then((res) => {
+      if (!res) throw new Error('Could not look up keywords on TMDB');
+      const named = (res.results ?? []).map(k => ({ id: k.id, name: String(k.name).toLowerCase() }));
+      const rank = (k) => (k.name === wanted ? 0 : k.name === `${wanted} city` ? 1 : k.name.startsWith(`${wanted}, `) ? 2 : -1);
+      return named.filter(k => rank(k) >= 0).sort((a, b) => rank(a) - rank(b)).map(k => k.id);
+    });
+    lookup.catch(() => subjectCache.delete(wanted));
+    subjectCache.set(wanted, lookup);
+  }
+  return /** @type {Promise<number[]>} */ (subjectCache.get(wanted));
+}
 
 /**
  * Every TMDB keyword id that stands for this genre on TV ([] when it is not

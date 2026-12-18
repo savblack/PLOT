@@ -150,6 +150,8 @@ const GAP_MS = 120;
  * @property {boolean} hideKids Leave out kids and family titles.
  * @property {PickerSubject[]} [subjects] What it is about, from a typed sentence ("movies about zoos",
  *   pickerFromText.js). TMDB keywords, all of which a pick must carry. Absent when nothing was asked for.
+ * @property {PickerLike|null} [like] A title to find more like, from a typed sentence ("a show like Succession").
+ *   Picks come from TMDB's recommendations for it first, then from titles sharing its keywords. Absent when not asked.
  * @property {boolean} [kidsKeepAnimation] With hideKids, still allow animation. Smart lists set it: their weekly job
  *   (supabase/functions/_shared/smartListDigest.js) sends the same query and only hides Family and Kids.
  */
@@ -159,6 +161,68 @@ const GAP_MS = 120;
  * stand for them (from a TMDB keyword search, never guessed).
  * @typedef {{ name: string, ids: number[] }} PickerSubject
  */
+
+/**
+ * A title the viewer asked for more like: what a TMDB title search found for
+ * their words (the id is from that response, never guessed).
+ * @typedef {{ id: number, mediaType: 'movie'|'tv', title: string, year: string|null }} PickerLike
+ */
+/**
+ * The same, with what a draw reads from the title's TMDB details: its
+ * keywords and genres, and TMDB's recommendations for it.
+ * @typedef {PickerLike & { keywordIds?: number[], genreIds?: number[], recs?: any[] }} PickerLikeResolved
+ */
+
+/**
+ * The "like" title of a request, well-formed or not at all. Only the four
+ * stored fields: what a draw resolves is never kept.
+ * @param {unknown} value
+ * @returns {PickerLike|null}
+ */
+export function pickerLike(value) {
+  const v = /** @type {any} */ (value);
+  if (!v || typeof v !== 'object' || !Number.isInteger(v.id) || v.id <= 0) return null;
+  if ((v.mediaType !== 'movie' && v.mediaType !== 'tv') || typeof v.title !== 'string' || !v.title.trim()) return null;
+  return { id: v.id, mediaType: v.mediaType, title: v.title.trim().slice(0, 120), year: typeof v.year === 'string' && /^\d{4}$/.test(v.year) ? v.year : null };
+}
+
+/** Most of the title's keywords a "like" search asks TMDB for (any of them). */
+const LIKE_KEYWORDS = 8;
+/** Most of its genres the same search requires (all of them). */
+const LIKE_GENRES = 2;
+
+/** @type {Map<string, Promise<PickerLikeResolved>>} keyed `${type}:${id}`, for the session */
+const likeCache = new Map();
+
+/**
+ * Read the title's keywords, genres and TMDB recommendations: one details
+ * request, the same one a title page makes. Rejects when TMDB cannot be read;
+ * a failure is not remembered.
+ * @param {PickerLike} like
+ * @param {{ getMovieDetails: (id: number) => Promise<any>, getTVDetails: (id: number) => Promise<any> }} [client]
+ * @returns {Promise<PickerLikeResolved>}
+ */
+export function resolvePickerLike(like, client = tmdb) {
+  const key = `${like.mediaType}:${like.id}`;
+  if (!likeCache.has(key)) {
+    const read = Promise.resolve()
+      .then(() => (like.mediaType === 'tv' ? client.getTVDetails(like.id) : client.getMovieDetails(like.id)))
+      .then((d) => {
+        if (!d) throw new Error('Could not load the title from TMDB');
+        return {
+          keywordIds: (d.keywords?.results ?? d.keywords?.keywords ?? []).map(k => k.id),
+          genreIds: (d.genres || []).map(g => g.id),
+          recs: d.recommendations?.results ?? [],
+        };
+      });
+    read.catch(() => likeCache.delete(key));
+    likeCache.set(key, read);
+  }
+  return /** @type {Promise<any>} */ (likeCache.get(key)).then(found => ({ ...like, ...found }));
+}
+
+/** Whether a "like" request has anything to search wider with once the recommendations run out. @param {PickerOptions} options */
+export const likeCanWiden = (options) => (/** @type {PickerLikeResolved} */ (options.like)?.keywordIds?.length ?? 0) > 0;
 
 /** Most subjects one request carries. */
 export const PICKER_MAX_SUBJECTS = 2;
@@ -291,6 +355,8 @@ function sanitiseOptions(value) {
   // Optional, so a request without one keeps the shape it always had.
   const subjects = pickerSubjects(saved.subjects);
   if (subjects.length) options.subjects = subjects;
+  const like = pickerLike(saved.like);
+  if (like) options.like = like;
   return options;
 }
 
@@ -505,6 +571,7 @@ export function pickerSentence(options, { genres = [], hasServices = false } = {
   if (kind) parts.push({ text: S.thats, kind: 'plain' }, { text: `${kind},`, kind: 'filled' });
   else parts.push({ text: `${S.anyKind},`, kind: 'placeholder' });
   for (const subject of pickerSubjects(options.subjects)) parts.push({ text: `${S.about(subject.name)},`, kind: 'filled' });
+  if (pickerLike(options.like)) parts.push({ text: `${S.like(options.like.title)},`, kind: 'filled' });
   if (options.era !== 'any' && S.era[options.era]) parts.push({ text: `${S.era[options.era]},`, kind: 'filled' });
   if (options.minScore) parts.push({ text: `${S.rated(options.minScore)},`, kind: 'filled' });
   if (options.language) parts.push({ text: `${S.inLanguage(TONIGHT_PICKER.languages[options.language])},`, kind: 'filled' });
@@ -605,9 +672,12 @@ export function pickReason(item, options, { genres = [] } = {}) {
   if (options.mediaType !== 'tv' && options.maxRuntime && S.runtime(options.maxRuntime)) asked.push(S.runtime(options.maxRuntime));
   if (options.era && options.era !== 'any' && S.era[options.era]) asked.push(S.era[options.era]);
   if (options.minScore) asked.push(S.rated(options.minScore));
-  // Last, so it reads on from the rest ("funny, under 2 hours, about zoos");
-  // alone it needs a noun ("something about zoos").
-  if (about.length) asked.push((asked.length ? S.about : R.somethingAbout)(joinWithAnd(about)));
+  // Last, so they read on from the rest ("funny, under 2 hours, about zoos");
+  // with nothing before them they need a noun ("something like Succession").
+  const tail = [];
+  if (about.length) tail.push(S.about(joinWithAnd(about)));
+  if (pickerLike(options.like)) tail.push(S.like(options.like.title));
+  if (tail.length) asked.push(asked.length ? tail.join(', ') : R.something(tail.join(', ')));
   const lines = [];
   if (asked.length) lines.push(R.asked(asked.join(', ')));
   if (item.onWatchlist) lines.push(R.onWatchlist);
@@ -746,6 +816,13 @@ export function discoverParams(options, { providerIds, region, page = 1 }) {
   // (loadDiscoverPage leaves those out of a subject request).
   const subjects = pickerSubjects(options.subjects);
   if (subjects.length) params.with_keywords = subjects.length > 1 ? subjects.map(s => s.ids[0]).join(',') : subjects[0].ids.join('|');
+  // "Like Succession", once its details are read (resolvePickerLike): any of
+  // its keywords, and its genres when it is the same kind of title and no
+  // mood was asked for (movie and TV genre ids differ; keywords are shared).
+  // A typed subject keeps with_keywords.
+  const like = /** @type {PickerLikeResolved|null|undefined} */ (options.like);
+  if (like?.keywordIds?.length && !subjects.length) params.with_keywords = like.keywordIds.slice(0, LIKE_KEYWORDS).join('|');
+  if (like?.genreIds?.length && !real.length && like.mediaType === options.mediaType) params.with_genres = like.genreIds.slice(0, LIKE_GENRES).join(',');
   if (without.length) params.without_genres = [...new Set(without)].join(',');
   if (gte) params[`${dateKey}.gte`] = gte;
   if (lte) params[`${dateKey}.lte`] = lte;
@@ -825,7 +902,7 @@ export function drawFromPool(pool, count, { seen = new Set(), rng = Math.random 
 /** @type {Map<string, any>} keyed `${type}:${id}` */
 const detailsCache = new Map();
 /** Test seam. */
-export const _resetPickerCache = () => { detailsCache.clear(); _resetKeywordGenreCache(); };
+export const _resetPickerCache = () => { detailsCache.clear(); likeCache.clear(); _resetKeywordGenreCache(); };
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
@@ -924,6 +1001,70 @@ export async function loadWatchlistPool({
 }
 
 /**
+ * TMDB's recommendations for the "like" title that fit the rest of the
+ * request, minus watched titles. Empty when the request is for the other kind
+ * of title ("a movie like Succession"): recommendations are same-kind only,
+ * and the draw goes on to the wider keyword search.
+ *
+ * A recommendation lists its genres, date, score and language, so those are
+ * checked as they are. Length, format, services, a subject and the TV moods
+ * that are keywords need each title's details, fetched a few at a time and
+ * only when the request asks for one of them.
+ * @returns {Promise<{ pool: PickerCandidate[] }>}
+ */
+export async function loadLikePool({
+  options, providerIds, region, excludeIds = new Set(), savedIds = new Set(),
+  client = tmdb, gapMs = GAP_MS,
+}) {
+  const like = /** @type {PickerLikeResolved|null|undefined} */ (options.like);
+  const type = options.mediaType;
+  if (!like?.recs?.length || like.mediaType !== type) return { pool: [] };
+  const kids = hiddenKidsGenreIds(options);
+  const real = options.genreIds.filter(id => !isKeywordGenre(id));
+  const { gte, lte } = eraRange(options.era);
+  const date = (r) => (type === 'tv' ? r.first_air_date : r.release_date) || null;
+  const base = like.recs
+    .filter(r => r?.id && r.poster_path && r.id !== like.id && !excludeIds.has(r.id))
+    .filter(r => !(r.genre_ids || []).some(id => kids.has(id)))
+    .filter(r => !real.length || real.some(id => (r.genre_ids || []).includes(id)))
+    .filter(r => (!gte || (date(r) && date(r) >= gte)) && (!lte || (date(r) && date(r) <= lte)))
+    .filter(r => !options.minScore || (r.vote_average ?? 0) >= options.minScore)
+    .filter(r => !options.language || !r.original_language || r.original_language === options.language)
+    .map(r => ({
+      id: r.id,
+      media_type: type,
+      title: r.title ?? r.name,
+      poster_path: r.poster_path,
+      backdrop_path: r.backdrop_path ?? null,
+      release_date: date(r),
+      genre_ids: r.genre_ids || [],
+      runtime: null,
+      seasons: null,
+      miniseries: false,
+      vote_average: r.vote_average ?? null,
+      providers: [],
+      onWatchlist: savedIds.has(r.id),
+    }));
+  const needsDetails = options.onlyServices || formatNeedsDetails(options) || pickerSubjects(options.subjects).length > 0
+    || options.genreIds.some(isKeywordGenre) || (type === 'tv' ? options.maxEpisodeRuntime : options.maxRuntime) != null;
+  if (!needsDetails) return { pool: base };
+
+  const fits = (done) => done.filter(d => d.slim).map(({ item, slim }) => ({
+    ...item,
+    backdrop_path: slim.backdrop_path ?? item.backdrop_path,
+    genre_ids: slim.genre_ids.length ? slim.genre_ids : item.genre_ids,
+    runtime: slim.runtime,
+    seasons: slim.seasons,
+    miniseries: slim.miniseries,
+    original_language: slim.original_language,
+    keyword_ids: slim.keyword_ids,
+    providers: regionFlatrate({ 'watch/providers': slim.watchProviders }, region).filter(p => providerIds.includes(p.id)),
+  })).filter(c => matchesOptions(c, options, providerIds));
+  const walked = await walkDetails(client, type, base, { gapMs, until: (done) => fits(done).length >= POOL_TARGET });
+  return { pool: fits(walked) };
+}
+
+/**
  * One discover page for the options, minus watched titles. For season-count
  * formats, checks details for up to SEASON_CHECK_LIMIT results.
  * @returns {Promise<{ pool: PickerCandidate[], totalPages: number, totalResults: number }>}
@@ -936,7 +1077,8 @@ export async function loadDiscoverPage({
   // the keyword-backed genres (Horror, Romance and Thriller for shows) cannot
   // be asked for in the same query and are left out: "a scary show about
   // zoos" finds shows about zoos. pickReason only names a mood a pick has.
-  const options = pickerSubjects(asked.subjects).length
+  // The same goes for "like Succession", whose keywords take the param.
+  const options = pickerSubjects(asked.subjects).length || asked.like
     ? { ...asked, genreIds: asked.genreIds.filter(id => !isKeywordGenre(id)) }
     : asked;
   const type = options.mediaType;
@@ -963,7 +1105,8 @@ export async function loadDiscoverPage({
   const kids = hiddenKidsGenreIds(options);
   let pool = results
     .filter(r => !(r.genre_ids || []).some(id => kids.has(id)))
-    .filter(r => r?.id && r.poster_path && !excludeIds.has(r.id))
+    // Never the title they asked for more like.
+    .filter(r => r?.id && r.poster_path && !excludeIds.has(r.id) && !(options.like?.id === r.id && options.like.mediaType === type))
     .map(r => ({
       id: r.id,
       media_type: type,
@@ -1046,6 +1189,8 @@ export function pickerDrawPayload(options, { mode, resultCount, reroll, hasServi
     genre_count: options.genreIds?.length ?? 0,
     // A typed subject ("about zoos"): how many, never the words.
     subject_count: pickerSubjects(options.subjects).length,
+    // "Like Succession" was part of the request. Never the title.
+    has_like: !!pickerLike(options.like),
     // The card's one-of rows (Nov 16), so their use can be counted.
     min_score: options.minScore ?? null,
     max_minutes: (options.mediaType === 'tv' ? options.maxEpisodeRuntime : options.maxRuntime) ?? null,
@@ -1195,8 +1340,9 @@ export function useTonightPicker({ enabled, storage = null, userId, watchlistIte
     };
     const key = JSON.stringify([userId, opts, region, watchlistKey]);
     if (opts.genreIds.some(isKeywordGenre)) opts.keywordGenres = await resolveKeywordGenres(opts.genreIds);
+    if (opts.like) opts.like = await resolvePickerLike(opts.like);
     if (run.current.key !== key) {
-      run.current = { key, pool: [], seen: new Set(restoredSeen.current), page: 0, totalPages: 1, target: 0, exhausted: false };
+      run.current = { key, pool: [], seen: new Set(restoredSeen.current), page: 0, totalPages: 1, target: 0, exhausted: false, likeLoaded: false };
       restoredSeen.current = [];
     }
     const cur = run.current;
@@ -1222,11 +1368,21 @@ export function useTonightPicker({ enabled, storage = null, userId, watchlistIte
         cur.pool = pool;
         cur.exhausted = exhausted;
       } else {
-        if (cur.page >= cur.totalPages) break;
-        cur.page += 1;
         const savedIds = new Set((watchlistItems || [])
           .filter(i => (i.media_type || 'movie') === opts.mediaType)
           .map(i => Number(i.tmdb_id)));
+        // "Like Succession": TMDB's recommendations for it first. Only when
+        // they run short does the draw widen to titles sharing its keywords,
+        // and never to a search with nothing of the title in it.
+        if (opts.like && !cur.likeLoaded) {
+          cur.likeLoaded = true;
+          const { pool } = await loadLikePool({ options: opts, providerIds, region, excludeIds, savedIds });
+          cur.pool = pool;
+          continue;
+        }
+        if (opts.like && !likeCanWiden(opts)) { cur.totalPages = cur.page; break; }
+        if (cur.page >= cur.totalPages) break;
+        cur.page += 1;
         const { pool, totalPages } = await loadDiscoverPage({
           options: opts, providerIds, region, page: cur.page, excludeIds, savedIds,
         });
