@@ -43,12 +43,17 @@ on iphone".
 
 - Passed: `pnpm run check` (lint, mobile typecheck, build, bundle size), `pnpm run copy:check`, `node --test packages/core/tests/unit/libraryStageB.test.js` (7 of 7), web unit tests (853) and core unit tests (2089) inside `pnpm run test:unit`.
 - Failed, not caused by this change: `scripts/tests/titlePageIndexWrite.test.mjs` in `pnpm run test:unit`. It starts a local Postgres and `initdb` was refused shared memory on this machine (`shmget ... No space left on device`).
-- Pending: seeing it run. A Release build for the simulator "Plot Library test" (`1B0097ED-A6C3-4A1C-88A0-D3446E433FED`) was started with `npx expo run:ios --configuration Release --no-bundler`; log at `/tmp/plot-library-ios-build.log`.
+- Run on a device: Release build on simulator "Plot Library test" (`1B0097ED-A6C3-4A1C-88A0-D3446E433FED`, iPhone 17), Staging, test account `library-2026@plot.test` (Staging only; its password was not kept, sign up a new one). Driven with AXe. Seen working: the page, the pick-up card, In progress and Finished rows, a row's arrow into the whole shelf, Grid and List, the search box, the panel (sort, Released, Your rating), the count badge, the "4 titles · 2020s" line and Clear, New list, the Lists row, the picture opening the profile, a cover opening its title. Screenshots: `~/.bb/thread-storage/thr_u2k8nvzw8m/library-iphone/`.
+- Not seen: Dark theme, a Want row with titles in it (the test account had none), the Favorites and Insights rows (switched off), a rating filter with rated titles.
+
+## Found on the device, not fixed
+
+- The Released filter hides every title in In progress. `watching_progress` has no release date column, so those titles have no year. A real fix stores the year (a migration, which needs Savannah's yes) or looks it up from TMDB when the filter is used.
 
 ## Exact next action
 
-1. When the simulator build finishes, sign in with a Staging-only test account, open the Library tab and check: the rows, the hero card, the arrow into a shelf, a list opening, the search box, the panel, the badge and the "Clear" line, light and dark.
-2. Fix what that shows, then record the run in `docs/agents/web-mobile-parity.md`.
+1. Get Savannah's answers under "Still needed", and her choice on the In progress year gap.
+2. Add the run to `docs/agents/web-mobile-parity.md` and open a web parity issue.
 3. Open the pull request (title and body through `/unslop`; delete this file in the last commit before merge).
 
 ## Still needed from Savannah
