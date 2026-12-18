@@ -22,12 +22,7 @@ function allowed(settings: Notifications.NotificationPermissionsStatus) {
 }
 
 export async function registerPushToken(askPermission: boolean): Promise<'ok' | 'denied' | 'unavailable' | 'in_use'> {
-  if (!projectId || (Platform.OS !== 'ios' && Platform.OS !== 'android')) return 'unavailable';
-  if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync('title-alerts', {
-      name: 'Title alerts', importance: Notifications.AndroidImportance.DEFAULT,
-    });
-  }
+  if (!projectId || Platform.OS !== 'ios') return 'unavailable';
   let permission = await Notifications.getPermissionsAsync();
   if (!allowed(permission) && askPermission) permission = await Notifications.requestPermissionsAsync();
   if (!allowed(permission)) return 'denied';

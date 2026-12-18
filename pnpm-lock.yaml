@@ -260,18 +260,6 @@ importers:
         specifier: ^4.173.1
         version: 4.173.1(@types/node@26.6.12)(vitest@5.1.2)
 
-  apps/website:
-    devDependencies:
-      '@storybook/addon-docs':
-        specifier: ^10.6.9
-        version: 10.6.9(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(storybook@10.6.9(@types/react@19.3.0)(react@19.3.1))
-      '@storybook/html-vite':
-        specifier: ^10.6.9
-        version: 10.6.9(storybook@10.6.9(@types/react@19.3.0)(react@19.3.1))(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))
-      storybook:
-        specifier: ^10.6.9
-        version: 10.6.9(@types/react@19.3.0)(react@19.3.1)
-
   packages/core:
     dependencies:
       '@noble/hashes':
@@ -2648,17 +2636,6 @@ packages:
 
   '@storybook/global@5.0.0':
     resolution: {integrity: sha512-FcOqPAXACP0I3oJ/ws6/rrPT9WGhu915Cg8D02a9YxLo0DE9zI+a9A5gRGvmQ09fiWPukqI8ZAEoQEdWUKMQdQ==}
-
-  '@storybook/html-vite@10.6.9':
-    resolution: {integrity: sha512-n3Cw1CeLb6+BL72s/xLikDW3cdnJWQXWNADImZu12dQZ3iXeJizoiZJP+1SkHgCiggF9Bpa401v/HTewIK9Imw==}
-    peerDependencies:
-      storybook: ^10.6.9
-      vite: ^5.0.0 || ^6.0.0 || ^7.0.0 || ^8.0.0
-
-  '@storybook/html@10.6.9':
-    resolution: {integrity: sha512-qAKkiqtbo54fnEABpAILd6vUPMvWTHGgkNC655p6Ce0dxPHkGgJqLkkTtGuzrLCufFXJS3Zo9RTnhXcvTVkPFw==}
-    peerDependencies:
-      storybook: ^10.6.9
 
   '@storybook/icons@2.2.0':
     resolution: {integrity: sha512-FpUB/xizIrV1ILhCIYFo+TtQNN9YEoLjfcnAW0JtOXL+BcM2aisSysI0B54JMWDnljriXySBHgN6ps4s9lb75A==}
@@ -8579,19 +8556,6 @@ snapshots:
       vite: 8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1)
 
   '@storybook/global@5.0.0': {}
-
-  '@storybook/html-vite@10.6.9(storybook@10.6.9(@types/react@19.3.0)(react@19.3.1))(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))':
-    dependencies:
-      '@storybook/builder-vite': 10.6.9(storybook@10.6.9(@types/react@19.3.0)(react@19.3.1))(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))
-      '@storybook/html': 10.6.9(storybook@10.6.9(@types/react@19.3.0)(react@19.3.1))
-      storybook: 10.6.9(@types/react@19.3.0)(react@19.3.1)
-      vite: 8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1)
-
-  '@storybook/html@10.6.9(storybook@10.6.9(@types/react@19.3.0)(react@19.3.1))':
-    dependencies:
-      '@storybook/global': 5.0.0
-      storybook: 10.6.9(@types/react@19.3.0)(react@19.3.1)
-      ts-dedent: 2.3.0
 
   '@storybook/icons@2.2.0(react@19.3.1)':
     dependencies:

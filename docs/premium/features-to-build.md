@@ -52,7 +52,7 @@ Also since September: Just Decide is now called **Decide** and Free gets one pic
 | Deeper viewing stats | Built, Premium: a stat tile on History opens the titles behind it. The separate Insights page is hidden (`INSIGHTS_ENABLED = false`). | `packages/core/historyDrilldown.js`, `packages/core/features.js` |
 | Live calendar feed | Built, Premium. Free gets a one-time `.ics`. | `supabase/functions/calendar-feed/`, `upgradeSheet.reasons.calendarFeed` in `plansPage.js` |
 | Plex / Trakt | A one-off history import that Free accounts can use (`SHOW_MEDIA_SYNC_INTEGRATIONS = true`). The functions still answer `premium_required` for an ongoing sync action. Not sold as a Premium benefit. | `apps/web/src/launchFeatures.js`, `supabase/functions/media-sync/index.ts`, `supabase/functions/trakt-sync/index.ts` |
-| Watch together and Compare | **Deleted** (PR #1859). Tables and `packages/core/tasteOverlap.js` are kept. The design doc is archived. | `docs/ops/pivot-cut-flags.md`, `docs/design/watch-together/README.md` |
+| Watch together and Compare | **Deleted** (PR #1859). Tables are kept. The design doc is in git history. | `docs/ops/pivot-cut-flags.md` |
 | Shared (collaborative) lists | Kept and on by default: members view and edit lists they were invited to. Adding new people is paused. | `apps/web/src/launchFeatures.js`, `docs/ops/pivot-cut-flags.md` |
 | Following people, person alerts, season-ready alerts | **Hidden** (`FOLLOWS_ENABLED`, `PERSON_ALERTS_ENABLED` are `false`). Their two scheduled jobs are paused. Person pages are back on (`TALENT_PAGES_ENABLED = true`). | `packages/core/features.js`, `supabase/migrations/20261204140000_pause_hidden_feature_jobs.sql` |
 | Customize (themes, app icons, pinned shelves, custom artwork) | **Hidden** (`CUSTOM_LOOKS_ENABLED = false`). Light, Dark, System and the free Customize Home stay. | `packages/core/features.js`, `docs/ops/pivot-cut-flags.md` |
@@ -170,7 +170,7 @@ Settings shows the Plex and Trakt rows on web and iPhone (`SHOW_MEDIA_SYNC_INTEG
 
 ### 5.3 Watch together and Compare: deleted
 
-Removed from Plot on 2 December 2026 (PR #1848 hid them, PR #1859 deleted them, PR #1889 closed sessions left live). Tables and `packages/core/tasteOverlap.js` are kept. Current state: `docs/ops/pivot-cut-flags.md`. Archived design: `docs/design/watch-together/README.md`.
+Removed from Plot on 2 December 2026 (PR #1848 hid them, PR #1859 deleted them, PR #1889 closed sessions left live). Tables are kept. Current state: `docs/ops/pivot-cut-flags.md`.
 
 ### 5.4 Shared (collaborative) lists: kept, adding people paused
 
