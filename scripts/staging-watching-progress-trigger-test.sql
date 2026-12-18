@@ -59,12 +59,18 @@ from public.watching_progress where tmdb_id = -1;
 
 \echo ''
 \echo '=== release date (as A) ==='
--- Filling in the first air date, as fillReleaseDates writes it
+-- Filling in the first air date and the genres, as fillShowFacts writes them
 -- (20261218120000). It is not watching, so the show keeps its place.
 update public.watching_progress set updated_at = '2026-01-01T00:00:00Z' where tmdb_id = -1;
-update public.watching_progress set release_date = '2020-02-03' where tmdb_id = -1 and release_date is null;
-select case when updated_at = '2026-01-01T00:00:00Z' and release_date = '2020-02-03' then 'PASS' else 'FAIL' end
-  || '  filling in the release date keeps updated_at (no jump to the front)'
+update public.watching_progress set release_date = '2020-02-03', genre_ids = '{18,35}' where tmdb_id = -1;
+select case when updated_at = '2026-01-01T00:00:00Z' and release_date = '2020-02-03' and genre_ids = '{18,35}' then 'PASS' else 'FAIL' end
+  || '  filling in the release date and genres keeps updated_at (no jump to the front)'
+from public.watching_progress where tmdb_id = -1;
+
+-- The genres alone (a show TMDB has no date for).
+update public.watching_progress set genre_ids = '{18}' where tmdb_id = -1;
+select case when updated_at = '2026-01-01T00:00:00Z' and genre_ids = '{18}' then 'PASS' else 'FAIL' end
+  || '  filling in the genres alone keeps updated_at'
 from public.watching_progress where tmdb_id = -1;
 
 -- A tick that also carries a date is still a tick.

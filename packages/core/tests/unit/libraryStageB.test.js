@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  filterLibrary, libraryCounts, libraryFilterCount, libraryFiltersAppliedProps, libraryItem, libraryListCard, libraryPage,
-  libraryPrefsKey, libraryShelves, parseLibraryPrefs, refineLibrary, sortLibrary, NO_LIBRARY_FILTERS,
+  filterLibrary, libraryCounts, libraryFilterCount, libraryFiltersAppliedProps, libraryGenres, libraryItem, libraryListCard,
+  libraryPage, libraryPrefsKey, libraryServiceCandidates, libraryShelves, parseLibraryPrefs, refineLibrary, sortLibrary,
+  NO_LIBRARY_FILTERS,
 } from '../../libraryStageB.js';
+import { isOnMyServices, nextToCheck } from '../../useLibraryAvailability.js';
 
 // Made-up titles: negative ids are not TMDB ids.
 const row = (id, extra = {}) => ({ tmdb_id: id, media_type: 'movie', title: `T${id}`, poster_path: null, ...extra });
@@ -103,6 +105,75 @@ test('the filter count is the number on the button, and closing the panel untouc
   assert.equal(libraryFiltersAppliedProps({ filters: NO_LIBRARY_FILTERS, sort: 'title', kind: 'all', matches: 9 }), null);
   assert.deepEqual(
     libraryFiltersAppliedProps({ filters: { decade: '2010s', rating: '5' }, sort: 'title', kind: 'tv', matches: 3 }),
-    { decade: '2010s', rating: '5', sort: 'title', kind: 'tv', matches: 3 },
+    { decade: '2010s', rating: '5', genre: 'any', services: false, sort: 'title', kind: 'tv', matches: 3 },
   );
+  assert.equal(libraryFilterCount({ ...NO_LIBRARY_FILTERS, genre: 18, services: true }), 2);
+  assert.deepEqual(
+    libraryFiltersAppliedProps({ filters: { ...NO_LIBRARY_FILTERS, genre: 18, services: true }, sort: 'rating', kind: 'all', matches: 1 }),
+    { decade: 'any', rating: 'any', genre: 18, services: true, sort: 'rating', kind: 'all', matches: 1 },
+  );
+});
+
+// Genre ids here are labels for the test, paired with made-up names.
+const GENRES = [{ id: 35, name: 'Comedy' }, { id: 18, name: 'Drama' }, { id: 27, name: 'Horror' }];
+const genreShelves = () => libraryShelves({
+  watchlist: [row(-1, { title: 'Saved drama', genre_ids: [18], created_at: '2026-01-03' }), row(-2, { title: 'Saved, no genres', created_at: '2026-01-02' })],
+  watching: [{ tmdb_id: -3, title: 'Show', genre_ids: [35, 18], updated_at: '2026-01-05' }],
+  history: [
+    row(-4, { title: 'Funny', genre_ids: [35], rating: 6, watched_at: '2026-01-04' }),
+    row(-5, { title: 'Best', genre_ids: [18], rating: 10, watched_at: '2026-01-01' }),
+    row(-6, { title: 'Unrated', genre_ids: [18], watched_at: '2026-01-06' }),
+  ],
+});
+
+test('the Genre filter offers only genres on the shelves, A to Z, and narrows every shelf', () => {
+  const shelves = genreShelves();
+  assert.deepEqual(libraryGenres(shelves, 'all', GENRES).map(g => g.name), ['Comedy', 'Drama']);
+  assert.deepEqual(libraryGenres(shelves, 'tv', GENRES).map(g => g.name), ['Comedy', 'Drama']);
+  assert.deepEqual(libraryGenres(libraryShelves({}), 'all', GENRES), []);
+  const drama = libraryPage(shelves, { filters: { ...NO_LIBRARY_FILTERS, genre: 18 } });
+  // A title saved without genres fails every genre.
+  assert.deepEqual([drama.want.map(i => i.title), drama.watching.length, drama.watched.map(i => i.title)], [['Saved drama'], 1, ['Unrated', 'Best']]);
+  assert.equal(libraryPage(shelves, { filters: { ...NO_LIBRARY_FILTERS, genre: 27 } }).total, 0);
+});
+
+test('Your rating sorts highest first, with unrated titles last', () => {
+  const page = libraryPage(genreShelves(), { sort: 'rating' });
+  assert.deepEqual(page.watched.map(i => i.title), ['Best', 'Funny', 'Unrated']);
+  assert.equal(parseLibraryPrefs('{"sort":"rating"}').sort, 'rating');
+});
+
+test('only on my services: Watching then Want are looked up, Finished is empty, and an unknown title is left out', () => {
+  const shelves = genreShelves();
+  const on = { ...NO_LIBRARY_FILTERS, services: true };
+  assert.deepEqual(libraryServiceCandidates(shelves, { filters: NO_LIBRARY_FILTERS }), []);
+  assert.deepEqual(libraryServiceCandidates(shelves, { filters: on }).map(i => i.key), ['tv:-3', 'movie:-1', 'movie:-2']);
+  // Another filter narrows what is looked up; a rating filter leaves nothing to look up.
+  assert.deepEqual(libraryServiceCandidates(shelves, { filters: { ...on, genre: 18 } }).map(i => i.key), ['tv:-3', 'movie:-1']);
+  assert.deepEqual(libraryServiceCandidates(shelves, { filters: { ...on, rating: '5' } }), []);
+  const none = libraryPage(shelves, { filters: on });
+  assert.equal(none.total, 0);
+  const some = libraryPage(shelves, { filters: on, available: new Set(['movie:-1', 'movie:-4']) });
+  assert.deepEqual([some.want.map(i => i.title), some.watching.length, some.watched.length, some.total], [['Saved drama'], 0, 0, 1]);
+});
+
+test('a title is on my services when one of its services is mine; an unreadable one is not', async () => {
+  const item = { tmdbId: -1, mediaType: 'movie' };
+  const calls = [];
+  const load = async (title, ctx) => { calls.push([title, ctx.region]); return [{ id: 8 }, { id: 9 }]; };
+  assert.equal(await isOnMyServices(item, { region: 'US', providerIds: [9], load }), true);
+  assert.deepEqual(calls, [[{ id: -1, media_type: 'movie' }, 'US']]);
+  assert.equal(await isOnMyServices(item, { region: 'US', providerIds: [7], load }), false);
+  assert.equal(await isOnMyServices(item, { region: 'US', providerIds: [9], load: async () => null }), false);
+  assert.equal(await isOnMyServices(item, { region: 'US', providerIds: [9], load: async () => { throw new Error('offline'); } }), false);
+  // Nobody to match against: no lookup at all.
+  assert.equal(await isOnMyServices(item, { region: 'US', providerIds: [], load: async () => { throw new Error('should not run'); } }), false);
+});
+
+test('lookups are rationed: only titles with no answer, up to what is left of the allowance', () => {
+  const items = [{ key: 'a' }, { key: 'b' }, { key: 'c' }, { key: 'd' }];
+  const known = new Map([['b', false]]);
+  assert.deepEqual(nextToCheck(items, known, 2, 0).map(i => i.key), ['a', 'c']);
+  assert.deepEqual(nextToCheck(items, known, 3, 2).map(i => i.key), ['a']);
+  assert.deepEqual(nextToCheck(items, known, 2, 2), []);
 });

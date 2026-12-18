@@ -30,7 +30,7 @@ export const LIBRARY_STAGE_B = {
   views: { grid: 'Grid', list: MEDIA_PANEL.list },
   sort: 'Sort',
   sortBy: 'Sort by',
-  sorts: { recent: CUSTOM_LISTS.watchingSort.recently_added, title: CUSTOM_LISTS.titleAscending, year: 'Release year' },
+  sorts: { recent: CUSTOM_LISTS.watchingSort.recently_added, title: CUSTOM_LISTS.titleAscending, year: 'Release year', rating: MEDIA_PANEL.yourRating },
   newList: 'New list',
 
   cardMeta: (year, kind) => [year, kind].filter(Boolean).join(' · '),
@@ -91,6 +91,16 @@ export const LIBRARY_STAGE_B = {
     },
     rating: MEDIA_PANEL.yourRating,
     ratings: { any: TONIGHT_PICKER.anyAnswer, '4up': '4 stars and up', 5: '5 stars', unrated: 'Not rated yet' },
+    genre: MEDIA.genreHeading,
+    anyGenre: TONIGHT_PICKER.anyAnswer,
+    // Where a title streams is looked up live, a batch at a time (useLibraryAvailability.js).
+    services: TONIGHT_PICKER.onlyServices,
+    servicesMissing: TONIGHT_PICKER.onlyServicesMissing,
+    servicesNote: 'Looks at what you have not finished yet.',
+    checking: 'Checking your services',
+    /** @param {number} n @param {number} total */
+    checked: (n, total) => `Checked ${n} of ${total}`,
+    checkMore: 'Check more',
     clearAll: TONIGHT_PICKER.chips.clearAll,
     clear: SEARCH_PALETTE.clearRecent,
     /** The panel's button. @param {number} n */
@@ -99,6 +109,14 @@ export const LIBRARY_STAGE_B = {
     filtersLine: (n, names) => [titleCount(n), ...names].join(' · '),
     noMatches: { title: CUSTOM_LISTS.noMatchingTitles, body: 'Try another search, or clear the filters.' },
 
-    insights: { title: INSIGHTS_VIEW.title, sub: 'Your numbers, and what they say about you', open: 'Open Insights' },
+    insights: {
+      title: INSIGHTS_VIEW.title,
+      sub: 'Your numbers, and what they say about you',
+      open: 'Open Insights',
+      // On the card: the small line over the type's name, and what stands in for
+      // the name until the Insights page has worked one out.
+      typeLabel: 'Your watching type',
+      typeUnknown: 'See how you watch',
+    },
   },
 };

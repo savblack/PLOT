@@ -16,24 +16,34 @@
  *
  * Favorites and Insights have a row each in the mockup. Both are behind their
  * own switches in @plot/core/features.js (FAVOURITES_ENABLED,
- * INSIGHTS_ENABLED) and appear here when those are on. Genre and "only on my
- * services" are in the mockup's panel and not here: a saved title does not
- * carry its genres or where it streams. Renaming, sharing and deleting a list
- * are not on this screen yet.
+ * INSIGHTS_ENABLED) and appear here when those are on. The Insights card names
+ * the watching type the Insights page last worked out (insightsTypeKey).
+ *
+ * "Only on my services" looks each title up live, a batch at a time
+ * (@plot/core/useLibraryAvailability.js): where a title streams is not kept
+ * with it. While it is on, Finished is empty and a line under the chips says
+ * how far the lookup has got. Renaming, sharing and deleting a list are not on
+ * this screen yet.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { HISTORY_STAGE_B } from '@plot/core/copy/historyStageB.js';
 import { SMART_LIST_STAGE_B } from '@plot/core/copy/smartListStageB.js';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  libraryFilterCount, libraryFiltersAppliedProps, libraryItem, libraryListCard, libraryPage, libraryPrefsKey, libraryShelves,
+  libraryFilterCount, libraryFiltersAppliedProps, libraryGenres, libraryItem, libraryListCard, libraryPage, libraryPrefsKey,
+  libraryServiceCandidates, libraryShelves,
   parseLibraryPrefs, LIBRARY_DECADES, LIBRARY_KINDS, LIBRARY_RATINGS, LIBRARY_SORTS, LIBRARY_VIEWS, NO_LIBRARY_FILTERS,
   type LibraryDecade, type LibraryFilters, type LibraryItem, type LibraryKind, type LibraryRating, type LibrarySort,
   type LibraryViewMode,
 } from '@plot/core/libraryStageB.js';
 import { useContinueWatching } from '@plot/core/useHomeShelves.js';
+import { useLibraryAvailability } from '@plot/core/useLibraryAvailability.js';
+import { useGenres } from '@plot/core/useGenres.js';
+import { pickerProviderIds } from '@plot/core/tonightPicker.js';
+import { DEFAULT_REGION } from '@plot/core/regions.js';
+import { insightsTypeKey } from '@plot/core/insightsStageB.js';
 import { FAVOURITES_ENABLED, INSIGHTS_ENABLED } from '@plot/core/features.js';
 import { buildTitleShareUrl } from '@plot/core/sharing.js';
 import { SHARING } from '@plot/core/copy/sharing.js';
@@ -89,6 +99,9 @@ const COLUMNS = 3;
 // The ink colour behind a button on artwork, in both themes.
 const ON_ART = 'rgba(41,41,36,0.72)';
 const NO_ROWS: never[] = [];
+type Genre = { id: number; name: string };
+// Behind the words on the Insights card, in both themes.
+const CARD_SCRIM = 'rgba(26,20,18,0.62)';
 const HIT = { top: 8, bottom: 8, left: 8, right: 8 };
 
 type Styles = ReturnType<typeof makeStyles>;
@@ -132,10 +145,26 @@ export default function LibraryStageB() {
     () => libraryShelves({ watchlist: watchlist.items || NO_ROWS, watching: watching.items || NO_ROWS, history: history.entries || NO_ROWS }),
     [watchlist.items, watching.items, history.entries],
   );
+  // "Only on my services": each title in Watching and Want is looked up live, a batch at a time.
+  const providerIds: number[] = useMemo(() => pickerProviderIds(profile?.streaming_providers), [profile?.streaming_providers]);
+  const candidates: LibraryItem[] = useMemo(
+    () => libraryServiceCandidates(shelves, { kind, query, filters, sort: prefs.sort }),
+    [shelves, kind, query, filters, prefs.sort],
+  );
+  const services = useLibraryAvailability({
+    enabled: filters.services, items: candidates, region: profile?.region || DEFAULT_REGION, providerIds,
+  });
   // Every shelf after the chip, the search box, the filters and the sort.
   const page = useMemo(
-    () => libraryPage(shelves, { kind, query, filters, sort: prefs.sort }),
-    [shelves, kind, query, filters, prefs.sort],
+    () => libraryPage(shelves, { kind, query, filters, sort: prefs.sort, available: services.available }),
+    [shelves, kind, query, filters, prefs.sort, services.available],
+  );
+  // The Genre filter offers only genres a title here carries.
+  const { genres } = useGenres();
+  const genreOptions: Genre[] = useMemo(() => libraryGenres(shelves, kind, genres as Genre[]), [shelves, kind, genres]);
+  const genreLabels: Record<string, string> = useMemo(
+    () => Object.fromEntries([['any', PG.anyGenre], ...genreOptions.map(g => [String(g.id), g.name])]),
+    [genreOptions],
   );
   const filterCount = libraryFilterCount(filters);
   const narrowed = filterCount > 0 || query.trim() !== '';
@@ -166,8 +195,18 @@ export default function LibraryStageB() {
     if (!FAVOURITES_ENABLED) return NO_ROWS;
     const rows: unknown[] = favorites?.favorites || NO_ROWS;
     const all = rows.flatMap(row => { const item = libraryItem(row); return item ? [item] : []; });
-    return libraryPage({ want: all, watching: NO_ROWS, watched: NO_ROWS }, { kind, query, filters, sort: prefs.sort }).want;
+    // Favorites are not looked up for "only on my services"; that switch leaves them as they are.
+    return libraryPage({ want: all, watching: NO_ROWS, watched: NO_ROWS }, { kind, query, filters: { ...filters, services: false }, sort: prefs.sort }).want;
   }, [favorites?.favorites, kind, query, filters, prefs.sort]);
+
+  // The watching type the Insights page last worked out, for the Insights card.
+  const [typeName, setTypeName] = useState<string | null>(null);
+  useEffect(() => {
+    if (!INSIGHTS_ENABLED || !userId) return;
+    let active = true;
+    readStorage(insightsTypeKey(userId)).then(stored => { if (active) setTypeName(stored || null); });
+    return () => { active = false; };
+  }, [userId]);
 
   // Free accounts have a cap on lists; the database is the authority and this is the friendlier notice.
   const [creating, setCreating] = useState(false);
@@ -191,7 +230,7 @@ export default function LibraryStageB() {
   const closeSheet = () => {
     setSheet(false);
     const was = filtersAtOpen.current;
-    if (was.decade === filters.decade && was.rating === filters.rating) return;
+    if (was.decade === filters.decade && was.rating === filters.rating && was.genre === filters.genre && was.services === filters.services) return;
     const props = libraryFiltersAppliedProps({ filters, sort: prefs.sort, kind, matches: page.total });
     if (props) track(EVENTS.LIBRARY_FILTERS_APPLIED, props);
   };
@@ -222,10 +261,23 @@ export default function LibraryStageB() {
   const filterNames = [
     ...(filters.decade !== 'any' ? [DECADE_LABELS[filters.decade]] : []),
     ...(filters.rating !== 'any' ? [RATING_LABELS[filters.rating]] : []),
+    ...(filters.genre !== 'any' ? [genreLabels[String(filters.genre)] ?? PG.genre] : []),
+    ...(filters.services ? [PG.services] : []),
   ];
+  const insightsArt = posterUrl(shelves.watched[0]?.posterPath, 'w780');
   const nothingSaved = !narrowed && kind === 'all' && page.total === 0 && lists.length === 0;
   const back = () => { if (openList) setOpenListId(null); else setView('page'); };
   const onPage = view === 'page' && !openList;
+
+  // How far "only on my services" has got, while there is more to look up.
+  const servicesLine = filters.services && (services.checking || services.hasMore) ? (
+    <View style={styles.filtersLine} accessibilityLiveRegion="polite">
+      <Text style={styles.filtersText} numberOfLines={1}>
+        {services.checking ? PG.checking : PG.checked(services.checked, services.total)}
+      </Text>
+      {services.hasMore ? <TextLink label={PG.checkMore} onPress={services.more} quiet /> : null}
+    </View>
+  ) : null;
 
   const chips = (
     <ScrollView
@@ -328,6 +380,7 @@ export default function LibraryStageB() {
                 <TextLink label={PG.clear} onPress={clearAll} quiet />
               </View>
             ) : null}
+            {servicesLine}
           </View>
         ) : (
           <View style={styles.top}>
@@ -340,6 +393,7 @@ export default function LibraryStageB() {
               </Text>
             </View>
             {shelfView && !openList ? chips : null}
+            {shelfView && !openList ? servicesLine : null}
           </View>
         )}
 
@@ -380,7 +434,7 @@ export default function LibraryStageB() {
                 />
               ) : null}
 
-              {page.total === 0 ? (
+              {page.total === 0 && !services.checking ? (
                 narrowed
                   ? <EmptyNote empty={PG.noMatches} styles={styles} />
                   : kind === 'all'
@@ -402,13 +456,23 @@ export default function LibraryStageB() {
               {INSIGHTS_ENABLED && shelves.watched.length > 0 && !narrowed ? (
                 <View style={styles.section}>
                   <SectionHead title={PG.insights.title} sub={PG.insights.sub} onOpen={() => router.push('/(app)/insights' as Href)} openLabel={PG.insights.open} styles={styles} colors={colors} />
-                  <TouchableOpacity style={styles.insights} activeOpacity={0.85} onPress={() => router.push('/(app)/insights' as Href)} accessibilityRole="button" accessibilityLabel={PG.insights.open}>
-                    {([['all', L.tabs.watched], ['movie', CHIP_LABELS.movie], ['tv', CHIP_LABELS.tv], ['anime', CHIP_LABELS.anime]] as [LibraryKind, string][]).map(([id, label]) => (
-                      <View key={id} style={styles.insightsTile}>
-                        <Text style={styles.insightsNumber} numberOfLines={1}>{id === 'all' ? shelves.watched.length : shelves.watched.filter(item => item.kind === id).length}</Text>
-                        <Text style={styles.insightsLabel} numberOfLines={1}>{label}</Text>
-                      </View>
-                    ))}
+                  <TouchableOpacity style={styles.insights} activeOpacity={0.9} onPress={() => router.push('/(app)/insights' as Href)} accessibilityRole="button" accessibilityLabel={PG.insights.open}>
+                    {/* Artwork from the title finished last, under a scrim so the words read. */}
+                    {insightsArt ? <Image source={{ uri: insightsArt }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
+                    <View style={[StyleSheet.absoluteFill, styles.insightsScrim]} pointerEvents="none" />
+                    <View style={styles.insightsBadge}><Text style={styles.insightsBadgeText} numberOfLines={1}>{PG.insights.title.toUpperCase()}</Text></View>
+                    <View style={styles.insightsWords}>
+                      <Text style={styles.insightsLabel} numberOfLines={1}>{PG.insights.typeLabel.toUpperCase()}</Text>
+                      <Text style={styles.insightsName} numberOfLines={2}>{typeName ?? PG.insights.typeUnknown}</Text>
+                    </View>
+                    <View style={styles.insightsTiles}>
+                      {([['all', L.tabs.watched], ['movie', CHIP_LABELS.movie], ['tv', CHIP_LABELS.tv], ['anime', CHIP_LABELS.anime]] as [LibraryKind, string][]).map(([id, label]) => (
+                        <View key={id} style={styles.insightsTile}>
+                          <Text style={styles.insightsNumber} numberOfLines={1}>{id === 'all' ? shelves.watched.length : shelves.watched.filter(item => item.kind === id).length}</Text>
+                          <Text style={styles.insightsTileLabel} numberOfLines={1}>{label}</Text>
+                        </View>
+                      ))}
+                    </View>
                   </TouchableOpacity>
                 </View>
               ) : null}
@@ -512,8 +576,31 @@ export default function LibraryStageB() {
       >
         <View style={styles.sheetBody}>
           <Choice label={L.sortBy} options={LIBRARY_SORTS as readonly LibrarySort[]} labels={SORT_LABELS} value={prefs.sort} onPick={sort => savePrefs({ sort })} styles={styles} />
+          {genreOptions.length > 0 ? (
+            <Choice
+              label={PG.genre}
+              options={['any', ...genreOptions.map(g => String(g.id))]}
+              labels={genreLabels}
+              value={String(filters.genre)}
+              onPick={id => setFilters({ ...filters, genre: id === 'any' ? 'any' : Number(id) })}
+              styles={styles}
+            />
+          ) : null}
           <Choice label={PG.released} options={DECADES} labels={DECADE_LABELS} value={filters.decade} onPick={decade => setFilters({ ...filters, decade })} styles={styles} />
           <Choice label={PG.rating} options={RATINGS} labels={RATING_LABELS} value={filters.rating} onPick={rating => setFilters({ ...filters, rating })} styles={styles} />
+          <View style={styles.switchRow}>
+            <View style={styles.switchText}>
+              <Text style={styles.switchLabel}>{PG.services}</Text>
+              <Text style={styles.switchNote}>{providerIds.length ? PG.servicesNote : PG.servicesMissing}</Text>
+            </View>
+            <Switch
+              value={filters.services}
+              onValueChange={on => setFilters({ ...filters, services: on })}
+              disabled={!providerIds.length}
+              trackColor={{ true: colors.accent, false: colors.borderStrong }}
+              accessibilityLabel={PG.services}
+            />
+          </View>
         </View>
       </BottomSheet>
       <UpgradeSheet visible={capNotice} reason="lists" onClose={() => setCapNotice(false)} onCompare={() => router.push(PREMIUM_SETTINGS_PATH as Href)} />
@@ -774,10 +861,17 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   sectionTitle: { fontFamily: fontFamily.displaySemi, fontSize: 24, lineHeight: 28, color: colors.textPrimary },
   sectionSub: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
   listRail: { flexDirection: 'row', gap: spacing.md, paddingHorizontal: spacing.lg },
-  insights: { flexDirection: 'row', gap: spacing.sm, padding: spacing.lg, borderRadius: radii.lg, backgroundColor: colors.surface },
-  insightsTile: { flex: 1, minWidth: 0, alignItems: 'center', gap: 2 },
-  insightsNumber: { fontFamily: fontFamily.displaySemi, fontSize: 18, lineHeight: 24, color: colors.textPrimary },
-  insightsLabel: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
+  insights: { minHeight: 300, justifyContent: 'space-between', gap: spacing.lg, padding: spacing.lg, borderRadius: radii.lg, overflow: 'hidden', backgroundColor: colors.textPrimary },
+  insightsScrim: { backgroundColor: CARD_SCRIM },
+  insightsBadge: { alignSelf: 'flex-start', paddingVertical: 5, paddingHorizontal: 10, borderRadius: radii.pill, backgroundColor: ON_ART },
+  insightsBadgeText: { fontFamily: fontFamily.sansBold, fontSize: 11, lineHeight: 14, letterSpacing: 0.8, color: colors.imageTextPrimary },
+  insightsWords: { gap: 4 },
+  insightsLabel: { fontFamily: fontFamily.sansBold, fontSize: 11, lineHeight: 14, letterSpacing: 0.8, color: colors.imageTextPrimary, opacity: 0.8 },
+  insightsName: { fontFamily: fontFamily.display, fontSize: 28, lineHeight: 32, color: colors.imageTextPrimary },
+  insightsTiles: { flexDirection: 'row', gap: spacing.sm },
+  insightsTile: { flex: 1, minWidth: 0, alignItems: 'center', gap: 2, paddingVertical: spacing.md, borderRadius: radii.md, backgroundColor: ON_ART },
+  insightsNumber: { fontFamily: fontFamily.displaySemi, fontSize: 18, lineHeight: 24, color: colors.imageTextPrimary },
+  insightsTileLabel: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.imageTextPrimary, opacity: 0.8 },
 
   // ── Sheets ──
   sheetBody: { gap: spacing.xl },
@@ -785,6 +879,10 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   choice: { gap: 10 },
   choiceLabel: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.textSecondary },
   choiceChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+  switchText: { flex: 1, minWidth: 0, gap: 2 },
+  switchLabel: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },
+  switchNote: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
   nameInput: { backgroundColor: colors.surface, borderRadius: radii.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, fontFamily: fontFamily.sans, fontSize: fontSize.md, color: colors.textPrimary, borderWidth: 1, borderColor: colors.border },
   nameError: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
 });

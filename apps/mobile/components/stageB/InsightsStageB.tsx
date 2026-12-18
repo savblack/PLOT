@@ -28,12 +28,13 @@ import { activationNudgeSources } from '@plot/core/activationNudge.js';
 import { getConfig } from '@plot/core/config.js';
 import { IMPORT_ENTRY_POINTS } from '@plot/core/importPipeline.js';
 import { FREE_PERIODS, INSIGHT_PERIODS, insightsOpenedProps, periodEntries } from '@plot/core/insights.js';
-import { insightPeriodFor, insightsSummary, type InsightBar, type InsightTake, type InsightTile } from '@plot/core/insightsStageB.js';
+import { insightPeriodFor, insightsSummary, insightsTypeKey, type InsightBar, type InsightTake, type InsightTile } from '@plot/core/insightsStageB.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
 import { useGenres } from '@plot/core/useGenres.js';
 import { useHistoryDetails } from '@plot/core/useHistoryDetails.js';
 import { COMMON } from '@plot/core/copy/common.js';
 import { INSIGHTS_STAGE_B } from '@plot/core/copy/insightsStageB.js';
+import { writeStorage } from '../../lib/storage';
 import { track, EVENTS } from '../../lib/analytics';
 import { PREMIUM_SETTINGS_PATH } from '../../lib/premium';
 import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
@@ -100,6 +101,11 @@ export default function InsightsStageB() {
     }),
     [entries, period, premium, today, details, genres],
   );
+  // The Library's Insights card names the type from here (insightsTypeKey).
+  const typeName = !working && summary.type ? summary.type.name : null;
+  useEffect(() => {
+    if (userId && typeName) void writeStorage(insightsTypeKey(userId), typeName);
+  }, [userId, typeName]);
   const importSources: ImportSource[] = useMemo(() => activationNudgeSources(getConfig()), []);
 
   // The upgrade sheet for deeper stats; it reports the gate itself, as on the current screen.

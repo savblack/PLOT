@@ -8,7 +8,7 @@ import {
 import { readLatestWatching, readWatchingActivity } from '../../watchingActivity.js';
 import { continueWatchingItems } from '../../continueWatching.js';
 import { continueWatchingIds } from '../../useHomeShelves.js';
-import { fillReleaseDates, replaceWatchingRow, restorePointer, rowsMissingReleaseDate } from '../../useWatching.js';
+import { fillShowFacts, replaceWatchingRow, restorePointer, rowsMissingShowFacts, showFactsPatch } from '../../useWatching.js';
 
 // Ids are negative on purpose: not TMDB ids (AGENTS.md: never guess one).
 const row = (id, updated_at, extra = {}) => ({ tmdb_id: id, title: `Show ${id}`, current_season: 1, current_episode: 2, updated_at, ...extra });
@@ -161,59 +161,71 @@ test('undoing a tick writes the old updated_at back, so the show returns to its 
   assert.deepEqual(ids(sortWatching(client.__db.tables.watching_progress)), [-1, -2]);
 });
 
-/* ── First air dates (20261218120000) ── */
+/* ── First air dates and genres (20261218120000) ── */
 
-test('only shows with no date that were not tried are looked up, within the session limit', () => {
-  const rows = [row(-1, 'x', { release_date: '2020-01-01' }), row(-2, 'x'), row(-3, 'x', { release_date: null }), row(-4, 'x')];
-  assert.deepEqual(ids(rowsMissingReleaseDate(rows, new Set())), [-2, -3, -4]);
-  assert.deepEqual(ids(rowsMissingReleaseDate(rows, new Set([-2]))), [-3, -4]);
-  assert.deepEqual(ids(rowsMissingReleaseDate(rows, new Set([-2]), 2)), [-3]);
-  assert.deepEqual(ids(rowsMissingReleaseDate(rows, new Set([-9, -8]), 2)), []);
+test('only shows missing a date or genres that were not tried are looked up, within the session limit', () => {
+  const full = { release_date: '2020-01-01', genre_ids: [18] };
+  const rows = [row(-1, 'x', full), row(-2, 'x'), row(-3, 'x', { release_date: '2020-01-01', genre_ids: null }), row(-4, 'x', { release_date: null, genre_ids: [] })];
+  assert.deepEqual(ids(rowsMissingShowFacts(rows, new Set())), [-2, -3, -4]);
+  assert.deepEqual(ids(rowsMissingShowFacts(rows, new Set([-2]))), [-3, -4]);
+  assert.deepEqual(ids(rowsMissingShowFacts(rows, new Set([-2]), 2)), [-3]);
+  assert.deepEqual(ids(rowsMissingShowFacts(rows, new Set([-9, -8]), 2)), []);
 });
 
-test('filling in a date writes only release_date, and only where it is empty', async () => {
+test('a row is given only what it lacks and TMDB has', () => {
+  const facts = { release_date: '2019-05-06', genre_ids: [18, 35] };
+  assert.deepEqual(showFactsPatch({}, facts), facts);
+  assert.deepEqual(showFactsPatch({ release_date: '2001-01-01' }, facts), { genre_ids: [18, 35] });
+  assert.deepEqual(showFactsPatch({ genre_ids: [] }, facts), { release_date: '2019-05-06' });
+  // An empty genre list is an answer; no list, or something that is not a date, is not.
+  assert.deepEqual(showFactsPatch({}, { release_date: 'soon', genre_ids: [] }), { genre_ids: [] });
+  assert.equal(showFactsPatch({}, { release_date: null, genre_ids: null }), null);
+  assert.equal(showFactsPatch({}, null), null);
+  assert.equal(showFactsPatch({ release_date: '2001-01-01', genre_ids: [1] }, facts), null);
+});
+
+test('filling in writes only the date and genres, for this account only', async () => {
   const client = createInMemorySupabase({ tables: { watching_progress: [] } });
   configure({ supabaseClient: client });
+  const empty = { release_date: null, genre_ids: null };
   client.__db.tables.watching_progress.push(
-    row(-1, '2026-11-01T10:00:00Z', { user_id: 'u1', release_date: null }),
-    row(-2, '2026-10-01T10:00:00Z', { user_id: 'u1', release_date: null }),
-    row(-3, '2026-09-01T10:00:00Z', { user_id: 'u1', release_date: null }),
-    row(-1, '2026-08-01T10:00:00Z', { user_id: 'u2', release_date: null }),
+    row(-1, '2026-11-01T10:00:00Z', { user_id: 'u1', ...empty }),
+    row(-2, '2026-10-01T10:00:00Z', { user_id: 'u1', ...empty }),
+    row(-1, '2026-08-01T10:00:00Z', { user_id: 'u2', ...empty }),
   );
-  const dates = { [-1]: '2019-05-06', [-2]: null, [-3]: 'soon' };
+  const facts = { [-1]: { release_date: '2019-05-06', genre_ids: [18] }, [-2]: null };
   const seen = [];
-  const result = await fillReleaseDates('u1', [{ tmdb_id: -1 }, { tmdb_id: -2 }, { tmdb_id: -3 }], {
-    fetchDate: async id => dates[id],
-    onFilled: (id, date) => seen.push([id, date]),
+  const result = await fillShowFacts('u1', client.__db.tables.watching_progress.filter(r => r.user_id === 'u1').map(r => ({ ...r })), {
+    fetchFacts: async id => facts[id],
+    onFilled: (id, patch) => seen.push([id, patch]),
   });
   assert.deepEqual(result, { filled: 1, stopped: false });
-  assert.deepEqual(seen, [[-1, '2019-05-06']]);
+  assert.deepEqual(seen, [[-1, { release_date: '2019-05-06', genre_ids: [18] }]]);
   const mine = client.__db.tables.watching_progress.find(r => r.user_id === 'u1' && r.tmdb_id === -1);
-  // Nothing but the date: the pointer and its time are as they were.
-  assert.deepEqual(mine, row(-1, '2026-11-01T10:00:00Z', { user_id: 'u1', release_date: '2019-05-06' }));
-  // No date from TMDB, or something that is not a date, writes nothing.
+  // Nothing but those two: the pointer and its time are as they were.
+  assert.deepEqual(mine, row(-1, '2026-11-01T10:00:00Z', { user_id: 'u1', release_date: '2019-05-06', genre_ids: [18] }));
   assert.equal(client.__db.tables.watching_progress.find(r => r.user_id === 'u1' && r.tmdb_id === -2).release_date, null);
-  assert.equal(client.__db.tables.watching_progress.find(r => r.user_id === 'u1' && r.tmdb_id === -3).release_date, null);
   assert.equal(client.__db.tables.watching_progress.find(r => r.user_id === 'u2').release_date, null);
 });
 
-test('a failed lookup is skipped, and the fill stops when it is no longer wanted', async () => {
+test('a failed lookup is skipped, a missing row is not counted, and the fill stops when it is no longer wanted', async () => {
   const client = createInMemorySupabase({ tables: { watching_progress: [] } });
   configure({ supabaseClient: client });
   client.__db.tables.watching_progress.push(
-    row(-1, 'x', { user_id: 'u1', release_date: null }),
-    row(-2, 'x', { user_id: 'u1', release_date: null }),
+    row(-1, 'x', { user_id: 'u1', release_date: null, genre_ids: null }),
+    row(-2, 'x', { user_id: 'u1', release_date: null, genre_ids: null }),
   );
-  const thrown = await fillReleaseDates('u1', [{ tmdb_id: -1 }, { tmdb_id: -2 }], {
-    fetchDate: async id => { if (id === -1) throw new Error('offline'); return '2021-01-02'; },
+  const good = { release_date: '2021-01-02', genre_ids: [] };
+  const thrown = await fillShowFacts('u1', [{ tmdb_id: -1 }, { tmdb_id: -2 }], {
+    fetchFacts: async id => { if (id === -1) throw new Error('offline'); return good; },
   });
   assert.deepEqual(thrown, { filled: 1, stopped: false });
   // A row that is no longer there (stopped meanwhile) is not counted as filled.
   const seen = [];
-  const missing = await fillReleaseDates('u1', [{ tmdb_id: -7 }], { fetchDate: async () => '2021-01-02', onFilled: id => seen.push(id) });
+  const missing = await fillShowFacts('u1', [{ tmdb_id: -7 }], { fetchFacts: async () => good, onFilled: id => seen.push(id) });
   assert.deepEqual(missing, { filled: 0, stopped: false });
   assert.deepEqual(seen, []);
-  const gone = await fillReleaseDates('u1', [{ tmdb_id: -1 }], { fetchDate: async () => '2021-01-02', stillWanted: () => false });
+  const gone = await fillShowFacts('u1', [{ tmdb_id: -1 }], { fetchFacts: async () => good, stillWanted: () => false });
   assert.deepEqual(gone, { filled: 0, stopped: true });
   assert.equal(client.__db.tables.watching_progress.find(r => r.tmdb_id === -1).release_date, null);
 });
