@@ -240,7 +240,14 @@ work should match it rather than invent a new distribution:
 The full list, with values per theme, is `tokens.js`. Grouped by job:
 
 - **Ground and ink:** `--bg`, `--surface`, `--surface-raised`, `--surface-sunken`,
-  `--text-primary`, `--text-secondary`, `--text-muted`, `--border`, `--border-strong`.
+  `--text-primary`, `--text-secondary`, `--text-muted`, `--border`, `--border-strong`,
+  `--border-control`.
+  `--border` and `--border-strong` are hairlines for dividers, cards and pills that a
+  label already identifies. `--border-control` is the outline of a control that is
+  recognised by its edge (a search or text field, an empty select circle, an empty
+  episode check) and clears 3:1 on every ground in all 12 themes. Do not use it for
+  dividers. Added 15 Dec 2026 with the Figma library; search fields, text inputs,
+  selects, empty checks and radios, and the empty episode check use it on web and iPhone.
 - **Pink, type and line:** `--accent`, `--accent-text`, `--accent-dim`, `--rating`.
 - **Pink, surface:** `--accent-fill`, `--accent-fill-hover`, `--on-accent-fill`,
   `--artwork-fill`, `--artwork-fill-hover`, `--on-artwork-fill`, `--highlight`.
@@ -370,9 +377,9 @@ uses `--accent`, one pink on both apps) and otherwise reserved for interaction a
   letterboxed and they do not stay square. Because the shape no longer says what an item
   is, the line under the title does, in words ("Audiobook · Listening"). For books,
   audiobooks and games that line and the progress bar come from `libraryCard` in
-  `packages/core/mediaShelves.js`; the first screen built this way is the Books and games
+  `packages/core/mediaShelves.js`; the first screen built this way is the Books, games and anime
   tab of Library (`MediaLibraryView.jsx`), and each item's own page is the second
-  (`MediaItemPage.jsx`); both are hidden while `MEDIA_CATALOG_ENABLED` is off.
+  (`MediaItemPage.jsx`); both are hidden whenever `MEDIA_CATALOG_ENABLED` is off.
   The agreed picture is the frame "FINAL / Media display (decided 6 Dec 2026)" in the
   Plot design system Figma file; the older shape and ticket concepts there are marked
   "NOT USED". Do not re-propose a shape per media.

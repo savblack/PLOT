@@ -188,12 +188,23 @@ export const HIDDEN_NOTIFICATION_TYPES = Object.freeze([
 ]);
 
 /**
- * MEDIA_CATALOG_ENABLED: books, audiobooks and games (stage D and E of the
+ * MEDIA_CATALOG_ENABLED: books, audiobooks, games, anime and manga (stage D and E of the
  * pivot plan). Off, no screen on either app reaches the new catalog tables or
  * their search. The shared shapes and provider mapping live in
- * @plot/core/mediaCatalog.js. Do not flip this until the data agreements for
- * IGDB (partner@igdb.com) and Hardcover are in place; see the Notion strategy
- * page, "Gates and blockers".
+ * @plot/core/mediaCatalog.js.
+ *
+ * IGDB agreed to commercial use in writing (Savannah, 13 Dec 2026). AniList is
+ * free under $150 a month of revenue and needs no permission (16 Dec 2026). Hardcover
+ * is not called anywhere yet: books come from Open Library, so its permission
+ * is only needed before that source is added.
+ *
+ * Still off. Everything else for books, games, anime and manga is merged, so switching on
+ * is this one line plus `pnpm run import-engine` (which regenerates
+ * supabase/functions/_shared/importEngine.generated.js from it) and the one
+ * pinned assertion at the top of tests/unit/catalogSwitchedOff.test.js. `true` here means on for
+ * everyone on web the moment it reaches `main`. Before that, the steps in
+ * docs/ops/free-plan-switch-on.md ("To switch on") have to be done: the
+ * production function secrets, the iPhone build and the rewritten plan copy.
  */
 export const MEDIA_CATALOG_ENABLED = false;
 

@@ -43,12 +43,17 @@ const STAGING_CONNECT = [
 ];
 const connectSrc = (production) => `connect-src ${(production ? PRODUCTION_CONNECT : [...PRODUCTION_CONNECT, ...STAGING_CONNECT]).join(' ')}`;
 
+// Book covers: covers.openlibrary.org answers most cover addresses with a
+// redirect to https://archive.org/download/..., which redirects again to a
+// storage host such as https://ia800505.us.archive.org. A browser checks
+// img-src on every hop, so all three have to be listed or the cover is
+// blocked. Images only; nothing else may reach archive.org.
 const CSP = [
   "default-src 'self'",
   "base-uri 'self'",
   "object-src 'none'",
   "frame-ancestors 'none'",
-  "img-src 'self' data: blob: https://image.tmdb.org https://covers.openlibrary.org https://images.igdb.com https://static.tvmaze.com https://mkegtssedjyqldysvzga.supabase.co https://uzrhfivnhdcfieuaxzip.supabase.co https://a.theplot.tv https://storage.ko-fi.com https://10.com.au https://10play.com.au https://cdn.iview.abc.net.au https://i.mjh.nz https://image.pr.sbsod.com https://imageresizer.static9.net.au",
+  "img-src 'self' data: blob: https://image.tmdb.org https://covers.openlibrary.org https://archive.org https://*.us.archive.org https://images.igdb.com https://s4.anilist.co https://static.tvmaze.com https://mkegtssedjyqldysvzga.supabase.co https://uzrhfivnhdcfieuaxzip.supabase.co https://a.theplot.tv https://storage.ko-fi.com https://10.com.au https://10play.com.au https://cdn.iview.abc.net.au https://i.mjh.nz https://image.pr.sbsod.com https://imageresizer.static9.net.au",
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self'",
   "script-src 'self' https://a.theplot.tv https://challenges.cloudflare.com",
@@ -64,6 +69,29 @@ const PREVIEW_CSP = CSP.replace(connectSrc(true), connectSrc(false));
 
 export { CSP, PREVIEW_CSP };
 
+// The other security headers. apps/web/public/_headers sets these on every
+// static page, and like the policy above it never reaches a Function response,
+// so /u/*, /list/* and /save went out with the CSP alone. The values are the
+// ones in that file's main `/*` rule; apps/web/tests/unit/middlewareNoindex.test.js
+// fails if the two differ. Change both together.
+export const SECURITY_HEADERS = {
+  'Strict-Transport-Security': 'max-age=63072000; includeSubDomains; preload',
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), browsing-topics=()',
+};
+// These two mean something on any response (a card image, a sitemap, JSON).
+// The rest describe a document, so only HTML gets them.
+const ANY_RESPONSE = new Set(['Strict-Transport-Security', 'X-Content-Type-Options']);
+
+// Never overwrites: a route that set one of these on purpose keeps its value.
+function addSecurityHeaders(headers, html) {
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+    if ((html || ANY_RESPONSE.has(name)) && !headers.has(name)) headers.set(name, value);
+  }
+}
+
 export async function onRequest(context) {
   const response = await context.next();
   const { hostname } = new URL(context.request.url);
@@ -74,14 +102,15 @@ export async function onRequest(context) {
   const contentType = response.headers.get('content-type') || '';
 
   if (!contentType.includes('text/html')) {
-    if (!isPreview) return response;
     const headers = new Headers(response.headers);
-    headers.set('X-Robots-Tag', 'noindex, nofollow');
+    addSecurityHeaders(headers, false);
+    if (isPreview) headers.set('X-Robots-Tag', 'noindex, nofollow');
     return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
   }
 
   const headers = new Headers(response.headers);
   headers.set('Content-Security-Policy', isPreview ? PREVIEW_CSP : CSP);
+  addSecurityHeaders(headers, true);
   if (isPreview) headers.set('X-Robots-Tag', 'noindex, nofollow');
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }

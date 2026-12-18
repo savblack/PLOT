@@ -315,7 +315,7 @@ function inspectZip(bytes, { maxFiles, maxExpanded }) {
   return entries;
 }
 
-// node_modules/fflate/esm/browser.js
+// packages/core/node_modules/fflate/esm/browser.js
 var u8 = Uint8Array;
 var u16 = Uint16Array;
 var i32 = Int32Array;
@@ -512,12 +512,13 @@ var ec = [
   // determined by compression function
   "no callback",
   "invalid UTF-8 data",
-  "extra field too long",
+  "invalid extra field",
   "date not in range 1980-2099",
   "filename too long",
   "stream finishing",
-  "invalid zip data"
+  "invalid zip data",
   // determined by unknown compression method
+  "comment too long"
 ];
 var err = function(ind, msg, nt) {
   var e = new Error(msg || ec[ind]);
@@ -529,12 +530,12 @@ var err = function(ind, msg, nt) {
   return e;
 };
 var inflt = function(dat, st, buf, dict) {
-  var sl = dat.length, dl = dict ? dict.length : 0;
-  if (!sl || st.f && !st.l)
-    return buf || new u8(0);
-  var noBuf = !buf;
-  var resize = noBuf || st.i != 2;
-  var noSt = st.i;
+  var sl = dat.length, dl = dict ? dict.length : 0, tbts = sl * 8;
+  var noBuf = !buf, fst = st.i;
+  var resize = noBuf || fst != 2;
+  var final = st.f || 0, pos = st.p || 0, bt = st.b || 0, lm = st.l, dm = st.d, lbt = st.m, dbt = st.n;
+  if (!sl || final && !lm)
+    return noBuf ? new u8(0) : buf.subarray(0, st.b || 0);
   if (noBuf)
     buf = new u8(sl * 3);
   var cbuf = function(l2) {
@@ -545,8 +546,6 @@ var inflt = function(dat, st, buf, dict) {
       buf = nbuf;
     }
   };
-  var final = st.f || 0, pos = st.p || 0, bt = st.b || 0, lm = st.l, dm = st.d, lbt = st.m, dbt = st.n;
-  var tbts = sl * 8;
   do {
     if (!lm) {
       final = bits(dat, pos, 1);
@@ -555,13 +554,13 @@ var inflt = function(dat, st, buf, dict) {
       if (!type) {
         var s = shft(pos) + 4, l = dat[s - 4] | dat[s - 3] << 8, t = s + l;
         if (t > sl) {
-          if (noSt)
+          if (fst)
             err(0);
           break;
         }
         if (resize)
           cbuf(bt + l);
-        buf.set(dat.subarray(s, t), bt);
+        buf.set(dat.subarray(s, Math.min(t, s + buf.length - bt)), bt);
         st.b = bt += l, st.p = pos = t * 8, st.f = final;
         continue;
       } else if (type == 1)
@@ -604,7 +603,7 @@ var inflt = function(dat, st, buf, dict) {
       } else
         err(1);
       if (pos > tbts) {
-        if (noSt)
+        if (fst)
           err(0);
         break;
       }
@@ -617,7 +616,7 @@ var inflt = function(dat, st, buf, dict) {
       var c = lm[bits16(dat, pos) & lms], sym = c >> 4;
       pos += c & 15;
       if (pos > tbts) {
-        if (noSt)
+        if (fst)
           err(0);
         break;
       }
@@ -645,7 +644,7 @@ var inflt = function(dat, st, buf, dict) {
           dt += bits16(dat, pos) & (1 << b) - 1, pos += b;
         }
         if (pos > tbts) {
-          if (noSt)
+          if (fst)
             err(0);
           break;
         }
@@ -666,7 +665,7 @@ var inflt = function(dat, st, buf, dict) {
     st.l = lm, st.p = lpos, st.b = bt, st.f = final;
     if (lm)
       final = 1, st.m = lbt, st.d = dm, st.n = dbt;
-  } while (!final);
+  } while (!final && (resize || bt < buf.length));
   return bt != buf.length && noBuf ? slc(buf, 0, bt) : buf.subarray(0, bt);
 };
 var et = /* @__PURE__ */ new u8(0);
@@ -733,7 +732,7 @@ function strToU8(str, latin1) {
     else if (c < 2048)
       w(192 | c >> 6), w(128 | c & 63);
     else if (c > 55295 && c < 57344)
-      c = 65536 + (c & 1023 << 10) | str.charCodeAt(++i2) & 1023, w(240 | c >> 18), w(128 | c >> 12 & 63), w(128 | c >> 6 & 63), w(128 | c & 63);
+      c = 65536 + ((c & 1023) << 10) | str.charCodeAt(++i2) & 1023, w(240 | c >> 18), w(128 | c >> 12 & 63), w(128 | c >> 6 & 63), w(128 | c & 63);
     else
       w(224 | c >> 12), w(128 | c >> 6 & 63), w(128 | c & 63);
   }
@@ -757,15 +756,21 @@ function strFromU8(dat, latin1) {
 var slzh = function(d, b) {
   return b + 30 + b2(d, b + 26) + b2(d, b + 28);
 };
-var zh = function(d, b, z) {
-  var fnl = b2(d, b + 28), efl = b2(d, b + 30), fn = strFromU8(d.subarray(b + 46, b + 46 + fnl), !(b2(d, b + 8) & 2048)), es = b + 46 + fnl;
-  var _a2 = z64hs(d, es, efl, z, b4(d, b + 20), b4(d, b + 24), b4(d, b + 42)), sc = _a2[0], su = _a2[1], off = _a2[2];
-  return [b2(d, b + 10), sc, su, fn, es + efl + b2(d, b + 32), off];
+var dzs = function(d, u, c) {
+  return u ? strFromU8(d) : c ? c(d) : strFromU8(d, true);
 };
-var z64hs = function(d, b, l, z, sc, su, off) {
+var rzd = function(e) {
+  return new Date((e >> 25) + 1980, (e >> 21 & 15) - 1, e >> 16 & 31, e >> 11 & 31, e >> 5 & 63, (e & 31) << 1);
+};
+var zh = function(d, b, c) {
+  var fnl = b2(d, b + 28), efl = b2(d, b + 30), fn = dzs(d.subarray(b + 46, b + 46 + fnl), b2(d, b + 8) & 2048, c), es = b + 46 + fnl;
+  var _a2 = z64hs(d, es, efl, b4(d, b + 20), b4(d, b + 24), b4(d, b + 42)), sc = _a2[0], su = _a2[1], off = _a2[2];
+  return [b2(d, b + 10), rzd(b4(d, b + 12)), sc, su, fn, es + efl + b2(d, b + 32), b4(d, b + 38), off];
+};
+var z64hs = function(d, b, l, sc, su, off) {
   var nsc = sc == 4294967295, nsu = su == 4294967295, noff = off == 4294967295, e = b + l;
   var nf = nsc + nsu + noff;
-  if (z && nf) {
+  if (nf) {
     for (; b + 4 < e; b += 4 + b2(d, b + 2)) {
       if (b2(d, b) == 1) {
         return [
@@ -776,48 +781,50 @@ var z64hs = function(d, b, l, z, sc, su, off) {
         ];
       }
     }
-    if (z < 2)
-      err(13);
   }
   return [sc, su, off, 0];
 };
 function unzipSync(data, opts) {
-  var files = {};
-  var e = data.length - 22;
+  var files = /* @__PURE__ */ Object.create(null);
+  var l = data.length;
+  var e = l - 22;
   for (; b4(data, e) != 101010256; --e) {
-    if (!e || data.length - e > 65558)
+    if (e < 0 || l - e > 65558)
       err(13);
   }
   ;
   var c = b2(data, e + 8);
-  if (!c)
-    return {};
   var o = b4(data, e + 16);
-  var z = b4(data, e - 20) == 117853008;
-  if (z) {
-    var ze = b4(data, e - 12);
-    z = b4(data, ze) == 101075792;
-    if (z) {
+  if (b4(data, e - 20) == 117853008) {
+    var ze = b8(data, e - 12);
+    if (b4(data, ze) == 101075792) {
       c = b4(data, ze + 32);
-      o = b4(data, ze + 48);
+      o = b8(data, ze + 48);
     }
   }
+  if (!c)
+    return files;
   var fltr = opts && opts.filter;
+  var fnd = opts && opts.filenameDecoder;
   for (var i2 = 0; i2 < c; ++i2) {
-    var _a2 = zh(data, o, z), c_2 = _a2[0], sc = _a2[1], su = _a2[2], fn = _a2[3], no = _a2[4], off = _a2[5], b = slzh(data, off);
+    var _a2 = zh(data, o, fnd), c_1 = _a2[0], mtm = _a2[1], sc = _a2[2], su = _a2[3], fn = _a2[4], no = _a2[5], ea = _a2[6], off = _a2[7], b = slzh(data, off);
     o = no;
+    if (o > l || b + sc > l || c_1 == 8 && su > sc * 1032)
+      err(13);
     if (!fltr || fltr({
       name: fn,
+      compression: c_1,
+      mtime: mtm,
+      attrs: ea,
       size: sc,
-      originalSize: su,
-      compression: c_2
+      originalSize: su
     })) {
-      if (!c_2)
+      if (!c_1)
         files[fn] = slc(data, b, b + sc);
-      else if (c_2 == 8)
+      else if (c_1 == 8)
         files[fn] = inflateSync(data.subarray(b, b + sc), { out: new u8(su) });
       else
-        err(14, "unknown compression type " + c_2);
+        err(14, "unknown compression type " + c_1);
     }
   }
   return files;
@@ -1409,6 +1416,11 @@ function anumber(n, title = "") {
     throw new RangeError(atitle(title) + "expected integer >= 0, got " + n);
   return n;
 }
+function abool(value, title = "") {
+  if (typeof value !== "boolean")
+    throw new TypeError(atitle(title) + "expected boolean, got type=" + typeof value);
+  return value;
+}
 function abytes(value, length, title = "") {
   if (isBytes(value) && (length === void 0 || value.length === length))
     return value;
@@ -1422,19 +1434,9 @@ function abytes(value, length, title = "") {
     throw new TypeError(message);
   throw new RangeError(message);
 }
-var aobject = (value, label) => {
-  if (value === null || typeof value !== "object" || Array.isArray(value))
-    throw new TypeError((label === "object" ? "" : `"${label}" `) + "expected object, got type=" + typeof value);
-};
-var aopts = (value, label) => {
-  aobject(value, label);
-  const proto = Object.getPrototypeOf(value);
-  if (proto !== Object.prototype && proto !== null)
-    throw new TypeError(`"${label}" expected plain object`);
-  if (Object.hasOwn(value, "__proto__"))
-    throw new TypeError(`"${label}.__proto__" is not allowed`);
-};
 function aexists(instance, checkFinished = true) {
+  if (checkFinished !== true && checkFinished !== false)
+    throw new TypeError('"checkFinished" expected boolean, got type=' + typeof checkFinished);
   if (instance.destroyed)
     throw new Error("hash was destroyed");
   if (checkFinished && instance.finished)
@@ -1455,9 +1457,6 @@ function clean(...arrays) {
 function createView(arr) {
   return new DataView(arr.buffer, arr.byteOffset, arr.byteLength);
 }
-function rotr(word, shift) {
-  return word << 32 - shift | word >>> shift;
-}
 var hasHexBuiltin = /* @__PURE__ */ (() => (
   // @ts-ignore
   typeof Uint8Array.from([]).toHex === "function" && typeof Uint8Array.fromHex === "function"
@@ -1467,11 +1466,16 @@ function bytesToHex(bytes) {
   abytes(bytes);
   if (hasHexBuiltin)
     return bytes.toHex();
+  const batch = [];
   let hex = "";
-  for (let i2 = 0; i2 < bytes.length; i2++) {
-    hex += hexes[bytes[i2]];
+  for (const byte of bytes) {
+    batch.push(hexes[byte]);
+    if (batch.length === 4096) {
+      hex += batch.join("");
+      batch.length = 0;
+    }
   }
-  return hex;
+  return hex + batch.join("");
 }
 function utf8ToBytes(str) {
   if (typeof str !== "string")
@@ -1483,25 +1487,41 @@ function utf8ToBytes(str) {
     clean(encoded);
   }
 }
-function checkOpts(defaults2, opts, title = "opts") {
-  aopts(defaults2, "defaults");
-  if (opts !== void 0)
-    aopts(opts, title);
-  const merged = Object.assign(/* @__PURE__ */ Object.create(null), defaults2, opts);
-  return merged;
+function _wrapShortHash(stateful, maxLen, direct, onlyDefaultOpts = false) {
+  const U8_PROTOTYPE = Uint8Array.prototype;
+  const GET_PROTOTYPE = Object.getPrototypeOf;
+  const IS_VIEW = ArrayBuffer.isView;
+  const HAS_OWN = Object.prototype.hasOwnProperty;
+  const GET_TAG = Object.getOwnPropertyDescriptor(GET_PROTOTYPE(U8_PROTOTYPE), Symbol.toStringTag).get;
+  const oneShot = (msg, opts) => (
+    // These intrinsic checks cannot invoke input-controlled code: Proxies fail isView before
+    // getPrototypeOf, while subclasses, Buffer, cross-realm views, and forged metadata stay on the
+    // stateful path. Passing all checks guarantees a plain Uint8Array, so abytes(msg) is skipped.
+    onlyDefaultOpts && opts !== void 0 || !IS_VIEW(msg) || GET_PROTOTYPE(msg) !== U8_PROTOTYPE || GET_TAG.call(msg) !== "Uint8Array" || HAS_OWN.call(msg, "length") || HAS_OWN.call(msg, "buffer") || HAS_OWN.call(msg, "byteOffset") || HAS_OWN.call(msg, "byteLength") || msg.length > maxLen ? stateful(msg, opts) : direct(msg, msg.length)
+  );
+  return Object.freeze(Object.assign(oneShot, stateful));
 }
-function createHasher(hashCons, info = {}) {
-  if (typeof hashCons !== "function")
-    throw new TypeError('"hashCons" expected function, got type=' + typeof hashCons);
-  info = checkOpts({}, info, "info");
-  const hashC = (msg, opts) => hashCons(opts).update(msg).digest();
+function _initHasher(hashC, hashCons, info) {
   const tmp = hashCons(void 0);
   hashC.outputLen = tmp.outputLen;
   hashC.blockLen = tmp.blockLen;
   hashC.canXOF = tmp.canXOF;
   hashC.create = (opts) => hashCons(opts);
-  Object.assign(hashC, info);
+  if (info)
+    Object.assign(hashC, info);
   return Object.freeze(hashC);
+}
+function _createHasher(hashCons, info) {
+  const hashC = (msg, opts) => {
+    const h = hashCons(opts);
+    try {
+      return h.update(msg).digest();
+    } catch (error) {
+      h.destroy();
+      throw error;
+    }
+  };
+  return _initHasher(hashC, hashCons, info);
 }
 var oidNist = (suffix) => ({
   // Current NIST hashAlgs suffixes used here fit in one DER subidentifier octet.
@@ -1510,12 +1530,6 @@ var oidNist = (suffix) => ({
 });
 
 // node_modules/@noble/hashes/_md.js
-function Chi(a, b, c) {
-  return a & b ^ ~a & c;
-}
-function Maj(a, b, c) {
-  return a & b ^ a & c ^ b & c;
-}
 var HashMD = class {
   blockLen;
   outputLen;
@@ -1530,6 +1544,10 @@ var HashMD = class {
   pos = 0;
   destroyed = false;
   constructor(blockLen, outputLen, padOffset, isLE) {
+    anumber(blockLen, "blockLen");
+    anumber(outputLen, "outputLen");
+    anumber(padOffset, "padOffset");
+    abool(isLE, "isLE");
     this.blockLen = blockLen;
     this.outputLen = outputLen;
     this.padOffset = padOffset;
@@ -1546,6 +1564,14 @@ var HashMD = class {
     for (let pos = 0; pos < len; ) {
       const take = Math.min(blockLen - this.pos, len - pos);
       if (take === blockLen) {
+        if (len - pos < 2 * blockLen && data.byteLength - pos >= blockLen) {
+          buffer.set(len === blockLen ? data : data.subarray(pos, pos + blockLen));
+          this.process(view, 0);
+          buffer.fill(0);
+          pos += blockLen;
+          processed = true;
+          continue;
+        }
         const dataView = createView(data);
         for (; blockLen <= len - pos; pos += blockLen)
           this.process(dataView, pos);
@@ -1581,14 +1607,25 @@ var HashMD = class {
     setU64FromNum(view, blockLen - 8, this.length * 8, isLE);
     this.process(view, 0);
     this.roundClean();
-    const oview = out === buffer ? view : createView(out);
     const len = this.outputLen;
     const outLen = len / 4;
     const state = this.get();
     if (len % 4 || outLen > state.length)
       throw new Error("invalid outputLen");
-    for (let i2 = 0; i2 < outLen; i2++)
-      oview.setUint32(4 * i2, state[i2], isLE);
+    for (let i2 = 0, p = 0; i2 < outLen; i2++, p += 4) {
+      const w = state[i2];
+      if (isLE) {
+        out[p] = w;
+        out[p + 1] = w >>> 8;
+        out[p + 2] = w >>> 16;
+        out[p + 3] = w >>> 24;
+      } else {
+        out[p] = w >>> 24;
+        out[p + 1] = w >>> 16;
+        out[p + 2] = w >>> 8;
+        out[p + 3] = w;
+      }
+    }
   }
   digest() {
     const { buffer, outputLen } = this;
@@ -1611,170 +1648,173 @@ var HashMD = class {
     return this._cloneInto();
   }
 };
-var SHA256_IV = /* @__PURE__ */ Uint32Array.from([
-  1779033703,
-  3144134277,
-  1013904242,
-  2773480762,
-  1359893119,
-  2600822924,
-  528734635,
-  1541459225
-]);
+function _primeRoots(out, fn, check) {
+  let h = 0;
+  for (let p = 2, i2 = 0; i2 < out.length; p++) {
+    let d = 2;
+    while (p % d)
+      d++;
+    if (d === p) {
+      const w = fn(p) % 1 * 2 ** 32 | 0;
+      out[i2++] = w;
+      h = (h << 5) - h + w | 0;
+    }
+  }
+  if (h !== check)
+    throw new Error("invalid SHA2 constants");
+  return out;
+}
+var SHA256_IV = /* @__PURE__ */ _primeRoots(
+  /* @__PURE__ */ new Uint32Array(8),
+  Math.sqrt,
+  -1516613119
+);
 
 // node_modules/@noble/hashes/sha2.js
-var SHA256_K = /* @__PURE__ */ Uint32Array.from([
-  1116352408,
-  1899447441,
-  3049323471,
-  3921009573,
-  961987163,
-  1508970993,
-  2453635748,
-  2870763221,
-  3624381080,
-  310598401,
-  607225278,
-  1426881987,
-  1925078388,
-  2162078206,
-  2614888103,
-  3248222580,
-  3835390401,
-  4022224774,
-  264347078,
-  604807628,
-  770255983,
-  1249150122,
-  1555081692,
-  1996064986,
-  2554220882,
-  2821834349,
-  2952996808,
-  3210313671,
-  3336571891,
-  3584528711,
-  113926993,
-  338241895,
-  666307205,
-  773529912,
-  1294757372,
-  1396182291,
-  1695183700,
-  1986661051,
-  2177026350,
-  2456956037,
-  2730485921,
-  2820302411,
-  3259730800,
-  3345764771,
-  3516065817,
-  3600352804,
-  4094571909,
-  275423344,
-  430227734,
-  506948616,
-  659060556,
-  883997877,
-  958139571,
-  1322822218,
-  1537002063,
-  1747873779,
-  1955562222,
-  2024104815,
-  2227730452,
-  2361852424,
-  2428436474,
-  2756734187,
-  3204031479,
-  3329325298
-]);
-var SHA256_W = /* @__PURE__ */ new Uint32Array(64);
+var SHA256_K = /* @__PURE__ */ _primeRoots(
+  /* @__PURE__ */ new Int32Array(64),
+  Math.cbrt,
+  -366505483
+);
+var SHA256_W = /* @__PURE__ */ new Int32Array(/* @__PURE__ */ new ArrayBuffer(64));
+var sha256OneShotBusy = false;
+function setBig32(out, pos, word) {
+  out[pos] = word >>> 24;
+  out[pos + 1] = word >>> 16;
+  out[pos + 2] = word >>> 8;
+  out[pos + 3] = word;
+}
+var SHA256_S = /* @__PURE__ */ new Int32Array(8);
+function sha256Compress(S, W) {
+  let A = S[0], B = S[1], C = S[2], D = S[3], E = S[4], F = S[5], G = S[6], H = S[7];
+  let T1 = 0, T2 = 0;
+  for (let i2 = 0; i2 < 64; i2 += 2) {
+    const j = i2 & 15;
+    let w0 = W[j];
+    if (i2 >= 16) {
+      const W15 = W[j + 1 & 15], W2 = W[j + 14 & 15];
+      w0 = (w0 + ((W15 >>> 7 | W15 << 25) ^ (W15 >>> 18 | W15 << 14) ^ W15 >>> 3) | 0) + (W[j + 9 & 15] + ((W2 >>> 17 | W2 << 15) ^ (W2 >>> 19 | W2 << 13) ^ W2 >>> 10) | 0) | 0;
+      W[j] = w0;
+    }
+    T1 = ((H + SHA256_K[i2] | 0) + w0 | 0) + (G ^ E & (F ^ G)) | 0;
+    T1 = T1 + ((E >>> 6 | E << 26) ^ (E >>> 11 | E << 21) ^ (E >>> 25 | E << 7)) | 0;
+    T2 = ((A >>> 2 | A << 30) ^ (A >>> 13 | A << 19) ^ (A >>> 22 | A << 10)) + (A & B ^ C & (A ^ B)) | 0;
+    H = G;
+    G = F;
+    F = E;
+    E = D + T1 | 0;
+    D = C;
+    C = B;
+    B = A;
+    A = T1 + T2 | 0;
+    const j1 = i2 + 1 & 15;
+    let w1 = W[j1];
+    if (i2 >= 16) {
+      const W15 = W[j1 + 1 & 15], W2 = W[j1 + 14 & 15];
+      w1 = (w1 + ((W15 >>> 7 | W15 << 25) ^ (W15 >>> 18 | W15 << 14) ^ W15 >>> 3) | 0) + (W[j1 + 9 & 15] + ((W2 >>> 17 | W2 << 15) ^ (W2 >>> 19 | W2 << 13) ^ W2 >>> 10) | 0) | 0;
+      W[j1] = w1;
+    }
+    T1 = ((H + SHA256_K[i2 + 1] | 0) + w1 | 0) + (G ^ E & (F ^ G)) | 0;
+    T1 = T1 + ((E >>> 6 | E << 26) ^ (E >>> 11 | E << 21) ^ (E >>> 25 | E << 7)) | 0;
+    T2 = ((A >>> 2 | A << 30) ^ (A >>> 13 | A << 19) ^ (A >>> 22 | A << 10)) + (A & B ^ C & (A ^ B)) | 0;
+    H = G;
+    G = F;
+    F = E;
+    E = D + T1 | 0;
+    D = C;
+    C = B;
+    B = A;
+    A = T1 + T2 | 0;
+  }
+  S[0] = A + S[0] | 0;
+  S[1] = B + S[1] | 0;
+  S[2] = C + S[2] | 0;
+  S[3] = D + S[3] | 0;
+  S[4] = E + S[4] | 0;
+  S[5] = F + S[5] | 0;
+  S[6] = G + S[6] | 0;
+  S[7] = H + S[7] | 0;
+}
+function sha256OneShotCore(input, len, IV, outputLen, W, S) {
+  S.set(IV);
+  for (let start = 0; ; start += 64) {
+    const blockLen = Math.min(64, Math.max(0, len - start));
+    let pos = 0;
+    for (; pos + 4 <= blockLen; pos += 4) {
+      const offset = start + pos;
+      W[pos >>> 2] = input[offset] << 24 | input[offset + 1] << 16 | input[offset + 2] << 8 | input[offset + 3];
+    }
+    for (let i2 = pos >>> 2; i2 < 16; i2++)
+      W[i2] = 0;
+    let word = 0;
+    let shift = 24;
+    for (; pos < blockLen; pos++, shift -= 8)
+      word |= input[start + pos] << shift;
+    if (len >= start && blockLen < 64)
+      W[pos >>> 2] = word | 128 << shift;
+    const last = len - start < 56;
+    if (last)
+      W[15] = len * 8;
+    sha256Compress(S, W);
+    if (last)
+      break;
+  }
+  const out = new Uint8Array(outputLen);
+  for (let pos = 0; pos < outputLen; pos += 4)
+    setBig32(out, pos, S[pos >>> 2]);
+  return out;
+}
+function sha256HashOneShot(input, len, IV, outputLen) {
+  const shared = !sha256OneShotBusy;
+  const W = shared ? SHA256_W : new Int32Array(16);
+  const S = shared ? SHA256_S : new Int32Array(8);
+  if (shared)
+    sha256OneShotBusy = true;
+  try {
+    return sha256OneShotCore(input, len, IV, outputLen, W, S);
+  } finally {
+    for (let i2 = 0; i2 < 16; i2++)
+      W[i2] = 0;
+    for (let i2 = 0; i2 < 8; i2++)
+      S[i2] = 0;
+    if (shared)
+      sha256OneShotBusy = false;
+  }
+}
+function sha256Wrap(stateful, IV) {
+  const outputLen = stateful.outputLen;
+  return _wrapShortHash(stateful, 119, (input, len) => sha256HashOneShot(input, len, IV, outputLen));
+}
 var SHA2_32B = class extends HashMD {
-  // We cannot use array here since array allows indexing by variable
-  // which means optimizer/compiler cannot use registers.
-  // Numeric initializers matter: starting the fields as `undefined` changes
-  // V8's field representation and makes sha256 3x slower (measured).
-  A = 0;
-  B = 0;
-  C = 0;
-  D = 0;
-  E = 0;
-  F = 0;
-  G = 0;
-  H = 0;
+  // Chaining value in one Int32Array(8), updated in place by the shared sha256Compress().
+  S;
   constructor(outputLen, IV) {
     super(64, outputLen, 8, false);
-    this.A = IV[0] | 0;
-    this.B = IV[1] | 0;
-    this.C = IV[2] | 0;
-    this.D = IV[3] | 0;
-    this.E = IV[4] | 0;
-    this.F = IV[5] | 0;
-    this.G = IV[6] | 0;
-    this.H = IV[7] | 0;
+    const S = new Int32Array(8);
+    S.set(IV);
+    this.S = S;
   }
   get() {
-    const { A, B, C, D, E, F, G, H } = this;
-    return [A, B, C, D, E, F, G, H];
-  }
-  // prettier-ignore
-  set(A, B, C, D, E, F, G, H) {
-    this.A = A | 0;
-    this.B = B | 0;
-    this.C = C | 0;
-    this.D = D | 0;
-    this.E = E | 0;
-    this.F = F | 0;
-    this.G = G | 0;
-    this.H = H | 0;
+    return this.S;
   }
   _cloneInto(to) {
-    (to ||= new this.constructor()).set(...this.get());
+    (to ||= new this.constructor()).S.set(this.S);
     return this._cloneIntoMeta(to);
   }
   process(view, offset) {
     for (let i2 = 0; i2 < 16; i2++, offset += 4)
-      SHA256_W[i2] = view.getUint32(offset, false);
-    for (let i2 = 16; i2 < 64; i2++) {
-      const W15 = SHA256_W[i2 - 15];
-      const W2 = SHA256_W[i2 - 2];
-      const s0 = rotr(W15, 7) ^ rotr(W15, 18) ^ W15 >>> 3;
-      const s1 = rotr(W2, 17) ^ rotr(W2, 19) ^ W2 >>> 10;
-      SHA256_W[i2] = s1 + SHA256_W[i2 - 7] + s0 + SHA256_W[i2 - 16] | 0;
-    }
-    let { A, B, C, D, E, F, G, H } = this;
-    for (let i2 = 0; i2 < 64; i2++) {
-      const sigma1 = rotr(E, 6) ^ rotr(E, 11) ^ rotr(E, 25);
-      const T1 = H + sigma1 + Chi(E, F, G) + SHA256_K[i2] + SHA256_W[i2] | 0;
-      const sigma0 = rotr(A, 2) ^ rotr(A, 13) ^ rotr(A, 22);
-      const T2 = sigma0 + Maj(A, B, C) | 0;
-      H = G;
-      G = F;
-      F = E;
-      E = D + T1 | 0;
-      D = C;
-      C = B;
-      B = A;
-      A = T1 + T2 | 0;
-    }
-    A = A + this.A | 0;
-    B = B + this.B | 0;
-    C = C + this.C | 0;
-    D = D + this.D | 0;
-    E = E + this.E | 0;
-    F = F + this.F | 0;
-    G = G + this.G | 0;
-    H = H + this.H | 0;
-    this.set(A, B, C, D, E, F, G, H);
+      SHA256_W[i2] = view.getInt32(offset, false);
+    sha256Compress(this.S, SHA256_W);
   }
   roundClean() {
-    clean(SHA256_W);
+    for (let i2 = 0; i2 < 16; i2++)
+      SHA256_W[i2] = 0;
   }
   destroy() {
     this.destroyed = true;
-    this.set(0, 0, 0, 0, 0, 0, 0, 0);
-    clean(this.buffer);
+    this.buffer.fill(0);
+    for (let i2 = 0; i2 < 8; i2++)
+      this.S[i2] = 0;
   }
 };
 var _SHA256 = class extends SHA2_32B {
@@ -1782,9 +1822,9 @@ var _SHA256 = class extends SHA2_32B {
     super(32, SHA256_IV);
   }
 };
-var sha256 = /* @__PURE__ */ createHasher(
-  () => new _SHA256(),
-  /* @__PURE__ */ oidNist(1)
+var sha256 = /* @__PURE__ */ sha256Wrap(
+  /* @__PURE__ */ _createHasher(() => new _SHA256(), /* @__PURE__ */ oidNist(1)),
+  SHA256_IV
 );
 
 // packages/core/premium.js
@@ -3298,7 +3338,7 @@ var MIN_CATALOG_TERM = 2;
 async function searchCatalog(term, { kinds } = {}) {
   const q = String(term ?? "").trim();
   if (!MEDIA_CATALOG_ENABLED || q.length < MIN_CATALOG_TERM) return { results: [], failed: [] };
-  return invokeCatalogSearch({ q, ...kinds ? { kinds } : {} }, kinds ?? ["book", "game"]);
+  return invokeCatalogSearch({ q, ...kinds ? { kinds } : {} }, kinds ?? ["book", "game", "anime", "manga"]);
 }
 var ISBN_LOOKUP_MAX = 20;
 async function lookupCatalogIsbns(isbns) {

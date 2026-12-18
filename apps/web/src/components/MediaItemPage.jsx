@@ -18,7 +18,7 @@ import LoadingSpinner from './LoadingSpinner.jsx';
 import StarIcon from './StarIcon.jsx';
 import './MediaItemPage.css';
 
-/* Web-only rendering of a book's, audiobook's or game's own page (/media/:id).
+/* Web-only rendering of a book's, audiobook's, game's, anime's or manga's own page (/media/:id).
    Loading, saving and every fact shown live in @plot/core (useMediaItem,
    mediaItemPage, mediaLibrary), so mobile draws the same page its own way.
 
@@ -136,7 +136,7 @@ export function MediaItemDetail({
                   <p className="media-item-meta">{FREE_PLAN.readOnly[typeGroupFor(item.kind)] ?? FREE_PLAN.readOnly.any}</p>
                 </>
               )}
-              {!readOnly && <h2 className="media-item-label" id="media-item-status">{MEDIA_ITEM.statusHeading}</h2>}
+              {!readOnly && <h2 className="media-item-label" id="media-item-status">{row ? MEDIA_ITEM.statusHeading : MEDIA_ITEM.saveHeading}</h2>}
               {!readOnly && <div className="media-item-statuses" role="radiogroup" aria-labelledby="media-item-status">
                 {MEDIA_STATUSES.map(status => (
                   <Chip

@@ -1,8 +1,9 @@
 /**
- * Searches books (Open Library) and games (IGDB) and caches what it finds in
- * the media_items catalog, so the apps read one shape for every kind.
+ * Searches books (Open Library), games (IGDB), and anime and manga (AniList) and
+ * caches what it finds in the media_items catalog, so the apps read one shape
+ * for every kind.
  *
- * POST { q: string, kinds?: ('book'|'game')[] }   (kinds optional; default both)
+ * POST { q: string, kinds?: ('book'|'game'|'anime'|'manga')[] }   (kinds optional; default all)
  * -> { results: MediaItem[] (each with its catalog `id`), failed: string[] }
  *
  * POST { isbns: string[] }   (1 to 20; used by the Goodreads and StoryGraph import)
@@ -11,7 +12,7 @@
  *    simply absent from `matches`.
  *
  * POST { detail: string }   (a catalog item's id; used when a title is opened)
- * -> { item: the media_items row with its media_book / media_game row, failed: string[] }
+ * -> { item: the media_items row with its media_book / media_game / media_anime / media_manga row, failed: string[] }
  *    Fills in what search does not carry: a book's description (Open Library
  *    work record) or a game's time to beat (IGDB). Fetched once per item and
  *    kept for DETAIL_TTL_DAYS; an item fetched recently is returned as stored,
@@ -45,6 +46,8 @@
  *   which the import-worker uses too.
  * - Mapping lives in packages/core/mediaCatalog.js; _shared/mediaCatalog.generated.js
  *   is its bundle (pnpm run media-catalog).
+ * - AniList (anime and manga, _shared/catalogAnilist.ts) needs no key; adult
+ *   titles are never requested and never kept. Its answers are kept ten minutes.
  * - IGDB needs TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET as function secrets and
  *   a commercial agreement with IGDB before launch. Optional OPENLIBRARY_CONTACT
  *   (an email or URL) goes in the User-Agent, which Open Library asks for.
@@ -55,6 +58,8 @@
 import { adminClient } from '../_shared/supabaseAdmin.ts';
 import { reportError } from '../_shared/posthogLog.ts';
 import { alsoAs, readAlsoAsSubject } from '../_shared/alsoAs.ts';
+import { createLoadingCache } from '../_shared/ttlCache.ts';
+import { searchAnilist } from '../_shared/catalogAnilist.ts';
 import {
   cacheItems, fetchWorkDescription, ISBN, type Item, lookupIsbns, MAX_ISBNS, OPENLIBRARY_WORK_ID, searchBooks,
 } from '../_shared/catalogBooks.ts';
@@ -86,7 +91,7 @@ function json(body: unknown, origin: string | null, status = 200) {
 
 const LIMIT = 10;
 const TIMEOUT_MS = 5000;
-const KINDS = ['book', 'game'] as const;
+const KINDS = ['book', 'game', 'anime', 'manga'] as const;
 type Kind = typeof KINDS[number];
 
 // The Twitch app token lasts weeks; keep it for the life of the isolate.
@@ -104,16 +109,17 @@ async function igdbAccessToken(clientId: string, clientSecret: string): Promise<
   return body.access_token;
 }
 
-async function searchGames(q: string): Promise<Item[]> {
-  const clientId = Deno.env.get('TWITCH_CLIENT_ID');
-  const clientSecret = Deno.env.get('TWITCH_CLIENT_SECRET');
-  if (!clientId || !clientSecret) throw new Error('igdb not configured');
-  const token = await igdbAccessToken(clientId, clientSecret);
-  // IGDB's query language: a quoted string. Strip quotes and backslashes so the
-  // caller cannot break out of it.
-  const safe = q.replace(/["\\]/g, ' ');
-  const query = `search "${safe}"; fields name,summary,first_release_date,cover.image_id,genres.name,platforms.name,`
-    + `involved_companies.company.name,involved_companies.developer,involved_companies.publisher; limit ${LIMIT};`;
+const IGDB_GAME_FIELDS = 'fields name,summary,first_release_date,cover.image_id,genres.name,platforms.name,'
+  + 'involved_companies.company.name,involved_companies.developer,involved_companies.publisher,total_rating_count';
+// Not games in their own right: an edition of another game (version_parent),
+// and add-on content, mods, packs and updates (game_type 1, 5, 13, 14). On
+// 14 Dec 2026 they were 9 of the 10 results for "minecraft".
+const IGDB_GAMES_ONLY = 'version_parent = null & game_type != (1,5,13,14)';
+/** How many of the ten results the best-known matches may take. */
+const RATED_SHARE = 7;
+
+// deno-lint-ignore no-explicit-any
+async function igdbGames(clientId: string, token: string, query: string): Promise<any[]> {
   const res = await fetch('https://api.igdb.com/v4/games', {
     method: 'POST',
     headers: { 'Client-ID': clientId, Authorization: `Bearer ${token}`, 'Content-Type': 'text/plain' },
@@ -123,7 +129,64 @@ async function searchGames(q: string): Promise<Item[]> {
   if (res.status === 401) igdbToken = null; // expired or revoked: fetch a new one next time
   if (!res.ok) throw new Error(`igdb ${res.status}`);
   const body = await res.json();
-  return (Array.isArray(body) ? body : []).map(normalizeIgdbGame).filter(Boolean);
+  return Array.isArray(body) ? body : [];
+}
+
+/**
+ * The last answers IGDB gave, kept in this worker's memory for ten minutes.
+ * A search costs IGDB two requests (see askIgdb) and the box searches as you
+ * type, so the same words arrive again and again: a repeat is answered from
+ * here and costs IGDB nothing. IGDB's multiquery endpoint cannot merge the two
+ * instead: tried 15 Dec 2026, any block that uses `search` comes back empty.
+ * A failed search is never kept (retryAfterMs 0: the next one asks again).
+ */
+const gameSearches = createLoadingCache<Item[]>({
+  name: 'igdb_search', ttlMs: 10 * 60_000, maxStaleMs: 0, retryAfterMs: 0, loadTimeoutMs: TIMEOUT_MS * 3, maxEntries: 300,
+});
+
+async function searchGames(q: string): Promise<Item[]> {
+  // IGDB's query language: a quoted string. Strip quotes and backslashes so the
+  // caller cannot break out of it; `*` is its wildcard inside a `~` match.
+  const safe = q.replace(/["\\*]/g, ' ').trim();
+  let reason: unknown;
+  const hit = await gameSearches.get(safe.toLowerCase().replace(/\s+/g, ' '), () =>
+    askIgdb(safe).catch((error) => { reason = error; throw error; }));
+  if (!hit) throw reason ?? new Error('igdb search failed');
+  // Copies, so whatever the caller adds to an item never lands in the memory.
+  return hit.value.map((item) => ({ ...item }));
+}
+
+/**
+ * Two questions to IGDB at once, because its text search does not know which
+ * game is the well-known one: "minecraft" came back without Minecraft itself,
+ * and "grand theft auto" led with a re-release and two mods.
+ * - `search`: its own text match, which also knows alternative names.
+ * - the most-rated games whose name contains the words.
+ * The best-known come first, then the text matches fill the rest. If one of
+ * the two fails the other still answers; the search fails only when both do.
+ */
+async function askIgdb(safe: string): Promise<Item[]> {
+  const clientId = Deno.env.get('TWITCH_CLIENT_ID');
+  const clientSecret = Deno.env.get('TWITCH_CLIENT_SECRET');
+  if (!clientId || !clientSecret) throw new Error('igdb not configured');
+  const token = await igdbAccessToken(clientId, clientSecret);
+  const [text, rated] = await Promise.allSettled([
+    igdbGames(clientId, token, `search "${safe}"; ${IGDB_GAME_FIELDS}; where ${IGDB_GAMES_ONLY}; limit ${LIMIT};`),
+    igdbGames(clientId, token, `${IGDB_GAME_FIELDS}; where name ~ *"${safe}"* & total_rating_count > 0 & ${IGDB_GAMES_ONLY}; `
+      + `sort total_rating_count desc; limit ${LIMIT};`),
+  ]);
+  if (text.status === 'rejected' && rated.status === 'rejected') throw text.reason;
+  const byText = text.status === 'fulfilled' ? text.value : [];
+  const byRating = rated.status === 'fulfilled' ? rated.value : [];
+  const seen = new Set<number>();
+  // deno-lint-ignore no-explicit-any
+  const games: any[] = [];
+  for (const game of [...byRating.slice(0, RATED_SHARE), ...byText, ...byRating.slice(RATED_SHARE)]) {
+    if (game?.id == null || seen.has(game.id)) continue;
+    seen.add(game.id);
+    games.push(game);
+  }
+  return games.slice(0, LIMIT).map(normalizeIgdbGame).filter(Boolean);
 }
 
 /** IGDB's three "time to beat" figures for one game, in minutes. */
@@ -146,7 +209,7 @@ async function fetchTimeToBeat(igdbId: string) {
 }
 
 const DETAIL_TTL_DAYS = 30;
-const DETAIL_SELECT = '*, media_book(*), media_audiobook(*), media_game(*)';
+const DETAIL_SELECT = '*, media_book(*), media_audiobook(*), media_game(*), media_anime(*), media_manga(*)';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
@@ -273,6 +336,8 @@ Deno.serve(async (req) => {
   const searches: Record<Kind, () => Promise<Item[]>> = {
     book: () => (isbnMode ? lookupIsbns(isbns) : searchBooks(q)),
     game: () => searchGames(q),
+    anime: () => searchAnilist('anime', q),
+    manga: () => searchAnilist('manga', q),
   };
   const settled = await Promise.allSettled(kinds.map((k) => searches[k]()));
   const failed: string[] = [];

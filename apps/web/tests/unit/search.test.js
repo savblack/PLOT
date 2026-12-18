@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ALL_SCOPE_PREFIXES, weaveCatalogResults } from '@plot/core/search.js';
+import { ALL_SCOPE_PREFIXES, REACH_CEILING, anilistIsOnTmdb, resultRank, resultReach, weaveCatalogResults } from '@plot/core/search.js';
 import { classifySearchResults, demotePlaceholderTitles, isPlaceholderTitle, matchLibrary, mergeSearchResults, parseSearchQuery, parseSearchScope, pickLeadingMatch, pushRecentSearch, rankSearchResults } from '../../src/utils/search.js';
 
 test('classifySearchResults keeps playable movie and tv results', () => {
@@ -167,6 +167,8 @@ test('pushRecentSearch dedupes case-insensitively, keeps the newest first and ca
 // Made-up titles and inline ids throughout: nothing here names a catalog row.
 const title = (id, name) => ({ kind: 'title', key: `title-movie-${id}`, data: { id, media_type: 'movie', title: name } });
 const order = (items) => items.map(item => `${item.kind}:${item.data.title || item.data.name}`);
+// The same, with the numbers its source gave (made up here, on TMDB's scale).
+const screen = (id, name, more = {}) => ({ kind: 'title', key: `title-movie-${id}`, data: { id, media_type: 'movie', title: name, ...more } });
 
 test('weaveCatalogResults puts a book above movies that answer the search less well', () => {
   const items = [title(1, 'Night Garden Returns'), title(2, 'The Other Night Garden Story')];
@@ -188,7 +190,24 @@ test('weaveCatalogResults never reorders the movies among themselves', () => {
   const items = [title(1, 'Night Garden: The Long Version'), title(2, 'Night Garden'), title(3, 'Night Garden Again')];
   const woven = weaveCatalogResults(items, [{ id: 'b1', kind: 'book', title: 'Night Garden' }], 'night garden');
   assert.deepEqual(order(woven).filter(row => row.startsWith('title:')), ['title:Night Garden: The Long Version', 'title:Night Garden', 'title:Night Garden Again']);
-  assert.equal(order(woven)[0], 'catalog:Night Garden');
+  // The book answers as well as the best movie still to come, so the two take
+  // turns from the top: it does not jump a run it only ties with.
+  assert.deepEqual(order(woven), ['title:Night Garden: The Long Version', 'catalog:Night Garden', 'title:Night Garden', 'title:Night Garden Again']);
+});
+
+test('a weak first movie does not hold the well-known ones under a run of books', () => {
+  const items = [
+    screen(1, 'Night Garden', { vote_count: 0, popularity: 30 }),
+    screen(2, 'Night Garden and the First Year', { vote_count: 30000 }),
+    screen(3, 'Night Garden and the Second Year', { vote_count: 24000 }),
+  ];
+  const catalog = [
+    { id: 'b1', kind: 'book', title: 'Night Garden and the First Year', reach: 25000 },
+    { id: 'b2', kind: 'book', title: 'Night Garden and the Second Year', reach: 7000 },
+  ];
+  assert.deepEqual(weaveCatalogResults(items, catalog, 'night garden').map(item => item.key), [
+    'title-movie-1', 'catalog-b1', 'title-movie-2', 'title-movie-3', 'catalog-b2',
+  ]);
 });
 
 test('weaveCatalogResults leaves franchises first and people last, and skips a result with no id', () => {
@@ -206,4 +225,128 @@ test('weaveCatalogResults with no movie or show puts books before people, and ch
   assert.deepEqual(weaveCatalogResults([person], [{ id: 'b1', kind: 'book', title: 'Night Garden' }], 'night').map(item => item.kind), ['catalog', 'person']);
   const items = [title(1, 'Night Garden')];
   assert.equal(weaveCatalogResults(items, [], 'night'), items);
+});
+
+// What most people mean comes first, whatever kind of thing it is (Savannah,
+// 14 Dec 2026). Counts are made up, on each source's own scale.
+
+test('resultReach puts each source on its own scale, so a top game equals a top movie', () => {
+  assert.equal(resultReach('game', { reach: REACH_CEILING.game }), 1);
+  assert.equal(resultReach('screen', { vote_count: REACH_CEILING.screen }), 1);
+  assert.equal(resultReach('book', { reach: REACH_CEILING.book }), 1);
+  assert.equal(resultReach('audiobook', { reach: REACH_CEILING.book * 4 }), 1);
+  // The same count means more on a smaller scale.
+  assert.ok(resultReach('game', { reach: 5000 }) > resultReach('screen', { vote_count: 5000 }));
+  // Nothing known is zero, never NaN.
+  for (const data of [{}, { reach: null }, { reach: 0 }, { reach: -4 }, { reach: 'many' }, undefined]) {
+    assert.equal(resultReach('game', data), 0);
+    assert.equal(resultReach('screen', data), 0);
+  }
+  // A movie that is not out has no votes; being looked up counts, for less than votes would.
+  const upcoming = resultReach('screen', { vote_count: 0, popularity: 150 });
+  assert.ok(upcoming > 0.7 && upcoming < 0.85, String(upcoming));
+});
+
+test('resultRank lets a well-known near match beat an unknown exact one, and never drops a match to zero', () => {
+  assert.ok(resultRank(70, 1) > resultRank(100, 0.4));
+  assert.ok(resultRank(100, 0) > resultRank(70, 0));
+  assert.ok(resultRank(0, 0) > 0);
+  assert.ok(resultRank(100, 0.5) > resultRank(0, 1));
+});
+
+test('a well-known game leads a little-known movie and book of the same name', () => {
+  const items = [screen(1, 'Night Garden', { vote_count: 60 }), screen(2, 'Night Garden: The Making Of', { vote_count: 4 })];
+  const catalog = [
+    { id: 'b1', kind: 'book', title: 'Night Garden: The Official Guide', reach: 9 },
+    { id: 'g1', kind: 'game', title: 'Night Garden', reach: 500 },
+    { id: 'g2', kind: 'game', title: 'Night Garden V', reach: 6000 },
+  ];
+  assert.deepEqual(order(weaveCatalogResults(items, catalog, 'night garden')), [
+    'catalog:Night Garden V', 'catalog:Night Garden', 'title:Night Garden',
+    'catalog:Night Garden: The Official Guide', 'title:Night Garden: The Making Of',
+  ]);
+});
+
+test('a well-known movie leads a little-known game of the same name, and a well-known book follows it', () => {
+  const items = [screen(1, 'Night Garden', { vote_count: 16000 }), screen(2, 'Night Garden: Part Three', { vote_count: 0, popularity: 150 })];
+  const catalog = [
+    { id: 'g1', kind: 'game', title: 'Night Garden', reach: 60 },
+    { id: 'b1', kind: 'book', title: 'Night Garden', reach: 4700 },
+  ];
+  assert.deepEqual(order(weaveCatalogResults(items, catalog, 'night garden')), [
+    'title:Night Garden', 'catalog:Night Garden', 'title:Night Garden: Part Three', 'catalog:Night Garden',
+  ]);
+  assert.deepEqual(weaveCatalogResults(items, catalog, 'night garden').map(item => item.key), [
+    'title-movie-1', 'catalog-b1', 'title-movie-2', 'catalog-g1',
+  ]);
+});
+
+test('a title the viewer already saved stays first, however well known the rest is', () => {
+  const own = { kind: 'library', key: 'library-movie-7', data: { tmdb_id: 7, media_type: 'movie', title: 'Night Garden Diaries' } };
+  const woven = weaveCatalogResults([own, screen(1, 'Night Garden', { vote_count: 20000 })], [{ id: 'g1', kind: 'game', title: 'Night Garden', reach: 6000 }], 'night garden');
+  assert.deepEqual(woven.map(item => item.key), ['library-movie-7', 'catalog-g1', 'title-movie-1']);
+});
+
+test('an anime ranks by AniList popularity against its own ceiling', () => {
+  assert.equal(REACH_CEILING.anime, 150000);
+  assert.equal(resultReach('anime', { reach: 150000 }), 1);
+  assert.equal(resultReach('manga', { reach: 150000 }), 1);
+  assert.equal(resultReach('anime', { reach: 0 }), 0);
+  assert.equal(resultReach('anime', {}), 0);
+  assert.ok(resultReach('anime', { reach: 15000 }) > resultReach('anime', { reach: 1500 }));
+  // The same count is far less known as an anime than as a game.
+  assert.ok(resultReach('anime', { reach: 5000 }) < resultReach('game', { reach: 5000 }));
+});
+
+test('weaveCatalogResults puts a popular anime and a modest manga above a stub movie, in rank order', () => {
+  const items = [
+    { kind: 'title', key: 'title-movie-1', data: { id: 1, media_type: 'movie', title: 'Night Garden', vote_count: 2 } },
+  ];
+  const catalog = [
+    { id: 'm1', kind: 'manga', title: 'Night Garden', reach: 900 },
+    { id: 'a1', kind: 'anime', title: 'Night Garden', reach: 140000 },
+  ];
+  assert.deepEqual(weaveCatalogResults(items, catalog, 'night garden').map(item => item.key), [
+    'catalog-a1', 'catalog-m1', 'title-movie-1',
+  ]);
+});
+
+// An anime TMDB already has is hidden; AniList fills in what TMDB lacks.
+const ani = (extra = {}) => ({
+  id: 'a1', kind: 'anime', source: 'anilist', title: 'Made-up Anime', altTitles: ['Mado-up Anime Romaji'], year: 2020, ...extra,
+});
+const tmdbTv = (data) => ({ kind: 'title', key: 't', data: { media_type: 'tv', ...data } });
+
+test('anilistIsOnTmdb hides an anime when TMDB has the same show', () => {
+  assert.equal(anilistIsOnTmdb(ani(), [tmdbTv({ name: 'Made-up Anime', first_air_date: '2020-04-01', genre_ids: [16, 10759] })]), true);
+  // Matches on an alternate name, too.
+  assert.equal(anilistIsOnTmdb(ani(), [tmdbTv({ name: 'Mado-up Anime Romaji', first_air_date: '2020-04-01' })]), true);
+});
+
+test('anilistIsOnTmdb treats a later season as the same show', () => {
+  const season2 = ani({ title: 'Made-up Anime Season 2', altTitles: [], year: 2022 });
+  assert.equal(anilistIsOnTmdb(season2, [tmdbTv({ name: 'Made-up Anime', first_air_date: '2020-04-01' })]), true);
+});
+
+test('anilistIsOnTmdb keeps an anime TMDB does not have, and a same-named live-action title', () => {
+  assert.equal(anilistIsOnTmdb(ani(), []), false);
+  assert.equal(anilistIsOnTmdb(ani(), [tmdbTv({ name: 'Something Else', first_air_date: '2020-04-01' })]), false);
+  // Same name but not an animation: not the same title.
+  assert.equal(anilistIsOnTmdb(ani(), [tmdbTv({ name: 'Made-up Anime', first_air_date: '2020-04-01', genre_ids: [18] })]), false);
+  // A movie of the same name made years apart is a different title.
+  assert.equal(anilistIsOnTmdb(ani(), [{ kind: 'title', key: 'm', data: { media_type: 'movie', title: 'Made-up Anime', release_date: '2001-01-01' } }]), false);
+});
+
+test('anilistIsOnTmdb never hides manga or a non-AniList result', () => {
+  const items = [tmdbTv({ name: 'Made-up Anime', first_air_date: '2020-04-01' })];
+  assert.equal(anilistIsOnTmdb(ani({ kind: 'manga' }), items), false);
+  assert.equal(anilistIsOnTmdb(ani({ source: 'igdb' }), items), false);
+});
+
+test('weaveCatalogResults drops the AniList copy of a show TMDB returned', () => {
+  const items = [tmdbTv({ name: 'Made-up Anime', first_air_date: '2020-04-01' })];
+  const woven = weaveCatalogResults(items, [ani(), ani({ id: 'a2', title: 'Niche Only Anime', altTitles: [], year: 2018 })], 'made-up anime');
+  const keys = woven.map((i) => i.key);
+  assert.equal(keys.includes('catalog-a1'), false);
+  assert.equal(keys.includes('catalog-a2'), true);
 });

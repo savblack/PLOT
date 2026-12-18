@@ -1,5 +1,5 @@
 /**
- * The Books and games view of Library (Show menu > Books and games). Hidden
+ * The Books, games and anime view of Library (Show menu > Books, games and anime). Hidden
  * while MEDIA_CATALOG_ENABLED is off. The RN counterpart of web's
  * MediaLibraryView.jsx: loading, counting, filtering and the line under each
  * title come from @plot/core (useMediaLibrary, mediaShelves), so the two apps
@@ -14,6 +14,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useMediaLibrary } from '@plot/core/useMediaLibrary.js';
+import { LIBRARY_KINDS } from '@plot/core/mediaStats.js';
 import { filterLibrary, libraryCard, libraryCounts } from '@plot/core/mediaShelves.js';
 import { MEDIA_LIBRARY } from '@plot/core/copy/mediaLibraryView.js';
 import { useTheme } from '../contexts/ThemeContext';
@@ -24,8 +25,9 @@ import EmptyState, { EmptyNote } from './EmptyState';
 import Loader from './Loader';
 import { PosterArt, PosterCaption, POSTER_GAP, posterColumnWidth } from './PosterCard';
 
-const KINDS = ['book', 'audiobook', 'game'] as const;
-type Kind = typeof KINDS[number];
+const KINDS = LIBRARY_KINDS as readonly Kind[];
+
+type Kind = 'book' | 'audiobook' | 'game' | 'anime' | 'manga';
 
 export default function MediaLibrarySection({ signedIn }: { signedIn: boolean }) {
   const { colors } = useTheme();

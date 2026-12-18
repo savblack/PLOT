@@ -10,6 +10,12 @@ export type PlotContent = {
   articles: { slug: string; title: string }[];
   similar: { media_type: 'movie' | 'tv'; tmdb_id: number; title: string; poster_path: string | null }[];
   editorSummary?: string | null;
+  /**
+   * Set when a read behind articles or similar failed, so an empty block may
+   * mean "could not read", not "none". Absent on a complete answer. A caller
+   * that stores the content must not keep a partial one for long.
+   */
+  partial?: true;
 };
 
 type Articles = PlotContent['articles'];
@@ -91,7 +97,10 @@ async function fetchArticles(db: TitleDb, type: 'movie' | 'tv', id: number): Pro
   const articleQuery = (ref: { media_type: string; id?: number; tmdb_id?: number }) =>
     db.from('marketing_posts')
       .select('slug,copy,tmdb_refs,scheduled_for')
-      .contains('tmdb_refs', [ref])
+      // tmdb_refs is jsonb, so the filter value must be a JSON string. Passing the
+      // array itself makes supabase-js build a Postgres array literal and print each
+      // object as "[object Object]", which the database rejects with a 400.
+      .contains('tmdb_refs', JSON.stringify([ref]))
       .in('status', visible)
       .lte('scheduled_for', new Date().toISOString())
       .order('scheduled_for', { ascending: false })
@@ -126,7 +135,8 @@ async function fetchCandidates(db: TitleDb, genres: number[]): Promise<{ rows: C
   return { rows: ok ? (result.value.data || []) as Candidate[] : [], complete: ok };
 }
 
-// Each lookup is one bounded read. Failures omit only the affected block.
+// Each lookup is one bounded read. Failures omit only the affected block, and
+// mark the answer partial so nobody stores "none" on the strength of a failed read.
 export async function loadTitlePlotContent(
   db: TitleDb,
   type: 'movie' | 'tv',
@@ -140,31 +150,33 @@ export async function loadTitlePlotContent(
         const { articles, complete } = await fetchArticles(db, type, id);
         if (!complete) throw new Error('article read incomplete');
         return articles;
-      }).then((hit) => hit?.value ?? [])
-      : fetchArticles(db, type, id).then((result) => result.articles),
+      }).then((hit) => ({ value: hit?.value ?? [], complete: hit !== null }))
+      : fetchArticles(db, type, id).then((result) => ({ value: result.articles, complete: result.complete })),
     caches
       ? caches.candidates.get([...genres].sort((a, b) => a - b).join(','), async () => {
         const { rows, complete } = await fetchCandidates(db, genres);
         if (!complete) throw new Error('candidate read incomplete');
         return rows;
-      }).then((hit) => hit?.value ?? [])
-      : fetchCandidates(db, genres).then((result) => result.rows),
+      }).then((hit) => ({ value: hit?.value ?? [], complete: hit !== null }))
+      : fetchCandidates(db, genres).then((result) => ({ value: result.rows, complete: result.complete })),
   ]);
-  const articles = articleResult;
+  const articles = articleResult.value;
+  // A last good answer served from the cache counts as complete; only a read with nothing to show does not.
+  const partial: { partial?: true } = articleResult.complete && candidateResult.complete ? {} : { partial: true };
 
   const unique = new Map<string, Candidate>();
-  for (const row of candidateResult) {
+  for (const row of candidateResult.value) {
     if ((row.media_type !== 'movie' && row.media_type !== 'tv') || !row.title || row.tmdb_id === id && row.media_type === type) continue;
     unique.set(`${row.media_type}:${row.tmdb_id}`, row);
   }
   const ids = [...unique.values()].map((row) => row.tmdb_id);
-  if (!ids.length) return { articles, similar: [] };
+  if (!ids.length) return { articles, similar: [], ...partial };
   // The keep-list snapshot answers this in memory; with no snapshot, ask the database.
   let keptKeys = caches?.keptKeys ? await caches.keptKeys() : null;
   if (!keptKeys) {
     const { data: kept, error } = await db.from('title_indexable_titles')
       .select('media_type,tmdb_id').in('tmdb_id', ids);
-    if (error) return { articles, similar: [] };
+    if (error) return { articles, similar: [], partial: true };
     keptKeys = new Set((kept || []).map((row) => `${row.media_type}:${row.tmdb_id}`));
   }
   const kept = keptKeys;
@@ -180,5 +192,5 @@ export async function loadTitlePlotContent(
     .sort((a, b) => b.overlap - a.overlap || a.media_type.localeCompare(b.media_type) || a.tmdb_id - b.tmdb_id)
     .slice(0, 6)
     .map(({ overlap: _overlap, ...row }) => row);
-  return { articles, similar };
+  return { articles, similar, ...partial };
 }

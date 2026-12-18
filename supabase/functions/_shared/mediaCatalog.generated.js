@@ -24,14 +24,35 @@ var STATUS_LABELS = {
     finished: "Beaten",
     paused: "Shelved",
     dropped: "Dropped"
+  },
+  anime: {
+    planned: "Want to watch",
+    in_progress: "Watching",
+    finished: "Watched",
+    paused: "Paused",
+    dropped: "Dropped"
+  },
+  manga: {
+    planned: "Want to read",
+    in_progress: "Reading",
+    finished: "Read",
+    paused: "Paused",
+    dropped: "Dropped"
   }
 };
-var PROGRESS_UNITS = { book: "percent", audiobook: "minutes", game: "hours" };
+var PROGRESS_UNITS = {
+  book: "percent",
+  audiobook: "minutes",
+  game: "hours",
+  anime: "episodes",
+  manga: "chapters"
+};
 var MINUTES_PER_PAGE = 1.5;
 function statusLabel(kind, status) {
   return STATUS_LABELS[kind]?.[status] || "";
 }
 function groupForKind(kind) {
+  if (kind === "anime" || kind === "manga") return "anime";
   return kind === "game" ? "games" : "books";
 }
 var BOOK_GENRES = [
@@ -84,6 +105,7 @@ function coverThumbUrl(url) {
   if (typeof url !== "string" || !url) return null;
   if (url.startsWith("https://covers.openlibrary.org/")) return url.replace(/-L\.jpg$/, "-M.jpg");
   if (url.startsWith("https://images.igdb.com/")) return url.replace("/t_cover_big/", "/t_cover_small/");
+  if (url.startsWith("https://s4.anilist.co/")) return url.replace("/cover/large/", "/cover/medium/");
   return url;
 }
 function cleanString(value) {
@@ -118,8 +140,13 @@ function normalizeOpenLibraryBook(doc) {
     externalIds: { olid, ...isbns.length ? { isbn13: isbns.slice(0, 20) } : {} },
     extension: {
       pageCount: Number.isFinite(pages) && pages > 0 ? Math.round(pages) : null
-    }
+    },
+    reach: reachCount(doc.readinglog_count)
   };
+}
+function reachCount(value) {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
 }
 function normalizeIgdbGame(game) {
   const title = cleanString(game?.name);
@@ -150,7 +177,8 @@ function normalizeIgdbGame(game) {
       platforms: Array.isArray(game.platforms) ? game.platforms.map((p) => p?.name).filter(cleanString) : [],
       developers,
       publishers
-    }
+    },
+    reach: reachCount(game.total_rating_count)
   };
 }
 var DESCRIPTION_MAX = 4e3;
@@ -168,10 +196,101 @@ function normalizeIgdbTimeToBeat(row) {
     completeMinutes: minutes(row?.completely)
   };
 }
+function anilistDescription(raw) {
+  if (typeof raw !== "string") return null;
+  const text = raw.slice(0, DESCRIPTION_MAX * 3).replace(/\r\n?/g, "\n").replace(/<br ?\/?>/gi, "\n").replace(/<\/p>/gi, "\n\n").replace(/~!(?:(?!!~)[\s\S]){0,2000}!~/g, "").replace(/~!|!~/g, "").replace(/<[^<>]{0,200}>/g, "").replace(/&(?:nbsp|#160);/g, " ").replace(/&quot;/g, '"').replace(/&(?:#39|apos|rsquo);/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/[ \t]+/g, " ").replace(/ \n/g, "\n").replace(/\n /g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  return text ? text.slice(0, DESCRIPTION_MAX) : null;
+}
+var MANGA_FORMATS = ["MANGA", "NOVEL", "ONE_SHOT"];
+function wholeCount(value) {
+  const n = Number(value);
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+function anilistCover(url) {
+  const clean = cleanString(url);
+  return clean && clean.startsWith("https://s4.anilist.co/") ? clean : null;
+}
+function normalizeAnilistMedia(media) {
+  if (!media || media.isAdult !== false) return null;
+  const id = Number(media.id);
+  if (!Number.isInteger(id) || id < 1) return null;
+  const t = media.title || {};
+  const title = cleanString(t.english) || cleanString(t.romaji) || cleanString(t.native);
+  if (!title) return null;
+  const format = cleanString(media.format);
+  const isManga = media.type === "MANGA" || media.type !== "ANIME" && MANGA_FORMATS.includes(format);
+  const start = media.startDate || {};
+  const startYear = yearFrom(start.year);
+  const month = Number(start.month);
+  const day = Number(start.day);
+  const releaseDate = startYear && Number.isInteger(month) && month >= 1 && month <= 12 && Number.isInteger(day) && day >= 1 && day <= 31 ? `${startYear}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}` : null;
+  const mal = wholeCount(media.idMal);
+  const genres = Array.isArray(media.genres) ? media.genres.filter(cleanString) : [];
+  const studios = (Array.isArray(media.studios?.nodes) ? media.studios.nodes : []).map((n) => cleanString(n?.name)).filter(Boolean);
+  const base = {
+    group: "anime",
+    source: "anilist",
+    // AniList numbers anime and manga separately (anime 30 and manga 30 are
+    // different titles), but media_items is unique on (source, source_id).
+    sourceId: `${isManga ? "manga" : "anime"}:${id}`,
+    title,
+    releaseDate,
+    year: startYear ?? yearFrom(media.seasonYear),
+    coverUrl: anilistCover(media.coverImage?.large),
+    description: anilistDescription(media.description),
+    genres,
+    externalIds: { anilist: String(id), ...mal ? { mal: String(mal) } : {} },
+    reach: reachCount(media.popularity),
+    // Search only (like reach): the other names it goes by, so search.js can
+    // tell it is the same title TMDB already has. Not stored in the catalog.
+    altTitles: [t.english, t.romaji, t.native].map(cleanString).filter((x) => x && x !== title)
+  };
+  if (isManga) {
+    const creators = [];
+    const seen = /* @__PURE__ */ new Set();
+    for (const edge of Array.isArray(media.staff?.edges) ? media.staff.edges : []) {
+      const name = cleanString(edge?.node?.name?.full);
+      const role = typeof edge?.role === "string" ? edge.role.toLowerCase() : "";
+      if (!name) continue;
+      for (const [word, kind] of [["story", "author"], ["art", "artist"]]) {
+        if (role.includes(word) && !seen.has(`${kind}:${name}`)) {
+          seen.add(`${kind}:${name}`);
+          creators.push({ name, role: kind });
+        }
+      }
+    }
+    return {
+      ...base,
+      kind: "manga",
+      creators,
+      extension: {
+        format,
+        chapters: wholeCount(media.chapters),
+        volumes: wholeCount(media.volumes),
+        publishingStatus: cleanString(media.status)
+      }
+    };
+  }
+  return {
+    ...base,
+    kind: "anime",
+    creators: studios.map((name) => ({ name, role: "studio" })),
+    extension: {
+      format,
+      episodes: wholeCount(media.episodes),
+      durationMinutes: wholeCount(media.duration),
+      season: cleanString(media.season),
+      seasonYear: yearFrom(media.seasonYear),
+      studios,
+      airingStatus: cleanString(media.status)
+    }
+  };
+}
 function hoursForItem(kind, facts = {}) {
   if (kind === "book") return facts.pageCount > 0 ? facts.pageCount * MINUTES_PER_PAGE / 60 : 0;
   if (kind === "audiobook") return facts.lengthMinutes > 0 ? facts.lengthMinutes / 60 : 0;
   if (kind === "game") return facts.hoursPlayed > 0 ? facts.hoursPlayed : 0;
+  if (kind === "anime") return facts.episodes > 0 && facts.durationMinutes > 0 ? facts.episodes * facts.durationMinutes / 60 : 0;
   return 0;
 }
 var ALSO_AS_MAX = 8;
@@ -232,11 +351,13 @@ export {
   MINUTES_PER_PAGE,
   PROGRESS_UNITS,
   STATUS_LABELS,
+  anilistDescription,
   bookGenres,
   confirmTmdbLink,
   coverThumbUrl,
   groupForKind,
   hoursForItem,
+  normalizeAnilistMedia,
   normalizeIgdbGame,
   normalizeIgdbTimeToBeat,
   normalizeOpenLibraryBook,

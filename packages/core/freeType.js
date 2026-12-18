@@ -8,12 +8,12 @@
  * read-only: everything saved stays visible, nothing is ever removed, and
  * nothing new can be added or changed there.
  *
- * The three types: Screen (movies and TV), Books (books and audiobooks) and
- * Games.
+ * The four types: Screen (movies and TV), Books (books and audiobooks),
+ * Games, and Anime (anime and manga, from AniList).
  *
  * typeAccess() is the rule both apps draw from. The database is the
- * authority for writes: can_track_type() guards books, audiobooks and games
- * (20261206150000), and a trigger guards the movie and TV tables
+ * authority for writes: can_track_type() guards books, audiobooks, games and anime
+ * (20261206150000, 20261216110000), and a trigger guards the movie and TV tables
  * (20261207100000), answering `screen_read_only` (code 42501). This decides
  * what to show, so nobody is offered a button that would be refused.
  *
@@ -26,16 +26,16 @@ import { getConfig } from './config.js';
 import { reportActionFailure, reportLoadFailure, isReadOnlyRefusal, FAILED_ACTIONS, FAILED_LOADS } from './actionFailures.js';
 import { emit, FREE_PLAN_CHANGED_EVENT } from './events.js';
 
-/** @typedef {'screen'|'books'|'games'} TypeGroup */
+/** @typedef {'screen'|'books'|'games'|'anime'} TypeGroup */
 
 /** The types a person can pick between, in the order they are offered. */
-export const TYPE_GROUPS = Object.freeze(['screen', 'books', 'games']);
+export const TYPE_GROUPS = Object.freeze(['screen', 'books', 'games', 'anime']);
 
-const GROUP_OF = { movie: 'screen', tv: 'screen', book: 'books', audiobook: 'books', game: 'games' };
+const GROUP_OF = { movie: 'screen', tv: 'screen', book: 'books', audiobook: 'books', game: 'games', anime: 'anime', manga: 'anime' };
 
 /**
  * The type a kind of title belongs to, or null for a kind Plot does not have.
- * @param {string} kind 'movie' | 'tv' | 'book' | 'audiobook' | 'game'
+ * @param {string} kind 'movie' | 'tv' | 'book' | 'audiobook' | 'game' | 'anime' | 'manga'
  * @returns {TypeGroup|null}
  */
 export function typeGroupFor(kind) {
@@ -47,6 +47,7 @@ export function typeGroupFor(kind) {
  * @property {'full'|'read_only'} screen
  * @property {'full'|'read_only'} books
  * @property {'full'|'read_only'} games
+ * @property {'full'|'read_only'} anime
  * @property {boolean} everything  Every type is open (Premium, or still in the 14 days).
  * @property {boolean} needsChoice The 14 days are over, they are not Premium
  *   and have not picked: ask them to subscribe or pick a type. Until they do,
@@ -59,15 +60,12 @@ export function typeGroupFor(kind) {
  * What a person can do with each type.
  *
  * - Premium, or inside the 14 days: everything, whatever they picked before.
- *   (The database knows Premium but not the trial, which is not built yet.
- *   Whoever ships the trial must teach can_user_track_type() about it, or a
- *   person on trial who somehow already has a choice would be shown
- *   everything and refused on save.)
+ *   (The database knows the trial too, through free_trial_over(), so a
+ *   person on trial is never refused on save for lack of a pick.)
  * - Picked a type: that type in full, the others read-only.
  * - The 14 days are over and nothing picked: `needsChoice`.
  * - No trial end known (`trialEnded` false or missing): everything. That is
- *   every account today, since the 14-day trial has not shipped; nobody is
- *   limited until they have actually been asked.
+ *   every account while the rule is off.
  *
  * @param {{ isPremium?: boolean, trialActive?: boolean, trialEnded?: boolean, freeType?: string|null }} account
  * @returns {TypeAccess}
@@ -95,13 +93,14 @@ export function canTrack(access, kind) {
 }
 
 /**
- * Whether the movie and TV controls should be hidden: the person picked Books
- * or Games, so the database refuses every movie and TV save
+ * Whether the movie and TV controls should be hidden: the person picked Books,
+ * Games or Anime, so the database refuses every movie and TV save
  * (enforce_screen_tracking). Controls that only remove something stay.
  *
  * Not true for someone who has not answered the question yet, although
- * typeAccess() calls everything read-only for them: the database does not
- * limit them, and the question is what they see.
+ * typeAccess() calls everything read-only for them. The database refuses their
+ * saves too (free_trial_over, 20261216100000), but the question is what they
+ * see, and it opens the app again once they answer.
  *
  * @param {TypeAccess|null|undefined} access
  * @returns {boolean}

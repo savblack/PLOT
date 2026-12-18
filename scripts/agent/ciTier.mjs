@@ -4,8 +4,8 @@
  * none: docs and marketing markdown only. No install.
  * fast: lint, unit tests, contract checks, and the production build.
  * full: fast, plus the web Storybook build, its interaction tests, and
- * Playwright. Website and mobile Storybook builds run only when their own
- * story files change.
+ * Playwright. The website Storybook build runs only when its own story
+ * files change.
  */
 
 const NONE_OK = (file) => {
@@ -49,6 +49,5 @@ export function classifyChanges(files, opts = {}) {
   return {
     tier,
     websiteStorybook: tier === 'full' && list.some((file) => isStorybookSide(file, 'apps/website/')),
-    mobileStorybook: tier === 'full' && list.some((file) => isStorybookSide(file, 'apps/mobile/')),
   };
 }

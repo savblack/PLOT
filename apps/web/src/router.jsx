@@ -187,7 +187,7 @@ const router = createBrowserRouter([
       // A list's own page (/my-lists/:key) is unchanged.
       { path: 'my-lists', element: wrap(STAGE_B_ENABLED ? <LibraryStageB /> : <LibraryView />) },
       { path: 'my-lists/:key', element: wrap(<ListPage />) },
-      // A book's, audiobook's or game's own page. Sends you Home while books and games are off.
+      // A book's, audiobook's, game's, anime's or manga's own page. Sends you Home while books, games and anime are off.
       { path: 'media/:itemId', element: gated(MEDIA_CATALOG_ENABLED, <MediaItemPage />) },
       { path: 'search',   element: wrap(<SearchView />) },
       // For You (issue #1872) arrives with Stage B. Sends you Home until then.

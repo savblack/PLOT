@@ -5,13 +5,25 @@
   },
   "h1": "Changelog",
   "pageMeta": "What shipped in Plot, newest first.",
-  "intro": "Every public ship lands here the same day, in plain language. Entries use New, Improved, and Fixed.",
+  "intro": "Every public ship lands here the same day, in plain language. Entries use New, Improved, and Fixed, and Removed when something is taken out.",
   "buckets": {
     "new": "New",
     "improved": "Improved",
-    "fixed": "Fixed"
+    "fixed": "Fixed",
+    "removed": "Removed"
   },
   "entries": [
+    {
+      "version": "2026.12.2",
+      "date": "2026-12-02",
+      "dateLabel": "December 2, 2026",
+      "new": [],
+      "improved": [],
+      "fixed": [],
+      "removed": [
+        "Watch together and Taste overlap have been removed. Shared lists you are already in still work, and adding new people is paused while sharing is rebuilt"
+      ]
+    },
     {
       "version": "1.0.0",
       "date": "2026-10-22",

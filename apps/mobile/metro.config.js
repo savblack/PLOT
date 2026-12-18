@@ -1,6 +1,5 @@
 // Learn more https://docs.expo.dev/guides/monorepos
 const { getDefaultConfig } = require('expo/metro-config');
-const { withStorybook } = require('@storybook/react-native/metro/withStorybook');
 const path = require('path');
 
 const projectRoot = __dirname;
@@ -36,9 +35,4 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
     : context.resolveRequest(context, target, platform);
 };
 
-// Storybook is bundled behind STORYBOOK_ENABLED so `npm start` for the real
-// app doesn't pay for story discovery; `pnpm run storybook` sets it.
-module.exports = withStorybook(config, {
-  enabled: process.env.STORYBOOK_ENABLED === 'true',
-  configPath: path.resolve(projectRoot, '.storybook'),
-});
+module.exports = config;

@@ -192,7 +192,7 @@ interface Props {
 }
 
 export default function ImportHistoryModal(props: Props) {
-  // Their free plan keeps Books or Games: every source here brings movies and
+  // Their free plan keeps Books, Games or Anime: every source here brings movies and
   // TV, and the database refuses the import. Say so instead of starting one.
   // Null outside the app shell (Storybook).
   const screenReadOnly = useOptionalAppData()?.screenReadOnly ?? false;

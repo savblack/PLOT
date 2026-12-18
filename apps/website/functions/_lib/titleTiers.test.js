@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { titlePage, TITLE_CACHE_VERSION, _resetAllowlistForTest } from './title.js';
 import { ADULT_RULES_VERSION } from './titleRenderer.generated.js';
-import { TIERS, isSettled, DAY } from './titleCachePolicy.js';
+import { TIERS, isSettled, DAY, HOUR } from './titleCachePolicy.js';
 import { tierKey } from './sharedCache.js';
 
 const T0 = 1_800_000_000_000;
@@ -44,8 +44,8 @@ const tv = (id, extra = {}) => ({
  */
 function world({ records, kept, cache = fakeCache(), summary = 'Editor summary.' }) {
   let now = T0;
-  const counts = { tmdb: {}, allowlist: 0, content: 0, edgeRender: 0 };
-  const state = { providerName: 'Netflix', contentDown: false, dbDown: false };
+  const counts = { tmdb: {}, allowlist: 0, content: 0, edgeRender: 0, edgeKeep: [], contentKeep: [] };
+  const state = { providerName: 'Netflix', contentDown: false, dbDown: false, contentState: undefined, noArticles: false };
   const realFetch = globalThis.fetch;
   const realCaches = globalThis.caches;
   const realNow = Date.now;
@@ -75,10 +75,16 @@ function world({ records, kept, cache = fakeCache(), summary = 'Editor summary.'
     }
     if (u.searchParams.get('plot-content') === '1') {
       counts.content += 1;
+      counts.contentKeep.push(u.searchParams.get('keep'));
       if (state.contentDown) return new Response(null, { status: 503 });
-      return new Response(JSON.stringify({ articles: [{ slug: 'a-story', title: 'A story about it' }], similar: [], editorSummary: summary }), { status: 200 });
+      // contentState: what the function reports about its article and similar-titles reads.
+      // undefined is a function from before the header existed.
+      const headers = state.contentState ? { 'x-plot-content-state': state.contentState } : {};
+      const articles = state.contentState === 'partial' || state.noArticles ? [] : [{ slug: 'a-story', title: 'A story about it' }];
+      return new Response(JSON.stringify({ articles, similar: [], editorSummary: summary }), { status: 200, headers });
     }
     counts.edgeRender += 1;
+    counts.edgeKeep.push(u.searchParams.get('keep'));
     return new Response('<!doctype html>edge render', { status: 200, headers: { 'cache-control': 'public, s-maxage=86400, stale-while-revalidate=86400' } });
   };
   const pending = [];
@@ -93,7 +99,7 @@ function world({ records, kept, cache = fakeCache(), summary = 'Editor summary.'
       await Promise.all(pending.splice(0));
       return response;
     },
-    reset: () => { for (const k of Object.keys(counts.tmdb)) delete counts.tmdb[k]; counts.allowlist = 0; counts.content = 0; counts.edgeRender = 0; },
+    reset: () => { for (const k of Object.keys(counts.tmdb)) delete counts.tmdb[k]; counts.allowlist = 0; counts.content = 0; counts.edgeRender = 0; counts.edgeKeep = []; counts.contentKeep = []; },
     done() { globalThis.fetch = realFetch; Date.now = realNow; if (realCaches === undefined) delete globalThis.caches; else globalThis.caches = realCaches; },
   };
 }
@@ -334,4 +340,143 @@ test('database-backed Edge Function calls over 30 days of daily visits: tiers vs
   console.log(JSON.stringify({ before, after }));
   assert.ok(after.db * 4 <= before.db, `database-backed calls fell from ${before.db} to ${after.db}`);
   assert.ok(after.tmdbBase * 5 <= before.tmdbBase, 'the big TMDB record is fetched far less often');
+});
+
+// The Edge Function re-read the whole keep-list on every cold isolate to answer a
+// question the Cloudflare layer already holds the answer to. It now passes it on.
+test('a title sent to the Supabase renderer carries the keep state this data centre already holds', async () => {
+  _resetAllowlistForTest();
+  // 5001 renders direct and loads the list; 5012 and 5016 are sampled (id divisible by 4).
+  const w = world({ records: { 'movie:5001': movie(5001), 'movie:5012': movie(5012), 'movie:5016': movie(5016) }, kept: ['movie:5001', 'movie:5012'] });
+  try {
+    await w.get('movie', 5001);
+    assert.equal(w.counts.allowlist, 1);
+    await w.get('movie', 5012);
+    await w.get('movie', 5016);
+    assert.deepEqual(w.counts.edgeKeep, ['member', 'not-member']);
+    assert.equal(w.counts.allowlist, 1, 'passing the state on makes no extra list read');
+  } finally { w.done(); }
+});
+
+test('with no list held yet, nothing is guessed and no list read is started for the hint', async () => {
+  _resetAllowlistForTest();
+  const w = world({ records: { 'movie:5020': movie(5020) }, kept: ['movie:5020'] });
+  try {
+    await w.get('movie', 5020);
+    assert.deepEqual(w.counts.edgeKeep, [null]);
+    assert.equal(w.counts.allowlist, 0);
+  } finally { w.done(); }
+});
+
+test('a list past its week is not passed on as the answer', async () => {
+  _resetAllowlistForTest();
+  const w = world({ records: { 'movie:5001': movie(5001), 'movie:5024': movie(5024) }, kept: ['movie:5001', 'movie:5024'] });
+  try {
+    await w.get('movie', 5001);
+    w.reset();
+    w.at(9);
+    _resetAllowlistForTest();
+    await w.get('movie', 5024);
+    assert.deepEqual(w.counts.edgeKeep, [null], 'the week-old list is not claimed as an answer');
+    assert.equal(w.counts.allowlist, 0, 'and no list read is started for the hint');
+  } finally { w.done(); }
+});
+
+test('Plot content is asked for as a kept title, so the function need not look the title up again', async () => {
+  _resetAllowlistForTest();
+  const w = world({ records: { 'movie:5030': movie(5030) }, kept: ['movie:5030'] });
+  try {
+    await w.get('movie', 5030);
+    assert.deepEqual(w.counts.contentKeep, ['member']);
+  } finally { w.done(); }
+});
+
+// A failed article or similar-titles read reaches Cloudflare as empty blocks.
+// The function marks it (X-Plot-Content-State: partial) so "could not read" is
+// not kept for a week as "none".
+const contentEntry = (w) => [...w.cache.store].find(([key]) => key.includes('/content/'))?.[1];
+// The windows an entry was stored with (edgeCache.js keeps them in a header of its own).
+const windows = (entry) => [...entry.headers.values()].find((value) => value.includes('s-maxage='));
+const maxAge = (entry) => Number(/s-maxage=(\d+)/.exec(windows(entry))[1]);
+const HOURS = HOUR / DAY;
+
+test('the tier table: a partial content answer is kept for about an hour and is gone before the next daily rebuild', () => {
+  assert.equal(TIERS.contentPartial.fresh, HOUR);
+  assert.ok(TIERS.contentPartial.fresh + TIERS.contentPartial.stale < TIERS.html.fresh);
+});
+
+test('a partial content answer is stored for about an hour, not a week, and heals on the next rebuild', async () => {
+  _resetAllowlistForTest();
+  const w = world({ records: { 'movie:5041': movie(5041) }, kept: ['movie:5041'] });
+  try {
+    w.state.contentState = 'partial';
+    const first = await w.get('movie', 5041);
+    assert.equal(first.status, 200);
+    assert.doesNotMatch(await first.text(), /A story about it/);
+    // Stored (not skipped), with the short lifetime. The jitter is within 10%.
+    const stored = contentEntry(w);
+    assert.ok(stored, 'the partial answer is stored, so the database is not asked again at once');
+    assert.ok(maxAge(stored) >= HOUR * 0.9 && maxAge(stored) <= HOUR * 1.1, 's-maxage ' + maxAge(stored));
+    assert.match(windows(stored), new RegExp('stale-while-revalidate=' + HOUR + '$'));
+    assert.equal(w.counts.content, 1);
+
+    // The database has recovered. Inside the hour another region's rebuild reuses the stored answer: no new read.
+    w.state.contentState = 'loaded';
+    w.at(0.5 * HOURS);
+    await w.get('movie', 5041, {}, 'AU');
+    assert.equal(w.counts.content, 1);
+
+    // The next daily rebuild reads again, shows the article, and stores the good answer for the week.
+    // (The day-old page is shown once more while it rebuilds behind that reader, as for any page.)
+    w.at(1.1);
+    await w.get('movie', 5041);
+    assert.equal(w.counts.content, 2);
+    assert.match(await (await w.get('movie', 5041)).text(), /A story about it/);
+    assert.ok(maxAge(contentEntry(w)) >= TIERS.content.fresh * 0.9);
+    w.at(5);
+    assert.match(await (await w.get('movie', 5041)).text(), /A story about it/);
+    assert.equal(w.counts.content, 2);
+  } finally { w.done(); }
+});
+
+test('a genuine "no articles" answer from a successful read still gets the weekly tier', async () => {
+  _resetAllowlistForTest();
+  const w = world({ records: { 'movie:5042': movie(5042) }, kept: ['movie:5042'] });
+  try {
+    w.state.contentState = 'loaded';
+    w.state.noArticles = true;
+    await w.get('movie', 5042);
+    assert.ok(maxAge(contentEntry(w)) >= TIERS.content.fresh * 0.9);
+    w.at(3);
+    await w.get('movie', 5042);
+    assert.equal(w.counts.content, 1);
+  } finally { w.done(); }
+});
+
+test('a function from before the content-state header is treated as it always was: the weekly tier', async () => {
+  _resetAllowlistForTest();
+  const w = world({ records: { 'movie:5043': movie(5043) }, kept: ['movie:5043'] });
+  try {
+    // contentState stays undefined: no header at all.
+    await w.get('movie', 5043);
+    const stored = contentEntry(w);
+    assert.ok(maxAge(stored) >= TIERS.content.fresh * 0.9);
+    assert.equal('partial' in await stored.clone().json(), false);
+  } finally { w.done(); }
+});
+
+test('only the header marks an answer partial: a "partial" field in the body is ignored', async () => {
+  _resetAllowlistForTest();
+  const w = world({ records: { 'movie:5047': movie(5047) }, kept: ['movie:5047'] });
+  const worldFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async (url) => {
+      if (new URL(url).searchParams.get('plot-content') !== '1') return worldFetch(url);
+      return new Response(JSON.stringify({ articles: [], similar: [], editorSummary: null, partial: true }), { status: 200 });
+    };
+    await w.get('movie', 5047);
+    const stored = contentEntry(w);
+    assert.ok(maxAge(stored) >= TIERS.content.fresh * 0.9);
+    assert.equal('partial' in await stored.clone().json(), false);
+  } finally { w.done(); }
 });

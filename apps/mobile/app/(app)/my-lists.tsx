@@ -10,7 +10,7 @@ import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from '
 import { arrangeByMyListsOrder, normalizeUiPrefs } from '@plot/core/uiPrefs.js';
 import { DISCOVER_VIEW } from '@plot/core/copy/discoverView.js';
 import {
-  View, Text, ScrollView, FlatList, Image, TouchableOpacity,
+  View, Text, ScrollView, FlatList, SectionList, Image, TouchableOpacity,
   StyleSheet, Dimensions, Alert,
 } from 'react-native';
 import { TextInput } from '../../components/TextInput';
@@ -58,7 +58,8 @@ import { EVENTS, track } from '../../lib/analytics';
 import { useLocalSearchParams, usePathname, useRouter, type Href } from 'expo-router';
 import { PREMIUM_SETTINGS_PATH } from '../../lib/premium';
 import UpgradeSheet from '../../components/UpgradeSheet';
-import HistorySection from '../../components/HistorySection';
+import HistorySection, { useHistoryMonthSections, type HistoryMonthSection } from '../../components/HistorySection';
+import type { HistoryEntry } from '../../hooks/useHistory';
 import MediaLibrarySection from '../../components/MediaLibrarySection';
 import { groupEntriesByMonth } from '@plot/core/history.js';
 import { filterEntries } from '@plot/core/historyStats.js';
@@ -308,6 +309,8 @@ function episodeCode(item: { current_season?: number | null; current_episode?: n
 // The release or streaming countdown as a caption under a poster comes from
 // core (releaseCaption), shared with web.
 
+const posterCardKey = (item: { media_type?: string | null; tmdb_id?: number | null; id?: string | number | null }) => `${item.media_type || 'movie'}:${item.tmdb_id ?? item.id}`;
+
 // ── Poster grid ───────────────────────────────────────────────────────
 function PosterGrid({ items, onRemove, horizontal, removeLabel = COMMON.remove, onPress, sel, caption, statusOf, markersOf }: {
   items: any[];
@@ -340,7 +343,7 @@ function PosterGrid({ items, onRemove, horizontal, removeLabel = COMMON.remove, 
       : (onPress ? () => onPress(item) : undefined);
 
     return (
-      <View key={`${item.media_type || 'movie'}:${item.tmdb_id ?? item.id}`} style={{ width: POSTER_W }}>
+      <View key={posterCardKey(item)} style={{ width: POSTER_W }}>
         <TouchableOpacity
           style={styles.posterCard}
           onPress={handlePress}
@@ -388,13 +391,18 @@ function PosterGrid({ items, onRemove, horizontal, removeLabel = COMMON.remove, 
 
   if (horizontal) {
     return (
-      <ScrollView
+      // A FlatList so a long row mounts the posters near the screen, not all
+      // of them. renderCard reads selection state, hence extraData.
+      <FlatList
         horizontal
+        data={items}
+        renderItem={({ item }) => renderCard(item)}
+        keyExtractor={posterCardKey}
+        extraData={sel}
+        initialNumToRender={6}
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.posterRow}
-      >
-        {items.map(renderCard)}
-      </ScrollView>
+      />
     );
   }
   return <View style={styles.posterGrid}>{items.map(renderCard)}</View>;
@@ -482,7 +490,7 @@ export function MyListsScreen() {
   // picks another view (the Show menu or the back row), which clears it. That
   // way the same link works again later, with no effect to keep in step.
   const tabParam = Array.isArray(routeParams[LIBRARY_TAB_PARAM]) ? routeParams[LIBRARY_TAB_PARAM]?.[0] : routeParams[LIBRARY_TAB_PARAM];
-  // ?tab=media does the same for Books and games (web's link to that view),
+  // ?tab=media does the same for Books, games and anime (web's link to that view),
   // but only while the view exists (MEDIA_CATALOG_ENABLED, via MY_LISTS_TABS).
   const linkedTab = tabParam === 'history' || (tabParam === 'media' && TABS.some(t => t.id === 'media')) ? tabParam : null;
   const [tab,          setTab]          = useState(linkedTab ?? 'all');
@@ -507,6 +515,11 @@ export function MyListsScreen() {
     () => groupEntriesByMonth(filterEntries(byType(history.entries || []), drilldownFilter(drilldown))) as any[],
     [history.entries, typeFilters, drilldown], // eslint-disable-line react-hooks/exhaustive-deps
   );
+  // History's months as the page list's sections (see the SectionList below).
+  const historyMonths = useHistoryMonthSections({
+    groups: historyGroups,
+    active: viewTab === 'history' && (history.entries || []).length > 0,
+  });
   // Section ids match web's ALL_LIST_SECTION_IDS so a section means the same
   // thing on both platforms and shares the `plot.section.<id>` storage key.
   // Seeded synchronously from the cache hydrated at app start.
@@ -647,7 +660,7 @@ export function MyListsScreen() {
   // History is the one tab that isn't part of "All" — web scopes it the
   // same way, since a full watch history would bury every other section.
   const isHistory     = viewTab === 'history';
-  // Books, audiobooks and games: their own view too. The tab only exists
+  // Books, audiobooks, games and anime: their own view too. The tab only exists
   // while MEDIA_CATALOG_ENABLED is on (MY_LISTS_TABS).
   const isMedia       = viewTab === 'media';
 
@@ -712,9 +725,15 @@ export function MyListsScreen() {
   // search screen ("Search in: My Lists" narrows it to this page).
   const HEADER_H = insets.top + SCREEN_HEADER_H;
 
+  // The page's scroller is a SectionList so History's rows are virtualized
+  // (an imported history is thousands of rows). Everything the page showed
+  // inside its ScrollView is the list's header, unchanged; the sections are
+  // History's months and exist only on that view. History is first in
+  // sectionOrder and nothing after it renders on that view, so the months
+  // still follow the insights.
   return (
     <View style={styles.screen}>
-      <ScrollView
+      <SectionList<HistoryEntry, HistoryMonthSection>
         style={styles.screen}
         contentContainerStyle={{ paddingTop: HEADER_H + 8, paddingBottom: insets.bottom + TAB_BAR_CLEARANCE }}
         showsVerticalScrollIndicator={false}
@@ -722,7 +741,9 @@ export function MyListsScreen() {
         scrollEnabled={!topDragging}
         scrollEventThrottle={16}
         onScroll={glass.onScroll}
-      >
+        {...historyMonths}
+        stickySectionHeadersEnabled={false}
+        ListHeaderComponent={<>
 
         {/* One list or one section on its own: a way back to the whole page,
             as web's list page has. */}
@@ -926,7 +947,6 @@ export function MyListsScreen() {
           <HistorySection
             groups={historyGroups}
             hasAnyEntries={(history.entries || []).length > 0}
-            expandSignal={null}
             sharePreset={sharePreset}
             drilldown={drilldown}
             onDrilldown={premium ? setDrilldown : undefined}
@@ -1038,7 +1058,8 @@ export function MyListsScreen() {
         {!isHistory && isAll && !openList && (
           <TextLink quiet label={DISCOVER_VIEW.customize.action} accessibilityLabel={CUSTOM_LISTS.sections.title} onPress={() => router.push('/(app)/my-lists-layout' as Href)} style={styles.customize} />
         )}
-      </ScrollView>
+        </>}
+      />
 
       {/* Fixed blurred header */}
       <GlassHeader scrollY={glass.scrollY} height={HEADER_H}>
@@ -1135,7 +1156,7 @@ function CustomListCard({
   const { confirm, dialog } = useDialog();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { open: openPanel } = useMediaPanel();
-  // screenReadOnly: their free plan keeps Books or Games, so adding to a list
+  // screenReadOnly: their free plan keeps Books, Games or Anime, so adding to a list
   // is refused. Removing, renaming and sharing still work.
   const { userId, profile, history, watching, customLists, privateNotes, screenReadOnly } = useAppData();
   const [open,     setOpen]     = useState(true);
@@ -1391,7 +1412,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   customListCount: { fontFamily: fontFamily.sans, fontSize: fontSize.xs, color: colors.textMuted },
   renameInput: { flex: 1, fontFamily: fontFamily.sansMedium, fontSize: fontSize.md, color: colors.textPrimary, borderBottomWidth: 1, borderBottomColor: colors.accent, paddingVertical: 2 },
 
-  createModalInput: { backgroundColor: colors.surface, borderRadius: radii.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, fontFamily: fontFamily.sans, fontSize: fontSize.md, color: colors.textPrimary, borderWidth: 1, borderColor: colors.border },
+  createModalInput: { backgroundColor: colors.surface, borderRadius: radii.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, fontFamily: fontFamily.sans, fontSize: fontSize.md, color: colors.textPrimary, borderWidth: 1, borderColor: colors.borderControl },
 });
 
 function LiveLibraryScreen() {

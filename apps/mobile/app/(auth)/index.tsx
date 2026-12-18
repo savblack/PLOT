@@ -30,6 +30,7 @@ import { AUTH_PAGE, MIN_PASSWORD_LENGTH } from '@plot/core/copy/authPage.js';
 import { SHOW_APPLE_LOGIN, SHOW_GOOGLE_LOGIN } from '../../lib/launchFeatures';
 import { hasSignedInBefore } from '../../lib/signedInBefore';
 import { rememberBypassSignup, reportBypassSignupConfirmed } from '../../lib/bypassSignupReport';
+import { rememberPendingAuthLink, settlePendingOAuth } from '../../lib/magicLink';
 import PlotWordmark from '../../components/PlotWordmark';
 import { useDialog } from '../../components/Dialog';
 
@@ -492,6 +493,8 @@ export default function AuthScreen() {
     const taken = await takeCaptchaToken(inboxKind === 'signup' ? 'signup' : 'magic');
     if (!isCurrent()) return;
     const captchaToken = taken === false ? null : taken;
+    // The emailed link is only accepted on a device that asked for it.
+    await rememberPendingAuthLink(e);
     const viaBypass = (error?: { message?: string, status?: number } | null) => (inboxKind === 'signup'
       ? shouldResendViaBypass({ captchaRequired, captchaToken, error })
       : shouldMagicLinkViaBypass({ captchaRequired, captchaToken, error }));
@@ -601,6 +604,7 @@ export default function AuthScreen() {
       await signUpViaBypass(isCurrent);
       return;
     }
+    await rememberPendingAuthLink(email);
     const { error } = await authRequest(supabase.auth.signUp({
       email: email.trim(), password,
       // The confirmation link opens the app (see AUTH_APP_CALLBACK).
@@ -625,6 +629,7 @@ export default function AuthScreen() {
   // A native form has no hidden field for a bot to fill, so website is empty.
   const signUpViaBypass = async (isCurrent: () => boolean) => {
     const submittedEmail = email.trim();
+    await rememberPendingAuthLink(submittedEmail);
     const result = await bypassClient.signUp({ email: submittedEmail, password, isCurrent });
     if (!result.ok && result.superseded) return;
     setLoading(false);
@@ -658,6 +663,7 @@ export default function AuthScreen() {
     const taken = await takeCaptchaToken('magic');
     if (!isCurrent()) return;
     const captchaToken = taken === false ? null : taken;
+    await rememberPendingAuthLink(submittedEmail);
     let otpError: { message: string } | null = null;
     if (!shouldMagicLinkViaBypass({ captchaRequired, captchaToken })) {
       const { error } = await authRequest(supabase.auth.signInWithOtp({
@@ -726,6 +732,8 @@ export default function AuthScreen() {
     try {
       // skipBrowserRedirect with the default implicit flow only builds the URL,
       // so a late answer after a timeout has nothing to undo.
+      // Covers a redirect that comes back as a plain deep link (lib/magicLink.ts).
+      await rememberPendingAuthLink(null);
       const { data, error } = await withAuthTimeout(supabase.auth.signInWithOAuth({
         provider: 'google',
         options: { redirectTo: AUTH_APP_CALLBACK, skipBrowserRedirect: true },
@@ -733,6 +741,7 @@ export default function AuthScreen() {
       if (error) throw error;
       if (!data.url) throw new Error('Google sign-in returned no URL');
       const result = await WebBrowser.openAuthSessionAsync(data.url, AUTH_APP_CALLBACK);
+      await settlePendingOAuth(result.type === 'success');
       if (result.type !== 'success') return; // cancelled or dismissed
       const tokens = sessionFromRedirect(result.url);
       if (!tokens) throw new Error('Google sign-in returned no session');
@@ -1275,7 +1284,7 @@ const styles = StyleSheet.create({
   input: {
     backgroundColor: 'rgba(0,0,0,0.04)',
     borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.07)',
+    borderColor: colors.borderControl,
     borderRadius: radii.sm,
     paddingHorizontal: spacing.lg,
     paddingVertical: 13,

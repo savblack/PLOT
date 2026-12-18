@@ -17,7 +17,7 @@ export default function SaveRecommendationPrompt({ itemId, itemType, source, wat
   const [details, setDetails] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const inWatchlist = watchlist.isInList(itemId);
+  const inWatchlist = watchlist.isInList(itemId, { media_type: itemType, title: details?.title || details?.name });
 
   useEffect(() => {
     let cancelled = false;
@@ -44,7 +44,7 @@ export default function SaveRecommendationPrompt({ itemId, itemType, source, wat
       genre_ids: Array.isArray(details.genres) ? details.genres.map(genre => genre.id) : [],
     }, { source: source || 'deep_link' });
     setSaving(false);
-    if (added || watchlist.isInList(itemId)) {
+    if (added || watchlist.isInList(itemId, { media_type: itemType, title })) {
       onSaved({ status: 'success', title: title || '', message: `Saved${title ? ` ${title}` : ''} to your watchlist` });
       onClose();
     }

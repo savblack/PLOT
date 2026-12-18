@@ -1,4 +1,5 @@
-import { assertEquals } from 'jsr:@std/assert@1';
+import { assertEquals, assertStringIncludes } from 'jsr:@std/assert@1';
+import { createClient } from 'npm:@supabase/supabase-js@2';
 import { loadTitlePlotContent, loadTitleEditorSummary } from './titlePlotContent.ts';
 
 function client(fail = false) {
@@ -35,9 +36,18 @@ Deno.test('Plot content links only indexable catalog titles and excludes noindex
   assertEquals(content.similar.map((row) => row.tmdb_id), [969681]);
 });
 
-Deno.test('failed content reads omit the blocks', async () => {
+Deno.test('failed content reads omit the blocks and mark the answer partial', async () => {
   const content = await loadTitlePlotContent(client(true) as never, 'movie', 1421903, [18]);
-  assertEquals(content, { articles: [], similar: [] });
+  assertEquals(content, { articles: [], similar: [], partial: true });
+});
+
+Deno.test('a successful read that finds nothing is a complete answer, not a partial one', async () => {
+  const db = client();
+  const content = await loadTitlePlotContent(db as never, 'movie', 555, [18]);
+  // No article names this title. That is "none", read successfully.
+  assertEquals(content.articles, []);
+  assertEquals('partial' in content, false);
+  assertEquals('partial' in await loadTitlePlotContent(db as never, 'movie', 555, []), false);
 });
 
 Deno.test('editor summary returns approved text, null for missing or draft, and unknown on failure', async () => {
@@ -54,4 +64,31 @@ Deno.test('editor summary calls rpc on the client, the way supabase-js needs', a
     rpc(this: { rest: { data: string } }) { return Promise.resolve({ data: this.rest.data, error: null }); },
   };
   assertEquals(await loadTitleEditorSummary(db as never, 'movie', 1421903), { summary: 'Approved summary', state: 'loaded' });
+});
+
+// The stub above ignores what contains() is given, so it could never catch a bad
+// filter. This one uses the real supabase-js client and records the URL it would
+// send to the database, so the serialization itself is under test.
+Deno.test('article lookups send JSON containment filters, never "[object Object]"', async () => {
+  const urls: URL[] = [];
+  const db = createClient('https://example.supabase.co', 'test-key', {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: (input: RequestInfo | URL) => {
+        urls.push(new URL(input instanceof Request ? input.url : String(input)));
+        return Promise.resolve(new Response('[]', { headers: { 'content-type': 'application/json' } }));
+      },
+    },
+  });
+  await loadTitlePlotContent(db as never, 'movie', 1421903, []);
+  const filters = urls
+    .filter((url) => url.pathname === '/rest/v1/marketing_posts')
+    .map((url) => url.searchParams.get('tmdb_refs'))
+    .sort();
+  assertEquals(filters, [
+    'cs.[{"media_type":"movie","id":1421903}]',
+    'cs.[{"media_type":"movie","tmdb_id":1421903}]',
+  ]);
+  for (const url of urls) assertEquals(url.href.includes('object'), false, url.href);
+  assertStringIncludes(urls[0].search, 'status=in.');
 });

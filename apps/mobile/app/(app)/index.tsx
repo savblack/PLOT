@@ -156,7 +156,7 @@ function PosterCard({ item, onPress, saved, onSave, isFav, onFavorite }: {
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  // screenReadOnly: their free plan keeps Books or Games. A card then only
+  // screenReadOnly: their free plan keeps Books, Games or Anime. A card then only
   // offers taking a title off (removing is allowed), never adding it.
   const { profile, screenReadOnly } = useAppData();
   const row = useRowLayout();
@@ -850,7 +850,7 @@ function DiscoverScreen({ mode }: { mode: 'home' | 'new' }) {
             onPress={() => row.item.tmdb_id && openPanel(row.item.tmdb_id, (row.item.media_type === 'tv' ? 'tv' : 'movie'))}
             saved={true}
             onSave={() => handleSave({ ...row.item, id: row.item.tmdb_id ?? 0 })}
-            isFav={favorites.isFavorite(row.item.tmdb_id ?? row.item.id ?? 0)}
+            isFav={favorites.isFavorite(row.item.tmdb_id ?? row.item.id ?? 0, row.item)}
             onFavorite={() => toggleFav({ ...row.item, id: row.item.tmdb_id ?? row.item.id ?? 0 })}
           />
         )}
@@ -869,7 +869,7 @@ function DiscoverScreen({ mode }: { mode: 'home' | 'new' }) {
               onPress={() => item.id && openPanel(item.id, (item.media_type === 'tv' ? 'tv' : 'movie'))}
               saved={false}
               onSave={() => handleSave(item)}
-              isFav={favorites.isFavorite(item.id ?? 0)}
+              isFav={favorites.isFavorite(item.id ?? 0, item)}
               onFavorite={() => toggleFav(item)}
             />
           ))}
@@ -944,7 +944,7 @@ function DiscoverScreen({ mode }: { mode: 'home' | 'new' }) {
                   onPress={() => item.id && openPanel(item.id, (item.media_type === 'tv' ? 'tv' : 'movie'))}
                   saved={savedIds.has(item.id ?? 0)}
                   onSave={() => handleSave(item)}
-                  isFav={favorites.isFavorite(item.id ?? 0)}
+                  isFav={favorites.isFavorite(item.id ?? 0, item)}
                   onFavorite={() => toggleFav(item)}
                 />
               )}
@@ -967,7 +967,7 @@ function DiscoverScreen({ mode }: { mode: 'home' | 'new' }) {
                   onPress={() => item.id && openPanel(item.id, (item.media_type === 'tv' ? 'tv' : 'movie'))}
                   saved={savedIds.has(item.id ?? 0)}
                   onSave={() => handleSave(item)}
-                  isFav={favorites.isFavorite(item.id ?? 0)}
+                  isFav={favorites.isFavorite(item.id ?? 0, item)}
                   onFavorite={() => toggleFav(item)}
                 />
               )}
@@ -990,7 +990,7 @@ function DiscoverScreen({ mode }: { mode: 'home' | 'new' }) {
                   onPress={() => item.id && openPanel(item.id, (item.media_type === 'tv' ? 'tv' : 'movie'))}
                   saved={savedIds.has(item.id ?? 0)}
                   onSave={() => handleSave(item)}
-                  isFav={favorites.isFavorite(item.id ?? 0)}
+                  isFav={favorites.isFavorite(item.id ?? 0, item)}
                   onFavorite={() => toggleFav(item)}
                 />
               )}
@@ -1033,7 +1033,7 @@ function DiscoverScreen({ mode }: { mode: 'home' | 'new' }) {
                   onPress={() => item.id && openPanel(item.id, 'movie')}
                   saved={savedIds.has(item.id ?? 0)}
                   onSave={() => handleSave(item)}
-                  isFav={favorites.isFavorite(item.id ?? 0)}
+                  isFav={favorites.isFavorite(item.id ?? 0, item)}
                   onFavorite={() => toggleFav(item)}
                 />
               )}
@@ -1056,7 +1056,7 @@ function DiscoverScreen({ mode }: { mode: 'home' | 'new' }) {
                   onPress={() => item.id && openPanel(item.id, 'movie')}
                   saved={savedIds.has(item.id ?? 0)}
                   onSave={() => handleSave(item)}
-                  isFav={favorites.isFavorite(item.id ?? 0)}
+                  isFav={favorites.isFavorite(item.id ?? 0, item)}
                   onFavorite={() => toggleFav(item)}
                 />
               )}

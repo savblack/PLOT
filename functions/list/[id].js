@@ -88,7 +88,9 @@ const htmlResponse = (html, status, cache) =>
   });
 
 async function listPage({ request, params }) {
-  const host = request.headers.get('host') || 'app.theplot.tv';
+  // From the URL Cloudflare routed, not the Host header: this goes into tags
+  // that are then cached for everyone.
+  const { host } = new URL(request.url);
   const id = (Array.isArray(params?.id) ? params.id[0] : params?.id || '').trim();
 
   if (!id) return htmlResponse(notFound(), 404, false);

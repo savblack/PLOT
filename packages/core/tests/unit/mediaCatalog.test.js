@@ -4,6 +4,7 @@ import test from 'node:test';
 import {
   normalizeOpenLibraryBook, normalizeIgdbGame, statusLabel, groupForKind, hoursForItem, MEDIA_STATUSES, STATUS_LABELS, openLibraryWorkDescription, normalizeIgdbTimeToBeat, DESCRIPTION_MAX,
   wikidataScreenClaims, wikidataBookWorks, confirmTmdbLink, ALSO_AS_MAX,
+  normalizeAnilistMedia, anilistDescription, coverThumbUrl, PROGRESS_UNITS,
 } from '../../mediaCatalog.js';
 
 // The IDs below are inline provider-response shapes, not looked-up titles: the
@@ -248,4 +249,169 @@ test('coverThumbUrl asks each provider for its small cover', async () => {
   assert.equal(coverThumbUrl('https://example.com/c-L.jpg'), 'https://example.com/c-L.jpg');
   assert.equal(coverThumbUrl(''), null);
   assert.equal(coverThumbUrl(null), null);
+});
+
+// What search orders a book or game by (search.js resultReach). Made-up counts.
+test('a book and a game carry how many people rated or logged them, or null', () => {
+  assert.equal(normalizeOpenLibraryBook({ key: '/works/OLTEST9W', title: 'Counted', readinglog_count: 4699 }).reach, 4699);
+  assert.equal(normalizeOpenLibraryBook({ key: '/works/OLTEST9W', title: 'Uncounted' }).reach, null);
+  assert.equal(normalizeOpenLibraryBook({ key: '/works/OLTEST9W', title: 'Zero', readinglog_count: 0 }).reach, null);
+  assert.equal(normalizeIgdbGame({ id: 1, name: 'Counted', total_rating_count: 6122 }).reach, 6122);
+  assert.equal(normalizeIgdbGame({ id: 1, name: 'Uncounted' }).reach, null);
+  assert.equal(normalizeIgdbGame({ id: 1, name: 'Odd', total_rating_count: 'lots' }).reach, null);
+});
+
+// Shaped like AniList's GraphQL Media; never fetched.
+const anilistAnime = (fields = {}) => ({
+  id: 4242, idMal: 777, type: 'ANIME', format: 'TV', status: 'FINISHED',
+  title: { romaji: 'Romaji Title', english: 'English Title', native: 'Native Title' },
+  description: 'First line.<br><br><i>Second</i> &amp; <b>third</b> line.<br />~!A secret!~ End.',
+  startDate: { year: 2023, month: 4, day: 9 }, season: 'SPRING', seasonYear: 2023,
+  episodes: 12, duration: 24, chapters: null, volumes: null, isAdult: false,
+  genres: ['Action', 'Fantasy'], popularity: 98765,
+  coverImage: { large: 'https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx4242-abc.jpg' },
+  studios: { nodes: [{ name: 'Studio One' }, { name: 'Studio Two' }] },
+  ...fields,
+});
+
+test('anime and manga have status words, a group and a progress unit', () => {
+  assert.equal(statusLabel('anime', 'planned'), 'Want to watch');
+  assert.equal(statusLabel('anime', 'in_progress'), 'Watching');
+  assert.equal(statusLabel('anime', 'finished'), 'Watched');
+  assert.equal(statusLabel('manga', 'planned'), 'Want to read');
+  assert.equal(statusLabel('manga', 'finished'), 'Read');
+  for (const kind of ['anime', 'manga']) {
+    for (const status of MEDIA_STATUSES) assert.ok(STATUS_LABELS[kind][status], `${kind} ${status}`);
+    assert.equal(groupForKind(kind), 'anime');
+  }
+  assert.equal(PROGRESS_UNITS.anime, 'episodes');
+  assert.equal(PROGRESS_UNITS.manga, 'chapters');
+});
+
+test('normalizeAnilistMedia maps an anime', () => {
+  const item = normalizeAnilistMedia(anilistAnime());
+  assert.equal(item.kind, 'anime');
+  assert.equal(item.group, 'anime');
+  assert.equal(item.source, 'anilist');
+  assert.equal(item.sourceId, 'anime:4242');
+  assert.equal(item.title, 'English Title');
+  assert.equal(item.releaseDate, '2023-04-09');
+  assert.equal(item.year, 2023);
+  assert.equal(item.coverUrl, 'https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx4242-abc.jpg');
+  assert.deepEqual(item.genres, ['Action', 'Fantasy']);
+  assert.deepEqual(item.creators, [{ name: 'Studio One', role: 'studio' }, { name: 'Studio Two', role: 'studio' }]);
+  assert.deepEqual(item.externalIds, { anilist: '4242', mal: '777' });
+  assert.deepEqual(item.extension, {
+    format: 'TV', episodes: 12, durationMinutes: 24, season: 'SPRING', seasonYear: 2023,
+    studios: ['Studio One', 'Studio Two'], airingStatus: 'FINISHED',
+  });
+  assert.equal(item.reach, 98765);
+});
+
+test('normalizeAnilistMedia falls back from English to romaji to native, and drops a title-less entry', () => {
+  assert.equal(normalizeAnilistMedia(anilistAnime({ title: { romaji: 'Only Romaji', english: null, native: 'N' } })).title, 'Only Romaji');
+  assert.equal(normalizeAnilistMedia(anilistAnime({ title: { romaji: ' ', english: '', native: 'Only Native' } })).title, 'Only Native');
+  assert.equal(normalizeAnilistMedia(anilistAnime({ title: {} })), null);
+  assert.equal(normalizeAnilistMedia(anilistAnime({ id: null })), null);
+  assert.equal(normalizeAnilistMedia(null), null);
+});
+
+test('normalizeAnilistMedia never returns an adult-flagged entry', () => {
+  assert.equal(normalizeAnilistMedia(anilistAnime({ isAdult: true })), null);
+  assert.equal(normalizeAnilistMedia(anilistAnime({ isAdult: true, type: 'MANGA' })), null);
+  assert.notEqual(normalizeAnilistMedia(anilistAnime({ isAdult: false })), null);
+  // Fail closed: a missing or null flag is not "not adult".
+  assert.equal(normalizeAnilistMedia(anilistAnime({ isAdult: undefined })), null);
+  assert.equal(normalizeAnilistMedia(anilistAnime({ isAdult: null })), null);
+});
+
+test('normalizeAnilistMedia handles a partial date, no cover and no MAL id', () => {
+  const item = normalizeAnilistMedia(anilistAnime({
+    startDate: { year: 2030, month: null, day: null }, seasonYear: null, coverImage: null, idMal: null,
+    episodes: null, duration: null, popularity: 0, studios: null, genres: null,
+  }));
+  assert.equal(item.releaseDate, null); // a year alone is not a release day
+  assert.equal(item.year, 2030);
+  assert.equal(item.coverUrl, null);
+  assert.deepEqual(item.externalIds, { anilist: '4242' });
+  assert.equal(item.extension.episodes, null);
+  assert.equal(item.extension.durationMinutes, null);
+  assert.equal(item.reach, null);
+  assert.deepEqual(item.creators, []);
+  assert.deepEqual(item.genres, []);
+  assert.equal(normalizeAnilistMedia(anilistAnime({ startDate: null, seasonYear: 2031 })).year, 2031);
+});
+
+test('normalizeAnilistMedia maps a manga with story and art credits', () => {
+  const item = normalizeAnilistMedia(anilistAnime({
+    id: 99, type: 'MANGA', format: 'MANGA', status: 'RELEASING', episodes: null, duration: null,
+    chapters: 120, volumes: 14, studios: { nodes: [] },
+    staff: { edges: [
+      { role: 'Story & Art', node: { name: { full: 'Creator One' } } },
+      { role: 'Story', node: { name: { full: 'Writer Two' } } },
+      { role: 'Art', node: { name: { full: 'Artist Three' } } },
+      { role: 'Translator', node: { name: { full: 'Not Credited' } } },
+    ] },
+  }));
+  assert.equal(item.kind, 'manga');
+  assert.equal(item.group, 'anime');
+  assert.deepEqual(item.creators, [
+    { name: 'Creator One', role: 'author' }, { name: 'Creator One', role: 'artist' },
+    { name: 'Writer Two', role: 'author' }, { name: 'Artist Three', role: 'artist' },
+  ]);
+  assert.deepEqual(item.extension, { format: 'MANGA', chapters: 120, volumes: 14, publishingStatus: 'RELEASING' });
+  assert.equal(item.externalIds.anilist, '99');
+});
+
+test('a light novel (type MANGA, format NOVEL) is a manga', () => {
+  assert.equal(normalizeAnilistMedia(anilistAnime({ type: 'MANGA', format: 'NOVEL' })).kind, 'manga');
+  assert.equal(normalizeAnilistMedia(anilistAnime({ type: undefined, format: 'ONE_SHOT' })).kind, 'manga');
+});
+
+test('anilistDescription strips HTML and spoilers to plain text', () => {
+  assert.equal(normalizeAnilistMedia(anilistAnime()).description, 'First line.\n\nSecond & third line.\nEnd.');
+  assert.equal(anilistDescription('<p>Para one</p><p>Para <a href="https://example.test/x">two</a></p>'), 'Para one\n\nPara two');
+  assert.equal(anilistDescription('Tom &amp; Jerry &quot;quoted&quot; &#39;x&#39; &lt;b&gt;'), 'Tom & Jerry "quoted" \'x\' <b>');
+  assert.equal(anilistDescription('~!only a spoiler!~'), null);
+  assert.equal(anilistDescription('<br>'), null);
+  assert.equal(anilistDescription(null), null);
+  assert.equal(anilistDescription(42), null);
+  // The entity decoded last cannot be made into a tag.
+  assert.equal(anilistDescription('&amp;lt;i&amp;gt;'), '&lt;i&gt;');
+});
+
+test('anilistDescription is bounded and stays fast on planted input', () => {
+  assert.equal(anilistDescription('x'.repeat(DESCRIPTION_MAX * 5)).length, DESCRIPTION_MAX);
+  for (const planted of ['<'.repeat(50000), '~!'.repeat(50000), '<a '.repeat(30000), '<br'.repeat(30000)]) {
+    const started = Date.now();
+    anilistDescription(planted);
+    assert.ok(Date.now() - started < 1000, 'linear in the input');
+  }
+});
+
+test('coverThumbUrl swaps AniList\'s large cover for the medium one', () => {
+  assert.equal(
+    coverThumbUrl('https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1-abc.jpg'),
+    'https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx1-abc.jpg');
+  assert.equal(coverThumbUrl('https://s4.anilist.co/file/x/banner.jpg'), 'https://s4.anilist.co/file/x/banner.jpg');
+});
+
+test('hoursForItem: an anime is episodes times length, a manga adds none', () => {
+  assert.equal(hoursForItem('anime', { episodes: 12, durationMinutes: 25 }), 5);
+  assert.equal(hoursForItem('anime', { episodes: 12 }), 0);
+  assert.equal(hoursForItem('anime', { durationMinutes: 24 }), 0);
+  assert.equal(hoursForItem('manga', { episodes: 12, durationMinutes: 24 }), 0);
+});
+
+test('AniList: an anime and a manga with the same number get different source ids', () => {
+  const anime = normalizeAnilistMedia(anilistAnime({ id: 30, type: 'ANIME' }));
+  const manga = normalizeAnilistMedia(anilistAnime({ id: 30, type: 'MANGA', format: 'MANGA' }));
+  assert.notEqual(anime.sourceId, manga.sourceId);
+  assert.equal(anime.externalIds.anilist, '30');
+  assert.equal(manga.externalIds.anilist, '30');
+});
+
+test('AniList: a cover from another host is not kept', () => {
+  const item = normalizeAnilistMedia(anilistAnime({ coverImage: { large: 'https://example.com/x.jpg' } }));
+  assert.equal(item.coverUrl, null);
 });

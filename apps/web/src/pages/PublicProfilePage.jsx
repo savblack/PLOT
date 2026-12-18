@@ -149,9 +149,9 @@ export const profileStyles = `
   .pp-edit-body { padding: 1.25rem; display: flex; flex-direction: column; gap: 1.4rem; }
   .pp-photo { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; }
   .pp-field-label { display: block; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 0.4rem; }
-  .pp-input { width: 100%; box-sizing: border-box; padding: 0.6rem 2.4rem 0.6rem 0.75rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg); color: var(--text-primary); font-size: 0.95rem; }
+  .pp-input { width: 100%; box-sizing: border-box; padding: 0.6rem 2.4rem 0.6rem 0.75rem; border: 1px solid var(--border-control); border-radius: var(--radius-md); background: var(--bg); color: var(--text-primary); font-size: 0.95rem; }
   .pp-input[readonly] { background: var(--surface-raised); color: var(--text-secondary); cursor: default; }
-  .pp-textarea { width: 100%; box-sizing: border-box; padding: 0.6rem 0.75rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg); color: var(--text-primary); font: inherit; font-size: 0.95rem; resize: vertical; min-height: 72px; }
+  .pp-textarea { width: 100%; box-sizing: border-box; padding: 0.6rem 0.75rem; border: 1px solid var(--border-control); border-radius: var(--radius-md); background: var(--bg); color: var(--text-primary); font: inherit; font-size: 0.95rem; resize: vertical; min-height: 72px; }
   .pp-social-input-row { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.6rem; }
   .pp-social-input-icon { display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--border); color: var(--text-secondary); flex-shrink: 0; }
   .pp-social-input-icon svg { width: 16px; height: 16px; }

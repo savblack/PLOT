@@ -177,6 +177,17 @@ export function identifyUser(id?: string | null, traits?: AnalyticsProps) {
 }
 
 /**
+ * Send what is queued now instead of with the next batch. For an event fired
+ * just before the app leaves the foreground (the checkout handoff opens the
+ * browser), where the batch timer may not run until the person comes back.
+ * Goes through the same queue as track(), so it does nothing before init and
+ * nothing at all in dev or without a token.
+ */
+export function flushAnalytics() {
+  withPostHog(ph => { void ph.flush().catch(() => { /* analytics must never break UX */ }); });
+}
+
+/**
  * Drop the identified user on sign-out so the next person to use the device
  * starts as a fresh anonymous distinct_id rather than inheriting the previous
  * account's identity. Web gets this for free by clearing its cookie on logout;

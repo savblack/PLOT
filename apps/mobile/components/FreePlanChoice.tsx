@@ -34,7 +34,7 @@ import BottomSheet from './BottomSheet';
 import Button, { TextLink } from './Button';
 import Chip from './Chip';
 
-type FreeType = 'screen' | 'books' | 'games';
+type FreeType = 'screen' | 'books' | 'games' | 'anime';
 
 export default function FreePlanChoice() {
   const { userId, profile } = useAppData();

@@ -48,12 +48,12 @@ import { hasServiceRoleBearer } from '../_shared/internalWebhook.ts';
 import { skipReason, type Follower, type SkipReason } from '../_shared/newEpisodeRecipients.ts';
 import { followersByShow, markAlertsOff, markDnf, markMuted } from '../_shared/newEpisodeFollowers.ts';
 import { reportError } from '../_shared/posthogLog.ts';
+import { tmdbGetWithRetry } from '../_shared/tmdbRetry.ts';
 
 type Db = SupabaseClient<Database>;
 type NotificationInsert = Database['public']['Tables']['notifications']['Insert'];
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
-const TMDB_BASE = 'https://api.themoviedb.org/3';
 
 // Cost caps: one run scales with the number of distinct followed shows, not
 // with people, but it still needs a ceiling on TMDB calls and execution time.
@@ -65,6 +65,10 @@ const LOOK_BACK_DAYS = 2;
 // Above this share of failed TMDB calls, report ok:false so a bad key or a TMDB
 // outage shows up in the cron log instead of as a quiet day.
 const MAX_FAILURE_RATE = 0.5;
+// No run-level deadline here on purpose: the shows are checked in the same
+// order every run and nothing records which were reached, so stopping early
+// would skip the same shows every day. Each TMDB request has its own time limit
+// (tmdbRetry.ts), which is what stops one stalled connection holding the run.
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -101,11 +105,11 @@ type Aired = {
 
 type TmdbEpisode = { air_date?: string | null; season_number?: number; episode_number?: number };
 
-async function tmdbGet(path: string, key: string): Promise<Record<string, unknown>> {
-  const res = await fetch(`${TMDB_BASE}${path}${path.includes('?') ? '&' : '?'}api_key=${encodeURIComponent(key)}&language=en-US`);
-  if (!res.ok) throw new Error(`TMDB ${path} failed (${res.status})`);
-  return await res.json();
-}
+// Retries a 429, a 5xx, a network error and a timeout (10s an attempt), then
+// throws. A throw is "could not find out": the caller counts a failure, writes
+// nothing for the show, and the look-back window lets the next run ask again.
+// It is never read as "no new episode".
+const tmdbGet = (path: string, key: string): Promise<Record<string, unknown>> => tmdbGetWithRetry(path, key);
 
 /**
  * The show's latest aired episode if it falls in [since, until], widened to the

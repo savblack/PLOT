@@ -188,10 +188,29 @@ test('the accent is a real signal: at least 3:1 against the ground', () => {
   }
 });
 
+// borderControl is an rgba ink over whatever ground the control sits on, so
+// flatten it onto each ground before measuring.
+function over(rgba, groundHex) {
+  const [r, g, b, a] = rgba.match(/[\d.]+/g).map(Number);
+  const ground = [1, 3, 5].map(i => parseInt(groundHex.slice(i, i + 2), 16));
+  return '#' + [r, g, b].map((c, i) => Math.round(c * a + ground[i] * (1 - a)).toString(16).padStart(2, '0')).join('');
+}
+
+test('a control outline can be seen: borderControl is at least 3:1 on every ground, in every theme', () => {
+  const sets = [['default', 'light', { ...colors.light }], ['default', 'dark', { ...colors.light, ...colors.dark }],
+    ...VARIANTS.map(([id, mode]) => [id, mode, variant(id, mode)])];
+  for (const [id, mode, set] of sets) {
+    for (const ground of GROUNDS) {
+      const ratio = contrast(over(set.borderControl, set[ground]), set[ground]);
+      assert.ok(ratio >= 3, `${id} ${mode}: borderControl on ${ground} is ${ratio.toFixed(2)}:1`);
+    }
+  }
+});
+
 test('every variant carries its own accent set and rating', () => {
   for (const [id, mode] of VARIANTS) {
     const c = themeFamilyVariants[id][mode];
-    for (const key of ['accent', 'accentDim', 'accentText', 'accentFill', 'accentFillHover', 'onAccentFill', 'artworkFill', 'onArtworkFill', 'rating', 'border', 'borderStrong']) {
+    for (const key of ['accent', 'accentDim', 'accentText', 'accentFill', 'accentFillHover', 'onAccentFill', 'artworkFill', 'onArtworkFill', 'rating', 'border', 'borderStrong', 'borderControl']) {
       assert.equal(typeof c[key], 'string', `${id}.${mode}.${key}`);
     }
   }

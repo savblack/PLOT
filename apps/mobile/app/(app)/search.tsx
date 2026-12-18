@@ -162,7 +162,7 @@ function rowFacts(item: Hit, genres: { id: number; name: string }[], art: Return
     };
   }
   if (kind === 'catalog') {
-    // A book, audiobook or game: the same row, labelled as a movie's is.
+    // A book, audiobook, game, anime or manga: the same row, labelled as a movie's is.
     const card = catalogResultCard(data as never);
     return { title: card.title || MEDIA.unknown, meta: card.meta, kindLabel: card.kindLabel, thumb: card.coverUrl, round: false, own: false };
   }
@@ -429,7 +429,7 @@ function LiveSearchScreen() {
             const facts = rowFacts(item, genres || [], art);
             const mediaType = item.data.media_type === 'tv' ? 'tv' : 'movie';
             const titleId = Number(item.data.id);
-            const inList = item.kind === 'title' && Number.isFinite(titleId) && watchlist.isInList(titleId);
+            const inList = item.kind === 'title' && Number.isFinite(titleId) && watchlist.isInList(titleId, item.data);
             const watched = item.kind === 'title' && Number.isFinite(titleId) && history.isWatched(titleId, mediaType);
             return (
               <Pressable

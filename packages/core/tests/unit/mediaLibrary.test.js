@@ -4,13 +4,19 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { configure } from '../../config.js';
-import {
+import { forceCatalogSwitch } from '../support/catalogSwitch.js';
+
+// Books and games are switched off on main (MEDIA_CATALOG_ENABLED). These tests
+// describe the switched-on behaviour, so they force the switch on before core
+// loads. The switched-off behaviour is pinned in catalogSwitchedOff.test.js.
+forceCatalogSwitch(true);
+const { configure } = await import('../../config.js');
+const {
   saveMediaItem, searchCatalog, loadMediaLibrary, lookupCatalogIsbns, updateMediaItem, removeMediaItem, loadCatalogItem,
   loadAlsoAs, loadMediaLibraryStats, loadLibraryRow, LIBRARY_SELECT,
-} from '../../mediaLibrary.js';
-import { progressPercent } from '../../mediaShelves.js';
-import { createInMemorySupabase } from '../support/inMemorySupabase.js';
+} = await import('../../mediaLibrary.js');
+const { progressPercent } = await import('../../mediaShelves.js');
+const { createInMemorySupabase } = await import('../support/inMemorySupabase.js');
 
 // Inline ids stand in for catalog rows; nothing here names a real title.
 const BOOK = { id: 'item-1', kind: 'book', title: 'A Test Book' };
@@ -76,9 +82,28 @@ test('an unknown status or a missing catalog id is reported and writes nothing',
   assert.equal(failures[0].action, 'media_item_save');
 });
 
-test('searchCatalog does nothing while the catalog switch is off', async () => {
-  setup();
-  assert.deepEqual(await searchCatalog('anything'), { results: [], failed: [] });
+/** Stand in for the catalog-search function and record what it was sent. */
+function stubCatalog(client, answer) {
+  const bodies = [];
+  client.functions = { invoke: async (name, { body }) => { bodies.push([name, body]); return answer; } };
+  return bodies;
+}
+
+test('searchCatalog asks the function, and skips a term that is too short', async () => {
+  const { client } = setup();
+  const bodies = stubCatalog(client, { data: { results: [GAME], failed: ['book'] }, error: null });
+  assert.deepEqual(await searchCatalog(' a '), { results: [], failed: [] });
+  assert.deepEqual(bodies, []);
+  assert.deepEqual(await searchCatalog(' a test ', { kinds: ['game'] }), { results: [GAME], failed: ['book'] });
+  assert.deepEqual(bodies, [['catalog-search', { q: 'a test', kinds: ['game'] }]]);
+});
+
+test('searchCatalog names every source as failed when the function cannot be reached', async () => {
+  const { client } = setup();
+  stubCatalog(client, { data: null, error: { message: 'down' } });
+  assert.deepEqual(await searchCatalog('anything'), { results: [], failed: ['book', 'game', 'anime', 'manga'] });
+  client.functions = { invoke: async () => { throw new Error('network'); } };
+  assert.deepEqual(await searchCatalog('anything', { kinds: ['game'] }), { results: [], failed: ['game'] });
 });
 
 test('loadMediaLibrary returns the rows it reads', async () => {
@@ -98,28 +123,58 @@ test('the library read brings what a progress bar needs for an audiobook and a g
   assert.equal(progressPercent(row('hours', 11, { media_game: { time_to_beat_main_min: 1320 } })), 50);
 });
 
-test('lookupCatalogIsbns does nothing while the catalog switch is off', async () => {
-  setup();
-  assert.deepEqual(await lookupCatalogIsbns(['9780000000002']), { results: [], matches: {}, failed: [] });
-});
-
-test('loadCatalogItem reads nothing while the catalog switch is off', async () => {
-  setup({ media_items: [{ id: 'item-1', kind: 'book', title: 'A Test Book' }] });
-  assert.deepEqual(await loadCatalogItem('item-1'), { item: null, detailsPending: false, error: null });
-});
-
-test('loadMediaLibraryStats reads nothing while the catalog switch is off', async () => {
-  setup({ media_library: [{ id: 'r1', status: 'finished', media_item_id: 'item-1' }] });
-  assert.deepEqual(await loadMediaLibraryStats(), { rows: [], error: null });
-});
-
-test('loadAlsoAs asks for nothing while the catalog switch is off', async () => {
+test('lookupCatalogIsbns sends each ISBN once and asks nothing for an empty list', async () => {
   const { client } = setup();
-  let asked = 0;
-  client.functions = { invoke: async () => { asked += 1; return { data: { links: [{ kind: 'book' }] }, error: null }; } };
-  assert.deepEqual(await loadAlsoAs({ kind: 'book', id: 'item-1' }), { links: [], pending: false });
-  assert.deepEqual(await loadAlsoAs({ kind: 'movie', tmdbId: 11 }), { links: [], pending: false });
-  assert.equal(asked, 0);
+  const bodies = stubCatalog(client, { data: { results: [BOOK], matches: { '9780000000002': 'item-1' }, failed: [] }, error: null });
+  assert.deepEqual(await lookupCatalogIsbns([]), { results: [], matches: {}, failed: [] });
+  assert.deepEqual(bodies, []);
+  assert.deepEqual(await lookupCatalogIsbns(['9780000000002', '9780000000002']), { results: [BOOK], matches: { '9780000000002': 'item-1' }, failed: [] });
+  assert.deepEqual(bodies, [['catalog-search', { isbns: ['9780000000002'] }]]);
+});
+
+test('loadCatalogItem returns a recently fetched item as stored, and nothing for an unknown id', async () => {
+  const stored = { id: 'item-1', kind: 'book', title: 'A Test Book', details_fetched_at: new Date().toISOString() };
+  const { client } = setup({ media_items: [stored] });
+  const bodies = stubCatalog(client, { data: null, error: { message: 'should not be asked' } });
+  const found = await loadCatalogItem('item-1');
+  assert.deepEqual({ id: found.item.id, detailsPending: found.detailsPending, error: found.error }, { id: 'item-1', detailsPending: false, error: null });
+  assert.deepEqual(await loadCatalogItem('item-missing'), { item: null, detailsPending: false, error: null });
+  assert.deepEqual(await loadCatalogItem(''), { item: null, detailsPending: false, error: null });
+  assert.deepEqual(bodies, []);
+});
+
+test('loadCatalogItem keeps the stored item when the details cannot be fetched', async () => {
+  const { client } = setup({ media_items: [{ id: 'item-2', kind: 'game', title: 'A Test Game', details_fetched_at: null }] });
+  const bodies = stubCatalog(client, { data: null, error: { message: 'down' } });
+  const found = await loadCatalogItem('item-2');
+  assert.deepEqual({ id: found.item.id, detailsPending: found.detailsPending, error: found.error }, { id: 'item-2', detailsPending: true, error: null });
+  assert.deepEqual(bodies, [['catalog-search', { detail: 'item-2' }]]);
+});
+
+test('loadMediaLibraryStats leaves out what is only planned', async () => {
+  setup({ media_library: [
+    { id: 'r1', status: 'finished', media_item_id: 'item-1' },
+    { id: 'r2', status: 'planned', media_item_id: 'item-2' },
+  ] });
+  const { rows, error } = await loadMediaLibraryStats();
+  assert.equal(error, null);
+  assert.deepEqual(rows.map((row) => row.status), ['finished']);
+});
+
+test('loadAlsoAs asks for a book or a screen title, and for nothing it cannot name', async () => {
+  const { client } = setup();
+  const bodies = stubCatalog(client, { data: { links: [{ kind: 'book' }], failed: [] }, error: null });
+  assert.deepEqual(await loadAlsoAs({ kind: 'book', id: 'item-1' }), { links: [{ kind: 'book' }], pending: false });
+  assert.deepEqual(await loadAlsoAs({ kind: 'movie', tmdbId: 11 }), { links: [{ kind: 'book' }], pending: false });
+  assert.deepEqual(bodies.map(([, body]) => body), [{ alsoAs: { kind: 'book', id: 'item-1' } }, { alsoAs: { kind: 'movie', tmdbId: 11 } }]);
+  // No id, a game, or nothing at all: there is no link to look for.
+  assert.deepEqual(await loadAlsoAs({ kind: 'book' }), { links: [], pending: false });
+  assert.deepEqual(await loadAlsoAs({ kind: 'game', id: 'item-2' }), { links: [], pending: false });
+  assert.deepEqual(await loadAlsoAs({ kind: 'tv', tmdbId: 0 }), { links: [], pending: false });
+  assert.deepEqual(await loadAlsoAs(null), { links: [], pending: false });
+  assert.equal(bodies.length, 2);
+  stubCatalog(client, { data: null, error: { message: 'down' } });
+  assert.deepEqual(await loadAlsoAs({ kind: 'book', id: 'item-1' }), { links: [], pending: true });
 });
 
 const ROW = { id: 'r1', media_item_id: 'item-1', status: 'in_progress', progress_unit: 'percent', progress_value: 10, rating: null, note: null };
@@ -222,7 +277,9 @@ test('a refused change fires action_failed and no media_item_updated', async () 
 
 test('loadLibraryRow returns the saved row for one item, or null when it is not saved', async () => {
   setup({ media_library: [{ id: 'row-1', media_item_id: 'item-1', status: 'in_progress', progress_value: 20, progress_unit: 'percent', rating: null, note: null }] });
-  // Books and games are switched off, so the loader stays idle and asks nothing.
-  assert.deepEqual(await loadLibraryRow('item-1'), { row: null, error: null });
+  const { row, error } = await loadLibraryRow('item-1');
+  assert.equal(error, null);
+  assert.deepEqual({ id: row.id, status: row.status, progress_value: row.progress_value }, { id: 'row-1', status: 'in_progress', progress_value: 20 });
+  assert.deepEqual(await loadLibraryRow('item-2'), { row: null, error: null });
   assert.deepEqual(await loadLibraryRow(''), { row: null, error: null });
 });

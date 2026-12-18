@@ -15,5 +15,16 @@
   // with that key already broke this project's builds once, on 2026-07-28 —
   // see the comment at the top of apps/web/wrangler.toml.
   // https://developers.cloudflare.com/pages/functions/wrangler-configuration/
+  //
+  // Bindings live in the dashboard (plot-site, Settings, Functions), for
+  // Production and Preview, not here. Added 2026-12-15:
+  //   SITE_CACHE  R2 bucket plot-site-cache: global copies of the sitemaps
+  //               and What's On pages (functions/_lib/durableStore.js), the
+  //               title-page content tier, and the last good indexable title
+  //               page (title/ prefix). Lifecycle rule expire-title-pages,
+  //               added 2026-12-16, deletes title/ objects after 35 days.
+  //   SITE_META   KV namespace plot-site-cache (084fb718864944dd9ec6816924e193ea),
+  //               for small rarely written markers; unused so far
+  // Local dev runs without them, and the code then behaves as before.
   "compatibility_date": "2025-06-01"
 }

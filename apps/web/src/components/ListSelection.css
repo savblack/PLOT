@@ -109,7 +109,7 @@
   width: 26px;
   height: 26px;
   transform: translateY(-50%);
-  border-color: var(--border-strong);
+  border-color: var(--border-control);
   background: var(--surface);
 }
 .list-page-row > .select-circle--row.selected {

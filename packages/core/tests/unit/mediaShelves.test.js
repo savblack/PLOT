@@ -8,7 +8,7 @@ import {
 // Inline rows stand in for a library; nothing here names a real title.
 const row = (id, kind, status, fields = {}, item = {}) => ({
   id, media_item_id: `item-${id}`, status, progress_value: null, progress_unit: null, rating: null, note: null,
-  media_items: { id: `item-${id}`, kind, title: `Title ${id}`, source: kind === 'game' ? 'igdb' : 'openlibrary', release_date: null, ...item },
+  media_items: { id: `item-${id}`, kind, title: `Title ${id}`, source: kind === 'game' ? 'igdb' : kind === 'anime' || kind === 'manga' ? 'anilist' : 'openlibrary', release_date: null, ...item },
   ...fields,
 });
 
@@ -118,4 +118,32 @@ test('catalogResultCard gives a search row its line and the label a movie row ha
 test('a search row asks for the small cover', () => {
   assert.equal(catalogResultCard({ id: 'a', kind: 'book', title: 'A', coverUrl: 'https://covers.openlibrary.org/b/id/1-L.jpg' }).coverUrl, 'https://covers.openlibrary.org/b/id/1-M.jpg');
   assert.equal(catalogResultCard({ id: 'a', kind: 'book', title: 'A' }).coverUrl, null);
+});
+
+test('libraryCounts and filterLibrary know anime and manga', () => {
+  const rows = [row('a', 'anime', 'in_progress'), row('b', 'manga', 'finished'), row('c', 'anime', 'planned')];
+  const counts = libraryCounts(rows);
+  assert.equal(counts.anime.total, 2);
+  assert.equal(counts.manga.finished, 1);
+  assert.deepEqual(filterLibrary(rows, { kinds: ['anime', 'manga'] }).map((r) => r.id), ['a', 'b', 'c']);
+  assert.deepEqual(continueShelf(rows).map((entry) => entry.row.id), ['a']);
+});
+
+test('an anime shows its progress bar from episodes watched, a manga never does', () => {
+  const anime = row('a', 'anime', 'in_progress', { progress_value: 6, progress_unit: 'episodes' }, { media_anime: { episodes: 12 } });
+  assert.equal(progressPercent(anime), 50);
+  assert.equal(progressPercent(row('b', 'anime', 'in_progress', { progress_value: 6, progress_unit: 'episodes' }, { media_anime: { episodes: null } })), null);
+  assert.equal(progressPercent(row('c', 'manga', 'in_progress', { progress_value: 40, progress_unit: 'chapters' })), null);
+  assert.equal(libraryCard(anime).meta, 'Anime · Watching');
+  assert.equal(libraryCard(row('d', 'manga', 'planned')).meta, 'Manga · Want to read');
+});
+
+test('a search row for an anime carries its thumb and label', () => {
+  const card = catalogResultCard({
+    id: 'x', kind: 'anime', title: 'T', year: 2020, creators: [{ name: 'Studio', role: 'studio' }],
+    coverUrl: 'https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1-abc.jpg',
+  });
+  assert.equal(card.kindLabel, 'Anime');
+  assert.equal(card.meta, '2020 · Studio');
+  assert.equal(card.coverUrl, 'https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx1-abc.jpg');
 });

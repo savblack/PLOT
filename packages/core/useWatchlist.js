@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from './supabase.js';
 import { tmdb, getTmdbRegion } from './tmdb.js';
 import { providerIdsForRegion, tmdbIdFromItem } from './media.js';
-import { deleteListItem, saveListItem, getOrCreateMyListId } from './userMedia.js';
+import { deleteListItem, saveListItem, getOrCreateMyListId, findTitle, hasTitle, withoutTitle, heldOnlyAsOtherType, statedMediaType } from './userMedia.js';
 import { getConfig } from './config.js';
 import { localDateStr } from './date.js';
 import { reportActionFailure, reportLoadFailure, isReadOnlyRefusal, FAILED_ACTIONS, FAILED_LOADS } from './actionFailures.js';
@@ -51,14 +51,22 @@ function enqueueTraktAction(userId, integrationId, action, payload) {
 
 /**
  * "My List" watchlist for a user.
+ *
+ * A TMDB number names a movie and an unrelated show, so `isInList` takes the
+ * title it is asking about: the item itself ({ media_type, title | name }),
+ * or just a media type. `removeFromList` takes `mediaType` and `title`. Pass
+ * both whenever the caller has them: the name is how an old row saved with
+ * the wrong type is still recognised (see userMedia.js). Left off, both match
+ * on the number alone (the old behaviour, kept for callers that only hold a
+ * number).
  * @param {string|null|undefined} userId
  * @returns {{
  *   items: any[];
  *   loading: boolean;
  *   error: string|null;
- *   isInList: (tmdbId: number) => boolean;
+ *   isInList: (tmdbId: number, ref?: import('./userMedia.js').TitleRef) => boolean;
  *   addToList: (item: any, opts?: { source?: string }) => Promise<any>;
- *   removeFromList: (tmdbId: number, opts?: { undo?: import('./undo.js').UndoOption }) => Promise<any>;
+ *   removeFromList: (tmdbId: number, opts?: { undo?: import('./undo.js').UndoOption, mediaType?: string | null, title?: string | null }) => Promise<any>;
  *   toggle: (item: any, opts?: { source?: string, undo?: import('./undo.js').UndoOption }) => Promise<any>;
  *   reload: () => Promise<void>;
  * }}
@@ -83,11 +91,16 @@ export function useWatchlist(userId) {
       .then(({ data }) => { traktIntegrationId.current = data?.id ?? null; });
   }, [userId]);
 
+  // The account whose list is on screen. `loading` is for the first load of
+  // an account only: a reload (undo, every import tick) keeps the rows up, so
+  // nothing gated on `loading` flashes. Switching account is a first load.
+  const loadedFor = useRef(null);
+
   /* ── Bootstrap: get or create the list ── */
   const bootstrap = useCallback(async () => {
     if (!userId) { setLoading(false); return; }
     setListError(null);
-    setLoading(true);
+    if (loadedFor.current !== userId) setLoading(true);
 
     try {
       // ── 1. Resolve "My List", creating it if missing.
@@ -111,6 +124,7 @@ export function useWatchlist(userId) {
       listItems.sort((a,b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
 
       setItems(listItems || []);
+      loadedFor.current = userId;
     } catch (e) {
       console.error('[useWatchlist] bootstrap failed:', e);
       reportLoadFailure(FAILED_LOADS.WATCHLIST, e);
@@ -126,7 +140,7 @@ export function useWatchlist(userId) {
 
   /* ── Check membership ── */
   const isInList = useCallback(
-    (tmdbId) => items.some(i => i.tmdb_id === Number(tmdbId)),
+    (tmdbId, ref) => hasTitle(items, tmdbId, ref),
     [items]
   );
 
@@ -149,7 +163,11 @@ export function useWatchlist(userId) {
       }
       return null;
     }
-    if (isInList(tmdb_id)) return null;
+    // Only the type the caller stated: an item with none is matched on its
+    // number alone, as before. If the number is on the list as a different
+    // title of the other type, the insert below is refused by the database
+    // and reported.
+    if (isInList(tmdb_id, item)) return null;
 
     // Extract provider IDs for the user's current region
     const region = getTmdbRegion();
@@ -192,7 +210,8 @@ export function useWatchlist(userId) {
       });
     }
     if (data) {
-      setItems(prev => [data, ...prev]);
+      // saveListItem can hand back a row that was already there (a lost race).
+      setItems(prev => (prev.some(i => i.id === data.id) ? prev : [data, ...prev]));
       // Report the save through the platform-injected analytics seam. This is the
       // single place every genuinely-new add is emitted from (in-app tap and the
       // /save deep link both land here), so callers never double-count.
@@ -218,26 +237,38 @@ export function useWatchlist(userId) {
      when this is one step of a bigger action such as Mark as watched. */
   const removeFromList = useCallback(async (tmdbId, opts) => {
     if (!listId) return false;
+    // Asked for the movie, and only the show with that number is saved (or the
+    // other way round): there is nothing of that title to remove. An old row
+    // stored with the wrong type is not this case when the caller's title
+    // matches it; without a title to compare, the other type's row is kept.
+    const ref = { media_type: opts?.mediaType, title: opts?.title };
+    if (heldOnlyAsOtherType(items, tmdbId, ref)) return false;
     if (!(await removalConfirmed(opts?.undo))) return false;
 
-    const { error } = await deleteListItem({ listId, tmdbId, userId });
+    // The row this removal is about. Its own stored type scopes the delete, so
+    // even a caller that passed only a number cannot take a second title with
+    // the same number along. With no row loaded and no type given, the delete
+    // is by number alone, as it always was.
+    const removed = findTitle(items, tmdbId, ref);
+    const mediaType = removed?.media_type ?? statedMediaType({ media_type: opts?.mediaType });
+
+    const { error } = await deleteListItem({ listId, tmdbId, userId, mediaType });
 
     if (error) {
       console.error('[useWatchlist] DELETE list_items failed:', error);
       reportActionFailure(FAILED_ACTIONS.WATCHLIST_REMOVE, error, {
         tmdb_id: Number(tmdbId),
-        media_type: items.find(i => i.tmdb_id === Number(tmdbId))?.media_type,
+        media_type: mediaType ?? undefined,
       });
       return false;
     }
-    const removed = items.find(i => i.tmdb_id === Number(tmdbId));
-    setItems(prev => prev.filter(i => i.tmdb_id !== Number(tmdbId)));
+    setItems(prev => withoutTitle(prev, tmdbId, mediaType));
 
     // Report the removal through the platform-injected analytics seam (mirror of
     // onWatchlistSave in addToList) so every surface is covered from one place.
     getConfig().onWatchlistRemove?.({
       tmdb_id: Number(tmdbId),
-      media_type: removed?.media_type ?? 'movie',
+      media_type: mediaType ?? 'movie',
       source: 'in_app',
     });
 
@@ -245,7 +276,7 @@ export function useWatchlist(userId) {
     if (traktIntegrationId.current) {
       enqueueTraktAction(userId, traktIntegrationId.current, 'trakt_watchlist_remove', {
         tmdb_id:    Number(tmdbId),
-        media_type: removed?.media_type ?? 'movie',
+        media_type: mediaType ?? 'movie',
         title:      removed?.title ?? null,
       });
     }
@@ -277,7 +308,7 @@ export function useWatchlist(userId) {
   const toggle = useCallback(async (item, opts) => {
     const id = tmdbIdFromItem(item);
     if (!id) return;
-    if (isInList(id)) await removeFromList(id, { undo: opts?.undo ?? true });
+    if (isInList(id, item)) await removeFromList(id, { undo: opts?.undo ?? true, mediaType: statedMediaType(item), title: item?.title || item?.name });
     else await addToList(item, opts);
   }, [isInList, addToList, removeFromList]);
 

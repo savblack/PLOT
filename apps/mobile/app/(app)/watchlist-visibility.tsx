@@ -84,7 +84,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   group: { marginTop: spacing.lg },
   heading: { fontFamily: fontFamily.sansBold, fontSize: fontSize.sm, color: colors.textPrimary, marginBottom: spacing.sm },
   option: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, minHeight: 44, paddingVertical: spacing.sm },
-  radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
+  radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: colors.borderControl, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   radioOn: { borderColor: colors.accent },
   radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.accent },
   optionText: { flex: 1, minWidth: 0 },

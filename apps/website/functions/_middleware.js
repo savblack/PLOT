@@ -29,10 +29,31 @@ import { freshNonce, withNonce } from './_lib/cspNonce.js';
 // script (developers.cloudflare.com/cloudflare-challenges/challenge-types/javascript-detections/).
 // The static pages can't do this: they run no Function (see _routes.json),
 // so their fixed _headers policy still blocks that script.
+//
+// The other security headers are the ones apps/website/_headers sets on every
+// static page (its main `/*` rule), which likewise never reach a Function
+// response: /movie/* and /tv/* went out with the policy alone. _lib/whats-on.js
+// sets the same values itself (PAGE_HEADERS). _lib/middleware.test.js fails if
+// these differ from _headers. Change them together.
+export const SECURITY_HEADERS = {
+  'Strict-Transport-Security': 'max-age=63072000; includeSubDomains; preload',
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), browsing-topics=()',
+};
+// These two mean something on any response (a sitemap, JSON, a redirect). The
+// rest describe a document, so only HTML gets them.
+const ANY_RESPONSE = new Set(['Strict-Transport-Security', 'X-Content-Type-Options']);
+
 function withSecurityHeaders(response) {
-  if (!(response.headers.get('content-type') || '').includes('text/html')) return response;
+  const html = (response.headers.get('content-type') || '').includes('text/html');
   const headers = new Headers(response.headers);
-  headers.set('Content-Security-Policy', withNonce(CONTENT_SECURITY_POLICY, freshNonce()));
+  // Never overwrites: a route that set one of these on purpose keeps its value.
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+    if ((html || ANY_RESPONSE.has(name)) && !headers.has(name)) headers.set(name, value);
+  }
+  if (html) headers.set('Content-Security-Policy', withNonce(CONTENT_SECURITY_POLICY, freshNonce()));
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 

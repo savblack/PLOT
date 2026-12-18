@@ -316,7 +316,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   caption: {
     minHeight: 64,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.borderStrong,
+    borderColor: colors.borderControl,
     borderRadius: radii.md,
     padding: spacing.md,
     fontFamily: fontFamily.sans,

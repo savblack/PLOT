@@ -409,7 +409,7 @@ function PushAlertsSettings({ userId }: { userId: string | null }) {
 function FreePlanSettings({ userId, isPremium }: { userId: string | null; isPremium: boolean | null }) {
   const { access, plan, choose } = useFreePlan({ userId, isPremium, source: 'settings' });
   const [open, setOpen] = useState(false);
-  const kept = access.freeType as 'screen' | 'books' | 'games' | null;
+  const kept = access.freeType as 'screen' | 'books' | 'games' | 'anime' | null;
   if (!kept || !plan) return null;
   const from = planDate(plan.canChangeAt);
   return (
@@ -1620,7 +1620,9 @@ function LiveSettingsScreen() {
               { name: SETTINGS_VIEW.credits.tmdbName,   notice: SETTINGS_VIEW.credits.tmdbNotice },
               { name: SETTINGS_VIEW.credits.tvmazeName, notice: SETTINGS_VIEW.credits.tvmazeNotice },
               { name: SETTINGS_VIEW.credits.omdbName,   notice: SETTINGS_VIEW.credits.omdbNotice },
-            ].map((c) => (
+              { name: SETTINGS_VIEW.credits.igdbName,   notice: SETTINGS_VIEW.credits.igdbNotice },
+              { name: SETTINGS_VIEW.credits.anilistName, notice: SETTINGS_VIEW.credits.anilistNotice },
+            ].filter((c) => c.notice).map((c) => (
               <View key={c.name} style={styles.credit}>
                 <Text style={styles.creditName}>{c.name}</Text>
                 <Text style={styles.creditNotice}>{c.notice}</Text>
@@ -1903,7 +1905,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   feedbackInput: {
     backgroundColor: colors.surface, borderRadius: radii.md,
     padding: spacing.md, fontFamily: fontFamily.sans, fontSize: fontSize.sm,
-    color: colors.textPrimary, borderWidth: 1.5, borderColor: colors.border,
+    color: colors.textPrimary, borderWidth: 1.5, borderColor: colors.borderControl,
     minHeight: 120, lineHeight: 22,
   },
 });

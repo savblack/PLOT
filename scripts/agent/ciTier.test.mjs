@@ -37,12 +37,10 @@ test('a full-ci marker in the commit message raises the tier', () => {
   assert.equal(docs.tier, 'full');
 });
 
-test('website and mobile Storybook builds follow their own story files', () => {
+test('the website Storybook build follows its own story files', () => {
   const result = classifyChanges([
     'apps/website/stories/Buttons.stories.js',
-    'apps/mobile/.storybook-web/preview.jsx',
   ]);
   assert.equal(result.tier, 'full');
   assert.equal(result.websiteStorybook, true);
-  assert.equal(result.mobileStorybook, true);
 });

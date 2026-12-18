@@ -338,7 +338,7 @@ export function CreateListModal({ lists, onConfirm, onClose, onLimit }) {
           onKeyDown={e => e.key === 'Enter' && name.trim() && !isSubmitting && handleSubmit()}
           style={{
             width: '100%', padding: '0.7rem 0.8rem',
-            border: '1px solid var(--border)', borderRadius: 'var(--radius-md)',
+            border: '1px solid var(--border-control)', borderRadius: 'var(--radius-md)',
             background: 'var(--bg)', color: 'var(--text-primary)',
             fontSize: '0.875rem', outline: 'none', boxSizing: 'border-box',
           }}
@@ -767,7 +767,7 @@ export function FavoritesSection({ favorites: favsHook, visibleItems, count, typ
         <AddToFavoritesModal
           title={`Add to ${fw.plural}`}
           onAdd={(item) => {
-            if (!isFavorite(item.id || item.tmdb_id)) toggleFavorite(item);
+            if (!isFavorite(item.id || item.tmdb_id, item)) toggleFavorite(item);
           }}
           onClose={() => setShowAdd(false)}
         />

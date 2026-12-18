@@ -151,7 +151,7 @@ export default function CollectionFilms({ stub, parts, items }: { stub: { id: nu
           </TouchableOpacity>
         );
       })}
-      {/* Not when their free plan keeps Books or Games: adding the films is refused. */}
+      {/* Not when their free plan keeps Books, Games or Anime: adding the films is refused. */}
       {!!user && !screenReadOnly && (
         <View style={styles.footer}>
           {!!saveState.message && (

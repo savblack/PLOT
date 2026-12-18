@@ -1,5 +1,5 @@
 /**
- * Books, audiobooks and games in a person's library (stage D/E). Searching the
+ * Books, audiobooks, games, anime and manga in a person's library (stage D/E). Searching the
  * catalog, saving an item with a status, and reading the library back.
  *
  * Movies and TV do not go through here: they keep their own tables keyed on
@@ -32,11 +32,11 @@ export const MIN_CATALOG_TERM = 2;
  */
 
 /**
- * Search books and games. Never throws: a failed search is an empty list plus
+ * Search books, games, anime and manga. Never throws: a failed search is an empty list plus
  * the names of the sources that failed, so the screen can say so and still
  * show whatever else came back.
  * @param {string} term
- * @param {{ kinds?: Array<'book'|'game'> }} [options]
+ * @param {{ kinds?: Array<'book'|'game'|'anime'|'manga'> }} [options]
  * @returns {Promise<{ results: CatalogResult[], failed: string[], rateLimited?: boolean }>}
  *   `rateLimited` is set only when the search was refused for being over the
  *   allowance; `failed` is empty then, because no source was asked.
@@ -44,7 +44,7 @@ export const MIN_CATALOG_TERM = 2;
 export async function searchCatalog(term, { kinds } = {}) {
   const q = String(term ?? '').trim();
   if (!MEDIA_CATALOG_ENABLED || q.length < MIN_CATALOG_TERM) return { results: [], failed: [] };
-  return invokeCatalogSearch({ q, ...(kinds ? { kinds } : {}) }, kinds ?? ['book', 'game']);
+  return invokeCatalogSearch({ q, ...(kinds ? { kinds } : {}) }, kinds ?? ['book', 'game', 'anime', 'manga']);
 }
 
 /** The most ISBNs one lookup accepts (the function refuses more). */
@@ -66,11 +66,11 @@ export async function lookupCatalogIsbns(isbns) {
 
 /** How long a fetched description or time to beat is trusted (the function's own rule). */
 const DETAIL_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-const ITEM_SELECT = '*, media_book(*), media_audiobook(*), media_game(*)';
+const ITEM_SELECT = '*, media_book(*), media_audiobook(*), media_game(*), media_anime(*), media_manga(*)';
 
 /**
  * One catalog item for its own page: the stored row with its per-kind row
- * (`media_book`, `media_audiobook` or `media_game`).
+ * (`media_book`, `media_audiobook`, `media_game`, `media_anime` or `media_manga`).
  *
  * The catalog is public to read, so the row comes straight from the table.
  * What search does not carry (a book's description, a game's time to beat) is
@@ -222,7 +222,8 @@ function reportUpdate(payload) {
  * saveMediaItem, which also keeps the start and finish dates.
  *
  * `null` clears a field. Progress is in the row's own unit (percent for a
- * book, minutes for an audiobook, hours for a game); a percent above 100, a
+ * book, minutes for an audiobook, hours for a game, episodes for an anime,
+ * chapters for a manga); a percent above 100, a
  * negative number, or a rating that is not a half step from 0.5 to 5 is
  * refused before anything is sent.
  *
@@ -292,13 +293,15 @@ export async function removeMediaItem(libraryId, { source = 'library' } = {}) {
 }
 
 /**
- * What a library row is read with. The audiobook's length and the game's time
- * to finish come along because progressPercent (mediaShelves.js) needs them to
- * turn minutes listened or hours played into a poster's progress bar. Without
+ * What a library row is read with. The audiobook's length, the game's time
+ * to finish and the anime's episode count come along because progressPercent
+ * (mediaShelves.js) needs them to turn minutes listened, hours played or
+ * episodes watched into a poster's progress bar. Without
  * them only a book, tracked in percent, could ever show one.
  */
 export const LIBRARY_SELECT = 'id, media_item_id, status, progress_value, progress_unit, rating, note, '
-  + 'media_items(*, media_audiobook(length_min), media_game(time_to_beat_main_min))';
+  + 'media_items(*, media_audiobook(length_min), media_game(time_to_beat_main_min), '
+  + 'media_anime(episodes, duration_min))';
 
 /**
  * The signed-in person's library, newest first, each row with its catalog item.
@@ -339,7 +342,7 @@ export async function loadLibraryRow(itemId) {
 /**
  * The library as stats need it: each row's status, progress and finish date,
  * with only the facts time is worked out from (a book's page count, an
- * audiobook's length, a game's main-story time). Planned rows add no time and
+ * audiobook's length, a game's main-story time, an anime's episodes and minutes per episode). Planned rows add no time and
  * are left out. Feed `rows` to libraryMinutes in mediaStats.js.
  * @returns {Promise<{ rows: import('./mediaStats.js').StatsRow[], error: any }>}
  */
@@ -348,7 +351,8 @@ export async function loadMediaLibraryStats() {
   const { data, error } = await supabase
     .from('media_library')
     .select('status, progress_value, progress_unit, finished_at, '
-      + 'media_items(kind, media_book(page_count), media_audiobook(length_min), media_game(time_to_beat_main_min))')
+      + 'media_items(kind, media_book(page_count), media_audiobook(length_min), media_game(time_to_beat_main_min), '
+      + 'media_anime(episodes, duration_min))')
     .neq('status', 'planned');
   if (error) {
     reportLoadFailure(FAILED_LOADS.MEDIA_LIBRARY, error);

@@ -19,6 +19,10 @@
  * @property {string} criticScoreUrl Server-side OMDb-backed critic score resolver.
  * @property {string} traktClientId
  * @property {boolean} [trackingJobsEnabled] Enable only after worker pilots and migrations.
+ * @property {{ isVisible: () => boolean, subscribe: (listener: () => void) => (() => void) }} [appVisibility]
+ *   Platform seam — whether the app is on screen, and a way to hear it change
+ *   (see appVisibility.js). Web needs none: the browser's document is read when
+ *   this is unset. React Native has no document, so mobile passes AppState here.
  * @property {boolean} [importAnnotationsEnabled] Enable only after annotation storage and review are verified.
  * @property {boolean} [tvTimeImportEnabled] Both apps and the import-worker turn this on unless their
  *   own setting is 'false'. It also needs importEventsEnabled. Verified against sample files only.

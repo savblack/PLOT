@@ -1,14 +1,20 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { configure } from '../../config.js';
-import {
-  resolveBookEntries as resolveWithPauses, writeBookEntries, importBookExport as importWithPauses, bookLibraryRow,
+import { forceCatalogSwitch } from '../support/catalogSwitch.js';
+
+// Books and games are switched off on main (MEDIA_CATALOG_ENABLED). These tests
+// describe the switched-on behaviour, so they force the switch on before core
+// loads. The switched-off behaviour is pinned in catalogSwitchedOff.test.js.
+forceCatalogSwitch(true);
+const { configure } = await import('../../config.js');
+const {
+  resolveBookEntries: resolveWithPauses, writeBookEntries, importBookExport: importWithPauses, bookLibraryRow,
   readSavedBooks,
-} from '../../bookImport.js';
-import { startFileImport } from '../../importJobs.js';
-import { createImportRetry } from '../../importRetry.js';
-import { createInMemorySupabase } from '../support/inMemorySupabase.js';
+} = await import('../../bookImport.js');
+const { startFileImport } = await import('../../importJobs.js');
+const { createImportRetry } = await import('../../importRetry.js');
+const { createInMemorySupabase } = await import('../support/inMemorySupabase.js');
 
 // Invented books, placeholder ISBNs and inline ids: nothing here names a real title.
 const entry = (over = {}) => ({
@@ -196,8 +202,9 @@ test('an unreadable file, an empty export and failed lookups each stop with a re
   assert.deepEqual(imports.map((i) => i.stage), ['failed', 'failed', 'started', 'failed']);
 });
 
-test('while the catalog switch is off, an import matches nothing and writes nothing', async () => {
+test('an import that cannot reach the catalog writes nothing', async () => {
   const { client } = setup();
+  client.functions = { invoke: async () => ({ data: null, error: { message: 'down' } }) };
   const out = await importBookExport(CSV, { retry: retry() });
   assert.equal(out.inserted, 0);
   assert.equal(client.__db.tables.media_library.length, 0);
@@ -249,12 +256,22 @@ test('in the apps an owner is never sent, even if one is passed', async () => {
   assert.equal('user_id' in client.__db.tables.media_library[0], false);
 });
 
-test('a books import cannot be queued while the catalog switch is off', async () => {
+test('a books import uploads its file and is queued', async () => {
   const { client } = setup();
+  const uploads = [];
+  const calls = [];
+  client.storage = { from: () => ({
+    upload: async (path) => { uploads.push(path); return { error: null }; },
+    remove: async () => ({ error: null }),
+  }) };
+  client.rpc = async (name, args) => { calls.push([name, args.p_source, args.p_files]); return { data: { id: args.p_job }, error: null }; };
+  client.functions = { invoke: async () => ({ data: null, error: null }) };
   const { job, error } = await startFileImport({
     userId: 'user-a', source: 'goodreads', files: [{ name: 'goodreads_library_export.csv', body: new Uint8Array([1]) }],
   });
-  assert.equal(job, null);
-  assert.ok(error);
-  assert.equal(client.__db.tables.import_jobs, undefined);
+  assert.equal(error, null);
+  assert.ok(job?.id);
+  assert.equal(uploads.length, 1);
+  assert.match(uploads[0], /^user-a\/.+\/goodreads_library_export\.csv$/);
+  assert.deepEqual(calls, [['enqueue_file_import_job', 'goodreads', uploads]]);
 });

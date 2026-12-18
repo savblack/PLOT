@@ -4,7 +4,7 @@
 // the web app and the Storybook Content page look for copy.
 import { IMPORT_VIEW } from './importView.js';
 import { PLANS_PAGE } from './plansPage.js';
-import { GUIDE_ENABLED } from '../features.js';
+import { GUIDE_ENABLED, MEDIA_CATALOG_ENABLED } from '../features.js';
 
 export const SETTINGS_VIEW = {
   page: {
@@ -419,6 +419,13 @@ export const SETTINGS_VIEW = {
     tvmazeNotice: GUIDE_ENABLED ? 'Episode air dates and the TV guide use the TVmaze API.' : 'Episode air dates use the TVmaze API.',
     omdbName: 'OMDb',
     omdbNotice: 'Critic scores are retrieved through the OMDb API.',
+    igdbName: 'IGDB',
+    // Shown only while games are (MEDIA_CATALOG_ENABLED in features.js): null
+    // hides the row, so Plot never credits a source it is not calling.
+    igdbNotice: MEDIA_CATALOG_ENABLED ? 'Game details and cover art come from IGDB.' : null,
+    anilistName: 'AniList',
+    // Same rule as the IGDB row: hidden while anime and manga are off.
+    anilistNotice: MEDIA_CATALOG_ENABLED ? 'Anime and manga data from AniList.' : null,
   },
 
   dangerZone: {

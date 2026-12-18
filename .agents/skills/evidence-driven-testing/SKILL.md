@@ -180,7 +180,7 @@ Python 3 and FFmpeg.
   upload it to a host and link it (for example the `before-and-after` upload
   adapters). Reopen the comment and confirm the video plays before claiming it
   is posted.
-- Attach the same video to the tracker issue (Linear/Jira) with a one-line result.
+- Attach the same video to the tracker issue (a GitHub issue) with a one-line result.
 - Send the report + recording to the requester.
 
 ## Guardrails
