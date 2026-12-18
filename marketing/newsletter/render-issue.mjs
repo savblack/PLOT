@@ -1,6 +1,6 @@
 // Checks a drafted issue of "the week" and writes its email preview, in the
 // same words plus the plot header and footer. The web page is not a file:
-// publish-issue.mjs puts the issue on the What's On review board.
+// publish-issue.mjs publishes the issue on What's On.
 // It does not rewrite sentences. write-issue.mjs is what drafts them. See THE-WEEK.md.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, basename, join } from 'node:path';

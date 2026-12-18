@@ -27,11 +27,7 @@ export const reason = (p) => {
     }
     case 'trailer': return title ? `New trailer dropped: ${title}` : 'New trailer';
     case 'question': return title ? `Audience question about: ${title}` : 'Audience question';
-    case 'guide':
-      // payload.series 'the_week' is the Monday roundup (see theWeek.js). This
-      // file takes no imports, so the marker is read directly.
-      if (p.payload?.series === 'the_week') return 'This week, the weekly letter: review it here, then set Status to Scheduled to publish it on What\'s On';
-      return p.copy?.page_title ? `Long-form guide: ${p.copy.page_title}` : 'Long-form SEO guide';
+    case 'guide': return p.copy?.page_title ? `Long-form guide: ${p.copy.page_title}` : 'Long-form SEO guide';
     default: return String(p.post_type).replace(/_/g, ' ');
   }
 };

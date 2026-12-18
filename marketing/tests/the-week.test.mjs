@@ -10,7 +10,7 @@ const { parseIssue, lintIssue, renderEmail, renderIssueFile } =
   await import('../newsletter/render-issue.mjs');
 const { issueRow, publishPlan } = await import('../newsletter/publish-issue.mjs');
 const {
-  isTheWeek, renderTheWeekBlock, theWeekBlocks, theWeekNotionBlocks, theWeekPlainText,
+  isTheWeek, renderTheWeekBlock, theWeekBlocks, theWeekPlainText,
 } = await import('../../supabase/functions/_shared/theWeek.js');
 const { issueDate, formatChart, buildPrompt, draftCodexArgs, draftBlockedPaths, readDraft } = await import('../newsletter/write-issue.mjs');
 const { formatPeopleBrief, peopleOnPlotBrief, sqlFilters } = await import('../newsletter/people-on-plot.mjs');
@@ -108,24 +108,28 @@ test('an issue that fails its checks never becomes a row', () => {
   assert.throws(() => issueRow(letter.replace('author: plot', 'author: Sam')), /author is plot/);
 });
 
-test('a new issue waits for review, a redraft goes back to review, a public one is left alone', () => {
+test('a new issue publishes on its Monday, a redraft replaces it, a live one changes only as a correction', () => {
   const row = issueRow(letter);
   const now = new Date('2026-10-18T12:00:00Z');
-  const fresh = publishPlan(row, null, now);
+  const fresh = publishPlan(row, null, { now });
   assert.equal(fresh.action, 'insert');
-  assert.equal(fresh.values.status, 'needs_review');
+  assert.equal(fresh.values.status, 'approved');
 
   for (const status of ['needs_review', 'vetoed', 'approved']) {
-    const again = publishPlan(row, { id: 'p1', status, scheduled_for: row.scheduled_for }, now);
+    const again = publishPlan(row, { id: 'p1', status, scheduled_for: row.scheduled_for }, { now });
     assert.equal(again.action, 'update');
-    // Only the words and the review state. Never the id, slug, day or type.
+    // Only the words and the status. Never the id, slug, day or type.
     assert.deepEqual(Object.keys(again.values).sort(), ['copy', 'status']);
-    assert.equal(again.values.status, 'needs_review');
+    assert.equal(again.values.status, 'approved');
   }
 
   const afterMonday = new Date('2026-10-20T12:00:00Z');
-  assert.equal(publishPlan(row, { id: 'p1', status: 'approved', scheduled_for: row.scheduled_for }, afterMonday).action, 'refuse');
-  assert.equal(publishPlan(row, { id: 'p1', status: 'published', scheduled_for: row.scheduled_for }, now).action, 'refuse');
+  const live = { id: 'p1', status: 'approved', scheduled_for: row.scheduled_for };
+  assert.equal(publishPlan(row, live, { now: afterMonday }).action, 'refuse');
+  assert.equal(publishPlan(row, { ...live, status: 'published' }, { now }).action, 'refuse');
+  const fix = publishPlan(row, live, { now: afterMonday, correct: true });
+  assert.equal(fix.action, 'update');
+  assert.deepEqual(Object.keys(fix.values), ['copy']);
 });
 
 test('the cover and any image the site cannot load are dropped, and the cover names the hero', () => {
@@ -177,20 +181,7 @@ test('the web page renders the letter\'s markdown and nothing a writer could smu
   assert.match(attr, /^<p><a href="[^"]*">x<\/a>\)<\/p>$/);
 });
 
-test('the review page shows the letter as it reads: headings, art, trailers, links', () => {
-  const blocks = theWeekNotionBlocks([
-    'Open with *Whalefall* and [a review](https://variety.com/review).',
-    '## In theaters',
-    '![Art](https://image.tmdb.org/t/p/w780/def.jpg)',
-    'TRAILER: https://www.youtube.com/watch?v=mo7-mJ6wKho',
-    '1. First\n2. Second',
-  ]);
-  assert.deepEqual(blocks.map((block) => block.type), ['paragraph', 'heading_3', 'image', 'video', 'numbered_list_item', 'numbered_list_item']);
-  const first = blocks[0].paragraph.rich_text;
-  assert.deepEqual(first.map((item) => item.text.content), ['Open with ', 'Whalefall', ' and ', 'a review', '.']);
-  assert.equal(first[1].annotations.italic, true);
-  assert.equal(first[3].text.link.url, 'https://variety.com/review');
-  assert.equal(blocks[3].video.external.url, 'https://www.youtube.com/watch?v=mo7-mJ6wKho');
+test('plain text drops the markdown, for the read time', () => {
   assert.equal(theWeekPlainText('Open with *Whalefall* and [a review](https://variety.com/review).'), 'Open with Whalefall and a review.');
   assert.equal(theWeekPlainText('TRAILER: https://www.youtube.com/watch?v=mo7-mJ6wKho'), '');
 });
@@ -351,8 +342,7 @@ test('the prompt tells the model to write the letter and to hide the machinery',
     date: '2026-10-19',
     chart: '1. Other Mommy (film, New on the chart this week) https://theplot.tv/movie/other-mommy-1400837',
   });
-  assert.match(prompt, /Savannah to review in Notion/);
-  assert.match(prompt, /Nothing is published on What's On, copied to Brevo or sent until she approves/);
+  assert.match(prompt, /published on What's On as written, with no review/);
   assert.match(prompt, /Readers reject a letter that sounds assembled/);
   assert.equal(/substack/i.test(prompt), false);
   assert.match(prompt, /author is plot/);

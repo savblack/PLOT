@@ -13,7 +13,6 @@ import { validateCopy, validateGuide, validateConversation } from './copySchema.
 import { rescheduledSlug } from './postSlug.js';
 import { HELP_TEXT } from './reviewCommands.js';
 import { etPublishInstant } from './etTime.js';
-import { isTheWeek } from './theWeek.js';
 
 const ET_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const etDateLabel = (isoDate) => {
@@ -75,16 +74,6 @@ export const guardIncomingStatus = ({ currentStatus, command, stateChanged }) =>
  */
 export const mergedCopyForEdit = (post, fields) => {
   const before = (post?.copy ?? {});
-  // The weekly roundup is written and checked as one markdown file. The guide
-  // validator would rebuild its body as plain paragraphs, so a /copy edit is
-  // refused here and the issue is corrected at its source.
-  if (isTheWeek(post)) {
-    return {
-      ok: false,
-      errors: ['The weekly roundup is edited in its issue file and published again with publish-issue.mjs. /copy does not apply to it.'],
-      before,
-    };
-  }
   const merged = { ...before, ...fields };
   const result = post?.post_type === 'guide'
     ? validateGuide(merged, Array.isArray(post.tmdb_refs) ? post.tmdb_refs.length : null)

@@ -316,13 +316,14 @@ Signup itself is section 12.
 **The week on What's On.** The Monday letter is a separate thing from the chart
 digest above. [`marketing/newsletter/write-issue.mjs`](../../marketing/newsletter/write-issue.mjs)
 drafts it and [`marketing/newsletter/publish-issue.mjs`](../../marketing/newsletter/publish-issue.mjs)
-adds it to `marketing_posts` at `needs_review` (a `guide` row marked
-`payload.series = 'the_week'`), so it shows up on the What's On Articles board
-(section 5a) with the other articles. Setting Status to Scheduled there
-publishes it at theplot.tv/whats-on in the This week section from the
-issue's Monday; `/whats-on?type=the_week` lists every issue. The letter has no
-review board of its own and is not posted anywhere else. The email to
-subscribers is still a Brevo draft made by hand after approval. Rules:
+adds it to `marketing_posts` already `approved` (a `guide` row marked
+`payload.series = 'the_week'`). It is live at theplot.tv/whats-on in the This
+week section from 9am Eastern on the issue's Monday; `/whats-on?type=the_week`
+lists every issue. There is no review step (Savannah's decision, 18 Dec 2026):
+the checks in `render-issue.mjs` are the only gate, the Notion mirror skips
+these rows, and the letter is not posted anywhere else. A live issue is only
+rewritten with `--correct`. The email to subscribers is still a Brevo draft
+made by hand, and it is not sent without approval. Rules:
 [`marketing/newsletter/THE-WEEK.md`](../../marketing/newsletter/THE-WEEK.md).
 
 ---

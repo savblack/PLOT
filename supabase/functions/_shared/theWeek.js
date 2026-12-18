@@ -2,8 +2,9 @@
 //
 // An issue is a marketing_posts row like any other long-form piece
 // (post_type 'guide'), marked with payload.series so the feed can give it its
-// own section, filter and page layout. That keeps it on the existing review
-// board and needs no new post type in the database.
+// own section, filter and page layout. That needs no new post type in the
+// database. An issue is published without a review step (Savannah, 18 Dec
+// 2026), so the Notion mirror leaves these rows alone.
 //
 // copy.page_body holds the issue as markdown blocks, one per array entry, in
 // the small dialect the letter is written in: `## heading`, a lone
@@ -205,97 +206,4 @@ export const theWeekPlainText = (text) => {
     .replace(/\*([^*]+)\*/g, '$1')
     .replace(/\s+/g, ' ')
     .trim();
-};
-
-// ── Notion review page ────────────────────────────────────────────
-// The review board shows the issue as it will read: headings, artwork,
-// trailers and working links, not raw markdown.
-
-const NOTION_TEXT_LIMIT = 2000;
-
-const notionText = (content, { link = null, italic = false, bold = false } = {}) => {
-  const out = [];
-  for (let i = 0; i < content.length; i += NOTION_TEXT_LIMIT) {
-    out.push({
-      type: 'text',
-      text: { content: content.slice(i, i + NOTION_TEXT_LIMIT), ...(link ? { link: { url: link } } : {}) },
-      ...(italic || bold ? { annotations: { italic, bold } } : {}),
-    });
-  }
-  return out;
-};
-
-const emphasis = (raw, link) => {
-  const out = [];
-  const pattern = /\*\*([^*]+)\*\*|\*([^*]+)\*/g;
-  let last = 0;
-  let match;
-  while ((match = pattern.exec(raw))) {
-    if (match.index > last) out.push(...notionText(raw.slice(last, match.index), { link }));
-    out.push(...notionText(match[1] ?? match[2], { link, bold: match[1] != null, italic: match[2] != null }));
-    last = match.index + match[0].length;
-  }
-  if (last < raw.length) out.push(...notionText(raw.slice(last), { link }));
-  return out;
-};
-
-const notionRichText = (raw) => {
-  const out = [];
-  const pattern = /\[([^\]]+)\]\((https?:[^)\s]+)\)/g;
-  let last = 0;
-  let match;
-  while ((match = pattern.exec(raw))) {
-    if (match.index > last) out.push(...emphasis(raw.slice(last, match.index), null));
-    out.push(...emphasis(match[1], match[2]));
-    last = match.index + match[0].length;
-  }
-  if (last < raw.length) out.push(...emphasis(raw.slice(last), null));
-  // Notion allows 100 rich text items in a block.
-  return out.slice(0, 100);
-};
-
-const notionBlock = (type, raw) => ({ object: 'block', type, [type]: { rich_text: notionRichText(raw) } });
-
-/**
- * Notion blocks for an issue's stored body.
- * @param {string[]} pageBody
- */
-export const theWeekNotionBlocks = (pageBody) => {
-  const blocks = [];
-  for (const entry of Array.isArray(pageBody) ? pageBody : []) {
-    const raw = String(entry ?? '').trim();
-    if (!raw) continue;
-    const lines = raw.split('\n');
-    const image = raw.match(IMAGE_BLOCK);
-    if (image) {
-      if (image[2].startsWith(IMAGE_HOST)) {
-        blocks.push({ object: 'block', type: 'image', image: { type: 'external', external: { url: image[2] } } });
-      }
-      continue;
-    }
-    const trailer = raw.match(TRAILER_BLOCK);
-    if (trailer) {
-      blocks.push({
-        object: 'block',
-        type: 'video',
-        video: { type: 'external', external: { url: `https://www.youtube.com/watch?v=${trailer[1]}` } },
-      });
-      continue;
-    }
-    const heading = lines.length === 1 ? raw.match(HEADING_BLOCK) : null;
-    if (heading) {
-      blocks.push(notionBlock('heading_3', heading[2]));
-      continue;
-    }
-    if (lines.every((line) => /^\d+\.\s+/.test(line))) {
-      for (const line of lines) blocks.push(notionBlock('numbered_list_item', line.replace(/^\d+\.\s+/, '')));
-      continue;
-    }
-    if (lines.every((line) => /^[-*]\s+/.test(line))) {
-      for (const line of lines) blocks.push(notionBlock('bulleted_list_item', line.replace(/^[-*]\s+/, '')));
-      continue;
-    }
-    blocks.push(notionBlock('paragraph', lines.join(' ')));
-  }
-  return blocks;
 };

@@ -1,7 +1,7 @@
 // Drafts one issue of the week with the same copy-worker CLI that writes
 // What's On. The model writes the letter. render-issue.mjs then checks it
-// and emits the email preview, and publish-issue.mjs puts it on the What's On
-// review board. Nothing is public or sent until Savannah approves it there.
+// and emits the email preview, and publish-issue.mjs publishes it on What's On
+// from the issue's Monday, with no review step. The email is still not sent.
 import { spawnSync } from 'node:child_process';
 import { closeSync, constants, copyFileSync, fstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync, existsSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -100,7 +100,7 @@ export function buildPrompt({ date, chart }) {
   return [
     `Write the Monday letter for ${date}.`,
     'Read THE-WEEK.md and VOICE.md in this directory. They are the contract.',
-    'You draft the letter for Savannah to review in Notion. Nothing is published on What\'s On, copied to Brevo or sent until she approves. Deliver polished prose rather than relying on her to rewrite it.',
+    'A letter that passes its checks is published on What\'s On as written, with no review. Nobody rewrites it first, so deliver polished, accurate prose. The email is separate and is not sent without approval.',
     'Readers reject a letter that sounds assembled. The contract is how you avoid that. Do not mention a model.',
     'Set subject exactly to Week of Month Day, using the issue date. It is the email subject. Include preview_text in front matter for every issue: one lively, specific sentence of at most 160 characters covering two or three issue highlights, without repeating the date-led subject or claiming facts outside the issue. It is the summary line under the issue on What\'s On and the email preheader.',
     'Write issue.md in this directory and no other file. Do not turn in a file you already know will fail.',
@@ -201,9 +201,9 @@ const isMain = process.argv[1] && process.argv[1].endsWith('write-issue.mjs');
 if (isMain) {
   const dateFlag = process.argv.indexOf('--date');
   const runnerFlag = process.argv.indexOf('--runner');
-  // --no-queue keeps the draft as files only. Otherwise the checked issue goes
-  // to the What's On review board at needs_review, which is not public.
-  const queue = !process.argv.includes('--no-queue');
+  // --no-publish keeps the draft as files only. Otherwise the checked issue is
+  // published on What's On from its Monday.
+  const queue = !process.argv.includes('--no-publish');
   writeIssue({
     date: dateFlag === -1 ? issueDate() : process.argv[dateFlag + 1],
     runner: runnerFlag === -1 ? undefined : process.argv[runnerFlag + 1],
@@ -214,7 +214,7 @@ if (isMain) {
     if (!queue) return;
     const queued = await publishIssue(out.path);
     if (queued.action === 'refuse') throw new Error(queued.reason);
-    console.log(`On the What's On Articles board for review: ${queued.title}`);
+    console.log(`Published on What's On from its Monday: https://theplot.tv/whats-on/${queued.slug}`);
   }).catch((error) => {
     console.error(error.message || error);
     process.exit(1);
