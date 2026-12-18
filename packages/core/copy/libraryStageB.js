@@ -103,10 +103,11 @@ export const LIBRARY_STAGE_B = {
     checkMore: 'Check more',
     clearAll: TONIGHT_PICKER.chips.clearAll,
     clear: SEARCH_PALETTE.clearRecent,
+    // titleCount(0) is "Nothing yet", which reads wrong after "Show" and beside a filter's name.
     /** The panel's button. @param {number} n */
-    show: (n) => `Show ${titleCount(n)}`,
+    show: (n) => `Show ${n === 0 ? '0 titles' : titleCount(n)}`,
     /** Under the chips while a filter is on: "23 titles · 2010s · 5 stars". @param {number} n @param {string[]} names */
-    filtersLine: (n, names) => [titleCount(n), ...names].join(' · '),
+    filtersLine: (n, names) => [n === 0 ? '0 titles' : titleCount(n), ...names].join(' · '),
     noMatches: { title: CUSTOM_LISTS.noMatchingTitles, body: 'Try another search, or clear the filters.' },
 
     insights: {

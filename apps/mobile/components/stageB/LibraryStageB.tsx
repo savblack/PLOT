@@ -25,9 +25,9 @@
  * how far the lookup has got. Renaming, sharing and deleting a list are not on
  * this screen yet.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
-import { useRouter, type Href } from 'expo-router';
+import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { HISTORY_STAGE_B } from '@plot/core/copy/historyStageB.js';
 import { SMART_LIST_STAGE_B } from '@plot/core/copy/smartListStageB.js';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -166,6 +166,15 @@ export default function LibraryStageB() {
     () => Object.fromEntries([['any', PG.anyGenre], ...genreOptions.map(g => [String(g.id), g.name])]),
     [genreOptions],
   );
+  // While "only on my services" still has titles to look up, the count is not settled.
+  const settling = filters.services && (services.checking || services.hasMore);
+  // A genre is dropped when the kind picked has no title in it: its chip would be gone from the panel.
+  const chooseKind = (id: LibraryKind) => {
+    setKind(id);
+    if (filters.genre !== 'any' && !libraryGenres(shelves, id, genres as Genre[]).some(g => g.id === filters.genre)) {
+      setFilters({ ...filters, genre: 'any' });
+    }
+  };
   const filterCount = libraryFilterCount(filters);
   const narrowed = filterCount > 0 || query.trim() !== '';
   // Smart lists find their own titles and live on their own screens; these are the lists a person fills.
@@ -200,13 +209,14 @@ export default function LibraryStageB() {
   }, [favorites?.favorites, kind, query, filters, prefs.sort]);
 
   // The watching type the Insights page last worked out, for the Insights card.
+  // Read each time the tab comes back into view: the Library stays mounted under the Insights page.
   const [typeName, setTypeName] = useState<string | null>(null);
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     if (!INSIGHTS_ENABLED || !userId) return;
     let active = true;
     readStorage(insightsTypeKey(userId)).then(stored => { if (active) setTypeName(stored || null); });
     return () => { active = false; };
-  }, [userId]);
+  }, [userId]));
 
   // Free accounts have a cap on lists; the database is the authority and this is the friendlier notice.
   const [creating, setCreating] = useState(false);
@@ -231,7 +241,7 @@ export default function LibraryStageB() {
     setSheet(false);
     const was = filtersAtOpen.current;
     if (was.decade === filters.decade && was.rating === filters.rating && was.genre === filters.genre && was.services === filters.services) return;
-    const props = libraryFiltersAppliedProps({ filters, sort: prefs.sort, kind, matches: page.total });
+    const props = libraryFiltersAppliedProps({ filters, sort: prefs.sort, kind, matches: settling ? null : page.total });
     if (props) track(EVENTS.LIBRARY_FILTERS_APPLIED, props);
   };
   const clearAll = () => { setFilters(NO_LIBRARY_FILTERS); setQuery(''); };
@@ -270,7 +280,7 @@ export default function LibraryStageB() {
   const onPage = view === 'page' && !openList;
 
   // How far "only on my services" has got, while there is more to look up.
-  const servicesLine = filters.services && (services.checking || services.hasMore) ? (
+  const servicesLine = settling ? (
     <View style={styles.filtersLine} accessibilityLiveRegion="polite">
       <Text style={styles.filtersText} numberOfLines={1}>
         {services.checking ? PG.checking : PG.checked(services.checked, services.total)}
@@ -295,7 +305,7 @@ export default function LibraryStageB() {
             key={id}
             style={[styles.chip, on && styles.chipOn]}
             activeOpacity={0.75}
-            onPress={() => setKind(id)}
+            onPress={() => chooseKind(id)}
             hitSlop={{ top: 7, bottom: 7 }}
             accessibilityRole="radio"
             accessibilityState={{ selected: on }}
@@ -434,7 +444,7 @@ export default function LibraryStageB() {
                 />
               ) : null}
 
-              {page.total === 0 && !services.checking ? (
+              {page.total === 0 && !settling ? (
                 narrowed
                   ? <EmptyNote empty={PG.noMatches} styles={styles} />
                   : kind === 'all'
@@ -570,7 +580,7 @@ export default function LibraryStageB() {
         footer={(
           <View style={styles.sheetFoot}>
             <TextLink label={PG.clearAll} onPress={() => setFilters(NO_LIBRARY_FILTERS)} disabled={filterCount === 0} quiet />
-            <Button variant="primary" label={PG.show(page.total)} onPress={closeSheet} />
+            <Button variant="primary" label={settling ? COMMON.done : PG.show(page.total)} onPress={closeSheet} />
           </View>
         )}
       >
@@ -596,7 +606,7 @@ export default function LibraryStageB() {
             <Switch
               value={filters.services}
               onValueChange={on => setFilters({ ...filters, services: on })}
-              disabled={!providerIds.length}
+              disabled={!providerIds.length && !filters.services}
               trackColor={{ true: colors.accent, false: colors.borderStrong }}
               accessibilityLabel={PG.services}
             />

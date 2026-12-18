@@ -254,7 +254,8 @@ export function libraryServiceCandidates(shelves, { kind = 'all', query = '', fi
 /**
  * What LIBRARY_FILTERS_APPLIED carries, or null when no filter is on (closing
  * the panel untouched is not an event).
- * @param {{ filters: LibraryFilters, sort: LibrarySort, kind: LibraryKind, matches: number }} input
+ * @param {{ filters: LibraryFilters, sort: LibrarySort, kind: LibraryKind, matches: number | null }} input
+ *   `matches` is null while "only on my services" is still looking titles up: the count is not settled.
  */
 export function libraryFiltersAppliedProps({ filters, sort, kind, matches }) {
   if (libraryFilterCount(filters) === 0) return null;

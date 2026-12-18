@@ -18,15 +18,16 @@ const AT_ONCE = 4;
 
 /**
  * Is this title streaming on one of the person's services in their region?
- * False when it cannot be read: an unknown title is not shown as available.
+ * Null when it cannot be read (offline, a refused request): that is not an
+ * answer, so the title is asked about again on the next batch.
  * @param {{ tmdbId: number, mediaType: 'movie' | 'tv' }} item
  * @param {{ region: string, providerIds: number[], load?: typeof loadPickProviders }} ctx
- * @returns {Promise<boolean>}
+ * @returns {Promise<boolean | null>}
  */
 export async function isOnMyServices(item, { region, providerIds, load = loadPickProviders }) {
   if (!providerIds.length) return false;
   const providers = await Promise.resolve(load({ id: item.tmdbId, media_type: item.mediaType }, { region, providerIds })).catch(() => null);
-  return !!providers?.some(p => providerIds.includes(p.id));
+  return providers ? providers.some(p => providerIds.includes(p.id)) : null;
 }
 
 /**
@@ -62,12 +63,15 @@ export function useLibraryAvailability({ enabled, items, region, providerIds, lo
   const live = useRef(true);
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
 
-  // Each time the switch goes on, one batch is allowed.
-  const wasEnabled = useRef(false);
+  // Each time the switch goes on, one batch is allowed; and again when the
+  // region or the services change under it, since the answers start over.
+  const [grantedFor, setGrantedFor] = useState(/** @type {string | null} */ (null));
   useEffect(() => {
-    if (enabled && !wasEnabled.current) setAllowance(spent.current + LIBRARY_AVAILABILITY_BATCH);
-    wasEnabled.current = enabled;
-  }, [enabled]);
+    const want = enabled ? scope : null;
+    if (grantedFor === want) return;
+    if (want) setAllowance(spent.current + LIBRARY_AVAILABILITY_BATCH);
+    setGrantedFor(want);
+  }, [enabled, scope, grantedFor]);
 
   useEffect(() => {
     if (!enabled || runningRef.current) return;
@@ -83,7 +87,8 @@ export function useLibraryAvailability({ enabled, items, region, providerIds, lo
         if (!live.current) return;
         setState(prev => {
           const next = new Map(prev.scope === scope ? prev.known : []);
-          group.forEach((item, n) => next.set(item.key, answers[n]));
+          // An unreadable title gets no entry, so "Check more" asks again.
+          group.forEach((item, n) => { const answer = answers[n]; if (answer != null) next.set(item.key, answer); });
           return { scope, known: next };
         });
       }
@@ -98,12 +103,14 @@ export function useLibraryAvailability({ enabled, items, region, providerIds, lo
   const more = useCallback(() => setAllowance(spent.current + LIBRARY_AVAILABILITY_BATCH), []);
   const available = useMemo(() => new Set(items.filter(item => known.get(item.key)).map(item => item.key)), [items, known]);
   const checked = useMemo(() => items.filter(item => known.has(item.key)).length, [items, known]);
+  // The first batch is granted an effect after the switch goes on; that render counts as checking.
+  const checking = enabled && (running || (grantedFor !== scope && items.length > 0));
   return {
     available,
     checked,
     total: items.length,
-    checking: enabled && running,
-    hasMore: enabled && !running && checked < items.length,
+    checking,
+    hasMore: enabled && !checking && checked < items.length,
     more,
   };
 }

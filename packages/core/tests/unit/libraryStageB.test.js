@@ -164,8 +164,10 @@ test('a title is on my services when one of its services is mine; an unreadable 
   assert.equal(await isOnMyServices(item, { region: 'US', providerIds: [9], load }), true);
   assert.deepEqual(calls, [[{ id: -1, media_type: 'movie' }, 'US']]);
   assert.equal(await isOnMyServices(item, { region: 'US', providerIds: [7], load }), false);
-  assert.equal(await isOnMyServices(item, { region: 'US', providerIds: [9], load: async () => null }), false);
-  assert.equal(await isOnMyServices(item, { region: 'US', providerIds: [9], load: async () => { throw new Error('offline'); } }), false);
+  // Unreadable is not an answer: null, so it is asked about again.
+  assert.equal(await isOnMyServices(item, { region: 'US', providerIds: [9], load: async () => null }), null);
+  assert.equal(await isOnMyServices(item, { region: 'US', providerIds: [9], load: async () => { throw new Error('offline'); } }), null);
+  assert.equal(await isOnMyServices(item, { region: 'US', providerIds: [9], load: async () => [] }), false);
   // Nobody to match against: no lookup at all.
   assert.equal(await isOnMyServices(item, { region: 'US', providerIds: [], load: async () => { throw new Error('should not run'); } }), false);
 });
