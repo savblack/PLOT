@@ -168,10 +168,10 @@ checkout return page, because a refresh would double-count a conversion.
 |---|---|---|
 | `premium_checkout_started` | Stripe billing function | `channel: 'stripe'`, `checkout_type: 'subscription'`, `plan`, `price_id`, `amount` in major currency units, `currency` |
 | `premium_converted` | Stripe webhook | `channel: 'stripe'`, `checkout_type: 'subscription'`, `plan`, `price_id`, `amount` in major currency units, `currency` |
-| `support_converted` | Ko-fi or Stripe webhook | `channel: 'kofi'` or `'stripe'`, `checkout_type`, `amount` in major currency units, `currency` |
+| `support_converted` | Ko-fi webhook | `channel: 'kofi'`, `amount` in major currency units, `currency`. (Stripe also sent this, with `channel: 'stripe'`, for a one-time tip checkout that never had a button; removed 2026-12-18.) |
 
 Currency values are normalised to uppercase ISO 4217 codes before capture, so a
-Ko-fi `AUD` tip and a Stripe `aud` payment land in the same dashboard series.
+Ko-fi `AUD` tip and a Stripe `aud` payment are reported in the same form.
 
 ### Books, audiobooks and games
 
