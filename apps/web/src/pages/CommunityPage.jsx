@@ -42,11 +42,6 @@ export default function CommunityPage() {
         <p>To report something, email us at reports@theplot.tv. Tell us what you saw and where, with a username or a link if you have one.</p>
         <p>Reports are private. The person you report is not told who reported them.</p>
         <p>We aim to review every report within 24 hours.</p>
-        <h2>Blocking</h2>
-        <p>If someone is making Plot less enjoyable, or you&apos;d simply prefer they didn&apos;t see your lists and reviews, you can block them. You can do it from their profile.</p>
-        <p>You can block anyone, and you do not have to report them first. Blocking hides each of you from the other.</p>
-        <p>Everyone you have blocked is listed in Settings, where you can undo it at any time.</p>
-        <p>Blocking and reporting are separate. Use either, or both.</p>
         <h2>What we do about it</h2>
         <p>Depending on what we find, we may remove the content, ask you to change it, suspend the account, or remove the account permanently. Serious cases, and repeated ones, go straight to removal. Where someone is at risk we may act without warning.</p>
         <p>If you think we have got it wrong, write to us and we will look at it again.</p>

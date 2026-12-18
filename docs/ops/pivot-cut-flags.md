@@ -159,6 +159,9 @@ is private and nobody can search for or see another profile, so the Reporting
 section now reads "To report something, email us at reports@theplot.tv..." and
 no longer mentions a Report option. If profiles come back, decide again
 whether the in-app Report option is described there.
+She also had the Blocking section deleted from both files, for the same
+reason. If profiles come back, it has to be written again; the two Blocking
+sentences listed above only make sense inside it.
 
 Also check before the next App Store submission: the review notes in
 `docs/launch/app-review-notes.md` tell the reviewer to reach Report and Block
