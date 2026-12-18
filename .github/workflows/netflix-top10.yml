@@ -1,12 +1,14 @@
-name: Netflix Top 10 — twice-weekly sync
+name: Netflix Top 10 — weekly sync
 
 on:
   schedule:
-    # Netflix publishes one new chart a week, on Tuesday. Wednesday picks it
-    # up; Friday is a second try in case Wednesday failed. It ran daily until
-    # 2026-12-18, rewriting the same 1,860 rows six days out of seven, which
-    # production's Free plan database should not be asked to do.
-    - cron: '0 12 * * 3,5'
+    # Netflix publishes one new chart a week, on Tuesday, and Wednesday picks
+    # it up. It ran daily until 2026-12-18, rewriting the same 1,860 rows six
+    # days out of seven, which production's Free plan database should not be
+    # asked to do. If a Wednesday run fails, the incident issue and email
+    # below say so: run it again by hand (Run workflow) once the cause is
+    # fixed, or the chart stays a week old.
+    - cron: '0 12 * * 3'
   workflow_dispatch:
 
 permissions:
