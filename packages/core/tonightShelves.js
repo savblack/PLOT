@@ -161,7 +161,7 @@ export function activeMoodChoices(o) {
  * @param {PickerOptions} o
  */
 export function moodFiltersOn(o) {
-  return o.genreIds.length > 0 || (o.subjects?.length ?? 0) > 0 || o.minScore != null || o.maxRuntime != null || o.maxEpisodeRuntime != null
+  return o.genreIds.length > 0 || (o.subjects?.length ?? 0) > 0 || !!o.like || o.minScore != null || o.maxRuntime != null || o.maxEpisodeRuntime != null
     || o.era !== 'any' || o.onlyServices || o.onlyWatchlist;
 }
 
@@ -172,9 +172,10 @@ export function moodFiltersOn(o) {
  * @returns {PickerOptions}
  */
 export function clearMoodFilters(o) {
-  // A typed subject goes too. Set empty rather than dropped: both cards apply
-  // this key by key. Left alone when there is none, so the shape is unchanged.
-  return { ...o, ...(o.subjects ? { subjects: [] } : {}), genreIds: [], minScore: null, maxRuntime: null, maxEpisodeRuntime: null, era: 'any', onlyServices: false, onlyWatchlist: false };
+  // A typed subject and "like a title" go too. Set empty rather than dropped:
+  // both cards apply this key by key. Left alone when there is none, so the
+  // shape is unchanged.
+  return { ...o, ...(o.subjects ? { subjects: [] } : {}), ...(o.like ? { like: null } : {}), genreIds: [], minScore: null, maxRuntime: null, maxEpisodeRuntime: null, era: 'any', onlyServices: false, onlyWatchlist: false };
 }
 
 /**

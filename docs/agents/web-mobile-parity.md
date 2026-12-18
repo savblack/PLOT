@@ -152,10 +152,23 @@ shows as an "About zoos" chip under the box, which takes it off when pressed. A
 subject TMDB has no keyword for is ignored. TMDB's tags are loose: a film with
 one scene in a zoo can carry "zoo". Those subject words are the only part of a
 sentence that leaves the device, to TMDB's keyword search through Plot's proxy;
-nothing stores them and analytics never carries them. Not handled: "like
-Succession" (a title, not a subject), and a subject beside Scary, Romantic or
-Gripping on a show, where the subject wins and the mood is dropped (TMDB takes
-one keyword filter per search, and those three moods are keywords for shows).
+nothing stores them and analytics never carries them. Not handled: a subject
+beside Scary, Romantic or Gripping on a show, where the subject wins and the
+mood is dropped (TMDB takes one keyword filter per search, and those three moods
+are keywords for shows).
+
+"A show like Succession" is on both apps as well. The words after "like" (or
+"similar to") are searched as a title with the app's own search, and only a
+title named exactly that counts, so stray words never become one. It shows as a
+"Like Succession (2018)" chip; the year is there so a wrong match is visible.
+Picks come from TMDB's recommendations for that title (about 20, read from the
+one details request a title page makes), then, when those run short, from titles
+sharing its keywords and genres. "A movie like Succession" has no
+recommendations to use (they are same-kind only) and goes straight to the
+keyword search. With no movie or show said, the request takes the title's kind.
+The title words go to TMDB the way any search does. Not handled: titles made
+only of words the rules read ("like Scary Movie", "like It"), and "like" with a
+watchlist-only request, which ignores the title.
 
 The one difference is the mood guess for vague sentences ("something to cheer me
 up"). It needs the phone's own language model
@@ -167,6 +180,14 @@ request. On 2026-12-18 she asked for the rules-only box on web
 vague sentence gets the "couldn't work that out" line, as it does on an iPhone
 without the model. Do not read that as drift, and do not add a paid model to web
 without asking her.
+
+**"Like a title", web, run in a headless browser against Staging
+(2026-12-18)**, a new Free test account: "a show like Succession" gave The
+Sopranos reading "You asked for something like Succession"; Edit showed the
+"Like Succession (2018)" chip and the switch on TV. **Not run**: iPhone
+(typecheck only), "like" with a length or services (the path that reads each
+recommendation's details), the wider keyword search after the recommendations
+run out, a movie asked for like a show, Premium's five picks.
 
 **Subjects, web, run in a headless browser against Staging (2026-12-18)**, a
 new Free test account: "movies about zoos" gave a pick TMDB tags with "zoo",
