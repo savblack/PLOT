@@ -1,6 +1,5 @@
-// Direct TMDB backend for the public Worker. Keep the path allowlist and
-// query handling aligned with supabase/functions/tmdb-proxy/index.ts until
-// the legacy fallback is retired.
+// Direct TMDB backend for the public Worker. The path allowlist and query
+// handling below are the only copy.
 const TMDB = 'https://api.themoviedb.org/3';
 const CANONICAL_ORIGIN = 'https://app.theplot.tv';
 const ALLOWED_PATHS = [
@@ -36,7 +35,7 @@ const ALLOWED_PATHS = [
 // limit into a per-IP TMDB budget of roughly 860k calls a day. Enumerated
 // names rather than a pattern so the set of upstream requests a caller can
 // produce is bounded by TMDB's own pagination. Mirror any addition in
-// supabase/functions/tmdb-proxy/index.ts and in packages/core/tmdb.js.
+// packages/core/tmdb.js.
 export const ALLOWED_PARAMS = new Set([
   'language', 'include_image_language', 'region', 'page', 'query', 'include_adult', 'external_source',
   'append_to_response', 'watch_region', 'sort_by', 'year', 'timezone',

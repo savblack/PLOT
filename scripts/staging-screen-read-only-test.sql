@@ -234,6 +234,9 @@ select set_config('request.jwt.claims', '', true) \gset
 delete from public.history h using screen_fixture f
   where h.user_id = 'e4e955fb-19f0-4e7d-b234-29c8eafa88fb' and h.tmdb_id = f.tmdb_id and h.media_type = f.media_type;
 insert into public.free_type_rule (starts_at) values (now() - interval '30 days');
+-- B is a NEW account here: created 20 days ago, after the rule started. (An account
+-- that existed before the rule keeps Screen: the last section.)
+update auth.users set created_at = now() - interval '20 days' where id = 'e4e955fb-19f0-4e7d-b234-29c8eafa88fb';
 select set_config('request.jwt.claims', '{"sub":"e4e955fb-19f0-4e7d-b234-29c8eafa88fb","role":"authenticated"}', true) \gset
 do $$
 begin
@@ -290,6 +293,35 @@ do $$
 begin
   perform pg_temp.add_watched('e4e955fb-19f0-4e7d-b234-29c8eafa88fb');
   raise notice 'PASS  with Premium B adds again after the 14 days';
+end $$;
+
+\echo '=== an account that existed before the rule keeps movies and TV (20261218100000) ==='
+select set_config('request.jwt.claims', '', true) \gset
+delete from public.billing_customers where user_id = 'e4e955fb-19f0-4e7d-b234-29c8eafa88fb';
+delete from public.history h using screen_fixture f
+  where h.user_id = 'e4e955fb-19f0-4e7d-b234-29c8eafa88fb' and h.tmdb_id = f.tmdb_id and h.media_type = f.media_type;
+-- B existed 60 days ago, the rule started 30 days ago: B's 14 days are over and nothing was picked.
+update auth.users set created_at = now() - interval '60 days' where id = 'e4e955fb-19f0-4e7d-b234-29c8eafa88fb';
+update public.free_type_rule set starts_at = now() - interval '30 days';
+select set_config('request.jwt.claims', '{"sub":"e4e955fb-19f0-4e7d-b234-29c8eafa88fb","role":"authenticated"}', true) \gset
+do $$
+begin
+  perform pg_temp.add_watched('e4e955fb-19f0-4e7d-b234-29c8eafa88fb');
+  raise notice 'PASS  B existed before the rule: after the 14 days movies and TV still work';
+  update public.history set note = 'y' where user_id = 'e4e955fb-19f0-4e7d-b234-29c8eafa88fb';
+  raise notice 'PASS  and history can be changed';
+exception when insufficient_privilege then
+  raise notice 'FAIL  an account from before the rule was refused movies and TV: %', sqlerrm;
+end $$;
+select set_config('request.jwt.claims', '{"role":"service_role"}', true) \gset
+do $$
+begin
+  delete from public.history h using screen_fixture f
+    where h.user_id = 'e4e955fb-19f0-4e7d-b234-29c8eafa88fb' and h.tmdb_id = f.tmdb_id and h.media_type = f.media_type;
+  perform pg_temp.add_watched('e4e955fb-19f0-4e7d-b234-29c8eafa88fb');
+  raise notice 'PASS  an import for B is allowed too';
+exception when insufficient_privilege then
+  raise notice 'FAIL  an import for an account from before the rule was refused: %', sqlerrm;
 end $$;
 
 rollback;

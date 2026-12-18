@@ -1,6 +1,8 @@
 // TMDB admission, rate limiting, and caching at Cloudflare's edge. The app
-// calls this Worker (via VITE_TMDB_PROXY_URL). When TMDB_API_KEY is configured
-// here, requests never reach Supabase; UPSTREAM is a rollout fallback.
+// calls this Worker (via VITE_TMDB_PROXY_URL), which calls TMDB with its own
+// TMDB_API_KEY secret. (Until 2026-12-18 it could fall back to a Supabase
+// tmdb-proxy Edge Function; that route carried no traffic after 2026-11-13 and
+// was removed.)
 //
 // Anyone holding the Supabase publishable key can call this, and that key is
 // public by design (it ships in the app bundle, and the mobile app sends no
@@ -8,17 +10,11 @@
 // Rejecting an originless browser prevents an automated Chrome session from
 // using the public key as an unauthenticated catalogue harvester, while native
 // clients remain supported. See requestAdmissionError below.
-// The cache below is the answer to that: a hit reaches neither Supabase nor
-// TMDB, so the most an unwanted caller can cost is one upstream request per
+// The cache below is the answer to that: a hit does not reach TMDB, so the
+// most an unwanted caller can cost is one upstream request per
 // query per TTL. See cache.js.
 import { cacheKey, ttlFor } from './cache.js';
-import { fetchTMDB, normalizeParams, preflightResponse } from './tmdb.js';
-
-function forwardHeaders(headers) {
-  const h = new Headers(headers);
-  h.delete('host'); // let fetch set the upstream host
-  return h;
-}
+import { fetchTMDB, preflightResponse } from './tmdb.js';
 
 function isAllowedOrigin(origin) {
   try {
@@ -39,8 +35,7 @@ function isBrowserLikeRequest(request) {
 /**
  * The web app calls this cross-origin Worker with its app Origin. React Native
  * has no Origin and is allowed through. A desktop-style browser with no Origin
- * cannot be a normal Plot web request, so reject it before it reaches Supabase.
- * This mirrors the origin allowlist in `supabase/functions/tmdb-proxy/index.ts`.
+ * cannot be a normal Plot web request, so reject it before it reaches TMDB.
  */
 export function requestAdmissionError(request) {
   const origin = request.headers.get('Origin');
@@ -65,7 +60,7 @@ const handler = {
 
     const url = new URL(request.url);
     const origin = request.headers.get('Origin');
-    // Preflight never needs TMDB or Supabase, and must not spend rate budget.
+    // Preflight never needs TMDB, and must not spend rate budget.
     if (request.method === 'OPTIONS') {
       return preflightResponse(origin);
     }
@@ -106,18 +101,6 @@ const handler = {
       });
     } else if (env.TMDB_API_KEY) {
       resp = await fetchTMDB(url, env.TMDB_API_KEY, origin);
-    } else if (env.UPSTREAM && env.UPSTREAM_SHARED_SECRET) {
-      const upstreamHeaders = forwardHeaders(request.headers);
-      upstreamHeaders.set('X-PLOT-TMDB-Proxy-Secret', env.UPSTREAM_SHARED_SECRET);
-      // Clients stopped sending Supabase credentials on 2026-11-13 (they forced
-      // a CORS preflight, a second billable Worker request, on every lookup).
-      // The Edge Function's gateway still wants a signed key, so attach ours
-      // when the caller (an old app build, say) did not.
-      if (env.UPSTREAM_ANON_KEY && !upstreamHeaders.has('authorization')) {
-        upstreamHeaders.set('Authorization', `Bearer ${env.UPSTREAM_ANON_KEY}`);
-        upstreamHeaders.set('apikey', env.UPSTREAM_ANON_KEY);
-      }
-      resp = await fetch(`${env.UPSTREAM}?${normalizeParams(url.searchParams)}`, { method: request.method, headers: upstreamHeaders });
     } else {
       resp = new Response(JSON.stringify({ error: 'TMDB proxy is not configured' }), {
         status: 503,
@@ -129,7 +112,8 @@ const handler = {
     // Drop those (and the upstream's set-cookie) and keep content-type + CORS.
     const headers = new Headers(resp.headers);
     ['content-encoding', 'content-length', 'transfer-encoding', 'set-cookie'].forEach((h) => headers.delete(h));
-    headers.set('X-Plot-Backend', env.TMDB_API_KEY ? 'tmdb' : 'supabase');
+    // 'none' means the TMDB_API_KEY secret is missing (the 503 above).
+    headers.set('X-Plot-Backend', env.TMDB_API_KEY ? 'tmdb' : 'none');
 
     // Only success is worth keeping. Caching a 429 or a 502 would hold every
     // caller on a failure that lasted seconds for as long as the TTL.
