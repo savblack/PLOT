@@ -118,7 +118,7 @@ function Preview({ mode, titlesCount = 0, servicesCount = 0, alertsOn = false })
             library={{ count: 9, posters: [], seeAll: 'Library', onOpen: noop, onShare: noop }}
             shelves={{ topTv: SHELF.map(i => tile(i, 'TV')), cinema: SHELF.map(i => tile(i, 'Movie')), weekly: SHELF.map((i, n) => tile(i, `#${n + 1}`)), streaming: SHELF.map(i => tile(i, 'Movie · Rent or buy')), anticipated: SHELF.map(i => tile(i, 'Movie · Coming soon')) }}
             onThisDay={{ title: 'Harbor Lights', sub: '', line: H.page.releasedThisDay(2010), kind: 'Movie', posterPath: null, saved: saved.has('movie:-63'), onOpen: noop, onSave: () => save(movie(63, 'Harbor Lights')), onShare: noop }}
-            week={{ days: WEEK_DAYS, next: WEEK_DAYS[1].card, nextSaved: false, seeAll: 'Calendar', onOpenCalendar: noop, onOpen: noop, reminderOn: alerts, reminderBusy: false, status: alerts ? H.page.reminderBody('Slow Trains') : '', onRemind: () => setAlerts(true), onSave: noop, onShare: noop }}
+            week={{ days: WEEK_DAYS, next: WEEK_DAYS[1].card, nextSaved: false, seeAll: 'Calendar', onOpenCalendar: noop, onAdd: noop, onOpen: noop, reminderOn: alerts, reminderBusy: false, status: alerts ? H.page.reminderBody('Slow Trains') : '', onRemind: () => setAlerts(true), onSave: noop, onShare: noop }}
             platforms={PLATFORMS}
             cards={{ isSaved: (item) => saved.has(key(item)), onOpen: noop, onToggleSave: toggle }}
             onOpenTitle={noop}

@@ -299,6 +299,7 @@ export default function HomeStageB() {
             watchlist={watchlist}
             reminders={{ on: alerts.on, busy: alerts.busy, turnOn: alerts.turnOn }}
             openPanel={openPanel}
+            openSearch={openSearch}
             navigateTo={navigateTo}
           />
         ) : null}

@@ -170,12 +170,13 @@ export const HOME_STAGE_B = {
       body: (n) => `${n} on your want to watch list, ready when you are.`,
       open: 'Open library',
     },
-    // A day with no release is a little free night, not an empty box. One line per weekday,
-    // Monday first.
+    // A day with no release invites you to add one: the card opens Search.
     week: {
       title: 'This week on your calendar',
       sub: 'Releases from your list',
-      freeDays: ['Fresh start', 'Free night', 'Midweek lull', 'Plot twist: nothing', 'Friday vibes', 'Pick your own', 'Lazy Sunday'],
+      nothingOut: 'Nothing out',
+      addOne: 'Add a release',
+      addOneFor: (day) => `Add a show or movie for ${day}`,
       open: 'Open calendar',
     },
     charts: {

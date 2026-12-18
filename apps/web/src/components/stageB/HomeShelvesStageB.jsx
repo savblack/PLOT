@@ -37,10 +37,11 @@ function weekDays(todayStr) {
  *   watchlist: any,
  *   reminders: { on: boolean, busy: boolean, turnOn: () => Promise<boolean> },
  *   openPanel: (id: number, type: string, source?: string) => void,
+ *   openSearch: () => void,
  *   navigateTo: (view: string) => void,
  * }} props
  */
-export default function HomeShelvesStageB({ todayStr, events, kinds, watchlist, reminders, openPanel, navigateTo }) {
+export default function HomeShelvesStageB({ todayStr, events, kinds, watchlist, reminders, openPanel, openSearch, navigateTo }) {
   const { data } = useDiscover();
   const platforms = usePlatformCharts();
   const { shareTitle } = useShareTitle();
@@ -101,6 +102,7 @@ export default function HomeShelvesStageB({ todayStr, events, kinds, watchlist, 
     nextSaved: next ? watchlist.isInList(next.tmdbId) : false,
     seeAll: titleForView('calendar'),
     onOpenCalendar: () => navigateTo('calendar'),
+    onAdd: openSearch,
     onOpen: (card) => openPanel(card.tmdbId, card.mediaType, 'home_calendar'),
     reminderOn: reminders.on,
     reminderBusy: reminders.busy,

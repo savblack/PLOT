@@ -58,15 +58,16 @@
 .hs-day-label { font-size: 13px; font-weight: 600; line-height: 18px; text-align: center; color: var(--text-secondary); }
 .hs-day.is-today .hs-day-label { color: var(--accent-text); }
 .hs-day-card { display: flex; flex-direction: column; gap: 6px; padding: 0; border: none; background: none; font: inherit; color: inherit; text-align: center; cursor: pointer; border-radius: 12px; }
-.hs-day-card--empty { cursor: default; }
 .hs-day-poster { display: block; aspect-ratio: 2 / 3; border-radius: 12px; overflow: hidden; background: var(--surface); }
 .hs-day-poster img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .hs-day-bare { display: flex; height: 100%; align-items: flex-end; padding: 6px; font-size: 12px; font-weight: 600; text-align: left; }
 .hs-day-title { font-size: 12px; font-weight: 600; line-height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hs-day-card--empty .hs-day-title { font-weight: 500; color: var(--text-muted); white-space: normal; text-wrap: balance; }
-/* A free day: a dashed hairline outline with a small drawing in the soft accent tint. */
-.hs-day-poster--free { display: flex; align-items: center; justify-content: center; border: 1.5px dashed var(--border-strong); background: none; color: var(--accent-text); }
-.hs-day-poster--free svg { opacity: 0.85; transform: rotate(-6deg); }
+.hs-day-card--empty .hs-day-title { color: var(--accent-text); }
+.hs-day-card--empty:hover .hs-day-poster--free { background: var(--surface); border-color: var(--accent); }
+/* A free day: a dashed hairline outline with a pink plus, an invitation to add one. */
+.hs-day-poster--free { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; border: 1.5px dashed var(--border-strong); background: none; text-align: center; }
+.hs-free-plus { width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-pill); background: var(--accent-fill); color: var(--on-accent-fill); }
+.hs-free-line { font-size: 12px; font-weight: 500; line-height: 16px; color: var(--text-muted); }
 
 /* Chart */
 .hs-panel--chart { flex-direction: column; align-items: stretch; }
