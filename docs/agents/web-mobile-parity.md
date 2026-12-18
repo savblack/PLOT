@@ -149,10 +149,18 @@ model (`apps/mobile/modules/plot-language-model`, Apple Intelligence, iOS 26 and
 later), which web does not have. A web version would be the rules alone, or a
 paid service per request; which one is her call.
 
-**Not run on a phone yet.** The model code was compiled for iPhone and run on a
-Mac against the Mac's on-device model (`node scripts/decide-from-text/try.mjs`).
-The text box itself has only been type-checked. It needs a new build, since it
-adds native code, and a look on a real iPhone before it ships.
+**Run in the iOS simulator against Staging (2026-12-18)**, iPhone 17 Pro on
+iOS 27.0, local Release build, a new Free test account, taps and typing through
+AXe. Seen on screen: the box on the Decide card; "a funny movie under 2 hours"
+gave a pick with "You asked for funny, under 2 hours"; "something to cheer me up"
+gave a funny pick; "a puzzle to keep me guessing" gave a gripping and
+mind-bending pick; "what's the weather" gave the "couldn't work that out" line
+and used no pick; a second request the same day opened the free-pick gate.
+**Not run**: a real iPhone, VoiceOver, a Premium account (five picks), and proof
+that the phone's own language model answered inside the simulator (the mood
+question was run on the Mac's model with `node scripts/decide-from-text/try.mjs`).
+The simulator's autocorrect rewrote some machine-typed words before submit; that
+came from the test tool's typing speed, not the app.
 
 ### Ko-fi on iOS is an unresolved App Review question
 
