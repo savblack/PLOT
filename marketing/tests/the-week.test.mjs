@@ -520,3 +520,18 @@ test('a named pipe issue.md is refused without waiting for a writer', { timeout:
   assert.equal(spawnSync('mkfifo', [fifo]).status, 0);
   assert.throws(() => readDraft(fifo), /not a regular file/);
 });
+
+test('a review is a guide row marked as one, and its save links are counted as review saves', async () => {
+  const { isReview, REVIEW_SAVE_SRC } = await import('../../supabase/functions/_shared/reviews.js');
+  assert.equal(isReview({ post_type: 'guide', payload: { series: 'review' } }), true);
+  assert.equal(isReview({ post_type: 'guide', payload: { series: 'the_week' } }), false);
+  assert.equal(isReview({ post_type: 'guide', payload: {} }), false);
+  assert.equal(isReview({ post_type: 'upcoming', payload: { series: 'review' } }), false);
+  assert.equal(isTheWeek({ post_type: 'guide', payload: { series: 'review' } }), false);
+
+  const save = renderTheWeekBlock(
+    '[Save it](https://app.theplot.tv/save?media_type=tv&tmdb_id=42&src=newsletter)',
+    { saveSrc: REVIEW_SAVE_SRC },
+  );
+  assert.match(save, /tmdb_id=42&amp;src=whats_on_review"/);
+});
