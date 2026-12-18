@@ -5,9 +5,8 @@
 //   node scripts/ci-tier.mjs
 //   node scripts/ci-tier.mjs --write-env "$GITHUB_ENV"
 //
-// --write-env appends PLOT_CI_TIER, PLOT_CI_WEBSITE_STORYBOOK,
-// and PLOT_CI_MOBILE_STORYBOOK as KEY=value lines, so later steps of
-// .github/workflows/ci.yml can read them.
+// --write-env appends PLOT_CI_TIER as a KEY=value line, so later steps of
+// .github/workflows/ci.yml can read it.
 
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
@@ -48,12 +47,7 @@ const files = [...new Set([
 ])];
 
 const result = classifyChanges(files, { branch, labels, commitMessage });
-const flag = (value) => (value ? '1' : '0');
-const exports = [
-  `PLOT_CI_TIER=${result.tier}`,
-  `PLOT_CI_WEBSITE_STORYBOOK=${flag(result.websiteStorybook)}`,
-  `PLOT_CI_MOBILE_STORYBOOK=${flag(result.mobileStorybook)}`,
-].join('\n');
+const exports = `PLOT_CI_TIER=${result.tier}`;
 console.log(JSON.stringify(result));
 
 if (writeEnv) appendFileSync(writeEnv, `${exports}\n`);

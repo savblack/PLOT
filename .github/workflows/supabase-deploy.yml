@@ -1,0 +1,218 @@
+# Deploy main's migrations and edge functions to PRODUCTION after each merge.
+#
+# WHY: nothing did. This repository assumed a Supabase GitHub integration would
+# apply merged migrations and redeploy changed functions. Plot's Supabase
+# dashboard has no GitHub integration (confirmed 2026-12-16). Merges after 13
+# December sat unapplied until someone applied them by hand (migrations
+# 20261214100000, 20261214100100 and 20261215120000; the title-page function
+# stayed on v1254 after #1950 to #1956 changed it). supabase-deploy-guard.yml
+# raised an issue each time, which is what it is for, but nothing fixed it.
+#
+# Two jobs, in order, because a function can depend on a column that the same
+# merge adds:
+#
+#   migrations  scripts/production-apply-migrations.mjs applies every migration
+#               production has not recorded, in ONE transaction, and records
+#               each one. All or nothing. Refuses on a version collision, and
+#               refuses any connection that is not the production project.
+#   functions   redeploys only the functions that changed since the last
+#               SUCCESSFUL run of this workflow (scripts/changed-edge-functions.mjs),
+#               with the Supabase CLI. `--use-api` bundles on Supabase's side,
+#               so no Docker is needed. Diffing from the last success, not from
+#               the push's own parent, matters: GitHub cancels a queued run when
+#               a newer one queues behind it, and a failed run leaves its
+#               functions undeployed. The next run picks both up.
+#
+# Only `main` deploys. A manual run from any other branch can only be a dry run,
+# and a run whose commit is no longer the tip of main fails its functions job
+# without deploying, so re-running an old run cannot put old function code over
+# newer code (the run for the tip deploys, and closes the incident).
+#
+# A third job opens an `incident` issue on failure and closes it on the next
+# good run, the same as staging-migrate.yml.
+#
+# Secrets (repository secrets, never in tracked files):
+#   SUPABASE_DB_URL        the session-pooler connection string for production
+#                          (already used by supabase-deploy-guard.yml). Needs
+#                          write access, because it applies migrations.
+#   SUPABASE_ACCESS_TOKEN  a Supabase account access token, for the CLI to
+#                          redeploy functions.
+#
+# By hand: Actions, "Supabase deploy (on merge)", Run workflow. It defaults to a
+# DRY RUN that lists what would be applied and changes nothing. Untick "Dry run"
+# to apply for real; give `functions` as `all` or names to redeploy those.
+
+name: Supabase deploy (on merge)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/functions/**'
+      - 'supabase/config.toml'
+      # Files outside supabase/ that a function imports. Keep in step with
+      # EXTERNAL_INPUTS in scripts/lib/edgeFunctionDeploy.mjs (a test checks it).
+      - 'marketing/seo/noindex-slugs.json'
+      - 'packages/core/brevoLifecycle.js'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run: list what would be applied, change nothing'
+        type: boolean
+        default: true
+      functions:
+        description: 'Functions to redeploy: "all", or names separated by spaces. Blank means none.'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+  actions: read # the functions job reads the last successful run of this workflow
+  issues: write # the incident job opens and closes an issue
+
+# Never two deploys at once, and never cancel one halfway.
+concurrency:
+  group: supabase-deploy-production
+  cancel-in-progress: false
+
+env:
+  PRODUCTION_REF: mkegtssedjyqldysvzga
+  SUPABASE_CLI_VERSION: 2.109.1
+  # 'true' only for a manual run with "Dry run" ticked. A push never dry-runs.
+  DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+
+jobs:
+  migrations:
+    name: Apply migrations to Production
+    if: github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && inputs.dry_run)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      # The runner's own psql (16) talks to Supabase's Postgres 17 fine, as
+      # supabase-deploy-guard.yml already relies on. Node built-ins and
+      # scripts/lib only, so no install step: nothing third-party runs next to
+      # the production password.
+      - name: Apply pending migrations
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          if [ "$DRY_RUN" = 'true' ]; then
+            node scripts/production-apply-migrations.mjs --dry-run
+          else
+            node scripts/production-apply-migrations.mjs
+          fi
+
+  functions:
+    name: Redeploy changed edge functions
+    needs: migrations
+    if: github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && inputs.dry_run)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The push can cover several commits; the diff needs the old one.
+          fetch-depth: 0
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Work out which functions to redeploy
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          REQUESTED: ${{ inputs.functions }}
+        run: |
+          set -euo pipefail
+
+          # Never put older function code over newer. A run whose commit is no
+          # longer the tip of main (a re-run of an old run, or a run that waited
+          # while another merge landed) must not deploy functions. It FAILS
+          # rather than skipping: a skipped run would count as the "last
+          # successful run" below and hide its own changes from the next one.
+          # The run for the tip deploys everything since the last success, and
+          # its success closes the incident this opens. A dry run only reports.
+          git fetch --no-tags origin main
+          if [ "$(git rev-parse FETCH_HEAD)" != "$AFTER" ]; then
+            if [ "$DRY_RUN" = 'true' ]; then
+              echo "::notice title=Dry run::$AFTER is not the tip of main, so no function list is shown."
+              echo "names=" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "::error title=Stale commit::$AFTER is not the tip of main any more, so its functions were not deployed. The run for the newer commit deploys them."
+            exit 1
+          fi
+
+          if [ "$EVENT" = 'workflow_dispatch' ]; then
+            names=$(node scripts/changed-edge-functions.mjs --requested "$REQUESTED")
+          else
+            # Diff from the last push run that succeeded, so a cancelled or
+            # failed earlier run's functions are picked up. The first ever run
+            # has none, and falls back to this push's own parent.
+            base=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/supabase-deploy.yml/runs?branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty')
+            echo "Last successful run: ${base:-none}"
+            names=$(node scripts/changed-edge-functions.mjs --base "${base:-$BEFORE}" --head "$AFTER")
+          fi
+          echo "Functions to redeploy: ${names:-none}"
+          echo "names=$names" >> "$GITHUB_OUTPUT"
+
+      - name: Set up the Supabase CLI
+        if: steps.plan.outputs.names != ''
+        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+
+      # Names come from scripts/lib/edgeFunctionDeploy.mjs, which only passes
+      # lowercase letters, digits, `-` and `_`, so the unquoted expansion below
+      # cannot carry a flag or a command. `--use-api` bundles on Supabase's side.
+      - name: Deploy functions
+        if: steps.plan.outputs.names != ''
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          DO_NOT_TRACK: '1'
+          NAMES: ${{ steps.plan.outputs.names }}
+        run: |
+          set -euo pipefail
+          if [ "$DRY_RUN" = 'true' ]; then
+            echo "Dry run: would deploy: $NAMES"
+            exit 0
+          fi
+          # shellcheck disable=SC2086
+          supabase functions deploy $NAMES --project-ref "$PRODUCTION_REF" --use-api
+
+  report:
+    name: Open or close the incident issue
+    needs: [migrations, functions]
+    if: always() && (github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && inputs.dry_run))
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Open an incident issue
+        if: needs.migrations.result == 'failure' || needs.functions.result == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB_NAME: supabase-deploy
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          FAILURE_NOTE: 'A merge to main could not be deployed to Supabase production. Migrations are all or nothing, so a failed migration step changed nothing. Open the run to see whether it was the migrations or the functions.'
+        run: bash .github/scripts/job-incident.sh open
+      # A dry run proves nothing about production, so only a real run closes it.
+      - name: Close the incident issue on recovery
+        if: needs.migrations.result == 'success' && needs.functions.result == 'success' && env.DRY_RUN != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB_NAME: supabase-deploy
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: bash .github/scripts/job-incident.sh close

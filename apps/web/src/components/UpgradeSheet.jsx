@@ -5,10 +5,10 @@
 // to /plans for everything else. A bottom sheet on phones, a centred card
 // wider up, in the shared pop-up. Mobile has its own RN counterpart, still on the older layout
 // (apps/mobile/components/UpgradeSheet.tsx); content comes from @plot/core.
-import { useEffect, useId, useState } from 'react';
+import { lazy, Suspense, useEffect, useId, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { upgradeSheetContent, upgradeSheetGateFeature, upgradeSheetViewedFeature } from '@plot/core/upgradeSheet.js';
-import { upgradeReasonAllowed } from '@plot/core/features.js';
+import { STAGE_B_ENABLED, upgradeReasonAllowed } from '@plot/core/features.js';
 import { EVENTS, track } from '../lib/analytics.js';
 import { useApp } from '../hooks/useApp.js';
 import { usePremium } from '../hooks/usePremium.js';
@@ -19,6 +19,9 @@ import { ThemeMiniaturePair } from './ThemeMiniature.jsx';
 import { Tag } from './Chip.jsx';
 import ResponsiveDialog from './ResponsiveDialog.jsx';
 import './UpgradeSheet.css';
+
+// Loaded on demand so the live app's download does not grow while Stage B is off.
+const PaywallStageB = lazy(() => import('./stageB/PaywallStageB.jsx'));
 
 const S = PLANS_PAGE.upgradeSheet;
 // How long the offer waits for the first billing read before showing anyway.
@@ -39,6 +42,13 @@ const HOLD_MS = 700;
  *   before the sheet acts (the trial prompt counts those as clicks, not dismissals).
  */
 export default function UpgradeSheet(props) {
+  // Stage B draws its own paywall with the same props, purchase button and events.
+  if (STAGE_B_ENABLED) return <Suspense fallback={null}><PaywallStageB {...props} /></Suspense>;
+  return <LiveUpgradeSheet {...props} />;
+}
+
+/** @param {Parameters<typeof UpgradeSheet>[0]} props */
+function LiveUpgradeSheet(props) {
   // Tolerates a missing app context: the sheet now opens from many surfaces,
   // some of which render on their own in Storybook.
   const { profile } = useApp() ?? {};

@@ -101,10 +101,6 @@ Beyond `llms.txt` and the API catalog above:
   outright. Edit the SKILL.md, run `pnpm run skills`, commit both. CI runs
   `pnpm run skills:check`.
 
-## Storybook (documentation only)
+## No Storybook
 
-```
-pnpm run storybook:website
-```
-
-This is a read-only visual reference for the site's shared buttons and its copy catalog — it does not build, bundle, or affect the deployed site in any way. Stories live in `stories/` and import directly from the real files (`theme.css`, `ui.css`, `nav.css`), so they can't silently drift from what's live. Tokens, navigation, the footer and whole pages are designed in Figma (the Plot design system file), not here; a story that has a Figma component links to it with `figma()` from `stories/figma.js`.
+The site's Storybook was removed on 2026-12-18. Tokens, navigation, the footer and whole pages are designed in Figma (the Plot design system file). `copy/` is a reference-only catalog of the site's wording that nothing reads now.

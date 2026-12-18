@@ -356,7 +356,7 @@ function fakeCache() {
 
 // Runs titlePage against a fake upstream and cache. `upstream` is a function of
 // the call count so a test can change what the Edge Function answers.
-async function withCache(run, upstream = () => new Response('<!doctype html>page', { status: 200, headers: { 'cache-control': SHAREABLE } })) {
+async function withCache(run, upstream = () => new Response('<!doctype html>page', { status: 200, headers: { 'cache-control': SHAREABLE } }), env) {
   const realFetch = globalThis.fetch;
   const realCaches = globalThis.caches;
   const cache = fakeCache();
@@ -365,7 +365,7 @@ async function withCache(run, upstream = () => new Response('<!doctype html>page
   globalThis.fetch = (url) => { calls.push(new URL(url)); return Promise.resolve(upstream(calls.length)); };
   const pending = [];
   const get = (href, cf = { country: 'AU' }, slug = 'cacheable-title', type = 'movie', method = 'GET', headers = {}) =>
-    titlePage(Object.assign(new Request(href, { method, headers }), { cf }), type, slug, (p) => pending.push(p));
+    titlePage(Object.assign(new Request(href, { method, headers }), { cf }), type, slug, (p) => pending.push(p), env);
   try {
     await run({ get, cache, calls, settle: () => Promise.all(pending) });
   } finally {
@@ -451,6 +451,91 @@ test('a stale-error copy keeps its noindex and its region', async () => {
     // The US page was never stored, so it is not served the AU copy.
     assert.ok((await get('https://theplot.tv/movie/cacheable-title')).status >= 500);
   }, () => (failing ? DOWN() : adult()));
+});
+
+// The last good page in R2 (SITE_CACHE), for a data centre with no copy of its own.
+function fakeBucket() {
+  const objects = new Map();
+  return {
+    objects,
+    puts: 0,
+    heads: 0,
+    async head(key) { this.heads++; const o = objects.get(key); return o ? { customMetadata: o.customMetadata } : null; },
+    async get(key) { const o = objects.get(key); return o ? { customMetadata: o.customMetadata, text: async () => o.body } : null; },
+    async put(key, body, options) { this.puts++; objects.set(key, { body, customMetadata: options.customMetadata }); },
+  };
+}
+function ageObjects(bucket, ms) {
+  for (const o of bucket.objects.values()) o.customMetadata.storedAt = String(Number(o.customMetadata.storedAt) - ms);
+}
+
+test('an indexable page goes into R2 at most once a week', async () => {
+  const bucket = fakeBucket();
+  await withCache(async ({ get, cache, settle }) => {
+    await get('https://theplot.tv/movie/cacheable-title');
+    await settle();
+    assert.equal(bucket.puts, 1);
+    const [key] = bucket.objects.keys();
+    assert.match(key, /^title\/movie\/cacheable-title\?r=US&v=\d+&a=/);
+    // Another data centre renders it the next day: no second write.
+    cache.store.clear();
+    ageObjects(bucket, DAY);
+    await get('https://theplot.tv/movie/cacheable-title');
+    await settle();
+    assert.equal(bucket.puts, 1);
+    // A week on, the copy is refreshed.
+    cache.store.clear();
+    ageObjects(bucket, 7 * DAY);
+    await get('https://theplot.tv/movie/cacheable-title');
+    await settle();
+    assert.equal(bucket.puts, 2);
+    // A HEAD request never writes.
+    cache.store.clear();
+    ageObjects(bucket, 8 * DAY);
+    await get('https://theplot.tv/movie/cacheable-title', { country: 'US' }, 'cacheable-title', 'movie', 'HEAD');
+    await settle();
+    assert.equal(bucket.puts, 2);
+  }, () => PAGE(), { SITE_CACHE: bucket });
+});
+
+test('noindex pages, errors and unshareable pages never go into R2', async () => {
+  for (const upstream of [
+    () => new Response('<!doctype html>adult', { status: 200, headers: { 'cache-control': SHAREABLE, 'x-robots-tag': 'noindex, follow' } }),
+    () => DOWN(),
+    () => new Response('<!doctype html>private', { status: 200, headers: { 'cache-control': 'no-store' } }),
+  ]) {
+    const bucket = fakeBucket();
+    await withCache(async ({ get, settle }) => {
+      await get('https://theplot.tv/movie/cacheable-title');
+      await settle();
+      assert.equal(bucket.puts, 0);
+    }, upstream, { SITE_CACHE: bucket });
+  }
+});
+
+test('a failed render in a data centre with no copy serves the R2 copy, up to 30 days old', async () => {
+  const bucket = fakeBucket();
+  let failing = false;
+  await withCache(async ({ get, cache, settle }) => {
+    await get('https://theplot.tv/movie/cacheable-title');
+    await settle();
+    cache.store.clear();
+    ageObjects(bucket, 20 * DAY);
+    failing = true;
+    const res = await get('https://theplot.tv/movie/cacheable-title');
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('x-plot-cache'), 'stale-error');
+    assert.equal(res.headers.get('cache-control'), 'public, max-age=60');
+    assert.equal(await res.text(), '<!doctype html>good page');
+    await settle();
+    // The failure stored nothing, in either layer.
+    assert.equal(cache.store.size, 0);
+    assert.equal(bucket.puts, 1);
+    // Another region was never stored, so it is not served this copy.
+    assert.ok((await get('https://theplot.tv/movie/cacheable-title?r=AU')).status >= 500);
+    ageObjects(bucket, 11 * DAY);
+    assert.ok((await get('https://theplot.tv/movie/cacheable-title')).status >= 500);
+  }, () => (failing ? DOWN() : PAGE()), { SITE_CACHE: bucket });
 });
 
 test('cacheable: only pages and canonical redirects the function marked shareable', () => {
@@ -1083,4 +1168,149 @@ test('summary text is always escaped, even if an invalid value reaches the rende
     { articles: [], similar: [], editorSummary: '<script>alert("x")</script> & ok' }).text();
   assert.match(html, /&lt;script&gt;alert\(&quot;x&quot;\)&lt;\/script&gt; &amp; ok/);
   assert.doesNotMatch(html, /<script>alert/);
+});
+
+test('a similar-title link is built from a coerced type and id, and escaped like its siblings', async () => {
+  const html = await renderTitlePage(videoFixture, 'movie', 1421903, 'werwulf-1421903', 'US', '', true,
+    { articles: [], similar: [
+      { media_type: 'x"><script>alert(1)</script>', tmdb_id: '7"><b>', title: 'Odd One', poster_path: null },
+      { media_type: 'tv', tmdb_id: 1399, title: 'Kept Show', poster_path: null },
+    ] }).text();
+  assert.match(html, /<a href="https:\/\/theplot\.tv\/movie\/odd-one-0">/);
+  assert.match(html, /<a href="https:\/\/theplot\.tv\/tv\/kept-show-1399">/);
+  assert.doesNotMatch(html, /<script>alert\(1\)|"><b>/);
+});
+
+// ── One cache entry per title, whatever the slug says ───────────────────────
+// The trailing id picks the title; the words before it are decoration anyone
+// can vary. Each variant used to be its own entry and its own render.
+
+import { readFileSync } from 'node:fs';
+import { SUPPORTED_REGIONS } from './title.js';
+import { titlePageHeaders, CALLER_SECRET_HEADER } from './proxy.js';
+
+const CANONICAL = `spider-man-brand-new-day-${tmdbTitle.id}`;
+
+async function withDirectTmdb(run) {
+  const realFetch = globalThis.fetch;
+  const realCaches = globalThis.caches;
+  const cache = fakeCache();
+  const calls = [];
+  _resetAllowlistForTest();
+  globalThis.caches = { default: cache };
+  globalThis.fetch = async (url) => {
+    const parsed = new URL(url);
+    calls.push(parsed);
+    if (parsed.searchParams.get('index-allowlist') === '1') {
+      return new Response(JSON.stringify({ keys: ['tv:1'] }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    return new Response(JSON.stringify(tmdbTitle), { status: 200, headers: { 'x-plot-backend': 'tmdb', 'content-type': 'application/json' } });
+  };
+  const pending = [];
+  const get = (slug, query = '') => titlePage(new Request(`https://theplot.tv/movie/${slug}${query}`), 'movie', slug, (p) => pending.push(p));
+  const pageKeys = () => [...cache.store.keys()].filter((key) => new URL(key).pathname.startsWith('/movie/'));
+  try {
+    await run({ get, calls, pageKeys, settle: async () => { while (pending.length) await pending.shift(); } });
+  } finally {
+    globalThis.fetch = realFetch;
+    _resetAllowlistForTest();
+    if (realCaches === undefined) delete globalThis.caches; else globalThis.caches = realCaches;
+  }
+}
+
+test('every slug for one title shares one entry; the wrong ones are redirected from it', async () => {
+  await withDirectTmdb(async ({ get, calls, pageKeys, settle }) => {
+    const first = await get(CANONICAL);
+    assert.equal(first.status, 200);
+    assert.equal(first.headers.get('x-plot-cache'), 'miss');
+    await settle();
+    assert.deepEqual(pageKeys().map((key) => new URL(key).pathname), [`/movie/${tmdbTitle.id}`]);
+    const rendered = calls.length;
+    for (const slug of [`anything-at-all-${tmdbTitle.id}`, `${tmdbTitle.id}`, `Spider-Man-${tmdbTitle.id}`]) {
+      const res = await get(slug, '?utm_source=x');
+      assert.equal(res.status, 301, slug);
+      assert.equal(res.headers.get('location'), `https://theplot.tv/movie/${CANONICAL}`, slug);
+      assert.equal(res.headers.get('x-plot-cache'), 'hit', slug);
+    }
+    const again = await get(CANONICAL);
+    assert.equal(again.status, 200);
+    assert.equal(again.headers.get('x-plot-cache'), 'hit');
+    await settle();
+    assert.equal(calls.length, rendered, 'no variant reached TMDB or Supabase');
+    assert.equal(pageKeys().length, 1);
+  });
+});
+
+test('a wrong slug asked for first gets the renderer\'s redirect, and the page it points at is stored behind it', async () => {
+  await withDirectTmdb(async ({ get, calls, pageKeys, settle }) => {
+    const first = await get(`wrong-words-${tmdbTitle.id}`);
+    assert.equal(first.status, 301);
+    assert.equal(first.headers.get('location'), `https://theplot.tv/movie/${CANONICAL}`);
+    assert.equal(first.headers.get('x-plot-cache'), 'miss');
+    await settle();
+    assert.equal(pageKeys().length, 1, 'the canonical page, not the redirect, was stored');
+    const rendered = calls.length;
+    const other = await get(`other-words-${tmdbTitle.id}`);
+    assert.equal(other.status, 301);
+    assert.equal(other.headers.get('x-plot-cache'), 'hit');
+    const page = await get(CANONICAL);
+    assert.equal(page.status, 200, 'the canonical URL is never redirected to itself');
+    assert.equal(page.headers.get('x-plot-cache'), 'hit');
+    assert.match(await page.text(), /Spider-Man: Brand New Day/);
+    assert.equal(calls.length, rendered);
+  });
+});
+
+test('a different title, type or region is still a different entry', async () => {
+  await withDirectTmdb(async ({ get, pageKeys, settle }) => {
+    await get(CANONICAL);
+    await get(CANONICAL, '?r=AU');
+    await settle();
+    assert.equal(pageKeys().length, 2);
+    assert.ok(pageKeys().every((key) => new URL(key).searchParams.get('k') === 'id'));
+  });
+});
+
+test('only the regions the page offers get a page of their own', async () => {
+  assert.equal(await upstreamRegion('https://theplot.tv/movie/cacheable-title?r=NO', {}), 'US');
+  assert.equal(await upstreamRegion('https://theplot.tv/movie/cacheable-title?r=zz', {}), 'US');
+  assert.equal(await upstreamRegion('https://theplot.tv/movie/cacheable-title?r=sg', {}), 'SG');
+  // The list is the renderer's own region menu.
+  const source = readFileSync(new URL('../../../../supabase/functions/title-page/index.ts', import.meta.url), 'utf8');
+  const block = /const REGION_NAMES: Record<string, string> = \{([\s\S]*?)\n\};/.exec(source);
+  assert.ok(block, 'REGION_NAMES found in title-page/index.ts');
+  const offered = [...block[1].matchAll(/\b([A-Z]{2}):/g)].map((match) => match[1]);
+  assert.deepEqual([...SUPPORTED_REGIONS].sort(), offered.sort());
+});
+
+// ── The caller secret ───────────────────────────────────────────────────────
+
+test('the caller secret is sent to the Edge Function only when this project has one', async () => {
+  assert.equal(CALLER_SECRET_HEADER in titlePageHeaders(undefined), false);
+  assert.equal(CALLER_SECRET_HEADER in titlePageHeaders({}), false);
+  assert.equal(CALLER_SECRET_HEADER in titlePageHeaders({ PLOT_PAGES_SHARED_SECRET: '  ' }), false);
+  assert.equal(titlePageHeaders({ PLOT_PAGES_SHARED_SECRET: ' abc ' })[CALLER_SECRET_HEADER], 'abc');
+  assert.ok(titlePageHeaders({ PLOT_PAGES_SHARED_SECRET: 'abc' }).apikey, 'the publishable key is still sent');
+
+  const realFetch = globalThis.fetch;
+  const sent = [];
+  globalThis.fetch = async (url, options) => {
+    sent.push({ url: new URL(url), headers: options?.headers || {} });
+    return new Response('<!doctype html>', { status: 200 });
+  };
+  try {
+    _resetAllowlistForTest();
+    await titlePage(new Request('https://theplot.tv/movie/cacheable-title'), 'movie', 'cacheable-title', undefined, { PLOT_PAGES_SHARED_SECRET: 'abc' });
+    const toFunction = sent.filter((call) => call.url.pathname === '/functions/v1/title-page');
+    assert.ok(toFunction.length > 0);
+    assert.ok(toFunction.every((call) => call.headers[CALLER_SECRET_HEADER] === 'abc'));
+    assert.ok(sent.filter((call) => call.url.host !== toFunction[0].url.host).every((call) => !(CALLER_SECRET_HEADER in call.headers)), 'never sent anywhere else');
+    sent.length = 0;
+    await titlePage(new Request('https://theplot.tv/movie/cacheable-title'), 'movie', 'cacheable-title');
+    assert.ok(sent.length > 0);
+    assert.ok(sent.every((call) => !(CALLER_SECRET_HEADER in call.headers)));
+  } finally {
+    globalThis.fetch = realFetch;
+    _resetAllowlistForTest();
+  }
 });

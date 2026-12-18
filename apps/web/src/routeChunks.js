@@ -13,15 +13,27 @@ export const loadListPage = () => import('./components/ListPage.jsx');
 export const loadSearchView = () => import('./components/SearchView.jsx');
 export const loadSettingsView = () => import('./components/SettingsView.jsx');
 
+/* Overlays the shell opens on demand (App.jsx, ShareCardHost.jsx). They are
+   not pages, but they load the same way: lazy() where they are drawn, warmed
+   here. The title panel and search lead the queue because opening a title or
+   pressing Cmd/Ctrl+K is the most likely first thing anyone does. */
+export const loadMediaPanel = () => import('./components/MediaPanel.jsx');
+export const loadSearchPalette = () => import('./components/SearchPalette.jsx');
+export const loadCollectionPanel = () => import('./components/CollectionPanel.jsx');
+export const loadPersonPanel = () => import('./components/PersonPanel.jsx');
+export const loadShareCardSheet = () => import('./components/ShareCardSheet.jsx');
+
 const PRELOAD = [
+  loadMediaPanel, loadSearchPalette,
   loadDiscoverView, loadMyListsView, loadHistoryView, loadTonightView,
-  loadListPage, loadGuideView, loadCalendarView, loadSearchView, loadSettingsView,
+  loadListPage, loadCalendarView, loadSearchView, loadSettingsView,
+  loadPersonPanel, loadCollectionPanel, loadShareCardSheet,
 ];
 
 let started = false;
 
 /**
- * Fetch the main pages' chunks once the browser is idle, one at a time so they
+ * Fetch the main pages' and overlays' chunks once the browser is idle, one at a time so they
  * never compete with what the user is doing. A failed fetch is ignored: the
  * page's own lazy() import retries when it is actually opened.
  */

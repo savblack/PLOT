@@ -1,5 +1,7 @@
 # Import verification matrix
 
+> The `scripts/verify-*` scripts named in this log were removed on 2026-12-18. They needed the private pilot folder (`.playwright/import-pilot`), which no longer exists. They are in git history.
+
 Current scope (23 September 2026): Savannah requested verification across import
 sources on web. Mobile is deferred, including iOS. Earlier native evidence is
 retained below as history, not as a current completion requirement. The goal

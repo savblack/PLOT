@@ -188,12 +188,13 @@ export const HIDDEN_NOTIFICATION_TYPES = Object.freeze([
 ]);
 
 /**
- * MEDIA_CATALOG_ENABLED: books, audiobooks and games (stage D and E of the
+ * MEDIA_CATALOG_ENABLED: books, audiobooks, games, anime and manga (stage D and E of the
  * pivot plan). Off, no screen on either app reaches the new catalog tables or
  * their search. The shared shapes and provider mapping live in
  * @plot/core/mediaCatalog.js.
  *
- * IGDB agreed to commercial use in writing (Savannah, 13 Dec 2026). Hardcover
+ * IGDB agreed to commercial use in writing (Savannah, 13 Dec 2026). AniList is
+ * free under $150 a month of revenue and needs no permission (16 Dec 2026). Hardcover
  * is not called anywhere yet: books come from Open Library, so its permission
  * is only needed before that source is added.
  *
@@ -205,3 +206,28 @@ export const HIDDEN_NOTIFICATION_TYPES = Object.freeze([
  * tests/unit/catalogSwitchedOff.test.js.
  */
 export const MEDIA_CATALOG_ENABLED = true;
+
+/**
+ * STAGE_B_ENABLED: the Stage B first session from the redesign (Figma, Plot
+ * design system, "Stage B /" frames): movies and TV only. Off, both apps show
+ * the onboarding and Home they have always shown. On, each screen that has
+ * been built so far swaps to its Stage B version:
+ * - Onboarding is one step, "Pick 5 to get going" (@plot/core/onboardingPick5.js),
+ *   then Home. "Where do you watch?" is not asked during setup: the design
+ *   moves it to Home's "Get set up" card, which is NOT built yet. Until it is,
+ *   a new account can only choose services in Settings, so build that card
+ *   before this switch is turned on.
+ * Not built yet, so not behind this switch yet: the new Home, the web top
+ * navigation, the five-item iPhone tab bar and For You. Do not flip this
+ * without Savannah's yes.
+ */
+export const STAGE_B_ENABLED = false;
+
+/**
+ * STAGE_B_IPHONE_ENABLED: the same Stage B, for the iPhone app only. On since
+ * 18 Dec 2026 (Savannah: the iPhone app is not live yet, so it can run the
+ * redesign while the web app, which has live users, stays on STAGE_B_ENABLED
+ * off). Every Stage B check in apps/mobile reads it through
+ * apps/mobile/lib/stageB.ts. Core never reads either switch for logic.
+ */
+export const STAGE_B_IPHONE_ENABLED = true;

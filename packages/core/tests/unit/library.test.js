@@ -34,10 +34,10 @@ test('only ?tab=history opens History; anything else is Lists', () => {
   assert.equal(libraryTabFromParams(null), 'lists');
 });
 
-test('books and games are a third Library tab only while their switch is on', () => {
+test('books, games and anime are a third Library tab only while their switch is on', () => {
   assert.deepEqual(libraryTabs({ mediaCatalog: false }).map(tab => tab.id), ['lists', 'history']);
   const on = libraryTabs({ mediaCatalog: true });
-  assert.deepEqual(on.map(tab => [tab.id, tab.label]), [['lists', 'Lists'], ['history', 'History'], ['media', 'Books and games']]);
+  assert.deepEqual(on.map(tab => [tab.id, tab.label]), [['lists', 'Lists'], ['history', 'History'], ['media', 'Books, games and anime']]);
   // The app's own tabs follow the switch.
   assert.deepEqual(LIBRARY_TABS, libraryTabs({ mediaCatalog: MEDIA_CATALOG_ENABLED }));
 
@@ -62,8 +62,9 @@ test('an old /history link lands on the History tab with its query kept', () => 
 
 test('web: /history redirects into Library and /my-lists renders Library', () => {
   const router = read('apps/web/src/router.jsx');
-  assert.match(router, /path: 'history',\s+element: wrap\(<HistoryRedirect \/>\)/);
-  assert.match(router, /path: 'my-lists', element: wrap\(<LibraryView \/>\)/);
+  // With the Stage B switch off (the live app) these are what the two routes render.
+  assert.match(router, /path: 'history',\s+element: wrap\(STAGE_B_ENABLED \? <HistoryStageB \/> : <HistoryRedirect \/>\)/);
+  assert.match(router, /path: 'my-lists', element: wrap\(STAGE_B_ENABLED \? <LibraryStageB \/> : <LibraryView \/>\)/);
   const view = read('apps/web/src/components/LibraryView.jsx');
   assert.match(view, /<Navigate to=\{libraryHistoryPath\(search\)\} replace \/>/);
 });

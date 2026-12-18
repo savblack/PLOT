@@ -57,5 +57,5 @@ is a place that breaks if Staging moves or goes away.
 `README.md` ("Local Setup", "Staging"), `docs/ops/migrations.md`,
 `docs/ops/migration-recovery.md`, `docs/ops/supabase-key-rotation.md`,
 `docs/ops/db-restore.md`, `docs/ops/monitoring.md`, `docs/ops/background-imports.md`,
-`docs/launch/app-store-launch-sprint.md`, `docs/billing/`, and the QA scripts
+`docs/billing/`, and the QA scripts
 under `docs/qa/`. Find the rest with `grep -rli staging docs`.

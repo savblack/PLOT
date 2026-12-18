@@ -99,6 +99,53 @@ test('the CSP permits the curated Australian Guide logo hosts', async () => {
   }
 });
 
+// ── Security headers ────────────────────────────────────────────────────────
+// _headers never reaches a Function response (/u/*, /list/*, /save), so the
+// middleware sets the same headers static pages get from it.
+
+const { SECURITY_HEADERS } = await import('../../../../functions/_middleware.js');
+
+test('a Function page carries the static pages\' security headers as well as the CSP', async () => {
+  for (const host of ['app.theplot.tv', '0379f55a.plot-5wr.pages.dev']) {
+    const res = await call(`https://${host}/u/example`, HTML);
+    assert.ok(res.headers.get('Content-Security-Policy'), host);
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) assert.equal(res.headers.get(name), value, `${host} ${name}`);
+  }
+});
+
+test('the values are the ones public/_headers sets on static pages', () => {
+  const file = readFileSync(new URL('../../public/_headers', import.meta.url), 'utf8');
+  const rule = /^\/\*\n((?: {2}.*\n)+)/m.exec(file);
+  assert.ok(rule, 'the main /* rule');
+  const fromFile = Object.fromEntries(rule[1].trim().split('\n').map((line) => {
+    const at = line.indexOf(':');
+    return [line.slice(0, at).trim(), line.slice(at + 1).trim()];
+  }));
+  delete fromFile['Content-Security-Policy'];
+  assert.deepEqual(SECURITY_HEADERS, fromFile);
+});
+
+test('a header a route set on purpose is left alone', async () => {
+  const res = await onRequest({
+    request: new Request('https://app.theplot.tv/list/abc'),
+    next: async () => new Response('<!doctype html>', { headers: { 'content-type': HTML, 'Referrer-Policy': 'no-referrer' } }),
+  });
+  assert.equal(res.headers.get('Referrer-Policy'), 'no-referrer');
+  assert.equal(res.headers.get('X-Frame-Options'), 'DENY');
+});
+
+test('a non-HTML response gets the transport headers only, with its body and status intact', async () => {
+  const res = await onRequest({
+    request: new Request('https://app.theplot.tv/og?u=example'),
+    next: async () => new Response('card', { status: 200, headers: { 'content-type': 'image/png', 'cache-control': 'public, s-maxage=604800' } }),
+  });
+  assert.equal(res.headers.get('Strict-Transport-Security'), SECURITY_HEADERS['Strict-Transport-Security']);
+  assert.equal(res.headers.get('X-Content-Type-Options'), 'nosniff');
+  assert.equal(res.headers.get('cache-control'), 'public, s-maxage=604800');
+  for (const name of ['Content-Security-Policy', 'X-Frame-Options', 'Referrer-Policy', 'Permissions-Policy']) assert.equal(res.headers.get(name), null, name);
+  assert.equal(await res.text(), 'card');
+});
+
 test('the CSP lets book and game covers load, redirects included', async () => {
   // An Open Library cover is usually two redirects: covers.openlibrary.org ->
   // archive.org -> ia<number>.us.archive.org. img-src is enforced on each hop,
@@ -109,7 +156,7 @@ test('the CSP lets book and game covers load, redirects included', async () => {
   };
   for (const host of ['app.theplot.tv', '0379f55a.plot-5wr.pages.dev']) {
     const sources = await imgSrc(host);
-    for (const source of ['https://covers.openlibrary.org', 'https://archive.org', 'https://*.us.archive.org', 'https://images.igdb.com']) {
+    for (const source of ['https://covers.openlibrary.org', 'https://archive.org', 'https://*.us.archive.org', 'https://images.igdb.com', 'https://s4.anilist.co']) {
       assert.ok(sources.includes(source), `${host}: ${source}`);
     }
     // Narrow on purpose: not every archive.org subdomain, and never a bare wildcard.

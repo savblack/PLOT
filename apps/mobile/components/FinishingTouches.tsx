@@ -131,7 +131,7 @@ export default function FinishingTouches({ state, onState }: {
   }, [visible, watchlist?.loading, doneCount, total]);
 
   // Most of these steps save or import movies and TV, which is refused when
-  // their free plan keeps Books or Games. The checklist is not for them.
+  // their free plan keeps Books, Games or Anime. The checklist is not for them.
   if (!visible || screenReadOnly) return null;
 
   const first = followPerson.follows[0]?.name;

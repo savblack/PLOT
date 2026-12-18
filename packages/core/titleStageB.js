@@ -1,0 +1,280 @@
+// The title page (Stage B; Figma "Web / Title / Movie", "TV" and "Anime" and
+// their phone frames). DOM-free rules for what the page says about one movie
+// or show: its kind, the facts line, the Details rows, which services go under
+// "On your services", and which episode rows to draw. The words themselves are
+// in copy/titleStageB.js. Shown only while STAGE_B_ENABLED is on.
+
+import { getEpisodeGuideState } from './episodeProgress.js';
+import { runtimeLabel } from './homeStageB.js';
+import { pickKind } from './onboardingPick5.js';
+import { pointerAfterEpisode } from './watchingProgress.js';
+
+/** @typedef {'movie' | 'tv'} TitleMediaType */
+/** @typedef {import('./onboardingPick5.js').PickKind} TitleKind */
+
+/**
+ * What the page calls a title. A details payload carries `genres`, not
+ * `genre_ids`, and no `media_type`, so both are filled in for pickKind. Anime
+ * is a label only: the title is still saved as a movie or a show.
+ * @param {any} details TMDB movie or TV details
+ * @param {TitleMediaType} mediaType
+ * @returns {TitleKind}
+ */
+export function titleStageBKind(details, mediaType) {
+  return pickKind({
+    genre_ids: (details?.genres ?? []).map(genre => genre?.id),
+    original_language: details?.original_language,
+    media_type: mediaType,
+  });
+}
+
+/**
+ * @typedef {{ kind: 'year' | 'runtime' | 'certification', value: string }
+ *   | { kind: 'seasons' | 'episodes', value: number }} TitleFact
+ */
+
+/**
+ * The line under the title: year, then length, then certification. Length is
+ * the runtime for a movie, the season count for a show, and the episode count
+ * for an anime series (Figma: "2023 · 28 episodes · TV-14"). A part with
+ * nothing to say is left out.
+ * @param {any} details
+ * @param {TitleMediaType} mediaType
+ * @param {{ certification?: string | null }} [opts]
+ * @returns {TitleFact[]}
+ */
+export function titleFacts(details, mediaType, { certification = null } = {}) {
+  /** @type {TitleFact[]} */
+  const facts = [];
+  const year = String(details?.release_date || details?.first_air_date || '').slice(0, 4);
+  if (/^\d{4}$/.test(year)) facts.push({ kind: 'year', value: year });
+  if (mediaType === 'movie') {
+    const runtime = runtimeLabel(details?.runtime);
+    if (runtime) facts.push({ kind: 'runtime', value: runtime });
+  } else {
+    const episodes = Number(details?.number_of_episodes) || 0;
+    const seasons = Number(details?.number_of_seasons) || 0;
+    if (titleStageBKind(details, mediaType) === 'anime' && episodes > 0) facts.push({ kind: 'episodes', value: episodes });
+    else if (seasons > 0) facts.push({ kind: 'seasons', value: seasons });
+  }
+  if (certification) facts.push({ kind: 'certification', value: certification });
+  return facts;
+}
+
+/**
+ * "Mar 1, 2024" from a TMDB date. The parts are read as written, so a viewer
+ * west of UTC does not see the day before.
+ * @param {string | null | undefined} value yyyy-mm-dd
+ * @returns {string}
+ */
+export function titleDateLabel(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value ?? ''));
+  if (!match) return '';
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+/** @typedef {{ key: 'director' | 'runtime' | 'released', value: string }} TitleDetailRow */
+
+/**
+ * The Details table. The frames draw it for a movie only: a show has its
+ * season and episodes in that place.
+ * @param {any} details
+ * @param {TitleMediaType} mediaType
+ * @returns {TitleDetailRow[]}
+ */
+export function titleDetailRows(details, mediaType) {
+  if (mediaType !== 'movie' || !details) return [];
+  /** @type {TitleDetailRow[]} */
+  const rows = [];
+  const directors = [...new Set((details.credits?.crew ?? []).filter(person => person?.job === 'Director' && person.name).map(person => person.name))].slice(0, 3);
+  if (directors.length) rows.push({ key: 'director', value: directors.join(', ') });
+  const runtime = runtimeLabel(details.runtime);
+  if (runtime) rows.push({ key: 'runtime', value: runtime });
+  const released = titleDateLabel(details.release_date);
+  if (released) rows.push({ key: 'released', value: released });
+  return rows;
+}
+
+/** @typedef {'none' | 'want' | 'watching' | 'watched' | 'dnf'} TitleStatus */
+
+/**
+ * Where the viewer stands with a title. Watched wins over watching, which
+ * wins over saved, the same order the old panel reads them in.
+ * @param {{ inList?: boolean, isWatching?: boolean, watched?: boolean, dnf?: boolean }} state
+ * @returns {TitleStatus}
+ */
+export function titleStatus({ inList = false, isWatching = false, watched = false, dnf = false } = {}) {
+  if (watched) return dnf ? 'dnf' : 'watched';
+  if (isWatching) return 'watching';
+  return inList ? 'want' : 'none';
+}
+
+const STREAMING_OFFERS = new Set(['Subscription', 'Free', 'Free with ads']);
+const RENT_BUY_OFFERS = new Set(['Rent', 'Buy']);
+
+/**
+ * @typedef {object} TitleOffer one chip under Where to watch
+ * @property {number} providerId
+ * @property {string} providerName
+ * @property {string | null} logoPath
+ * @property {string} offerType the first way the service offers it
+ */
+
+/**
+ * Where to watch, in the frame's three groups. A service is one chip however
+ * many ways it offers the title, and it appears once: under "On your
+ * services" when the viewer has it, otherwise under the other streaming
+ * services, otherwise under rent or buy.
+ * @param {Array<{ providerId: number, providerName: string, logoPath?: string | null, offerType: string }>} offers offersFromTmdb()
+ * @param {Array<{ id: number | string }> | null | undefined} services profile.streaming_providers
+ * @returns {{ yours: TitleOffer[], others: TitleOffer[], rentBuy: TitleOffer[] }}
+ */
+export function splitTitleOffers(offers, services) {
+  const mine = new Set((services ?? []).map(service => Number(service?.id)));
+  const seen = new Set();
+  /** @type {TitleOffer[]} */ const yours = [];
+  /** @type {TitleOffer[]} */ const others = [];
+  /** @type {TitleOffer[]} */ const rentBuy = [];
+  const take = (wanted, pick) => {
+    for (const offer of offers ?? []) {
+      const id = Number(offer?.providerId);
+      if (!wanted.has(offer?.offerType) || !Number.isFinite(id) || seen.has(id)) continue;
+      const group = pick(id);
+      if (!group) continue;
+      seen.add(id);
+      group.push({ providerId: id, providerName: offer.providerName, logoPath: offer.logoPath ?? null, offerType: offer.offerType });
+    }
+  };
+  take(STREAMING_OFFERS, (id) => (mine.has(id) ? yours : null));
+  take(STREAMING_OFFERS, () => others);
+  take(RENT_BUY_OFFERS, () => rentBuy);
+  return { yours, others, rentBuy };
+}
+
+const DAY_MS = 86400000;
+const THEATER_WINDOW_DAYS = 90;
+
+/**
+ * A released movie with nowhere to stream, rent or buy yet, inside its first
+ * 90 days: it is in theaters. The same rule as the old panel.
+ * @param {any} details
+ * @param {TitleMediaType} mediaType
+ * @param {boolean} hasOffers
+ * @param {number} [now] ms
+ */
+export function titleInTheaters(details, mediaType, hasOffers, now = Date.now()) {
+  if (mediaType !== 'movie' || hasOffers || details?.status !== 'Released' || !details.release_date) return false;
+  const days = (now - new Date(details.release_date).getTime()) / DAY_MS;
+  return days >= 0 && days <= THEATER_WINDOW_DAYS;
+}
+
+/**
+ * The numbered seasons, in order. Season 0 (specials) is left to the full
+ * episode guide behind "All episodes".
+ * @param {any} details
+ * @returns {number[]}
+ */
+export function titleSeasonNumbers(details) {
+  const numbers = (details?.seasons ?? [])
+    .map(season => Number(season?.season_number))
+    .filter(number => Number.isInteger(number) && number > 0);
+  if (numbers.length) return [...new Set(numbers)].sort((a, b) => a - b);
+  const count = Number(details?.number_of_seasons);
+  return Number.isInteger(count) && count > 0 ? Array.from({ length: count }, (_, i) => i + 1) : [];
+}
+
+/**
+ * The season the page opens on: the one the viewer is in, or the first. A
+ * pointer parked past the last season (caught up on a show that is still
+ * being made) shows the last one.
+ * @param {number[]} seasons titleSeasonNumbers()
+ * @param {{ current_season?: number } | null | undefined} progress
+ * @returns {number | null}
+ */
+export function titleOpeningSeason(seasons, progress) {
+  if (!seasons.length) return null;
+  const current = Number(progress?.current_season);
+  if (!Number.isInteger(current) || current < 1) return seasons[0];
+  if (seasons.includes(current)) return current;
+  return current > seasons[seasons.length - 1] ? seasons[seasons.length - 1] : seasons[0];
+}
+
+/**
+ * @typedef {object} TitleEpisodeRow
+ * @property {number} number
+ * @property {string} name empty when TMDB has no episode title
+ * @property {string} date "Jan 31, 2025", or empty
+ * @property {number | null} runtime minutes
+ * @property {'watched' | 'next' | 'unwatched'} state
+ */
+
+/**
+ * The few episode rows the page draws for a season: the one that is up next
+ * with the one before and after it, or the first rows when nothing in this
+ * season is up next. Watched state is the old guide's (the pointer, with the
+ * per-episode ticks on top), so the page and "All episodes" always agree.
+ * @param {any[]} episodes the season's episodes from TMDB
+ * @param {{
+ *   season: number,
+ *   progress?: { current_season?: number, current_episode?: number } | null,
+ *   episodeStates?: Record<string, boolean>,
+ *   allWatched?: boolean,
+ *   size?: number,
+ * }} opts `allWatched`: the show is marked watched and nothing is being tracked.
+ * @returns {TitleEpisodeRow[]}
+ */
+export function titleEpisodeRows(episodes, { season, progress = null, episodeStates = {}, allWatched = false, size = 3 }) {
+  const all = (episodes ?? []).filter(episode => Number.isInteger(Number(episode?.episode_number)));
+  const rows = all.map(episode => {
+    const number = Number(episode.episode_number);
+    const guide = getEpisodeGuideState({
+      currentEpisode: Number(progress?.current_episode) || 0,
+      currentSeason: Number(progress?.current_season) || 0,
+      episodeNumber: number,
+      selectedSeason: season,
+      episodeStates,
+    });
+    /** @type {TitleEpisodeRow['state']} */
+    const state = allWatched || guide.isWatched ? 'watched' : guide.isCurrent ? 'next' : 'unwatched';
+    return { number, name: episode.name || '', date: titleDateLabel(episode.air_date), runtime: Number(episode.runtime) > 0 ? Number(episode.runtime) : null, state };
+  });
+  const next = rows.findIndex(row => row.state === 'next');
+  const start = Math.max(0, Math.min(next < 0 ? 0 : next - 1, rows.length - size));
+  return rows.slice(start, start + size);
+}
+
+/**
+ * @typedef {{ type: 'sparse', watched: boolean }
+ *   | { type: 'advance' }
+ *   | { type: 'pointer', season: number, episode: number, finishedSeason: number | null }
+ *   | { type: 'none' }} EpisodeTickPlan
+ */
+
+/**
+ * Which write an episode tick is. The same branches as the old episode guide,
+ * so a tick on the page lands exactly where a tick in "All episodes" would:
+ * - episodes tracked one by one: flip that one episode;
+ * - the episode that is up next: the usual "watched this one" step;
+ * - any other unwatched episode: the pointer moves to just past it (and
+ *   `finishedSeason` says a season was completed, for the series-finished check);
+ * - a watched episode: the pointer comes back to it.
+ * @param {{
+ *   watched: boolean,
+ *   season: number,
+ *   episodeNumber: number,
+ *   episodeCount: number,
+ *   progress?: { current_season?: number, current_episode?: number } | null,
+ *   sparse?: boolean,
+ * }} args `sparse`: this show's episodes are tracked one by one.
+ * @returns {EpisodeTickPlan}
+ */
+export function episodeTickPlan({ watched, season, episodeNumber, episodeCount, progress = null, sparse = false }) {
+  if (sparse) return { type: 'sparse', watched: !watched };
+  if (!progress) return { type: 'none' };
+  if (watched) return { type: 'pointer', season, episode: episodeNumber, finishedSeason: null };
+  if (season === Number(progress.current_season) && episodeNumber === Number(progress.current_episode)) return { type: 'advance' };
+  const after = pointerAfterEpisode(season, episodeNumber, episodeCount);
+  if (!after) return { type: 'none' };
+  return { type: 'pointer', season: after.season, episode: after.episode, finishedSeason: after.season > season ? after.season : null };
+}

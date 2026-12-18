@@ -207,7 +207,7 @@ export default function YourPeopleView() {
       onUnfollow={id => people.unfollow(id)}
       onOpenPerson={id => openPanel(id, 'person', 'your_people')}
       onOpenTitle={item => openPanel(item.tmdbId, item.mediaType, 'your_people')}
-      isSaved={item => watchlist.isInList(item.tmdbId)}
+      isSaved={item => watchlist.isInList(item.tmdbId, { media_type: item.mediaType, title: item.title })}
       readOnly={screenReadOnly}
       onSave={item => watchlist.toggle({ id: item.tmdbId, media_type: item.mediaType, title: item.title, name: item.title, poster_path: item.posterPath })}
     />

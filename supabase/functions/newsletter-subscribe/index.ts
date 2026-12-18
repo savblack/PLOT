@@ -7,14 +7,20 @@
  *                                  waitlist; anything else to the newsletter,
  *                                  which writes a 'pending' row and emails a
  *                                  confirmation link (double opt-in, see
- *                                  _shared/newsletterConfirm.ts). `source` tags
+ *                                  _shared/newsletterConfirm.ts). The waitlist
+ *                                  is double opt-in too: it emails a link and
+ *                                  stores nothing until that link is confirmed
+ *                                  (_shared/waitlistConfirm.ts). `source` tags
  *                                  where a waitlist signup came from. Always
  *                                  returns ok — no address enumeration.
  * GET  ?action=confirm&token     -> redirects to the web app's confirm page
  *                                  (never confirms: mail scanners prefetch links).
  * POST ?action=confirm&token     -> confirms: the row becomes 'active' and joins
  *                                  the Brevo marketing list. 404 for an unknown
- *                                  or used link, 410 for an expired one.
+ *                                  or used link, 410 for an expired one. A
+ *                                  waitlist link (token starts 'w.') instead adds
+ *                                  the address to app_waitlist and the Brevo
+ *                                  waitlist list, and answers { ok, list }.
  * GET  ?action=unsubscribe&token -> redirects to the web app's unsubscribe page
  *                                  (never unsubscribes: mail scanners prefetch
  *                                  links). Supabase serves function responses as
@@ -51,6 +57,7 @@ import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import type { Database } from '../_shared/database.types.ts';
 import { upsertBrevoContact, removeContactFromList, sendBrevoTransactionalEmail } from '../_shared/brevo.ts';
 import {
+  CONFIRM_RESEND_MS,
   confirmMail,
   confirmState,
   confirmUrl,
@@ -58,9 +65,18 @@ import {
   reusableToken,
   subscribeAction,
 } from '../_shared/newsletterConfirm.ts';
+import {
+  isWaitlistToken,
+  openWaitlistToken,
+  sealWaitlistToken,
+  waitlistAddressKey,
+  waitlistConfirmMail,
+  waitlistConfirmUrl,
+} from '../_shared/waitlistConfirm.ts';
 import { serviceKey } from '../_shared/serviceKey.ts';
 import { errorText, reportLog } from '../_shared/posthogLog.ts';
 import { usableRateCount } from '../_shared/securityGuards.js';
+import { clientIp } from './clientIp.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -79,8 +95,7 @@ const CONFIRM_SENDER = { name: 'Plot', email: 'hello@theplot.tv' };
  * accepted the message. Logs provider names and statuses only, never the
  * address or the link.
  */
-async function sendConfirmEmail(email: string, link: string): Promise<boolean> {
-  const mail = confirmMail(link);
+async function sendConfirmEmail(email: string, mail: { subject: string; text: string }): Promise<boolean> {
   const resendKey = Deno.env.get('RESEND_API_KEY')?.trim();
   if (resendKey) {
     try {
@@ -141,12 +156,17 @@ const RATE_SCOPE = 'newsletter-subscribe';
 const RATE_WINDOW_MS = 60 * 60 * 1000; // 1 hour
 const RATE_MAX_PER_IP = 10;
 const RATE_MAX_GLOBAL = 300;
-// Only accept a platform-provided connection header. `X-Forwarded-For` is
+// One waitlist confirmation email per address per hour, as the digest allows
+// (CONFIRM_RESEND_MS). The digest reads that from its pending row; the waitlist
+// has no row before confirmation, so it counts in the same limiter table, keyed
+// by a hash of the address.
+const WAITLIST_ADDRESS_SCOPE = 'newsletter-waitlist-address';
+// clientIp (./clientIp.ts) accepts the platform connection header, or the
+// visitor address named by Plot's own Pages Function. `X-Forwarded-For` is
 // caller controlled when this public Edge Function is invoked directly.
-// No header means no per-IP bucket, so every caller would share one and the
+// No address means no per-IP bucket, so every caller would share one and the
 // limit would either fail open (keyed on a constant) or lock everyone out at
 // once. Returning null makes the caller refuse the request instead.
-const clientIp = (req: Request): string | null => req.headers.get('cf-connecting-ip') || null;
 /**
  * true = over a limit, false = allowed, null = the limiter itself failed (the
  * caller answers 503 rather than letting an outage of the limiter open the gate).
@@ -238,6 +258,56 @@ Deno.serve(async (req) => {
     if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
     if (!token) return json({ error: 'Missing token' }, 400);
 
+    // ── Waitlist link. The token is the pending signup (see
+    // _shared/waitlistConfirm.ts); only now is anything stored or sent to Brevo.
+    if (isWaitlistToken(token)) {
+      const opened = await openWaitlistToken(serviceKey(), token);
+      if (opened.state === 'invalid') return json({ error: 'Link not valid' }, 404);
+      if (opened.state === 'expired') return json({ error: 'Link expired' }, 410);
+      const { email } = opened;
+
+      // A second press, or a second link for the same address, changes nothing.
+      const { error } = await supabase
+        .from('app_waitlist')
+        .upsert({ email, source: waitlistSource(opened.source) }, { onConflict: 'email', ignoreDuplicates: true });
+      if (error) {
+        reportLog('newsletter-subscribe', 'error', `Waitlist failed: ${error.message}`);
+        return json({ error: 'Something went wrong' }, 500);
+      }
+
+      // Sync to Brevo so the waitlist is actually reachable. Without this the
+      // addresses only ever exist in a table with no sending path attached.
+      // Its own list, not the marketing one: joining the waitlist is consent to
+      // hear about the launch, not to receive the weekly digest. OPT_IN is
+      // deliberately not written here for the same reason — it belongs to the
+      // newsletter's own opt-in flow, and someone who unsubscribed from the
+      // digest may still legitimately want the launch email.
+      const brevoKey = Deno.env.get('BREVO_API_KEY');
+      const brevoWaitlistListId = Deno.env.get('BREVO_WAITLIST_LIST_ID');
+      if (brevoKey && brevoWaitlistListId) {
+        try {
+          // ignoreDuplicates leaves an existing row untouched, so read the stored
+          // source back rather than echoing this link's — otherwise Brevo would
+          // record where someone signed up the *second* time, disagreeing with our
+          // own table. Same reasoning as the status re-read in the newsletter path.
+          const { data: current } = await supabase
+            .from('app_waitlist')
+            .select('source')
+            .eq('email', email)
+            .maybeSingle();
+          await upsertBrevoContact({
+            apiKey: brevoKey,
+            email,
+            attributes: { WAITLIST_SOURCE: current?.source ?? 'website' },
+            listIds: [Number(brevoWaitlistListId)],
+          });
+        } catch (error) {
+          reportLog('newsletter-subscribe', 'error', `Failed to sync waitlist signup to Brevo: ${errorText(error)}`);
+        }
+      }
+      return json({ ok: true, list: 'mobile-app' });
+    }
+
     const { data: sub } = await supabase
       .from('marketing_subscribers')
       .select('id, email, status, confirm_token, confirm_sent_at')
@@ -317,44 +387,55 @@ Deno.serve(async (req) => {
   // The mobile-app "notify me" form routes to a separate waitlist so those
   // signups can be emailed at launch independently of the weekly digest.
   if (body.list === 'mobile-app') {
-    const { error } = await supabase
+    // Double opt-in, like the digest below. Nothing is written to app_waitlist
+    // or sent to Brevo here: the address gets one email, and joins only when
+    // its owner opens the link and confirms. The answer is { ok: true } whether
+    // the address was new, already on the list or skipped, so this cannot be
+    // used to look addresses up.
+    const { data: onList, error: readError } = await supabase
       .from('app_waitlist')
-      .upsert({ email, source: waitlistSource(body.source) }, { onConflict: 'email', ignoreDuplicates: true });
-    if (error) {
-      reportLog('newsletter-subscribe', 'error', `Waitlist failed: ${error.message}`);
+      .select('id')
+      .eq('email', email)
+      .maybeSingle();
+    if (readError) {
+      reportLog('newsletter-subscribe', 'error', `Waitlist lookup failed: ${readError.message}`);
       return json({ error: 'Something went wrong' }, 500);
     }
+    if (onList) return json({ ok: true });
 
-    // Sync to Brevo so the waitlist is actually reachable. Without this the
-    // addresses only ever exist in a table with no sending path attached.
-    // Its own list, not the marketing one: joining the waitlist is consent to
-    // hear about the launch, not to receive the weekly digest. OPT_IN is
-    // deliberately not written here for the same reason — it belongs to the
-    // newsletter's own opt-in flow, and someone who unsubscribed from the
-    // digest may still legitimately want the launch email.
-    const brevoKey = Deno.env.get('BREVO_API_KEY');
-    const brevoWaitlistListId = Deno.env.get('BREVO_WAITLIST_LIST_ID');
-    if (brevoKey && brevoWaitlistListId) {
-      try {
-        // ignoreDuplicates leaves an existing row untouched, so read the stored
-        // source back rather than echoing this request's — otherwise Brevo would
-        // record where someone signed up the *second* time, disagreeing with our
-        // own table. Same reasoning as the status re-read in the newsletter path.
-        const { data: current } = await supabase
-          .from('app_waitlist')
-          .select('source')
-          .eq('email', email)
-          .maybeSingle();
-        await upsertBrevoContact({
-          apiKey: brevoKey,
-          email,
-          attributes: { WAITLIST_SOURCE: current?.source ?? 'website' },
-          listIds: [Number(brevoWaitlistListId)],
-        });
-      } catch (error) {
-        reportLog('newsletter-subscribe', 'error', `Failed to sync waitlist signup to Brevo: ${errorText(error)}`);
-      }
+    // The atomic count is the claim: of two submits at the same moment only one
+    // reads 1, so one email goes out. Later submits within the hour send none.
+    const addressKey = await waitlistAddressKey(email);
+    const sends = usableRateCount(await supabase.rpc('auth_note_fail', {
+      p_scope: WAITLIST_ADDRESS_SCOPE, p_ip: addressKey, p_window_ms: CONFIRM_RESEND_MS,
+    }));
+    if (sends === null) {
+      reportLog('newsletter-subscribe', 'error', 'Waitlist address rate check failed');
+      return json({ error: 'Something went wrong' }, 503);
     }
+    if (sends > 1) return json({ ok: true });
+
+    // Sent after the response, for the same reasons as the digest's email. A
+    // failed send clears the gate so the next submit tries again at once.
+    const source = waitlistSource(body.source);
+    const deliverWaitlist = (async () => {
+      let sent = false;
+      try {
+        const token = await sealWaitlistToken(serviceKey(), { email, source });
+        sent = await sendConfirmEmail(email, waitlistConfirmMail(waitlistConfirmUrl(appOrigin(), token)));
+      } catch (error) {
+        reportLog('newsletter-subscribe', 'error', `Waitlist confirmation failed: ${errorText(error)}`);
+      }
+      if (!sent) {
+        await supabase.from('auth_fail_attempts')
+          .delete()
+          .eq('scope', WAITLIST_ADDRESS_SCOPE)
+          .eq('ip', addressKey);
+      }
+    })();
+    const waitlistRuntime = (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime;
+    if (waitlistRuntime) waitlistRuntime.waitUntil(deliverWaitlist);
+    else await deliverWaitlist;
 
     return json({ ok: true });
   }
@@ -420,7 +501,7 @@ Deno.serve(async (req) => {
   // tell anyone which addresses are new. A failed send clears the gate so the
   // next submit tries again at once.
   const deliver = (async () => {
-    const sent = await sendConfirmEmail(email, confirmUrl(appOrigin(), token));
+    const sent = await sendConfirmEmail(email, confirmMail(confirmUrl(appOrigin(), token)));
     if (!sent) {
       await supabase.from('marketing_subscribers')
         .update({ confirm_sent_at: null })

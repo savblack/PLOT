@@ -1,0 +1,235 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  readPickerText, pickerRequestFromText, describePickerRequest, moodsFromAnswer, pickerMoodFields, lengthBudget, cleanPickerText,
+  PICKER_TEXT_MAX, PICKER_MOOD_INSTRUCTIONS,
+} from '../../pickerFromText.js';
+import { defaultPickerOptions, PICKER_RUNTIMES, PICKER_EPISODE_RUNTIMES } from '../../tonightPicker.js';
+import { MOODS, MOOD_GENRES, toggleMood, moodOn } from '../../tonightShelves.js';
+import { configure } from '../../config.js';
+import { FAILED_ACTIONS } from '../../actionFailures.js';
+
+// A viewer with services and a watchlist, so "on my services" and "from my
+// watchlist" can be read. The default request for them: a movie, on my
+// services, no kids titles.
+const CTX = { hasServices: true, hasWatchlist: true, now: new Date(2026, 11, 16) };
+const BASE = defaultPickerOptions(CTX);
+
+/** Only what the sentence changed from the default request. Genre order does not matter. */
+function changed(text, ctx = CTX) {
+  const { options } = readPickerText(text, ctx);
+  const base = defaultPickerOptions(ctx);
+  return Object.fromEntries(Object.entries(options)
+    .filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(base[k]))
+    .map(([k, v]) => [k, Array.isArray(v) ? [...v].sort((a, b) => a - b) : v]));
+}
+const genres = (mediaType, ...moods) => [...new Set(moods.flatMap(m => MOOD_GENRES[m][mediaType]))].sort((a, b) => a - b);
+
+// What each sentence should change. Genre ids come from MOOD_GENRES (TMDB's
+// fixed genre catalog), never typed here.
+const SENTENCES = [
+  ['a funny movie under two hours', { genreIds: genres('movie', 'funny'), maxRuntime: 120 }],
+  ['scary show', { mediaType: 'tv', genreIds: genres('tv', 'scary') }],
+  ['something from the 90s', { era: '1990s' }],
+  ['a highly rated Korean thriller', { genreIds: genres('movie', 'gripping'), language: 'ko', minScore: 7 }],
+  ['a mini-series I can finish this weekend', { mediaType: 'tv', tvFormat: 'miniseries' }],
+  ['a documentary from my watchlist', { genreIds: genres('movie', 'trueStory'), onlyWatchlist: true }],
+  ['an animated movie for the kids', { genreIds: genres('movie', 'animated'), hideKids: false }],
+  ['a romantic comedy from the 2000s', { genreIds: genres('movie', 'romantic', 'funny'), era: '2000s' }],
+  ['something short and funny', { genreIds: genres('movie', 'funny'), maxRuntime: 90 }],
+  ['a classic western', { era: 'classic' }],
+  ['new sci-fi show with short episodes', { mediaType: 'tv', genreIds: genres('tv', 'mindBending'), era: 'recent', maxEpisodeRuntime: 30 }],
+  ["anything good, doesn't matter where it's streaming", { minScore: 6, onlyServices: false }],
+  ['a French drama', { genreIds: genres('movie', 'moving'), language: 'fr' }],
+  ['an action movie', { genreIds: genres('movie', 'adventurous') }],
+  ['a movie', {}],
+  ['under 90 minutes', { maxRuntime: 90 }],
+  ['a long epic adventure', { genreIds: genres('movie', 'adventurous') }],
+  ['Japanese animation', { genreIds: genres('movie', 'animated'), language: 'ja' }],
+  ['anime series', { mediaType: 'tv', genreIds: genres('tv', 'animated'), language: 'ja' }],
+  ['a show with a few seasons to binge', { mediaType: 'tv', tvFormat: 'multiSeason' }],
+  ['an old black and white film', { era: 'classic' }],
+  ['the best horror movies', { genreIds: genres('movie', 'scary'), minScore: 8 }],
+  ['a tv comedy with half hour episodes', { mediaType: 'tv', genreIds: genres('tv', 'funny'), maxEpisodeRuntime: 30 }],
+  ['thriller or horror from the 2010s', { genreIds: genres('movie', 'gripping', 'scary'), era: '2010s' }],
+  ['something on my streaming services', {}],
+  ['a true crime docuseries', { mediaType: 'tv', genreIds: genres('tv', 'trueStory') }],
+  ['a k-drama', { mediaType: 'tv', language: 'ko' }],
+  ['rom-com under an hour and a half', { genreIds: genres('movie', 'romantic', 'funny'), maxRuntime: 90 }],
+  ['a 2h movie rated 8+', { maxRuntime: 120, minScore: 8 }],
+  ['something from 1994', { era: '1990s' }],
+  ['a movie from 2026', { era: 'recent' }],
+  ['a movie over two hours', {}],
+  ['a one-season show with 45 minute episodes', { mediaType: 'tv', tvFormat: 'oneSeason', maxEpisodeRuntime: 45 }],
+  ['Under 2½ hours, in Spanish', { maxRuntime: 150, language: 'es' }],
+  ['a feel-good movie', {}],
+  ["what's the weather tomorrow", {}],
+];
+
+for (const [text, expected] of SENTENCES) {
+  test(`reads "${text}"`, () => {
+    assert.deepEqual(changed(text), expected);
+  });
+}
+
+test('a typed mood sets exactly what its chip sets', () => {
+  const words = { funny: 'funny', romantic: 'romantic', gripping: 'gripping', scary: 'scary', moving: 'moving',
+    adventurous: 'adventurous', mindBending: 'mind-bending', trueStory: 'true story', animated: 'animated' };
+  assert.deepEqual(Object.keys(words).sort(), [...MOODS].sort(), 'every mood chip has a word here');
+  for (const mediaType of ['movie', 'tv']) {
+    for (const mood of MOODS) {
+      const { options, moods } = readPickerText(`a ${words[mood]} ${mediaType === 'tv' ? 'show' : 'movie'}`, CTX);
+      assert.deepEqual(moods, [mood]);
+      assert.ok(moodOn(mood, options), `${mood} chip is lit for ${mediaType}`);
+      assert.deepEqual(options.genreIds, toggleMood(mood, { ...BASE, mediaType }).genreIds);
+    }
+  }
+});
+
+test('a sentence starts from the default request, and only sets length the picker offers', () => {
+  for (const [text] of SENTENCES) {
+    const { options } = readPickerText(text, CTX);
+    assert.deepEqual(Object.keys(options).sort(), Object.keys(BASE).sort(), text);
+    assert.ok(PICKER_RUNTIMES.includes(options.maxRuntime), text);
+    assert.ok(PICKER_EPISODE_RUNTIMES.includes(options.maxEpisodeRuntime), text);
+  }
+});
+
+test('services and watchlist are only set for a viewer who has them', () => {
+  const none = { hasServices: false, hasWatchlist: false };
+  assert.equal(readPickerText('a documentary from my watchlist', none).options.onlyWatchlist, false);
+  assert.equal(readPickerText('on my services', none).options.onlyServices, false);
+  assert.deepEqual(readPickerText('on my services', none).matched, []);
+  assert.deepEqual(readPickerText('on my services', CTX).matched, ['where']);
+});
+
+test('matched names fields, never the words typed', () => {
+  const { matched } = readPickerText('a funny French show under 30 minutes from the 90s rated 7+ for kids', CTX);
+  assert.deepEqual([...matched].sort(), ['era', 'kids', 'language', 'length', 'moods', 'score', 'type']);
+});
+
+test('unread marks words the rules did not understand', () => {
+  assert.equal(readPickerText('a funny movie under two hours', CTX).unread, false);
+  assert.equal(readPickerText('a movie', CTX).unread, false);
+  assert.equal(readPickerText('something to take my mind off things', CTX).unread, true);
+  assert.equal(readPickerText('a feel-good movie', CTX).unread, true);
+  assert.equal(readPickerText('a classic western', CTX).unread, true);
+});
+
+test('lengthBudget rounds up to the next budget and gives up past the longest', () => {
+  assert.equal(lengthBudget(100, PICKER_RUNTIMES), 120);
+  assert.equal(lengthBudget(90, PICKER_RUNTIMES), 90);
+  assert.equal(lengthBudget(20, PICKER_EPISODE_RUNTIMES), 30);
+  assert.equal(lengthBudget(200, PICKER_RUNTIMES), null);
+  assert.equal(lengthBudget(0, PICKER_RUNTIMES), null);
+  assert.equal(lengthBudget(null, PICKER_RUNTIMES), null);
+  assert.equal(lengthBudget('abc', PICKER_RUNTIMES), null);
+});
+
+test('cleanPickerText trims, flattens and caps', () => {
+  assert.equal(cleanPickerText('  a\n funny   movie '), 'a funny movie');
+  assert.equal(cleanPickerText('x'.repeat(500)).length, PICKER_TEXT_MAX);
+  assert.equal(cleanPickerText(null), '');
+});
+
+test('moodsFromAnswer keeps one mood from the list, and only when the model said there was one', () => {
+  assert.deepEqual(moodsFromAnswer('{"describesMood":true,"mood":"funny"}'), ['funny']);
+  assert.deepEqual(moodsFromAnswer({ describesMood: true, mood: 'scary' }), ['scary']);
+  assert.deepEqual(moodsFromAnswer({ describesMood: false, mood: 'scary' }), []);
+  assert.deepEqual(moodsFromAnswer({ mood: 'scary' }), []);
+  assert.deepEqual(moodsFromAnswer({ describesMood: 'true', mood: 'scary' }), []);
+  assert.deepEqual(moodsFromAnswer({ describesMood: true, mood: 'none' }), []);
+  assert.deepEqual(moodsFromAnswer({ describesMood: true, mood: 'Titanic' }), []);
+  assert.deepEqual(moodsFromAnswer({ describesMood: true, mood: '__proto__' }), []);
+  assert.deepEqual(moodsFromAnswer({ describesMood: true, mood: ['funny'] }), []);
+  for (const junk of ['not json', '[]', 'null', '"funny"', null, undefined, 7, ['funny']]) {
+    assert.deepEqual(moodsFromAnswer(junk), [], String(junk));
+  }
+});
+
+test('the mood form asks yes or no first, then offers "none" and every mood chip', () => {
+  const [gate, mood] = pickerMoodFields();
+  assert.equal(pickerMoodFields().length, 2);
+  assert.deepEqual([gate.name, gate.kind], ['describesMood', 'bool']);
+  assert.deepEqual([mood.name, mood.kind], ['mood', 'choice']);
+  assert.deepEqual(mood.choices, ['none', ...MOODS]);
+  assert.ok(PICKER_MOOD_INSTRUCTIONS.length > 0);
+});
+
+test('the model is asked only when the rules found no mood and words were left over', async () => {
+  const calls = [];
+  const askModel = async (instructions, prompt, fields) => {
+    calls.push({ instructions, prompt, fields });
+    return '{"describesMood":true,"mood":"funny"}';
+  };
+  // The rules found the mood: no question.
+  await pickerRequestFromText('a funny movie under two hours', { ...CTX, askModel });
+  // Nothing left over: no question.
+  await pickerRequestFromText('a movie from the 90s', { ...CTX, askModel });
+  assert.equal(calls.length, 0);
+
+  const read = await pickerRequestFromText('  a show to take my mind off things ', { ...CTX, askModel });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].prompt, 'a show to take my mind off things');
+  assert.equal(calls[0].instructions, PICKER_MOOD_INSTRUCTIONS);
+  assert.deepEqual(calls[0].fields, pickerMoodFields());
+  assert.equal(read.usedModel, true);
+  assert.equal(read.options.mediaType, 'tv');
+  assert.deepEqual(read.options.genreIds, MOOD_GENRES.funny.tv);
+  assert.deepEqual([...read.matched].sort(), ['moods', 'type']);
+});
+
+test('a model that fails, is missing or says nothing leaves the rules reading', async () => {
+  const failing = async () => { throw new Error('ERR_MODEL_FAILED'); };
+  const silent = async () => '{"describesMood":false,"mood":"none"}';
+  for (const askModel of [failing, silent, null, undefined]) {
+    const read = await pickerRequestFromText('a cozy show from the 90s', { ...CTX, askModel });
+    assert.equal(read.usedModel, false);
+    assert.equal(read.options.era, '1990s');
+    assert.deepEqual(read.options.genreIds, []);
+    // Nothing the rules understood, and no mood: nothing to act on.
+    assert.equal(await pickerRequestFromText("what's the weather tomorrow", { ...CTX, askModel }), null);
+  }
+  assert.equal(await pickerRequestFromText('   ', CTX), null);
+});
+
+test('a submitted sentence is counted once, by what it set and never by its words', async () => {
+  const seen = [];
+  const failed = [];
+  configure({ onTonightPicker: p => seen.push(p), onActionFailed: p => failed.push(p) });
+  try {
+    const request = await describePickerRequest('a funny French show under 30 minutes', CTX);
+    assert.equal(request.options.mediaType, 'tv');
+    assert.deepEqual(seen, [{
+      action: 'described',
+      fields: request.matched,
+      field_count: 4,
+      used_model: false,
+      media_type: 'tv',
+    }]);
+    assert.deepEqual(failed, []);
+    assert.ok(!JSON.stringify(seen).includes('French'), 'the sentence stays on the phone');
+
+    assert.equal(await describePickerRequest("what's the weather tomorrow", CTX), null);
+    assert.equal(seen.length, 1);
+    assert.equal(failed.length, 1);
+    assert.equal(failed[0].action, FAILED_ACTIONS.TONIGHT_DESCRIBE);
+    assert.equal(failed[0].error_kind, 'no_data');
+    assert.ok(!JSON.stringify(failed).includes('weather'));
+
+    // An empty field is not an attempt.
+    assert.equal(await describePickerRequest('   ', CTX), null);
+    assert.equal(failed.length, 1);
+  } finally {
+    configure({ onTonightPicker: undefined, onActionFailed: undefined });
+  }
+});
+
+test('the examples offered above the keyboard are read by the rules alone, on any phone', async () => {
+  const { TONIGHT_PICKER } = await import('../../copy/tonightPicker.js');
+  for (const example of TONIGHT_PICKER.describe.suggestions) {
+    const read = readPickerText(example, CTX);
+    assert.ok(read.moods.length > 0, example);
+    assert.equal(read.unread, false, example);
+  }
+});

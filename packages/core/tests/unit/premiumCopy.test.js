@@ -173,3 +173,10 @@ test('Settings credits name IGDB while games are switched on', async () => {
   if (MEDIA_CATALOG_ENABLED) assert.match(SETTINGS_VIEW.credits.igdbNotice, /IGDB/);
   else assert.equal(SETTINGS_VIEW.credits.igdbNotice, null);
 });
+
+test('Settings credits name AniList while anime and manga are switched on', async () => {
+  const { MEDIA_CATALOG_ENABLED } = await import('../../features.js');
+  assert.equal(SETTINGS_VIEW.credits.anilistName, 'AniList');
+  if (MEDIA_CATALOG_ENABLED) assert.equal(SETTINGS_VIEW.credits.anilistNotice, 'Anime and manga data from AniList.');
+  else assert.equal(SETTINGS_VIEW.credits.anilistNotice, null);
+});

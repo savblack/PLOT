@@ -70,7 +70,7 @@ const lastScheduledKey = (userId: string) => `plot_rate_reminder_day:${userId}`;
 const reminderId = (t: { tmdbId: number; mediaType: string }) => `rate-${t.mediaType}-${t.tmdbId}`;
 
 async function canNotify() {
-  if (Platform.OS !== 'ios' && Platform.OS !== 'android') return false;
+  if (Platform.OS !== 'ios') return false;
   const p = await Notifications.getPermissionsAsync();
   return p.granted || p.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL;
 }

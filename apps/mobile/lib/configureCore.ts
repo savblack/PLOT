@@ -2,6 +2,7 @@
 // at the app root (app/_layout.tsx) — before any core data call runs.
 // Web does the equivalent in src/main.jsx. Core reads these via getConfig().
 import 'react-native-url-polyfill/auto';
+import { AppState } from 'react-native';
 import { configure } from '@plot/core/config.js';
 import { notifyPendingWatchQueued } from '@plot/core/watchQueued.js';
 import { onUpgradeSheetGateHit, onUpgradeSheetGateViewed } from '@plot/core/upgradeSheet.js';
@@ -14,6 +15,18 @@ onUpgradeSheetGateHit((feature) => track(EVENTS.PREMIUM_GATE_HIT, { feature }));
 onUpgradeSheetGateViewed((feature, surface) => track(EVENTS.PREMIUM_GATE_VIEWED, { feature, surface }));
 
 configure({
+  // Whether the app is on screen. Core has no document to ask on the phone;
+  // with this it stops polling import jobs in the background and re-reads
+  // history when the app is reopened (@plot/core/appVisibility.js).
+  appVisibility: {
+    // 'active' is on screen. Before the first report the state can be unknown,
+    // which counts as on screen: the app is being opened.
+    isVisible: () => AppState.currentState !== 'background' && AppState.currentState !== 'inactive',
+    subscribe: (listener) => {
+      const subscription = AppState.addEventListener('change', listener);
+      return () => subscription.remove();
+    },
+  },
   trackingJobsEnabled: process.env.EXPO_PUBLIC_TRACKING_JOBS_ENABLED === 'true',
   importEventsEnabled: process.env.EXPO_PUBLIC_IMPORT_EVENTS_ENABLED === 'true',
   // Same pair as web's VITE_IMPORT_* and the import-worker's IMPORT_*: keep
@@ -90,13 +103,15 @@ configure({
   onLoadFailed: (payload) => track(EVENTS.LOAD_FAILED, payload),
   onEpisodeSearch: (payload) => track(EVENTS.EPISODE_SEARCH_RESULT_OPENED, payload),
   onAwardsShown: (payload) => track(EVENTS.TITLE_AWARDS_SHOWN, payload),
-  // The Tonight picker: one seam, four names, same shape as onWatchProgress.
+  // The Tonight picker: one seam, five names, same shape as onWatchProgress.
   onTonightPicker: ({ action, ...props }) => {
     const name = {
       drawn:               EVENTS.TONIGHT_PICKS_DRAWN,
       opened:              EVENTS.TONIGHT_PICK_OPENED,
       search_saved:        EVENTS.TONIGHT_SEARCH_SAVED,
       saved_search_opened: EVENTS.TONIGHT_SAVED_SEARCH_OPENED,
+      // A typed request (iPhone only, so web's map has no such line).
+      described:           EVENTS.TONIGHT_REQUEST_DESCRIBED,
     }[action];
     if (name) track(name, props);
   },

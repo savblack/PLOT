@@ -9,7 +9,7 @@ import { FreePlanChoiceDialog } from './FreePlanChoice.jsx';
 /* Settings › Billing, for a free account that has picked what it keeps: what
    that is, and Change. A change is allowed once every 30 days; before that
    the row says from when. Draws nothing for anyone else (Premium, still in
-   the 14 days, not asked yet, or while books and games are off). The rule
+   the 14 days, not asked yet, or while books, games and anime are off). The rule
    and the save live in @plot/core (useFreePlan); mobile's row is
    FreePlanSettings in apps/mobile/app/(app)/settings.tsx. */
 
@@ -17,7 +17,7 @@ import { FreePlanChoiceDialog } from './FreePlanChoice.jsx';
  * The row itself, given what it shows. Apart from the plan read so the smoke
  * test can draw it.
  * @param {object} props
- * @param {string} props.freeType 'screen' | 'books' | 'games'
+ * @param {string} props.freeType 'screen' | 'books' | 'games' | 'anime'
  * @param {boolean} props.canChange
  * @param {string|null} props.canChangeAt ISO
  * @param {(type: string) => Promise<{ ok: boolean, freeType: string|null, alreadyChosen: boolean }>} props.onChange

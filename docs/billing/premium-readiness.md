@@ -8,7 +8,7 @@ where it was checked on 14 December.
 
 1. **The free plan is about to change, and the change is built and switched off.**
    The new rule (decided 13 December 2026): 14 days of everything, then go Premium
-   or keep one thing free (Movies and TV, Books and audiobooks, or Games). The rest
+   or keep one thing free (Movies and TV, Books and audiobooks, Games, or Anime and manga). The rest
    becomes read-only, nothing is removed, and the pick can change once every 30
    days. While it is off, checkout still gives the 7-day card trial. Once a row
    exists in `free_type_rule`, checkout gives no card trial
@@ -52,8 +52,8 @@ tracking, watch history, discovery, the stats overview, one Decide pick a day, f
 custom lists, in-app alerts, imports and data exports (`freeFeatures`,
 `comparison`). Existing lists must remain accessible after cancellation.
 
-After switch-on, Premium is also tracking movies and TV, books and audiobooks, and
-games together, and a free account keeps one of the three
+After switch-on, Premium is also tracking movies and TV, books and audiobooks,
+games, and anime and manga together, and a free account keeps one of the four
 (`packages/core/copy/freePlan.js`). The rewritten plan wording for that day is in
 draft PR #1941, deliberately unmerged. It is pending, not current.
 

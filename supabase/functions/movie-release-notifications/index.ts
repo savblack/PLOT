@@ -47,7 +47,8 @@ import { alertRegion, isoDay } from '../_shared/premiumAlerts.js';
 import {
   MOVIE_LOOK_BACK_DAYS, movieReleaseKey, regionsInWindow, skipReason, worthChecking,
 } from '../_shared/movieReleaseAlerts.js';
-import { mapWithConcurrency, tmdbGet, TMDB_CONCURRENCY } from '../_shared/peopleFeedJob.ts';
+import { mapWithConcurrency, TMDB_CONCURRENCY } from '../_shared/peopleFeedJob.ts';
+import { tmdbGetWithRetry } from '../_shared/tmdbRetry.ts';
 import { reportError } from '../_shared/posthogLog.ts';
 
 type Db = SupabaseClient<Database>;
@@ -65,6 +66,10 @@ const ID_CHUNK = 200;
 // Above this share of failed TMDB calls, report ok:false so a bad key or a TMDB
 // outage shows up in the cron log instead of as a quiet day.
 const MAX_FAILURE_RATE = 0.5;
+// No run-level deadline here on purpose: the films are checked in the same
+// order every run and nothing records which were reached, so stopping early
+// would skip the same films every day. Each TMDB request has its own time limit
+// (tmdbRetry.ts), which is what stops one stalled connection holding the run.
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -186,7 +191,10 @@ Deno.serve(async (req) => {
   let failures = 0;
   const looked = await mapWithConcurrency(candidates, TMDB_CONCURRENCY, async (movie) => {
     try {
-      return { movie, inRange: regionsInWindow(await tmdbGet(`/movie/${movie.tmdbId}/release_dates`, tmdbKey), today, since) };
+      // Retries a 429, a 5xx, a network error and a timeout, then throws. A throw
+      // is "could not find out" (counted below, asked again next run), never
+      // "nothing out".
+      return { movie, inRange: regionsInWindow(await tmdbGetWithRetry(`/movie/${movie.tmdbId}/release_dates`, tmdbKey), today, since) };
     } catch (err) {
       failures++;
       reportError('movie-release-notifications', err);

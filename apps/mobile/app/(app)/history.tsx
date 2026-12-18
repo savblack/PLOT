@@ -7,8 +7,14 @@
  */
 import { Redirect, useLocalSearchParams, type Href } from 'expo-router';
 import { LIBRARY_TAB_PARAM } from '@plot/core/navigation.js';
+import { STAGE_B_ENABLED } from '../../lib/stageB';
+import HistoryStageB from '../../components/stageB/HistoryStageB';
 
-export default function HistoryScreen() {
+function LiveHistoryScreen() {
   const params = useLocalSearchParams() as Record<string, string | string[] | undefined>;
   return <Redirect href={{ pathname: '/(app)/my-lists', params: { ...params, [LIBRARY_TAB_PARAM]: 'history' } } as Href} />;
+}
+
+export default function HistoryScreen() {
+  return STAGE_B_ENABLED ? <HistoryStageB /> : <LiveHistoryScreen />;
 }

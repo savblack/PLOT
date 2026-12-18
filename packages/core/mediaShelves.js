@@ -11,7 +11,7 @@
 import { MEDIA_STATUSES, statusLabel, coverThumbUrl } from './mediaCatalog.js';
 import { CATALOG_SEARCH } from './copy/searchPalette.js';
 
-const KINDS = ['book', 'audiobook', 'game'];
+const KINDS = ['book', 'audiobook', 'game', 'anime', 'manga'];
 
 /** @typedef {import('./mediaLibrary.js').LibraryRow} LibraryRow */
 
@@ -22,7 +22,7 @@ const kindOf = (row) => row?.media_items?.kind ?? null;
  * kind and status is present, at zero if empty, so a screen can draw its
  * chips without checking.
  * @param {LibraryRow[]} rows
- * @returns {Record<'book'|'audiobook'|'game', { total: number } & Record<string, number>>}
+ * @returns {Record<'book'|'audiobook'|'game'|'anime'|'manga', { total: number } & Record<string, number>>}
  */
 export function libraryCounts(rows) {
   const counts = Object.fromEntries(KINDS.map((kind) => [
@@ -54,8 +54,9 @@ export function filterLibrary(rows, { kinds = [], statuses = [] } = {}) {
  * The "continue" shelf: what is under way, in the order given (loadMediaLibrary
  * returns most recently touched first). Each entry carries `percent` when it
  * can be known: a book stores it directly; an audiobook's minutes or a game's
- * hours become a percent only when the item's length (or main-story time) is
- * on the row's catalog item. Null means "in progress, amount unknown", not 0.
+ * hours or an anime's episodes become a percent only when the item's length (or
+ * main-story time, or episode count) is on the row's catalog item. A manga's
+ * chapters never do: AniList often has no chapter total for a running series. Null means "in progress, amount unknown", not 0.
  * @param {LibraryRow[]} rows
  * @param {{ limit?: number }} [options]
  * @returns {Array<{ row: LibraryRow, percent: number|null }>}
@@ -84,7 +85,8 @@ export function progressPercent(row) {
   const item = row.media_items || {};
   const whole = row.progress_unit === 'minutes' ? positive(one(item.media_audiobook).length_min)
     : row.progress_unit === 'hours' ? positive(one(item.media_game).time_to_beat_main_min) / 60
-      : 0;
+      : row.progress_unit === 'episodes' ? positive(one(item.media_anime).episodes)
+        : 0;
   return whole ? clamp((value / whole) * 100) : null;
 }
 
@@ -112,7 +114,7 @@ export function libraryCard(row) {
 }
 
 /**
- * What a search row needs for a book, audiobook or game, the same on web and
+ * What a search row needs for a book, audiobook, game, anime or manga, the same on web and
  * iPhone: the line under the title ("1965 · Frank Herbert"), the label at the
  * end of the row ("Book"), where a movie's says "Movie", and a cover sized for
  * the row.

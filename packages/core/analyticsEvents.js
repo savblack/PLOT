@@ -58,7 +58,7 @@ export const EVENTS = Object.freeze({
   // `status` for a status change. One event for every edit on the item's page.
   MEDIA_ITEM_UPDATED: 'media_item_updated',
   // A person picked the one type they keep tracking for free (freeType.js),
-  // after the choice was saved. { type: 'screen' | 'books' | 'games',
+  // after the choice was saved. { type: 'screen' | 'books' | 'games' | 'anime',
   // changed: boolean }. `changed` is true when it replaced an earlier choice.
   FREE_TYPE_CHOSEN: 'free_type_chosen',
   ONBOARDING_STARTED: 'onboarding_started',
@@ -107,6 +107,10 @@ export const EVENTS = Object.freeze({
   // the address (double opt-in). The theplot.tv form's newsletter_subscribed
   // now means a confirmation email was requested, not a subscription.
   NEWSLETTER_CONFIRMED: 'newsletter_confirmed',
+  // The same button for the iPhone app waitlist (the link carries list=app),
+  // once the server has added the address. Kept apart so newsletter_confirmed
+  // stays the digest's confirmation rate. No properties.
+  WAITLIST_CONFIRMED: 'waitlist_confirmed',
   // A Premium viewer tapped a History stat tile and landed on the titles
   // behind it. Carries { stat: 'titles' | 'genre' | 'weekday', source }.
   // Fires only once the filtered list is on screen. Tier 1 at most.
@@ -166,6 +170,14 @@ export const EVENTS = Object.freeze({
   TONIGHT_PICK_OPENED: 'tonight_pick_opened',
   TONIGHT_SEARCH_SAVED: 'tonight_search_saved',
   TONIGHT_SAVED_SEARCH_OPENED: 'tonight_saved_search_opened',
+  // A request typed into Decide as a sentence was understood and is being
+  // drawn (pickerFromText.js; iPhone only). Props: `fields` (which parts of
+  // the request the sentence set: type, moods, length, era, score, language,
+  // format, where, kids), `field_count`, `used_model` (the mood came from the
+  // phone's own language model, not the rules), `media_type`. Never the
+  // sentence. One that could not be read is action_failed, action
+  // tonight_describe. The draw that follows is tonight_picks_drawn.
+  TONIGHT_REQUEST_DESCRIBED: 'tonight_request_described',
   WATCH_LINK_CLICKED: 'watch_link_clicked',
   // An affiliate "Sign up for <service>" link in Where to watch was tapped
   // (core/signupLinks.js). Properties: signupLinkClickProps.
@@ -311,6 +323,27 @@ export const EVENTS = Object.freeze({
   FINISHING_TOUCHES_VIEWED: 'finishing_touches_viewed',
   FINISHING_TOUCH_OPENED: 'finishing_touch_opened',
   FINISHING_TOUCHES_HIDDEN: 'finishing_touches_hidden',
+  // Stage B Home's "Get set up" card (behind STAGE_B_ENABLED).
+  // home_setup_step_completed: a step was finished from the card, after its
+  // save succeeded (`step`: services | alerts; services also carries
+  // `services_added`). Adding titles is the ordinary watchlist save with
+  // source `home_setup`, so it has no event of its own here.
+  // home_setup_dismissed: the X on the card (`done_count`).
+  HOME_SETUP_STEP_COMPLETED: 'home_setup_step_completed',
+  HOME_SETUP_DISMISSED: 'home_setup_dismissed',
+  // For You, the one-pick-at-a-time feed (issue #1872, behind STAGE_B_ENABLED).
+  // Fired from useForYou.js so web and iPhone count the same action once.
+  // Saving a pick is watchlist_saved with source `for_you`, and "Seen it" is
+  // the ordinary history write, so neither has an event of its own here.
+  // for_you_viewed: the feed showed its first pick (`personal`: that pick came
+  //   from the viewer's own titles, `count`). Once per app session.
+  // for_you_dismissed: "Not for me" (`media_type`, `kind`, `reason_type`).
+  // for_you_less_asked: a reason chip under Not for me (`ask`: genre | kind).
+  // for_you_premium_control_opened: a locked chip was pressed (`control`).
+  FOR_YOU_VIEWED: 'for_you_viewed',
+  FOR_YOU_DISMISSED: 'for_you_dismissed',
+  FOR_YOU_LESS_ASKED: 'for_you_less_asked',
+  FOR_YOU_PREMIUM_CONTROL_OPENED: 'for_you_premium_control_opened',
   // Home's card for a new Premium member ("Your first week of Premium").
   // started: the person came back from a successful checkout and the week
   // was switched on for this browser. Once per account per browser; not sent

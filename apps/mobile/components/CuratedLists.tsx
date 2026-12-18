@@ -29,8 +29,8 @@ const WALL_GAP = 3;
 /**
  * The dark scrim as stacked strips, top to bottom, tracing the web card's
  * gradient (0.1 at the top, 0.3 a third down, 0.8 two thirds, 0.94 at the
- * foot). Strips rather than expo-linear-gradient, which cannot load in the web
- * Storybook the mobile Storybook deploys from.
+ * foot). Strips rather than expo-linear-gradient because the web Storybook
+ * (removed 2026-12-18) could not load it; a gradient would do now.
  */
 const SCRIM = Array.from({ length: 24 }, (_, i) => {
   const t = (i + 0.5) / 24;
@@ -125,7 +125,7 @@ export function CuratedListPanel({ curated, user, profile, customLists, track, o
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const art = useUserArtwork();
-  // Their free plan keeps Books or Games: copying the list adds movies and
+  // Their free plan keeps Books, Games or Anime: copying the list adds movies and
   // shows, which is refused. Null outside the app shell (Storybook).
   const screenReadOnly = useOptionalAppData()?.screenReadOnly ?? false;
   const [state, setState] = useState<SaveState>({ status: 'idle', message: '', listId: null });

@@ -19,6 +19,10 @@
  * @property {string} criticScoreUrl Server-side OMDb-backed critic score resolver.
  * @property {string} traktClientId
  * @property {boolean} [trackingJobsEnabled] Enable only after worker pilots and migrations.
+ * @property {{ isVisible: () => boolean, subscribe: (listener: () => void) => (() => void) }} [appVisibility]
+ *   Platform seam — whether the app is on screen, and a way to hear it change
+ *   (see appVisibility.js). Web needs none: the browser's document is read when
+ *   this is unset. React Native has no document, so mobile passes AppState here.
  * @property {boolean} [importAnnotationsEnabled] Enable only after annotation storage and review are verified.
  * @property {boolean} [tvTimeImportEnabled] Both apps and the import-worker turn this on unless their
  *   own setting is 'false'. It also needs importEventsEnabled. Verified against sample files only.
@@ -107,7 +111,7 @@
  *   Analytics seam — fired when a written review (a history note) is saved
  *   with new text, from useHistory's two write paths. Carries a length bucket,
  *   never the text: reviews are user content.
- * @property {(payload: { action: 'drawn' | 'opened' | 'search_saved' | 'saved_search_opened', mode?: string, media_type?: string, result_count?: number, reroll?: boolean, only_watchlist?: boolean, only_services?: boolean, genre_count?: number, min_score?: number|null, max_minutes?: number|null, era?: string, tmdb_id?: number, position?: number }) => void} [onTonightPicker]
+ * @property {(payload: { action: 'drawn' | 'opened' | 'search_saved' | 'saved_search_opened' | 'described', fields?: string[], field_count?: number, used_model?: boolean, mode?: string, media_type?: string, result_count?: number, reroll?: boolean, only_watchlist?: boolean, only_services?: boolean, genre_count?: number, min_score?: number|null, max_minutes?: number|null, era?: string, tmdb_id?: number, position?: number }) => void} [onTonightPicker]
  *   Analytics seam — the Tonight picker, from useTonightPicker: a draw (first
  *   spin or reroll; result_count 0 is an empty result), a pick opened, and
  *   saved searches. Picker settings are reported as shapes (counts, booleans),

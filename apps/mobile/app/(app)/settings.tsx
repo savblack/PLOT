@@ -1,3 +1,5 @@
+import { STAGE_B_ENABLED } from '../../lib/stageB';
+import SettingsStageB from '../../components/stageB/SettingsStageB';
 import SettingsSources from '../../components/SettingsSources';
 import { BroadcastRegionSheet } from '../../components/BroadcastSettings';
 import { PUBLIC_PROFILE_PAGE } from '@plot/core/copy/publicProfilePage.js';
@@ -407,7 +409,7 @@ function PushAlertsSettings({ userId }: { userId: string | null }) {
 function FreePlanSettings({ userId, isPremium }: { userId: string | null; isPremium: boolean | null }) {
   const { access, plan, choose } = useFreePlan({ userId, isPremium, source: 'settings' });
   const [open, setOpen] = useState(false);
-  const kept = access.freeType as 'screen' | 'books' | 'games' | null;
+  const kept = access.freeType as 'screen' | 'books' | 'games' | 'anime' | null;
   if (!kept || !plan) return null;
   const from = planDate(plan.canChangeAt);
   return (
@@ -878,7 +880,7 @@ function FeedbackModal({ userId, userEmail, initialType, onClose }: { userId: st
 }
 
 // ── Main screen ───────────────────────────────────────────────────────
-export default function SettingsScreen() {
+function LiveSettingsScreen() {
   const { colors, mode, family, setMode, setFamily } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
@@ -1619,6 +1621,7 @@ export default function SettingsScreen() {
               { name: SETTINGS_VIEW.credits.tvmazeName, notice: SETTINGS_VIEW.credits.tvmazeNotice },
               { name: SETTINGS_VIEW.credits.omdbName,   notice: SETTINGS_VIEW.credits.omdbNotice },
               { name: SETTINGS_VIEW.credits.igdbName,   notice: SETTINGS_VIEW.credits.igdbNotice },
+              { name: SETTINGS_VIEW.credits.anilistName, notice: SETTINGS_VIEW.credits.anilistNotice },
             ].filter((c) => c.notice).map((c) => (
               <View key={c.name} style={styles.credit}>
                 <Text style={styles.creditName}>{c.name}</Text>
@@ -1906,3 +1909,9 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     minHeight: 120, lineHeight: 22,
   },
 });
+
+// Stage B's screen (components/stageB/SettingsStageB.tsx) takes this one's place while its switch is on.
+// It still draws this screen for the sections it has no new layout for.
+export default function SettingsScreen() {
+  return STAGE_B_ENABLED ? <SettingsStageB Live={LiveSettingsScreen} /> : <LiveSettingsScreen />;
+}

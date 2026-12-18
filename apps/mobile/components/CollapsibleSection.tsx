@@ -14,18 +14,14 @@
  * bulk control's result is remembered too.
  */
 import { useCallback, useMemo, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, LayoutAnimation, Platform, UIManager } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, LayoutAnimation, type StyleProp, type ViewStyle } from 'react-native';
 import { IconChevronRight } from './icons';
 import { useTheme } from '../contexts/ThemeContext';
 import { Palette, fontFamily, fontSize, spacing } from '../lib/tokens';
 import { getSectionOpen, setSectionOpen } from '../lib/sectionOpenState';
 
-if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
-}
-
 export default function CollapsibleSection({
-  id, label, count, defaultOpen = true, open, onOpenChange, headerRight, children,
+  id, label, count, defaultOpen = true, open, onOpenChange, headerRight, children, style,
 }: {
   id: string;
   label: string;
@@ -36,6 +32,8 @@ export default function CollapsibleSection({
   onOpenChange?: (next: boolean) => void;
   headerRight?: React.ReactNode;
   children?: React.ReactNode;
+  /** For a heading whose body is rendered by a list (see HistorySection). */
+  style?: StyleProp<ViewStyle>;
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -53,7 +51,7 @@ export default function CollapsibleSection({
   }, [id, isControlled, isOpen, onOpenChange]);
 
   return (
-    <View style={styles.section}>
+    <View style={[styles.section, style]}>
       <View style={styles.head}>
         <TouchableOpacity
           style={styles.headToggle}

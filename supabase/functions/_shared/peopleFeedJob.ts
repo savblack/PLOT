@@ -9,6 +9,7 @@ import type { Database, Json } from './database.types.ts';
 import {
   feedCandidates, isoDay, PEOPLE_LOOK_BACK_DAYS, premiereDrop, regionalReleases, showSeasons,
 } from './premiumAlerts.js';
+import { isTmdbAnswer, TMDB_TIMEOUT_MS, tmdbGetWithRetry } from './tmdbRetry.ts';
 
 type Db = SupabaseClient<Database>;
 export type FeedRow = Database['public']['Tables']['people_feed']['Insert'];
@@ -32,13 +33,36 @@ export async function mapWithConcurrency<T, R>(items: T[], limit: number, fn: (i
   return results;
 }
 
+// One attempt, no retry (see tmdbRetry.ts for the retrying one). The time limit
+// turns a stalled connection into a thrown error, which every caller already
+// counts as a failure to look at again next run.
 export async function tmdbGet(path: string, key: string): Promise<any> {
-  const res = await fetch(`${TMDB_BASE}${path}${path.includes('?') ? '&' : '?'}api_key=${encodeURIComponent(key)}&language=en-US`);
+  const res = await fetch(
+    `${TMDB_BASE}${path}${path.includes('?') ? '&' : '?'}api_key=${encodeURIComponent(key)}&language=en-US`,
+    { signal: AbortSignal.timeout(TMDB_TIMEOUT_MS) },
+  );
   if (!res.ok) throw new Error(`TMDB ${path} failed (${res.status})`);
   return await res.json();
 }
 
 export type RefreshStats = { calls: number; failures: number; people: number; rows: number };
+
+type Candidates = { films: Array<{ tmdbId: number }>; shows: Array<{ tmdbId: number }> };
+
+/**
+ * Whether everything a person's feed is built from was actually read. A film
+ * or show whose lookup timed out or hit an outage is "unknown", not "nothing
+ * out": writing the person's feed without it would store a film with no
+ * release dates, or prune a show's seasons, and the release-day alert would be
+ * skipped. Such a person is left exactly as they were and picked up next run.
+ */
+export function feedComplete(
+  entry: { ok: boolean; candidates: Candidates }, unknown: { films: Set<number>; shows: Set<number> },
+): boolean {
+  return entry.ok
+    && !entry.candidates.films.some(f => unknown.films.has(f.tmdbId))
+    && !entry.candidates.shows.some(s => unknown.shows.has(s.tmdbId));
+}
 
 /**
  * Fetch every followed person's credits, the films' regional release dates and
@@ -50,9 +74,18 @@ export async function refreshPeopleFeed(
 ): Promise<{ rows: FeedRow[]; stats: RefreshStats }> {
   const today = isoDay(now);
   const stats: RefreshStats = { calls: 0, failures: 0, people: 0, rows: 0 };
-  const call = async (path: string) => {
+  const unknown = { films: new Set<number>(), shows: new Set<number>() };
+  // `onUnknown` runs when the call failed without TMDB giving an answer.
+  const call = async (path: string, onUnknown?: () => void) => {
     stats.calls++;
-    try { return await tmdbGet(path, tmdbKey); } catch (err) { stats.failures++; console.error(err); return null; }
+    try {
+      return await tmdbGetWithRetry(path, tmdbKey);
+    } catch (err) {
+      stats.failures++;
+      console.error(err);
+      if (!isTmdbAnswer(err)) onUnknown?.();
+      return null;
+    }
   };
 
   const credits = await mapWithConcurrency(people, TMDB_CONCURRENCY, async (p) => {
@@ -64,12 +97,12 @@ export async function refreshPeopleFeed(
   const showIds = [...new Set(credits.flatMap(c => c.candidates.shows.map(s => s.tmdbId)))];
   const releases = new Map<number, Record<string, { kind: string; date: string }>>();
   await mapWithConcurrency(filmIds, TMDB_CONCURRENCY, async (id) => {
-    const body = await call(`/movie/${id}/release_dates`);
+    const body = await call(`/movie/${id}/release_dates`, () => unknown.films.add(id));
     if (body) releases.set(id, regionalReleases(body));
   });
   const seasons = new Map<number, ReturnType<typeof showSeasons>>();
   await mapWithConcurrency(showIds, TMDB_CONCURRENCY, async (id) => {
-    const body = await call(`/tv/${id}`);
+    const body = await call(`/tv/${id}`, () => unknown.shows.add(id));
     if (body) seasons.set(id, showSeasons(body, today));
   });
   // Weekly or a whole drop is only worth a season call around its premiere,
@@ -79,14 +112,14 @@ export async function refreshPeopleFeed(
   const nearPremiere = [...seasons].flatMap(([id, list]) =>
     list.filter(s => s.date >= since && s.date <= isoDay(now, -1)).map(s => ({ id, s })));
   await mapWithConcurrency(nearPremiere, TMDB_CONCURRENCY, async ({ id, s }) => {
-    const body = await call(`/tv/${id}/season/${s.season}`);
+    const body = await call(`/tv/${id}/season/${s.season}`, () => unknown.shows.add(id));
     if (body) drops.set(`${id}:${s.season}`, premiereDrop(body, s.date));
   });
 
   const stamp = now.toISOString();
   const rows: FeedRow[] = [];
-  for (const { person, ok, candidates } of credits) {
-    if (!ok) continue;
+  const complete = credits.filter(c => feedComplete(c, unknown));
+  for (const { person, candidates } of complete) {
     stats.people++;
     for (const f of candidates.films) {
       rows.push({
@@ -115,8 +148,8 @@ export async function refreshPeopleFeed(
       .upsert(rows.slice(i, i + UPSERT_CHUNK), { onConflict: 'tmdb_person_id,media_type,tmdb_id,season_number' });
     if (error) throw new Error(`people_feed write failed: ${error.message}`);
   }
-  // Only for people whose credits loaded: a TMDB failure must not empty a feed.
-  const refreshed = credits.filter(c => c.ok).map(c => c.person.id);
+  // Only for people whose every lookup was answered: a TMDB failure must not empty a feed.
+  const refreshed = complete.map(c => c.person.id);
   for (let i = 0; i < refreshed.length; i += ID_CHUNK) {
     const { error } = await db.from('people_feed').delete()
       .in('tmdb_person_id', refreshed.slice(i, i + ID_CHUNK))

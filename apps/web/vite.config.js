@@ -42,6 +42,9 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (!id.includes('node_modules')) return undefined
+          // Only the share-card sheet draws images. Left to the catch-all
+          // below it would ride in `vendor`, which every page loads first.
+          if (id.includes('/html-to-image/')) return undefined
           if (id.includes('/react/') || id.includes('/react-dom/') || id.includes('/scheduler/')) {
             return 'vendor-react'
           }

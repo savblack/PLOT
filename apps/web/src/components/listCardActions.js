@@ -20,8 +20,8 @@ export function cardActions(item, favorites, watchlist, fw, readOnly = false) {
   const id = Number(item.tmdb_id);
   const type = item.media_type || 'movie';
   const normalized = { ...item, id, tmdb_id: id, media_type: type };
-  const isFavorite = favorites.isFavorite(id);
-  const isBookmarked = watchlist.isInList(id);
+  const isFavorite = favorites.isFavorite(id, item);
+  const isBookmarked = watchlist.isInList(id, item);
   // No onToggleFavorite means ListCard draws no heart.
   const favourite = FAVOURITES_ENABLED && !(readOnly && !isFavorite) ? {
     isFavorite,

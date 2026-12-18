@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 # Failure alert for scheduled workflows — emails the admin via Resend.
-# Inputs (env): ADMIN_EMAIL, RUN_URL, WORKFLOW_NAME,
-#               SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (preferred path),
-#               RESEND_API_KEY (used only when the project path is unset or down),
+# Inputs (env): ADMIN_EMAIL, RUN_URL, WORKFLOW_NAME, RESEND_API_KEY,
 #               FAILURE_NOTE (optional), ALERT_SUBJECT (optional)
+#
+# This used to send through the marketing-notify function with the database
+# service-role key, because GitHub's RESEND_API_KEY went stale on 2026-10-16.
+# That key was replaced on 2026-11-11 and proven to send, so an alert no longer
+# needs the service-role key. Do not pass it to an alert step again.
 #
 # ALERT_SUBJECT exists because this is no longer marketing-only — db-backup uses
 # it too, and "Plot marketing: ... FAILED" would be actively misleading for a
@@ -23,13 +26,6 @@ payload=$(jq -n \
   --arg html "<p>${ALERT_BODY:-The ${WORKFLOW_NAME} run failed. ${FAILURE_NOTE:-}}</p><p><a href=\"${RUN_URL}\">Open the workflow run</a></p>" \
   '{from: $from, to: [$to], subject: $subject, html: $html}')
 
-# Relay body for marketing-notify: one recipient, fixed From on the function side.
-relay_payload=$(jq -n \
-  --arg to "$ADMIN_EMAIL" \
-  --arg subject "${ALERT_SUBJECT:-Plot marketing: ${WORKFLOW_NAME} workflow FAILED}" \
-  --arg html "<p>${ALERT_BODY:-The ${WORKFLOW_NAME} run failed. ${FAILURE_NOTE:-}}</p><p><a href=\"${RUN_URL}\">Open the workflow run</a></p>" \
-  '{to: $to, subject: $subject, html: $html}')
-
 post_email() {
   local url="$1"
   local auth="$2"
@@ -45,14 +41,6 @@ post_email() {
   echo "Email post failed (${code}): $(head -c 300 /tmp/plot-email-body)" >&2
   return 1
 }
-
-base="${SUPABASE_URL:-}"
-base="${base%/}"
-if [[ -n "$base" && -n "${SUPABASE_SERVICE_ROLE_KEY:-}" ]]; then
-  if post_email "${base}/functions/v1/marketing-notify" "$SUPABASE_SERVICE_ROLE_KEY" "$relay_payload"; then
-    exit 0
-  fi
-fi
 
 if [[ -z "${RESEND_API_KEY:-}" ]] || ! post_email "https://api.resend.com/emails" "$RESEND_API_KEY" "$payload"; then
   exit 1

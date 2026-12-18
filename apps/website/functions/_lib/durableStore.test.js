@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { durableFrom, pullThrough, readDurable, readDurableValue, writeDurable } from './durableStore.js';
+import { durableFrom, pullThrough, readDurable, readDurableValue, refreshDurable, writeDurable } from './durableStore.js';
 import { readThrough, tierKey, durableKey } from './sharedCache.js';
 import { sitemapPage, sitemapDurableKey, SITEMAP_CACHE_VERSION } from './sitemap.js';
 import { marketingFeedPage } from './whats-on.js';
@@ -243,4 +243,26 @@ test('content tier: a failed load stores nothing, and falls back to R2 only insi
 test('content tier: without a bucket readThrough is unchanged', async () => {
   const hit = await contentRead(null, async () => ({ articles: [], similar: [] }));
   assert.equal(hit.state, 'miss');
+});
+
+test('refreshDurable writes a missing or week-old copy, and skips on a HEAD fault or a bucket without head', async () => {
+  const page = () => new Response('<p>page</p>', { status: 200, headers: { 'cache-control': SITEMAP_CC } });
+  const bucket = fakeBucket();
+  bucket.head = async (key) => { const o = bucket.objects.get(key); return o ? { customMetadata: o.customMetadata } : null; };
+  const response = page();
+  await refreshDurable(bucket, 'k', response, 7 * 24 * 3600);
+  // The caller's body is still readable.
+  assert.equal(await response.text(), '<p>page</p>');
+  assert.equal(bucket.puts, 1);
+  await refreshDurable(bucket, 'k', page(), 7 * 24 * 3600);
+  assert.equal(bucket.puts, 1);
+  age(bucket, 8 * DAY);
+  await refreshDurable(bucket, 'k', page(), 7 * 24 * 3600);
+  assert.equal(bucket.puts, 2);
+  bucket.head = async () => { throw new Error('r2 down'); };
+  await refreshDurable(bucket, 'other', page(), 7 * 24 * 3600);
+  assert.equal(bucket.puts, 2);
+  const headless = fakeBucket();
+  await refreshDurable(headless, 'k', page(), 7 * 24 * 3600);
+  assert.equal(headless.puts, 0);
 });

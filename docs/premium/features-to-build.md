@@ -14,7 +14,7 @@ This file was last brought up to date on 28 September 2026. Three later decision
 
 1. **The 2 December 2026 pivot cut or hid much of the September Premium plan.** Watch together and Compare were deleted (PR #1859). Insights, the New Releases page, Browse, public profiles, follows, Top 5, custom looks (themes, app icons, pinned shelves, custom artwork), person alerts and season-ready alerts, the community page and the Ko-fi link are hidden behind switches that are off (`packages/core/features.js`, `docs/ops/pivot-cut-flags.md`; PRs #1885, #1886, #1889, #1890). The TV guide (`GUIDE_ENABLED`) and alert emails (`ALERT_EMAIL_ENABLED`) are off too. None of these is sold as Premium today.
 2. **Books, audiobooks and games are now part of Plot, built and switched off.** `MEDIA_CATALOG_ENABLED` is `false` in `packages/core/features.js`. With them, Premium also means tracking everything together: "one type is free, combining types is Premium" (`packages/core/freeType.js`). Savannah reports that IGDB agreed to commercial use in writing on 13 December 2026. Hardcover's written OK is still outstanding. Both are a checklist item in `docs/ops/free-plan-switch-on.md`, and the IGDB agreement is not yet recorded anywhere else in this repo.
-3. **A new free-plan rule is built and switched off** (decided 13 December 2026): 14 days of everything, then go Premium or keep one thing free (Movies and TV, Books and audiobooks, or Games). The rest becomes read-only and nothing is removed. The pick can change once every 30 days. While the rule is off, checkout still gives the 7-day card trial. The moment the `free_type_rule` row exists, the 7-day card trial stops. See section 2 and `docs/ops/free-plan-switch-on.md`.
+3. **A new free-plan rule is built and switched off** (decided 13 December 2026): 14 days of everything, then go Premium or keep one thing free (Movies and TV, Books and audiobooks, Games, or Anime and manga). The rest becomes read-only and nothing is removed. The pick can change once every 30 days. While the rule is off, checkout still gives the 7-day card trial. The moment the `free_type_rule` row exists, the 7-day card trial stops. See section 2 and `docs/ops/free-plan-switch-on.md`.
 
 Also since September: Just Decide is now called **Decide** and Free gets one pick a day; smart lists and deeper stats are built; Plex and Trakt are a free one-off import, not a Premium benefit; push alerts are Free and their code exists; web checkout is wired to Stripe, and public checkout is open in production (section 1). Positioning: Plot is a movie and TV companion, not a journal (`AGENTS.md`).
 
@@ -52,7 +52,7 @@ Also since September: Just Decide is now called **Decide** and Free gets one pic
 | Deeper viewing stats | Built, Premium: a stat tile on History opens the titles behind it. The separate Insights page is hidden (`INSIGHTS_ENABLED = false`). | `packages/core/historyDrilldown.js`, `packages/core/features.js` |
 | Live calendar feed | Built, Premium. Free gets a one-time `.ics`. | `supabase/functions/calendar-feed/`, `upgradeSheet.reasons.calendarFeed` in `plansPage.js` |
 | Plex / Trakt | A one-off history import that Free accounts can use (`SHOW_MEDIA_SYNC_INTEGRATIONS = true`). The functions still answer `premium_required` for an ongoing sync action. Not sold as a Premium benefit. | `apps/web/src/launchFeatures.js`, `supabase/functions/media-sync/index.ts`, `supabase/functions/trakt-sync/index.ts` |
-| Watch together and Compare | **Deleted** (PR #1859). Tables and `packages/core/tasteOverlap.js` are kept. The design doc is archived. | `docs/ops/pivot-cut-flags.md`, `docs/design/watch-together/README.md` |
+| Watch together and Compare | **Deleted** (PR #1859). Tables are kept. The design doc is in git history. | `docs/ops/pivot-cut-flags.md` |
 | Shared (collaborative) lists | Kept and on by default: members view and edit lists they were invited to. Adding new people is paused. | `apps/web/src/launchFeatures.js`, `docs/ops/pivot-cut-flags.md` |
 | Following people, person alerts, season-ready alerts | **Hidden** (`FOLLOWS_ENABLED`, `PERSON_ALERTS_ENABLED` are `false`). Their two scheduled jobs are paused. Person pages are back on (`TALENT_PAGES_ENABLED = true`). | `packages/core/features.js`, `supabase/migrations/20261204140000_pause_hidden_feature_jobs.sql` |
 | Customize (themes, app icons, pinned shelves, custom artwork) | **Hidden** (`CUSTOM_LOOKS_ENABLED = false`). Light, Dark, System and the free Customize Home stay. | `packages/core/features.js`, `docs/ops/pivot-cut-flags.md` |
@@ -110,7 +110,7 @@ Source of truth: `packages/core/copy/plansPage.js`. This section summarizes it a
 
 ### Premium after switch-on (built, off)
 
-All of the above, plus tracking everything together: movies and TV, books and audiobooks, and games, with no read-only part (`packages/core/freeType.js`, `packages/core/copy/freePlan.js`). A free account keeps one of the three.
+All of the above, plus tracking everything together: movies and TV, books and audiobooks, games, and anime and manga, with no read-only part (`packages/core/freeType.js`, `packages/core/copy/freePlan.js`). A free account keeps one of the four.
 
 ### Hidden since 2 December 2026, not sold
 
@@ -170,7 +170,7 @@ Settings shows the Plex and Trakt rows on web and iPhone (`SHOW_MEDIA_SYNC_INTEG
 
 ### 5.3 Watch together and Compare: deleted
 
-Removed from Plot on 2 December 2026 (PR #1848 hid them, PR #1859 deleted them, PR #1889 closed sessions left live). Tables and `packages/core/tasteOverlap.js` are kept. Current state: `docs/ops/pivot-cut-flags.md`. Archived design: `docs/design/watch-together/README.md`.
+Removed from Plot on 2 December 2026 (PR #1848 hid them, PR #1859 deleted them, PR #1889 closed sessions left live). Tables are kept. Current state: `docs/ops/pivot-cut-flags.md`.
 
 ### 5.4 Shared (collaborative) lists: kept, adding people paused
 

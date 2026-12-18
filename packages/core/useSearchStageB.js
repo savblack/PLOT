@@ -1,0 +1,35 @@
+import { useEffect, useState } from 'react';
+import { loadPickTitles } from './onboardingPick5.js';
+
+/**
+ * "Trending now" on the Search page: this week's titles for the chip that is
+ * picked (All, Movies, TV, Anime). The same lists Pick 5 opens with, so a
+ * title someone saw there is here too.
+ *
+ * @param {Parameters<typeof loadPickTitles>[0]} tmdb must be stable across renders
+ * @param {import('./searchStageB.js').SearchKindFilter} kind
+ * @param {{ enabled?: boolean }} [options] off while a search is showing
+ * @returns {{ items: any[], loading: boolean, failed: boolean, retry: () => void }}
+ */
+export function useSearchTrending(tmdb, kind, { enabled = true } = {}) {
+  const [attempt, setAttempt] = useState(0);
+  const [loaded, setLoaded] = useState(/** @type {Record<string, { ok: boolean, items: any[] }>} */ ({}));
+  const slot = `${kind}:${attempt}`;
+  useEffect(() => {
+    if (!enabled || loaded[slot]) return undefined;
+    let active = true;
+    loadPickTitles(tmdb, kind, 0).then(load => {
+      if (active) setLoaded(now => ({ ...now, [slot]: { ok: load.ok, items: load.items ?? [] } }));
+    });
+    return () => { active = false; };
+    // tmdb is stable; `loaded` is read to skip a list already fetched.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled, slot]);
+  const now = loaded[slot];
+  return {
+    items: now?.items ?? [],
+    loading: enabled && !now,
+    failed: !!now && !now.ok,
+    retry: () => setAttempt(n => n + 1),
+  };
+}

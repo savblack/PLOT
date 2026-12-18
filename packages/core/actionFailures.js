@@ -55,6 +55,8 @@ export const FAILED_ACTIONS = Object.freeze({
   // Picking the one type to keep tracking for free (freeType.js).
   FREE_TYPE_CHOOSE:        'free_type_choose',
   PROFILE_UPDATE:          'profile_update',
+  // "Turn on alerts" on Stage B Home's Get set up card (useHomeSetupAlerts.js).
+  HOME_SETUP_ALERTS:       'home_setup_alerts',
   FOLLOW:                  'follow',
   UNFOLLOW:                'unfollow',
   FOLLOW_REQUEST_DECISION: 'follow_request_decision',
@@ -62,6 +64,10 @@ export const FAILED_ACTIONS = Object.freeze({
   BLOCK:                   'block',
   UNBLOCK:                 'unblock',
   REPORT:                  'report',
+  // A sentence typed into Decide that could not be turned into a request
+  // (pickerFromText.js). Not a write, but it is the person's action failing:
+  // `error_kind` no_data, and nothing about the sentence.
+  TONIGHT_DESCRIBE:        'tonight_describe',
   // Reverting an earlier removal from the undo toast (undo.js).
   UNDO:                    'undo',
   // Deleting the account failed (deleteAccount.js): the request never reached

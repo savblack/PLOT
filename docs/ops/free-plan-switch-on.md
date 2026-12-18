@@ -2,7 +2,7 @@
 
 **In plain words:** the free-plan rule is built and switched off. Switching it on is one
 row in the production database. It starts a 14-day clock for every account, so it must
-happen on the day books and games go live, not before. This page is the checklist for
+happen on the day books, games and anime go live, not before. This page is the checklist for
 that day. Nothing here should be done without Savannah's explicit yes for production.
 
 ## What the rule does once it is on
@@ -10,25 +10,34 @@ that day. Nothing here should be done without Savannah's explicit yes for produc
 - Every account gets 14 days of everything. An account that already exists gets a fresh
   14 days from the moment of switch-on (Savannah, 13 Dec 2026).
 - After that, both apps ask the question: go Premium, or pick one thing to keep tracking
-  for free (Movies and TV, Books and audiobooks, or Games). The rest becomes read-only.
+  for free (Movies and TV, Books and audiobooks, Games, or Anime and manga). The rest becomes read-only.
   Nothing is ever removed.
 - The pick can be changed once every 30 days, from Settings.
 - There is no 7-day card trial at checkout any more. The 14 days are the trial.
 
 ## Why it cannot be switched on early
 
-The clock starts at switch-on. If the row is written while books and games are still
+The clock starts at switch-on. If the row is written while books, games and anime are still
 hidden (`MEDIA_CATALOG_ENABLED` is `false` on `main` in `packages/core/features.js`), nobody sees
-anything, the 14 days run out unseen, and on the day books and games appear every
+anything, the 14 days run out unseen, and on the day books, games and anime appear every
 existing account is asked the question at once. The apps also only read the rule while
 `MEDIA_CATALOG_ENABLED` is on.
 
 Checkout is different: it stops giving the 7-day card trial the moment the row exists,
-whether or not books and games are visible.
+whether or not books, games and anime are visible.
 
 ## Before the day
 
 - [x] The IGDB commercial agreement is in hand (in writing; Savannah, 13 Dec 2026).
+- [x] AniList (anime and manga) needs no key and no permission: it is free while Plot's
+      revenue is under $150 a month (Savannah, 16 Dec 2026). Its Terms forbid using AniList
+      as a backup or data store, and mass collection, which is why `catalog-search` stores
+      only the items a person searched for or opened, never a bulk copy. Keep it that way.
+- [ ] `catalog-search` is deployed by hand with the AniList code (`supabase functions deploy
+      catalog-search --project-ref mkegtssedjyqldysvzga --use-api`, from an up-to-date `main`;
+      Supabase is not deploying on merge, see AGENTS.md). Needs Savannah's yes. Without it a
+      search for anime or manga finds nothing, and so does the new migration
+      (`20261216110000_anime_group.sql`) until it is confirmed applied on production.
 - [ ] Hardcover's written OK. No code calls Hardcover yet (books come from Open Library),
       so this is needed before that source is added, not before books go live.
 - [ ] A Twitch developer app exists and its `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET` are
@@ -37,17 +46,18 @@ whether or not books and games are visible.
 - [ ] `MEDIA_CATALOG_ENABLED` is `true` on `main` and deployed on web, and the edge
       secret `CATALOG_SEARCH_ENABLED` is set in production.
 - [ ] An iPhone build with books, games and the question is live in the App Store. An
-      older build cannot ask the question. The database does not limit an account that
-      has not answered, so older builds keep working, but they also never ask.
+      older build cannot ask the question. Once an account's 14 days are over the database
+      refuses its saves until it picks or subscribes (20261216100000), so on an older build
+      that person is stuck read-only. Ship the build first.
 - [ ] The question, the Settings row and a read-only page have been opened on the
       simulator against Staging (see the two free-plan rows in
       `docs/agents/web-mobile-parity.md`).
 - [ ] The copy below is rewritten and ready to merge. It is true today and wrong the
       moment the rule is on.
 
-### To switch on books and games (the code is already on `main`, switched off)
+### To switch on books, games and anime (the code is already on `main`, switched off)
 
-Everything for books and games is merged and idle. Each step needs Savannah's yes.
+Everything for books, games and anime is merged and idle. Each step needs Savannah's yes.
 
 1. Set three function secrets in production: `CATALOG_SEARCH_ENABLED`,
    `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`. Until they exist, `catalog-search`
@@ -58,7 +68,7 @@ Everything for books and games is merged and idle. Each step needs Savannah's ye
    `supabase/functions/_shared/importEngine.generated.js`, which is what lets the
    import worker accept Goodreads and StoryGraph files), and the first test in
    `packages/core/tests/unit/catalogSwitchedOff.test.js`, which pins the switch as off.
-   Web shows books and games as soon as this deploys. iPhone shows them with the next
+   Web shows books, games and anime as soon as this deploys. iPhone shows them with the next
    App Store build cut after it.
 3. Merge the plan wording (pull request #1941). It has no switch of its own: the
    pricing page, About and Terms change for everyone when it merges.

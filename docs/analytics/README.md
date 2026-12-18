@@ -191,7 +191,7 @@ is in the Tier 2 action yet, so neither counts as activation.
 ### Picking the free type
 
 When the 14-day trial ends, a person who does not subscribe picks the one type
-they keep tracking for free: Screen, Books or Games (`packages/core/freeType.js`).
+they keep tracking for free: Screen, Books, Games or Anime (`packages/core/freeType.js`).
 
 | Event | Fires when | Properties |
 |---|---|---|
@@ -575,6 +575,7 @@ through the `onTonightPicker` seam, so both apps report identically:
 | Event | When | Props |
 |---|---|---|
 | `tonight_picks_drawn` | A draw finished (first spin or Regenerate) | `mode` (`five` / `surprise`), `media_type`, `result_count` (0 = empty), `reroll`, `only_watchlist`, `only_services`, `genre_count`, `min_score` (6 / 7 / 8 or null), `max_minutes` (movie length or episode length, or null), `era` (`any`, `recent`, a decade, `classic`) |
+| `tonight_request_described` | A sentence typed into Decide was understood and is being drawn (iPhone only; `packages/core/pickerFromText.js`). One that could not be read is `action_failed` with `action: tonight_describe`, `error_kind: no_data` | `fields` (which parts the sentence set: `type`, `moods`, `length`, `era`, `score`, `language`, `format`, `where`, `kids`), `field_count`, `used_model` (the mood came from the phone's own language model, not the rules), `media_type`. Never the sentence |
 | `tonight_pick_opened` | A result card was opened | `tmdb_id`, `media_type`, `mode`, `position` (1-based) |
 | `tonight_search_saved` / `tonight_saved_search_opened` | Saved searches | `mode`, `result_count` |
 
@@ -757,10 +758,16 @@ the import page's `?from=` param.
 | `import_failed` | The import stopped, or saved nothing | `source`, `entry`, `reason` (an `IMPORT_FAILURE_REASONS` slug), `failed_count`, `duration_ms` once it had started. With `reason: write_failed`: `error_kind`, `error_code`, `http_status` |
 | `letterboxd_export_opened` | They opened Letterboxd's data export from the upload step | `source` (`letterboxd`), `entry` |
 | `letterboxd_import_abandoned` | They left the upload step without a file, or dismissed the reminder | `source` (`letterboxd`), `entry`, `reason` (`left` or `dismissed`) |
-| `onboarding_completed` | Setup saved | `region`, `seed_titles_added`, `services_added`, `import_source` (null unless they took the switching-apps step), `skipped` |
+| `onboarding_completed` | Setup saved | `region`, `seed_titles_added` (every title picked on step 1), `seen_titles_added` (how many of those were answered "Seen it" on Stage B's Pick 5; 0 on the old step 1), `services_added`, `import_source` (null unless they took the switching-apps step), `skipped` |
 | `finishing_touches_viewed` | The Finishing touches card was on screen | `done_count`, `total`. Once per app session, after the watchlist has loaded |
 | `finishing_touch_opened` | A Finishing touches step's action was opened | `step` (`progress` / `friends` / `import` / `people`) |
 | `finishing_touches_hidden` | "Dismiss" (was "Hide for now") | `done_count` |
+| `home_setup_step_completed` | A step on Stage B Home's "Get set up" card was finished from the card, after its save succeeded. Behind `STAGE_B_ENABLED`, so nothing sends it yet | `step` (`services` / `alerts`), `services_added` on the services step. Adding titles from the card is `watchlist_saved` with source `home_setup` |
+| `home_setup_dismissed` | The X on the "Get set up" card | `done_count` |
+| `for_you_viewed` | Stage B's For You feed showed its first pick. Behind `STAGE_B_ENABLED` | `personal` (the pick came from the viewer's own titles, not trending), `count` (picks in the feed). Once per app session |
+| `for_you_dismissed` | "Not for me" on a For You pick. Saving a pick is `watchlist_saved` with source `for_you`; "Seen it" is the ordinary history write | `media_type`, `kind` (`movie` / `tv` / `anime`), `reason_type` (`watched` / `saved` / `trending`) |
+| `for_you_less_asked` | A reason chip under "Not for me" ("Less drama", "Fewer movies") | `ask` (`genre` / `kind`) |
+| `for_you_premium_control_opened` | A locked Premium chip on For You was pressed; the sheet that explains it opened | `control` (`filters` / `mood` / `mix` / `sources`) |
 | `premium_first_week_started` | The "Your first week of Premium" card was switched on for this browser or phone. Web: back from a successful checkout. Mobile: the phone saw an account it had seen on Free turn Premium, or a Premium account less than seven days old (checkout is in the browser and may have been on web, so there is no return to watch for) | None. Once per account per browser or phone, so one upgrade can send it from web and again from mobile; split by platform before comparing with `premium_converted` (server side) to see how many upgrades got a card |
 | `premium_first_week_viewed` | The first-week card was on screen on Home | `done_count`, `total`. Once per app session |
 | `premium_first_week_opened` | A first-week step's button was pressed | `step` (`theme` / `people` / `together` / `calendar` / `smartList`) |
@@ -901,58 +908,12 @@ for Me. Free viewers who try to make one fire `premium_gate_hit` with
 `feature: smart_lists`. Titles saved from a smart list are ordinary
 `watchlist_saved` / `favourite_added` events.
 
-## Watch together
+## Watch together and Compare (removed)
 
-Fired from `useWatchTogether` in core through the `onWatchTogether` seam, so
-both apps report the same way. `watch_together_link_shared` is the exception:
-the share button lives in the app and calls `reportWatchTogether` itself.
-Props are shapes only, never user ids, usernames or invite link keys.
-
-| Event | When | Props |
-|---|---|---|
-| `watch_together_invite_sent` | An in-app request was sent | none |
-| `watch_together_request_accepted` | Someone accepted a request sent to them | `share_full` |
-| `watch_together_link_shared` | The invite link was shared or copied | `method` (`share` / `copy`) |
-| `watch_together_link_accepted` | Someone accepted an invite link (pairs straight away) | `share_full` |
-| `watch_together_session_started` | A two-person yes-or-no session started | `with_mood` (true when started from the mood step), and with it `mood_count`, `media_type` (`all` / `movie` / `tv`), `services`, `deck_size` |
-| `watch_together_match` | A vote made a match (both said yes) | none |
-| `collab_list_invite_shared` | A collaborative list's invite link was shared or copied | `method` (`share` / `copy`) |
-| `collab_list_joined` | Someone joined a collaborative list from its invite link | none |
-
-Pairing is free; deciding needs Premium on one side. When nobody in a pairing
-or group has it, the overlap page fires `premium_gate_hit` with
-`feature: watch_together`. Read it next to `premium_checkout_started` to see
-whether Watch together drives upgrades.
-
-Collaborative lists need a Premium host; people joining can be on Free. A
-Free owner choosing Invite people on a list fires `premium_gate_hit` with
-`feature: collaborative_lists` and opens the upgrade sheet. The list invite
-events ride the same `onWatchTogether` seam (`list_invite_shared`,
-`list_joined`) and never carry list ids or keys.
-
-## Compare
-
-The Compare page (taste overlap, Premium) fires three events of its own. Each
-app fires them from its own screen with the names in `analyticsEvents.js`,
-because the buttons live in the app, not in a core hook. None of them says who
-the other person is: no user id, no username.
-
-| Event | When | Props |
-|---|---|---|
-| `saved_comparison_refreshed` | The refresh icon on a row in Your comparisons was pressed. Fires on the press: the comparison on screen is asked for again, or that person's comparison opens | none |
-| `saved_comparison_removed` | The x on a row in Your comparisons, once the server has removed it | none |
-| `compare_watch_together_tapped` | The Watch Together button on a comparison's shared-watchlist row | `sample` (`true` on the picker's sample, which opens the Watch Together hub; `false` on a real comparison, which opens that person's page) |
-| `compare_someone_else_tapped` | "Compare with someone else" on Compare's Premium card, which shows only when neither person has Premium | none |
-
-A person is added to Your comparisons when a comparison loads, not by a
-button, so saving has no event of its own. A remove the server refuses fires
-`action_failed` with `action: saved_comparison_remove` and no
-`saved_comparison_removed`.
-
-There is no "comparison viewed" event. A Free viewer who opens the upgrade
-sheet from a comparison fires `premium_gate_hit` with `feature: taste_overlap`
-(see Premium gates). What happens after `compare_watch_together_tapped` is in
-the Watch together events above.
+Both features were deleted on 2 December 2026 (PR #1859), and their events
+with them. Nothing fires `watch_together_*`, `collab_list_*`,
+`saved_comparison_*` or `compare_*` any more. Older data in PostHog still
+carries those names.
 
 ## Reviews
 
@@ -976,6 +937,11 @@ cookie usually joins the two on one person, so confirmed / subscribed is the
 confirmation rate. A failed confirm (not an unknown, used or expired link,
 which are page states) sends `action_failed` with action `newsletter_confirm`.
 
+The iPhone app waitlist is double opt-in too (since 2026-12-14) and confirms on
+the same page, with `list=app` in the link. It fires `waitlist_confirmed`
+instead, also with no properties, so `newsletter_confirmed` stays the digest's
+number. A failed confirm sends the same `action_failed`.
+
 ## Failed writes
 
 Error tracking above catches *thrown* errors. A Supabase write that fails does
@@ -990,7 +956,7 @@ covered once. Properties:
 
 | Prop | Meaning |
 |---|---|
-| `action` | What failed: `watchlist_save`, `mark_watched`, `rating_set`, `review_save`, `review_clear`, `history_update`, `history_remove`, `favourite_add`/`_remove`, `custom_list_create`/`_rename`/`_delete`/`_visibility`, `smart_list_update`, `list_item_add`/`_remove`, `watch_progress`, `profile_update`, `follow`, `unfollow`, `follow_request_decision`, `watchlist_share`, `block`, `unblock`, `report`, `saved_comparison_remove`, `undo`, and for Watch together `watch_together_invite`, `_respond`, `_link_accept`, `_session_start`, `_vote`, `list_invite_accept` for joining a collaborative list (unexpected errors only, never the server's Premium or permission answers), and for auth emails that are neither a sign-in nor a signup `password_reset_request` and `confirmation_resend` (`source: signup_bypass` when the backup sender failed; web only until mobile parity lands). Canonical list: `FAILED_ACTIONS`. |
+| `action` | What failed: `watchlist_save`, `mark_watched`, `rating_set`, `review_save`, `review_clear`, `history_update`, `history_remove`, `favourite_add`/`_remove`, `custom_list_create`/`_rename`/`_delete`/`_visibility`, `smart_list_update`, `list_item_add`/`_remove`, `watch_progress`, `home_setup_alerts`, `profile_update`, `follow`, `unfollow`, `follow_request_decision`, `watchlist_share`, `block`, `unblock`, `report`, `saved_comparison_remove`, `undo`, and for Watch together `watch_together_invite`, `_respond`, `_link_accept`, `_session_start`, `_vote`, `list_invite_accept` for joining a collaborative list (unexpected errors only, never the server's Premium or permission answers), and for auth emails that are neither a sign-in nor a signup `password_reset_request` and `confirmation_resend` (`source: signup_bypass` when the backup sender failed; web only until mobile parity lands). Canonical list: `FAILED_ACTIONS`. |
 | `error_kind` | Coarse bucket: `network`, `auth`, `permission`, `conflict`, `constraint`, `not_found`, `schema`, `timeout`, `server`, `no_data` (no error but no row, e.g. RLS matched nothing), `client_state` (never reached the server), `unknown`. |
 | `error_code` | SQLSTATE or PostgREST code (`42P10`, `42501`, `PGRST116`, …) when present. |
 | `http_status` | When present. |

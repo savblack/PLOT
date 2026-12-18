@@ -159,8 +159,9 @@ user.
 
 ## Phase 6: deep links and cold start
 
-`app.json` registers `applinks:app.theplot.tv` and the `plot` scheme, with
-`/save`, `/list` and `/u` path prefixes on Android.
+`app.json` registers `applinks:app.theplot.tv` and the `plot` scheme. (The
+Android path prefixes the notes below mention were removed on 2026-12-18;
+Plot is iPhone only.)
 
 **Read the two notes below before you spend device time here.** Both were
 written on 2026-09-13 from the source alone, with no simulator and no device.

@@ -2,6 +2,8 @@
 // no key hints. Fetching and merging stay in useUnifiedSearch. The "Search
 // in" row narrows it to one page's own titles; which rows a page holds is
 // core's (placeSearchRows and friends), gathering them is this screen's.
+import { STAGE_B_ENABLED } from '../../lib/stageB';
+import SearchStageB from '../../components/stageB/SearchStageB';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, FlatList, Image, Pressable, ScrollView,
@@ -160,7 +162,7 @@ function rowFacts(item: Hit, genres: { id: number; name: string }[], art: Return
     };
   }
   if (kind === 'catalog') {
-    // A book, audiobook or game: the same row, labelled as a movie's is.
+    // A book, audiobook, game, anime or manga: the same row, labelled as a movie's is.
     const card = catalogResultCard(data as never);
     return { title: card.title || MEDIA.unknown, meta: card.meta, kindLabel: card.kindLabel, thumb: card.coverUrl, round: false, own: false };
   }
@@ -195,7 +197,7 @@ function rowFacts(item: Hit, genres: { id: number; name: string }[], art: Return
   };
 }
 
-export default function SearchScreen() {
+function LiveSearchScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
@@ -427,7 +429,7 @@ export default function SearchScreen() {
             const facts = rowFacts(item, genres || [], art);
             const mediaType = item.data.media_type === 'tv' ? 'tv' : 'movie';
             const titleId = Number(item.data.id);
-            const inList = item.kind === 'title' && Number.isFinite(titleId) && watchlist.isInList(titleId);
+            const inList = item.kind === 'title' && Number.isFinite(titleId) && watchlist.isInList(titleId, item.data);
             const watched = item.kind === 'title' && Number.isFinite(titleId) && history.isWatched(titleId, mediaType);
             return (
               <Pressable
@@ -594,3 +596,8 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     maxWidth: 300,
   },
 });
+
+// Stage B's screen (components/stageB/SearchStageB.tsx) takes this one's place while its switch is on.
+export default function SearchScreen() {
+  return STAGE_B_ENABLED ? <SearchStageB /> : <LiveSearchScreen />;
+}

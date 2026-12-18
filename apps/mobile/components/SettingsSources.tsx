@@ -152,7 +152,7 @@ function SourceDetail({ src, integration, jobs, current, connection, tracking, s
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  // Their free plan keeps Books or Games: every source here brings movies and
+  // Their free plan keeps Books, Games or Anime: every source here brings movies and
   // TV, and the import is refused. Say so in place of the button.
   const screenReadOnly = useOptionalAppData()?.screenReadOnly ?? false;
   const status = statusFor({ src, integration, jobs, current, connection, trackingEnabled: tracking.enabled });
@@ -261,7 +261,7 @@ export default function SettingsSources({ userId, isPremium, onPremium, onFinish
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const start = useImportStart({ userId, entry: IMPORT_ENTRY_POINTS.SETTINGS, history: true });
-  // No new source when their free plan keeps Books or Games (see SourceDetail).
+  // No new source when their free plan keeps Books, Games or Anime (see SourceDetail).
   const screenReadOnly = useOptionalAppData()?.screenReadOnly ?? false;
   const tracking = useTrackingJobs(userId);
   const { confirm, dialog } = useDialog();
