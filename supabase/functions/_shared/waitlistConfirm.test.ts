@@ -40,7 +40,13 @@ Deno.test('a link is refused once it is 14 days old', async () => {
 
 Deno.test('an altered, truncated, foreign or made-up link is invalid', async () => {
   const token = await sealWaitlistToken(SECRET, SIGNUP, NOW);
-  const flipped = token.slice(0, -1) + (token.endsWith('A') ? 'B' : 'A');
+  // Flip the last character's top bit, which always carries data. Swapping it
+  // for 'A' could leave the bytes unchanged: when the sealed bytes are not a
+  // multiple of three the character's low bits are base64 padding, and its
+  // data bits are sometimes already zero. The link then still opened, and this
+  // test failed now and then (seen 2026-12-18).
+  const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  const flipped = token.slice(0, -1) + ALPHABET[ALPHABET.indexOf(token.at(-1)!) ^ 32];
   const midFlipped = token.slice(0, 20) + (token[20] === 'A' ? 'B' : 'A') + token.slice(21);
   for (const bad of [flipped, midFlipped, token.slice(0, 30), 'w.', 'w.!!!!', 'w.' + 'A'.repeat(80), '0123456789abcdef'.repeat(3), '']) {
     assertEquals(await openWaitlistToken(SECRET, bad, NOW), { state: 'invalid' }, bad);
