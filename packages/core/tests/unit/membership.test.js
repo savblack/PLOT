@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { membershipState, membershipDate, MEMBERSHIP_FEATURE_PATHS } from '../../membership.js';
 import { PLANS_PAGE } from '../../copy/plansPage.js';
+import { MEDIA_CATALOG_ENABLED } from '../../features.js';
 
 const member = { isPremium: true, canManage: true };
 
@@ -31,7 +32,8 @@ test('the period end is written out in US date order, or left out', () => {
 test('every row of the plans page Premium card has somewhere to go in the app, unless its page is hidden', () => {
   // Themes are hidden for now (CUSTOM_LOOKS_ENABLED in features.js): that row
   // has no path, so the membership card leaves it out.
-  const hidden = ['customise'];
+  // Books and games follow their own switch (MEDIA_CATALOG_ENABLED) the same way.
+  const hidden = ['customise', ...(MEDIA_CATALOG_ENABLED ? [] : ['track'])];
   for (const row of PLANS_PAGE.premiumCard) {
     if (hidden.includes(row.icon)) assert.equal(MEMBERSHIP_FEATURE_PATHS[row.icon], undefined, row.icon);
     else assert.ok(MEMBERSHIP_FEATURE_PATHS[row.icon]?.startsWith('/'), row.icon);

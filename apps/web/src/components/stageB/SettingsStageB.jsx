@@ -53,10 +53,10 @@ export default function SettingsStageB() {
   const premium = usePremium(profile);
   const userId = user?.id ?? null;
 
-  // Back from Stripe (?checkout= or ?tip=): the live Billing section reads
+  // Back from Stripe (?checkout=): the live Billing section reads
   // that, says thank you and re-reads the plan, so it is the one to show. It
   // then moves the address to ?section=billing itself.
-  const fromStripe = searchParams.has('checkout') || searchParams.has('tip');
+  const fromStripe = searchParams.has('checkout');
   const section = fromStripe ? 'billing' : settingsStageBSection(searchParams.get('section'));
   const all = !fromStripe && searchParams.get('all') === '1';
   const mode = settingsStageBMode({ section, all });

@@ -9,9 +9,12 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
-import { useImportJobs, importJobTitle, importJobStatusLine, importJobActive, importJobFinished, importSourceName } from '@plot/core/importJobs.js';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  useImportJobs, importJobTitle, importJobStatusLine, importJobActive, importJobFinished, importSourceName,
+  importJobsReportedKey, noteImportJobReported, reportImportJob,
+} from '@plot/core/importJobs.js';
 import { IMPORT_JOBS } from '@plot/core/copy/importJobs.js';
-import { createImportReporter, IMPORT_FAILURE_REASONS } from '@plot/core/importPipeline.js';
 import { Palette, fontFamily, fontSize, spacing, radii } from '../lib/tokens';
 import { useTheme } from '../contexts/ThemeContext';
 import { markImportDone } from '../lib/finishingTouches';
@@ -64,10 +67,17 @@ function JobCard({ userId, job, queued, onReview, onFinished, cancel, dismiss }:
   useEffect(() => {
     if (!importJobFinished(job) || noted.current === job.id) return;
     noted.current = job.id;
-    // The same import_completed / import_failed the modal import reports.
-    const reporter = createImportReporter({ entry: job.entry });
-    if (job.status === 'failed') reporter.report('failed', { source: job.source, reason: IMPORT_FAILURE_REASONS.WRITE_FAILED });
-    else if (job.status !== 'cancelled') reporter.report('completed', { source: job.source, count: job.imported, failed_count: job.failed });
+    // The same import_completed / import_failed the modal import reports,
+    // once: this card mounts on every visit to Home until it is dismissed.
+    // Storage that cannot be read or written reports nothing rather than
+    // reporting on every mount.
+    const key = importJobsReportedKey(userId);
+    void AsyncStorage.getItem(key).then(async raw => {
+      const reported = noteImportJobReported(raw, job.id);
+      if (!reported.fresh) return;
+      await AsyncStorage.setItem(key, reported.value);
+      reportImportJob(job);
+    }).catch(() => {});
     if (job.imported > 0) void markImportDone(userId, job.source, job.imported);
     onFinished?.(job);
   }, [userId, job, onFinished]);

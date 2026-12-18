@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import handler from '../src/index.js';
 import { fetchTMDB } from '../src/tmdb.js';
 
-test('serves preflight at Cloudflare without calling Supabase or the limiter', async () => {
+test('serves preflight at Cloudflare without calling the limiter', async () => {
   const response = await handler.fetch(new Request('https://proxy.example/?path=genre/movie/list', {
     method: 'OPTIONS',
     headers: { Origin: 'https://app.theplot.tv' },
@@ -14,39 +13,6 @@ test('serves preflight at Cloudflare without calling Supabase or the limiter', a
   assert.match(response.headers.get('Access-Control-Allow-Headers'), /authorization/);
   // Each preflight is a billable Worker request; the browser must remember it.
   assert.equal(response.headers.get('Access-Control-Max-Age'), '86400');
-});
-
-test('the Supabase fallback attaches the Worker key when the app sends none', async () => {
-  const originalFetch = globalThis.fetch;
-  const originalCaches = globalThis.caches;
-  const seen = [];
-  globalThis.fetch = async (url, init) => {
-    seen.push({ authorization: init.headers.get('Authorization'), apikey: init.headers.get('apikey') });
-    return Response.json({ genres: [] });
-  };
-  globalThis.caches = { default: { match: async () => null, put: async () => {} } };
-  const env = {
-    UPSTREAM: 'https://example.supabase.co/functions/v1/tmdb-proxy',
-    UPSTREAM_SHARED_SECRET: 'test-secret',
-    UPSTREAM_ANON_KEY: 'worker-anon',
-    RL: { limit: async () => ({ success: true }) },
-  };
-  try {
-    await handler.fetch(new Request('https://proxy.example/?path=genre/movie/list', {
-      headers: { Origin: 'https://app.theplot.tv' },
-    }), env, { waitUntil() {} });
-    // An old app build that still sends its own key keeps using it.
-    await handler.fetch(new Request('https://proxy.example/?path=genre/tv/list', {
-      headers: { Origin: 'https://app.theplot.tv', Authorization: 'Bearer client-anon', apikey: 'client-anon' },
-    }), env, { waitUntil() {} });
-    assert.deepEqual(seen, [
-      { authorization: 'Bearer worker-anon', apikey: 'worker-anon' },
-      { authorization: 'Bearer client-anon', apikey: 'client-anon' },
-    ]);
-  } finally {
-    globalThis.fetch = originalFetch;
-    globalThis.caches = originalCaches;
-  }
 });
 
 test('rejects an unapproved TMDB path before reaching TMDB', async () => {
@@ -110,18 +76,13 @@ test('supports a TMDB read token without putting it in the URL', async () => {
   }
 });
 
-test('keeps the existing Supabase path available when the Worker key is absent', async () => {
+test('answers 503 and calls nothing when the Worker key is absent', async () => {
   const originalFetch = globalThis.fetch;
   const originalCaches = globalThis.caches;
-  let requestedUrl;
-  let proxySecret;
-  globalThis.fetch = async (url, init) => {
-    requestedUrl = String(url);
-    proxySecret = init.headers.get('X-PLOT-TMDB-Proxy-Secret');
-    return Response.json({ genres: [] });
-  };
-  globalThis.caches = { default: { match: async () => null, put: async () => {} } };
+  globalThis.fetch = () => { throw new Error('unexpected fetch'); };
+  globalThis.caches = { default: { match: async () => null, put: async () => { throw new Error('a failure was cached'); } } };
   try {
+    // The Supabase fallback is gone: leftover settings from it change nothing.
     const response = await handler.fetch(new Request('https://proxy.example/?path=genre/movie/list', {
       headers: { Origin: 'https://app.theplot.tv' },
     }), {
@@ -129,9 +90,9 @@ test('keeps the existing Supabase path available when the Worker key is absent',
       UPSTREAM_SHARED_SECRET: 'test-secret',
       RL: { limit: async () => ({ success: true }) },
     }, { waitUntil() {} });
-    assert.match(requestedUrl, /^https:\/\/example\.supabase\.co\/functions\/v1\/tmdb-proxy\?/);
-    assert.equal(proxySecret, 'test-secret');
-    assert.equal(response.headers.get('X-Plot-Backend'), 'supabase');
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { error: 'TMDB proxy is not configured' });
+    assert.equal(response.headers.get('X-Plot-Backend'), 'none');
   } finally {
     globalThis.fetch = originalFetch;
     globalThis.caches = originalCaches;
@@ -166,19 +127,7 @@ test('allows the artwork image routes and forwards include_image_language', asyn
   }
 });
 
-test('the Supabase fallback allowlist includes the same artwork image routes', () => {
-  const source = readFileSync(new URL('../../../../../supabase/functions/tmdb-proxy/index.ts', import.meta.url), 'utf8');
-  for (const piece of [
-    '/^(movie|tv)\\/\\d+\\/images$/,',
-    '/^person\\/\\d+\\/images$/,',
-    '/^tv\\/\\d+\\/season\\/\\d+\\/images$/,',
-    "'include_image_language'",
-  ]) {
-    assert.ok(source.includes(piece), piece);
-  }
-});
-
-test('allows series content ratings through both proxies', async () => {
+test('allows series content ratings', async () => {
   const originalFetch = globalThis.fetch;
   let fetchedUrl;
   globalThis.fetch = async (url) => {
@@ -194,11 +143,9 @@ test('allows series content ratings through both proxies', async () => {
   } finally {
     globalThis.fetch = originalFetch;
   }
-  const source = readFileSync(new URL('../../../../../supabase/functions/tmdb-proxy/index.ts', import.meta.url), 'utf8');
-  assert.ok(source.includes('/^tv\\/\\d+\\/content_ratings$/,'));
 });
 
-test('allows the rating meaning lists through both proxies', async () => {
+test('allows the rating meaning lists', async () => {
   const originalFetch = globalThis.fetch;
   const fetched = [];
   globalThis.fetch = async (url) => {
@@ -216,8 +163,6 @@ test('allows the rating meaning lists through both proxies', async () => {
   } finally {
     globalThis.fetch = originalFetch;
   }
-  const source = readFileSync(new URL('../../../../../supabase/functions/tmdb-proxy/index.ts', import.meta.url), 'utf8');
-  assert.ok(source.includes('/^certification\\/(movie|tv)\\/list$/,'));
 });
 
 test('forwards only allow-listed parameters to TMDB', async () => {

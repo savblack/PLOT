@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@plot/core/supabase.js';
 import { loadCheckoutAvailability } from '@plot/core/checkoutAvailability.js';
-import { track, EVENTS } from '../lib/analytics.js';
+import { track } from '../lib/analytics.js';
 import { useBillingStatusResult } from '@plot/core/useBillingStatus.js';
 import { billingAccess, trialEligible } from '@plot/core/billing.js';
 import { PLANS_PAGE } from '../copy/plansPage.js';
@@ -114,19 +114,6 @@ export function usePremium(profile) {
     }
   }, [busy]);
 
-  const startTipCheckout = useCallback(async (amount, source = 'settings') => {
-    if (busy) return;
-    setBusy(true);
-    setError(null);
-    track(EVENTS.TIP_JAR_CLICKED, { source, amount });
-    try {
-      window.location.assign(await callBilling('tip', { amount }));
-    } catch (e) {
-      setError(e.message);
-      setBusy(false);
-    }
-  }, [busy]);
-
   return {
     ...billingAccess(billing),
     billing,
@@ -136,7 +123,6 @@ export function usePremium(profile) {
     // subscription on Plot's record, and the server has not said otherwise.
     trialEligible: promisesTrial,
     startCheckout,
-    startTipCheckout,
     openPortal,
     busy,
     error,

@@ -187,7 +187,6 @@ export const EVENTS = Object.freeze({
   // An affiliate "Sign up for <service>" link in Where to watch was tapped
   // (core/signupLinks.js). Properties: signupLinkClickProps.
   SIGNUP_LINK_CLICKED: 'signup_link_clicked',
-  TIP_JAR_CLICKED: 'tip_jar_clicked',
   // Plot's second paid-conversion type alongside premium_converted — a Ko-fi
   // tip (recognition-only, see kofi_supporters/is_supporter; grants no
   // entitlement). Fired server-side from supabase/functions/kofi-webhook via

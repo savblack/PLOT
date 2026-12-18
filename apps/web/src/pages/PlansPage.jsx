@@ -106,6 +106,9 @@ export default function PlansPage() {
   const isPremium = authState === 'signed-in' && premium.isPremium;
   // Manage subscription follows the billing relationship, as Settings does, not the entitlement.
   const canManage = authState === 'signed-in' && premium.canManage;
+  // The 7-day card trial is named only for an account whose billing read says
+  // it can have it. A signed-out visitor has no read, and gets the 14 days.
+  const cardTrial = authState === 'signed-in' && premium.billing != null && premium.billing.cardTrial !== false;
   // The "Watching with others" group left the catalog with the 2 Dec 2026 cuts
   // (follows, public profiles, adding people to lists), so nothing is filtered
   // by SHOW_SHARED_LISTS here any more.
@@ -168,7 +171,7 @@ export default function PlansPage() {
                 <span className="plan-per">{PLANS_PAGE.premium.period}</span>
               </div>
               <p className="plan-billed">{annual ? PLANS_PAGE.premium.annualBilled : PLANS_PAGE.premium.monthlyBilled}</p>
-              {premium.billing?.cardTrial !== false && <p className="plan-trial">{PLANS_PAGE.premium.trialNote}</p>}
+              <p className="plan-trial">{cardTrial ? PLANS_PAGE.premium.trialNote : PLANS_PAGE.premium.startNote}</p>
             </div>
             {canManage ? (
               <button className="btn btn-secondary" onClick={premium.openPortal} disabled={premium.busy}>
@@ -193,7 +196,7 @@ export default function PlansPage() {
         </div>
 
         <ul className="plans-assure">
-          {(premium.billing?.cardTrial !== false ? PLANS_PAGE.assurances : ASSURANCES_WITHOUT_CARD_TRIAL).map(line => <li key={line}><Tick />{line}</li>)}
+          {(cardTrial ? PLANS_PAGE.assurances : ASSURANCES_WITHOUT_CARD_TRIAL).map(line => <li key={line}><Tick />{line}</li>)}
         </ul>
 
         <section className="plans-compare" aria-labelledby="compare-title">

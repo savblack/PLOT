@@ -3,14 +3,13 @@
  * does and email when it stops showing articles, then again when it recovers.
  *
  * WHY: on 2026-11-06 the page showed its empty state for about an hour and
- * nothing alerted (fixed in #1463). .github/workflows/whats-on-health.yml was
- * the first watcher, but GitHub ran its 30-minute schedule once in 11.5 hours
- * and Cloudflare challenged its runners on most attempts. Cloudflare's cron
- * fires on time, so this is the watcher that actually alerts; the workflow
- * stays as a backup that records outages as GitHub issues.
+ * nothing alerted (fixed in #1463). A GitHub workflow (whats-on-health.yml)
+ * was the first watcher, but GitHub ran its 30-minute schedule once in 11.5
+ * hours and Cloudflare challenged its runners on most attempts. Cloudflare's
+ * cron fires on time, so this is the only watcher; the workflow was removed on
+ * 2026-12-18.
  *
- * "Broken" means exactly what it means for the workflow: both use
- * classifyWhatsOn from scripts/lib/whatsOnHealth.mjs.
+ * "Broken" is decided by classifyWhatsOn from scripts/lib/whatsOnHealth.mjs.
  *
  * One email per change, not one per run. The last state is kept in KV, so an
  * outage sends one "down" email, a reminder every REMIND_HOURS while it lasts,
@@ -43,7 +42,7 @@ async function attempt(url) {
 /**
  * Up to `attempts` reads, `waitMs` apart. Healthy if any read a good page;
  * broken if one read a bad page and none read a good one; blocked if every
- * attempt was refused. Same rule as scripts/check-whats-on.mjs.
+ * attempt was refused.
  */
 export async function probe(url, { attempts, waitMs }, read = attempt, wait = sleep) {
   let lastBroken = null;
