@@ -175,8 +175,9 @@ hand-port a core module into `apps/mobile/lib`, and read the rule in
 - **Supabase client** is a lazy `Proxy` — created after `configure()`. Web uses localStorage
   sessions; mobile injects AsyncStorage.
 - **TMDB never exposes its key to the browser.** Requests go browser → Cloudflare Worker
-  (rate limiting) → Supabase `tmdb-proxy` edge fn → TMDB. Frontend points at the Worker
-  (`VITE_TMDB_PROXY_URL`), *not* the edge function directly.
+  (rate limiting, cache, holds the key) → TMDB. Frontend points at the Worker
+  (`VITE_TMDB_PROXY_URL`). The Supabase `tmdb-proxy` edge function that once sat between
+  them was removed on 2026-12-18.
 - **PostHog** uses a cross-subdomain cookie so theplot.tv ↔ app.theplot.tv is one funnel;
   keep `apps/web/src/lib/analytics.js` and `website/js/config.js` in agreement.
   Analytics only runs on the three production hosts — the allowlist is in

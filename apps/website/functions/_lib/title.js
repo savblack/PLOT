@@ -166,8 +166,8 @@ async function tmdbGet(path, append) {
   url.searchParams.set('language', 'en-US');
   if (append) url.searchParams.set('append_to_response', append);
   const upstream = await fetch(url, { headers: { Origin: 'https://theplot.tv', Accept: 'application/json' } });
-  // The Worker can fall back to Supabase when its direct TMDB key is absent.
-  // Only the direct response is an egress reduction.
+  // The Worker marks an answer that came from TMDB. Anything else (its 503 when
+  // the key is missing, an error page) is not title data.
   if (!upstream.ok || upstream.headers.get('x-plot-backend') !== 'tmdb') throw new Error('direct TMDB unavailable');
   return upstream.json();
 }
