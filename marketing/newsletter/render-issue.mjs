@@ -1,6 +1,6 @@
-// Turns a drafted issue of "the week" into two files:
-//   the Substack body, with the front matter and GIF notes removed
-//   an email preview in the same words, plus the plot header and footer
+// Checks a drafted issue of "the week" and writes its email preview, in the
+// same words plus the plot header and footer. The web page is not a file:
+// publish-issue.mjs puts the issue on the What's On review board.
 // It does not rewrite sentences. write-issue.mjs is what drafts them. See THE-WEEK.md.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, basename, join } from 'node:path';
@@ -160,18 +160,18 @@ export function lintIssue(issue) {
   }
 
   const subject = issue.subject.trim();
-  if (subject.length < 8) problems.push('Write a subject. It is also the Substack title.');
+  if (subject.length < 8) problems.push('Write a subject. It is the email subject.');
   if (/^this week in film\s*&\s*tv\b/i.test(subject)) {
     problems.push('That subject belongs to the old generated digest.');
   }
 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(issue.date)) problems.push('date is YYYY-MM-DD.');
   else if (subject !== `Week of ${weekLabel(issue.date)}`) {
-    problems.push(`The subject is Week of ${weekLabel(issue.date)}. It is the Substack title and email subject.`);
+    problems.push(`The subject is Week of ${weekLabel(issue.date)}. It is the email subject.`);
   }
 
   const preview = issue.previewText?.trim() || '';
-  if (!preview || preview.length > 160) problems.push('Write preview_text: a specific Substack preview of 1 to 160 characters.');
+  if (!preview || preview.length > 160) problems.push('Write preview_text: a specific preview of 1 to 160 characters.');
   const body = issue.body;
   const firstBlock = body.trim().split(/\n{2,}/)[0] || '';
   if (/^(?:!\[|Image:|TRAILER:|#{1,3}\s)/.test(firstBlock.trim())) {
@@ -392,10 +392,6 @@ export function gifNotes(body) {
   return body.split('\n').map((line) => line.trim()).filter((line) => GIF_LINE.test(line));
 }
 
-export function renderSubstack(issue) {
-  return publishedBody(issue.body).replace(/^TRAILER: /gm, '') + '\n';
-}
-
 export function renderEmail(issue, { unsubscribeUrl = '{{unsubscribe_url}}', review = false } = {}) {
   const label = weekLabel(issue.date);
   const body = review ? issue.body : publishedBody(issue.body);
@@ -445,16 +441,14 @@ export function renderIssueFile(path) {
   const illustrated = { ...issue };
   const emailPath = join(dir, `${stem}.email.html`);
   const reviewPath = join(dir, `${stem}.review.html`);
-  const substackPath = join(dir, `${stem}.substack.md`);
   writeFileSync(emailPath, renderEmail(illustrated));
   writeFileSync(reviewPath, renderEmail(illustrated, { review: true }));
-  writeFileSync(substackPath, renderSubstack(illustrated));
   const previewPath = join(dir, `${stem}.preview.txt`);
   writeFileSync(previewPath, `${issue.previewText.trim()}\n`);
   const notes = gifNotes(issue.body);
   const gifsPath = join(dir, `${stem}.gifs.txt`);
   if (notes.length) writeFileSync(gifsPath, `${notes.join('\n')}\n`);
-  return { emailPath, reviewPath, substackPath, previewPath, gifsPath: notes.length ? gifsPath : '', subject: issue.subject };
+  return { emailPath, reviewPath, previewPath, gifsPath: notes.length ? gifsPath : '', subject: issue.subject };
 }
 
 const isMain = process.argv[1] && process.argv[1].endsWith('render-issue.mjs');
@@ -466,7 +460,6 @@ if (isMain) {
   }
   try {
     const out = renderIssueFile(path);
-    console.log(out.substackPath);
     console.log(out.emailPath);
     console.log(out.reviewPath);
     console.log('Preview only. The unsubscribe link is a token until each recipient gets their own.');

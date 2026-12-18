@@ -5,6 +5,7 @@
  * Served via a Vercel rewrite from the static site:
  *   /whats-on            -> GET  <fn>/           index (featured + daily wire)
  *   /whats-on?type=x     -> GET  <fn>/?type=x    filtered by post type
+ *   /whats-on?type=the_week                       the weekly roundup, every issue
  *   /whats-on?page=2     -> GET  <fn>/?page=2    older entries
  *   /whats-on/<slug>     -> GET  <fn>/<slug>     entry page (with OG tags)
  *
@@ -37,6 +38,7 @@ import { articleBylineHtml, articleDateModified, articleJsonLd, filterIndexableP
 import { clampDescription, fitTitle } from '../_shared/seoText.ts';
 import { reportError } from '../_shared/posthogLog.ts';
 import { labelRelease } from '../_shared/countdownDate.ts';
+import { isTheWeek, renderTheWeekBlock, theWeekPlainText, THE_WEEK_CSS, THE_WEEK_FILTER, THE_WEEK_LABEL, THE_WEEK_SERIES } from '../_shared/theWeek.js';
 
 const SITE = 'https://theplot.tv';
 const APP = 'https://app.theplot.tv';
@@ -184,6 +186,8 @@ const TYPE_META: Record<string, { label: string; tone: string }> = {
 const FILTERS: { key: string | null; label: string }[] = [
   { key: null, label: 'Latest' },
   { key: 'upcoming', label: 'This week' },
+  // The Monday roundup. A guide row marked payload.series, not a post_type.
+  { key: THE_WEEK_FILTER, label: THE_WEEK_LABEL },
   { key: 'now_streaming', label: 'New at home' },
   { key: 'countdown', label: 'Coming soon' },
   { key: 'trailer', label: 'First look' },
@@ -193,7 +197,7 @@ type TmdbRef = { media_type: string; tmdb_id?: number; id?: number; title: strin
 type WatchProvider = { provider_id: number; provider_name: string; logo_path?: string | null };
 type FeedPost = {
   slug: string;
-  copy: { page_title?: string; page_body?: string[]; hero_image?: string; inline_titles?: boolean } | null;
+  copy: { page_title?: string; page_body?: string[]; hero_image?: string; inline_titles?: boolean; dek?: string } | null;
   media: { portrait_path?: string; landscape_path?: string }[] | null;
   post_type: string;
   scheduled_for: string;
@@ -206,6 +210,8 @@ type FeedPost = {
     // JustWatch feed has not listed it yet (common on premiere day).
     home_kind?: string | null;
     kind?: string | null;
+    // 'the_week' marks an issue of the weekly roundup (_shared/theWeek.js).
+    series?: string | null;
     trailer_url?: string | null;
     when_label?: string | null;
     title?: { title?: string | null; where?: string | null } | null;
@@ -249,6 +255,9 @@ const postShareImage = (p: FeedPost) => {
   return typeof hero === 'string' && /^https?:\/\//.test(hero) ? hero : OG_FALLBACK;
 };
 const postBody = (p: FeedPost) => (Array.isArray(p.copy?.page_body) ? p.copy.page_body : []);
+// The one-line summary under a headline. A roundup's body is markdown, so it
+// carries its own summary; every other post uses its first prose paragraph.
+const postDek = (p: FeedPost) => (isTheWeek(p) ? String(p.copy?.dek || '').trim() : articleExcerpt(postBody(p)));
 const entryUrl = (p: FeedPost) => `${SITE}${FEED_PATH}/${p.slug}`;
 
 const providerLogo = (path: string | null | undefined) =>
@@ -429,6 +438,7 @@ const HOME_KIND_LABEL: Record<string, string> = { streaming: 'Now streaming', re
 const kicker = (p: Pick<FeedPost, 'post_type' | 'payload'>, featured = false, showGuide = false) => {
   const m = TYPE_META[p.post_type];
   if (!m) return '';
+  if (isTheWeek(p)) return `<span class="kick${featured ? ' featured' : ''}">${esc(THE_WEEK_LABEL)}</span>`;
   // Every long-form piece is a guide, so the chip says nothing in a list.
   if (p.post_type === 'guide' && !showGuide) return '';
   const label = (p.post_type === 'now_streaming' && HOME_KIND_LABEL[p.payload?.home_kind ?? '']) || m.label;
@@ -807,6 +817,7 @@ ${head}
   .post-body p { font-size: 1.06rem; color: var(--body); margin-bottom: 24px; }
   .post-body p.lede { font-weight: 600; color: var(--ink); margin-bottom: 30px; }
 ${ARTICLE_TABLE_CSS}
+${THE_WEEK_CSS}
   .endcta { display: flex; align-items: center; justify-content: space-between; gap: 32px; margin-top: 52px; padding: 28px 32px; background: var(--paper); border-radius: 20px; }
   .endcta .ec-title { display: block; font-family: var(--display); font-weight: 700; font-size: 1.6rem; line-height: 1.05; letter-spacing: -0.03em; }
   .endcta .ec-sub { display: block; color: var(--mut); font-size: 0.9rem; margin-top: 8px; }
@@ -998,7 +1009,7 @@ ${FOOTER_HTML}
 
 const entryRow = (p: FeedPost) => {
   const img = postImage(p);
-  const dek = articleExcerpt(postBody(p));
+  const dek = postDek(p);
   return `<a class="row${img ? '' : ' text-led'}" href="${FEED_PATH}/${esc(p.slug)}">
     <span class="row-main">${kicker(p)}
     <span class="row-t">${esc(postTitle(p))}</span>
@@ -1018,7 +1029,7 @@ const moreCard = (p: FeedPost) => {
 
 const featuredHero = (p: FeedPost) => {
   const img = postImage(p);
-  const dek = articleExcerpt(postBody(p));
+  const dek = postDek(p);
   return `<a class="feature card r3${img ? '' : ' text-led'}" href="${FEED_PATH}/${esc(p.slug)}">
     ${img ? `<div class="f-media"><img src="${esc(img)}" alt=""></div>` : ''}
     <div class="f-text">
@@ -1204,6 +1215,7 @@ const STREAMING_SIZE = 4;
 const COUNTDOWN_SIZE = 6;
 const ON_THIS_DAY_SIZE = 4;
 const TRAILER_SIZE = 2;
+const WEEK_SIZE = 2;
 // Dedicated per-category queries fetch this many extra so a section can still
 // fill up even if every hero slot happens to land in that same category.
 const CATEGORY_BUFFER = HERO_RAIL_SIZE + 1;
@@ -1235,6 +1247,18 @@ const railRow = (p: FeedPost) => {
     <span class="rail-date sc">${esc(d)}</span>
   </a>`;
 };
+
+// The weekly roundup's own section: the newest issues, each with its one-line
+// summary, since an issue's headline is only its date.
+const weekRows = (posts: FeedPost[]) => posts.map((p) => {
+  const img = postImage(p);
+  const dek = postDek(p);
+  return `<a class="rail-row r3${img ? '' : ' text-led'}" href="${FEED_PATH}/${esc(p.slug)}">
+    ${img ? `<img class="rail-thumb" src="${esc(img)}" alt="" loading="lazy">` : ''}
+    <span class="rail-body"><span class="rail-t">${esc(postTitle(p))}</span>${dek ? `<span class="row-dek">${esc(dek)}</span>` : ''}</span>
+    <span class="rail-date sc">${esc(fmtShortDate(p.scheduled_for))}</span>
+  </a>`;
+}).join('');
 
 const streamingShelf = (posts: FeedPost[]) => `<div class="shelf">${posts.map((p) => {
   const img = postImage(p);
@@ -1336,8 +1360,8 @@ const tailList = (posts: FeedPost[]) => sectionCard('More updates', undefined,
   `<div class="tail-list">${posts.map((p) => `<a href="${FEED_PATH}/${esc(p.slug)}"><span>${esc(postTitle(p))}</span><span class="meta">${esc(fmtShortDate(p.scheduled_for))}</span></a>`).join('')}</div>`, true);
 
 // ── Newsletter signup ─────────────────────────────────────────────
-// There is no archive: the digest goes out by email and lives only there,
-// so this form is the whole of the newsletter on the site. It sits at the
+// The issues are published here as the weekly roundup; this form is how a
+// reader gets them by email. It sits at the
 // foot of What's On under #newsletter, where the /newsletter redirects land.
 // Posts to theplot.tv/api/newsletter (the same proxy the homepage form uses),
 // including the honeypot field that endpoint expects.
@@ -1502,6 +1526,10 @@ const handle = async (req: Request): Promise<Response> => {
     .in('status', VISIBLE_STATUSES)
     .lte('scheduled_for', new Date().toISOString());
 
+  // Issues of the weekly roundup: guide rows marked payload.series.
+  const weekOnly = <Q extends ReturnType<typeof baseQuery>>(query: Q) =>
+    query.eq('post_type', 'guide').filter('payload->>series', 'eq', THE_WEEK_SERIES) as Q;
+
   // Articles sitemap: every visible /whats-on entry (proxied to theplot.tv/
   // sitemap-articles.xml). Mirrors the title-page sitemap mode.
   if (url.searchParams.get('sitemap') === '1') {
@@ -1519,8 +1547,9 @@ const handle = async (req: Request): Promise<Response> => {
   // Reserved keyword: the persistent trending-chart page.
   if (slug === 'chart') return await renderChart(supabase);
 
-  // Reserved keyword: the retired newsletter pages. There is no archive and no
-  // /newsletter page — the signup is a section of What's On. theplot.tv/
+  // Reserved keyword: the retired newsletter pages. There is no /newsletter
+  // page — the signup is a section of What's On, and the issues themselves are
+  // the weekly roundup (?type=the_week). theplot.tv/
   // newsletter[/*] is redirected at the Pages proxy (which doesn't forward a
   // 3xx Location from here); this covers a direct hit on the function.
   if (slug === 'newsletter' || slug?.startsWith('newsletter/')) {
@@ -1528,7 +1557,8 @@ const handle = async (req: Request): Promise<Response> => {
   }
 
   if (!slug) {
-    const type = TYPE_META[url.searchParams.get('type') || ''] ? url.searchParams.get('type') : null;
+    const typeParam = url.searchParams.get('type') || '';
+    const type = typeParam === THE_WEEK_FILTER || TYPE_META[typeParam] ? typeParam : null;
     const pageNum = Math.min(Math.max(parseInt(url.searchParams.get('page') || '1', 10) || 1, 1), 100);
 
     const rawQ = (url.searchParams.get('q') || '').replace(/\s+/g, ' ').trim().slice(0, 80);
@@ -1613,6 +1643,7 @@ const handle = async (req: Request): Promise<Response> => {
         countdownResult,
         trailerResult,
         onThisDayResult,
+        weekResult,
         { latest: chartLatest, prior: chartPrior },
       ] = await Promise.all([
         baseQuery().order('scheduled_for', { ascending: false }).limit(HOME_BATCH),
@@ -1620,6 +1651,7 @@ const handle = async (req: Request): Promise<Response> => {
         baseQuery().eq('post_type', 'countdown').order('scheduled_for', { ascending: false }).limit(COUNTDOWN_SIZE * 4 + CATEGORY_BUFFER),
         baseQuery().eq('post_type', 'trailer').order('scheduled_for', { ascending: false }).limit(TRAILER_SIZE + CATEGORY_BUFFER),
         baseQuery().eq('post_type', 'on_this_day').order('scheduled_for', { ascending: false }).limit(ON_THIS_DAY_SIZE),
+        weekOnly(baseQuery()).order('scheduled_for', { ascending: false }).limit(WEEK_SIZE),
         fetchTrendingSnapshots(supabase),
       ]);
       const batchData = rows(batchResult);
@@ -1627,10 +1659,13 @@ const handle = async (req: Request): Promise<Response> => {
       const countdownData = rows(countdownResult);
       const trailerData = rows(trailerResult);
       const onThisDayData = rows(onThisDayResult);
+      const week = (rows(weekResult) || []) as FeedPost[];
       // Countdowns and On this day posts have their own sidebar sections, so
       // they stay out of the feed column's lead, stories and More updates.
       const SIDEBAR_ONLY = new Set(['countdown', 'on_this_day']);
-      const batch = ((batchData || []) as FeedPost[]).filter((p) => !SIDEBAR_ONLY.has(p.post_type));
+      // The weekly roundup has its own section in the feed column, so an issue
+      // is never also the lead or a story row.
+      const batch = ((batchData || []) as FeedPost[]).filter((p) => !SIDEBAR_ONLY.has(p.post_type) && !isTheWeek(p));
 
       if (!batch.length) {
         return page(FEED_SEO_TITLE, head, `${titleRow}<p style="margin-top:48px;color:var(--mut);font-weight:300;">First update lands soon.</p>${aboutCard('whats_on')}`, 200, 'whats-on', SHORT_CACHE, closerSection('whats_on'));
@@ -1674,6 +1709,7 @@ const handle = async (req: Request): Promise<Response> => {
       const main = [
         featuredHero(lead),
         ...stories.slice(0, 2),
+        week.length ? sectionCard(THE_WEEK_LABEL, `${FEED_PATH}?type=${THE_WEEK_FILTER}`, weekRows(week)) : '',
         streaming.length ? sectionCard('New at home', `${FEED_PATH}?type=now_streaming`, streamingShelf(streaming)) : '',
         ...stories.slice(2, 4),
         trailer.length ? sectionCard('First look', `${FEED_PATH}?type=trailer`, firstLookCards(trailer)) : '',
@@ -1704,7 +1740,8 @@ const handle = async (req: Request): Promise<Response> => {
     let query = baseQuery()
       .order('scheduled_for', { ascending: false })
       .range(offset, offset + PAGE_SIZE); // one extra row to detect another page
-    if (type) query = query.eq('post_type', type);
+    if (type === THE_WEEK_FILTER) query = weekOnly(query);
+    else if (type) query = query.eq('post_type', type);
     const data = rows(await query);
 
     const posts = ((data || []) as FeedPost[]);
@@ -1758,8 +1795,9 @@ const handle = async (req: Request): Promise<Response> => {
   const body = postBody(typed);
   // The first paragraph alone is often one short sentence ("too short" in
   // audits), so keep adding paragraphs until there is enough to summarise.
-  let summary = '';
-  for (const block of body) {
+  // A roundup carries its own one-line summary; its body is markdown.
+  let summary = isTheWeek(typed) ? postDek(typed) : '';
+  for (const block of isTheWeek(typed) ? [] : body) {
     const prose = articleExcerpt([block]);
     if (prose) summary = summary ? `${summary} ${prose}` : prose;
     if (summary.length >= 110) break;
@@ -1807,6 +1845,39 @@ ${noindex ? '<meta name="robots" content="noindex,follow">\n' : ''}<meta name="d
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="${esc(shareImg)}">
 <script type="application/ld+json">${jsonLd}</script>`;
+
+  // The weekly roundup is one long letter with its own artwork, trailers and
+  // save links in the text, so it takes none of the title modules below.
+  if (isTheWeek(typed)) {
+    const weekWords = body.map(theWeekPlainText).join(' ').split(/\s+/).filter(Boolean).length;
+    const weekHtml = body.map((block, i) => renderTheWeekBlock(block, { lede: i === 0 })).join('');
+    const weekResp = page(fitTitle([`${title} · Plot`, title]), head, `
+    <nav class="crumbs" aria-label="Breadcrumb">
+      <a href="${SITE}">Home</a><span class="sep2">/</span><a href="${FEED_PATH}">What's On</a><span class="sep2">/</span><a href="${FEED_PATH}?type=${THE_WEEK_FILTER}">${esc(THE_WEEK_LABEL)}</a>
+    </nav>
+    <article class="post r2${hero ? '' : ' text-led'}">
+      <header class="post-head">
+        ${articleBylineHtml({ date: fmtDate(typed.scheduled_for), readMins: Math.max(1, Math.round(weekWords / 220)), esc })}
+        <h1>${esc(title)}</h1>
+      </header>
+      ${hero ? `<figure class="hero"><img src="${esc(hero)}" alt=""></figure>` : ''}
+      <div class="post-body tw">
+        ${weekHtml}
+      </div>
+      ${articleSignupPromptHtml({ app: APP, slug: typed.slug, placement: 'whats_on_article_end' })}
+    </article>
+    <div class="post-cards">
+      ${aboutCard('whats_on_article')}
+    </div>
+    ${more}
+    <div class="post-foot"><a class="back sc" href="${FEED_PATH}">&larr; All updates</a></div>
+    <div class="post-cards">
+      ${subscribeForm('whats_on_article')}
+    </div>
+  `, 200, 'whats-on', ARTICLE_CACHE);
+    if (noindex) weekResp.headers.set('X-Robots-Tag', 'noindex,follow');
+    return weekResp;
+  }
 
   // The poster grid belongs to long-form, multi-title guides. Ordinary article
   // pages use their single, combined title/save/watch module below instead.

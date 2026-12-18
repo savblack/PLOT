@@ -11,6 +11,7 @@
 import { parseCommand, looksLikeAttempt, HELP_TEXT, WEEK_SCOPED, BOT_MARKER } from './reviewCommands.js';
 import { dueDateFor } from './reviewTitle.js';
 import { articleLink, reason } from './postSummary.js';
+import { isTheWeek, theWeekNotionBlocks, THE_WEEK_LABEL } from './theWeek.js';
 import { commandForStatusName, guardIncomingStatus } from './reviewActions.js';
 
 export { commandForStatusName, guardIncomingStatus, WEEK_SCOPED, BOT_MARKER, HELP_TEXT };
@@ -284,12 +285,18 @@ export const blocksForPost = (post, supabaseUrl) => {
       type: 'heading_2',
       heading_2: { rich_text: textChunk(copy.page_title || 'Article') },
     });
-    for (const para of copy.page_body || []) {
-      blocks.push({
-        object: 'block',
-        type: 'paragraph',
-        paragraph: { rich_text: textChunk(para) },
-      });
+    if (isTheWeek(post)) {
+      // The weekly roundup is stored as markdown blocks. Show it as it will
+      // read on the site: headings, artwork, trailers and working links.
+      blocks.push(...theWeekNotionBlocks(copy.page_body));
+    } else {
+      for (const para of copy.page_body || []) {
+        blocks.push({
+          object: 'block',
+          type: 'paragraph',
+          paragraph: { rich_text: textChunk(para) },
+        });
+      }
     }
   } else {
     blocks.push({
@@ -357,7 +364,7 @@ export const propertiesForPost = (post, now = new Date()) => {
     [PROPS.title]: { title: textChunk(articleTitle(post).slice(0, 2000)) },
     [PROPS.scheduled]: { date: { start: dueDateFor(post) } },
     [PROPS.articleUrl]: { url: articleLink(post) },
-    [PROPS.postType]: { rich_text: textChunk(String(post.post_type ?? '').replace(/_/g, ' ')) },
+    [PROPS.postType]: { rich_text: textChunk(isTheWeek(post) ? THE_WEEK_LABEL : String(post.post_type ?? '').replace(/_/g, ' ')) },
     [PROPS.social]: { rich_text: textChunk(social) },
     [PROPS.postId]: { rich_text: textChunk(String(post.id ?? '')) },
   };

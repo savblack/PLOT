@@ -1,6 +1,7 @@
 // Drafts one issue of the week with the same copy-worker CLI that writes
 // What's On. The model writes the letter. render-issue.mjs then checks it
-// and emits the Substack post and the email preview. Nothing is sent.
+// and emits the email preview, and publish-issue.mjs puts it on the What's On
+// review board. Nothing is public or sent until Savannah approves it there.
 import { spawnSync } from 'node:child_process';
 import { closeSync, constants, copyFileSync, fstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync, existsSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -11,6 +12,7 @@ import { runCli, availableRunners, copyWorkerEnv, copyWorkerSandboxProfile } fro
 import { getSupabase } from '../lib/supabase.mjs';
 import { recentSnapshots, withMovement } from '../lib/trending.mjs';
 import { lintIssue, parseIssue, renderIssueFile } from './render-issue.mjs';
+import { publishIssue } from './publish-issue.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..');
@@ -98,9 +100,9 @@ export function buildPrompt({ date, chart }) {
   return [
     `Write the Monday letter for ${date}.`,
     'Read THE-WEEK.md and VOICE.md in this directory. They are the contract.',
-    'You draft the letter for Savannah to review in Notion. Nothing is copied to Brevo or sent until she approves. Deliver polished prose rather than relying on her to rewrite it.',
-    'Substack readers reject a letter that sounds assembled. The contract is how you avoid that. Do not mention a model.',
-    'Set subject exactly to Week of Month Day, using the issue date. It is both the Substack title and the email subject. Include preview_text in front matter for every issue: one lively, specific sentence of at most 160 characters covering two or three issue highlights, without repeating the date-led subject or claiming facts outside the issue. It is the Substack description and email preheader. Save the same text in the Notion Substack preview property alongside the review draft.',
+    'You draft the letter for Savannah to review in Notion. Nothing is published on What\'s On, copied to Brevo or sent until she approves. Deliver polished prose rather than relying on her to rewrite it.',
+    'Readers reject a letter that sounds assembled. The contract is how you avoid that. Do not mention a model.',
+    'Set subject exactly to Week of Month Day, using the issue date. It is the email subject. Include preview_text in front matter for every issue: one lively, specific sentence of at most 160 characters covering two or three issue highlights, without repeating the date-led subject or claiming facts outside the issue. It is the summary line under the issue on What\'s On and the email preheader.',
     'Write issue.md in this directory and no other file. Do not turn in a file you already know will fail.',
     `Front matter date is ${date}. Front matter author is plot.`,
     'People on Plot is paused. Do not include that section. Do not mention how many people use Plot.',
@@ -182,7 +184,7 @@ export async function writeIssue({ date = issueDate(), runner } = {}) {
     const problems = lintIssue(issue);
     if (problems.length) {
       writeFileSync(join(tmpdir(), 'the-week-failed.md'), draft);
-      throw new Error(`Draft failed the Substack check:\n${problems.join('\n')}`);
+      throw new Error(`Draft failed the issue check:\n${problems.join('\n')}`);
     }
     const issuesDir = join(HERE, 'issues');
     mkdirSync(issuesDir, { recursive: true });
@@ -199,14 +201,20 @@ const isMain = process.argv[1] && process.argv[1].endsWith('write-issue.mjs');
 if (isMain) {
   const dateFlag = process.argv.indexOf('--date');
   const runnerFlag = process.argv.indexOf('--runner');
+  // --no-queue keeps the draft as files only. Otherwise the checked issue goes
+  // to the What's On review board at needs_review, which is not public.
+  const queue = !process.argv.includes('--no-queue');
   writeIssue({
     date: dateFlag === -1 ? issueDate() : process.argv[dateFlag + 1],
     runner: runnerFlag === -1 ? undefined : process.argv[runnerFlag + 1],
-  }).then((out) => {
+  }).then(async (out) => {
     console.log(out.path);
-    console.log(out.substackPath);
     console.log(out.emailPath);
     if (out.gifsPath) console.log(out.gifsPath);
+    if (!queue) return;
+    const queued = await publishIssue(out.path);
+    if (queued.action === 'refuse') throw new Error(queued.reason);
+    console.log(`On the What's On Articles board for review: ${queued.title}`);
   }).catch((error) => {
     console.error(error.message || error);
     process.exit(1);
