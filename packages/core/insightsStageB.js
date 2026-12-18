@@ -102,6 +102,14 @@ export function insightPeriodFor(period, premium) {
 }
 
 /**
+ * Where this device keeps the last watching type the Insights page worked out,
+ * by name. The Library's Insights card shows it without repeating the page's
+ * lookups (the type needs TMDB details for a year of history).
+ * @param {string} userId
+ */
+export const insightsTypeKey = (userId) => `plot.insights.type.${userId}`;
+
+/**
  * Everything the page draws for one period.
  * @param {{
  *   entries: any[],
@@ -118,6 +126,8 @@ export function insightsSummary({ entries, period, premium = false, now = new Da
   const type = watchingType(entries, { now, details, genreName });
   return {
     count: rows.length,
+    // The watching type by name, for the Library's Insights card (insightsTypeKey).
+    type: type ? { id: type.id, name: type.name } : null,
     tiles: insightTiles({ rows, details, premium, now, compare }),
     kindBars: insightKindBars(rows),
     taste: {
