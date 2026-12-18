@@ -295,3 +295,79 @@ test('a sentence makes at most four keyword searches and sets at most two subjec
   const request = await pickerRequestFromText('movies about zoos, with robots, featuring pirates', { ...CTX, findKeywordIds: all.find });
   assert.deepEqual(request.options.subjects.map(s => s.name), ['zoos', 'robots']);
 });
+
+// ── "Like Succession": a title, found by the app's own search ───────────────
+// Ids in these results are stand-ins handed to the function, not TMDB's.
+
+test('the words after "like" are a title, cut out so the rules do not read them', () => {
+  const read = (text) => readPickerText(text, CTX);
+  assert.equal(read('a show like Succession').like, 'succession');
+  assert.equal(read('a movie similar to Heat from the 90s').like, 'heat');
+  assert.equal(read('shows like Breaking Bad under 45 minutes').like, 'breaking bad');
+  // "Good" in the title is not a rating, and the clause after "but" is still read.
+  const place = read('something like The Good Place but funny');
+  assert.equal(place.like, 'the good place');
+  assert.deepEqual(place.matched, ['moods']);
+  assert.equal(place.options.minScore, null);
+});
+
+test('"like" as a verb, or before words the rules read in full, is not a title', () => {
+  const like = (text) => readPickerText(text, CTX).like;
+  assert.equal(like("i'd like a funny movie"), null);
+  assert.equal(like('i feel like a comedy'), null);
+  assert.equal(like('something like a thriller'), null);
+  assert.equal(like('a funny movie under 2 hours'), null);
+});
+
+test('findPickerTitle takes only an exact name, the asked kind first, then the best known', async () => {
+  const { findPickerTitle } = await import('../../pickerFromText.js');
+  const results = [
+    { id: 1, media_type: 'movie', title: 'Succession', release_date: '2011-05-01', popularity: 2 },
+    { id: 2, media_type: 'tv', name: 'Succession', first_air_date: '2018-06-03', popularity: 90 },
+    { id: 3, media_type: 'tv', name: 'The Succession Game', first_air_date: '2020-01-01', popularity: 99 },
+    { id: 4, media_type: 'person', name: 'Succession' },
+  ];
+  const client = { search: async () => ({ results }) };
+  assert.deepEqual(await findPickerTitle('succession', null, client), { id: 2, mediaType: 'tv', title: 'Succession', year: '2018' });
+  assert.equal((await findPickerTitle('succession', 'movie', client)).id, 1);
+  assert.equal(await findPickerTitle('the succession', null, client).then(t => t.id), 2);
+  assert.equal(await findPickerTitle('succession games', null, client), null);
+  // A name before its subtitle counts.
+  const rings = { search: async () => ({ results: [{ id: 9, media_type: 'movie', title: 'The Lord of the Rings: The Two Towers', release_date: '2002-12-18', popularity: 5 }] }) };
+  assert.equal((await findPickerTitle('lord of the rings', null, rings)).id, 9);
+  await assert.rejects(findPickerTitle('succession', null, { search: async () => null }));
+});
+
+test('a request takes the kind of the title when no movie or show was said', async () => {
+  const off = { findKeywordIds: null };
+  const show = { id: 2, mediaType: 'tv', title: 'Succession', year: '2018' };
+  const asked = [];
+  const findTitle = async (words, prefer) => { asked.push([words, prefer]); return show; };
+  const request = await pickerRequestFromText('something funny like Succession under 30 minutes', { ...CTX, ...off, findTitle });
+  assert.deepEqual(asked, [['succession', null]]);
+  assert.deepEqual(request.options.like, show);
+  assert.equal(request.options.mediaType, 'tv');
+  // Read again as a show: an episode length and the show's Funny genres.
+  assert.equal(request.options.maxEpisodeRuntime, 30);
+  assert.equal(request.options.maxRuntime, null);
+  assert.deepEqual(request.options.genreIds, MOOD_GENRES.funny.tv);
+  assert.deepEqual(request.matched, ['length', 'moods', 'like']);
+
+  // Movie or show said: that kind is asked for first and kept, whatever comes back.
+  const said = await pickerRequestFromText('a movie like Succession', { ...CTX, ...off, findTitle });
+  assert.deepEqual(asked[1], ['succession', 'movie']);
+  assert.equal(said.options.mediaType, 'movie');
+  assert.deepEqual(said.options.like, show);
+});
+
+test('a title that is not found, or a search that fails or is off, leaves the rest standing', async () => {
+  const off = { findKeywordIds: null };
+  const none = await pickerRequestFromText('a show like Zzyzx Qqq', { ...CTX, ...off, findTitle: async () => null });
+  assert.deepEqual(none.matched, ['type']);
+  assert.equal(none.options.like, undefined);
+  const failed = await pickerRequestFromText('a show like Succession', { ...CTX, ...off, findTitle: async () => { throw new Error('offline'); } });
+  assert.deepEqual(failed.matched, ['type']);
+  assert.equal(await pickerRequestFromText('like Succession', { ...CTX, ...off, findTitle: null }), null);
+  const alone = await pickerRequestFromText('like Succession', { ...CTX, ...off, findTitle: async () => ({ id: 2, mediaType: 'tv', title: 'Succession', year: '2018' }) });
+  assert.deepEqual(alone.matched, ['like']);
+});

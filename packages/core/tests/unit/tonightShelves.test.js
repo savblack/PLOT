@@ -145,6 +145,10 @@ test('a typed subject counts as a filter, and Clear all takes it off', async () 
   assert.equal(moodFiltersOn(about), true);
   assert.deepEqual(clearMoodFilters(about).subjects, []);
   assert.equal(moodFiltersOn(clearMoodFilters(about)), false);
+  const like = { ...base, like: { id: 500, mediaType: 'tv', title: 'Succession', year: '2018' } };
+  assert.equal(moodFiltersOn(like), true);
+  assert.equal(clearMoodFilters(like).like, null);
+  assert.equal('like' in clearMoodFilters(base), false);
   // A request without one keeps its shape.
   assert.equal('subjects' in clearMoodFilters(base), false);
 });

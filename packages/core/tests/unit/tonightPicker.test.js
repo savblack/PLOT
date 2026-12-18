@@ -579,3 +579,77 @@ test('a subject survives being stored, and a watchlist title must carry it', asy
   // A discover result lists no keywords: TMDB already matched it.
   assert.equal(matchesOptions(title, plain, []), true);
 });
+
+// ── "Like a title" (pickerFromText.js). Ids are stand-ins, not TMDB's. ──────
+
+const LIKE = { id: 500, mediaType: 'tv', title: 'Succession', year: '2018' };
+const rec = (id, over = {}) => ({ id, name: `Show ${id}`, poster_path: '/p.jpg', first_air_date: '2019-01-01', genre_ids: [18], vote_average: 8, original_language: 'en', ...over });
+
+test('resolvePickerLike reads keywords, genres and recommendations once, and forgets a failure', async () => {
+  const { resolvePickerLike, _resetPickerCache } = await import('../../tonightPicker.js');
+  _resetPickerCache();
+  let calls = 0;
+  const client = { getTVDetails: async () => { calls += 1; return { keywords: { results: [{ id: 7 }, { id: 8 }] }, genres: [{ id: 18 }], recommendations: { results: [rec(1)] } }; } };
+  const found = await resolvePickerLike(LIKE, client);
+  assert.deepEqual([found.keywordIds, found.genreIds, found.recs.length, found.title], [[7, 8], [18], 1, 'Succession']);
+  await resolvePickerLike(LIKE, client);
+  assert.equal(calls, 1);
+  _resetPickerCache();
+  await assert.rejects(resolvePickerLike(LIKE, { getTVDetails: async () => null }));
+  assert.equal((await resolvePickerLike(LIKE, client)).keywordIds.length, 2);
+  _resetPickerCache();
+});
+
+test('loadLikePool keeps the recommendations that fit, without the title itself or watched ones', async () => {
+  const { loadLikePool } = await import('../../tonightPicker.js');
+  const like = { ...LIKE, keywordIds: [7], genreIds: [18], recs: [
+    rec(1), rec(2, { vote_average: 5 }), rec(3, { first_air_date: '1995-01-01' }), rec(4), rec(500), rec(5, { poster_path: null }), rec(6, { original_language: 'ko' }),
+  ] };
+  const options = opts({ mediaType: 'tv', onlyServices: false, minScore: 7, era: '2010s', language: 'en', like });
+  const noDetails = { getTVDetails: async () => { throw new Error('no details needed'); } };
+  const { pool } = await loadLikePool({ options, providerIds: [], region: 'AU', excludeIds: new Set([4]), client: noDetails });
+  assert.deepEqual(pool.map(c => c.id), [1]);
+  // The other kind of title has no recommendations to offer.
+  assert.deepEqual((await loadLikePool({ options: { ...options, mediaType: 'movie' }, providerIds: [], region: 'AU', client: noDetails })).pool, []);
+});
+
+test('loadLikePool reads details only when the request needs them', async () => {
+  const { loadLikePool, _resetPickerCache } = await import('../../tonightPicker.js');
+  _resetPickerCache();
+  const like = { ...LIKE, keywordIds: [7], genreIds: [18], recs: [rec(1), rec(2)] };
+  const runtimes = { 1: 25, 2: 55 };
+  const client = { getTVDetails: async (id) => ({ episode_run_time: [runtimes[id]], genres: [{ id: 18 }], first_air_date: '2019-01-01', number_of_seasons: 2 }) };
+  const options = opts({ mediaType: 'tv', onlyServices: false, maxEpisodeRuntime: 30, like });
+  const { pool } = await loadLikePool({ options, providerIds: [], region: 'AU', client, gapMs: 0 });
+  assert.deepEqual(pool.map(c => [c.id, c.runtime]), [[1, 25]]);
+  _resetPickerCache();
+});
+
+test('discoverParams widens a "like" search by its keywords, and its genres for the same kind', async () => {
+  const { likeCanWiden } = await import('../../tonightPicker.js');
+  const like = { ...LIKE, keywordIds: [1, 2, 3, 4, 5, 6, 7, 8, 9], genreIds: [18, 35, 80] };
+  const tv = discoverParams(opts({ mediaType: 'tv', like }), { providerIds: [NETFLIX], region: 'AU' });
+  assert.equal(tv.with_keywords, '1|2|3|4|5|6|7|8');
+  assert.equal(tv.with_genres, '18,35');
+  // The other kind: keywords only. A chosen mood keeps its own genres. A subject keeps with_keywords.
+  assert.equal(discoverParams(opts({ like }), { providerIds: [NETFLIX], region: 'AU' }).with_genres, undefined);
+  assert.equal(discoverParams(opts({ mediaType: 'tv', genreIds: [DRAMA], like }), { providerIds: [NETFLIX], region: 'AU' }).with_genres, String(DRAMA));
+  assert.equal(discoverParams(opts({ mediaType: 'tv', like, subjects: [{ name: 'zoos', ids: [11] }] }), { providerIds: [NETFLIX], region: 'AU' }).with_keywords, '11');
+  // Before its details are read, and with no keywords, there is nothing to widen with.
+  assert.equal(discoverParams(opts({ mediaType: 'tv', like: LIKE }), { providerIds: [NETFLIX], region: 'AU' }).with_keywords, undefined);
+  assert.equal(likeCanWiden(opts({ like: LIKE })), false);
+  assert.equal(likeCanWiden(opts({ like })), true);
+});
+
+test('"like" is stored as four fields, worded in the reason, and counted without the title', async () => {
+  const { serialiseSavedRequest, parseSavedRequest, pickerDrawPayload, pickerSentence } = await import('../../tonightPicker.js');
+  const options = opts({ maxRuntime: null, like: { ...LIKE, keywordIds: [7], recs: [rec(1)] } });
+  assert.deepEqual(parseSavedRequest(serialiseSavedRequest({ options, step: 0, mode: 'five' })).options.like, LIKE);
+  assert.equal('like' in parseSavedRequest(serialiseSavedRequest({ options: opts({ like: { id: 'x' } }), step: 0, mode: 'five' })).options, false);
+  assert.equal(pickReason({ id: 1, genre_ids: [] }, options), 'You asked for something like Succession.');
+  assert.equal(pickReason({ id: 1, genre_ids: [] }, { ...options, maxRuntime: 120, subjects: [{ name: 'zoos', ids: [11] }] }), 'You asked for under 2 hours, about zoos, like Succession.');
+  assert.ok(pickerSentence(options).some(p => p.text.startsWith('like Succession')));
+  const payload = pickerDrawPayload(options, { mode: 'five', resultCount: 5, reroll: false, hasServices: true });
+  assert.equal(payload.has_like, true);
+  assert.ok(!JSON.stringify(payload).includes('Succession'));
+});
