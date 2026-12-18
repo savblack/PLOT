@@ -162,6 +162,35 @@ test('a failed Plot-content lookup still serves a kept page as 200', async () =>
   }
 });
 
+test('after a failed content read, the next titles do not ask again until the pause ends', async () => {
+  _resetAllowlistForTest();
+  const realFetch = globalThis.fetch;
+  let contentCalls = 0;
+  globalThis.fetch = async (url) => {
+    const parsed = new URL(url);
+    if (parsed.searchParams.get('index-allowlist') === '1') return Response.json({ keys: ['movie:969681', 'movie:969682'] });
+    if (parsed.searchParams.get('plot-content') === '1') { contentCalls += 1; return new Response(null, { status: 404 }); }
+    return new Response(JSON.stringify(tmdbTitle), { headers: { 'x-plot-backend': 'tmdb' } });
+  };
+  try {
+    const first = await titlePage(new Request('https://theplot.tv/movie/spider-man-brand-new-day-969681'), 'movie', 'spider-man-brand-new-day-969681');
+    assert.equal(first.status, 200);
+    assert.equal(contentCalls, 1);
+    // A different kept title, content not cached: no second call to the function.
+    const second = await titlePage(new Request('https://theplot.tv/movie/spider-man-brand-new-day-969682'), 'movie', 'spider-man-brand-new-day-969682');
+    assert.equal(second.status, 200);
+    assert.equal(second.headers.get('cache-control'), 'no-store');
+    assert.equal(contentCalls, 1);
+    // Once reset (as the pause ending would), it asks again.
+    _resetAllowlistForTest();
+    await titlePage(new Request('https://theplot.tv/movie/spider-man-brand-new-day-969681'), 'movie', 'spider-man-brand-new-day-969681');
+    assert.equal(contentCalls, 2);
+  } finally {
+    globalThis.fetch = realFetch;
+    _resetAllowlistForTest();
+  }
+});
+
 test('AU streaming alone no longer makes a title indexable', async () => {
   // Even with AU flatrate providers, keepIndexed=false means noindex.
   const data = {

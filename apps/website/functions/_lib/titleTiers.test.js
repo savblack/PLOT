@@ -214,6 +214,8 @@ test('a failed or unknown content read is never stored, and the page is not shar
     assert.equal(first.headers.get('cache-control'), 'no-store');
     assert.equal([...w.cache.store.keys()].some((k) => k.includes('/content/')), false);
     w.state.contentDown = false;
+    // The pause after a failed read has ended (the reset also clears it).
+    _resetAllowlistForTest();
     const second = await w.get('movie', 5006);
     assert.match(await second.text(), /Editor summary\./);
   } finally { w.done(); }
