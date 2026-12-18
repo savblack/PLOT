@@ -154,8 +154,11 @@ put these three sentences back in both files:
 - Blocking: "Blocking removes any follows between you in both directions,
   cancels a pending follow request, and hides each of you from the other."
 
-Keep the line added the same day ("If you cannot find a Report option, write
-to us at contact@theplot.tv..."). It is true with the switches on or off.
+Later the same day Savannah decided reporting is by email only: every profile
+is private and nobody can search for or see another profile, so the Reporting
+section now reads "To report something, email us at contact@theplot.tv..." and
+no longer mentions a Report option. If profiles come back, decide again
+whether the in-app Report option is described there.
 
 Also check before the next App Store submission: the review notes in
 `docs/launch/app-review-notes.md` tell the reviewer to reach Report and Block
