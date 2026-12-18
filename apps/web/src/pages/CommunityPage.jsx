@@ -39,7 +39,7 @@ export default function CommunityPage() {
         <p><strong>Spam.</strong> Repetitive or automated activity, advertising, or using your profile mainly to push people somewhere else.</p>
         <p><strong>Anything illegal.</strong> Content that is unlawful where you are or where we operate. Content that sexualises a minor is reported to the relevant authorities.</p>
         <h2>Reporting</h2>
-        <p>To report something, email us at contact@theplot.tv. Tell us what you saw and where, with a username or a link if you have one.</p>
+        <p>To report something, email us at reports@theplot.tv. Tell us what you saw and where, with a username or a link if you have one.</p>
         <p>Reports are private. The person you report is not told who reported them.</p>
         <p>We aim to review every report within 24 hours.</p>
         <h2>Blocking</h2>

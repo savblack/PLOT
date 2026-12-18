@@ -156,7 +156,7 @@ put these three sentences back in both files:
 
 Later the same day Savannah decided reporting is by email only: every profile
 is private and nobody can search for or see another profile, so the Reporting
-section now reads "To report something, email us at contact@theplot.tv..." and
+section now reads "To report something, email us at reports@theplot.tv..." and
 no longer mentions a Report option. If profiles come back, decide again
 whether the in-app Report option is described there.
 
