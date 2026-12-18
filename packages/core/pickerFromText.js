@@ -46,7 +46,7 @@
 // the rest of the app's copy.
 
 import { MOOD_GENRES, MOODS } from './moodGenres.js';
-import { keywordIdsForName } from './keywordGenres.js';
+import { subjectKeywordIds } from './keywordGenres.js';
 import { tmdb } from './tmdb.js';
 import { getConfig } from './config.js';
 import { reportActionFailure, FAILED_ACTIONS } from './actionFailures.js';
@@ -117,7 +117,8 @@ const ERA_RULES = [
   [/\b2010'?s\b|\btwenty[- ]tens\b/, '2010s'],
   [/\b2000'?s\b|\bnoughties\b|\baughts\b|\b00'?s\b/, '2000s'],
   [/\b(?:19)?[2-8]0'?s\b|\b(?:twenties|thirties|forties|fifties|sixties|seventies|eighties)\b|\bclassics?\b|\bold(?:er|ies)?\b|\bblack[- ]and[- ]white\b|\bvintage\b|\bgolden age\b/, 'classic'],
-  [/\brecent(?:ly)?\b|\bnew(?:er|est)?\b|\blatest\b|\blast (?:few|couple of) years\b|\b(?:this|last) year\b/, 'recent'],
+  // "New" is not an era in a place name ("set in New York") or "New Year".
+  [/\brecent(?:ly)?\b|\bnew(?:er|est)?\b(?! (?:york|orleans|zealand|jersey|mexico|england|delhi|hampshire|guinea|caledonia|south wales|year'?s?)\b)|\blatest\b|\blast (?:few|couple of) years\b|\b(?:this|last) year\b/, 'recent'],
 ];
 
 /** @type {Array<[RegExp, number]>} Highest bar first. */
@@ -352,7 +353,9 @@ function subjectPhrases(rest, readSomething) {
   const runs = [];
   let run = null;
   let lead = '';
-  for (const token of rest.split(/\s+/)) {
+  // "Set in New York" introduces a subject the way "about" does.
+  const said = rest.replace(/\b(?:set|takes? place|taking place) (?:in|on|during|at)\b/g, 'about');
+  for (const token of said.split(/\s+/)) {
     const word = token.replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, '');
     const breaks = !word || word.length < 2 || FILLER.has(word) || TYPE_WORD.test(word) || SUBJECT_LEAD.has(word);
     if (breaks) {
@@ -541,11 +544,11 @@ async function subjectsFromPhrases(phrases, findKeywordIds) {
  *   findKeywordIds?: ((name: string) => Promise<number[]>) | null,
  *   findTitle?: ((words: string, preferType: 'movie'|'tv'|null) => Promise<import('./tonightPicker.js').PickerLike|null>) | null,
  * }} [ctx] `findTitle` resolves the title "like …" names; it defaults to the app's title search, and null turns it off. `askModel` resolves the model's reply (JSON string or object). Leave it out where there is no model.
- *   `findKeywordIds` resolves the TMDB keyword ids named exactly that; it defaults to TMDB's keyword search,
+ *   `findKeywordIds` resolves the TMDB keyword ids that name it (keywordGenres.js subjectKeywordIds); it defaults to TMDB's keyword search,
  *   and null turns subjects off.
  * @returns {Promise<PickerTextRequest | null>}
  */
-export async function pickerRequestFromText(text, { hasServices = false, hasWatchlist = false, askModel = null, findKeywordIds = keywordIdsForName, findTitle = findPickerTitle } = {}) {
+export async function pickerRequestFromText(text, { hasServices = false, hasWatchlist = false, askModel = null, findKeywordIds = subjectKeywordIds, findTitle = findPickerTitle } = {}) {
   const prompt = cleanPickerText(text);
   if (!prompt) return null;
   let read = readPickerText(prompt, { hasServices, hasWatchlist });
