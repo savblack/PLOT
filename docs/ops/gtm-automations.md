@@ -326,6 +326,14 @@ rewritten with `--correct`. The email to subscribers is still a Brevo draft
 made by hand, and it is not sent without approval. Rules:
 [`marketing/newsletter/THE-WEEK.md`](../../marketing/newsletter/THE-WEEK.md).
 
+**Reviews on What's On.** A review is a `guide` row marked
+`payload.series = 'review'`
+([`_shared/reviews.js`](../../supabase/functions/_shared/reviews.js)). Its body
+is the same markdown as the letter and the feed draws it the same way, with a
+Review chip. Reviews sit in Latest like any article, and
+`/whats-on?type=reviews` lists them all. The first four came from Substack on
+18 Dec 2026 and were added by hand. Nothing writes or publishes a review yet.
+
 ---
 
 ## 10. Trending chart snapshot
