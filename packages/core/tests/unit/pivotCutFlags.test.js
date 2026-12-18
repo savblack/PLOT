@@ -57,7 +57,7 @@ test('the upgrade sheet cannot open for a hidden feature, and still opens for th
     assert.equal(upgradeSheetContent(reason), null, reason);
     assert.equal(features.upgradeReasonAllowed(reason), null, reason);
   }
-  for (const reason of ['lists', 'smartLists', 'stats']) {
+  for (const reason of ['lists', 'smartLists', 'calendarFeed']) {
     assert.equal(features.upgradeReasonAllowed(reason), reason);
   }
   assert.equal(features.upgradeReasonAllowed(null), null);

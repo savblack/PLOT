@@ -2,8 +2,8 @@
  * Insights — /(app)/insights. Phone layout of web's Insights page
  * (apps/web/src/components/InsightsView.jsx): one column of the same cards,
  * every number from @plot/core/insights.js and historyStats.js so both apps
- * agree. Free sees This month and the year, with Premium's cards as tagged
- * samples; an account with nothing logged sees actions first, then the whole
+ * agree. Every account sees every card and every period (free since 18 Dec
+ * 2026); an account with nothing logged sees actions first, then the whole
  * page as a sample. No body copy, and nothing empty is a message: it's an
  * action (Savannah, 21 Nov 2026). Opened from the drawer.
  */
@@ -12,11 +12,9 @@ import { View, Text, Image, Pressable, ScrollView, StyleSheet } from 'react-nati
 import { Redirect, useRouter, type Href } from 'expo-router';
 import { INSIGHTS_ENABLED } from '@plot/core/features.js';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path, Rect } from 'react-native-svg';
-import { BlurView } from 'expo-blur';
+import Svg, { Path } from 'react-native-svg';
 import BackBar from '../../components/BackBar';
 import Button from '../../components/Button';
-import UpgradeSheet from '../../components/UpgradeSheet';
 import ImportHistoryModal from '../../components/ImportHistoryModal';
 import ImportSourceIcon from '../../components/ImportSourceIcon';
 import ShareCardSheet from '../../components/share/ShareCardSheet';
@@ -25,7 +23,6 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { useAppData } from '../../contexts/AppDataContext';
 import { useMediaPanel } from '../../contexts/MediaPanelContext';
 import { track } from '../../lib/analytics';
-import { PREMIUM_SETTINGS_PATH } from '../../lib/premium';
 import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
 import { fontFamily, spacing, radii, posterUrl, profileUrl, type Palette } from '../../lib/tokens';
 import { displayPosterPath } from '@plot/core/artwork.js';
@@ -40,18 +37,17 @@ import { getConfig } from '@plot/core/config.js';
 import { activationNudgeSources } from '@plot/core/activationNudge.js';
 import { IMPORT_ENTRY_POINTS } from '@plot/core/importPipeline.js';
 import {
-  streaks, favouriteWeekday, movieMinutes, formatDuration, averageStars,
+  favouriteWeekday, movieMinutes, formatDuration, averageStars,
   crowdComparison, crowdSentence, recurringPeople, entriesInYear,
 } from '@plot/core/historyStats.js';
 import {
-  INSIGHT_PERIODS, FREE_PERIODS, TYPE_MIN_TITLES, SAMPLE_INSIGHTS, periodEntries, samePeriodLastYear,
+  INSIGHT_PERIODS, TYPE_MIN_TITLES, SAMPLE_INSIGHTS, periodEntries, samePeriodLastYear,
   yearOverYear, latelyShifts, highestRated, onThisDay, weekdayCounts, hotTakes, insightsOpenedProps,
   watchingType, typeHistory,
 } from '@plot/core/insights.js';
 import { buildShareCards, CARD_IDS } from '@plot/core/shareCards.js';
 import { INSIGHTS_VIEW as T } from '@plot/core/copy/insightsView.js';
 import { HISTORY_VIEW as H } from '@plot/core/copy/historyView.js';
-import { COMMON } from '@plot/core/copy/common.js';
 import { SHARE_CARDS } from '@plot/core/copy/shareCards.js';
 
 type Period = 'month' | 'year' | 'all';
@@ -67,15 +63,6 @@ const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frida
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const SAMPLE_TAKES: Take[] = SAMPLE_INSIGHTS.hotTakes.map((t: { title: string; you: number; crowd: number }) => ({ ...t, entry: null }));
 
-function Lock({ color, size = 12 }: { color: string; size?: number }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2}>
-      <Rect x={5} y={11} width={14} height={10} rx={2} />
-      <Path d="M8 11V8a4 4 0 0 1 8 0v3" />
-    </Svg>
-  );
-}
-
 function ShareIcon({ what, onPress, colors }: { what: string; onPress?: (() => void) | null; colors: Palette }) {
   if (!onPress) return null;
   return (
@@ -89,33 +76,23 @@ function ShareIcon({ what, onPress, colors }: { what: string; onPress?: (() => v
   );
 }
 
-/** `tag` marks sample content; `onUnlock` adds the Premium button under it and
- *  blurs the sample: next to real numbers it read as the viewer's own (web
- *  does the same with .ins-card-preview). */
-function Card({ label, tag, share, onUnlock, children, styles, colors }: {
-  label: string; tag?: string | null; share?: React.ReactNode; onUnlock?: (() => void) | null;
-  children: React.ReactNode; styles: Styles; colors: Palette;
+/** `tag` marks sample content. */
+function Card({ label, tag, share, children, styles }: {
+  label: string; tag?: string | null; share?: React.ReactNode;
+  children: React.ReactNode; styles: Styles;
 }) {
-  const { resolved } = useTheme();
   return (
     <View style={[styles.card, !!tag && styles.cardSample]}>
       <View style={styles.head}>
         <Text style={styles.kicker} accessibilityRole="header">{label}</Text>
         {!!tag && (
           <View style={styles.tag}>
-            {!!onUnlock && <Lock color={colors.textSecondary} size={11} />}
             <Text style={styles.tagText}>{tag}</Text>
           </View>
         )}
         {share}
       </View>
-      {onUnlock ? (
-        <View style={styles.preview} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          {children}
-          <BlurView intensity={18} tint={resolved === 'dark' ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
-        </View>
-      ) : children}
-      {!!onUnlock && <View style={styles.selfStart}><Button size="sm" variant="secondary" label={COMMON.seePremium} onPress={onUnlock} /></View>}
+      {children}
     </View>
   );
 }
@@ -133,8 +110,8 @@ function moveText(item: { move: string | null; by: number }) {
   return null;
 }
 
-function TypeCard({ type, history, premium, sample, have, onFindTitle, year, styles }: {
-  type: Type | null; history?: Array<{ year: number; month: number; name: string | null }>; premium?: boolean; sample?: boolean;
+function TypeCard({ type, history, sample, have, onFindTitle, year, styles }: {
+  type: Type | null; history?: Array<{ year: number; month: number; name: string | null }>; sample?: boolean;
   have?: number; onFindTitle: () => void; year: number; styles: Styles;
 }) {
   if (!type) {
@@ -161,7 +138,7 @@ function TypeCard({ type, history, premium, sample, have, onFindTitle, year, sty
       <View style={styles.reasons}>
         {type.reasons.map(r => <View key={r} style={styles.reason}><Text style={styles.reasonText}>{r}</Text></View>)}
       </View>
-      {premium && earlier.length > 0 ? (
+      {earlier.length > 0 && (
         <View style={styles.reasons} accessibilityLabel={T.typeMonths}>
           {earlier.map(m => (
             <View key={`${m.year}-${m.month}`} style={styles.month}>
@@ -169,7 +146,7 @@ function TypeCard({ type, history, premium, sample, have, onFindTitle, year, sty
             </View>
           ))}
         </View>
-      ) : earlier[0] ? <Text style={styles.typeLast}>{T.lastMonth(earlier[0].name)}</Text> : null}
+      )}
     </View>
   );
 }
@@ -187,9 +164,7 @@ function InsightsScreenBody() {
   const today = useMemo(() => new Date(), []);
   const year = today.getFullYear();
   const entries: Entry[] = useMemo(() => history.entries || [], [history.entries]);
-  const [chosen, setChosen] = useState<Period>(INSIGHT_PERIODS.YEAR);
-  // A Free viewer never sits on All time, even if they lose Premium mid-visit.
-  const period: Period = premium || FREE_PERIODS.includes(chosen) ? chosen : INSIGHT_PERIODS.YEAR;
+  const [period, setPeriod] = useState<Period>(INSIGHT_PERIODS.YEAR);
   const rows: Entry[] = useMemo(() => periodEntries(entries, period, today), [entries, period, today]);
   // Details for the period, plus the year the watching type can fall back on.
   const detailRows: Entry[] = useMemo(
@@ -198,7 +173,6 @@ function InsightsScreenBody() {
   );
   const { details, loading: detailsLoading } = useHistoryDetails(detailRows);
   const genreName = (id: number | null) => genres.find((g: { id: number; name: string }) => g.id === id)?.name ?? null;
-  const [gate, setGate] = useState(false);
   const [shareId, setShareId] = useState<string | null>(null);
   const [importSource, setImportSource] = useState<string | null>(null);
   const sources = useMemo(() => activationNudgeSources(getConfig()), []);
@@ -233,8 +207,6 @@ function InsightsScreenBody() {
     track(EVENTS.ACTIVATION_NUDGE_IMPORT_CLICKED, { surface: 'insights', source: id });
     setImportSource(id);
   };
-  const unlock = () => setGate(true);
-  const choose = (p: Period) => { if (!premium && !FREE_PERIODS.includes(p)) { unlock(); return; } setChosen(p); };
   const periodLabel = period === INSIGHT_PERIODS.YEAR ? T.yearChip(year) : T.periods[period as 'month' | 'all'];
 
   // Everything below is the same arithmetic as web's InsightsPage.
@@ -244,7 +216,6 @@ function InsightsScreenBody() {
   const compare = yearOverYear(rows, samePeriodLastYear(entries, period, today));
   const mins = movieMinutes(rows, details);
   const wd = favouriteWeekday(rows);
-  const best = streaks(rows, today).best;
   const avg = averageStars(rows);
   const periodStart = period === INSIGHT_PERIODS.MONTH
     ? `${year}-${String(today.getMonth() + 1).padStart(2, '0')}-01`
@@ -252,23 +223,21 @@ function InsightsScreenBody() {
   const ranked = highestRated(rows, { now: today, periodStart });
   const crowd = crowdComparison(rows, details);
   const memories = onThisDay(entries, today);
-  const people = recurringPeople(rows, details, { limit: premium ? 8 : 3 });
-  const shifts: string[] | null = premium && !empty ? latelyShifts(entries, { now: today, genreName }) : SAMPLE_INSIGHTS.usual;
-  const takes: Take[] = premium && !empty
-    ? hotTakes(rows, details).map((t: { entry: Entry; crowdStars: number }) => ({ entry: t.entry, title: t.entry.title || '', you: ratingToStars(t.entry.rating), crowd: t.crowdStars }))
-    : SAMPLE_TAKES;
-  const week: number[] = premium && !empty ? weekdayCounts(rows) : SAMPLE_INSIGHTS.weekdays;
+  const people = recurringPeople(rows, details, { limit: 8 });
+  const shifts: string[] | null = empty ? SAMPLE_INSIGHTS.usual : latelyShifts(entries, { now: today, genreName });
+  const takes: Take[] = empty
+    ? SAMPLE_TAKES
+    : hotTakes(rows, details).map((t: { entry: Entry; crowdStars: number }) => ({ entry: t.entry, title: t.entry.title || '', you: ratingToStars(t.entry.rating), crowd: t.crowdStars }));
+  const week: number[] = empty ? SAMPLE_INSIGHTS.weekdays : weekdayCounts(rows);
   const weekMax = Math.max(...week);
-  const sampleTag = premium && !empty ? null : T.samplePremium;
-  const toUnlock = premium && !empty ? null : unlock;
+  const sampleTag = empty ? T.sample : null;
   const s = SAMPLE_INSIGHTS.stats;
   const stats = empty
-    ? { titles: String(s.titles), movies: s.movies, night: s.night, streak: T.streakDays(6), stars: '', titlesDelta: null, starsDelta: null }
+    ? { titles: String(s.titles), movies: s.movies, night: s.night, stars: `${s.stars}★`, titlesDelta: null, starsDelta: null }
     : {
       titles: String(rows.length),
       movies: mins.counted ? formatDuration(mins.minutes) : '–',
       night: wd && wd.total >= 3 ? wd.name : '–',
-      streak: best > 1 ? T.streakDays(best) : '–',
       stars: avg ? `${avg.stars}★` : '–',
       titlesDelta: compare?.titles ?? null,
       starsDelta: compare?.stars ?? null,
@@ -296,14 +265,12 @@ function InsightsScreenBody() {
           <View style={styles.wrapRow} accessibilityLabel={T.periodLabel}>
             {([INSIGHT_PERIODS.MONTH, INSIGHT_PERIODS.YEAR, INSIGHT_PERIODS.ALL] as Period[]).map(p => {
               const on = p === period;
-              const locked = !premium && !FREE_PERIODS.includes(p);
               const label = p === INSIGHT_PERIODS.YEAR ? T.yearChip(year) : T.periods[p as 'month' | 'all'];
               return (
                 <Pressable key={p} accessibilityRole="button" accessibilityState={{ selected: on }}
-                  accessibilityLabel={locked ? T.lockedPeriod(label) : label}
-                  onPress={() => choose(p)} style={[styles.chip, on && styles.chipOn, locked && styles.chipLocked]}>
-                  {locked && <Lock color={colors.textMuted} />}
-                  <Text style={[styles.chipText, on && styles.chipTextOn, locked && styles.chipTextLocked]} numberOfLines={1}>{label}</Text>
+                  accessibilityLabel={label}
+                  onPress={() => setPeriod(p)} style={[styles.chip, on && styles.chipOn]}>
+                  <Text style={[styles.chipText, on && styles.chipTextOn]} numberOfLines={1}>{label}</Text>
                 </Pressable>
               );
             })}
@@ -311,10 +278,10 @@ function InsightsScreenBody() {
           </View>
         )}
 
-        <TypeCard type={type} history={months} premium={premium} sample={empty} year={year}
+        <TypeCard type={type} history={months} sample={empty} year={year}
           have={Math.min(entries.length, TYPE_MIN_TITLES)} onFindTitle={findTitle} styles={styles} />
 
-        <Card label={empty ? T.yearChip(year) : periodLabel} tag={empty ? T.sample : null} styles={styles} colors={colors}
+        <Card label={empty ? T.yearChip(year) : periodLabel} tag={empty ? T.sample : null} styles={styles}
           share={empty ? null : <ShareIcon what={periodLabel} colors={colors} onPress={share(CARD_IDS.HIGHLIGHTS)} />}>
           {!empty && rows.length === 0 ? (
             <View style={styles.gapSm}>
@@ -323,18 +290,16 @@ function InsightsScreenBody() {
             </View>
           ) : (
             <View style={styles.stats}>
-              <Stat value={stats.titles} label={T.statTitles} delta={premium && stats.titlesDelta != null ? T.vsLastYearTitles(stats.titlesDelta) : null} styles={styles} />
+              <Stat value={stats.titles} label={T.statTitles} delta={stats.titlesDelta != null ? T.vsLastYearTitles(stats.titlesDelta) : null} styles={styles} />
               <Stat value={stats.movies} label={T.statMovies} styles={styles} />
               <Stat value={stats.night} label={T.statNight} styles={styles} />
-              {premium && !empty
-                ? <Stat value={stats.stars} label={T.averageStars} delta={stats.starsDelta != null ? T.vsLastYearStars(stats.starsDelta) : null} styles={styles} />
-                : <Stat value={stats.streak} label={T.statStreak} styles={styles} />}
+              <Stat value={stats.stars} label={T.averageStars} delta={stats.starsDelta != null ? T.vsLastYearStars(stats.starsDelta) : null} styles={styles} />
             </View>
           )}
         </Card>
 
         {empty ? (
-          <Card label={T.highestHeading} tag={T.sample} styles={styles} colors={colors}>
+          <Card label={T.highestHeading} tag={T.sample} styles={styles}>
             {SAMPLE_INSIGHTS.highest.map((h: { title: string; stars: number; move: string | null; by: number }, i: number) => (
               <View key={h.title} style={[styles.row, i > 0 && styles.rowBorder]}>
                 <Text style={styles.rank}>{i + 1}</Text>
@@ -345,7 +310,7 @@ function InsightsScreenBody() {
             ))}
           </Card>
         ) : rows.length > 0 && (
-          <Card label={T.highestHeading} styles={styles} colors={colors}>
+          <Card label={T.highestHeading} styles={styles}>
             {ranked.items.length === 0
               ? <View style={styles.selfStart}><Button size="sm" variant="secondary" label={T.rateSome} onPress={() => router.push('/(app)/my-lists?tab=history' as Href)} /></View>
               : ranked.items.map((item: { entry: Entry; rank: number; move: string | null; by: number }, i: number) => (
@@ -362,7 +327,7 @@ function InsightsScreenBody() {
         )}
 
         {memories.length > 0 && (
-          <Card label={T.onThisDayHeading} styles={styles} colors={colors}>
+          <Card label={T.onThisDayHeading} styles={styles}>
             {memories.map((g: { year: number; yearsAgo: number; entries: Entry[] }) => (
               <View key={g.year}>
                 <Text style={styles.sub}>{T.onThisDayLine(g.yearsAgo, g.year)}</Text>
@@ -379,14 +344,14 @@ function InsightsScreenBody() {
         )}
 
         {crowd && crowd.compared >= 3 && (
-          <Card label={H.crowdHeading} styles={styles} colors={colors}
+          <Card label={H.crowdHeading} styles={styles}
             share={<ShareIcon what={H.crowdHeading} colors={colors} onPress={share(CARD_IDS.CROWD)} />}>
             <Text style={styles.lead}>{crowdSentence(crowd)}</Text>
           </Card>
         )}
 
         {(empty || people.length > 0) && (
-          <Card label={H.peopleHeading} tag={empty ? T.sample : null} styles={styles} colors={colors}
+          <Card label={H.peopleHeading} tag={empty ? T.sample : null} styles={styles}
             share={empty ? null : <ShareIcon what={H.peopleHeading} colors={colors} onPress={share(CARD_IDS.PERSON)} />}>
             {(empty ? SAMPLE_INSIGHTS.people.map((p: { name: string; line: string }, i: number) => ({ ...p, id: -1 - i, profile_path: null })) : people)
               .map((p: { id: number; name: string; profile_path?: string | null; line: string }) => {
@@ -411,7 +376,7 @@ function InsightsScreenBody() {
         )}
 
         {shifts && (
-          <Card label={T.usualHeading} tag={sampleTag} onUnlock={toUnlock} styles={styles} colors={colors}>
+          <Card label={T.usualHeading} tag={sampleTag} styles={styles}>
             {shifts.length
               ? shifts.map(l => <Text key={l} style={styles.body}>{l}</Text>)
               : <Text style={styles.lead}>{T.usualSame}</Text>}
@@ -419,7 +384,7 @@ function InsightsScreenBody() {
         )}
 
         {takes.length > 0 && (
-          <Card label={T.hotTakesHeading} tag={sampleTag} onUnlock={toUnlock} styles={styles} colors={colors}>
+          <Card label={T.hotTakesHeading} tag={sampleTag} styles={styles}>
             {takes.map((t, i) => {
               const body = (
                 <>
@@ -437,7 +402,7 @@ function InsightsScreenBody() {
         )}
 
         {weekMax > 0 && (
-          <Card label={T.weekdaysHeading} tag={sampleTag} onUnlock={toUnlock} styles={styles} colors={colors}>
+          <Card label={T.weekdaysHeading} tag={sampleTag} styles={styles}>
             <View style={styles.week}>
               {week.map((n, i) => (
                 <View key={WEEKDAYS[i]} style={styles.weekDay} accessible accessibilityLabel={T.weekdayCount(WEEKDAYS[i], n)}>
@@ -451,7 +416,6 @@ function InsightsScreenBody() {
         )}
       </ScrollView>
 
-      <UpgradeSheet visible={gate} reason="stats" onClose={() => setGate(false)} onCompare={() => router.push(PREMIUM_SETTINGS_PATH as Href)} />
       {shareId && cards.length > 0 && (
         <ShareCardSheet cards={cards as ShareCardModel[]} preset={shareId} profile={profile} source="insights" onClose={() => setShareId(null)} />
       )}
@@ -491,16 +455,13 @@ const makeStyles = (colors: Palette) => {
       borderWidth: 1.5, borderColor: colors.borderStrong,
     },
     chipOn: { backgroundColor: colors.accentFill, borderColor: colors.accentFill },
-    chipLocked: { borderStyle: 'dashed' },
     chipText: { fontFamily: fontFamily.sansMedium, fontSize: 14, color: colors.textSecondary },
     chipTextOn: { fontFamily: fontFamily.sansBold, color: colors.onAccentFill },
-    chipTextLocked: { color: colors.textMuted },
     card: {
       backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border,
       borderRadius: radii.md, padding: 14, gap: 12,
     },
     cardSample: { borderWidth: 1, borderStyle: 'dashed', borderColor: colors.borderStrong },
-    preview: { gap: 12, opacity: 0.7, overflow: 'hidden', borderRadius: radii.sm },
     head: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 24 },
     kicker: { flex: 1, fontFamily: fontFamily.sansBold, fontSize: 10, letterSpacing: 0.9, textTransform: 'uppercase', color: colors.textMuted },
     tag: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: colors.surfaceSunken },
@@ -515,7 +476,6 @@ const makeStyles = (colors: Palette) => {
     typeName: { fontFamily: fontFamily.display, fontSize: 38, lineHeight: 38, letterSpacing: -1.5, color: colors.bg },
     typeLocked: { fontFamily: fontFamily.display, fontSize: 26, lineHeight: 29, letterSpacing: -0.8, color: colors.bg },
     typeLine: { fontFamily: fontFamily.sans, fontSize: 15, lineHeight: 21, color: colors.bg },
-    typeLast: { fontFamily: fontFamily.sans, fontSize: 13, color: colors.bg, opacity: 0.7 },
     reasons: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
     reason: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, borderWidth: 1, borderColor: colors.textMuted },
     reasonText: { fontFamily: fontFamily.sans, fontSize: 13, color: colors.bg },

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { onUpgradeSheetGateHit, reportUpgradeSheetGateHit, upgradeSheetContent, upgradeSheetGateFeature } from '../../upgradeSheet.js';
+import { onUpgradeSheetGateHit, reportUpgradeSheetGateHit, upgradeSheetContent, upgradeSheetGateFeature, upgradeSheetViewedFeature } from '../../upgradeSheet.js';
 import { FREE_CUSTOM_LIST_CAP } from '../../premium.js';
 import { PLANS_PAGE } from '../../copy/plansPage.js';
 
@@ -15,7 +15,7 @@ test('the lists sheet names the free cap and fills the meter to it', () => {
 
 test('the lists sheet reuses the plans page rows, in order', () => {
   const labels = upgradeSheetContent('lists').also.map(row => row.label);
-  assert.deepEqual(labels, ['Decide', 'Deeper viewing stats']);
+  assert.deepEqual(labels, ['Decide', 'Live calendar subscription']);
 });
 
 test('an unknown reason returns null instead of an empty sheet', () => {
@@ -41,7 +41,7 @@ test('the smart lists sheet has no limit meter and sells the rules', () => {
   assert.ok(content.context.length > 0);
   assert.match(content.body, /keeps finding matches/);
   assert.doesNotMatch(`${content.context} ${content.title} ${content.body}`, /—/);
-  assert.deepEqual(content.also.map(row => row.label), ['Decide', 'Deeper viewing stats']);
+  assert.deepEqual(content.also.map(row => row.label), ['Decide', 'Live calendar subscription']);
 });
 
 test('upgradeSheetGateFeature maps sheet-only reasons and skips caller-tracked list gates', () => {
@@ -55,14 +55,14 @@ test('upgradeSheetGateFeature maps sheet-only reasons and skips caller-tracked l
   reportUpgradeSheetGateHit('calendarFeed');
   reportUpgradeSheetGateHit('lists');
   reportUpgradeSheetGateHit('themes');
-  reportUpgradeSheetGateHit('stats');
+  reportUpgradeSheetGateHit('alertEmail');
   off();
   reportUpgradeSheetGateHit('justDecide');
-  assert.deepEqual(hits, ['calendar_feed', 'history_drilldown']);
+  assert.deepEqual(hits, ['calendar_feed', 'alert_email']);
 });
 
 test('every gate reason has sheet copy with no em dash, and the new ones report a feature', () => {
-  const reasons = ['stats', 'calendarFeed', 'justDecide'];
+  const reasons = ['calendarFeed', 'justDecide'];
   for (const reason of reasons) {
     const content = upgradeSheetContent(reason);
     assert.ok(content, reason);
@@ -71,8 +71,31 @@ test('every gate reason has sheet copy with no em dash, and the new ones report 
     assert.equal(content.also.length, 2, reason);
     assert.doesNotMatch(`${content.context} ${content.title} ${content.body}`, /—/);
   }
-  assert.equal(upgradeSheetGateFeature('stats'), 'history_drilldown');
   assert.equal(upgradeSheetGateFeature('calendarFeed'), 'calendar_feed');
   // The sheet replaced Just Decide's own card, so it carries that card's slug.
   assert.equal(upgradeSheetGateFeature('justDecide'), 'tonight_picker');
+});
+
+test('viewing stats are free: no sheet, no gate slug, and nothing sells them as Premium', () => {
+  // Decided 18 Dec 2026. The `stats` reason and its copy are gone.
+  assert.equal(upgradeSheetContent('stats'), null);
+  assert.equal(upgradeSheetGateFeature('stats'), null);
+  assert.equal(upgradeSheetViewedFeature('stats'), null);
+  const premiumOnly = JSON.stringify([
+    PLANS_PAGE.premiumCard,
+    PLANS_PAGE.premiumFeatures,
+    PLANS_PAGE.planSummary,
+    Object.values(PLANS_PAGE.upgradeSheet.reasons).map(r => [r.context(5), r.title, r.body, r.also]),
+  ]);
+  assert.doesNotMatch(premiumOnly, /stat/i);
+  // Every `also` icon still names a row of the Premium card, so no sheet lists a blank.
+  for (const [reason, copy] of Object.entries(PLANS_PAGE.upgradeSheet.reasons)) {
+    assert.equal(upgradeSheetContent(reason).also.length, copy.also.length, reason);
+  }
+  // Free lists them, and the comparison table ticks both plans.
+  assert.ok(PLANS_PAGE.freeCard.some(row => row.icon === 'stats'));
+  assert.ok(PLANS_PAGE.freeFeatures.some(f => f.id === 'statistics'));
+  const row = PLANS_PAGE.comparison.groups.flatMap(g => g.rows).find(r => r.label === 'Viewing stats');
+  assert.deepEqual([row.free, row.premium], [true, true]);
+  assert.doesNotMatch(JSON.stringify(PLANS_PAGE), /deeper|limited viewing|overview stays free/i);
 });

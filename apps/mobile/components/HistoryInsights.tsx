@@ -22,7 +22,6 @@ import { DRILLDOWN_STATS, type Drilldown } from '@plot/core/historyDrilldown.js'
 import { buildShareCards, CARD_IDS } from '@plot/core/shareCards.js';
 import { HISTORY_VIEW as T } from '@plot/core/copy/historyView.js';
 import { SHARE_CARDS } from '@plot/core/copy/shareCards.js';
-import { APP_SHELL } from '@plot/core/copy/appShell.js';
 import ShareCardSheet from './share/ShareCardSheet';
 import type { ShareCardModel } from './share/ShareCardView';
 
@@ -58,14 +57,12 @@ function ShareIcon({ what, onPress, colors }: {
 }
 
 export default function HistoryInsights({
-  sharePreset, onSharePresetUsed, onDrilldown, onUpgrade,
+  sharePreset, onSharePresetUsed, onDrilldown,
 }: {
   sharePreset?: string | null;
   onSharePresetUsed?: () => void;
-  /** Premium only: set, a stat row opens the titles behind it. Unset, the rows are text. */
+  /** Set, a stat row opens the titles behind it. Unset, the rows are text. */
   onDrilldown?: (d: Drilldown) => void;
-  /** Free viewer: the rows stay text and one line under the card opens the upgrade screen. */
-  onUpgrade?: () => void;
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -148,11 +145,6 @@ export default function HistoryInsights({
         {onDrilldown && topGenre != null && !!genreName(topGenre) && (
           <Pressable accessibilityRole="link" onPress={() => onDrilldown({ stat: DRILLDOWN_STATS.GENRE, year, genre: topGenre })}>
             <Text style={styles.drillLink}>{T.drilldownOpen(T.drilldownGenre(genreName(topGenre) as string))}</Text>
-          </Pressable>
-        )}
-        {onUpgrade && yearEntries.length > 0 && (
-          <Pressable accessibilityRole="link" onPress={onUpgrade}>
-            <Text style={styles.drillLink}>{T.upgradeInsights}  {APP_SHELL.premium}</Text>
           </Pressable>
         )}
       </View>

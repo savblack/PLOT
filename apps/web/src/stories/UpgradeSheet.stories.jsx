@@ -87,7 +87,7 @@ const billingState = (over = {}) => ({
   startCheckout: (plan) => { sent.push(plan); },
   ...over,
 });
-const view = (premium, reason = 'stats') => ({
+const view = (premium, reason = 'calendarFeed') => ({
   render: (args) => <UpgradeSheetView {...args} reason={reason} premium={premium} />,
 });
 
@@ -100,7 +100,7 @@ export const TrialFirst = {
     sent.length = 0;
     const body = within(document.body);
     await expect(body.getByRole('heading', { name: S.trialTitle })).toBeVisible();
-    await expect(body.getByText(S.reasons.stats.title)).toBeVisible();
+    await expect(body.getByText(S.reasons.calendarFeed.title)).toBeVisible();
     const start = body.getByRole('button', { name: PLANS_PAGE.startTrialAction });
     const annual = body.getByRole('button', { name: new RegExp(`^${PLANS_PAGE.billing.annual}`) });
     const monthly = body.getByRole('button', { name: new RegExp(`^${PLANS_PAGE.billing.monthly}`) });
@@ -130,7 +130,7 @@ export const ReturningSubscriber = {
   tags: ['interaction-test'],
   play: async () => {
     const body = within(document.body);
-    await expect(body.getByRole('heading', { name: S.reasons.stats.title })).toBeVisible();
+    await expect(body.getByRole('heading', { name: S.reasons.calendarFeed.title })).toBeVisible();
     await expect(body.queryByText(S.trialTitle)).toBeNull();
     await expect(body.getByRole('button', { name: PLANS_PAGE.upgradeAction })).toBeEnabled();
     await expect(body.getByText(S.price.yearly)).toBeVisible();
@@ -145,7 +145,7 @@ export const WaitlistWhenCheckoutIsClosed = {
   tags: ['interaction-test'],
   play: async () => {
     const body = within(document.body);
-    await expect(body.getByRole('heading', { name: S.reasons.stats.title })).toBeVisible();
+    await expect(body.getByRole('heading', { name: S.reasons.calendarFeed.title })).toBeVisible();
     await expect(body.queryByText(S.trialTitle)).toBeNull();
     await expect(body.getByRole('link', { name: PLANS_PAGE.waitlistAction })).toBeVisible();
     await expect(body.queryByRole('group', { name: S.planLabel })).toBeNull();

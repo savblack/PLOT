@@ -4,7 +4,6 @@ import { useApp } from '../hooks/useApp.js';
 import { useHistory } from '../hooks/useHistory.js';
 import { track } from '../lib/analytics.js';
 import { EVENTS } from '@plot/core/analyticsEvents.js';
-import { isPremiumProfile } from '@plot/core/premium.js';
 import { DRILLDOWN_STATS, drilldownParams, parseDrilldown, drilldownFilter, drilldownEventProps } from '@plot/core/historyDrilldown.js';
 import { useHistoryDetails } from '../hooks/useHistoryDetails.js';
 import { useGenres } from '@plot/core/useGenres.js';
@@ -35,9 +34,6 @@ import { useTopLists } from '../hooks/useTopLists.js';
 import { TALENT_PAGES_ENABLED, TOP_FIVE_ENABLED } from '@plot/core/features.js';
 import { useSharePreset } from '../hooks/useSharePreset.js';
 import { MEDIA } from '../copy/media.js';
-import { premiumPlansPath } from '../utils/premiumExplore.js';
-import PremiumMark from './PremiumMark.jsx';
-import UpgradeSheet from './UpgradeSheet.jsx';
 import ActivationNudge from './ActivationNudge.jsx';
 import { useActivationNudge } from '../hooks/useActivationNudge.js';
 import Avatar from './Avatar.jsx';
@@ -84,8 +80,8 @@ function NoteIcon() {
 
 /* ── Side cards ── */
 
-/* `drill` is { to, label, onFollow } for a Premium viewer when the number has
-   titles behind it: the whole tile becomes the link. A Free viewer's tile is text. */
+/* `drill` is { to, label, onFollow } when the number has titles behind it:
+   the whole tile becomes the link. Without it the tile is text. */
 function Stat({ value, label, drill = null }) {
   const body = (
     <>
@@ -129,7 +125,7 @@ function ShareIcon({ what, onClick }) {
   );
 }
 
-function YearCard({ year, isCurrentYear, entries, details, detailsLoading, genreName, onShare, drillFor, upgradeTo, onUpgrade }) {
+function YearCard({ year, isCurrentYear, entries, details, detailsLoading, genreName, onShare, drillFor }) {
   const wd = favouriteWeekday(entries);
   const topGenre = topGenreId(entries);
   const mins = movieMinutes(entries, details);
@@ -148,25 +144,20 @@ function YearCard({ year, isCurrentYear, entries, details, detailsLoading, genre
       </div>
       <div className="hist-stats">
         <Stat value={entries.length} label={T.titles}
-          drill={entries.length ? drillFor?.({ stat: DRILLDOWN_STATS.TITLES, year }, T.drilldownTitles(year)) : null} />
+          drill={entries.length ? drillFor({ stat: DRILLDOWN_STATS.TITLES, year }, T.drilldownTitles(year)) : null} />
         <Stat value={mins.counted ? formatDuration(mins.minutes) : '–'} label={T.watchingMovies} />
         <Stat value={wd && wd.total >= 3 ? wd.name : '–'} label={T.yourNight}
-          drill={wd && wd.total >= 3 ? drillFor?.({ stat: DRILLDOWN_STATS.WEEKDAY, year, weekday: wd.weekday }, T.drilldownWeekday(wd.name)) : null} />
+          drill={wd && wd.total >= 3 ? drillFor({ stat: DRILLDOWN_STATS.WEEKDAY, year, weekday: wd.weekday }, T.drilldownWeekday(wd.name)) : null} />
       </div>
       {sentence && <p className="hist-sentence">{sentence}</p>}
       {topGenre != null && genreName(topGenre) && (() => {
-        const drill = drillFor?.({ stat: DRILLDOWN_STATS.GENRE, year, genre: topGenre }, T.drilldownGenre(genreName(topGenre)));
-        return drill && (
+        const drill = drillFor({ stat: DRILLDOWN_STATS.GENRE, year, genre: topGenre }, T.drilldownGenre(genreName(topGenre)));
+        return (
           <Link className="hist-drill-link" to={drill.to} onClick={drill.onFollow}>
             {T.drilldownOpen(drill.label)}
           </Link>
         );
       })()}
-      {upgradeTo && entries.length > 0 && (
-        <Link className="hist-drill-link" to={upgradeTo} onClick={onUpgrade}>
-          {T.upgradeInsights}<PremiumMark className="hist-drill-premium" />
-        </Link>
-      )}
     </div>
   );
 }
@@ -371,7 +362,7 @@ function MonthGroup({ group, allGroups, today, openPanel }) {
  * @param {Date}    [props.today]
  * @param {import('react').ReactNode} [props.emptyNudge]  Drawn in place of the empty state.
  */
-export function HistoryPage({ entries, details, detailsLoading, genreList, openPanel, activeYear, onYear, today = new Date(), topLists, profile, sharePreset = null, onSharePresetUsed, premium = false, drilldown = null, onDrilldown, onClearDrilldown, emptyNudge = null }) {
+export function HistoryPage({ entries, details, detailsLoading, genreList, openPanel, activeYear, onYear, today = new Date(), topLists, profile, sharePreset = null, onSharePresetUsed, drilldown = null, onDrilldown, onClearDrilldown, emptyNudge = null }) {
   const years = useMemo(() => yearsWithEntries(entries), [entries]);
   const yearEntries = useMemo(() => entriesInYear(entries, activeYear), [entries, activeYear]);
 
@@ -379,29 +370,20 @@ export function HistoryPage({ entries, details, detailsLoading, genreList, openP
   const [genres, setGenres] = useState([]);
   const [reviewed, setReviewed] = useState(false);
   const [dnf, setDnf] = useState(false);
-  // A Free viewer tapping the upgrade line under the year card gets the
-  // upgrade sheet for deeper stats.
-  const [statsGate, setStatsGate] = useState(false);
   const genreName = (id) => genreList.find(g => g.id === id)?.name ?? null;
 
-  // A tile's filter is Premium's: a free viewer who opens a shared link sees
-  // the plain page. It replaces the side genre filter while it is on, so the
+  // A tile's filter replaces the side genre filter while it is on, so the
   // chip and the list never disagree.
-  const drill = premium ? drilldown : null;
   const filtered = useMemo(
-    () => filterEntries(yearEntries, { types, genres, reviewed, dnf, ...drilldownFilter(drill) }),
-    [yearEntries, types, genres, reviewed, dnf, drill],
+    () => filterEntries(yearEntries, { types, genres, reviewed, dnf, ...drilldownFilter(drilldown) }),
+    [yearEntries, types, genres, reviewed, dnf, drilldown],
   );
   // Where a tile goes: the same page with the filter in the URL.
-  // A Free viewer's tiles stay text. One line under the card goes to the plans
-  // page instead, and fires no drill-down event: nothing was drilled into.
-  const drillFor = premium
-    ? (d, label) => ({ to: libraryHistoryPath(drilldownParams(d)), label, onFollow: () => onDrilldown?.(d) })
-    : null;
-  const drillLabel = drill && (
-    drill.stat === DRILLDOWN_STATS.GENRE ? T.drilldownGenre(genreName(drill.genre) ?? '')
-      : drill.stat === DRILLDOWN_STATS.WEEKDAY ? T.drilldownWeekday(['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][drill.weekday])
-        : T.drilldownTitles(drill.year)
+  const drillFor = (d, label) => ({ to: libraryHistoryPath(drilldownParams(d)), label, onFollow: () => onDrilldown?.(d) });
+  const drillLabel = drilldown && (
+    drilldown.stat === DRILLDOWN_STATS.GENRE ? T.drilldownGenre(genreName(drilldown.genre) ?? '')
+      : drilldown.stat === DRILLDOWN_STATS.WEEKDAY ? T.drilldownWeekday(['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][drilldown.weekday])
+        : T.drilldownTitles(drilldown.year)
   );
   const monthGroups = useMemo(() => groupEntriesByMonth(filtered), [filtered]);
   const allYearGroups = useMemo(() => groupEntriesByMonth(yearEntries), [yearEntries]);
@@ -445,7 +427,6 @@ export function HistoryPage({ entries, details, detailsLoading, genreList, openP
 
   return (
     <div className="hist-page">
-      {statsGate && <UpgradeSheet reason="stats" onClose={() => setStatsGate(false)} />}
       <div className="hist-toolbar hist-toolbar--heading">
         <div className="hist-toolbar-controls">
           {years.length > 1 && (
@@ -513,10 +494,6 @@ export function HistoryPage({ entries, details, detailsLoading, genreList, openP
             genreName={genreName}
             onShare={canShare ? () => setShareCard(CARD_IDS.HIGHLIGHTS) : null}
             drillFor={drillFor}
-            upgradeTo={premium ? null : premiumPlansPath(libraryHistoryPath())}
-            // The line opens the upgrade sheet for deeper stats. The href stays
-            // the plans page, so opening it in a new tab still leads somewhere.
-            onUpgrade={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return; e.preventDefault(); setStatsGate(true); }}
           />
           {monthGroups.length > 0 && (
             <MiniMonthCard
@@ -543,7 +520,7 @@ export function HistoryPage({ entries, details, detailsLoading, genreList, openP
         </aside>
 
         <div className="hist-stream" translate="no">
-          {drill && drillLabel && <DrilldownChip label={drillLabel} onRemove={onClearDrilldown} />}
+          {drilldown && drillLabel && <DrilldownChip label={drillLabel} onRemove={onClearDrilldown} />}
           {monthGroups.length === 0 ? (
             <EmptyState title={T.noMatchesTitle} body={T.noMatchesBody} />
           ) : monthGroups.map(g => (
@@ -572,7 +549,6 @@ export default function HistoryView() {
   // ?share=<card> opens the sheet on that card once, then leaves the URL clean.
   const [sharePreset, clearSharePreset] = useSharePreset();
   const { entries, loading } = useHistory(user?.id);
-  const premium = isPremiumProfile(profile);
   const [searchParams, setSearchParams] = useSearchParams();
   const drilldown = useMemo(() => parseDrilldown(searchParams), [searchParams]);
   const clearDrilldown = useCallback(() => {
@@ -586,7 +562,7 @@ export default function HistoryView() {
   const today = useMemo(() => new Date(), []);
   const years = useMemo(() => yearsWithEntries(entries), [entries]);
   const [year, setYear] = useState(null);
-  const activeYear = year ?? (premium ? drilldown?.year : null) ?? years[0] ?? today.getFullYear();
+  const activeYear = year ?? drilldown?.year ?? years[0] ?? today.getFullYear();
   const yearEntries = useMemo(() => entriesInYear(entries, activeYear), [entries, activeYear]);
   const { details, loading: detailsLoading } = useHistoryDetails(yearEntries);
   const nudge = useActivationNudge();
@@ -608,7 +584,6 @@ export default function HistoryView() {
       profile={profile}
       sharePreset={sharePreset}
       onSharePresetUsed={clearSharePreset}
-      premium={premium}
       drilldown={drilldown}
       onDrilldown={d => track(EVENTS.HISTORY_STAT_DRILLDOWN, drilldownEventProps(d, 'web'))}
       onClearDrilldown={() => { setYear(activeYear); clearDrilldown(); }}

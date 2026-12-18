@@ -57,7 +57,7 @@ untouched.
 
 | Switch | What it hides | Left visible on purpose |
 |---|---|---|
-| `INSIGHTS_ENABLED` | Insights page and its menu item | The stats beside History, and its Premium drill-downs |
+| `INSIGHTS_ENABLED` | Insights page and its menu item | The stats beside History, and the titles behind each stat (free for every account since 18 Dec 2026) |
 | `NEW_RELEASES_PAGE_ENABLED` | New Releases page and its menu item | Shelves on Home |
 | `BROWSE_ENABLED` | Browse page (titles sharing a keyword); keyword chips on a title become plain labels | Genre chips, which open Home filtered to that genre |
 | `TALENT_PAGES_ENABLED` (**back on since 13 Dec 2026**) | Person pages and the person panel; people in search; cast and crew names become plain text | The names and photos themselves |

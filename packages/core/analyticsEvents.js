@@ -111,7 +111,7 @@ export const EVENTS = Object.freeze({
   // once the server has added the address. Kept apart so newsletter_confirmed
   // stays the digest's confirmation rate. No properties.
   WAITLIST_CONFIRMED: 'waitlist_confirmed',
-  // A Premium viewer tapped a History stat tile and landed on the titles
+  // Someone tapped a History stat tile and landed on the titles
   // behind it. Carries { stat: 'titles' | 'genre' | 'weekday', source }.
   // Fires only once the filtered list is on screen. Tier 1 at most.
   HISTORY_STAT_DRILLDOWN: 'history_stat_drilldown',
