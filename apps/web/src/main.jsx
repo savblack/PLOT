@@ -118,13 +118,14 @@ configure({
   onLoadFailed: (payload) => track(EVENTS.LOAD_FAILED, payload),
   onEpisodeSearch: (payload) => track(EVENTS.EPISODE_SEARCH_RESULT_OPENED, payload),
   onAwardsShown: (payload) => track(EVENTS.TITLE_AWARDS_SHOWN, payload),
-  // The Tonight picker: one seam, four names, same shape as onWatchProgress.
+  // The Tonight picker: one seam, five names, same shape as onWatchProgress.
   onTonightPicker: ({ action, ...props }) => {
     const name = {
       drawn:               EVENTS.TONIGHT_PICKS_DRAWN,
       opened:              EVENTS.TONIGHT_PICK_OPENED,
       search_saved:        EVENTS.TONIGHT_SEARCH_SAVED,
       saved_search_opened: EVENTS.TONIGHT_SAVED_SEARCH_OPENED,
+      described:           EVENTS.TONIGHT_REQUEST_DESCRIBED,
     }[action];
     if (name) track(name, props);
   },

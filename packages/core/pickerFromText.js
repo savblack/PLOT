@@ -24,10 +24,13 @@
 // Its answer is still untrusted input: moodsFromAnswer() keeps only moods
 // from the fixed list.
 //
-// iPhone only today, by decision (Savannah, 16 Dec 2026). The model call is the
-// app's job (apps/mobile/modules/plot-language-model); it is handed in as
-// `askModel`, so nothing here knows about the platform. English only: the
-// rules are English words, like the rest of the app's copy.
+// The model is iPhone only, by decision (Savannah, 16 Dec 2026: a model on web
+// would be a paid service per request). The model call is the app's job
+// (apps/mobile/modules/plot-language-model); it is handed in as `askModel`, so
+// nothing here knows about the platform. Web has the field too (18 Dec 2026,
+// TonightView.jsx) and hands in no model: the rules alone, which cost nothing
+// and send nothing anywhere. English only: the rules are English words, like
+// the rest of the app's copy.
 
 import { MOOD_GENRES, MOODS } from './moodGenres.js';
 import { getConfig } from './config.js';
