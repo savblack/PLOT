@@ -34,7 +34,7 @@ removed.
 - Copy: `packages/core/copy/collaborativeLists.js` (including addPeoplePaused).
 - Database: no changes. Shared-list RPCs (add_shared_list_item,
   remove_shared_list_item, rename_shared_list, leave_shared_list) stay in use.
-- Taste overlap: `packages/core/tasteOverlap.js` kept (regression test guard).
+- Taste overlap: `packages/core/tasteOverlap.js` and its two tests were deleted on 2026-12-18. Nothing else read them.
 
 ## Archive reference
 

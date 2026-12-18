@@ -22,9 +22,8 @@ are not accidentally sent to friends. Tests can explicitly supply a local origin
 
 ## Behaviour to verify before release
 
-1. Share a title on iOS and Android. Check title, message and URL. Cancel once;
-   cancellation must not emit a successful share on iOS. Android's native API
-   reports handing off the share sheet, not confirmed message delivery.
+1. Share a title on iPhone. Check title, message and URL. Cancel once;
+   cancellation must not emit a successful share.
 2. Share and copy a public list; make a test list private and confirm Share is hidden.
    Do this with a disposable staging account, never an end user's data.
 3. Share a profile. Its URL should contain `ref`, with no separate invitation action.

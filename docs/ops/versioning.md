@@ -57,9 +57,9 @@ no longer needs a `bootstrap-sha`.
 
 `apps/mobile/eas.json` keeps `cli.appVersionSource` set to `remote` and
 `build.production.autoIncrement` set to `true`. Do not add `ios.buildNumber`
-or `android.versionCode` to `app.json`. The expo updater rewrites those
-fields when they are present, which would fight EAS. It does not add them
-when they are absent.
+to `app.json`. The expo updater rewrites that
+field when it is present, which would fight EAS. It does not add it
+when it is absent.
 
 ## Cutting 1.0.0
 

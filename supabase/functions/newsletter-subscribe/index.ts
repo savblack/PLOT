@@ -76,6 +76,7 @@ import {
 import { serviceKey } from '../_shared/serviceKey.ts';
 import { errorText, reportLog } from '../_shared/posthogLog.ts';
 import { usableRateCount } from '../_shared/securityGuards.js';
+import { clientIp } from './clientIp.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -160,12 +161,12 @@ const RATE_MAX_GLOBAL = 300;
 // has no row before confirmation, so it counts in the same limiter table, keyed
 // by a hash of the address.
 const WAITLIST_ADDRESS_SCOPE = 'newsletter-waitlist-address';
-// Only accept a platform-provided connection header. `X-Forwarded-For` is
+// clientIp (./clientIp.ts) accepts the platform connection header, or the
+// visitor address named by Plot's own Pages Function. `X-Forwarded-For` is
 // caller controlled when this public Edge Function is invoked directly.
-// No header means no per-IP bucket, so every caller would share one and the
+// No address means no per-IP bucket, so every caller would share one and the
 // limit would either fail open (keyed on a constant) or lock everyone out at
 // once. Returning null makes the caller refuse the request instead.
-const clientIp = (req: Request): string | null => req.headers.get('cf-connecting-ip') || null;
 /**
  * true = over a limit, false = allowed, null = the limiter itself failed (the
  * caller answers 503 rather than letting an outage of the limiter open the gate).

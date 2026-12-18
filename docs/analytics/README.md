@@ -908,58 +908,12 @@ for Me. Free viewers who try to make one fire `premium_gate_hit` with
 `feature: smart_lists`. Titles saved from a smart list are ordinary
 `watchlist_saved` / `favourite_added` events.
 
-## Watch together
+## Watch together and Compare (removed)
 
-Fired from `useWatchTogether` in core through the `onWatchTogether` seam, so
-both apps report the same way. `watch_together_link_shared` is the exception:
-the share button lives in the app and calls `reportWatchTogether` itself.
-Props are shapes only, never user ids, usernames or invite link keys.
-
-| Event | When | Props |
-|---|---|---|
-| `watch_together_invite_sent` | An in-app request was sent | none |
-| `watch_together_request_accepted` | Someone accepted a request sent to them | `share_full` |
-| `watch_together_link_shared` | The invite link was shared or copied | `method` (`share` / `copy`) |
-| `watch_together_link_accepted` | Someone accepted an invite link (pairs straight away) | `share_full` |
-| `watch_together_session_started` | A two-person yes-or-no session started | `with_mood` (true when started from the mood step), and with it `mood_count`, `media_type` (`all` / `movie` / `tv`), `services`, `deck_size` |
-| `watch_together_match` | A vote made a match (both said yes) | none |
-| `collab_list_invite_shared` | A collaborative list's invite link was shared or copied | `method` (`share` / `copy`) |
-| `collab_list_joined` | Someone joined a collaborative list from its invite link | none |
-
-Pairing is free; deciding needs Premium on one side. When nobody in a pairing
-or group has it, the overlap page fires `premium_gate_hit` with
-`feature: watch_together`. Read it next to `premium_checkout_started` to see
-whether Watch together drives upgrades.
-
-Collaborative lists need a Premium host; people joining can be on Free. A
-Free owner choosing Invite people on a list fires `premium_gate_hit` with
-`feature: collaborative_lists` and opens the upgrade sheet. The list invite
-events ride the same `onWatchTogether` seam (`list_invite_shared`,
-`list_joined`) and never carry list ids or keys.
-
-## Compare
-
-The Compare page (taste overlap, Premium) fires three events of its own. Each
-app fires them from its own screen with the names in `analyticsEvents.js`,
-because the buttons live in the app, not in a core hook. None of them says who
-the other person is: no user id, no username.
-
-| Event | When | Props |
-|---|---|---|
-| `saved_comparison_refreshed` | The refresh icon on a row in Your comparisons was pressed. Fires on the press: the comparison on screen is asked for again, or that person's comparison opens | none |
-| `saved_comparison_removed` | The x on a row in Your comparisons, once the server has removed it | none |
-| `compare_watch_together_tapped` | The Watch Together button on a comparison's shared-watchlist row | `sample` (`true` on the picker's sample, which opens the Watch Together hub; `false` on a real comparison, which opens that person's page) |
-| `compare_someone_else_tapped` | "Compare with someone else" on Compare's Premium card, which shows only when neither person has Premium | none |
-
-A person is added to Your comparisons when a comparison loads, not by a
-button, so saving has no event of its own. A remove the server refuses fires
-`action_failed` with `action: saved_comparison_remove` and no
-`saved_comparison_removed`.
-
-There is no "comparison viewed" event. A Free viewer who opens the upgrade
-sheet from a comparison fires `premium_gate_hit` with `feature: taste_overlap`
-(see Premium gates). What happens after `compare_watch_together_tapped` is in
-the Watch together events above.
+Both features were deleted on 2 December 2026 (PR #1859), and their events
+with them. Nothing fires `watch_together_*`, `collab_list_*`,
+`saved_comparison_*` or `compare_*` any more. Older data in PostHog still
+carries those names.
 
 ## Reviews
 

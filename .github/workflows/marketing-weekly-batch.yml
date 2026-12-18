@@ -167,10 +167,41 @@ jobs:
         if: steps.week.outputs.skip != 'true' && inputs.writer_check != true
         run: pnpm install --frozen-lockfile
 
+      # One exact Grok build, checked against a checksum kept here. This job
+      # later holds the Buffer key and the database service-role key, so it
+      # must not run whatever x.ai serves that week (it used to pipe
+      # https://x.ai/cli/install.sh into bash). To move to a newer build: read
+      # the version at https://x.ai/cli/stable, download
+      # https://x.ai/cli/grok-<version>-macos-aarch64, run `shasum -a 256` on
+      # it, and change both values together. A failed download or a wrong
+      # checksum stops the job here, with the reason, as a missing grok already
+      # did one step later ("Check that Grok answers"). Grok can still offer to
+      # update itself once it is running.
       - name: Install the Grok CLI
         if: steps.week.outputs.skip != 'true'
+        env:
+          GROK_VERSION: 1.0.112
+          GROK_SHA256: ac589c5944722f099731e54e6e8ed13964c87a84440efc97fe7a73105c04dbd0
         run: |
-          curl -fsSL https://x.ai/cli/install.sh | bash
+          set -euo pipefail
+          if [ "$(uname -s)-$(uname -m)" != "Darwin-arm64" ]; then
+            echo "::error::The pinned Grok checksum is for macos-aarch64, and this runner is $(uname -s)-$(uname -m)."
+            exit 1
+          fi
+          mkdir -p "$HOME/.grok/bin"
+          tmp="$RUNNER_TEMP/grok-download"
+          if ! curl -fsSL --retry 3 -o "$tmp" "https://x.ai/cli/grok-${GROK_VERSION}-macos-aarch64"; then
+            echo "::error::Could not download Grok ${GROK_VERSION} from x.ai."
+            exit 1
+          fi
+          actual=$(shasum -a 256 "$tmp" | cut -d' ' -f1)
+          if [ "$actual" != "$GROK_SHA256" ]; then
+            rm -f "$tmp"
+            echo "::error::Grok ${GROK_VERSION} has checksum $actual, not the pinned one. Not installing it."
+            exit 1
+          fi
+          chmod +x "$tmp"
+          mv -f "$tmp" "$HOME/.grok/bin/grok"
           echo "$HOME/.grok/bin" >> "$GITHUB_PATH"
 
       # Newest saved login from an earlier run, else the seed secret.
@@ -309,8 +340,6 @@ jobs:
         if: failure() && steps.week.outputs.skip != 'true'
         env:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           ADMIN_EMAIL: ${{ secrets.MARKETING_ADMIN_EMAIL }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           WORKFLOW_NAME: weekly batch

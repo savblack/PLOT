@@ -14,15 +14,11 @@
  * bulk control's result is remembered too.
  */
 import { useCallback, useMemo, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, LayoutAnimation, Platform, UIManager, type StyleProp, type ViewStyle } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, LayoutAnimation, type StyleProp, type ViewStyle } from 'react-native';
 import { IconChevronRight } from './icons';
 import { useTheme } from '../contexts/ThemeContext';
 import { Palette, fontFamily, fontSize, spacing } from '../lib/tokens';
 import { getSectionOpen, setSectionOpen } from '../lib/sectionOpenState';
-
-if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
-}
 
 export default function CollapsibleSection({
   id, label, count, defaultOpen = true, open, onOpenChange, headerRight, children, style,

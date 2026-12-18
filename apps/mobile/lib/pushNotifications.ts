@@ -42,12 +42,7 @@ export function registerPushToken(askPermission: boolean): Promise<Registration>
 }
 
 async function registerPushTokenNow(askPermission: boolean): Promise<Registration> {
-  if (!projectId || (Platform.OS !== 'ios' && Platform.OS !== 'android')) return 'unavailable';
-  if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync('title-alerts', {
-      name: 'Title alerts', importance: Notifications.AndroidImportance.DEFAULT,
-    });
-  }
+  if (!projectId || Platform.OS !== 'ios') return 'unavailable';
   let permission = await Notifications.getPermissionsAsync();
   if (!allowed(permission) && askPermission) permission = await Notifications.requestPermissionsAsync();
   if (!allowed(permission)) return 'denied';

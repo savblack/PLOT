@@ -67,7 +67,8 @@ done
 
 echo ""
 
-# Unit tests for the _shared helpers, where there are any. Typechecking proves a
+# Unit tests for the _shared helpers, where there are any, and for
+# newsletter-subscribe's clientIp (whose address counts for the signup limit). Typechecking proves a
 # shape, not a decision, and the decisions in here are security ones:
 # hasServiceRoleBearer is the only gate in front of the internal webhook
 # handlers, and it type-checks perfectly whether it accepts the right bearers or
@@ -75,7 +76,7 @@ echo ""
 # raising, so the webhooks just stop.
 if ls supabase/functions/_shared/*.test.ts > /dev/null 2>&1; then
   echo "Running _shared unit tests"
-  if deno test --node-modules-dir=none --quiet supabase/functions/_shared/; then
+  if deno test --node-modules-dir=none --quiet supabase/functions/_shared/ supabase/functions/newsletter-subscribe/; then
     echo "  ✓ _shared tests pass"
   else
     echo "  ✗ _shared tests failed" >&2

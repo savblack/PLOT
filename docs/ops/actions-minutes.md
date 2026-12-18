@@ -33,7 +33,7 @@ https://docs.github.com/en/billing/reference/actions-runner-pricing
 | `fast` | Everything else that is not visual, including `packages/core`, Supabase, and scripts | Lint, tests, contract checks, build, mobile typecheck |
 | `full` | `apps/web`, `apps/website`, `apps/mobile`, `packages/ui`, token files, `*.stories.*`, a `full-ci` label, or `[full-ci]` in the commit message | Fast, plus web Storybook, interaction tests, and Playwright |
 
-The website Storybook build runs only when its own story files change. The iPhone app's Storybook was removed on 2026-12-18. Chromatic was removed on 2026-11-12. The `full-ci` label is read from the pull request when the run starts; add it, then push again.
+The iPhone app's Storybook and the marketing site's Storybook were both removed on 2026-12-18. Chromatic was removed on 2026-11-12. The `full-ci` label is read from the pull request when the run starts; add it, then push again.
 
 A commit message containing `[skip ci]` skips CI entirely. Use that for a work-in-progress push that exists only so a cloud agent can resume. Do not open a pull request for that push.
 

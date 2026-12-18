@@ -18,43 +18,6 @@
         "ITSAppUsesNonExemptEncryption": false
       }
     },
-    "android": {
-      "package": "tv.theplot.app",
-      "adaptiveIcon": {
-        "backgroundColor": "#292924",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
-      },
-      "predictiveBackGestureEnabled": false,
-      "intentFilters": [
-        {
-          "action": "VIEW",
-          "autoVerify": true,
-          "data": [
-            {
-              "scheme": "https",
-              "host": "app.theplot.tv",
-              "pathPrefix": "/save"
-            },
-            {
-              "scheme": "https",
-              "host": "app.theplot.tv",
-              "pathPrefix": "/list"
-            },
-            {
-              "scheme": "https",
-              "host": "app.theplot.tv",
-              "pathPrefix": "/u"
-            }
-          ],
-          "category": [
-            "BROWSABLE",
-            "DEFAULT"
-          ]
-        }
-      ]
-    },
     "web": {
       "favicon": "./assets/favicon.png",
       "bundler": "metro"
@@ -98,59 +61,31 @@
         [
           {
             "name": "MarkCharcoal",
-            "ios": "./assets/alternate-icons/MarkCharcoal.png",
-            "android": {
-              "foregroundImage": "./assets/alternate-icons/MarkCharcoal-foreground.png",
-              "backgroundColor": "#292924"
-            }
+            "ios": "./assets/alternate-icons/MarkCharcoal.png"
           },
           {
             "name": "MarkCream",
-            "ios": "./assets/alternate-icons/MarkCream.png",
-            "android": {
-              "foregroundImage": "./assets/alternate-icons/MarkCream-foreground.png",
-              "backgroundColor": "#F8F2EA"
-            }
+            "ios": "./assets/alternate-icons/MarkCream.png"
           },
           {
             "name": "WordmarkCream",
-            "ios": "./assets/alternate-icons/WordmarkCream.png",
-            "android": {
-              "foregroundImage": "./assets/alternate-icons/WordmarkCream-foreground.png",
-              "backgroundColor": "#F8F2EA"
-            }
+            "ios": "./assets/alternate-icons/WordmarkCream.png"
           },
           {
             "name": "MarkPink",
-            "ios": "./assets/alternate-icons/MarkPink.png",
-            "android": {
-              "foregroundImage": "./assets/alternate-icons/MarkPink-foreground.png",
-              "backgroundColor": "#FF88C8"
-            }
+            "ios": "./assets/alternate-icons/MarkPink.png"
           },
           {
             "name": "WordmarkPink",
-            "ios": "./assets/alternate-icons/WordmarkPink.png",
-            "android": {
-              "foregroundImage": "./assets/alternate-icons/WordmarkPink-foreground.png",
-              "backgroundColor": "#FF88C8"
-            }
+            "ios": "./assets/alternate-icons/WordmarkPink.png"
           },
           {
             "name": "MarkSage",
-            "ios": "./assets/alternate-icons/MarkSage.png",
-            "android": {
-              "foregroundImage": "./assets/alternate-icons/MarkSage-foreground.png",
-              "backgroundColor": "#DBE1B0"
-            }
+            "ios": "./assets/alternate-icons/MarkSage.png"
           },
           {
             "name": "WordmarkSage",
-            "ios": "./assets/alternate-icons/WordmarkSage.png",
-            "android": {
-              "foregroundImage": "./assets/alternate-icons/WordmarkSage-foreground.png",
-              "backgroundColor": "#DBE1B0"
-            }
+            "ios": "./assets/alternate-icons/WordmarkSage.png"
           }
         ]
       ]
