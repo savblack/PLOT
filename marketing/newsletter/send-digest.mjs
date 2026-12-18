@@ -1,7 +1,7 @@
 // Internal chart preview for the marketing week sheet. Dry-run only.
 //
 // the week is a separate letter. write-issue.mjs drafts it, render-issue.mjs
-// turns that file into the Substack post and the email. This chart is not that
+// turns that file into the email, and publish-issue.mjs puts it on What's On. This chart is not that
 // letter, and it must not be mailed. See THE-WEEK.md.
 //
 // The preview is still a designed HTML email of the chart, a featured title,
@@ -240,7 +240,7 @@ const buildHtml = ({ dateLabel, featured, kicker, chart, weekend, streaming }, u
 
 const main = async () => {
   if (process.env.DRY_RUN !== '1') {
-    console.error('Refusing to send the chart preview. the week is drafted by write-issue.mjs and posted on Substack. See marketing/newsletter/THE-WEEK.md');
+    console.error('Refusing to send the chart preview. the week is drafted by write-issue.mjs and published on What\'s On. See marketing/newsletter/THE-WEEK.md');
     process.exit(1);
   }
   const supabase = getSupabase();

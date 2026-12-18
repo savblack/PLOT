@@ -1115,7 +1115,7 @@ export default function SettingsView() {
   const [resendVerifyStatus,  setResendVerifyStatus]  = useState(null); // null|sending|sent|error
   const [actionError,         setActionError]         = useState(null);
   const [confirmModal,        setConfirmModal]        = useState(null); // { title, message, confirmLabel, danger, onConfirm }
-  const [billingReturn,       setBillingReturn]       = useState(null); // null|'premium'|'tip'
+  const [billingReturn,       setBillingReturn]       = useState(null); // null|'premium'
 
   const showConfirm = useCallback((opts) => setConfirmModal(opts), [setConfirmModal]);
 
@@ -1124,10 +1124,9 @@ export default function SettingsView() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const checkout = params.get('checkout');
-    const tip = params.get('tip');
-    if (!checkout && !tip) return;
+    if (!checkout) return;
     navigate('/settings?section=billing', { replace: true });
-    const returnState = checkout === 'success' ? 'premium' : tip === 'thanks' ? 'tip' : null;
+    const returnState = checkout === 'success' ? 'premium' : null;
     if (returnState) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- reflect the external checkout return URL in local UI state
       setBillingReturn(returnState);
@@ -1984,7 +1983,7 @@ export default function SettingsView() {
         {activeSection === 'billing' && <FreePlanSetting profile={profile} />}
         {activeSection === 'billing' && <SettingsBilling
           isPremium={premium.isPremium} canManage={premium.canManage} billing={premium.billing} busy={premium.busy} error={premium.error} onManage={premium.openPortal} checkoutAvailable={premium.checkoutAvailable}
-          notice={billingReturn === 'tip' ? SETTINGS_VIEW.premium.thanksForTip : billingReturn === 'premium' ? (premium.isPremium ? SETTINGS_VIEW.premium.activeThankYou : SETTINGS_VIEW.billing.confirming) : null}
+          notice={billingReturn === 'premium' ? (premium.isPremium ? SETTINGS_VIEW.premium.activeThankYou : SETTINGS_VIEW.billing.confirming) : null}
         />}
         {activeSection === 'privacy' && <>
           <div className="settings-group">
