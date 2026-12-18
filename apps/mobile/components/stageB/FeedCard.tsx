@@ -23,6 +23,10 @@ import Icon from '../Icon';
 
 // A swipe this long, mostly vertical, moves to the next or previous card.
 const SWIPE = 60;
+// A field above the tab bar (Home's describe field, 44 high): the gap under it,
+// and how far the card's words rise so they clear it (Figma: 54).
+const BAR_GAP = 12;
+const BAR_LIFT = 54;
 // The art's ground and scrims are the ink colour in both themes: the words sit
 // on artwork and use the image text tokens.
 const INK = '#292924';
@@ -43,7 +47,7 @@ export type FeedAction = {
 
 export default function FeedCard({
   artUri, tabs, actions, eyebrow, title, meta, line, extra, footer, toast, onOpen, openLabel,
-  onNext, onPrevious, nextLabel, children,
+  onNext, onPrevious, nextLabel, bar, children,
 }: {
   artUri?: string | null;
   tabs: FeedTab[];
@@ -64,6 +68,8 @@ export default function FeedCard({
   onNext?: () => void;
   onPrevious?: () => void;
   nextLabel?: string;
+  /** Sits just above the glass tab bar (Home's describe field). The card's words move up to clear it. */
+  bar?: ReactNode;
   /** Replaces the details block (the rating box after "Seen it"). */
   children?: ReactNode;
 }) {
@@ -72,6 +78,8 @@ export default function FeedCard({
   const styles = useMemo(() => makeStyles(colors), [colors]);
   // The glass bar's top edge, from the screen's bottom: the card runs under it.
   const barTop = tabBarBottom(insets.bottom) + TAB_BAR_HEIGHT;
+  // With a field above the bar, everything that sat on the bar sits on the field.
+  const lift = bar ? BAR_LIFT : 0;
 
   // Taps still reach the buttons: the responder is only claimed once the
   // finger has travelled, mostly vertically (next or previous card) or to the
@@ -122,7 +130,7 @@ export default function FeedCard({
 
       {toast ? <View style={[styles.toastWrap, { top: insets.top + 64 }]} pointerEvents="box-none">{toast}</View> : null}
 
-      <View style={[styles.rail, { bottom: barTop + spacing.lg + 20 }]}>
+      <View style={[styles.rail, { bottom: barTop + lift + spacing.lg + 20 }]}>
         {actions.map(action => (
           <TouchableOpacity
             key={action.label}
@@ -141,7 +149,7 @@ export default function FeedCard({
         ))}
       </View>
 
-      <View style={[styles.info, { bottom: barTop + spacing.lg + 24 }]} pointerEvents="box-none">
+      <View style={[styles.info, { bottom: barTop + lift + spacing.lg + 24 }]} pointerEvents="box-none">
         <Text style={styles.eyebrow} numberOfLines={1} pointerEvents="none">{eyebrow.toUpperCase()}</Text>
         <Text style={styles.title} numberOfLines={3} pointerEvents="none">{title}</Text>
         {children ?? (
@@ -154,7 +162,7 @@ export default function FeedCard({
       </View>
 
       {footer ? (
-        <View style={[styles.footer, { bottom: barTop + spacing.sm }]} pointerEvents="box-none">
+        <View style={[styles.footer, { bottom: barTop + lift + spacing.sm }]} pointerEvents="box-none">
           {onNext && nextLabel ? (
             <TouchableOpacity style={styles.next} activeOpacity={0.8} onPress={onNext} accessibilityRole="button" accessibilityLabel={nextLabel}>
               {footer}
@@ -162,6 +170,8 @@ export default function FeedCard({
           ) : footer}
         </View>
       ) : null}
+
+      {bar ? <View style={[styles.bar, { bottom: barTop + BAR_GAP }]} pointerEvents="box-none">{bar}</View> : null}
     </View>
   );
 }
@@ -216,6 +226,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   meta: { fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: colors.imageTextSecondary },
   line: { fontFamily: fontFamily.sans, fontSize: 14, lineHeight: 22, color: colors.imageTextSecondary },
 
+  bar: { position: 'absolute', left: spacing.lg, right: spacing.lg },
   footer: { position: 'absolute', left: spacing.lg, right: 96, alignItems: 'flex-start' },
   next: { flexDirection: 'row', alignItems: 'center', minHeight: 38, paddingVertical: 4, paddingRight: spacing.md, borderRadius: radii.pill },
 });

@@ -1,0 +1,164 @@
+/**
+ * "Describe what you want to watch" on Stage B's Home feed (Figma "Proposal /
+ * Home feed · Describe it", iPhone): a glass field just above the tab bar on
+ * every Home card. A tap dims the card and brings the keyboard up with the
+ * field riding above it, three examples to tap, and a round go button. A
+ * sentence that cannot be read keeps the keyboard up and says so above the
+ * field. Once a request has matches, the field shows the request and a cross
+ * that clears it.
+ *
+ * The screen reads the sentence and deals the matches (HomeFeedStageB.tsx).
+ * This file only draws the field.
+ */
+import { useMemo, useState } from 'react';
+import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { BlurView } from 'expo-blur';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { TONIGHT_PICKER } from '@plot/core/copy/tonightPicker.js';
+import { PICKER_TEXT_MAX } from '@plot/core/pickerFromText.js';
+import { Palette, fontFamily, fontSize, radii, spacing } from '../../lib/tokens';
+import { useTheme } from '../../contexts/ThemeContext';
+import Icon from '../Icon';
+import { TextInput } from '../TextInput';
+
+const D = TONIGHT_PICKER.describe;
+export const DESCRIBE_BAR_H = 44;
+
+export default function DescribeBar({ request, onSubmit, onClear }: {
+  /** The request whose matches are showing, or null. */
+  request: string | null;
+  /** Resolves false when the sentence could not be read. */
+  onSubmit: (text: string) => Promise<boolean>;
+  onClear: () => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const { colors, resolved } = useTheme();
+  const dark = resolved === 'dark';
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const [typing, setTyping] = useState(false);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [missed, setMissed] = useState(false);
+
+  const open = () => { setText(request ?? ''); setMissed(false); setTyping(true); };
+  const close = () => { if (!busy) setTyping(false); };
+  const submit = async (value: string) => {
+    if (busy || !value.trim()) return;
+    setBusy(true);
+    setMissed(false);
+    const understood = await onSubmit(value);
+    setBusy(false);
+    if (understood) { setTyping(false); setText(''); } else setMissed(true);
+  };
+
+  return (
+    <>
+      {/* The same glass as the tab bar under it (app/(app)/_layout.tsx, StageBTabBarBackground). */}
+      <BlurView
+        intensity={55}
+        tint={dark ? 'systemUltraThinMaterialDark' : 'systemUltraThinMaterialLight'}
+        style={[styles.bar, {
+          backgroundColor: dark ? 'rgba(25,25,25,0.4)' : 'rgba(255,252,247,0.62)',
+          borderColor: dark ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.75)',
+        }]}
+      >
+        <TouchableOpacity style={styles.barPress} activeOpacity={0.8} onPress={open} accessibilityRole="button"
+          accessibilityLabel={request ? `${D.label}: ${request}` : D.label}>
+          <Icon name="spark" size={18} color={colors.textMuted} />
+          <Text style={[styles.barText, !!request && { color: colors.textPrimary }]} numberOfLines={1}>{request ?? D.label}</Text>
+        </TouchableOpacity>
+        {request ? (
+          <TouchableOpacity onPress={onClear} hitSlop={{ top: 12, bottom: 12, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel={D.clear}>
+            <Icon name="close" size={16} color={colors.textSecondary} />
+          </TouchableOpacity>
+        ) : null}
+      </BlurView>
+
+      <Modal visible={typing} transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
+        <KeyboardAvoidingView style={styles.sheet} behavior="padding">
+          <Pressable style={[StyleSheet.absoluteFill, styles.dim]} onPress={close} accessibilityRole="button" accessibilityLabel={TONIGHT_PICKER.gate.close} />
+          <View style={[styles.above, { paddingBottom: Math.max(spacing.md, insets.bottom ? spacing.md : spacing.sm) }]} pointerEvents="box-none">
+            {missed ? (
+              <View style={styles.message}>
+                <Text style={styles.messageText} accessibilityLiveRegion="polite">{D.notUnderstood}</Text>
+              </View>
+            ) : (
+              <View style={styles.suggestions}>
+                <Text style={styles.tryLabel}>{D.tryLabel}</Text>
+                {D.suggestions.map((s: string) => (
+                  <TouchableOpacity key={s} style={styles.suggestion} activeOpacity={0.75} disabled={busy}
+                    onPress={() => { setText(s); void submit(s); }} accessibilityRole="button">
+                    <Text style={styles.suggestionText} numberOfLines={1}>{s}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
+            <View style={styles.field}>
+              <Icon name="spark" size={18} color={colors.textMuted} />
+              <TextInput
+                style={styles.input}
+                value={text}
+                onChangeText={(next) => { setText(next); if (missed) setMissed(false); }}
+                placeholder={D.label}
+                placeholderTextColor={colors.textMuted}
+                accessibilityLabel={D.label}
+                maxLength={PICKER_TEXT_MAX}
+                autoFocus
+                autoCapitalize="sentences"
+                autoCorrect
+                returnKeyType="go"
+                onSubmitEditing={() => { void submit(text); }}
+                // The keyboard stays up when a sentence cannot be read, so it can be fixed in place.
+                submitBehavior="submit"
+              />
+              <TouchableOpacity style={[styles.go, (busy || !text.trim()) && styles.goOff]} activeOpacity={0.8} disabled={busy || !text.trim()}
+                onPress={() => { void submit(text); }} accessibilityRole="button" accessibilityLabel={busy ? D.working : D.go}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                {/* The set has no up arrow; the right arrow turned a quarter is the same glyph. */}
+                <View style={{ transform: [{ rotate: '-90deg' }] }}>
+                  <Icon name="arrowRight" size={16} color={colors.onAccentFill} strokeWidth={2.25} />
+                </View>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+    </>
+  );
+}
+
+const makeStyles = (colors: Palette) => StyleSheet.create({
+  bar: {
+    height: DESCRIBE_BAR_H, borderRadius: DESCRIBE_BAR_H / 2, overflow: 'hidden', borderWidth: 1,
+    flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: 14,
+  },
+  barPress: { flex: 1, height: '100%', flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  barText: { flex: 1, fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: colors.textMuted },
+
+  sheet: { flex: 1, justifyContent: 'flex-end' },
+  dim: { backgroundColor: 'rgba(18,15,18,0.55)' },
+  above: { paddingHorizontal: spacing.lg, gap: spacing.lg },
+
+  suggestions: { alignItems: 'flex-start', gap: spacing.sm },
+  tryLabel: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, lineHeight: 18, color: colors.imageTextSecondary },
+  // Frosted, like the glass buttons on Home's artwork (HomeStageB.tsx, btnGlass).
+  suggestion: {
+    paddingHorizontal: 14, paddingVertical: 7, borderRadius: radii.pill, borderWidth: 1,
+    backgroundColor: 'rgba(255,255,255,0.16)', borderColor: 'rgba(255,255,255,0.32)',
+  },
+  suggestionText: { fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: colors.imageTextPrimary },
+
+  message: {
+    paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderRadius: 16, borderWidth: 1,
+    backgroundColor: 'rgba(255,255,255,0.16)', borderColor: 'rgba(255,255,255,0.32)',
+  },
+  messageText: { fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: colors.imageTextPrimary },
+
+  field: {
+    height: DESCRIBE_BAR_H, borderRadius: DESCRIBE_BAR_H / 2, backgroundColor: colors.surface,
+    flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingLeft: 14, paddingRight: spacing.sm,
+  },
+  input: { flex: 1, minWidth: 0, height: '100%', padding: 0, fontFamily: fontFamily.sans, fontSize: fontSize.md, color: colors.textPrimary },
+  go: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
+  goOff: { opacity: 0.45 },
+});

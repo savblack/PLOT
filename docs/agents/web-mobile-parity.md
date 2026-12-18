@@ -136,6 +136,47 @@ Settings gaps, rechecked against the code:
   `lib/shareCalendarFile.ts`). Do not ship this branch over the air to old
   builds. Static checks only, not run on a device.
 
+### Decide from a typed sentence is iPhone only, on purpose
+
+Savannah decided on 2026-12-16 that typing a request into Decide ("a funny movie
+under 2 hours") ships on iPhone only. This is the one place mobile is ahead of
+web, so do not read it as drift and do not port it without asking her.
+
+The reading itself is in `packages/core/pickerFromText.js` and is not tied to
+the phone: plain rules read the clear parts, and they would work on web as they
+are. Only the mood guess for vague sentences needs the phone's own language
+model (`apps/mobile/modules/plot-language-model`, Apple Intelligence, iOS 26 and
+later), which web does not have. A web version would be the rules alone, or a
+paid service per request; which one is her call.
+
+**Run in the iOS simulator against Staging (2026-12-18)**, iPhone 17 Pro on
+iOS 27.0, local Release build, a new Free test account, taps and typing through
+AXe. Seen on screen: the box on the Decide card; "a funny movie under 2 hours"
+gave a pick with "You asked for funny, under 2 hours"; "something to cheer me up"
+gave a funny pick; "a puzzle to keep me guessing" gave a gripping and
+mind-bending pick; "what's the weather" gave the "couldn't work that out" line
+and used no pick; a second request the same day opened the free-pick gate.
+**Not run**: a real iPhone, VoiceOver, a Premium account (five picks), and proof
+that the phone's own language model answered inside the simulator (the mood
+question was run on the Mac's model with `node scripts/decide-from-text/try.mjs`).
+The simulator's autocorrect rewrote some machine-typed words before submit; that
+came from the test tool's typing speed, not the app.
+
+**On Stage B's Home feed too (2026-12-18, behind `STAGE_B_ENABLED`).** The same
+reader sits in a glass field above the tab bar on every Home card
+(`components/stageB/DescribeBar.tsx`), and the answers open as a third tab,
+"Matches" (`components/stageB/HomeFeedStageB.tsx`; Figma "Proposal / Home feed ·
+Describe it", approved 18 Dec 2026). It uses Decide's own picker and storage, so
+a request made on Home is the one Decide shows and Free still gets one pick a
+day. **Run in the iOS simulator against Staging (2026-12-18)** with the switch on
+locally and the test account forced past setup: the field on the Up next card,
+the keyboard with the three examples, "what's the weather" (the message, keyboard
+stays up), "a funny movie under 2 hours" and "something scary" (a Matches card
+with the reason and where to watch), a second request the same day (the free-pick
+card with Upgrade to Premium), and the cross clearing the request and the tab.
+**Not run**: a Premium account (five cards and the "Pick 1 of 5" line), Seen it
+and Not for me, Dark, VoiceOver, a real iPhone.
+
 ### Ko-fi on iOS is an unresolved App Review question
 
 The drawer's **Support Plot** row is the first outbound donation link in the
