@@ -162,6 +162,21 @@ question was run on the Mac's model with `node scripts/decide-from-text/try.mjs`
 The simulator's autocorrect rewrote some machine-typed words before submit; that
 came from the test tool's typing speed, not the app.
 
+**On Stage B's Home feed too (2026-12-18, behind `STAGE_B_ENABLED`).** The same
+reader sits in a glass field above the tab bar on every Home card
+(`components/stageB/DescribeBar.tsx`), and the answers open as a third tab,
+"Matches" (`components/stageB/HomeFeedStageB.tsx`; Figma "Proposal / Home feed ·
+Describe it", approved 18 Dec 2026). It uses Decide's own picker and storage, so
+a request made on Home is the one Decide shows and Free still gets one pick a
+day. **Run in the iOS simulator against Staging (2026-12-18)** with the switch on
+locally and the test account forced past setup: the field on the Up next card,
+the keyboard with the three examples, "what's the weather" (the message, keyboard
+stays up), "a funny movie under 2 hours" and "something scary" (a Matches card
+with the reason and where to watch), a second request the same day (the free-pick
+card with Upgrade to Premium), and the cross clearing the request and the tab.
+**Not run**: a Premium account (five cards and the "Pick 1 of 5" line), Seen it
+and Not for me, Dark, VoiceOver, a real iPhone.
+
 ### Ko-fi on iOS is an unresolved App Review question
 
 The drawer's **Support Plot** row is the first outbound donation link in the
