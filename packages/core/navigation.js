@@ -1,6 +1,7 @@
 import { PEOPLE } from './copy/people.js';
 import { BROWSE } from './copy/browse.js';
 import { MEDIA_LIBRARY } from './copy/mediaLibraryView.js';
+import { SMART_LISTS } from './copy/smartLists.js';
 import { FAVOURITES_ENABLED, GUIDE_ENABLED, HIDDEN_NAV_IDS, MEDIA_CATALOG_ENABLED, TOP_FIVE_ENABLED } from './features.js';
 
 export const APP_NAV_ITEMS = [
@@ -38,6 +39,30 @@ export const APP_NAV_ITEMS = [
 
 export const PRIMARY_NAV_ITEMS = APP_NAV_ITEMS.filter(item => item.primary);
 
+/** Stage B's fifth destination. Its page replaces Decide (issue #1872). */
+export const FOR_YOU_NAV_ITEM = { id: 'for-you', label: 'For You', path: '/for-you' };
+
+const stageBItem = (id, icon) => {
+  const item = id === FOR_YOU_NAV_ITEM.id ? FOR_YOU_NAV_ITEM : APP_NAV_ITEMS.find(entry => entry.id === id);
+  return { id, label: item?.label ?? id, path: item?.path ?? `/${id}`, icon };
+};
+
+/**
+ * Stage B navigation (issue #1874): the five destinations of the web top bar
+ * and of the phone tab bar on web and iPhone, in order. `icon` is a name in
+ * icons.js. Used only while STAGE_B_ENABLED is on.
+ * @type {Array<{ id: string, label: string, path: string, icon: import('./icons.js').IconName }>}
+ */
+export const STAGE_B_NAV_ITEMS = [
+  // For You sits in the middle and Search at the far end (Savannah, 15 Dec
+  // 2026). The mockups drew Home, Search, Library, Calendar, For You.
+  stageBItem('home', 'home'),
+  stageBItem('my-lists', 'library'),
+  stageBItem('for-you', 'forYou'),
+  stageBItem('calendar', 'calendar'),
+  stageBItem('search', 'search'),
+];
+
 export const VIEW_TITLES = APP_NAV_ITEMS.reduce(
   (titles, item) => ({ ...titles, [item.id]: item.id === 'home' ? 'plot' : item.label }),
   {
@@ -47,6 +72,8 @@ export const VIEW_TITLES = APP_NAV_ITEMS.reduce(
     history: 'History',
     requests: 'Follow requests',
     notifications: 'Notifications',
+    // Stage B only: smart lists get a page of their own (live keeps them in Library).
+    'smart-lists': SMART_LISTS.section,
     // No sidebar item yet (round 2 decision): reached from Home, the follow
     // toast, Notifications, a person's page and Settings.
     'your-people': PEOPLE.page.title,
@@ -56,6 +83,7 @@ export const VIEW_TITLES = APP_NAV_ITEMS.reduce(
     // you are.
     person: 'Talent',
     browse: BROWSE.pageTitle,
+    [FOR_YOU_NAV_ITEM.id]: FOR_YOU_NAV_ITEM.label,
   },
 );
 

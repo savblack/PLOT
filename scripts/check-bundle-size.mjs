@@ -23,7 +23,10 @@ const DIST = join(import.meta.dirname, '..', 'apps', 'web', 'dist');
 const KB = 1024;
 export const BUDGET = {
   initial: 82 * KB,
-  total: 860 * KB,
+  // Raised from 860 on 2026-12-15: the Stage B redesign ships as on-demand files beside the
+  // screens it will replace (888.5 KB measured). First load is unchanged (initial stays 82).
+  // Bring this back down when the old screens are deleted after Stage B is switched on.
+  total: 920 * KB,
   // Raised from 125 on 2026-12-15: posthog-js 1.458.7 takes the PostHog
   // chunk (the largest file, loaded lazily) from 121.0 to 127.9 KB.
   largest: 130 * KB,

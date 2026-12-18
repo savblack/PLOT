@@ -11,6 +11,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Image, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { Redirect, useRouter, type Href } from 'expo-router';
 import { INSIGHTS_ENABLED } from '@plot/core/features.js';
+import { STAGE_B_ENABLED } from '../../lib/stageB';
+import InsightsStageB from '../../components/stageB/InsightsStageB';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { BlurView } from 'expo-blur';
@@ -551,7 +553,11 @@ const makeStyles = (colors: Palette) => {
 };
 
 /** Hidden while INSIGHTS_ENABLED is off (@plot/core/features.js): a link here goes Home. */
-export default function InsightsScreen() {
+function LiveInsightsScreen() {
   if (!INSIGHTS_ENABLED) return <Redirect href="/(app)" />;
   return <InsightsScreenBody />;
+}
+
+export default function InsightsScreen() {
+  return STAGE_B_ENABLED && INSIGHTS_ENABLED ? <InsightsStageB /> : <LiveInsightsScreen />;
 }

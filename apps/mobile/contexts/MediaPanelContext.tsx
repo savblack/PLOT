@@ -8,12 +8,14 @@ export type PanelItemType = 'movie' | 'tv' | 'collection';
 interface MediaPanelState {
   itemId: number | null;
   itemType: PanelItemType | null;
+  /** Stage B's title page slides in from the right (a swipe left from For You or Home) instead of up. */
+  enter?: 'right';
 }
 
 interface MediaPanelContextType {
   // 'collection' opens a franchise set on its own (from search); the two
   // media types open the title panel.
-  open: (id: number, type: PanelItemType) => void;
+  open: (id: number, type: PanelItemType, opts?: { enter?: 'right' }) => void;
   close: () => void;
   state: MediaPanelState;
 }
@@ -31,7 +33,7 @@ export function MediaPanelProvider({ children }: { children: ReactNode }) {
     stateRef.current = state;
   }, [state]);
 
-  const open  = useCallback((itemId: number, itemType: PanelItemType) => setState({ itemId, itemType }), []);
+  const open  = useCallback((itemId: number, itemType: PanelItemType, opts?: { enter?: 'right' }) => setState({ itemId, itemType, enter: opts?.enter }), []);
   const close = useCallback(() => setState({ itemId: null, itemType: null }), []);
 
   // /save links (lifecycle email, share sheet) open the title. They do not

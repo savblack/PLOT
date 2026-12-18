@@ -41,6 +41,8 @@ import ImportSourceIcon from '../../components/ImportSourceIcon';
 import ImportSourceLanes, { ImportPill } from '../../components/ImportSourceLanes';
 import ImportSourceSheet from '../../components/ImportSourceSheet';
 import { EmptyNote } from '../../components/EmptyState';
+import { STAGE_B_ENABLED } from '../../lib/stageB';
+import OnboardingPick5 from '../../components/OnboardingPick5';
 
 const F = ONBOARDING_FLOW;
 
@@ -74,7 +76,13 @@ interface SearchResult {
   first_air_date?: string | null;
 }
 
+// Stage B swaps this step for Pick 5 (components/OnboardingPick5.tsx). The
+// switch is a constant, so one of the two is ever mounted.
 export default function Seed() {
+  return STAGE_B_ENABLED ? <OnboardingPick5 /> : <SeedGrid />;
+}
+
+function SeedGrid() {
   const router  = useRouter();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);

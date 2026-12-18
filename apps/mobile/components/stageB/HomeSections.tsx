@@ -1,0 +1,323 @@
+/**
+ * The building blocks of Stage B's Home page on iPhone (Figma "Proposal / Home
+ * feed · 4 After the 3, Home page"): the big image cards (For You, Library,
+ * On this day, Calendar), the poster shelves with the title on the poster, the
+ * "All caught up" card and the Top 10 by platform chart. HomeStageB.tsx
+ * decides which of them to show and hands each its data and its actions; this
+ * file only draws them, so every card on the page looks like its neighbours.
+ */
+import { ReactNode, useMemo, useState } from 'react';
+import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
+import { backdropUrl, posterUrl, Palette, fontFamily, fontSize, radii, spacing } from '../../lib/tokens';
+import { useTheme } from '../../contexts/ThemeContext';
+import Icon from '../Icon';
+
+const P = HOME_STAGE_B.page;
+const INK = '#292924';
+const CARD_SCRIM = ['rgba(26,20,18,0)', 'rgba(26,20,18,0.55)', 'rgba(26,20,18,0.92)'] as const;
+const TILE_W = 150;
+
+export type CardAction = {
+  icon: 'check' | 'bookmark' | 'upload' | 'more' | 'close' | 'plus' | 'bell';
+  label: string;
+  spoken: string;
+  onPress: () => void;
+  disabled?: boolean;
+  filled?: boolean;
+};
+
+/* ── All caught up ── */
+
+export function CaughtUpCard({ title, body }: { title: string; body: string }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  return (
+    <View style={styles.caught} accessible accessibilityLabel={`${title}. ${body}`}>
+      <View style={styles.caughtDot}><Icon name="check" size={20} color={colors.accentSecondary} strokeWidth={2.25} /></View>
+      <View style={styles.caughtText}>
+        <Text style={styles.caughtTitle}>{title}</Text>
+        <Text style={styles.caughtBody}>{body}</Text>
+      </View>
+    </View>
+  );
+}
+
+/* ── Image card ── */
+
+export function ImageCard({
+  badge, artPath, backdrop = false, kind, title, meta, line, progress, strip, actions, onOpen, openLabel,
+}: {
+  badge: string;
+  artPath?: string | null;
+  /** Wide artwork (a backdrop path) instead of the poster. */
+  backdrop?: boolean;
+  kind: string;
+  title: string;
+  meta?: string;
+  line?: string;
+  /** 0 to 1: a thin bar along the bottom (a show part-watched). */
+  progress?: number;
+  /** A week strip under the badge (the Calendar card). */
+  strip?: ReactNode;
+  actions: CardAction[];
+  onOpen: () => void;
+  openLabel: string;
+}) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const uri = backdrop ? backdropUrl(artPath, 'w780') : posterUrl(artPath, 'w780');
+  return (
+    <View style={styles.imageCard}>
+      {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
+      <LinearGradient colors={CARD_SCRIM} locations={[0.25, 0.65, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
+      <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={0.9} onPress={onOpen} accessibilityRole="button" accessibilityLabel={openLabel} />
+      <View style={styles.cardTop} pointerEvents="box-none">
+        <View style={styles.badge}><Text style={styles.badgeText} numberOfLines={1}>{badge.toUpperCase()}</Text></View>
+        {strip}
+      </View>
+      <View style={styles.cardRail}>
+        {actions.map(action => (
+          <TouchableOpacity
+            key={action.label}
+            style={styles.cardAction}
+            activeOpacity={0.75}
+            onPress={action.onPress}
+            disabled={action.disabled}
+            hitSlop={{ top: 4, bottom: 4, left: 6, right: 6 }}
+            accessibilityRole="button"
+            accessibilityLabel={action.spoken}
+            accessibilityState={{ disabled: !!action.disabled }}
+          >
+            <Icon name={action.icon} size={24} color={colors.imageTextPrimary} filled={action.filled} strokeWidth={1.75} />
+            <Text style={styles.cardActionLabel} numberOfLines={1}>{action.label}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+      <View style={styles.cardInfo} pointerEvents="none">
+        <Text style={styles.cardKind} numberOfLines={1}>{kind.toUpperCase()}</Text>
+        <Text style={styles.cardTitle} numberOfLines={2}>{title}</Text>
+        {meta ? <Text style={styles.cardMeta} numberOfLines={1}>{meta}</Text> : null}
+        {line ? <Text style={styles.cardLine} numberOfLines={2}>{line}</Text> : null}
+      </View>
+      {progress != null ? (
+        <View style={styles.cardBar} pointerEvents="none">
+          <View style={[styles.cardBarFill, { width: `${Math.round(Math.max(0, Math.min(1, progress)) * 100)}%` }]} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** The Calendar card's week: seven days, today ringed, a dot under each day with something out. */
+export function WeekStrip({ days }: { days: { key: string; letter: string; num: number; today: boolean; dot: boolean }[] }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  return (
+    <View style={styles.week} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {days.map(day => (
+        <View key={day.key} style={styles.weekDay}>
+          <Text style={styles.weekLetter}>{day.letter}</Text>
+          <View style={[styles.weekNum, day.today && styles.weekNumToday]}>
+            <Text style={[styles.weekNumText, day.today && styles.weekNumTextToday]}>{day.num}</Text>
+          </View>
+          <View style={[styles.weekDot, day.dot && styles.weekDotOn]} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/* ── Poster shelf ── */
+
+export type ShelfTile = {
+  key: string;
+  title: string;
+  posterPath?: string | null;
+  /** The label on the poster's top left: "TV", "MOVIE", "#1". */
+  label: string;
+  /** The grey line under the title. */
+  caption: string;
+  onOpen: () => void;
+};
+
+export function PosterShelf({ title, sub, tiles, onSeeAll, seeAllLabel }: {
+  title: string; sub?: string; tiles: ShelfTile[]; onSeeAll?: () => void; seeAllLabel?: string;
+}) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  if (tiles.length === 0) return null;
+  return (
+    <View style={styles.shelf}>
+      <View style={styles.shelfHead}>
+        <View style={styles.shelfTitles}>
+          <Text style={styles.shelfTitle} accessibilityRole="header" numberOfLines={2}>{title}</Text>
+          {sub ? <Text style={styles.shelfSub}>{sub}</Text> : null}
+        </View>
+        {onSeeAll ? (
+          <TouchableOpacity style={styles.seeAll} onPress={onSeeAll} hitSlop={{ top: 8, bottom: 8, left: 12, right: 8 }} accessibilityRole="button" accessibilityLabel={seeAllLabel}>
+            <Icon name="chevronRight" size={20} color={colors.textPrimary} />
+          </TouchableOpacity>
+        ) : null}
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.railBleed} contentContainerStyle={styles.rail}>
+        {tiles.map(tile => {
+          const uri = posterUrl(tile.posterPath, 'w342');
+          return (
+            <TouchableOpacity key={tile.key} style={styles.tile} activeOpacity={0.85} onPress={tile.onOpen} accessibilityRole="button" accessibilityLabel={HOME_STAGE_B.forYou.open(tile.title)}>
+              <View style={styles.poster}>
+                {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
+                <LinearGradient colors={['rgba(26,20,18,0.35)', 'rgba(26,20,18,0)', 'rgba(26,20,18,0.85)']} locations={[0, 0.4, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
+                <Text style={styles.posterLabel} numberOfLines={1}>{tile.label.toUpperCase()}</Text>
+                <Text style={styles.posterTitle} numberOfLines={2}>{tile.title}</Text>
+              </View>
+              <Text style={styles.tileTitle} numberOfLines={1}>{tile.title}</Text>
+              <Text style={styles.tileCaption} numberOfLines={1}>{tile.caption}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
+}
+
+/* ── Top 10 by platform ── */
+
+export type ChartRow = { id: number; title: string; poster_path: string | null; media_type: 'movie' | 'tv'; _rank: number };
+export type ChartPlatform = { key: string; id: string; name: string; logo_path: string | null; movies: ChartRow[]; tv: ChartRow[] };
+
+export function PlatformChartCard({ platforms, onOpen }: { platforms: ChartPlatform[]; onOpen: (id: number, mediaType: 'movie' | 'tv') => void }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const [pick, setPick] = useState(0);
+  const [kind, setKind] = useState<'tv' | 'movies'>('tv');
+  if (platforms.length === 0) return null;
+  const platform = platforms[Math.min(pick, platforms.length - 1)];
+  // A platform with only one kind of chart shows that one.
+  const effective: 'tv' | 'movies' = platform[kind].length ? kind : kind === 'tv' ? 'movies' : 'tv';
+  const rows = platform[effective].slice(0, 10);
+  return (
+    <View style={styles.shelf}>
+      <View style={styles.shelfTitles}>
+        <Text style={styles.shelfTitle} accessibilityRole="header">{P.charts.title}</Text>
+        <Text style={styles.shelfSub}>{P.charts.sub}</Text>
+      </View>
+      <View style={styles.chart}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chartPlatforms}>
+          {platforms.map((p, i) => {
+            const on = i === pick;
+            const logo = p.logo_path ? `https://image.tmdb.org/t/p/w92${p.logo_path}` : null;
+            return (
+              <TouchableOpacity key={p.key} style={styles.platform} activeOpacity={0.75} onPress={() => setPick(i)} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={p.name}>
+                <View style={[styles.platformDot, on && styles.platformDotOn]}>
+                  {logo ? <Image source={{ uri: logo }} style={styles.platformLogo} resizeMode="contain" /> : <Text style={styles.platformInitial}>{p.name.charAt(0)}</Text>}
+                </View>
+                <Text style={[styles.platformName, on && styles.platformNameOn]} numberOfLines={1}>{p.name.replace('Amazon ', '').replace(' Video', '').replace(' Plus', '+')}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+        <View style={styles.segment} accessibilityRole="tablist">
+          {(['tv', 'movies'] as const).map(k => (
+            <TouchableOpacity key={k} style={[styles.segmentBtn, effective === k && styles.segmentBtnOn]} activeOpacity={0.75} onPress={() => setKind(k)} accessibilityRole="tab" accessibilityState={{ selected: effective === k }}>
+              <Text style={[styles.segmentText, effective === k && styles.segmentTextOn]}>{k === 'tv' ? P.charts.tv : P.charts.movies}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+        <View style={styles.chartRows}>
+          {rows.map((row, i) => {
+            const uri = posterUrl(row.poster_path, 'w154');
+            const rank = row._rank ?? i + 1;
+            return (
+              <TouchableOpacity key={`${row.media_type}-${row.id}`} style={styles.chartRow} activeOpacity={0.75} onPress={() => onOpen(row.id, row.media_type)} accessibilityRole="button" accessibilityLabel={HOME_STAGE_B.forYou.open(row.title)}>
+                <Text style={[styles.chartRank, rank <= 3 && styles.chartRankTop]}>{rank}</Text>
+                <View style={styles.chartPoster}>{uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}</View>
+                <View style={styles.chartText}>
+                  <Text style={styles.chartTitle} numberOfLines={1}>{row.title}</Text>
+                  <Text style={styles.chartSub} numberOfLines={1}>{P.charts.rowSub(row.media_type === 'tv' ? P.charts.tv : P.charts.movie)}</Text>
+                </View>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const makeStyles = (colors: Palette) => StyleSheet.create({
+  // All caught up
+  caught: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg, borderWidth: 1, borderColor: colors.border, borderRadius: 20, backgroundColor: colors.surface },
+  caughtDot: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceRaised },
+  caughtText: { flex: 1, minWidth: 0, gap: 2 },
+  caughtTitle: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },
+  caughtBody: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
+
+  // Image card
+  imageCard: { height: 320, borderRadius: 28, overflow: 'hidden', backgroundColor: INK, justifyContent: 'flex-end' },
+  cardTop: { position: 'absolute', top: spacing.md, left: spacing.md, right: spacing.md, gap: spacing.sm },
+  badge: { alignSelf: 'flex-start', paddingVertical: 4, paddingHorizontal: spacing.md, borderRadius: radii.pill, backgroundColor: 'rgba(41,41,36,0.72)' },
+  badgeText: { fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, lineHeight: 14, letterSpacing: 0.88, color: colors.imageTextPrimary },
+  cardRail: { position: 'absolute', right: spacing.md, bottom: spacing.lg, gap: 14, alignItems: 'center' },
+  cardAction: { alignItems: 'center', gap: 2, minWidth: 64 },
+  cardActionLabel: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, lineHeight: 18, color: colors.imageTextPrimary },
+  cardInfo: { paddingLeft: spacing.lg, paddingRight: 96, paddingBottom: spacing.lg, gap: 4 },
+  cardKind: { fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, lineHeight: 14, letterSpacing: 0.88, color: colors.imageTextSecondary },
+  cardTitle: { fontFamily: fontFamily.display, fontSize: 28, lineHeight: 32, letterSpacing: -0.6, color: colors.imageTextPrimary },
+  cardMeta: { fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: colors.imageTextSecondary },
+  cardLine: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, lineHeight: 18, color: colors.imageTextSecondary },
+  cardBar: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 4, backgroundColor: 'rgba(255,255,255,0.22)' },
+  cardBarFill: { height: 4, backgroundColor: colors.accentFill },
+
+  // Week strip
+  week: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: spacing.xs },
+  weekDay: { alignItems: 'center', gap: 2, minWidth: 32 },
+  weekLetter: { fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, lineHeight: 14, color: colors.imageTextSecondary },
+  weekNum: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  weekNumToday: { backgroundColor: colors.accentFill },
+  weekNumText: { fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 20, color: colors.imageTextPrimary },
+  weekNumTextToday: { fontFamily: fontFamily.sansBold, color: colors.onAccentFill },
+  weekDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: 'transparent' },
+  weekDotOn: { backgroundColor: colors.imageTextPrimary },
+
+  // Poster shelf
+  shelf: { gap: spacing.lg },
+  shelfHead: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.lg },
+  shelfTitles: { flex: 1, minWidth: 0, gap: 4 },
+  shelfTitle: { fontFamily: fontFamily.displaySemi, fontSize: 22, lineHeight: 26, letterSpacing: -0.33, color: colors.textPrimary },
+  shelfSub: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
+  seeAll: { minHeight: 32, justifyContent: 'center' },
+  railBleed: { marginHorizontal: -spacing.lg },
+  rail: { gap: spacing.md, paddingHorizontal: spacing.lg },
+  tile: { width: TILE_W, gap: 2 },
+  poster: { width: TILE_W, aspectRatio: 0.66, borderRadius: 24, overflow: 'hidden', backgroundColor: INK, justifyContent: 'flex-end', padding: spacing.md, marginBottom: spacing.sm },
+  posterLabel: { position: 'absolute', top: spacing.md, left: spacing.md, fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, lineHeight: 14, letterSpacing: 0.88, color: colors.imageTextSecondary },
+  posterTitle: { fontFamily: fontFamily.displaySemi, fontSize: 18, lineHeight: 22, color: colors.imageTextPrimary },
+  tileTitle: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 20, color: colors.textPrimary },
+  tileCaption: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
+
+  // Top 10 by platform
+  chart: { gap: spacing.md, padding: spacing.lg, borderWidth: 1, borderColor: colors.border, borderRadius: 24, backgroundColor: colors.surface },
+  chartPlatforms: { gap: spacing.md },
+  platform: { alignItems: 'center', gap: 6, width: 64 },
+  platformDot: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: colors.surfaceRaised, borderWidth: 2, borderColor: 'transparent' },
+  platformDotOn: { borderColor: colors.accentText },
+  platformLogo: { width: 32, height: 32, borderRadius: 8 },
+  platformInitial: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.textSecondary },
+  platformName: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
+  platformNameOn: { fontFamily: fontFamily.sansBold, color: colors.textPrimary },
+  segment: { flexDirection: 'row', padding: 4, borderRadius: radii.pill, backgroundColor: colors.surfaceRaised },
+  segmentBtn: { flex: 1, minHeight: 36, alignItems: 'center', justifyContent: 'center', borderRadius: radii.pill },
+  segmentBtnOn: { backgroundColor: colors.surface },
+  segmentText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.md, lineHeight: 22, color: colors.textMuted },
+  segmentTextOn: { fontFamily: fontFamily.sansBold, color: colors.textPrimary },
+  chartRows: { gap: spacing.sm },
+  chartRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 64 },
+  chartRank: { width: 22, textAlign: 'center', fontFamily: fontFamily.displaySemi, fontSize: 20, lineHeight: 24, color: colors.textMuted },
+  chartRankTop: { color: colors.accentText },
+  chartPoster: { width: 40, height: 60, borderRadius: 8, overflow: 'hidden', backgroundColor: colors.surfaceSunken },
+  chartText: { flex: 1, minWidth: 0, gap: 2 },
+  chartTitle: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 20, color: colors.textPrimary },
+  chartSub: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
+});

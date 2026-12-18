@@ -2494,6 +2494,8 @@ var FAILED_ACTIONS = Object.freeze({
   // Picking the one type to keep tracking for free (freeType.js).
   FREE_TYPE_CHOOSE: "free_type_choose",
   PROFILE_UPDATE: "profile_update",
+  // "Turn on alerts" on Stage B Home's Get set up card (useHomeSetupAlerts.js).
+  HOME_SETUP_ALERTS: "home_setup_alerts",
   FOLLOW: "follow",
   UNFOLLOW: "unfollow",
   FOLLOW_REQUEST_DECISION: "follow_request_decision",

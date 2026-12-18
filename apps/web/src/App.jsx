@@ -1,6 +1,6 @@
 import { useBroadcastPreferences } from '@plot/core/useBroadcastPreferences.js';
 import { usePrivateNotes } from '@plot/core/usePrivateNotes.js';
-import { useState, useEffect, useCallback, useMemo, useRef, lazy } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { usePanelRoute } from './hooks/usePanelRoute.js';
 // The bulk of the app's CSS (~4800 lines: every authenticated view — Discover,
@@ -57,7 +57,12 @@ import { updateProfile } from '@plot/core/profile.js';
 import { loadPremiumEntitlement } from '@plot/core/billing.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
 import { ArtworkProvider } from '@plot/core/useUserArtwork.js';
-import { PERSON_ALERTS_ENABLED, TOP_FIVE_ENABLED } from '@plot/core/features.js';
+import { PERSON_ALERTS_ENABLED, STAGE_B_ENABLED, TOP_FIVE_ENABLED } from '@plot/core/features.js';
+
+// The Stage B title page. Loaded on demand so the live app's first download does not grow.
+// The Stage B trial-end question (same props as FreePlanChoice).
+const TrialStageBChoice = lazy(() => import('./components/stageB/TrialStageBChoice.jsx'));
+const TitleStageB = lazy(() => import('./components/stageB/TitleStageB.jsx'));
 import { AppContext, useApp } from './hooks/useApp.js';
 import { useShallowStable } from './hooks/useShallowStable.js';
 import { SHOW_SHARED_LISTS } from './launchFeatures.js';
@@ -580,7 +585,19 @@ export default function App() {
       )}
 
       {panelItem && panelItem.type !== 'collection' && panelItem.type !== 'person' && (
-        <LazyOverlay onFail={closePanel}>
+        STAGE_B_ENABLED ? (
+          <Suspense fallback={null}>
+            <TitleStageB
+              itemId={panelItem.id}
+              itemType={panelItem.type}
+              initialListOpen={panelItem.initialListOpen}
+              closing={panelClosing}
+              onClose={closePanel}
+              onBrowse={handleBrowse}
+            />
+          </Suspense>
+        ) : (
+          <LazyOverlay onFail={closePanel}>
           <MediaPanel
             itemId={panelItem.id}
             itemType={panelItem.type}
@@ -589,7 +606,8 @@ export default function App() {
             onClose={closePanel}
             onBrowse={handleBrowse}
           />
-        </LazyOverlay>
+          </LazyOverlay>
+        )
       )}
 
       {saveToast && (
@@ -608,7 +626,9 @@ export default function App() {
         />
       )}
       <NoticeToast />
-      <FreePlanChoice userId={user?.id} isPremium={profile ? isPremiumProfile(profile) : null} currentView={currentView} onboarded={profile?.onboarding_complete === true} />
+      {STAGE_B_ENABLED
+        ? <Suspense fallback={null}><TrialStageBChoice userId={user?.id} isPremium={profile ? isPremiumProfile(profile) : null} currentView={currentView} onboarded={profile?.onboarding_complete === true} /></Suspense>
+        : <FreePlanChoice userId={user?.id} isPremium={profile ? isPremiumProfile(profile) : null} currentView={currentView} onboarded={profile?.onboarding_complete === true} />}
       <EpisodeAlertsPrompt userId={user?.id} />
       <StreakToast />
       {PERSON_ALERTS_ENABLED && <FollowToastHost />}
