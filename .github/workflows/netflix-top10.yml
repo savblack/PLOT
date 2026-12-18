@@ -1,8 +1,14 @@
-name: Netflix Top 10 — daily sync
+name: Netflix Top 10 — weekly sync
 
 on:
   schedule:
-    - cron: '0 12 * * *' # 12:00 UTC daily — free Tudum feed, no API quota to manage
+    # Netflix publishes one new chart a week, on Tuesday, and Wednesday picks
+    # it up. It ran daily until 2026-12-18, rewriting the same 1,860 rows six
+    # days out of seven, which production's Free plan database should not be
+    # asked to do. If a Wednesday run fails, the incident issue and email
+    # below say so: run it again by hand (Run workflow) once the cause is
+    # fixed, or the chart stays a week old.
+    - cron: '0 12 * * 3'
   workflow_dispatch:
 
 permissions:
@@ -46,7 +52,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           JOB_NAME: netflix-top10
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          FAILURE_NOTE: 'The Netflix Top 10 chart was not refreshed, so it shows yesterday''s list until the job succeeds.'
+          FAILURE_NOTE: 'The Netflix Top 10 chart was not refreshed, so it shows the last list until the job succeeds.'
         run: bash .github/scripts/job-incident.sh open
       - name: Email the admin about a new incident
         if: failure() && (steps.incident.outcome != 'success' || steps.incident.outputs.opened == 'true')
@@ -55,8 +61,8 @@ jobs:
           ADMIN_EMAIL: ${{ secrets.MARKETING_ADMIN_EMAIL }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           WORKFLOW_NAME: netflix-top10
-          ALERT_SUBJECT: 'Plot: daily Netflix Top 10 sync failed'
-          FAILURE_NOTE: 'The Netflix Top 10 chart was not refreshed, so it shows yesterday''s list until the job succeeds.'
+          ALERT_SUBJECT: 'Plot: Netflix Top 10 sync failed'
+          FAILURE_NOTE: 'The Netflix Top 10 chart was not refreshed, so it shows the last list until the job succeeds.'
         run: bash .github/scripts/marketing-alert.sh
       - name: Close the incident issue on recovery
         if: success()

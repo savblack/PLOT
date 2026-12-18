@@ -1,0 +1,102 @@
+// Search: the data and the saves behind SearchStageBView.jsx. Searching is
+// the same shared hook the palette uses (@plot/core/useUnifiedSearch.js), so
+// the page and the palette return the same results.
+import { useCallback, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { tmdb } from '@plot/core/tmdb.js';
+import { useUnifiedSearch } from '@plot/core/useUnifiedSearch.js';
+import { describeSearchResult } from '@plot/core/search.js';
+import { countSearchKinds, filterSearchRows, searchRowMeta, searchRows } from '@plot/core/searchStageB.js';
+import { useSearchTrending } from '@plot/core/useSearchStageB.js';
+import { pickKind } from '@plot/core/onboardingPick5.js';
+import { catalogResultCard } from '@plot/core/mediaShelves.js';
+import { mediaItemPath } from '@plot/core/navigation.js';
+import { PUBLIC_PROFILES_ENABLED } from '@plot/core/features.js';
+import { SEARCH_STAGE_B } from '@plot/core/copy/searchStageB.js';
+import { useApp } from '../../hooks/useApp.js';
+import { useGenres } from '../../hooks/useGenres.js';
+import { posterUrl, profileUrl } from '../../utils/images.js';
+import { track, EVENTS } from '../../lib/analytics.js';
+import SearchStageBView from './SearchStageBView.jsx';
+
+const S = SEARCH_STAGE_B;
+
+export default function SearchStageB() {
+  const { openPanel, watchlist, watching, history, user } = useApp();
+  const navigate = useNavigate();
+  const { genres } = useGenres();
+  const [query, setQuery] = useState('');
+  const [kind, setKind] = useState(/** @type {import('@plot/core/searchStageB.js').SearchKindFilter} */ ('all'));
+
+  // The viewer's own titles lead the list, as they do in the palette.
+  const library = useMemo(() => [
+    ...(watching.items || []).map(r => ({ ...r, media_type: r.media_type || 'tv', status: 'watching' })),
+    ...(watchlist.items || []).map(r => ({ ...r, status: 'saved' })),
+    ...(history.entries || []).map(r => ({ ...r, status: 'watched' })),
+  ], [watching.items, watchlist.items, history.entries]);
+  const onSearched = useCallback(({ scope, term, resultCount }) => {
+    // Never the raw query (PII): length only.
+    track(EVENTS.SEARCH_PERFORMED, { mode: scope, query_length: term.length, result_count: resultCount });
+  }, []);
+  const { items, loading, searched } = useUnifiedSearch(query, { signedIn: !!user, library, onSearched });
+  const typing = query.trim().length > 0;
+  const trending = useSearchTrending(tmdb, kind, { enabled: !typing });
+
+  const rows = useMemo(() => searchRows(items, {
+    isSaved: (id) => watchlist.isInList(id),
+    isWatching: (id) => watching.isWatching(id),
+    isWatched: (id, type) => history.isWatched(id, type),
+  }), [items, watchlist, watching, history]);
+  const counts = useMemo(() => countSearchKinds(rows), [rows]);
+  const shown = useMemo(() => filterSearchRows(rows, kind), [rows, kind]);
+
+  const textFor = useCallback((row) => {
+    const data = row.item;
+    if (row.type === 'title') return { title: data.title, meta: searchRowMeta(row, describeSearchResult(data, genres).genres) };
+    if (row.type === 'person') {
+      const knownFor = (data.known_for || []).map(k => k.title || k.name).filter(Boolean).slice(0, 2).join(', ');
+      return { title: data.name, meta: [data.known_for_department, knownFor].filter(Boolean).join(' · '), kind: S.rowKind.person, image: profileUrl(data.profile_path, 'w185'), round: true };
+    }
+    if (row.type === 'friend') return { title: data.display_name || data.username, meta: `@${data.username}`, kind: S.rowKind.friend, image: data.avatar_url || null, round: true };
+    if (row.type === 'catalog') {
+      const card = catalogResultCard(data);
+      return { title: card.title, meta: card.meta, kind: card.kindLabel, image: card.coverUrl };
+    }
+    return { title: data.name, meta: '', kind: S.rowKind.collection, image: posterUrl(data.poster_path, 'w92') };
+  }, [genres]);
+
+  const [busyKey, setBusyKey] = useState(/** @type {string | null} */ (null));
+  const [saveFailed, setSaveFailed] = useState(false);
+  const rowKey = (item) => rows.find(row => row.type === 'title' && row.item.id === item.id && row.item.media_type === item.media_type)?.key ?? null;
+  const onToggleSave = useCallback(async (item) => {
+    setSaveFailed(false);
+    await watchlist.toggle(item, { source: 'search' });
+  }, [watchlist]);
+  const onSeen = async (item) => {
+    setBusyKey(rowKey(item));
+    setSaveFailed(false);
+    const data = await history.logWatched(item);
+    setBusyKey(null);
+    if (!data) setSaveFailed(true);
+  };
+  const onOpen = useCallback((item) => openPanel(item.id, item.media_type, 'search'), [openPanel]);
+  const onOpenOther = (row) => {
+    if (row.type === 'collection') openPanel(row.item.id, 'collection', 'search');
+    else if (row.type === 'person') openPanel(row.item.id, 'person', 'search');
+    else if (row.type === 'friend' && PUBLIC_PROFILES_ENABLED) navigate(`/u/${row.item.username}`);
+    else if (row.type === 'catalog') navigate(mediaItemPath(row.item.id));
+  };
+
+  return (
+    <SearchStageBView
+      query={query}
+      onQuery={setQuery}
+      kind={kind}
+      onKind={setKind}
+      trending={trending}
+      cards={{ kindOf: pickKind, isSaved: (item) => watchlist.isInList(item.id), onOpen, onToggleSave, art: (path, size) => (path ? posterUrl(path, size) : null) }}
+      results={typing ? { rows: shown, counts, loading, searched, textFor, busyKey, saveFailed, actions: { onOpen, onOpenOther, onToggleSave, onSeen } } : null}
+      autoFocus
+    />
+  );
+}

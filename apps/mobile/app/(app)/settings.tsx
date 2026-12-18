@@ -1,3 +1,5 @@
+import { STAGE_B_ENABLED } from '../../lib/stageB';
+import SettingsStageB from '../../components/stageB/SettingsStageB';
 import SettingsSources from '../../components/SettingsSources';
 import { BroadcastRegionSheet } from '../../components/BroadcastSettings';
 import { PUBLIC_PROFILE_PAGE } from '@plot/core/copy/publicProfilePage.js';
@@ -878,7 +880,7 @@ function FeedbackModal({ userId, userEmail, initialType, onClose }: { userId: st
 }
 
 // ── Main screen ───────────────────────────────────────────────────────
-export default function SettingsScreen() {
+function LiveSettingsScreen() {
   const { colors, mode, family, setMode, setFamily } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
@@ -1907,3 +1909,9 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     minHeight: 120, lineHeight: 22,
   },
 });
+
+// Stage B's screen (components/stageB/SettingsStageB.tsx) takes this one's place while its switch is on.
+// It still draws this screen for the sections it has no new layout for.
+export default function SettingsScreen() {
+  return STAGE_B_ENABLED ? <SettingsStageB Live={LiveSettingsScreen} /> : <LiveSettingsScreen />;
+}

@@ -49,7 +49,9 @@ const MOBILE_SCREENS = [
 test('iPhone: each hidden screen redirects Home while its switch is off', () => {
   for (const [file, flag] of MOBILE_SCREENS) {
     const source = read(`apps/mobile/app/(app)/${file}`);
-    assert.ok(source.includes(`if (!${flag}) return <Redirect href="/(app)" />;`), `${file} redirects on ${flag}`);
+    // Your own page (the /profile tab on Stage B) stays open while public profiles are off.
+    const ownPageException = flag === 'PUBLIC_PROFILES_ENABLED' && source.includes(`if (!${flag} && !ownPage) return <Redirect href="/(app)" />;`);
+    assert.ok(ownPageException || source.includes(`if (!${flag}) return <Redirect href="/(app)" />;`), `${file} redirects on ${flag}`);
   }
   // The static /profile route reuses the profile screen, so it inherits the redirect.
   assert.match(read('apps/mobile/app/(app)/profile.tsx'), /import ProfileScreen from '\.\/u\/\[username\]';/);

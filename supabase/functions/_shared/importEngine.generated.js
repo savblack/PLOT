@@ -2494,6 +2494,8 @@ var FAILED_ACTIONS = Object.freeze({
   // Picking the one type to keep tracking for free (freeType.js).
   FREE_TYPE_CHOOSE: "free_type_choose",
   PROFILE_UPDATE: "profile_update",
+  // "Turn on alerts" on Stage B Home's Get set up card (useHomeSetupAlerts.js).
+  HOME_SETUP_ALERTS: "home_setup_alerts",
   FOLLOW: "follow",
   UNFOLLOW: "unfollow",
   FOLLOW_REQUEST_DECISION: "follow_request_decision",
@@ -3329,7 +3331,7 @@ var HIDDEN_NOTIFICATION_TYPES = Object.freeze([
   ...FOLLOWS_ENABLED ? [] : ["follow_request", "new_follower", "follow_accepted"],
   ...PERSON_ALERTS_ENABLED ? [] : ["person_release", "season_ready"]
 ]);
-var MEDIA_CATALOG_ENABLED = false;
+var MEDIA_CATALOG_ENABLED = true;
 
 // packages/core/mediaLibrary.js
 var MIN_CATALOG_TERM = 2;

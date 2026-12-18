@@ -40,7 +40,7 @@ Also since September: Just Decide is now called **Decide** and Free gets one pic
 | --- | --- | --- |
 | `/plans` page | Live on web (`PRICING_PAGE_LAUNCHED = true`). The iPhone app has no plans screen (`SHOW_PRICING_PAGE = false`); it shows the upgrade sheet and Settings. | `apps/web/src/launchFeatures.js`, `apps/mobile/lib/launchFeatures.ts` |
 | Upgrade journey | Every Premium gate opens the one shared upgrade sheet. A reason with no copy opens no sheet, which is how cut features stay unsold. | `packages/core/upgradeSheet.js`, `upgradeSheet.reasons` in `packages/core/copy/plansPage.js` |
-| Stripe plumbing | `stripe-billing`, `stripe-webhook`, `billing-availability`, `billing_customers`, `is_premium()`, portal and tip paths exist. | `supabase/functions/` |
+| Stripe plumbing | `stripe-billing`, `stripe-webhook`, `billing-availability`, `billing_customers`, `is_premium()` and the portal path exist. | `supabase/functions/` |
 | Checkout, code | Wired on web and iPhone. Web's `startCheckout` asks `stripe-billing` for a Checkout URL when `billing-availability` says checkout is open, and shows a waitlist when it is closed. The iPhone app opens the same checkout in the browser. | `apps/web/src/hooks/usePremium.js`, `packages/core/premiumCheckout.js`, `apps/mobile/lib/usePremiumCheckout.ts` |
 | Checkout, server switch | Open only when the `STRIPE_CHECKOUT_ENABLED` secret is exactly `true`, or the caller is on `STRIPE_CHECKOUT_PILOT_USER_IDS`. **Public checkout is open in production.** Evidence: the public production endpoint `billing-availability` answered `{"checkoutAvailable":true}` (HTTP 200) to a request with no account at 23:06 Sydney time on 14 December 2026. For a signed-out caller that answer is true only when `STRIPE_CHECKOUT_ENABLED` is exactly `true`; the pilot list can only make it true for a signed-in account on the list (`mayStartCheckout` and `isCheckoutPilot`). The body of `docs/billing/stripe-launch.md` still says closed and is out of date on that point. Whether a real purchase has ever completed is not recorded (section 10). | `supabase/functions/billing-availability/index.ts`, `supabase/functions/_shared/billingPolicy.ts` |
 | Trial at checkout | 7-day card trial for new subscribers today (`PREMIUM_TRIAL_DAYS = 7`). No card trial once a row exists in `free_type_rule`. | `supabase/functions/_shared/billingPolicy.ts`, `supabase/functions/_shared/checkout.ts` |
@@ -279,7 +279,7 @@ The September "restore path" is done in code: web `startCheckout` is real (`apps
 | `packages/core/premium.js` | `FREE_CUSTOM_LIST_CAP`, list-cap helpers |
 | `packages/core/upgradeSheet.js` | Which upgrade reasons can open the sheet |
 | `packages/core/premiumCheckout.js` | Shared checkout request, web and iPhone |
-| `apps/web/src/hooks/usePremium.js` | Web checkout, portal, tip |
+| `apps/web/src/hooks/usePremium.js` | Web checkout, portal |
 | `apps/web/src/launchFeatures.js`, `apps/mobile/lib/launchFeatures.ts` | Launch flags: pricing page, Plex/Trakt rows, shared lists, browser checkout |
 | `apps/web/src/pages/PlansPage.jsx` | Plans UI |
 | `supabase/functions/stripe-billing/`, `supabase/functions/_shared/checkout.ts`, `supabase/functions/_shared/billingPolicy.ts` | Checkout, trial, server gate |

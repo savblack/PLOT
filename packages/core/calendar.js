@@ -277,6 +277,18 @@ export async function buildCalendarEvents({
     const key = calendarEventKey(ev);
     const kept = byKey.get(key);
     if (!kept) { byKey.set(key, ev); continue; }
+    // A show that drops several episodes on one day is still one row, but the
+    // row must say so. It used to keep the first and silently lose the rest:
+    // a batch of S01E09 to E15 read as "S01E09" alone, and the next row a week
+    // later appeared to jump to E16. `lastEpisode` is the end of the batch.
+    const first = kept.item?.episode;
+    const other = ev.item?.episode;
+    if (ev.type === 'episode' && first && other
+      && first.season_number === other.season_number
+      && Number(other.episode_number) > Number(kept.lastEpisode ?? first.episode_number)) {
+      kept.lastEpisode = Number(other.episode_number);
+      kept.label = `${episodeLabel(first.season_number, first.episode_number)}-E${String(kept.lastEpisode).padStart(2, '0')}`;
+    }
     if (kept.behind == null && ev.behind != null) kept.behind = ev.behind;
     if (kept.item && !kept.item.network_name && ev.item?.network_name) {
       kept.item.network_name = ev.item.network_name;
@@ -401,6 +413,8 @@ export function describeCalendarEvent(ev) {
   switch (ev.type) {
     case 'episode': {
       const ep   = ev.item?.episode;
+      // A same-day batch has no single episode name to show.
+      if (ev.lastEpisode) return ev.label;
       const name = ep?.name || (ep?.episode_number === 1 ? CALENDAR_VIEW.seasonPremiere : null);
       return name ? `${ev.label} · ${name}` : ev.label;
     }

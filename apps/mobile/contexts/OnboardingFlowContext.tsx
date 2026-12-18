@@ -23,6 +23,8 @@ import { useAppData } from './AppDataContext';
 import { useOnboardingRefresh } from './OnboardingContext';
 import { previousOnboardingComplete, shouldTrackOnboardingCompleted } from '@plot/core/onboardingGate.js';
 import { requestPremiumTrialPrompt } from '@plot/core/premiumTrialPrompt.js';
+import { STAGE_B_ENABLED } from '../lib/stageB';
+import { removePick as withoutPick, setPick, splitPicks, type Pick, type PickStatus } from '@plot/core/onboardingPick5.js';
 
 // Web detects region against its own /api/region Pages Function; mobile has no
 // origin of its own, so it hits the deployed one.
@@ -36,6 +38,9 @@ export interface PickedTitle {
   media_type?: string;
   release_date?: string | null;
   first_air_date?: string | null;
+  // Read by Pick 5 to tell anime from other movies and shows.
+  genre_ids?: number[];
+  original_language?: string;
 }
 
 export interface PickedService { id: number; name: string; logo_path: string | null }
@@ -44,6 +49,11 @@ interface OnboardingFlow {
   firstName: string;
   seeds: PickedTitle[];
   toggleSeed: (item: PickedTitle) => void;
+  /** Stage B's Pick 5 (STAGE_B_ENABLED): each pick is a title and an answer. */
+  picks: Pick[];
+  /** Answer a tile. The same answer again takes it back; the other replaces it. */
+  answerPick: (item: PickedTitle, status: PickStatus) => void;
+  removePick: (item: PickedTitle) => void;
   importSource: string | null;
   setImportSource: (id: string | null) => void;
   /** The background import queued from step 1's import lanes, if any. Home shows it. */
@@ -73,11 +83,12 @@ export function useOnboardingFlow(): OnboardingFlow {
 }
 
 export function OnboardingFlowProvider({ children }: { children: ReactNode }) {
-  const { watchlist } = useAppData();
+  const { watchlist, history } = useAppData();
   const refreshOnboarding = useOnboardingRefresh();
 
   const [firstName, setFirstName] = useState('');
   const [seeds, setSeeds] = useState<PickedTitle[]>([]);
+  const [picks, setPicks] = useState<Pick[]>([]);
   const [importSource, setImportSource] = useState<string | null>(null);
   const [importJob, setImportJob] = useState<{ id: string } | null>(null);
   const [region, setRegionState] = useState(guessRegionFromTimezone);
@@ -113,6 +124,12 @@ export function OnboardingFlowProvider({ children }: { children: ReactNode }) {
   const toggleSeed = useCallback((item: PickedTitle) => {
     setSeeds(prev => (prev.some(i => i.id === item.id) ? prev.filter(i => i.id !== item.id) : [...prev, item]));
   }, []);
+  const answerPick = useCallback((item: PickedTitle, status: PickStatus) => {
+    setPicks(prev => setPick(prev, item, status));
+  }, []);
+  const removePick = useCallback((item: PickedTitle) => {
+    setPicks(prev => withoutPick(prev, item));
+  }, []);
   const toggleService = useCallback((id: number) => {
     setSelectedServiceIds(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]));
   }, []);
@@ -143,7 +160,11 @@ export function OnboardingFlowProvider({ children }: { children: ReactNode }) {
       .eq('id', user.id)
       .maybeSingle();
     const trackCompletion = shouldTrackOnboardingCompleted(previousOnboardingComplete(prior));
-    const chosen = skipSeeds ? [] : seeds;
+    // Pick 5 answers split into the watchlist ("Want to watch") and history
+    // ("Seen it"); the old step 1 only ever adds to the watchlist.
+    const picked: { want: PickedTitle[]; seen: PickedTitle[] } = STAGE_B_ENABLED ? splitPicks(picks) : { want: seeds, seen: [] };
+    const chosen = skipSeeds ? [] : picked.want;
+    const seen = skipSeeds ? [] : picked.seen;
     const providers = skipServices ? [] : services.filter(s => selectedServiceIds.includes(s.id));
     const patch = {
       region,
@@ -169,6 +190,9 @@ export function OnboardingFlowProvider({ children }: { children: ReactNode }) {
     for (const item of chosen) {
       await watchlist.addToList(item, { source: 'onboarding' });
     }
+    for (const item of seen) {
+      await history.logWatched(item);
+    }
     // Home's Finishing touches card starts now (once per account on this device).
     await startFinishingTouchesFor(user.id);
     // Switching apps: a queued import runs in the background and Home shows
@@ -179,10 +203,11 @@ export function OnboardingFlowProvider({ children }: { children: ReactNode }) {
       await notifyOnboardingCompleted();
       track(EVENTS.ONBOARDING_COMPLETED, {
         region,
-        seed_titles_added: chosen.length,
+        seed_titles_added: chosen.length + seen.length,
+        seen_titles_added: seen.length,
         services_added: providers.length,
         import_source: importSource,
-        skipped: chosen.length === 0,
+        skipped: chosen.length + seen.length === 0,
       });
       // The first of the trial prompt's two moments (shown on Home).
       requestPremiumTrialPrompt('onboarding');
@@ -192,14 +217,14 @@ export function OnboardingFlowProvider({ children }: { children: ReactNode }) {
     // and only re-reads it on session changes (see contexts/OnboardingContext.tsx).
     await refreshOnboarding();
     return true;
-  }, [seeds, services, selectedServiceIds, region, firstName, watchlist, importSource, importJob, refreshOnboarding]);
+  }, [seeds, picks, services, selectedServiceIds, region, firstName, watchlist, history, importSource, importJob, refreshOnboarding]);
 
   // Handed to the screens as a stable object so a re-render of the provider
   // doesn't remount a screen's effects.
   const value = useMemo<OnboardingFlow>(() => ({
-    firstName, seeds, toggleSeed, importSource, setImportSource, importJob, setImportJob, region, setRegion,
+    firstName, seeds, toggleSeed, picks, answerPick, removePick, importSource, setImportSource, importJob, setImportJob, region, setRegion,
     selectedServiceIds, toggleService, services, setServices, completeStep, save, saving, saveError,
-  }), [firstName, seeds, toggleSeed, importSource, importJob, region, setRegion, selectedServiceIds, toggleService, services, setServices, completeStep, save, saving, saveError]);
+  }), [firstName, seeds, toggleSeed, picks, answerPick, removePick, importSource, importJob, region, setRegion, selectedServiceIds, toggleService, services, setServices, completeStep, save, saving, saveError]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

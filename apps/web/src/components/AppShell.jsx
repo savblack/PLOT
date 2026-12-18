@@ -17,6 +17,8 @@ import {
   IconMenu, IconClose, IconSearch, IconArrowUp, IconBell, IconSettings, NAV_ICONS,
 } from './navIcons.jsx';
 import PlotLogo from './PlotLogo.jsx';
+import { STAGE_B_ENABLED } from '@plot/core/features.js';
+import StageBNav from './stageB/StageBNav.jsx';
 
 /* ── SVG Icons ───────────────────────── */
 /* Shared with AppSidebar — see ./navIcons.jsx. */
@@ -29,6 +31,10 @@ const FeedbackPanel = lazy(() => import('./SettingsView.jsx').then(module => ({ 
 // Before this, every move between Home and Calendar was two taps through a
 // menu button, and the menu ignored the saved order (design audit pick 1.4 A).
 const TAB_ITEMS = APP_NAV_ITEMS.filter(item => item.primary);
+// Stage B pages that draw their own h1, so the shell does not add a second.
+// A profile's view id carries the username (u/<name>); its sub-pages keep the shell heading.
+const STAGE_B_PROFILE_VIEW = /^u\/[^/]+$/;
+const STAGE_B_OWN_HEADING = new Set(['home', 'for-you', 'search', 'calendar', 'my-lists', 'settings', 'notifications', 'history', 'insights', 'smart-lists']);
 const menuItems = (order, region) => sidebarNavItems(order, region).filter(item => !item.primary && item.id !== 'search');
 
 export default function AppShell({ currentView, navigateTo, children, profile, user, panelOpen, onOpenSearch }) {
@@ -104,7 +110,8 @@ export default function AppShell({ currentView, navigateTo, children, profile, u
 
   // Search is not a destination any more: the nav item and the header icon
   // open the palette over whatever is on screen. Everything else routes.
-  const go = (id) => (id === 'search' ? onOpenSearch() : navigateTo(id));
+  // Under Stage B, Search is one of the five destinations and opens its page.
+  const go = (id) => (id === 'search' && !STAGE_B_ENABLED ? onOpenSearch() : navigateTo(id));
 
   const handleNav = (id) => {
     go(id);
@@ -132,6 +139,73 @@ export default function AppShell({ currentView, navigateTo, children, profile, u
   const desktopTitle = isProfileView
     ? (profile?.username && profileHandle === profile.username ? APP_SHELL.profile : `@${profileHandle}`)
     : (APP_NAV_ITEMS.find(item => item.id === currentView)?.label ?? pageTitle);
+
+  if (STAGE_B_ENABLED) {
+    // Stage B: a bar across the top replaces the sidebar, the phone header,
+    // the More drawer and the old tab bar (stageB/StageBNav.jsx, issue #1874).
+    return (
+      <div className={`app-shell app-shell--stage-b${panelOpen ? ' panel-docked' : ''}`}>
+        <StageBNav
+          currentView={currentView}
+          onNavigate={go}
+          unread={unread}
+          signedIn={!!user}
+          account={profile?.username ? (
+            <AccountMenu
+              variant="avatar"
+              profile={profile}
+              settingsLabel={SETTINGS_VIEW.page.title}
+              onViewProfile={() => navigate(`/u/${profile.username}`)}
+              onSettings={() => navigateTo('settings')}
+              onFeedback={() => setFeedbackOpen(true)}
+              onSignOut={() => setConfirmSignOut(true)}
+              mode={themeMode}
+              family={themeFamily}
+              onPickMode={setThemeMode}
+              onPickFamily={setThemeFamily}
+              isPremium={isPremiumProfile(profile)}
+              onLocked={setThemeUpgrade}
+            />
+          ) : null}
+        />
+        {confirmSignOut && (
+          <ConfirmModal
+            title={SETTINGS_VIEW.page.signOutTitle}
+            message={SETTINGS_VIEW.page.signOutMessage}
+            confirmLabel={SETTINGS_VIEW.signOut}
+            onConfirm={() => { navigate('/logout'); return true; }}
+            onClose={() => setConfirmSignOut(false)}
+          />
+        )}
+        {themeUpgrade && <UpgradeSheet reason="themes" family={themeUpgrade} onClose={() => setThemeUpgrade(null)} />}
+        {/* Once, after onboarding or a Trakt import: the 7-day trial offer. */}
+        {user && <PremiumTrialPrompt profile={profile} currentView={currentView} />}
+
+        {feedbackOpen && user && (
+          <Suspense fallback={null}>
+            <FeedbackPanel user={user} allTypes onClose={() => setFeedbackOpen(false)} />
+          </Suspense>
+        )}
+        <main className="app-main animate-in" ref={mainRef}>
+          <div className="app-main-inner">
+            {/* These pages draw their own h1. */}
+            {!isListDetail && !STAGE_B_OWN_HEADING.has(currentView) && !STAGE_B_PROFILE_VIEW.test(currentView || '') && <h1 className="app-page-heading">{desktopTitle}</h1>}
+            {children}
+          </div>
+        </main>
+        <button
+          type="button"
+          className={`scroll-top-btn${showScrollTop ? ' visible' : ''}`}
+          onClick={scrollToTop}
+          aria-label={APP_SHELL.scrollToTop}
+          aria-hidden={!showScrollTop}
+          tabIndex={showScrollTop ? 0 : -1}
+        >
+          <IconArrowUp />
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className={`app-shell${panelOpen ? ' panel-docked' : ''}${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}>

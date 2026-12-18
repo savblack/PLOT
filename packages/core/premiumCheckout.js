@@ -45,11 +45,11 @@ export function checkoutErrorMessage(status, serverMessage, fallback, extra = {}
 
 /**
  * Ask stripe-billing for a Stripe URL on behalf of the signed-in user.
- * `checkout` takes `{ plan, expectTrial?, platform? }`, `portal` takes nothing, `tip` takes `{ amount }`.
+ * `checkout` takes `{ plan, expectTrial?, platform? }`, `portal` takes nothing.
  * Rejects with an Error carrying `status` and the server's `code`
  * (`premium_coming_soon` is the closed state, not a glitch to retry).
  *
- * @param {'checkout' | 'portal' | 'tip'} action
+ * @param {'checkout' | 'portal'} action
  * @param {Record<string, unknown>} [body]
  * @param {{ client?: typeof supabase, fetchImpl?: typeof fetch, url?: string | null }} [options]
  * @returns {Promise<string>}

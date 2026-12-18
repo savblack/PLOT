@@ -244,7 +244,7 @@ function FollowListModal({ kind, targetId, viewerId, onClose }) {
 }
 
 /* ── Edit profile — display name, username (availability), visibility, photo ── */
-function EditProfileModal({ userId, current, onClose, onSaved, favWord }) {
+export function EditProfileModal({ userId, current, onClose, onSaved, favWord }) {
   const [displayName, setDisplayName] = useState(current.display_name || '');
   const [bio, setBio] = useState(current.bio || '');
   const [links, setLinks] = useState(current.links || {});

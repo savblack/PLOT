@@ -1,0 +1,71 @@
+/* Sign in and Create account under Stage B (Figma "Web / Sign in"). The form
+   and everything it does are pages/AuthPage.jsx, unchanged; these rules only
+   restyle it, and apply only under .auth-page--stage-b. */
+
+/* ── Left: three covers on the sunken cream ── */
+.auth-page--stage-b .auth-covers,
+.auth-page--stage-b.auth-page--login .auth-covers {
+  width: 55%;
+  justify-content: center;
+  align-items: center;
+  padding: 48px;
+  background: var(--surface-sunken, var(--bg));
+  color: var(--text-primary);
+}
+.auth-covers-row { display: flex; align-items: flex-start; justify-content: center; gap: 16px; width: 100%; max-width: 720px; margin: 0; padding: 0; list-style: none; }
+.auth-covers-item { flex: 1; min-width: 0; max-width: 220px; }
+/* The middle cover sits a little higher, as in the frame. */
+.auth-covers-item:nth-child(2) { margin-top: -12px; }
+.auth-covers-art { position: relative; aspect-ratio: 2 / 3; border-radius: var(--radius-md); overflow: hidden; background: color-mix(in srgb, var(--text-primary) 8%, transparent); }
+.auth-covers-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.auth-covers-kind {
+  position: absolute;
+  inset: 0 0 auto 0;
+  padding: 12px 12px 28px;
+  /* A scrim so the label reads on any artwork. */
+  background: linear-gradient(to bottom, rgba(41, 41, 36, 0.55), rgba(41, 41, 36, 0));
+  color: var(--image-text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 14px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.auth-covers-title { margin: 8px 0 0; font-size: 15px; font-weight: 600; line-height: 22px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.auth-covers-meta { margin: 0; font-size: 13px; line-height: 18px; color: var(--text-secondary); }
+
+/* ── Right: the logo sits on the form, and the whole column is centred ── */
+.auth-page--stage-b { background: var(--bg); }
+.auth-page--stage-b .auth-panel { background: var(--bg); align-items: center; }
+.auth-page--stage-b .auth-panel-logo { box-sizing: border-box; width: 100%; max-width: 380px; margin-top: auto; padding: 24px 0 12px; font-size: 2.6rem; }
+.auth-page--stage-b .auth-panel-body { flex: 0 1 auto; width: 100%; box-sizing: border-box; justify-content: flex-start; }
+.auth-page--stage-b .auth-panel-footer { margin-top: auto; }
+.auth-page--stage-b .auth-header { margin-bottom: 16px; }
+.auth-page--stage-b .auth-header h1 { font-size: 30px; line-height: 34px; letter-spacing: -0.025em; }
+.auth-page--stage-b .auth-header p { margin-top: 12px; font-size: 15px; line-height: 22px; color: var(--text-secondary); }
+
+/* The form leads; Apple and Google follow it, with no "or" line between. */
+.auth-page--stage-b .auth-header { order: 0; }
+.auth-page--stage-b .auth-form { order: 1; }
+.auth-page--stage-b .auth-magiclink { order: 2; }
+.auth-page--stage-b .auth-toggle { order: 3; margin: 12px 0; text-align: left; }
+.auth-page--stage-b .auth-social { order: 4; }
+.auth-page--stage-b .auth-divider { display: none; }
+.auth-page--stage-b .auth-try-foot { order: 5; }
+
+.auth-page--stage-b .auth-field label { font-size: 13px; line-height: 18px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--text-secondary); }
+.auth-page--stage-b .auth-field input { min-height: 48px; border-radius: var(--radius-md); background: var(--surface-raised); border: 1px solid var(--border); }
+.auth-page--stage-b .auth-field input:focus-visible { border-color: var(--accent); }
+/* A compact button at the right, never the full width of the form. */
+.auth-page--stage-b .auth-form .auth-cta { align-self: flex-end; width: auto; min-height: 44px; padding: 10px 20px; border-radius: var(--radius-pill); background: var(--accent-fill); color: var(--on-accent-fill); white-space: nowrap; }
+.auth-page--stage-b .auth-form .auth-cta:hover:not(:disabled) { background: var(--accent-fill-hover); }
+.auth-page--stage-b .auth-forgot-link,
+.auth-page--stage-b .auth-toggle,
+.auth-page--stage-b .auth-toggle button { color: var(--accent-text); font-weight: 500; }
+.auth-page--stage-b .auth-social-btn { min-height: 44px; border-radius: var(--radius-pill); background: var(--surface-raised); border: 1px solid var(--border); font-weight: 600; white-space: nowrap; }
+
+@media (max-width: 767px) {
+  .auth-page--stage-b .auth-panel-logo { padding: 24px 0 12px; }
+  .auth-page--stage-b .auth-panel-body { padding: 0 1.25rem; }
+  .auth-page--stage-b .auth-panel-logo { max-width: calc(100% - 2.5rem); }
+}

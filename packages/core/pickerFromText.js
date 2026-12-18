@@ -9,7 +9,7 @@
 //      Rules read those the same way every time, on any device, instantly.
 //   2. The phone's own language model (Apple Intelligence), asked ONE question:
 //      which mood is this? Only when the rules found no mood and there are
-//      words left over ("something to cheer me up"). It runs on the device, so
+//      words left over ("something to take my mind off things"). It runs on the device, so
 //      it costs nothing and the words never leave the phone.
 //
 // Why the model is not asked to read the whole sentence: it was tried (16 Dec
@@ -78,7 +78,7 @@ const MOOD_RULES = [
   [/\bsci[- ]?fi\b|\bscience[- ]fiction\b|\bfantasy\b|\bmind[- ]?bending\b|\btrippy\b|\btime[- ]travel\b|\bdystopian\b|\bfuturistic\b|\bspace\b|\baliens?\b/, ['mindBending']],
   [/\bdocumentar(?:y|ies)\b|\bdocu[- ]?series\b|\bdocs?\b|\btrue stor(?:y|ies)\b|\bnon[- ]?fiction\b/, ['trueStory']],
   [/\banimated\b|\banimation\b|\banime\b|\bcartoons?\b/, ['animated']],
-  [/\bfunny\b|\bcomed(?:y|ies)\b|\bcomedic\b|\bhilarious\b|\blaughs?\b|\bsitcoms?\b|\blight[- ]?hearted\b|\bsilly\b|\bwitty\b/, ['funny']],
+  [/\bfunny\b|\bcomed(?:y|ies)\b|\bcomedic\b|\bhilarious\b|\blaughs?\b|\bsitcoms?\b|\blight[- ]?hearted\b|\bsilly\b|\bwitty\b|\bcheer (?:me|us) up\b/, ['funny']],
   [/\bromantic\b|\bromances?\b|\blove stor(?:y|ies)\b|\bdate night\b/, ['romantic']],
   [/\bthrillers?\b|\bthrilling\b|\bgripping\b|\bcrime\b|\bmyster(?:y|ies)\b|\bwhodun+its?\b|\bsuspense(?:ful)?\b|\btense\b|\bdetective\b|\bheists?\b|\bnoir\b|\bmurder\b/, ['gripping']],
   [/\bscary\b|\bhorror\b|\bcreepy\b|\bspooky\b|\bfrightening\b|\bterrifying\b|\bslashers?\b|\bhaunted\b|\bzombies?\b/, ['scary']],

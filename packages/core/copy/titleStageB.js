@@ -1,0 +1,102 @@
+// The title page for a movie, a show or an anime (Stage B; Figma "Web / Title
+// / Movie", "TV" and "Anime" and their phone frames). Shown only while
+// STAGE_B_ENABLED is on. A string another catalog module already owns is read
+// from there, never retyped here.
+
+import { COMMON } from './common.js';
+import { FOR_YOU } from './forYou.js';
+import { HOME_STAGE_B } from './homeStageB.js';
+import { MEDIA } from './media.js';
+import { MEDIA_PANEL } from './mediaPanel.js';
+import { ONBOARDING_FLOW } from './onboardingFlow.js';
+import { PEOPLE } from './people.js';
+import { PLANS_PAGE } from './plansPage.js';
+import { SEARCH_STAGE_B } from './searchStageB.js';
+import { TONIGHT_PICKER } from './tonightPicker.js';
+
+const FOOT = MEDIA_PANEL.foot;
+
+export const TITLE_STAGE_B = {
+  // The hero.
+  back: COMMON.back,
+  share: COMMON.share,
+  copied: COMMON.copied,
+  more: 'More actions',
+  kinds: ONBOARDING_FLOW.pick5.kinds,
+  // The facts line: "2022 · 2 seasons · TV-MA", "2023 · 28 episodes · TV-14".
+  seasons: TONIGHT_PICKER.seasons,
+  episodeCount: (n) => (n === 1 ? '1 episode' : `${n} episodes`),
+  factsSeparator: ' · ',
+
+  // Status. "Want to watch" saves it; "I'm watching" starts a show. A movie
+  // has no watching state, so its second button says it has been seen.
+  want: ONBOARDING_FLOW.pick5.want,
+  imWatching: FOOT.imWatching,
+  iveWatched: FOOT.iveWatched,
+  watching: MEDIA_PANEL.watching,
+  watched: MEDIA.watched,
+  didntFinish: MEDIA_PANEL.didntFinish,
+  markWatched: MEDIA.markWatched,
+  statusError: MEDIA_PANEL.couldNotUpdateWatchStatus,
+  yourRating: MEDIA_PANEL.yourRating,
+  ratingStars: FOOT.ratingStars,
+  writeReview: 'Write a review',
+  editReview: FOOT.editReview,
+  reviewTitle: FOOT.reviewLabel,
+  reviewPlaceholder: FOOT.reviewPlaceholder,
+  reviewError: MEDIA_PANEL.couldNotSaveReview,
+  save: COMMON.save,
+  cancel: COMMON.cancel,
+  done: COMMON.done,
+
+  // The "more" menu.
+  addToList: MEDIA.addToList,
+  removeFromWatchlist: MEDIA.removeFromWatchlist,
+  clearStatus: MEDIA_PANEL.clearStatus,
+  listsEmpty: 'No lists yet. Make one in Library, under Lists.',
+  listsError: 'Could not update that list. Please try again.',
+
+  // The Details table (a movie).
+  details: 'Details',
+  detailRows: { director: PEOPLE.director, runtime: 'Runtime', released: MEDIA.released },
+
+  // Where to watch. Chips are plain labels; TMDB gives no prices.
+  whereToWatch: MEDIA_PANEL.whereToWatch,
+  onYourServices: TONIGHT_PICKER.shelves.services,
+  otherServices: 'Other services',
+  streaming: 'Streaming',
+  rentOrBuy: 'Rent or buy',
+  included: PLANS_PAGE.comparison.included,
+  airsOn: 'Airs on',
+  inTheaters: MEDIA.inCinemas,
+  noOffers: (region) => (region ? `Not streaming in ${region} yet.` : 'Not streaming yet.'),
+  // A chip that opens a sign-up link says where it goes.
+  signUpChip: (service) => `${service}, sign up`,
+
+  // Episodes.
+  episodes: 'Episodes',
+  allEpisodes: 'All episodes',
+  seasonLabel: MEDIA_PANEL.seasonLabel,
+  chooseSeason: MEDIA_PANEL.chooseSeason,
+  upNext: MEDIA_PANEL.upNext,
+  episodeNumber: (n) => `E${n}`,
+  episodeName: MEDIA_PANEL.episodeRatingsEpisode,
+  episodeMeta: (date, minutes) => [date, minutes ? MEDIA_PANEL.episodeRuntime(minutes) : ''].filter(Boolean).join(' · '),
+  markEpisode: (n) => `Mark episode ${n} watched`,
+  unmarkEpisode: (n) => `Mark episode ${n} unwatched`,
+  episodesError: MEDIA_PANEL.episodesLoadError,
+  noEpisodes: MEDIA_PANEL.noEpisodesAvailable,
+
+  // More like this.
+  moreLikeThis: MEDIA_PANEL.moreLikeThis,
+  seeAll: MEDIA.seeAll,
+  showLess: SEARCH_STAGE_B.showLess,
+  cardMeta: SEARCH_STAGE_B.cardMeta,
+  open: FOR_YOU.open,
+  saveTitle: HOME_STAGE_B.save,
+  unsaveTitle: HOME_STAGE_B.unsave,
+
+  loading: 'Loading this title',
+  loadError: 'Could not load this title. Check your connection and try again.',
+  retry: ONBOARDING_FLOW.seed.retry,
+};

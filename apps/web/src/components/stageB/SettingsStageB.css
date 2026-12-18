@@ -1,0 +1,81 @@
+/* Settings (SettingsStageBView.jsx). Phone first: one list of cards under a
+   back arrow and the title. From 1024px (the page is told so, .st-page--wide)
+   the sections sit in a column on the left with one section's cards beside
+   them. */
+
+.st-page { box-sizing: border-box; width: 100%; max-width: 1360px; margin: 0 auto; padding: 8px 0 48px; display: flex; flex-direction: column; gap: 24px; color: var(--text-primary); }
+.st-page :is(button, a, summary, input):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.st-head { display: flex; align-items: center; gap: 8px; }
+.st-heading { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 24px; line-height: 28px; letter-spacing: -0.015em; }
+.st-back { flex: none; width: 44px; height: 44px; display: grid; place-items: center; margin-left: -12px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-primary); cursor: pointer; }
+.st-back:hover { background: var(--surface); }
+.st-flip { transform: rotate(180deg); }
+
+.st-body { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+.st-panel { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+.st-error { margin: 0; font-size: 15px; line-height: 22px; color: var(--danger); }
+
+/* ── Who is signed in (phones) ── */
+.st-summary { box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 0; border-radius: var(--radius-md); background: var(--surface); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.st-summary-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.st-summary-name { font-size: 15px; font-weight: 600; line-height: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-summary-line { font-size: 13px; font-weight: 500; line-height: 18px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ── Cards ── */
+.st-group { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.st-group-title { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 18px; line-height: 24px; letter-spacing: -0.01em; }
+.st-group--danger .st-group-title { color: var(--danger); }
+.st-card { display: flex; flex-direction: column; padding: 0 16px; border-radius: var(--radius-md); background: var(--surface); }
+.st-row { box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px 0; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: none; color: var(--text-primary); font: inherit; font-size: 15px; line-height: 22px; text-align: left; }
+.st-row:last-child { border-bottom: 0; }
+.st-row--tap { cursor: pointer; }
+.st-row--tap:hover .st-row-label { text-decoration: underline; }
+.st-row--tap:disabled { opacity: 0.6; cursor: default; }
+.st-row--tap:disabled .st-row-label { text-decoration: none; }
+.st-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.st-row-label { flex: 1; min-width: 0; }
+.st-row-main .st-row-label { flex: none; }
+/* Beside a value the label keeps its width and the value gives way: a long
+   email used to squeeze "Email" to nothing and draw over it. */
+.st-row-label:has(+ .st-row-value) { flex: 1 0 auto; }
+.st-row-note { font-size: 13px; font-weight: 500; line-height: 18px; color: var(--text-muted); }
+.st-row-value { flex: 0 1 auto; min-width: 0; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-chevron { flex: none; color: var(--text-primary); }
+/* Delete is the danger red, never the accent. */
+.st-row--danger .st-row-label { color: var(--danger); }
+
+/* The switch is the live one (SettingsPage.jsx), drawn as in the frame: a
+   pink track with a charcoal knob when on. Its 44px tap area would make this
+   row taller than the others, so it gives the difference back. */
+.st-row--switch .settings-switch { margin: -9px 0; }
+.st-page .settings-switch > span { box-sizing: border-box; height: 26px; }
+.st-page .settings-switch > span::after { width: 20px; height: 20px; }
+.st-page .settings-switch[aria-checked="true"] > span { background: var(--accent-fill); }
+.st-page .settings-switch[aria-checked="true"] > span::after { background: var(--on-accent-fill); transform: translateX(18px); }
+
+/* On a phone the page title already says "Import your history". */
+.st-page:not(.st-page--wide) .im-title { display: none; }
+
+/* ── The live Settings section, inside this page ──
+   SettingsView draws its own menu, account card, heading and sign out; this
+   page has its own, so those are hidden and its one column is left. Sign out
+   stays behind the avatar at the top of the app. */
+.st-live { min-width: 0; }
+.st-live .settings-page { padding: 0; }
+.st-live .cal-body { display: block; }
+.st-live .settings-side,
+.st-live .settings-mobile-head,
+.st-live .settings-mobile-foot,
+.st-live .settings-section-head { display: none; }
+.st-live .settings-group-title { font-family: var(--font-display); font-size: 18px; font-weight: 600; line-height: 24px; letter-spacing: -0.01em; text-transform: none; color: var(--text-primary); }
+
+/* ── Desktop ── */
+.st-page--wide { padding-top: 16px; }
+.st-page--wide .st-heading { font-weight: 700; font-size: 32px; line-height: 36px; letter-spacing: -0.02em; }
+.st-page--wide .st-body { flex-direction: row; align-items: flex-start; gap: 40px; }
+.st-sections { flex: none; width: 200px; display: flex; flex-direction: column; gap: 4px; position: sticky; top: 16px; }
+.st-section { box-sizing: border-box; width: 100%; padding: 10px 12px; border: 0; border-radius: var(--radius-md); background: none; color: var(--text-secondary); font: inherit; font-size: 15px; font-weight: 600; line-height: 22px; text-align: left; white-space: nowrap; cursor: pointer; }
+.st-section:hover { color: var(--text-primary); }
+.st-section[aria-current="page"] { background: var(--surface-raised); color: var(--text-primary); }
+.st-page--wide .st-panel { flex: 1; max-width: 640px; }

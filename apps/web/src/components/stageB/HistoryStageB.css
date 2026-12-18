@@ -1,0 +1,63 @@
+/* History (HistoryStageBView.jsx). Phone first; a 760px column at 1024px. */
+
+.hs-page { box-sizing: border-box; width: 100%; max-width: 760px; margin: 0 auto; padding: 8px 0 48px; display: flex; flex-direction: column; gap: 14px; color: var(--text-primary); }
+.hs-page :is(button):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hs-head { display: flex; flex-direction: column; gap: 14px; }
+.hs-title { display: flex; align-items: center; gap: 1px; min-width: 0; }
+.hs-heading { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 32px; line-height: 36px; letter-spacing: -0.02em; }
+/* The shared chevron points right; the back arrow is the same drawing turned round. */
+.hs-back { flex: none; display: grid; place-items: center; width: 36px; height: 36px; margin-left: -7px; padding: 0; border: none; border-radius: 50%; background: none; color: var(--text-primary); cursor: pointer; }
+.hs-back svg { transform: rotate(180deg); }
+
+/* ── Kind chips ── */
+.hs-chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin-inline: -16px; padding-inline: 16px; }
+.hs-chips::-webkit-scrollbar { display: none; }
+.hs-chip { flex: none; min-height: 30px; padding: 5px 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-pill); background: none; color: var(--text-secondary); font: inherit; font-size: 13px; font-weight: 500; line-height: 18px; white-space: nowrap; cursor: pointer; }
+.hs-chip:hover { border-color: var(--text-secondary); }
+.hs-chip.is-on { background: var(--text-primary); border-color: var(--text-primary); color: var(--bg); }
+
+/* ── A month ── */
+.hs-month { display: flex; flex-direction: column; gap: 8px; }
+.hs-month-heading { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 18px; line-height: 24px; letter-spacing: -0.01em; }
+.hs-card { margin: 0; padding: 4px 16px; list-style: none; border-radius: var(--radius-md); background: var(--surface); }
+.hs-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 0; border: none; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.hs-thumb { flex: none; width: 36px; height: 54px; border-radius: 10px; overflow: hidden; background: var(--surface-sunken); }
+.hs-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.hs-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.hs-row-title { font-size: 15px; font-weight: 600; line-height: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hs-row:hover .hs-row-title { text-decoration: underline; }
+.hs-row-meta { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; }
+/* Neutral on purpose: what kind a title is is information, not a signal. */
+.hs-kind { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: var(--radius-badge); background: var(--surface-raised); color: var(--text-secondary); font-size: 11px; font-weight: 600; line-height: 14px; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
+.hs-when { flex: none; font-size: 13px; font-weight: 500; line-height: 18px; color: var(--text-muted); white-space: nowrap; }
+
+/* ── Stars: shown, not set ── */
+.hs-stars { flex: none; display: inline-flex; align-items: center; gap: 2px; }
+.hs-stars svg { display: block; }
+.hs-star-empty { fill: none; stroke: var(--text-secondary); stroke-width: 2; stroke-linejoin: round; }
+.hs-star-fill { fill: var(--rating); stroke: var(--rating); stroke-width: 2; stroke-linejoin: round; }
+
+.hs-more { align-self: center; min-height: 36px; padding: 6px 14px; border: 1px solid var(--border-strong); border-radius: var(--radius-pill); background: var(--surface-raised); color: var(--text-primary); font: inherit; font-size: 13px; font-weight: 500; line-height: 18px; white-space: nowrap; cursor: pointer; }
+.hs-more:hover { border-color: var(--text-secondary); }
+
+.hs-empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 64px 0; text-align: center; }
+.hs-empty-title { margin: 0; font-size: 15px; font-weight: 600; line-height: 22px; }
+.hs-empty-body { margin: 0; max-width: 44ch; font-size: 15px; line-height: 22px; color: var(--text-secondary); }
+
+.hs-skeleton { display: block; flex: 1; height: 14px; border-radius: 7px; background: var(--surface-sunken); animation: hs-pulse 1.4s ease-in-out infinite; }
+.hs-skeleton--heading { flex: none; width: 180px; height: 24px; }
+.hs-row--skeleton { cursor: default; }
+@keyframes hs-pulse { 50% { opacity: 0.6; } }
+
+@media (min-width: 1024px) {
+  .hs-page { padding-top: 16px; gap: 20px; }
+  .hs-head { flex-direction: row; align-items: center; justify-content: space-between; }
+  .hs-heading { font-size: 44px; line-height: 48px; letter-spacing: -0.025em; }
+  .hs-back { display: none; }
+  .hs-chips { margin-inline: 0; padding-inline: 0; }
+  .hs-card { padding: 4px 20px; }
+  .hs-row { gap: 14px; }
+  .hs-stars { gap: 4px; }
+  .hs-stars svg { width: 20px; height: 20px; }
+}
+@media (prefers-reduced-motion: reduce) { .hs-skeleton { animation: none; } }

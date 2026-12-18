@@ -9,6 +9,7 @@ import { tmdb } from '@plot/core/tmdb.js';
 // explicitly; Vite dedupes it against App's stylesheet.
 import '../styles/app.css';
 import OnboardingScreen from './OnboardingScreen.jsx';
+import OnboardingPick5 from './OnboardingPick5.jsx';
 import { track, EVENTS } from '../lib/analytics.js';
 import { ONBOARDING_FLOW } from '../copy/onboardingFlow.js';
 import { detectRegion, detectTimezone, guessRegionFromTimezone } from '@plot/core/regions.js';
@@ -18,10 +19,13 @@ import {
   ONBOARDING_PROGRESS, firstNameFromAuthUser, topRegionServices,
 } from '@plot/core/onboardingSetup.js';
 import { loadSeedTrending, searchSeedTitles } from '@plot/core/onboardingSeed.js';
+import { STAGE_B_ENABLED } from '@plot/core/features.js';
+import { pickProgress, removePick, setPick, splitPicks, useOnboardingPickTitles } from '@plot/core/onboardingPick5.js';
 import { IMPORT_ENTRY_POINTS } from '@plot/core/importPipeline.js';
 import { useImportStart } from '../hooks/useImportStart.js';
 import { finishingTouchesKey, serialiseFinishingTouches, startFinishingTouches } from '@plot/core/finishingTouches.js';
 import { useWatchlist } from '../hooks/useWatchlist.js';
+import { useHistory } from '../hooks/useHistory.js';
 import { usePremium } from '../hooks/usePremium.js';
 import { takePremiumCheckoutIntent } from '../utils/premiumCheckoutIntent.js';
 import { SHOW_PRICING_PAGE } from '../launchFeatures.js';
@@ -57,11 +61,16 @@ export default function OnboardingFlow() {
   // title opens once setup is done. The same goes for a list picked on the
   // theplot.tv homepage (try before sign-up), which the app shell saves.
   const [pendingSave] = useState(() => readPendingSave() || readPendingPicks());
-  const [step, setStep] = useState(() => (searchParams.get('import') ? 'import' : pendingSave ? 'services' : 'seed'));
+  // Stage B has one step, Pick 5: its import sources open in place, and
+  // services are chosen from Home, so there is nowhere else to start.
+  const [step, setStep] = useState(() => (STAGE_B_ENABLED ? 'seed' : searchParams.get('import') ? 'import' : pendingSave ? 'services' : 'seed'));
   const [saveError, setSaveError] = useState(null);
   const [saving, setSaving] = useState(false);
   const premium = usePremium(null);
   const watchlist = useWatchlist(user?.id);
+  // Stage B's Pick 5 can answer "Seen it", which is a history write. No user
+  // id while the switch is off, so the old flow reads nothing extra.
+  const history = useHistory(STAGE_B_ENABLED ? user?.id : null);
 
   const [region, setRegion] = useState(guessRegionFromTimezone);
   const [regionTouched, setRegionTouched] = useState(false);
@@ -80,7 +89,12 @@ export default function OnboardingFlow() {
   const [trendingTry, setTrendingTry] = useState(0);
   // The same-tab Trakt fallback parks the picks in sessionStorage on the way
   // out (utils/onboardingStash.js); ?import=trakt is the way back in.
-  const [seedSelected, setSeedSelected] = useState(() => (searchParams.get('import') ? takeOnboardingStash()?.seeds ?? [] : []));
+  const [stash] = useState(() => (searchParams.get('import') ? takeOnboardingStash() : null));
+  const [seedSelected, setSeedSelected] = useState(() => stash?.seeds ?? []);
+  // Stage B (STAGE_B_ENABLED): step 1 is Pick 5. Each pick is a title and an
+  // answer, want or seen (@plot/core/onboardingPick5.js).
+  const [picks, setPicks] = useState(() => stash?.picks ?? []);
+  const pickTitles = useOnboardingPickTitles(tmdb, { active: STAGE_B_ENABLED && step === 'seed' });
 
   // Switching apps. The import itself starts here: a file is uploaded and
   // queued, or an account is connected and queued, and the import-worker
@@ -91,7 +105,7 @@ export default function OnboardingFlow() {
     userId: user?.id,
     entry: IMPORT_ENTRY_POINTS.ONBOARDING,
     returnPath: (id) => `/onboarding?import=${id}`,
-    onBeforeRedirect: () => writeOnboardingStash({ seeds: seedSelected }),
+    onBeforeRedirect: () => writeOnboardingStash({ seeds: seedSelected, picks }),
     initialSource: searchParams.get('import') || null,
   });
   const importSource = importStart.source;
@@ -171,7 +185,8 @@ export default function OnboardingFlow() {
 
   /* ── This week's trending, for the grid ── */
   useEffect(() => {
-    if (step !== 'seed' || trending.length > 0) return;
+    // Pick 5 loads its own titles, a tab at a time.
+    if (STAGE_B_ENABLED || step !== 'seed' || trending.length > 0) return;
     let alive = true;
     // A failed load comes back as `ok: false`, never a throw (onboardingSeed.js).
     loadSeedTrending(tmdb).then(load => {
@@ -232,7 +247,7 @@ export default function OnboardingFlow() {
   }, [step, region]);
 
   /* ── Save and finish. Runs from the services step's Continue, or from Skip. ── */
-  const save = async ({ seeds, providers }) => {
+  const save = async ({ seeds, seen = [], providers }) => {
     if (!user) return false;
     setSaving(true);
     setSaveError(null);
@@ -271,6 +286,10 @@ export default function OnboardingFlow() {
     for (const item of seeds) {
       await watchlist.addToList(item, { source: 'onboarding' });
     }
+    // Pick 5's "Seen it" answers. One at a time, for the same reason.
+    for (const item of seen) {
+      await history.logWatched(item);
+    }
     // Home's Finishing touches card starts now (once per account on this device).
     // "Mark where you're up to" reads the watchlist later, not these picks.
     const key = finishingTouchesKey(user.id);
@@ -280,10 +299,11 @@ export default function OnboardingFlow() {
       await notifyOnboardingCompleted();
       track(EVENTS.ONBOARDING_COMPLETED, {
         region,
-        seed_titles_added: seeds.length,
+        seed_titles_added: seeds.length + seen.length,
+        seen_titles_added: seen.length,
         services_added: providers.length,
         import_source: importSource,
-        skipped: seeds.length === 0,
+        skipped: seeds.length + seen.length === 0,
       });
       // The first of the trial prompt's two moments (shown by the app shell).
       requestPremiumTrialPrompt('onboarding');
@@ -357,6 +377,20 @@ export default function OnboardingFlow() {
     if (path) navigate(path, { replace: true });
   };
 
+  // Stage B: Pick 5 is the whole of setup. Continue saves the picks and opens
+  // Home, where the "Get set up" card asks about services (Figma, "Stage B /
+  // Home"). Same guard as finish(): a failed save stays here and can be retried.
+  const finishFromPicks = async () => {
+    if (committedRef.current) return;
+    committedRef.current = true;
+    completeStep('seed');
+    const { want, seen } = splitPicks(picks);
+    const ok = await save({ seeds: want, seen, providers: [] });
+    if (!ok) { committedRef.current = false; return; }
+    const path = await exitPath();
+    if (path) navigate(path, { replace: true });
+  };
+
   const toggleSeed = (item) => {
     setSeedSelected(prev => (prev.some(i => i.id === item.id) ? prev.filter(i => i.id !== item.id) : [...prev, item]));
   };
@@ -376,6 +410,23 @@ export default function OnboardingFlow() {
   }
 
   const n = seedSelected.length;
+
+  if (STAGE_B_ENABLED && step === 'seed') {
+    return (
+      <OnboardingPick5
+        saving={saving}
+        saveError={saveError}
+        onSkip={() => trackSkip(skipToHome)}
+        onContinue={finishFromPicks}
+        titles={pickTitles}
+        picks={picks}
+        progress={pickProgress(picks, { importQueued: importStart.jobs.length > 0 })}
+        onPick={(item, status) => setPicks(prev => setPick(prev, item, status))}
+        onRemove={(item) => setPicks(prev => removePick(prev, item))}
+        importStart={importStart}
+      />
+    );
+  }
 
   return (
     <OnboardingScreen

@@ -1,3 +1,5 @@
+import { FOLLOWS_ENABLED } from '../features.js';
+
 /**
  * Notification phrasing. The subject is always the actor's name, rendered by
  * the caller, so each entry completes the sentence "<name> …".
@@ -40,7 +42,10 @@ export const NOTIFICATIONS_PAGE = Object.freeze({
 
 export const NOTIFICATIONS_EMPTY = Object.freeze({
   title: 'No notifications yet.',
-  body:  'New episodes of your shows, follows and requests will show up here.',
+  // Follows and requests are only promised while follows exist (FOLLOWS_ENABLED).
+  body: FOLLOWS_ENABLED
+    ? 'New episodes of your shows, follows and requests will show up here.'
+    : 'New episodes of your shows and alerts for your watchlist will show up here.',
   // Opens Settings › Viewing, where episode and streaming alerts are turned on.
   action: 'Choose your alerts',
 });

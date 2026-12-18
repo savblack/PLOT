@@ -1,8 +1,8 @@
 # the week
 
-Monday letter about movies, theaters, TV, and streaming. The same text goes on Substack and in the email to people who subscribed at theplot.tv.
+Monday letter about movies, theaters, TV, and streaming. The same text is published on theplot.tv/whats-on in the This week section and goes in the email to people who subscribed at theplot.tv.
 
-A model drafts it. Savannah reviews it in Notion before approving a Brevo draft. Substack readers leave when a letter sounds assembled, and they say so. Write it so that complaint has nothing to land on. Do not mention a model, a prompt, or a draft.
+A model drafts it. A draft that passes its checks is published on What's On as written, with no review step (Savannah's decision, 18 Dec 2026), so nobody catches a wrong fact or a weak sentence before readers do. The email is separate: a Brevo draft still waits for her approval. Readers leave when a letter sounds assembled, and they say so. Write it so that complaint has nothing to land on. Do not mention a model, a prompt, or a draft.
 
 The byline is `plot`. Do not sign a person's name. Do not say you bought a ticket, sat in a theater, or watched something last night.
 
@@ -79,25 +79,25 @@ author: plot
 ---
 ```
 
-`subject` is the Substack title and the email subject. Write it exactly as `Week of Month Day`, using the issue date, such as `Week of October 19`. The date-led title keeps the weekly letter recognizable while the preview carries the story. `date` is the Monday in the brief, `YYYY-MM-DD`. The body starts on the next line with the overview.
+`subject` is the email subject. Write it exactly as `Week of Month Day`, using the issue date, such as `Week of October 19`. The date-led title keeps the weekly letter recognizable while the preview carries the story. `date` is the Monday in the brief, `YYYY-MM-DD`. The body starts on the next line with the overview.
 
 ## Review and delivery
 
-Create each first draft in the Notion Newsletters database: https://app.notion.com/p/3f84f244aec78139b4e1d6741b1f6989 (data source 3f84f244-aec7-81c0-9e22-000bb63d176d). Check the connected account and schema first, and check for an existing issue before creating one. Keep Status as Draft until Savannah approves. After explicit approval, copy the approved words and artwork into a Brevo newsletter draft. Do not send it without explicit send approval. Savannah copies the approved body to Substack herself. Do not combine subscriber lists.
+Publish each issue with `node --env-file=.env marketing/newsletter/publish-issue.mjs <issue>` (`write-issue.mjs` does this itself after a draft passes its checks; `--no-publish` keeps it as files only). That adds the issue to `marketing_posts` already approved, and it is live at theplot.tv/whats-on in the This week section from 9am Eastern on the issue's Monday, or at once if that has passed. There is no review board for the letter: it does not appear in Notion and is not posted anywhere else. An issue that fails its checks is never written. Running the script again before the Monday replaces the words. Once an issue is live it is left alone unless you pass `--correct`, which replaces its words; use that for a real correction, not a redraft. The email is not automatic: after Savannah approves an issue for email, copy its words and artwork into a Brevo newsletter draft, and do not send it without explicit send approval.
 
 Use a verified TMDB backdrop for the opening image, with a short Plot headline over a readability scrim. Do not generate a custom opening illustration. Every editorial image has an `Image:` caption naming the title, year, what the image shows, and its source with a link. Source names in image captions are allowed; TMDB stays out of the editorial prose and is credited again in the final footnote. Savannah chooses the GIF: leave a production note in the review, do not generate or insert a GIF. Add the chosen GIF's caption and source before sending. Render the featured artwork through the social feature template and include the resulting image in every output, so its wordmark, date stamp and readable subtitle remain consistent.
 
 ## After it exists
 
-Render with `node marketing/newsletter/render-issue.mjs <issue>`. That writes the Substack body and an email preview. The preview's unsubscribe link is a token, not a send. The chart script `send-digest.mjs` is an internal preview. It does not mail this letter.
+Render with `node marketing/newsletter/render-issue.mjs <issue>`. That checks the issue and writes an email preview. The preview's unsubscribe link is a token, not a send. The chart script `send-digest.mjs` is an internal preview. It does not mail this letter.
 
-Substack subscribers and theplot.tv subscribers stay on separate lists. Post the Substack body as the post. Do not import one list into the other.
+On the site the cover image is the plain TMDB backdrop named in the cover's caption, not the branded card, and an image from any host other than image.tmdb.org is left out with its caption, because the site only loads artwork from there. A save link written with `src=newsletter` is counted as a What's On save on the page. `GIF:` notes never publish.
 
 The What's On signup does not name a weekday until an issue has gone out.
 
 ## Editorial notes from Savannah
 
-Fill the separate Notion "SEO title" property for every issue using "This week in movies and TV, September 28", with that issue's month and day. This is for Substack's separate SEO title field; keep the issue name, subject, and preview text separate.
+The page title on What's On is "This week in movies and TV, September 28", with that issue's month and day. It is set from the issue date; do not write it into the issue.
 
 Lead the conversation section with what the reactions add up to and why readers care. Write an editorial paragraph, not a procession of reviewer names and opposing quotes. Use source links naturally inside that explanation. Name individual critics when their particular argument matters, and support broader claims with a roundup or meaningful audience evidence. Do not force every title into a good-versus-bad comparison. Keep the distinction between critic disagreement and critic/audience disagreement clear. Unreadable social posts stay out.
 
@@ -115,7 +115,7 @@ Every Now on TV and Streaming and Coming up item explains its appeal, not just i
 
 Use imagery throughout so readers can recognize titles while scanning. Put each image directly above the paragraph it illustrates and below the relevant section heading. Weekend watch starts with its heading, then its first pick's image and paragraph; the other picks get their own sourced images. Every image has a small title/source caption. Only the featured image needs a headline overlay; build it with Plot's existing social feature template, including Gabarito and the actual Plot wordmark. Other images remain plain promotional artwork. Coming up is the exception: use trailers instead of promotional images.
 
-Every Coming up title gets its own official YouTube `TRAILER:` line directly before its paragraph. In Notion and the review, it renders as a playable embed. Email uses a linked thumbnail because video embeds are unreliable in inboxes. Do not add a promotional image or an extra trailer link for those titles. Verify the channel and video IDs instead of guessing.
+Every Coming up title gets its own official YouTube `TRAILER:` line directly before its paragraph. On What's On and in the review file, it renders as a playable embed. Email uses a linked thumbnail because video embeds are unreliable in inboxes. Do not add a promotional image or an extra trailer link for those titles. Verify the channel and video IDs instead of guessing.
 
 Chart introduction is short and names the issue date, such as "Your trending top ten for October 19, 2026." Keep the full top 20 link after the list. Render the closing TMDB attribution as small, muted subtext, while preserving the exact credit. Keep the warm, lightly cheeky Friday-you watchlist invitation style; save a viewing decision rather than sell the app. Savannah chooses the GIF.
 
@@ -133,9 +133,9 @@ Keep the theater section brisk. Box-office reporting is selective, not a require
 
 Reuse inactive Brevo template 5, "Plot weekly newsletter - master", from news@theplot.tv. Duplicate it for an approved issue rather than replacing the master with that issue. The HTML backup and preparation notes are in marketing/newsletter/brevo/. Use the native {{ unsubscribe }} token and hosted asset URLs. Template creation is not issue approval or send approval.
 
-## Substack preview text
+## Preview text
 
-Every issue includes preview_text in its front matter: one lively sentence, at most 160 characters, highlighting two or three specific things in that issue. It is the Substack description and the email preheader, so it complements the date-led subject rather than repeating it. Use the same warm editorial voice. Save it in the Notion Substack preview property so Savannah can copy it straight into Substack. Keep it outside the article body. The renderer writes a separate .preview.txt file and uses it as the hidden email preheader. Missing or overlong preview text fails the issue check. Generate it when drafting, and update it when the issue changes.
+Every issue includes preview_text in its front matter: one lively sentence, at most 160 characters, highlighting two or three specific things in that issue. It is the summary line under the issue on What's On and the email preheader, so it complements the date-led subject rather than repeating it. Use the same warm editorial voice. Keep it outside the article body. The renderer writes a separate .preview.txt file and uses it as the hidden email preheader. Missing or overlong preview text fails the issue check. Generate it when drafting, and update it when the issue changes.
 
 ## Source variety between issues
 

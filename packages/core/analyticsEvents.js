@@ -182,7 +182,6 @@ export const EVENTS = Object.freeze({
   // An affiliate "Sign up for <service>" link in Where to watch was tapped
   // (core/signupLinks.js). Properties: signupLinkClickProps.
   SIGNUP_LINK_CLICKED: 'signup_link_clicked',
-  TIP_JAR_CLICKED: 'tip_jar_clicked',
   // Plot's second paid-conversion type alongside premium_converted — a Ko-fi
   // tip (recognition-only, see kofi_supporters/is_supporter; grants no
   // entitlement). Fired server-side from supabase/functions/kofi-webhook via
@@ -323,6 +322,27 @@ export const EVENTS = Object.freeze({
   FINISHING_TOUCHES_VIEWED: 'finishing_touches_viewed',
   FINISHING_TOUCH_OPENED: 'finishing_touch_opened',
   FINISHING_TOUCHES_HIDDEN: 'finishing_touches_hidden',
+  // Stage B Home's "Get set up" card (behind STAGE_B_ENABLED).
+  // home_setup_step_completed: a step was finished from the card, after its
+  // save succeeded (`step`: services | alerts; services also carries
+  // `services_added`). Adding titles is the ordinary watchlist save with
+  // source `home_setup`, so it has no event of its own here.
+  // home_setup_dismissed: the X on the card (`done_count`).
+  HOME_SETUP_STEP_COMPLETED: 'home_setup_step_completed',
+  HOME_SETUP_DISMISSED: 'home_setup_dismissed',
+  // For You, the one-pick-at-a-time feed (issue #1872, behind STAGE_B_ENABLED).
+  // Fired from useForYou.js so web and iPhone count the same action once.
+  // Saving a pick is watchlist_saved with source `for_you`, and "Seen it" is
+  // the ordinary history write, so neither has an event of its own here.
+  // for_you_viewed: the feed showed its first pick (`personal`: that pick came
+  //   from the viewer's own titles, `count`). Once per app session.
+  // for_you_dismissed: "Not for me" (`media_type`, `kind`, `reason_type`).
+  // for_you_less_asked: a reason chip under Not for me (`ask`: genre | kind).
+  // for_you_premium_control_opened: a locked chip was pressed (`control`).
+  FOR_YOU_VIEWED: 'for_you_viewed',
+  FOR_YOU_DISMISSED: 'for_you_dismissed',
+  FOR_YOU_LESS_ASKED: 'for_you_less_asked',
+  FOR_YOU_PREMIUM_CONTROL_OPENED: 'for_you_premium_control_opened',
   // Home's card for a new Premium member ("Your first week of Premium").
   // started: the person came back from a successful checkout and the week
   // was switched on for this browser. Once per account per browser; not sent
