@@ -11,7 +11,7 @@
 # The script ends in one of three states (its `state` output): clean, found,
 # or unreadable. Only `found` raises the issue and only `clean` closes it. A
 # run that could not read the sitemap (Cloudflare challenges GitHub's runners,
-# see whats-on-health.yml) or could not reach TMDB is `unreadable`: the run
+# see scripts/lib/whatsOnHealth.mjs) or could not reach TMDB is `unreadable`: the run
 # goes red with an error annotation, but it raises nothing and closes nothing,
 # because it did not see the sitemap. From 4 to 13 Dec 2026 ten such runs were
 # each reported as "adult-flagged titles found" (#1868).

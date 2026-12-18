@@ -1,6 +1,6 @@
 # Watches that theplot.tv/whats-on is showing articles, and emails when it is
 # not (and again when it recovers). See src/index.js for why this lives on
-# Cloudflare rather than only in .github/workflows/whats-on-health.yml.
+# Cloudflare rather than in a GitHub workflow.
 #
 # Deploy:
 #   cd apps/web/workers/whats-on-watch
