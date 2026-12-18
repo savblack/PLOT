@@ -19,8 +19,6 @@ export const EPISODE_ALERTS = {
   promptAction: 'Turn on alerts',
 
   nextEpisode: 'Next episode',
-  // The next episode's day with its exact drop time, when TVmaze has one.
-  dayAtTime: (day, time) => `${day} at ${time}`,
   noNextEpisode: 'No next episode announced yet',
   seasonPremiere: (season) => `Season ${season} premiere`,
   episode: (season, episode) => `S${season} · E${episode}`,
@@ -35,9 +33,9 @@ export const EPISODE_ALERTS = {
   // above as the group heading).
   settings: {
     inAppLabel: 'Episode alerts in Plot',
-    inAppHint: 'A notification when a show you follow has a new episode out, at the time it airs when we know it.',
+    inAppHint: 'A notification when a show you follow has a new episode out. It arrives the day after the episode airs.',
     phoneLabel: 'Episode alerts on my phone',
-    phoneHint: 'A push on your iPhone when it drops. Nothing between 11 PM and 7 AM: those wait until 7, with new episodes sent together.',
+    phoneHint: 'The same alert as a push on your iPhone. Nothing between 11 PM and 7 AM: those wait until 7, with new episodes sent together.',
     phoneNeedsInApp: 'Turn on Episode alerts in Plot first.',
   },
 };

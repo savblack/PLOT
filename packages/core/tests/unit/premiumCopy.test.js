@@ -17,13 +17,13 @@ test('premium price copy is US$3/month or US$24/year, taxes included', () => {
 
 test('the trial note says the charge is 7 days later', () => {
   assert.equal(PLANS_PAGE.premium.trialNote, TRIAL);
-  assert.match(PLANS_PAGE.fineprint, /7-day free trial/);
+  assert.match(PLANS_PAGE.fineprint, /14 days of everything/);
   assert.match(PLANS_PAGE.fineprint, /local currency/);
   for (const line of [
     '7-day free trial for new subscribers',
     'You won’t be charged until 7 days after you start',
     'Cancel during the trial and you pay $0',
-    'Everything free today stays free',
+    'Nothing you save is ever removed',
   ]) {
     assert.ok(PLANS_PAGE.assurances.includes(line), line);
   }
@@ -33,7 +33,6 @@ test('the trial note says the charge is 7 days later', () => {
 test('closed checkout is a waitlist, not the generic retry line', () => {
   assert.match(PLANS_PAGE.checkoutClosed, /isn’t open yet/);
   assert.match(PLANS_PAGE.checkoutClosedDetail, /US\$3\/month or US\$24\/year/);
-  assert.match(PLANS_PAGE.checkoutClosedDetail, /7-day free trial/);
   assert.match(PLANS_PAGE.checkoutClosedAnswer, /Not yet/);
   assert.match(PLANS_PAGE.waitlistAction, /Join the waitlist/);
   assert.match(PLANS_PAGE.waitlistHint, /when checkout opens/);
@@ -55,7 +54,7 @@ test('a failed web checkout says so plainly, and mobile keeps the closed-checkou
   const upgrade = PLANS_PAGE.faqs.find(item => item.q === 'Can I upgrade now?');
   assert.equal(upgrade.closed, true);
   assert.doesNotMatch(upgrade.a, /not open|Not yet/);
-  assert.match(upgrade.a, /US\$3\/month or US\$24\/year, taxes included, with a 7-day free trial for new subscribers/);
+  assert.match(upgrade.a, /US\$3\/month or US\$24\/year, taxes included\. Cancel anytime/);
   assert.doesNotMatch(upgrade.a, /does not start a payment or a trial/);
 });
 
@@ -164,7 +163,37 @@ test('the upgrade sheet states the same prices and trial as the plans page', () 
 });
 
 test('the assurance lines without a card trial promise no trial', () => {
-  assert.deepEqual(ASSURANCES_WITHOUT_CARD_TRIAL, ['Everything free today stays free']);
+  assert.deepEqual(ASSURANCES_WITHOUT_CARD_TRIAL, [
+    '14 days of everything for every account',
+    'No credit card needed to start',
+    'Cancel Premium anytime',
+    'Nothing you save is ever removed',
+  ]);
+});
+
+// The 14 days of everything replace the 7-day card trial at checkout
+// (docs/ops/free-plan-switch-on.md). A signed-out visitor has no billing read
+// to hide a trial sentence behind, so nothing everyone is shown may name it.
+test('what everyone is shown promises the 14 days, never the 7-day card trial', () => {
+  const P = PLANS_PAGE;
+  assert.match(P.premium.startNote, /14 days of everything, no credit card needed/);
+  const shown = [
+    P.premium.startNote, P.fineprint, P.checkoutClosedDetail, P.checkoutClosedAnswer, P.freeIntro, P.free.tagline,
+    ...ASSURANCES_WITHOUT_CARD_TRIAL, ...P.faqs.map(item => item.a),
+    ...P.freeCard.map(row => `${row.label} ${row.note ?? ''}`), ...P.premiumCard.map(row => `${row.label} ${row.note ?? ''}`),
+  ];
+  for (const line of shown) assert.doesNotMatch(line, /7[- ]day|7 days|free trial|first week|—/i, line);
+  // Movies and TV can become read-only now, so this is no longer promised.
+  assert.equal(JSON.stringify(P).includes('Everything free today stays free'), false);
+});
+
+test('the Free plan says what is kept after the 14 days', () => {
+  const free = PLANS_PAGE.faqs.find(item => item.q === 'What happens to Free?');
+  assert.match(free.a, /14 days of everything/);
+  assert.match(free.a, /movies and TV, books and audiobooks, or games/);
+  assert.match(free.a, /read-only, nothing you saved is removed/);
+  assert.match(free.a, /once every 30 days/);
+  assert.equal(PLANS_PAGE.freeIntro, '14 days of everything');
 });
 
 test('Settings credits name IGDB while games are switched on', async () => {

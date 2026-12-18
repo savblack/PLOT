@@ -3391,8 +3391,10 @@ export type Database = {
         Row: {
           current_episode: number
           current_season: number
+          genre_ids: number[] | null
           id: string
           poster_path: string | null
+          release_date: string | null
           started_at: string
           title: string
           tmdb_id: number
@@ -3404,8 +3406,10 @@ export type Database = {
         Insert: {
           current_episode?: number
           current_season?: number
+          genre_ids?: number[] | null
           id?: string
           poster_path?: string | null
+          release_date?: string | null
           started_at?: string
           title: string
           tmdb_id: number
@@ -3417,8 +3421,10 @@ export type Database = {
         Update: {
           current_episode?: number
           current_season?: number
+          genre_ids?: number[] | null
           id?: string
           poster_path?: string | null
+          release_date?: string | null
           started_at?: string
           title?: string
           tmdb_id?: number

@@ -27,7 +27,7 @@ export default function CommunityPage() {
 
         <p className="legal-label">Legal</p>
         <h1>Community Standards</h1>
-        <p className="legal-meta">Last updated: September 2026</p>
+        <p className="legal-meta">Last updated: December 2026</p>
 
         <p>Plot is a place to keep track of what you watch and what you thought of it. It is small, and it is meant to feel calm. These standards describe what is not welcome here, what happens when something crosses the line, and how to tell us.</p>
         <p>They apply to everything another person can see: your username, your display name, your bio, your profile picture, the links on your profile, and the names you give your lists.</p>
@@ -39,12 +39,13 @@ export default function CommunityPage() {
         <p><strong>Spam.</strong> Repetitive or automated activity, advertising, or using your profile mainly to push people somewhere else.</p>
         <p><strong>Anything illegal.</strong> Content that is unlawful where you are or where we operate. Content that sexualises a minor is reported to the relevant authorities.</p>
         <h2>Reporting</h2>
-        <p>Every profile, search result and follow request has a Report option. Choose the reason that fits best, and add anything that would help us understand it.</p>
+        <p>Every profile and search result has a Report option. Choose the reason that fits best, and add anything that would help us understand it.</p>
+        <p>If you cannot find a Report option, write to us at contact@theplot.tv with the username or a link, and what is wrong.</p>
         <p>Reports are private. The person you report is not told who reported them.</p>
         <p>We aim to review every report within 24 hours.</p>
         <h2>Blocking</h2>
-        <p>If someone is making Plot less enjoyable, or you&apos;d simply prefer they didn&apos;t see your lists and reviews, you can block them. You can do it from anywhere you see them: their profile, your followers and following lists, or a follow request.</p>
-        <p>You can block anyone, and you do not have to report them first. Blocking removes any follows between you in both directions, cancels a pending follow request, and hides each of you from the other.</p>
+        <p>If someone is making Plot less enjoyable, or you&apos;d simply prefer they didn&apos;t see your lists and reviews, you can block them. You can do it from their profile.</p>
+        <p>You can block anyone, and you do not have to report them first. Blocking hides each of you from the other.</p>
         <p>Everyone you have blocked is listed in Settings, where you can undo it at any time.</p>
         <p>Blocking and reporting are separate. Use either, or both.</p>
         <h2>What we do about it</h2>

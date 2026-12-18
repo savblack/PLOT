@@ -119,6 +119,13 @@ export const EVENTS = Object.freeze({
   // Carries { premium: boolean, source: 'web' | 'mobile' }. Fires once per
   // visit, on both apps, from insightsOpenedProps in @plot/core/insights.js.
   INSIGHTS_OPENED: 'insights_opened',
+  // Someone closed the Library's Sort and filter panel with at least one
+  // filter on (iPhone's one-page Library). Carries { decade, rating, genre,
+  // services, sort, kind, matches }: the choices, and how many titles they
+  // left (null while "only on my services" is still looking titles up). Fires
+  // once per close that changed a filter, from libraryFiltersAppliedProps in
+  // @plot/core/libraryStageB.js.
+  LIBRARY_FILTERS_APPLIED: 'library_filters_applied',
   INVITE_SHARED: 'invite_shared',
   REFERRAL_COMPLETED: 'referral_completed',
   PREMIUM_CHECKOUT_REDIRECT_ATTEMPTED: 'premium_checkout_redirect_attempted',
@@ -182,7 +189,6 @@ export const EVENTS = Object.freeze({
   // An affiliate "Sign up for <service>" link in Where to watch was tapped
   // (core/signupLinks.js). Properties: signupLinkClickProps.
   SIGNUP_LINK_CLICKED: 'signup_link_clicked',
-  TIP_JAR_CLICKED: 'tip_jar_clicked',
   // Plot's second paid-conversion type alongside premium_converted — a Ko-fi
   // tip (recognition-only, see kofi_supporters/is_supporter; grants no
   // entitlement). Fired server-side from supabase/functions/kofi-webhook via

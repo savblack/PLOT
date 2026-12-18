@@ -16,7 +16,7 @@
  *                       or too many TMDB lookups failed). It says nothing about
  *                       the sitemap either way.
  * WHY: from 4 to 13 Dec 2026 every scheduled run got HTTP 403 from Cloudflare
- * (it challenges GitHub's runners, as scripts/check-whats-on.mjs already knew),
+ * (it challenges GitHub's runners, as scripts/lib/whatsOnHealth.mjs already knew),
  * exited 1, and the workflow reported "adult-flagged titles found" ten times
  * (#1868) without ever having read the sitemap. The state is written to
  * GITHUB_OUTPUT so the workflow raises that issue for `found` only.

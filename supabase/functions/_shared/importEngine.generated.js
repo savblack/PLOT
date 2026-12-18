@@ -2802,7 +2802,10 @@ var IMPORT_FAILURE_REASONS = Object.freeze({
   HISTORY_READ_FAILED: "history_read_failed",
   MATCH_FAILED: "match_failed",
   WRITE_FAILED: "write_failed",
-  CONNECTION_FAILED: "connection_failed"
+  CONNECTION_FAILED: "connection_failed",
+  // The account may not import this (a free plan that keeps another type, or
+  // books before they are on). The file and the connection were never tried.
+  NOT_ALLOWED: "not_allowed"
 });
 var IMPORT_ENTRY_POINTS = Object.freeze({
   ONBOARDING: "onboarding",
@@ -3333,7 +3336,7 @@ var HIDDEN_NOTIFICATION_TYPES = Object.freeze([
   ...FOLLOWS_ENABLED ? [] : ["follow_request", "new_follower", "follow_accepted"],
   ...PERSON_ALERTS_ENABLED ? [] : ["person_release", "season_ready"]
 ]);
-var MEDIA_CATALOG_ENABLED = false;
+var MEDIA_CATALOG_ENABLED = true;
 
 // packages/core/mediaLibrary.js
 var MIN_CATALOG_TERM = 2;

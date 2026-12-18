@@ -180,18 +180,17 @@ const fetchFromTMDBNetwork = async (endpoint, params = {}, { retryDelays = RETRY
     return { ok: false, data: null, status: null, retryable: false };
   }
 
-  // tmdbProxyUrl must be the tmdb-proxy Cloudflare Worker, not the Supabase
-  // Edge Function it fronts — the Edge Function rejects every request with
-  // 403 "Proxy access required" unless it carries a shared-secret header that
-  // only the Worker adds. Pointing this straight at the Edge Function breaks
-  // every TMDB-backed feature app-wide while looking like empty data, not an
-  // error (incident 2026-07-28). Warn loudly, once, instead of failing silently.
+  // tmdbProxyUrl must be the tmdb-proxy Cloudflare Worker, never a Supabase
+  // URL. Pointing it at Supabase breaks every TMDB-backed feature app-wide
+  // while looking like empty data, not an error (incident 2026-07-28, when a
+  // Supabase tmdb-proxy Edge Function still existed and answered 403; it was
+  // removed on 2026-12-18). Warn loudly, once, instead of failing silently.
   if (!warnedMisconfiguredProxy && /\.supabase\.co\//.test(PROXY_URL)) {
     warnedMisconfiguredProxy = true;
     console.error(
-      `TMDB Proxy Misconfigured: tmdbProxyUrl ("${PROXY_URL}") points directly at the ` +
-      'Supabase Edge Function. It must be the tmdb-proxy Cloudflare Worker URL instead ' +
-      '(see apps/web/workers/tmdb-proxy) — every TMDB request will 403 until this is fixed.'
+      `TMDB Proxy Misconfigured: tmdbProxyUrl ("${PROXY_URL}") points at Supabase. ` +
+      'It must be the tmdb-proxy Cloudflare Worker URL instead ' +
+      '(see apps/web/workers/tmdb-proxy) — every TMDB request will fail until this is fixed.'
     );
   }
 
@@ -204,8 +203,7 @@ const fetchFromTMDBNetwork = async (endpoint, params = {}, { retryDelays = RETRY
   // every lookup cost two Worker requests against the Cloudflare account's
   // 100,000-a-day allowance. It also meant even a lookup the browser's HTTP
   // cache could answer still sent the preflight. The Worker calls TMDB with
-  // its own key and never read these; its Supabase fallback attaches its own
-  // (UPSTREAM_ANON_KEY in apps/web/workers/tmdb-proxy).
+  // its own key and never read these.
   let totalDelayed = 0;
 
   for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
@@ -229,15 +227,12 @@ const fetchFromTMDBNetwork = async (endpoint, params = {}, { retryDelays = RETRY
           // Would exceed the delay cap; treat as exhausted.
         }
         // A 401 here is always configuration, never data. The app sends no
-        // credentials, so it can only come from the Worker's Supabase fallback
-        // (used when the Worker has no TMDB_API_KEY), whose gateway wants a
-        // signed key the Worker must attach itself.
+        // credentials, so it means TMDB refused the Worker's own key.
         if (response.status === 401 && !warnedProxyAuth) {
           warnedProxyAuth = true;
           console.error(
-            `TMDB Proxy Unauthorized: the proxy at ${PROXY_URL} is using its Supabase fallback ` +
-            'without a key. Set TMDB_API_KEY on that Worker, or UPSTREAM_ANON_KEY to the ' +
-            'publishable key of the project UPSTREAM points at. See ' +
+            `TMDB Proxy Unauthorized: TMDB refused the key held by the proxy at ${PROXY_URL}. ` +
+            'Set a working TMDB_API_KEY secret on that Worker. See ' +
             'apps/web/workers/tmdb-proxy/wrangler.toml.'
           );
         }
@@ -623,8 +618,8 @@ export const tmdb = {
   personImages: (id) => fetchFromTMDB(`/person/${id}/images`),
 
   /* English and language-neutral stills. The sheet sorts them.
-     These paths and include_image_language have to stay on both tmdb-proxy
-     allowlists. A rejected path comes back empty and the sheet says it could
+     These paths and include_image_language have to stay on the tmdb-proxy
+     Worker's allowlist. A rejected path comes back empty and the sheet says it could
      not load artwork. */
   images: (mediaType, id) => {
     if (mediaType !== 'movie' && mediaType !== 'tv') throw new Error('Invalid media type');

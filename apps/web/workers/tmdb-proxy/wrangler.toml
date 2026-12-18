@@ -1,8 +1,7 @@
-# Cloudflare Worker that calls TMDB directly when TMDB_API_KEY is configured,
-# with Supabase `tmdb-proxy` as a rollout fallback. It adds distributed per-IP
-# rate limiting (the in-isolate limiter in the Edge
-# Function was ineffective: Supabase spreads a burst across isolates, each with
-# its own empty counter — 400 concurrent requests all returned 200).
+# Cloudflare Worker that calls TMDB directly with its TMDB_API_KEY secret, and
+# adds distributed per-IP rate limiting. Without the secret it answers 503
+# "TMDB proxy is not configured". The Supabase `tmdb-proxy` Edge Function it
+# could once fall back to was removed on 2026-12-18.
 #
 # Deploy:  cd workers/tmdb-proxy && npx wrangler deploy
 #   Requires a Cloudflare API token with "Workers Scripts: Edit" (the DNS-scoped
@@ -26,16 +25,9 @@ main = "src/index.js"
 compatibility_date = "2025-06-01"
 workers_dev = true
 
-[vars]
-# Rollout fallback only. Remove after direct TMDB traffic is verified.
-UPSTREAM = "https://mkegtssedjyqldysvzga.supabase.co/functions/v1/tmdb-proxy"
-# Set TMDB_API_KEY as a Worker secret in each environment. Keep
-# UPSTREAM_SHARED_SECRET during rollout so a missing key cannot break the app.
-# The app no longer sends Supabase credentials (they forced a CORS preflight,
-# a second billable request, on every lookup). For the fallback to work without
-# TMDB_API_KEY, also set UPSTREAM_ANON_KEY (a secret, not a [vars] entry: keep
-# keys out of tracked files) to the publishable key of the UPSTREAM project.
-# Both production and staging use TMDB_API_KEY as of 2026-11-13.
+# Set TMDB_API_KEY as a Worker secret in each environment (a secret, not a
+# [vars] entry: keep keys out of tracked files). Both production and staging
+# have used it since 2026-11-13.
 
 # Distributed rate limit: 100 requests per 10s per client IP, enforced at
 # Cloudflare's edge (consistent across requests, unlike the per-isolate limiter).
@@ -45,13 +37,8 @@ namespace_id = "1001"
 simple = { limit = 100, period = 10 }
 
 # ── Staging ───────────────────────────────────────────────────────────────
-# Local dev points at the Staging Supabase project (uzrhfiv…), but there was
-# only ever one Worker and it forwards to PRODUCTION's Edge Function. A staging
-# anon key sent to the production function is rejected — Supabase answers
-# `401 UNAUTHORIZED_LEGACY_JWT`, whose wording suggests an expired or outdated
-# key and sends you looking for a key to rotate. It is not: the key is fine and
-# belongs to the wrong project. Every TMDB surface is empty in local dev until
-# this Worker exists, which also blocks seeding any data through the UI.
+# Local dev and previews use this second Worker so their traffic has its own
+# TMDB key and rate budget, apart from production's.
 #
 # Deploy (one-off, needs a Workers-scoped token or `npx wrangler login`):
 #   cd apps/web/workers/tmdb-proxy
@@ -67,9 +54,6 @@ simple = { limit = 100, period = 10 }
 [env.staging]
 name = "tmdb-proxy-staging"
 workers_dev = true
-
-[env.staging.vars]
-UPSTREAM = "https://uzrhfivnhdcfieuaxzip.supabase.co/functions/v1/tmdb-proxy"
 
 # Same shape as production; a separate namespace so staging traffic can't eat
 # into real users' rate budget.

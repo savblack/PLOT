@@ -79,7 +79,7 @@ stale; run `pnpm run import-engine` after touching the import pipeline.
 - Deploy the function: `supabase functions deploy import-worker`. It is
   declared in `config.toml` with `verify_jwt = false` (it verifies the service
   bearer or the user JWT itself).
-- Secrets the function reads: `TMDB_API_KEY` (already set for `tmdb-proxy`),
+- Secrets the function reads: `TMDB_API_KEY` (already set for other functions),
   and the flags the apps read as `VITE_IMPORT_EVENTS_ENABLED` /
   `VITE_IMPORT_ANNOTATIONS_ENABLED`: set `IMPORT_EVENTS_ENABLED` and
   `IMPORT_ANNOTATIONS_ENABLED` to the same values on the project, or a

@@ -289,7 +289,7 @@ const RESTORE_COLUMNS = {
   list_items:             ['list_id', 'user_id', 'tmdb_id', 'media_type', 'title', 'poster_path', 'release_date', 'genre_ids', 'provider_ids', 'streaming_date', 'created_at'],
   user_custom_list_items: ['list_id', 'user_id', 'tmdb_id', 'media_type', 'title', 'poster_path', 'genre_ids', 'added_at'],
   user_favourites:        ['user_id', 'tmdb_id', 'media_type', 'title', 'poster_path', 'genre_ids', 'created_at'],
-  watching_progress:      ['user_id', 'tmdb_id', 'title', 'poster_path', 'current_season', 'current_episode', 'total_seasons', 'total_episodes', 'started_at', 'updated_at'],
+  watching_progress:      ['user_id', 'tmdb_id', 'title', 'poster_path', 'release_date', 'genre_ids', 'current_season', 'current_episode', 'total_seasons', 'total_episodes', 'started_at', 'updated_at'],
 };
 
 /**

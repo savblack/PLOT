@@ -313,23 +313,26 @@ Retired on 2026-10-13. The homepage redesign removed the watch-history timeline 
 
 Signup itself is section 12.
 
-**Substack articles board (Notion).** The Monday paste into Substack is tracked
-on its own Notion database, separate from the What's On review board. Nothing
-syncs to or from it. One row per issue: Name, Status (Draft, Ready to send,
-Sent, Skipped), Send date, Substack URL, SEO title, Substack preview, Notes.
-The board already exists as "Newsletters"
-(`NOTION_SUBSTACK_DATABASE_ID=3f84f244aec78139b4e1d6741b1f6989` updates it in
-place). To build it again from nothing, use
-[`marketing/setup/notion-substack-db.mjs`](../../marketing/setup/notion-substack-db.mjs),
-same parent page as section 5a but its own integration token,
-`NOTION_TOKEN_PLOT_SUBSTACK` in the local `.env` (the review board's token is
-only in Supabase secrets). Share the parent page with that integration first.
-The API creates a table; add the Board view grouped by Status by hand.
+**The week on What's On.** The Monday letter is a separate thing from the chart
+digest above. [`marketing/newsletter/write-issue.mjs`](../../marketing/newsletter/write-issue.mjs)
+drafts it and [`marketing/newsletter/publish-issue.mjs`](../../marketing/newsletter/publish-issue.mjs)
+adds it to `marketing_posts` already `approved` (a `guide` row marked
+`payload.series = 'the_week'`). It is live at theplot.tv/whats-on in the This
+week section from 9am Eastern on the issue's Monday; `/whats-on?type=the_week`
+lists every issue. There is no review step (Savannah's decision, 18 Dec 2026):
+the checks in `render-issue.mjs` are the only gate, the Notion mirror skips
+these rows, and the letter is not posted anywhere else. A live issue is only
+rewritten with `--correct`. The email to subscribers is still a Brevo draft
+made by hand, and it is not sent without approval. Rules:
+[`marketing/newsletter/THE-WEEK.md`](../../marketing/newsletter/THE-WEEK.md).
 
-```bash
-DRY_RUN=1 node --env-file=.env marketing/setup/notion-substack-db.mjs
-node --env-file=.env marketing/setup/notion-substack-db.mjs
-```
+**Reviews on What's On.** A review is a `guide` row marked
+`payload.series = 'review'`
+([`_shared/reviews.js`](../../supabase/functions/_shared/reviews.js)). Its body
+is the same markdown as the letter and the feed draws it the same way, with a
+Review chip. Reviews sit in Latest like any article, and
+`/whats-on?type=reviews` lists them all. The first four came from Substack on
+18 Dec 2026 and were added by hand. Nothing writes or publishes a review yet.
 
 ---
 
@@ -566,7 +569,7 @@ Included so a search for "scheduled marketing" does not stop at the first cron.
 
 | Workflow | Schedule | What it actually feeds |
 | --- | --- | --- |
-| [`.github/workflows/netflix-top10.yml`](../../.github/workflows/netflix-top10.yml) | Daily 12:00 UTC | `platform_charts` for the app's Netflix chart. Netflix Tudum TSV. Not Buffer, not /whats-on. |
+| [`.github/workflows/netflix-top10.yml`](../../.github/workflows/netflix-top10.yml) | Wednesday 12:00 UTC | `platform_charts` for the app's Netflix chart. Netflix Tudum TSV. Not Buffer, not /whats-on. |
 | [`.github/workflows/streaming-top10.yml`](../../.github/workflows/streaming-top10.yml) | Wednesday 12:30 UTC | Prime, Max, Apple, Disney charts via Movie of the Night (or RapidAPI). Weekly because the free tier is small. App charts, not social. |
 | [`.github/workflows/broadcast-guide.yml`](../../.github/workflows/broadcast-guide.yml) | Every 6 hours, and on guide-file pushes | TV guide snapshots in [`scripts/guide/refresh.py`](../../scripts/guide/refresh.py). Product data. Health artifact kept 7 days. |
 

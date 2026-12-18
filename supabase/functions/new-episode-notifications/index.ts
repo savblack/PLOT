@@ -17,9 +17,8 @@
  * enforced here, server-side, rather than hidden in the UI), or turned
  * "Episode alerts in Plot" off for every show (notification_preferences.episode_alerts).
  *
- * Shows with an exact drop time are usually already told by episode-drop-alerts
- * (every 15 minutes); the shared unique index makes this run a no-op for them,
- * and the safety net when that job is paused, braked or switched off.
+ * This is the only job that announces episodes. episode-drop-alerts (every 15
+ * minutes, at the exact air time) was removed on 2026-12-18.
  *
  * One TMDB details call per followed show (deduplicated across people), plus a
  * season call only for shows that actually aired, to find where a same-day drop
@@ -45,6 +44,9 @@ import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import type { Database } from '../_shared/database.types.ts';
 import { serviceKey } from '../_shared/serviceKey.ts';
 import { hasServiceRoleBearer } from '../_shared/internalWebhook.ts';
+import {
+  airedBlock, airedLookup, previousSeasonBlock, seasonBeganAfter, type AiredBlock, type TmdbEpisode,
+} from '../_shared/newEpisodeAired.ts';
 import { skipReason, type Follower, type SkipReason } from '../_shared/newEpisodeRecipients.ts';
 import { followersByShow, markAlertsOff, markDnf, markMuted } from '../_shared/newEpisodeFollowers.ts';
 import { reportError } from '../_shared/posthogLog.ts';
@@ -103,8 +105,6 @@ type Aired = {
   count: number;
 };
 
-type TmdbEpisode = { air_date?: string | null; season_number?: number; episode_number?: number };
-
 // Retries a 429, a 5xx, a network error and a timeout (10s an attempt), then
 // throws. A throw is "could not find out": the caller counts a failure, writes
 // nothing for the show, and the look-back window lets the next run ask again.
@@ -112,41 +112,43 @@ type TmdbEpisode = { air_date?: string | null; season_number?: number; episode_n
 const tmdbGet = (path: string, key: string): Promise<Record<string, unknown>> => tmdbGetWithRetry(path, key);
 
 /**
- * The show's latest aired episode if it falls in [since, until], widened to the
- * start of its same-day drop. null when nothing new aired.
+ * The show's newest episode dated in [since, until], widened to the start of
+ * its same-day drop. null when nothing new aired. The rule, including the show
+ * that airs again the next day or opens a new season the day after a finale,
+ * is in _shared/newEpisodeAired.ts.
  */
 async function latestAired(tmdbId: number, since: string, until: string, key: string): Promise<Aired | null> {
   const show = await tmdbGet(`/tv/${tmdbId}`, key);
   const last = show.last_episode_to_air as TmdbEpisode | null | undefined;
-  const airDate = last?.air_date;
-  if (!last || !airDate || airDate < since || airDate > until) return null;
-  const season = last.season_number;
-  const lastEpisode = last.episode_number;
-  if (typeof season !== 'number' || typeof lastEpisode !== 'number') return null;
+  const lookup = airedLookup(last, since, until);
+  if (lookup.kind === 'none' || !last) return null;
 
-  let firstEpisode = lastEpisode;
-  let count = 1;
-  if (lastEpisode > 1) {
-    // Streaming drops release a whole block on one date; TMDB's
-    // last_episode_to_air names only the final one. Widen to the block.
-    const seasonBody = await tmdbGet(`/tv/${tmdbId}/season/${season}`, key);
-    const sameDay = ((seasonBody.episodes as TmdbEpisode[] | undefined) ?? [])
-      .filter(ep => ep.air_date === airDate && typeof ep.episode_number === 'number' && ep.episode_number <= lastEpisode)
-      .map(ep => ep.episode_number as number);
-    if (sameDay.length) {
-      firstEpisode = Math.min(...sameDay);
-      count = lastEpisode - firstEpisode + 1;
+  const seasonEpisodes = async (seasonNumber: number) =>
+    (await tmdbGet(`/tv/${tmdbId}/season/${seasonNumber}`, key)).episodes as TmdbEpisode[] | undefined;
+
+  let block: AiredBlock | null;
+  if (lookup.kind === 'single') {
+    block = lookup.block;
+  } else if (lookup.kind === 'previous') {
+    // A new season opened today: yesterday can only be the season before.
+    block = previousSeasonBlock(lookup.seasonNumber, await seasonEpisodes(lookup.seasonNumber), since, until);
+  } else {
+    // Streaming drops release a whole block on one date, and a nightly show's
+    // "last aired" can already be today's episode. The season list answers both.
+    const episodes = await seasonEpisodes(lookup.seasonNumber);
+    block = airedBlock(last, episodes, since, until);
+    if (!block && seasonBeganAfter(last, episodes, until)) {
+      const before = lookup.seasonNumber - 1;
+      block = previousSeasonBlock(before, await seasonEpisodes(before), since, until);
     }
   }
+  if (!block) return null;
 
   return {
     tmdbId,
     title: typeof show.name === 'string' ? show.name : null,
     posterPath: typeof show.poster_path === 'string' ? show.poster_path : null,
-    airDate,
-    season,
-    firstEpisode,
-    count,
+    ...block,
   };
 }
 

@@ -62,6 +62,92 @@ export function createKeyedQueue() {
   };
 }
 
+/** How many shows one session looks up a first air date and genres for (see fillShowFacts). */
+export const SHOW_FACTS_FILL_LIMIT = 24;
+
+/**
+ * The shows still missing a first air date or their genres that this session
+ * has not tried yet, in the order they are shown, up to what is left of the
+ * session's limit.
+ * @template {{ tmdb_id: number, release_date?: string | null, genre_ids?: number[] | null }} T
+ * @param {T[]} rows
+ * @param {Set<number>} tried
+ * @param {number} [limit]
+ * @returns {T[]}
+ */
+export function rowsMissingShowFacts(rows, tried, limit = SHOW_FACTS_FILL_LIMIT) {
+  const room = Math.max(0, limit - tried.size);
+  return rows.filter(row => (!row.release_date || row.genre_ids == null) && !tried.has(row.tmdb_id)).slice(0, room);
+}
+
+/**
+ * What to write for one row: only what the row lacks and TMDB has.
+ * @param {{ release_date?: string | null, genre_ids?: number[] | null }} row
+ * @param {{ release_date?: string | null, genre_ids?: number[] | null } | null} facts
+ * @returns {{ release_date?: string, genre_ids?: number[] } | null} null when there is nothing to write
+ */
+export function showFactsPatch(row, facts) {
+  /** @type {{ release_date?: string, genre_ids?: number[] }} */
+  const patch = {};
+  if (!row.release_date && typeof facts?.release_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(facts.release_date)) {
+    patch.release_date = facts.release_date;
+  }
+  if (row.genre_ids == null && Array.isArray(facts?.genre_ids)) {
+    patch.genre_ids = facts.genre_ids.map(Number).filter(id => Number.isInteger(id));
+  }
+  return Object.keys(patch).length ? patch : null;
+}
+
+/**
+ * Fill in watching_progress.release_date and genre_ids (20261218120000) for
+ * rows that lack them, one show at a time, from the show's TMDB details. Rows
+ * saved before the columns existed have neither, and startWatching sends
+ * neither, so that a build older than the columns keeps working. The write
+ * names only those two columns; the table's trigger keeps updated_at for such
+ * a write, so a show does not move in Watching.
+ *
+ * A failed write stops the rest: the columns may not be there yet, or the
+ * account is read-only. Nothing is reported, because nobody asked for this.
+ * @param {string} userId
+ * @param {Array<{ tmdb_id: number, release_date?: string | null, genre_ids?: number[] | null }>} rows
+ * @param {{
+ *   fetchFacts?: (tmdbId: number) => Promise<{ release_date?: string | null, genre_ids?: number[] | null } | null>,
+ *   onFilled?: (tmdbId: number, patch: { release_date?: string, genre_ids?: number[] }) => void,
+ *   stillWanted?: () => boolean,
+ * }} [opts]
+ * @returns {Promise<{ filled: number, stopped: boolean }>}
+ */
+export async function fillShowFacts(userId, rows, { fetchFacts = tvShowFacts, onFilled, stillWanted } = {}) {
+  let filled = 0;
+  for (const row of rows) {
+    if (stillWanted && !stillWanted()) return { filled, stopped: true };
+    const patch = showFactsPatch(row, await fetchFacts(row.tmdb_id).catch(() => null));
+    if (!patch) continue;
+    if (stillWanted && !stillWanted()) return { filled, stopped: true };
+    const { data, error } = await supabase
+      .from('watching_progress')
+      .update(patch)
+      .eq('user_id', userId)
+      .eq('tmdb_id', Number(row.tmdb_id))
+      .select('tmdb_id');
+    if (error) return { filled, stopped: true };
+    // No row written: the show was stopped meanwhile.
+    if (!data?.length) continue;
+    filled += 1;
+    onFilled?.(Number(row.tmdb_id), patch);
+  }
+  return { filled, stopped: false };
+}
+
+async function tvShowFacts(tmdbId) {
+  const result = await tmdb.getDetails('tv', tmdbId);
+  if (!result?.ok || !result.data) return null;
+  return {
+    release_date: result.data.first_air_date || null,
+    genre_ids: Array.isArray(result.data.genres) ? result.data.genres.map(g => g.id) : null,
+  };
+}
+
 /**
  * Every watching_progress row for a user. Paged, because one request stops at
  * 1,000 rows with no error and someone who imported more shows than that lost
@@ -147,6 +233,30 @@ export function useWatching(userId) {
   // pointer; their triggers move last_activity_at instead. Without this a
   // show logged there would not move up until the next full load. Only the
   // order changes; no loading state.
+  // First air dates and genres for rows that lack them (see fillShowFacts). One
+  // run at a time; a show is tried once a session, whatever TMDB had for it.
+  const fillTried = useRef(/** @type {Set<number>} */ (new Set()));
+  const fillState = useRef({ running: false, off: false, userId: /** @type {string|null|undefined} */ (null) });
+  useEffect(() => {
+    const state = fillState.current;
+    if (state.userId !== userId) { fillTried.current = new Set(); state.off = false; state.userId = userId; }
+    // loadedFor: on an account switch `items` is still the last account's for one render.
+    if (!userId || loading || loadedFor.current !== userId || state.running || state.off) return;
+    const missing = rowsMissingShowFacts(items, fillTried.current);
+    if (!missing.length) return;
+    missing.forEach(row => fillTried.current.add(row.tmdb_id));
+    state.running = true;
+    fillShowFacts(userId, missing, {
+      stillWanted: () => fillState.current.userId === userId,
+      onFilled: (tmdbId, patch) => {
+        if (fillState.current.userId !== userId) return;
+        setItems(prev => prev.map(i => i.tmdb_id === tmdbId ? { ...i, ...patch } : i));
+      },
+    }).then(result => {
+      if (result.stopped && fillState.current.userId === userId) state.off = true;
+    }).finally(() => { state.running = false; });
+  }, [userId, loading, items]);
+
   const refreshActivity = useCallback(async () => {
     const ids = itemsRef.current.map(r => r.tmdb_id);
     if (!userId || !ids.length) return;

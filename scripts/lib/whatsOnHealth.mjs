@@ -5,7 +5,7 @@
 // edge-cached; fixed in #1463). Every status check was green: the page
 // returned 200, the deploys succeeded, the database was fine. Only a person
 // looking at the page noticed. This judges the page by its content, the way a
-// reader does, so the next one is noticed by .github/workflows/whats-on-health.yml.
+// reader does, so the next one is noticed by apps/web/workers/whats-on-watch.
 
 // Both strings are owned by supabase/functions/marketing-feed/index.ts (and the
 // unavailable one also by apps/website/functions/_lib/whats-on.js).

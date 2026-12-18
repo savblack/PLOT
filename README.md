@@ -74,7 +74,7 @@ Use the guarded command for any routine staging backend work. It always targets
 PLOT Staging and refuses a user-supplied project reference:
 
 ```sh
-pnpm run supabase:staging -- functions deploy tmdb-proxy
+pnpm run supabase:staging -- functions deploy title-page
 pnpm run supabase:staging -- secrets list
 ```
 
@@ -116,7 +116,7 @@ for browser tests, but must never print, commit, upload, or share the file.
 
 ## Supabase Functions
 
-The frontend expects `VITE_TMDB_PROXY_URL` to point at the Cloudflare `tmdb-proxy` Worker. The Worker keeps the TMDB API key out of the browser, allows only the TMDB endpoints used by the app, and serves cache hits without contacting TMDB. Set `TMDB_API_KEY` as a Worker secret in staging and production; the Supabase Edge Function remains a rollout fallback until the direct path is verified.
+The frontend expects `VITE_TMDB_PROXY_URL` to point at the Cloudflare `tmdb-proxy` Worker. The Worker keeps the TMDB API key out of the browser, allows only the TMDB endpoints used by the app, and serves cache hits without contacting TMDB. Set `TMDB_API_KEY` as a Worker secret in staging and production. The Worker is the only route to TMDB for the apps: the Supabase `tmdb-proxy` Edge Function it once fell back to was removed on 2026-12-18.
 
 Functions deploy to Production automatically: `.github/workflows/supabase-deploy.yml`
 redeploys the `supabase/functions/*` functions a merge to `main` changed (and applies
