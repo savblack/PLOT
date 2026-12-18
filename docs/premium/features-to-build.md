@@ -16,7 +16,7 @@ This file was last brought up to date on 28 September 2026. Three later decision
 2. **Books, audiobooks and games are now part of Plot, built and switched off.** `MEDIA_CATALOG_ENABLED` is `false` in `packages/core/features.js`. With them, Premium also means tracking everything together: "one type is free, combining types is Premium" (`packages/core/freeType.js`). Savannah reports that IGDB agreed to commercial use in writing on 13 December 2026. Hardcover's written OK is still outstanding. Both are a checklist item in `docs/ops/free-plan-switch-on.md`, and the IGDB agreement is not yet recorded anywhere else in this repo.
 3. **A new free-plan rule is built and switched off** (decided 13 December 2026): 14 days of everything, then go Premium or keep one thing free (Movies and TV, Books and audiobooks, Games, or Anime and manga). The rest becomes read-only and nothing is removed. The pick can change once every 30 days. While the rule is off, checkout still gives the 7-day card trial. The moment the `free_type_rule` row exists, the 7-day card trial stops. See section 2 and `docs/ops/free-plan-switch-on.md`.
 
-Also since September: Just Decide is now called **Decide** and Free gets one pick a day; smart lists and deeper stats are built; Plex and Trakt are a free one-off import, not a Premium benefit; push alerts are Free and their code exists; web checkout is wired to Stripe, and public checkout is open in production (section 1). Positioning: Plot is a movie and TV companion, not a journal (`AGENTS.md`).
+Also since September: Just Decide is now called **Decide** and Free gets one pick a day; smart lists are built; the titles behind each History stat are built and have been free for every account since 18 December 2026; Plex and Trakt are a free one-off import, not a Premium benefit; push alerts are Free and their code exists; web checkout is wired to Stripe, and public checkout is open in production (section 1). Positioning: Plot is a movie and TV companion, not a journal (`AGENTS.md`).
 
 ---
 
@@ -49,7 +49,7 @@ Also since September: Just Decide is now called **Decide** and Free gets one pic
 | Free list cap | Free: 5 custom lists (`FREE_CUSTOM_LIST_CAP = 5`). Premium: unlimited. Enforced in the database. | `packages/core/premium.js` |
 | Decide (was Just Decide, the tonight picker) | Live, web `/tonight` and iPhone. Menu label "Decide". Free gets one pick a day; Premium is unlimited. See 5.2. | `packages/core/navigation.js`, `freePickAvailable` in `packages/core/tonightPicker.js` |
 | Smart lists | Built, Premium. Only Premium can write rules. | `packages/core/smartLists.js`, `supabase/migrations/20261001130000_smart_lists.sql` |
-| Deeper viewing stats | Built, Premium: a stat tile on History opens the titles behind it. The separate Insights page is hidden (`INSIGHTS_ENABLED = false`). | `packages/core/historyDrilldown.js`, `packages/core/features.js` |
+| Viewing stats | Built, free for every account since 18 December 2026: a stat tile on History opens the titles behind it. The separate Insights page is hidden (`INSIGHTS_ENABLED = false`) and has no Premium gate either. | `packages/core/historyDrilldown.js`, `packages/core/features.js` |
 | Live calendar feed | Built, Premium. Free gets a one-time `.ics`. | `supabase/functions/calendar-feed/`, `upgradeSheet.reasons.calendarFeed` in `plansPage.js` |
 | Plex / Trakt | A one-off history import that Free accounts can use (`SHOW_MEDIA_SYNC_INTEGRATIONS = true`). The functions still answer `premium_required` for an ongoing sync action. Not sold as a Premium benefit. | `apps/web/src/launchFeatures.js`, `supabase/functions/media-sync/index.ts`, `supabase/functions/trakt-sync/index.ts` |
 | Watch together and Compare | **Deleted** (PR #1859). Tables and `packages/core/tasteOverlap.js` are kept. The design doc is archived. | `docs/ops/pivot-cut-flags.md`, `docs/design/watch-together/README.md` |
@@ -94,7 +94,7 @@ Source of truth: `packages/core/copy/plansPage.js`. This section summarizes it a
 - Watchlist, ratings, reviews, private watchlist notes
 - Up to five custom lists
 - Discovery, search, where to watch, More like this (not tailored recommendations)
-- Viewing statistics: the overview
+- Viewing stats, including the titles behind each stat on History
 - Decide: one pick a day
 - In-app release calendar and a one-time calendar snapshot
 - New episode notifications and streaming alerts for the watchlist, in the app
@@ -103,10 +103,9 @@ Source of truth: `packages/core/copy/plansPage.js`. This section summarizes it a
 ### Premium today (`premiumFeatures`, `premiumCard`)
 
 1. **Decide**, unlimited
-2. **Deeper viewing stats** (the titles behind each stat on History)
-3. **Unlimited custom lists**
-4. **Smart lists**
-5. **Live calendar subscription**
+2. **Unlimited custom lists**
+3. **Smart lists**
+4. **Live calendar subscription**
 
 ### Premium after switch-on (built, off)
 
@@ -184,9 +183,9 @@ Free stays at 5 (`FREE_CUSTOM_LIST_CAP` in `packages/core/premium.js`); the data
 
 Saved filter rules that fill the list each time it opens. Only Premium can write rules, a smart list stays private and never holds items (`packages/core/smartLists.js`, `supabase/migrations/20261001130000_smart_lists.sql`). A Free viewer who builds rules gets the `smartLists` upgrade reason and the rules are kept (`plansPage.js`). The `smart-list-digest` function was left running in the pivot (`docs/ops/pivot-cut-flags.md`).
 
-### 5.7 Deeper viewing stats: Premium, built
+### 5.7 Viewing stats: Free, built
 
-A stat tile on History opens the list of titles behind the number (`packages/core/historyDrilldown.js`; `upgradeSheet.reasons.stats` in `plansPage.js`). The overview stays Free. The separate Insights page (PR #1810) is hidden (`INSIGHTS_ENABLED = false`).
+Savannah decided on 18 December 2026 that viewing stats are free. A stat tile on History opens the list of titles behind the number for every account (`packages/core/historyDrilldown.js`), and the `stats` upgrade reason is gone. The separate Insights page (PR #1810) is hidden (`INSIGHTS_ENABLED = false`); its Premium locks were removed too, so it is free whenever it comes back.
 
 ### 5.8 Live calendar subscription: Premium, built
 

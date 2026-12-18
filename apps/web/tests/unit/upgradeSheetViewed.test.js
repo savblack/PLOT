@@ -11,14 +11,14 @@ import {
 
 test('viewed feature returns a slug for every sheet-based gate reason', () => {
   // Every UNTRACKED reason (the ones that only fire from the sheet).
-  const untrackedReasons = ['alertEmail', 'stats', 'calendarFeed', 'justDecide'];
+  const untrackedReasons = ['alertEmail', 'calendarFeed', 'justDecide'];
   for (const reason of untrackedReasons) {
     assert.ok(upgradeSheetViewedFeature(reason), `expected a slug for ${reason}`);
   }
 });
 
 test('reasons for cut features report nothing, because no sheet opens for them', () => {
-  for (const reason of ['themes', 'pins', 'alerts', 'seasonAlerts', 'artwork', 'autoImport', 'collaborativeLists', 'watchTogether']) {
+  for (const reason of ['themes', 'pins', 'alerts', 'seasonAlerts', 'artwork', 'autoImport', 'collaborativeLists', 'watchTogether', 'stats']) {
     assert.equal(upgradeSheetViewedFeature(reason), null, reason);
     assert.equal(upgradeSheetGateFeature(reason), null, reason);
   }
@@ -37,7 +37,7 @@ test('viewed feature returns null for unknown reasons', () => {
 
 test('every gate-hit feature is also a gate-viewed feature', () => {
   // If a reason has a gate-hit slug, it must also have a gate-viewed slug.
-  const reasons = ['alertEmail', 'stats', 'calendarFeed', 'justDecide'];
+  const reasons = ['alertEmail', 'calendarFeed', 'justDecide'];
   for (const reason of reasons) {
     const hitSlug = upgradeSheetGateFeature(reason);
     const viewedSlug = upgradeSheetViewedFeature(reason);
@@ -73,9 +73,9 @@ test('reportUpgradeSheetGateViewed swallows listener errors', () => {
   const unsub1 = onUpgradeSheetGateViewed(() => { throw new Error('boom'); });
   const unsub2 = onUpgradeSheetGateViewed((feature) => { calls.push(feature); });
   // Should not throw, and the second listener should still be called.
-  reportUpgradeSheetGateViewed('stats');
+  reportUpgradeSheetGateViewed('calendarFeed');
   assert.equal(calls.length, 1);
-  assert.equal(calls[0], 'history_drilldown');
+  assert.equal(calls[0], 'calendar_feed');
   unsub1();
   unsub2();
 });

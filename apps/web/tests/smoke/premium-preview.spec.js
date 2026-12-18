@@ -29,7 +29,7 @@ for (const width of [390, 1440]) {
     await expect(page.getByRole('row', { name: /Follow friends|watch sessions|collaborative|Themes|Actor and director|Whole-season|Email alerts/ })).toHaveCount(0);
     await expect(page.getByRole('row', { name: /Decide.*One pick a day.*Unlimited/ })).toBeVisible();
     await expect(page.getByRole('row', { name: /Import history from your other apps/ })).toBeVisible();
-    await expect(page.getByRole('row', { name: /Viewing stats.*Overview.*Deeper/ })).toBeVisible();
+    await expect(page.getByRole('row', { name: /Viewing stats/ })).toBeVisible();
     await expect(page.getByRole('row', { name: /Plex and Trakt/ })).toHaveCount(0);
     await expect(page.getByText('Automatic Plex and Trakt syncing')).toHaveCount(0);
     await expect(page.getByRole('row', { name: /Custom lists.*5.*Unlimited/ })).toBeVisible();

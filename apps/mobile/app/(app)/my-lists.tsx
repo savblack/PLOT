@@ -469,13 +469,13 @@ export function MyListsScreen() {
   const shareRaw = useLocalSearchParams<{ share?: string | string[] }>().share;
   const sharePreset = (Array.isArray(shareRaw) ? shareRaw[0] : shareRaw) || null;
   // A History stat row sets stat/year/genre/weekday here, so the filtered list
-  // can arrive from a link as well as a tap. Premium only.
+  // can arrive from a link as well as a tap.
   const router = useRouter();
   const routeParams = (useLocalSearchParams() as Record<string, string | string[] | undefined>);
   const premium = isPremiumProfile(profile);
   const drilldown = useMemo(
-    () => (premium ? parseDrilldown({ get: (k: string) => (Array.isArray(routeParams[k]) ? routeParams[k]?.[0] : routeParams[k] as string | undefined) }) : null),
-    [premium, routeParams],
+    () => parseDrilldown({ get: (k: string) => (Array.isArray(routeParams[k]) ? routeParams[k]?.[0] : routeParams[k] as string | undefined) }),
+    [routeParams],
   );
   const setDrilldown = (d: Drilldown) => {
     track(EVENTS.HISTORY_STAT_DRILLDOWN, drilldownEventProps(d, 'mobile'));
@@ -947,8 +947,7 @@ export function MyListsScreen() {
             hasAnyEntries={(history.entries || []).length > 0}
             sharePreset={sharePreset}
             drilldown={drilldown}
-            onDrilldown={premium ? setDrilldown : undefined}
-            onUpgrade={premium ? undefined : () => router.push(PREMIUM_SETTINGS_PATH as Href)}
+            onDrilldown={setDrilldown}
             onClearDrilldown={clearDrilldown}
             onSharePresetUsed={() => {
               setTab('history');

@@ -13,17 +13,16 @@ import { ratingToStars } from '@plot/core/ratings.js';
 import { getConfig } from '@plot/core/config.js';
 import { activationNudgeSources } from '@plot/core/activationNudge.js';
 import {
-  streaks, favouriteWeekday, movieMinutes, formatDuration, averageStars,
+  favouriteWeekday, movieMinutes, formatDuration, averageStars,
   crowdComparison, crowdSentence, recurringPeople, entriesInYear,
 } from '@plot/core/historyStats.js';
 import {
-  INSIGHT_PERIODS, FREE_PERIODS, TYPE_MIN_TITLES, SAMPLE_INSIGHTS, periodEntries, samePeriodLastYear,
+  INSIGHT_PERIODS, TYPE_MIN_TITLES, SAMPLE_INSIGHTS, periodEntries, samePeriodLastYear,
   yearOverYear, latelyShifts, highestRated, onThisDay, weekdayCounts, hotTakes, insightsOpenedProps,
   watchingType, typeHistory,
 } from '@plot/core/insights.js';
 import { buildShareCards, CARD_IDS } from '@plot/core/shareCards.js';
 import { INSIGHTS_VIEW as T } from '@plot/core/copy/insightsView.js';
-import { COMMON } from '@plot/core/copy/common.js';
 import { SHARE_CARDS } from '../copy/shareCards.js';
 import { HISTORY_VIEW as H } from '../copy/historyView.js';
 import { track } from '../lib/analytics.js';
@@ -31,7 +30,6 @@ import { posterUrl, profileUrl } from '../utils/images.js';
 import { useTopLists } from '../hooks/useTopLists.js';
 import LoadingSpinner from './LoadingSpinner.jsx';
 import Avatar from './Avatar.jsx';
-import UpgradeSheet from './UpgradeSheet.jsx';
 import ShareCardSheet from './ShareCardSheet.jsx';
 import ImportSourceIcon from './ImportSourceIcon.jsx';
 import { IconShare } from './navIcons.jsx';
@@ -40,8 +38,8 @@ import './InsightsView.css';
 /* Insights: what your watching says about you, on one page.
 
    Savannah's direction (21 Nov 2026): no body copy at the top, no blank
-   space, and nothing empty is ever a message, it's an action. Free sees This
-   month and the year; Premium's cards show to Free as tagged samples. An
+   space, and nothing empty is ever a message, it's an action. Every
+   account sees every card and every period (free since 18 Dec 2026). An
    account with nothing logged sees the whole page as a sample under the
    actions that fill it in.
 
@@ -50,14 +48,6 @@ import './InsightsView.css';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-function IconLock() {
-  return (
-    <svg className="ins-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-      <rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" />
-    </svg>
-  );
-}
 
 function ShareIcon({ what, onClick }) {
   if (!onClick) return null;
@@ -68,22 +58,16 @@ function ShareIcon({ what, onClick }) {
   );
 }
 
-/* `tag` marks sample content; `onUnlock` adds the Premium button under it and
-   blurs the sample. */
-function Card({ label, tag, share, onUnlock, children, className = '' }) {
+/* `tag` marks sample content. */
+function Card({ label, tag, share, children, className = '' }) {
   return (
     <section className={`ins-card${tag ? ' ins-card--sample' : ''} ${className}`}>
       <div className="ins-card-head">
         <h2 className="ins-card-label">{label}</h2>
-        {tag && <span className="ins-tag">{onUnlock && <IconLock />}{tag}</span>}
+        {tag && <span className="ins-tag">{tag}</span>}
         {share}
       </div>
-      {/* Premium samples are blurred and hidden from screen readers: next to
-          real numbers they read as the viewer's own (Nov 21 critique). */}
-      {onUnlock ? <div className="ins-card-preview" aria-hidden="true" inert>{children}</div> : children}
-      {onUnlock && (
-        <button type="button" className="btn btn-secondary btn-sm ins-unlock" onClick={onUnlock}>{COMMON.seePremium}</button>
-      )}
+      {children}
     </section>
   );
 }
@@ -100,7 +84,7 @@ function Poster({ entry }) {
 
 /* ── Chips ── */
 
-function PeriodChips({ period, year, premium, onChoose }) {
+function PeriodChips({ period, year, onChoose }) {
   const chips = [
     { id: INSIGHT_PERIODS.MONTH, label: T.periods.month },
     { id: INSIGHT_PERIODS.YEAR, label: T.yearChip(year) },
@@ -109,12 +93,11 @@ function PeriodChips({ period, year, premium, onChoose }) {
   return (
     <div className="ins-chips" role="group" aria-label={T.periodLabel}>
       {chips.map(c => {
-        const locked = !premium && !FREE_PERIODS.includes(c.id);
         const on = c.id === period;
         return (
-          <button key={c.id} type="button" aria-pressed={on} aria-label={locked ? T.lockedPeriod(c.label) : undefined}
-            className={`ins-chip${on ? ' ins-chip--on' : ''}${locked ? ' ins-chip--locked' : ''}`} onClick={() => onChoose(c.id)}>
-            {locked && <IconLock />}{c.label}
+          <button key={c.id} type="button" aria-pressed={on}
+            className={`ins-chip${on ? ' ins-chip--on' : ''}`} onClick={() => onChoose(c.id)}>
+            {c.label}
           </button>
         );
       })}
@@ -124,7 +107,7 @@ function PeriodChips({ period, year, premium, onChoose }) {
 
 /* ── The watching type ── */
 
-function TypeCard({ type, history, premium, sample, needed, onFindTitle, year }) {
+function TypeCard({ type, history, sample, needed, onFindTitle, year }) {
   if (!type) {
     // Not enough logged yet: how far there is to go, and the one step.
     const have = TYPE_MIN_TITLES - needed;
@@ -143,7 +126,6 @@ function TypeCard({ type, history, premium, sample, needed, onFindTitle, year })
       </section>
     );
   }
-  const last = history?.find((m, i) => i > 0 && m.name);
   return (
     <section className="ins-card ins-type">
       <div className="ins-type-main">
@@ -156,14 +138,14 @@ function TypeCard({ type, history, premium, sample, needed, onFindTitle, year })
       </div>
       <div className="ins-type-side">
         <ul className="ins-reasons">{type.reasons.map(r => <li key={r}>{r}</li>)}</ul>
-        {premium && history?.slice(1).some(m => m.name) ? (
+        {history?.slice(1).some(m => m.name) && (
           <div className="ins-months" aria-label={T.typeMonths}>
             {/* Earlier months only: this month is the big name above. */}
             {history.slice(1).map(m => m.name && (
               <span key={`${m.year}-${m.month}`} className="ins-month"><b>{MONTHS[m.month]}</b> {m.name.replace(/^The /, '')}</span>
             ))}
           </div>
-        ) : last && <p className="ins-type-last">{T.lastMonth(last.name)}</p>}
+        )}
       </div>
     </section>
   );
@@ -181,17 +163,15 @@ function Stat({ value, label, delta }) {
   );
 }
 
-function StatsCard({ label, stats, premium, tag, onShare, empty }) {
+function StatsCard({ label, stats, tag, onShare, empty }) {
   return (
     <Card label={label} tag={tag} share={<ShareIcon what={label} onClick={onShare} />}>
       {empty || (
         <div className="ins-stats">
-          <Stat value={stats.titles} label={T.statTitles} delta={premium && stats.titlesDelta != null ? T.vsLastYearTitles(stats.titlesDelta) : null} />
+          <Stat value={stats.titles} label={T.statTitles} delta={stats.titlesDelta != null ? T.vsLastYearTitles(stats.titlesDelta) : null} />
           <Stat value={stats.movies} label={T.statMovies} />
           <Stat value={stats.night} label={T.statNight} />
-          {premium
-            ? <Stat value={stats.stars} label={T.averageStars} delta={stats.starsDelta != null ? T.vsLastYearStars(stats.starsDelta) : null} />
-            : <Stat value={stats.streak} label={T.statStreak} />}
+          <Stat value={stats.stars} label={T.averageStars} delta={stats.starsDelta != null ? T.vsLastYearStars(stats.starsDelta) : null} />
         </div>
       )}
     </Card>
@@ -277,9 +257,9 @@ function CrowdCard({ rows, details, onShare }) {
   );
 }
 
-function PeopleCard({ rows, details, premium, openPanel, onShare }) {
+function PeopleCard({ rows, details, openPanel, onShare }) {
   const art = useUserArtwork();
-  const people = recurringPeople(rows, details, { limit: premium ? 8 : 3 });
+  const people = recurringPeople(rows, details, { limit: 8 });
   if (!people.length) return null;
   return (
     <Card label={H.peopleHeading} share={<ShareIcon what={H.peopleHeading} onClick={onShare} />}>
@@ -316,10 +296,10 @@ function SamplePeopleCard() {
   );
 }
 
-function UsualCard({ lines, tag, onUnlock }) {
+function UsualCard({ lines, tag }) {
   if (!lines) return null;
   return (
-    <Card label={T.usualHeading} tag={tag} onUnlock={onUnlock}>
+    <Card label={T.usualHeading} tag={tag}>
       {lines.length
         ? <ul className="ins-list">{lines.map(l => <li key={l}>{l}</li>)}</ul>
         : <p className="ins-lead">{T.usualSame}</p>}
@@ -327,10 +307,10 @@ function UsualCard({ lines, tag, onUnlock }) {
   );
 }
 
-function HotTakesCard({ takes, tag, onUnlock, openPanel }) {
+function HotTakesCard({ takes, tag, openPanel }) {
   if (!takes.length) return null;
   return (
-    <Card label={T.hotTakesHeading} tag={tag} onUnlock={onUnlock}>
+    <Card label={T.hotTakesHeading} tag={tag}>
       <div className="ins-rows">
         {takes.map(t => {
           const body = (
@@ -350,11 +330,11 @@ function HotTakesCard({ takes, tag, onUnlock, openPanel }) {
   );
 }
 
-function WeekdaysCard({ counts, tag, onUnlock }) {
+function WeekdaysCard({ counts, tag }) {
   const max = Math.max(...counts);
   if (!max) return null;
   return (
-    <Card label={T.weekdaysHeading} tag={tag} onUnlock={onUnlock}>
+    <Card label={T.weekdaysHeading} tag={tag}>
       <div className="ins-week" role="list">
         {counts.map((n, i) => (
           <div key={WEEKDAYS[i]} className="ins-week-day" role="listitem" aria-label={T.weekdayCount(WEEKDAYS[i], n)}>
@@ -396,7 +376,6 @@ const SAMPLE_TAKES = SAMPLE_INSIGHTS.hotTakes.map(t => ({ ...t, entry: null }));
  * @param {boolean} props.detailsLoading
  * @param {Array<{id:number,name:string}>} props.genreList
  * @param {Function} props.openPanel
- * @param {boolean} props.premium
  * @param {'month'|'year'|'all'} props.period
  * @param {Function} props.onPeriod
  * @param {() => void} props.onFindTitle  Opens search.
@@ -408,10 +387,9 @@ const SAMPLE_TAKES = SAMPLE_INSIGHTS.hotTakes.map(t => ({ ...t, entry: null }));
  * @param {Date} [props.today]
  */
 export function InsightsPage({
-  entries, details, detailsLoading, genreList, openPanel, premium, period, onPeriod,
+  entries, details, detailsLoading, genreList, openPanel, period, onPeriod,
   onFindTitle, onImport, onRate, importSources = [], profile, topLists, today = new Date(),
 }) {
-  const [gate, setGate] = useState(false);
   const [shareCard, setShareCard] = useState(null);
   const genreName = (id) => genreList.find(g => g.id === id)?.name ?? null;
   const year = today.getFullYear();
@@ -438,15 +416,8 @@ export function InsightsPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- genreName reads genreList
     [entries, today, details, genreList],
   );
-  const unlock = () => setGate(true);
-  const choose = (p) => { if (!premium && !FREE_PERIODS.includes(p)) { unlock(); return; } onPeriod(p); };
   const periodLabel = period === INSIGHT_PERIODS.YEAR ? T.yearChip(year) : T.periods[period];
-  const sheets = (
-    <>
-      {gate && <UpgradeSheet reason="stats" onClose={() => setGate(false)} />}
-      {shareCard && <ShareCardSheet cards={shareCards} preset={shareCard} profile={profile} source="insights" onClose={() => setShareCard(null)} />}
-    </>
-  );
+  const sheets = shareCard && <ShareCardSheet cards={shareCards} preset={shareCard} profile={profile} source="insights" onClose={() => setShareCard(null)} />;
 
   // Nothing logged: the actions first, then the whole page as a sample.
   if (!entries.length) {
@@ -458,12 +429,12 @@ export function InsightsPage({
           <StartCard sources={importSources} onFindTitle={onFindTitle} onImport={onImport} />
           <TypeCard type={SAMPLE_INSIGHTS.type} sample year={year} />
           <StatsCard label={T.yearChip(year)} tag={T.sample}
-            stats={{ titles: s.titles, movies: s.movies, night: s.night, streak: T.streakDays(6) }} />
+            stats={{ titles: s.titles, movies: s.movies, night: s.night, stars: `${s.stars}★` }} />
           <SampleHighestCard />
           <SamplePeopleCard />
-          <UsualCard lines={SAMPLE_INSIGHTS.usual} tag={T.samplePremium} onUnlock={unlock} />
-          <HotTakesCard takes={SAMPLE_TAKES} tag={T.samplePremium} onUnlock={unlock} />
-          <WeekdaysCard counts={SAMPLE_INSIGHTS.weekdays} tag={T.samplePremium} onUnlock={unlock} />
+          <UsualCard lines={SAMPLE_INSIGHTS.usual} tag={T.sample} />
+          <HotTakesCard takes={SAMPLE_TAKES} tag={T.sample} />
+          <WeekdaysCard counts={SAMPLE_INSIGHTS.weekdays} tag={T.sample} />
         </div>
       </div>
     );
@@ -471,35 +442,29 @@ export function InsightsPage({
 
   const mins = movieMinutes(rows, details);
   const wd = favouriteWeekday(rows);
-  const best = streaks(rows, today).best;
   const avg = averageStars(rows);
   const stats = {
     titles: rows.length,
     movies: mins.counted ? formatDuration(mins.minutes) : '–',
     night: wd && wd.total >= 3 ? wd.name : '–',
-    streak: best > 1 ? T.streakDays(best) : '–',
     stars: avg ? `${avg.stars}★` : '–',
     titlesDelta: compare?.titles ?? null,
     starsDelta: compare?.stars ?? null,
   };
-  const shifts = premium ? latelyShifts(entries, { now: today, genreName }) : null;
-  const takes = premium
-    ? hotTakes(rows, details).map(t => ({ entry: t.entry, title: t.entry.title, you: ratingToStars(t.entry.rating), crowd: t.crowdStars }))
-    : SAMPLE_TAKES;
-  const sampleTag = premium ? null : T.samplePremium;
-  const toUnlock = premium ? null : unlock;
+  const shifts = latelyShifts(entries, { now: today, genreName });
+  const takes = hotTakes(rows, details).map(t => ({ entry: t.entry, title: t.entry.title, you: ratingToStars(t.entry.rating), crowd: t.crowdStars }));
 
   return (
     <div className="ins-page">
       {sheets}
       <div className="ins-head">
-        <PeriodChips period={period} year={year} premium={premium} onChoose={choose} />
+        <PeriodChips period={period} year={year} onChoose={onPeriod} />
         {detailsLoading && <span className="ins-loading" aria-live="polite">{T.loading}</span>}
       </div>
       <div className="ins-flow">
-        <TypeCard type={type} history={history} premium={premium} year={year}
+        <TypeCard type={type} history={history} year={year}
           needed={Math.max(0, TYPE_MIN_TITLES - entries.length)} onFindTitle={onFindTitle} />
-        <StatsCard label={periodLabel} stats={stats} premium={premium} onShare={share(CARD_IDS.HIGHLIGHTS)}
+        <StatsCard label={periodLabel} stats={stats} onShare={share(CARD_IDS.HIGHLIGHTS)}
           empty={rows.length === 0 ? (
             <div className="ins-empty-action">
               <p className="ins-lead">{T.periodEmpty(periodLabel)}</p>
@@ -509,10 +474,10 @@ export function InsightsPage({
         {rows.length > 0 && <HighestCard rows={rows} today={today} periodStart={periodStart} openPanel={openPanel} onRate={onRate} />}
         <OnThisDayCard entries={entries} today={today} openPanel={openPanel} />
         <CrowdCard rows={rows} details={details} onShare={share(CARD_IDS.CROWD)} />
-        <PeopleCard rows={rows} details={details} premium={premium} openPanel={openPanel} onShare={share(CARD_IDS.PERSON)} />
-        <UsualCard lines={premium ? shifts : SAMPLE_INSIGHTS.usual} tag={sampleTag} onUnlock={toUnlock} />
-        <HotTakesCard takes={takes} tag={sampleTag} onUnlock={toUnlock} openPanel={openPanel} />
-        <WeekdaysCard counts={premium ? weekdayCounts(rows) : SAMPLE_INSIGHTS.weekdays} tag={sampleTag} onUnlock={toUnlock} />
+        <PeopleCard rows={rows} details={details} openPanel={openPanel} onShare={share(CARD_IDS.PERSON)} />
+        <UsualCard lines={shifts} />
+        <HotTakesCard takes={takes} openPanel={openPanel} />
+        <WeekdaysCard counts={weekdayCounts(rows)} />
       </div>
     </div>
   );
@@ -529,14 +494,12 @@ export default function InsightsView() {
   const premium = isPremiumProfile(profile);
   const today = useMemo(() => new Date(), []);
   const [period, setPeriod] = useState(INSIGHT_PERIODS.YEAR);
-  // A Free viewer never sits on All time, even if they lose Premium mid-visit.
-  const shown = premium || FREE_PERIODS.includes(period) ? period : INSIGHT_PERIODS.YEAR;
   // Details for the period, plus the year the watching type can fall back on.
   const rows = useMemo(() => {
-    const p = periodEntries(entries, shown, today);
+    const p = periodEntries(entries, period, today);
     const year = periodEntries(entries, INSIGHT_PERIODS.YEAR, today);
     return [...new Set([...p, ...year])];
-  }, [entries, shown, today]);
+  }, [entries, period, today]);
   const { details, loading: detailsLoading } = useHistoryDetails(rows);
   const importSources = useMemo(() => activationNudgeSources(getConfig()), []);
 
@@ -558,8 +521,7 @@ export default function InsightsView() {
       detailsLoading={detailsLoading}
       genreList={genreList}
       openPanel={openPanel}
-      premium={premium}
-      period={shown}
+      period={period}
       onPeriod={setPeriod}
       onFindTitle={() => { if (!entries.length) track(EVENTS.ACTIVATION_NUDGE_ADD_CLICKED, { surface: 'insights' }); openSearch?.(); }}
       onImport={(id) => { track(EVENTS.ACTIVATION_NUDGE_IMPORT_CLICKED, { surface: 'insights', source: id }); navigate(`/import?source=${id}`); }}

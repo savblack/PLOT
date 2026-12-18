@@ -83,13 +83,12 @@ export const PLANS_PAGE = {
     { icon: 'rate', label: 'Ratings, reviews and private notes', note: 'Remember why you saved something' },
     { icon: 'lists', label: 'Up to five custom lists' },
     { icon: 'discover', label: 'Where to watch and More like this' },
-    { icon: 'stats', label: 'Your viewing stats', note: 'Today’s overview stays free' },
+    { icon: 'stats', label: 'Your viewing stats', note: 'Including the titles behind each stat' },
   ],
   premiumIntro: 'Everything in Free, plus:',
   premiumCard: [
     { icon: 'pick', label: 'Decide', note: 'A shortlist for tonight, sized to your time and services' },
     { icon: 'lists', label: 'Unlimited and smart lists', note: 'Rules that keep finding matches' },
-    { icon: 'stats', label: 'Deeper viewing stats', note: 'The titles behind each stat in your history' },
     { icon: 'calendar', label: 'Live calendar subscription', note: 'Upcoming releases, kept up to date in your calendar app' },
   ],
   assurances: [
@@ -132,20 +131,20 @@ export const PLANS_PAGE = {
       trialAfterTraktImport: {
         context: () => 'Your Trakt history is in',
         title: 'Now make the most of it.',
-        body: 'Premium adds smart lists, deeper viewing stats and unlimited Decide picks. Cancel before the 7 days are up and you pay nothing.',
-        also: ['lists', 'stats'],
+        body: 'Premium adds smart lists, unlimited Decide picks and a live calendar subscription. Cancel before the 7 days are up and you pay nothing.',
+        also: ['lists', 'pick'],
       },
       trialAfterValue: {
         context: () => 'Your library is taking shape',
         title: 'Want more from Plot? Try Premium free for 7 days.',
-        body: 'Premium adds smart lists, deeper viewing stats and unlimited Decide picks. Cancel before the 7 days are up and you pay nothing.',
-        also: ['lists', 'stats'],
+        body: 'Premium adds smart lists, unlimited Decide picks and a live calendar subscription. Cancel before the 7 days are up and you pay nothing.',
+        also: ['lists', 'pick'],
       },
       lists: {
         context: (cap) => `You’ve used all ${cap} free lists`,
         title: "Make a list for every kind of night.",
         body: "Premium brings unlimited custom lists, plus smart lists that keep finding matches. The lists you have now stay exactly as they are.",
-        also: ["pick", "stats"],
+        also: ["pick", "calendar"],
       },
       smartLists: {
         context: () => 'Smart lists come with Premium',
@@ -153,39 +152,32 @@ export const PLANS_PAGE = {
         body: 'Save a few rules, like comedies from the 2010s on your services, and the list keeps finding matches, including new discoveries.',
         // B5: shown when a Free viewer built rules and pressed Create.
         kept: 'Your rules are kept. The list is ready as soon as you have Premium.',
-        also: ['pick', 'stats'],
+        also: ['pick', 'calendar'],
       },
       // The reasons below were added with the design audit (pick 3.2 A): every
       // Premium gate opens this one sheet. Each used to go somewhere different:
       // straight to the plans page with no explanation, through a confirm box,
       // or to a one-off card.
-      // A stat tile or the genre link on History, for a Free viewer.
-      stats: {
-        context: () => 'Deeper stats are part of Premium',
-        title: 'See the titles behind your numbers.',
-        body: 'Open any stat on your History page to see what is behind it, like everything you watched on a Monday or every mystery this year.',
-        also: ['pick', 'lists'],
-      },
       // Subscribe to calendar, from a title's Add to calendar menu or Settings.
       calendarFeed: {
         context: () => 'A live calendar feed is part of Premium',
         title: 'Your releases, in your own calendar.',
         body: 'Add it once and a private link keeps upcoming releases up to date in your calendar app. The one-time snapshot stays free.',
-        also: ['pick', 'stats'],
+        also: ['pick', 'lists'],
       },
       // Just Decide, once a Free viewer has used the day's free pick.
       justDecide: {
         context: () => "That was today's free pick",
         title: "A shortlist every time you ask.",
         body: "Answer a few quick questions and get a shortlist that fits your mood, your time and your services. Can't decide? Surprise me picks one for you.",
-        also: ["stats", "lists"],
+        also: ["lists", "calendar"],
       },
       // Opened from the Also email me row in Settings > Viewing (ALERT_EMAIL_ENABLED).
       alertEmail: {
         context: () => 'Email alerts are part of Premium',
         title: 'Get your watchlist alerts in your inbox.',
         body: 'Premium can also email you when a film on your watchlist lands on one of your services or becomes free to watch. Alerts in the app stay free.',
-        also: ['pick', 'stats'],
+        also: ['pick', 'lists'],
       },
     },
   },
@@ -207,7 +199,7 @@ export const PLANS_PAGE = {
       { title: 'Keeping track', rows: [
         { label: 'Movies, shows and episode progress', free: true, premium: true },
         { label: 'Watchlist, ratings, reviews and private notes', free: true, premium: true },
-        { id: 'fullStats', label: 'Viewing stats', free: 'Overview', premium: 'Deeper' },
+        { label: 'Viewing stats', free: true, premium: true },
         { label: 'Import history from your other apps', free: true, premium: true },
       ] },
       { title: 'Lists', rows: [
@@ -231,8 +223,8 @@ export const PLANS_PAGE = {
       description: 'Create up to five custom lists for free.' },
     { id: 'discovery', label: 'Discovery, search, where to watch, and More like this',
       description: 'See what’s trending, search titles, and see similar titles on a title page. Plot does not offer personally tailored recommendations.' },
-    { id: 'statistics', label: 'Your viewing statistics', freeValue: 'Limited',
-      description: 'The stats in the app today stay free. Premium adds deeper stats.' },
+    { id: 'statistics', label: 'Your viewing stats',
+      description: 'See your year in numbers, and open any stat on your History page to see the titles behind it.' },
     { id: 'calendar', label: 'In-app release calendar and downloadable calendar snapshot' },
     { id: 'episodeAlerts', label: 'New episode notifications',
       description: 'See a notification in the app when a new episode of a show you follow comes out.' },
@@ -245,8 +237,6 @@ export const PLANS_PAGE = {
   premiumFeatures: [
     { id: 'filmPicker', label: 'Decide', highlight: true,
       description: 'Choose a movie or a show, how much time you have and the services you use. Get five options for tonight, or let a random pick make the decision. Free includes one pick a day.' },
-    { id: 'fullStats', label: 'Deeper viewing stats', highlight: true,
-      description: 'Open any stat on your History page to see the titles behind it.' },
     { id: 'unlimitedLists', label: 'Unlimited custom lists', highlight: true,
       description: 'A list for every mood, theme and movie marathon, with no limit on how many you create.' },
     { id: 'smartLists', label: 'Smart lists, including new discoveries', live: true,
@@ -254,7 +244,7 @@ export const PLANS_PAGE = {
     { id: 'calendarSubscription', label: 'Live calendar subscription', live: true,
       description: 'Keep upcoming releases updated in your calendar app automatically.' },
   ],
-  planSummary: ['Pick a movie or show by time and service', 'Unlimited and smart lists', 'Deeper viewing stats', 'Live calendar subscription'],
+  planSummary: ['Pick a movie or show by time and service', 'Unlimited and smart lists', 'Live calendar subscription'],
   requests: {
     title: 'What would make Premium worth it for you?',
     description: 'Tell us what you’d love to see included.',
@@ -266,7 +256,7 @@ export const PLANS_PAGE = {
   faqs: [
     // `closed` swaps the answer for checkoutClosedAnswer while checkout is shut.
     { q: 'Can I upgrade now?', closed: true, a: 'Yes. Choose Monthly or Annual, then Start free trial, or Upgrade to Premium if you have subscribed before. Premium is US$3/month or US$24/year, taxes included, with a 7-day free trial for new subscribers. You won’t be charged until 7 days after you start. Cancel during the trial and you pay $0.' },
-    { q: 'What happens to Free?', a: 'Free stays free. It includes tracking, your watchlist, private watchlist notes, five custom lists, today’s limited viewing stats, one Decide pick a day, and More like this on a title. Free does not include personally tailored recommendations.' },
+    { q: 'What happens to Free?', a: 'Free stays free. It includes tracking, your watchlist, private watchlist notes, five custom lists, your viewing stats, one Decide pick a day, and More like this on a title. Free does not include personally tailored recommendations.' },
     { q: 'What does Decide actually do?', a: 'It asks four quick questions: movie or show, how long you’ve got, what kind of story, and how new or how good. You get a shortlist of up to five, and you can limit it to your streaming services or your watchlist. Can’t decide? Surprise me gives you one pick.' },
     { q: 'How many lists are included in Free?', a: 'Free includes up to five custom lists.' },
     { q: 'Can I get a refund?', a: 'The 7-day free trial is there so you can try Premium before you pay, so charges after the trial aren’t refundable and we don’t refund partial months or years. Cancel anytime and keep Premium until the end of the period you’ve paid for. If you think you were charged by mistake, email support@theplot.tv within 14 days and we’ll look into it. Your consumer-law rights still apply.' },
