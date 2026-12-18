@@ -125,8 +125,10 @@ Left running on purpose:
   screen offers now. The rows they would write are not listed
   (`HIDDEN_NOTIFICATION_TYPES`).
 - The free alerts: `new-episode-notifications`, `movie-release-notifications`,
-  `streaming-arrival-alerts`, `episode-drop-alerts`, `send-push`,
-  `push-receipts`. Also `smart-list-digest` and `refresh-premium-badges`.
+  `streaming-arrival-alerts`, `send-push`, `push-receipts`. Also
+  `smart-list-digest` and `refresh-premium-badges`. (`episode-drop-alerts` was
+  on this list until it was removed on 2026-12-18, see
+  `docs/features/episode-drop-times.md`.)
 - `.github/workflows/broadcast-guide.yml` (TV guide listings) was already
   switched off in GitHub on 2026-11-16 (`GUIDE_ENABLED`).
 

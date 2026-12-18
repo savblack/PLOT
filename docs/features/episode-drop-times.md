@@ -1,5 +1,16 @@
 # Exact episode drop times
 
+> **Removed on 2026-12-18** (Savannah: delete the exact-time parts). In its first
+> month the at-the-drop alert told people about an episode 6 times, against 10 to
+> 12 a week from the daily job, and production is on Supabase's Free plan. What
+> went: the `episode-air-times` and `episode-drop-alerts` functions and their
+> scheduled jobs (`20261218110000_remove_exact_episode_time_jobs.sql`),
+> `packages/core/dropTimes.js`, and the times on the Calendar and the Episode
+> alerts card. What stayed: the daily `new-episode-notifications` alert, the two
+> Settings switches, push with its quiet hours, and the `episode_airings` and
+> `tvmaze_show_links` tables (no longer filled). Everything below is the record
+> of what was built, kept in case it comes back.
+
 Plot shows when each episode becomes watchable, in the viewer's own time zone, and
 alerts people when it actually drops instead of the next morning. Decided with
 Savannah on 2026-11-18 and 2026-11-19. This is the record later phases build from.
