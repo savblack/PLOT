@@ -371,3 +371,42 @@ test('a title that is not found, or a search that fails or is off, leaves the re
   const alone = await pickerRequestFromText('like Succession', { ...CTX, ...off, findTitle: async () => ({ id: 2, mediaType: 'tv', title: 'Succession', year: '2018' }) });
   assert.deepEqual(alone.matched, ['like']);
 });
+
+// ── Places: "set in New York" ───────────────────────────────────────────────
+
+test('"new" in a place name is not the recent era, and "set in" introduces a subject', () => {
+  const read = (text) => readPickerText(text, CTX);
+  const york = read('movies set in New York');
+  assert.equal(york.options.era, 'any');
+  assert.deepEqual(york.subjects, ['new york']);
+  assert.deepEqual(read('new zealand movies').subjects, ['new zealand']);
+  assert.deepEqual(read('a film that takes place in ancient rome').subjects, ['ancient rome']);
+  // "New" on its own is still recent, also beside a place.
+  assert.equal(read('something new').options.era, 'recent');
+  const both = read('a new movie set in new york');
+  assert.equal(both.options.era, 'recent');
+  assert.deepEqual(both.subjects, ['new york']);
+});
+
+test('subjectKeywordIds takes the exact keyword and the ways TMDB files a place, nothing looser', async () => {
+  const { subjectKeywordIds, _resetKeywordGenreCache } = await import('../../keywordGenres.js');
+  _resetKeywordGenreCache();
+  // Stand-in ids, in the order a search might return them.
+  const results = {
+    paris: [{ id: 1, name: 'pigalle, paris' }, { id: 2, name: 'Paris, France' }, { id: 3, name: 'disneyland paris' }],
+    'new york': [{ id: 4, name: 'yonkers, new york' }, { id: 5, name: 'new york city' }, { id: 6, name: 'new york' }],
+    dog: [{ id: 7, name: 'police dog' }, { id: 8, name: 'dog' }],
+  };
+  let calls = 0;
+  const client = { searchKeyword: async (q) => { calls += 1; return q in results ? { results: results[q] } : null; } };
+  assert.deepEqual(await subjectKeywordIds('Paris', client), [2]);
+  assert.deepEqual(await subjectKeywordIds('new york', client), [6, 5]);
+  assert.deepEqual(await subjectKeywordIds('dog', client), [8]);
+  await subjectKeywordIds('dog', client);
+  assert.equal(calls, 3, 'a subject is looked up once a session');
+  // A search that fails rejects and is tried again next time.
+  await assert.rejects(subjectKeywordIds('zebra', client));
+  await assert.rejects(subjectKeywordIds('zebra', client));
+  assert.equal(calls, 5);
+  _resetKeywordGenreCache();
+});

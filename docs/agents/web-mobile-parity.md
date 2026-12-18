@@ -147,7 +147,10 @@ What the request is about ("movies about zoos") is on both apps too. The words
 after "about", or left over beside something the rules read ("dog movies"), are
 looked up as a TMDB keyword by exact name, and every pick must carry it. It
 shows as an "About zoos" chip under the box, which takes it off when pressed. A
-subject TMDB has no keyword for is ignored. TMDB's tags are loose: a film with
+subject TMDB has no keyword for is ignored. "Set in New York" and "takes place
+in Paris" are subjects too, matched to the way TMDB files places ("new york
+city", "paris, france"), and "new" in a place name is no longer read as
+"recent". TMDB's tags are loose: a film with
 one scene in a zoo can carry "zoo". Those subject words are the only part of a
 sentence that leaves the device, to TMDB's keyword search through Plot's proxy;
 nothing stores them and analytics never carries them. Not handled: a subject
