@@ -17,9 +17,8 @@
  * enforced here, server-side, rather than hidden in the UI), or turned
  * "Episode alerts in Plot" off for every show (notification_preferences.episode_alerts).
  *
- * Shows with an exact drop time are usually already told by episode-drop-alerts
- * (every 15 minutes); the shared unique index makes this run a no-op for them,
- * and the safety net when that job is paused, braked or switched off.
+ * This is the only job that announces episodes. episode-drop-alerts (every 15
+ * minutes, at the exact air time) was removed on 2026-12-18.
  *
  * One TMDB details call per followed show (deduplicated across people), plus a
  * season call only for shows that actually aired, to find where a same-day drop
