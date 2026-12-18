@@ -38,6 +38,7 @@ import { articleBylineHtml, articleDateModified, articleJsonLd, filterIndexableP
 import { clampDescription, fitTitle } from '../_shared/seoText.ts';
 import { reportError } from '../_shared/posthogLog.ts';
 import { labelRelease } from '../_shared/countdownDate.ts';
+import { isReview, REVIEW_LABEL, REVIEW_SAVE_SRC, REVIEW_SERIES, REVIEWS_FILTER, REVIEWS_LABEL } from '../_shared/reviews.js';
 import { isTheWeek, renderTheWeekBlock, theWeekPlainText, THE_WEEK_CSS, THE_WEEK_FILTER, THE_WEEK_LABEL, THE_WEEK_SERIES } from '../_shared/theWeek.js';
 
 const SITE = 'https://theplot.tv';
@@ -188,6 +189,8 @@ const FILTERS: { key: string | null; label: string }[] = [
   { key: 'upcoming', label: 'New releases' },
   // The Monday roundup. A guide row marked payload.series, not a post_type.
   { key: THE_WEEK_FILTER, label: THE_WEEK_LABEL },
+  // Reviews are marked the same way (_shared/reviews.js).
+  { key: REVIEWS_FILTER, label: REVIEWS_LABEL },
   { key: 'now_streaming', label: 'New at home' },
   { key: 'countdown', label: 'Coming soon' },
   { key: 'trailer', label: 'First look' },
@@ -210,7 +213,8 @@ type FeedPost = {
     // JustWatch feed has not listed it yet (common on premiere day).
     home_kind?: string | null;
     kind?: string | null;
-    // 'the_week' marks an issue of the weekly roundup (_shared/theWeek.js).
+    // 'the_week' marks an issue of the weekly roundup (_shared/theWeek.js);
+    // 'review' marks a review (_shared/reviews.js).
     series?: string | null;
     trailer_url?: string | null;
     when_label?: string | null;
@@ -255,9 +259,12 @@ const postShareImage = (p: FeedPost) => {
   return typeof hero === 'string' && /^https?:\/\//.test(hero) ? hero : OG_FALLBACK;
 };
 const postBody = (p: FeedPost) => (Array.isArray(p.copy?.page_body) ? p.copy.page_body : []);
-// The one-line summary under a headline. A roundup's body is markdown, so it
+// A roundup issue or a review: one long piece whose body is markdown, drawn by
+// the roundup's renderer.
+const isLetter = (p: Pick<FeedPost, 'post_type' | 'payload'>) => isTheWeek(p) || isReview(p);
+// The one-line summary under a headline. A letter's body is markdown, so it
 // carries its own summary; every other post uses its first prose paragraph.
-const postDek = (p: FeedPost) => (isTheWeek(p) ? String(p.copy?.dek || '').trim() : articleExcerpt(postBody(p)));
+const postDek = (p: FeedPost) => (isLetter(p) ? String(p.copy?.dek || '').trim() : articleExcerpt(postBody(p)));
 const entryUrl = (p: FeedPost) => `${SITE}${FEED_PATH}/${p.slug}`;
 
 const providerLogo = (path: string | null | undefined) =>
@@ -438,7 +445,7 @@ const HOME_KIND_LABEL: Record<string, string> = { streaming: 'Now streaming', re
 const kicker = (p: Pick<FeedPost, 'post_type' | 'payload'>, featured = false, showGuide = false) => {
   const m = TYPE_META[p.post_type];
   if (!m) return '';
-  if (isTheWeek(p)) return `<span class="kick${featured ? ' featured' : ''}">${esc(THE_WEEK_LABEL)}</span>`;
+  if (isLetter(p)) return `<span class="kick${featured ? ' featured' : ''}">${esc(isReview(p) ? REVIEW_LABEL : THE_WEEK_LABEL)}</span>`;
   // Every long-form piece is a guide, so the chip says nothing in a list.
   if (p.post_type === 'guide' && !showGuide) return '';
   const label = (p.post_type === 'now_streaming' && HOME_KIND_LABEL[p.payload?.home_kind ?? '']) || m.label;
@@ -1526,9 +1533,10 @@ const handle = async (req: Request): Promise<Response> => {
     .in('status', VISIBLE_STATUSES)
     .lte('scheduled_for', new Date().toISOString());
 
-  // Issues of the weekly roundup: guide rows marked payload.series.
-  const weekOnly = <Q extends ReturnType<typeof baseQuery>>(query: Q) =>
-    query.eq('post_type', 'guide').filter('payload->>series', 'eq', THE_WEEK_SERIES) as Q;
+  // Guide rows marked payload.series: the weekly roundup's issues, or reviews.
+  const seriesOnly = <Q extends ReturnType<typeof baseQuery>>(query: Q, series: string) =>
+    query.eq('post_type', 'guide').filter('payload->>series', 'eq', series) as Q;
+  const weekOnly = <Q extends ReturnType<typeof baseQuery>>(query: Q) => seriesOnly(query, THE_WEEK_SERIES);
 
   // Articles sitemap: every visible /whats-on entry (proxied to theplot.tv/
   // sitemap-articles.xml). Mirrors the title-page sitemap mode.
@@ -1558,7 +1566,7 @@ const handle = async (req: Request): Promise<Response> => {
 
   if (!slug) {
     const typeParam = url.searchParams.get('type') || '';
-    const type = typeParam === THE_WEEK_FILTER || TYPE_META[typeParam] ? typeParam : null;
+    const type = typeParam === THE_WEEK_FILTER || typeParam === REVIEWS_FILTER || TYPE_META[typeParam] ? typeParam : null;
     const pageNum = Math.min(Math.max(parseInt(url.searchParams.get('page') || '1', 10) || 1, 1), 100);
 
     const rawQ = (url.searchParams.get('q') || '').replace(/\s+/g, ' ').trim().slice(0, 80);
@@ -1741,6 +1749,7 @@ const handle = async (req: Request): Promise<Response> => {
       .order('scheduled_for', { ascending: false })
       .range(offset, offset + PAGE_SIZE); // one extra row to detect another page
     if (type === THE_WEEK_FILTER) query = weekOnly(query);
+    else if (type === REVIEWS_FILTER) query = seriesOnly(query, REVIEW_SERIES);
     else if (type) query = query.eq('post_type', type);
     const data = rows(await query);
 
@@ -1795,9 +1804,9 @@ const handle = async (req: Request): Promise<Response> => {
   const body = postBody(typed);
   // The first paragraph alone is often one short sentence ("too short" in
   // audits), so keep adding paragraphs until there is enough to summarise.
-  // A roundup carries its own one-line summary; its body is markdown.
-  let summary = isTheWeek(typed) ? postDek(typed) : '';
-  for (const block of isTheWeek(typed) ? [] : body) {
+  // A roundup or a review carries its own one-line summary; its body is markdown.
+  let summary = isLetter(typed) ? postDek(typed) : '';
+  for (const block of isLetter(typed) ? [] : body) {
     const prose = articleExcerpt([block]);
     if (prose) summary = summary ? `${summary} ${prose}` : prose;
     if (summary.length >= 110) break;
@@ -1847,13 +1856,15 @@ ${noindex ? '<meta name="robots" content="noindex,follow">\n' : ''}<meta name="d
 <script type="application/ld+json">${jsonLd}</script>`;
 
   // The weekly roundup is one long letter with its own artwork, trailers and
-  // save links in the text, so it takes none of the title modules below.
-  if (isTheWeek(typed)) {
+  // save links in the text, so it takes none of the title modules below. A
+  // review is written the same way.
+  if (isLetter(typed)) {
+    const review = isReview(typed);
     const weekWords = body.map(theWeekPlainText).join(' ').split(/\s+/).filter(Boolean).length;
-    const weekHtml = body.map((block, i) => renderTheWeekBlock(block, { lede: i === 0 })).join('');
+    const weekHtml = body.map((block, i) => renderTheWeekBlock(block, { lede: i === 0, ...(review ? { saveSrc: REVIEW_SAVE_SRC } : {}) })).join('');
     const weekResp = page(fitTitle([`${title} · Plot`, title]), head, `
     <nav class="crumbs" aria-label="Breadcrumb">
-      <a href="${SITE}">Home</a><span class="sep2">/</span><a href="${FEED_PATH}">What's On</a><span class="sep2">/</span><a href="${FEED_PATH}?type=${THE_WEEK_FILTER}">${esc(THE_WEEK_LABEL)}</a>
+      <a href="${SITE}">Home</a><span class="sep2">/</span><a href="${FEED_PATH}">What's On</a><span class="sep2">/</span><a href="${FEED_PATH}?type=${review ? REVIEWS_FILTER : THE_WEEK_FILTER}">${esc(review ? REVIEWS_LABEL : THE_WEEK_LABEL)}</a>
     </nav>
     <article class="post r2${hero ? '' : ' text-led'}">
       <header class="post-head">

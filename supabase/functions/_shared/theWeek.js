@@ -119,7 +119,7 @@ export const theWeekPostFields = (issue) => {
   };
 };
 
-const safeHref = (escapedUrl) => {
+const safeHref = (escapedUrl, saveSrc) => {
   // The URL has been through esc(), so a query's & is &amp; here. Undo that
   // before parsing; the parsed URL is escaped again on the way out.
   let parsed;
@@ -133,14 +133,14 @@ const safeHref = (escapedUrl) => {
   const isSave = parsed.hostname === 'app.theplot.tv' && parsed.pathname === '/save';
   // The letter's save links say src=newsletter. On the site the same link is a
   // What's On save, so it is counted as one.
-  if (isSave) parsed.searchParams.set('src', SAVE_SRC);
+  if (isSave) parsed.searchParams.set('src', saveSrc);
   return { href: esc(parsed.toString()), isSave };
 };
 
-const inlineHtml = (raw) => {
+const inlineHtml = (raw, saveSrc) => {
   let html = esc(raw);
   html = html.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, (_whole, text, url) => {
-    const link = safeHref(url);
+    const link = safeHref(url, saveSrc);
     if (!link) return text;
     return `<a href="${link.href}"${link.isSave ? ' data-cta="article_save"' : ''}>${text}</a>`;
   });
@@ -165,12 +165,13 @@ export const THE_WEEK_CSS = `
 /**
  * Render one stored block as HTML for the article page.
  * @param {string} text
- * @param {{ lede?: boolean }} [opts]
+ * @param {{ lede?: boolean, saveSrc?: string }} [opts] saveSrc is the `src` a save link is counted under
  */
-export const renderTheWeekBlock = (text, { lede = false } = {}) => {
+export const renderTheWeekBlock = (text, { lede = false, saveSrc = SAVE_SRC } = {}) => {
   const raw = String(text ?? '').replace(/\r\n/g, '\n').trim();
   if (!raw || GIF_LINE.test(raw)) return '';
   const lines = raw.split('\n');
+  const inline = (part) => inlineHtml(part, saveSrc);
 
   const image = raw.match(IMAGE_BLOCK);
   if (image) {
@@ -182,16 +183,16 @@ export const renderTheWeekBlock = (text, { lede = false } = {}) => {
     return `<div class="tw-video"><iframe src="https://www.youtube-nocookie.com/embed/${trailer[1]}?rel=0" title="Watch the official trailer" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div>`;
   }
   const heading = lines.length === 1 ? raw.match(HEADING_BLOCK) : null;
-  if (heading) return `<h2>${inlineHtml(heading[2])}</h2>`;
-  if (raw.startsWith(CAPTION_PREFIX)) return `<p class="tw-cap">${inlineHtml(raw)}</p>`;
-  if (raw.startsWith(CREDIT_PREFIX)) return `<p class="tw-credit">${inlineHtml(raw)}</p>`;
+  if (heading) return `<h2>${inline(heading[2])}</h2>`;
+  if (raw.startsWith(CAPTION_PREFIX)) return `<p class="tw-cap">${inline(raw)}</p>`;
+  if (raw.startsWith(CREDIT_PREFIX)) return `<p class="tw-credit">${inline(raw)}</p>`;
   if (lines.every((line) => /^\d+\.\s+/.test(line))) {
-    return `<ol>${lines.map((line) => `<li>${inlineHtml(line.replace(/^\d+\.\s+/, ''))}</li>`).join('')}</ol>`;
+    return `<ol>${lines.map((line) => `<li>${inline(line.replace(/^\d+\.\s+/, ''))}</li>`).join('')}</ol>`;
   }
   if (lines.every((line) => /^[-*]\s+/.test(line))) {
-    return `<ul>${lines.map((line) => `<li>${inlineHtml(line.replace(/^[-*]\s+/, ''))}</li>`).join('')}</ul>`;
+    return `<ul>${lines.map((line) => `<li>${inline(line.replace(/^[-*]\s+/, ''))}</li>`).join('')}</ul>`;
   }
-  return `<p${lede ? ' class="lede"' : ''}>${inlineHtml(lines.join(' '))}</p>`;
+  return `<p${lede ? ' class="lede"' : ''}>${inline(lines.join(' '))}</p>`;
 };
 
 /** A block's words with the markdown taken out, for word counts and excerpts. */
