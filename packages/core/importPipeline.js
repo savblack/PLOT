@@ -130,7 +130,7 @@ export function createImportReporter({ entry = IMPORT_ENTRY_POINTS.IMPORT_PAGE, 
     abandoned(reason) {
       reportImport('abandoned', { source: 'letterboxd', entry, reason });
     },
-    /** @param {'started' | 'completed' | 'failed'} stage @param {{ source: string, count?: number, failed_count?: number, reason?: string }} props */
+    /** @param {'started' | 'completed' | 'failed'} stage @param {{ source: string, count?: number, failed_count?: number, reason?: string, job_id?: string }} props */
     report(stage, props) {
       if (stage === 'started') { startedAt = now(); writeAt = null; reportImport('started', { ...props, entry }); return; }
       reportImport(stage, { ...props, entry, ...timing() });
@@ -157,7 +157,7 @@ export function createImportReporter({ entry = IMPORT_ENTRY_POINTS.IMPORT_PAGE, 
  *
  * @param {'selected' | 'started' | 'completed' | 'failed' | 'export_opened' | 'abandoned'} stage
  * @param {{ source: string, count?: number, failed_count?: number, reason?: string, entry?: string, duration_ms?: number, write_ms?: number,
- *   error_kind?: string, error_code?: string, http_status?: number }} props
+ *   error_kind?: string, error_code?: string, http_status?: number, job_id?: string }} props
  */
 export function reportImport(stage, props) {
   try { getConfig().onImport?.({ stage, ...props }); } catch { /* analytics is best-effort */ }

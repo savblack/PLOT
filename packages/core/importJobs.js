@@ -357,12 +357,18 @@ export function noteImportJobReported(raw, jobId) {
  * a page import reports. A cancelled job reports nothing. Call it once per job
  * per device (noteImportJobReported). Never throws.
  *
- * @param {{ source: string, entry?: string, status?: string, kind?: string, phase?: string, last_error?: string | null, imported?: number, failed?: number }} job
+ * The event carries `job_id`, the import_jobs row. Someone who looks at the
+ * same finished job on the web and on their iPhone reports it from each, and
+ * nothing short of a database column can stop that; counting unique job_id
+ * gives one per job anyway.
+ *
+ * @param {{ id?: string, source: string, entry?: string, status?: string, kind?: string, phase?: string, last_error?: string | null, imported?: number, failed?: number }} job
  */
 export function reportImportJob(job) {
   const reporter = createImportReporter({ entry: job.entry });
-  if (job.status === 'failed') reporter.report('failed', { source: job.source, reason: importJobFailureReason(job) });
-  else if (job.status !== 'cancelled') reporter.report('completed', { source: job.source, count: job.imported, failed_count: job.failed });
+  const which = job.id ? { job_id: job.id } : {};
+  if (job.status === 'failed') reporter.report('failed', { source: job.source, reason: importJobFailureReason(job), ...which });
+  else if (job.status !== 'cancelled') reporter.report('completed', { source: job.source, count: job.imported, failed_count: job.failed, ...which });
 }
 
 /** @param {string} jobId */

@@ -755,7 +755,7 @@ the import page's `?from=` param.
 | `import_source_selected` | A source was tapped, before any file or account | `source`, `entry` |
 | `import_started` | The file parsed, or the account import began | `source`, `entry`, `count` (file rows) |
 | `import_completed` | The write finished and saved something. A Trakt account import uses the same event | `source`, `entry`, `count` when the result includes how many rows were written, `failed_count`, `duration_ms`, `write_ms` for file imports. When `failed_count` is above 0: `error_kind`, `error_code`, `http_status` (see below) |
-| `import_failed` | The import stopped, or saved nothing | `source`, `entry`, `reason` (an `IMPORT_FAILURE_REASONS` slug), `failed_count`, `duration_ms` once it had started. With `reason: write_failed`: `error_kind`, `error_code`, `http_status` |
+| `import_failed` | The import stopped, or saved nothing | `source`, `entry`, `reason` (an `IMPORT_FAILURE_REASONS` slug), `job_id` from a background import, `failed_count`, `duration_ms` once it had started. With `reason: write_failed`: `error_kind`, `error_code`, `http_status` |
 | `letterboxd_export_opened` | They opened Letterboxd's data export from the upload step | `source` (`letterboxd`), `entry` |
 | `letterboxd_import_abandoned` | They left the upload step without a file, or dismissed the reminder | `source` (`letterboxd`), `entry`, `reason` (`left` or `dismissed`) |
 | `onboarding_completed` | Setup saved | `region`, `seed_titles_added` (every title picked on step 1), `seen_titles_added` (how many of those were answered "Seen it" on Stage B's Pick 5; 0 on the old step 1), `services_added`, `import_source` (null unless they took the switching-apps step), `skipped` |
@@ -823,7 +823,10 @@ A background import (the card on Home) reports `import_completed` or
 shown (`reportImportJob` in `importJobs.js`). Its `reason` is read from the job
 by `importJobFailureReason`: `unreadable_file`, `empty_file`, `not_allowed`
 (the account may not import this), `match_failed`, `history_read_failed`,
-`connection_failed` or `write_failed`. **Before 2026-12-18 every failed
+`connection_failed` or `write_failed`. The event carries `job_id` (the
+`import_jobs` row): a person who sees the same finished job on the web and on
+their iPhone reports it from each, so count unique `job_id`, not events.
+**Before 2026-12-18 every failed
 background job was `write_failed`, and it was sent again on each visit to Home
 until the card was dismissed.** Do not read `reason` or count `import_failed`
 from background imports before that date; the `import_jobs` table

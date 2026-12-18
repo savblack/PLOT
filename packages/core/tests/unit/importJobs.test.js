@@ -249,11 +249,14 @@ test('a finished job is reported once per device', () => {
 test('reportImportJob sends one event with the job\'s own reason', () => {
   const sent = [];
   configure({ onImport: (event) => sent.push(event) });
-  reportImportJob({ source: 'imdb', entry: 'onboarding', status: 'failed', kind: 'file', phase: 'parse', last_error: 'Unsupported IMDb list export.' });
+  reportImportJob({ id: 'job-1', source: 'imdb', entry: 'onboarding', status: 'failed', kind: 'file', phase: 'parse', last_error: 'Unsupported IMDb list export.' });
   reportImportJob({ source: 'letterboxd', entry: 'settings', status: 'succeeded', imported: 12, failed: 1 });
   reportImportJob({ source: 'trakt', entry: 'settings', status: 'cancelled' });
   configure({ onImport: undefined });
   assert.equal(sent.length, 2);
   assert.deepEqual({ stage: sent[0].stage, source: sent[0].source, reason: sent[0].reason, entry: sent[0].entry }, { stage: 'failed', source: 'imdb', reason: 'unreadable_file', entry: 'onboarding' });
+  // job_id lets PostHog count a job once when two devices each report it.
+  assert.equal(sent[0].job_id, 'job-1');
+  assert.equal('job_id' in sent[1], false);
   assert.deepEqual({ stage: sent[1].stage, source: sent[1].source, count: sent[1].count, failed_count: sent[1].failed_count }, { stage: 'completed', source: 'letterboxd', count: 12, failed_count: 1 });
 });
