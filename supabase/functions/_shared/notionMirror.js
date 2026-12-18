@@ -7,6 +7,7 @@
 //
 import { BOT_MARKER, HELP_TEXT } from './reviewCommands.js';
 import { applyArticleAction, applyWeekAction } from './reviewActions.js';
+import { isTheWeek } from './theWeek.js';
 import {
   CREATE_LIMIT,
   PROPS,
@@ -300,6 +301,8 @@ export async function sweepNotion(supabase, opts) {
 
   let created = 0;
   for (const post of pending ?? []) {
+    // The weekly letter publishes without review and has no page here.
+    if (isTheWeek(post)) continue;
     const existing = index.byPostId.get(post.id);
     if (existing) {
       counts.adopted++;

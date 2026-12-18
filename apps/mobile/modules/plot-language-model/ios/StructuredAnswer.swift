@@ -98,13 +98,28 @@ enum StructuredAnswer {
         to: prompt,
         schema: schema,
         includeSchemaInPrompt: true,
-        options: GenerationOptions(samplingMode: .greedy)
+        options: Self.greedyOptions()
       )
       return response.content.jsonString
     }
     #endif
     throw StructuredAnswerError.unavailable
   }
+
+  #if canImport(FoundationModels)
+  // Greedy sampling, so the same sentence reads the same way twice. Apple
+  // renamed this argument between SDKs: the iOS 26.5 SDK (Xcode 26.5, the one
+  // EAS builds with) calls it `sampling:`, the iOS 27 SDK (Swift 6.4) calls it
+  // `samplingMode:`. The compiler version tells them apart.
+  @available(iOS 26.0, macOS 26.0, *)
+  private static func greedyOptions() -> GenerationOptions {
+    #if compiler(>=6.4)
+    return GenerationOptions(samplingMode: .greedy)
+    #else
+    return GenerationOptions(sampling: .greedy)
+    #endif
+  }
+  #endif
 
   #if canImport(FoundationModels)
   @available(iOS 26.0, macOS 26.0, *)
