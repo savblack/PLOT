@@ -144,12 +144,16 @@ function MoodRow({ label, radio = false, action = null, children }) {
    its everyday name, a length, a decade, a rating, a language, where it
    streams. The browser has no language model of its own, so nothing is asked
    of one: a sentence the rules cannot read says so under the field and changes
-   nothing, and nothing typed leaves the page. One that is read sets the
+   nothing. Only a subject's words leave the page (see below). One that is read sets the
    card's chips and draws, exactly as Pick would (Free: the day's one pick,
-   then the gate). `hasSaved`: the viewer has anything on their watchlist. */
+   then the gate). `hasSaved`: the viewer has anything on their watchlist.
+   What the sentence is about ("movies about zoos") is looked up as a TMDB
+   keyword through Plot's proxy, and shows as a chip under the field for as
+   long as it is part of the request; pressing the chip takes it off. */
 function DescribeField({ picker, premium, hasSaved }) {
   const [text, setText] = useState('');
   const [missed, setMissed] = useState(false);
+  const subjects = picker.options.subjects ?? [];
   const submit = async (event) => {
     event.preventDefault();
     if (!text.trim()) return;
@@ -167,6 +171,14 @@ function DescribeField({ picker, premium, hasSaved }) {
         ariaLabel={T.describe.label}
       />
       <p className="tonight-describe-note" role="status">{missed ? T.describe.notUnderstood : ''}</p>
+      {subjects.length > 0 && (
+        <ChipRow className="tonight-chips" role="group" aria-label={T.describe.label}>
+          {subjects.map(s => (
+            <Chip key={s.name} size="sm" label={T.chips.about(s.name)} selected
+              onClick={() => picker.setOption('subjects', subjects.filter(x => x !== s))} />
+          ))}
+        </ChipRow>
+      )}
     </form>
   );
 }
@@ -362,7 +374,8 @@ function Results({ picker, onOpen, reveal, actions, onKeepFinding }) {
       <div className="tonight-results-head">
         <h2 className="discover-section-title">{T.heading[pickerTimeOfDay()]}</h2>
         <div className="tonight-results-actions">
-          {/* A1: save the answers as a smart list, beside Save search (the snapshot). */}
+          {/* A1: save the answers as a smart list, beside Save search (the snapshot).
+              Not offered for a typed subject: smart list rules cannot hold one. */}
           {onKeepFinding && <span className="tonight-keep-hint">{T.createSmartListHint}</span>}
           {picker.canSave && (
             <button type="button" className={`btn btn-secondary btn-sm tonight-save${picker.isSaved ? ' saved' : ''}`}
@@ -449,7 +462,7 @@ export function TonightPage({ premium, picker, onOpen, navigate, actions, smartL
           ) : spinning ? <Finding picker={picker} />
             : inResults ? (
               <Results picker={picker} onOpen={onOpen} reveal={reveal} actions={actions}
-                onKeepFinding={smartList && premium && picker.phase === 'results' ? () => setKeepFinding(true) : null} />
+                onKeepFinding={smartList && premium && picker.phase === 'results' && !picker.options.subjects?.length ? () => setKeepFinding(true) : null} />
             ) : <TonightShelves picker={picker} premium={premium} useShelves={useShelves} />}
         </div>
       </div>
