@@ -25,6 +25,9 @@
   //               added 2026-12-16, deletes title/ objects after 35 days.
   //   SITE_META   KV namespace plot-site-cache (084fb718864944dd9ec6816924e193ea),
   //               for small rarely written markers; unused so far
+  //   TITLE_GUARD service binding to Worker plot-title-guard (added
+  //               2026-12-18): load guards for title pages
+  //               (functions/_lib/loadGuard.js, apps/web/workers/title-guard)
   // Local dev runs without them, and the code then behaves as before.
   "compatibility_date": "2025-06-01"
 }

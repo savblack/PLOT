@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { titlePage, isCrawler, _resetAllowlistForTest } from './title.js';
+import { _resetGuardsForTest } from './loadGuard.js';
 import { renderTitlePage } from './titleRenderer.generated.js';
 
 // TMDB returned this ID and title through Plot's Worker on 2026-10-13.
@@ -536,6 +537,94 @@ test('a failed render in a data centre with no copy serves the R2 copy, up to 30
     ageObjects(bucket, 11 * DAY);
     assert.ok((await get('https://theplot.tv/movie/cacheable-title')).status >= 500);
   }, () => (failing ? DOWN() : PAGE()), { SITE_CACHE: bucket });
+});
+
+// Load guards (16 Dec 2026 outage): a visitor limit on fresh renders, and a
+// site-wide budget on database requests. Both answered by TITLE_GUARD.
+const IP = { 'CF-Connecting-IP': '203.0.113.9' };
+// A stand-in for the TITLE_GUARD service binding (also in loadGuard.test.js).
+function fakeGuard({ visitor = () => true, budget = () => true, fail = false } = {}) {
+  const calls = [];
+  return {
+    calls,
+    async fetch(request) {
+      const path = new URL(request.url).pathname;
+      calls.push(path);
+      if (fail) throw new Error('guard down');
+      if (path === '/visitor') return Response.json({ allowed: visitor(request.headers.get('x-plot-client-ip')) });
+      const granted = budget();
+      return Response.json({ granted, retryAfter: granted ? 0 : 30 });
+    },
+  };
+}
+const supabaseCalls = (calls) => calls.filter((u) => u.pathname.endsWith('/title-page')).length;
+
+test('a limited visitor gets a stored copy or a 429, and never reaches the function', async () => {
+  _resetGuardsForTest();
+  let limited = false;
+  const guard = fakeGuard({ visitor: () => !limited });
+  await withCache(async ({ get, cache, calls, settle }) => {
+    // Nothing stored yet: a 429 with Retry-After, and no function call.
+    limited = true;
+    const refused = await get('https://theplot.tv/movie/cacheable-title', { country: 'US' }, 'cacheable-title', 'movie', 'GET', IP);
+    assert.equal(refused.status, 429);
+    assert.equal(refused.headers.get('retry-after'), '60');
+    assert.equal(supabaseCalls(calls), 0);
+    assert.equal(cache.store.size, 0);
+    // Another visitor renders and stores the page.
+    _resetGuardsForTest();
+    limited = false;
+    await get('https://theplot.tv/movie/cacheable-title', { country: 'US' }, 'cacheable-title', 'movie', 'GET', { 'CF-Connecting-IP': '198.51.100.4' });
+    await settle();
+    const rendered = supabaseCalls(calls);
+    assert.ok(rendered > 0);
+    // A stored copy is served to anyone, limited or not, without asking the guard.
+    limited = true;
+    const asked = guard.calls.length;
+    const hit = await get('https://theplot.tv/movie/cacheable-title', { country: 'US' }, 'cacheable-title', 'movie', 'GET', IP);
+    assert.equal(hit.status, 200);
+    assert.equal(guard.calls.length, asked);
+    // Once that copy has expired, the limited visitor gets it as a stale-error copy.
+    ageEntries(cache, 20 * DAY);
+    const old = await get('https://theplot.tv/movie/cacheable-title', { country: 'US' }, 'cacheable-title', 'movie', 'GET', IP);
+    assert.equal(old.status, 200);
+    assert.equal(old.headers.get('x-plot-cache'), 'stale-error');
+    assert.equal(supabaseCalls(calls), rendered);
+  }, () => PAGE(), { TITLE_GUARD: guard });
+  _resetGuardsForTest();
+});
+
+test('a closed database budget answers 503 with Retry-After, or the stored copy', async () => {
+  _resetGuardsForTest();
+  let open = true;
+  const guard = fakeGuard({ budget: () => open });
+  await withCache(async ({ get, cache, calls, settle }) => {
+    open = false;
+    const busy = await get('https://theplot.tv/movie/cacheable-title', { country: 'US' }, 'cacheable-title', 'movie', 'GET', IP);
+    assert.equal(busy.status, 503);
+    assert.equal(busy.headers.get('retry-after'), '60');
+    assert.equal(supabaseCalls(calls), 0);
+    _resetGuardsForTest();
+    open = true;
+    await get('https://theplot.tv/movie/cacheable-title', { country: 'US' }, 'cacheable-title', 'movie', 'GET', IP);
+    await settle();
+    ageEntries(cache, 20 * DAY);
+    open = false;
+    const old = await get('https://theplot.tv/movie/cacheable-title', { country: 'US' }, 'cacheable-title', 'movie', 'GET', IP);
+    assert.equal(old.status, 200);
+    assert.equal(old.headers.get('x-plot-cache'), 'stale-error');
+  }, () => PAGE(), { TITLE_GUARD: guard });
+  _resetGuardsForTest();
+});
+
+test('a guard that is down never stops a page rendering', async () => {
+  _resetGuardsForTest();
+  await withCache(async ({ get, calls }) => {
+    const res = await get('https://theplot.tv/movie/cacheable-title', { country: 'US' }, 'cacheable-title', 'movie', 'GET', IP);
+    assert.equal(res.status, 200);
+    assert.ok(supabaseCalls(calls) > 0);
+  }, () => PAGE(), { TITLE_GUARD: fakeGuard({ fail: 'throw' }) });
+  _resetGuardsForTest();
 });
 
 test('cacheable: only pages and canonical redirects the function marked shareable', () => {

@@ -9,6 +9,7 @@ import { renderTitlePage, ADULT_RULES_VERSION } from './titleRenderer.generated.
 import { readThrough, tierKey, peek, put } from './sharedCache.js';
 import { TIERS, isSettled } from './titleCachePolicy.js';
 import { ageSeconds, durableFrom, readDurable, refreshDurable, servedDurable } from './durableStore.js';
+import { admitVisitor, takeDbToken } from './loadGuard.js';
 
 // Bumped 2026-12-13 when the SEO recovery stack (keep-list, US default region,
 // kept-page Plot content, editor summaries) was rebuilt on top of the
@@ -67,11 +68,20 @@ let allowlistMemory = { keys: null, at: 0, stale: false };
 // outside Cloudflare (local node tests), where every read loads directly.
 // `auth` is what every call to the Edge Function carries (proxy.js): the
 // publishable key, plus the caller secret when this project has one set.
+// `env` is kept for the load guards (loadGuard.js).
 function sharedCtx(origin, waitUntil, env) {
-  return { cache: globalThis.caches && globalThis.caches.default, waitUntil, origin, auth: titlePageHeaders(env), durable: durableFrom(env) };
+  return { cache: globalThis.caches && globalThis.caches.default, waitUntil, origin, auth: titlePageHeaders(env), durable: durableFrom(env), env };
+}
+
+// Every request title pages make to Supabase first asks the site-wide database
+// budget (loadGuard.js). A refusal is a failed read: nothing is stored, and the
+// caller serves what it already holds.
+async function budgetOrThrow(shared) {
+  if (!(await takeDbToken(shared?.env))) throw new Error('database budget closed');
 }
 
 async function fetchAllowlist(shared) {
+  await budgetOrThrow(shared);
   const res = await fetch(`${UPSTREAM}?index-allowlist=1`, { headers: { accept: 'application/json', ...(shared?.auth || AUTH_HEADERS) } });
   if (!res.ok) throw new Error('allowlist unavailable');
   const body = await res.json();
@@ -218,6 +228,7 @@ async function loadTitleRecord(type, id, shared) {
 }
 
 async function fetchPlotContent(type, id, genres, shared) {
+  await budgetOrThrow(shared);
   const contentUrl = new URL(UPSTREAM);
   contentUrl.searchParams.set('plot-content', '1');
   contentUrl.searchParams.set('type', type);
@@ -334,14 +345,30 @@ function forSlug(hit, rawType, slug) {
   });
 }
 
+/** Thrown when a visitor may not cause another fresh render yet (loadGuard.js). */
+class VisitorLimited extends Error {}
+
+/** What a render that threw becomes: 429 for a limited visitor, else the 502 fallback. */
+function failedRender(err) {
+  if (!(err instanceof VisitorLimited)) return htmlError(502, FALLBACK);
+  const response = htmlError(429, FALLBACK);
+  response.headers.set('Retry-After', '60');
+  return response;
+}
+
+/** A failed or refused render, answered from the last good copy when there is one. */
+function needsStoredCopy(response) {
+  return response.status >= 500 || response.status === 429;
+}
+
 /**
  * @param {Request} request
  * @param {'movie' | 'tv'} type
  * @param {string} slug
  * @param {(promise: Promise<unknown>) => void} [waitUntil] Pages Functions' context.waitUntil,
  *   so storing a page never delays the reader. Without it the store is awaited.
- * @param {{ PLOT_PAGES_SHARED_SECRET?: string, SITE_CACHE?: R2Bucket }} [env] Pages Functions' context.env. The secret goes to the Edge Function; with SITE_CACHE bound, the content tier and
- *   the last good indexable page are also kept in R2.
+ * @param {{ PLOT_PAGES_SHARED_SECRET?: string, SITE_CACHE?: R2Bucket, TITLE_GUARD?: Fetcher }} [env] Pages Functions' context.env. The secret goes to the Edge Function; with SITE_CACHE bound, the content tier and
+ *   the last good indexable page are also kept in R2; with TITLE_GUARD bound, the load guards apply.
  */
 export async function titlePage(request, type, slug, waitUntil, env) {
   const rawType = type === 'tv' ? 'tv' : 'movie';
@@ -404,7 +431,11 @@ export async function titlePage(request, type, slug, waitUntil, env) {
   const durableKey = id
     ? `title/${rawType}/${id}?k=id&r=${country}&v=${TITLE_CACHE_VERSION}&a=${ADULT_RULES_VERSION}`
     : `title/${rawType}/${encodeURIComponent(slug || '')}?r=${country}&v=${TITLE_CACHE_VERSION}&a=${ADULT_RULES_VERSION}`;
+  // A fresh render (never a stored copy) first asks whether this visitor may
+  // cause one (loadGuard.js), once per request however many renders it takes.
+  let admitted;
   const renderSlug = async (as) => {
+    if (!(await (admitted ??= admitVisitor(env, request)))) throw new VisitorLimited();
     const page = await renderTitle(rawType, as, country, paramsFor(as), shared);
     // Only an indexable 200 is kept, and it is stamped with its slug first.
     if (shared.durable && method === 'GET' && durableWorthy(id ? named(page, as) : page)) {
@@ -427,10 +458,10 @@ export async function titlePage(request, type, slug, waitUntil, env) {
     let response;
     try {
       response = await render();
-    } catch {
-      response = htmlError(502, FALLBACK);
+    } catch (err) {
+      response = failedRender(err);
     }
-    if (response.status >= 500) {
+    if (needsStoredCopy(response)) {
       const old = cache && await lastGood(cache, cacheKey, { maxAgeSeconds: STALE_ERROR_SECONDS });
       if (old) return old;
       const stored = await readDurable(shared.durable, durableKey);
@@ -469,14 +500,14 @@ export async function titlePage(request, type, slug, waitUntil, env) {
   let response;
   try {
     response = await renderSlug(slug);
-  } catch {
-    response = htmlError(502, FALLBACK);
+  } catch (err) {
+    response = failedRender(err);
   }
-  if (cache && response.status >= 500) {
+  if (cache && needsStoredCopy(response)) {
     const old = await lastGood(cache, cacheKey, { maxAgeSeconds: STALE_ERROR_SECONDS });
     if (old) return forSlug(old, rawType, slug);
   }
-  if (response.status >= 500) {
+  if (needsStoredCopy(response)) {
     // Then R2's last good page, when bound. It holds the canonical page for the
     // title, stamped with its slug, so a variant slug still gets the redirect.
     const stored = await readDurable(shared.durable, durableKey);
@@ -517,7 +548,10 @@ async function renderTitle(rawType, slug, country, params, shared = sharedCtx(un
   // title goes through Supabase once a week per data centre, not on every
   // rebuild (titleCachePolicy.js, tier seed). The other rebuilds go direct.
   const seedKey = tierKey('seed', rawType + ':' + titleId, TITLE_CACHE_VERSION);
-  const seedSitemap = sampled && !(await peek(shared.cache, seedKey));
+  // Seeding is optional: with the database budget closed the page goes direct.
+  // The budget taken here pays for the first call to the renderer below.
+  let prepaid = sampled && !(await peek(shared.cache, seedKey)) && await takeDbToken(shared.env);
+  const seedSitemap = prepaid;
   if (!seedSitemap) {
     try {
       response = await directTitlePage(rawType, slug, country, shared);
@@ -529,11 +563,16 @@ async function renderTitle(rawType, slug, country, params, shared = sharedCtx(un
     const upstreamParams = new URLSearchParams(params);
     const hint = await keepHintFor(rawType, titleId, shared);
     if (hint) upstreamParams.set('keep', hint);
-    const get = () => fetch(`${UPSTREAM}?${upstreamParams.toString()}`, {
-      redirect: 'manual',
-      headers: { accept: 'text/html', ...(shared.auth || AUTH_HEADERS) },
-      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-    });
+    let refused = false;
+    const get = async () => {
+      if (prepaid) prepaid = false;
+      else if (!(await takeDbToken(shared.env))) { refused = true; throw new Error('database budget closed'); }
+      return fetch(`${UPSTREAM}?${upstreamParams.toString()}`, {
+        redirect: 'manual',
+        headers: { accept: 'text/html', ...(shared.auth || AUTH_HEADERS) },
+        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+      });
+    };
     let upstream;
     try {
       upstream = await get();
@@ -542,7 +581,12 @@ async function renderTitle(rawType, slug, country, params, shared = sharedCtx(un
       try {
         upstream = await get();
       } catch {
-        return htmlError(502, FALLBACK);
+        if (!refused) return htmlError(502, FALLBACK);
+        // The database budget is closed for this minute: a 503 with
+        // Retry-After tells crawlers to come back rather than drop the page.
+        const busy = htmlError(503, FALLBACK);
+        busy.headers.set('Retry-After', '60');
+        return busy;
       }
     }
 
