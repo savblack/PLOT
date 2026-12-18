@@ -18,7 +18,7 @@ import './HomeStageB.css';
 
 const H = HOME_STAGE_B;
 
-function Cover({ path, title, kind, size = 'w342' }) {
+export function Cover({ path, title, kind, size = 'w342' }) {
   return (
     <span className={`hb-cover${path ? '' : ' hb-cover--bare'}`}>
       {path
@@ -29,7 +29,7 @@ function Cover({ path, title, kind, size = 'w342' }) {
   );
 }
 
-function ShelfHeader({ id, title, sub, seeAll, onSeeAll }) {
+export function ShelfHeader({ id, title, sub, seeAll, onSeeAll }) {
   return (
     <div className="hb-shelf-head">
       <div className="hb-shelf-titles">
@@ -185,7 +185,7 @@ function UpNextCard({ row, upNext }) {
   );
 }
 
-function PosterCard({ item, kind, meta, saved, onOpen, onToggleSave }) {
+export function PosterCard({ item, kind, meta, saved, onOpen, onToggleSave }) {
   const title = item.title || item.name || '';
   return (
     <li className="hb-card">
@@ -220,7 +220,7 @@ function ForYouCard({ forYou, kinds }) {
         <p className="hb-foryou-reason">{[reason, detail].filter(Boolean).join(' ')}</p>
         <div className="hb-foryou-actions">
           <button type="button" className="hb-btn hb-btn--accent" onClick={forYou.onWant} disabled={forYou.saved || forYou.busy}>
-            <Icon name={forYou.saved ? 'check' : 'bookmark'} size={16} />
+            {forYou.saved && <Icon name="check" size={16} />}
             <span>{forYou.saved ? H.forYou.saved : H.forYou.want}</span>
           </button>
           {forYou.hasNext && (
@@ -256,7 +256,7 @@ function ForYouCard({ forYou, kinds }) {
  * }} props  `state`: Home before it has loaded, with nothing to show, or after
  *   a load failed (Figma "States / Home"). Then only `head.title` is read.
  */
-export default function HomeStageBView({ mode, head, kinds, setup, upNext, forYou, releases, rails, cards, state = null, notice = null }) {
+export default function HomeStageBView({ mode, head, kinds, setup, upNext, forYou, releases, rails, cards, state = null, notice = null, shelves = null }) {
   if (state) {
     return (
       <div className="hb-page hb-page--state">
@@ -308,6 +308,9 @@ export default function HomeStageBView({ mode, head, kinds, setup, upNext, forYo
           </ul>
         </section>
       )}
+
+      {/* Returning accounts: the discovery shelves, calendar and charts (HomeShelvesStageB). */}
+      {shelves}
 
       {rails.filter(rail => rail.items.length > 0).map(rail => (
         <section key={rail.id} className="hb-shelf" aria-labelledby={`hb-rail-${rail.id}`}>

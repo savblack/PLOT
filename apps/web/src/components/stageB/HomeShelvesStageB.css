@@ -1,0 +1,97 @@
+/* Stage B Home, under Out this week (Figma "Proposal / Web Home"): the Library,
+   On this day, calendar and chart panels. Phone layout first. Panels keep their
+   buttons on the right as round icon buttons so the panel's width carries the
+   content; on a phone the buttons drop below it. */
+
+.hs-panel {
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: var(--surface);
+}
+.hs-copy { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.hs-heading { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 20px; line-height: 26px; letter-spacing: -0.015em; }
+.hs-body { margin: 0; font-size: 14px; line-height: 20px; color: var(--text-secondary); }
+.hs-status { margin: 8px 0 0; font-size: 13px; line-height: 18px; color: var(--text-secondary); }
+
+/* Round icon buttons */
+.hs-rail { display: flex; flex-direction: row; gap: 10px; margin-left: auto; }
+.hs-round {
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.hs-round:hover:not(:disabled) { background: var(--surface-raised); }
+.hs-round.is-on { border-color: transparent; background: var(--accent-fill); color: var(--on-accent-fill); }
+.hs-round.is-on:hover:not(:disabled) { background: var(--accent-fill-hover); }
+.hs-round:disabled { cursor: default; opacity: 0.6; }
+.hs-round:focus-visible, .hs-platform:focus-visible, .hs-segment-btn:focus-visible, .hs-chart-row:focus-visible, .hs-day-card:focus-visible, .hs-poster-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Library */
+.hs-fan { display: flex; }
+.hs-fan-poster { width: 72px; aspect-ratio: 2 / 3; margin-left: -20px; border-radius: 12px; overflow: hidden; border: 2px solid var(--surface); background: var(--surface-raised); }
+.hs-fan-poster:first-child { margin-left: 0; }
+.hs-fan-poster img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+/* On this day */
+.hs-poster-open { width: 96px; flex: 0 0 96px; padding: 0; border: none; background: none; cursor: pointer; border-radius: var(--radius-md); }
+
+/* Calendar */
+.hs-panel--week { align-items: stretch; }
+.hs-days { flex: 1 1 100%; list-style: none; margin: 0; padding: 0; display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; }
+.hs-days::-webkit-scrollbar { display: none; }
+.hs-day { flex: 1 0 84px; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 10px; border-radius: 16px; background: var(--surface-raised); }
+.hs-day.is-today { background: var(--accent-dim); }
+.hs-day-label { font-size: 13px; font-weight: 600; line-height: 18px; text-align: center; color: var(--text-secondary); }
+.hs-day.is-today .hs-day-label { color: var(--accent-text); }
+.hs-day-card { display: flex; flex-direction: column; gap: 6px; padding: 0; border: none; background: none; font: inherit; color: inherit; text-align: center; cursor: pointer; border-radius: 12px; }
+.hs-day-card--empty { cursor: default; }
+.hs-day-poster { display: block; aspect-ratio: 2 / 3; border-radius: 12px; overflow: hidden; background: var(--surface); }
+.hs-day-poster img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.hs-day-bare { display: flex; height: 100%; align-items: flex-end; padding: 6px; font-size: 12px; font-weight: 600; text-align: left; }
+.hs-day-title { font-size: 12px; font-weight: 600; line-height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hs-day-card--empty .hs-day-title { font-weight: 500; color: var(--text-muted); }
+
+/* Chart */
+.hs-panel--chart { flex-direction: column; align-items: stretch; }
+.hs-chart-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.hs-platforms { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; }
+.hs-platform { box-sizing: border-box; flex: 0 0 auto; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 8px; border: 2px solid transparent; border-radius: var(--radius-pill); background: var(--surface-raised); color: var(--text-primary); font-weight: 700; cursor: pointer; overflow: hidden; }
+.hs-platform img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.hs-platform.is-on { border-color: var(--accent); }
+.hs-segment { display: inline-flex; padding: 4px; gap: 4px; border-radius: var(--radius-pill); background: var(--surface-raised); }
+.hs-segment-btn { min-height: 36px; padding: 6px 18px; border: none; border-radius: var(--radius-pill); background: none; font: inherit; font-size: 13px; font-weight: 600; line-height: 18px; color: var(--text-primary); cursor: pointer; }
+.hs-segment-btn.is-on { background: var(--accent-fill); color: var(--on-accent-fill); }
+.hs-chart-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.hs-chart-row { width: 100%; display: flex; align-items: center; gap: 16px; padding: 8px 4px; border: none; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; border-radius: 12px; }
+.hs-chart-row:hover { background: var(--surface-raised); }
+.hs-rank { flex: 0 0 28px; font-family: var(--font-display); font-weight: 600; font-size: 18px; line-height: 24px; color: var(--text-muted); }
+.hs-rank.is-top { color: var(--accent-text); }
+.hs-chart-poster { flex: 0 0 40px; aspect-ratio: 2 / 3; border-radius: 8px; overflow: hidden; background: var(--surface-raised); }
+.hs-chart-poster img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.hs-chart-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.hs-chart-title { font-size: 16px; font-weight: 600; line-height: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hs-chart-sub { font-size: 13px; font-weight: 500; line-height: 18px; color: var(--text-muted); }
+
+@media (min-width: 1024px) {
+  .hs-panel { padding: 24px; gap: 24px; flex-wrap: nowrap; }
+  .hs-rail { flex-direction: column; }
+  .hs-panel--week .hs-days { flex: 1 1 auto; }
+  .hs-panel--chart { flex-wrap: wrap; }
+  .hs-fan-poster { width: 96px; }
+  .hs-poster-open { width: 120px; flex-basis: 120px; }
+  .hs-day { flex: 1 1 0; padding: 12px; }
+}

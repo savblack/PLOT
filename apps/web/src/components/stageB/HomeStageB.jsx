@@ -26,6 +26,7 @@ import { readStorage, writeStorage } from '../../utils/storage.js';
 import { track, EVENTS } from '../../lib/analytics.js';
 import TrialStageBNotice from './TrialStageBNotice.jsx';
 import HomeStageBView from './HomeStageBView.jsx';
+import HomeShelvesStageB from './HomeShelvesStageB.jsx';
 import ServicesDialog from './ServicesDialog.jsx';
 
 const H = HOME_STAGE_B;
@@ -161,10 +162,10 @@ export default function HomeStageB() {
         ? [{ id: 'because-saved', title: H.becauseSaved.title(seed.title), sub: H.becauseSaved.sub, items: similar }]
         : [{ id: 'popular', title: H.popular.title, sub: H.popular.sub, items: railTitles(sources.popular, { owned: railOwned }) }];
     }
-    return recs.because
-      ? [{ id: 'because-loved', title: H.becauseLoved.title(recs.because.seed.title), sub: H.becauseLoved.sub, items: railTitles(recs.because.items, { owned: railOwned }), seeAll: H.becauseLoved.seeAll, onSeeAll: () => navigateTo('for-you') }]
-      : [];
-  }, [railOwned, mode, sources.popular, sources.similar, seed, recs.because, navigateTo]);
+    // Returning accounts: the For You banner and the shelves under Out this week (HomeShelvesStageB)
+    // carry the page. The "Because you loved" row is not on it (Savannah, 16 Dec 2026).
+    return [];
+  }, [railOwned, mode, sources.popular, sources.similar, seed]);
 
   const picks = useMemo(
     () => (mode === 'returning' && railOwned ? homeForYouPicks({ forYou: recs.forYou, because: recs.because, popular: sources.popular, owned: railOwned }) : []),
@@ -290,6 +291,17 @@ export default function HomeStageB() {
         releases={releases}
         rails={rails}
         cards={cards}
+        shelves={mode === 'returning' ? (
+          <HomeShelvesStageB
+            todayStr={todayStr}
+            events={events}
+            kinds={KINDS}
+            watchlist={watchlist}
+            reminders={{ on: alerts.on, busy: alerts.busy, turnOn: alerts.turnOn }}
+            openPanel={openPanel}
+            navigateTo={navigateTo}
+          />
+        ) : null}
       />
       {servicesOpen && userId && (
         <ServicesDialog

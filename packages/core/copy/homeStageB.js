@@ -161,6 +161,16 @@ export const HOME_STAGE_B = {
     streaming: { title: 'Now on streaming', sub: 'Just left cinemas, now to rent or buy' },
     anticipated: { title: 'Most anticipated', sub: 'Coming soon' },
     captions: { tv: 'TV', movie: 'Movie', rentOrBuy: 'Movie · Rent or buy', comingSoon: 'Movie · Coming soon' },
+    // The web Home's Library and Calendar panels (Figma "Proposal / Web Home"). The Library
+    // panel is about what is saved for later: what is in progress is Up next's job.
+    saved: {
+      title: 'Your library',
+      sub: (n) => `${n} saved`,
+      heading: 'Saved for later',
+      body: (n) => `${n} on your want to watch list, ready when you are.`,
+      open: 'Open library',
+    },
+    week: { title: 'This week on your calendar', sub: 'Releases from your list', nothingOut: 'Nothing out', open: 'Open calendar' },
     charts: {
       title: 'Top 10 by platform',
       sub: 'Official chart for your region',

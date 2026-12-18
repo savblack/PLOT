@@ -26,10 +26,13 @@ function followLink(event, go) {
   go();
 }
 
+// Search is a round button next to the bell (Savannah, 18 Dec 2026), not one of the destinations.
+const NAV_ITEMS = STAGE_B_NAV_ITEMS.filter(item => item.id !== 'search');
+
 function NavLinks({ currentView, onNavigate, className, labelled }) {
   return (
     <ul className={className}>
-      {STAGE_B_NAV_ITEMS.map(({ id, label, icon }) => {
+      {NAV_ITEMS.map(({ id, label, icon }) => {
         const active = isActiveView(currentView, id);
         return (
           <li key={id}>
@@ -61,6 +64,7 @@ function NavLinks({ currentView, onNavigate, className, labelled }) {
  */
 export default function StageBNav({ currentView, onNavigate, unread = 0, signedIn = true, account = null }) {
   const bellActive = isActiveView(currentView, 'notifications');
+  const searchActive = isActiveView(currentView, 'search');
   return (
     <>
       <header className="sbn-top">
@@ -73,6 +77,15 @@ export default function StageBNav({ currentView, onNavigate, unread = 0, signedI
           <NavLinks currentView={currentView} onNavigate={onNavigate} className="sbn-pill" labelled />
         </nav>
         <div className="sbn-right">
+          <a
+            href={pathForView('search')}
+            className={`sbn-round${searchActive ? ' is-active' : ''}`}
+            aria-label={APP_SHELL.search}
+            aria-current={searchActive ? 'page' : undefined}
+            onClick={(event) => followLink(event, () => onNavigate('search'))}
+          >
+            <Icon name="search" size={20} />
+          </a>
           {signedIn && (
             <a
               href={pathForView('notifications')}

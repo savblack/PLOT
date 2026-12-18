@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import HomeStageBView from '../components/stageB/HomeStageBView.jsx';
+import HomeShelvesStageBView from '../components/stageB/HomeShelvesStageBView.jsx';
 import { ONBOARDING_FLOW } from '../copy/onboardingFlow.js';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
 import { STATE_STAGE_B } from '@plot/core/copy/stateStageB.js';
@@ -38,6 +39,17 @@ const RELEASES = [
   { key: 'tv:-42', tmdbId: -42, mediaType: 'tv', kind: 'anime', title: 'Salt and Ink', posterPath: null, meta: 'Anime · E10 · Sat' },
   { key: 'movie:-43', tmdbId: -43, mediaType: 'movie', kind: 'movie', title: 'The Quiet Night', posterPath: null, meta: 'Movie · Wed' },
 ];
+const tile = (item, meta) => ({ item, kind: KINDS[pickKind(item)], meta });
+const SHELF = [show(61, 'Quiet Days'), show(62, 'Night Shift'), movie(63, 'Harbor Lights'), anime(64, 'Paper Lanterns'), show(65, 'Late Trains'), movie(66, 'Second Wind')];
+const CHART_ROWS = (kind) => SHELF.filter(i => i.media_type === kind).map((i, n) => ({ ...i, _rank: n + 1 }));
+const PLATFORMS = [
+  { key: 'a', name: 'Service A', logo_path: null, tv: CHART_ROWS('tv'), movies: CHART_ROWS('movie') },
+  { key: 'b', name: 'Service B', logo_path: null, tv: CHART_ROWS('tv').slice(0, 2), movies: [] },
+];
+const WEEK_DAYS = ['Mon 14', 'Tue 15', 'Wed 16', 'Thu 17', 'Fri 18', 'Sat 19', 'Sun 20'].map((label, i) => ({
+  key: `d${i}`, label, today: i === 2,
+  card: [1, 3, 5].includes(i) ? { tmdbId: -70 - i, mediaType: 'tv', title: ['Slow Trains', 'Salt and Ink', 'Open Water'][[1, 3, 5].indexOf(i)], posterPath: null } : null,
+}));
 const PICKS = [
   { item: movie(51, 'Past Summers'), reason: H.forYou.because('The Long Winter'), detail: `1h 46m · ${H.forYou.onService('Service A')}` },
   { item: show(52, 'Open Water'), reason: H.forYou.popular, detail: '' },
@@ -101,11 +113,22 @@ function Preview({ mode, titlesCount = 0, servicesCount = 0, alertsOn = false })
           onWant: () => save(pick.item), onNext: () => setPickIndex(i => i + 1), onOpen: noop,
         }}
         releases={isNew ? null : { cards: RELEASES, sub: H.outThisWeek.subServices(['Service A', 'Service B', 'Service C']), seeAll: 'Calendar', onSeeAll: noop, onOpen: noop }}
+        shelves={isNew ? null : (
+          <HomeShelvesStageBView
+            library={{ count: 9, posters: [], seeAll: 'Library', onOpen: noop, onShare: noop }}
+            shelves={{ topTv: SHELF.map(i => tile(i, 'TV')), cinema: SHELF.map(i => tile(i, 'Movie')), weekly: SHELF.map((i, n) => tile(i, `#${n + 1}`)), streaming: SHELF.map(i => tile(i, 'Movie · Rent or buy')), anticipated: SHELF.map(i => tile(i, 'Movie · Coming soon')) }}
+            onThisDay={{ title: 'Harbor Lights', sub: '', line: H.page.releasedThisDay(2010), kind: 'Movie', posterPath: null, saved: saved.has('movie:-63'), onOpen: noop, onSave: () => save(movie(63, 'Harbor Lights')), onShare: noop }}
+            week={{ days: WEEK_DAYS, next: WEEK_DAYS[1].card, nextSaved: false, seeAll: 'Calendar', onOpenCalendar: noop, onOpen: noop, reminderOn: alerts, reminderBusy: false, status: alerts ? H.page.reminderBody('Slow Trains') : '', onRemind: () => setAlerts(true), onSave: noop, onShare: noop }}
+            platforms={PLATFORMS}
+            cards={{ isSaved: (item) => saved.has(key(item)), onOpen: noop, onToggleSave: toggle }}
+            onOpenTitle={noop}
+          />
+        )}
         rails={[isNew
           ? (count > 0
             ? { id: 'because-saved', title: H.becauseSaved.title('The Long Winter'), sub: H.becauseSaved.sub, items: RAIL }
             : { id: 'popular', title: H.popular.title, sub: H.popular.sub, items: RAIL })
-          : { id: 'because-loved', title: H.becauseLoved.title('The Long Winter'), sub: H.becauseLoved.sub, items: RAIL, seeAll: H.becauseLoved.seeAll, onSeeAll: noop }]}
+          : { id: 'because-loved', title: H.becauseLoved.title('The Long Winter'), sub: H.becauseLoved.sub, items: [], seeAll: H.becauseLoved.seeAll, onSeeAll: noop }]}
         cards={{ kindOf: pickKind, isSaved: (item) => saved.has(key(item)), onOpen: noop, onToggleSave: toggle }}
       />
     </div>
@@ -228,5 +251,20 @@ export const LoadErrorRetries = {
     await expect(state.getByRole('heading', { name: STATE_STAGE_B.error.title })).toBeInTheDocument();
     await userEvent.click(state.getByRole('button', { name: STATE_STAGE_B.error.retry }));
     await expect(canvas.getByTestId('pressed')).toHaveTextContent('pressed 1');
+  },
+};
+
+// The returning page's panels (Figma "Proposal / Web Home"): Remind me turns on
+// the alert and says so, and the chart's TV / Movies switch changes the rows.
+export const ReturningPanels = {
+  tags: ['interaction-test'],
+  render: () => <Preview mode="returning" titlesCount={12} servicesCount={3} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: H.page.remind }));
+    await expect(canvas.getByRole('status')).toHaveTextContent(H.page.reminderBody('Slow Trains'));
+    await expect(canvas.getByRole('tab', { name: H.page.charts.tv })).toHaveAttribute('aria-selected', 'true');
+    await userEvent.click(canvas.getByRole('tab', { name: H.page.charts.movies }));
+    await expect(canvas.getByRole('tab', { name: H.page.charts.movies })).toHaveAttribute('aria-selected', 'true');
   },
 };
