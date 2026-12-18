@@ -224,3 +224,74 @@ test('a submitted sentence is counted once, by what it set and never by its word
     configure({ onTonightPicker: undefined, onActionFailed: undefined });
   }
 });
+
+// ── What it is about: left-over words as TMDB keywords ──────────────────────
+
+/** A keyword search that knows these names. Ids are stand-ins, not TMDB's. */
+const keywordSearch = (known) => {
+  const asked = [];
+  const find = async (name) => { asked.push(name); return known[name] ?? []; };
+  return { find, asked };
+};
+
+test('a subject is the words after "about", or left over beside something the rules read', () => {
+  const subjects = (text) => readPickerText(text, CTX).subjects;
+  assert.deepEqual(subjects('movies about zoos'), ['zoos']);
+  assert.deepEqual(subjects('something about zoos'), ['zoos']);
+  assert.deepEqual(subjects('tell me about the weather'), ['weather']);
+  assert.deepEqual(subjects('dog movies'), ['dog']);
+  assert.deepEqual(subjects('a documentary about world war ii under 2 hours'), ['world war ii']);
+  assert.deepEqual(subjects('movies with dinosaurs'), ['dinosaurs']);
+  // "About" before a length is still a length.
+  assert.deepEqual(subjects('a movie about 2 hours long'), []);
+});
+
+test('left-over words are not a subject without "about" or anything else read, or after "like"', () => {
+  const subjects = (text) => readPickerText(text, CTX).subjects;
+  assert.deepEqual(subjects("what's the weather"), []);
+  assert.deepEqual(subjects('chess'), []);
+  assert.deepEqual(subjects('movies like Jaws'), []);
+  assert.deepEqual(subjects('a movie about dogs, like Marley'), ['dogs']);
+  // Words a rule read are not read again as a subject.
+  assert.deepEqual(subjects('a scary show from the 90s'), []);
+});
+
+test('a subject is looked up singular first, and the request carries its keyword ids', async () => {
+  const { find, asked } = keywordSearch({ zoo: [11] });
+  const request = await pickerRequestFromText('a funny movie about zoos', { ...CTX, findKeywordIds: find });
+  assert.deepEqual(asked, ['zoo']);
+  assert.deepEqual(request.options.subjects, [{ name: 'zoos', ids: [11] }]);
+  assert.deepEqual(request.matched, ['type', 'moods', 'subject']);
+  assert.ok(request.options.genreIds.length, 'the mood is kept beside the subject');
+});
+
+test('a subject alone is a request; one TMDB has no keyword for is not', async () => {
+  const known = keywordSearch({ zoo: [11] });
+  const alone = await pickerRequestFromText('something about zoos', { ...CTX, findKeywordIds: known.find });
+  assert.deepEqual(alone.matched, ['subject']);
+
+  const none = keywordSearch({});
+  assert.equal(await pickerRequestFromText('something about zoos', { ...CTX, findKeywordIds: none.find }), null);
+  assert.deepEqual(none.asked, ['zoo', 'zoos']);
+  // The rest of the sentence still stands when the subject is unknown.
+  const rest = await pickerRequestFromText('a funny movie about zoos', { ...CTX, findKeywordIds: none.find });
+  assert.deepEqual(rest.matched, ['type', 'moods']);
+  assert.equal(rest.options.subjects, undefined);
+});
+
+test('a failed keyword search, or none handed in, is no subject and never rejects', async () => {
+  const failing = async () => { throw new Error('offline'); };
+  const request = await pickerRequestFromText('movies about zoos', { ...CTX, findKeywordIds: failing });
+  assert.deepEqual(request.matched, ['type']);
+  const off = await pickerRequestFromText('movies about zoos', { ...CTX, findKeywordIds: null });
+  assert.equal(off.options.subjects, undefined);
+});
+
+test('a sentence makes at most four keyword searches and sets at most two subjects', async () => {
+  const none = keywordSearch({});
+  await pickerRequestFromText('movies about zoos, with robots, featuring pirates', { ...CTX, findKeywordIds: none.find });
+  assert.equal(none.asked.length, 4);
+  const all = keywordSearch({ zoo: [1], robot: [2], pirate: [3] });
+  const request = await pickerRequestFromText('movies about zoos, with robots, featuring pirates', { ...CTX, findKeywordIds: all.find });
+  assert.deepEqual(request.options.subjects.map(s => s.name), ['zoos', 'robots']);
+});

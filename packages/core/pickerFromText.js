@@ -20,6 +20,13 @@
 // of 19 vague sentences acceptably, and its misses were "no mood" rather than
 // a wrong one.
 //
+// Then a third step, with no model in it: what the request is about. Words the
+// rules did not read ("movies about zoos") are looked up as TMDB keywords by
+// exact name, and a pick must carry the keyword. A subject that TMDB has no
+// keyword for is left out, as before. This is the one part of the sentence
+// that leaves the device: the subject words go to TMDB's keyword search
+// through Plot's own proxy, like any title search. Nothing stores them.
+//
 // The model never names a title and nothing it writes is shown to the viewer.
 // Its answer is still untrusted input: moodsFromAnswer() keeps only moods
 // from the fixed list.
@@ -33,10 +40,11 @@
 // the rest of the app's copy.
 
 import { MOOD_GENRES, MOODS } from './moodGenres.js';
+import { keywordIdsForName } from './keywordGenres.js';
 import { getConfig } from './config.js';
 import { reportActionFailure, FAILED_ACTIONS } from './actionFailures.js';
 import {
-  defaultPickerOptions, PICKER_RUNTIMES, PICKER_EPISODE_RUNTIMES, PICKER_MIN_SCORES,
+  defaultPickerOptions, PICKER_RUNTIMES, PICKER_EPISODE_RUNTIMES, PICKER_MIN_SCORES, PICKER_MAX_SUBJECTS,
 } from './tonightPicker.js';
 
 /** @typedef {import('./moodGenres.js').Mood} Mood */
@@ -129,6 +137,7 @@ const FILLER = new Set(`a an the some something anything thing things one ones
  * @property {string[]} matched Names of the fields the sentence set (for analytics; never the words).
  * @property {Mood[]} moods The moods found, in the order they were said.
  * @property {boolean} unread True when words were left over that no rule understood.
+ * @property {string[]} subjects Left-over phrases that may say what it is about ("zoos"), most likely first.
  */
 
 /**
@@ -145,7 +154,8 @@ export function readPickerText(text, { hasServices = false, hasWatchlist = false
   /** Cut a match out of the sentence and return it. @param {RegExp} re */
   const take = (re) => {
     const m = rest.match(re);
-    if (m) rest = `${rest.slice(0, m.index)} ${rest.slice(/** @type {number} */ (m.index) + m[0].length)}`;
+    // A comma where the match was, so the words either side do not read as one phrase.
+    if (m) rest = `${rest.slice(0, m.index)} , ${rest.slice(/** @type {number} */ (m.index) + m[0].length)}`;
     return m;
   };
   /** Cut every match out. @param {RegExp} re */
@@ -212,7 +222,8 @@ export function readPickerText(text, { hasServices = false, hasWatchlist = false
     else if (mins) minutes = Number(mins[1]);
     else if (take(/\bshort(?:er|ish)?\b|\bquick\b|\bbrief\b/)) minutes = SHORT[options.mediaType];
   }
-  takeAll(/\b(?:under|less than|shorter than|up to|at most|within|no (?:longer|more) than|max(?:imum)?|about|around|only)\b/);
+  takeAll(/\b(?:under|less than|shorter than|up to|at most|within|no (?:longer|more) than|max(?:imum)?|around|only)\b/);
+  // "About" is not cut with them: it is filler either way, and it is what marks a subject (subjectPhrases).
   const budget = lengthBudget(minutes, tv ? PICKER_EPISODE_RUNTIMES : PICKER_RUNTIMES);
   if (budget != null) {
     if (tv) options.maxEpisodeRuntime = budget; else options.maxRuntime = budget;
@@ -263,7 +274,62 @@ export function readPickerText(text, { hasServices = false, hasWatchlist = false
     .split(/[^a-z0-9']+/)
     .filter(w => w.length > 1 && !FILLER.has(w));
 
-  return { options, matched, moods: kept, unread: feelGood || left.length > 0 };
+  return { options, matched, moods: kept, unread: feelGood || left.length > 0, subjects: subjectPhrases(rest, matched.length > 0) };
+}
+
+const TYPE_WORD = /^(?:movies?|films?|flicks?|features?|tv|television|shows?|series|sitcoms?|seasons?|episodes?|binge(?:able)?)$/;
+/** Words that introduce a subject. "Like" is not one: "a show like Succession" names a title, not a subject. */
+const SUBJECT_LEAD = new Set(['about', 'with', 'involving', 'featuring']);
+/** Longest phrase looked up as one subject. */
+const SUBJECT_WORDS = 3;
+
+/**
+ * The phrases left in a read sentence that may say what it is about. A phrase
+ * counts when it follows "about" (or with, involving, featuring), or when the
+ * rules read something else in the sentence ("dog movies"). Left-over words
+ * with neither are not a request ("what's the weather").
+ * @param {string} rest The sentence with every rule's match cut out.
+ * @param {boolean} readSomething
+ * @returns {string[]}
+ */
+function subjectPhrases(rest, readSomething) {
+  /** @type {Array<{ words: string[], led: boolean, like: boolean }>} */
+  const runs = [];
+  let run = null;
+  let lead = '';
+  for (const token of rest.split(/\s+/)) {
+    const word = token.replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, '');
+    const breaks = !word || word.length < 2 || FILLER.has(word) || TYPE_WORD.test(word) || SUBJECT_LEAD.has(word);
+    if (breaks) {
+      // The lead holds through the small words after it ("about the zoo")
+      // and ends with the phrase it introduced.
+      if (run) lead = '';
+      if (SUBJECT_LEAD.has(word) || word === 'like') lead = word;
+      run = null;
+    } else {
+      if (!run) { run = { words: [], led: SUBJECT_LEAD.has(lead), like: lead === 'like' }; runs.push(run); }
+      run.words.push(word);
+    }
+    // Punctuation ends a phrase even without a word between.
+    if (/[^a-z0-9'-]$/.test(token)) { run = null; lead = ''; }
+  }
+  return runs
+    .filter(r => !r.like && (r.led || readSomething) && r.words.length <= SUBJECT_WORDS)
+    .sort((a, b) => Number(b.led) - Number(a.led))
+    .map(r => r.words.join(' '));
+}
+
+/**
+ * The same phrase with its last word made singular, the way TMDB names most
+ * keywords ("zoos" is filed under "zoo"). Null when it already is.
+ * @param {string} phrase
+ */
+function singular(phrase) {
+  const one = phrase
+    .replace(/ies$/, 'y')
+    .replace(/(s|x|z|ch|sh)es$/, '$1')
+    .replace(/([^s])s$/, '$1');
+  return one !== phrase && one.length > 2 ? one : null;
 }
 
 /**
@@ -380,6 +446,32 @@ export function moodsFromAnswer(reply) {
  * @property {boolean} usedModel True when the mood came from the model.
  */
 
+/** Most keyword searches one sentence may make. Each is a request to TMDB. */
+const MAX_SUBJECT_LOOKUPS = 4;
+
+/**
+ * Look the left-over phrases up as TMDB keywords. Singular first ("zoo" has
+ * the titles; "zoos" has none), then as typed. Never rejects: a phrase TMDB
+ * has no keyword for, or a lookup that fails, is no subject.
+ * @param {string[]} phrases
+ * @param {(name: string) => Promise<number[]>} findKeywordIds
+ * @returns {Promise<import('./tonightPicker.js').PickerSubject[]>}
+ */
+async function subjectsFromPhrases(phrases, findKeywordIds) {
+  const subjects = [];
+  let lookups = 0;
+  for (const phrase of phrases) {
+    if (subjects.length >= PICKER_MAX_SUBJECTS) break;
+    for (const name of [singular(phrase), phrase]) {
+      if (!name || lookups >= MAX_SUBJECT_LOOKUPS) continue;
+      lookups += 1;
+      const ids = await Promise.resolve().then(() => findKeywordIds(name)).catch(() => []);
+      if (Array.isArray(ids) && ids.length) { subjects.push({ name: phrase, ids }); break; }
+    }
+  }
+  return subjects;
+}
+
 /**
  * Turn a sentence into a request. Rules first; the model only for a mood the
  * rules could not find. Resolves null when there is nothing to act on, which
@@ -391,10 +483,13 @@ export function moodsFromAnswer(reply) {
  *   hasServices?: boolean,
  *   hasWatchlist?: boolean,
  *   askModel?: ((instructions: string, prompt: string, fields: PickerTextField[]) => Promise<unknown>) | null,
+ *   findKeywordIds?: ((name: string) => Promise<number[]>) | null,
  * }} [ctx] `askModel` resolves the model's reply (JSON string or object). Leave it out where there is no model.
+ *   `findKeywordIds` resolves the TMDB keyword ids named exactly that; it defaults to TMDB's keyword search,
+ *   and null turns subjects off.
  * @returns {Promise<PickerTextRequest | null>}
  */
-export async function pickerRequestFromText(text, { hasServices = false, hasWatchlist = false, askModel = null } = {}) {
+export async function pickerRequestFromText(text, { hasServices = false, hasWatchlist = false, askModel = null, findKeywordIds = keywordIdsForName } = {}) {
   const prompt = cleanPickerText(text);
   if (!prompt) return null;
   const read = readPickerText(prompt, { hasServices, hasWatchlist });
@@ -408,6 +503,13 @@ export async function pickerRequestFromText(text, { hasServices = false, hasWatc
         usedModel = true;
       }
     } catch { /* the rules' reading stands */ }
+  }
+  if (findKeywordIds && read.subjects.length) {
+    const subjects = await subjectsFromPhrases(read.subjects, findKeywordIds);
+    if (subjects.length) {
+      read.options.subjects = subjects;
+      read.matched.push('subject');
+    }
   }
   return read.matched.length ? { options: read.options, matched: read.matched, usedModel } : null;
 }
