@@ -198,15 +198,14 @@ export const HIDDEN_NOTIFICATION_TYPES = Object.freeze([
  * is not called anywhere yet: books come from Open Library, so its permission
  * is only needed before that source is added.
  *
- * Still off. Everything else for books, games, anime and manga is merged, so switching on
- * is this one line plus `pnpm run import-engine` (which regenerates
- * supabase/functions/_shared/importEngine.generated.js from it) and the one
- * pinned assertion at the top of tests/unit/catalogSwitchedOff.test.js. `true` here means on for
- * everyone on web the moment it reaches `main`. Before that, the steps in
- * docs/ops/free-plan-switch-on.md ("To switch on") have to be done: the
- * production function secrets, the iPhone build and the rewritten plan copy.
+ * On here means on for everyone on web the moment it reaches `main`. Before
+ * that, the steps in docs/ops/free-plan-switch-on.md ("To switch on") had to
+ * be done: the production function secrets, the iPhone build and the
+ * rewritten plan copy. Switching it back off is this one line plus
+ * `pnpm run import-engine` and the pinned assertion at the top of
+ * tests/unit/catalogSwitchedOff.test.js.
  */
-export const MEDIA_CATALOG_ENABLED = false;
+export const MEDIA_CATALOG_ENABLED = true;
 
 /**
  * STAGE_B_ENABLED: the Stage B first session from the redesign (Figma, Plot
