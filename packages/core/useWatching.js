@@ -105,13 +105,16 @@ export async function fillReleaseDates(userId, rows, { fetchDate = tvFirstAirDat
     const date = await fetchDate(row.tmdb_id).catch(() => null);
     if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
     if (stillWanted && !stillWanted()) return { filled, stopped: true };
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('watching_progress')
       .update({ release_date: date })
       .eq('user_id', userId)
       .eq('tmdb_id', Number(row.tmdb_id))
-      .is('release_date', null);
+      .is('release_date', null)
+      .select('tmdb_id');
     if (error) return { filled, stopped: true };
+    // No row written: it is gone, or another device filled it first.
+    if (!data?.length) continue;
     filled += 1;
     onFilled?.(Number(row.tmdb_id), date);
   }
@@ -215,7 +218,8 @@ export function useWatching(userId) {
   useEffect(() => {
     const state = fillState.current;
     if (state.userId !== userId) { fillTried.current = new Set(); state.off = false; state.userId = userId; }
-    if (!userId || loading || state.running || state.off) return;
+    // loadedFor: on an account switch `items` is still the last account's for one render.
+    if (!userId || loading || loadedFor.current !== userId || state.running || state.off) return;
     const missing = rowsMissingReleaseDate(items, fillTried.current);
     if (!missing.length) return;
     missing.forEach(row => fillTried.current.add(row.tmdb_id));

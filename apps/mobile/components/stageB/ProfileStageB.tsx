@@ -400,8 +400,9 @@ export default function ProfileStageB({ data, follows }: { data: PublicProfileSt
           links={page.links}
           stats={stats}
           onOpenPeople={setPeople}
-          // Your profile has no tab; it opens from your picture on the Library page.
-          onBack={page.onBack}
+          // Your profile has no tab; it opens from your picture on the Library page, and
+          // goes back there (in a tab bar, router.back() would land on Home).
+          onBack={() => router.navigate('/(app)/my-lists' as Href)}
           corner={(
             <TopIconButton label={P.settings} onPress={() => router.push('/(app)/settings' as Href)}>
               <Icon name="settings" size={20} color={colors.textPrimary} />

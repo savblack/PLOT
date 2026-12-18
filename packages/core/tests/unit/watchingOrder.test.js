@@ -208,6 +208,11 @@ test('a failed lookup is skipped, and the fill stops when it is no longer wanted
     fetchDate: async id => { if (id === -1) throw new Error('offline'); return '2021-01-02'; },
   });
   assert.deepEqual(thrown, { filled: 1, stopped: false });
+  // A row that is no longer there (stopped meanwhile) is not counted as filled.
+  const seen = [];
+  const missing = await fillReleaseDates('u1', [{ tmdb_id: -7 }], { fetchDate: async () => '2021-01-02', onFilled: id => seen.push(id) });
+  assert.deepEqual(missing, { filled: 0, stopped: false });
+  assert.deepEqual(seen, []);
   const gone = await fillReleaseDates('u1', [{ tmdb_id: -1 }], { fetchDate: async () => '2021-01-02', stillWanted: () => false });
   assert.deepEqual(gone, { filled: 0, stopped: true });
   assert.equal(client.__db.tables.watching_progress.find(r => r.tmdb_id === -1).release_date, null);
