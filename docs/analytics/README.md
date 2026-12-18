@@ -764,6 +764,7 @@ the import page's `?from=` param.
 | `finishing_touches_hidden` | "Dismiss" (was "Hide for now") | `done_count` |
 | `home_setup_step_completed` | A step on Stage B Home's "Get set up" card was finished from the card, after its save succeeded. Behind `STAGE_B_ENABLED`, so nothing sends it yet | `step` (`services` / `alerts`), `services_added` on the services step. Adding titles from the card is `watchlist_saved` with source `home_setup` |
 | `home_setup_dismissed` | The X on the "Get set up" card | `done_count` |
+| `home_calendar_day_opened` | An empty day on Stage B Home's calendar was tapped and its list of releases loaded. Behind `STAGE_B_ENABLED`, so nothing sends it yet. Saving from the list is `watchlist_saved` with source `home_calendar_day`; a failed load is `load_failed` with resource `calendar_day` | `result_count` (titles shown; 0 means the "Nothing big is out that day" message) |
 | `for_you_viewed` | Stage B's For You feed showed its first pick. Behind `STAGE_B_ENABLED` | `personal` (the pick came from the viewer's own titles, not trending), `count` (picks in the feed). Once per app session |
 | `for_you_dismissed` | "Not for me" on a For You pick. Saving a pick is `watchlist_saved` with source `for_you`; "Seen it" is the ordinary history write | `media_type`, `kind` (`movie` / `tv` / `anime`), `reason_type` (`watched` / `saved` / `trending`) |
 | `for_you_less_asked` | A reason chip under "Not for me" ("Less drama", "Fewer movies") | `ask` (`genre` / `kind`) |
@@ -992,7 +993,7 @@ follow buttons go through core too (`clearSavedAndWatching`, `followUser` /
 ### `load_failed`
 
 A failed library read (`resource`: `watchlist`, `history`, `custom_lists`,
-`watching`, `favourites`, `smart_list`, `episode_search`, `critic_score`,
+`watching`, `favourites`, `smart_list`, `episode_search`, `calendar_day`, `critic_score`,
 `onboarding_services`, `onboarding_trending`, `onboarding_search`) fires `load_failed` via `reportLoadFailure()`, with
 the same `error_kind` / `error_code` / `http_status` props. It is a separate
 event on purpose: a page that fails to load is not a failed user action, and

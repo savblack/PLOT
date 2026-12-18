@@ -8,7 +8,7 @@
  * week) and the lists; the discovery shelves load here from the same
  * @plot/core/useDiscover.js and usePlatformCharts.js the current Home uses.
  */
-import { ReactNode, useMemo } from 'react';
+import { ReactNode, useMemo, useState } from 'react';
 import { useRouter, type Href } from 'expo-router';
 import { useDiscover } from '@plot/core/useDiscover.js';
 import { usePlatformCharts } from '@plot/core/usePlatformCharts.js';
@@ -20,12 +20,15 @@ import { shareLink } from '../../lib/share';
 import { EVENTS } from '../../lib/analytics';
 import { useMediaPanel } from '../../contexts/MediaPanelContext';
 import { useAppData } from '../../contexts/AppDataContext';
+import ReleasesDaySheet from './ReleasesDaySheet';
 import { CaughtUpCard, ImageCard, PlatformChartCard, PosterShelf, WeekStrip, type ChartPlatform, type ShelfTile } from './HomeSections';
 
 const P = HOME_STAGE_B.page;
 
 type Row = { tmdbId: number; mediaType: 'movie' | 'tv'; title: string; posterPath: string | null; progress: number; meta: string; source?: string };
 type Item = { id: number; media_type: 'movie' | 'tv'; title?: string; name?: string; poster_path?: string | null; backdrop_path?: string | null; release_date?: string; anniversary_years?: number };
+
+type SavedItem = { id: number; tmdb_id?: number; media_type: string; title: string; poster_path?: string | null };
 
 const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
@@ -37,7 +40,7 @@ function weekDays(todayStr: string, eventDates: Set<string>) {
   return DAY_LETTERS.map((letter, i) => {
     const day = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
     const key = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
-    return { key, letter, num: day.getDate(), today: key === todayStr, dot: eventDates.has(key) };
+    return { key, letter, num: day.getDate(), today: key === todayStr, dot: eventDates.has(key), past: key < todayStr, label: `${weekdayShort(key)} ${day.getDate()}` };
   });
 }
 
@@ -57,8 +60,9 @@ export default function HomeShelvesStageB({
 }) {
   const router = useRouter();
   const { open: openPanel } = useMediaPanel();
-  const { watchlist, watching } = useAppData();
+  const { watchlist } = useAppData();
   const { data } = useDiscover({ hideKids });
+  const [dayOpen, setDayOpen] = useState<{ key: string; label: string } | null>(null);
   const platforms = usePlatformCharts() as ChartPlatform[];
   const open = (id: number, mediaType: 'movie' | 'tv') => openPanel(id, mediaType, { enter: 'right' });
   const share = (id: number, mediaType: string, name: string) => shareLink({
@@ -76,9 +80,10 @@ export default function HomeShelvesStageB({
     });
   const kindWord = (item: Item) => (item.media_type === 'tv' ? P.captions.tv : P.captions.movie);
 
-  // Library: the show being watched, else the first thing up next.
-  const library = upNextRows.find(row => row.source === 'watching') ?? upNextRows[0] ?? null;
-  const watchingCount: number = watching.items?.length ?? 0;
+  // Library: what is saved for later (what is in progress is Up next's job). The same
+  // words and idea as the web Home's Library panel.
+  const saved: SavedItem[] = watchlist.items ?? [];
+  const cover = saved.find(item => item.poster_path) ?? null;
 
   // Calendar: this week's releases from the person's lists.
   const week = useMemo(() => outThisWeek(events, todayStr), [events, todayStr]);
@@ -99,21 +104,17 @@ export default function HomeShelvesStageB({
       {forYou}
       {outThisWeekShelf}
 
-      {library ? (
+      {saved.length ? (
         <ImageCard
-          badge={P.badges.library(watchingCount || 1)}
-          artPath={library.posterPath}
-          kind={library.mediaType === 'tv' ? P.captions.tv : P.captions.movie}
-          title={library.title}
-          meta={library.meta}
-          line={P.percentWatched(Math.round(Math.max(0, Math.min(1, library.progress)) * 100))}
-          progress={library.progress}
-          onOpen={() => open(library.tmdbId, library.mediaType)}
-          openLabel={HOME_STAGE_B.feed.open(library.title)}
+          badge={P.badges.library(saved.length)}
+          artPath={cover?.poster_path}
+          title={P.saved.heading}
+          meta={P.saved.body(saved.length)}
+          onOpen={() => router.push('/(app)/my-lists' as Href)}
+          openLabel={P.saved.open}
           actions={[
-            { icon: 'check', label: P.watched, spoken: HOME_STAGE_B.upNext.markWatched(library.title), onPress: () => router.push('/(app)/my-lists' as Href) },
-            { icon: 'plus', label: P.addToList, spoken: P.addToList, onPress: () => open(library.tmdbId, library.mediaType) },
-            { icon: 'upload', label: P.share, spoken: P.share, onPress: () => { void share(library.tmdbId, library.mediaType, library.title); } },
+            { icon: 'chevronRight', label: P.saved.open, spoken: P.saved.open, onPress: () => router.push('/(app)/my-lists' as Href) },
+            { icon: 'upload', label: P.share, spoken: P.share, onPress: () => { void share(saved[0].tmdb_id ?? saved[0].id, saved[0].media_type, saved[0].title); } },
           ]}
         />
       ) : null}
@@ -149,7 +150,7 @@ export default function HomeShelvesStageB({
           kind={`${nextOut.mediaType === 'tv' ? P.captions.tv : P.captions.movie} · ${weekdayShort(nextOut.date)}`}
           title={nextOut.title}
           meta={nextOut.label || undefined}
-          strip={<WeekStrip days={days} />}
+          strip={<WeekStrip days={days} onAddDay={setDayOpen} />}
           onOpen={() => open(nextOut.tmdbId, nextOut.mediaType)}
           openLabel={HOME_STAGE_B.feed.open(nextOut.title)}
           actions={[
@@ -172,6 +173,17 @@ export default function HomeShelvesStageB({
 
       <PosterShelf title={P.anticipated.title} sub={P.anticipated.sub} tiles={tiles(data.anticipatedMovies, () => P.captions.comingSoon, () => P.captions.movie)} />
       <PlatformChartCard platforms={platforms} onOpen={open} />
+
+      {dayOpen ? (
+        <ReleasesDaySheet
+          day={dayOpen}
+          hideKids={hideKids}
+          isSaved={item => watchlist.isInList(item.id)}
+          onSave={item => save(item, item.title, item.poster_path, 'home_calendar_day')}
+          onSearch={() => { setDayOpen(null); router.push('/(app)/search' as Href); }}
+          onClose={() => setDayOpen(null)}
+        />
+      ) : null}
     </>
   );
 }

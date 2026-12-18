@@ -148,11 +148,11 @@ export default function AppShell({ currentView, navigateTo, children, profile, u
         <StageBNav
           currentView={currentView}
           onNavigate={go}
-          unread={unread}
-          signedIn={!!user}
           account={profile?.username ? (
             <AccountMenu
               variant="avatar"
+              unread={unread}
+              onNotifications={() => navigateTo('notifications')}
               profile={profile}
               settingsLabel={SETTINGS_VIEW.page.title}
               onViewProfile={() => navigate(`/u/${profile.username}`)}

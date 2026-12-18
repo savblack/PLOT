@@ -378,6 +378,14 @@ export const EVENTS = Object.freeze({
   // which opens Decide (/tonight). Web only: mobile Home has no such card.
   // No properties. The pick itself is tonight_picks_drawn.
   HOME_PICK_FOR_TONIGHT_CLICKED: 'home_pick_for_tonight_clicked',
+  // Stage B Home's calendar (behind STAGE_B_ENABLED): an empty day's "Add a
+  // release" card was tapped and the list of what is coming out that day
+  // loaded (releasesOnDate.js, so web and iPhone count it once). `result_count`
+  // is how many titles it showed (0 means "Nothing big is out that day").
+  // Saving one from the list is watchlist_saved with source `home_calendar_day`.
+  // A list that fails to load is load_failed with resource `calendar_day`,
+  // not this event.
+  HOME_CALENDAR_DAY_OPENED: 'home_calendar_day_opened',
   // Marketing email consent. `source` distinguishes the Settings toggle from the
   // in-app prompt so we can tell which surface actually earns opt-ins.
   MARKETING_EMAILS_OPTED_IN: 'marketing_emails_opted_in',

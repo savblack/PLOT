@@ -36,4 +36,5 @@ export const APP_SHELL = {
   notificationsUnread: (count) => `Notifications (${count} unread)`,
   tabBarPhone: 'Main navigation, bottom bar',
   openAccountMenu: 'Open the account menu',
+  openAccountMenuUnread: (count) => `Open the account menu (${count} unread notifications)`,
 };

@@ -20,7 +20,7 @@ const CARD_SCRIM = ['rgba(26,20,18,0)', 'rgba(26,20,18,0.55)', 'rgba(26,20,18,0.
 const TILE_W = 150;
 
 export type CardAction = {
-  icon: 'check' | 'bookmark' | 'upload' | 'more' | 'close' | 'plus' | 'bell';
+  icon: 'check' | 'bookmark' | 'upload' | 'more' | 'close' | 'plus' | 'bell' | 'chevronRight';
   label: string;
   spoken: string;
   onPress: () => void;
@@ -53,7 +53,8 @@ export function ImageCard({
   artPath?: string | null;
   /** Wide artwork (a backdrop path) instead of the poster. */
   backdrop?: boolean;
-  kind: string;
+  /** The small caps line above the title; the Library card has none. */
+  kind?: string;
   title: string;
   meta?: string;
   line?: string;
@@ -96,7 +97,7 @@ export function ImageCard({
         ))}
       </View>
       <View style={styles.cardInfo} pointerEvents="none">
-        <Text style={styles.cardKind} numberOfLines={1}>{kind.toUpperCase()}</Text>
+        {kind ? <Text style={styles.cardKind} numberOfLines={1}>{kind.toUpperCase()}</Text> : null}
         <Text style={styles.cardTitle} numberOfLines={2}>{title}</Text>
         {meta ? <Text style={styles.cardMeta} numberOfLines={1}>{meta}</Text> : null}
         {line ? <Text style={styles.cardLine} numberOfLines={2}>{line}</Text> : null}
@@ -110,21 +111,45 @@ export function ImageCard({
   );
 }
 
-/** The Calendar card's week: seven days, today ringed, a dot under each day with something out. */
-export function WeekStrip({ days }: { days: { key: string; letter: string; num: number; today: boolean; dot: boolean }[] }) {
+/** The Calendar card's week: seven days, today ringed, a dot under each day with something out.
+ *  An empty day that has not gone yet shows a plus and can be tapped (`onAddDay`). */
+export function WeekStrip({ days, onAddDay }: {
+  days: { key: string; letter: string; num: number; today: boolean; dot: boolean; past: boolean; label: string }[];
+  onAddDay?: (day: { key: string; label: string }) => void;
+}) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
-    <View style={styles.week} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {days.map(day => (
-        <View key={day.key} style={styles.weekDay}>
-          <Text style={styles.weekLetter}>{day.letter}</Text>
-          <View style={[styles.weekNum, day.today && styles.weekNumToday]}>
-            <Text style={[styles.weekNumText, day.today && styles.weekNumTextToday]}>{day.num}</Text>
-          </View>
-          <View style={[styles.weekDot, day.dot && styles.weekDotOn]} />
-        </View>
-      ))}
+    <View style={styles.week}>
+      {days.map(day => {
+        const canAdd = !!onAddDay && !day.dot && !day.past;
+        const body = (
+          <>
+            <Text style={styles.weekLetter}>{day.letter}</Text>
+            <View style={[styles.weekNum, day.today && styles.weekNumToday]}>
+              <Text style={[styles.weekNumText, day.today && styles.weekNumTextToday]}>{day.num}</Text>
+            </View>
+            {canAdd
+              ? <Text style={styles.weekPlus}>+</Text>
+              : <View style={[styles.weekDot, day.dot && styles.weekDotOn]} />}
+          </>
+        );
+        return canAdd ? (
+          <TouchableOpacity
+            key={day.key}
+            style={styles.weekDay}
+            activeOpacity={0.75}
+            onPress={() => onAddDay?.({ key: day.key, label: day.label })}
+            hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}
+            accessibilityRole="button"
+            accessibilityLabel={HOME_STAGE_B.page.week.addOneFor(day.label)}
+          >
+            {body}
+          </TouchableOpacity>
+        ) : (
+          <View key={day.key} style={styles.weekDay} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{body}</View>
+        );
+      })}
     </View>
   );
 }
@@ -279,6 +304,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   weekNumText: { fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 20, color: colors.imageTextPrimary },
   weekNumTextToday: { fontFamily: fontFamily.sansBold, color: colors.onAccentFill },
   weekDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: 'transparent' },
+  weekPlus: { height: 4, lineHeight: 12, fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, color: colors.imageTextPrimary, textAlignVertical: 'center' },
   weekDotOn: { backgroundColor: colors.imageTextPrimary },
 
   // Poster shelf
