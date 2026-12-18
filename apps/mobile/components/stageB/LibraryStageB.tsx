@@ -100,8 +100,6 @@ const COLUMNS = 3;
 const ON_ART = 'rgba(41,41,36,0.72)';
 const NO_ROWS: never[] = [];
 type Genre = { id: number; name: string };
-// Behind the words on the Insights card, in both themes.
-const CARD_SCRIM = 'rgba(26,20,18,0.62)';
 const HIT = { top: 8, bottom: 8, left: 8, right: 8 };
 
 type Styles = ReturnType<typeof makeStyles>;
@@ -872,7 +870,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   sectionSub: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
   listRail: { flexDirection: 'row', gap: spacing.md, paddingHorizontal: spacing.lg },
   insights: { minHeight: 300, justifyContent: 'space-between', gap: spacing.lg, padding: spacing.lg, borderRadius: radii.lg, overflow: 'hidden', backgroundColor: colors.textPrimary },
-  insightsScrim: { backgroundColor: CARD_SCRIM },
+  insightsScrim: { backgroundColor: colors.imageScrim },
   insightsBadge: { alignSelf: 'flex-start', paddingVertical: 5, paddingHorizontal: 10, borderRadius: radii.pill, backgroundColor: ON_ART },
   insightsBadgeText: { fontFamily: fontFamily.sansBold, fontSize: 11, lineHeight: 14, letterSpacing: 0.8, color: colors.imageTextPrimary },
   insightsWords: { gap: 4 },
