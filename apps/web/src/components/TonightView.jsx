@@ -27,6 +27,8 @@ import {
   moodOn, toggleMood, moodRows, moodFiltersOn, clearMoodFilters,
 } from '@plot/core/tonightShelves.js';
 import Segmented from './Segmented.jsx';
+import SearchField from './SearchField.jsx';
+import { describePickerRequest, PICKER_TEXT_MAX } from '@plot/core/pickerFromText.js';
 
 /* Just Decide (Nov 2026 redesign, option D). It opens on chips and shelves
    of titles that fit tonight (TonightShelves.jsx), laid out like Home.
@@ -137,7 +139,39 @@ function MoodRow({ label, radio = false, action = null, children }) {
   );
 }
 
-function MoodCard({ picker, premium }) {
+/* The same request, typed as a sentence (Dec 2026; on iPhone since #1994).
+   Core reads it with plain rules (pickerFromText.js): movie or show, a mood by
+   its everyday name, a length, a decade, a rating, a language, where it
+   streams. The browser has no language model of its own, so nothing is asked
+   of one: a sentence the rules cannot read says so under the field and changes
+   nothing, and nothing typed leaves the page. One that is read sets the
+   card's chips and draws, exactly as Pick would (Free: the day's one pick,
+   then the gate). `hasSaved`: the viewer has anything on their watchlist. */
+function DescribeField({ picker, premium, hasSaved }) {
+  const [text, setText] = useState('');
+  const [missed, setMissed] = useState(false);
+  const submit = async (event) => {
+    event.preventDefault();
+    if (!text.trim()) return;
+    const request = await describePickerRequest(text, { hasServices: picker.hasServices, hasWatchlist: hasSaved });
+    if (!request) { setMissed(true); return; }
+    setText('');
+    picker.applyRequest(request.options, premium ? 'five' : 'surprise');
+  };
+  return (
+    <form className="tonight-describe" onSubmit={submit}>
+      <SearchField
+        value={text}
+        onChange={(next) => { setText(next.slice(0, PICKER_TEXT_MAX)); setMissed(false); }}
+        placeholder={T.describe.placeholder}
+        ariaLabel={T.describe.label}
+      />
+      <p className="tonight-describe-note" role="status">{missed ? T.describe.notUnderstood : ''}</p>
+    </form>
+  );
+}
+
+function MoodCard({ picker, premium, hasSaved = false }) {
   const { options } = picker;
   const set = (next) => {
     for (const key of Object.keys(next)) if (next[key] !== options[key]) picker.setOption(key, next[key]);
@@ -155,6 +189,7 @@ function MoodCard({ picker, premium }) {
           onChange={(c) => set(toggleChip(c, options))}
         />
       </div>
+      <DescribeField picker={picker} premium={premium} hasSaved={hasSaved} />
       <div className="tonight-rows">
         <MoodRow label={T.chips.rows.mood} action={moodFiltersOn(options) && (
           <button type="button" className="tonight-quiet tonight-clear" onClick={() => set(clearMoodFilters(options))}>{T.chips.clearAll}</button>
@@ -395,7 +430,7 @@ export function TonightPage({ premium, picker, onOpen, navigate, actions, smartL
           </div>
         </section>
       ) : (
-        <MoodCard picker={picker} premium={premium} />
+        <MoodCard picker={picker} premium={premium} hasSaved={(actions?.watchlist?.items?.length ?? 0) > 0} />
       )}
       <SavedSearches picker={picker} />
     </aside>
