@@ -1,5 +1,46 @@
 # Changelog
 
+## [1.10.0](https://github.com/savblack/PLOT/compare/mobile-v1.9.0...mobile-v1.10.0) (2026-12-19)
+
+
+### Features
+
+* **alerts:** remove exact episode drop times and fix the daily alert for back-to-back days ([#2014](https://github.com/savblack/PLOT/issues/2014)) ([87b569c](https://github.com/savblack/PLOT/commit/87b569c524f3d5d0aca96c3d31f8317463da8b4c))
+* **analytics:** measure the 7-day reliability gate + B8 gate viewed ([#1857](https://github.com/savblack/PLOT/issues/1857)) ([ee42dc6](https://github.com/savblack/PLOT/commit/ee42dc629a4364e8c54f802d112ee77d5c6eb5dc))
+* **analytics:** send screen views from the iPhone app ([#1882](https://github.com/savblack/PLOT/issues/1882)) ([e364a5d](https://github.com/savblack/PLOT/commit/e364a5d97f58638f845e89c7393c20e7ad59c652))
+* **anime:** anime and manga from AniList as a fourth group ([#1984](https://github.com/savblack/PLOT/issues/1984)) ([0a76a23](https://github.com/savblack/PLOT/commit/0a76a23e5eec3d61a822a56da8d033ef429d1e99))
+* **billing:** ask the question when the 14 days are over, with a 30-day change, still off ([#1919](https://github.com/savblack/PLOT/issues/1919)) ([f9946c1](https://github.com/savblack/PLOT/commit/f9946c1e08bf1544b44d944755e57429d85142e1))
+* **billing:** hide movie and TV controls for an account that keeps Books or Games, still off ([#1927](https://github.com/savblack/PLOT/issues/1927)) ([6b6f886](https://github.com/savblack/PLOT/commit/6b6f886be6f0010e74c83b19faade3e2a3cb2276))
+* **billing:** one free type after the trial, with the rest read-only, still unused ([#1903](https://github.com/savblack/PLOT/issues/1903)) ([bc0fb6f](https://github.com/savblack/PLOT/commit/bc0fb6f2da3fb739a12c0ffcd695bc279aa377b9))
+* **catalog:** books and games groundwork behind an off switch ([#1895](https://github.com/savblack/PLOT/issues/1895)) ([b0e34bc](https://github.com/savblack/PLOT/commit/b0e34bcb5da2c710d228c7ec7e4046287b98ccb0))
+* **catalog:** land the books and games work on main, still switched off ([#1963](https://github.com/savblack/PLOT/issues/1963)) ([e791e81](https://github.com/savblack/PLOT/commit/e791e8181d851f78d979c9df9dee412e0b31082d))
+* **catalog:** Library tab and title pages for books, audiobooks and games on web and iPhone, still off ([#1918](https://github.com/savblack/PLOT/issues/1918)) ([44b7b46](https://github.com/savblack/PLOT/commit/44b7b46e5535f9580f7dc225bb1312456bcbd7ed))
+* **decide:** read a typed request on iPhone ([#1994](https://github.com/savblack/PLOT/issues/1994)) ([73e30b7](https://github.com/savblack/PLOT/commit/73e30b707b6d388c487d59f0ea9360ce90121e74))
+* **import:** turn TV Time import on by default ([#1879](https://github.com/savblack/PLOT/issues/1879)) ([cb29585](https://github.com/savblack/PLOT/commit/cb295856b212f0fdfb3bf59fb851b029dc1188f0))
+* **library:** merge My Lists and History into one Library ([#1892](https://github.com/savblack/PLOT/issues/1892)) ([c9f976e](https://github.com/savblack/PLOT/commit/c9f976eb6257dc1961d87a9c6a2f29df279e2735))
+* **library:** one-page iPhone Library with search, sort and filter; profile leaves the bottom bar ([#2021](https://github.com/savblack/PLOT/issues/2021)) ([eae58ac](https://github.com/savblack/PLOT/commit/eae58ac3ce4f9fbfbd906a746cda651a912366ac))
+* **mobile:** count the iPhone checkout handoff to Stripe ([#1954](https://github.com/savblack/PLOT/issues/1954)) ([d97118b](https://github.com/savblack/PLOT/commit/d97118b584d50cafce7ebc97f0fde1f743b08ebc))
+* **search:** books, audiobooks and games in the one search list on web and iPhone, still off ([#1926](https://github.com/savblack/PLOT/issues/1926)) ([f1b2d73](https://github.com/savblack/PLOT/commit/f1b2d73de4f25153395c71ea3b08377ef70cd5c1))
+* **stage-b:** iPhone Stage B design (glass tab bar, swipe Home and For You, longer Home page, profile tab) ([#1997](https://github.com/savblack/PLOT/issues/1997)) ([73abff2](https://github.com/savblack/PLOT/commit/73abff2f0cec4e922c65ebf055da91851b359f5d))
+* **stage-b:** web Home gets the new sections and Search in the top bar (switched off) ([#2004](https://github.com/savblack/PLOT/issues/2004)) ([4921cff](https://github.com/savblack/PLOT/commit/4921cff461fa0bd5c5c05968d54780419c4a08a5))
+* **watch:** affiliate sign-up pop-up on Where to watch chips ([#1883](https://github.com/savblack/PLOT/issues/1883)) ([d67cfce](https://github.com/savblack/PLOT/commit/d67cfcee552d91bd7108adea548e5d68f23bc0f6))
+* **watch:** Amazon sign-up pop-up on Prime Video, rent/buy and Channel chips (US, AU) ([#1888](https://github.com/savblack/PLOT/issues/1888)) ([c4d90f6](https://github.com/savblack/PLOT/commit/c4d90f6e28baf9423e16ee5e437e803bf5a453a9))
+
+
+### Bug Fixes
+
+* **a11y:** a visible outline for fields and checks, and a changelog line for Watch together ([#1967](https://github.com/savblack/PLOT/issues/1967)) ([3313954](https://github.com/savblack/PLOT/commit/3313954a01245b3b6a8502736cba5a27ea90b51b))
+* **apps:** tell a movie from a show, load history once, guard iPhone sign-in links ([#1961](https://github.com/savblack/PLOT/issues/1961)) ([32a2c03](https://github.com/savblack/PLOT/commit/32a2c03e6e4215a0ed5887f1484030b920c96f9c))
+* **billing:** no 7-day card trial once the 14 days of everything are on, still off ([#1925](https://github.com/savblack/PLOT/issues/1925)) ([c4f6b90](https://github.com/savblack/PLOT/commit/c4f6b901cdabf31b0a47fc897610b3bcb8972753))
+* **catalog:** three faults found running the books and games screens on an iPhone simulator ([#1921](https://github.com/savblack/PLOT/issues/1921)) ([92df998](https://github.com/savblack/PLOT/commit/92df99808a01b747c1fce60cc3a240aab35c6ed2))
+* **catalog:** tidy book genres, small covers in search, quiet read-only refusal ([#1937](https://github.com/savblack/PLOT/issues/1937)) ([4d2f73f](https://github.com/savblack/PLOT/commit/4d2f73f51250fcb8f37f5d1e1c514412ea940f88))
+* **imports:** report why a background import failed, once per job ([#2006](https://github.com/savblack/PLOT/issues/2006)) ([9e52924](https://github.com/savblack/PLOT/commit/9e52924d97331b0b88a953cf32658baf0eb66696))
+* **mobile:** recover from iOS Keychain errors instead of logging people out (B4) ([#1850](https://github.com/savblack/PLOT/issues/1850)) ([31b7794](https://github.com/savblack/PLOT/commit/31b7794ca7ca545d5ee200626f20e0980246b9b5))
+* **mobile:** the iPhone store build compiles with Xcode 26.5 ([#2010](https://github.com/savblack/PLOT/issues/2010)) ([c994588](https://github.com/savblack/PLOT/commit/c99458877582e229218027a7f0e2ef9fe59c4c84))
+* **onboarding:** Skip goes to Home instantly; ignore double taps (B7) ([#1858](https://github.com/savblack/PLOT/issues/1858)) ([9746660](https://github.com/savblack/PLOT/commit/974666085c6fa9c51ce55f294a7ccbcd8226c31d))
+* **pivot:** keep the Community Standards link on sign-in and in iPhone Settings ([#1887](https://github.com/savblack/PLOT/issues/1887)) ([a532108](https://github.com/savblack/PLOT/commit/a5321085709e8c6b69472f6bb5f9aa00deb47d9f))
+* **pivot:** stop selling cut features on the site and in plans copy ([#1885](https://github.com/savblack/PLOT/issues/1885)) ([523fdbb](https://github.com/savblack/PLOT/commit/523fdbb9ade26ff1e9980227a31345f7f3861273))
+
 ## [1.9.0](https://github.com/savblack/PLOT/compare/mobile-v1.8.0...mobile-v1.9.0) (2026-11-30)
 
 
