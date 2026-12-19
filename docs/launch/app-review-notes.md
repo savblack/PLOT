@@ -18,7 +18,17 @@ in the Sign-In Information fields next to these notes. Leave
 `[password in Sign-In Information]` as it is, or replace it there by hand; never
 commit it.
 
-This block matches what was saved in App Store Connect on 2026-11-13. The
+The user-generated content paragraph below was rewritten on 2026-12-18 and
+saved in App Store Connect the same day (iOS App Version 1.4.0, App Review
+Information > Notes; confirmed after a reload). Profiles and follows are
+switched off (`PUBLIC_PROFILES_ENABLED`, `FOLLOWS_ENABLED`), so the old
+paragraph sent the reviewer to a Followers list and a second account,
+@plotreader, that the app no longer shows. Reports now go to
+reports@theplot.tv, which has its own Cloudflare Email Routing rule. Put the
+old paragraph back from git history if profiles return. The TestFlight review
+notes (TestFlight > Test Information) were empty on that date and were left so.
+
+The rest of this block matches what was saved in App Store Connect on 2026-11-13. The
 Premium wording there was edited by hand on 2026-11-12 and is kept as written;
 the sign-in paragraph changed because Sign in with Apple and Google now ship
 (see `docs/ops/mobile-builds.md`, "Social sign-in status"). In App Store
@@ -36,13 +46,14 @@ appears, tick it. The sign-in screen also offers "Continue with Apple" and
 
 Demo account: savannah+appreview@theplot.tv / [password in Sign-In Information]
 Username: @plotreview
-A second account, @plotreader, already follows it.
 
 USER-GENERATED CONTENT (Guideline 1.2)
-Open your profile, tap Followers, then tap @plotreader. The "..." menu at the
-top right of that profile offers Report and Block. Reports are emailed to the
-team and actioned within 24 hours.
-Community rules: https://theplot.tv/community
+Every profile is private. No account can search for, see or follow another
+account, so the app shows no content written by other people and there is
+nobody to block. Anyone can report a problem by email to reports@theplot.tv.
+Reports are actioned within 24 hours.
+Community rules: Settings > Community Standards, or
+https://theplot.tv/community
 
 ACCOUNT DELETION
 Settings > Reset or delete data > Delete account.
@@ -93,6 +104,7 @@ does not play video.
   Apple ID).
 - The Terms say Premium is purchased on the web and billed by Plot through
   Stripe, which matches the above.
-- If a menu path above changes (Settings rows, the profile "..." menu), update
-  this text in the same pull request.
+- If a menu path above changes (Settings rows), update this text in the same
+  pull request.
+- Send a test email to reports@theplot.tv and confirm it arrives.
 - There is no Android build. Mobile is iPhone only.
