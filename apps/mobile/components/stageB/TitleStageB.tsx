@@ -402,7 +402,7 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
     setListBusy(list.id);
     setListError('');
     const ok = on
-      ? await customLists.removeItem(list.id, itemId, { undo: true })
+      ? await customLists.removeItem(list.id, itemId, { undo: true, mediaType: itemType, title: name })
       : await customLists.addItem(list.id, { id: itemId, media_type: itemType, title: name, poster_path: details?.poster_path || null });
     // An undo that was declined is not a failure: only a failed add says so.
     if (!ok && !on) setListError(T.listsError);
@@ -563,7 +563,7 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
       <BottomSheet visible={listsOpen && ready && !screenReadOnly} onClose={() => setListsOpen(false)} title={T.addToList} closeLabel={T.done}>
         {listError ? <Text style={styles.error} accessibilityRole="alert">{listError}</Text> : null}
         {lists.length === 0 ? <Text style={styles.note}>{T.listsEmpty}</Text> : lists.map(list => {
-          const on: boolean = customLists.isInList(list.id, itemId);
+          const on: boolean = customLists.isInList(list.id, itemId, { media_type: itemType, title: name });
           return (
             <TouchableOpacity key={list.id} style={styles.listRow} activeOpacity={0.7} onPress={() => { void toggleList(list, on); }} disabled={listBusy === list.id} accessibilityRole="checkbox" accessibilityState={{ checked: on, disabled: listBusy === list.id }}>
               <Text style={styles.listName}>{list.name || ''}</Text>

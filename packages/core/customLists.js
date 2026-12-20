@@ -1,3 +1,5 @@
+import { findTitle, hasTitle, heldOnlyAsOtherType, withoutTitle } from './userMedia.js';
+
 export function normalizeCustomListName(name) {
   return String(name || '')
     .trim()
@@ -55,4 +57,55 @@ export function isListShareable(visibility, profileIsPublic) {
  * @param {ListVisibility} visibility */
 export function showsOnProfile(visibility) {
   return visibility === 'public' || visibility === 'followers';
+}
+
+/* A TMDB number names a movie and an unrelated show, so every question a list
+   asks about one of its titles is (media type, number), through the same
+   helpers the watchlist uses (userMedia.js). The table itself is keyed on
+   (list_id, tmdb_id) alone, so a list can hold a number only once: a movie and
+   a show that share one cannot both be on the same list. The helpers below let
+   the hook refuse the second one, rather than overwrite the first. */
+
+/**
+ * Is this title on the list? Pass the item (or a media type) as `ref`; with
+ * none it matches on the number alone, as it always did.
+ * @param {{ items?: any[] } | null | undefined} list
+ * @param {number | string} tmdbId
+ * @param {import('./userMedia.js').TitleRef} [ref]
+ */
+export function listHasTitle(list, tmdbId, ref) {
+  return hasTitle(list?.items || [], tmdbId, ref);
+}
+
+/**
+ * The list's row for this title, or undefined.
+ * @param {{ items?: any[] } | null | undefined} list
+ * @param {number | string} tmdbId
+ * @param {import('./userMedia.js').TitleRef} [ref]
+ */
+export function listTitleRow(list, tmdbId, ref) {
+  return findTitle(list?.items || [], tmdbId, ref);
+}
+
+/**
+ * The list's items without this one title. The same number under the other
+ * type is a different title and stays.
+ * @param {{ items?: any[] } | null | undefined} list
+ * @param {number | string} tmdbId
+ * @param {import('./userMedia.js').TitleRef} [ref]
+ */
+export function listItemsWithout(list, tmdbId, ref) {
+  return withoutTitle(list?.items || [], tmdbId, ref);
+}
+
+/**
+ * True when the list already holds this number as a different title of the
+ * other type. The database key cannot hold both, and an upsert would replace
+ * the one that is there, so the caller must not write.
+ * @param {{ items?: any[] } | null | undefined} list
+ * @param {number | string} tmdbId
+ * @param {import('./userMedia.js').TitleRef} ref the title being added
+ */
+export function listHoldsOtherTitle(list, tmdbId, ref) {
+  return heldOnlyAsOtherType(list?.items || [], tmdbId, ref);
 }

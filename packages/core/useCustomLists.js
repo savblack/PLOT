@@ -7,7 +7,8 @@ import { getConfig } from './config.js';
 import { reportActionFailure, reportLoadFailure, FAILED_ACTIONS, FAILED_LOADS } from './actionFailures.js';
 import { registerUndo, removalConfirmed, restoreRow, UNDO_ACTIONS } from './undo.js';
 import { createCustomListRecord, createdListRevert, deleteCustomListRecord, CUSTOM_LIST_LIMIT_CODE, SMART_LIST_PREMIUM_CODE } from './customListCreation.js';
-import { LIST_VISIBILITIES, listVisibility, findDuplicateCustomList } from './customLists.js';
+import { LIST_VISIBILITIES, listVisibility, findDuplicateCustomList, listHasTitle, listTitleRow, listItemsWithout, listHoldsOtherTitle } from './customLists.js';
+import { matchesTitle } from './userMedia.js';
 import { curatedListRows } from './curatedLists.js';
 import { isSmartList } from './smartLists.js';
 
@@ -37,6 +38,12 @@ import { isSmartList } from './smartLists.js';
  * @param {string|null|undefined} userId
  * @param {{ includeShared?: boolean }} [options]  Off until the shared lists
  *   migration is live; the web app passes its launch flag.
+ * A TMDB number names a movie and an unrelated show, so `isInList` and
+ * `removeItem` take the title they mean ({ media_type, title | name } or a
+ * media type) as `ref` / `opts.mediaType` + `opts.title`, as the watchlist
+ * does (userMedia.js). Left off they match on the number alone. The table is
+ * keyed on (list_id, tmdb_id), so a list holds a number once: `addItem` refuses
+ * (null) a title whose number is on the list as the other type.
  * @returns {{
  *   lists: any[];
  *   smartLists: any[];
@@ -46,13 +53,13 @@ import { isSmartList } from './smartLists.js';
  *   createSmartList: (name: string, rules: import('./smartLists.js').SmartListRules, opts?: CreateListOptions) => Promise<any>;
  *   updateSmartList: (listId: string, rules: import('./smartLists.js').SmartListRules) => Promise<any>;
  *   setSmartListDigest: (listId: string, enabled: boolean) => Promise<boolean>;
- *   copyCuratedList: (curated: import('./curatedLists.js').CuratedList, opts?: CreateListOptions) => Promise<{ list: any, existing: boolean } | null>;
+ *   copyCuratedList: (curated: import('./curatedLists.js').CuratedList, opts?: CreateListOptions) => Promise<{ list: any, existing: boolean, skipped: number } | null>;
  *   deleteList: (listId: string) => Promise<any>;
  *   renameList: (listId: string, name: string) => Promise<any>;
  *   setListVisibility: (listId: string, visibility: import('./customLists.js').ListVisibility) => Promise<any>;
  *   addItem: (listId: string, item: any) => Promise<any>;
- *   removeItem: (listId: string, tmdbId: number, opts?: { undo?: import('./undo.js').UndoOption }) => Promise<any>;
- *   isInList: (listId: string, tmdbId: number) => boolean;
+ *   removeItem: (listId: string, tmdbId: number, opts?: { undo?: import('./undo.js').UndoOption, mediaType?: string | null, title?: string | null }) => Promise<any>;
+ *   isInList: (listId: string, tmdbId: number, ref?: import('./userMedia.js').TitleRef) => boolean;
  *   createSharedList: (name: string, memberIds: string[], seedPartnerId?: string | null) => Promise<string | null>;
  *   addMember: (listId: string, memberId: string) => Promise<boolean>;
  *   leaveList: (listId: string) => Promise<boolean>;
@@ -149,7 +156,12 @@ export function useCustomLists(userId, { includeShared = false } = {}) {
     const existing = findDuplicateCustomList(lists, curated.title);
     const list = existing || await createList(curated.title, opts);
     if (!list) return null;
-    const rows = curatedListRows(curated, list.id, userId);
+    const allRows = curatedListRows(curated, list.id, userId);
+    // The table holds a number once per list. A title whose number is already
+    // on this list as the other type would be dropped by the upsert (or, without
+    // ignoreDuplicates, replace it), so leave it out and say how many.
+    const rows = allRows.filter(r => !listHoldsOtherTitle(list, r.tmdb_id, r));
+    const skipped = allRows.length - rows.length;
     const { data, error } = await supabase.from('user_custom_list_items')
       .upsert(rows, { onConflict: 'list_id,tmdb_id', ignoreDuplicates: !!existing }).select();
     if (error) {
@@ -162,11 +174,11 @@ export function useCustomLists(userId, { includeShared = false } = {}) {
     }
     setLists(prev => prev.map(l => {
       if (l.id !== list.id) return l;
-      const kept = (l.items || []).filter(i => !data.some(d => d.tmdb_id === i.tmdb_id));
+      const kept = (l.items || []).filter(i => !data.some(d => matchesTitle(i, d.tmdb_id, d)));
       return { ...l, items: [...data, ...kept] };
     }));
     getConfig().onCustomListItemChange?.({ list_id: list.id, action: 'added', count: data.length });
-    return { list, existing: !!existing };
+    return { list, existing: !!existing, skipped };
   }, [userId, lists, createList]);
 
   const createSmartList = useCallback(async (name, rules, opts) => {
@@ -309,6 +321,16 @@ export function useCustomLists(userId, { includeShared = false } = {}) {
     const row = mediaIdentityRow(item);
     if (!row) return null;
 
+    // The table is keyed on (list_id, tmdb_id), so writing this title would
+    // replace a different title of the other type that shares its number.
+    // Refuse instead of overwriting, and report it.
+    if (listHoldsOtherTitle(lists.find(l => l.id === listId), tmdbId, row)) {
+      reportActionFailure(FAILED_ACTIONS.LIST_ITEM_ADD, null, {
+        list_id: listId, tmdb_id: tmdbId, media_type: row.media_type, kind: 'same_number_other_type',
+      });
+      return null;
+    }
+
     if (isShared(listId)) {
       const { error } = await supabase.rpc('add_shared_list_item', {
         p_list: listId, p_tmdb_id: tmdbId, p_media_type: row.media_type, p_title: row.title,
@@ -317,7 +339,7 @@ export function useCustomLists(userId, { includeShared = false } = {}) {
       if (error) { console.error('Failed to add shared list item', error); return null; }
       // The RPC doesn't return the row; a stable local id keeps list keys unique until the next load.
       const added = { ...row, id: `added-${listId}-${tmdbId}`, list_id: listId, genre_ids: genreIdsFromItem(item), added_by: userId, added_at: new Date().toISOString() };
-      setLists(prev => prev.map(l => l.id === listId ? { ...l, items: [added, ...(l.items || []).filter(i => i.tmdb_id !== tmdbId)] } : l));
+      setLists(prev => prev.map(l => l.id === listId ? { ...l, items: [added, ...listItemsWithout(l, tmdbId, row)] } : l));
       getConfig().onCustomListItemChange?.({ list_id: listId, tmdb_id: tmdbId, media_type: row.media_type, action: 'added' });
       return added;
     }
@@ -343,7 +365,7 @@ export function useCustomLists(userId, { includeShared = false } = {}) {
     if (data) {
       setLists(prev => prev.map(l =>
         l.id === listId
-          ? { ...l, items: [data, ...(l.items || []).filter(i => i.tmdb_id !== tmdbId)] }
+          ? { ...l, items: [data, ...listItemsWithout(l, tmdbId, row)] }
           : l
       ));
       getConfig().onCustomListItemChange?.({
@@ -353,10 +375,18 @@ export function useCustomLists(userId, { includeShared = false } = {}) {
     return data ?? null;
   }, [userId, isShared, lists, smartLists]);
 
-  // opts.undo: see useWatchlist.removeFromList.
+  // opts.undo: see useWatchlist.removeFromList. opts.mediaType and opts.title
+  // say which title the number means (a movie and a show can share one); left
+  // off, the number alone decides.
   const removeItem = useCallback(async (listId, tmdbId, opts) => {
     if (!userId) return false;
+    const list = lists.find(l => l.id === listId);
+    const ref = { media_type: opts?.mediaType, title: opts?.title };
+    // The list holds this number only as the other type: not this title, so
+    // there is nothing to remove, and deleting by number would take the wrong one.
+    if (listHoldsOtherTitle(list, tmdbId, ref)) return false;
     if (!(await removalConfirmed(opts?.undo))) return false;
+    const removed = listTitleRow(list, tmdbId, ref);
     const { error } = isShared(listId)
       ? await supabase.rpc('remove_shared_list_item', { p_list: listId, p_tmdb_id: Number(tmdbId) })
       : await supabase.from('user_custom_list_items')
@@ -367,15 +397,13 @@ export function useCustomLists(userId, { includeShared = false } = {}) {
     if (error) {
       console.error('Failed to remove custom list item', error);
       reportActionFailure(FAILED_ACTIONS.LIST_ITEM_REMOVE, error, {
-        list_id: listId, tmdb_id: Number(tmdbId),
-        media_type: lists.find(l => l.id === listId)?.items?.find(i => i.tmdb_id === Number(tmdbId))?.media_type,
+        list_id: listId, tmdb_id: Number(tmdbId), media_type: removed?.media_type,
       });
       return false;
     }
-    const removed = lists.find(l => l.id === listId)?.items?.find(i => i.tmdb_id === Number(tmdbId));
     setLists(prev => prev.map(l =>
       l.id === listId
-        ? { ...l, items: (l.items || []).filter(i => i.tmdb_id !== Number(tmdbId)) }
+        ? { ...l, items: listItemsWithout(l, tmdbId, ref) }
         : l
     ));
     getConfig().onCustomListItemChange?.({
@@ -385,7 +413,7 @@ export function useCustomLists(userId, { includeShared = false } = {}) {
       registerUndo(opts?.undo, {
         action: UNDO_ACTIONS.LIST_ITEM_REMOVE,
         title: removed.title,
-        meta: { listName: lists.find(l => l.id === listId)?.name },
+        meta: { listName: list?.name },
         revert: async () => {
           await restoreRow('user_custom_list_items', { ...removed, list_id: listId, user_id: userId });
           emit(LISTS_CHANGED_EVENT);
@@ -395,9 +423,8 @@ export function useCustomLists(userId, { includeShared = false } = {}) {
     return true;
   }, [userId, lists, isShared]);
 
-  const isInList = useCallback((listId, tmdbId) => {
-    const list = lists.find(l => l.id === listId);
-    return list?.items?.some(i => i.tmdb_id === Number(tmdbId)) ?? false;
+  const isInList = useCallback((listId, tmdbId, ref) => {
+    return listHasTitle(lists.find(l => l.id === listId), tmdbId, ref);
   }, [lists]);
 
   const createSharedList = useCallback(async (name, memberIds, seedPartnerId = null) => {
