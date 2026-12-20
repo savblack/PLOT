@@ -3,7 +3,7 @@
 // works out (insights.js, historyStats.js). Shared by web and iPhone. Nothing
 // here reads the network: it is handed history rows and TMDB details.
 import {
-  averageStars, favouriteWeekday, formatDuration, genreCounts, movieMinutes,
+  averageStars, favouriteWeekday, formatDuration, genreCounts, movieMinutes, streaks,
 } from './historyStats.js';
 import {
   TYPE_MIN_TITLES, hotTakes, latelyShifts, periodEntries, samePeriodLastYear,
@@ -19,7 +19,7 @@ export const INSIGHT_TASTE_GENRES = 6;
 
 /**
  * @typedef {{ id: string, count: number, share: number }} InsightBar  share is 0-1 of the longest bar
- * @typedef {{ id: 'watched' | 'movies' | 'night' | 'stars', value: number | string | null, delta: number | null }} InsightTile
+ * @typedef {{ id: 'watched' | 'movies' | 'night' | 'stars' | 'streak', value: number | string | null, delta: number | null }} InsightTile
  * @typedef {{ key: string, tmdbId: number, mediaType: 'movie' | 'tv', title: string, you: number, crowd: number }} InsightTake
  */
 
@@ -72,21 +72,25 @@ export function insightFinishRate(rows, min = TYPE_MIN_TITLES) {
 }
 
 /**
- * The four tiles: how many, how long in movies, the usual night and the
- * average rating, as on the live page. Every account gets all four. A null
+ * The five tiles: how many, how long in movies, the usual night, the average
+ * rating and the best run of days in a row, as on the live page. Every
+ * account gets all five. A null
  * value is a figure there is not enough history for.
- * @param {{ rows: any[], details?: Map<string, any>, compare?: { titles: number, stars: number | null } | null }} input
+ * @param {{ rows: any[], details?: Map<string, any>, now?: Date, compare?: { titles: number, stars: number | null } | null }} input
  * @returns {InsightTile[]}
  */
-export function insightTiles({ rows, details = new Map(), compare = null }) {
+export function insightTiles({ rows, details = new Map(), now = new Date(), compare = null }) {
   const minutes = movieMinutes(rows, details);
   const night = favouriteWeekday(rows);
   const average = averageStars(rows);
+  const best = streaks(rows, now).best;
   return [
     { id: 'watched', value: rows.length, delta: compare?.titles ?? null },
     { id: 'movies', value: minutes.counted ? formatDuration(minutes.minutes) : null, delta: null },
     { id: 'night', value: night && night.total >= 3 ? night.name : null, delta: null },
     { id: 'stars', value: average ? average.stars : null, delta: compare?.stars ?? null },
+    // One day is not a streak.
+    { id: 'streak', value: best > 1 ? best : null, delta: null },
   ];
 }
 
@@ -116,7 +120,7 @@ export function insightsSummary({ entries, period, now = new Date(), details = n
     count: rows.length,
     // The watching type by name, for the Library's Insights card (insightsTypeKey).
     type: type ? { id: type.id, name: type.name } : null,
-    tiles: insightTiles({ rows, details, compare }),
+    tiles: insightTiles({ rows, details, now, compare }),
     kindBars: insightKindBars(rows),
     taste: {
       genres: insightTasteGenres(rows, genreName),

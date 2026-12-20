@@ -146,6 +146,8 @@
 
 /* Stats */
 .ins-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+/* Five tiles: the last one takes the whole row rather than leaving a gap. */
+.ins-stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .ins-stat { background: var(--surface-sunken); border-radius: var(--radius-md); padding: 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .ins-stat-value { font-family: var(--font-display); font-weight: 700; font-size: 22px; letter-spacing: -0.03em; color: var(--text-primary); overflow-wrap: anywhere; }
 .ins-stat-label { font-size: 12px; color: var(--text-secondary); }

@@ -11,7 +11,7 @@
  * screen's: one INSIGHTS_OPENED per visit, or the activation nudge events on
  * an account with nothing logged.
  *
- * Four tiles, how the watching splits by kind, the genres watched most, which
+ * Five tiles (three, then two), how the watching splits by kind, the genres watched most, which
  * days, compared with your usual, and hot takes. Every account sees all of it.
  *
  * Where it departs from web, because this is a phone: the period pill opens a
@@ -61,6 +61,7 @@ const sentenceCase = (label: string) => label.charAt(0).toUpperCase() + label.sl
 
 function tileValue(tile: InsightTile): string {
   if (tile.value == null) return I.none;
+  if (tile.id === 'streak') return I.streakDays(tile.value);
   if (tile.id === 'stars') return I.starsValue(tile.value);
   return String(tile.value);
 }
@@ -162,7 +163,7 @@ export default function InsightsStageB() {
 
         {loading ? (
           <View style={styles.tiles} accessible accessibilityRole="progressbar" accessibilityLabel={I.loading}>
-            {Array.from({ length: 4 }, (_, i) => <View key={i} style={styles.tile} />)}
+            {Array.from({ length: 5 }, (_, i) => <View key={i} style={styles.tile} />)}
           </View>
         ) : !hasAny ? (
           <View style={[styles.card, styles.start]}>
@@ -178,7 +179,7 @@ export default function InsightsStageB() {
           <>
             <View style={styles.tiles}>
               {(summary.tiles as InsightTile[]).map(tile => (
-                // Four tiles across a phone leave no room for the change on last year, as on web's phone layout.
+                // Three tiles across a phone leave no room for the change on last year, as on web's phone layout.
                 <View key={tile.id} style={styles.tile} accessible accessibilityLabel={`${sentenceCase(TILE_LABELS[tile.id])}: ${tileValue(tile)}`}>
                   <Text style={styles.tileValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{tileValue(tile)}</Text>
                   <Text style={styles.tileLabel} numberOfLines={2}>{sentenceCase(TILE_LABELS[tile.id])}</Text>
@@ -317,8 +318,9 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   periodText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
 
   // ── Tiles ──
-  tiles: { flexDirection: 'row', gap: spacing.sm },
-  tile: { flex: 1, minWidth: 0, minHeight: 76, alignItems: 'center', gap: 2, paddingVertical: 14, paddingHorizontal: 6, borderRadius: radii.md, backgroundColor: colors.surface },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  // Wide enough that three fit a row and a fourth wraps; the last two share the second row.
+  tile: { flexBasis: '28%', flexGrow: 1, minWidth: 0, minHeight: 76, alignItems: 'center', gap: 2, paddingVertical: 14, paddingHorizontal: 6, borderRadius: radii.md, backgroundColor: colors.surface },
   tileValue: { maxWidth: '100%', fontFamily: fontFamily.display, fontSize: 22, lineHeight: 28, letterSpacing: -0.44, color: colors.textPrimary },
   tileLabel: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted, textAlign: 'center' },
   working: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },

@@ -2,7 +2,7 @@
 // only: InsightsStageB.jsx owns the data, so Storybook can draw every state.
 // Shown at /insights while STAGE_B_ENABLED is on.
 //
-// Four tiles, how the watching splits by kind, the genres watched most, which
+// Five tiles, how the watching splits by kind, the genres watched most, which
 // days, compared with your usual, and hot takes. Every account sees all of it.
 //
 // Mobile: no Stage B Insights screen yet (same figures from @plot/core/insightsStageB.js).
@@ -17,6 +17,7 @@ const PERIODS = [INSIGHT_PERIODS.MONTH, INSIGHT_PERIODS.YEAR, INSIGHT_PERIODS.AL
 
 function tileValue(tile) {
   if (tile.value == null) return I.none;
+  if (tile.id === 'streak') return I.streakDays(tile.value);
   if (tile.id === 'stars') return I.starsValue(tile.value);
   return tile.value;
 }
@@ -84,7 +85,7 @@ export default function InsightsStageBView({
 
       {loading ? (
         <div className="in-tiles" role="status" aria-label={I.loading}>
-          {Array.from({ length: 4 }, (_, i) => <div key={i} className="in-tile in-tile--skeleton" />)}
+          {Array.from({ length: 5 }, (_, i) => <div key={i} className="in-tile in-tile--skeleton" />)}
         </div>
       ) : !hasAny ? (
         <section className="in-card in-start">

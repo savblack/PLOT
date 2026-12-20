@@ -43,17 +43,18 @@ test('finish rate is out of ten and waits for enough titles', () => {
   assert.equal(insightFinishRate(ROWS.slice(0, 4)), null);
 });
 
-test('tiles: every account gets the average and the change on last year', () => {
+test('tiles: every account gets the average, the change on last year and the best streak', () => {
   const details = new Map([['movie:-1', { runtime: 100 }], ['movie:-5', { runtime: 45 }]]);
   const rows = ROWS.slice(0, 5);
-  assert.deepEqual(insightTiles({ rows, details, compare: { titles: 4, stars: 0.5 } }), [
+  assert.deepEqual(insightTiles({ rows, details, now: NOW, compare: { titles: 4, stars: 0.5 } }), [
     { id: 'watched', value: 5, delta: 4 },
     { id: 'movies', value: '2h 25m', delta: null },
     { id: 'night', value: 'Friday', delta: null },
     { id: 'stars', value: 3.5, delta: 0.5 },
+    { id: 'streak', value: 2, delta: null },
   ]);
   // Too little to say: the figure is null, not a zero.
-  assert.deepEqual(insightTiles({ rows: [] }).map(t => t.value), [0, null, null, null]);
+  assert.deepEqual(insightTiles({ rows: [], now: NOW }).map(t => t.value), [0, null, null, null, null]);
 });
 
 test('the summary draws every card for every account', () => {
