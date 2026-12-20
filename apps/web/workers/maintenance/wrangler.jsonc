@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../../node_modules/wrangler/config-schema.json",
+  "name": "plot-maintenance",
+  "main": "src/index.js",
+  // Matches the workerd runtime installed by the repository lockfile.
+  "compatibility_date": "2026-10-13",
+  "workers_dev": false,
+  "preview_urls": false
+  // No routes here on purpose. The routes are the on/off switch and are added
+  // and removed in Cloudflare (README.md), so merging or redeploying this
+  // Worker never takes the sites down by itself.
+}

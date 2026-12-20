@@ -4,6 +4,9 @@ A kill switch hides one feature of the web app without shipping a new version.
 Use one when a feature is broken in production and the fix will take longer
 than a few minutes.
 
+To take the whole of theplot.tv and app.theplot.tv down behind a "back soon"
+page instead, see `apps/web/workers/maintenance/README.md`.
+
 ## Turn one on
 
 1. PostHog, project Plot, Feature flags.
