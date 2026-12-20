@@ -105,9 +105,30 @@ jobs:
           # in public call them, so a backup without it restores those tables
           # with their policies silently dropped. Added 2026-11-12, when the
           # first restore check of a real backup was written.
-          pg_dump -Fc --no-owner --no-privileges \
-            -n public -n private -n auth -n storage -n supabase_migrations \
-            -f "$FILE"
+          # Retry: on the free plan the session pooler sometimes cannot hand out
+          # a connection for a while (EAUTHQUERY "connection to database not
+          # available", ECHECKOUTTIMEOUT). One attempt a night failed five
+          # scheduled runs between 2026-12-14 and 12-18 while a manual run on
+          # the 18th connected first time. Each attempt starts the dump again
+          # from nothing (-f overwrites), so a dump cut off part-way is never
+          # the one that gets encrypted. Worst case is about 11 minutes of
+          # waiting, inside the job's 30-minute limit.
+          attempts=5
+          for attempt in $(seq 1 "$attempts"); do
+            if pg_dump -Fc --no-owner --no-privileges \
+              -n public -n private -n auth -n storage -n supabase_migrations \
+              -f "$FILE"; then
+              break
+            fi
+            rm -f "$FILE"
+            if [ "$attempt" -eq "$attempts" ]; then
+              echo "::error::pg_dump failed on all ${attempts} attempts."
+              exit 1
+            fi
+            wait_seconds=$((attempt * 60))
+            echo "::warning::pg_dump attempt ${attempt}/${attempts} failed. Waiting ${wait_seconds}s before the next one."
+            sleep "$wait_seconds"
+          done
           # Passphrase on stdin, not argv: argv is readable by every process on the runner.
           gpg --batch --yes --symmetric --cipher-algo AES256 --pinentry-mode loopback \
             --passphrase-fd 0 -o "${FILE}.gpg" "$FILE" <<< "$BACKUP_GPG_PASSPHRASE"
