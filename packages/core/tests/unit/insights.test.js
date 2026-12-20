@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import * as insights from '../../insights.js';
+
 import {
-  INSIGHT_PERIODS, FREE_PERIODS, periodEntries, samePeriodLastYear, yearOverYear,
+  INSIGHT_PERIODS, periodEntries, samePeriodLastYear, yearOverYear,
   latelyFacts, latelyShifts, highestRated, onThisDay, weekdayCounts,
   hotTakes, insightsOpenedProps, watchingType, typeHistory, SAMPLE_INSIGHTS, WATCHING_TYPES,
 } from '../../insights.js';
@@ -20,9 +22,11 @@ const genreName = (id) => GENRES[id] ?? null;
 // Local noon, so the calendar day never depends on the machine's timezone.
 const at = (y, m, d) => new Date(y, m - 1, d, 12);
 
-test('Free gets This month and This year; All time is Premium', () => {
-  assert.deepEqual([...FREE_PERIODS], ['month', 'year']);
-  assert.equal(FREE_PERIODS.includes(INSIGHT_PERIODS.ALL), false);
+test('every period is open to every account: there is no Free-only list of periods', () => {
+  // Stats went free on 18 Dec 2026. A list of "free periods" coming back would
+  // mean a gate came back with it.
+  assert.deepEqual(Object.values(INSIGHT_PERIODS), ['month', 'year', 'all']);
+  assert.equal('FREE_PERIODS' in insights, false);
 });
 
 test('periodEntries covers the period up to today, never the future', () => {

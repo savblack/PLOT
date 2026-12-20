@@ -2,13 +2,12 @@
 // only: InsightsStageB.jsx owns the data, so Storybook can draw every state.
 // Shown at /insights while STAGE_B_ENABLED is on.
 //
-// Four tiles, how the watching splits by kind, the genres watched most, and
-// Premium's cards (which days, compared with your usual, hot takes). A Free
-// viewer sees one Premium card in their place; it opens the upgrade sheet.
+// Four tiles, how the watching splits by kind, the genres watched most, which
+// days, compared with your usual, and hot takes. Every account sees all of it.
 //
 // Mobile: no Stage B Insights screen yet (same figures from @plot/core/insightsStageB.js).
 import { INSIGHTS_STAGE_B } from '@plot/core/copy/insightsStageB.js';
-import { FREE_PERIODS, INSIGHT_PERIODS } from '@plot/core/insights.js';
+import { INSIGHT_PERIODS } from '@plot/core/insights.js';
 import Icon from '../Icon.jsx';
 import KebabMenu from '../KebabMenu.jsx';
 import './InsightsStageB.css';
@@ -18,7 +17,6 @@ const PERIODS = [INSIGHT_PERIODS.MONTH, INSIGHT_PERIODS.YEAR, INSIGHT_PERIODS.AL
 
 function tileValue(tile) {
   if (tile.value == null) return I.none;
-  if (tile.id === 'streak') return I.streakDays(tile.value);
   if (tile.id === 'stars') return I.starsValue(tile.value);
   return tile.value;
 }
@@ -41,25 +39,22 @@ function Bars({ bars, label, wide = false }) {
  *   period: 'month' | 'year' | 'all',
  *   onPeriod: (period: any) => void,
  *   year: number,
- *   premium: boolean,
  *   summary: ReturnType<typeof import('@plot/core/insightsStageB.js').insightsSummary>,
  *   hasAny: boolean,
  *   loading: boolean,
  *   working?: boolean,
- *   onUnlock: () => void,
  *   onOpen: (take: import('@plot/core/insightsStageB.js').InsightTake) => void,
  *   onFindTitle: () => void,
  *   onImport?: (sourceId: string) => void,
  *   importSources?: Array<{ id: string, name: string }>,
  *   onBack?: (() => void) | null,
- * }} props  `hasAny` says anything at all is logged. `working` says TMDB's details are still arriving, so the figures may grow. `onUnlock` opens the upgrade sheet. `onBack` draws the phone's back arrow.
+ * }} props  `hasAny` says anything at all is logged. `working` says TMDB's details are still arriving, so the figures may grow. `onBack` draws the phone's back arrow.
  */
 export default function InsightsStageBView({
-  period, onPeriod, year, premium, summary, hasAny, loading, working = false,
-  onUnlock, onOpen, onFindTitle, onImport, importSources = [], onBack = null,
+  period, onPeriod, year, summary, hasAny, loading, working = false,
+  onOpen, onFindTitle, onImport, importSources = [], onBack = null,
 }) {
   const periodName = (id) => (id === INSIGHT_PERIODS.YEAR ? I.yearChip(year) : I.periods[id]);
-  const locked = (id) => !premium && !FREE_PERIODS.includes(id);
   const { taste } = summary;
   const sentence = [taste.finishRate != null ? I.finishRate(taste.finishRate) : null, taste.line].filter(Boolean).join(' ');
   return (
@@ -80,9 +75,8 @@ export default function InsightsStageBView({
             buttonClassName="in-period"
             items={PERIODS.map(id => ({
               label: periodName(id),
-              hint: locked(id) ? I.lockedPeriod(periodName(id)) : undefined,
               checked: period === id,
-              onClick: () => (locked(id) ? onUnlock() : onPeriod(id)),
+              onClick: () => onPeriod(id),
             }))}
           />
         )}
@@ -144,18 +138,6 @@ export default function InsightsStageBView({
                   )}
                   <p className="in-sentence">{sentence || I.tasteLocked}</p>
                 </section>
-                {!premium && (
-                  <section className="in-card in-premium" aria-labelledby="in-premium">
-                    <div className="in-premium-text">
-                      <h2 id="in-premium" className="in-premium-title">{I.premium.title}</h2>
-                      <p className="in-premium-body">{I.premium.body}</p>
-                    </div>
-                    <button type="button" className="in-premium-pill" onClick={onUnlock} aria-label={I.premium.open}>
-                      <span>{I.premium.pill}</span>
-                      <Icon name="spark" size={11} filled className="in-spark" />
-                    </button>
-                  </section>
-                )}
                 {summary.shifts && (
                   <section className="in-card" aria-labelledby="in-usual">
                     <h2 id="in-usual" className="in-card-title">{I.usualHeading}</h2>

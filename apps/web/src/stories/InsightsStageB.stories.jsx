@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import InsightsStageBView from '../components/stageB/InsightsStageBView.jsx';
 import { INSIGHTS_STAGE_B } from '@plot/core/copy/insightsStageB.js';
-import { insightPeriodFor, insightsSummary } from '@plot/core/insightsStageB.js';
+import { insightsSummary } from '@plot/core/insightsStageB.js';
 import { figma } from './figma.js';
 
 // Insights (behind STAGE_B_ENABLED, so these stories are the way to see it
@@ -35,20 +35,17 @@ const DETAILS = new Map([
 ]);
 const SOURCES = [{ id: 'letterboxd', name: 'Letterboxd' }, { id: 'trakt', name: 'Trakt' }];
 
-function Preview({ entries = WATCHED, premium = false, loading = false, start = 'year' }) {
-  const [period, setPeriod] = useState(start);
+function Preview({ entries = WATCHED, loading = false, start = 'year' }) {
+  const [shown, setPeriod] = useState(start);
   const [note, setNote] = useState('');
-  const shown = insightPeriodFor(period, premium);
   return (
     <div style={{ padding: '0 16px', background: 'var(--bg)', minHeight: '100vh' }}>
       <InsightsStageBView
         period={shown} onPeriod={setPeriod}
         year={NOW.getFullYear()}
-        premium={premium}
-        summary={insightsSummary({ entries, period: shown, premium, now: NOW, details: DETAILS, genreName })}
+        summary={insightsSummary({ entries, period: shown, now: NOW, details: DETAILS, genreName })}
         hasAny={entries.length > 0}
         loading={loading}
-        onUnlock={() => setNote('upgrade sheet')}
         onOpen={(take) => setNote(`opened ${take.title}`)}
         onFindTitle={() => setNote('search')}
         onImport={(id) => setNote(`import ${id}`)}
@@ -66,8 +63,7 @@ export default {
   parameters: { ...figma('InsightsStageB'), layout: 'fullscreen' },
 };
 
-export const Free = { render: () => <Preview /> };
-export const Premium = { render: () => <Preview premium /> };
+export const Default = { render: () => <Preview /> };
 export const Loading = { render: () => <Preview loading /> };
 export const Empty = { render: () => <Preview entries={[]} /> };
 export const NothingThisMonth = { render: () => <Preview entries={WATCHED.slice(3)} start="month" /> };
@@ -75,17 +71,17 @@ export const NothingThisMonth = { render: () => <Preview entries={WATCHED.slice(
 const tiles = (canvasElement) => [...canvasElement.querySelectorAll('.in-tile')].map(el => [...el.children].map(child => child.textContent));
 
 /* ── Interaction tests ── */
-export const FreeYear = {
+export const Year = {
   tags: ['interaction-test'],
   render: () => <Preview />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('heading', { level: 1, name: I.title })).toBeInTheDocument();
-    await expect(tiles(canvasElement)).toEqual([
+    await expect(tiles(canvasElement).map(t => t.slice(0, 2))).toEqual([
       ['9', I.tiles.watched],
       ['5h 27m', I.tiles.movies],
       ['Friday', I.tiles.night],
-      [I.streakDays(2), I.tiles.streak],
+      [I.starsValue(3.5), I.tiles.stars],
     ]);
     // Titles per kind, most first.
     await expect(canvas.getByRole('listitem', { name: I.barCount(I.kinds.tv, 5) })).toBeInTheDocument();
@@ -93,11 +89,6 @@ export const FreeYear = {
     await expect(canvas.getByRole('listitem', { name: I.barCount(I.kinds.anime, 1) })).toBeInTheDocument();
     await expect([...canvasElement.querySelectorAll('.in-tag')].map(el => el.textContent)).toEqual(['Drama', 'Mystery', 'Comedy', 'Science Fiction', 'Animation']);
     await expect(canvas.getByText(new RegExp(I.finishRate(9).replace('.', '\\.')))).toBeInTheDocument();
-    // Premium's cards are not drawn for a Free viewer; one card opens the upgrade sheet.
-    await expect(canvas.queryByRole('heading', { name: I.hotTakesHeading })).toBeNull();
-    await expect(canvas.queryByRole('heading', { name: I.weekdaysHeading })).toBeNull();
-    await userEvent.click(canvas.getByRole('button', { name: I.premium.open }));
-    await expect(canvas.getByText('upgrade sheet')).toBeInTheDocument();
     // The back arrow is the phone's; a wide window hides it, so it is pressed directly.
     await expect(canvasElement.querySelector('.in-back')).toHaveAttribute('aria-label', I.back);
     canvasElement.querySelector('.in-back').click();
@@ -105,32 +96,30 @@ export const FreeYear = {
   },
 };
 
-export const FreePeriods = {
+export const Periods = {
   tags: ['interaction-test'],
   render: () => <Preview />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const pill = () => canvasElement.querySelector('.in-period');
     await expect(pill()).toHaveTextContent('2026');
-    // All time is Premium's: the pill stays on the year and the sheet opens.
+    // Every stretch is open to every account.
     await userEvent.click(pill());
     await userEvent.click(canvas.getByRole('menuitemradio', { name: new RegExp(I.periods.all) }));
-    await expect(canvas.getByText('upgrade sheet')).toBeInTheDocument();
-    await expect(pill()).toHaveTextContent('2026');
+    await expect(pill()).toHaveTextContent(I.periods.all);
     await userEvent.click(pill());
     await userEvent.click(canvas.getByRole('menuitemradio', { name: new RegExp(I.periods.month) }));
     await expect(pill()).toHaveTextContent(I.periods.month);
-    await expect(tiles(canvasElement)[0]).toEqual(['3', I.tiles.watched]);
+    await expect(tiles(canvasElement)[0].slice(0, 2)).toEqual(['3', I.tiles.watched]);
   },
 };
 
-export const PremiumCards = {
+export const Cards = {
   tags: ['interaction-test'],
-  render: () => <Preview premium />,
+  render: () => <Preview />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.queryByRole('button', { name: I.premium.open })).toBeNull();
-    // The average, and the change on the same stretch last year, stand where the streak was.
+    // The average, and the change on the same stretch last year.
     await expect(tiles(canvasElement)[0]).toEqual(['9', I.tiles.watched, I.deltaTitles(8)]);
     await expect(tiles(canvasElement)[3].slice(0, 2)).toEqual([I.starsValue(3.5), I.tiles.stars]);
     await expect(canvas.getByRole('heading', { name: I.weekdaysHeading })).toBeInTheDocument();

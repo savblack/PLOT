@@ -6,19 +6,13 @@
 // Nothing here compares you with other Plot users. "The crowd" is TMDB's
 // audience score, as on History (see historyStats.js for why).
 //
-// Free sees This month and This year; Premium adds All time and the deeper
-// sections. Which is which lives in INSIGHT_PERIODS / FREE_PERIODS so both
-// apps gate the same things.
+// Every period and every section is free for every account (since 18 Dec
+// 2026). The periods live in INSIGHT_PERIODS so both apps offer the same ones.
 
 import { calendarParts } from './historyStats.js';
 import { INSIGHTS_VIEW as T } from './copy/insightsView.js';
 
 export const INSIGHT_PERIODS = Object.freeze({ MONTH: 'month', YEAR: 'year', ALL: 'all' });
-/**
- * Periods a Free viewer can open. All time is Premium.
- * @type {ReadonlyArray<string>}
- */
-export const FREE_PERIODS = Object.freeze([INSIGHT_PERIODS.MONTH, INSIGHT_PERIODS.YEAR]);
 
 /** The window "Lately" looks at, in days, today included. */
 export const LATELY_DAYS = 30;
@@ -424,9 +418,8 @@ export function typeHistory(entries, { now = new Date(), months = 6, details = n
 }
 
 // ── Sample insights ───────────────────────────────────────────────────────
-// What a Free viewer's locked Premium cards, and an empty account's whole
-// page, show instead of their own numbers. Every surface that draws these
-// marks them as a sample. Titles are text only (no posters, no TMDB ids).
+// What an empty account's whole page shows instead of its own numbers. Every
+// surface that draws these marks them as a sample. Titles are text only (no posters, no TMDB ids).
 export const SAMPLE_INSIGHTS = Object.freeze({
   type: {
     id: 'devotee', name: 'The Horror Devotee', line: 'If it might make you sleep with the light on, you’re in.',

@@ -56,7 +56,6 @@ export function membershipDate(billing) {
 export const MEMBERSHIP_FEATURE_PATHS = {
   pick: '/tonight',
   lists: '/my-lists',
-  stats: '/history',
   calendar: '/settings?section=connections',
   ...(CUSTOM_LOOKS_ENABLED ? { customise: '/settings/themes' } : {}),
   // "Track everything together": the Books and games tab of Library.

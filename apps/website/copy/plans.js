@@ -34,6 +34,7 @@ export const PLANS_PAGE = {
       'Watchlist, history & release calendar',
       'Discover feed + Top 10 charts',
       'Up to 5 custom lists',
+      'Your viewing stats',
       'Import from Letterboxd, Trakt, Netflix or TMDB',
     ],
     cta: 'Start tracking',
@@ -55,7 +56,6 @@ export const PLANS_PAGE = {
       'Decide: four quick questions, up to five picks for tonight',
       'Unlimited and smart lists',
       'Release dates in your calendar app',
-      'The titles behind your viewing stats',
     ],
     cta: 'Go Premium',
   },
@@ -70,7 +70,7 @@ export const PLANS_PAGE = {
     ],
     cta: 'Go Premium',
     alsoLabel: 'Also in Premium',
-    also: ['Unlimited and smart lists', 'Release dates in your calendar app', 'The titles behind your viewing stats'],
+    also: ['Unlimited and smart lists', 'Release dates in your calendar app'],
   },
 
   comparison: {
@@ -84,7 +84,7 @@ export const PLANS_PAGE = {
       { feature: 'Discover feed + Top 10 charts', free: true, premium: true },
       { feature: 'Search every movie & show', free: true, premium: true },
       { feature: 'Where to watch', free: true, premium: true },
-      { feature: 'The titles behind your viewing stats', free: false, premium: true },
+      { feature: 'Viewing stats', free: true, premium: true },
       { feature: 'Custom lists', free: 'Up to 5', premium: 'Unlimited' },
       { feature: 'Smart lists', free: false, premium: true },
       { feature: 'Release dates in your calendar app', free: false, premium: true },
@@ -100,7 +100,7 @@ export const PLANS_PAGE = {
         label: 'Plans',
         items: [
           { q: 'Is Free really free?', a: 'Yes. No credit card needed. Every account starts with 14 days of everything. After that you keep tracking one for free: movies and TV, books and audiobooks, or games. The rest becomes read-only, nothing you saved is removed, and you can change your pick once every 30 days. Up to five lists stay free for as long as you like.' },
-          { q: 'What do I get with Premium?', a: 'Movies and TV, books, audiobooks and games tracked together, plus Decide as often as you like (Free gets one pick a day), unlimited and smart lists, release dates in your calendar app, and the titles behind your viewing stats. The table above has the full list.' },
+          { q: 'What do I get with Premium?', a: 'Movies and TV, books, audiobooks and games tracked together, plus Decide as often as you like (Free gets one pick a day), unlimited and smart lists, and release dates in your calendar app. The table above has the full list.' },
           { q: 'What happens to my lists if I downgrade?', a: 'Nothing is deleted. Your lists stay exactly as they are. You just can’t create new ones past the free limit until you upgrade again.' },
         ],
       },

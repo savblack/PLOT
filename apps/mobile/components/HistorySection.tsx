@@ -138,18 +138,17 @@ export function useHistoryMonthSections({
 /** Everything above the month groups: insights, the active filter, the empties. */
 export default function HistorySection({
   groups, hasAnyEntries, sharePreset = null, onSharePresetUsed,
-  drilldown = null, onDrilldown, onClearDrilldown, onUpgrade,
+  drilldown = null, onDrilldown, onClearDrilldown,
 }: {
   groups: MonthGroup[];
   hasAnyEntries: boolean;
   /** Card id from `?share=`, when a link opened this screen on a card. */
   sharePreset?: string | null;
   onSharePresetUsed?: () => void;
-  /** Premium only. The filter a stat row set, the setter for one, and its remover. */
+  /** The filter a stat row set, the setter for one, and its remover. */
   drilldown?: Drilldown | null;
   onDrilldown?: (d: Drilldown) => void;
   onClearDrilldown?: () => void;
-  onUpgrade?: () => void;
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -171,7 +170,7 @@ export default function HistorySection({
 
   return (
     <View>
-      <HistoryInsights sharePreset={sharePreset} onSharePresetUsed={onSharePresetUsed} onDrilldown={onDrilldown} onUpgrade={onUpgrade} />
+      <HistoryInsights sharePreset={sharePreset} onSharePresetUsed={onSharePresetUsed} onDrilldown={onDrilldown} />
       {drilldown && drillLabel && (
         <Chip selected label={`${drillLabel}  ×`} accessibilityLabel={T.drilldownRemove(drillLabel)} onPress={() => onClearDrilldown?.()} style={styles.chip} />
       )}

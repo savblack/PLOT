@@ -13,7 +13,6 @@ export const INSIGHTS_VIEW = {
   /** The year chip reads as the year itself ("2026"). */
   yearChip: (year) => String(year),
   periodLabel: 'Period',
-  lockedPeriod: (label) => `${label}, part of Premium`,
 
   // Watching type: a name for how you've been watching, always shown with the
   // facts that earned it.
@@ -42,15 +41,12 @@ export const INSIGHTS_VIEW = {
   reasonWeekends: (pct) => `${pct} on weekends`,
   reasonDnf: (n) => `${n} you didn’t finish`,
   reasonGenres: (n) => `${n} different genres`,
-  lastMonth: (name) => `Last month: ${name}`,
   typeMonths: 'Your last six months',
   typeLocked: 'Log 5 titles to find out yours',
 
   statTitles: 'titles',
   statMovies: 'in movies',
   statNight: 'your night',
-  statStreak: 'best streak',
-  streakDays: (n) => plural(n, 'day', 'days'),
   vsLastYearTitles: (n) => `${n > 0 ? '+' : ''}${n} on last year`,
   vsLastYearStars: (n) => `${n > 0 ? '+' : ''}${n} on last year`,
   averageStars: 'your average',
@@ -80,10 +76,8 @@ export const INSIGHTS_VIEW = {
   weekdayShort: ['S', 'M', 'T', 'W', 'T', 'F', 'S'],
   weekdayCount: (day, n) => `${day}: ${plural(n, 'title', 'titles')}`,
 
-  // Samples: what Free sees in Premium's place, and an empty account sees
-  // everywhere. Always tagged.
+  // Samples: what an empty account sees everywhere. Always tagged.
   sample: 'Sample',
-  samplePremium: 'Sample · Premium',
 
   // Actions in place of empty messages.
   startTitle: 'Your insights start with one title',

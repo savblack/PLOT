@@ -14,7 +14,7 @@ import { FREE_CUSTOM_LIST_CAP } from './premium.js';
  * upgradeSheetContent returns null for them and no sheet opens.
  *
  * @typedef {'lists' | 'themes' | 'pins' | 'smartLists' | 'alerts' | 'seasonAlerts' | 'alertEmail'
- *   | 'artwork' | 'stats' | 'calendarFeed' | 'autoImport' | 'justDecide'
+ *   | 'artwork' | 'calendarFeed' | 'autoImport' | 'justDecide'
  *   | 'trialAfterOnboarding' | 'trialAfterTraktImport' | 'trialAfterValue'} UpgradeReason
  */
 
@@ -59,7 +59,6 @@ export function upgradeSheetContent(reason, { kept = false } = {}) {
 // must not report a gate that nobody saw.
 const UNTRACKED_GATE_FEATURES = {
   alertEmail: 'alert_email',
-  stats: 'history_drilldown',
   calendarFeed: 'calendar_feed',
   // The sheet replaced Just Decide's own unlock card, which fired this slug.
   justDecide: 'tonight_picker',

@@ -114,7 +114,7 @@ export const PREMIUM = {
   ],
   price: '$2/mo billed yearly, 4 months free.',
   alsoLabel: 'Also in Premium',
-  also: 'unlimited lists including smart lists, release dates in your calendar app, and the titles behind your viewing stats.',
+  also: 'unlimited lists including smart lists, and release dates in your calendar app.',
 };
 
 // Plot mobile, coming soon: one line, with the launch waitlist form opening

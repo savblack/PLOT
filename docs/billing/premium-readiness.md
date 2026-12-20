@@ -46,9 +46,9 @@ Price is fixed: US$3 monthly or US$24 yearly, taxes included (four months free
 against monthly). Do not reopen it.
 
 What Premium is today is whatever `packages/core/copy/plansPage.js` says, and
-nothing else: unlimited Decide picks, deeper viewing stats, unlimited custom lists,
+nothing else: unlimited Decide picks, unlimited custom lists,
 smart lists and a live calendar subscription (`premiumFeatures`). Free keeps
-tracking, watch history, discovery, the stats overview, one Decide pick a day, five
+tracking, watch history, discovery, viewing stats, one Decide pick a day, five
 custom lists, in-app alerts, imports and data exports (`freeFeatures`,
 `comparison`). Existing lists must remain accessible after cancellation.
 

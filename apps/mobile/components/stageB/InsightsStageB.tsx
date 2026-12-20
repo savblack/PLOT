@@ -6,15 +6,13 @@
  * @plot/core/insightsStageB.js and every word is copy/insightsStageB.js, so
  * the two apps count and say the same things.
  *
- * Nothing is read or gated in a new way. The history is the app's own
- * (useAppData), TMDB's details come from useHistoryDetails, and the Premium
- * rule, the upgrade sheet (reason "stats", which reports the gate itself) and
- * the events are the current screen's: one INSIGHTS_OPENED per visit, or the
- * activation nudge events on an account with nothing logged.
+ * Nothing is read in a new way. The history is the app's own (useAppData),
+ * TMDB's details come from useHistoryDetails, and the events are the current
+ * screen's: one INSIGHTS_OPENED per visit, or the activation nudge events on
+ * an account with nothing logged.
  *
- * Four tiles, how the watching splits by kind, the genres watched most, and
- * Premium's cards (which days, compared with your usual, hot takes). A Free
- * viewer sees one Premium card in their place; it opens the upgrade sheet.
+ * Four tiles, how the watching splits by kind, the genres watched most, which
+ * days, compared with your usual, and hot takes. Every account sees all of it.
  *
  * Where it departs from web, because this is a phone: the period pill opens a
  * sheet, "Find a title" opens the search screen, and an import source opens
@@ -27,8 +25,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { activationNudgeSources } from '@plot/core/activationNudge.js';
 import { getConfig } from '@plot/core/config.js';
 import { IMPORT_ENTRY_POINTS } from '@plot/core/importPipeline.js';
-import { FREE_PERIODS, INSIGHT_PERIODS, insightsOpenedProps, periodEntries } from '@plot/core/insights.js';
-import { insightPeriodFor, insightsSummary, insightsTypeKey, type InsightBar, type InsightTake, type InsightTile } from '@plot/core/insightsStageB.js';
+import { INSIGHT_PERIODS, insightsOpenedProps, periodEntries } from '@plot/core/insights.js';
+import { insightsSummary, insightsTypeKey, type InsightBar, type InsightTake, type InsightTile } from '@plot/core/insightsStageB.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
 import { useGenres } from '@plot/core/useGenres.js';
 import { useHistoryDetails } from '@plot/core/useHistoryDetails.js';
@@ -36,7 +34,6 @@ import { COMMON } from '@plot/core/copy/common.js';
 import { INSIGHTS_STAGE_B } from '@plot/core/copy/insightsStageB.js';
 import { writeStorage } from '../../lib/storage';
 import { track, EVENTS } from '../../lib/analytics';
-import { PREMIUM_SETTINGS_PATH } from '../../lib/premium';
 import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
 import { Palette, fontFamily, fontSize, radii, spacing } from '../../lib/tokens';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -46,7 +43,6 @@ import BottomSheet from '../BottomSheet';
 import Icon from '../Icon';
 import { IconChevronLeft } from '../icons';
 import ImportHistoryModal from '../ImportHistoryModal';
-import UpgradeSheet from '../UpgradeSheet';
 
 const I = INSIGHTS_STAGE_B;
 type Period = 'month' | 'year' | 'all';
@@ -65,7 +61,6 @@ const sentenceCase = (label: string) => label.charAt(0).toUpperCase() + label.sl
 
 function tileValue(tile: InsightTile): string {
   if (tile.value == null) return I.none;
-  if (tile.id === 'streak') return I.streakDays(tile.value);
   if (tile.id === 'stars') return I.starsValue(tile.value);
   return String(tile.value);
 }
@@ -84,9 +79,7 @@ export default function InsightsStageB() {
   const entries: unknown[] = history.entries || NO_ROWS;
   const loading = !!history.loading;
   const hasAny = entries.length > 0;
-  const [chosen, setChosen] = useState<Period>(INSIGHT_PERIODS.YEAR);
-  // A Free viewer never sits on All time, even if they lose Premium mid-visit.
-  const period: Period = insightPeriodFor(chosen, premium);
+  const [period, setChosen] = useState<Period>(INSIGHT_PERIODS.YEAR);
   // Details for the period, plus the year the watching type can fall back on.
   const detailRows = useMemo(() => {
     const inPeriod: unknown[] = periodEntries(entries, period, today);
@@ -96,10 +89,10 @@ export default function InsightsStageB() {
   const { details, loading: working } = useHistoryDetails(detailRows);
   const summary = useMemo(
     () => insightsSummary({
-      entries, period, premium, now: today, details,
+      entries, period, now: today, details,
       genreName: (id: number) => (genres as Genre[]).find(genre => genre.id === id)?.name ?? null,
     }),
-    [entries, period, premium, today, details, genres],
+    [entries, period, today, details, genres],
   );
   // The Library's Insights card names the type from here (insightsTypeKey).
   const typeName = !working && summary.type ? summary.type.name : null;
@@ -108,8 +101,6 @@ export default function InsightsStageB() {
   }, [userId, typeName]);
   const importSources: ImportSource[] = useMemo(() => activationNudgeSources(getConfig()), []);
 
-  // The upgrade sheet for deeper stats; it reports the gate itself, as on the current screen.
-  const [gate, setGate] = useState(false);
   const [picking, setPicking] = useState(false);
   const [importSource, setImportSource] = useState<string | null>(null);
 
@@ -123,7 +114,6 @@ export default function InsightsStageB() {
   }, [loading, hasAny, premium]);
 
   const back = () => { if (router.canGoBack()) router.back(); else router.replace('/(app)' as Href); };
-  const unlock = () => setGate(true);
   const findTitle = () => {
     if (!hasAny) track(EVENTS.ACTIVATION_NUDGE_ADD_CLICKED, { surface: 'insights' });
     router.push('/(app)/search' as Href);
@@ -133,10 +123,9 @@ export default function InsightsStageB() {
     setImportSource(id);
   };
   const periodName = (id: Period): string => (id === INSIGHT_PERIODS.YEAR ? I.yearChip(year) : I.periods[id]);
-  const locked = (id: Period) => !premium && !FREE_PERIODS.includes(id);
   const choosePeriod = (id: Period) => {
     setPicking(false);
-    if (locked(id)) unlock(); else setChosen(id);
+    setChosen(id);
   };
 
   const { taste } = summary;
@@ -225,20 +214,6 @@ export default function InsightsStageB() {
                   <Text style={styles.sentence}>{sentence || I.tasteLocked}</Text>
                 </View>
 
-                {!premium ? (
-                  <View style={[styles.card, styles.premium]}>
-                    <View style={styles.premiumText}>
-                      <Text style={styles.premiumTitle} accessibilityRole="header">{I.premium.title}</Text>
-                      <Text style={styles.premiumBody}>{I.premium.body}</Text>
-                    </View>
-                    <TouchableOpacity style={styles.premiumPill} activeOpacity={0.75} onPress={unlock} hitSlop={{ top: 7, bottom: 7, left: 6, right: 6 }} accessibilityRole="button" accessibilityLabel={I.premium.open}>
-                      <Text style={styles.premiumPillText} numberOfLines={1}>{I.premium.pill}</Text>
-                      {/* The sage spark marks Premium. */}
-                      <Icon name="spark" size={11} color={colors.accentSecondary} filled />
-                    </TouchableOpacity>
-                  </View>
-                ) : null}
-
                 {shifts ? (
                   <View style={styles.card}>
                     <Text style={styles.cardTitle} accessibilityRole="header">{I.usualHeading}</Text>
@@ -288,17 +263,15 @@ export default function InsightsStageB() {
                 onPress={() => choosePeriod(id)}
                 accessibilityRole="radio"
                 accessibilityState={{ selected: on }}
-                accessibilityLabel={locked(id) ? I.lockedPeriod(periodName(id)) : periodName(id)}
+                accessibilityLabel={periodName(id)}
               >
                 <Text style={[styles.sheetText, on && styles.sheetTextOn]} numberOfLines={1}>{periodName(id)}</Text>
                 {on ? <Icon name="check" size={18} color={colors.accent} /> : null}
-                {locked(id) ? <Icon name="spark" size={14} color={colors.accentSecondary} filled /> : null}
               </TouchableOpacity>
             );
           })}
         </View>
       </BottomSheet>
-      <UpgradeSheet visible={gate} reason="stats" onClose={() => setGate(false)} onCompare={() => router.push(PREMIUM_SETTINGS_PATH as Href)} />
       {importSource && userId ? (
         <ImportHistoryModal userId={userId} entry={IMPORT_ENTRY_POINTS.IMPORT_PAGE} initialPlatform={importSource as never} onClose={() => setImportSource(null)} />
       ) : null}
@@ -372,12 +345,6 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   takeCrowd: { color: colors.textMuted },
 
   // ── Premium: the sage spark, on a quiet pill ──
-  premium: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  premiumText: { flex: 1, minWidth: 0, gap: 2 },
-  premiumTitle: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },
-  premiumBody: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
-  premiumPill: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 30, paddingVertical: 5, paddingHorizontal: 10, borderWidth: 1, borderColor: colors.border, borderRadius: radii.pill, backgroundColor: colors.surfaceRaised },
-  premiumPillText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
 
   // ── Nothing logged ──
   start: { alignItems: 'flex-start' },

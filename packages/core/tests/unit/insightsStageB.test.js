@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  insightFinishRate, insightKindBars, insightPeriodFor, insightTasteGenres, insightTiles, insightWeekdayBars, insightsSummary,
+  insightFinishRate, insightKindBars, insightTasteGenres, insightTiles, insightWeekdayBars, insightsSummary,
 } from '../../insightsStageB.js';
 
 // Made-up titles: negative ids are not TMDB ids.
@@ -43,38 +43,27 @@ test('finish rate is out of ten and waits for enough titles', () => {
   assert.equal(insightFinishRate(ROWS.slice(0, 4)), null);
 });
 
-test('tiles: Free gets the best streak, Premium the average and the change on last year', () => {
+test('tiles: every account gets the average and the change on last year', () => {
   const details = new Map([['movie:-1', { runtime: 100 }], ['movie:-5', { runtime: 45 }]]);
   const rows = ROWS.slice(0, 5);
-  const free = insightTiles({ rows, details, now: NOW, compare: { titles: 4, stars: 0.5 } });
-  assert.deepEqual(free, [
-    { id: 'watched', value: 5, delta: null },
+  assert.deepEqual(insightTiles({ rows, details, compare: { titles: 4, stars: 0.5 } }), [
+    { id: 'watched', value: 5, delta: 4 },
     { id: 'movies', value: '2h 25m', delta: null },
     { id: 'night', value: 'Friday', delta: null },
-    { id: 'streak', value: 2, delta: null },
+    { id: 'stars', value: 3.5, delta: 0.5 },
   ]);
-  const paid = insightTiles({ rows, details, premium: true, now: NOW, compare: { titles: 4, stars: 0.5 } });
-  assert.deepEqual([paid[0], paid[3]], [{ id: 'watched', value: 5, delta: 4 }, { id: 'stars', value: 3.5, delta: 0.5 }]);
   // Too little to say: the figure is null, not a zero.
-  assert.deepEqual(insightTiles({ rows: [], now: NOW }).map(t => t.value), [0, null, null, null]);
+  assert.deepEqual(insightTiles({ rows: [] }).map(t => t.value), [0, null, null, null]);
 });
 
-test('a Free viewer never sits on All time', () => {
-  assert.equal(insightPeriodFor('all', false), 'year');
-  assert.equal(insightPeriodFor('all', true), 'all');
-  assert.equal(insightPeriodFor('month', false), 'month');
-});
-
-test('the summary keeps Premium cards for Premium', () => {
+test('the summary draws every card for every account', () => {
   const details = new Map([['movie:-1', { vote_average: 6 }], ['tv:-2', { vote_average: 8 }]]);
-  const free = insightsSummary({ entries: ROWS, period: 'year', now: NOW, details, genreName });
-  assert.equal(free.count, 5);
-  assert.deepEqual([free.weekdayBars, free.shifts, free.takes], [null, null, []]);
-  assert.equal(free.taste.finishRate, 8);
-  const paid = insightsSummary({ entries: ROWS, period: 'year', premium: true, now: NOW, details, genreName });
-  assert.equal(paid.weekdayBars.length, 7);
-  assert.deepEqual(paid.takes.map(t => [t.tmdbId, t.mediaType, t.you, t.crowd]), [[-1, 'movie', 5, 3], [-2, 'tv', 2, 4]]);
+  const year = insightsSummary({ entries: ROWS, period: 'year', now: NOW, details, genreName });
+  assert.equal(year.count, 5);
+  assert.equal(year.taste.finishRate, 8);
+  assert.equal(year.weekdayBars.length, 7);
+  assert.deepEqual(year.takes.map(t => [t.tmdbId, t.mediaType, t.you, t.crowd]), [[-1, 'movie', 5, 3], [-2, 'tv', 2, 4]]);
   // All time reaches last year's row; this month does not reach November.
-  assert.equal(insightsSummary({ entries: ROWS, period: 'all', premium: true, now: NOW }).count, 6);
+  assert.equal(insightsSummary({ entries: ROWS, period: 'all', now: NOW }).count, 6);
   assert.equal(insightsSummary({ entries: ROWS, period: 'month', now: NOW }).count, 3);
 });
