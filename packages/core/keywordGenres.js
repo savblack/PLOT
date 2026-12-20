@@ -37,6 +37,16 @@ function idsForName(name, client) {
 }
 
 /**
+ * The TMDB keyword ids whose name is exactly `name` (lower case), cached for
+ * the session. Decide's typed subjects use it ("movies about zoos",
+ * pickerFromText.js). Rejects when TMDB cannot be reached.
+ * @param {string} name
+ * @param {{ searchKeyword: (q: string) => Promise<any> }} [client]
+ * @returns {Promise<number[]>}
+ */
+export const keywordIdsForName = (name, client = tmdb) => idsForName(String(name).toLowerCase(), client);
+
+/**
  * Every TMDB keyword id that stands for this genre on TV ([] when it is not
  * one of the three, or TMDB has no such keyword).
  * @param {number} movieGenreId e.g. 27 for Horror
