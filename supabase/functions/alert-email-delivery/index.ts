@@ -13,9 +13,15 @@
  *   - an alert is CLAIMED (a primary-key insert) before anything is sent, so a
  *     re-run, a second run at the same time or a crash cannot send it twice;
  *   - a 2xx from the provider means sent, even if its body is unreadable: a
- *     duplicate email is worse than a missing reference. Only a non-2xx or a
- *     failed request is a failure, and a failure is retried up to 3 times;
- *   - a claim abandoned by a run that died (pending past the lease) is retaken;
+ *     duplicate email is worse than a missing reference. Only an answer that
+ *     refuses the send (a 4xx) is a failure, and a failure is retried up to 3
+ *     times. A request that timed out or dropped, or a 5xx, is UNKNOWN: the
+ *     provider may have sent it, so the alerts stay pending and are not resent
+ *     until the lease runs out (sendOutcome in _shared/alertDelivery.js);
+ *   - every batch carries an Idempotency-Key made from its alert ids, so the
+ *     provider answers a retake of the same batch without sending it again;
+ *   - a claim abandoned by a run that died (pending past the lease) is retaken,
+ *     within the same attempt limit;
  *   - who is emailed is decided at send time: the preference on, the in-app
  *     switch still on, Premium still current, and a confirmed address read from
  *     auth.users (never a stale copy). A lapsed member keeps their choice and
@@ -49,7 +55,7 @@ import { serviceKey } from '../_shared/serviceKey.ts';
 import { hasServiceRoleBearer } from '../_shared/internalWebhook.ts';
 import { isoDay } from '../_shared/premiumAlerts.js';
 import {
-  EMAIL_CHANNEL, EMAIL_LOOK_BACK_DAYS, MAX_EMAILS_PER_RUN, emailBlocker, parseBatchResponse, planEmail,
+  EMAIL_CHANNEL, batchIdempotencyKey, sendOutcome, EMAIL_LOOK_BACK_DAYS, MAX_EMAILS_PER_RUN, emailBlocker, parseBatchResponse, planEmail,
   sendRunFailed, signUnsubscribeToken, unsubscribeUrl,
 } from '../_shared/alertDelivery.js';
 import { ALERT_EMAIL_FROM, APP_ORIGIN, alertLinks, buildAlertEmail } from '../_shared/alertEmail.js';
@@ -207,24 +213,26 @@ const failureNote = (status: number | null, body: unknown) => {
 
 type Message = { userId: string; ids: string[]; payload: Record<string, unknown> };
 
-/** Send one batch. A 2xx is sent whatever the body says; anything else is a failure to retry. */
-async function sendBatch(resendKey: string, messages: Message[]): Promise<{ sent: boolean; refs: Array<string | null>; note: string | null }> {
+/** Send one batch. A 2xx is sent whatever the body says; a refusal is a failure to retry; a timeout or 5xx is unknown (see sendOutcome). */
+async function sendBatch(resendKey: string, messages: Message[]): Promise<{ outcome: 'sent' | 'failed' | 'unknown'; refs: Array<string | null>; note: string | null }> {
+  const idempotencyKey = await batchIdempotencyKey(messages.flatMap(m => m.ids));
   let res: Response;
   try {
     res = await fetch(RESEND_BATCH_URL, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
+      headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
       body: JSON.stringify(messages.map(m => m.payload)),
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
   } catch (err) {
     reportError('alert-email-delivery', `${JOB}: resend request failed:`, err instanceof Error ? err.name : 'error');
-    return { sent: false, refs: [], note: failureNote(null, null) };
+    return { outcome: sendOutcome(null), refs: [], note: failureNote(null, null) };
   }
   let body: unknown = null;
   try { body = await res.json(); } catch { /* an unreadable body does not change whether it was accepted */ }
-  if (!res.ok) return { sent: false, refs: [], note: failureNote(res.status, body) };
-  return { sent: true, refs: parseBatchResponse(body, messages.length) ?? messages.map(() => null), note: null };
+  const outcome = sendOutcome(res.status);
+  if (outcome !== 'sent') return { outcome, refs: [], note: failureNote(res.status, body) };
+  return { outcome, refs: parseBatchResponse(body, messages.length) ?? messages.map(() => null), note: null };
 }
 
 Deno.serve(async (req) => {
@@ -331,7 +339,7 @@ Deno.serve(async (req) => {
     // Build and send in batches, claiming each person's alerts just before their email goes out.
     stage = 'send';
     const deadline = startedMs + SEND_DEADLINE_MS;
-    let emailsSent = 0, emailsFailed = 0, alertsSent = 0, alertsFailed = 0, alertsLostToAnotherRun = 0, peopleDeferredByDeadline = 0;
+    let emailsSent = 0, emailsFailed = 0, emailsUnknown = 0, alertsSent = 0, alertsFailed = 0, alertsUnknown = 0, alertsLostToAnotherRun = 0, peopleDeferredByDeadline = 0;
 
     for (const group of chunks(sendable, RESEND_CHUNK)) {
       if (Date.now() > deadline) { peopleDeferredByDeadline += group.length; continue; }
@@ -361,25 +369,29 @@ Deno.serve(async (req) => {
       if (!messages.length) continue;
 
       const result = await sendBatch(resendKey, messages);
-      const rows = messages.flatMap((m, i) => m.ids.map(id => result.sent
+      // unknown: leave the row pending (claimed_at and attempts untouched) and only
+      // note why. It is retaken after the lease, not on the next run.
+      const rows = messages.flatMap((m, i) => m.ids.map(id => result.outcome === 'sent'
         ? { notification_id: id, channel: EMAIL_CHANNEL, status: 'sent', provider_ref: result.refs[i], sent_at: new Date().toISOString(), error: null }
-        : { notification_id: id, channel: EMAIL_CHANNEL, status: 'failed', error: result.note }));
+        : { notification_id: id, channel: EMAIL_CHANNEL, status: result.outcome === 'unknown' ? 'pending' : 'failed', error: result.note }));
       const { error } = await db.from('notification_deliveries').upsert(rows, { onConflict: 'notification_id,channel' });
       // If this write fails the rows stay pending, and are retaken after the
-      // lease. For a send that DID go out that can mean one repeat, which is why
-      // the lease is generous; surface it loudly instead of hiding it.
+      // lease, under the same idempotency key, so the provider will not send a
+      // batch it already accepted a second time. Surface it loudly regardless.
       if (error) throw new Error(`notification_deliveries update failed: ${error.message}`);
 
-      if (result.sent) { emailsSent += messages.length; alertsSent += rows.length; }
+      if (result.outcome === 'sent') { emailsSent += messages.length; alertsSent += rows.length; }
+      else if (result.outcome === 'unknown') { emailsUnknown += messages.length; alertsUnknown += rows.length; }
       else { emailsFailed += messages.length; alertsFailed += rows.length; }
     }
 
     // A failure is retried on later runs, so it is not fatal to this one; but a
     // run where most sends fail (a bad key, a provider outage) is reported not ok.
-    const failed = sendRunFailed({ attempted: emailsSent + emailsFailed, failed: emailsFailed });
+    const failed = sendRunFailed({ attempted: emailsSent + emailsFailed + emailsUnknown, failed: emailsFailed + emailsUnknown });
     return await finish(200, {
       ok: !failed, ...stats,
-      emails_sent: emailsSent, emails_failed: emailsFailed, alerts_sent: alertsSent, alerts_failed: alertsFailed,
+      emails_sent: emailsSent, emails_failed: emailsFailed, emails_unknown: emailsUnknown,
+      alerts_sent: alertsSent, alerts_failed: alertsFailed, alerts_unknown: alertsUnknown,
       alerts_lost_to_another_run: alertsLostToAnotherRun, people_deferred_by_deadline: peopleDeferredByDeadline,
       since: isoDay(now, EMAIL_LOOK_BACK_DAYS),
     });

@@ -128,6 +128,44 @@ export function parseBatchResponse(body, expected) {
 }
 
 /**
+ * What a send attempt tells us about whether the email left.
+ *
+ *   sent     a 2xx.
+ *   failed   the provider answered and refused it (a 4xx, 429 included): it did
+ *            not send, so a retry is safe.
+ *   unknown  the request threw (timeout, dropped connection), or the answer was a
+ *            5xx, 408 or 409: the provider may have accepted it. Resending now
+ *            risks a second email, so the alerts stay claimed (pending) and are
+ *            taken again only once the lease has run out, under the same
+ *            idempotency key, and never past MAX_ATTEMPTS.
+ *
+ * @param {number | null} status HTTP status, or null when the request threw
+ * @returns {'sent' | 'failed' | 'unknown'}
+ */
+export function sendOutcome(status) {
+  if (status === null || !Number.isInteger(status)) return 'unknown';
+  if (status >= 200 && status < 300) return 'sent';
+  if (status >= 500 || status === 408 || status === 409) return 'unknown';
+  return 'failed';
+}
+
+/**
+ * The provider idempotency key for one batch: the same alerts always give the
+ * same key, whichever run sends them, so a retake after a timeout is
+ * recognised by the provider (Resend remembers a key for 24 hours, far longer
+ * than the lease) and answered without a second send.
+ *
+ * @param {string[]} notificationIds
+ * @returns {Promise<string>}
+ */
+export async function batchIdempotencyKey(notificationIds) {
+  const text = [...notificationIds].sort().join(',');
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+  const hex = Array.from(digest, b => b.toString(16).padStart(2, '0')).join('');
+  return `alert-email/${hex}`;
+}
+
+/**
  * Whether the run should be reported as not ok: too many emails failed to send.
  * @param {{ attempted: number, failed: number }} stats
  */
