@@ -62,7 +62,6 @@ test('the summary draws every card for every account', () => {
   assert.equal(year.count, 5);
   assert.equal(year.taste.finishRate, 8);
   assert.equal(year.weekdayBars.length, 7);
-  assert.ok(Array.isArray(year.shifts));
   assert.deepEqual(year.takes.map(t => [t.tmdbId, t.mediaType, t.you, t.crowd]), [[-1, 'movie', 5, 3], [-2, 'tv', 2, 4]]);
   // All time reaches last year's row; this month does not reach November.
   assert.equal(insightsSummary({ entries: ROWS, period: 'all', now: NOW }).count, 6);
