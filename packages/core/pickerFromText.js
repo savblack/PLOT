@@ -27,6 +27,12 @@
 // that leaves the device: the subject words go to TMDB's keyword search
 // through Plot's own proxy, like any title search. Nothing stores them.
 //
+// And a fourth, also with no model: "a show like Succession". The words after
+// "like" are searched as a title (the app's own title search), and only a
+// title whose name is exactly those words counts. Picks then come from TMDB's
+// recommendations for it (tonightPicker.js). The title words go to TMDB the
+// way a search does.
+//
 // The model never names a title and nothing it writes is shown to the viewer.
 // Its answer is still untrusted input: moodsFromAnswer() keeps only moods
 // from the fixed list.
@@ -40,7 +46,8 @@
 // the rest of the app's copy.
 
 import { MOOD_GENRES, MOODS } from './moodGenres.js';
-import { keywordIdsForName } from './keywordGenres.js';
+import { subjectKeywordIds } from './keywordGenres.js';
+import { tmdb } from './tmdb.js';
 import { getConfig } from './config.js';
 import { reportActionFailure, FAILED_ACTIONS } from './actionFailures.js';
 import {
@@ -110,7 +117,8 @@ const ERA_RULES = [
   [/\b2010'?s\b|\btwenty[- ]tens\b/, '2010s'],
   [/\b2000'?s\b|\bnoughties\b|\baughts\b|\b00'?s\b/, '2000s'],
   [/\b(?:19)?[2-8]0'?s\b|\b(?:twenties|thirties|forties|fifties|sixties|seventies|eighties)\b|\bclassics?\b|\bold(?:er|ies)?\b|\bblack[- ]and[- ]white\b|\bvintage\b|\bgolden age\b/, 'classic'],
-  [/\brecent(?:ly)?\b|\bnew(?:er|est)?\b|\blatest\b|\blast (?:few|couple of) years\b|\b(?:this|last) year\b/, 'recent'],
+  // "New" is not an era in a place name ("set in New York") or "New Year".
+  [/\brecent(?:ly)?\b|\bnew(?:er|est)?\b(?! (?:york|orleans|zealand|jersey|mexico|england|delhi|hampshire|guinea|caledonia|south wales|year'?s?)\b)|\blatest\b|\blast (?:few|couple of) years\b|\b(?:this|last) year\b/, 'recent'],
 ];
 
 /** @type {Array<[RegExp, number]>} Highest bar first. */
@@ -138,6 +146,7 @@ const FILLER = new Set(`a an the some something anything thing things one ones
  * @property {Mood[]} moods The moods found, in the order they were said.
  * @property {boolean} unread True when words were left over that no rule understood.
  * @property {string[]} subjects Left-over phrases that may say what it is about ("zoos"), most likely first.
+ * @property {string|null} like The words after "like", when they may name a title ("succession").
  */
 
 /**
@@ -146,11 +155,24 @@ const FILLER = new Set(`a an the some something anything thing things one ones
  * show" should not inherit the last pick's 90s filter.
  *
  * @param {unknown} text
- * @param {{ hasServices?: boolean, hasWatchlist?: boolean, now?: Date }} [ctx]
+ * @param {{ hasServices?: boolean, hasWatchlist?: boolean, now?: Date, assumeType?: 'movie'|'tv' }} [ctx]
+ *   `assumeType`: what to pick when the sentence does not say movie or show (the kind of the title in
+ *   "like Succession"). Lengths and moods are read for that kind.
  * @returns {PickerTextRead}
  */
-export function readPickerText(text, { hasServices = false, hasWatchlist = false, now = new Date() } = {}) {
+export function readPickerText(text, { hasServices = false, hasWatchlist = false, now = new Date(), assumeType = 'movie' } = {}) {
   let rest = ` ${cleanPickerText(text).toLowerCase().replace(/[’‘]/g, "'").replace(/½/g, '.5')} `;
+
+  // "Like Succession", before anything else: a title's words are not a
+  // request ("like The Good Place" does not ask for a good rating). Up to the
+  // next clause. Not "I'd like a comedy", and not words the rules can read in
+  // full on their own ("something like a thriller").
+  let like = null;
+  const named = rest.match(/ (\S+ )?(?:like|similar to) (.+?)(?= (?:but|under|less than|shorter than|from the|on my|on any|about|with|featuring|involving|that's|that is|only|for the|for my)\b|[,.;!?]| $)/);
+  if (named && !LIKE_AS_VERB.has((named[1] ?? '').trim()) && readPickerText(named[2], { now }).unread) {
+    like = named[2].trim();
+    rest = `${rest.slice(0, named.index)} ${named[1] ?? ''}, ${rest.slice(/** @type {number} */ (named.index) + named[0].length)}`;
+  }
   /** Cut a match out of the sentence and return it. @param {RegExp} re */
   const take = (re) => {
     const m = rest.match(re);
@@ -162,6 +184,7 @@ export function readPickerText(text, { hasServices = false, hasWatchlist = false
   const takeAll = (re) => { let any = false; while (take(re)) any = true; return any; };
 
   const options = defaultPickerOptions({ hasServices });
+  options.mediaType = assumeType;
   /** @type {string[]} */
   const matched = [];
 
@@ -198,6 +221,7 @@ export function readPickerText(text, { hasServices = false, hasWatchlist = false
   const showAt = rest.search(/\b(?:tv|television|shows?|series|sitcoms?|seasons?|episodes?|binge(?:able)?)\b/);
   const saidShow = format !== 'any' || kDrama || /\bdocu[- ]?series\b/.test(rest);
   if (movieAt !== -1 && (showAt === -1 || movieAt < showAt) && !saidShow) {
+    options.mediaType = 'movie';
     matched.push('type');
   } else if (showAt !== -1 || saidShow) {
     options.mediaType = 'tv';
@@ -274,7 +298,39 @@ export function readPickerText(text, { hasServices = false, hasWatchlist = false
     .split(/[^a-z0-9']+/)
     .filter(w => w.length > 1 && !FILLER.has(w));
 
-  return { options, matched, moods: kept, unread: feelGood || left.length > 0, subjects: subjectPhrases(rest, matched.length > 0) };
+  return { options, matched, moods: kept, unread: feelGood || left.length > 0, subjects: subjectPhrases(rest, matched.length > 0), like };
+}
+
+/** Words before "like" that make it a verb ("I'd like", "feel like"), not a comparison. */
+const LIKE_AS_VERB = new Set(["i", "i'd", "we", "we'd", "you", "would", "feel", "feels", "felt", "really", "also", "do", "don't", "who", "that"]);
+
+/** A title as it is compared: lower case, no punctuation, no leading article. @param {unknown} title */
+const plainTitle = (title) => String(title ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/^(?:the|a|an) /, '');
+
+/**
+ * The title someone means by "like …": a movie or show whose name is exactly
+ * their words, or whose name before a subtitle is ("lord of the rings").
+ * Anything looser would turn stray words into a title. Among those, the kind
+ * they asked for when they said one, then the best known. Null when there is
+ * none. Rejects when TMDB cannot be reached.
+ * @param {string} words
+ * @param {'movie'|'tv'|null} [preferType]
+ * @param {{ search: (q: string) => Promise<any> }} [client]
+ * @returns {Promise<import('./tonightPicker.js').PickerLike|null>}
+ */
+export async function findPickerTitle(words, preferType = null, client = tmdb) {
+  const wanted = plainTitle(words);
+  if (!wanted) return null;
+  const res = await client.search(words);
+  if (!res) throw new Error('Could not search TMDB');
+  const named = (res.results ?? [])
+    .filter(r => (r?.media_type === 'movie' || r?.media_type === 'tv') && r.id)
+    .filter(r => [r.title ?? r.name, String(r.title ?? r.name ?? '').split(/[:\u2013\u2014]| - /)[0]].some(t => plainTitle(t) === wanted));
+  const ofKind = preferType ? named.filter(r => r.media_type === preferType) : [];
+  const best = (ofKind.length ? ofKind : named).slice().sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0))[0];
+  if (!best) return null;
+  const year = String((best.media_type === 'tv' ? best.first_air_date : best.release_date) ?? '').slice(0, 4);
+  return { id: best.id, mediaType: best.media_type, title: best.title ?? best.name, year: /^\d{4}$/.test(year) ? year : null };
 }
 
 const TYPE_WORD = /^(?:movies?|films?|flicks?|features?|tv|television|shows?|series|sitcoms?|seasons?|episodes?|binge(?:able)?)$/;
@@ -297,7 +353,9 @@ function subjectPhrases(rest, readSomething) {
   const runs = [];
   let run = null;
   let lead = '';
-  for (const token of rest.split(/\s+/)) {
+  // "Set in New York" introduces a subject the way "about" does.
+  const said = rest.replace(/\b(?:set|takes? place|taking place) (?:in|on|during|at)\b/g, 'about');
+  for (const token of said.split(/\s+/)) {
     const word = token.replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, '');
     const breaks = !word || word.length < 2 || FILLER.has(word) || TYPE_WORD.test(word) || SUBJECT_LEAD.has(word);
     if (breaks) {
@@ -484,15 +542,31 @@ async function subjectsFromPhrases(phrases, findKeywordIds) {
  *   hasWatchlist?: boolean,
  *   askModel?: ((instructions: string, prompt: string, fields: PickerTextField[]) => Promise<unknown>) | null,
  *   findKeywordIds?: ((name: string) => Promise<number[]>) | null,
- * }} [ctx] `askModel` resolves the model's reply (JSON string or object). Leave it out where there is no model.
- *   `findKeywordIds` resolves the TMDB keyword ids named exactly that; it defaults to TMDB's keyword search,
+ *   findTitle?: ((words: string, preferType: 'movie'|'tv'|null) => Promise<import('./tonightPicker.js').PickerLike|null>) | null,
+ * }} [ctx] `findTitle` resolves the title "like …" names; it defaults to the app's title search, and null turns it off. `askModel` resolves the model's reply (JSON string or object). Leave it out where there is no model.
+ *   `findKeywordIds` resolves the TMDB keyword ids that name it (keywordGenres.js subjectKeywordIds); it defaults to TMDB's keyword search,
  *   and null turns subjects off.
  * @returns {Promise<PickerTextRequest | null>}
  */
-export async function pickerRequestFromText(text, { hasServices = false, hasWatchlist = false, askModel = null, findKeywordIds = keywordIdsForName } = {}) {
+export async function pickerRequestFromText(text, { hasServices = false, hasWatchlist = false, askModel = null, findKeywordIds = subjectKeywordIds, findTitle = findPickerTitle } = {}) {
   const prompt = cleanPickerText(text);
   if (!prompt) return null;
-  const read = readPickerText(prompt, { hasServices, hasWatchlist });
+  let read = readPickerText(prompt, { hasServices, hasWatchlist });
+  // "Like Succession". Never rejects: a title that is not found, or a search
+  // that fails, leaves the rest of the sentence standing.
+  if (findTitle && read.like) {
+    const saidType = read.matched.includes('type');
+    const like = await Promise.resolve().then(() => findTitle(/** @type {string} */ (read.like), saidType ? read.options.mediaType : null)).catch(() => null);
+    // No movie or show said: it is the title's kind, and the sentence is read
+    // again for that kind (a show's lengths and moods are not a movie's).
+    if (like && !saidType && like.mediaType !== read.options.mediaType) {
+      read = readPickerText(prompt, { hasServices, hasWatchlist, assumeType: like.mediaType });
+    }
+    if (like) {
+      read.options.like = like;
+      read.matched.push('like');
+    }
+  }
   let usedModel = false;
   if (askModel && !read.moods.length && read.unread) {
     try {

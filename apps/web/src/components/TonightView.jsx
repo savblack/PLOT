@@ -154,6 +154,9 @@ function DescribeField({ picker, premium, hasSaved }) {
   const [text, setText] = useState('');
   const [missed, setMissed] = useState(false);
   const subjects = picker.options.subjects ?? [];
+  // "Like Succession": the title a search found, with its year so a wrong
+  // match shows. Picks come from TMDB's recommendations for it.
+  const like = picker.options.like ?? null;
   const submit = async (event) => {
     event.preventDefault();
     if (!text.trim()) return;
@@ -171,8 +174,9 @@ function DescribeField({ picker, premium, hasSaved }) {
         ariaLabel={T.describe.label}
       />
       <p className="tonight-describe-note" role="status">{missed ? T.describe.notUnderstood : ''}</p>
-      {subjects.length > 0 && (
+      {(subjects.length > 0 || like) && (
         <ChipRow className="tonight-chips" role="group" aria-label={T.describe.label}>
+          {like && <Chip size="sm" label={T.chips.like(like.title, like.year)} selected onClick={() => picker.setOption('like', null)} />}
           {subjects.map(s => (
             <Chip key={s.name} size="sm" label={T.chips.about(s.name)} selected
               onClick={() => picker.setOption('subjects', subjects.filter(x => x !== s))} />
@@ -375,7 +379,7 @@ function Results({ picker, onOpen, reveal, actions, onKeepFinding }) {
         <h2 className="discover-section-title">{T.heading[pickerTimeOfDay()]}</h2>
         <div className="tonight-results-actions">
           {/* A1: save the answers as a smart list, beside Save search (the snapshot).
-              Not offered for a typed subject: smart list rules cannot hold one. */}
+              Not offered for a typed subject or "like a title": smart list rules cannot hold either. */}
           {onKeepFinding && <span className="tonight-keep-hint">{T.createSmartListHint}</span>}
           {picker.canSave && (
             <button type="button" className={`btn btn-secondary btn-sm tonight-save${picker.isSaved ? ' saved' : ''}`}
@@ -462,7 +466,7 @@ export function TonightPage({ premium, picker, onOpen, navigate, actions, smartL
           ) : spinning ? <Finding picker={picker} />
             : inResults ? (
               <Results picker={picker} onOpen={onOpen} reveal={reveal} actions={actions}
-                onKeepFinding={smartList && premium && picker.phase === 'results' && !picker.options.subjects?.length ? () => setKeepFinding(true) : null} />
+                onKeepFinding={smartList && premium && picker.phase === 'results' && !picker.options.subjects?.length && !picker.options.like ? () => setKeepFinding(true) : null} />
             ) : <TonightShelves picker={picker} premium={premium} useShelves={useShelves} />}
         </div>
       </div>

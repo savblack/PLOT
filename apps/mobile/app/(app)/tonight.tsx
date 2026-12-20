@@ -95,6 +95,8 @@ function DescribeField({ picker, premium, styles }: { picker: Picker; premium: b
   // What the sentence was about ("movies about zoos"), kept as a chip while
   // it is part of the request. Pressing the chip takes it off.
   const subjects = picker.options.subjects ?? [];
+  // "Like Succession": the title a search found, with its year so a wrong match shows.
+  const like = picker.options.like ?? null;
   useEffect(() => {
     let alive = true;
     getLanguageModelStatus().then(status => { if (alive) setModelReady(status === 'available'); });
@@ -134,8 +136,9 @@ function DescribeField({ picker, premium, styles }: { picker: Picker; premium: b
           {busy ? T.describe.working : T.describe.notUnderstood}
         </Text>
       )}
-      {subjects.length > 0 && (
+      {(subjects.length > 0 || like) && (
         <View style={styles.chipWrap}>
+          {like && <Chip size="sm" label={T.chips.like(like.title, like.year)} selected accessibilityRole="checkbox" onPress={() => picker.setOption('like', null)} />}
           {subjects.map(s => (
             <Chip key={s.name} size="sm" label={T.chips.about(s.name)} selected accessibilityRole="checkbox"
               onPress={() => picker.setOption('subjects', subjects.filter(x => x !== s))} />

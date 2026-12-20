@@ -46,6 +46,7 @@ test('pickerDrawPayload reports the shape of the request, not the genres', () =>
     only_services: false,
     genre_count: 2,
     subject_count: 0,
+    has_like: false,
     min_score: null, max_minutes: null, era: 'any',
   });
   assert.ok(!JSON.stringify(payload).includes('18'));
