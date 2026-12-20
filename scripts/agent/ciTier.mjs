@@ -4,8 +4,7 @@
  * none: docs and marketing markdown only. No install.
  * fast: lint, unit tests, contract checks, and the production build.
  * full: fast, plus the web Storybook build, its interaction tests, and
- * Playwright. The website Storybook build runs only when its own story
- * files change.
+ * Playwright.
  */
 
 const NONE_OK = (file) => {
@@ -27,11 +26,6 @@ const isFullPath = (file) => (
   || file.includes('/.storybook')
 );
 
-const isStorybookSide = (file, root) => (
-  file.startsWith(root)
-  && (file.includes('.stories.') || file.includes('/.storybook'))
-);
-
 /**
  * @param {string[]} files repo-relative paths
  * @param {{ branch?: string, labels?: string[], commitMessage?: string }} [opts]
@@ -46,8 +40,5 @@ export function classifyChanges(files, opts = {}) {
   if (list.length === 0 || list.every(NONE_OK)) tier = 'none';
   if (list.some(isFullPath) || labels.has('full-ci')) tier = 'full';
 
-  return {
-    tier,
-    websiteStorybook: tier === 'full' && list.some((file) => isStorybookSide(file, 'apps/website/')),
-  };
+  return { tier };
 }

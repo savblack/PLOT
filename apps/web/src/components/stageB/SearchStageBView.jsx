@@ -1,0 +1,206 @@
+// Search (Figma "Web / Search" browse and results, and their phone frames;
+// Stage B). Render only: SearchStageB.jsx owns the data, so Storybook can
+// draw every state. Shown at /search while STAGE_B_ENABLED is on; the live
+// app's search is the palette (SearchPalette.jsx).
+//
+// Nothing typed: "Trending now" and "Browse by media". Typing: the results,
+// two columns on desktop, with a count on each kind chip.
+//
+// Mobile: apps/mobile/app/(app)/search.tsx (same rules from @plot/core/searchStageB.js).
+import { useState } from 'react';
+import { SEARCH_STAGE_B } from '@plot/core/copy/searchStageB.js';
+import { SEARCH_KINDS } from '@plot/core/searchStageB.js';
+import StateStageB from './StateStageB.jsx';
+import { titleForView } from '@plot/core/navigation.js';
+import Icon from '../Icon.jsx';
+import KebabMenu from '../KebabMenu.jsx';
+import SearchField from '../SearchField.jsx';
+import './SearchStageB.css';
+
+const S = SEARCH_STAGE_B;
+const KIND_ICON = { movie: 'film', tv: 'tv', anime: 'bolt' };
+const RAIL_COUNT = 8;
+
+function KindChips({ kind, counts, onKind }) {
+  return (
+    <div className="sb-chips" role="radiogroup" aria-label={S.kindsLabel}>
+      {SEARCH_KINDS.map(id => (
+        <button key={id} type="button" role="radio" aria-checked={kind === id} className={`sb-chip${kind === id ? ' is-on' : ''}${counts ? ' sb-chip--small' : ''}`} onClick={() => onKind(id)}>
+          {counts ? S.kindCount(S.kinds[id], counts[id]) : S.kinds[id]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function TrendingCard({ item, kind, saved, onOpen, onToggleSave, art }) {
+  const path = art(item.poster_path, 'w342');
+  const year = String(item.release_date || item.first_air_date || '').slice(0, 4);
+  return (
+    <li className="sb-card">
+      <div className="sb-card-art">
+        <button type="button" className={`sb-cover${path ? '' : ' sb-cover--bare'}`} onClick={() => onOpen(item)} aria-label={S.open(item.title)}>
+          {path ? <img src={path} alt="" loading="lazy" /> : <span className="sb-cover-title">{item.title}</span>}
+          <span className="sb-cover-kind">{S.kindNames[kind]}</span>
+        </button>
+        <button type="button" className={`sb-card-save${saved ? ' is-on' : ''}`} onClick={() => onToggleSave(item)} aria-pressed={saved} aria-label={saved ? S.unsave(item.title) : S.save(item.title)}>
+          <Icon name="bookmark" size={16} filled={saved} />
+        </button>
+      </div>
+      <p className="sb-card-title">{item.title}</p>
+      <p className="sb-card-meta">{S.cardMeta(year, S.kindNames[kind])}</p>
+    </li>
+  );
+}
+
+function Browse({ trending, kind, onKind, cards }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? trending.items : trending.items.slice(0, RAIL_COUNT);
+  // Nothing to browse without it: the one shared message and Try again.
+  if (trending.failed) return <StateStageB kind="error" fill onAction={trending.retry} />;
+  return (
+    <>
+      <section className="sb-section" aria-labelledby="sb-trending">
+        <div className="sb-section-head">
+          <h2 id="sb-trending" className="sb-section-title">{S.trending}</h2>
+          {trending.items.length > RAIL_COUNT && (
+            <button type="button" className="sb-see-all" onClick={() => setAll(v => !v)} aria-expanded={all}>
+              <span>{all ? S.showLess : S.seeAll}</span>
+              <Icon name="chevronRight" size={16} />
+            </button>
+          )}
+        </div>
+        {trending.loading ? (
+          <ul className="sb-rail" role="status" aria-label={S.loading}>
+            {Array.from({ length: RAIL_COUNT }, (_, i) => <li key={i} className="sb-card sb-card--skeleton"><span className="sb-cover" /></li>)}
+          </ul>
+        ) : (
+          <ul className={`sb-rail${all ? ' sb-rail--grid' : ''}`}>
+            {shown.map(item => (
+              <TrendingCard key={`${item.media_type}-${item.id}`} item={item} kind={cards.kindOf(item)} saved={cards.isSaved(item)} onOpen={cards.onOpen} onToggleSave={cards.onToggleSave} art={cards.art} />
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="sb-section" aria-labelledby="sb-browse">
+        <div className="sb-section-head">
+          <h2 id="sb-browse" className="sb-section-title">{S.browse}</h2>
+        </div>
+        <ul className="sb-tiles">
+          {SEARCH_KINDS.filter(id => id !== 'all').map(id => (
+            <li key={id}>
+              <button type="button" className={`sb-tile${kind === id ? ' is-on' : ''}`} onClick={() => onKind(id)} aria-pressed={kind === id}>
+                <Icon name={KIND_ICON[id]} size={22} />
+                <span>{S.kinds[id]}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
+  );
+}
+
+function StatusButton({ row, busy, onToggleSave }) {
+  const title = row.item.title;
+  if (row.status === 'watched') return <span className="sb-status sb-status--watched"><Icon name="check" size={14} /><span>{S.watched}</span></span>;
+  if (row.status === 'watching') return <span className="sb-status sb-status--watching"><Icon name="play" size={12} filled /><span>{S.watching}</span></span>;
+  const saved = row.status === 'want';
+  return (
+    <button type="button" className="sb-status sb-status--want" onClick={() => onToggleSave(row.item)} disabled={busy} aria-pressed={saved} aria-label={saved ? S.unsave(title) : S.save(title)}>
+      <Icon name="bookmark" size={14} filled={saved} />
+      <span>{S.want}</span>
+    </button>
+  );
+}
+
+function ResultRow({ row, text, busy, actions, art }) {
+  if (row.type !== 'title') {
+    // A person, a friend, a franchise, or a book or game: one tap opens it.
+    return (
+      <li className="sb-row">
+        <button type="button" className="sb-row-main" onClick={() => actions.onOpenOther(row)}>
+          <span className={`sb-thumb${text.round ? ' sb-thumb--round' : ''}`}>{text.image ? <img src={text.image} alt="" loading="lazy" /> : <span aria-hidden="true">{text.title.charAt(0).toUpperCase()}</span>}</span>
+          <span className="sb-row-text">
+            <span className="sb-row-title">{text.title}</span>
+            <span className="sb-row-meta"><span className="sb-badge">{text.kind}</span>{text.meta && <span>{text.meta}</span>}</span>
+          </span>
+        </button>
+      </li>
+    );
+  }
+  const path = art(row.item.poster_path, 'w92');
+  const menu = [
+    row.status !== 'watched' && { label: S.seen, onClick: () => actions.onSeen(row.item) },
+    row.status === 'want' && { label: S.removeSaved, onClick: () => actions.onToggleSave(row.item) },
+  ].filter(Boolean);
+  return (
+    <li className="sb-row">
+      <button type="button" className="sb-row-main" onClick={() => actions.onOpen(row.item)} aria-label={S.open(row.item.title)}>
+        <span className="sb-thumb">{path && <img src={path} alt="" loading="lazy" />}</span>
+        <span className="sb-row-text">
+          <span className="sb-row-title">{row.item.title}</span>
+          <span className="sb-row-meta">
+            <span className="sb-badge"><Icon name={KIND_ICON[row.kind]} size={12} />{S.kindNames[row.kind]}</span>
+            {text.meta && <span>{text.meta}</span>}
+          </span>
+        </span>
+      </button>
+      <StatusButton row={row} busy={busy} onToggleSave={actions.onToggleSave} />
+      {menu.length > 0 && <KebabMenu ariaLabel={S.more(row.item.title)} items={menu} buttonClassName="sb-more" />}
+    </li>
+  );
+}
+
+/**
+ * @param {{
+ *   query: string,
+ *   onQuery: (value: string) => void,
+ *   kind: import('@plot/core/searchStageB.js').SearchKindFilter,
+ *   onKind: (kind: import('@plot/core/searchStageB.js').SearchKindFilter) => void,
+ *   trending: { items: any[], loading: boolean, failed: boolean, retry: () => void },
+ *   cards: { kindOf: (item: any) => string, isSaved: (item: any) => boolean, onOpen: (item: any) => void, onToggleSave: (item: any) => void, art: (path: string | null | undefined, size: string) => string | null },
+ *   results: null | {
+ *     rows: import('@plot/core/searchStageB.js').SearchRow[],
+ *     counts: Record<string, number>,
+ *     loading: boolean,
+ *     searched: boolean,
+ *     textFor: (row: any) => { title: string, meta: string, kind?: string, image?: string | null, round?: boolean },
+ *     busyKey: string | null,
+ *     saveFailed: boolean,
+ *     actions: { onOpen: Function, onOpenOther: Function, onToggleSave: Function, onSeen: Function },
+ *   },
+ *   autoFocus?: boolean,
+ * }} props  `results` is null until something is typed.
+ */
+export default function SearchStageBView({ query, onQuery, kind, onKind, trending, cards, results, autoFocus = false }) {
+  return (
+    <div className={`sb-page${results ? ' sb-page--results' : ''}`}>
+      <h1 className="sb-heading">{titleForView('search')}</h1>
+      <SearchField value={query} onChange={onQuery} placeholder={S.placeholder} className="sb-field" autoFocus={autoFocus} />
+      <KindChips kind={kind} counts={results && results.searched ? results.counts : null} onKind={onKind} />
+
+      {!results ? (
+        <Browse trending={trending} kind={kind} onKind={onKind} cards={cards} />
+      ) : (
+        <section className="sb-results" aria-label={S.results} aria-busy={results.loading}>
+          {results.saveFailed && <p className="sb-note" role="alert">{S.saveError}</p>}
+          {results.rows.length > 0 ? (
+            <ul className="sb-list">
+              {results.rows.map(row => (
+                <ResultRow key={row.key} row={row} text={results.textFor(row)} busy={results.busyKey === row.key} actions={results.actions} art={cards.art} />
+              ))}
+            </ul>
+          ) : results.loading || !results.searched ? (
+            <p className="sb-note" role="status">{S.loading}</p>
+          ) : (
+            results.counts.all > 0
+              ? <StateStageB fill title={S.noneOfKind} body={null} action={null} />
+              : <StateStageB fill title={S.noMatches(query.trim())} body={S.noMatchesBody} action={S.clear} onAction={() => onQuery('')} />
+          )}
+        </section>
+      )}
+    </div>
+  );
+}

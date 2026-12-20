@@ -17,7 +17,6 @@ it recovers.
 GitHub-side watchers raise issues rather than email:
 
 - `supabase-deploy-guard.yml` raises an issue when production misses main's migrations or function deploys.
-- `whats-on-health.yml` is a backup for whats-on-watch.
 - `db-write-paths`, `migration-drift`, `staging-migrate`, `netflix-top10`,
   `streaming-top10` and `broadcast-guide` each open an `incident` issue when they fail, comment on it
   if they fail again, and close it on the next success. The first failure also
@@ -67,7 +66,8 @@ uptime-watch also opens a GitHub issue labelled `incident` when its
 
 GitHub's scheduler barely runs this repository's schedules. On 2026-11-11,
 `cron-health.yml` (scheduled hourly) had not run once in its first 3.5 hours,
-and `whats-on-health.yml` (every 30 minutes) was running every 4 to 8 hours.
+and `whats-on-health.yml` (every 30 minutes; removed on 2026-12-18, whats-on-watch
+replaced it) was running every 4 to 8 hours.
 So on its hourly firing (`SIGNIN_CRON`), uptime-watch asks GitHub to start
 `cron-health.yml` on main (the `DB_CHECKS_WORKFLOW` var), then checks that a
 run of it has finished in the last 3 hours. The GitHub schedule stays on as a

@@ -2494,6 +2494,8 @@ var FAILED_ACTIONS = Object.freeze({
   // Picking the one type to keep tracking for free (freeType.js).
   FREE_TYPE_CHOOSE: "free_type_choose",
   PROFILE_UPDATE: "profile_update",
+  // "Turn on alerts" on Stage B Home's Get set up card (useHomeSetupAlerts.js).
+  HOME_SETUP_ALERTS: "home_setup_alerts",
   FOLLOW: "follow",
   UNFOLLOW: "unfollow",
   FOLLOW_REQUEST_DECISION: "follow_request_decision",
@@ -2540,6 +2542,8 @@ var FAILED_LOADS = Object.freeze({
   ONBOARDING_SEARCH: "onboarding_search",
   // Seasons the episode title search could not load (episodeSearch.js).
   EPISODE_SEARCH: "episode_search",
+  // What is coming out on one empty Home calendar day (releasesOnDate.js).
+  CALENDAR_DAY: "calendar_day",
   // The critic-score lookup (Rotten Tomatoes % and OMDb awards) failed
   // (reviews.js). The panel hides both rows rather than erroring.
   CRITIC_SCORE: "critic_score"
@@ -2798,7 +2802,10 @@ var IMPORT_FAILURE_REASONS = Object.freeze({
   HISTORY_READ_FAILED: "history_read_failed",
   MATCH_FAILED: "match_failed",
   WRITE_FAILED: "write_failed",
-  CONNECTION_FAILED: "connection_failed"
+  CONNECTION_FAILED: "connection_failed",
+  // The account may not import this (a free plan that keeps another type, or
+  // books before they are on). The file and the connection were never tried.
+  NOT_ALLOWED: "not_allowed"
 });
 var IMPORT_ENTRY_POINTS = Object.freeze({
   ONBOARDING: "onboarding",
@@ -3329,7 +3336,7 @@ var HIDDEN_NOTIFICATION_TYPES = Object.freeze([
   ...FOLLOWS_ENABLED ? [] : ["follow_request", "new_follower", "follow_accepted"],
   ...PERSON_ALERTS_ENABLED ? [] : ["person_release", "season_ready"]
 ]);
-var MEDIA_CATALOG_ENABLED = false;
+var MEDIA_CATALOG_ENABLED = true;
 
 // packages/core/mediaLibrary.js
 var MIN_CATALOG_TERM = 2;

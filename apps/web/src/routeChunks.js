@@ -26,7 +26,7 @@ export const loadShareCardSheet = () => import('./components/ShareCardSheet.jsx'
 const PRELOAD = [
   loadMediaPanel, loadSearchPalette,
   loadDiscoverView, loadMyListsView, loadHistoryView, loadTonightView,
-  loadListPage, loadGuideView, loadCalendarView, loadSearchView, loadSettingsView,
+  loadListPage, loadCalendarView, loadSearchView, loadSettingsView,
   loadPersonPanel, loadCollectionPanel, loadShareCardSheet,
 ];
 

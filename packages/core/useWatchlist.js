@@ -6,8 +6,33 @@ import { tmdb, getTmdbRegion } from './tmdb.js';
 import { providerIdsForRegion, tmdbIdFromItem } from './media.js';
 import { deleteListItem, saveListItem, getOrCreateMyListId, findTitle, hasTitle, withoutTitle, heldOnlyAsOtherType, statedMediaType } from './userMedia.js';
 import { getConfig } from './config.js';
+import { localDateStr } from './date.js';
 import { reportActionFailure, reportLoadFailure, isReadOnlyRefusal, FAILED_ACTIONS, FAILED_LOADS } from './actionFailures.js';
 import { registerUndo, removalConfirmed, restoreRow, UNDO_ACTIONS } from './undo.js';
+
+/** A movie that first opened longer ago than this is out everywhere that matters. */
+export const REGIONAL_DATE_LOOKBACK_DAYS = 120;
+
+/**
+ * Whether a movie being saved should have its release date looked up for the
+ * user's region. A title from a details page already has it (it carries
+ * `release_dates`, and tmdb.js swapped the regional date in). One from a
+ * trending grid, a search row or a recommendation has TMDB's primary date only, the first
+ * release anywhere, which can be days or weeks before the user's country.
+ * Only recent and coming movies are worth the request.
+ * @param {{ media_type?: string, release_date?: string | null, release_dates?: unknown }} item
+ * @param {string} sinceStr local YYYY-MM-DD; a primary date before it is left alone
+ * @returns {boolean}
+ */
+export function needsRegionalMovieDates(item, sinceStr) {
+  if (!item || item.media_type !== 'movie' || item.release_dates) return false;
+  // A title from a theaters or now-streaming rail (it carries `_cinema`) was
+  // found by a region-filtered search, so its date is already this region's:
+  // the cinema date on one rail, the digital date on the other. Looking it up
+  // again would swap a digital date for the cinema run months earlier.
+  if (item._cinema != null) return false;
+  return !item.release_date || item.release_date >= sinceStr;
+}
 
 /** Fire-and-forget: enqueue a watchlist change to the Trakt outbox. */
 function enqueueTraktAction(userId, integrationId, action, payload) {
@@ -148,16 +173,21 @@ export function useWatchlist(userId) {
     const region = getTmdbRegion();
     const providerIds = providerIdsForRegion(item, region);
 
-    // For cinema movies, look up the digital release date in the background
+    // A cinema movie needs its digital date, and a movie that did not come
+    // from a details page needs its release date for this region (see
+    // needsRegionalMovieDates). One request answers both.
     let streaming_date = null;
-    if (item._cinema && item.media_type === 'movie') {
-      streaming_date = await tmdb.getDigitalReleaseDate(tmdb_id).catch(() => null);
+    let saved = item;
+    if (item.media_type === 'movie' && (item._cinema || needsRegionalMovieDates(item, localDateStr(-REGIONAL_DATE_LOOKBACK_DAYS)))) {
+      const dates = await tmdb.getRegionalMovieDates(tmdb_id).catch(() => null);
+      if (item._cinema) streaming_date = dates?.digital || null;
+      if (dates?.release && !item.release_dates) saved = { ...item, release_date: dates.release };
     }
 
     const { data, error, row } = await saveListItem({
       listId,
       userId,
-      item,
+      item: saved,
       providerIds,
       streamingDate: streaming_date || null,
     });

@@ -295,7 +295,6 @@ export const SETTINGS_VIEW = {
     paymentNeedsAttention: 'Your payment needs attention. Manage your subscription to update your payment method.',
     subscriptionEnded: 'Your subscription is not active. Your lists and watch history are still available.',
     cancellationScheduled: 'Your subscription is set to end after the current paid period.',
-    thanksForTip: 'Thanks for supporting Plot ♥',
     activationPending: 'Your checkout is complete. We are waiting for payment confirmation. If Premium does not appear, refresh this page or contact support.',
     activeThankYou: 'Plot Premium is active. Thank you ♥',
     upsellLabel: 'Go Premium',

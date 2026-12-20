@@ -63,9 +63,8 @@ See `docs/ops/package-manager.md`.
 - `apps/mobile/` (`@plot/mobile`) — Expo / React Native, TypeScript, expo-router.
   Platform seams in `lib/`. **See `apps/mobile/AGENTS.md` before writing mobile code.**
 - `apps/website/` — static marketing site (theplot.tv) → Cloudflare Pages. Plain
-  HTML/CSS/JS, **no build step** — the site ships as-is. The directory *is* a
-  workspace member, but only as `@plot/website-storybook`, a documentation-only
-  Storybook that neither builds nor serves the site. SSR routes are Pages Functions
+  HTML/CSS/JS, **no build step** — the site ships as-is. It is not a workspace
+  member and has no `package.json`. SSR routes are Pages Functions
   in `apps/website/functions/` (admin-host routing via `functions/_middleware.js`).
   Serve it with `pnpm run dev:website`, never a plain static server — the pages render
   either way, but `functions/` routes 404 and the homepage's TMDB surfaces go silently
@@ -176,8 +175,9 @@ hand-port a core module into `apps/mobile/lib`, and read the rule in
 - **Supabase client** is a lazy `Proxy` — created after `configure()`. Web uses localStorage
   sessions; mobile injects AsyncStorage.
 - **TMDB never exposes its key to the browser.** Requests go browser → Cloudflare Worker
-  (rate limiting) → Supabase `tmdb-proxy` edge fn → TMDB. Frontend points at the Worker
-  (`VITE_TMDB_PROXY_URL`), *not* the edge function directly.
+  (rate limiting, cache, holds the key) → TMDB. Frontend points at the Worker
+  (`VITE_TMDB_PROXY_URL`). The Supabase `tmdb-proxy` edge function that once sat between
+  them was removed on 2026-12-18.
 - **PostHog** uses a cross-subdomain cookie so theplot.tv ↔ app.theplot.tv is one funnel;
   keep `apps/web/src/lib/analytics.js` and `website/js/config.js` in agreement.
   Analytics only runs on the three production hosts — the allowlist is in

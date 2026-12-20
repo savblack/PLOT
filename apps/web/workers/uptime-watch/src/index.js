@@ -14,7 +14,7 @@
  *             answers a missing file with the shell itself (200, text/html),
  *             so a deploy whose scripts are missing looked healthy without it.
  *             A failure here right after a deploy rolls back (rollback.js).
- *   tmdb      TMDB_PROXY_URL returns trending titles (the Worker -> edge fn -> TMDB path)
+ *   tmdb      TMDB_PROXY_URL returns trending titles (the Worker -> TMDB path)
  *   functions SUPABASE_URL's billing-availability answers with its boolean
  *   rest      (only with a production publishable key) SUPABASE_URL's REST API
  *             reads one row of a public table, so the database itself answers.
@@ -206,7 +206,7 @@ async function readJson(res) {
  * The TMDB check searches for one of these words, a different one every five
  * minutes. The proxy caches each answer (trending for an hour, a search for
  * fifteen minutes), so a fixed request was mostly answered from cache: if the
- * Supabase tmdb-proxy function or TMDB itself went down, the check stayed green
+ * proxy's TMDB key or TMDB itself went down, the check stayed green
  * for up to an hour. Twelve words at five minutes means a word comes round
  * again only after an hour, well past the search TTL, so every check reaches
  * TMDB. That is 288 small searches a day, and nothing about the proxy changes.

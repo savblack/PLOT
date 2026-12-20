@@ -53,6 +53,46 @@ export const ONBOARDING_FLOW = {
     continueWith: (n) => `Continue with ${n} ${n === 1 ? 'title' : 'titles'} →`,
     tapAFew: 'Pick at least one to continue',
   },
+  // ── Stage B (Dec 2026): step 1 as "Pick 5". Behind STAGE_B_ENABLED
+  // (features.js). Each tile takes one of two answers, so a pick also says
+  // whether the title goes on the watchlist or into history.
+  pick5: {
+    title: 'Pick 5 to get going',
+    subtitle: 'Anything you want to watch, or already love. Five is enough for Plot to get to know you.',
+    // Phones have less room; the second sentence is dropped.
+    subtitleShort: 'Anything you want to watch, or already love.',
+    // The meter: a big number, then this.
+    ofTarget: (target) => `of ${target}`,
+    meterLabel: (count, target) => `${count} of ${target} picked`,
+    tabsLabel: 'Show',
+    tabs: { all: 'All', movie: 'Movies', tv: 'TV', anime: 'Anime' },
+    // The word after the title under each tile, and on the artwork.
+    kinds: { movie: 'Movie', tv: 'TV', anime: 'Anime' },
+    caption: (title, kind) => `${title} · ${kind}`,
+    searchPlaceholder: 'Search for one you love',
+    want: 'Want to watch',
+    seen: 'Seen it',
+    // Screen readers hear which title a button belongs to.
+    wantLabel: (title) => `Want to watch ${title}`,
+    seenLabel: (title) => `Seen ${title}`,
+    removeLabel: (title) => `Remove ${title}`,
+    loadError: 'We couldn’t load titles right now.',
+    skip: 'Skip for now',
+    moreToGo: (n) => `${n} more to go`,
+    continue: 'Continue',
+    hint: 'Continue unlocks at 5. In a hurry? Skip for now and add them from Home.',
+    express: {
+      eyebrow: 'Express lane',
+      title: 'Already tracking somewhere?',
+      body: 'Bring it over and skip the grid. It’s free, it’s one-time, and nothing stays connected.',
+      upload: 'Upload your export file',
+      connect: 'Copy your history once',
+      counts: 'Imported titles count toward your 5.',
+      // The one row phones show in place of the list.
+      rowTitle: 'Import instead',
+      rowBody: 'Letterboxd, Trakt, Netflix and more',
+    },
+  },
   importSources: {
     title: 'Where’s your history now?',
     subtitle: 'Your ratings, watch dates and lists come with it. Pick one to start.',

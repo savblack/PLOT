@@ -9,7 +9,6 @@ packages:
   - packages/ui
   - apps/web
   - apps/mobile
-  - apps/website
 
 # pnpm 10 refuses to run dependency install/postinstall scripts unless they are
 # named here. These two genuinely need theirs — both fetch a platform binary at

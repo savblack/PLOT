@@ -1,0 +1,85 @@
+/* The shared empty and error state, and the loading skeletons
+   (StateStageB.jsx). Flat: the icon sits on a surface circle, the error is the
+   danger red on the icon only, and the one button is compact. */
+
+.ss-state { display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: var(--font-sans); }
+/* A page with nothing else on it: the state sits in the middle of what is left. */
+.ss-state--fill { min-height: min(640px, calc(100dvh - var(--header-h, 56px) - var(--tabbar-h, 88px) - 180px)); }
+.ss-box {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 360px;
+  padding: 32px 24px;
+  text-align: center;
+}
+.ss-icon {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text-primary);
+}
+.ss-state--error .ss-icon { color: var(--danger); }
+.ss-title { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 18px; line-height: 24px; letter-spacing: -0.01em; color: var(--text-primary); overflow-wrap: anywhere; }
+.ss-body { margin: 0; font-size: 15px; line-height: 22px; color: var(--text-muted); }
+
+.ss-btn {
+  position: relative;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 6px 13px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+/* 32px drawn, 44px to tap. */
+.ss-btn::after { content: ''; position: absolute; inset: -6px 0; }
+.ss-btn--primary { background: var(--accent-fill); color: var(--on-accent-fill); }
+.ss-btn--primary:hover { background: var(--accent-fill-hover); }
+.ss-btn--plain { background: var(--surface-raised); border-color: var(--border-strong); color: var(--text-primary); }
+.ss-btn--plain:hover { background: var(--surface); }
+.ss-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ── Loading ── */
+.ss-skel { display: flex; flex-direction: column; animation: ss-pulse 1.6s ease-in-out infinite; }
+@keyframes ss-pulse { 50% { opacity: 0.6; } }
+.ss-skel span { display: block; flex: none; background: var(--surface-raised); }
+.ss-skel .ss-skel-lines { display: flex; flex-direction: column; gap: 8px; background: none; }
+.ss-skel-lines span { height: 12px; border-radius: 8px; }
+.ss-skel-lines span:last-child { height: 10px; }
+
+.ss-skel--rows { gap: 20px; }
+.ss-skel-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; }
+.ss-skel-thumb { width: 48px; height: 72px; border-radius: 10px; }
+.ss-skel-row .ss-skel-lines span { width: 200px; }
+.ss-skel-row .ss-skel-lines span:last-child { width: 120px; }
+
+.ss-skel--shelves { gap: 24px; }
+.ss-skel-shelf { display: flex; flex-direction: column; gap: 16px; }
+.ss-skel-head { width: 220px; max-width: 60%; height: 16px; border-radius: 8px; }
+.ss-skel-cards { display: flex; gap: 12px; overflow: hidden; }
+.ss-skel-card { flex: none; width: 128px; display: flex; flex-direction: column; gap: 12px; }
+.ss-skel-cover { width: 100%; aspect-ratio: 2 / 3; border-radius: 16px; }
+.ss-skel-card .ss-skel-lines span { width: 75%; }
+.ss-skel-card .ss-skel-lines span:last-child { width: 45%; }
+
+@media (min-width: 1024px) {
+  .ss-skel-cards { gap: 16px; }
+  .ss-skel-card { width: 160px; }
+}
+@media (prefers-reduced-motion: reduce) { .ss-skel { animation: none; } }

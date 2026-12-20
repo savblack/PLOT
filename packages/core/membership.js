@@ -5,7 +5,7 @@
 // Before this, a paying member saw the same three-line sales pitch as a Free
 // viewer (design audit, 10 Nov 2026, pick 3.4 A: a membership card).
 
-import { CUSTOM_LOOKS_ENABLED } from './features.js';
+import { CUSTOM_LOOKS_ENABLED, MEDIA_CATALOG_ENABLED } from './features.js';
 
 /**
  * @typedef {'attention' | 'ending' | 'trial' | 'active' | 'granted'} MembershipState
@@ -58,4 +58,6 @@ export const MEMBERSHIP_FEATURE_PATHS = {
   lists: '/my-lists',
   calendar: '/settings?section=connections',
   ...(CUSTOM_LOOKS_ENABLED ? { customise: '/settings/themes' } : {}),
+  // "Track everything together": the Books and games tab of Library.
+  ...(MEDIA_CATALOG_ENABLED ? { track: '/my-lists?tab=media' } : {}),
 };

@@ -12,7 +12,7 @@ const storage = () => {
   try { return typeof window !== 'undefined' ? window.sessionStorage : null; } catch { return null; }
 };
 
-/** @param {{ seeds?: any[] }} picks */
+/** @param {{ seeds?: any[], picks?: any[] }} picks `picks` is Stage B's Pick 5 answers. */
 export function writeOnboardingStash(picks) {
   const store = storage();
   if (!store) return false;
@@ -29,6 +29,9 @@ export function takeOnboardingStash() {
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed.at !== 'number' || Date.now() - parsed.at > TTL_MS) return null;
-    return { seeds: Array.isArray(parsed.seeds) ? parsed.seeds : [] };
+    return {
+      seeds: Array.isArray(parsed.seeds) ? parsed.seeds : [],
+      picks: Array.isArray(parsed.picks) ? parsed.picks : [],
+    };
   } catch { return null; }
 }

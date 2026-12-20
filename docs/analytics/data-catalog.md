@@ -32,7 +32,7 @@ Checked on 2026-10-14. The first eighteen ran, then six more the same day. `acti
 | `premium_checkout_starts` | checkouts | `premium_checkout_started`, by week | Insight aZ2QO0rE |
 | `premium_checkout_conversion` | people | Ordered, inside 14 days: checkout started, then `premium_converted` | Insight wrUVOkuf |
 | `premium_revenue` | major currency units | Sum of `premium_converted.amount`, by week, split by `currency`. Currencies are not added together | Insight m2uKhUBN |
-| `support_conversions` | conversions | `support_converted` payments, by week. Ko-fi and Stripe together | Event total |
+| `support_conversions` | conversions | `support_converted` payments, by week. Ko-fi tips (Stripe tips were removed on 2026-12-18) | Event total |
 | `premium_gate_hits` | events | `premium_gate_hit`, by week, real visitors only. One person can hit a gate more than once | Insight 5MCpkZ2J |
 | `import_completions` | imports | `import_completed` where `count` is greater than 0, by week | Event total |
 | `import_to_saved` | people | Ordered, inside 7 days: `import_started`, then `import_completed` that saved at least one title and has `entry` set | Insight jYRSGhIZ |

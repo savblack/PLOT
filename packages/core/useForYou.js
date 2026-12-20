@@ -1,0 +1,313 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { EVENTS } from './analyticsEvents.js';
+import { oncePerSession } from './oncePerSession.js';
+import { ownedKeys } from './recommendations.js';
+import { starsToRating } from './ratings.js';
+import {
+  buildForYouFeed, COMING_UP_COUNT, emptyForYouPrefs, filterForYou, forYouPrefsKey, hideCard, isPersonalPick,
+  noteMove, notForMeChips, parseForYouPrefs, RATE_LINGER_MS, serialiseForYouPrefs, showFewerKind, showLessGenre,
+  showSwipeHint, starsByTitle, tasteTags, unhideCard,
+} from './forYou.js';
+
+/**
+ * @typedef {{
+ *   getItem: (key: string) => string | null | Promise<string | null>,
+ *   setItem: (key: string, value: string) => unknown,
+ * }} ForYouStorage
+ */
+
+/** How many watchlist titles to ask TMDB about before there is any history. */
+const SAVED_SEEDS = 2;
+
+/**
+ * The For You feed: what to show, and what each button does. Shared by web
+ * and iPhone so both deal the same picks and count the same actions once
+ * (`track` is the app's analytics function).
+ *
+ * The deck is dealt once, when its sources have loaded. A pick the viewer
+ * acts on stays where it is with its new state (saved, rated, hidden), so
+ * "previous" finds it again and Undo has something to undo.
+ *
+ * @param {{
+ *   tmdb: any,
+ *   userId: string | null | undefined,
+ *   storage: ForYouStorage,
+ *   history: { entries: any[], loading: boolean, logWatched: Function, updateEntry: Function },
+ *   watchlist: { items: any[], loading: boolean, addToList: Function, removeFromList: Function },
+ *   watching: { items: any[], loading: boolean },
+ *   recs: { because: { seed: { title: string }, items: any[] } | null, forYou: any[], loading: boolean },
+ *   track: (event: string, props?: Record<string, unknown>) => void,
+ * }} args `storage` and `tmdb` must be stable across renders. `recs` is
+ *   useRecommendationShelves' result.
+ */
+export function useForYou({ tmdb, userId, storage, history, watchlist, watching, recs, track }) {
+  /* ── What this device has learned ── */
+  const [prefs, setPrefs] = useState(/** @type {{ userId: string | null, value: import('./forYou.js').ForYouPrefs }} */ ({ userId: null, value: emptyForYouPrefs() }));
+  useEffect(() => {
+    if (!userId) return undefined;
+    let active = true;
+    Promise.resolve().then(() => storage.getItem(forYouPrefsKey(userId))).catch(() => null)
+      .then(raw => { if (active) setPrefs({ userId, value: parseForYouPrefs(raw) }); });
+    return () => { active = false; };
+    // storage is stable.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId]);
+  const prefsReady = !!userId && prefs.userId === userId;
+  const updatePrefs = useCallback((/** @type {(p: import('./forYou.js').ForYouPrefs) => import('./forYou.js').ForYouPrefs} */ change) => {
+    setPrefs(now => {
+      const value = change(now.value);
+      if (value !== now.value && now.userId) {
+        Promise.resolve().then(() => storage.setItem(forYouPrefsKey(now.userId), serialiseForYouPrefs(value))).catch(() => {});
+      }
+      return { ...now, value };
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /* ── Sources ── */
+  const [attempt, setAttempt] = useState(0);
+  const [trending, setTrending] = useState(/** @type {{ attempt: number, ok: boolean, items: any[] } | null} */ (null));
+  useEffect(() => {
+    let active = true;
+    tmdb.getTrending('all', 'week', [1, 2])
+      .then(data => { if (active) setTrending({ attempt, ok: Array.isArray(data?.results) && data.results.length > 0, items: data?.results ?? [] }); })
+      .catch(() => { if (active) setTrending({ attempt, ok: false, items: [] }); });
+    return () => { active = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attempt]);
+
+  const [genreNames, setGenreNames] = useState(/** @type {Map<number, string>} */ (new Map()));
+  useEffect(() => {
+    let active = true;
+    tmdb.getGenres()
+      .then(list => { if (active) setGenreNames(new Map((list ?? []).map(g => [g.id, g.name]))); })
+      .catch(() => {});
+    return () => { active = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const listsReady = !history.loading && !watchlist.loading && !watching.loading && !recs.loading;
+  // Before there is history to learn from, the watchlist is the taste signal.
+  const savedSeeds = useMemo(() => {
+    if (!listsReady || recs.because || recs.forYou.length) return [];
+    return (watchlist.items ?? []).slice(0, SAVED_SEEDS).map(row => ({
+      id: Number(row.tmdb_id ?? row.id),
+      media_type: row.media_type === 'movie' ? 'movie' : 'tv',
+      title: row.title || row.name || '',
+    })).filter(seed => seed.id);
+    // Read once, when the lists settle.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [listsReady]);
+  const savedKey = savedSeeds.map(s => `${s.media_type}:${s.id}`).join(',');
+  const [saved, setSaved] = useState(/** @type {{ key: string, value: { titles: string[], items: any[] } | null }} */ ({ key: '', value: null }));
+  useEffect(() => {
+    if (!savedKey) return undefined;
+    let active = true;
+    Promise.all(savedSeeds.map(seed => tmdb.getRecommendations(seed.media_type, seed.id)
+      .then(data => (data?.results ?? []).map(item => ({ ...item, media_type: item.media_type || seed.media_type })))
+      .catch(() => [])))
+      .then(lists => {
+        if (!active) return;
+        // One from each in turn, so both saved titles shape the first picks.
+        const items = [];
+        const longest = Math.max(0, ...lists.map(list => list.length));
+        for (let i = 0; i < longest; i += 1) for (const list of lists) if (list[i]) items.push(list[i]);
+        setSaved({ key: savedKey, value: items.length ? { titles: savedSeeds.map(s => s.title).filter(Boolean), items } : null });
+      });
+    return () => { active = false; };
+    // savedSeeds is captured through savedKey.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedKey]);
+  const savedReady = !savedKey || saved.key === savedKey;
+
+  /* ── The deck ── */
+  const sourcesReady = prefsReady && listsReady && savedReady && trending?.attempt === attempt;
+  const [deck, setDeck] = useState(/** @type {{ attempt: number, cards: import('./forYou.js').ForYouCard[] } | null} */ (null));
+  useEffect(() => {
+    if (!sourcesReady || deck?.attempt === attempt) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- dealt once per load, when every source has answered
+    setDeck({
+      attempt,
+      cards: buildForYouFeed({
+        forYou: recs.forYou,
+        because: recs.because,
+        saved: saved.value,
+        trending: trending?.items ?? [],
+        owned: ownedKeys(history.entries, watchlist.items, watching.items),
+        prefs: prefs.value,
+        starsByTitle: starsByTitle(history.entries),
+      }),
+    });
+    // Dealt from what the sources held when they settled.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sourcesReady, attempt]);
+  const loading = !deck || deck.attempt !== attempt;
+  const failed = !loading && deck.cards.length === 0 && trending?.ok === false;
+
+  const [filter, setFilterState] = useState(/** @type {typeof import('./forYou.js').FOR_YOU_FILTERS[number]} */ ('all'));
+  const [index, setIndex] = useState(0);
+  /** @type {[Record<string, { saved?: boolean, seen?: boolean, stars?: number, hidden?: boolean, less?: { genre?: number, kind?: import('./forYou.js').ForYouKind } }>, Function]} */
+  const [acted, setActed] = useState({});
+  const [busy, setBusy] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const [toast, setToast] = useState(/** @type {string | null} */ (null));
+
+  const cards = useMemo(() => filterForYou(deck?.cards ?? [], filter), [deck, filter]);
+  const current = cards[index] ?? null;
+  const state = current ? acted[current.key] ?? {} : {};
+  const patch = useCallback((key, change) => setActed(now => ({ ...now, [key]: { ...now[key], ...change } })), []);
+
+  useEffect(() => {
+    if (loading || !deck?.cards.length) return;
+    oncePerSession(`for-you-viewed:${userId}`, () => track(EVENTS.FOR_YOU_VIEWED, { personal: isPersonalPick(deck.cards[0]), count: deck.cards.length }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading]);
+
+  /* ── Details for the pick on screen ── */
+  const [details, setDetails] = useState(/** @type {{ key: string, data: any }} */ ({ key: '', data: null }));
+  const currentKey = current?.key ?? '';
+  useEffect(() => {
+    if (!current) return undefined;
+    let active = true;
+    tmdb.getDetails(current.item.media_type, current.item.id)
+      .then(result => { if (active) setDetails({ key: currentKey, data: result?.ok ? result.data : null }); })
+      .catch(() => {});
+    return () => { active = false; };
+    // current is captured through currentKey.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentKey]);
+
+  /* ── Moving ── */
+  const lingerRef = useRef(/** @type {ReturnType<typeof setTimeout> | null} */ (null));
+  const clearLinger = () => { if (lingerRef.current) { clearTimeout(lingerRef.current); lingerRef.current = null; } };
+  useEffect(() => clearLinger, []);
+  const move = useCallback((step) => {
+    clearLinger();
+    setToast(null);
+    setSaveFailed(false);
+    setIndex(now => Math.max(0, Math.min(cards.length, now + step)));
+    if (step > 0) updatePrefs(noteMove);
+  }, [cards.length, updatePrefs]);
+  const next = useCallback(() => move(1), [move]);
+  const previous = useCallback(() => move(-1), [move]);
+  const setFilter = useCallback((value) => { clearLinger(); setToast(null); setFilterState(value); setIndex(0); }, []);
+  const reload = useCallback(() => { clearLinger(); setIndex(0); setActed({}); setAttempt(n => n + 1); }, []);
+
+  /* ── Actions ── */
+  const want = useCallback(async () => {
+    if (!current || busy || state.saved) return;
+    setBusy(true);
+    setSaveFailed(false);
+    const data = await watchlist.addToList(current.item, { source: 'for_you' });
+    setBusy(false);
+    if (!data) { setSaveFailed(true); return; }
+    patch(current.key, { saved: true });
+    setToast(current.key);
+  }, [current, busy, state.saved, watchlist, patch]);
+
+  const undoWant = useCallback(async () => {
+    if (!current || !state.saved) return;
+    setToast(null);
+    await watchlist.removeFromList(current.item.id);
+    patch(current.key, { saved: false });
+  }, [current, state.saved, watchlist, patch]);
+
+  const seen = useCallback(async () => {
+    if (!current || busy || state.seen) return;
+    setBusy(true);
+    setSaveFailed(false);
+    const data = await history.logWatched(current.item);
+    setBusy(false);
+    if (!data) { setSaveFailed(true); return; }
+    setToast(null);
+    patch(current.key, { seen: true });
+  }, [current, busy, state.seen, history, patch]);
+
+  const rate = useCallback(async (stars) => {
+    if (!current || !state.seen) return;
+    patch(current.key, { stars });
+    clearLinger();
+    await history.updateEntry(current.item.id, { rating: starsToRating(stars) }, current.item.media_type);
+    // "Moves on after 3 seconds": long enough to change the answer.
+    lingerRef.current = setTimeout(() => { lingerRef.current = null; setIndex(now => Math.min(cards.length, now + 1)); }, RATE_LINGER_MS);
+  }, [current, state.seen, history, patch, cards.length]);
+
+  const notForMe = useCallback(() => {
+    if (!current || state.hidden) return;
+    setToast(null);
+    patch(current.key, { hidden: true, less: {} });
+    updatePrefs(p => hideCard(p, current.key));
+    track(EVENTS.FOR_YOU_DISMISSED, { media_type: current.item.media_type, kind: current.kind, reason_type: current.reason.type });
+  }, [current, state.hidden, patch, updatePrefs, track]);
+
+  const undoNotForMe = useCallback(() => {
+    if (!current || !state.hidden) return;
+    const less = state.less ?? {};
+    patch(current.key, { hidden: false, less: {} });
+    updatePrefs(p => unhideCard(p, current.key, { genre: less.genre ?? null, kind: less.kind ?? null }));
+  }, [current, state.hidden, state.less, patch, updatePrefs]);
+
+  const chips = useMemo(() => (current ? notForMeChips(current, genreNames) : null), [current, genreNames]);
+  const askLess = useCallback((/** @type {'genre' | 'kind'} */ ask) => {
+    if (!current || !state.hidden || !chips) return;
+    if (ask === 'genre' && chips.genre) {
+      const id = chips.genre.id;
+      patch(current.key, { less: { ...state.less, genre: id } });
+      updatePrefs(p => showLessGenre(p, id));
+    } else if (ask === 'kind') {
+      patch(current.key, { less: { ...state.less, kind: chips.kind } });
+      updatePrefs(p => showFewerKind(p, chips.kind));
+    } else return;
+    track(EVENTS.FOR_YOU_LESS_ASKED, { ask });
+  }, [current, state.hidden, state.less, chips, patch, updatePrefs, track]);
+
+  // "Your taste so far": what the viewer has watched, plus what they saved here.
+  const taste = useMemo(() => {
+    const savedHere = (deck?.cards ?? []).filter(card => acted[card.key]?.saved).map(card => card.item);
+    return {
+      tags: tasteTags([...(history.entries ?? []), ...savedHere], genreNames),
+      saved: (watchlist.items ?? []).length,
+      rated: (history.entries ?? []).filter(row => Number(row?.rating) > 0).length,
+      skipped: prefs.value.hidden.length,
+    };
+  }, [deck, acted, history.entries, watchlist.items, genreNames, prefs.value.hidden.length]);
+
+  const openControl = useCallback((control) => track(EVENTS.FOR_YOU_PREMIUM_CONTROL_OPENED, { control }), [track]);
+
+  return {
+    loading,
+    failed,
+    filter,
+    setFilter,
+    cards,
+    index,
+    current,
+    /** The deck ran out: the viewer moved past the last pick. */
+    finished: !loading && !current && cards.length > 0,
+    /** Nothing of this kind (or nothing at all) to show. */
+    empty: !loading && !failed && cards.length === 0,
+    details: details.key === currentKey ? details.data : null,
+    genreNames,
+    comingUp: cards.slice(index + 1, index + 1 + COMING_UP_COUNT),
+    state,
+    chips,
+    toast: !!current && toast === current.key,
+    busy,
+    saveFailed,
+    swipeHint: prefsReady && showSwipeHint(prefs.value),
+    taste,
+    hasPrevious: index > 0,
+    hasNext: index < cards.length,
+    next,
+    previous,
+    want,
+    undoWant,
+    seen,
+    rate,
+    notForMe,
+    undoNotForMe,
+    askLess,
+    openControl,
+    reload,
+  };
+}

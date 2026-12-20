@@ -44,5 +44,21 @@ export function useNotifications(userId) {
     setList(l => l.map(n => ({ ...n, read_at: n.read_at || new Date().toISOString() })));
   }, [userId]);
 
-  return { list, unread, loading, refreshList, refreshCount, markAllRead };
+  // Mark one notification read (Stage B: opening a row clears that row; the
+  // rest wait for "Mark all read"). Sends read_at only, and only for a row
+  // that is still unread, so a second tap writes nothing.
+  /** @param {string} id */
+  const markRead = useCallback(async (id) => {
+    if (!userId || !id) return;
+    const readAt = new Date().toISOString();
+    const { error } = await supabase.from('notifications').update({ read_at: readAt }).eq('id', id).is('read_at', null);
+    if (error) return;
+    setList(l => {
+      const row = l.find(n => n.id === id);
+      if (row && !row.read_at) setUnread(count => Math.max(0, count - 1));
+      return l.map(n => (n.id === id ? { ...n, read_at: n.read_at || readAt } : n));
+    });
+  }, [userId]);
+
+  return { list, unread, loading, refreshList, refreshCount, markAllRead, markRead };
 }

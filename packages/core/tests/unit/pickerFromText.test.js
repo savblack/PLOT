@@ -111,7 +111,7 @@ test('matched names fields, never the words typed', () => {
 test('unread marks words the rules did not understand', () => {
   assert.equal(readPickerText('a funny movie under two hours', CTX).unread, false);
   assert.equal(readPickerText('a movie', CTX).unread, false);
-  assert.equal(readPickerText('something to cheer me up', CTX).unread, true);
+  assert.equal(readPickerText('something to take my mind off things', CTX).unread, true);
   assert.equal(readPickerText('a feel-good movie', CTX).unread, true);
   assert.equal(readPickerText('a classic western', CTX).unread, true);
 });
@@ -168,9 +168,9 @@ test('the model is asked only when the rules found no mood and words were left o
   await pickerRequestFromText('a movie from the 90s', { ...CTX, askModel });
   assert.equal(calls.length, 0);
 
-  const read = await pickerRequestFromText('  a show to cheer me up ', { ...CTX, askModel });
+  const read = await pickerRequestFromText('  a show to take my mind off things ', { ...CTX, askModel });
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].prompt, 'a show to cheer me up');
+  assert.equal(calls[0].prompt, 'a show to take my mind off things');
   assert.equal(calls[0].instructions, PICKER_MOOD_INSTRUCTIONS);
   assert.deepEqual(calls[0].fields, pickerMoodFields());
   assert.equal(read.usedModel, true);
@@ -222,5 +222,14 @@ test('a submitted sentence is counted once, by what it set and never by its word
     assert.equal(failed.length, 1);
   } finally {
     configure({ onTonightPicker: undefined, onActionFailed: undefined });
+  }
+});
+
+test('the examples offered above the keyboard are read by the rules alone, on any phone', async () => {
+  const { TONIGHT_PICKER } = await import('../../copy/tonightPicker.js');
+  for (const example of TONIGHT_PICKER.describe.suggestions) {
+    const read = readPickerText(example, CTX);
+    assert.ok(read.moods.length > 0, example);
+    assert.equal(read.unread, false, example);
   }
 });

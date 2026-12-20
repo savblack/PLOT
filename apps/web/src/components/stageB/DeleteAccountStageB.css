@@ -1,0 +1,47 @@
+/* Delete account (DeleteAccountStageBView.jsx), inside SettingsStageBDialog's
+   modal. The delete button is the danger red on its pale tint. */
+
+.da-form { display: flex; flex-direction: column; gap: 16px; margin: 0; }
+.da-title { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 18px; line-height: 24px; letter-spacing: -0.01em; color: var(--text-primary); }
+.da-message { margin: 0; font-size: 15px; line-height: 22px; color: var(--text-secondary); }
+
+.da-field { display: flex; flex-direction: column; gap: 6px; }
+.da-field label { font-size: 13px; font-weight: 500; line-height: 18px; color: var(--text-secondary); }
+.da-field input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 12px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 15px;
+  line-height: 22px;
+}
+/* The focused field is the accent hairline, in place of the outline ring. */
+.da-modal .da-field input:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+
+.da-error { margin: 0; font-size: 13px; font-weight: 500; line-height: 18px; color: var(--danger); }
+
+.da-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.da-cancel, .da-confirm {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.da-cancel { padding: 10px 20px; background: none; color: var(--text-primary); }
+.da-cancel:hover:not(:disabled) { background: var(--surface-sunken); }
+.da-confirm { padding: 9px 18px; background: var(--danger-dim); color: var(--danger); }
+.da-confirm:hover:not(:disabled) { background: var(--danger-border); }
+.da-cancel:disabled, .da-confirm:disabled { opacity: 0.5; cursor: default; }

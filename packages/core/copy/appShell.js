@@ -31,4 +31,10 @@ export const APP_SHELL = {
   helpBuild: 'Help build Plot',
   giveFeedback: 'Give feedback',
   opensNewTab: 'opens in a new tab',
+  // Stage B navigation (StageBNav.jsx): the bell's name with a count, and the
+  // phone bar's own name so a screen reader can tell the two navs apart.
+  notificationsUnread: (count) => `Notifications (${count} unread)`,
+  tabBarPhone: 'Main navigation, bottom bar',
+  openAccountMenu: 'Open the account menu',
+  openAccountMenuUnread: (count) => `Open the account menu (${count} unread notifications)`,
 };

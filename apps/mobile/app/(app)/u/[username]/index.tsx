@@ -20,6 +20,8 @@ import {
 import { Linking } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { PUBLIC_PROFILES_ENABLED } from '@plot/core/features.js';
+import { STAGE_B_ENABLED } from '../../../../lib/stageB';
+import PublicProfileStageB from '../../../../components/stageB/PublicProfileStageB';
 import EditProfileModal from '../../../../components/EditProfileModal';
 import Loader from '../../../../components/Loader';
 import { SOCIAL_LINKS } from '@plot/core/profileFields.js';
@@ -384,9 +386,13 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
 
 /**
  * Hidden while PUBLIC_PROFILES_ENABLED is off (@plot/core/features.js): a link
- * here, or to the static /profile route that reuses this screen, goes Home.
+ * here goes Home. The static /profile route (your own page) stays open on Stage B.
  */
 export default function ProfileScreen(props: { usernameOverride?: string } = {}) {
-  if (!PUBLIC_PROFILES_ENABLED) return <Redirect href="/(app)" />;
-  return <ProfileScreenBody {...props} />;
+  // Your own page (the profile tab, Stage B) opens even while public profiles are off:
+  // it is only yours. Anyone else's page still goes Home (Savannah, 18 Dec 2026).
+  const ownPage = STAGE_B_ENABLED && props.usernameOverride !== undefined;
+  if (!PUBLIC_PROFILES_ENABLED && !ownPage) return <Redirect href="/(app)" />;
+  // Stage B's screen (components/stageB/PublicProfileStageB.tsx) takes this one's place while its switch is on.
+  return STAGE_B_ENABLED ? <PublicProfileStageB {...props} /> : <ProfileScreenBody {...props} />;
 }

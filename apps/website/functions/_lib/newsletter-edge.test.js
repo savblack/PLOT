@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { onRequest } from '../api/newsletter.js';
 
 const request = (method = 'POST', ip = '192.0.2.1') => new Request('https://theplot.tv/api/newsletter?token=test', {
-  method, headers: { ...(ip ? { 'CF-Connecting-IP': ip } : {}), 'x-forwarded-for': 'spoofed', 'content-type': 'application/json' },
+  method, headers: { ...(ip ? { 'CF-Connecting-IP': ip } : {}), 'x-forwarded-for': 'spoofed', 'x-plot-client-ip': 'spoofed', 'x-plot-pages-secret': 'spoofed', 'content-type': 'application/json' },
   ...(method === 'POST' ? { body: JSON.stringify({ email: 'test@example.invalid' }) } : {}),
 });
 
@@ -29,6 +29,35 @@ test('an admitted signup forwards once with the platform client address', async 
   assert.equal(calls.length, 1);
   assert.match(calls[0].url, /newsletter-subscribe\?token=test$/);
   assert.equal(calls[0].options.headers.get('x-forwarded-for'), '192.0.2.1');
+  // No shared secret on this project: nothing claims to name the visitor.
+  assert.equal(calls[0].options.headers.get('x-plot-client-ip'), null);
+  assert.equal(calls[0].options.headers.get('x-plot-pages-secret'), null);
+});
+
+test('with the shared secret, the visitor address travels with proof of who sent it', async t => {
+  const calls = upstream(t);
+  const response = await onRequest({ request: request(), env: {
+    PLOT_PAGES_SHARED_SECRET: ' s3cret-value\n',
+    NEWSLETTER_EDGE_LIMITER: { fetch: async () => Response.json({ allowed: true }) },
+  } });
+  assert.equal(response.status, 200);
+  assert.equal(calls[0].options.headers.get('x-plot-client-ip'), '192.0.2.1');
+  assert.equal(calls[0].options.headers.get('x-plot-pages-secret'), 's3cret-value');
+});
+
+test('confirm and unsubscribe never carry the shared secret', async t => {
+  const calls = upstream(t);
+  const env = { PLOT_PAGES_SHARED_SECRET: 's3cret-value', NEWSLETTER_EDGE_LIMITER: { fetch: async () => Response.json({ allowed: true }) } };
+  for (const [method, action] of [['GET', 'unsubscribe'], ['POST', 'unsubscribe'], ['GET', 'confirm'], ['POST', 'confirm']]) {
+    await onRequest({ request: new Request(`https://theplot.tv/api/newsletter?action=${action}&token=test`, {
+      method, headers: { 'CF-Connecting-IP': '192.0.2.1', 'x-plot-pages-secret': 'spoofed' },
+    }), env });
+  }
+  assert.equal(calls.length, 4);
+  for (const call of calls) {
+    assert.equal(call.options.headers.get('x-plot-pages-secret'), null);
+    assert.equal(call.options.headers.get('x-plot-client-ip'), null);
+  }
 });
 
 test('a blocked signup returns 429 without invoking Supabase', async t => {

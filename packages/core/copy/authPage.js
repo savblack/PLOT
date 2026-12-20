@@ -58,7 +58,7 @@ export const AUTH_PAGE = {
     subheading: "Make a free account and they'll be waiting in your Plot.",
     socialDivider: 'Or use your email',
     submitLabel: 'Save my list',
-    note: 'Free. No card needed. Your picks stay on this device until you save them.',
+    note: 'Free. No credit card needed. Your picks stay on this device until you save them.',
     notNow: 'Not now, keep browsing',
   },
   appleSignInFailed: "We couldn't sign you in with Apple. Please try again.",

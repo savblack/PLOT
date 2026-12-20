@@ -9,7 +9,7 @@ if (args.length === 0 || args.includes('--help') || args.includes('-h')) {
   console.log(`Run a Supabase CLI command against PLOT Staging only.
 
 Usage:
-  pnpm run supabase:staging functions deploy tmdb-proxy
+  pnpm run supabase:staging functions deploy title-page
   pnpm run supabase:staging secrets list
 
 Project ref is fixed to ${STAGING_PROJECT_REF}. Do not pass --project-ref.`);

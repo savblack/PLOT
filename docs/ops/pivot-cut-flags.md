@@ -34,7 +34,7 @@ removed.
 - Copy: `packages/core/copy/collaborativeLists.js` (including addPeoplePaused).
 - Database: no changes. Shared-list RPCs (add_shared_list_item,
   remove_shared_list_item, rename_shared_list, leave_shared_list) stay in use.
-- Taste overlap: `packages/core/tasteOverlap.js` kept (regression test guard).
+- Taste overlap: `packages/core/tasteOverlap.js` and its two tests were deleted on 2026-12-18. Nothing else read them.
 
 ## Archive reference
 
@@ -125,8 +125,10 @@ Left running on purpose:
   screen offers now. The rows they would write are not listed
   (`HIDDEN_NOTIFICATION_TYPES`).
 - The free alerts: `new-episode-notifications`, `movie-release-notifications`,
-  `streaming-arrival-alerts`, `episode-drop-alerts`, `send-push`,
-  `push-receipts`. Also `smart-list-digest` and `refresh-premium-badges`.
+  `streaming-arrival-alerts`, `send-push`, `push-receipts`. Also
+  `smart-list-digest` and `refresh-premium-badges`. (`episode-drop-alerts` was
+  on this list until it was removed on 2026-12-18, see
+  `docs/features/episode-drop-times.md`.)
 - `.github/workflows/broadcast-guide.yml` (TV guide listings) was already
   switched off in GitHub on 2026-11-16 (`GUIDE_ENABLED`).
 
@@ -137,6 +139,34 @@ Copy that still names a hidden feature and is being rewritten separately:
 `packages/core/copy/plansPage.js` (the Premium feature lists on web's Plans
 page and in iPhone Settings, Billing), `packages/core/upgradeSheet.js`, and the
 marketing site.
+
+### Wording that changed while follows are hidden
+
+On 2026-12-18 the community guidelines (`apps/website/community.html` and its
+copy `apps/web/src/pages/CommunityPage.jsx`) stopped describing follow
+requests, because nobody can reach one. When `FOLLOWS_ENABLED` goes back on,
+put these three sentences back in both files:
+
+- Reporting: "Every profile, search result and follow request has a Report
+  option."
+- Blocking: "You can do it from anywhere you see them: their profile, your
+  followers and following lists, or a follow request."
+- Blocking: "Blocking removes any follows between you in both directions,
+  cancels a pending follow request, and hides each of you from the other."
+
+Later the same day Savannah decided reporting is by email only: every profile
+is private and nobody can search for or see another profile, so the Reporting
+section now reads "To report something, email us at reports@theplot.tv..." and
+no longer mentions a Report option. If profiles come back, decide again
+whether the in-app Report option is described there.
+She also had the Blocking section deleted from both files, for the same
+reason. If profiles come back, it has to be written again; the two Blocking
+sentences listed above only make sense inside it.
+
+Also check before the next App Store submission: the review notes in
+`docs/launch/app-review-notes.md` tell the reviewer to reach Report and Block
+through Followers on a profile, which is hidden while `PUBLIC_PROFILES_ENABLED`
+and `FOLLOWS_ENABLED` are off.
 
 ### Tests
 

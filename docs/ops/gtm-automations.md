@@ -113,8 +113,9 @@ worker itself is given a stripped environment (no database or Buffer key) plus
 - A `marketing_batch_runs` row with `run_type = 'generate'`.
 - Buffer scheduled posts, as many as each channel's cap allows.
 
-**Dependencies.** The Grok CLI, installed each run from `https://x.ai/cli/install.sh`,
-and the carried login above. Claude Code CLI `@anthropic-ai/claude-code@2.1.226` only when `grok`
+**Dependencies.** The Grok CLI, one pinned build downloaded each run and checked against
+a checksum kept in the workflow (how to move to a newer build is in the comment above
+that step), and the carried login above. Claude Code CLI `@anthropic-ai/claude-code@2.1.226` only when `grok`
 is not on PATH. Playwright Chromium, TMDB, OMDb, Wikipedia (research pack),
 Supabase, Buffer, Resend.
 
@@ -312,23 +313,26 @@ Retired on 2026-10-13. The homepage redesign removed the watch-history timeline 
 
 Signup itself is section 12.
 
-**Substack articles board (Notion).** The Monday paste into Substack is tracked
-on its own Notion database, separate from the What's On review board. Nothing
-syncs to or from it. One row per issue: Name, Status (Draft, Ready to send,
-Sent, Skipped), Send date, Substack URL, SEO title, Substack preview, Notes.
-The board already exists as "Newsletters"
-(`NOTION_SUBSTACK_DATABASE_ID=3f84f244aec78139b4e1d6741b1f6989` updates it in
-place). To build it again from nothing, use
-[`marketing/setup/notion-substack-db.mjs`](../../marketing/setup/notion-substack-db.mjs),
-same parent page as section 5a but its own integration token,
-`NOTION_TOKEN_PLOT_SUBSTACK` in the local `.env` (the review board's token is
-only in Supabase secrets). Share the parent page with that integration first.
-The API creates a table; add the Board view grouped by Status by hand.
+**The week on What's On.** The Monday letter is a separate thing from the chart
+digest above. [`marketing/newsletter/write-issue.mjs`](../../marketing/newsletter/write-issue.mjs)
+drafts it and [`marketing/newsletter/publish-issue.mjs`](../../marketing/newsletter/publish-issue.mjs)
+adds it to `marketing_posts` already `approved` (a `guide` row marked
+`payload.series = 'the_week'`). It is live at theplot.tv/whats-on in the This
+week section from 9am Eastern on the issue's Monday; `/whats-on?type=the_week`
+lists every issue. There is no review step (Savannah's decision, 18 Dec 2026):
+the checks in `render-issue.mjs` are the only gate, the Notion mirror skips
+these rows, and the letter is not posted anywhere else. A live issue is only
+rewritten with `--correct`. The email to subscribers is still a Brevo draft
+made by hand, and it is not sent without approval. Rules:
+[`marketing/newsletter/THE-WEEK.md`](../../marketing/newsletter/THE-WEEK.md).
 
-```bash
-DRY_RUN=1 node --env-file=.env marketing/setup/notion-substack-db.mjs
-node --env-file=.env marketing/setup/notion-substack-db.mjs
-```
+**Reviews on What's On.** A review is a `guide` row marked
+`payload.series = 'review'`
+([`_shared/reviews.js`](../../supabase/functions/_shared/reviews.js)). Its body
+is the same markdown as the letter and the feed draws it the same way, with a
+Review chip. Reviews sit in Latest like any article, and
+`/whats-on?type=reviews` lists them all. The first four came from Substack on
+18 Dec 2026 and were added by hand. Nothing writes or publishes a review yet.
 
 ---
 
@@ -441,7 +445,6 @@ Not production. Useful when the batch is down or a wording rule changes after po
 | --- | --- |
 | [`marketing/manual/`](../../marketing/manual/) | Build, schedule, and publish one day by hand. See [`marketing/manual/README.md`](../../marketing/manual/README.md). Artifacts land in `marketing/plot-posts/<date>`. |
 | [`marketing/preview/`](../../marketing/preview/) | Debug preview of the week sheet. Output in `marketing/preview/out`. |
-| [`marketing/copy/sweep-closer.mjs`](../../marketing/copy/sweep-closer.mjs) | One-off. Strips a retired closer ("no wrong answers") from drafts not yet approved. Dry run is the default. |
 | [`marketing/copy/rewrite-published.mjs`](../../marketing/copy/rewrite-published.mjs) | One-off. Pulls briefs for already-live articles that still read like a TMDB dump, then applies `<id>.rewrite.json` back onto live rows. |
 | [`marketing/REVIEW.md`](../../marketing/REVIEW.md) | Runbook for an agent sitting with you and editing the week through the database. The review-ready email mentions a `/marketing-week` command. That skill file is not in this repo. The runbook is the thing that is. |
 
@@ -554,7 +557,7 @@ Gaps:
 3. **Rejecting an article does not stop the post.** Correcting tone on the website leaves the social caption live unless you also delete it in Buffer. The Notion page shows social copy as read-only reference; captions are edited in Buffer.
 4. **There is no eval set.** Tests lock regexes (no em dash, no "according to", where-to-watch present). They cannot tell a warm specific note from a flat one that happens to pass. There is no labelled set of good and bad posts, no score, and no "run the new prompt on last month's briefs and diff".
 5. **One weekly writer.** Production and a local run both use Grok when `grok` is on PATH. Codex is the local fallback when Grok is not installed. Claude runs only if the weekly job cannot find `grok`. A prompt tried with a different `--copy-runner` is not the prompt Monday will use.
-6. **Regenerate is all or nothing.** `/regenerate` throws the copy away. There is no "rewrite the closer, keep the rest" in the production path. `sweep-closer.mjs` and `rewrite-published.mjs` are one-off scripts for that kind of repair.
+6. **Regenerate is all or nothing.** `/regenerate` throws the copy away. There is no "rewrite the closer, keep the rest" in the production path. `rewrite-published.mjs` is a one-off script for that kind of repair.
 7. **Guides and questions sit outside the review you see.** Guides have an article and a card but no social preview. Questions have social and no card. A tone pass that only reads Notion misses the questions. A pass that only reads Buffer misses the guides.
 8. **Nothing closes the loop.** The Learning prep chip is gone, and so is the workflow behind it. Shipped copy still does not teach the next week. That gap is intentional until an eval loop is actually built.
 
@@ -566,7 +569,7 @@ Included so a search for "scheduled marketing" does not stop at the first cron.
 
 | Workflow | Schedule | What it actually feeds |
 | --- | --- | --- |
-| [`.github/workflows/netflix-top10.yml`](../../.github/workflows/netflix-top10.yml) | Daily 12:00 UTC | `platform_charts` for the app's Netflix chart. Netflix Tudum TSV. Not Buffer, not /whats-on. |
+| [`.github/workflows/netflix-top10.yml`](../../.github/workflows/netflix-top10.yml) | Wednesday 12:00 UTC | `platform_charts` for the app's Netflix chart. Netflix Tudum TSV. Not Buffer, not /whats-on. |
 | [`.github/workflows/streaming-top10.yml`](../../.github/workflows/streaming-top10.yml) | Wednesday 12:30 UTC | Prime, Max, Apple, Disney charts via Movie of the Night (or RapidAPI). Weekly because the free tier is small. App charts, not social. |
 | [`.github/workflows/broadcast-guide.yml`](../../.github/workflows/broadcast-guide.yml) | Every 6 hours, and on guide-file pushes | TV guide snapshots in [`scripts/guide/refresh.py`](../../scripts/guide/refresh.py). Product data. Health artifact kept 7 days. |
 

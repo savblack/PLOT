@@ -1,6 +1,6 @@
-// Who follows which show, for the two new_episode jobs: the daily
-// new-episode-notifications sweep and the 15-minute episode-drop-alerts run.
-// Moved out of new-episode-notifications so both read followers the same way.
+// Who follows which show, for the daily new-episode-notifications sweep. (The
+// 15-minute episode-drop-alerts run shared it until that job was removed on
+// 2026-12-18.)
 // The skip rules themselves are in newEpisodeRecipients.ts.
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import type { Database } from './database.types.ts';
@@ -14,8 +14,8 @@ const ID_CHUNK = 200;
 
 /**
  * Every followed show id → its followers, with when they followed and their
- * progress. With `onlyIds`, just those shows (the 15-minute job reads only
- * what just dropped); without, every followed show (the daily sweep).
+ * progress. With `onlyIds`, just those shows (nothing passes it since the
+ * 15-minute job was removed); without, every followed show (the daily sweep).
  */
 export async function followersByShow(db: Db, onlyIds?: number[]): Promise<Map<number, Map<string, Follower>>> {
   const byShow = new Map<number, Map<string, Follower>>();

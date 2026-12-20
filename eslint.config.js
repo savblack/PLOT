@@ -20,7 +20,7 @@ export default defineConfig([
     'vendor/node-forge/**',
     // Upstream pbakaus/impeccable skill, pinned and copied as-is (see AGENTS.md).
     '.agents/skills/impeccable/**',
-    'apps/mobile/ios/**', 'apps/mobile/android/**', 'apps/mobile/.expo/**',
+    'apps/mobile/ios/**', 'apps/mobile/.expo/**',
     // Same story: `wrangler dev`/`pages dev` writes bundled worker JS under
     // .wrangler/tmp/, so running `pnpm run dev:website` once leaves lint errors
     // behind in generated code that nobody wrote.

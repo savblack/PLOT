@@ -8,14 +8,14 @@
 export const PLANS_PAGE = {
   meta: {
     title: 'Pricing · Plot is free. Premium is $3/mo or $2/mo yearly',
-    description: 'Plot is free to use, forever. Premium is $3 a month, or $2 a month paid yearly ($24), with a 7-day free trial for new subscribers.',
-    ogDescription: 'Free to use, forever. Premium is $3 a month, or $2 a month paid yearly ($24), with a 7-day free trial for new subscribers.',
+    description: 'Plot is free to use, forever. Premium is $3 a month, or $2 a month paid yearly ($24). Every account starts with 14 days of everything.',
+    ogDescription: 'Free to use, forever. Premium is $3 a month, or $2 a month paid yearly ($24). Every account starts with 14 days of everything.',
   },
 
   hero: {
     pageLabel: 'Plans',
     h1: 'Free forever. Premium when you want more.',
-    lede: 'Free keeps track. Premium helps you decide what to watch next. Skip the endless scroll. The first week is on us.',
+    lede: 'Free keeps track. Premium helps you decide what to watch next. Skip the endless scroll. Every account starts with 14 days of everything.',
   },
 
   billingToggle: {
@@ -30,7 +30,7 @@ export const PLANS_PAGE = {
     per: 'forever',
     tagline: 'Everything you need to organize your watching.',
     features: [
-      'Track movies & TV in one place',
+      'Track movies and TV, books and audiobooks, or games',
       'Watchlist, history & release calendar',
       'Discover feed + Top 10 charts',
       'Up to 5 custom lists',
@@ -48,15 +48,16 @@ export const PLANS_PAGE = {
     per: '/mo',
     billed: 'Billed $24 once a year instead of $36',
     billedMonthly: 'Billed monthly. Cancel anytime.',
-    flag: '7-day free trial',
-    trial: 'Commitment-free. Cancel during the trial and you pay $0.',
+    flag: 'Track everything',
+    trial: 'Cancel anytime and keep Premium until the end of the period you’ve paid for.',
     tagline: 'Everything in Free, plus:',
     features: [
+      'Movies and TV, books, audiobooks and games together',
       'Decide: four quick questions, up to five picks for tonight',
       'Unlimited and smart lists',
       'Release dates in your calendar app',
     ],
-    cta: 'Start 7-day free trial',
+    cta: 'Go Premium',
   },
 
   // "Less deciding. More watching." — Decide with a product visual beside it.
@@ -67,7 +68,7 @@ export const PLANS_PAGE = {
     steps: [
       { label: 'Decide', h3: 'Something to watch, in under a minute.', body: 'How long have you got, what are you in the mood for, where are you watching? Plot hands you a shortlist.' },
     ],
-    cta: 'Start 7-day free trial',
+    cta: 'Go Premium',
     alsoLabel: 'Also in Premium',
     also: ['Unlimited and smart lists', 'Release dates in your calendar app'],
   },
@@ -77,7 +78,7 @@ export const PLANS_PAGE = {
     note: 'Nothing is deleted if you downgrade. Your lists stay exactly as they are.',
     columns: { feature: 'Feature', free: 'Free', premium: 'Premium' },
     rows: [
-      { feature: 'Track movies & TV', free: true, premium: true },
+      { feature: 'Movies and TV, books and audiobooks, games', free: 'Keep one', premium: 'All' },
       { feature: 'Watchlist & watch history', free: true, premium: true },
       { feature: 'Upcoming release calendar', free: true, premium: true },
       { feature: 'Discover feed + Top 10 charts', free: true, premium: true },
@@ -98,18 +99,18 @@ export const PLANS_PAGE = {
       {
         label: 'Plans',
         items: [
-          { q: 'Is Free really free?', a: 'Yes. No card, no trial clock, no limit on what you track. Free keeps your watchlist, history, release calendar and up to five lists for as long as you like.' },
-          { q: 'What do I get with Premium?', a: 'Everything in Free, plus Decide as often as you like (Free gets one pick a day), unlimited and smart lists, and release dates in your calendar app. The table above has the full list.' },
+          { q: 'Is Free really free?', a: 'Yes. No credit card needed. Every account starts with 14 days of everything. After that you keep tracking one for free: movies and TV, books and audiobooks, or games. The rest becomes read-only, nothing you saved is removed, and you can change your pick once every 30 days. Up to five lists stay free for as long as you like.' },
+          { q: 'What do I get with Premium?', a: 'Movies and TV, books, audiobooks and games tracked together, plus Decide as often as you like (Free gets one pick a day), unlimited and smart lists, and release dates in your calendar app. The table above has the full list.' },
           { q: 'What happens to my lists if I downgrade?', a: 'Nothing is deleted. Your lists stay exactly as they are. You just can’t create new ones past the free limit until you upgrade again.' },
         ],
       },
       {
         label: 'Billing',
         items: [
-          { q: 'How does the free trial work?', a: 'Start Premium and the first 7 days are free. You won’t be charged until the trial ends, and if you cancel during the trial you pay $0. The trial is for new subscribers.' },
+          { q: 'How do the 14 days work?', a: 'Every account starts with 14 days of everything: movies and TV, books and audiobooks, and games. No credit card needed. When they end, go Premium to keep tracking everything, or pick one to keep for free.' },
           { q: 'Can I switch between monthly and annual?', a: 'Yes, any time, from Manage subscription in Settings.' },
           { q: 'Can I cancel anytime?', a: 'Yes. Cancel from Manage subscription in Settings and keep Premium until the end of the period you’ve paid for.' },
-          { q: 'Can I get a refund?', a: 'The trial is there so you can try Premium before you pay, so charges after it aren’t refundable and we don’t refund partial months or years. If you think you were charged by mistake, email support@theplot.tv within 14 days and we’ll look into it. Your consumer-law rights still apply.' },
+          { q: 'Can I get a refund?', a: 'Every account gets 14 days of everything before it has to choose, so Premium charges aren’t refundable and we don’t refund partial months or years. If you think you were charged by mistake, email support@theplot.tv within 14 days and we’ll look into it. Your consumer-law rights still apply.' },
           { q: 'What currency am I charged in?', a: 'Prices are in US dollars and include tax. Checkout runs through Stripe, which shows your total in your local currency where it’s supported, so you see exactly what you’ll pay before you confirm.' },
           { q: 'How do you take payment?', a: 'Securely, through Stripe. Plot never sees or stores your card details.' },
           { q: 'Something else?', a: 'Email support@theplot.tv and a person will get back to you.' },

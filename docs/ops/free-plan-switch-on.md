@@ -13,6 +13,15 @@ that day. Nothing here should be done without Savannah's explicit yes for produc
   for free (Movies and TV, Books and audiobooks, Games, or Anime and manga). The rest becomes read-only.
   Nothing is ever removed.
 - The pick can be changed once every 30 days, from Settings.
+- **Accounts that exist when the row is written keep Movies and TV** (Savannah, 18 Dec 2026).
+  They get the same 14 days of everything, then Screen stays free and they are never asked
+  the question. Nothing is written to their accounts: the database treats an account created
+  before `free_type_rule.starts_at` as having picked Screen
+  (`free_type_default()`, `supabase/migrations/20261218100000_existing_accounts_keep_screen.sql`),
+  and `my_free_plan()` reports it so the apps agree. They can subscribe, or pick something
+  else once with no 30-day wait. Only accounts created after the row meet the question, and
+  they have 14 days before they do, so an iPhone build that cannot ask it is not a blocker
+  for existing people.
 - There is no 7-day card trial at checkout any more. The 14 days are the trial.
 
 ## Why it cannot be switched on early
@@ -20,7 +29,7 @@ that day. Nothing here should be done without Savannah's explicit yes for produc
 The clock starts at switch-on. If the row is written while books, games and anime are still
 hidden (`MEDIA_CATALOG_ENABLED` is `false` on `main` in `packages/core/features.js`), nobody sees
 anything, the 14 days run out unseen, and on the day books, games and anime appear every
-existing account is asked the question at once. The apps also only read the rule while
+account created after that start is asked the question at once. The apps also only read the rule while
 `MEDIA_CATALOG_ENABLED` is on.
 
 Checkout is different: it stops giving the 7-day card trial the moment the row exists,
@@ -145,7 +154,9 @@ the rule. Such an account also cannot change its pick while the rule is off. To 
 those accounts as well, their rows in `account_free_type` have to be removed, which is a
 write to live user data and needs its own yes.
 
-Writing the row again later starts a fresh 14 days for everyone who has not picked.
+Writing the row again later starts a fresh 14 days for everyone who has not picked, and
+only accounts created before the new start count as existing, so a later row would make
+accounts created in between meet the question.
 
 ## Where it lives
 

@@ -208,13 +208,19 @@ export const TONIGHT_PICKER = {
   // Nov 14 (round 3A): one card, one button, the rest behind links.
   moodTitle: 'What are you in the mood for?',
   // Dec 2026: the same request, typed as a sentence (core pickerFromText.js;
-  // iPhone only). The placeholder is an example, so it names things the
+  // iPhone and web). The placeholder is an example, so it names things the
   // field can read: a mood, movie or show, a length.
   describe: {
     label: 'Describe what you want to watch',
     placeholder: 'Describe it, like a funny movie under 2 hours',
     working: 'Working it out',
     notUnderstood: 'We couldn’t work that out. Try a mood, a length or a decade, like “a scary show from the 90s”.',
+    // Home's describe field (Stage B, iPhone): the examples above the keyboard,
+    // and what the round button and the field's cross say to a screen reader.
+    tryLabel: 'Try',
+    suggestions: ['Something to cheer me up', 'A scary show from the 90s', 'A documentary under 90 minutes'],
+    go: 'Find matches',
+    clear: 'Clear your request',
   },
   moreShelves: 'See more shelves',
   fewerShelves: 'Show fewer shelves',

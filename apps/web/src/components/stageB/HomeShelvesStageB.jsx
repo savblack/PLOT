@@ -1,0 +1,152 @@
+// The data behind HomeShelvesStageBView.jsx: the discovery shelves, On this
+// day, this week's calendar and the platform charts, for returning accounts.
+// Loads from the same @plot/core hooks the current Home uses (useDiscover,
+// usePlatformCharts); the saved list, the week's events and the alerts choice
+// come from HomeStageB.jsx. Mobile: apps/mobile/components/stageB/HomeShelvesStageB.tsx.
+import { useMemo, useState } from 'react';
+import { outThisWeek } from '@plot/core/homeStageB.js';
+import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
+import { pickKind } from '@plot/core/onboardingPick5.js';
+import { titleForView } from '@plot/core/navigation.js';
+import { useDiscover } from '../../hooks/useDiscover.js';
+import { usePlatformCharts } from '../../hooks/usePlatformCharts.js';
+import { useShareTitle } from '../../hooks/useShareTitle.js';
+import HomeShelvesStageBView from './HomeShelvesStageBView.jsx';
+import ReleasesDayDialog from './ReleasesDayDialog.jsx';
+
+const P = HOME_STAGE_B.page;
+const DAY_LETTERS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const pad = (n) => String(n).padStart(2, '0');
+
+/** The seven days of today's week, Monday first. */
+function weekDays(todayStr) {
+  const [y, m, d] = todayStr.split('-').map(Number);
+  const today = new Date(y, m - 1, d);
+  const monday = new Date(y, m - 1, d - ((today.getDay() + 6) % 7));
+  return DAY_LETTERS.map((name, i) => {
+    const day = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
+    const key = `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
+    return { key, label: `${name} ${day.getDate()}`, today: key === todayStr };
+  });
+}
+
+/**
+ * @param {{
+ *   todayStr: string,
+ *   events: any[],
+ *   kinds: Record<'movie' | 'tv' | 'anime', string>,
+ *   hideKids: boolean,
+ *   watchlist: any,
+ *   reminders: { on: boolean, busy: boolean, turnOn: () => Promise<boolean> },
+ *   openPanel: (id: number, type: string, source?: string) => void,
+ *   openSearch: () => void,
+ *   navigateTo: (view: string) => void,
+ * }} props
+ */
+export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, watchlist, reminders, openPanel, openSearch, navigateTo }) {
+  const { data } = useDiscover();
+  const platforms = usePlatformCharts();
+  const { shareTitle } = useShareTitle();
+  const [status, setStatus] = useState('');
+  const [dayOpen, setDayOpen] = useState(/** @type {{ key: string, label: string } | null} */ (null));
+
+  const open = (item, source = 'home_shelf') => openPanel(item.id, item.media_type, source);
+  const typeOf = (item) => item.media_type || 'movie';
+  const tiles = (items, caption) => (items ?? []).slice(0, 12).map(item => {
+    const mediaItem = { ...item, media_type: typeOf(item) };
+    return { item: mediaItem, kind: kinds[pickKind(mediaItem)], meta: caption(mediaItem) };
+  });
+  const kindWord = (item) => (item.media_type === 'tv' ? P.captions.tv : P.captions.movie);
+  const shelves = {
+    topTv: tiles(data.bingedShows, () => P.captions.tv),
+    cinema: tiles(data.cinemaMovies, () => P.captions.movie),
+    weekly: tiles(data.weekly, kindWord),
+    streaming: tiles(data.streamingMovies, () => P.captions.rentOrBuy),
+    anticipated: tiles(data.anticipatedMovies, () => P.captions.comingSoon),
+  };
+
+  // Library: what is saved for later (what is in progress is Up next's job).
+  const saved = watchlist.items ?? [];
+  const library = saved.length ? {
+    count: saved.length,
+    posters: saved.map(item => item.poster_path).filter(Boolean).slice(0, 3),
+    seeAll: titleForView('my-lists'),
+    onOpen: () => navigateTo('my-lists'),
+    onShare: () => shareTitle({ tmdbId: saved[0].tmdb_id ?? saved[0].id, mediaType: saved[0].media_type, title: saved[0].title, source: 'home_library' }),
+  } : null;
+
+  // On this day.
+  const day = data.onThisDay;
+  const dayTitle = day?.title || day?.name || '';
+  const year = day?.release_date ? Number(day.release_date.slice(0, 4)) : null;
+  const onThisDay = day && dayTitle ? {
+    title: dayTitle,
+    sub: '',
+    line: day.anniversary_years && year ? P.releasedThisDay(year) : '',
+    kind: kinds.movie,
+    posterPath: day.poster_path ?? null,
+    saved: watchlist.isInList(day.id),
+    onOpen: () => openPanel(day.id, 'movie', 'home_on_this_day'),
+    onSave: () => watchlist.addToList({ ...day, media_type: 'movie' }, { source: 'home_on_this_day' }),
+    onShare: () => shareTitle({ tmdbId: day.id, mediaType: 'movie', title: dayTitle, source: 'home_on_this_day' }),
+  } : null;
+
+  // This week: a poster for each day that has a release.
+  const cards = useMemo(() => outThisWeek(events, todayStr, { limit: 50 }), [events, todayStr]);
+  const days = useMemo(() => {
+    const byDate = new Map();
+    for (const card of cards) if (!byDate.has(card.date)) byDate.set(card.date, card);
+    return weekDays(todayStr).map(d => ({ ...d, past: d.key < todayStr, card: byDate.get(d.key) ?? null }));
+  }, [cards, todayStr]);
+  const next = cards[0] ?? null;
+  const week = {
+    days,
+    next,
+    nextSaved: next ? watchlist.isInList(next.tmdbId) : false,
+    seeAll: titleForView('calendar'),
+    onOpenCalendar: () => navigateTo('calendar'),
+    onAdd: (day) => setDayOpen({ key: day.key, label: day.label }),
+    onOpen: (card) => openPanel(card.tmdbId, card.mediaType, 'home_calendar'),
+    reminderOn: reminders.on,
+    reminderBusy: reminders.busy,
+    status,
+    onRemind: async () => {
+      if (!reminders.on && !(await reminders.turnOn())) { setStatus(P.reminderError); return; }
+      setStatus(next ? P.reminderBody(next.title) : P.reminderSet);
+    },
+    onSave: () => next && watchlist.addToList({ id: next.tmdbId, media_type: next.mediaType, title: next.title, poster_path: next.posterPath }, { source: 'home_calendar' }),
+    onShare: () => next && shareTitle({ tmdbId: next.tmdbId, mediaType: next.mediaType, title: next.title, source: 'home_calendar' }),
+  };
+
+  const itemCards = useMemo(() => ({
+    isSaved: (item) => watchlist.isInList(item.id),
+    onOpen: (item) => open(item),
+    onToggleSave: (item) => watchlist.toggle(item, { source: 'home_shelf', undo: true }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- open only closes over openPanel
+  }), [watchlist, openPanel]);
+
+  return (
+    <>
+    <HomeShelvesStageBView
+      library={library}
+      shelves={shelves}
+      onThisDay={onThisDay}
+      week={week}
+      platforms={platforms}
+      cards={itemCards}
+      onOpenTitle={(item) => openPanel(item.id, item.media_type, 'home_chart')}
+    />
+    {dayOpen && (
+      <ReleasesDayDialog
+        day={dayOpen}
+        kinds={kinds}
+        hideKids={hideKids}
+        isSaved={(item) => watchlist.isInList(item.id)}
+        onSave={(item) => watchlist.addToList(item, { source: 'home_calendar_day' })}
+        onSearch={() => { setDayOpen(null); openSearch(); }}
+        onClose={() => setDayOpen(null)}
+      />
+    )}
+    </>
+  );
+}

@@ -10,6 +10,20 @@ Disallow: /api/
 # rules). They are not Plot pages and audits count them as thin, H1-less pages.
 Disallow: /cdn-cgi/
 
+# SEO research crawlers: one page every 10 seconds at most. They honour
+# Crawl-delay. Search engines are not listed here and are unaffected. Added
+# 2026-12-18: DotBot fetched 767 title pages in a day while the Free database
+# was recovering from the 16 Dec outage. A crawler named in its own group
+# ignores the * group, so the Disallow lines are repeated.
+User-agent: DotBot
+User-agent: SemrushBot
+User-agent: AhrefsBot
+User-agent: MJ12bot
+Crawl-delay: 10
+Content-Signal: ai-train=no, search=yes, ai-input=no
+Disallow: /api/
+Disallow: /cdn-cgi/
+
 Sitemap: https://theplot.tv/sitemap.xml
 Sitemap: https://theplot.tv/sitemap-titles.xml
 Sitemap: https://theplot.tv/sitemap-articles.xml

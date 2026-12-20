@@ -180,18 +180,17 @@ const fetchFromTMDBNetwork = async (endpoint, params = {}, { retryDelays = RETRY
     return { ok: false, data: null, status: null, retryable: false };
   }
 
-  // tmdbProxyUrl must be the tmdb-proxy Cloudflare Worker, not the Supabase
-  // Edge Function it fronts — the Edge Function rejects every request with
-  // 403 "Proxy access required" unless it carries a shared-secret header that
-  // only the Worker adds. Pointing this straight at the Edge Function breaks
-  // every TMDB-backed feature app-wide while looking like empty data, not an
-  // error (incident 2026-07-28). Warn loudly, once, instead of failing silently.
+  // tmdbProxyUrl must be the tmdb-proxy Cloudflare Worker, never a Supabase
+  // URL. Pointing it at Supabase breaks every TMDB-backed feature app-wide
+  // while looking like empty data, not an error (incident 2026-07-28, when a
+  // Supabase tmdb-proxy Edge Function still existed and answered 403; it was
+  // removed on 2026-12-18). Warn loudly, once, instead of failing silently.
   if (!warnedMisconfiguredProxy && /\.supabase\.co\//.test(PROXY_URL)) {
     warnedMisconfiguredProxy = true;
     console.error(
-      `TMDB Proxy Misconfigured: tmdbProxyUrl ("${PROXY_URL}") points directly at the ` +
-      'Supabase Edge Function. It must be the tmdb-proxy Cloudflare Worker URL instead ' +
-      '(see apps/web/workers/tmdb-proxy) — every TMDB request will 403 until this is fixed.'
+      `TMDB Proxy Misconfigured: tmdbProxyUrl ("${PROXY_URL}") points at Supabase. ` +
+      'It must be the tmdb-proxy Cloudflare Worker URL instead ' +
+      '(see apps/web/workers/tmdb-proxy) — every TMDB request will fail until this is fixed.'
     );
   }
 
@@ -204,8 +203,7 @@ const fetchFromTMDBNetwork = async (endpoint, params = {}, { retryDelays = RETRY
   // every lookup cost two Worker requests against the Cloudflare account's
   // 100,000-a-day allowance. It also meant even a lookup the browser's HTTP
   // cache could answer still sent the preflight. The Worker calls TMDB with
-  // its own key and never read these; its Supabase fallback attaches its own
-  // (UPSTREAM_ANON_KEY in apps/web/workers/tmdb-proxy).
+  // its own key and never read these.
   let totalDelayed = 0;
 
   for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
@@ -229,15 +227,12 @@ const fetchFromTMDBNetwork = async (endpoint, params = {}, { retryDelays = RETRY
           // Would exceed the delay cap; treat as exhausted.
         }
         // A 401 here is always configuration, never data. The app sends no
-        // credentials, so it can only come from the Worker's Supabase fallback
-        // (used when the Worker has no TMDB_API_KEY), whose gateway wants a
-        // signed key the Worker must attach itself.
+        // credentials, so it means TMDB refused the Worker's own key.
         if (response.status === 401 && !warnedProxyAuth) {
           warnedProxyAuth = true;
           console.error(
-            `TMDB Proxy Unauthorized: the proxy at ${PROXY_URL} is using its Supabase fallback ` +
-            'without a key. Set TMDB_API_KEY on that Worker, or UPSTREAM_ANON_KEY to the ' +
-            'publishable key of the project UPSTREAM points at. See ' +
+            `TMDB Proxy Unauthorized: TMDB refused the key held by the proxy at ${PROXY_URL}. ` +
+            'Set a working TMDB_API_KEY secret on that Worker. See ' +
             'apps/web/workers/tmdb-proxy/wrangler.toml.'
           );
         }
@@ -565,9 +560,11 @@ export const tmdb = {
   },
 
   /* ── Trending ── */
-  getTrending: async (type = 'all', time = 'day') => {
+  // `pageNumbers` is for a caller that keeps going past the first three pages
+  // (onboarding's Pick 5 grid, which scrolls on).
+  getTrending: async (type = 'all', time = 'day', pageNumbers = [1, 2, 3]) => {
     const pages = await Promise.all(
-      [1, 2, 3].map(page => fetchFromTMDB(`/trending/${type}/${time}`, { page }))
+      pageNumbers.map(page => fetchFromTMDB(`/trending/${type}/${time}`, { page }))
     );
     return { results: pages.flatMap(p => p?.results ?? []) };
   },
@@ -621,8 +618,8 @@ export const tmdb = {
   personImages: (id) => fetchFromTMDB(`/person/${id}/images`),
 
   /* English and language-neutral stills. The sheet sorts them.
-     These paths and include_image_language have to stay on both tmdb-proxy
-     allowlists. A rejected path comes back empty and the sheet says it could
+     These paths and include_image_language have to stay on the tmdb-proxy
+     Worker's allowlist. A rejected path comes back empty and the sheet says it could
      not load artwork. */
   images: (mediaType, id) => {
     if (mediaType !== 'movie' && mediaType !== 'tv') throw new Error('Invalid media type');
@@ -643,6 +640,27 @@ export const tmdb = {
     const dates = entries.find(entry => entry.iso_3166_1 === userRegion)?.release_dates || [];
     const digital = dates.find(d => d.type === 4); // 4 = Digital
     return digital?.release_date ? digital.release_date.slice(0, 10) : null;
+  },
+
+  /* ── A movie's dates in the user's region, in one request ──
+     A movie taken from a grid, a search row or a recommendation carries only
+     TMDB's primary release_date, which is the first release anywhere. Saved as
+     it is, the Calendar put a film "in theaters today" days before it opened
+     in the user's country. `release` is null when TMDB records no date for
+     the region; the caller keeps the primary date then. */
+  /** @returns {Promise<{ release: string | null, digital: string | null }>} */
+  getRegionalMovieDates: async (movieId) => {
+    // Asked for as part of the movie itself: the proxy allows /movie/{id} and
+    // refuses /movie/{id}/release_dates (403), which is why
+    // getDigitalReleaseDate above has never returned a date through it.
+    const movie = await fetchFromTMDB(`/movie/${movieId}`, { append_to_response: 'release_dates' });
+    const data = movie?.release_dates;
+    const dates = (data?.results || []).find(entry => entry.iso_3166_1 === userRegion)?.release_dates || [];
+    const digital = dates.find(d => d.type === 4); // 4 = Digital
+    return {
+      release: regionalMovieReleaseDate(data),
+      digital: digital?.release_date ? digital.release_date.slice(0, 10) : null,
+    };
   },
 
   /* ── Season & Episode (new) ── */
@@ -843,6 +861,21 @@ export const tmdb = {
       )
     );
     return { results: pages.flatMap(p => p?.results ?? []) };
+  },
+
+  /* ── Releases on one day ── What is out on `date` (YYYY-MM-DD): movies by their
+     release date in the viewer's region (cinema, digital and physical), shows that
+     have an episode airing that day. Unfiltered by provider for the same reason as
+     getUpcoming. Backs the Home calendar's "Add a release" card. ── */
+  getReleasesOnDate: async (date) => {
+    const [movies, shows] = await Promise.all([
+      fetchFromTMDB('/discover/movie', {
+        'release_date.gte': date, 'release_date.lte': date,
+        with_release_type: '2|3|4', sort_by: 'popularity.desc', region: userRegion,
+      }),
+      fetchFromTMDB('/discover/tv', { 'air_date.gte': date, 'air_date.lte': date, sort_by: 'popularity.desc' }),
+    ]);
+    return { movies: movies?.results ?? [], shows: shows?.results ?? [] };
   },
 
   /* ── Watch providers ── */

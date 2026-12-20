@@ -14,7 +14,7 @@ import { emit, HISTORY_CHANGED_EVENT } from './events.js';
 export { splitImportForBackground } from './importBackground.js';
 import { IMPORT_JOBS } from './copy/importJobs.js';
 import { MEDIA_CATALOG_ENABLED } from './features.js';
-import { IMPORT_ENTRY_POINTS } from './importPipeline.js';
+import { IMPORT_ENTRY_POINTS, IMPORT_FAILURE_REASONS, createImportReporter } from './importPipeline.js';
 import { isImdbListExport, isLetterboxdFilmList, namesWatched, namesWatchlist } from './importParsing.js';
 
 export const IMPORT_UPLOADS_BUCKET = 'import-uploads';
@@ -298,6 +298,77 @@ export async function startConnectionImport({ source, entry = IMPORT_ENTRY_POINT
   if (error) return { job: null, error: enqueueError(error) };
   void kickWorker(data?.id);
   return { job: data, error: null };
+}
+
+/**
+ * Why a failed background job stopped, as an IMPORT_FAILURE_REASONS slug.
+ *
+ * The worker keeps only the sentence it shows the person (last_error) and the
+ * phase the job was in. The sentences it writes itself are IMPORT_JOBS.errors;
+ * a parser's own message (a file it would not read) is anything else. So: a
+ * known sentence names its reason, and otherwise the phase does. Before this
+ * every failed job was reported as write_failed, including the six on
+ * 2026-11-09 that never got past reading the file.
+ *
+ * @param {{ kind?: string, phase?: string, last_error?: string | null } | null | undefined} job
+ * @returns {string}
+ */
+export function importJobFailureReason(job) {
+  const E = IMPORT_JOBS.errors;
+  const message = String(job?.last_error || '');
+  if ([E.screenNotTracked, E.booksNotTracked, E.booksUnavailable].includes(message)) return IMPORT_FAILURE_REASONS.NOT_ALLOWED;
+  if (message.startsWith(E.noEntries) || message === E.noBooks) return IMPORT_FAILURE_REASONS.EMPTY_FILE;
+  if (message === E.historyRead) return IMPORT_FAILURE_REASONS.HISTORY_READ_FAILED;
+  // An account import that stopped: the service was not reachable or not set
+  // up (connectionMissing, plexSelection), or its pull kept failing.
+  if (job?.kind === 'connection') return IMPORT_FAILURE_REASONS.CONNECTION_FAILED;
+  if (job?.phase === 'parse') return IMPORT_FAILURE_REASONS.UNREADABLE_FILE;
+  if (job?.phase === 'resolve') return IMPORT_FAILURE_REASONS.MATCH_FAILED;
+  return IMPORT_FAILURE_REASONS.WRITE_FAILED;
+}
+
+/** Where a device remembers which finished jobs it has already reported. @param {string} userId */
+export const importJobsReportedKey = (userId) => `plot:import-jobs-reported:${userId}`;
+/** A finished job's card can stay on Home for weeks; nobody has this many. */
+const REPORTED_KEPT = 50;
+
+/**
+ * Note that a finished job is being reported from this device. Home's card
+ * mounts on every visit until the person dismisses it, and each mount used to
+ * send import_completed / import_failed again: one failed job seen three times
+ * was three failures in PostHog.
+ *
+ * @param {string | null | undefined} raw  the stored value under importJobsReportedKey
+ * @param {string} jobId
+ * @returns {{ fresh: boolean, value: string }}  `fresh` when this device has not reported the job; `value` is what to store
+ */
+export function noteImportJobReported(raw, jobId) {
+  /** @type {string[]} */ let ids = [];
+  try {
+    const parsed = JSON.parse(raw || '[]');
+    if (Array.isArray(parsed)) ids = parsed.filter(id => typeof id === 'string');
+  } catch { /* an unreadable value starts again */ }
+  if (ids.includes(jobId)) return { fresh: false, value: JSON.stringify(ids) };
+  return { fresh: true, value: JSON.stringify([...ids, jobId].slice(-REPORTED_KEPT)) };
+}
+
+/**
+ * Report a finished background job: the same import_completed / import_failed
+ * a page import reports. A cancelled job reports nothing. Call it once per job
+ * per device (noteImportJobReported). Never throws.
+ *
+ * The event carries `job_id`, the import_jobs row. Someone who looks at the
+ * same finished job on the web and on their iPhone reports it from each, and
+ * nothing short of a database column can stop that; counting unique job_id
+ * gives one per job anyway.
+ *
+ * @param {{ id?: string, source: string, entry?: string, status?: string, kind?: string, phase?: string, last_error?: string | null, imported?: number, failed?: number }} job
+ */
+export function reportImportJob(job) {
+  const reporter = createImportReporter({ entry: job.entry });
+  const which = job.id ? { job_id: job.id } : {};
+  if (job.status === 'failed') reporter.report('failed', { source: job.source, reason: importJobFailureReason(job), ...which });
+  else if (job.status !== 'cancelled') reporter.report('completed', { source: job.source, count: job.imported, failed_count: job.failed, ...which });
 }
 
 /** @param {string} jobId */

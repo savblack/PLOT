@@ -119,6 +119,13 @@ export const EVENTS = Object.freeze({
   // Carries { premium: boolean, source: 'web' | 'mobile' }. Fires once per
   // visit, on both apps, from insightsOpenedProps in @plot/core/insights.js.
   INSIGHTS_OPENED: 'insights_opened',
+  // Someone closed the Library's Sort and filter panel with at least one
+  // filter on (iPhone's one-page Library). Carries { decade, rating, genre,
+  // services, sort, kind, matches }: the choices, and how many titles they
+  // left (null while "only on my services" is still looking titles up). Fires
+  // once per close that changed a filter, from libraryFiltersAppliedProps in
+  // @plot/core/libraryStageB.js.
+  LIBRARY_FILTERS_APPLIED: 'library_filters_applied',
   INVITE_SHARED: 'invite_shared',
   REFERRAL_COMPLETED: 'referral_completed',
   PREMIUM_CHECKOUT_REDIRECT_ATTEMPTED: 'premium_checkout_redirect_attempted',
@@ -171,10 +178,11 @@ export const EVENTS = Object.freeze({
   TONIGHT_SEARCH_SAVED: 'tonight_search_saved',
   TONIGHT_SAVED_SEARCH_OPENED: 'tonight_saved_search_opened',
   // A request typed into Decide as a sentence was understood and is being
-  // drawn (pickerFromText.js; iPhone only). Props: `fields` (which parts of
+  // drawn (pickerFromText.js; iPhone and web). Props: `fields` (which parts of
   // the request the sentence set: type, moods, length, era, score, language,
   // format, where, kids), `field_count`, `used_model` (the mood came from the
-  // phone's own language model, not the rules), `media_type`. Never the
+  // phone's own language model, not the rules; always false on web),
+  // `media_type`. Never the
   // sentence. One that could not be read is action_failed, action
   // tonight_describe. The draw that follows is tonight_picks_drawn.
   TONIGHT_REQUEST_DESCRIBED: 'tonight_request_described',
@@ -182,7 +190,6 @@ export const EVENTS = Object.freeze({
   // An affiliate "Sign up for <service>" link in Where to watch was tapped
   // (core/signupLinks.js). Properties: signupLinkClickProps.
   SIGNUP_LINK_CLICKED: 'signup_link_clicked',
-  TIP_JAR_CLICKED: 'tip_jar_clicked',
   // Plot's second paid-conversion type alongside premium_converted — a Ko-fi
   // tip (recognition-only, see kofi_supporters/is_supporter; grants no
   // entitlement). Fired server-side from supabase/functions/kofi-webhook via
@@ -323,6 +330,27 @@ export const EVENTS = Object.freeze({
   FINISHING_TOUCHES_VIEWED: 'finishing_touches_viewed',
   FINISHING_TOUCH_OPENED: 'finishing_touch_opened',
   FINISHING_TOUCHES_HIDDEN: 'finishing_touches_hidden',
+  // Stage B Home's "Get set up" card (behind STAGE_B_ENABLED).
+  // home_setup_step_completed: a step was finished from the card, after its
+  // save succeeded (`step`: services | alerts; services also carries
+  // `services_added`). Adding titles is the ordinary watchlist save with
+  // source `home_setup`, so it has no event of its own here.
+  // home_setup_dismissed: the X on the card (`done_count`).
+  HOME_SETUP_STEP_COMPLETED: 'home_setup_step_completed',
+  HOME_SETUP_DISMISSED: 'home_setup_dismissed',
+  // For You, the one-pick-at-a-time feed (issue #1872, behind STAGE_B_ENABLED).
+  // Fired from useForYou.js so web and iPhone count the same action once.
+  // Saving a pick is watchlist_saved with source `for_you`, and "Seen it" is
+  // the ordinary history write, so neither has an event of its own here.
+  // for_you_viewed: the feed showed its first pick (`personal`: that pick came
+  //   from the viewer's own titles, `count`). Once per app session.
+  // for_you_dismissed: "Not for me" (`media_type`, `kind`, `reason_type`).
+  // for_you_less_asked: a reason chip under Not for me (`ask`: genre | kind).
+  // for_you_premium_control_opened: a locked chip was pressed (`control`).
+  FOR_YOU_VIEWED: 'for_you_viewed',
+  FOR_YOU_DISMISSED: 'for_you_dismissed',
+  FOR_YOU_LESS_ASKED: 'for_you_less_asked',
+  FOR_YOU_PREMIUM_CONTROL_OPENED: 'for_you_premium_control_opened',
   // Home's card for a new Premium member ("Your first week of Premium").
   // started: the person came back from a successful checkout and the week
   // was switched on for this browser. Once per account per browser; not sent
@@ -351,6 +379,14 @@ export const EVENTS = Object.freeze({
   // which opens Decide (/tonight). Web only: mobile Home has no such card.
   // No properties. The pick itself is tonight_picks_drawn.
   HOME_PICK_FOR_TONIGHT_CLICKED: 'home_pick_for_tonight_clicked',
+  // Stage B Home's calendar (behind STAGE_B_ENABLED): an empty day's "Add a
+  // release" card was tapped and the list of what is coming out that day
+  // loaded (releasesOnDate.js, so web and iPhone count it once). `result_count`
+  // is how many titles it showed (0 means "Nothing big is out that day").
+  // Saving one from the list is watchlist_saved with source `home_calendar_day`.
+  // A list that fails to load is load_failed with resource `calendar_day`,
+  // not this event.
+  HOME_CALENDAR_DAY_OPENED: 'home_calendar_day_opened',
   // Marketing email consent. `source` distinguishes the Settings toggle from the
   // in-app prompt so we can tell which surface actually earns opt-ins.
   MARKETING_EMAILS_OPTED_IN: 'marketing_emails_opted_in',

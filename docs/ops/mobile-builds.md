@@ -189,7 +189,7 @@ running the simulator artifact afterwards.
 | --- | --- | --- |
 | `development` | Dev-client build, internal distribution | **Start here.** Day-to-day work against your own iPhone, with fast refresh |
 | `simulator` | Unsigned `.app` for the iOS Simulator | Once Xcode is installed. Needs no signing at all |
-| `preview` | Ad-hoc iOS build; Android APK | Sharing a fixed build with someone |
+| `preview` | Ad-hoc iOS build | Sharing a fixed build with someone |
 | `production` | Store build, `autoIncrement` on | TestFlight and submission |
 
 ```sh
@@ -202,13 +202,6 @@ cd apps/mobile && npx eas-cli build --platform ios --profile simulator
 
 `eas-cli` is not a dependency and does not need to be; `npx eas-cli` is the
 documented way to run it.
-
-### The Android APK
-
-Previously recommended here as a way around a missing Apple account. With
-enrolment confirmed it is no longer the shortcut it would have been: a signed
-iOS build on your own iPhone is both easier and tests the actual launch
-platform. Keep the Android APK for when Android itself is on the roadmap.
 
 ### Expo Go
 
@@ -252,8 +245,8 @@ the `aps-environment` entitlement trap.
 increments it. Do not also bump `version` in `app.json` by hand per build. That
 is the marketing version, not the build number. release-please cuts the
 marketing version. See [versioning.md](versioning.md). Do not add
-`ios.buildNumber` or `android.versionCode` to `app.json`. If those keys exist,
-the expo updater rewrites them on each release, and the build number in git
+`ios.buildNumber` to `app.json`. If that key exists,
+the expo updater rewrites it on each release, and the build number in git
 disagrees with the one EAS is incrementing.
 
 ## Order of operations

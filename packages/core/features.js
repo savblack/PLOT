@@ -198,12 +198,36 @@ export const HIDDEN_NOTIFICATION_TYPES = Object.freeze([
  * is not called anywhere yet: books come from Open Library, so its permission
  * is only needed before that source is added.
  *
- * Still off. Everything else for books, games, anime and manga is merged, so switching on
- * is this one line plus `pnpm run import-engine` (which regenerates
- * supabase/functions/_shared/importEngine.generated.js from it) and the one
- * pinned assertion at the top of tests/unit/catalogSwitchedOff.test.js. `true` here means on for
- * everyone on web the moment it reaches `main`. Before that, the steps in
- * docs/ops/free-plan-switch-on.md ("To switch on") have to be done: the
- * production function secrets, the iPhone build and the rewritten plan copy.
+ * On here means on for everyone on web the moment it reaches `main`. Before
+ * that, the steps in docs/ops/free-plan-switch-on.md ("To switch on") had to
+ * be done: the production function secrets, the iPhone build and the
+ * rewritten plan copy. Switching it back off is this one line plus
+ * `pnpm run import-engine` and the pinned assertion at the top of
+ * tests/unit/catalogSwitchedOff.test.js.
  */
-export const MEDIA_CATALOG_ENABLED = false;
+export const MEDIA_CATALOG_ENABLED = true;
+
+/**
+ * STAGE_B_ENABLED: the Stage B first session from the redesign (Figma, Plot
+ * design system, "Stage B /" frames): movies and TV only. Off, both apps show
+ * the onboarding and Home they have always shown. On, each screen that has
+ * been built so far swaps to its Stage B version:
+ * - Onboarding is one step, "Pick 5 to get going" (@plot/core/onboardingPick5.js),
+ *   then Home. "Where do you watch?" is not asked during setup: the design
+ *   moves it to Home's "Get set up" card, which is NOT built yet. Until it is,
+ *   a new account can only choose services in Settings, so build that card
+ *   before this switch is turned on.
+ * Not built yet, so not behind this switch yet: the new Home, the web top
+ * navigation, the five-item iPhone tab bar and For You. Do not flip this
+ * without Savannah's yes.
+ */
+export const STAGE_B_ENABLED = false;
+
+/**
+ * STAGE_B_IPHONE_ENABLED: the same Stage B, for the iPhone app only. On since
+ * 18 Dec 2026 (Savannah: the iPhone app is not live yet, so it can run the
+ * redesign while the web app, which has live users, stays on STAGE_B_ENABLED
+ * off). Every Stage B check in apps/mobile reads it through
+ * apps/mobile/lib/stageB.ts. Core never reads either switch for logic.
+ */
+export const STAGE_B_IPHONE_ENABLED = true;

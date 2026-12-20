@@ -15,6 +15,13 @@ delete from public.account_free_type
   where user_id in ('467ce784-39eb-480e-8593-4632667fc9c3', 'e4e955fb-19f0-4e7d-b234-29c8eafa88fb');
 delete from public.billing_customers
   where user_id in ('467ce784-39eb-480e-8593-4632667fc9c3', 'e4e955fb-19f0-4e7d-b234-29c8eafa88fb');
+-- Both test accounts are treated as NEW accounts (created 20 days ago, after
+-- every rule start used below that is 30 days back), so the sections up to the
+-- last one test an account that gets 14 days and then the question. The last
+-- section makes B an account that existed before the rule started
+-- (20261218100000). The change is rolled back with everything else.
+update auth.users set created_at = now() - interval '20 days'
+  where id in ('467ce784-39eb-480e-8593-4632667fc9c3', 'e4e955fb-19f0-4e7d-b234-29c8eafa88fb');
 insert into public.media_items (id, kind, grp, source, source_id, title) values
   ('20000000-0000-0000-0000-0000000000f1', 'book', 'books', '__free_type_test', '1', 'Free type test book'),
   ('20000000-0000-0000-0000-0000000000f2', 'game', 'games', '__free_type_test', '2', 'Free type test game'),
@@ -434,5 +441,64 @@ select case when public.can_user_track_type('e4e955fb-19f0-4e7d-b234-29c8eafa88f
                   and not public.can_user_track_type('467ce784-39eb-480e-8593-4632667fc9c3', 'anime')
             then 'PASS' else 'FAIL' end || '  the background import agrees: B may track anime, A (Books) may not';
 reset role;
+
+\echo ''
+\echo '=== accounts that existed before the rule keep Screen (20261218100000) ==='
+delete from public.account_free_type where user_id in ('467ce784-39eb-480e-8593-4632667fc9c3', 'e4e955fb-19f0-4e7d-b234-29c8eafa88fb');
+delete from public.billing_customers where user_id in ('467ce784-39eb-480e-8593-4632667fc9c3', 'e4e955fb-19f0-4e7d-b234-29c8eafa88fb');
+-- B existed before the rule started (60 days ago, the rule 30 days ago); A is new (20 days ago).
+update auth.users set created_at = now() - interval '60 days' where id = 'e4e955fb-19f0-4e7d-b234-29c8eafa88fb';
+update public.free_type_rule set starts_at = now() - interval '30 days';
+select case when public.free_type_default('e4e955fb-19f0-4e7d-b234-29c8eafa88fb') = 'screen' and public.free_type_default('467ce784-39eb-480e-8593-4632667fc9c3') is null
+            then 'PASS' else 'FAIL' end || '  an account from before the rule defaults to Screen; a new one defaults to nothing';
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"e4e955fb-19f0-4e7d-b234-29c8eafa88fb","role":"authenticated"}';
+select case when (public.my_free_plan() ->> 'free_type') = 'screen'
+                  and (public.my_free_plan() ->> 'trial_ended')::boolean
+                  and (public.my_free_plan() ->> 'can_change')::boolean
+            then 'PASS' else 'FAIL' end || '  B is told it keeps Screen, so the question is never shown, and may change it';
+select case when public.can_track_type('screen') and not public.can_track_type('books')
+                  and not public.can_track_type('games') and not public.can_track_type('anime')
+            then 'PASS' else 'FAIL' end || '  after 14 days B keeps Screen and the rest is read-only';
+reset role;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"467ce784-39eb-480e-8593-4632667fc9c3","role":"authenticated"}';
+select case when (public.my_free_plan() ->> 'free_type') is null
+                  and (public.my_free_plan() ->> 'trial_ended')::boolean
+                  and not public.can_track_type('screen')
+            then 'PASS' else 'FAIL' end || '  a new account is unchanged: nothing kept, so it meets the question';
+reset role;
+set local role service_role;
+select case when public.can_user_track_type('e4e955fb-19f0-4e7d-b234-29c8eafa88fb', 'screen') and not public.can_user_track_type('e4e955fb-19f0-4e7d-b234-29c8eafa88fb', 'games')
+            then 'PASS' else 'FAIL' end || '  the background import agrees with B';
+reset role;
+-- Inside its fresh 14 days B has everything.
+update public.free_type_rule set starts_at = now() - interval '1 day';
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"e4e955fb-19f0-4e7d-b234-29c8eafa88fb","role":"authenticated"}';
+select case when (public.my_free_plan() ->> 'free_type') is null
+                  and not (public.my_free_plan() ->> 'trial_ended')::boolean
+                  and not (public.my_free_plan() ->> 'can_change')::boolean
+            then 'PASS' else 'FAIL' end || '  inside the fresh 14 days my_free_plan reports no choice, so the apps show everything';
+reset role;
+select case when public.can_user_track_type('e4e955fb-19f0-4e7d-b234-29c8eafa88fb', 'books') and public.can_user_track_type('e4e955fb-19f0-4e7d-b234-29c8eafa88fb', 'games')
+                  and public.can_user_track_type('e4e955fb-19f0-4e7d-b234-29c8eafa88fb', 'anime') and public.can_user_track_type('e4e955fb-19f0-4e7d-b234-29c8eafa88fb', 'screen')
+            then 'PASS' else 'FAIL' end || '  inside the fresh 14 days B can try everything';
+update public.free_type_rule set starts_at = now() - interval '30 days';
+-- Premium opens everything again.
+insert into public.billing_customers (user_id, stripe_customer_id, stripe_subscription_id, subscription_status, current_period_end, last_event_at)
+values ('e4e955fb-19f0-4e7d-b234-29c8eafa88fb', 'cus_free_type_test_b2', 'sub_free_type_test_b2', 'active', now() + interval '1 month', now());
+select case when public.can_user_track_type('e4e955fb-19f0-4e7d-b234-29c8eafa88fb', 'games') then 'PASS' else 'FAIL' end || '  B with Premium tracks everything';
+delete from public.billing_customers where user_id = 'e4e955fb-19f0-4e7d-b234-29c8eafa88fb';
+-- B may pick something else straight away: no 30-day wait, there is no pick yet.
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"e4e955fb-19f0-4e7d-b234-29c8eafa88fb","role":"authenticated"}';
+select case when public.choose_free_type('games') then 'PASS' else 'FAIL' end || '  B picks Games with no wait';
+select case when public.can_track_type('games') and not public.can_track_type('screen')
+            then 'PASS' else 'FAIL' end || '  and then only Games opens, as for anyone who picked';
+reset role;
+-- With the rule off the default is gone.
+delete from public.free_type_rule;
+select case when public.free_type_default('e4e955fb-19f0-4e7d-b234-29c8eafa88fb') is null then 'PASS' else 'FAIL' end || '  with the rule off there is no default';
 
 rollback;

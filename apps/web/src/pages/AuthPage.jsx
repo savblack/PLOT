@@ -9,7 +9,7 @@ import PlotLoader from '@plot/ui/PlotLoader.jsx';
 import Turnstile from '../components/Turnstile.jsx';
 import { getPremiumCheckoutIntent, rememberPremiumCheckoutIntent } from '../utils/premiumCheckoutIntent.js';
 import { COMMON } from '../copy/common.js';
-import { COMMUNITY_PAGE_ENABLED } from '@plot/core/features.js';
+import { COMMUNITY_PAGE_ENABLED, STAGE_B_ENABLED } from '@plot/core/features.js';
 import { AUTH_PAGE, MIN_PASSWORD_LENGTH, captchaFailureCopy } from '../copy/authPage.js';
 import { authErrorReason } from '@plot/core/authErrors.js';
 import { FAILED_ACTIONS, reportActionFailure } from '@plot/core/actionFailures.js';
@@ -25,6 +25,7 @@ import { loadSupabase } from '../utils/loadSupabase.js';
 import PlotLogo from '../components/PlotLogo.jsx';
 import Icon from '../components/Icon.jsx';
 import AuthShelf from '../components/AuthShelf.jsx';
+import AuthCoversStageB from '../components/stageB/AuthCoversStageB.jsx';
 import { loginNeedsConfirmation, shouldMagicLinkViaBypass, shouldResendViaBypass } from '../utils/authBypass.js';
 import { rememberPendingBypassSignup, rememberSignupTracked } from '../utils/authCallbackReport.js';
 import { watchForHumanView } from '../utils/signupFormView.js';
@@ -132,7 +133,10 @@ function AppleIcon() {
   );
 }
 
-export default function AuthPage({ initialMode = 'signup' }) {
+// `stageB` draws the redesigned look (components/stageB/AuthStageB.css). It
+// follows the Stage B switch; a story passes it to show the look while the
+// switch is off.
+export default function AuthPage({ initialMode = 'signup', stageB = STAGE_B_ENABLED }) {
   const [mode, setMode]               = useState(initialMode);
   const [pendingPicks]                = useState(() => readPendingPicks()?.picks ?? null);
   const [email, setEmail]             = useState('');
@@ -891,10 +895,10 @@ export default function AuthPage({ initialMode = 'signup' }) {
   const captchaCopy = captchaFailureCopy(mode);
 
   return (
-    <div className={`auth-page auth-page--${mode}`}>
+    <div className={`auth-page auth-page--${mode}${stageB ? ' auth-page--stage-b' : ''}`}>
 
-      {/* ── Left: new this week ── */}
-      <AuthShelf />
+      {/* ── Left: new this week (three covers under Stage B) ── */}
+      {stageB ? <AuthCoversStageB /> : <AuthShelf />}
 
       {/* ── Right: form panel ── */}
       <div className="auth-panel">

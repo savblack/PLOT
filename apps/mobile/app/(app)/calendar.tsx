@@ -1,3 +1,5 @@
+import { STAGE_B_ENABLED } from '../../lib/stageB';
+import CalendarStageB from '../../components/stageB/CalendarStageB';
 import { useMemo, useState, useEffect } from 'react';
 import {
   View, Text, ScrollView, FlatList, Image, TouchableOpacity,
@@ -161,7 +163,7 @@ const VIEW_OPTIONS: readonly { value: CalView; label: string }[] = [
 ];
 
 // ── Main screen ───────────────────────────────────────────────────────
-export default function CalendarScreen() {
+function LiveCalendarScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
@@ -582,3 +584,8 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   },
 
 });
+
+// Stage B's screen (components/stageB/CalendarStageB.tsx) takes this one's place while its switch is on.
+export default function CalendarScreen() {
+  return STAGE_B_ENABLED ? <CalendarStageB /> : <LiveCalendarScreen />;
+}

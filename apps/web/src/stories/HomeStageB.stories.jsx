@@ -1,0 +1,307 @@
+import { useState } from 'react';
+import { expect, userEvent, within } from 'storybook/test';
+import HomeStageBView from '../components/stageB/HomeStageBView.jsx';
+import HomeShelvesStageBView from '../components/stageB/HomeShelvesStageBView.jsx';
+import ReleasesDayDialog from '../components/stageB/ReleasesDayDialog.jsx';
+import { tmdb } from '@plot/core/tmdb.js';
+import { ONBOARDING_FLOW } from '../copy/onboardingFlow.js';
+import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
+import { STATE_STAGE_B } from '@plot/core/copy/stateStageB.js';
+import { deriveHomeSetup, HOME_SETUP_TITLE_TARGET } from '@plot/core/homeStageB.js';
+import { pickKind } from '@plot/core/onboardingPick5.js';
+import { figma } from './figma.js';
+
+// Stage B Home (behind STAGE_B_ENABLED, so these stories are the way to see
+// it while the switch is off). Made-up titles: the ids are negative because
+// they are not TMDB ids, and there are no posters, so each cover shows its
+// title the way the Figma placeholders do. Nothing is saved.
+const H = HOME_STAGE_B;
+const KINDS = ONBOARDING_FLOW.pick5.kinds;
+const noop = () => {};
+
+const movie = (i, title) => ({ id: -i, media_type: 'movie', title, poster_path: null, genre_ids: [18], original_language: 'en' });
+const show = (i, title) => ({ id: -i, media_type: 'tv', title, poster_path: null, genre_ids: [18], original_language: 'en' });
+const anime = (i, title) => ({ id: -i, media_type: 'tv', title, poster_path: null, genre_ids: [16], original_language: 'ja' });
+const RAIL = [show(21, 'Quiet Days'), show(22, 'Night Shift'), show(23, 'Rainy Sunday'), anime(24, 'Paper Lanterns'), show(25, 'Late Trains'), movie(26, 'Harbor Lights')];
+const SEARCH = [movie(31, 'Second Wind'), show(32, 'Second Chances')];
+
+const row = (key, extra) => ({ key, tmdbId: -Number(key.split(':-')[1]), posterPath: null, season: null, episode: null, runtime: null, progress: 0.2, source: 'saved', ...extra });
+const NEW_ROWS = [
+  row('tv:-1', { mediaType: 'tv', kind: 'tv', title: 'The Long Winter', season: 1, episode: 1, eyebrow: 'TV · S1 E1', meta: 'Pilot · Service A' }),
+  row('movie:-2', { mediaType: 'movie', kind: 'movie', title: 'A Loud Morning', eyebrow: 'Movie · 2h 46m', meta: 'Ready when you are · Service B' }),
+  row('tv:-3', { mediaType: 'tv', kind: 'anime', title: 'Tin Robots', season: 1, episode: 1, eyebrow: 'Anime · S1 E1', meta: 'First Light · Service C' }),
+];
+const RETURNING_ROWS = [
+  row('tv:-1', { mediaType: 'tv', kind: 'tv', title: 'The Long Winter', season: 2, episode: 5, progress: 0.6, source: 'watching', eyebrow: 'TV · S2 E5', meta: 'Thaw · 58 min · Service A' }),
+  row('tv:-4', { mediaType: 'tv', kind: 'tv', title: 'Kitchen Hours', season: 4, episode: 2, progress: 0.75, source: 'watching', eyebrow: 'TV · S4 E2', meta: 'Next episode · 34 min · Service B' }),
+  row('movie:-2', { mediaType: 'movie', kind: 'movie', title: 'A Loud Morning', eyebrow: 'Movie · 2h 46m', meta: 'On your watchlist · Service A' }),
+];
+const RELEASES = [
+  { key: 'tv:-41', tmdbId: -41, mediaType: 'tv', kind: 'tv', title: 'Slow Trains', posterPath: null, meta: 'TV · S6 E3 · Thu' },
+  { key: 'tv:-42', tmdbId: -42, mediaType: 'tv', kind: 'anime', title: 'Salt and Ink', posterPath: null, meta: 'Anime · E10 · Sat' },
+  { key: 'movie:-43', tmdbId: -43, mediaType: 'movie', kind: 'movie', title: 'The Quiet Night', posterPath: null, meta: 'Movie · Wed' },
+];
+const tile = (item, meta) => ({ item, kind: KINDS[pickKind(item)], meta });
+const SHELF = [show(61, 'Quiet Days'), show(62, 'Night Shift'), movie(63, 'Harbor Lights'), anime(64, 'Paper Lanterns'), show(65, 'Late Trains'), movie(66, 'Second Wind')];
+const CHART_ROWS = (kind) => SHELF.filter(i => i.media_type === kind).map((i, n) => ({ ...i, _rank: n + 1 }));
+const PLATFORMS = [
+  { key: 'a', name: 'Service A', logo_path: null, tv: CHART_ROWS('tv'), movies: CHART_ROWS('movie') },
+  { key: 'b', name: 'Service B', logo_path: null, tv: CHART_ROWS('tv').slice(0, 2), movies: [] },
+];
+const WEEK_DAYS = ['Mon 14', 'Tue 15', 'Wed 16', 'Thu 17', 'Fri 18', 'Sat 19', 'Sun 20'].map((label, i) => ({
+  key: `d${i}`, label, today: i === 2,
+  card: [1, 3, 5].includes(i) ? { tmdbId: -70 - i, mediaType: 'tv', title: ['Slow Trains', 'Salt and Ink', 'Open Water'][[1, 3, 5].indexOf(i)], posterPath: null } : null,
+}));
+const PICKS = [
+  { item: movie(51, 'Past Summers'), reason: H.forYou.because('The Long Winter'), detail: `1h 46m · ${H.forYou.onService('Service A')}` },
+  { item: show(52, 'Open Water'), reason: H.forYou.popular, detail: '' },
+];
+
+function Preview({ mode, titlesCount = 0, servicesCount = 0, alertsOn = false }) {
+  const [saved, setSaved] = useState(() => new Set());
+  const [count, setCount] = useState(titlesCount);
+  const [services, setServices] = useState(servicesCount);
+  const [alerts, setAlerts] = useState(alertsOn);
+  const [dismissed, setDismissed] = useState(false);
+  const [query, setQuery] = useState('');
+  const [rows, setRows] = useState(mode === 'returning' ? RETURNING_ROWS : mode === 'new' ? NEW_ROWS : []);
+  const [pickIndex, setPickIndex] = useState(0);
+  const key = (item) => `${item.media_type}:${item.id}`;
+  const save = (item) => { if (!saved.has(key(item))) { setSaved(new Set([...saved, key(item)])); setCount(c => c + 1); } };
+  const toggle = (item) => {
+    const next = new Set(saved);
+    if (next.has(key(item))) { next.delete(key(item)); setCount(c => c - 1); } else { next.add(key(item)); setCount(c => c + 1); }
+    setSaved(next);
+  };
+  const setup = deriveHomeSetup({ titlesCount: count, servicesCount: services, alertsOn: alerts });
+  const isNew = mode !== 'returning' && !dismissed && !setup.allDone;
+  const q = query.trim().toLowerCase();
+  const pick = PICKS[pickIndex % PICKS.length];
+  return (
+    <div style={{ padding: '0 16px', background: 'var(--bg)' }}>
+      <HomeStageBView
+        mode={isNew ? (count > 0 ? 'new' : 'skipped') : 'returning'}
+        head={isNew
+          ? { eyebrow: H.welcomeEyebrow, title: H.greeting.evening('Sam'), sub: count > 0 ? H.addedLine(count) : H.skippedLine }
+          : { eyebrow: 'Wednesday, December 2', title: H.greeting.evening('Sam'), sub: H.episodesTonight(2) }}
+        kinds={KINDS}
+        setup={isNew ? {
+          ...setup,
+          servicesCount: services,
+          shelfBelow: true,
+          alertsBusy: false,
+          alertsFailed: false,
+          onStep: (id) => { if (id === 'services') setServices(2); else if (id === 'alerts') setAlerts(true); },
+          onDismiss: () => setDismissed(true),
+          onImport: noop,
+          quickAdd: {
+            query, onQuery: setQuery, active: q.length >= 2, searching: false, failed: false,
+            items: q.length >= 2 ? SEARCH.filter(t => t.title.toLowerCase().includes(q)) : [],
+            isSaved: (item) => saved.has(key(item)), onAdd: save, busyKey: null, kindOf: pickKind,
+          },
+        } : null}
+        upNext={{
+          rows,
+          sub: isNew ? H.upNext.subNew(count) : H.upNext.subReturning,
+          seeAll: 'Library',
+          onSeeAll: isNew ? undefined : noop,
+          onOpen: noop,
+          onMark: (marked) => setRows(now => now.filter(r => r.key !== marked.key)),
+          busyKey: null,
+          failed: false,
+        }}
+        forYou={isNew ? null : {
+          pick, saved: saved.has(key(pick.item)), busy: false, hasNext: true, kindOf: pickKind,
+          onWant: () => save(pick.item), onNext: () => setPickIndex(i => i + 1), onOpen: noop,
+        }}
+        releases={isNew ? null : { cards: RELEASES, sub: H.outThisWeek.subServices(['Service A', 'Service B', 'Service C']), seeAll: 'Calendar', onSeeAll: noop, onOpen: noop }}
+        shelves={isNew ? null : (
+          <HomeShelvesStageBView
+            library={{ count: 9, posters: [], seeAll: 'Library', onOpen: noop, onShare: noop }}
+            shelves={{ topTv: SHELF.map(i => tile(i, 'TV')), cinema: SHELF.map(i => tile(i, 'Movie')), weekly: SHELF.map((i, n) => tile(i, `#${n + 1}`)), streaming: SHELF.map(i => tile(i, 'Movie · Rent or buy')), anticipated: SHELF.map(i => tile(i, 'Movie · Coming soon')) }}
+            onThisDay={{ title: 'Harbor Lights', sub: '', line: H.page.releasedThisDay(2010), kind: 'Movie', posterPath: null, saved: saved.has('movie:-63'), onOpen: noop, onSave: () => save(movie(63, 'Harbor Lights')), onShare: noop }}
+            week={{ days: WEEK_DAYS, next: WEEK_DAYS[1].card, nextSaved: false, seeAll: 'Calendar', onOpenCalendar: noop, onAdd: noop, onOpen: noop, reminderOn: alerts, reminderBusy: false, status: alerts ? H.page.reminderBody('Slow Trains') : '', onRemind: () => setAlerts(true), onSave: noop, onShare: noop }}
+            platforms={PLATFORMS}
+            cards={{ isSaved: (item) => saved.has(key(item)), onOpen: noop, onToggleSave: toggle }}
+            onOpenTitle={noop}
+          />
+        )}
+        rails={[isNew
+          ? (count > 0
+            ? { id: 'because-saved', title: H.becauseSaved.title('The Long Winter'), sub: H.becauseSaved.sub, items: RAIL }
+            : { id: 'popular', title: H.popular.title, sub: H.popular.sub, items: RAIL })
+          : { id: 'because-loved', title: H.becauseLoved.title('The Long Winter'), sub: H.becauseLoved.sub, items: [], seeAll: H.becauseLoved.seeAll, onSeeAll: noop }]}
+        cards={{ kindOf: pickKind, isSaved: (item) => saved.has(key(item)), onOpen: noop, onToggleSave: toggle }}
+      />
+    </div>
+  );
+}
+
+export default {
+  title: 'Home/Home (Stage B)',
+  component: HomeStageBView,
+  parameters: { ...figma('HomeStageB'), layout: 'fullscreen' },
+};
+
+export const NewUserFiveSaved = { render: () => <Preview mode="new" titlesCount={HOME_SETUP_TITLE_TARGET} /> };
+export const NewUserSkipped = { render: () => <Preview mode="skipped" /> };
+export const Returning = { render: () => <Preview mode="returning" titlesCount={12} servicesCount={3} alertsOn /> };
+
+// Before Home has loaded, with nothing to show, and after a load failed
+// (Figma "States / Home"). Only the greeting is drawn above the state.
+function StatePreview({ kind }) {
+  const [pressed, setPressed] = useState(0);
+  const press = () => setPressed(n => n + 1);
+  const state = kind === 'loading' ? { kind } : kind === 'error' ? { kind, onRetry: press } : { kind, onAction: press };
+  return (
+    <div style={{ padding: '0 16px', background: 'var(--bg)', minHeight: '100vh' }}>
+      <HomeStageBView
+        mode="returning"
+        head={{ eyebrow: '', title: H.greeting.evening('Sam'), sub: '' }}
+        kinds={KINDS}
+        setup={null}
+        upNext={{ rows: [], sub: '', onOpen: noop, onMark: noop, busyKey: null, failed: false }}
+        forYou={null}
+        releases={null}
+        rails={[]}
+        cards={{ kindOf: pickKind, isSaved: () => false, onOpen: noop, onToggleSave: noop }}
+        state={state}
+      />
+      <p data-testid="pressed" style={{ position: 'absolute', left: -9999 }}>{`pressed ${pressed}`}</p>
+    </div>
+  );
+}
+export const Loading = { render: () => <StatePreview kind="loading" /> };
+export const Empty = { render: () => <StatePreview kind="empty" /> };
+export const LoadError = { render: () => <StatePreview kind="error" /> };
+
+// Saving from the shelf counts toward "Add 5 titles", and the step ticks at five.
+export const SkippedSavesFive = {
+  tags: ['interaction-test'],
+  render: () => <Preview mode="skipped" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const S = H.setup.steps.titles;
+    await expect(canvas.getByText(S.subOpen(0, HOME_SETUP_TITLE_TARGET))).toBeInTheDocument();
+    for (const title of ['Quiet Days', 'Night Shift', 'Rainy Sunday', 'Paper Lanterns', 'Late Trains']) {
+      await userEvent.click(canvas.getByRole('button', { name: H.save(title) }));
+    }
+    await expect(canvas.getByText(S.subDone(HOME_SETUP_TITLE_TARGET, HOME_SETUP_TITLE_TARGET))).toBeInTheDocument();
+    await expect(canvas.getByText(H.setup.progress(1, 3))).toBeInTheDocument();
+  },
+};
+
+// Finishing the last two steps turns Home into the returning screen.
+export const SetupFinishes = {
+  tags: ['interaction-test'],
+  render: () => <Preview mode="new" titlesCount={HOME_SETUP_TITLE_TARGET} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: new RegExp(H.setup.steps.services.title) }));
+    await expect(canvas.getByText(H.setup.progress(2, 3))).toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: new RegExp(H.setup.steps.alerts.title) }));
+    await expect(canvas.queryByText(H.setup.title)).toBeNull();
+    await expect(canvas.getByRole('heading', { name: H.greeting.evening('Sam') })).toBeInTheDocument();
+  },
+};
+
+// The search on the card adds a title without leaving Home.
+export const QuickAdd = {
+  tags: ['interaction-test'],
+  render: () => <Preview mode="skipped" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(canvas.getByRole('searchbox', { name: H.setup.searchLabel }), 'second');
+    await userEvent.click(canvas.getByRole('button', { name: H.setup.addTitle('Second Wind') }));
+    await expect(canvas.getByText(H.setup.steps.titles.subOpen(1, HOME_SETUP_TITLE_TARGET))).toBeInTheDocument();
+  },
+};
+
+// The check on an Up next card marks it and the card leaves; Next pick deals another.
+export const ReturningActions = {
+  tags: ['interaction-test'],
+  render: () => <Preview mode="returning" titlesCount={12} servicesCount={3} alertsOn />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: H.upNext.markEpisode('The Long Winter', 2, 5) }));
+    await expect(canvas.queryByRole('button', { name: H.upNext.markEpisode('The Long Winter', 2, 5) })).toBeNull();
+    await expect(canvas.getByRole('heading', { name: 'Past Summers' })).toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: new RegExp(`${H.forYou.next}|${H.forYou.nextMobile}`) }));
+    await expect(canvas.getByRole('heading', { name: 'Open Water' })).toBeInTheDocument();
+  },
+};
+
+// The empty and error states each have one button, and it does the one thing.
+export const EmptyThenError = {
+  tags: ['interaction-test'],
+  render: () => <StatePreview kind="empty" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { level: 1, name: H.greeting.evening('Sam') })).toBeInTheDocument();
+    await expect(canvas.getByRole('heading', { name: H.states.empty.title })).toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: H.states.empty.action }));
+    await expect(canvas.getByTestId('pressed')).toHaveTextContent('pressed 1');
+  },
+};
+
+export const LoadErrorRetries = {
+  tags: ['interaction-test'],
+  render: () => <StatePreview kind="error" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const state = within(canvas.getByRole('alert'));
+    await expect(state.getByRole('heading', { name: STATE_STAGE_B.error.title })).toBeInTheDocument();
+    await userEvent.click(state.getByRole('button', { name: STATE_STAGE_B.error.retry }));
+    await expect(canvas.getByTestId('pressed')).toHaveTextContent('pressed 1');
+  },
+};
+
+// The returning page's panels (Figma "Proposal / Web Home"): Remind me turns on
+// the alert and says so, and the chart's TV / Movies switch changes the rows.
+export const ReturningPanels = {
+  tags: ['interaction-test'],
+  render: () => <Preview mode="returning" titlesCount={12} servicesCount={3} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: H.page.remind }));
+    await expect(canvas.getByRole('status')).toHaveTextContent(H.page.reminderBody('Slow Trains'));
+    await expect(canvas.getByRole('tab', { name: H.page.charts.tv })).toHaveAttribute('aria-selected', 'true');
+    await userEvent.click(canvas.getByRole('tab', { name: H.page.charts.movies }));
+    await expect(canvas.getByRole('tab', { name: H.page.charts.movies })).toHaveAttribute('aria-selected', 'true');
+  },
+};
+
+// "Add a release" on an empty calendar day opens what is coming out that day
+// (made-up titles; the day lookup is stubbed so no network is needed).
+// Runs as a story loader (before render): the dialog reads this day's releases from tmdb.
+function stubReleases(empty) {
+  tmdb.getReleasesOnDate = async () => (empty ? { movies: [], shows: [] } : {
+    movies: [{ id: -81, title: 'Harbor Lights', poster_path: '/none.jpg', popularity: 40, genre_ids: [18] }, { id: -82, title: 'Second Wind', poster_path: '/none.jpg', popularity: 12, genre_ids: [18] }],
+    shows: [{ id: -83, name: 'Open Water', poster_path: '/none.jpg', popularity: 25, genre_ids: [18] }],
+  });
+}
+function DayPreview() {
+  const [saved, setSaved] = useState(() => new Set());
+  return (
+    <ReleasesDayDialog
+      day={{ key: '2026-12-16', label: 'Wed 16' }}
+      kinds={KINDS}
+      hideKids={false}
+      isSaved={(item) => saved.has(item.id)}
+      onSave={(item) => setSaved(new Set([...saved, item.id]))}
+      onSearch={noop}
+      onClose={noop}
+    />
+  );
+}
+export const ReleasesOnADay = {
+  tags: ['interaction-test'],
+  loaders: [() => stubReleases(false)],
+  render: () => <DayPreview />,
+  play: async ({ canvasElement }) => {
+    const screen = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await screen.findByRole('button', { name: HOME_STAGE_B.save('Harbor Lights') }));
+    await expect(screen.getByText(H.page.week.onDay.saved)).toBeInTheDocument();
+  },
+};
+export const NothingOnThatDay = { loaders: [() => stubReleases(true)], render: () => <DayPreview /> };
