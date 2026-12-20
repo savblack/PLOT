@@ -60,6 +60,10 @@
  * minutes, the five-minute run restarts the Supabase project (dbRestart.js),
  * at most every two hours and three times a day, and emails and opens an
  * issue saying so.
+ *
+ * The 5-minute firing also starts GitHub's "Auto-merge agent fixes" workflow
+ * on each quarter hour, for the same reason (autoMerge.js). It is not a watch
+ * and sends no email.
  */
 import { decide, probe } from '../../whats-on-watch/src/index.js';
 import { productionReadWrite, signedInReadWrite, trimSlashes } from './signin.js';
@@ -67,6 +71,7 @@ import { dbChecksEmail, dispatchToken, readDbChecks, startDbChecks } from './dbC
 import { maybeRollback, rollbackEmail } from './rollback.js';
 import { maybeRestart, restartEmail } from './dbRestart.js';
 import { startWeeklyBatch, weeklyBatchEmail } from './weeklyBatch.js';
+import { startAutoMerge } from './autoMerge.js';
 
 const STATE_KEYS = { uptime: 'state', signin: 'signin-state', signinProd: 'signin-prod-state', dbChecks: 'dbchecks-state', rollback: 'rollback-state', dbRestart: 'dbrestart-state' };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -786,6 +791,13 @@ export default {
         }
       }));
       return;
+    }
+    // Every third 5-minute firing starts the auto-merge workflow on time
+    // (autoMerge.js). Not a watch: a failed start is only logged.
+    if (watch === 'uptime') {
+      ctx.waitUntil(startAutoMerge(env, { now: event?.scheduledTime ?? Date.now() }).then((r) => {
+        if (!r.skipped) console.log('uptime watch (auto-merge):', JSON.stringify(r));
+      }));
     }
     // The hourly firing also starts and watches the database checks, as its
     // own watch so neither can hide the other's alarm.
