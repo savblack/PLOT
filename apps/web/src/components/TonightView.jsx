@@ -139,7 +139,7 @@ function MoodRow({ label, radio = false, action = null, children }) {
   );
 }
 
-/* The same request, typed as a sentence (Dec 2026; on iPhone since #1994).
+/* The same request, typed as a sentence (Dec 2026; on iPhone since pull request 1994).
    Core reads it with plain rules (pickerFromText.js): movie or show, a mood by
    its everyday name, a length, a decade, a rating, a language, where it
    streams. The browser has no language model of its own, so nothing is asked
