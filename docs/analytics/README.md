@@ -575,7 +575,7 @@ through the `onTonightPicker` seam, so both apps report identically:
 | Event | When | Props |
 |---|---|---|
 | `tonight_picks_drawn` | A draw finished (first spin or Regenerate) | `mode` (`five` / `surprise`), `media_type`, `result_count` (0 = empty), `reroll`, `only_watchlist`, `only_services`, `genre_count`, `min_score` (6 / 7 / 8 or null), `max_minutes` (movie length or episode length, or null), `era` (`any`, `recent`, a decade, `classic`) |
-| `tonight_request_described` | A sentence typed into Decide was understood and is being drawn (iPhone only; `packages/core/pickerFromText.js`). One that could not be read is `action_failed` with `action: tonight_describe`, `error_kind: no_data` | `fields` (which parts the sentence set: `type`, `moods`, `length`, `era`, `score`, `language`, `format`, `where`, `kids`), `field_count`, `used_model` (the mood came from the phone's own language model, not the rules), `media_type`. Never the sentence |
+| `tonight_request_described` | A sentence typed into Decide was understood and is being drawn (iPhone and web; `packages/core/pickerFromText.js`). One that could not be read is `action_failed` with `action: tonight_describe`, `error_kind: no_data` | `fields` (which parts the sentence set: `type`, `moods`, `length`, `era`, `score`, `language`, `format`, `where`, `kids`), `field_count`, `used_model` (the mood came from the phone's own language model, not the rules; always `false` on web, which has no model), `media_type`. Never the sentence |
 | `tonight_pick_opened` | A result card was opened | `tmdb_id`, `media_type`, `mode`, `position` (1-based) |
 | `tonight_search_saved` / `tonight_saved_search_opened` | Saved searches | `mode`, `result_count` |
 

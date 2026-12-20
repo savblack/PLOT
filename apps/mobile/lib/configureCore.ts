@@ -110,7 +110,7 @@ configure({
       opened:              EVENTS.TONIGHT_PICK_OPENED,
       search_saved:        EVENTS.TONIGHT_SEARCH_SAVED,
       saved_search_opened: EVENTS.TONIGHT_SAVED_SEARCH_OPENED,
-      // A typed request (iPhone only, so web's map has no such line).
+      // A typed request (web counts it too, apps/web/src/main.jsx).
       described:           EVENTS.TONIGHT_REQUEST_DESCRIBED,
     }[action];
     if (name) track(name, props);
