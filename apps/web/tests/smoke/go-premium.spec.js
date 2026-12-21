@@ -12,107 +12,49 @@ const shot = async (page, name) => {
   await page.screenshot({ path: `${SHOTS}/${name}.png` });
 };
 
-test('desktop: a quiet Go Premium row sits just above the profile, and the Settings card offers 7 days free', async ({ page }) => {
+// Stage B (STAGE_B_ENABLED) removed the sidebar, the More drawer and the old
+// Settings account card, which were the only three places the Go Premium link
+// (GoPremiumLink.jsx) was drawn. In Stage B the shell is a top bar whose
+// account is the avatar menu (AccountMenu variant "avatar"). So the tests that
+// measured the chip above the profile row, in the drawer footer and in the
+// Settings card are retired (see the note at the foot of this file), and the
+// account menu tests now drive the avatar menu on desktop and on a phone.
+const account = page => page.getByRole('button', { name: 'Open the account menu', exact: true });
+const accountMenu = page => page.getByRole('menu', { name: 'Account' });
+
+test('desktop: the avatar in the top bar opens the account menu, with no sidebar and no Go Premium row', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(url);
-  const card = page.locator('.settings-side .settings-account-card');
-  const line = card.getByRole('link', { name: 'Go Premium · 7 days free' });
-  await expect(line).toBeVisible();
-  // One single spark in the Settings line.
-  await expect(line.locator('svg path')).toHaveCount(1);
+  await expect(page.locator('.app-sidebar-foot')).toHaveCount(0);
+  await expect(page.locator('.go-premium-chip')).toHaveCount(0);
+  await shot(page, 'stage-b-web-desktop');
 
-  const foot = page.locator('.app-sidebar-foot');
-  const chip = foot.locator('.go-premium-chip');
-  await expect(chip).toHaveText('Go Premium');
-  await expect(chip.locator('svg path')).toHaveCount(1);
-  await expect(foot.getByText('7 days free')).toHaveCount(0);
-  // Directly above the profile row, and exactly one nav row wide and tall.
-  const chipBox = await chip.boundingBox();
-  const profileBox = await page.locator('.app-sidebar-foot .app-sidebar-profile').boundingBox();
-  expect(chipBox.y + chipBox.height).toBeLessThanOrEqual(profileBox.y);
-  expect(profileBox.y - (chipBox.y + chipBox.height)).toBeLessThan(24);
-  const rowBox = await page.locator('.app-sidebar-nav > .app-sidebar-item').nth(1).boundingBox();
-  expect(Math.abs(chipBox.x - rowBox.x)).toBeLessThanOrEqual(1);
-  expect(Math.abs(chipBox.width - rowBox.width)).toBeLessThanOrEqual(1);
-  expect(Math.abs(chipBox.height - rowBox.height)).toBeLessThanOrEqual(2);
-  // The label starts on the same edge as the rows' labels.
-  const chipLabel = await chip.locator('.app-sidebar-label').boundingBox();
-  const rowLabel = await page.locator('.app-sidebar-nav > .app-sidebar-item .app-sidebar-label').nth(1).boundingBox();
-  expect(Math.abs(chipLabel.x - rowLabel.x)).toBeLessThanOrEqual(1);
-  // A quiet row since 18 Nov (UI critique): no fill, charcoal label, and only
-  // the spark keeps the accent.
-  const colours = await page.evaluate(() => {
-    const token = name => {
-      const probe = document.createElement('span');
-      probe.style.color = `var(${name})`;
-      document.body.appendChild(probe);
-      const value = getComputedStyle(probe).color;
-      probe.remove();
-      return value;
-    };
-    const chipEl = document.querySelector('.app-sidebar-foot .go-premium-chip');
-    const cs = getComputedStyle(chipEl);
-    return {
-      background: cs.backgroundColor,
-      label: cs.color,
-      spark: getComputedStyle(chipEl.querySelector('.premium-mark')).color,
-      ink: token('--text-primary'),
-      accent: token('--accent'),
-    };
-  });
-  expect(colours.background).toBe('rgba(0, 0, 0, 0)');
-  expect(colours.label).toBe(colours.ink);
-  expect(colours.spark).toBe(colours.accent);
-  await shot(page, 'card2-web-desktop-settings-v4');
-  if (SHOTS) {
-    await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
-    await shot(page, 'card2-web-desktop-dark-v4');
-    await page.evaluate(() => { delete document.documentElement.dataset.theme; });
-  }
-
-  // The account menu no longer repeats it.
-  await page.locator('.app-sidebar-foot .app-sidebar-profile').click();
-  await expect(page.getByRole('menu').getByText(/Go Premium/)).toHaveCount(0);
+  await account(page).click();
+  const menu = accountMenu(page);
+  await expect(menu).toBeVisible();
+  // The account menu does not repeat a Go Premium row.
+  await expect(menu.getByText(/Go Premium/)).toHaveCount(0);
+  // It opens under the avatar and stays on screen.
+  const [panel, view] = await page.evaluate(() => [
+    document.querySelector('.account-menu-panel').getBoundingClientRect().toJSON(),
+    { width: window.innerWidth, height: window.innerHeight },
+  ]);
+  expect(panel.left).toBeGreaterThanOrEqual(0);
+  expect(panel.right).toBeLessThanOrEqual(view.width);
+  expect(panel.bottom).toBeLessThanOrEqual(view.height);
   await page.keyboard.press('Escape');
-
-  await chip.click();
-  await expect(page.getByTestId('pricing')).toBeVisible();
-  expect(new URL(page.url()).pathname).toBe('/pricing');
+  await expect(menu).toHaveCount(0);
 });
 
-test('phone web: the menu drawer leads its footer with the clean chip; the Settings card carries the trial line', async ({ page }) => {
+test('phone web: the avatar opens the account menu with the theme, Settings, feedback and sign out', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(url);
-  await expect(page.locator('.settings-mobile-head').getByRole('link', { name: 'Go Premium · 7 days free' })).toBeVisible();
-  await shot(page, 'card2-web-phone-settings-v4');
-  await page.getByRole('button', { name: 'More' }).click();
-  const drawer = page.locator('#app-nav-drawer');
-  const chip = drawer.locator('.go-premium-chip');
-  await expect(chip).toHaveText('Go Premium');
-  await expect(drawer.getByText('7 days free')).toHaveCount(0);
-  // Full row width, aligned with the profile row below it.
-  // Measured in one frame: the drawer slides in, so separate reads can disagree.
-  const [chipBox, rowBox] = await drawer.evaluate(el => [
-    el.querySelector('.go-premium-chip'),
-    el.querySelector('.nav-drawer-footer .app-sidebar-profile'),
-  ].map(n => { const r = n.getBoundingClientRect(); return { x: r.x, width: r.width }; }));
-  expect(Math.abs(chipBox.x - rowBox.x)).toBeLessThanOrEqual(1);
-  expect(Math.abs(chipBox.width - rowBox.width)).toBeLessThanOrEqual(1);
-  await shot(page, 'card2-web-phone-menu-v4');
-});
+  // No More button or drawer in Stage B: the avatar holds what they held.
+  await expect(page.getByRole('button', { name: 'More' })).toHaveCount(0);
+  await expect(page.locator('#app-nav-drawer')).toHaveCount(0);
+  await account(page).click();
 
-test('phone web: the profile row in the menu drawer opens the account menu', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(url);
-  await page.getByRole('button', { name: 'More' }).click();
-  const drawer = page.locator('#app-nav-drawer');
-  await expect(drawer).toHaveClass(/open/);
-  // The separate Profile, Settings, feedback and sign-out rows are gone: the
-  // profile row holds them, as on the desktop rail.
-  await expect(drawer.locator('.nav-drawer-item--signout')).toHaveCount(0);
-  await drawer.locator('.app-sidebar-profile').click();
-
-  const menu = drawer.getByRole('menu', { name: 'Account' });
+  const menu = accountMenu(page);
   await expect(menu).toBeVisible();
   for (const mode of ['Light', 'Dark', 'System']) {
     await expect(menu.getByRole('menuitemradio', { name: mode, exact: true })).toBeVisible();
@@ -126,62 +68,58 @@ test('phone web: the profile row in the menu drawer opens the account menu', asy
   await expect(menu.getByRole('menuitem', { name: 'View your profile', exact: true })).toHaveCount(PUBLIC_PROFILES_ENABLED ? 1 : 0);
   await expect(menu.getByRole('menuitem', { name: /Support Plot/ })).toHaveCount(SUPPORT_LINK_ENABLED ? 1 : 0);
 
-  // The panel stays inside the drawer and on screen.
-  const [panel, box] = await drawer.evaluate(el => [el.querySelector('.account-menu-panel'), el]
-    .map(n => { const r = n.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; }));
-  expect(panel.left).toBeGreaterThanOrEqual(box.left);
-  expect(panel.right).toBeLessThanOrEqual(box.right);
+  // The panel stays on screen.
+  const [panel, view] = await page.evaluate(() => [
+    document.querySelector('.account-menu-panel').getBoundingClientRect().toJSON(),
+    { width: window.innerWidth, height: window.innerHeight },
+  ]);
+  expect(panel.left).toBeGreaterThanOrEqual(0);
+  expect(panel.right).toBeLessThanOrEqual(view.width);
   expect(panel.top).toBeGreaterThanOrEqual(0);
-  await shot(page, 'web-phone-account-menu');
+  await shot(page, 'stage-b-web-phone-account-menu');
 
   // Themes were cut on 2 Dec 2026, so the themes upgrade sheet is gone (its
-  // copy left packages/core/copy/plansPage.js). The swatches themselves are
-  // removed with the rest of the themes UI, so nothing is tapped here.
+  // copy left packages/core/copy/plansPage.js). Nothing is tapped here.
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
-test('small phone: the account menu fits the drawer and Sign out can be reached', async ({ page }) => {
+test('small phone: the account menu fits the screen and Sign out can be reached', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto(url);
-  await page.getByRole('button', { name: 'More' }).click();
-  const drawer = page.locator('#app-nav-drawer');
-  await drawer.locator('.app-sidebar-profile').click();
-  const [panel, box] = await drawer.evaluate(el => [el.querySelector('.account-menu-panel'), el]
-    .map(n => { const r = n.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top }; }));
-  // The drawer is 272px wide here, narrower than the panel's desktop width.
-  expect(panel.left).toBeGreaterThanOrEqual(box.left);
-  expect(panel.right).toBeLessThanOrEqual(box.right);
+  await account(page).click();
+  const [panel, view] = await page.evaluate(() => [
+    document.querySelector('.account-menu-panel').getBoundingClientRect().toJSON(),
+    { width: window.innerWidth, height: window.innerHeight },
+  ]);
+  expect(panel.left).toBeGreaterThanOrEqual(0);
+  expect(panel.right).toBeLessThanOrEqual(view.width);
   expect(panel.top).toBeGreaterThanOrEqual(0);
-  const signOut = drawer.getByRole('menuitem', { name: 'Sign out', exact: true });
+  const signOut = accountMenu(page).getByRole('menuitem', { name: 'Sign out', exact: true });
   await signOut.scrollIntoViewIfNeeded();
   await expect(signOut).toBeInViewport();
-  await shot(page, 'web-small-phone-account-menu');
+  await shot(page, 'stage-b-web-small-phone-account-menu');
 });
 
-test('phone web: View your profile in the account menu closes the drawer and opens the profile', async ({ page }) => {
+test('phone web: View your profile in the account menu closes the menu and opens the profile', async ({ page }) => {
   // The row's absence while hidden is checked in the account menu test above.
   test.skip(!PUBLIC_PROFILES_ENABLED, 'public profiles are hidden');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(url);
-  await page.getByRole('button', { name: 'More' }).click();
-  const drawer = page.locator('#app-nav-drawer');
-  await drawer.locator('.app-sidebar-profile').click();
-  await drawer.getByRole('menuitem', { name: 'View your profile', exact: true }).click();
-  await expect(drawer).not.toHaveClass(/open/);
+  await account(page).click();
+  await accountMenu(page).getByRole('menuitem', { name: 'View your profile', exact: true }).click();
+  await expect(accountMenu(page)).toHaveCount(0);
   expect(new URL(page.url()).pathname).toBe('/u/sam');
 });
 
 test('phone web: Sign out in the account menu asks first, and Cancel keeps you signed in', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(url);
-  await page.getByRole('button', { name: 'More' }).click();
-  const drawer = page.locator('#app-nav-drawer');
-  await drawer.locator('.app-sidebar-profile').click();
-  await drawer.getByRole('menuitem', { name: 'Sign out', exact: true }).click();
-  await expect(drawer).not.toHaveClass(/open/);
+  await account(page).click();
+  await accountMenu(page).getByRole('menuitem', { name: 'Sign out', exact: true }).click();
+  await expect(accountMenu(page)).toHaveCount(0);
   const dialog = page.getByRole('dialog', { name: 'Sign out of plot?' });
   await expect(dialog).toBeVisible();
-  await shot(page, 'web-phone-sign-out-confirm');
+  await shot(page, 'stage-b-web-phone-sign-out-confirm');
   expect(new URL(page.url()).pathname).not.toBe('/logout');
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(dialog).toHaveCount(0);
@@ -191,8 +129,8 @@ test('phone web: Sign out in the account menu asks first, and Cancel keeps you s
 test('desktop: Sign out in the account menu asks first, then signs out on confirm', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(url);
-  await page.locator('.app-sidebar-foot .app-sidebar-profile').click();
-  await page.locator('.app-sidebar-foot').getByRole('menuitem', { name: 'Sign out', exact: true }).click();
+  await account(page).click();
+  await accountMenu(page).getByRole('menuitem', { name: 'Sign out', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Sign out of plot?' });
   await expect(dialog).toBeVisible();
   expect(new URL(page.url()).pathname).not.toBe('/logout');
@@ -200,30 +138,26 @@ test('desktop: Sign out in the account menu asks first, then signs out on confir
   await expect.poll(() => new URL(page.url()).pathname).toBe('/logout');
 });
 
-test('someone who has subscribed before gets Go Premium with no trial line', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto(`${url}?billing=lapsed`);
-  await expect(page.locator('.settings-side').getByRole('link', { name: 'Go Premium', exact: true })).toBeVisible();
-  await expect(page.getByText('7 days free')).toHaveCount(0);
-});
-
-test('before value, the nav chip is hidden but Settings still offers the trial', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto(`${url}?value=low`);
-  await expect(page.locator('.app-sidebar-foot .go-premium-chip')).toHaveCount(0);
-  await expect(page.locator('.settings-side').getByRole('link', { name: 'Go Premium · 7 days free' })).toBeVisible();
-
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.locator('.settings-mobile-head').getByRole('link', { name: 'Go Premium · 7 days free' })).toBeVisible();
-  await page.getByRole('button', { name: 'More' }).click();
-  await expect(page.locator('#app-nav-drawer .go-premium-chip')).toHaveCount(0);
-});
-
-test('a Premium member never sees it', async ({ page }) => {
+test('a Premium member never sees Go Premium anywhere in the shell', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`${url}?billing=premium`);
   await expect(page.locator('.go-premium-chip')).toHaveCount(0);
-  await page.locator('.app-sidebar-foot .app-sidebar-profile').click();
-  await expect(page.getByRole('menu')).toBeVisible();
+  await account(page).click();
+  await expect(accountMenu(page)).toBeVisible();
   await expect(page.getByText(/Go Premium/)).toHaveCount(0);
 });
+
+// RETIRED, with the reason (Stage B has no home for the Go Premium link):
+// - "a quiet Go Premium row sits just above the profile, and the Settings card
+//   offers 7 days free": measured the chip against the sidebar's profile row and
+//   nav rows, and the Settings account card line. Neither exists in Stage B, and
+//   SettingsStageB draws no GoPremiumLink.
+// - "the menu drawer leads its footer with the clean chip": the More drawer is gone.
+// - "someone who has subscribed before gets Go Premium with no trial line" and
+//   "before value, the nav chip is hidden but Settings still offers the trial":
+//   both read the chip or the Settings card line, now unreachable. The rules
+//   themselves (trial line, felt value) stay covered by the goPremiumLink unit tests.
+// - Clicking the chip to land on /pricing: nothing in the Stage B shell links
+//   there but Settings' "See what you get" row (phone) and the paywall sheets.
+// If the link is brought back into Stage B, restore these against the new
+// placement (GoPremiumLink.jsx still supports the 'chip' and 'line' variants).
