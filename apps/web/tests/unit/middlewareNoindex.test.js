@@ -91,14 +91,6 @@ test('the shell carries no inline script for the CSP to block', () => {
   }
 });
 
-test('the CSP permits the curated Australian Guide logo hosts', async () => {
-  const res = await call('https://app.theplot.tv/guide', HTML);
-  const csp = res.headers.get('Content-Security-Policy');
-  for (const host of ['10.com.au', '10play.com.au', 'cdn.iview.abc.net.au', 'i.mjh.nz', 'image.pr.sbsod.com', 'imageresizer.static9.net.au']) {
-    assert.match(csp, new RegExp(`https://${host.replaceAll('.', '\\.')}(?:[ ;]|$)`), host);
-  }
-});
-
 // ── Security headers ────────────────────────────────────────────────────────
 // _headers never reaches a Function response (/u/*, /list/*, /save), so the
 // middleware sets the same headers static pages get from it.

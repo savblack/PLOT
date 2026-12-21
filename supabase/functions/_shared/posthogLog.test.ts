@@ -78,7 +78,7 @@ Deno.test('reportLog mirrors the line and survives a delivery failure', async ()
   const originalRuntime = runtime.EdgeRuntime;
   runtime.EdgeRuntime = { waitUntil(p) { waits.push(p); } };
   try {
-    reportLog('kofi-webhook', 'error', 'record failed', { distinctId: 'user-1' });
+    reportLog('stripe-webhook', 'error', 'record failed', { distinctId: 'user-1' });
     equal(errors, [['record failed']]);
     equal(url, 'https://us.i.posthog.com/i/v1/logs');
     if (!authorization.startsWith('Bearer phc_')) throw new Error('Missing project token');

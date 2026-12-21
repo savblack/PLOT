@@ -37,8 +37,6 @@ export const FAILED_ACTIONS = Object.freeze({
   HISTORY_UPDATE:          'history_update',
   HISTORY_REMOVE:          'history_remove',
   HISTORY_CLEAR:           'history_clear',
-  FAVOURITE_ADD:           'favourite_add',
-  FAVOURITE_REMOVE:        'favourite_remove',
   CUSTOM_LIST_CREATE:      'custom_list_create',
   CUSTOM_LIST_RENAME:      'custom_list_rename',
   CUSTOM_LIST_DELETE:      'custom_list_delete',
@@ -96,7 +94,6 @@ export const FAILED_LOADS = Object.freeze({
   CUSTOM_LISTS: 'custom_lists',
   HISTORY:      'history',
   WATCHING:     'watching',
-  FAVOURITES:   'favourites',
   MEDIA_LIBRARY: 'media_library',
   // One book or game's own page (mediaLibrary.js, loadCatalogItem).
   MEDIA_ITEM: 'media_item',

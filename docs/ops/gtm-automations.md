@@ -536,7 +536,6 @@ What you can already see:
 - **Notion** What's On Articles is where a person looks for articles (section 5a). Linear article cards are off. The daily token probe emails you if `GH_DISPATCH_TOKEN_CONTENT` or `GH_DISPATCH_TOKEN_WEBSITE` stops answering.
 - **Buffer** is the place a person looks for captions.
 - The old **admin desk** (`admin.theplot.tv`) is retired. See [`docs/ops/retire-admin-review.md`](retire-admin-review.md).
-- **Broadcast guide** (not content, listed under Adjacent) uploads a `broadcast-guide-health` artifact for 7 days. The content pipelines do not do that.
 
 Gaps:
 
@@ -571,7 +570,6 @@ Included so a search for "scheduled marketing" does not stop at the first cron.
 | --- | --- | --- |
 | [`.github/workflows/netflix-top10.yml`](../../.github/workflows/netflix-top10.yml) | Wednesday 12:00 UTC | `platform_charts` for the app's Netflix chart. Netflix Tudum TSV. Not Buffer, not /whats-on. |
 | [`.github/workflows/streaming-top10.yml`](../../.github/workflows/streaming-top10.yml) | Wednesday 12:30 UTC | Prime, Max, Apple, Disney charts via Movie of the Night (or RapidAPI). Weekly because the free tier is small. App charts, not social. |
-| [`.github/workflows/broadcast-guide.yml`](../../.github/workflows/broadcast-guide.yml) | Every 6 hours, and on guide-file pushes | TV guide snapshots in [`scripts/guide/refresh.py`](../../scripts/guide/refresh.py). Product data. Health artifact kept 7 days. |
 
 Auth email templates (`scripts/push-auth-emails.mjs`) and the shared footer/token checks are brand consistency for product email, not a content calendar.
 

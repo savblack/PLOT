@@ -59,18 +59,6 @@ function Poster({ item, width, onOpen, styles }: { item: ShelfItem; width: numbe
   );
 }
 
-/** A fixed-column poster grid (favourites: five across, like web on a phone). */
-export function PosterGrid({ items, columns = 5, onOpen }: { items: ShelfItem[]; columns?: number; onOpen: OnOpen }) {
-  const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
-  const { onLayout, cell } = useColumnWidth(columns, spacing.sm);
-  return (
-    <View style={styles.grid} onLayout={onLayout}>
-      {cell > 0 && items.map((it, i) => <Poster key={`${it.tmdb_id}-${i}`} item={it} width={cell} onOpen={onOpen} styles={styles} />)}
-    </View>
-  );
-}
-
 /**
  * Top 5: five across, each carrying its numeral in the bottom-left corner. Web
  * cuts the numeral out of the poster with a page-coloured ring (.rank-cut); a

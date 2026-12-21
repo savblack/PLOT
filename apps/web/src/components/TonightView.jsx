@@ -15,9 +15,8 @@ import { posterUrl, backdropUrl } from '../utils/images.js';
 import SmartListDialog from './SmartListDialog.jsx';
 import { smartListRulesFromPicker } from '@plot/core/smartLists.js';
 import { collectionPath, customListKey } from '@plot/core/listCollections.js';
-import { favoriteWords } from '../utils/spelling.js';
 import './TonightView.css';
-import { SaveButton, FavoriteButton } from './TitleActions.jsx';
+import { SaveButton } from './TitleActions.jsx';
 import Chip, { ChipRow, Tag } from './Chip.jsx';
 import EmptyState from './EmptyState.jsx';
 import UpgradeSheet from './UpgradeSheet.jsx';
@@ -288,18 +287,16 @@ function Chips({ item }) {
   return <Tag tone="sage" label={T.onYourWatchlist} />;
 }
 
-/* Favourite and watchlist, the same buttons as on Home: on the Top pick the
-   hero's corner buttons, on cards the Top 20 chart row's buttons on the
-   right. Desktop reveals them on hover; touch screens always show them.
+/* The watchlist button, the same as on Home: on the Top pick the hero's
+   corner button, on cards the Top 20 chart row's button on the right. Desktop reveals them on hover; touch screens always show them.
    `actions` is absent in stories without them. */
-function FavSave({ item, actions, variant }) {
+function SaveAction({ item, actions, variant }) {
   if (!actions) return null;
-  const { watchlist, favorites, favWords } = actions;
+  const { watchlist } = actions;
   const typed = { ...item, media_type: item.media_type || 'movie' };
   if (variant === 'hero') {
     return (
       <div className="discover-hero-corner-btns">
-        <FavoriteButton variant="hero" item={typed} favorites={favorites} favWords={favWords} style={{ top: 10, left: 10 }} />
         <SaveButton variant="hero" item={typed} watchlist={watchlist} source="tonight" style={{ top: 10, right: 10 }} />
       </div>
     );
@@ -307,13 +304,12 @@ function FavSave({ item, actions, variant }) {
   // Cards: Home's chart-row buttons on the right, revealed on hover.
   return (
     <span className="tonight-card-actions search-row-actions">
-      <FavoriteButton variant="row" item={typed} favorites={favorites} favWords={favWords} />
       <SaveButton variant="row" item={typed} watchlist={watchlist} source="tonight" />
     </span>
   );
 }
 
-/* Tiles are not buttons themselves, so the favourite and watchlist buttons can
+/* Tiles are not buttons themselves, so the watchlist button can
    sit inside them: the title is the button, stretched over the whole tile. */
 function TopPick({ item, onOpen, actions, reason = null, where = null, className = '' }) {
   const bg = backdropUrl(item.backdrop_path, 'w1280') || posterUrl(item.poster_path, 'w780');
@@ -328,7 +324,7 @@ function TopPick({ item, onOpen, actions, reason = null, where = null, className
         {reason && <span className="tonight-hero-why">{reason}</span>}
         {where && <span className="tonight-hero-where">{where}</span>}
       </span>
-      <FavSave item={item} actions={actions} variant="hero" />
+      <SaveAction item={item} actions={actions} variant="hero" />
     </div>
   );
 }
@@ -358,7 +354,7 @@ function PickCard({ item, index, onOpen, reveal, actions }) {
         <span className="tonight-card-meta">{pickResultMeta(item)}</span>
         <Chips item={item} />
       </span>
-      <FavSave item={item} actions={actions} />
+      <SaveAction item={item} actions={actions} />
     </div>
   );
 }
@@ -504,7 +500,7 @@ export function TonightPage({ premium, picker, onOpen, navigate, actions, smartL
 const PICKER_STORAGE = { getItem: (k) => readStorage(k), setItem: writeStorage, removeItem: removeStorage };
 
 export default function TonightView() {
-  const { user, profile, watchlist, favorites, customLists, openPanel } = useApp();
+  const { user, profile, watchlist, customLists, openPanel } = useApp();
   const navigate = useNavigate();
   const premium = isPremiumProfile(profile);
 
@@ -524,7 +520,7 @@ export default function TonightView() {
       picker={picker}
       onOpen={(item) => { picker.openPick(item); openPanel(item.id, item.media_type); }}
       navigate={navigate}
-      actions={{ watchlist, favorites, favWords: favoriteWords(profile?.region) }}
+      actions={{ watchlist }}
       smartList={customLists?.createSmartList ? {
         lists: [...(customLists.lists || []), ...(customLists.smartLists || [])],
         create: customLists.createSmartList,

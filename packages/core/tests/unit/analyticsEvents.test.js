@@ -37,8 +37,6 @@ test('personPropsFromProfile handles a missing profile as all-inactive', () => {
   assert.deepEqual(personPropsFromProfile(null), {
     is_premium: false,
     premium_status: 'inactive',
-    is_supporter: false,
-    supporter_status: 'inactive',
   });
   assert.deepEqual(personPropsFromProfile(undefined), personPropsFromProfile(null));
 });
@@ -46,30 +44,6 @@ test('personPropsFromProfile handles a missing profile as all-inactive', () => {
 test('premium_status mirrors is_premium directly', () => {
   assert.equal(personPropsFromProfile({ is_premium: true }).premium_status, 'active');
   assert.equal(personPropsFromProfile({ is_premium: false }).premium_status, 'inactive');
-});
-
-test('supporter_status is a 35-day recency window on last_kofi_tip_at, not is_supporter itself', () => {
-  const now = Date.now();
-  const daysAgo = (n) => new Date(now - n * 86_400_000).toISOString();
-
-  assert.equal(
-    personPropsFromProfile({ is_supporter: true, last_kofi_tip_at: daysAgo(10) }).supporter_status,
-    'active',
-  );
-  assert.equal(
-    personPropsFromProfile({ is_supporter: true, last_kofi_tip_at: daysAgo(34) }).supporter_status,
-    'active',
-    'still active just inside the window',
-  );
-  assert.equal(
-    personPropsFromProfile({ is_supporter: true, last_kofi_tip_at: daysAgo(36) }).supporter_status,
-    'inactive',
-    'a lapsed tipper stays is_supporter: true but goes supporter_status: inactive',
-  );
-  assert.equal(
-    personPropsFromProfile({ is_supporter: true, last_kofi_tip_at: null }).supporter_status,
-    'inactive',
-  );
 });
 
 test('the auth-callback failure event is in the shared catalog', () => {

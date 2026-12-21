@@ -45,7 +45,6 @@ test('the smart lists sheet has no limit meter and sells the rules', () => {
 });
 
 test('upgradeSheetGateFeature maps sheet-only reasons and skips caller-tracked list gates', () => {
-  assert.equal(upgradeSheetGateFeature('alertEmail'), 'alert_email');
   assert.equal(upgradeSheetGateFeature('lists'), null);
   assert.equal(upgradeSheetGateFeature('smartLists'), null);
   assert.equal(upgradeSheetGateFeature('nope'), null);
@@ -55,10 +54,9 @@ test('upgradeSheetGateFeature maps sheet-only reasons and skips caller-tracked l
   reportUpgradeSheetGateHit('calendarFeed');
   reportUpgradeSheetGateHit('lists');
   reportUpgradeSheetGateHit('themes');
-  reportUpgradeSheetGateHit('alertEmail');
   off();
   reportUpgradeSheetGateHit('justDecide');
-  assert.deepEqual(hits, ['calendar_feed', 'alert_email']);
+  assert.deepEqual(hits, ['calendar_feed']);
 });
 
 test('every gate reason has sheet copy with no em dash, and the new ones report a feature', () => {

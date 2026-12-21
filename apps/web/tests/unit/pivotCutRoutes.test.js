@@ -11,7 +11,6 @@ const read = (path) => readFileSync(new URL(`../../../../${path}`, import.meta.u
 const WEB_ROUTES = [
   ['u/:username', 'PUBLIC_PROFILES_ENABLED'],
   ['u/:username/history', 'PUBLIC_PROFILES_ENABLED'],
-  ['u/:username/favourites', 'PUBLIC_PROFILES_ENABLED'],
   ['u/:username/lists', 'PUBLIC_PROFILES_ENABLED'],
   ['new-releases', 'NEW_RELEASES_PAGE_ENABLED'],
   ['insights', 'INSIGHTS_ENABLED'],

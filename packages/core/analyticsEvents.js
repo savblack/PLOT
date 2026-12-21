@@ -190,13 +190,6 @@ export const EVENTS = Object.freeze({
   // An affiliate "Sign up for <service>" link in Where to watch was tapped
   // (core/signupLinks.js). Properties: signupLinkClickProps.
   SIGNUP_LINK_CLICKED: 'signup_link_clicked',
-  // Plot's second paid-conversion type alongside premium_converted — a Ko-fi
-  // tip (recognition-only, see kofi_supporters/is_supporter; grants no
-  // entitlement). Fired server-side from supabase/functions/kofi-webhook via
-  // PostHog's HTTP capture API, not posthog-js: Ko-fi hosts its own checkout,
-  // so there's no client-side redirect-back moment to hook the way Premium's
-  // checkout return has. Neither app ever calls this directly.
-  SUPPORT_CONVERTED: 'support_converted',
   // Engagement — the high-value product actions worth naming. Autocapture
   // (web only) backstops the long tail of raw clicks; these are the ones we
   // build funnels and retention analyses on. Props stay minimal + PII-free.
@@ -284,11 +277,6 @@ export const EVENTS = Object.freeze({
   // list_item_removed, and a failed one its own action_failed, so this is the
   // "used bulk select" signal, not a removal count to add to those.
   LIST_ITEMS_BULK_REMOVED: 'list_items_bulk_removed',
-  // Favourites are their own signal: a favourite is a stronger endorsement than
-  // a watchlist save, and the two tables are unrelated. Spelled to match the
-  // user_favourites table rather than the useFavorites hook.
-  FAVOURITE_ADDED: 'favourite_added',
-  FAVOURITE_REMOVED: 'favourite_removed',
   USER_FOLLOWED: 'user_followed',
   // Moderation. Neither is a Tier 2 activation event: blocking and reporting are
   // things a user does when something has gone wrong, not signs of a healthy
@@ -469,33 +457,17 @@ export const EVENTS = Object.freeze({
   KEYCHAIN_ERROR: 'keychain_error',
 });
 
-// Ko-fi sends no cancellation signal, so a supporter's most recent tip is the
-// only lapse signal available — is_supporter itself never flips back to false
-// (recognition is permanent by design, see kofi_supporters), and Ko-fi
-// supports monthly memberships as well as one-off tips, so mirroring that
-// boolean would never read "inactive". supporter_status is therefore a
-// recency window ("supported within N days"), not a claim we can't back up
-// ("still subscribed") — roughly a monthly cadence plus slack for
-// payment-date drift. Tune here; no migration needed. premium_status just
-// mirrors is_premium directly, since premium genuinely does lapse.
-//
 // Shared so both apps attach identical PostHog person props after loading a
-// profile — see setPersonProps in apps/web/src/lib/analytics.js and
-// apps/mobile/lib/analytics.ts.
-const KOFI_ACTIVE_WINDOW_DAYS = 35;
-
+// profile. See setPersonProps in apps/web/src/lib/analytics.js and
+// apps/mobile/lib/analytics.ts. premium_status mirrors is_premium directly,
+// since premium genuinely does lapse.
 /**
- * @param {{ is_premium?: boolean, is_supporter?: boolean, last_kofi_tip_at?: string | null } | null | undefined} profile
+ * @param {{ is_premium?: boolean } | null | undefined} profile
  */
 export function personPropsFromProfile(profile) {
   const premium = !!profile?.is_premium;
-  const daysSinceTip = profile?.last_kofi_tip_at
-    ? (Date.now() - new Date(profile.last_kofi_tip_at).getTime()) / 86_400_000
-    : null;
   return {
     is_premium: premium,
     premium_status: premium ? 'active' : 'inactive',
-    is_supporter: !!profile?.is_supporter,
-    supporter_status: daysSinceTip !== null && daysSinceTip <= KOFI_ACTIVE_WINDOW_DAYS ? 'active' : 'inactive',
   };
 }

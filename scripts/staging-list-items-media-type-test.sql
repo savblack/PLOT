@@ -5,7 +5,7 @@
 --   pnpm run staging:test -- list-items-media-type
 --
 -- 20261221100100 added the (list_id, media_type, tmdb_id) key and
--- 20261221110000 dropped the old (list_id, tmdb_id) key. This proves the movie
+-- 20261221120000 dropped the old (list_id, tmdb_id) key. This proves the movie
 -- and the show then sit on one list. Everything is in one transaction ending in
 -- rollback.
 --

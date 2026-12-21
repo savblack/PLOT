@@ -84,7 +84,6 @@
   --success-border: rgba(4,120,87,0.3);
   --rating: #B83558;
   --badge-premium: #1A8CD8;
-  --badge-supporter: #E05578;
   --warning-text: #A16207;
   --radius-md: 16px;
   --radius-lg: 24px;
@@ -236,7 +235,6 @@
   --success-border: rgba(74,222,128,0.35);
   --rating: #F06A88;
   --badge-premium: #1D9BF0;
-  --badge-supporter: #F06A88;
   --warning-text: #E3A93B;
   /* @tokens:end */
 
