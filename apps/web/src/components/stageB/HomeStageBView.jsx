@@ -1,7 +1,7 @@
 // Stage B Home (Figma, Plot design system, "Stage B / Home"): new user with
 // five saved, new user who skipped, and returning. Render only: HomeStageB.jsx
 // owns the data and the writes, so Storybook can draw every state from
-// fixtures. Shown in place of DiscoverView while STAGE_B_ENABLED is on.
+// fixtures. Shown in place of DiscoverView.
 //
 // Where it departs from the mockup, on purpose: the mockup's covers are
 // placeholders with the title set on them. Real posters carry their own

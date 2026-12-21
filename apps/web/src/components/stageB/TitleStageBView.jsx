@@ -1,7 +1,7 @@
 // The title page for a movie, a show or an anime (Figma "Web / Title / Movie",
 // "TV" and "Anime" and their phone frames; Stage B). Render only:
 // TitleStageB.jsx owns the data and the saves, so Storybook can draw every
-// state. Mounted where MediaPanel is while STAGE_B_ENABLED is on.
+// state. Mounted where MediaPanel is.
 //
 // A backdrop hero (back, share, more; kind, title, facts), then the status
 // buttons, genre tags and overview, then Details for a movie or the current

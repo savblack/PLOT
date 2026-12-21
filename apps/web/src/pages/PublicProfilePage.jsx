@@ -1,31 +1,17 @@
 // DOM-specific profile layout and native dialog. Native layout parity: https://github.com/savblack/PLOT/issues/931.
-import { buildProfileShareUrl } from '@plot/core/sharing.js';
-import { SHARING } from '@plot/core/copy/sharing.js';
 import { publicProfileLayout, profileHistoryPage, PUBLIC_LIST_LIMIT } from '@plot/core/publicProfileLayout.js';
 import './PublicProfilePage.css';
 import { useState, useEffect, useRef } from 'react';
-import { Link, useParams, useNavigate } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import DialogActions from '../components/DialogActions.jsx';
 import Icon from '../components/Icon.jsx';
 import BackLink from '../components/BackLink.jsx';
 import { useApp } from '../hooks/useApp.js';
 import { supabase } from '@plot/core/supabase.js';
 import { usePublicProfile } from '../hooks/usePublicProfile.js';
-import { useFollows } from '../hooks/useFollows.js';
-import { useBlocks } from '@plot/core/useBlocks.js';
-import UserModerationMenu from '../components/UserModerationMenu.jsx';
 import { useDragScroll } from '../hooks/useDragScroll.js';
-import { useShare } from '../hooks/useShare.js';
-import { useShareCards } from '../hooks/useShareCards.js';
-import { useSharePreset } from '../hooks/useSharePreset.js';
-import { CARD_IDS } from '@plot/core/shareCards.js';
-import KebabMenu from '../components/KebabMenu.jsx';
-import ShareCardSheet from '../components/ShareCardSheet.jsx';
-import { SHARE_CARDS } from '../copy/shareCards.js';
 import { useCustomLists } from '@plot/core/useCustomLists.js';
 import { getButtonLikeProps } from '../utils/interactive.js';
-import UserList from '../components/UserList.jsx';
-import ProfileBadges from '../components/ProfileBadges.jsx';
 import ResponsiveDialog from '../components/ResponsiveDialog.jsx';
 import { useStableClose } from '../hooks/useDialogClose.js';
 import { safeImageSrc } from '../utils/safeImageSrc.js';
@@ -43,7 +29,6 @@ import { updateProfile } from '@plot/core/profile.js';
 import { PUBLIC_PROFILE_PAGE } from '../copy/publicProfilePage.js';
 import { PROFILE_PRIVACY } from '../copy/profilePrivacy.js';
 import { listVisibility, showsOnProfile } from '@plot/core/customLists.js';
-import { EVENTS } from '../lib/analytics.js';
 import EmptyState from '../components/EmptyState.jsx';
 import Segmented from '../components/Segmented.jsx';
 
@@ -215,28 +200,6 @@ function PosterRail({ items, openPanel, watchlist }) {
         <PosterCard key={`${it.tmdb_id}-${i}`} item={it} openPanel={openPanel} watchlist={watchlist} />
       ))}
     </div>
-  );
-}
-
-function FollowListModal({ kind, targetId, viewerId, onClose }) {
-  const [users, setUsers] = useState(null);
-  useEffect(() => {
-    let cancelled = false;
-    const rpc = kind === 'followers' ? 'list_followers' : 'list_following';
-    supabase.rpc(rpc, { p_target: targetId }).then(({ data }) => { if (!cancelled) setUsers(data || []); });
-    return () => { cancelled = true; };
-  }, [kind, targetId]);
-  return (
-    <ResponsiveDialog
-      title={kind === 'followers' ? PUBLIC_PROFILE_PAGE.followersTitle : PUBLIC_PROFILE_PAGE.followingTitle}
-      onClose={onClose}
-    >
-      <div style={{ padding: '0 1.25rem 1.5rem' }}>
-        {users === null
-          ? <div style={{ display: 'flex', justifyContent: 'center', padding: '2rem' }}><PlotLoader size="sm" /></div>
-          : <UserList users={users} viewerId={viewerId} onNavigate={onClose} empty={kind === 'followers' ? PUBLIC_PROFILE_PAGE.noFollowersYet : PUBLIC_PROFILE_PAGE.notFollowingAnyoneYet} />}
-      </div>
-    </ResponsiveDialog>
   );
 }
 
@@ -506,222 +469,6 @@ export function EditProfileModal({ userId, current, onClose, onSaved }) {
 
       </div>
     </ResponsiveDialog>
-  );
-}
-
-export default function PublicProfilePage() {
-  const { username = '' } = useParams();
-  const handle = username.startsWith('@') ? username : `@${username}`;
-  const { user: viewer, openPanel, watchlist, profile: viewerProfile } = useApp();
-  const navigate = useNavigate();
-
-  const { loading, profile, locked, watchCount, recent, topMovies, topTv, customLists, watching, wantToWatch, refresh: refreshProfile } =
-    usePublicProfile(username, viewer?.id);
-  const [followList, setFollowList] = useState(null);
-  const [editing, setEditing] = useState(false);
-  const [edits, setEdits] = useState({}); // local overlay: display_name, username, is_public, avatar_url
-  const { followers, following, status, follow, unfollow, busy, canFollow, refresh } =
-    useFollows(profile?.id, viewer?.id, profile?.follow_status ?? null);
-  const blocks = useBlocks(viewer?.id);
-  const { share, copied } = useShare();
-
-  const p = profile ? { ...profile, ...edits } : profile;
-  const isOwn = viewer?.id && profile?.id && viewer.id === profile.id;
-
-  // Share a card (path 2 in docs/design/share-cards.md): the owner's Share
-  // menu opens the sheet on Top 5 movies; ?share=<card> opens it on that
-  // card. Owner-only (ADR 0001): the cards come from the viewer's own history
-  // and are never built for someone else's profile. Nothing loads until the
-  // sheet is open.
-  const [shareCard, setShareCard] = useState(null); // { id, source } | null
-  const [sharePreset, clearSharePreset] = useSharePreset();
-  useEffect(() => {
-    if (!sharePreset || !isOwn) return;
-    setShareCard({ id: sharePreset, source: 'link' }); // eslint-disable-line react-hooks/set-state-in-effect
-    clearSharePreset();
-  }, [sharePreset, isOwn, clearSharePreset]);
-  const shareCards = useShareCards({ userId: viewer?.id, profile: viewerProfile, enabled: !!shareCard && !!isOwn, leadWith: 'top5' });
-  const found = !loading && !!profile;
-  const isPrivate = !!p && !p.is_public;
-  const name = p ? (p.display_name || p.username) : '';
-
-  // Route through the shared share primitive so profile shares are analytics-
-  // tracked (profile_shared) and get the "Copied!" fallback state, like every
-  // other share surface (see MyListsView / DiscoverView).
-  const shareProfile = () => {
-    if (!p) return;
-    share({
-      url: buildProfileShareUrl({ username: p.username }),
-      title: `${name} on Plot`,
-      text: SHARING.profileText(name),
-      event: EVENTS.PROFILE_SHARED,
-      eventProps: { profile_id: p.id },
-    });
-  };
-
-  return (
-    <>
-      <style>{profileStyles}</style>
-      <div className="pp-view">
-        {!found ? (
-          <div className="pp-empty">
-            {loading ? (
-              <div style={{ display: 'flex', justifyContent: 'center', padding: '2rem' }}><PlotLoader /></div>
-            ) : (
-              <>
-                <h1 className="pp-empty-title">This profile <em>isn&apos;t public</em>.</h1>
-                <p className="pp-empty-body">
-                  <strong>{handle}</strong> either doesn&apos;t exist or hasn&apos;t made their profile public yet.
-                </p>
-                {!viewer && (
-                  <div className="public-profile-actions" style={{ marginTop: '1.5rem' }}>
-                    <Link to="/signup" className="btn btn-primary">Create an account</Link>
-                    <Link to="/login" className="btn btn-secondary">Sign in</Link>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-        ) : (
-          <>
-            <div className="pp-pad">
-              <ProfileIntro name={name} username={p.username} avatarUrl={p.avatar_url} bio={p.bio}
-                badges={<ProfileBadges isPremium={p.is_premium} className="pp-verified" />}
-                stats={<div className="pp-stats">
-                      {!locked && watchCount > 0 && <span className="pp-stat"><span className="pp-stat-num">{watchCount}</span><span className="pp-stat-label">watched</span></span>}
-                      {followers > 0 && <button type="button" className="pp-stat pp-stat-btn" onClick={() => setFollowList('followers')}>
-                        <span className="pp-stat-num">{followers}</span><span className="pp-stat-label">followers</span>
-                      </button>}
-                      {following > 0 && <button type="button" className="pp-stat pp-stat-btn" onClick={() => setFollowList('following')}>
-                        <span className="pp-stat-num">{following}</span><span className="pp-stat-label">following</span>
-                      </button>}
-                    </div>}
-                links={p.links && Object.keys(p.links).length > 0 && (
-                    <div className="pp-social-row">
-                      {SOCIAL_LINKS.filter(({ key }) => p.links[key]).map(({ key, label, url }) => { const Icon = SOCIAL_ICONS[key]; return (
-                        <a
-                          key={key}
-                          className="pp-social-btn"
-                          href={url(p.links[key])}
-                          target="_blank"
-                          rel="noopener noreferrer nofollow ugc"
-                          aria-label={label}
-                          title={label}
-                        >
-                          <Icon />
-                        </a>
-                      ); })}
-                    </div>
-                  )}
-                actions={<div className="pp-btn-row">
-                    {isOwn ? (
-                      <>
-                        <button type="button" className="btn btn-secondary" onClick={() => setEditing(true)}>Edit profile</button>
-                        <KebabMenu
-                          ariaLabel={PUBLIC_PROFILE_PAGE.shareProfile}
-                          trigger={copied ? COMMON.copied : PUBLIC_PROFILE_PAGE.share}
-                          buttonClassName="btn btn-secondary"
-                          items={[
-                            { label: PUBLIC_PROFILE_PAGE.copyProfileLink, onClick: shareProfile },
-                            { label: SHARE_CARDS.shareACard, onClick: () => setShareCard({ id: CARD_IDS.TOP5_MOVIES, source: 'profile' }) },
-                          ]}
-                        />
-
-                      </>
-                    ) : !viewer ? (
-                      <>
-                        <Link to={`/signup?ref=${encodeURIComponent(p.username)}&src=profile`} className="btn btn-primary">Join to follow</Link>
-                        <Link to="/login" className="btn btn-secondary">Sign in</Link>
-                      </>
-                    ) : canFollow && (
-                      status === 'accepted' ? (
-                        <button type="button" className="btn btn-secondary" onClick={unfollow} disabled={busy}>Following</button>
-                      ) : status === 'pending' ? (
-                        <button type="button" className="btn btn-secondary" onClick={unfollow} disabled={busy}>Requested</button>
-                      ) : (
-                        <button type="button" className="btn btn-primary" onClick={follow} disabled={busy}>
-                          {isPrivate ? PUBLIC_PROFILE_PAGE.requestToFollow : PUBLIC_PROFILE_PAGE.follow}
-                        </button>
-                      )
-                    )}
-                    {!isOwn && <button type="button" className="btn btn-secondary" onClick={shareProfile}>{copied ? COMMON.copied : PUBLIC_PROFILE_PAGE.shareProfile}</button>}
-                    {/* Report / block. Guideline 1.2 wants both wherever another
-                        account's content is rendered, and the profile is the
-                        surface with the most of it. Renders nothing for your own
-                        profile or when signed out. */}
-                    <UserModerationMenu
-                      targetId={p.id}
-                      targetName={name}
-                      surface="profile"
-                      viewerId={viewer?.id}
-                      blocks={blocks}
-                      // Both, and the profile one is not optional: blocking
-                      // makes get_profile_card stop returning this row, so
-                      // without it the person you just blocked stays on screen
-                      // until you navigate away. refresh() only reloads follows.
-                      onChanged={() => { refresh(); refreshProfile(); }}
-                    />
-                  </div>}
-              />
-
-              {locked && (
-                <div className="public-profile-status-card" style={{ marginTop: '1.6rem' }}>
-                  <p className="public-profile-status-kicker">{PROFILE_PRIVACY.lockedTitle}</p>
-                  <p className="public-profile-status-copy">
-                    {status === 'pending'
-                      ? PROFILE_PRIVACY.lockedPending
-                      : PROFILE_PRIVACY.lockedFollow(name)}
-                  </p>
-                </div>
-              )}
-            </div>
-
-            <ProfileContent key={p.id} profileId={p.id} username={p.username} isOwn={!!isOwn} locked={locked}
-              sections={p.profile_sections} topMovies={topMovies} topTv={topTv}
-              recent={recent} watching={watching} wantToWatch={wantToWatch}
-              customLists={customLists} openPanel={openPanel} watchlist={watchlist} />
-
-          </>
-        )}
-      </div>
-
-      {followList && profile && (
-        <FollowListModal kind={followList} targetId={profile.id} viewerId={viewer?.id} onClose={() => setFollowList(null)} />
-      )}
-
-      {editing && isOwn && p && (
-        <EditProfileModal
-          userId={viewer.id}
-          current={{ display_name: p.display_name ?? '', username: p.username, is_public: !!p.is_public, avatar_url: p.avatar_url ?? null, profile_sections: p.profile_sections ?? null, bio: p.bio ?? '', links: p.links ?? {} }}
-          onClose={() => setEditing(false)}
-          onSaved={(next) => {
-            const usernameChanged = next.username !== p.username;
-            setEdits((e) => ({
-              ...e,
-              display_name: next.display_name,
-              username: next.username,
-              is_public: next.is_public,
-              profile_sections: next.profile_sections,
-              bio: next.bio,
-              links: next.links,
-              ...(next.avatar_url ? { avatar_url: next.avatar_url } : {}),
-            }));
-            setEditing(false);
-            if (usernameChanged) navigate(`/u/${next.username}`, { replace: true });
-          }}
-        />
-      )}
-      {shareCard && isOwn && (
-        <ShareCardSheet
-          cards={shareCards.cards}
-          loading={shareCards.loading}
-          preset={shareCard.id}
-          profile={viewerProfile}
-          source={shareCard.source}
-          onClose={() => setShareCard(null)}
-        />
-      )}
-    </>
   );
 }
 

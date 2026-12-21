@@ -8,8 +8,7 @@ import { firstSentence, forYouMeta } from '@plot/core/forYou.js';
 import { useForYou } from '@plot/core/useForYou.js';
 import { figma } from './figma.js';
 
-// For You (behind STAGE_B_ENABLED, so these stories are the way to see it
-// while the switch is off). They run the real feed (useForYou) over made-up
+// For You. They run the real feed (useForYou) over made-up
 // titles: the ids are negative because they are not TMDB ids, and no artwork
 // is fetched, so each pick is a plain dark card the way the Figma
 // placeholders are. Nothing is saved.

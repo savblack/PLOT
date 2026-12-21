@@ -159,28 +159,13 @@ export const HIDDEN_NOTIFICATION_TYPES = Object.freeze([
 export const MEDIA_CATALOG_ENABLED = true;
 
 /**
- * STAGE_B_ENABLED: the Stage B first session from the redesign (Figma, Plot
- * design system, "Stage B /" frames): movies and TV only. Off, both apps show
- * the onboarding and Home they have always shown. On, each screen that has
- * been built so far swaps to its Stage B version:
- * - Onboarding is one step, "Pick 5 to get going" (@plot/core/onboardingPick5.js),
- *   then Home. "Where do you watch?" is not asked during setup: Home's "Get set
- *   up" card asks it (built, web and iPhone).
- * - Home, the top navigation (Search is the round button at the right), For You,
- *   Library, Calendar, Search, the title page, Profile, Settings, Notifications,
- *   History, Insights and Imports all swap to their Stage B versions.
- * Turned on for web on 21 Dec 2026 (Savannah: "let's turn on stage b"), while
- * both sites sit behind the plot-maintenance Worker's back-soon page
- * (apps/web/workers/maintenance). Taking that page down is what shows Stage B to
- * the public. Do not take it down without Savannah's yes.
- */
-export const STAGE_B_ENABLED = true;
-
-/**
- * STAGE_B_IPHONE_ENABLED: the same Stage B, for the iPhone app only. On since
- * 18 Dec 2026 (Savannah: the iPhone app is not live yet, so it can run the
- * redesign while the web app, which has live users, stays on STAGE_B_ENABLED
- * off). Every Stage B check in apps/mobile reads it through
- * apps/mobile/lib/stageB.ts. Core never reads either switch for logic.
+ * STAGE_B_IPHONE_ENABLED: the iPhone app's Stage B switch (the redesign from
+ * Figma, Plot design system, "Stage B /" frames: movies and TV only). On since
+ * 18 Dec 2026. The web app has no switch: Stage B replaced its old screens on
+ * 21 Dec 2026, behind the plot-maintenance Worker's back-soon page
+ * (apps/web/workers/maintenance). Taking that page down is what shows it to the
+ * public; do not take it down without Savannah's yes. Every Stage B check in
+ * apps/mobile reads this through apps/mobile/lib/stageB.ts. Core never reads it
+ * for logic.
  */
 export const STAGE_B_IPHONE_ENABLED = true;

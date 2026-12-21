@@ -1,6 +1,6 @@
 // Insights (Figma "Web / Insights" and "Mobile / Insights"; Stage B). Render
 // only: InsightsStageB.jsx owns the data, so Storybook can draw every state.
-// Shown at /insights while STAGE_B_ENABLED is on.
+// Shown at /insights.
 //
 // Five tiles, how the watching splits by kind, the genres watched most, which
 // days, compared with your usual, and hot takes. Every account sees all of it.

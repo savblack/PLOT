@@ -5,7 +5,7 @@ import { useKeywordBrowse } from '@plot/core/useKeywordBrowse.js';
 import { BROWSE } from '@plot/core/copy/browse.js';
 import LoadingSpinner from '../components/LoadingSpinner.jsx';
 import EmptyState from '../components/EmptyState.jsx';
-import { RankedCard } from '../components/DiscoverView.jsx';
+import { RankedCard } from '../components/DiscoverParts.jsx';
 import './BrowsePage.css';
 
 // Titles that share one TMDB keyword, reached from a keyword chip on a title.

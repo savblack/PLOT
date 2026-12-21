@@ -6,8 +6,7 @@ import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
 import { figma } from './figma.js';
 
 // The one empty and error layout every Stage B screen shares, and the two
-// loading skeletons (behind STAGE_B_ENABLED, so these stories are the way to
-// see them while the switch is off). The words come from the screen that
+// loading skeletons. The words come from the screen that
 // shows the state; these use Home's.
 const E = HOME_STAGE_B.states.empty;
 

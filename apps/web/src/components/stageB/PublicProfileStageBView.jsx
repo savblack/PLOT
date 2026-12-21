@@ -1,7 +1,7 @@
 // Someone else's profile (Figma "Web / Public profile" and "Mobile / Public
 // profile"; Stage B). Render only: PublicProfileStageB.jsx owns the data, so
 // Storybook can draw every state. Shown at /u/:username to anyone who is not
-// the owner while STAGE_B_ENABLED is on.
+// the owner.
 //
 // The top and the shelves are ProfileStageBView.jsx's. This file adds what a
 // visitor gets: Follow and Share profile, the private-account note, and the

@@ -1,6 +1,6 @@
 // Library (Figma "Web / Library" and "Mobile / Library"; Stage B). Render
 // only: LibraryStageB.jsx owns the data, so Storybook can draw every state.
-// Shown at /my-lists while STAGE_B_ENABLED is on.
+// Shown at /my-lists.
 //
 // Kind chips, then one tab per shelf with its count (Want to watch, Watching,
 // Watched, Lists), as a grid of covers or as rows.

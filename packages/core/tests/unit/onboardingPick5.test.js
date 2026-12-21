@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   PICK_TARGET, appendPickTitles, filterPickTab, loadPickTitles, pickKey, pickKind, pickProgress, pickStatus, removePick, setPick, splitPicks,
 } from '../../onboardingPick5.js';
-import { STAGE_B_ENABLED, STAGE_B_IPHONE_ENABLED } from '../../features.js';
+import { STAGE_B_IPHONE_ENABLED } from '../../features.js';
 import { ONBOARDING_FLOW } from '../../copy/onboardingFlow.js';
 
 // Made-up rows. Ids are negative on purpose: they are not TMDB ids.
@@ -11,11 +11,9 @@ const movie = (i, extra = {}) => ({ id: -i, media_type: 'movie', poster_path: `/
 const show = (i, extra = {}) => ({ id: -i, media_type: 'tv', poster_path: `/t${i}.jpg`, ...extra });
 const anime = (i) => show(i, { genre_ids: [16, 10759], original_language: 'ja' });
 
-// Stage B is on for both: the iPhone app since 18 Dec 2026 and the web app since
-// 21 Dec 2026, with the web sites behind the maintenance page (Savannah). Neither
-// moves without her yes.
-test('Stage B is on for web and the iPhone app', () => {
-  assert.equal(STAGE_B_ENABLED, true);
+// Stage B is on for the iPhone app since 18 Dec 2026. The web app has no switch:
+// Stage B replaced its screens on 21 Dec 2026.
+test('Stage B is on for the iPhone app', () => {
   assert.equal(STAGE_B_IPHONE_ENABLED, true);
 });
 

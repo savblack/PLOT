@@ -8,8 +8,7 @@ import {
 import { nextRating } from '@plot/core/ratings.js';
 import { figma } from './figma.js';
 
-// The title page for a movie, a show and an anime (behind STAGE_B_ENABLED, so
-// these stories are the way to see it while the switch is off). Everything is
+// The title page for a movie, a show and an anime. Everything is
 // made up: the ids are negative because they are not TMDB ids, and there is
 // no artwork, so the hero is plain charcoal and each cover shows its title
 // the way the Figma placeholders do. Nothing is saved and nothing is fetched.

@@ -1,6 +1,6 @@
 // Notifications (Figma "Web / Notifications" and "Mobile / Notifications";
 // Stage B). Render only: NotificationsStageB.jsx owns the data, so Storybook
-// can draw every state. Shown at /notifications while STAGE_B_ENABLED is on.
+// can draw every state. Shown at /notifications.
 //
 // Today, then Earlier. A row is a poster (or a face), one line of news, a
 // quiet line with the time, and a dot while it has not been seen. Follow

@@ -8,8 +8,7 @@ import { importsStageBRows } from '@plot/core/importsStageB.js';
 import { availableImportSources } from '@plot/core/onboardingSetup.js';
 import { figma } from './figma.js';
 
-// Import your history (behind STAGE_B_ENABLED, so these stories are the way
-// to see it while the switch is off). The apps are the real list; the imports
+// Import your history. The apps are the real list; the imports
 // are made up, and pressing Import only records which app was pressed. No
 // file is read and nothing is imported. Logos are the first letter, as in the
 // frames, so nothing is fetched.

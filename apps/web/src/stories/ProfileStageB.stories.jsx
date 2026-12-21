@@ -5,8 +5,7 @@ import { PROFILE_STAGE_B } from '@plot/core/copy/profileStageB.js';
 import { profileCard, profileListCard, profileStats } from '@plot/core/profileStageB.js';
 import { figma } from './figma.js';
 
-// Your own profile (behind STAGE_B_ENABLED, so these stories are the way to
-// see it while the switch is off). Made-up titles: the ids are negative
+// Your own profile. Made-up titles: the ids are negative
 // because they are not TMDB ids, and there are no posters, so each cover shows
 // its title the way the Figma placeholders do. Nothing is saved.
 //

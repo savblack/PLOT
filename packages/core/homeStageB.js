@@ -1,6 +1,6 @@
 // Stage B Home (Figma "Stage B / Home", Dec 2026): the rules behind the new
 // Home for web and iPhone. Everything here is pure so both apps derive the
-// same screen from the same data. It only runs while STAGE_B_ENABLED is on.
+// same screen from the same data. It only runs.
 //
 // Home has three faces:
 //   - 'skipped'   a new account that added nothing in Pick 5

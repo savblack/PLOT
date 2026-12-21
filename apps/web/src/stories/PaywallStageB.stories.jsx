@@ -5,8 +5,7 @@ import { SETTINGS_STAGE_B } from '@plot/core/copy/settingsStageB.js';
 import { PLANS_PAGE } from '@plot/core/copy/plansPage.js';
 import { figma } from './figma.js';
 
-// The Premium paywall (behind STAGE_B_ENABLED, so these stories are the way
-// to see it while the switch is off). Storybook has no billing server, so each
+// The Premium paywall. Storybook has no billing server, so each
 // story hands the sheet a made-up billing state and records what a press would
 // send to checkout. Nothing here can start a real checkout.
 const P = SETTINGS_STAGE_B.paywall;

@@ -7,8 +7,7 @@ import { countSearchKinds, filterSearchRows, searchRowMeta, searchRows } from '@
 import { pickKind } from '@plot/core/onboardingPick5.js';
 import { figma } from './figma.js';
 
-// Search as a page (behind STAGE_B_ENABLED, so these stories are the way to
-// see it while the switch is off). Made-up titles: the ids are negative
+// Search as a page. Made-up titles: the ids are negative
 // because they are not TMDB ids, and there are no posters, so each cover
 // shows its title the way the Figma placeholders do. Nothing is saved and
 // nothing is fetched: "searching" here is a plain contains-match.
