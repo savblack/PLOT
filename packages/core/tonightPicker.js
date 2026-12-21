@@ -224,6 +224,9 @@ export function resolvePickerLike(like, client = tmdb) {
 /** Whether a "like" request has anything to search wider with once the recommendations run out. @param {PickerOptions} options */
 export const likeCanWiden = (options) => (/** @type {PickerLikeResolved} */ (options.like)?.keywordIds?.length ?? 0) > 0;
 
+/** Most searches one page makes for a subject beside a keyword-backed mood (one per mood keyword). */
+const SUBJECT_MOOD_QUERIES = 4;
+
 /** Most subjects one request carries. */
 export const PICKER_MAX_SUBJECTS = 2;
 
@@ -782,9 +785,11 @@ export async function resolveKeywordGenres(genreIds, client = tmdb) {
 /**
  * TMDB /discover/{movie,tv} params for a set of options.
  * @param {PickerOptions} options
- * @param {{ providerIds: number[], region: string, page?: number }} ctx
+ * @param {{ providerIds: number[], region: string, page?: number, andKeywordId?: number }} ctx
+ *   `andKeywordId`: one keyword of a keyword-backed mood, required together with the typed subject
+ *   (loadDiscoverPage asks once per keyword).
  */
-export function discoverParams(options, { providerIds, region, page = 1 }) {
+export function discoverParams(options, { providerIds, region, page = 1, andKeywordId }) {
   const tv = options.mediaType === 'tv';
   const { gte, lte } = eraRange(options.era);
   const dateKey = tv ? 'first_air_date' : 'primary_release_date';
@@ -812,16 +817,19 @@ export function discoverParams(options, { providerIds, region, page = 1 }) {
   if (keywordIds.length) params.with_keywords = keywordIds.join('|');
   // A typed subject: every one of them (comma is AND), any id of each. TMDB
   // cannot mix AND and OR in one with_keywords, so one id stands for each
-  // subject, and subjects take the param from keyword-backed genres
-  // (loadDiscoverPage leaves those out of a subject request).
+  // subject when there is more than one thing to require. Beside a
+  // keyword-backed mood that is the subject AND one of the mood's keywords.
   const subjects = pickerSubjects(options.subjects);
-  if (subjects.length) params.with_keywords = subjects.length > 1 ? subjects.map(s => s.ids[0]).join(',') : subjects[0].ids.join('|');
+  if (subjects.length && andKeywordId) params.with_keywords = [...subjects.map(s => s.ids[0]), andKeywordId].join(',');
+  else if (subjects.length) params.with_keywords = subjects.length > 1 ? subjects.map(s => s.ids[0]).join(',') : subjects[0].ids.join('|');
   // "Like Succession", once its details are read (resolvePickerLike): any of
   // its keywords, and its genres when it is the same kind of title and no
   // mood was asked for (movie and TV genre ids differ; keywords are shared).
-  // A typed subject keeps with_keywords.
+  // A typed subject keeps with_keywords, and so does a keyword-backed mood
+  // ("a scary show like Succession"): the mood is what was asked for, and the
+  // title's genres still shape the search.
   const like = /** @type {PickerLikeResolved|null|undefined} */ (options.like);
-  if (like?.keywordIds?.length && !subjects.length) params.with_keywords = like.keywordIds.slice(0, LIKE_KEYWORDS).join('|');
+  if (like?.keywordIds?.length && !subjects.length && !keywordIds.length) params.with_keywords = like.keywordIds.slice(0, LIKE_KEYWORDS).join('|');
   if (like?.genreIds?.length && !real.length && like.mediaType === options.mediaType) params.with_genres = like.genreIds.slice(0, LIKE_GENRES).join(',');
   if (without.length) params.without_genres = [...new Set(without)].join(',');
   if (gte) params[`${dateKey}.gte`] = gte;
@@ -1073,29 +1081,36 @@ export async function loadDiscoverPage({
   options: asked, providerIds, region, page = 1, excludeIds = new Set(), savedIds = new Set(),
   client = tmdb, gapMs = GAP_MS,
 }) {
-  // With a typed subject, with_keywords is the subject's (discoverParams), so
-  // the keyword-backed genres (Horror, Romance and Thriller for shows) cannot
-  // be asked for in the same query and are left out: "a scary show about
-  // zoos" finds shows about zoos. pickReason only names a mood a pick has.
-  // The same goes for "like Succession", whose keywords take the param.
-  const options = pickerSubjects(asked.subjects).length || asked.like
-    ? { ...asked, genreIds: asked.genreIds.filter(id => !isKeywordGenre(id)) }
-    : asked;
+  const options = asked;
   const type = options.mediaType;
   const fetchPage = type === 'tv' ? client.discoverTV : client.discoverMovies;
   // Real genres and keyword-backed ones are separate queries, merged: TMDB
   // would AND with_genres and with_keywords, but the viewer asked for either.
   const real = options.genreIds.filter(id => !isKeywordGenre(id));
   const keyword = options.genreIds.filter(isKeywordGenre);
-  const queries = keyword.length && real.length
+  /** @type {Array<PickerOptions & { andKeywordId?: number }>} */
+  let queries = keyword.length && real.length
     ? [{ ...options, genreIds: real }, { ...options, genreIds: keyword }]
     : [options];
+  // A typed subject beside a keyword-backed mood ("a scary show about zoos").
+  // with_keywords is one list, all AND or all OR, and this needs both: the
+  // subject AND any of the mood's keywords. So the mood's query becomes one
+  // per keyword, each "subject AND that keyword", merged like the rest.
+  if (keyword.length && pickerSubjects(options.subjects).length) {
+    const moodQuery = { ...options, genreIds: keyword };
+    queries = [
+      ...(real.length ? [{ ...options, genreIds: real }] : []),
+      ...keywordIdsFor(moodQuery).slice(0, SUBJECT_MOOD_QUERIES).map(id => ({ ...moodQuery, andKeywordId: id })),
+    ];
+    // TMDB has no keyword for the mood: it matches nothing, as below.
+    if (!queries.length) queries = [moodQuery];
+  }
   const pages = await Promise.all(queries.map(async (q) => {
     const kw = q.genreIds.filter(isKeywordGenre);
     // A keyword genre TMDB has no keyword for matches nothing, rather than
     // dropping the filter and returning everything.
     if (kw.length && !keywordIdsFor(q).length) return { results: [], total_pages: 0, kwGenres: kw };
-    const res = await fetchPage(discoverParams(q, { providerIds, region, page })).catch(() => null);
+    const res = await fetchPage(discoverParams(q, { providerIds, region, page, andKeywordId: q.andKeywordId })).catch(() => null);
     if (!res) throw new Error('Could not load titles from TMDB');
     return { ...res, kwGenres: kw };
   }));

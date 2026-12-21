@@ -147,6 +147,8 @@ const FILLER = new Set(`a an the some something anything thing things one ones
  * @property {boolean} unread True when words were left over that no rule understood.
  * @property {string[]} subjects Left-over phrases that may say what it is about ("zoos"), most likely first.
  * @property {string|null} like The words after "like", when they may name a title ("succession").
+ * @property {string|null} maybeLike The words after "like" when the rules read all of them but they look like a
+ *   title ("scary movie"). Still in the sentence; a title search decides.
  */
 
 /**
@@ -155,24 +157,42 @@ const FILLER = new Set(`a an the some something anything thing things one ones
  * show" should not inherit the last pick's 90s filter.
  *
  * @param {unknown} text
- * @param {{ hasServices?: boolean, hasWatchlist?: boolean, now?: Date, assumeType?: 'movie'|'tv' }} [ctx]
+ * @param {{ hasServices?: boolean, hasWatchlist?: boolean, now?: Date, assumeType?: 'movie'|'tv', titleAfterLike?: boolean }} [ctx]
  *   `assumeType`: what to pick when the sentence does not say movie or show (the kind of the title in
  *   "like Succession"). Lengths and moods are read for that kind.
+ *   `titleAfterLike`: the words after "like" are known to be a title, so they are cut out whatever they say.
  * @returns {PickerTextRead}
  */
-export function readPickerText(text, { hasServices = false, hasWatchlist = false, now = new Date(), assumeType = 'movie' } = {}) {
-  let rest = ` ${cleanPickerText(text).toLowerCase().replace(/[’‘]/g, "'").replace(/½/g, '.5')} `;
+export function readPickerText(text, { hasServices = false, hasWatchlist = false, now = new Date(), assumeType = 'movie', titleAfterLike = false } = {}) {
+  // As typed, to see capitals and quotes; `rest` is the same text in lower case.
+  const typed = ` ${cleanPickerText(text).replace(/[’‘]/g, "'").replace(/[“”]/g, '"')} `;
+  let rest = typed.toLowerCase();
 
   // "Like Succession", before anything else: a title's words are not a
   // request ("like The Good Place" does not ask for a good rating). Up to the
-  // next clause. Not "I'd like a comedy", and not words the rules can read in
-  // full on their own ("something like a thriller").
+  // next clause. Not "I'd like a comedy".
+  //
+  // Words the rules cannot read in full are taken as a title straight away.
+  // Words they can read in full are either a title ("like Scary Movie", "like
+  // It") or a description ("like a thriller"), and only a title search can
+  // tell. Those are left in the sentence and offered as `maybeLike` when they
+  // look like a title; pickerRequestFromText searches, and reads the sentence
+  // again with `titleAfterLike` once a title of exactly that name is found.
   let like = null;
+  let maybeLike = null;
   const named = rest.match(/ (\S+ )?(?:like|similar to) (.+?)(?= (?:but|under|less than|shorter than|from the|on my|on any|about|with|featuring|involving|that's|that is|only|for the|for my)\b|[,.;!?]| $)/);
-  if (named && !LIKE_AS_VERB.has((named[1] ?? '').trim()) && readPickerText(named[2], { now }).unread) {
-    like = named[2].trim();
-    rest = `${rest.slice(0, named.index)} ${named[1] ?? ''}, ${rest.slice(/** @type {number} */ (named.index) + named[0].length)}`;
+  if (named && !LIKE_AS_VERB.has((named[1] ?? '').trim())) {
+    const end = /** @type {number} */ (named.index) + named[0].length;
+    const asTyped = typed.slice(end - named[2].length, end).trim();
+    const words = named[2].replace(/^["']+|["']+$/g, '').trim();
+    if (words && (titleAfterLike || readPickerText(words, { now }).unread)) {
+      like = words;
+      rest = `${rest.slice(0, named.index)} ${named[1] ?? ''}, ${rest.slice(end)}`;
+    } else if (words && looksLikeTitle(asTyped)) {
+      maybeLike = words;
+    }
   }
+  rest = rest.replace(/["]/g, ' ').replace(/½/g, '.5');
   /** Cut a match out of the sentence and return it. @param {RegExp} re */
   const take = (re) => {
     const m = rest.match(re);
@@ -298,11 +318,26 @@ export function readPickerText(text, { hasServices = false, hasWatchlist = false
     .split(/[^a-z0-9']+/)
     .filter(w => w.length > 1 && !FILLER.has(w));
 
-  return { options, matched, moods: kept, unread: feelGood || left.length > 0, subjects: subjectPhrases(rest, matched.length > 0), like };
+  return { options, matched, moods: kept, unread: feelGood || left.length > 0, subjects: subjectPhrases(rest, matched.length > 0), like, maybeLike };
 }
 
 /** Words before "like" that make it a verb ("I'd like", "feel like"), not a comparison. */
 const LIKE_AS_VERB = new Set(["i", "i'd", "we", "we'd", "you", "would", "feel", "feels", "felt", "really", "also", "do", "don't", "who", "that"]);
+
+/**
+ * Whether words the rules can read in full still look like a title, as they
+ * were typed. A capital or quotes say so ("like It", "like 'up'"). In lower
+ * case, as people type on a phone, two or more words that do not read as a
+ * description: no "a" or "some" in front, and not a plural ("scary movie" is
+ * a title, "a scary movie" and "scary movies" are descriptions). One lower-case
+ * word is never taken as a title: "like horror" is a genre.
+ * @param {string} asTyped
+ */
+function looksLikeTitle(asTyped) {
+  if (/^["']/.test(asTyped) || /^[A-Z]/.test(asTyped)) return true;
+  const words = asTyped.split(' ');
+  return words.length >= 2 && !/^(?:a|an|some|any|more|other|those|these|that|this|my|our)$/.test(words[0]) && !/[^s]s$/.test(asTyped);
+}
 
 /** A title as it is compared: lower case, no punctuation, no leading article. @param {unknown} title */
 const plainTitle = (title) => String(title ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/^(?:the|a|an) /, '');
@@ -553,16 +588,20 @@ export async function pickerRequestFromText(text, { hasServices = false, hasWatc
   if (!prompt) return null;
   let read = readPickerText(prompt, { hasServices, hasWatchlist });
   // "Like Succession". Never rejects: a title that is not found, or a search
-  // that fails, leaves the rest of the sentence standing.
-  if (findTitle && read.like) {
-    const saidType = read.matched.includes('type');
-    const like = await Promise.resolve().then(() => findTitle(/** @type {string} */ (read.like), saidType ? read.options.mediaType : null)).catch(() => null);
-    // No movie or show said: it is the title's kind, and the sentence is read
-    // again for that kind (a show's lengths and moods are not a movie's).
-    if (like && !saidType && like.mediaType !== read.options.mediaType) {
-      read = readPickerText(prompt, { hasServices, hasWatchlist, assumeType: like.mediaType });
-    }
+  // that fails, leaves the rest of the sentence standing. For words that may
+  // or may not be a title ("like Scary Movie"), the sentence is read both
+  // ways and the title's reading is used only when the search finds one.
+  const cut = read.like ? read
+    : read.maybeLike ? readPickerText(prompt, { hasServices, hasWatchlist, titleAfterLike: true }) : null;
+  if (findTitle && cut?.like) {
+    const saidType = cut.matched.includes('type');
+    const like = await Promise.resolve().then(() => findTitle(/** @type {string} */ (cut.like), saidType ? cut.options.mediaType : null)).catch(() => null);
     if (like) {
+      // No movie or show said: it is the title's kind, and the sentence is
+      // read again for that kind (a show's lengths and moods are not a movie's).
+      read = !saidType && like.mediaType !== cut.options.mediaType
+        ? readPickerText(prompt, { hasServices, hasWatchlist, titleAfterLike: true, assumeType: like.mediaType })
+        : cut;
       read.options.like = like;
       read.matched.push('like');
     }

@@ -61,10 +61,9 @@ export function showsOnProfile(visibility) {
 
 /* A TMDB number names a movie and an unrelated show, so every question a list
    asks about one of its titles is (media type, number), through the same
-   helpers the watchlist uses (userMedia.js). The table itself is keyed on
-   (list_id, tmdb_id) alone, so a list can hold a number only once: a movie and
-   a show that share one cannot both be on the same list. The helpers below let
-   the hook refuse the second one, rather than overwrite the first. */
+   helpers the watchlist uses (userMedia.js). The table is keyed on
+   (list_id, media_type, tmdb_id), so a movie and a show that share a number can
+   both be on the same list. */
 
 /**
  * Is this title on the list? Pass the item (or a media type) as `ref`; with
@@ -99,12 +98,12 @@ export function listItemsWithout(list, tmdbId, ref) {
 }
 
 /**
- * True when the list already holds this number as a different title of the
- * other type. The database key cannot hold both, and an upsert would replace
- * the one that is there, so the caller must not write.
+ * True when the list holds this number only as a different title of the
+ * other type, so a typed remove aimed at `ref` has nothing to take and must not
+ * delete by number.
  * @param {{ items?: any[] } | null | undefined} list
  * @param {number | string} tmdbId
- * @param {import('./userMedia.js').TitleRef} ref the title being added
+ * @param {import('./userMedia.js').TitleRef} ref the title meant
  */
 export function listHoldsOtherTitle(list, tmdbId, ref) {
   return heldOnlyAsOtherType(list?.items || [], tmdbId, ref);
