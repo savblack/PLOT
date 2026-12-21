@@ -34,6 +34,7 @@ test('alpha turns a solid token into the rgba() string the Stage B screens used 
   assert.equal(alpha(colors.light.imageInk, 0.55), 'rgba(41,41,36,0.55)');
   assert.equal(alpha(colors.light.imageShade, 0), 'rgba(26,20,18,0)');
   assert.equal(alpha(colors.light.imageScrimSolid, 0.92), 'rgba(20,18,16,0.92)');
+  assert.equal(alpha(colors.light.imageDim, 0.55), 'rgba(18,15,18,0.55)');
   assert.equal(alpha(colors.light.imageTextPrimary, 0.32), 'rgba(248,242,234,0.32)');
   assert.equal(alpha(colors.light.surface, 0.62), 'rgba(255,252,247,0.62)');
   assert.equal(alpha(colors.dark.surface, 0.4), 'rgba(25,25,25,0.4)');

@@ -1,6 +1,5 @@
 {
-  "apps/mobile/app/(app)/_layout.tsx": 3,
-  "apps/mobile/app/(app)/for-you.tsx": 1,
+  "apps/mobile/app/(app)/_layout.tsx": 2,
   "apps/mobile/app/(app)/settings.tsx": 1,
   "apps/mobile/app/(auth)/index.tsx": 13,
   "apps/mobile/app/onboarding/seed.tsx": 1,
@@ -8,22 +7,15 @@
   "apps/mobile/components/ImportSourceIcon.tsx": 10,
   "apps/mobile/components/MediaPanel.tsx": 1,
   "apps/mobile/components/share/ShareCardView.tsx": 23,
-  "apps/mobile/components/stageB/DescribeBar.tsx": 1,
-  "apps/mobile/components/stageB/ForYouStageB.tsx": 1,
-  "apps/mobile/lib/sectionOpenState.ts": 1,
-  "apps/web/src/components/AppShell.jsx": 1,
   "apps/web/src/components/ErrorBoundary.jsx": 8,
   "apps/web/src/components/ImportSourceIcon.jsx": 10,
   "apps/web/src/components/ImportView.jsx": 18,
   "apps/web/src/components/ShareCard.css": 22,
-  "apps/web/src/components/stageB/ForYouView.jsx": 1,
-  "apps/web/src/components/stageB/StageBNav.jsx": 1,
   "apps/web/src/pages/AuthCallbackPage.jsx": 2,
   "apps/web/src/pages/AuthPage.css": 5,
   "apps/web/src/pages/AuthPage.jsx": 4,
   "apps/web/src/pages/LegalPage.css": 9,
   "apps/web/src/pages/PublicProfilePage.jsx": 1,
   "apps/web/src/pages/TraktCallbackPage.jsx": 3,
-  "apps/web/src/router.jsx": 1,
-  "apps/web/src/styles/app.css": 2
+  "apps/web/src/styles/app.css": 1
 }

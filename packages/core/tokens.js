@@ -47,6 +47,8 @@ export const colors = {
     imageShade: '#1A1412',
     // imageScrim's colour at full strength, for gradient stops and hover.
     imageScrimSolid: '#141210',
+    // The dim behind a bottom sheet over a Stage B screen (the describe sheet).
+    imageDim: '#120F12',
     // The title page hero before its backdrop arrives.
     imageHeroGround: '#3A3832',
     border: 'rgba(41,41,36,0.08)',
