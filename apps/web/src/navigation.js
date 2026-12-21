@@ -1,6 +1,5 @@
 // Shim — the nav definition lives in @plot/core so web and mobile read one list.
 import { APP_NAV_ITEMS as CORE_NAV_ITEMS } from '@plot/core/navigation.js';
-import { guideInMenu } from '@plot/core/broadcastGuide.js';
 import { SIDEBAR_FIXED_FIRST, orderSidebarItems } from '@plot/core/uiPrefs.js';
 
 export * from '@plot/core/navigation.js';
@@ -16,10 +15,10 @@ const SIDEBAR_BASE_ITEMS = [
 ];
 /**
  * @param {string[] | undefined} order saved ui_prefs.sidebar
- * @param {string | null | undefined} [region] profile.region: Guide only where it has listings
+ * @param {string | null | undefined} [_region] unused; callers still pass profile.region
  */
-export const sidebarNavItems = (order, region) => orderSidebarItems(
-  SIDEBAR_BASE_ITEMS.filter(item => item.id !== 'guide' || guideInMenu(region)),
+export const sidebarNavItems = (order, _region) => orderSidebarItems(
+  SIDEBAR_BASE_ITEMS,
   order,
 );
 /** The items the viewer can move, in their current order (everything but the fixed Search). */

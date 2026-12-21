@@ -127,8 +127,10 @@ Left running on purpose:
   `smart-list-digest` and `refresh-premium-badges`. (`episode-drop-alerts` was
   on this list until it was removed on 2026-12-18, see
   `docs/features/episode-drop-times.md`.)
-- `.github/workflows/broadcast-guide.yml` (TV guide listings) was already
-  switched off in GitHub on 2026-11-16 (`GUIDE_ENABLED`).
+- The TV guide was deleted from the code on 2026-12-21 (Savannah), including
+  its listings refresh workflow. The `broadcast_preferences` table, the
+  `broadcast-guide` storage bucket and its migration are still in the database
+  and need a separate, confirmed migration to remove.
 
 Insights, New Releases, Browse, Talent pages, Top 5, custom looks and the
 community page have no scheduled or server-rendered work of their own.

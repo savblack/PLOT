@@ -1,4 +1,3 @@
-import { useBroadcastPreferences } from '@plot/core/useBroadcastPreferences.js';
 import { usePrivateNotes } from '@plot/core/usePrivateNotes.js';
 import { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
@@ -395,7 +394,6 @@ export default function App() {
      Each result goes through useShallowStable: the hooks return a new object
      on every render, and the context value below is only worth memoising if
      the things inside it keep their identity while nothing in them changed. */
-  const broadcastPreferences = useShallowStable(useBroadcastPreferences(user?.id));
   const watchlist    = useShallowStable(useWatchlist(user?.id));
   const privateNotes = useShallowStable(usePrivateNotes(user?.id));
   const watching     = useShallowStable(useWatching(user?.id));
@@ -484,7 +482,6 @@ export default function App() {
   // search box opening, the once-a-minute session tick), and each of those
   // redrew every reader in the app.
   const ctx = useMemo(() => ({
-    broadcastPreferences,
     user,
     profile,
     themeMode,
@@ -507,7 +504,7 @@ export default function App() {
     uiPrefs,
     screenReadOnly,
   }), [
-    broadcastPreferences, user, profile, themeMode, themeFamily, setThemeMode, setThemeFamily,
+    user, profile, themeMode, themeFamily, setThemeMode, setThemeFamily,
     openPanel, closePanel, openSearch, navigateTo, watchlist, privateNotes, watching, history,
     accountValue, reminders, topLists, customLists, refreshProfile, uiPrefs, screenReadOnly,
   ]);

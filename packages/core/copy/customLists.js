@@ -77,7 +77,6 @@ export const CUSTOM_LISTS = Object.freeze({
     bar: 'Selected titles',
     hint: 'Tap titles to select them',
     count: (n) => `${n} selected`,
-    // Not plain "Select all" / "Clear selection": broadcastGuide.js owns those.
     selectAll: 'Select all titles',
     clearAll: 'Deselect all',
     addToList: 'Add to list…',

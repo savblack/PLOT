@@ -34,7 +34,6 @@ import { useGenres } from '@plot/core/useGenres.js';
 import { ALL_TYPES, filterByType, filterByGenre } from '@plot/core/mediaFilters.js';
 import { parseGenreBrowse } from '@plot/core/browse.js';
 import GroupedFilterMenu from '../../components/GroupedFilterMenu';
-import GuideView from '../../components/GuideView';
 import { excludeKidsContent } from '@plot/core/tmdb.js';
 import { posterUrl, backdropUrl, Palette, fontFamily, fontSize, spacing, radii, iconButtonSize } from '../../lib/tokens';
 import { displayBackdropPath, displayPosterPath } from '@plot/core/artwork.js';
