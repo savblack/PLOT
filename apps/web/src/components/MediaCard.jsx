@@ -2,7 +2,7 @@ import { posterUrl, backdropUrl, logoUrl } from '../utils/images.js';
 import { displayBackdropPath, displayPosterPath } from '@plot/core/artwork.js';
 import { useUserArtwork } from '@plot/core/useUserArtwork.js';
 import { cardMetaLine } from '@plot/core/media.js';
-import { SaveButton, FavoriteButton } from './TitleActions.jsx';
+import { SaveButton } from './TitleActions.jsx';
 
 /* The poster card used by the release rails (Calendar's "All releases"; it
    was Upcoming's card). Moved out of GuideView when Upcoming left that file. */
@@ -22,7 +22,6 @@ export default function MediaCard({ item, openPanel, providerLogo, watchlist }) 
           ? <img src={img} alt={title} loading="lazy" />
           : <div className="media-card-img-placeholder" />
         }
-        <FavoriteButton item={item} />
         <SaveButton item={item} watchlist={watchlist} />
         {providerLogo && (
           <div className="platform-badge">

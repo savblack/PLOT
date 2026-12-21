@@ -2,7 +2,7 @@
 // addressed by one key so the overview and the list page agree on what
 // exists. Custom lists are keyed by id; the built-in lists by name.
 
-/** @typedef {'want' | 'favorites'} BuiltInKey */
+/** @typedef {'want'} BuiltInKey */
 
 /* Personal ranked lists have five slots on every client and in the database. */
 export const TOP_LIST_SIZE = 5;

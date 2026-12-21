@@ -17,8 +17,6 @@ import { pickKind } from '@plot/core/onboardingPick5.js';
 import { nextRating } from '@plot/core/ratings.js';
 import { clearUndo } from '@plot/core/undo.js';
 import { localDateStr } from '@plot/core/date.js';
-import { favoriteWords } from '@plot/core/spelling.js';
-import { FAVOURITES_ENABLED } from '@plot/core/features.js';
 import {
   episodeTickPlan, splitTitleOffers, titleDetailRows, titleEpisodeRows, titleFacts, titleInTheaters,
   titleOpeningSeason, titleSeasonNumbers, titleStageBKind, titleStatus,
@@ -102,7 +100,7 @@ function useSeasonEpisodes(tvId, season) {
 }
 
 export default function TitleStageB({ itemId, itemType, initialListOpen = false, closing, onClose }) {
-  const { watchlist, watching, history, favorites, customLists, user, profile, openPanel, screenReadOnly } = useApp();
+  const { watchlist, watching, history, customLists, user, profile, openPanel, screenReadOnly } = useApp();
   const { shareTitle, copied } = useShareTitle();
   const isMovie = itemType === 'movie';
   const { details, watch, certification, state, retry } = useTitleDetails(itemId, itemType, profile?.region);
@@ -288,11 +286,8 @@ export default function TitleStageB({ itemId, itemType, initialListOpen = false,
     if (!ok && !list.on) setListError(T.listsError);
     setListBusy(null);
   };
-  const isFavorite = favorites.isFavorite(itemId);
-  const favoriteLabels = favoriteWords(profile?.region);
   const menu = [
     !screenReadOnly && { label: T.addToList, onClick: () => { setListError(''); setListsOpenFor(titleKey); } },
-    FAVOURITES_ENABLED && (!screenReadOnly || isFavorite) && { label: isFavorite ? favoriteLabels.un : favoriteLabels.noun, onClick: () => favorites.toggleFavorite(item) },
     // A show can be marked watched without being started first.
     !isMovie && !screenReadOnly && (status === 'none' || status === 'want') && { label: T.markWatched, onClick: () => run(() => logWatched(false)) },
     // A saved title's "Want to watch" button is hidden once it is being watched or is watched.

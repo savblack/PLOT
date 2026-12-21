@@ -162,7 +162,6 @@ const router = createBrowserRouter([
       // Stage B draws the profile itself (yours and a visitor's); the three sub-pages below are unchanged.
       { path: 'u/:username', element: gated(PUBLIC_PROFILES_ENABLED, STAGE_B_ENABLED ? <PublicProfileStageB /> : <PublicProfilePage />) },
       { path: 'u/:username/history', element: gated(PUBLIC_PROFILES_ENABLED, <ProfileSectionPage section="history" />) },
-      { path: 'u/:username/favourites', element: gated(PUBLIC_PROFILES_ENABLED, <ProfileSectionPage section="favourites" />) },
       { path: 'u/:username/lists', element: gated(PUBLIC_PROFILES_ENABLED, <ProfileSectionPage section="lists" />) },
       { path: 'home',     element: wrap(<HomeRoute />) },
       { path: 'new-releases', element: gated(NEW_RELEASES_PAGE_ENABLED, <NewReleasesView />) },

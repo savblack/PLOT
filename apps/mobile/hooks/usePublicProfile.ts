@@ -34,7 +34,6 @@ export interface PublicProfileState {
   recent: ProfilePoster[];
   topMovies: ProfilePoster[];
   topTv: ProfilePoster[];
-  favourites: ProfilePoster[];
   watching: ProfilePoster[];
   wantToWatch: ProfilePoster[];
   customLists: { id: string; name: string; visibility?: string; items: ProfilePoster[] }[];

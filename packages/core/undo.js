@@ -32,7 +32,6 @@ const UNDO_HARD_CAP_MS = 30_000;
 export const UNDO_ACTIONS = Object.freeze({
   WATCHLIST_REMOVE: 'watchlist_remove',
   LIST_ITEM_REMOVE: 'list_item_remove',
-  FAVOURITE_REMOVE: 'favourite_remove',
   HISTORY_REMOVE:   'history_remove',
   WATCHING_STOP:    'watching_stop',
   WATCH_PROGRESS:   'watch_progress',
@@ -223,10 +222,8 @@ const OUTCOME_MS = { restored: 1800, failed: 4000 };
  * Everything the toast does except draw itself, shared by web and mobile:
  * the countdown (paused while the viewer is hovering, focused or pressing),
  * the brief "Restored." / "Could not undo" line afterwards, and the message.
- *
- * @param {{ region?: string }} [opts] the viewer's own profile region
  */
-export function useUndoToast({ region } = {}) {
+export function useUndoToast() {
   const offer = useUndo();
   const [outcome, setOutcome] = useState(/** @type {'restored'|'failed'|null} */ (null));
   const [paused, setPaused] = useState(false);
@@ -273,7 +270,7 @@ export function useUndoToast({ region } = {}) {
     offer,
     outcome,
     failed: !offer && outcome === 'failed',
-    message: offer ? UNDO.message(offer, region) : outcome ? UNDO[outcome] : '',
+    message: offer ? UNDO.message(offer) : outcome ? UNDO[outcome] : '',
     undo, dismiss, pause, resume,
   };
 }
@@ -288,7 +285,6 @@ export function useUndoToast({ region } = {}) {
 const RESTORE_COLUMNS = {
   list_items:             ['list_id', 'user_id', 'tmdb_id', 'media_type', 'title', 'poster_path', 'release_date', 'genre_ids', 'provider_ids', 'streaming_date', 'created_at'],
   user_custom_list_items: ['list_id', 'user_id', 'tmdb_id', 'media_type', 'title', 'poster_path', 'genre_ids', 'added_at'],
-  user_favourites:        ['user_id', 'tmdb_id', 'media_type', 'title', 'poster_path', 'genre_ids', 'created_at'],
   watching_progress:      ['user_id', 'tmdb_id', 'title', 'poster_path', 'release_date', 'genre_ids', 'current_season', 'current_episode', 'total_seasons', 'total_episodes', 'started_at', 'updated_at'],
 };
 
