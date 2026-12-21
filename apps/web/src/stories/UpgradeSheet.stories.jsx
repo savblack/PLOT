@@ -2,6 +2,7 @@ import { COMMON } from '@plot/core/copy/common.js';
 import { expect, fireEvent, waitFor, within } from 'storybook/test';
 import { MemoryRouter } from 'react-router-dom';
 import { PLANS_PAGE } from '@plot/core/copy/plansPage.js';
+import { SETTINGS_STAGE_B } from '@plot/core/copy/settingsStageB.js';
 import { AppContext } from '../hooks/useApp.js';
 import UpgradeSheet, { UpgradeSheetView } from '../components/UpgradeSheet.jsx';
 import PremiumPurchaseAction from '../components/PremiumPurchaseAction.jsx';
@@ -36,11 +37,14 @@ export const ReverseTabStaysInside = {
   tags: ['interaction-test'],
   play: async () => {
     const body = within(document.body);
-    const dialog = body.getByRole('dialog');
+    // The Stage B sheet loads on demand, and its last control, Not now, draws with the offer,
+    // so wait for both before pressing Shift+Tab.
+    const dialog = await body.findByRole('dialog', {}, { timeout: 5000 });
+    const notNow = await body.findByRole('button', { name: SETTINGS_STAGE_B.paywall.notNow }, { timeout: 5000 });
     await waitFor(() => expect(dialog).toHaveFocus());
     fireEvent.keyDown(document.activeElement, { key: 'Tab', shiftKey: true });
-    // The last control is See everything; Cancel in the header is the first.
-    await expect(body.getByRole('button', { name: PLANS_PAGE.upgradeSheet.seeAll })).toHaveFocus();
+    // The last control is Not now; the first is the close control.
+    await expect(notNow).toHaveFocus();
   },
 };
 

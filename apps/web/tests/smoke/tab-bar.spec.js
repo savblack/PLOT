@@ -2,71 +2,96 @@ import { test, expect } from '@playwright/test';
 
 const url = '/tests/smoke/fixtures/tab-bar.html';
 
-test('a phone gets a bottom tab bar with the three everyday places and More', async ({ page }) => {
+// Stage B (STAGE_B_ENABLED): a top bar with the wordmark, a pill of
+// destinations (desktop) and the round Search button; on a phone the same
+// destinations sit in a floating bottom bar, icons only. There is no More
+// button and no sidebar. Destinations are links, not buttons.
+const phoneBar = page => page.getByRole('navigation', { name: 'Main navigation, bottom bar' });
+const pillNav = page => page.getByRole('navigation', { name: 'Main navigation', exact: true });
+
+test('a phone gets a bottom tab bar with the four everyday places, and Search beside the account', async ({ page }) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto(url);
 
-  const bar = page.getByRole('navigation', { name: 'Main navigation' });
+  const bar = phoneBar(page);
   await expect(bar).toBeVisible();
-  // Each tab shows its name under the icon (Nov 20), and that word is its name.
-  await expect(bar.getByRole('button')).toHaveCount(4);
-  for (const name of ['Home', 'Calendar', 'Library', 'More']) {
-    await expect(bar.getByRole('button', { name, exact: true })).toBeVisible();
+  // Icons only on a phone, so each link's name is its aria-label.
+  await expect(bar.getByRole('link')).toHaveCount(4);
+  for (const name of ['Home', 'Library', 'For You', 'Calendar']) {
+    await expect(bar.getByRole('link', { name, exact: true })).toBeVisible();
   }
-  await expect(bar.getByRole('button')).toHaveText(['Home', 'Calendar', 'Library', 'More']);
-  await expect(bar.getByRole('button', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
+  await expect(bar.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
+  // The pill of labelled destinations is for wide screens only.
+  await expect(pillNav(page)).toBeHidden();
 
   // One tap moves between places.
-  await bar.getByRole('button', { name: 'Calendar' }).click();
+  await bar.getByRole('link', { name: 'Calendar' }).click();
   await expect(page.getByTestId('view')).toHaveText('calendar');
-  await expect(bar.getByRole('button', { name: 'Calendar' })).toHaveAttribute('aria-current', 'page');
-  await expect(bar.getByRole('button', { name: 'Home' })).not.toHaveAttribute('aria-current', 'page');
+  await expect(bar.getByRole('link', { name: 'Calendar' })).toHaveAttribute('aria-current', 'page');
+  await expect(bar.getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current', 'page');
 
-  // The bar sits at the bottom edge and the page ends above it.
+  // The bar floats just above the bottom edge.
   const box = await bar.boundingBox();
-  expect(Math.round(box.y + box.height)).toBe(800);
-  await page.getByTestId('last-line').scrollIntoViewIfNeeded();
-  const last = await page.getByTestId('last-line').boundingBox();
-  expect(last.y + last.height).toBeLessThanOrEqual(box.y + 1);
+  expect(box.y + box.height).toBeLessThanOrEqual(800);
+  expect(800 - (box.y + box.height)).toBeLessThanOrEqual(24);
 
-  // The old menu button is gone from the header; search is still there.
+  // No menu button in the header (the old More drawer is gone). Search is the
+  // round button at the top, and in Stage B it opens the Search page.
   await expect(page.getByRole('button', { name: 'Open menu' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Open search' }).click();
-  await expect(page.getByTestId('searches')).toHaveText('1');
+  await page.getByRole('link', { name: 'Search', exact: true }).click();
+  await expect(page.getByTestId('view')).toHaveText('search');
   expect(errors).toEqual([]);
 });
 
-test('More opens the menu with everything that is not a tab, in the saved order', async ({ page }) => {
+// KNOWN STAGE B BUG, reported 21 Dec 2026: the page should end above the
+// floating bar, but it ends 20px under it. StageBNav.css sets --tabbar-h: 88px
+// on .app-shell--stage-b, but --bottom-inset is defined on :root as
+// var(--tabbar-h) (tokens.css), so it resolves to 56px before the shell's
+// override. .app-main then stopped 56px from the bottom while the bar's top edge
+// is 76px up. StageBNav.css now sets --bottom-inset on the shell too.
+test('on a phone the page ends above the floating bar', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto(url);
-  const bar = page.getByRole('navigation', { name: 'Main navigation' });
-  await bar.getByRole('button', { name: 'More' }).click();
-
-  const menu = page.locator('#app-nav-drawer');
-  await expect(menu).toHaveClass(/open/);
-  // The saved order puts Watch together first, but Watch Together and Compare
-  // are off by default (pivot cut), so neither is listed. The tabs are not
-  // repeated here. New Releases and Insights are hidden too (their switches in
-  // @plot/core/features.js are off), which leaves Decide.
-  await expect(menu.locator('.nav-drawer-nav .nav-drawer-label')).toHaveText(['Decide']);
-  await expect(menu.getByRole('button', { name: 'Settings' })).toBeVisible();
-
-  await menu.getByRole('button', { name: 'Decide' }).click();
-  await expect(page.getByTestId('view')).toHaveText('tonight');
-  await expect(menu).not.toHaveClass(/open/);
-  // No tab is marked current while a menu page is showing, but More is lit,
-  // so the bar still says where you are.
-  await expect(bar.locator('[aria-current="page"]')).toHaveCount(0);
-  await expect(bar.getByRole('button', { name: 'More' })).toHaveClass(/active/);
-  await expect(bar.getByRole('button', { name: 'Home' })).not.toHaveClass(/active/);
+  const box = await phoneBar(page).boundingBox();
+  await page.getByTestId('last-line').scrollIntoViewIfNeeded();
+  const last = await page.getByTestId('last-line').boundingBox();
+  expect(last.y + last.height).toBeLessThanOrEqual(box.y + 1);
 });
 
-test('at sidebar width there is no tab bar', async ({ page }) => {
+// Stage B replaces the More menu with the avatar's account menu (covered in
+// go-premium.spec.js) and has no extra pages in the bar. What is kept from the
+// old test: while a page that is not a tab is showing, no tab is marked
+// current, so the bar still says where you are.
+test('on a page that is not a tab, no tab is lit; the round Search button is', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto(url);
+  const bar = phoneBar(page);
+  const search = page.getByRole('link', { name: 'Search', exact: true });
+  await expect(search).not.toHaveAttribute('aria-current', 'page');
+
+  await search.click();
+  await expect(page.getByTestId('view')).toHaveText('search');
+  await expect(search).toHaveAttribute('aria-current', 'page');
+  await expect(bar.locator('[aria-current="page"]')).toHaveCount(0);
+
+  await bar.getByRole('link', { name: 'Home' }).click();
+  await expect(page.getByTestId('view')).toHaveText('home');
+  await expect(bar.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
+  await expect(search).not.toHaveAttribute('aria-current', 'page');
+});
+
+test('at sidebar width there is no tab bar and no sidebar, only the top bar with a labelled pill', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(url);
-  await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeHidden();
+  await expect(phoneBar(page)).toBeHidden();
+  await expect(page.locator('.app-sidebar')).toHaveCount(0);
+  const pill = pillNav(page);
+  await expect(pill).toBeVisible();
+  await expect(pill.getByRole('link')).toHaveText(['Home', 'Library', 'For You', 'Calendar']);
+  await expect(pill.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('link', { name: 'Search', exact: true })).toBeVisible();
 });
 
 test('on a phone, Filters is a button in the top bar and nothing else sits above the tab bar', async ({ page }) => {
@@ -80,7 +105,7 @@ test('on a phone, Filters is a button in the top bar and nothing else sits above
   expect(box.y + box.height).toBeLessThanOrEqual(56);
 
   // The tab bar is the only thing pinned to the bottom: the page ends right above it.
-  const bar = await page.getByRole('navigation', { name: 'Main navigation' }).boundingBox();
+  const bar = await phoneBar(page).boundingBox();
   await page.getByTestId('last-line').scrollIntoViewIfNeeded();
   const last = await page.getByTestId('last-line').boundingBox();
   expect(bar.y - (last.y + last.height)).toBeLessThan(40);

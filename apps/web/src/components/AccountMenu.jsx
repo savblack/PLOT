@@ -18,6 +18,7 @@ import './AccountMenu.css';
 import { PremiumBadge } from './ProfileBadges.jsx';
 import PremiumMark from './PremiumMark.jsx';
 import Avatar from './Avatar.jsx';
+import GoPremiumLink from './GoPremiumLink.jsx';
 
 const A = SETTINGS_VIEW.appearance;
 const S = A.switcher;
@@ -236,6 +237,7 @@ export default function AccountMenu({
           )}
 
           <div className="account-menu-section" role="group">
+            {variant === 'avatar' && <GoPremiumLink profile={profile} placement="account_menu" role="menuitem" className="account-menu-item" onBeforeNavigate={() => close()} />}
             {onNotifications && <button type="button" role="menuitem" className="account-menu-item" onClick={() => select(onNotifications)}>
               <Icon name="bell" size={16} />
               {APP_SHELL.notifications}
