@@ -75,8 +75,13 @@ export function useFreePlan({ userId = null, isPremium = false, source = 'unknow
         plan: {
           ...now.plan,
           freeType: result.freeType,
-          // A choice just made or changed cannot be changed again yet.
-          ...(result.ok && !result.alreadyChosen && now.plan.freeType !== result.freeType ? { canChange: false, canChangeAt: null } : {}),
+          // It has answered, by a row of its own, even when the answer is the
+          // Movies and TV it already had by default (shouldAskFreeType).
+          picked: true,
+          // A choice just made or changed cannot be changed again yet. Not
+          // when the plan only now learns of a row (a default that was
+          // answered Movies and TV, or an answer made on another device).
+          ...(result.ok && !result.alreadyChosen && (now.plan.freeType !== result.freeType || now.plan.picked === false) ? { canChange: false, canChangeAt: null } : {}),
         },
       } : now));
     }
