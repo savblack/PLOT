@@ -28,6 +28,10 @@ run its regenerate command. Never hand-edit the generated side:
 - `media-catalog` (run by `pnpm run lint` with `--check`) — `supabase/functions/_shared/mediaCatalog.generated.js`
   must match `packages/core/mediaCatalog.js`, which the `catalog-search` edge function uses
   (edge functions cannot import core). Edit `mediaCatalog.js`, run `pnpm run media-catalog`.
+- `calendar-feed` (run by `pnpm run lint` with `--check`) — `supabase/functions/_shared/calendarFeed.generated.js`
+  must match `packages/core/calendarFeed.js` (the calendar rules in `calendar.js` and the event wording in
+  `ics.js`), which the `calendar-feed` edge function uses for the Premium live link. Edit core, run
+  `pnpm run calendar-feed`.
 - `signup-links` (run by `pnpm run lint` with `--check`) — `supabase/functions/_shared/signupLinks.generated.js`
   must match `packages/core/signupLinks.js`, which the `title-page` edge function uses for the
   affiliate pills on public title pages. Edit `signupLinks.js`, run

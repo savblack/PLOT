@@ -9,15 +9,33 @@
 // 2026-12-14 audit finding: a TMDB 429 used to be cached as "no episodes" for
 // six hours.
 
-export type SeasonEpisode = { episode_number: number; air_date?: string; name?: string };
+export type SeasonEpisode = { episode_number: number; season_number?: number; air_date?: string; name?: string };
 export type SeasonResult =
   | { ok: true; episodes: SeasonEpisode[] }
   // TMDB could not be read (rate limited twice, 5xx, bad key, timeout, network).
   | { ok: false };
 
+/**
+ * The few fields of a show's TMDB details the calendar rules read: which
+ * season airs next, how long the seasons in between are, and the network.
+ * The rest of the payload is dropped so a cached show stays small.
+ */
+export type ShowDetails = {
+  next_episode_to_air: { season_number?: number } | null;
+  last_episode_to_air: { season_number?: number } | null;
+  number_of_seasons?: number;
+  seasons: Array<{ season_number?: number; episode_count?: number }>;
+  networks: Array<{ name?: string }>;
+};
+export type ShowResult =
+  // `show` is null when TMDB no longer has the show.
+  | { ok: true; show: ShowDetails | null }
+  | { ok: false };
+
 const TMDB_BASE = 'https://api.themoviedb.org/3';
 
-type CacheEntry = { at: number; value: Promise<SeasonResult>; settled?: SeasonResult };
+type Answer<T> = { ok: true; value: T } | { ok: false };
+type CacheEntry<T> = { at: number; value: Promise<Answer<T>>; settled?: Answer<T> };
 
 export type SeasonFetcherOptions = {
   fetchImpl?: typeof fetch;
@@ -38,17 +56,17 @@ export function retryWaitMs(retryAfter: string | null, maxMs: number): number {
 }
 
 /**
- * Per-isolate cache of TMDB season payloads keyed by (show, season). Calendar
- * clients poll a feed about hourly and a feed is up to 500 shows; episode air
- * dates change rarely, so six hours is plenty. In-flight fetches are shared,
- * so overlapping feeds (or one feed listing a show twice) make one request.
+ * Per-isolate cache of TMDB payloads keyed by path. Calendar clients poll a
+ * feed about hourly and a feed is up to 500 shows; episode air dates change
+ * rarely, so six hours is plenty. In-flight fetches are shared, so overlapping
+ * feeds (or one feed listing a show twice) make one request.
  *
- * Only an answer is cached: a 200, or a 4xx that says the season does not
- * exist. A failure is never cached. If an older answer for the same season is
- * still held, the failure returns that instead (stale beats missing) and the
- * next request tries TMDB again.
+ * Only an answer is cached: a 200, or a 4xx that says the thing does not
+ * exist (`missing`). A failure is never cached. If an older answer for the
+ * same path is still held, the failure returns that instead (stale beats
+ * missing) and the next request tries TMDB again.
  */
-export function createSeasonFetcher(options: SeasonFetcherOptions = {}) {
+function createTmdbCache<T>(options: SeasonFetcherOptions, parse: (data: unknown) => T, missing: T) {
   const fetchImpl = options.fetchImpl ?? fetch;
   const ttlMs = options.ttlMs ?? 6 * 60 * 60 * 1000;
   const maxEntries = options.maxEntries ?? 2000;
@@ -56,37 +74,33 @@ export function createSeasonFetcher(options: SeasonFetcherOptions = {}) {
   const maxRetryWaitMs = options.maxRetryWaitMs ?? 3000;
   const now = options.now ?? Date.now;
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
-  const cache = new Map<string, CacheEntry>();
+  const cache = new Map<string, CacheEntry<T>>();
 
-  async function load(tmdbKey: string, tmdbId: number, season: number): Promise<SeasonResult> {
-    const url = `${TMDB_BASE}/tv/${tmdbId}/season/${season}?api_key=${tmdbKey}&language=en-US`;
+  async function load(tmdbKey: string, path: string): Promise<Answer<T>> {
+    const url = `${TMDB_BASE}${path}?api_key=${tmdbKey}&language=en-US`;
     for (let attempt = 0; attempt < 2; attempt++) {
       const res = await fetchImpl(url, { signal: AbortSignal.timeout(timeoutMs) });
-      if (res.ok) {
-        const data = await res.json() as { episodes?: SeasonEpisode[] };
-        return { ok: true, episodes: Array.isArray(data?.episodes) ? data.episodes : [] };
-      }
+      if (res.ok) return { ok: true, value: parse(await res.json()) };
       await res.body?.cancel();
       if (res.status === 429 && attempt === 0) {
         await sleep(retryWaitMs(res.headers.get('retry-after'), maxRetryWaitMs));
         continue;
       }
       // TMDB removed the show, or the stored season number never existed.
-      // That is an answer ("no episodes"), and it will not change in an hour.
-      if (res.status === 404 || res.status === 400 || res.status === 422) return { ok: true, episodes: [] };
+      // That is an answer, and it will not change in an hour.
+      if (res.status === 404 || res.status === 400 || res.status === 422) return { ok: true, value: missing };
       return { ok: false };
     }
     return { ok: false };
   }
 
-  return function fetchSeason(tmdbKey: string, tmdbId: number, season: number): Promise<SeasonResult> {
-    const key = `${tmdbId}:${season}`;
-    const hit = cache.get(key);
+  return function read(tmdbKey: string, path: string): Promise<Answer<T>> {
+    const hit = cache.get(path);
     if (hit && now() - hit.at < ttlMs) return hit.value;
     const stale = hit?.settled;
-    const entry: CacheEntry = { at: now(), value: Promise.resolve({ ok: false } as SeasonResult) };
-    entry.value = load(tmdbKey, tmdbId, season)
-      .catch((): SeasonResult => ({ ok: false })) // network failure or timeout
+    const entry: CacheEntry<T> = { at: now(), value: Promise.resolve({ ok: false } as Answer<T>) };
+    entry.value = load(tmdbKey, path)
+      .catch((): Answer<T> => ({ ok: false })) // network failure or timeout
       .then((result) => {
         if (result.ok) {
           entry.settled = result;
@@ -94,15 +108,60 @@ export function createSeasonFetcher(options: SeasonFetcherOptions = {}) {
         }
         // Never cache a failure. Put the older answer back, already expired,
         // so it is served now and the next request tries TMDB again.
-        if (cache.get(key) === entry) {
-          if (stale) cache.set(key, { at: 0, value: Promise.resolve(stale), settled: stale });
-          else cache.delete(key);
+        if (cache.get(path) === entry) {
+          if (stale) cache.set(path, { at: 0, value: Promise.resolve(stale), settled: stale });
+          else cache.delete(path);
         }
         return stale ?? result;
       });
     if (!hit && cache.size >= maxEntries) cache.delete(cache.keys().next().value!);
-    cache.set(key, entry);
+    cache.set(path, entry);
     return entry.value;
+  };
+}
+
+/** Cached season lookups: (show, season) to its episodes. See createTmdbCache. */
+export function createSeasonFetcher(options: SeasonFetcherOptions = {}) {
+  const read = createTmdbCache<SeasonEpisode[]>(
+    options,
+    (data) => {
+      const episodes = (data as { episodes?: SeasonEpisode[] } | null)?.episodes;
+      return Array.isArray(episodes) ? episodes : [];
+    },
+    [],
+  );
+  return async function fetchSeason(tmdbKey: string, tmdbId: number, season: number): Promise<SeasonResult> {
+    const answer = await read(tmdbKey, `/tv/${tmdbId}/season/${season}`);
+    return answer.ok ? { ok: true, episodes: answer.value } : { ok: false };
+  };
+}
+
+/** Keep only what the calendar rules read from a show's details. */
+export function slimShow(data: unknown): ShowDetails {
+  const raw = (data ?? {}) as Record<string, unknown>;
+  const season = (value: unknown) => {
+    const number = (value as { season_number?: unknown } | null)?.season_number;
+    return value && typeof number === 'number' ? { season_number: number } : null;
+  };
+  const list = (value: unknown) => (Array.isArray(value) ? value as Array<Record<string, unknown>> : []);
+  return {
+    next_episode_to_air: season(raw.next_episode_to_air),
+    last_episode_to_air: season(raw.last_episode_to_air),
+    number_of_seasons: typeof raw.number_of_seasons === 'number' ? raw.number_of_seasons : undefined,
+    seasons: list(raw.seasons).map((s) => ({
+      season_number: typeof s.season_number === 'number' ? s.season_number : undefined,
+      episode_count: typeof s.episode_count === 'number' ? s.episode_count : undefined,
+    })),
+    networks: list(raw.networks).slice(0, 1).map((n) => ({ name: typeof n.name === 'string' ? n.name : undefined })),
+  };
+}
+
+/** Cached show lookups, for which season airs next. See createTmdbCache. */
+export function createShowFetcher(options: SeasonFetcherOptions = {}) {
+  const read = createTmdbCache<ShowDetails | null>(options, slimShow, null);
+  return async function fetchShow(tmdbKey: string, tmdbId: number): Promise<ShowResult> {
+    const answer = await read(tmdbKey, `/tv/${tmdbId}`);
+    return answer.ok ? { ok: true, show: answer.value } : { ok: false };
   };
 }
 
