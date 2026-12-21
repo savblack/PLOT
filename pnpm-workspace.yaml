@@ -94,6 +94,16 @@ overrides:
   # from an input sourcemap. metro-minify-terser pins 5.51.2 exactly. 5.51.4
   # is already in the tree for Vite.
   "terser@<5.51.3": 5.51.4
+  # Alerts 140 to 142 (GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942,
+  # GHSA-9j36-46c5-8qff): css-what below 8.1.0 re-emits raw CSS delimiters and
+  # overflows the stack on deeply nested selectors. react-native-svg 15.x pulls
+  # it in through css-select 5, which asks for ^6.1.0, and so does the newest
+  # react-native-svg. 8.x is ESM only and needs Node 20.19 or later (CI runs 22).
+  # Checked 2026-12-21: css-select 5.2.2 loads with it and answers type, class,
+  # id, child, :not, :first-child and attribute selectors. The iPhone app never
+  # calls that code (it uses no SvgCss, SvgXml or SvgUri); react-native-svg only
+  # loads it. Remove once react-native-svg asks for css-select 7.
+  "css-what@<8.1.0": 8.1.0
   # @expo/cli and @expo/code-signing-certificates depend on node-forge.
   # 1.4.0 is still the latest npm release. CVE-2026-85393
   # (GHSA-86w9-cpqp-85rv) lets a nested DigestAlgorithm carry extra elements
