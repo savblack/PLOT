@@ -1,4 +1,4 @@
--- STEP 2 of 2: a custom list can now hold a movie and a show that share a TMDB number.
+-- STEP 2 of 2 (renamed from 20261221110000, a version another migration took first, so production skipped it): a custom list can now hold a movie and a show that share a TMDB number.
 --
 -- 20261221100100 added user_custom_list_items_list_media_tmdb_key, unique on
 -- (list_id, media_type, tmdb_id), and moved every writer onto it. It kept the
