@@ -104,7 +104,6 @@ const SANCTIONED = new Set([
   'packages/core/userMedia.js',
   'packages/core/importPipeline.js',
   'packages/core/useHistory.js',
-  'packages/core/useFavorites.js', // rollback of a write it just made, by row id
 ]);
 
 const SCAN_ROOTS = ['apps/web/src', 'apps/mobile', 'packages/core'];

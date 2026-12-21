@@ -23,7 +23,7 @@ records the 2026-09-27 redefinition and the values it replaced.
 
 Tier 2 events (since 2026-09-27): `watchlist_saved` (filtered to
 `already_saved != true`), `marked_watched`, `rating_set`, `review_written`,
-`favourite_added`, `list_item_added`, `custom_list_created`,
+`list_item_added`, `custom_list_created`,
 `collection_saved_as_list`, `watching_started`, `season_watched`,
 `series_completed`, `episode_watched`, `import_completed`. Follows and
 integration connects moved to Tier 1: neither is a write to your own library.
@@ -135,7 +135,7 @@ Encoded here once so nobody rediscovers them.
   (`packages/core/undo.js`, 2026-09-27) writes the removed row straight back
   and fires no success seam, so undoing "removed from Want to Watch" does not
   produce a second `watchlist_saved`. The original `watchlist_removed` (or
-  `favourite_removed`, `history_entry_removed`, …) still stands; net them
+  `history_entry_removed`, …) still stands; net them
   against `action_undone` by `action` if a removal count matters. Not Tier 2.
 - **`user_followed` / `user_unfollowed` before 2026-09-27 are undercounted.**
   The Follow button on user lists (search results, followers, following) wrote
@@ -916,7 +916,7 @@ so the two kinds can be told apart: `smart: true`, `source` (`discover` /
 `genre_count` and `only_services`. Genres are a count, never ids, as with Pick
 for Me. Free viewers who try to make one fire `premium_gate_hit` with
 `feature: smart_lists`. Titles saved from a smart list are ordinary
-`watchlist_saved` / `favourite_added` events.
+`watchlist_saved` events.
 
 ## Watch together and Compare (removed)
 
@@ -966,7 +966,7 @@ covered once. Properties:
 
 | Prop | Meaning |
 |---|---|
-| `action` | What failed: `watchlist_save`, `mark_watched`, `rating_set`, `review_save`, `review_clear`, `history_update`, `history_remove`, `favourite_add`/`_remove`, `custom_list_create`/`_rename`/`_delete`/`_visibility`, `smart_list_update`, `list_item_add`/`_remove`, `watch_progress`, `home_setup_alerts`, `profile_update`, `follow`, `unfollow`, `follow_request_decision`, `watchlist_share`, `block`, `unblock`, `report`, `saved_comparison_remove`, `undo`, and for Watch together `watch_together_invite`, `_respond`, `_link_accept`, `_session_start`, `_vote`, `list_invite_accept` for joining a collaborative list (unexpected errors only, never the server's Premium or permission answers), and for auth emails that are neither a sign-in nor a signup `password_reset_request` and `confirmation_resend` (`source: signup_bypass` when the backup sender failed; web only until mobile parity lands). Canonical list: `FAILED_ACTIONS`. |
+| `action` | What failed: `watchlist_save`, `mark_watched`, `rating_set`, `review_save`, `review_clear`, `history_update`, `history_remove`, `custom_list_create`/`_rename`/`_delete`/`_visibility`, `smart_list_update`, `list_item_add`/`_remove`, `watch_progress`, `home_setup_alerts`, `profile_update`, `follow`, `unfollow`, `follow_request_decision`, `watchlist_share`, `block`, `unblock`, `report`, `saved_comparison_remove`, `undo`, and for Watch together `watch_together_invite`, `_respond`, `_link_accept`, `_session_start`, `_vote`, `list_invite_accept` for joining a collaborative list (unexpected errors only, never the server's Premium or permission answers), and for auth emails that are neither a sign-in nor a signup `password_reset_request` and `confirmation_resend` (`source: signup_bypass` when the backup sender failed; web only until mobile parity lands). Canonical list: `FAILED_ACTIONS`. |
 | `error_kind` | Coarse bucket: `network`, `auth`, `permission`, `conflict`, `constraint`, `not_found`, `schema`, `timeout`, `server`, `no_data` (no error but no row, e.g. RLS matched nothing), `client_state` (never reached the server), `unknown`. |
 | `error_code` | SQLSTATE or PostgREST code (`42P10`, `42501`, `PGRST116`, …) when present. |
 | `http_status` | When present. |
@@ -988,7 +988,7 @@ follow buttons go through core too (`clearSavedAndWatching`, `followUser` /
 ### `load_failed`
 
 A failed library read (`resource`: `watchlist`, `history`, `custom_lists`,
-`watching`, `favourites`, `smart_list`, `episode_search`, `calendar_day`, `critic_score`,
+`watching`, `smart_list`, `episode_search`, `calendar_day`, `critic_score`,
 `onboarding_services`, `onboarding_trending`, `onboarding_search`) fires `load_failed` via `reportLoadFailure()`, with
 the same `error_kind` / `error_code` / `http_status` props. It is a separate
 event on purpose: a page that fails to load is not a failed user action, and
@@ -1054,7 +1054,7 @@ acquisition tiles are scoped to Real visitors.
 7. Where real visitors actually come from
 8. Failed writes by action (`action_failed`)
 9. Failed loads by resource (`load_failed`)
-10. Failure rate by action: weekly `action_failed ÷ (action_failed + success event)` for the seven actions with a 1:1 success event (`watchlist_save`, `mark_watched`, `rating_set`, `favourite_add`, `custom_list_create`, `list_item_add`, `follow`)
+10. Failure rate by action: weekly `action_failed ÷ (action_failed + success event)` for the seven actions with a 1:1 success event (`watchlist_save`, `mark_watched`, `rating_set`, `custom_list_create`, `list_item_add`, `follow`)
 
 ## Cross-checking against the database
 
@@ -1194,7 +1194,7 @@ under `/my-lists` (web: `/my-lists?tab=history`).
 
 | # | Criterion | Pass condition | Events and filters |
 |---|---|---|---|
-| 1 | Save failures and crashes on core pages | Zero unresolved spikes during the gate period | `action_failed` with `action` in `watchlist_save`, `mark_watched`, `rating_set`, `review_save`, `history_update`, `favourite_add`, `list_item_add`, `custom_list_create`, `watch_progress`. `$exception` on the core page paths above. Mobile `$exception` carries `fatal` and `source` (`global_handler`, `unhandled_rejection`), and `$screen_name` from builds that send screen views (see Screen views) |
+| 1 | Save failures and crashes on core pages | Zero unresolved spikes during the gate period | `action_failed` with `action` in `watchlist_save`, `mark_watched`, `rating_set`, `review_save`, `history_update`, `list_item_add`, `custom_list_create`, `watch_progress`. `$exception` on the core page paths above. Mobile `$exception` carries `fatal` and `source` (`global_handler`, `unhandled_rejection`), and `$screen_name` from builds that send screen views (see Screen views) |
 | 2 | Onboarding tiles within 2 s | >= 99 % of `onboarding_tiles_loaded` events have `outcome = ok` and `load_ms <= 2000` | `onboarding_tiles_loaded` where `outcome = ok` and `load_ms <= 2000` as a share of all `onboarding_tiles_loaded` events. `outcome = timeout` means 10 s passed. `timed_out = true` with `tile_count = 0` means TMDB data never arrived |
 | 3 | Signup success and captcha | >= 95 % signup success; captcha block rate < 2 % | Signup success: funnel `signup_submit_clicked` (method `email` or `password`) then `user_signed_up`. Captcha block rate: unique persons with `signup_captcha_blocked` / unique persons with `signup_form_started`. `signup_captcha_failed` with `reason = load_error` means the script never loaded |
 | 4 | Delete account 10/10 | Every `account_delete_started` reaches `account_deleted` | Funnel: `account_delete_started` then `account_deleted`. `account_delete_failed` carries the `reason`. `action_failed` with `action = account_delete` also fires on failure, with `error_kind` and `error_code` |

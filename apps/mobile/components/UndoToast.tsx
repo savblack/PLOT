@@ -22,9 +22,9 @@ import Button from './Button';
 export default function UndoToast({ placement = 'tabs' }: { placement?: 'tabs' | 'panel' }) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  const { profile, screenReadOnly } = useAppData();
+  const { screenReadOnly } = useAppData();
   const { state: panel } = useMediaPanel();
-  const toast = useUndoToast({ region: profile?.region });
+  const toast = useUndoToast();
 
   const panelOpen = !!panel.itemId;
   if (!toast.visible || (placement === 'tabs' && panelOpen)) return null;

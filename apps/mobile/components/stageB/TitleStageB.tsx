@@ -38,8 +38,6 @@ import { pickKind } from '@plot/core/onboardingPick5.js';
 import { nextRating, REVIEW_MAX } from '@plot/core/ratings.js';
 import { clearUndo } from '@plot/core/undo.js';
 import { localDateStr } from '@plot/core/date.js';
-import { favoriteWords } from '@plot/core/spelling.js';
-import { FAVOURITES_ENABLED } from '@plot/core/features.js';
 import { buildTitleShareUrl } from '@plot/core/sharing.js';
 import { displayPosterPath } from '@plot/core/artwork.js';
 import { useUserArtwork } from '@plot/core/useUserArtwork.js';
@@ -225,7 +223,7 @@ export default function TitleStageB({ itemId, itemType, onClose, enter }: ShellP
 function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styles }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const { userId, profile, watchlist, watching, favorites, history, customLists, screenReadOnly } = useAppData();
+  const { userId, profile, watchlist, watching, history, customLists, screenReadOnly } = useAppData();
   const { open: openTitle } = useMediaPanel();
   const art = useUserArtwork();
   const { confirm, choose, dialog } = useDialog();
@@ -408,12 +406,9 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
     if (!ok && !on) setListError(T.listsError);
     setListBusy(null);
   };
-  const isFavorite: boolean = favorites.isFavorite(itemId);
-  const favoriteLabels = favoriteWords(profile?.region);
   const menu: MenuItem[] = [];
   // Read-only on their free plan: nothing that adds, only what takes away.
   if (!screenReadOnly) menu.push({ label: T.addToList, run: () => { setListError(''); setListsOpen(true); } });
-  if (FAVOURITES_ENABLED && (!screenReadOnly || isFavorite)) menu.push({ label: isFavorite ? favoriteLabels.un : favoriteLabels.noun, run: () => { void favorites.toggleFavorite(item); } });
   // A show can be marked watched without being started first.
   if (!isMovie && !screenReadOnly && (status === 'none' || status === 'want')) menu.push({ label: T.markWatched, run: () => { void run(() => logWatched(false)); } });
   // A saved title's "Want to watch" button is hidden once it is being watched or is watched.

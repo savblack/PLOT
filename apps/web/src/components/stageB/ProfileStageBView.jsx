@@ -61,19 +61,18 @@ function ListCard({ list, open, onToggle, art }) {
  * The shelves of a profile, in the order @plot/core/profileStageB.js gives them.
  * @param {{
  *   shelves: import('@plot/core/profileStageB.js').ProfileShelf[],
- *   favoritesLabel: string,
  *   onOpen: (card: import('@plot/core/profileStageB.js').ProfileCard) => void,
  *   isSaved?: (card: any) => boolean,
  *   onToggleSave?: ((card: any) => void) | null,
- *   onSeeAll: (section: 'favourites' | 'lists' | 'history') => void,
+ *   onSeeAll: (section: 'lists' | 'history') => void,
  *   art?: (path: string | null | undefined, size: string) => string | null,
  * }} props  `onToggleSave` is null when the viewer cannot save (signed out, or a read-only account).
  */
-export function ProfileShelves({ shelves, favoritesLabel, onOpen, isSaved = () => false, onToggleSave = null, onSeeAll, art = defaultArt }) {
+export function ProfileShelves({ shelves, onOpen, isSaved = () => false, onToggleSave = null, onSeeAll, art = defaultArt }) {
   const [openList, setOpenList] = useState(null);
   const toggleList = (id) => setOpenList(now => (now === id ? null : id));
   return shelves.map(shelf => {
-    const title = shelf.id === 'favourites' ? favoritesLabel : P.shelves[shelf.id];
+    const title = P.shelves[shelf.id];
     const headingId = `pf-shelf-${shelf.id}`;
     const expanded = shelf.lists.find(list => list.id === openList);
     const rail = (cards, label) => (
@@ -219,7 +218,6 @@ export function ProfileLoading() {
  *   links?: { key: string, label: string, href: string }[],
  *   stats: import('@plot/core/profileStageB.js').ProfileStat[],
  *   shelves: import('@plot/core/profileStageB.js').ProfileShelf[],
- *   favoritesLabel: string,
  *   onBack: () => void,
  *   onSettings: () => void,
  *   onEdit: () => void,
@@ -230,12 +228,12 @@ export function ProfileLoading() {
  *   onOpen: (card: any) => void,
  *   isSaved?: (card: any) => boolean,
  *   onToggleSave?: ((card: any) => void) | null,
- *   onSeeAll: (section: 'favourites' | 'lists' | 'history') => void,
+ *   onSeeAll: (section: 'lists' | 'history') => void,
  *   art?: (path: string | null | undefined, size: string) => string | null,
  * }} props
  */
 export default function ProfileStageBView({
-  loading, name, username, avatarUrl, isPremium, joinedYear = '', bio, links, stats, shelves, favoritesLabel,
+  loading, name, username, avatarUrl, isPremium, joinedYear = '', bio, links, stats, shelves,
   onBack, onSettings, onEdit, onShare, editRef, shareRef, onOpenPeople, onOpen, isSaved, onToggleSave, onSeeAll, art,
 }) {
   if (loading) return <div className="pf-page"><ProfileLoading /></div>;
@@ -266,7 +264,7 @@ export default function ProfileStageBView({
           </button>
         )}
       />
-      <ProfileShelves shelves={shelves} favoritesLabel={favoritesLabel} onOpen={onOpen} isSaved={isSaved} onToggleSave={onToggleSave} onSeeAll={onSeeAll} art={art} />
+      <ProfileShelves shelves={shelves} onOpen={onOpen} isSaved={isSaved} onToggleSave={onToggleSave} onSeeAll={onSeeAll} art={art} />
       {shelves.length === 0 && <p className="pf-empty" role="status">{P.empty}</p>}
     </div>
   );

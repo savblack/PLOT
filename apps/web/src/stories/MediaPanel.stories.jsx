@@ -22,7 +22,6 @@ const app = {
   openPanel: noop,
   watchlist: { items: [], isInList: never, toggle: noop, removeFromList: noop },
   watching: { isWatching: never, getProgress: () => null, startWatching: noop, stopWatching: noop, setProgress: noop, markEpisodeWatched: noop },
-  favorites: { isFavorite: never, toggleFavorite: noop },
   customLists: { lists: [], createList: noop, addItem: noop, removeItem: noop, isInList: never },
   topLists: { slots: [], setSlot: noop, removeSlot: noop },
 };

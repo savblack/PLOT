@@ -1,4 +1,3 @@
-import { useBroadcastPreferences } from '@plot/core/useBroadcastPreferences.js';
 import { usePrivateNotes } from '@plot/core/usePrivateNotes.js';
 import { ArtworkProvider } from '@plot/core/useUserArtwork.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
@@ -23,7 +22,6 @@ import { readStorage } from '../lib/storage';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useWatchlist } from '../hooks/useWatchlist';
 import { useWatching } from '../hooks/useWatching';
-import { useFavorites } from '../hooks/useFavorites';
 import { useCustomLists } from '../hooks/useCustomLists';
 import { useTopLists } from '../hooks/useTopLists';
 import { useHistory } from '../hooks/useHistory';
@@ -33,7 +31,6 @@ import { TOP_FIVE_ENABLED } from '@plot/core/features.js';
 const readPromptSeen = async (id: string) => (await readStorage(premiumTrialPromptKey(id))) === PREMIUM_TRIAL_PROMPT_SEEN;
 
 interface AppData {
-  broadcastPreferences: ReturnType<typeof useBroadcastPreferences>;
   userId: string | null;
   user: any;
   profile: any;
@@ -41,7 +38,6 @@ interface AppData {
   privateNotes: ReturnType<typeof usePrivateNotes>;
   watchlist: any;
   watching: any;
-  favorites: any;
   customLists: any;
   topLists: any;
   history: any;
@@ -106,11 +102,9 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     }));
     return () => setRemovalAsker(null);
   }, [screenReadOnly]);
-  const broadcastPreferences = useBroadcastPreferences(userId);
   const watchlist   = useWatchlist(userId);
   const privateNotes = usePrivateNotes(userId);
   const watching    = useWatching(userId);
-  const favorites   = useFavorites(userId, { watching, watchlist });
   const customLists = useCustomLists(userId, { includeShared: SHOW_SHARED_LISTS });
   // Top 5 is hidden with TOP_FIVE_ENABLED (@plot/core/features.js): not read while off.
   const topLists    = useTopLists(TOP_FIVE_ENABLED ? userId : null);
@@ -125,8 +119,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   // object on every render, so this only holds the value steady between
   // renders once they are memoised at the source (packages/core).
   const value = useMemo<AppData>(
-    () => ({ broadcastPreferences, userId, user, profile, refreshProfile, privateNotes, watchlist, watching, favorites, customLists, topLists, history, accountValue, screenReadOnly }),
-    [broadcastPreferences, userId, user, profile, refreshProfile, privateNotes, watchlist, watching, favorites, customLists, topLists, history, accountValue, screenReadOnly],
+    () => ({ userId, user, profile, refreshProfile, privateNotes, watchlist, watching, customLists, topLists, history, accountValue, screenReadOnly }),
+    [userId, user, profile, refreshProfile, privateNotes, watchlist, watching, customLists, topLists, history, accountValue, screenReadOnly],
   );
 
   return (

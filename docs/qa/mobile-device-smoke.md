@@ -148,7 +148,6 @@ user.
 - [ ] Save to watchlist, and confirm it persists across an app restart.
 - [ ] Mark something watched.
 - [ ] Set a rating.
-- [ ] Favourite something.
 - [ ] Add to a custom list; create a custom list.
 - [ ] Start watching a show and tick an episode, then un-tick it.
 - [ ] Edit a watched date.

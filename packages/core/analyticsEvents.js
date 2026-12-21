@@ -277,11 +277,6 @@ export const EVENTS = Object.freeze({
   // list_item_removed, and a failed one its own action_failed, so this is the
   // "used bulk select" signal, not a removal count to add to those.
   LIST_ITEMS_BULK_REMOVED: 'list_items_bulk_removed',
-  // Favourites are their own signal: a favourite is a stronger endorsement than
-  // a watchlist save, and the two tables are unrelated. Spelled to match the
-  // user_favourites table rather than the useFavorites hook.
-  FAVOURITE_ADDED: 'favourite_added',
-  FAVOURITE_REMOVED: 'favourite_removed',
   USER_FOLLOWED: 'user_followed',
   // Moderation. Neither is a Tier 2 activation event: blocking and reporting are
   // things a user does when something has gone wrong, not signs of a healthy

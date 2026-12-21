@@ -1,5 +1,4 @@
 /* The undo toast (web UndoToast.jsx, mobile UndoToast.tsx). */
-import { favoriteWords } from '../spelling.js';
 import { SMART_LISTS } from './smartLists.js';
 import { CUSTOM_LISTS } from './customLists.js';
 
@@ -11,9 +10,8 @@ export const UNDO = {
   /**
    * The toast's message for an offer from undo.js.
    * @param {{ action: string, count: number, title?: string, meta?: Record<string, any> }} offer
-   * @param {string} [region] the viewer's own profile region, for favourite/favorite
    */
-  message(offer, region) {
+  message(offer) {
     const { action, count, title, meta = {} } = offer;
     const one = count === 1 && title;
     const titles = `${count} titles`;
@@ -23,10 +21,6 @@ export const UNDO = {
       case 'list_item_remove': {
         const list = meta.listName || 'your list';
         return one ? `Removed ${title} from ${list}.` : `Removed ${titles} from ${list}.`;
-      }
-      case 'favourite_remove': {
-        const favourites = favoriteWords(region).pluralLower;
-        return one ? `Removed ${title} from ${favourites}.` : `Removed ${titles} from ${favourites}.`;
       }
       case 'history_remove':
         return one ? `Removed ${title} from your history.` : `Removed ${titles} from your history.`;

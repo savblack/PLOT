@@ -4,8 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useApp } from '../hooks/useApp.js';
 import { useSelection } from '../hooks/useSelection.js';
 import { localDateStr } from '../utils/date.js';
-import { favoriteWords } from '../utils/spelling.js';
-import { FAVOURITES_ENABLED, TOP_FIVE_ENABLED } from '@plot/core/features.js';
+import { TOP_FIVE_ENABLED } from '@plot/core/features.js';
 import { COMMON } from '../copy/common.js';
 import { PROFILE_PRIVACY } from '../copy/profilePrivacy.js';
 import { listVisibility } from '@plot/core/customLists.js';
@@ -59,7 +58,7 @@ import { useActivationNudge } from '../hooks/useActivationNudge.js';
 const posters = (art, items) => items.map(item => displayPosterPath(art.apply(item)));
 
 // How many rows the column shows before it offers the rest. Eight clears a
-// free account at its cap (Want to Watch + Favourites + five custom lists), so
+// free account at its cap (Want to Watch + five custom lists), so
 // only an unlimited collection is ever folded.
 const JUMP_CAP = 8;
 
@@ -169,10 +168,9 @@ function useMyListsLayout(uiPrefs) {
 /** @param {{ newCounts?: Record<string, number> | null }} props  newCounts: Storybook's "2 new" without a network */
 export default function MyListsView({ newCounts: seedNewCounts = null } = {}) {
   const art = useUserArtwork();
-  const { user, profile, topLists, favorites, customLists, watching, watchlist, uiPrefs } = useApp();
+  const { user, profile, topLists, customLists, watching, watchlist, uiPrefs } = useApp();
   const layout = useMyListsLayout(uiPrefs);
   const [customizing, setCustomizing] = useState(false);
-  const fw = favoriteWords(profile?.region);
   const navigate = useNavigate();
   // The sheet can replace the create-list dialog; focus comes back here after.
   const newListRef = useRef(null);
@@ -197,15 +195,14 @@ export default function MyListsView({ newCounts: seedNewCounts = null } = {}) {
   const nudge = useActivationNudge();
 
   if (!user) return null;
-  if (topLists.loading || favorites.loading || customLists.loading || watchlist.loading || watching.loading) {
+  if (topLists.loading || customLists.loading || watchlist.loading || watching.loading) {
     return <ListsLoading />;
   }
 
   const { lists, smartLists = [], ownedCount, createList, createSmartList, deleteList } = customLists;
-  // Lists, a Top 5 or favorites count as started even with no titles saved.
+  // Lists or a Top 5 count as started even with no titles saved.
   const startedLists = (lists?.length ?? 0) + smartLists.length > 0
-    || Object.values(topLists.lists || {}).some(items => items.length > 0)
-    || (favorites.favorites?.length ?? 0) > 0;
+    || Object.values(topLists.lists || {}).some(items => items.length > 0);
   // Collaborative lists (PLO-525, canvas B1): shared lists get their own
   // section, split by who started them. Off with SHOW_SHARED_LISTS.
   const split = SHOW_SHARED_LISTS
@@ -219,7 +216,6 @@ export default function MyListsView({ newCounts: seedNewCounts = null } = {}) {
   // One index behind both the column and the covers, so the two can't drift.
   const collections = [
     { key: 'want',      name: CUSTOM_LISTS.wantToWatch, items: want,              empty: 'Nothing saved yet'  },
-    ...(FAVOURITES_ENABLED ? [{ key: 'favorites', name: fw.plural, items: favorites.favorites, empty: 'Nothing hearted yet' }] : []),
     ...split.own.map(list => ({
       key: customListKey(list.id),
       name: list.name,

@@ -355,7 +355,7 @@ soft charcoal ink (never `#000`), the brand pink, and a sage green as the quiete
 voice (availability, "now at home"); structure from hairlines and surface tokens, compact
 buttons never full-width. The accent
 (`#E05578` on Light and Dark; its hue is per theme under Premium themes, the roles are
-unchanged) is reserved for approved interaction and hierarchy cues: Save, favourite,
+unchanged) is reserved for approved interaction and hierarchy cues: Save,
 active tabs/indicators, focus and hover states, selected filters/providers,
 genre tags (the pale `--accent-dim` tint with charcoal text only),
 progress/completion, calendar selection/today, list/profile/settings status, and featured or

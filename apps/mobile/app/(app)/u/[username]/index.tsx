@@ -8,7 +8,7 @@ import { EVENTS } from '../../../../lib/analytics';
 /**
  * Public profile — /u/:username (mirrors web PublicProfilePage on a phone).
  * Compact identity, a locked state for private profiles the viewer doesn't
- * follow, then Top 5, lists, favourites, watch history, Watching and Want to
+ * follow, then Top 5, lists, watch history, Watching and Want to
  * watch. Selection comes from publicProfileLayout in @plot/core; the shelves
  * themselves are components/ProfileShelves.tsx. "View all" opens
  * app/(app)/profile-section.tsx.
@@ -32,7 +32,6 @@ import { useTheme } from '../../../../contexts/ThemeContext';
 import { useMediaPanel } from '../../../../contexts/MediaPanelContext';
 import { useAppData } from '../../../../contexts/AppDataContext';
 import { usePublicProfile } from '../../../../hooks/usePublicProfile';
-import { favoriteWords } from '../../../../lib/spelling';
 import { useFollows } from '../../../../hooks/useFollows';
 import { useBlocks } from '@plot/core/useBlocks.js';
 import UserModerationMenu from '../../../../components/UserModerationMenu';
@@ -46,7 +45,7 @@ import EmptyState from '../../../../components/EmptyState';
 import { publicProfileLayout } from '@plot/core/publicProfileLayout.js';
 import { MEDIA } from '@plot/core/copy/media.js';
 import {
-  ShelfItem, ShelfList, PosterGrid, TopFiveGrid, PosterRail, ListCovers, HistoryRows, ShelfHeading, ShelfButton, ShelfSwitch,
+  ShelfItem, ShelfList, TopFiveGrid, PosterRail, ListCovers, HistoryRows, ShelfHeading, ShelfButton, ShelfSwitch,
 } from '../../../../components/ProfileShelves';
 
 /**
@@ -65,10 +64,10 @@ function ProfileScreenBody({ usernameOverride }: { usernameOverride?: string } =
   const [editing, setEditing] = useState(false);
   const params = useLocalSearchParams<{ username: string }>();
   const username = usernameOverride ?? params.username ?? '';
-  const { userId: viewerId, profile: viewerProfile } = useAppData();
+  const { userId: viewerId } = useAppData();
 
   const {
-    loading, profile, locked, watchCount, recent, topMovies, topTv, favourites, watching, wantToWatch, customLists,
+    loading, profile, locked, watchCount, recent, topMovies, topTv, watching, wantToWatch, customLists,
     refresh: refreshProfile,
   } = usePublicProfile(username, viewerId);
   const { followers, following, status, follow, unfollow, busy, canFollow, refresh } =
@@ -86,8 +85,6 @@ function ProfileScreenBody({ usernameOverride }: { usernameOverride?: string } =
   const setPickType = (type: 'movie' | 'tv') => { if (profile?.id) setPickChoice({ id: profile.id, type }); };
 
   const isOwn = !!viewerId && !!profile?.id && viewerId === profile.id;
-  // Viewer's own region, not the profile owner's (AGENTS.md: region-aware spelling).
-  const fw = favoriteWords(viewerProfile?.region);
   const found = !loading && !!profile;
   const isPrivate = !!profile && !profile.is_public;
   const name = profile ? (profile.display_name || profile.username) : '';
@@ -95,13 +92,13 @@ function ProfileScreenBody({ usernameOverride }: { usernameOverride?: string } =
   const openMedia = (it: ShelfItem) => {
     if (it.tmdb_id) openPanel(it.tmdb_id, it.media_type === 'tv' ? 'tv' : 'movie');
   };
-  const openSection = (section: 'history' | 'favourites' | 'lists') =>
+  const openSection = (section: 'history' | 'lists') =>
     router.push({ pathname: '/(app)/profile-section', params: { username: profile?.username ?? username, section } } as any);
 
   // What shows, and in what order, is shared with web: honours the owner's
   // section toggles, the Top 5 cap, the list cap and never shows an empty shelf.
   const content = publicProfileLayout({
-    locked, sections: profile?.profile_sections, recent, topMovies, topTv, favourites, watching, wantToWatch, customLists,
+    locked, sections: profile?.profile_sections, recent, topMovies, topTv, watching, wantToWatch, customLists,
   });
   const hasPicks = content.topMovies.length > 0 || content.topTv.length > 0;
   const picks = pickType === 'tv' ? content.topTv : content.topMovies;
@@ -250,13 +247,6 @@ function ProfileScreenBody({ usernameOverride }: { usernameOverride?: string } =
                     <PosterRail items={expanded.items} onOpen={openMedia} />
                   </View>
                 )}
-              </View>
-            )}
-
-            {content.favourites.length > 0 && (
-              <View style={styles.section}>
-                <ShelfHeading title={fw.plural} right={<ShelfButton label={PUBLIC_PROFILE_PAGE.viewAll} onPress={() => openSection('favourites')} />} />
-                <PosterGrid items={content.favourites.slice(0, 10)} columns={5} onOpen={openMedia} />
               </View>
             )}
 

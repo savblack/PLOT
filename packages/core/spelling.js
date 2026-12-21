@@ -4,9 +4,8 @@
 // existing favorite/color switch keeps working until that sweep is decided.
 //
 // The data layer stays whatever it already is regardless of copy (e.g. the
-// user_favourites table, source_type = 'favourite', the profile_sections
-// 'favourites' key, and the useFavorites/isFavorite identifiers) — only
-// user-facing copy varies. The region comes from the profile the user sets
+// user_favourites table and the profile_sections key) — only user-facing
+// copy varies. The region comes from the profile the user sets
 // during onboarding (profiles.region — useApp().profile on web,
 // useAppData().profile on mobile). When it's unknown (logged out,
 // pre-onboarding) we fall back to the US default.

@@ -103,7 +103,6 @@ export default function ProfileStageB({ data, follows }) {
           <editor.EditProfileModal
             userId={viewer.id}
             current={{ display_name: profile.display_name ?? '', username: profile.username, is_public: !!profile.is_public, avatar_url: profile.avatar_url ?? null, profile_sections: profile.profile_sections ?? null, bio: profile.bio ?? '', links: profile.links ?? {} }}
-            favWord={page.favoritesLabel}
             onClose={() => setEditor(null)}
             onSaved={(next) => {
               const renamed = next.username !== profile.username;

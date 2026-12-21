@@ -869,7 +869,6 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
   --ranked-card-w: calc(var(--poster-w) + var(--rank-cut-size) * 0.2);
   width: var(--ranked-card-w);
 }
-.media-card--ranked .card-fav-btn { left: calc(var(--rank-cut-size) * 0.2 + 6px); }
 
 /* The actual "view details" control — a real button so Fav/Save (real
    buttons anchored to .media-card, not nested inside this one) never end up
@@ -986,41 +985,6 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
   fill: white;
   stroke: white;
 }
-
-/* Poster-card favourite (heart) — sits in the former type-chip slot (top-left) */
-.card-fav-btn {
-  position: absolute;
-  top: 6px;
-  left: 6px;
-  width: 28px;
-  height: 28px;
-  border: none;
-  background: transparent;
-  color: #fff;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  opacity: 0;
-  transition: opacity 0.15s ease, transform 0.15s ease;
-}
-.card-fav-btn svg {
-  width: 15px;
-  height: 15px;
-  stroke: currentColor;
-  fill: none;
-  stroke-width: 2.5;
-  filter: drop-shadow(0 1px 3px rgba(0,0,0,0.65));
-}
-.card-fav-btn:hover { transform: scale(1.1); }
-.media-card:hover .card-fav-btn,
-.media-card:focus-within .card-fav-btn { opacity: 1; }
-/* Same rule as .card-save-btn.saved above: an active favourite shows itself
-   without needing hover. Its absence here meant hearting a poster card left no
-   visible trace until you pointed at it again. */
-.card-fav-btn.faved { color: var(--accent); opacity: 1; }
-.card-fav-btn.faved svg { fill: var(--accent); stroke: var(--accent); }
 
 /* Inside a numeral frame the poster's bottom margin would be trapped by the
    frame's own clipping, and the frame — not the poster — would be what the
@@ -2726,14 +2690,11 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
   border: 0; padding: 0; background: transparent; color: #fff; cursor: pointer; pointer-events: auto;
   opacity: 0; transition: opacity .15s ease, transform .15s ease;
 }
-.mylists-card-action--favorite { left: 7px; }
 .mylists-card-action--bookmark { right: 7px; }
 .mylists-card-action svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 3px rgba(0,0,0,.75)); }
 .mylists-card:hover .mylists-card-action, .mylists-card:focus-within .mylists-card-action, .mylists-card-action.active { opacity: 1; }
 /* Saved is the solid glyph, in the same white as the outline (design audit
-   pick 2.1: quiet, outline then solid). Only the favourite heart takes the
-   accent, which is one of its approved roles. */
-.mylists-card-action--favorite.active { color: var(--accent); }
+   pick 2.1: quiet, outline then solid). */
 .mylists-card-action:hover { transform: scale(1.1); }
 .mylists-card-indicators { width: 100%; aspect-ratio: 2/3; }
 .mylists-card-indicator {
@@ -3406,7 +3367,6 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
   transition: var(--transition-fast);
 }
 .panel-icon-btn:hover { color: var(--text-primary); }
-.panel-icon-btn--fav { background: var(--accent-dim); color: var(--accent); }
 .panel-icon-btn--on { background: var(--accent-dim); color: var(--accent-text); }
 
 .panel-status { position: relative; min-width: 0; }
@@ -3940,14 +3900,9 @@ button.provider-chip--link:hover {
   color: var(--text-primary);
   background: transparent;
 }
-/* The watchlist bookmark beside a row: solid when saved, in the text colour.
-   The heart below keeps the accent. */
+/* The watchlist bookmark beside a row: solid when saved, in the text colour. */
 .search-action-btn.active {
   color: var(--text-primary);
-  background: transparent;
-}
-.search-action-btn--heart.active {
-  color: var(--accent);
   background: transparent;
 }
 
@@ -4940,17 +4895,17 @@ button.provider-chip--link:hover {
 }
 
 /* The reveal is per button, not per container. Fading the whole tray in
-   whenever either state was active meant favouriting a title also dragged the
-   empty watchlist bookmark on screen beside it, so the card advertised an
-   action you hadn't taken. `.visible` now means only "the card is hovered". */
+   whenever either state was active dragged an empty button on screen beside
+   an active one, so the card advertised an action you hadn't taken.
+   `.visible` now means only "the card is hovered". */
 .discover-hero-corner-btns {
   position: absolute;
   inset: 0;
   pointer-events: none;
 }
 
-/* Favourite and watchlist over artwork: the glyph carries itself on a drop
-   shadow, with no disc behind it. Same treatment as .card-fav-btn and
+/* The watchlist button over artwork: the glyph carries itself on a drop
+   shadow, with no disc behind it. Same treatment as
    .card-save-btn on poster cards, and the same shadow value, so every
    overlay action icon in the app reads as one thing. The shadow is the
    sanctioned legibility case (an icon over arbitrary image content, where a
@@ -4988,7 +4943,7 @@ button.provider-chip--link:hover {
 
 /* Chart row */
 /* Shared "view details" hit area for list-row-style cards (discover chart
-   rows, search result rows) whose real Bookmark/Heart buttons must stay
+   rows, search result rows) whose real Bookmark button must stay
    siblings of this rather than nested inside it. Reproduces the row's own
    gap internally so pulling poster+info+rank into one flex child doesn't
    change the visual spacing. */
@@ -5365,7 +5320,7 @@ button.provider-chip--link:hover {
   font-size: 0.78rem;
   color: var(--text-muted);
 }
-/* Bookmark / heart sit over the card's right edge and appear on hover, the
+/* The bookmark sits over the card's right edge and appear on hover, the
    same reveal as a search result row. */
 .discover-chart-card .discover-chart-actions {
   position: absolute;
@@ -5659,8 +5614,7 @@ button.provider-chip--link:hover {
   }
 
   .platform-badge,
-  .card-save-btn,
-  .card-fav-btn {
+  .card-save-btn {
     opacity: 1;
   }
 
@@ -5676,26 +5630,13 @@ button.provider-chip--link:hover {
     height: 15px;
   }
 
-  .card-fav-btn {
-    width: 44px;
-    height: 44px;
-    top: 0;
-    left: 0;
-  }
-
-  .card-fav-btn svg {
-    width: 15px;
-    height: 15px;
-  }
-
   /* 44px, the minimum touch target, with the glyph left in its corner
      (the card buttons above were 34px, these 28 and 30). */
   .mylists-card-action { width: 44px; height: 44px; top: 0; }
-  .mylists-card-action--favorite { left: 0; }
   .mylists-card-action--bookmark { right: 0; }
   .search-action-btn { width: 44px; height: 44px; }
 
-  /* Hover-only reveal doesn't exist on touch — show favourite/save permanently.
+  /* Hover-only reveal doesn't exist on touch — show save permanently.
      Only the real buttons get pointer-events:auto. `.discover-hero-corner-btns`
      stays pointer-events:none (its base rule): it is inset:0 over the card, and
      enabling it here swallowed every tap before the hero/binge hit button. */
@@ -5785,8 +5726,7 @@ button.provider-chip--link:hover {
 
 @media (max-width: 599px) {
   .platform-badge,
-  .card-save-btn,
-  .card-fav-btn {
+  .card-save-btn {
     opacity: 1;
   }
 
@@ -5798,18 +5738,6 @@ button.provider-chip--link:hover {
   }
 
   .card-save-btn svg {
-    width: 15px;
-    height: 15px;
-  }
-
-  .card-fav-btn {
-    width: 44px;
-    height: 44px;
-    top: 0;
-    left: 0;
-  }
-
-  .card-fav-btn svg {
     width: 15px;
     height: 15px;
   }
