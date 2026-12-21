@@ -106,7 +106,6 @@ export default function PublicProfileStageB({ usernameOverride }: { usernameOver
           username={page.username}
           avatarUrl={page.avatarUrl}
           isPremium={page.isPremium}
-          isSupporter={page.isSupporter}
           detail={follows.followers > 0 ? P.followerCount(follows.followers) : null}
           onDetail={() => setPeople('followers')}
           bio={page.bio}

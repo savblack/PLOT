@@ -37,7 +37,6 @@ export function useProfilePage({ profile, data, locked = false }) {
     username,
     avatarUrl: safeImageSrc(profile?.avatar_url) ?? null,
     isPremium: !!profile?.is_premium,
-    isSupporter: !!profile?.is_supporter,
     bio: profile?.bio || null,
     links,
     shelves,
