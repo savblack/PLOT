@@ -135,7 +135,15 @@ do $$ declare status jsonb; begin
  if status ? 'stripe_customer_id' then raise exception 'Billing status exposes Stripe identifiers'; end if;
  raise notice 'PASS expired subscribers retain self-only billing management';
 end $$;
+-- A disconnect is made by the edge functions with the service role, not by the
+-- person's own session (which can only read media_integrations).
+reset role;
+set local request.jwt.claims = '{"role":"service_role"}';
+set local role service_role;
 update public.media_integrations set status='disabled' where id in(select integration_id from billing_tracking);
+reset role;
+select set_config('request.jwt.claims',json_build_object('sub',id,'role','authenticated')::text,true) from billing_fixture \gset
+set local role authenticated;
 do $$ begin
  if exists(select 1 from tracking_jobs where integration_id in(select integration_id from billing_tracking) and status in('queued','running','paused','retry_wait')) then raise exception 'Disconnect left jobs active'; end if;
  if exists(select 1 from tracking_connections where integration_id in(select integration_id from billing_tracking) and (automatic_enabled or outgoing_enabled)) then raise exception 'Disconnect retained consent'; end if;

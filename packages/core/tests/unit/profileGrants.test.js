@@ -221,3 +221,83 @@ test('every profiles column a client writes is in the UPDATE grant', () => {
     + 'Add `grant update (<column>) on public.profiles to authenticated;` to the migration that adds the column:\n' + report.join('\n'),
   );
 });
+
+/* ── media_integrations: a client writes nothing ──
+ *
+ * The table holds encrypted provider tokens, a one-time login PIN, the server
+ * a sync talks to and the sync lease. Every write comes from an edge function
+ * with the service role or a security definer function, so `authenticated`
+ * keeps SELECT only (20261220100100). Before that it held Supabase's default
+ * insert/update/delete on every column. */
+
+/**
+ * Write privileges `authenticated` holds on public.media_integrations after
+ * these migrations, starting from Supabase's default (all of them).
+ * Column-level grants are reported as `update(col)` / `insert(col)`.
+ * @param {string[]} sqlFiles migration contents, oldest first
+ */
+export function integrationWritePrivileges(sqlFiles) {
+  const held = new Set(['insert', 'update', 'delete', 'truncate']);
+  for (const raw of sqlFiles) {
+    const sql = stripSqlComments(raw);
+    const statements = [
+      ...sql.matchAll(/\b(grant|revoke)\s+([^;]*?)\s+on\s+(?:table\s+)?(?:public\.)?media_integrations\s+(?:to|from)\s+([^;]+);/gi),
+    ];
+    for (const [, verb, privs, roles] of statements) {
+      if (!/\b(authenticated|public)\b/i.test(roles)) continue;
+      const adding = verb.toLowerCase() === 'grant';
+      // `all` and plain privilege names cover the whole table; `update (a, b)` is per column.
+      const items = privs.replace(/\(([^)]*)\)/g, (_, cols) => `(${cols.replace(/,/g, '|')})`).split(',').map(s => s.trim().toLowerCase());
+      for (const item of items) {
+        const m = item.match(/^(\w+(?:\s+privileges)?)\s*(?:\(([^)]*)\))?$/);
+        if (!m) continue;
+        const priv = m[1].replace(/\s+privileges$/, '');
+        const targets = priv === 'all' ? ['insert', 'update', 'delete', 'truncate'] : [priv];
+        for (const t of targets) {
+          if (!['insert', 'update', 'delete', 'truncate'].includes(t)) continue;
+          const keys = m[2] ? m[2].split('|').map(c => `${t}(${c.trim()})`) : [t];
+          for (const k of keys) { if (adding) held.add(k); else held.delete(k); }
+        }
+      }
+    }
+  }
+  return held;
+}
+
+test('media_integrations grants: table-wide and column grants and revokes are tracked in order', () => {
+  const held = integrationWritePrivileges([
+    'revoke all on public.media_integrations from anon;\nrevoke insert, update, delete, truncate, references, trigger on public.media_integrations from authenticated;',
+    'grant select on public.media_integrations to authenticated;',
+  ]);
+  assert.deepEqual([...held], []);
+  const regrant = integrationWritePrivileges([
+    'revoke all on public.media_integrations from authenticated;',
+    'grant update (status, last_error) on public.media_integrations to authenticated;',
+  ]);
+  assert.deepEqual([...regrant].sort(), ['update(last_error)', 'update(status)']);
+});
+
+test('media_integrations: signed-in users hold no write privilege on it', () => {
+  const held = [...integrationWritePrivileges(migrationSql())];
+  assert.deepEqual(
+    held, [],
+    'authenticated can write media_integrations (tokens, login PIN, selected server, sync lease). '
+    + 'Writes belong to edge functions and security definer functions; do not grant a column to make a client save pass.\n'
+    + held.map(h => `  ${h}`).join('\n'),
+  );
+});
+
+test('media_integrations: no client code writes to it', () => {
+  const offenders = [];
+  for (const root of SCAN_ROOTS) {
+    for (const file of sourceFiles(join(REPO_ROOT, root))) {
+      const src = stripComments(readFileSync(file, 'utf8'));
+      for (const m of src.matchAll(/\.from\(\s*['"`]media_integrations['"`]\s*\)/g)) {
+        // The query builder chain runs to the first `;` or blank line; a write verb in it is a client write.
+        const chain = src.slice(m.index, m.index + 400).split(/;|\n\s*\n/)[0];
+        if (/\.(insert|update|upsert|delete)\s*\(/.test(chain)) offenders.push(relative(REPO_ROOT, file));
+      }
+    }
+  }
+  assert.deepEqual([...new Set(offenders)], [], 'A client writes media_integrations; the apps may only read it. Move the write into an edge function.');
+});
