@@ -69,8 +69,6 @@
  * @property {(payload: { list_id: string, visibility: 'private' | 'followers' | 'public' | 'link', is_public: boolean }) => void} [onCustomListVisibility]
  *   Analytics seam — fired when a custom list's visibility changes. is_public is
  *   kept for dashboards built before visibility existed (true for public/link).
- * @property {(payload: { tmdb_id: number, media_type: string, favourited: boolean }) => void} [onFavourite]
- *   Analytics seam — fired on favourite (favourited:true) / unfavourite (false).
  * @property {(payload: { target_user_id: string, approved: boolean }) => void} [onFollowRequestDecision]
  *   Analytics seam — fired when an incoming follow request is approved or declined.
  * @property {(payload: { blocked: boolean }) => void} [onBlock]
@@ -165,7 +163,6 @@ const defaults = {
   onCustomListChange: undefined,
   onCustomListItemChange: undefined,
   onCustomListVisibility: undefined,
-  onFavourite: undefined,
   onFollowRequestDecision: undefined,
   onHistoryRemove: undefined,
   onWatchProgress: undefined,

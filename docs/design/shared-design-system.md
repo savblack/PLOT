@@ -115,7 +115,7 @@ are the separate, permitted exception.
 
 ### Where the accent may go
 
-- **Actions and controls:** Save, favorite, active tabs or indicators, and focus/hover
+- **Actions and controls:** Save, active tabs or indicators, and focus/hover
   states on interactive controls.
 - **Not delete, remove or sign out.** Anything that takes something away is the danger
   red, not the accent: the confirm button in a "are you sure?" pop-up (`danger` on web's

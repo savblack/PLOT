@@ -47,7 +47,7 @@ Use this checklist for the signed-in launch pass. Run it on desktop and at a mob
 - Update episode progress.
 - Mark a title watched and confirm it appears in History correctly.
 - Create a custom list, add a title once, and confirm double taps do not create duplicates.
-- Remove an item from a custom list and from favourites if present.
+- Remove an item from a custom list.
 
 ## History and Calendar
 

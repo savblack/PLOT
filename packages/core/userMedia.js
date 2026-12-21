@@ -1,5 +1,5 @@
 import { supabase } from './supabase.js';
-import { baseMediaRow, mediaIdentityRow, genreIdsFromItem, normalizeMediaType } from './media.js';
+import { baseMediaRow, genreIdsFromItem, normalizeMediaType } from './media.js';
 import { localDateStr } from './date.js';
 import { normalizeRating } from './ratings.js';
 import { emit, HISTORY_CHANGED_EVENT } from './events.js';
@@ -195,43 +195,6 @@ export async function saveListItem({ listId, userId, item, providerIds = [], str
   }
 
   return { data, error, row };
-}
-
-// Shared by useFavorites' toggleFavorite (the "add" branch) and onboarding's
-// bulk favourite-save, so both paths write the identical row shape.
-export async function saveFavorite({ userId, item }) {
-  const row = mediaIdentityRow(item);
-  if (!userId || !row) return { data: null, error: null, row: null };
-
-  // Insert, or do nothing when the key is taken. This used to update on
-  // conflict, and user_favourites is unique on (user_id, tmdb_id): favouriting
-  // tv 1399 while movie 1399 was a favourite rewrote the movie's row into the
-  // show, so the movie silently stopped being a favourite. Doing nothing on
-  // conflict can never overwrite what someone saved. The conflict target is
-  // unchanged because it has to name a real constraint.
-  const { data: written, error } = await supabase
-    .from('user_favourites')
-    .upsert({ user_id: userId, ...row, genre_ids: genreIdsFromItem(item) }, { onConflict: 'user_id,tmdb_id', ignoreDuplicates: true })
-    .select();
-  if (error) return { data: null, error, row };
-  if (written?.[0]) return { data: written[0], error: null, row };
-
-  // Nothing written, so the key is taken. By this same title (or an old row of
-  // it stored with the wrong type, recognised by its name): already a
-  // favourite, which is success. By a different title of the other media
-  // type: not saved, and the caller reports it like any other failed save.
-  const { data: holders, error: readError } = await supabase
-    .from('user_favourites')
-    .select()
-    .eq('user_id', userId)
-    .eq('tmdb_id', row.tmdb_id);
-  const existing = alreadySavedRow(holders, row);
-  if (existing) return { data: existing, error: null, row };
-  return {
-    data: null,
-    error: readError ?? { code: '23505', message: 'user_favourites: this number is already a favourite as a different title of the other media type' },
-    row,
-  };
 }
 
 /**

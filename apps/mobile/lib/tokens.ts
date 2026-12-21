@@ -37,7 +37,7 @@ export const spacing = coreSpacing;
 export const iconButtonSize = {
   sm: 22, // compact inline toggles (e.g. list-check circles)
   md: 28, // default poster-card/rail action buttons
-  lg: 34, // primary row actions (e.g. search result save/favorite/watched)
+  lg: 34, // primary row actions (e.g. search result save/watched)
 } as const;
 
 export const fontFamily = {

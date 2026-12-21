@@ -25,10 +25,10 @@ export const IndividualListStates = {
   render: () => (
     <div style={{ display: 'flex', gap: '1rem' }}>
       <div style={{ width: 150 }}>
-        <ListCard title="Private note and review" img={null} meta="Movie" hasPrivateNote hasReview isFavorite onToggleFavorite={noop} onToggleBookmark={noop} onOpen={noop} />
+        <ListCard title="Private note and review" img={null} meta="Movie" hasPrivateNote hasReview onToggleBookmark={noop} onOpen={noop} />
       </div>
       <div style={{ width: 150 }}>
-        <ListCard title="Saved to watchlist" img={null} meta="Series" isBookmarked onToggleFavorite={noop} onToggleBookmark={noop} onOpen={noop} />
+        <ListCard title="Saved to watchlist" img={null} meta="Series" isBookmarked onToggleBookmark={noop} onOpen={noop} />
       </div>
     </div>
   ),

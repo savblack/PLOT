@@ -8,7 +8,6 @@ export const CUSTOM_LISTS = Object.freeze({
   notWatchingTitle: 'Not watching anything',
   notWatchingBody: 'Start a series from your watchlist or Search.',
   listEmptyTap: 'No titles yet. Tap + to add one.',
-  favoritesEmptyTap: 'Heart any title to add it here.',
   noMatchingTitles: 'No matching titles',
   // Add to list sheet, when the person has no lists of their own (Top 5 can still show above).
   addToListEmpty: 'No lists of your own yet. Create one below.',

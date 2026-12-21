@@ -1,5 +1,4 @@
 import { PUBLIC_PROFILE_PAGE } from './copy/publicProfilePage.js';
-import { FAVOURITES_ENABLED } from './features.js';
 
 // The editable shape of a Plot profile: which social links exist, and which
 // content rails a user can show or hide.
@@ -31,9 +30,6 @@ export const SOCIAL_LINKS = [
  * the pre-migration default and must keep meaning that, so never persist an
  * empty array to mean the same thing.
  *
- * `favourites` is deliberately spelled -ite here because it is a storage key,
- * not display copy; the label is region-spelled at the call site.
- *
  * @type {{ key: string, label: string }[]}
  */
 const SECTIONS = [
@@ -42,15 +38,10 @@ const SECTIONS = [
   { key: 'want',       label: 'Watchlist' },
   { key: 'topMovies',  label: PUBLIC_PROFILE_PAGE.topFilms },
   { key: 'topTv',      label: PUBLIC_PROFILE_PAGE.topTv },
-  { key: 'favourites', label: 'Favorites' },
 ];
 
-/**
- * The toggles the edit-profile screens list. Favourites is hidden with the
- * feature, but its key stays in ALL_SECTION_KEYS so saving the form keeps a
- * stored `favourites` choice and bringing the feature back loses nothing.
- */
-export const PROFILE_SECTIONS = SECTIONS.filter((s) => FAVOURITES_ENABLED || s.key !== 'favourites');
+/** The toggles the edit-profile screens list. */
+export const PROFILE_SECTIONS = SECTIONS;
 
 /** Every section key, in display order. */
 export const ALL_SECTION_KEYS = SECTIONS.map((s) => s.key);

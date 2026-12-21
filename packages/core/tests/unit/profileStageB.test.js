@@ -1,10 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  PROFILE_FAVOURITES_SHOWN, PROFILE_RECENT_SHOWN, profileCard, profileInitial, profileJoinedYear, profileListCard,
+  PROFILE_RECENT_SHOWN, profileCard, profileInitial, profileJoinedYear, profileListCard,
   profileShelves, profileStats, profileViewerState, profileWatchedDate,
 } from '../../profileStageB.js';
-import { FAVOURITES_ENABLED } from '../../features.js';
 import { PROFILE_STAGE_B } from '../../copy/profileStageB.js';
 
 // Made-up titles: negative ids are not TMDB ids.
@@ -28,7 +27,6 @@ test('profileListCard counts its titles and takes three covers', () => {
 
 test('profileShelves keeps the page order, drops empty shelves and caps the long ones', () => {
   const { shelves, empty } = profileShelves({
-    favourites: rows(1, 14),
     customLists: [{ id: 'a', name: 'A', items: rows(20, 2) }, { id: 'b', name: 'Empty', items: [] }],
     recent: rows(30, 9, { watched_at: '2026-12-01' }),
     watching: [{ tmdb_id: -50, title: 'Show' }],
@@ -36,9 +34,8 @@ test('profileShelves keeps the page order, drops empty shelves and caps the long
   });
   assert.equal(empty, false);
   const ids = shelves.map(shelf => shelf.id);
-  assert.deepEqual(ids, [...(FAVOURITES_ENABLED ? ['favourites'] : []), 'lists', 'recent', 'watching', 'want']);
+  assert.deepEqual(ids, ['lists', 'recent', 'watching', 'want']);
   const by = Object.fromEntries(shelves.map(shelf => [shelf.id, shelf]));
-  if (FAVOURITES_ENABLED) assert.equal(by.favourites.cards.length, PROFILE_FAVOURITES_SHOWN);
   assert.deepEqual([by.lists.lists.length, by.lists.seeAll], [1, 'lists']);
   assert.deepEqual([by.recent.cards.length, by.recent.seeAll], [PROFILE_RECENT_SHOWN, 'history']);
   assert.equal(by.watching.cards[0].mediaType, 'tv');
@@ -83,7 +80,7 @@ test('profileViewerState picks the buttons beside the name', () => {
   assert.equal(profileViewerState({ viewerId: 'b', profileId: 'a', canFollow: false }), 'none');
 });
 
-test('copy: every shelf but Favorites has a heading, and no em dashes', () => {
+test('copy: every shelf has a heading, and no em dashes', () => {
   for (const id of ['lists', 'topMovies', 'topTv', 'recent', 'watching', 'want']) assert.ok(PROFILE_STAGE_B.shelves[id], id);
   assert.equal(PROFILE_STAGE_B.followerCount(1), '1 follower');
   assert.equal(PROFILE_STAGE_B.followerCount(48), '48 followers');

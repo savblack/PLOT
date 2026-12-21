@@ -2,7 +2,7 @@ import { PEOPLE } from './copy/people.js';
 import { BROWSE } from './copy/browse.js';
 import { MEDIA_LIBRARY } from './copy/mediaLibraryView.js';
 import { SMART_LISTS } from './copy/smartLists.js';
-import { FAVOURITES_ENABLED, GUIDE_ENABLED, HIDDEN_NAV_IDS, MEDIA_CATALOG_ENABLED, TOP_FIVE_ENABLED } from './features.js';
+import { GUIDE_ENABLED, HIDDEN_NAV_IDS, MEDIA_CATALOG_ENABLED, TOP_FIVE_ENABLED } from './features.js';
 
 export const APP_NAV_ITEMS = [
   { id: 'home', label: 'Home', path: '/home', primary: true },
@@ -211,11 +211,10 @@ export const MY_LISTS_TABS = [
   { id: 'watching',  label: 'Watching'      },
   { id: 'want',      label: 'Watchlist'     },
   { id: 'top10',     label: 'Top 5'         },
-  { id: 'favorites', label: null            }, // region-spelled at the call site
   { id: 'lists',     label: 'Lists'         },
   { id: 'history',   label: 'History'       },
   // Books, audiobooks and games (web's third Library tab). Like History it is
   // its own view, not part of All.
   { id: 'media',     label: MEDIA_LIBRARY.tab },
-].filter(tab => (FAVOURITES_ENABLED || tab.id !== 'favorites') && (TOP_FIVE_ENABLED || tab.id !== 'top10')
+].filter(tab => (TOP_FIVE_ENABLED || tab.id !== 'top10')
   && (MEDIA_CATALOG_ENABLED || tab.id !== 'media'));
