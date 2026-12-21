@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   EMAIL_LOOK_BACK_DAYS, MAX_ATTEMPTS, MAX_ITEMS_PER_EMAIL, PENDING_LEASE_MINUTES, UNSUBSCRIBE_CHANNEL,
-  deliveryAction, emailBlocker, parseBatchResponse, planEmail, sendRunFailed, signUnsubscribeToken,
+  batchIdempotencyKey, deliveryAction, emailBlocker, sendOutcome, parseBatchResponse, planEmail, sendRunFailed, signUnsubscribeToken,
   unsubscribeUrl, verifyUnsubscribeToken,
 } from '../../../../supabase/functions/_shared/alertDelivery.js';
 
@@ -166,4 +166,30 @@ test('an uppercase user id in a token comes back lowercase, so it matches the da
 test('unsubscribeUrl points at the alert function, encodes the token and tolerates a trailing slash', () => {
   assert.equal(unsubscribeUrl('https://example.supabase.co/', 'a.b.c'), 'https://example.supabase.co/functions/v1/alert-email-unsubscribe?token=a.b.c');
   assert.equal(unsubscribeUrl('https://example.supabase.co', 'a b&c'), 'https://example.supabase.co/functions/v1/alert-email-unsubscribe?token=a%20b%26c');
+});
+
+test('sendOutcome: a timeout, a dropped request or a 5xx is unknown, never a failure to retry now', () => {
+  assert.equal(sendOutcome(null), 'unknown');
+  for (const status of [500, 502, 503, 504, 408, 409]) assert.equal(sendOutcome(status), 'unknown', String(status));
+});
+
+test('sendOutcome: 2xx is sent; a refusal that proves nothing left is a failure', () => {
+  assert.equal(sendOutcome(200), 'sent');
+  assert.equal(sendOutcome(201), 'sent');
+  for (const status of [400, 401, 403, 422, 429]) assert.equal(sendOutcome(status), 'failed', String(status));
+});
+
+test('an unknown send is not retaken inside the lease, and is bounded by the attempt limit', () => {
+  // The run leaves the row pending with its claim time: that is "unknown".
+  assert.equal(deliveryAction(delivery({ claimedAt: minutesAgo(PENDING_LEASE_MINUTES - 1) }), NOW), 'wait');
+  assert.equal(deliveryAction(delivery({ claimedAt: minutesAgo(PENDING_LEASE_MINUTES + 1) }), NOW), 'reclaim');
+  assert.equal(deliveryAction(delivery({ attempts: MAX_ATTEMPTS, claimedAt: minutesAgo(PENDING_LEASE_MINUTES + 1) }), NOW), 'give_up');
+});
+
+test('batchIdempotencyKey: same alerts, same key, in any order; different alerts, different key', async () => {
+  const a = await batchIdempotencyKey(['n1', 'n2', 'n3']);
+  assert.equal(a, await batchIdempotencyKey(['n3', 'n1', 'n2']));
+  assert.notEqual(a, await batchIdempotencyKey(['n1', 'n2']));
+  assert.match(a, /^alert-email\/[0-9a-f]{64}$/);
+  assert.ok(a.length <= 256);
 });
