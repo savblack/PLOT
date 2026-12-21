@@ -7,8 +7,8 @@
 > scheduled jobs (`20261218110000_remove_exact_episode_time_jobs.sql`),
 > `packages/core/dropTimes.js`, and the times on the Calendar and the Episode
 > alerts card. What stayed: the daily `new-episode-notifications` alert, the two
-> Settings switches, push with its quiet hours, and the `episode_airings` and
-> `tvmaze_show_links` tables (no longer filled). Everything below is the record
+> Settings switches, push with its quiet hours, and the `episode_airings` table
+> (no longer filled). The `tvmaze_show_links` table was dropped on 2026-12-21. Everything below is the record
 > of what was built, kept in case it comes back.
 
 Plot shows when each episode becomes watchable, in the viewer's own time zone, and

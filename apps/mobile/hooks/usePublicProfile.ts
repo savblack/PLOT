@@ -7,7 +7,6 @@ export interface PublicProfile {
   display_name: string | null;
   avatar_url: string | null;
   is_premium: boolean;
-  is_supporter: boolean;
   is_public: boolean;
   follow_status: string | null;
   profile_sections?: string[] | null;
@@ -34,7 +33,6 @@ export interface PublicProfileState {
   recent: ProfilePoster[];
   topMovies: ProfilePoster[];
   topTv: ProfilePoster[];
-  favourites: ProfilePoster[];
   watching: ProfilePoster[];
   wantToWatch: ProfilePoster[];
   customLists: { id: string; name: string; visibility?: string; items: ProfilePoster[] }[];

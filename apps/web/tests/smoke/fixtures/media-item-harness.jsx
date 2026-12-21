@@ -89,10 +89,8 @@ export default function Harness() {
       )}
       {query.get('screen') === '1' && (() => {
         const watchlist = { loading: false, isInList: id => id === 2, toggle: movie => note(`toggle ${movie.id}`) };
-        const favorites = { isFavorite: () => false, toggleFavorite: () => note('favourite') };
-        const words = { pluralLower: 'favorites' };
-        const kept = cardActions({ tmdb_id: 2, title: 'Saved movie' }, favorites, watchlist, words, true);
-        const fresh = cardActions({ tmdb_id: 1, title: 'New movie' }, favorites, watchlist, words, true);
+        const kept = cardActions({ tmdb_id: 2, title: 'Saved movie' }, watchlist, true);
+        const fresh = cardActions({ tmdb_id: 1, title: 'New movie' }, watchlist, true);
         return (
           <AppContext.Provider value={{ screenReadOnly: true }}>
             <div data-testid="screen">

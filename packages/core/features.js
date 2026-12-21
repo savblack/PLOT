@@ -1,24 +1,6 @@
 /**
  * Product-level switches shared by web and mobile.
- *
- * FAVOURITES_ENABLED: Favourites (the heart) overlapped too much with the
- * watchlist, so the UI is hidden for now. The hook, tables, analytics and
- * public-profile queries are all kept: flip this to true to bring it back.
  */
-export const FAVOURITES_ENABLED = false;
-
-/**
- * ALERT_EMAIL_ENABLED: the Premium option to also get streaming alerts by email
- * (the "Also email me" row in Settings > Viewing, and its upgrade sheet). The
- * server side ships dormant (alert-email-delivery, alert-email-unsubscribe,
- * notification_deliveries): nothing is sent unless the ALERT_EMAIL_DELIVER
- * function secret is "true". This keeps the Settings row hidden until delivery
- * is switched on, so nobody is offered an email that will not arrive. Flip it to
- * true in the same change that sets the secret and un-pauses the
- * alert-email-delivery job (paused on 4 Dec 2026; the one-line migration is in
- * docs/ops/pivot-cut-flags.md).
- */
-export const ALERT_EMAIL_ENABLED = false;
 
 /* ── Pivot cuts (Savannah, 2 Dec 2026) ──────────────────────────────────────
  * Plot keeps its core loop (save, track, discover) and hides the low-use
@@ -66,8 +48,8 @@ export const BROWSE_ENABLED = false;
 export const TALENT_PAGES_ENABLED = true;
 
 /**
- * PUBLIC_PROFILES_ENABLED: public profiles (/u/:username and its history,
- * favorites and lists sections; mobile (app)/u/[username], profile and
+ * PUBLIC_PROFILES_ENABLED: public profiles (/u/:username and its history and
+ * lists sections; mobile (app)/u/[username], profile and
  * profile-section), "View your profile", the profile link and share rows in
  * Settings, and accounts in search. A single list shared by link
  * (app.theplot.tv/list/<id>) is a separate page and keeps working. Name,

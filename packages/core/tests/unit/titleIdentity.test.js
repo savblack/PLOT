@@ -4,7 +4,7 @@ import test from 'node:test';
 import { configure } from '../../config.js';
 import {
   matchesTitle, findTitle, hasTitle, withoutTitle, heldOnlyAsOtherType, statedMediaType, normalizeTitleText,
-  saveListItem, deleteListItem, saveFavorite,
+  saveListItem, deleteListItem,
 } from '../../userMedia.js';
 import { readAllPages } from '../../pagedRead.js';
 import { createKeyedQueue, readWatchingRows } from '../../useWatching.js';
@@ -12,9 +12,9 @@ import { readFollows, readPeopleFeed } from '../../usePeopleFollows.js';
 import { createInMemorySupabase } from '../support/inMemorySupabase.js';
 
 /* TMDB numbers movies and TV separately, so one number names two unrelated
- * titles. The watchlist, favourites and watching code used to match on the
+ * titles. The watchlist and watching code used to match on the
  * number alone: a movie and a show sharing it were one saved title, and
- * removing one removed (or favouriting one overwrote) the other.
+ * removing one removed the other.
  *
  * The number below is arbitrary. Nothing here calls TMDB, and the tests only
  * need a movie row and a show row that share it. */
@@ -27,7 +27,6 @@ const OTHER = { id: 'row-other', list_id: 'l1', user_id: 'u1', tmdb_id: 7, media
 /** The key the tables have today, and the one they would have with media_type added. */
 const LIST_KEY_TODAY = ['list_id', 'tmdb_id'];
 const LIST_KEY_WITH_TYPE = ['list_id', 'tmdb_id', 'media_type'];
-const FAV_KEY_TODAY = ['user_id', 'tmdb_id'];
 
 function withClient(opts) {
   const client = createInMemorySupabase(opts);
@@ -149,17 +148,6 @@ test('saveListItem: a 23505 from a mistyped old row with the same name is "alrea
   assert.deepEqual(client.__db.tables.list_items, [LEGACY], 'media_type is not rewritten here');
 });
 
-test('saveFavorite: a mistyped old favourite with the same name is "already a favourite"', async () => {
-  const legacyFav = { id: 'fav-legacy', user_id: 'u1', tmdb_id: SHARED, media_type: 'movie', title: 'Severance', poster_path: null, genre_ids: [] };
-  const client = withClient({ tables: { user_favourites: [legacyFav] }, unique: { user_favourites: FAV_KEY_TODAY } });
-
-  const result = await saveFavorite({ userId: 'u1', item: AS_SHOW });
-
-  assert.equal(result.error, null);
-  assert.equal(result.data.id, 'fav-legacy');
-  assert.deepEqual(client.__db.tables.user_favourites, [legacyFav]);
-});
-
 /* ── list_items writes ── */
 
 test('saveListItem: with today\'s key, the other type holding the number is a failed save, not "already saved"', async () => {
@@ -211,44 +199,6 @@ test('deleteListItem without a type deletes by number, as before', async () => {
   await deleteListItem({ listId: 'l1', tmdbId: SHARED, userId: 'u1' });
 
   assert.deepEqual(client.__db.tables.list_items.map(r => r.id), ['row-other']);
-});
-
-/* ── user_favourites writes ── */
-
-test('saveFavorite never overwrites the other type\'s favourite', async () => {
-  const movieFav = { id: 'fav-movie', user_id: 'u1', tmdb_id: SHARED, media_type: 'movie', title: 'The Film', poster_path: '/film.jpg', genre_ids: [18] };
-  const client = withClient({ tables: { user_favourites: [movieFav] }, unique: { user_favourites: FAV_KEY_TODAY } });
-
-  const result = await saveFavorite({ userId: 'u1', item: { id: SHARED, name: 'The Show', media_type: 'tv', poster_path: '/show.jpg' } });
-
-  assert.equal(result.data, null);
-  assert.equal(result.error?.code, '23505', 'reported as a failed save');
-  assert.deepEqual(client.__db.tables.user_favourites, [movieFav], 'the movie is still the favourite, unchanged');
-});
-
-test('saveFavorite: already a favourite (same type) is success; a new one is inserted', async () => {
-  const movieFav = { id: 'fav-movie', user_id: 'u1', tmdb_id: SHARED, media_type: 'movie', title: 'The Film', poster_path: null, genre_ids: [] };
-  const client = withClient({ tables: { user_favourites: [movieFav] }, unique: { user_favourites: FAV_KEY_TODAY } });
-
-  const same = await saveFavorite({ userId: 'u1', item: { id: SHARED, title: 'The Film', media_type: 'movie' } });
-  assert.equal(same.error, null);
-  assert.equal(same.data.id, 'fav-movie');
-
-  const fresh = await saveFavorite({ userId: 'u1', item: { id: 7, title: 'Another', media_type: 'movie', genre_ids: [35] } });
-  assert.equal(fresh.error, null);
-  assert.equal(fresh.data.tmdb_id, 7);
-  assert.deepEqual(fresh.data.genre_ids, [35]);
-  assert.equal(client.__db.tables.user_favourites.length, 2);
-});
-
-test('saveFavorite surfaces a real write error', async () => {
-  const client = withClient({ tables: { user_favourites: [] }, unique: { user_favourites: FAV_KEY_TODAY } });
-  client.failNext('user_favourites', 'upsert', { code: '42501', message: 'permission denied' });
-
-  const result = await saveFavorite({ userId: 'u1', item: { id: 7, title: 'Another', media_type: 'movie' } });
-
-  assert.equal(result.error.code, '42501');
-  assert.equal(result.data, null);
 });
 
 /* ── Reads past the 1,000-row cap ── */

@@ -4,17 +4,9 @@ import { PROFILE_BADGES } from '../copy/profileBadges';
  * The badges that sit after a display name.
  *
  *   Premium (blue check) — paid Plot Premium subscription, entitlement.
- *   Supporter (pink heart) — has tipped via Ko-fi, recognition only.
  *
- * They're independent: someone can have neither, either, or both. Order is
- * fixed so a user with both always reads the same way.
- *
- * The two never differ by colour alone — the glyphs are a check and a heart,
- * and each carries its own label — so the pair still separates for anyone who
- * can't distinguish blue from pink.
- *
- * Colours come from --badge-premium / --badge-supporter (packages/core/tokens.js)
- * rather than hex, so both themes get the right value.
+ * The colour comes from --badge-premium (packages/core/tokens.js) rather than
+ * hex, so both themes get the right value.
  */
 
 const badgeStyle = (size) => ({
@@ -51,36 +43,7 @@ export function PremiumBadge({ className, size = 15 }) {
   );
 }
 
-export function SupporterBadge({ className, size = 15 }) {
-  return (
-    <svg
-      className={className}
-      viewBox="0 0 22 22"
-      role="img"
-      aria-label={PROFILE_BADGES.supporter}
-      style={className ? undefined : badgeStyle(size)}
-    >
-      <circle cx="11" cy="11" r="10" fill="var(--badge-supporter)" />
-      {/* Same heart as the Ko-fi row in Settings, filled and pre-scaled into
-          this 22-unit box so it sits inside the disc — the pair then shares the
-          Premium badge's silhouette. The scaling is baked into the path rather
-          than applied with a transform attribute because react-native-svg
-          renders the mobile twin of this badge and parses chained transform
-          strings less predictably than the DOM does. Keep the two in sync. */}
-      <path
-        fill="#fff"
-        d="M15.066 7.555a2.53 2.53 0 0 0-3.579 0L11 8.042l-.488-.488a2.53 2.53 0 0 0-3.578 3.579l.487.488L11 15.2l3.579-3.579.487-.488a2.53 2.53 0 0 0 0-3.578z"
-      />
-    </svg>
-  );
-}
-
-export default function ProfileBadges({ isPremium, isSupporter, className, size }) {
-  if (!isPremium && !isSupporter) return null;
-  return (
-    <>
-      {isPremium && <PremiumBadge className={className} size={size} />}
-      {isSupporter && <SupporterBadge className={className} size={size} />}
-    </>
-  );
+export default function ProfileBadges({ isPremium, className, size }) {
+  if (!isPremium) return null;
+  return <PremiumBadge className={className} size={size} />;
 }

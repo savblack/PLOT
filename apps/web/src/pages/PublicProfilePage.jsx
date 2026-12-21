@@ -1,7 +1,7 @@
 // DOM-specific profile layout and native dialog. Native layout parity: https://github.com/savblack/PLOT/issues/931.
 import { buildProfileShareUrl } from '@plot/core/sharing.js';
 import { SHARING } from '@plot/core/copy/sharing.js';
-import { publicProfileLayout, profileHistoryPage, profileFavouritesPage, PUBLIC_LIST_LIMIT } from '@plot/core/publicProfileLayout.js';
+import { publicProfileLayout, profileHistoryPage, PUBLIC_LIST_LIMIT } from '@plot/core/publicProfileLayout.js';
 import './PublicProfilePage.css';
 import { useState, useEffect, useRef } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
@@ -23,8 +23,6 @@ import KebabMenu from '../components/KebabMenu.jsx';
 import ShareCardSheet from '../components/ShareCardSheet.jsx';
 import { SHARE_CARDS } from '../copy/shareCards.js';
 import { useCustomLists } from '@plot/core/useCustomLists.js';
-import { favoriteWords } from '../utils/spelling.js';
-import { FAVOURITES_ENABLED } from '@plot/core/features.js';
 import { getButtonLikeProps } from '../utils/interactive.js';
 import UserList from '../components/UserList.jsx';
 import ProfileBadges from '../components/ProfileBadges.jsx';
@@ -32,7 +30,7 @@ import ResponsiveDialog from '../components/ResponsiveDialog.jsx';
 import { useStableClose } from '../hooks/useDialogClose.js';
 import { safeImageSrc } from '../utils/safeImageSrc.js';
 import ListCover from '../components/ListCover.jsx';
-import { SaveButton, FavoriteButton } from '../components/TitleActions.jsx';
+import { SaveButton } from '../components/TitleActions.jsx';
 import PlotLoader from '@plot/ui/PlotLoader.jsx';
 import { COMMON } from '../copy/common.js';
 import { MEDIA } from '../copy/media.js';
@@ -179,7 +177,6 @@ function PosterCard({ item, ranked, i, openPanel, watchlist, imageSize = 'w185' 
       {...getButtonLikeProps({ onPress: openDetails, label: `View details for ${item.title}` })}
     >
       {img ? <img src={img} alt={item.title} loading="lazy" draggable="false" /> : <div className="pp-poster-fallback">{item.title}</div>}
-      <FavoriteButton item={item} />
       <SaveButton item={item} watchlist={watchlist} />
     </div>
   );
@@ -244,7 +241,7 @@ function FollowListModal({ kind, targetId, viewerId, onClose }) {
 }
 
 /* ── Edit profile — display name, username (availability), visibility, photo ── */
-export function EditProfileModal({ userId, current, onClose, onSaved, favWord }) {
+export function EditProfileModal({ userId, current, onClose, onSaved }) {
   const [displayName, setDisplayName] = useState(current.display_name || '');
   const [bio, setBio] = useState(current.bio || '');
   const [links, setLinks] = useState(current.links || {});
@@ -477,7 +474,7 @@ export function EditProfileModal({ userId, current, onClose, onSaved, favWord })
           <p className="pp-toggle-help" style={{ marginBottom: '0.5rem' }}>{PROFILE_PRIVACY.sectionsHelp}</p>
           {PROFILE_SECTIONS.map((s) => (
             <label key={s.key} className="pp-section-toggle">
-              <span>{s.key === 'favourites' ? favWord : s.label}</span>
+              <span>{s.label}</span>
               <input
                 type="checkbox"
                 checked={enabled.includes(s.key)}
@@ -518,7 +515,7 @@ export default function PublicProfilePage() {
   const { user: viewer, openPanel, watchlist, profile: viewerProfile } = useApp();
   const navigate = useNavigate();
 
-  const { loading, profile, locked, watchCount, recent, topMovies, topTv, favourites, customLists, watching, wantToWatch, refresh: refreshProfile } =
+  const { loading, profile, locked, watchCount, recent, topMovies, topTv, customLists, watching, wantToWatch, refresh: refreshProfile } =
     usePublicProfile(username, viewer?.id);
   const [followList, setFollowList] = useState(null);
   const [editing, setEditing] = useState(false);
@@ -544,7 +541,6 @@ export default function PublicProfilePage() {
     clearSharePreset();
   }, [sharePreset, isOwn, clearSharePreset]);
   const shareCards = useShareCards({ userId: viewer?.id, profile: viewerProfile, enabled: !!shareCard && !!isOwn, leadWith: 'top5' });
-  const fw = favoriteWords(viewerProfile?.region);
   const found = !loading && !!profile;
   const isPrivate = !!p && !p.is_public;
   const name = p ? (p.display_name || p.username) : '';
@@ -590,7 +586,7 @@ export default function PublicProfilePage() {
           <>
             <div className="pp-pad">
               <ProfileIntro name={name} username={p.username} avatarUrl={p.avatar_url} bio={p.bio}
-                badges={<ProfileBadges isPremium={p.is_premium} isSupporter={p.is_supporter} className="pp-verified" />}
+                badges={<ProfileBadges isPremium={p.is_premium} className="pp-verified" />}
                 stats={<div className="pp-stats">
                       {!locked && watchCount > 0 && <span className="pp-stat"><span className="pp-stat-num">{watchCount}</span><span className="pp-stat-label">watched</span></span>}
                       {followers > 0 && <button type="button" className="pp-stat pp-stat-btn" onClick={() => setFollowList('followers')}>
@@ -682,8 +678,8 @@ export default function PublicProfilePage() {
 
             <ProfileContent key={p.id} profileId={p.id} username={p.username} isOwn={!!isOwn} locked={locked}
               sections={p.profile_sections} topMovies={topMovies} topTv={topTv}
-              favourites={favourites} recent={recent} watching={watching} wantToWatch={wantToWatch}
-              customLists={customLists} openPanel={openPanel} watchlist={watchlist} favouriteLabel={fw.plural} />
+              recent={recent} watching={watching} wantToWatch={wantToWatch}
+              customLists={customLists} openPanel={openPanel} watchlist={watchlist} />
 
           </>
         )}
@@ -697,7 +693,6 @@ export default function PublicProfilePage() {
         <EditProfileModal
           userId={viewer.id}
           current={{ display_name: p.display_name ?? '', username: p.username, is_public: !!p.is_public, avatar_url: p.avatar_url ?? null, profile_sections: p.profile_sections ?? null, bio: p.bio ?? '', links: p.links ?? {} }}
-          favWord={fw.plural}
           onClose={() => setEditing(false)}
           onSaved={(next) => {
             const usernameChanged = next.username !== p.username;
@@ -740,10 +735,10 @@ function HistoryRows({ items, openPanel, columns = false }) {
   ))}</div>;
 }
 
-/** A profile section on its own page: /u/:username/{history,favourites,lists}. RLS scopes rows to the viewer. */
+/** A profile section on its own page: /u/:username/{history,lists}. RLS scopes rows to the viewer. */
 export function ProfileSectionPage({ section }) {
   const { username = '' } = useParams();
-  const { user: viewer, openPanel, watchlist, profile: viewerProfile } = useApp();
+  const { user: viewer, openPanel, watchlist } = useApp();
   const { loading, profile, locked, customLists } = usePublicProfile(username, viewer?.id);
   const [page, setPage] = useState(0);
   const [retry, setRetry] = useState(0);
@@ -752,7 +747,7 @@ export function ProfileSectionPage({ section }) {
   const profileId = profile?.id;
   const paged = section !== 'lists';
   const fetching = paged && (result.page !== page || result.retry !== retry);
-  const fetchPage = section === 'favourites' ? profileFavouritesPage : profileHistoryPage;
+  const fetchPage = profileHistoryPage;
   useEffect(() => {
     if (!paged || !profileId || locked) return undefined;
     let cancelled = false;
@@ -764,14 +759,13 @@ export function ProfileSectionPage({ section }) {
     return () => { cancelled = true; };
   }, [paged, fetchPage, profileId, locked, page, retry]);
   const name = profile ? (profile.display_name || profile.username) : '';
-  const fw = favoriteWords(viewerProfile?.region);
-  const title = section === 'favourites' ? fw.plural : section === 'lists' ? PUBLIC_PROFILE_PAGE.lists : PUBLIC_PROFILE_PAGE.watchHistory;
+  const title = section === 'lists' ? PUBLIC_PROFILE_PAGE.lists : PUBLIC_PROFILE_PAGE.watchHistory;
   const lists = (customLists || []).filter(list => list.items?.length);
   const expanded = lists.find(list => list.id === expandedList);
   const busy = loading || (profile && !locked && fetching);
   // Section toggles are layout, not access (RLS already scoped the rows), but
   // "View all" on a rail the owner hid shouldn't bring it back either.
-  const hidden = paged && (!isSectionEnabled(profile?.profile_sections, section === 'favourites' ? 'favourites' : 'recent') || (section === 'favourites' && !FAVOURITES_ENABLED));
+  const hidden = paged && !isSectionEnabled(profile?.profile_sections, 'recent');
   const empty = hidden || (section === 'lists' ? lists.length === 0 : result.items.length === 0);
   return <>
     <style>{profileStyles}</style>
@@ -795,9 +789,7 @@ export function ProfileSectionPage({ section }) {
           </div>}
         </>
         : <>
-          {section === 'favourites'
-            ? <div className="pp-poster-page-grid">{result.items.map((it, i) => <PosterCard key={`${it.tmdb_id}-${i}`} item={it} openPanel={openPanel} watchlist={watchlist} />)}</div>
-            : <HistoryRows items={result.items} openPanel={openPanel} columns />}
+          <HistoryRows items={result.items} openPanel={openPanel} columns />
           <div className="pp-history-pagination">
             {page > 0 && <button className="btn btn-secondary btn-sm" onClick={() => setPage(value => value - 1)}>{COMMON.back}</button>}
             {result.hasMore && <button className="btn btn-secondary btn-sm" onClick={() => setPage(value => value + 1)}>{COMMON.next}</button>}
@@ -825,7 +817,7 @@ export function ProfileIntro({ name, username, avatarUrl, bio, badges, stats, li
   </div>;
 }
 
-export function ProfileContent({ username, isOwn, openPanel, watchlist, favouriteLabel, ...data }) {
+export function ProfileContent({ username, isOwn, openPanel, watchlist, ...data }) {
   const content = publicProfileLayout(data);
   const [expandedList, setExpandedList] = useState(null);
   // Default to whichever list has picks, so a TV-only profile doesn't open on an empty shelf.
@@ -849,7 +841,7 @@ export function ProfileContent({ username, isOwn, openPanel, watchlist, favourit
         ? <><TopFiveGrid items={picks} openPanel={openPanel} watchlist={watchlist} /><p className="pp-top5-hint">{PUBLIC_PROFILE_PAGE.tapPosterForDetails}</p></>
         : <p className="pp-sparse-line">{PUBLIC_PROFILE_PAGE.noPicksOfType(pickType === 'tv' ? MEDIA.tv : MEDIA.movies)}{isOwn && <> <Link to="/my-lists">{PUBLIC_PROFILE_PAGE.addFirstPick}</Link></>}</p>}
     </section>}
-    {(content.customLists.length > 0 || content.favourites.length > 0) && <div className="pp-profile-columns">
+    {content.customLists.length > 0 && <div className="pp-profile-columns">
       {content.customLists.length > 0 && <section className="pp-section" id="pp-profile-lists">
         <div className="pp-section-heading"><h2 className="pp-section-title">{PUBLIC_PROFILE_PAGE.lists}</h2><Link to={`/u/${username}/lists`} className="btn btn-secondary btn-sm">{PUBLIC_PROFILE_PAGE.viewAll}</Link></div>
         {/* Up to PUBLIC_LIST_LIMIT covers, three per row, so two rows at most. */}
@@ -861,13 +853,6 @@ export function ProfileContent({ username, isOwn, openPanel, watchlist, favourit
           <div className="pp-section-heading"><h3>{expanded.name}</h3><button type="button" className="btn btn-secondary btn-sm" onClick={() => setExpandedList(null)}>{PUBLIC_PROFILE_PAGE.showLess}</button></div>
           <PosterRail items={expanded.items} openPanel={openPanel} watchlist={watchlist} />
         </div>}
-      </section>}
-      {content.favourites.length > 0 && <section className="pp-section" id="pp-profile-favourites">
-        <div className="pp-section-heading"><h2 className="pp-section-title">{favouriteLabel}</h2><Link to={`/u/${username}/favourites`} className="btn btn-secondary btn-sm">{PUBLIC_PROFILE_PAGE.viewAll}</Link></div>
-        {/* Two full rows: three across beside the lists, five across on phone; the CSS hides the rest. */}
-        <div className="pp-fav-grid">
-          {content.favourites.slice(0, 10).map((it, i) => <PosterCard key={`${it.tmdb_id}-${i}`} item={it} openPanel={openPanel} watchlist={watchlist} />)}
-        </div>
       </section>}
     </div>}
     {content.recent.length > 0 && <section className="pp-section" id="pp-profile-history">

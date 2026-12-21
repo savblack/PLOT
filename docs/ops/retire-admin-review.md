@@ -62,7 +62,6 @@ still has the source, plus re-set the two secrets.
 
 - `auth_fail_attempts` (signup-bypass and media-sync use it)
 - `marketing_review_events`, `marketing_posts`, `marketing_settings`
-- empty `operator_*` tables (`docs/ops/operator-desk-shelved.md`)
 - `GH_DISPATCH_TOKEN_CONTENT` (Notion `/generate` and `/regenerate`)
 
 ## History (why this existed)

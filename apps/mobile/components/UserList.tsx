@@ -21,7 +21,6 @@ export interface SocialUser {
   display_name?: string | null;
   avatar_url?: string | null;
   is_premium?: boolean;
-  is_supporter?: boolean;
   is_public?: boolean;
   follow_status?: string | null;
 }
@@ -88,7 +87,7 @@ export function UserRow({
         <View style={styles2.rowText}>
           <View style={styles2.nameLine}>
             <Text style={styles2.name} numberOfLines={1}>{name}</Text>
-            <ProfileBadges isPremium={user.is_premium} isSupporter={user.is_supporter} colors={colors} />
+            <ProfileBadges isPremium={user.is_premium} colors={colors} />
           </View>
           <Text style={styles2.handle} numberOfLines={1}>@{user.username}</Text>
         </View>

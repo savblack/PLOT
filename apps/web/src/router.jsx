@@ -71,7 +71,6 @@ const RootRoute         = lazy(() => import('./pages/RootRoute.jsx'));
 // Dev-only page (mounted below under import.meta.env.DEV). Guarding the import keeps it out of the production build.
 const DesignSystemPage  = import.meta.env.DEV ? lazy(() => import('./pages/DesignSystemPage.jsx')) : null;
 const SavePage          = lazy(() => import('./pages/SavePage.jsx'));
-const EmailUnsubscribePage = lazy(() => import('./pages/EmailUnsubscribePage.jsx'));
 const NewsletterUnsubscribePage = lazy(() => import('./pages/NewsletterUnsubscribePage.jsx'));
 const NewsletterConfirmPage = lazy(() => import('./pages/NewsletterConfirmPage.jsx'));
 const TalentPage        = lazy(() => import('./pages/TalentPage.jsx'));
@@ -121,7 +120,6 @@ const router = createBrowserRouter([
   ...(import.meta.env.DEV ? [{ path: '/design-system', element: wrap(<DesignSystemPage />) }] : []),
 
   // Unsubscribe link in a streaming alert email. Public: the signed token is the authority.
-  { path: '/email/unsubscribe', element: wrap(<EmailUnsubscribePage />) },
 
   // Deep link: "Save to watchlist" from outside the app (newsletter, chart page)
   { path: '/save',           element: wrap(<SavePage />) },
@@ -164,7 +162,6 @@ const router = createBrowserRouter([
       // Stage B draws the profile itself (yours and a visitor's); the three sub-pages below are unchanged.
       { path: 'u/:username', element: gated(PUBLIC_PROFILES_ENABLED, STAGE_B_ENABLED ? <PublicProfileStageB /> : <PublicProfilePage />) },
       { path: 'u/:username/history', element: gated(PUBLIC_PROFILES_ENABLED, <ProfileSectionPage section="history" />) },
-      { path: 'u/:username/favourites', element: gated(PUBLIC_PROFILES_ENABLED, <ProfileSectionPage section="favourites" />) },
       { path: 'u/:username/lists', element: gated(PUBLIC_PROFILES_ENABLED, <ProfileSectionPage section="lists" />) },
       { path: 'home',     element: wrap(<HomeRoute />) },
       { path: 'new-releases', element: gated(NEW_RELEASES_PAGE_ENABLED, <NewReleasesView />) },

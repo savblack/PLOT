@@ -215,13 +215,6 @@ export const PLANS_PAGE = {
         body: "Answer a few quick questions and get a shortlist that fits your mood, your time and your services. Can't decide? Surprise me picks one for you.",
         also: ["lists", "calendar"],
       },
-      // Opened from the Also email me row in Settings > Viewing (ALERT_EMAIL_ENABLED).
-      alertEmail: {
-        context: () => 'Email alerts are part of Premium',
-        title: 'Get your watchlist alerts in your inbox.',
-        body: 'Premium can also email you when a film on your watchlist lands on one of your services or becomes free to watch. Alerts in the app stay free.',
-        also: ['pick', 'lists'],
-      },
     },
   },
   // Every cell is true (tick), false (dash) or a short value. `tag` is an optional note after the label.

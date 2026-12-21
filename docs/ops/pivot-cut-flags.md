@@ -61,7 +61,7 @@ untouched.
 | `NEW_RELEASES_PAGE_ENABLED` | New Releases page and its menu item | Shelves on Home |
 | `BROWSE_ENABLED` | Browse page (titles sharing a keyword); keyword chips on a title become plain labels | Genre chips, which open Home filtered to that genre |
 | `TALENT_PAGES_ENABLED` (**back on since 13 Dec 2026**) | Person pages and the person panel; people in search; cast and crew names become plain text | The names and photos themselves |
-| `PUBLIC_PROFILES_ENABLED` | Profile pages and their History, Favorites and Lists sections; "View your profile"; the profile link and share rows in Settings; accounts in search; the profile link in share-card captions (it points at Plot instead) | Name, username, photo and email in Settings. The two privacy controls (public or private profile, who sees the watchlist). A list shared by link |
+| `PUBLIC_PROFILES_ENABLED` | Profile pages and their History and Lists sections; "View your profile"; the profile link and share rows in Settings; accounts in search; the profile link in share-card captions (it points at Plot instead) | Name, username, photo and email in Settings. The two privacy controls (public or private profile, who sees the watchlist). A list shared by link |
 | `FOLLOWS_ENABLED` | Your people page, its Home shelf and suggestions, follow requests, follow rows in Notifications, the "find friends" first-run step | Nothing |
 | `TOP_FIVE_ENABLED` | Top 5 section and tab in My Lists, "Add to Top 5" on a title, Top 5 rows in search, the Top 5 share cards | Nothing |
 | `CUSTOM_LOOKS_ENABLED` (**back on since 21 Dec 2026**) | Themes gallery and theme chips, app icon picker, pinned shelves on Home, custom artwork | Light, Dark and System. The free Customize Home (shelf order, hidden shelves, density, card style) |
@@ -103,7 +103,7 @@ to be turned off. What was done, and how each piece comes back:
 | `functions/sitemap-profiles.xml.js` | Off. Served as an empty sitemap, Supabase is not asked. `robots.txt` and `sitemap.xml` still point at it | Yes, same import | Flip the switch |
 | pg_cron `premium-alerts-people` (person alerts, and the Your people feed) | Paused by `20261204140000_pause_hidden_feature_jobs.sql` | No. The database cannot read `features.js` | A migration, in the same change as `PERSON_ALERTS_ENABLED`: `select cron.alter_job(job_id := jobid, active := true) from cron.job where jobname = 'premium-alerts-people';` |
 | pg_cron `premium-alerts-seasons` (season-ready alerts) | Paused, same migration | No | The same, for `premium-alerts-seasons` |
-| pg_cron `alert-email-delivery` (the "also email me" option, `ALERT_EMAIL_ENABLED`) | Paused, same migration. It was never switched on: each daily run planned and sent nothing | No | The same, for `alert-email-delivery`, with the `ALERT_EMAIL_DELIVER` secret |
+| pg_cron `alert-email-delivery` (the "also email me" option; its app switch was deleted on 21 Dec 2026) | Paused, same migration. It was never switched on: each daily run planned and sent nothing | No | The same, for `alert-email-delivery`, with the `ALERT_EMAIL_DELIVER` secret |
 
 Paused means `active = false` on the job: its schedule and command are kept,
 nothing is dropped, and the hourly pg_cron health check skips a paused job. A

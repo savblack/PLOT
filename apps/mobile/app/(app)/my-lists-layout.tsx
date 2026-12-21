@@ -3,7 +3,7 @@
  * One row per section in the viewer's order, with up/down and Reset. The order
  * is profile.ui_prefs.myLists, shared with web: rules in @plot/core/uiPrefs.js,
  * saving in useUiPrefs.js. Mobile has no drag. The Shared row shows once the
- * viewer has a shared list, which is when My Lists draws that section. Watchlist, Favorites and custom lists are web's one
+ * viewer has a shared list, which is when My Lists draws that section. Watchlist and custom lists are web's one
  * Lists section and move as one row. Folding stays on each section's heading.
  */
 import { useMemo } from 'react';

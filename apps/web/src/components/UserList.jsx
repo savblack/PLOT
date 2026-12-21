@@ -73,7 +73,7 @@ export function UserRow({ user, viewerId, onNavigate, surface = 'search_result',
         <div style={{ minWidth: 0 }}>
           <div style={{ fontWeight: 600, fontSize: '0.92rem', color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {user.display_name || user.username}
-            <ProfileBadges isPremium={user.is_premium} isSupporter={user.is_supporter} />
+            <ProfileBadges isPremium={user.is_premium} />
           </div>
           <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>@{user.username}</div>
         </div>
