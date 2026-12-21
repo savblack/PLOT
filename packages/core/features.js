@@ -132,22 +132,6 @@ export const CUSTOM_LOOKS_ENABLED = false;
  */
 export const PERSON_ALERTS_ENABLED = false;
 
-/**
- * COMMUNITY_PAGE_ENABLED: the community guidelines page inside the app
- * (/community on web). Off, the Community Standards link in the sign-in and
- * sign-out agreement lines opens the marketing site's page instead
- * (theplot.tv/community), so the agreement still names the standards. The
- * iPhone Settings row always opens that website page and is not behind this
- * switch: App Store guideline 1.2 needs the standards reachable in the app.
- */
-export const COMMUNITY_PAGE_ENABLED = false;
-
-/**
- * SUPPORT_LINK_ENABLED: the Ko-fi "Support Plot" link in the account menu, the
- * drawer and Settings. Supporter badges on avatars are not part of it.
- */
-export const SUPPORT_LINK_ENABLED = false;
-
 /** Nav ids (navigation.js) whose page is behind a switch above that is off. */
 export const HIDDEN_NAV_IDS = Object.freeze([
   ...(INSIGHTS_ENABLED ? [] : ['insights']),
