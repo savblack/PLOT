@@ -1,13 +1,27 @@
 # Maintenance page for theplot.tv and app.theplot.tv
 
 **In everyday words:** Savannah asked for the site to be shut behind a page saying Plot is
-undergoing maintenance and will be back soon. The page is built and tested but is NOT live.
-Nothing on the live sites has changed. It goes live only after Savannah says yes.
+undergoing maintenance and will be back soon. It is LIVE on theplot.tv and app.theplot.tv
+since 2026-12-21, switched on with her yes. The sites underneath are unchanged. It stays on
+until she says to bring the site back.
 
-- Status: paused, waiting for Savannah's yes to switch it on
+- Status: maintenance page ON. Waiting for Savannah to say when to turn it off.
 - Owner: Claude Code (bb thread thr_96z6fvs9zc)
 - Branch: `bb/deploy-maintenance-page-thr_96z6fvs9zc` (bb worktree)
-- Last updated: 2026-12-20
+- Last updated: 2026-12-21
+
+## Live state on Cloudflare (account sav.black@outlook.com, zone theplot.tv)
+- Worker `plot-maintenance` uploaded through the API, byte-identical to `src/index.js` at
+  commit de2c1eb5f (sha256 98d215d5...).
+- Route `theplot.tv/*`, id `2d36efdd2af14fa88cc6e5277f4881c3`
+- Route `app.theplot.tv/*`, id `756bce06dedf4e15a80f4e43501887fe`
+- Checked live: pages on both hosts answer 503 with `x-plot-maintenance: 1`; privacy,
+  support, terms, community, fonts, `/api/region`, `/.well-known/...`, `/auth/callback`
+  and both watchers (by user agent) reach the real site.
+
+## To turn it off (needs Savannah's say-so)
+Delete both routes above (dashboard, or `DELETE /zones/<zone>/workers/routes/<id>`), then
+check `curl -sI https://theplot.tv/` and `https://app.theplot.tv/` answer 200.
 
 ## Done
 - `apps/web/workers/maintenance/`: Worker `plot-maintenance`, answers 503 with the page.
@@ -24,19 +38,9 @@ Nothing on the live sites has changed. It goes live only after Savannah says yes
 - `npx wrangler deploy --dry-run -c wrangler.jsonc`: bundles, 5.61 KiB
 - Light theme seen in a local browser, desktop and phone widths. Dark theme not seen.
 
-## Exact next action (needs Savannah's yes first)
-1. Upload the Worker `plot-maintenance` to Cloudflare (no routes yet: harmless).
-2. Add routes `theplot.tv/*` and `app.theplot.tv/*` to it. This is the moment the sites go
-   behind the page.
-3. Check `curl -sI https://theplot.tv/` and `https://app.theplot.tv/` answer 503 with
-   `x-plot-maintenance: 1`, that `https://theplot.tv/privacy` still answers 200, and that
-   uptime-watch stays green.
-4. To end maintenance: delete both routes.
-
 ## Approvals
-- Given: build the page.
-- Still needed: yes to switch it on; whether the kept pages (privacy, terms, support,
-  community) and the still-working iPhone app are what she wants.
+- Given: build the page; switch it on for both hosts (2026-12-21).
+- Still needed: when to turn it off; whether to open a pull request for the code.
 
 ## Before merge
 Delete this file in the last commit. Open the PR only when asked; do not merge unasked.
