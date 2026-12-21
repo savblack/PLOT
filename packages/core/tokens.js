@@ -117,24 +117,20 @@ export const colors = {
     // Outcome of an operation (the toast's tick, the import's "have" badge),
     // which is a different thing from a title's watch state even though the
     // two currently resolve to the same green — the same deliberate overlap
-    // as badgeSupporter and accent below. Keeping them separate means either
+    // as the accent below. Keeping them separate means either
     // can move without dragging the other with it. Was #4ade80 inline in both
     // apps, which measured 1.66:1 in light mode.
     success: '#047857',
     successDim: 'rgba(4,120,87,0.08)',
     successBorder: 'rgba(4,120,87,0.3)',
-    // Profile badges. Two distinct things, so two distinct colours: blue =
-    // paid Premium (entitlement), pink = Ko-fi supporter (recognition). Pink
-    // tracks the accent ladder; blue is its own hue so the two never read as
-    // shades of one badge.
     // The star rating, shared by both apps: every star and score is the
     // theme's accentText (decision 2 Oct 2026), an approved accent use. It
     // replaced an amber that no longer belonged to any theme. 4.73:1 on the
     // sunken cream, the lowest of the four grounds. Premium families get the
     // same rule below, so rating is never set per family.
     rating: LIGHT_ACCENT_TEXT,
+    // Profile badge: blue = paid Premium.
     badgePremium: '#1A8CD8',
-    badgeSupporter: '#E05578',
   },
   dark: {
     // Warm-neutral scale anchored on the brand/editorial dark (#0c0c0c / #f0efe8),
@@ -178,7 +174,6 @@ export const colors = {
     successBorder: 'rgba(74,222,128,0.35)',
     rating: DARK_ACCENT_TEXT,
     badgePremium: '#1D9BF0',
-    badgeSupporter: '#F06A88',
   },
 };
 
