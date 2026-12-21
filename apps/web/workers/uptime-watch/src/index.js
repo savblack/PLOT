@@ -55,14 +55,20 @@
  * The same hourly firing starts GitHub's "pg_cron health (hourly)" workflow,
  * whose own schedule GitHub runs only a few times a day, and alarms if no run
  * of it has finished recently (dbChecks.js). It has its own state and emails.
+ *
+ * When the database check has found production not answering for 15
+ * minutes, the five-minute run restarts the Supabase project (dbRestart.js),
+ * at most every two hours and three times a day, and emails and opens an
+ * issue saying so.
  */
 import { decide, probe } from '../../whats-on-watch/src/index.js';
 import { productionReadWrite, signedInReadWrite, trimSlashes } from './signin.js';
 import { dbChecksEmail, dispatchToken, readDbChecks, startDbChecks } from './dbChecks.js';
 import { maybeRollback, rollbackEmail } from './rollback.js';
+import { maybeRestart, restartEmail } from './dbRestart.js';
 import { startWeeklyBatch, weeklyBatchEmail } from './weeklyBatch.js';
 
-const STATE_KEYS = { uptime: 'state', signin: 'signin-state', signinProd: 'signin-prod-state', dbChecks: 'dbchecks-state', rollback: 'rollback-state' };
+const STATE_KEYS = { uptime: 'state', signin: 'signin-state', signinProd: 'signin-prod-state', dbChecks: 'dbchecks-state', rollback: 'rollback-state', dbRestart: 'dbrestart-state' };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** True when Cloudflare turned the checker away rather than the site failing. */
@@ -446,7 +452,7 @@ export function emailContent(email, { now, watch = 'uptime' }) {
             ? '<p>Database: the Supabase database is not answering. Title pages can still look normal, because they ' +
               'build from TMDB without it, but sign-in, saving and lists are failing. Open the PLOT Production project in ' +
               'Supabase, check the Database report for memory and disk use, and restart the project from Project Settings ' +
-              'if it stays down.</p>'
+              'if it stays down. The watcher also restarts it by itself after 15 minutes, and emails when it does.</p>'
             : '') +
           (stripe
             ? '<p>Stripe: a payment, renewal or cancellation has not updated the member\'s Premium status. ' +
@@ -650,8 +656,34 @@ export async function run(env, watch = 'uptime', deps = {}) {
   );
   const app = core.verdict?.results?.find((r) => r.name === 'app');
   const rollback = app?.state === 'broken' ? await rollbackIfFresh(env, app.reason, now, deps) : null;
-  const out = stripe.skipped ? core : { ...core, stripe };
-  return rollback ? { ...out, rollback } : out;
+  const rest = core.verdict?.results?.find((r) => r.name === 'rest');
+  const restart = await restartIfDown(env, rest, now, deps);
+  let out = stripe.skipped ? core : { ...core, stripe };
+  if (rollback) out = { ...out, rollback };
+  return restart.action === 'off' ? out : { ...out, restart };
+}
+
+/**
+ * The database check: if production has not answered for long enough,
+ * restart the project (dbRestart.js), then email and open an incident issue.
+ * Runs every five minutes, healthy or not, so the failing window resets as
+ * soon as the database answers.
+ */
+async function restartIfDown(env, rest, now, deps = {}) {
+  if (env.DB_RESTART !== 'on') return { action: 'off', reason: 'DB_RESTART is not "on"' };
+  const state = await env.STATE.get(STATE_KEYS.dbRestart, 'json');
+  const result = await maybeRestart(env, { rest, now, state, http: deps.supabase || fetch });
+  // Store first: a restart that happened must never be repeated because an
+  // email failed.
+  if (result.state && JSON.stringify(result.state) !== JSON.stringify(state)) {
+    await env.STATE.put(STATE_KEYS.dbRestart, JSON.stringify(result.state));
+  }
+  if (result.action === 'restart' || (result.action === 'failed' && result.notify)) {
+    const { subject, html } = restartEmail(result, { reason: rest?.reason, maxPerDay: Number(env.DB_RESTART_MAX_PER_DAY ?? 3) });
+    await sendRaw(env, subject, html);
+    await openIssue(env, subject, html);
+  }
+  return { action: result.action, reason: result.reason };
 }
 
 /**
