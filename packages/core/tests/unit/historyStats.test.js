@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import {
   calendarParts, entriesInYear, yearsWithEntries, filterEntries, genreCounts,
-  titlePerDay, streaks, favouriteWeekday, movieMinutes, formatDuration,
+  titlePerDay, streaks, streakFigure, favouriteWeekday, movieMinutes, formatDuration,
   averageStars, crowdComparison, crowdSentence, recurringPeople, monthInsight,
   yearSentence, detailsKey,
 } from '../../historyStats.js';
@@ -152,4 +152,17 @@ test('yearSentence', () => {
   );
   assert.equal(yearSentence({ count: 3, topGenre: null, weekday: { name: 'Monday', count: 1, total: 3 }, dnf: 0 }), null);
   assert.equal(yearSentence({ count: 0 }), null);
+});
+
+test('streakFigure: the running streak wins, else the best in the period, one day is none', () => {
+  const day = (d) => ({ watched_at: new Date(2026, 8, d, 20).toISOString() });
+  const run = [day(14), day(15), day(16)];
+  const now = new Date(2026, 8, 16, 21);
+  // Running now: counted across all history even when the period holds only part of it.
+  assert.deepEqual(streakFigure(run, run.slice(2), now), { kind: 'current', days: 3 });
+  // Broken: falls back to the best run inside the period.
+  assert.deepEqual(streakFigure(run, run, new Date(2026, 8, 20)), { kind: 'best', days: 3 });
+  // One day, or nothing, is not a streak.
+  assert.equal(streakFigure([day(16)], [day(16)], now), null);
+  assert.equal(streakFigure([], [], now), null);
 });

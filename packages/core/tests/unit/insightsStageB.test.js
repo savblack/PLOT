@@ -51,7 +51,7 @@ test('tiles: every account gets the average, the change on last year and the bes
     { id: 'movies', value: '2h 25m', delta: null },
     { id: 'night', value: 'Friday', delta: null },
     { id: 'stars', value: 3.5, delta: 0.5 },
-    { id: 'streak', value: 2, delta: null },
+    { id: 'streak', value: 2, delta: null, kind: 'best' },
   ]);
   // Too little to say: the figure is null, not a zero.
   assert.deepEqual(insightTiles({ rows: [], now: NOW }).map(t => t.value), [0, null, null, null, null]);
@@ -67,4 +67,12 @@ test('the summary draws every card for every account', () => {
   // All time reaches last year's row; this month does not reach November.
   assert.equal(insightsSummary({ entries: ROWS, period: 'all', now: NOW }).count, 6);
   assert.equal(insightsSummary({ entries: ROWS, period: 'month', now: NOW }).count, 3);
+});
+
+test('the streak tile shows the running streak, counted across all history', () => {
+  const day = (d) => ({ watched_at: new Date(2026, 11, d, 20).toISOString(), media_type: 'movie', tmdb_id: d, title: `T${d}` });
+  const all = [day(13), day(14), day(15)];
+  const tile = (rows, now) => insightTiles({ rows, allEntries: all, now }).find(t => t.id === 'streak');
+  assert.deepEqual(tile(all.slice(2), new Date(2026, 11, 15, 21)), { id: 'streak', value: 3, delta: null, kind: 'current' });
+  assert.deepEqual(tile(all, new Date(2026, 11, 20)), { id: 'streak', value: 3, delta: null, kind: 'best' });
 });

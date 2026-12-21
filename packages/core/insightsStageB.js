@@ -3,7 +3,7 @@
 // works out (insights.js, historyStats.js). Shared by web and iPhone. Nothing
 // here reads the network: it is handed history rows and TMDB details.
 import {
-  averageStars, favouriteWeekday, formatDuration, genreCounts, movieMinutes, streaks,
+  averageStars, favouriteWeekday, formatDuration, genreCounts, movieMinutes, streakFigure,
 } from './historyStats.js';
 import {
   TYPE_MIN_TITLES, hotTakes, latelyShifts, periodEntries, samePeriodLastYear,
@@ -19,7 +19,7 @@ export const INSIGHT_TASTE_GENRES = 6;
 
 /**
  * @typedef {{ id: string, count: number, share: number }} InsightBar  share is 0-1 of the longest bar
- * @typedef {{ id: 'watched' | 'movies' | 'night' | 'stars' | 'streak', value: number | string | null, delta: number | null }} InsightTile
+ * @typedef {{ id: 'watched' | 'movies' | 'night' | 'stars' | 'streak', value: number | string | null, delta: number | null, kind?: 'current' | 'best' }} InsightTile
  * @typedef {{ key: string, tmdbId: number, mediaType: 'movie' | 'tv', title: string, you: number, crowd: number }} InsightTake
  */
 
@@ -73,24 +73,25 @@ export function insightFinishRate(rows, min = TYPE_MIN_TITLES) {
 
 /**
  * The five tiles: how many, how long in movies, the usual night, the average
- * rating and the best run of days in a row, as on the live page. Every
+ * rating and the streak (the one running now, else the best in the period),
+ * as on the live page. Every
  * account gets all five. A null
  * value is a figure there is not enough history for.
- * @param {{ rows: any[], details?: Map<string, any>, now?: Date, compare?: { titles: number, stars: number | null } | null }} input
+ * @param {{ rows: any[], details?: Map<string, any>, allEntries?: any[], now?: Date, compare?: { titles: number, stars: number | null } | null }} input
  * @returns {InsightTile[]}
  */
-export function insightTiles({ rows, details = new Map(), now = new Date(), compare = null }) {
+export function insightTiles({ rows, details = new Map(), allEntries = rows, now = new Date(), compare = null }) {
   const minutes = movieMinutes(rows, details);
   const night = favouriteWeekday(rows);
   const average = averageStars(rows);
-  const best = streaks(rows, now).best;
+  const streak = streakFigure(allEntries, rows, now);
   return [
     { id: 'watched', value: rows.length, delta: compare?.titles ?? null },
     { id: 'movies', value: minutes.counted ? formatDuration(minutes.minutes) : null, delta: null },
     { id: 'night', value: night && night.total >= 3 ? night.name : null, delta: null },
     { id: 'stars', value: average ? average.stars : null, delta: compare?.stars ?? null },
     // One day is not a streak.
-    { id: 'streak', value: best > 1 ? best : null, delta: null },
+    { id: 'streak', value: streak ? streak.days : null, delta: null, kind: streak?.kind ?? 'best' },
   ];
 }
 
@@ -120,7 +121,7 @@ export function insightsSummary({ entries, period, now = new Date(), details = n
     count: rows.length,
     // The watching type by name, for the Library's Insights card (insightsTypeKey).
     type: type ? { id: type.id, name: type.name } : null,
-    tiles: insightTiles({ rows, details, now, compare }),
+    tiles: insightTiles({ rows, details, allEntries: entries, now, compare }),
     kindBars: insightKindBars(rows),
     taste: {
       genres: insightTasteGenres(rows, genreName),
