@@ -30,7 +30,7 @@ import { TILE_LOAD_TIMEOUT_MS, tileLoadPayload } from '@plot/core/onboardingTile
 import { IMPORT_ENTRY_POINTS } from '@plot/core/importPipeline.js';
 import { importSourceName } from '@plot/core/importJobs.js';
 import { tmdb } from '../lib/tmdb';
-import { posterUrl, Palette, fontFamily, fontSize, spacing, radii } from '../lib/tokens';
+import { posterUrl, Palette, alpha, fontFamily, fontSize, spacing, radii } from '../lib/tokens';
 import { useTheme } from '../contexts/ThemeContext';
 import { track, EVENTS } from '../lib/analytics';
 import { useOnboardingFlow, type PickedTitle } from '../contexts/OnboardingFlowContext';
@@ -409,7 +409,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   coverTitle: { position: 'absolute', left: spacing.md, right: spacing.md, bottom: spacing.md, fontFamily: fontFamily.displaySemi, fontSize: 18, lineHeight: 24, color: colors.textPrimary },
   kindWrap: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: spacing.md, paddingTop: spacing.md, paddingBottom: spacing.xl },
   // The legibility case over artwork (the design rules allow a scrim there).
-  kindScrim: { backgroundColor: 'rgba(41,41,36,0.35)' },
+  kindScrim: { backgroundColor: alpha(colors.imageInk, 0.35) },
   kind: { fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, lineHeight: 14, letterSpacing: 0.88, color: colors.imageTextSecondary },
   kindBare: { color: colors.textSecondary },
   badge: { position: 'absolute', top: 10, right: 10, width: 34, height: 34, borderRadius: radii.pill, backgroundColor: colors.accentFill, alignItems: 'center', justifyContent: 'center' },

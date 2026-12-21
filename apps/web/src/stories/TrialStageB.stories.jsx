@@ -43,7 +43,7 @@ function Notice({ stage, daysLeft }) {
 }
 
 /* ── The question ── */
-function Question({ answer = saved, counts = null, change = false }) {
+function Question({ answer = saved, counts = null, change = false, dismissable = false }) {
   const [state, setState] = useState('asking');
   const onChoose = async (type) => {
     log.push(`choose ${type}`);
@@ -57,6 +57,7 @@ function Question({ answer = saved, counts = null, change = false }) {
         <TrialStageBChoiceView
           onChoose={onChoose}
           onKeepEverything={() => setState('premium')}
+          onDismiss={dismissable ? () => setState('put away') : undefined}
           counts={counts}
           change={change ? { current: 'screen', onClose: () => setState('closed') } : null}
         />
@@ -78,6 +79,7 @@ export const Day10Reminder = { render: () => <Notice stage="days" daysLeft={4} /
 export const Day13Reminder = { render: () => <Notice stage="tomorrow" /> };
 export const Day14Reminder = { render: () => <Notice stage="today" /> };
 export const Day15Choose = { render: () => <Question /> };
+export const Day15ChooseCanBePutAway = { render: () => <Question dismissable /> };
 export const Day15ChooseWithCounts = { render: () => <Question counts={{ screen: 48, books: 12, games: 0 }} /> };
 export const ChangeFromSettings = { render: () => <Question change /> };
 export const ReadOnlyNote = { render: () => page(<TrialStageBReadOnlyView onSeePremium={() => {}} />) };
@@ -113,6 +115,23 @@ export const ReminderOpensPremiumAndCanBePutAway = {
     await expect(canvas.getByTestId('state')).toHaveTextContent('showing');
     await userEvent.click(canvas.getByRole('button', { name: N.notNow }));
     await expect(canvas.queryByRole('heading', { name: N.days.title(4) })).toBeNull();
+  },
+};
+
+export const NotNowPutsTheQuestionAway = {
+  ...Day15ChooseCanBePutAway,
+  tags: ['interaction-test'],
+  play: async ({ canvasElement }) => {
+    log.length = 0;
+    const canvas = within(canvasElement);
+    const body = within(document.body);
+    await waitFor(() => expect(body.getByRole('dialog', { name: Q.title })).toBeVisible());
+    // It says what skipping leaves, and nothing is saved by putting it away.
+    await expect(body.getByText(`${Q.footnote} ${Q.skipNote}`)).toBeVisible();
+    await userEvent.click(body.getByRole('button', { name: Q.skip }));
+    await expect(log).toEqual([]);
+    await expect(canvas.getByTestId('state')).toHaveTextContent('put away');
+    await waitFor(() => expect(body.queryByRole('dialog')).toBeNull());
   },
 };
 

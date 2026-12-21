@@ -125,6 +125,10 @@ export { isReadOnlyRefusal };
  *   no choice.
  * @property {boolean} premium Premium by the database's own is_premium(), the
  *   one the save rules use. An app's copy of it can be out of date.
+ * @property {boolean} picked Whether they have answered the question, by a row
+ *   of their own. `freeType` can be Movies and TV by default (20261221110000)
+ *   without this being true. A server that does not send it reads as true, so
+ *   nobody is asked on a guess.
  */
 
 // One read per signed-in person, shared by every screen that asks, so they
@@ -145,7 +149,7 @@ export function loadFreePlan(key) {
     if (error) {
       reportLoadFailure(FAILED_LOADS.FREE_TYPE, error);
       if (planRead?.promise === promise) planRead = null;
-      return { freeType: null, trialEndsAt: null, trialEnded: false, canChange: false, canChangeAt: null, premium: false, error };
+      return { freeType: null, trialEndsAt: null, trialEnded: false, canChange: false, canChangeAt: null, premium: false, picked: true, error };
     }
     return {
       freeType: TYPE_GROUPS.includes(data?.free_type) ? data.free_type : null,
@@ -154,11 +158,37 @@ export function loadFreePlan(key) {
       canChange: data?.can_change === true,
       canChangeAt: typeof data?.can_change_at === 'string' ? data.can_change_at : null,
       premium: data?.premium === true,
+      picked: data?.picked !== false,
       error: null,
     };
   });
   planRead = { key, promise };
   return promise;
+}
+
+/** What the device remembers once the day-15 question is put away. */
+export const FREE_TYPE_QUESTION_DISMISSED = '1';
+
+/**
+ * Where "Not now" on the day-15 question is remembered on this device.
+ * @param {string} userId
+ */
+export const freeTypeQuestionKey = (userId) => `plot.freeTypeQuestion.${userId}`;
+
+/**
+ * Whether to ask the day-15 question: "go Premium, or pick what to keep for
+ * free". Once their 14 days are over, an account that is not Premium and has
+ * not answered is asked, until it answers or puts the question away.
+ * Putting it away changes nothing: with no answer, Movies and TV stay free
+ * (the database's default, 20261221110000), so nobody is stopped by it.
+ *
+ * @param {FreePlan|null|undefined} plan
+ * @param {{ isPremium?: boolean, dismissed?: boolean }} [options] `dismissed`:
+ *   this device has had the question put away.
+ * @returns {boolean}
+ */
+export function shouldAskFreeType(plan, { isPremium = false, dismissed = false } = {}) {
+  return plan?.trialEnded === true && plan.picked === false && plan.premium !== true && !isPremium && !dismissed;
 }
 
 /**

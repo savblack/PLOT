@@ -57,7 +57,7 @@ button.cb-row:hover .cb-row-title { text-decoration: underline; }
 }
 .cb-tag svg { flex: none; }
 /* Out now: the sage "available" voice. */
-.cb-tag--now { background: var(--accent-secondary-fill); color: #292924; }
+.cb-tag--now { background: var(--accent-secondary-fill); color: var(--on-accent-secondary-fill); }
 
 /* ── The month ── */
 .cb-month { box-sizing: border-box; padding: 20px; border-radius: 24px; background: var(--surface-raised); }

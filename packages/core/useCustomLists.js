@@ -43,9 +43,8 @@ import { isSmartList } from './smartLists.js';
  * media type) as `ref` / `opts.mediaType` + `opts.title`, as the watchlist
  * does (userMedia.js). Left off they match on the number alone. The table is
  * keyed on (list_id, media_type, tmdb_id), so a list can hold a movie and a show
- * that share a number. (Until the old (list_id, tmdb_id) key is dropped, the
- * database still refuses the second one and `addItem` returns null with
- * `action_failed`; no client change is needed when it goes.)
+ * that share a number. Only a second copy of the SAME title is refused
+ * (`addItem` returns null with `action_failed`).
  * @returns {{
  *   lists: any[];
  *   smartLists: any[];

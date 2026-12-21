@@ -7,19 +7,21 @@
  * The same sheet changes an earlier answer from Settings (FreePlanChangeSheet,
  * opened by the Free plan row in app/(app)/settings.tsx), where it has Cancel.
  *
- * As the question it cannot be closed without an answer: until there is one, the plan has
- * nothing a person can track. Its ways out are the answers and a quiet link
- * to Settings (sign out, delete account, and the Premium page the first
- * button opens), where it steps aside.
+ * The question can be put away (Not now, the backdrop, the back gesture):
+ * asked once the 14 days are over, until it is answered or put away on this
+ * device. Putting it away changes nothing, because with no answer movies and
+ * TV stay free (shouldAskFreeType). Its other ways out are the answers and a
+ * quiet link to Settings (sign out, delete account, and the Premium page the
+ * first button opens), where it steps aside.
  *
  * "Go Premium" only draws where the phone may link out to purchase
  * (usePremiumCheckout().allowed: the US storefront), like every other Premium
  * link in the app. Elsewhere the question is only the pick.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { usePathname, useRouter, useSegments, type Href } from 'expo-router';
-import { TYPE_GROUPS } from '@plot/core/freeType.js';
+import { FREE_TYPE_QUESTION_DISMISSED, TYPE_GROUPS, freeTypeQuestionKey, shouldAskFreeType } from '@plot/core/freeType.js';
 import { VIEW_TITLES } from '@plot/core/navigation.js';
 import { useFreePlan } from '@plot/core/useFreePlan.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
@@ -28,6 +30,7 @@ import { PLANS_PAGE } from '@plot/core/copy/plansPage.js';
 import { useAppData } from '../contexts/AppDataContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { PREMIUM_SETTINGS_PATH } from '../lib/premium';
+import { readStorage, writeStorage } from '../lib/storage';
 import { usePremiumCheckout } from '../lib/usePremiumCheckout';
 import { Palette, fontFamily, fontSize, spacing } from '../lib/tokens';
 import BottomSheet from './BottomSheet';
@@ -40,15 +43,28 @@ export default function FreePlanChoice() {
   const { userId, profile } = useAppData();
   const pathname = usePathname();
   const segments = useSegments();
-  const { access, choose } = useFreePlan({
-    userId,
-    isPremium: profile ? isPremiumProfile(profile) : null,
-    source: 'trial_end',
-  });
+  const isPremium = profile ? isPremiumProfile(profile) : null;
+  const { plan, choose } = useFreePlan({ userId, isPremium, source: 'trial_end' });
+  // Put away on this device. Unknown (null) until the device has been asked, so the
+  // question never flashes up for someone who already put it away.
+  const key = userId ? freeTypeQuestionKey(userId) : null;
+  const [stored, setStored] = useState<{ key: string; dismissed: boolean } | null>(null);
+  useEffect(() => {
+    if (!key) return undefined;
+    let live = true;
+    void readStorage(key).then((value) => { if (live) setStored({ key, dismissed: value === FREE_TYPE_QUESTION_DISMISSED }); });
+    return () => { live = false; };
+  }, [key]);
+  const dismissed = stored && stored.key === key ? stored.dismissed : null;
+  const putAway = () => {
+    if (!key) return;
+    void writeStorage(key, FREE_TYPE_QUESTION_DISMISSED);
+    setStored({ key, dismissed: true });
+  };
   // Only inside the app itself: not over sign-in or onboarding. Settings
   // stays usable.
-  if (!access.needsChoice || segments[0] !== '(app)' || pathname.startsWith('/settings')) return null;
-  return <ChoiceSheet onChoose={choose} />;
+  if (dismissed !== false || !shouldAskFreeType(plan, { isPremium: isPremium === true }) || segments[0] !== '(app)' || pathname.startsWith('/settings')) return null;
+  return <ChoiceSheet onChoose={choose} onDismiss={putAway} />;
 }
 
 /**
@@ -63,8 +79,10 @@ export function FreePlanChangeSheet({ current, onChange, onClose }: {
   return <ChoiceSheet onChoose={onChange} change={{ current, onClose }} />;
 }
 
-function ChoiceSheet({ onChoose, change = null }: {
+function ChoiceSheet({ onChoose, onDismiss, change = null }: {
   onChoose: (type: string) => Promise<{ ok: boolean; freeType: string | null; alreadyChosen: boolean }>;
+  /** Puts the question away; not for a change. With no answer, movies and TV stay free. */
+  onDismiss?: () => void;
   change?: { current: FreeType; onClose: () => void } | null;
 }) {
   const { colors } = useTheme();
@@ -91,15 +109,20 @@ function ChoiceSheet({ onChoose, change = null }: {
   return (
     <BottomSheet
       visible
-      // As the question there is no way out but an answer: the backdrop and
-      // the back gesture do nothing. A change from Settings has Cancel.
-      onClose={change && !saving ? change.onClose : () => {}}
-      closeLabel={change ? undefined : null}
+      // The question can be put away (Not now); the backdrop and the back
+      // gesture do that too. A change from Settings has Cancel.
+      onClose={saving ? () => {} : change ? change.onClose : onDismiss ?? (() => {})}
+      closeLabel={change || onDismiss ? undefined : null}
       title={change ? FREE_PLAN.settings.changeTitle : FREE_PLAN.choice.title}
       footer={(
         <View style={styles.foot}>
           {/* Sign out and delete account live there, and stay reachable. */}
-          {change ? <View /> : <TextLink quiet label={(VIEW_TITLES as Record<string, string>).settings} onPress={() => router.push('/(app)/settings' as Href)} />}
+          {change ? <View /> : (
+            <View style={styles.links}>
+              <TextLink quiet label={(VIEW_TITLES as Record<string, string>).settings} onPress={() => router.push('/(app)/settings' as Href)} />
+              {onDismiss ? <TextLink quiet label={FREE_PLAN.choice.skip} onPress={onDismiss} /> : null}
+            </View>
+          )}
           <Button
             variant="secondary"
             label={picked ? FREE_PLAN.choice.confirm(FREE_PLAN.names[picked]) : FREE_PLAN.choice.pickHeading}
@@ -138,7 +161,7 @@ function ChoiceSheet({ onChoose, change = null }: {
             />
           ))}
         </View>
-        <Text style={styles.note}>{change ? FREE_PLAN.settings.changeAgain : FREE_PLAN.choice.changeLater}</Text>
+        <Text style={styles.note}>{change ? FREE_PLAN.settings.changeAgain : `${FREE_PLAN.choice.changeLater} ${FREE_PLAN.choice.skipNote}`}</Text>
         {!!problem && <Text style={styles.error} accessibilityRole="alert">{problem}</Text>}
       </View>
     </BottomSheet>
@@ -154,5 +177,6 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   note: { fontFamily: fontFamily.sans, fontSize: fontSize.xs, lineHeight: 17, color: colors.textSecondary },
   error: { fontFamily: fontFamily.sans, fontSize: fontSize.xs, color: colors.danger },
+  links: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
 });

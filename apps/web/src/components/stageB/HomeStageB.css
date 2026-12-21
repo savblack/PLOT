@@ -261,7 +261,7 @@ button.hb-step:hover:not(:disabled) { border-color: var(--border-strong); }
   position: absolute;
   inset: 0 0 auto 0;
   padding: 12px 12px 28px;
-  background: linear-gradient(to bottom, rgba(41, 41, 36, 0.55), rgba(41, 41, 36, 0));
+  background: var(--image-top-scrim);
   color: var(--image-text-secondary);
   font-size: 11px;
   font-weight: 600;
@@ -391,12 +391,12 @@ button.hb-step:hover:not(:disabled) { border-color: var(--border-strong); }
   padding: 20px 16px;
   border-radius: 24px;
   overflow: hidden;
-  background: #292924;
+  background: var(--image-ink);
   color: var(--image-text-primary);
 }
 .hb-foryou-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 /* A scrim so the words stay readable over any artwork. */
-.hb-foryou-scrim { position: absolute; inset: 0; background: rgba(41, 41, 36, 0.72); }
+.hb-foryou-scrim { position: absolute; inset: 0; background: var(--image-chip); }
 .hb-foryou-copy { grid-area: copy; position: relative; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .hb-foryou-eyebrow { display: flex; align-items: center; gap: 8px; color: rgba(255, 255, 255, 0.8); }
 .hb-foryou-eyebrow svg { display: none; }

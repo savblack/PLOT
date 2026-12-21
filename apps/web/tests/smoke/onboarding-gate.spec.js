@@ -58,7 +58,7 @@ test('finishing setup after an app page was opened first reaches Home and stays'
   const profile = await setup(page);
   await page.goto(gateUrl(baseURL, '/app'));
   await expect(page).toHaveURL(/\/onboarding$/);
-  const skip = page.getByRole('button', { name: COPY.skip, exact: true });
+  const skip = page.getByRole('button', { name: COPY.pick5.skip, exact: true });
   await expect(skip).toBeEnabled();
 
   const paths = recordPaths(page);
@@ -76,7 +76,7 @@ test('finishing setup after an app page was opened first reaches Home and stays'
 test('finishing setup does not pass back through onboarding', async ({ page, baseURL }) => {
   const profile = await setup(page);
   await page.goto(gateUrl(baseURL, '/onboarding'));
-  const skip = page.getByRole('button', { name: COPY.skip, exact: true });
+  const skip = page.getByRole('button', { name: COPY.pick5.skip, exact: true });
   await expect(skip).toBeEnabled();
 
   const paths = recordPaths(page);
@@ -117,7 +117,7 @@ for (const { name, path, exchange, back } of IMPORT_RETURNS) {
     await page.goto(gateUrl(baseURL, path));
     if (back) await page.getByRole('link', { name: back, exact: true }).click();
     await expect(page).toHaveURL(/\/onboarding$/);
-    const skip = page.getByRole('button', { name: COPY.skip, exact: true });
+    const skip = page.getByRole('button', { name: COPY.pick5.skip, exact: true });
     await expect(skip).toBeEnabled();
 
     const paths = recordPaths(page);
