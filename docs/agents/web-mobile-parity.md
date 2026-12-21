@@ -244,9 +244,8 @@ iOS app. Before an App Store submission, decide whether to remove it or gate it
 in `lib/launchFeatures.ts`; Apple guideline 3.1.1's donation carve-outs are not
 an obvious fit for a Ko-fi tip to an individual developer.
 
-Since 4 Dec 2026 the row is hidden on both apps (`SUPPORT_LINK_ENABLED` in
-`packages/core/features.js`, off). The question comes back if that switch is
-turned on.
+On 21 Dec 2026 the row was deleted from both apps. The question comes back
+only if a Ko-fi link is added again.
 
 ## The app has now been run (2026-09-11)
 
