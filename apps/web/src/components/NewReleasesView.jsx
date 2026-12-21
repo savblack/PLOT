@@ -7,7 +7,7 @@ import { useNewReleases } from '../hooks/useNewReleases.js';
 import LoadingSpinner from './LoadingSpinner.jsx';
 import EmptyState from './EmptyState.jsx';
 import { DISCOVER_VIEW } from '@plot/core/copy/discoverView.js';
-import { DiscoverToolbar, RailSection, RankedCard } from './DiscoverView.jsx';
+import { DiscoverToolbar, RailSection, RankedCard } from './DiscoverParts.jsx';
 import SideFilters from './SideFilters.jsx';
 
 /* The filtered, alphabetical set of genre rails, and nothing else. Last 30

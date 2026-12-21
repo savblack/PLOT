@@ -4,7 +4,7 @@
 // unread count as a chip on the avatar (Savannah, 18 Dec 2026). Phones keep the
 // wordmark, Search and account at the top and get the same destinations in a
 // floating glass bar at the bottom, icons only. Replaces the sidebar, the phone header,
-// the More drawer and the old tab bar while STAGE_B_ENABLED is on.
+// the More drawer and the old tab bar.
 //
 // Everything the sidebar's extra rows led to stays reachable: Settings, theme,
 // feedback, notifications and sign out are behind the avatar (AccountMenu).

@@ -8,10 +8,7 @@
 import { lazy, Suspense, useEffect, useId, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { upgradeSheetContent, upgradeSheetGateFeature, upgradeSheetViewedFeature } from '@plot/core/upgradeSheet.js';
-import { STAGE_B_ENABLED, upgradeReasonAllowed } from '@plot/core/features.js';
 import { EVENTS, track } from '../lib/analytics.js';
-import { useApp } from '../hooks/useApp.js';
-import { usePremium } from '../hooks/usePremium.js';
 import { PLANS_PAGE } from '../copy/plansPage.js';
 import { premiumPlansPath } from '../utils/premiumExplore.js';
 import PremiumPurchaseAction from './PremiumPurchaseAction.jsx';
@@ -20,7 +17,7 @@ import { Tag } from './Chip.jsx';
 import ResponsiveDialog from './ResponsiveDialog.jsx';
 import './UpgradeSheet.css';
 
-// Loaded on demand so the live app's download does not grow while Stage B is off.
+// Loaded on demand so the first download does not grow.
 const PaywallStageB = lazy(() => import('./stageB/PaywallStageB.jsx'));
 
 const S = PLANS_PAGE.upgradeSheet;
@@ -42,21 +39,9 @@ const HOLD_MS = 700;
  *   before the sheet acts (the trial prompt counts those as clicks, not dismissals).
  */
 export default function UpgradeSheet(props) {
-  // Stage B draws its own paywall with the same props, purchase button and events.
-  if (STAGE_B_ENABLED) return <Suspense fallback={null}><PaywallStageB {...props} /></Suspense>;
-  return <LiveUpgradeSheet {...props} />;
-}
-
-/** @param {Parameters<typeof UpgradeSheet>[0]} props */
-function LiveUpgradeSheet(props) {
-  // Tolerates a missing app context: the sheet now opens from many surfaces,
-  // some of which render on their own in Storybook.
-  const { profile } = useApp() ?? {};
-  const premium = usePremium(profile);
-  // Never for a hidden feature (themes, pins, artwork, person and season
-  // alerts while their switches are off): a missed caller draws nothing.
-  if (!upgradeReasonAllowed(props.reason)) return null;
-  return <UpgradeSheetView {...props} premium={premium} />;
+  // The paywall (stageB/PaywallStageB.jsx). UpgradeSheetView below is still
+  // what the trial prompt draws.
+  return <Suspense fallback={null}><PaywallStageB {...props} /></Suspense>;
 }
 
 /**

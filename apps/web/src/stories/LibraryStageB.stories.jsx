@@ -6,8 +6,7 @@ import { STATE_STAGE_B } from '@plot/core/copy/stateStageB.js';
 import { filterLibrary, libraryCounts, libraryListCard, libraryShelves, sortLibrary } from '@plot/core/libraryStageB.js';
 import { figma } from './figma.js';
 
-// Library (behind STAGE_B_ENABLED, so these stories are the way to see it
-// while the switch is off). Made-up titles: the ids are negative because they
+// Library. Made-up titles: the ids are negative because they
 // are not TMDB ids, and there are no posters, so each cover shows its title
 // the way the Figma placeholders do. Nothing is saved.
 const L = LIBRARY_STAGE_B;

@@ -50,7 +50,7 @@ const stageBItem = (id, icon) => {
 /**
  * Stage B navigation (issue #1874): the five destinations of the web top bar
  * and of the phone tab bar on web and iPhone, in order. `icon` is a name in
- * icons.js. Used only while STAGE_B_ENABLED is on.
+ * icons.js. Used only.
  * @type {Array<{ id: string, label: string, path: string, icon: import('./icons.js').IconName }>}
  */
 export const STAGE_B_NAV_ITEMS = [

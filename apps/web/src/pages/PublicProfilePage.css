@@ -12,20 +12,8 @@
 .pp-header-info { min-width: 0; }
 .pp-name { margin: 0; font-family: var(--font-display); font-size: clamp(2rem, 4vw, 44px); font-weight: 700; letter-spacing: var(--font-display-tracking); line-height: 1.05; overflow-wrap: anywhere; }
 .pp-handle { margin: 6px 0 0; font-size: 14px; color: var(--text-muted); }
-.pp-verified { width: 1.3rem; height: 1.3rem; margin-left: 0.4rem; vertical-align: -0.12rem; }
 .pp-bio { margin: 0; max-width: 560px; font-size: 16px; line-height: 1.55; color: var(--text-secondary); white-space: pre-wrap; }
 .pp-intro-meta { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; }
-.pp-stats { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; margin: 0; }
-.pp-stats:empty { display: none; }
-.pp-stat { display: inline-flex; align-items: baseline; gap: 4px; background: none; border: 0; padding: 0; font: inherit; cursor: default; }
-.pp-stat-num { font-family: var(--font-display); font-weight: 700; font-size: 18px; letter-spacing: -0.02em; color: var(--text-primary); }
-.pp-stat-label { font-size: 14px; color: var(--text-muted); }
-.pp-stat-btn { cursor: pointer; } .pp-stat-btn:hover .pp-stat-num { color: var(--accent-text); }
-.pp-social-row { display: flex; gap: 8px; flex-wrap: wrap; }
-.pp-social-btn { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; background: var(--surface-sunken); color: var(--text-secondary); transition: var(--transition-fast); }
-.pp-social-btn svg { width: 16px; height: 16px; }
-.pp-social-btn:hover { color: var(--text-primary); background: var(--border-strong); }
-.pp-btn-row { display: flex; gap: 8px; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; }
 .pp-view .btn { min-height: 44px; padding: 0 20px; font-size: 14px; }
 .pp-view .btn-sm { min-height: 36px; padding: 0 14px; font-size: 13px; }
 
@@ -104,8 +92,6 @@
   .pp-name { font-size: 30px; }
   .pp-bio { font-size: 15px; }
   .pp-intro-meta { align-items: flex-start; flex-direction: column; gap: 16px; }
-  .pp-stats { gap: 18px; }
-  .pp-btn-row .btn { min-height: 36px; padding: 0 14px; font-size: 13px; }
   .pp-section { margin-top: 32px; }
   .pp-profile-columns { margin-top: 32px; }
   .pp-profile-columns .pp-section { margin-top: 0; }

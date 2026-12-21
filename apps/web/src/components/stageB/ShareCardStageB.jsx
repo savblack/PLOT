@@ -1,6 +1,6 @@
 // The share sheet: the data and the sending behind ShareCardStageBView.jsx.
 // Takes the same props as the live ShareCardSheet, so whatever opens that one
-// can open this one instead while STAGE_B_ENABLED is on.
+// can open this one instead.
 //
 // Nothing about the cards is new. They come from buildShareCards / useShareCards
 // (@plot/core), the picture is the live ShareCard component, and the PNG is made

@@ -17,7 +17,7 @@ import { clearTitleMatch } from '@plot/core/searchMatch.js';
 import { setUserTimezone } from './utils/date.js';
 import AppShell from './components/AppShell.jsx';
 import LazyOverlay from './components/LazyOverlay.jsx';
-import { loadMediaPanel, loadCollectionPanel, loadPersonPanel, loadSearchPalette } from './routeChunks.js';
+import { loadCollectionPanel, loadPersonPanel, loadSearchPalette } from './routeChunks.js';
 import SaveRecommendationPrompt from './components/SaveRecommendationPrompt.jsx';
 import { useTheme } from './hooks/useTheme.js';
 import { useWatchlist }    from './hooks/useWatchlist.js';
@@ -36,7 +36,6 @@ import { setRemovalAsker } from '@plot/core/undo.js';
 import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
 import { COMMON } from './copy/common.js';
 import NoticeToast from './components/NoticeToast.jsx';
-import FreePlanChoice from './components/FreePlanChoice.jsx';
 import { useFreePlan } from '@plot/core/useFreePlan.js';
 import { screenReadOnly as isScreenReadOnly } from '@plot/core/freeType.js';
 import EpisodeAlertsPrompt from './components/EpisodeAlertsPrompt.jsx';
@@ -57,10 +56,9 @@ import { updateProfile } from '@plot/core/profile.js';
 import { loadPremiumEntitlement } from '@plot/core/billing.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
 import { ArtworkProvider } from '@plot/core/useUserArtwork.js';
-import { PERSON_ALERTS_ENABLED, STAGE_B_ENABLED, TOP_FIVE_ENABLED } from '@plot/core/features.js';
+import { PERSON_ALERTS_ENABLED, TOP_FIVE_ENABLED } from '@plot/core/features.js';
 
-// The Stage B title page. Loaded on demand so the live app's first download does not grow.
-// The Stage B trial-end question (same props as FreePlanChoice).
+// The trial-end question and the title page. Loaded on demand so the first download does not grow.
 const TrialStageBChoice = lazy(() => import('./components/stageB/TrialStageBChoice.jsx'));
 const TitleStageB = lazy(() => import('./components/stageB/TitleStageB.jsx'));
 import { AppContext, useApp } from './hooks/useApp.js';
@@ -78,7 +76,6 @@ export { useApp };
    thousand lines), so each loads when it is first opened. routeChunks.js
    fetches them in idle time straight after first paint, so by the time anyone
    opens a title or presses Cmd/Ctrl+K the code is normally already here. */
-const MediaPanel = lazy(loadMediaPanel);
 const CollectionPanel = lazy(loadCollectionPanel);
 const PersonPanel = lazy(loadPersonPanel);
 const SearchPalette = lazy(loadSearchPalette);
@@ -537,7 +534,6 @@ export default function App() {
         profile={profile}
         user={user}
         panelOpen={!!panelItem && !panelClosing}
-        onOpenSearch={openSearch}
       >
         <Outlet />
       </AppShell>
@@ -585,20 +581,8 @@ export default function App() {
       )}
 
       {panelItem && panelItem.type !== 'collection' && panelItem.type !== 'person' && (
-        STAGE_B_ENABLED ? (
-          <Suspense fallback={null}>
-            <TitleStageB
-              itemId={panelItem.id}
-              itemType={panelItem.type}
-              initialListOpen={panelItem.initialListOpen}
-              closing={panelClosing}
-              onClose={closePanel}
-              onBrowse={handleBrowse}
-            />
-          </Suspense>
-        ) : (
-          <LazyOverlay onFail={closePanel}>
-          <MediaPanel
+        <Suspense fallback={null}>
+          <TitleStageB
             itemId={panelItem.id}
             itemType={panelItem.type}
             initialListOpen={panelItem.initialListOpen}
@@ -606,8 +590,7 @@ export default function App() {
             onClose={closePanel}
             onBrowse={handleBrowse}
           />
-          </LazyOverlay>
-        )
+        </Suspense>
       )}
 
       {saveToast && (
@@ -626,9 +609,7 @@ export default function App() {
         />
       )}
       <NoticeToast />
-      {STAGE_B_ENABLED
-        ? <Suspense fallback={null}><TrialStageBChoice userId={user?.id} isPremium={profile ? isPremiumProfile(profile) : null} currentView={currentView} onboarded={profile?.onboarding_complete === true} /></Suspense>
-        : <FreePlanChoice userId={user?.id} isPremium={profile ? isPremiumProfile(profile) : null} currentView={currentView} onboarded={profile?.onboarding_complete === true} />}
+      <Suspense fallback={null}><TrialStageBChoice userId={user?.id} isPremium={profile ? isPremiumProfile(profile) : null} currentView={currentView} onboarded={profile?.onboarding_complete === true} /></Suspense>
       <EpisodeAlertsPrompt userId={user?.id} />
       <StreakToast />
       {PERSON_ALERTS_ENABLED && <FollowToastHost />}

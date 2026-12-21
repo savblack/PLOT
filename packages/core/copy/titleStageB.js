@@ -1,6 +1,5 @@
 // The title page for a movie, a show or an anime (Stage B; Figma "Web / Title
-// / Movie", "TV" and "Anime" and their phone frames). Shown only while
-// STAGE_B_ENABLED is on. A string another catalog module already owns is read
+// / Movie", "TV" and "Anime" and their phone frames). Shown only. A string another catalog module already owns is read
 // from there, never retyped here.
 
 import { COMMON } from './common.js';

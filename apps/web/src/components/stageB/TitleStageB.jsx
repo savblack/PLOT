@@ -1,6 +1,6 @@
 // The title page: the data and the saves behind TitleStageBView.jsx. It takes
 // MediaPanel's props, so App.jsx mounts it in MediaPanel's place for a movie
-// or a show while STAGE_B_ENABLED is on. Every write is the one MediaPanel
+// or a show. Every write is the one MediaPanel
 // makes (watchlist, watching and history from useApp(), through
 // @plot/core/mediaStatus.js), so the same analytics events fire. TITLE_VIEWED
 // is sent by App.jsx when the title opens, not here.
@@ -32,7 +32,7 @@ import { backdropUrl, logoUrl, posterUrl } from '../../utils/images.js';
 import { track, EVENTS, captureException } from '../../lib/analytics.js';
 import ConfirmModal from '../ConfirmModal.jsx';
 import ResponsiveDialog from '../ResponsiveDialog.jsx';
-import { EpisodeGuide } from '../MediaPanel.jsx';
+import { EpisodeGuide } from '../EpisodeGuide.jsx';
 import TitleStageBView, { TitleListsDialog, TitleReviewDialog } from './TitleStageBView.jsx';
 
 const T = TITLE_STAGE_B;

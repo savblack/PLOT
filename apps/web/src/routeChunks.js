@@ -1,32 +1,29 @@
 /* The signed-in pages' chunk loaders, shared by the router (which lazy()s them)
    and by preloadAppViews (which warms them), so both resolve to the same
    module and a page the user reaches has usually been fetched already. */
-export const loadDiscoverView = () => import('./components/DiscoverView.jsx');
+export const loadHomeStageB = () => import('./components/stageB/HomeStageB.jsx');
+export const loadLibraryStageB = () => import('./components/stageB/LibraryStageB.jsx');
+export const loadCalendarStageB = () => import('./components/stageB/CalendarStageB.jsx');
+export const loadSearchStageB = () => import('./components/stageB/SearchStageB.jsx');
 export const loadTonightView = () => import('./components/TonightView.jsx');
 export const loadGuideView = () => import('./components/GuideView.jsx');
-export const loadCalendarView = () => import('./components/CalendarView.jsx');
-export const loadMyListsView = () => import('./components/MyListsView.jsx');
-export const loadHistoryView = () => import('./components/HistoryView.jsx');
-export const loadMediaLibraryView = () => import('./components/MediaLibraryView.jsx');
-export const loadInsightsView = () => import('./components/InsightsView.jsx');
 export const loadListPage = () => import('./components/ListPage.jsx');
-export const loadSearchView = () => import('./components/SearchView.jsx');
+// The Settings sections that are not redrawn (stageB/SettingsStageB.jsx).
 export const loadSettingsView = () => import('./components/SettingsView.jsx');
 
 /* Overlays the shell opens on demand (App.jsx, ShareCardHost.jsx). They are
    not pages, but they load the same way: lazy() where they are drawn, warmed
-   here. The title panel and search lead the queue because opening a title or
-   pressing Cmd/Ctrl+K is the most likely first thing anyone does. */
-export const loadMediaPanel = () => import('./components/MediaPanel.jsx');
+   here. Search leads the queue because pressing Cmd/Ctrl+K is the most likely
+   first thing anyone does. */
 export const loadSearchPalette = () => import('./components/SearchPalette.jsx');
 export const loadCollectionPanel = () => import('./components/CollectionPanel.jsx');
 export const loadPersonPanel = () => import('./components/PersonPanel.jsx');
 export const loadShareCardSheet = () => import('./components/ShareCardSheet.jsx');
 
 const PRELOAD = [
-  loadMediaPanel, loadSearchPalette,
-  loadDiscoverView, loadMyListsView, loadHistoryView, loadTonightView,
-  loadListPage, loadCalendarView, loadSearchView, loadSettingsView,
+  loadSearchPalette,
+  loadHomeStageB, loadLibraryStageB, loadTonightView,
+  loadListPage, loadCalendarStageB, loadSearchStageB, loadSettingsView,
   loadPersonPanel, loadCollectionPanel, loadShareCardSheet,
 ];
 

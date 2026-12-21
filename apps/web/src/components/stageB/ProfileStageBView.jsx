@@ -1,7 +1,6 @@
 // Your own profile (Figma "Web / Profile" and "Mobile / Profile"; Stage B).
 // Render only: ProfileStageB.jsx owns the data, so Storybook can draw every
-// state. Shown at /u/:username for the signed-in owner while STAGE_B_ENABLED
-// is on.
+// state. Shown at /u/:username for the signed-in owner.
 //
 // The top of the page (ProfileTop) and the shelves (ProfileShelves) are also
 // what a visitor sees, so PublicProfileStageBView.jsx draws the same two

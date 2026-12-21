@@ -8,7 +8,7 @@ import series from '@plot/core/tests/fixtures/imports/tmdb-episode-series.json';
 import season from '@plot/core/tests/fixtures/imports/tmdb-episode-season.json';
 import seasonTwo from '@plot/core/tests/fixtures/imports/tmdb-episode-season-two.json';
 import { AppContext } from '../../../src/hooks/useApp.js';
-import { EpisodeGuide } from '../../../src/components/MediaPanel.jsx';
+import { EpisodeGuide } from '../../../src/components/EpisodeGuide.jsx';
 import '../../../src/index.css';
 
 const specials = {

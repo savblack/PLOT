@@ -5,8 +5,7 @@ import { INSIGHTS_STAGE_B } from '@plot/core/copy/insightsStageB.js';
 import { insightsSummary } from '@plot/core/insightsStageB.js';
 import { figma } from './figma.js';
 
-// Insights (behind STAGE_B_ENABLED, so these stories are the way to see it
-// while the switch is off). Made-up titles: the ids are negative because they
+// Insights. Made-up titles: the ids are negative because they
 // are not TMDB ids, and the "TMDB details" are made up too. Nothing is saved.
 const I = INSIGHTS_STAGE_B;
 const NOW = new Date(2026, 11, 15);

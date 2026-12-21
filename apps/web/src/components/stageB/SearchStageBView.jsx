@@ -1,6 +1,6 @@
 // Search (Figma "Web / Search" browse and results, and their phone frames;
 // Stage B). Render only: SearchStageB.jsx owns the data, so Storybook can
-// draw every state. Shown at /search while STAGE_B_ENABLED is on; the live
+// draw every state. Shown at /search; the live
 // app's search is the palette (SearchPalette.jsx).
 //
 // Nothing typed: "Trending now" and "Browse by media". Typing: the results,

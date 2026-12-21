@@ -10,7 +10,7 @@ import { useTonightShelves } from '@plot/core/tonightShelves.js';
 import { useApp } from '../hooks/useApp.js';
 import { TONIGHT_PICKER as T } from '../copy/tonightPicker.js';
 import { EVENTS, track } from '../lib/analytics.js';
-import { RailSection } from './DiscoverView.jsx';
+import { RailSection } from './DiscoverParts.jsx';
 import MediaCard from './MediaCard.jsx';
 import EmptyState from './EmptyState.jsx';
 import PremiumGateButton from './PremiumGateButton.jsx';

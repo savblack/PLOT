@@ -12,7 +12,7 @@ const shot = async (page, name) => {
   await page.screenshot({ path: `${SHOTS}/${name}.png` });
 };
 
-// Stage B (STAGE_B_ENABLED) removed the sidebar, the More drawer and the old
+// Stage B removed the sidebar, the More drawer and the old
 // Settings account card, which were the only three places the Go Premium link
 // (GoPremiumLink.jsx) was drawn. In Stage B the shell is a top bar whose
 // account is the avatar menu (AccountMenu variant "avatar"). So the tests that

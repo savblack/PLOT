@@ -21,7 +21,7 @@ import DialogActions from './DialogActions.jsx';
 import ResponsiveDialog from './ResponsiveDialog.jsx';
 import EmptyState from './EmptyState.jsx';
 import SearchField from './SearchField.jsx';
-import { DiscoverSectionHeader } from './DiscoverView.jsx';
+import { DiscoverSectionHeader } from './DiscoverParts.jsx';
 import { filterByTypeAndGenre } from '@plot/core/mediaFilters.js';
 import { CardGrid, ListCard, SelectCircle, WatchStatusChip } from './ListCards.jsx';
 import { isFinishedStatus, listProgress, listWatchStatus } from '@plot/core/listWatchStatus.js';

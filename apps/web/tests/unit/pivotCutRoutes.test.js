@@ -58,7 +58,6 @@ test('iPhone: each hidden screen redirects Home while its switch is off', () => 
 });
 
 test('both apps refuse to draw the upgrade sheet for a hidden feature', () => {
-  for (const path of ['apps/web/src/components/UpgradeSheet.jsx', 'apps/mobile/components/UpgradeSheet.tsx']) {
-    assert.ok(read(path).includes('if (!upgradeReasonAllowed(props.reason)) return null;'), path);
-  }
+  assert.ok(read('apps/web/src/components/stageB/PaywallStageB.jsx').includes('upgradeReasonAllowed(reason) &&'));
+  assert.ok(read('apps/mobile/components/UpgradeSheet.tsx').includes('if (!upgradeReasonAllowed(props.reason)) return null;'));
 });

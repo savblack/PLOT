@@ -1,5 +1,5 @@
 // Stage B Home (Figma "Stage B / Home", Dec 2026). Shared by web and iPhone so
-// both say the same thing. Shown only while STAGE_B_ENABLED is on.
+// both say the same thing. Shown only.
 //
 // A string another catalog module already owns is read from there, never
 // retyped here.

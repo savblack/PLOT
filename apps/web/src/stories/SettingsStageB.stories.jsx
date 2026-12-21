@@ -10,8 +10,7 @@ import { importsStageBRows } from '@plot/core/importsStageB.js';
 import { availableImportSources } from '@plot/core/onboardingSetup.js';
 import { figma } from './figma.js';
 
-// Settings (behind STAGE_B_ENABLED, so these stories are the way to see it
-// while the switch is off). A made-up account; nothing is saved. A press on a
+// Settings. A made-up account; nothing is saved. A press on a
 // row only records which row it was, which is all the page itself does: the
 // saves belong to SettingsStageB.jsx.
 const C = SETTINGS_STAGE_B;

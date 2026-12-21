@@ -762,10 +762,10 @@ the import page's `?from=` param.
 | `finishing_touches_viewed` | The Finishing touches card was on screen | `done_count`, `total`. Once per app session, after the watchlist has loaded |
 | `finishing_touch_opened` | A Finishing touches step's action was opened | `step` (`progress` / `friends` / `import` / `people`) |
 | `finishing_touches_hidden` | "Dismiss" (was "Hide for now") | `done_count` |
-| `home_setup_step_completed` | A step on Stage B Home's "Get set up" card was finished from the card, after its save succeeded. Behind `STAGE_B_ENABLED`, so nothing sends it yet | `step` (`services` / `alerts`), `services_added` on the services step. Adding titles from the card is `watchlist_saved` with source `home_setup` |
+| `home_setup_step_completed` | A step on Stage B Home's "Get set up" card was finished from the card, after its save succeeded | `step` (`services` / `alerts`), `services_added` on the services step. Adding titles from the card is `watchlist_saved` with source `home_setup` |
 | `home_setup_dismissed` | The X on the "Get set up" card | `done_count` |
-| `home_calendar_day_opened` | An empty day on Stage B Home's calendar was tapped and its list of releases loaded. Behind `STAGE_B_ENABLED`, so nothing sends it yet. Saving from the list is `watchlist_saved` with source `home_calendar_day`; a failed load is `load_failed` with resource `calendar_day` | `result_count` (titles shown; 0 means the "Nothing big is out that day" message) |
-| `for_you_viewed` | Stage B's For You feed showed its first pick. Behind `STAGE_B_ENABLED` | `personal` (the pick came from the viewer's own titles, not trending), `count` (picks in the feed). Once per app session |
+| `home_calendar_day_opened` | An empty day on Stage B Home's calendar was tapped and its list of releases loaded. Saving from the list is `watchlist_saved` with source `home_calendar_day`; a failed load is `load_failed` with resource `calendar_day` | `result_count` (titles shown; 0 means the "Nothing big is out that day" message) |
+| `for_you_viewed` | Stage B's For You feed showed its first pick. | `personal` (the pick came from the viewer's own titles, not trending), `count` (picks in the feed). Once per app session |
 | `for_you_dismissed` | "Not for me" on a For You pick. Saving a pick is `watchlist_saved` with source `for_you`; "Seen it" is the ordinary history write | `media_type`, `kind` (`movie` / `tv` / `anime`), `reason_type` (`watched` / `saved` / `trending`) |
 | `for_you_less_asked` | A reason chip under "Not for me" ("Less drama", "Fewer movies") | `ask` (`genre` / `kind`) |
 | `for_you_premium_control_opened` | A locked Premium chip on For You was pressed; the sheet that explains it opened | `control` (`filters` / `mood` / `mix` / `sources`) |

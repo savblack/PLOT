@@ -1,7 +1,7 @@
 // Stage B onboarding, step 1: "Pick 5 to get going" (Figma, Plot design
 // system, "Stage B / Onboarding · Pick 5"). Render only, like
 // OnboardingScreen.jsx: OnboardingFlow.jsx owns the data and the writes.
-// Shown in place of the old poster grid while STAGE_B_ENABLED is on.
+// Shown in place of the old poster grid.
 //
 // Where it departs from the mockup, on purpose: the mockup's covers are
 // placeholders with the title set on them. Real posters carry their own

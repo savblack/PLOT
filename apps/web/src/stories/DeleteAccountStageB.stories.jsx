@@ -4,8 +4,7 @@ import DeleteAccountStageBView from '../components/stageB/DeleteAccountStageBVie
 import { SETTINGS_STAGE_B } from '@plot/core/copy/settingsStageB.js';
 import { figma } from './figma.js';
 
-// Delete account (behind STAGE_B_ENABLED, so these stories are the way to see
-// it while the switch is off). The delete here is made up: it records the
+// Delete account. The delete here is made up: it records the
 // phrase it was sent and answers as told. No account can be deleted from
 // Storybook.
 const D = SETTINGS_STAGE_B.deleteAccount;
