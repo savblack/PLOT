@@ -9,11 +9,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { availableImportSources } from '@plot/core/onboardingSetup.js';
-import { IMPORT_ENTRY_POINTS } from '@plot/core/importPipeline.js';
+import { createImportReporter, IMPORT_ENTRY_POINTS } from '@plot/core/importPipeline.js';
+import { LETTERBOXD_IMPORT_ABANDON } from '@plot/core/letterboxdImportPrompt.js';
 import { importFinishedNotice, importsStageBRows } from '@plot/core/importsStageB.js';
 import { getConfig } from '@plot/core/config.js';
 import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
 import { SETTINGS_VIEW } from '../../copy/settingsView.js';
+import { IMPORT_VIEW } from '../../copy/importView.js';
+import { clearLetterboxdImport, readLetterboxdImportPrompt } from '../../utils/letterboxdImportPrompt.js';
 import { useImportStart } from '../../hooks/useImportStart.js';
 import { useApp } from '../../hooks/useApp.js';
 import ImportSourceDialog from '../ImportSourceDialog.jsx';
@@ -47,6 +50,14 @@ export default function ImportsStageB({ userId }) {
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
 
+  // "Finish your Letterboxd import": left on this device when they opened Letterboxd or left the
+  // file step without uploading (useImportStart, ImportView). Re-read when the account changes.
+  const [letterboxdPrompt, setLetterboxdPrompt] = useState(() => readLetterboxdImportPrompt(userId));
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- re-read the device reminder when the signed-in user changes
+    setLetterboxdPrompt(readLetterboxdImportPrompt(userId));
+  }, [userId]);
+
   // An import that ends while the page is open says so for a moment.
   const [notice, setNotice] = useState(/** @type {string | null} */ (null));
   const seen = useRef(start.jobs);
@@ -71,6 +82,18 @@ export default function ImportsStageB({ userId }) {
         onFinish={(row) => navigate(`/import?job=${row.jobId}&from=${IMPORT_ENTRY_POINTS.SETTINGS}`)}
         notice={notice}
         locked={readOnly ? FREE_PLAN.readOnly.screen : null}
+        reminder={letterboxdPrompt && !readOnly ? {
+          title: IMPORT_VIEW.letterboxdFinishTitle,
+          sub: IMPORT_VIEW.letterboxdFinishSub,
+          cta: IMPORT_VIEW.letterboxdFinishCta,
+          dismiss: IMPORT_VIEW.letterboxdFinishDismiss,
+          onFinish: () => start.pick('letterboxd'),
+          onDismiss: () => {
+            clearLetterboxdImport(userId);
+            setLetterboxdPrompt(null);
+            createImportReporter({ entry: IMPORT_ENTRY_POINTS.SETTINGS }).abandoned(LETTERBOXD_IMPORT_ABANDON.DISMISSED);
+          },
+        } : null}
         icon={logo}
       />
       <ImportSourceDialog start={start} onContinue={() => { start.close(); refreshAll(); }} continueLabel={SETTINGS_VIEW.sources.done} onAddAnother={start.addAnother} />

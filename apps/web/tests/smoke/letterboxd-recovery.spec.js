@@ -52,26 +52,30 @@ test('a bad Letterboxd file keeps the reminder and a full export can be retried'
   await page.screenshot({ path: testInfo.outputPath('zip-history-preview.png'), fullPage: true });
 });
 
-// Stage B drops the "Finish your Letterboxd import" banner that used to sit
-// in Settings (it is only drawn by the old SettingsView), so the visible
-// reminder and its Dismiss button are gone. What is still true, and what the
-// banner depended on, is that leaving the upload step keeps the reminder for
-// the account and that the Letterboxd row stays a one-tap way back.
-test('leaving the file step keeps the reminder, and the Settings row is the way back', async ({ page }) => {
+// Leaving the upload step keeps a "Finish your Letterboxd import" reminder on the Stage B
+// imports screen (ImportsStageB.jsx): Upload export opens the file dialog, Dismiss clears it.
+test('leaving the file step offers an account reminder that can be dismissed', async ({ page }, testInfo) => {
   await setup(page);
   await page.goto('/import?source=letterboxd');
   await expect(page.getByRole('link', { name: COPY.letterboxdExportLink })).toBeVisible();
   await expect.poll(() => page.evaluate(key => !!localStorage.getItem(key), reminderKey)).toBe(true);
   await page.goto('/settings?section=connections');
-  expect(await page.evaluate(key => !!localStorage.getItem(key), reminderKey)).toBe(true);
-  await page.getByRole('button', { name: ROWS.importFrom('Letterboxd'), exact: true }).click();
+  await expect(page.getByText(COPY.letterboxdFinishTitle, { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: COPY.letterboxdFinishCta, exact: true }).click();
   await expect(page.getByRole('dialog').locator('input[type=file]')).toBeAttached();
+  await page.goto('/settings?section=connections');
+  await page.getByRole('button', { name: COPY.letterboxdFinishDismiss, exact: true }).click();
+  await expect(page.getByText(COPY.letterboxdFinishTitle, { exact: true })).toHaveCount(0);
+  expect(await page.evaluate(key => localStorage.getItem(key), reminderKey)).toBeNull();
+  await page.screenshot({ path: testInfo.outputPath('reminder-dismissed.png'), fullPage: true });
 });
 
 test('opening Letterboxd from the Settings imports remembers the export', async ({ page }) => {
   await setup(page);
   await openLetterboxd(page);
   await expect.poll(() => page.evaluate(key => !!localStorage.getItem(key), reminderKey)).toBe(true);
+  await page.goto('/settings?section=connections');
+  await expect(page.getByText(COPY.letterboxdFinishTitle, { exact: true })).toBeVisible();
 });
 
 test('a failed background upload retains its file and reminder for retry', async ({ page }, testInfo) => {
