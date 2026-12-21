@@ -609,7 +609,6 @@ the sheet stays silent for those and nothing is counted twice.
 | `pins` | Pinning a Home shelf |
 | `people_alerts` | Following an actor or director |
 | `season_alerts` | The whole-season-ready alert on a show |
-| `alert_email` | Email alerts |
 | `custom_artwork` | Customize artwork on a title |
 | `history_drilldown` | Retired 18 Dec 2026, when viewing stats became free. Older events only: a stat tile or the genre link on History |
 | `taste_overlap` | The taste overlap page |
