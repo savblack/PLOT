@@ -3,7 +3,6 @@
    module and a page the user reaches has usually been fetched already. */
 export const loadDiscoverView = () => import('./components/DiscoverView.jsx');
 export const loadTonightView = () => import('./components/TonightView.jsx');
-export const loadGuideView = () => import('./components/GuideView.jsx');
 export const loadCalendarView = () => import('./components/CalendarView.jsx');
 export const loadMyListsView = () => import('./components/MyListsView.jsx');
 export const loadHistoryView = () => import('./components/HistoryView.jsx');
