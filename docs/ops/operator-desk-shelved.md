@@ -43,7 +43,7 @@ reliability, real engagement data, in-product observability):
   `operator_post_media`, `operator_approval_decisions`, `operator_post_notes`,
   `operator_publish_attempts`, `operator_sync_links`,
   `operator_channel_accounts`) were dropped on 2026-12-21
-  (`20261221120000_drop_unused_tables.sql`) at Savannah's request. Their shapes are in
+  (`20261221140000_drop_unused_tables.sql`) at Savannah's request. Their shapes are in
   migration `20260629000000_operator_control_desk.sql`.
 - **Vercel project `plot-control-desk`** (`prj_c5fESa0Tp7UogKSEWh7L7sSXs1Fj`) —
   linked but its deployment is disabled (`402 DEPLOYMENT_DISABLED` as of
