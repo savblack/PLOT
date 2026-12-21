@@ -180,7 +180,6 @@ function TabsLayout() {
         }}
       />
       <Tabs.Screen name="profile" options={{ href: null }} />
-      <Tabs.Screen name="guide" options={{ href: null }} />
       <Tabs.Screen name="new-releases" options={{ href: null }} />
       <Tabs.Screen name="u/[username]" options={{ href: null }} />
       <Tabs.Screen name="insights" options={{ href: null }} />
@@ -221,7 +220,7 @@ const STAGE_B_ROUTES: Record<string, string> = {
 // Every other screen in this group stays reachable and off the bar. More is
 // gone: what its drawer held is behind the avatar in the header.
 const STAGE_B_HIDDEN = [
-  'history', 'menu', 'search', 'profile', 'guide', 'new-releases', 'u/[username]', 'insights', 'settings',
+  'history', 'menu', 'search', 'profile', 'new-releases', 'u/[username]', 'insights', 'settings',
   'requests', 'notifications', 'tonight', 'watchlist-visibility', 'themes', 'home-layout',
   'my-lists-layout', 'app-icon', 'smart-list/[id]', 'smart-lists', 'media/[id]', 'profile-section',
   'person/[personId]', 'browse', 'your-people',

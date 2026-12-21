@@ -1,4 +1,3 @@
-import { useBroadcastPreferences } from '@plot/core/useBroadcastPreferences.js';
 import { usePrivateNotes } from '@plot/core/usePrivateNotes.js';
 import { ArtworkProvider } from '@plot/core/useUserArtwork.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
@@ -33,7 +32,6 @@ import { TOP_FIVE_ENABLED } from '@plot/core/features.js';
 const readPromptSeen = async (id: string) => (await readStorage(premiumTrialPromptKey(id))) === PREMIUM_TRIAL_PROMPT_SEEN;
 
 interface AppData {
-  broadcastPreferences: ReturnType<typeof useBroadcastPreferences>;
   userId: string | null;
   user: any;
   profile: any;
@@ -106,7 +104,6 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     }));
     return () => setRemovalAsker(null);
   }, [screenReadOnly]);
-  const broadcastPreferences = useBroadcastPreferences(userId);
   const watchlist   = useWatchlist(userId);
   const privateNotes = usePrivateNotes(userId);
   const watching    = useWatching(userId);
@@ -125,8 +122,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   // object on every render, so this only holds the value steady between
   // renders once they are memoised at the source (packages/core).
   const value = useMemo<AppData>(
-    () => ({ broadcastPreferences, userId, user, profile, refreshProfile, privateNotes, watchlist, watching, favorites, customLists, topLists, history, accountValue, screenReadOnly }),
-    [broadcastPreferences, userId, user, profile, refreshProfile, privateNotes, watchlist, watching, favorites, customLists, topLists, history, accountValue, screenReadOnly],
+    () => ({ userId, user, profile, refreshProfile, privateNotes, watchlist, watching, favorites, customLists, topLists, history, accountValue, screenReadOnly }),
+    [userId, user, profile, refreshProfile, privateNotes, watchlist, watching, favorites, customLists, topLists, history, accountValue, screenReadOnly],
   );
 
   return (

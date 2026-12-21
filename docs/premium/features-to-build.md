@@ -57,7 +57,6 @@ Also since September: Just Decide is now called **Decide** and Free gets one pic
 | Following people, person alerts, season-ready alerts | **Hidden** (`FOLLOWS_ENABLED`, `PERSON_ALERTS_ENABLED` are `false`). Their two scheduled jobs are paused. Person pages are back on (`TALENT_PAGES_ENABLED = true`). | `packages/core/features.js`, `supabase/migrations/20261204140000_pause_hidden_feature_jobs.sql` |
 | Customize (themes, app icons, pinned shelves, custom artwork) | **Hidden** (`CUSTOM_LOOKS_ENABLED = false`). Light, Dark, System and the free Customize Home stay. | `packages/core/features.js`, `docs/ops/pivot-cut-flags.md` |
 | Alert emails (Premium) | **Hidden and dormant** (`ALERT_EMAIL_ENABLED = false`); the delivery job is paused and never sent anything. | `packages/core/features.js`, `docs/ops/pivot-cut-flags.md` |
-| TV guide | **Hidden** (`GUIDE_ENABLED = false`); the listings refresh job was switched off on 2026-11-16. | `packages/core/features.js` |
 | Free alerts (new episodes, movie releases, streaming arrivals, episode drops, push) | Left running on purpose. | "Left running on purpose" in `docs/ops/pivot-cut-flags.md` |
 | Public profiles, Top 5, New Releases page, Browse, community page, Ko-fi link | **Hidden.** | `packages/core/features.js` |
 

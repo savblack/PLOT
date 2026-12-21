@@ -13,7 +13,6 @@ export type NavIconName =
   | 'lists'
   | 'history'
   | 'insights'
-  | 'guide'
   | 'new-releases'
   | 'tonight'
   | 'settings'
@@ -75,13 +74,6 @@ export default function NavGlyph({ name, color }: { name: NavIconName; color: st
         <Glyph color={color}>
           <Circle cx={12} cy={12} r={9} />
           <Polyline points="12,7 12,12 15,14" />
-        </Glyph>
-      );
-    case 'guide':
-      return (
-        <Glyph color={color}>
-          <Rect x={2} y={7} width={20} height={14} rx={2} ry={2} />
-          <Polyline points="17 2 12 7 7 2" />
         </Glyph>
       );
     case 'new-releases':
