@@ -50,6 +50,7 @@ import { titleCount } from '@plot/core/listCollections.js';
 import { canCreateCustomList } from '@plot/core/premium.js';
 import { customListCreationError, isCustomListLimitError } from '@plot/core/customListCreation.js';
 import { LIBRARY_STAGE_B } from '@plot/core/copy/libraryStageB.js';
+import { canTrack } from '@plot/core/freeType.js';
 import { COMMON } from '@plot/core/copy/common.js';
 import { MEDIA } from '@plot/core/copy/media.js';
 import { MEDIA_PANEL } from '@plot/core/copy/mediaPanel.js';
@@ -115,7 +116,9 @@ export default function LibraryStageB() {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { open: openPanel } = useMediaPanel();
-  const { userId, user, watchlist, watching, history, customLists, profile, screenReadOnly } = useAppData();
+  const { userId, user, watchlist, watching, history, customLists, profile, screenReadOnly, planAccess } = useAppData();
+  // The kinds their free plan has made read-only get a quiet tag on their chip.
+  const readOnlyKinds = KINDS.filter(id => id !== 'all' && !canTrack(planAccess, id));
   const [kind, setKind] = useState<LibraryKind>('all');
   const [view, setView] = useState<Showing>('page');
   const [openListId, setOpenListId] = useState<string | null>(null);
@@ -298,7 +301,10 @@ export default function LibraryStageB() {
             accessibilityRole="radio"
             accessibilityState={{ selected: on }}
           >
-            <Text style={[styles.chipText, on && styles.chipTextOn]} numberOfLines={1}>{CHIP_LABELS[id]}</Text>
+            <Text style={[styles.chipText, on && styles.chipTextOn]} numberOfLines={1}>
+              {CHIP_LABELS[id]}
+              {readOnlyKinds.includes(id) ? <Text style={styles.chipTag}>{`  ${L.readOnlyTag}`}</Text> : null}
+            </Text>
           </TouchableOpacity>
         );
       })}
@@ -803,6 +809,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   chips: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg },
   chip: { minHeight: 30, justifyContent: 'center', paddingVertical: 5, paddingHorizontal: 10, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radii.pill },
   chipOn: { backgroundColor: colors.textPrimary, borderColor: colors.textPrimary },
+  chipTag: { fontSize: fontSize.xs, color: colors.textMuted },
   chipText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
   chipTextOn: { color: colors.bg },
 

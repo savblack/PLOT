@@ -126,6 +126,7 @@ function Status({ status }) {
         </>
       )}
 
+      {readOnly && <p className="tb-readonly">{T.readOnly}</p>}
       {status.error && <p className="tb-error" role="alert">{status.error}</p>}
     </section>
   );

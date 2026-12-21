@@ -43,16 +43,24 @@ test('only a confirmed entitlement unlocks a Premium family', () => {
   assert.equal(canUseFamily('toString', true, true), false);
 });
 
-test('with Premium themes hidden, nobody can pick one and a stored one shows as the default', () => {
+test('with Premium themes switched off, nobody can pick one and a stored one shows as the default', () => {
   for (const id of PREMIUM_FAMILIES) {
-    assert.equal(canUseFamily(id, true), false);
-    assert.equal(effectiveFamily(id, true), 'default');
-    assert.equal(effectiveFamily(id, null), 'default');
+    assert.equal(canUseFamily(id, true, false), false);
+    assert.equal(effectiveFamily(id, true, false), 'default');
+    assert.equal(effectiveFamily(id, null, false), 'default');
   }
-  assert.equal(canUseFamily('default', false), true);
-  assert.equal(effectiveFamily('default', true), 'default');
+  assert.equal(canUseFamily('default', false, false), true);
+  assert.equal(effectiveFamily('default', true, false), 'default');
   // What is stored is read back untouched, so the pick returns with the switch.
   assert.deepEqual(readThemePreference('dark', 'sage'), { family: 'sage', mode: 'dark', migrated: false });
+});
+
+test('with Premium themes on (the default since 21 Dec 2026) a Premium account can pick one and a free account cannot', () => {
+  for (const id of PREMIUM_FAMILIES) {
+    assert.equal(canUseFamily(id, true), true);
+    assert.equal(canUseFamily(id, false), false);
+    assert.equal(effectiveFamily(id, true), id);
+  }
 });
 
 test('a Premium family falls back to the default once Premium is known to be off, and is kept while loading', () => {
@@ -245,10 +253,11 @@ test('the default family is exactly the base tokens', () => {
   assert.deepEqual(themeColors('default', 'dark'), { ...colors.light, ...colors.dark });
 });
 
-test('the plans copy no longer sells themes, widgets or app icons (cut 2 Dec 2026)', () => {
-  assert.equal(PLANS_PAGE.premiumFeatures.some(row => row.id === 'themes' || row.id === 'customize'), false);
-  assert.equal(PLANS_PAGE.premiumCard.some(row => row.icon === 'customise'), false);
+test('the plans copy sells themes again (21 Dec 2026), but still not widgets or app icons', () => {
+  assert.equal(PLANS_PAGE.premiumFeatures.some(row => row.id === 'themes'), true);
+  assert.equal(PLANS_PAGE.premiumCard.some(row => row.icon === 'customise'), true);
   const everything = JSON.stringify(PLANS_PAGE);
-  assert.doesNotMatch(everything, /every theme|themes\b|widget|app icons/i);
+  assert.match(everything, /every theme/i);
+  assert.doesNotMatch(everything, /widget|app icons/i);
   assert.doesNotMatch(everything, /to come|are coming|still planned|are planned|is planned/i);
 });

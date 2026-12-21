@@ -131,6 +131,9 @@ export const colors = {
     rating: LIGHT_ACCENT_TEXT,
     // Profile badge: blue = paid Premium.
     badgePremium: '#1A8CD8',
+    // Text on the amber warning tint (the sign-in screen's "check your email"
+    // notice, mixed from chipTomorrow). 4.9:1 on that tint in light mode.
+    warningText: '#A16207',
   },
   dark: {
     // Warm-neutral scale anchored on the brand/editorial dark (#0c0c0c / #f0efe8),
@@ -174,6 +177,7 @@ export const colors = {
     successBorder: 'rgba(74,222,128,0.35)',
     rating: DARK_ACCENT_TEXT,
     badgePremium: '#1D9BF0',
+    warningText: '#E3A93B',
   },
 };
 

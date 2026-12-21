@@ -22,7 +22,7 @@ const WATCHING = [{ tmdb_id: -5, title: 'The Long Winter', poster_path: null }, 
 const HISTORY = [saved(7, 'Night Shift', 2018, '2026-08-01', { watched_at: '2026-08-02' }), saved(8, 'Slow Trains', 2022, '2026-07-01', { watched_at: '2026-07-02' })];
 const CUSTOM = [{ id: 'a', name: 'Cozy rewatches', items: [{}, {}, {}] }, { id: 'b', name: 'For the long weekend', items: [{}] }];
 
-function Preview({ empty = false, loading = false, readOnly = false, failed = false }) {
+function Preview({ empty = false, loading = false, readOnly = false, failed = false, readOnlyKinds = [] }) {
   const [watchlist, setWatchlist] = useState(empty ? [] : WATCHLIST);
   const [kind, setKind] = useState('all');
   const [tab, setTab] = useState('want');
@@ -35,7 +35,7 @@ function Preview({ empty = false, loading = false, readOnly = false, failed = fa
   return (
     <div style={{ padding: '0 16px', background: 'var(--bg)', minHeight: '100vh' }}>
       <LibraryStageBView
-        kind={kind} onKind={setKind} tab={tab} onTab={setTab}
+        kind={kind} readOnlyKinds={readOnlyKinds} onKind={setKind} tab={tab} onTab={setTab}
         counts={libraryCounts(shelves, lists.length, kind)}
         items={sortLibrary(filterLibrary(shelf, kind), sort)}
         lists={lists}
@@ -133,5 +133,17 @@ export const LoadingThenError = {
     await expect(state.getByText(STATE_STAGE_B.error.body)).toBeInTheDocument();
     await userEvent.click(state.getByRole('button', { name: STATE_STAGE_B.error.retry }));
     await expect(canvas.getByText('tried again')).toBeInTheDocument();
+  },
+};
+
+export const ReadOnlyKinds = {
+  tags: ['interaction-test'],
+  render: () => <Preview readOnly readOnlyKinds={['anime']} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // The kind their free plan has made read-only says so on its chip; the others do not.
+    await expect(canvas.getByRole('radio', { name: new RegExp(`${L.kinds.anime}.*${L.readOnlyTag}`) })).toBeInTheDocument();
+    await expect(canvas.getByRole('radio', { name: L.kinds.movie })).toBeInTheDocument();
+    await expect(canvas.queryAllByText(L.readOnlyTag)).toHaveLength(1);
   },
 };

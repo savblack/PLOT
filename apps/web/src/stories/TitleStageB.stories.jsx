@@ -229,5 +229,7 @@ export const ReadOnlyHidesAdding = {
     await userEvent.click(canvas.getByRole('button', { name: T.more }));
     await expect(canvas.getByRole('button', { name: T.clearStatus })).toBeInTheDocument();
     await expect(canvas.queryByRole('button', { name: T.addToList })).toBeNull();
+    // Where the buttons were, one quiet line says why.
+    await expect(canvas.getByText(T.readOnly)).toBeInTheDocument();
   },
 };
