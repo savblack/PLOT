@@ -36,7 +36,6 @@ const SettingsStageB = lazy(() => import('./components/stageB/SettingsStageB.jsx
 const ImportsStageBRoute = lazy(() => import('./components/stageB/ImportsStageBRoute.jsx'));
 const NotificationsStageB = lazy(() => import('./components/stageB/NotificationsStageB.jsx'));
 const HistoryStageB = lazy(() => import('./components/stageB/HistoryStageB.jsx'));
-const InsightsStageB = lazy(() => import('./components/stageB/InsightsStageB.jsx'));
 const SmartListStageB = lazy(() => import('./components/stageB/SmartListStageB.jsx'));
 const CalendarStageB = lazy(() => import('./components/stageB/CalendarStageB.jsx'));
 const NewReleasesView = lazy(() => import('./components/NewReleasesView.jsx'));
@@ -176,7 +175,8 @@ const router = createBrowserRouter([
       // History lives inside Library now; its old address keeps working.
       { path: 'history',  element: wrap(STAGE_B_ENABLED ? <HistoryStageB /> : <HistoryRedirect />) },
       // Insights keeps its own switch: Stage B changes how it looks, not whether it is on.
-      { path: 'insights', element: gated(INSIGHTS_ENABLED, STAGE_B_ENABLED ? <InsightsStageB /> : <InsightsView />) },
+      // The approved Insights design is this page with its share cards, under Stage B too (21 Dec 2026).
+      { path: 'insights', element: gated(INSIGHTS_ENABLED, <InsightsView />) },
       // Stage B replaces Library with the new screen (components/stageB/LibraryStageB.jsx).
       // A list's own page (/my-lists/:key) is unchanged.
       { path: 'my-lists', element: wrap(STAGE_B_ENABLED ? <LibraryStageB /> : <LibraryView />) },

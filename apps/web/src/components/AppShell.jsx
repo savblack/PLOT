@@ -17,7 +17,7 @@ import {
   IconMenu, IconClose, IconSearch, IconArrowUp, IconBell, IconSettings, NAV_ICONS,
 } from './navIcons.jsx';
 import PlotLogo from './PlotLogo.jsx';
-import { STAGE_B_ENABLED } from '@plot/core/features.js';
+import { INSIGHTS_ENABLED, STAGE_B_ENABLED } from '@plot/core/features.js';
 import StageBNav from './stageB/StageBNav.jsx';
 
 /* ── SVG Icons ───────────────────────── */
@@ -34,7 +34,7 @@ const TAB_ITEMS = APP_NAV_ITEMS.filter(item => item.primary);
 // Stage B pages that draw their own h1, so the shell does not add a second.
 // A profile's view id carries the username (u/<name>); its sub-pages keep the shell heading.
 const STAGE_B_PROFILE_VIEW = /^u\/[^/]+$/;
-const STAGE_B_OWN_HEADING = new Set(['home', 'for-you', 'search', 'calendar', 'my-lists', 'settings', 'notifications', 'history', 'insights', 'smart-lists']);
+const STAGE_B_OWN_HEADING = new Set(['home', 'for-you', 'search', 'calendar', 'my-lists', 'settings', 'notifications', 'history', 'smart-lists']);
 const menuItems = (order, region) => sidebarNavItems(order, region).filter(item => !item.primary && item.id !== 'search');
 
 export default function AppShell({ currentView, navigateTo, children, profile, user, panelOpen, onOpenSearch }) {
@@ -153,6 +153,7 @@ export default function AppShell({ currentView, navigateTo, children, profile, u
               variant="avatar"
               unread={unread}
               onNotifications={() => navigateTo('notifications')}
+              onInsights={INSIGHTS_ENABLED ? () => navigateTo('insights') : undefined}
               profile={profile}
               settingsLabel={SETTINGS_VIEW.page.title}
               onViewProfile={() => navigate(`/u/${profile.username}`)}

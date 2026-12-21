@@ -24,7 +24,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Image, Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
-import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   profileInitial, profileJoinedYear, profileShelves, profileStats, profileWatchedDate,
@@ -52,6 +51,7 @@ import EditProfileModal from '../EditProfileModal';
 import Icon from '../Icon';
 import { IconChevronLeft } from '../icons';
 import Loader from '../Loader';
+import NavGlyph from '../NavIcons';
 import { UserList, type SocialUser } from '../UserList';
 import type { ShareCardModel } from '../share/ShareCardView';
 import ShareCardStageB from './ShareCardStageB';
@@ -434,9 +434,7 @@ export default function ProfileStageB({ data, follows }: { data: PublicProfileSt
         {INSIGHTS_ENABLED ? (
           <TouchableOpacity style={styles.insightsRow} activeOpacity={0.8} onPress={() => router.push('/(app)/insights' as Href)}
             accessibilityRole="button" accessibilityLabel={`${P.insights.open}. ${typeName ?? P.insights.typeUnknown}`}>
-            <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.textPrimary} strokeWidth={2} strokeLinecap="round">
-              <Path d="M6 20v-6 M12 20V8 M18 20V4" />
-            </Svg>
+            <NavGlyph name="insights" color={colors.textPrimary} />
             <Text style={styles.insightsTitle} numberOfLines={1}>{P.insights.title}</Text>
             <Text style={styles.insightsType} numberOfLines={1}>{typeName ?? P.insights.typeUnknown}</Text>
             <Icon name="chevronRight" size={16} color={colors.textPrimary} />
