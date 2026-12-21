@@ -1,7 +1,8 @@
 // Tables that make up a user's personal data export. Mirrors the delete-account
 // cleanup list, but reads rows instead of deleting them. The `omit` lists strip
 // secrets (calendar feed token, encrypted Plex/Trakt OAuth material, device
-// token hashes) so they never end up in a downloadable file.
+// token hashes) so they never end up in a downloadable file. A step with
+// `columns` reads only those columns instead of select('*').
 export const EXPORT_STEPS = Object.freeze([
   { table: 'profiles', match: { type: 'eq', column: 'id' }, omit: ['calendar_token'] },
   { table: 'broadcast_preferences', match: { type: 'eq', column: 'user_id' } },
@@ -30,6 +31,15 @@ export const EXPORT_STEPS = Object.freeze([
   {
     table: 'media_integrations',
     match: { type: 'eq', column: 'user_id' },
+    // The export runs under the person's own session, which can read only these
+    // columns (20261221100000); select('*') would fail. Keep in step with that
+    // grant. Everything else on the row is a secret and is never exported.
+    columns: [
+      'id', 'user_id', 'provider', 'display_name', 'status', 'last_sync_at', 'last_error',
+      'created_at', 'updated_at', 'plex_account', 'selected_server', 'auth_expires_at',
+      'sync_started_at', 'trakt_token_expires_at', 'trakt_redirect_uri',
+      'simkl_token_expires_at', 'simkl_redirect_uri', 'simkl_last_activity',
+    ],
     omit: [
       'device_token_hash',
       // Legacy resource blobs may contain provider-issued access tokens.
@@ -95,7 +105,7 @@ export async function runDataExport(supabaseClient, userId) {
   for (const step of EXPORT_STEPS) {
     const rows = [];
     for (let from = 0; ; from += 1000) {
-      let query = supabaseClient.from(step.table).select('*');
+      let query = supabaseClient.from(step.table).select(step.columns ? step.columns.join(',') : '*');
       query = step.match.type === 'or'
         ? query.or(step.match.columns.map((column) => `${column}.eq.${userId}`).join(','))
         : query.eq(step.match.column, userId);

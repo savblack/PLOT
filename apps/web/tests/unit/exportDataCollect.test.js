@@ -6,11 +6,13 @@ function createExportClient({ rowsByTable = {}, failingTable = null, inRows = {}
   const calls = [];
   const inCalls = [];
   const orders = {};
+  const selects = {};
 
   const client = {
     from(table) {
       return {
-        select() {
+        select(columns) {
+          selects[table] = columns;
           return {
             eq(column, value) {
               calls.push({ table, method: 'eq', column, value });
@@ -40,7 +42,7 @@ function createExportClient({ rowsByTable = {}, failingTable = null, inRows = {}
     },
   };
 
-  return { client, calls, inCalls, orders };
+  return { client, calls, inCalls, orders, selects };
 }
 
 test('runDataExport reads every export step in order, scoped to the user', async () => {
@@ -81,6 +83,17 @@ test('runDataExport strips secret columns from profiles and media_integrations',
 
   assert.deepEqual(result.data.profiles, [{ id: 'user-123', username: 'sav' }]);
   assert.deepEqual(result.data.media_integrations, [{ id: 'int-1', provider: 'trakt', display_name: 'Trakt' }]);
+});
+
+test('runDataExport reads media_integrations by named columns, never select(*) or a secret column', async () => {
+  const { client, selects } = createExportClient();
+  await runDataExport(client, 'user-123');
+  const columns = selects.media_integrations.split(',');
+  assert.notEqual(selects.media_integrations, '*');
+  assert.ok(columns.length > 0);
+  const secret = /token_ciphertext|token_iv|refresh_|pkce|auth_pin|device_token_hash|plex_servers/;
+  assert.deepEqual(columns.filter((c) => secret.test(c)), []);
+  assert.equal(selects.profiles, '*', 'steps without a column list still read everything');
 });
 
 test('runDataExport returns the failing table and stops on the first read error', async () => {
