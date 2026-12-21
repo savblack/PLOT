@@ -126,7 +126,6 @@ export function billingNote(billing) {
  *
  * A row is left out when there is nothing behind it for this account:
  * - What you track: only for a free account that has chosen what it keeps.
- * - The email switch: only while alert emails are switched on (ALERT_EMAIL_ENABLED).
  * - Manage subscription: only with a Stripe subscription to manage.
  *
  * @param {object} state
@@ -134,13 +133,12 @@ export function billingNote(billing) {
  * @param {string | null} [state.region]       the profile's region code
  * @param {'light' | 'dark' | 'system'} [state.themeMode]
  * @param {{ name: string, canChange: boolean, changeFrom?: string | null } | null} [state.track]
- * @param {{ on: boolean, busy?: boolean, blocked?: boolean } | null} [state.alertEmail]
  * @param {boolean} [state.canManage]
  * @param {boolean} [state.billingBusy]
  * @param {string | null} [state.billingNote]  billingNote(): shown under Manage subscription
  * @returns {SettingsStageBGroup[]}
  */
-export function settingsStageBGroups({ email = '', region = null, themeMode = 'system', track = null, alertEmail = null, canManage = false, billingBusy = false, billingNote: note = null } = {}) {
+export function settingsStageBGroups({ email = '', region = null, themeMode = 'system', track = null, canManage = false, billingBusy = false, billingNote: note = null } = {}) {
   const appearance = (only) => ({ id: 'appearance', kind: 'value', label: C.rows.appearance, value: SETTINGS_VIEW.appearance.modes[themeMode] ?? SETTINGS_VIEW.appearance.modes.system, only });
   const more = (id, only) => ({ id: `more-${id}`, kind: 'action', label: C.moreSections[id], only });
   return finish([
@@ -166,7 +164,6 @@ export function settingsStageBGroups({ email = '', region = null, themeMode = 's
           value: track.name,
           note: !track.canChange && track.changeFrom ? track.changeFrom : undefined,
         },
-        alertEmail && { id: 'alertEmail', kind: 'switch', label: C.rows.alertEmail, checked: alertEmail.on, disabled: !!alertEmail.busy || !!alertEmail.blocked },
       ],
     },
     {

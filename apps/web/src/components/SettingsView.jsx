@@ -1851,7 +1851,7 @@ export default function SettingsView() {
         </div>
 
       </div>
-      <StreamingAlertsSettings userId={user?.id} isPremium={premium.isPremium} />
+      <StreamingAlertsSettings userId={user?.id} />
       <EpisodeAlertsSettings userId={user?.id} />
       {PERSON_ALERTS_ENABLED && <PremiumAlertsSettings userId={user?.id} isPremium={premium.isPremium} />}
         </>}

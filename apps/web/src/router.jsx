@@ -71,7 +71,6 @@ const RootRoute         = lazy(() => import('./pages/RootRoute.jsx'));
 // Dev-only page (mounted below under import.meta.env.DEV). Guarding the import keeps it out of the production build.
 const DesignSystemPage  = import.meta.env.DEV ? lazy(() => import('./pages/DesignSystemPage.jsx')) : null;
 const SavePage          = lazy(() => import('./pages/SavePage.jsx'));
-const EmailUnsubscribePage = lazy(() => import('./pages/EmailUnsubscribePage.jsx'));
 const NewsletterUnsubscribePage = lazy(() => import('./pages/NewsletterUnsubscribePage.jsx'));
 const NewsletterConfirmPage = lazy(() => import('./pages/NewsletterConfirmPage.jsx'));
 const TalentPage        = lazy(() => import('./pages/TalentPage.jsx'));
@@ -121,7 +120,6 @@ const router = createBrowserRouter([
   ...(import.meta.env.DEV ? [{ path: '/design-system', element: wrap(<DesignSystemPage />) }] : []),
 
   // Unsubscribe link in a streaming alert email. Public: the signed token is the authority.
-  { path: '/email/unsubscribe', element: wrap(<EmailUnsubscribePage />) },
 
   // Deep link: "Save to watchlist" from outside the app (newsletter, chart page)
   { path: '/save',           element: wrap(<SavePage />) },
