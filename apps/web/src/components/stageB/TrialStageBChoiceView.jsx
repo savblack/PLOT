@@ -114,7 +114,7 @@ export default function TrialStageBChoiceView({ onChoose, onKeepEverything, onDi
       )}
 
       <p className="tr-terms">
-        {change ? C.note : picked ? `${Q.footnote} ${Q.keeps(FREE_PLAN.names[picked])}` : `${Q.footnote} ${Q.skipNote}`}
+        {change ? C.note : picked ? `${Q.footnote} ${Q.keeps(FREE_PLAN.names[picked])}` : onDismiss ? `${Q.footnote} ${Q.skipNote}` : Q.footnote}
       </p>
       {!change && onDismiss && <button type="button" className="tr-settings" disabled={saving} onClick={onDismiss}>{Q.skip}</button>}
       {/* Sign out, export and delete account live there, and stay reachable. */}
