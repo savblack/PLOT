@@ -40,6 +40,11 @@
   --image-scrim: rgba(20,18,16,0.6);
   --image-text-primary: #F8F2EA;
   --image-text-secondary: #F1E9DC;
+  --image-ink: #292924;
+  --image-chip: rgba(41,41,36,0.72);
+  --image-shade: #1A1412;
+  --image-scrim-solid: #141210;
+  --image-hero-ground: #3A3832;
   --border: rgba(41,41,36,0.08);
   --border-strong: rgba(41,41,36,0.16);
   --border-control: rgba(41,41,36,0.54);
@@ -149,6 +154,10 @@
   --image-scrim-gradient:
     linear-gradient(to top, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.58) 30%, rgba(0,0,0,0.14) 62%, transparent 100%),
     linear-gradient(to bottom, rgba(0,0,0,0.30) 0%, transparent 30%);
+
+  /* The short fade down from the top of a poster, behind the chip that names
+     its kind (Movie, Book, Game). Stage B covers and Pick 5. */
+  --image-top-scrim: linear-gradient(to bottom, color-mix(in srgb, var(--image-ink) 55%, transparent), transparent);
 }
 
 /* ── Breakpoints ──────────────────────── */

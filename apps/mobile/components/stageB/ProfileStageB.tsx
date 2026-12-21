@@ -37,7 +37,7 @@ import { PROFILE_STAGE_B } from '@plot/core/copy/profileStageB.js';
 import { supabase } from '../../lib/supabase';
 import { favoriteWords } from '../../lib/spelling';
 import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
-import { posterUrl, Palette, fontFamily, fontSize, radii, spacing } from '../../lib/tokens';
+import { posterUrl, Palette, fontFamily, fontSize, palettes, radii, spacing } from '../../lib/tokens';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAppData } from '../../contexts/AppDataContext';
 import { useMediaPanel } from '../../contexts/MediaPanelContext';
@@ -57,7 +57,7 @@ const P = PROFILE_STAGE_B;
 const KIND_NAMES: Record<ProfileCard['kind'], string> = P.kindNames;
 const STAT_LABELS: Record<ProfileStat['id'], string> = P.stats;
 // The ink colour behind a label on artwork, in both themes.
-const ON_ART = 'rgba(41,41,36,0.72)';
+const ON_ART = palettes.light.imageChip;
 const HIT = { top: 6, bottom: 6, left: 6, right: 6 };
 const CARD_W = 120;
 const LIST_W = 220;

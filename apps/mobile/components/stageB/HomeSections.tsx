@@ -10,13 +10,15 @@ import { ReactNode, useMemo, useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
-import { backdropUrl, posterUrl, Palette, fontFamily, fontSize, radii, spacing } from '../../lib/tokens';
+import { backdropUrl, posterUrl, Palette, alpha, fontFamily, fontSize, palettes, radii, spacing } from '../../lib/tokens';
 import { useTheme } from '../../contexts/ThemeContext';
 import Icon from '../Icon';
 
 const P = HOME_STAGE_B.page;
-const INK = '#292924';
-const CARD_SCRIM = ['rgba(26,20,18,0)', 'rgba(26,20,18,0.55)', 'rgba(26,20,18,0.92)'] as const;
+const INK = palettes.light.imageInk;
+const SHADE = palettes.light.imageShade;
+const CARD_SCRIM = [alpha(SHADE, 0), alpha(SHADE, 0.55), alpha(SHADE, 0.92)] as const;
+const POSTER_SCRIM = [alpha(SHADE, 0.35), alpha(SHADE, 0), alpha(SHADE, 0.85)] as const;
 const TILE_W = 150;
 
 export type CardAction = {
@@ -193,7 +195,7 @@ export function PosterShelf({ title, sub, tiles, onSeeAll, seeAllLabel }: {
             <TouchableOpacity key={tile.key} style={styles.tile} activeOpacity={0.85} onPress={tile.onOpen} accessibilityRole="button" accessibilityLabel={HOME_STAGE_B.forYou.open(tile.title)}>
               <View style={styles.poster}>
                 {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
-                <LinearGradient colors={['rgba(26,20,18,0.35)', 'rgba(26,20,18,0)', 'rgba(26,20,18,0.85)']} locations={[0, 0.4, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
+                <LinearGradient colors={POSTER_SCRIM} locations={[0, 0.4, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
                 <Text style={styles.posterLabel} numberOfLines={1}>{tile.label.toUpperCase()}</Text>
                 <Text style={styles.posterTitle} numberOfLines={2}>{tile.title}</Text>
               </View>
@@ -282,7 +284,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   // Image card
   imageCard: { height: 320, borderRadius: 28, overflow: 'hidden', backgroundColor: INK, justifyContent: 'flex-end' },
   cardTop: { position: 'absolute', top: spacing.md, left: spacing.md, right: spacing.md, gap: spacing.sm },
-  badge: { alignSelf: 'flex-start', paddingVertical: 4, paddingHorizontal: spacing.md, borderRadius: radii.pill, backgroundColor: 'rgba(41,41,36,0.72)' },
+  badge: { alignSelf: 'flex-start', paddingVertical: 4, paddingHorizontal: spacing.md, borderRadius: radii.pill, backgroundColor: colors.imageChip },
   badgeText: { fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, lineHeight: 14, letterSpacing: 0.88, color: colors.imageTextPrimary },
   cardRail: { position: 'absolute', right: spacing.md, bottom: spacing.lg, gap: 14, alignItems: 'center' },
   cardAction: { alignItems: 'center', gap: 2, minWidth: 64 },

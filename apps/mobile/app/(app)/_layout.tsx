@@ -5,7 +5,7 @@ import { BlurView } from 'expo-blur';
 import Svg, { Path, Rect, Line, Polyline, Circle } from 'react-native-svg';
 import { ICON_PATHS } from '@plot/core/icons.js';
 import { useTheme } from '../../contexts/ThemeContext';
-import { spacing, fontFamily } from '../../lib/tokens';
+import { spacing, fontFamily, palettes, stageBGlass } from '../../lib/tokens';
 import { isMoreView, titleForView, STAGE_B_NAV_ITEMS } from '@plot/core/navigation.js';
 import { STAGE_B_ENABLED } from '../../lib/stageB';
 import Icon from '../../components/Icon';
@@ -76,7 +76,7 @@ function StageBTabBarBackground() {
         overflow: 'hidden',
         // Enough body that the grey icons still read over dark artwork (the feeds run
         // full screen under the bar).
-        backgroundColor: dark ? 'rgba(25,25,25,0.4)' : 'rgba(255,252,247,0.62)',
+        backgroundColor: dark ? stageBGlass.dark : stageBGlass.light,
         borderWidth: 1,
         borderColor: dark ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.75)',
       }]}
@@ -259,7 +259,7 @@ function StageBTabsLayout() {
             borderTopWidth: 0,
             elevation: 0,
             // Soft charcoal, the ink colour, in both themes.
-            shadowColor: '#292924',
+            shadowColor: palettes.light.textPrimary,
             shadowOffset: { width: 0, height: 6 },
             shadowOpacity: 0.12,
             shadowRadius: 16,

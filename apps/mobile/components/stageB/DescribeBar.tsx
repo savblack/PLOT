@@ -16,7 +16,7 @@ import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TONIGHT_PICKER } from '@plot/core/copy/tonightPicker.js';
 import { PICKER_TEXT_MAX } from '@plot/core/pickerFromText.js';
-import { Palette, fontFamily, fontSize, radii, spacing } from '../../lib/tokens';
+import { Palette, fontFamily, fontSize, radii, spacing, stageBGlass } from '../../lib/tokens';
 import { useTheme } from '../../contexts/ThemeContext';
 import Icon from '../Icon';
 import { TextInput } from '../TextInput';
@@ -58,7 +58,7 @@ export default function DescribeBar({ request, onSubmit, onClear }: {
         intensity={55}
         tint={dark ? 'systemUltraThinMaterialDark' : 'systemUltraThinMaterialLight'}
         style={[styles.bar, {
-          backgroundColor: dark ? 'rgba(25,25,25,0.4)' : 'rgba(255,252,247,0.62)',
+          backgroundColor: dark ? stageBGlass.dark : stageBGlass.light,
           borderColor: dark ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.75)',
         }]}
       >

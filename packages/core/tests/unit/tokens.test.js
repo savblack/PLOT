@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { colors, radii, spacing, cssVarName } from '../../tokens.js';
+import { alpha, colors, radii, spacing, cssVarName, themeFamilyVariants } from '../../tokens.js';
 
 test('cssVarName kebab-cases a camelCase key with a leading --', () => {
   assert.equal(cssVarName('surfaceRaised'), '--surface-raised');
@@ -28,4 +28,27 @@ test('colors.light defines every token colors.dark leaves for inheritance, e.g. 
 test('radii and spacing expose the documented numeric scales', () => {
   assert.deepEqual(radii, { md: 16, lg: 24, badge: 10, pill: 9999 });
   assert.deepEqual(spacing, { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 });
+});
+
+test('alpha turns a solid token into the rgba() string the Stage B screens used to spell out', () => {
+  assert.equal(alpha(colors.light.imageInk, 0.55), 'rgba(41,41,36,0.55)');
+  assert.equal(alpha(colors.light.imageShade, 0), 'rgba(26,20,18,0)');
+  assert.equal(alpha(colors.light.imageScrimSolid, 0.92), 'rgba(20,18,16,0.92)');
+  assert.equal(alpha(colors.light.imageTextPrimary, 0.32), 'rgba(248,242,234,0.32)');
+  assert.equal(alpha(colors.light.surface, 0.62), 'rgba(255,252,247,0.62)');
+  assert.equal(alpha(colors.dark.surface, 0.4), 'rgba(25,25,25,0.4)');
+});
+
+test('alpha refuses a value that is not a six-digit hex, rather than returning a wrong color', () => {
+  assert.throws(() => alpha(colors.light.imageChip, 0.5));
+  assert.throws(() => alpha('#fff', 0.5));
+});
+
+test('the on-artwork tokens agree with each other and stay the same in every theme', () => {
+  assert.equal(colors.light.imageChip, alpha(colors.light.imageInk, 0.72));
+  assert.equal(colors.light.imageScrim, alpha(colors.light.imageScrimSolid, 0.6));
+  const sets = [colors.dark, ...Object.values(themeFamilyVariants).flatMap(f => [f.light, f.dark])];
+  for (const set of sets) {
+    for (const key of Object.keys(set)) assert.equal(key.startsWith('image'), false, key);
+  }
 });
