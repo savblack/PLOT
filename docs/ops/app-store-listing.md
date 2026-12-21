@@ -192,7 +192,7 @@ Order and content:
    and the status filter.
 4. Calendar with upcoming episodes.
 5. Discover ▸ New Releases with the Type and Genre filters.
-6. A public profile with stats and the Favourites rail.
+6. A public profile with stats and its lists.
 
 Items 5 and 6 are out of date since 2026-12-04: the New Releases page and
 public profiles are hidden. Do not shoot them. Since 2026-12-05 (#1892) My

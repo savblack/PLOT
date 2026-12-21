@@ -11,7 +11,6 @@ import { tmdb } from '@plot/core/tmdb.js';
 import { findDuplicateCustomList, LIST_VISIBILITIES, listVisibility, isListShareable } from '@plot/core/customLists.js';
 import { PROFILE_PRIVACY } from '../copy/profilePrivacy.js';
 import { useHistory } from '../hooks/useHistory.js';
-import { favoriteWords } from '../utils/spelling.js';
 import { COMMON } from '../copy/common.js';
 import KebabMenu from './KebabMenu.jsx';
 import { useSelection } from '../hooks/useSelection.js';
@@ -206,8 +205,8 @@ function ModalResultRow({ item, onSelect }) {
   );
 }
 
-/* ── Search sheet for Favourites and custom-list additions ── */
-export function AddToFavoritesModal({ title = 'Add to Favorites', onAdd, onClose }) {
+/* ── Search sheet for list additions ── */
+export function AddTitleModal({ title = 'Add to List', onAdd, onClose }) {
   const { user } = useApp();
   const { entries } = useHistory(user?.id);
   const [tab,     setTab]     = useState('history');
@@ -594,9 +593,8 @@ function addSelectedTo(customLists, listId, items, tmdbId) {
 }
 
 export function WantToWatchSection({ items, count = items.length, narrowed, Frame = ListSection, pageLayout = false, historyEntries = [] }) {
-  const { openPanel, watchlist, watching, privateNotes, favorites, profile, customLists, screenReadOnly } = useApp();
+  const { openPanel, watchlist, watching, privateNotes, customLists, screenReadOnly } = useApp();
   const art = useUserArtwork();
-  const fw = favoriteWords(profile?.region);
   const selection = useListSelection();
   const [showAdd, setShowAdd] = useState(false);
 
@@ -643,7 +641,7 @@ export function WantToWatchSection({ items, count = items.length, narrowed, Fram
           {pageLayout && <CardGrid>{items.map(item => {
             const title = item.title || item.name || MEDIA.unknown;
             const type = item.media_type || 'movie';
-            return <ListCard key={`${type}:${item.tmdb_id}`} title={title} img={shownPoster(art, item)} meta={wantMeta(item)} {...cardState(item, historyEntries, privateNotes, watching?.items)} {...cardActions(item, favorites, watchlist, fw, screenReadOnly)} onOpen={() => openPanel(item.tmdb_id, type)} editMode={selection.editMode} selected={selection.selected.has(item.tmdb_id)} onToggleSelect={() => selection.toggle(item.tmdb_id)} />;
+            return <ListCard key={`${type}:${item.tmdb_id}`} title={title} img={shownPoster(art, item)} meta={wantMeta(item)} {...cardState(item, historyEntries, privateNotes, watching?.items)} {...cardActions(item, watchlist, screenReadOnly)} onOpen={() => openPanel(item.tmdb_id, type)} editMode={selection.editMode} selected={selection.selected.has(item.tmdb_id)} onToggleSelect={() => selection.toggle(item.tmdb_id)} />;
           })}</CardGrid>}
           <div className="private-watchlist">
             {items.map(item => {
@@ -682,106 +680,16 @@ export function WantToWatchSection({ items, count = items.length, narrowed, Fram
         />
       )}
       {showAdd && (
-        <AddToFavoritesModal title={MEDIA.saveToWatchlist} onAdd={(item) => watchlist.addToList(item)} onClose={() => setShowAdd(false)} />
+        <AddTitleModal title={MEDIA.saveToWatchlist} onAdd={(item) => watchlist.addToList(item)} onClose={() => setShowAdd(false)} />
       )}
     </Frame>
   );
 }
-
-/* ── Favourites ── */
-export function FavoritesSection({ favorites: favsHook, visibleItems, count, typeFilters, genreFilters = [], narrowed, Frame = ListSection, pageLayout = false, historyEntries = [] }) {
-  const { openPanel, profile, watchlist, watching, privateNotes, screenReadOnly } = useApp();
-  const art = useUserArtwork();
-  const fw = favoriteWords(profile?.region);
-  const [showAdd, setShowAdd] = useState(false);
-  const selection = useSelection();
-  const { favorites, isFavorite, toggleFavorite } = favsHook;
-
-  const visible = visibleItems ?? filterByTypeAndGenre(favorites, typeFilters, genreFilters);
-  if (narrowed && visible.length === 0) return null;
-
-  const deleteSelected = async () => {
-    const items = [...selection.selected].map(tmdbId => favorites.find(f => f.tmdb_id === tmdbId)).filter(Boolean);
-    // One undo for the whole selection, as Want to Watch and custom lists do.
-    // Without the batch each removal offered its own undo and replaced the last.
-    const batch = createUndoBatch({ action: UNDO_ACTIONS.FAVOURITE_REMOVE });
-    selection.exit();
-    // toggleFavorite resolves the id via tmdbIdFromItem, which reads `id`
-    // before `tmdb_id`: right for a TMDB result, wrong for a row out of
-    // user_favourites whose `id` is the row's uuid. Hand it the tmdb id.
-    await Promise.all(items.map(item => toggleFavorite({ ...item, id: item.tmdb_id }, { undo: batch })));
-    batch.offer();
-  };
-
-  return (
-    <Frame
-      title={fw.plural}
-      count={count ?? favorites.length}
-      headerRight={
-        <>
-          {!screenReadOnly && <HeaderIconButton label={`Add ${fw.nounLower}`} onClick={() => setShowAdd(true)}>
-            <PlusIcon />
-          </HeaderIconButton>}
-          <SelectControls
-            selection={selection}
-            hasItems={visible.length > 0}
-            menuLabel={`${fw.plural} options`}
-            deleteLabel="Remove"
-            onDelete={deleteSelected}
-          />
-        </>
-      }
-    >
-      {favorites.length === 0 ? (
-        <Empty>Heart anything to add it here.</Empty>
-      ) : (
-        <div className={pageLayout ? 'list-page-items' : ''}>
-        <CardGrid>
-          {visible.map(item => {
-            const title = item.title || MEDIA.unknown;
-            return (
-              <ListCard
-                key={item.id}
-                title={title}
-                img={shownPoster(art, item)}
-                meta={item.media_type === 'tv' ? MEDIA.series : MEDIA.movie}
-                {...(pageLayout ? cardState(item, historyEntries, privateNotes, watching?.items) : {})}
-                {...(pageLayout ? cardActions(item, favsHook, watchlist, fw, screenReadOnly) : {})}
-                onOpen={() => openPanel(item.tmdb_id, item.media_type)}
-                editMode={selection.editMode}
-                selected={selection.selected.has(item.tmdb_id)}
-                onToggleSelect={() => selection.toggle(item.tmdb_id)}
-              />
-            );
-          })}
-        </CardGrid>
-        {pageLayout && <div className="list-page-rows">{visible.map(item => {
-          const title = item.title || MEDIA.unknown;
-          const open = () => selection.editMode ? selection.toggle(item.tmdb_id) : openPanel(item.tmdb_id, item.media_type);
-          return <ListPageRow key={`row:${item.id}`} item={item} title={title} meta={item.media_type === 'tv' ? MEDIA.series : MEDIA.movie} open={open} selection={selection} watchStatus={listWatchStatus(item, historyEntries, watching?.items)} />;
-        })}</div>}
-        </div>
-      )}
-
-      {showAdd && (
-        <AddToFavoritesModal
-          title={`Add to ${fw.plural}`}
-          onAdd={(item) => {
-            if (!isFavorite(item.id || item.tmdb_id, item)) toggleFavorite(item);
-          }}
-          onClose={() => setShowAdd(false)}
-        />
-      )}
-    </Frame>
-  );
-}
-
 
 /* ── One custom list, as a page: grid plus rename / public / share / delete ── */
 export function CustomListSection({ list, visibleItems, count, customLists, typeFilters, genreFilters = [], narrowed, share, shareCopied = false, onDeleted, Frame = ListSection, pageLayout = false, historyEntries = [] }) {
-  const { openPanel, favorites, watchlist, watching, privateNotes, profile, user, screenReadOnly } = useApp();
+  const { openPanel, watchlist, watching, privateNotes, profile, user, screenReadOnly } = useApp();
   const art = useUserArtwork();
-  const fw = favoriteWords(profile?.region);
   const { renameList, setListVisibility, addItem, removeItem, deleteList } = customLists;
   const visibility = listVisibility(list);
   const shareable = isListShareable(visibility, profile?.is_public);
@@ -935,7 +843,7 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
                 img={shownPoster(art, item)}
                 meta={cardMeta(item)}
                 {...(pageLayout ? cardState(item, historyEntries, privateNotes, watching?.items) : {})}
-                {...(pageLayout ? cardActions(item, favorites, watchlist, fw, screenReadOnly) : {})}
+                {...(pageLayout ? cardActions(item, watchlist, screenReadOnly) : {})}
                 onOpen={() => openPanel(item.tmdb_id, item.media_type)}
                 editMode={selection.editMode}
                 selected={selection.selected.has(item.tmdb_id)}
@@ -966,7 +874,7 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
         />
       )}
       {showAdd && (
-        <AddToFavoritesModal title="Add to List" onAdd={(item) => addItem(list.id, item)} onClose={() => setShowAdd(false)} />
+        <AddTitleModal title="Add to List" onAdd={(item) => addItem(list.id, item)} onClose={() => setShowAdd(false)} />
       )}
       {confirmDelete && (
         <ConfirmModal

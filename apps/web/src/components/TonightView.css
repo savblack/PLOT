@@ -130,7 +130,7 @@
 .tonight-hero-why { max-width: 52ch; font-size: 0.875rem; line-height: 1.4; color: var(--image-text-primary); }
 .tonight-hero-where { font-size: 0.8rem; font-weight: 600; color: var(--image-text-primary); }
 /* The title is the tile's button; its ::after covers the tile so the whole
-   thing opens the title, while the favourite and watchlist buttons sit above. */
+   thing opens the title, while the watchlist button sits above. */
 /* :where() keeps this reset below the title classes, whatever the order. */
 :where(.tonight-tile-open) {
   display: block;

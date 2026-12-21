@@ -6,8 +6,7 @@ import { useApp } from '../hooks/useApp.js';
 import { posterUrl, backdropUrl } from '../utils/images.js';
 import { displayBackdropPath, displayPosterPath } from '@plot/core/artwork.js';
 import { useUserArtwork } from '@plot/core/useUserArtwork.js';
-import { favoriteWords } from '../utils/spelling.js';
-import { FAVOURITES_ENABLED, FOLLOWS_ENABLED } from '@plot/core/features.js';
+import { FOLLOWS_ENABLED } from '@plot/core/features.js';
 import ScrollRail from './ScrollRail.jsx';
 import PlotLogo from './PlotLogo.jsx';
 import RailArrows from './RailArrows.jsx';
@@ -21,7 +20,7 @@ import { filterByType, filterByGenre } from '../utils/mediaFilters.js';
 import { MEDIA } from '../copy/media.js';
 import { cardMetaLine } from '@plot/core/media.js';
 import { MEDIA_PANEL } from '../copy/mediaPanel.js';
-import { SaveButton, FavoriteButton } from './TitleActions.jsx';
+import { SaveButton } from './TitleActions.jsx';
 import Icon from './Icon.jsx';
 import EmptyState from './EmptyState.jsx';
 import { DISCOVER_VIEW } from '@plot/core/copy/discoverView.js';
@@ -358,7 +357,6 @@ export function RankedCard({ item, rank, showRank = true, showMeta = true, openP
         <div className="media-card-title">{title}</div>
         {showMeta && <div className="media-card-meta">{cardMetaLine(item)}</div>}
       </button>
-      <FavoriteButton item={item} />
       <SaveButton item={item} watchlist={watchlist} />
     </div>
   );
@@ -369,8 +367,7 @@ export function RankedCard({ item, rank, showRank = true, showMeta = true, openP
 const HERO_SYNOPSIS_MAX_CHARS = 200;
 function HeroCard({ item, openPanel, watchlist, badge = 'Trending #1' }) {
   const art = useUserArtwork();
-  const { favorites, profile, screenReadOnly } = useApp();
-  const fw       = favoriteWords(profile?.region);
+  const { screenReadOnly } = useApp();
   const [hovered, setHovered] = useState(false);
   const title    = item.title || item.name;
   const backdrop = backdropUrl(displayBackdropPath(art.apply(item)), 'w780');
@@ -430,11 +427,8 @@ function HeroCard({ item, openPanel, watchlist, badge = 'Trending #1' }) {
         </button>}
       </div>
 
-      {/* Corner action buttons. Each shows itself when its own state is
-          active; the inactive one waits for hover, so an active favourite
-          doesn't display an empty bookmark next to it. */}
+      {/* Corner action button. It shows itself when saved; otherwise it waits for hover. */}
       <div className={`discover-hero-corner-btns${hovered ? ' visible' : ''}`}>
-        <FavoriteButton variant="hero" item={{ ...item, media_type: type }} favorites={favorites} favWords={fw} style={{ position: 'absolute', top: 10, left: 10 }} />
         <SaveButton variant="hero" item={item} watchlist={watchlist} style={{ position: 'absolute', top: 10, right: 10 }} />
       </div>
     </div>
@@ -445,9 +439,8 @@ function HeroCard({ item, openPanel, watchlist, badge = 'Trending #1' }) {
    One cell of the Top 20 rail: rank, poster, title, meta. The rail lays these
    out two rows deep and scrolls sideways, so each card is a fixed width and
    the title gets the room the old full-width list row never gave it. */
-function ChartCard({ item, rank, openPanel, watchlist, favorites, region }) {
+function ChartCard({ item, rank, openPanel, watchlist }) {
   const art = useUserArtwork();
-  const fw    = favoriteWords(region);
   const title = item.title || item.name;
   const img   = posterUrl(displayPosterPath(art.apply(item)), 'w154');
   const type  = item.media_type || 'movie';
@@ -470,7 +463,6 @@ function ChartCard({ item, rank, openPanel, watchlist, favorites, region }) {
         </div>
       </button>
       <div className="discover-chart-actions search-row-actions">
-        <FavoriteButton variant="row" item={{ ...item, id, media_type: type }} favorites={favorites} favWords={fw} />
         <SaveButton variant="row" item={{ ...item, id, media_type: type }} watchlist={watchlist} />
       </div>
     </div>
@@ -479,7 +471,6 @@ function ChartCard({ item, rank, openPanel, watchlist, favorites, region }) {
 
 /* ── Top 20 ── a two-row rail. */
 function WeeklyChart({ id, items, openPanel, watchlist }) {
-  const { favorites, profile } = useApp();
   const rail = useRailScroll();
   return (
     <section id={id} className="discover-section">
@@ -490,7 +481,7 @@ function WeeklyChart({ id, items, openPanel, watchlist }) {
       />
       <ScrollRail rail={rail} className="discover-chart-rail">
         {items.map((item, i) => (
-          <ChartCard key={`${item.media_type}-${item.id}`} item={item} rank={i + 1} openPanel={openPanel} watchlist={watchlist} favorites={favorites} region={profile?.region} />
+          <ChartCard key={`${item.media_type}-${item.id}`} item={item} rank={i + 1} openPanel={openPanel} watchlist={watchlist} />
         ))}
       </ScrollRail>
     </section>

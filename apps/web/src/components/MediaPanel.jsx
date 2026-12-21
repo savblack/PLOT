@@ -22,8 +22,7 @@ import { markMediaAsWatched, moveSavedShowToWatching } from '../utils/mediaStatu
 import { resolveMediaPanelEscapeAction } from '../utils/mediaPanel.js';
 import { nextSheetSnap } from '../utils/mobileSheets.js';
 import { pickBestTvmazeShowMatch } from '../utils/tvmaze.js';
-import { favoriteWords } from '../utils/spelling.js';
-import { BROWSE_ENABLED, CUSTOM_LOOKS_ENABLED, FAVOURITES_ENABLED, PERSON_ALERTS_ENABLED, TALENT_PAGES_ENABLED, TOP_FIVE_ENABLED } from '@plot/core/features.js';
+import { BROWSE_ENABLED, CUSTOM_LOOKS_ENABLED, PERSON_ALERTS_ENABLED, TALENT_PAGES_ENABLED, TOP_FIVE_ENABLED } from '@plot/core/features.js';
 import { STAR_COUNT } from '../utils/ratings.js';
 import { useShareTitle } from '../hooks/useShareTitle.js';
 import { track, EVENTS, captureException } from '../lib/analytics.js';
@@ -762,18 +761,6 @@ function EpisodeSearchResults({ search, onOpen }) {
 /* ═══════════════════════════════════════
    MediaPanel
 ═══════════════════════════════════════ */
-/* ── Heart icon ── */
-function HeartIcon({ filled, size = 15 }) {
-  const path = "M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z";
-  return (
-    <svg viewBox="0 0 24 24" width={size} height={size}
-      fill={filled ? 'currentColor' : 'none'}
-      stroke="currentColor"
-      strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-      <path d={path}/>
-    </svg>
-  );
-}
 function PlusIcon() {
   return (
     <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round">
@@ -1186,7 +1173,7 @@ function AddToCustomListSheet({ details, itemId, itemType, onClose }) {
 }
 
 export default function MediaPanel({ itemId, itemType, initialListOpen = false, closing, onClose, onBrowse }) {
-  const { watchlist, watching, user, profile, favorites, customLists, openPanel, screenReadOnly } = useApp();
+  const { watchlist, watching, user, profile, customLists, openPanel, screenReadOnly } = useApp();
   const art = useUserArtwork();
   const followPerson = useFollowPerson();
   const [talentId, setTalentId] = useState(null);
@@ -1287,8 +1274,6 @@ export default function MediaPanel({ itemId, itemType, initialListOpen = false, 
   const isWatching = !isMovie && watching.isWatching(itemId);
   const progress   = watching.getProgress(itemId, itemType);
   const watched    = history.isWatched(itemId, itemType);
-  const isFav        = favorites.isFavorite(itemId, { media_type: itemType, title: details?.title || details?.name });
-  const fw           = favoriteWords(profile?.region);
   const isInAnyList  = customLists?.lists?.some(list => customLists.isInList(list.id, itemId, { media_type: itemType, title: details?.title || details?.name })) ?? false;
   const watchedEntry = history.entries.find(e => e.tmdb_id === Number(itemId) && e.media_type === itemType);
   // Date watched defaults to the date this title was added to Saved (not
@@ -1810,7 +1795,7 @@ export default function MediaPanel({ itemId, itemType, initialListOpen = false, 
             </div>
 
             {/* ── Actions ──
-                The two that carry state keep their labels; favourite, list and
+                The two that carry state keep their labels; list and
                 share are icons. Every one is sized to itself rather than
                 stretched to a share of the panel, so the row reads as controls
                 rather than as a wall. ── */}
@@ -1866,16 +1851,6 @@ export default function MediaPanel({ itemId, itemType, initialListOpen = false, 
               </div>}
 
               <div className="panel-icon-group">
-              {FAVOURITES_ENABLED && (!screenReadOnly || isFav) && (
-                <button
-                  className={`panel-icon-btn${isFav ? ' panel-icon-btn--fav' : ''}`}
-                  onClick={() => favorites.toggleFavorite({ ...details, id: itemId, media_type: itemType })}
-                  aria-label={isFav ? fw.pastTitle : fw.noun}
-                  aria-pressed={isFav}
-                >
-                  <HeartIcon filled={isFav} size={17} />
-                </button>
-              )}
               {!screenReadOnly && <button
                 className={`panel-icon-btn${isInAnyList ? ' panel-icon-btn--on' : ''}`}
                 onClick={() => setShowListSheet(true)}

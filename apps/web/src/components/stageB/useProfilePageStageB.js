@@ -5,7 +5,6 @@ import { useNavigate } from 'react-router-dom';
 import { SOCIAL_LINKS } from '@plot/core/profileFields.js';
 import { profileShelves } from '@plot/core/profileStageB.js';
 import { useApp } from '../../hooks/useApp.js';
-import { favoriteWords } from '../../utils/spelling.js';
 import { safeImageSrc } from '../../utils/safeImageSrc.js';
 
 /**
@@ -16,18 +15,17 @@ import { safeImageSrc } from '../../utils/safeImageSrc.js';
 // One line per sub-page, spelled out, so each is a route router.jsx declares.
 const SEE_ALL_PATHS = {
   history: (username) => `/u/${username}/history`,
-  favourites: (username) => `/u/${username}/favourites`,
   lists: (username) => `/u/${username}/lists`,
 };
 
 export function useProfilePage({ profile, data, locked = false }) {
-  const { user: viewer, openPanel, watchlist, profile: viewerProfile, screenReadOnly } = useApp();
+  const { user: viewer, openPanel, watchlist, screenReadOnly } = useApp();
   const navigate = useNavigate();
-  const { topMovies, topTv, favourites, recent, watching, wantToWatch, customLists } = data;
+  const { topMovies, topTv, recent, watching, wantToWatch, customLists } = data;
   const sections = profile?.profile_sections;
   const { shelves } = useMemo(
-    () => profileShelves({ locked, sections, topMovies, topTv, favourites, recent, watching, wantToWatch, customLists }),
-    [locked, sections, topMovies, topTv, favourites, recent, watching, wantToWatch, customLists],
+    () => profileShelves({ locked, sections, topMovies, topTv, recent, watching, wantToWatch, customLists }),
+    [locked, sections, topMovies, topTv, recent, watching, wantToWatch, customLists],
   );
   const username = profile?.username || '';
   const links = SOCIAL_LINKS
@@ -43,14 +41,13 @@ export function useProfilePage({ profile, data, locked = false }) {
     bio: profile?.bio || null,
     links,
     shelves,
-    favoritesLabel: favoriteWords(viewerProfile?.region).plural,
     onBack: () => navigate(-1),
     onOpen: (card) => openPanel(card.tmdbId, card.mediaType),
     isSaved: (card) => watchlist.isInList(card.tmdbId),
     onToggleSave: canSave
       ? (card) => watchlist.toggle({ id: card.tmdbId, media_type: card.mediaType, title: card.title, poster_path: card.posterPath })
       : null,
-    // The three pages behind "See all" are the live ones (/u/:username/history, /favourites, /lists).
+    // The three pages behind "See all" are the live ones (/u/:username/history, /lists).
     onSeeAll: (section) => navigate(SEE_ALL_PATHS[section](username)),
   };
 }
