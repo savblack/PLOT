@@ -419,3 +419,53 @@ test('subjectKeywordIds takes the exact keyword and the ways TMDB files a place,
   assert.equal(calls, 5);
   _resetKeywordGenreCache();
 });
+
+// ── "Like Scary Movie": words the rules can read, that may still be a title ──
+
+test('words after "like" that the rules read in full are offered as a maybe-title only when they look like one', () => {
+  const maybe = (text) => readPickerText(text, CTX).maybeLike;
+  // A capital or quotes say title; so do two lower-case words that are not a description.
+  assert.equal(maybe('movies like Scary Movie'), 'scary movie');
+  assert.equal(maybe('movies like scary movie'), 'scary movie');
+  assert.equal(maybe('something like It'), 'it');
+  assert.equal(maybe('a show like "up"'), 'up');
+  // Descriptions: an article, a plural, or one lower-case word.
+  assert.equal(maybe('something like a thriller'), null);
+  assert.equal(maybe('movies like scary movies'), null);
+  assert.equal(maybe('shows like romantic comedies'), null);
+  assert.equal(maybe('something like it'), null);
+  assert.equal(maybe('like horror'), null);
+  // Until a search says otherwise the words stay in the sentence and are read.
+  const read = readPickerText('movies like scary movie', CTX);
+  assert.equal(read.like, null);
+  assert.deepEqual(read.moods, ['scary']);
+  // Told it is a title, the reader cuts it out whatever it says.
+  const cut = readPickerText('movies like scary movie', { ...CTX, titleAfterLike: true });
+  assert.equal(cut.like, 'scary movie');
+  assert.deepEqual(cut.moods, []);
+});
+
+test('a maybe-title becomes "like" only when the search finds it; otherwise the words are read as before', async () => {
+  const off = { findKeywordIds: null };
+  const scary = { id: 77, mediaType: 'movie', title: 'Scary Movie', year: '2000' };
+  const asked = [];
+  const found = await pickerRequestFromText('something like Scary Movie under 2 hours', {
+    ...CTX, ...off, findTitle: async (words, prefer) => { asked.push([words, prefer]); return scary; },
+  });
+  // "Movie" in the title is not "they said movie": the kind is left to the title.
+  assert.deepEqual(asked, [['scary movie', null]]);
+  assert.deepEqual(found.options.like, scary);
+  assert.deepEqual(found.options.genreIds, [], 'the title is not also the Scary mood');
+  assert.equal(found.options.maxRuntime, 120);
+  assert.deepEqual(found.matched, ['length', 'like']);
+
+  const none = await pickerRequestFromText('something like Scary Movie under 2 hours', { ...CTX, ...off, findTitle: async () => null });
+  assert.equal(none.options.like, undefined);
+  assert.deepEqual(none.matched, ['type', 'length', 'moods']);
+  assert.deepEqual(none.options.genreIds, MOOD_GENRES.scary.movie);
+
+  // A description never reaches the search.
+  let searched = 0;
+  await pickerRequestFromText('something like a thriller', { ...CTX, ...off, findTitle: async () => { searched += 1; return scary; } });
+  assert.equal(searched, 0);
+});

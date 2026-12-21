@@ -155,10 +155,11 @@ city", "paris, france"), and "new" in a place name is no longer read as
 "recent". TMDB's tags are loose: a film with
 one scene in a zoo can carry "zoo". Those subject words are the only part of a
 sentence that leaves the device, to TMDB's keyword search through Plot's proxy;
-nothing stores them and analytics never carries them. Not handled: a subject
-beside Scary, Romantic or Gripping on a show, where the subject wins and the
-mood is dropped (TMDB takes one keyword filter per search, and those three moods
-are keywords for shows).
+nothing stores them and analytics never carries them. A subject beside Scary,
+Romantic or Gripping on a show keeps both ("a scary show about high school"):
+those three moods are TMDB keywords for shows, and TMDB takes one keyword list
+per search, all "and" or all "or", so the picker asks once per mood keyword (at
+most four), each time for the subject and that keyword.
 
 "A show like Succession" is on both apps as well. The words after "like" (or
 "similar to") are searched as a title with the app's own search, and only a
@@ -169,20 +170,25 @@ one details request a title page makes), then, when those run short, from titles
 sharing its keywords and genres. "A movie like Succession" has no
 recommendations to use (they are same-kind only) and goes straight to the
 keyword search. With no movie or show said, the request takes the title's kind.
-The title words go to TMDB the way any search does. Not handled: titles made
-only of words the rules read ("like Scary Movie", "like It"), and "like" with a
-watchlist-only request, which ignores the title.
+The title words go to TMDB the way any search does.
 
-The one difference is the mood guess for vague sentences ("something to cheer me
-up"). It needs the phone's own language model
-(`apps/mobile/modules/plot-language-model`, Apple Intelligence, iOS 26 and
-later), which a browser does not have. Savannah decided on 2026-12-16 that
-iPhone gets it and web does not, because on web it would be a paid service per
-request. On 2026-12-18 she asked for the rules-only box on web
-(`DescribeField` in `apps/web/src/components/TonightView.jsx`). So on web a
-vague sentence gets the "couldn't work that out" line, as it does on an iPhone
-without the model. Do not read that as drift, and do not add a paid model to web
-without asking her.
+Words after "like" that the rules can read in full are either a title ("like
+Scary Movie", "like It") or a description ("like a thriller"). When they look
+like a title (a capital, quotes, or two or more lower-case words that are not
+plural and have no "a" in front) the title search decides: a title of exactly
+that name wins, and otherwise the words are read as a description, as before. A
+scary, romantic or gripping show "like" a title keeps the mood in the wider
+search, with the title's genres. Not handled: one lower-case word that is also
+a title ("like it", "like up"), and "like" with a watchlist-only request, which
+ignores the title.
+
+**Gaps closed, web, run in a headless browser against Staging (2026-12-21)**,
+two new Free test accounts: "movies like scary movie" gave Not Another Teen
+Movie reading "You asked for something like Scary Movie", with a "Like Scary
+Movie (2026)" chip and no Scary chip on; "a scary show about high school" gave
+All of Us Are Dead reading "You asked for scary, about high school", with TV,
+Scary and "About high school" on. **Not run**: iPhone (typecheck only), a scary
+show "like" a title, Premium.
 
 **"Like a title", web, run in a headless browser against Staging
 (2026-12-18)**, a new Free test account: "a show like Succession" gave The
