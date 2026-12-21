@@ -255,7 +255,7 @@ function planSetup(answer) {
 test('the plan is read once per person and shared', async () => {
   const { calls } = planSetup(() => ({ data: { free_type: 'books', trial_ends_at: '2027-01-01T00:00:00+00:00', trial_ended: true, can_change: true, can_change_at: '2027-02-14T00:00:00+00:00', premium: false }, error: null }));
   const [a, b] = await Promise.all([loadFreePlan('user-a'), loadFreePlan('user-a')]);
-  assert.deepEqual(a, { freeType: 'books', trialEndsAt: '2027-01-01T00:00:00+00:00', trialEnded: true, canChange: true, canChangeAt: '2027-02-14T00:00:00+00:00', premium: false, error: null });
+  assert.deepEqual(a, { freeType: 'books', trialEndsAt: '2027-01-01T00:00:00+00:00', trialEnded: true, canChange: true, canChangeAt: '2027-02-14T00:00:00+00:00', premium: false, picked: true, error: null });
   assert.equal(a, b);
   assert.equal(calls(), 1);
   // Somebody else signs in: their own read.
@@ -265,9 +265,9 @@ test('the plan is read once per person and shared', async () => {
 
 test('an answer that is not a plan is read as no plan', async () => {
   planSetup(() => ({ data: { free_type: 'podcasts', trial_ends_at: 12, trial_ended: 'yes', can_change: 1, can_change_at: 3 }, error: null }));
-  assert.deepEqual(await loadFreePlan('user-a'), { freeType: null, trialEndsAt: null, trialEnded: false, canChange: false, canChangeAt: null, premium: false, error: null });
+  assert.deepEqual(await loadFreePlan('user-a'), { freeType: null, trialEndsAt: null, trialEnded: false, canChange: false, canChangeAt: null, premium: false, picked: true, error: null });
   planSetup(() => ({ data: null, error: null }));
-  assert.deepEqual(await loadFreePlan('user-a'), { freeType: null, trialEndsAt: null, trialEnded: false, canChange: false, canChangeAt: null, premium: false, error: null });
+  assert.deepEqual(await loadFreePlan('user-a'), { freeType: null, trialEndsAt: null, trialEnded: false, canChange: false, canChangeAt: null, premium: false, picked: true, error: null });
 });
 
 test('a failed read is reported, not kept, and asked again next time', async () => {
@@ -369,4 +369,29 @@ test('movie and TV controls hide only for someone who picked something else', ()
   assert.equal(screenReadOnly(typeAccess({ trialEnded: true })), false);
   assert.equal(screenReadOnly(typeAccess({})), false);
   assert.equal(screenReadOnly(null), false);
+});
+
+test('the day-15 question is asked once, until it is answered or put away', async () => {
+  const { shouldAskFreeType } = await import('../../freeType.js');
+  const over = { freeType: 'screen', trialEndsAt: PAST, trialEnded: true, premium: false, picked: false };
+  // Over, not Premium, no answer of its own: asked, although the database reports Movies and TV.
+  assert.equal(shouldAskFreeType(over), true);
+  // Answered (a row of its own), even if the answer is Movies and TV.
+  assert.equal(shouldAskFreeType({ ...over, picked: true }), false);
+  // Put away on this device.
+  assert.equal(shouldAskFreeType(over, { dismissed: true }), false);
+  // Premium, by the database or by the app's own copy.
+  assert.equal(shouldAskFreeType({ ...over, premium: true }), false);
+  assert.equal(shouldAskFreeType(over, { isPremium: true }), false);
+  // Inside the 14 days, with no plan, or from a server that does not send `picked`: never asked.
+  assert.equal(shouldAskFreeType({ ...over, trialEnded: false }), false);
+  assert.equal(shouldAskFreeType(null), false);
+  assert.equal(shouldAskFreeType({ ...over, picked: true, freeType: null }), false);
+});
+
+test('putting the question away leaves movies and TV in full and the rest read-only', () => {
+  const access = freePlanAccess({ freeType: 'screen', trialEndsAt: PAST, trialEnded: true, premium: false, picked: false });
+  assert.equal(access.screen, 'full');
+  assert.deepEqual([access.books, access.games, access.anime], ['read_only', 'read_only', 'read_only']);
+  assert.equal(screenReadOnly(access), false);
 });
