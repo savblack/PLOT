@@ -812,13 +812,13 @@ function AddToListSheet({ item, customLists, topLists, onClose }: {
             <Text style={styles.lsEmpty}>{CUSTOM_LISTS.addToListEmpty}</Text>
           )}
           {lists.map((list: any) => {
-            const checked = isInList(list.id, item.id);
+            const checked = isInList(list.id, item.id, item);
             if (screenReadOnly && !checked) return null;
             return (
               <TouchableOpacity
                 key={list.id}
                 style={styles.lsRow}
-                onPress={() => checked ? removeItem(list.id, item.id, { undo: true }) : addItem(list.id, item)}
+                onPress={() => checked ? removeItem(list.id, item.id, { undo: true, mediaType: item.media_type, title: item.title }) : addItem(list.id, item)}
                 activeOpacity={0.7}
               >
                 <View style={{ flex: 1 }}>
@@ -938,7 +938,7 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
   const watched    = history.isWatched(itemId, itemType);
   const isFav      = favorites.isFavorite(itemId, { media_type: itemType, title: details?.title || details?.name });
   const similar    = recommendationsFromDetails(details);
-  const isInAnyList = customLists.lists.some((l: any) => customLists.isInList(l.id, itemId));
+  const isInAnyList = customLists.lists.some((l: any) => customLists.isInList(l.id, itemId, { media_type: itemType, title: details?.title || details?.name }));
   const watchedEntry = history.entries?.find((e: any) => e.tmdb_id === Number(itemId) && e.media_type === itemType);
   // Default to the day the title was SAVED, not today — if it sat on the
   // watchlist for a month before being marked watched, "today" is the one date

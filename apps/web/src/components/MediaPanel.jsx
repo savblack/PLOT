@@ -869,6 +869,8 @@ function AddToCustomListSheet({ details, itemId, itemType, onClose }) {
   const { customLists, topLists, profile, user } = useApp();
   const art = useUserArtwork();
   const { lists, ownedCount, createList, addItem, removeItem, isInList } = customLists;
+  // A movie and a show can share a TMDB number: membership is (type, number).
+  const listRef = { media_type: itemType, title: details?.title || details?.name };
   const [creatingName, setCreatingName] = useState('');
   const [showCreate,   setShowCreate]   = useState(false);
   const [createError,  setCreateError]  = useState('');
@@ -1154,11 +1156,11 @@ function AddToCustomListSheet({ details, itemId, itemType, onClose }) {
             <EmptyState body={CUSTOM_LISTS.emptyPrompts.lists.title} />
           )}
           {lists.map(list => {
-            const checked = isInList(list.id, itemId);
+            const checked = isInList(list.id, itemId, listRef);
             return (
               <button
                 key={list.id}
-                onClick={() => checked ? removeItem(list.id, itemId, { undo: true }) : addItem(list.id, item)}
+                onClick={() => checked ? removeItem(list.id, itemId, { undo: true, mediaType: itemType, title: listRef.title }) : addItem(list.id, item)}
                 className={`add-list-row${checked ? ' selected' : ''}`}
               >
                 <span className="add-list-cover" aria-hidden="true"><i /><i /><i /></span>
@@ -1287,7 +1289,7 @@ export default function MediaPanel({ itemId, itemType, initialListOpen = false, 
   const watched    = history.isWatched(itemId, itemType);
   const isFav        = favorites.isFavorite(itemId, { media_type: itemType, title: details?.title || details?.name });
   const fw           = favoriteWords(profile?.region);
-  const isInAnyList  = customLists?.lists?.some(list => customLists.isInList(list.id, itemId)) ?? false;
+  const isInAnyList  = customLists?.lists?.some(list => customLists.isInList(list.id, itemId, { media_type: itemType, title: details?.title || details?.name })) ?? false;
   const watchedEntry = history.entries.find(e => e.tmdb_id === Number(itemId) && e.media_type === itemType);
   // Date watched defaults to the date this title was added to Saved (not
   // today) — most titles are watched a while after being saved, and that's a

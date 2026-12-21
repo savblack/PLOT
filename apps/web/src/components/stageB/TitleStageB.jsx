@@ -282,7 +282,7 @@ export default function TitleStageB({ itemId, itemType, initialListOpen = false,
     setListBusy(list.id);
     setListError('');
     const ok = list.on
-      ? await customLists.removeItem(list.id, itemId, { undo: true })
+      ? await customLists.removeItem(list.id, itemId, { undo: true, mediaType: itemType, title: name })
       : await customLists.addItem(list.id, { id: itemId, media_type: itemType, title: name, poster_path: details?.poster_path || null });
     // An undo that was declined is not a failure: only a failed add says so.
     if (!ok && !list.on) setListError(T.listsError);
@@ -374,7 +374,7 @@ export default function TitleStageB({ itemId, itemType, initialListOpen = false,
 
       {listsOpen && (
         <TitleListsDialog
-          lists={(customLists?.lists ?? []).map(list => ({ id: list.id, name: list.name, on: customLists.isInList(list.id, itemId) }))}
+          lists={(customLists?.lists ?? []).map(list => ({ id: list.id, name: list.name, on: customLists.isInList(list.id, itemId, { media_type: itemType, title: name }) }))}
           busyId={listBusy}
           error={listError}
           onToggle={toggleList}
