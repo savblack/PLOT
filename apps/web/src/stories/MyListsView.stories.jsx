@@ -39,8 +39,6 @@ const watchlistItems = [
   title(18, 'Heretic'),
 ];
 
-const favoritesItems = Array.from({ length: 9 }, (_, i) => title(100 + i, ['Aftersun', 'Clueless', 'Scream', 'The Housemaid', 'Love Story', 'Adolescence', 'Past Lives', 'Anora', 'Heat'][i], i % 3 === 0 ? 'tv' : 'movie'));
-
 const customLists = [
   { id: 'l1', name: 'Rainy Sundays', is_public: true,  items: Array.from({ length: 14 }, (_, i) => title(200 + i, `Comfort watch ${i + 1}`)) },
   { id: 'l2', name: 'With Mum',      is_public: false, items: [title(300, 'Paddington 2'), title(301, 'The Holdovers')] },
@@ -63,7 +61,6 @@ const app = {
   openPanel: noop,
   navigateTo: noop,
   topLists:    { lists: { movies: topMovies, tv: [] }, loading: false, setSlot: resolved, removeSlot: resolved, moveUp: resolved, moveDown: resolved },
-  favorites:   { favorites: favoritesItems, loading: false, isFavorite: () => false, toggleFavorite: resolved },
   customLists: { lists: customLists, loading: false, createList: resolved, deleteList: resolved, renameList: resolved, setListVisibility: resolved, addItem: resolved, removeItem: resolved },
   watching:    { items: watchingItems, loading: false, stopWatching: resolved, fetchSeason: async () => null },
   watchlist:   { items: watchlistItems, loading: false, removeFromList: resolved, isInList: () => false, toggle: resolved },
@@ -72,7 +69,6 @@ const app = {
 const emptyApp = {
   ...app,
   topLists:    { ...app.topLists, lists: { movies: [], tv: [] } },
-  favorites:   { ...app.favorites, favorites: [] },
   customLists: { ...app.customLists, lists: [] },
   watching:    { ...app.watching, items: [] },
   watchlist:   { ...app.watchlist, items: [] },
@@ -169,8 +165,7 @@ const listPage = (route) => ({
 
 export const CustomListPage  = listPage('/my-lists/list-l1');
 
-/* A custom list takes the same Show and Genre filters as Want to Watch and
-   Favourites. It used to render no filter column at all, and ListPage handed
+/* A custom list takes the same Show and Genre filters as Want to Watch. It used to render no filter column at all, and ListPage handed
    the section ALL_TYPES and no genres, so there was nothing to narrow. */
 const mixedApp = {
   ...app,
@@ -229,7 +224,6 @@ export const CustomListSelecting = {
     await waitFor(() => expect(toggle).toHaveFocus());
   },
 };
-export const FavoritesPage   = listPage('/my-lists/favorites');
 
 /* Smart lists (Premium). A watchlist rule set with only type and genre rules
    needs no details calls, so the page renders from the stub watchlist alone.

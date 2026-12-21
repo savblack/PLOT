@@ -9,15 +9,14 @@ import { useApp } from '../hooks/useApp.js';
 import { useWide } from '../hooks/useWide.js';
 import { useGenres } from '../hooks/useGenres.js';
 import { useShare } from '../hooks/useShare.js';
-import { favoriteWords } from '../utils/spelling.js';
-import { FAVOURITES_ENABLED, TOP_FIVE_ENABLED } from '@plot/core/features.js';
+import { TOP_FIVE_ENABLED } from '@plot/core/features.js';
 import { EVENTS } from '../lib/analytics.js';
 import { filterByTypeAndGenre, genresInItems, usesFilterRail } from '@plot/core/mediaFilters.js';
 import { filterByWatchStatus, LIST_STATUS_FILTER_IDS } from '@plot/core/listWatchStatus.js';
 import { customListIdFromKey, customListKey, sortListItems, titleCount, wantToWatchItems } from '@plot/core/listCollections.js';
 import { localDateStr } from '../utils/date.js';
 import ListsLoading from './ListsLoading.jsx';
-import { CustomListSection, FavoritesSection, WantToWatchSection } from './ListSections.jsx';
+import { CustomListSection, WantToWatchSection } from './ListSections.jsx';
 import { SmartListSection } from './SmartListSection.jsx';
 import { COLLABORATIVE_LISTS } from '@plot/core/copy/collaborativeLists.js';
 import { isSharedList } from '@plot/core/sharedLists.js';
@@ -122,10 +121,9 @@ function Frame(props) {
 export default function ListPage({ smartList: smartSeams = null } = {}) {
   const { key } = useParams();
   const navigate = useNavigate();
-  const { user, profile, topLists, favorites, customLists, watching, watchlist } = useApp();
+  const { user, profile, topLists, customLists, watching, watchlist } = useApp();
   const history = useHistory(user?.id);
   const { genres } = useGenres();
-  const fw = favoriteWords(profile?.region);
   const { share, copied } = useShare();
   const [typeFilters,  setTypeFilters]  = useState(ALL_LIST_TYPES);
   const [genreFilters, setGenreFilters] = useState([]);
@@ -160,16 +158,16 @@ export default function ListPage({ smartList: smartSeams = null } = {}) {
   // The Status filter and the progress bar are for the viewer's own lists:
   // Want to Watch is unwatched by definition and a smart list loads a page at a time.
   const showStatus = !!list;
-  const showFilter = key === 'want' || key === 'favorites' || !!list;
+  const showFilter = key === 'want' || !!list;
   // Only CustomListSection reads this on the page: it swaps an emptied grid for
-  // "No items match". Want to Watch and Favourites return null when narrowed,
+  // "No items match". Want to Watch returns null when narrowed,
   // which here would take the header and filters with it.
   const narrowed = typeFilters.length < ALL_LIST_TYPES.length || genreFilters.length > 0 || statusFilters.length > 0;
 
   // A long list keeps the side rail. A short one (under FILTER_RAIL_MIN_TITLES)
   // gets a Filter button in the toolbar instead, so the rail is never taller
   // than the list, and its Genre group offers only genres the list has.
-  const pageItems = (key === 'want' ? want : key === 'favorites' ? favorites.favorites : list?.items) || [];
+  const pageItems = (key === 'want' ? want : list?.items) || [];
   const railed = usesFilterRail(pageItems.length);
   // A string, so the memo below only reruns when the set of genres changes.
   const listGenreIds = railed ? '' : genresInItems(pageItems, genres).map(g => g.id).join(',');
@@ -230,7 +228,7 @@ export default function ListPage({ smartList: smartSeams = null } = {}) {
   }), [showFilter, showStatus, railed, filterGroups, typeFilters, genreFilters, statusFilters, genres, resolvedView]);
 
   if (!user) return null;
-  if (topLists.loading || favorites.loading || customLists.loading || watchlist.loading || watching.loading) {
+  if (topLists.loading || customLists.loading || watchlist.loading || watching.loading) {
     return <ListsLoading />;
   }
 
@@ -238,8 +236,6 @@ export default function ListPage({ smartList: smartSeams = null } = {}) {
   if (key === 'want') {
     const items = sortItems(filterByTypeAndGenre(want, typeFilters, genreFilters));
     body = <WantToWatchSection items={items} count={want.length} narrowed={false} Frame={Frame} pageLayout historyEntries={history.entries} />;
-  } else if (FAVOURITES_ENABLED && key === 'favorites') {
-    body = <FavoritesSection favorites={favorites} visibleItems={sortItems(filterByTypeAndGenre(favorites.favorites, typeFilters, genreFilters))} count={favorites.favorites.length} typeFilters={typeFilters} genreFilters={genreFilters} narrowed={false} Frame={Frame} pageLayout historyEntries={history.entries} />;
   } else if (smartList) {
     body = (
       <SmartListSection
@@ -280,7 +276,7 @@ export default function ListPage({ smartList: smartSeams = null } = {}) {
       <EmptyState
         className="empty-state--below"
         title="List not found"
-        body={`${FAVOURITES_ENABLED ? `${fw.plural}, ` : ''}Watchlist${TOP_FIVE_ENABLED ? ', your Top 5s' : ''} and your own lists live in Library.`}
+        body={`Watchlist${TOP_FIVE_ENABLED ? ', your Top 5s' : ''} and your own lists live in Library.`}
         action={<button type="button" className="btn btn-ghost btn-sm" onClick={() => navigate('/my-lists')}>Back to Library</button>}
       />
     );

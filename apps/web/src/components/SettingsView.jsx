@@ -1,6 +1,5 @@
 import SettingsSources from './SettingsSources.jsx';
-import BroadcastAccountSettings from './BroadcastAccountSettings.jsx';
-import { GUIDE_ENABLED, PERSON_ALERTS_ENABLED, PUBLIC_PROFILES_ENABLED } from '@plot/core/features.js';
+import { PERSON_ALERTS_ENABLED, PUBLIC_PROFILES_ENABLED } from '@plot/core/features.js';
 // Web settings use DOM panels, browser sharing and Stripe portal redirects.
 // Shared navigation/copy lives in core; native layout parity: GitHub issue 922.
 import { SHARING } from '@plot/core/copy/sharing.js';
@@ -1826,7 +1825,6 @@ export default function SettingsView() {
       <div className="settings-group">
         <div className="settings-group-title">{SETTINGS_VIEW.page.whereYouWatch}</div>
         <SettingsPreferenceRow label={SETTINGS_VIEW.integrations.streamingPlatformsLabel} value={settingsSelectionSummary(providers)} disabled={savingProviders} onEdit={() => setShowProviders(true)} />
-        {GUIDE_ENABLED && <BroadcastAccountSettings />}
         <SettingsPreferenceRow label={SETTINGS_VIEW.page.regionLabel} value={regionName(region)} onEdit={() => { setActionError(null); setShowRegion(true); }} />
         <SettingsPreferenceRow label={SETTINGS_VIEW.page.timezoneLabel} value={timezone ? fmtTz(timezone) : COMMON.notSet} onEdit={() => setShowTimezone(true)} />
       </div>
@@ -1853,7 +1851,7 @@ export default function SettingsView() {
         </div>
 
       </div>
-      <StreamingAlertsSettings userId={user?.id} isPremium={premium.isPremium} />
+      <StreamingAlertsSettings userId={user?.id} />
       <EpisodeAlertsSettings userId={user?.id} />
       {PERSON_ALERTS_ENABLED && <PremiumAlertsSettings userId={user?.id} isPremium={premium.isPremium} />}
         </>}

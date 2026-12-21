@@ -379,13 +379,12 @@ test('a place search matches through matchLibrary, one row per title, up to the 
   assert.deepEqual(SEARCH_PLACES, ['everywhere', 'home', 'calendar', 'lists', 'smart', 'history']);
 });
 
-test('listsPlaceSources: My Lists order, Top 5 capped, favorites only when on', () => {
+test('listsPlaceSources: My Lists order, Top 5 capped', () => {
   const lists = listsPlaceSources({
     watching: [{ tmdb_id: 'fx-w', title: 'Quiet Days' }],
     topMovies: [{ tmdb_id: 'fx-t1', title: 'One', rank: 1 }, { tmdb_id: 'fx-t6', title: 'Six', rank: 6 }],
     topTv: [],
     want: [{ tmdb_id: 'fx-s', title: 'Saved' }],
-    favorites: null,
     customLists: [{ name: 'Rainy Sunday', items: [{ tmdb_id: 'fx-c', title: 'Custom' }] }],
     labels: { top: 'Top 5', want: 'Watchlist' },
     topSize: 5,
@@ -395,7 +394,6 @@ test('listsPlaceSources: My Lists order, Top 5 capped, favorites only when on', 
   assert.deepEqual(rows.map(r => [r.title, r.where, r.media_type]), [
     ['Quiet Days', '', 'tv'], ['One', 'Top 5', 'movie'], ['Saved', 'Watchlist', 'movie'], ['Custom', 'Rainy Sunday', 'movie'],
   ]);
-  assert.equal(listsPlaceSources({ favorites: [{ tmdb_id: 'fx-f', title: 'Fav' }] }).length, 5);
 });
 
 test('homePlaceShelves: watching first, then the Discover shelves, gaps tolerated', () => {

@@ -46,6 +46,3 @@
 }
 .home-page[data-card-style="list"] .rail-scroll > .media-card .media-card-title { min-height: 0; font-size: 0.85rem; -webkit-line-clamp: 1; }
 .home-page[data-card-style="list"] .rail-scroll > .media-card .continue-progress { grid-column: 2; order: 10; margin-top: 4px; }
-/* The save and favorite buttons sit over the poster's corner; on a 44px poster
-   they would cover it, so they move to the row's right edge. */
-.home-page[data-card-style="list"] .rail-scroll > .media-card .card-fav-btn { left: auto; right: 6px; top: 50%; transform: translateY(-50%); }

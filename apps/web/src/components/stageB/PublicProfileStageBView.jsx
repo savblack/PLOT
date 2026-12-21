@@ -61,7 +61,6 @@ function Actions({ viewerState, followBusy, onFollow, onUnfollow, onJoin, onSign
  *   links?: { key: string, label: string, href: string }[],
  *   stats?: import('@plot/core/profileStageB.js').ProfileStat[],
  *   shelves?: import('@plot/core/profileStageB.js').ProfileShelf[],
- *   favoritesLabel?: string,
  *   viewerState: Exclude<import('@plot/core/profileStageB.js').ProfileViewerState, 'own'>,
  *   followBusy?: boolean,
  *   onFollow?: () => void,
@@ -78,13 +77,13 @@ function Actions({ viewerState, followBusy, onFollow, onUnfollow, onJoin, onSign
  *   onOpen?: (card: any) => void,
  *   isSaved?: (card: any) => boolean,
  *   onToggleSave?: ((card: any) => void) | null,
- *   onSeeAll?: (section: 'favourites' | 'lists' | 'history') => void,
+ *   onSeeAll?: (section: 'lists' | 'history') => void,
  *   art?: (path: string | null | undefined, size: string) => string | null,
  * }} props
  */
 export default function PublicProfileStageBView({
   loading, notFound = false, username, name = '', avatarUrl, isPremium, isSupporter, followers = 0, bio, links, stats = [], shelves = [],
-  favoritesLabel = '', viewerState, followBusy = false, onFollow, onUnfollow, onJoin, onSignIn, onCreateAccount, onShare, shareCopied = false,
+  viewerState, followBusy = false, onFollow, onUnfollow, onJoin, onSignIn, onCreateAccount, onShare, shareCopied = false,
   menu = null, locked = false, onBack, onOpenPeople = () => {}, onOpen = () => {}, isSaved, onToggleSave, onSeeAll = () => {}, art,
 }) {
   if (loading) return <div className="pf-page pub-page"><ProfileLoading /></div>;
@@ -135,7 +134,7 @@ export default function PublicProfileStageBView({
         </div>
       ) : (
         <>
-          <ProfileShelves shelves={shelves} favoritesLabel={favoritesLabel} onOpen={onOpen} isSaved={isSaved} onToggleSave={onToggleSave} onSeeAll={onSeeAll} art={art} />
+          <ProfileShelves shelves={shelves} onOpen={onOpen} isSaved={isSaved} onToggleSave={onToggleSave} onSeeAll={onSeeAll} art={art} />
           {shelves.length === 0 && <p className="pf-empty" role="status">{P.empty}</p>}
         </>
       )}

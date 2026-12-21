@@ -50,7 +50,7 @@ exposure (`engagement_prompt_shown`), gates (`premium_gate_hit`), and every
 | `marked_watched` | live | Logged a watch. |
 | `rating_set` | live | Rated one. |
 | `review_written` | **add** | Wrote about one. The journal's centre, and the only one of these that an edit to an existing entry can fire on its own (#1066). |
-| `favourite_added` | live | Endorsed one. |
+| `favourite_added` | retired | Endorsed one. Favourites were deleted on 21 Dec 2026, so nothing sends it now. Old events stay in PostHog; remove it from action 333110 when convenient. |
 | `custom_list_created`, `list_item_added` | live | Built a list. |
 | `collection_saved_as_list` | **add** | Saved a franchise as a list. Writes a list the same as creating one. |
 | `watching_started`, `season_watched`, `series_completed` | live | Series tracking. |

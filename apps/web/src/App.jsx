@@ -1,4 +1,3 @@
-import { useBroadcastPreferences } from '@plot/core/useBroadcastPreferences.js';
 import { usePrivateNotes } from '@plot/core/usePrivateNotes.js';
 import { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
@@ -28,7 +27,6 @@ import { usePendingReferral } from './hooks/usePendingReferral.js';
 import { useWatching }     from './hooks/useWatching.js';
 import { useReminders }    from './hooks/useReminders.js';
 import { useTopLists }     from './hooks/useTopLists.js';
-import { useFavorites }    from './hooks/useFavorites.js';
 import { useCustomLists }  from './hooks/useCustomLists.js';
 import UndoToast from './components/UndoToast.jsx';
 import ConfirmModal from './components/ConfirmModal.jsx';
@@ -396,7 +394,6 @@ export default function App() {
      Each result goes through useShallowStable: the hooks return a new object
      on every render, and the context value below is only worth memoising if
      the things inside it keep their identity while nothing in them changed. */
-  const broadcastPreferences = useShallowStable(useBroadcastPreferences(user?.id));
   const watchlist    = useShallowStable(useWatchlist(user?.id));
   const privateNotes = useShallowStable(usePrivateNotes(user?.id));
   const watching     = useShallowStable(useWatching(user?.id));
@@ -409,10 +406,6 @@ export default function App() {
   const reminders    = useShallowStable(useReminders(user?.id));
   // Not read while Top 5 is hidden (TOP_FIVE_ENABLED): every surface that draws it is gone.
   const topLists     = useShallowStable(useTopLists(TOP_FIVE_ENABLED ? user?.id : null));
-  // Favourites still load while the heart is hidden (FAVOURITES_ENABLED): My
-  // Lists counts an old favourite towards "started", so skipping the read would
-  // show the activation nudge to someone who has already begun.
-  const favorites    = useShallowStable(useFavorites(user?.id, { watching, watchlist }));
   const customLists  = useShallowStable(useCustomLists(user?.id, { includeShared: SHOW_SHARED_LISTS }));
   // Their free plan keeps Books, Games or Anime: movie and TV controls that add or
   // change are not drawn (the database refuses them). Always false while
@@ -489,7 +482,6 @@ export default function App() {
   // search box opening, the once-a-minute session tick), and each of those
   // redrew every reader in the app.
   const ctx = useMemo(() => ({
-    broadcastPreferences,
     user,
     profile,
     themeMode,
@@ -507,15 +499,14 @@ export default function App() {
     accountValue,
     reminders,
     topLists,
-    favorites,
     customLists,
     refreshProfile,
     uiPrefs,
     screenReadOnly,
   }), [
-    broadcastPreferences, user, profile, themeMode, themeFamily, setThemeMode, setThemeFamily,
+    user, profile, themeMode, themeFamily, setThemeMode, setThemeFamily,
     openPanel, closePanel, openSearch, navigateTo, watchlist, privateNotes, watching, history,
-    accountValue, reminders, topLists, favorites, customLists, refreshProfile, uiPrefs, screenReadOnly,
+    accountValue, reminders, topLists, customLists, refreshProfile, uiPrefs, screenReadOnly,
   ]);
 
   if (loading) {

@@ -1,12 +1,12 @@
 /**
- * A profile section on its own page: watch history, favourites or lists.
- * Mirrors web's /u/:username/{history,favourites,lists} (ProfileSectionPage in
+ * A profile section on its own page: watch history or lists.
+ * Mirrors web's /u/:username/{history,lists} (ProfileSectionPage in
  * apps/web/src/pages/PublicProfilePage.jsx).
  *
  * A static route with params rather than u/[username]/[section]: a nested
  * static segment under u/ would shadow a real username, and the tab layout
  * registers each hidden route by name. RLS scopes every row to the viewer;
- * pagination is profileHistoryPage / profileFavouritesPage from @plot/core.
+ * pagination is profileHistoryPage from @plot/core.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
@@ -19,20 +19,19 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { useMediaPanel } from '../../contexts/MediaPanelContext';
 import { useAppData } from '../../contexts/AppDataContext';
 import { usePublicProfile } from '../../hooks/usePublicProfile';
-import { favoriteWords } from '../../lib/spelling';
-import { FAVOURITES_ENABLED, PUBLIC_PROFILES_ENABLED } from '@plot/core/features.js';
+import { PUBLIC_PROFILES_ENABLED } from '@plot/core/features.js';
 import { Palette, fontFamily, fontSize, spacing } from '../../lib/tokens';
 import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
-import { profileHistoryPage, profileFavouritesPage } from '@plot/core/publicProfileLayout.js';
+import { profileHistoryPage } from '@plot/core/publicProfileLayout.js';
 import { isSectionEnabled } from '@plot/core/profileFields.js';
 import { PUBLIC_PROFILE_PAGE } from '@plot/core/copy/publicProfilePage.js';
 import { PROFILE_PRIVACY } from '@plot/core/copy/profilePrivacy.js';
 import { COMMON } from '@plot/core/copy/common.js';
 import {
-  ShelfItem, ShelfList, PosterGrid, PosterRail, ListCovers, HistoryRows, ShelfHeading, ShelfButton,
+  ShelfItem, ShelfList, PosterRail, ListCovers, HistoryRows, ShelfHeading, ShelfButton,
 } from '../../components/ProfileShelves';
 
-type Section = 'history' | 'favourites' | 'lists';
+type Section = 'history' | 'lists';
 
 interface PageResult { items: ShelfItem[]; hasMore: boolean; page: number; retry: number; error: boolean }
 
@@ -44,8 +43,8 @@ function ProfileSectionScreenBody() {
   const { open: openPanel } = useMediaPanel();
   const params = useLocalSearchParams<{ username: string; section: string }>();
   const username = String(params.username ?? '');
-  const section: Section = params.section === 'favourites' || params.section === 'lists' ? params.section : 'history';
-  const { userId: viewerId, profile: viewerProfile } = useAppData();
+  const section: Section = params.section === 'lists' ? params.section : 'history';
+  const { userId: viewerId } = useAppData();
   const { loading, profile, locked, customLists } = usePublicProfile(username, viewerId);
 
   const [page, setPage] = useState(0);
@@ -59,28 +58,26 @@ function ProfileSectionScreenBody() {
   useEffect(() => {
     if (!paged || !profileId || locked) return undefined;
     let cancelled = false;
-    const fetchPage = section === 'favourites' ? profileFavouritesPage : profileHistoryPage;
-    fetchPage(supabase, profileId, page).then((next: { items: ShelfItem[]; hasMore: boolean }) => {
+    profileHistoryPage(supabase, profileId, page).then((next: { items: ShelfItem[]; hasMore: boolean }) => {
       if (!cancelled) setResult({ ...next, page, retry, error: false });
     }).catch(() => {
       if (!cancelled) setResult({ items: [], hasMore: false, page, retry, error: true });
     });
     return () => { cancelled = true; };
-  }, [paged, section, profileId, locked, page, retry]);
+  }, [paged, profileId, locked, page, retry]);
 
   const openMedia = (it: ShelfItem) => {
     if (it.tmdb_id) openPanel(it.tmdb_id, it.media_type === 'tv' ? 'tv' : 'movie');
   };
 
   const name = profile ? (profile.display_name || profile.username) : '';
-  const fw = favoriteWords(viewerProfile?.region);
-  const title = section === 'favourites' ? fw.plural : section === 'lists' ? PUBLIC_PROFILE_PAGE.lists : PUBLIC_PROFILE_PAGE.watchHistory;
+  const title = section === 'lists' ? PUBLIC_PROFILE_PAGE.lists : PUBLIC_PROFILE_PAGE.watchHistory;
   const lists = (customLists || []).filter((l) => l.items?.length) as ShelfList[];
   const expanded = lists.find((l) => l.id === expandedList);
   const busy = loading || (!!profile && !locked && fetching);
   // Section toggles are layout, not access (RLS already scoped the rows), but
   // "View all" on a shelf the owner hid shouldn't bring it back either.
-  const hidden = paged && (!isSectionEnabled(profile?.profile_sections, section === 'favourites' ? 'favourites' : 'recent') || (section === 'favourites' && !FAVOURITES_ENABLED));
+  const hidden = paged && !isSectionEnabled(profile?.profile_sections, 'recent');
   const empty = hidden || (section === 'lists' ? lists.length === 0 : result.items.length === 0);
 
   let body: React.ReactNode;
@@ -107,9 +104,7 @@ function ProfileSectionScreenBody() {
   );
   else body = (
     <>
-      {section === 'favourites'
-        ? <PosterGrid items={result.items} columns={4} onOpen={openMedia} />
-        : <HistoryRows items={result.items} onOpen={openMedia} />}
+      <HistoryRows items={result.items} onOpen={openMedia} />
       <View style={[styles.row, { marginTop: spacing.lg }]}>
         {page > 0 && <ShelfButton label={COMMON.back} onPress={() => setPage((v) => v - 1)} />}
         {result.hasMore && <ShelfButton label={COMMON.next} onPress={() => setPage((v) => v + 1)} />}

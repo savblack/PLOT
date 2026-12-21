@@ -1,7 +1,6 @@
 import { STAGE_B_ENABLED } from '../../lib/stageB';
 import SettingsStageB from '../../components/stageB/SettingsStageB';
 import SettingsSources from '../../components/SettingsSources';
-import { BroadcastRegionSheet } from '../../components/BroadcastSettings';
 import { PUBLIC_PROFILE_PAGE } from '@plot/core/copy/publicProfilePage.js';
 import { buildProfileShareUrl } from '@plot/core/sharing.js';
 import { SHARING } from '@plot/core/copy/sharing.js';
@@ -60,16 +59,15 @@ import { PEOPLE } from '@plot/core/copy/people.js';
 import { PREMIUM_ALERTS } from '@plot/core/copy/premiumAlerts.js';
 import { usePeopleFollows } from '@plot/core/usePeopleFollows.js';
 import { useMyAlerts } from '@plot/core/usePremiumAlerts.js';
-import { useStreamingAlertsSwitch, useMutedFilms, useStreamingEmailSwitch } from '@plot/core/useStreamingAlerts.js';
+import { useStreamingAlertsSwitch, useMutedFilms } from '@plot/core/useStreamingAlerts.js';
 import { usePushAlerts } from '@plot/core/usePushAlerts.js';
 import { PUSH_ALERTS } from '@plot/core/copy/pushAlerts.js';
 import { registerPushToken } from '../../lib/pushNotifications';
 import { STREAMING_ALERTS } from '@plot/core/copy/streamingAlerts.js';
 import { EPISODE_ALERTS } from '@plot/core/copy/episodeAlerts.js';
 import { useEpisodeAlertSettings } from '@plot/core/useEpisodeAlertSettings.js';
-import { ALERT_EMAIL } from '@plot/core/copy/alertEmail.js';
 import {
-  ALERT_EMAIL_ENABLED, CUSTOM_LOOKS_ENABLED, FOLLOWS_ENABLED, GUIDE_ENABLED,
+  CUSTOM_LOOKS_ENABLED, FOLLOWS_ENABLED,
   PERSON_ALERTS_ENABLED, PUBLIC_PROFILES_ENABLED,
 } from '@plot/core/features.js';
 import { MODERATION } from '@plot/core/copy/moderation.js';
@@ -77,8 +75,6 @@ import { useBlocks } from '@plot/core/useBlocks.js';
 import { COMMON } from '@plot/core/copy/common.js';
 import { DISCOVER_VIEW } from '@plot/core/copy/discoverView.js';
 import { AVATAR_MAX_MB } from '@plot/core/profileFields.js';
-import { BROADCAST_GUIDE } from '@plot/core/copy/broadcastGuide.js';
-import { broadcastRegionLabel } from '@plot/core/broadcastGuide.js';
 import { PROFILE_PRIVACY } from '@plot/core/copy/profilePrivacy.js';
 import { useWatchlistVisibility } from '@plot/core/watchlistVisibility.js';
 import { SHOW_SHARED_LISTS } from '../../lib/launchFeatures';
@@ -123,16 +119,6 @@ function fmtTz(tz: string) {
 }
 
 // ── Chevron icon ──────────────────────────────────────────────────────
-function BroadcastIcon() {
-  const { colors } = useTheme();
-  return (
-    <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-      <Rect x={2} y={7} width={20} height={15} rx={2} />
-      <Polyline points="17,2 12,7 7,2" />
-    </Svg>
-  );
-}
-
 function Chevron() {
   const { colors } = useTheme();
   return (
@@ -254,31 +240,17 @@ function PeopleFollowSettings({ userId, isPremium }: { userId: string | null; is
 // everyone: the alerts are automatic for films on the watchlist, so there is
 // nothing to opt in to, only this to opt out of. Logic and copy are shared
 // (@plot/core useStreamingAlerts.js, copy/streamingAlerts.js).
-function StreamingAlertsSettings({ userId, isPremium, onCompare }: { userId: string | null; isPremium: boolean; onCompare: () => void }) {
+function StreamingAlertsSettings({ userId }: { userId: string | null }) {
   const S = STREAMING_ALERTS.settings;
-  const E = ALERT_EMAIL.settings;
   const all = useStreamingAlertsSwitch(userId);
   const { films, loading, unmute } = useMutedFilms(userId);
-  // Not read at all until the Premium email option is switched on (features.js).
-  const email = useStreamingEmailSwitch(ALERT_EMAIL_ENABLED ? userId : null);
   const [busy, setBusy] = useState(false);
-  const [upgradeOpen, setUpgradeOpen] = useState(false);
-  if (!userId || all.loading || loading || (ALERT_EMAIL_ENABLED && email.loading)) return null;
+  if (!userId || all.loading || loading) return null;
   const turnOn = async (id: number) => {
     setBusy(true);
     await unmute(id);
     setBusy(false);
   };
-  const toggleEmail = async () => {
-    // Turning it off always works. Turning it on needs Premium: a Free account
-    // goes straight to the upgrade sheet, and the database is the authority if
-    // the plan turns out to have changed.
-    if (!email.on && !isPremium) { setUpgradeOpen(true); return; }
-    const { error } = await email.setOn(!email.on);
-    if (error === 'premium_required') setUpgradeOpen(true);
-  };
-  // Email follows the in-app alerts: with those off there is nothing to email.
-  const emailBlocked = !all.on && !email.on;
   return (
     <>
       <SettingsGroup title={S.groupTitle}>
@@ -289,17 +261,7 @@ function StreamingAlertsSettings({ userId, isPremium, onCompare }: { userId: str
           trailing={<Toggle value={all.on} onValueChange={(next) => { void all.setOn(next); }} disabled={all.busy} accessibilityLabel={S.switchLabel} />}
         />
         {all.error ? <SettingsRow icon={null} label={STREAMING_ALERTS.error} /> : null}
-        {ALERT_EMAIL_ENABLED ? (
-          <SettingsRow
-            icon={null}
-            label={E.label}
-            description={emailBlocked ? E.needsAlerts : E.hint}
-            trailing={<Toggle value={email.on} onValueChange={() => { void toggleEmail(); }} disabled={email.busy || emailBlocked} accessibilityLabel={E.label} />}
-          />
-        ) : null}
-        {ALERT_EMAIL_ENABLED && email.error ? <SettingsRow icon={null} label={E.error} /> : null}
       </SettingsGroup>
-      <UpgradeSheet visible={upgradeOpen} reason="alertEmail" onClose={() => setUpgradeOpen(false)} onCompare={() => { setUpgradeOpen(false); onCompare(); }} />
       {films.length > 0 && (
         <SettingsGroup title={S.muted}>
           {films.map(film => (
@@ -886,13 +848,12 @@ function LiveSettingsScreen() {
   const glass = useGlassOnScroll();
   const router = useRouter();
   const { confirm, notify, choose, dialog } = useDialog();
-  const { userId, user, profile, refreshProfile, watchlist, watching, broadcastPreferences } = useAppData();
+  const { userId, user, profile, refreshProfile, watchlist, watching } = useAppData();
 
   const [showProviders,  setShowProviders]  = useState(false);
   const [showGenres,     setShowGenres]     = useState(false);
   const [showName,       setShowName]       = useState(false);
   const [showRegion,     setShowRegion]     = useState(false);
-  const [showBroadcast, setShowBroadcast]   = useState(false);
   const [showTimezone,   setShowTimezone]   = useState(false);
   const { feedback: feedbackParam, premium: premiumParam, section: sectionParam, source: sourceParam } = useLocalSearchParams<{ feedback?: string; premium?: string; section?: string; source?: string }>();
   const [feedbackType,   setFeedbackType]   = useState<string | null>(null);
@@ -1433,31 +1394,6 @@ function LiveSettingsScreen() {
             edit
             onPress={() => setShowProviders(true)}
           />
-          {!GUIDE_ENABLED ? null : broadcastPreferences.loading ? (
-            <SettingsRow
-              icon={<BroadcastIcon />}
-              label={BROADCAST_GUIDE.region}
-              value={COMMON.loading}
-            />
-          ) : broadcastPreferences.error ? (
-            <SettingsRow
-              icon={<BroadcastIcon />}
-              label={BROADCAST_GUIDE.region}
-              description={BROADCAST_GUIDE.preferencesError}
-              onPress={() => { void broadcastPreferences.retry(); }}
-              trailing={<RowAction label={BROADCAST_GUIDE.retry} />}
-              accessibilityLabel={`${BROADCAST_GUIDE.region}. ${BROADCAST_GUIDE.retry}`}
-            />
-          ) : (
-            <SettingsRow
-              icon={<BroadcastIcon />}
-              label={BROADCAST_GUIDE.region}
-              value={broadcastRegionLabel(broadcastPreferences.value.market_id)}
-              onPress={() => setShowBroadcast(true)}
-              trailing={<RowAction label={COMMON.edit} />}
-              accessibilityLabel={SETTINGS_VIEW.page.editSetting(BROADCAST_GUIDE.region)}
-            />
-          )}
           <SettingsRow
             icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Circle cx={12} cy={12} r={10}/><Line x1={2} y1={12} x2={22} y2={12}/><Path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></Svg>}
             label={SETTINGS_VIEW.page.regionLabel}
@@ -1488,7 +1424,7 @@ function LiveSettingsScreen() {
             trailing={<Toggle value={includeKidsContent} onValueChange={toggleKidsContent} accessibilityLabel={SETTINGS_VIEW.kidsContent.label} />}
           />
         </SettingsGroup>
-        <StreamingAlertsSettings userId={userId} isPremium={!!profile?.is_premium} onCompare={() => { setSection('billing'); setPremiumExpanded(true); }} />
+        <StreamingAlertsSettings userId={userId} />
         <EpisodeAlertsSettings userId={userId} />
         <PushAlertsSettings userId={userId} />
         {/* People you follow and season-ready alerts: hidden with PERSON_ALERTS_ENABLED. */}
@@ -1697,7 +1633,6 @@ function LiveSettingsScreen() {
       {showRegion && (
         <RegionModal current={region} onSave={saveRegion} onClose={() => setShowRegion(false)} />
       )}
-      {GUIDE_ENABLED && showBroadcast && <BroadcastRegionSheet onClose={() => setShowBroadcast(false)} />}
       {showTimezone && (
         <TimezoneModal current={timezone} onSave={saveTimezone} onClose={() => setShowTimezone(false)} />
       )}

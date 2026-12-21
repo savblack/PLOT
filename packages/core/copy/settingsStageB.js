@@ -48,7 +48,6 @@ export const SETTINGS_STAGE_B = {
     region: SETTINGS_VIEW.page.regionLabel,
     appearance: SETTINGS_VIEW.appearance.label,
     track: 'What you track',
-    alertEmail: 'Email me when something I saved comes out',
     importFrom: 'Import from another app',
     exportData: 'Export my data',
     seePremium: 'See what you get',
