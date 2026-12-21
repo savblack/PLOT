@@ -22,7 +22,7 @@ const shot = async (page, name) => {
 const account = page => page.getByRole('button', { name: 'Open the account menu', exact: true });
 const accountMenu = page => page.getByRole('menu', { name: 'Account' });
 
-test('desktop: the avatar in the top bar opens the account menu, with no sidebar and no Go Premium row', async ({ page }) => {
+test('desktop: the avatar in the top bar opens the account menu, with no sidebar', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(url);
   await expect(page.locator('.app-sidebar-foot')).toHaveCount(0);
@@ -32,8 +32,8 @@ test('desktop: the avatar in the top bar opens the account menu, with no sidebar
   await account(page).click();
   const menu = accountMenu(page);
   await expect(menu).toBeVisible();
-  // The account menu does not repeat a Go Premium row.
-  await expect(menu.getByText(/Go Premium/)).toHaveCount(0);
+  // For a new account the menu carries the Go Premium row (its own test below).
+  await expect(menu.getByRole('menuitem', { name: /^Go Premium/ })).toBeVisible();
   // It opens under the avatar and stays on screen.
   const [panel, view] = await page.evaluate(() => [
     document.querySelector('.account-menu-panel').getBoundingClientRect().toJSON(),
@@ -147,17 +147,25 @@ test('a Premium member never sees Go Premium anywhere in the shell', async ({ pa
   await expect(page.getByText(/Go Premium/)).toHaveCount(0);
 });
 
-// RETIRED, with the reason (Stage B has no home for the Go Premium link):
-// - "a quiet Go Premium row sits just above the profile, and the Settings card
-//   offers 7 days free": measured the chip against the sidebar's profile row and
-//   nav rows, and the Settings account card line. Neither exists in Stage B, and
-//   SettingsStageB draws no GoPremiumLink.
-// - "the menu drawer leads its footer with the clean chip": the More drawer is gone.
-// - "someone who has subscribed before gets Go Premium with no trial line" and
-//   "before value, the nav chip is hidden but Settings still offers the trial":
-//   both read the chip or the Settings card line, now unreachable. The rules
-//   themselves (trial line, felt value) stay covered by the goPremiumLink unit tests.
-// - Clicking the chip to land on /pricing: nothing in the Stage B shell links
-//   there but Settings' "See what you get" row (phone) and the paywall sheets.
-// If the link is brought back into Stage B, restore these against the new
-// placement (GoPremiumLink.jsx still supports the 'chip' and 'line' variants).
+// Stage B's avatar menu carries the Go Premium row (AccountMenu.jsx, placement
+// 'account_menu'): the trial line for someone who has never subscribed, the plain
+// words for someone who has, nothing for a member. The rules themselves are in the
+// goPremiumLink unit tests; this checks the row is where people look and goes to /pricing.
+test('a new account sees "Go Premium" with the trial line in the avatar menu, and it opens the Premium page', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(url);
+  await account(page).click();
+  const row = accountMenu(page).getByRole('menuitem', { name: /^Go Premium/ });
+  await expect(row).toContainText('7 days free');
+  await row.click();
+  await expect.poll(() => new URL(page.url()).pathname).toBe('/pricing');
+});
+
+test('someone who has subscribed before gets Go Premium with no trial line', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${url}?billing=lapsed`);
+  await account(page).click();
+  const row = accountMenu(page).getByRole('menuitem', { name: /^Go Premium/ });
+  await expect(row).toBeVisible();
+  await expect(row).not.toContainText('7 days free');
+});
