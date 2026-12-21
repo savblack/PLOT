@@ -42,8 +42,10 @@ import { isSmartList } from './smartLists.js';
  * `removeItem` take the title they mean ({ media_type, title | name } or a
  * media type) as `ref` / `opts.mediaType` + `opts.title`, as the watchlist
  * does (userMedia.js). Left off they match on the number alone. The table is
- * keyed on (list_id, tmdb_id), so a list holds a number once: `addItem` refuses
- * (null) a title whose number is on the list as the other type.
+ * keyed on (list_id, media_type, tmdb_id), so a list can hold a movie and a show
+ * that share a number. (Until the old (list_id, tmdb_id) key is dropped, the
+ * database still refuses the second one and `addItem` returns null with
+ * `action_failed`; no client change is needed when it goes.)
  * @returns {{
  *   lists: any[];
  *   smartLists: any[];
@@ -53,7 +55,7 @@ import { isSmartList } from './smartLists.js';
  *   createSmartList: (name: string, rules: import('./smartLists.js').SmartListRules, opts?: CreateListOptions) => Promise<any>;
  *   updateSmartList: (listId: string, rules: import('./smartLists.js').SmartListRules) => Promise<any>;
  *   setSmartListDigest: (listId: string, enabled: boolean) => Promise<boolean>;
- *   copyCuratedList: (curated: import('./curatedLists.js').CuratedList, opts?: CreateListOptions) => Promise<{ list: any, existing: boolean, skipped: number } | null>;
+ *   copyCuratedList: (curated: import('./curatedLists.js').CuratedList, opts?: CreateListOptions) => Promise<{ list: any, existing: boolean } | null>;
  *   deleteList: (listId: string) => Promise<any>;
  *   renameList: (listId: string, name: string) => Promise<any>;
  *   setListVisibility: (listId: string, visibility: import('./customLists.js').ListVisibility) => Promise<any>;
@@ -156,14 +158,9 @@ export function useCustomLists(userId, { includeShared = false } = {}) {
     const existing = findDuplicateCustomList(lists, curated.title);
     const list = existing || await createList(curated.title, opts);
     if (!list) return null;
-    const allRows = curatedListRows(curated, list.id, userId);
-    // The table holds a number once per list. A title whose number is already
-    // on this list as the other type would be dropped by the upsert (or, without
-    // ignoreDuplicates, replace it), so leave it out and say how many.
-    const rows = allRows.filter(r => !listHoldsOtherTitle(list, r.tmdb_id, r));
-    const skipped = allRows.length - rows.length;
+    const rows = curatedListRows(curated, list.id, userId);
     const { data, error } = await supabase.from('user_custom_list_items')
-      .upsert(rows, { onConflict: 'list_id,tmdb_id', ignoreDuplicates: !!existing }).select();
+      .upsert(rows, { onConflict: 'list_id,media_type,tmdb_id', ignoreDuplicates: !!existing }).select();
     if (error) {
       console.error('Failed to save curated list', error);
       reportActionFailure(FAILED_ACTIONS.LIST_ITEM_ADD, error, { list_id: list.id, curated_list: curated.id });
@@ -178,7 +175,7 @@ export function useCustomLists(userId, { includeShared = false } = {}) {
       return { ...l, items: [...data, ...kept] };
     }));
     getConfig().onCustomListItemChange?.({ list_id: list.id, action: 'added', count: data.length });
-    return { list, existing: !!existing, skipped };
+    return { list, existing: !!existing };
   }, [userId, lists, createList]);
 
   const createSmartList = useCallback(async (name, rules, opts) => {
@@ -321,16 +318,6 @@ export function useCustomLists(userId, { includeShared = false } = {}) {
     const row = mediaIdentityRow(item);
     if (!row) return null;
 
-    // The table is keyed on (list_id, tmdb_id), so writing this title would
-    // replace a different title of the other type that shares its number.
-    // Refuse instead of overwriting, and report it.
-    if (listHoldsOtherTitle(lists.find(l => l.id === listId), tmdbId, row)) {
-      reportActionFailure(FAILED_ACTIONS.LIST_ITEM_ADD, null, {
-        list_id: listId, tmdb_id: tmdbId, media_type: row.media_type, kind: 'same_number_other_type',
-      });
-      return null;
-    }
-
     if (isShared(listId)) {
       const { error } = await supabase.rpc('add_shared_list_item', {
         p_list: listId, p_tmdb_id: tmdbId, p_media_type: row.media_type, p_title: row.title,
@@ -351,7 +338,7 @@ export function useCustomLists(userId, { includeShared = false } = {}) {
         user_id:     userId,
         ...row,
         genre_ids:   genreIdsFromItem(item),
-      }, { onConflict: 'list_id,tmdb_id' })
+      }, { onConflict: 'list_id,media_type,tmdb_id' })
       .select()
       .single();
     if (error) {
@@ -387,13 +374,24 @@ export function useCustomLists(userId, { includeShared = false } = {}) {
     if (listHoldsOtherTitle(list, tmdbId, ref)) return false;
     if (!(await removalConfirmed(opts?.undo))) return false;
     const removed = listTitleRow(list, tmdbId, ref);
-    const { error } = isShared(listId)
-      ? await supabase.rpc('remove_shared_list_item', { p_list: listId, p_tmdb_id: Number(tmdbId) })
-      : await supabase.from('user_custom_list_items')
-      .delete()
-      .eq('list_id', listId)
-      .eq('user_id', userId)
-      .eq('tmdb_id', Number(tmdbId));
+    // A movie and a show can share a number on one list, so the delete names
+    // the type of the row found. Nothing found (list not loaded): by number.
+    const type = removed?.media_type;
+    let removal;
+    if (isShared(listId)) {
+      removal = await supabase.rpc('remove_shared_list_item', {
+        p_list: listId, p_tmdb_id: Number(tmdbId), ...(type ? { p_media_type: type } : {}),
+      });
+    } else {
+      let q = supabase.from('user_custom_list_items')
+        .delete()
+        .eq('list_id', listId)
+        .eq('user_id', userId)
+        .eq('tmdb_id', Number(tmdbId));
+      if (type) q = q.eq('media_type', type);
+      removal = await q;
+    }
+    const { error } = removal;
     if (error) {
       console.error('Failed to remove custom list item', error);
       reportActionFailure(FAILED_ACTIONS.LIST_ITEM_REMOVE, error, {

@@ -36,10 +36,10 @@ test('removing a title that is only there as the other type removes nothing', ()
   assert.equal(listItemsWithout(list, 1234, { media_type: 'tv', title: 'Bravo Show' }).length, 1);
 });
 
-test('adding is refused when the number is held as a different title of the other type', () => {
-  const list = { items: [movie] };
-  assert.equal(listHoldsOtherTitle(list, 1234, { media_type: 'tv', title: 'Bravo Show' }), true);
-  assert.equal(listHoldsOtherTitle(list, 1234, { media_type: 'movie', title: 'Alpha Movie' }), false, 'same title again is fine');
+test('a remove aimed at the other type finds nothing; both types on one list are each found', () => {
+  assert.equal(listHoldsOtherTitle({ items: [movie] }, 1234, { media_type: 'tv', title: 'Bravo Show' }), true);
+  assert.equal(listHoldsOtherTitle({ items: [movie] }, 1234, { media_type: 'movie', title: 'Alpha Movie' }), false, 'same title is held');
+  assert.equal(listHoldsOtherTitle({ items: [movie, show] }, 1234, { media_type: 'tv', title: 'Bravo Show' }), false, 'both are on the list');
   assert.equal(listHoldsOtherTitle({ items: [] }, 1234, { media_type: 'tv', title: 'Bravo Show' }), false);
 });
 
