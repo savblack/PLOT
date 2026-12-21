@@ -590,7 +590,7 @@ export default function PublicProfilePage() {
           <>
             <div className="pp-pad">
               <ProfileIntro name={name} username={p.username} avatarUrl={p.avatar_url} bio={p.bio}
-                badges={<ProfileBadges isPremium={p.is_premium} isSupporter={p.is_supporter} className="pp-verified" />}
+                badges={<ProfileBadges isPremium={p.is_premium} className="pp-verified" />}
                 stats={<div className="pp-stats">
                       {!locked && watchCount > 0 && <span className="pp-stat"><span className="pp-stat-num">{watchCount}</span><span className="pp-stat-label">watched</span></span>}
                       {followers > 0 && <button type="button" className="pp-stat pp-stat-btn" onClick={() => setFollowList('followers')}>

@@ -168,10 +168,9 @@ checkout return page, because a refresh would double-count a conversion.
 |---|---|---|
 | `premium_checkout_started` | Stripe billing function | `channel: 'stripe'`, `checkout_type: 'subscription'`, `plan`, `price_id`, `amount` in major currency units, `currency` |
 | `premium_converted` | Stripe webhook | `channel: 'stripe'`, `checkout_type: 'subscription'`, `plan`, `price_id`, `amount` in major currency units, `currency` |
-| `support_converted` | Ko-fi webhook | `channel: 'kofi'`, `amount` in major currency units, `currency`. (Stripe also sent this, with `channel: 'stripe'`, for a one-time tip checkout that never had a button; removed 2026-12-18.) |
 
-Currency values are normalised to uppercase ISO 4217 codes before capture, so a
-Ko-fi `AUD` tip and a Stripe `aud` payment are reported in the same form.
+Currency values are normalised to uppercase ISO 4217 codes before capture, so
+Stripe's `aud` is reported as `AUD`.
 
 ### Books, audiobooks and games
 
@@ -514,10 +513,6 @@ see:
 | Marketing site | snippet `capture_exceptions` | — |
 | title-page / marketing-feed / list pages | snippet `capture_exceptions` | — |
 | Mobile | `installGlobalErrorHandlers()` in `lib/analytics.ts` | `components/ErrorBoundary.tsx` |
-
-`kofi-webhook` is the seventh sender and is not in the table: it posts to
-PostHog's HTTP capture API from Deno, with no SDK and no browser, so it has no
-exception capture and a failed delivery shows up in the function's own logs.
 
 Until 2026-09-11 only the web app reported anything. The other four browser
 surfaces run the PostHog snippet and had `capture_pageview` and `autocapture`
@@ -1086,10 +1081,9 @@ blockers targeting PostHog's own domains. No surface points at
 allowlist. `ui_host` stays `https://us.posthog.com` so PostHog's own links
 (session replay URLs) point back at the real dashboard.
 
-Seven places send to it. Five hardcode the host — `apps/website/js/config.js`,
-`supabase/functions/title-page`, `supabase/functions/marketing-feed`,
-`functions/list/[id].js`, and the server-side capture in
-`supabase/functions/kofi-webhook`. The web and mobile apps instead read
+Six places send to it. Four hardcode the host — `apps/website/js/config.js`,
+`supabase/functions/title-page`, `supabase/functions/marketing-feed`
+and `functions/list/[id].js`. The web and mobile apps instead read
 `VITE_PUBLIC_POSTHOG_HOST` / `EXPO_PUBLIC_POSTHOG_HOST`, each defaulting to the
 proxy; web's is set per-deployment in the Cloudflare Pages dashboard.
 That split has bitten once: the proxy landed in 88d52b7 (2026-07-28) and moved

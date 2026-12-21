@@ -156,8 +156,6 @@ type BootProfile = {
   timezone: string | null;
   onboarding_complete: boolean | null;
   is_premium: boolean | null;
-  is_supporter: boolean | null;
-  last_kofi_tip_at: string | null;
 };
 
 export default function RootLayout() {
@@ -204,7 +202,7 @@ function RootInner() {
         const [res, entitled] = await Promise.all([
           supabase
             .from('profiles')
-            .select('region, timezone, onboarding_complete, is_premium, is_supporter, last_kofi_tip_at')
+            .select('region, timezone, onboarding_complete, is_premium')
             .eq('id', userId)
             .maybeSingle(),
           readPremiumEntitlement(),
@@ -226,13 +224,10 @@ function RootInner() {
     // AppDataProvider applies it again on its own profile load.
     setUserTimezone(data?.timezone || null);
     setOnboardingComplete(result.onboardingComplete);
-    // Keep all badges on the PostHog person so any event can be segmented by
-    // them — paying and tipping are different behaviours worth telling apart.
+    // Keep the Premium badge on the PostHog person so any event can be segmented by it.
     if (data) {
       setPersonProps(personPropsFromProfile({
         is_premium: data.is_premium === true,
-        is_supporter: data.is_supporter === true,
-        last_kofi_tip_at: data.last_kofi_tip_at,
       }));
     }
     profileReadyRef.current = true;

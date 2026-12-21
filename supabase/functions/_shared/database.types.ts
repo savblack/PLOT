@@ -833,60 +833,6 @@ export type Database = {
           },
         ]
       }
-      kofi_supporters: {
-        Row: {
-          amount: number | null
-          currency: string | null
-          email: string | null
-          from_name: string | null
-          is_first_subscription_payment: boolean
-          is_public: boolean
-          is_subscription_payment: boolean
-          kofi_timestamp: string | null
-          kofi_transaction_id: string
-          message: string | null
-          message_id: string | null
-          received_at: string
-          tier_name: string | null
-          type: string | null
-          user_id: string | null
-        }
-        Insert: {
-          amount?: number | null
-          currency?: string | null
-          email?: string | null
-          from_name?: string | null
-          is_first_subscription_payment?: boolean
-          is_public?: boolean
-          is_subscription_payment?: boolean
-          kofi_timestamp?: string | null
-          kofi_transaction_id: string
-          message?: string | null
-          message_id?: string | null
-          received_at?: string
-          tier_name?: string | null
-          type?: string | null
-          user_id?: string | null
-        }
-        Update: {
-          amount?: number | null
-          currency?: string | null
-          email?: string | null
-          from_name?: string | null
-          is_first_subscription_payment?: boolean
-          is_public?: boolean
-          is_subscription_payment?: boolean
-          kofi_timestamp?: string | null
-          kofi_transaction_id?: string
-          message?: string | null
-          message_id?: string | null
-          received_at?: string
-          tier_name?: string | null
-          type?: string | null
-          user_id?: string | null
-        }
-        Relationships: []
-      }
       list_items: {
         Row: {
           created_at: string | null
@@ -3860,7 +3806,6 @@ export type Database = {
         Returns: undefined
       }
       import_title_keep_signals: { Args: { p_rows: Json }; Returns: number }
-      record_kofi_tip: { Args: { p_payload: Json }; Returns: Json }
       record_title_page_index: { Args: { p_rows: Json }; Returns: number }
       refresh_title_keep_list: { Args: { p_run_id?: string }; Returns: Json }
       refresh_premium_badges: { Args: never; Returns: number }

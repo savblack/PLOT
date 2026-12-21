@@ -14,7 +14,6 @@ import { profileInitial, profileWatchedDate } from '@plot/core/profileStageB.js'
 import { posterUrl } from '../../utils/images.js';
 import Icon from '../Icon.jsx';
 import { IconChevronLeft, IconSettings } from '../navIcons.jsx';
-import { SupporterBadge } from '../ProfileBadges.jsx';
 import './ProfileStageB.css';
 
 const P = PROFILE_STAGE_B;
@@ -123,7 +122,6 @@ export function ProfileShelves({ shelves, favoritesLabel, onOpen, isSaved = () =
  *   username: string,
  *   avatarUrl?: string | null,
  *   isPremium?: boolean,
- *   isSupporter?: boolean,
  *   detail?: import('react').ReactNode,   what follows the handle ("Joined 2024", or the follower count)
  *   bio?: string | null,
  *   links?: { key: string, label: string, href: string }[],
@@ -137,7 +135,7 @@ export function ProfileShelves({ shelves, favoritesLabel, onOpen, isSaved = () =
  * }} props
  */
 export function ProfileTop({
-  name, username, avatarUrl = null, isPremium = false, isSupporter = false, detail = null, bio = null, links = [],
+  name, username, avatarUrl = null, isPremium = false, detail = null, bio = null, links = [],
   stats, onOpenPeople, actions = null, corner = null, cornerOnDesktop = false, visitor = false, onBack,
 }) {
   return (
@@ -155,7 +153,6 @@ export function ProfileTop({
           <h1 className="pf-name">
             <span>{name}</span>
             {isPremium && <Icon name="spark" size={16} filled className="pf-spark" label={P.premium} />}
-            {isSupporter && <SupporterBadge size={16} />}
           </h1>
           <p className="pf-handle">
             <span>{P.handle(username)}</span>
@@ -217,7 +214,6 @@ export function ProfileLoading() {
  *   username: string,
  *   avatarUrl?: string | null,
  *   isPremium?: boolean,
- *   isSupporter?: boolean,
  *   joinedYear?: string,
  *   bio?: string | null,
  *   links?: { key: string, label: string, href: string }[],
@@ -239,7 +235,7 @@ export function ProfileLoading() {
  * }} props
  */
 export default function ProfileStageBView({
-  loading, name, username, avatarUrl, isPremium, isSupporter, joinedYear = '', bio, links, stats, shelves, favoritesLabel,
+  loading, name, username, avatarUrl, isPremium, joinedYear = '', bio, links, stats, shelves, favoritesLabel,
   onBack, onSettings, onEdit, onShare, editRef, shareRef, onOpenPeople, onOpen, isSaved, onToggleSave, onSeeAll, art,
 }) {
   if (loading) return <div className="pf-page"><ProfileLoading /></div>;
@@ -250,7 +246,6 @@ export default function ProfileStageBView({
         username={username}
         avatarUrl={avatarUrl}
         isPremium={isPremium}
-        isSupporter={isSupporter}
         detail={joinedYear ? P.joined(joinedYear) : null}
         bio={bio}
         links={links}

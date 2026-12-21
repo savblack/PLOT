@@ -43,7 +43,6 @@ import { useAppData } from '../../contexts/AppDataContext';
 import { useMediaPanel } from '../../contexts/MediaPanelContext';
 import type { PublicProfile, PublicProfileState } from '../../hooks/usePublicProfile';
 import type { FollowsState } from '../../hooks/useFollows';
-import { SupporterBadge } from '../Avatar';
 import BottomSheet from '../BottomSheet';
 import EditProfileModal from '../EditProfileModal';
 import Icon from '../Icon';
@@ -92,7 +91,6 @@ export function useProfilePage({ profile, data, locked = false }: { profile: Pub
     username,
     avatarUrl: profile?.avatar_url || null,
     isPremium: !!profile?.is_premium,
-    isSupporter: !!profile?.is_supporter,
     bio: profile?.bio || null,
     links,
     shelves,
@@ -140,14 +138,13 @@ export function PillButton({ label, onPress, icon, primary = false, disabled = f
  * two frames draw them.
  */
 export function ProfileTop({
-  name, username, avatarUrl = null, isPremium = false, isSupporter = false, detail = null, onDetail, bio = null, links = [],
+  name, username, avatarUrl = null, isPremium = false, detail = null, onDetail, bio = null, links = [],
   stats, onOpenPeople, actions = null, corner = null, visitor = false, onBack, styles, colors,
 }: {
   name: string;
   username: string;
   avatarUrl?: string | null;
   isPremium?: boolean;
-  isSupporter?: boolean;
   /** What follows the handle: "Joined 2024", or the follower count. */
   detail?: string | null;
   /** Makes `detail` a button (the follower count opens the people list). */
@@ -186,7 +183,6 @@ export function ProfileTop({
                 <Icon name="spark" size={16} color={colors.accentSecondary} filled />
               </View>
             ) : null}
-            {isSupporter ? <SupporterBadge size={16} colors={colors} /> : null}
           </View>
           <View style={styles.handleLine}>
             <Text style={styles.handle} numberOfLines={1}>{detail ? `${P.handle(username)} · ` : P.handle(username)}</Text>
@@ -394,7 +390,6 @@ export default function ProfileStageB({ data, follows }: { data: PublicProfileSt
           username={page.username}
           avatarUrl={page.avatarUrl}
           isPremium={page.isPremium}
-          isSupporter={page.isSupporter}
           detail={joinedYear ? P.joined(joinedYear) : null}
           bio={page.bio}
           links={page.links}

@@ -141,7 +141,6 @@ function ProfileScreenBody({ usernameOverride }: { usernameOverride?: string } =
                   <Text style={styles.name} numberOfLines={2}>{name}</Text>
                   <ProfileBadges
                     isPremium={profile!.is_premium}
-                    isSupporter={profile!.is_supporter}
                     size={18}
                     colors={colors}
                   />

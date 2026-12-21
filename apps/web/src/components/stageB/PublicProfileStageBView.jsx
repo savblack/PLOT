@@ -55,7 +55,6 @@ function Actions({ viewerState, followBusy, onFollow, onUnfollow, onJoin, onSign
  *   name?: string,
  *   avatarUrl?: string | null,
  *   isPremium?: boolean,
- *   isSupporter?: boolean,
  *   followers?: number,
  *   bio?: string | null,
  *   links?: { key: string, label: string, href: string }[],
@@ -83,7 +82,7 @@ function Actions({ viewerState, followBusy, onFollow, onUnfollow, onJoin, onSign
  * }} props
  */
 export default function PublicProfileStageBView({
-  loading, notFound = false, username, name = '', avatarUrl, isPremium, isSupporter, followers = 0, bio, links, stats = [], shelves = [],
+  loading, notFound = false, username, name = '', avatarUrl, isPremium, followers = 0, bio, links, stats = [], shelves = [],
   favoritesLabel = '', viewerState, followBusy = false, onFollow, onUnfollow, onJoin, onSignIn, onCreateAccount, onShare, shareCopied = false,
   menu = null, locked = false, onBack, onOpenPeople = () => {}, onOpen = () => {}, isSaved, onToggleSave, onSeeAll = () => {}, art,
 }) {
@@ -112,7 +111,6 @@ export default function PublicProfileStageBView({
         username={username}
         avatarUrl={avatarUrl}
         isPremium={isPremium}
-        isSupporter={isSupporter}
         detail={followers > 0 && (
           <button type="button" className="pf-handle-btn" onClick={() => onOpenPeople('followers')}>{P.followerCount(followers)}</button>
         )}

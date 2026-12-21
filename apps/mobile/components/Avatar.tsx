@@ -1,5 +1,5 @@
 import { View, Text, Image } from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 import { Palette, fontFamily } from '../lib/tokens';
 
 /** User avatar: storage image, or an initial on a neutral disc when absent. */
@@ -43,32 +43,9 @@ export function PremiumBadge({ size = 15, colors }: { size?: number; colors: Pal
   );
 }
 
-/**
- * Pink heart: has tipped via Ko-fi. Recognition only — it grants nothing, and
- * it's independent of Premium, so a user can carry both.
- */
-export function SupporterBadge({ size = 15, colors }: { size?: number; colors: Palette }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 22 22" style={{ marginLeft: 4 }}>
-      <Circle cx={11} cy={11} r={10} fill={colors.badgeSupporter} />
-      {/* Heart pre-scaled into the 22-unit box — identical path to the web
-          badge in src/components/ProfileBadges.jsx. Keep the two in sync. */}
-      <Path
-        fill="#fff"
-        d="M15.066 7.555a2.53 2.53 0 0 0-3.579 0L11 8.042l-.488-.488a2.53 2.53 0 0 0-3.578 3.579l.487.488L11 15.2l3.579-3.579.487-.488a2.53 2.53 0 0 0 0-3.578z"
-      />
-    </Svg>
-  );
-}
-
-/** Both badges in a fixed order, so a user with both always reads the same. */
+/** The profile badge (Premium). */
 export function ProfileBadges({
-  isPremium, isSupporter, size, colors,
-}: { isPremium?: boolean; isSupporter?: boolean; size?: number; colors: Palette }) {
-  return (
-    <>
-      {isPremium && <PremiumBadge size={size} colors={colors} />}
-      {isSupporter && <SupporterBadge size={size} colors={colors} />}
-    </>
-  );
+  isPremium, size, colors,
+}: { isPremium?: boolean; size?: number; colors: Palette }) {
+  return <>{isPremium && <PremiumBadge size={size} colors={colors} />}</>;
 }
