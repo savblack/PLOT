@@ -3392,7 +3392,7 @@ function pickBookMatch(entry, results = []) {
 var INSIGHTS_ENABLED = false;
 var NEW_RELEASES_PAGE_ENABLED = false;
 var FOLLOWS_ENABLED = false;
-var CUSTOM_LOOKS_ENABLED = false;
+var CUSTOM_LOOKS_ENABLED = true;
 var PERSON_ALERTS_ENABLED = false;
 var HIDDEN_NAV_IDS = Object.freeze([
   ...INSIGHTS_ENABLED ? [] : ["insights"],

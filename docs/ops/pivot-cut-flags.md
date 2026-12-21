@@ -64,7 +64,7 @@ untouched.
 | `PUBLIC_PROFILES_ENABLED` | Profile pages and their History and Lists sections; "View your profile"; the profile link and share rows in Settings; accounts in search; the profile link in share-card captions (it points at Plot instead) | Name, username, photo and email in Settings. The two privacy controls (public or private profile, who sees the watchlist). A list shared by link |
 | `FOLLOWS_ENABLED` | Your people page, its Home shelf and suggestions, follow requests, follow rows in Notifications, the "find friends" first-run step | Nothing |
 | `TOP_FIVE_ENABLED` | Top 5 section and tab in My Lists, "Add to Top 5" on a title, Top 5 rows in search, the Top 5 share cards | Nothing |
-| `CUSTOM_LOOKS_ENABLED` | Themes gallery and theme chips, app icon picker, pinned shelves on Home, custom artwork | Light, Dark and System. The free Customize Home (shelf order, hidden shelves, density, card style) |
+| `CUSTOM_LOOKS_ENABLED` (**back on since 21 Dec 2026**) | Themes gallery and theme chips, app icon picker, pinned shelves on Home, custom artwork | Light, Dark and System. The free Customize Home (shelf order, hidden shelves, density, card style) |
 | `PERSON_ALERTS_ENABLED` | Follow buttons on cast and crew, season-ready alerts, the People and alerts group in Settings, their rows in Notifications | The free episode and streaming alerts |
 
 Three helpers in the same file follow from the switches and are what the apps
