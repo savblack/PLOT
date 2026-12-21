@@ -138,7 +138,7 @@
 }
 
 /* ── The shell under Stage B ── */
-.app-shell--stage-b { --sidebar-w: 0px; --header-h: 56px; --tabbar-h: 88px; }
+.app-shell--stage-b { --sidebar-w: 0px; --header-h: 56px; --tabbar-h: 88px; --bottom-inset: var(--tabbar-h); }
 .app-shell--stage-b .app-main { top: calc(56px + env(safe-area-inset-top, 0px)); left: 0; }
 /* The page's own name is still its h1 for screen readers; the bar no longer
    shows a title. */
@@ -161,7 +161,7 @@
   padding-inline: 16px;
 }
 @media (min-width: 1024px) {
-  .app-shell--stage-b { --header-h: 72px; --tabbar-h: 0px; }
+  .app-shell--stage-b { --header-h: 72px; --tabbar-h: 0px; --bottom-inset: var(--tabbar-h); }
   .app-shell--stage-b .app-main { top: 72px; }
   .app-shell--stage-b .app-main-inner { max-width: 1200px; }
   .app-shell--stage-b .app-main-inner:has(> :is(.hb-page, .lb-page, .cb-page, .sb-page, .hs-page, .in-page, .st-page, .nt-page, .sl-page, .pf-page, .fy-page)) {

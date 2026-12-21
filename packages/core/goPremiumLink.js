@@ -1,11 +1,12 @@
-// The signed-in "Go Premium" link: a pink chip in the side nav, just above
-// the profile, and a line in the Settings account card, on web and mobile. It opens the existing Premium page (web /pricing, the phone's
+// The signed-in "Go Premium" link: a row in the web avatar menu (Stage B), on
+// the iPhone a line in Settings, and (until the old screens are removed) a chip in the
+// old side nav. It opens the existing Premium page (web /pricing, the phone's
 // Settings › Premium), where the existing Checkout lives. The logged-out site
 // and nav do not use it. Copy: PLANS_PAGE.goPremium.
 import { PLANS_PAGE } from './copy/plansPage.js';
 
 /** Where the link sits; the `placement` of premium_link_clicked. */
-export const GO_PREMIUM_PLACEMENTS = Object.freeze(['side_nav', 'settings']);
+export const GO_PREMIUM_PLACEMENTS = Object.freeze(['side_nav', 'settings', 'account_menu']);
 
 /**
  * What the link says, or null when it should not draw: signed out, already

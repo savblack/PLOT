@@ -9,7 +9,6 @@ import { readFileSync } from 'node:fs';
 const read = (path) => readFileSync(new URL(`../../../../${path}`, import.meta.url), 'utf8');
 
 const WEB_ROUTES = [
-  ['/community', 'COMMUNITY_PAGE_ENABLED'],
   ['u/:username', 'PUBLIC_PROFILES_ENABLED'],
   ['u/:username/history', 'PUBLIC_PROFILES_ENABLED'],
   ['u/:username/favourites', 'PUBLIC_PROFILES_ENABLED'],

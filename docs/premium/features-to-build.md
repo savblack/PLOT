@@ -27,7 +27,7 @@ Also since September: Just Decide is now called **Decide** and Free gets one pic
 3. **Never claim playback or synced watching in Plot.**
 4. **Never promise personally tailored recommendations.** Free has "More like this" on a title page. The Free plan copy says so (`freeFeatures`, id `discovery`, in `packages/core/copy/plansPage.js`).
 5. **There is no in-app purchase, and there will not be one** (PLO-526, decided). Premium is bought on the web. The iPhone app's Upgrade opens web checkout in the browser, on the US App Store storefront only (`apps/mobile/lib/launchFeatures.ts`, `packages/core/purchaseLinkOut.js`). See `docs/launch/app-review-notes.md`.
-6. **Ko-fi tips are not Premium.** `is_supporter` is recognition only. Do not wire tips into `is_premium()`. The Ko-fi link is hidden (`SUPPORT_LINK_ENABLED`), and `kofi-webhook` still runs (`docs/ops/pivot-cut-flags.md`).
+6. **Ko-fi tips are not Premium.** `is_supporter` is recognition only. Do not wire tips into `is_premium()`. The in-app Ko-fi link was deleted on 21 Dec 2026, and `kofi-webhook` still runs (`docs/ops/pivot-cut-flags.md`).
 7. **Price is fixed: US$3 monthly or US$24 yearly, taxes included.** The trial depends on the free-plan rule. See section 2.
 8. **Mobile is iPhone only.** There is no Android build. Do not list Android as untested or pending.
 9. **Do not switch on the free-plan rule or the media catalog without Savannah's yes.** Both follow `docs/ops/free-plan-switch-on.md`.
@@ -57,7 +57,6 @@ Also since September: Just Decide is now called **Decide** and Free gets one pic
 | Following people, person alerts, season-ready alerts | **Hidden** (`FOLLOWS_ENABLED`, `PERSON_ALERTS_ENABLED` are `false`). Their two scheduled jobs are paused. Person pages are back on (`TALENT_PAGES_ENABLED = true`). | `packages/core/features.js`, `supabase/migrations/20261204140000_pause_hidden_feature_jobs.sql` |
 | Customize (themes, app icons, pinned shelves, custom artwork) | **Live** (`CUSTOM_LOOKS_ENABLED = true` since 21 Dec 2026; web on deploy, iPhone with the next App Store build). Light, Dark, System and the free Customize Home are free for everyone. | `packages/core/features.js`, `docs/ops/pivot-cut-flags.md` |
 | Alert emails (Premium) | **Hidden and dormant** (`ALERT_EMAIL_ENABLED = false`); the delivery job is paused and never sent anything. | `packages/core/features.js`, `docs/ops/pivot-cut-flags.md` |
-| TV guide | **Hidden** (`GUIDE_ENABLED = false`); the listings refresh job was switched off on 2026-11-16. | `packages/core/features.js` |
 | Free alerts (new episodes, movie releases, streaming arrivals, episode drops, push) | Left running on purpose. | "Left running on purpose" in `docs/ops/pivot-cut-flags.md` |
 | Public profiles, Top 5, New Releases page, Browse, community page, Ko-fi link | **Hidden.** | `packages/core/features.js` |
 

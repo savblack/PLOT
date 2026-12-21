@@ -1,7 +1,6 @@
 import { STAGE_B_ENABLED } from '../../lib/stageB';
 import SettingsStageB from '../../components/stageB/SettingsStageB';
 import SettingsSources from '../../components/SettingsSources';
-import { BroadcastRegionSheet } from '../../components/BroadcastSettings';
 import { PUBLIC_PROFILE_PAGE } from '@plot/core/copy/publicProfilePage.js';
 import { buildProfileShareUrl } from '@plot/core/sharing.js';
 import { SHARING } from '@plot/core/copy/sharing.js';
@@ -69,16 +68,14 @@ import { EPISODE_ALERTS } from '@plot/core/copy/episodeAlerts.js';
 import { useEpisodeAlertSettings } from '@plot/core/useEpisodeAlertSettings.js';
 import { ALERT_EMAIL } from '@plot/core/copy/alertEmail.js';
 import {
-  ALERT_EMAIL_ENABLED, CUSTOM_LOOKS_ENABLED, FOLLOWS_ENABLED, GUIDE_ENABLED,
-  PERSON_ALERTS_ENABLED, PUBLIC_PROFILES_ENABLED, SUPPORT_LINK_ENABLED,
+  ALERT_EMAIL_ENABLED, CUSTOM_LOOKS_ENABLED, FOLLOWS_ENABLED,
+  PERSON_ALERTS_ENABLED, PUBLIC_PROFILES_ENABLED,
 } from '@plot/core/features.js';
 import { MODERATION } from '@plot/core/copy/moderation.js';
 import { useBlocks } from '@plot/core/useBlocks.js';
 import { COMMON } from '@plot/core/copy/common.js';
 import { DISCOVER_VIEW } from '@plot/core/copy/discoverView.js';
 import { AVATAR_MAX_MB } from '@plot/core/profileFields.js';
-import { BROADCAST_GUIDE } from '@plot/core/copy/broadcastGuide.js';
-import { broadcastRegionLabel } from '@plot/core/broadcastGuide.js';
 import { PROFILE_PRIVACY } from '@plot/core/copy/profilePrivacy.js';
 import { useWatchlistVisibility } from '@plot/core/watchlistVisibility.js';
 import { SHOW_SHARED_LISTS } from '../../lib/launchFeatures';
@@ -110,7 +107,6 @@ import { FreePlanChangeSheet } from '../../components/FreePlanChoice';
 import { useBillingStatus, useCardTrialOffered } from '@plot/core/useBillingStatus.js';
 import { EmptyNote } from '../../components/EmptyState';
 
-const KOFI_URL = 'https://ko-fi.com/J7P123TYGK';
 const A = SETTINGS_VIEW.appearance;
 
 const FEEDBACK_TYPES = [
@@ -124,16 +120,6 @@ function fmtTz(tz: string) {
 }
 
 // ── Chevron icon ──────────────────────────────────────────────────────
-function BroadcastIcon() {
-  const { colors } = useTheme();
-  return (
-    <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-      <Rect x={2} y={7} width={20} height={15} rx={2} />
-      <Polyline points="17,2 12,7 7,2" />
-    </Svg>
-  );
-}
-
 function Chevron() {
   const { colors } = useTheme();
   return (
@@ -887,13 +873,12 @@ function LiveSettingsScreen() {
   const glass = useGlassOnScroll();
   const router = useRouter();
   const { confirm, notify, choose, dialog } = useDialog();
-  const { userId, user, profile, refreshProfile, watchlist, watching, broadcastPreferences } = useAppData();
+  const { userId, user, profile, refreshProfile, watchlist, watching } = useAppData();
 
   const [showProviders,  setShowProviders]  = useState(false);
   const [showGenres,     setShowGenres]     = useState(false);
   const [showName,       setShowName]       = useState(false);
   const [showRegion,     setShowRegion]     = useState(false);
-  const [showBroadcast, setShowBroadcast]   = useState(false);
   const [showTimezone,   setShowTimezone]   = useState(false);
   const { feedback: feedbackParam, premium: premiumParam, section: sectionParam, source: sourceParam } = useLocalSearchParams<{ feedback?: string; premium?: string; section?: string; source?: string }>();
   const [feedbackType,   setFeedbackType]   = useState<string | null>(null);
@@ -1434,31 +1419,6 @@ function LiveSettingsScreen() {
             edit
             onPress={() => setShowProviders(true)}
           />
-          {!GUIDE_ENABLED ? null : broadcastPreferences.loading ? (
-            <SettingsRow
-              icon={<BroadcastIcon />}
-              label={BROADCAST_GUIDE.region}
-              value={COMMON.loading}
-            />
-          ) : broadcastPreferences.error ? (
-            <SettingsRow
-              icon={<BroadcastIcon />}
-              label={BROADCAST_GUIDE.region}
-              description={BROADCAST_GUIDE.preferencesError}
-              onPress={() => { void broadcastPreferences.retry(); }}
-              trailing={<RowAction label={BROADCAST_GUIDE.retry} />}
-              accessibilityLabel={`${BROADCAST_GUIDE.region}. ${BROADCAST_GUIDE.retry}`}
-            />
-          ) : (
-            <SettingsRow
-              icon={<BroadcastIcon />}
-              label={BROADCAST_GUIDE.region}
-              value={broadcastRegionLabel(broadcastPreferences.value.market_id)}
-              onPress={() => setShowBroadcast(true)}
-              trailing={<RowAction label={COMMON.edit} />}
-              accessibilityLabel={SETTINGS_VIEW.page.editSetting(BROADCAST_GUIDE.region)}
-            />
-          )}
           <SettingsRow
             icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Circle cx={12} cy={12} r={10}/><Line x1={2} y1={12} x2={22} y2={12}/><Path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></Svg>}
             label={SETTINGS_VIEW.page.regionLabel}
@@ -1570,14 +1530,6 @@ function LiveSettingsScreen() {
         <FreePlanSettings userId={userId} isPremium={profile ? profile.is_premium === true : null} />
         <ManageSubscription userId={userId} />
         {!profile?.is_premium && <PremiumPreview expanded={premiumExpanded} setExpanded={setPremiumExpanded} />}
-        {SUPPORT_LINK_ENABLED && <SettingsGroup title={SETTINGS_VIEW.billing.supportTitle}>
-          <SettingsRow
-            icon={null}
-            label={SETTINGS_VIEW.billing.supportAction}
-            description={SETTINGS_VIEW.billing.supportNote}
-            onPress={() => { void Linking.openURL(KOFI_URL).catch(() => {}); }}
-          />
-        </SettingsGroup>}
         </>}
 
         {active.id === 'help' && <>
@@ -1604,8 +1556,7 @@ function LiveSettingsScreen() {
           />
           {/* Guideline 1.2 holds Plot to its own community standards, so they
               have to be reachable from inside the app, not only from the site.
-              The row opens the website's page, so it is not behind
-              COMMUNITY_PAGE_ENABLED (that switch hides web's in-app page). */}
+              The row opens the website's page. */}
           <SettingsRow
             icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><Circle cx={9} cy={7} r={4}/><Path d="M23 21v-2a4 4 0 0 0-3-3.87"/></Svg>}
             label={COMMON.communityStandards}
@@ -1707,7 +1658,6 @@ function LiveSettingsScreen() {
       {showRegion && (
         <RegionModal current={region} onSave={saveRegion} onClose={() => setShowRegion(false)} />
       )}
-      {GUIDE_ENABLED && showBroadcast && <BroadcastRegionSheet onClose={() => setShowBroadcast(false)} />}
       {showTimezone && (
         <TimezoneModal current={timezone} onSave={saveTimezone} onClose={() => setShowTimezone(false)} />
       )}

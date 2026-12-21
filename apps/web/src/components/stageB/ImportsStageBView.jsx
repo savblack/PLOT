@@ -54,13 +54,25 @@ function Row({ row, icon, locked, onImport, onFinish }) {
  * }} props  notice: "Import finished. 1,204 titles added", shown for a moment.
  *   locked: the sentence for an account that cannot import right now (movies
  *   and TV are read-only on its free plan); the rows then offer nothing.
+ *   reminder: the "Finish your Letterboxd import" card (they opened Letterboxd
+ *   or left the file step without uploading): { title, sub, cta, dismiss, onFinish, onDismiss }.
  */
-export default function ImportsStageBView({ rows, onImport, onFinish, notice = null, locked = null, icon = letterIcon }) {
+export default function ImportsStageBView({ rows, onImport, onFinish, notice = null, locked = null, reminder = null, icon = letterIcon }) {
   return (
     <section className="im-page" aria-labelledby="im-title">
       <h2 id="im-title" className="im-title">{I.title}</h2>
       <p className="im-intro">{I.intro}</p>
       {locked && <p className="im-locked" role="status">{locked}</p>}
+      {reminder && (
+        <div className="im-reminder">
+          <span className="im-text">
+            <span className="im-name">{reminder.title}</span>
+            <span className="im-line">{reminder.sub}</span>
+          </span>
+          <button type="button" className="im-button" onClick={reminder.onFinish}>{reminder.cta}</button>
+          <button type="button" className="im-button" onClick={reminder.onDismiss}>{reminder.dismiss}</button>
+        </div>
+      )}
       <ul className="im-rows" aria-label={I.sourcesLabel}>
         {rows.map(row => <Row key={row.id} row={row} icon={icon} locked={!!locked} onImport={onImport} onFinish={onFinish} />)}
       </ul>

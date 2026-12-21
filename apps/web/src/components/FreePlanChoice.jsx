@@ -1,13 +1,14 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
-import { TYPE_GROUPS } from '@plot/core/freeType.js';
+import { FREE_TYPE_QUESTION_DISMISSED, TYPE_GROUPS, freeTypeQuestionKey, shouldAskFreeType } from '@plot/core/freeType.js';
 import { useFreePlan } from '@plot/core/useFreePlan.js';
 import { VIEW_TITLES } from '@plot/core/navigation.js';
 import { FREE_PLAN } from '../copy/freePlan.js';
 import { COMMON } from '../copy/common.js';
 import { PLANS_PAGE } from '../copy/plansPage.js';
 import { premiumPlansPath } from '../utils/premiumExplore.js';
+import { readStorage, writeStorage } from '../utils/storage.js';
 import Chip from './Chip.jsx';
 import './FreePlanChoice.css';
 
@@ -20,9 +21,10 @@ import './FreePlanChoice.css';
    The same dialog changes an earlier answer from Settings
    (FreePlanSetting.jsx, `change`), where it can be closed.
 
-   As the question it cannot be closed without an answer: until there is one, the plan has
-   nothing a person can track. Its ways out are the two answers and a quiet
-   link to Settings (sign out, export, delete account), where it steps aside.
+   The question can be put away (`onDismiss`): asked once the 14 days are over, until it is
+   answered or put away on this device. Putting it away changes nothing, because with no
+   answer movies and TV stay free (shouldAskFreeType). Its other ways out are the two answers
+   and a quiet link to Settings (sign out, export, delete account), where it steps aside.
    /pricing is outside the app shell this is mounted in. */
 
 /**
@@ -31,11 +33,12 @@ import './FreePlanChoice.css';
  * @param {object} props
  * @param {(type: string) => Promise<{ ok: boolean, freeType: string|null, alreadyChosen: boolean }>} props.onChoose
  * @param {string} [props.premiumPath]
+ * @param {() => void} [props.onDismiss] Puts the question away; not for a change.
  * @param {{ current: string, onClose: () => void }} [props.change] Changing an
  *   earlier answer from Settings: the one kept now is not offered, there is
  *   no pitch, and it can be closed.
  */
-export function FreePlanChoiceDialog({ onChoose, premiumPath, change = null }) {
+export function FreePlanChoiceDialog({ onChoose, premiumPath, onDismiss, change = null }) {
   const [picked, setPicked] = useState(null);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState(null);
@@ -46,8 +49,8 @@ export function FreePlanChoiceDialog({ onChoose, premiumPath, change = null }) {
   // Held in a ref so the effect below runs once, not on every render of the
   // row that passes a new `change` object each time.
   const closeRef = useRef(null);
-  useEffect(() => { closeRef.current = change && !saving ? change.onClose : null; });
-  const closable = Boolean(change);
+  useEffect(() => { closeRef.current = saving ? null : (change?.onClose ?? onDismiss ?? null); });
+  const closable = Boolean(change || onDismiss);
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -122,13 +125,18 @@ export function FreePlanChoiceDialog({ onChoose, premiumPath, change = null }) {
             />
           ))}
         </div>
-        <p className="free-plan-choice-note">{change ? FREE_PLAN.settings.changeAgain : FREE_PLAN.choice.changeLater}</p>
+        <p className="free-plan-choice-note">{change ? FREE_PLAN.settings.changeAgain : `${FREE_PLAN.choice.changeLater} ${FREE_PLAN.choice.skipNote}`}</p>
         {problem && <p className="free-plan-choice-error" role="alert">{problem}</p>}
         <div className="free-plan-choice-actions">
           {change
             ? <button type="button" className="free-plan-choice-settings" disabled={saving} onClick={change.onClose}>{COMMON.cancel}</button>
             /* Sign out, export and delete account live there, and stay reachable. */
-            : <Link className="free-plan-choice-settings" to="/settings">{VIEW_TITLES.settings}</Link>}
+            : (
+              <span className="free-plan-choice-links">
+                <Link className="free-plan-choice-settings" to="/settings">{VIEW_TITLES.settings}</Link>
+                {onDismiss && <button type="button" className="free-plan-choice-settings" disabled={saving} onClick={onDismiss}>{FREE_PLAN.choice.skip}</button>}
+              </span>
+            )}
           <button type="button" className="btn btn-secondary btn-sm" disabled={!picked || saving} onClick={confirm}>
             {saving ? FREE_PLAN.choice.saving : picked ? FREE_PLAN.choice.confirm(FREE_PLAN.names[picked]) : FREE_PLAN.choice.pickHeading}
           </button>
@@ -149,12 +157,17 @@ export function FreePlanChoiceDialog({ onChoose, premiumPath, change = null }) {
  */
 export default function FreePlanChoice({ userId, isPremium, currentView = null, onboarded = true }) {
   const location = useLocation();
-  const { access, choose } = useFreePlan({ userId, isPremium, source: 'trial_end' });
+  const { plan, choose } = useFreePlan({ userId, isPremium, source: 'trial_end' });
+  // Put away on this device: remembered, and held here so it goes at once.
+  const key = userId ? freeTypeQuestionKey(userId) : null;
+  const [putAway, setPutAway] = useState(null);
+  const dismissed = Boolean(key) && (putAway === key || readStorage(key) === FREE_TYPE_QUESTION_DISMISSED);
   // Settings and the pages under it (settings/themes) stay usable.
-  if (!access.needsChoice || !onboarded || String(currentView || '').startsWith('settings')) return null;
+  if (!shouldAskFreeType(plan, { isPremium: isPremium === true, dismissed }) || !onboarded || String(currentView || '').startsWith('settings')) return null;
   return (
     <FreePlanChoiceDialog
       onChoose={choose}
+      onDismiss={() => { writeStorage(key, FREE_TYPE_QUESTION_DISMISSED); setPutAway(key); }}
       premiumPath={premiumPlansPath(`${location.pathname}${location.search}`)}
     />
   );

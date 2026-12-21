@@ -66,8 +66,6 @@ untouched.
 | `TOP_FIVE_ENABLED` | Top 5 section and tab in My Lists, "Add to Top 5" on a title, Top 5 rows in search, the Top 5 share cards | Nothing |
 | `CUSTOM_LOOKS_ENABLED` (**back on since 21 Dec 2026**) | Themes gallery and theme chips, app icon picker, pinned shelves on Home, custom artwork | Light, Dark and System. The free Customize Home (shelf order, hidden shelves, density, card style) |
 | `PERSON_ALERTS_ENABLED` | Follow buttons on cast and crew, season-ready alerts, the People and alerts group in Settings, their rows in Notifications | The free episode and streaming alerts |
-| `COMMUNITY_PAGE_ENABLED` | `/community` in the web app | The marketing site's own page. The Community Standards link in the sign-in and sign-out agreement lines (it opens the website page while this is off). The Community Standards row in iPhone Settings (it always opens the website page; App Store guideline 1.2) |
-| `SUPPORT_LINK_ENABLED` | The Ko-fi "Support Plot" link in the account menu, the drawer and Settings | Supporter badges on avatars |
 
 Three helpers in the same file follow from the switches and are what the apps
 read in shared places: `HIDDEN_NAV_IDS` (menu items), `HIDDEN_UPGRADE_REASONS`
@@ -115,7 +113,7 @@ so nobody gets a backlog.
 Left running on purpose:
 
 - `kofi-webhook` still records Ko-fi tips and supporter badges. Ko-fi calls it
-  whenever a supporter pays, whether or not the app shows the link, and a
+  whenever a supporter pays, and a
   recurring supporter keeps paying. Turning it off would lose real payments
   and the badge that stays visible.
 - `people-feed-refresh` is not a scheduled job. It runs only when a signed-in
@@ -129,8 +127,10 @@ Left running on purpose:
   `smart-list-digest` and `refresh-premium-badges`. (`episode-drop-alerts` was
   on this list until it was removed on 2026-12-18, see
   `docs/features/episode-drop-times.md`.)
-- `.github/workflows/broadcast-guide.yml` (TV guide listings) was already
-  switched off in GitHub on 2026-11-16 (`GUIDE_ENABLED`).
+- The TV guide was deleted from the code on 2026-12-21 (Savannah), including
+  its listings refresh workflow. The `broadcast_preferences` table, the
+  `broadcast-guide` storage bucket and its migration are still in the database
+  and need a separate, confirmed migration to remove.
 
 Insights, New Releases, Browse, Talent pages, Top 5, custom looks and the
 community page have no scheduled or server-rendered work of their own.
@@ -142,10 +142,9 @@ marketing site.
 
 ### Wording that changed while follows are hidden
 
-On 2026-12-18 the community guidelines (`apps/website/community.html` and its
-copy `apps/web/src/pages/CommunityPage.jsx`) stopped describing follow
+On 2026-12-18 the community guidelines (`apps/website/community.html`) stopped describing follow
 requests, because nobody can reach one. When `FOLLOWS_ENABLED` goes back on,
-put these three sentences back in both files:
+put these three sentences back in that file:
 
 - Reporting: "Every profile, search result and follow request has a Report
   option."
