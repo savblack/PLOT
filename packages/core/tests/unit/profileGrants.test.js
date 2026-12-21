@@ -301,3 +301,73 @@ test('media_integrations: no client code writes to it', () => {
   }
   assert.deepEqual([...new Set(offenders)], [], 'A client writes media_integrations; the apps may only read it. Move the write into an edge function.');
 });
+
+/* ── media_integrations: a client reads no secret column ──
+ *
+ * 20261221100000 revoked table-wide SELECT and granted it column by column, so
+ * the encrypted tokens, login PIN and device hash cannot be read through the
+ * API by the person they belong to. These tests keep it that way. */
+
+/**
+ * Columns `authenticated` may SELECT on public.media_integrations after these
+ * migrations, from Supabase's default (the whole table, reported as '*').
+ * @param {string[]} sqlFiles migration contents, oldest first
+ */
+export function integrationReadableColumns(sqlFiles) {
+  const readable = new Set(['*']);
+  for (const raw of sqlFiles) {
+    const sql = stripSqlComments(raw);
+    const statements = [
+      ...sql.matchAll(/\b(grant|revoke)\s+([^;]*?)\s+on\s+(?:table\s+)?(?:public\.)?media_integrations\s+(?:to|from)\s+([^;]+);/gi),
+    ];
+    for (const [, verb, privs, roles] of statements) {
+      if (!/\b(authenticated|public)\b/i.test(roles)) continue;
+      const adding = verb.toLowerCase() === 'grant';
+      // Hide commas inside a column list, then look at each privilege in turn.
+      const items = privs.replace(/\(([^)]*)\)/g, (_, cols) => `(${cols.replace(/,/g, '|')})`).split(',').map(s => s.trim().toLowerCase());
+      for (const item of items) {
+        const m = item.match(/^(all(?:\s+privileges)?|select)\s*(?:\(([^)]*)\))?$/);
+        if (!m) continue;
+        if (!m[2]) { if (adding) readable.add('*'); else readable.clear(); continue; }
+        for (const c of m[2].split('|').map(x => x.trim().replace(/^"|"$/g, ''))) { if (adding) readable.add(c); else readable.delete(c); }
+      }
+    }
+  }
+  return readable;
+}
+
+const INTEGRATION_SECRET_COLUMN = /token_ciphertext|token_iv|refresh_|pkce|auth_pin|device_token_hash/;
+
+test('media_integrations read grants: revoke then column grant is tracked', () => {
+  const readable = integrationReadableColumns([
+    'revoke select on public.media_integrations from anon, authenticated;\n'
+    + 'grant select (id, status) on public.media_integrations to authenticated;',
+  ]);
+  assert.deepEqual([...readable].sort(), ['id', 'status']);
+  assert.ok(integrationReadableColumns(['-- nothing']).has('*'));
+});
+
+test('media_integrations: signed-in users cannot read a secret column or the whole table', () => {
+  const readable = [...integrationReadableColumns(migrationSql())];
+  assert.ok(!readable.includes('*'), 'authenticated holds table-wide SELECT on media_integrations, which includes every token column.');
+  assert.ok(readable.length > 0, 'authenticated lost every readable column, so Settings cannot show a connection.');
+  assert.deepEqual(readable.filter(c => INTEGRATION_SECRET_COLUMN.test(c)), [], 'a secret media_integrations column is readable by authenticated');
+});
+
+test('media_integrations: client selects name only readable columns', () => {
+  const readable = integrationReadableColumns(migrationSql());
+  const offenders = [];
+  for (const root of SCAN_ROOTS) {
+    for (const file of sourceFiles(join(REPO_ROOT, root))) {
+      const src = stripComments(readFileSync(file, 'utf8'));
+      for (const m of src.matchAll(/\.from\(\s*['"`]media_integrations['"`]\s*\)/g)) {
+        const chain = src.slice(m.index, m.index + 400).split(/;|\n\s*\n/)[0];
+        const sel = chain.match(/\.select\(\s*(?:['"`]([^'"`]*)['"`])?\s*\)/);
+        if (!sel) continue;
+        const cols = (sel[1] ?? '*').split(',').map(c => c.trim()).filter(Boolean);
+        for (const c of cols) if (c === '*' || !readable.has(c)) offenders.push(`${relative(REPO_ROOT, file)}: ${c}`);
+      }
+    }
+  }
+  assert.deepEqual(offenders, [], 'A client selects a media_integrations column it cannot read (or select *). Name readable columns only.');
+});

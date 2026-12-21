@@ -22,8 +22,8 @@ begin
      or has_table_privilege('anon', 'public.media_integrations', 'delete') then
     raise exception 'FAIL  anon holds a privilege on media_integrations';
   end if;
-  if not has_table_privilege('authenticated', 'public.media_integrations', 'select') then
-    raise exception 'FAIL  authenticated lost SELECT, so reads and the data export would break';
+  if not has_column_privilege('authenticated', 'public.media_integrations', 'id', 'select') then
+    raise exception 'FAIL  authenticated lost SELECT on id, so reads would break';
   end if;
   if has_table_privilege('authenticated', 'public.media_integrations', 'insert')
      or has_table_privilege('authenticated', 'public.media_integrations', 'update')

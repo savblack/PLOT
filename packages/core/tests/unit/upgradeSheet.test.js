@@ -39,7 +39,7 @@ test('the smart lists sheet has no limit meter and sells the rules', () => {
   const content = upgradeSheetContent('smartLists');
   assert.equal(content.meter, 0);
   assert.ok(content.context.length > 0);
-  assert.match(content.body, /keeps finding matches/);
+  assert.match(content.body, /the list fills itself/);
   assert.doesNotMatch(`${content.context} ${content.title} ${content.body}`, /—/);
   assert.deepEqual(content.also.map(row => row.label), ['Decide', 'Live calendar subscription']);
 });

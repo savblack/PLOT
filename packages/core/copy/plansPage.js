@@ -101,7 +101,7 @@ export const PLANS_PAGE = {
   premiumCard: [
     { icon: 'track', label: 'Track everything together', note: 'Movies and TV, books, audiobooks and games' },
     { icon: 'pick', label: 'Decide', note: 'A shortlist for tonight, sized to your time and services' },
-    { icon: 'lists', label: 'Unlimited and smart lists', note: 'Rules that keep finding matches' },
+    { icon: 'lists', label: 'Unlimited and smart lists', note: 'Set rules and the list fills itself' },
     { icon: 'calendar', label: 'Live calendar subscription', note: 'Upcoming releases, kept up to date in your calendar app' },
   ],
   assurances: [
@@ -163,13 +163,13 @@ export const PLANS_PAGE = {
       lists: {
         context: (cap) => `You’ve used all ${cap} free lists`,
         title: "Make a list for every kind of night.",
-        body: "Premium brings unlimited custom lists, plus smart lists that keep finding matches. The lists you have now stay exactly as they are.",
+        body: "Premium brings unlimited custom lists, plus smart lists that fill themselves from rules you set. The lists you have now stay exactly as they are.",
         also: ["pick", "calendar"],
       },
       smartLists: {
         context: () => 'Smart lists come with Premium',
         title: 'Lists that fill themselves.',
-        body: 'Save a few rules, like comedies from the 2010s on your services, and the list keeps finding matches, including new discoveries.',
+        body: 'Save a few rules, like thrillers under two hours on your services, and the list fills itself. Each time you open it, it looks again for popular titles that fit.',
         // B5: shown when a Free viewer built rules and pressed Create.
         kept: 'Your rules are kept. The list is ready as soon as you have Premium.',
         also: ['pick', 'calendar'],
@@ -259,8 +259,8 @@ export const PLANS_PAGE = {
       description: 'Choose a movie or a show, how much time you have and the services you use. Get five options for tonight, or let a random pick make the decision. Free includes one pick a day.' },
     { id: 'unlimitedLists', label: 'Unlimited custom lists', highlight: true,
       description: 'A list for every mood, theme and movie marathon, with no limit on how many you create.' },
-    { id: 'smartLists', label: 'Smart lists, including new discoveries', live: true,
-      description: 'Save filter rules that automatically update your lists, including discoveries beyond your saved titles.' },
+    { id: 'smartLists', label: 'Smart lists', live: true,
+      description: 'Set a few rules and the list fills itself with popular titles that fit, including ones you have not saved. It looks again each time you open it.' },
     { id: 'calendarSubscription', label: 'Live calendar subscription', live: true,
       description: 'Keep upcoming releases updated in your calendar app automatically.' },
   ],
