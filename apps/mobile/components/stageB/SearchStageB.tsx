@@ -34,7 +34,7 @@ import { PUBLIC_PROFILES_ENABLED, TALENT_PAGES_ENABLED } from '@plot/core/featur
 import { SEARCH_STAGE_B } from '@plot/core/copy/searchStageB.js';
 import { tmdb } from '../../lib/tmdb';
 import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
-import { posterUrl, profileUrl, Palette, fontFamily, fontSize, radii, spacing } from '../../lib/tokens';
+import { posterUrl, profileUrl, Palette, alpha, fontFamily, fontSize, palettes, radii, spacing } from '../../lib/tokens';
 import { track, EVENTS } from '../../lib/analytics';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAppData } from '../../contexts/AppDataContext';
@@ -51,7 +51,7 @@ const BROWSE_KINDS = (SEARCH_KINDS as PickTab[]).filter((id): id is Kind => id !
 const RAIL_COUNT = 8;
 const CARD_W = 160;
 // The ink colour behind a label or a badge on artwork, in both themes.
-const ON_ART = 'rgba(41,41,36,0.72)';
+const ON_ART = palettes.light.imageChip;
 const NO_ROWS: never[] = [];
 
 type Styles = ReturnType<typeof makeStyles>;
@@ -427,7 +427,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   cover: { aspectRatio: 2 / 3, borderRadius: radii.md, overflow: 'hidden', backgroundColor: colors.surfaceSunken },
   coverTitle: { position: 'absolute', left: spacing.md, right: spacing.md, bottom: spacing.md, fontFamily: fontFamily.displaySemi, fontSize: 18, lineHeight: 24, color: colors.textPrimary },
   coverKindWrap: { position: 'absolute', top: 0, left: 0, right: 0, paddingTop: spacing.md, paddingLeft: spacing.md, paddingRight: 48, paddingBottom: spacing.xl },
-  coverKindScrim: { backgroundColor: 'rgba(41,41,36,0.32)' },
+  coverKindScrim: { backgroundColor: alpha(colors.imageInk, 0.32) },
   coverKind: { fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, lineHeight: 14, letterSpacing: 0.88, color: colors.imageTextSecondary },
   coverKindBare: { color: colors.textSecondary },
   cardSave: { position: 'absolute', top: spacing.sm, right: spacing.sm, width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: ON_ART },

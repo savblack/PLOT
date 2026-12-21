@@ -58,7 +58,7 @@ import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
 import { PREMIUM_SETTINGS_PATH } from '../../lib/premium';
 import { readStorage, writeStorage } from '../../lib/storage';
 import { shareLink } from '../../lib/share';
-import { posterUrl, Palette, fontFamily, fontSize, radii, spacing } from '../../lib/tokens';
+import { posterUrl, Palette, fontFamily, fontSize, palettes, radii, spacing } from '../../lib/tokens';
 import { track, EVENTS } from '../../lib/analytics';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAppData } from '../../contexts/AppDataContext';
@@ -95,7 +95,7 @@ const SORT_LABELS: Record<LibrarySort, string> = L.sorts;
 const EMPTY: Record<'want' | 'watching' | 'watched' | 'lists' | 'kind', Empty> = L.empty;
 const COLUMNS = 3;
 // The ink colour behind a button on artwork, in both themes.
-const ON_ART = 'rgba(41,41,36,0.72)';
+const ON_ART = palettes.light.imageChip;
 const NO_ROWS: never[] = [];
 type Genre = { id: number; name: string };
 const HIT = { top: 8, bottom: 8, left: 8, right: 8 };

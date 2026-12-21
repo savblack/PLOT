@@ -42,7 +42,7 @@ import { tmdb } from '../../lib/tmdb';
 import { readStorage, writeStorage } from '../../lib/storage';
 import { registerPushToken } from '../../lib/pushNotifications';
 import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
-import { backdropUrl, posterUrl, Palette, fontFamily, fontSize, radii, spacing } from '../../lib/tokens';
+import { backdropUrl, posterUrl, Palette, alpha, fontFamily, fontSize, radii, spacing } from '../../lib/tokens';
 import { track, EVENTS } from '../../lib/analytics';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAppData } from '../../contexts/AppDataContext';
@@ -774,7 +774,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   coverTitle: { position: 'absolute', left: spacing.md, right: spacing.md, bottom: spacing.md, fontFamily: fontFamily.displaySemi, fontSize: 18, lineHeight: 24, color: colors.textPrimary },
   kindWrap: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: spacing.md, paddingTop: spacing.md, paddingBottom: spacing.lg },
   // The legibility case over artwork (the design rules allow a scrim there).
-  kindScrim: { backgroundColor: 'rgba(41,41,36,0.35)' },
+  kindScrim: { backgroundColor: alpha(colors.imageInk, 0.35) },
   kind: { fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, lineHeight: 14, letterSpacing: 0.88, color: colors.imageTextSecondary },
   kindBare: { color: colors.textSecondary },
 
@@ -800,8 +800,8 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
 
   // The card sits on artwork in both themes, so its ground is the ink
   // colour and its words use the image text tokens.
-  forYou: { gap: spacing.md, paddingVertical: 20, paddingHorizontal: spacing.lg, borderRadius: 24, overflow: 'hidden', backgroundColor: '#292924' },
-  forYouScrim: { backgroundColor: 'rgba(41,41,36,0.72)' },
+  forYou: { gap: spacing.md, paddingVertical: 20, paddingHorizontal: spacing.lg, borderRadius: 24, overflow: 'hidden', backgroundColor: colors.imageInk },
+  forYouScrim: { backgroundColor: colors.imageChip },
   forYouTop: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.lg, paddingTop: spacing.sm },
   forYouStack: { width: 104 },
   forYouPeek: { position: 'absolute', top: 0, left: 0, width: 96, aspectRatio: 2 / 3, borderRadius: radii.md, backgroundColor: 'rgba(255,255,255,0.28)', transform: [{ translateX: 8 }, { translateY: -4 }] },

@@ -61,7 +61,7 @@ select case when not has_table_privilege('anon', 'public.free_type_rule', 'selec
 delete from public.free_type_rule;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"467ce784-39eb-480e-8593-4632667fc9c3","role":"authenticated"}';
-select case when public.my_free_plan() = '{"free_type": null, "premium": false, "trial_ends_at": null, "trial_ended": false, "can_change": false, "can_change_at": null}'::jsonb
+select case when public.my_free_plan() = '{"free_type": null, "premium": false, "picked": false, "trial_ends_at": null, "trial_ended": false, "can_change": false, "can_change_at": null}'::jsonb
             then 'PASS' else 'FAIL' end || '  with the rule off there is no trial end and no choice';
 select case when public.can_track_type('screen') and public.can_track_type('books') and public.can_track_type('games')
                   and public.can_track_type('anime')
@@ -123,12 +123,12 @@ reset role;
 update public.free_type_rule set starts_at = now() - interval '30 days';
 
 \echo ''
-\echo '=== 14 days over, nothing picked: nothing new (20261216100000) ==='
+\echo '=== 14 days over, nothing picked: Movies and TV only (20261221110000) ==='
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"467ce784-39eb-480e-8593-4632667fc9c3","role":"authenticated"}';
-select case when not public.can_track_type('screen') and not public.can_track_type('books') and not public.can_track_type('games')
+select case when public.can_track_type('screen') and not public.can_track_type('books') and not public.can_track_type('games')
                   and not public.can_track_type('anime') and not public.can_track_type('podcasts')
-            then 'PASS' else 'FAIL' end || '  with no pick made after the 14 days, no type can be tracked';
+            then 'PASS' else 'FAIL' end || '  with no pick made after the 14 days, only Movies and TV can be tracked';
 do $$
 declare v_game uuid;
 begin
@@ -232,8 +232,8 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"e4e955fb-19f0-4e7d-b234-29c8eafa88fb","role":"authenticated"}';
 select case when (select count(*) from public.account_free_type) = 0 then 'PASS' else 'FAIL' end
   || '  B cannot read A''s choice';
-select case when not public.can_track_type('games') and not public.can_track_type('books') and not public.can_track_type('screen')
-            then 'PASS' else 'FAIL' end || '  A''s pick does not open anything for B: B has not picked, so after the 14 days B is limited too';
+select case when not public.can_track_type('games') and not public.can_track_type('books') and public.can_track_type('screen')
+            then 'PASS' else 'FAIL' end || '  A''s pick does not open anything for B: B has not picked, so after the 14 days B keeps Movies and TV only';
 reset role;
 
 \echo ''
@@ -243,9 +243,11 @@ select case when not public.can_user_track_type('467ce784-39eb-480e-8593-4632667
                   and public.can_user_track_type('467ce784-39eb-480e-8593-4632667fc9c3', 'books')
                   and not public.can_user_track_type('e4e955fb-19f0-4e7d-b234-29c8eafa88fb', 'games')
                   and not public.can_user_track_type('e4e955fb-19f0-4e7d-b234-29c8eafa88fb', 'books')
+                  and public.can_user_track_type('e4e955fb-19f0-4e7d-b234-29c8eafa88fb', 'screen')
+                  and not public.can_user_track_type('467ce784-39eb-480e-8593-4632667fc9c3', 'screen')
                   and not public.can_user_track_type(null, 'books')
                   and not public.can_user_track_type('467ce784-39eb-480e-8593-4632667fc9c3', 'podcasts')
-            then 'PASS' else 'FAIL' end || '  A keeps Books only, B has not picked so nothing is open, nobody is nobody';
+            then 'PASS' else 'FAIL' end || '  A keeps Books only, B has not picked so only Movies and TV are open, nobody is nobody';
 reset role;
 
 \echo ''
@@ -449,8 +451,8 @@ delete from public.billing_customers where user_id in ('467ce784-39eb-480e-8593-
 -- B existed before the rule started (60 days ago, the rule 30 days ago); A is new (20 days ago).
 update auth.users set created_at = now() - interval '60 days' where id = 'e4e955fb-19f0-4e7d-b234-29c8eafa88fb';
 update public.free_type_rule set starts_at = now() - interval '30 days';
-select case when public.free_type_default('e4e955fb-19f0-4e7d-b234-29c8eafa88fb') = 'screen' and public.free_type_default('467ce784-39eb-480e-8593-4632667fc9c3') is null
-            then 'PASS' else 'FAIL' end || '  an account from before the rule defaults to Screen; a new one defaults to nothing';
+select case when public.free_type_default('e4e955fb-19f0-4e7d-b234-29c8eafa88fb') = 'screen' and public.free_type_default('467ce784-39eb-480e-8593-4632667fc9c3') = 'screen'
+            then 'PASS' else 'FAIL' end || '  an account from before the rule defaults to Screen, and so does a new one (20261221110000)';
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"e4e955fb-19f0-4e7d-b234-29c8eafa88fb","role":"authenticated"}';
 select case when (public.my_free_plan() ->> 'free_type') = 'screen'
@@ -463,10 +465,14 @@ select case when public.can_track_type('screen') and not public.can_track_type('
 reset role;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"467ce784-39eb-480e-8593-4632667fc9c3","role":"authenticated"}';
-select case when (public.my_free_plan() ->> 'free_type') is null
+select case when (public.my_free_plan() ->> 'free_type') = 'screen'
                   and (public.my_free_plan() ->> 'trial_ended')::boolean
-                  and not public.can_track_type('screen')
-            then 'PASS' else 'FAIL' end || '  a new account is unchanged: nothing kept, so it meets the question';
+                  and (public.my_free_plan() ->> 'can_change')::boolean
+                  and public.can_track_type('screen') and not public.can_track_type('books')
+                  and not public.can_track_type('games') and not public.can_track_type('anime')
+            then 'PASS' else 'FAIL' end || '  a new account keeps Screen too: the rest is read-only, and it may change';
+select case when (public.my_free_plan() ->> 'picked')::boolean is false
+            then 'PASS' else 'FAIL' end || '  but it has not answered, so the apps can still ask the question once (picked is false)';
 reset role;
 set local role service_role;
 select case when public.can_user_track_type('e4e955fb-19f0-4e7d-b234-29c8eafa88fb', 'screen') and not public.can_user_track_type('e4e955fb-19f0-4e7d-b234-29c8eafa88fb', 'games')
@@ -496,6 +502,8 @@ set local request.jwt.claims = '{"sub":"e4e955fb-19f0-4e7d-b234-29c8eafa88fb","r
 select case when public.choose_free_type('games') then 'PASS' else 'FAIL' end || '  B picks Games with no wait';
 select case when public.can_track_type('games') and not public.can_track_type('screen')
             then 'PASS' else 'FAIL' end || '  and then only Games opens, as for anyone who picked';
+select case when (public.my_free_plan() ->> 'picked')::boolean is true
+            then 'PASS' else 'FAIL' end || '  and the plan now says B has answered (picked is true), so the question is not asked again';
 reset role;
 -- With the rule off the default is gone.
 delete from public.free_type_rule;

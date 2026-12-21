@@ -8,6 +8,7 @@ import { smartListRulesFromPicker, normalizeSmartListRules, defaultSmartListRule
 import { SMART_LISTS } from '@plot/core/copy/smartLists.js';
 import { GENRE_MOODS, TONIGHT_PICKER } from '@plot/core/copy/tonightPicker.js';
 import { PLANS_PAGE } from '@plot/core/copy/plansPage.js';
+import { SETTINGS_STAGE_B } from '@plot/core/copy/settingsStageB.js';
 import { SMART_LIST_DIGEST } from '@plot/core/copy/notifications.js';
 import { AppContext } from '../hooks/useApp.js';
 import { TonightPage } from '../components/TonightView.jsx';
@@ -334,15 +335,15 @@ export const C4WeeklyRollUp = {
 
 /* ── Free ── */
 
-/** A5: a Free viewer who has used the day's pick gets the shared upgrade sheet,
-    opening on what just happened. */
+/** A5: a Free viewer who has used the day's pick gets the paywall sheet. */
 export const A5FreeGate = {
   parameters: { app: app(false) },
   render: () => <Tonight premium={false} />,
   tags: ['interaction-test'],
   play: async () => {
     // The sheet portals to document.body, outside the story canvas.
-    await expect(await within(document.body).findByText(PLANS_PAGE.upgradeSheet.reasons.justDecide.context())).toBeVisible();
+    const sheet = await within(document.body).findByRole('dialog', { name: SETTINGS_STAGE_B.paywall.title }, { timeout: 5000 });
+    await waitFor(() => expect(sheet).toBeVisible());
   },
 };
 
@@ -361,13 +362,14 @@ export const B5FreeBuilder = {
   },
 };
 
-/** B5: Create opens the upgrade sheet, and says the rules are kept. */
+/** B5: Create opens the paywall sheet (Stage B's sheet has one message, so it no longer says the rules are kept). */
 export const B5FreeRulesKept = {
   parameters: { app: app(false) },
   render: () => <UpgradeSheet reason="smartLists" kept onClose={noop} />,
   tags: ['interaction-test'],
   play: async () => {
-    await expect(within(document.body).getByText(PLANS_PAGE.upgradeSheet.reasons.smartLists.kept)).toBeVisible();
+    const sheet = await within(document.body).findByRole('dialog', { name: SETTINGS_STAGE_B.paywall.title }, { timeout: 5000 });
+    await waitFor(() => expect(sheet).toBeVisible());
   },
 };
 
