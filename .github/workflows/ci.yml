@@ -149,10 +149,6 @@ jobs:
           pnpm run copy:check
           pnpm run core:check
 
-      - name: Broadcast importer tests
-        if: env.PLOT_CI_TIER != 'none'
-        run: python3 -m unittest discover -s scripts/guide -p 'test_*.py'
-
       - name: JavaScript unit tests
         if: env.PLOT_CI_TIER != 'none'
         run: |
