@@ -4377,7 +4377,7 @@ button.provider-chip--link:hover {
   height: 22px;
   border: none;
   border-radius: var(--radius-pill);
-  background: rgba(9,9,11,0.72);
+  background: var(--image-chip);
   color: #fff;
   font-size: 0.72rem;
   line-height: 1;

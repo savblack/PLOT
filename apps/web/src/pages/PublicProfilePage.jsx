@@ -448,7 +448,7 @@ export function EditProfileModal({ userId, current, onClose, onSaved, favWord })
             </button>
           </div>
           {unameStatus === 'checking' && <div className="pp-hint">Checking…</div>}
-          {unameStatus === 'ok'       && <div className="pp-hint" style={{ color: 'var(--chip-today, #16a34a)' }}>Available</div>}
+          {unameStatus === 'ok'       && <div className="pp-hint" style={{ color: 'var(--chip-today)' }}>Available</div>}
           {unameStatus === 'taken'    && <div className="pp-hint" style={{ color: 'var(--accent)' }}>That username is taken.</div>}
           {unameStatus === 'invalid'  && <div className="pp-hint" style={{ color: 'var(--accent)' }}>{PUBLIC_PROFILE_PAGE.usernameRule}</div>}
         </div>

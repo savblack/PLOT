@@ -39,7 +39,7 @@ import Loader, { Spinner } from './Loader';
 import SearchField from './SearchField';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tmdb, getTmdbRegion } from '../lib/tmdb';
-import { backdropUrl, posterUrl, logoUrl, Palette, fontFamily, fontSize, spacing, radii } from '../lib/tokens';
+import { backdropUrl, posterUrl, logoUrl, Palette, fontFamily, fontSize, palettes, spacing, radii } from '../lib/tokens';
 import { useTheme } from '../contexts/ThemeContext';
 import { useAppData } from '../contexts/AppDataContext';
 import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
@@ -99,7 +99,7 @@ const PANEL_H  = SCREEN_H * 0.92;
 function IconX() {
   // Fixed ink — sits on the light close pill over the backdrop image in both themes
   return (
-    <IconClose size={18} color="#09090B" strokeWidth={2.5} />
+    <IconClose size={18} color={palettes.light.textPrimary} strokeWidth={2.5} />
   );
 }
 function IconHeart({ filled }: { filled: boolean }) {

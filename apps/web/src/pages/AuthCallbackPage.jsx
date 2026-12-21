@@ -191,10 +191,10 @@ export default function AuthCallbackPage() {
         textAlign: 'center',
       }}>
         <PlotLogo style={{ fontSize: '2rem' }} />
-        <p style={{ color: '#c0392b', fontSize: '0.95rem' }}>
+        <p style={{ color: 'var(--danger)', fontSize: '0.95rem' }}>
           {callbackErrorCopy(error)}
         </p>
-        <a href="/login" style={{ color: '#1a1a1a', fontWeight: 600, fontSize: '0.9rem' }}>{AUTH_PAGE.backToSignIn}</a>
+        <a href="/login" style={{ color: 'var(--text-primary)', fontWeight: 600, fontSize: '0.9rem' }}>{AUTH_PAGE.backToSignIn}</a>
       </div>
     );
   }

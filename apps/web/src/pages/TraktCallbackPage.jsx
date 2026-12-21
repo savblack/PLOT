@@ -8,7 +8,7 @@ import { CONNECT_BACK_LABELS, TRAKT_CALLBACK_PAGE } from '../copy/traktCallbackP
 import { track, EVENTS } from '../lib/analytics.js';
 
 // One style for the link and the popup's button, so they look the same.
-const BACK_STYLE = { color: '#1a1a1a', fontWeight: 600, fontSize: '0.9rem' };
+const BACK_STYLE = { color: 'var(--text-primary)', fontWeight: 600, fontSize: '0.9rem' };
 
 export default function TraktCallbackPage() {
   const navigate = useNavigate();
@@ -98,7 +98,7 @@ export default function TraktCallbackPage() {
         textAlign: 'center',
       }}>
         <PlotLogo style={{ fontSize: '2rem' }} />
-        <p style={{ color: '#c0392b', fontSize: '0.95rem', maxWidth: 360 }}>{error}</p>
+        <p style={{ color: 'var(--danger)', fontSize: '0.95rem', maxWidth: 360 }}>{error}</p>
         {inPopup
           ? <button type="button" onClick={() => window.close()} style={{ ...BACK_STYLE, background: 'none', border: 0, padding: 0, cursor: 'pointer', textDecoration: 'underline' }}>{TRAKT_CALLBACK_PAGE.closeWindow}</button>
           : <a href={back.href} style={BACK_STYLE}>{CONNECT_BACK_LABELS[back.place]}</a>}
@@ -117,7 +117,7 @@ export default function TraktCallbackPage() {
       gap: '0.75rem',
     }}>
       <PlotLogo style={{ fontSize: '2rem' }} />
-      <p style={{ fontSize: '0.9rem', color: '#666', margin: 0 }}>{TRAKT_CALLBACK_PAGE.connecting}</p>
+      <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', margin: 0 }}>{TRAKT_CALLBACK_PAGE.connecting}</p>
     </div>
   );
 }
