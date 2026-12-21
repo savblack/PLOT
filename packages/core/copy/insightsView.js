@@ -47,6 +47,8 @@ export const INSIGHTS_VIEW = {
   statTitles: 'titles',
   statMovies: 'in movies',
   statNight: 'your night',
+  statStreak: 'best streak',
+  streakDays: (n) => plural(n, 'day', 'days'),
   vsLastYearTitles: (n) => `${n > 0 ? '+' : ''}${n} on last year`,
   vsLastYearStars: (n) => `${n > 0 ? '+' : ''}${n} on last year`,
   averageStars: 'your average',

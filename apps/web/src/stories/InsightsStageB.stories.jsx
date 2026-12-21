@@ -82,6 +82,7 @@ export const Year = {
       ['5h 27m', I.tiles.movies],
       ['Friday', I.tiles.night],
       [I.starsValue(3.5), I.tiles.stars],
+      [I.streakDays(2), I.tiles.streak],
     ]);
     // Titles per kind, most first.
     await expect(canvas.getByRole('listitem', { name: I.barCount(I.kinds.tv, 5) })).toBeInTheDocument();
