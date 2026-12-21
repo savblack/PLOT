@@ -48,11 +48,24 @@ export function trialEligible(status) {
  * @returns {Promise<boolean>}
  */
 export async function loadPremiumEntitlement(client = supabase) {
+  return (await readPremiumEntitlement(client)) === true;
+}
+
+/**
+ * The same read, for a caller that must tell "no" from "could not ask": true
+ * or false is the database's answer, null is a failed read (offline, a
+ * timeout). A phone acts on losing Premium (it resets the app icon), so it
+ * must not take a dropped connection for a cancellation.
+ * @param {{ rpc: (name: string) => PromiseLike<{data: unknown, error: unknown}> }} [client]
+ * @returns {Promise<boolean | null>}
+ */
+export async function readPremiumEntitlement(client = supabase) {
   try {
     const { data, error } = await client.rpc('is_premium');
-    return !error && data === true;
+    if (error || typeof data !== 'boolean') return null;
+    return data;
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -63,10 +76,12 @@ export async function loadPremiumEntitlement(client = supabase) {
  * true. Both apps show and unlock from the entitlement, never from the badge.
  * @template {{ is_premium?: boolean | null } | null | undefined} P
  * @param {P} profile
- * @param {boolean} entitled What loadPremiumEntitlement() answered.
+ * @param {boolean | null} entitled What loadPremiumEntitlement() or
+ *   readPremiumEntitlement() answered. Null (the read failed) changes nothing:
+ *   the row keeps what it said, and the database still refuses what it must.
  * @returns {P}
  */
 export function withEntitlement(profile, entitled) {
-  if (!profile) return profile;
-  return profile.is_premium === entitled ? profile : { ...profile, is_premium: entitled === true };
+  if (!profile || entitled == null) return profile;
+  return profile.is_premium === entitled ? profile : { ...profile, is_premium: entitled };
 }

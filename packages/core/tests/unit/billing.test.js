@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { billingAccess, loadPremiumEntitlement, trialEligible, withEntitlement } from '../../billing.js';
+import { billingAccess, loadPremiumEntitlement, readPremiumEntitlement, trialEligible, withEntitlement } from '../../billing.js';
 
 test('billing controls require authoritative entitlement and relationship independently', () => {
   for (const status of [null, undefined, {}, { isPremium: false, canManage: false }, { isPremium: 'true', canManage: 'true' }]) {
@@ -56,4 +56,14 @@ test('a cancelled account is not Premium even while its badge still says so', ()
   // Agreeing answers hand the same row back, so nothing redraws.
   assert.equal(withEntitlement(stale, true), stale);
   assert.equal(withEntitlement(null, true), null);
+});
+
+test('a failed entitlement read is not taken for a cancellation', async () => {
+  assert.equal(await readPremiumEntitlement({ rpc: async () => ({ data: true, error: null }) }), true);
+  assert.equal(await readPremiumEntitlement({ rpc: async () => ({ data: false, error: null }) }), false);
+  assert.equal(await readPremiumEntitlement({ rpc: async () => ({ data: null, error: { message: 'timeout' } }) }), null);
+  assert.equal(await readPremiumEntitlement({ rpc: async () => { throw new Error('network'); } }), null);
+  // Offline: a subscriber's row is left as it was.
+  const paying = { id: 'u1', is_premium: true };
+  assert.equal(withEntitlement(paying, null), paying);
 });

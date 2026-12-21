@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import { supabase } from '../lib/supabase';
-import { loadPremiumEntitlement, withEntitlement } from '@plot/core/billing.js';
+import { readPremiumEntitlement, withEntitlement } from '@plot/core/billing.js';
 import { setUserTimezone } from '@plot/core/date.js';
 import { clearPremiumTrialPrompt } from '@plot/core/premiumTrialPrompt.js';
 
@@ -20,26 +20,37 @@ interface Profile {
   show_parental_guide?: boolean;
 }
 
+const FOREGROUND_RECHECK_MS = 60_000;
+
 export function useCurrentUser() {
   const [userId,  setUserId]  = useState<string | null>(null);
   const [user,    setUser]    = useState<any>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const profileOwnerRef = useRef<string | null>(null);
+  // Entitlement reads in the order they were sent, so a slow early answer
+  // cannot overwrite a later one (back from checkout, two go out together).
+  const entitlementRead = useRef(0);
+  const entitlementAt = useRef(0);
 
   const loadProfile = async (uid: string, isMounted: () => boolean) => {
     // Premium is the entitlement (is_premium() in the database, which reads
     // the subscription's dates), never the row's own is_premium badge: that
     // can still say true after a cancellation. Web does the same in App.jsx.
+    // A read that failed (offline) leaves the row's own answer in place.
+    const read = ++entitlementRead.current;
+    entitlementAt.current = Date.now();
     const [{ data }, entitled] = await Promise.all([
       supabase
         .from('profiles')
         .select('*')
         .eq('id', uid)
         .maybeSingle(),
-      loadPremiumEntitlement(),
+      readPremiumEntitlement(),
     ]);
     if (!isMounted() || profileOwnerRef.current !== uid || !data) return;
-    setProfile(withEntitlement(data as Profile, entitled));
+    // Overtaken by a later read: keep what that one settled, on the fresh row.
+    const latest = read === entitlementRead.current;
+    setProfile(current => withEntitlement(data as Profile, latest ? entitled : current?.is_premium ?? null));
     // Every date helper in @plot/core/date.js reads this. Applied on the
     // initial load and on every refreshProfile() so a timezone change made
     // anywhere takes effect app-wide. Null falls back to the device timezone.
@@ -72,14 +83,19 @@ export function useCurrentUser() {
   }, []);
 
   // A subscription can end while the app sits in the background. Ask again
-  // each time it comes forward; one small read, and only on that moment.
+  // when it comes forward: one small read, at most once a minute (Control
+  // Centre and system dialogs also count as coming forward).
   useEffect(() => {
     if (!userId) return undefined;
     let live = true;
     const subscription = AppState.addEventListener('change', async state => {
-      if (state !== 'active') return;
-      const entitled = await loadPremiumEntitlement();
-      if (live && profileOwnerRef.current === userId) setProfile(current => withEntitlement(current, entitled));
+      if (state !== 'active' || Date.now() - entitlementAt.current < FOREGROUND_RECHECK_MS) return;
+      const read = ++entitlementRead.current;
+      entitlementAt.current = Date.now();
+      const entitled = await readPremiumEntitlement();
+      if (live && profileOwnerRef.current === userId && read === entitlementRead.current) {
+        setProfile(current => withEntitlement(current, entitled));
+      }
     });
     return () => { live = false; subscription.remove(); };
   }, [userId]);
