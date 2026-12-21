@@ -200,7 +200,7 @@ export const TONIGHT_PICKER = {
       { title: 'A shortlist, every time you ask', body: 'Answer a few quick questions and get a shortlist that fits your mood.' },
       { title: 'Only what you can watch', body: 'Limit picks to your streaming services, your watchlist, or both.' },
       // A5 (smart lists canvas): the one new line. `isNew` draws the New tag.
-      { title: 'Create smart lists that keep finding matches', body: 'Save your answers as a smart list. New matches turn up on their own.', isNew: true },
+      { title: 'Create smart lists that fill themselves', body: 'Save your answers as a smart list. It looks again each time you open it.', isNew: true },
       { title: 'Can’t decide? Surprise me', body: 'One tap, one pick. Regenerate if it isn’t the one.' },
     ],
     newTag: 'New',
