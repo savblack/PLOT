@@ -213,15 +213,17 @@ export const MEDIA_CATALOG_ENABLED = true;
  * the onboarding and Home they have always shown. On, each screen that has
  * been built so far swaps to its Stage B version:
  * - Onboarding is one step, "Pick 5 to get going" (@plot/core/onboardingPick5.js),
- *   then Home. "Where do you watch?" is not asked during setup: the design
- *   moves it to Home's "Get set up" card, which is NOT built yet. Until it is,
- *   a new account can only choose services in Settings, so build that card
- *   before this switch is turned on.
- * Not built yet, so not behind this switch yet: the new Home, the web top
- * navigation, the five-item iPhone tab bar and For You. Do not flip this
- * without Savannah's yes.
+ *   then Home. "Where do you watch?" is not asked during setup: Home's "Get set
+ *   up" card asks it (built, web and iPhone).
+ * - Home, the top navigation (Search is the round button at the right), For You,
+ *   Library, Calendar, Search, the title page, Profile, Settings, Notifications,
+ *   History, Insights and Imports all swap to their Stage B versions.
+ * Turned on for web on 21 Dec 2026 (Savannah: "let's turn on stage b"), while
+ * both sites sit behind the plot-maintenance Worker's back-soon page
+ * (apps/web/workers/maintenance). Taking that page down is what shows Stage B to
+ * the public. Do not take it down without Savannah's yes.
  */
-export const STAGE_B_ENABLED = false;
+export const STAGE_B_ENABLED = true;
 
 /**
  * STAGE_B_IPHONE_ENABLED: the same Stage B, for the iPhone app only. On since
