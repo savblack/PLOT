@@ -15,7 +15,7 @@ import { upgradeSheetContent } from '../../upgradeSheet.js';
 const SWITCHES = [
   'INSIGHTS_ENABLED', 'NEW_RELEASES_PAGE_ENABLED', 'BROWSE_ENABLED',
   'PUBLIC_PROFILES_ENABLED', 'FOLLOWS_ENABLED', 'TOP_FIVE_ENABLED', 'CUSTOM_LOOKS_ENABLED',
-  'PERSON_ALERTS_ENABLED', 'COMMUNITY_PAGE_ENABLED', 'SUPPORT_LINK_ENABLED',
+  'PERSON_ALERTS_ENABLED',
 ];
 
 for (const name of SWITCHES) {
@@ -31,7 +31,7 @@ test('talent pages are back on, and search says so', () => {
 });
 
 test('the menu is Home, Calendar, Library, Decide, Search and Settings, and nothing else', () => {
-  const ids = APP_NAV_ITEMS.map(item => item.id).filter(id => id !== 'guide');
+  const ids = APP_NAV_ITEMS.map(item => item.id);
   assert.deepEqual(ids, ['home', 'calendar', 'my-lists', 'tonight', 'search', 'settings']);
   assert.deepEqual(PRIMARY_NAV_ITEMS.map(item => item.label), ['Home', 'Calendar', 'Library']);
   assert.deepEqual(features.HIDDEN_NAV_IDS, ['insights', 'new-releases']);

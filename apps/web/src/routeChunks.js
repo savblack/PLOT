@@ -6,7 +6,6 @@ export const loadLibraryStageB = () => import('./components/stageB/LibraryStageB
 export const loadCalendarStageB = () => import('./components/stageB/CalendarStageB.jsx');
 export const loadSearchStageB = () => import('./components/stageB/SearchStageB.jsx');
 export const loadTonightView = () => import('./components/TonightView.jsx');
-export const loadGuideView = () => import('./components/GuideView.jsx');
 export const loadListPage = () => import('./components/ListPage.jsx');
 // The Settings sections that are not redrawn (stageB/SettingsStageB.jsx).
 export const loadSettingsView = () => import('./components/SettingsView.jsx');

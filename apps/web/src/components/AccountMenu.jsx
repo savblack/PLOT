@@ -9,7 +9,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { THEME_FAMILIES, THEME_MODES, isPremiumFamily } from '@plot/core/themes.js';
 import ThemeChip from './ThemeChip.jsx';
-import { CUSTOM_LOOKS_ENABLED, PUBLIC_PROFILES_ENABLED, SUPPORT_LINK_ENABLED } from '@plot/core/features.js';
+import { CUSTOM_LOOKS_ENABLED, PUBLIC_PROFILES_ENABLED } from '@plot/core/features.js';
 import { IconSettings } from './navIcons.jsx';
 import Icon from './Icon.jsx';
 import { SETTINGS_VIEW } from '../copy/settingsView.js';
@@ -22,7 +22,6 @@ import GoPremiumLink from './GoPremiumLink.jsx';
 
 const A = SETTINGS_VIEW.appearance;
 const S = A.switcher;
-const SUPPORT_URL = 'https://ko-fi.com/J7P123TYGK';
 const ITEM_SELECTOR = '[role="menuitem"], [role="menuitemradio"]';
 
 function IconProfile() {
@@ -39,14 +38,6 @@ function IconFeedback() {
     <svg viewBox="0 0 24 24" aria-hidden="true" strokeLinecap="round" strokeLinejoin="round">
       <path d="M21 14a3 3 0 0 1-3 3H8l-5 4V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3Z" />
       <path d="M12 7.5v6M9 10.5h6" />
-    </svg>
-  );
-}
-
-function IconSupport() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M20.8 5.6a5.4 5.4 0 0 0-7.7 0L12 6.7l-1.1-1.1a5.4 5.4 0 1 0-7.7 7.7l8.8 8.7 8.8-8.7a5.4 5.4 0 0 0 0-7.7Z" />
     </svg>
   );
 }
@@ -259,18 +250,6 @@ export default function AccountMenu({
               <IconFeedback />
               {APP_SHELL.giveFeedback}
             </button>
-            {SUPPORT_LINK_ENABLED && <a
-              role="menuitem"
-              className="account-menu-item"
-              href={SUPPORT_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`${SETTINGS_VIEW.support.supportPlot} (${APP_SHELL.opensNewTab})`}
-              onClick={() => close()}
-            >
-              <IconSupport />
-              {SETTINGS_VIEW.support.supportPlot}
-            </a>}
           </div>
 
           <div className="account-menu-section" role="group">

@@ -12,15 +12,14 @@ import { pickKind } from './onboardingPick5.js';
 import { publicProfileLayout } from './publicProfileLayout.js';
 
 /** Shelves in page order: the two the Figma frames draw, then the rest of what the live profile shows. */
-export const PROFILE_SHELF_IDS = /** @type {const} */ (['favourites', 'lists', 'topMovies', 'topTv', 'recent', 'watching', 'want']);
+export const PROFILE_SHELF_IDS = /** @type {const} */ (['lists', 'topMovies', 'topTv', 'recent', 'watching', 'want']);
 /** @typedef {typeof PROFILE_SHELF_IDS[number]} ProfileShelfId */
 
 /** How many a shelf shows before "See all", the same cut the live profile makes. */
-export const PROFILE_FAVOURITES_SHOWN = 10;
 export const PROFILE_RECENT_SHOWN = 6;
 
 /** The live sub-page behind a shelf's "See all" (/u/:username/<section>), or none. */
-const SEE_ALL = { favourites: 'favourites', lists: 'lists', recent: 'history' };
+const SEE_ALL = { lists: 'lists', recent: 'history' };
 
 /**
  * @typedef {object} ProfileCard
@@ -48,7 +47,7 @@ const SEE_ALL = { favourites: 'favourites', lists: 'lists', recent: 'history' };
  * @property {ProfileShelfId} id
  * @property {ProfileCard[]} cards        empty for the lists shelf
  * @property {ProfileListCard[]} lists    filled for the lists shelf only
- * @property {'favourites' | 'lists' | 'history' | null} seeAll
+ * @property {'lists' | 'history' | null} seeAll
  */
 
 /** @param {any} row @param {'movie' | 'tv'} [fallbackType] @returns {ProfileCard | null} */
@@ -91,7 +90,6 @@ export function profileListCard(list) {
 export function profileShelves(data = {}) {
   const layout = publicProfileLayout(data);
   const rows = {
-    favourites: cards(layout.favourites).slice(0, PROFILE_FAVOURITES_SHOWN),
     topMovies: cards(layout.topMovies, 'movie'),
     topTv: cards(layout.topTv, 'tv'),
     recent: cards(layout.recent).slice(0, PROFILE_RECENT_SHOWN),

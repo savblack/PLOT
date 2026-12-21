@@ -61,13 +61,11 @@ untouched.
 | `NEW_RELEASES_PAGE_ENABLED` | New Releases page and its menu item | Shelves on Home |
 | `BROWSE_ENABLED` | Browse page (titles sharing a keyword); keyword chips on a title become plain labels | Genre chips, which open Home filtered to that genre |
 | `TALENT_PAGES_ENABLED` (**back on since 13 Dec 2026**) | Person pages and the person panel; people in search; cast and crew names become plain text | The names and photos themselves |
-| `PUBLIC_PROFILES_ENABLED` | Profile pages and their History, Favorites and Lists sections; "View your profile"; the profile link and share rows in Settings; accounts in search; the profile link in share-card captions (it points at Plot instead) | Name, username, photo and email in Settings. The two privacy controls (public or private profile, who sees the watchlist). A list shared by link |
+| `PUBLIC_PROFILES_ENABLED` | Profile pages and their History and Lists sections; "View your profile"; the profile link and share rows in Settings; accounts in search; the profile link in share-card captions (it points at Plot instead) | Name, username, photo and email in Settings. The two privacy controls (public or private profile, who sees the watchlist). A list shared by link |
 | `FOLLOWS_ENABLED` | Your people page, its Home shelf and suggestions, follow requests, follow rows in Notifications, the "find friends" first-run step | Nothing |
 | `TOP_FIVE_ENABLED` | Top 5 section and tab in My Lists, "Add to Top 5" on a title, Top 5 rows in search, the Top 5 share cards | Nothing |
 | `CUSTOM_LOOKS_ENABLED` | Themes gallery and theme chips, app icon picker, pinned shelves on Home, custom artwork | Light, Dark and System. The free Customize Home (shelf order, hidden shelves, density, card style) |
 | `PERSON_ALERTS_ENABLED` | Follow buttons on cast and crew, season-ready alerts, the People and alerts group in Settings, their rows in Notifications | The free episode and streaming alerts |
-| `COMMUNITY_PAGE_ENABLED` | `/community` in the web app | The marketing site's own page. The Community Standards link in the sign-in and sign-out agreement lines (it opens the website page while this is off). The Community Standards row in iPhone Settings (it always opens the website page; App Store guideline 1.2) |
-| `SUPPORT_LINK_ENABLED` | The Ko-fi "Support Plot" link in the account menu, the drawer and Settings | Supporter badges on avatars |
 
 Three helpers in the same file follow from the switches and are what the apps
 read in shared places: `HIDDEN_NAV_IDS` (menu items), `HIDDEN_UPGRADE_REASONS`
@@ -105,7 +103,7 @@ to be turned off. What was done, and how each piece comes back:
 | `functions/sitemap-profiles.xml.js` | Off. Served as an empty sitemap, Supabase is not asked. `robots.txt` and `sitemap.xml` still point at it | Yes, same import | Flip the switch |
 | pg_cron `premium-alerts-people` (person alerts, and the Your people feed) | Paused by `20261204140000_pause_hidden_feature_jobs.sql` | No. The database cannot read `features.js` | A migration, in the same change as `PERSON_ALERTS_ENABLED`: `select cron.alter_job(job_id := jobid, active := true) from cron.job where jobname = 'premium-alerts-people';` |
 | pg_cron `premium-alerts-seasons` (season-ready alerts) | Paused, same migration | No | The same, for `premium-alerts-seasons` |
-| pg_cron `alert-email-delivery` (the "also email me" option, `ALERT_EMAIL_ENABLED`) | Paused, same migration. It was never switched on: each daily run planned and sent nothing | No | The same, for `alert-email-delivery`, with the `ALERT_EMAIL_DELIVER` secret |
+| pg_cron `alert-email-delivery` (the "also email me" option; its app switch was deleted on 21 Dec 2026) | Paused, same migration. It was never switched on: each daily run planned and sent nothing | No | The same, for `alert-email-delivery`, with the `ALERT_EMAIL_DELIVER` secret |
 
 Paused means `active = false` on the job: its schedule and command are kept,
 nothing is dropped, and the hourly pg_cron health check skips a paused job. A
@@ -115,7 +113,7 @@ so nobody gets a backlog.
 Left running on purpose:
 
 - `kofi-webhook` still records Ko-fi tips and supporter badges. Ko-fi calls it
-  whenever a supporter pays, whether or not the app shows the link, and a
+  whenever a supporter pays, and a
   recurring supporter keeps paying. Turning it off would lose real payments
   and the badge that stays visible.
 - `people-feed-refresh` is not a scheduled job. It runs only when a signed-in
@@ -129,8 +127,10 @@ Left running on purpose:
   `smart-list-digest` and `refresh-premium-badges`. (`episode-drop-alerts` was
   on this list until it was removed on 2026-12-18, see
   `docs/features/episode-drop-times.md`.)
-- `.github/workflows/broadcast-guide.yml` (TV guide listings) was already
-  switched off in GitHub on 2026-11-16 (`GUIDE_ENABLED`).
+- The TV guide was deleted from the code on 2026-12-21 (Savannah), including
+  its listings refresh workflow. The `broadcast_preferences` table, the
+  `broadcast-guide` storage bucket and its migration are still in the database
+  and need a separate, confirmed migration to remove.
 
 Insights, New Releases, Browse, Talent pages, Top 5, custom looks and the
 community page have no scheduled or server-rendered work of their own.
@@ -142,10 +142,9 @@ marketing site.
 
 ### Wording that changed while follows are hidden
 
-On 2026-12-18 the community guidelines (`apps/website/community.html` and its
-copy `apps/web/src/pages/CommunityPage.jsx`) stopped describing follow
+On 2026-12-18 the community guidelines (`apps/website/community.html`) stopped describing follow
 requests, because nobody can reach one. When `FOLLOWS_ENABLED` goes back on,
-put these three sentences back in both files:
+put these three sentences back in that file:
 
 - Reporting: "Every profile, search result and follow request has a Report
   option."

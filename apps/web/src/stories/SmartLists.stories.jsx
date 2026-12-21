@@ -91,7 +91,6 @@ const app = (premium = true, extra = {}) => ({
   openPanel: noop,
   navigateTo: noop,
   topLists: { lists: { movies: [], tv: [] }, loading: false },
-  favorites: { favorites: [], loading: false, isFavorite: () => false, toggleFavorite: resolved },
   watching: { items: [], loading: false },
   watchlist: { items: [], loading: false, isInList: () => false, toggle: resolved, removeFromList: resolved },
   privateNotes: null,

@@ -67,13 +67,6 @@ verify_jwt = true
 [functions.marketing-notion-sync]
 verify_jwt = false
 
-# Ko-fi webhook — Ko-fi sends no Supabase JWT and no signature header; it
-# authenticates with the verification_token inside the form body, checked
-# inside the function. With verify_jwt = true every tip dies at the gateway
-# with 401 and supporters are silently never recorded.
-[functions.kofi-webhook]
-verify_jwt = false
-
 # Alix's social-card upload. She sends MARKETING_UPLOAD_SECRET as a bearer,
 # not a Supabase JWT, so the gateway must let the request through. The
 # function does its own constant-time secret check and will not write until

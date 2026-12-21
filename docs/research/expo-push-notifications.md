@@ -2,8 +2,8 @@
 
 > **Superseded premise (2026-08-23).** `watchlist-availability-alerts` — the email job this
 > research treats as an existing pipeline to extend — has since been removed (function, cron
-> workflow and Settings row). The `profiles.watchlist_availability_alerts` column and the
-> `watchlist_availability_alerts` table were deliberately left in the database. Push is
+> workflow and Settings row). The `profiles.watchlist_availability_alerts` column was
+> deliberately left in the database. The `watchlist_availability_alerts` table was dropped on 2026-12-21. Push is
 > therefore a *new* pipeline, not a second channel on a live one, and step 7 of the plan below
 > no longer has a function to extend. The analysis is kept as written; see #481 (notification
 > event taxonomy) before acting on it.

@@ -16,7 +16,6 @@ const fail = async () => { await wait(300); throw Object.assign(new Error('offli
 const OFFERS = {
   'Remove from watchlist': () => offerUndo({ action: UNDO_ACTIONS.WATCHLIST_REMOVE, title: 'Past Lives', revert: ok }),
   'Remove from a list': () => offerUndo({ action: UNDO_ACTIONS.LIST_ITEM_REMOVE, title: 'Aftersun', meta: { listName: 'Quiet ones' }, revert: ok }),
-  Unfavourite: () => offerUndo({ action: UNDO_ACTIONS.FAVOURITE_REMOVE, title: 'Heat', revert: ok }),
   'Remove from history': () => offerUndo({ action: UNDO_ACTIONS.HISTORY_REMOVE, title: 'The Zone of Interest', revert: ok }),
   'Stop watching': () => offerUndo({ action: UNDO_ACTIONS.WATCHING_STOP, title: 'Severance', revert: ok }),
   'Un-tick an episode': () => offerUndo({ action: UNDO_ACTIONS.WATCH_PROGRESS, title: 'Severance', meta: { season: 2, episode: 3 }, revert: ok }),
@@ -56,7 +55,6 @@ export default {
 };
 
 export const Playground = { render: () => <Harness region="GB" autoOffer="Remove from watchlist" /> };
-export const USSpelling = { render: () => <Harness region="US" autoOffer="Unfavourite" /> };
 export const Batch = { render: () => <Harness region="GB" autoOffer="Remove 5 selected" /> };
 export const Episode = { render: () => <Harness region="GB" autoOffer="Un-tick an episode" /> };
 

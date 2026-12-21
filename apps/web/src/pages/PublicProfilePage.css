@@ -41,7 +41,6 @@
 .pp-poster:hover { transform: scale(0.98); }
 .pp-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .pp-poster-fallback { display: flex; align-items: center; justify-content: center; height: 100%; padding: 0.6rem; font-size: 0.8rem; line-height: 1.3; text-align: center; color: var(--text-muted); }
-.pp-poster:hover .card-fav-btn, .pp-poster:focus-within .card-fav-btn,
 .pp-poster:hover .card-save-btn, .pp-poster:focus-within .card-save-btn { opacity: 1; }
 .pp-poster .card-save-btn.saved { opacity: 1; }
 .pp-rail { display: flex; gap: 14px; overflow-x: auto; scrollbar-width: none; cursor: grab; }
@@ -49,24 +48,16 @@
 .pp-rail:active { cursor: grabbing; }
 .pp-rail .pp-poster { flex: 0 0 auto; width: 120px; }
 
-/* Lists + favourites sit side by side. A lone list section gets the wider
-   content column; lone favourites retain the approved 136px poster scale. */
+/* A lone list section gets the wider content column. */
 .pp-profile-columns { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 64px; align-items: stretch; margin-top: 52px; }
 .pp-profile-columns:has(> #pp-profile-lists:only-child) { grid-template-columns: minmax(0, 1fr); max-width: 640px; }
-.pp-profile-columns:has(> #pp-profile-favourites:only-child) { grid-template-columns: minmax(0, 440px); max-width: 440px; }
 .pp-profile-columns .pp-section { margin-top: 0; }
 #pp-profile-lists .pp-section-heading { margin-bottom: 30px; }
 .pp-list-covers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 24px; }
-/* Favourites beside the lists: three across, two rows; anything past the sixth is hidden. */
-/* The section stretches to the lists' height and the two rows spread to fill it, so the columns end level. */
-#pp-profile-favourites { display: flex; flex-direction: column; }
-.pp-fav-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; flex: 1; align-content: space-between; }
-.pp-fav-grid > :nth-child(n + 7) { display: none; }
 .pp-history-rows--columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 40px; }
 #pp-profile-history { margin-top: 52px; }
 .pp-section-page-head { align-items: flex-end; padding-top: 40px; }
 .pp-list-covers--page { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px 24px; }
-.pp-poster-page-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
 .pp-section-page .pp-history-pagination { justify-content: flex-start; gap: 8px; padding-top: 24px; }
 .pp-list-covers .list-cover-name { font-size: 15px; font-family: var(--font-sans); letter-spacing: normal; font-weight: 600; }
 .pp-list-expanded { margin-top: 28px; }
@@ -105,18 +96,13 @@
   .pp-top5-pick figcaption { display: none; }
   .pp-top5-hint { display: block; margin: 12px 0 0; font-size: 12px; color: var(--text-muted); }
   .pp-top5 .pp-poster { border-radius: 8px; }
-  .pp-top5 .card-fav-btn, .pp-top5 .card-save-btn { display: none; }
+  .pp-top5 .card-save-btn { display: none; }
   .pp-profile-columns { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .pp-list-covers { gap: 16px 12px; }
-  .pp-fav-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; align-content: start; }
-  .pp-fav-grid > :nth-child(n + 7) { display: block; }
-  .pp-fav-grid .pp-poster { border-radius: 8px; }
-  .pp-fav-grid .card-fav-btn, .pp-fav-grid .card-save-btn { display: none; }
   .pp-history-rows--columns { grid-template-columns: minmax(0, 1fr); }
   .pp-history-rows--columns > :nth-child(n + 5) { display: none; }
   .pp-section-page .pp-history-rows--columns > :nth-child(n + 5) { display: flex; }
   .pp-list-covers--page { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 12px; }
-  .pp-poster-page-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .pp-list-covers .list-cover-name { font-size: 13px; }
   .pp-rail { gap: 8px; } .pp-rail .pp-poster { width: 64px; border-radius: 8px; }
 }

@@ -14,7 +14,7 @@ import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { SMART_LISTS } from '@plot/core/copy/smartLists.js';
 import { wantToWatchItems, TOP_LIST_SIZE } from '@plot/core/listCollections.js';
 import { APP_NAV_ITEMS, LIBRARY_TABS, MY_LISTS_TABS, titleForView } from '@plot/core/navigation.js';
-import { FAVOURITES_ENABLED, PUBLIC_PROFILES_ENABLED, TALENT_PAGES_ENABLED } from '@plot/core/features.js';
+import { PUBLIC_PROFILES_ENABLED, TALENT_PAGES_ENABLED } from '@plot/core/features.js';
 import { localDateStr, shortDayMonth } from '@plot/core/date.js';
 import { useCalendar } from '../hooks/useCalendar.js';
 import { posterUrl, profileUrl } from '../utils/images.js';
@@ -152,7 +152,7 @@ function Row({ item, active, index, onHover, onSelect, watchlist, history, genre
 }
 
 export default function SearchPalette({ onClose, initialQuery = '' }) {
-  const { openPanel, watchlist, watching, user, profile, reminders, topLists, favorites, customLists, screenReadOnly } = useApp();
+  const { openPanel, watchlist, watching, user, profile, reminders, topLists, customLists, screenReadOnly } = useApp();
   const navigate = useNavigate();
   const history = useHistory(user?.id);
   const { genres } = useGenres();
@@ -214,7 +214,6 @@ export default function SearchPalette({ onClose, initialQuery = '' }) {
         topMovies: topLists?.lists?.movies,
         topTv: topLists?.lists?.tv,
         want: wantToWatchItems(watchlist?.items || [], watching?.items || [], localDateStr()),
-        favorites: FAVOURITES_ENABLED ? favorites?.favorites : null,
         customLists: customLists?.lists,
         labels: { top: TOP_LABEL, want: CUSTOM_LISTS.wantToWatch },
         topSize: TOP_LIST_SIZE,
@@ -225,7 +224,7 @@ export default function SearchPalette({ onClose, initialQuery = '' }) {
     if (place === 'calendar') return placeSearchRows('calendar', { calendarEvents: calendar.events, todayStr: localDateStr() });
     if (place === 'home') return placeSearchRows('home', { shelves: homePlaceShelves(shelves, watching?.items) });
     return NO_ROWS;
-  }, [place, watching?.items, watchlist?.items, topLists?.lists, favorites?.favorites, customLists?.lists, history?.entries, calendar.events, shelves, smartTitles]);
+  }, [place, watching?.items, watchlist?.items, topLists?.lists, customLists?.lists, history?.entries, calendar.events, shelves, smartTitles]);
   // The page's titles are still arriving, so "nothing matches" would be a lie.
   const placeLoading = (place === 'calendar' && calendar.loading) || (place === 'home' && !shelves) || (place === 'smart' && !smartTitles);
 

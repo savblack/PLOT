@@ -17,9 +17,6 @@
  *   control, so its saves are the live ones, untouched.
  * - What you track is the live Free plan row's hook and sheet (useFreePlan,
  *   FreePlanChangeSheet), as FreePlanSettings wires them.
- * - The email switch is the live "Also email me" switch
- *   (useStreamingEmailSwitch), with StreamingAlertsSettings' rule: off always
- *   works, on needs Premium.
  * - Manage subscription is usePremiumCheckout's openPortal, shown on the live
  *   row's condition (the storefront allows it and there is a subscription).
  * - See what you get opens the paywall, whose button is the live checkout.
@@ -36,12 +33,10 @@ import { useEffect, useMemo, useState, type ComponentType } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ALERT_EMAIL_ENABLED } from '@plot/core/features.js';
 import { useFreePlan } from '@plot/core/useFreePlan.js';
 import { planDate } from '@plot/core/freeType.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
 import { useBillingStatus } from '@plot/core/useBillingStatus.js';
-import { useStreamingAlertsSwitch, useStreamingEmailSwitch } from '@plot/core/useStreamingAlerts.js';
 import {
   billingNote, settingsStageBDataGroups, settingsStageBForWidth, settingsStageBGroups, settingsStageBMode, settingsStageBMoreSection,
   settingsStageBPhoneTitle, settingsStageBSection, settingsStageBSummary,
@@ -49,7 +44,6 @@ import {
 } from '@plot/core/settingsStageB.js';
 import { SETTINGS_STAGE_B } from '@plot/core/copy/settingsStageB.js';
 import { SETTINGS_VIEW } from '@plot/core/copy/settingsView.js';
-import { ALERT_EMAIL } from '@plot/core/copy/alertEmail.js';
 import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
 import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
 import { signOutOfPlot } from '../../lib/signOut';
@@ -201,23 +195,8 @@ export default function SettingsStageB({ Live }: { Live: ComponentType }) {
     : null;
   const [changingTrack, setChangingTrack] = useState(false);
 
-  // The email switch: nothing is read until alert emails are switched on.
-  const alerts = useStreamingAlertsSwitch(ALERT_EMAIL_ENABLED ? userId : null);
-  const email = useStreamingEmailSwitch(ALERT_EMAIL_ENABLED ? userId : null);
-  const alertEmail = ALERT_EMAIL_ENABLED && userId && !alerts.loading && !email.loading
-    // Email follows the in-app alerts: with those off there is nothing to email.
-    ? { on: email.on, busy: email.busy, blocked: !alerts.on && !email.on }
-    : null;
-  // 'alertEmail': a Free viewer turned the email switch on (a gate).
   // 'settings': See what you get.
-  const [paywall, setPaywall] = useState<'alertEmail' | 'settings' | null>(null);
-  const toggleAlertEmail = async () => {
-    // Turning it off always works. Turning it on needs Premium, and the
-    // database is the authority if the plan turns out to have changed.
-    if (!email.on && !profile?.is_premium) { setPaywall('alertEmail'); return; }
-    const { error } = await email.setOn(!email.on);
-    if (error === 'premium_required') setPaywall('alertEmail');
-  };
+  const [paywall, setPaywall] = useState<'settings' | null>(null);
 
   // Manage subscription: the live row's condition and its handler (ManageSubscription).
   const billing = useBillingStatus(userId ?? undefined);
@@ -243,7 +222,8 @@ export default function SettingsStageB({ Live }: { Live: ComponentType }) {
       default: break;
     }
   };
-  const onToggle = (rowId: string) => { if (rowId === 'alertEmail') void toggleAlertEmail(); };
+  // No row in these lists is a switch now; the row type still supports one.
+  const onToggle = () => {};
 
   // From a section, back to the list. From the list, back to where you came from.
   const back = () => {
@@ -275,7 +255,6 @@ export default function SettingsStageB({ Live }: { Live: ComponentType }) {
     region: profile?.region || null,
     themeMode,
     track,
-    alertEmail,
     canManage,
     billingBusy: checkout.busy,
     billingNote: billingNote(billing),
@@ -286,7 +265,7 @@ export default function SettingsStageB({ Live }: { Live: ComponentType }) {
     email: user?.email || '',
     isPremium,
   });
-  const error = checkout.error || (email.error ? ALERT_EMAIL.settings.error : null);
+  const error = checkout.error;
 
   const head = (
     <View style={[styles.head, { paddingTop: insets.top + spacing.sm }]}>
@@ -329,13 +308,6 @@ export default function SettingsStageB({ Live }: { Live: ComponentType }) {
       {changingTrack && kept ? (
         <FreePlanChangeSheet current={kept} onChange={(type) => choose(type, { change: true })} onClose={() => setChangingTrack(false)} />
       ) : null}
-      {/* The live gate, through the live sheet's own entry (it draws PaywallStageB while Stage B is on). */}
-      <UpgradeSheet
-        visible={paywall === 'alertEmail'}
-        reason="alertEmail"
-        onClose={() => setPaywall(null)}
-        onCompare={() => { setPaywall(null); setAt({ section: 'billing', all: false }); router.setParams({ premium: '1' }); }}
-      />
       <PaywallStageBSheet visible={paywall === 'settings'} onClose={() => setPaywall(null)} />
       {deleting ? <DeleteAccountStageB onClose={() => setDeleting(false)} /> : null}
       {dialog}

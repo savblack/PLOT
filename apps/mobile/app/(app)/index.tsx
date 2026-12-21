@@ -34,18 +34,15 @@ import { useGenres } from '@plot/core/useGenres.js';
 import { ALL_TYPES, filterByType, filterByGenre } from '@plot/core/mediaFilters.js';
 import { parseGenreBrowse } from '@plot/core/browse.js';
 import GroupedFilterMenu from '../../components/GroupedFilterMenu';
-import GuideView from '../../components/GuideView';
 import { excludeKidsContent } from '@plot/core/tmdb.js';
 import { posterUrl, backdropUrl, Palette, fontFamily, fontSize, spacing, radii, iconButtonSize } from '../../lib/tokens';
 import { displayBackdropPath, displayPosterPath } from '@plot/core/artwork.js';
 import { useUserArtwork } from '@plot/core/useUserArtwork.js';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAppData } from '../../contexts/AppDataContext';
-import { favoriteWords } from '../../lib/spelling';
 import { useHomePosterScale } from '../../lib/homeLook';
 import PosterRail, { useRowLayout } from '../../components/PosterRail';
 import ListRow from '../../components/ListRow';
-import { FAVOURITES_ENABLED } from '@plot/core/features.js';
 import { STAGE_B_ENABLED } from '../../lib/stageB';
 import HomeStageB from '../../components/stageB/HomeStageB';
 import { MEDIA } from '@plot/core/copy/media.js';
@@ -136,33 +133,21 @@ interface PlatformData {
   tv: MediaItem[];
 }
 
-// ── Heart SVG — same outline/fill treatment as the web card heart ─────
-function HeartIcon({ size = 15, color = '#fff', filled = false, strokeWidth = 2.5 }: { size?: number; color?: string; filled?: boolean; strokeWidth?: number }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill={filled ? color : 'none'} stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
-      <Path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-    </Svg>
-  );
-}
-
 // ── Poster card ──────────────────────────────────────────────────────
-function PosterCard({ item, onPress, saved, onSave, isFav, onFavorite }: {
+function PosterCard({ item, onPress, saved, onSave }: {
   item: MediaItem;
   onPress: () => void;
   saved: boolean;
   onSave: () => void;
-  isFav: boolean;
-  onFavorite: () => void;
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   // screenReadOnly: their free plan keeps Books, Games or Anime. A card then only
   // offers taking a title off (removing is allowed), never adding it.
-  const { profile, screenReadOnly } = useAppData();
+  const { screenReadOnly } = useAppData();
   const row = useRowLayout();
   const posterScale = useHomePosterScale();
   const art = useUserArtwork();
-  const fw       = favoriteWords(profile?.region);
   const title    = item.title || item.name || '';
   const img      = posterUrl(displayPosterPath(art.apply(item)), 'w185');
 
@@ -175,17 +160,6 @@ function PosterCard({ item, onPress, saved, onSave, isFav, onFavorite }: {
         onPress={onPress}
         trailing={(
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            {FAVOURITES_ENABLED && (!screenReadOnly || isFav) && (
-              <TouchableOpacity
-                onPress={onFavorite}
-                hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
-                style={{ padding: spacing.sm }}
-                accessibilityLabel={isFav ? `Remove ${fw.nounLower}` : `Add ${fw.nounLower}`}
-                accessibilityRole="button"
-              >
-                <HeartIcon color={isFav ? colors.accent : colors.textMuted} filled={isFav} />
-              </TouchableOpacity>
-            )}
             {(!screenReadOnly || saved) && <TouchableOpacity
               onPress={onSave}
               hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
@@ -208,18 +182,6 @@ function PosterCard({ item, onPress, saved, onSave, isFav, onFavorite }: {
           ? <Image source={{ uri: img }} style={StyleSheet.absoluteFill} resizeMode="cover" />
           : <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.surfaceSunken }]} />
         }
-        {/* Heart — favourite (top left, in the former type-chip slot) */}
-        {FAVOURITES_ENABLED && (!screenReadOnly || isFav) && (
-          <TouchableOpacity
-            style={[styles.cardActionBtn, styles.cardActionBtnLeft]}
-            onPress={onFavorite}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            accessibilityLabel={isFav ? `Remove ${fw.nounLower}` : `Add ${fw.nounLower}`}
-            accessibilityRole="button"
-          >
-            <HeartIcon color={isFav ? colors.accent : '#fff'} filled={isFav} />
-          </TouchableOpacity>
-        )}
         {/* Bookmark — watchlist (top right) */}
         {(!screenReadOnly || saved) && <TouchableOpacity
           style={styles.cardActionBtn}
@@ -363,12 +325,10 @@ function PicksHeader() {
 }
 
 // ── Collapsible platform section ──────────────────────────────────────
-function PlatformSection({ platform, saved, onSave, isFav, onFavorite, onOpen }: {
+function PlatformSection({ platform, saved, onSave, onOpen }: {
   platform: PlatformData;
   saved: Set<number>;
   onSave: (item: MediaItem) => void;
-  isFav: (id: number) => boolean;
-  onFavorite: (item: MediaItem) => void;
   onOpen: (item: MediaItem, type: 'movie' | 'tv') => void;
 }) {
   const { colors } = useTheme();
@@ -424,8 +384,6 @@ function PlatformSection({ platform, saved, onSave, isFav, onFavorite, onOpen }:
                     onPress={() => onOpen(item, 'movie')}
                     saved={saved.has(item.id ?? 0)}
                     onSave={() => onSave({ ...item, media_type: 'movie' })}
-                    isFav={isFav(item.id ?? 0)}
-                    onFavorite={() => onFavorite({ ...item, media_type: 'movie' })}
                   />
                 )}
                 showsHorizontalScrollIndicator={false}
@@ -448,8 +406,6 @@ function PlatformSection({ platform, saved, onSave, isFav, onFavorite, onOpen }:
                     onPress={() => onOpen(item, 'tv')}
                     saved={saved.has(item.id ?? 0)}
                     onSave={() => onSave({ ...item, media_type: 'tv' })}
-                    isFav={isFav(item.id ?? 0)}
-                    onFavorite={() => onFavorite({ ...item, media_type: 'tv' })}
                   />
                 )}
                 showsHorizontalScrollIndicator={false}
@@ -465,21 +421,18 @@ function PlatformSection({ platform, saved, onSave, isFav, onFavorite, onOpen }:
 }
 
 // ── Poster card with rank badge ───────────────────────────────────────
-function PosterCardRanked({ item, rank, onPress, saved, onSave, isFav, onFavorite }: {
+function PosterCardRanked({ item, rank, onPress, saved, onSave }: {
   item: MediaItem;
   rank: number;
   onPress: () => void;
   saved: boolean;
   onSave: () => void;
-  isFav: boolean;
-  onFavorite: () => void;
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const posterScale = useHomePosterScale();
-  const { profile, screenReadOnly } = useAppData();
+  const { screenReadOnly } = useAppData();
   const art = useUserArtwork();
-  const fw        = favoriteWords(profile?.region);
   const title     = item.title || item.name || '';
   const img       = posterUrl(displayPosterPath(art.apply(item)), 'w185');
 
@@ -492,18 +445,6 @@ function PosterCardRanked({ item, rank, onPress, saved, onSave, isFav, onFavorit
         }
         {/* Rank number — bottom left, no circle (matches web) */}
         <Text style={styles.rankBadgeText}>{rank}</Text>
-        {/* Heart — favourite (top left, in the former type-chip slot) */}
-        {FAVOURITES_ENABLED && (!screenReadOnly || isFav) && (
-          <TouchableOpacity
-            style={[styles.cardActionBtn, styles.cardActionBtnLeft]}
-            onPress={onFavorite}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            accessibilityLabel={isFav ? `Remove ${fw.nounLower}` : `Add ${fw.nounLower}`}
-            accessibilityRole="button"
-          >
-            <HeartIcon color={isFav ? colors.accent : '#fff'} filled={isFav} />
-          </TouchableOpacity>
-        )}
         {/* Bookmark — watchlist (top right) */}
         {(!screenReadOnly || saved) && <TouchableOpacity
           style={styles.cardActionBtn}
@@ -525,14 +466,12 @@ function PosterCardRanked({ item, rank, onPress, saved, onSave, isFav, onFavorit
 // requests (now-playing plus a movie and a TV call per genre rail),
 // so calling it from HomeScreen would spend that budget on every app open
 // and trip the proxy's rate limit for people who never open the tab.
-function NewReleasesContent({ hideKids, typeFilters, genreFilters, savedIds, onSave, isFav, onFavorite, openPanel }: {
+function NewReleasesContent({ hideKids, typeFilters, genreFilters, savedIds, onSave, openPanel }: {
   hideKids: boolean;
   typeFilters: string[];
   genreFilters: number[];
   savedIds: Set<number>;
   onSave: (item: MediaItem) => void;
-  isFav: (id: number) => boolean;
-  onFavorite: (item: MediaItem) => void;
   openPanel: (id: number, type: 'movie' | 'tv') => void;
 }) {
   const { colors } = useTheme();
@@ -572,8 +511,6 @@ function NewReleasesContent({ hideKids, typeFilters, genreFilters, savedIds, onS
                 onPress={() => item.id && openPanel(item.id, (item.media_type === 'tv' ? 'tv' : 'movie'))}
                 saved={savedIds.has(item.id ?? 0)}
                 onSave={() => onSave(item)}
-                isFav={isFav(item.id ?? 0)}
-                onFavorite={() => onFavorite(item)}
               />
             )}
             showsHorizontalScrollIndicator={false}
@@ -648,7 +585,7 @@ function DiscoverScreen({ mode }: { mode: 'home' | 'new' }) {
      ACTIVATED analytics, and left the shared store stale until app restart:
      save on Home, open the title's panel, and it still offered "Add to
      Watchlist". */
-  const { favorites, watchlist, watching, history, userId, profile, user, customLists, refreshProfile } = useAppData();
+  const { watchlist, watching, history, userId, profile, user, customLists, refreshProfile } = useAppData();
   const imports = useImportJobs(mode === 'home' ? userId : null);
   const homeLayout = useHomeLayout({ userId, saved: profile?.home_layout, onPersisted: refreshProfile });
   const router = useRouter();
@@ -703,11 +640,6 @@ function DiscoverScreen({ mode }: { mode: 'home' | 'new' }) {
     });
   }, [tab, forYouCount]);
   const savedIds = new Set<number>(watchlistItems.map((i: MediaItem) => i.tmdb_id ?? i.id ?? 0));
-  const toggleFav = useCallback((item: MediaItem) => {
-    const id = item.id ?? item.tmdb_id ?? 0;
-    if (!id) return;
-    favorites.toggleFavorite({ ...item, id, tmdb_id: id, media_type: item.media_type ?? 'movie' });
-  }, [favorites]);
 
   // ── Bootstrap ────────────────────────────────────────────────────
   useEffect(() => {
@@ -850,8 +782,6 @@ function DiscoverScreen({ mode }: { mode: 'home' | 'new' }) {
             onPress={() => row.item.tmdb_id && openPanel(row.item.tmdb_id, (row.item.media_type === 'tv' ? 'tv' : 'movie'))}
             saved={true}
             onSave={() => handleSave({ ...row.item, id: row.item.tmdb_id ?? 0 })}
-            isFav={favorites.isFavorite(row.item.tmdb_id ?? row.item.id ?? 0, row.item)}
-            onFavorite={() => toggleFav({ ...row.item, id: row.item.tmdb_id ?? row.item.id ?? 0 })}
           />
         )}
       />
@@ -869,8 +799,6 @@ function DiscoverScreen({ mode }: { mode: 'home' | 'new' }) {
               onPress={() => item.id && openPanel(item.id, (item.media_type === 'tv' ? 'tv' : 'movie'))}
               saved={false}
               onSave={() => handleSave(item)}
-              isFav={favorites.isFavorite(item.id ?? 0, item)}
-              onFavorite={() => toggleFav(item)}
             />
           ))}
         </View>
@@ -944,8 +872,6 @@ function DiscoverScreen({ mode }: { mode: 'home' | 'new' }) {
                   onPress={() => item.id && openPanel(item.id, (item.media_type === 'tv' ? 'tv' : 'movie'))}
                   saved={savedIds.has(item.id ?? 0)}
                   onSave={() => handleSave(item)}
-                  isFav={favorites.isFavorite(item.id ?? 0, item)}
-                  onFavorite={() => toggleFav(item)}
                 />
               )}
             />
@@ -967,8 +893,6 @@ function DiscoverScreen({ mode }: { mode: 'home' | 'new' }) {
                   onPress={() => item.id && openPanel(item.id, (item.media_type === 'tv' ? 'tv' : 'movie'))}
                   saved={savedIds.has(item.id ?? 0)}
                   onSave={() => handleSave(item)}
-                  isFav={favorites.isFavorite(item.id ?? 0, item)}
-                  onFavorite={() => toggleFav(item)}
                 />
               )}
             />
@@ -990,8 +914,6 @@ function DiscoverScreen({ mode }: { mode: 'home' | 'new' }) {
                   onPress={() => item.id && openPanel(item.id, (item.media_type === 'tv' ? 'tv' : 'movie'))}
                   saved={savedIds.has(item.id ?? 0)}
                   onSave={() => handleSave(item)}
-                  isFav={favorites.isFavorite(item.id ?? 0, item)}
-                  onFavorite={() => toggleFav(item)}
                 />
               )}
             />
@@ -1033,8 +955,6 @@ function DiscoverScreen({ mode }: { mode: 'home' | 'new' }) {
                   onPress={() => item.id && openPanel(item.id, 'movie')}
                   saved={savedIds.has(item.id ?? 0)}
                   onSave={() => handleSave(item)}
-                  isFav={favorites.isFavorite(item.id ?? 0, item)}
-                  onFavorite={() => toggleFav(item)}
                 />
               )}
             />
@@ -1056,8 +976,6 @@ function DiscoverScreen({ mode }: { mode: 'home' | 'new' }) {
                   onPress={() => item.id && openPanel(item.id, 'movie')}
                   saved={savedIds.has(item.id ?? 0)}
                   onSave={() => handleSave(item)}
-                  isFav={favorites.isFavorite(item.id ?? 0, item)}
-                  onFavorite={() => toggleFav(item)}
                 />
               )}
             />
@@ -1076,8 +994,6 @@ function DiscoverScreen({ mode }: { mode: 'home' | 'new' }) {
                 platform={platform}
                 saved={savedIds}
                 onSave={handleSave}
-                isFav={(id) => favorites.isFavorite(id)}
-                onFavorite={toggleFav}
                 onOpen={(item, type) => item.id && openPanel(item.id, type)}
               />
             ))}
@@ -1109,8 +1025,6 @@ function DiscoverScreen({ mode }: { mode: 'home' | 'new' }) {
             genreFilters={genreFilters}
             savedIds={savedIds}
             onSave={handleSave}
-            isFav={(id) => favorites.isFavorite(id)}
-            onFavorite={toggleFav}
             openPanel={openPanel}
           />
         </ScrollView>
@@ -1348,10 +1262,6 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     shadowOpacity: 0.65,
     shadowRadius: 3,
     shadowOffset: { width: 0, height: 1 },
-  },
-  cardActionBtnLeft: {
-    right: undefined,
-    left: 3,
   },
 
   // ── Binge cards ──

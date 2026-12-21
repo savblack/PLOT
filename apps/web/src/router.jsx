@@ -5,11 +5,11 @@ import RouteErrorBoundary from './components/RouteErrorBoundary.jsx';
 import LoadingSpinner from './components/LoadingSpinner.jsx';
 import { SHOW_PRICING_PAGE } from './launchFeatures.js';
 import {
-  BROWSE_ENABLED, COMMUNITY_PAGE_ENABLED, CUSTOM_LOOKS_ENABLED, FOLLOWS_ENABLED, GUIDE_ENABLED, INSIGHTS_ENABLED,
+  BROWSE_ENABLED, CUSTOM_LOOKS_ENABLED, FOLLOWS_ENABLED, INSIGHTS_ENABLED,
   MEDIA_CATALOG_ENABLED, NEW_RELEASES_PAGE_ENABLED, PUBLIC_PROFILES_ENABLED, TALENT_PAGES_ENABLED,
 } from '@plot/core/features.js';
 import {
-  loadHomeStageB, loadLibraryStageB, loadCalendarStageB, loadSearchStageB, loadTonightView, loadGuideView, loadListPage,
+  loadHomeStageB, loadLibraryStageB, loadCalendarStageB, loadSearchStageB, loadTonightView, loadListPage,
 } from './routeChunks.js';
 
 // The auth entry/exit points must never fail, so they're bundled eagerly (not
@@ -38,9 +38,6 @@ const InsightsStageB = lazy(() => import('./components/stageB/InsightsStageB.jsx
 const SmartListStageB = lazy(() => import('./components/stageB/SmartListStageB.jsx'));
 const CalendarStageB = lazy(loadCalendarStageB);
 const NewReleasesView = lazy(() => import('./components/NewReleasesView.jsx'));
-const BroadcastRegionSettingsPreview = lazy(() => import('./components/BroadcastRegionSettings.jsx'));
-const BroadcastGuidePreview = lazy(() => import('./components/BroadcastGuidePreview.jsx'));
-const GuideView   = lazy(loadGuideView);
 const MediaItemPage = lazy(() => import('./components/MediaItemPage.jsx'));
 const ListPage      = lazy(loadListPage);
 const SearchStageB = lazy(loadSearchStageB);
@@ -58,14 +55,12 @@ const OnboardingFlow    = lazy(() => import('./pages/OnboardingFlow.jsx'));
 const NotFoundPage      = lazy(() => import('./pages/NotFoundPage.jsx'));
 const TermsPage         = lazy(() => import('./pages/TermsPage.jsx'));
 const PrivacyPage       = lazy(() => import('./pages/PrivacyPage.jsx'));
-const CommunityPage     = lazy(() => import('./pages/CommunityPage.jsx'));
 const PublicProfileStageB = lazy(() => import('./components/stageB/PublicProfileStageB.jsx'));
 const ProfileSectionPage = lazy(() => import('./pages/PublicProfilePage.jsx').then(m => ({ default: m.ProfileSectionPage })));
 const RootRoute         = lazy(() => import('./pages/RootRoute.jsx'));
 // Dev-only page (mounted below under import.meta.env.DEV). Guarding the import keeps it out of the production build.
 const DesignSystemPage  = import.meta.env.DEV ? lazy(() => import('./pages/DesignSystemPage.jsx')) : null;
 const SavePage          = lazy(() => import('./pages/SavePage.jsx'));
-const EmailUnsubscribePage = lazy(() => import('./pages/EmailUnsubscribePage.jsx'));
 const NewsletterUnsubscribePage = lazy(() => import('./pages/NewsletterUnsubscribePage.jsx'));
 const NewsletterConfirmPage = lazy(() => import('./pages/NewsletterConfirmPage.jsx'));
 const TalentPage        = lazy(() => import('./pages/TalentPage.jsx'));
@@ -99,16 +94,14 @@ const router = createBrowserRouter([
   // Static
   { path: '/terms',          element: wrap(<TermsPage />) },
   { path: '/privacy',        element: wrap(<PrivacyPage />) },
-  { path: '/community',      element: gated(COMMUNITY_PAGE_ENABLED, <CommunityPage />) },
   { path: '/pricing',        element: SHOW_PRICING_PAGE ? wrap(<PlansPage />) : <Navigate to="/app" replace /> },
   // /plans was the page's first name; old links still open it.
   { path: '/plans',          element: SHOW_PRICING_PAGE ? wrap(<PlansPage />) : <Navigate to="/app" replace /> },
 
   // Design system — standalone, no auth, dev builds only
-  ...(import.meta.env.DEV ? [{ path: '/design-system', element: wrap(<DesignSystemPage />) }, { path: '/guide-preview', element: wrap(<BroadcastGuidePreview />) }, { path: '/guide-settings-preview', element: wrap(<BroadcastRegionSettingsPreview />) }] : []),
+  ...(import.meta.env.DEV ? [{ path: '/design-system', element: wrap(<DesignSystemPage />) }] : []),
 
   // Unsubscribe link in a streaming alert email. Public: the signed token is the authority.
-  { path: '/email/unsubscribe', element: wrap(<EmailUnsubscribePage />) },
 
   // Deep link: "Save to watchlist" from outside the app (newsletter, chart page)
   { path: '/save',           element: wrap(<SavePage />) },
@@ -151,13 +144,10 @@ const router = createBrowserRouter([
       // The profile page draws yours and a visitor's; the three sub-pages below are separate.
       { path: 'u/:username', element: gated(PUBLIC_PROFILES_ENABLED, <PublicProfileStageB />) },
       { path: 'u/:username/history', element: gated(PUBLIC_PROFILES_ENABLED, <ProfileSectionPage section="history" />) },
-      { path: 'u/:username/favourites', element: gated(PUBLIC_PROFILES_ENABLED, <ProfileSectionPage section="favourites" />) },
       { path: 'u/:username/lists', element: gated(PUBLIC_PROFILES_ENABLED, <ProfileSectionPage section="lists" />) },
       { path: 'home',     element: wrap(<HomeStageB />) },
       { path: 'new-releases', element: gated(NEW_RELEASES_PAGE_ENABLED, <NewReleasesView />) },
       { path: 'tonight',  element: wrap(<TonightView />) },
-      // Hidden while GUIDE_ENABLED is off: an old link or bookmark lands on Home.
-      { path: 'guide',    element: GUIDE_ENABLED ? wrap(<GuideView />) : <Navigate to="/home" replace /> },
       { path: 'calendar', element: wrap(<CalendarStageB />) },
       { path: 'watching', element: <Navigate to="/my-lists" replace /> },
       { path: 'list',     element: <Navigate to="/my-lists" replace /> },

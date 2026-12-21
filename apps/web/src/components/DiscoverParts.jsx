@@ -7,7 +7,7 @@ import RailArrows from './RailArrows.jsx';
 import { useRailScroll } from '../hooks/useRailScroll.js';
 import { MEDIA } from '../copy/media.js';
 import { cardMetaLine } from '@plot/core/media.js';
-import { SaveButton, FavoriteButton } from './TitleActions.jsx';
+import { SaveButton } from './TitleActions.jsx';
 import GroupedFilterMenu from './GroupedFilterMenu.jsx';
 import { TYPE_ROWS } from './sideFilterRows.js';
 
@@ -133,7 +133,6 @@ export function RankedCard({ item, rank, showRank = true, showMeta = true, openP
         <div className="media-card-title">{title}</div>
         {showMeta && <div className="media-card-meta">{cardMetaLine(item)}</div>}
       </button>
-      <FavoriteButton item={item} />
       <SaveButton item={item} watchlist={watchlist} />
     </div>
   );

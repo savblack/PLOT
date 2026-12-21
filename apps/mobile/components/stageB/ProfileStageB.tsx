@@ -35,7 +35,6 @@ import { CARD_IDS } from '@plot/core/shareCards.js';
 import { useShareCards } from '@plot/core/useShareCards.js';
 import { PROFILE_STAGE_B } from '@plot/core/copy/profileStageB.js';
 import { supabase } from '../../lib/supabase';
-import { favoriteWords } from '../../lib/spelling';
 import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
 import { posterUrl, Palette, fontFamily, fontSize, palettes, radii, spacing } from '../../lib/tokens';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -43,7 +42,6 @@ import { useAppData } from '../../contexts/AppDataContext';
 import { useMediaPanel } from '../../contexts/MediaPanelContext';
 import type { PublicProfile, PublicProfileState } from '../../hooks/usePublicProfile';
 import type { FollowsState } from '../../hooks/useFollows';
-import { SupporterBadge } from '../Avatar';
 import BottomSheet from '../BottomSheet';
 import EditProfileModal from '../EditProfileModal';
 import Icon from '../Icon';
@@ -64,7 +62,7 @@ const LIST_W = 220;
 
 type Styles = ReturnType<typeof makeStyles>;
 export type PeopleKind = 'followers' | 'following';
-export type SeeAllSection = 'favourites' | 'lists' | 'history';
+export type SeeAllSection = 'lists' | 'history';
 type SocialLink = { key: string; label: string; url: (value: string) => string };
 export type ProfileLink = { key: string; label: string; href: string };
 
@@ -76,12 +74,11 @@ export type ProfileLink = { key: string; label: string; href: string };
 export function useProfilePage({ profile, data, locked = false }: { profile: PublicProfile | null; data: PublicProfileState; locked?: boolean }) {
   const router = useRouter();
   const { open: openPanel } = useMediaPanel();
-  const { profile: viewerProfile } = useAppData();
-  const { topMovies, topTv, favourites, recent, watching, wantToWatch, customLists } = data;
+  const { topMovies, topTv, recent, watching, wantToWatch, customLists } = data;
   const sections = profile?.profile_sections;
   const { shelves } = useMemo(
-    () => profileShelves({ locked, sections, topMovies, topTv, favourites, recent, watching, wantToWatch, customLists }),
-    [locked, sections, topMovies, topTv, favourites, recent, watching, wantToWatch, customLists],
+    () => profileShelves({ locked, sections, topMovies, topTv, recent, watching, wantToWatch, customLists }),
+    [locked, sections, topMovies, topTv, recent, watching, wantToWatch, customLists],
   );
   const username = profile?.username || '';
   const links: ProfileLink[] = (SOCIAL_LINKS as SocialLink[])
@@ -92,12 +89,9 @@ export function useProfilePage({ profile, data, locked = false }: { profile: Pub
     username,
     avatarUrl: profile?.avatar_url || null,
     isPremium: !!profile?.is_premium,
-    isSupporter: !!profile?.is_supporter,
     bio: profile?.bio || null,
     links,
     shelves,
-    // The viewer's own spelling, not the profile owner's.
-    favoritesLabel: favoriteWords(viewerProfile?.region).plural as string,
     onBack: () => { if (router.canGoBack()) router.back(); else router.replace('/(app)' as Href); },
     onOpen: (card: ProfileCard) => openPanel(card.tmdbId, card.mediaType),
     // The three pages behind "See all" are the current ones (app/(app)/profile-section.tsx).
@@ -140,14 +134,13 @@ export function PillButton({ label, onPress, icon, primary = false, disabled = f
  * two frames draw them.
  */
 export function ProfileTop({
-  name, username, avatarUrl = null, isPremium = false, isSupporter = false, detail = null, onDetail, bio = null, links = [],
+  name, username, avatarUrl = null, isPremium = false, detail = null, onDetail, bio = null, links = [],
   stats, onOpenPeople, actions = null, corner = null, visitor = false, onBack, styles, colors,
 }: {
   name: string;
   username: string;
   avatarUrl?: string | null;
   isPremium?: boolean;
-  isSupporter?: boolean;
   /** What follows the handle: "Joined 2024", or the follower count. */
   detail?: string | null;
   /** Makes `detail` a button (the follower count opens the people list). */
@@ -186,7 +179,6 @@ export function ProfileTop({
                 <Icon name="spark" size={16} color={colors.accentSecondary} filled />
               </View>
             ) : null}
-            {isSupporter ? <SupporterBadge size={16} colors={colors} /> : null}
           </View>
           <View style={styles.handleLine}>
             <Text style={styles.handle} numberOfLines={1}>{detail ? `${P.handle(username)} · ` : P.handle(username)}</Text>
@@ -280,9 +272,8 @@ function ListCard({ list, open, onToggle, styles }: { list: ProfileListCard; ope
 }
 
 /** The shelves of a profile, in the order @plot/core/profileStageB.js gives them. */
-export function ProfileShelves({ shelves, favoritesLabel, onOpen, onSeeAll, styles, colors }: {
+export function ProfileShelves({ shelves, onOpen, onSeeAll, styles, colors }: {
   shelves: ProfileShelf[];
-  favoritesLabel: string;
   onOpen: (card: ProfileCard) => void;
   onSeeAll: (section: SeeAllSection) => void;
   styles: Styles;
@@ -298,7 +289,7 @@ export function ProfileShelves({ shelves, favoritesLabel, onOpen, onSeeAll, styl
   return (
     <>
       {shelves.map(shelf => {
-        const title = shelf.id === 'favourites' ? favoritesLabel : P.shelves[shelf.id];
+        const title = P.shelves[shelf.id];
         const seeAll = shelf.seeAll;
         const expanded = shelf.lists.find(list => list.id === openList);
         return (
@@ -394,7 +385,6 @@ export default function ProfileStageB({ data, follows }: { data: PublicProfileSt
           username={page.username}
           avatarUrl={page.avatarUrl}
           isPremium={page.isPremium}
-          isSupporter={page.isSupporter}
           detail={joinedYear ? P.joined(joinedYear) : null}
           bio={page.bio}
           links={page.links}
@@ -418,7 +408,7 @@ export default function ProfileStageB({ data, follows }: { data: PublicProfileSt
           styles={styles}
           colors={colors}
         />
-        <ProfileShelves shelves={page.shelves} favoritesLabel={page.favoritesLabel} onOpen={page.onOpen} onSeeAll={page.onSeeAll} styles={styles} colors={colors} />
+        <ProfileShelves shelves={page.shelves} onOpen={page.onOpen} onSeeAll={page.onSeeAll} styles={styles} colors={colors} />
         {page.shelves.length === 0 ? <Text style={styles.empty} accessibilityLiveRegion="polite">{P.empty}</Text> : null}
       </ProfilePage>
 
