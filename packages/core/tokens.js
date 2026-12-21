@@ -33,6 +33,24 @@ export const colors = {
     imageScrim: 'rgba(20,18,16,0.6)',
     imageTextPrimary: '#F8F2EA',
     imageTextSecondary: '#F1E9DC',
+    // On-artwork colours for the Stage B screens (posters, backdrops and the
+    // cards built on them). Like the three above they are the same in every
+    // theme: artwork does not change with the theme, so neither does what sits
+    // on it. Other strengths are made from these with alpha() below (iPhone)
+    // or color-mix() (web), never retyped as rgba().
+    // imageInk: the soft charcoal under artwork while it loads, and the text on
+    // a cream chip over an image. imageChip: the same ink as a see-through
+    // ground for a round button, badge or tile on artwork.
+    imageInk: '#292924',
+    imageChip: 'rgba(41,41,36,0.72)',
+    // The warm near-black that feed and card scrims fade into.
+    imageShade: '#1A1412',
+    // imageScrim's colour at full strength, for gradient stops and hover.
+    imageScrimSolid: '#141210',
+    // The dim behind a bottom sheet over a Stage B screen (the describe sheet).
+    imageDim: '#120F12',
+    // The title page hero before its backdrop arrives.
+    imageHeroGround: '#3A3832',
     border: 'rgba(41,41,36,0.08)',
     borderStrong: 'rgba(41,41,36,0.16)',
     // The edge of a control that is recognised by its edge: a search or text
@@ -511,6 +529,20 @@ export const spacing = {
 // (surfaceRaised -> --surface-raised, epgBarStream -> --epg-bar-stream)
 export function cssVarName(key) {
   return '--' + key.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase());
+}
+
+/**
+ * A solid hex token at a given strength, as the rgba() string React Native
+ * takes: alpha('#292924', 0.55) is 'rgba(41,41,36,0.55)'. Web CSS does the
+ * same with color-mix(in srgb, var(--image-ink) 55%, transparent).
+ * @param {string} hex a six-digit "#RRGGBB" token value
+ * @param {number} opacity 0 to 1
+ * @returns {string}
+ */
+export function alpha(hex, opacity) {
+  const h = hex.replace('#', '');
+  if (!/^[0-9a-fA-F]{6}$/.test(h)) throw new Error(`alpha() needs a #RRGGBB token, got ${hex}`);
+  return `rgba(${[0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)).join(',')},${opacity})`;
 }
 
 /**

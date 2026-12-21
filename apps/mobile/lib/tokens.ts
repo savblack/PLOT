@@ -4,7 +4,10 @@
  * they can't drift from the web app. Fonts, spacing and font sizes are
  * mobile-specific (RN bundles fonts by name; these don't map 1:1 to web CSS).
  */
-import { colors as coreColors, radii as coreRadii, spacing as coreSpacing } from '@plot/core/tokens.js';
+import { alpha, colors as coreColors, radii as coreRadii, spacing as coreSpacing } from '@plot/core/tokens.js';
+
+// A solid token at a given strength, as an rgba() string: alpha(colors.imageInk, 0.55).
+export { alpha };
 
 export type Palette = { readonly [K in keyof typeof coreColors.light]: string };
 
@@ -22,6 +25,14 @@ export const palettes: { light: Palette; dark: Palette } = {
 // contexts/ThemeContext instead; this remains for module-scope styles that
 // don't depend on the active theme.
 export const colors: Palette = palettes.light;
+
+// The glass on Stage B's floating bars (the tab bar and the describe bar above
+// it): the active theme's surface, let through enough that the page shows
+// behind it. `colors` is the themed palette from useTheme(), so a Premium theme
+// tints the bars with its own ground, as web's --glass-bg does. On the default
+// Light and Dark themes it is the same rgba() the bars always had.
+export const stageBGlass = (colors: Palette, dark: boolean): string =>
+  alpha(colors.surface, dark ? 0.4 : 0.62);
 
 export const radii = {
   sm: 8, // mobile-only; the web theme has no --radius-sm

@@ -1,5 +1,9 @@
 import { test, expect } from '@playwright/test';
-import { ONBOARDING_FLOW as COPY } from '@plot/core/copy/onboardingFlow.js';
+import { ONBOARDING_FLOW } from '@plot/core/copy/onboardingFlow.js';
+
+// Stage B onboarding is the single Pick 5 step.
+const COPY = ONBOARDING_FLOW;
+const PICK = ONBOARDING_FLOW.pick5;
 
 const userId = '00000000-0000-4000-8000-000000000723';
 
@@ -43,10 +47,11 @@ for (const failure of ['network', 'no_row']) {
     page.on('pageerror', error => uncaught.push(error.message));
     const backend = await setup(page, failure);
     await page.goto('/onboarding');
-    const skip = page.getByRole('button', { name: COPY.skip, exact: true });
+    const skip = page.getByRole('button', { name: PICK.skip, exact: true });
     await expect(skip).toBeEnabled();
     await skip.click();
-    await expect(page.getByText(COPY.saveError, { exact: true })).toBeVisible();
+    // The message sits in both the side panel and the phone bar; only one shows.
+    await expect(page.getByText(COPY.saveError, { exact: true }).filter({ visible: true })).toHaveCount(1);
     await expect(page).toHaveURL(/\/onboarding$/);
     await expect(skip).toBeEnabled();
     expect(backend.profile.onboarding_complete).toBe(false);
@@ -63,18 +68,23 @@ for (const failure of ['network', 'no_row']) {
   });
 }
 
-test('a failed provider load still lets onboarding finish', async ({ page }, testInfo) => {
+// Stage B has no services step (services are chosen from Home), so the old
+// "provider load fails" case has no screen. The equivalent load on the one
+// remaining step is the trending grid: when it fails, setup says so, offers
+// Retry, and still lets the person finish.
+test('a failed title load still lets onboarding finish', async ({ page }, testInfo) => {
   const uncaught = [];
   page.on('pageerror', error => uncaught.push(error.message));
   const backend = await setup(page, 'none', true);
   await page.goto('/onboarding');
-  await page.getByRole('button', { name: /Switching apps/ }).click();
-  await page.getByRole('button', { name: COPY.importSources.later, exact: true }).click();
-  await expect(page.getByText(COPY.services.loadError, { exact: true })).toBeVisible();
-  const proceed = page.getByRole('button', { name: COPY.continueArrow, exact: true });
-  await expect(proceed).toBeEnabled();
-  await page.screenshot({ path: testInfo.outputPath('services-failure-can-continue.png'), fullPage: true });
-  await proceed.click();
+  await expect(page.getByText(PICK.loadError, { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: COPY.seed.retry, exact: true })).toBeVisible();
+  // Continue stays locked: nothing is picked and no import is queued.
+  await expect(page.getByRole('button', { name: PICK.moreToGo(5), exact: true })).toBeDisabled();
+  await page.screenshot({ path: testInfo.outputPath('titles-failure-can-skip.png'), fullPage: true });
+  const skip = page.getByRole('button', { name: PICK.skip, exact: true });
+  await expect(skip).toBeEnabled();
+  await skip.click();
   await expect(page).toHaveURL(/\/home$/);
   expect(backend.profile.onboarding_complete).toBe(true);
   expect(uncaught).toEqual([]);

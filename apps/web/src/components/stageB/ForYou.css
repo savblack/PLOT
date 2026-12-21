@@ -66,9 +66,9 @@ li.fy-chip { cursor: default; }
 .fy-filters .fy-chip:first-child { order: -2; }
 .fy-filters--more .fy-chip { order: -1; }
 .fy-chip--filters { display: none; }
-.fy-side .fy-chip { flex: none; border-color: rgba(248, 242, 234, 0.32); color: var(--image-text-secondary); }
-.fy-side .fy-chip.is-on { background: var(--image-text-primary); border-color: var(--image-text-primary); color: #292924; }
-.fy-side .fy-chip--locked { background: rgba(41, 41, 36, 0.72); color: var(--image-text-primary); }
+.fy-side .fy-chip { flex: none; border-color: color-mix(in srgb, var(--image-text-primary) 32%, transparent); color: var(--image-text-secondary); }
+.fy-side .fy-chip.is-on { background: var(--image-text-primary); border-color: var(--image-text-primary); color: var(--image-ink); }
+.fy-side .fy-chip--locked { background: var(--image-chip); color: var(--image-text-primary); }
 .fy-side .fy-spark { color: var(--accent-secondary-fill); }
 
 /* ── The pick ── */
@@ -83,7 +83,7 @@ li.fy-chip { cursor: default; }
   height: calc(100dvh - var(--header-h, 56px) - var(--tabbar-h, 88px) - env(safe-area-inset-top, 0px) - 44px);
   min-height: 460px;
   overflow: hidden;
-  background: #292924;
+  background: var(--image-ink);
   color: var(--image-text-primary);
 }
 .fy-card--skeleton { animation: fy-pulse 1.4s ease-in-out infinite; }
@@ -92,7 +92,7 @@ li.fy-chip { cursor: default; }
 .fy-card-scrim {
   position: absolute;
   inset: 0;
-  background: linear-gradient(to bottom, rgba(26, 20, 18, 0.5) 0, rgba(26, 20, 18, 0) 22%, rgba(26, 20, 18, 0) 38%, rgba(26, 20, 18, 0.82) 66%, rgba(26, 20, 18, 0.96) 100%);
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--image-shade) 50%, transparent) 0, transparent 22%, transparent 38%, color-mix(in srgb, var(--image-shade) 82%, transparent) 66%, color-mix(in srgb, var(--image-shade) 96%, transparent) 100%);
 }
 .fy-card-body {
   position: relative;
@@ -106,7 +106,7 @@ li.fy-chip { cursor: default; }
   margin: 0;
   padding: 3px 8px;
   border-radius: var(--radius-pill);
-  background: rgba(41, 41, 36, 0.72);
+  background: var(--image-chip);
   font-size: 11px;
   font-weight: 600;
   line-height: 14px;
@@ -166,7 +166,7 @@ li.fy-chip { cursor: default; }
   white-space: nowrap;
   cursor: pointer;
 }
-.fy-round-icon { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: rgba(41, 41, 36, 0.72); }
+.fy-round-icon { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: var(--image-chip); }
 
 /* Toast on the pick: "Saved to Want to watch · Undo". */
 .fy-toast {
@@ -226,7 +226,7 @@ li.fy-chip { cursor: default; }
   margin: 0;
   padding: 6px 12px;
   border-radius: var(--radius-pill);
-  background: rgba(41, 41, 36, 0.72);
+  background: var(--image-chip);
   color: var(--image-text-primary);
   font-size: 13px;
   line-height: 18px;
@@ -242,7 +242,7 @@ li.fy-chip { cursor: default; }
   border: none;
   border-radius: 20px 20px 0 0;
   overflow: hidden;
-  background: #292924;
+  background: var(--image-ink);
   cursor: pointer;
 }
 .fy-peek img { display: block; width: 100%; height: 160px; object-fit: cover; }

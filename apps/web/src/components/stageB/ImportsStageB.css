@@ -5,6 +5,8 @@
 .im-title { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 18px; line-height: 24px; letter-spacing: -0.01em; }
 .im-intro, .im-locked { margin: 0; font-size: 15px; line-height: 22px; color: var(--text-secondary); }
 
+.im-reminder { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-raised); }
+.im-reminder .im-text { flex: 1 1 200px; }
 .im-rows { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .im-row { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: var(--radius-md); background: var(--surface); }
 .im-logo { flex: none; width: 40px; height: 40px; display: grid; place-items: center; overflow: hidden; border-radius: var(--radius-badge); background: var(--surface-raised); }

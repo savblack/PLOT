@@ -1,4 +1,15 @@
 import { test, expect } from '@playwright/test';
+import { ONBOARDING_FLOW as FLOW } from '@plot/core/copy/onboardingFlow.js';
+import { IMPORT_JOBS } from '@plot/core/copy/importJobs.js';
+import { SETTINGS_STAGE_B } from '@plot/core/copy/settingsStageB.js';
+
+// Stage B: the old /import picker ("Import Watch History") is gone. /import
+// goes to Settings > Your data, where each app is a row and its button opens
+// the per-source dialog. Same intent: Plex offers server and profile
+// selection, and nothing here turns on automatic or two-way sync.
+const ROWS = SETTINGS_STAGE_B.imports;
+const S = FLOW.importSources;
+const I = IMPORT_JOBS.onboarding;
 
 const userId = '00000000-0000-4000-8000-000000000321';
 const profile = {
@@ -38,7 +49,7 @@ for (const connected of [false, true]) test(`Free imports offer Plex source sele
       if (body.action === 'select-source') {
         expect(body.serverId).toBe('server-test');
         expect(body.accountID).toBe('7');
-        return route.fulfill({ json: { selection: { clientIdentifier: body.serverId, accountID: body.accountID } } });
+        return route.fulfill({ json: { selection: { clientIdentifier: body.serverId, accountID: body.accountID, name: 'My server', profileName: 'My profile' } } });
       }
       return route.fulfill({ json: body.serverId ? { profiles: [{ accountID: '7', name: 'My profile' }] } : { servers: [{ clientIdentifier: 'server-test', name: 'My server' }] } });
     }
@@ -47,33 +58,34 @@ for (const connected of [false, true]) test(`Free imports offer Plex source sele
   });
 
   await page.goto('/import');
-  await expect(page.getByRole('heading', { name: 'Import Watch History' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Plex Connected account/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Trakt Connected account/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Simkl Manual two-way sync/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Letterboxd ZIP export/ })).toBeVisible();
-  // Saved IMDb/Trakt exports require the event-store rollout flag.
-  await expect(page.getByRole('button', { name: /IMDb CSV export/ })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /Trakt JSON export/ })).toHaveCount(0);
-  await page.getByRole('button', { name: /Plex Connected account/ }).click();
-  if (connected) {
-    const importButton = page.getByRole('button', { name: 'Import from Plex', exact: true });
-    // One server with one profile: the page loads the list and picks both
-    // itself (the select-source mock above checks which), so Import is ready
-    // without the person finding the "choose" link. Someone who connected
-    // and saw a disabled button here left without importing.
-    await expect(page.getByRole('status')).toContainText('Server and profile selected');
-    await expect(importButton).toBeEnabled();
-    await expect(page.getByRole('button', { name: /Choose.*server|Choose.*profile/i })).toBeVisible();
-  } else {
-    await expect(page.getByRole('button', { name: 'Connect Plex to import' })).toBeVisible();
+  await expect(page).toHaveURL(/\/settings\?section=connections/);
+  await expect(page.getByRole('heading', { name: ROWS.title })).toBeVisible();
+  const rows = page.getByRole('list', { name: ROWS.sourcesLabel });
+  for (const name of ['Plex', 'Trakt', 'Simkl', 'Letterboxd']) {
+    await expect(rows.getByRole('button', { name: ROWS.importFrom(name), exact: true })).toBeVisible();
   }
-  if (!connected) await expect(page.getByText('This does not turn on automatic or two-way sync.')).toBeVisible();
-  await expect(page.getByText(/Plex Media Server must be running/)).toBeVisible();
-  await page.getByRole('button', { name: 'Back' }).click();
-  await page.getByRole('button', { name: /Simkl Manual two-way sync/ }).click();
-  await expect(page.getByRole('button', { name: 'Connect Simkl to import' })).toBeVisible();
-  await expect(page.getByText('Automatic sync is not turned on.')).toBeVisible();
+  // One row per app: a Trakt JSON export is not a second Trakt row.
+  await expect(rows.getByRole('button', { name: /Trakt/ })).toHaveCount(1);
+  await rows.getByRole('button', { name: ROWS.importFrom('Plex'), exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  if (connected) {
+    const importButton = dialog.getByRole('button', { name: I.startPlexImport, exact: true });
+    // One server with one profile: the dialog loads the list and picks both
+    // itself (the select-source mock above checks which), so Import is ready
+    // without the person choosing. Someone who connected and saw a disabled
+    // button here left without importing.
+    await expect(dialog.getByText(I.plexSelected('My server', 'My profile'), { exact: true })).toBeVisible();
+    await expect(importButton).toBeEnabled();
+  } else {
+    await expect(dialog.getByRole('button', { name: S.continueTo('Plex'), exact: true })).toBeVisible();
+    // A one-time import: nothing written back, and no sync switched on.
+    await expect(dialog.getByText(S.readsNot.plex, { exact: true })).toBeVisible();
+  }
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await rows.getByRole('button', { name: ROWS.importFrom('Simkl'), exact: true }).click();
+  await expect(page.getByRole('dialog').getByRole('button', { name: S.continueTo('Simkl'), exact: true })).toBeVisible();
+  await expect(page.getByRole('dialog').getByText(S.readsNot.simkl, { exact: true })).toBeVisible();
   expect(pageErrors).toEqual([]);
   expect(consoleErrors).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath('plex-import-ready.png'), fullPage: true });

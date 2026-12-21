@@ -253,7 +253,13 @@ The full list, with values per theme, is `tokens.js`. Grouped by job:
   `--artwork-fill`, `--artwork-fill-hover`, `--on-artwork-fill`, `--highlight`.
 - **Sage:** `--accent-secondary`, `--accent-secondary-dim`, `--accent-secondary-fill`,
   `--on-accent-secondary-fill`.
-- **Over imagery:** `--image-scrim`, `--image-text-primary`, `--image-text-secondary`.
+- **Over imagery:** `--image-scrim`, `--image-text-primary`, `--image-text-secondary`,
+  and for the Stage B cards `--image-ink` (the charcoal under artwork, and text on a cream
+  chip), `--image-chip` (a round button, badge or tile on artwork), `--image-shade` and
+  `--image-scrim-solid` (what scrims fade into), `--image-hero-ground`, and the hand-authored
+  `--image-top-scrim`. They are the same in every theme. For another strength, mix the token
+  (`color-mix(in srgb, var(--image-ink) 55%, transparent)` on web, `alpha(colors.imageInk, 0.55)`
+  on iPhone); do not retype it as `rgba()`.
 - **Meaning, not decoration** (permitted outside the accent rules because they carry information):
   - Guide and time: `--chip-now`, `--chip-today`, `--chip-tomorrow`, `--chip-soon`,
     `--chip-cinema`, `--chip-streaming`, `--epg-bar-stream`, `--epg-bar-broadcast`.

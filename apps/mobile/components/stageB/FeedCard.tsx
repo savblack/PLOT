@@ -17,7 +17,7 @@ import { useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { APP_SHELL } from '@plot/core/copy/appShell.js';
 import { TAB_BAR_HEIGHT, tabBarBottom } from '../../lib/tabBar';
-import { Palette, fontFamily, fontSize, radii, spacing } from '../../lib/tokens';
+import { Palette, alpha, fontFamily, fontSize, palettes, radii, spacing } from '../../lib/tokens';
 import { useTheme } from '../../contexts/ThemeContext';
 import Icon from '../Icon';
 
@@ -29,9 +29,10 @@ const BAR_GAP = 12;
 const BAR_LIFT = 54;
 // The art's ground and scrims are the ink colour in both themes: the words sit
 // on artwork and use the image text tokens.
-const INK = '#292924';
-const SCRIM_TOP = ['rgba(26,20,18,0.55)', 'rgba(26,20,18,0)'] as const;
-const SCRIM_BOTTOM = ['rgba(26,20,18,0)', 'rgba(26,20,18,0.78)', 'rgba(26,20,18,0.96)'] as const;
+const INK = palettes.light.imageInk;
+const SHADE = palettes.light.imageShade;
+const SCRIM_TOP = [alpha(SHADE, 0.55), alpha(SHADE, 0)] as const;
+const SCRIM_BOTTOM = [alpha(SHADE, 0), alpha(SHADE, 0.78), alpha(SHADE, 0.96)] as const;
 
 /** `locked` with an empty label draws the sage Premium spark alone; `spoken` names it. */
 export type FeedTab = { id: string; label: string; selected: boolean; onPress: () => void; locked?: boolean; spoken?: string };
@@ -204,12 +205,12 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   tabs: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.lg, flexShrink: 1 },
   tab: { alignItems: 'flex-start', gap: 4, paddingTop: 8 },
   tabLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  tabText: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: 'rgba(248,242,234,0.62)' },
+  tabText: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: alpha(colors.imageTextPrimary, 0.62) },
   tabTextOn: { color: colors.imageTextPrimary },
   tabLine: { width: 22, height: 2, borderRadius: 1, backgroundColor: 'transparent' },
   tabLineOn: { backgroundColor: colors.imageTextPrimary },
 
-  avatar: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(41,41,36,0.55)' },
+  avatar: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(colors.imageInk, 0.55) },
   // The line box is the circle's height so the letter is centred in it; at 22 it sat high.
   badge: { position: 'absolute', top: -5, right: -6, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentText },
   badgeText: { fontFamily: fontFamily.sansBold, fontSize: 10, lineHeight: 13, color: '#fff' },
