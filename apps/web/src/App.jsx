@@ -503,10 +503,11 @@ export default function App() {
     refreshProfile,
     uiPrefs,
     screenReadOnly,
+    planAccess,
   }), [
     user, profile, themeMode, themeFamily, setThemeMode, setThemeFamily,
     openPanel, closePanel, openSearch, navigateTo, watchlist, privateNotes, watching, history,
-    accountValue, reminders, topLists, customLists, refreshProfile, uiPrefs, screenReadOnly,
+    accountValue, reminders, topLists, customLists, refreshProfile, uiPrefs, screenReadOnly, planAccess,
   ]);
 
   if (loading) {

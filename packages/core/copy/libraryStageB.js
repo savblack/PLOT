@@ -15,12 +15,15 @@ import { ONBOARDING_FLOW } from './onboardingFlow.js';
 import { PUBLIC_PROFILE_PAGE } from './publicProfilePage.js';
 import { SEARCH_PALETTE } from './searchPalette.js';
 import { TONIGHT_PICKER } from './tonightPicker.js';
+import { TRIAL_STAGE_B } from './trialStageB.js';
 import { titleCount } from '../listCollections.js';
 
 export const LIBRARY_STAGE_B = {
   kindsLabel: FOR_YOU.mediaLabel,
   kinds: ONBOARDING_FLOW.pick5.tabs,
   kindNames: ONBOARDING_FLOW.pick5.kinds,
+  // The quiet tag on a kind their free plan has made read-only.
+  readOnlyTag: TRIAL_STAGE_B.readOnly.tag,
   tabsLabel: 'Your shelves',
   tabs: { want: ONBOARDING_FLOW.pick5.want, watching: MEDIA_PANEL.watching, watched: MEDIA.watched, lists: PUBLIC_PROFILE_PAGE.lists },
   // "Want to watch · 12"
