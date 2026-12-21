@@ -36,8 +36,8 @@ test('a member sees a membership card, not the sales pitch', async ({ page }) =>
   await expect(active.getByRole('link', { name: 'Open Decide' })).toHaveAttribute('href', '/tonight');
   await expect(active.getByRole('link', { name: 'Open Unlimited and smart lists' })).toHaveAttribute('href', '/my-lists');
   await expect(active.getByRole('link', { name: 'Open Live calendar subscription' })).toHaveAttribute('href', '/settings?section=connections');
-  // Themes were cut on 2 Dec 2026, so the card never links to them.
-  await expect(active.locator('a[href="/settings/themes"]')).toHaveCount(0);
+  // Themes came back on 21 Dec 2026 (CUSTOM_LOOKS_ENABLED), so the card links to them.
+  await expect(active.getByRole('link', { name: 'Open Customize your Plot' })).toHaveAttribute('href', '/settings/themes');
   // The Free pitch (price and trial terms) is gone for a member.
   await expect(active.getByText('US$3/month or US$24/year, taxes included')).toHaveCount(0);
 

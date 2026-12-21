@@ -23,7 +23,7 @@ test('an unknown reason returns null instead of an empty sheet', () => {
 });
 
 test('cut features have no sheet: the reason returns null, never an empty or stale sheet', () => {
-  for (const reason of ['themes', 'pins', 'alerts', 'seasonAlerts', 'artwork', 'autoImport']) {
+  for (const reason of ['alerts', 'seasonAlerts', 'autoImport']) {
     assert.equal(upgradeSheetContent(reason), null, reason);
     assert.equal(upgradeSheetGateFeature(reason), null, reason);
   }
@@ -32,7 +32,7 @@ test('cut features have no sheet: the reason returns null, never an empty or sta
 
 test('no sheet names a cut feature or promises a daily account check', () => {
   const text = JSON.stringify(Object.values(PLANS_PAGE.upgradeSheet.reasons).map(r => [r.context(5), r.title, r.body]));
-  assert.doesNotMatch(text, /theme|people alerts|actor|director|whole.season|artwork|pin|every day|automatic|checks your account/i);
+  assert.doesNotMatch(text, /people alerts|actor|director|whole.season|every day|automatic|checks your account/i);
 });
 
 test('the smart lists sheet has no limit meter and sells the rules', () => {

@@ -55,7 +55,7 @@ Also since September: Just Decide is now called **Decide** and Free gets one pic
 | Watch together and Compare | **Deleted** (PR #1859). Tables are kept. The design doc is in git history. | `docs/ops/pivot-cut-flags.md` |
 | Shared (collaborative) lists | Kept and on by default: members view and edit lists they were invited to. Adding new people is paused. | `apps/web/src/launchFeatures.js`, `docs/ops/pivot-cut-flags.md` |
 | Following people, person alerts, season-ready alerts | **Hidden** (`FOLLOWS_ENABLED`, `PERSON_ALERTS_ENABLED` are `false`). Their two scheduled jobs are paused. Person pages are back on (`TALENT_PAGES_ENABLED = true`). | `packages/core/features.js`, `supabase/migrations/20261204140000_pause_hidden_feature_jobs.sql` |
-| Customize (themes, app icons, pinned shelves, custom artwork) | **Hidden** (`CUSTOM_LOOKS_ENABLED = false`). Light, Dark, System and the free Customize Home stay. | `packages/core/features.js`, `docs/ops/pivot-cut-flags.md` |
+| Customize (themes, app icons, pinned shelves, custom artwork) | **Live** (`CUSTOM_LOOKS_ENABLED = true` since 21 Dec 2026; web on deploy, iPhone with the next App Store build). Light, Dark, System and the free Customize Home are free for everyone. | `packages/core/features.js`, `docs/ops/pivot-cut-flags.md` |
 | Alert emails (Premium) | **Hidden and dormant** (`ALERT_EMAIL_ENABLED = false`); the delivery job is paused and never sent anything. | `packages/core/features.js`, `docs/ops/pivot-cut-flags.md` |
 | TV guide | **Hidden** (`GUIDE_ENABLED = false`); the listings refresh job was switched off on 2026-11-16. | `packages/core/features.js` |
 | Free alerts (new episodes, movie releases, streaming arrivals, episode drops, push) | Left running on purpose. | "Left running on purpose" in `docs/ops/pivot-cut-flags.md` |
@@ -243,7 +243,7 @@ Rules are pure and unit-tested: `supabase/functions/_shared/availabilityAlerts.j
 
 ### 5.11 Customize your Plot: hidden
 
-Themes, app icons, pinned shelves and custom artwork are hidden behind `CUSTOM_LOOKS_ENABLED` (`packages/core/features.js`). Saved choices are kept and come back with the switch (`docs/ops/pivot-cut-flags.md`, "Saved choices"). Light, Dark, System and the free Customize Home stay.
+Themes, app icons, pinned shelves and custom artwork are Premium and live since 21 Dec 2026 behind `CUSTOM_LOOKS_ENABLED` (`packages/core/features.js`). Saved choices that were kept while it was off come back with it (`docs/ops/pivot-cut-flags.md`, "Saved choices"). Light, Dark, System and the free Customize Home stay.
 
 ### 5.12 Checkout and billing
 

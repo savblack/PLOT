@@ -124,8 +124,10 @@ test('pins: only Premium sees them, and only ones that still resolve', () => {
   const exists = (p) => p.id !== 'gone';
   assert.deepEqual(visibleHomePins(l, { premium: false, exists, pinsOn: true }), []);
   assert.deepEqual(visibleHomePins(l, { premium: true, exists, pinsOn: true }).map(p => p.id), ['watchlist', '5']);
-  // Pinned shelves are hidden for now (CUSTOM_LOOKS_ENABLED): nobody sees one.
-  assert.deepEqual(visibleHomePins(l, { premium: true, exists }), []);
+  // With pinned shelves switched off (CUSTOM_LOOKS_ENABLED false) nobody sees one.
+  assert.deepEqual(visibleHomePins(l, { premium: true, exists, pinsOn: false }), []);
+  // The default follows the switch, which is on since 21 Dec 2026.
+  assert.deepEqual(visibleHomePins(l, { premium: true, exists }).map(p => p.id), ['watchlist', '5']);
   // A lapsed member keeps their pins stored: nothing was removed.
   assert.equal(l.pins.length, 3);
 });

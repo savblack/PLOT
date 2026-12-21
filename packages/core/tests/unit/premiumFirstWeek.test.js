@@ -45,8 +45,14 @@ test('a step ticks only from real data', () => {
   assert.equal(all.total, 4);
 });
 
-test('with themes and person alerts hidden, the card keeps only the calendar and smart list steps', () => {
+test('with Premium themes on (the default since 21 Dec 2026) the card asks for a theme, but still not for people', () => {
   const card = derivePremiumFirstWeek({ themeChosen: false, peopleCount: 0, calendarOn: true, smartListCount: 1 });
+  assert.deepEqual(card.steps.map(s => s.id), ['theme', 'calendar', 'smartList']);
+  assert.equal(card.allDone, false);
+});
+
+test('with themes and person alerts hidden, the card keeps only the calendar and smart list steps', () => {
+  const card = derivePremiumFirstWeek({ themeChosen: false, peopleCount: 0, calendarOn: true, smartListCount: 1, showTheme: false, showPeople: false });
   assert.deepEqual(card.steps.map(s => s.id), ['calendar', 'smartList']);
   assert.equal(card.allDone, true);
 });

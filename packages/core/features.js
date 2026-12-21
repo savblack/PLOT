@@ -120,7 +120,7 @@ export const TOP_FIVE_ENABLED = false;
  * it (and show a system alert). The free Customize Home (shelf order and
  * hidden shelves) is not part of it.
  */
-export const CUSTOM_LOOKS_ENABLED = false;
+export const CUSTOM_LOOKS_ENABLED = true;
 
 /**
  * PERSON_ALERTS_ENABLED: following a person for alerts about their new work,
