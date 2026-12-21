@@ -653,3 +653,35 @@ test('"like" is stored as four fields, worded in the reason, and counted without
   assert.equal(payload.has_like, true);
   assert.ok(!JSON.stringify(payload).includes('Succession'));
 });
+
+// ── A keyword-backed mood beside a subject or "like" (shows: scary, romantic, gripping) ──
+
+test('a subject beside a keyword mood asks once per mood keyword, subject AND that keyword', async () => {
+  const { loadDiscoverPage } = await import('../../tonightPicker.js');
+  const HORROR = -27;
+  const asked = [];
+  const client = { discoverTV: async (params) => { asked.push(params.with_keywords); return { results: [{ id: asked.length, name: `Show ${asked.length}`, poster_path: '/p.jpg', genre_ids: [18] }], total_pages: 1 }; } };
+  const options = opts({ mediaType: 'tv', onlyServices: false, genreIds: [HORROR], keywordGenres: { [HORROR]: [31, 32, 33, 34, 35] }, subjects: [{ name: 'zoos', ids: [11, 12] }] });
+  const { pool } = await loadDiscoverPage({ options, providerIds: [], region: 'AU', client, gapMs: 0 });
+  assert.deepEqual(asked, ['11,31', '11,32', '11,33', '11,34']);
+  assert.equal(pool.length, 4);
+  assert.ok(pool.every(c => c.kw_genres.includes(HORROR)), 'each pick has the mood, so the reason can name it');
+
+  // TMDB has no keyword for the mood: nothing matches, and nothing is asked.
+  asked.length = 0;
+  const empty = await loadDiscoverPage({ options: { ...options, keywordGenres: {} }, providerIds: [], region: 'AU', client, gapMs: 0 });
+  assert.deepEqual([asked.length, empty.pool.length], [0, 0]);
+
+  // A real genre beside it is still "either": its own query, with the subject alone.
+  asked.length = 0;
+  await loadDiscoverPage({ options: { ...options, genreIds: [DRAMA, HORROR], keywordGenres: { [HORROR]: [31] } }, providerIds: [], region: 'AU', client, gapMs: 0 });
+  assert.deepEqual(asked.sort(), ['11,31', '11|12']);
+});
+
+test('"like" beside a keyword mood keeps the mood and the title\'s genres', () => {
+  const HORROR = -27;
+  const like = { ...LIKE, keywordIds: [1, 2, 3], genreIds: [18, 35] };
+  const p = discoverParams(opts({ mediaType: 'tv', genreIds: [HORROR], keywordGenres: { [HORROR]: [31, 32] }, like }), { providerIds: [NETFLIX], region: 'AU' });
+  assert.equal(p.with_keywords, '31|32');
+  assert.equal(p.with_genres, '18,35');
+});
