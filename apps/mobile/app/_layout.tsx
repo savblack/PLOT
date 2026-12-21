@@ -1,6 +1,7 @@
 import '../lib/configureCore'; // MUST be first: injects Expo env into shared core before any data call
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
+import { readPremiumEntitlement, withEntitlement } from '@plot/core/billing.js';
 import { Slot, useRouter, useSegments } from 'expo-router';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
@@ -198,13 +199,18 @@ function RootInner() {
   const loadProfile = useCallback(async (userId: string, gen: number, mode: 'block' | 'refresh' | 'revalidate') => {
     const result = await readOnboardingUntilDecided(
       async () => {
-        const res = await supabase
-          .from('profiles')
-          .select('region, timezone, onboarding_complete, is_premium, is_supporter, last_kofi_tip_at')
-          .eq('id', userId)
-          .maybeSingle();
+        // The Premium person property is the entitlement, as on web: the
+        // row's badge can outlive a subscription. A failed read keeps the row's.
+        const [res, entitled] = await Promise.all([
+          supabase
+            .from('profiles')
+            .select('region, timezone, onboarding_complete, is_premium, is_supporter, last_kofi_tip_at')
+            .eq('id', userId)
+            .maybeSingle(),
+          readPremiumEntitlement(),
+        ]);
         return {
-          data: res.data as BootProfile | null,
+          data: withEntitlement(res.data as BootProfile | null, entitled),
           error: res.error,
         };
       },
