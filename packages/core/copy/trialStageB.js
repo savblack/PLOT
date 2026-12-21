@@ -20,19 +20,19 @@ export const TRIAL_STAGE_B = {
     label: 'Your 14 days of Premium',
     start: {
       title: 'Premium is on for 14 days',
-      body: 'All your media is unlocked, and no card is needed. After that, you choose one to keep free: movies and TV, books or games.',
+      body: 'All your media is unlocked, and no card is needed. After that, movies and TV stay free. You can switch to books or games in Settings.',
     },
     days: {
       title: (days) => `${days} days of Premium left`,
-      body: (days) => `In ${days} days you pick one to keep free. The rest become read-only unless you keep Premium.`,
+      body: (days) => `In ${days} days movies and TV stay free. The rest become read-only unless you keep Premium.`,
     },
     tomorrow: {
       title: 'Premium ends tomorrow',
-      body: 'Nothing gets deleted. Tomorrow you pick what stays free: movies and TV, books or games. The rest become read-only unless you keep Premium.',
+      body: 'Nothing gets deleted. From tomorrow movies and TV stay free, and you can switch to books or games in Settings. The rest become read-only unless you keep Premium.',
     },
     today: {
       title: 'Premium ends today',
-      body: 'Keep Premium to carry on with all your media. Otherwise, tomorrow you pick one to keep free.',
+      body: 'Keep Premium to carry on with all your media. Otherwise, from tomorrow movies and TV stay free.',
     },
     seePremium: COMMON.seePremium,
     notNow: RATE_PROMPT.dismiss,
@@ -81,7 +81,7 @@ export const TRIAL_STAGE_B = {
   premium: {
     title: SETTINGS_STAGE_B.paywall.title,
     during: {
-      body: 'It’s on, and it’s free until day 15. No card needed. When your 14 days end, you can keep Premium or pick what stays free.',
+      body: 'It’s on, and it’s free until day 15. No card needed. When your 14 days end, you can keep Premium or stay free with movies and TV.',
       gotIt: 'Got it',
       note: `If you keep Premium after day 15: ${PRICES}. Cancel anytime in Settings.`,
     },

@@ -63,7 +63,9 @@ export function typeGroupFor(kind) {
  *   (The database knows the trial too, through free_trial_over(), so a
  *   person on trial is never refused on save for lack of a pick.)
  * - Picked a type: that type in full, the others read-only.
- * - The 14 days are over and nothing picked: `needsChoice`.
+ * - The 14 days are over and nothing picked: `needsChoice`. The database
+ *   now reports Movies and TV as the pick of such an account (my_free_plan,
+ *   20261221100000), so a plan read from it never lands here.
  * - No trial end known (`trialEnded` false or missing): everything. That is
  *   every account while the rule is off.
  *

@@ -1,5 +1,10 @@
 # Switching on "14 days of everything, then keep one for free"
 
+> **Changed on 21 Dec 2026 (migration `20261221100000`).** Every account with no pick now keeps
+> Movies and TV once its 14 days are over, whenever it was created. Nobody meets the
+> "subscribe or pick one" question any more; a different pick is made in Settings. Where this
+> page says an account created after the row "meets the question", read "keeps Movies and TV".
+
 **In plain words:** the free-plan rule is built and switched off. Switching it on is one
 row in the production database. It starts a 14-day clock for every account, so it must
 happen on the day books, games and anime go live, not before. This page is the checklist for
