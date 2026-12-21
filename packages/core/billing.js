@@ -55,3 +55,18 @@ export async function loadPremiumEntitlement(client = supabase) {
     return false;
   }
 }
+
+/**
+ * A profile row with its Premium flag replaced by the entitlement just read.
+ * The row's own is_premium is a badge the database refreshes on Stripe events
+ * and on a schedule; after a cancellation or a failed renewal it can still say
+ * true. Both apps show and unlock from the entitlement, never from the badge.
+ * @template {{ is_premium?: boolean | null } | null | undefined} P
+ * @param {P} profile
+ * @param {boolean} entitled What loadPremiumEntitlement() answered.
+ * @returns {P}
+ */
+export function withEntitlement(profile, entitled) {
+  if (!profile) return profile;
+  return profile.is_premium === entitled ? profile : { ...profile, is_premium: entitled === true };
+}

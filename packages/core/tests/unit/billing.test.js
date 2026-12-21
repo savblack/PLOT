@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { billingAccess, loadPremiumEntitlement, trialEligible } from '../../billing.js';
+import { billingAccess, loadPremiumEntitlement, trialEligible, withEntitlement } from '../../billing.js';
 
 test('billing controls require authoritative entitlement and relationship independently', () => {
   for (const status of [null, undefined, {}, { isPremium: false, canManage: false }, { isPremium: 'true', canManage: 'true' }]) {
@@ -46,4 +46,14 @@ test('the trial is only promised to a signed-in viewer with no subscription on r
   assert.equal(trialEligible({ isPremium: false, canManage: true, status: null }), false);
   // Premium granted by Plot without Stripe (no subscription to manage) is still not a trial case.
   assert.equal(trialEligible({ isPremium: true, canManage: false, status: null }), false);
+});
+
+test('a cancelled account is not Premium even while its badge still says so', () => {
+  const stale = { id: 'u1', is_premium: true, region: 'US' };
+  assert.deepEqual(withEntitlement(stale, false), { id: 'u1', is_premium: false, region: 'US' });
+  // The badge can lag the other way too, just after checkout.
+  assert.equal(withEntitlement({ id: 'u1', is_premium: false }, true).is_premium, true);
+  // Agreeing answers hand the same row back, so nothing redraws.
+  assert.equal(withEntitlement(stale, true), stale);
+  assert.equal(withEntitlement(null, true), null);
 });

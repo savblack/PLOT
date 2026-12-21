@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
+import { AppState } from 'react-native';
 import { supabase } from '../lib/supabase';
+import { loadPremiumEntitlement, withEntitlement } from '@plot/core/billing.js';
 import { setUserTimezone } from '@plot/core/date.js';
 import { clearPremiumTrialPrompt } from '@plot/core/premiumTrialPrompt.js';
 
@@ -25,13 +27,19 @@ export function useCurrentUser() {
   const profileOwnerRef = useRef<string | null>(null);
 
   const loadProfile = async (uid: string, isMounted: () => boolean) => {
-    const { data } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', uid)
-      .maybeSingle();
+    // Premium is the entitlement (is_premium() in the database, which reads
+    // the subscription's dates), never the row's own is_premium badge: that
+    // can still say true after a cancellation. Web does the same in App.jsx.
+    const [{ data }, entitled] = await Promise.all([
+      supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', uid)
+        .maybeSingle(),
+      loadPremiumEntitlement(),
+    ]);
     if (!isMounted() || profileOwnerRef.current !== uid || !data) return;
-    setProfile(data);
+    setProfile(withEntitlement(data as Profile, entitled));
     // Every date helper in @plot/core/date.js reads this. Applied on the
     // initial load and on every refreshProfile() so a timezone change made
     // anywhere takes effect app-wide. Null falls back to the device timezone.
@@ -62,6 +70,19 @@ export function useCurrentUser() {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => applySession(session));
     return () => { mounted = false; subscription.unsubscribe(); };
   }, []);
+
+  // A subscription can end while the app sits in the background. Ask again
+  // each time it comes forward; one small read, and only on that moment.
+  useEffect(() => {
+    if (!userId) return undefined;
+    let live = true;
+    const subscription = AppState.addEventListener('change', async state => {
+      if (state !== 'active') return;
+      const entitled = await loadPremiumEntitlement();
+      if (live && profileOwnerRef.current === userId) setProfile(current => withEntitlement(current, entitled));
+    });
+    return () => { live = false; subscription.remove(); };
+  }, [userId]);
 
   const refreshProfile = () => {
     if (userId) loadProfile(userId, () => profileOwnerRef.current === userId);
