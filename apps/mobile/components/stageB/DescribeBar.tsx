@@ -16,7 +16,7 @@ import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TONIGHT_PICKER } from '@plot/core/copy/tonightPicker.js';
 import { PICKER_TEXT_MAX } from '@plot/core/pickerFromText.js';
-import { Palette, fontFamily, fontSize, radii, spacing } from '../../lib/tokens';
+import { Palette, alpha, fontFamily, fontSize, radii, spacing, stageBGlass } from '../../lib/tokens';
 import { useTheme } from '../../contexts/ThemeContext';
 import Icon from '../Icon';
 import { TextInput } from '../TextInput';
@@ -58,7 +58,7 @@ export default function DescribeBar({ request, onSubmit, onClear }: {
         intensity={55}
         tint={dark ? 'systemUltraThinMaterialDark' : 'systemUltraThinMaterialLight'}
         style={[styles.bar, {
-          backgroundColor: dark ? 'rgba(25,25,25,0.4)' : 'rgba(255,252,247,0.62)',
+          backgroundColor: stageBGlass(colors, dark),
           borderColor: dark ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.75)',
         }]}
       >
@@ -136,7 +136,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   barText: { flex: 1, fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: colors.textMuted },
 
   sheet: { flex: 1, justifyContent: 'flex-end' },
-  dim: { backgroundColor: 'rgba(18,15,18,0.55)' },
+  dim: { backgroundColor: alpha(colors.imageDim, 0.55) },
   above: { paddingHorizontal: spacing.lg, gap: spacing.lg },
 
   suggestions: { alignItems: 'flex-start', gap: spacing.sm },

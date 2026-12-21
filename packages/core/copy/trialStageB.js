@@ -56,6 +56,8 @@ export const TRIAL_STAGE_B = {
     // "48 titles", or "Nothing yet".
     count: (count) => titleCount(count),
     keepEverything: 'Keep everything',
+    skip: FREE_PLAN.choice.skip,
+    skipNote: FREE_PLAN.choice.skipNote,
     stayFree: 'Stay free',
     saving: FREE_PLAN.choice.saving,
     footnote: `Keep everything is Plot Premium: ${PRICES}. You add a card on the next step.`,

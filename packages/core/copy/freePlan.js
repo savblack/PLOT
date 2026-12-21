@@ -2,6 +2,8 @@
 // the question asked when they end, and what a read-only part of the app says.
 // Nothing here calls these "types": name the things (Savannah, Dec 2026).
 // The "Go Premium" label is PLANS_PAGE.goPremium.plain.
+import { RATE_PROMPT } from './ratePrompt.js';
+
 export const FREE_PLAN = {
   // The four things a person can keep, as the question and the notes name them.
   names: {
@@ -37,6 +39,9 @@ export const FREE_PLAN = {
     // the US storefront) the question is only the pick.
     bodyPickOnly: 'Pick one to keep tracking for free.',
     kept: 'Everything you saved stays in your library.',
+    // The question can be put away. The default it leaves is the database's (free_type_default).
+    skip: RATE_PROMPT.dismiss,
+    skipNote: 'If you skip this, movies and TV stay free.',
     pickHeading: 'Keep one for free',
     // Only that it is possible. How often is said in Settings, when they go
     // to change it (Savannah, 13 Dec 2026: the question should not invite it).

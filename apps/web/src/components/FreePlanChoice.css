@@ -78,4 +78,5 @@
   white-space: nowrap;
 }
 .free-plan-choice-settings:hover { color: var(--text-primary); }
+.free-plan-choice-links { display: flex; align-items: center; gap: 0.75rem; }
 .free-plan-choice-actions .btn { white-space: nowrap; max-width: max-content; }

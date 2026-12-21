@@ -1,5 +1,4 @@
 import { test, expect } from '@playwright/test';
-import { SUPPORT_LINK_ENABLED } from '../../../../packages/core/features.js';
 
 const PAYING = ['Active subscription', 'Free trial', 'Ending subscription'];
 const MANAGEABLE = ['Expired subscription', ...PAYING];
@@ -10,14 +9,6 @@ test('Billing states retain portal access, and only someone not paying is asked 
   await page.goto('/tests/smoke/fixtures/billing-status.html');
   for (const name of ['No subscription', 'Expired subscription', 'Premium provided by Plot', ...PAYING]) {
     const section = page.getByRole('region', { name, exact: true });
-    // Optional support sits after the plan card. A paying member is not asked for a tip too.
-    // The Ko-fi note is hidden for everyone while SUPPORT_LINK_ENABLED is off.
-    if (PAYING.includes(name) || !SUPPORT_LINK_ENABLED) {
-      await expect(section.locator('.settings-support')).toHaveCount(0);
-    } else {
-      await expect(section.locator('.settings-premium-card + .settings-support')).toBeVisible();
-      await expect(section.locator('.settings-support')).toContainText('Every contribution helps keep it running, growing and, most importantly, independent.');
-    }
     const manage = section.getByRole('button', { name: 'Manage subscription', exact: true });
     await expect(manage).toHaveCount(MANAGEABLE.includes(name) ? 1 : 0);
     if (name === 'Premium provided by Plot') {

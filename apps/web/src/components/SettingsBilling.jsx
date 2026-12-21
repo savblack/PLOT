@@ -1,6 +1,5 @@
 // Web-only Stripe portal navigation is injected by SettingsView. Checkout is
 // deliberately informational: this component never invokes a billing endpoint.
-import { SUPPORT_LINK_ENABLED } from '@plot/core/features.js';
 import { Link, useNavigate } from 'react-router-dom';
 import { SETTINGS_VIEW as T } from '../copy/settingsView.js';
 import { PLANS_PAGE } from '../copy/plansPage.js';
@@ -61,25 +60,10 @@ export default function SettingsBilling({ isPremium, canManage = false, billing,
   // No trial sentences once the 14 days of everything are on (cardTrial false
   // in the billing read). Unknown or failed reads keep them, as before.
   const cardTrial = billing?.cardTrial !== false;
-  // Someone paying for Premium is not asked for a tip as well. Premium given
-  // by Plot, and everyone on Free, still see the support note.
-  // The Ko-fi note is hidden with SUPPORT_LINK_ENABLED (features.js).
-  const support = SUPPORT_LINK_ENABLED && (
-    <div className="settings-support">
-      <h3>{T.billing.supportTitle}</h3>
-      <p>{T.billing.supportHint}</p>
-      <a className="settings-text-action" href="https://ko-fi.com/J7P123TYGK" target="_blank" rel="noopener noreferrer">
-        {T.billing.supportAction}<span aria-hidden="true">→</span>
-      </a>
-      <p className="settings-selection">{T.billing.supportNote}</p>
-    </div>
-  );
-
   if (state) {
     return (
       <>
         <MembershipCard state={state} billing={billing} canManage={canManage} busy={busy} error={error} onManage={onManage} notice={notice} />
-        {state === 'granted' && support}
       </>
     );
   }
@@ -126,7 +110,6 @@ export default function SettingsBilling({ isPremium, canManage = false, billing,
         {notice && <p role="status">{notice}</p>}
         {error && <p role="alert" className="settings-error">{error}</p>}
       </div>
-      {support}
     </>
   );
 }

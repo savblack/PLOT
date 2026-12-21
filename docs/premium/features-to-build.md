@@ -27,7 +27,7 @@ Also since September: Just Decide is now called **Decide** and Free gets one pic
 3. **Never claim playback or synced watching in Plot.**
 4. **Never promise personally tailored recommendations.** Free has "More like this" on a title page. The Free plan copy says so (`freeFeatures`, id `discovery`, in `packages/core/copy/plansPage.js`).
 5. **There is no in-app purchase, and there will not be one** (PLO-526, decided). Premium is bought on the web. The iPhone app's Upgrade opens web checkout in the browser, on the US App Store storefront only (`apps/mobile/lib/launchFeatures.ts`, `packages/core/purchaseLinkOut.js`). See `docs/launch/app-review-notes.md`.
-6. **Ko-fi tips are not Premium.** `is_supporter` is recognition only. Do not wire tips into `is_premium()`. The Ko-fi link is hidden (`SUPPORT_LINK_ENABLED`), and `kofi-webhook` still runs (`docs/ops/pivot-cut-flags.md`).
+6. **Ko-fi tips are not Premium.** `is_supporter` is recognition only. Do not wire tips into `is_premium()`. The in-app Ko-fi link was deleted on 21 Dec 2026, and `kofi-webhook` still runs (`docs/ops/pivot-cut-flags.md`).
 7. **Price is fixed: US$3 monthly or US$24 yearly, taxes included.** The trial depends on the free-plan rule. See section 2.
 8. **Mobile is iPhone only.** There is no Android build. Do not list Android as untested or pending.
 9. **Do not switch on the free-plan rule or the media catalog without Savannah's yes.** Both follow `docs/ops/free-plan-switch-on.md`.

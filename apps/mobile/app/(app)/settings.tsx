@@ -70,7 +70,7 @@ import { useEpisodeAlertSettings } from '@plot/core/useEpisodeAlertSettings.js';
 import { ALERT_EMAIL } from '@plot/core/copy/alertEmail.js';
 import {
   ALERT_EMAIL_ENABLED, CUSTOM_LOOKS_ENABLED, FOLLOWS_ENABLED, GUIDE_ENABLED,
-  PERSON_ALERTS_ENABLED, PUBLIC_PROFILES_ENABLED, SUPPORT_LINK_ENABLED,
+  PERSON_ALERTS_ENABLED, PUBLIC_PROFILES_ENABLED,
 } from '@plot/core/features.js';
 import { MODERATION } from '@plot/core/copy/moderation.js';
 import { useBlocks } from '@plot/core/useBlocks.js';
@@ -110,7 +110,6 @@ import { FreePlanChangeSheet } from '../../components/FreePlanChoice';
 import { useBillingStatus, useCardTrialOffered } from '@plot/core/useBillingStatus.js';
 import { EmptyNote } from '../../components/EmptyState';
 
-const KOFI_URL = 'https://ko-fi.com/J7P123TYGK';
 const A = SETTINGS_VIEW.appearance;
 
 const FEEDBACK_TYPES = [
@@ -1570,14 +1569,6 @@ function LiveSettingsScreen() {
         <FreePlanSettings userId={userId} isPremium={profile ? profile.is_premium === true : null} />
         <ManageSubscription userId={userId} />
         {!profile?.is_premium && <PremiumPreview expanded={premiumExpanded} setExpanded={setPremiumExpanded} />}
-        {SUPPORT_LINK_ENABLED && <SettingsGroup title={SETTINGS_VIEW.billing.supportTitle}>
-          <SettingsRow
-            icon={null}
-            label={SETTINGS_VIEW.billing.supportAction}
-            description={SETTINGS_VIEW.billing.supportNote}
-            onPress={() => { void Linking.openURL(KOFI_URL).catch(() => {}); }}
-          />
-        </SettingsGroup>}
         </>}
 
         {active.id === 'help' && <>
@@ -1604,8 +1595,7 @@ function LiveSettingsScreen() {
           />
           {/* Guideline 1.2 holds Plot to its own community standards, so they
               have to be reachable from inside the app, not only from the site.
-              The row opens the website's page, so it is not behind
-              COMMUNITY_PAGE_ENABLED (that switch hides web's in-app page). */}
+              The row opens the website's page. */}
           <SettingsRow
             icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><Circle cx={9} cy={7} r={4}/><Path d="M23 21v-2a4 4 0 0 0-3-3.87"/></Svg>}
             label={COMMON.communityStandards}
