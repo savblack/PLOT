@@ -1,4 +1,5 @@
 import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
+import { brandColors } from '@plot/core/brandColors.js';
 import { usePlexSource } from '@plot/core/usePlexSource.js';
 import { TRACKING } from '@plot/core/copy/tracking.js';
 import { readImportSelection } from '@plot/core/importArchive.js';
@@ -50,8 +51,8 @@ function PlatformIcon({ id, logoPath, size = 32 }) {
     );
   }
   // Fallback: colored square while loading
-  const colors = { netflix: '#E50914', prime: '#00A8E0', disney: '#113CCF', max: '#002BE7', apple: '#555', letterboxd: '#00E054', imdb: '#F5C518', plex: '#E5A00D', trakt: 'var(--danger)', simkl: '#1F80E0' };
-  return <div style={{ width: size, height: size, borderRadius: 8, background: colors[id] || '#333', flexShrink: 0 }} />;
+  const colors = { netflix: brandColors.netflix, prime: brandColors.prime, disney: brandColors.disney, max: brandColors.max, apple: brandColors.apple, letterboxd: brandColors.letterboxd.green, imdb: brandColors.imdb, plex: brandColors.plex, trakt: 'var(--danger)', simkl: brandColors.simkl };
+  return <div style={{ width: size, height: size, borderRadius: 8, background: colors[id] || 'var(--text-muted)', flexShrink: 0 }} />;
 }
 
 /* ─────────────────────────── Platform config ─────────────────────────── */
@@ -80,7 +81,7 @@ const PLATFORMS = [
   {
     id: 'netflix',
     name: 'Netflix',
-    color: '#E50914',
+    color: brandColors.netflix,
     format: 'CSV',
     shortInstructions: 'Account → Profile & Parental Controls → Viewing activity → Download all',
     instructions: [
@@ -95,7 +96,7 @@ const PLATFORMS = [
   {
     id: 'prime',
     name: 'Amazon Prime',
-    color: '#00A8E0',
+    color: brandColors.prime,
     format: 'CSV',
     shortInstructions: 'Account → Data & Privacy → Request your data → Digital content → Download ZIP',
     instructions: [
@@ -109,7 +110,7 @@ const PLATFORMS = [
   {
     id: 'disney',
     name: 'Disney+',
-    color: '#113CCF',
+    color: brandColors.disney,
     format: 'JSON',
     shortInstructions: 'Go to privacy.disneyplus.com → Request your data → Download ZIP → upload JSON',
     instructions: [
@@ -123,7 +124,7 @@ const PLATFORMS = [
   {
     id: 'max',
     name: 'Max (HBO)',
-    color: '#002BE7',
+    color: brandColors.max,
     format: 'CSV or JSON',
     shortInstructions: 'Go to privacycenter.max.com → Download your data → upload the file',
     instructions: [
@@ -136,7 +137,7 @@ const PLATFORMS = [
   {
     id: 'apple',
     name: 'Apple TV+',
-    color: '#555555',
+    color: brandColors.apple,
     format: 'JSON',
     shortInstructions: 'privacy.apple.com → Request a copy → Apple TV & Purchases → Download ZIP → upload JSON',
     instructions: [
@@ -151,7 +152,7 @@ const PLATFORMS = [
   {
     id: 'letterboxd',
     name: 'Letterboxd',
-    color: '#00E054',
+    color: brandColors.letterboxd.green,
     format: 'ZIP',
     get shortInstructions() { return IMPORT_VIEW.letterboxdHint(getConfig().importAnnotationsEnabled); },
     get instructions() { return [this.shortInstructions]; },
@@ -891,8 +892,8 @@ function AccountImportView() {
                       fontSize: '0.58rem', fontWeight: 700, letterSpacing: '0.05em',
                       padding: '0.2rem 0.45rem', borderRadius: 99,
                       textTransform: 'uppercase', flexShrink: 0,
-                      background: 'rgba(224,90,122,0.12)', color: 'var(--accent)',
-                      border: '1px solid rgba(224,90,122,0.25)',
+                      background: 'var(--accent-dim)', color: 'var(--accent)',
+                      border: '1px solid color-mix(in srgb, var(--accent) 25%, transparent)',
                     }}>{IMPORT_VIEW.newBadge}</div>
                   )}
                   {alreadyHave && (

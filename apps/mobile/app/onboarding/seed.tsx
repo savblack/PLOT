@@ -20,7 +20,7 @@ import {
 import { useRouter } from 'expo-router';
 import { ONBOARDING_FLOW } from '@plot/core/copy/onboardingFlow.js';
 import { tmdb } from '../../lib/tmdb';
-import { posterUrl, Palette, fontFamily, fontSize, spacing, radii } from '../../lib/tokens';
+import { posterUrl, Palette, alpha, fontFamily, fontSize, palettes, spacing, radii } from '../../lib/tokens';
 import { useTheme } from '../../contexts/ThemeContext';
 import { track, EVENTS } from '../../lib/analytics';
 import { TextLink } from '../../components/Button';
@@ -61,7 +61,7 @@ const LANES_MAX_H = Math.round(Dimensions.get('window').height * 0.5);
 // Web tints the selected poster with the light-theme accent at 30% in both
 // themes, so the same literal is used here. The bookmark on top is white,
 // outline until picked and solid after, as web's .ob-poster-mark.
-const SELECTED_TINT = 'rgba(224,85,120,0.3)';
+const SELECTED_TINT = alpha(palettes.light.accent, 0.3);
 
 // Placeholder posters while trending loads: two rows in the grid's own shape.
 const SKELETON = Array.from({ length: COLUMNS * 2 }, (_, i) => ({ id: -1 - i }));

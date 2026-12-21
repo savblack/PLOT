@@ -1,4 +1,5 @@
 import { usePlexSource } from '@plot/core/usePlexSource.js';
+import { brandColors } from '@plot/core/brandColors.js';
 import { TRACKING } from '@plot/core/copy/tracking.js';
 import { readImportSelection } from '@plot/core/importArchive.js';
 import { getConfig } from '@plot/core/config.js';
@@ -53,7 +54,7 @@ const PLATFORMS: PlatformConfig[] = [
     id: 'plex',
     name: 'Plex',
     // Brand colour: 'rating' is the theme accent now, which would turn it pink.
-    color: '#E5A00D',
+    color: brandColors.plex,
     hint: IMPORT_VIEW.connectionImportHint,
     kind: 'connection',
   },
@@ -67,7 +68,7 @@ const PLATFORMS: PlatformConfig[] = [
   {
     id: 'simkl',
     name: 'Simkl',
-    color: '#1F80E0',
+    color: brandColors.simkl,
     hint: IMPORT_VIEW.simklSyncHint,
     kind: 'connection',
   },
@@ -81,42 +82,42 @@ const PLATFORMS: PlatformConfig[] = [
   {
     id: 'imdb',
     name: IMPORT_VIEW.imdbName,
-    color: '#F5C518',
+    color: brandColors.imdb,
     hint: IMPORT_VIEW.imdbHint,
     accept: ['text/csv', 'application/csv', 'text/plain', 'public.comma-separated-values-text'],
   },
   {
     id: 'netflix',
     name: 'Netflix',
-    color: '#E50914',
+    color: brandColors.netflix,
     hint: 'Account → Viewing Activity → Download all → NetflixViewingHistory.csv',
     accept: ['text/csv', 'application/csv', 'text/plain', 'public.comma-separated-values-text'],
   },
   {
     id: 'prime',
     name: 'Amazon Prime',
-    color: '#00A8E0',
+    color: brandColors.prime,
     hint: 'Account → Data & Privacy → Request data → Digital content → PrimeVideo.WatchedContent.csv',
     accept: ['text/csv', 'application/csv', 'text/plain', 'public.comma-separated-values-text'],
   },
   {
     id: 'disney',
     name: 'Disney+',
-    color: '#113CCF',
+    color: brandColors.disney,
     hint: 'privacy.disneyplus.com → Request your data → WatchHistory.json',
     accept: ['application/json', 'text/plain', 'public.json'],
   },
   {
     id: 'max',
     name: 'Max (HBO)',
-    color: '#6B2D8B',
+    color: brandColors.maxHbo,
     hint: 'privacycenter.max.com → Download your data → MaxViewingHistory.csv (or .json)',
     accept: ['text/csv', 'application/csv', 'text/plain', 'application/json', 'public.comma-separated-values-text', 'public.json'],
   },
   {
     id: 'apple',
     name: 'Apple TV+',
-    color: '#1C1C1E',
+    color: brandColors.appleDark,
     hint: 'privacy.apple.com → Request data → Apple TV & Purchases → extract PlayActivity.json from the ZIP',
     accept: ['application/json', 'text/plain', 'public.json'],
   },

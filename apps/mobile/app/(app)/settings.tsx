@@ -682,7 +682,7 @@ function NameModal({ current, onSave, onClose }: { current: string; onSave: (nam
             maxLength={50}
             autoFocus
           />
-          {error && <Text style={{ color: '#e5484d', fontSize: fontSize.xs, marginTop: spacing.xs }}>{error}</Text>}
+          {error && <Text style={{ color: colors.danger, fontSize: fontSize.xs, marginTop: spacing.xs }}>{error}</Text>}
         </View>
     </PageSheet>
   );
