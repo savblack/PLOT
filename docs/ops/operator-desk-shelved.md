@@ -39,15 +39,12 @@ reliability, real engagement data, in-product observability):
 
 ## What's left behind in production
 
-- **`operator_posts`, `operator_post_channel_variants`, `operator_post_media`,
-  `operator_approval_decisions`, `operator_post_notes`,
+- **The `operator_*` tables** (`operator_posts`, `operator_post_channel_variants`,
+  `operator_post_media`, `operator_approval_decisions`, `operator_post_notes`,
   `operator_publish_attempts`, `operator_sync_links`,
-  `operator_channel_accounts`** — all live in the database (migrations
-  `20260629000000_operator_control_desk.sql`,
-  `20260629001000_marketing_guide_post_type.sql`), all empty, all
-  RLS-enabled/service-role-only, zero consuming code on `main`. Left in place
-  deliberately: they're harmless as unused tables, and dropping them buys
-  nothing if the design is ever revisited.
+  `operator_channel_accounts`) were dropped on 2026-12-21
+  (`20261221120000_drop_unused_tables.sql`) at Savannah's request. Their shapes are in
+  migration `20260629000000_operator_control_desk.sql`.
 - **Vercel project `plot-control-desk`** (`prj_c5fESa0Tp7UogKSEWh7L7sSXs1Fj`) —
   linked but its deployment is disabled (`402 DEPLOYMENT_DISABLED` as of
   2026-08). Dormant, not exposed.
