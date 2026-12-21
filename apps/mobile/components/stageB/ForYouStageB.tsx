@@ -37,7 +37,7 @@ import { tmdb } from '../../lib/tmdb';
 import { readStorage, writeStorage } from '../../lib/storage';
 import { PREMIUM_SETTINGS_PATH } from '../../lib/premium';
 import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
-import { posterUrl, Palette, fontFamily, fontSize, radii, spacing } from '../../lib/tokens';
+import { posterUrl, Palette, alpha, fontFamily, fontSize, palettes, radii, spacing } from '../../lib/tokens';
 import { track, EVENTS, type AnalyticsProps } from '../../lib/analytics';
 import { shareLink } from '../../lib/share';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -63,7 +63,7 @@ const STARS = [1, 2, 3, 4, 5];
 const PHONE_CONTROLS = FOR_YOU_PREMIUM_CONTROLS.filter(c => c === 'mood' || c === 'mix');
 
 // The ink colour, in both themes: chips drawn over artwork use it for text on a light chip.
-const INK = '#292924';
+const INK = palettes.light.imageInk;
 
 type Feed = ReturnType<typeof useForYou>;
 type Control = typeof FOR_YOU_PREMIUM_CONTROLS[number];
@@ -384,11 +384,11 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   chipOnText: { color: colors.bg },
   chipLocked: { backgroundColor: colors.surfaceRaised, borderColor: colors.border },
   chipLockedText: { color: colors.textPrimary },
-  chipOnImage: { borderColor: 'rgba(248,242,234,0.32)' },
+  chipOnImage: { borderColor: alpha(colors.imageTextPrimary, 0.32) },
   chipOnImageText: { color: colors.imageTextSecondary },
   chipOnImageOn: { backgroundColor: colors.imageTextPrimary, borderColor: colors.imageTextPrimary },
   chipOnImageOnText: { color: INK },
-  chipLockedOnImage: { backgroundColor: 'rgba(41,41,36,0.72)', borderColor: 'rgba(248,242,234,0.32)' },
+  chipLockedOnImage: { backgroundColor: colors.imageChip, borderColor: alpha(colors.imageTextPrimary, 0.32) },
   chipLockedOnImageText: { color: colors.imageTextPrimary },
   // A chosen "less" chip: the pale accent tint with charcoal text.
   chipTint: { backgroundColor: colors.accentDim, borderColor: 'transparent' },

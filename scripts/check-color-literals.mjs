@@ -19,12 +19,15 @@
  * lint backlog is handled. Counts that DROP are reported as a nudge to
  * re-record, so the baseline only ever tightens.
  *
+ * Comments are not scanned (an issue number such as #1874 looks like a hex colour).
+ *
  * Neutrals are not counted: pure black and white at any alpha are how scrims,
  * shadows and image overlays are written, and no token would improve them.
  */
 import { readdirSync, statSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { stripComments } from './lib/stripComments.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const BASELINE = join(ROOT, 'scripts/color-literal-baseline.json');
@@ -48,7 +51,7 @@ const scan = (dir, exts, out) => {
     if (!exts.some(x => entry.endsWith(x))) continue;
     const rel = relative(ROOT, full);
     if (SKIP.some(rx => rx.test(rel))) continue;
-    const found = (readFileSync(full, 'utf8').match(LITERAL) || []).filter(m => !NEUTRAL.test(m));
+    const found = (stripComments(readFileSync(full, 'utf8')).match(LITERAL) || []).filter(m => !NEUTRAL.test(m));
     if (found.length) out[rel] = found.length;
   }
   return out;
