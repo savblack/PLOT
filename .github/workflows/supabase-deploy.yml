@@ -200,8 +200,26 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Two merges close together make the older run step aside (the "Stale
+      # commit" failure above, on purpose). Its migrations went through and
+      # the run for the newer commit deploys its functions, so that is not an
+      # outage and must not open an incident: #2055 on 2026-12-21 was exactly
+      # this. If the newer run fails, it opens the incident itself.
+      - name: Was this run only overtaken by a newer merge?
+        id: overtaken
+        if: needs.migrations.result == 'success' && needs.functions.result == 'failure' && env.DRY_RUN != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          THIS_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          tip=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$tip" != "$THIS_SHA" ]; then
+            echo "main has moved on to ${tip:0:7}, so the run for that commit deploys these functions."
+            echo "overtaken=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Open an incident issue
-        if: needs.migrations.result == 'failure' || needs.functions.result == 'failure'
+        if: (needs.migrations.result == 'failure' || needs.functions.result == 'failure') && steps.overtaken.outputs.overtaken != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           JOB_NAME: supabase-deploy

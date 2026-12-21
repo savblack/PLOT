@@ -2,6 +2,7 @@ import { expect, fireEvent, waitFor, within } from 'storybook/test';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { CUSTOM_LISTS } from '@plot/core/copy/customLists.js';
 import { PLANS_PAGE } from '@plot/core/copy/plansPage.js';
+import { SETTINGS_STAGE_B } from '@plot/core/copy/settingsStageB.js';
 import { MEDIA } from '@plot/core/copy/media.js';
 import { COMMON } from '@plot/core/copy/common.js';
 import { SMART_LISTS } from '@plot/core/copy/smartLists.js';
@@ -149,8 +150,8 @@ export const StaleListCount = {
     fireEvent.click(await body.findByRole('menuitem', { name: new RegExp(`^${SMART_LISTS.kinds.list.title}`) }));
     fireEvent.change(await body.findByLabelText('List name'), { target: { value: 'Sixth' } });
     fireEvent.keyDown(body.getByLabelText('List name'), { key: 'Enter' });
-    const sheet = await body.findByRole('dialog', { name: PLANS_PAGE.upgradeSheet.reasons.lists.title });
-    await expect(sheet).toBeVisible();
+    const sheet = await body.findByRole('dialog', { name: SETTINGS_STAGE_B.paywall.title }, { timeout: 5000 });
+    await waitFor(() => expect(sheet).toBeVisible());
     // The create dialog is gone, so closing the sheet returns focus to "Create new list".
     // Wait for the sheet to take focus: that is when its key handling is live.
     await waitFor(() => expect(sheet).toHaveFocus());
@@ -266,7 +267,7 @@ export const SmartListLocked = {
 };
 
 /* B5: a Free viewer builds the rules and sees the count; Create opens the
-   upgrade sheet, which says the rules are kept. */
+   paywall (the Stage B sheet has one message: it no longer says the rules are kept). */
 export const NewSmartListFree = {
   parameters: { app: smartApp(false) },
   tags: ['interaction-test'],
@@ -277,8 +278,8 @@ export const NewSmartListFree = {
     fireEvent.click(await body.findByRole('menuitem', { name: new RegExp(`^${SMART_LISTS.kinds.smart.title}`) }));
     await body.findByRole('dialog', { name: SMART_LISTS.newSmartList });
     fireEvent.click(body.getByRole('button', { name: SMART_LISTS.create }));
-    await expect(await body.findByRole('dialog', { name: PLANS_PAGE.upgradeSheet.reasons.smartLists.title })).toBeVisible();
-    await expect(body.getByText(PLANS_PAGE.upgradeSheet.reasons.smartLists.kept)).toBeVisible();
+    const paywall = await body.findByRole('dialog', { name: SETTINGS_STAGE_B.paywall.title }, { timeout: 5000 });
+    await waitFor(() => expect(paywall).toBeVisible());
   },
 };
 

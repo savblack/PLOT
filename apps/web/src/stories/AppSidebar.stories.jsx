@@ -1,7 +1,7 @@
 import { useLayoutEffect, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { themeAttributes } from '@plot/core/themes.js';
-import { CUSTOM_LOOKS_ENABLED, SUPPORT_LINK_ENABLED } from '@plot/core/features.js';
+import { CUSTOM_LOOKS_ENABLED } from '@plot/core/features.js';
 import { FeedbackPanel } from '../components/SettingsView.jsx';
 import { MemoryRouter } from 'react-router-dom';
 import AppSidebar from '../components/AppSidebar.jsx';
@@ -236,10 +236,6 @@ export const AccountMenuKeyboard = {
 
     // Help build Plot lives in the menu now, not the rail.
     await expect(within(menu).getByRole('menuitem', { name: APP_SHELL.giveFeedback })).toBeInTheDocument();
-    // The Ko-fi link is hidden while SUPPORT_LINK_ENABLED is off (features.js).
-    const support = within(menu).queryByRole('menuitem', { name: new RegExp(SETTINGS_VIEW.support.supportPlot) });
-    if (SUPPORT_LINK_ENABLED) await expect(support).toBeInTheDocument();
-    else await expect(support).toBeNull();
 
     await userEvent.keyboard('{Escape}');
     await expect(canvas.queryByRole('menu')).toBeNull();

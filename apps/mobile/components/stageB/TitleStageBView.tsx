@@ -10,7 +10,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import type { TitleDetailRow, TitleEpisodeRow, TitleKind, TitleOffer, TitleStatus } from '@plot/core/titleStageB.js';
 import type { SignupLink } from '@plot/core/signupLinks.js';
 import { TITLE_STAGE_B } from '@plot/core/copy/titleStageB.js';
-import { Palette, fontFamily, fontSize, radii, spacing } from '../../lib/tokens';
+import { Palette, alpha, fontFamily, fontSize, palettes, radii, spacing } from '../../lib/tokens';
 import Icon from '../Icon';
 import { IconChevronLeft } from '../icons';
 import Stars from '../Stars';
@@ -20,9 +20,10 @@ const KIND_NAMES: Record<TitleKind, string> = T.kinds;
 const KIND_ICON = { movie: 'film', tv: 'tv', anime: 'bolt' } as const;
 const DETAIL_LABELS: Record<TitleDetailRow['key'], string> = T.detailRows;
 // Charcoal behind a title with no artwork, so the cream text still reads (web's .tb-hero).
-const HERO_GROUND = '#3a3832';
+const HERO_GROUND = palettes.light.imageHeroGround;
 // A scrim so the buttons and the title read on any artwork (web's .tb-hero-scrim).
-const SCRIM = ['rgba(20,18,16,0.45)', 'rgba(20,18,16,0.05)', 'rgba(20,18,16,0.58)', 'rgba(20,18,16,0.92)'] as const;
+const SCRIM_SOLID = palettes.light.imageScrimSolid;
+const SCRIM = [alpha(SCRIM_SOLID, 0.45), alpha(SCRIM_SOLID, 0.05), alpha(SCRIM_SOLID, 0.58), alpha(SCRIM_SOLID, 0.92)] as const;
 const SCRIM_STOPS = [0, 0.3, 0.7, 1] as const;
 // Similar titles on the rail before "See all".
 const SIMILAR_COUNT = 8;

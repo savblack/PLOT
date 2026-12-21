@@ -7,9 +7,9 @@
 // It asks exactly what the live FreePlanChoiceDialog asks, with the same
 // answers: `onChoose` is useFreePlan's `choose`, the rows are the ones the
 // rule allows (trialChoiceOptions), and nothing is picked until the person
-// picks it. As the question it cannot be closed without an answer; the quiet
-// Settings link stays, because sign out, export and delete account live
-// there. With `change` it is the dialog Settings opens to change an earlier
+// picks it. As the question it can be put away (`onDismiss`): with no answer,
+// movies and TV stay free. The quiet Settings link stays, because sign out,
+// export and delete account live there. With `change` it is the dialog Settings opens to change an earlier
 // answer, which can be closed.
 //
 // Mobile: apps/mobile/components/FreePlanChoice.tsx (still the older layout).
@@ -31,12 +31,13 @@ const stay = () => {};
  * @param {{
  *   onChoose: (type: string) => Promise<{ ok: boolean, freeType: string | null, alreadyChosen: boolean }>,
  *   onKeepEverything?: () => void,
+ *   onDismiss?: () => void,
  *   counts?: Partial<Record<import('@plot/core/freeType.js').TypeGroup, number>> | null,
  *   change?: { current: string, onClose: () => void } | null,
  * }} props  `counts`: how many titles each row holds, shown at the end of the
  *   row when given. `change`: changing an earlier answer from Settings.
  */
-export default function TrialStageBChoiceView({ onChoose, onKeepEverything, counts = null, change = null }) {
+export default function TrialStageBChoiceView({ onChoose, onKeepEverything, onDismiss, counts = null, change = null }) {
   const [picked, setPicked] = useState(/** @type {string | null} */ (null));
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState(/** @type {string | null} */ (null));
@@ -69,7 +70,7 @@ export default function TrialStageBChoiceView({ onChoose, onKeepEverything, coun
   };
 
   return (
-    <SettingsStageBDialog variant="sheet" labelledBy={titleId} describedBy={bodyId} onClose={change ? change.onClose : stay} busy={saving} className="tr-choice">
+    <SettingsStageBDialog variant="sheet" labelledBy={titleId} describedBy={bodyId} onClose={change ? change.onClose : onDismiss ?? stay} busy={saving} className="tr-choice">
       <h2 id={titleId} className="tr-choice-title">{change ? C.title : Q.title}</h2>
       <p id={bodyId} className="tr-choice-body">{change ? C.body(FREE_PLAN.names[change.current]) : Q.body}</p>
 
@@ -113,8 +114,9 @@ export default function TrialStageBChoiceView({ onChoose, onKeepEverything, coun
       )}
 
       <p className="tr-terms">
-        {change ? C.note : picked ? `${Q.footnote} ${Q.keeps(FREE_PLAN.names[picked])}` : Q.footnote}
+        {change ? C.note : picked ? `${Q.footnote} ${Q.keeps(FREE_PLAN.names[picked])}` : onDismiss ? `${Q.footnote} ${Q.skipNote}` : Q.footnote}
       </p>
+      {!change && onDismiss && <button type="button" className="tr-settings" disabled={saving} onClick={onDismiss}>{Q.skip}</button>}
       {/* Sign out, export and delete account live there, and stay reachable. */}
       {!change && <Link className="tr-settings" to="/settings">{VIEW_TITLES.settings}</Link>}
     </SettingsStageBDialog>

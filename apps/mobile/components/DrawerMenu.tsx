@@ -25,7 +25,7 @@ import UpgradeSheet from './UpgradeSheet';
 import { useDialog } from './Dialog';
 import { signOutOfPlot } from '../lib/signOut';
 import { PREMIUM_SETTINGS_PATH } from '../lib/premium';
-import { CUSTOM_LOOKS_ENABLED, HIDDEN_NAV_IDS, PUBLIC_PROFILES_ENABLED, SUPPORT_LINK_ENABLED } from '@plot/core/features.js';
+import { CUSTOM_LOOKS_ENABLED, HIDDEN_NAV_IDS, PUBLIC_PROFILES_ENABLED } from '@plot/core/features.js';
 
 // Web's drawer is min(300px, 85vw). The old 58% width was sized for bare labels.
 const DRAWER_W = Math.min(300, Dimensions.get('window').width * 0.85);
@@ -45,7 +45,6 @@ const NAV_ITEMS: { id: string; label: string; path: string; icon: NavIconName; p
 ];
 
 
-const KOFI_URL = 'https://ko-fi.com/J7P123TYGK';
 
 const A = SETTINGS_VIEW.appearance;
 // Web's note beside Mode says "This browser". The phone stores the choice on
@@ -102,11 +101,6 @@ export default function DrawerMenu({ visible, onClose }: DrawerMenuProps) {
 
   const openFeedback = (type: string) =>
     navigate(`/(app)/settings?feedback=${type}`);
-
-  const openSupport = () => {
-    onClose();
-    void Linking.openURL(KOFI_URL).catch(() => {});
-  };
 
   // A family the viewer cannot use never applies: the upgrade sheet opens
   // instead, as on web and in Settings.
@@ -303,7 +297,6 @@ export default function DrawerMenu({ visible, onClose }: DrawerMenuProps) {
                 <View style={styles.menuSection}>
                   <Text style={styles.helpTitle}>{APP_SHELL.helpBuild}</Text>
                   {menuRow({ label: APP_SHELL.giveFeedback, icon: 'feedback', onPress: () => openFeedback('general') })}
-                  {SUPPORT_LINK_ENABLED && menuRow({ label: SETTINGS_VIEW.support.supportPlot, icon: 'support', link: true, onPress: openSupport })}
                 </View>
 
                 <View style={styles.menuSection}>

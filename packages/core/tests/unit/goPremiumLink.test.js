@@ -33,6 +33,6 @@ test('the side-nav chip stays clean: just Go Premium, never the trial line', () 
 test('copy, placements and the click event', () => {
   assert.equal(PLANS_PAGE.goPremium.trial, 'Go Premium · 7 days free');
   assert.doesNotMatch(`${PLANS_PAGE.goPremium.trial} ${PLANS_PAGE.goPremium.plain}`, /—/);
-  assert.deepEqual([...GO_PREMIUM_PLACEMENTS], ['side_nav', 'settings']);
+  assert.deepEqual([...GO_PREMIUM_PLACEMENTS], ['side_nav', 'settings', 'account_menu']);
   assert.equal(EVENTS.PREMIUM_LINK_CLICKED, 'premium_link_clicked');
 });

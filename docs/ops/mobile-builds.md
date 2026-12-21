@@ -67,7 +67,7 @@ over whether enrolment existed. The research doc was right.)
 
 Decided 2026-11-12. An Individual membership publishes under the account
 holder's own legal name, so the seller is Savannah Black, and every legal
-surface Plot ships (`TermsPage.jsx`, `PrivacyPage.jsx`, `CommunityPage.jsx`,
+surface Plot ships (`TermsPage.jsx`, `PrivacyPage.jsx`,
 the marketing site's `terms.html`, `privacy.html` and `community.html`) says
 Plot is operated by Savannah Black. Details are in
 [app-store-listing.md](app-store-listing.md), along with the whole listing.

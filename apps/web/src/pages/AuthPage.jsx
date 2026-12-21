@@ -9,7 +9,7 @@ import PlotLoader from '@plot/ui/PlotLoader.jsx';
 import Turnstile from '../components/Turnstile.jsx';
 import { getPremiumCheckoutIntent, rememberPremiumCheckoutIntent } from '../utils/premiumCheckoutIntent.js';
 import { COMMON } from '../copy/common.js';
-import { COMMUNITY_PAGE_ENABLED, STAGE_B_ENABLED } from '@plot/core/features.js';
+import { STAGE_B_ENABLED } from '@plot/core/features.js';
 import { AUTH_PAGE, MIN_PASSWORD_LENGTH, captchaFailureCopy } from '../copy/authPage.js';
 import { authErrorReason } from '@plot/core/authErrors.js';
 import { FAILED_ACTIONS, reportActionFailure } from '@plot/core/actionFailures.js';
@@ -1112,10 +1112,7 @@ export default function AuthPage({ initialMode = 'signup', stageB = STAGE_B_ENAB
         </div>
 
         <p className="auth-panel-footer">
-          {AUTH_PAGE.termsAgreement} <Link to="/terms">{AUTH_PAGE.terms}</Link>, {COMMUNITY_PAGE_ENABLED
-            ? <Link to="/community">{COMMON.communityStandards}</Link>
-            /* The in-app page is hidden; the agreement still names the standards, on the website. */
-            : <a href="https://theplot.tv/community">{COMMON.communityStandards}</a>} {AUTH_PAGE.and} <Link to="/privacy">{COMMON.privacyPolicy}</Link>.
+          {AUTH_PAGE.termsAgreement} <Link to="/terms">{AUTH_PAGE.terms}</Link>, <a href="https://theplot.tv/community">{COMMON.communityStandards}</a> {AUTH_PAGE.and} <Link to="/privacy">{COMMON.privacyPolicy}</Link>.
         </p>
       </div>
     </div>
