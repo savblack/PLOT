@@ -5,6 +5,13 @@ Tick an item when it is done and add the date. Add new items at the top.
 
 For the full launch pass see [public-launch-checklist.md](public-launch-checklist.md); for the phone see [mobile-device-smoke.md](mobile-device-smoke.md).
 
+## iPhone sign-in and the database memory chart (added 2026-12-21)
+
+Why: the sign-in fixes in #1961 (magic link and Google) are in iPhone build 1.9.0 (19), but nobody has tried them on a real phone. The Supabase memory chart is the only way to see whether the Free plan database is back under its limit; an agent can read the logs but not the chart.
+
+- [ ] iPhone: in TestFlight, install or update Plot to 1.9.0 (19) and sign out. Magic link: enter your email, open the link in the email on the same phone, and check Plot opens signed in. Google: tap Continue with Google, pick your account, and check you land back in Plot signed in. Tell the agent what you see at each step, especially an error or a stuck screen.
+- [ ] Supabase: open the production project's Database report and check that the memory chart is under the limit and not in the red. Tell the agent if it is not.
+
 ## Books, games and anime on production (added 2026-12-21)
 
 Why: they went live on 2026-12-18, but nobody has signed in on production and used them. The pricing page, the live app code and the database were checked from outside; a real session was not.
