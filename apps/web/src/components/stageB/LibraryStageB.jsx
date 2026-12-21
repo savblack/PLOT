@@ -5,9 +5,10 @@
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  filterLibrary, libraryCounts, libraryListCard, libraryPrefsKey, libraryShelves, parseLibraryPrefs, sortLibrary,
+  filterLibrary, libraryCounts, libraryListCard, libraryPrefsKey, libraryShelves, LIBRARY_KINDS, parseLibraryPrefs, sortLibrary,
 } from '@plot/core/libraryStageB.js';
 import { collectionPath, customListKey } from '@plot/core/listCollections.js';
+import { canTrack } from '@plot/core/freeType.js';
 import { canCreateCustomList } from '@plot/core/premium.js';
 import { useApp } from '../../hooks/useApp.js';
 import { readStorage, writeStorage } from '../../utils/storage.js';
@@ -21,7 +22,9 @@ import { HISTORY_STAGE_B } from '@plot/core/copy/historyStageB.js';
 import { SMART_LIST_STAGE_B } from '@plot/core/copy/smartListStageB.js';
 
 export default function LibraryStageB() {
-  const { openPanel, watchlist, watching, history, customLists, profile, user, screenReadOnly } = useApp();
+  const { openPanel, watchlist, watching, history, customLists, profile, user, screenReadOnly, planAccess } = useApp();
+  // The kinds their free plan has made read-only get a quiet tag on their chip.
+  const readOnlyKinds = LIBRARY_KINDS.filter(id => id !== 'all' && !canTrack(planAccess, id));
   const navigate = useNavigate();
   const userId = user?.id ?? null;
   const [kind, setKind] = useState('all');
@@ -65,6 +68,7 @@ export default function LibraryStageB() {
       <TrialStageBReadOnly />
       <LibraryStageBView
         kind={kind}
+        readOnlyKinds={readOnlyKinds}
         onKind={setKind}
         tab={tab}
         onTab={setTab}

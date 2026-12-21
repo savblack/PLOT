@@ -93,6 +93,7 @@
 .tb-wait--short { max-width: 280px; }
 @keyframes tb-pulse { 50% { opacity: 0.6; } }
 .tb-note { margin: 0; font-size: 15px; line-height: 22px; color: var(--text-secondary); }
+.tb-readonly { margin: 0; font-size: 13px; line-height: 18px; color: var(--text-muted); }
 .tb-error { margin: 0; font-size: 13px; line-height: 18px; color: var(--danger); }
 
 /* ── Status ── */
