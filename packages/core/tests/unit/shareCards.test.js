@@ -4,10 +4,11 @@ import test from 'node:test';
 import {
   CARD_IDS, CARD_FORMATS, THRESHOLDS,
   highlightsCard, streakCard, top5Card, buildShareCards, presetIndex, shareCaption, cardFilename, leadWithTop5, monthWrapCard,
-  activityCard, shareCardPalette, crowdCard, genresCard, personCard,
+  activityCard, shareCardPalette, crowdCard, genresCard, personCard, typeCard,
 } from '../../shareCards.js';
 import { detailsKey } from '../../historyStats.js';
 import { SHARE_CARDS } from '../../copy/shareCards.js';
+import { SAMPLE_INSIGHTS } from '../../insights.js';
 import { themeFamilyVariants } from '../../tokens.js';
 
 let nextId = 1;
@@ -92,12 +93,12 @@ test('buildShareCards keeps carousel order and marks availability', () => {
   // Top 5 is hidden for now (TOP_FIVE_ENABLED): by default neither card is built.
   const hidden = buildShareCards({ entries: days(12), year: 2026, now: NOW, topLists: { movies: five, tv: five }, profile: { username: 'sav' } });
   assert.equal(hidden.some(c => c.id === CARD_IDS.TOP5_MOVIES || c.id === CARD_IDS.TOP5_TV), false);
-  assert.deepEqual(cards.map(c => c.id), [CARD_IDS.HIGHLIGHTS, CARD_IDS.STREAK, CARD_IDS.ACTIVITY, CARD_IDS.CROWD, CARD_IDS.TOP5_MOVIES, CARD_IDS.TOP5_TV, CARD_IDS.GENRES, CARD_IDS.PERSON, CARD_IDS.MONTH_WRAP]);
-  assert.deepEqual(cards.map(c => c.available), [true, false, false, false, true, false, false, false, false]);
-  assert.equal(presetIndex(cards, CARD_IDS.TOP5_MOVIES), 4);
+  assert.deepEqual(cards.map(c => c.id), [CARD_IDS.TYPE, CARD_IDS.HIGHLIGHTS, CARD_IDS.STREAK, CARD_IDS.ACTIVITY, CARD_IDS.CROWD, CARD_IDS.TOP5_MOVIES, CARD_IDS.TOP5_TV, CARD_IDS.GENRES, CARD_IDS.PERSON, CARD_IDS.MONTH_WRAP]);
+  assert.deepEqual(cards.map(c => c.available), [true, true, false, false, false, true, false, false, false, false]);
+  assert.equal(presetIndex(cards, CARD_IDS.TOP5_MOVIES), 5);
   assert.equal(presetIndex(cards, 'nope'), 0);
   // The profile's order: both Top 5s first, then the year cards.
-  assert.deepEqual(leadWithTop5(cards).map(c => c.id).slice(0, 3), [CARD_IDS.TOP5_MOVIES, CARD_IDS.TOP5_TV, CARD_IDS.HIGHLIGHTS]);
+  assert.deepEqual(leadWithTop5(cards).map(c => c.id).slice(0, 3), [CARD_IDS.TOP5_MOVIES, CARD_IDS.TOP5_TV, CARD_IDS.TYPE]);
   assert.equal(presetIndex(leadWithTop5(cards), CARD_IDS.TOP5_MOVIES), 0);
 });
 
@@ -222,4 +223,27 @@ test('person card: the most recurring actor, locked under three titles', () => {
   assert.match(c.line, /3 titles this year/);
   assert.equal(c.need.met, true);
   assert.equal(personCard({ entries: es.slice(0, 1), details }).need.met, false);
+});
+
+test('type card: the watching type from Insights, locked under five titles', () => {
+  const genreName = () => 'Horror';
+  const horror = (entries) => withDetails(entries, () => ({ genres: [{ id: 27, name: 'Horror' }], runtime: 95 }));
+  const few = days(3);
+  const locked = typeCard({ entries: few, details: horror(few), genreName, now: NOW });
+  assert.equal(locked.id, CARD_IDS.TYPE);
+  // Behind the lock: the Insights sample, never shareable.
+  assert.equal(locked.sample, true);
+  assert.equal(locked.name, SAMPLE_INSIGHTS.type.name);
+  assert.deepEqual(locked.need, { have: 3, needed: 5, met: false });
+  const many = days(12);
+  const card = typeCard({ entries: many, details: horror(many), genreName, now: NOW });
+  assert.equal(card.need.met, true);
+  assert.equal(card.sample, false);
+  assert.equal(typeof card.name, 'string');
+  assert.ok(card.name.length > 0);
+  assert.ok(Array.isArray(card.reasons));
+  assert.equal(card.year, 2026);
+  assert.equal(shareCaption(card, {}, SHARE_CARDS.captions), `I’m ${card.name} on Plot. https://app.theplot.tv`);
+  assert.equal(SHARE_CARDS.typeTitle('lately', 2026), 'How you watch right now');
+  assert.equal(SHARE_CARDS.typeTitle('year', 2026), 'How you watched in 2026');
 });

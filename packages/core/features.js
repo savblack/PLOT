@@ -40,7 +40,7 @@ export const ALERT_EMAIL_ENABLED = false;
  * INSIGHTS_ENABLED: the Insights page (/insights, mobile (app)/insights) and
  * its menu item on both apps.
  */
-export const INSIGHTS_ENABLED = false;
+export const INSIGHTS_ENABLED = true;
 
 /**
  * NEW_RELEASES_PAGE_ENABLED: the New Releases page (/new-releases, mobile

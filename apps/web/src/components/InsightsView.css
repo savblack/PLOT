@@ -192,3 +192,8 @@ button.ins-row:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .ins-week-bar { width: 100%; max-width: 28px; border-radius: 4px 4px 0 0; background: var(--border-strong); }
 .ins-week-bar--top { background: var(--accent); }
 .ins-week-wd { font-size: 11px; color: var(--text-muted); }
+
+/* Share: "Share a card" sits at the end of the period row; the watching
+   type's own Share closes its side column. Compact, never full width. */
+.ins-share-all { margin-left: auto; white-space: nowrap; width: max-content; }
+.ins-type-share { align-self: flex-end; white-space: nowrap; width: max-content; }

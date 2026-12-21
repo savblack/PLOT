@@ -72,6 +72,15 @@ export const PROFILE_STAGE_B = {
   listCount: LIBRARY_STAGE_B.listCount,
   closeList: PUBLIC_PROFILE_PAGE.showLess,
 
+  // The Insights row under the buttons: the title, and on the right the
+  // watching type the Insights page last worked out (or the Library card's
+  // stand-in until it has).
+  insights: {
+    title: LIBRARY_STAGE_B.page.insights.title,
+    open: LIBRARY_STAGE_B.page.insights.open,
+    typeUnknown: LIBRARY_STAGE_B.page.insights.typeUnknown,
+  },
+
   // States
   loading: 'Loading profile',
   empty: PUBLIC_PROFILE_PAGE.noPublicTitles,

@@ -107,7 +107,7 @@ function PeriodChips({ period, year, onChoose }) {
 
 /* ── The watching type ── */
 
-function TypeCard({ type, history, sample, needed, onFindTitle, year }) {
+function TypeCard({ type, history, sample, needed, onFindTitle, year, onShare }) {
   if (!type) {
     // Not enough logged yet: how far there is to go, and the one step.
     const have = TYPE_MIN_TITLES - needed;
@@ -145,6 +145,11 @@ function TypeCard({ type, history, sample, needed, onFindTitle, year }) {
               <span key={`${m.year}-${m.month}`} className="ins-month"><b>{MONTHS[m.month]}</b> {m.name.replace(/^The /, '')}</span>
             ))}
           </div>
+        )}
+        {onShare && (
+          <button type="button" className="btn btn-secondary btn-sm ins-type-share" onClick={onShare} aria-label={SHARE_CARDS.shareCardAria(type.name)}>
+            <IconShare /> {SHARE_CARDS.share}
+          </button>
         )}
       </div>
     </section>
@@ -308,10 +313,10 @@ function UsualCard({ lines, tag }) {
   );
 }
 
-function HotTakesCard({ takes, tag, openPanel }) {
+function HotTakesCard({ takes, tag, openPanel, onShare }) {
   if (!takes.length) return null;
   return (
-    <Card label={T.hotTakesHeading} tag={tag}>
+    <Card label={T.hotTakesHeading} tag={tag} share={<ShareIcon what={T.hotTakesHeading} onClick={onShare} />}>
       <div className="ins-rows">
         {takes.map(t => {
           const body = (
@@ -331,11 +336,11 @@ function HotTakesCard({ takes, tag, openPanel }) {
   );
 }
 
-function WeekdaysCard({ counts, tag }) {
+function WeekdaysCard({ counts, tag, onShare }) {
   const max = Math.max(...counts);
   if (!max) return null;
   return (
-    <Card label={T.weekdaysHeading} tag={tag}>
+    <Card label={T.weekdaysHeading} tag={tag} share={<ShareIcon what={T.weekdaysHeading} onClick={onShare} />}>
       <div className="ins-week" role="list">
         {counts.map((n, i) => (
           <div key={WEEKDAYS[i]} className="ins-week-day" role="listitem" aria-label={T.weekdayCount(WEEKDAYS[i], n)}>
@@ -406,7 +411,10 @@ export function InsightsPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- genreName reads genreList
     [entries, yearRows, details, genreList, today, topLists, profile],
   );
-  const share = (id) => (shareCards.length && period !== INSIGHT_PERIODS.ALL ? () => setShareCard(id) : null);
+  // The cards are about the calendar year, so a section's own icon hides on
+  // All time. The watching type and "Share a card" are not about the period.
+  const openShare = (id) => (shareCards.length ? () => setShareCard(id) : null);
+  const share = (id) => (period !== INSIGHT_PERIODS.ALL ? openShare(id) : null);
   const type = useMemo(
     () => watchingType(entries, { now: today, details, genreName }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- genreName reads genreList
@@ -463,10 +471,16 @@ export function InsightsPage({
       <div className="ins-head">
         <PeriodChips period={period} year={year} onChoose={onPeriod} />
         {detailsLoading && <span className="ins-loading" aria-live="polite">{T.loading}</span>}
+        {shareCards.length > 0 && (
+          <button type="button" className="btn btn-secondary btn-sm ins-share-all" onClick={openShare(CARD_IDS.TYPE)}>
+            <IconShare /> {SHARE_CARDS.shareACard}
+          </button>
+        )}
       </div>
       <div className="ins-flow">
         <TypeCard type={type} history={history} year={year}
-          needed={Math.max(0, TYPE_MIN_TITLES - entries.length)} onFindTitle={onFindTitle} />
+          needed={Math.max(0, TYPE_MIN_TITLES - entries.length)} onFindTitle={onFindTitle}
+          onShare={type ? openShare(CARD_IDS.TYPE) : null} />
         <StatsCard label={periodLabel} stats={stats} onShare={share(CARD_IDS.HIGHLIGHTS)}
           empty={rows.length === 0 ? (
             <div className="ins-empty-action">
@@ -479,8 +493,8 @@ export function InsightsPage({
         <CrowdCard rows={rows} details={details} onShare={share(CARD_IDS.CROWD)} />
         <PeopleCard rows={rows} details={details} openPanel={openPanel} onShare={share(CARD_IDS.PERSON)} />
         <UsualCard lines={shifts} />
-        <HotTakesCard takes={takes} openPanel={openPanel} />
-        <WeekdaysCard counts={weekdayCounts(rows)} />
+        <HotTakesCard takes={takes} openPanel={openPanel} onShare={share(CARD_IDS.CROWD)} />
+        <WeekdaysCard counts={weekdayCounts(rows)} onShare={share(CARD_IDS.ACTIVITY)} />
       </div>
     </div>
   );

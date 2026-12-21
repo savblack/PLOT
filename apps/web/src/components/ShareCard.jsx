@@ -235,6 +235,21 @@ function Person({ card, story }) {
   );
 }
 
+function WatchingType({ card, story }) {
+  return (
+    <>
+      {/* One line on a post: the full-size title would wrap and push the foot off. */}
+      <div className={`sc-title${story ? '' : ' sc-title--long'}`}>{T.typeTitle(card.basis, card.year)}</div>
+      <div className={`sc-panel sc-type${story ? ' sc-type--story' : ''}`}>
+        <div className="sc-big sc-type-name">{card.name}</div>
+        {card.line && <div className="sc-sub">{card.line}</div>}
+        {card.reasons.length > 0 && <div className="sc-chips sc-type-chips">{card.reasons.map(r => <span key={r} className="sc-chip">{r}</span>)}</div>}
+      </div>
+      <Foot />
+    </>
+  );
+}
+
 function MonthWrap({ card }) {
   const rows = [
     [T.rowTitles, String(card.count)],
@@ -264,7 +279,8 @@ function MonthWrap({ card }) {
 export default function ShareCard({ card, format = 'post', family, nodeRef }) {
   const f = CARD_FORMATS[format] || CARD_FORMATS.post;
   const story = f.id === 'story';
-  const Body = card.id === CARD_IDS.HIGHLIGHTS ? Highlights
+  const Body = card.id === CARD_IDS.TYPE ? WatchingType
+    : card.id === CARD_IDS.HIGHLIGHTS ? Highlights
     : card.id === CARD_IDS.STREAK ? Streak
     : card.id === CARD_IDS.MONTH_WRAP ? MonthWrap
     : card.id === CARD_IDS.ACTIVITY ? Activity
