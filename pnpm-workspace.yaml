@@ -77,13 +77,23 @@ overrides:
   # dependents call any of them (checked 2026-11-14). Same exports and
   # CommonJS build. Remove each once every dependent asks for the new major.
   "glob@>=9.0.0 <14.0.2": 14.0.6
-  "minimatch@>=7.0.0 <11.0.1": 11.0.8
+  "minimatch@>=7.0.0 <11.0.1": 11.0.19
   # react-native 0.86.3 and expo-build-properties 57 depend on semver 7.8.5
   # exactly, so Dependabot cannot move them (alert 144). 7.8.5 has a ReDoS
   # in range parsing (GHSA-rfgr-cjwv-66j6), fixed in 7.8.6, a patch release
   # the rest of the tree already uses. Both only compare version strings
   # Plot supplies at build time. Remove once both ask for 7.8.6 or later.
   "semver@7.8.5": 7.8.6
+  # Alert 135 (GHSA-37g9-w4hg-h9qr, high): ws 8.0.0 to 8.22.x can be made to
+  # exhaust memory by unbounded automatic pong replies. miniflare and
+  # @cloudflare/vite-plugin pin 8.21.0 and 8.22.0 exactly, so Dependabot
+  # cannot move them. Same major; both are Cloudflare local dev tooling
+  # (wrangler and the Vite plugin), never shipped. 7.x is not affected.
+  "ws@>=8.0.0 <8.23.0": 8.23.1
+  # Alert 136 (GHSA-6jpm-p5cq-9q44): terser below 5.51.3 can leak sourcesContent
+  # from an input sourcemap. metro-minify-terser pins 5.51.2 exactly. 5.51.4
+  # is already in the tree for Vite.
+  "terser@<5.51.3": 5.51.4
   # @expo/cli and @expo/code-signing-certificates depend on node-forge.
   # 1.4.0 is still the latest npm release. CVE-2026-85393
   # (GHSA-86w9-cpqp-85rv) lets a nested DigestAlgorithm carry extra elements
