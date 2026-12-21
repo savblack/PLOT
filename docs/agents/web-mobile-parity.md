@@ -182,19 +182,31 @@ search, with the title's genres. Not handled: one lower-case word that is also
 a title ("like it", "like up"), and "like" with a watchlist-only request, which
 ignores the title.
 
+**Subjects and "like a title", iPhone, run in the iOS simulator against Staging
+(2026-12-21)**, iPhone 17 Pro on iOS 27.0, a new Free test account, taps and
+typing through AXe (two letters at a time). The app was the Release build of 18
+Dec with its JavaScript bundle replaced by one built from `main` (nothing native
+changed), not a fresh native build; the original bundle was put back afterwards.
+Seen on screen: "a scary show about high school" gave School Tales the Series
+reading "You asked for scary, about high school", and Edit showed the "About
+high school" chip; "movies like scary movie" gave American Reunion reading "You
+asked for something like Scary Movie". **Not run**: the "Like Scary Movie" chip
+on Edit, "a show like Succession" (the recommendations path), a Premium account
+(five picks), a real iPhone, VoiceOver, and the Stage B Home feed.
+
 **Gaps closed, web, run in a headless browser against Staging (2026-12-21)**,
 two new Free test accounts: "movies like scary movie" gave Not Another Teen
 Movie reading "You asked for something like Scary Movie", with a "Like Scary
 Movie (2026)" chip and no Scary chip on; "a scary show about high school" gave
 All of Us Are Dead reading "You asked for scary, about high school", with TV,
-Scary and "About high school" on. **Not run**: iPhone (typecheck only), a scary
-show "like" a title, Premium.
+Scary and "About high school" on. **Not run**: a scary show "like" a title,
+Premium. The iPhone run is above.
 
 **"Like a title", web, run in a headless browser against Staging
 (2026-12-18)**, a new Free test account: "a show like Succession" gave The
 Sopranos reading "You asked for something like Succession"; Edit showed the
-"Like Succession (2018)" chip and the switch on TV. **Not run**: iPhone
-(typecheck only), "like" with a length or services (the path that reads each
+"Like Succession (2018)" chip and the switch on TV. **Not run**: iPhone (only
+the Scary Movie sentence was run there, see above), "like" with a length or services (the path that reads each
 recommendation's details), the wider keyword search after the recommendations
 run out, a movie asked for like a show, Premium's five picks.
 
@@ -203,8 +215,8 @@ new Free test account: "movies about zoos" gave a pick TMDB tags with "zoo",
 reading "You asked for about zoos" (the wording was then changed to "something
 about zoos" and is covered by a unit test, not re-run on screen); Edit showed
 the "About zoos" chip, and pressing it took the subject off. **Not run**:
-subjects on iPhone (typecheck only), a subject with a mood or a length on
-screen, a show, a watchlist-only request, Premium.
+a subject with a length on web, a watchlist-only request, Premium. A subject
+with a mood on a show was run later, on web and iPhone (see above).
 
 **Web, run in a headless browser against Staging (2026-12-18)**, local dev
 server, a new Free test account. Seen on screen: the box under the Movies / TV
