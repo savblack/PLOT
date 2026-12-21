@@ -1,9 +1,12 @@
 # Switching on "14 days of everything, then keep one for free"
 
-> **Changed on 21 Dec 2026 (migration `20261221100000`).** Every account with no pick now keeps
-> Movies and TV once its 14 days are over, whenever it was created. Nobody meets the
-> "subscribe or pick one" question any more; a different pick is made in Settings. Where this
-> page says an account created after the row "meets the question", read "keeps Movies and TV".
+> **Changed on 21 Dec 2026 (migration `20261221110000`).** An account that has not picked now keeps
+> Movies and TV once its 14 days are over, whenever it was created (before, only an account from
+> before the rule did). The day-15 question stays: an account that has not answered is asked once
+> (`shouldAskFreeType`), and can put it away on a device (Not now); putting it away changes
+> nothing. `my_free_plan()` has a new `picked` key to tell an answer from the default. Where this
+> page says an account created after the row "meets the question", it still does, and the same
+> goes for an older one: both are asked, neither is stopped.
 
 **In plain words:** the free-plan rule is built and switched off. Switching it on is one
 row in the production database. It starts a 14-day clock for every account, so it must

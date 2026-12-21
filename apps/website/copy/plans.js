@@ -107,7 +107,7 @@ export const PLANS_PAGE = {
       {
         label: 'Billing',
         items: [
-          { q: 'How do the 14 days work?', a: 'Every account starts with 14 days of everything: movies and TV, books and audiobooks, and games. No credit card needed. When they end, go Premium to keep tracking everything, or keep one for free: movies and TV, unless you switch to another in Settings.' },
+          { q: 'How do the 14 days work?', a: 'Every account starts with 14 days of everything: movies and TV, books and audiobooks, and games. No credit card needed. When they end, go Premium to keep tracking everything, or pick one to keep for free.' },
           { q: 'Can I switch between monthly and annual?', a: 'Yes, any time, from Manage subscription in Settings.' },
           { q: 'Can I cancel anytime?', a: 'Yes. Cancel from Manage subscription in Settings and keep Premium until the end of the period you’ve paid for.' },
           { q: 'Can I get a refund?', a: 'Every account gets 14 days of everything before it has to choose, so Premium charges aren’t refundable and we don’t refund partial months or years. If you think you were charged by mistake, email support@theplot.tv within 14 days and we’ll look into it. Your consumer-law rights still apply.' },

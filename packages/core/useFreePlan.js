@@ -21,8 +21,10 @@ const RECHECK_MAX_MS = 2_000_000_000;
  * own copy: when it changes (back from checkout) the plan is read again, and
  * a true there opens everything at once.
  *
- * `access.needsChoice` is the cue for the question (the 14 days are over, not
- * Premium, nothing picked). `choose` saves the answer, or with `{ change:
+ * shouldAskFreeType(plan) is the cue for the question (freeType.js; the 14 days
+ * are over, not Premium and nothing answered. `access.needsChoice` is no longer
+ * it: the database reports Movies and TV for an account that has not answered).
+ * `choose` saves the answer, or with `{ change:
  * true }` changes it (once every 30 days; `plan.canChange` and
  * `plan.canChangeAt` say when), and every mounted copy of this hook follows.
  *

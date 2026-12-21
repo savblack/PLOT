@@ -228,7 +228,7 @@ begin
 end $$;
 
 \echo ''
-\echo '=== 14 days over, nothing picked: movies and TV stay open (20261221100000) ==='
+\echo '=== 14 days over, nothing picked: movies and TV stay open (20261221110000) ==='
 -- B has never picked. Their 14 days are over, so B keeps Movies and TV: the
 -- default for an account with no pick, whenever it was created.
 select set_config('request.jwt.claims', '', true) \gset
@@ -236,7 +236,7 @@ delete from public.history h using screen_fixture f
   where h.user_id = 'e4e955fb-19f0-4e7d-b234-29c8eafa88fb' and h.tmdb_id = f.tmdb_id and h.media_type = f.media_type;
 insert into public.free_type_rule (starts_at) values (now() - interval '30 days');
 -- B is a NEW account here: created 20 days ago, after the rule started. Before
--- 20261221100000 only an account from before the rule kept Screen, and this one
+-- 20261221110000 only an account from before the rule kept Screen, and this one
 -- was refused with screen_read_only.
 update auth.users set created_at = now() - interval '20 days' where id = 'e4e955fb-19f0-4e7d-b234-29c8eafa88fb';
 select set_config('request.jwt.claims', '{"sub":"e4e955fb-19f0-4e7d-b234-29c8eafa88fb","role":"authenticated"}', true) \gset
