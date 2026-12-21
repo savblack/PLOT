@@ -128,6 +128,19 @@ CF_ACCOUNT_ID = "6143964fcde2d7c381f189ae2645e563"
 PAGES_PROJECT = "plot"
 ROLLBACK_WINDOW_MINUTES = "30"
 ROLLBACK_MAX_PER_DAY = "3"
+# Automatic database restart (src/dbRestart.js). When the database (REST)
+# check has found production not answering for DB_RESTART_AFTER_MINUTES,
+# restart the Supabase project through the Management API, email, and open
+# an incident issue. At most once every DB_RESTART_COOLDOWN_MINUTES and
+# DB_RESTART_MAX_PER_DAY times a day. Needs the REST check's publishable key
+# (above) and this secret:
+#   npx wrangler secret put SUPABASE_ACCESS_TOKEN   # Supabase personal access token; prefer a scoped
+#                                                   # one, PLOT Production only, allowed to restart it
+# "off" turns it off. Approved by Savannah on 21 Dec 2026.
+DB_RESTART = "on"
+DB_RESTART_AFTER_MINUTES = "15"
+DB_RESTART_COOLDOWN_MINUTES = "120"
+DB_RESTART_MAX_PER_DAY = "3"
 
 # Weekly marketing batch (src/weeklyBatch.js). The third cron above fires at
 # 18:30 and 19:30 UTC on Sunday; the one that is 5:30am Monday in Sydney
