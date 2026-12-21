@@ -1,8 +1,7 @@
 /**
  * The page opened from the Unsubscribe link in the weekly digest email
  * (/newsletter/unsubscribe). The digest is marketing mail with its own consent,
- * separate from streaming alert emails (copy/alertEmail.js): different token,
- * different table, and this page says so by naming only the digest.
+ * separate from any other mail: it names only the digest.
  */
 export const NEWSLETTER_UNSUBSCRIBE = Object.freeze({
   title: 'Stop the weekly digest?',
