@@ -58,7 +58,7 @@ export default function DescribeBar({ request, onSubmit, onClear }: {
         intensity={55}
         tint={dark ? 'systemUltraThinMaterialDark' : 'systemUltraThinMaterialLight'}
         style={[styles.bar, {
-          backgroundColor: dark ? stageBGlass.dark : stageBGlass.light,
+          backgroundColor: stageBGlass(colors, dark),
           borderColor: dark ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.75)',
         }]}
       >

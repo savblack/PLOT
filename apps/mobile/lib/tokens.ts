@@ -27,12 +27,12 @@ export const palettes: { light: Palette; dark: Palette } = {
 export const colors: Palette = palettes.light;
 
 // The glass on Stage B's floating bars (the tab bar and the describe bar above
-// it): the theme's surface, let through enough that the page shows behind it.
-// Always the default Light and Dark surface, whichever Premium theme is on.
-export const stageBGlass = {
-  light: alpha(palettes.light.surface, 0.62),
-  dark: alpha(palettes.dark.surface, 0.4),
-} as const;
+// it): the active theme's surface, let through enough that the page shows
+// behind it. `colors` is the themed palette from useTheme(), so a Premium theme
+// tints the bars with its own ground, as web's --glass-bg does. On the default
+// Light and Dark themes it is the same rgba() the bars always had.
+export const stageBGlass = (colors: Palette, dark: boolean): string =>
+  alpha(colors.surface, dark ? 0.4 : 0.62);
 
 export const radii = {
   sm: 8, // mobile-only; the web theme has no --radius-sm

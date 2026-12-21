@@ -65,7 +65,7 @@ function IconMenu({ color }: { color: any }) {
 // lets the page show through, a faint tint keeps the icons readable on busy
 // posters, and a bright top edge reads as light catching glass.
 function StageBTabBarBackground() {
-  const { resolved } = useTheme();
+  const { colors, resolved } = useTheme();
   const dark = resolved === 'dark';
   return (
     <BlurView
@@ -76,7 +76,7 @@ function StageBTabBarBackground() {
         overflow: 'hidden',
         // Enough body that the grey icons still read over dark artwork (the feeds run
         // full screen under the bar).
-        backgroundColor: dark ? stageBGlass.dark : stageBGlass.light,
+        backgroundColor: stageBGlass(colors, dark),
         borderWidth: 1,
         borderColor: dark ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.75)',
       }]}
