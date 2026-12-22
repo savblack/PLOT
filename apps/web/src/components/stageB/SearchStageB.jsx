@@ -21,8 +21,7 @@ import { PUBLIC_PROFILES_ENABLED } from '@plot/core/features.js';
 import { cleanPickerText } from '@plot/core/pickerFromText.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
 import { DEFAULT_REGION } from '@plot/core/regions.js';
-import { customListKey } from '@plot/core/customLists.js';
-import { collectionPath } from '@plot/core/navigation.js';
+import { collectionPath, customListKey } from '@plot/core/listCollections.js';
 import { smartListRulesFromPicker } from '@plot/core/smartLists.js';
 import { useDescribeSearch } from '@plot/core/useDescribeSearch.js';
 import { SEARCH_STAGE_B } from '@plot/core/copy/searchStageB.js';
@@ -56,8 +55,8 @@ export default function SearchStageB() {
   // The matches belong to the request as typed: change the words and they go.
   const setQuery = (next) => {
     setQueryText(next);
-    if (describe.request && cleanPickerText(next) !== describe.request) describe.clear();
-    else if (describe.status !== 'idle' && describe.status !== 'ok' && describe.status !== 'working') describe.clear();
+    // That covers one still being read, a refused one and a missed one.
+    if (describe.status !== 'idle' && cleanPickerText(next) !== describe.request) describe.clear();
   };
   const [savingList, setSavingList] = useState(false);
   const [kind, setKind] = useState(/** @type {import('@plot/core/searchStageB.js').SearchKindFilter} */ ('all'));
@@ -123,7 +122,11 @@ export default function SearchStageB() {
 
   // A sentence the rules cannot read is kept to be read later only when it is
   // not a title either; a plain title search is never stored.
-  const submitDescribed = () => { void describe.submit(query, { keepMissed: searched && items.length === 0 }); };
+  // Enter again on the request already showing is not a second search.
+  const submitDescribed = () => {
+    if (describe.status === 'ok' && cleanPickerText(query) === describe.request) return;
+    void describe.submit(query, { keepMissed: searched && items.length === 0 });
+  };
   const runAgain = (text) => { setQueryText(text); void describe.submit(text, { rerun: true }); };
   // Smart list rules cannot hold a typed subject or "like a title", so the
   // button is only offered for a request they can.

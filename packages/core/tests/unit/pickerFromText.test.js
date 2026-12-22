@@ -6,8 +6,6 @@ import {
 } from '../../pickerFromText.js';
 import { defaultPickerOptions, PICKER_RUNTIMES, PICKER_EPISODE_RUNTIMES } from '../../tonightPicker.js';
 import { MOODS, MOOD_GENRES, toggleMood, moodOn } from '../../tonightShelves.js';
-import { configure } from '../../config.js';
-import { FAILED_ACTIONS } from '../../actionFailures.js';
 
 // A viewer with services and a watchlist, so "on my services" and "from my
 // watchlist" can be read. The default request for them: a movie, on my

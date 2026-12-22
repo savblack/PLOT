@@ -34,8 +34,19 @@ export function useDescribeSearch({ platform, userId, premium, watchlistItems, w
   // Follow-ups in one sitting share a thread; clearing the request starts another.
   const thread = useRef(/** @type {string|null} */ (null));
   const working = useRef(false);
+  // Bumped by clear(): an answer that arrives after it is not drawn.
+  const run = useRef(0);
 
   useEffect(() => {
+    // Another account: nothing of the last one carries over.
+    thread.current = null;
+    run.current += 1;
+    /* eslint-disable react-hooks/set-state-in-effect -- a reset when the account changes, not a derived value */
+    setAllowance(null);
+    setHistory([]);
+    setRequest(null);
+    setStatus('idle');
+    /* eslint-enable react-hooks/set-state-in-effect */
     if (!userId) return undefined;
     let alive = true;
     fetchSearchAllowance(platform).then(({ allowance: next }) => { if (alive && next) setAllowance(next); });
@@ -47,18 +58,32 @@ export function useDescribeSearch({ platform, userId, premium, watchlistItems, w
   const submit = useCallback(async (/** @type {string} */ typed, /** @type {{ rerun?: boolean, keepMissed?: boolean }} */ { rerun = false, keepMissed = true } = {}) => {
     if (working.current) return 'working';
     working.current = true;
+    const mine = ++run.current;
     setStatus('working');
-    const outcome = await describeSearch(typed, {
-      platform, threadId: thread.current, rerun, keepMissed,
-      readContext: { hasServices: picker.hasServices, hasWatchlist, askModel },
-    });
-    working.current = false;
+    let outcome;
+    try {
+      outcome = await describeSearch(typed, {
+        platform, threadId: thread.current, rerun, keepMissed,
+        readContext: { hasServices: picker.hasServices, hasWatchlist, askModel },
+      });
+    } catch {
+      // Reading and recording both answer rather than throw; this is the net under them.
+      if (mine === run.current) setStatus('idle');
+      return 'empty';
+    } finally {
+      working.current = false;
+    }
+    // The count is the account's whatever happened on screen since.
     if (outcome.admission) {
       const { used, limit, unlimited, threadId } = outcome.admission;
       setAllowance({ used, limit, unlimited });
       if (threadId) thread.current = threadId;
     }
+    // Cleared (or the words changed) while it was being read: draw nothing.
+    if (mine !== run.current) return 'empty';
     if (outcome.status !== 'ok' || !outcome.request) {
+      // A refused request has no matches, so the last request's are put away.
+      if (outcome.status === 'limit' || outcome.status === 'busy') { setRequest(null); picker.backToOptions(); }
       setStatus(outcome.status === 'empty' ? 'idle' : outcome.status);
       return outcome.status;
     }
@@ -67,10 +92,11 @@ export function useDescribeSearch({ platform, userId, premium, watchlistItems, w
     if (premium) setHistory(now => recentSearchTexts([{ request_text: outcome.text }, ...now.map(text => ({ request_text: text }))]));
     picker.applyRequest(outcome.request.options, 'five');
     return 'ok';
-  }, [platform, premium, picker.hasServices, picker.applyRequest, hasWatchlist, askModel]); // eslint-disable-line react-hooks/exhaustive-deps -- the two picker members are stable; the picker object is new every render
+  }, [platform, premium, picker.hasServices, picker.applyRequest, picker.backToOptions, hasWatchlist, askModel]); // eslint-disable-line react-hooks/exhaustive-deps -- the two picker members are stable; the picker object is new every render
 
   const clear = useCallback(() => {
     thread.current = null;
+    run.current += 1;
     setRequest(null);
     setStatus('idle');
     picker.backToOptions();

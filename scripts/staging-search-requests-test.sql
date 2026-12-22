@@ -260,6 +260,7 @@ delete from public.search_requests where user_id = :A and request_text = 'filler
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"467ce784-39eb-480e-8593-4632667fc9c3","role":"authenticated"}';
 select (public.record_search_request('web', 'kept for history', true) ->> 'allowed')::boolean as hist_ok \gset
+select case when :'hist_ok'::boolean then 'PASS' else 'FAIL' end || '  a search is recorded again once the filler is gone';
 
 \echo ''
 \echo '=== kept for 90 days, then gone ==='
@@ -276,6 +277,12 @@ set local request.jwt.claims = '{"sub":"467ce784-39eb-480e-8593-4632667fc9c3","r
 select case when (select count(*) from public.search_requests) > 0
             then 'PASS' else 'FAIL' end || '  Free reads its own rows too, so its data export is complete';
 reset role;
+update public.search_requests set created_at = now() - interval '89 days' where user_id = :A;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"467ce784-39eb-480e-8593-4632667fc9c3","role":"authenticated"}';
+select case when (select count(*) from public.search_requests) > 0
+            then 'PASS' else 'FAIL' end || '  a search from 89 days ago is still read';
+reset role;
 update public.search_requests set created_at = now() - interval '91 days', day = day - 91 where user_id = :A;
 select count(*) as old_rows from public.search_requests where user_id = :A \gset
 set local role authenticated;
@@ -287,7 +294,14 @@ reset role;
 select case when :'fresh_ok'::boolean
                   and (select count(*) from public.search_requests where user_id = :A) = 1
             then 'PASS' else 'FAIL' end || '  the next search deletes the account''s rows older than 90 days';
--- The nightly job's statement, as scheduled (cron-history-purge).
+-- The nightly job carries the statement wherever the job exists (a project
+-- without cron-history-purge has nothing to alter, and the two checks above hold).
+select case when not exists (select 1 from cron.job where jobname = 'cron-history-purge')
+                  or exists (select 1 from cron.job where jobname = 'cron-history-purge'
+                             and command like '%delete from cron.job_run_details%'
+                             and command like '%delete from public.search_requests where created_at < now() - interval ''90 days''%')
+            then 'PASS' else 'FAIL' end || '  cron-history-purge keeps its own purge and gains the 90-day delete';
+-- The same statement, run here.
 insert into public.search_requests (user_id, platform, request_text, understood, day, created_at)
 values (:B, 'web', 'long ago', false, (now() - interval '120 days')::date, now() - interval '120 days');
 delete from public.search_requests where created_at < now() - interval '90 days';

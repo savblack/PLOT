@@ -138,6 +138,32 @@ Settings gaps, rechecked against the code:
   `lib/shareCalendarFile.ts`). Do not ship this branch over the air to old
   builds. Static checks only, not run on a device.
 
+### The typed search replaced Decide (22 Dec 2026)
+
+The Decide page is gone from both apps: web's `/tonight` opens Search, the
+iPhone's `tonight` route opens Home, and neither menu lists it. The typed
+request is the web Search page's own field (Enter sends it; typing alone is a
+title search) and the describe bar on iPhone Home. Both go through
+`@plot/core/useDescribeSearch.js` and `describeSearch.js`: the sentence is read
+with the rules below, counted on the account (`record_search_request`,
+`search_requests`), and drawn by the picker. Free gets 3 a day on web and 5 on
+iPhone, counted apart; Premium and the first 14 days have no limit. Every
+account gets up to five matches a search. What was typed is kept 90 days.
+
+Web only so far: Premium's list of recent searches under the field, and "Save
+as smart list" on the matches (offered when the request has no typed subject
+and no "like a title", which smart list rules cannot hold). The iPhone describe
+sheet has neither; it needs a design first.
+
+**Web, seen in Storybook only (2026-12-22)**, desktop and phone width: the
+count under the field, the matches, the day's limit with Go Premium, and
+Premium's recent searches. **Not run**: the real flow in a browser against
+Staging (the table is not on Staging until this merges), and nothing on an
+iPhone or simulator (typecheck and lint only).
+
+The sections below describe how a sentence is read. Where they say "Decide",
+"the free-pick gate" or "one pick a day", that screen and that limit are gone.
+
 ### Decide from a typed sentence: the mood guess is iPhone only, on purpose
 
 Typing a request into Decide ("a funny movie under 2 hours") is on both apps.
