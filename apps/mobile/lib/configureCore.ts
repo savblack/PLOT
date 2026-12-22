@@ -120,7 +120,7 @@ configure({
       opened:              EVENTS.TONIGHT_PICK_OPENED,
       search_saved:        EVENTS.TONIGHT_SEARCH_SAVED,
       saved_search_opened: EVENTS.TONIGHT_SAVED_SEARCH_OPENED,
-      // A Describe search (iPhone only; the web app has none).
+      // A Describe search (iPhone only; web counts nothing).
       described:           EVENTS.TONIGHT_REQUEST_DESCRIBED,
     }[action];
     if (name) track(name, props);

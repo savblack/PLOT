@@ -182,8 +182,32 @@ The Decide page is gone from both apps: web's `/tonight` opens Search, the
 iPhone's `tonight` route opens Home, and neither menu lists it. For a few hours
 on 22 Dec 2026 (#2070) the typed request was on both apps. Savannah then cut it
 from the web app the same day: it is **Describe search**, in the describe bar
-on iPhone Home, and the web Search page is an ordinary title search that is
-never counted or limited.
+on iPhone Home. The web app has one search, and nothing in it is named,
+counted or limited.
+
+Later the same day she settled what web does with a sentence: "we don't
+distinguish ordinary search and enhanced search, it's just all search". So the
+web Search page reads what is typed with the same free rules and, when it
+reads as a request ("a funny movie under 2 hours"), draws up to five titles
+that fit under a plain "Matches" heading
+(`@plot/core/searchMatches.js`, `useSearchMatches`). It never calls
+`record_search_request`, never reads the allowance, keeps nothing, and shows
+no hint, count, limit card or Premium line. When it has nothing, it draws
+nothing.
+
+`searchMatchesPlacement(text, titles)` in the same file is the whole "should
+the matches show" rule, and it has no React in it so the iPhone Search screen
+can use it later:
+
+- The rules must have set two or more things, or one with no word left over,
+  and at least one of them must say what is wanted (a mood, a length, a
+  decade, a language, a score, a format). "Movie", "for the family" and "on my
+  services" alone draw whatever is popular, so they do not count.
+- A title found by name that is the text almost exactly wins: "Scary Movie"
+  reads as a scary movie and shows only its title results.
+- If a title found by name holds every word typed, the results by name stay
+  first and the matches go under them. If none does, the matches go first and
+  the results by name follow under "By name".
 
 The iPhone bar goes through `@plot/core/useDescribeSearch.js` and
 `describeSearch.js`: the sentence is read with the rules below (and the phone's

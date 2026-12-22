@@ -10,7 +10,7 @@
  * 2 hours", Figma "Proposal / Home feed · Describe it"). Its answers open as a
  * third tab, "Matches", in the same cards. This is Describe search, which
  * replaced the Decide screen (22 Dec 2026) and is on iPhone only: the web app
- * has ordinary title search. @plot/core/useDescribeSearch.js reads the
+ * has one search that is never counted. @plot/core/useDescribeSearch.js reads the
  * sentence on the phone, counts it on the account (Free: 5 a day; Premium and
  * the first 14 days: no limit) and draws the matches. When the day's Describe
  * searches are used the Matches tab says so, and that searching by title is

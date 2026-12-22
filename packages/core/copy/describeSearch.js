@@ -1,6 +1,7 @@
 // Describe search: type what you feel like ("a funny movie under 2 hours") and
 // get matches. iPhone only since 22 Dec 2026 (Savannah): the web app has
-// ordinary title search, which is never limited and is never called this.
+// one search, which is never limited and is never called this (a sentence
+// typed there gets matches too, uncounted: core/searchMatches.js).
 //
 // One name for the limited thing, used wherever it shows: the count above the
 // keyboard, the card when the day's allowance is used, and the Premium

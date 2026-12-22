@@ -1,6 +1,6 @@
 /**
  * Describe search as state, for the iPhone Home describe bar (iPhone only
- * since 22 Dec 2026; the web app has ordinary title search). describeSearch.js
+ * since 22 Dec 2026; web's Search is not counted; see searchMatches.js). describeSearch.js
  * reads and counts a request; the matches are the picker's (useTonightPicker).
  *
  * Free accounts get a daily allowance counted on the account (5 a day);

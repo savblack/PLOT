@@ -3,7 +3,7 @@
  * count it on the account, and say what the screen should do next. The iPhone
  * Home describe bar comes through here (useDescribeSearch.js), so a search is
  * recorded once and counted once. iPhone only since 22 Dec 2026 (Savannah):
- * the web app has ordinary title search and nothing else.
+ * web's Search is never counted (its uncounted matches are searchMatches.js).
  *
  * Reading is the free rules in pickerFromText.js first. The iPhone passes
  * `askModel` (the phone's own language model, for a mood the rules missed).

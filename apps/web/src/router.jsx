@@ -147,7 +147,7 @@ const router = createBrowserRouter([
       { path: 'home',     element: wrap(<HomeStageB />) },
       { path: 'new-releases', element: gated(NEW_RELEASES_PAGE_ENABLED, <NewReleasesView />) },
       // Decide was a page of its own until 22 Dec 2026. Old links and bookmarks
-      // land on Search (a title search; Describe search is on iPhone only).
+      // land on Search (never counted; Describe search is on iPhone only).
       { path: 'tonight',  element: <Navigate to="/search" replace /> },
       { path: 'calendar', element: wrap(<CalendarStageB />) },
       { path: 'watching', element: <Navigate to="/my-lists" replace /> },
