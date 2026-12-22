@@ -1,0 +1,3 @@
+/* "Go Premium" inside the read-only sentence: the accent as small text, underlined so it reads as a link. */
+.read-only-go { color: var(--accent-text); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
+.read-only-go:hover { color: var(--text-primary); }

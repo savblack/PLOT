@@ -51,7 +51,8 @@ export default function EpisodeAlertsCard({ show }) {
     if (!profile?.calendar_token) {
       // The private link is made (and can be revoked) in Settings.
       track(EVENTS.TITLE_CALENDAR_ACTION, { action: 'subscribe_setup' });
-      navigate('/settings?section=connections');
+      // all=1: the full section. Stage B Settings shows only imports without it.
+      navigate('/settings?section=connections&all=1');
       return;
     }
     await navigator.clipboard?.writeText(edgeFunctionUrl('calendar-feed', { token: profile.calendar_token }));

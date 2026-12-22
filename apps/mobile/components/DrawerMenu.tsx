@@ -6,6 +6,7 @@ import { useRef, useEffect, useMemo, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, usePathname } from 'expo-router';
 import { APP_SHELL } from '@plot/core/copy/appShell.js';
+import { COMMON } from '@plot/core/copy/common.js';
 import { SETTINGS_VIEW } from '@plot/core/copy/settingsView.js';
 import { titleForView } from '@plot/core/navigation.js';
 import { THEME_FAMILIES, THEME_MODES, isPremiumFamily, type ThemeFamily } from '@plot/core/themes.js';
@@ -181,7 +182,7 @@ export default function DrawerMenu({ visible, onClose }: DrawerMenuProps) {
     <>
     <Animated.View style={[styles.root, { opacity: overlayO }]} pointerEvents="box-none">
       {/* Dimmed overlay — tap to close */}
-      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel={COMMON.close} />
 
       {/* Drawer panel */}
       <Animated.View
@@ -434,7 +435,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.surfaceSunken,
   },
-  modeButton: { flex: 1, height: 30, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' },
+  modeButton: { flex: 1, minHeight: 30, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' },
   modeButtonActive: { backgroundColor: colors.surface },
   modeText: { fontFamily: fontFamily.sansBold, fontSize: 11.5, color: colors.textSecondary },
   modeTextActive: { color: colors.textPrimary },

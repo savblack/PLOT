@@ -1,3 +1,5 @@
+import { renderTrailerEmbed, trailerVideoId } from './articleBody.js';
+
 // "the week": the Monday roundup, published on What's On as its own section.
 //
 // An issue is a marketing_posts row like any other long-form piece
@@ -25,7 +27,6 @@ const SAVE_SRC = 'whats_on_week';
 
 const GIF_LINE = /^GIF:\s+\S.+$/;
 const IMAGE_BLOCK = /^!\[([^\]]*)\]\(([^)\s]+)\)$/;
-const TRAILER_BLOCK = /^TRAILER: https:\/\/www\.youtube\.com\/watch\?v=([A-Za-z0-9_-]{11})$/;
 const HEADING_BLOCK = /^(#{1,3})\s+(.+)$/;
 const CAPTION_PREFIX = 'Image: ';
 const CREDIT_PREFIX = 'Chart and title artwork:';
@@ -156,8 +157,8 @@ export const THE_WEEK_CSS = `
   .post-body.tw .tw-fig img { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--hair); }
   .post-body.tw p.tw-cap, .post-body.tw p.tw-credit { font-size: 0.78rem; line-height: 1.5; color: var(--mut); margin-bottom: 22px; }
   .post-body.tw p.tw-credit { margin-top: 28px; }
-  .post-body.tw .tw-video { position: relative; width: 100%; aspect-ratio: 16/9; margin: 0 0 16px; border-radius: 12px; overflow: hidden; background: var(--inkfill); }
-  .post-body.tw .tw-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+  .post-body .tw-video { position: relative; width: 100%; aspect-ratio: 16/9; margin: 0 0 16px; border-radius: 12px; overflow: hidden; background: var(--inkfill); }
+  .post-body .tw-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
   .post-body.tw ol, .post-body.tw ul { margin: 0 0 24px; padding-left: 1.4em; color: var(--body); font-size: 1.06rem; }
   .post-body.tw li { margin-bottom: 8px; }
 `;
@@ -178,10 +179,8 @@ export const renderTheWeekBlock = (text, { lede = false, saveSrc = SAVE_SRC } = 
     if (!image[2].startsWith(IMAGE_HOST)) return '';
     return `<figure class="tw-fig"><img src="${esc(image[2])}" alt="${esc(image[1])}" loading="lazy"></figure>`;
   }
-  const trailer = raw.match(TRAILER_BLOCK);
-  if (trailer) {
-    return `<div class="tw-video"><iframe src="https://www.youtube-nocookie.com/embed/${trailer[1]}?rel=0" title="Watch the official trailer" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div>`;
-  }
+  const trailerId = trailerVideoId(raw);
+  if (trailerId) return renderTrailerEmbed(trailerId);
   const heading = lines.length === 1 ? raw.match(HEADING_BLOCK) : null;
   if (heading) return `<h2>${inline(heading[2])}</h2>`;
   if (raw.startsWith(CAPTION_PREFIX)) return `<p class="tw-cap">${inline(raw)}</p>`;
@@ -198,7 +197,7 @@ export const renderTheWeekBlock = (text, { lede = false, saveSrc = SAVE_SRC } = 
 /** A block's words with the markdown taken out, for word counts and excerpts. */
 export const theWeekPlainText = (text) => {
   const raw = String(text ?? '').trim();
-  if (IMAGE_BLOCK.test(raw) || TRAILER_BLOCK.test(raw) || GIF_LINE.test(raw)) return '';
+  if (IMAGE_BLOCK.test(raw) || trailerVideoId(raw) || GIF_LINE.test(raw)) return '';
   return raw
     .replace(/^#{1,3}\s+/, '')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, '')

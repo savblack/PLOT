@@ -48,7 +48,7 @@ export function TrialStageBReadOnlyView({ group = 'screen', onSeePremium }) {
   const title = R.title(FREE_PLAN.names[group]);
   return (
     <section className="tr-notice" aria-label={title}>
-      <h2 className="tr-notice-title"><span>{title}</span><span className="tr-tag">{R.tag}</span></h2>
+      <h2 className="tr-notice-title"><span>{title}</span></h2>
       <p className="tr-notice-body">{R.body[group]}</p>
       <div className="tr-notice-actions">
         <button type="button" className="tr-btn tr-btn--primary" onClick={onSeePremium}>{R.seePremium}</button>

@@ -1,7 +1,7 @@
 ---
 status: active
 owner: Savannah Black
-last_reviewed: 2026-11-21
+last_reviewed: 2026-12-22
 ---
 
 # Shared Design System
@@ -9,6 +9,11 @@ last_reviewed: 2026-11-21
 Plot uses one visual foundation across the app and the marketing site. The surfaces
 do not need identical layouts, but they share the same brand mark, typography,
 color roles, spacing rhythm, radii, motion language, and core control patterns.
+
+**iPhone (Savannah, 22 Dec 2026):** the iPhone app shares the identity and the color
+rules, not the controls. Its navigation and controls follow iOS convention, and the rules
+below that describe a control's shape or position are web rules. See
+[On iPhone](#on-iphone).
 
 The system is **warm, flat and quiet.** The ground is cream, the ink is a soft charcoal,
 and structure comes from two creams and hairline borders, not from depth or color.
@@ -31,7 +36,7 @@ are the ones that get broken:
    when an element would otherwise be lost against what is behind it. Never a shadow on text.
 5. **One pink chip per panel.** Sage chips repeat freely; they are labels, not signals.
 6. **Buttons are compact pills sized to their label**, never full-width (one exception for
-   sheets, below).
+   sheets, below). Web and website only; iPhone button size follows iOS.
 7. **Charcoal says what, sage says which kind, pink says the one that matters.**
 
 ## The warm palette
@@ -310,22 +315,52 @@ Marketing in `apps/website/ui.css`, the app in `app.css` and co-located componen
   right, each pass in the next color (charcoal, grey, pink, grey). Use it rather than a
   one-off spinner on branded surfaces.
 - **Icons** stay monochrome and lightweight until hover, focus or active state.
-- **Buttons are compact and sized to their label, never full-width.** The one exception
+- **Buttons are compact and sized to their label, never full-width** (web and website;
+  on iPhone a full-width main button in a sheet or form is normal). The one exception
   is a bottom sheet's action row: when a sheet ends in a pair of actions they may share
   the row in equal widths inside the sheet's padding. A row of two, not one stretched
   button, and for sheets only (Savannah, 2 Oct 2026).
 - **Customize**, on every page that has one (Home, My Lists), is a quiet text action
-  centered at the foot of the page, at every width and on both apps. Not in the title
-  bar, a top toolbar or a side card (Savannah, 12 Nov 2026).
-- **Pop-up headers** (dialogs, bottom sheets, full-page sheets) are the same on web and
-  mobile: the title on the left, the word Cancel on the right (Savannah, 12 Nov 2026).
+  centered at the foot of the page, at every width on web. Not in the title
+  bar, a top toolbar or a side card (Savannah, 12 Nov 2026). On iPhone it goes where iOS
+  would put it.
+- **Pop-up headers** on web (dialogs, bottom sheets, full-page sheets): the title on the
+  left, the word Cancel on the right (Savannah, 12 Nov 2026). This covered iPhone too
+  until 22 Dec 2026; iPhone sheets and alerts now use the system's own header and buttons.
   - A picker that applies as you tap says Done instead of Cancel.
   - The header never holds Save. A pop-up that edits something has its one main button
     bottom right, and nothing is kept until it is pressed.
   - A confirm pop-up ends in Cancel and the action side by side, with no header Cancel.
   - The title panel and other long-form panels keep their ✕ over the artwork.
-  - Components: web `SheetHeader` / `ResponsiveDialog` / `DialogActions`; mobile
-    `ModalHeader` / `PageSheet` / `BottomSheet` / `useDialog`.
+  - Components: `SheetHeader` / `ResponsiveDialog` / `DialogActions`. The iPhone's
+    `ModalHeader` / `PageSheet` / `BottomSheet` / `useDialog` still exist and are being
+    replaced by system sheets and alerts; do not extend or restyle them.
+
+### On iPhone
+
+Decided 22 Dec 2026: share behavior, not screens
+([ADR 0002](../adr/0002-share-behavior-not-screens.md)). The order of work is in
+[`docs/ops/iphone-system-ui-plan.md`](../ops/iphone-system-ui-plan.md).
+
+- **The system draws the chrome.** Tab bar, headers and back, search field, sheets,
+  alerts, menus, text fields, switches and chrome icons (SF Symbols) are Apple's. Text
+  follows the phone's text size setting (Dynamic Type). Do not redraw any of them, and do
+  not port a web layout or a web control.
+- **Plot draws the content and the identity.** These stay: the lowercase plot wordmark
+  (`PlotWordmark`, from `packages/core/wordmark.js`), the app icon and its alternates,
+  the `PlotLoader`, the one 2:3 poster for every media, lists, title pages, share cards,
+  the tokens in `tokens.js` (cream ground, charcoal ink, sage for availability), and the
+  brand color on the primary action.
+- **The color rules above still apply to everything Plot draws**: the accent is earned
+  and marks the primary action, delete and sign out are the danger red (the system
+  destructive style in an alert), genre tags and sage chips as described.
+- **System surfaces use Apple's materials.** Bars, sheets and alerts take the system's
+  light and dark, and a Premium theme reaches them only through the tint color. The warm
+  palette is for content.
+- **System text is plain text.** A system alert or header title says "Plot"; the
+  lowercase mark is only for the drawn wordmark.
+- **Glass on floating bars** (18 Dec 2026) becomes the system tab bar's job. Do not
+  polish the hand-built blur bars.
 
 ## Accessibility contract
 
@@ -391,12 +426,15 @@ uses `--accent`, one pink on both apps) and otherwise reserved for interaction a
   "NOT USED". Do not re-propose a shape per media.
 - **Shared building blocks:** `PlotLogo` for the wordmark, `PlotLoader` for loading, and
   the same button families, input treatments, chips, legal-page layouts and quiet
-  empty-state tone on both surfaces.
+  empty-state tone on the web app and the website.
 
 ## Surface ownership
 
 - **Always shared:** logo, loader, typography, color roles, spacing rhythm, radii,
-  borders, the accent and shadow rules, buttons, inputs, link treatment.
+  borders, the accent and shadow rules.
+- **Shared on web and the website only:** buttons, inputs, link treatment.
+- **iPhone:** navigation, bars, sheets, alerts, menus, text fields and chrome icons are
+  the system's ([On iPhone](#on-iphone)).
 - **Shared with freedom:** poster walls, hero art, editorial copy and empty-state
   illustration may vary if they sit on the shared tokens.
 - **App-specific:** app shell, tab bars, guide rails, calendar controls, media chips,
@@ -404,7 +442,7 @@ uses `--accent`, one pink on both apps) and otherwise reserved for interaction a
 - **Marketing-specific:** campaign storytelling, large hero composition, conversion sections.
 
 Keep these aligned first whenever the system moves: auth pages, the public
-placeholder/profile route, the app shell header and drawer, legal/support pages, and
+placeholder/profile route, the web app shell header and drawer, legal/support pages, and
 logo and loader usage everywhere.
 
 ## Changing the system

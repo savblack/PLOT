@@ -23,6 +23,11 @@
  *   Platform seam — whether the app is on screen, and a way to hear it change
  *   (see appVisibility.js). Web needs none: the browser's document is read when
  *   this is unset. React Native has no document, so mobile passes AppState here.
+ * @property {() => { platform: 'web' | 'ios', deviceClass?: 'desktop' | 'phone' | 'tablet' | null, os?: string | null, browser?: string | null, appVersion?: string | null }} [clientInfo]
+ *   Platform seam: which app this is and what kind of device it is on. Read
+ *   when feedback or a report is sent (clientContext.js), so the owner can see
+ *   where it came from without the person being asked. Family names only: no
+ *   device model, no raw User-Agent.
  * @property {boolean} [importAnnotationsEnabled] Enable only after annotation storage and review are verified.
  * @property {boolean} [tvTimeImportEnabled] Both apps and the import-worker turn this on unless their
  *   own setting is 'false'. It also needs importEventsEnabled. Verified against sample files only.
@@ -109,11 +114,15 @@
  *   Analytics seam — fired when a written review (a history note) is saved
  *   with new text, from useHistory's two write paths. Carries a length bucket,
  *   never the text: reviews are user content.
- * @property {(payload: { action: 'drawn' | 'opened' | 'search_saved' | 'saved_search_opened' | 'described', fields?: string[], field_count?: number, used_model?: boolean, platform?: 'ios' | 'web', rerun?: boolean, searches_left?: number | null, mode?: string, media_type?: string, result_count?: number, reroll?: boolean, only_watchlist?: boolean, only_services?: boolean, genre_count?: number, min_score?: number|null, max_minutes?: number|null, era?: string, tmdb_id?: number, position?: number }) => void} [onTonightPicker]
+ * @property {(payload: { action: 'drawn' | 'opened' | 'search_saved' | 'saved_search_opened' | 'described', fields?: string[], field_count?: number, used_model?: boolean, platform?: 'ios', searches_left?: number | null, mode?: string, media_type?: string, result_count?: number, reroll?: boolean, only_watchlist?: boolean, only_services?: boolean, genre_count?: number, min_score?: number|null, max_minutes?: number|null, era?: string, tmdb_id?: number, position?: number }) => void} [onTonightPicker]
  *   Analytics seam — the Tonight picker, from useTonightPicker: a draw (first
  *   spin or reroll; result_count 0 is an empty result), a pick opened, and
  *   saved searches. Picker settings are reported as shapes (counts, booleans),
  *   not the genre ids themselves.
+ * @property {() => void} [onRecentSearchOpened]
+ * @property {(payload: { tmdb_id: number, media_type: string, position?: number, result_count: number }) => void} [onSearchMatchOpened]
+ *   Analytics seam — a title was opened from the matches Search draws when
+ *   the text reads as a request (searchMatches.js). Never the words typed.
  * @property {(payload: { tmdb_id: number | null, season: number, episode: number, position: number, result_count: number, query_length: number, total_seasons: number }) => void} [onEpisodeSearch]
  *   Analytics seam — fired from useEpisodeSearch when a person opens an
  *   episode they found by title. Carries the query's length, never its text.
@@ -174,6 +183,8 @@ const defaults = {
   onLoadFailed: undefined,
   onReview: undefined,
   onTonightPicker: undefined,
+  onRecentSearchOpened: undefined,
+  onSearchMatchOpened: undefined,
   onEpisodeSearch: undefined,
   onAwardsShown: undefined,
   onImport: undefined,

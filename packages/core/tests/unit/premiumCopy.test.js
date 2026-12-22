@@ -9,7 +9,7 @@ const TRIAL = '7-day free trial for new subscribers. You won’t be charged unti
 
 test('premium price copy is US$3/month or US$24/year, taxes included', () => {
   assert.equal(PLANS_PAGE.premium.priceSummary, '$3/month or $24/year');
-  assert.equal(PLANS_PAGE.premium.priceTerms, 'US$3/month or US$24/year, taxes included');
+  assert.equal(PLANS_PAGE.premium.priceTerms, '$24 a year or $3 a month, taxes included');
   assert.equal(PLANS_PAGE.premium.monthlyBilled, 'US$3 billed monthly · taxes included');
   assert.equal(PLANS_PAGE.premium.annualBilled, 'US$24 billed yearly · taxes included');
   assert.equal(PLANS_PAGE.premium.price, '$3');
@@ -127,9 +127,10 @@ test('free stays free and does not inherit the premium trial', () => {
   assert.doesNotMatch(free.a, /follow|profile/i);
 });
 
-test('smart lists are a Premium benefit that exists', () => {
+test('smart lists are available on both plans', () => {
   const smart = PLANS_PAGE.premiumFeatures.find(item => item.id === 'smartLists');
-  assert.equal(smart.live, true);
+  assert.equal(smart, undefined);
+  assert.equal(PLANS_PAGE.comparison.groups.flatMap(group => group.rows).find(row => row.label === 'Smart lists').free, true);
   assert.ok(PLANS_PAGE.upgradeSheet.reasons.smartLists);
 });
 
@@ -143,13 +144,14 @@ test('the plans FAQ states the refund policy and keeps consumer-law rights', () 
 
 test('the upgrade sheet states the same prices and trial as the plans page', () => {
   const S = PLANS_PAGE.upgradeSheet;
-  // US$3 a month and US$24 a year, as premium.priceTerms says. If the price
-  // moves, every one of these has to move with it.
-  assert.match(PLANS_PAGE.premium.priceTerms, /US\$3\/month or US\$24\/year, taxes included/);
+  // $3 a month and $24 a year, as premium.priceTerms says. If the price
+  // moves, every one of these has to move with it. Inside the sheet the price
+  // is written one way, "$24", on the plan row and in the line under the button.
+  assert.match(PLANS_PAGE.premium.priceTerms, /\$24 a year or \$3 a month, taxes included/);
   assert.equal(S.yearlyPrice, '$24 a year');
   assert.equal(S.monthlyPrice, '$3 a month');
-  assert.equal(S.price.yearly, 'US$24 a year, taxes included. Cancel anytime.');
-  assert.equal(S.price.monthly, 'US$3 a month, taxes included. Cancel anytime.');
+  assert.equal(S.price.yearly, `${S.yearlyPrice}, taxes included. Cancel anytime.`);
+  assert.equal(S.price.monthly, `${S.monthlyPrice}, taxes included. Cancel anytime.`);
   // The trial version is the same sentence with "Then" in front, never a different price.
   assert.equal(S.afterTrial.yearly, `Then ${S.price.yearly}`);
   assert.equal(S.afterTrial.monthly, `Then ${S.price.monthly}`);
@@ -190,7 +192,7 @@ test('what everyone is shown promises the 14 days, never the 7-day card trial', 
 test('the Free plan says what is kept after the 14 days', () => {
   const free = PLANS_PAGE.faqs.find(item => item.q === 'What happens to Free?');
   assert.match(free.a, /14 days of everything/);
-  assert.match(free.a, /movies and TV, books and audiobooks, or games/);
+  assert.match(free.a, /movies and TV, books and audiobooks, games, or anime and manga/);
   assert.match(free.a, /read-only, nothing you saved is removed/);
   assert.match(free.a, /once every 30 days/);
   assert.equal(PLANS_PAGE.freeIntro, '14 days of everything');

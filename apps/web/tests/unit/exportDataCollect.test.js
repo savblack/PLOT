@@ -177,6 +177,9 @@ test('runDataExport includes Watch together rows and shared lists the user is a 
   assert.deepEqual(orders.user_custom_list_members, ['list_id']);
   assert.deepEqual(orders.watch_together_sessions, ['id']);
   assert.deepEqual(orders.watch_together_links, ['user_id']);
+  // account_free_type is keyed by user_id and has no id column. Sorting it by
+  // the default `id` made the real database refuse the whole export.
+  assert.deepEqual(orders.account_free_type, ['user_id']);
 });
 
 test('runDataExport skips Watch together tables that do not exist yet', async () => {

@@ -43,9 +43,9 @@ export const SETTINGS_VIEW = {
     freePlan: 'Your plan: Free',
     active: 'Active',
     intro: 'A movie that fits your evening. A new episode you won’t miss.',
-    // Keep this list aligned with PLANS_PAGE.planSummary — SettingsBilling also
-    // reads the plans catalog for price copy so the two surfaces cannot drift.
-    features: ['Unlimited described searches', 'Unlimited and smart lists', 'Live calendar subscription', 'Every theme, in light and dark'],
+    // The plans catalog owns this list, so the two surfaces cannot drift.
+    // Read each time it is drawn: the list follows the app (copy/plansPage.js).
+    get features() { return PLANS_PAGE.planSummary; },
     cycle: 'Choose your billing cycle',
     monthly: 'Monthly',
     yearly: 'Yearly',
@@ -266,7 +266,8 @@ export const SETTINGS_VIEW = {
   },
 
   premium: {
-    groupTitle: 'plot Premium',
+    // A heading in the text face, not the drawn wordmark, so it is prose casing.
+    groupTitle: PLANS_PAGE.eyebrow,
     youHavePremium: 'You have Plot Premium',
     thankYou: 'Thank you for keeping Plot running',
     opening: 'Opening…',
@@ -390,6 +391,10 @@ export const SETTINGS_VIEW = {
     intro: 'Plot is built on data from these sources.',
     tmdbName: 'TMDB',
     tmdbNotice: 'This product uses the TMDB API but is not endorsed or certified by TMDB.',
+    // TMDB's terms ask for JustWatch to be credited wherever its
+    // where-to-watch data is used.
+    justwatchName: 'JustWatch',
+    justwatchNotice: 'Where to watch data comes from JustWatch, through TMDB.',
     tvmazeName: 'TVmaze',
     tvmazeNotice: 'Episode air dates use the TVmaze API.',
     omdbName: 'OMDb',
@@ -401,6 +406,9 @@ export const SETTINGS_VIEW = {
     anilistName: 'AniList',
     // Same rule as the IGDB row: hidden while anime and manga are off.
     anilistNotice: MEDIA_CATALOG_ENABLED ? 'Anime and manga data from AniList.' : null,
+    openLibraryName: 'Open Library',
+    // Same rule again: hidden while books are off.
+    openLibraryNotice: MEDIA_CATALOG_ENABLED ? 'Book details and covers come from Open Library.' : null,
   },
 
   dangerZone: {

@@ -7,12 +7,15 @@
  * what the person wrote, so the inbox line alone says what it is about.
  *
  * The reader has no development background: every line is a plain sentence.
+ * The first line says where it was sent from (the website on a desktop, the
+ * iPhone app), which the apps record without asking the person.
  * The feedback record id is printed small at the bottom for whoever needs to
  * find the row. No em dashes (AGENTS.md copy rule); the tests check.
  *
  * Pure: no platform APIs, so the Deno tests can run it without a network.
  */
 import { escapeHtml } from './urgentEmail.js';
+import { SENT_FROM_UNKNOWN } from './feedbackDevice.js';
 
 export const FEEDBACK_PREFIX = 'Plot Feedback: ';
 export const FEEDBACK_SNIPPET_LENGTH = 60;
@@ -57,45 +60,53 @@ function whoLine({ signedIn, username, email }) {
  * @param {boolean} [parts.signedIn] Whether the feedback came from an account.
  * @param {string|null} [parts.username]
  * @param {string|null} [parts.email]
- * @param {string|null} [parts.platform] Shown only when the feedback row carries it.
- * @param {string|null} [parts.screen]   Shown only when the feedback row carries it.
+ * @param {string|null} [parts.sentFrom] The device line from feedbackDevice.js, or null when the row has none.
  * @param {number} [parts.attachments]   How many screenshots came with it.
- * @param {string|null} [parts.pageUrl]  The private Notion page, when one exists.
- * @param {boolean} [parts.notionFailed] Filing in Notion failed.
+ * @param {string|null} [parts.issueUrl] The Linear issue, when one exists.
+ * @param {boolean} [parts.linearFailed] Filing in Linear was tried and failed.
+ * @param {boolean} [parts.linearSkipped] Filing was not tried: this is the test copy of Plot, not the live one.
  * @param {string} [parts.feedbackId]
  * @returns {{ subject: string, html: string, text: string }}
  */
 export function feedbackEmail({
-  kind, message, signedIn = false, username, email, platform, screen, attachments = 0, pageUrl, notionFailed = false, feedbackId,
+  kind, message, signedIn = false, username, email, sentFrom, attachments = 0, issueUrl, linearFailed = false, linearSkipped = false, feedbackId,
 }) {
   const body = String(message ?? '').replace(/\r\n?/g, '\n').trim() || '(They sent an empty message.)';
-  const href = httpsLink(pageUrl);
+  const href = httpsLink(issueUrl);
+  // Where it came from is the first thing in the email: desktop or phone
+  // changes how the rest reads.
+  const from = oneLine(sentFrom) || SENT_FROM_UNKNOWN;
   const rows = [
     ['Kind', oneLine(kind) || 'General feedback'],
     ['Who', whoLine({ signedIn, username, email })],
   ];
-  if (oneLine(platform)) rows.push(['Sent from', oneLine(platform)]);
-  if (oneLine(screen)) rows.push(['Screen', oneLine(screen)]);
   if (attachments > 0) {
-    rows.push(['Screenshots', `${attachments} attached. ${href ? 'They are on the Notion page.' : 'They are saved with the feedback.'}`]);
+    rows.push(['Screenshots', `${attachments} attached. ${href ? 'They are linked on the Linear issue.' : 'They are saved with the feedback.'}`]);
   }
-  const notion = href
-    ? (notionFailed ? 'The Notion page exists, but its link could not be saved with the feedback.' : null)
-    : 'This feedback could not be filed in Notion, so there is no page for it yet. It is saved in the database and will be filed on the next retry.';
+  let filing = null;
+  if (linearSkipped) {
+    filing = 'This came from the test copy of Plot, so no Linear issue was made for it.';
+  } else if (!href) {
+    filing = 'This feedback could not be added to Linear, so there is no issue for it yet. It is saved in the database and will be added on the next retry.';
+  } else if (linearFailed) {
+    filing = 'The Linear issue exists, but its link could not be saved with the feedback.';
+  }
   const small = oneLine(feedbackId) ? `Feedback record: ${oneLine(feedbackId)}` : '';
 
   const html =
+    `<p><strong>Sent from:</strong> ${escapeHtml(from)}</p>` +
     '<p><strong>What they wrote:</strong></p>' +
     `<p style="white-space:pre-wrap;background:#f5f4f2;border-radius:8px;padding:14px">${escapeHtml(body)}</p>` +
     rows.map(([k, v]) => `<p><strong>${escapeHtml(k)}:</strong> ${escapeHtml(v)}</p>`).join('') +
-    (href ? `<p><a href="${escapeHtml(href)}">Open the Notion page</a></p>` : '') +
-    (notion ? `<p>${escapeHtml(notion)}</p>` : '') +
+    (href ? `<p><a href="${escapeHtml(href)}">Open in Linear</a></p>` : '') +
+    (filing ? `<p>${escapeHtml(filing)}</p>` : '') +
     (small ? `<p style="color:#666;font-size:13px">${escapeHtml(small)}</p>` : '');
   const text =
+    `Sent from: ${from}\n\n` +
     `What they wrote:\n${body}\n\n` +
     rows.map(([k, v]) => `${k}: ${v}`).join('\n') +
-    (href ? `\n\nOpen the Notion page: ${href}` : '') +
-    (notion ? `\n\n${notion}` : '') +
+    (href ? `\n\nOpen in Linear: ${href}` : '') +
+    (filing ? `\n\n${filing}` : '') +
     (small ? `\n\n${small}` : '');
 
   return { subject: `${FEEDBACK_PREFIX}${feedbackSnippet(message)}`, html, text };

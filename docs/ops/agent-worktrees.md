@@ -64,7 +64,7 @@ Follow "Keep work resumable" in `AGENTS.md` and "Recover when a bot has already 
 
 For coding, update `AGENT_HANDOFF.md`, inspect the diff for unrelated work and secrets, then commit and push the task's files. Use `[skip ci]` for unfinished checkpoints. Do not open a pull request solely for a checkpoint; the finished pull request needs the required checks without that marker.
 
-If a chat has already stopped, inspect the same worktree, diff, recent commits, remote branch, and the task's existing Notion records and Obsidian notes. Bot memory may become available when Grok returns, but recovery must not depend on access to it. Respect the ownership and claim rules above. Reconstruct the next step from evidence and continue authorized work in an available agent. Do not blindly commit everything in the folder or require Savannah to obtain a handoff from an unavailable bot.
+If a chat has already stopped, inspect the same worktree, diff, recent commits, remote branch, and the task's existing Linear issue and Obsidian notes. Bot memory may become available when Grok returns, but recovery must not depend on access to it. Respect the ownership and claim rules above. Reconstruct the next step from evidence and continue authorized work in an available agent. Do not blindly commit everything in the folder or require Savannah to obtain a handoff from an unavailable bot.
 
 Local edits may still be in the worktree. Cloud work may have saved artifacts even without a push. Check before declaring anything lost, and restart only what cannot be recovered. Approval boundaries still apply.
 
@@ -72,7 +72,7 @@ Only one worktree runs the app at a time. They share port 5177.
 
 ## What the agent may use
 
-Do not ask for an API key. Use the connector. If the connector has no access, read `.env` in the main checkout. Do not print it. If both are missing, open that product's login. The accounts are `savblack` on GitHub (`savblack/PLOT` only), `sav.black@outlook.com`, `savannah@theplot.tv`, Supabase `PLOT Staging` unless production was explicitly requested, the PostHog project named Plot, and Notion What's On Articles for draft articles. GitHub issues are the tracker. Linear article cards are off.
+Do not ask for an API key. Use the connector. If the connector has no access, read `.env` in the main checkout. Do not print it. If both are missing, open that product's login. The accounts are `savblack` on GitHub (`savblack/PLOT` only), `sav.black@outlook.com`, `savannah@theplot.tv`, Supabase `PLOT Staging` unless production was explicitly requested, the PostHog project named Plot, and Linear (team Susumu House, project Plot), which is the tracker. Notion is not used. Linear article cards are off.
 
 GitHub, Node, and pnpm are machine-wide. Cursor, Claude Code, and Codex each have their own "allow this command" switch. Turn on test and lint once in each app. Git cannot do that click.
 

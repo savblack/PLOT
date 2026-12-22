@@ -225,9 +225,11 @@ Still to do by hand after the merge, with Savannah's OK:
 - Remove the webhook subscription in the Notion integration (it posts to
   `marketing-notion-sync`, which will answer 404).
 - Unset the edge secrets `NOTION_MARKETING_DATABASE_ID` and
-  `NOTION_WEBHOOK_SECRET`. **Keep `NOTION_TOKEN`:** feedback and problem
-  reports still open Notion pages (`notify-feedback`, `notify-report`,
-  [`notion-feedback-setup.md`](notion-feedback-setup.md)).
+  `NOTION_WEBHOOK_SECRET`. `NOTION_TOKEN` can go as well: feedback and problem
+  reports stopped opening Notion pages on 2026-12-22 and are added to Linear
+  instead (`notify-feedback`, `notify-report`, `docs/ops/monitoring.md`), so
+  nothing reads it. The same goes for `NOTION_CONNECTION`, `NOTION_API_KEY`,
+  `NOTION_FEEDBACK_DATABASE_ID` and `NOTION_REPORTS_DATABASE_ID`.
 
 The Linear mirror cron and webhook were retired earlier by
 `20261017120000_private_notion_intake_and_retire_linear.sql`.

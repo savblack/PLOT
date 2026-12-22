@@ -54,9 +54,9 @@ function FeatureRows({ items, className = '' }) {
 
 function Cell({ value, premium }) {
   if (value === true) {
-    return <span className={`cmp-cell cmp-yes${premium ? ' cmp-yes--premium' : ''}`} aria-label={CMP.included}><Tick /></span>;
+    return <span className={`cmp-cell cmp-yes${premium ? ' cmp-yes--premium' : ''}`} role="img" aria-label={CMP.included}><Tick /></span>;
   }
-  if (value === false) return <span className="cmp-cell cmp-no" aria-label={CMP.notIncluded}>–</span>;
+  if (value === false) return <span className="cmp-cell cmp-no" role="img" aria-label={CMP.notIncluded}>–</span>;
   return <span className="cmp-cell cmp-text">{value}</span>;
 }
 

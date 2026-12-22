@@ -3,6 +3,7 @@ import { supabase } from './supabase.js';
 import { getConfig } from './config.js';
 import { reportActionFailure, FAILED_ACTIONS } from './actionFailures.js';
 import { validateReport } from './moderation.js';
+import { clientContextFields } from './clientContext.js';
 
 /**
  * Submit a report about another account.
@@ -12,10 +13,20 @@ import { validateReport } from './moderation.js';
  * arrived — so the caller renders an acknowledgement off this rather than
  * closing silently on success.
  *
- * The row insert is all this does. The operator route (email plus a private Notion
- * page) hangs off a database trigger, so it cannot be skipped by a client that
+ * The row insert is all this does. The operator route (email plus a private Linear
+ * issue) hangs off a database trigger, so it cannot be skipped by a client that
  * forgets, and it keeps every credential out of the app.
  */
+/**
+ * The row a client may insert into `reports`: the validated report plus the
+ * device fields nobody is asked for. These keys are exactly the columns
+ * `authenticated` is granted INSERT on (feedbackGrants.test.js).
+ * @param {{ reported_id: string, reporter_id: string, surface: string, reason: string, detail: string | null }} value
+ */
+export function reportRow(value) {
+  return { ...value, ...clientContextFields() };
+}
+
 export function useReport(viewerId) {
   const [busy, setBusy]   = useState(false);
   const [error, setError] = useState(null);
@@ -31,7 +42,7 @@ export function useReport(viewerId) {
     }
     setBusy(true);
     setError(null);
-    const { error: err } = await supabase.from('reports').insert(check.value);
+    const { error: err } = await supabase.from('reports').insert(reportRow(check.value));
     setBusy(false);
     if (err) {
       setError(err.message);

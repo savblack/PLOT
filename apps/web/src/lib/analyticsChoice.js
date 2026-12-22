@@ -27,7 +27,12 @@ function start() {
     document.cookie = analyticsChoiceCookie('declined', window.location.hostname);
   }
   choice = readAnalyticsChoice(document.cookie);
-  if (choice === 'declined') forgetAnalyticsIdentifiers();
+  if (choice === 'declined' || (choice === null && globalPrivacyControl())) forgetAnalyticsIdentifiers();
+}
+
+/** The browser's Global Privacy Control signal: a no unless they answered. */
+function globalPrivacyControl() {
+  try { return window.navigator.globalPrivacyControl === true; } catch { return false; }
 }
 
 /**
@@ -57,7 +62,7 @@ function forgetAnalyticsIdentifiers() {
  */
 export function analyticsChoiceState() {
   start();
-  return analyticsDecision({ choice, timeZone: deviceTimeZone() });
+  return analyticsDecision({ choice, timeZone: deviceTimeZone(), globalPrivacyControl: globalPrivacyControl() });
 }
 
 /**

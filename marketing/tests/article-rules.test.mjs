@@ -127,6 +127,43 @@ test('guides skip the single-title ratings rules but keep the prose rules', () =
   assert.equal(g.valid, false);
 });
 
+test('TRAILER lines pass on guides, roundup-style bodies, and prose-only articles', () => {
+  const trailer = 'TRAILER: https://www.youtube.com/watch?v=mo7-mJ6wKho';
+  const second = 'TRAILER: https://www.youtube.com/watch?v=dtr5JL1zkiM';
+  const guideParas = ['Intro.', trailer, 'One.', second, 'Two.', 'Three.', 'Close.'];
+  assert.deepEqual(articleErrors({ page_title: 'Guide', page_body: guideParas }, { guide: true }), []);
+  const g = validateGuide({ page_title: 'Guide', page_body: guideParas }, 3);
+  assert.equal(g.valid, true, g.errors.join('; '));
+  assert.equal(g.copy.inline_titles, true);
+  assert.deepEqual(g.copy.page_body, guideParas);
+
+  const proseOnly = validateGuide({
+    page_title: 'Guide',
+    page_body: ['Intro.', 'One.', 'Two.', 'Three.', 'Close.'],
+  }, 3);
+  assert.equal(proseOnly.valid, true, proseOnly.errors.join('; '));
+
+  assert.deepEqual(articleErrors(body(
+    'Warrior opened fifteen years ago this week.',
+    trailer,
+    'Watch it for the final act.',
+  )), []);
+
+  const otherUrl = validateGuide({
+    page_title: 'Guide',
+    page_body: ['Intro.', 'See https://example.com for more.', 'Two.', 'Three.', 'Close.'],
+  }, 3);
+  assert.equal(otherUrl.valid, false);
+  assert.ok(otherUrl.errors.some((e) => /contains a URL/.test(e)));
+
+  const fakeTrailer = validateGuide({
+    page_title: 'Guide',
+    page_body: ['Intro.', 'TRAILER: https://evil.example/watch?v=mo7-mJ6wKho', 'Two.', 'Three.', 'Close.'],
+  }, 3);
+  assert.equal(fakeTrailer.valid, false);
+  assert.ok(fakeTrailer.errors.some((e) => /contains a URL/.test(e)));
+});
+
 test('validateCopy carries the article rules', () => {
   const copy = {
     x: 'Something happens.', instagram: 'A caption.', threads: 'A thought.',

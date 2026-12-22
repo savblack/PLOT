@@ -1,15 +1,37 @@
 // What's On article blocks. page_body is an array of paragraphs, and the feed
 // used to escape each one into a <p>. A comparison table then showed up as
-// pipe characters, or as escaped <table> tags. This renders two shapes and
+// pipe characters, or as escaped <table> tags. This renders three shapes and
 // leaves every other paragraph as escaped text:
 //
 //   1. A GitHub-style markdown table (header, a | --- | separator, body rows).
 //   2. A single HTML <table> using a small set of tags.
+//   3. A TRAILER: line with an official YouTube watch URL, as the same embed
+//      the weekly roundup and reviews already use.
 //
 // Anything else, including a table that fails the allowlist, is escaped.
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// Same dialect as the weekly roundup. The video id is the only interpolated
+// value, and the matcher only accepts YouTube's 11-character alphabet, so a
+// hostile paragraph cannot break out of the iframe src.
+const TRAILER_BLOCK = /^TRAILER: https:\/\/www\.youtube\.com\/watch\?v=([A-Za-z0-9_-]{11})$/;
+
+const trailerRaw = (text) => String(text ?? '').replace(/\r\n/g, '\n').trim();
+
+/** True when a page_body paragraph is an official YouTube TRAILER: line. */
+export const isTrailerBlock = (text) => TRAILER_BLOCK.test(trailerRaw(text));
+
+/** The 11-character YouTube id from a TRAILER: line, or null. */
+export const trailerVideoId = (text) => {
+  const match = trailerRaw(text).match(TRAILER_BLOCK);
+  return match ? match[1] : null;
+};
+
+/** The embed markup shared with weekly roundups and reviews. */
+export const renderTrailerEmbed = (videoId) =>
+  `<div class="tw-video"><iframe src="https://www.youtube-nocookie.com/embed/${videoId}?rel=0" title="Watch the official trailer" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div>`;
 
 const ALLOWED_TAGS = new Set(['table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'caption', 'br', 'strong', 'em']);
 const VOID_TAGS = new Set(['br']);
@@ -296,6 +318,8 @@ const renderParts = (parts, lede, renderProse = esc) => parts.map((part, idx) =>
 export const renderArticleBlock = (text, { lede = false, renderProse = esc } = {}) => {
   const raw = String(text ?? '').replace(/\r\n/g, '\n').trim();
   if (!raw) return '';
+  const trailerId = trailerVideoId(raw);
+  if (trailerId) return renderTrailerEmbed(trailerId);
   if (/<table[\s>]/i.test(raw)) return renderParts(splitHtmlTables(raw), lede, renderProse);
   if (!raw.includes('\n')) {
     const recovered = recoverCollapsed(raw);
@@ -306,7 +330,7 @@ export const renderArticleBlock = (text, { lede = false, renderProse = esc } = {
 
 const firstProse = (raw) => {
   const text = String(raw ?? '').replace(/\r\n/g, '\n').trim();
-  if (!text) return '';
+  if (!text || isTrailerBlock(text)) return '';
   const parts = /<table[\s>]/i.test(text)
     ? splitHtmlTables(text)
     : (!text.includes('\n') && recoverCollapsed(text) ? [] : segmentMarkdown(text));

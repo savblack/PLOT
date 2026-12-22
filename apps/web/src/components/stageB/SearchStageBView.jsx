@@ -6,14 +6,14 @@
 // Nothing typed: "Trending now" and "Browse by media". Typing: the results,
 // two columns on desktop, with a count on each kind chip.
 //
-// The same field takes a described request ("a funny movie under 2 hours"):
-// Enter sends it, and its matches open above the results (`describe`). A
-// Free account sees how many it has left today under the field, and a calm
-// line with Go Premium once they are used. Premium sees its recent searches.
+// A sentence that reads as a request ("a funny movie under 2 hours") also
+// gets titles that fit it (`matches`, from @plot/core/searchMatches.js): under
+// the results by name, or above them when nothing by that name was found. It
+// is ordinary search: no name, no count, and nothing is drawn when it has
+// nothing. "Describe search", the counted one, is on iPhone only.
 //
 // Mobile: apps/mobile/app/(app)/search.tsx (same rules from @plot/core/searchStageB.js).
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { SEARCH_STAGE_B } from '@plot/core/copy/searchStageB.js';
 import { SEARCH_KINDS } from '@plot/core/searchStageB.js';
 import StateStageB from './StateStageB.jsx';
@@ -24,9 +24,9 @@ import SearchField from '../SearchField.jsx';
 import './SearchStageB.css';
 
 const S = SEARCH_STAGE_B;
-const D = S.describe;
 const KIND_ICON = { movie: 'film', tv: 'tv', anime: 'bolt' };
 const RAIL_COUNT = 8;
+const MATCH_COUNT = 5;
 
 function KindChips({ kind, counts, onKind }) {
   return (
@@ -43,18 +43,20 @@ function KindChips({ kind, counts, onKind }) {
 function TrendingCard({ item, kind, saved, onOpen, onToggleSave, art }) {
   const path = art(item.poster_path, 'w342');
   const year = String(item.release_date || item.first_air_date || '').slice(0, 4);
+  // A show from TMDB carries `name`, a movie `title`.
+  const title = item.title || item.name || '';
   return (
     <li className="sb-card">
       <div className="sb-card-art">
-        <button type="button" className={`sb-cover${path ? '' : ' sb-cover--bare'}`} onClick={() => onOpen(item)} aria-label={S.open(item.title)}>
-          {path ? <img src={path} alt="" loading="lazy" /> : <span className="sb-cover-title">{item.title}</span>}
+        <button type="button" className={`sb-cover${path ? '' : ' sb-cover--bare'}`} onClick={() => onOpen(item)} aria-label={S.open(title)}>
+          {path ? <img src={path} alt="" loading="lazy" /> : <span className="sb-cover-title">{title}</span>}
           <span className="sb-cover-kind">{S.kindNames[kind]}</span>
         </button>
-        <button type="button" className={`sb-card-save${saved ? ' is-on' : ''}`} onClick={() => onToggleSave(item)} aria-pressed={saved} aria-label={saved ? S.unsave(item.title) : S.save(item.title)}>
+        <button type="button" className={`sb-card-save${saved ? ' is-on' : ''}`} onClick={() => onToggleSave(item)} aria-pressed={saved} aria-label={saved ? S.unsave(title) : S.save(title)}>
           <Icon name="bookmark" size={16} filled={saved} />
         </button>
       </div>
-      <p className="sb-card-title">{item.title}</p>
+      <p className="sb-card-title">{title}</p>
       <p className="sb-card-meta">{S.cardMeta(year, S.kindNames[kind])}</p>
     </li>
   );
@@ -79,7 +81,7 @@ function Browse({ trending, kind, onKind, cards }) {
         </div>
         {trending.loading ? (
           <ul className="sb-rail" role="status" aria-label={S.loading}>
-            {Array.from({ length: RAIL_COUNT }, (_, i) => <li key={i} className="sb-card sb-card--skeleton"><span className="sb-cover" /></li>)}
+            {Array.from({ length: RAIL_COUNT }, (_, i) => <li key={i} role="presentation" className="sb-card sb-card--skeleton"><span className="sb-cover" /></li>)}
           </ul>
         ) : (
           <ul className={`sb-rail${all ? ' sb-rail--grid' : ''}`}>
@@ -106,75 +108,6 @@ function Browse({ trending, kind, onKind, cards }) {
         </ul>
       </section>
     </>
-  );
-}
-
-/* The line under the field: how to describe a request, and for a Free
-   account how many are left today. */
-function DescribeHint({ describe }) {
-  return (
-    <p className="sb-describe-hint">
-      <span>{D.hint}</span>
-      {describe.left != null && describe.limit != null && <span className="sb-describe-left">{D.left(describe.left, describe.limit)}</span>}
-    </p>
-  );
-}
-
-/* Premium: past searches, each a chip that runs it again. */
-function RecentSearches({ describe }) {
-  if (!describe.history.length) return null;
-  return (
-    <section className="sb-section" aria-labelledby="sb-recent">
-      <div className="sb-section-head"><h2 id="sb-recent" className="sb-section-title">{D.recent}</h2></div>
-      <ul className="sb-recent">
-        {describe.history.map(text => (
-          <li key={text}><button type="button" className="sb-chip" onClick={() => describe.onAgain(text)} aria-label={D.again(text)}>{text}</button></li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-/* What a described request came back with: the matches, or one calm line
-   saying why there are none (still working, nothing fits, the day's allowance
-   is used). Null when no request is in play. */
-function Matches({ describe, cards }) {
-  const { status, phase } = describe;
-  if (status === 'limit') {
-    return (
-      <section className="sb-section sb-limit" aria-labelledby="sb-limit" role="status">
-        <h2 id="sb-limit" className="sb-section-title">{D.limitTitle(describe.limit)}</h2>
-        <p className="sb-note">{describe.premiumPath ? D.limitBody : D.limitBodyPlain}</p>
-        {describe.premiumPath && <Link className="btn btn-primary btn-sm sb-limit-go" to={describe.premiumPath}>{D.goPremium}</Link>}
-      </section>
-    );
-  }
-  if (status === 'busy') return <p className="sb-note" role="status">{D.busy}</p>;
-  if (status === 'working') return <p className="sb-note" role="status">{D.working}</p>;
-  if (status !== 'ok' || !describe.request) return null;
-  const waiting = phase === 'spinning' || phase === 'setup';
-  return (
-    <section className="sb-section" aria-labelledby="sb-matches" aria-busy={waiting}>
-      <div className="sb-section-head">
-        <h2 id="sb-matches" className="sb-section-title">{D.matchesFor(describe.request)}</h2>
-        {describe.onSaveSmartList && phase === 'results' && (
-          <button type="button" className="btn btn-secondary btn-sm sb-matches-save" onClick={describe.onSaveSmartList}>{D.saveSmartList}</button>
-        )}
-      </div>
-      {waiting ? <p className="sb-note" role="status">{D.working}</p>
-        : phase === 'error' ? <p className="sb-note" role="alert">{D.loadError}</p>
-        : describe.matches.length === 0 ? <p className="sb-note" role="status">{`${D.emptyTitle}. ${D.emptyBody}`}</p>
-        : (
-          <>
-            {describe.reason && <p className="sb-note">{describe.reason}</p>}
-            <ul className="sb-rail sb-rail--grid">
-              {describe.matches.map(item => (
-                <TrendingCard key={`${item.media_type}-${item.id}`} item={item} kind={cards.kindOf(item)} saved={cards.isSaved(item)} onOpen={describe.onOpen} onToggleSave={cards.onToggleSave} art={cards.art} />
-              ))}
-            </ul>
-          </>
-        )}
-    </section>
   );
 }
 
@@ -229,9 +162,38 @@ function ResultRow({ row, text, busy, actions, art }) {
   );
 }
 
+/* Titles that fit what was typed, when it reads as a request. Still loading
+   is drawn only where the block goes first, so nothing under the results
+   appears and then goes away. */
+function Matches({ matches, kind, cards }) {
+  const items = kind === 'all' ? matches.items : matches.items.filter(item => cards.kindOf(item) === kind);
+  const waiting = matches.loading && matches.lead;
+  if (!waiting && items.length === 0) return null;
+  return (
+    <section className="sb-section sb-matches" aria-labelledby="sb-matches" aria-busy={waiting}>
+      <div className="sb-section-head">
+        <h2 id="sb-matches" className="sb-section-title">{S.matches}</h2>
+        {matches.onCreate && <button type="button" className="sb-see-all" onClick={matches.onCreate}>{S.createSmartList}</button>}
+      </div>
+      {waiting ? (
+        <ul className="sb-rail sb-rail--grid" role="status" aria-label={S.loading}>
+          {Array.from({ length: MATCH_COUNT }, (_, i) => <li key={i} className="sb-card sb-card--skeleton"><span className="sb-cover" /></li>)}
+        </ul>
+      ) : (
+        <ul className="sb-rail sb-rail--grid">
+          {items.map(item => (
+            <TrendingCard key={`${item.media_type}-${item.id}`} item={item} kind={cards.kindOf(item)} saved={cards.isSaved(item)} onOpen={matches.onOpen} onToggleSave={cards.onToggleSave} art={cards.art} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 /**
  * @param {{
  *   query: string,
+ *   recent?: { items: string[], open: (text: string) => void },
  *   onQuery: (value: string) => void,
  *   kind: import('@plot/core/searchStageB.js').SearchKindFilter,
  *   onKind: (kind: import('@plot/core/searchStageB.js').SearchKindFilter) => void,
@@ -247,63 +209,56 @@ function ResultRow({ row, text, busy, actions, art }) {
  *     saveFailed: boolean,
  *     actions: { onOpen: Function, onOpenOther: Function, onToggleSave: Function, onSeen: Function },
  *   },
- *   describe?: null | {
- *     status: 'idle' | 'working' | 'missed' | 'limit' | 'busy' | 'ok',
- *     request: string | null,
- *     phase: string,
- *     matches: any[],
- *     reason: string | null,
- *     left: number | null,
- *     limit: number | null,
- *     history: string[],
- *     premiumPath: string | null,
- *     onSubmit: () => void,
- *     onAgain: (text: string) => void,
- *     onOpen: (item: any) => void,
- *     onSaveSmartList: (() => void) | null,
- *   },
+ *   matches?: null | { lead: boolean, loading: boolean, items: any[], onCreate?: (() => void)|null, onOpen: (item: any) => void },
  *   autoFocus?: boolean,
- * }} props  `results` is null until something is typed. `describe` is the typed request ("a funny
- *   movie under 2 hours"); null (signed out, a story) leaves the page a plain title search.
+ * }} props  `results` is null until something is typed. `matches` is null unless what was typed reads
+ *   as a request; `lead` puts it above the results by name (none of them holds the words typed).
  */
-export default function SearchStageBView({ query, onQuery, kind, onKind, trending, cards, results, describe = null, autoFocus = false }) {
-  const matches = describe && results ? <Matches describe={describe} cards={cards} /> : null;
-  // A described request that also finds no title by name: the matches are the answer, so the
-  // "No matches" page stays out of the way.
-  const answered = !!describe && (describe.status === 'ok' || describe.status === 'working' || describe.status === 'limit' || describe.status === 'busy');
-  const noTitles = !!results && results.rows.length === 0 && results.counts.all === 0;
+export default function SearchStageBView({ query, recent, onQuery, kind, onKind, trending, cards, results, matches = null, autoFocus = false }) {
+  const block = results && matches ? <Matches matches={matches} kind={kind} cards={cards} /> : null;
+  const lead = !!block && matches.lead;
+  // Shown, or on its way and going first: the "No matches" page stays out of it.
+  const answered = !!matches && (matches.loading ? matches.lead : matches.items.length > 0);
   return (
     <div className={`sb-page${results ? ' sb-page--results' : ''}`}>
       <h1 className="sb-heading">{titleForView('search')}</h1>
-      <form className="sb-form" role="search" onSubmit={(event) => { event.preventDefault(); describe?.onSubmit(); }}>
-        <SearchField value={query} onChange={onQuery} placeholder={S.placeholder} className="sb-field" autoFocus={autoFocus} />
-        {describe && <DescribeHint describe={describe} />}
-      </form>
+      <SearchField value={query} onChange={onQuery} placeholder={S.placeholder} className="sb-field" autoFocus={autoFocus} />
       <KindChips kind={kind} counts={results && results.searched ? results.counts : null} onKind={onKind} />
-      {matches}
 
-      {!results ? (
-        <>
-          {describe && <RecentSearches describe={describe} />}
-          <Browse trending={trending} kind={kind} onKind={onKind} cards={cards} />
-        </>
-      ) : answered && noTitles ? null : (
-        <section className="sb-results" aria-label={S.results} aria-busy={results.loading}>
-          {results.saveFailed && <p className="sb-note" role="alert">{S.saveError}</p>}
-          {results.rows.length > 0 ? (
-            <ul className="sb-list">
-              {results.rows.map(row => (
-                <ResultRow key={row.key} row={row} text={results.textFor(row)} busy={results.busyKey === row.key} actions={results.actions} art={cards.art} />
-              ))}
-            </ul>
-          ) : results.loading || !results.searched ? (
-            <p className="sb-note" role="status">{S.loading}</p>
-          ) : (
-            results.counts.all > 0
-              ? <StateStageB fill title={S.noneOfKind} body={null} action={null} />
-              : <StateStageB fill title={S.noMatches(query.trim())} body={describe?.status === 'missed' ? D.notUnderstood : S.noMatchesBody} action={S.clear} onAction={() => onQuery('')} />
-          )}
+      {!results && recent?.items.length > 0 && (
+        <section>
+          <h2 className="sb-section-title">{S.recent}</h2>
+          <div className="sb-chips">
+            {recent.items.map(text => <button key={text} type="button" className="sb-chip" onClick={() => recent.open(text)}>{text}</button>)}
+          </div>
         </section>
+      )}
+      {!results ? (
+        <Browse trending={trending} kind={kind} onKind={onKind} cards={cards} />
+      ) : (
+        <>
+          {lead && block}
+          {answered && results.rows.length === 0 && !results.saveFailed ? null : (
+            <section className="sb-results" aria-label={S.results} aria-busy={results.loading}>
+              {results.saveFailed && <p className="sb-note" role="alert">{S.saveError}</p>}
+              {lead && results.rows.length > 0 && <h2 className="sb-section-title">{S.byName}</h2>}
+              {results.rows.length > 0 ? (
+                <ul className="sb-list">
+                  {results.rows.map(row => (
+                    <ResultRow key={row.key} row={row} text={results.textFor(row)} busy={results.busyKey === row.key} actions={results.actions} art={cards.art} />
+                  ))}
+                </ul>
+              ) : answered ? null : results.loading || !results.searched ? (
+                <p className="sb-note" role="status">{S.loading}</p>
+              ) : (
+                results.counts.all > 0
+                  ? <StateStageB fill title={S.noneOfKind} body={null} action={null} />
+                  : <StateStageB fill title={S.noMatches(query.trim())} body={S.noMatchesBody} action={S.clear} onAction={() => onQuery('')} />
+              )}
+            </section>
+          )}
+          {!lead && block}
+        </>
       )}
     </div>
   );

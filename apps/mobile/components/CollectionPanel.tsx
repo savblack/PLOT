@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tmdb } from '../lib/tmdb';
 import { collectionPartYear, orderedCollectionParts } from '@plot/core/collections.js';
 import { MEDIA_PANEL } from '@plot/core/copy/mediaPanel.js';
+import { COMMON } from '@plot/core/copy/common.js';
 import { backdropUrl, posterUrl, palettes, Palette, fontFamily, fontSize, spacing, radii } from '../lib/tokens';
 import { useTheme } from '../contexts/ThemeContext';
 import RetryButton from './RetryButton';
@@ -57,7 +58,7 @@ export default function CollectionPanel({ collectionId, onClose }: { collectionI
 
   return (
     <AppModal visible transparent animationType="none" onRequestClose={close} statusBarTranslucent>
-      <TouchableOpacity style={styles.overlay} onPress={close} activeOpacity={1} />
+      <TouchableOpacity style={styles.overlay} onPress={close} activeOpacity={1} accessibilityRole="button" accessibilityLabel={COMMON.close} />
       <Animated.View style={[styles.panel, { transform: [{ translateY: slideY }], paddingBottom: insets.bottom }]}>
         <View style={styles.handleOverlay} pointerEvents="none"><View style={styles.handle} /></View>
         <ScrollView showsVerticalScrollIndicator={false} bounces={false}>

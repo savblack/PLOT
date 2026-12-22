@@ -974,7 +974,7 @@ export default function AuthPage({ initialMode = 'signup' }) {
                     Client-side checks in handleSubmit replace required/minLength,
                     and read the live DOM so password-manager autofill is not lost. */}
                 {error && (
-                  <div className={error.startsWith('__warning__') ? 'auth-warning' : 'auth-error'}>
+                  <div className={error.startsWith('__warning__') ? 'auth-warning' : 'auth-error'} role="alert">
                     {error.replace('__warning__', '')}
                   </div>
                 )}

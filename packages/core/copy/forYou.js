@@ -5,6 +5,7 @@ import { COMMON } from './common.js';
 import { DISCOVER_VIEW } from './discoverView.js';
 import { FINISHING_TOUCHES } from './finishingTouches.js';
 import { HOME_STAGE_B } from './homeStageB.js';
+import { MEDIA } from './media.js';
 import { ONBOARDING_FLOW } from './onboardingFlow.js';
 import { RATE_PROMPT } from './ratePrompt.js';
 import { TONIGHT_PICKER } from './tonightPicker.js';
@@ -19,7 +20,7 @@ const joinTitles = (titles) => (titles.length <= 1
 const KIND_PLURAL = ONBOARDING_FLOW.pick5.tabs;
 
 export const FOR_YOU = {
-  mediaLabel: 'Media',
+  mediaLabel: MEDIA.typeHeading,
   filters: ONBOARDING_FLOW.pick5.tabs,
   moreControl: 'More control',
   controls: { filters: 'Advanced filters', mood: TONIGHT_PICKER.chips.rows.mood, mix: 'Media mix', sources: 'The titles behind each pick' },
@@ -56,7 +57,7 @@ export const FOR_YOU = {
   saved: COMMON.saved,
   notForMe: 'Not for me',
   wantLabel: (title) => `Want to watch ${title}`,
-  seenLabel: (title) => `Seen ${title}`,
+  seenLabel: ONBOARDING_FLOW.pick5.seenLabel,
   notForMeLabel: (title) => `${title} is not for me`,
   next: 'next pick',
   previous: 'previous',

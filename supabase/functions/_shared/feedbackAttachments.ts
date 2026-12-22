@@ -1,6 +1,6 @@
 // feedback-attachments is a private bucket. Public object URLs return 400/403.
 // Callers store either a legacy public URL, a signed URL, or the storage path.
-// Notion cards need a signed URL minted with the service role.
+// The Linear issue needs a signed URL minted with the service role.
 
 const SOURCE_PATH = /^feedback\/[0-9a-f-]{36}(?:\.[a-z0-9]{1,10})?$/i;
 
