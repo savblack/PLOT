@@ -33,10 +33,7 @@
   white-space: nowrap;
   cursor: pointer;
 }
-li.fy-chip { cursor: default; }
 .fy-chip.is-on { background: var(--text-primary); border-color: var(--text-primary); color: var(--bg); }
-.fy-chip--locked { background: var(--surface-raised); border-color: var(--border); color: var(--text-primary); }
-.fy-spark { color: var(--accent-secondary); flex: none; }
 
 /* On phones the chips run across the top of the pick: All, the Premium
    controls, then the kinds. */
@@ -64,12 +61,8 @@ li.fy-chip { cursor: default; }
 }
 .fy-filters { display: contents; }
 .fy-filters .fy-chip:first-child { order: -2; }
-.fy-filters--more .fy-chip { order: -1; }
-.fy-chip--filters { display: none; }
 .fy-side .fy-chip { flex: none; border-color: color-mix(in srgb, var(--image-text-primary) 32%, transparent); color: var(--image-text-secondary); }
 .fy-side .fy-chip.is-on { background: var(--image-text-primary); border-color: var(--image-text-primary); color: var(--image-ink); }
-.fy-side .fy-chip--locked { background: var(--image-chip); color: var(--image-text-primary); }
-.fy-side .fy-spark { color: var(--accent-secondary-fill); }
 
 /* ── The pick ── */
 .fy-stage { display: flex; flex-direction: column; }
@@ -121,6 +114,8 @@ li.fy-chip { cursor: default; }
 .fy-reason { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 13px; line-height: 18px; }
 .fy-reason svg { flex: none; }
 .fy-card-actions { margin-top: 8px; }
+.fy-card .fy-readonly { margin-top: 4px; color: var(--image-text-secondary); }
+.fy-card .fy-readonly .read-only-go, .fy-card .fy-readonly .read-only-go:hover { color: var(--image-text-primary); }
 .fy-error { margin: 0; font-size: 13px; line-height: 18px; color: var(--image-text-primary); }
 
 .fy-btn {
@@ -263,8 +258,6 @@ li.fy-chip { cursor: default; }
 .fy-page:has(.fy-message) .fy-side { position: static; padding-top: 12px; }
 .fy-page:has(.fy-message) .fy-side .fy-chip { border-color: var(--border-strong); color: var(--text-secondary); }
 .fy-page:has(.fy-message) .fy-side .fy-chip.is-on { background: var(--text-primary); border-color: var(--text-primary); color: var(--bg); }
-.fy-page:has(.fy-message) .fy-side .fy-chip--locked { background: var(--surface-raised); color: var(--text-primary); }
-.fy-page:has(.fy-message) .fy-side .fy-spark { color: var(--accent-secondary); }
 
 /* Loading, nothing left, offline: the title and one message. */
 .fy-page--bare { padding: 16px 16px 48px; }
@@ -310,11 +303,6 @@ li.fy-chip { cursor: default; }
 .fy-coming-title { font-size: 15px; font-weight: 600; line-height: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fy-coming-kind { font-size: 11px; font-weight: 600; line-height: 14px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-secondary); }
 
-/* ── Premium sheet ── */
-.fy-premium-body { margin: 0 0 16px; font-size: 15px; line-height: 22px; color: var(--text-secondary); }
-.fy-premium-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 20px; padding: 0; list-style: none; }
-.fy-premium-actions { display: flex; align-items: center; gap: 8px; }
-
 @media (min-width: 1024px) {
   .fy-page {
     display: grid;
@@ -327,14 +315,10 @@ li.fy-chip { cursor: default; }
   .fy-side { position: static; flex-direction: column; align-items: flex-start; gap: 8px; padding: 0; overflow: visible; }
   .fy-heading { position: static; width: auto; height: auto; clip-path: none; margin: 0 0 16px; font-family: var(--font-display); font-weight: 700; font-size: 22px; line-height: 28px; letter-spacing: -0.02em; }
   .fy-label { position: static; width: auto; height: auto; clip-path: none; margin: 0; font-size: 11px; font-weight: 600; line-height: 14px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); }
-  .fy-label--more { margin-top: 16px; }
   .fy-filters { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
-  .fy-filters .fy-chip:first-child, .fy-filters--more .fy-chip { order: 0; }
-  .fy-chip--filters { display: inline-flex; }
+  .fy-filters .fy-chip:first-child { order: 0; }
   .fy-side .fy-chip { border-color: var(--border-strong); color: var(--text-secondary); }
   .fy-side .fy-chip.is-on { background: var(--text-primary); border-color: var(--text-primary); color: var(--bg); }
-  .fy-side .fy-chip--locked { background: var(--surface-raised); border-color: var(--border); color: var(--text-primary); }
-  .fy-side .fy-spark { color: var(--accent-secondary); }
 
   .fy-stage { align-items: center; }
   .fy-pick { flex-direction: row; align-items: center; gap: 20px; }
@@ -349,6 +333,9 @@ li.fy-chip { cursor: default; }
   .fy-toast { top: 16px; }
   .fy-beside { display: flex; flex-direction: column; gap: 16px; width: 180px; }
   .fy-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-height: 148px; }
+  /* With nothing to save, "Not for me" stands alone: no room is held for the two that left. */
+  .fy-actions:has(> :only-child) { min-height: 0; }
+  .fy-card .fy-readonly { display: none; }
   .fy-moves { margin: 0; display: flex; gap: 12px; }
   .fy-moves button { all: unset; cursor: pointer; font-size: 13px; line-height: 18px; color: var(--text-secondary); white-space: nowrap; }
   .fy-moves button:hover:not(:disabled) { color: var(--text-primary); }

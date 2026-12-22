@@ -1,21 +1,18 @@
 // For You: the data and the writes behind ForYouView.jsx. The feed, its rules
 // and its copy are shared with the iPhone app through @plot/core/useForYou.js.
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { tmdb } from '@plot/core/tmdb.js';
 import { useRecommendationShelves } from '@plot/core/useHomeShelves.js';
 import { useForYou } from '@plot/core/useForYou.js';
-import { firstSentence, forYouMeta, forYouPersonalSeenKey, FOR_YOU_PREMIUM_CONTROLS, isPersonalPick } from '@plot/core/forYou.js';
-import { isPremiumProfile } from '@plot/core/premium.js';
+import { firstSentence, forYouMeta, forYouPersonalSeenKey, isPersonalPick } from '@plot/core/forYou.js';
+import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
 import { FOR_YOU } from '@plot/core/copy/forYou.js';
 import { ONBOARDING_FLOW } from '../../copy/onboardingFlow.js';
 import { useApp } from '../../hooks/useApp.js';
 import { localDateStr } from '../../utils/date.js';
 import { readStorage, writeStorage } from '../../utils/storage.js';
-import { premiumPlansPath } from '../../utils/premiumExplore.js';
 import { track } from '../../lib/analytics.js';
-import ResponsiveDialog from '../ResponsiveDialog.jsx';
-import Icon from '../Icon.jsx';
 import ForYouView from './ForYouView.jsx';
 
 const F = FOR_YOU;
@@ -23,31 +20,9 @@ const KINDS = ONBOARDING_FLOW.pick5.kinds;
 const STORAGE = { getItem: (k) => readStorage(k), setItem: writeStorage };
 const getTitleDetails = (type, id) => (type === 'tv' ? tmdb.getTVDetails(id) : tmdb.getMovieDetails(id));
 
-/** "More control over your feed": what Premium adds, and the way to its page. */
-export function ForYouPremiumDialog({ onSee, onClose }) {
-  return (
-    <ResponsiveDialog title={F.premium.title} onClose={onClose}>
-      <p className="fy-premium-body">{F.premium.body}</p>
-      <ul className="fy-premium-list">
-        {FOR_YOU_PREMIUM_CONTROLS.map(control => (
-          <li key={control} className="fy-chip fy-chip--locked">
-            <span>{F.controls[control]}</span>
-            <Icon name="spark" size={12} filled className="fy-spark" />
-          </li>
-        ))}
-      </ul>
-      <div className="fy-premium-actions">
-        <button type="button" className="fy-btn fy-btn--accent" onClick={onSee}>{F.premium.see}</button>
-        <button type="button" className="fy-btn fy-btn--quiet" onClick={onClose}>{F.premium.notNow}</button>
-      </div>
-    </ResponsiveDialog>
-  );
-}
-
 export default function ForYouStageB() {
-  const { openPanel, watchlist, watching, history, profile, user } = useApp();
+  const { openPanel, watchlist, watching, history, user, screenReadOnly } = useApp();
   const navigate = useNavigate();
-  const location = useLocation();
   const userId = user?.id ?? null;
 
   const listsReady = !history.loading && !watchlist.loading && !watching.loading;
@@ -78,29 +53,22 @@ export default function ForYouStageB() {
     if (showPersonal && userId) writeStorage(forYouPersonalSeenKey(userId), '1');
   }, [showPersonal, userId]);
 
-  const [control, setControl] = useState(/** @type {string | null} */ (null));
-  const { openControl } = feed;
-  const onControl = useCallback((name) => { openControl(name); setControl(name); }, [openControl]);
-  const seePremium = useCallback(() => {
-    setControl(null);
-    navigate(premiumPlansPath(`${location.pathname}${location.search}`));
-  }, [navigate, location.pathname, location.search]);
-
+  // No Premium controls are offered here: the four that were advertised
+  // (advanced filters, mood, media mix, the titles behind each pick) were never
+  // built, so a member got nothing for them (22 Dec 2026). Movies and TV
+  // read-only on the free plan: the buttons that save are left out, with the
+  // one line that says why (core/freeType.js hidesTrackControls).
   return (
-    <>
       <ForYouView
         feed={feed}
         kinds={KINDS}
         meta={meta}
         overview={overview}
         taste={feed.taste}
-        premium={isPremiumProfile(profile)}
         showPersonal={showPersonal}
         onOpen={(item) => openPanel(item.id, item.media_type, 'for_you')}
-        onControl={onControl}
         onHome={() => navigate('/home')}
+        readOnlyNote={screenReadOnly ? FREE_PLAN.readOnly.screen : null}
       />
-      {control && <ForYouPremiumDialog onSee={seePremium} onClose={() => setControl(null)} />}
-    </>
   );
 }

@@ -12,8 +12,7 @@
  *
  * Where it departs from web, because this is a phone: there are no "Why this
  * pick", "Your taste so far" or "Coming up" panels (web shows them from
- * 1024px only), and "See Premium" opens Settings' Premium section, since
- * this app has no plans page.
+ * 1024px only).
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -22,10 +21,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRecommendationShelves } from '@plot/core/useHomeShelves.js';
 import { useForYou } from '@plot/core/useForYou.js';
 import {
-  firstSentence, forYouMeta, forYouPersonalSeenKey, isPersonalPick, FOR_YOU_FILTERS, FOR_YOU_PREMIUM_CONTROLS,
+  firstSentence, forYouMeta, forYouPersonalSeenKey, isPersonalPick, FOR_YOU_FILTERS,
   type ForYouReason,
 } from '@plot/core/forYou.js';
-import { isPremiumProfile } from '@plot/core/premium.js';
 import { titleForView } from '@plot/core/navigation.js';
 import { localDateStr } from '@plot/core/date.js';
 import { FOR_YOU } from '@plot/core/copy/forYou.js';
@@ -35,7 +33,6 @@ import { buildTitleShareUrl } from '@plot/core/sharing.js';
 import { ONBOARDING_FLOW } from '@plot/core/copy/onboardingFlow.js';
 import { tmdb } from '../../lib/tmdb';
 import { readStorage, writeStorage } from '../../lib/storage';
-import { PREMIUM_SETTINGS_PATH } from '../../lib/premium';
 import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
 import { posterUrl, Palette, alpha, fontFamily, fontSize, palettes, radii, spacing } from '../../lib/tokens';
 import { track, EVENTS, type AnalyticsProps } from '../../lib/analytics';
@@ -44,8 +41,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { useAppData } from '../../contexts/AppDataContext';
 import { useMediaPanel } from '../../contexts/MediaPanelContext';
 import { fetchHomeTitle } from '../people/HomeShelves';
-import BottomSheet from '../BottomSheet';
-import Button, { TextLink } from '../Button';
+import Button from '../Button';
 import Icon from '../Icon';
 import FeedCard, { type FeedAction, type FeedTab } from './FeedCard';
 import { StarGlyph } from '../Stars';
@@ -58,15 +54,10 @@ const STORAGE = { getItem: (key: string) => readStorage(key), setItem: writeStor
 // useForYou sends only strings, numbers and booleans, which is what this app's track takes.
 const trackFeed = (event: string, props?: Record<string, unknown>) => track(event, props as AnalyticsProps);
 const STARS = [1, 2, 3, 4, 5];
-// The Premium controls with a chip of their own on a phone (web hides
-// "Advanced filters" below 1024px; "sources" lives in a desktop panel).
-const PHONE_CONTROLS = FOR_YOU_PREMIUM_CONTROLS.filter(c => c === 'mood' || c === 'mix');
-
 // The ink colour, in both themes: chips drawn over artwork use it for text on a light chip.
 const INK = palettes.light.imageInk;
 
 type Feed = ReturnType<typeof useForYou>;
-type Control = typeof FOR_YOU_PREMIUM_CONTROLS[number];
 type Styles = ReturnType<typeof makeStyles>;
 
 function reasonLine(reason: ForYouReason) {
@@ -81,7 +72,7 @@ export default function ForYouStageB() {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { open: openPanel } = useMediaPanel();
-  const { watchlist, watching, history, profile, userId, screenReadOnly } = useAppData();
+  const { watchlist, watching, history, userId, screenReadOnly } = useAppData();
 
   const listsReady = !history.loading && !watchlist.loading && !watching.loading;
   const recs = useRecommendationShelves({
@@ -96,7 +87,7 @@ export default function ForYouStageB() {
   });
   const feed = useForYou({ tmdb, userId, storage: STORAGE, history, watchlist, watching, recs, track: trackFeed });
 
-  const { current, details, genreNames, next, previous, hasNext, hasPrevious, openControl } = feed;
+  const { current, details, genreNames, next, previous, hasNext, hasPrevious } = feed;
   const meta = useMemo(
     () => (current ? forYouMeta(current, { details, genreNames, seasons: F.seasons, episodes: F.episodes }) : []),
     [current, details, genreNames],
@@ -118,13 +109,6 @@ export default function ForYouStageB() {
     if (showPersonal && userId) void writeStorage(forYouPersonalSeenKey(userId), '1');
   }, [showPersonal, userId]);
 
-  const [control, setControl] = useState<Control | null>(null);
-  const onControl = (name: Control) => { openControl(name); setControl(name); };
-  const seePremium = () => {
-    setControl(null);
-    router.push(PREMIUM_SETTINGS_PATH as Href);
-  };
-
   const shareCurrent = (id: number, mediaType: string, name: string) => shareLink({
     url: buildTitleShareUrl({ tmdbId: id, mediaType, source: 'for_you' }),
     title: name,
@@ -133,7 +117,6 @@ export default function ForYouStageB() {
     eventProps: { tmdb_id: id, media_type: mediaType, source: 'for_you' },
   });
 
-  const premium = isPremiumProfile(profile);
   const tabClear = insets.bottom + TAB_BAR_CLEARANCE;
 
   // Loading, nothing left and offline are the title and one message, with no
@@ -158,31 +141,12 @@ export default function ForYouStageB() {
     );
   }
 
-  const sheet = (
-    <BottomSheet visible={control !== null} onClose={() => setControl(null)} title={F.premium.title} closeLabel={null}>
-      <Text style={styles.premiumBody}>{F.premium.body}</Text>
-      <View style={styles.premiumList}>
-        {FOR_YOU_PREMIUM_CONTROLS.map(name => (
-          <View key={name} style={[styles.chip, styles.chipLocked]}>
-            <Text style={[styles.chipText, styles.chipLockedText]} numberOfLines={1}>{F.controls[name]}</Text>
-            <Icon name="spark" size={12} color={colors.accentSecondary} filled />
-          </View>
-        ))}
-      </View>
-      <View style={styles.premiumActions}>
-        <Button label={F.premium.see} variant="primary" onPress={seePremium} />
-        <TextLink label={F.premium.notNow} onPress={() => setControl(null)} />
-      </View>
-    </BottomSheet>
-  );
-
   // A kind with no picks keeps its chips, drawn for the page ground instead of artwork.
   if (!current) {
     return (
       <View style={[styles.screen, { paddingTop: insets.top + spacing.md, paddingBottom: tabClear }]}>
-        <Chips feed={feed} premium={premium} onControl={onControl} onImage={false} styles={styles} colors={colors} />
+        <Chips feed={feed} onImage={false} styles={styles} />
         <Message title={F.empty.filtered} action={F.empty.showAll} onAction={() => feed.setFilter('all')} styles={styles} colors={colors} />
-        {sheet}
       </View>
     );
   }
@@ -192,22 +156,16 @@ export default function ForYouStageB() {
   const poster = posterUrl(current.item.poster_path, 'w780');
   const quiet = !!state.seen || !!state.hidden;
 
-  const tabs: FeedTab[] = [
-    ...FOR_YOU_FILTERS.map(id => ({ id, label: F.filters[id], selected: feed.filter === id, onPress: () => feed.setFilter(id) })),
-    // The Premium controls share one spark at the end of the tabs.
-    ...(premium ? [] : [{ id: 'controls', label: '', selected: false, locked: true, spoken: F.controlLocked(F.moreControl), onPress: () => onControl(PHONE_CONTROLS[0]) }]),
-  ];
-  const allActions: FeedAction[] = quiet ? [] : [
-    { icon: 'check', label: F.seen, spoken: F.seenLabel(title), onPress: feed.seen, disabled: feed.busy },
-    { icon: 'bookmark', label: state.saved ? F.saved : HOME_STAGE_B.feed.save, spoken: state.saved ? F.saved : F.wantLabel(title), onPress: state.saved ? feed.undoWant : feed.want, disabled: feed.busy, filled: !!state.saved },
+  const tabs: FeedTab[] = FOR_YOU_FILTERS.map(id => ({ id, label: F.filters[id], selected: feed.filter === id, onPress: () => feed.setFilter(id) }));
+  const actions: FeedAction[] = quiet ? [] : [
+    // Movies and TV read-only on the free plan (core freeType.js screenReadOnly): nothing that saves.
+    ...(screenReadOnly ? [] : [
+      { icon: 'check', label: F.seen, spoken: F.seenLabel(title), onPress: feed.seen, disabled: feed.busy },
+      { icon: 'bookmark', label: state.saved ? F.saved : HOME_STAGE_B.feed.save, spoken: state.saved ? F.saved : F.wantLabel(title), onPress: state.saved ? feed.undoWant : feed.want, disabled: feed.busy, filled: !!state.saved },
+    ] satisfies FeedAction[]),
     { icon: 'upload', label: HOME_STAGE_B.feed.share, spoken: F.shareLabel(title), onPress: () => shareCurrent(current.item.id, current.item.media_type, title) },
     { icon: 'close', label: F.notForMe, spoken: F.notForMeLabel(title), onPress: feed.notForMe },
   ];
-  // Movies and TV read-only on the free plan: no Seen it and no Save, as on the
-  // title page (the database refuses both). Taking a saved pick off stays.
-  const actions = screenReadOnly
-    ? allActions.filter(action => action.icon !== 'check' && (action.icon !== 'bookmark' || state.saved))
-    : allActions;
 
   let toast: ReactNode = null;
   if (feed.toast) {
@@ -262,14 +220,11 @@ export default function ForYouStageB() {
       >
         {state.seen && !state.hidden ? <RateBox feed={feed} title={title} styles={styles} /> : state.hidden ? <HiddenBox feed={feed} title={title} styles={styles} /> : undefined}
       </FeedCard>
-      {sheet}
     </View>
   );
 }
 
-function Chips({ feed, premium, onControl, onImage, styles, colors }: {
-  feed: Feed; premium: boolean; onControl: (name: Control) => void; onImage: boolean; styles: Styles; colors: Palette;
-}) {
+function Chips({ feed, onImage, styles }: { feed: Feed; onImage: boolean; styles: Styles }) {
   const filterChip = (id: typeof FOR_YOU_FILTERS[number]) => {
     const on = feed.filter === id;
     return (
@@ -297,22 +252,8 @@ function Chips({ feed, premium, onControl, onImage, styles, colors }: {
       accessibilityRole="radiogroup"
       accessibilityLabel={F.mediaLabel}
     >
-      {/* All, the Premium controls, then the kinds, as on web's phone layout. */}
+      {/* All, then the kinds, as on web's phone layout. */}
       {filterChip(all)}
-      {premium ? null : PHONE_CONTROLS.map(name => (
-        <TouchableOpacity
-          key={name}
-          style={[styles.chip, onImage ? styles.chipLockedOnImage : styles.chipLocked]}
-          activeOpacity={0.75}
-          onPress={() => onControl(name)}
-          accessibilityRole="button"
-          accessibilityLabel={F.controlLocked(F.controls[name])}
-        >
-          <Text style={[styles.chipText, onImage ? styles.chipLockedOnImageText : styles.chipLockedText]} numberOfLines={1}>{F.controls[name]}</Text>
-          {/* The sage spark marks a Premium control. */}
-          <Icon name="spark" size={12} color={onImage ? colors.accentSecondaryFill : colors.accentSecondary} filled />
-        </TouchableOpacity>
-      ))}
       {kinds.map(filterChip)}
     </ScrollView>
   );
@@ -387,14 +328,10 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   chipText: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
   chipOn: { backgroundColor: colors.textPrimary, borderColor: colors.textPrimary },
   chipOnText: { color: colors.bg },
-  chipLocked: { backgroundColor: colors.surfaceRaised, borderColor: colors.border },
-  chipLockedText: { color: colors.textPrimary },
   chipOnImage: { borderColor: alpha(colors.imageTextPrimary, 0.32) },
   chipOnImageText: { color: colors.imageTextSecondary },
   chipOnImageOn: { backgroundColor: colors.imageTextPrimary, borderColor: colors.imageTextPrimary },
   chipOnImageOnText: { color: INK },
-  chipLockedOnImage: { backgroundColor: colors.imageChip, borderColor: alpha(colors.imageTextPrimary, 0.32) },
-  chipLockedOnImageText: { color: colors.imageTextPrimary },
   // A chosen "less" chip: the pale accent tint with charcoal text.
   chipTint: { backgroundColor: colors.accentDim, borderColor: 'transparent' },
   chipTintText: { color: colors.textPrimary },
@@ -437,7 +374,4 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   messageAction: { alignSelf: 'center' },
 
   // ── Premium sheet ──
-  premiumBody: { fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: colors.textSecondary },
-  premiumList: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  premiumActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, paddingTop: spacing.sm },
 });

@@ -58,6 +58,7 @@ function IconFeedback() {
  *   onPickMode?: (mode: import('@plot/core/themes.js').ThemeMode) => boolean,
  *   onPickFamily?: (family: import('@plot/core/themes.js').ThemeFamily) => boolean,
  *   isPremium: boolean,
+ *   themesUnlocked?: boolean,
  *   onLocked?: (family: string) => void,
  *   defaultOpen?: boolean,
  *   variant?: 'row' | 'avatar',
@@ -89,6 +90,8 @@ export default function AccountMenu({
   onPickMode,
   onPickFamily,
   isPremium,
+  // Premium themes open: Premium, or inside the 14 days (App.jsx premiumThemes). Defaults to isPremium.
+  themesUnlocked = isPremium,
   onLocked,
   defaultOpen = false,
   variant = 'row',
@@ -210,7 +213,7 @@ export default function AccountMenu({
               <div className="account-menu-swatches" role="group" aria-label={A.themesOptionsLabel}>
                 {THEME_FAMILIES.map(id => {
                   const familyName = A.families[id];
-                  const locked = isPremiumFamily(id) && !isPremium;
+                  const locked = isPremiumFamily(id) && !themesUnlocked;
                   return (
                     <button
                       key={id}

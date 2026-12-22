@@ -88,11 +88,16 @@ export function deriveHomeSetup({ titlesCount = 0, servicesCount = 0, alertsOn =
 /**
  * Which Home someone sees. The card decides: while it is showing they are
  * new, and with nothing added yet they are on the 'skipped' face.
- * @param {{ setup: { allDone: boolean }, state: HomeSetupState, titlesCount?: number }} input
+ *
+ * `readOnly`: movies and TV are read-only on their free plan (freeType.js
+ * screenReadOnly). The card and the 'Tap + to save' shelf are all about
+ * adding titles, which the database would refuse, so they get the returning
+ * Home instead.
+ * @param {{ setup: { allDone: boolean }, state: HomeSetupState, titlesCount?: number, readOnly?: boolean }} input
  * @returns {'skipped' | 'new' | 'returning'}
  */
-export function homeStageBMode({ setup, state, titlesCount = 0 }) {
-  if (setup.allDone || state?.dismissed) return 'returning';
+export function homeStageBMode({ setup, state, titlesCount = 0, readOnly = false }) {
+  if (readOnly || setup.allDone || state?.dismissed) return 'returning';
   return Number(titlesCount) > 0 ? 'new' : 'skipped';
 }
 

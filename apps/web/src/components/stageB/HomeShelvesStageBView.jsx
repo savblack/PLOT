@@ -30,8 +30,9 @@ function RoundButton({ icon, label, onClick, filled = false, disabled = false })
 // A day with nothing out asks for something: tapping it lists what is coming out that day
 // to save (HomeShelvesStageB.jsx opens the list).
 function FreeDay({ label, past, onAdd }) {
-  // A day that has gone has nothing left to add.
-  if (past) {
+  // A day that has gone has nothing left to add. Nor has any day when the
+  // account cannot save (movies and TV read-only on its free plan): no onAdd.
+  if (past || !onAdd) {
     return (
       <span className="hs-day-card hs-day-card--empty hs-day-card--past">
         <span className="hs-day-poster hs-day-poster--free" aria-hidden="true"><span className="hs-free-line">{P.week.nothingOut}</span></span>
@@ -106,7 +107,7 @@ function OnThisDayPanel({ day }) {
           {day.line && <p className="hs-body">{day.line}</p>}
         </div>
         <Rail>
-          <RoundButton icon={day.saved ? 'check' : 'bookmark'} label={day.saved ? HOME_STAGE_B.unsave(day.title) : HOME_STAGE_B.save(day.title)} onClick={day.onSave} filled disabled={day.saved} />
+          {day.onSave && <RoundButton icon={day.saved ? 'check' : 'bookmark'} label={day.saved ? HOME_STAGE_B.unsave(day.title) : HOME_STAGE_B.save(day.title)} onClick={day.onSave} filled disabled={day.saved} />}
           <RoundButton icon="upload" label={P.share} onClick={day.onShare} />
         </Rail>
       </div>
@@ -131,14 +132,14 @@ function CalendarPanel({ week }) {
                   <span className="hs-day-title">{day.card.title}</span>
                 </button>
               ) : (
-                <FreeDay label={day.label} past={day.past} onAdd={() => week.onAdd(day)} />
+                <FreeDay label={day.label} past={day.past} onAdd={week.onAdd ? () => week.onAdd(day) : null} />
               )}
             </li>
           ))}
         </ol>
         <Rail>
           <RoundButton icon="bell" label={week.reminderOn ? P.reminderSet : P.remind} onClick={week.onRemind} filled disabled={week.reminderBusy} />
-          {week.next && (
+          {week.next && week.onSave && (
             <RoundButton icon={week.nextSaved ? 'check' : 'bookmark'} label={HOME_STAGE_B.save(week.next.title)} onClick={week.onSave} disabled={week.nextSaved} />
           )}
           {week.next && <RoundButton icon="upload" label={P.share} onClick={week.onShare} />}
@@ -206,7 +207,7 @@ function ChartPanel({ platforms, onOpen }) {
  *   onThisDay: null | object,
  *   week: object,
  *   platforms: any[],
- *   cards: { isSaved: (item: any) => boolean, onOpen: (item: any) => void, onToggleSave: (item: any) => void },
+ *   cards: { isSaved: (item: any) => boolean, onOpen: (item: any) => void, onToggleSave: ((item: any) => void) | null },
  *   onOpenTitle: (item: any) => void,
  *   slots?: (string | null)[],
  *   onCustomize?: () => void,

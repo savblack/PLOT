@@ -22,6 +22,7 @@ import EmptyState from './EmptyState.jsx';
 import ImportSourceLanes from './ImportSourceLanes.jsx';
 import ImportSourceDialog, { PlexPicker } from './ImportSourceDialog.jsx';
 import { SettingsSwitch } from './SettingsPage.jsx';
+import ReadOnlyLine from './ReadOnlyLine.jsx';
 import './ImportJobCard.css';
 import './SettingsSources.css';
 
@@ -158,7 +159,7 @@ function SourceDetail({ src, integration, jobs, current, connection, tracking, s
         )}
         {/* TMDB keeps no connection, so it is never "connected": offer the sign-in again. */}
         {/* Read-only on their free plan: an import would be refused, so none is offered. */}
-        {readOnly && <p className="ss-foot">{FREE_PLAN.readOnly.screen}</p>}
+        {readOnly && <ReadOnlyLine className="ss-foot" text={FREE_PLAN.readOnly.screen} />}
         {!readOnly && (connected || src.lane === 'upload' || src.id === 'tmdb') && (
           <div className="ss-action">
             {connected ? (
@@ -298,7 +299,7 @@ export default function SettingsSources({ userId, premium, showConfirm, onPremiu
               icon={<div className="ss-empty-logos">{['trakt', 'letterboxd', 'netflix', 'plex', 'disney', 'apple'].map(id => <ImportSourceIcon key={id} id={id} name={id} size={26} />)}</div>}
               title={T.emptyTitle}
               body={T.emptyBody}
-              action={readOnly ? <p className="ss-foot">{FREE_PLAN.readOnly.screen}</p> : <button type="button" className="btn btn-primary btn-sm" onClick={() => setAdding(true)}>{T.addSource}</button>}
+              action={readOnly ? <ReadOnlyLine className="ss-foot" text={FREE_PLAN.readOnly.screen} /> : <button type="button" className="btn btn-primary btn-sm" onClick={() => setAdding(true)}>{T.addSource}</button>}
             />
           ) : (
             <>
@@ -325,7 +326,7 @@ export default function SettingsSources({ userId, premium, showConfirm, onPremiu
                   </div>
                 );
               })}
-              {readOnly && <p className="ss-foot">{FREE_PLAN.readOnly.screen}</p>}
+              {readOnly && <ReadOnlyLine className="ss-foot" text={FREE_PLAN.readOnly.screen} />}
               {!readOnly && <button type="button" className="ss-row ss-row--add" onClick={() => setAdding(true)}>
                 <span className="ss-plus" aria-hidden="true">+</span>
                 <span className="ss-row-text"><b>{T.addSource}</b></span>

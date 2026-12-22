@@ -18,12 +18,14 @@ import {
 import { useHomeRailSources, useHomeUpNextDetails, useQuickAddSearch } from '@plot/core/useHomeStageB.js';
 import { useHomeSetupAlerts } from '@plot/core/useHomeSetupAlerts.js';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
+import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
 import { ONBOARDING_FLOW } from '../../copy/onboardingFlow.js';
 import { useApp } from '../../hooks/useApp.js';
 import { useCalendar } from '../../hooks/useCalendar.js';
 import { localDateStr } from '../../utils/date.js';
 import { readStorage, writeStorage } from '../../utils/storage.js';
 import { track, EVENTS } from '../../lib/analytics.js';
+import ReadOnlyLine from '../ReadOnlyLine.jsx';
 import TrialStageBNotice from './TrialStageBNotice.jsx';
 import HomeStageBView from './HomeStageBView.jsx';
 import HomeShelvesStageB from './HomeShelvesStageB.jsx';
@@ -37,7 +39,11 @@ const getTVDetails = (id) => tmdb.getTVDetails(id);
 const NO_SERVICES = [];
 
 export default function HomeStageB() {
-  const { openPanel, openSearch, watchlist, watching, reminders, history, profile, user, refreshProfile, navigateTo, uiPrefs } = useApp();
+  const { openPanel, openSearch, watchlist, watching, reminders, history, profile, user, refreshProfile, navigateTo, uiPrefs, screenReadOnly } = useApp();
+  // Movies and TV are read-only on this person's free plan (core/freeType.js
+  // hidesTrackControls, through the app's own read): every button here that
+  // saves or marks one is left out, and one line says why.
+  const canSave = !screenReadOnly;
   const navigate = useNavigate();
   const userId = user?.id ?? null;
   const region = profile?.region || DEFAULT_REGION;
@@ -53,7 +59,7 @@ export default function HomeStageB() {
   // Until the lists and the alerts choice have loaded nobody is "new": the
   // card would flash for someone who finished it long ago.
   const settled = listsReady && !history.loading && !alerts.loading;
-  const mode = settled ? homeStageBMode({ setup, state: setupState, titlesCount }) : 'returning';
+  const mode = settled ? homeStageBMode({ setup, state: setupState, titlesCount, readOnly: screenReadOnly }) : 'returning';
   const isNew = mode !== 'returning';
   const [servicesOpen, setServicesOpen] = useState(false);
 
@@ -211,15 +217,15 @@ export default function HomeStageB() {
       busy: wantBusy,
       hasNext,
       kindOf: pickKind,
-      onWant: async () => {
+      onWant: canSave ? async () => {
         setWantBusy(true);
         await watchlist.addToList(pick.item, { source: 'home_for_you' });
         setWantBusy(false);
-      },
+      } : null,
       onNext: nextPick,
       onOpen: (item) => openPanel(item.id, item.media_type, 'home_for_you'),
     };
-  }, [pick, pickKey, pickDetails, region, services, watchlist, wantBusy, hasNext, nextPick, openPanel]);
+  }, [pick, pickKey, pickDetails, region, services, watchlist, wantBusy, hasNext, nextPick, openPanel, canSave]);
 
   /* ── Out this week ── */
   const releases = useMemo(() => {
@@ -255,8 +261,8 @@ export default function HomeStageB() {
     kindOf: pickKind,
     isSaved: (item) => watchlist.isInList(item.id),
     onOpen: (item) => openPanel(item.id, item.media_type, 'home_rail'),
-    onToggleSave: (item) => watchlist.toggle(item, { source: 'home_rail', undo: true }),
-  }), [watchlist, openPanel]);
+    onToggleSave: canSave ? (item) => watchlist.toggle(item, { source: 'home_rail', undo: true }) : null,
+  }), [watchlist, openPanel, canSave]);
 
   return (
     <>
@@ -264,7 +270,7 @@ export default function HomeStageB() {
         mode={mode}
         look={uiPrefs?.prefs}
         state={settled ? null : { kind: 'loading' }}
-        notice={<TrialStageBNotice />}
+        notice={<><TrialStageBNotice />{screenReadOnly && <ReadOnlyLine className="read-only-line" text={FREE_PLAN.readOnly.screen} />}</>}
         head={head}
         kinds={KINDS}
         setup={isNew ? {
@@ -275,8 +281,8 @@ export default function HomeStageB() {
           alertsFailed: alerts.failed,
           onStep,
           onDismiss: dismissSetup,
-          onImport: () => navigate(`/import?from=${IMPORT_ENTRY_POINTS.FINISHING_TOUCHES}`),
-          quickAdd: { query, onQuery: setQuery, ...search, isSaved, onAdd: addTitle, busyKey: addBusy, kindOf: pickKind },
+          onImport: canSave ? () => navigate(`/import?from=${IMPORT_ENTRY_POINTS.FINISHING_TOUCHES}`) : null,
+          quickAdd: !canSave ? null : { query, onQuery: setQuery, ...search, isSaved, onAdd: addTitle, busyKey: addBusy, kindOf: pickKind },
         } : null}
         upNext={{
           rows: upNextRows,
@@ -284,7 +290,7 @@ export default function HomeStageB() {
           seeAll: titleForView('my-lists'),
           onSeeAll: isNew ? undefined : () => navigateTo('my-lists'),
           onOpen: (row) => openPanel(row.tmdbId, row.mediaType, 'home_up_next'),
-          onMark: markRow,
+          onMark: canSave ? markRow : null,
           busyKey: markBusy,
           failed: markFailed,
         }}
@@ -299,6 +305,7 @@ export default function HomeStageB() {
             kinds={KINDS}
             hideKids={!(profile?.include_kids_content ?? true)}
             watchlist={watchlist}
+            canSave={canSave}
             reminders={{ on: alerts.on, busy: alerts.busy, turnOn: alerts.turnOn }}
             openPanel={openPanel}
             openSearch={openSearch}

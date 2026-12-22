@@ -13,7 +13,9 @@ and what is still open. "Open" items are either for you (a decision) or for a la
 
 1. **Who legally runs Plot.** The Terms say "Susumu House". The App Store seller is
    your personal name. A contract needs a real legal person on the other side, so
-   these have to agree. See area 17.
+   these have to agree. See area 17. (Settled 22 December: Susumu House is a
+   registered business and its ABN is now shown; the App Store seller stays your
+   personal name for now, by choice.)
 2. **The refund wording does not match how Stripe works.** Premium is sold through
    Stripe's "Managed Payments". Under it, Stripe (trading as Link) is the seller, and
    Link's support can refund a customer within 60 days without asking you. Plot's
@@ -402,14 +404,16 @@ claim anywhere.
 the sign-in emails, the lifecycle emails, the alert and reminder emails and the
 newsletter template.
 
+**Settled (22 December 2026).** Susumu House is a registered Australian business,
+ABN 72 692 380 092. The operator line in the Terms, the privacy policy and the
+community page, on the website and in the web app, now reads "Susumu House (ABN 72
+692 380 092)". The App Store seller is still your personal name. That is your choice
+for now because it was easier; it can be moved to the business later, and
+`docs/ops/app-store-listing.md` records it.
+
 **Open (needs you).**
-- **Who is the legal seller?** Is "Susumu House" a registered company or business
-  name, with an ABN? The App Store seller is your personal name, and
-  `docs/ops/app-store-listing.md` records that. Australian law expects a business
-  trading under a name that is not the owner's own to register that name, and to
-  show an ABN on invoices. A company must show its name and ACN on its public
-  documents. If Susumu House is not registered, the Terms need to name whoever is.
-- If there is an ABN, add it to the Terms and the privacy policy.
+- The emails still give "Susumu House" and the address without the ABN. Adding it
+  there is optional; it was left out of this change.
 - Which addresses receive mail? The code uses support@, contact@, hello@,
   reports@, news@, feedback@ and billing@theplot.tv. Only reports@ is documented
   as having a mail rule. Send a test to each. There is no privacy@ address;

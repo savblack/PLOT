@@ -347,7 +347,8 @@ export const EVENTS = Object.freeze({
   //   from the viewer's own titles, `count`). Once per app session.
   // for_you_dismissed: "Not for me" (`media_type`, `kind`, `reason_type`).
   // for_you_less_asked: a reason chip under Not for me (`ask`: genre | kind).
-  // for_you_premium_control_opened: a locked chip was pressed (`control`).
+  // for_you_premium_control_opened: retired 22 Dec 2026 with the locked
+  //   Premium chips it counted (they were never built). Older events only.
   FOR_YOU_VIEWED: 'for_you_viewed',
   FOR_YOU_DISMISSED: 'for_you_dismissed',
   FOR_YOU_LESS_ASKED: 'for_you_less_asked',
