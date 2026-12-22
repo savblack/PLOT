@@ -175,22 +175,22 @@ export function useHomeTopCard({ settled, setupDone, titlesCount }: { settled: b
     }
   }, [userId, job]);
 
-  // Rate Plot is showing: the first time starts this ask's clock.
-  useEffect(() => {
-    if (cardId !== 'ratePlot' || !userId) return;
+  // Called by a card when it is really drawn. Home can be on the full-screen
+  // Up next cards with a card waiting on the page behind them; nothing is
+  // counted, and Rate Plot's clock does not start, until the card is seen.
+  const rateShown = useCallback(() => {
+    if (!userId) return;
     void updateRatePlot(userId, state => noteRatePlotShown(state)).then(value => setRate({ userId, value }));
-  }, [cardId, userId]);
-
+  }, [userId]);
   // The two checklists keep the "seen" counts they have always sent.
   const touchesDone = touchesCard?.doneCount ?? 0;
   const touchesTotal = touchesCard?.total ?? 0;
-  useEffect(() => {
-    if (cardId === 'finishingTouches') {
-      oncePerSession('finishing_touches_viewed', () => track(EVENTS.FINISHING_TOUCHES_VIEWED, { done_count: touchesDone, total: touchesTotal }));
-    } else if (cardId === 'premiumFirstWeek') {
-      oncePerSession('premium_first_week_viewed', () => track(EVENTS.PREMIUM_FIRST_WEEK_VIEWED, { total: weekSteps.length }));
-    }
-  }, [cardId, touchesDone, touchesTotal, weekSteps.length]);
+  const touchesShown = useCallback(() => {
+    oncePerSession('finishing_touches_viewed', () => track(EVENTS.FINISHING_TOUCHES_VIEWED, { done_count: touchesDone, total: touchesTotal }));
+  }, [touchesDone, touchesTotal]);
+  const weekShown = useCallback(() => {
+    oncePerSession('premium_first_week_viewed', () => track(EVENTS.PREMIUM_FIRST_WEEK_VIEWED, { total: weekSteps.length }));
+  }, [weekSteps.length]);
 
   /* ── What the buttons do ── */
   const go = useCallback((href: string) => router.push(href as Href), [router]);
@@ -263,6 +263,7 @@ export function useHomeTopCard({ settled, setupDone, titlesCount }: { settled: b
       <ListCard
         title={PREMIUM_FIRST_WEEK.card.title}
         sub={PREMIUM_FIRST_WEEK.card.sub}
+        onShown={weekShown}
         onClose={() => { void closeWeek(); }}
         rows={weekSteps.map(id => ({
           id,
@@ -278,6 +279,7 @@ export function useHomeTopCard({ settled, setupDone, titlesCount }: { settled: b
       <ListCard
         title={T.title}
         sub={T.card.left(touchesCard.steps.length)}
+        onShown={touchesShown}
         onClose={() => { void closeTouches(); }}
         rows={touchesCard.steps.map(id => ({
           id,
@@ -288,7 +290,7 @@ export function useHomeTopCard({ settled, setupDone, titlesCount }: { settled: b
       />
     );
   } else if (cardId === 'ratePlot') {
-    node = <RateCard onRate={() => { void openStore(); }} onClose={() => { void closeRate(); }} />;
+    node = <RateCard onShown={rateShown} onRate={() => { void openStore(); }} onClose={() => { void closeRate(); }} />;
   }
 
   return { ready, opensPage: !!card?.opensPage, node };
@@ -306,12 +308,13 @@ function CloseButton({ onPress, styles, colors }: { onPress: () => void; styles:
 }
 
 /** A title, a line under it, and rows that each open something. */
-function ListCard({ title, sub, rows, onClose }: {
-  title: string; sub: string; onClose: () => void;
+function ListCard({ title, sub, rows, onShown, onClose }: {
+  title: string; sub: string; onShown: () => void; onClose: () => void;
   rows: { id: string; title: string; sub: string; onPress: () => void }[];
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  useEffect(() => { onShown(); }, [onShown]);
   return (
     <View style={styles.card}>
       <View style={styles.head}>
@@ -383,9 +386,10 @@ function ImportCard({ job, queued, onOpen, onCancel, onClose }: {
   );
 }
 
-function RateCard({ onRate, onClose }: { onRate: () => void; onClose: () => void }) {
+function RateCard({ onShown, onRate, onClose }: { onShown: () => void; onRate: () => void; onClose: () => void }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  useEffect(() => { onShown(); }, [onShown]);
   return (
     <View style={styles.card}>
       <View style={styles.headText}>
