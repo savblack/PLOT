@@ -335,13 +335,3 @@ jobs:
           path: marketing/copy/jobs/
           if-no-files-found: ignore
           retention-days: 14
-
-      - name: Alert on failure
-        if: failure() && steps.week.outputs.skip != 'true'
-        env:
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          ADMIN_EMAIL: ${{ secrets.MARKETING_ADMIN_EMAIL }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          WORKFLOW_NAME: weekly batch
-          FAILURE_NOTE: 'Weekly generation did not finish cleanly. Posts whose copy saved are still rendered and queued. Rejected copy stays planned until this is rerun.'
-        run: bash .github/scripts/marketing-alert.sh

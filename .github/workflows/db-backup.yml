@@ -157,18 +157,7 @@ jobs:
               fi
             done
 
-      # Last, so it also catches a failing prune. Two layers exist because they
-      # catch different failures: this one covers "the job ran and broke". It
-      # CANNOT cover "the job never started" — a blocked spending limit means no
-      # step here executes at all, which is exactly what happened 2026-08-14.
-      # The backup-heartbeat Worker covers that case, from outside GitHub.
-      - name: Alert on failure
-        if: failure()
-        env:
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          ADMIN_EMAIL: ${{ secrets.MARKETING_ADMIN_EMAIL }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          WORKFLOW_NAME: db-backup
-          ALERT_SUBJECT: 'Plot: nightly DATABASE BACKUP failed'
-          FAILURE_NOTE: 'No new dump reached R2 tonight. The Supabase project is on the free plan, so there are no managed backups behind this.'
-        run: bash .github/scripts/marketing-alert.sh
+      # No alert step. A failed run shows in the weekly report, and the
+      # backup-heartbeat Worker sends the urgent email the next morning if no
+      # fresh backup is in R2. It checks the stored file, from outside GitHub,
+      # so it also catches a run that never started (2026-08-14).

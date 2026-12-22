@@ -11,6 +11,9 @@ name: Database — backup restore check (monthly)
 # The decrypted backup is piped, never written to disk. The restored database
 # holds real personal data, lives only inside this job, and is torn down.
 #
+# A failed restore check is on the short list that sends the urgent email
+# (docs/ops/monitoring.md). It runs monthly, so each failed run emails.
+#
 # Runs only from main (schedule and manual dispatch). A change to this file
 # goes through normal PR review; auto-merge never accepts workflow edits.
 on:
@@ -20,7 +23,6 @@ on:
 
 permissions:
   contents: read
-  issues: write # failure alerting opens and closes an `incident` issue
 
 concurrency:
   group: db-backup-restore-check
@@ -83,29 +85,15 @@ jobs:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: bash scripts/db-backup-restore-check.sh "$BACKUP_FILE"
 
-      - name: Open an incident issue
-        id: incident
+      - name: Send the urgent email
         if: failure()
-        env:
-          GH_TOKEN: ${{ github.token }}
-          JOB_NAME: db-backup-restore-check
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          FAILURE_NOTE: 'The newest nightly backup did not restore cleanly, or is missing or stale. Until this is fixed, a database restore could lose data or security rules.'
-        run: bash .github/scripts/job-incident.sh open
-      - name: Email the admin about a new incident
-        if: failure() && (steps.incident.outcome != 'success' || steps.incident.outputs.opened == 'true')
         env:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           ADMIN_EMAIL: ${{ secrets.MARKETING_ADMIN_EMAIL }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          WORKFLOW_NAME: db-backup-restore-check
-          ALERT_SUBJECT: 'Plot: database backup did not restore'
-          FAILURE_NOTE: 'The newest nightly backup did not restore cleanly, or is missing or stale. Until this is fixed, a database restore could lose data or security rules.'
-        run: bash .github/scripts/marketing-alert.sh
-      - name: Close the incident issue on recovery
-        if: success()
-        env:
-          GH_TOKEN: ${{ github.token }}
-          JOB_NAME: db-backup-restore-check
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: bash .github/scripts/job-incident.sh close
+          URGENT_HEADLINE: 'the monthly backup test failed'
+          URGENT_HAPPENED: 'Once a month Plot takes its newest safety copy of the database and tries to rebuild a database from it. This month that did not work: the copy is missing, too old, would not open, or rebuilt with something missing.'
+          URGENT_USERS: 'No. Plot is working normally. But if the live database were lost today, the safety copy might not bring everything back.'
+          URGENT_TODO: 'Ask an agent to open the run linked below, find out why, and run the test again until it passes. Forward them this email.'
+          URGENT_DETAIL: 'db-backup-restore-check.yml, scripts/db-backup-restore-check.sh. Runbook: docs/ops/db-restore.md.'
+        run: bash .github/scripts/urgent-email.sh

@@ -3,7 +3,8 @@
 All CI runs on GitHub Actions. Pull-request and `main` validation is
 `.github/workflows/ci.yml` (workflow `CI`, job `check`). Scheduled jobs
 (backups, publishing, data refreshes, the write-path check) are the other files
-in `.github/workflows`, which is also where their failure alerts live.
+in `.github/workflows`. What each one does when it fails is in
+`docs/ops/monitoring.md`.
 
 Runners cost nothing only while the repository is public. An earlier version
 of this page said Actions were simply free, and the workflows were written as

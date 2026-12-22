@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import worker, { TEST_EMAIL } from '../src/index.js';
+import worker, { TEST_EMAIL, alertParts } from '../src/index.js';
+import { urgentEmail } from '../../../../../supabase/functions/_shared/urgentEmail.js';
 
 // No BACKUPS binding: if the test-email branch ever fell through to the real
 // check, listing R2 would throw and these tests would fail.
@@ -45,8 +46,8 @@ test('?test-email=1 sends one test email on the alarm path, and nothing else', a
   const body = JSON.parse(calls[0].init.body);
   assert.equal(body.from, ENV.ALERT_FROM);
   assert.deepEqual(body.to, [ENV.ALERT_EMAIL]);
-  assert.equal(body.subject, TEST_EMAIL.subject);
-  assert.match(body.subject, /test/i);
+  assert.equal(body.subject, urgentEmail(TEST_EMAIL).subject);
+  assert.match(body.subject, /^Plot urgent: .*test/i);
 });
 
 test('a rejected key comes back as a failure, not a silent success', async () => {
@@ -62,6 +63,18 @@ test('a rejected key comes back as a failure, not a silent success', async () =>
   }
 });
 
-test('the test email copy has no em dashes', () => {
-  assert.doesNotMatch(TEST_EMAIL.subject + TEST_EMAIL.html, /—/);
+test('the alarm and the test email are urgent emails, with no em dashes', () => {
+  const uploaded = new Date('2026-12-20T03:00:00Z');
+  const missing = alertParts({
+    reason: 'Database: The newest dump is 30.0h old (threshold 26h), so at least one nightly run did not happen.',
+    db: { ok: false }, storage: { ok: true }, newest: { key: 'db-backups/plot-2026-12-20.dump.gpg', size: 5, uploaded },
+  });
+  const storageOnly = alertParts({ reason: 'Storage: late.', db: { ok: true }, storage: { ok: false }, newest: null });
+  assert.match(urgentEmail(missing).subject, /^Plot urgent: last night's database backup is missing$/);
+  assert.match(urgentEmail(storageOnly).subject, /uploaded files/);
+  assert.match(urgentEmail(missing).html, /plot-2026-12-20\.dump\.gpg/);
+  for (const parts of [missing, storageOnly, TEST_EMAIL]) {
+    const { subject, html, text } = urgentEmail(parts);
+    assert.doesNotMatch(subject + html + text, /[\u2013\u2014]/);
+  }
 });

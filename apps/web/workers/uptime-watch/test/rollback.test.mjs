@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { urgentEmail } from '../../../../../supabase/functions/_shared/urgentEmail.js';
 import { test } from 'node:test';
 import { chooseRollback, describeDeployment, maybeRollback, rollbackEmail } from '../src/rollback.js';
 import { classify, entryScripts } from '../src/index.js';
@@ -96,12 +97,12 @@ test('emails name both versions, escape, and use no em dash', () => {
   const to = dep('a', 120);
   assert.equal(describeDeployment(from), 'c000000 (commit c)');
   for (const action of ['rollback', 'failed']) {
-    const { subject, html } = rollbackEmail({ action, from, to, reason: 'nope' }, { reason: '<b>x</b>' });
-    assert.ok(subject.startsWith('Plot: '));
-    assert.ok(!/—/.test(subject + html));
+    const { subject, html, text } = urgentEmail(rollbackEmail({ action, from, to, reason: 'nope' }, { reason: '<b>x</b>' }));
+    assert.ok(subject.startsWith('Plot urgent: '));
+    assert.ok(!/[\u2013\u2014]/.test(subject + html + text));
     assert.ok(!html.includes('<b>x</b>'));
   }
-  assert.match(rollbackEmail({ action: 'rollback', from, to }, { reason: 'r' }).html, /c000000.*a000000/s);
+  assert.match(urgentEmail(rollbackEmail({ action: 'rollback', from, to }, { reason: 'r' })).html, /c000000.*a000000/s);
 });
 
 test('entryScripts finds the module script and the app check needs it to be JavaScript', () => {
@@ -113,7 +114,7 @@ test('entryScripts finds the module script and the app check needs it to be Java
   assert.match(classify.appScript(404, null, '/a.js').reason, /HTTP 404/);
 });
 
-test('worker: a fresh deploy that loses its main script is rolled back once, with an email and an issue', async () => {
+test('worker: a fresh deploy that loses its main script is rolled back once, with an email and no GitHub issue', async () => {
   const { default: worker } = await import('../src/index.js');
   const kv = new Map();
   const STATE = {
@@ -138,7 +139,6 @@ test('worker: a fresh deploy that loses its main script is rolled back once, wit
     if (url.endsWith('/deployments?env=production')) return Response.json({ success: true, result: [live, { ...dep('a', 90), created_on: realAt(90) }] });
     if (url.endsWith('/deployments/a/rollback') && method === 'POST') return Response.json({ success: true, result: {} });
     if (url === 'https://api.resend.com/emails') return Response.json({});
-    if (url === 'https://api.github.com/repos/o/r/issues' && method === 'POST') return Response.json({ number: 7 });
     throw new Error(`unexpected fetch ${method} ${url}`);
   };
   try {
@@ -151,8 +151,9 @@ test('worker: a fresh deploy that loses its main script is rolled back once, wit
     assert.equal(first.rollback.action, 'rollback');
     assert.equal(first.rollback.to, 'a');
     assert.equal(calls.filter((c) => c.endsWith('/rollback')).length, 1);
-    const issues = calls.filter((c) => c === 'POST https://api.github.com/repos/o/r/issues');
-    assert.equal(issues.length, 2, 'the outage issue and the rollback issue');
+    // GITHUB_TOKEN is set, and the fetch stub throws on any GitHub call.
+    assert.equal(calls.filter((c) => c.includes('api.github.com')).length, 0, 'no GitHub issue');
+    assert.equal(calls.filter((c) => c === 'POST https://api.resend.com/emails').length, 2, 'the outage email and the rollback email');
 
     // Cloudflare still reports c as live (say the rollback is propagating): no second rollback.
     const second = await (await hit()).json();

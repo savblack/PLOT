@@ -6,12 +6,14 @@
 #
 # Inputs (env):
 #   SWITCH          flag key; must be one of the keys in FLAG_IDS below
-#   ISSUE           GitHub issue number. Required for real switches: it must be
-#                   an OPEN issue labelled `incident`. Optional for the drill.
+#   REASON          what is broken, in one sentence. Required for real
+#                   switches, optional for the drill. Until 2026-12-22 this was
+#                   an open GitHub issue labelled `incident`; GitHub Issues is
+#                   retired, so the reason is given as text and logged.
 #   POSTHOG_KEY     personal API key scoped to feature_flag:write on 471234
-#   GH_TOKEN, REPO  for reading the issue and commenting on it
-#   ACTOR, RUN_URL  for the log line and the comment
-# Writes `summary`, `subject` and `body` to $GITHUB_OUTPUT for the email step.
+#   ACTOR, RUN_URL  for the log line
+# Writes the result to the run summary. It sends no email and opens no issue:
+# the run is the record (see docs/ops/kill-switches.md).
 set -euo pipefail
 
 PROJECT=471234
@@ -41,18 +43,10 @@ fail() { echo "::error::$1"; exit 1; }
 id="${FLAG_IDS[$SWITCH]:-}"
 [[ -n "$id" ]] || fail "'$SWITCH' is not a kill switch this workflow may turn on."
 
-issue="${ISSUE:-}"
-if [[ -n "$issue" ]]; then
-  [[ "$issue" =~ ^[0-9]+$ ]] || fail "Issue must be a number."
-  info=$(gh api "repos/${REPO}/issues/${issue}") || fail "Issue #${issue} not found."
-  state=$(jq -r '.state' <<<"$info")
-  is_incident=$(jq -r '[.labels[].name] | index("incident") != null' <<<"$info")
-  if [[ "$SWITCH" != "kill-switch-drill" ]]; then
-    [[ "$state" == "open" ]] || fail "Issue #${issue} is not open."
-    [[ "$is_incident" == "true" ]] || fail "Issue #${issue} is not labelled incident."
-  fi
-elif [[ "$SWITCH" != "kill-switch-drill" ]]; then
-  fail "A real switch needs the open incident issue it is for."
+# One line, printable characters only, so it cannot forge a second log line.
+reason=$(printf '%s' "${REASON:-}" | tr -d '\000-\037\177' | cut -c1-300)
+if [[ -z "${reason// /}" && "$SWITCH" != "kill-switch-drill" ]]; then
+  fail "A real switch needs the reason: what is broken, in one sentence."
 fi
 
 auth=(-H "Authorization: Bearer ${POSTHOG_KEY}")
@@ -79,22 +73,16 @@ note=""
 
 when=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 summary="Kill switch ${SWITCH} ${result} It hides ${HIDES[$SWITCH]}.${note}"
-echo "KILL-SWITCH-LOG ${when} switch=${SWITCH} flag_id=${id} was_active=${was_active} issue=${issue:-none} actor=${ACTOR} run=${RUN_URL}"
+echo "KILL-SWITCH-LOG ${when} switch=${SWITCH} flag_id=${id} was_active=${was_active} actor=${ACTOR} run=${RUN_URL} reason=${reason:-none}"
 echo "$summary"
 
 off="To bring the feature back once the fix is live: PostHog, project Plot, Feature flags, ${SWITCH}, switch it off. Automation can never do that part."
-if [[ -n "$issue" ]]; then
-  gh api "repos/${REPO}/issues/${issue}/comments" -f body="${summary}
-
-Turned on by ${ACTOR} at ${when} ([workflow run](${RUN_URL})).
-
-${off}" >/dev/null
+if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
+  {
+    echo "${summary}"
+    echo
+    echo "Requested by ${ACTOR} at ${when}. Reason given: ${reason:-none (drill)}"
+    echo
+    echo "${off}"
+  } >> "$GITHUB_STEP_SUMMARY"
 fi
-
-esc() { sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
-body="$(esc <<<"$summary") Requested by $(esc <<<"$ACTOR")${issue:+ for issue #${issue}}.</p><p>$(esc <<<"$off")"
-{
-  echo "summary=${summary}"
-  echo "subject=Plot: kill switch ${SWITCH} ${result%%.*}"
-  echo "body<<EOF"; echo "$body"; echo "EOF"
-} >> "$GITHUB_OUTPUT"

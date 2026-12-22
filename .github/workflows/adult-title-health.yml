@@ -5,15 +5,15 @@
 # the narrow title keyword rule. On failure a sample of flagged pages is
 # fetched to confirm noindex.
 #
-# Self-clearing: a run that FINDS flagged titles opens one issue labelled
-# adult-title-found; the next clean run closes it.
+# A run that FINDS flagged titles sends the urgent email
+# (.github/scripts/urgent-email.sh). It opens no GitHub issue.
 #
 # The script ends in one of three states (its `state` output): clean, found,
-# or unreadable. Only `found` raises the issue and only `clean` closes it. A
+# or unreadable. Only `found` sends the email. A
 # run that could not read the sitemap (Cloudflare challenges GitHub's runners,
 # see scripts/lib/whatsOnHealth.mjs) or could not reach TMDB is `unreadable`: the run
-# goes red with an error annotation, but it raises nothing and closes nothing,
-# because it did not see the sitemap. From 4 to 13 Dec 2026 ten such runs were
+# goes red with an error annotation, but it sends nothing, because it did not
+# see the sitemap. The red run shows in the weekly report. From 4 to 13 Dec 2026 ten such runs were
 # each reported as "adult-flagged titles found" (#1868).
 
 name: Adult title health
@@ -25,7 +25,6 @@ on:
 
 permissions:
   contents: read
-  issues: write
 
 concurrency:
   group: adult-title-health
@@ -52,57 +51,20 @@ jobs:
         env:
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
 
-      - name: Raise an issue on failure
+      # An adult-flagged title that search engines can list is a legal
+      # problem, so it is on the short list that sends the urgent email
+      # (docs/ops/monitoring.md). Only `found` sends. This runs once a day and
+      # has no memory between runs, so it emails each day titles are still
+      # listed. No GitHub issue is opened: GitHub Issues is retired.
+      - name: Send the urgent email
         if: failure() && steps.health.outputs.state == 'found'
         env:
-          GH_TOKEN: ${{ github.token }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          ADMIN_EMAIL: ${{ secrets.MARKETING_ADMIN_EMAIL }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          set -euo pipefail
-
-          label='adult-title-found'
-          gh label create "$label" \
-            --color 'b60205' \
-            --description 'Adult-flagged title found in production sitemap' \
-            2>/dev/null || true
-
-          body=$(
-            printf '%s\n' \
-              'The [adult title health check](${{ github.server_url }}/${{ github.repository }}/actions/workflows/adult-title-health.yml) found adult-flagged titles in the production sitemap.' \
-              '' \
-              'Check the [run log]('"$RUN_URL"') for the full list of offending URLs and their reasons.' \
-              '' \
-              'Next steps:' \
-              '- Check each listed title is on the keep-list. One that is not means the stored sitemap is out of date: rebuild it (see "Adult content" in `marketing/REVIEW.md`) instead of editing a list' \
-              '- Add confirmed adult titles to `ADULT_TITLE_DENYLIST` in `supabase/functions/_shared/adultTitles.js`' \
-              '- Run `node scripts/adult-title-health.mjs --offline` to verify the fix' \
-              '- Merge to `main` to deploy' \
-              '' \
-              'This issue closes itself on the next clean run.' \
-              '' \
-              "Raised by [Adult title health]($RUN_URL)."
-          )
-
-          existing=$(gh issue list --state open --label "$label" --limit 1 --json number --jq '.[0].number // ""')
-          if [ -n "$existing" ]; then
-            gh issue comment "$existing" --body "Still failing. [Run]($RUN_URL)."
-          else
-            gh issue create \
-              --title "Adult-flagged titles found in sitemap" \
-              --label "$label" \
-              --body "$body"
-          fi
-
-      - name: Stand the alarm down once clean
-        if: success() && steps.health.outputs.state == 'clean'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          set -euo pipefail
-
-          existing=$(gh issue list --state open --label 'adult-title-found' --limit 1 --json number --jq '.[0].number // ""')
-          [ -n "$existing" ] || exit 0
-
-          gh issue comment "$existing" --body "Recovered: sitemap is clean. Closing. [Run]($RUN_URL)."
-          gh issue close "$existing"
+          URGENT_HEADLINE: 'an adult title can be found through search engines'
+          URGENT_HAPPENED: 'The daily check found at least one adult-flagged title in the list of pages Plot asks search engines to show. The linked run names each one.'
+          URGENT_USERS: 'Not directly. Nothing is broken for people using Plot. This is a legal and App Store risk: adult titles must never be listed.'
+          URGENT_TODO: 'Ask an agent to remove the listed titles today and rebuild the list of pages. Forward them this email. You will get this email again tomorrow if any are still listed.'
+          URGENT_DETAIL: 'adult-title-health.yml. Steps are under "Adult content" in marketing/REVIEW.md: check the keep-list, add confirmed titles to ADULT_TITLE_DENYLIST in supabase/functions/_shared/adultTitles.js, run node scripts/adult-title-health.mjs --offline, merge.'
+        run: bash .github/scripts/urgent-email.sh

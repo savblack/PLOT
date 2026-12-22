@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isWeeklyBatchHour, startWeeklyBatch, sydneyClock, weeklyBatchEmail } from '../src/weeklyBatch.js';
+import { isWeeklyBatchHour, startWeeklyBatch, sydneyClock } from '../src/weeklyBatch.js';
 import { watchFor } from '../src/index.js';
 
 // AEDT (UTC+11): 18:30 UTC Sunday is 5:30 Monday. AEST (UTC+10): 19:30 UTC is.
@@ -29,13 +29,10 @@ test('dispatches the workflow on main at the right hour, and only then', async (
   assert.deepEqual(calls[0].body, { ref: 'main' });
 });
 
-test('a refused dispatch is reported, so the caller emails', async () => {
+test('a refused dispatch is reported, so the caller can log it', async () => {
   const r = await startWeeklyBatch(env, { now: AEDT_1830, http: async () => new Response('', { status: 403 }) });
   assert.equal(r.started, false);
   assert.match(r.reason, /403/);
-  const { subject, html } = weeklyBatchEmail(r);
-  assert.ok(subject.startsWith('Plot: '));
-  assert.ok(!/—/.test(subject + html), 'no em dash');
   assert.equal((await startWeeklyBatch({ ...env, GITHUB_DISPATCH_TOKEN: '' }, { now: AEDT_1830 })).started, false);
 });
 

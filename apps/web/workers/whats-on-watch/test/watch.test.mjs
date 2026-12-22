@@ -85,11 +85,15 @@ test('probe: one good read wins, refusals are retried, a bad read beats refusals
   assert.deepEqual([v.state, v.reason], ['broken', 'empty']);
 });
 
-test('every email has a subject and no em dash (user-facing copy rule)', () => {
-  for (const kind of ['down', 'reminder', 'recovered', 'blind', 'test']) {
-    const { subject, html } = emailContent({ kind, reason: 'r', since: T0 }, { url: 'https://theplot.tv/whats-on', now: T0 + H });
-    assert.ok(subject.startsWith('Plot: '), kind);
-    assert.ok(!/—/.test(subject + html), `${kind} contains an em dash`);
+test('down, recovered and test are urgent emails with no em dash; reminder and blind send nothing', () => {
+  const opts = { url: 'https://theplot.tv/whats-on', now: T0 + H };
+  for (const kind of ['down', 'recovered', 'test']) {
+    const { subject, html, text } = emailContent({ kind, reason: 'r', since: T0 }, opts);
+    assert.ok(subject.startsWith('Plot urgent: '), kind);
+    assert.ok(!/[\u2013\u2014]/.test(subject + html + text), `${kind} contains a dash`);
+    assert.match(html, /What happened:.*Are people using Plot affected:.*What you need to do:/s, kind);
   }
-  assert.match(emailContent({ kind: 'recovered', reason: 'r', since: T0 }, { url: 'u', now: T0 + H }).html, /about 60 minutes/);
+  for (const kind of ['reminder', 'blind']) assert.equal(emailContent({ kind, reason: 'r', since: T0 }, opts), null, kind);
+  assert.match(emailContent({ kind: 'recovered', reason: 'r', since: T0 }, opts).html, /about 60 minutes/);
+  assert.match(emailContent({ kind: 'down', reason: '<b>x</b>', since: T0 }, opts).html, /&lt;b&gt;x/);
 });

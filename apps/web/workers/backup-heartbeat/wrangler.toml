@@ -1,8 +1,9 @@
-# Watches that the nightly database backup actually landed in R2, and emails if
-# it did not.
+# Watches that the nightly database backup actually landed in R2, and sends the
+# urgent email (docs/ops/monitoring.md) if it did not.
 #
-# WHY THIS IS A WORKER AND NOT A WORKFLOW: db-backup.yml already alerts when it
-# runs and fails. It cannot alert when it never runs at all — and that is the
+# WHY THIS IS A WORKER AND NOT A WORKFLOW: a failed db-backup.yml run is only a
+# red run (it sends nothing itself since 2026-12-22), and no workflow can
+# alert when it never runs at all — and that is the
 # failure that actually happened. On 2026-08-14 GitHub Actions stopped starting
 # jobs entirely at 10:02Z on a billing block: no step of any workflow executed,
 # so no in-job alert could fire. A watchdog has to live outside the thing it

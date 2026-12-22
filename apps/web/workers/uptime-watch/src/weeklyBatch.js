@@ -13,8 +13,8 @@
  * guard stops a later scheduled start from planning the same week twice.
  *
  * Uses the same GITHUB_DISPATCH_TOKEN as the database checks (dbChecks.js).
- * A refused or failed dispatch emails, because nothing else would notice
- * until the week had no posts.
+ * A refused or failed dispatch is logged and sends no email: it is not on the
+ * urgent list, and the weekly report shows that nothing was published.
  */
 import { dispatchToken } from './dbChecks.js';
 
@@ -62,15 +62,4 @@ export async function startWeeklyBatch(env, { now = Date.now(), http = fetch } =
   } catch (err) {
     return { started: false, reason: `GitHub could not be reached (${err?.message || err})` };
   }
-}
-
-/** The email when a due start did not happen (copy rules: no em dashes). */
-export function weeklyBatchEmail(result) {
-  return {
-    subject: 'Plot: the weekly marketing batch did not start',
-    html:
-      `<p>At 5:30am Monday Sydney the watcher tried to start the weekly marketing batch and could not: ${String(result.reason || 'unknown error').replace(/[&<>"]/g, '')}.</p>` +
-      "<p>GitHub's own schedule may still start it later, but probably after Monday's post time. " +
-      'Start it now from GitHub: Actions, the Marketing weekly batch workflow, Run workflow.</p>',
-  };
 }

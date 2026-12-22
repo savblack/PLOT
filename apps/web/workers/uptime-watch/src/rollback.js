@@ -1,7 +1,7 @@
 /**
  * Automatic rollback: when the app check fails and the version of the web app
  * that is live went out only minutes ago, put the previous working version
- * back, then email and open an `incident` issue naming the deploy.
+ * back, then send the urgent email naming the deploy.
  *
  * WHY: a merge to main deploys app.theplot.tv straight away. Until now, a
  * deploy that broke the app stayed broken until someone opened the Cloudflare
@@ -23,7 +23,6 @@
  * Account, Cloudflare Pages, Edit. It can deploy and roll back Pages
  * projects and nothing else.
  */
-
 export const CF_API = 'https://api.cloudflare.com/client/v4';
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -127,30 +126,29 @@ export async function maybeRollback(env, { now, state, http = fetch }) {
   return { action: 'rollback', from, to, state: next };
 }
 
-const escape = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-
-/** Email (and issue) wording. Exported for tests (copy rules: no em dashes). */
+/**
+ * The urgent email for a rollback, or for one that failed, as the plain-text
+ * parts urgentEmail() takes. Exported for tests (plain English, no em dashes).
+ */
 export function rollbackEmail(result, { reason }) {
-  const from = escape(describeDeployment(result.from));
-  const to = escape(describeDeployment(result.to));
-  const why = escape(reason || '');
+  const from = describeDeployment(result.from);
+  const to = describeDeployment(result.to);
   if (result.action === 'rollback') {
     return {
-      subject: 'Plot: the app broke after a deploy, so it was rolled back',
-      html:
-        `<p><strong>What broke:</strong> ${why}.</p>` +
-        `<p>The version that went out minutes earlier, ${from}, is no longer live. ` +
-        `app.theplot.tv is back on the version before it, ${to}.</p>` +
-        '<p>The change is still on main, so the next merge will deploy it again unless it is fixed or reverted first. ' +
-        "If it breaks again it is rolled back again, up to three times a day, and then left for a person.</p>" +
-        "<p>You'll get the usual email when the app check passes.</p>",
+      headline: 'a new version broke the web app, so the previous version was put back',
+      happened: 'A new version of the web app went out and the app stopped loading straight afterwards.',
+      users: 'Briefly. Nobody could open the web app until the previous version was back. You will get one more email when the check confirms it is working.',
+      automatic: 'The watcher took the broken version down and put the version before it back.',
+      todo: 'Nothing right now. The change that broke it is still waiting to go out again with the next update, so ask an agent to fix or undo it before anything else is merged. Forward them this email.',
+      detail: `${reason || ''}. Rolled away from ${from}, back to ${to}. The change is still on main. If it breaks again it is rolled back again, up to three times a day, then left for a person.`,
     };
   }
   return {
-    subject: 'Plot: the app broke after a deploy and the automatic rollback failed',
-    html:
-      `<p><strong>What broke:</strong> ${why}.</p>` +
-      `<p>The watcher tried to put the previous version back and could not: ${escape(result.reason || 'unknown error')}.</p>` +
-      '<p>Roll back by hand: Cloudflare dashboard, Workers and Pages, plot, Deployments, then "Rollback" on the last working one.</p>',
+    headline: 'a new version broke the web app and it could not be undone automatically',
+    happened: 'A new version of the web app went out and the app stopped loading straight afterwards.',
+    users: 'Yes. Nobody can open the web app.',
+    automatic: 'The watcher tried to put the previous version back, and could not.',
+    todo: 'Ask an agent to put the previous version back now and forward them this email. Or do it yourself: Cloudflare dashboard, Workers and Pages, plot, Deployments, then "Rollback" on the last working one.',
+    detail: `${reason || ''}. ${result.reason || 'unknown error'}.`,
   };
 }

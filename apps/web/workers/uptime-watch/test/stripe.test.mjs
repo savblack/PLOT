@@ -63,20 +63,19 @@ test('stripe check runs only with a read key, against production stripe-webhook 
 
 test('stripe emails: own subject and next steps, no em dash', () => {
   const down = emailContent({ kind: 'down', reason: 'r', checks: ['stripe'] }, { now: 0 });
-  assert.equal(down.subject, 'Plot: Stripe payment updates are not reaching Plot');
-  assert.match(down.html, /resend the failed events/);
+  assert.equal(down.subject, 'Plot urgent: payment updates from Stripe are not reaching Plot');
+  assert.match(down.html, /Resending is safe/);
+  assert.match(down.html, /Their Premium has not been switched on or off/);
   assert.doesNotMatch(down.html, /tmdb-proxy/);
-  const mixed = emailContent({ kind: 'down', reason: 'r', checks: ['app', 'stripe'] }, { now: 0 });
-  assert.equal(mixed.subject, 'Plot: part of the app is down');
-  assert.match(mixed.html, /tmdb-proxy/);
-  assert.match(mixed.html, /resend the failed events/);
   const back = emailContent({ kind: 'recovered', reason: 'r', checks: ['stripe'], since: 0 }, { now: 36e5 });
-  assert.equal(back.subject, 'Plot: Stripe payment updates reach Plot again');
-  for (const e of [down, mixed, back]) assert.ok(!/—/.test(e.subject + e.html));
+  assert.equal(back.subject, 'Plot urgent: payment updates from Stripe are arriving again');
+  assert.equal(emailContent({ kind: 'reminder', reason: 'r', checks: ['stripe'], since: 0 }, { now: 36e5 }), null, 'no reminder email');
+  for (const e of [down, back]) assert.ok(!/[\u2013\u2014]/.test(e.subject + e.html + e.text));
 });
 
 // End to end through the Worker's manual endpoint: a stuck Stripe event sends
-// the email and opens an `incident` issue, then a clean read closes both out.
+// the urgent email, then a clean read sends the "arriving again" one. No
+// GitHub issue is opened or closed, even with GITHUB_TOKEN set.
 const realFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = realFetch; });
 
@@ -89,7 +88,7 @@ function fakeKv() {
   };
 }
 
-test('worker: an undelivered Stripe event emails and opens an incident issue, recovery closes it', async () => {
+test('worker: an undelivered Stripe event emails once, recovery emails once, and GitHub is never called', async () => {
   let stuck = [{ id: 'evt_x', type: 'invoice.payment_failed', created: Math.floor(Date.now() / 1000) - 3600 }];
   const calls = [];
   globalThis.fetch = async (input, init = {}) => {
@@ -101,8 +100,6 @@ test('worker: an undelivered Stripe event emails and opens an incident issue, re
     }
     if (url.startsWith('https://api.stripe.com/v1/events')) return Response.json({ data: stuck, has_more: false });
     if (url === 'https://api.resend.com/emails') return Response.json({ id: 'em_1' });
-    if (url === 'https://api.github.com/repos/o/r/issues' && method === 'POST') return Response.json({ number: 42 });
-    if (url.startsWith('https://api.github.com/')) return Response.json({});
     throw new Error(`unexpected fetch ${method} ${url}`);
   };
   const env = {
@@ -128,12 +125,9 @@ test('worker: an undelivered Stripe event emails and opens an incident issue, re
   assert.equal(lte - gte, 15 * 86_400 - 15 * 60, '15-day lookback, 15-minute grace');
   assert.equal(events.headers.Authorization, 'Bearer rk_test_x');
   const email = calls.find((c) => c.url === 'https://api.resend.com/emails');
-  assert.equal(email.body.subject, 'Plot: Stripe payment updates are not reaching Plot');
+  assert.equal(email.body.subject, 'Plot urgent: payment updates from Stripe are not reaching Plot');
   assert.match(email.body.html, /invoice\.payment_failed evt_x/);
-  const issue = calls.find((c) => c.url === 'https://api.github.com/repos/o/r/issues' && c.method === 'POST');
-  assert.deepEqual(issue.body.labels, ['incident']);
-  assert.equal(issue.body.title, 'Plot: Stripe payment updates are not reaching Plot');
-  assert.equal(JSON.parse(env.STATE.raw.get('stripe-state')).issue, 42);
+  assert.ok(!('issue' in JSON.parse(env.STATE.raw.get('stripe-state'))));
   assert.equal(env.STATE.raw.has('state'), false, 'Stripe does not touch the app checks\' state');
 
   // Stripe delivers it (a retry or a manual resend).
@@ -142,11 +136,8 @@ test('worker: an undelivered Stripe event emails and opens an incident issue, re
   const up = await hit();
   assert.equal(up.status, 200);
   const back = calls.find((c) => c.url === 'https://api.resend.com/emails');
-  assert.equal(back.body.subject, 'Plot: Stripe payment updates reach Plot again');
-  const close = calls.find((c) => c.url === 'https://api.github.com/repos/o/r/issues/42' && c.method === 'PATCH');
-  assert.deepEqual(close.body, { state: 'closed' });
+  assert.equal(back.body.subject, 'Plot urgent: payment updates from Stripe are arriving again');
   const state = JSON.parse(env.STATE.raw.get('stripe-state'));
-  assert.equal(state.issue, null);
   assert.equal(state.state, 'healthy');
 });
 
@@ -172,9 +163,9 @@ test('worker: a standing Stripe alarm does not swallow a new app outage', async 
   };
   const hit = () => worker.fetch(new Request('https://w/', { headers: { 'x-watch-token': 't' } }), env);
   await hit();
-  assert.deepEqual(sent, ['Plot: Stripe payment updates are not reaching Plot']);
+  assert.deepEqual(sent, ['Plot urgent: payment updates from Stripe are not reaching Plot']);
   appUp = false;
   await hit();
-  assert.deepEqual(sent, ['Plot: Stripe payment updates are not reaching Plot', 'Plot: part of the app is down']);
+  assert.deepEqual(sent, ['Plot urgent: payment updates from Stripe are not reaching Plot', 'Plot urgent: the web app is down']);
 });
 

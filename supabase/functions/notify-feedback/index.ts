@@ -1,9 +1,12 @@
 /**
- * notify-feedback: email each in-app submission and file it in a private Notion
- * database. A Notion failure never prevents the independent operator email.
+ * notify-feedback: file each in-app submission in a private Notion database.
+ * It sends no email. Until 2026-12-22 every submission also emailed the owner;
+ * feedback is now listed in the weekly report instead (docs/ops/monitoring.md).
+ * A submission that could not be filed keeps `notion_sync_error` on its
+ * feedback row, which is what the backfill below retries.
  * Backfill accepts {"backfill":true,"limit":25} from a service-role caller.
  * Required secrets: NOTION_CONNECTION (falls back to NOTION_TOKEN, then NOTION_API_KEY), NOTION_FEEDBACK_DATABASE_ID, SUPABASE_URL,
- * SUPABASE_SERVICE_ROLE_KEY. RESEND_API_KEY enables the email alert.
+ * SUPABASE_SERVICE_ROLE_KEY.
  */
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { createIntakePage, findIntakePage, resolveNotionToken } from '../_shared/notionIntake.js'
@@ -18,18 +21,6 @@ import { hasServiceRoleBearer } from '../_shared/internalWebhook.ts'
 import { serviceKey } from '../_shared/serviceKey.ts'
 import { reportError } from '../_shared/posthogLog.ts'
 
-const RESEND_API_URL = 'https://api.resend.com/emails'
-// The operator's own mailbox, deliberately direct rather than the branded
-// feedback@theplot.tv. That address is a Cloudflare Email Routing alias, so it
-// adds a forwarding hop that fails *silently* when the destination is
-// unverified — mail is accepted by Resend, then dropped, which is
-// indistinguishable from no feedback arriving at all. This is the only
-// notification path a human reads; it should not depend on a hop that cannot
-// report its own failure.
-//
-// FROM_EMAIL stays on theplot.tv: Resend will only send from a verified domain.
-const TO_EMAIL = 'sav.black@outlook.com'
-const FROM_EMAIL = 'Plot Feedback <feedback@theplot.tv>'
 // Backfill caps. A retry run walks rows one at a time against a rate-limited
 // key, so the ceiling keeps one invocation inside the function timeout.
 const BACKFILL_DEFAULT_LIMIT = 25
@@ -53,23 +44,6 @@ function buildFeedbackNotionTitle(type: string, message: string) {
   const normalized = String(message || '').replace(/\s+/g, ' ').trim()
   if (!normalized) return `${prefix}: Untitled`
   return `${prefix}: ${normalized.length > 72 ? `${normalized.slice(0, 69).trimEnd()}...` : normalized}`
-}
-
-function escapeHtml(value: string) {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;')
-}
-
-function formatSubmittedAt(value: unknown) {
-  if (!value) return 'unknown'
-
-  return new Date(String(value)).toLocaleString('en-AU', {
-    timeZone: 'Australia/Sydney',
-  })
 }
 
 async function updateFeedbackSyncState(
@@ -118,83 +92,6 @@ async function archiveAttachments(supabaseAdmin: Db, feedbackId: string, attachm
   }
 
   return archivedUrls
-}
-
-/**
- * The operator notification. Deliberately does not throw: a Resend outage or a
- * network blip should not turn a successful mirror into a 500, and the caller
- * only needs to know whether the mail went out.
- */
-async function sendFeedbackEmail({
-  resendKey,
-  type,
-  message,
-  reporterLabel,
-  createdAt,
-  feedbackId,
-  pageUrl,
-  syncError,
-}: {
-  resendKey: string
-  type: string
-  message: string
-  reporterLabel: string
-  createdAt: unknown
-  feedbackId: string
-  pageUrl: string | null
-  syncError: string | null
-}) {
-  // Triage needs to know that this one has no page, otherwise a filing
-  // outage looks exactly like a working day from the inbox.
-  const statusBlock = syncError
-    ? `<p style="margin: 0 0 16px; padding: 10px 12px; background: #fdf1e7; border-radius: 8px; font-size: 0.82rem; color: #8a4b1d; line-height: 1.5;">
-        ${pageUrl ? 'The Notion page exists, but its link could not be saved on the feedback row.' : 'Filing in Notion failed, so there is no review page yet.'} Reason: ${escapeHtml(syncError)}<br>
-        ${pageUrl ? `<a href="${escapeHtml(pageUrl)}">View the private Notion page</a><br>` : ''}
-        Feedback record: ${escapeHtml(feedbackId)}
-      </p>`
-    : pageUrl
-      ? `<p style="margin: 0 0 16px; font-size: 0.82rem;"><a href="${escapeHtml(pageUrl)}" style="color: #1a1a1a;">View the private Notion page</a></p>`
-      : ''
-
-  const html = `
-    <div style="font-family: sans-serif; max-width: 520px; color: #1a1a1a;">
-      <h2 style="margin: 0 0 4px; font-size: 1.1rem;">${escapeHtml(feedbackTypeLabel(type))}</h2>
-      <p style="margin: 0 0 20px; font-size: 0.8rem; color: #888;">${escapeHtml(formatSubmittedAt(createdAt))} · ${escapeHtml(reporterLabel)}</p>
-      ${statusBlock}
-      <div style="background: #f5f4f2; border-radius: 8px; padding: 16px; font-size: 0.92rem; line-height: 1.6; white-space: pre-wrap;">${escapeHtml(message)}</div>
-    </div>
-  `
-
-  const subject = syncError
-    ? `Plot feedback (Notion sync failed): ${feedbackTypeLabel(type)}`
-    : `Plot feedback mirrored: ${feedbackTypeLabel(type)}`
-
-  try {
-    const res = await fetch(RESEND_API_URL, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${resendKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        from: FROM_EMAIL,
-        to: [TO_EMAIL],
-        subject,
-        html,
-      }),
-    })
-
-    if (!res.ok) {
-      // Resend validation errors can echo feedback text. Log only the status.
-      reportError('notify-feedback', 'Resend error:', res.status)
-      return false
-    }
-
-    return true
-  } catch {
-    reportError('notify-feedback', 'Resend request failed')
-    return false
-  }
 }
 
 type MirrorResult =
@@ -295,7 +192,6 @@ Deno.serve(async (req) => {
 
   const token = resolveNotionToken((k: string) => Deno.env.get(k))
   const databaseId = Deno.env.get('NOTION_FEEDBACK_DATABASE_ID') || ''
-  const resendKey = Deno.env.get('RESEND_API_KEY')
   const configured = Boolean(token && databaseId)
   const notConfiguredMessage = 'Private Notion feedback intake is not configured.'
   const supabaseAdmin = createClient(Deno.env.get('SUPABASE_URL') ?? '', serviceKey())
@@ -333,15 +229,8 @@ Deno.serve(async (req) => {
     catch { reportError('notify-feedback', 'Could not record feedback Notion configuration error', { feedbackId }) }
   }
 
-  // Email is independent of the Notion write.
-  const emailed = resendKey ? await sendFeedbackEmail({
-    resendKey, type, message, reporterLabel, createdAt: record.created_at, feedbackId,
-    pageUrl: mirror.ok ? mirror.page.url : ('pageUrl' in mirror ? mirror.pageUrl ?? null : null),
-    syncError: mirror.ok ? null : mirror.error,
-  }) : false
-  if (!resendKey) reportError('notify-feedback', 'RESEND_API_KEY is not set; no feedback email was sent', { feedbackId })
   return Response.json({
-    ok: mirror.ok, emailed,
+    ok: mirror.ok,
     ...(mirror.ok ? { pageUrl: mirror.page.url } : { error: mirror.error, ...('pageUrl' in mirror && mirror.pageUrl ? { pageUrl: mirror.pageUrl } : {}) }),
   }, { status: mirror.ok || !configured ? 200 : 500 })
 })

@@ -30,10 +30,10 @@
  *             write) or does not answer at all, so this one read covers both
  *             "Stripe can't reach Plot" and "Plot rejected the event". Either
  *             way a payment or cancellation has not reached billing_customers.
- *             It keeps its own state and incident issue (see GROUPS).
+ *             It keeps its own state and its own emails (see GROUPS).
  *
  * Why the Stripe API and not the alternatives: Stripe's own failing-endpoint
- * email arrives only after days of failures and opens no issue; a heartbeat
+ * email arrives only after days of failures; a heartbeat
  * written by the handler would false-alarm on quiet days, because Plot can go
  * hours without a billing event. `delivery_success=false` is Stripe's own
  * record of exactly the failure we care about, and it stays set until the
@@ -41,32 +41,34 @@
  * resend) actually lands the event.
  *
  * Alerting reuses whats-on-watch's `probe` (retry before a read counts) and
- * `decide` (one email per change, reminders while it lasts, a "blind" email
- * if Cloudflare refuses every attempt for a long time), so both watchers
- * behave the same. When GITHUB_TOKEN is set it also opens an `incident` issue
- * on the way down and closes it on recovery, so later automation has one queue.
+ * `decide` (one alert per change), so both watchers behave the same. Every
+ * email is the one urgent email (supabase/functions/_shared/urgentEmail.js):
+ * one when a problem starts and one when it clears. `decide` also produces
+ * reminders and a "blind" alert when Cloudflare refuses every attempt for a
+ * long time; those are logged, not emailed (see urgentParts). Nothing here
+ * opens, comments on or closes a GitHub issue: GitHub Issues is retired.
  *
  * A second, hourly cron (SIGNIN_CRON) runs the signed-in check in signin.js
  * against PLOT Staging and production: sign in, read, write a history row,
- * delete it. Each has its own stored state and its own email wording, so a
- * Staging fault never reads as "the app is down", a production failure is
- * never mistaken for a Staging one, and an app outage never hides either.
+ * delete it. Each has its own stored state, so an app outage never hides
+ * either. Only the production one emails; a Staging failure is logged.
  *
  * The same hourly firing starts GitHub's "pg_cron health (hourly)" workflow,
- * whose own schedule GitHub runs only a few times a day, and alarms if no run
- * of it has finished recently (dbChecks.js). It has its own state and emails.
+ * whose own schedule GitHub runs only a few times a day, and records whether
+ * a run of it has finished recently (dbChecks.js). It has its own state and
+ * never emails.
  *
  * When the database check has found production not answering for 15
  * minutes, the five-minute run restarts the Supabase project (dbRestart.js),
- * at most every two hours and three times a day, and emails and opens an
- * issue saying so.
+ * at most every two hours and three times a day, and emails to say so.
  */
 import { decide, probe } from '../../whats-on-watch/src/index.js';
 import { productionReadWrite, signedInReadWrite, trimSlashes } from './signin.js';
-import { dbChecksEmail, dispatchToken, readDbChecks, startDbChecks } from './dbChecks.js';
+import { dispatchToken, readDbChecks, startDbChecks } from './dbChecks.js';
 import { maybeRollback, rollbackEmail } from './rollback.js';
 import { maybeRestart, restartEmail } from './dbRestart.js';
-import { startWeeklyBatch, weeklyBatchEmail } from './weeklyBatch.js';
+import { startWeeklyBatch } from './weeklyBatch.js';
+import { sendUrgentEmail, urgentEmail } from '../../../../../supabase/functions/_shared/urgentEmail.js';
 
 const STATE_KEYS = { uptime: 'state', signin: 'signin-state', signinProd: 'signin-prod-state', dbChecks: 'dbchecks-state', rollback: 'rollback-state', dbRestart: 'dbrestart-state' };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -383,7 +385,7 @@ export function signinProdChecksFor(env, deps = {}) {
 
 /**
  * The database-check freshness check (dbChecks.js). Empty when
- * DB_CHECKS_WORKFLOW is unset; "not configured" without GITHUB_TOKEN.
+ * DB_CHECKS_WORKFLOW is unset; "not configured" without GITHUB_DISPATCH_TOKEN.
  * `started` is this firing's start request. Exported for tests.
  */
 export function dbChecksChecksFor(env, started, deps = {}) {
@@ -421,204 +423,142 @@ const duration = (ms) => {
   return mins < 90 ? `${mins} minutes` : `${(mins / 60).toFixed(1)} hours`;
 };
 
-const escape = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const WAIT_THEN_ASK =
+  'Nothing yet. These often clear by themselves, and you will get one email when it is working again. ' +
+  'If that email has not arrived within an hour, ask an agent to look and forward them this email.';
 
-/** Subject and body for each alert. Exported for tests (copy rules: no em dashes). */
-export function emailContent(email, { now, watch = 'uptime' }) {
-  const reason = escape(email.reason || '');
-  if (watch === 'dbchecks') return dbChecksEmail(email, { now, reason, duration });
-  if (watch === 'signin') {
-    const prod = Array.isArray(email.checks) && email.checks.includes('signin-prod');
-    return signinEmail(email, { now, reason, prod });
+/** What each failed check means to a person. `rest` first: it explains the most. */
+const DOWN = {
+  rest: {
+    headline: 'the database is down',
+    happened: 'The live database has stopped answering.',
+    users: 'Yes. Signing in, saving and lists are failing on the web app and the iPhone app. Pages about a movie or show can still look normal.',
+    automatic: 'If it stays down for 15 minutes the watcher restarts the database by itself and emails you to say so.',
+  },
+  app: {
+    headline: 'the web app is down',
+    happened: 'The web app at app.theplot.tv is not loading.',
+    users: 'Yes. Nobody can open the web app.',
+    automatic: 'If a new version went out in the last 30 minutes, the watcher puts the previous version back by itself and emails you to say so.',
+  },
+  functions: {
+    headline: "Plot's server is not answering",
+    happened: 'The server functions behind Plot are not answering. The check asks the one that tells the app whether people can pay.',
+    users: 'Yes. Anything that needs the server is failing, including starting a Premium payment.',
+  },
+  tmdb: {
+    headline: 'movie and TV information is not loading',
+    happened: 'Plot cannot fetch movie and TV information: search, posters and details.',
+    users: 'Yes. Search and pages about a movie or show are empty or failing.',
+  },
+};
+
+/**
+ * The urgent email for one alert, as the plain-text parts urgentEmail() takes,
+ * or null when this alert is not on the urgent list and must stay silent.
+ *
+ * Urgent (docs/ops/monitoring.md): the app, the database, the server functions
+ * or TMDB stopped for users; Stripe's payment updates are not arriving; saving
+ * fails for signed-in people in production. Each sends once when it starts and
+ * once when it clears.
+ *
+ * Silent: reminders while a problem lasts (she has been told), a watcher that
+ * cannot see ("blind"), anything about Staging (no users), and the hourly
+ * database-check freshness watch. They are still logged and still stored.
+ *
+ * Exported for tests (copy rules: plain English, no em dashes).
+ */
+export function urgentParts(email, { now, watch = 'uptime' }) {
+  if (email.kind === 'test') {
+    return {
+      headline: 'this is only a test',
+      happened: `Someone asked the ${watch === 'signin' ? 'signed-in check' : 'uptime watcher'} to send a test email. Nothing is wrong.`,
+      users: 'No.',
+      automatic: 'Nothing. Real urgent emails arrive from this address, laid out like this one.',
+    };
   }
-  // Which checks failed, when run() knows. Older stored emails have none, so
-  // fall back to the general wording.
+  if (email.kind !== 'down' && email.kind !== 'recovered') return null;
+  if (watch === 'dbchecks') return null;
   const checks = Array.isArray(email.checks) ? email.checks : [];
-  const stripe = checks.includes('stripe');
-  const stripeOnly = stripe && checks.every((c) => c === 'stripe');
-  const rest = checks.includes('rest');
-  switch (email.kind) {
-    case 'down':
-      return {
-        subject: stripeOnly ? 'Plot: Stripe payment updates are not reaching Plot' : 'Plot: part of the app is down',
-        html:
-          `<p><strong>Not working:</strong> ${reason}.</p>` +
-          '<p>It failed several checks in a row, so this is not a single blip.</p>' +
-          (stripeOnly
-            ? ''
-            : '<p>First checks: Cloudflare Pages deploys for the app, Supabase status and edge function logs, ' +
-              'and <code>npx wrangler tail</code> on tmdb-proxy.</p>') +
-          (rest
-            ? '<p>Database: the Supabase database is not answering. Title pages can still look normal, because they ' +
-              'build from TMDB without it, but sign-in, saving and lists are failing. Open the PLOT Production project in ' +
-              'Supabase, check the Database report for memory and disk use, and restart the project from Project Settings ' +
-              'if it stays down. The watcher also restarts it by itself after 15 minutes, and emails when it does.</p>'
-            : '') +
-          (stripe
-            ? '<p>Stripe: a payment, renewal or cancellation has not updated the member\'s Premium status. ' +
-              'Open Stripe, Developers, Webhooks, the Plot endpoint, to see each failed delivery and what Plot answered. ' +
-              'Then check the <code>stripe-webhook</code> logs in Supabase. Once it is fixed, resend the failed events ' +
-              'from that Stripe page (resending is safe: Plot applies each event once). If Stripe disabled the endpoint, enable it there.</p>'
-            : '') +
-          "<p>You'll get one more email when it recovers, and a reminder every few hours while it lasts.</p>",
-      };
-    case 'reminder':
-      return {
-        subject: 'Plot: part of the app is still down',
-        html: `<p>Down for ${duration(now - email.since)}. Latest: ${reason}.</p>`,
-      };
-    case 'recovered':
-      if (stripeOnly) {
-        return {
-          subject: 'Plot: Stripe payment updates reach Plot again',
-          html:
-            `<p>Every event is delivered and the endpoint is enabled. It was failing for about ${duration(now - email.since)}.</p>` +
-            "<p>The delayed events have landed, so those members' Premium status is up to date.</p>",
-        };
-      }
-      return {
-        subject: 'Plot: the app is back',
-        html: `<p>Every check passes again. It was down for about ${duration(now - email.since)}.</p>`,
-      };
-    case 'blind':
-      return {
-        subject: "Plot: the uptime watcher can't see the app",
-        html:
-          `<p>For ${duration(now - email.since)}, Cloudflare has refused the watcher (${reason}).</p>` +
-          '<p>This is not an outage signal, but until it clears an outage would go unnoticed. ' +
-          'Allow the user agent <code>plot-uptime-watch</code> through Security, WAF.</p>',
-      };
-    case 'test':
-      return {
-        subject: 'Plot: uptime watcher test email',
-        html: '<p>This is a test from the uptime watcher. Alerts will arrive from this address.</p>',
-      };
-    default:
-      throw new Error(`unknown email kind ${email.kind}`);
-  }
-}
+  const lasted = email.kind === 'recovered' ? duration(now - email.since) : null;
 
-function signinEmail(email, { now, reason, prod = false }) {
-  const where = prod ? 'in production' : 'on Staging';
-  switch (email.kind) {
-    case 'down':
-      return {
-        subject: `Plot: saving to History is failing ${where}`,
-        html:
-          `<p><strong>Not working:</strong> ${reason}.</p>` +
-          (prod
-            ? '<p>A test account on Plot production tried to sign in, read its own rows, save a watched title and remove it. ' +
-              'It failed twice in a row. People using Plot are probably hitting the same failure.</p>'
-            : '<p>A test account on PLOT Staging tried to sign in, read its own rows, save a watched title and remove it. ' +
-              'It failed twice in a row, so this is not a single blip.</p>') +
-          '<p>A failed write is the shape of the July 2026 outage, when a migration broke every save to History. ' +
-          (prod ? '' : 'Staging runs the same migrations as production, so check whether production is affected too. ') +
-          'First checks: the most recent migration on main, <code>pnpm run db:write-paths</code>, and Supabase status.</p>' +
-          "<p>You'll get one more email when it recovers, and a reminder every few hours while it lasts.</p>",
-      };
-    case 'reminder':
-      return {
-        subject: `Plot: saving to History is still failing ${where}`,
-        html: `<p>Failing for ${duration(now - email.since)}. Latest: ${reason}.</p>`,
-      };
-    case 'recovered':
-      return {
-        subject: `Plot: saving to History works again ${where}`,
-        html: `<p>The signed-in check passes again. It was failing for about ${duration(now - email.since)}.</p>`,
-      };
-    case 'blind':
-      return {
-        subject: `Plot: the signed-in check can't run ${where}`,
-        html:
-          `<p>For ${duration(now - email.since)}, the signed-in check has not been able to run (${reason}).</p>` +
-          '<p>This is not an outage signal, but until it clears a broken save would go unnoticed. ' +
-          'If it says "not configured", set the missing Worker secret on uptime-watch. ' +
-          'If it mentions the stored session, run <code>node scripts/signin-watch-seed.mjs</code> from the main checkout.</p>',
-      };
-    case 'test':
-      return {
-        subject: 'Plot: signed-in check test email',
-        html: '<p>This is a test from the signed-in check. Alerts will arrive from this address.</p>',
-      };
-    default:
-      throw new Error(`unknown email kind ${email.kind}`);
-  }
-}
-
-async function sendEmail(env, email, now, watch = 'uptime') {
-  if (!env.RESEND_API_KEY) {
-    console.error('UPTIME WATCH wanted to email and RESEND_API_KEY is unset:', JSON.stringify(email));
-    return { sent: false, error: 'RESEND_API_KEY unset' };
-  }
-  const { subject, html } = emailContent(email, { now, watch });
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: env.ALERT_FROM, to: [env.ALERT_EMAIL], subject, html }),
-  });
-  if (!res.ok) {
-    console.error('Resend rejected the email:', res.status, await res.text());
-    return { sent: false, error: `resend ${res.status}` };
-  }
-  return { sent: true };
-}
-
-/**
- * The alert email's HTML as plain issue text. Paragraph ends become blank
- * lines, the remaining tags are removed until none are left (one pass can
- * leave a tag behind when tags nest, e.g. "<scr<b>ipt>"), and any stray angle
- * bracket is escaped, so the result can never carry markup into the issue.
- * Entities stay encoded: GitHub renders "&lt;" as "<", which is what the email showed.
- * @param {string} html
- * @returns {string}
- */
-export function issueText(html) {
-  let text = String(html).replace(/<\/p>/gi, '\n\n');
-  let previous;
-  do {
-    previous = text;
-    text = text.replace(/<[^<>]*>/g, '');
-  } while (text !== previous);
-  return text.replace(/</g, '&lt;').replace(/>/g, '&gt;').trim();
-}
-
-/**
- * Optional GitHub issue alongside the email: opened on 'down', commented on
- * 'reminder', closed on 'recovered'. Failure here never blocks the email.
- * Returns the issue number to remember, or the one already stored.
- */
-async function syncIssue(env, email, issue, now, watch = 'uptime') {
-  if (!env.GITHUB_TOKEN || !env.GITHUB_REPO || !email || email.kind === 'blind' || email.kind === 'test') return issue;
-  const api = `https://api.github.com/repos/${env.GITHUB_REPO}/issues`;
-  const headers = {
-    Authorization: `Bearer ${env.GITHUB_TOKEN}`,
-    Accept: 'application/vnd.github+json',
-    'User-Agent': 'plot-uptime-watch',
-    'Content-Type': 'application/json',
-  };
-  const { subject, html } = emailContent(email, { now, watch });
-  const body = issueText(html);
-  try {
-    if (email.kind === 'down') {
-      const res = await fetch(api, { method: 'POST', headers, body: JSON.stringify({ title: subject, body, labels: ['incident'] }) });
-      if (!res.ok) throw new Error(`open ${res.status}`);
-      return (await res.json()).number;
-    }
-    if (!issue) return issue;
-    await fetch(`${api}/${issue}/comments`, { method: 'POST', headers, body: JSON.stringify({ body }) });
+  if (watch === 'signin') {
+    // Staging has no users. Only the production account's failure is urgent.
+    if (!checks.includes('signin-prod')) return null;
     if (email.kind === 'recovered') {
-      await fetch(`${api}/${issue}`, { method: 'PATCH', headers, body: JSON.stringify({ state: 'closed' }) });
-      return null;
+      return {
+        headline: 'signing in and saving work again',
+        happened: `The test account can sign in and save again. It was failing for about ${lasted}.`,
+        users: 'Not any more.',
+        automatic: 'Nothing more.',
+      };
     }
-  } catch (err) {
-    console.error('uptime watch: GitHub issue sync failed:', err?.message || err);
+    return {
+      headline: 'signing in or saving is failing for people using Plot',
+      happened: 'A test account on the live app tried to sign in, read its own history, save a watched title and remove it. That failed twice in a row.',
+      users: 'Probably yes. People using Plot are likely hitting the same failure when they sign in or save.',
+      todo: 'Ask an agent to look now and forward them this email. You will get one email when it works again.',
+      detail: `${email.reason || ''}. First checks: the most recent migration on main, pnpm run db:write-paths, Supabase status.`,
+    };
   }
-  return issue;
+
+  if (checks.length > 0 && checks.every((c) => c === 'stripe')) {
+    if (email.kind === 'recovered') {
+      return {
+        headline: 'payment updates from Stripe are arriving again',
+        happened: `Stripe is delivering payment updates to Plot again. They were not arriving for about ${lasted}. The delayed ones have now landed.`,
+        users: 'Not any more. Premium is up to date for everyone who paid, renewed or cancelled in that time.',
+        automatic: "Stripe's own retries delivered the updates that were held up.",
+      };
+    }
+    return {
+      headline: 'payment updates from Stripe are not reaching Plot',
+      happened: 'Stripe tried to tell Plot about a payment, a renewal or a cancellation, and it did not get through for at least 15 minutes. Or Stripe has switched the connection off.',
+      users: 'Yes, but only people who paid, renewed or cancelled since this started. Their Premium has not been switched on or off. Nobody else is affected.',
+      automatic: 'Stripe keeps trying again by itself for 3 days.',
+      todo: 'Ask an agent to find out why and forward them this email. Once it is fixed, the held-up updates can be sent again from Stripe, which is safe. You will get one email when they arrive.',
+      detail: `${email.reason || ''}. Stripe, Developers, Webhooks, the Plot endpoint shows each failed delivery; then the stripe-webhook logs in Supabase. Resending is safe: Plot applies each event once.`,
+    };
+  }
+
+  if (email.kind === 'recovered') {
+    return {
+      headline: 'Plot is working again',
+      happened: `Every check passes again. It was down for about ${lasted}.`,
+      users: 'Not any more.',
+      automatic: 'Nothing more.',
+    };
+  }
+  // Which checks failed, when run() knows; older stored alerts name none.
+  const failed = (Array.isArray(email.failed) ? email.failed : checks).filter((name) => DOWN[name]);
+  const first = Object.keys(DOWN).filter((name) => failed.includes(name)).map((name) => DOWN[name]);
+  const one = first.length === 1 ? first[0] : null;
+  return {
+    headline: one ? one.headline : first.length ? 'several parts of Plot are down' : 'part of Plot is down',
+    happened: first.length ? first.map((d) => d.happened).join(' ') : 'A check on the live app failed.',
+    users: first.length ? first.map((d) => d.users).join(' ') : 'Probably yes.',
+    automatic: first.map((d) => d.automatic).filter(Boolean).join(' '),
+    todo: WAIT_THEN_ASK,
+    detail:
+      `${email.reason || ''}. It failed several checks in a row, so this is not a single blip. ` +
+      'First checks: Cloudflare Pages deploys for the app, Supabase status and edge function logs, npx wrangler tail on tmdb-proxy.',
+  };
+}
+
+/** Subject and body for an alert, or null when it is not urgent. Exported for tests. */
+export function emailContent(email, opts) {
+  const parts = urgentParts(email, opts);
+  return parts ? urgentEmail(parts) : null;
+}
+
+/** One urgent email through Resend, from plain-text parts (see urgentParts). */
+function send(env, parts) {
+  return sendUrgentEmail({ apiKey: env.RESEND_API_KEY, from: env.ALERT_FROM, to: env.ALERT_EMAIL }, parts);
 }
 
 /**
- * The uptime watch runs in groups, each with its own state, email thread and
- * incident issue. Stripe is apart from the rest because its alarm can last
+ * The uptime watch runs in groups, each with its own state and email thread.
+ * Stripe is apart from the rest because its alarm can last
  * days (an event nobody has resent), and `decide` emails only on a change:
  * sharing one state would let a standing Stripe alarm swallow a new app
  * outage's "down" email.
@@ -665,7 +605,7 @@ export async function run(env, watch = 'uptime', deps = {}) {
 
 /**
  * The database check: if production has not answered for long enough,
- * restart the project (dbRestart.js), then email and open an incident issue.
+ * restart the project (dbRestart.js), then email.
  * Runs every five minutes, healthy or not, so the failing window resets as
  * soon as the database answers.
  */
@@ -679,17 +619,15 @@ async function restartIfDown(env, rest, now, deps = {}) {
     await env.STATE.put(STATE_KEYS.dbRestart, JSON.stringify(result.state));
   }
   if (result.action === 'restart' || (result.action === 'failed' && result.notify)) {
-    const { subject, html } = restartEmail(result, { reason: rest?.reason, maxPerDay: Number(env.DB_RESTART_MAX_PER_DAY ?? 3) });
-    await sendRaw(env, subject, html);
-    await openIssue(env, subject, html);
+    await send(env, restartEmail(result, { reason: rest?.reason, maxPerDay: Number(env.DB_RESTART_MAX_PER_DAY ?? 3) }));
   }
   return { action: result.action, reason: result.reason };
 }
 
 /**
  * The app check failed: if the live version is a fresh deploy, put the one
- * before it back (rollback.js), then email and open an incident issue. The
- * outage's own down/recovered emails are unchanged; this adds what was done.
+ * before it back (rollback.js), then email. The outage's own down and
+ * recovered emails are unchanged; this adds what was done.
  */
 async function rollbackIfFresh(env, reason, now, deps = {}) {
   const state = await env.STATE.get(STATE_KEYS.rollback, 'json');
@@ -699,39 +637,8 @@ async function rollbackIfFresh(env, reason, now, deps = {}) {
   // Store first: a rollback that happened must never be repeated because an
   // email failed. A failed attempt stores nothing, so the next run retries.
   if (result.state) await env.STATE.put(STATE_KEYS.rollback, JSON.stringify(result.state));
-  const { subject, html } = rollbackEmail(result, { reason });
-  await sendRaw(env, subject, html);
-  await openIssue(env, subject, html);
+  await send(env, rollbackEmail(result, { reason }));
   return summary;
-}
-
-async function sendRaw(env, subject, html) {
-  if (!env.RESEND_API_KEY) return console.error('UPTIME WATCH wanted to email and RESEND_API_KEY is unset:', subject);
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: env.ALERT_FROM, to: [env.ALERT_EMAIL], subject, html }),
-  });
-  if (!res.ok) console.error('Resend rejected the email:', res.status, await res.text());
-}
-
-async function openIssue(env, title, html) {
-  if (!env.GITHUB_TOKEN || !env.GITHUB_REPO) return;
-  try {
-    const res = await fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/issues`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${env.GITHUB_TOKEN}`,
-        Accept: 'application/vnd.github+json',
-        'User-Agent': 'plot-uptime-watch',
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ title, body: html.replace(/<[^>]+>/g, '\n').replace(/\n{2,}/g, '\n\n').trim(), labels: ['incident'] }),
-    });
-    if (!res.ok) throw new Error(`open ${res.status}`);
-  } catch (err) {
-    console.error('uptime watch: rollback issue failed:', err?.message || err);
-  }
 }
 
 async function runGroup(env, watch, group, checks, now, deps = {}) {
@@ -751,17 +658,28 @@ async function runGroup(env, watch, group, checks, now, deps = {}) {
     // backlog, where a second healthy run would only delay the good news.
     recoverAfter: group.key === STATE_KEYS.uptime ? Number(env.RECOVER_AFTER ?? 2) : 1,
   });
-  // Which group this is, so the email can say what to look at.
-  if (email) email.checks = group.names.filter((n) => checks.some((c) => c.name === n));
+  // Which group this is and which of its checks failed, so the email can say
+  // what stopped in everyday words.
+  if (email) {
+    email.checks = group.names.filter((n) => checks.some((c) => c.name === n));
+    email.failed = verdict.results.filter((r) => r.state === 'broken').map((r) => r.name);
+  }
 
   let alert = null;
-  if (email) {
-    alert = await sendEmail(env, email, now, watch);
+  const parts = email ? urgentParts(email, { now, watch }) : null;
+  if (parts) {
+    alert = await send(env, parts);
     // If the email did not go out, keep the old state so the next run tries
     // again rather than recording an alarm nobody received.
     if (!alert.sent) return { watch, verdict, email: email.kind, alert, stored: false };
+  } else if (email) {
+    // Not on the urgent list (a reminder, a blind watcher, Staging, the
+    // database-check watch): recorded here and in the stored state only.
+    console.log(`uptime watch (${watch}): ${email.kind}, not urgent, so no email:`, email.reason);
   }
-  next.issue = await syncIssue(env, email, prev?.issue ?? null, now, watch);
+  // State written before 2026-12-22 carries the number of a GitHub issue.
+  // Nothing opens or closes issues any more, so drop it.
+  delete next.issue;
   if (JSON.stringify(next) !== JSON.stringify(prev)) await env.STATE.put(group.key, JSON.stringify(next));
   return { watch, verdict, email: email?.kind ?? null, alert, stored: true };
 }
@@ -776,14 +694,13 @@ export default {
   async scheduled(event, env, ctx) {
     const watch = watchFor(event?.cron, env);
     // Sunday's two UTC firings: start the weekly marketing batch at 5:30am
-    // Monday Sydney (weeklyBatch.js). Not a watch; it only emails on failure.
+    // Monday Sydney (weeklyBatch.js). Not a watch, and it never emails: a
+    // start that did not happen is logged, and the weekly report shows that
+    // nothing was published.
     if (watch === 'weekly') {
-      ctx.waitUntil(startWeeklyBatch(env).then(async (r) => {
+      ctx.waitUntil(startWeeklyBatch(env).then((r) => {
         console.log('uptime watch (weekly batch):', JSON.stringify(r));
-        if (!r.started && !r.skipped) {
-          const { subject, html } = weeklyBatchEmail(r);
-          await sendRaw(env, subject, html);
-        }
+        if (!r.started && !r.skipped) console.error('UPTIME WATCH could not start the weekly marketing batch:', r.reason);
       }));
       return;
     }
@@ -816,7 +733,7 @@ export default {
     const check = url.searchParams.get('check');
     const watch = check === 'signin' || check === 'dbchecks' ? check : 'uptime';
     if (url.searchParams.get('test-email') === '1') {
-      return Response.json(await sendEmail(env, { kind: 'test' }, Date.now(), watch));
+      return Response.json(await send(env, urgentParts({ kind: 'test' }, { now: Date.now(), watch })));
     }
     const result = await run(env, watch);
     const broken = [result, result.stripe, result.production].some((r) => r?.verdict?.state === 'broken');
