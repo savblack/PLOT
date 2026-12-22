@@ -55,6 +55,7 @@ import { useDialog } from '../Dialog';
 import Icon from '../Icon';
 import ServicesSheet, { type Service } from './ServicesSheet';
 import HomeFeedStageB from './HomeFeedStageB';
+import { useHomeTopCard } from './HomeTopCard';
 import HomeShelvesStageB from './HomeShelvesStageB';
 import { ImageCard, PosterShelf, type ShelfTile } from './HomeSections';
 import { forYouPrefsKey, hideCard, parseForYouPrefs, serialiseForYouPrefs, starsByTitle } from '@plot/core/forYou.js';
@@ -222,7 +223,15 @@ export default function HomeStageB() {
     () => (mode === 'returning' && railOwned ? homeForYouPicks({ forYou: recs.forYou, because: recs.because, popular: sources.popular, owned: railOwned }) : []),
     [mode, railOwned, recs.forYou, recs.because, sources.popular],
   );
-  const [view, setView] = useState<'feed' | 'page'>('feed');
+  // The one card at the top of Home (HomeTopCard.tsx). null until the person
+  // picks: Home then opens on the Up next cards, unless a card that should be
+  // seen now (an import, a first week of Premium) is waiting on the page.
+  const topCard = useHomeTopCard({ settled, setupDone: setup.allDone, titlesCount });
+  const [view, setView] = useState<'feed' | 'page' | null>(null);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- latched, so closing the card does not swap the page for the feed under the reader
+    if (view === null && topCard.ready && topCard.opensPage) setView('page');
+  }, [view, topCard.ready, topCard.opensPage]);
   const [pickIndex, setPickIndex] = useState(0);
   const pick = picks.length ? picks[pickIndex % picks.length] : null;
   const pickKey = pick ? recKey(pick.item.media_type, pick.item.id) : '';
@@ -395,7 +404,7 @@ export default function HomeStageB() {
   // cards first (up to three); a swipe up past the last lands on this page, and
   // the pill at its top goes back. New accounts keep the page: setup comes first.
   const feedRows = mode === 'returning' ? upNextRows.slice(0, 3) : [];
-  if (feedRows.length > 0 && view === 'feed') {
+  if (feedRows.length > 0 && (view === 'feed' || (view === null && topCard.ready && !topCard.opensPage))) {
     return (
       <HomeFeedStageB
         rows={feedRows}
@@ -437,6 +446,8 @@ export default function HomeStageB() {
           <Text style={styles.headline} accessibilityRole="header">{head.title}</Text>
           <Text style={styles.lede}>{head.sub}</Text>
         </View>
+
+        {topCard.node}
 
         {isNew ? (
           <View style={styles.setup}>

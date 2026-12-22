@@ -171,3 +171,18 @@ export const PREMIUM_FIRST_WEEK_PATHS = Object.freeze({
   calendar: '/settings?section=connections',
   smartList: '/my-lists',
 });
+
+/** @typedef {'theme' | 'appIcon' | 'smartList'} PremiumFirstWeekCardId */
+
+/**
+ * Home's top card (homeTopCards.js): three things Premium unlocks that can
+ * be opened straight from the card. Themes and app icons go while Premium
+ * looks are hidden (features.js). Not a checklist: nothing ticks, so the
+ * card reads no extra data.
+ *
+ * @param {{ showLooks?: boolean }} [options]
+ * @returns {PremiumFirstWeekCardId[]}
+ */
+export function premiumFirstWeekCardSteps({ showLooks = CUSTOM_LOOKS_ENABLED } = {}) {
+  return showLooks ? ['theme', 'appIcon', 'smartList'] : ['smartList'];
+}

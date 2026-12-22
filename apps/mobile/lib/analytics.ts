@@ -37,6 +37,7 @@
 import PostHog from 'posthog-react-native';
 import { AppState, Platform } from 'react-native';
 import { EVENTS } from '@plot/core/analyticsEvents.js';
+import { noteRatePlotEvent } from '@plot/core/ratePlot.js';
 import { createScreenTracker } from './screenName';
 
 export { EVENTS };
@@ -168,6 +169,10 @@ function installGlobalErrorHandlers() {
 }
 
 export function track(event: string, props?: AnalyticsProps) {
+  // A failed save or a plan limit this session means Home does not ask for
+  // an App Store rating (@plot/core/ratePlot.js). Noted here, before the
+  // gate below, so it also holds in dev and without a PostHog token.
+  noteRatePlotEvent(event);
   withPostHog(ph => ph.capture(event, props));
 }
 

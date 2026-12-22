@@ -323,6 +323,14 @@ export const EVENTS = Object.freeze({
   FINISHING_TOUCHES_VIEWED: 'finishing_touches_viewed',
   FINISHING_TOUCH_OPENED: 'finishing_touch_opened',
   FINISHING_TOUCHES_HIDDEN: 'finishing_touches_hidden',
+  // The one card at the top of Home (homeTopCards.js, iPhone Stage B Home).
+  // Finishing touches and the first week of Premium send their own events
+  // above and below. The two cards that had none share this one:
+  // { card: 'import' | 'rate_plot', action: 'opened' | 'dismissed' }, and the
+  // import card adds `state` (running | done | review | failed). `opened` is
+  // the card's button: Open Library, Finish matching, Try again, or Rate Plot
+  // (the App Store opened). Showing a card sends nothing.
+  HOME_CARD_ACTION: 'home_card_action',
   // Stage B Home's "Get set up" card.
   // home_setup_step_completed: a step was finished from the card, after its
   // save succeeded (`step`: services | alerts; services also carries

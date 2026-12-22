@@ -1,0 +1,422 @@
+/**
+ * The one card at the top of Stage B Home: an import (running, done, or
+ * stopped), a new member's first week of Premium, Finishing touches, or Rate
+ * Plot. Which of them shows, and when, is decided in @plot/core
+ * (homeTopCards.js, with each card's own rule in importJobs.js,
+ * premiumFirstWeek.js, finishingTouches.js and ratePlot.js); the words are in
+ * @plot/core/copy. This file reads the phone's side of it (AsyncStorage, the
+ * import jobs) and draws the answer.
+ *
+ * These four cards were on the older Home only, so nobody saw them once Stage
+ * B was switched on (18 Dec 2026). They are back here, one at a time, each
+ * with a way to close it that stays closed.
+ *
+ * Plain rows and buttons, no sheet of its own: every row opens a screen the
+ * app already has. Rate Plot opens the App Store's review page. The system
+ * rating prompt (expo-store-review) is not installed; adding it needs a new
+ * build.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { ActivityIndicator, Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useRouter, type Href } from 'expo-router';
+import {
+  homeTopCard, importCardHiddenKey, importCardJob, importCardView, reportHomeCardAction,
+  type HomeTopCardId,
+} from '@plot/core/homeTopCards.js';
+import { importJobFinished, importJobsReportedKey, noteImportJobReported, reportImportJob, useImportJobs } from '@plot/core/importJobs.js';
+import { finishingTouchesCard, firstWatchlistShow, type FinishingTouchId, type FinishingTouchesState } from '@plot/core/finishingTouches.js';
+import {
+  premiumFirstWeekCardSteps, premiumFirstWeekVisible,
+  type PremiumFirstWeekCardId, type PremiumFirstWeekState,
+} from '@plot/core/premiumFirstWeek.js';
+import {
+  APP_STORE_REVIEW_URL, dismissRatePlot, noteRatePlotOpened, noteRatePlotShown, ratePlotDue, ratePlotSessionTrouble,
+  subscribeRatePlotTrouble, type RatePlotState,
+} from '@plot/core/ratePlot.js';
+import { isPremiumProfile } from '@plot/core/premium.js';
+import { oncePerSession } from '@plot/core/oncePerSession.js';
+import { IMPORT_JOBS } from '@plot/core/copy/importJobs.js';
+import { FINISHING_TOUCHES } from '@plot/core/copy/finishingTouches.js';
+import { PREMIUM_FIRST_WEEK } from '@plot/core/copy/premiumFirstWeek.js';
+import { RATE_PLOT } from '@plot/core/copy/ratePlot.js';
+import { COMMON } from '@plot/core/copy/common.js';
+import { readStorage, removeStorage, writeStorage } from '../../lib/storage';
+import { closeFinishingTouches, markImportDone, readFinishingTouches } from '../../lib/finishingTouches';
+import { closePremiumFirstWeek, notePremiumPlan } from '../../lib/premiumFirstWeek';
+import { readRatePlot, updateRatePlot } from '../../lib/ratePlot';
+import { track, EVENTS } from '../../lib/analytics';
+import { Palette, fontFamily, fontSize, radii, spacing } from '../../lib/tokens';
+import { useTheme } from '../../contexts/ThemeContext';
+import { useAppData } from '../../contexts/AppDataContext';
+import { useMediaPanel } from '../../contexts/MediaPanelContext';
+import Button, { TextLink } from '../Button';
+import Icon from '../Icon';
+import ImportSourceIcon from '../ImportSourceIcon';
+
+type Job = {
+  id: string; source: string; status: string; imported: number;
+};
+/** A value read from the phone's storage for one account. `null` until the read lands. */
+type Stored<T> = { userId: string; value: T } | null;
+
+/** Where each row leads. Screens the app already has. */
+const IMPORTS = '/(app)/settings?section=connections';
+const LIBRARY = '/(app)/my-lists';
+const FIRST_WEEK_ROUTES: Record<PremiumFirstWeekCardId, string> = {
+  theme: '/(app)/themes',
+  appIcon: '/(app)/app-icon',
+  smartList: '/(app)/smart-lists',
+};
+
+/**
+ * @param settled    Home's lists and alerts choice have loaded.
+ * @param setupDone  "Get set up" is finished.
+ * @param titlesCount titles saved, being watched or logged.
+ * @returns `ready`: the card's own reads are back (false means "not known
+ *   yet", not "no card"). `opensPage`: Home should open on its page, not the
+ *   full-screen Up next cards. `node`: the card, or null.
+ */
+export function useHomeTopCard({ settled, setupDone, titlesCount }: { settled: boolean; setupDone: boolean; titlesCount: number }): {
+  ready: boolean; opensPage: boolean; node: ReactNode;
+} {
+  const router = useRouter();
+  const { open: openPanel } = useMediaPanel();
+  const { userId, user, profile, watchlist, watching, history, screenReadOnly } = useAppData();
+  const imports = useImportJobs(userId);
+
+  /* ── What this phone remembers ── */
+  const [hiddenImport, setHiddenImport] = useState<Stored<string | null>>(null);
+  const [touches, setTouches] = useState<Stored<FinishingTouchesState | null>>(null);
+  const [week, setWeek] = useState<Stored<PremiumFirstWeekState | null>>(null);
+  const [rate, setRate] = useState<Stored<RatePlotState>>(null);
+  // null while the profile is loading: neither plan has been seen yet.
+  const isPremium = profile ? isPremiumProfile(profile) : null;
+  const createdAt: string | null = user?.created_at ?? null;
+
+  useEffect(() => {
+    if (!userId) return undefined;
+    let alive = true;
+    void readStorage(importCardHiddenKey(userId)).then(value => { if (alive) setHiddenImport({ userId, value }); });
+    void readFinishingTouches(userId).then(value => { if (alive) setTouches({ userId, value }); });
+    void readRatePlot(userId).then(value => { if (alive) setRate({ userId, value }); });
+    return () => { alive = false; };
+  }, [userId]);
+
+  useEffect(() => {
+    if (!userId || isPremium === null) return undefined;
+    let alive = true;
+    void notePremiumPlan(userId, { isPremium, accountCreatedAt: createdAt }).then(({ state, started }) => {
+      // Counted once, when the week really starts.
+      if (started) track(EVENTS.PREMIUM_FIRST_WEEK_STARTED);
+      if (alive) setWeek({ userId, value: state });
+    });
+    return () => { alive = false; };
+  }, [userId, isPremium, createdAt]);
+
+  const mine = <T,>(stored: Stored<T>): stored is { userId: string; value: T } => !!stored && stored.userId === userId;
+  const sessionTrouble = useSyncExternalStore(subscribeRatePlotTrouble, ratePlotSessionTrouble);
+
+  /* ── Each card's own answer ── */
+  const job: Job | null = mine(hiddenImport) ? importCardJob(imports, { hiddenRunningId: hiddenImport.value }) : null;
+  const weekSteps = useMemo(() => premiumFirstWeekCardSteps(), []);
+  const weekDue = mine(week) && weekSteps.length > 0 && premiumFirstWeekVisible(week.value, { isPremium: isPremium === true });
+
+  const show = useMemo(() => firstWatchlistShow(watchlist.items), [watchlist.items]);
+  const touchesState = mine(touches) ? touches.value : null;
+  const touchesCard = useMemo(() => {
+    // Most of these steps save or import movies and TV, which is refused when
+    // their free plan keeps Books, Games or Anime. The card is not for them.
+    if (!settled || screenReadOnly) return null;
+    return finishingTouchesCard({
+      state: touchesState,
+      setupDone,
+      signals: {
+        savedCount: watchlist.items?.length ?? 0,
+        followingCount: 0,
+        peopleCount: 0,
+        importDone: !!touchesState?.importDone,
+        traktImportDone: !!touchesState?.traktImportDone,
+        progressDone: (watching.items?.length ?? 0) > 0
+          || (history.entries ?? []).some((entry: { media_type?: string }) => entry?.media_type === 'tv'),
+        showProgress: !!show,
+        // Follows and person alerts are switched off (features.js); their steps stay off the card.
+        showFriends: false,
+        showPeople: false,
+      },
+    });
+  }, [settled, screenReadOnly, touchesState, setupDone, watchlist.items, watching.items, history.entries, show]);
+
+  const rateDue = mine(rate) && ratePlotDue({ state: rate.value, accountCreatedAt: createdAt, titlesCount, setupDone, sessionTrouble });
+
+  const ready = settled && !imports.loading && mine(hiddenImport) && mine(touches) && mine(rate) && (mine(week) || isPremium === null);
+  const card = homeTopCard({
+    ready,
+    due: { import: !!job, premiumFirstWeek: weekDue, finishingTouches: !!touchesCard, ratePlot: rateDue },
+  });
+  const cardId: HomeTopCardId | null = card?.id ?? null;
+
+  /* ── Things that happen because a card is on screen ── */
+
+  // A finished import seen for the first time on this phone: counted once
+  // (import_completed or import_failed), and it ticks Finishing touches.
+  const noted = useRef<string | null>(null);
+  useEffect(() => {
+    if (!userId || !job || !importJobFinished(job) || noted.current === job.id) return;
+    noted.current = job.id;
+    const key = importJobsReportedKey(userId);
+    void readStorage(key).then(async raw => {
+      const reported = noteImportJobReported(raw, job.id);
+      if (!reported.fresh) return;
+      if (await writeStorage(key, reported.value)) reportImportJob(job);
+    });
+    void removeStorage(importCardHiddenKey(userId));
+    if (job.imported > 0) {
+      void markImportDone(userId, job.source, job.imported).then(next => { if (next) setTouches({ userId, value: next }); });
+    }
+  }, [userId, job]);
+
+  // Rate Plot is showing: the first time starts this ask's clock.
+  useEffect(() => {
+    if (cardId !== 'ratePlot' || !userId) return;
+    void updateRatePlot(userId, state => noteRatePlotShown(state)).then(value => setRate({ userId, value }));
+  }, [cardId, userId]);
+
+  // The two checklists keep the "seen" counts they have always sent.
+  const touchesDone = touchesCard?.doneCount ?? 0;
+  const touchesTotal = touchesCard?.total ?? 0;
+  useEffect(() => {
+    if (cardId === 'finishingTouches') {
+      oncePerSession('finishing_touches_viewed', () => track(EVENTS.FINISHING_TOUCHES_VIEWED, { done_count: touchesDone, total: touchesTotal }));
+    } else if (cardId === 'premiumFirstWeek') {
+      oncePerSession('premium_first_week_viewed', () => track(EVENTS.PREMIUM_FIRST_WEEK_VIEWED, { total: weekSteps.length }));
+    }
+  }, [cardId, touchesDone, touchesTotal, weekSteps.length]);
+
+  /* ── What the buttons do ── */
+  const go = useCallback((href: string) => router.push(href as Href), [router]);
+
+  const closeImport = useCallback(async (state: string) => {
+    if (!userId || !job) return;
+    reportHomeCardAction(track, { card: 'import', action: 'dismissed', state });
+    if (importJobFinished(job)) { await imports.dismiss(job.id); return; }
+    // Still running: there is nothing to see off yet, so this phone just stops showing it.
+    await writeStorage(importCardHiddenKey(userId), job.id);
+    setHiddenImport({ userId, value: job.id });
+  }, [userId, job, imports]);
+
+  const openImport = useCallback((state: string, action: 'library' | 'review' | 'retry') => {
+    if (!job) return;
+    reportHomeCardAction(track, { card: 'import', action: 'opened', state });
+    // Finish matching leaves the card until the matching is done. The other two see it off.
+    if (action !== 'review') void imports.dismiss(job.id);
+    go(action === 'library' ? LIBRARY : IMPORTS);
+  }, [job, imports, go]);
+
+  const openTouch = useCallback((step: FinishingTouchId) => {
+    reportHomeCardAction(track, { card: 'finishingTouches', action: 'opened', step });
+    if (step === 'watchlist') go('/(app)/search');
+    else if (step === 'progress' && show) openPanel(show.id, 'tv');
+    else go(IMPORTS);
+  }, [go, openPanel, show]);
+
+  const closeTouches = useCallback(async () => {
+    if (!userId) return;
+    reportHomeCardAction(track, { card: 'finishingTouches', action: 'dismissed' });
+    setTouches({ userId, value: await closeFinishingTouches(userId) });
+  }, [userId]);
+
+  const openWeek = useCallback((step: PremiumFirstWeekCardId) => {
+    reportHomeCardAction(track, { card: 'premiumFirstWeek', action: 'opened', step });
+    go(FIRST_WEEK_ROUTES[step]);
+  }, [go]);
+
+  const closeWeek = useCallback(async () => {
+    if (!userId) return;
+    reportHomeCardAction(track, { card: 'premiumFirstWeek', action: 'dismissed' });
+    setWeek({ userId, value: await closePremiumFirstWeek(userId) });
+  }, [userId]);
+
+  const openStore = useCallback(async () => {
+    if (!userId) return;
+    try {
+      await Linking.openURL(APP_STORE_REVIEW_URL);
+    } catch {
+      // The App Store did not open (no store on this device). Nothing is
+      // recorded, so the card is still there to try again.
+      return;
+    }
+    reportHomeCardAction(track, { card: 'ratePlot', action: 'opened' });
+    setRate({ userId, value: await updateRatePlot(userId, noteRatePlotOpened) });
+  }, [userId]);
+
+  const closeRate = useCallback(async () => {
+    if (!userId) return;
+    reportHomeCardAction(track, { card: 'ratePlot', action: 'dismissed' });
+    setRate({ userId, value: await updateRatePlot(userId, dismissRatePlot) });
+  }, [userId]);
+
+  let node: ReactNode = null;
+  if (cardId === 'import' && job) {
+    node = <ImportCard job={job} queued={job.id === imports.current?.id ? imports.queued : []} onOpen={openImport} onCancel={() => { void imports.cancel(job.id); }} onClose={state => { void closeImport(state); }} />;
+  } else if (cardId === 'premiumFirstWeek') {
+    node = (
+      <ListCard
+        title={PREMIUM_FIRST_WEEK.card.title}
+        sub={PREMIUM_FIRST_WEEK.card.sub}
+        onClose={() => { void closeWeek(); }}
+        rows={weekSteps.map(id => ({
+          id,
+          title: id === 'smartList' ? PREMIUM_FIRST_WEEK.steps.smartList.title : PREMIUM_FIRST_WEEK.card.steps[id].title,
+          sub: PREMIUM_FIRST_WEEK.card.steps[id].sub,
+          onPress: () => openWeek(id),
+        }))}
+      />
+    );
+  } else if (cardId === 'finishingTouches' && touchesCard) {
+    const T = FINISHING_TOUCHES;
+    node = (
+      <ListCard
+        title={T.title}
+        sub={T.card.left(touchesCard.steps.length)}
+        onClose={() => { void closeTouches(); }}
+        rows={touchesCard.steps.map(id => ({
+          id,
+          title: id === 'watchlist' ? T.card.steps.watchlist.title : id === 'progress' ? T.card.steps.progress.title(show?.title ?? '') : T.steps.import.title,
+          sub: id === 'watchlist' ? T.card.steps.watchlist.sub : id === 'progress' ? T.card.steps.progress.sub : T.card.steps.import.sub,
+          onPress: () => openTouch(id),
+        }))}
+      />
+    );
+  } else if (cardId === 'ratePlot') {
+    node = <RateCard onRate={() => { void openStore(); }} onClose={() => { void closeRate(); }} />;
+  }
+
+  return { ready, opensPage: !!card?.opensPage, node };
+}
+
+type Styles = ReturnType<typeof makeStyles>;
+
+/** The X in a card's corner. A 44pt target around a 16pt glyph. */
+function CloseButton({ onPress, styles, colors }: { onPress: () => void; styles: Styles; colors: Palette }) {
+  return (
+    <TouchableOpacity style={styles.close} onPress={onPress} accessibilityRole="button" accessibilityLabel={COMMON.dismiss} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+      <Icon name="close" size={16} color={colors.textSecondary} />
+    </TouchableOpacity>
+  );
+}
+
+/** A title, a line under it, and rows that each open something. */
+function ListCard({ title, sub, rows, onClose }: {
+  title: string; sub: string; onClose: () => void;
+  rows: { id: string; title: string; sub: string; onPress: () => void }[];
+}) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  return (
+    <View style={styles.card}>
+      <View style={styles.head}>
+        <View style={styles.headText}>
+          <Text style={styles.title} accessibilityRole="header">{title}</Text>
+          <Text style={styles.sub}>{sub}</Text>
+        </View>
+        <CloseButton onPress={onClose} styles={styles} colors={colors} />
+      </View>
+      <View>
+        {rows.map((row, i) => (
+          <TouchableOpacity key={row.id} style={[styles.row, i > 0 && styles.rowEdge]} activeOpacity={0.75} onPress={row.onPress} accessibilityRole="button">
+            <View style={styles.rowText}>
+              <Text style={styles.rowTitle}>{row.title}</Text>
+              <Text style={styles.rowSub}>{row.sub}</Text>
+            </View>
+            <Icon name="chevronRight" size={18} color={colors.textMuted} />
+          </TouchableOpacity>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function ImportCard({ job, queued, onOpen, onCancel, onClose }: {
+  job: Job; queued: { source: string }[];
+  onOpen: (state: string, action: 'library' | 'review' | 'retry') => void;
+  onCancel: () => void;
+  onClose: (state: string) => void;
+}) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const view = importCardView(job, queued);
+  const C = IMPORT_JOBS.topCard;
+  const cta = view.action === 'library' ? C.libraryCta : view.action === 'review' ? IMPORT_JOBS.card.reviewCta : IMPORT_JOBS.card.retryCta;
+  const { action } = view;
+  return (
+    <View style={styles.card} accessibilityLiveRegion="polite">
+      <View style={styles.head}>
+        <ImportSourceIcon id={job.source === 'trakt-export' ? 'trakt' : job.source} name={job.source} size={32} />
+        <View style={styles.headText}>
+          <Text style={styles.title} accessibilityRole="header">{view.title}</Text>
+          {view.line ? <Text style={[styles.sub, styles.figures]}>{view.line}</Text> : null}
+        </View>
+        <CloseButton onPress={() => onClose(view.state)} styles={styles} colors={colors} />
+      </View>
+      {view.state === 'running' ? (
+        view.progress ? (
+          <View
+            style={styles.bar}
+            accessible
+            accessibilityRole="progressbar"
+            accessibilityLabel={IMPORT_JOBS.card.progressLabel}
+            accessibilityValue={{ min: 0, max: view.progress.total, now: view.progress.done, text: C.progress(view.progress.done, view.progress.total) }}
+          >
+            <View style={[styles.barFill, { width: `${view.progress.fraction * 100}%` }]} />
+          </View>
+        ) : (
+          // No count from the import yet: a spinner, never a made-up bar.
+          <ActivityIndicator style={styles.spinner} color={colors.textSecondary} accessibilityLabel={C.working} />
+        )
+      ) : null}
+      {view.note ? <Text style={styles.note}>{view.note}</Text> : null}
+      <View style={styles.actions}>
+        {action ? <Button variant={view.state === 'failed' ? 'secondary' : 'primary'} size="sm" label={cta} onPress={() => onOpen(view.state, action)} /> : null}
+        {view.state === 'running' ? <TextLink quiet label={IMPORT_JOBS.card.cancel} onPress={onCancel} /> : null}
+      </View>
+    </View>
+  );
+}
+
+function RateCard({ onRate, onClose }: { onRate: () => void; onClose: () => void }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  return (
+    <View style={styles.card}>
+      <View style={styles.headText}>
+        <Text style={styles.title} accessibilityRole="header">{RATE_PLOT.title}</Text>
+        <Text style={styles.sub}>{RATE_PLOT.body}</Text>
+      </View>
+      <View style={styles.actions}>
+        <Button variant="primary" size="sm" label={RATE_PLOT.cta} onPress={onRate} />
+        <TextLink quiet label={RATE_PLOT.notNow} onPress={onClose} />
+      </View>
+    </View>
+  );
+}
+
+const makeStyles = (colors: Palette) => StyleSheet.create({
+  // The same card as "Get set up" below it: a hairline, the surface, no shadow.
+  card: { gap: spacing.md, paddingVertical: spacing.lg, paddingHorizontal: spacing.lg, borderWidth: 1, borderColor: colors.border, borderRadius: 24, backgroundColor: colors.surface },
+  head: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
+  headText: { flex: 1, minWidth: 0, gap: 4 },
+  title: { fontFamily: fontFamily.displaySemi, fontSize: fontSize.lg, lineHeight: 22, letterSpacing: -0.2, color: colors.textPrimary },
+  sub: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
+  figures: { fontVariant: ['tabular-nums'] },
+  note: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
+  close: { width: 28, height: 28, marginTop: -4, marginRight: -4, alignItems: 'center', justifyContent: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 44, paddingVertical: spacing.md },
+  rowEdge: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  rowText: { flex: 1, minWidth: 0, gap: 2 },
+  rowTitle: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 20, color: colors.textPrimary },
+  rowSub: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
+  bar: { height: 6, borderRadius: radii.pill, backgroundColor: colors.surfaceSunken, overflow: 'hidden' },
+  barFill: { height: '100%', borderRadius: radii.pill, backgroundColor: colors.accent },
+  spinner: { alignSelf: 'flex-start' },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, flexWrap: 'wrap' },
+});

@@ -33,6 +33,7 @@ import { SEARCH_STAGE_B } from '@plot/core/copy/searchStageB.js';
 import { pickResultMeta } from '@plot/core/tonightPicker.js';
 import { useDescribeSearch } from '@plot/core/useDescribeSearch.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
+import { noteRatePlotTrouble } from '@plot/core/ratePlot.js';
 import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { fillForm, getLanguageModelStatus } from '../../modules/plot-language-model';
 import { useAppData } from '../../contexts/AppDataContext';
@@ -98,6 +99,8 @@ export default function HomeFeedStageB<T extends FeedRow>({
   const [asked, setAsked] = useState<string | null>(null);
   const request = search.request ?? (limited ? asked : null);
   const checkout = usePremiumCheckout(search.status === 'limit');
+  // The day's free searches are used: not the moment to ask for an App Store rating.
+  useEffect(() => { if (search.status === 'limit') noteRatePlotTrouble(); }, [search.status]);
   // Titles answered with "Seen it" or "Not for me" leave the matches.
   const [gone, setGone] = useState<number[]>([]);
   useEffect(() => {
