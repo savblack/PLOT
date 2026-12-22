@@ -1,8 +1,10 @@
 import { useState } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { expect, userEvent, within } from 'storybook/test';
 import ImportsStageBView from '../components/stageB/ImportsStageBView.jsx';
 import { SETTINGS_STAGE_B } from '@plot/core/copy/settingsStageB.js';
 import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
+import { PLANS_PAGE } from '@plot/core/copy/plansPage.js';
 import { IMPORT_JOBS } from '@plot/core/copy/importJobs.js';
 import { importsStageBRows } from '@plot/core/importsStageB.js';
 import { availableImportSources } from '@plot/core/onboardingSetup.js';
@@ -21,6 +23,8 @@ const asDrawn = [madeUpJob('job-1', 'letterboxd', 'succeeded', { imported: 1204 
 function Preview({ jobs = [], current = null, notice = null, locked = null }) {
   const [log, setLog] = useState('');
   return (
+    // The read-only line's "Go Premium" is a router link.
+    <MemoryRouter>
     <div style={{ minHeight: '100vh', padding: 16, background: 'var(--bg)' }}>
       <div style={{ maxWidth: 640 }}>
         <ImportsStageBView
@@ -33,6 +37,7 @@ function Preview({ jobs = [], current = null, notice = null, locked = null }) {
       </div>
       <p data-testid="log" style={{ position: 'absolute', left: -9999 }}>{log}</p>
     </div>
+    </MemoryRouter>
   );
 }
 
@@ -113,7 +118,9 @@ export const AReadOnlyPlanOffersNoImport = {
   render: () => <Preview locked={FREE_PLAN.readOnly.screen} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText(FREE_PLAN.readOnly.screen)).toBeInTheDocument();
+    await expect(canvasElement.querySelector('.im-locked')).toHaveTextContent(FREE_PLAN.readOnly.screen);
     await expect(canvas.queryAllByRole('button')).toHaveLength(0);
+    // Its "Go Premium" is a link to the plans page.
+    await expect(canvas.getByRole('link', { name: PLANS_PAGE.goPremium.plain })).toBeInTheDocument();
   },
 };

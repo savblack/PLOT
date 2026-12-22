@@ -28,6 +28,7 @@ import './ImportSourcePicker.css';
 import { useMediaSync } from '../hooks/useMediaSync.js';
 import { useTraktSync } from '../hooks/useTraktSync.js';
 import { useSimklSync } from '../hooks/useSimklSync.js';
+import ReadOnlyLine from './ReadOnlyLine.jsx';
 
 /* ─────────────────────────── Platform icons ─────────────────────────── */
 
@@ -209,7 +210,7 @@ export default function ImportView() {
   const { user, screenReadOnly } = useApp();
   // Movies and TV read-only on their free plan: an import would be refused
   // (freeTypeGuard.ts), so the page says so and offers nothing to start.
-  if (screenReadOnly) return <div className="import-page" style={{ maxWidth: 480, margin: '0 auto', paddingInline: '1rem' }}><p>{FREE_PLAN.readOnly.screen}</p></div>;
+  if (screenReadOnly) return <div className="import-page" style={{ maxWidth: 480, margin: '0 auto', paddingInline: '1rem' }}><ReadOnlyLine text={FREE_PLAN.readOnly.screen} /></div>;
   // A file and its confirmed matches belong only to the account that chose it.
   return <AccountImportView key={user?.id || 'signed-out'} />;
 }

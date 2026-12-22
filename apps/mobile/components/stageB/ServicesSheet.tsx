@@ -53,7 +53,7 @@ export default function ServicesSheet({ visible, userId, region, selected, onSav
       if (!alive) return;
       if (!data?.results) { reportLoadFailure(FAILED_LOADS.ONBOARDING_SERVICES, null); setLoadFailed(true); return; }
       setLoadFailed(false);
-      setList(topRegionServices(data.results as never, 16));
+      setList(topRegionServices(data.results as never, 16, region));
     }).catch((error: unknown) => {
       if (!alive) return;
       reportLoadFailure(FAILED_LOADS.ONBOARDING_SERVICES, error);

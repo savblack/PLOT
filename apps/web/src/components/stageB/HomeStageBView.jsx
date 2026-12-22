@@ -154,11 +154,13 @@ function SetupCard({ setup, kinds }) {
       </ol>
       {/* The search and the import line are on the desktop card only; the
           phone card is the three steps, and its first step opens Search. */}
-      <QuickAdd quickAdd={setup.quickAdd} kinds={kinds} />
-      <p className="hb-setup-import">
-        {H.setup.importLead}{' '}
-        <button type="button" className="hb-link" onClick={setup.onImport}>{H.setup.importLink}</button>
-      </p>
+      {setup.quickAdd && <QuickAdd quickAdd={setup.quickAdd} kinds={kinds} />}
+      {setup.onImport && (
+        <p className="hb-setup-import">
+          {H.setup.importLead}{' '}
+          <button type="button" className="hb-link" onClick={setup.onImport}>{H.setup.importLink}</button>
+        </p>
+      )}
     </section>
   );
 }
@@ -178,9 +180,11 @@ function UpNextCard({ row, upNext }) {
           <span className="hb-bar" aria-hidden="true"><span style={{ width: `${Math.round(Math.max(0, Math.min(1, row.progress)) * 100)}%` }} /></span>
         </span>
       </button>
-      <button type="button" className="hb-check" onClick={() => upNext.onMark(row)} disabled={upNext.busyKey === row.key} aria-label={label}>
-        <Icon name="check" size={18} strokeWidth={2.25} />
-      </button>
+      {upNext.onMark && (
+        <button type="button" className="hb-check" onClick={() => upNext.onMark(row)} disabled={upNext.busyKey === row.key} aria-label={label}>
+          <Icon name="check" size={18} strokeWidth={2.25} />
+        </button>
+      )}
     </li>
   );
 }
@@ -219,10 +223,12 @@ function ForYouCard({ forYou, kinds }) {
         </h2>
         <p className="hb-foryou-reason">{[reason, detail].filter(Boolean).join(' ')}</p>
         <div className="hb-foryou-actions">
-          <button type="button" className="hb-btn hb-btn--accent" onClick={forYou.onWant} disabled={forYou.saved || forYou.busy}>
-            {forYou.saved && <Icon name="check" size={16} />}
-            <span>{forYou.saved ? H.forYou.saved : H.forYou.want}</span>
-          </button>
+          {forYou.onWant && (
+            <button type="button" className="hb-btn hb-btn--accent" onClick={forYou.onWant} disabled={forYou.saved || forYou.busy}>
+              {forYou.saved && <Icon name="check" size={16} />}
+              <span>{forYou.saved ? H.forYou.saved : H.forYou.want}</span>
+            </button>
+          )}
           {forYou.hasNext && (
             <button type="button" className="hb-btn hb-btn--glass" onClick={forYou.onNext}>
               <span className="hb-foryou-next--wide">{H.forYou.next}</span>
@@ -247,11 +253,11 @@ function ForYouCard({ forYou, kinds }) {
  *   head: { eyebrow: string, title: string, sub: string },
  *   kinds: Record<'movie' | 'tv' | 'anime', string>,
  *   setup: object | null,
- *   upNext: { rows: any[], sub: string, onSeeAll?: () => void, onOpen: (row: any) => void, onMark: (row: any) => void, busyKey: string | null, failed: boolean },
+ *   upNext: { rows: any[], sub: string, onSeeAll?: () => void, onOpen: (row: any) => void, onMark: ((row: any) => void) | null, busyKey: string | null, failed: boolean },
  *   forYou: object | null,
  *   releases: { cards: any[], sub: string, onSeeAll: () => void, onOpen: (card: any) => void } | null,
  *   rails: Array<{ id: string, title: string, sub: string, items: any[], seeAll?: string, onSeeAll?: () => void }>,
- *   cards: { kindOf: (item: any) => 'movie' | 'tv' | 'anime', isSaved: (item: any) => boolean, onOpen: (item: any) => void, onToggleSave: (item: any) => void },
+ *   cards: { kindOf: (item: any) => 'movie' | 'tv' | 'anime', isSaved: (item: any) => boolean, onOpen: (item: any) => void, onToggleSave: ((item: any) => void) | null },
  *   state?: null | { kind: 'loading' } | { kind: 'empty', onAction: () => void } | { kind: 'error', onRetry: () => void },
  * }} props  `state`: Home before it has loaded, with nothing to show, or after
  *   a load failed (Figma "States / Home"). Then only `head.title` is read.

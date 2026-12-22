@@ -11,6 +11,9 @@ function fixture(managed = true) {
   let creates = 0;
   let ruleOn = false;
   let failRule = false;
+  let customerEmail: string | null = null;
+  let emailUpdates = 0;
+  let failEmail = false;
   const sessions = new Map<string, { id: string; status: string; url: string; subscription?: string; managed_payments?: { enabled: boolean }; trial_period_days?: number; metadata?: Record<string, string>; subscription_metadata?: Record<string, string> }>();
   const subs: { status: string }[] = [];
   const admin = {
@@ -42,7 +45,11 @@ function fixture(managed = true) {
     },
   };
   const stripe = {
-    customers: { create: async () => ({ id: 'cus_test' }) },
+    customers: {
+      create: async () => ({ id: 'cus_test' }),
+      retrieve: async () => ({ id: 'cus_test', email: customerEmail }),
+      update: async (_id: string, params: { email: string }) => { if (failEmail) throw new Error('customer update unavailable'); customerEmail = params.email; emailUpdates++; return { id: 'cus_test', email: customerEmail }; },
+    },
     subscriptions: { list: async function* () { yield* subs; }, retrieve: async () => ({ status: 'canceled' }) },
     checkout: { sessions: {
       create: async (params: { managed_payments?: { enabled: boolean }; metadata?: Record<string, string>; subscription_data?: { trial_period_days?: number; metadata?: Record<string, string> } }, options: { idempotencyKey: string }) => {
@@ -64,8 +71,8 @@ function fixture(managed = true) {
         assert([...sessions.values()].find(s => s.id === id)!.metadata?.plot_expiry_reason === 'superseded', 'replacement reason must be persisted before expiry'); [...sessions.values()].find(s => s.id === id)!.status = 'expired'; },
     } },
   };
-  const call = (price = 'monthly', expectTrial = false, platform: 'web' | 'ios' | 'android' | null = null) => subscriptionCheckout(admin as unknown as Parameters<typeof subscriptionCheckout>[0], stripe as unknown as Parameters<typeof subscriptionCheckout>[1], 'qa', price, 'https://example.invalid/settings', async () => 'portal', expectTrial, platform);
-  return { call, startRule: () => { ruleOn = true; }, loseRule: () => { failRule = true; }, subs, sessions, creates: () => creates, loseResponse: () => { failPersist = true; }, loseMetadata: () => { failMetadata = true; }, loseExpiry: () => { failExpire = true; }, age: () => { attempt!.started_at = new Date(Date.now() - 25 * 3600000).toISOString(); } };
+  const call = (price = 'monthly', expectTrial = false, platform: 'web' | 'ios' | 'android' | null = null, email: string | null = null) => subscriptionCheckout(admin as unknown as Parameters<typeof subscriptionCheckout>[0], stripe as unknown as Parameters<typeof subscriptionCheckout>[1], 'qa', price, 'https://example.invalid/settings', async () => 'portal', expectTrial, platform, email);
+  return { call, customerEmail: () => customerEmail, emailUpdates: () => emailUpdates, setCustomerEmail: (value: string | null) => { customerEmail = value; }, loseEmail: () => { failEmail = true; }, startRule: () => { ruleOn = true; }, loseRule: () => { failRule = true; }, subs, sessions, creates: () => creates, loseResponse: () => { failPersist = true; }, loseMetadata: () => { failMetadata = true; }, loseExpiry: () => { failExpire = true; }, age: () => { attempt!.started_at = new Date(Date.now() - 25 * 3600000).toISOString(); } };
 }
 function assert(value: unknown, message: string) { if (!value) throw Error(message); }
 Deno.test('simultaneous first checkouts cannot create two sessions', async () => {
@@ -193,4 +200,18 @@ Deno.test('checkout stops when it cannot tell whether the 14 days of everything 
   const error = await f.call().catch(e => e);
   assert(error instanceof Error && !(error instanceof TrialUnavailableError), 'the read failure is surfaced');
   assert(f.creates() === 0, 'no session is created on a guess');
+});
+Deno.test('checkout fills in the signed-in email only when the customer has none, and never stops for it', async () => {
+  const f = fixture();
+  await f.call('monthly', false, 'web', 'member@example.invalid');
+  assert(f.customerEmail() === 'member@example.invalid' && f.emailUpdates() === 1, 'a customer without an email gets the signed-in one');
+  const kept = fixture(); kept.setCustomerEmail('portal@example.invalid');
+  await kept.call('monthly', false, 'web', 'member@example.invalid');
+  assert(kept.customerEmail() === 'portal@example.invalid' && kept.emailUpdates() === 0, 'an email the customer already has is left alone');
+  const failing = fixture(); failing.loseEmail();
+  const result = await failing.call('monthly', false, 'web', 'member@example.invalid');
+  assert(result.destination === 'checkout', 'a failed prefill still opens checkout');
+  const none = fixture();
+  await none.call();
+  assert(none.emailUpdates() === 0, 'no email, no update');
 });

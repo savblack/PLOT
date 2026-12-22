@@ -32,7 +32,7 @@ export default function ServicesDialog({ userId, region, selected, onSaved, onCl
       if (!alive) return;
       if (!data?.results) { reportLoadFailure(FAILED_LOADS.ONBOARDING_SERVICES, null); setLoadFailed(true); return; }
       setLoadFailed(false);
-      setList(topRegionServices(data.results, 16));
+      setList(topRegionServices(data.results, 16, region));
     }).catch(error => {
       if (!alive) return;
       reportLoadFailure(FAILED_LOADS.ONBOARDING_SERVICES, error);

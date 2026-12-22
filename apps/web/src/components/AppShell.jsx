@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { preloadAppViews } from '../routeChunks.js';
-import { APP_NAV_ITEMS, titleForView } from '../navigation.js';
+import { APP_NAV_ITEMS, documentTitle, titleForView } from '../navigation.js';
 import { useNotifications } from '../hooks/useNotifications.js';
 import { APP_SHELL } from '../copy/appShell.js';
 import { SETTINGS_VIEW } from '../copy/settingsView.js';
@@ -29,7 +29,7 @@ export default function AppShell({ currentView, navigateTo, children, profile, u
   const mainRef = useRef(null);
 
   const { unread, refreshCount } = useNotifications(user?.id);
-  const { themeMode, themeFamily, setThemeMode, setThemeFamily } = useApp() ?? {};
+  const { themeMode, themeFamily, setThemeMode, setThemeFamily, premiumThemes } = useApp() ?? {};
   // Sign out asks first from every place the shell offers it, as Settings and
   // the iPhone app do. /logout itself stays a direct link.
   const [confirmSignOut, setConfirmSignOut] = useState(false);
@@ -85,6 +85,9 @@ export default function AppShell({ currentView, navigateTo, children, profile, u
     ? (profile?.username && profileHandle === profile.username ? APP_SHELL.profile : `@${profileHandle}`)
     : (APP_NAV_ITEMS.find(item => item.id === currentView)?.label ?? pageTitle);
 
+  // The browser tab names the page ("Library · Plot"), not the whole app.
+  useEffect(() => { document.title = documentTitle(desktopTitle); }, [desktopTitle]);
+
   // A bar across the top (stageB/StageBNav.jsx, issue #1874).
   return (
     <div className={`app-shell app-shell--stage-b${panelOpen ? ' panel-docked' : ''}`}>
@@ -108,6 +111,7 @@ export default function AppShell({ currentView, navigateTo, children, profile, u
             onPickMode={setThemeMode}
             onPickFamily={setThemeFamily}
             isPremium={isPremiumProfile(profile)}
+            themesUnlocked={premiumThemes === true}
             onLocked={setThemeUpgrade}
           />
         ) : null}

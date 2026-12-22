@@ -4,7 +4,7 @@ import test from 'node:test';
 import { configure } from '../../config.js';
 import {
   TYPE_GROUPS, typeGroupFor, typeAccess, canTrack, loadFreeType, chooseFreeType, isReadOnlyRefusal,
-  freePlanAccess, loadFreePlan, forgetFreePlan, planDate, screenReadOnly,
+  freePlanAccess, loadFreePlan, forgetFreePlan, planDate, screenReadOnly, hidesTrackControls, premiumExtrasOn,
 } from '../../freeType.js';
 import { on, FREE_PLAN_CHANGED_EVENT, NOTICE_EVENT } from '../../events.js';
 import { reportActionFailure, readOnlyRefusalMessage, FAILED_ACTIONS } from '../../actionFailures.js';
@@ -369,6 +369,62 @@ test('movie and TV controls hide only for someone who picked something else', ()
   assert.equal(screenReadOnly(typeAccess({ trialEnded: true })), false);
   assert.equal(screenReadOnly(typeAccess({})), false);
   assert.equal(screenReadOnly(null), false);
+});
+
+test('save controls hide for every kind the free plan does not keep, and only those', () => {
+  const books = typeAccess({ trialEnded: true, freeType: 'books' });
+  // Kept: shown. Everything else: hidden.
+  assert.equal(hidesTrackControls(books, 'book'), false);
+  assert.equal(hidesTrackControls(books, 'audiobook'), false);
+  for (const kind of ['movie', 'tv', 'game', 'anime', 'manga']) assert.equal(hidesTrackControls(books, kind), true, kind);
+  const screen = typeAccess({ trialEnded: true, freeType: 'screen' });
+  assert.equal(hidesTrackControls(screen, 'movie'), false);
+  assert.equal(hidesTrackControls(screen, 'tv'), false);
+  for (const kind of ['book', 'audiobook', 'game', 'anime', 'manga']) assert.equal(hidesTrackControls(screen, kind), true, kind);
+  // Premium and the 14 days: nothing hides, whatever was picked before.
+  for (const kind of ['movie', 'tv', 'book', 'audiobook', 'game', 'anime', 'manga']) {
+    assert.equal(hidesTrackControls(typeAccess({ isPremium: true, freeType: 'games' }), kind), false, kind);
+    assert.equal(hidesTrackControls(typeAccess({ trialActive: true }), kind), false, kind);
+    // Not answered yet, the plan still loading, or no plan at all: never hidden on a guess.
+    assert.equal(hidesTrackControls(typeAccess({ trialEnded: true }), kind), false, kind);
+    assert.equal(hidesTrackControls(typeAccess({}), kind), false, kind);
+    assert.equal(hidesTrackControls(null, kind), false, kind);
+  }
+  // A kind Plot does not have has no controls to hide.
+  assert.equal(hidesTrackControls(books, 'podcast'), false);
+  // The whole-surface answer for movies and TV is the same function.
+  assert.equal(screenReadOnly(books), hidesTrackControls(books, 'movie'));
+  assert.equal(screenReadOnly(screen), hidesTrackControls(screen, 'tv'));
+});
+
+test('Premium extras are on for members and inside the 14 days, and off quietly after', async () => {
+  const { canUseFamily, effectiveFamily } = await import('../../themes.js');
+  const trial = { freeType: null, trialEndsAt: '2099-01-01T00:00:00Z', trialEnded: false, premium: false, picked: false };
+  const over = { freeType: null, trialEndsAt: '2000-01-01T00:00:00Z', trialEnded: true, premium: false, picked: false };
+  const picked = { ...over, freeType: 'books', picked: true };
+  const ruleOff = { freeType: null, trialEndsAt: null, trialEnded: false, premium: false, picked: true };
+  // A member, by the app's answer or the database's.
+  assert.equal(premiumExtrasOn(true, null), true);
+  assert.equal(premiumExtrasOn(false, { ...over, premium: true }), true);
+  // "Premium is on for 14 days": the trial opens them.
+  assert.equal(premiumExtrasOn(false, trial), true);
+  assert.equal(premiumExtrasOn(null, trial), true);
+  // After the 14 days without Premium, picked or not, and with the rule off: off.
+  assert.equal(premiumExtrasOn(false, over), false);
+  assert.equal(premiumExtrasOn(false, picked), false);
+  assert.equal(premiumExtrasOn(false, ruleOff), false);
+  assert.equal(premiumExtrasOn(false, null), false);
+  // Not known yet: never taken away on a guess.
+  assert.equal(premiumExtrasOn(null, null), null);
+  assert.equal(premiumExtrasOn(undefined, null), null);
+  assert.equal(premiumExtrasOn(false, null, { planPending: true }), null);
+  // Through the themes gate: a Premium family can be picked in the 14 days, and
+  // after them shows as the default without the stored pick being touched.
+  assert.equal(canUseFamily('sage', premiumExtrasOn(false, trial), true), true);
+  assert.equal(effectiveFamily('sage', premiumExtrasOn(false, trial), true), 'sage');
+  assert.equal(canUseFamily('sage', premiumExtrasOn(false, over), true), false);
+  assert.equal(effectiveFamily('sage', premiumExtrasOn(false, over), true), 'default');
+  assert.equal(effectiveFamily('sage', premiumExtrasOn(false, null, { planPending: true }), true), 'sage');
 });
 
 test('the day-15 question is asked once, until it is answered or put away', async () => {

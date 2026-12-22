@@ -1,13 +1,13 @@
 // Settings > Themes (/settings/themes): each theme family as a live light and
 // dark pair, plus the Light / Dark / System control. A Premium viewer applies
-// a family with a click; a Free viewer can look, and a Premium card opens the
-// upgrade sheet with that family's preview instead of applying it (no trial,
-// no session preview). Web only for now: mobile parity is
+// a family with a click, and so does anyone inside their 14 days ("Premium is
+// on for 14 days"); a Free viewer can look, and a Premium card opens the
+// upgrade sheet with that family's preview instead of applying it (no session
+// preview). Web only for now: mobile parity is
 // https://github.com/savblack/PLOT/issues/1090.
 import { useState } from 'react';
 import BackLink from './BackLink.jsx';
 import { THEME_FAMILIES, THEME_MODES, isPremiumFamily } from '@plot/core/themes.js';
-import { isPremiumProfile } from '@plot/core/premium.js';
 import { useApp } from '../hooks/useApp.js';
 import { SETTINGS_VIEW } from '../copy/settingsView.js';
 import { ThemeMiniaturePair } from './ThemeMiniature.jsx';
@@ -20,8 +20,9 @@ const A = SETTINGS_VIEW.appearance;
 const G = A.gallery;
 
 export default function ThemesGallery() {
-  const { profile, themeMode, themeFamily, setThemeMode, setThemeFamily } = useApp();
-  const isPremium = isPremiumProfile(profile);
+  // Premium, or inside the 14 days (core freeType.js premiumExtrasOn, read once in App.jsx).
+  const { themeMode, themeFamily, setThemeMode, setThemeFamily, premiumThemes } = useApp();
+  const isPremium = premiumThemes === true;
   const [locked, setLocked] = useState(null);
 
   const pick = (id) => {
