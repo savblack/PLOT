@@ -20,7 +20,7 @@ export default function AppHintCardView({ hint, busy = false, onAction, onDismis
   const body = typeof copy.body === 'function' ? copy.body(hint.subject?.title ?? '') : copy.body;
   const titleId = `ah-title-${hint.id}`;
   return (
-    <section className={`ah-card ${hint.id === 'make-plot-yours' ? 'ah-card--pink' : 'ah-card--sage'}`} aria-labelledby={titleId} data-hint={hint.id}>
+    <section className="ah-card" aria-labelledby={titleId} data-hint={hint.id}>
       <div className="ah-text">
         <h2 id={titleId} className="ah-title">{copy.title}</h2>
         <p className="ah-body">{body}</p>

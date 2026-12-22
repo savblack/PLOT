@@ -27,8 +27,6 @@ export const MakePlotYours = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('heading', { name: H['make-plot-yours'].title })).toBeVisible();
-    // Make Plot yours sits on the pink tint; every other tip on the sage one.
-    await expect(canvasElement.querySelector('.ah-card')).toHaveClass('ah-card--pink');
     await expect(canvas.getByText(H['make-plot-yours'].body)).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: H['make-plot-yours'].action }));
     await expect(canvas.getByTestId('state')).toHaveTextContent('used');
@@ -41,7 +39,6 @@ export const Rate = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText(H.rate.body('A show you finished'))).toBeVisible();
-    await expect(canvasElement.querySelector('.ah-card')).toHaveClass('ah-card--sage');
     await userEvent.click(canvas.getByRole('button', { name: APP_HINTS.dismiss(H.rate.title) }));
     await expect(canvas.getByTestId('state')).toHaveTextContent('put away');
   },
