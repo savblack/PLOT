@@ -113,7 +113,10 @@ jobs:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           ADMIN_EMAIL: ${{ secrets.MARKETING_ADMIN_EMAIL }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          WORKFLOW_NAME: weekly-report
-          ALERT_SUBJECT: 'Plot Update: the weekly report did not send'
-          ALERT_BODY: 'The weekly report could not be built or sent this morning. Nothing else is affected.'
-        run: bash .github/scripts/marketing-alert.sh
+          URGENT_HEADLINE: the weekly report did not send
+          URGENT_HAPPENED: 'This week''s report could not be built or sent, so it has not arrived.'
+          URGENT_USERS: 'No. Nothing in the app or on the website is affected.'
+          URGENT_AUTOMATIC: 'Nothing. It does not try again until next Monday.'
+          URGENT_TODO: 'Ask an agent to run the weekly report again and say why it failed.'
+          URGENT_DETAIL: 'weekly-report.yml failed. Rerun it from the Actions page with "send" ticked.'
+        run: bash .github/scripts/urgent-email.sh

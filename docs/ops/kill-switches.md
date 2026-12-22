@@ -36,37 +36,46 @@ launch settings (`apps/web/src/launchFeatures.js`) leave off.
 
 ## When the fix agent turns one on
 
-Decided by Savannah on 2026-11-13: the incident fixer may hide a broken
-feature by itself, under these rules.
+Decided by Savannah on 2026-11-13: the fix agent may hide a broken feature by itself,
+under these rules. Changed on 2026-12-22, when GitHub Issues was retired: the request
+no longer needs an open GitHub issue labelled `incident`, and it no longer emails.
 
-- Only when an **open** GitHub issue labelled `incident` clearly ties the
-  outage to that feature (an error, failing check or report naming it).
+- Only when an outage is clearly tied to that feature (an urgent email, a failing
+  check or a report naming it). The agent gives that reason, in one sentence, when it
+  asks.
 - Only **on**. Neither the agent nor any automation turns a switch off. A
   person does that in PostHog once the fix is live.
-- Every flip comments on the incident issue, emails Savannah
-  (`MARKETING_ADMIN_EMAIL`), and leaves a `KILL-SWITCH-LOG` line in the
-  workflow run. PostHog's own flag history records it too.
+- Every flip leaves a `KILL-SWITCH-LOG` line and a summary in the workflow run, with
+  who asked and the reason. PostHog's own flag history records it too. It sends no
+  email and opens no issue: the outage that led to it has already sent the urgent
+  email, and the agent says in its own reply that it hid the feature.
 
 How: the agent never holds the PostHog key. It asks the
 `.github/workflows/kill-switch.yml` workflow, which holds
 `POSTHOG_KILL_SWITCH_KEY` (a PostHog personal key scoped to
-`feature_flag:write` on project 471234 only). Two ways in, same checks:
+`feature_flag:write` on project 471234 only). There is one way in:
 
-- `gh api repos/savblack/PLOT/actions/workflows/kill-switch.yml/dispatches -f ref=main -f inputs[switch]=kill-pricing-page -f inputs[issue]=123`
-- or add the label `kill-switch:kill-pricing-page` to the incident issue.
+```bash
+gh api repos/savblack/PLOT/actions/workflows/kill-switch.yml/dispatches \
+  -f ref=main -f 'inputs[switch]=kill-pricing-page' \
+  -f 'inputs[reason]=The pricing page shows a blank screen since the 14:02 deploy'
+```
 
-The workflow refuses any flag not in its fixed list, any issue that is not
-open and labelled `incident`, and has no "off" path. Agent PRs can never
-auto-merge a change to the workflow or its script (`autoMergePolicy.mjs`).
+or, in GitHub: Actions, "Kill switch on", Run workflow.
+
+The second way in, adding the label `kill-switch:<flag>` to an incident issue, was
+removed with GitHub Issues. Nothing else changed: the workflow still refuses any flag
+not in its fixed list, refuses a real switch with no reason, and has no "off" path.
+Agent PRs can never auto-merge a change to the workflow or its script
+(`autoMergePolicy.mjs`).
 
 `kill-switch-drill` (flag id 1071543) is a practice switch the app never
-reads. It needs no incident issue. Use it to test the workflow, then turn it
+reads. It needs no reason. Use it to test the workflow, then turn it
 off again in PostHog.
 
 ## Limits
 
-- Web only for now. The mobile app keeps its build settings until
-  savblack/PLOT#1631 lands.
+- Web only for now. The mobile app keeps its build settings.
 - Production hosts only. Previews and localhost ignore the switches.
 - If PostHog is unreachable, the app uses the last answer it saw, and with
   none, the launch settings. A switch failing never hides a feature.

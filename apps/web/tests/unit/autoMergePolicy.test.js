@@ -91,7 +91,7 @@ test('a workflow fix may merge only when it changes versions, runners, timeouts 
   assert.equal(isSafeWorkflowPatch('+      - uses: someone/action@v1'), false);
   assert.equal(isSafeWorkflowPatch(''), false);
   assert.equal(decide([f('.github/workflows/new.yml', { status: 'added', patch: '+    runs-on: ubuntu-latest' })]).allowed, false);
-  assert.equal(decide([f('.github/scripts/job-incident.sh')]).allowed, false);
+  assert.equal(decide([f('.github/scripts/urgent-email.sh')]).allowed, false);
   // The CI workflow gates both merge flows, so even a "safe" line waits:
   // continue-on-error would let it pass without checking anything.
   assert.equal(decide([f('.github/workflows/ci.yml', { patch: '+        continue-on-error: true' })]).allowed, false);

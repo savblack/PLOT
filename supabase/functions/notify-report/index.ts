@@ -1,6 +1,10 @@
 /**
- * notify-report: email each abuse report and file it in a private Notion
- * database. The email is independent of Notion. Backfill accepts
+ * notify-report: send the urgent email for each abuse report and file it in a
+ * private Notion database. An abuse report is on the short list of things that
+ * email the owner straight away (docs/ops/monitoring.md): the App Store
+ * requires reports to be acted on within 24 hours. The email is built by
+ * _shared/urgentEmail.js, the same module the Workers and workflows use, and
+ * is independent of Notion. Backfill accepts
  * {"backfill":true,"limit":25} from a service-role caller.
  * Required secrets: NOTION_CONNECTION (falls back to NOTION_TOKEN, then NOTION_API_KEY), NOTION_REPORTS_DATABASE_ID, SUPABASE_URL,
  * SUPABASE_SERVICE_ROLE_KEY. RESEND_API_KEY enables the email alert.
@@ -10,8 +14,8 @@ import { hasServiceRoleBearer } from '../_shared/internalWebhook.ts'
 import { serviceKey } from '../_shared/serviceKey.ts'
 import { createIntakePage, resolveNotionToken } from '../_shared/notionIntake.js'
 import { reportError } from '../_shared/posthogLog.ts'
+import { sendUrgentEmail } from '../_shared/urgentEmail.js'
 
-const RESEND_API_URL = 'https://api.resend.com/emails'
 const TO_EMAIL = 'sav.black@outlook.com'
 const FROM_EMAIL = 'Plot Reports <feedback@theplot.tv>'
 const BACKFILL_DEFAULT_LIMIT = 25
@@ -46,45 +50,32 @@ type ReportRow = {
 
 const reportsTable = (db: SupabaseClient) => db.from('reports')
 const label = (map: Record<string, string>, key: string) => map[key] ?? key
-const escapeHtml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;')
-  .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
-
 async function updateSyncState(db: SupabaseClient, reportId: string, updates: Record<string, unknown>) {
   const { error } = await reportsTable(db).update(updates).eq('id', reportId)
   if (error) throw new Error('Could not update report sync state')
 }
 
 async function sendReportEmail(resendKey: string, report: ReportRow, pageUrl: string | null, syncError: string | null) {
+  const reason = label(REASON_LABELS, report.reason)
   const detail = report.detail?.trim()
-  const html = `
-    <h2>New report</h2>
-    <p><strong>${escapeHtml(label(REASON_LABELS, report.reason))}</strong>,
-       from ${escapeHtml(label(SURFACE_LABELS, report.surface))}</p>
-    <p>Reported user: <code>${escapeHtml(report.reported_id)}</code><br>
-       Reported by: <code>${escapeHtml(report.reporter_id ?? 'deleted account')}</code></p>
-    ${detail ? `<blockquote>${escapeHtml(detail)}</blockquote>` : '<p><em>No additional detail given.</em></p>'}
-    <p style="color:#666">Report id: ${escapeHtml(report.id)}</p>
-    ${syncError ? `<p>Private Notion filing failed: ${escapeHtml(syncError)}</p>` : ''}
-    ${pageUrl ? `<p><a href="${escapeHtml(pageUrl)}">View the private Notion page</a></p>` : ''}
-  `
-  try {
-    const res = await fetch(RESEND_API_URL, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        from: FROM_EMAIL, to: [TO_EMAIL],
-        subject: `Plot report${syncError ? ' (Notion sync failed)' : ''}: ${label(REASON_LABELS, report.reason)}`,
-        html,
-      }),
-    })
-    if (!res.ok) reportError('notify-report', 'Report email failed with status', res.status)
-    return res.ok
-  } catch {
-    reportError('notify-report', 'Report email request failed')
-    return false
-  }
+  // The reporter's own words are shown, capped, because she needs them to
+  // decide. Ids go in the small print: they mean nothing to the reader.
+  const said = detail ? ` They wrote: "${detail.length > 600 ? `${detail.slice(0, 600)}...` : detail}"` : ' They gave no further detail.'
+  const result = await sendUrgentEmail({ apiKey: resendKey, from: FROM_EMAIL, to: TO_EMAIL }, {
+    headline: `someone reported another person (${reason.toLowerCase()})`,
+    happened: `A person using Plot reported another account for: ${reason}. It was reported from: ${label(SURFACE_LABELS, report.surface)}.${said}`,
+    users: 'One person asked for help. Nobody else is affected, and nothing is broken.',
+    automatic: syncError
+      ? 'Nothing was done to the reported account. Filing the report in the private Notion list failed, so this email and the database are the only records.'
+      : 'The report was filed in the private Notion list. Nothing was done to the reported account.',
+    todo: 'Read the report and act on it within 24 hours (an App Store rule): decide whether to remove the content or the account, and note what you did on the Notion page.',
+    detail: `Report ${report.id}. Reported user ${report.reported_id}. Reported by ${report.reporter_id ?? 'a deleted account'}.${syncError ? ` Notion: ${syncError}.` : ''}`,
+    link: pageUrl ?? undefined,
+    linkLabel: 'Open the private Notion page',
+  })
+  if (!result.sent) reportError('notify-report', 'Report email was not sent:', result.error ?? 'unknown')
+  return result.sent
 }
-
 async function mirror(db: SupabaseClient, report: ReportRow, token: string, databaseId: string) {
   let page: { id: string, url: string } | null = null
   try {

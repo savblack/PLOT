@@ -46,7 +46,6 @@ on:
 
 permissions:
   contents: read
-  issues: write # failure alerting opens and closes an `incident` issue
 
 concurrency:
   group: mobile-build
@@ -116,30 +115,3 @@ jobs:
           npx --yes eas-cli@latest submit --platform ios --profile production \
             --id "$BUILD_ID" --non-interactive --wait
           echo "Sent build \`$BUILD_ID\` to TestFlight. Internal testers in \"Plot team\" get it once Apple finishes processing (usually 10 to 30 minutes). Nothing was submitted for App Review." >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Open an incident issue
-        id: incident
-        if: failure()
-        env:
-          GH_TOKEN: ${{ github.token }}
-          JOB_NAME: mobile-build
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          FAILURE_NOTE: "${{ steps.submit.outcome == 'failure' && 'The iOS build finished but sending it to TestFlight failed, so testers will not get it. The run log says why; the build can be resent from Actions with its build id.' || 'The iOS store build for this release failed, so there is no build to send to TestFlight or App Review.' }}"
-        run: bash .github/scripts/job-incident.sh open
-      - name: Email the admin about a new incident
-        if: failure() && (steps.incident.outcome != 'success' || steps.incident.outputs.opened == 'true')
-        env:
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          ADMIN_EMAIL: ${{ secrets.MARKETING_ADMIN_EMAIL }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          WORKFLOW_NAME: mobile-build
-          ALERT_SUBJECT: "${{ steps.submit.outcome == 'failure' && 'Plot: the iOS build did not reach TestFlight' || 'Plot: the iOS build failed' }}"
-          FAILURE_NOTE: "${{ steps.submit.outcome == 'failure' && 'The iOS build finished but sending it to TestFlight failed, so testers will not get it. The run log says why; the build can be resent from Actions with its build id.' || 'The iOS store build for this release failed, so there is no build to send to TestFlight or App Review.' }}"
-        run: bash .github/scripts/marketing-alert.sh
-      - name: Close the incident issue on recovery
-        if: success() && steps.token.outputs.ready == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          JOB_NAME: mobile-build
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: bash .github/scripts/job-incident.sh close

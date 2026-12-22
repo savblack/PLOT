@@ -23,7 +23,7 @@ and tags `mobile-vX.Y.Z`, `.github/workflows/release-please.yml` calls
 `.github/workflows/mobile-build.yml`, which runs
 `eas build --platform ios --profile production` on Expo's servers from that
 tag and waits for it. The run summary links the build page. A failed build
-opens an `incident` issue and emails; the next good build closes it. Run it by
+is a red run, listed in the weekly report. It sends no email. Run it by
 hand for any branch or tag from Actions ▸ "Mobile — iOS store build".
 
 Since 2026-11-13 it also sends the finished build to TestFlight
@@ -31,9 +31,8 @@ Since 2026-11-13 it also sends the finished build to TestFlight
 --wait`), using the App Store Connect API key EAS already holds. The internal
 group "Plot team" has automatic distribution, so testers get each release with
 nobody running anything. It **never** submits for App Review; that stays
-Savannah's click in App Store Connect. A failed upload opens the same
-`incident` issue and email as a failed build, with a note saying the build
-exists but did not reach TestFlight.
+Savannah's click in App Store Connect. A failed upload is a red run in the same way: the build exists but did not
+reach TestFlight.
 
 TestFlight does **not** need an App Store version record matching
 `expo.version`. 1.4.0 builds 6, 7 and 8 were accepted on 2026-11-12 while the

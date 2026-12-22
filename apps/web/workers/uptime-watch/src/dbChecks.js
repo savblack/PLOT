@@ -1,5 +1,5 @@
 /**
- * Start the hourly database checks on time, and say when they stop running.
+ * Start the hourly database checks on time, and record when they stop running.
  *
  * WHY: `.github/workflows/cron-health.yml` checks the database's scheduled
  * jobs (pg_cron) and the edge functions they call (pg_net). It is scheduled
@@ -14,15 +14,16 @@
  * the freshness check is the alarm for when starting it is not enough (GitHub
  * Actions down, the workflow disabled, the token losing its permission).
  *
- * It does not read the workflow's results: cron-health.yml opens its own
- * `incident` issues and emails for a failing job. This only answers "are the
- * database checks running at all".
+ * It does not read the workflow's results: a failing job turns that run red,
+ * and the weekly report lists red runs. This only answers "are the database
+ * checks running at all", and since 2026-12-22 it never emails: the answer is
+ * logged and stored (it is not on the urgent list in docs/ops/monitoring.md).
+ * This watch has been paused since 15 Dec 2026 with cron-health.yml itself.
  *
  * Needs a fine-grained token with Actions: Read and write on savblack/PLOT:
  * GITHUB_DISPATCH_TOKEN (preferred, used for nothing else), or GITHUB_TOKEN
  * if that one has the permission too. Without it GitHub answers 403 (401 for
- * an expired token), reported as "can't run" (blocked), which emails once after
- * BLIND_HOURS with the fix, never as an outage. A run that was cancelled or
+ * an expired token), reported as "can't run" (blocked), never as an outage. A run that was cancelled or
  * never started does not count as a run.
  */
 
@@ -31,8 +32,9 @@ export const STALE_MINUTES = 180;
 
 const API = 'https://api.github.com';
 
-/** The token for Actions: its own GITHUB_DISPATCH_TOKEN when set, so the
- * issues token never needs Actions permission; else GITHUB_TOKEN. */
+/** The token for Actions: GITHUB_DISPATCH_TOKEN. GITHUB_TOKEN is read as a
+ * fallback only because older deployments stored one token under that name;
+ * nothing uses it for GitHub issues any more. */
 export const dispatchToken = (env) => env.GITHUB_DISPATCH_TOKEN || env.GITHUB_TOKEN;
 
 function headers(env) {
@@ -118,48 +120,4 @@ export async function readDbChecks(env, { started, now = Date.now(), http = fetc
     return { ok: false, reason: `last finished run ${ageMinutes} minutes ago (more than ${STALE_MINUTES}).${startNote}` };
   }
   return { ok: true, reason: `last finished run ${ageMinutes} minutes ago (${run.conclusion}).${startNote}` };
-}
-
-/** Subject and body for each alert (copy rules: no em dashes). */
-export function dbChecksEmail(email, { now, reason, duration }) {
-  const where = '<code>pg_cron health (hourly)</code> in GitHub Actions';
-  switch (email.kind) {
-    case 'down':
-      return {
-        subject: 'Plot: the hourly database checks have stopped running',
-        html:
-          `<p><strong>Not running:</strong> ${reason}</p>` +
-          '<p>That workflow checks that the database\'s scheduled jobs run and that the edge functions they call ' +
-          '(push sends, alert emails, imports, syncs) answer. While it is not running, a failure there would go unnoticed.</p>' +
-          `<p>Open ${where}: is it disabled, failing to start, or waiting in a queue? You can run it by hand from there.</p>` +
-          "<p>You'll get one more email when it runs again, and a reminder every few hours while it lasts.</p>",
-      };
-    case 'reminder':
-      return {
-        subject: 'Plot: the hourly database checks are still not running',
-        html: `<p>Not running for ${duration(now - email.since)}. Latest: ${reason}</p>`,
-      };
-    case 'recovered':
-      return {
-        subject: 'Plot: the hourly database checks are running again',
-        html: `<p>A run finished recently. They were not running for about ${duration(now - email.since)}.</p>`,
-      };
-    case 'blind':
-      return {
-        subject: "Plot: the watcher can't start the hourly database checks",
-        html:
-          `<p>For ${duration(now - email.since)}, uptime-watch has not been able to start or see ${where} (${reason}).</p>` +
-          '<p>The checks may still run on GitHub\'s own schedule, but only a few times a day. To fix it, open GitHub, ' +
-          'Settings, Developer settings, Fine-grained tokens, the uptime-watch dispatch token, and check it has Actions: ' +
-          'Read and write on savblack/PLOT and has not expired. A new one goes in with ' +
-          '<code>npx wrangler secret put GITHUB_DISPATCH_TOKEN</code> from apps/web/workers/uptime-watch.</p>',
-      };
-    case 'test':
-      return {
-        subject: 'Plot: database check watcher test email',
-        html: '<p>This is a test from the database check watcher. Alerts will arrive from this address.</p>',
-      };
-    default:
-      throw new Error(`unknown email kind ${email.kind}`);
-  }
 }

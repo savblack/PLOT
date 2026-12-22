@@ -10,14 +10,11 @@
 # .github/workflows/workers-deploy.yml):
 #   cd apps/web/workers/lifecycle-mail
 #   npx wrangler secret put BREVO_API_KEY --config wrangler.toml    # BREVO_API_KEY in the main checkout's .env
-#   npx wrangler secret put RESEND_API_KEY --config wrangler.toml   # the alarm; same key uptime-watch uses
 #   npx wrangler secret put LIFECYCLE_TOKEN --config wrangler.toml  # any long random string; gates the manual check
 #   npx wrangler deploy --config wrangler.toml
 #
 # See what a run would do right now, without sending anything:
 #   curl -H "x-lifecycle-token: <token>" https://lifecycle-mail.<subdomain>.workers.dev
-# Prove the alarm can still email (one test email to ALERT_EMAIL):
-#   curl -H "x-lifecycle-token: <token>" "https://lifecycle-mail.<subdomain>.workers.dev?test-email=1"
 # Watch live runs:  npx wrangler tail --config wrangler.toml
 
 name = "lifecycle-mail"
@@ -50,11 +47,10 @@ BREVO_LIST_ID = "4"
 # Brevo's free plan allows 300 emails a day, shared with everything else Plot
 # sends through Brevo. 20 is far under that, and it is also what Cloudflare's
 # free plan can carry: a run may make 50 outside requests and each send costs
-# two. REQUEST_BUDGET leaves room for the alarm email. Anyone past the cap is
+# two. REQUEST_BUDGET stays a little under that limit. Anyone past the cap is
 # sent tomorrow, and the log says the cap was hit.
 MAX_SENDS_PER_RUN = "20"
 REQUEST_BUDGET = "45"
 
-# Same destination and sender as uptime-watch and backup-heartbeat.
-ALERT_EMAIL = "sav.black@outlook.com"
-ALERT_FROM = "Plot <hello@theplot.tv>"
+# No ALERT_EMAIL here. A failed run emails nobody: it is logged (wrangler
+# tail), and is not on the urgent list in docs/ops/monitoring.md.

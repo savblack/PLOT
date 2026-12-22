@@ -18,7 +18,6 @@ on:
 
 permissions:
   contents: read
-  issues: write # failure alerting opens and closes an `incident` issue
 
 concurrency:
   group: db-scrubbed-snapshot
@@ -61,30 +60,3 @@ jobs:
           path: ${{ runner.temp }}/scrubbed.dump.gpg
           retention-days: 35
           if-no-files-found: error
-
-      - name: Open an incident issue
-        id: incident
-        if: failure()
-        env:
-          GH_TOKEN: ${{ github.token }}
-          JOB_NAME: db-scrubbed-snapshot
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          FAILURE_NOTE: 'The weekly scrubbed database snapshot was not built, so migration tests keep using last week''s copy until it succeeds.'
-        run: bash .github/scripts/job-incident.sh open
-      - name: Email the admin about a new incident
-        if: failure() && (steps.incident.outcome != 'success' || steps.incident.outputs.opened == 'true')
-        env:
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          ADMIN_EMAIL: ${{ secrets.MARKETING_ADMIN_EMAIL }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          WORKFLOW_NAME: db-scrubbed-snapshot
-          ALERT_SUBJECT: 'Plot: scrubbed database snapshot failed'
-          FAILURE_NOTE: 'The weekly scrubbed database snapshot was not built, so migration tests keep using last week''s copy until it succeeds.'
-        run: bash .github/scripts/marketing-alert.sh
-      - name: Close the incident issue on recovery
-        if: success()
-        env:
-          GH_TOKEN: ${{ github.token }}
-          JOB_NAME: db-scrubbed-snapshot
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: bash .github/scripts/job-incident.sh close

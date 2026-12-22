@@ -27,10 +27,10 @@
 # branch of this repo can run its own SQL as Staging's owner, which is the point
 # of the job, and the reason it must never be given a production secret.
 #
-# The alarm stands itself down. A failing
-# scheduled run opens one `incident` issue (or comments on the open one); the
-# next passing scheduled run closes it. A pull request's failure is shown on the
-# pull request and raises nothing.
+# A failing scheduled run sends nothing and opens no issue: Staging has no
+# users. The red run is the record, and the weekly report lists failed runs
+# (docs/ops/monitoring.md). A pull request's failure is shown on the pull
+# request.
 
 name: Staging SQL tests
 
@@ -50,7 +50,6 @@ on:
 
 permissions:
   contents: read
-  issues: write
 
 # The tests share fixture accounts on one database. Two runs at once would wait
 # on each other's uncommitted rows, so queue rather than overlap.
@@ -120,79 +119,3 @@ jobs:
             grep -E '^━━|PASS|FAIL|ERROR|^✓|^✗|^pending migration' "$log" 2>/dev/null | tail -n 300 || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Raise an incident for a failing nightly run
-        if: failure() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERDICT: ${{ steps.summary.outputs.verdict }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          set -euo pipefail
-
-          label='incident'
-          title='Staging SQL tests are failing'
-          gh label create "$label" \
-            --color 'b60205' \
-            --description 'A scheduled job or production check is failing' \
-            2>/dev/null || true
-
-          body=$(
-            printf '%s\n' \
-              "The nightly Staging SQL tests failed on [\`${GITHUB_SHA:0:7}\`]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$GITHUB_SHA)." \
-              '' \
-              "> ${VERDICT}" \
-              '' \
-              'These tests run security rules and database functions as real signed-in' \
-              'users on Staging. A failure means one of them no longer behaves the way its' \
-              'test says, or the test has gone stale. Either way, find out which before' \
-              'trusting that rule in production.' \
-              '' \
-              'Reproduce locally (Staging only, rolled back):' \
-              '' \
-              '```' \
-              'pnpm run staging:test -- <name>' \
-              '```' \
-              '' \
-              'The next passing nightly run closes this issue, so an open issue means it' \
-              'has not passed since.' \
-              '' \
-              "Raised by [Staging SQL tests]($RUN_URL)."
-          )
-
-          # The label is shared with other alarms, so match on the title too.
-          existing=$(gh issue list --state open --label "$label" --limit 50 --json number,title \
-            --jq "[.[] | select(.title == \"$title\")][0].number // \"\"")
-
-          if [ -n "$existing" ]; then
-            gh issue comment "$existing" --body "$body"
-          else
-            gh issue create --title "$title" --label "$label" --body "$body"
-          fi
-
-      - name: Stand the incident down after a passing nightly run
-        if: success() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          set -euo pipefail
-
-          label='incident'
-          title='Staging SQL tests are failing'
-          existing=$(gh issue list --state open --label "$label" --limit 50 --json number,title \
-            --jq "[.[] | select(.title == \"$title\")][0].number // \"\"")
-          [ -n "$existing" ] || exit 0
-
-          body=$(
-            printf '%s\n' \
-              "Recovered. Every Staging SQL test passed on [\`${GITHUB_SHA:0:7}\`]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$GITHUB_SHA)." \
-              '' \
-              'Closing so the next failure opens its own issue instead of commenting here. An' \
-              'alarm that cannot stand down teaches people to ignore it.' \
-              '' \
-              "Stood down by [Staging SQL tests]($RUN_URL)."
-          )
-
-          gh issue comment "$existing" --body "$body"
-          gh issue close "$existing"

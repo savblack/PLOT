@@ -78,7 +78,7 @@ So:
   (`scripts/staging-<name>-test.sql`; `-- --list` names them). They execute policies, RPCs
   and triggers under a real `auth.uid()` on the Staging project, which no static check and
   not `db:migration-test` can do. `.github/workflows/staging-tests.yml` runs `all` nightly
-  (a failure opens an `incident` issue; the next pass closes it) and on every PR touching
+  (a failure is a red run, listed in the weekly report; it sends nothing) and on every PR touching
   `supabase/migrations/`. Each test runs in one transaction ending in `rollback`, so Staging
   is unchanged whether it passes or dies partway — a teardown block at the bottom of a
   script does not run when the script dies above it, which is how a previous run left a

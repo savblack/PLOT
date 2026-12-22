@@ -178,7 +178,7 @@ Nobody has to look at a post before it sends. One can still be edited, moved, or
 
 **Schedule.** Cron `0 2 * * *` (02:00 UTC). GitHub's scheduler on this repo starts the job hours later. A 5.5 hour lag is about 3:30am ET, still before the 9:00am ET slot. Buffer itself is punctual and sends at the Eastern hour it was given. What the drift costs is how fast freed slots get refilled.
 
-**Entrypoints.** [`marketing/publish/reconcile.mjs`](../../marketing/publish/reconcile.mjs), then [`marketing/generate/generate.mjs`](../../marketing/generate/generate.mjs) (retry any card that never rendered), then [`marketing/publish/schedule.mjs`](../../marketing/publish/schedule.mjs), then [`marketing/publish/queue-check.mjs`](../../marketing/publish/queue-check.mjs). Failure mail: [`.github/scripts/marketing-alert.sh`](../../.github/scripts/marketing-alert.sh). `workflow_dispatch` input `render_only` runs just the card retry.
+**Entrypoints.** [`marketing/publish/reconcile.mjs`](../../marketing/publish/reconcile.mjs), then [`marketing/generate/generate.mjs`](../../marketing/generate/generate.mjs) (retry any card that never rendered), then [`marketing/publish/schedule.mjs`](../../marketing/publish/schedule.mjs), then [`marketing/publish/queue-check.mjs`](../../marketing/publish/queue-check.mjs). A failed run sends nothing: it shows in the weekly report (see [How Plot looks after itself](monitoring.md)). `workflow_dispatch` input `render_only` runs just the card retry.
 
 **Secrets.** `VITE_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `BUFFER_API_KEY`, `TMDB_API_KEY` (the card retry), `RESEND_API_KEY`, `MARKETING_ADMIN_EMAIL`.
 
@@ -192,7 +192,7 @@ Nobody has to look at a post before it sends. One can still be edited, moved, or
 2. For every publication still marked scheduled, ask Buffer for its status and write the answer down.
 3. Render cards for any post that has copy and still has no media. An approved article stays approved. A question is left text-only.
 4. Push the next queued posts into whatever slots that freed. A card post that still has no image is left `queued` and the job fails.
-5. If the next three days have nothing queued, email you. This check lives on the daily job on purpose: when the weekly batch cannot get this Mac's runner, its own failure email cannot run either. The daily job is the watchdog.
+5. Check whether the next three days have anything queued, and say so in the run's log. It no longer emails (22 Dec 2026): an empty week shows in the weekly report as "nothing published this week".
 6. The watchdog email says /whats-on will go stale. Social posts already sitting in Buffer can still go out. The two problems are different.
 
 Guides have no Buffer rows, so this job never sees them. IndexNow is not called for a guide that only exists as a website article. The article sitemap (`marketing-feed?sitemap=1`, proxied at `/sitemap-articles.xml`) is the other way search engines find pages.
@@ -347,12 +347,12 @@ Review chip. Reviews sit in Latest like any article, and
 **Triggers.**
 
 - Manual workflow [`.github/workflows/brevo-sync.yml`](../../.github/workflows/brevo-sync.yml), or `node marketing/setup/brevo-sync.mjs`.
-- Database webhook on new `auth.users` rows: [`supabase/functions/notify-signup/index.ts`](../../supabase/functions/notify-signup/index.ts). Also emails `SIGNUP_NOTIFY_TO_EMAIL` through Resend. No hardcoded fallback: unset means no signup email.
+- Database webhook on new `auth.users` rows: [`supabase/functions/notify-signup/index.ts`](../../supabase/functions/notify-signup/index.ts). It no longer emails anyone about a signup (22 Dec 2026): the weekly report counts signups.
 - Database webhook on `profiles` insert/update: [`supabase/functions/profiles-changed/index.ts`](../../supabase/functions/profiles-changed/index.ts).
 
-**Secrets.** `BREVO_API_KEY`, `SUPABASE_URL` / `VITE_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`. Edge secrets: `BREVO_LIST_ID` (app users), `BREVO_MARKETING_LIST_ID`, `BREVO_WAITLIST_LIST_ID`, `SIGNUP_NOTIFY_TO_EMAIL`, `RESEND_API_KEY`. GitHub secret `BREVO_API_KEY` is what makes the manual workflow button work.
+**Secrets.** `BREVO_API_KEY`, `SUPABASE_URL` / `VITE_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`. Edge secrets: `BREVO_LIST_ID` (app users), `BREVO_MARKETING_LIST_ID`, `BREVO_WAITLIST_LIST_ID`. GitHub secret `BREVO_API_KEY` is what makes the manual workflow button work.
 
-**Outputs.** Brevo contacts, lists, and attributes (including `WAITLIST_SOURCE`). A Resend email per new signup when `SIGNUP_NOTIFY_TO_EMAIL` is set.
+**Outputs.** Brevo contacts, lists, and attributes (including `WAITLIST_SOURCE`).
 
 **How it works.** Run the script with `DRY_RUN=1` first. It still creates lists and attributes in the live Brevo account even on a dry run. Copy the three list ids it prints into the edge secrets. Brevo silently drops attribute keys it does not know, so the attribute has to exist before waitlist sync can record a source.
 
@@ -401,9 +401,9 @@ The script only touches templates named `Plot lifecycle 2026-12 - ...`. It never
 - **One email per person per run**, earliest step first.
 - **Cap.** The emails closest to expiring go first. At most 20 sends a run (`MAX_SENDS_PER_RUN`), far below Brevo's 300 a day. It is also what Cloudflare's free plan can carry (50 outside requests a run, two per send). Anyone past the cap is sent the next day, and the log line says the cap was hit.
 
-**Settings.** In [`wrangler.toml`](../../apps/web/workers/lifecycle-mail/wrangler.toml), so a change is a reviewed one-line pull request that deploys on merge: `LIFECYCLE_SEND_ENABLED` (the master switch, `"false"`), `LIFECYCLE_DRY_RUN` (`"true"` logs who would get what and sends nothing), `LIFECYCLE_GO_LIVE`, `BREVO_LIST_ID`, `MAX_SENDS_PER_RUN`. Worker secrets, set once with `npx wrangler secret put <NAME> --config wrangler.toml`: `BREVO_API_KEY`, `RESEND_API_KEY` (the alarm), `LIFECYCLE_TOKEN` (gates the manual check). Supabase edge secrets (`BREVO_API_KEY` is already there): `BREVO_WELCOME_TEMPLATE_ID` = `15` for the welcome at signup, `BREVO_PREMIUM_WELCOME_TEMPLATE_ID` = `20` for the Premium welcome. Each is off while its secret is unset.
+**Settings.** In [`wrangler.toml`](../../apps/web/workers/lifecycle-mail/wrangler.toml), so a change is a reviewed one-line pull request that deploys on merge: `LIFECYCLE_SEND_ENABLED` (the master switch, `"false"`), `LIFECYCLE_DRY_RUN` (`"true"` logs who would get what and sends nothing), `LIFECYCLE_GO_LIVE`, `BREVO_LIST_ID`, `MAX_SENDS_PER_RUN`. Worker secrets, set once with `npx wrangler secret put <NAME> --config wrangler.toml`: `BREVO_API_KEY`, `LIFECYCLE_TOKEN` (gates the manual check). Supabase edge secrets (`BREVO_API_KEY` is already there): `BREVO_WELCOME_TEMPLATE_ID` = `15` for the welcome at signup, `BREVO_PREMIUM_WELCOME_TEMPLATE_ID` = `20` for the Premium welcome. Each is off while its secret is unset.
 
-**When it fails.** One email to the address the other Workers alert (`ALERT_EMAIL`, through Resend), the same path as uptime-watch and backup-heartbeat. No GitHub issue, no second channel. The usual causes are an expired Brevo key or a template that was switched off. The next day's run picks up anyone missed.
+**When it fails.** Nothing is sent: a failed lifecycle run is not on the urgent list in [How Plot looks after itself](monitoring.md). The Worker logs `LIFECYCLE MAIL run failed` with each problem (`npx wrangler tail --config wrangler.toml`). The usual causes are an expired Brevo key or a template that was switched off. The next day's run picks up anyone missed.
 
 **Go-live steps.** In this order.
 
@@ -602,7 +602,7 @@ The weekly job installs the Grok CLI on a GitHub-hosted Mac, signs in with its o
 
 What you can already see:
 
-- **GitHub Actions** run history for the weekly batch, the daily reconcile, the weekly report, backfill, and Brevo sync. Each marketing workflow emails `MARKETING_ADMIN_EMAIL` via Resend on failure, with a link to the run. The empty-queue warning is a separate email from a healthy daily run.
+- **GitHub Actions** run history for the weekly batch, the daily reconcile, the weekly report, backfill, and Brevo sync. A failed marketing run sends no email (22 Dec 2026). The weekly report lists failed runs and says when nothing was published.
 - **`marketing_batch_runs`.** `generate`, `schedule`, and `reconcile`. Older `notion_mirror` rows remain as history.
 - **`marketing_review_events`.** Edits and take-downs made by an agent, with actor `marketing_week_skill` (older actors, `notion` included, remain in history).
 - **`marketing_posts.error`.** Per-post failure text, including why copy was rejected. The weekly report reads it.
@@ -613,8 +613,8 @@ What you can already see:
 
 Gaps:
 
-- The weekly report says what went out and what was dropped, once a week. Between reports, success is the absence of an email.
-- If GitHub Actions itself is down, the weekly job's own failure email cannot send, but the Worker emails when it cannot start the job. The daily queue check is the backup. That check is requested at 02:00 UTC and often starts hours later, still before 9:00am ET.
+- The weekly report says what went out and what was dropped, once a week. Between reports, success is silence.
+- If GitHub Actions itself is down, nothing says so until the weekly report shows nothing published (or the report itself does not arrive). The Worker logs when it cannot start the job, and does not email. The daily queue check is paused. That check is requested at 02:00 UTC and often starts hours later, still before 9:00am ET.
 - Cron comments and real start times disagree by several hours. Buffer sends at the Eastern hour it was given. The reconcile catching up is a later clock. A post stored at 9:00am ET can already be in Buffer at a different ET hour from that channel's schedule.
 - No alert when a new Grok CLI release changes a flag the weekly job relies on (it installs the latest each run). The preflight in `cli-runner.mjs` helps only once the job is running. The Claude fallback is still pinned to `@anthropic-ai/claude-code@2.1.226`.
 - Social numbers come from Buffer once a week (section 13): views, likes, comments, and shares per post, where the network gives them to Buffer. X often reports nothing.

@@ -180,7 +180,7 @@ function harness() {
   return { store, STATE, sent, restore: () => { globalThis.fetch = realFetch; } };
 }
 
-test('a broken write sends the down email once, then the recovery email', async () => {
+test('a broken write on Staging is recorded and never emailed', async () => {
   const h = harness();
   try {
     const base = { ...env, STATE: h.STATE, RESEND_API_KEY: 'k', ALERT_EMAIL: 'a@example.invalid', ALERT_FROM: 'Plot <x@example.invalid>', ATTEMPTS: '2', WAIT_SECONDS: '0' };
@@ -190,30 +190,27 @@ test('a broken write sends the down email once, then the recovery email', async 
     const first = await run(base, 'signin', deps(broken));
     assert.equal(first.verdict.state, 'broken');
     assert.equal(first.email, 'down');
-    assert.equal(h.sent.length, 1);
-    assert.equal(h.sent[0].subject, 'Plot: saving to History is failing on Staging');
-    assert.match(h.sent[0].html, /42P10/);
+    assert.equal(first.stored, true);
+    assert.deepEqual(h.sent, [], 'Staging has no users, so it is not urgent');
     assert.ok(h.store.has('signin-state'), 'own state key');
     assert.ok(!h.store.has('state'), 'uptime state untouched');
 
     const second = await run(base, 'signin', deps(broken));
-    assert.equal(second.email, null, 'no repeat email within the reminder window');
+    assert.equal(second.email, null, 'no repeat within the reminder window');
 
     const healed = await run(base, 'signin', deps(fakeSupabase()));
     assert.equal(healed.email, 'recovered');
-    assert.equal(h.sent.at(-1).subject, 'Plot: saving to History works again on Staging');
+    assert.deepEqual(h.sent, []);
   } finally {
     h.restore();
   }
 });
 
-test('signed-in emails: subject, no em dash, reason escaped', () => {
-  for (const kind of ['down', 'reminder', 'recovered', 'blind', 'test']) {
-    const { subject, html } = emailContent({ kind, reason: 'r', since: 0 }, { now: 36e5, watch: 'signin' });
-    assert.ok(subject.startsWith('Plot: '), kind);
-    assert.ok(!/—/.test(subject + html), `${kind} contains an em dash`);
+test('Staging signed-in alerts produce no email; the test email is an urgent one', () => {
+  for (const kind of ['down', 'reminder', 'recovered', 'blind']) {
+    assert.equal(emailContent({ kind, reason: 'r', since: 0, checks: ['signin'] }, { now: 36e5, watch: 'signin' }), null, kind);
   }
-  assert.match(emailContent({ kind: 'down', reason: '<b>x</b>' }, { now: 0, watch: 'signin' }).html, /&lt;b&gt;x/);
+  assert.match(emailContent({ kind: 'test' }, { now: 0, watch: 'signin' }).subject, /^Plot Update: .*test/);
 });
 
 test('trimSlashes drops only trailing slashes', async () => {
@@ -310,18 +307,24 @@ test('Staging and production keep separate state and say which one failed', asyn
     assert.equal(r.verdict.state, 'healthy', 'Staging');
     assert.equal(r.production.verdict.state, 'broken');
     assert.equal(h.sent.length, 1);
-    assert.equal(h.sent[0].subject, 'Plot: saving to History is failing in production');
-    assert.match(h.sent[0].html, /People using Plot are probably hitting/);
+    assert.equal(h.sent[0].subject, 'Plot Update: signing in or saving is failing for people using Plot');
+    assert.match(h.sent[0].html, /People using Plot are likely hitting/);
+    assert.match(h.sent[0].html, /42P10/);
     assert.ok(kv.m.has('signin-prod-state'));
   } finally {
     h.restore();
   }
 });
 
-test('production signed-in emails: no em dash, say production', () => {
-  for (const kind of ['down', 'reminder', 'recovered', 'blind']) {
-    const { subject, html } = emailContent({ kind, reason: 'r', since: 0, checks: ['signin-prod'] }, { now: 36e5, watch: 'signin' });
-    assert.match(subject, /production/, kind);
-    assert.ok(!/—/.test(subject + html), `${kind} contains an em dash`);
+test('production signed-in emails: urgent when it starts and clears, escaped, no em dash; nothing in between', () => {
+  const opts = { now: 36e5, watch: 'signin' };
+  for (const kind of ['down', 'recovered']) {
+    const { subject, html, text } = emailContent({ kind, reason: '<b>x</b>', since: 0, checks: ['signin-prod'] }, opts);
+    assert.ok(subject.startsWith('Plot Update: '), kind);
+    assert.ok(!/[\u2013\u2014]/.test(subject + html + text), `${kind} contains a dash`);
+    assert.doesNotMatch(html, /<b>x/);
+  }
+  for (const kind of ['reminder', 'blind']) {
+    assert.equal(emailContent({ kind, reason: 'r', since: 0, checks: ['signin-prod'] }, opts), null, kind);
   }
 });

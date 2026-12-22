@@ -603,5 +603,7 @@ test('the weekly workflow runs on Linux and sends through Resend to the admin ad
   assert.match(workflow, /RESEND_API_KEY: \$\{\{ secrets\.RESEND_API_KEY \}\}/);
   assert.match(workflow, /MARKETING_ADMIN_EMAIL: \$\{\{ secrets\.MARKETING_ADMIN_EMAIL \}\}/);
   // A report that fails to send goes to her urgent channel, which she filters on this prefix.
-  assert.match(workflow, /ALERT_SUBJECT: 'Plot Update: the weekly report did not send'/);
+  // urgent-email.sh puts "Plot Update: " in front of the headline.
+  assert.match(workflow, /URGENT_HEADLINE: the weekly report did not send/);
+  assert.match(workflow, /run: bash \.github\/scripts\/urgent-email\.sh/);
 });
