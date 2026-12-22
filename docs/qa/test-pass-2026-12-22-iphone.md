@@ -31,6 +31,23 @@ brackets below are those files.
 | F. Delete account, sign out, wrong password, offline | Not tested | The simulator stopped responding first. |
 | G. Smallest and largest iPhone, large text | Not tested | Same reason. |
 
+## Second pass, 23 December 2026
+
+The same simulator, now with the Mac quiet enough, against Staging. Screenshots
+are in `~/.bb/thread-storage/thr_5sp6hf7a2j/screenshots/iphone-pass/2097/`
+(named `<what>-<light|dark>-<before|after>.png`).
+
+| Area | Result | Seen on screen |
+| --- | --- | --- |
+| Every fix in this pull request | Pass | All seven, before and after: the read-only Home feed and For You without Watched or Save, the trending TV title, the bell no longer under Back, the Billing line, the locked share card (the first fix had changed the old share sheet; the redesigned one is now fixed too), Back from Insights and Settings sections, and the services list in the country's order. |
+| Sign out, sign back in with email and password | Pass | Both, with the "Verify you are human" tick (`signed-out-light-after`, `signed-back-in-light-after`). A fresh install opens on "Create your account" with "Already have an account? Sign in", as the App Review notes say. The tick sometimes needs several presses on the simulator. |
+| Import | Pass | A Letterboxd `watched.csv` from Files: 2 imported, 1 to review (`import-letterboxd-light-after`). A read-only account sees the import sources with no Import buttons. |
+| Export | **Fail on Staging** | "permission denied for table media_integrations", shown to the person as the raw database message. Staging's `export-user-data` function is older than migration `20261221100000`; production's deploy ran, so production is probably fine, but check it there once. |
+| Non-US storefront | Pass, with one fix | On a build forced to Australia: no price or button on the Premium sheet or a locked theme. Billing's "See what you get" still printed "$24 a year or $3 a month, taxes included"; fixed here (`nonus-billing-explore-*`). The enhanced search limit card hides its Go Premium button outside the US (same `checkout.allowed` rule, read in the code). |
+| App Review paths | Pass | Library > picture > gear; Settings > Danger zone > Delete account; Settings > Plot Premium > See what you get; Help & about > Community Standards. US sheet: Yearly $24, Monthly $3, Upgrade to Premium. |
+| Delete account | Not finished | The Danger zone row is where the notes say. The deletion itself was not run on screen: the "Verify you are human" tick kept refusing the simulator's taps, and signing a test account back in for it would have cost the rest of the pass. The test accounts were removed on Staging directly instead. |
+| Smallest and largest iPhone, large text | Not tested | Only one simulator at a time was allowed on the Mac. |
+
 ## Problems found, most serious first
 
 ### Open
@@ -106,9 +123,11 @@ sheets and menus, so these were recorded and left alone.
 
 ### Fixed in this pull request
 
-Each was a wrong result, not a styling choice. None has been watched on screen
-after the fix, because the simulator stopped responding; the "before"
-screenshot number is given.
+Each was a wrong result, not a styling choice. All seven were seen fixed on
+screen in the second pass (above); the first pass's "before" screenshot number
+is given. Two more were found and fixed in the second pass: the redesigned
+share card (fix 6 had only changed the old sheet) and the Australian Billing
+price line.
 
 1. **Back always went to Home.** Open Insights from Profile, or App icon from
    Settings, and press Back: you landed on Home. The tab group now goes back to

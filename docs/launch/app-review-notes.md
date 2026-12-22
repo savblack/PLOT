@@ -40,9 +40,10 @@ Connect**: the opening line (the app now covers anime, books and games), the
 new FINDING SETTINGS paragraph, the Community rules line, ACCOUNT DELETION, the
 second and fourth PREMIUM paragraphs, and CONTENT. The old text sent the
 reviewer to Settings rows that the redesigned app renamed or moved. Each path
-was followed on a simulator running that day's `main`, except the two non-US
-statements, which were read in the code because the simulator stopped
-responding before a non-US storefront could be shown.
+was followed on a simulator running that day's `main`. The two non-US
+statements were seen on 23 December on a build forced to the Australian
+storefront: no price and no button on the Premium sheet, in Billing, or on a
+locked theme (one price line in Billing was found and fixed in #2097).
 
 ```
 Plot keeps track of what you have watched, read and played, and what you want
@@ -92,9 +93,9 @@ To see the button, use a device or simulator whose App Store storefront is the
 United States, then open Settings > Plot Premium > See what you get. The same
 sheet opens when a Free account taps a Premium theme under Settings >
 Appearance > Themes. On the United States storefront a "Go Premium" button
-also appears when a Free account has used its five described searches for the
-day on the Home tab, and on the one-time question a Free account is asked
-after its first 14 days.
+also appears when a Free account reaches the day's limit for enhanced search on
+the Home tab (offered only on iPhones with Apple Intelligence), and on the
+one-time question a Free account is asked after its first 14 days.
 
 CONTENT
 Film and TV details and artwork come from TMDB under its API terms, with TV
