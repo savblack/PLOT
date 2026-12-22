@@ -13,8 +13,8 @@ const PAGE = 1000;
 // Expo refuses a request for more than 1000 receipts; its own server SDK asks
 // for 300 at a time, so this does too.
 const RECEIPT_ID_CHUNK = 300;
-// send-push sends at most 500 messages every 15 minutes. This runs as often and
-// clears twenty times that, so receipts can never fall behind sending.
+// send-push sends at most 500 messages an hour and this runs every 6 hours
+// (20261222100000), so at most 3,000 are waiting: receipts cannot fall behind.
 const MAX_ROWS = 10_000;
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });

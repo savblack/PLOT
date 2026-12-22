@@ -13,10 +13,10 @@
 // A function is failing when its latest settled call failed and either
 //   - the call before it failed too (two in a row), or
 //   - it was called fewer than RARE_CALLS_PER_DAY times in the last day.
-// The second case is the daily and weekly jobs (alert-email-delivery,
+// The second case is the daily and weekly jobs (title-sitemap-refresh,
 // smart-list-digest): one failed run is all the evidence there will be until
 // tomorrow, so it alerts at once. The first case is the busy callers, such as
-// the profiles-changed webhook on every profile save, where a single timeout
+// the import worker during a large import, where a single timeout
 // followed by a good answer is not worth an email. A failure that then
 // recovers never alerts; one that keeps failing does within the hour.
 //

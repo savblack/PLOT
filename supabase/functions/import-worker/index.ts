@@ -25,8 +25,12 @@
  * function, acting for the user (_shared/workerActingUser.ts).
  *
  * Callers:
- *  - pg_cron every 5 minutes via run_import_worker_tick (service bearer): claims
- *    any due job.
+ *  - the database (service bearer): a trigger on import_jobs calls this when a
+ *    job is queued and each time one leaves "running" with work still waiting
+ *    (kick_import_worker, 20261222100000), so an import runs slice after slice
+ *    with the app closed. pg_cron also calls it every 30 minutes via
+ *    run_import_worker_tick, for retries and expired leases. Both claim any
+ *    due job.
  *  - the app, right after enqueueing and while Home watches the job (user
  *    JWT): claims that user's job, unless another account's job has waited
  *    longer (claim_import_job, 20261111090000: at most 3 imports run at once,

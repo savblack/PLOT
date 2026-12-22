@@ -82,7 +82,9 @@ test('shown: the profile sitemap lists public profiles again', async () => {
 
 // The three pg_cron jobs for hidden features are paused, never removed, so a
 // switch can bring each one back. A later edit that unschedules or drops
-// instead would not be reversible the same way.
+// instead would not be reversible the same way. (alert-email-delivery was
+// removed for good on 22 Dec 2026, by 20261222100200, after its option was
+// deleted from the apps. The two premium-alerts jobs are still only paused.)
 test('the hidden-feature jobs are paused, not removed', () => {
   const sql = readFileSync(join(import.meta.dirname, '../../../../supabase/migrations/20261204140000_pause_hidden_feature_jobs.sql'), 'utf8');
   const code = sql.split('\n').filter(line => !line.trim().startsWith('--')).join('\n');
