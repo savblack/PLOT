@@ -125,7 +125,7 @@ gitignored so a stray one cannot be committed, but delete it rather than leave i
 
 ## Tech stack
 
-React 19 + react-router 7 + Vite 8 (web) · Expo 57 / RN 0.87 + TypeScript 6 (mobile) ·
+React 19 + react-router 7 + Vite 8 (web) · Expo 57 / RN 0.86 + TypeScript 6 (mobile) ·
 plain JS ESM + JSDoc (core) · Supabase (Postgres + Deno edge functions) ·
 Cloudflare Pages (web app + marketing site) hosting · Cloudflare Workers (TMDB proxy, OG) ·
 PostHog (analytics) · Stripe (billing) · Resend (email).
@@ -162,11 +162,16 @@ User-facing copy is American English for a US reader; legal pages keep their cur
 wording. Before writing copy or touching a `regionalWords()` call site, read
 `docs/agents/spelling.md`.
 
-## Web → mobile parity
+## Web and iPhone: share behavior, not screens
 
-Adding or changing a feature in `apps/web`? Put DOM-free logic in `@plot/core` first, never
-hand-port a core module into `apps/mobile/lib`, and read the rule in
-`docs/agents/web-mobile-parity.md`. Nothing in CI enforces parity; it is a review-time check.
+Web and iPhone share rules, data, wording and analytics through `@plot/core`. They do not
+share layout or controls (Savannah, 22 Dec 2026; `docs/adr/0002-share-behavior-not-screens.md`).
+Adding or changing a feature? Put DOM-free logic in `@plot/core` first, never hand-port a core
+module into `apps/mobile/lib`, and read `docs/agents/web-mobile-parity.md`. On iPhone,
+navigation and controls are the system's; Plot's own look is for content and the wordmark.
+Until the migration in `docs/ops/iphone-system-ui-plan.md` lands, do not build or polish a
+custom iPhone tab bar, header, sheet, alert or menu, and do not port a web layout to iPhone.
+Nothing in CI enforces this; it is a review-time check.
 
 ## Architecture — seams that matter
 
@@ -353,7 +358,7 @@ Quality bar: it builds, `pnpm run check` passes, no new lint errors, no console 
 secrets added, no unrelated diffs. Design intent holds — warm, flat and quiet: a cream ground,
 soft charcoal ink (never `#000`), the brand pink, and a sage green as the quieter second
 voice (availability, "now at home"); structure from hairlines and surface tokens, compact
-buttons never full-width. The accent
+buttons never full-width on web (iPhone controls follow iOS). The accent
 (`#E05578` on Light and Dark; its hue is per theme under Premium themes, the roles are
 unchanged) is reserved for approved interaction and hierarchy cues: Save,
 active tabs/indicators, focus and hover states, selected filters/providers,

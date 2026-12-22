@@ -1,34 +1,52 @@
-# Web → mobile parity: state and handoff
+# Web and iPhone: share behavior, not screens
 
-Where the mobile-catches-up-to-web programme got to, what is left, and the two
-environment traps that will otherwise cost you an hour each.
+The rule for what the web app and the iPhone app share, the record of what was brought
+across from web under the old rule, and the two environment traps that will otherwise
+cost you an hour each. (The file keeps its old name because many docs link to it.)
 
 Read this before picking up any `apps/mobile` work.
 
 ## The rule
 
-Savannah's standing instruction is **"everything should copy the web app"**: web is the
-reference, including nav shape (Guide nested under Home, History under My Lists) and copy.
+The rule changed on 22 Dec 2026 (Savannah; `docs/adr/0002-share-behavior-not-screens.md`).
+It was "everything should copy the web app". It is now **"share behavior, not screens"**.
 
-Drift between the apps has historically been one-directional: web ships a feature, mobile
-doesn't, and a few months later the two apps disagree about what Plot is. `packages/core` is
-the mechanism that prevents it, but only if you use it deliberately.
+`@plot/core` decides what a feature does, what it says and what it counts. Each app decides
+how it looks. Web stays web. The iPhone app stays Expo, React Native and TypeScript.
 
-When you add or change a feature in `apps/web`:
+**On iPhone, navigation and controls are the system's:** native tabs, headers, search,
+sheets, alerts, menus, SF Symbols, Dynamic Type. **Plot's own look is for content and
+identity:** the lowercase plot wordmark, the app icon, posters, lists, title pages, share
+cards, and the brand color on the primary action.
+
+- **Do not rebuild a web control or port a web layout to iPhone.** A layout difference
+  between the apps is not a bug. Do not open a "mobile parity" issue for one.
+- **Until the migration lands, do not build or polish custom iPhone chrome**: tab bars,
+  headers, sheets, alerts or menus. The steps and their order are in
+  `docs/ops/iphone-system-ui-plan.md`. The custom ones in the app today stay as they are
+  until their step replaces them.
+- **Mobile Figma frames are content guides only** where they draw a custom tab bar, header,
+  sheet, alert or menu. Take the content and its order from the frame, not the chrome.
+
+Still shared, still mandatory. When you add or change a feature in either app:
 
 - **Put the logic in `@plot/core` first**, not in `apps/web/src`. Anything free of DOM APIs
   belongs there — hooks included (`useDiscover`, `usePlatformCharts` and friends are core
   modules for exactly this reason). Web then imports it like mobile does. Rendering stays
   per-app; derivation, fetching and business rules do not.
-- **If it can't be shared** (it's genuinely DOM- or RN-specific), say so in a comment at the
-  top of the file and open a mobile parity issue in the same PR. "Mobile will catch up later"
-  with nothing written down is how the last round of drift happened.
+- **If the iPhone is missing a behavior, a rule or a string that core already has**, open an
+  issue in the same PR. That is the only kind of gap worth tracking. "Mobile will catch up
+  later" with nothing written down is how the last round of drift happened.
 - **Never hand-port a core module into `apps/mobile/lib`.** If mobile needs a variant, widen
   the core module's arguments. Mobile previously carried its own `timezones.ts`,
   `importParsers.ts`, `spelling.ts` and five copies of `localDateStr`, all shadowing code that
   already existed in core.
-- **Copy strings live in the shared catalog**, not inline in JSX, so both apps read the same
-  wording. See `apps/web/src/copy/`.
+- **Copy strings live in the shared catalog** (`packages/core/copy`), not inline in JSX, so
+  both apps read the same wording. That includes system alert titles, button labels and
+  menu items. A system alert or header is plain text, so it says "Plot"; "plot" is only for
+  the drawn wordmark.
+- **Analytics events fire from core**, so both apps count the same action once. Swapping a
+  custom control for a system one adds no event.
 - **A feature is hidden on both apps or on neither.** The pivot-cut switches in
   `packages/core/features.js` are read by web and iPhone alike; hide a new way into one of
   those features in both apps in the same PR. What each switch covers:
@@ -36,6 +54,24 @@ When you add or change a feature in `apps/web`:
 
 Nothing in CI enforces this — lint and `tsc --noEmit` can't tell that a feature is missing.
 It's a review-time responsibility.
+
+### What still holds on iPhone
+
+A system control does not loosen any of these.
+
+| Constraint | Where it lives | What new iPhone UI must do |
+|---|---|---|
+| Payments link out to the web, US storefront only, no in-app purchase | `packages/core/purchaseLinkOut.js`, `apps/mobile/lib/usePremiumCheckout.ts`, `apps/mobile/modules/plot-storefront`, `BROWSER_CHECKOUT_ENABLED` in `apps/mobile/lib/launchFeatures.ts` | Every buy button reads `usePremiumCheckout().allowed`. Never put one where that cannot be checked. |
+| Typed search: 5 a day free on iPhone, counted on the server | `packages/core/useDescribeSearch.js`, `describeSearch.js`, `searchRequests.js` (`record_search_request`) | Wherever the field moves, it still goes through `useDescribeSearch`. Never count on the device. |
+| Write buttons hidden on read-only media | `packages/core/useFreePlan.js`, `freeType.js`; `screenReadOnly` from `AppDataContext` (title page), `canTrack` (book and game page) | A system menu leaves out Add to list, Mark watched and the like when read-only. It does not grey them out. |
+| iPhone only, no Android | | iOS-only APIs are fine. Do not list Android as untested. |
+
+## History: what was brought across under the old rule
+
+Everything from here down to "Environment notes" was written while the rule was "copy the
+web app". Keep it as the record of what exists and what has and has not been run on a
+device. Where an entry says something should match web's layout, nav shape or controls,
+that part no longer applies.
 
 ## Done
 
