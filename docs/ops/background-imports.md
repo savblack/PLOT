@@ -15,9 +15,16 @@ and carry on using the app. Shipped 2026-10 (migration `20261015090000`).
    runs one job per account at a time (`claim_import_job` skips an account
    with a job under a live lease), because the planner reads existing history
    before it writes.
-2. The app nudges `import-worker` with the user's own JWT, and `pg_cron` calls
-   it every minute via `run_import_worker_tick` (Vault bearer, like the alert
-   jobs) while any job is due.
+2. The app nudges `import-worker` with the user's own JWT. The database calls
+   it too (Vault bearer, like the alert jobs): the `import_jobs_kick_worker`
+   trigger the moment a job is queued and each time a job leaves `running`
+   while one is still due (the next slice, or the next job in the queue), so an
+   import finishes with the app closed. `pg_cron` runs `run_import_worker_tick`
+   every 30 minutes as the safety net for a retry whose wait is over, a worker
+   that died (its lease runs out) and a lost call (`20261222100000`). A run
+   that ends exactly where it was claimed (a books import told to slow down)
+   is left to that tick, so a job that is not moving cannot loop. The row's
+   `claim_mark` column remembers where each claim started.
 3. The worker claims a job under a 3 minute lease and runs it in slices:
    `parse` (core's `readImportSelection`, entries saved as `_entries.json`),
    `resolve` (100 titles per slice against TMDB, `_resolved.json`), then
@@ -75,7 +82,8 @@ stale; run `pnpm run import-engine` after touching the import pipeline.
 ## Deploying
 
 - The migrations apply to production on merge. They create the bucket, the
-  table, the RPCs and the two cron entries (worker tick, daily review sweep).
+  table, the RPCs, the kick trigger and the two cron entries (worker tick
+  every 30 minutes, daily review sweep).
 - Deploy the function: `supabase functions deploy import-worker`. It is
   declared in `config.toml` with `verify_jwt = false` (it verifies the service
   bearer or the user JWT itself).

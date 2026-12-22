@@ -53,9 +53,9 @@ GitHub-side watchers raise issues rather than email:
   migration, has no such date and can show as stopped until its first run.
 
 - The same workflow's second job checks what pg_cron can't see: whether the
-  edge function a job calls actually worked. Most jobs (send-push,
-  alert-email-delivery, the import worker, Brevo sync, the sitemap refresh and
-  others), and the database webhooks on feedback, reports and profile changes,
+  edge function a job calls actually worked. Most jobs (send-push, the import
+  worker, Brevo sync, the sitemap refresh and others), and the database
+  webhooks on feedback, reports, profile changes and queued imports,
   hand their work to an edge function through pg_net. pg_cron counts the job as
   passed once the request is queued, so a function that answers 404 (not
   deployed), 500, times out or never answers looked healthy. See
@@ -207,8 +207,8 @@ text; kept 8 days, purged daily by the `pg-net-calls-purge` job). The hourly
   connection error, or no answer at all after 15 minutes.
 - **Alerts** when a function's latest call failed and either the one before
   failed too, or it was called fewer than 4 times in the last day. So a daily
-  or weekly job alerts on its first failed run, while a busy webhook (every
-  profile save calls `profiles-changed`) doesn't page for one timeout that the
+  or weekly job alerts on its first failed run, while a busy webhook doesn't
+  page for one timeout that the
   next call recovers from. It also alerts when a function fails on and off: 5
   or more failed calls in a day that are at least half its calls.
 - **Sends** the email "a scheduled job ran but its edge function failed" and

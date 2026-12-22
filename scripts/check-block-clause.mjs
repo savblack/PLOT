@@ -108,6 +108,9 @@ const BLOCK_EXEMPT = {
     + 'identity on behalf of a viewer.',
   notify_edge_function:
     'Trigger that posts a row to an edge function. No viewer.',
+  push_send_waiting:
+    'Called only by run_push_job (pg_cron). Reads profiles.timezone for quiet hours '
+    + 'and returns one boolean about the whole queue. No viewer, no identity.',
 };
 
 const EXPLANATIONS = {
