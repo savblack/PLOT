@@ -3,7 +3,7 @@
  *
  * Stored on profiles.ui_prefs as
  * `{ density: 'comfy' | 'compact', cardStyle: 'poster' | 'list', sidebar: string[],
- *    myLists: { order: string[], collapsed: string[] } }`.
+ *    myLists: { order: string[], collapsed: string[] }, freeTypeQuestionDismissed: boolean }`.
  * A missing or malformed value means the defaults, and an unknown value in a
  * known field falls back to its default, so a newer client's choice never
  * breaks an older one. Free for everyone: these change how Plot is drawn, not
@@ -19,6 +19,10 @@
  * order (empty means the default) and `collapsed` the ones folded shut.
  * Unknown ids are dropped on read and a section added later takes its default
  * place after the saved ones, the same rule as the sidebar.
+ *
+ * `freeTypeQuestionDismissed` is true once they pressed "Not now" on the question
+ * asked when the 14 days of everything end. It lives here, not in device storage,
+ * so it follows the account to every phone and browser.
  */
 
 export const UI_DENSITIES = Object.freeze(['comfy', 'compact']);
@@ -32,12 +36,12 @@ export const MY_LISTS_SECTION_IDS = Object.freeze(['watching', 'top', 'lists', '
 
 /**
  * @typedef {{ order: string[], collapsed: string[] }} MyListsPrefs
- * @typedef {{ density: 'comfy' | 'compact', cardStyle: 'poster' | 'list', sidebar: string[], myLists: MyListsPrefs }} UiPrefs
+ * @typedef {{ density: 'comfy' | 'compact', cardStyle: 'poster' | 'list', sidebar: string[], myLists: MyListsPrefs, freeTypeQuestionDismissed: boolean }} UiPrefs
  */
 
 /** @returns {UiPrefs} */
 export function defaultUiPrefs() {
-  return { density: 'comfy', cardStyle: 'poster', sidebar: [], myLists: { order: [], collapsed: [] } };
+  return { density: 'comfy', cardStyle: 'poster', sidebar: [], myLists: { order: [], collapsed: [] }, freeTypeQuestionDismissed: false };
 }
 
 /**
@@ -58,6 +62,7 @@ export function normalizeUiPrefs(raw) {
     cardStyle: CARD_STYLES.includes(raw.cardStyle) ? raw.cardStyle : base.cardStyle,
     sidebar,
     myLists: normalizeMyLists(raw.myLists),
+    freeTypeQuestionDismissed: raw.freeTypeQuestionDismissed === true,
   };
 }
 
@@ -77,7 +82,12 @@ function normalizeMyLists(raw) {
 export function isDefaultUiPrefs(prefs) {
   const p = normalizeUiPrefs(prefs);
   return p.density === 'comfy' && p.cardStyle === 'poster' && p.sidebar.length === 0
-    && p.myLists.order.length === 0 && p.myLists.collapsed.length === 0;
+    && p.myLists.order.length === 0 && p.myLists.collapsed.length === 0 && !p.freeTypeQuestionDismissed;
+}
+
+/** @param {UiPrefs} prefs */
+export function dismissFreeTypeQuestion(prefs) {
+  return { ...normalizeUiPrefs(prefs), freeTypeQuestionDismissed: true };
 }
 
 /** @param {UiPrefs} prefs @param {string} density */
