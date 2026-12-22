@@ -68,7 +68,7 @@ jobs:
           SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
-          # Repo variable; unset means draft (the safe default in schedule.mjs).
+          # Repo variable. 1 holds each post in Buffer as a draft; unset or 0 means scheduled.
           BUFFER_PUSH_AS_DRAFT: ${{ vars.BUFFER_PUSH_AS_DRAFT }}
           # Repo variable; 0 skips only the Buffer write. Unset means push.
           BUFFER_PUSH_ENABLED: ${{ vars.BUFFER_PUSH_ENABLED }}
@@ -116,7 +116,7 @@ jobs:
           SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
-          # Repo variable; unset means draft (the safe default in schedule.mjs).
+          # Repo variable. 1 holds each post in Buffer as a draft; unset or 0 means scheduled.
           BUFFER_PUSH_AS_DRAFT: ${{ vars.BUFFER_PUSH_AS_DRAFT }}
           # Repo variable; 0 skips only the Buffer write. Unset means push.
           BUFFER_PUSH_ENABLED: ${{ vars.BUFFER_PUSH_ENABLED }}

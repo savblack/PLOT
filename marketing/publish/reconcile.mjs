@@ -18,10 +18,10 @@ const DRY_RUN = process.env.DRY_RUN === '1';
 //   sent            -> it went out; take the permalink and the real send time
 //   error           -> Buffer tried and failed; it carries the reason
 //   draft           -> waiting for someone to approve it in Buffer. Posts are
-//                      pushed as drafts (schedule.mjs), so this is the normal
-//                      resting state of a week that nobody has read yet, and it
-//                      stays pending. A draft that is never approved simply
-//                      never sends; its day passing is visible in Buffer.
+//                      pushed scheduled, not as drafts, since 2026-12-22, so
+//                      this only appears when BUFFER_PUSH_AS_DRAFT=1 or when
+//                      someone moved a post to drafts by hand. It stays
+//                      pending. A draft that is never approved never sends.
 //   needs_approval  -> same: parked behind a human step inside Buffer
 //   scheduled       -> still waiting. Leave it exactly as it is.
 //   sending         -> mid-flight. Leave it; the next run will see the result.
@@ -41,8 +41,8 @@ const reconcileOne = async (supabase, post, pub) => {
   const remote = await getBufferPost(pub.platform_post_id);
 
   // Gone from Buffer. That is what deleting it there looks like, and it is a
-  // decision, not a fault — the whole point of moving review into Buffer is that
-  // dropping a post is a thing you do there. Recorded as 'canceled' so it is
+  // decision, not a fault — deleting a post in Buffer is how one post is
+  // stopped (marketing/REVIEW.md). Recorded as 'canceled' so it is
   // never mistaken for a send that failed.
   if (!remote) {
     if (!DRY_RUN) {
@@ -93,7 +93,7 @@ const reconcileOne = async (supabase, post, pub) => {
  * 'approved', because the article's visibility on theplot.tv keys off that
  * status (VISIBLE_STATUSES in marketing-feed) — so writing 'failed' here would
  * take a perfectly good piece of writing off the site because a tweet bounced.
- * The two halves are reviewed separately now; they fail separately too.
+ * The article and the social posts fail separately.
  *
  * Canceled rows are not failures either: deleting a post in Buffer is intent. A
  * post whose X card you dropped and whose other two sent is 'published', not
@@ -161,8 +161,8 @@ const main = async () => {
       .from('marketing_posts')
       .select('*, marketing_post_publications(*)')
       // 'vetoed' belongs here even though a rejected post is finished as far as
-      // the website is concerned. Rejecting in Notion deliberately does NOT
-      // delete anything from Buffer, so a vetoed post can still have three real
+      // the website is concerned. Rejecting an article never deleted anything
+      // from Buffer, so a vetoed post can still have three real
       // scheduled posts that really send — and if this query skipped it, those
       // rows would read 'scheduled' forever while the posts were live.
       .in('status', ['needs_review', 'approved', 'partially_published', 'vetoed'])

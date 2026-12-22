@@ -1,0 +1,119 @@
+name: Weekly report
+
+# One email to Savannah every Monday morning, Sydney time: money, people, what
+# marketing published, replies to make, what changed in the product, health,
+# and anything that needs her. It is the only routine email about Plot.
+#
+# The script is marketing/report/weekly-report.mjs. It only reads: Stripe,
+# PostHog, Buffer, GitHub, Linear, the Supabase Management API (database size)
+# and one query on marketing_posts. Every source fails soft, so a section that
+# cannot load says so and the email still sends.
+#
+# Linux, no dependency install, about two minutes a week. Do not move it to the
+# Mac runner: that is billed at ten times the rate.
+
+on:
+  schedule:
+    # 20:00 UTC Sunday is 7:00am Monday in Sydney during daylight time and
+    # 6:00am during standard time. It is after the weekly batch (18:30 UTC),
+    # which is where the suggested replies come from. GitHub often starts a
+    # scheduled job late, so the email can arrive later in the morning.
+    - cron: '0 20 * * 0'
+  workflow_dispatch:
+    inputs:
+      send:
+        description: 'Send the email. Leave off to only build it and attach the HTML to this run.'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+  issues: read
+  pull-requests: read
+
+concurrency:
+  group: weekly-report
+  cancel-in-progress: false
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      # The Monday batch writes a suggested reply for each comment waiting on
+      # social and uploads them as the `reply-drafts` artifact. No artifact, or
+      # one older than three days, means there is nothing to show: the report
+      # says so. This step never fails the run.
+      - name: Fetch this week's suggested replies
+        id: replies
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -uo pipefail
+          cutoff=$(date -u -d '3 days ago' +%Y-%m-%dT%H:%M:%SZ)
+          id=$(gh api "repos/$REPO/actions/artifacts?name=reply-drafts&per_page=1" \
+            --jq "[.artifacts[] | select(.expired == false and .created_at >= \"$cutoff\")][0].id // empty" || true)
+          if [ -z "$id" ]; then
+            echo "No recent reply drafts."
+            exit 0
+          fi
+          mkdir -p "$RUNNER_TEMP/reply-drafts"
+          if gh api "repos/$REPO/actions/artifacts/$id/zip" > "$RUNNER_TEMP/reply-drafts.zip" \
+            && unzip -o -q "$RUNNER_TEMP/reply-drafts.zip" -d "$RUNNER_TEMP/reply-drafts" \
+            && [ -f "$RUNNER_TEMP/reply-drafts/reply-drafts.json" ]; then
+            echo "file=$RUNNER_TEMP/reply-drafts/reply-drafts.json" >> "$GITHUB_OUTPUT"
+          else
+            echo "Reply drafts could not be downloaded. The report goes without them."
+          fi
+
+      - name: Build the report
+        env:
+          # Only a scheduled run, or a manual run with "send" ticked, emails.
+          SEND: ${{ github.event_name == 'schedule' || inputs.send == true }}
+          REPLY_DRAFTS_FILE: ${{ steps.replies.outputs.file }}
+          GITHUB_TOKEN: ${{ github.token }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          MARKETING_ADMIN_EMAIL: ${{ secrets.MARKETING_ADMIN_EMAIL }}
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+          # Not set yet on 2026-12-22. Without one, its section says "Not
+          # connected yet" and names the secret. See docs/ops/gtm-automations.md, section 13.
+          STRIPE_REPORT_KEY: ${{ secrets.STRIPE_REPORT_KEY }}
+          POSTHOG_PERSONAL_API_KEY: ${{ secrets.POSTHOG_PERSONAL_API_KEY }}
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+        run: |
+          if [ "$SEND" = "true" ]; then
+            node marketing/report/weekly-report.mjs
+          else
+            node marketing/report/weekly-report.mjs --dry-run --out="$RUNNER_TEMP/weekly-report/weekly-report.html"
+          fi
+
+      - name: Attach the report (manual runs that did not send)
+        if: github.event_name != 'schedule' && inputs.send != true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: weekly-report
+          path: ${{ runner.temp }}/weekly-report/
+          retention-days: 7
+          if-no-files-found: error
+
+      # The one email she expects did not go. That is worth an alert.
+      - name: Alert on failure
+        if: failure() && github.event_name == 'schedule'
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          ADMIN_EMAIL: ${{ secrets.MARKETING_ADMIN_EMAIL }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          WORKFLOW_NAME: weekly-report
+          ALERT_SUBJECT: 'Plot: the weekly report did not send'
+          ALERT_BODY: 'The weekly report could not be built or sent this morning. Nothing else is affected.'
+        run: bash .github/scripts/marketing-alert.sh

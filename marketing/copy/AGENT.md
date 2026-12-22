@@ -23,7 +23,7 @@ announced the wrong day, or called a classic a hidden gem.
    ```bash
    node marketing/copy/save.mjs
    ```
-4. Stop. The next pipeline step handles render/review.
+4. Stop. The next pipeline step renders the cards and publishes. Nobody reviews your copy first, so the checks in step 3 are the only gate.
 
 ## What to write
 

@@ -232,8 +232,9 @@ text; kept 8 days, purged daily by the `pg-net-calls-purge` job). The hourly
   `incident` issue (#1586, then closed by hand) and sent the email.
 
 Found on the way: on PLOT Staging, `brevo-lifecycle` and
-`marketing-notion-mirror` answer 404 on every run (they aren't deployed
-there).
+`marketing-notion-mirror` answered 404 on every run (they weren't deployed
+there). The `marketing-notion-mirror` job and function were removed on
+2026-12-22 (`20261222110000_remove_notion_review_job.sql`).
 
 ## Not watched yet
 

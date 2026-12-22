@@ -1,7 +1,6 @@
 // Private feedback and moderation intake. No network call is made until the
 // caller supplies a token and a database id from server-side secrets.
-import { notionRequest } from './notionApi.js';
-import { notionId } from './notionReview.js';
+import { notionId, notionRequest } from './notionApi.js';
 
 // Token precedence: dedicated intake connection, then marketing token, then legacy key.
 export const resolveNotionToken = (get) =>

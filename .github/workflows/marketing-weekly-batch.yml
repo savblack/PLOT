@@ -297,7 +297,7 @@ jobs:
           # The batch now ends by pushing the rendered week into Buffer, so the
           # generation job needs the publishing credential it never used to.
           BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
-          # Repo variable; unset means draft (the safe default in schedule.mjs).
+          # Repo variable. 1 holds each post in Buffer as a draft; unset or 0 means scheduled.
           BUFFER_PUSH_AS_DRAFT: ${{ vars.BUFFER_PUSH_AS_DRAFT }}
           # Repo variable; 0 skips only the Buffer push. Unset means push.
           BUFFER_PUSH_ENABLED: ${{ vars.BUFFER_PUSH_ENABLED }}
@@ -335,6 +335,19 @@ jobs:
           path: marketing/copy/jobs/
           if-no-files-found: ignore
           retention-days: 14
+
+      # Suggested replies to comments waiting on social, written in the same
+      # writer run as the week's copy (marketing/replies/drafts.mjs). The
+      # weekly report picks this up. No file means there were no comments, or
+      # comments are not connected yet: that is not an error.
+      - name: Keep the suggested replies for the weekly report
+        if: always() && steps.week.outputs.skip != 'true' && inputs.writer_check != true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reply-drafts
+          path: marketing/replies/out/reply-drafts.json
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Alert on failure
         if: failure() && steps.week.outputs.skip != 'true'
