@@ -14,14 +14,35 @@ installed packages. It ran nothing on a simulator or a device.
 
 ## Submit to Apple first, migrate after
 
-**This is the reviewer's recommendation. Savannah has not confirmed it yet.** Until she
-does, treat the "when" column below as proposed.
+**Confirmed by Savannah on 22 Dec 2026.** She also agreed the order of the steps below,
+so the "when" column is the plan, not a proposal.
 
-The reasons given: the migration is invisible to customers and earns nothing; iPhone
+The reasons: the migration is invisible to customers and earns nothing; iPhone
 payments already link out to the website; Apple's review takes days; and steps 4 to 8
 change every screen's frame, so the build Apple reviews should be the one that was
-tested. The review also recommends submitting 1.10.0 (release PR #1862, open on 22 Dec)
-and not TestFlight build 19, because build 19 predates the typed search change (#2070).
+tested. The build to submit is 1.10.0 (release PR #1862, open on 22 Dec), not TestFlight
+build 19, because build 19 predates the typed search change (#2070).
+
+## Decided on 22 Dec 2026
+
+Savannah's answers to the review's open choices. Build to these.
+
+- **Before and after screenshots for every step.** Each step's PR shows the screens it
+  changes, before and after, taken on the simulator. A step is not done without them.
+- **These return to the iPhone title page:** trailers, the parental guide, episode
+  ratings, and writing a review or a private note for any title. They were on the old
+  title panel only and were not meant to disappear. (This replaces the November 2026
+  "no notes on the movie page" decision for iPhone.)
+- **All four old Home cards return, improved:** Finishing touches, First week of Premium,
+  Rate Plot and Import progress. Bring each back with better behavior and wording, not as
+  it was.
+- **Person alerts return.**
+- **Sign-up and sign-in are rebuilt once, in the system style** (step 7). Do not build the
+  current Figma sign-up frame first and replace it afterwards.
+
+What this means for step 1: the old Home and the old title panel are the only code for
+these today. Rebuild each one on the live screens, or carry its content across, before or
+in the same release as the deletion, so nothing is lost a second time.
 
 ## While this is in progress
 
@@ -31,6 +52,8 @@ and not TestFlight build 19, because build 19 predates the typed search change (
 - Every step ships in its own App Store build and leaves the app working. There is no
   over-the-air update (`expo-updates` is not installed), so each step reaches people only
   through a new build.
+- Every step's PR carries before and after screenshots of the screens it changes
+  (Savannah, 22 Dec 2026).
 - Mark a step done in this table in the PR that lands it.
 
 ## The steps
@@ -43,7 +66,7 @@ measurement, not a hand audit. Re-measure before relying on any number.
 | 0 | Change the written rule to "share behavior, not screens". Treat mobile Figma frames as content guides where they draw custom chrome. | Docs only | None | Read-through | Done, 22 Dec 2026 (this PR). |
 | S | Submit to Apple: finish the iPhone test pass, merge #1862, let the 1.10.0 build reach TestFlight, run the smoke list, press Submit. | 0 | App Review can reject for unrelated reasons | The existing simulator pass | This is the submission. |
 | 1 | Delete the retired iPhone screens and the redesign switch (`apps/mobile/lib/stageB.ts`; `STAGE_B_ENABLED` is read about 55 times in 30 files). The switch has been fixed to on in `packages/core/features.js` (`STAGE_B_IPHONE_ENABLED = true`). | About 9,450 lines removed: 14 whole files, parts of about 20 | Very low. The code cannot run today. | Type check, lint, `npx expo export --platform ios` to prove the bundle builds, one simulator pass | After submission. First change in the next release. |
-| 2 | Decide the six switched-off features (New Releases page, Browse, public profiles, follows, Top 5, person alerts). Delete the ones not coming back, on both apps. At minimum delete the old Home, which only the switched-off New Releases route keeps alive. | iPhone about 4,460 lines, web about 950, core about 1,370 | Low, but needs Savannah's yes per feature: deleting is hard to undo. No database table is touched. | As step 1, plus `pnpm run check` and the unit tests | After |
+| 2 | Settle the six switched-off features (New Releases page, Browse, public profiles, follows, Top 5, person alerts). Person alerts come back (decided 22 Dec); the other five are still open, see Open choices. Delete the ones not coming back, on both apps. At minimum delete the old Home, which only the switched-off New Releases route keeps alive, once the four Home cards have been rebuilt on the live Home. | iPhone about 4,460 lines, web about 950, core about 1,370 | Low, but needs Savannah's yes per feature: deleting is hard to undo. No database table is touched. | As step 1, plus `pnpm run check` and the unit tests | After |
 | 3 | Add automatic tap-through tests with Maestro, run on the Mac against the simulator (no GitHub Actions minutes). Eight flows to start; add a `pnpm run mobile:e2e` script. | About 300 lines of YAML, about 30 test IDs | Low | The flows pass on a Release simulator build against Staging | After, and before step 4. Can be written while Apple reviews. |
 | 4 | A real navigation stack. The root `<Slot />` (`app/_layout.tsx`) becomes a `Stack`; each tab gets its own `Stack`; the 23 hidden tabs become pushed screens with system headers and back swipe; the title page becomes a pushed screen with `useMediaPanel().open()` kept as a wrapper; pass the in-app Light, Dark, System choice to iOS (`Appearance.setColorScheme`); keep analytics screen names stable with a mapping in `lib/screenName.js`. | About 900 removed, 350 added, about 45 files | Highest in the plan: sign-in redirects, the OAuth returns, deep links, analytics names | Maestro flows, deep-link checks (magic link, Trakt, Simkl, the `/save` link in `app/save.tsx`), a `screenName` unit test, a VoiceOver spot check | After |
 | 5 | System tab bar. The four tabs become `NativeTabs` with SF Symbols; delete the blur pill, `lib/tabBar.ts` and the padding that clears it (`TAB_BAR_CLEARANCE`, 67 uses in 33 files before step 1); move or drop the floating describe bar (`components/stageB/DescribeBar.tsx`). | About 450 removed, 120 added | Medium. On Expo SDK 57 the import is `expo-router/unstable-native-tabs`. Full-screen feeds under a translucent bar need a look. | Maestro, plus a look on the newest iOS and the oldest the app supports | After |
@@ -60,15 +83,20 @@ tap-through test for every sign-in and payment path.
 
 ## Open choices for Savannah
 
-1. Submit first, migrate after (above).
-2. Tab bar: words under the icons (Apple's default) or icons only (her 16 Dec choice), and
+Still open on 22 Dec 2026. Everything else the review asked is under "Decided on 22 Dec
+2026" above.
+
+1. Tab bar: words under the icons (Apple's default) or icons only (her 16 Dec choice), and
    whether search stays in the header or becomes Apple's search button at the end of the bar.
    Four tabs with no Search or Profile tab (18 Dec) still fits either way.
-3. The six switched-off features in step 2: delete for good, or keep parked.
-4. Step 1 makes permanent that the Finishing touches card, the first week of Premium card,
-   the rate card and the import progress card (old Home only) and trailers, the parental
-   guide, episode ratings and the alert cards (old title panel only) are gone from iPhone.
-   Say so before step 1 if any of them should come back.
+2. Follows, public profiles and Top 5. Leaning: delete the iPhone screens and keep the
+   data, since they may come back one day and could be rebuilt from scratch then. Not
+   confirmed, so do not delete them yet.
+3. Browse: keep or delete. Savannah asked how it differs from the existing search; answer
+   that before asking her again.
+4. New Releases: not kept as its own page. The idea is to present it better inside For
+   You later. No design yet, so the route stays switched off and its content is not
+   deleted until that is settled.
 
 ## Not verified
 

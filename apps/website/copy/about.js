@@ -96,7 +96,7 @@ export const ABOUT_PAGE = {
       faq: [
         {
           q: "Is Plot free?",
-          a: "Yes. Every account starts with 14 days of everything. After that you keep tracking one for free: movies and TV, books and audiobooks, or games. The release calendar, What's On and up to 5 lists are free too. Premium lets you track everything together and adds unlimited lists, a live calendar subscription and Decide for $3 a month, or $2 a month paid yearly.",
+          a: "Yes. Every account starts with 14 days of everything. After that you keep tracking one for free: movies and TV, books and audiobooks, games, or anime and manga. The release calendar, What's On and up to 5 lists are free too. Premium lets you track everything together, adds unlimited lists and a live calendar subscription, and lets you describe what you want to watch as often as you like, for $3 a month, or $2 a month paid yearly.",
         },
         {
           q: "How is Plot different from Letterboxd, Trakt or IMDb?",
