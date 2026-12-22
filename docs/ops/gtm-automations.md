@@ -446,10 +446,22 @@ To stop everything: set `LIFECYCLE_SEND_ENABLED = "false"` and merge, and unset 
 ## 13. The weekly report
 
 **What it is.** One email to Savannah every Monday morning Sydney time, and
-the only routine email about Plot: money, people, what went out, replies to
-make, what changed in the product, health, and what needs her. Each section
-is short, shows last week beside this week, and says "nothing" plainly when it
-is empty. The week is the seven days up to the moment it runs.
+the only routine email about Plot. It is built to fit in two to three phone
+screens: three summary lines (money, people, the health verdict), then what
+needs her, then money, people, what went out, replies to make, what changed in
+the product, and health. The week is the seven days up to the moment it runs.
+
+**The length budget.** Each section is one headline, at most five items, then
+"and N more" linking to the full list (What's On, Buffer, GitHub's merged pull
+requests, the Actions page). An empty or unconnected section is one gray line.
+What went out shows the top three articles and top three posts, and what a
+quality check dropped as a count with the most common reason. Product changes
+are a sentence of counts plus up to five `feat`/`fix` changes that touch
+`apps/web`, `apps/mobile` or `apps/website`. Health lists only jobs still
+failing at the end of the week, or deploy, backup, uptime, payment and
+publishing jobs that failed at all; the rest is one "recovered by itself"
+count. Staging, cancelled and pull request runs are never listed. Do not add a
+list without a cap (`marketing/report/sections.mjs`).
 
 | Section | Where the numbers come from |
 | --- | --- |
@@ -457,7 +469,7 @@ is empty. The week is the seven days up to the moment it runs.
 | People | PostHog: `user_signed_up`, any in-app action, `onboarding_completed`, and for day 15 `free_type_chosen` and `premium_converted` (`POSTHOG_PERSONAL_API_KEY`) |
 | What went out | `marketing_posts` (articles, and what a check dropped), Buffer (sent posts and their numbers), PostHog (article page views) |
 | Replies to make | Buffer's comments. Not connected: the key lacks `engagements:read` |
-| What changed in the product | GitHub: pull requests merged in the week, grouped by title prefix, one line from the first paragraph of each |
+| What changed in the product | GitHub: pull requests merged in the week, counted by title prefix; the changed files of up to 30 `feat`/`fix` ones decide which five are listed |
 | Health | GitHub: failed workflow runs, `incident` issues (every urgent alert and database restart opens one), run times for the minutes estimate. Supabase Management API: database size |
 | Needs you | Linear: open issues labelled Review in the Plot project, at most five (`LINEAR_API_KEY`) |
 

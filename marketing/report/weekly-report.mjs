@@ -22,6 +22,7 @@ import {
 } from './sources.mjs';
 import {
   moneySection, peopleSection, wentOutSection, repliesSection, productSection, healthSection, needsYouSection,
+  summaryLines,
 } from './sections.mjs';
 import { renderHtml, renderText } from './render.mjs';
 
@@ -30,6 +31,8 @@ const DAY_MS = 86_400_000;
 const REPORT_TZ = 'Australia/Sydney';
 const FROM = 'Plot <hello@theplot.tv>';
 export const ACTIONS_MINUTES_TARGET = 2000;
+// Where the urgent alerts are listed: every watcher opens an `incident` issue.
+const INCIDENTS_URL = 'https://github.com/savblack/PLOT/issues?q=label%3Aincident';
 
 /** The seven days ending now, and the seven before them. */
 export const reportWindow = (now = new Date()) => ({
@@ -46,29 +49,42 @@ export const weekLabel = (window) => {
   return `${day(window.start)} to ${day(last)}, ${year}`;
 };
 
+/** The subject: "Plot Weekly Report: 15 to 21 Dec", or "29 Nov to 5 Dec" across a month end. */
+export const reportSubject = (window) => {
+  const part = (date, options) => date.toLocaleString('en-US', { ...options, timeZone: REPORT_TZ });
+  const first = window.start;
+  const last = new Date(window.end.getTime() - DAY_MS);
+  const month = (date) => part(date, { month: 'short' });
+  const from = month(first) === month(last) ? part(first, { day: 'numeric' }) : `${part(first, { day: 'numeric' })} ${month(first)}`;
+  return `Plot Weekly Report: ${from} to ${part(last, { day: 'numeric' })} ${month(last)}`;
+};
+
 /**
  * Put the report together from source results. Pure: tests call it with
  * fixtures, and with every source failed.
  */
 export const buildReport = (results, window, now = window.end) => {
+  // "Needs you" is first because it is the only part that asks anything of
+  // her. The rest is for reading, in the order she asked for.
   const sections = [
+    needsYouSection(results.linear),
     moneySection(results.stripe),
     peopleSection(results.people),
     wentOutSection({ posts: results.posts, buffer: results.sent, views: results.views, now }),
     repliesSection({ comments: results.comments, drafts: results.drafts }),
     productSection(results.prs),
-    healthSection({ runs: results.runs, incidents: results.incidents, database: results.database, minutesTarget: ACTIONS_MINUTES_TARGET }),
-    needsYouSection(results.linear),
+    healthSection({ runs: results.runs, incidents: results.incidents, database: results.database, minutesTarget: ACTIONS_MINUTES_TARGET, issuesUrl: INCIDENTS_URL }),
   ];
   const label = weekLabel(window);
-  const needs = results.linear?.ok ? Math.min(5, results.linear.data.items.length) : 0;
-  const missing = Object.values(results).filter((r) => r && !r.ok).length;
+  const needs = results.linear?.ok ? results.linear.data.items.length : 0;
   return {
-    subject: `Your week at Plot: ${label}`,
+    // She filters her mail on this prefix. Keep it exactly.
+    subject: reportSubject(window),
     preheader: needs ? `${needs} thing${needs === 1 ? '' : 's'} need${needs === 1 ? 's' : ''} you this week.` : 'Nothing needs you this week.',
     weekLabel: label,
+    summary: summaryLines(results),
     sections,
-    footer: `This is the only routine email about Plot. It is put together by itself every Monday morning, Sydney time, from Stripe, PostHog, Buffer, GitHub, Linear and the Plot database.${missing ? ` ${missing} source${missing === 1 ? '' : 's'} could not be read this time; each one says so above.` : ''} Urgent problems still email you straight away.`,
+    footer: 'The only routine email about Plot, every Monday morning. Urgent problems still email you straight away.',
   };
 };
 

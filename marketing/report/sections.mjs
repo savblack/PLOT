@@ -1,28 +1,39 @@
-// The seven sections of the weekly report, as data.
+// The weekly report's sections, as data.
 //
 // Every builder here is pure: it takes what a source returned (or the reason
 // it could not) and returns a section the renderer turns into HTML and plain
 // text. Nothing in this file reads the network, the clock or the environment,
 // which is what lets tests/weekly-report.test.mjs run them on fixtures.
 //
+// THE LENGTH BUDGET IS THE DESIGN. The whole email has to fit in about two to
+// three phone screens on a normal week, because a long report is the noise
+// this email exists to replace. So every section is:
+//   one headline line (a number or a sentence),
+//   at most MAX_ITEMS items, chosen as the ones worth her attention,
+//   then "and N more" linking to the full list somewhere else.
+// A section with nothing to say, or whose source is not connected, collapses
+// to one gray line (`collapsed`). Do not add a list without a cap.
+//
 // A source result is one of
 //   { ok: true, data }
-//   { ok: false, notConnected: true, needs: 'what is missing, in plain words' }
+//   { ok: false, notConnected: true, needs: 'what is missing, a few words' }
 //   { ok: false, error: 'what went wrong' }
 // and every builder accepts all three, so one source failing costs one line
 // of the email, never the email.
 //
 // Section shape:
-//   { id, title, source, blocks }
+//   { id, title, collapsed }            one gray line, or
+//   { id, title, blocks }
 // Block shapes:
-//   { kind: 'stats', rows: [{ label, value, previous }] }
-//   { kind: 'list', heading, items: [{ text, href, meta, detail, links }], more }
-//   { kind: 'note', text, tone }   tone: 'plain' | 'quiet' | 'warn'
+//   { kind: 'stats', rows: [{ label, value, previous, note }] }
+//   { kind: 'list', items: [{ text, href, meta, detail, links }], more }
+//   { kind: 'note', text, tone }        tone: 'plain' | 'quiet'
 //
 // Copy rules: American English, plain words, no em dashes. The reader has no
 // development background, so a section says what happened, not which API.
 
-export const NOTHING = 'Nothing to report.';
+export const MAX_ITEMS = 5;
+export const TOP = 3;
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const num = (n) => Number(n || 0).toLocaleString('en-US');
@@ -40,11 +51,12 @@ export const moneyTotals = (totals) => {
   return entries.map(([currency, cents]) => money(cents, currency)).join(' + ');
 };
 
-/** The one line a section shows when its source did not load. */
-export const unavailable = (result, what) => {
-  if (result?.notConnected) return { kind: 'note', tone: 'warn', text: `Not connected yet: ${what}. ${result.needs}` };
-  return { kind: 'note', tone: 'warn', text: `Could not load ${what} this week (${result?.error || 'no answer'}). The rest of this email is unaffected.` };
-};
+/** The one short line shown when a source did not load. */
+export const unavailable = (result) => (
+  result?.notConnected
+    ? `Not connected yet. Needs ${result.needs}.`
+    : `Could not load this week (${result?.error || 'no answer'}).`
+);
 
 const clip = (text, max) => {
   const flat = String(text ?? '').replace(/\s+/g, ' ').trim();
@@ -52,7 +64,9 @@ const clip = (text, max) => {
   return `${flat.slice(0, max - 1).replace(/\s+\S*$/, '')}…`;
 };
 
-// ── 1. Money ────────────────────────────────────────────────────────────────
+const more = (total, shown, text, href) => (total > shown ? { text: `and ${total - shown} more${text ? ` ${text}` : ''}`, href } : null);
+
+// ── Money ───────────────────────────────────────────────────────────────────
 
 /**
  * @param {object} stripe source result; data is
@@ -60,142 +74,142 @@ const clip = (text, max) => {
  *   where revenue is a { currency: cents } map.
  */
 export const moneySection = (stripe) => {
-  const section = { id: 'money', title: 'Money', source: 'Stripe', blocks: [] };
-  if (!stripe?.ok) {
-    section.blocks.push(unavailable(stripe, 'Stripe'));
-    return section;
-  }
+  const section = { id: 'money', title: 'Money' };
+  if (!stripe?.ok) return { ...section, collapsed: unavailable(stripe) };
   const { current, previous, active } = stripe.data;
-  section.blocks.push({
-    kind: 'stats',
-    rows: [
-      { label: 'New subscribers', value: num(current.newSubscribers), previous: num(previous.newSubscribers) },
-      { label: 'Cancellations', value: num(current.cancellations), previous: num(previous.cancellations) },
-      { label: 'Active subscribers now', value: num(active) },
-      { label: 'Revenue this week', value: moneyTotals(current.revenue), previous: moneyTotals(previous.revenue) },
-    ],
-  });
-  const quiet = !current.newSubscribers && !current.cancellations && !Object.values(current.revenue || {}).some(Boolean);
-  if (quiet) section.blocks.push({ kind: 'note', tone: 'quiet', text: 'No payments, new subscribers or cancellations this week.' });
-  return section;
+  return {
+    ...section,
+    blocks: [{
+      kind: 'stats',
+      rows: [
+        { label: 'Revenue', value: moneyTotals(current.revenue), previous: moneyTotals(previous.revenue) },
+        { label: 'New subscribers', value: num(current.newSubscribers), previous: num(previous.newSubscribers) },
+        { label: 'Cancellations', value: num(current.cancellations), previous: num(previous.cancellations) },
+        { label: 'Active subscribers', value: num(active) },
+      ],
+    }],
+  };
 };
 
-// ── 2. People ───────────────────────────────────────────────────────────────
+/** Money in one line, for the summary at the top. */
+export const moneyLine = (stripe) => {
+  if (!stripe?.ok) return stripe?.notConnected ? 'not connected yet' : 'could not be loaded';
+  const { current, active } = stripe.data;
+  return `${moneyTotals(current.revenue)} this week, ${plural(current.newSubscribers, 'new subscriber')}, ${num(active)} active`;
+};
+
+// ── People ──────────────────────────────────────────────────────────────────
 
 const TYPE_LABEL = { screen: 'Movies and TV', books: 'Books', games: 'Games', anime: 'Anime' };
 
 /** "2 Movies and TV, 1 Books" from { screen: 2, books: 1 }. */
-export const choiceSummary = (choices) => {
-  const parts = Object.entries(choices || {})
-    .filter(([, n]) => n > 0)
-    .sort((a, b) => b[1] - a[1])
-    .map(([type, n]) => `${n} ${TYPE_LABEL[type] || type}`);
-  return parts.join(', ');
+export const choiceSummary = (choices) => Object.entries(choices || {})
+  .filter(([, n]) => n > 0)
+  .sort((a, b) => b[1] - a[1])
+  .map(([type, n]) => `${n} ${TYPE_LABEL[type] || type}`)
+  .join(', ');
+
+/** What the people who reached day 15 did, in one sentence, or null when nobody did. */
+export const day15Line = (day15) => {
+  if (!day15?.reached) return null;
+  const picked = Object.values(day15.choices || {}).reduce((sum, n) => sum + n, 0);
+  const noPick = Math.max(0, day15.reached - picked - (day15.subscribed || 0));
+  const parts = [];
+  if (day15.subscribed) parts.push(`${day15.subscribed} subscribed`);
+  if (picked) parts.push(`${picked} picked one free thing (${choiceSummary(day15.choices)})`);
+  if (noPick) parts.push(`${noPick} made no pick and keep Movies and TV`);
+  return `${plural(day15.reached, 'person', 'people')} reached day 15: ${parts.join(', ')}.`;
 };
 
 /**
  * @param {object} people source result; data is
- *   { source, current: { signups, active, onboarded }, previous: {...},
- *     day15: { reached, choices: { screen, books, games }, subscribed } | null }
+ *   { current: { signups, active, onboarded }, previous: {...},
+ *     day15: { reached, choices: { screen, books, games }, subscribed } }
  */
 export const peopleSection = (people) => {
-  const section = { id: 'people', title: 'People', source: people?.data?.source || 'PostHog', blocks: [] };
-  if (!people?.ok) {
-    section.blocks.push(unavailable(people, 'PostHog'));
-    return section;
-  }
+  const section = { id: 'people', title: 'People' };
+  if (!people?.ok) return { ...section, collapsed: unavailable(people) };
   const { current, previous, day15 } = people.data;
-  const rows = [{ label: 'Sign-ups', value: num(current.signups), previous: num(previous.signups) }];
-  if (current.active != null) rows.push({ label: 'People active this week', value: num(current.active), previous: num(previous.active) });
-  if (current.onboarded != null) rows.push({ label: 'Finished onboarding', value: num(current.onboarded), previous: num(previous.onboarded) });
-  section.blocks.push({ kind: 'stats', rows });
-
-  if (!day15) {
-    section.blocks.push({ kind: 'note', tone: 'quiet', text: 'Day 15 choices are not available from this source.' });
-  } else if (!day15.reached) {
-    section.blocks.push({ kind: 'note', tone: 'quiet', text: 'Nobody reached day 15 (the end of the 14 free days) this week.' });
-  } else {
-    const picked = Object.values(day15.choices || {}).reduce((sum, n) => sum + n, 0);
-    const noPick = Math.max(0, day15.reached - picked - (day15.subscribed || 0));
-    const parts = [];
-    if (day15.subscribed) parts.push(`${day15.subscribed} subscribed`);
-    if (picked) parts.push(`${picked} picked one free thing (${choiceSummary(day15.choices)})`);
-    if (noPick) parts.push(`${noPick} made no pick and keep Movies and TV`);
-    section.blocks.push({
-      kind: 'note',
-      tone: 'plain',
-      text: `${plural(day15.reached, 'person', 'people')} reached day 15 this week: ${parts.join(', ')}.`,
-    });
-  }
-  if (people.data.caveat) section.blocks.push({ kind: 'note', tone: 'quiet', text: people.data.caveat });
-  return section;
+  return {
+    ...section,
+    blocks: [
+      {
+        kind: 'stats',
+        rows: [
+          { label: 'Sign-ups', value: num(current.signups), previous: num(previous.signups) },
+          { label: 'Active this week', value: num(current.active), previous: num(previous.active) },
+          { label: 'Finished onboarding', value: num(current.onboarded), previous: num(previous.onboarded) },
+        ],
+      },
+      { kind: 'note', tone: 'quiet', text: day15Line(day15) || 'Nobody reached day 15 this week.' },
+    ],
+  };
 };
 
-// ── 3. What went out ────────────────────────────────────────────────────────
+/** People in one line, for the summary at the top. */
+export const peopleLine = (people) => {
+  if (!people?.ok) return people?.notConnected ? 'not connected yet' : 'could not be loaded';
+  const { current, previous } = people.data;
+  return `${plural(current.signups, 'sign-up')} (last week ${num(previous.signups)}), ${num(current.active)} active (last week ${num(previous.active)})`;
+};
+
+// ── What went out ───────────────────────────────────────────────────────────
 
 const CHANNEL = { twitter: 'X', x: 'X', instagram: 'Instagram', threads: 'Threads' };
 export const channelName = (service) => CHANNEL[service] || service || 'Unknown channel';
 
 /** "120 views, 4 likes" from a metrics map. Zeros are left out. */
 export const metricSummary = (metrics) => {
-  const order = [['views', 'view'], ['reach', 'reached', 'reached'], ['reactions', 'like'], ['comments', 'comment'], ['reposts', 'repost'], ['shares', 'share'], ['saves', 'save']];
+  const order = [['views', 'view'], ['reactions', 'like'], ['comments', 'comment'], ['reposts', 'repost'], ['shares', 'share'], ['saves', 'save']];
   const parts = [];
-  for (const [key, one, many] of order) {
+  for (const [key, one] of order) {
     const n = Math.round(Number(metrics?.[key] || 0));
-    if (n > 0) parts.push(`${num(n)} ${n === 1 ? one : (many || `${one}s`)}`);
+    if (n > 0) parts.push(`${num(n)} ${n === 1 ? one : `${one}s`}`);
   }
   return parts.join(', ');
 };
 
+/** One number to rank posts by. A reply or a share is worth more than a view. */
+export const postScore = (metrics) => Number(metrics?.views || 0)
+  + 20 * (Number(metrics?.reactions || 0) + Number(metrics?.saves || 0))
+  + 50 * (Number(metrics?.comments || 0) + Number(metrics?.reposts || 0) + Number(metrics?.shares || 0));
+
 /**
- * Why a piece did not go out, in plain words. `error` is whatever the pipeline
- * saved on the row; without one the status is the only evidence.
+ * Why a piece did not go out, as a short phrase that can be counted: the
+ * saved reason with its details stripped, so "x is 301 characters" and
+ * "x is 290 characters" are the same reason.
  */
 export const dropReason = (row) => {
   const error = String(row?.error || '').trim();
-  if (error) return clip(error, 160);
-  if (row?.status === 'planned') return 'No copy passed the copy checks before its day.';
-  if (row?.status === 'failed') return 'Its card images could not be made.';
-  if (row?.status === 'skipped') return 'Its day had passed before it could be scheduled.';
-  return 'It did not finish before its day.';
-};
-
-const POST_KIND = {
-  trending: 'Trending chart', upcoming: 'New releases', watch_tonight: 'What to watch tonight', countdown: 'Countdown',
-  trailer: 'Trailer', now_streaming: 'Now streaming', hidden_gem: 'Hidden gem', on_this_day: 'On this day',
-  question: 'Question', guide: 'Guide',
-};
-const postLabel = (post) => post?.title || `${POST_KIND[post?.post_type] || post?.post_type || 'Post'} (${String(post?.scheduled_for || '').slice(0, 10)})`;
-
-/** A readable stand-in for an article's title when only its address is known. */
-export const titleFromSlug = (slug) => {
-  const words = String(slug || '').replace(/-\d{4}-\d{2}-\d{2}$/, '').replace(/-/g, ' ').trim();
-  return words ? words.charAt(0).toUpperCase() + words.slice(1) : 'Article';
+  if (/^copy rejected/i.test(error)) return 'the copy failed a copy check';
+  if (/never scheduled|had already passed/i.test(error) || (!error && row?.status === 'skipped')) return 'its day had passed before it could be scheduled';
+  if (/cards? missing|render|card/i.test(error) || (!error && row?.status === 'failed')) return 'its card images could not be made';
+  if (!error && row?.status === 'planned') return 'no copy passed the copy checks in time';
+  return error ? clip(error.replace(/\d[\d:.TZ-]*/g, '').replace(/[.\s]+$/, ''), 70).toLowerCase() : 'it did not finish before its day';
 };
 
 /**
- * Pieces a quality gate stopped, from the week's marketing_posts rows.
- * A whole post that never rendered is one line. A single channel that was
- * skipped or failed is one line too.
+ * Pieces a quality gate stopped, from the week's marketing_posts rows: a whole
+ * post that never rendered, or one channel's post that was skipped or failed.
+ * A count and the single most common reason, never a list.
  *
  * @param {object[]} posts rows scheduled inside the week, with `publications`
  * @param {Date} now
+ * @returns {{ count: number, topReason: string|null }}
  */
 export const droppedPieces = (posts, now) => {
-  const out = [];
+  const reasons = new Map();
+  let count = 0;
+  const add = (row) => { count += 1; const why = dropReason(row); reasons.set(why, (reasons.get(why) || 0) + 1); };
   for (const post of posts || []) {
-    const due = new Date(post.scheduled_for) <= now;
-    if (due && ['planned', 'copy_ready', 'generated', 'failed'].includes(post.status)) {
-      out.push({ what: postLabel(post), why: dropReason(post) });
+    if (new Date(post.scheduled_for) <= now && ['planned', 'copy_ready', 'generated', 'failed'].includes(post.status)) {
+      add(post);
       continue;
     }
-    for (const pub of post.publications || []) {
-      if (pub.status === 'skipped' || pub.status === 'failed') {
-        out.push({ what: `${postLabel(post)}, ${channelName(pub.platform)} post`, why: dropReason(pub) });
-      }
-    }
+    for (const pub of post.publications || []) if (pub.status === 'skipped' || pub.status === 'failed') add(pub);
   }
-  return out;
+  const topReason = [...reasons.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+  return { count, topReason };
 };
 
 /**
@@ -206,104 +220,91 @@ export const droppedPieces = (posts, now) => {
  *   now:    Date
  */
 export const wentOutSection = ({ posts, buffer, views, now }) => {
-  const section = { id: 'went-out', title: 'What went out', source: 'Plot database, Buffer, PostHog', blocks: [] };
+  const section = { id: 'went-out', title: 'What went out' };
+  if (!posts?.ok && !buffer?.ok) return { ...section, collapsed: unavailable(posts) };
+  const blocks = [];
   const live = (rows) => (rows || []).filter((p) => p.slug && ['approved', 'published', 'partially_published'].includes(p.status) && new Date(p.scheduled_for) <= now);
 
   const stats = [];
   if (posts?.ok) stats.push({ label: 'Articles published', value: num(live(posts.data.current).length), previous: num(live(posts.data.previous).length) });
+  else stats.push({ label: 'Articles published', value: 'unknown' });
   if (buffer?.ok) stats.push({ label: 'Social posts sent', value: num(buffer.data.current.length), previous: num(buffer.data.previous.length) });
-  if (stats.length) section.blocks.push({ kind: 'stats', rows: stats });
+  else stats.push({ label: 'Social posts sent', value: 'unknown' });
+  blocks.push({ kind: 'stats', rows: stats });
 
-  if (!posts?.ok) {
-    section.blocks.push(unavailable(posts, 'the list of articles'));
-  } else {
-    const articles = live(posts.data.current);
-    const viewsNote = views?.ok ? null : (views?.notConnected ? 'Page views are not connected yet.' : 'Page views could not be loaded this week.');
-    section.blocks.push(articles.length ? {
-      kind: 'list',
-      heading: 'Articles',
-      items: articles.map((post) => ({
-        text: post.title || postLabel(post),
-        href: post.url,
-        meta: views?.ok ? plural(views.data[post.slug] || 0, 'page view') : null,
-      })),
-      footnote: viewsNote,
-    } : { kind: 'note', tone: 'quiet', text: 'No articles were published this week.' });
-    const mostRead = views?.ok ? Object.entries(views.data).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 3) : [];
-    if (mostRead.length) {
-      section.blocks.push({
+  if (posts?.ok) {
+    const count = (post) => (views?.ok ? views.data[post.slug] || 0 : 0);
+    const articles = live(posts.data.current).sort((a, b) => count(b) - count(a) || String(b.scheduled_for).localeCompare(String(a.scheduled_for)));
+    if (articles.length) {
+      blocks.push({
         kind: 'list',
-        heading: 'Most read on What\'s On this week, any age',
-        items: mostRead.map(([slug, n]) => ({
-          text: articles.find((a) => a.slug === slug)?.title || titleFromSlug(slug),
-          href: `https://theplot.tv/whats-on/${slug}`,
-          meta: plural(n, 'page view'),
+        items: articles.slice(0, TOP).map((post) => ({
+          text: clip(post.title || 'Article', 80),
+          href: post.url,
+          meta: views?.ok ? plural(count(post), 'page view') : null,
         })),
+        more: more(articles.length, TOP, 'on What\'s On', 'https://theplot.tv/whats-on'),
       });
     }
   }
 
-  if (!buffer?.ok) {
-    section.blocks.push(unavailable(buffer, 'Buffer'));
-  } else if (buffer.data.current.length) {
-    section.blocks.push({
+  if (buffer?.ok && buffer.data.current.length) {
+    const sent = [...buffer.data.current].sort((a, b) => postScore(b.metrics) - postScore(a.metrics) || String(b.sentAt).localeCompare(String(a.sentAt)));
+    blocks.push({
       kind: 'list',
-      heading: 'Social posts',
-      items: buffer.data.current.map((post) => ({
-        text: clip(post.text, 110),
+      items: sent.slice(0, TOP).map((post) => ({
+        text: clip(post.text, 70),
         href: post.url || null,
         meta: [channelName(post.service), metricSummary(post.metrics) || 'no numbers yet'].join(' · '),
       })),
+      more: more(sent.length, TOP, 'in Buffer', 'https://publish.buffer.com'),
     });
-  } else {
-    section.blocks.push({ kind: 'note', tone: 'quiet', text: 'No social posts were sent this week.' });
   }
 
   if (posts?.ok) {
     const dropped = droppedPieces(posts.data.current, now);
-    section.blocks.push(dropped.length ? {
-      kind: 'list',
-      heading: `Dropped by a quality check (${dropped.length})`,
-      items: dropped.slice(0, 10).map((d) => ({ text: d.what, detail: d.why })),
-      more: dropped.length > 10 ? { text: `and ${dropped.length - 10} more` } : null,
-    } : { kind: 'note', tone: 'quiet', text: 'Nothing was dropped by a quality check.' });
+    if (dropped.count) {
+      blocks.push({ kind: 'note', tone: 'quiet', text: `${dropped.count} dropped by a quality check. Most common reason: ${dropped.topReason}.` });
+    }
   }
-  return section;
+  return { ...section, blocks };
 };
 
-// ── 4. Replies to make ──────────────────────────────────────────────────────
+// ── Replies to make ─────────────────────────────────────────────────────────
+
+/** Most worth answering first: a question, then a mention, then the newest. */
+export const rankComments = (comments) => [...(comments || [])].sort((a, b) => (
+  Number(/\?/.test(b.text)) - Number(/\?/.test(a.text))
+  || Number(b.kind === 'mention') - Number(a.kind === 'mention')
+  || String(b.at).localeCompare(String(a.at))
+));
 
 /**
  * @param {object} input
- *   comments: source result; data [{ id, service, author, text, url, kind }]
+ *   comments: source result; data [{ id, kind, service, author, text, url, at }]
  *   drafts:   source result; data { [id]: 'suggested reply' }
  */
 export const repliesSection = ({ comments, drafts }) => {
-  const section = { id: 'replies', title: 'Replies to make', source: 'Buffer', blocks: [] };
-  if (!comments?.ok) {
-    section.blocks.push(unavailable(comments, 'comments and mentions on X, Instagram and Threads'));
-    return section;
-  }
-  const waiting = comments.data || [];
-  if (!waiting.length) {
-    section.blocks.push({ kind: 'note', tone: 'quiet', text: 'No comments or mentions are waiting for a reply.' });
-    return section;
-  }
+  const section = { id: 'replies', title: 'Replies to make' };
+  if (!comments?.ok) return { ...section, collapsed: unavailable(comments) };
+  const waiting = rankComments(comments.data);
+  if (!waiting.length) return { ...section, collapsed: 'No comments or mentions are waiting for a reply.' };
   const suggestions = drafts?.ok ? drafts.data : {};
-  section.blocks.push({
-    kind: 'list',
-    items: waiting.slice(0, 15).map((c) => ({
-      text: `${c.author ? `@${String(c.author).replace(/^@/, '')}` : 'Someone'} on ${channelName(c.service)}: “${clip(c.text, 160)}”`,
-      detail: suggestions[c.id] ? `Suggested reply: ${suggestions[c.id]}` : 'No suggested reply yet. The Monday batch writes them.',
-      links: c.url ? [{ label: 'Open to reply', href: c.url }] : [],
-    })),
-    more: waiting.length > 15 ? { text: `and ${waiting.length - 15} more in Buffer`, href: 'https://publish.buffer.com' } : null,
-  });
-  if (drafts && !drafts.ok) section.blocks.push({ kind: 'note', tone: 'quiet', text: 'Suggested replies could not be loaded this week.' });
-  return section;
+  return {
+    ...section,
+    blocks: [{
+      kind: 'list',
+      items: waiting.slice(0, MAX_ITEMS).map((c) => ({
+        text: `${c.author ? `@${String(c.author).replace(/^@/, '')}` : 'Someone'} on ${channelName(c.service)}: “${clip(c.text, 110)}”`,
+        detail: suggestions[c.id] ? `Suggested reply: ${suggestions[c.id]}` : null,
+        links: c.url ? [{ label: 'Reply', href: c.url }] : [],
+      })),
+      more: more(waiting.length, MAX_ITEMS, 'in Buffer', 'https://publish.buffer.com'),
+    }],
+  };
 };
 
-// ── 5. What changed in the product ──────────────────────────────────────────
+// ── What changed in the product ─────────────────────────────────────────────
 
 const TITLE = /^(\w+)(?:\(([^)]*)\))?(!)?:\s*(.+)$/;
 
@@ -324,24 +325,18 @@ const stripMarkdown = (text) => String(text)
   .trim();
 
 /**
- * The first sentence of `text`, plus the second when the first is shorter
- * than `min`. A full stop only ends a sentence when a space or the end
- * follows it, so "billing.md" and "v1.9.0" stay in one piece.
+ * The first sentence of `text`. A full stop only ends a sentence when a space
+ * or the end follows it, so "billing.md" and "v1.9.0" stay in one piece.
  */
-export const leadingSentences = (text, min = 60) => {
-  const END = /[.!?](?=\s|$)/g;
-  let match;
-  while ((match = END.exec(text))) {
-    const end = match.index + 1;
-    if (end >= min || end === text.length) return text.slice(0, end).trim();
-  }
-  return text.trim();
+export const firstSentence = (text) => {
+  const match = /[.!?](?=\s|$)/.exec(text);
+  return (match ? text.slice(0, match.index + 1) : text).trim();
 };
 
 /**
- * The pull request in one plain line: the first real paragraph of its body
- * (AGENTS.md asks for a plain-English opening), cut to one or two sentences.
- * Falls back to the title without its prefix.
+ * The pull request in one plain line: the first sentence of the first real
+ * paragraph of its body (AGENTS.md asks for a plain-English opening). Falls
+ * back to the title without its prefix.
  */
 export const prSummary = (pr) => {
   const paragraphs = String(pr?.body || '').replace(/\r/g, '').replace(/<!--[\s\S]*?-->/g, '').split(/\n\s*\n/);
@@ -351,11 +346,11 @@ export const prSummary = (pr) => {
     // "In plain words:" is how many pull requests open. It is not content.
     const text = stripMarkdown(first).replace(/^in plain (words|english)\s*[:.,]?\s*/i, '');
     if (text.length < 20) continue;
-    const line = leadingSentences(text, 60);
-    return clip(line.charAt(0).toUpperCase() + line.slice(1), 220);
+    const line = firstSentence(text);
+    return clip(line.charAt(0).toUpperCase() + line.slice(1), 120);
   }
   const bare = TITLE.exec(String(pr?.title || ''))?.[4] || pr?.title || '';
-  return bare ? bare.charAt(0).toUpperCase() + bare.slice(1) : 'No description.';
+  return bare ? clip(bare.charAt(0).toUpperCase() + bare.slice(1), 120) : 'No description.';
 };
 
 const IMAGE = /!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)|<img[^>]*?(?:alt="([^"]*)"[^>]*?)?src="(https?:\/\/[^"]+)"[^>]*>/gi;
@@ -373,190 +368,202 @@ export const prScreenshots = (body) => {
     const alt = (match[1] || match[3] || '').toLowerCase();
     const href = match[2] || match[4];
     const lead = text.slice(Math.max(0, match.index - 160), match.index).toLowerCase();
-    const said = (word) => alt.includes(word) || lead.lastIndexOf(word) > -1;
     let label = null;
     if (alt.includes('before')) label = 'before';
     else if (alt.includes('after')) label = 'after';
-    else if (said('before') || said('after')) label = lead.lastIndexOf('after') > lead.lastIndexOf('before') ? 'after' : 'before';
-    if (label && !links.some((l) => l.href === href)) links.push({ label, href });
+    else if (lead.includes('before') || lead.includes('after')) label = lead.lastIndexOf('after') > lead.lastIndexOf('before') ? 'after' : 'before';
+    if (label && !links.some((l) => l.href === href || l.label === label)) links.push({ label, href });
   }
-  return links.slice(0, 4);
+  return links.slice(0, 2);
 };
 
-const isDependencyBump = (pr) => /dependabot|renovate/i.test(pr?.author || '') || /^chore\(deps/i.test(pr?.title || '');
+// Scopes that are never something a person using Plot would notice.
+const INTERNAL_SCOPE = /^(ci|db|deps|deps-dev|docs|ops|infra|supabase|migrations?|scripts?|tests?|handoff|agents?|security|deploy|backup|monitoring|actions|auto-merge|workflows?|lint|build|release|staging|analytics|marketing|edge)$/i;
 
 /**
- * @param {object} github source result; data { prs: [{ number, title, url, body, author }], listUrl }
+ * How likely a person using Plot would notice this change, or -1 for "never
+ * list it". Only feat and fix can be listed: docs, chore, ci, refactor,
+ * dependency and handoff pull requests are counted, never shown.
+ *
+ * `userFacing` is set by the source when it could read the changed files:
+ * true when the change touches apps/web, apps/mobile or apps/website.
  */
-export const productSection = (github) => {
-  const section = { id: 'product', title: 'What changed in the product', source: 'GitHub', blocks: [] };
-  if (!github?.ok) {
-    section.blocks.push(unavailable(github, 'the list of merged changes'));
-    return section;
-  }
-  const { prs = [], listUrl } = github.data;
-  if (!prs.length) {
-    section.blocks.push({ kind: 'note', tone: 'quiet', text: 'Nothing was merged this week.' });
-    return section;
-  }
-  const bumps = prs.filter(isDependencyBump);
-  const groups = { fixed: [], improved: [], behind: [] };
-  for (const pr of prs) if (!isDependencyBump(pr)) groups[prGroup(pr.title)].push(pr);
-
-  const block = (heading, list, cap) => {
-    if (!list.length) return;
-    section.blocks.push({
-      kind: 'list',
-      heading: `${heading} (${list.length})`,
-      items: list.slice(0, cap).map((pr) => ({
-        text: prSummary(pr),
-        links: [{ label: `#${pr.number}`, href: pr.url }, ...prScreenshots(pr.body)],
-      })),
-      more: list.length > cap ? { text: `and ${list.length - cap} more`, href: listUrl } : null,
-    });
-  };
-  block('Fixed', groups.fixed, 12);
-  block('Improved', groups.improved, 12);
-  block('Behind the scenes', groups.behind, 6);
-  if (bumps.length) section.blocks.push({ kind: 'note', tone: 'quiet', text: `${plural(bumps.length, 'routine update')} to the code Plot is built on also went in.` });
-  return section;
+export const noticeScore = (pr) => {
+  const parsed = TITLE.exec(String(pr?.title || ''));
+  const type = parsed?.[1]?.toLowerCase();
+  if (type !== 'feat' && type !== 'fix') return -1;
+  if (/dependabot|renovate/i.test(pr.author || '') || /handoff|\[skip ci\]/i.test(pr.title)) return -1;
+  if (INTERNAL_SCOPE.test(parsed[2] || '')) return -1;
+  if (pr.userFacing === false) return -1;
+  return (type === 'feat' ? 2 : 1) + (pr.userFacing ? 3 : 0) + (prScreenshots(pr.body).length ? 1 : 0);
 };
 
-// ── 6. Health ───────────────────────────────────────────────────────────────
+/**
+ * @param {object} github source result; data { prs: [{ number, title, url, body, author, userFacing }], listUrl }
+ */
+export const productSection = (github) => {
+  const section = { id: 'product', title: 'What changed in the product' };
+  if (!github?.ok) return { ...section, collapsed: unavailable(github) };
+  const { prs = [], listUrl } = github.data;
+  if (!prs.length) return { ...section, collapsed: 'Nothing was merged this week.' };
+
+  const counts = { fixed: 0, improved: 0, behind: 0 };
+  for (const pr of prs) counts[prGroup(pr.title)] += 1;
+  const headline = `${plural(counts.fixed, 'fix', 'fixes')}, ${plural(counts.improved, 'improvement')}, ${counts.behind} behind the scenes.`;
+
+  const noticeable = prs
+    .map((pr) => ({ pr, score: noticeScore(pr) }))
+    .filter((entry) => entry.score >= 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, MAX_ITEMS)
+    .map(({ pr }) => ({ text: prSummary(pr), links: [{ label: `#${pr.number}`, href: pr.url }, ...prScreenshots(pr.body)] }));
+
+  return {
+    ...section,
+    blocks: [
+      { kind: 'note', tone: 'plain', text: headline },
+      {
+        kind: 'list',
+        items: noticeable,
+        more: noticeable.length ? more(prs.length, noticeable.length, 'on GitHub', listUrl) : { text: 'See them all on GitHub', href: listUrl },
+      },
+    ],
+  };
+};
+
+// ── Health ──────────────────────────────────────────────────────────────────
 
 const megabytes = (bytes) => `${Math.round(Number(bytes || 0) / (1024 * 1024)).toLocaleString('en-US')} MB`;
 
+// A job whose failure can reach users or their data: production deploys,
+// backups, the uptime watch, payments, and publishing. Staging never counts.
+const STAGING = /staging/i;
+const MATTERS = /deploy|backup|uptime|stripe|payment|billing|publish|reconcile|weekly batch/i;
+
 /**
- * Failed runs of the jobs that keep Plot running, one line per job. Failed
- * checks on a pull request are counted, not listed: a red check on work in
- * progress is the check doing its job.
+ * Failed runs of Plot's own jobs, one entry per job.
+ *   listed:    still failing at the end of the week, or a job that matters
+ *              (see MATTERS) that failed at all. Repeats are one line.
+ *   recovered: jobs that failed and then passed, and do not matter. A count.
+ * Never listed: pull request checks, GitHub's own runs, cancelled runs,
+ * Staging jobs, and jobs that have since been switched off.
  *
  * @param {object[]} runs [{ workflow, event, conclusion, createdAt, url, switchedOff }], any order
  */
 export const summarizeFailures = (runs) => {
   const byWorkflow = new Map();
-  let prFailures = 0;
   for (const run of [...(runs || [])].sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))) {
-    // 'dynamic' is GitHub's own work (Dependabot updates, its code scan), not
-    // one of Plot's jobs.
-    if (run.event === 'dynamic') continue;
-    if (run.event === 'pull_request' || run.event === 'pull_request_target') {
-      if (run.conclusion === 'failure') prFailures += 1;
-      continue;
-    }
+    if (run.event === 'dynamic' || run.event === 'pull_request' || run.event === 'pull_request_target') continue;
     if (!['success', 'failure', 'timed_out'].includes(run.conclusion)) continue;
-    const entry = byWorkflow.get(run.workflow) || { workflow: run.workflow, failed: 0, lastFailureUrl: null, latest: null, off: false };
-    if (run.conclusion !== 'success') { entry.failed += 1; entry.lastFailureUrl = run.url; }
+    const entry = byWorkflow.get(run.workflow) || { workflow: run.workflow, failed: 0, url: null, latest: null, off: false };
+    if (run.conclusion !== 'success') { entry.failed += 1; entry.url = run.url; }
     entry.latest = run.conclusion;
     entry.off = !!run.switchedOff;
     byWorkflow.set(run.workflow, entry);
   }
-  const jobs = [...byWorkflow.values()].filter((e) => e.failed).map((e) => ({
-    workflow: e.workflow,
-    failed: e.failed,
-    url: e.lastFailureUrl,
-    recovered: e.latest === 'success',
-    switchedOff: e.off,
-  })).sort((a, b) => Number(a.recovered || a.switchedOff) - Number(b.recovered || b.switchedOff) || b.failed - a.failed);
-  return { jobs, prFailures };
+  const listed = [];
+  let recovered = 0;
+  for (const e of byWorkflow.values()) {
+    if (!e.failed || e.off || STAGING.test(e.workflow)) continue;
+    const stillFailing = e.latest !== 'success';
+    if (stillFailing || MATTERS.test(e.workflow)) listed.push({ workflow: e.workflow, failed: e.failed, url: e.url, stillFailing });
+    else recovered += 1;
+  }
+  listed.sort((a, b) => Number(b.stillFailing) - Number(a.stillFailing) || b.failed - a.failed);
+  return { listed, recovered, needLook: listed.filter((j) => j.stillFailing).length };
+};
+
+/** "Everything that matters ran." or "2 things need a look." */
+export const healthVerdict = ({ runs, incidents }) => {
+  if (!runs?.ok && !incidents?.ok) return 'Health could not be checked this week.';
+  const failing = runs?.ok ? summarizeFailures(runs.data.week).needLook : 0;
+  const open = incidents?.ok ? incidents.data.filter((i) => i.open).length : 0;
+  const total = failing + open;
+  return total ? `${plural(total, 'thing')} need${total === 1 ? 's' : ''} a look.` : 'Everything that matters ran.';
 };
 
 /**
  * @param {object} input
- *   runs:      source result; data { week: runs[], minutesThisMonth, monthLabel }
+ *   runs:      source result; data { week: runs[], minutesThisMonth, monthLabel, actionsUrl }
  *   incidents: source result; data [{ title, url, open }]
  *   database:  source result; data { bytes, limitBytes }
  *   minutesTarget: number
+ *   issuesUrl: where the urgent alerts are listed
  */
-export const healthSection = ({ runs, incidents, database, minutesTarget = 2000 }) => {
-  const section = { id: 'health', title: 'Health', source: 'GitHub, Supabase', blocks: [] };
+export const healthSection = ({ runs, incidents, database, minutesTarget = 2000, issuesUrl = null }) => {
+  const blocks = [{ kind: 'note', tone: 'plain', text: healthVerdict({ runs, incidents }) }];
+  const items = [];
+  let moreLink = null;
+  // The alerts line below takes one of the five places when there is one.
+  const room = MAX_ITEMS - (incidents?.ok && incidents.data.length ? 1 : 0);
 
-  if (!runs?.ok) {
-    section.blocks.push(unavailable(runs, 'the list of automated jobs'));
-  } else {
-    const { jobs, prFailures } = summarizeFailures(runs.data.week);
-    if (jobs.length) {
-      section.blocks.push({
-        kind: 'list',
-        heading: 'Automated jobs that failed',
-        items: jobs.slice(0, 8).map((job) => ({
-          text: `${job.workflow}: failed ${job.failed === 1 ? 'once' : `${job.failed} times`}`,
-          detail: job.switchedOff
-            ? 'This job is switched off now, so it cannot fail again.'
-            : job.recovered
-              ? 'It did not matter: the most recent run worked.'
-              : 'Still failing: its most recent run failed too.',
-          links: job.url ? [{ label: 'Open the run', href: job.url }] : [],
-        })),
-        more: jobs.length > 8 ? { text: `and ${jobs.length - 8} more, all working again` } : null,
+  if (runs?.ok) {
+    const { listed } = summarizeFailures(runs.data.week);
+    for (const job of listed.slice(0, room)) {
+      items.push({
+        text: `${job.workflow}: failed ${job.failed === 1 ? 'once' : `${job.failed} times`}`,
+        meta: job.stillFailing ? 'Still failing' : 'Working again',
+        links: job.url ? [{ label: 'Open', href: job.url }] : [],
       });
-    } else {
-      section.blocks.push({ kind: 'note', tone: 'quiet', text: 'No automated job failed this week.' });
     }
-    if (prFailures) section.blocks.push({ kind: 'note', tone: 'quiet', text: `${plural(prFailures, 'check')} failed on changes that were still being worked on. That is the checks doing their job.` });
+    moreLink = more(listed.length, room, 'on the Actions page', runs.data.actionsUrl);
   }
-
-  if (!incidents?.ok) {
-    section.blocks.push(unavailable(incidents, 'the list of urgent alerts'));
-  } else if (incidents.data.length) {
+  if (incidents?.ok && incidents.data.length) {
+    const open = incidents.data.filter((i) => i.open).length;
     const restarts = incidents.data.filter((i) => /restart/i.test(i.title)).length;
-    section.blocks.push({
-      kind: 'list',
-      heading: `Urgent alerts (${incidents.data.length})${restarts ? `, including ${plural(restarts, 'database restart')}` : ''}`,
-      items: incidents.data.slice(0, 8).map((i) => ({
-        text: clip(i.title, 120),
-        detail: i.open ? 'Still open.' : 'Closed.',
-        links: [{ label: 'Open', href: i.url }],
-      })),
-      more: incidents.data.length > 8 ? { text: `and ${incidents.data.length - 8} more` } : null,
+    items.push({
+      text: `${plural(incidents.data.length, 'urgent alert')}, ${open ? `${open} still open` : 'all closed'}${restarts ? `, ${plural(restarts, 'database restart')}` : ''}`,
+      links: issuesUrl ? [{ label: 'Open', href: issuesUrl }] : [],
     });
-  } else {
-    section.blocks.push({ kind: 'note', tone: 'quiet', text: 'No urgent alerts and no database restarts this week.' });
   }
+  if (items.length) blocks.push({ kind: 'list', items, more: moreLink });
+
+  const quiet = [];
+  if (runs?.ok) {
+    const { recovered } = summarizeFailures(runs.data.week);
+    if (recovered) quiet.push(`${plural(recovered, 'other job')} failed and recovered by ${recovered === 1 ? 'itself' : 'themselves'}.`);
+  } else {
+    quiet.push(`Automated jobs: ${unavailable(runs)}`);
+  }
+  if (quiet.length) blocks.push({ kind: 'note', tone: 'quiet', text: quiet.join(' ') });
 
   const rows = [];
   if (runs?.ok && runs.data.minutesThisMonth != null) {
     const used = Math.round(runs.data.minutesThisMonth);
-    rows.push({
-      label: `GitHub Actions minutes in ${runs.data.monthLabel}`,
-      value: `about ${num(used)} of ${num(minutesTarget)}`,
-      note: used > minutesTarget ? 'Over the target.' : 'Inside the target.',
-    });
+    rows.push({ label: `Actions minutes, ${runs.data.monthLabel} (estimate)`, value: `${num(used)} of ${num(minutesTarget)}`, note: used > minutesTarget ? 'over' : null });
   }
   if (database?.ok) {
-    rows.push({
-      label: 'Database size',
-      value: database.data.limitBytes ? `${megabytes(database.data.bytes)} of ${megabytes(database.data.limitBytes)}` : megabytes(database.data.bytes),
-    });
+    rows.push({ label: 'Database size', value: database.data.limitBytes ? `${megabytes(database.data.bytes)} of ${megabytes(database.data.limitBytes)}` : megabytes(database.data.bytes) });
   }
-  if (rows.length) section.blocks.push({ kind: 'stats', rows });
-  if (runs?.ok && runs.data.minutesThisMonth != null) {
-    section.blocks.push({ kind: 'note', tone: 'quiet', text: 'Minutes are an estimate from how long each job ran, with Mac jobs counted ten times. Nothing is billed while the code is public.' });
-  }
-  if (database && !database.ok) section.blocks.push(unavailable(database, 'the database size'));
-  return section;
+  if (rows.length) blocks.push({ kind: 'stats', rows });
+  return { id: 'health', title: 'Health', blocks };
 };
 
-// ── 7. Needs you ────────────────────────────────────────────────────────────
+// ── Needs you ───────────────────────────────────────────────────────────────
 
 /**
+ * The only part of the email that asks anything of her, so it goes first.
+ *
  * @param {object} linear source result; data { items: [{ title, url }], boardUrl }
  */
 export const needsYouSection = (linear) => {
-  const section = { id: 'needs-you', title: 'Needs you', source: 'Linear', blocks: [] };
-  if (!linear?.ok) {
-    section.blocks.push(unavailable(linear, 'Linear tickets labelled Review'));
-    return section;
-  }
+  const section = { id: 'needs-you', title: 'Needs you' };
+  if (!linear?.ok) return { ...section, collapsed: unavailable(linear) };
   const items = linear.data.items || [];
-  if (!items.length) {
-    section.blocks.push({ kind: 'note', tone: 'quiet', text: 'Nothing needs you this week.' });
-    return section;
-  }
-  section.blocks.push({
-    kind: 'list',
-    items: items.slice(0, 5).map((item) => ({ text: clip(item.title, 140), href: item.url })),
-    more: items.length > 5 ? { text: `and ${items.length - 5} more labelled Review`, href: linear.data.boardUrl } : null,
-  });
-  return section;
+  if (!items.length) return { ...section, collapsed: 'Nothing needs you this week.' };
+  return {
+    ...section,
+    blocks: [{
+      kind: 'list',
+      items: items.slice(0, MAX_ITEMS).map((item) => ({ text: clip(item.title, 110), href: item.url })),
+      more: more(items.length, MAX_ITEMS, 'labelled Review', linear.data.boardUrl),
+    }],
+  };
 };
+
+/** The three lines under the title: money, people, and the health verdict. */
+export const summaryLines = (results) => [
+  { label: 'Money', text: moneyLine(results.stripe) },
+  { label: 'People', text: peopleLine(results.people) },
+  { label: 'Health', text: healthVerdict({ runs: results.runs, incidents: results.incidents }) },
+];

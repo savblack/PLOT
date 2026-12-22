@@ -1,5 +1,10 @@
-// Turns the report's sections (sections.mjs) into one HTML email and one
+// Turns the report (weekly-report.mjs buildReport) into one HTML email and one
 // plain-text copy of it.
+//
+// It is built to be short: a three-line summary, then compact sections. A
+// section with nothing to say is one gray line, and a number sits on one row
+// with last week's beside it. Keep it that way; see the length budget at the
+// top of sections.mjs.
 //
 // Plot's look, for an email client: cream ground, soft charcoal ink, one
 // surface card, hairlines for structure. The accent is used once, on the
@@ -37,49 +42,43 @@ const link = (href, label) => {
   return `<a href="${esc(safe)}" style="color:${ACCENT_TEXT};text-decoration:underline;">${esc(label)}</a>`;
 };
 
+const small = `font-family:${SANS};font-size:13px;line-height:18px;color:${MUTED};`;
+
 const statsBlock = (block) => {
-  const rows = block.rows.map((row, i) => {
-    const last = i === block.rows.length - 1;
-    const border = last ? '' : `border-bottom:1px solid ${HAIRLINE};`;
+  const rows = block.rows.map((row) => {
     const aside = row.previous != null ? `last week ${esc(row.previous)}` : esc(row.note || '');
     return `<tr>
-<td style="padding:10px 0;${border}font-family:${SANS};font-size:15px;line-height:22px;color:${SECONDARY};">${esc(row.label)}</td>
-<td align="right" style="padding:10px 0 10px 12px;${border}font-family:${SANS};font-size:15px;line-height:22px;color:${INK};font-weight:600;white-space:nowrap;">${esc(row.value)}${aside ? `<br><span style="font-size:13px;line-height:18px;font-weight:400;color:${MUTED};">${aside}</span>` : ''}</td>
+<td style="padding:3px 0;font-family:${SANS};font-size:14px;line-height:20px;color:${SECONDARY};">${esc(row.label)}</td>
+<td align="right" style="padding:3px 0 3px 10px;font-family:${SANS};font-size:14px;line-height:20px;color:${INK};font-weight:600;white-space:nowrap;">${esc(row.value)}${aside ? ` <span style="font-size:12px;font-weight:400;color:${MUTED};">${aside}</span>` : ''}</td>
 </tr>`;
   }).join('\n');
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px;">${rows}</table>`;
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 6px;">${rows}</table>`;
 };
 
 const listBlock = (block) => {
-  const heading = block.heading
-    ? `<p style="margin:14px 0 6px;font-family:${SANS};font-size:13px;line-height:18px;font-weight:600;letter-spacing:0.02em;color:${SECONDARY};">${esc(block.heading)}</p>`
-    : '';
   const items = block.items.map((item) => {
     const main = item.href ? link(item.href, item.text) : esc(item.text);
-    const meta = item.meta ? `<br><span style="font-size:13px;line-height:18px;color:${MUTED};">${esc(item.meta)}</span>` : '';
-    const detail = item.detail ? `<br><span style="font-size:14px;line-height:20px;color:${SECONDARY};">${esc(item.detail)}</span>` : '';
+    const meta = item.meta ? ` <span style="font-size:12px;color:${MUTED};">${esc(item.meta)}</span>` : '';
+    const detail = item.detail ? `<br><span style="font-size:13px;line-height:18px;color:${SECONDARY};">${esc(item.detail)}</span>` : '';
     const links = item.links?.length
-      ? ` <span style="font-size:13px;line-height:18px;color:${MUTED};white-space:nowrap;">${item.links.map((l) => link(l.href, l.label)).join(' · ')}</span>`
+      ? ` <span style="font-size:12px;color:${MUTED};white-space:nowrap;">${item.links.map((l) => link(l.href, l.label)).join(' · ')}</span>`
       : '';
-    return `<tr><td style="padding:8px 0;border-bottom:1px solid ${HAIRLINE};font-family:${SANS};font-size:15px;line-height:22px;color:${INK};">${main}${links}${meta}${detail}</td></tr>`;
+    return `<tr><td width="14" valign="top" style="padding:3px 0;font-family:${SANS};font-size:14px;line-height:20px;color:${MUTED};">&bull;</td><td style="padding:3px 0;font-family:${SANS};font-size:14px;line-height:20px;color:${INK};">${main}${links}${meta}${detail}</td></tr>`;
   }).join('\n');
   const more = block.more
-    ? `<p style="margin:8px 0 0;font-family:${SANS};font-size:13px;line-height:18px;color:${MUTED};">${block.more.href ? link(block.more.href, block.more.text) : esc(block.more.text)}</p>`
+    ? `<p style="margin:2px 0 6px 14px;${small}">${block.more.href ? link(block.more.href, block.more.text) : esc(block.more.text)}</p>`
     : '';
-  const footnote = block.footnote
-    ? `<p style="margin:8px 0 0;font-family:${SANS};font-size:13px;line-height:18px;color:${MUTED};">${esc(block.footnote)}</p>`
+  const table = block.items.length
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 4px;">${items}</table>`
     : '';
-  return `${heading}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 6px;">${items}</table>${more}${footnote}`;
+  return `${table}${more}`;
 };
 
-const noteBlock = (block) => {
-  const color = block.tone === 'quiet' ? MUTED : INK;
-  const size = block.tone === 'quiet' ? 'font-size:14px;line-height:21px;' : 'font-size:15px;line-height:23px;';
-  const frame = block.tone === 'warn'
-    ? `padding:10px 12px;background:${BG};border:1px solid ${HAIRLINE};border-radius:8px;`
-    : '';
-  return `<p style="margin:0 0 10px;${frame}font-family:${SANS};${size}color:${color};">${esc(block.text)}</p>`;
-};
+const noteBlock = (block) => (
+  block.tone === 'quiet'
+    ? `<p style="margin:0 0 6px;${small}">${esc(block.text)}</p>`
+    : `<p style="margin:0 0 6px;font-family:${SANS};font-size:14px;line-height:20px;font-weight:600;color:${INK};">${esc(block.text)}</p>`
+);
 
 const blockHtml = (block) => (
   block.kind === 'stats' ? statsBlock(block)
@@ -87,13 +86,24 @@ const blockHtml = (block) => (
       : noteBlock(block)
 );
 
-const sectionHtml = (section, index) => `<tr><td style="padding:22px 28px 14px;${index ? `border-top:1px solid ${HAIRLINE};` : ''}">
-<h2 style="margin:0 0 10px;font-family:${DISPLAY};font-size:19px;line-height:25px;font-weight:700;letter-spacing:-0.02em;color:${INK};">${index + 1}. ${esc(section.title)}</h2>
-${section.blocks.map(blockHtml).join('\n')}
-</td></tr>`;
+const heading = (title) => `<h2 style="margin:0 0 4px;font-family:${DISPLAY};font-size:16px;line-height:22px;font-weight:700;letter-spacing:-0.01em;color:${INK};">${esc(title)}</h2>`;
+
+const cell = (inner, first) => `<tr><td style="padding:12px 20px 8px;${first ? '' : `border-top:1px solid ${HAIRLINE};`}">${inner}</td></tr>`;
+
+// A section with nothing to say: its name and one gray line, on one row.
+const sectionHtml = (section, index) => (
+  section.collapsed
+    ? cell(`<p style="margin:0 0 4px;${small}"><span style="font-weight:600;color:${SECONDARY};">${esc(section.title)}.</span> ${esc(section.collapsed)}</p>`, index === 0)
+    : cell(`${heading(section.title)}\n${section.blocks.map(blockHtml).join('\n')}`, index === 0)
+);
+
+const summaryHtml = (lines) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${(lines || []).map((line) => `<tr>
+<td width="62" valign="top" style="padding:2px 0;font-family:${SANS};font-size:14px;line-height:20px;color:${MUTED};">${esc(line.label)}</td>
+<td style="padding:2px 0;font-family:${SANS};font-size:14px;line-height:20px;color:${INK};">${esc(line.text)}</td>
+</tr>`).join('\n')}</table>`;
 
 /**
- * @param {object} report { weekLabel, sections, sources: string[], generatedLabel }
+ * @param {object} report { subject, preheader, weekLabel, summary, sections, footer }
  * @returns {string} a full HTML document
  */
 export const renderHtml = (report) => `<!doctype html>
@@ -107,20 +117,22 @@ export const renderHtml = (report) => `<!doctype html>
 <body style="margin:0;padding:0;background:${BG};">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;">${esc(report.preheader || '')}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${BG};">
-<tr><td align="center" style="padding:24px 12px 32px;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:640px;">
-<tr><td style="padding:0 4px 14px;">
-<p style="margin:0;font-family:${DISPLAY};font-size:26px;line-height:30px;font-weight:700;letter-spacing:-0.04em;color:${INK};">plot</p>
-<div style="width:36px;height:3px;margin:8px 0 12px;background:${ACCENT};border-radius:2px;font-size:0;line-height:0;">&nbsp;</div>
-<h1 style="margin:0;font-family:${DISPLAY};font-size:24px;line-height:30px;font-weight:700;letter-spacing:-0.03em;color:${INK};">Your week at Plot</h1>
-<p style="margin:4px 0 0;font-family:${SANS};font-size:14px;line-height:20px;color:${MUTED};">${esc(report.weekLabel)}</p>
+<tr><td align="center" style="padding:16px 10px 20px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;">
+<tr><td style="padding:0 4px 10px;">
+<p style="margin:0;font-family:${DISPLAY};font-size:22px;line-height:26px;font-weight:700;letter-spacing:-0.04em;color:${INK};">plot</p>
+<div style="width:32px;height:3px;margin:6px 0 8px;background:${ACCENT};border-radius:2px;font-size:0;line-height:0;">&nbsp;</div>
+<h1 style="margin:0;font-family:${DISPLAY};font-size:19px;line-height:24px;font-weight:700;letter-spacing:-0.02em;color:${INK};">Your week at Plot <span style="font-family:${SANS};font-size:13px;font-weight:400;letter-spacing:0;color:${MUTED};">${esc(report.weekLabel)}</span></h1>
 </td></tr>
-<tr><td style="background:${SURFACE};border:1px solid ${HAIRLINE};border-radius:14px;">
+<tr><td style="padding:0 4px 10px;">
+${summaryHtml(report.summary)}
+</td></tr>
+<tr><td style="background:${SURFACE};border:1px solid ${HAIRLINE};border-radius:12px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
 ${report.sections.map(sectionHtml).join('\n')}
 </table>
 </td></tr>
-<tr><td style="padding:16px 4px 0;font-family:${SANS};font-size:12px;line-height:18px;color:${MUTED};">
+<tr><td style="padding:10px 4px 0;font-family:${SANS};font-size:12px;line-height:17px;color:${MUTED};">
 ${esc(report.footer)}
 </td></tr>
 </table>
@@ -136,7 +148,6 @@ const blockText = (block) => {
   }
   if (block.kind === 'list') {
     const lines = [];
-    if (block.heading) lines.push(`  ${block.heading}`);
     for (const item of block.items) {
       lines.push(`  - ${item.text}${item.meta ? ` (${item.meta})` : ''}`);
       if (item.detail) lines.push(`    ${item.detail}`);
@@ -145,7 +156,6 @@ const blockText = (block) => {
       for (const l of item.links || []) if (safeHref(l.href)) lines.push(`    ${l.label}: ${l.href}`);
     }
     if (block.more) lines.push(`  ${block.more.text}${safeHref(block.more.href) ? `: ${block.more.href}` : ''}`);
-    if (block.footnote) lines.push(`  ${block.footnote}`);
     return lines.join('\n');
   }
   return `  ${block.text}`;
@@ -153,13 +163,14 @@ const blockText = (block) => {
 
 /** The same report as plain text, for mail clients that do not show HTML. */
 export const renderText = (report) => [
-  'Your week at Plot',
-  report.weekLabel,
+  `Your week at Plot, ${report.weekLabel}`,
   '',
-  ...report.sections.flatMap((section, i) => [
-    `${i + 1}. ${section.title.toUpperCase()}`,
-    ...section.blocks.map(blockText),
-    '',
-  ]),
+  ...(report.summary || []).map((line) => `${line.label}: ${line.text}`),
+  '',
+  ...report.sections.flatMap((section) => (
+    section.collapsed
+      ? [`${section.title.toUpperCase()}: ${section.collapsed}`, '']
+      : [section.title.toUpperCase(), ...section.blocks.map(blockText).filter(Boolean), '']
+  )),
   report.footer,
 ].join('\n');

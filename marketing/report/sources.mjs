@@ -3,8 +3,8 @@
 // Each loader either returns data or throws. weekly-report.mjs wraps every
 // call in soft(), so a loader that throws costs its own section one line and
 // the email still sends. A loader whose key is missing throws NotConnected
-// with a sentence saying what to add, which the email shows as "Not connected
-// yet".
+// naming what is missing in a few words (the email shows it on one line as
+// "Not connected yet. Needs ..."; the how-to is in docs/ops/gtm-automations.md).
 //
 // Cost, once a week: one production database read (the week's
 // marketing_posts), one Supabase Management API call (database size, which
@@ -108,7 +108,8 @@ const stripeList = async (key, path, params, maxPages = 10) => {
 export const loadStripe = async (env, window) => {
   const key = env.STRIPE_REPORT_KEY;
   if (!key) {
-    throw new NotConnected('It needs a read-only Stripe key saved as the GitHub secret STRIPE_REPORT_KEY (a restricted key with Read on Subscriptions and Invoices, nothing else).');
+    // A restricted key with Read on Subscriptions and Invoices, nothing else.
+    throw new NotConnected('the GitHub secret STRIPE_REPORT_KEY (a read-only Stripe key)');
   }
   const since = String(Math.floor(window.prevStart.getTime() / 1000));
   const [subscriptions, invoices] = await Promise.all([
@@ -185,7 +186,7 @@ export const shapePeople = (row) => {
 const hogql = async (env, query) => {
   const key = env.POSTHOG_PERSONAL_API_KEY;
   if (!key) {
-    throw new NotConnected('It needs the PostHog personal API key saved as the GitHub secret POSTHOG_PERSONAL_API_KEY (the same key that is in the main .env).');
+    throw new NotConnected('the GitHub secret POSTHOG_PERSONAL_API_KEY');
   }
   const body = await getJson(POSTHOG, {
     method: 'POST',
@@ -237,7 +238,7 @@ export const shapePost = (row) => ({
 export const loadPosts = async (env, window) => {
   const base = env.SUPABASE_URL || env.VITE_SUPABASE_URL;
   const key = env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SERVICE_KEY;
-  if (!base || !key) throw new NotConnected('It needs the Supabase address and service key the other marketing jobs already use.');
+  if (!base || !key) throw new NotConnected('the Supabase address and service key');
   const query = new URLSearchParams({
     select: 'id,post_type,status,slug,scheduled_for,error,title:copy->>page_title,publications:marketing_post_publications(platform,status,error)',
     order: 'scheduled_for.asc',
@@ -262,7 +263,7 @@ const BUFFER = 'https://api.buffer.com';
 
 const bufferQuery = async (env, query) => {
   const key = env.BUFFER_API_KEY;
-  if (!key) throw new NotConnected('It needs the Buffer key the marketing jobs already use (BUFFER_API_KEY).');
+  if (!key) throw new NotConnected('the Buffer key (BUFFER_API_KEY)');
   const res = await fetch(BUFFER, {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
@@ -338,8 +339,10 @@ export const waitingComments = (nodes) => (nodes || [])
 // Buffer reads comments through its "engagements" API, and the key Plot uses
 // was issued without that permission (checked 2026-12-22: the API answers
 // INSUFFICIENT_SCOPE, required engagements:read). Until a key with it exists
-// this throws NotConnected and the email says so. It is not faked.
-export const COMMENTS_NEED = 'Buffer can read comments, but the key Plot uses was made without that permission. It needs a new Buffer API key that includes "engagements:read", saved over BUFFER_API_KEY in GitHub. Buffer may only offer that on a paid plan.';
+// this throws NotConnected and the email says so. It is not faked. The fix is
+// a new Buffer API key that includes it, saved over BUFFER_API_KEY in GitHub;
+// Buffer may only offer that on a paid plan.
+export const COMMENTS_NEED = 'a Buffer key that can read comments (engagements:read)';
 
 export const loadComments = async (env) => {
   const org = await bufferOrg(env);
@@ -383,13 +386,20 @@ const GITHUB = 'https://api.github.com';
 
 const github = async (env, path) => {
   const token = env.GITHUB_TOKEN || env.GH_TOKEN;
-  if (!token) throw new NotConnected('It needs a GitHub token (the weekly job supplies one by itself).');
+  if (!token) throw new NotConnected('a GitHub token');
   return getJson(`${GITHUB}${path}`, {
     headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
   }, 'GitHub');
 };
 
 const repoOf = (env) => env.GITHUB_REPOSITORY || 'savblack/PLOT';
+
+const USER_FACING_LOOKUPS = 30;
+
+/** True when a pull request's changed files include one of the three apps (tests aside). */
+export const touchesApps = (files) => (files || []).some((f) => (
+  /^apps\/(web|mobile|website)\//.test(f?.filename || '') && !/(^|\/)(tests?|__tests__|stories)\/|\.(test|stories)\./.test(f.filename)
+));
 
 export const loadMergedPrs = async (env, window) => {
   const repo = repoOf(env);
@@ -403,8 +413,20 @@ export const loadMergedPrs = async (env, window) => {
     }
     if ((body?.items || []).length < 100) break;
   }
+  const merged = prs.filter((pr) => !pr.mergedAt || inWindow(pr.mergedAt, window.start, window.end));
+  // The report lists at most five changes a person using Plot would notice.
+  // For the feat and fix pull requests that could be one of them, look at
+  // which files changed: only apps/web, apps/mobile and apps/website count.
+  // Capped, and a failed lookup just leaves the title to decide.
+  const candidates = merged.filter((pr) => /^(feat|fix)\b/i.test(pr.title)).slice(0, USER_FACING_LOOKUPS);
+  await Promise.all(candidates.map(async (pr) => {
+    try {
+      const files = await github(env, `/repos/${repo}/pulls/${pr.number}/files?per_page=100`);
+      pr.userFacing = touchesApps(files);
+    } catch { /* leave it undecided */ }
+  }));
   return {
-    prs: prs.filter((pr) => !pr.mergedAt || inWindow(pr.mergedAt, window.start, window.end)),
+    prs: merged,
     listUrl: `https://github.com/${repo}/pulls?q=${encodeURIComponent(`is:pr is:merged merged:>=${since.slice(0, 10)}`)}`,
   };
 };
@@ -473,6 +495,7 @@ export const loadRuns = async (env, window) => {
     week: runs.filter((r) => inWindow(r.createdAt, window.start, window.end)),
     minutesThisMonth: estimateMinutes(runs.filter((r) => inWindow(r.createdAt, monthStart, window.end))),
     monthLabel: monthStart.toLocaleString('en-US', { month: 'long', timeZone: 'UTC' }),
+    actionsUrl: `https://github.com/${repo}/actions?query=${encodeURIComponent('is:failure')}`,
   };
 };
 
@@ -494,7 +517,7 @@ export const loadDatabaseSize = async (env) => {
   const token = env.SUPABASE_ACCESS_TOKEN;
   const base = env.SUPABASE_URL || env.VITE_SUPABASE_URL;
   const ref = /^https:\/\/([a-z0-9]{20})\.supabase\.co/.exec(String(base || ''))?.[1];
-  if (!token || !ref) throw new NotConnected('It needs the Supabase access token the deploy job already uses (SUPABASE_ACCESS_TOKEN).');
+  if (!token || !ref) throw new NotConnected('the Supabase access token (SUPABASE_ACCESS_TOKEN)');
   const rows = await getJson(`https://api.supabase.com/v1/projects/${ref}/database/query`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -510,7 +533,8 @@ export const loadDatabaseSize = async (env) => {
 export const loadNeedsYou = async (env) => {
   const key = env.LINEAR_API_KEY;
   if (!key) {
-    throw new NotConnected('It needs a Linear API key saved as the GitHub secret LINEAR_API_KEY (Linear, Settings, Security and access, Personal API keys; read access is enough).');
+    // Linear, Settings, Security and access, Personal API keys. Read is enough.
+    throw new NotConnected('the GitHub secret LINEAR_API_KEY (a read-only Linear key)');
   }
   const query = `query {
     organization { urlKey }
