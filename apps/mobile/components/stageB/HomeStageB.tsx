@@ -28,7 +28,7 @@ import { titleForView } from '@plot/core/navigation.js';
 import { localDateStr } from '@plot/core/date.js';
 import {
   countOwnTitles, deriveHomeSetup, episodesOutToday, greetingPart, homeDateLine, homeForYouPicks,
-  homeStageBMode, homeUpNextRows, outThisWeek, railTitles, runtimeLabel, savedSeed, serviceForTitle,
+  homeSetupKey, homeStageBMode, homeUpNextRows, parseHomeSetup, serialiseHomeSetup, outThisWeek, railTitles, runtimeLabel, savedSeed, serviceForTitle,
   serviceNames, upNextText, weekdayShort, HOME_SETUP_TITLE_TARGET,
   type HomeSetupStep, type HomeUpNextRow,
 } from '@plot/core/homeStageB.js';
@@ -36,6 +36,7 @@ import { useHomeRailSources, useHomeUpNextDetails } from '@plot/core/useHomeStag
 import { useHomeSetupAlerts } from '@plot/core/useHomeSetupAlerts.js';
 import { usePushAlerts } from '@plot/core/usePushAlerts.js';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
+import { COMMON } from '@plot/core/copy/common.js';
 import { ONBOARDING_FLOW } from '@plot/core/copy/onboardingFlow.js';
 import { PUSH_ALERTS } from '@plot/core/copy/pushAlerts.js';
 import { tmdb } from '../../lib/tmdb';
@@ -55,6 +56,7 @@ import { useDialog } from '../Dialog';
 import Icon from '../Icon';
 import ServicesSheet, { type Service } from './ServicesSheet';
 import HomeFeedStageB from './HomeFeedStageB';
+import { useHomeTopCard } from './HomeTopCard';
 import HomeShelvesStageB from './HomeShelvesStageB';
 import { ImageCard, PosterShelf, type ShelfTile } from './HomeSections';
 import { forYouPrefsKey, hideCard, parseForYouPrefs, serialiseForYouPrefs, starsByTitle } from '@plot/core/forYou.js';
@@ -99,8 +101,27 @@ export default function HomeStageB() {
   // Until the lists and the alerts choice have loaded nobody is "new": the
   // card would flash for someone who finished it long ago.
   const settled = listsReady && !history.loading && !alerts.loading;
-  // The phone card has no close button, so nothing is ever dismissed here.
-  const mode: Mode = settled ? homeStageBMode({ setup, state: { dismissed: false }, titlesCount }) : 'returning';
+  // The X on the card, stored per account as web stores it (homeSetupKey).
+  // Without it someone who never picked services or turned on alerts kept
+  // the card for good and never reached Finishing touches or Rate Plot.
+  const [setupDismissed, setSetupDismissed] = useState<{ userId: string; dismissed: boolean } | null>(null);
+  useEffect(() => {
+    if (!userId) return undefined;
+    let alive = true;
+    void readStorage(homeSetupKey(userId)).then(raw => {
+      if (alive) setSetupDismissed({ userId, dismissed: parseHomeSetup(raw).dismissed });
+    });
+    return () => { alive = false; };
+  }, [userId]);
+  const dismissedRead = setupDismissed?.userId === userId;
+  const dismissed = dismissedRead && setupDismissed.dismissed;
+  const dismissSetup = useCallback(() => {
+    if (!userId) return;
+    setSetupDismissed({ userId, dismissed: true });
+    void writeStorage(homeSetupKey(userId), serialiseHomeSetup({ dismissed: true }));
+    track(EVENTS.HOME_SETUP_DISMISSED, { done_count: setup.doneCount });
+  }, [userId, setup.doneCount]);
+  const mode: Mode = settled && dismissedRead ? homeStageBMode({ setup, state: { dismissed }, titlesCount }) : 'returning';
   const isNew = mode !== 'returning';
   const [servicesOpen, setServicesOpen] = useState(false);
   const [alertsBusy, setAlertsBusy] = useState(false);
@@ -222,7 +243,15 @@ export default function HomeStageB() {
     () => (mode === 'returning' && railOwned ? homeForYouPicks({ forYou: recs.forYou, because: recs.because, popular: sources.popular, owned: railOwned }) : []),
     [mode, railOwned, recs.forYou, recs.because, sources.popular],
   );
-  const [view, setView] = useState<'feed' | 'page'>('feed');
+  // The one card at the top of Home (HomeTopCard.tsx). null until the person
+  // picks: Home then opens on the Up next cards, unless a card that should be
+  // seen now (an import, a first week of Premium) is waiting on the page.
+  const topCard = useHomeTopCard({ settled: settled && dismissedRead, setupDone: setup.allDone || dismissed, titlesCount });
+  const [view, setView] = useState<'feed' | 'page' | null>(null);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- latched, so closing the card does not swap the page for the feed under the reader
+    if (view === null && topCard.ready && topCard.opensPage) setView('page');
+  }, [view, topCard.ready, topCard.opensPage]);
   const [pickIndex, setPickIndex] = useState(0);
   const pick = picks.length ? picks[pickIndex % picks.length] : null;
   const pickKey = pick ? recKey(pick.item.media_type, pick.item.id) : '';
@@ -395,7 +424,7 @@ export default function HomeStageB() {
   // cards first (up to three); a swipe up past the last lands on this page, and
   // the pill at its top goes back. New accounts keep the page: setup comes first.
   const feedRows = mode === 'returning' ? upNextRows.slice(0, 3) : [];
-  if (feedRows.length > 0 && view === 'feed') {
+  if (feedRows.length > 0 && (view === 'feed' || (view === null && topCard.ready && !topCard.opensPage))) {
     return (
       <HomeFeedStageB
         rows={feedRows}
@@ -438,13 +467,20 @@ export default function HomeStageB() {
           <Text style={styles.lede}>{head.sub}</Text>
         </View>
 
+        {topCard.node}
+
         {isNew ? (
           <View style={styles.setup}>
             <View style={styles.setupHead}>
               <Text style={styles.shelfTitle} accessibilityRole="header">{H.setup.title}</Text>
-              <Text style={styles.setupCount} accessibilityLabel={H.setup.progress(setup.doneCount, setup.total)}>
-                {H.setup.progressShort(setup.doneCount, setup.total)}
-              </Text>
+              <View style={styles.setupEnd}>
+                <Text style={styles.setupCount} accessibilityLabel={H.setup.progress(setup.doneCount, setup.total)}>
+                  {H.setup.progressShort(setup.doneCount, setup.total)}
+                </Text>
+                <TouchableOpacity style={styles.setupClose} onPress={dismissSetup} accessibilityRole="button" accessibilityLabel={COMMON.dismiss} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                  <Icon name="close" size={16} color={colors.textSecondary} />
+                </TouchableOpacity>
+              </View>
             </View>
             <View style={styles.steps}>
               {setup.steps.map(step => (
@@ -747,6 +783,8 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
 
   setup: { gap: spacing.lg, paddingVertical: 20, paddingHorizontal: spacing.lg, borderWidth: 1, borderColor: colors.border, borderRadius: 24, backgroundColor: colors.surface },
   setupHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+  setupEnd: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  setupClose: { width: 28, height: 28, marginRight: -4, alignItems: 'center', justifyContent: 'center' },
   setupCount: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
   steps: { gap: 4 },
   step: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14, paddingHorizontal: spacing.lg, borderWidth: 1, borderColor: 'transparent', borderRadius: 16 },

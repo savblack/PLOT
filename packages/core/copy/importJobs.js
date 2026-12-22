@@ -84,6 +84,24 @@ export const IMPORT_JOBS = {
     progressLabel: 'Import progress',
   },
 
+  // ── Home's top card (22 Dec 2026, @plot/core/homeTopCards.js) ──
+  // One card for the import at the top of Home: running, done, needs a match,
+  // or stopped. The running line and the counts are the ones above.
+  // "import", not "history": TMDB brings a watchlist, lists and ratings.
+  topCard: {
+    runningTitle: (source) => `Your ${source} import is running`,
+    runningNote: 'Keep using Plot. This carries on in the background.',
+    doneTitle: (source) => `Your ${source} import is done`,
+    reviewTitle: (source) => `Your ${source} import is almost done`,
+    failedTitle: (source) => `Your ${source} import didn’t finish`,
+    // Under the reason on a stopped import: what to do about it.
+    failedNext: 'Try the file again from Import your history. If it stops a second time, tell us in Settings under Help and we’ll look into it.',
+    libraryCta: 'Open Library',
+    progress: (done, total) => `${Number(done).toLocaleString()} of ${Number(total).toLocaleString()}`,
+    // Spoken for the spinner while there is no count to show yet.
+    working: 'Import in progress',
+  },
+
   // ── Import page: finishing a job's leftovers ──
   review: {
     title: (source) => `Finish your ${source} import`,
