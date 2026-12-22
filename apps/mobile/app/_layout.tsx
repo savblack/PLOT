@@ -128,8 +128,8 @@ function RootMediaPanel() {
 function ThemeEntitlement({ signedIn }: { signedIn: boolean }) {
   // Premium themes are on for members and during every account's first 14
   // days (@plot/core/freeType.js premiumExtrasOn, the same rule as web).
-  const { premiumExtras } = useAppData();
-  const { setEntitlement, clearPremiumFamily } = useTheme();
+  const { premiumExtras, premiumStatus } = useAppData();
+  const { setEntitlement, applyPlanStatus } = useTheme();
   useEffect(() => {
     // Unknown (null) while the profile or the plan is still loading, including
     // a failed read: effectiveFamily keeps a stored Premium family then.
@@ -137,14 +137,13 @@ function ThemeEntitlement({ signedIn }: { signedIn: boolean }) {
     else setEntitlement(premiumExtras);
   }, [signedIn, premiumExtras, setEntitlement]);
   useEffect(() => {
-    // Known to be without Premium's extras (the 14 days ended, or Premium
-    // lapsed): back to Plot's default theme, and the Premium pick is cleared,
-    // not remembered (Savannah, 23 Dec 2026). Only for a signed-in account, so
-    // signing out does not wipe this phone's theme.
-    // TODO(theme-trial): switch to the shared core rule (themeAfterPlanChange,
-    // branch agent/2026-12-23-theme-trial) once it is on main.
-    if (signedIn && premiumExtras === false) clearPremiumFamily();
-  }, [signedIn, premiumExtras, clearPremiumFamily]);
+    // The 14 days are over without Premium (status 'ended'): a Premium theme
+    // goes back to Plot's default and the pick is cleared, not remembered
+    // (Savannah, 23 Dec 2026; core themeAfterPlanChange). Never on 'unknown'
+    // or 'off'. Only for a signed-in account, so signing out does not wipe
+    // this phone's theme.
+    if (signedIn) applyPlanStatus(premiumStatus);
+  }, [signedIn, premiumStatus, applyPlanStatus]);
   return null;
 }
 

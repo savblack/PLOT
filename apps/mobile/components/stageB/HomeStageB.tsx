@@ -56,6 +56,8 @@ import Icon from '../Icon';
 import ServicesSheet, { type Service } from './ServicesSheet';
 import HomeFeedStageB from './HomeFeedStageB';
 import { useHomeTopCard } from './HomeTopCard';
+import GlassSurface from '../GlassSurface';
+import { getLanguageModelStatus } from '../../modules/plot-language-model';
 import HomeShelvesStageB from './HomeShelvesStageB';
 import { ImageCard, PosterShelf, type ShelfTile } from './HomeSections';
 import { useUserArtwork } from '@plot/core/useUserArtwork.js';
@@ -112,9 +114,10 @@ export default function HomeStageB() {
 
   // The phone's own notifications first; if the phone says no, alerts inside
   // the app still turn on, so the step can always be finished.
-  const turnOnAlerts = useCallback(async () => {
-    if (alertsBusy) return;
-    if (!(await confirm({ title: PUSH_ALERTS.permissionTitle, message: PUSH_ALERTS.permissionBody, confirmLabel: PUSH_ALERTS.permissionYes, cancelLabel: PUSH_ALERTS.permissionNo }))) return;
+  // True when alerts are on at the end (the tips' reminders hint counts only then).
+  const turnOnAlerts = useCallback(async (): Promise<boolean> => {
+    if (alertsBusy) return false;
+    if (!(await confirm({ title: PUSH_ALERTS.permissionTitle, message: PUSH_ALERTS.permissionBody, confirmLabel: PUSH_ALERTS.permissionYes, cancelLabel: PUSH_ALERTS.permissionNo }))) return false;
     setAlertsBusy(true);
     let ok = false;
     try {
@@ -133,6 +136,7 @@ export default function HomeStageB() {
     }
     setAlertsBusy(false);
     if (ok) track(EVENTS.HOME_SETUP_STEP_COMPLETED, { step: 'alerts' });
+    return ok;
   }, [alertsBusy, confirm, notify, push, alerts]);
 
   const onStep = useCallback((id: HomeSetupStep['id']) => {
@@ -230,8 +234,26 @@ export default function HomeStageB() {
   // The one card at the top of Home (HomeTopCard.tsx). null until the person
   // picks: Home then opens on the Up next cards, unless a card that should be
   // seen now (an import, a first week of Premium) is waiting on the page.
-  const topCard = useHomeTopCard({ settled, setupDone: setup.allDone, titlesCount });
   const [view, setView] = useState<'feed' | 'page' | null>(null);
+  // The typed-sentence search lives on the Up next cards (HomeFeedStageB's
+  // Describe bar), and only where the phone's own model runs.
+  const [modelReady, setModelReady] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    getLanguageModelStatus().then(status => { if (alive) setModelReady(status === 'available'); }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  const hasFeed = mode === 'returning' && upNextRows.length > 0;
+  const openDescribe = useMemo(() => (modelReady && hasFeed ? () => setView('feed') : null), [modelReady, hasFeed]);
+  const topCard = useHomeTopCard({
+    settled,
+    setupDone: setup.allDone,
+    titlesCount,
+    alertsOn: alerts.loading ? undefined : alerts.on,
+    setupShowing: isNew,
+    turnOnAlerts,
+    describe: openDescribe,
+  });
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- latched, so closing the card does not swap the page for the feed under the reader
     if (view === null && topCard.ready && topCard.opensPage) setView('page');
@@ -451,32 +473,37 @@ export default function HomeStageB() {
           <Text style={styles.lede}>{head.sub}</Text>
         </View>
 
-        {topCard.node}
+        {/* The tip (or other top card) sits close above Get set up, not a page gap away. */}
+        {topCard.node || isNew ? (
+          <View style={styles.topGroup}>
+            {topCard.node}
 
-        {isNew ? (
-          <View style={styles.setup}>
-            <View style={styles.setupHead}>
-              <Text style={styles.shelfTitle} accessibilityRole="header">{H.setup.title}</Text>
-              <Text style={styles.setupCount} accessibilityLabel={H.setup.progress(setup.doneCount, setup.total)}>
-                {H.setup.progressShort(setup.doneCount, setup.total)}
-              </Text>
-            </View>
-            <View style={styles.steps}>
-              {setup.steps.map(step => (
-                <SetupStep
-                  key={step.id}
-                  step={step}
-                  titlesCount={setup.titlesCount}
-                  servicesCount={services.length}
-                  shelfBelow={shelfBelow}
-                  alertsBusy={alertsBusy || alerts.busy}
-                  alertsFailed={alerts.failed}
-                  onStep={onStep}
-                  styles={styles}
-                  colors={colors}
-                />
-              ))}
-            </View>
+            {isNew ? (
+              <GlassSurface radius={24} style={styles.setup}>
+                <View style={styles.setupHead}>
+                  <Text style={styles.shelfTitle} accessibilityRole="header">{H.setup.title}</Text>
+                  <Text style={styles.setupCount} accessibilityLabel={H.setup.progress(setup.doneCount, setup.total)}>
+                    {H.setup.progressShort(setup.doneCount, setup.total)}
+                  </Text>
+                </View>
+                <View style={styles.steps}>
+                  {setup.steps.map(step => (
+                    <SetupStep
+                      key={step.id}
+                      step={step}
+                      titlesCount={setup.titlesCount}
+                      servicesCount={services.length}
+                      shelfBelow={shelfBelow}
+                      alertsBusy={alertsBusy || alerts.busy}
+                      alertsFailed={alerts.failed}
+                      onStep={onStep}
+                      styles={styles}
+                      colors={colors}
+                    />
+                  ))}
+                </View>
+              </GlassSurface>
+            ) : null}
           </View>
         ) : null}
 
@@ -760,7 +787,9 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   headline: { fontFamily: fontFamily.display, fontSize: 30, lineHeight: 34, letterSpacing: -0.75, color: colors.textPrimary },
   lede: { fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: colors.textSecondary },
 
-  setup: { gap: spacing.lg, paddingVertical: 20, paddingHorizontal: spacing.lg, borderWidth: 1, borderColor: colors.border, borderRadius: 24, backgroundColor: colors.surface },
+  // Apple glass (GlassSurface draws the material and its edge; Savannah, 23 Dec 2026).
+  setup: { gap: spacing.lg, paddingVertical: 20, paddingHorizontal: spacing.lg },
+  topGroup: { gap: spacing.md },
   setupHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
   setupCount: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
   steps: { gap: 4 },

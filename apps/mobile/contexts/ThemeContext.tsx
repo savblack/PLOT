@@ -4,16 +4,16 @@ import {
   THEME_FAMILY_STORAGE_KEY,
   THEME_STORAGE_KEY,
   canUseFamily,
-  DEFAULT_FAMILY,
   effectiveFamily,
-  isPremiumFamily,
   isThemeMode,
+  themeAfterPlanChange,
   readThemePreference,
   themeAttributes,
   themeColors,
   type ThemeFamily,
   type ThemeMode,
 } from '@plot/core/themes.js';
+import type { PremiumExtrasStatus } from '@plot/core/freeType.js';
 import { Palette } from '../lib/tokens';
 import { readStorage, writeStorage } from '../lib/storage';
 
@@ -38,10 +38,12 @@ interface ThemeContextValue {
    * context never rewrites that stored choice.
    */
   setEntitlement: (isPremium: boolean | null) => void;
-  /** The 14 days ended without Premium (or Premium lapsed): a stored Premium
-   *  family is cleared back to Plot's default, not kept for later. The mode
-   *  (Light, Dark, System) is free and stays. */
-  clearPremiumFamily: () => void;
+  /** Where Premium's extras stand (@plot/core/freeType.js premiumExtrasStatus).
+   *  At 'ended' (the 14 days are over without Premium) a stored Premium family
+   *  is cleared back to Plot's default and not kept for later, by the shared
+   *  rule (@plot/core/themes.js themeAfterPlanChange). The mode (Light, Dark,
+   *  System) is free and stays. Every other status changes nothing. */
+  applyPlanStatus: (status: PremiumExtrasStatus) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue>({
@@ -54,7 +56,7 @@ const ThemeContext = createContext<ThemeContextValue>({
   setMode: () => false,
   setFamily: () => false,
   setEntitlement: () => {},
-  clearPremiumFamily: () => {},
+  applyPlanStatus: () => {},
 });
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
@@ -100,12 +102,14 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return true;
   }, [entitlement]);
 
-  const storedPremium = isPremiumFamily(stored.family);
-  const clearPremiumFamily = useCallback(() => {
-    if (!storedPremium) return;
-    setStored(prev => ({ ...prev, family: DEFAULT_FAMILY, migrated: false }));
-    void writeStorage(THEME_FAMILY_STORAGE_KEY, DEFAULT_FAMILY);
-  }, [storedPremium]);
+  const storedFamily = stored.family;
+  const storedMode = stored.mode;
+  const applyPlanStatus = useCallback((status: PremiumExtrasStatus) => {
+    const next = themeAfterPlanChange({ family: storedFamily, mode: storedMode }, status);
+    if (!next.changed) return;
+    setStored(prev => ({ ...prev, family: next.preference.family, migrated: false }));
+    void writeStorage(THEME_FAMILY_STORAGE_KEY, next.preference.family);
+  }, [storedFamily, storedMode]);
 
   const family = effectiveFamily(stored.family, entitlement);
   const mode = stored.mode;
@@ -123,9 +127,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       setMode,
       setFamily,
       setEntitlement,
-      clearPremiumFamily,
+      applyPlanStatus,
     }),
-    [colors, resolved, mode, family, setMode, setFamily, setEntitlement, clearPremiumFamily],
+    [colors, resolved, mode, family, setMode, setFamily, setEntitlement, applyPlanStatus],
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

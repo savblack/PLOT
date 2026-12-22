@@ -2,7 +2,7 @@ import { usePrivateNotes } from '@plot/core/usePrivateNotes.js';
 import { ArtworkProvider } from '@plot/core/useUserArtwork.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
 import { useFreePlan } from '@plot/core/useFreePlan.js';
-import { premiumExtrasOn, screenReadOnly as isScreenReadOnly, type TypeAccess } from '@plot/core/freeType.js';
+import { premiumExtrasOn, premiumExtrasStatus, screenReadOnly as isScreenReadOnly, type FreePlan, type PremiumExtrasStatus, type TypeAccess } from '@plot/core/freeType.js';
 /**
  * App-wide user data — mirrors web's AppProvider (src/App.jsx): the shared
  * core hooks are instantiated ONCE here and every screen consumes them via
@@ -52,6 +52,12 @@ interface AppData {
    *  first 14 days (@plot/core/freeType.js premiumExtrasOn, as web's App.jsx).
    *  null while the profile or the plan is still loading. */
   premiumExtras: boolean | null;
+  /** The same, with "the 14 days are over" told apart from "not known"
+   *  (premiumExtrasStatus). Only 'ended' clears a saved Premium theme or icon. */
+  premiumStatus: PremiumExtrasStatus;
+  /** useFreePlan's read, shared so Home's hints do not read it again. */
+  freePlan: FreePlan | null;
+  freePlanPending: boolean;
 }
 
 const AppDataContext = createContext<AppData | null>(null);
@@ -99,6 +105,9 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const premiumExtras: boolean | null = userId
     ? premiumExtrasOn(profile ? isPremiumProfile(profile) : null, freePlan, { planPending: freePlanPending })
     : false;
+  const premiumStatus: PremiumExtrasStatus = userId
+    ? premiumExtrasStatus(profile ? isPremiumProfile(profile) : null, freePlan, { planPending: freePlanPending })
+    : 'unknown';
   const screenReadOnly = isScreenReadOnly(access);
   // That account cannot put a removed title back (Undo would be an add), so
   // it is asked before a removal instead. Core calls the asker (undo.js).
@@ -129,8 +138,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   // object on every render, so this only holds the value steady between
   // renders once they are memoised at the source (packages/core).
   const value = useMemo<AppData>(
-    () => ({ userId, user, profile, refreshProfile, privateNotes, watchlist, watching, customLists, topLists, history, accountValue, screenReadOnly, planAccess, premiumExtras }),
-    [userId, user, profile, refreshProfile, privateNotes, watchlist, watching, customLists, topLists, history, accountValue, screenReadOnly, planAccess, premiumExtras],
+    () => ({ userId, user, profile, refreshProfile, privateNotes, watchlist, watching, customLists, topLists, history, accountValue, screenReadOnly, planAccess, premiumExtras, premiumStatus, freePlan, freePlanPending }),
+    [userId, user, profile, refreshProfile, privateNotes, watchlist, watching, customLists, topLists, history, accountValue, screenReadOnly, planAccess, premiumExtras, premiumStatus, freePlan, freePlanPending],
   );
 
   return (

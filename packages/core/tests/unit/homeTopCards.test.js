@@ -24,14 +24,16 @@ const { HOME_TOP_CARD_ORDER, homeTopCard, importCardJob, importCardView, homeCar
 const { EVENTS } = await import('../../analyticsEvents.js');
 const { IMPORT_JOBS } = await import('../../copy/importJobs.js');
 
-const allDue = { import: true, premiumFirstWeek: true, rateTitle: true, finishingTouches: true, ratePlot: true };
+const allDue = { import: true, premiumFirstWeek: true, rateTitle: true, hint: true, finishingTouches: true, ratePlot: true };
 
-test('one card at a time: import, first week, rating a title, finishing touches, then Rate Plot', () => {
-  assert.deepEqual([...HOME_TOP_CARD_ORDER], ['import', 'premiumFirstWeek', 'rateTitle', 'finishingTouches', 'ratePlot']);
+test('one card at a time: import, first week, rating a title, a tip, finishing touches, then Rate Plot', () => {
+  assert.deepEqual([...HOME_TOP_CARD_ORDER], ['import', 'premiumFirstWeek', 'rateTitle', 'hint', 'finishingTouches', 'ratePlot']);
   assert.equal(homeTopCard({ ready: true, due: allDue }).id, 'import');
   assert.equal(homeTopCard({ ready: true, due: { ...allDue, import: false } }).id, 'premiumFirstWeek');
   assert.equal(homeTopCard({ ready: true, due: { ...allDue, import: false, premiumFirstWeek: false } }).id, 'rateTitle');
   assert.equal(homeTopCard({ ready: true, due: { rateTitle: true, ratePlot: true } }).id, 'rateTitle');
+  assert.equal(homeTopCard({ ready: true, due: { rateTitle: true, hint: true } }).id, 'rateTitle');
+  assert.equal(homeTopCard({ ready: true, due: { hint: true, finishingTouches: true, ratePlot: true } }).id, 'hint');
   assert.equal(homeTopCard({ ready: true, due: { finishingTouches: true, ratePlot: true } }).id, 'finishingTouches');
   assert.equal(homeTopCard({ ready: true, due: { ratePlot: true } }).id, 'ratePlot');
   assert.equal(homeTopCard({ ready: true, due: {} }), null);
@@ -45,6 +47,7 @@ test('only an import and the first week open Home on its page', () => {
   assert.equal(homeTopCard({ ready: true, due: { import: true } }).opensPage, true);
   assert.equal(homeTopCard({ ready: true, due: { premiumFirstWeek: true } }).opensPage, true);
   assert.equal(homeTopCard({ ready: true, due: { rateTitle: true } }).opensPage, false);
+  assert.equal(homeTopCard({ ready: true, due: { hint: true } }).opensPage, false);
   assert.equal(homeTopCard({ ready: true, due: { finishingTouches: true } }).opensPage, false);
   assert.equal(homeTopCard({ ready: true, due: { ratePlot: true } }).opensPage, false);
 });

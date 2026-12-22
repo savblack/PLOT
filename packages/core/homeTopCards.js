@@ -21,10 +21,10 @@ export function homeTopCardsAllowed({ importsLoading }) {
 
 /* ── One card at the top of Home (22 Dec 2026) ──
  *
- * Five cards can ask for the top of Home. Only one shows at a time, in this
+ * Six cards can ask for the top of Home. Only one shows at a time, in this
  * order: an import (running, or finished and not yet seen off), a new
  * member's first week of Premium, "How was [title]?" for something just
- * finished, Finishing touches, then Rate Plot. Each card's own module says
+ * finished, a tip (appHints.js), Finishing touches, then Rate Plot. Each card's own module says
  * whether it is due (importCardJob below, premiumFirstWeek.js,
  * ratePrompt.js rateTitleCardEntry, finishingTouches.js, ratePlot.js); this
  * picks between them.
@@ -38,17 +38,13 @@ export function homeTopCardsAllowed({ importsLoading }) {
  */
 
 
-/** @typedef {'import' | 'premiumFirstWeek' | 'rateTitle' | 'finishingTouches' | 'ratePlot'} HomeTopCardId */
+/** @typedef {'import' | 'premiumFirstWeek' | 'rateTitle' | 'hint' | 'finishingTouches' | 'ratePlot'} HomeTopCardId */
 
 /** First that is due wins. */
-// TODO(app-hints): the "Make Plot yours" nudge becomes one of a family of
-// helpful hints (search for something, import history, rate something, add a
-// book or game, turn on reminders, try themes) chosen by a shared core module,
-// probably packages/core/appHints.js from branch agent/2026-12-23-theme-trial.
-// When it lands, add one 'hint' card here that renders whichever hint it
-// returns (one at a time, dismissible), below rateTitle and above
-// finishingTouches. Do not hardcode a second copy of that logic here.
-export const HOME_TOP_CARD_ORDER = /** @type {const} */ (['import', 'premiumFirstWeek', 'rateTitle', 'finishingTouches', 'ratePlot']);
+// 'hint' is Home's tip (appHints.js pickAppHint decides which one, one at a
+// time): below the rating card, which only asks for a few days, and above the
+// two that can wait.
+export const HOME_TOP_CARD_ORDER = /** @type {const} */ (['import', 'premiumFirstWeek', 'rateTitle', 'hint', 'finishingTouches', 'ratePlot']);
 
 /**
  * Cards that open Home on its page when Home would otherwise open on the

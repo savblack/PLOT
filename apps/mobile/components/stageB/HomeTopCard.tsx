@@ -26,6 +26,12 @@
  * Undo for a few seconds, which puts the rating back to none. Not now stops
  * asking about that title on this phone (lib/ratePrompt.ts, the same list the
  * older card used), and both cancel the next-morning reminder for it.
+ *
+ * Tips (Savannah, 23 Dec 2026): one helpful hint at a time ("Make Plot
+ * yours", search, import, rate something, reminders...). Which one is
+ * @plot/core/appHints.js pickAppHint, the same rule as web; the words are
+ * @plot/core/copy/appHints.js. Put away and done are remembered on this phone
+ * (lib/appHints.ts). The card is Apple glass with a pale tint (GlassSurface).
  */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { ActivityIndicator, Image, Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -71,6 +77,13 @@ import Button, { TextLink } from '../Button';
 import Icon from '../Icon';
 import ImportSourceIcon from '../ImportSourceIcon';
 import Stars from '../Stars';
+import GlassSurface, { type GlassTint } from '../GlassSurface';
+import {
+  dismissAppHint, importedBeforeSignal, markAppHintDone, pickAppHint, reportHintUsed,
+  type AppHint, type AppHintId, type AppHintsState,
+} from '@plot/core/appHints.js';
+import { APP_HINTS } from '@plot/core/copy/appHints.js';
+import { updateAppHints, useAppHintsState } from '../../lib/appHints';
 
 /** A history row, as far as the rating card reads it. */
 type RateEntry = { tmdb_id: number; media_type: string; title?: string; poster_path?: string | null; watched_at?: string | null };
@@ -84,6 +97,23 @@ type Stored<T> = { userId: string; value: T } | null;
 /** Where each row leads. Screens the app already has. */
 const IMPORTS = '/(app)/settings?section=connections';
 const LIBRARY = '/(app)/my-lists';
+const THEMES = '/(app)/themes';
+const SEARCH = '/(app)/search';
+
+/**
+ * The tint in a tip's glass. "Make Plot yours" takes the pale pink accent, the
+ * others the sage (web is settling the same choice on #2107: change it here).
+ */
+const HINT_TINTS: Record<AppHintId, GlassTint> = {
+  'make-plot-yours': 'accent',
+  search: 'sage',
+  'describe-search': 'sage',
+  import: 'sage',
+  rate: 'sage',
+  library: 'sage',
+  reminders: 'sage',
+};
+
 const FIRST_WEEK_ROUTES: Record<PremiumFirstWeekCardId, string> = {
   theme: '/(app)/themes',
   appIcon: '/(app)/app-icon',
@@ -94,16 +124,28 @@ const FIRST_WEEK_ROUTES: Record<PremiumFirstWeekCardId, string> = {
  * @param settled    Home's lists and alerts choice have loaded.
  * @param setupDone  "Get set up" is finished.
  * @param titlesCount titles saved, being watched or logged.
+ * @param alertsOn   Home's alerts choice, undefined while it loads (the tips' reminders hint).
+ * @param setupShowing "Get set up" is on the page.
+ * @param turnOnAlerts Home's own alerts switch-on (asks for notifications first); true when it worked.
+ * @param describe   the typed-sentence search, when this phone can run it (Apple Intelligence) and Home can open it.
  * @returns `ready`: the card's own reads are back (false means "not known
  *   yet", not "no card"). `opensPage`: Home should open on its page, not the
  *   full-screen Up next cards. `node`: the card, or null.
  */
-export function useHomeTopCard({ settled, setupDone, titlesCount }: { settled: boolean; setupDone: boolean; titlesCount: number }): {
+export function useHomeTopCard({ settled, setupDone, titlesCount, alertsOn, setupShowing, turnOnAlerts, describe }: {
+  settled: boolean; setupDone: boolean; titlesCount: number;
+  alertsOn: boolean | undefined; setupShowing: boolean;
+  turnOnAlerts: () => Promise<boolean>;
+  describe: (() => void) | null;
+}): {
   ready: boolean; opensPage: boolean; node: ReactNode;
 } {
   const router = useRouter();
   const { open: openPanel } = useMediaPanel();
-  const { userId, user, profile, watchlist, watching, history, screenReadOnly } = useAppData();
+  const { userId, user, profile, watchlist, watching, history, screenReadOnly, freePlan, freePlanPending } = useAppData();
+  const hintState = useAppHintsState(userId);
+  const [hintNow] = useState(() => Date.now());
+  const [hintBusy, setHintBusy] = useState(false);
   const imports = useImportJobs(userId);
 
   /* ── What this phone remembers ── */
@@ -181,12 +223,40 @@ export function useHomeTopCard({ settled, setupDone, titlesCount }: { settled: b
     [history.entries, screenReadOnly, rateDismissed, userId],
   );
 
+  // The tip: nothing while the plan or Premium is still loading, as on web.
+  const hint: AppHint | null = useMemo(() => {
+    if (!settled || !hintState || freePlanPending || isPremium === null) return null;
+    // The typed-sentence hint only where that search can run on this phone;
+    // left out for now, not saved as done.
+    const state: AppHintsState = describe ? hintState : markAppHintDone(hintState, 'describe-search');
+    return pickAppHint({
+      platform: 'ios',
+      now: hintNow,
+      isPremium,
+      plan: freePlan,
+      titlesCount,
+      history: history.entries ?? [],
+      watchingCount: watching.items?.length ?? 0,
+      alertsOn,
+      // Home does not load books and games, so the Library hint waits for a screen that does (as on web).
+      mediaCount: undefined,
+      importedBefore: importedBeforeSignal({
+        importDone: touchesState?.importDone === true || touchesState?.traktImportDone === true,
+        titlesCount,
+        historyCount: (history.entries ?? []).length,
+      }),
+      setupShowing,
+      readOnly: !!screenReadOnly,
+      otherNotice: !!screenReadOnly,
+    }, state);
+  }, [settled, hintState, freePlanPending, isPremium, describe, hintNow, freePlan, titlesCount, history.entries, watching.items, alertsOn, touchesState, setupShowing, screenReadOnly]);
+
   const rateDue = mine(rate) && ratePlotDue({ state: rate.value, accountCreatedAt: createdAt, titlesCount, setupDone, sessionTrouble });
 
-  const ready = settled && !imports.loading && mine(hiddenImport) && mine(touches) && mine(rate) && mine(rateDismissed) && (mine(week) || isPremium === null);
+  const ready = settled && !imports.loading && mine(hiddenImport) && mine(touches) && mine(rate) && mine(rateDismissed) && !!hintState && (mine(week) || isPremium === null);
   const card = homeTopCard({
     ready,
-    due: { import: !!job, premiumFirstWeek: weekDue, rateTitle: !!rateEntry || !!justRated, finishingTouches: !!touchesCard, ratePlot: rateDue },
+    due: { import: !!job, premiumFirstWeek: weekDue, rateTitle: !!rateEntry || !!justRated, hint: !!hint, finishingTouches: !!touchesCard, ratePlot: rateDue },
   });
   const cardId: HomeTopCardId | null = card?.id ?? null;
 
@@ -328,6 +398,41 @@ export function useHomeTopCard({ settled, setupDone, titlesCount }: { settled: b
     setRate({ userId, value: await updateRatePlot(userId, dismissRatePlot) });
   }, [userId]);
 
+  const dismissHint = useCallback((id: AppHintId) => {
+    if (!userId) return;
+    void updateAppHints(userId, state => dismissAppHint(state, id)).catch(() => {});
+  }, [userId]);
+
+  // Counted once the action has worked: the screen opened, or the alerts save went through.
+  const hintUsed = useCallback((id: AppHintId) => {
+    if (!userId) return;
+    void updateAppHints(userId, state => markAppHintDone(state, id)).catch(() => {});
+    reportHintUsed(id, 'ios');
+  }, [userId]);
+
+  const openHint = useCallback(async (h: AppHint) => {
+    switch (h.target) {
+      case 'themes': go(THEMES); hintUsed(h.id); break;
+      case 'search': go(SEARCH); hintUsed(h.id); break;
+      case 'describe': if (describe) { describe(); hintUsed(h.id); } break;
+      case 'import': go(IMPORTS); hintUsed(h.id); break;
+      case 'title':
+        if (h.subject) { openPanel(h.subject.tmdb_id, h.subject.media_type === 'tv' ? 'tv' : 'movie'); hintUsed(h.id); }
+        break;
+      // Search finds books and games alongside movies and shows.
+      case 'library': go(SEARCH); hintUsed(h.id); break;
+      case 'reminders': {
+        if (hintBusy) return;
+        setHintBusy(true);
+        const ok = await turnOnAlerts().catch(() => false);
+        setHintBusy(false);
+        if (ok) hintUsed(h.id);
+        break;
+      }
+      default: break;
+    }
+  }, [go, hintUsed, describe, openPanel, hintBusy, turnOnAlerts]);
+
   let node: ReactNode = null;
   if (cardId === 'import' && job) {
     node = <ImportCard job={job} queued={job.id === imports.current?.id ? imports.queued : []} onOpen={openImport} onCancel={() => { void imports.cancel(job.id); }} onClose={state => { void closeImport(state); }} />;
@@ -360,6 +465,8 @@ export function useHomeTopCard({ settled, setupDone, titlesCount }: { settled: b
         onNotNow={() => { void notNowRating(entry); }}
       />
     );
+  } else if (cardId === 'hint' && hint) {
+    node = <HintCard hint={hint} busy={hintBusy} onAction={() => { void openHint(hint); }} onDismiss={() => dismissHint(hint.id)} />;
   } else if (cardId === 'finishingTouches' && touchesCard) {
     const T = FINISHING_TOUCHES;
     node = (
@@ -423,6 +530,31 @@ function ListCard({ title, sub, rows, onShown, onClose }: {
         ))}
       </View>
     </View>
+  );
+}
+
+/**
+ * A tip: Apple glass with a pale tint, the hint's title and line, one compact
+ * action (never wraps) and an X to put it away. Full width of Home's column.
+ */
+function HintCard({ hint, busy, onAction, onDismiss }: { hint: AppHint; busy: boolean; onAction: () => void; onDismiss: () => void }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const copy = APP_HINTS.hints[hint.id];
+  const body = typeof copy.body === 'function' ? copy.body(hint.subject?.title ?? '') : copy.body;
+  return (
+    <GlassSurface tint={HINT_TINTS[hint.id]} radius={20} style={styles.hint}>
+      <View style={styles.head}>
+        <View style={styles.headText}>
+          <Text style={styles.hintTitle} accessibilityRole="header">{copy.title}</Text>
+          <Text style={styles.hintBody}>{body}</Text>
+        </View>
+        <TouchableOpacity style={styles.close} onPress={onDismiss} accessibilityRole="button" accessibilityLabel={APP_HINTS.dismiss(copy.title)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+          <Icon name="close" size={16} color={colors.textSecondary} />
+        </TouchableOpacity>
+      </View>
+      <Button variant="primary" size="sm" label={copy.action} busy={busy} onPress={onAction} />
+    </GlassSurface>
   );
 }
 
@@ -553,5 +685,8 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   spinner: { alignSelf: 'flex-start' },
   actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, flexWrap: 'wrap' },
   ratePoster: { width: 56, aspectRatio: 2 / 3, borderRadius: radii.sm, overflow: 'hidden', backgroundColor: colors.surfaceSunken },
+  hint: { gap: spacing.md, paddingVertical: spacing.md + 2, paddingHorizontal: spacing.lg },
+  hintTitle: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 20, color: colors.textPrimary },
+  hintBody: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
   error: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, lineHeight: 18, color: colors.danger },
 });

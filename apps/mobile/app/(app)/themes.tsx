@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Redirect, useRouter } from 'expo-router';
 import { CUSTOM_LOOKS_ENABLED } from '@plot/core/features.js';
@@ -9,6 +9,7 @@ import { THEME_FAMILIES, familySwatch, isPremiumFamily, type ThemeFamily } from 
 import UpgradeSheet from '../../components/UpgradeSheet';
 import { TextLink } from '../../components/Button';
 import { useAppData } from '../../contexts/AppDataContext';
+import { noteAppHintDone } from '../../lib/appHints';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Palette, fontFamily, fontSize, radii, spacing } from '../../lib/tokens';
 import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
@@ -18,7 +19,10 @@ const A = SETTINGS_VIEW.appearance;
 
 function ThemesScreenBody() {
   const { colors, family, setFamily } = useTheme();
-  const { profile, premiumExtras } = useAppData();
+  const { profile, premiumExtras, userId } = useAppData();
+  // Opening Themes, from anywhere, puts Home's "Make Plot yours" hint away on
+  // this phone (core appHints.js).
+  useEffect(() => { noteAppHintDone(userId, 'make-plot-yours'); }, [userId]);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const styles = useMemo(() => makeStyles(colors), [colors]);
