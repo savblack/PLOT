@@ -44,9 +44,9 @@ test('Insights is back on', () => {
   assert.equal(features.INSIGHTS_ENABLED, true);
 });
 
-test('the menu is Home, Calendar, Library, Insights, Decide, Search and Settings, and nothing else', () => {
+test('the menu is Home, Calendar, Library, Insights, Search and Settings, and nothing else', () => {
   const ids = APP_NAV_ITEMS.map(item => item.id);
-  assert.deepEqual(ids, ['home', 'calendar', 'my-lists', 'insights', 'tonight', 'search', 'settings']);
+  assert.deepEqual(ids, ['home', 'calendar', 'my-lists', 'insights', 'search', 'settings']);
   assert.deepEqual(PRIMARY_NAV_ITEMS.map(item => item.label), ['Home', 'Calendar', 'Library']);
   assert.deepEqual(features.HIDDEN_NAV_IDS, ['new-releases']);
   for (const id of features.HIDDEN_NAV_IDS) assert.equal(isMoreView(id), false, id);

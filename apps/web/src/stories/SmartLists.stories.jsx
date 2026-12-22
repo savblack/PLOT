@@ -1,15 +1,11 @@
 import { useState } from 'react';
 import { expect, fireEvent, waitFor, within } from 'storybook/test';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import {
-  defaultPickerOptions, pickerSentence, pickerFiltersSummary, pickerAnswers,
-} from '@plot/core/tonightPicker.js';
+import { defaultPickerOptions } from '@plot/core/tonightPicker.js';
 import { smartListRulesFromPicker, normalizeSmartListRules, defaultSmartListRules } from '@plot/core/smartLists.js';
 import { SMART_LISTS } from '@plot/core/copy/smartLists.js';
-import { GENRE_MOODS, TONIGHT_PICKER } from '@plot/core/copy/tonightPicker.js';
 import { SETTINGS_STAGE_B } from '@plot/core/copy/settingsStageB.js';
 import { AppContext } from '../hooks/useApp.js';
-import { TonightPage } from '../components/TonightView.jsx';
 import SmartListDialog from '../components/SmartListDialog.jsx';
 import ListPage from '../components/ListPage.jsx';
 import UpgradeSheet from '../components/UpgradeSheet.jsx';
@@ -34,7 +30,6 @@ const GENRE_CATALOG = {
   tv: [[35, 'Comedy'], [80, 'Crime'], [18, 'Drama'], [9648, 'Mystery'], [10765, 'Sci-Fi & Fantasy']]
     .map(([id, name]) => ({ id, name })),
 };
-const PICKER_GENRES = GENRE_CATALOG.movie.map(g => ({ ...g, mood: GENRE_MOODS[g.id] ?? null }));
 
 const noop = () => {};
 const resolved = () => Promise.resolve(true);
@@ -60,29 +55,9 @@ const seenClient = (row) => ({
 });
 const key = (t) => `${t.media_type}:${t.tmdb_id}`;
 
-/* ── Just Decide ── */
+/* ── A typed request's answers, as the rules they save as ── */
 
 const THRILLER_ANSWERS = { ...defaultPickerOptions({ hasServices: true }), mediaType: 'movie', maxRuntime: 120, genreIds: [53, 9648] };
-const SHORTLIST = pick('Heretic', 'Companion', 'Blink Twice', 'The Menu', 'Longlegs').map(t => ({
-  id: t.tmdb_id, media_type: 'movie', title: t.title, poster_path: t.poster_path, backdrop_path: null,
-  release_date: t.release_date, genre_ids: t.genre_ids, runtime: 100, vote_average: t.vote_average, providers: [], onWatchlist: false,
-}));
-
-function fakePicker({ phase = 'results', premium = true }) {
-  const options = THRILLER_ANSWERS;
-  return {
-    options, setOption: noop, toggleGenre: noop, genres: PICKER_GENRES,
-    hasServices: true, hasWatchlist: true,
-    phase: premium ? phase : 'locked', mode: 'five', results: premium ? SHORTLIST : [], canSpinAgain: true,
-    step: 3, goToStep: noop, nextStep: noop, prevStep: noop,
-    sentence: pickerSentence(options, { genres: PICKER_GENRES, hasServices: true }),
-    filtersSummary: pickerFiltersSummary(options, { hasServices: true }),
-    answers: pickerAnswers(options, { genres: PICKER_GENRES }),
-    go: noop, spinAgain: noop, backToOptions: noop, closeLock: noop, openPick: noop,
-    savedSearches: [], isSaved: false, toggleSaveSearch: noop, removeSavedSearch: noop, openSavedSearch: noop,
-  };
-}
-
 const THRILLER_PREVIEW = { count: 24, items: pick('Heretic', 'Companion', 'Blink Twice', 'The Menu').map(t => ({ ...t, id: key(t) })) };
 
 const app = (premium = true, extra = {}) => ({
@@ -102,13 +77,6 @@ const app = (premium = true, extra = {}) => ({
   ...extra,
 });
 
-function Tonight({ premium = true }) {
-  return (
-    <TonightPage premium={premium} picker={fakePicker({ premium })} onOpen={noop} navigate={noop}
-      smartList={{ lists: [], create: async (name) => ({ id: 'new', name }), catalog: GENRE_CATALOG, preview: THRILLER_PREVIEW }} />
-  );
-}
-
 export default {
   title: 'Pages/Smart lists',
   parameters: { layout: 'fullscreen' },
@@ -123,33 +91,6 @@ export default {
       </MemoryRouter>
     ),
   ],
-};
-
-/** A1: the shortlist as it is today, with Create smart list beside Save search. */
-export const A1ShortlistKeepFinding = {
-  render: () => <Tonight />,
-  tags: ['interaction-test'],
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByRole('button', { name: new RegExp(TONIGHT_PICKER.createSmartList) })).toBeVisible();
-    await expect(canvas.getByText(TONIGHT_PICKER.topPick)).toBeInTheDocument();
-  },
-};
-
-/** A2 from Just Decide (and, at phone width, the swipe-up save sheet). */
-export const A2NameItFromPickForMe = {
-  render: () => <Tonight />,
-  tags: ['interaction-test'],
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const body = within(document.body);
-    fireEvent.click(canvas.getByRole('button', { name: new RegExp(TONIGHT_PICKER.createSmartList) }));
-    const dialog = await body.findByRole('dialog', { name: SMART_LISTS.newSmartList });
-    // The answers became the rules, and the name was written from them.
-    await expect(within(dialog).getByText('Thriller or Mystery,')).toBeInTheDocument();
-    await expect(within(dialog).getByLabelText(SMART_LISTS.nameLabel)).toHaveValue('Thriller and mystery movies, under 2 hours on my services');
-    await expect(within(dialog).getByText(SMART_LISTS.liveCount(24))).toBeInTheDocument();
-  },
 };
 
 const DRAMA_RULES = normalizeSmartListRules({ ...defaultSmartListRules(), mediaType: 'tv', genreIds: [18, 80], minScore: 7, onlyServices: true });
@@ -241,18 +182,6 @@ export const A4ComingBack = {
 };
 
 /* ── Free ── */
-
-/** A5: a Free viewer who has used the day's pick gets the paywall sheet. */
-export const A5FreeGate = {
-  parameters: { app: app(false) },
-  render: () => <Tonight premium={false} />,
-  tags: ['interaction-test'],
-  play: async () => {
-    // The sheet portals to document.body, outside the story canvas.
-    const sheet = await within(document.body).findByRole('dialog', { name: SETTINGS_STAGE_B.paywall.title }, { timeout: 5000 });
-    await waitFor(() => expect(sheet).toBeVisible());
-  },
-};
 
 /** B5: a Free viewer builds the rules and sees the count. */
 export const B5FreeBuilder = {

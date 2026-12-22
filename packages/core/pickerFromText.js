@@ -48,8 +48,6 @@
 import { MOOD_GENRES, MOODS } from './moodGenres.js';
 import { subjectKeywordIds } from './keywordGenres.js';
 import { tmdb } from './tmdb.js';
-import { getConfig } from './config.js';
-import { reportActionFailure, FAILED_ACTIONS } from './actionFailures.js';
 import {
   defaultPickerOptions, PICKER_RUNTIMES, PICKER_EPISODE_RUNTIMES, PICKER_MIN_SCORES, PICKER_MAX_SUBJECTS,
 } from './tonightPicker.js';
@@ -625,34 +623,4 @@ export async function pickerRequestFromText(text, { hasServices = false, hasWatc
     }
   }
   return read.matched.length ? { options: read.options, matched: read.matched, usedModel } : null;
-}
-
-/**
- * What the Decide screen calls when a sentence is submitted: read it, and
- * count it. Understood: `tonight_request_described`, with which parts of the
- * request were set and never the sentence. Not understood: `action_failed`
- * (tonight_describe). Fired here so any surface that adds the box counts the
- * same action once. An empty field is not an attempt and is not counted.
- *
- * @param {unknown} text
- * @param {Parameters<typeof pickerRequestFromText>[1]} [ctx]
- * @returns {Promise<PickerTextRequest | null>}
- */
-export async function describePickerRequest(text, ctx) {
-  if (!cleanPickerText(text)) return null;
-  const request = await pickerRequestFromText(text, ctx);
-  if (!request) {
-    reportActionFailure(FAILED_ACTIONS.TONIGHT_DESCRIBE, null, { kind: 'no_data' });
-    return null;
-  }
-  try {
-    getConfig().onTonightPicker?.({
-      action: 'described',
-      fields: request.matched,
-      field_count: request.matched.length,
-      used_model: request.usedModel,
-      media_type: request.options.mediaType,
-    });
-  } catch { /* analytics is best-effort */ }
-  return request;
 }

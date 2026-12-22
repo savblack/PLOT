@@ -22,9 +22,6 @@ export const APP_NAV_ITEMS = [
   // (Savannah, 21 Nov 2026). Not primary, so it stays out of the tab bar.
   // Mobile lists it in its drawer (DrawerMenu.tsx) in the same place.
   { id: 'insights', label: 'Insights', path: '/insights', primary: false },
-  // Just Decide, the tonight picker (Premium). Free viewers land on the Premium gate,
-  // never on fake results. Mobile lists it in its drawer (DrawerMenu.tsx).
-  { id: 'tonight', label: 'Decide', path: '/tonight', primary: false, premium: true },
   { id: 'search', label: 'Search', path: '/search', primary: false },
   { id: 'settings', label: 'Settings', path: '/settings', primary: false },
 // New Releases and Insights are dropped the same way while their pivot-cut

@@ -100,7 +100,9 @@ export const PLANS_PAGE = {
   premiumIntro: 'Everything in Free, plus:',
   premiumCard: [
     { icon: 'track', label: 'Track everything together', note: 'Movies and TV, books, audiobooks and games' },
-    { icon: 'pick', label: 'Decide', note: 'A shortlist for tonight, sized to your time and services' },
+    // The typed search (web Search, the bar on iPhone Home). Free gets 3 a day on web and 5 on
+    // iPhone, counted on the account (searchRequests.js). Not sold as AI: web reads with plain rules.
+    { icon: 'pick', label: 'Describe-it search', note: 'Say what you want to watch and get matches, with no daily limit' },
     { icon: 'lists', label: 'Unlimited and smart lists', note: 'Set rules and the list fills itself' },
     { icon: 'calendar', label: 'Live calendar subscription', note: 'Upcoming releases, kept up to date in your calendar app' },
     { icon: 'customise', label: 'Customize your Plot', note: 'Every theme, in light and dark' },
@@ -168,19 +170,19 @@ export const PLANS_PAGE = {
       trialAfterOnboarding: {
         context: () => "You're all set up",
         title: "Get even more out of Plot.",
-        body: "Premium adds unlimited Decide picks, smart lists and a live calendar subscription. Cancel before the 7 days are up and you pay nothing.",
+        body: "Premium adds unlimited described searches, smart lists and a live calendar subscription. Cancel before the 7 days are up and you pay nothing.",
         also: ["lists", "pick"],
       },
       trialAfterTraktImport: {
         context: () => 'Your Trakt history is in',
         title: 'Now make the most of it.',
-        body: 'Premium adds smart lists, unlimited Decide picks and a live calendar subscription. Cancel before the 7 days are up and you pay nothing.',
+        body: 'Premium adds smart lists, unlimited described searches and a live calendar subscription. Cancel before the 7 days are up and you pay nothing.',
         also: ['lists', 'pick'],
       },
       trialAfterValue: {
         context: () => 'Your library is taking shape',
         title: 'Want more from Plot? Try Premium free for 7 days.',
-        body: 'Premium adds smart lists, unlimited Decide picks and a live calendar subscription. Cancel before the 7 days are up and you pay nothing.',
+        body: 'Premium adds smart lists, unlimited described searches and a live calendar subscription. Cancel before the 7 days are up and you pay nothing.',
         also: ['lists', 'pick'],
       },
       lists: {
@@ -208,13 +210,6 @@ export const PLANS_PAGE = {
         body: 'Add it once and a private link keeps upcoming releases up to date in your calendar app. The one-time snapshot stays free.',
         also: ['pick', 'lists'],
       },
-      // Just Decide, once a Free viewer has used the day's free pick.
-      justDecide: {
-        context: () => "That was today's free pick",
-        title: "A shortlist every time you ask.",
-        body: "Answer a few quick questions and get a shortlist that fits your mood, your time and your services. Can't decide? Surprise me picks one for you.",
-        also: ["lists", "calendar"],
-      },
     },
   },
   // Every cell is true (tick), false (dash) or a short value. `tag` is an optional note after the label.
@@ -230,7 +225,8 @@ export const PLANS_PAGE = {
       { title: 'Choosing what to watch', rows: [
         { label: 'Discovery, search and where to watch', free: true, premium: true },
         { label: 'More like this', free: true, premium: true },
-        { label: 'Decide', free: 'One pick a day', premium: 'Unlimited' },
+        { label: 'Describe-it search', free: '3 a day on web, 5 on iPhone', premium: 'Unlimited' },
+        { label: 'Your past searches, and save one as a smart list', free: false, premium: true, tag: 'On the web' },
       ] },
       { title: 'Keeping track', rows: [
         { label: 'Movies and TV, books and audiobooks, games', free: 'Keep one', premium: 'All', tag: 'After 14 days of everything' },
@@ -274,8 +270,8 @@ export const PLANS_PAGE = {
   ],
   customLists: (cap) => `Currently up to ${cap} custom lists`,
   premiumFeatures: [
-    { id: 'filmPicker', label: 'Decide', highlight: true,
-      description: 'Choose a movie or a show, how much time you have and the services you use. Get five options for tonight, or let a random pick make the decision. Free includes one pick a day.' },
+    { id: 'filmPicker', label: 'Describe-it search', highlight: true,
+      description: 'Type what you feel like, such as a funny movie under 2 hours, and get up to five matches. Free includes 3 of these searches a day on the web and 5 on iPhone. Premium has no daily limit.' },
     { id: 'unlimitedLists', label: 'Unlimited custom lists', highlight: true,
       description: 'A list for every mood, theme and movie marathon, with no limit on how many you create.' },
     { id: 'smartLists', label: 'Smart lists', live: true,
@@ -285,7 +281,7 @@ export const PLANS_PAGE = {
     { id: 'themes', label: 'Themes', live: true,
       description: 'Themes, each in light and dark with its own accent. The default look stays free in light, dark and system.' },
   ],
-  planSummary: ['Pick a movie or show by time and service', 'Unlimited and smart lists', 'Live calendar subscription', 'Every theme, in light and dark'],
+  planSummary: ['Unlimited described searches', 'Unlimited and smart lists', 'Live calendar subscription', 'Every theme, in light and dark'],
   requests: {
     title: 'What would make Premium worth it for you?',
     description: 'Tell us what you’d love to see included.',
@@ -297,8 +293,8 @@ export const PLANS_PAGE = {
   faqs: [
     // `closed` swaps the answer for checkoutClosedAnswer while checkout is shut.
     { q: 'Can I upgrade now?', closed: true, a: 'Yes. Choose Monthly or Annual, then Upgrade to Premium. Premium is US$3/month or US$24/year, taxes included. Cancel anytime and keep Premium until the end of the period you’ve paid for.' },
-    { q: 'What happens to Free?', a: 'Free stays free. Every account starts with 14 days of everything. After that you keep tracking one for free: movies and TV, books and audiobooks, or games. The rest becomes read-only, nothing you saved is removed, and you can change your pick once every 30 days. Free also includes your watchlist, private watchlist notes, five custom lists, your viewing stats, one Decide pick a day, and More like this on a title. Free does not include personally tailored recommendations.' },
-    { q: 'What does Decide actually do?', a: 'It asks four quick questions: movie or show, how long you’ve got, what kind of story, and how new or how good. You get a shortlist of up to five, and you can limit it to your streaming services or your watchlist. Can’t decide? Surprise me gives you one pick.' },
+    { q: 'What happens to Free?', a: 'Free stays free. Every account starts with 14 days of everything. After that you keep tracking one for free: movies and TV, books and audiobooks, or games. The rest becomes read-only, nothing you saved is removed, and you can change your pick once every 30 days. Free also includes your watchlist, private watchlist notes, five custom lists, your viewing stats, 3 described searches a day on the web and 5 on iPhone, and More like this on a title. Free does not include personally tailored recommendations.' },
+    { q: 'How does describing what I want work?', a: 'Type what you feel like in Search on the web, or in the bar on Home on iPhone: a mood, a length, a decade, where it streams, or a title you want more like. You get up to five matches. Free includes 3 of these searches a day on the web and 5 on iPhone, counted separately. Premium has no daily limit, and on the web it keeps your recent searches and can save one as a smart list.' },
     { q: 'How many lists are included in Free?', a: 'Free includes up to five custom lists.' },
     { q: 'Can I get a refund?', a: 'Every account gets 14 days of everything before it has to choose, so Premium charges aren’t refundable and we don’t refund partial months or years. Cancel anytime and keep Premium until the end of the period you’ve paid for. If you think you were charged by mistake, email support@theplot.tv within 14 days and we’ll look into it. Your consumer-law rights still apply.' },
     { q: 'What currency will I pay in?', a: 'Prices are in US dollars and include tax. At checkout, Stripe shows the price in your local currency, so you see the exact amount before you pay.' },

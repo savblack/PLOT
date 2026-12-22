@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { expect, userEvent, within } from 'storybook/test';
 import SearchStageBView from '../components/stageB/SearchStageBView.jsx';
 import { SEARCH_STAGE_B } from '@plot/core/copy/searchStageB.js';
@@ -22,7 +23,18 @@ const TITLES = [
 ];
 const GENRES = { 18: 'Drama', 9648: 'Mystery', 16: 'Animation' };
 
-function Preview({ trending = 'ready', startQuery = '' }) {
+// The typed request ("a funny movie under 2 hours"). Nothing is read or
+// counted here: each story hands the view the state it would be in.
+const D = S.describe;
+const REQUEST = 'a funny movie under 2 hours';
+const typed = (over = {}) => ({
+  status: 'idle', request: null, phase: 'setup', matches: [], reason: null,
+  left: 2, limit: 3, history: [], premiumPath: '/pricing',
+  onSubmit: () => {}, onAgain: () => {}, onOpen: () => {}, onSaveSmartList: null,
+  ...over,
+});
+
+function Preview({ trending = 'ready', startQuery = '', describe = null }) {
   const [query, setQuery] = useState(startQuery);
   const [retries, setRetries] = useState(0);
   const [kind, setKind] = useState('all');
@@ -34,8 +46,10 @@ function Preview({ trending = 'ready', startQuery = '' }) {
   const rows = searchRows(items, { isSaved: (id) => saved.has(id), isWatching: (id) => id === -1, isWatched: (id) => watched.has(id) });
   const browse = TITLES.filter(t => kind === 'all' || pickKind(t) === kind);
   return (
+    <MemoryRouter>
     <div style={{ padding: '0 16px', background: 'var(--bg)', minHeight: '100vh' }}>
       <SearchStageBView
+        describe={describe}
         query={query}
         onQuery={setQuery}
         kind={kind}
@@ -55,6 +69,7 @@ function Preview({ trending = 'ready', startQuery = '' }) {
       />
       <p data-testid="retries" style={{ position: 'absolute', left: -9999 }}>{`retries ${retries}`}</p>
     </div>
+    </MemoryRouter>
   );
 }
 
@@ -69,6 +84,21 @@ export const Results = { render: () => <Preview startQuery="dark" /> };
 export const NoResults = { render: () => <Preview startQuery="zzzz" /> };
 export const TrendingLoading = { render: () => <Preview trending="loading" /> };
 export const TrendingFailed = { render: () => <Preview trending="failed" /> };
+
+// A Free account: the hint under the field says how many are left today.
+export const DescribeFreeCount = { render: () => <Preview describe={typed()} /> };
+// The matches for a request, above any title that matches by name.
+export const DescribeMatches = {
+  render: () => <Preview startQuery={REQUEST} describe={typed({ status: 'ok', request: REQUEST, phase: 'results', matches: TITLES.filter(t => t.media_type === 'movie'), reason: 'You asked for funny, under 2 hours.', left: 1 })} />,
+};
+// The day's three are used: one calm block, and the existing Go Premium link.
+export const DescribeLimit = { render: () => <Preview startQuery={REQUEST} describe={typed({ status: 'limit', left: 0 })} /> };
+// Premium: no count, recent searches to run again, and Save as smart list on the matches.
+const PREMIUM = { left: null, limit: null, premiumPath: null, history: [REQUEST, 'a scary show from the 90s', 'something tense on my services', 'a documentary under 90 minutes'] };
+export const DescribePremiumRecent = { render: () => <Preview describe={typed(PREMIUM)} /> };
+export const DescribePremiumMatches = {
+  render: () => <Preview startQuery={REQUEST} describe={typed({ ...PREMIUM, status: 'ok', request: REQUEST, phase: 'results', matches: TITLES.filter(t => t.media_type === 'movie'), reason: 'You asked for funny, under 2 hours.', onSaveSmartList: () => {} })} />,
+};
 
 /* ── Interaction tests ── */
 export const BrowseByKind = {
@@ -138,5 +168,30 @@ export const TrendingFailedRetries = {
     await expect(canvas.queryByRole('heading', { name: S.trending })).toBeNull();
     await userEvent.click(state.getByRole('button', { name: STATE_STAGE_B.error.retry }));
     await expect(canvas.getByTestId('retries')).toHaveTextContent('retries 1');
+  },
+};
+
+// The day's allowance is used: the count, one calm block, and a link to Premium. No pop-up.
+export const DescribeLimitReached = {
+  tags: ['interaction-test'],
+  render: () => <Preview startQuery={REQUEST} describe={typed({ status: 'limit', left: 0 })} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText(D.left(0, 3))).toBeInTheDocument();
+    await expect(canvas.getByRole('heading', { name: D.limitTitle(3) })).toBeInTheDocument();
+    await expect(canvas.getByRole('link', { name: D.goPremium })).toHaveAttribute('href', '/pricing');
+    await expect(within(document.body).queryByRole('dialog')).toBeNull();
+  },
+};
+
+// Premium sees no count, and its recent searches run again on a press.
+export const DescribePremiumHistory = {
+  tags: ['interaction-test'],
+  render: () => <Preview describe={typed(PREMIUM)} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { name: D.recent })).toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: D.again(REQUEST) })).toBeInTheDocument();
+    await expect(canvas.queryByText(/described searches left today/)).toBeNull();
   },
 };
