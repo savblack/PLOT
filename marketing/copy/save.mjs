@@ -58,6 +58,15 @@ const main = async () => {
     if (!valid) {
       console.error(`✗ ${postId}: rejected —\n    ${errors.join('\n    ')}`);
       rejected++;
+      // Nobody reviews a rejected post, so the reason is kept on the row. The
+      // weekly report lists it under "Dropped by a quality check". The post
+      // stays `planned`, and a later save that passes clears the note.
+      const { error: noteError } = await supabase
+        .from('marketing_posts')
+        .update({ error: `Copy rejected: ${errors.join('; ')}`.slice(0, 500), updated_at: new Date().toISOString() })
+        .eq('id', postId)
+        .in('status', ['planned', 'failed']);
+      if (noteError) console.error(`  could not record why: ${noteError.message}`);
       continue;
     }
 
@@ -65,7 +74,7 @@ const main = async () => {
     // has already advanced (rendered, reviewed, published).
     const { data, error } = await supabase
       .from('marketing_posts')
-      .update({ copy, generated_copy: copy, status: 'copy_ready', updated_at: new Date().toISOString() })
+      .update({ copy, generated_copy: copy, status: 'copy_ready', error: null, updated_at: new Date().toISOString() })
       .eq('id', postId)
       .in('status', ['planned', 'failed'])
       .select('id');

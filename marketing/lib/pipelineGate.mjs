@@ -32,8 +32,9 @@ export const queueBlockReason = (post) => (
  * completed rows alone, including approved guides.
  *
  * An approved card post with no media is `generate`, and it stays approved.
- * The article decision is already made. Rendering must not send it back to
- * needs_review.
+ * A row still at needs_review is from before 2026-12-22, when a person had to
+ * approve each article. Rendering its cards does not approve it (see
+ * nextStatus).
  *
  * @param {object} post
  * @returns {'generate' | 'promote' | 'skip'}
@@ -49,8 +50,21 @@ export const renderAction = (post, now = new Date()) => {
   return 'generate';
 };
 
-/** Status to write after a successful render. Approval is not undone. */
-export const nextStatus = (post) => (post?.status === 'approved' ? 'approved' : 'needs_review');
+/**
+ * Status to write after a successful render.
+ *
+ * There is no review step (Savannah, 2026-12-22): a post whose copy passed
+ * validation and whose cards rendered is approved, so its article appears on
+ * /whats-on on its planned day. The automatic gates before this point are the
+ * only gates. A piece that fails one never reaches here: rejected copy stays
+ * `planned`, a failed render is `failed`, and both are counted in the weekly
+ * report instead of being sent to a person.
+ *
+ * `needs_review` is kept as it is. Nothing writes that status any more, so a
+ * row holding it was left unapproved under the old flow, and a late card
+ * retry must not publish an article nobody chose to publish.
+ */
+export const nextStatus = (post) => (post?.status === 'needs_review' ? 'needs_review' : 'approved');
 
 /**
  * How the weekly runner treats `save.mjs`.

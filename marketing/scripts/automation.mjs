@@ -111,7 +111,13 @@ const codexPrompt = [
   'If a brief states a date or a hook you cannot verify from a page you loaded, write the true sentence. Do not repeat a false "today".',
   'Do not edit any other files.',
   'Do not run pull, do not run save, and do not dispatch anything.',
+  // Suggested replies to comments ride along in the same run (marketing/replies/drafts.mjs).
+  'If replies.brief.md exists in this directory, also write replies.json exactly as that brief says, after the posts are done.',
 ].join(' ');
+
+// The reply brief and its answer travel with the post briefs. See marketing/replies/drafts.mjs.
+const REPLY_BRIEF = 'replies.brief.md';
+const REPLY_OUTPUT = 'replies.json';
 
 const isolatedCopyWorkspace = (callback) => {
   const root = mkdtempSync(join(tmpdir(), 'plot-copy-worker-'));
@@ -123,6 +129,9 @@ const isolatedCopyWorkspace = (callback) => {
       join(COPY_JOBS_ROOT, `${job.post_id}.brief.md`),
       join(jobsRoot, `${job.post_id}.brief.md`),
     );
+  }
+  if (existsSync(join(COPY_JOBS_ROOT, REPLY_BRIEF))) {
+    copyFileSync(join(COPY_JOBS_ROOT, REPLY_BRIEF), join(jobsRoot, REPLY_BRIEF));
   }
   copyFileSync(join(MARKETING_ROOT, 'copy', 'AGENT.md'), join(root, 'AGENT.md'));
   const blockedPaths = [REPO_ROOT];
@@ -140,6 +149,8 @@ const isolatedCopyWorkspace = (callback) => {
         const source = join(jobsRoot, output);
         if (existsSync(source)) copyFileSync(source, join(COPY_JOBS_ROOT, output));
       }
+      const replies = join(jobsRoot, REPLY_OUTPUT);
+      if (existsSync(replies)) copyFileSync(replies, join(COPY_JOBS_ROOT, REPLY_OUTPUT));
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -194,6 +205,13 @@ const runWeekly = (args) => {
   run('Build copy briefs', process.execPath, ['marketing/copy/pull.mjs']);
   const jobs = manifestJobs();
 
+  // Comments waiting for a reply become one more brief for the same writer
+  // run. Never the reason a week fails: the command reports and exits 0 when
+  // comments cannot be read, and its exit code is not checked.
+  if (jobs.length && getEnv('BUFFER_API_KEY')) {
+    runResult('Build the reply brief', process.execPath, ['marketing/replies/drafts.mjs', 'brief']);
+  }
+
   if (jobs.length) {
     if (copyCommand) runCustomCopyWriter(copyCommand);
     const writers = {
@@ -225,14 +243,15 @@ const runWeekly = (args) => {
       console.error('Some copy was rejected. Rendering and scheduling the posts that saved.');
       copyRejections = true;
     }
+    runResult('Check suggested replies', process.execPath, ['marketing/replies/drafts.mjs', 'save']);
   } else {
     console.log('\nNo posts need copy.');
   }
 
-  run('Render posts for review', process.execPath, ['marketing/generate/generate.mjs']);
+  run('Render posts', process.execPath, ['marketing/generate/generate.mjs']);
 
-  // Straight into Buffer, dated. Not gated on article approval. A card post
-  // with no rendered media stays queued. schedule.mjs refuses it.
+  // Straight into Buffer, dated and scheduled. Nobody approves anything. A
+  // card post with no rendered media stays queued. schedule.mjs refuses it.
   // BUFFER_PUSH_ENABLED=0 (repo variable) skips the Buffer write here and in
   // the daily top-up / re-push. Everything above (articles included) has run
   // and saved. Queued posts stay in the database. Unset means on.
@@ -249,9 +268,10 @@ const runWeekly = (args) => {
   }
 };
 
-// Push the rendered week into Buffer, dated. Social review happens there from
-// here on, so this is the last step of generation rather than a separate daily
-// job — the posts have to be in the queue before you can look at them.
+// Push the rendered week into Buffer, dated and scheduled. This is the last
+// step of generation rather than a separate daily job, so the next few days of
+// posts are in Buffer (where one can be edited or deleted) as early as they
+// can be.
 const runSchedule = (args) => {
   requireEnv([
     ['SUPABASE_URL', 'VITE_SUPABASE_URL'],

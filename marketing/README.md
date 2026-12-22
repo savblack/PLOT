@@ -4,32 +4,33 @@ The inventory of every automation (what starts it, which secrets it uses, where
 the content lands) is [`docs/ops/gtm-automations.md`](../docs/ops/gtm-automations.md).
 This file is the operator manual for the weekly flow.
 
-Every post has two halves, and they are reviewed in different places.
+Nothing here waits for a person. Savannah decided on 2026-12-22 that all
+marketing goes live without review or approval.
 
 1. GitHub prepares the week.
-2. The social copy is pushed into **Buffer** as dated **drafts**. You review,
-   edit and approve them there; Buffer sends what you approve. Nothing goes out
-   on its own.
-3. The website article is reviewed in **Notion**, on What's On Articles.
-   Status Review is a draft. Scheduled approves it. Canceled
-   keeps it off theplot.tv.
+2. Each article is approved by the pipeline itself, once its copy has passed
+   the copy checks and its cards have rendered. It appears on
+   `theplot.tv/whats-on` on its planned day.
+3. The social copy is pushed into **Buffer** as dated, **scheduled** posts.
+   Buffer sends them. (`BUFFER_PUSH_AS_DRAFT=1` would hold them as drafts;
+   the repository variable is `0`.)
+4. A piece that fails an automatic check is dropped and counted in the weekly
+   report. It is not sent to anyone to review.
 
-**Neither half gates the other.** A rejected article does not pull its posts out
-of Buffer, and a failed send does not take the article off the site. This is
-deliberate: each surface controls what it can actually show you, and nothing
-claims a power it does not have.
+What publishes by itself, what checks it, and how to pull one post or pause
+everything: [`REVIEW.md`](REVIEW.md). The Monday email that lists what went
+out: [`docs/ops/gtm-automations.md`](../docs/ops/gtm-automations.md), section 13.
 
-The split is the point. Buffer has the character counter, the preview and the
-calendar, so it is where a caption should be judged. It has no idea the article
-exists. Notion holds the article. It cannot show you how a post will look.
+**The article and its social posts are separate.** Taking an article down does
+not pull its posts out of Buffer, and a failed send does not take the article
+off the site.
 
-Articles are reviewed in Notion. The board is What's On Articles
-(`https://app.notion.com/p/3f04f244aec781baaffbc1523b57ecb4`). The sweep is
-`marketing-notion-mirror` (`docs/ops/gtm-automations.md` section 5a and
-`marketing/REVIEW.md`). Production has `MARKETING_LINEAR_ENABLED` set to `off`,
-so new article cards are not filed in Linear. Social posts are reviewed in
-Buffer. The hosted desk at `admin.theplot.tv` is retired: see
-`docs/ops/retire-admin-review.md`. The database is what Notion and Buffer write.
+The Notion board (What's On Articles) and its two edge functions
+(`marketing-notion-mirror`, `marketing-notion-sync`) existed only for article
+review and were removed on 2026-12-22. Feedback and problem reports still open
+Notion pages; that is a different path (`docs/ops/notion-feedback-setup.md`).
+The hosted desk at `admin.theplot.tv` was retired earlier: see
+`docs/ops/retire-admin-review.md`.
 
 The voice and spec rules in `VOICE.md` and `copy/AGENT.md` are maintained by
 hand. An automated Sunday learning loop used to rewrite them from the previous
@@ -74,10 +75,6 @@ Sunday evening Eastern
      5:30pm ET during standard time)
   -> the Monday trending post and the chart page both read that row
 
-Every 5 minutes (pg_cron -> marketing-notion-mirror)
-  -> creates or updates one private Notion page per website article
-  -> applies status, date and slash-command comments to marketing_posts
-
 Any time, in Buffer
   -> edit, reschedule or delete social posts
 
@@ -88,17 +85,15 @@ Daily, before 9:00am ET
      still before 9:00am ET)
 ```
 
-Nothing sends any more. Buffer sends. The daily run exists to find out what it
+Nothing here sends. Buffer sends. The daily run exists to find out what it
 did — Buffer has no webhook, so a post that went out, failed, was rewritten or
 was deleted reaches the database only because that run goes and asks.
 
 ## Operator surfaces
 
-- **Articles:** Notion, What's On Articles
-  (`https://app.notion.com/p/3f04f244aec781baaffbc1523b57ecb4`).
-  Database id `3f04f244-aec7-81ba-affb-c1523b57ecb4`. Status Review is a draft.
-  Linear article cards are off.
-- **Social posts:** Buffer (`https://publish.buffer.com`)
+- **Articles:** nothing to do. To take one down, see `REVIEW.md`.
+- **Social posts:** Buffer (`https://publish.buffer.com`), to edit or delete one before it sends
+- **The weekly report:** one email every Monday morning Sydney time (`marketing/report/`)
 - **Primary automation layer:** GitHub Actions
 - **Primary copy worker:** Grok CLI on a GitHub-hosted Mac. Claude only if `grok` is not on PATH. Codex remains available for a manual run.
 - **Fallback/debug only:** local commands from `marketing/`
@@ -129,16 +124,16 @@ Notes:
   (a GitHub-hosted Mac) uses the same Grok default.
 - `--copy-command='...'` is still available for fallback/debug use.
 
-## Review and publish
+## Publishing
 
-- Weekly generation renders posts with status `needs_review`, then pushes their
-  social copy into Buffer as **drafts**, **on the post's own day, at a time
-  Buffer chose**. It pushes as many as the queue will hold; the daily run tops
-  it up from there (see below).
-- A draft sends only once you approve it in Buffer. The copy is written by a
-  model with live web access, so the gate is opt-in on purpose: a post nobody
-  has read never goes out. `BUFFER_PUSH_AS_DRAFT=0` pushes queued posts
-  instead, for a run that was reviewed some other way.
+- Weekly generation renders each post and sets it `approved`, then pushes its
+  social copy into Buffer as **scheduled** posts, **on the post's own day, at a
+  time Buffer chose**. It pushes as many as the queue will hold; the daily run
+  tops it up from there (see below).
+- Nobody approves a post. The gates are automatic: the copy contract, the
+  branded-card rule, and the trailer and image guards (`REVIEW.md` lists
+  them). `BUFFER_PUSH_AS_DRAFT=1` holds posts in Buffer as drafts instead, for
+  a week someone wants to read first.
 
 ### Who decides when a post goes out
 
@@ -173,11 +168,6 @@ at the Eastern Time it was given. GitHub's scheduler on this repo starts crons
 hours after the line in the file. That lag only delays the reconcile and the
 queue top-up. A 5.5 hour lag on the 02:00 UTC job is about 3:30am ET, still
 before the 9:00am ET slot the planner stores.
-- Within five minutes the mirror sweep opens a Notion page for each post's
-  article, in **Review**.
-- **Leaving a card untouched means the article does not go live.** The social
-  posts are separate: they sit in Buffer as drafts and go out only once you
-  approve them there. Silence stops both, each in its own place.
 - **The database is the source of truth about what happened**, not about what
   will happen. Buffer holds the queue; the daily reconcile run reads it back into
   `marketing_post_publications`.
@@ -205,31 +195,22 @@ Two consequences worth knowing:
   goes in on a later run. The push reports the count rather than failing, because
   a full queue is the normal state, not an error.
 
-Raising the plan's per-channel limit would widen the window and lengthen the
-review lead time. Nothing else about the design would change.
+Raising the plan's per-channel limit would widen the window, so a post could
+be seen and changed in Buffer further ahead. Nothing else about the design
+would change.
 
 ### Editing and deleting in Buffer
 
-This is the expected way to work. Open the post in Buffer, change the text, move
-it, or delete it. Nothing needs to be told.
+Nobody has to. But a post can still be changed or dropped before it sends: open
+it in Buffer, change the text, move it, or delete it. Nothing needs to be told.
 
 What that costs, stated plainly: the copy contract in `copy/schema.mjs` is not
 enforced on an edit you make there. Buffer has a character counter, so the 280
 limit looks after itself, but the rules a counter cannot see — no URLs on X except the required YouTube link on trailer-related posts, no
-"this Friday" on a post that runs a fortnight out — are yours to hold. That is
-the same trade the web desk already makes, and the reason a `/copy` comment in
-Notion is validated and a Buffer edit is not.
+"this Friday" on a post that runs a fortnight out — are yours to hold.
 
 The reconcile run notices an edit and records the text that actually went out, so
 `sent_text` stays true even when it no longer matches the copy we generated.
-
-### Reviewing articles in Notion
-
-The marketing Notion mirror creates one page for each website article. Review
-Status and Scheduled date there, or use `/copy`, `/approve`, `/reject`, and
-other commands in comments. Social-only questions have no article page.
-See `marketing/REVIEW.md` for the full review procedure. Social captions stay
-in Buffer. The weekly website-refresh card was retired separately in #1306.
 
 ## Hidden gems have a ceiling, not just a floor
 
@@ -246,10 +227,10 @@ anyone was happy with sits under 9k, and both complaints were above 22k. Nothing
 lives in the gap, so the line has room on both sides rather than being tuned to
 the last example. Moving it is one constant.
 
-Review cards show the numbers behind the claim — `8.2 rating · 24,733 votes ·
-2009 · Netflix` under "Highly-rated, lesser-seen: …" — because an assertion with
-no evidence cannot be argued with. That is the part that generalises: it catches
-the next category of bad pick too, the one there is no rule for yet.
+Review cards used to show the numbers behind the claim (rating, votes, year,
+service) so a person could argue with a pick. The cards went with the review
+step on 2026-12-22, so the ceiling above is now the only thing standing between
+a household name and a "hidden gem" post.
 
 ## Cadence
 
@@ -280,7 +261,7 @@ release post and the question are deliberately about the same title.
 
 ## Newsletter and metrics
 
-- The reviewed weekly letter follows [the newsletter editorial rules](newsletter/THE-WEEK.md), including source variety, artwork and box-office context. An issue that passes its checks is published on What's On in the This week section, with no review step (`newsletter/publish-issue.mjs`).
+- The weekly letter follows [the newsletter editorial rules](newsletter/THE-WEEK.md), including source variety, artwork and box-office context. An issue that passes its checks is published on What's On in the This week section, with no review step (`newsletter/publish-issue.mjs`).
 - Newsletter sends are logged as weekly issue snapshots in
   `marketing_newsletter_issues`. That log is internal only — the table is
   service-role and nothing serves it.
@@ -313,8 +294,12 @@ release post and the question are deliberately about the same title.
   analytics path (the Meta-direct token/insights pipeline for IG/Threads was
   retired; it depended on a 60-day token refresh that was never wired back up
   after GitHub workflows were trimmed, so it had been silently dead anyway).
-- Nothing emails performance numbers on a schedule any more. `pnpm run mkt:report`
-  still sends the report by hand (`marketing/metrics/report.mjs`) if you want it.
+- Performance numbers arrive once a week in the weekly report
+  (`marketing/report/weekly-report.mjs`, run by
+  `.github/workflows/weekly-report.yml` every Monday morning Sydney time):
+  each article with its page views, each social post with Buffer's numbers,
+  and what a check dropped. `pnpm run mkt:report -- --dry-run` builds it to a
+  file without sending. See `docs/ops/gtm-automations.md`, section 13.
 
 ## Output paths
 
@@ -340,13 +325,12 @@ a GitHub-hosted Mac. A local run uses Grok when `grok` is on PATH, and Codex oth
 
 Copy that names a day the post's own schedule contradicts is rejected: a
 countdown 14 days out cannot say "this Friday". `validateCopy` takes the post's
-`days_until` / `when_label` and checks the claim against them, so the rule holds
-whether the copy came from the worker or from a `/copy` comment in Notion.
+`days_until` / `when_label` and checks the claim against them.
 
 The validation boundary is `supabase/functions/_shared/copySchema.js`, re-exported
-as `marketing/copy/schema.mjs` for the Node pipeline. It lives in the functions
-tree because both runtimes now enforce it: `copy/save.mjs` on the worker's output,
-and `marketing-notion-sync` on copy edited from a Notion comment.
+as `marketing/copy/schema.mjs` for the Node pipeline. `copy/save.mjs` enforces it
+on the worker's output. A file that fails is not saved: the post stays `planned`,
+the reason is written to the row's `error`, and the weekly report lists it.
 
 ## Setup
 

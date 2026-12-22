@@ -9,6 +9,7 @@
     "reconcile": "node scripts/automation.mjs reconcile",
     "newsletter": "node scripts/automation.mjs newsletter",
     "snapshot": "node scripts/automation.mjs snapshot",
+    "report": "node report/weekly-report.mjs",
     "preview": "node preview/build-preview.mjs",
     "review-sheet": "node preview/week.mjs",
     "plan": "node planner/plan.mjs",

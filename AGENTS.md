@@ -378,14 +378,23 @@ Read `docs/ops/cloud-agent-environment.md`.
 
 ## Marketing
 
-- Reviewing/approving/publishing the week's posts & newsletter → follow `marketing/REVIEW.md`.
+- Marketing publishes without review (Savannah, 2026-12-22). Articles, social posts and
+  "The Week" go live by themselves once the automatic checks pass. What goes out, what
+  checks it, and how to pull one post or pause everything → `marketing/REVIEW.md`. Do not
+  add an approval step, a review email, or a review board back.
+- The weekly report (`marketing/report/`, `.github/workflows/weekly-report.yml`) is the one
+  routine email Savannah gets about Plot. Add a number to it rather than sending another email.
 - Writing post copy → follow `marketing/copy/AGENT.md`.
 - Tempted to rebuild a hosted marketing review UI? Read
   `docs/ops/retire-admin-review.md` and `docs/ops/operator-desk-shelved.md`
-  first. Articles are reviewed in Notion (What's On Articles). Social posts are reviewed in Buffer. Linear is the tracker for product work. Linear article cards are off.
+  first. Nothing is reviewed: the Notion article board was removed on 2026-12-22. A social
+  post can still be edited or deleted in Buffer before it sends. Linear is the tracker for
+  product work. Linear article cards are off.
 
-Model-agnostic runbooks: run from repo root on `main` with `.env` present, never a paid API
-for copy, and **confirm before anything posts publicly.**
+Model-agnostic runbooks: run from repo root on `main` with `.env` present, and never a paid
+API for copy. The scheduled pipeline posts by itself. An agent acting by hand still
+**confirms before it posts, publishes or sends anything itself**, and the subscriber
+newsletter email always waits for Savannah's yes.
 
 ## Agent skills
 

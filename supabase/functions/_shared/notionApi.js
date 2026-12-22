@@ -93,3 +93,10 @@ export const replaceBlocks = async (token, pageId, blocks) => {
     });
   }
 };
+
+/** A Notion id in its dashed form. Anything that is not 32 hex digits is returned unchanged. */
+export const notionId = (id) => {
+  const raw = String(id ?? '').replace(/-/g, '').toLowerCase();
+  if (!/^[0-9a-f]{32}$/.test(raw)) return String(id ?? '');
+  return `${raw.slice(0, 8)}-${raw.slice(8, 12)}-${raw.slice(12, 16)}-${raw.slice(16, 20)}-${raw.slice(20)}`;
+};

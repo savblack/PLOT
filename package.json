@@ -72,7 +72,7 @@
     "mkt:generate": "node marketing/generate/generate.mjs",
     "mkt:schedule": "node marketing/publish/schedule.mjs",
     "mkt:reconcile": "node marketing/publish/reconcile.mjs",
-    "mkt:report": "node marketing/metrics/report.mjs",
+    "mkt:report": "node marketing/report/weekly-report.mjs",
     "mkt:newsletter": "node marketing/newsletter/send-digest.mjs",
     "mkt:snapshot": "node marketing/snapshot/write-snapshot.mjs",
     "mkt:manual": "node marketing/manual/build.mjs",
