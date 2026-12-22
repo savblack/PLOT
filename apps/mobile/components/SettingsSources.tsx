@@ -415,7 +415,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   statusLine: { flexShrink: 1, fontFamily: fontFamily.sans, fontSize: fontSize.sm, lineHeight: 19, color: colors.textSecondary },
   plus: { width: 34, height: 34, borderRadius: 8, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' },
   plusText: { fontFamily: fontFamily.sansBold, fontSize: fontSize.lg, color: colors.textSecondary },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 22, paddingHorizontal: 8, borderRadius: radii.pill, backgroundColor: colors.surfaceSunken },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 22, paddingHorizontal: 8, borderRadius: radii.pill, backgroundColor: colors.surfaceSunken },
   chipRun: { backgroundColor: colors.accentDim },
   chipOk: { backgroundColor: colors.successDim },
   chipWarn: { backgroundColor: colors.highlight },

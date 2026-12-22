@@ -1,4 +1,4 @@
-// A smart list's own page (Premium): the rules as a sentence of chips that
+// A smart list's own page: the rules as a sentence of chips that
 // stay editable on the page (B3), the matches they find right now with the
 // ones new since the last visit grouped first (A4), and Rename / Edit rules /
 // Delete, and on a new-discoveries list a switch for the weekly roll-up.
@@ -77,7 +77,7 @@ export function SmartListSection({ list, customLists, historyEntries, historyRea
 
   const smart = useSmartList({
     rules,
-    enabled: premium,
+    enabled: !!rules,
     watchlistItems: watchlist.items,
     historyEntries,
     ready: !watchlist.loading && historyReady,
@@ -90,7 +90,7 @@ export function SmartListSection({ list, customLists, historyEntries, historyRea
     listId: list.id,
     userId: user?.id,
     items: smart.items,
-    ready: premium && !smart.loading && !smart.error,
+    ready: !smart.loading && !smart.error,
     client: clients?.db,
   });
   const visible = refine(smart.items);
@@ -99,7 +99,6 @@ export function SmartListSection({ list, customLists, historyEntries, historyRea
 
   // B3: a chip edits the saved rules in place.
   const changeRules = async (next) => {
-    if (!premium) { openUpgrade(); return; }
     setDraftRules(next);
     try {
       await customLists.updateSmartList(list.id, next);
@@ -147,7 +146,7 @@ export function SmartListSection({ list, customLists, historyEntries, historyRea
 
   const menuItems = [
     { label: 'Rename', onClick: () => { setRenameValue(list.name); setRenaming(true); } },
-    { label: SMART_LISTS.editRules, onClick: () => (premium ? setEditing(true) : openUpgrade()) },
+    { label: SMART_LISTS.editRules, onClick: () => setEditing(true) },
     { label: 'Delete list', onClick: () => setConfirmDelete(true), danger: true },
   ];
 
@@ -170,14 +169,6 @@ export function SmartListSection({ list, customLists, historyEntries, historyRea
   let body;
   if (!rules) {
     body = <Empty>{SMART_LISTS.loadFailed}</Empty>;
-  } else if (!premium) {
-    body = (
-      <div className="smart-locked">
-        <p className="smart-locked-title">{SMART_LISTS.lockedTitle}</p>
-        <p className="smart-locked-body">{SMART_LISTS.lockedBody}</p>
-        <button type="button" className="btn btn-primary btn-sm" onClick={openUpgrade}>{SMART_LISTS.lockedAction}</button>
-      </div>
-    );
   } else if (smart.loading) {
     body = <div className="loading-state" style={{ minHeight: 120 }}><PlotLoader size="sm" /></div>;
   } else if (smart.error) {
@@ -271,9 +262,9 @@ export function SmartListSection({ list, customLists, historyEntries, historyRea
         rules={rules}
         catalog={catalog}
         hasServices={hasServices}
-        onChange={premium ? changeRules : undefined}
+        onChange={changeRules}
       />
-      {premium && !smart.loading && !smart.error && (
+      {!smart.loading && !smart.error && (
         <p className="smart-page-meta">{SMART_LISTS.matchCount(smart.items.length)} · {SMART_LISTS.tapHint}</p>
       )}
       {rollUpShown && (
@@ -293,7 +284,7 @@ export function SmartListSection({ list, customLists, historyEntries, historyRea
   return (
     <Frame
       title={list.name}
-      count={premium ? smart.items.length : 0}
+      count={smart.items.length}
       subtitle={seen.since ? SMART_LISTS.lastOpened(dayLabel(seen.since)) : SMART_LISTS.badge}
       headerRight={<KebabMenu ariaLabel={`Open options for ${list.name}`} items={menuItems} />}
     >

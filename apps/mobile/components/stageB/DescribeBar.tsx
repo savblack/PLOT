@@ -24,11 +24,9 @@ import { TextInput } from '../TextInput';
 const D = TONIGHT_PICKER.describe;
 export const DESCRIBE_BAR_H = 44;
 
-export default function DescribeBar({ request, left = null, onSubmit, onClear }: {
+export default function DescribeBar({ request, onSubmit, onClear }: {
   /** The request whose matches are showing, or null. */
   request: string | null;
-  /** A Free account's "3 of 5 described searches left today", or null when there is no limit. */
-  left?: string | null;
   /** Resolves false when the sentence could not be read. */
   onSubmit: (text: string) => Promise<boolean>;
   onClear: () => void;
@@ -42,7 +40,7 @@ export default function DescribeBar({ request, left = null, onSubmit, onClear }:
   const [busy, setBusy] = useState(false);
   const [missed, setMissed] = useState(false);
 
-  const open = () => { setText(request ?? ''); setMissed(false); setTyping(true); };
+  const open = () => { setText(''); setMissed(false); setTyping(true); };
   const close = () => { if (!busy) setTyping(false); };
   const submit = async (value: string) => {
     if (busy || !value.trim()) return;
@@ -84,6 +82,10 @@ export default function DescribeBar({ request, left = null, onSubmit, onClear }:
               <View style={styles.message}>
                 <Text style={styles.messageText} accessibilityLiveRegion="polite">{D.notUnderstood}</Text>
               </View>
+            ) : request ? (
+              <View style={styles.message}>
+                <Text style={styles.messageText} numberOfLines={2}>{request}</Text>
+              </View>
             ) : (
               <View style={styles.suggestions}>
                 <Text style={styles.tryLabel}>{D.tryLabel}</Text>
@@ -93,7 +95,6 @@ export default function DescribeBar({ request, left = null, onSubmit, onClear }:
                     <Text style={styles.suggestionText} numberOfLines={1}>{s}</Text>
                   </TouchableOpacity>
                 ))}
-                {left ? <Text style={styles.tryLabel}>{left}</Text> : null}
               </View>
             )}
             <View style={styles.field}>
@@ -102,7 +103,7 @@ export default function DescribeBar({ request, left = null, onSubmit, onClear }:
                 style={styles.input}
                 value={text}
                 onChangeText={(next) => { setText(next); if (missed) setMissed(false); }}
-                placeholder={D.label}
+                placeholder={request ? D.refine : D.label}
                 placeholderTextColor={colors.textMuted}
                 accessibilityLabel={D.label}
                 maxLength={PICKER_TEXT_MAX}

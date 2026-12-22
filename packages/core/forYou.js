@@ -2,8 +2,8 @@
 // with an honest one-line reason. Stage B ships movies, shows and anime; the
 // other media join when their catalogs do.
 //
-// Everything in the feed is free. Premium adds ways to steer it, shown to
-// Free viewers as locked chips. The feed itself is never blocked.
+// Everything in the feed is free, and there are no Premium controls on it.
+// The feed itself is never blocked.
 //
 // Pure rules live here; useForYou.js fetches and saves. Shared by web and
 // iPhone.
@@ -14,8 +14,11 @@ import { runtimeLabel } from './homeStageB.js';
 /** The media chips, in order. `all` is the default. */
 export const FOR_YOU_FILTERS = /** @type {const} */ (['all', 'movie', 'tv', 'anime']);
 
-/** Premium controls shown as locked chips to Free viewers. */
-export const FOR_YOU_PREMIUM_CONTROLS = /** @type {const} */ (['filters', 'mood', 'mix', 'sources']);
+// No Premium controls. Until 22 Dec 2026 a Free viewer saw four locked chips
+// here (Advanced filters, Mood, Media mix, The titles behind each pick). None
+// was ever built, so a member who paid got nothing in their place. Plot does
+// not advertise what it does not have: a control comes back only in the change
+// that builds it and makes it work for Premium.
 
 /** After "Seen it", how long the stars stay before the feed moves on. */
 export const RATE_LINGER_MS = 3000;

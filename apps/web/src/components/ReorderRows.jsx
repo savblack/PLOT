@@ -67,7 +67,7 @@ export default function ReorderRows({ rows, onMove, onNudge, labels, onToggle })
             onDrop={e => { e.preventDefault(); drop(index, e); }}
             onDragEnd={endDrag}
           >
-            <span className="home-layout-grip" aria-label={labels.drag(row.label)} title={labels.drag(row.label)}><GripIcon /></span>
+            <span className="home-layout-grip" role="img" aria-label={labels.drag(row.label)} title={labels.drag(row.label)}><GripIcon /></span>
             <span className="home-layout-label">
               <span>{row.label}</span>
               {row.hidden && labels.hiddenTag && <span className="home-layout-tag">{labels.hiddenTag}</span>}

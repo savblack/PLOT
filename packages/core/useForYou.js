@@ -272,8 +272,6 @@ export function useForYou({ tmdb, userId, storage, history, watchlist, watching,
     };
   }, [deck, acted, history.entries, watchlist.items, genreNames, prefs.value.hidden.length]);
 
-  const openControl = useCallback((control) => track(EVENTS.FOR_YOU_PREMIUM_CONTROL_OPENED, { control }), [track]);
-
   return {
     loading,
     failed,
@@ -307,7 +305,6 @@ export function useForYou({ tmdb, userId, storage, history, watchlist, watching,
     notForMe,
     undoNotForMe,
     askLess,
-    openControl,
     reload,
   };
 }

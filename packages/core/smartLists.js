@@ -705,3 +705,13 @@ export function parseSmartListDraft(value, now = Date.now()) {
   if (!rules) return null;
   return { name: typeof raw.name === 'string' ? raw.name.slice(0, 80) : '', rules };
 }
+
+/** Only offer to save a search whose filters a smart list can represent.
+ * @param {import('./tonightPicker.js').PickerOptions} options
+ * @param {boolean} hasServices
+ */
+export function smartListFromSearch(options, hasServices) {
+  if (options.subjects?.length || options.like || options.language ||
+      (options.tvFormat && options.tvFormat !== 'any')) return null;
+  return smartListRulesFromPicker(options, { hasServices });
+}

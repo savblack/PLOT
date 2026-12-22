@@ -40,6 +40,21 @@ function seasonLabel(season, year) {
 }
 
 /**
+ * A description as plain words. Open Library's are written in Markdown, so a
+ * title arrives as *Project Hail Mary* and the page, which draws text only,
+ * showed the asterisks. The marks around a word or phrase are dropped and the
+ * words kept. A lone asterisk (a footnote, 5 * 3) is left alone.
+ * @param {unknown} description
+ * @returns {string}
+ */
+export function descriptionText(description) {
+  if (typeof description !== 'string') return '';
+  return description
+    .replace(/(\*{1,3})(?=\S)([^*\n]*?\S)\1(?!\*)/g, '$2')
+    .replace(/(^|[^\w])__(?=\S)([^_\n]*?\S)__(?![\w])/g, '$1$2');
+}
+
+/**
  * Minutes as "11 h 30 min", "2 h" or "45 min". Empty for nothing or less.
  * @param {number} minutes
  * @returns {string}

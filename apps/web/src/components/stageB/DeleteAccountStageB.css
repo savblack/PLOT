@@ -42,6 +42,6 @@
 }
 .da-cancel { padding: 10px 20px; background: none; color: var(--text-primary); }
 .da-cancel:hover:not(:disabled) { background: var(--surface-sunken); }
-.da-confirm { padding: 9px 18px; background: var(--danger-dim); color: var(--danger); }
+.da-confirm { padding: 9px 18px; background: var(--danger-dim); color: var(--danger-on-dim); }
 .da-confirm:hover:not(:disabled) { background: var(--danger-border); }
 .da-cancel:disabled, .da-confirm:disabled { opacity: 0.5; cursor: default; }

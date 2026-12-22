@@ -1,8 +1,12 @@
 import { useState } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { expect, userEvent, within } from 'storybook/test';
 import HomeStageBView from '../components/stageB/HomeStageBView.jsx';
 import HomeShelvesStageBView from '../components/stageB/HomeShelvesStageBView.jsx';
 import ReleasesDayDialog from '../components/stageB/ReleasesDayDialog.jsx';
+import ReadOnlyLine from '../components/ReadOnlyLine.jsx';
+import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
+import { PLANS_PAGE } from '@plot/core/copy/plansPage.js';
 import { tmdb } from '@plot/core/tmdb.js';
 import { ONBOARDING_FLOW } from '../copy/onboardingFlow.js';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
@@ -56,7 +60,7 @@ const PICKS = [
   { item: show(52, 'Open Water'), reason: H.forYou.popular, detail: '' },
 ];
 
-function Preview({ mode, titlesCount = 0, servicesCount = 0, alertsOn = false, slots = undefined, look = null, pinned = undefined }) {
+function Preview({ mode, titlesCount = 0, servicesCount = 0, alertsOn = false, slots = undefined, look = null, pinned = undefined, readOnly = false }) {
   const [saved, setSaved] = useState(() => new Set());
   const [count, setCount] = useState(titlesCount);
   const [services, setServices] = useState(servicesCount);
@@ -80,6 +84,7 @@ function Preview({ mode, titlesCount = 0, servicesCount = 0, alertsOn = false, s
     <div style={{ padding: '0 16px', background: 'var(--bg)' }}>
       <HomeStageBView
         look={look}
+        notice={readOnly ? <MemoryRouter><ReadOnlyLine className="read-only-line" text={FREE_PLAN.readOnly.screen} /></MemoryRouter> : null}
         mode={isNew ? (count > 0 ? 'new' : 'skipped') : 'returning'}
         head={isNew
           ? { eyebrow: H.welcomeEyebrow, title: H.greeting.evening('Sam'), sub: count > 0 ? H.addedLine(count) : H.skippedLine }
@@ -93,8 +98,8 @@ function Preview({ mode, titlesCount = 0, servicesCount = 0, alertsOn = false, s
           alertsFailed: false,
           onStep: (id) => { if (id === 'services') setServices(2); else if (id === 'alerts') setAlerts(true); },
           onDismiss: () => setDismissed(true),
-          onImport: noop,
-          quickAdd: {
+          onImport: readOnly ? null : noop,
+          quickAdd: readOnly ? null : {
             query, onQuery: setQuery, active: q.length >= 2, searching: false, failed: false,
             items: q.length >= 2 ? SEARCH.filter(t => t.title.toLowerCase().includes(q)) : [],
             isSaved: (item) => saved.has(key(item)), onAdd: save, busyKey: null, kindOf: pickKind,
@@ -106,23 +111,23 @@ function Preview({ mode, titlesCount = 0, servicesCount = 0, alertsOn = false, s
           seeAll: 'Library',
           onSeeAll: isNew ? undefined : noop,
           onOpen: noop,
-          onMark: (marked) => setRows(now => now.filter(r => r.key !== marked.key)),
+          onMark: readOnly ? null : (marked) => setRows(now => now.filter(r => r.key !== marked.key)),
           busyKey: null,
           failed: false,
         }}
         forYou={isNew ? null : {
           pick, saved: saved.has(key(pick.item)), busy: false, hasNext: true, kindOf: pickKind,
-          onWant: () => save(pick.item), onNext: () => setPickIndex(i => i + 1), onOpen: noop,
+          onWant: readOnly ? null : () => save(pick.item), onNext: () => setPickIndex(i => i + 1), onOpen: noop,
         }}
         releases={isNew ? null : { cards: RELEASES, sub: H.outThisWeek.subServices(['Service A', 'Service B', 'Service C']), seeAll: 'Calendar', onSeeAll: noop, onOpen: noop }}
         shelves={isNew ? null : (
           <HomeShelvesStageBView
             library={{ count: 9, posters: [], seeAll: 'Library', onOpen: noop, onShare: noop }}
             shelves={{ topTv: SHELF.map(i => tile(i, 'TV')), cinema: SHELF.map(i => tile(i, 'Movie')), weekly: SHELF.map((i, n) => tile(i, `#${n + 1}`)), streaming: SHELF.map(i => tile(i, 'Movie · Rent or buy')), anticipated: SHELF.map(i => tile(i, 'Movie · Coming soon')) }}
-            onThisDay={{ title: 'Harbor Lights', sub: '', line: H.page.releasedThisDay(2010), kind: 'Movie', posterPath: null, saved: saved.has('movie:-63'), onOpen: noop, onSave: () => save(movie(63, 'Harbor Lights')), onShare: noop }}
-            week={{ days: WEEK_DAYS, next: WEEK_DAYS[1].card, nextSaved: false, seeAll: 'Calendar', onOpenCalendar: noop, onAdd: noop, onOpen: noop, reminderOn: alerts, reminderBusy: false, status: alerts ? H.page.reminderBody('Slow Trains') : '', onRemind: () => setAlerts(true), onSave: noop, onShare: noop }}
+            onThisDay={{ title: 'Harbor Lights', sub: '', line: H.page.releasedThisDay(2010), kind: 'Movie', posterPath: null, saved: saved.has('movie:-63'), onOpen: noop, onSave: readOnly ? null : () => save(movie(63, 'Harbor Lights')), onShare: noop }}
+            week={{ days: WEEK_DAYS, next: WEEK_DAYS[1].card, nextSaved: false, seeAll: 'Calendar', onOpenCalendar: noop, onAdd: readOnly ? null : noop, onOpen: noop, reminderOn: alerts, reminderBusy: false, status: alerts ? H.page.reminderBody('Slow Trains') : '', onRemind: () => setAlerts(true), onSave: readOnly ? null : noop, onShare: noop }}
             platforms={PLATFORMS}
-            cards={{ isSaved: (item) => saved.has(key(item)), onOpen: noop, onToggleSave: toggle }}
+            cards={{ isSaved: (item) => saved.has(key(item)), onOpen: noop, onToggleSave: readOnly ? null : toggle }}
             onOpenTitle={noop}
             slots={slots}
             pinned={pinned}
@@ -134,7 +139,7 @@ function Preview({ mode, titlesCount = 0, servicesCount = 0, alertsOn = false, s
             ? { id: 'because-saved', title: H.becauseSaved.title('The Long Winter'), sub: H.becauseSaved.sub, items: RAIL }
             : { id: 'popular', title: H.popular.title, sub: H.popular.sub, items: RAIL })
           : { id: 'because-loved', title: H.becauseLoved.title('The Long Winter'), sub: H.becauseLoved.sub, items: [], seeAll: H.becauseLoved.seeAll, onSeeAll: noop }]}
-        cards={{ kindOf: pickKind, isSaved: (item) => saved.has(key(item)), onOpen: noop, onToggleSave: toggle }}
+        cards={{ kindOf: pickKind, isSaved: (item) => saved.has(key(item)), onOpen: noop, onToggleSave: readOnly ? null : toggle }}
       />
     </div>
   );
@@ -149,6 +154,9 @@ export default {
 export const NewUserFiveSaved = { render: () => <Preview mode="new" titlesCount={HOME_SETUP_TITLE_TARGET} /> };
 export const NewUserSkipped = { render: () => <Preview mode="skipped" /> };
 export const Returning = { render: () => <Preview mode="returning" titlesCount={12} servicesCount={3} alertsOn /> };
+// Movies and TV are read-only on the free plan: nothing on Home saves, and one line says why.
+export const ReturningReadOnly = { render: () => <Preview mode="returning" titlesCount={12} servicesCount={3} alertsOn readOnly /> };
+export const NewUserReadOnly = { render: () => <Preview mode="new" titlesCount={2} readOnly /> };
 
 // Before Home has loaded, with nothing to show, and after a load failed
 // (Figma "States / Home"). Only the greeting is drawn above the state.
@@ -231,6 +239,24 @@ export const ReturningActions = {
     await expect(canvas.getByRole('heading', { name: 'Past Summers' })).toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: new RegExp(`${H.forYou.next}|${H.forYou.nextMobile}`) }));
     await expect(canvas.getByRole('heading', { name: 'Open Water' })).toBeInTheDocument();
+  },
+};
+
+// Read-only: no check, no Want to watch, no save on a card or a panel, no day to add to.
+export const ReadOnlyHidesSaving = {
+  tags: ['interaction-test'],
+  render: () => <Preview mode="returning" titlesCount={12} servicesCount={3} alertsOn readOnly />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { name: 'Past Summers' })).toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: H.upNext.markEpisode('The Long Winter', 2, 5) })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: H.forYou.want })).toBeNull();
+    await expect(canvasElement.querySelectorAll('.hb-check, .hb-badge, .hs-day-card--empty:not(.hs-day-card--past)').length).toBe(0);
+    await expect(canvas.queryAllByRole('button', { name: /^Save / }).length).toBe(0);
+    // Opening, sharing and the next pick still work.
+    await userEvent.click(canvas.getByRole('button', { name: new RegExp(`${H.forYou.next}|${H.forYou.nextMobile}`) }));
+    await expect(canvas.getByRole('heading', { name: 'Open Water' })).toBeInTheDocument();
+    await expect(canvas.getByRole('link', { name: PLANS_PAGE.goPremium.plain })).toBeInTheDocument();
   },
 };
 

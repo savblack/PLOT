@@ -29,7 +29,8 @@ import Chip, { ChipRow } from '../../components/Chip';
 import Loader from '../../components/Loader';
 import Toggle from '../../components/Toggle';
 import { useDialog } from '../../components/Dialog';
-import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, usePathname, useRouter, type Href } from 'expo-router';
+import { submitFeedback } from '@plot/core/feedback.js';
 import { supabase } from '../../lib/supabase';
 import { signOutOfPlot } from '../../lib/signOut';
 import { tmdb, setTmdbRegion } from '../../lib/tmdb';
@@ -507,6 +508,8 @@ function RegionModal({ current, onSave, onClose }: { current: string; onSave: (c
               style={[styles.regionCard, chosen === r.code && styles.regionCardActive]}
               onPress={() => setChosen(r.code)}
               activeOpacity={0.7}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: chosen === r.code }}
             >
               <Text style={[styles.regionCardText, chosen === r.code && styles.regionCardTextActive]}>{r.name}</Text>
             </TouchableOpacity>
@@ -541,7 +544,7 @@ function TimezoneModal({ current, onSave, onClose }: { current: string; onSave: 
         </View>
         <ScrollView style={{ flex: 1 }}>
           {!query && deviceTz && deviceTz !== chosen && (
-            <TouchableOpacity style={[styles.tzRow, styles.tzRowDevice]} onPress={() => setChosen(deviceTz)}>
+            <TouchableOpacity style={[styles.tzRow, styles.tzRowDevice]} onPress={() => setChosen(deviceTz)} accessibilityRole="button">
               <Text style={styles.tzRowDeviceText}>{SETTINGS_VIEW.timezone.useDevice(fmtTz(deviceTz))}</Text>
             </TouchableOpacity>
           )}
@@ -551,6 +554,8 @@ function TimezoneModal({ current, onSave, onClose }: { current: string; onSave: 
               style={[styles.tzRow, chosen === tz && styles.tzRowActive]}
               onPress={() => setChosen(tz)}
               activeOpacity={0.7}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: chosen === tz }}
             >
               <Text style={[styles.tzRowText, chosen === tz && styles.tzRowTextActive]}>{fmtTz(tz)}</Text>
             </TouchableOpacity>
@@ -629,6 +634,9 @@ function ProviderModal({
                   style={[styles.providerCard, isChosen && styles.providerCardActive]}
                   onPress={() => toggle(p.provider_id)}
                   activeOpacity={0.7}
+                  accessibilityRole="checkbox"
+                  accessibilityLabel={p.provider_name}
+                  accessibilityState={{ checked: isChosen }}
                 >
                   {logo
                     ? <Image source={{ uri: logo }} style={styles.providerLogo} resizeMode="contain" />
@@ -759,6 +767,8 @@ function GenreModal({ selected, onSave, onClose }: { selected: string[]; onSave:
                   style={[styles.regionCard, active && styles.regionCardActive]}
                   onPress={() => toggle(g.id)}
                   activeOpacity={0.7}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: active }}
                 >
                   <Text style={[styles.regionCardText, active && styles.regionCardTextActive]}>{g.name}</Text>
                 </TouchableOpacity>
@@ -776,14 +786,12 @@ function FeedbackModal({ userId, userEmail, initialType, onClose }: { userId: st
   const [type,    setType]    = useState(initialType);
   const [message, setMessage] = useState('');
   const [status,  setStatus]  = useState<'idle' | 'submitting' | 'done' | 'error'>('idle');
+  const pathname = usePathname();
 
   const handleSubmit = async () => {
     if (!message.trim()) return;
     setStatus('submitting');
-    const { error } = await supabase.from('feedback').insert({
-      user_id: userId, user_email: userEmail,
-      type, message: message.trim().slice(0, 4000),
-    });
+    const { error } = await submitFeedback({ userId, userEmail, type, message, screen: pathname });
     setStatus(error ? 'error' : 'done');
     if (!error) track(EVENTS.FEEDBACK_SUBMITTED, { type, has_attachments: false });
   };
@@ -1544,10 +1552,12 @@ function LiveSettingsScreen() {
             <Text style={styles.creditsIntro}>{SETTINGS_VIEW.credits.intro}</Text>
             {[
               { name: SETTINGS_VIEW.credits.tmdbName,   notice: SETTINGS_VIEW.credits.tmdbNotice },
+              { name: SETTINGS_VIEW.credits.justwatchName, notice: SETTINGS_VIEW.credits.justwatchNotice },
               { name: SETTINGS_VIEW.credits.tvmazeName, notice: SETTINGS_VIEW.credits.tvmazeNotice },
               { name: SETTINGS_VIEW.credits.omdbName,   notice: SETTINGS_VIEW.credits.omdbNotice },
               { name: SETTINGS_VIEW.credits.igdbName,   notice: SETTINGS_VIEW.credits.igdbNotice },
               { name: SETTINGS_VIEW.credits.anilistName, notice: SETTINGS_VIEW.credits.anilistNotice },
+              { name: SETTINGS_VIEW.credits.openLibraryName, notice: SETTINGS_VIEW.credits.openLibraryNotice },
             ].filter((c) => c.notice).map((c) => (
               <View key={c.name} style={styles.credit}>
                 <Text style={styles.creditName}>{c.name}</Text>

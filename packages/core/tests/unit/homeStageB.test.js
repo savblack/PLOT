@@ -40,6 +40,9 @@ test('Home has three faces', () => {
   assert.equal(homeStageBMode({ setup: open, state: { dismissed: false }, titlesCount: 5 }), 'new');
   assert.equal(homeStageBMode({ setup: deriveHomeSetup({}), state: { dismissed: false }, titlesCount: 0 }), 'skipped');
   assert.equal(homeStageBMode({ setup: open, state: { dismissed: true }, titlesCount: 5 }), 'returning');
+  // Read-only movies and TV: no card about adding titles, whatever is saved.
+  assert.equal(homeStageBMode({ setup: open, state: { dismissed: false }, titlesCount: 5, readOnly: true }), 'returning');
+  assert.equal(homeStageBMode({ setup: deriveHomeSetup({}), state: { dismissed: false }, titlesCount: 0, readOnly: true }), 'returning');
   const all = deriveHomeSetup({ titlesCount: 5, servicesCount: 1, alertsOn: true });
   assert.equal(homeStageBMode({ setup: all, state: { dismissed: false }, titlesCount: 5 }), 'returning');
 });

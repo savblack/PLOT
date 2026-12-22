@@ -31,7 +31,7 @@ export default class ErrorBoundary extends React.Component<Props, State> {
         <Text style={styles.body}>
           An unexpected error interrupted things. A quick reload usually gets you back on track.
         </Text>
-        <TouchableOpacity style={styles.btn} onPress={this.reset} activeOpacity={0.8}>
+        <TouchableOpacity style={styles.btn} onPress={this.reset} activeOpacity={0.8} accessibilityRole="button">
           <Text style={styles.btnText}>Try again</Text>
         </TouchableOpacity>
       </View>

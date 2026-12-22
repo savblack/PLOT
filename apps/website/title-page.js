@@ -19,7 +19,7 @@ function plotStartPostHog() {
    of this live in the tree (here, the other two rendered surfaces, and
    apps/website/js/config.js) because none of them can import. Keep in step. */
 function dropOpaqueException(e){if(!e||e.event!=='$exception')return e;var L=e.properties&&e.properties.$exception_list;if(!Array.isArray(L)||!L.length)return e;return L.every(function(x){if(!x||typeof x!=='object')return false;if(!x.mechanism||x.mechanism.synthetic!==true)return false;var F=x.stacktrace&&x.stacktrace.frames;return !(F&&F.length>0);})?null:e;}
-posthog.init('phc_uS3JEJC7s6T2WdsQToCZA3eRjLNakgc3EF3YPbza9Q6U',{api_host:'https://a.theplot.tv',ui_host:'https://us.posthog.com',person_profiles:'identified_only',persistence:'localStorage+cookie',cross_subdomain_cookie:true,capture_pageview:true,autocapture:true,capture_exceptions:true,before_send:dropOpaqueException});
+posthog.init('phc_uS3JEJC7s6T2WdsQToCZA3eRjLNakgc3EF3YPbza9Q6U',{api_host:'https://a.theplot.tv',ui_host:'https://us.posthog.com',person_profiles:'identified_only',persistence:'localStorage+cookie',cross_subdomain_cookie:true,capture_pageview:true,autocapture:true,capture_exceptions:true,disable_session_recording:true,before_send:dropOpaqueException});
 // Cached HTML is identical for both variants. Control stays visible while a
 // missing flag, blocked request, or still-loading PostHog leaves test UI hidden.
 posthog.onFeatureFlags(function(){document.body.classList.toggle('cta-test-enabled',posthog.getFeatureFlag('title_page_cta_experiment')==='test');});

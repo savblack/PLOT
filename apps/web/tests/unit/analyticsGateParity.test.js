@@ -25,7 +25,7 @@ const read = (path) => readFileSync(join(REPO_ROOT, path), 'utf8');
 const GATE = read('apps/website/js/analytics-gate.js');
 
 /** Run the gate as a browser would, in a page with this zone, host and cookie. */
-function runGate({ timeZone = 'America/New_York', hostname = 'theplot.tv', cookie = '', search = '' } = {}) {
+function runGate({ timeZone = 'America/New_York', hostname = 'theplot.tv', cookie = '', search = '', gpc = undefined } = {}) {
   const jar = new Map(cookie ? cookie.split('; ').map((pair) => pair.split('=')) : []);
   const written = [];
   const appended = [];
@@ -47,6 +47,7 @@ function runGate({ timeZone = 'America/New_York', hostname = 'theplot.tv', cooki
     window,
     document,
     location: { hostname, search },
+    navigator: { globalPrivacyControl: gpc },
     localStorage: { length: 0, key: () => null, removeItem: () => {} },
     URLSearchParams,
     CustomEvent: class { constructor(type) { this.type = type; } },
@@ -132,6 +133,34 @@ test('outside the consent regions analytics starts at once and nobody is asked',
   assert.equal(started, 1);
   assert.deepEqual(written, []);
   assert.deepEqual(appended, []);
+});
+
+test('Global Privacy Control is a no without a question, and a saved answer still wins, as in core', () => {
+  for (const timeZone of ['Europe/Berlin', 'America/Chicago']) {
+    for (const [cookie, choice] of [['', null], ['plot_dnt=1', 'declined'], ['plot_dnt=0', 'allowed']]) {
+      const { window, appended, written } = runGate({ timeZone, cookie, gpc: true });
+      const expected = analyticsDecision({ choice, timeZone, globalPrivacyControl: true });
+      let started = 0;
+      window.plotAnalytics(() => { started += 1; });
+      assert.equal(started, expected.enabled ? 1 : 0, `${timeZone} ${cookie}`);
+      assert.equal(window.PLOT_CONSENT_PENDING, expected.needsPrompt, `${timeZone} ${cookie}`);
+      assert.equal(window.plotAnalyticsChoice.state(), expected.enabled ? 'on' : 'off', `${timeZone} ${cookie}`);
+      if (choice === null) {
+        // Nobody is asked, and the signal alone writes no cookie.
+        assert.deepEqual(appended, []);
+        assert.deepEqual(written, []);
+        assert.equal(expected.enabled, false);
+      }
+    }
+  }
+  // Turning analytics on from the privacy page is an explicit yes.
+  const { window } = runGate({ timeZone: 'America/Chicago', gpc: true });
+  let started = 0;
+  window.plotAnalytics(() => { started += 1; });
+  window.plotAnalyticsChoice.allow();
+  assert.equal(started, 1);
+  // A browser that does not send the signal is unchanged.
+  assert.equal(runGate({ timeZone: 'America/Chicago', gpc: false }).window.PLOT_ANALYTICS_OFF, false);
 });
 
 test('the ?dnt=1 link still turns analytics off', () => {

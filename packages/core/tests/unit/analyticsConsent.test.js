@@ -77,3 +77,12 @@ test('everyone else is on unless they said no', () => {
   assert.deepEqual(analyticsDecision({ choice: 'declined', timeZone: 'America/Chicago' }), { enabled: false, needsPrompt: false });
   assert.deepEqual(analyticsDecision({ choice: 'allowed', timeZone: 'America/Chicago' }), { enabled: true, needsPrompt: false });
 });
+
+test('Global Privacy Control is a no nobody is asked about, unless they answered', () => {
+  for (const timeZone of ['Europe/Berlin', 'America/Chicago', null]) {
+    assert.deepEqual(analyticsDecision({ choice: null, timeZone, globalPrivacyControl: true }), { enabled: false, needsPrompt: false });
+    assert.deepEqual(analyticsDecision({ choice: 'allowed', timeZone, globalPrivacyControl: true }), { enabled: true, needsPrompt: false });
+    assert.deepEqual(analyticsDecision({ choice: 'declined', timeZone, globalPrivacyControl: true }), { enabled: false, needsPrompt: false });
+  }
+  assert.deepEqual(analyticsDecision({ choice: null, timeZone: 'America/Chicago', globalPrivacyControl: false }), { enabled: true, needsPrompt: false });
+});

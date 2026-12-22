@@ -17,15 +17,29 @@ kind of email, described under them.
    does the fix.
 2. **One weekly report email.** Everything else. Nothing on this page emails or files
    anything for a non-urgent failure. The failure leaves a record (a red run in GitHub
-   Actions, a merged pull request, a row in the database, a Notion page), and the
+   Actions, a merged pull request, a row in the database), and the
    weekly report reads those records.
 
 **One email per piece of feedback.** When someone sends feedback from the app, she gets
 one email straight away. The subject starts with `Plot Feedback:` followed by the start
-of what they wrote. The body says what they wrote, who sent it (username and email
-address when they were signed in), and links the private Notion page when one was made.
-It also shows the platform and the screen when the feedback carries them; the feedback
-form does not record either today. `notify-feedback` sends it and
+of what they wrote. Its first line says where it was sent from, such as
+"Website on desktop, Chrome on macOS, /search" or "iPhone app 1.10.0, iOS 18.2,
+Settings screen". Nobody is asked for that: the apps record it when the feedback is
+sent (`packages/core/clientContext.js`), and feedback from an iPhone build older than
+that says "Not recorded". The body then says what they wrote and who sent it (username
+and email address when they were signed in), and has an "Open in Linear" link.
+
+**Feedback is added to Linear.** Each piece of feedback also becomes one issue in the
+Linear project Plot (team Susumu House), in Triage, labelled "User feedback" plus Bug,
+Feature or Improvement for the kind the person chose. The issue carries what they
+wrote and the same "Sent from" line, but not their email address or username. An abuse
+report becomes an issue the same way, labelled "User feedback". If Linear cannot be
+reached, the email still goes and says so, the row keeps `linear_sync_error`, and a
+retry (`{"backfill":true}` to the function, from a service-role caller) adds the issue
+later without a second email. Only the live project does this: test feedback on Staging
+is emailed and not added to Linear. Both functions need the `LINEAR_API_KEY` edge
+secret; the ids are in `supabase/functions/_shared/linearConfig.js`. Notion is no
+longer used. `notify-feedback` sends the email and
 `supabase/functions/_shared/feedbackEmail.js` writes it. It is not an urgent email and
 does not use the `Plot Update:` subject. Abuse reports do.
 
@@ -199,8 +213,8 @@ These are edge functions (`supabase/functions`) started by an event, not a timer
 | Function | Started by | What it does | If it fails |
 |---|---|---|---|
 | `stripe-webhook` | Stripe, on every payment, renewal or cancellation | Switches Premium on or off and sends the Premium welcome email. | Stripe marks the update as not delivered. `uptime-watch` sees that after 15 minutes: urgent email. |
-| `notify-report` | A new abuse report | Sends the urgent email and files the report in the private Notion list. | The report stays in the database. An email that could not be sent is logged to PostHog. |
-| `notify-feedback` | New in-app feedback | Sends one `Plot Feedback:` email and files it in the private Notion feedback list. | The email still goes and says the page could not be made. The feedback row keeps the error and can be filed again. An email that could not be sent is logged to PostHog. |
+| `notify-report` | A new abuse report | Sends the urgent email and adds the report to Linear as an issue. | The report stays in the database. An email that could not be sent is logged to PostHog. |
+| `notify-feedback` | New in-app feedback | Sends one `Plot Feedback:` email and adds it to Linear as an issue. | The email still goes and says the issue could not be made. The feedback row keeps the error and can be filed again. An email that could not be sent is logged to PostHog. |
 | `notify-signup` | A new account | Adds the person to Brevo and sends the welcome email. Production only: a Staging account never reaches Brevo. It no longer emails Savannah about each signup. | Logged to PostHog. The weekly report counts signups. |
 | `profiles-changed` | A new profile, or a change to one of the four profile details Brevo uses | Keeps the Brevo contact up to date. | Logged to PostHog |
 | `import-worker` | A queued import | Saves the imported titles in the background. | The import shows as failed to the person. The 30 minute job retries. |

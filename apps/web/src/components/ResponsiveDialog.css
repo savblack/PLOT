@@ -141,7 +141,7 @@
   border-radius: 6px;
 }
 .add-list-row.selected .add-list-check { border-color: var(--accent); background: var(--accent); }
-.add-list-new { flex: 1; display: flex; align-items: center; gap: 0.55rem; padding: 0.55rem; border: 0; border-radius: 10px; background: transparent; font-size: 0.8rem; font-weight: 600; text-align: left; }
+.add-list-new { flex: 1; display: flex; align-items: center; gap: 0.55rem; padding: 0.55rem; border: 0; border-radius: 10px; background: transparent; color: var(--text-primary); font-size: 0.8rem; font-weight: 600; text-align: left; }
 .add-list-new:hover { background: var(--surface-sunken); }
 .add-list-new > span { width: 25px; height: 25px; display: grid; place-items: center; border: 1px solid var(--border-strong); border-radius: 8px; font-size: 1rem; font-weight: 400; }
 

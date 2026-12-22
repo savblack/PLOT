@@ -97,6 +97,20 @@ export function titleForView(view) {
 }
 
 /**
+ * The browser tab's title for a page: "Library · Plot", short so a row of tabs
+ * still shows which is which. Home, and anything titled with the drawn brand,
+ * is just "Plot" (prose casing: the tab is not set in Gabarito).
+ *
+ * @param {string | null | undefined} pageTitle  titleForView(), or a page's own name
+ * @returns {string}
+ */
+export function documentTitle(pageTitle) {
+  const name = String(pageTitle ?? '').trim();
+  if (!name || name.toLowerCase() === 'plot') return 'Plot';
+  return `${name} · Plot`;
+}
+
+/**
  * Whether a nav item should read as active for the current view. A nested
  * page keeps its parent lit: `/my-lists/want` is still My Lists.
  *

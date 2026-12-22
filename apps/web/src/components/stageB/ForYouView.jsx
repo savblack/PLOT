@@ -11,10 +11,11 @@
 // Mobile: apps/mobile/app/(app)/for-you.tsx (same rules from @plot/core/forYou.js).
 import { useEffect, useRef } from 'react';
 import { FOR_YOU } from '@plot/core/copy/forYou.js';
-import { FOR_YOU_FILTERS, FOR_YOU_PREMIUM_CONTROLS, isPersonalPick } from '@plot/core/forYou.js';
+import { FOR_YOU_FILTERS } from '@plot/core/forYou.js';
 import { titleForView } from '@plot/core/navigation.js';
 import { posterUrl } from '../../utils/images.js';
 import Icon from '../Icon.jsx';
+import ReadOnlyLine from '../ReadOnlyLine.jsx';
 import './ForYou.css';
 
 const F = FOR_YOU;
@@ -31,16 +32,7 @@ function whyLine(reason) {
   return F.why.trending(reason.kind);
 }
 
-function LockedChip({ control, onOpen }) {
-  return (
-    <button type="button" className={`fy-chip fy-chip--locked fy-chip--${control}`} onClick={() => onOpen(control)} aria-label={F.controlLocked(F.controls[control])}>
-      <span>{F.controls[control]}</span>
-      <Icon name="spark" size={12} filled className="fy-spark" />
-    </button>
-  );
-}
-
-function Filters({ feed, premium, onControl }) {
+function Filters({ feed }) {
   return (
     <aside className="fy-side" aria-label={F.mediaLabel}>
       <h1 className="fy-heading">{titleForView('for-you')}</h1>
@@ -52,14 +44,6 @@ function Filters({ feed, premium, onControl }) {
           </button>
         ))}
       </div>
-      {!premium && (
-        <>
-          <p className="fy-label fy-label--more">{F.moreControl}</p>
-          <div className="fy-filters fy-filters--more">
-            {FOR_YOU_PREMIUM_CONTROLS.filter(c => c !== 'sources').map(c => <LockedChip key={c} control={c} onOpen={onControl} />)}
-          </div>
-        </>
-      )}
     </aside>
   );
 }
@@ -112,17 +96,21 @@ function WantButton({ feed, title }) {
   );
 }
 
-// Beside the pick on desktop.
-function Actions({ feed, title }) {
+// Beside the pick on desktop. `canSave` false (movies and TV read-only on the
+// free plan) leaves out the two that save; "Not for me" is kept on this device
+// and saves nothing to the account.
+function Actions({ feed, title, canSave }) {
   const { state } = feed;
   if (state.hidden) return <div className="fy-actions" />;
   return (
     <div className="fy-actions">
-      <WantButton feed={feed} title={title} />
-      <button type="button" className="fy-btn fy-btn--plain" onClick={feed.seen} disabled={feed.busy || !!state.seen} aria-label={F.seenLabel(title)}>
-        <Icon name="check" size={18} />
-        <span>{F.seen}</span>
-      </button>
+      {canSave && <WantButton feed={feed} title={title} />}
+      {canSave && (
+        <button type="button" className="fy-btn fy-btn--plain" onClick={feed.seen} disabled={feed.busy || !!state.seen} aria-label={F.seenLabel(title)}>
+          <Icon name="check" size={18} />
+          <span>{F.seen}</span>
+        </button>
+      )}
       <button type="button" className="fy-btn fy-btn--quiet" onClick={feed.notForMe} aria-label={F.notForMeLabel(title)}>
         <Icon name="close" size={18} />
         <span>{F.notForMe}</span>
@@ -132,13 +120,15 @@ function Actions({ feed, title }) {
 }
 
 // On the pick itself on phones, where there is no room beside it.
-function RoundActions({ feed, title }) {
+function RoundActions({ feed, title, canSave }) {
   return (
     <div className="fy-round">
-      <button type="button" onClick={feed.seen} disabled={feed.busy} aria-label={F.seenLabel(title)}>
-        <span className="fy-round-icon"><Icon name="check" size={20} /></span>
-        <span>{F.seen}</span>
-      </button>
+      {canSave && (
+        <button type="button" onClick={feed.seen} disabled={feed.busy} aria-label={F.seenLabel(title)}>
+          <span className="fy-round-icon"><Icon name="check" size={20} /></span>
+          <span>{F.seen}</span>
+        </button>
+      )}
       <button type="button" onClick={feed.notForMe} aria-label={F.notForMeLabel(title)}>
         <span className="fy-round-icon"><Icon name="close" size={20} /></span>
         <span>{F.notForMe}</span>
@@ -147,7 +137,8 @@ function RoundActions({ feed, title }) {
   );
 }
 
-function Pick({ feed, kinds, meta, overview, showPersonal, onOpen, art }) {
+function Pick({ feed, kinds, meta, overview, showPersonal, onOpen, art, readOnlyNote }) {
+  const canSave = !readOnlyNote;
   const { current: card, state } = feed;
   const title = card.item.title;
     const poster = art(card.item.poster_path, 'w780');
@@ -176,9 +167,11 @@ function Pick({ feed, kinds, meta, overview, showPersonal, onOpen, art }) {
         {state.seen && !state.hidden && <RateBox feed={feed} title={title} />}
         {state.hidden && <HiddenBox feed={feed} />}
         {feed.saveFailed && <p className="fy-error" role="alert">{F.saveError}</p>}
-        {!quiet && <div className="fy-card-actions"><WantButton feed={feed} title={title} /></div>}
+        {!quiet && canSave && <div className="fy-card-actions"><WantButton feed={feed} title={title} /></div>}
+        {/* On the pick on phones; beside it on desktop. */}
+        {readOnlyNote && <ReadOnlyLine className="read-only-line fy-readonly" text={readOnlyNote} />}
       </div>
-      {!quiet && <RoundActions feed={feed} title={title} />}
+      {!quiet && <RoundActions feed={feed} title={title} canSave={canSave} />}
     </article>
   );
 }
@@ -201,15 +194,18 @@ function Message({ icon, title, body, action, onAction, primary = false }) {
  *   meta: string[],
  *   overview: string,
  *   taste: { tags: string[], saved: number, rated: number, skipped: number },
- *   premium: boolean,
  *   showPersonal: boolean,
  *   onOpen: (item: any) => void,
- *   onControl: (control: string) => void,
  *   onHome: () => void,
+ *   readOnlyNote?: string | null,
  *   art?: (path: string | null | undefined, size: string) => string | null,
  * }} props  `art` turns a poster path into an address; stories pass one that draws nothing.
+ *   `readOnlyNote`: movies and TV are read-only on this person's free plan
+ *   (FREE_PLAN.readOnly.screen). The buttons that save are left out and the
+ *   note is shown once, with its link to the plans.
  */
-export default function ForYouView({ feed, kinds, meta, overview, taste, premium, showPersonal, onOpen, onControl, onHome, art = posterUrl }) {
+export default function ForYouView({ feed, kinds, meta, overview, taste, showPersonal, onOpen, onHome, readOnlyNote = null, art = posterUrl }) {
+  const canSave = !readOnlyNote;
   const { next, previous, hasNext, hasPrevious } = feed;
 
   // Arrow keys move through the picks, unless the viewer is typing or a dialog is open.
@@ -259,16 +255,17 @@ export default function ForYouView({ feed, kinds, meta, overview, taste, premium
   }
   return (
     <div className="fy-page">
-      <Filters feed={feed} premium={premium} onControl={onControl} />
+      <Filters feed={feed} />
 
       <div className="fy-stage">
         {!card ? (
           <Message title={F.empty.filtered} action={F.empty.showAll} onAction={() => feed.setFilter('all')} />
         ) : (
           <div className="fy-pick" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-            <Pick feed={feed} kinds={kinds} meta={meta} overview={overview} showPersonal={showPersonal} onOpen={onOpen} art={art} />
+            <Pick feed={feed} kinds={kinds} meta={meta} overview={overview} showPersonal={showPersonal} onOpen={onOpen} art={art} readOnlyNote={readOnlyNote} />
             <div className="fy-beside">
-              <Actions feed={feed} title={card.item.title} />
+              <Actions feed={feed} title={card.item.title} canSave={canSave} />
+              {readOnlyNote && <ReadOnlyLine className="read-only-line" text={readOnlyNote} />}
               <p className="fy-moves">
                 <button type="button" onClick={next} disabled={!hasNext} aria-label={F.nextLabel}><span aria-hidden="true">↓</span> {F.next}</button>
                 <button type="button" onClick={previous} disabled={!hasPrevious} aria-label={F.previousLabel}><span aria-hidden="true">↑</span> {F.previous}</button>
@@ -289,7 +286,6 @@ export default function ForYouView({ feed, kinds, meta, overview, taste, premium
           <section className="fy-panel" aria-labelledby="fy-why">
             <h2 id="fy-why" className="fy-panel-title">{F.why.title}</h2>
             <p className="fy-panel-body">{whyLine(card.reason)}</p>
-            {!premium && isPersonalPick(card) && <LockedChip control="sources" onOpen={onControl} />}
           </section>
         )}
         <section className="fy-panel" aria-labelledby="fy-taste">

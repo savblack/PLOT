@@ -77,7 +77,7 @@ export default function NotificationsStageBView({
 
       {loading ? (
         <ul className="nt-card" role="status" aria-label={T.loading}>
-          {Array.from({ length: 4 }, (_, i) => <li key={i} className="nt-row nt-row--skeleton"><span className="nt-thumb" /><span className="nt-skeleton" /></li>)}
+          {Array.from({ length: 4 }, (_, i) => <li key={i} role="presentation" className="nt-row nt-row--skeleton"><span className="nt-thumb" /><span className="nt-skeleton" /></li>)}
         </ul>
       ) : empty ? (
         <div className="nt-empty" role="status">

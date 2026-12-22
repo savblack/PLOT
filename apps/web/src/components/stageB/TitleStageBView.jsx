@@ -13,6 +13,7 @@ import { TITLE_STAGE_B } from '@plot/core/copy/titleStageB.js';
 import { REVIEW_MAX, STAR_COUNT, ratingFromPointer, starFillPercent } from '@plot/core/ratings.js';
 import Icon from '../Icon.jsx';
 import KebabMenu from '../KebabMenu.jsx';
+import ReadOnlyLine from '../ReadOnlyLine.jsx';
 import ResponsiveDialog from '../ResponsiveDialog.jsx';
 import StarIcon from '../StarIcon.jsx';
 import './TitleStageB.css';
@@ -126,7 +127,7 @@ function Status({ status }) {
         </>
       )}
 
-      {readOnly && <p className="tb-readonly">{T.readOnly}</p>}
+      {readOnly && <ReadOnlyLine className="tb-readonly" text={T.readOnly} />}
       {status.error && <p className="tb-error" role="alert">{status.error}</p>}
     </section>
   );

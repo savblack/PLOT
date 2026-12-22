@@ -168,7 +168,8 @@ export function derivePremiumFirstWeek({ themeChosen, peopleCount, calendarOn, s
 export const PREMIUM_FIRST_WEEK_PATHS = Object.freeze({
   theme: '/settings/themes',
   people: '/your-people',
-  calendar: '/settings?section=connections',
+  // all=1: the full section, where the calendar link is (see membership.js).
+  calendar: '/settings?section=connections&all=1',
   smartList: '/my-lists',
 });
 

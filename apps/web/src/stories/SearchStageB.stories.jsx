@@ -4,8 +4,11 @@ import { expect, userEvent, within } from 'storybook/test';
 import SearchStageBView from '../components/stageB/SearchStageBView.jsx';
 import { SEARCH_STAGE_B } from '@plot/core/copy/searchStageB.js';
 import { STATE_STAGE_B } from '@plot/core/copy/stateStageB.js';
+import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
+import { PLANS_PAGE } from '@plot/core/copy/plansPage.js';
 import { countSearchKinds, filterSearchRows, searchRowMeta, searchRows } from '@plot/core/searchStageB.js';
 import { pickKind } from '@plot/core/onboardingPick5.js';
+import { searchMatchesPlacement } from '@plot/core/searchMatches.js';
 import { figma } from './figma.js';
 
 // Search as a page. Made-up titles: the ids are negative
@@ -22,19 +25,13 @@ const TITLES = [
   show(5, 'Quiet Days'), movie(6, 'Harbor Lights'), anime(7, 'Paper Lanterns'), show(8, 'Night Shift'), movie(9, 'Past Summers'), show(10, 'Slow Trains'),
 ];
 const GENRES = { 18: 'Drama', 9648: 'Mystery', 16: 'Animation' };
+// What "titles that fit" would come back with. The rule for showing them is
+// the real one (@plot/core/searchMatches.js); the titles are made up.
+const FITS = [movie(21, 'Two Left Feet'), movie(22, 'The Wrong Wedding'), movie(23, 'Lunch Break'), movie(24, 'Second Cousins'), movie(25, 'Off Season')];
+// Found by name, for the sentences below.
+const NAMED = [movie(31, 'Scary Movie', '2000'), movie(32, 'Scary Movie 2', '2001'), movie(33, 'American Movie', '1985'), movie(34, 'The Lego Movie', '2014')];
 
-// The typed request ("a funny movie under 2 hours"). Nothing is read or
-// counted here: each story hands the view the state it would be in.
-const D = S.describe;
-const REQUEST = 'a funny movie under 2 hours';
-const typed = (over = {}) => ({
-  status: 'idle', request: null, phase: 'setup', matches: [], reason: null,
-  left: 2, limit: 3, history: [], premiumPath: '/pricing',
-  onSubmit: () => {}, onAgain: () => {}, onOpen: () => {}, onSaveSmartList: null,
-  ...over,
-});
-
-function Preview({ trending = 'ready', startQuery = '', describe = null }) {
+function Preview({ trending = 'ready', startQuery = '', titles = TITLES, fits = [], readOnly = false }) {
   const [query, setQuery] = useState(startQuery);
   const [retries, setRetries] = useState(0);
   const [kind, setKind] = useState('all');
@@ -42,20 +39,25 @@ function Preview({ trending = 'ready', startQuery = '', describe = null }) {
   const [watched, setWatched] = useState(() => new Set([-3]));
   const toggle = (item) => setSaved(now => { const next = new Set(now); if (next.has(item.id)) next.delete(item.id); else next.add(item.id); return next; });
   const term = query.trim().toLowerCase();
-  const items = TITLES.filter(t => term && t.title.toLowerCase().includes(term)).map(data => ({ kind: 'title', key: `title-${data.id}`, data }));
+  // A contains-match, or for a sentence any title sharing a word, which is
+  // roughly what a search by name returns for one.
+  const words = term.split(' ').filter(w => w.length > 3);
+  const items = titles.filter(t => term && (t.title.toLowerCase().includes(term) || (words.length > 2 && words.some(w => t.title.toLowerCase().split(' ').includes(w))))).map(data => ({ kind: 'title', key: `title-${data.id}`, data }));
   const rows = searchRows(items, { isSaved: (id) => saved.has(id), isWatching: (id) => id === -1, isWatched: (id) => watched.has(id) });
+  const placement = searchMatchesPlacement(query, items.map(i => i.data.title));
   const browse = TITLES.filter(t => kind === 'all' || pickKind(t) === kind);
   return (
+    // The read-only line's "Go Premium" is a router link.
     <MemoryRouter>
     <div style={{ padding: '0 16px', background: 'var(--bg)', minHeight: '100vh' }}>
       <SearchStageBView
-        describe={describe}
+        readOnlyNote={readOnly ? FREE_PLAN.readOnly.screen : null}
         query={query}
         onQuery={setQuery}
         kind={kind}
         onKind={setKind}
         trending={{ items: trending === 'ready' ? browse : [], loading: trending === 'loading', failed: trending === 'failed', retry: () => setRetries(n => n + 1) }}
-        cards={{ kindOf: pickKind, isSaved: (item) => saved.has(item.id), onOpen: () => {}, onToggleSave: toggle, art: noArt }}
+        cards={{ kindOf: pickKind, isSaved: (item) => saved.has(item.id), onOpen: () => {}, onToggleSave: readOnly ? null : toggle, art: noArt }}
         results={term ? {
           rows: filterSearchRows(rows, kind),
           counts: countSearchKinds(rows),
@@ -64,8 +66,9 @@ function Preview({ trending = 'ready', startQuery = '', describe = null }) {
           textFor: (row) => ({ title: row.item.title, meta: searchRowMeta(row, (row.item.genre_ids ?? []).map(id => GENRES[id])) }),
           busyKey: null,
           saveFailed: false,
-          actions: { onOpen: () => {}, onOpenOther: () => {}, onToggleSave: toggle, onSeen: (item) => setWatched(now => new Set([...now, item.id])) },
+          actions: { onOpen: () => {}, onOpenOther: () => {}, onToggleSave: readOnly ? null : toggle, onSeen: readOnly ? null : (item) => setWatched(now => new Set([...now, item.id])) },
         } : null}
+        matches={term && fits.length && placement !== 'none' ? { lead: placement === 'lead', loading: false, items: fits, onOpen: () => {} } : null}
       />
       <p data-testid="retries" style={{ position: 'absolute', left: -9999 }}>{`retries ${retries}`}</p>
     </div>
@@ -85,22 +88,70 @@ export const NoResults = { render: () => <Preview startQuery="zzzz" /> };
 export const TrendingLoading = { render: () => <Preview trending="loading" /> };
 export const TrendingFailed = { render: () => <Preview trending="failed" /> };
 
-// A Free account: the hint under the field says how many are left today.
-export const DescribeFreeCount = { render: () => <Preview describe={typed()} /> };
-// The matches for a request, above any title that matches by name.
-export const DescribeMatches = {
-  render: () => <Preview startQuery={REQUEST} describe={typed({ status: 'ok', request: REQUEST, phase: 'results', matches: TITLES.filter(t => t.media_type === 'movie'), reason: 'You asked for funny, under 2 hours.', left: 1 })} />,
-};
-// The day's three are used: one calm block, and the existing Go Premium link.
-export const DescribeLimit = { render: () => <Preview startQuery={REQUEST} describe={typed({ status: 'limit', left: 0 })} /> };
-// Premium: no count, recent searches to run again, and Save as smart list on the matches.
-const PREMIUM = { left: null, limit: null, premiumPath: null, history: [REQUEST, 'a scary show from the 90s', 'something tense on my services', 'a documentary under 90 minutes'] };
-export const DescribePremiumRecent = { render: () => <Preview describe={typed(PREMIUM)} /> };
-export const DescribePremiumMatches = {
-  render: () => <Preview startQuery={REQUEST} describe={typed({ ...PREMIUM, status: 'ok', request: REQUEST, phase: 'results', matches: TITLES.filter(t => t.media_type === 'movie'), reason: 'You asked for funny, under 2 hours.', onSaveSmartList: () => {} })} />,
-};
+// A sentence that reads as a request: titles that fit it lead, and what the
+// search found by name follows.
+export const SentenceMatches = { render: () => <Preview titles={NAMED} fits={FITS} startQuery="a funny movie under 2 hours" /> };
+
+// Movies and TV are read-only on the free plan: no bookmark, no Want to watch, no menu.
+export const BrowseReadOnly = { render: () => <Preview readOnly /> };
+export const ResultsReadOnly = { render: () => <Preview startQuery="dark" readOnly /> };
 
 /* ── Interaction tests ── */
+export const ReadOnlyHidesSaving = {
+  tags: ['interaction-test'],
+  render: () => <Preview readOnly />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: S.open('Dark Harbor') })).toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: S.save('Dark Harbor') })).toBeNull();
+    await expect(canvas.getByRole('link', { name: PLANS_PAGE.goPremium.plain })).toBeInTheDocument();
+    await userEvent.type(canvas.getByRole('searchbox'), 'dark');
+    await expect(canvas.getByRole('button', { name: S.open('The Dark Hour') })).toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: S.save('The Dark Hour') })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: S.more('The Dark Hour') })).toBeNull();
+    // What is already watched or in progress still says so.
+    await expect(canvas.getByText(S.watching)).toBeInTheDocument();
+  },
+};
+
+// One search: a name gets its titles, a request also gets titles that fit,
+// and nothing on the page names, counts or sells any of it.
+export const NameOrRequest = {
+  tags: ['interaction-test'],
+  render: () => <Preview titles={NAMED} fits={FITS} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const box = canvas.getByRole('searchbox');
+    const type = async (text) => { await userEvent.clear(box); await userEvent.type(box, text); };
+
+    // A title: its results, and nothing else.
+    await type('the lego movie');
+    await expect(canvas.getByRole('button', { name: S.open('The Lego Movie') })).toBeInTheDocument();
+    await expect(canvas.queryByRole('heading', { name: S.matches })).toBeNull();
+
+    // A title that also reads as a request ("a scary movie"): the title wins.
+    await type('Scary Movie');
+    await expect(canvas.getByRole('button', { name: S.open('Scary Movie') })).toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: S.open('Scary Movie 2') })).toBeInTheDocument();
+    await expect(canvas.queryByRole('heading', { name: S.matches })).toBeNull();
+
+    // A full sentence: the titles that fit go first, the name results after.
+    await type('a funny movie under 2 hours');
+    const matches = canvas.getByRole('heading', { name: S.matches });
+    const byName = canvas.getByRole('heading', { name: S.byName });
+    await expect(matches.compareDocumentPosition(byName) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await expect(canvas.getByRole('button', { name: S.open('Two Left Feet') })).toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: S.open('American Movie') })).toBeInTheDocument();
+
+    // A vague sentence the rules cannot read enough of: nothing extra, and no
+    // line saying so.
+    await type('a cozy show to fall asleep to');
+    await expect(canvas.queryByRole('heading', { name: S.matches })).toBeNull();
+    await expect(canvas.getByRole('heading', { name: S.noMatches('a cozy show to fall asleep to') })).toBeInTheDocument();
+    await expect(canvasElement.textContent).not.toMatch(/Premium|left today|Describe/);
+  },
+};
+
 export const BrowseByKind = {
   tags: ['interaction-test'],
   render: () => <Preview />,
@@ -168,30 +219,5 @@ export const TrendingFailedRetries = {
     await expect(canvas.queryByRole('heading', { name: S.trending })).toBeNull();
     await userEvent.click(state.getByRole('button', { name: STATE_STAGE_B.error.retry }));
     await expect(canvas.getByTestId('retries')).toHaveTextContent('retries 1');
-  },
-};
-
-// The day's allowance is used: the count, one calm block, and a link to Premium. No pop-up.
-export const DescribeLimitReached = {
-  tags: ['interaction-test'],
-  render: () => <Preview startQuery={REQUEST} describe={typed({ status: 'limit', left: 0 })} />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByText(D.left(0, 3))).toBeInTheDocument();
-    await expect(canvas.getByRole('heading', { name: D.limitTitle(3) })).toBeInTheDocument();
-    await expect(canvas.getByRole('link', { name: D.goPremium })).toHaveAttribute('href', '/pricing');
-    await expect(within(document.body).queryByRole('dialog')).toBeNull();
-  },
-};
-
-// Premium sees no count, and its recent searches run again on a press.
-export const DescribePremiumHistory = {
-  tags: ['interaction-test'],
-  render: () => <Preview describe={typed(PREMIUM)} />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByRole('heading', { name: D.recent })).toBeInTheDocument();
-    await expect(canvas.getByRole('button', { name: D.again(REQUEST) })).toBeInTheDocument();
-    await expect(canvas.queryByText(/described searches left today/)).toBeNull();
   },
 };

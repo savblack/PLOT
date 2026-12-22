@@ -125,7 +125,7 @@ gitignored so a stray one cannot be committed, but delete it rather than leave i
 
 ## Tech stack
 
-React 19 + react-router 7 + Vite 8 (web) · Expo 57 / RN 0.87 + TypeScript 6 (mobile) ·
+React 19 + react-router 7 + Vite 8 (web) · Expo 57 / RN 0.86 + TypeScript 6 (mobile) ·
 plain JS ESM + JSDoc (core) · Supabase (Postgres + Deno edge functions) ·
 Cloudflare Pages (web app + marketing site) hosting · Cloudflare Workers (TMDB proxy, OG) ·
 PostHog (analytics) · Stripe (billing) · Resend (email).
@@ -162,11 +162,16 @@ User-facing copy is American English for a US reader; legal pages keep their cur
 wording. Before writing copy or touching a `regionalWords()` call site, read
 `docs/agents/spelling.md`.
 
-## Web → mobile parity
+## Web and iPhone: share behavior, not screens
 
-Adding or changing a feature in `apps/web`? Put DOM-free logic in `@plot/core` first, never
-hand-port a core module into `apps/mobile/lib`, and read the rule in
-`docs/agents/web-mobile-parity.md`. Nothing in CI enforces parity; it is a review-time check.
+Web and iPhone share rules, data, wording and analytics through `@plot/core`. They do not
+share layout or controls (Savannah, 22 Dec 2026; `docs/adr/0002-share-behavior-not-screens.md`).
+Adding or changing a feature? Put DOM-free logic in `@plot/core` first, never hand-port a core
+module into `apps/mobile/lib`, and read `docs/agents/web-mobile-parity.md`. On iPhone,
+navigation and controls are the system's; Plot's own look is for content and the wordmark.
+Until the migration in `docs/ops/iphone-system-ui-plan.md` lands, do not build or polish a
+custom iPhone tab bar, header, sheet, alert or menu, and do not port a web layout to iPhone.
+Nothing in CI enforces this; it is a review-time check.
 
 ## Architecture — seams that matter
 
@@ -302,9 +307,9 @@ day's order, the morning plan, or which bot should do something? Read
 
 Save progress during the task, after each meaningful result or decision and before switching tasks. Do not wait for a token warning or the end of the day. A fresh chat cannot read another chat's memory, and a new Grok chat may share the same exhausted usage allowance.
 
-Each active task needs one durable handoff outside the conversation, in its existing Notion task or Obsidian note. Keep that existing home rather than creating a second tracker, and link related records when both tools are used. Coding tasks use the worktree's `AGENT_HANDOFF.md`. Record the goal, owner, completed work with evidence links, exact next action, blockers, approvals already given and still needed, and the last updated time. Coding handoffs also record the branch, worktree, latest pushed commit, and checks passed or still pending. Keep credentials and unnecessary personal data out of these notes.
+Each active task needs one durable handoff outside the conversation, in its existing Linear issue or Obsidian note. Keep that existing home rather than creating a second tracker, and link related records when both tools are used. Coding tasks use the worktree's `AGENT_HANDOFF.md`. Record the goal, owner, completed work with evidence links, exact next action, blockers, approvals already given and still needed, and the last updated time. Coding handoffs also record the branch, worktree, latest pushed commit, and checks passed or still pending. Keep credentials and unnecessary personal data out of these notes.
 
-The Grok bots also save context in their own memory. That memory can help when Grok is available, but another agent must not assume it can read it. Save the progress, next action, and approval record needed to continue in Notion or Obsidian as well.
+The Grok bots also save context in their own memory. That memory can help when Grok is available, but another agent must not assume it can read it. Save the progress, next action, and approval record needed to continue in Linear or Obsidian as well.
 
 Chris keeps the active task list with a link to each handoff. Each bot updates its own task record directly; saving progress must not depend on Chris being available. If the shared record is unavailable, save a local handoff in the current worktree and tell Savannah where it is. Do not claim another bot has received instructions or that a shared document was updated unless that actually happened. These repo instructions apply to agents reading this file; configuring an external Grok bot to follow them is a separate step.
 
@@ -339,7 +344,7 @@ Before reading or changing a connected product, check the account. Stop if it is
 - Mail and logins `sav.black@outlook.com` and `savannah@theplot.tv`.
 - Supabase: `PLOT Staging` for ordinary work. Production only when she explicitly asked for production, and a write there still waits for a yes.
 - PostHog: the private project named Plot.
-- Issue tracker: Linear, the project "Plot" in the Susumu House team (since 22 Dec 2026). Nothing new is filed in GitHub Issues, and no automation opens, comments on or closes a GitHub issue. Ideas with no user behind them yet go in the Linear document "Opportunities", not in an issue. Content work (social, articles, trailers, newsletter) stays on the Notion Plot board.
+- Issue tracker: Linear, the project "Plot" in the Susumu House team (since 22 Dec 2026). Nothing new is filed in GitHub Issues, and no automation opens, comments on or closes a GitHub issue. Ideas with no user behind them yet go in the Linear document "Opportunities", not in an issue. In-app feedback and abuse reports arrive there by themselves (`notify-feedback`, `notify-report`), in Triage with the "User feedback" label. Content work (social, articles, trailers, newsletter) has no board: it publishes without review (`marketing/REVIEW.md`). Notion is not used for anything.
 
 ## Completion format & quality bar
 
@@ -353,7 +358,7 @@ Quality bar: it builds, `pnpm run check` passes, no new lint errors, no console 
 secrets added, no unrelated diffs. Design intent holds — warm, flat and quiet: a cream ground,
 soft charcoal ink (never `#000`), the brand pink, and a sage green as the quieter second
 voice (availability, "now at home"); structure from hairlines and surface tokens, compact
-buttons never full-width. The accent
+buttons never full-width on web (iPhone controls follow iOS). The accent
 (`#E05578` on Light and Dark; its hue is per theme under Premium themes, the roles are
 unchanged) is reserved for approved interaction and hierarchy cues: Save,
 active tabs/indicators, focus and hover states, selected filters/providers,

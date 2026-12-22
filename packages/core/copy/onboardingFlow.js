@@ -74,7 +74,9 @@ export const ONBOARDING_FLOW = {
     seen: 'Seen it',
     // Screen readers hear which title a button belongs to.
     wantLabel: (title) => `Want to watch ${title}`,
-    seenLabel: (title) => `Seen ${title}`,
+    // Starts with the button's visible words ("Seen it"), so saying them to voice
+    // control presses it (WCAG 2.5.3).
+    seenLabel: (title) => `Seen it: ${title}`,
     removeLabel: (title) => `Remove ${title}`,
     loadError: 'We couldn’t load titles right now.',
     skip: 'Skip for now',

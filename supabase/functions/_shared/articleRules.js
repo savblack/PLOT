@@ -1,3 +1,5 @@
+import { isTrailerBlock } from './articleBody.js';
+
 // Mechanical checks on the theplot.tv article (page_title + page_body) that a
 // brief alone kept failing to enforce. Shared by the Node pipeline (save.mjs via
 // copySchema.js) and the Deno edge function that applies /copy edits, so a
@@ -199,6 +201,8 @@ export const articleErrors = ({ page_title = '', page_body = [] } = {}, opts = {
 
   for (const [field, text] of fields) {
     if (!text) continue;
+    // A TRAILER: line is a player directive, not article prose.
+    if (field !== 'page_title' && isTrailerBlock(text)) continue;
     if (DASH_RE.test(text)) {
       errors.push(`${field} contains an em or en dash; use a comma, colon or full stop (hyphens in compound words are fine)`);
     }

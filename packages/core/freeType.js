@@ -93,20 +93,41 @@ export function canTrack(access, kind) {
 }
 
 /**
- * Whether the movie and TV controls should be hidden: the person picked Books,
- * Games or Anime, so the database refuses every movie and TV save
- * (enforce_screen_tracking). Controls that only remove something stay.
+ * Whether the save, mark and rate controls for a title of this kind should be
+ * hidden: the person's free plan keeps something else, so the database refuses
+ * every write there (can_track_type for books, games and anime;
+ * enforce_screen_tracking for movies and TV). Every surface asks this, so
+ * nobody is offered a button that would be refused. Controls that only remove
+ * something stay.
  *
  * Not true for someone who has not answered the question yet, although
  * typeAccess() calls everything read-only for them. The database refuses their
  * saves too (free_trial_over, 20261216100000), but the question is what they
- * see, and it opens the app again once they answer.
+ * see, and it opens the app again once they answer. Not true for a kind Plot
+ * does not have either: there is nothing to hide.
+ *
+ * A title from TMDB is 'movie' or 'tv' here whatever a card calls it: TMDB
+ * anime is saved with the movies and shows, so it follows Movies and TV.
+ *
+ * @param {TypeAccess|null|undefined} access
+ * @param {string} kind 'movie' | 'tv' | 'book' | 'audiobook' | 'game' | 'anime' | 'manga'
+ * @returns {boolean}
+ */
+export function hidesTrackControls(access, kind) {
+  const group = typeGroupFor(kind);
+  return Boolean(access?.freeType) && Boolean(group) && access[group] === 'read_only';
+}
+
+/**
+ * hidesTrackControls() for movies and TV: the person picked Books, Games or
+ * Anime. Home, For You, Search, the title page and the Library hold movies and
+ * TV, so this is the answer for the whole of each.
  *
  * @param {TypeAccess|null|undefined} access
  * @returns {boolean}
  */
 export function screenReadOnly(access) {
-  return Boolean(access?.freeType) && access.screen === 'read_only';
+  return hidesTrackControls(access, 'movie');
 }
 
 // Kept importable from here; it lives with the failure reporter that uses it.
@@ -222,6 +243,36 @@ export function freePlanAccess(plan, { isPremium = false } = {}) {
     trialActive: !freeType && !ended && Boolean(plan?.trialEndsAt),
     trialEnded: ended,
   });
+}
+
+/**
+ * Whether Premium's extras are on for this person: a member, or someone inside
+ * their 14 days. The trial card says "Premium is on for 14 days"
+ * (copy/trialStageB.js), so the 14 days open what Premium opens, through this
+ * one rule. Premium themes ask it today (themes.js canUseFamily and
+ * effectiveFamily take its answer as their entitlement).
+ *
+ * When the 14 days end without Premium it answers false, and each extra falls
+ * back on its own without touching what was saved: a Premium theme shows as
+ * Light or Dark, and the stored pick returns with Premium.
+ *
+ * Three answers, like the themes gate: true, false, or null while it is not
+ * known yet (the profile or the plan still loading), so nothing is taken away
+ * on a guess. The trial is the plan's, as the database counts it: 14 days with
+ * an end date, not over, and nothing picked. No plan (the free-plan rule off,
+ * or the read failed) is no trial.
+ *
+ * @param {boolean|null|undefined} isPremium The app's own answer (is_premium).
+ * @param {FreePlan|null|undefined} plan useFreePlan().plan
+ * @param {{ planPending?: boolean }} [options] `planPending`: the plan is being
+ *   read and has not answered yet.
+ * @returns {boolean|null}
+ */
+export function premiumExtrasOn(isPremium, plan, { planPending = false } = {}) {
+  if (isPremium === true || plan?.premium === true) return true;
+  if (plan && !plan.freeType && plan.trialEnded !== true && Boolean(plan.trialEndsAt)) return true;
+  if (isPremium == null || planPending) return null;
+  return false;
 }
 
 /**

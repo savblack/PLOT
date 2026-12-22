@@ -20,7 +20,7 @@ export const TRIAL_STAGE_B = {
     label: 'Your 14 days of Premium',
     start: {
       title: 'Premium is on for 14 days',
-      body: 'All your media is unlocked, and no card is needed. After that, you choose one to keep free: movies and TV, books or games.',
+      body: 'All your media is unlocked, and no card is needed. After that, you choose one to keep free: movies and TV, books, games or anime.',
     },
     days: {
       title: (days) => `${days} days of Premium left`,
@@ -28,7 +28,7 @@ export const TRIAL_STAGE_B = {
     },
     tomorrow: {
       title: 'Premium ends tomorrow',
-      body: 'Nothing gets deleted. Tomorrow you pick what stays free: movies and TV, books or games. The rest become read-only unless you keep Premium.',
+      body: 'Nothing gets deleted. Tomorrow you pick what stays free: movies and TV, books, games or anime. The rest become read-only unless you keep Premium.',
     },
     today: {
       title: 'Premium ends today',
