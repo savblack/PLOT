@@ -407,7 +407,9 @@ export default function TitleStageB({ itemId, itemType, initialListOpen = false,
 
       {guideOpen && !isMovie && details && (
         <ResponsiveDialog title={T.allEpisodes} onClose={() => setGuideOpen(false)} closeLabel={T.done} tall>
-          <EpisodeGuide tvId={itemId} currentProgress={progress} details={details} timezone={profile?.timezone || null} onSeriesFinished={finishSeries} />
+          <div className="tb-guide-body">
+            <EpisodeGuide tvId={itemId} currentProgress={progress} details={details} timezone={profile?.timezone || null} onSeriesFinished={finishSeries} />
+          </div>
         </ResponsiveDialog>
       )}
 

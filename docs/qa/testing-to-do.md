@@ -5,6 +5,17 @@ Tick an item when it is done and add the date. Add new items at the top.
 
 For the full launch pass see [public-launch-checklist.md](public-launch-checklist.md); for the phone see [mobile-device-smoke.md](mobile-device-smoke.md).
 
+## From the web test pass (added 2026-12-22)
+
+Why: an agent used the web app in a browser from sign-up to paying and cancelling, against Staging and the Stripe sandbox. The full record is [test-pass-2026-12-22-web.md](test-pass-2026-12-22-web.md). These are the parts it could not see.
+
+- [ ] After the fix merges, on production: Settings, Privacy, "Download my data". The file should download. Before the fix it failed for every account.
+- [ ] Stripe dashboard (live): Developers, API keys. Check the key Plot uses is allowed to write Subscriptions. Deleting an account cancels its subscription first, and on Staging that failed because the test key was not allowed to.
+- [ ] Stripe dashboard (live): Settings, Emails. Decide whether Stripe emails people about failed payments, receipts and cancellations. Plot itself sends none of these.
+- [ ] Sign up on production with a new address and check the confirm-your-email step. Staging has it switched off, so it was not seen.
+- [ ] Give the agent a Supabase login that can see PLOT Staging. Staging's server functions are from 16 November and could not be updated, so Staging no longer matches production.
+- [ ] Decide: the 14-day banner says "Premium is on for 14 days", but themes and the For You Premium controls stay locked in those 14 days. Change the wording or unlock them.
+
 ## Themes, app icons and colour changes on iPhone (added 2026-12-22)
 
 Why: Premium themes, app icons and pinned shelves were switched back on (#2068), and the leftover raw colours were moved to shared tokens (#2051, #2072). Web was checked by comparing screenshots. Nobody has seen these on an iPhone yet; they first appear in the next TestFlight build after 1.9.0 (19).
@@ -23,8 +34,8 @@ Why: Premium themes, app icons and pinned shelves were switched back on (#2068),
 
 Why: on 2026-12-22 an agent read the live Stripe account (read-only) and confirmed the two Premium prices ($3 monthly, $24 yearly) have no free trial, they match the production price secrets, and the webhook is enabled with the right events. The items below could not be checked from outside.
 
-- [ ] Make one real purchase end to end (or a test-mode one) with a signed-in account: Stripe checkout opens with no free trial, payment completes, and Premium switches on in the app. This is the only full proof the webhook signing secret is right.
-- [ ] Stripe dashboard: open the customer billing portal settings and check cancel and update-card work the way you want.
+- [ ] Make one real purchase end to end (or a test-mode one) with a signed-in account: Stripe checkout opens with no free trial, payment completes, and Premium switches on in the app. This is the only full proof the webhook signing secret is right. (Partly done 2026-12-22: a test-mode purchase on Staging worked, and Premium switched on about 7 seconds after paying. Staging's checkout still showed "7 days free" because its billing function is from 16 November, so "no free trial" and the live signing secret are still unproven.)
+- [ ] Stripe dashboard: open the customer billing portal settings and check cancel and update-card work the way you want. (Seen working in the sandbox portal on 2026-12-22: add a card, switch to yearly, cancel at period end. The live portal has its own settings.)
 - [ ] Ask the agent to look at recent webhook deliveries in Stripe and confirm none are failing.
 - [ ] Stripe dashboard: update the Plot Premium product description. It still says "your personal movie and TV companion". Pick the new wording first, then the agent can change it (or edit it under Products, Plot Premium).
 

@@ -43,18 +43,20 @@ function KindChips({ kind, counts, onKind }) {
 function TrendingCard({ item, kind, saved, onOpen, onToggleSave, art }) {
   const path = art(item.poster_path, 'w342');
   const year = String(item.release_date || item.first_air_date || '').slice(0, 4);
+  // A show from TMDB carries `name`, a movie `title`.
+  const title = item.title || item.name || '';
   return (
     <li className="sb-card">
       <div className="sb-card-art">
-        <button type="button" className={`sb-cover${path ? '' : ' sb-cover--bare'}`} onClick={() => onOpen(item)} aria-label={S.open(item.title)}>
-          {path ? <img src={path} alt="" loading="lazy" /> : <span className="sb-cover-title">{item.title}</span>}
+        <button type="button" className={`sb-cover${path ? '' : ' sb-cover--bare'}`} onClick={() => onOpen(item)} aria-label={S.open(title)}>
+          {path ? <img src={path} alt="" loading="lazy" /> : <span className="sb-cover-title">{title}</span>}
           <span className="sb-cover-kind">{S.kindNames[kind]}</span>
         </button>
-        <button type="button" className={`sb-card-save${saved ? ' is-on' : ''}`} onClick={() => onToggleSave(item)} aria-pressed={saved} aria-label={saved ? S.unsave(item.title) : S.save(item.title)}>
+        <button type="button" className={`sb-card-save${saved ? ' is-on' : ''}`} onClick={() => onToggleSave(item)} aria-pressed={saved} aria-label={saved ? S.unsave(title) : S.save(title)}>
           <Icon name="bookmark" size={16} filled={saved} />
         </button>
       </div>
-      <p className="sb-card-title">{item.title}</p>
+      <p className="sb-card-title">{title}</p>
       <p className="sb-card-meta">{S.cardMeta(year, S.kindNames[kind])}</p>
     </li>
   );
