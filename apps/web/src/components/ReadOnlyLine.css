@@ -1,3 +1,5 @@
 /* "Go Premium" inside the read-only sentence: the accent as small text, underlined so it reads as a link. */
 .read-only-go { color: var(--accent-text); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
 .read-only-go:hover { color: var(--text-primary); }
+/* The sentence on a page that has no line style of its own for it (Home, For You, Search). */
+.read-only-line { margin: 0; font-size: 13px; line-height: 18px; color: var(--text-muted); }

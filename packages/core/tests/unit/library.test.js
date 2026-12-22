@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   APP_NAV_ITEMS, LIBRARY_TABS, MY_LISTS_TABS, isActiveView, libraryHistoryPath, libraryTabFromParams, libraryTabs,
-  pathForView, titleForView, viewFromPath,
+  pathForView, titleForView, viewFromPath, documentTitle,
 } from '../../navigation.js';
 import { MEDIA_CATALOG_ENABLED } from '../../features.js';
 import { screenNameFromSegments } from '../../../../apps/mobile/lib/screenName.js';
@@ -75,4 +75,13 @@ test('iPhone: the History screen redirects into Library, is not a tab, and is no
   assert.doesNotMatch(drawer, /id: 'history'/);
   assert.equal(screenNameFromSegments(['(app)', 'history']), null);
   assert.equal(screenNameFromSegments(['(app)', 'my-lists']), '/my-lists');
+});
+
+test('the browser tab names the page, and Home is just Plot', () => {
+  assert.equal(documentTitle(titleForView('my-lists')), 'Library · Plot');
+  assert.equal(documentTitle(titleForView('home')), 'Plot');
+  assert.equal(documentTitle(titleForView('nowhere-known')), 'Plot');
+  assert.equal(documentTitle('@someone'), '@someone · Plot');
+  assert.equal(documentTitle(''), 'Plot');
+  assert.equal(documentTitle(null), 'Plot');
 });

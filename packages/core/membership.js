@@ -31,6 +31,24 @@ export function membershipState(billing, { isPremium, canManage }) {
 }
 
 /**
+ * Whether to offer "Get Premium again": the person had a Stripe subscription
+ * that has ended, so Settings would otherwise show only Manage subscription.
+ * A payment that needs attention is not this: the portal is where that is
+ * fixed, and Premium comes back on its own once it is paid.
+ *
+ * The way back is the ordinary checkout (stripe-billing reuses their Stripe
+ * customer and, as they have had a subscription, adds no trial).
+ *
+ * @param {{ status?: string | null } | null | undefined} billing
+ * @param {{ isPremium: boolean, canManage: boolean }} access  from billingAccess()
+ * @returns {boolean}
+ */
+export function canResubscribe(billing, { isPremium, canManage }) {
+  if (isPremium || !canManage) return false;
+  return billing?.status !== 'past_due' && billing?.status !== 'unpaid';
+}
+
+/**
  * The date the current period ends, written out for a US reader
  * ("June 19, 2027"), or null when there is none to show.
  *

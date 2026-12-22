@@ -10,6 +10,7 @@
 import { SETTINGS_STAGE_B } from '@plot/core/copy/settingsStageB.js';
 import Icon from '../Icon.jsx';
 import Spinner from '../Spinner.jsx';
+import ReadOnlyLine from '../ReadOnlyLine.jsx';
 import './ImportsStageB.css';
 
 const I = SETTINGS_STAGE_B.imports;
@@ -62,7 +63,7 @@ export default function ImportsStageBView({ rows, onImport, onFinish, notice = n
     <section className="im-page" aria-labelledby="im-title">
       <h2 id="im-title" className="im-title">{I.title}</h2>
       <p className="im-intro">{I.intro}</p>
-      {locked && <p className="im-locked" role="status">{locked}</p>}
+      {locked && <ReadOnlyLine className="im-locked" text={locked} />}
       {reminder && (
         <div className="im-reminder">
           <span className="im-text">

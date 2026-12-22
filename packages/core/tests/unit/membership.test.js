@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { membershipState, membershipDate, MEMBERSHIP_FEATURE_PATHS } from '../../membership.js';
+import { membershipState, membershipDate, MEMBERSHIP_FEATURE_PATHS, canResubscribe } from '../../membership.js';
 import { PLANS_PAGE } from '../../copy/plansPage.js';
 import { CUSTOM_LOOKS_ENABLED, MEDIA_CATALOG_ENABLED } from '../../features.js';
 
@@ -39,4 +39,17 @@ test('every row of the plans page Premium card has somewhere to go in the app, u
     else assert.ok(MEMBERSHIP_FEATURE_PATHS[row.icon]?.startsWith('/'), row.icon);
   }
   assert.equal(Object.values(MEMBERSHIP_FEATURE_PATHS).includes('/settings/themes'), CUSTOM_LOOKS_ENABLED);
+});
+
+test('a lapsed member is offered Premium again, and nobody else is', () => {
+  const lapsed = { isPremium: false, canManage: true };
+  assert.equal(canResubscribe({ status: 'canceled' }, lapsed), true);
+  assert.equal(canResubscribe({ status: 'incomplete_expired' }, lapsed), true);
+  assert.equal(canResubscribe(null, lapsed), true);
+  // A payment that needs attention is fixed in the portal, not by paying twice.
+  assert.equal(canResubscribe({ status: 'past_due' }, lapsed), false);
+  assert.equal(canResubscribe({ status: 'unpaid' }, lapsed), false);
+  // A member, or someone who never had a subscription (they get the ordinary offer).
+  assert.equal(canResubscribe({ status: 'active' }, { isPremium: true, canManage: true }), false);
+  assert.equal(canResubscribe(null, { isPremium: false, canManage: false }), false);
 });
