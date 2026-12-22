@@ -176,7 +176,7 @@ function PosterCard({ item, onPress, saved, onSave }: {
   }
 
   return (
-    <TouchableOpacity style={[styles.card, { width: CARD_W * posterScale }]} onPress={onPress} activeOpacity={0.8}>
+    <TouchableOpacity style={[styles.card, { width: CARD_W * posterScale }]} onPress={onPress} activeOpacity={0.8} accessibilityRole="button">
       <View style={styles.cardImg}>
         {img
           ? <Image source={{ uri: img }} style={StyleSheet.absoluteFill} resizeMode="cover" />
@@ -215,7 +215,7 @@ function ChartRow({ item, rank, saved, onSave, onPress }: {
   const glow  = rank <= 10;
 
   return (
-    <TouchableOpacity style={styles.chartRow} onPress={onPress} activeOpacity={0.7}>
+    <TouchableOpacity style={styles.chartRow} onPress={onPress} activeOpacity={0.7} accessibilityRole="button">
       <Text style={[styles.chartRank, glow ? styles.chartRankGlow : styles.chartRankDim]}>
         {rank}
       </Text>
@@ -262,7 +262,7 @@ function HeroCard({ item, onPress, saved, onSave, cardStyle, badge = 'TRENDING #
   const backdrop = backdropUrl(displayBackdropPath(shown)) || posterUrl(displayPosterPath(shown), 'w780');
 
   return (
-    <TouchableOpacity style={[styles.hero, cardStyle]} onPress={onPress} activeOpacity={0.9}>
+    <TouchableOpacity style={[styles.hero, cardStyle]} onPress={onPress} activeOpacity={0.9} accessibilityRole="button">
       {backdrop && (
         <Image source={{ uri: backdrop }} style={StyleSheet.absoluteFill} resizeMode="cover" />
       )}
@@ -437,7 +437,7 @@ function PosterCardRanked({ item, rank, onPress, saved, onSave }: {
   const img       = posterUrl(displayPosterPath(art.apply(item)), 'w185');
 
   return (
-    <TouchableOpacity style={[styles.card, { width: CARD_W * posterScale }]} onPress={onPress} activeOpacity={0.8}>
+    <TouchableOpacity style={[styles.card, { width: CARD_W * posterScale }]} onPress={onPress} activeOpacity={0.8} accessibilityRole="button">
       <View style={styles.cardImg}>
         {img
           ? <Image source={{ uri: img }} style={StyleSheet.absoluteFill} resizeMode="cover" />

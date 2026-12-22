@@ -62,7 +62,7 @@ A system control does not loosen any of these.
 | Constraint | Where it lives | What new iPhone UI must do |
 |---|---|---|
 | Payments link out to the web, US storefront only, no in-app purchase | `packages/core/purchaseLinkOut.js`, `apps/mobile/lib/usePremiumCheckout.ts`, `apps/mobile/modules/plot-storefront`, `BROWSER_CHECKOUT_ENABLED` in `apps/mobile/lib/launchFeatures.ts` | Every buy button reads `usePremiumCheckout().allowed`. Never put one where that cannot be checked. |
-| Typed search: 5 a day free on iPhone, counted on the server | `packages/core/useDescribeSearch.js`, `describeSearch.js`, `searchRequests.js` (`record_search_request`) | Wherever the field moves, it still goes through `useDescribeSearch`. Never count on the device. |
+| Describe search (iPhone only): 5 a day free, counted on the server | `packages/core/useDescribeSearch.js`, `describeSearch.js`, `searchRequests.js` (`record_search_request`) | Wherever the field moves, it still goes through `useDescribeSearch`. Never count on the device. |
 | Write buttons hidden on read-only media | `packages/core/useFreePlan.js`, `freeType.js`; `screenReadOnly` from `AppDataContext` (title page), `canTrack` (book and game page) | A system menu leaves out Add to list, Mark watched and the like when read-only. It does not grey them out. |
 | iPhone only, no Android | | iOS-only APIs are fine. Do not list Android as untested. |
 
@@ -174,28 +174,58 @@ Settings gaps, rechecked against the code:
   `lib/shareCalendarFile.ts`). Do not ship this branch over the air to old
   builds. Static checks only, not run on a device.
 
-### The typed search replaced Decide (22 Dec 2026)
+### Describe search is iPhone only (22 Dec 2026)
+
+This is a deliberate difference, not drift. Do not port it to web.
 
 The Decide page is gone from both apps: web's `/tonight` opens Search, the
-iPhone's `tonight` route opens Home, and neither menu lists it. The typed
-request is the web Search page's own field (Enter sends it; typing alone is a
-title search) and the describe bar on iPhone Home. Both go through
-`@plot/core/useDescribeSearch.js` and `describeSearch.js`: the sentence is read
-with the rules below, counted on the account (`record_search_request`,
-`search_requests`), and drawn by the picker. Free gets 3 a day on web and 5 on
-iPhone, counted apart; Premium and the first 14 days have no limit. Every
-account gets up to five matches a search. What was typed is kept 90 days.
+iPhone's `tonight` route opens Home, and neither menu lists it. For a few hours
+on 22 Dec 2026 (#2070) the typed request was on both apps. Savannah then cut it
+from the web app the same day: it is **Describe search**, in the describe bar
+on iPhone Home. The web app has one search, and nothing in it is named,
+counted or limited.
 
-Web only so far: Premium's list of recent searches under the field, and "Save
-as smart list" on the matches (offered when the request has no typed subject
-and no "like a title", which smart list rules cannot hold). The iPhone describe
-sheet has neither; it needs a design first.
+Later the same day she settled what web does with a sentence: "we don't
+distinguish ordinary search and enhanced search, it's just all search". So the
+web Search page reads what is typed with the same free rules and, when it
+reads as a request ("a funny movie under 2 hours"), draws up to five titles
+that fit under a plain "Matches" heading
+(`@plot/core/searchMatches.js`, `useSearchMatches`). It never calls
+`record_search_request`, never reads the allowance, keeps nothing, and shows
+no hint, count, limit card or Premium line. When it has nothing, it draws
+nothing.
 
-**Web, seen in Storybook only (2026-12-22)**, desktop and phone width: the
-count under the field, the matches, the day's limit with Go Premium, and
-Premium's recent searches. **Not run**: the real flow in a browser against
-Staging (the table is not on Staging until this merges), and nothing on an
-iPhone or simulator (typecheck and lint only).
+`searchMatchesPlacement(text, titles)` in the same file is the whole "should
+the matches show" rule, and it has no React in it so the iPhone Search screen
+can use it later:
+
+- The rules must have set two or more things, or one with no word left over,
+  and at least one of them must say what is wanted (a mood, a length, a
+  decade, a language, a score, a format). "Movie", "for the family" and "on my
+  services" alone draw whatever is popular, so they do not count.
+- A title found by name that is the text almost exactly wins: "Scary Movie"
+  reads as a scary movie and shows only its title results.
+- If a title found by name holds every word typed, the results by name stay
+  first and the matches go under them. If none does, the matches go first and
+  the results by name follow under "By name".
+
+The iPhone bar goes through `@plot/core/useDescribeSearch.js` and
+`describeSearch.js`: the sentence is read with the rules below (and the phone's
+own model for a mood the rules missed), counted on the account
+(`record_search_request`, `search_requests`), and drawn by the picker. Free
+gets 5 a day; Premium and the first 14 days have no limit. Every account gets
+up to five matches. What was typed is kept 90 days.
+
+- Enhanced search appears only with Apple Intelligence available. Only the cap card mentions Premium, where checkout is allowed.
+- **The database still accepts `platform: 'web'`** (3 a day) in
+  `search_request_limit`, `search_allowance` and `record_search_request`.
+  Nothing calls it. It was left alone on purpose: removing it needs a
+  migration, which applies to production on merge, and leaving it is harmless
+  (a signed-in person calling it by hand gets a count and nothing else).
+- **Gone with web:** Premium's list of recent searches and "Save as smart
+  list" on the matches. The iPhone never had them; they need a design first.
+- **Not run on a phone:** the iPhone wording change is checked by typecheck,
+  lint and unit tests only.
 
 The sections below describe how a sentence is read. Where they say "Decide",
 "the free-pick gate" or "one pick a day", that screen and that limit are gone.

@@ -15,6 +15,12 @@
 // always showing rather than behind a button, the tools stay on a shelf opened
 // whole, and a list opens its own page (/my-lists/:key).
 //
+// Books, audiobooks, games, anime and manga sit on the same shelves as movies
+// and TV (libraryShelvesWithMedia), each drawn as the same upright poster with
+// its cover zoomed to fill. A cover from the catalog is a whole address
+// (item.coverUrl), not a TMDB path. Such a title has no bookmark here: its
+// status is changed on its own page.
+//
 // Mobile: apps/mobile/components/stageB/LibraryStageB.tsx (same rules from
 // @plot/core/libraryStageB.js, same words from copy/libraryStageB.js).
 import { COMMON } from '@plot/core/copy/common.js';
@@ -22,6 +28,7 @@ import { LIBRARY_STAGE_B } from '@plot/core/copy/libraryStageB.js';
 import { MEDIA } from '@plot/core/copy/media.js';
 import { LIBRARY_KINDS, LIBRARY_VIEWS } from '@plot/core/libraryStageB.js';
 import { titleCount } from '@plot/core/listCollections.js';
+import { coverThumbUrl } from '@plot/core/mediaCatalog.js';
 import { posterUrl } from '../../utils/images.js';
 import Icon from '../Icon.jsx';
 import SearchField from '../SearchField.jsx';
@@ -38,8 +45,30 @@ const VIEW_OPTIONS = LIBRARY_VIEWS.map(value => ({ value, label: L.views[value] 
 // How many covers a row shows before its "See all".
 const ROW_LIMIT = 12;
 
+/** A book's, game's, anime's or manga's own cover; the small file for a small row. */
+const catalogCover = (item, small = false) => (small ? coverThumbUrl(item.coverUrl) : item.coverUrl) || null;
+
+/** A book, game, anime or manga in a row of covers: PosterCard's markup, with the catalog's own cover. */
+function CatalogCard({ item, kind, meta, onOpen }) {
+  const src = catalogCover(item);
+  return (
+    <li className="hb-card">
+      <div className="hb-card-art">
+        <button type="button" className="hb-card-open" onClick={() => onOpen(item)} aria-label={L.open(item.title)}>
+          <span className={`hb-cover${src ? '' : ' hb-cover--bare'}`}>
+            {src ? <img src={src} alt="" loading="lazy" /> : <span className="hb-cover-title">{item.title}</span>}
+            {kind && <span className="hb-kind">{kind}</span>}
+          </span>
+        </button>
+      </div>
+      <p className="hb-card-title">{item.title}</p>
+      <p className="hb-card-meta">{meta}</p>
+    </li>
+  );
+}
+
 function Item({ item, view, canUnsave, onOpen, onUnsave, art }) {
-  const path = art(item.posterPath, view === 'grid' ? 'w342' : 'w92');
+  const path = item.mediaItemId ? catalogCover(item, view !== 'grid') : art(item.posterPath, view === 'grid' ? 'w342' : 'w92');
   const meta = L.cardMeta(item.year, L.kindNames[item.kind]);
   const unsave = canUnsave && (
     <button type="button" className="lb-save" onClick={() => onUnsave(item)} aria-label={L.unsave(item.title)}>
@@ -162,6 +191,7 @@ function InsightsCard({ insights, art }) {
  *   showing: 'page' | 'watching' | 'want' | 'watched' | 'lists',
  *   onShow: (showing: any) => void,
  *   kind: import('@plot/core/libraryStageB.js').LibraryKind,
+ *   kinds?: readonly string[],
  *   readOnlyKinds?: string[],
  *   onKind: (kind: any) => void,
  *   query: string,
@@ -191,12 +221,12 @@ function InsightsCard({ insights, art }) {
  *   onRetry?: (() => void) | null,
  *   art?: (path: string | null | undefined, size: string) => string | null,
  * }} props  `page` is every shelf after the chip, the search box, the filters and the sort; `saved` is how many
- *   each shelf holds before any of them. `services` is set only while "only on my services" still has titles to
+ *   each shelf holds before any of them. `kinds` is the chips (libraryKinds). `services` is set only while "only on my services" still has titles to
  *   look up. `more` is the fuller page behind the shelf that is open (History, Smart lists). `onNewList` and
  *   `onUnsave` are null on a read-only account.
  */
 export default function LibraryStageBView({
-  showing, onShow, kind, readOnlyKinds = [], onKind, query, onQuery, filterCount, filterNames, onOpenFilters, filtersRef, onClear,
+  showing, onShow, kind, kinds = LIBRARY_KINDS, readOnlyKinds = [], onKind, query, onQuery, filterCount, filterNames, onOpenFilters, filtersRef, onClear,
   page, saved, lists, pickUp = null, insights = null, services = null, loading, view, onView, onNewList, newListRef,
   onOpen, onUnsave, onOpenList, onFindTitles = null, more = null, failed = false, onRetry = null,
   art = (path, size) => (path ? posterUrl(path, size) : null),
@@ -230,9 +260,10 @@ export default function LibraryStageBView({
           <section key={id} className="hb-shelf" aria-labelledby={`lb-shelf-${id}`}>
             <RowHead id={`lb-shelf-${id}`} title={PG.shelves[id]} sub={PG.subs[id](page[id].length)} seeAllLabel={PG.seeAll(PG.shelves[id])} onSeeAll={() => onShow(id)} />
             <ul className="hb-rail">
-              {page[id].slice(0, ROW_LIMIT).map(item => (
-                <PosterCard key={item.key} item={item} kind={L.kindNames[item.kind]} meta={PG.caption(L.kindNames[item.kind], item.year)} onOpen={onOpen} />
-              ))}
+              {page[id].slice(0, ROW_LIMIT).map(item => {
+                const Card = item.mediaItemId ? CatalogCard : PosterCard;
+                return <Card key={item.key} item={item} kind={L.kindNames[item.kind]} meta={PG.caption(L.kindNames[item.kind], item.year)} onOpen={onOpen} />;
+              })}
             </ul>
           </section>
         )))}
@@ -260,7 +291,7 @@ export default function LibraryStageBView({
         </div>
         {items.length > 0 ? (
           <ul className={view === 'grid' ? 'lb-grid' : 'lb-rows'}>
-            {items.map(item => <Item key={item.key} item={item} view={view} canUnsave={shelf === 'want' && !!onUnsave} onOpen={onOpen} onUnsave={onUnsave} art={art} />)}
+            {items.map(item => <Item key={item.key} item={item} view={view} canUnsave={shelf === 'want' && !!onUnsave && !item.mediaItemId} onOpen={onOpen} onUnsave={onUnsave} art={art} />)}
           </ul>
         ) : settling ? null : empty ? (
           <StateStageB title={empty.title} body={empty.body} action={shelf === 'want' ? empty.action ?? null : null} onAction={shelf === 'want' ? onFindTitles : null} />
@@ -298,7 +329,7 @@ export default function LibraryStageBView({
 
       {!onLists && (
         <div className="lb-chips" role="radiogroup" aria-label={L.kindsLabel}>
-          {LIBRARY_KINDS.map(id => (
+          {kinds.map(id => (
             <button key={id} type="button" role="radio" aria-checked={kind === id} className={`lb-chip${kind === id ? ' is-on' : ''}`} onClick={() => onKind(id)}>{L.kinds[id]}{readOnlyKinds.includes(id) && <span className="lb-chip-tag">{L.readOnlyTag}</span>}</button>
           ))}
         </div>

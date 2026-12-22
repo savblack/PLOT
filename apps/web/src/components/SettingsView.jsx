@@ -1041,7 +1041,7 @@ export function FeedbackPanel({ user, initialType, onClose, allTypes = false }) 
           )}
 
           {status === 'error' && (
-            <p className="feedback-error">
+            <p className="feedback-error" role="alert">
               {errorMessage || COMMON.genericError}
             </p>
           )}
@@ -2171,6 +2171,10 @@ export default function SettingsView() {
             <p className="settings-credit-notice">{SETTINGS_VIEW.credits.tmdbNotice}</p>
           </div>
           <div className="settings-credit">
+            <span className="settings-credit-name">{SETTINGS_VIEW.credits.justwatchName}</span>
+            <p className="settings-credit-notice">{SETTINGS_VIEW.credits.justwatchNotice}</p>
+          </div>
+          <div className="settings-credit">
             <span className="settings-credit-name">{SETTINGS_VIEW.credits.tvmazeName}</span>
             <p className="settings-credit-notice">{SETTINGS_VIEW.credits.tvmazeNotice}</p>
           </div>
@@ -2188,6 +2192,12 @@ export default function SettingsView() {
             <div className="settings-credit">
               <span className="settings-credit-name">{SETTINGS_VIEW.credits.anilistName}</span>
               <p className="settings-credit-notice">{SETTINGS_VIEW.credits.anilistNotice}</p>
+            </div>
+          )}
+          {SETTINGS_VIEW.credits.openLibraryNotice && (
+            <div className="settings-credit">
+              <span className="settings-credit-name">{SETTINGS_VIEW.credits.openLibraryName}</span>
+              <p className="settings-credit-notice">{SETTINGS_VIEW.credits.openLibraryNotice}</p>
             </div>
           )}
         </div>

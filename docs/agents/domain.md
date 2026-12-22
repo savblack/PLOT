@@ -37,7 +37,8 @@ If either does not exist, **proceed silently**. Do not flag their absence and do
 creating them upfront. The `/domain-modeling` skill creates them lazily, when terms or
 decisions actually get resolved.
 
-Neither exists yet as of this file being written.
+As of 22 Dec 2026 `docs/adr/` holds two ADRs (`0001-share-cards-are-owner-only-and-open-in-a-modal.md`
+and `0002-share-behavior-not-screens.md`). `CONTEXT.md` does not exist yet.
 
 ## Use the glossary's vocabulary
 

@@ -46,7 +46,7 @@
   cursor: pointer;
 }
 .ob-service:hover { border-color: var(--border-strong); }
-.ob-service.is-on { border-color: var(--accent); background: var(--accent-dim); color: var(--accent-text); }
+.ob-service.is-on { border-color: var(--accent); background: var(--accent-dim); color: var(--accent-text-on-dim); }
 .ob-service img { width: 36px; height: 36px; border-radius: 8px; object-fit: cover; }
 .ob-service-name { font-size: 12px; font-weight: 600; line-height: 1.25; text-align: center; }
 .ob-service-check {

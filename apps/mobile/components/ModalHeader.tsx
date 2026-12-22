@@ -33,7 +33,7 @@ export default function ModalHeader({ title, actionLabel, onAction, accent = fal
       ) : null}
       <Text style={styles.title} accessibilityRole="header">{title}</Text>
       {action ?? (
-        <TouchableOpacity onPress={onAction}>
+        <TouchableOpacity onPress={onAction} accessibilityRole="button">
           <Text style={[styles.action, accent && styles.actionAccent]}>{actionLabel}</Text>
         </TouchableOpacity>
       )}

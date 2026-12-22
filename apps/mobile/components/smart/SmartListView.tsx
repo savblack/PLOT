@@ -105,7 +105,7 @@ export default function SmartListView({ listId }: { listId: string }) {
 
   const smart = useSmartList({
     rules,
-    enabled: premium && !!rules,
+    enabled: !!rules,
     watchlistItems: watchlist?.items ?? NONE,
     historyEntries: history?.entries ?? NONE,
     ready: !watchlist?.loading && !history?.loading,
@@ -118,7 +118,7 @@ export default function SmartListView({ listId }: { listId: string }) {
     listId,
     userId,
     items,
-    ready: premium && !!list && !smart.loading && !smart.error,
+    ready: !!list && !smart.loading && !smart.error,
   }) as { fresh: unknown; rest: unknown; since: string | null };
   const fresh = useMemo(() => asMatches(seen.fresh), [seen.fresh]);
   const rest = useMemo(() => asMatches(seen.rest), [seen.rest]);
@@ -141,7 +141,6 @@ export default function SmartListView({ listId }: { listId: string }) {
   }
 
   const changeRules = async (next: SmartRules) => {
-    if (!premium) { openUpgrade(); return; }
     setDraftRules(next);
     try {
       await customLists.updateSmartList(list.id, next);
@@ -173,7 +172,7 @@ export default function SmartListView({ listId }: { listId: string }) {
 
   const menuItems: KebabMenuItem[] = [
     { label: 'Rename', onPress: () => { setRenameValue(list.name); setRenaming(true); } },
-    { label: SMART_LISTS.editRules, onPress: () => (premium ? setEditing(true) : openUpgrade()) },
+    { label: SMART_LISTS.editRules, onPress: () => setEditing(true) },
     { label: 'Delete list', danger: true, onPress: async () => {
       if (!(await confirm({ title: `Delete "${list.name}"?`, message: "This can't be undone.", confirmLabel: 'Delete list', destructive: true }))) return;
       const deleted = await customLists.deleteList(list.id);
@@ -189,7 +188,7 @@ export default function SmartListView({ listId }: { listId: string }) {
           <Text style={styles.title} numberOfLines={1}>{list.name}</Text>
           <Text style={styles.subtitle}>{since ? SMART_LISTS.lastOpened(dayLabel(since)) : SMART_LISTS.badge}</Text>
         </View>
-        {premium && <Text style={styles.count}>{items.length}</Text>}
+        <Text style={styles.count}>{items.length}</Text>
         <KebabMenu accessibilityLabel={`Open options for ${list.name}`} items={menuItems} />
       </View>
 
@@ -218,9 +217,9 @@ export default function SmartListView({ listId }: { listId: string }) {
           catalog={catalog}
           hasServices={hasServices}
           variant="page"
-          onChange={premium ? changeRules : undefined}
+          onChange={changeRules}
         />
-        {premium && !smart.loading && !smart.error && (
+        {!smart.loading && !smart.error && (
           <Text style={styles.meta}>{SMART_LISTS.matchCount(items.length)} · {SMART_LISTS.tapHint}</Text>
         )}
         {rollUpShown && (
@@ -241,7 +240,6 @@ export default function SmartListView({ listId }: { listId: string }) {
         )}
 
         <Matches
-          premium={premium}
           smart={smart}
           items={items}
           fresh={fresh}
@@ -252,7 +250,6 @@ export default function SmartListView({ listId }: { listId: string }) {
           statusOf={(item) => listWatchStatus(item, history?.entries ?? NONE, watching?.items ?? NONE)}
           markersOf={(item) => listCardMarkers(item, history?.entries, privateNotes)}
           onOpen={(item) => open(item.tmdb_id, item.media_type)}
-          onUpgrade={openUpgrade}
         />
       </ScrollView>
 
@@ -260,7 +257,7 @@ export default function SmartListView({ listId }: { listId: string }) {
         <SmartListDialog
           list={list}
           lists={[]}
-          premium={premium}
+          canCreate
           onConfirm={async (_name, next) => {
             try {
               const saved = await customLists.updateSmartList(list.id, next);
@@ -295,9 +292,8 @@ function BackBar({ onPress, color }: { onPress: () => void; color: string }) {
 }
 
 function Matches({
-  premium, smart, items, fresh, rest, since, posterW, styles, statusOf, markersOf, onOpen, onUpgrade,
+  smart, items, fresh, rest, since, posterW, styles, statusOf, markersOf, onOpen,
 }: {
-  premium: boolean;
   smart: SmartQuery;
   items: SmartMatch[];
   fresh: SmartMatch[];
@@ -308,18 +304,8 @@ function Matches({
   statusOf: (item: SmartMatch) => ReturnType<typeof listWatchStatus>;
   markersOf: (item: SmartMatch) => { hasPrivateNote: boolean; hasReview: boolean };
   onOpen: (item: SmartMatch) => void;
-  onUpgrade: () => void;
 }) {
   const art = useUserArtwork();
-  if (!premium) {
-    return (
-      <View style={styles.locked}>
-        <Text style={styles.lockedTitle}>{SMART_LISTS.lockedTitle}</Text>
-        <Text style={styles.lockedBody}>{SMART_LISTS.lockedBody}</Text>
-        <Button variant="primary" size="sm" label={SMART_LISTS.lockedAction} onPress={onUpgrade} />
-      </View>
-    );
-  }
   if (smart.loading) return <Loader fill={false} />;
   if (smart.error) {
     return (

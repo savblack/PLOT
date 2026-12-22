@@ -6,7 +6,9 @@ import { COMMON } from '@plot/core/copy/common.js';
 import { LIBRARY_STAGE_B } from '@plot/core/copy/libraryStageB.js';
 import { STATE_STAGE_B } from '@plot/core/copy/stateStageB.js';
 import { titleCount } from '@plot/core/listCollections.js';
-import { libraryFilterCount, libraryGenres, libraryListCard, libraryPage, libraryPageUnderPickUp, libraryShelves, NO_LIBRARY_FILTERS } from '@plot/core/libraryStageB.js';
+import {
+  libraryFilterCount, libraryGenres, libraryKinds, libraryListCard, libraryPage, libraryPageUnderPickUp, libraryShelvesWithMedia, NO_LIBRARY_FILTERS,
+} from '@plot/core/libraryStageB.js';
 import { figma } from './figma.js';
 
 // The one-page Library. Made-up titles: the ids are negative because they are
@@ -33,11 +35,25 @@ const HISTORY = [
   saved(8, 'Slow Trains', 2022, '2026-07-01', { watched_at: '2026-07-02', rating: 6 }),
   saved(9, 'Borrowed Time', 1994, '2026-06-01', { watched_at: '2026-06-02' }),
 ];
+// Saved from the catalog, as loadMediaLibrary returns them. Made-up titles
+// and ids, and no covers, so each one shows its title like the rest.
+const savedMedia = (n, kind, status, title, year, extra = {}) => ({
+  id: `row-${n}`, media_item_id: `item-${n}`, status, rating: null, updated_at: `2026-12-${10 + n}T09:00:00+00:00`,
+  media_items: { id: `item-${n}`, kind, title, year, cover_url: null }, ...extra,
+});
+const MEDIA_ROWS = [
+  savedMedia(1, 'book', 'planned', 'The Salt Road', 2021),
+  savedMedia(2, 'game', 'in_progress', 'Lantern Keep', 2022),
+  savedMedia(3, 'audiobook', 'paused', 'Small Hours', 2019),
+  savedMedia(4, 'book', 'finished', 'A Quiet Harvest', 1965, { rating: 4.5 }),
+  savedMedia(5, 'manga', 'finished', 'Paper Cranes', 2015),
+  savedMedia(6, 'game', 'dropped', 'Left Behind Early', 2020),
+];
 const CUSTOM = [{ id: 'a', name: 'Cozy rewatches', items: [{}, {}, {}] }, { id: 'b', name: 'For the long weekend', items: [{}] }];
 const PICK_UP = { title: 'The Long Winter', posterPath: null, season: 2, episode: 4, progress: 0.4 };
 const INSIGHTS = { artPath: null, typeName: 'The Slow Burner', counts: [[L.tabs.watched, 3], [L.kinds.movie, 3], [L.kinds.tv, 0], [L.kinds.anime, 0]].map(([label, count]) => ({ label, count })) };
 
-function Preview({ empty = false, loading = false, readOnly = false, failed = false, readOnlyKinds = [], start = 'page', insights = false, checking = false, oneInProgress = false }) {
+function Preview({ empty = false, loading = false, readOnly = false, failed = false, readOnlyKinds = [], start = 'page', insights = false, checking = false, oneInProgress = false, media = false }) {
   const [watchlist, setWatchlist] = useState(empty ? [] : WATCHLIST);
   const [showing, setShowing] = useState(start);
   const [kind, setKind] = useState('all');
@@ -47,7 +63,8 @@ function Preview({ empty = false, loading = false, readOnly = false, failed = fa
   const [sort, setSort] = useState('recent');
   const [panel, setPanel] = useState(false);
   const [note, setNote] = useState('');
-  const shelves = libraryShelves({ watchlist, watching: empty ? [] : oneInProgress ? WATCHING.slice(0, 1) : WATCHING, history: empty ? [] : HISTORY });
+  // `media`: books, audiobooks, games and manga on the same shelves, with the Books and Games chips.
+  const shelves = libraryShelvesWithMedia({ watchlist, watching: empty ? [] : oneInProgress ? WATCHING.slice(0, 1) : WATCHING, history: empty ? [] : HISTORY, media: media ? MEDIA_ROWS : [] });
   const lists = (empty ? [] : CUSTOM).map(libraryListCard);
   const whole = libraryPage(shelves, { kind, query, filters, sort });
   const narrowed = libraryFilterCount(filters) > 0 || query.trim() !== '';
@@ -59,7 +76,7 @@ function Preview({ empty = false, loading = false, readOnly = false, failed = fa
     <div style={{ padding: '0 16px', background: 'var(--bg)', minHeight: '100vh' }}>
       <LibraryStageBView
         showing={showing} onShow={setShowing}
-        kind={kind} readOnlyKinds={readOnlyKinds} onKind={setKind}
+        kind={kind} kinds={libraryKinds({ mediaCatalog: media })} readOnlyKinds={readOnlyKinds} onKind={setKind}
         query={query} onQuery={setQuery}
         filterCount={libraryFilterCount(filters)}
         filterNames={PG.filterNames(filters, id => GENRES.find(g => g.id === id)?.name)}
@@ -101,6 +118,9 @@ export default {
 };
 
 export const OnePage = { render: () => <Preview /> };
+export const BooksAndGames = { render: () => <Preview media /> };
+// A free plan that keeps Movies and TV: books and games stay on the shelves, tagged read-only.
+export const BooksAndGamesReadOnly = { render: () => <Preview media readOnlyKinds={['anime', 'book', 'game']} /> };
 export const OneShowInProgress = { render: () => <Preview oneInProgress /> };
 export const WithInsights = { render: () => <Preview insights /> };
 export const WantOpenedWhole = { render: () => <Preview start="want" /> };
@@ -257,5 +277,70 @@ export const InsightsAndServices = {
     await expect(canvas.getByText(PG.checked(40, 96))).toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: PG.checkMore }));
     await expect(canvas.getByText('checked more')).toBeInTheDocument();
+  },
+};
+
+export const BooksAndGamesOnTheShelves = {
+  tags: ['interaction-test'],
+  render: () => <Preview media />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // What is saved from the catalog sits on the shelf its status names, newest first among the rest.
+    await expect(rowTitles(canvasElement, 'watching')).toEqual(['Small Hours', 'Lantern Keep', 'The Long Winter', 'Kitchen Hours']);
+    await expect(rowTitles(canvasElement, 'want')).toEqual(['The Salt Road', 'The Harbor Lights', 'Past Summers', 'Quiet Days', 'Paper Lanterns']);
+    await expect(rowTitles(canvasElement, 'watched')).toEqual(['Paper Cranes', 'A Quiet Harvest', 'Night Shift', 'Slow Trains', 'Borrowed Time']);
+    // A dropped game is on no shelf.
+    await expect(canvas.queryByText('Left Behind Early')).toBeNull();
+    // Under a cover: what it is, then its year.
+    await expect(canvas.getByText(PG.caption(L.kindNames.audiobook, '2019'))).toBeInTheDocument();
+
+    // Books holds audiobooks; Games is games; Anime holds manga.
+    await userEvent.click(canvas.getByRole('radio', { name: L.kinds.book }));
+    await expect(rowTitles(canvasElement, 'watching')).toEqual(['Small Hours']);
+    await expect(rowTitles(canvasElement, 'want')).toEqual(['The Salt Road']);
+    await expect(rowTitles(canvasElement, 'watched')).toEqual(['A Quiet Harvest']);
+    await userEvent.click(canvas.getByRole('radio', { name: L.kinds.game }));
+    await expect(rowTitles(canvasElement, 'watching')).toEqual(['Lantern Keep']);
+    await expect(canvas.queryByRole('heading', { name: PG.shelves.want })).toBeNull();
+    await userEvent.click(canvas.getByRole('radio', { name: L.kinds.anime }));
+    await expect(rowTitles(canvasElement, 'watched')).toEqual(['Paper Cranes']);
+    await expect(rowTitles(canvasElement, 'want')).toEqual(['Paper Lanterns']);
+    await userEvent.click(canvas.getByRole('radio', { name: L.kinds.all }));
+
+    // The search box finds a book by any part of its title.
+    await userEvent.type(canvas.getByRole('searchbox', { name: PG.search }), 'salt');
+    await expect(rowTitles(canvasElement, 'want')).toEqual(['The Salt Road']);
+    await expect(canvas.getByText(PG.filtersLine(1, []))).toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: L.open('The Salt Road') }));
+    await expect(canvas.getByText('opened The Salt Road')).toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: PG.clear }));
+
+    // The shelf opened whole: a movie keeps its bookmark, a book has none (its status is changed on its own page).
+    await userEvent.click(canvas.getByRole('button', { name: PG.seeAll(PG.shelves.want) }));
+    await expect(shelfTitles(canvasElement)).toEqual(['The Salt Road', 'The Harbor Lights', 'Past Summers', 'Quiet Days', 'Paper Lanterns']);
+    await expect(canvas.getByRole('button', { name: L.unsave('Past Summers') })).toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: L.unsave('The Salt Road') })).toBeNull();
+  },
+};
+
+export const BooksAndGamesStayWhenReadOnly = {
+  tags: ['interaction-test'],
+  // The free plan that keeps Movies and TV: those stay writable, so the page is not read-only as a whole.
+  render: () => <Preview media readOnlyKinds={['anime', 'book', 'game']} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // Read-only hides nothing: the chips carry the tag and the shelves keep every title.
+    for (const id of ['book', 'game']) {
+      await expect(within(canvas.getByRole('radio', { name: new RegExp(`^${L.kinds[id]}`) })).getByText(L.readOnlyTag)).toBeInTheDocument();
+    }
+    await expect(within(canvas.getByRole('radio', { name: L.kinds.movie })).queryByText(L.readOnlyTag)).toBeNull();
+    await expect(rowTitles(canvasElement, 'want')).toContain('The Salt Road');
+    await userEvent.click(canvas.getByRole('radio', { name: new RegExp(`^${L.kinds.game}`) }));
+    await expect(rowTitles(canvasElement, 'watching')).toEqual(['Lantern Keep']);
+    // Nothing on the page writes to a book or a game.
+    await userEvent.click(canvas.getByRole('radio', { name: L.kinds.all }));
+    await userEvent.click(canvas.getByRole('button', { name: PG.seeAll(PG.shelves.want) }));
+    await expect(canvas.queryByRole('button', { name: L.unsave('The Salt Road') })).toBeNull();
+    await expect(canvas.getByRole('button', { name: L.unsave('Past Summers') })).toBeInTheDocument();
   },
 };

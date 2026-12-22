@@ -485,7 +485,7 @@ const makeStyles = (colors: Palette) => {
     gapSm: { gap: spacing.md },
     wrapRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
     chip: {
-      flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 16, borderRadius: 999,
+      flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 16, borderRadius: 999,
       borderWidth: 1.5, borderColor: colors.borderStrong,
     },
     chipOn: { backgroundColor: colors.accentFill, borderColor: colors.accentFill },

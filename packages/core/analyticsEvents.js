@@ -177,16 +177,18 @@ export const EVENTS = Object.freeze({
   TONIGHT_PICK_OPENED: 'tonight_pick_opened',
   TONIGHT_SEARCH_SAVED: 'tonight_search_saved',
   TONIGHT_SAVED_SEARCH_OPENED: 'tonight_saved_search_opened',
-  // The typed search: a sentence typed into the web Search page or the iPhone
-  // Home describe bar was understood, counted on the account and is being
-  // drawn (describeSearch.js, the one path both apps use). The name predates
-  // the search box and is kept so the series does not break. Props: `fields`
+  // Describe search: a sentence typed into the iPhone Home describe bar was
+  // understood, counted on the account and is being drawn (describeSearch.js).
+  // iPhone only since 22 Dec 2026: the web app no longer has it, so web fires
+  // none of the tonight_* events. The name predates the search box and is
+  // kept so the series does not break. Props: `fields`
   // (which parts of the request the sentence set: type, moods, length, era,
   // score, language, format, where, kids, subject, like), `field_count`,
   // `used_model` (the mood came from the phone's own language model, not the
-  // rules; always false on web), `media_type`, `platform` ('ios' | 'web'),
-  // `rerun` (picked from the list of past searches), `searches_left` (today's
-  // free allowance after this one; null when not limited). Never the
+  // rules), `media_type`, `platform` ('ios'; 'web' only on events from 22 Dec
+  // 2026 and earlier), `searches_left` (today's free allowance after this
+  // one; null when not limited). `rerun` stopped with the web list of past
+  // searches. Never the
   // sentence. One that could not be read is action_failed, action
   // tonight_describe; a failed save of the count is action_failed, action
   // search_request_record. The draw that follows is tonight_picks_drawn.
@@ -198,7 +200,13 @@ export const EVENTS = Object.freeze({
   // Engagement — the high-value product actions worth naming. Autocapture
   // (web only) backstops the long tail of raw clicks; these are the ones we
   // build funnels and retention analyses on. Props stay minimal + PII-free.
+  RECENT_SEARCH_OPENED: 'recent_search_opened',
   SEARCH_PERFORMED: 'search_performed',
+  // A title was opened from the matches the Search page draws when the text
+  // reads as a request ("a funny movie under 2 hours"; core/searchMatches.js).
+  // Fired from core through onSearchMatchOpened. Properties: tmdb_id,
+  // media_type, position (1-based), result_count. Never the words typed.
+  SEARCH_MATCH_OPENED: 'search_match_opened',
   // Search opened by itself on a new account's first visit to the app, with
   // the title they typed into the theplot.tv homepage search bar before
   // signing up. Web only. Props: query_length, opened ('title' when the

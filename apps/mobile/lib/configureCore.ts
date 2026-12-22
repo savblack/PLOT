@@ -108,6 +108,7 @@ configure({
   onMediaItemUpdate: (payload) => track(EVENTS.MEDIA_ITEM_UPDATED, payload),
   onFreeTypeChosen: (payload) => track(EVENTS.FREE_TYPE_CHOSEN, payload),
   onLoadFailed: (payload) => track(EVENTS.LOAD_FAILED, payload),
+  onRecentSearchOpened: () => track(EVENTS.RECENT_SEARCH_OPENED, {}),
   onEpisodeSearch: (payload) => track(EVENTS.EPISODE_SEARCH_RESULT_OPENED, payload),
   onAwardsShown: (payload) => track(EVENTS.TITLE_AWARDS_SHOWN, payload),
   // The Tonight picker: one seam, five names, same shape as onWatchProgress.
@@ -117,7 +118,7 @@ configure({
       opened:              EVENTS.TONIGHT_PICK_OPENED,
       search_saved:        EVENTS.TONIGHT_SEARCH_SAVED,
       saved_search_opened: EVENTS.TONIGHT_SAVED_SEARCH_OPENED,
-      // A typed request (web counts it too, apps/web/src/main.jsx).
+      // A Describe search (iPhone only; web counts nothing).
       described:           EVENTS.TONIGHT_REQUEST_DESCRIBED,
     }[action];
     if (name) track(name, props);

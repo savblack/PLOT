@@ -210,7 +210,7 @@ export default function OnboardingPick5({ saving, saveError, onSkip, onContinue,
           </section>
 
           <div className="p5-continue-box p5-only-wide">
-            {saveError && <p className="ob-error">{saveError}</p>}
+            {saveError && <p className="ob-error" role="alert">{saveError}</p>}
             {cta}
             <p className="p5-hint">{P.hint}</p>
           </div>
@@ -219,7 +219,7 @@ export default function OnboardingPick5({ saving, saveError, onSkip, onContinue,
 
       {/* Phones: Skip and Continue ride a bar at the foot of the screen. */}
       <div className="p5-bar p5-only-narrow">
-        {saveError && <p className="ob-error">{saveError}</p>}
+        {saveError && <p className="ob-error" role="alert">{saveError}</p>}
         <div className="p5-bar-row">
           <button type="button" className="p5-skip" disabled={saving} onClick={onSkip}>{P.skip}</button>
           {cta}

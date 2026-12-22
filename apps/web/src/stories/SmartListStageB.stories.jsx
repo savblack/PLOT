@@ -43,7 +43,7 @@ function Dialog({ onClose, onCreated, start = rules({ source: 'watchlist', media
   );
 }
 
-function Preview({ lists = LISTS, loading = false, premium = true, readOnly = false, dialog = false }) {
+function Preview({ lists = LISTS, loading = false, readOnly = false, dialog = false }) {
   const [creating, setCreating] = useState(dialog);
   const [note, setNote] = useState('');
   return (
@@ -51,10 +51,8 @@ function Preview({ lists = LISTS, loading = false, premium = true, readOnly = fa
       <SmartListStageBView
         cards={lists.map(list => smartListCard(list, { catalog: GENRE_NAMES, newCount: NEW_COUNTS[list.id] })).filter(Boolean)}
         loading={loading}
-        premium={premium}
         onNew={readOnly ? null : () => setCreating(true)}
         onOpen={(card) => setNote(`opened ${card.name}`)}
-        onUnlock={() => setNote('premium')}
       />
       {creating && <Dialog onClose={() => setCreating(false)} onCreated={(name, saved) => { setCreating(false); setNote(`created ${name}: ${saved.mediaType}, ${saved.source}, ${saved.genreIds.join('+') || 'any genre'}`); }} />}
       <p role="status" style={{ position: 'absolute', left: -9999 }}>{note}</p>
@@ -69,7 +67,7 @@ export default {
 };
 
 export const Lists = { render: () => <Preview /> };
-export const Free = { render: () => <Preview premium={false} /> };
+export const Free = { render: () => <Preview /> };
 export const Loading = { render: () => <Preview loading /> };
 export const Empty = { render: () => <Preview lists={[]} /> };
 export const NewSmartList = { render: () => <Preview dialog /> };
@@ -89,14 +87,15 @@ export const OpenAList = {
   },
 };
 
-export const FreeSeesPremium = {
+export const FreeCanCreate = {
   tags: ['interaction-test'],
-  render: () => <Preview premium={false} lists={[]} />,
+  render: () => <Preview lists={[]} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText(S.empty.title)).toBeInTheDocument();
-    await userEvent.click(canvas.getByRole('button', { name: S.premium.open }));
-    await expect(canvas.getByText('premium')).toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: S.premium.open })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: S.newSmartList }));
+    await expect(await within(document.body).findByRole('dialog', { name: SMART_LISTS.newSmartList })).toBeVisible();
   },
 };
 

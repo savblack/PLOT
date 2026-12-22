@@ -254,6 +254,7 @@ function SelectableListRow({ item, trailing, onPress, sel, status }: {
       style={styles.listRow}
       onPress={handlePress}
       activeOpacity={handlePress ? 0.7 : 1}
+      accessibilityRole={handlePress ? 'button' : undefined}
       accessibilityLabel={editing ? `${isSelected ? COMMON.deselect : COMMON.select} ${title}` : undefined}
     >
       <View style={styles.listRowPoster}>
@@ -577,7 +578,7 @@ export function MyListsScreen() {
     track(EVENTS.PREMIUM_GATE_HIT, { feature: 'smart_lists' });
     setRulesKept(true);
     setShowSmart(false);
-    setUpgradeReason('smartLists');
+    setUpgradeReason('lists');
     setShowUpgrade(true);
   };
   const handleSmartCreate = async (name: string, rules: SmartRules) => {
@@ -1032,7 +1033,7 @@ export function MyListsScreen() {
         <SmartListDialog
           initial={smartDraft}
           lists={asNamedLists([...(customLists.lists || []), ...(customLists.smartLists || [])])}
-          premium={premium}
+          canCreate={canCreateCustomList(ownedCount, profile)}
           onConfirm={handleSmartCreate}
           onClose={() => setShowSmart(false)}
           onPremium={() => { setShowSmart(false); setUpgradeReason('smartLists'); setShowUpgrade(true); }}
@@ -1116,7 +1117,7 @@ function CustomListCard({
 
   return (
     <View style={styles.customList}>
-      <TouchableOpacity style={styles.customListHeader} onPress={() => setOpen(o => !o)} activeOpacity={0.7}>
+      <TouchableOpacity style={styles.customListHeader} onPress={() => setOpen(o => !o)} activeOpacity={0.7} accessibilityRole="button" accessibilityState={{ expanded: open }}>
         <IconChevronRight size={14} color={colors.textMuted} style={{ transform: [{ rotate: open ? '90deg' : '0deg' }] }} />
         <View style={{ flex: 1, minWidth: 0 }}>
           {renaming ? (
@@ -1223,7 +1224,7 @@ function CustomListCard({
 
       {open && (
         items.length === 0 ? (
-          <TouchableOpacity style={styles.empty} onPress={onAddItem} disabled={screenReadOnly}>
+          <TouchableOpacity style={styles.empty} onPress={onAddItem} disabled={screenReadOnly} accessibilityRole="button">
             <EmptyNote>{(list.items?.length || 0) === 0 ? (screenReadOnly ? FREE_PLAN.readOnly.screen : CUSTOM_LISTS.listEmptyTap) : CUSTOM_LISTS.noMatchingTitles}</EmptyNote>
           </TouchableOpacity>
         ) : view === 'rows' ? (

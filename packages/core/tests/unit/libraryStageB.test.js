@@ -2,9 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   filterLibrary, libraryFilterCount, libraryFiltersAppliedProps, libraryGenres, libraryItem, libraryListCard,
-  libraryPage, libraryPageUnderPickUp, libraryPrefsKey, libraryServiceCandidates, libraryShelves, parseLibraryPrefs, refineLibrary, sameLibraryFilters, sortLibrary,
-  NO_LIBRARY_FILTERS,
+  libraryKinds, libraryMediaItem, libraryPage, libraryPageUnderPickUp, libraryPrefsKey, libraryServiceCandidates, libraryShelves, libraryShelvesWithMedia,
+  parseLibraryPrefs, refineLibrary, sameLibraryFilters, sortLibrary,
+  LIBRARY_KINDS, LIBRARY_MEDIA_KINDS, NO_LIBRARY_FILTERS,
 } from '../../libraryStageB.js';
+import { canTrack, typeAccess } from '../../freeType.js';
+import { MEMBERSHIP_FEATURE_PATHS } from '../../membership.js';
+import { LIBRARY_SELECT } from '../../mediaLibrary.js';
 import { LIBRARY_STAGE_B } from '../../copy/libraryStageB.js';
 import { isOnMyServices, nextToCheck } from '../../useLibraryAvailability.js';
 
@@ -210,4 +214,116 @@ test('one show in progress is not drawn twice: the card has it, so the shelf is 
   // A movie with the same number is a different title.
   const movie = { ...page, watching: [{ key: 'movie:-1', tmdbId: -1, mediaType: 'movie' }] };
   assert.equal(libraryPageUnderPickUp(movie, { tmdbId: -1 }), movie);
+});
+
+/* ── Books, audiobooks, games, anime and manga on the same shelves ──
+   Found on 2026-12-22: a saved book or game was nowhere in the web Library.
+   The old "Books, games and anime" tab had been removed and the new page only
+   ever read the movie and TV lists. */
+
+// A media_library row as loadMediaLibrary returns it. Made-up ids: nothing here is a provider's.
+const saved = (n, kind, status, extra = {}) => ({
+  id: `row-${n}`, media_item_id: `item-${n}`, status, rating: null, updated_at: `2026-12-${String(n).padStart(2, '0')}T10:00:00+00:00`,
+  media_items: { id: `item-${n}`, kind, title: `M${n}`, year: 2000 + n, cover_url: `https://covers.example/${n}.jpg` },
+  ...extra,
+});
+const MEDIA = [
+  saved(1, 'book', 'planned', { media_items: { id: 'item-1', kind: 'book', title: 'Project Hail Mary', year: 2021, cover_url: 'https://covers.example/1.jpg' } }),
+  saved(2, 'game', 'in_progress'),
+  saved(3, 'audiobook', 'paused'),
+  saved(4, 'book', 'finished', { rating: 4.5 }),
+  saved(5, 'manga', 'finished'),
+  saved(6, 'anime', 'planned'),
+  saved(7, 'game', 'dropped'),
+];
+
+test('a saved book or game is a Library title with its own cover, and no TMDB id', () => {
+  const item = libraryMediaItem(MEDIA[3]);
+  assert.deepEqual(item, {
+    key: 'media:item-4', tmdbId: null, mediaType: null, mediaItemId: 'item-4', libraryId: 'row-4', kind: 'book', title: 'M4',
+    posterPath: null, coverUrl: 'https://covers.example/4.jpg', year: '2004', at: '2026-12-04T10:00:00+00:00', stars: 4.5, genreIds: [],
+  });
+  // The year falls back to the release date; no cover is no cover, not a broken address.
+  const bare = libraryMediaItem({ id: 'r', media_item_id: 'i', status: 'planned', media_items: { kind: 'game', title: 'G', release_date: '2022-02-25', cover_url: '' } });
+  assert.deepEqual([bare.year, bare.coverUrl, bare.stars], ['2022', null, 0]);
+  // A row whose catalog item did not come back, or of a kind Plot does not have, is left out.
+  assert.equal(libraryMediaItem({ id: 'r', media_item_id: 'i', status: 'planned', media_items: null }), null);
+  assert.equal(libraryMediaItem({ id: 'r', media_item_id: 'i', status: 'planned', media_items: { kind: 'podcast', title: 'P' } }), null);
+  assert.equal(libraryMediaItem(null), null);
+  // "Recently added" sorts a book by when its row last changed, so the read has to ask for it.
+  assert.match(LIBRARY_SELECT, /\bupdated_at\b/);
+});
+
+test('books, games, anime and manga sit on the shelves their status names, beside movies and TV', () => {
+  const screen = { watchlist: [row(-1, { created_at: '2026-12-03' })], watching: [{ tmdb_id: -2, title: 'Show', updated_at: '2026-12-01' }], history: [row(-3, { watched_at: '2026-11-01' })] };
+  const shelves = libraryShelvesWithMedia({ ...screen, media: MEDIA });
+  const keys = (items) => items.map(item => item.key);
+  assert.deepEqual(keys(shelves.want), ['movie:-1', 'media:item-1', 'media:item-6']);
+  // Paused is still under way.
+  assert.deepEqual(keys(shelves.watching), ['tv:-2', 'media:item-2', 'media:item-3']);
+  assert.deepEqual(keys(shelves.watched), ['movie:-3', 'media:item-4', 'media:item-5']);
+  // A dropped one is on no shelf.
+  assert.equal([...shelves.want, ...shelves.watching, ...shelves.watched].some(item => item.key === 'media:item-7'), false);
+  // A row listed twice is drawn once.
+  assert.equal(libraryShelvesWithMedia({ media: [MEDIA[0], MEDIA[0]] }).want.length, 1);
+  // With nothing from the catalog it is exactly the movie and TV shelves.
+  assert.deepEqual(libraryShelvesWithMedia(screen), libraryShelves(screen));
+  assert.deepEqual(libraryShelvesWithMedia({ ...screen, media: null }), libraryShelves(screen));
+  // Newest first across every kind.
+  assert.deepEqual(keys(libraryPage(shelves).want), ['media:item-6', 'movie:-1', 'media:item-1']);
+});
+
+test('the Books and Games chips, and the search box, find what is saved from the catalog', () => {
+  assert.deepEqual(libraryKinds(), LIBRARY_KINDS);
+  assert.deepEqual(libraryKinds({ mediaCatalog: true }), ['all', 'movie', 'tv', 'anime', 'book', 'game']);
+  assert.deepEqual(libraryKinds({ mediaCatalog: true }), LIBRARY_MEDIA_KINDS);
+  // Every chip has its label, and every kind its name on a cover.
+  for (const id of LIBRARY_MEDIA_KINDS) assert.equal(typeof LIBRARY_STAGE_B.kinds[id], 'string', id);
+  for (const kind of ['movie', 'tv', 'anime', 'book', 'audiobook', 'game', 'manga']) assert.equal(typeof LIBRARY_STAGE_B.kindNames[kind], 'string', kind);
+  assert.deepEqual([LIBRARY_STAGE_B.kinds.book, LIBRARY_STAGE_B.kinds.game, LIBRARY_STAGE_B.kindNames.audiobook], ['Books', 'Games', 'Audiobook']);
+
+  const shelves = libraryShelvesWithMedia({ watchlist: [row(-1)], history: [row(-3, { media_type: 'tv', genre_ids: [16], original_language: 'ja' })], media: MEDIA });
+  const titles = (page) => [...page.watching, ...page.want, ...page.watched].map(item => item.title);
+  // Books holds audiobooks, Anime holds manga (and the anime TMDB has), as the free plan groups them.
+  assert.deepEqual(titles(libraryPage(shelves, { kind: 'book', sort: 'title' })), ['M3', 'Project Hail Mary', 'M4']);
+  assert.deepEqual(titles(libraryPage(shelves, { kind: 'game' })), ['M2']);
+  assert.deepEqual(titles(libraryPage(shelves, { kind: 'anime', sort: 'title' })), ['M6', 'M5', 'T-3']);
+  assert.deepEqual(titles(libraryPage(shelves, { kind: 'movie' })), ['T-1']);
+  // The search the test pass ran: "Hail" finds the book.
+  assert.deepEqual(titles(libraryPage(shelves, { query: 'hail' })), ['Project Hail Mary']);
+  assert.equal(libraryPage(shelves, { query: 'hail' }).total, 1);
+  // The rating is already in stars; the filters read it like a movie's.
+  assert.deepEqual(titles(libraryPage(shelves, { filters: { ...NO_LIBRARY_FILTERS, rating: '4up' } })), ['M4']);
+  assert.deepEqual(titles(libraryPage(shelves, { kind: 'book', filters: { ...NO_LIBRARY_FILTERS, decade: '2000s' } })), ['M3', 'M4']);
+  // The catalog's genres are words, so a TMDB genre never matches one.
+  assert.deepEqual(titles(libraryPage(shelves, { filters: { ...NO_LIBRARY_FILTERS, genre: 16 } })), ['T-3']);
+});
+
+test('a book or a game is never looked up on a streaming service', () => {
+  const shelves = libraryShelvesWithMedia({ watchlist: [row(-1)], media: MEDIA });
+  const filters = { ...NO_LIBRARY_FILTERS, services: true };
+  assert.deepEqual(libraryServiceCandidates(shelves, { filters }).map(item => item.key), ['movie:-1']);
+  const page = libraryPage(shelves, { filters, available: new Set(['movie:-1']) });
+  assert.deepEqual([...page.watching, ...page.want].map(item => item.key), ['movie:-1']);
+  // One show in progress beside a game in progress: the shelf stays, it is not "one show".
+  const mixed = libraryPage(libraryShelvesWithMedia({ watching: [{ tmdb_id: -2, title: 'Show' }], media: [MEDIA[1]] }));
+  assert.equal(libraryPageUnderPickUp(mixed, { tmdbId: -2 }).watching.length, 2);
+  // A game alone in progress is not the show on the card.
+  const game = libraryPage(libraryShelvesWithMedia({ media: [MEDIA[1]] }));
+  assert.equal(libraryPageUnderPickUp(game, { tmdbId: -2 }).watching.length, 1);
+});
+
+test('the chips a free plan has made read-only are the ones its saves would be refused on', () => {
+  const readOnly = (access) => LIBRARY_MEDIA_KINDS.filter(id => id !== 'all' && !canTrack(access, id));
+  assert.deepEqual(readOnly(typeAccess({ isPremium: true })), []);
+  assert.deepEqual(readOnly(typeAccess({ freeType: 'screen' })), ['anime', 'book', 'game']);
+  assert.deepEqual(readOnly(typeAccess({ freeType: 'books' })), ['movie', 'tv', 'anime', 'game']);
+  assert.deepEqual(readOnly(typeAccess({ freeType: 'games' })), ['movie', 'tv', 'anime', 'book']);
+  // Read-only hides nothing: the shelves are the same whatever the plan.
+  assert.equal(libraryShelvesWithMedia({ media: MEDIA }).want.length, 2);
+});
+
+test('the membership card sends "track everything together" to the Library, not to the tab that was removed', () => {
+  assert.equal(Object.values(MEMBERSHIP_FEATURE_PATHS).some(path => path.includes('tab=media')), false);
+  if (MEMBERSHIP_FEATURE_PATHS.track) assert.equal(MEMBERSHIP_FEATURE_PATHS.track, '/my-lists');
 });

@@ -54,8 +54,10 @@ export default function KebabMenu({
 
       <AppModal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         {/* Dismiss catcher — mirrors web's full-screen click-catcher. */}
-        <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={() => setOpen(false)}>
-          <View style={styles.panel}>
+        {/* Not one VoiceOver element: as a single element it would swallow the
+            menu items inside it. The two-finger scrub closes the menu instead. */}
+        <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={() => setOpen(false)} accessible={false}>
+          <View style={styles.panel} accessibilityViewIsModal onAccessibilityEscape={() => setOpen(false)}>
             {items.map(item => item.disabled ? (
               <View key={item.label} style={styles.item}>
                 <Text style={[styles.itemText, styles.itemTextDisabled]}>{item.label}</Text>

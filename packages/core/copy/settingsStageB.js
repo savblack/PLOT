@@ -83,7 +83,8 @@ export const SETTINGS_STAGE_B = {
     yearlyPrice: PLANS_PAGE.upgradeSheet.yearlyPrice,
     monthlyPrice: PLANS_PAGE.upgradeSheet.monthlyPrice,
     notNow: RATE_PROMPT.dismiss,
-    features: PLANS_PAGE.planSummary,
+    // Read each time it is drawn: the list follows the app (copy/plansPage.js).
+    get features() { return PLANS_PAGE.planSummary; },
     featuresLabel: 'What Premium adds',
   },
 

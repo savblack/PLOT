@@ -3,10 +3,7 @@
 // every state. Shown at /smart-lists.
 //
 // One row per smart list: its name, its rules in a few words, how many
-// matches are new since the last visit, and a chevron to its own page. A
-// Free viewer sees a Premium card under the rows; it opens the upgrade sheet.
-//
-// Mobile: no Stage B Smart lists screen yet (same rules from @plot/core/smartListStageB.js).
+// matches are new since the last visit, and a chevron to its own page.
 import { SMART_LIST_STAGE_B } from '@plot/core/copy/smartListStageB.js';
 import Icon from '../Icon.jsx';
 import './SmartListStageB.css';
@@ -17,14 +14,12 @@ const S = SMART_LIST_STAGE_B;
  * @param {{
  *   cards: Array<{ id: string, name: string, summary: string, newCount: number }>,
  *   loading: boolean,
- *   premium: boolean,
  *   onNew: (() => void) | null,
  *   newRef?: import('react').Ref<HTMLButtonElement>,
  *   onOpen: (card: { id: string, name: string }) => void,
- *   onUnlock: () => void,
  * }} props  `onNew` is null on a read-only account.
  */
-export default function SmartListStageBView({ cards, loading, premium, onNew, newRef, onOpen, onUnlock }) {
+export default function SmartListStageBView({ cards, loading, onNew, newRef, onOpen }) {
   return (
     <div className="sl-page">
       <div className="sl-head">
@@ -39,7 +34,7 @@ export default function SmartListStageBView({ cards, loading, premium, onNew, ne
 
       {loading ? (
         <ul className="sl-rows" role="status" aria-label={S.loading}>
-          {Array.from({ length: 3 }, (_, i) => <li key={i} className="sl-row sl-row--skeleton"><span className="sl-skeleton" /></li>)}
+          {Array.from({ length: 3 }, (_, i) => <li key={i} role="presentation" className="sl-row sl-row--skeleton"><span className="sl-skeleton" /></li>)}
         </ul>
       ) : cards.length === 0 ? (
         <div className="sl-empty" role="status">
@@ -63,18 +58,6 @@ export default function SmartListStageBView({ cards, loading, premium, onNew, ne
         </ul>
       )}
 
-      {!loading && !premium && (
-        <section className="sl-premium" aria-labelledby="sl-premium">
-          <div className="sl-premium-text">
-            <h2 id="sl-premium" className="sl-premium-title">{S.premium.title}</h2>
-            <p className="sl-premium-body">{S.premium.body}</p>
-          </div>
-          <button type="button" className="sl-premium-pill" onClick={onUnlock} aria-label={S.premium.open}>
-            <span>{S.premium.pill}</span>
-            <Icon name="spark" size={11} filled className="sl-spark" />
-          </button>
-        </section>
-      )}
     </div>
   );
 }
