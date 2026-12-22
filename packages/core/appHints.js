@@ -18,6 +18,7 @@
 
 import { CUSTOM_LOOKS_ENABLED, MEDIA_CATALOG_ENABLED } from './features.js';
 import { getConfig } from './config.js';
+import { canTrack } from './freeType.js';
 import { TRIAL_DAYS } from './trialStageB.js';
 
 /**
@@ -30,7 +31,9 @@ import { TRIAL_DAYS } from './trialStageB.js';
  *   describe   search with a typed sentence (iPhone Describe search)
  *   import     the import screen
  *   title      the title in `subject` (to rate it)
- *   library    find a book or game
+ *   library    find a book or game: Search, with Books (or Games) picked
+ *              where the app's search has that filter, plain Search otherwise
+ *              (web's search mixes every kind and has no such filter)
  *   reminders  turn alerts on (useHomeSetupAlerts turnOn); used only once on
  */
 
@@ -48,6 +51,8 @@ import { TRIAL_DAYS } from './trialStageB.js';
  * @property {number} [watchingCount]  shows being watched
  * @property {boolean} [alertsOn]  alerts reach this person
  * @property {number} [mediaCount]  books, audiobooks and games in the library
+ * @property {import('./freeType.js').TypeAccess} [access]  what the free plan lets them save
+ *   (useFreePlan().access); without it the Library hint stays hidden
  * @property {boolean} [importedBefore]  an import has finished on this account
  * @property {boolean} [setupShowing]  Home's "Get set up" card is still up
  * @property {boolean} [readOnly]  movies and TV are read-only on their plan
@@ -226,7 +231,9 @@ export function appHintRelevant(id, s, state, { themesOn = CUSTOM_LOOKS_ENABLED,
       return unratedFinished(s.history) ?? false;
     }
     case 'library':
-      return catalogOn && s.mediaCount === 0;
+      // Only someone whose plan lets them save a book or a game: a free
+      // account that kept Movies and TV would be refused (freeType.js).
+      return catalogOn && s.mediaCount === 0 && (canTrack(s.access, 'book') || canTrack(s.access, 'game'));
     case 'reminders':
       return s.alertsOn === false && Number(s.watchingCount) > 0;
     default:
