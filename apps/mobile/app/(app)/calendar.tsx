@@ -71,6 +71,14 @@ function buildMonthDays(year: number, month: number) {
   return days;
 }
 
+// What VoiceOver reads for a day in the Week and Month grids. The cell only
+// shows a number and colored dots, so the label carries the full date and
+// how many releases the dots stand for.
+function dayCellLabel(date: Date, eventCount: number) {
+  const day = date.toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric' });
+  return eventCount > 0 ? `${day}, ${CALENDAR_VIEW.releaseCount(eventCount)}` : day;
+}
+
 // ── Event type colours ────────────────────────────────────────────────
 // The dots under a day in the Week and Month grids.
 const EVENT_COLORS = (colors: Palette): Record<string, string> => ({
@@ -314,6 +322,9 @@ function LiveCalendarScreen() {
                       style={[styles.gridCell, styles.gridCellDay, !current && styles.otherMonth]}
                       onPress={() => current && setSelectedDate(ds)}
                       activeOpacity={0.7}
+                      accessibilityRole="button"
+                      accessibilityLabel={dayCellLabel(date, cellEvents.length)}
+                      accessibilityState={{ selected: isSelected, disabled: !current }}
                     >
                       <View style={[styles.dateBubble, isToday && styles.dateBubbleToday, isSelected && !isToday && styles.dateBubbleSelected]}>
                         <Text style={[styles.dateNum, isToday && styles.dateNumToday, !current && styles.dateNumOther]}>
@@ -356,6 +367,9 @@ function LiveCalendarScreen() {
                     style={[styles.weekCell, { width: CELL_W }]}
                     onPress={() => setSelectedDate(ds)}
                     activeOpacity={0.7}
+                    accessibilityRole="button"
+                    accessibilityLabel={dayCellLabel(date, cellEvents.length)}
+                    accessibilityState={{ selected: isSelected }}
                   >
                     <Text style={styles.weekCellDayName}>{dayName}</Text>
                     <View style={[styles.dateBubble, isToday && styles.dateBubbleToday, isSelected && !isToday && styles.dateBubbleSelected]}>

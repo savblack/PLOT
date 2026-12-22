@@ -189,7 +189,7 @@ function SourceDetail({ src, integration, jobs, current, connection, tracking, s
             ))}
           </div>
         </section>
-        {tracking.error && <p className="isp-error">{tracking.error}</p>}
+        {tracking.error && <p className="isp-error" role="alert">{tracking.error}</p>}
         {connected && (
           <div className="ss-remove">
             <button type="button" className="ss-link ss-link--danger" onClick={() => onRemove(importedTotal)}>{T.remove(src.name)}</button>

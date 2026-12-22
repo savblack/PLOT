@@ -390,6 +390,10 @@ export const SETTINGS_VIEW = {
     intro: 'Plot is built on data from these sources.',
     tmdbName: 'TMDB',
     tmdbNotice: 'This product uses the TMDB API but is not endorsed or certified by TMDB.',
+    // TMDB's terms ask for JustWatch to be credited wherever its
+    // where-to-watch data is used.
+    justwatchName: 'JustWatch',
+    justwatchNotice: 'Where to watch data comes from JustWatch, through TMDB.',
     tvmazeName: 'TVmaze',
     tvmazeNotice: 'Episode air dates use the TVmaze API.',
     omdbName: 'OMDb',
@@ -401,6 +405,9 @@ export const SETTINGS_VIEW = {
     anilistName: 'AniList',
     // Same rule as the IGDB row: hidden while anime and manga are off.
     anilistNotice: MEDIA_CATALOG_ENABLED ? 'Anime and manga data from AniList.' : null,
+    openLibraryName: 'Open Library',
+    // Same rule again: hidden while books are off.
+    openLibraryNotice: MEDIA_CATALOG_ENABLED ? 'Book details and covers come from Open Library.' : null,
   },
 
   dangerZone: {

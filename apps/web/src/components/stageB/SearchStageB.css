@@ -201,8 +201,8 @@
 .sb-status--want { background: var(--surface-raised); color: var(--text-primary); cursor: pointer; }
 .sb-status--want:hover:not(:disabled) { background: var(--accent-dim); }
 .sb-status--want:disabled { opacity: 0.6; }
-.sb-status--watching { background: var(--accent-dim); color: var(--accent-text); }
-.sb-status--watched { background: var(--accent-secondary-dim); color: var(--accent-secondary); }
+.sb-status--watching { background: var(--accent-dim); color: var(--accent-text-on-dim); }
+.sb-status--watched { background: var(--accent-secondary-dim); color: var(--accent-secondary-on-dim); }
 .sb-more { flex: none; width: 36px; height: 36px; padding: 0; border: none; border-radius: 50%; background: none; color: var(--text-secondary); font: inherit; font-weight: 700; letter-spacing: 1px; cursor: pointer; }
 .sb-more:hover { background: var(--surface-raised); color: var(--text-primary); }
 .sb-row .kebab-menu { position: relative; flex: none; }

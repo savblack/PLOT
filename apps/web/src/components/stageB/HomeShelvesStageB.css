@@ -68,7 +68,8 @@
 /* A free day: a dashed hairline outline with a pink plus, an invitation to add one. */
 .hs-day-poster--free { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; border: 1.5px dashed var(--border-strong); background: none; text-align: center; }
 .hs-free-plus { width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-pill); background: var(--accent-fill); color: var(--on-accent-fill); }
-.hs-free-line { font-size: 12px; font-weight: 500; line-height: 16px; color: var(--text-muted); }
+/* --text-secondary: the muted grey was 4.43:1 on this tile in dark. */
+.hs-free-line { font-size: 12px; font-weight: 500; line-height: 16px; color: var(--text-secondary); }
 
 /* Chart */
 .hs-panel--chart { flex-direction: column; align-items: stretch; }

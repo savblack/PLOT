@@ -39,7 +39,7 @@ export default function SmartListStageBView({ cards, loading, premium, onNew, ne
 
       {loading ? (
         <ul className="sl-rows" role="status" aria-label={S.loading}>
-          {Array.from({ length: 3 }, (_, i) => <li key={i} className="sl-row sl-row--skeleton"><span className="sl-skeleton" /></li>)}
+          {Array.from({ length: 3 }, (_, i) => <li key={i} role="presentation" className="sl-row sl-row--skeleton"><span className="sl-skeleton" /></li>)}
         </ul>
       ) : cards.length === 0 ? (
         <div className="sl-empty" role="status">

@@ -81,7 +81,7 @@ function Browse({ trending, kind, onKind, cards }) {
         </div>
         {trending.loading ? (
           <ul className="sb-rail" role="status" aria-label={S.loading}>
-            {Array.from({ length: RAIL_COUNT }, (_, i) => <li key={i} className="sb-card sb-card--skeleton"><span className="sb-cover" /></li>)}
+            {Array.from({ length: RAIL_COUNT }, (_, i) => <li key={i} role="presentation" className="sb-card sb-card--skeleton"><span className="sb-cover" /></li>)}
           </ul>
         ) : (
           <ul className={`sb-rail${all ? ' sb-rail--grid' : ''}`}>

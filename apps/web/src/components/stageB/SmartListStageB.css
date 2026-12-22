@@ -18,7 +18,7 @@ button.sl-row { cursor: pointer; }
 button.sl-row:hover .sl-row-title { text-decoration: underline; }
 .sl-row-meta { font-size: 13px; font-weight: 500; line-height: 18px; color: var(--text-muted); }
 /* New since the last visit: the sage, as on "now at home". */
-.sl-new { flex: none; padding: 3px 8px; border-radius: var(--radius-badge); background: var(--accent-secondary-dim); color: var(--accent-secondary); font-size: 12px; font-weight: 600; line-height: 16px; white-space: nowrap; }
+.sl-new { flex: none; padding: 3px 8px; border-radius: var(--radius-badge); background: var(--accent-secondary-dim); color: var(--accent-secondary-on-dim); font-size: 12px; font-weight: 600; line-height: 16px; white-space: nowrap; }
 .sl-chevron { flex: none; color: var(--text-secondary); }
 
 /* ── Premium: the sage spark, on a quiet pill ── */

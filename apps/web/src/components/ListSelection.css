@@ -91,7 +91,7 @@
 .list-select-bar-btn:disabled { opacity: 0.45; cursor: default; }
 .list-select-bar-remove {
   background: var(--danger-dim);
-  color: var(--danger);
+  color: var(--danger-on-dim);
 }
 .list-select-bar-remove:not(:disabled):hover { background: var(--danger-border); }
 .list-select-bar-error {

@@ -460,8 +460,8 @@ ${head}
 <link rel="preload" href="${SITE}/fonts/DMSans-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="${SITE}/fonts/Gabarito-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${SITE}/_partials/footer.css">
-<link rel="stylesheet" href="${SITE}/title-page.css?v=d7b3fb51a595">
-<script defer src="${SITE}/title-page.js?v=0be9ac53dd01"></script>
+<link rel="stylesheet" href="${SITE}/title-page.css?v=9037bfcb640f">
+<script defer src="${SITE}/title-page.js?v=4adbdf2cdadf"></script>
 </head>
 <body>
 <nav class="topnav" id="topnav">
@@ -696,7 +696,9 @@ export function renderTitlePage(data, type, id, slug, region, footerHtml, keepIn
             const rType = r.media_type === 'tv' || (!r.media_type && !isMovie) ? 'tv' : (r.media_type === 'movie' ? 'movie' : type);
             const rTitle = r.title || r.name || 'Untitled';
             const href = `${SITE}/${rType}/${slugify(rTitle)}-${r.id}`;
-            return `<a href="${esc(href)}"><img src="${esc(img(r.poster_path, 'w185'))}" alt="${esc(rTitle)}" loading="lazy"><div class="rt">${esc(rTitle)}</div></a>`;
+            // alt="": the title is the link's text right under the poster, so naming
+            // the image too made a screen reader say every title twice.
+            return `<a href="${esc(href)}"><img src="${esc(img(r.poster_path, 'w185'))}" alt="" loading="lazy"><div class="rt">${esc(rTitle)}</div></a>`;
         }).join('')}</div></div>`
         : '';
     // Plot's own links appear only on kept pages. The recommendations above

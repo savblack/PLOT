@@ -100,7 +100,7 @@
 
   <link rel="preload" href="/fonts/Gabarito-Variable.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="/fonts/DMSans-Variable.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="/theme.css?v=8b708ffd" />
+  <link rel="stylesheet" href="/theme.css?v=93e1e811" />
   <link rel="stylesheet" href="/ui.css?v=7fc314f1" />
   <link rel="stylesheet" href="/nav.css?v=8a138f79" />
   <style>
@@ -824,6 +824,8 @@
     /* Notify and Subscribe are each the primary action in their own section. */
 
     .woc-msg { font-size: 0.875rem; color: var(--text-secondary); min-height: 1.1em; padding-left: 0.5rem; }
+    .woc-note { font-size: 0.8125rem; color: var(--text-secondary); margin: 0; }
+    .woc-note a { color: inherit; text-decoration: underline; }
 
     /* Honeypot: invisible to humans, tempting to bots */
     .woc-form .fn-website { position: absolute; left: -9999px; opacity: 0; pointer-events: none; }
@@ -974,7 +976,7 @@
     .dr-row { display: flex; align-items: center; gap: 14px; padding: 12px 0; }
     .dr-row + .dr-row { border-top: 1px solid var(--rule); }
     .dr-date { width: 44px; flex-shrink: 0; text-align: center; line-height: 1; }
-    .dr-dow { display: block; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.08em; color: var(--accent); }
+    .dr-dow { display: block; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.08em; color: var(--accent-text); }
     .dr-day { display: block; font-family: var(--display); font-weight: 700; font-size: 1.6rem; }
     .dr-poster { width: 44px; height: 66px; flex-shrink: 0; object-fit: cover; border-radius: 6px; background: var(--surface); }
     .dr-title-link { display: flex; align-items: center; gap: 14px; min-width: 0; color: inherit; text-decoration: none; }
@@ -1338,7 +1340,8 @@
         <p class="hx-body">Save what you’re waiting for and Plot tells you when it’s out, in theaters or streaming.</p>
         <p class="hx-note">Premium puts them in the calendar you already use.</p>
       </div>
-      <div class="hx-visual reveal" aria-hidden="true">
+      <!-- Not aria-hidden: the script below fills these rows with real links to title pages. -->
+      <div class="hx-visual reveal">
         <div class="hx-card">
           <div class="dr-head"><span class="hx-card-title">Coming up</span><span class="dr-sub">From your watchlist</span></div>
           <ol class="dr-rows" id="dropRows">
@@ -1411,7 +1414,7 @@
         <div class="pm-cta"><p class="pm-price"><strong>$2/mo</strong> billed yearly, 4 months free.</p><a href="/pricing" class="btn btn-outline" data-cta="home-premium-see" data-premium-link>See Premium</a></div>
       </div>
       <div class="pm-grid">
-        <div class="pm-tile pm-tile--wide"><h3>Something to watch, in under a minute.</h3><p>Tell Plot how long you’ve got and what you’re in the mood for.</p>
+        <div class="pm-tile pm-tile--wide"><h3>Something to watch, in under a minute.</h3><p>Type what you feel like, the way you’d say it.</p>
           <div class="pm-vis" role="img" aria-label="A search for a comedy under 2 hours. The match is The Grand Budapest Hotel, 100 minutes on Disney+."><div class="pm-chips"><small class="pm-chip-label">Time</small><div class="pm-chip-row"><span>Under 90 min</span><span class="on">Under 2 hours</span></div><small class="pm-chip-label">Service</small><div class="pm-chip-row"><span>Disney+</span></div><small class="pm-chip-label">Genre</small><div class="pm-chip-row"><span class="on">Comedy</span></div></div><div class="pm-pick"><img class="pm-poster" src="https://image.tmdb.org/t/p/w185/eWdyYQreja6JGCzqHWXpWHDrrPo.jpg" alt="" loading="lazy" decoding="async" width="185" height="278"><div><b>The Grand Budapest Hotel</b><small>100 min · Disney+</small></div></div></div></div>
       </div>
       <p class="pm-also"><b>Also in Premium:</b> unlimited lists including smart lists, and release dates in your calendar app.</p>
@@ -1431,6 +1434,7 @@
           <button type="submit">Notify me</button>
         </form>
         <div class="woc-msg" id="appNotifyMsg" role="status"></div>
+        <p class="woc-note">We’ll email you a link to confirm, and you can unsubscribe anytime. <a href="/privacy">Privacy Policy</a></p>
       </div>
     </details>
   </section>
@@ -1481,7 +1485,9 @@
             <a class="footer-cta" href="https://app.theplot.tv/signup" data-cta="footer">Start tracking</a>
           </div>
         </div>
-        <ul class="footer-links" role="navigation" aria-label="Footer">
+        <!-- The landmark wraps the list: on the <ul> itself it replaced the list role. A div, because nav.css styles every <nav>. -->
+        <div role="navigation" aria-label="Footer">
+        <ul class="footer-links">
           <li><a href="/whats-on" data-cta="footer">What's On</a></li>
           <li><a href="/pricing" data-cta="footer">Pricing</a></li>
           <li><a href="/about" data-cta="footer">About</a></li>
@@ -1489,6 +1495,7 @@
           <li><a href="/support" data-cta="footer">Support</a></li>
           <li><a href="/changelog" data-cta="footer">Changelog</a></li>
         </ul>
+        </div>
       </div>
       <div class="footer-bottom">
         <div class="footer-copy">&copy; 2026 Plot<a href="/privacy" data-cta="footer">Privacy</a><a href="/terms" data-cta="footer">Terms</a><a href="/privacy#analytics" data-cta="footer">Analytics preferences</a></div>
@@ -1813,6 +1820,9 @@
             var link = document.createElement('a');
             link.href = href;
             link.setAttribute('aria-label', picks[i].title || picks[i].name);
+            // The fan is decoration (aria-hidden) and its cards overlap, so these
+            // links stay out of the Tab order: a screen reader cannot see them.
+            link.tabIndex = -1;
             img.parentNode.insertBefore(link, img);
             link.appendChild(img);
           });

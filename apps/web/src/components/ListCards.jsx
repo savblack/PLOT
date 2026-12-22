@@ -80,7 +80,7 @@ export function ListCard({
         <div className="mylists-card-title">{title}</div>
         {meta ? <div className="mylists-card-meta">{meta}</div> : null}
         {progress != null && (
-          <div className="mylists-card-progress" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
+          <div className="mylists-card-progress" role="progressbar" aria-label={title} aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
             <span style={{ width: `${progress}%` }} />
           </div>
         )}
