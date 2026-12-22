@@ -71,7 +71,7 @@ export const PLANS_PAGE = {
     period: '/month',
     // Compact label.
     priceSummary: '$3/month or $24/year',
-    priceTerms: 'US$3/month or US$24/year, taxes included',
+    priceTerms: '$24 a year or $3 a month, taxes included',
     trialNote: '7-day free trial for new subscribers. You won’t be charged until 7 days after you start. Cancel during the trial and you pay $0.',
     // Beside the price where trialNote is not shown: a signed-out visitor, or an
     // account with no card trial.

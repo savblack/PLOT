@@ -9,7 +9,7 @@ const TRIAL = '7-day free trial for new subscribers. You won’t be charged unti
 
 test('premium price copy is US$3/month or US$24/year, taxes included', () => {
   assert.equal(PLANS_PAGE.premium.priceSummary, '$3/month or $24/year');
-  assert.equal(PLANS_PAGE.premium.priceTerms, 'US$3/month or US$24/year, taxes included');
+  assert.equal(PLANS_PAGE.premium.priceTerms, '$24 a year or $3 a month, taxes included');
   assert.equal(PLANS_PAGE.premium.monthlyBilled, 'US$3 billed monthly · taxes included');
   assert.equal(PLANS_PAGE.premium.annualBilled, 'US$24 billed yearly · taxes included');
   assert.equal(PLANS_PAGE.premium.price, '$3');
@@ -146,7 +146,7 @@ test('the upgrade sheet states the same prices and trial as the plans page', () 
   // $3 a month and $24 a year, as premium.priceTerms says. If the price
   // moves, every one of these has to move with it. Inside the sheet the price
   // is written one way, "$24", on the plan row and in the line under the button.
-  assert.match(PLANS_PAGE.premium.priceTerms, /US\$3\/month or US\$24\/year, taxes included/);
+  assert.match(PLANS_PAGE.premium.priceTerms, /\$24 a year or \$3 a month, taxes included/);
   assert.equal(S.yearlyPrice, '$24 a year');
   assert.equal(S.monthlyPrice, '$3 a month');
   assert.equal(S.price.yearly, `${S.yearlyPrice}, taxes included. Cancel anytime.`);
