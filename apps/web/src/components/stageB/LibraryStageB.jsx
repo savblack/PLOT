@@ -10,7 +10,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  libraryFilterCount, libraryFiltersAppliedProps, libraryGenres, libraryListCard, libraryPage, libraryPrefsKey,
+  libraryFilterCount, libraryFiltersAppliedProps, libraryGenres, libraryListCard, libraryPage, libraryPageUnderPickUp, libraryPrefsKey,
   libraryServiceCandidates, libraryShelves, parseLibraryPrefs, sameLibraryFilters, LIBRARY_KINDS, LIBRARY_TABS_B, NO_LIBRARY_FILTERS,
 } from '@plot/core/libraryStageB.js';
 import { collectionPath, customListKey } from '@plot/core/listCollections.js';
@@ -125,6 +125,10 @@ export default function LibraryStageB() {
     onShare: () => shareTitle({ tmdbId: next.tmdbId, mediaType: 'tv', title: next.title, source: 'library' }),
   };
 
+  // One show in progress, and it is the one on the card above: it is not drawn a second time.
+  const pickUpId = next?.tmdbId ?? null;
+  const shownPage = useMemo(() => libraryPageUnderPickUp(page, pickUpId == null ? null : { tmdbId: pickUpId }), [page, pickUpId]);
+
   // The Insights card names the watching type the Insights page last worked out on this device.
   const insights = INSIGHTS_ENABLED && shelves.watched.length > 0 ? {
     artPath: shelves.watched[0]?.posterPath ?? null,
@@ -179,7 +183,7 @@ export default function LibraryStageB() {
         onOpenFilters={openPanelOfFilters}
         filtersRef={filtersRef}
         onClear={() => { setFilters(NO_LIBRARY_FILTERS); setQuery(''); }}
-        page={page}
+        page={shownPage}
         saved={{ want: shelves.want.length, watching: shelves.watching.length, watched: shelves.watched.length }}
         lists={lists}
         pickUp={pickUp}

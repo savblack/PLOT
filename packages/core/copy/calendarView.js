@@ -18,7 +18,7 @@ export const CALENDAR_VIEW = {
   // a second copy of the sidebar's Search (which opens the title palette).
   search: 'Search the calendar',
   // Web side filter panel: the Genre rows. Its type heading is MEDIA.typeHeading
-  // ("Type"; it read "Show" until 17 Nov 2026).
+  // ("Media"; it read "Type" until 22 Dec 2026).
   filter: {
     genre: 'Genre',
     genreCount: (n) => `${n} genres`,
@@ -35,7 +35,7 @@ export const CALENDAR_VIEW = {
     title: 'Nothing coming up.',
     body: 'Save a title or start watching a show and its release dates will land here.',
     filtered: 'Nothing matching this filter',
-    filteredBody: 'Try a different type or genre.',
+    filteredBody: 'Try different media or another genre.',
   },
   // "All releases" when the feed itself is empty (was Upcoming's empty state).
   releasesEmpty: {

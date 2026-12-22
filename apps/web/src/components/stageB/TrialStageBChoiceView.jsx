@@ -8,7 +8,8 @@
 // answers: `onChoose` is useFreePlan's `choose`, the rows are the ones the
 // rule allows (trialChoiceOptions), and nothing is picked until the person
 // picks it. As the question it can be put away (`onDismiss`): with no answer,
-// movies and TV stay free. The quiet Settings link stays, because sign out,
+// movies and TV stay free: "Not now" is a text button at the end of the
+// button row. The quiet Settings link stays in the small print, because sign out,
 // export and delete account live there. With `change` it is the dialog Settings opens to change an earlier
 // answer, which can be closed.
 //
@@ -110,15 +111,15 @@ export default function TrialStageBChoiceView({ onChoose, onKeepEverything, onDi
         <div className="tr-actions">
           <button type="button" className="tr-cta" disabled={saving} onClick={onKeepEverything}>{Q.keepEverything}</button>
           <button type="button" className="tr-later" disabled={!picked || saving} onClick={confirm}>{saving ? Q.saving : Q.stayFree}</button>
+          {onDismiss && <button type="button" className="tr-skip" disabled={saving} onClick={onDismiss}>{Q.skip}</button>}
         </div>
       )}
 
       <p className="tr-terms">
-        {change ? C.note : picked ? `${Q.footnote} ${Q.keeps(FREE_PLAN.names[picked])}` : onDismiss ? `${Q.footnote} ${Q.skipNote}` : Q.footnote}
+        <span>{change ? C.note : picked ? `${Q.footnote} ${Q.keeps(FREE_PLAN.names[picked])}` : onDismiss ? `${Q.footnote} ${Q.skipNote}` : Q.footnote}</span>
+        {/* Sign out, export and delete account live there, and stay reachable. */}
+        {!change && <>{' '}<Link className="tr-settings" to="/settings">{VIEW_TITLES.settings}</Link></>}
       </p>
-      {!change && onDismiss && <button type="button" className="tr-settings" disabled={saving} onClick={onDismiss}>{Q.skip}</button>}
-      {/* Sign out, export and delete account live there, and stay reachable. */}
-      {!change && <Link className="tr-settings" to="/settings">{VIEW_TITLES.settings}</Link>}
     </SettingsStageBDialog>
   );
 }

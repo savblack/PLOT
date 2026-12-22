@@ -296,7 +296,8 @@ export const ReadOnlyNoteNamesWhatIsReadOnly = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('heading', { name: new RegExp(`^${T.readOnly.title(NAMES.screen)}`) })).toBeVisible();
-    await expect(canvas.getByText(T.readOnly.tag)).toBeVisible();
+    // The heading already says read-only, so no tag repeats it.
+    await expect(canvas.queryByText(T.readOnly.tag)).toBeNull();
     await expect(canvas.getByText(T.readOnly.body.screen)).toBeVisible();
     await expect(canvas.getByRole('button', { name: T.readOnly.seePremium })).toBeVisible();
   },

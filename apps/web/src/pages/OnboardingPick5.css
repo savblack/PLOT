@@ -351,5 +351,8 @@
 
 /* Two answers side by side once a tile is wide enough for both labels. */
 @media (min-width: 1280px) {
-  .p5-actions { flex-direction: row; }
+  /* Side by side, each pill as wide as its label and then sharing what is left. Where a
+     tile is too narrow for both (around 1024), they stack; a label never spills out. */
+  .p5-actions { flex-direction: row; flex-wrap: wrap; }
+  .p5-action { flex: 1 0 auto; min-width: max-content; }
 }

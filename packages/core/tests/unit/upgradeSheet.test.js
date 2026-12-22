@@ -15,7 +15,7 @@ test('the lists sheet names the free cap and fills the meter to it', () => {
 
 test('the lists sheet reuses the plans page rows, in order', () => {
   const labels = upgradeSheetContent('lists').also.map(row => row.label);
-  assert.deepEqual(labels, ['Describe-it search', 'Live calendar subscription']);
+  assert.deepEqual(labels, ['Unlimited searches', 'Live calendar subscription']);
 });
 
 test('an unknown reason returns null instead of an empty sheet', () => {
@@ -41,7 +41,7 @@ test('the smart lists sheet has no limit meter and sells the rules', () => {
   assert.ok(content.context.length > 0);
   assert.match(content.body, /the list fills itself/);
   assert.doesNotMatch(`${content.context} ${content.title} ${content.body}`, /—/);
-  assert.deepEqual(content.also.map(row => row.label), ['Describe-it search', 'Live calendar subscription']);
+  assert.deepEqual(content.also.map(row => row.label), ['Unlimited searches', 'Live calendar subscription']);
 });
 
 test('upgradeSheetGateFeature maps sheet-only reasons and skips caller-tracked list gates', () => {

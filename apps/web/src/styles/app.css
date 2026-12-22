@@ -380,8 +380,9 @@ svg { stroke-width: 1.5; }
 
 /* Desktop sidebar: navigation scrolls; the profile row (and its account menu) stays pinned. */
 .app-sidebar { overflow: hidden; }
-/* The Premium marker (PremiumMark.jsx): a solid spark in the accent's text
-   shade. One size, no chip behind it. In a nav row it sits at the far end. */
+/* The Premium marker (PremiumMark.jsx): a solid spark in the sage, the same
+   as the spark on For You, the paywall and the profile. One size, no chip
+   behind it. In a nav row it sits at the far end. */
 .premium-mark {
   display: inline-flex;
   align-items: center;
@@ -389,7 +390,7 @@ svg { stroke-width: 1.5; }
   flex-shrink: 0;
   width: 14px;
   height: 14px;
-  color: var(--accent-text);
+  color: var(--accent-secondary);
   vertical-align: middle;
 }
 .premium-mark svg { width: 100%; height: 100%; stroke: none; }
