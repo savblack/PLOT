@@ -21,23 +21,27 @@ Savannah wants Plot finished and quiet: Stage B done, the shop proven and open, 
 
 ## Done so far
 
-- Merged: #2078, #2077, #2075, #2067, #2076, #2079.
-- Closed #1983 (React bump; the iPhone app's React is pinned by Expo). Told Dependabot to ignore the majors on #2035, #2036, #2037.
-- Removed 19 finished work folders and 30 merged local branches. Main checkout fast-forwarded.
+- Merged today: #2078, #2077, #2075, #2067, #2076, #2079, #2074 (Insights on), #2080 (web one-page Library), #2081 (Actions cut), #2085 (fewer database wake-ups; three migrations applied to production and confirmed in `cron.job`), #2083 (lifecycle emails; Worker `lifecycle-mail` deployed, switched off, Brevo drafts 15 to 21 inactive).
+- Closed #1983; Dependabot ignores majors and React.
+- Removed 25 finished work folders and 30 merged local branches; ten other threads archived.
+- Linear: project "Plot" (team Susumu House, key SUH), labels Bug, Improvement, Review and a Source group (User data, User feedback, Competitor, Automation, Savannah). Ideas document "Opportunities" on the project. One ticket: SUH-659. GitHub issues closed except #1847 (security review, closes in step 8).
 
 ## In flight (each has its own sibling worktree and pull request; none merge themselves)
 
-- #2074 Insights on: `PLOT-worktrees/2026-12-21-insights-share-cards`.
-- Web one-page Library (#2020): `PLOT-worktrees/2026-12-22-web-one-page-library`.
-- Fewer Actions: `PLOT-worktrees/2026-12-22-fewer-actions`.
 - #2070 counted typed search plus pricing copy: `PLOT-worktrees/2026-12-21-search-requests`. Adds a table to production on merge; read the migration before merging.
+- Two alert channels (urgent email, weekly report), GitHub issues no longer opened by automations, `docs/ops/monitoring.md` rewritten: `PLOT-worktrees/2026-12-22-two-alert-channels`.
+- Marketing with no review plus the weekly report: `PLOT-worktrees/2026-12-22-marketing-autopilot`.
 
 ## Not started
 
+- Step 3: test sign up, upgrade, cancel, update card on Staging with Stripe's sandbox, with screenshots; then her one real $3 purchase.
+- Lifecycle go-live (runbook `docs/ops/gtm-automations.md` section 11): she reads the seven emails, the old Brevo automation is paused in Brevo's editor, secrets set, switch on.
+- After #2085: run `supabase functions delete` for `alert-email-delivery` and `alert-email-unsubscribe` on production (needs her yes; production write).
 - #1862 (release mobile 1.10.0): merge last, after all iPhone changes, because it starts a TestFlight build.
 - #1837 (sitemap lastmod, conflicts, from 30 Nov): decide in step 8.
 - Branch `bb/security-analysis-of-cinehall-lol-thr_6bbkctaaz2` (poster preconnect, empty-search wording): pushed, no pull request.
-- Steps 3 to 8.
+- Step 8, including: make the merge safety checks independent of branch protection, CodeQL and GitHub secret scanning, because she will take the repo private on GitHub's free plan once Actions minutes fit in 2,000 a month (about 8,600 projected at build pace after #2081; measure a quiet week).
+- The new auto-merge wake-up (#2081) has never fired on GitHub; watch the first `agent-fix` pull request.
 - Local branches left on purpose: eight `backup/*`, five closed `jacob/seo-*`, two closed agent branches. Ask before deleting; they hold unmerged work.
 
 ## Approvals
