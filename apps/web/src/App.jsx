@@ -601,7 +601,7 @@ export default function App() {
         />
       )}
       <NoticeToast />
-      <Suspense fallback={null}><TrialStageBChoice userId={user?.id} isPremium={profile ? isPremiumProfile(profile) : null} currentView={currentView} onboarded={profile?.onboarding_complete === true} /></Suspense>
+      <Suspense fallback={null}><TrialStageBChoice userId={user?.id} isPremium={profile ? isPremiumProfile(profile) : null} currentView={currentView} onboarded={profile?.onboarding_complete === true} dismissed={uiPrefs.prefs.freeTypeQuestionDismissed} onDismiss={uiPrefs.putFreeTypeQuestionAway} /></Suspense>
       <EpisodeAlertsPrompt userId={user?.id} />
       <StreakToast />
       {PERSON_ALERTS_ENABLED && <FollowToastHost />}

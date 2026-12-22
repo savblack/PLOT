@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  arrangeByMyListsOrder, defaultUiPrefs, isDefaultUiPrefs, moveMyListsSection, moveSidebarItem, MY_LISTS_SECTION_IDS, normalizeUiPrefs, nudgeMyListsSection,
+  arrangeByMyListsOrder, defaultUiPrefs, dismissFreeTypeQuestion, isDefaultUiPrefs, moveMyListsSection, moveSidebarItem, MY_LISTS_SECTION_IDS, normalizeUiPrefs, nudgeMyListsSection,
   nudgeSidebarItem, orderMyListsSections, orderSidebarItems, resetMyListsOrder, resetSidebar, setCardStyle, setDensity, setMyListsCollapsed, setMyListsCollapsedMany,
 } from '../../uiPrefs.js';
 
@@ -19,7 +19,7 @@ test('normalize: garbage and unknown values fall back to the defaults', () => {
 test('setters: valid values apply, invalid ones are ignored, and the other fields survive', () => {
   let p = setDensity(defaultUiPrefs(), 'compact');
   p = setCardStyle(p, 'list');
-  assert.deepEqual(p, { density: 'compact', cardStyle: 'list', sidebar: [], myLists: { order: [], collapsed: [] } });
+  assert.deepEqual(p, { density: 'compact', cardStyle: 'list', sidebar: [], myLists: { order: [], collapsed: [] }, freeTypeQuestionDismissed: false });
   assert.deepEqual(setDensity(p, 'nope'), p);
   assert.equal(isDefaultUiPrefs(p), false);
   assert.equal(isDefaultUiPrefs(setCardStyle(setDensity(p, 'comfy'), 'poster')), true);
@@ -108,4 +108,18 @@ test('my lists: several sections fold or open in one change, ignoring unknown id
   assert.deepEqual(folded.myLists.collapsed, ['watching', 'smart']);
   assert.deepEqual(setMyListsCollapsedMany(folded, ['watching', 'top'], false).myLists.collapsed, ['smart']);
   assert.deepEqual(setMyListsCollapsedMany(folded, [], true), folded);
+});
+
+test('the day-15 question: "Not now" is saved on the account and survives a reload', () => {
+  assert.equal(defaultUiPrefs().freeTypeQuestionDismissed, false);
+  assert.equal(normalizeUiPrefs({ freeTypeQuestionDismissed: 'yes' }).freeTypeQuestionDismissed, false);
+  const away = dismissFreeTypeQuestion(defaultUiPrefs());
+  assert.equal(away.freeTypeQuestionDismissed, true);
+  // It must count as a saved value, or the default-means-null rule would drop it.
+  assert.equal(isDefaultUiPrefs(away), false);
+  assert.equal(normalizeUiPrefs(JSON.parse(JSON.stringify(away))).freeTypeQuestionDismissed, true);
+  // Other preferences are kept, and other changes keep it.
+  assert.equal(dismissFreeTypeQuestion(setDensity(defaultUiPrefs(), 'compact')).density, 'compact');
+  assert.equal(setDensity(away, 'compact').freeTypeQuestionDismissed, true);
+  assert.equal(resetSidebar(away).freeTypeQuestionDismissed, true);
 });

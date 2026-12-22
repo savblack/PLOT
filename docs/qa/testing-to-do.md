@@ -19,6 +19,15 @@ Why: Premium themes, app icons and pinned shelves were switched back on (#2068),
 - [ ] Import screens: the Letterboxd, Trakt, Netflix, TMDB, Plex and other source icons keep their brand colours. Max and Apple were adjusted slightly between web and iPhone, so tell the agent if either looks wrong.
 - [ ] Web (app.theplot.tv, after merge): open the privacy page and terms in Light and Dark. They now follow the theme, cream in Light.
 
+## Stripe (added 2026-12-22)
+
+Why: on 2026-12-22 an agent read the live Stripe account (read-only) and confirmed the two Premium prices ($3 monthly, $24 yearly) have no free trial, they match the production price secrets, and the webhook is enabled with the right events. The items below could not be checked from outside.
+
+- [ ] Make one real purchase end to end (or a test-mode one) with a signed-in account: Stripe checkout opens with no free trial, payment completes, and Premium switches on in the app. This is the only full proof the webhook signing secret is right.
+- [ ] Stripe dashboard: open the customer billing portal settings and check cancel and update-card work the way you want.
+- [ ] Ask the agent to look at recent webhook deliveries in Stripe and confirm none are failing.
+- [ ] Stripe dashboard: update the Plot Premium product description. It still says "your personal movie and TV companion". Pick the new wording first, then the agent can change it (or edit it under Products, Plot Premium).
+
 ## iPhone sign-in and the database memory chart (added 2026-12-21)
 
 Why: the sign-in fixes in #1961 (magic link and Google) are in iPhone build 1.9.0 (19), but nobody has tried them on a real phone. The Supabase memory chart is the only way to see whether the Free plan database is back under its limit; an agent can read the logs but not the chart.
@@ -42,5 +51,5 @@ How to do it in a few minutes, with the agent checking the back end:
 
 Also still open from the same launch (agent cannot do these):
 
-- [ ] Stripe dashboard: open Products, then the Plot Premium price, and confirm no free trial is set on it.
+- [x] Stripe dashboard: open Products, then the Plot Premium price, and confirm no free trial is set on it. (Done 2026-12-22: an agent read both live prices through the Stripe connector; neither has a trial.)
 - [ ] Submit iPhone build 1.9.0 (19) for App Review in App Store Connect, then press Release This Version once approved. New sign-ups reach day 14 on 2027-01-01, so aim to have it live before then.

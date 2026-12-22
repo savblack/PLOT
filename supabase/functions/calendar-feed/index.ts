@@ -1,13 +1,16 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { serviceKey } from '../_shared/serviceKey.ts';
 import { confirmedPremium } from '../_shared/securityGuards.js';
-import { createSeasonFetcher, feedTooIncomplete, mapLimit } from '../_shared/calendarSeasons.ts';
+import { buildFeedEvents, type CalEvent } from '../_shared/calendarFeedEvents.ts';
+import { createSeasonFetcher, createShowFetcher, feedTooIncomplete } from '../_shared/calendarSeasons.ts';
 
-// Season payloads are cached per isolate, and a failed lookup is never cached:
+// TMDB answers are cached per isolate, and a failed lookup is never cached:
 // see _shared/calendarSeasons.ts.
 const fetchSeason = createSeasonFetcher();
-// A feed is up to 500 shows. All at once is what gets a 429 from TMDB.
-const SEASON_CONCURRENCY = 6;
+const fetchShow = createShowFetcher();
+// A feed is up to 500 saved titles and 500 shows in progress. All at once is
+// what gets a 429 from TMDB.
+const TMDB_CONCURRENCY = 6;
 
 // A calendar app that gets an error keeps the copy it already has and asks
 // again later. A 401, or a 200 with events missing, makes it drop them.
@@ -43,14 +46,6 @@ function fold(line: string): string {
     i += 74;
   }
   return parts.join('\r\n');
-}
-
-interface CalEvent {
-  date: string;
-  type: 'episode' | 'release' | 'reminder';
-  summary: string;
-  description?: string;
-  uid: string;
 }
 
 function generateICS(events: CalEvent[]): string {
@@ -150,13 +145,14 @@ Deno.serve(async (req) => {
 
   // Fetch all sources in parallel
   const [watchlistRes, watchingRes, remindersRes] = await Promise.all([
+    // Every saved show (its episodes are read from TMDB), and any other saved
+    // title with a release or streaming date still ahead.
     db
       .from('list_items')
-      .select('tmdb_id, media_type, title, release_date')
+      .select('tmdb_id, media_type, title, release_date, streaming_date')
       .eq('user_id', userId)
-      .not('release_date', 'is', null)
-      .gte('release_date', today)
-      .order('release_date')
+      .or(`media_type.eq.tv,release_date.gte.${today},streaming_date.gte.${today}`)
+      .order('created_at', { ascending: false })
       .limit(500),
     db
       .from('watching_progress')
@@ -180,71 +176,29 @@ Deno.serve(async (req) => {
     return unavailable(120);
   }
 
-  const events: CalEvent[] = [];
-
-  // Watchlist releases
-  for (const item of watchlistRes.data ?? []) {
-    events.push({
-      date: item.release_date,
-      type: 'release',
-      summary: item.title,
-      description: item.media_type === 'movie' ? 'Movie release' : 'TV release',
-      uid: `plot-release-${item.tmdb_id}-${item.release_date}@plot.tv`,
-    });
-  }
-
-  // EPG reminders
-  for (const rem of remindersRes.data ?? []) {
-    const parts: string[] = [];
-    if (rem.network_name) parts.push(rem.network_name);
-    if (rem.air_time) parts.push(rem.air_time);
-    events.push({
-      date: rem.air_date,
-      type: 'reminder',
-      summary: rem.show_name,
-      description: parts.length ? parts.join(' · ') : undefined,
-      uid: `plot-reminder-${rem.tvmaze_ep_id}-${rem.air_date}@plot.tv`,
-    });
-  }
-
-  // Watching progress: upcoming episode air dates from TMDB, a few at a time.
+  const watchlist = watchlistRes.data ?? [];
   const watching = watchingRes.data ?? [];
-  if (watching.length > 0) {
-    // No key means no episode can be read at all.
-    if (!tmdbKey) {
-      console.error('[calendar-feed] TMDB_API_KEY is not configured');
-      return unavailable(300);
-    }
-    let failed = 0;
-    await mapLimit(watching, SEASON_CONCURRENCY, async (show) => {
-      // Already past the point of answering 503: stop asking TMDB.
-      if (feedTooIncomplete(watching.length, failed)) return;
-      const season = await fetchSeason(tmdbKey, show.tmdb_id, show.current_season);
-      if (!season.ok) {
-        failed++;
-        return;
-      }
-      for (const ep of season.episodes) {
-        if (ep.episode_number < show.current_episode) continue;
-        if (!ep.air_date || ep.air_date < today) continue;
-        const label = `S${String(show.current_season).padStart(2, '0')}E${String(ep.episode_number).padStart(2, '0')}`;
-        events.push({
-          date: ep.air_date,
-          type: 'episode',
-          summary: `${show.title} ${label}`,
-          description: ep.name || undefined,
-          uid: `plot-episode-${show.tmdb_id}-${label}@plot.tv`,
-        });
-      }
-    });
-    // Serving the feed without those shows would delete their episodes from
-    // the subscriber's calendar. See feedTooIncomplete for the threshold.
-    if (feedTooIncomplete(watching.length, failed)) {
-      console.error(`[calendar-feed] ${failed} of ${watching.length} season lookups failed; answering 503`);
-      return unavailable(300);
-    }
-    if (failed > 0) console.warn(`[calendar-feed] ${failed} of ${watching.length} season lookups failed; serving the rest`);
+  // No key means no episode can be read at all.
+  if (!tmdbKey && (watching.length > 0 || watchlist.some((item) => item.media_type === 'tv'))) {
+    console.error('[calendar-feed] TMDB_API_KEY is not configured');
+    return unavailable(300);
   }
+
+  // The same rules as the in-app calendar: see _shared/calendarFeedEvents.ts.
+  const { events, shows, failed } = await buildFeedEvents({
+    sources: { watchlist, watching, reminders: remindersRes.data ?? [] },
+    today,
+    fetchShow: (tmdbId) => fetchShow(tmdbKey!, tmdbId),
+    fetchSeason: (tmdbId, season) => fetchSeason(tmdbKey!, tmdbId, season),
+    concurrency: TMDB_CONCURRENCY,
+  });
+  // Serving the feed without those shows would delete their episodes from
+  // the subscriber's calendar. See feedTooIncomplete for the threshold.
+  if (feedTooIncomplete(shows, failed)) {
+    console.error(`[calendar-feed] ${failed} of ${shows} shows could not be read; answering 503`);
+    return unavailable(300);
+  }
+  if (failed > 0) console.warn(`[calendar-feed] ${failed} of ${shows} shows could not be read; serving the rest`);
 
   events.sort((a, b) => a.date.localeCompare(b.date));
 
