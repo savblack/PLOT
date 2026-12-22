@@ -231,6 +231,10 @@ export const EVENTS = Object.freeze({
   // A written review saved with new text. Props: tmdb_id, media_type,
   // has_rating, length ('short'|'medium'|'long'), edited. Never the text.
   REVIEW_WRITTEN: 'review_written',
+  // A private note on a movie or show saved or deleted (usePrivateNotes.js),
+  // after the write succeeded. Props: tmdb_id, media_type, action ('saved' |
+  // 'deleted'), length ('short'|'medium'|'long', saved only). Never the text.
+  PRIVATE_NOTE_SAVED: 'private_note_saved',
   MARKED_WATCHED: 'marked_watched',
   // Series progress. marked_watched covers "logged a title as watched"; these
   // cover the episode-by-episode path through a show, which is where the repeat

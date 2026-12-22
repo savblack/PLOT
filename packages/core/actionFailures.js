@@ -34,6 +34,7 @@ export const FAILED_ACTIONS = Object.freeze({
   RATING_SET:              'rating_set',
   REVIEW_SAVE:             'review_save',
   REVIEW_CLEAR:            'review_clear',
+  PRIVATE_NOTE_SAVE:       'private_note_save',
   HISTORY_UPDATE:          'history_update',
   HISTORY_REMOVE:          'history_remove',
   HISTORY_CLEAR:           'history_clear',

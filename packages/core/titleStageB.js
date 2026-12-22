@@ -170,6 +170,21 @@ export function titleInTheaters(details, mediaType, hasOffers, now = Date.now())
 }
 
 /**
+ * The YouTube video to play as the title's trailer, from the details payload's
+ * `videos`: an official Trailer first, then a Teaser, then any YouTube clip.
+ * The same order as the old panel. A key that is not a YouTube id (11 URL-safe
+ * characters) is passed over, because it is written into the player's page.
+ * @param {any} details
+ * @returns {string | null}
+ */
+export function titleTrailerKey(details) {
+  const videos = (Array.isArray(details?.videos?.results) ? details.videos.results : [])
+    .filter(video => video?.site === 'YouTube' && /^[\w-]{11}$/.test(String(video.key || '')));
+  const pick = videos.find(video => video.type === 'Trailer') || videos.find(video => video.type === 'Teaser') || videos[0];
+  return pick ? String(pick.key) : null;
+}
+
+/**
  * The numbered seasons, in order. Season 0 (specials) is left to the full
  * episode guide behind "All episodes".
  * @param {any} details
