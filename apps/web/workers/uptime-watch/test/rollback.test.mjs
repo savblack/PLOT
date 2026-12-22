@@ -152,7 +152,7 @@ test('worker: a fresh deploy that loses its main script is rolled back once, wit
     assert.equal(first.rollback.to, 'a');
     assert.equal(calls.filter((c) => c.endsWith('/rollback')).length, 1);
     // GITHUB_TOKEN is set, and the fetch stub throws on any GitHub call.
-    assert.equal(calls.filter((c) => c.includes('api.github.com')).length, 0, 'no GitHub issue');
+    assert.equal(calls.filter((c) => new URL(c.split(' ')[1]).hostname === 'api.github.com').length, 0, 'no GitHub issue');
     assert.equal(calls.filter((c) => c === 'POST https://api.resend.com/emails').length, 2, 'the outage email and the rollback email');
 
     // Cloudflare still reports c as live (say the rollback is propagating): no second rollback.

@@ -41,7 +41,7 @@ test('what a caller passes is escaped, and can never add a line to the subject',
     detail: "<img src=x onerror='y'>",
   });
   assert.doesNotMatch(subject, /[\r\n]/);
-  assert.doesNotMatch(html, /<script>|<img /);
+  assert.ok(!html.toLowerCase().includes('<script') && !html.toLowerCase().includes('<img'), 'no tag from a caller survives');
   assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt; &amp; &quot;quotes&quot;/);
 });
 

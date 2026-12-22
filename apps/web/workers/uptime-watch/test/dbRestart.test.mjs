@@ -159,7 +159,7 @@ test('worker: production not answering for 15 minutes is restarted once, with an
     assert.equal(second.restart.action, 'restart');
     assert.equal(restarts(), 1);
     // GITHUB_TOKEN is set, and the fetch stub throws on any GitHub call.
-    assert.equal(calls.filter((c) => c.includes('api.github.com')).length, 0, 'no GitHub issue');
+    assert.equal(calls.filter((c) => new URL(c.split(' ')[1]).hostname === 'api.github.com').length, 0, 'no GitHub issue');
     assert.equal(calls.filter((c) => c === 'POST https://api.resend.com/emails').length, 2, 'the outage email and the restart email');
 
     const third = await run(workerEnv, 'uptime');
