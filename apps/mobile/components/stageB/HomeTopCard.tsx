@@ -1,7 +1,7 @@
 /**
  * The one card at the top of Stage B Home: an import (running, done, or
- * stopped), a new member's first week of Premium, Finishing touches, or Rate
- * Plot. Which of them shows, and when, is decided in @plot/core
+ * stopped), a new member's first week of Premium, "How was [title]?" for
+ * something just finished, Finishing touches, or Rate Plot. Which of them shows, and when, is decided in @plot/core
  * (homeTopCards.js, with each card's own rule in importJobs.js,
  * premiumFirstWeek.js, finishingTouches.js and ratePlot.js); the words are in
  * @plot/core/copy. This file reads the phone's side of it (AsyncStorage, the
@@ -15,9 +15,20 @@
  * app already has. Rate Plot opens the App Store's review page. The system
  * rating prompt (expo-store-review) is not installed; adding it needs a new
  * build.
+ *
+ * "How was [title]?" (Savannah, 22 Dec 2026: back from the older Home, with
+ * a better layout): the poster, the question, when it was watched, five large
+ * stars and Not now. Which title is @plot/core/ratePrompt.js
+ * (rateTitleCardEntry: finished in the last three days, not rated, not a
+ * did-not-finish, never while their free plan keeps another kind of media).
+ * A star saves through useHistory's updateEntry, the save every rating uses,
+ * so rating_set fires as usual; the card then says what was saved and offers
+ * Undo for a few seconds, which puts the rating back to none. Not now stops
+ * asking about that title on this phone (lib/ratePrompt.ts, the same list the
+ * older card used), and both cancel the next-morning reminder for it.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { ActivityIndicator, Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Image, Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import {
   homeTopCard, importCardHiddenKey, importCardJob, importCardView, reportHomeCardAction,
@@ -39,19 +50,30 @@ import { IMPORT_JOBS } from '@plot/core/copy/importJobs.js';
 import { FINISHING_TOUCHES } from '@plot/core/copy/finishingTouches.js';
 import { PREMIUM_FIRST_WEEK } from '@plot/core/copy/premiumFirstWeek.js';
 import { RATE_PLOT } from '@plot/core/copy/ratePlot.js';
+import { RATE_PROMPT } from '@plot/core/copy/ratePrompt.js';
+import { UNDO } from '@plot/core/copy/undo.js';
+import { UNDO_WINDOW_MS } from '@plot/core/undo.js';
+import { daysSinceWatched, rateTitleCardEntry, watchedAgoLabel } from '@plot/core/ratePrompt.js';
+import { ratingToStars } from '@plot/core/ratings.js';
+import { useUserArtwork } from '@plot/core/useUserArtwork.js';
 import { COMMON } from '@plot/core/copy/common.js';
 import { readStorage, removeStorage, writeStorage } from '../../lib/storage';
 import { closeFinishingTouches, markImportDone, readFinishingTouches } from '../../lib/finishingTouches';
 import { closePremiumFirstWeek, notePremiumPlan } from '../../lib/premiumFirstWeek';
 import { readRatePlot, updateRatePlot } from '../../lib/ratePlot';
+import { cancelRateReminder, dismissRatePrompt, readDismissedRatePrompts } from '../../lib/ratePrompt';
 import { track, EVENTS } from '../../lib/analytics';
-import { Palette, fontFamily, fontSize, radii, spacing } from '../../lib/tokens';
+import { Palette, fontFamily, fontSize, posterUrl, radii, spacing } from '../../lib/tokens';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAppData } from '../../contexts/AppDataContext';
 import { useMediaPanel } from '../../contexts/MediaPanelContext';
 import Button, { TextLink } from '../Button';
 import Icon from '../Icon';
 import ImportSourceIcon from '../ImportSourceIcon';
+import Stars from '../Stars';
+
+/** A history row, as far as the rating card reads it. */
+type RateEntry = { tmdb_id: number; media_type: string; title?: string; poster_path?: string | null; watched_at?: string | null };
 
 type Job = {
   id: string; source: string; status: string; imported: number;
@@ -89,6 +111,11 @@ export function useHomeTopCard({ settled, setupDone, titlesCount }: { settled: b
   const [touches, setTouches] = useState<Stored<FinishingTouchesState | null>>(null);
   const [week, setWeek] = useState<Stored<PremiumFirstWeekState | null>>(null);
   const [rate, setRate] = useState<Stored<RatePlotState>>(null);
+  const [rateDismissed, setRateDismissed] = useState<Stored<Set<string>>>(null);
+  // The title just rated, while its Undo is offered.
+  const [justRated, setJustRated] = useState<{ entry: RateEntry; value: number } | null>(null);
+  const [rateBusy, setRateBusy] = useState(false);
+  const [rateFailed, setRateFailed] = useState(false);
   // null while the profile is loading: neither plan has been seen yet.
   const isPremium = profile ? isPremiumProfile(profile) : null;
   const createdAt: string | null = user?.created_at ?? null;
@@ -99,6 +126,7 @@ export function useHomeTopCard({ settled, setupDone, titlesCount }: { settled: b
     void readStorage(importCardHiddenKey(userId)).then(value => { if (alive) setHiddenImport({ userId, value }); });
     void readFinishingTouches(userId).then(value => { if (alive) setTouches({ userId, value }); });
     void readRatePlot(userId).then(value => { if (alive) setRate({ userId, value }); });
+    void readDismissedRatePrompts(userId).then(value => { if (alive) setRateDismissed({ userId, value }); });
     return () => { alive = false; };
   }, [userId]);
 
@@ -146,12 +174,19 @@ export function useHomeTopCard({ settled, setupDone, titlesCount }: { settled: b
     });
   }, [settled, screenReadOnly, touchesState, setupDone, watchlist.items, watching.items, history.entries, show]);
 
+  const rateEntry: RateEntry | null = useMemo(
+    () => (rateDismissed && rateDismissed.userId === userId
+      ? rateTitleCardEntry(history.entries ?? [], { readOnly: !!screenReadOnly, dismissed: rateDismissed.value })
+      : null),
+    [history.entries, screenReadOnly, rateDismissed, userId],
+  );
+
   const rateDue = mine(rate) && ratePlotDue({ state: rate.value, accountCreatedAt: createdAt, titlesCount, setupDone, sessionTrouble });
 
-  const ready = settled && !imports.loading && mine(hiddenImport) && mine(touches) && mine(rate) && (mine(week) || isPremium === null);
+  const ready = settled && !imports.loading && mine(hiddenImport) && mine(touches) && mine(rate) && mine(rateDismissed) && (mine(week) || isPremium === null);
   const card = homeTopCard({
     ready,
-    due: { import: !!job, premiumFirstWeek: weekDue, finishingTouches: !!touchesCard, ratePlot: rateDue },
+    due: { import: !!job, premiumFirstWeek: weekDue, rateTitle: !!rateEntry || !!justRated, finishingTouches: !!touchesCard, ratePlot: rateDue },
   });
   const cardId: HomeTopCardId | null = card?.id ?? null;
 
@@ -249,6 +284,44 @@ export function useHomeTopCard({ settled, setupDone, titlesCount }: { settled: b
     setRate({ userId, value: await updateRatePlot(userId, noteRatePlotOpened) });
   }, [userId]);
 
+  // The Undo after a star goes after a few seconds, as the undo toast does.
+  useEffect(() => {
+    if (!justRated) return undefined;
+    const timer = setTimeout(() => setJustRated(null), UNDO_WINDOW_MS);
+    return () => clearTimeout(timer);
+  }, [justRated]);
+
+  const rateTitle = useCallback(async (entry: RateEntry, value: number) => {
+    if (rateBusy) return;
+    const mediaType = entry.media_type === 'tv' ? 'tv' : 'movie';
+    setRateBusy(true);
+    setRateFailed(false);
+    // Only the rating: the note and the watched date stay as they are.
+    const ok = !!await history.updateEntry(entry.tmdb_id, { rating: value }, mediaType);
+    setRateBusy(false);
+    if (!ok) { setRateFailed(true); return; }
+    setJustRated({ entry, value });
+    void cancelRateReminder({ tmdbId: entry.tmdb_id, mediaType });
+  }, [rateBusy, history]);
+
+  const undoRating = useCallback(async () => {
+    if (!justRated || rateBusy) return;
+    const { entry } = justRated;
+    setRateBusy(true);
+    const ok = !!await history.updateEntry(entry.tmdb_id, { rating: null }, entry.media_type === 'tv' ? 'tv' : 'movie');
+    setRateBusy(false);
+    setJustRated(null);
+    if (!ok) setRateFailed(true);
+  }, [justRated, rateBusy, history]);
+
+  const notNowRating = useCallback(async (entry: RateEntry) => {
+    if (!userId) return;
+    reportHomeCardAction(track, { card: 'rateTitle', action: 'dismissed' });
+    setRateFailed(false);
+    setRateDismissed({ userId, value: await dismissRatePrompt(userId, entry) });
+    void cancelRateReminder({ tmdbId: entry.tmdb_id, mediaType: entry.media_type === 'tv' ? 'tv' : 'movie' });
+  }, [userId]);
+
   const closeRate = useCallback(async () => {
     if (!userId) return;
     reportHomeCardAction(track, { card: 'ratePlot', action: 'dismissed' });
@@ -271,6 +344,20 @@ export function useHomeTopCard({ settled, setupDone, titlesCount }: { settled: b
           sub: PREMIUM_FIRST_WEEK.card.steps[id].sub,
           onPress: () => openWeek(id),
         }))}
+      />
+    );
+  } else if (cardId === 'rateTitle' && (justRated || rateEntry)) {
+    const entry = (justRated?.entry ?? rateEntry) as RateEntry;
+    node = (
+      <RateTitleCard
+        entry={entry}
+        rated={justRated?.value ?? null}
+        busy={rateBusy}
+        failed={rateFailed}
+        onOpen={() => openPanel(entry.tmdb_id, entry.media_type === 'tv' ? 'tv' : 'movie')}
+        onRate={value => { void rateTitle(entry, value); }}
+        onUndo={() => { void undoRating(); }}
+        onNotNow={() => { void notNowRating(entry); }}
       />
     );
   } else if (cardId === 'finishingTouches' && touchesCard) {
@@ -404,6 +491,48 @@ function RateCard({ onShown, onRate, onClose }: { onShown: () => void; onRate: (
   );
 }
 
+/** "How was [title]?": the poster, the question, when, five stars, Not now. After a star, what was saved and Undo. */
+function RateTitleCard({ entry, rated, busy, failed, onOpen, onRate, onUndo, onNotNow }: {
+  entry: RateEntry; rated: number | null; busy: boolean; failed: boolean;
+  onOpen: () => void; onRate: (value: number) => void; onUndo: () => void; onNotNow: () => void;
+}) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const art = useUserArtwork();
+  const mediaType = entry.media_type === 'tv' ? 'tv' : 'movie';
+  const title = entry.title ?? '';
+  const img = posterUrl(art.path(mediaType, entry.tmdb_id, 'poster') || entry.poster_path, 'w154');
+  const when = watchedAgoLabel(daysSinceWatched(entry) ?? 0);
+  return (
+    <View style={styles.card} accessibilityLiveRegion="polite">
+      <View style={styles.head}>
+        <TouchableOpacity style={styles.ratePoster} activeOpacity={0.85} onPress={onOpen} accessibilityRole="button" accessibilityLabel={title}>
+          {img ? <Image source={{ uri: img }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
+        </TouchableOpacity>
+        <View style={styles.headText}>
+          {rated != null ? (
+            <Text style={styles.title} accessibilityRole="header">{RATE_PROMPT.cardRated(ratingToStars(rated), title)}</Text>
+          ) : (
+            <>
+              <Text style={styles.title} accessibilityRole="header" numberOfLines={2}>{RATE_PROMPT.question(title)}</Text>
+              <Text style={styles.sub}>{RATE_PROMPT.cardHint(when)}</Text>
+            </>
+          )}
+        </View>
+      </View>
+      {rated == null ? (
+        <Stars value={0} disabled={busy} label={RATE_PROMPT.question(title)} onPick={onRate} starWidth={48} size={34} />
+      ) : null}
+      {failed ? <Text style={styles.error} accessibilityRole="alert">{RATE_PROMPT.cardError}</Text> : null}
+      <View style={styles.actions}>
+        {rated != null
+          ? <TextLink quiet label={UNDO.button} accessibilityLabel={RATE_PROMPT.cardUndoLabel(title)} onPress={onUndo} disabled={busy} />
+          : <TextLink quiet label={RATE_PROMPT.dismiss} accessibilityLabel={RATE_PROMPT.dismissLabel(title)} onPress={onNotNow} disabled={busy} />}
+      </View>
+    </View>
+  );
+}
+
 const makeStyles = (colors: Palette) => StyleSheet.create({
   // The same card as "Get set up" below it: a hairline, the surface, no shadow.
   card: { gap: spacing.md, paddingVertical: spacing.lg, paddingHorizontal: spacing.lg, borderWidth: 1, borderColor: colors.border, borderRadius: 24, backgroundColor: colors.surface },
@@ -423,4 +552,6 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   barFill: { height: '100%', borderRadius: radii.pill, backgroundColor: colors.accent },
   spinner: { alignSelf: 'flex-start' },
   actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, flexWrap: 'wrap' },
+  ratePoster: { width: 56, aspectRatio: 2 / 3, borderRadius: radii.sm, overflow: 'hidden', backgroundColor: colors.surfaceSunken },
+  error: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, lineHeight: 18, color: colors.danger },
 });

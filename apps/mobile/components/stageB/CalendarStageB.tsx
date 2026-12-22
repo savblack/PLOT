@@ -27,6 +27,7 @@ import { titleForView } from '@plot/core/navigation.js';
 import { CALENDAR_STAGE_B } from '@plot/core/copy/calendarStageB.js';
 import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
 import { posterUrl, Palette, fontFamily, fontSize, radii, spacing } from '../../lib/tokens';
+import { useUserArtwork } from '@plot/core/useUserArtwork.js';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAppData } from '../../contexts/AppDataContext';
 import { useMediaPanel } from '../../contexts/MediaPanelContext';
@@ -203,8 +204,9 @@ export default function CalendarStageB() {
 function Row({ row, todayStr, onOpen, styles, colors }: {
   row: CalendarRow; todayStr: string; onOpen: () => void; styles: Styles; colors: Palette;
 }) {
+  const art = useUserArtwork();
   const text = calendarRowText(row, todayStr, C);
-  const img = posterUrl(row.posterPath, 'w92');
+  const img = posterUrl((row.tmdbId ? art.path(row.mediaType, row.tmdbId, 'poster') : null) || row.posterPath, 'w92');
   return (
     <TouchableOpacity
       style={styles.row}

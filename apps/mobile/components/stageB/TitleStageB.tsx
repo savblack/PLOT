@@ -19,13 +19,18 @@
  * (MediaPanel's full guide is private to that file).
  *
  * Left out, as on web: cast and crew, trailer, scores and reviews, keywords,
- * streaming and episode alert cards, private notes, the foot bar, custom
- * artwork picking, the parental guide, collections, specials (season 0) and
- * episode search.
+ * streaming and episode alert cards, private notes, the foot bar, the
+ * parental guide, collections, specials (season 0) and episode search.
+ *
+ * Custom artwork (Premium) is in "More": Customize artwork opens
+ * ArtworkSheetStageB for a Premium viewer, and the paywall for a Free one
+ * where the storefront allows a link to buy (US); elsewhere a Free viewer is
+ * not offered it.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Linking, PanResponder, ScrollView, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter, type Href } from 'expo-router';
 import { tmdb, getTmdbRegion } from '@plot/core/tmdb.js';
 import { recommendationsFromDetails } from '@plot/core/media.js';
 import { markMediaAsWatched, moveSavedShowToWatching } from '@plot/core/mediaStatus.js';
@@ -41,6 +46,9 @@ import { localDateStr } from '@plot/core/date.js';
 import { buildTitleShareUrl } from '@plot/core/sharing.js';
 import { displayPosterPath } from '@plot/core/artwork.js';
 import { useUserArtwork } from '@plot/core/useUserArtwork.js';
+import { isPremiumProfile } from '@plot/core/premium.js';
+import { CUSTOM_LOOKS_ENABLED } from '@plot/core/features.js';
+import { ARTWORK } from '@plot/core/copy/artwork.js';
 import {
   episodeTickPlan, splitTitleOffers, titleDetailRows, titleEpisodeRows, titleFacts, titleInTheaters,
   titleOpeningSeason, titleSeasonNumbers, titleStageBKind, titleStatus,
@@ -50,6 +58,8 @@ import { TITLE_STAGE_B } from '@plot/core/copy/titleStageB.js';
 import { MEDIA_PANEL } from '@plot/core/copy/mediaPanel.js';
 import { SHARING } from '@plot/core/copy/sharing.js';
 import { shareLink } from '../../lib/share';
+import { useLinkOutAllowed } from '../../lib/useLinkOutAllowed';
+import { PREMIUM_SETTINGS_PATH } from '../../lib/premium';
 import { backdropUrl, logoUrl, posterUrl, spacing } from '../../lib/tokens';
 import { track, EVENTS, captureException } from '../../lib/analytics';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -64,6 +74,8 @@ import Icon from '../Icon';
 import NoticeToast from '../NoticeToast';
 import { TextInput } from '../TextInput';
 import UndoToast from '../UndoToast';
+import UpgradeSheet from '../UpgradeSheet';
+import ArtworkSheetStageB from './ArtworkSheetStageB';
 import {
   DetailsTable, Episodes, Hero, Similar, Status, WhereToWatch, makeTitleStyles,
   type SimilarItem, type Styles,
@@ -225,6 +237,7 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
   const insets = useSafeAreaInsets();
   const { userId, profile, watchlist, watching, history, customLists, screenReadOnly } = useAppData();
   const { open: openTitle } = useMediaPanel();
+  const router = useRouter();
   const art = useUserArtwork();
   const { confirm, choose, dialog } = useDialog();
   const isMovie = itemType === 'movie';
@@ -395,6 +408,10 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
   const [listBusy, setListBusy] = useState<string | null>(null);
   const [listError, setListError] = useState('');
   const lists: ListRow[] = customLists.lists ?? NO_LISTS;
+  const premium = profile != null && isPremiumProfile(profile);
+  const canUpgradeArtwork = useLinkOutAllowed(CUSTOM_LOOKS_ENABLED && !premium && !!userId);
+  const [artworkOpen, setArtworkOpen] = useState(false);
+  const [artworkUpgrade, setArtworkUpgrade] = useState(false);
   const toggleList = async (list: ListRow, on: boolean) => {
     if (listBusy) return;
     setListBusy(list.id);
@@ -413,6 +430,10 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
   if (!isMovie && !screenReadOnly && (status === 'none' || status === 'want')) menu.push({ label: T.markWatched, run: () => { void run(() => logWatched(false)); } });
   // A saved title's "Want to watch" button is hidden once it is being watched or is watched.
   if (inList && status !== 'want') menu.push({ label: T.removeFromWatchlist, run: () => { void watchlist.removeFromList(itemId, { undo: true }); } });
+  // Custom artwork: Premium, or the paywall where a Free viewer may be shown one.
+  if (CUSTOM_LOOKS_ENABLED && userId && (premium || canUpgradeArtwork)) {
+    menu.push({ label: ARTWORK.customize, run: () => { if (premium) setArtworkOpen(true); else setArtworkUpgrade(true); } });
+  }
   if (status === 'watching' || status === 'watched' || status === 'dnf') menu.push({ label: T.clearStatus, destructive: true, run: () => { void clearStatus(); } });
   const openMenu = async () => {
     const picked = await choose({ title: T.more, options: menu.map(({ label, destructive }) => ({ label, destructive })) });
@@ -569,6 +590,23 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
           );
         })}
       </BottomSheet>
+
+      {ready ? (
+        <ArtworkSheetStageB
+          visible={artworkOpen && premium}
+          onClose={() => setArtworkOpen(false)}
+          mediaType={itemType}
+          tmdbId={itemId}
+          seasonNumber={isMovie ? null : progress?.current_season ?? null}
+          defaults={{ poster: details?.poster_path ?? null, backdrop: details?.backdrop_path ?? null }}
+        />
+      ) : null}
+      <UpgradeSheet
+        visible={artworkUpgrade}
+        reason="artwork"
+        onClose={() => setArtworkUpgrade(false)}
+        onCompare={() => { setArtworkUpgrade(false); onClose(); router.push(PREMIUM_SETTINGS_PATH as Href); }}
+      />
 
       {review.open && watchedEntry ? (
         <ReviewSheet review={watchedEntry.note || ''} saving={review.saving} error={review.error} onSave={saveReview} onClose={() => setReview({ open: false, saving: false, error: '' })} styles={styles} />

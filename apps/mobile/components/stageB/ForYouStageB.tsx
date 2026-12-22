@@ -40,6 +40,7 @@ import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
 import { posterUrl, Palette, alpha, fontFamily, fontSize, palettes, radii, spacing } from '../../lib/tokens';
 import { track, EVENTS, type AnalyticsProps } from '../../lib/analytics';
 import { shareLink } from '../../lib/share';
+import { useUserArtwork } from '@plot/core/useUserArtwork.js';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAppData } from '../../contexts/AppDataContext';
 import { useMediaPanel } from '../../contexts/MediaPanelContext';
@@ -79,6 +80,7 @@ export default function ForYouStageB() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { colors } = useTheme();
+  const art = useUserArtwork();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { open: openPanel } = useMediaPanel();
   const { watchlist, watching, history, profile, userId } = useAppData();
@@ -189,7 +191,7 @@ export default function ForYouStageB() {
 
   const { state } = feed;
   const title: string = current.item.title;
-  const poster = posterUrl(current.item.poster_path, 'w780');
+  const poster = posterUrl(art.path(current.item.media_type, current.item.id, 'poster') || current.item.poster_path, 'w780');
   const quiet = !!state.seen || !!state.hidden;
 
   const tabs: FeedTab[] = [

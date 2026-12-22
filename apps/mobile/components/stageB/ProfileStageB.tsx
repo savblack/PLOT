@@ -39,6 +39,7 @@ import { supabase } from '../../lib/supabase';
 import { readStorage } from '../../lib/storage';
 import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
 import { posterUrl, Palette, fontFamily, fontSize, palettes, radii, spacing } from '../../lib/tokens';
+import { useUserArtwork } from '@plot/core/useUserArtwork.js';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAppData } from '../../contexts/AppDataContext';
 import { useMediaPanel } from '../../contexts/MediaPanelContext';
@@ -233,7 +234,8 @@ export function ProfileTop({
 }
 
 function MediaCard({ card, shelfId, onOpen, styles }: { card: ProfileCard; shelfId: ProfileShelf['id']; onOpen: (card: ProfileCard) => void; styles: Styles }) {
-  const img = posterUrl(card.posterPath, 'w342');
+  const art = useUserArtwork();
+  const img = posterUrl(art.path(card.mediaType, card.tmdbId, 'poster') || card.posterPath, 'w342');
   const kind = KIND_NAMES[card.kind];
   const meta = shelfId === 'recent' ? P.watchedOn(profileWatchedDate(card.watchedAt)) : kind;
   return (

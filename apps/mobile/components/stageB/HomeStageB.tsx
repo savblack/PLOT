@@ -58,6 +58,7 @@ import HomeFeedStageB from './HomeFeedStageB';
 import { useHomeTopCard } from './HomeTopCard';
 import HomeShelvesStageB from './HomeShelvesStageB';
 import { ImageCard, PosterShelf, type ShelfTile } from './HomeSections';
+import { useUserArtwork } from '@plot/core/useUserArtwork.js';
 import { forYouPrefsKey, hideCard, parseForYouPrefs, serialiseForYouPrefs, starsByTitle } from '@plot/core/forYou.js';
 
 const H = HOME_STAGE_B;
@@ -81,6 +82,9 @@ export default function HomeStageB() {
   const { open: openPanel } = useMediaPanel();
   const { watchlist, watching, history, profile, userId, refreshProfile } = useAppData();
   const { confirm, notify, dialog } = useDialog();
+  // A Premium viewer's own artwork choices (custom artwork), where Home draws a title itself.
+  const art = useUserArtwork();
+  const posterFor = (mediaType: 'movie' | 'tv', id: number, path: string | null | undefined) => art.path(mediaType, id, 'poster') || path;
   const region: string = profile?.region || DEFAULT_REGION;
   const services: Service[] = profile?.streaming_providers ?? NO_SERVICES;
   const todayStr = localDateStr();
@@ -287,7 +291,7 @@ export default function HomeStageB() {
     const detail = [length, service ? H.forYou.onService(service) : ''].filter(Boolean).join(' · ');
     const reason = pick.because ? H.forYou.because(pick.because) : H.forYou.popular;
     const saved: boolean = watchlist.isInList(item.id);
-    const backdrop = backdropUrl(item.backdrop_path, 'w780');
+    const backdrop = backdropUrl(art.path(item.media_type, item.id, 'backdrop') || item.backdrop_path, 'w780');
     const off = saved || wantBusy;
     return (
       <View style={styles.forYou}>
@@ -298,7 +302,7 @@ export default function HomeStageB() {
           <View style={styles.forYouStack} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             {hasNext ? <View style={[styles.forYouPeek, styles.forYouPeekFar]} /> : null}
             {hasNext ? <View style={styles.forYouPeek} /> : null}
-            <Cover path={item.poster_path} title={item.title} kind={KINDS[pickKind(item)]} width={96} styles={styles} />
+            <Cover path={posterFor(item.media_type, item.id, item.poster_path)} title={item.title} kind={KINDS[pickKind(item)]} width={96} styles={styles} />
           </View>
           <View style={styles.forYouTitles}>
             <Text style={styles.forYouEyebrow}>{H.forYou.eyebrow.toUpperCase()}</Text>
@@ -492,7 +496,7 @@ export default function HomeStageB() {
                 return (
                   <View key={row.key} style={styles.next}>
                     <TouchableOpacity style={styles.nextOpen} activeOpacity={0.75} onPress={() => openPanel(row.tmdbId, row.mediaType)} accessibilityRole="button">
-                      <Cover path={row.posterPath} title="" width={51} radius={10} size="w154" styles={styles} />
+                      <Cover path={posterFor(row.mediaType, row.tmdbId, row.posterPath)} title="" width={51} radius={10} size="w154" styles={styles} />
                       <View style={styles.nextBody}>
                         <Text style={[styles.eyebrow, styles.eyebrowAccent]} numberOfLines={1}>{row.eyebrow.toUpperCase()}</Text>
                         <Text style={styles.nextTitle} numberOfLines={1}>{row.title}</Text>
@@ -547,7 +551,7 @@ export default function HomeStageB() {
                     <PosterCard
                       key={card.key}
                       title={card.title}
-                      path={card.posterPath}
+                      path={posterFor(card.mediaType, card.tmdbId, card.posterPath)}
                       kind={KINDS[card.kind]}
                       meta={card.meta}
                       onOpen={() => openPanel(card.tmdbId, card.mediaType)}
@@ -569,7 +573,7 @@ export default function HomeStageB() {
                       <PosterCard
                         key={`${item.media_type}-${item.id}`}
                         title={item.title}
-                        path={item.poster_path}
+                        path={posterFor(item.media_type, item.id, item.poster_path)}
                         kind={kind}
                         meta={kind}
                         saved={watchlist.isInList(item.id)}
