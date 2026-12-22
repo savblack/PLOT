@@ -190,7 +190,7 @@ These are edge functions (`supabase/functions`) started by an event, not a timer
 | `stripe-webhook` | Stripe, on every payment, renewal or cancellation | Switches Premium on or off and sends the Premium welcome email. | Stripe marks the update as not delivered. `uptime-watch` sees that after 15 minutes: urgent email. |
 | `notify-report` | A new abuse report | Sends the urgent email and files the report in the private Notion list. | The report stays in the database. An email that could not be sent is logged to PostHog. |
 | `notify-feedback` | New in-app feedback | Files it in the private Notion feedback list. It no longer emails. | The feedback row keeps the error and can be filed again. The weekly report lists feedback. |
-| `notify-signup` | A new account | Adds the person to Brevo and sends the welcome email. It no longer emails Savannah about each signup. | Logged to PostHog. The weekly report counts signups. |
+| `notify-signup` | A new account | Adds the person to Brevo and sends the welcome email. Production only: a Staging account never reaches Brevo. It no longer emails Savannah about each signup. | Logged to PostHog. The weekly report counts signups. |
 | `profiles-changed` | A new profile, or a change to one of the four profile details Brevo uses | Keeps the Brevo contact up to date. | Logged to PostHog |
 | `import-worker` | A queued import | Saves the imported titles in the background. | The import shows as failed to the person. The 30 minute job retries. |
 

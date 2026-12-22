@@ -3,7 +3,8 @@
  *
  * Triggered by a Supabase Database Webhook on INSERT to auth.users.
  * Upserts the new user into Brevo as a contact and sends the welcome email,
- * both best-effort.
+ * both best-effort, and only on the production project: on Staging it does
+ * nothing (see _shared/signupBrevoGate.ts).
  *
  * Until 2026-12-22 it also emailed the owner about every signup (through
  * Resend, to SIGNUP_NOTIFY_TO_EMAIL). That email is gone: signups are counted
@@ -27,6 +28,7 @@
 import { hasServiceRoleBearer } from '../_shared/internalWebhook.ts'
 import { upsertBrevoContact } from '../_shared/brevo.ts'
 import { sendSignupWelcome } from '../_shared/signupWelcome.ts'
+import { signupBrevoAllowed } from '../_shared/signupBrevoGate.ts'
 import { adminClient } from '../_shared/supabaseAdmin.ts'
 import { reportError } from '../_shared/posthogLog.ts'
 
@@ -60,7 +62,9 @@ Deno.serve(async (req) => {
 
   // Best-effort Brevo contact sync, never throws. USERNAME/FIRSTNAME aren't knowable yet: profiles
   // doesn't exist until onboarding finishes (see profiles-changed).
-  const brevoKey = Deno.env.get('BREVO_API_KEY')
+  // Production only: a Staging account must never become a Brevo contact or
+  // be sent the welcome (see _shared/signupBrevoGate.ts).
+  const brevoKey = signupBrevoAllowed(Deno.env.get('SUPABASE_URL')) ? Deno.env.get('BREVO_API_KEY') : undefined
   const brevoListId = Deno.env.get('BREVO_LIST_ID')
   const brevoMarketingListId = Deno.env.get('BREVO_MARKETING_LIST_ID')
   if (brevoKey && brevoListId && email) {
