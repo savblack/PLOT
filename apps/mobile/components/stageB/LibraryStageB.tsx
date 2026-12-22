@@ -42,7 +42,7 @@ import { useLibraryAvailability } from '@plot/core/useLibraryAvailability.js';
 import { useGenres } from '@plot/core/useGenres.js';
 import { pickerProviderIds } from '@plot/core/tonightPicker.js';
 import { DEFAULT_REGION } from '@plot/core/regions.js';
-import { insightsTypeKey } from '@plot/core/insightsStageB.js';
+import { insightsTypeKey } from '@plot/core/insights.js';
 import { INSIGHTS_ENABLED } from '@plot/core/features.js';
 import { buildTitleShareUrl } from '@plot/core/sharing.js';
 import { SHARING } from '@plot/core/copy/sharing.js';

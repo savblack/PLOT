@@ -2,6 +2,8 @@
 // mobile so the image says the same thing wherever it was made.
 // No em dashes in anything user-facing.
 
+import { INSIGHTS_VIEW } from './insightsView.js';
+
 export const SHARE_CARDS = {
   // The sheet
   sheetTitle: 'Share a card',
@@ -46,6 +48,8 @@ export const SHARE_CARDS = {
   shareCardAria: (what) => `Share ${what} as a card`,
   // On the cards themselves
   site: 'theplot.tv',
+  // The watching type card says what the Insights page says above the type.
+  typeTitle: (basis, year) => (basis === 'year' ? INSIGHTS_VIEW.typeHeadingYear(year) : INSIGHTS_VIEW.typeHeading),
   highlightsTitle: (year, isCurrentYear) => (isCurrentYear ? `Your ${year} so far` : `Your ${year}`),
   titlesWatched: 'titles watched',
   onScreen: 'on screen',
@@ -79,6 +83,7 @@ export const SHARE_CARDS = {
   monthWrapNoticeBody: (count, monthName) => `${count} titles in ${monthName}.`,
   // Captions: the post text, with the profile link at the end
   captions: {
+    type: (card, url) => `I’m ${card.name} on Plot. ${url}`.trim(),
     highlights: (card, url) => `${card.count} titles in ${card.year}${card.isCurrentYear ? ' so far' : ''}${card.genre ? `, mostly ${card.genre.toLowerCase()}` : ''}. ${url}`.trim(),
     streak: (card, url) => `${card.days}-day watch streak on Plot. ${url}`.trim(),
     top5: (card, url) => `My Top 5 ${card.kind === 'tv' ? 'TV series' : 'films'} on Plot. Follow me: ${url}`.trim(),

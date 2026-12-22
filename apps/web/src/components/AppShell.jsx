@@ -12,6 +12,7 @@ import ConfirmModal from './ConfirmModal.jsx';
 import PremiumTrialPrompt from './PremiumTrialPrompt.jsx';
 import { useApp } from '../hooks/useApp.js';
 import { IconArrowUp } from './navIcons.jsx';
+import { INSIGHTS_ENABLED } from '@plot/core/features.js';
 import StageBNav from './stageB/StageBNav.jsx';
 
 const FeedbackPanel = lazy(() => import('./SettingsView.jsx').then(module => ({ default: module.FeedbackPanel })));
@@ -19,7 +20,7 @@ const FeedbackPanel = lazy(() => import('./SettingsView.jsx').then(module => ({ 
 // Pages that draw their own h1, so the shell does not add a second.
 // A profile's view id carries the username (u/<name>); its sub-pages keep the shell heading.
 const PROFILE_VIEW = /^u\/[^/]+$/;
-const OWN_HEADING_VIEWS = new Set(['home', 'for-you', 'search', 'calendar', 'my-lists', 'settings', 'notifications', 'history', 'insights', 'smart-lists']);
+const OWN_HEADING_VIEWS = new Set(['home', 'for-you', 'search', 'calendar', 'my-lists', 'settings', 'notifications', 'history', 'smart-lists']);
 
 export default function AppShell({ currentView, navigateTo, children, profile, user, panelOpen }) {
   const navigate = useNavigate();
@@ -95,6 +96,7 @@ export default function AppShell({ currentView, navigateTo, children, profile, u
             variant="avatar"
             unread={unread}
             onNotifications={() => navigateTo('notifications')}
+            onInsights={INSIGHTS_ENABLED ? () => navigateTo('insights') : undefined}
             profile={profile}
             settingsLabel={SETTINGS_VIEW.page.title}
             onViewProfile={() => navigate(`/u/${profile.username}`)}

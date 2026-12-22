@@ -15,8 +15,10 @@ import { TOP_LIST_SIZE } from './listCollections.js';
 import { buildProfileShareUrl, SHARE_ORIGIN } from './sharing.js';
 import { PUBLIC_PROFILES_ENABLED, TOP_FIVE_ENABLED } from './features.js';
 import { themeFamilyVariants } from './tokens.js';
+import { watchingType, TYPE_MIN_TITLES, SAMPLE_INSIGHTS } from './insights.js';
 
 export const CARD_IDS = Object.freeze({
+  TYPE: 'type',
   HIGHLIGHTS: 'highlights',
   STREAK: 'streak',
   TOP5_MOVIES: 'top5-movies',
@@ -54,6 +56,35 @@ function possessive(name) {
   const n = (name || '').trim();
   if (!n) return '';
   return /s$/i.test(n) ? `${n}'` : `${n}'s`;
+}
+
+/**
+ * How you watch right now: the watching type from the Insights page, with the
+ * facts that earned it. Worked out over the last 30 days, or the year when
+ * those are thin (watchingType in insights.js), so the card and the page
+ * always name the same type.
+ * @param {{ entries?: any[], details?: Map<string, any>, genreName?: (id: number) => string|null, now?: Date }} a  `entries` is the whole history.
+ */
+export function typeCard({ entries = [], details = new Map(), genreName = () => null, now = new Date() }) {
+  const t = watchingType(entries, { now, details, genreName });
+  const thisYear = entries.filter(e => e.watched_at && new Date(e.watched_at).getFullYear() === now.getFullYear()).length;
+  // The type can exist from late last year's titles alone, so the count
+  // never reads as short of the line while the card is unlocked.
+  const have = t ? Math.max(thisYear, TYPE_MIN_TITLES) : Math.min(thisYear, TYPE_MIN_TITLES - 1);
+  // Locked, the card shows the Insights page's sample type behind the lock,
+  // a taste of what it will say. A locked card cannot be shared.
+  const shown = t || SAMPLE_INSIGHTS.type;
+  return {
+    id: CARD_IDS.TYPE,
+    ground: 'charcoal',
+    name: shown.name,
+    line: shown.line,
+    reasons: shown.reasons,
+    basis: shown.basis,
+    sample: !t,
+    year: now.getFullYear(),
+    need: need(have, TYPE_MIN_TITLES),
+  };
 }
 
 /**
@@ -351,6 +382,7 @@ export function personCard({ entries = [], details = new Map() }) {
  */
 export function buildShareCards({ entries = [], details, genreName, year, now = new Date(), topLists = {}, profile = {}, allEntries, topFive = TOP_FIVE_ENABLED }) {
   return [
+    typeCard({ entries: allEntries ?? entries, details, genreName, now }),
     highlightsCard({ entries, details, genreName, year, now }),
     streakCard({ entries, now }),
     activityCard({ entries: allEntries ?? entries, now }),
@@ -403,6 +435,7 @@ export function presetIndex(cards, presetId) {
 export function shareCaption(card, profile, copy, profilesOn = PUBLIC_PROFILES_ENABLED) {
   const url = profilesOn ? buildProfileShareUrl({ username: profile?.username || '' }) || '' : SHARE_ORIGIN;
   switch (card.id) {
+    case CARD_IDS.TYPE: return copy.type(card, url);
     case CARD_IDS.HIGHLIGHTS: return copy.highlights(card, url);
     case CARD_IDS.STREAK: return copy.streak(card, url);
     case CARD_IDS.TOP5_MOVIES:

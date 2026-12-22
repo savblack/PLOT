@@ -34,7 +34,7 @@ const SettingsStageB = lazy(() => import('./components/stageB/SettingsStageB.jsx
 const ImportsStageBRoute = lazy(() => import('./components/stageB/ImportsStageBRoute.jsx'));
 const NotificationsStageB = lazy(() => import('./components/stageB/NotificationsStageB.jsx'));
 const HistoryStageB = lazy(() => import('./components/stageB/HistoryStageB.jsx'));
-const InsightsStageB = lazy(() => import('./components/stageB/InsightsStageB.jsx'));
+const InsightsView = lazy(() => import('./components/InsightsView.jsx'));
 const SmartListStageB = lazy(() => import('./components/stageB/SmartListStageB.jsx'));
 const CalendarStageB = lazy(loadCalendarStageB);
 const NewReleasesView = lazy(() => import('./components/NewReleasesView.jsx'));
@@ -153,8 +153,8 @@ const router = createBrowserRouter([
       { path: 'list',     element: <Navigate to="/my-lists" replace /> },
       // History lives inside Library now; its old address keeps working.
       { path: 'history',  element: wrap(<HistoryStageB />) },
-      // Insights keeps its own switch.
-      { path: 'insights', element: gated(INSIGHTS_ENABLED, <InsightsStageB />) },
+      // Insights keeps its own switch. The approved design is the Option A page with its share cards (21 Dec 2026).
+      { path: 'insights', element: gated(INSIGHTS_ENABLED, <InsightsView />) },
       // A list's own page (/my-lists/:key) is unchanged.
       { path: 'my-lists', element: wrap(<LibraryStageB />) },
       { path: 'my-lists/:key', element: wrap(<ListPage />) },
