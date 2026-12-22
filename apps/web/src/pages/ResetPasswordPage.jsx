@@ -59,7 +59,7 @@ export default function ResetPasswordPage() {
               </div>
 
               <form onSubmit={handleSubmit} className="auth-form" noValidate>
-                {error && <div className="auth-error">{error}</div>}
+                {error && <div className="auth-error" role="alert">{error}</div>}
 
                 <div className="auth-field">
                   <label htmlFor="rp-password">New password</label>

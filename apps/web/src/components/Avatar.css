@@ -17,6 +17,6 @@
 }
 .avatar--neutral { background: var(--surface-sunken); }
 .avatar--raised { background: var(--surface-raised); }
-.avatar--accent { background: var(--accent-dim); color: var(--accent-text); }
+.avatar--accent { background: var(--accent-dim); color: var(--accent-text-on-dim); }
 .avatar--stacked { border: 2px solid var(--bg); }
 .avatar--headshot { object-position: center 22%; }

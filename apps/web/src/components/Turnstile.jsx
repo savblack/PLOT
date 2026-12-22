@@ -285,7 +285,7 @@ export default function Turnstile({
         style={{ display: 'flex', justifyContent: 'center' }}
       />
       {failCount >= 1 ? (
-        <p className="auth-turnstile-error">
+        <p className="auth-turnstile-error" role="alert">
           {failCount > PERSISTENT_FAILURE_THRESHOLD ? blockedMessage : failureMessage}{' '}
           <button type="button" onClick={() => setRetryNonce((n) => n + 1)}>
             {AUTH_PAGE.verificationRetry}

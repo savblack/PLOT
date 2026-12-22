@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import {
   View, Text, TouchableOpacity, StyleSheet,
   KeyboardAvoidingView, Platform, ActivityIndicator,
-  Dimensions, Image, Animated, Easing, FlatList,
+  Dimensions, Image, Animated, Easing, FlatList, Linking,
 } from 'react-native';
 import { TextInput } from '../../components/TextInput';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -1143,6 +1143,19 @@ export default function AuthScreen() {
                   >
                     <Text style={styles.magicLinkText}>{AUTH_PAGE.magicLinkInstead}</Text>
                   </TouchableOpacity>
+
+                  {/* The same sentence the web sign-up shows. Signing up or
+                      in is what accepts the terms, so they have to be
+                      reachable from here and not only from Settings. */}
+                  <Text style={styles.legalLine}>
+                    {AUTH_PAGE.termsAgreement}{' '}
+                    <Text style={styles.legalLink} accessibilityRole="link" onPress={() => Linking.openURL('https://theplot.tv/terms.html')}>{AUTH_PAGE.terms}</Text>
+                    {', '}
+                    <Text style={styles.legalLink} accessibilityRole="link" onPress={() => Linking.openURL('https://theplot.tv/community.html')}>{COMMON.communityStandards}</Text>
+                    {` ${AUTH_PAGE.and} `}
+                    <Text style={styles.legalLink} accessibilityRole="link" onPress={() => Linking.openURL('https://theplot.tv/privacy.html')}>{COMMON.privacyPolicy}</Text>
+                    {'.'}
+                  </Text>
                 </>
               )}
             </LinearGradient>
@@ -1369,6 +1382,16 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.sans,
     fontSize: fontSize.sm,
     color: MUTED,
+  },
+  legalLine: {
+    fontFamily: fontFamily.sans,
+    fontSize: fontSize.xs,
+    color: MUTED,
+    textAlign: 'center',
+    marginTop: 14,
+  },
+  legalLink: {
+    textDecorationLine: 'underline',
   },
   modeLink: {
     fontFamily: fontFamily.sansMedium,

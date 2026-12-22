@@ -138,8 +138,8 @@
   line-height: 18px;
   white-space: nowrap;
 }
-.tb-chip--watching { background: var(--accent-dim); color: var(--accent-text); }
-.tb-chip--watched { background: var(--accent-secondary-dim); color: var(--accent-secondary); }
+.tb-chip--watching { background: var(--accent-dim); color: var(--accent-text-on-dim); }
+.tb-chip--watched { background: var(--accent-secondary-dim); color: var(--accent-secondary-on-dim); }
 .tb-chip--dnf { background: var(--surface-sunken, var(--border)); color: var(--text-secondary); }
 .tb-stars { display: inline-flex; }
 .tb-star { display: grid; place-items: center; width: 28px; height: 32px; padding: 0; border: none; background: none; cursor: pointer; }

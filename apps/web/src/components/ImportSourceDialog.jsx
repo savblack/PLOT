@@ -102,7 +102,7 @@ export function PlexPicker({ plex, quiet = false }) {
       {plex.selected && plex.selection && <p className="isp-import-body">{I.plexSelected(plex.selection.name, plex.selection.profileName)}</p>}
       {!plex.selected && !plex.busy && plex.servers.length === 0 && <p className="isp-import-body">{I.plexServerLater}</p>}
       {plex.busy && <div className="isp-import-wait">{!quiet && <PlotLoader size="sm" />}<span>{COMMON.loading}</span></div>}
-      {plex.error && <p className="isp-error">{plex.error}</p>}
+      {plex.error && <p className="isp-error" role="alert">{plex.error}</p>}
     </div>
   );
 }
@@ -141,7 +141,7 @@ export default function ImportSourceDialog({ start, onContinue, continueLabel = 
     body = (
       <div className="isp-import">
         <p className="isp-import-body isp-import-body--lead">{src.hint}.{src.noRatings && S.noRatings[src.id] ? ` ${S.noRatings[src.id]}` : ''}</p>
-        {start.error && <p className="isp-error">{start.error}</p>}
+        {start.error && <p className="isp-error" role="alert">{start.error}</p>}
         {ready && phase !== 'uploading' ? (
           <div className="isp-drop is-ready" role="status">
             <CheckIcon />
@@ -174,7 +174,7 @@ export default function ImportSourceDialog({ start, onContinue, continueLabel = 
   } else if (phase === 'connect') {
     body = (
       <div className="isp-import">
-        {start.error && <p className="isp-error">{start.error}</p>}
+        {start.error && <p className="isp-error" role="alert">{start.error}</p>}
         <ReadsList id={src.id} />
         <button type="button" className="onboarding-cta" onClick={start.connect}>{S.continueTo(name)}</button>
       </div>
@@ -190,7 +190,7 @@ export default function ImportSourceDialog({ start, onContinue, continueLabel = 
     // 'ready' | 'starting'
     body = (
       <div className="isp-import">
-        {start.error && <p className="isp-error">{start.error}</p>}
+        {start.error && <p className="isp-error" role="alert">{start.error}</p>}
         <p className="isp-import-status"><span className="isp-st isp-st--ok"><i>✓</i>{S.tileConnected}</span>{start.connectedAs ? I.connectedAs(start.connectedAs) : null}</p>
         {plex && <PlexPicker plex={plex} quiet={quiet} />}
         <button type="button" className="onboarding-cta" disabled={phase === 'starting' || (plex && !plex.selected)} onClick={start.startJob}>

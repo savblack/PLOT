@@ -17,10 +17,12 @@ which Plot does not have. If a company is registered later, Apple Developer
 Support can convert the membership and keep the team ID; the seller name on
 the listing changes when it goes through.
 
-The legal copy matches the seller: Terms, Privacy and Community (web app and
-the site's terms/privacy/community pages) say Plot is operated by Savannah
-Black, with no trading name. EU trader details under the DSA are the personal
-name and address.
+**The legal copy does not match the seller at the moment.** Since 15 Dec 2026
+the Terms, Privacy and Community pages say Plot is operated by "Susumu House",
+while the App Store seller and the EU trader details under the DSA are the
+personal name and address. Which legal person runs Plot is an open question
+for the owner (see `docs/legal/compliance-review-2026-12-22.md`, area 17);
+settle it before charging and make both places agree.
 
 **EU trader status (DSA).** Required before the app can be sold in the EU.
 Done in App Store Connect ▸ Business ▸ Trader status. On an Individual
@@ -90,13 +92,13 @@ A calendar of upcoming films and episodes, built from your watchlist and the sho
 BRING YOUR HISTORY WITH YOU
 Import from Letterboxd, Trakt, Simkl, Plex or a Netflix viewing history CSV. Nothing is lost when you switch.
 
-Plot is free to use. Premium adds unlimited Decide picks, unlimited lists, smart lists and a live calendar subscription.
+Plot is free to use. Premium adds unlimited described searches, unlimited lists, smart lists and a live calendar subscription.
 
 Film and TV data from TMDB. Streaming availability from JustWatch.
 ```
 
 The Premium line stays price-free; the listing only says Premium exists. The
-app shows the price, 7-day trial and Upgrade, which opens Stripe Checkout in the
+app shows the price and Upgrade (there is no Premium trial; every account gets 14 days of everything with no card), which opens Stripe Checkout in the
 browser (Manage subscription opens the Stripe portal). Limited to the US
 storefront (Apple's Guideline 3.1.1 allows an external purchase link without an
 entitlement only there), so Upgrade and Manage subscription draw nothing
@@ -138,9 +140,11 @@ is linked to the user's identity because every row sits under their account.
 | User ID | Yes | Yes | No | App functionality, Analytics (PostHog identify) |
 | Other user content | Yes (reviews, notes, lists, watch history, ratings) | Yes | No | App functionality |
 | Product interaction | Yes | Yes | No | Analytics (PostHog events; no autocapture, no session replay on mobile) |
-| Crash data | No | | | Nothing is wired for crash reporting on mobile |
+| Search history | Yes | Yes | No | App functionality (typed "describe what you want" searches are kept with the account for 90 days) |
+| Device ID | Yes (the push notification token, only if notifications are allowed) | Yes | No | App functionality |
+| Crash data and other diagnostic data | Yes | Yes | No | App functionality, Analytics (uncaught errors are sent to PostHog by `installGlobalErrorHandlers` in `apps/mobile/lib/analytics.ts`) |
 | Coarse location | No | | | TMDB region comes from the device locale, not location |
-| Contacts, precise location, health, financial, browsing history, search history, identifiers for advertising | No | | | |
+| Contacts, precise location, health, financial, browsing history, identifiers for advertising | No | | | |
 
 "Used for tracking" is No throughout: Plot has no ad SDK, no cross-app
 identifier, and PostHog data is not shared with data brokers. That also means

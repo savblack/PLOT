@@ -56,6 +56,10 @@ posthog.init('phc_uS3JEJC7s6T2WdsQToCZA3eRjLNakgc3EF3YPbza9Q6U', {
      gate, exactly as it is for pageviews, so localhost and *.pages.dev never
      reach the inbox. */
   capture_exceptions: true,
+  /* Sessions are recorded in the web app only, which is what the privacy
+     policy says. Without this the marketing site would follow whatever the
+     PostHog project setting happens to be. */
+  disable_session_recording: true,
   before_send: dropOpaqueException,
 });
 });

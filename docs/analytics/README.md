@@ -370,7 +370,7 @@ hostname and gates on `__DEV__`.
 
 ## Consent and the opt-out
 
-Three separate reasons analytics stays off. Do not collapse them into one
+Four separate reasons analytics stays off. Do not collapse them into one
 boolean.
 
 1. **The visitor said no.** Cookie `plot_dnt=1`, one year, scoped to
@@ -383,6 +383,10 @@ boolean.
    visitor presses Accept, which sets `plot_dnt=0`. Everyone else is on unless
    they say no.
 3. **Not a production host.** See above.
+4. **The browser sends Global Privacy Control** (`navigator.globalPrivacyControl`)
+   and the visitor has given no answer of their own. That is a no in every
+   region, with no question shown and no cookie written. An explicit yes from
+   the privacy page still wins. Added 2026-12-22.
 
 The region is read from the device's time zone
 (`Intl.DateTimeFormat().resolvedOptions().timeZone`), not from the IP address.
@@ -447,7 +451,15 @@ which sends one fixed id and nothing about the visitor. There is no `<noscript>`
 Manager frame any more: with JavaScript off nobody can be asked, so nothing
 loads.
 
-The iPhone app has no opt-out yet, and the privacy page says so.
+The iPhone app has no question and no opt-out yet, and the privacy page says so.
+Until it has one, `analyticsAllowed()` in `apps/mobile/lib/analytics.ts` sends
+nothing from a device whose time zone is in a consent region (2026-12-22).
+Everyone else on iPhone is counted. When the first-open sheet ships, pass the
+saved answer to `analyticsDecision` there.
+
+Session recording is switched off in code on the marketing site, the title
+pages and What's On (`disable_session_recording: true`), because the privacy
+policy says recordings happen only in the web app.
 
 When adding a script tag for any analytics vendor, inject it from JavaScript
 inside the guard. A bare `<script src>` loads regardless of an enclosing `if` —

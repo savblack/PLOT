@@ -24,7 +24,7 @@
 }
 .settings-account-plan {
   padding: 4px 9px; border-radius: var(--radius-badge);
-  background: var(--accent-dim); color: var(--accent-text);
+  background: var(--accent-dim); color: var(--accent-text-on-dim);
   font-size: .69rem; font-weight: 600; white-space: nowrap;
 }
 .settings-account-card .settings-text-action { min-height: 0; }
@@ -60,7 +60,7 @@
   font: inherit; font-size: .8rem; font-weight: 500; white-space: nowrap; cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.settings-chip[aria-current="page"] { background: var(--accent-dim); color: var(--accent-text); font-weight: 600; }
+.settings-chip[aria-current="page"] { background: var(--accent-dim); color: var(--accent-text-on-dim); font-weight: 600; }
 .settings-mobile-foot { padding-top: 1.5rem; }
 @media (min-width: 1024px) {
   .settings-mobile-head,
@@ -101,7 +101,7 @@
 .settings-premium-card { border: 1px solid var(--border-strong); background: var(--surface); border-radius: var(--radius-md); padding: 1.5rem; }
 .settings-premium-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .settings-premium-heading h3 { font: 400 1.9rem/1.2 var(--font-display); margin: 0; }
-.settings-status { padding: .3rem .5rem; border-radius: var(--radius-badge); color: var(--accent-text); background: var(--accent-dim); font-size: .7rem; white-space: nowrap; }
+.settings-status { padding: .3rem .5rem; border-radius: var(--radius-badge); color: var(--accent-text-on-dim); background: var(--accent-dim); font-size: .7rem; white-space: nowrap; }
 .settings-premium-card > p { font-size: .85rem; margin: .7rem 0; }
 .settings-premium-features { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; list-style: none; margin: 1.5rem 0; padding: 1.25rem 0; border-block: 1px solid var(--border); }
 .settings-premium-features li { display: flex; gap: .6rem; font-size: .8rem; }
@@ -112,7 +112,7 @@
 .settings-billing-actions .settings-text-action { flex-shrink: 0; width: auto; }
 
 /* ── The rest ── */
-.settings-error { color: var(--danger) !important; border: 1px solid var(--danger-border); background: var(--danger-dim); padding: .75rem; border-radius: var(--radius-md); margin-bottom: 1rem; }
+.settings-error { color: var(--danger-on-dim) !important; border: 1px solid var(--danger-border); background: var(--danger-dim); padding: .75rem; border-radius: var(--radius-md); margin-bottom: 1rem; }
 .settings-danger-details { margin-top: 2rem; }
 .settings-danger-details summary { min-height: 44px; cursor: pointer; color: var(--danger); }
 .settings-legal-links { display: flex; flex-wrap: wrap; gap: 1rem; }
@@ -145,7 +145,7 @@
 
 /* The membership card (Settings > Billing, Premium members). Rows are
    hairline-separated links to each Premium feature. */
-.settings-status--attention { color: var(--danger); background: var(--danger-dim); }
+.settings-status--attention { color: var(--danger-on-dim); background: var(--danger-dim); }
 .settings-membership-date { color: var(--text-primary); font-weight: 600; }
 .settings-membership-title { margin: 1.5rem 0 0; padding-top: 1.25rem; border-top: 1px solid var(--border); font: 700 .68rem/1 var(--font-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); }
 .settings-membership-rows { list-style: none; margin: .5rem 0 1.25rem; padding: 0; }

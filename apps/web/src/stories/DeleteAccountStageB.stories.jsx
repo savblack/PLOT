@@ -63,9 +63,10 @@ export const DeleteIsTheDangerRed = {
     const body = within(document.body);
     await userEvent.type(body.getByLabelText(D.typeToConfirm(D.phrase)), D.phrase);
     const confirm = body.getByRole('button', { name: D.confirm });
-    // Never the accent: the button's ink is the danger token.
+    // Never the accent: the button's ink is the danger red, in the shade
+    // that stays readable on its own tint (--danger-on-dim, tokens.css).
     const probe = document.createElement('span');
-    probe.style.color = 'var(--danger)';
+    probe.style.color = 'var(--danger-on-dim)';
     document.body.appendChild(probe);
     const danger = getComputedStyle(probe).color;
     probe.remove();

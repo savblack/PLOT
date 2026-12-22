@@ -110,7 +110,7 @@ export const LISTS = {
 export const PREMIUM = {
   headline: 'Less deciding. More watching.',
   tiles: [
-    { title: 'Something to watch, in under a minute.', body: 'Tell Plot how long you’ve got and what you’re in the mood for.' },
+    { title: 'Something to watch, in under a minute.', body: 'Type what you feel like, the way you’d say it.' },
   ],
   price: '$2/mo billed yearly, 4 months free.',
   alsoLabel: 'Also in Premium',

@@ -82,7 +82,7 @@ export function UserRow({
 
   return (
     <View style={styles2.row}>
-      <TouchableOpacity style={styles2.rowMain} activeOpacity={0.7} onPress={goProfile}>
+      <TouchableOpacity style={styles2.rowMain} activeOpacity={0.7} onPress={goProfile} accessibilityRole="button">
         <Avatar url={user.avatar_url} name={name} size={44} colors={colors} />
         <View style={styles2.rowText}>
           <View style={styles2.nameLine}>

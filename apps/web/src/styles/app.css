@@ -3488,7 +3488,7 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
   border-radius: var(--radius-sm, 8px);
   border: 1px solid var(--danger-border);
   background: var(--danger-dim);
-  color: var(--danger);
+  color: var(--danger-on-dim);
   font-size: 0.79rem;
   line-height: 1.5;
 }

@@ -95,7 +95,7 @@
 
 .collection-chip-watched {
   background: var(--status-watched-dim);
-  color: var(--status-watched);
+  color: var(--status-watched-on-dim);
 }
 .collection-chip-listed {
   border: 1px solid var(--border-strong);
