@@ -1,4 +1,3 @@
-import { useBroadcastPreferences } from '@plot/core/useBroadcastPreferences.js';
 import { usePrivateNotes } from '@plot/core/usePrivateNotes.js';
 import { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
@@ -17,7 +16,7 @@ import { clearTitleMatch } from '@plot/core/searchMatch.js';
 import { setUserTimezone } from './utils/date.js';
 import AppShell from './components/AppShell.jsx';
 import LazyOverlay from './components/LazyOverlay.jsx';
-import { loadMediaPanel, loadCollectionPanel, loadPersonPanel, loadSearchPalette } from './routeChunks.js';
+import { loadCollectionPanel, loadPersonPanel, loadSearchPalette } from './routeChunks.js';
 import SaveRecommendationPrompt from './components/SaveRecommendationPrompt.jsx';
 import { useTheme } from './hooks/useTheme.js';
 import { useWatchlist }    from './hooks/useWatchlist.js';
@@ -28,7 +27,6 @@ import { usePendingReferral } from './hooks/usePendingReferral.js';
 import { useWatching }     from './hooks/useWatching.js';
 import { useReminders }    from './hooks/useReminders.js';
 import { useTopLists }     from './hooks/useTopLists.js';
-import { useFavorites }    from './hooks/useFavorites.js';
 import { useCustomLists }  from './hooks/useCustomLists.js';
 import UndoToast from './components/UndoToast.jsx';
 import ConfirmModal from './components/ConfirmModal.jsx';
@@ -36,7 +34,6 @@ import { setRemovalAsker } from '@plot/core/undo.js';
 import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
 import { COMMON } from './copy/common.js';
 import NoticeToast from './components/NoticeToast.jsx';
-import FreePlanChoice from './components/FreePlanChoice.jsx';
 import { useFreePlan } from '@plot/core/useFreePlan.js';
 import { screenReadOnly as isScreenReadOnly } from '@plot/core/freeType.js';
 import EpisodeAlertsPrompt from './components/EpisodeAlertsPrompt.jsx';
@@ -57,10 +54,9 @@ import { updateProfile } from '@plot/core/profile.js';
 import { loadPremiumEntitlement } from '@plot/core/billing.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
 import { ArtworkProvider } from '@plot/core/useUserArtwork.js';
-import { PERSON_ALERTS_ENABLED, STAGE_B_ENABLED, TOP_FIVE_ENABLED } from '@plot/core/features.js';
+import { PERSON_ALERTS_ENABLED, TOP_FIVE_ENABLED } from '@plot/core/features.js';
 
-// The Stage B title page. Loaded on demand so the live app's first download does not grow.
-// The Stage B trial-end question (same props as FreePlanChoice).
+// The trial-end question and the title page. Loaded on demand so the first download does not grow.
 const TrialStageBChoice = lazy(() => import('./components/stageB/TrialStageBChoice.jsx'));
 const TitleStageB = lazy(() => import('./components/stageB/TitleStageB.jsx'));
 import { AppContext, useApp } from './hooks/useApp.js';
@@ -78,7 +74,6 @@ export { useApp };
    thousand lines), so each loads when it is first opened. routeChunks.js
    fetches them in idle time straight after first paint, so by the time anyone
    opens a title or presses Cmd/Ctrl+K the code is normally already here. */
-const MediaPanel = lazy(loadMediaPanel);
 const CollectionPanel = lazy(loadCollectionPanel);
 const PersonPanel = lazy(loadPersonPanel);
 const SearchPalette = lazy(loadSearchPalette);
@@ -245,7 +240,7 @@ export default function App() {
     const [{ data }, entitled] = await Promise.all([
       supabase
         .from('profiles')
-        .select('id, region, timezone, first_name, onboarding_complete, guide_channels, streaming_providers, genres, include_kids_content, marketing_emails, digest_prompt_dismissed_at, calendar_token, username, display_name, is_public, is_premium, is_supporter, last_kofi_tip_at, avatar_url, bio, links, home_layout, show_parental_guide, ui_prefs')
+        .select('id, region, timezone, first_name, onboarding_complete, guide_channels, streaming_providers, genres, include_kids_content, marketing_emails, digest_prompt_dismissed_at, calendar_token, username, display_name, is_public, is_premium, avatar_url, bio, links, home_layout, show_parental_guide, ui_prefs')
         .eq('id', userId)
         .maybeSingle(),
       loadPremiumEntitlement(),
@@ -396,7 +391,6 @@ export default function App() {
      Each result goes through useShallowStable: the hooks return a new object
      on every render, and the context value below is only worth memoising if
      the things inside it keep their identity while nothing in them changed. */
-  const broadcastPreferences = useShallowStable(useBroadcastPreferences(user?.id));
   const watchlist    = useShallowStable(useWatchlist(user?.id));
   const privateNotes = useShallowStable(usePrivateNotes(user?.id));
   const watching     = useShallowStable(useWatching(user?.id));
@@ -409,10 +403,6 @@ export default function App() {
   const reminders    = useShallowStable(useReminders(user?.id));
   // Not read while Top 5 is hidden (TOP_FIVE_ENABLED): every surface that draws it is gone.
   const topLists     = useShallowStable(useTopLists(TOP_FIVE_ENABLED ? user?.id : null));
-  // Favourites still load while the heart is hidden (FAVOURITES_ENABLED): My
-  // Lists counts an old favourite towards "started", so skipping the read would
-  // show the activation nudge to someone who has already begun.
-  const favorites    = useShallowStable(useFavorites(user?.id, { watching, watchlist }));
   const customLists  = useShallowStable(useCustomLists(user?.id, { includeShared: SHOW_SHARED_LISTS }));
   // Their free plan keeps Books, Games or Anime: movie and TV controls that add or
   // change are not drawn (the database refuses them). Always false while
@@ -489,7 +479,6 @@ export default function App() {
   // search box opening, the once-a-minute session tick), and each of those
   // redrew every reader in the app.
   const ctx = useMemo(() => ({
-    broadcastPreferences,
     user,
     profile,
     themeMode,
@@ -507,15 +496,15 @@ export default function App() {
     accountValue,
     reminders,
     topLists,
-    favorites,
     customLists,
     refreshProfile,
     uiPrefs,
     screenReadOnly,
+    planAccess,
   }), [
-    broadcastPreferences, user, profile, themeMode, themeFamily, setThemeMode, setThemeFamily,
+    user, profile, themeMode, themeFamily, setThemeMode, setThemeFamily,
     openPanel, closePanel, openSearch, navigateTo, watchlist, privateNotes, watching, history,
-    accountValue, reminders, topLists, favorites, customLists, refreshProfile, uiPrefs, screenReadOnly,
+    accountValue, reminders, topLists, customLists, refreshProfile, uiPrefs, screenReadOnly, planAccess,
   ]);
 
   if (loading) {
@@ -537,7 +526,6 @@ export default function App() {
         profile={profile}
         user={user}
         panelOpen={!!panelItem && !panelClosing}
-        onOpenSearch={openSearch}
       >
         <Outlet />
       </AppShell>
@@ -585,20 +573,8 @@ export default function App() {
       )}
 
       {panelItem && panelItem.type !== 'collection' && panelItem.type !== 'person' && (
-        STAGE_B_ENABLED ? (
-          <Suspense fallback={null}>
-            <TitleStageB
-              itemId={panelItem.id}
-              itemType={panelItem.type}
-              initialListOpen={panelItem.initialListOpen}
-              closing={panelClosing}
-              onClose={closePanel}
-              onBrowse={handleBrowse}
-            />
-          </Suspense>
-        ) : (
-          <LazyOverlay onFail={closePanel}>
-          <MediaPanel
+        <Suspense fallback={null}>
+          <TitleStageB
             itemId={panelItem.id}
             itemType={panelItem.type}
             initialListOpen={panelItem.initialListOpen}
@@ -606,8 +582,7 @@ export default function App() {
             onClose={closePanel}
             onBrowse={handleBrowse}
           />
-          </LazyOverlay>
-        )
+        </Suspense>
       )}
 
       {saveToast && (
@@ -626,9 +601,7 @@ export default function App() {
         />
       )}
       <NoticeToast />
-      {STAGE_B_ENABLED
-        ? <Suspense fallback={null}><TrialStageBChoice userId={user?.id} isPremium={profile ? isPremiumProfile(profile) : null} currentView={currentView} onboarded={profile?.onboarding_complete === true} /></Suspense>
-        : <FreePlanChoice userId={user?.id} isPremium={profile ? isPremiumProfile(profile) : null} currentView={currentView} onboarded={profile?.onboarding_complete === true} />}
+      <Suspense fallback={null}><TrialStageBChoice userId={user?.id} isPremium={profile ? isPremiumProfile(profile) : null} currentView={currentView} onboarded={profile?.onboarding_complete === true} dismissed={uiPrefs.prefs.freeTypeQuestionDismissed} onDismiss={uiPrefs.putFreeTypeQuestionAway} /></Suspense>
       <EpisodeAlertsPrompt userId={user?.id} />
       <StreakToast />
       {PERSON_ALERTS_ENABLED && <FollowToastHost />}

@@ -201,52 +201,6 @@
 
 /* ── My Lists: the "2 new" marker (A4) and "New list" asks which kind (B1) ── */
 
-.smart-new-count { color: var(--accent-text); font-weight: 600; }
-
-.smart-kind-menu {
-  position: absolute;
-  z-index: 100;
-  width: 300px;
-  max-width: calc(100vw - 2rem);
-  box-sizing: border-box;
-  padding: 6px;
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-md);
-}
-.smart-kind {
-  display: flex;
-  gap: 0.75rem;
-  width: 100%;
-  padding: 0.75rem;
-  border: 0;
-  border-radius: 12px;
-  background: transparent;
-  color: var(--text-primary);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.smart-kind:hover,
-.smart-kind:focus-visible { background: var(--surface-sunken); }
-.smart-kind:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.smart-kind-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  flex-shrink: 0;
-  border-radius: 10px;
-  background: var(--surface-sunken);
-}
-.smart-kind:hover .smart-kind-icon,
-.smart-kind:focus-visible .smart-kind-icon { background: var(--surface); }
-.smart-kind-icon svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.smart-kind-text { display: flex; flex-direction: column; gap: 2px; }
-.smart-kind-title { font-size: 0.875rem; font-weight: 600; }
-.smart-kind-body { font-size: 0.78rem; line-height: 1.4; color: var(--text-secondary); }
-
 /* The weekly roll-up switch on a new-discoveries list's page: the builder's
    switch row, under the rules, above the matches. */
 .smart-page-rollup {

@@ -39,5 +39,3 @@
 }
 .activation-nudge-source:hover { background: var(--surface-sunken); }
 .activation-nudge-source:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-/* On History it stands in for the empty state, so it sits in the page flow. */
-.hist-empty-nudge .activation-nudge { margin: 1rem 0 0; }

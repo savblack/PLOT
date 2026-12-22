@@ -6,8 +6,7 @@ import { APP_SHELL } from '../copy/appShell.js';
 import { STAGE_B_NAV_ITEMS } from '@plot/core/navigation.js';
 import { figma } from './figma.js';
 
-// Stage B navigation (behind STAGE_B_ENABLED, so this story is the way to see
-// it while the switch is off): the top bar on desktop, and on phones the top
+// Stage B navigation: the top bar on desktop, and on phones the top
 // bar plus the floating five-icon bar. The profile is made up.
 const noop = () => {};
 const PROFILE = { username: 'sam', display_name: 'Sam', avatar_url: null };

@@ -1,6 +1,6 @@
 // The three covers beside the sign-in and sign-up forms (Figma "Web / Sign in"
 // and "Web / Create account"; Stage B). It takes the place of AuthShelf.jsx
-// while STAGE_B_ENABLED is on, and keeps that shelf's speed rules (issue
+//, and keeps that shelf's speed rules (issue
 // 1596): one TMDB request, nothing fetched on phones where the panel is
 // hidden, and fixed-size tiles so nothing shifts when the posters arrive.
 import { useEffect, useState } from 'react';

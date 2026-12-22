@@ -18,8 +18,7 @@ import './NewsletterUnsubscribePage.css';
  * authority. A GET never unsubscribes anyone (mail scanners and link previews
  * open links), only the button does.
  *
- * This is the digest's consent only. Streaming alert emails have their own page
- * (/email/unsubscribe) and a different token; the two are deliberately not merged.
+ * This is the digest's consent only.
  */
 export default function NewsletterUnsubscribePage() {
   const [params] = useSearchParams();

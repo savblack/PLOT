@@ -2,9 +2,7 @@ import { expect, within } from 'storybook/test';
 import AuthCoversStageB from '../components/stageB/AuthCoversStageB.jsx';
 import { figma } from './figma.js';
 
-// The covers beside the sign-in and sign-up forms in the Stage B look (behind
-// STAGE_B_ENABLED, so this story is the way to see them while the switch is
-// off). Made-up titles: the ids are negative because they are not TMDB ids,
+// The covers beside the sign-in and sign-up forms in the Stage B look. Made-up titles: the ids are negative because they are not TMDB ids,
 // and no artwork is fetched. The form itself (pages/AuthPage.jsx) is not drawn
 // here: it reaches for Supabase, which Storybook has not been given. Its
 // Stage B look is components/stageB/AuthStageB.css.

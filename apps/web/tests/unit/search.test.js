@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ALL_SCOPE_PREFIXES, REACH_CEILING, anilistIsOnTmdb, resultRank, resultReach, weaveCatalogResults } from '@plot/core/search.js';
-import { classifySearchResults, demotePlaceholderTitles, isPlaceholderTitle, matchLibrary, mergeSearchResults, parseSearchQuery, parseSearchScope, pickLeadingMatch, pushRecentSearch, rankSearchResults } from '../../src/utils/search.js';
+import { classifySearchResults, demotePlaceholderTitles, isPlaceholderTitle, matchLibrary, mergeSearchResults, parseSearchQuery, parseSearchScope, pickLeadingMatch, pushRecentSearch, rankSearchResults } from '@plot/core/search.js';
 
 test('classifySearchResults keeps playable movie and tv results', () => {
   const result = classifySearchResults([

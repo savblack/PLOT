@@ -6,8 +6,7 @@ import { STATE_STAGE_B } from '@plot/core/copy/stateStageB.js';
 import { calendarDayLabel, calendarDays, monthTitle, shiftMonth } from '@plot/core/calendarStageB.js';
 import { figma } from './figma.js';
 
-// Calendar (behind STAGE_B_ENABLED, so these stories are the way to see it
-// while the switch is off). Made-up titles: the ids are negative because they
+// Calendar. Made-up titles: the ids are negative because they
 // are not TMDB ids, and no artwork is fetched. "Today" is fixed so the page
 // reads the same every day.
 const C = CALENDAR_STAGE_B;

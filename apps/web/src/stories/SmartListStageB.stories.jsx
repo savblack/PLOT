@@ -8,8 +8,7 @@ import { defaultSmartListRules, normalizeSmartListRules } from '@plot/core/smart
 import { smartListCard } from '@plot/core/smartListStageB.js';
 import { figma } from './figma.js';
 
-// Smart lists and the New smart list dialog (behind STAGE_B_ENABLED, so these
-// stories are the way to see them while the switch is off). Made-up lists and
+// Smart lists and the New smart list dialog. Made-up lists and
 // titles: there are no TMDB ids and no posters, and nothing is saved. Genre
 // ids are TMDB's fixed genre list, not title ids.
 const S = SMART_LIST_STAGE_B;

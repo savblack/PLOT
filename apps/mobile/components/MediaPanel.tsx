@@ -39,12 +39,11 @@ import Loader, { Spinner } from './Loader';
 import SearchField from './SearchField';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tmdb, getTmdbRegion } from '../lib/tmdb';
-import { backdropUrl, posterUrl, logoUrl, Palette, fontFamily, fontSize, spacing, radii } from '../lib/tokens';
+import { backdropUrl, posterUrl, logoUrl, Palette, fontFamily, fontSize, palettes, spacing, radii } from '../lib/tokens';
 import { useTheme } from '../contexts/ThemeContext';
 import { useAppData } from '../contexts/AppDataContext';
 import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
-import { favoriteWords } from '../lib/spelling';
-import { BROWSE_ENABLED, FAVOURITES_ENABLED, TALENT_PAGES_ENABLED, TOP_FIVE_ENABLED } from '@plot/core/features.js';
+import { BROWSE_ENABLED, TALENT_PAGES_ENABLED, TOP_FIVE_ENABLED } from '@plot/core/features.js';
 import { findDuplicateCustomList } from '@plot/core/customLists.js';
 import { cardMetaLine, mediaTypeFromItem, recommendationsFromDetails, titleFromItem } from '@plot/core/media.js';
 import { useMediaPanel } from '../contexts/MediaPanelContext';
@@ -99,15 +98,7 @@ const PANEL_H  = SCREEN_H * 0.92;
 function IconX() {
   // Fixed ink — sits on the light close pill over the backdrop image in both themes
   return (
-    <IconClose size={18} color="#09090B" strokeWidth={2.5} />
-  );
-}
-function IconHeart({ filled }: { filled: boolean }) {
-  const { colors } = useTheme();
-  return (
-    <Svg width={17} height={17} viewBox="0 0 24 24" fill={filled ? colors.accent : 'none'} stroke={filled ? colors.accent : colors.textSecondary} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
-      <Path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-    </Svg>
+    <IconClose size={18} color={palettes.light.textPrimary} strokeWidth={2.5} />
   );
 }
 function IconCheck({ color }: { color?: string }) {
@@ -895,13 +886,12 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const { userId, profile, watchlist, watching, favorites, history, customLists, topLists, privateNotes, screenReadOnly } = useAppData();
+  const { userId, profile, watchlist, watching, history, customLists, topLists, privateNotes, screenReadOnly } = useAppData();
   const art = useUserArtwork();
   const { open: openTitle } = useMediaPanel();
   const router = useRouter();
   const followPerson = useFollowPerson();
   const { notify, confirm, choose, dialog } = useDialog();
-  const fw = favoriteWords(profile?.region);
 
   const [showListSheet, setShowListSheet] = useState(false);
   const [details,   setDetails]   = useState<TMDBDetails | null>(null);
@@ -936,7 +926,6 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
   const isWatching = !isMovie && watching.isWatching(itemId);
   const progress   = watching.getProgress(itemId, itemType);
   const watched    = history.isWatched(itemId, itemType);
-  const isFav      = favorites.isFavorite(itemId, { media_type: itemType, title: details?.title || details?.name });
   const similar    = recommendationsFromDetails(details);
   const isInAnyList = customLists.lists.some((l: any) => customLists.isInList(l.id, itemId, { media_type: itemType, title: details?.title || details?.name }));
   const watchedEntry = history.entries?.find((e: any) => e.tmdb_id === Number(itemId) && e.media_type === itemType);
@@ -1529,17 +1518,6 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
                   </View>}
 
                   <View style={styles.iconGroup}>
-                    {FAVOURITES_ENABLED && (!screenReadOnly || isFav) && (
-                      <TouchableOpacity
-                        style={[styles.iconBtn, isFav && styles.iconBtnFav]}
-                        onPress={() => favorites.toggleFavorite({ ...details, id: itemId, media_type: itemType })}
-                        accessibilityRole="button"
-                        accessibilityLabel={isFav ? fw.pastTitle : fw.noun}
-                        accessibilityState={{ selected: isFav }}
-                      >
-                        <IconHeart filled={isFav} />
-                      </TouchableOpacity>
-                    )}
                     {(!screenReadOnly || isInAnyList) && <TouchableOpacity
                       style={[styles.iconBtn, isInAnyList && styles.iconBtnOn]}
                       onPress={() => { setStatusMenuOpen(false); setShowListSheet(true); }}
@@ -1948,7 +1926,6 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     width: 38, height: 38, borderRadius: 19,
     alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceSunken,
   },
-  iconBtnFav: { backgroundColor: colors.accentDim },
   iconBtnOn: { backgroundColor: colors.accentDim },
   statusMenu: {
     position: 'absolute', top: 44, left: 0, zIndex: 5, minWidth: 160,

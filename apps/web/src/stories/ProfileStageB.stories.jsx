@@ -5,18 +5,16 @@ import { PROFILE_STAGE_B } from '@plot/core/copy/profileStageB.js';
 import { profileCard, profileListCard, profileStats } from '@plot/core/profileStageB.js';
 import { figma } from './figma.js';
 
-// Your own profile (behind STAGE_B_ENABLED, so these stories are the way to
-// see it while the switch is off). Made-up titles: the ids are negative
+// Your own profile. Made-up titles: the ids are negative
 // because they are not TMDB ids, and there are no posters, so each cover shows
 // its title the way the Figma placeholders do. Nothing is saved.
 //
 // The shelves are put together here rather than through profileShelves(),
-// because Favorites is switched off in the live app (FAVOURITES_ENABLED) and
-// the Figma frame draws it.
+// so the stories can pick which ones to draw.
 const P = PROFILE_STAGE_B;
 const noArt = () => null;
 const title = (i, name, extra = {}) => profileCard({ tmdb_id: -i, media_type: 'movie', title: name, poster_path: null, ...extra });
-const FAVORITE_ROWS = [
+const WANT_ROWS = [
   title(1, 'The Long Winter', { media_type: 'tv' }),
   title(2, 'Past Summers'),
   title(3, 'Paper Lanterns', { media_type: 'tv', genre_ids: [16], original_language: 'ja' }),
@@ -29,7 +27,7 @@ const LIST_ROWS = [
 ];
 const HISTORY_ROWS = [title(21, 'Night Shift', { watched_at: '2026-12-03' }), title(22, 'Slow Trains', { watched_at: '2026-11-28' })];
 const FULL = [
-  { id: 'favourites', cards: FAVORITE_ROWS, lists: [], seeAll: 'favourites' },
+  { id: 'want', cards: WANT_ROWS, lists: [], seeAll: null },
   { id: 'lists', cards: [], lists: LIST_ROWS, seeAll: 'lists' },
   { id: 'recent', cards: HISTORY_ROWS, lists: [], seeAll: 'history' },
 ];
@@ -49,7 +47,6 @@ function Preview({ empty = false, loading = false, readOnly = false }) {
         links={empty ? [] : [{ key: 'website', label: 'Website', href: 'https://example.com' }]}
         stats={profileStats({ watchCount: empty ? 0 : 412, followers: empty ? 0 : 48, following: empty ? 0 : 12, own: true })}
         shelves={empty ? [] : FULL}
-        favoritesLabel="Favorites"
         onBack={() => setNote('back')}
         onSettings={() => setNote('settings')}
         onEdit={() => setNote('edit profile')}
@@ -103,7 +100,7 @@ export const ShelvesAndSaving = {
   render: () => <Preview />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getAllByRole('heading', { level: 2 }).map(el => el.textContent)).toEqual(['Favorites', P.shelves.lists, P.shelves.recent]);
+    await expect(canvas.getAllByRole('heading', { level: 2 }).map(el => el.textContent)).toEqual([P.shelves.want, P.shelves.lists, P.shelves.recent]);
     await userEvent.click(canvas.getByRole('button', { name: P.open('The Long Winter') }));
     await expect(canvas.getByText('opened The Long Winter')).toBeInTheDocument();
     // Past Summers starts saved; the bookmark takes it off and puts it back.
@@ -111,8 +108,8 @@ export const ShelvesAndSaving = {
     await expect(save).toHaveAttribute('aria-pressed', 'true');
     save.click();
     await expect(await canvas.findByRole('button', { name: P.save('Past Summers') })).toHaveAttribute('aria-pressed', 'false');
-    await userEvent.click(canvas.getByRole('button', { name: P.seeAllOf('Favorites') }));
-    await expect(canvas.getByText('see all favourites')).toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: P.seeAllOf(P.shelves.recent) }));
+    await expect(canvas.getByText('see all history')).toBeInTheDocument();
     // A history cover says when it was watched.
     await expect(canvas.getByText(P.watchedOn('Dec 3, 2026'))).toBeInTheDocument();
     // A list opens in place and closes again.

@@ -23,6 +23,7 @@ export const INSIGHTS_STAGE_B = {
     night: INSIGHTS_VIEW.statNight,
     stars: INSIGHTS_VIEW.averageStars,
     streak: INSIGHTS_VIEW.statStreak,
+    streakCurrent: INSIGHTS_VIEW.statStreakCurrent,
   },
   streakDays: INSIGHTS_VIEW.streakDays,
   starsValue: (stars) => `${stars}★`,

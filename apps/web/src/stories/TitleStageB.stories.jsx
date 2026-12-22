@@ -6,10 +6,11 @@ import {
   episodeTickPlan, splitTitleOffers, titleDetailRows, titleEpisodeRows, titleFacts, titleSeasonNumbers, titleStageBKind, titleStatus,
 } from '@plot/core/titleStageB.js';
 import { nextRating } from '@plot/core/ratings.js';
+import EpisodeAlertsView from '../components/EpisodeAlertsView.jsx';
+import { StreamingArrivalAskView } from '../components/StreamingArrivalAsk.jsx';
 import { figma } from './figma.js';
 
-// The title page for a movie, a show and an anime (behind STAGE_B_ENABLED, so
-// these stories are the way to see it while the switch is off). Everything is
+// The title page for a movie, a show and an anime. Everything is
 // made up: the ids are negative because they are not TMDB ids, and there is
 // no artwork, so the hero is plain charcoal and each cover shows its title
 // the way the Figma placeholders do. Nothing is saved and nothing is fetched.
@@ -42,7 +43,8 @@ const rec = (id, title, year, kind) => ({ id, media_type: kind === 'movie' ? 'mo
 const RECS = [rec(-21, 'Dark Harbor', '2017', 'tv'), rec(-22, 'The Kitchen Line', '2022', 'tv'), rec(-23, 'Paper Lanterns', '2021', 'anime'), rec(-24, 'Harbor Lights', '2019', 'movie'), rec(-25, 'Slow Trains', '2020', 'tv')];
 const CERTIFICATION = { [FILM.id]: 'PG-13', [SERIES.id]: 'TV-MA', [ANIME_SERIES.id]: 'TV-14' };
 
-function Preview({ details = FILM, mediaType = 'movie', start = {}, state = 'ready', readOnly = false, services = MY_SERVICES }) {
+function Preview({ details = FILM, mediaType = 'movie', start = {}, state = 'ready', readOnly = false, services = MY_SERVICES, withAlerts = false, noOffers = false }) {
+  const [alertsOn, setAlertsOn] = useState(false);
   const [own, setOwn] = useState({ inList: false, isWatching: false, watched: false, dnf: false, rating: 0, ...start });
   const [progress, setProgress] = useState(start.isWatching ? { current_season: 2, current_episode: 4 } : null);
   const [season, setSeason] = useState(null);
@@ -92,7 +94,17 @@ function Preview({ details = FILM, mediaType = 'movie', start = {}, state = 'rea
           onReview: () => {},
         }}
         details={titleDetailRows(details, mediaType)}
-        watch={{ ...splitTitleOffers(OFFERS, services), networks: [], inTheaters: false, region: 'the United States' }}
+        watch={{
+          ...splitTitleOffers(noOffers ? [] : OFFERS, services), networks: [], inTheaters: false, region: 'the United States',
+          arrivalAsk: noOffers ? <StreamingArrivalAskView armed={false} busy={false} failed={false} onAsk={() => {}} /> : null,
+        }}
+        alerts={withAlerts ? (
+          <EpisodeAlertsView
+            title={details.name} on={alertsOn} ready busy={false} error={false} isPremium
+            next={{ when: 'Fri, Jan 9', label: 'S2 E5' }}
+            onToggle={() => setAlertsOn(v => !v)} onSubscribe={() => {}} onDownload={() => {}}
+          />
+        ) : null}
         episodes={isMovie ? null : {
           season: shownSeason,
           seasons,
@@ -138,6 +150,9 @@ export const TvWatching = { render: () => <Preview details={SERIES} mediaType="t
 export const Anime = { render: () => <Preview details={ANIME_SERIES} mediaType="tv" start={{ watched: true, rating: 8 }} /> };
 export const TvNotStarted = { render: () => <Preview details={SERIES} mediaType="tv" services={[]} /> };
 export const ReadOnly = { render: () => <Preview details={SERIES} mediaType="tv" start={{ isWatching: true }} readOnly /> };
+// The alert cards under the episodes (a followed show) and the ask on a film with no offer in the region.
+export const TvWithEpisodeAlerts = { render: () => <Preview details={SERIES} mediaType="tv" start={{ isWatching: true }} withAlerts /> };
+export const FilmNotStreamingYet = { render: () => <Preview noOffers /> };
 export const Loading = { render: () => <Preview state="loading" /> };
 export const LoadError = { render: () => <Preview state="error" /> };
 
@@ -230,5 +245,7 @@ export const ReadOnlyHidesAdding = {
     await userEvent.click(canvas.getByRole('button', { name: T.more }));
     await expect(canvas.getByRole('button', { name: T.clearStatus })).toBeInTheDocument();
     await expect(canvas.queryByRole('button', { name: T.addToList })).toBeNull();
+    // Where the buttons were, one quiet line says why.
+    await expect(canvas.getByText(T.readOnly)).toBeInTheDocument();
   },
 };

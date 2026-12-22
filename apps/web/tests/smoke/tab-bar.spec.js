@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 const url = '/tests/smoke/fixtures/tab-bar.html';
 
-// Stage B (STAGE_B_ENABLED): a top bar with the wordmark, a pill of
+// Stage B: a top bar with the wordmark, a pill of
 // destinations (desktop) and the round Search button; on a phone the same
 // destinations sit in a floating bottom bar, icons only. There is no More
 // button and no sidebar. Destinations are links, not buttons.

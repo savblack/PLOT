@@ -1,6 +1,6 @@
 /* global process */
 import { test, expect } from '@playwright/test';
-import { CUSTOM_LOOKS_ENABLED, PUBLIC_PROFILES_ENABLED, SUPPORT_LINK_ENABLED } from '../../../../packages/core/features.js';
+import { CUSTOM_LOOKS_ENABLED, PUBLIC_PROFILES_ENABLED } from '../../../../packages/core/features.js';
 
 // Set GO_PREMIUM_SHOTS to a folder to also save the review screenshots.
 const SHOTS = process.env.GO_PREMIUM_SHOTS;
@@ -12,7 +12,7 @@ const shot = async (page, name) => {
   await page.screenshot({ path: `${SHOTS}/${name}.png` });
 };
 
-// Stage B (STAGE_B_ENABLED) removed the sidebar, the More drawer and the old
+// Stage B removed the sidebar, the More drawer and the old
 // Settings account card, which were the only three places the Go Premium link
 // (GoPremiumLink.jsx) was drawn. In Stage B the shell is a top bar whose
 // account is the avatar menu (AccountMenu variant "avatar"). So the tests that
@@ -59,14 +59,13 @@ test('phone web: the avatar opens the account menu with the theme, Settings, fee
   for (const mode of ['Light', 'Dark', 'System']) {
     await expect(menu.getByRole('menuitemradio', { name: mode, exact: true })).toBeVisible();
   }
-  // Theme chips, View your profile and the Ko-fi link each sit behind a switch
-  // in @plot/core/features.js. Off, the menu has none of them.
+  // Theme chips and View your profile each sit behind a switch
+  // in @plot/core/features.js. Off, the menu has neither.
   await expect(menu.locator('.account-menu-swatch')).toHaveCount(CUSTOM_LOOKS_ENABLED ? 6 : 0);
   for (const item of ['Settings', 'Give feedback', 'Sign out']) {
     await expect(menu.getByRole('menuitem', { name: item, exact: true })).toBeVisible();
   }
   await expect(menu.getByRole('menuitem', { name: 'View your profile', exact: true })).toHaveCount(PUBLIC_PROFILES_ENABLED ? 1 : 0);
-  await expect(menu.getByRole('menuitem', { name: /Support Plot/ })).toHaveCount(SUPPORT_LINK_ENABLED ? 1 : 0);
 
   // The panel stays on screen.
   const [panel, view] = await page.evaluate(() => [

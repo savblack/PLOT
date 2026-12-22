@@ -1,6 +1,6 @@
 // Library (Figma "Web / Library" and "Mobile / Library"; Stage B). Render
 // only: LibraryStageB.jsx owns the data, so Storybook can draw every state.
-// Shown at /my-lists while STAGE_B_ENABLED is on.
+// Shown at /my-lists.
 //
 // Kind chips, then one tab per shelf with its count (Want to watch, Watching,
 // Watched, Lists), as a grid of covers or as rows.
@@ -72,6 +72,7 @@ function ListCard({ card, onOpen, art }) {
 /**
  * @param {{
  *   kind: import('@plot/core/libraryStageB.js').LibraryKind,
+ *   readOnlyKinds?: string[],
  *   onKind: (kind: any) => void,
  *   tab: import('@plot/core/libraryStageB.js').LibraryTab,
  *   onTab: (tab: any) => void,
@@ -97,7 +98,7 @@ function ListCard({ card, onOpen, art }) {
  * }} props  `hasAny` says the shelf holds something before the kind chip is applied. `onNewList` and `onUnsave` are null on a read-only account.
  */
 export default function LibraryStageBView({
-  kind, onKind, tab, onTab, counts, items, lists, hasAny, loading, view, onView, sort, onSort, onNewList, newListRef, more = null,
+  kind, readOnlyKinds = [], onKind, tab, onTab, counts, items, lists, hasAny, loading, view, onView, sort, onSort, onNewList, newListRef, more = null,
   onOpen, onUnsave, onOpenList, onEmptyAction = null, failed = false, onRetry = null, art = (path, size) => (path ? posterUrl(path, size) : null),
 }) {
   const onLists = tab === 'lists';
@@ -127,7 +128,7 @@ export default function LibraryStageBView({
 
       <div className="lb-chips" role="radiogroup" aria-label={L.kindsLabel}>
         {LIBRARY_KINDS.map(id => (
-          <button key={id} type="button" role="radio" aria-checked={kind === id} className={`lb-chip${kind === id ? ' is-on' : ''}`} onClick={() => onKind(id)}>{L.kinds[id]}</button>
+          <button key={id} type="button" role="radio" aria-checked={kind === id} className={`lb-chip${kind === id ? ' is-on' : ''}`} onClick={() => onKind(id)}>{L.kinds[id]}{readOnlyKinds.includes(id) && <span className="lb-chip-tag">{L.readOnlyTag}</span>}</button>
         ))}
       </div>
 

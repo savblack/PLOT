@@ -13,12 +13,10 @@ export type NavIconName =
   | 'lists'
   | 'history'
   | 'insights'
-  | 'guide'
   | 'new-releases'
   | 'tonight'
   | 'settings'
   | 'feedback'
-  | 'support'
   | 'requests'
   | 'notifications';
 
@@ -77,13 +75,6 @@ export default function NavGlyph({ name, color }: { name: NavIconName; color: st
           <Polyline points="12,7 12,12 15,14" />
         </Glyph>
       );
-    case 'guide':
-      return (
-        <Glyph color={color}>
-          <Rect x={2} y={7} width={20} height={14} rx={2} ry={2} />
-          <Polyline points="17 2 12 7 7 2" />
-        </Glyph>
-      );
     case 'new-releases':
       return (
         <Glyph color={color}>
@@ -116,12 +107,6 @@ export default function NavGlyph({ name, color }: { name: NavIconName; color: st
         <Glyph color={color}>
           <Path d="M21 14a3 3 0 0 1-3 3H8l-5 4V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3Z" />
           <Path d="M12 7.5v6M9 10.5h6" />
-        </Glyph>
-      );
-    case 'support':
-      return (
-        <Glyph color={color}>
-          <Path d="M20.8 5.6a5.4 5.4 0 0 0-7.7 0L12 6.7l-1.1-1.1a5.4 5.4 0 1 0-7.7 7.7l8.8 8.7 8.8-8.7a5.4 5.4 0 0 0 0-7.7Z" />
         </Glyph>
       );
     case 'requests':

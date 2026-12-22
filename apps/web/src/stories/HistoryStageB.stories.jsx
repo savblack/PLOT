@@ -5,8 +5,7 @@ import { HISTORY_STAGE_B } from '@plot/core/copy/historyStageB.js';
 import { historyMonths } from '@plot/core/historyStageB.js';
 import { figma } from './figma.js';
 
-// History (behind STAGE_B_ENABLED, so these stories are the way to see it
-// while the switch is off). Made-up titles: the ids are negative because they
+// History. Made-up titles: the ids are negative because they
 // are not TMDB ids, and there are no posters. Nothing is saved.
 const H = HISTORY_STAGE_B;
 const noArt = () => null;

@@ -1,6 +1,6 @@
 // Insights (Figma "Web / Insights" and "Mobile / Insights"; Stage B). Render
 // only: InsightsStageB.jsx owns the data, so Storybook can draw every state.
-// Shown at /insights while STAGE_B_ENABLED is on.
+// Shown at /insights.
 //
 // Five tiles, how the watching splits by kind, the genres watched most, which
 // days, compared with your usual, and hot takes. Every account sees all of it.
@@ -103,7 +103,7 @@ export default function InsightsStageBView({
             {summary.tiles.map(tile => (
               <li key={tile.id} className="in-tile">
                 <span className="in-tile-value">{tileValue(tile)}</span>
-                <span className="in-tile-label">{I.tiles[tile.id]}</span>
+                <span className="in-tile-label">{I.tiles[tile.id === 'streak' && tile.kind === 'current' ? 'streakCurrent' : tile.id]}</span>
                 {tile.delta != null && <span className="in-tile-delta">{tile.id === 'stars' ? I.deltaStars(tile.delta) : I.deltaTitles(tile.delta)}</span>}
               </li>
             ))}

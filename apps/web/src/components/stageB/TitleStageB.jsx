@@ -1,6 +1,6 @@
 // The title page: the data and the saves behind TitleStageBView.jsx. It takes
 // MediaPanel's props, so App.jsx mounts it in MediaPanel's place for a movie
-// or a show while STAGE_B_ENABLED is on. Every write is the one MediaPanel
+// or a show. Every write is the one MediaPanel
 // makes (watchlist, watching and history from useApp(), through
 // @plot/core/mediaStatus.js), so the same analytics events fire. TITLE_VIEWED
 // is sent by App.jsx when the title opens, not here.
@@ -11,14 +11,14 @@ import { markMediaAsWatched, moveSavedShowToWatching } from '@plot/core/mediaSta
 import { offersFromTmdb, networksFromDetails, regionDisplayName } from '@plot/core/availability.js';
 import { signupLinkFor, signupLinkClickProps } from '@plot/core/signupLinks.js';
 import { movieGuide, tvGuide } from '@plot/core/parentalGuide.js';
+import { PERSON_ALERTS_ENABLED } from '@plot/core/features.js';
+import { showStreamingArrivalAsk } from '@plot/core/useStreamingAlerts.js';
 import { useEpisodeWatches } from '@plot/core/useEpisodeWatches.js';
 import { getLastSeasonNumber, isSeriesComplete } from '@plot/core/watchingProgress.js';
 import { pickKind } from '@plot/core/onboardingPick5.js';
 import { nextRating } from '@plot/core/ratings.js';
 import { clearUndo } from '@plot/core/undo.js';
 import { localDateStr } from '@plot/core/date.js';
-import { favoriteWords } from '@plot/core/spelling.js';
-import { FAVOURITES_ENABLED } from '@plot/core/features.js';
 import {
   episodeTickPlan, splitTitleOffers, titleDetailRows, titleEpisodeRows, titleFacts, titleInTheaters,
   titleOpeningSeason, titleSeasonNumbers, titleStageBKind, titleStatus,
@@ -32,7 +32,11 @@ import { backdropUrl, logoUrl, posterUrl } from '../../utils/images.js';
 import { track, EVENTS, captureException } from '../../lib/analytics.js';
 import ConfirmModal from '../ConfirmModal.jsx';
 import ResponsiveDialog from '../ResponsiveDialog.jsx';
-import { EpisodeGuide } from '../MediaPanel.jsx';
+import { EpisodeGuide } from '../EpisodeGuide.jsx';
+import EpisodeAlertsCard from '../EpisodeAlertsCard.jsx';
+import { SeasonReadyAlert } from '../PremiumAlertButtons.jsx';
+import StreamingAlertsCard from '../StreamingAlertsCard.jsx';
+import StreamingArrivalAsk from '../StreamingArrivalAsk.jsx';
 import TitleStageBView, { TitleListsDialog, TitleReviewDialog } from './TitleStageBView.jsx';
 
 const T = TITLE_STAGE_B;
@@ -102,7 +106,7 @@ function useSeasonEpisodes(tvId, season) {
 }
 
 export default function TitleStageB({ itemId, itemType, initialListOpen = false, closing, onClose }) {
-  const { watchlist, watching, history, favorites, customLists, user, profile, openPanel, screenReadOnly } = useApp();
+  const { watchlist, watching, history, customLists, user, profile, openPanel, screenReadOnly } = useApp();
   const { shareTitle, copied } = useShareTitle();
   const isMovie = itemType === 'movie';
   const { details, watch, certification, state, retry } = useTitleDetails(itemId, itemType, profile?.region);
@@ -288,11 +292,8 @@ export default function TitleStageB({ itemId, itemType, initialListOpen = false,
     if (!ok && !list.on) setListError(T.listsError);
     setListBusy(null);
   };
-  const isFavorite = favorites.isFavorite(itemId);
-  const favoriteLabels = favoriteWords(profile?.region);
   const menu = [
     !screenReadOnly && { label: T.addToList, onClick: () => { setListError(''); setListsOpenFor(titleKey); } },
-    FAVOURITES_ENABLED && (!screenReadOnly || isFavorite) && { label: isFavorite ? favoriteLabels.un : favoriteLabels.noun, onClick: () => favorites.toggleFavorite(item) },
     // A show can be marked watched without being started first.
     !isMovie && !screenReadOnly && (status === 'none' || status === 'want') && { label: T.markWatched, onClick: () => run(() => logWatched(false)) },
     // A saved title's "Want to watch" button is hidden once it is being watched or is watched.
@@ -347,6 +348,15 @@ export default function TitleStageB({ itemId, itemType, initialListOpen = false,
           logo: (path) => (path ? (path.startsWith('http') ? path : logoUrl(path, 'w45')) : null),
           signupFor: (offer) => signupLinkFor({ offer, region: watch.region }),
           onSignup: (offer, link) => setSignup({ offer, link }),
+          // A film with no offer in the viewer's region: ask to be told when one arrives.
+          arrivalAsk: showStreamingArrivalAsk(itemType, hasOffers) && !screenReadOnly && details ? (
+            <StreamingArrivalAsk
+              userId={user?.id}
+              movie={details}
+              inList={inList}
+              onAdd={() => watchlist.addToList({ ...details, id: itemId, media_type: 'movie' }, { source: 'streaming_arrival_ask' })}
+            />
+          ) : null,
         }}
         episodes={isMovie || season == null ? null : {
           season,
@@ -363,6 +373,15 @@ export default function TitleStageB({ itemId, itemType, initialListOpen = false,
           onTick: tick,
           onAll: () => setGuideOpen(true),
         }}
+        alerts={details && (
+          isMovie ? (inList && <StreamingAlertsCard movie={details} />) : (
+            <>
+              {(inList || isWatching) && <EpisodeAlertsCard show={details} />}
+              {/* Season-ready alerts are Premium and off with PERSON_ALERTS_ENABLED, as before. */}
+              {PERSON_ALERTS_ENABLED && <SeasonReadyAlert show={details} />}
+            </>
+          )
+        )}
         similar={{
           items: similar,
           isSaved: (rec) => watchlist.isInList(rec.id),

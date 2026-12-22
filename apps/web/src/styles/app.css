@@ -19,24 +19,6 @@ svg { stroke-width: 1.5; }
   position: relative;
 }
 
-/* ── Top Header ─────────────────────────────── */
-.app-header {
-  position: fixed;
-  top: 0;
-  left: var(--sidebar-w);
-  right: 0;
-  z-index: 200;
-  height: calc(var(--header-h) + env(safe-area-inset-top, 0px));
-  padding-top: env(safe-area-inset-top, 0px);
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-left: 1rem;
-  padding-right: 1rem;
-}
-
 .app-page-title {
   position: absolute;
   left: 50%;
@@ -53,20 +35,6 @@ svg { stroke-width: 1.5; }
   user-select: none;
   line-height: 1;
   pointer-events: none;
-}
-
-.header-start,
-.header-end {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  flex-shrink: 0;
-  min-width: 34px;
-}
-
-/* Group the right-hand actions (bell + search) tightly together. */
-.header-end {
-  gap: 0.1rem;
 }
 
 .icon-btn {
@@ -195,25 +163,6 @@ svg { stroke-width: 1.5; }
   to   { opacity: 1; }
 }
 
-.nav-drawer {
-  position: fixed;
-  top: 0;
-  left: 0;
-  bottom: 0;
-  z-index: 310;
-  width: min(300px, 85vw);
-  background: var(--surface);
-  border-right: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  transform: translateX(-100%);
-  transition: transform 0.28s cubic-bezier(0.23, 1, 0.32, 1);
-  will-change: transform;
-}
-.nav-drawer.open {
-  transform: translateX(0);
-}
-
 .nav-drawer-header {
   display: flex;
   align-items: center;
@@ -239,11 +188,6 @@ svg { stroke-width: 1.5; }
   flex-direction: column;
   padding: 0.75rem 0;
   overflow-y: auto;
-}
-
-.nav-drawer-footer {
-  border-top: 1px solid var(--border);
-  padding: 0.75rem 0;
 }
 
 .nav-drawer-item {
@@ -327,18 +271,12 @@ svg { stroke-width: 1.5; }
      share --gut with the section headers under it. Nothing else depended on the
      bar: the sticky sub-tab bars pin to top: 0 of .app-main, which was always
      the scroll container rather than the header. */
-  .app-header,
-  .nav-drawer,
   .nav-drawer-overlay {
     display: none;
   }
 
   /* This hairline used to continue the header's in one line across the window.
      With no header to meet, it stops in mid-air. */
-  .app-sidebar-brand {
-    border-bottom: none;
-  }
-
   /* Visually hidden, same recipe as .sr-only (base.css). */
   .app-page-heading {
     display: block;
@@ -363,17 +301,12 @@ svg { stroke-width: 1.5; }
   /* A toolbar row with nothing in it takes no room. History's holds the year
      switcher only when there is more than one year; My Lists' holds the phone
      filter pill, which is hidden here. */
-  .app-main-inner .hist-toolbar--heading:has(> .hist-toolbar-controls:empty),
-  .app-main-inner .mylists-page .hist-toolbar { display: none; }
-
   /* Toolbar rows that do hold controls (Settings, Notifications, Your People)
      start on the line too, not 12px under it. */
   .app-main-inner .hist-toolbar { padding-top: 0; }
 
   /* Library's Lists / History switch is the page's first row here, so it sits
      on that line and leaves the usual gap before the page under it. */
-  .app-main-inner .library-tabs { padding-top: 0; padding-bottom: 1rem; }
-
   /* Sub-pages and the profile carried their own top padding on top of the
      shell's. Scoped to .app-main-inner so it outranks those pages' own
      stylesheets, which load after this one. */
@@ -382,61 +315,6 @@ svg { stroke-width: 1.5; }
   .app-main-inner .import-page { padding-top: 0; }
   .app-main-inner .pp-intro,
   .app-main-inner .pp-section-page-head { padding-top: 0; }
-}
-
-.app-sidebar-brand {
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
-  height: var(--header-h);
-  padding: 0 1.25rem;
-  border: none;
-  border-bottom: 1px solid var(--border);
-  background: transparent;
-  cursor: pointer;
-}
-.app-sidebar-collapse-rail {
-  position: absolute;
-  top: 1.5rem;
-  right: 0;
-  z-index: 2;
-  width: 20px;
-  height: 36px;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-right: 0;
-  border-radius: var(--radius-md) 0 0 var(--radius-md);
-  background: var(--surface);
-  color: var(--text-primary);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.app-sidebar-collapse-rail svg {
-  width: 13px;
-  height: 13px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.app-sidebar-brand-text {
-  font-family: var(--font-display);
-  font-weight: 700;
-  letter-spacing: var(--font-display-tracking);
-  font-size: 1.7rem;
-  line-height: 1;
-  color: var(--text-primary);
-  user-select: none;
-}
-
-.app-sidebar-nav {
-  display: flex;
-  flex-direction: column;
-  padding: 0.75rem 0;
-  overflow-y: auto;
 }
 
 .app-sidebar-foot {
@@ -486,20 +364,6 @@ svg { stroke-width: 1.5; }
   white-space: nowrap;
 }
 
-.app-sidebar-badge {
-  margin-left: auto;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--accent-text);
-  color: var(--surface);
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 18px;
-  text-align: center;
-  flex-shrink: 0;
-}
-
 .app-sidebar-avatar {
   width: 24px;
   height: 24px;
@@ -516,17 +380,6 @@ svg { stroke-width: 1.5; }
 
 /* Desktop sidebar: navigation scrolls; the profile row (and its account menu) stays pinned. */
 .app-sidebar { overflow: hidden; }
-.app-sidebar-brand { gap: 12px; min-height: 80px; height: 80px; border-bottom: 0; }
-.app-sidebar-beta {
-  padding: 3px 8px;
-  border: 1px solid var(--accent-secondary-fill);
-  border-radius: var(--radius-pill);
-  background: var(--accent-secondary-fill);
-  color: var(--on-accent-secondary-fill);
-  font-size: 0.6875rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
 /* The Premium marker (PremiumMark.jsx): a solid spark in the accent's text
    shade. One size, no chip behind it. In a nav row it sits at the far end. */
 .premium-mark {
@@ -546,13 +399,9 @@ svg { stroke-width: 1.5; }
 .app-sidebar-verified { flex-shrink: 0; width: 15px; height: 15px; }
 .app-sidebar-profile-name { display: flex; align-items: center; gap: 5px; min-width: 0; }
 .app-sidebar-profile-name .app-sidebar-label { min-width: 0; }
-.app-sidebar-scroll { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; }
-.app-sidebar-nav { padding: 8px 12px 24px; overflow: visible; flex-shrink: 0; align-items: stretch; }
-.app-sidebar-nav > .app-sidebar-item:first-child { margin-bottom: 10px; }
 .app-sidebar-item { width: auto; max-width: 100%; border-radius: var(--radius-md); padding: 10px 12px; gap: 12px; }
 /* Page rows are links (Cmd-click opens a new tab); they look like the button rows. */
 a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
-.app-sidebar-nav > .app-sidebar-item { width: 100%; }
 .app-sidebar-item:hover,
 .app-sidebar-item.active { background: var(--surface-sunken); color: var(--text-primary); }
 .app-sidebar-item.active { font-weight: 600; }
@@ -560,12 +409,6 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
    role), so active reads differently from hover, which shares the sunken
    cream. The label stays charcoal. */
 .app-sidebar-item.active > svg { color: var(--accent); }
-.app-sidebar-kbd {
-  margin-left: auto; padding: 2px 6px; border-radius: 6px;
-  background: var(--surface-sunken); color: var(--text-secondary);
-  font: inherit; font-size: 0.6875rem; font-weight: 600; white-space: nowrap;
-}
-.app-sidebar-item:is(:hover, .active) .app-sidebar-kbd { background: var(--surface); }
 .app-sidebar-label { font-size: 0.9rem; font-weight: 550; }
 .app-sidebar-item svg { stroke-width: 1.7; }
 .app-sidebar :is(button, a):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -577,68 +420,10 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
 .app-sidebar-profile .app-sidebar-avatar { width: 34px; height: 34px; border: 1px solid var(--border-strong); }
 
 @media (min-width: 1024px) {
-  .app-shell.sidebar-collapsed {
-    --sidebar-w: 80px;
-  }
-  .app-shell.sidebar-collapsed.panel-docked {
-    --gut: 2rem;
-  }
-  .sidebar-collapsed .app-sidebar {
-    overflow: visible;
-  }
-  .sidebar-collapsed .app-sidebar-collapse-rail {
-    right: -20px;
-    border-right: 1px solid var(--border);
-    border-left: 0;
-    border-radius: 0 var(--radius-md) var(--radius-md) 0;
-  }
-  .app-header,
   .app-main {
     transition: left 0.2s var(--ease), right 0.3s var(--ease);
   }
-  .sidebar-collapsed .app-sidebar-brand {
-    justify-content: center;
-    padding-inline: 8px;
-    gap: 0;
   }
-  .sidebar-collapsed .app-sidebar-beta,
-.sidebar-collapsed .app-sidebar-badge {
-    display: none;
-  }
-  .sidebar-collapsed .app-sidebar-nav,
-  .sidebar-collapsed .app-sidebar-foot {
-    padding-inline: 12px;
-  }
-  .sidebar-collapsed .app-sidebar-item {
-    justify-content: center;
-    padding-inline: 10px;
-    gap: 0;
-  }
-  .sidebar-collapsed :is(.app-sidebar-label, .app-sidebar-profile-copy) {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
-  }
-  .sidebar-collapsed .app-sidebar-profile .app-sidebar-avatar {
-    width: 30px;
-    height: 30px;
-  }
-}
-
-/* Sign out — a terminal action, set apart from navigation items */
-.nav-drawer-item--signout {
-  color: var(--text-muted);
-}
-.nav-drawer-item--signout:hover {
-  color: var(--danger);
-  background: var(--danger-dim);
-}
 
 /* guide-filter-bar removed — filters now live inside .sub-tabs-filters */
 
@@ -869,7 +654,6 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
   --ranked-card-w: calc(var(--poster-w) + var(--rank-cut-size) * 0.2);
   width: var(--ranked-card-w);
 }
-.media-card--ranked .card-fav-btn { left: calc(var(--rank-cut-size) * 0.2 + 6px); }
 
 /* The actual "view details" control — a real button so Fav/Save (real
    buttons anchored to .media-card, not nested inside this one) never end up
@@ -986,41 +770,6 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
   fill: white;
   stroke: white;
 }
-
-/* Poster-card favourite (heart) — sits in the former type-chip slot (top-left) */
-.card-fav-btn {
-  position: absolute;
-  top: 6px;
-  left: 6px;
-  width: 28px;
-  height: 28px;
-  border: none;
-  background: transparent;
-  color: #fff;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  opacity: 0;
-  transition: opacity 0.15s ease, transform 0.15s ease;
-}
-.card-fav-btn svg {
-  width: 15px;
-  height: 15px;
-  stroke: currentColor;
-  fill: none;
-  stroke-width: 2.5;
-  filter: drop-shadow(0 1px 3px rgba(0,0,0,0.65));
-}
-.card-fav-btn:hover { transform: scale(1.1); }
-.media-card:hover .card-fav-btn,
-.media-card:focus-within .card-fav-btn { opacity: 1; }
-/* Same rule as .card-save-btn.saved above: an active favourite shows itself
-   without needing hover. Its absence here meant hearting a poster card left no
-   visible trace until you pointed at it again. */
-.card-fav-btn.faved { color: var(--accent); opacity: 1; }
-.card-fav-btn.faved svg { fill: var(--accent); stroke: var(--accent); }
 
 /* Inside a numeral frame the poster's bottom margin would be trapped by the
    frame's own clipping, and the frame — not the poster — would be what the
@@ -1559,15 +1308,6 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
   margin-top: 1px;
 }
 
-/* ── Calendar page ─────────────────────────────────────────────────────────
-   Heading row is the shared .page-toolbar (see Home). Under it, "My dates" is
-   two columns: a fixed side panel (two mini months in a card, then a plain
-   list of the months after them) and one continuous stream of days from today
-   onward. No paging anywhere; the side panel only scrolls the stream. */
-.cal-page {
-  padding: 0 var(--gut) 2rem;
-}
-
 /* Scope toggle: a two-option segmented control. */
 .cal-scope {
   display: flex;
@@ -1626,7 +1366,6 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
 /* The side-column card. One rule for the Calendar's mini cards and History's
    (and so My Lists' and Just Decide's) cards; the Calendar's
    only difference is a roomier gap, set below. */
-.cal-mini-card,
 .hist-card {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -1636,94 +1375,6 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
   flex-direction: column;
   gap: 14px;
 }
-.cal-mini-card { gap: 18px; }
-.cal-mini {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-.cal-mini-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 28px;
-  padding-left: 4px;
-}
-.cal-mini-name {
-  font-family: var(--font-display);
-  font-weight: 700;
-  letter-spacing: var(--font-display-tracking);
-  font-size: 18px;
-  color: var(--text-primary);
-}
-.cal-mini-nav { display: flex; gap: 2px; }
-.cal-mini-btn {
-  width: 28px;
-  height: 28px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
-  transition: background 0.12s ease, color 0.12s ease;
-}
-.cal-mini-btn:hover { background: var(--surface-raised); color: var(--text-primary); }
-.cal-mini-btn svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.cal-mini-grid {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 2px;
-}
-.cal-mini-wd {
-  text-align: center;
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--text-muted);
-  padding-bottom: 2px;
-}
-.cal-mini-day {
-  position: relative;
-  height: 30px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--text-primary);
-  cursor: pointer;
-  padding: 0;
-  transition: background 0.12s ease;
-  -webkit-tap-highlight-color: transparent;
-}
-.cal-mini-day:hover { background: var(--surface-raised); }
-.cal-mini-day:disabled { cursor: default; color: var(--text-muted); }
-.cal-mini-day:disabled:hover { background: transparent; }
-.cal-mini-day--today,
-.cal-mini-day--today:hover,
-.cal-mini-day--today:disabled {
-  background: var(--accent-dim);
-  color: var(--accent-text);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 34%, var(--border));
-  font-weight: 600;
-}
-.cal-mini-dot {
-  position: absolute;
-  bottom: 3px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--accent);
-}
-.cal-mini-day--today .cal-mini-dot { background: var(--accent); }
-
 /* Show / Genre filter rows under the mini months. Same row metrics as a
    plain list: 14px name, 11px 4px padding, hairline between rows. */
 .cal-filter {
@@ -1837,141 +1488,25 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
   letter-spacing: -0.04em;
   color: var(--text-primary);
 }
-.cal-stream-wd {
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
 .cal-stream-rows {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
 }
-.cal-stream-row {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 12px 4px;
-  border-bottom: 1px solid var(--border);
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-.cal-stream-row:last-child { border-bottom: 0; }
-.cal-stream-row:hover .cal-stream-title { color: var(--accent-text); }
-.cal-stream-row--no-link { cursor: default; }
-.cal-stream-row--no-link:hover .cal-stream-title { color: var(--text-primary); }
-.cal-stream-row--loading { opacity: 0.6; pointer-events: none; }
-.cal-stream-poster {
-  width: 48px;
-  height: 72px;
-  flex-shrink: 0;
-  border-radius: 8px;
-  overflow: hidden;
-  background: var(--surface-raised);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-muted);
-}
-.cal-stream-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.cal-stream-poster svg { width: 20px; height: 20px; }
-.cal-stream-info {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.cal-stream-title {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--text-primary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  transition: color 0.12s ease;
-}
-.cal-stream-sub  { font-size: 13px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cal-stream-meta { font-size: 12px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cal-stream-behind {
-  display: inline-flex;
-  align-items: center;
-  flex-shrink: 0;
-  padding: 3px 8px;
-  border-radius: 10px;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--accent-text);
-  background: var(--accent-dim);
-  border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--border));
-  white-space: nowrap;
-}
-.cal-stream-chev {
-  width: 32px;
-  height: 32px;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-muted);
-}
-.cal-stream-chev svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-
 /* ── All releases: a poster rail per day ── */
 .cal-stream--rail .cal-stream-group { gap: 6px; }
 .cal-stream--rail .cal-stream-month { padding-bottom: 8px; }
 .cal-stream--rail .cal-stream-month + .cal-stream-day { border-top: 0; }
 .cal-stream--rail .cal-stream-day { padding-top: 14px; }
 .cal-stream--rail .cal-stream-gutter { padding-top: 4px; }
-.cal-release-rail {
-  min-width: 0;
-  display: flex;
-  gap: 16px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  padding: 0 0 18px;
-  cursor: grab;
-  user-select: none;
-}
-.cal-release-rail::-webkit-scrollbar { display: none; }
-.cal-release-rail:active { cursor: grabbing; }
-/* The rail's arrows sit top-right of the rail body on their own 28px line,
-   so they never cover a poster; a day whose rail fits keeps the line (so the
-   posters of neighbouring days align) but shows nothing in it. */
-.cal-release-body {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.cal-release-arrows {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0;
-  height: 28px;
-  margin-right: -6px;
-}
-.cal-release-arrows .rail-arrow { width: 28px; height: 28px; }
-.cal-release-arrows .rail-arrow svg { width: 16px; height: 16px; }
-@media (hover: hover) and (pointer: fine) {
-  .cal-release-arrows .rail-arrow { display: inline-flex; }
-}
 .cal-stream--rail .cal-stream-day { padding-top: 16px; }
 .cal-stream--rail .cal-stream-gutter { padding-top: 36px; }
-
-.cal-suggest-inline { max-width: 480px; margin-bottom: 24px; }
 
 @media (min-width: 1024px) {
   .cal-side { display: flex; }
   /* The side column carries the suggest card once it shows. */
-  .cal-suggest-inline { display: none; }
-}
+  }
 
 @media (max-width: 599px) {
   .page-toolbar.cal-toolbar {
@@ -1985,13 +1520,7 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
   .cal-stream-day { gap: 12px; }
   .cal-stream-gutter { width: 36px; }
   .cal-stream-num { font-size: 28px; }
-  .cal-stream-row { gap: 12px; padding: 12px 0; flex-wrap: wrap; }
-  .cal-stream-title,
-  .cal-stream-sub,
-  .cal-stream-meta { white-space: normal; overflow-wrap: anywhere; }
-  .cal-stream-chev { width: 16px; }
-  .cal-stream-behind { margin-left: 60px; }
-}
+  }
 
 /* ═══════════════════════════════════════
    LIST ROWS (Watchlist + History)
@@ -2296,12 +1825,6 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
   stroke-linecap: round;
 }
 
-/* The Tag sits beside the display-font list name: back to body type, centred on the name. */
-.list-cover-name .mylists-public-badge {
-  align-self: center;
-  font-family: var(--font-sans);
-  letter-spacing: 0;
-}
 .mylists-rename {
   display: flex;
   gap: 0.5rem;
@@ -2603,10 +2126,6 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
   transition: color 0.15s ease;
 }
 
-/* My Lists holds a lot of headings: five sections and a name under every
-   cover. Both are a step smaller here than on Home, so the posters lead. */
-.mylists-page .discover-section-title { font-size: 1.05rem; }
-.mylists-page .list-cover-name { font-size: 1rem; }
 /* A section's heading folds it shut. The chevron points down while open. */
 .section-fold-btn {
   display: inline-flex;
@@ -2636,45 +2155,6 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
 .section-fold-btn:hover svg { color: var(--text-secondary); }
 .section-fold-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
 @media (prefers-reduced-motion: reduce) { .section-fold-btn svg { transition: none; } }
-
-/* ── My Lists: the Calendar/History two-column shell ──
-   The page is .hist-page, so it owns the gutter; the blocks inside the stream
-   drop the one they carry for the full-bleed layout they used to have. The
-   left column is the list index (.mylists-jump) over the shared Show/Genre
-   filter rows, and it hides itself below the sidebar breakpoint, where the
-   filters return as the fixed mobile control bar. */
-.mylists-side { gap: 24px; }
-.mylists-jump { gap: 10px; padding: 14px 12px 6px; }
-.mylists-jump-count { font-size: 12px; color: var(--text-muted); flex-shrink: 0; }
-.mylists-jump .cal-filter-row:hover .mylists-jump-count { color: var(--text-secondary); }
-.mylists-jump-more .cal-filter-name { color: var(--accent-text); }
-.mylists-jump-more .cal-filter-chev { color: var(--accent-text); }
-
-.mylists-stream .discover-sections { padding-bottom: 0; }
-.mylists-stream .discover-section-header,
-.mylists-stream .list-covers,
-.mylists-stream .mylists-grid { padding-left: 0; padding-right: 0; }
-/* The phone's Top 5 is a horizontal shelf, so it keeps running to the window
-   edge instead of stopping at the page gutter the way the grids do. */
-.mylists-stream .top5 { margin-inline: calc(-1 * var(--gut)); padding-inline: var(--gut); }
-
-@media (min-width: 1024px) {
-  /* Match Calendar's top row: the search sits on the right. */
-  .mylists-page .hist-toolbar {
-    justify-content: flex-end;
-    padding: 0;
-    margin-bottom: 1.5rem;
-  }
-  /* Four covers fit the full window, not a column 264px narrower than it. */
-  .mylists-stream .list-covers { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2.25rem 2rem; }
-  .mylists-stream .top5 { margin-inline: 0; padding-inline: 0; }
-}
-/* Customize in the top bar is the phone's way in; at sidebar widths the
-   Jump to card has it. */
-@media (max-width: 1023px) {
-  .mylists-page .hist-toolbar-controls { width: 100%; }
-  .mylists-page .hist-search { width: 100%; }
-}
 
 /* ── A list's own page: optional filters + responsive collection ── */
 .list-page { display: flex; flex-direction: column; padding: 0 var(--gut) 3rem; }
@@ -2726,14 +2206,11 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
   border: 0; padding: 0; background: transparent; color: #fff; cursor: pointer; pointer-events: auto;
   opacity: 0; transition: opacity .15s ease, transform .15s ease;
 }
-.mylists-card-action--favorite { left: 7px; }
 .mylists-card-action--bookmark { right: 7px; }
 .mylists-card-action svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 3px rgba(0,0,0,.75)); }
 .mylists-card:hover .mylists-card-action, .mylists-card:focus-within .mylists-card-action, .mylists-card-action.active { opacity: 1; }
 /* Saved is the solid glyph, in the same white as the outline (design audit
-   pick 2.1: quiet, outline then solid). Only the favourite heart takes the
-   accent, which is one of its approved roles. */
-.mylists-card-action--favorite.active { color: var(--accent); }
+   pick 2.1: quiet, outline then solid). */
 .mylists-card-action:hover { transform: scale(1.1); }
 .mylists-card-indicators { width: 100%; aspect-ratio: 2/3; }
 .mylists-card-indicator {
@@ -2782,8 +2259,7 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
    the people list beside the sample; closing the title brings it back. */
 @media (min-width: 1280px) and (max-width: 1799px) {
   .app-shell.panel-docked .list-page-side,
-  .app-shell.panel-docked .home-side,
-  .app-shell.panel-docked .to-side { display: none; }
+.app-shell.panel-docked .to-side { display: none; }
   .app-shell.panel-docked .list-page-body { display: block; }
 }
 @media (max-width: 1023px) {
@@ -2859,92 +2335,6 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
    UP NEXT — the mid-watch summary card
 ═══════════════════════════════════════ */
 
-.panel-card.panel-upnext { padding: 1rem 1rem 1.15rem; }
-.panel-upnext-title { margin-bottom: 0.75rem; }
-.panel-upnext-row { display: flex; align-items: center; gap: 0.75rem; }
-.panel-upnext-still {
-  width: 116px;
-  height: 66px;
-  flex-shrink: 0;
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  overflow: hidden;
-}
-.panel-upnext-still img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.panel-upnext-copy { flex: 1; min-width: 0; }
-.panel-upnext-kicker {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--text-secondary);
-  margin-bottom: 0.2rem;
-}
-.panel-upnext-name {
-  font-size: 0.88rem;
-  font-weight: 600;
-  line-height: 1.3;
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-}
-.panel-upnext-where { margin-top: 0.2rem; font-size: 0.72rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* Stacked and right-aligned beside the episode copy, so the primary action
-   keeps the card's right edge rather than pushing the copy into a column. */
-.panel-upnext-actions {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0.5rem;
-  flex-shrink: 0;
-}
-.panel-upnext-actions {
-  /* Capped so a long provider name can't squeeze the episode copy into a
-     two-line column. */
-  max-width: 200px;
-}
-.panel-upnext-actions .panel-pill {
-  max-width: 100%;
-  min-height: 34px;
-  padding: 0 0.85rem;
-  font-size: 0.8rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  display: block;
-  line-height: 34px;
-  text-decoration: none;
-  text-align: center;
-}
-.panel-upnext-actions .panel-pill--primary {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  line-height: 1;
-}
-
-.panel-upnext-progress {
-  height: 5px;
-  /* Closer to the episode it belongs to than to the card's edge, so it reads
-     as that row's progress rather than as the card's bottom rule. */
-  margin-top: 0.6rem;
-  border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--text-primary) 10%, transparent);
-  overflow: hidden;
-}
-.panel-upnext-progress span {
-  display: block;
-  height: 100%;
-  border-radius: var(--radius-pill);
-  background: var(--accent);
-}
-.panel-upnext-left {
-  margin: 0.4rem 0 0;
-  font-size: 0.72rem;
-  color: var(--text-muted);
-}
-.panel-upnext-error { margin: 0.65rem 0 0; font-size: 0.75rem; color: var(--danger); }
-
 /* ── The season line above the episode list ── */
 .season-row {
   display: flex;
@@ -2988,11 +2378,6 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
 .ep-search-watched { display: inline-flex; color: var(--accent); flex-shrink: 0; }
 /* The episode a search result opened, until the highlight fades. */
 .ep-row.ep-found { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); opacity: 1; }
-
-@media (max-width: 599px) {
-  .panel-upnext-row { flex-wrap: wrap; }
-  .panel-upnext-actions { flex-direction: row; width: 100%; justify-content: flex-start; }
-}
 
 /* ═══════════════════════════════════════
    MEDIA PANEL (slide-in)
@@ -3043,7 +2428,6 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
    ellipse rather than pushing their row wider than the panel. */
 .panel-body,
 .panel-head-text,
-.panel-upnext-copy,
 .collection-card-row-text { min-width: 0; }
 .panel-body { max-width: 100%; }
 .panel::-webkit-scrollbar { display: none; }
@@ -3088,7 +2472,6 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
     box-shadow: none;
   }
 
-  .app-shell.panel-docked .app-header,
   .app-shell.panel-docked .app-main {
     right: var(--panel-w);
   }
@@ -3100,7 +2483,6 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
 
   /* Content and the arriving/leaving panel travel together. The global
      prefers-reduced-motion rule already flattens this. */
-  .app-header,
   .app-main {
     transition: left 0.2s var(--ease), right 0.3s var(--ease);
   }
@@ -3137,10 +2519,6 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
   background: linear-gradient(to top, color-mix(in srgb, var(--text-primary) 55%, transparent), transparent 62%);
 }
 .panel-header-wrap--no-backdrop::after { display: none; }
-.panel-drag-handle {
-  display: none;
-}
-
 /* Close is always top right (design audit, 10 Nov 2026, pick 1.2 A). */
 .panel-close-btn {
   position: absolute;
@@ -3256,28 +2634,6 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
 /* The kicker needs air under the band; the poster grows by the same amount
    so its foot still lands below the text column. */
 .panel-head-text { min-width: 0; padding-top: 0.8rem; }
-/* Keywords: in the text column, directly under the genres. The smaller
-   margin matches the tag gap, so the two read as consecutive rows. (The
-   double class outranks .panel-genres' margin-top further down.) */
-.panel-genres + .panel-genres.panel-keywords { margin-top: 0.35rem; }
-
-/* Kind stays on the left. Customize artwork shares that line and sits at the
-   right edge of the head, so a long title cannot push it down under the genres. */
-.panel-kicker-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.15rem 0.75rem;
-  margin-bottom: 0.35rem;
-}
-.panel-kicker-row .panel-kicker { margin-bottom: 0; }
-.panel-kicker-row .panel-artwork-btn {
-  margin-top: 0;
-  margin-left: auto;
-  flex-shrink: 0;
-}
-
 /* Plain meta, not a pink label: pink is for actions and progress, and 0.7rem
    pink capitals read at about 3.6:1 (Nov 2026 critique). */
 .panel-kicker {
@@ -3305,30 +2661,6 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
   margin: 0;
 }
 
-.panel-genres {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  margin-top: 0.65rem;
-}
-
-/* Genre and keyword tags that open Discover or the keyword page. The button
-   is bare; the Tag inside is the pill, and only hover and focus change. */
-.panel-tag-link {
-  display: inline-flex;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-badge);
-  background: none;
-  font: inherit;
-  cursor: pointer;
-}
-.panel-tag-link:hover .tag { color: var(--accent-text); }
-.panel-tag-link:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
 .panel-overview {
   font-size: 0.84rem;
   color: var(--text-secondary);
@@ -3353,16 +2685,6 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
    stretched buttons this replaces read as a wall before any information.
 ═══════════════════════════════════════ */
 
-.panel-actions-row {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 1.25rem;
-}
-/* The three icon actions travel together: on a phone they wrap onto their
-   own line as a group rather than breaking up mid-row. */
-.panel-icon-group { display: flex; gap: 0.5rem; margin-left: auto; }
-
 .panel-pill {
   display: flex;
   align-items: center;
@@ -3380,36 +2702,6 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
 }
 .panel-pill:hover { filter: brightness(0.97); }
 .panel-pill:disabled { opacity: 0.7; cursor: default; }
-.panel-pill--primary { background: var(--accent-fill); color: var(--on-accent-fill); }
-.panel-pill--primary:hover { background: var(--accent-fill-hover); }
-/* In the watchlist: the green pill with a tick, as on the iPhone (Nov 16, 2026).
-   The bookmark everywhere else stays one glyph: outline, or solid when saved. */
-.panel-pill--saved { background: var(--status-watched-dim); color: var(--status-watched); }
-/* Watching is progress, so pink; Watched is a state, so sage (Nov 2026). */
-.panel-pill--watching { background: var(--accent-dim); color: var(--accent-text); }
-.panel-pill--watched { background: var(--status-watched-dim); color: var(--status-watched); }
-.panel-pill--sm { min-height: 32px; padding: 0 0.75rem; gap: 0.35rem; font-size: 0.8rem; }
-.panel-pill-label { max-width: 8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-.panel-icon-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  flex-shrink: 0;
-  border: none;
-  border-radius: var(--radius-pill);
-  background: var(--surface-sunken);
-  color: var(--text-secondary);
-  cursor: pointer;
-  transition: var(--transition-fast);
-}
-.panel-icon-btn:hover { color: var(--text-primary); }
-.panel-icon-btn--fav { background: var(--accent-dim); color: var(--accent); }
-.panel-icon-btn--on { background: var(--accent-dim); color: var(--accent-text); }
-
-.panel-status { position: relative; min-width: 0; }
 .panel-status-menu {
   position: absolute;
   top: calc(100% + 6px);
@@ -3439,22 +2731,7 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
 }
 .panel-status-option:last-child { border-bottom: none; }
 .panel-status-option:hover { background: var(--surface-sunken); }
-.panel-status-option--muted { color: var(--text-muted); }
 .panel-status-option:disabled { opacity: 0.6; cursor: default; }
-
-/* Movies and TV read-only on their free plan: a quiet line above the actions. */
-.panel-read-only { margin: 0 0 0.75rem; font-size: 0.85rem; color: var(--text-secondary); }
-
-.panel-status-error {
-  margin: -0.25rem 0 1rem;
-  padding: 0.7rem 0.85rem;
-  border: 1px solid var(--danger-border);
-  border-radius: var(--radius-md);
-  background: var(--danger-dim);
-  color: var(--danger);
-  font-size: 0.8rem;
-  line-height: 1.45;
-}
 
 /* ═══════════════════════════════════════
    CARDS AND DISCLOSURES
@@ -3463,12 +2740,6 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
    separated by hairlines — the same shape as the Calendar and History cards.
 ═══════════════════════════════════════ */
 
-.panel-card {
-  background: var(--surface-sunken);
-  border-radius: var(--radius-md);
-  padding: 0.35rem 1rem;
-  margin-bottom: 1.1rem;
-}
 .panel-card-title {
   flex: 1;
   margin: 0;
@@ -3478,136 +2749,11 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
   font-size: 1rem;
   color: var(--text-primary);
 }
-.panel-disclosure {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  width: 100%;
-  padding: 0.75rem 0;
-  border: none;
-  background: transparent;
-  color: var(--text-primary);
-  text-align: left;
-  cursor: pointer;
-}
-.panel-disclosure:disabled { cursor: default; }
-/* Direct children only: the rating stars live inside the foot bar's button
-   and have their own colours. */
-.panel-disclosure > svg { flex-shrink: 0; color: var(--text-secondary); transition: transform 0.18s var(--ease); }
-.panel-disclosure[aria-expanded="true"] > svg:last-child { transform: rotate(90deg); }
-
-.panel-logo-stack { display: flex; align-items: center; padding-right: 0.15rem; }
-.panel-logo-stack img,
-.panel-logo-more {
-  width: 30px;
-  height: 30px;
-  flex-shrink: 0;
-  border-radius: var(--radius-pill);
-  border: 2px solid var(--surface-sunken);
-  background: var(--surface-raised);
-  /* Provider marks are square, network marks are wide: cover crops the wide
-     ones to their middle, which is how a wordmark turns into two letters. */
-  object-fit: contain;
-}
-.panel-logo-stack > * + * { margin-left: -10px; }
-.panel-logo-more {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: color-mix(in srgb, var(--text-primary) 8%, var(--surface-sunken));
-  color: var(--text-secondary);
-  font-size: 0.65rem;
-  font-weight: 700;
-}
-
-.panel-watch-body { padding-bottom: 0.6rem; }
-.panel-network-row { display: flex; gap: 0.5rem; margin-bottom: 0.6rem; }
-.panel-network-logo {
-  width: 34px;
-  height: 34px;
-  border-radius: var(--radius-pill);
-  background: var(--surface-raised);
-  object-fit: contain;
-}
-.panel-watch-region {
-  padding-bottom: 0.6rem;
-  font-size: 0.72rem;
-  color: var(--text-muted);
-}
-.panel-watch .providers-grid { margin-bottom: 0.5rem; }
-.panel-watch .provider-chip { background: var(--surface); }
-.panel-watch .providers-empty { margin-bottom: 0; }
-
 /* ═══════════════════════════════════════
    SCORES
    The pair of numbers with a real audience review beside them, rather than a
    bare percentage line and a quote three sections apart.
 ═══════════════════════════════════════ */
-
-.panel-scores {
-  display: flex;
-  align-items: center;
-  gap: 0.9rem;
-  padding-bottom: 1rem;
-  margin-bottom: 1.1rem;
-  border-bottom: 1px solid var(--border);
-}
-.panel-score { flex-shrink: 0; }
-.panel-score b {
-  display: block;
-  font-family: var(--font-display);
-  font-size: 1.3rem;
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: var(--font-display-tracking);
-}
-.panel-score span {
-  display: block;
-  margin-top: 0.2rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-.panel-score-rule { width: 1px; height: 30px; flex-shrink: 0; background: var(--border); }
-.panel-quote {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  padding: 0.1rem 0 0.1rem 0.8rem;
-  border-left: 2px solid var(--accent);
-}
-.panel-quote p {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 0.92rem;
-  font-weight: 500;
-  line-height: 1.45;
-  color: var(--text-secondary);
-}
-.panel-quote cite {
-  display: block;
-  margin-top: 0.25rem;
-  font-style: normal;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-.panel-consensus { flex: 1; min-width: 0; margin: 0; font-size: 0.78rem; line-height: 1.45; color: var(--text-secondary); }
-.panel-awards {
-  margin: 0 0 1.1rem;
-  padding-bottom: 1rem;
-  border-bottom: 1px solid var(--border);
-  font-size: 0.78rem;
-  line-height: 1.45;
-  color: var(--text-secondary);
-}
-.panel-awards span {
-  display: block;
-  margin-bottom: 0.2rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--text-secondary);
-}
 
 /* The foot bar (Watched it? / Thoughts?, stars, Review and Private note) lives
    in components/TitleFootBar.css. */
@@ -3621,13 +2767,7 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
   /* Two labelled pills and three icons don't fit a phone's width, and
      squeezing them crops the last one. The icon group drops to its own line
      instead of being pushed to the right of the row. */
-  .panel-actions-row { flex-wrap: wrap; }
-  .panel-icon-group { margin-left: 0; }
-}
-
-@media (hover: none), (pointer: coarse) {
-  .panel-list-sheet { max-height: 50dvh !important; }
-}
+  }
 
 .panel-section-title {
   font-size: 0.7rem;
@@ -3639,16 +2779,16 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
   margin-top: 1.25rem;
 }
 
-.panel-cast-section, .panel-similar-section { margin: 1.25rem 0; }
-.panel-cast-rail, .panel-similar-rail {
+.panel-cast-section { margin: 1.25rem 0; }
+.panel-cast-rail {
   display: flex;
   gap: 0.65rem;
   overflow-x: auto;
   padding-bottom: 0.25rem;
   scrollbar-width: none;
 }
-.panel-cast-rail::-webkit-scrollbar, .panel-similar-rail::-webkit-scrollbar { display: none; }
-.panel-cast-card, .panel-similar-card {
+.panel-cast-rail::-webkit-scrollbar { display: none; }
+.panel-cast-card {
   width: 76px;
   flex: 0 0 auto;
   padding: 0;
@@ -3657,17 +2797,6 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
   color: var(--text-primary);
   cursor: pointer;
   text-align: left;
-}
-.panel-similar-card img {
-  display: flex;
-  width: 76px;
-  aspect-ratio: 2 / 3;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-md);
-  background: var(--surface-raised);
-  box-shadow: var(--shadow-xs);
-  object-fit: cover;
 }
 /* Cast are people, not artwork: a round crop of the portrait, the way the
    rest of the app draws a face. A 2/3 poster crop of a headshot only ever
@@ -3688,9 +2817,10 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
   font-weight: 700;
   color: var(--text-muted);
 }
-.panel-cast-name, .panel-cast-role, .panel-similar-name, .panel-similar-meta { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.panel-cast-name, .panel-similar-name { margin-top: 0.4rem; font-size: 0.72rem; font-weight: 600; }
-.panel-cast-role, .panel-similar-meta { margin-top: 0.1rem; font-size: 0.75rem; color: var(--text-secondary); }
+.panel-cast-name,
+.panel-cast-role { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.panel-cast-name { margin-top: 0.4rem; font-size: 0.72rem; font-weight: 600; }
+.panel-cast-role { margin-top: 0.1rem; font-size: 0.75rem; color: var(--text-secondary); }
 
 .providers-grid {
   display: flex;
@@ -3717,56 +2847,6 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
   border-radius: 5px;
   object-fit: cover;
 }
-.provider-chip-offer {
-  color: var(--text-tertiary);
-  font-size: 0.68rem;
-  font-weight: 500;
-}
-.provider-chip--cinema {
-  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
-  background: var(--accent-dim);
-  color: var(--accent);
-}
-.provider-chip--rentbuy {
-  opacity: 0.8;
-}
-a.provider-chip--link,
-button.provider-chip--link {
-  font: inherit;
-  font-size: 0.76rem;
-  font-weight: 600;
-  color: var(--text-secondary);
-  text-decoration: none;
-  cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease;
-}
-a.provider-chip--link:hover,
-button.provider-chip--link:hover {
-  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
-  background: var(--surface);
-}
-.providers-empty {
-  margin: 0.35rem 0 0;
-  font-size: 0.8rem;
-  line-height: 1.4;
-  color: var(--text-muted);
-}
-.providers-empty a {
-  color: var(--text-secondary);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-.providers-sublabel {
-  font-size: 0.7rem;
-  font-weight: 600;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  margin-top: 0.5rem;
-  margin-bottom: 0.1rem;
-}
-
 .episode-list {
   display: flex;
   flex-direction: column;
@@ -3940,14 +3020,9 @@ button.provider-chip--link:hover {
   color: var(--text-primary);
   background: transparent;
 }
-/* The watchlist bookmark beside a row: solid when saved, in the text colour.
-   The heart below keeps the accent. */
+/* The watchlist bookmark beside a row: solid when saved, in the text colour. */
 .search-action-btn.active {
   color: var(--text-primary);
-  background: transparent;
-}
-.search-action-btn--heart.active {
-  color: var(--accent);
   background: transparent;
 }
 
@@ -4377,7 +3452,7 @@ button.provider-chip--link:hover {
   height: 22px;
   border: none;
   border-radius: var(--radius-pill);
-  background: rgba(9,9,11,0.72);
+  background: var(--image-chip);
   color: #fff;
   font-size: 0.72rem;
   line-height: 1;
@@ -4759,23 +3834,6 @@ button.provider-chip--link:hover {
    DISCOVER VIEW
 ═══════════════════════════════════════ */
 
-/* Featured row — one card, or two side-by-side (trending + on this day). */
-.discover-hero-row {
-  margin: 2rem auto;
-  padding: 0 1rem;
-}
-/* Under the "Plot's Picks" header the row's own top margin is the header's
-   spacing twice over. */
-.discover-featured-section .discover-hero-row {
-  margin-top: 0.25rem;
-  /* The divider's own padding-top already separates the next section. */
-  margin-bottom: 0;
-}
-
-.discover-hero-row .discover-hero {
-  margin: 0;
-}
-
 /* A lone hero spans the full column, so 3:2 makes it ~2/3 as tall as it is
    wide and pushes the next row off-screen. On desktop it becomes a fixed
    banner that also carries a synopsis and a "View details" cue. */
@@ -4848,64 +3906,6 @@ button.provider-chip--link:hover {
   margin-bottom: 0.25rem;
 }
 
-.discover-hero-synopsis {
-  display: none;
-  max-width: 34rem;
-  margin: 0 0 0.85rem;
-  font-size: 0.85rem;
-  line-height: 1.45;
-  color: rgba(255,255,255,0.72);
-  /* No line-clamp: the text is already trimmed to whole sentences, and a clamp
-     would cut one mid-sentence. */
-}
-
-.discover-hero-actions {
-  display: none;
-  position: absolute;
-  left: 1rem;
-  bottom: 1rem;
-  gap: 0.6rem;
-}
-.discover-hero-action {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.4rem 1rem;
-  border: none;
-  border-radius: var(--radius-pill);
-  font: inherit;
-  font-size: 0.8rem;
-  font-weight: 700;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.discover-hero-action:focus-visible {
-  outline: 2px solid var(--accent-fill);
-  outline-offset: 2px;
-}
-.discover-hero-action-primary {
-  /* The title panel's watchlist pill, set on the card colour so it stays
-     legible over artwork; sage once saved, as in the panel. Pink stays for
-     logging what you watched (Nov 2026 critique). */
-  background: var(--surface);
-  color: var(--text-primary);
-}
-.discover-hero-action-primary:hover:not(:disabled) {
-  filter: brightness(0.97);
-}
-.discover-hero-action-primary[aria-pressed="true"] {
-  background: var(--accent-secondary-fill);
-  color: var(--on-accent-secondary-fill);
-}
-.discover-hero-action-secondary {
-  background: color-mix(in srgb, white 18%, transparent);
-  color: white;
-  backdrop-filter: blur(6px);
-}
-.discover-hero-action-secondary:hover {
-  background: color-mix(in srgb, white 28%, transparent);
-}
-
 .discover-hero-meta {
   font-size: 0.75rem;
   color: rgba(255,255,255,0.72);
@@ -4913,44 +3913,18 @@ button.provider-chip--link:hover {
   font-weight: 500;
 }
 
-/* The actual "view details" control for hero/binge cards — sits between the
-   backdrop/overlay and the corner buttons so it catches everything except
-   the two circular buttons (which stay pointer-events:auto and paint after
-   it). Kept as a real button so Fav/Save (siblings, not children of this)
-   never end up nested inside another interactive element. inset box-shadow
-   because the card clips overflow, so an outward one would be invisible. */
-.discover-hero-hit {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  background: none;
-  border: none;
-  padding: 0;
-  margin: 0;
-  cursor: pointer;
-  display: block;
-  /* The overlay copy lives inside this button, so the UA's text-align:center
-     would centre the title/meta. Featured card copy is always left-aligned. */
-  text-align: left;
-}
-.discover-hero-hit:focus-visible {
-  outline: none;
-  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--accent) 32%, transparent);
-}
-
 /* The reveal is per button, not per container. Fading the whole tray in
-   whenever either state was active meant favouriting a title also dragged the
-   empty watchlist bookmark on screen beside it, so the card advertised an
-   action you hadn't taken. `.visible` now means only "the card is hovered". */
+   whenever either state was active dragged an empty button on screen beside
+   an active one, so the card advertised an action you hadn't taken.
+   `.visible` now means only "the card is hovered". */
 .discover-hero-corner-btns {
   position: absolute;
   inset: 0;
   pointer-events: none;
 }
 
-/* Favourite and watchlist over artwork: the glyph carries itself on a drop
-   shadow, with no disc behind it. Same treatment as .card-fav-btn and
+/* The watchlist button over artwork: the glyph carries itself on a drop
+   shadow, with no disc behind it. Same treatment as
    .card-save-btn on poster cards, and the same shadow value, so every
    overlay action icon in the app reads as one thing. The shadow is the
    sanctioned legibility case (an icon over arbitrary image content, where a
@@ -4987,31 +3961,6 @@ button.provider-chip--link:hover {
 }
 
 /* Chart row */
-/* Shared "view details" hit area for list-row-style cards (discover chart
-   rows, search result rows) whose real Bookmark/Heart buttons must stay
-   siblings of this rather than nested inside it. Reproduces the row's own
-   gap internally so pulling poster+info+rank into one flex child doesn't
-   change the visual spacing. */
-.list-row-hit {
-  display: flex;
-  align-items: center;
-  gap: 0.85rem;
-  flex: 1;
-  min-width: 0;
-  background: none;
-  border: none;
-  padding: 0;
-  margin: 0;
-  text-align: left;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-.list-row-hit:focus-visible {
-  outline: none;
-}
-
 .discover-section .media-card:hover {
   transform: translateY(-4px);
 }
@@ -5063,35 +4012,13 @@ button.provider-chip--link:hover {
   flex-shrink: 0;
   padding-bottom: 0.1rem;
 }
-.discover-see-all {
-  background: none;
-  border: none;
-  padding: 0.25rem 0;
-  font: inherit;
-  font-size: 0.82rem;
-  font-weight: 500;
-  color: var(--text-secondary);
-  cursor: pointer;
-  transition: color 0.15s ease;
-}
-.discover-see-all:hover { color: var(--text-primary); }
-.discover-see-all:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
-
 /* Home uses the Calendar/Guide shell: personal context earns the narrow
    column, while discovery keeps its existing horizontal rails in the stream.
    The rendering is DOM-specific; state selection and copy live in core so a
    native treatment can consume the same product decisions. */
 .home-layout { align-items: flex-start; padding: 0 var(--gut) 3rem; }
-.home-stream { flex: 1; min-width: 0; padding-bottom: 0; }
-.home-side { gap: 24px; }
-.home-personal-card--loading { min-height: 210px; overflow: hidden; }
-.home-personal-card--compact { min-height: 210px; }
 .home-personal-skeleton { position: relative; overflow: hidden; display: block; border-radius: 5px; background: var(--surface-sunken); }
 .home-personal-skeleton::after { content: ''; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--surface) 68%, transparent), transparent); animation: home-personal-shimmer 1.7s infinite; }
-.home-personal-skeleton--icon { width: 34px; height: 34px; border-radius: 10px; }
-.home-personal-skeleton--title { width: 58%; height: 11px; }
-.home-personal-skeleton--body { width: 86%; height: 10px; }
-.home-personal-skeleton--action { width: 72%; height: 10px; margin-top: auto; }
 @keyframes home-personal-shimmer { to { transform: translateX(100%); } }
 @media (prefers-reduced-motion: reduce) { .home-personal-skeleton::after { animation: none; } }
 /* My Lists loading (ListsLoading.jsx): the side card and a poster grid. */
@@ -5104,33 +4031,6 @@ button.provider-chip--link:hover {
 .lists-loading-line--title { height: 13px; width: 45%; margin-bottom: 4px; }
 @media (min-width: 1024px) { .lists-loading-side { display: flex; } }
 @media (max-width: 599px) { .lists-loading { padding: 16px var(--gut); } .lists-loading-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 10px; } }
-.home-personal-icon { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; background: var(--surface-sunken); color: var(--text-primary); font-family: var(--font-display); font-size: 20px; line-height: 1; }
-.home-personal-icon svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.home-personal-card .hist-card-body { gap: 7px; }
-.home-personal-status { color: var(--text-muted); font-size: 11px; }
-.home-personal-action { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 0; border-top: 1px solid var(--border); background: none; padding: 12px 4px 0; color: var(--accent-text); font: inherit; font-size: 12px; font-weight: 600; text-align: left; cursor: pointer; }
-.home-personal-action svg { width: 15px; height: 15px; flex-shrink: 0; }
-.home-personal-action:hover { color: var(--text-primary); }
-.home-up-next-list { display: flex; flex-direction: column; }
-.home-up-next-row,
-.home-on-this-day-hit { width: 100%; display: flex; align-items: center; gap: 10px; border: 0; border-bottom: 1px solid var(--border); background: none; padding: 9px 4px; color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; }
-.home-up-next-row:last-child { border-bottom: 0; }
-.home-up-next-row:hover strong,
-.home-on-this-day-hit:hover strong { color: var(--accent-text); }
-.home-up-next-poster,
-.home-on-this-day-poster { width: 34px; height: 51px; flex-shrink: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-sunken); }
-.home-up-next-poster img,
-.home-on-this-day-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.home-up-next-copy,
-.home-on-this-day-copy { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 2px; }
-.home-up-next-copy strong,
-.home-on-this-day-copy strong { overflow: hidden; font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; transition: color 0.15s; }
-.home-up-next-copy span,
-.home-on-this-day-copy span { color: var(--text-muted); font-size: 11px; line-height: 1.35; }
-.home-up-next-chev { display: flex; width: 15px; flex-shrink: 0; color: var(--text-muted); }
-.home-up-next-chev svg { width: 15px; height: 15px; }
-.home-on-this-day-hit { border-bottom: 0; padding-block: 0; }
-.home-on-this-day-poster { width: 52px; height: 78px; border-radius: 8px; }
 /* The Type and Genre filter is a card wherever it sits in a side column.
    SideFilters draws the card itself, so Home, Your people, New Releases,
    Calendar, My Lists, History and list pages share this one rule and cannot
@@ -5140,24 +4040,6 @@ button.provider-chip--link:hover {
 /* 4px at the sides: .cal-filter adds 8px and a row 4px more, which lands the
    text on the same line as a Jump to card's (12px + 4px). */
 .side-filter-card { gap: 24px; padding: 18px 4px 10px; }
-.home-page-nav { gap: 18px; padding: 20px 12px 12px; }
-.home-page-nav-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding-right: 4px; }
-.home-page-nav-customize { border: 0; background: transparent; padding: 0; font: inherit; font-size: 12px; font-weight: 600; color: var(--text-muted); cursor: pointer; }
-/* Customize, at the foot of every page that has it, at every width. */
-.page-customize-foot { display: flex; justify-content: center; padding: 24px 16px 8px; }
-.page-customize-foot .home-page-nav-customize { min-height: 44px; padding: 0 8px; font-size: 13px; white-space: nowrap; }
-.home-page-nav-customize:hover { color: var(--accent-text); }
-.home-page-nav-customize:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
-.home-page-nav-title { padding: 0 4px; font-family: var(--font-display); font-size: 18px; letter-spacing: -0.02em; color: var(--text-primary); }
-.home-page-nav-list { display: flex; flex-direction: column; }
-.home-page-nav-row { width: 100%; min-height: 40px; display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 0; border-bottom: 1px solid var(--border); background: transparent; padding: 10px 4px; color: var(--text-primary); font: inherit; font-size: 14px; font-weight: 500; text-align: left; cursor: pointer; }
-.home-page-nav-row:last-child { border-bottom: 0; }
-.home-page-nav-row:hover,
-.home-page-nav-row.active { color: var(--accent-text); }
-.home-page-nav-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 6px; }
-.home-page-nav-chev { width: 14px; display: flex; flex-shrink: 0; color: var(--text-muted); }
-.home-page-nav-chev svg { width: 14px; height: 14px; }
-
 /* New Releases uses the same narrow-column language as Home and My Lists:
    the shared Show/Genre rows first, then an index that stays in lockstep with
    the filtered, alphabetical genre stream. */
@@ -5167,46 +4049,15 @@ button.provider-chip--link:hover {
 .new-releases-stream .discover-sections { padding-bottom: 0; }
 .new-releases-stream .discover-section { scroll-margin-top: 24px; }
 .new-releases-stream .discover-section-header { padding-left: 0; padding-right: 0; }
-/* The side column is the Type and Genre filter alone (.side-filter-card).
-   The Jump to index that sat above it is gone: Genre already narrows the page. */
-.home-stream .discover-section { scroll-margin-top: 24px; }
 .home-toolbar-actions { display: flex; align-items: center; gap: 10px; }
 .home-toolbar-actions > .desktop-page-filter { display: none; }
-@media (min-width: 1024px) {
-  /* The page is the one scroller, so the wheel works wherever the pointer is
-     and the cards above the columns scroll away with everything else. The two
-     columns used to scroll on their own inside a locked page, which left them
-     a strip at the bottom of the screen whenever a first-run card was showing.
-     The side column still sticks (.cal-side) and scrolls itself only when it
-     is taller than the window. */
-  .home-side { max-height: calc(100dvh - var(--header-h) - env(safe-area-inset-top, 0px) - 2rem); overflow-y: auto; scrollbar-width: none; }
-  .home-side::-webkit-scrollbar { display: none; }
-  .home-stream { --discover-rail-gut: 0px; }
-  .home-stream .discover-section-header,
-  .home-stream .discover-hero-row { padding-inline: 0; }
-}
-
 @media (max-width: 1023px) {
   .home-layout { display: block; padding-inline: 0; }
-  .home-stream { width: 100%; }
   /* Below the two-column width the side column stacks on top, as History's
      does (.hist-side), so Up next and On this day still reach phones. The
      Jump to list and the filters stay desktop-only: the phone filter sheet
      (MobilePageControls) already covers the filters. */
-  .home-side { display: flex; position: static; width: auto; gap: 16px; padding: 0 var(--gut, 1rem); margin-bottom: 24px; }
-  .home-side > .home-page-nav,
-  .home-side > .home-filter-card { display: none; }
-}
-
-/* Nothing coming up: it is the first thing on Home, so at every width it
-   shrinks to its one useful line, the way into Decide, rather than open the
-   page on an empty state (phones Nov 19, desktop Nov 21). The heading stays
-   for screen readers. */
-.home-personal-card--nothing { padding-block: 4px; }
-.home-personal-card--nothing > .home-personal-icon,
-.home-personal-card--nothing > .hist-card-body .hist-card-note { display: none; }
-.home-personal-card--nothing > .hist-card-body { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.home-personal-card--nothing > .home-personal-action { border-top: 0; min-height: 44px; padding: 0 4px; font-size: 13px; }
+  }
 
 /* The first row of a page: that page's controls on the right (Home's
    filter; Calendar's scope toggle). */
@@ -5286,27 +4137,6 @@ button.provider-chip--link:hover {
 }
 
 /* Platform collapsible section */
-/* ── Top 20 rail ──────────────────────────────
-   Two rows deep, scrolling sideways, so each card is a fixed width and the
-   title has room. grid-auto-flow: column fills down then across, which is
-   what puts #1 above #2 and #3 beside #1. */
-.discover-chart-rail {
-  display: grid;
-  grid-auto-flow: column;
-  grid-template-rows: repeat(2, minmax(0, auto));
-  grid-auto-columns: min(264px, 78vw);
-  column-gap: 2rem;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-  padding: 0.25rem var(--discover-rail-gut, var(--gut)) 1rem;
-  cursor: grab;
-  user-select: none;
-  -webkit-overflow-scrolling: touch;
-}
-.discover-chart-rail::-webkit-scrollbar { display: none; }
-.discover-chart-rail:active { cursor: grabbing; }
-
 .discover-chart-card {
   position: relative;
   display: flex;
@@ -5315,7 +4145,6 @@ button.provider-chip--link:hover {
   padding: 0.5rem 0;
   min-height: 84px;
 }
-.discover-chart-card .list-row-hit { gap: 0.85rem; }
 .discover-chart-rank {
   font-family: var(--font-display);
   font-size: 1.75rem;
@@ -5326,9 +4155,6 @@ button.provider-chip--link:hover {
   flex-shrink: 0;
   line-height: 1;
 }
-.discover-chart-rank.rank-top3 { color: var(--accent); }
-.discover-chart-rank.rank-rest { color: var(--accent); font-size: 1.5rem; }
-
 .discover-chart-poster {
   width: 52px;
   aspect-ratio: 2/3;
@@ -5337,8 +4163,7 @@ button.provider-chip--link:hover {
   flex-shrink: 0;
   background: var(--surface-sunken);
 }
-.discover-chart-poster img,
-.discover-chart-poster-placeholder {
+.discover-chart-poster img {
   display: block;
   width: 100%;
   height: 100%;
@@ -5365,32 +4190,6 @@ button.provider-chip--link:hover {
   font-size: 0.78rem;
   color: var(--text-muted);
 }
-/* Bookmark / heart sit over the card's right edge and appear on hover, the
-   same reveal as a search result row. */
-.discover-chart-card .discover-chart-actions {
-  position: absolute;
-  right: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding-left: 1.5rem;
-  background: linear-gradient(to right, transparent, var(--bg) 35%);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.15s ease;
-}
-.discover-chart-card:hover .discover-chart-actions,
-.discover-chart-card:focus-within .discover-chart-actions {
-  opacity: 1;
-  pointer-events: auto;
-}
-.discover-chart-card .discover-chart-actions .search-action-btn:first-child::after {
-  right: 0;
-  left: auto;
-}
-
 @media (max-width: 599px), (hover: none), (pointer: coarse) {
   /* No hover here, so the bookmark is always shown. It takes its own place at
      the right end of the row, level with the title. It used to drop to a row
@@ -5402,42 +4201,8 @@ button.provider-chip--link:hover {
     display: block;
     overflow-wrap: anywhere;
   }
-  .discover-chart-card .discover-chart-actions {
-    position: static;
-    transform: none;
-    flex-shrink: 0;
-    padding-left: 0;
-    background: none;
-    opacity: 1;
-    pointer-events: auto;
   }
-  .discover-chart-card .discover-chart-actions .search-action-btn {
-    min-width: 44px;
-    min-height: 44px;
-  }
-}
 
-/* ── Top 10 by Platform ───────────────────────
-   One row per official platform: a header line (logo, name, Movies / TV,
-   arrows) over a full-width rail. The rail starts at the gutter at every
-   width so its titles line up with the sections above; a 168px label column
-   beside the rail used to push it about 200px in on desktop. Stacked rather
-   than nested accordions, so every platform is visible at once and the
-   section has the same shape every week. */
-.discover-plat-list {
-  display: flex;
-  flex-direction: column;
-  /* The same gutter as the other Home rails (zero inside .home-stream on desktop). */
-  padding: 0 var(--discover-rail-gut, var(--gut));
-}
-.discover-plat-row {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  --rank-cut-size: calc(var(--poster-w) * 0.31);
-  padding: 1.25rem 0;
-  border-top: 1px solid var(--border);
-}
 .discover-plat-label {
   display: flex;
   align-items: center;
@@ -5470,10 +4235,6 @@ button.provider-chip--link:hover {
   font-weight: 600;
   color: var(--text-primary);
 }
-.discover-plat-note {
-  font-size: 0.8rem;
-  color: var(--text-muted);
-}
 .discover-plat-switch {
   display: flex;
   gap: 0.75rem;
@@ -5496,40 +4257,6 @@ button.provider-chip--link:hover {
   border-bottom-color: var(--accent);
 }
 .discover-plat-switch-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
-
-.discover-plat-rail {
-  display: flex;
-  gap: 0.75rem;
-  flex: 1;
-  min-width: 0;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-  padding: 2px 0 6px;
-  cursor: grab;
-  user-select: none;
-  -webkit-overflow-scrolling: touch;
-}
-.discover-plat-rail::-webkit-scrollbar { display: none; }
-.discover-plat-rail:active { cursor: grabbing; }
-.discover-plat-rail > .media-card { flex: 0 0 var(--poster-w); }
-.discover-plat-rail > .media-card--ranked { flex-basis: var(--ranked-card-w); }
-.discover-plat-rail .rank-cut { color: var(--accent); }
-.discover-plat-arrows {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  flex-shrink: 0;
-  min-height: 28px;
-  margin-left: auto;
-}
-.discover-plat-arrows:empty { display: none; }
-
-/* A platform with no rows this week keeps its slot, but only the label's
-   worth of height — a row of ghost posters is dead space four times over. */
-.discover-plat-row--empty {
-  padding: 1rem 0;
-}
 
 /* ── Rail scroll controls ───────────────────── */
 /* These live in the section header beside the collapse toggle, not floating
@@ -5595,37 +4322,21 @@ button.provider-chip--link:hover {
      to say the row continues. Give the thumb back at hairline weight, always
      present rather than on hover, so it costs no layout shift. */
   .rail-scroll,
-  .cal-release-rail,
-  .discover-chart-rail,
-  .discover-plat-rail,
-  .panel-cast-rail,
-  .panel-similar-rail {
+.panel-cast-rail {
     scrollbar-width: thin;
     scrollbar-color: var(--border-strong) transparent;
   }
   .rail-scroll::-webkit-scrollbar,
-  .cal-release-rail::-webkit-scrollbar,
-  .discover-chart-rail::-webkit-scrollbar,
-  .discover-plat-rail::-webkit-scrollbar,
-  .panel-cast-rail::-webkit-scrollbar,
-  .panel-similar-rail::-webkit-scrollbar {
+.panel-cast-rail::-webkit-scrollbar {
     display: block;
     height: 8px;
   }
   .rail-scroll::-webkit-scrollbar-track,
-  .cal-release-rail::-webkit-scrollbar-track,
-  .discover-chart-rail::-webkit-scrollbar-track,
-  .discover-plat-rail::-webkit-scrollbar-track,
-  .panel-cast-rail::-webkit-scrollbar-track,
-  .panel-similar-rail::-webkit-scrollbar-track {
+.panel-cast-rail::-webkit-scrollbar-track {
     background: transparent;
   }
   .rail-scroll::-webkit-scrollbar-thumb,
-  .cal-release-rail::-webkit-scrollbar-thumb,
-  .discover-chart-rail::-webkit-scrollbar-thumb,
-  .discover-plat-rail::-webkit-scrollbar-thumb,
-  .panel-cast-rail::-webkit-scrollbar-thumb,
-  .panel-similar-rail::-webkit-scrollbar-thumb {
+.panel-cast-rail::-webkit-scrollbar-thumb {
     background: var(--border-strong);
     border-radius: var(--radius-pill);
   }
@@ -5659,8 +4370,7 @@ button.provider-chip--link:hover {
   }
 
   .platform-badge,
-  .card-save-btn,
-  .card-fav-btn {
+  .card-save-btn {
     opacity: 1;
   }
 
@@ -5676,31 +4386,17 @@ button.provider-chip--link:hover {
     height: 15px;
   }
 
-  .card-fav-btn {
-    width: 44px;
-    height: 44px;
-    top: 0;
-    left: 0;
-  }
-
-  .card-fav-btn svg {
-    width: 15px;
-    height: 15px;
-  }
-
   /* 44px, the minimum touch target, with the glyph left in its corner
      (the card buttons above were 34px, these 28 and 30). */
   .mylists-card-action { width: 44px; height: 44px; top: 0; }
-  .mylists-card-action--favorite { left: 0; }
   .mylists-card-action--bookmark { right: 0; }
   .search-action-btn { width: 44px; height: 44px; }
 
-  /* Hover-only reveal doesn't exist on touch — show favourite/save permanently.
+  /* Hover-only reveal doesn't exist on touch — show save permanently.
      Only the real buttons get pointer-events:auto. `.discover-hero-corner-btns`
      stays pointer-events:none (its base rule): it is inset:0 over the card, and
      enabling it here swallowed every tap before the hero/binge hit button. */
-  .discover-hero-corner-btn,
-  .discover-chart-card .discover-chart-actions {
+  .discover-hero-corner-btn {
     opacity: 1;
     pointer-events: auto;
   }
@@ -5751,19 +4447,6 @@ button.provider-chip--link:hover {
   /* Drag handle pill, overlaid on the header image — doubles as the
      swipe-down-to-close grab area. Sits inside .panel-header-wrap so the
      image itself fills the top of the sheet with no white strip above it. */
-  .panel-drag-handle {
-    display: block;
-    position: absolute;
-    top: 16px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 36px;
-    height: 4px;
-    border-radius: 2px;
-    background: rgba(255,255,255,0.85);
-    box-shadow: 0 0 4px rgba(0,0,0,0.35);
-    touch-action: none;
-  }
   .panel-header-wrap {
     touch-action: none;
   }
@@ -5785,8 +4468,7 @@ button.provider-chip--link:hover {
 
 @media (max-width: 599px) {
   .platform-badge,
-  .card-save-btn,
-  .card-fav-btn {
+  .card-save-btn {
     opacity: 1;
   }
 
@@ -5802,28 +4484,11 @@ button.provider-chip--link:hover {
     height: 15px;
   }
 
-  .card-fav-btn {
-    width: 44px;
-    height: 44px;
-    top: 0;
-    left: 0;
-  }
-
-  .card-fav-btn svg {
-    width: 15px;
-    height: 15px;
-  }
-
   /* Same as the (hover:none) block above: never enable pointer-events on the
      full-card `.discover-hero-corner-btns` tray. */
-  .discover-hero-corner-btn,
-  .discover-chart-card .discover-chart-actions {
+  .discover-hero-corner-btn {
     opacity: 1;
     pointer-events: auto;
-  }
-
-  .app-header {
-    padding: 0 0.7rem 0 0.9rem;
   }
 
   .icon-btn,
@@ -5939,16 +4604,6 @@ button.provider-chip--link:hover {
      link) keep their own height. A 44px box around a 26px tag left
      each row of tags looking double-spaced. The tap area is padded out by
      the pseudo-element instead, as far as the row gap allows. */
-  .panel-head :is(.panel-tag-link, .panel-artwork-btn) {
-    position: relative;
-    min-height: 0;
-  }
-  .panel-head :is(.panel-tag-link, .panel-artwork-btn)::after {
-    content: '';
-    position: absolute;
-    inset: -5px 0;
-  }
-
   .panel-close-btn {
     width: 44px;
     height: 44px;
@@ -5981,10 +4636,6 @@ button.provider-chip--link:hover {
 
 .hist-page { padding: 0 var(--gut) 2.5rem; }
 
-/* Library's Lists / History switch (LibraryView.jsx): the shared segmented
-   control, on the pages' own gutter, above whichever page is showing. */
-.library-tabs { display: flex; padding: 0.75rem var(--gut) 0.5rem; }
-
 .hist-toolbar {
   display: flex;
   justify-content: space-between;
@@ -5993,18 +4644,6 @@ button.provider-chip--link:hover {
   padding: 0.75rem 0 1.25rem;
 }
 .hist-toolbar-controls { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
-
-/* The year switcher is the Calendar's segmented control (.cal-scope). */
-.hist-year-select {
-  height: 32px;
-  padding: 0 10px;
-  border-radius: 10px;
-  border: 1px solid var(--border-control);
-  background: var(--surface);
-  color: var(--text-primary);
-  font: inherit;
-  font-size: 13px;
-}
 
 /* A page toolbar's search (SearchField draws it). Phones hide it below. */
 .hist-search { width: 220px; }
@@ -6028,379 +4667,20 @@ button.provider-chip--link:hover {
   letter-spacing: -0.02em;
   color: var(--text-primary);
 }
-.hist-card-label {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-  padding: 0 4px;
-}
-.hist-card-body { display: flex; flex-direction: column; gap: 10px; padding: 0 4px; }
-.hist-card-lead {
-  font-family: var(--font-display);
-  font-size: 20px;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-  color: var(--text-primary);
-  text-wrap: pretty;
-}
 .hist-card-note { font-size: 12px; color: var(--text-muted); line-height: 1.35; padding: 0 4px; }
-/* Share-as-a-card, on the side cards that have a card behind them. Always
-   the sunken cream: the accent is not decoration, and a card without enough
-   data says so in the sheet. One size on every card. An icon, not a button,
-   so the column stays quiet. */
-.hist-share {
-  width: 24px;
-  height: 24px;
-  flex-shrink: 0;
-  border: 0;
-  border-radius: 50%;
-  background: var(--surface-sunken);
-  color: var(--text-primary);
-  display: inline-grid;
-  place-items: center;
-  cursor: pointer;
-  transition: background 0.12s ease;
-}
-.hist-share svg { width: 14px; height: 14px; }
-.hist-share:hover { background: var(--border-strong); }
-.hist-share:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.hist-card-head--label { min-height: 0; padding: 0; }
-.hist-card-foot .hist-share { margin: -4px 0; }
-.hist-card-body .hist-card-note,
-.hist-crowd-row .hist-card-note,
-.hist-person .hist-card-note { padding: 0; }
-.hist-card-foot {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 12px 4px 0;
-  font-size: 12px;
-  color: var(--text-muted);
-  border-top: 1px solid var(--border);
-}
-.hist-card-foot b { color: var(--text-primary); font-weight: 600; }
-
-/* Web history summary: flexible rows keep full values readable in the sidebar. */
-.hist-year-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  padding: 20px;
-  gap: 16px;
-}
-.hist-year-card .hist-card-head { flex-wrap: wrap; padding: 0; }
-.hist-year-card .hist-card-title {
-  font-weight: 700;
-  font-size: 22px;
-  letter-spacing: -0.03em;
-}
-.hist-stats {
-  display: flex;
-  flex-direction: column;
-}
-.hist-stat {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 12px;
-  min-width: 0;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--border);
-}
-.hist-stat:first-child { padding-top: 0; }
-.hist-stat-value {
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 20px;
-  line-height: 1.2;
-  letter-spacing: -0.03em;
-  color: var(--text-primary);
-  white-space: normal;
-  overflow-wrap: anywhere;
-  min-width: 0;
-  max-width: 100%;
-}
-.hist-stat-label {
-  font-family: var(--font-sans);
-  font-size: 12px;
-  color: var(--text-muted);
-  overflow-wrap: anywhere;
-}
-/* A Premium viewer's stat tile: the whole row opens the titles behind it. */
-.hist-stat--link { color: inherit; text-decoration: none; }
-.hist-stat--link:hover .hist-stat-label,
-.hist-stat--link:focus-visible .hist-stat-label { color: var(--accent); }
-.hist-drill-link {
-  align-self: flex-start;
-  font-family: var(--font-sans);
-  font-size: 12px;
-  color: var(--text-secondary);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.hist-drill-link:hover, .hist-drill-link:focus-visible { color: var(--accent); }
-.hist-drill-chip {
-  display: inline-flex;
-  align-items: center;
-  align-self: flex-start;
-  width: fit-content;
-  gap: 8px;
-  margin-bottom: 16px;
-  padding: 4px 12px;
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-pill, 999px);
-  background: transparent;
-  color: var(--text-primary);
-  font-family: var(--font-sans);
-  font-size: 13px;
-  cursor: pointer;
-}
-.hist-sentence {
-  margin: 0;
-  font-family: var(--font-sans);
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--text-secondary);
-  text-wrap: pretty;
-  overflow-wrap: anywhere;
-}
-
-/* Mini month: one poster per watched day */
-.hist-mini-nav { display: flex; gap: 2px; }
-.hist-mini-btn {
-  width: 28px;
-  height: 28px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
-  transition: background 0.12s ease, color 0.12s ease;
-}
-.hist-mini-btn:hover { background: var(--surface-raised); color: var(--text-primary); }
-.hist-mini-btn:disabled { color: var(--text-muted); opacity: 0.4; cursor: default; }
-.hist-mini-btn:disabled:hover { background: transparent; }
-.hist-mini-btn svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.hist-mini-grid {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 3px;
-}
-.hist-mini-wd {
-  text-align: center;
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--text-muted);
-  padding-bottom: 2px;
-}
-.hist-mini-blank { aspect-ratio: 2 / 3; }
-.hist-mini-day {
-  aspect-ratio: 2 / 3;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 5px;
-  background: var(--surface-sunken);
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--text-secondary);
-}
-.hist-mini-day--future { background: transparent; box-shadow: inset 0 0 0 1px var(--border); color: var(--text-muted); }
-.hist-mini-day--today,
-.hist-mini-day--today.hist-mini-day--future {
-  /* Same as the Calendar's today: the accent's text shade on its tint. */
-  background: var(--accent-dim);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 34%, var(--border));
-  color: var(--accent-text);
-  font-weight: 600;
-}
-.hist-mini-tile {
-  position: relative;
-  aspect-ratio: 2 / 3;
-  border: 0;
-  padding: 0;
-  border-radius: 5px;
-  overflow: hidden;
-  background: var(--surface-sunken);
-  cursor: pointer;
-  display: block;
-}
-.hist-mini-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.hist-mini-tile-day {
-  position: absolute;
-  left: 2px;
-  top: 2px;
-  padding: 0 4px;
-  border-radius: 6px;
-  background: rgba(0, 0, 0, 0.78);
-  color: #fff;
-  font-size: 9px;
-  font-weight: 600;
-  line-height: 14px;
-}
-.hist-mini-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-
-.hist-crowd-row { display: flex; align-items: center; gap: 8px; }
-.hist-crowd-poster {
-  width: 34px;
-  height: 51px;
-  flex-shrink: 0;
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  overflow: hidden;
-  padding: 0;
-  background: var(--surface-sunken);
-  cursor: pointer;
-}
-.hist-crowd-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.hist-crowd-poster:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-
-.hist-person {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  border: 0;
-  background: transparent;
-  padding: 0;
-  text-align: left;
-  cursor: pointer;
-  font: inherit;
-  color: inherit;
-}
-
-.hist-person-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.hist-person-name { font-size: 14px; font-weight: 600; color: var(--text-primary); transition: color 0.12s ease; }
-.hist-person:hover .hist-person-name { color: var(--accent-text); }
-/* A plain row, not a link, while talent pages are hidden. */
-.hist-person--plain { cursor: default; }
-.hist-person--plain:hover .hist-person-name { color: var(--text-primary); }
-.hist-person:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
-
 /* ── Stream ── */
 .hist-stream { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 28px; }
-.hist-month { display: flex; flex-direction: column; gap: 14px; scroll-margin-top: 1rem; }
-.hist-month-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 18px 4px 0;
-  border-top: 1px solid var(--border);
-}
-.hist-stream .hist-month:first-child .hist-month-head { border-top: 0; padding-top: 4px; }
-.hist-month-name-row { display: flex; align-items: baseline; gap: 10px; }
-.hist-month-name {
-  font-family: var(--font-display);
-  font-size: 24px;
-  letter-spacing: -0.03em;
-  line-height: 1;
-  color: var(--text-primary);
-}
-.hist-month-count { font-size: 12px; color: var(--text-muted); }
-.hist-month-insight {
-  font-family: var(--font-display);
-  font-style: normal; /* no italic face ships, so a slant would be faked */
-  font-size: 15px;
-  color: var(--text-secondary);
-  text-align: right;
-}
-
-.hist-wall { display: flex; flex-wrap: wrap; gap: 14px; padding: 0 4px; }
-.hist-poster {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  width: 112px;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-.hist-poster-art {
-  position: relative;
-  aspect-ratio: 2 / 3;
-  border-radius: 8px;
-  overflow: hidden;
-  background: var(--surface-raised);
-  border: 1px solid var(--border);
-  margin-bottom: 6px;
-}
-.hist-poster-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.hist-chip {
-  position: absolute;
-  left: 6px;
-  bottom: 6px;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 2px 7px;
-  border-radius: var(--radius-badge);
-  background: rgba(0, 0, 0, 0.82);
-  color: #fff;
-  font-size: 11px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.hist-chip--dnf { font-size: 10px; letter-spacing: 0.04em; }
-.hist-poster-note {
-  position: absolute;
-  right: 6px;
-  top: 6px;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.82);
-  color: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.hist-poster-note svg { width: 12px; height: 12px; }
-.hist-poster-title {
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  line-height: 1.3;
-  color: var(--text-primary);
-  /* Two lines before the ellipsis (Nov 20): on one line, "Spider-Man: Brand
-     New Day" and "Spider-Man: No Way Home" both ended "Spider-Man: …". */
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  transition: color 0.12s ease;
-}
-.hist-poster:hover .hist-poster-title { color: var(--accent-text); }
-.hist-poster:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 10px; }
-.hist-poster-day { font-size: 11px; color: var(--text-muted); }
-
 @media (max-width: 1023px) {
   .hist-toolbar { flex-wrap: wrap; }
   .hist-toolbar-controls { width: 100%; justify-content: space-between; }
   .hist-search { flex: 1; width: auto; }
   /* Poster-shaped day cells at full phone width make a very tall card; cap
      the grid so a tile stays a thumbnail, not a poster. */
-  .hist-mini-grid { max-width: 240px; }
-  .hist-month-head { flex-wrap: wrap; }
-  .hist-month-insight { text-align: left; }
   /* Three across on a phone: the desktop card width leaves a two-up wall
      with a wide empty gutter. */
-  .hist-poster { width: calc((100% - 28px) / 3); }
-}
+  }
 
 @media (min-width: 1024px) {
-  .hist-toolbar--heading {
-    justify-content: flex-end;
-    margin-bottom: 1.5rem;
-    padding: 0;
-  }
   .hist-body { flex-direction: row; align-items: flex-start; gap: 72px; }
   /* Not sticky, unlike the Calendar's panel: with five cards and the filter
      rows it is taller than most viewports, and a sticky column taller than
@@ -6466,12 +4746,7 @@ button.provider-chip--link:hover {
 .mobile-controls-dialog button { cursor: pointer; }
 .mobile-controls-dialog button:focus-visible,
 .mobile-controls-trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.mobile-menu-unread { position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
-.mobile-notification-count { color: var(--accent-text); font-size: 12px; }
 @media (max-width: 1023px) {
-  .app-header { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 8px; padding-inline: 12px; }
-  .app-header .icon-btn { position: relative; width: 44px; height: 44px; }
-  .app-header .app-page-title { position: static; transform: none; max-width: none; text-align: center; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .app-main-inner { padding-top: 16px; }
   /* The page ends above whatever is fixed to the bottom edge: the tab bar
      (--bottom-inset, tokens.css). The phone filter control used to be a second
@@ -6496,59 +4771,5 @@ button.provider-chip--link:hover {
   .list-row-title { white-space: normal; overflow-wrap: anywhere; }
   .mylists-card-title, .top5-title { display: block; overflow: visible; overflow-wrap: anywhere; }
   .panel-title { overflow-wrap: anywhere; }
-  .cal-stream-info { min-width: 100px; }
-}
+  }
 
-/* ═══════════════════════════════════════
-   PHONE TAB BAR (< 1024px)
-   Home, Calendar, Library and More. The same primary items the
-   mobile app's tab bar uses, so the two feel like one product. More opens
-   the menu. Hidden at sidebar widths, where the sidebar takes over.
-═══════════════════════════════════════ */
-.app-tabbar { display: none; }
-@media (max-width: 1023px) {
-  .app-tabbar {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 210;
-    display: grid;
-    /* One equal column per tab, however many there are (four since History
-       moved into Library). */
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
-    height: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px));
-    padding-bottom: env(safe-area-inset-bottom, 0px);
-    background: var(--surface);
-    border-top: 1px solid var(--border);
-  }
-  .app-tab {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 3px;
-    min-width: 0;
-    padding: 0 2px;
-    border: 0;
-    background: none;
-    color: var(--text-muted);
-    font: inherit;
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-  }
-  /* Icon with its name under it (Nov 20, option A on the canvas). */
-  .app-tab svg { width: 22px; height: 22px; flex-shrink: 0; }
-  .app-tab-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 600; line-height: 1.2; }
-  /* The active tab takes the accent's text shade, one of its approved roles,
-     with a short mark at the top edge of the bar. */
-  .app-tab.active { color: var(--accent-text); }
-  .app-tab.active::before { content: ''; position: absolute; top: -1px; left: 50%; width: 24px; height: 3px; margin-left: -12px; border-radius: 0 0 3px 3px; background: var(--accent); }
-  .app-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; border-radius: 10px; }
-  .app-tab .mobile-menu-unread { top: 12px; right: calc(50% - 16px); }
-  /* The menu's last rows: plain text actions under Settings. */
-  .nav-drawer-item--text { color: var(--text-secondary); }
-  .nav-drawer-item--signout { color: var(--accent-text); }
-}

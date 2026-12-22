@@ -106,7 +106,6 @@ export default function PublicProfileStageB({ usernameOverride }: { usernameOver
           username={page.username}
           avatarUrl={page.avatarUrl}
           isPremium={page.isPremium}
-          isSupporter={page.isSupporter}
           detail={follows.followers > 0 ? P.followerCount(follows.followers) : null}
           onDetail={() => setPeople('followers')}
           bio={page.bio}
@@ -148,7 +147,7 @@ export default function PublicProfileStageB({ usernameOverride }: { usernameOver
           </View>
         ) : (
           <>
-            <ProfileShelves shelves={page.shelves} favoritesLabel={page.favoritesLabel} onOpen={page.onOpen} onSeeAll={page.onSeeAll} styles={styles} colors={colors} />
+            <ProfileShelves shelves={page.shelves} onOpen={page.onOpen} onSeeAll={page.onSeeAll} styles={styles} colors={colors} />
             {page.shelves.length === 0 ? <Text style={styles.empty} accessibilityLiveRegion="polite">{P.empty}</Text> : null}
           </>
         )}

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import './AuthPage.css';
+import { brandColors } from '@plot/core/brandColors.js';
 import { track, identifyUser, EVENTS } from '../lib/analytics.js';
 import { getAuthCallbackUrl } from '../utils/redirects.js';
 import { takeReturnPath } from '../utils/authReturn.js';
@@ -9,7 +10,6 @@ import PlotLoader from '@plot/ui/PlotLoader.jsx';
 import Turnstile from '../components/Turnstile.jsx';
 import { getPremiumCheckoutIntent, rememberPremiumCheckoutIntent } from '../utils/premiumCheckoutIntent.js';
 import { COMMON } from '../copy/common.js';
-import { COMMUNITY_PAGE_ENABLED, STAGE_B_ENABLED } from '@plot/core/features.js';
 import { AUTH_PAGE, MIN_PASSWORD_LENGTH, captchaFailureCopy } from '../copy/authPage.js';
 import { authErrorReason } from '@plot/core/authErrors.js';
 import { FAILED_ACTIONS, reportActionFailure } from '@plot/core/actionFailures.js';
@@ -24,7 +24,6 @@ import TryListHeader from '../components/TryListHeader.jsx';
 import { loadSupabase } from '../utils/loadSupabase.js';
 import PlotLogo from '../components/PlotLogo.jsx';
 import Icon from '../components/Icon.jsx';
-import AuthShelf from '../components/AuthShelf.jsx';
 import AuthCoversStageB from '../components/stageB/AuthCoversStageB.jsx';
 import { loginNeedsConfirmation, shouldMagicLinkViaBypass, shouldResendViaBypass } from '../utils/authBypass.js';
 import { rememberPendingBypassSignup, rememberSignupTracked } from '../utils/authCallbackReport.js';
@@ -117,10 +116,10 @@ function browserStore() {
 function GoogleIcon() {
   return (
     <svg viewBox="0 0 18 18" aria-hidden="true">
-      <path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844a4.14 4.14 0 0 1-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615z"/>
-      <path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.184l-2.908-2.259c-.806.54-1.837.859-3.048.859-2.344 0-4.328-1.583-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z"/>
-      <path fill="#FBBC05" d="M3.964 10.705a5.41 5.41 0 0 1-.282-1.705c0-.593.102-1.17.282-1.705V4.963H.957A8.997 8.997 0 0 0 0 9c0 1.452.348 2.827.957 4.037l3.007-2.332z"/>
-      <path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.963L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58z"/>
+      <path fill={brandColors.google.blue} d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844a4.14 4.14 0 0 1-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615z"/>
+      <path fill={brandColors.google.green} d="M9 18c2.43 0 4.467-.806 5.956-2.184l-2.908-2.259c-.806.54-1.837.859-3.048.859-2.344 0-4.328-1.583-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z"/>
+      <path fill={brandColors.google.yellow} d="M3.964 10.705a5.41 5.41 0 0 1-.282-1.705c0-.593.102-1.17.282-1.705V4.963H.957A8.997 8.997 0 0 0 0 9c0 1.452.348 2.827.957 4.037l3.007-2.332z"/>
+      <path fill={brandColors.google.red} d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.963L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58z"/>
     </svg>
   );
 }
@@ -133,10 +132,8 @@ function AppleIcon() {
   );
 }
 
-// `stageB` draws the redesigned look (components/stageB/AuthStageB.css). It
-// follows the Stage B switch; a story passes it to show the look while the
-// switch is off.
-export default function AuthPage({ initialMode = 'signup', stageB = STAGE_B_ENABLED }) {
+// The look is components/stageB/AuthStageB.css.
+export default function AuthPage({ initialMode = 'signup' }) {
   const [mode, setMode]               = useState(initialMode);
   const [pendingPicks]                = useState(() => readPendingPicks()?.picks ?? null);
   const [email, setEmail]             = useState('');
@@ -895,10 +892,10 @@ export default function AuthPage({ initialMode = 'signup', stageB = STAGE_B_ENAB
   const captchaCopy = captchaFailureCopy(mode);
 
   return (
-    <div className={`auth-page auth-page--${mode}${stageB ? ' auth-page--stage-b' : ''}`}>
+    <div className={`auth-page auth-page--${mode} auth-page--stage-b`}>
 
       {/* ── Left: new this week (three covers under Stage B) ── */}
-      {stageB ? <AuthCoversStageB /> : <AuthShelf />}
+      <AuthCoversStageB />
 
       {/* ── Right: form panel ── */}
       <div className="auth-panel">
@@ -1112,10 +1109,7 @@ export default function AuthPage({ initialMode = 'signup', stageB = STAGE_B_ENAB
         </div>
 
         <p className="auth-panel-footer">
-          {AUTH_PAGE.termsAgreement} <Link to="/terms">{AUTH_PAGE.terms}</Link>, {COMMUNITY_PAGE_ENABLED
-            ? <Link to="/community">{COMMON.communityStandards}</Link>
-            /* The in-app page is hidden; the agreement still names the standards, on the website. */
-            : <a href="https://theplot.tv/community">{COMMON.communityStandards}</a>} {AUTH_PAGE.and} <Link to="/privacy">{COMMON.privacyPolicy}</Link>.
+          {AUTH_PAGE.termsAgreement} <Link to="/terms">{AUTH_PAGE.terms}</Link>, <a href="https://theplot.tv/community">{COMMON.communityStandards}</a> {AUTH_PAGE.and} <Link to="/privacy">{COMMON.privacyPolicy}</Link>.
         </p>
       </div>
     </div>

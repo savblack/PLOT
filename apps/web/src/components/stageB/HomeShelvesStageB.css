@@ -112,3 +112,12 @@
 .hs-dayrel-title { font-size: 15px; font-weight: 600; line-height: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hs-dayrel-meta { font-size: 13px; font-weight: 500; line-height: 18px; color: var(--text-muted); }
 .hs-dayrel-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+
+/* Customize Home: a compact button above the shelves, on the right. */
+.hs-customize { display: flex; justify-content: flex-end; }
+
+/* Pinned shelves sit at the top of Home, under Up next (the shelves are
+   siblings of the page's own sections, so order places them). */
+.hb-page--returning > * { order: 3; }
+.hb-page--returning > :is(.hb-greeting, .tr-notice, .hb-setup, .hb-upnext) { order: 1; }
+.hb-page--returning > .hs-pinned { order: 2; }

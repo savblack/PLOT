@@ -3,11 +3,10 @@
 // apps/web/src/copy/profileBadges.js re-exports it so src/copy stays the single place
 // the web app and the Storybook Content page look for copy.
 
-// Labels for the badges that sit next to a display name. Both are read by
+// Labels for the badges that sit next to a display name. They are read by
 // screen readers, so they have to say what the badge means, not what it looks
-// like ("Supporter", never "pink heart").
+// like.
 
 export const PROFILE_BADGES = {
   premium: 'Plot Premium',
-  supporter: 'Supporter',
 };

@@ -18,19 +18,19 @@
  * (usePremiumCheckout().allowed: the US storefront), like every other Premium
  * link in the app. Elsewhere the question is only the pick.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { usePathname, useRouter, useSegments, type Href } from 'expo-router';
-import { FREE_TYPE_QUESTION_DISMISSED, TYPE_GROUPS, freeTypeQuestionKey, shouldAskFreeType } from '@plot/core/freeType.js';
+import { TYPE_GROUPS, shouldAskFreeType } from '@plot/core/freeType.js';
 import { VIEW_TITLES } from '@plot/core/navigation.js';
 import { useFreePlan } from '@plot/core/useFreePlan.js';
+import { useUiPrefs } from '@plot/core/useUiPrefs.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
 import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
 import { PLANS_PAGE } from '@plot/core/copy/plansPage.js';
 import { useAppData } from '../contexts/AppDataContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { PREMIUM_SETTINGS_PATH } from '../lib/premium';
-import { readStorage, writeStorage } from '../lib/storage';
 import { usePremiumCheckout } from '../lib/usePremiumCheckout';
 import { Palette, fontFamily, fontSize, spacing } from '../lib/tokens';
 import BottomSheet from './BottomSheet';
@@ -40,31 +40,18 @@ import Chip from './Chip';
 type FreeType = 'screen' | 'books' | 'games' | 'anime';
 
 export default function FreePlanChoice() {
-  const { userId, profile } = useAppData();
+  const { userId, profile, refreshProfile } = useAppData();
   const pathname = usePathname();
   const segments = useSegments();
   const isPremium = profile ? isPremiumProfile(profile) : null;
   const { plan, choose } = useFreePlan({ userId, isPremium, source: 'trial_end' });
-  // Put away on this device. Unknown (null) until the device has been asked, so the
-  // question never flashes up for someone who already put it away.
-  const key = userId ? freeTypeQuestionKey(userId) : null;
-  const [stored, setStored] = useState<{ key: string; dismissed: boolean } | null>(null);
-  useEffect(() => {
-    if (!key) return undefined;
-    let live = true;
-    void readStorage(key).then((value) => { if (live) setStored({ key, dismissed: value === FREE_TYPE_QUESTION_DISMISSED }); });
-    return () => { live = false; };
-  }, [key]);
-  const dismissed = stored && stored.key === key ? stored.dismissed : null;
-  const putAway = () => {
-    if (!key) return;
-    void writeStorage(key, FREE_TYPE_QUESTION_DISMISSED);
-    setStored({ key, dismissed: true });
-  };
+  // "Not now" is remembered on the account (ui_prefs), so it follows them to every
+  // device. The profile is loaded before the app shows, so there is no flash.
+  const ui = useUiPrefs({ userId, saved: profile?.ui_prefs, onPersisted: refreshProfile });
   // Only inside the app itself: not over sign-in or onboarding. Settings
   // stays usable.
-  if (dismissed !== false || !shouldAskFreeType(plan, { isPremium: isPremium === true }) || segments[0] !== '(app)' || pathname.startsWith('/settings')) return null;
-  return <ChoiceSheet onChoose={choose} onDismiss={putAway} />;
+  if (!shouldAskFreeType(plan, { isPremium: isPremium === true, dismissed: ui.prefs.freeTypeQuestionDismissed }) || segments[0] !== '(app)' || pathname.startsWith('/settings')) return null;
+  return <ChoiceSheet onChoose={choose} onDismiss={ui.putFreeTypeQuestionAway} />;
 }
 
 /**

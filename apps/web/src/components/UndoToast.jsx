@@ -16,7 +16,7 @@ function isEditable(el) {
 export default function UndoToast() {
   // Optional chaining: the toast also renders outside the app shell (Storybook).
   const app = useApp();
-  const toast = useUndoToast({ region: app?.profile?.region });
+  const toast = useUndoToast();
   // Movies and TV read-only on their free plan: putting a title back is an
   // add, which the database refuses, so Undo is not offered.
   const offer = app?.screenReadOnly ? null : toast.offer;

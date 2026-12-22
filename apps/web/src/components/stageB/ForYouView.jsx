@@ -1,7 +1,7 @@
 // For You (Figma "Web / For You" 1 to 6 and "Mobile / For You"; issue #1872):
 // one pick at a time, with the reason it was picked. Render only:
 // ForYouStageB.jsx owns the data, so Storybook can draw every state. Shown at
-// /for-you while STAGE_B_ENABLED is on.
+// /for-you.
 //
 // Desktop: media chips on the left, the pick in the middle with its actions
 // beside it, and "Why this pick", "Your taste so far" and "Coming up" on the

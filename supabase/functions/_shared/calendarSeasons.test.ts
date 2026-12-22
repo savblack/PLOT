@@ -1,5 +1,5 @@
 import { assertEquals } from 'jsr:@std/assert@1';
-import { createSeasonFetcher, feedTooIncomplete, mapLimit, retryWaitMs } from './calendarSeasons.ts';
+import { createSeasonFetcher, createShowFetcher, feedTooIncomplete, mapLimit, retryWaitMs } from './calendarSeasons.ts';
 
 const EPISODES = [{ episode_number: 1, air_date: '2027-01-05', name: 'Pilot' }];
 const okBody = () => new Response(JSON.stringify({ episodes: EPISODES }), { status: 200 });
@@ -121,4 +121,19 @@ Deno.test('feedTooIncomplete: one in ten or more answers 503', () => {
   assertEquals(feedTooIncomplete(300, 2), false);
   assertEquals(feedTooIncomplete(300, 29), false);
   assertEquals(feedTooIncomplete(300, 30), true);
+});
+
+Deno.test('a show is cached, slimmed to what the calendar reads, and null when TMDB has none', async () => {
+  const body = { id: 10, overview: 'long text', next_episode_to_air: { season_number: 6, name: 'x' }, last_episode_to_air: null, number_of_seasons: 6, seasons: [{ season_number: 5, episode_count: 22, poster_path: '/p.jpg' }], networks: [{ name: 'ABC', id: 2 }, { name: 'Other' }] };
+  const { fetchImpl, calls } = scripted([() => new Response(JSON.stringify(body), { status: 200 })]);
+  const fetchShow = createShowFetcher({ fetchImpl, ...noSleep });
+  const expected = { ok: true, show: { next_episode_to_air: { season_number: 6 }, last_episode_to_air: null, number_of_seasons: 6, seasons: [{ season_number: 5, episode_count: 22 }], networks: [{ name: 'ABC' }] } };
+  assertEquals(await fetchShow('k', 10), expected);
+  assertEquals(await fetchShow('k', 10), expected);
+  assertEquals(calls.length, 1);
+
+  const gone = scripted([() => new Response('', { status: 404 })]);
+  assertEquals(await createShowFetcher({ fetchImpl: gone.fetchImpl, ...noSleep })('k', 11), { ok: true, show: null });
+  const down = scripted([() => new Response('', { status: 503 })]);
+  assertEquals(await createShowFetcher({ fetchImpl: down.fetchImpl, ...noSleep })('k', 12), { ok: false });
 });

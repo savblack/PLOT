@@ -1,6 +1,6 @@
 // History (Figma "Web / History" and "Mobile / History"; Stage B). Render
 // only: HistoryStageB.jsx owns the data, so Storybook can draw every state.
-// Shown at /history while STAGE_B_ENABLED is on.
+// Shown at /history.
 //
 // Kind chips, then one card per month, newest first. A row is a title, what
 // kind it is, the day it was watched and the stars it was given. Stars are

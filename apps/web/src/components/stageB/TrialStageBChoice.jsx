@@ -10,11 +10,10 @@
 // "Trial / 9"), whose button is the live PremiumPurchaseAction on usePremium,
 // as on the paywall. Not now comes back to the question.
 import { useState } from 'react';
-import { FREE_TYPE_QUESTION_DISMISSED, freeTypeQuestionKey, shouldAskFreeType } from '@plot/core/freeType.js';
+import { shouldAskFreeType } from '@plot/core/freeType.js';
 import { useFreePlan } from '@plot/core/useFreePlan.js';
 import { useApp } from '../../hooks/useApp.js';
 import { usePremium } from '../../hooks/usePremium.js';
-import { readStorage, writeStorage } from '../../utils/storage.js';
 import TrialStageBChoiceView from './TrialStageBChoiceView.jsx';
 import TrialStageBPremiumView from './TrialStageBPremiumView.jsx';
 
@@ -37,14 +36,12 @@ export function TrialStageBKeep({ onClose }) {
  * @param {string|null} [props.currentView] The app view on screen.
  * @param {boolean} [props.onboarded] False until onboarding is finished: the
  *   question waits for it.
+ * @param {boolean} [props.dismissed] They already put it away (ui_prefs.freeTypeQuestionDismissed).
+ * @param {() => void} [props.onDismiss] Remembers "Not now" on the account.
  */
-export default function TrialStageBChoice({ userId, isPremium, currentView = null, onboarded = true }) {
+export default function TrialStageBChoice({ userId, isPremium, currentView = null, onboarded = true, dismissed = false, onDismiss }) {
   const { plan, choose } = useFreePlan({ userId, isPremium, source: 'trial_end' });
   const [keeping, setKeeping] = useState(false);
-  // Put away on this device: remembered, and held here so it goes at once.
-  const key = userId ? freeTypeQuestionKey(userId) : null;
-  const [putAway, setPutAway] = useState(/** @type {string | null} */ (null));
-  const dismissed = Boolean(key) && (putAway === key || readStorage(key) === FREE_TYPE_QUESTION_DISMISSED);
   // Settings and the pages under it (settings/themes) stay usable.
   if (!shouldAskFreeType(plan, { isPremium: isPremium === true, dismissed }) || !onboarded || String(currentView || '').startsWith('settings')) return null;
   if (keeping) return <TrialStageBKeep onClose={() => setKeeping(false)} />;
@@ -52,7 +49,7 @@ export default function TrialStageBChoice({ userId, isPremium, currentView = nul
     <TrialStageBChoiceView
       onChoose={choose}
       onKeepEverything={() => setKeeping(true)}
-      onDismiss={() => { writeStorage(key, FREE_TYPE_QUESTION_DISMISSED); setPutAway(key); }}
+      onDismiss={onDismiss}
     />
   );
 }

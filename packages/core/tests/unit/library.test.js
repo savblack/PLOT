@@ -62,11 +62,8 @@ test('an old /history link lands on the History tab with its query kept', () => 
 
 test('web: /history redirects into Library and /my-lists renders Library', () => {
   const router = read('apps/web/src/router.jsx');
-  // With the Stage B switch off (the live app) these are what the two routes render.
-  assert.match(router, /path: 'history',\s+element: wrap\(STAGE_B_ENABLED \? <HistoryStageB \/> : <HistoryRedirect \/>\)/);
-  assert.match(router, /path: 'my-lists', element: wrap\(STAGE_B_ENABLED \? <LibraryStageB \/> : <LibraryView \/>\)/);
-  const view = read('apps/web/src/components/LibraryView.jsx');
-  assert.match(view, /<Navigate to=\{libraryHistoryPath\(search\)\} replace \/>/);
+  assert.match(router, /path: 'history',\s+element: wrap\(<HistoryStageB \/>\)/);
+  assert.match(router, /path: 'my-lists', element: wrap\(<LibraryStageB \/>\)/);
 });
 
 test('iPhone: the History screen redirects into Library, is not a tab, and is not counted as a screen', () => {

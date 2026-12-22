@@ -14,10 +14,9 @@
  * says what is on. A row's arrow opens that shelf whole, as a grid or as rows,
  * and a list opens here too, because the phone has no page per list.
  *
- * Favorites and Insights have a row each in the mockup. Both are behind their
- * own switches in @plot/core/features.js (FAVOURITES_ENABLED,
- * INSIGHTS_ENABLED) and appear here when those are on. The Insights card names
- * the watching type the Insights page last worked out (insightsTypeKey).
+ * Insights has a row in the mockup. It is behind its own switch in
+ * @plot/core/features.js (INSIGHTS_ENABLED) and appears here when that is on.
+ * The Insights card names the watching type the Insights page last worked out (insightsTypeKey).
  *
  * "Only on my services" looks each title up live, a batch at a time
  * (@plot/core/useLibraryAvailability.js): where a title streams is not kept
@@ -44,13 +43,14 @@ import { useGenres } from '@plot/core/useGenres.js';
 import { pickerProviderIds } from '@plot/core/tonightPicker.js';
 import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { insightsTypeKey } from '@plot/core/insightsStageB.js';
-import { FAVOURITES_ENABLED, INSIGHTS_ENABLED } from '@plot/core/features.js';
+import { INSIGHTS_ENABLED } from '@plot/core/features.js';
 import { buildTitleShareUrl } from '@plot/core/sharing.js';
 import { SHARING } from '@plot/core/copy/sharing.js';
 import { titleCount } from '@plot/core/listCollections.js';
 import { canCreateCustomList } from '@plot/core/premium.js';
 import { customListCreationError, isCustomListLimitError } from '@plot/core/customListCreation.js';
 import { LIBRARY_STAGE_B } from '@plot/core/copy/libraryStageB.js';
+import { canTrack } from '@plot/core/freeType.js';
 import { COMMON } from '@plot/core/copy/common.js';
 import { MEDIA } from '@plot/core/copy/media.js';
 import { MEDIA_PANEL } from '@plot/core/copy/mediaPanel.js';
@@ -59,7 +59,6 @@ import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
 import { PREMIUM_SETTINGS_PATH } from '../../lib/premium';
 import { readStorage, writeStorage } from '../../lib/storage';
 import { shareLink } from '../../lib/share';
-import { favoriteWords } from '../../lib/spelling';
 import { posterUrl, Palette, fontFamily, fontSize, palettes, radii, spacing } from '../../lib/tokens';
 import { track, EVENTS } from '../../lib/analytics';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -117,7 +116,9 @@ export default function LibraryStageB() {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { open: openPanel } = useMediaPanel();
-  const { userId, user, watchlist, watching, history, favorites, customLists, profile, screenReadOnly } = useAppData();
+  const { userId, user, watchlist, watching, history, customLists, profile, screenReadOnly, planAccess } = useAppData();
+  // The kinds their free plan has made read-only get a quiet tag on their chip.
+  const readOnlyKinds = KINDS.filter(id => id !== 'all' && !canTrack(planAccess, id));
   const [kind, setKind] = useState<LibraryKind>('all');
   const [view, setView] = useState<Showing>('page');
   const [openListId, setOpenListId] = useState<string | null>(null);
@@ -197,14 +198,6 @@ export default function LibraryStageB() {
   // The show to pick up: the newest one with an episode out and unwatched.
   const { items: continueItems } = useContinueWatching(watching.items ?? NO_ROWS, fetchContinueWatchingTv) as { items: ContinueItem[] };
   const pickUp = !narrowed && (kind === 'all' || kind === 'tv') ? continueItems[0] ?? null : null;
-
-  const favoriteItems: LibraryItem[] = useMemo(() => {
-    if (!FAVOURITES_ENABLED) return NO_ROWS;
-    const rows: unknown[] = favorites?.favorites || NO_ROWS;
-    const all = rows.flatMap(row => { const item = libraryItem(row); return item ? [item] : []; });
-    // Favorites are not looked up for "only on my services"; that switch leaves them as they are.
-    return libraryPage({ want: all, watching: NO_ROWS, watched: NO_ROWS }, { kind, query, filters: { ...filters, services: false }, sort: prefs.sort }).want;
-  }, [favorites?.favorites, kind, query, filters, prefs.sort]);
 
   // The watching type the Insights page last worked out, for the Insights card.
   // Read each time the tab comes back into view: the Library stays mounted under the Insights page.
@@ -308,7 +301,10 @@ export default function LibraryStageB() {
             accessibilityRole="radio"
             accessibilityState={{ selected: on }}
           >
-            <Text style={[styles.chipText, on && styles.chipTextOn]} numberOfLines={1}>{CHIP_LABELS[id]}</Text>
+            <Text style={[styles.chipText, on && styles.chipTextOn]} numberOfLines={1}>
+              {CHIP_LABELS[id]}
+              {readOnlyKinds.includes(id) ? <Text style={styles.chipTag}>{`  ${L.readOnlyTag}`}</Text> : null}
+            </Text>
           </TouchableOpacity>
         );
       })}
@@ -483,13 +479,6 @@ export default function LibraryStageB() {
                     </View>
                   </TouchableOpacity>
                 </View>
-              ) : null}
-
-              {FAVOURITES_ENABLED ? (
-                <PosterShelf
-                  title={favoriteWords(profile?.region).plural as string}
-                  tiles={tiles(favoriteItems)}
-                />
               ) : null}
 
               {lists.length > 0 && !narrowed ? (
@@ -820,6 +809,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   chips: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg },
   chip: { minHeight: 30, justifyContent: 'center', paddingVertical: 5, paddingHorizontal: 10, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radii.pill },
   chipOn: { backgroundColor: colors.textPrimary, borderColor: colors.textPrimary },
+  chipTag: { fontSize: fontSize.xs, color: colors.textMuted },
   chipText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
   chipTextOn: { color: colors.bg },
 

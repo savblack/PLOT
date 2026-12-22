@@ -4,7 +4,7 @@
 // the web app and the Storybook Content page look for copy.
 import { IMPORT_VIEW } from './importView.js';
 import { PLANS_PAGE } from './plansPage.js';
-import { GUIDE_ENABLED, MEDIA_CATALOG_ENABLED } from '../features.js';
+import { MEDIA_CATALOG_ENABLED } from '../features.js';
 
 export const SETTINGS_VIEW = {
   page: {
@@ -45,7 +45,7 @@ export const SETTINGS_VIEW = {
     intro: 'A movie that fits your evening. A new episode you won’t miss.',
     // Keep this list aligned with PLANS_PAGE.planSummary — SettingsBilling also
     // reads the plans catalog for price copy so the two surfaces cannot drift.
-    features: ['Pick a movie or show by time and service', 'Unlimited and smart lists', 'Live calendar subscription'],
+    features: ['Pick a movie or show by time and service', 'Unlimited and smart lists', 'Live calendar subscription', 'Every theme, in light and dark'],
     cycle: 'Choose your billing cycle',
     monthly: 'Monthly',
     yearly: 'Yearly',
@@ -53,10 +53,6 @@ export const SETTINGS_VIEW = {
     comingSoon: 'plot Premium',
     exploreHint: 'New subscribers get a 7-day free trial. You won’t be charged until 7 days after you start.',
     portalHint: 'Update payment details, view invoices or cancel your subscription.',
-    supportTitle: 'A little support goes a long way.',
-    supportHint: 'Don’t want to subscribe but like what Plot is doing? Feel free to support it on Ko-fi. Plot is built and run by a solo developer with no external funding or backing. Every contribution helps keep it running, growing and, most importantly, independent.',
-    supportAction: 'Support on Ko-fi',
-    supportNote: 'Optional support. A Ko-fi tip does not activate Premium.',
     viewPremium: 'Explore Premium',
     syncComingSoon: 'Connections are not available',
     syncComingSoonMessage: 'Manual imports stay free.',
@@ -226,22 +222,6 @@ export const SETTINGS_VIEW = {
 
   // Theme picker. Palette values and the Premium rule live in
   // @plot/core/tokens.js + themes.js. Mobile and web both read them.
-  // Sidebar order (web), profile.ui_prefs.sidebar. Free.
-  sidebar: {
-    rowLabel: 'Sidebar order',
-    rowHint: 'Choose the order of the menu on the left',
-    valueDefault: 'Default',
-    valueCustom: 'Custom',
-    title: 'Sidebar order',
-    body: 'Use the arrows to put the menu in the order you like. Search stays at the top and Settings at the bottom.',
-    moveUp: (name) => `Move ${name} up`,
-    moveDown: (name) => `Move ${name} down`,
-    drag: (name) => `Drag to reorder ${name}`,
-    reset: 'Reset order',
-    done: 'Done',
-    saveError: 'That change didn’t save. Try again.',
-  },
-
   appearance: {
     label: 'Appearance',
     optionsLabel: 'Appearance options',
@@ -395,9 +375,6 @@ export const SETTINGS_VIEW = {
 
   support: {
     groupTitle: 'Support',
-    supportPlot: 'Support Plot',
-    kofiHint: 'Help keep Plot ',
-    kofiHintContinued: 'subscription-free',
     reportABugAria: 'Report a bug',
     reportABugLabel: 'Report a Bug',
     leaveFeedbackAria: 'Leave feedback',
@@ -414,8 +391,7 @@ export const SETTINGS_VIEW = {
     tmdbName: 'TMDB',
     tmdbNotice: 'This product uses the TMDB API but is not endorsed or certified by TMDB.',
     tvmazeName: 'TVmaze',
-    // Names the TV guide only while it is shown (GUIDE_ENABLED in features.js).
-    tvmazeNotice: GUIDE_ENABLED ? 'Episode air dates and the TV guide use the TVmaze API.' : 'Episode air dates use the TVmaze API.',
+    tvmazeNotice: 'Episode air dates use the TVmaze API.',
     omdbName: 'OMDb',
     omdbNotice: 'Critic scores are retrieved through the OMDb API.',
     igdbName: 'IGDB',

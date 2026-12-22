@@ -47,7 +47,8 @@ import ImportHistoryModal from '../ImportHistoryModal';
 const I = INSIGHTS_STAGE_B;
 type Period = 'month' | 'year' | 'all';
 const PERIODS: Period[] = [INSIGHT_PERIODS.MONTH, INSIGHT_PERIODS.YEAR, INSIGHT_PERIODS.ALL];
-const TILE_LABELS: Record<InsightTile['id'], string> = I.tiles;
+const TILE_LABELS: Record<string, string> = I.tiles;
+const tileLabel = (tile: InsightTile): string => sentenceCase(TILE_LABELS[tile.id === 'streak' && tile.kind === 'current' ? 'streakCurrent' : tile.id]);
 const KIND_LABELS: Record<string, string> = I.kinds;
 const HIT = { top: 6, bottom: 6, left: 6, right: 6 };
 const NO_ROWS: never[] = [];
@@ -180,9 +181,9 @@ export default function InsightsStageB() {
             <View style={styles.tiles}>
               {(summary.tiles as InsightTile[]).map(tile => (
                 // Three tiles across a phone leave no room for the change on last year, as on web's phone layout.
-                <View key={tile.id} style={styles.tile} accessible accessibilityLabel={`${sentenceCase(TILE_LABELS[tile.id])}: ${tileValue(tile)}`}>
+                <View key={tile.id} style={styles.tile} accessible accessibilityLabel={`${tileLabel(tile)}: ${tileValue(tile)}`}>
                   <Text style={styles.tileValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{tileValue(tile)}</Text>
-                  <Text style={styles.tileLabel} numberOfLines={2}>{sentenceCase(TILE_LABELS[tile.id])}</Text>
+                  <Text style={styles.tileLabel} numberOfLines={2}>{tileLabel(tile)}</Text>
                 </View>
               ))}
             </View>

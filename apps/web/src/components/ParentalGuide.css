@@ -1,7 +1,0 @@
-/* Sits in the facts line as one of its items: same size and line height as
-   the text around it, a step darker. */
-.parental-guide-rating {
-  color: var(--text-primary);
-  font-weight: 600;
-  white-space: nowrap;
-}

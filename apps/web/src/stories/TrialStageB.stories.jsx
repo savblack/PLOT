@@ -11,8 +11,7 @@ import { TRIAL_STAGE_B } from '@plot/core/copy/trialStageB.js';
 import { VIEW_TITLES } from '@plot/core/navigation.js';
 import { figma } from './figma.js';
 
-// The 14 days of everything (behind STAGE_B_ENABLED, so these stories are the
-// way to see them while the switch is off). Storybook has no account and no
+// The 14 days of everything. Storybook has no account and no
 // billing server: each story hands the view a made-up answer and records what
 // a press would save or send to checkout. Nothing here can save a choice or
 // start a real checkout.

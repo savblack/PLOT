@@ -132,6 +132,23 @@ export function streaks(entries, now = new Date()) {
   return { best: best.length, bestMonth, current, watchDays: days.length };
 }
 
+/**
+ * The streak an Insights tile shows: the run going right now when there is
+ * one (two days or more, across all history, so a period filter never cuts
+ * it short), otherwise the longest run inside the period. One day is not a
+ * streak. Null when neither exists.
+ * @param {any[]} allEntries  every history row
+ * @param {any[]} periodRows  the rows in the period on screen
+ * @param {Date} [now]
+ * @returns {{ kind: 'current' | 'best', days: number } | null}
+ */
+export function streakFigure(allEntries, periodRows, now = new Date()) {
+  const current = streaks(allEntries, now).current;
+  if (current > 1) return { kind: 'current', days: current };
+  const best = streaks(periodRows, now).best;
+  return best > 1 ? { kind: 'best', days: best } : null;
+}
+
 /** Most common watch weekday: { name, count } or null. */
 /**
  * Distinct days with something logged in the last seven days, today included.

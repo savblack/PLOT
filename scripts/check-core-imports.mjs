@@ -131,9 +131,7 @@ for (const file of walk(CORE_DIR)) {
 // Names an app may legitimately redefine, keyed to the one file allowed to do
 // it. Keep this short — each entry is a known divergence someone has to own.
 // Empty is the goal.
-// STAGE_B_ENABLED in the iPhone app is deliberately its own value: the iPhone runs Stage B
-// (STAGE_B_IPHONE_ENABLED) while core's STAGE_B_ENABLED, which web reads, stays off.
-const SHADOW_ALLOWLIST = new Map([['STAGE_B_ENABLED', 'apps/mobile/lib/stageB.ts']]);
+const SHADOW_ALLOWLIST = new Map();
 
 const shadows = [];
 for (const rel of SCAN) {

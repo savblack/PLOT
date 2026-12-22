@@ -11,7 +11,7 @@ import {
 
 test('viewed feature returns a slug for every sheet-based gate reason', () => {
   // Every UNTRACKED reason (the ones that only fire from the sheet).
-  const untrackedReasons = ['alertEmail', 'calendarFeed', 'justDecide'];
+  const untrackedReasons = ['calendarFeed', 'justDecide'];
   for (const reason of untrackedReasons) {
     assert.ok(upgradeSheetViewedFeature(reason), `expected a slug for ${reason}`);
   }
@@ -37,7 +37,7 @@ test('viewed feature returns null for unknown reasons', () => {
 
 test('every gate-hit feature is also a gate-viewed feature', () => {
   // If a reason has a gate-hit slug, it must also have a gate-viewed slug.
-  const reasons = ['alertEmail', 'calendarFeed', 'justDecide'];
+  const reasons = ['calendarFeed', 'justDecide'];
   for (const reason of reasons) {
     const hitSlug = upgradeSheetGateFeature(reason);
     const viewedSlug = upgradeSheetViewedFeature(reason);

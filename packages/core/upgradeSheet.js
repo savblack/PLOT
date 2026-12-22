@@ -8,12 +8,12 @@ import { PLANS_PAGE } from './copy/plansPage.js';
 import { FREE_CUSTOM_LIST_CAP } from './premium.js';
 
 /**
- * 'themes', 'pins', 'alerts', 'seasonAlerts', 'artwork' and 'autoImport' were
- * cut on 2 Dec 2026. They stay in this type only so the callers that still
+ * 'alerts', 'seasonAlerts' and 'autoImport' were cut on 2 Dec 2026 ('themes',
+ * 'pins' and 'artwork' came back on 21 Dec 2026 with CUSTOM_LOOKS_ENABLED). They stay in this type only so the callers that still
  * pass them keep compiling until they are removed. They have no copy, so
  * upgradeSheetContent returns null for them and no sheet opens.
  *
- * @typedef {'lists' | 'themes' | 'pins' | 'smartLists' | 'alerts' | 'seasonAlerts' | 'alertEmail'
+ * @typedef {'lists' | 'themes' | 'pins' | 'smartLists' | 'alerts' | 'seasonAlerts'
  *   | 'artwork' | 'calendarFeed' | 'autoImport' | 'justDecide'
  *   | 'trialAfterOnboarding' | 'trialAfterTraktImport' | 'trialAfterValue'} UpgradeReason
  */
@@ -58,7 +58,6 @@ export function upgradeSheetContent(reason, { kept = false } = {}) {
 // Only reasons that still have sheet copy. A cut reason opens no sheet, so it
 // must not report a gate that nobody saw.
 const UNTRACKED_GATE_FEATURES = {
-  alertEmail: 'alert_email',
   calendarFeed: 'calendar_feed',
   // The sheet replaced Just Decide's own unlock card, which fired this slug.
   justDecide: 'tonight_picker',

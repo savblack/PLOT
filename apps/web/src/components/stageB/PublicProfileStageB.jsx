@@ -1,4 +1,4 @@
-// The profile page at /u/:username while STAGE_B_ENABLED is on: the data and
+// The profile page at /u/:username: the data and
 // the saves behind PublicProfileStageBView.jsx. When the person looking is the
 // owner it hands the same loaded profile to ProfileStageB.jsx instead.
 //

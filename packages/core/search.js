@@ -988,23 +988,20 @@ export function placeSearchRows(place, sources = {}) {
 /**
  * The lists My Lists holds, in the page's own order, as `placeSearchRows`
  * takes them for the "lists" place: Watching, the two Top 5s, the watchlist,
- * favorites, then every custom list. Shared so web and mobile search the
+ * then every custom list. Shared so web and mobile search the
  * same lists under the same names. Each app passes the labels it shows.
- *
- * Favorites carry no name: theirs is spelled per region at the call site,
- * and the row's kind label is enough.
  *
  * @param {{
  *   watching?: any[], topMovies?: any[], topTv?: any[],
- *   want?: any[], favorites?: any[] | null,
+ *   want?: any[],
  *   customLists?: { name: string, items?: any[] }[],
  *   labels?: { top?: string, want?: string },
  *   topSize?: number,
- * }} sources `want` is wantToWatchItems(); `favorites` is null when the
- *   feature is off; `topSize` is TOP_LIST_SIZE.
+ * }} sources `want` is wantToWatchItems(); `topSize` is
+ *   TOP_LIST_SIZE.
  * @returns {{ name: string, items?: any[], status?: LibraryRow['status'], mediaType?: string }[]}
  */
-export function listsPlaceSources({ watching, topMovies, topTv, want, favorites, customLists, labels = {}, topSize = 5 } = {}) {
+export function listsPlaceSources({ watching, topMovies, topTv, want, customLists, labels = {}, topSize = 5 } = {}) {
   const top = (items, mediaType) => ({
     name: labels.top || '',
     mediaType,
@@ -1015,7 +1012,6 @@ export function listsPlaceSources({ watching, topMovies, topTv, want, favorites,
     top(topMovies, 'movie'),
     top(topTv, 'tv'),
     { name: labels.want || '', items: want },
-    ...(favorites ? [{ name: '', items: favorites }] : []),
     ...(customLists || []).map(list => ({ name: list.name, items: list.items })),
   ];
 }

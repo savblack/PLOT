@@ -22,14 +22,6 @@
 .list-cover-menu-btn[aria-expanded="true"] { background: var(--surface-sunken); color: var(--text-primary); }
 .list-cover-menu .kebab-menu-panel { min-width: 168px; }
 
-.mylists-shared-group + .mylists-shared-group { margin-top: 2.25rem; }
-.mylists-shared-label {
-  margin: 0 0 1rem; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.09em;
-  text-transform: uppercase; color: var(--text-muted);
-}
-.mylists-jump .cal-filter-row .wt-stack { flex-shrink: 0; }
-.mylists-jump-more .cal-filter-name { display: inline-flex; align-items: center; gap: 6px; }
-
 /* ── A shared list's page (B5 + A5, A8) ── */
 .list-page-head-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .list-page-head-buttons { display: flex; align-items: center; gap: 8px; }

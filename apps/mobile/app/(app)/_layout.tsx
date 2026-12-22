@@ -5,7 +5,7 @@ import { BlurView } from 'expo-blur';
 import Svg, { Path, Rect, Line, Polyline, Circle } from 'react-native-svg';
 import { ICON_PATHS } from '@plot/core/icons.js';
 import { useTheme } from '../../contexts/ThemeContext';
-import { spacing, fontFamily, palettes, stageBGlass } from '../../lib/tokens';
+import { spacing, fontFamily, palettes, stageBGlass, alpha } from '../../lib/tokens';
 import { isMoreView, titleForView, STAGE_B_NAV_ITEMS } from '@plot/core/navigation.js';
 import { STAGE_B_ENABLED } from '../../lib/stageB';
 import Icon from '../../components/Icon';
@@ -93,7 +93,7 @@ function TabBarBackground() {
       style={[StyleSheet.absoluteFill, {
         borderRadius: TAB_BAR_HEIGHT / 2,
         overflow: 'hidden',
-        backgroundColor: resolved === 'dark' ? 'rgba(25,25,25,0.55)' : 'rgba(244,244,245,0.55)',
+        backgroundColor: alpha(colors.surface, 0.55),
         borderWidth: StyleSheet.hairlineWidth,
         borderColor: colors.border,
       }]}
@@ -180,7 +180,6 @@ function TabsLayout() {
         }}
       />
       <Tabs.Screen name="profile" options={{ href: null }} />
-      <Tabs.Screen name="guide" options={{ href: null }} />
       <Tabs.Screen name="new-releases" options={{ href: null }} />
       <Tabs.Screen name="u/[username]" options={{ href: null }} />
       <Tabs.Screen name="insights" options={{ href: null }} />
@@ -221,7 +220,7 @@ const STAGE_B_ROUTES: Record<string, string> = {
 // Every other screen in this group stays reachable and off the bar. More is
 // gone: what its drawer held is behind the avatar in the header.
 const STAGE_B_HIDDEN = [
-  'history', 'menu', 'search', 'profile', 'guide', 'new-releases', 'u/[username]', 'insights', 'settings',
+  'history', 'menu', 'search', 'profile', 'new-releases', 'u/[username]', 'insights', 'settings',
   'requests', 'notifications', 'tonight', 'watchlist-visibility', 'themes', 'home-layout',
   'my-lists-layout', 'app-icon', 'smart-list/[id]', 'smart-lists', 'media/[id]', 'profile-section',
   'person/[personId]', 'browse', 'your-people',

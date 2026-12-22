@@ -17,7 +17,7 @@ const colorTokens = [
   ['--text-muted', 'Muted text', 'Metadata, hints, timestamps, and quiet counters.'],
   ['--border', 'Standard border', 'Separates structural surfaces without heavy outlines.'],
   ['--border-strong', 'Strong border', 'Higher-contrast separator for overlays, focused inputs, and modals.'],
-  ['--accent', 'Accent', 'Spent sparingly — consequential actions (save, delete, logout) and small hierarchy cues (favorite, save) only. Never decoration.'],
+  ['--accent', 'Accent', 'Spent sparingly — consequential actions (save, delete, logout) and small hierarchy cues (save) only. Never decoration.'],
   ['--accent-dim', 'Accent dim', 'Tinted accent fill for the few accented states (save confirmation, selected). Not a background color.'],
   ['--danger', 'Danger', 'Destructive actions, error states, and delete confirmations.'],
   ['--danger-dim', 'Danger dim', 'Danger background tint for warning banners and error input fills.'],
@@ -55,7 +55,7 @@ const spacingScale = [
 ];
 
 const accentRules = [
-  ['Actions and controls', 'Save, favorite, active tabs or indicators, and focus / hover states on interactive controls.'],
+  ['Actions and controls', 'Save, active tabs or indicators, and focus / hover states on interactive controls.'],
   ['Delete, remove and sign out are red', 'A control that takes something away uses the danger red, not pink: the confirm button in an "are you sure?" pop-up and the Sign out hover.'],
   ['Selection and progress', 'Selected filters and provider cards, onboarding / import / watching progress, completion, calendar today / selected days, and the EPG now line / active program.'],
   ['Status and hierarchy', 'List, profile, settings, featured, and chart status cues: ranks, official labels, Premium / public-list badges, and Discover hero actions.'],
@@ -288,21 +288,11 @@ export default function DesignSystemPage() {
 
         <h3 className="ds-subsection-title">Profile badges</h3>
         <p className="ds-section-note" style={{ marginTop: '0.25rem' }}>
-          Two separate things, so two separate colors. Blue is a paid Plot
-          Premium subscription; pink is a Ko-fi supporter, which grants nothing
-          and is purely a thank-you. They're independent, so a name can carry
-          both. The glyphs differ as well as the colors, so the pair still reads
-          for anyone who can't tell blue from pink.
+          Blue is a paid Plot Premium subscription.
         </p>
         <div className="ds-chip-row">
           <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
             Premium<ProfileBadges isPremium />
-          </span>
-          <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
-            Supporter<ProfileBadges isSupporter />
-          </span>
-          <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
-            Both<ProfileBadges isPremium isSupporter />
           </span>
         </div>
       </Section>

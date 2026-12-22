@@ -2,7 +2,7 @@ import { PEOPLE } from './copy/people.js';
 import { BROWSE } from './copy/browse.js';
 import { MEDIA_LIBRARY } from './copy/mediaLibraryView.js';
 import { SMART_LISTS } from './copy/smartLists.js';
-import { FAVOURITES_ENABLED, GUIDE_ENABLED, HIDDEN_NAV_IDS, MEDIA_CATALOG_ENABLED, TOP_FIVE_ENABLED } from './features.js';
+import { HIDDEN_NAV_IDS, MEDIA_CATALOG_ENABLED, TOP_FIVE_ENABLED } from './features.js';
 
 export const APP_NAV_ITEMS = [
   { id: 'home', label: 'Home', path: '/home', primary: true },
@@ -22,10 +22,6 @@ export const APP_NAV_ITEMS = [
   // (Savannah, 21 Nov 2026). Not primary, so it stays out of the tab bar.
   // Mobile lists it in its drawer (DrawerMenu.tsx) in the same place.
   { id: 'insights', label: 'Insights', path: '/insights', primary: false },
-  // Own nav item on web and mobile (opened from the drawer). Not primary, so it
-  // stays out of the tab bar. Dropped below while the guide is hidden
-  // (GUIDE_ENABLED in features.js).
-  { id: 'guide', label: 'Guide', path: '/guide', primary: false },
   // Just Decide, the tonight picker (Premium). Free viewers land on the Premium gate,
   // never on fake results. Mobile lists it in its drawer (DrawerMenu.tsx).
   { id: 'tonight', label: 'Decide', path: '/tonight', primary: false, premium: true },
@@ -35,7 +31,7 @@ export const APP_NAV_ITEMS = [
 // switches are off (HIDDEN_NAV_IDS in features.js). A saved sidebar order that
 // still names a dropped item is harmless: orderSidebarItems (uiPrefs.js) only
 // orders the items it is given.
-].filter(item => (GUIDE_ENABLED || item.id !== 'guide') && !HIDDEN_NAV_IDS.includes(item.id));
+].filter(item => !HIDDEN_NAV_IDS.includes(item.id));
 
 export const PRIMARY_NAV_ITEMS = APP_NAV_ITEMS.filter(item => item.primary);
 
@@ -50,7 +46,7 @@ const stageBItem = (id, icon) => {
 /**
  * Stage B navigation (issue #1874): the five destinations of the web top bar
  * and of the phone tab bar on web and iPhone, in order. `icon` is a name in
- * icons.js. Used only while STAGE_B_ENABLED is on.
+ * icons.js. Used only.
  * @type {Array<{ id: string, label: string, path: string, icon: import('./icons.js').IconName }>}
  */
 export const STAGE_B_NAV_ITEMS = [
@@ -211,11 +207,10 @@ export const MY_LISTS_TABS = [
   { id: 'watching',  label: 'Watching'      },
   { id: 'want',      label: 'Watchlist'     },
   { id: 'top10',     label: 'Top 5'         },
-  { id: 'favorites', label: null            }, // region-spelled at the call site
   { id: 'lists',     label: 'Lists'         },
   { id: 'history',   label: 'History'       },
   // Books, audiobooks and games (web's third Library tab). Like History it is
   // its own view, not part of All.
   { id: 'media',     label: MEDIA_LIBRARY.tab },
-].filter(tab => (FAVOURITES_ENABLED || tab.id !== 'favorites') && (TOP_FIVE_ENABLED || tab.id !== 'top10')
+].filter(tab => (TOP_FIVE_ENABLED || tab.id !== 'top10')
   && (MEDIA_CATALOG_ENABLED || tab.id !== 'media'));

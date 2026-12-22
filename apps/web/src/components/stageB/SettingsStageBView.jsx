@@ -1,7 +1,7 @@
 // Settings (Figma "Web / Settings" and "Mobile / Settings"; Stage B). Render
 // only: SettingsStageB.jsx owns the account, the saves and where a row leads,
 // so Storybook can draw every state with a made-up account.
-// Shown at /settings while STAGE_B_ENABLED is on.
+// Shown at /settings.
 //
 // Desktop: the sections down the left, and one section's cards beside them.
 // A phone: every card in one list, and a tap opens one screen at a time with

@@ -106,9 +106,6 @@ const BLOCK_EXEMPT = {
     'Deliberately bypasses the filter. Blocking is symmetric, so every ordinary '
     + 'identity path returns nothing for the people you have blocked — including '
     + 'the list you unblock them from. Scoped to blocker_id = auth.uid().',
-  record_kofi_tip:
-    'Server-side webhook handler with no viewer context; matches a tip to an '
-    + 'account and writes a flag.',
   sync_profile_marketing_flag:
     'Trigger that mirrors one column to the marketing tables. Writes, never reads '
     + 'identity on behalf of a viewer.',

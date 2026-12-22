@@ -1,6 +1,6 @@
 // Smart lists (Figma "Web / Smart lists" and "Mobile / Smart lists"; Stage
 // B). Render only: SmartListStageB.jsx owns the data, so Storybook can draw
-// every state. Shown at /smart-lists while STAGE_B_ENABLED is on.
+// every state. Shown at /smart-lists.
 //
 // One row per smart list: its name, its rules in a few words, how many
 // matches are new since the last visit, and a chevron to its own page. A

@@ -6,6 +6,7 @@
 // literals are brand colours, not theme colours.
 import { useEffect, useState } from 'react';
 import { tmdb } from '@plot/core/tmdb.js';
+import { brandColors } from '@plot/core/brandColors.js';
 import { logoUrl } from '../utils/images.js';
 
 // TMDB's provider names drift (Max was HBO Max); the first name found wins.
@@ -54,10 +55,10 @@ function Mark({ size, bg, fg, text, weight = 800, scale = 0.38 }) {
 function LetterboxdMark({ size }) {
   return (
     <svg width={size} height={size} viewBox="0 0 36 36" aria-hidden="true">
-      <rect width="36" height="36" rx="8" fill="#14181C" />
-      <circle cx="11" cy="18" r="5.5" fill="#FF8000" />
-      <circle cx="18" cy="18" r="5.5" fill="#00E054" fillOpacity="0.92" />
-      <circle cx="25" cy="18" r="5.5" fill="#40BCF4" fillOpacity="0.92" />
+      <rect width="36" height="36" rx="8" fill={brandColors.letterboxd.ground} />
+      <circle cx="11" cy="18" r="5.5" fill={brandColors.letterboxd.orange} />
+      <circle cx="18" cy="18" r="5.5" fill={brandColors.letterboxd.green} fillOpacity="0.92" />
+      <circle cx="25" cy="18" r="5.5" fill={brandColors.letterboxd.blue} fillOpacity="0.92" />
     </svg>
   );
 }
@@ -68,9 +69,9 @@ export default function ImportSourceIcon({ id, name, size = 36 }) {
   const radius = Math.round(size * 0.22);
   if (id === 'letterboxd') return <LetterboxdMark size={size} />;
   if (id === 'simkl') return <Mark size={size} bg="#000000" fg="#FFFFFF" text="S" />;
-  if (id === 'tvtime') return <Mark size={size} bg="#FFD600" fg="#111111" text="tv" scale={0.42} />;
-  if (id === 'imdb') return <Mark size={size} bg="#F5C518" fg="#111111" text="IMDb" scale={0.26} />;
-  if (id === 'tmdb') return <Mark size={size} bg="#0D253F" fg="#01B4E4" text="TMDB" scale={0.24} />;
+  if (id === 'tvtime') return <Mark size={size} bg={brandColors.tvtime} fg={brandColors.markInk} text="tv" scale={0.42} />;
+  if (id === 'imdb') return <Mark size={size} bg={brandColors.imdb} fg={brandColors.markInk} text="IMDb" scale={0.26} />;
+  if (id === 'tmdb') return <Mark size={size} bg={brandColors.tmdb.ground} fg={brandColors.tmdb.mark} text="TMDB" scale={0.24} />;
   if (id === 'trakt') return <img src="/import-logos/trakt.png" alt="" width={size} height={size} style={{ width: size, height: size, borderRadius: radius, flexShrink: 0, display: 'block' }} />;
   if (logo) {
     return <img src={logoUrl(logo, 'w92')} alt="" width={size} height={size} style={{ width: size, height: size, borderRadius: radius, objectFit: 'cover', flexShrink: 0, display: 'block' }} />;
