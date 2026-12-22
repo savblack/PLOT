@@ -1,40 +1,7 @@
-/* The Go Premium link (GoPremiumLink.jsx): the side-nav chip
-   (go-premium-chip), a pink pill just above the profile row. Settings no
-   longer repeats it (15 Nov 2026: Premium is asked for once). */
+/* The Go Premium link (GoPremiumLink.jsx): an accent line in the avatar menu. */
 .go-premium-link { color: var(--accent-text); font-weight: 600; text-decoration: none; }
 .go-premium-link-mark { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .go-premium-link .premium-mark { margin-left: 0; }
 
 /* The menu rows style their line icons; the spark stays a solid accent glyph. */
 .go-premium-link .premium-mark svg { width: 100%; height: 100%; fill: currentColor; stroke: none; color: inherit; }
-
-/* The side-nav chip: one full nav row (it carries the host row's class,
-   app-sidebar-item or nav-drawer-item, so width, height, padding and the icon
-   and label columns match the rows above). Coloured like the selected
-   "Profile & account" Settings pill (.settings-chip[aria-current]): the
-   --accent-dim blush with --accent-text type and star (Savannah, 12 Nov).
-   It sits just above the profile and says only "Go Premium". */
-/* Doubled class: the host row rules (transparent background, sunken hover,
-   accent hover text) load later and must not win. */
-.go-premium-chip.go-premium-chip {
-  width: 100%;
-  box-sizing: border-box;
-  margin-bottom: 8px;
-  background: transparent;
-  color: var(--text-primary);
-  text-decoration: none;
-}
-/* A quiet row since 18 Nov (UI critique: the permanent blush block spent the
-   accent decoratively). Only the spark keeps the accent; hover matches the
-   nav rows above. */
-.go-premium-chip.go-premium-chip:hover,
-.go-premium-chip.go-premium-chip:focus-visible { background: var(--surface-sunken); color: var(--text-primary); }
-.go-premium-chip.go-premium-chip :is(.app-sidebar-label, .nav-drawer-label) { color: inherit; }
-/* The spark fills the row's 18px icon column, so the label starts on the same
-   edge as every other row's label. */
-.go-premium-chip-mark { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; flex-shrink: 0; }
-.go-premium-chip .premium-mark { margin-left: 0; color: var(--accent); width: 16px; height: 16px; display: inline-flex; }
-.go-premium-chip .premium-mark svg { width: 16px; height: 16px; fill: currentColor; stroke: none; color: inherit; }
-/* The desktop rail's rows are rounded; the phone drawer's rows run edge to edge. */
-.app-sidebar-item.go-premium-chip { border-radius: var(--radius-md); }
-.nav-drawer-item.go-premium-chip.go-premium-chip { margin-bottom: 4px; }

@@ -56,7 +56,7 @@ const PICKS = [
   { item: show(52, 'Open Water'), reason: H.forYou.popular, detail: '' },
 ];
 
-function Preview({ mode, titlesCount = 0, servicesCount = 0, alertsOn = false }) {
+function Preview({ mode, titlesCount = 0, servicesCount = 0, alertsOn = false, slots = undefined }) {
   const [saved, setSaved] = useState(() => new Set());
   const [count, setCount] = useState(titlesCount);
   const [services, setServices] = useState(servicesCount);
@@ -123,6 +123,8 @@ function Preview({ mode, titlesCount = 0, servicesCount = 0, alertsOn = false })
             platforms={PLATFORMS}
             cards={{ isSaved: (item) => saved.has(key(item)), onOpen: noop, onToggleSave: toggle }}
             onOpenTitle={noop}
+            slots={slots}
+            onCustomize={noop}
           />
         )}
         rails={[isNew
@@ -257,6 +259,18 @@ export const LoadErrorRetries = {
 
 // The returning page's panels (Figma "Proposal / Web Home"): Remind me turns on
 // the alert and says so, and the chart's TV / Movies switch changes the rows.
+// The viewer's Customize Home choices: Top 10 by platform first, Top 20 hidden.
+export const ReturningCustomized = {
+  tags: ['interaction-test'],
+  render: () => <Preview mode="returning" titlesCount={12} servicesCount={3} slots={['platforms', null, 'streaming', 'anticipated']} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: 'Customize' })).toBeInTheDocument();
+    await expect(canvas.queryByText(H.page.weekly.title)).toBeNull();
+    await expect(canvas.getByText(H.page.charts.title)).toBeInTheDocument();
+  },
+};
+
 export const ReturningPanels = {
   tags: ['interaction-test'],
   render: () => <Preview mode="returning" titlesCount={12} servicesCount={3} />,

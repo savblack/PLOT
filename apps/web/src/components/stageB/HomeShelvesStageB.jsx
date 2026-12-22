@@ -5,14 +5,18 @@
 // come from HomeStageB.jsx. Mobile: apps/mobile/components/stageB/HomeShelvesStageB.tsx.
 import { useMemo, useState } from 'react';
 import { outThisWeek } from '@plot/core/homeStageB.js';
+import { isDefaultStageBShelves, stageBMoveIndex, stageBShelfOrder, stageBShelfSlots } from '@plot/core/homeLayout.js';
+import { useHomeLayout } from '@plot/core/useHomeLayout.js';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
 import { pickKind } from '@plot/core/onboardingPick5.js';
 import { titleForView } from '@plot/core/navigation.js';
+import { useApp } from '../../hooks/useApp.js';
 import { useDiscover } from '../../hooks/useDiscover.js';
 import { usePlatformCharts } from '../../hooks/usePlatformCharts.js';
 import { useShareTitle } from '../../hooks/useShareTitle.js';
 import HomeShelvesStageBView from './HomeShelvesStageBView.jsx';
 import ReleasesDayDialog from './ReleasesDayDialog.jsx';
+import HomeLayoutSheet from '../HomeLayoutSheet.jsx';
 
 const P = HOME_STAGE_B.page;
 const DAY_LETTERS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -45,6 +49,14 @@ function weekDays(todayStr) {
  */
 export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, watchlist, reminders, openPanel, openSearch, navigateTo }) {
   const { data } = useDiscover();
+  const { user, profile, refreshProfile } = useApp();
+  // Customize Home: the saved layout is the one the iPhone app reads. Only the
+  // four movable shelves are offered here, so a move is counted among them.
+  const homeLayout = useHomeLayout({ userId: user?.id, saved: profile?.home_layout, onPersisted: refreshProfile });
+  const [customizing, setCustomizing] = useState(false);
+  const shelfLabels = { weekly: P.weekly.title, streaming: P.streaming.title, anticipated: P.anticipated.title, platforms: P.charts.title };
+  const customizable = stageBShelfOrder(homeLayout.layout).map(id => ({ id, label: shelfLabels[id] }));
+  const moveShelf = (id, toIndex) => { const to = stageBMoveIndex(homeLayout.layout, id, toIndex); if (to >= 0) homeLayout.move(id, to); };
   const platforms = usePlatformCharts();
   const { shareTitle } = useShareTitle();
   const [status, setStatus] = useState('');
@@ -135,7 +147,22 @@ export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, w
       platforms={platforms}
       cards={itemCards}
       onOpenTitle={(item) => openPanel(item.id, item.media_type, 'home_chart')}
+      slots={stageBShelfSlots(homeLayout.layout)}
+      onCustomize={user ? () => setCustomizing(true) : undefined}
     />
+    {customizing && (
+      <HomeLayoutSheet
+        sections={customizable}
+        layout={homeLayout.layout}
+        isDefault={isDefaultStageBShelves(homeLayout.layout)}
+        error={homeLayout.error}
+        onMove={moveShelf}
+        onNudge={(id, delta) => moveShelf(id, customizable.findIndex(s => s.id === id) + delta)}
+        onToggle={(id) => homeLayout.setVisible(id)}
+        onReset={homeLayout.resetShelves}
+        onClose={() => setCustomizing(false)}
+      />
+    )}
     {dayOpen && (
       <ReleasesDayDialog
         day={dayOpen}

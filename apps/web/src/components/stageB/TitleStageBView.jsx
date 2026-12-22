@@ -176,6 +176,7 @@ function WhereToWatch({ watch }) {
       {none && inTheaters && <span className="tb-chip tb-chip--watched">{T.inTheaters}</span>}
       {none && !inTheaters && group(T.airsOn, networks)}
       {none && !inTheaters && !networks.length && <p className="tb-watch-none">{T.noOffers(region)}</p>}
+      {none && !inTheaters && !networks.length && watch.arrivalAsk}
     </section>
   );
 }
@@ -361,6 +362,7 @@ export function TitleReviewDialog({ review, saving = false, error = '', onSave, 
  *     networks?: import('@plot/core/titleStageB.js').TitleOffer[], inTheaters: boolean, region: string | null,
  *     logo?: (path: string | null) => string | null,
  *     signupFor?: (offer: any) => any, onSignup?: (offer: any, link: any) => void,
+ *     arrivalAsk?: import('react').ReactNode,
  *   },
  *   episodes?: null | {
  *     season: number, seasons: number[], onSeason: (season: number) => void,
@@ -372,10 +374,11 @@ export function TitleReviewDialog({ review, saving = false, error = '', onSave, 
  *     items: Array<{ id: number, media_type: string, title: string, year: string, kind: string, poster: string | null }>,
  *     isSaved: (item: any) => boolean, canSave: boolean, onOpen: (item: any) => void, onToggleSave: (item: any) => void,
  *   },
+ *   alerts?: import('react').ReactNode,
  *   pageRef?: import('react').Ref<HTMLDivElement>,
- * }} props  `episodes` is null for a movie.
+ * }} props  `episodes` is null for a movie. `alerts` is the alert cards under the episodes (TitleStageB.jsx).
  */
-export default function TitleStageBView({ state, closing = false, onBack, onRetry, title, share = null, menu = [], status, details = [], watch, episodes = null, similar, pageRef }) {
+export default function TitleStageBView({ state, closing = false, onBack, onRetry, title, share = null, menu = [], status, details = [], watch, episodes = null, similar, alerts = null, pageRef }) {
   const ready = state === 'ready' && title;
   return (
     <div ref={pageRef} className={`tb-page${closing ? ' is-closing' : ''}`} role="region" aria-label={ready ? title.name : T.loading} tabIndex={-1}>
@@ -414,6 +417,7 @@ export default function TitleStageBView({ state, closing = false, onBack, onRetr
               </section>
             )}
             {episodes && <Episodes episodes={episodes} />}
+            {alerts && <div className="tb-alerts">{alerts}</div>}
           </div>
           <aside className="tb-right">
             <WhereToWatch watch={watch} />
