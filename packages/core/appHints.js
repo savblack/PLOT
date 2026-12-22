@@ -64,6 +64,8 @@ import { TRIAL_DAYS } from './trialStageB.js';
  * @property {AppHintId[]} dismissed  put away with the X
  * @property {AppHintId[]} done  the action was used, or the thing was done elsewhere
  * @property {number} sessions  app sessions this device has counted
+ * @property {number | null} [restDay]  the local day (appHintDay) a tip was put away
+ *   or used on: no other tip shows until the next day
  */
 
 /**
@@ -107,7 +109,7 @@ export function appHintsKey(userId) {
 
 /** @returns {AppHintsState} */
 export function emptyAppHints() {
-  return { dismissed: [], done: [], sessions: 0 };
+  return { dismissed: [], done: [], sessions: 0, restDay: null };
 }
 
 /** @param {unknown} list @returns {AppHintId[]} */
@@ -124,7 +126,11 @@ export function parseAppHints(value) {
   try {
     const raw = JSON.parse(value);
     const sessions = Number(raw?.sessions);
-    return { dismissed: ids(raw?.dismissed), done: ids(raw?.done), sessions: Number.isInteger(sessions) && sessions > 0 ? sessions : 0 };
+    const restDay = Number(raw?.restDay);
+    return {
+      dismissed: ids(raw?.dismissed), done: ids(raw?.done), sessions: Number.isInteger(sessions) && sessions > 0 ? sessions : 0,
+      restDay: raw?.restDay != null && Number.isInteger(restDay) ? restDay : null,
+    };
   } catch {
     return emptyAppHints();
   }
@@ -132,21 +138,45 @@ export function parseAppHints(value) {
 
 /** @param {AppHintsState} state */
 export function serialiseAppHints(state) {
-  return JSON.stringify({ dismissed: ids(state?.dismissed), done: ids(state?.done), sessions: state?.sessions || 0 });
+  return JSON.stringify({ dismissed: ids(state?.dismissed), done: ids(state?.done), sessions: state?.sessions || 0, restDay: state?.restDay ?? null });
 }
 
-/** @param {AppHintsState} state @param {AppHintId} id @returns {AppHintsState} */
-export function dismissAppHint(state, id) {
-  return state.dismissed.includes(id) ? state : { ...state, dismissed: ids([...state.dismissed, id]) };
+/**
+ * The device's local day number for `now`: it turns at local midnight.
+ * @param {number} now  ms epoch
+ * @param {number} [timezoneOffsetMinutes]  Date#getTimezoneOffset() at `now`; tests pass it
+ */
+export function appHintDay(now, timezoneOffsetMinutes) {
+  const offset = Number.isFinite(timezoneOffsetMinutes) ? /** @type {number} */ (timezoneOffsetMinutes) : new Date(now).getTimezoneOffset();
+  return Math.floor((now - offset * 60 * 1000) / DAY_MS);
+}
+
+/**
+ * The X on a tip. With `now`, that is today's tip done: no other tip shows
+ * until the next local day (at most one tip a day).
+ * @param {AppHintsState} state
+ * @param {AppHintId} id
+ * @param {{ now?: number, timezoneOffsetMinutes?: number }} [at]
+ * @returns {AppHintsState}
+ */
+export function dismissAppHint(state, id, { now, timezoneOffsetMinutes } = {}) {
+  const next = state.dismissed.includes(id) ? state : { ...state, dismissed: ids([...state.dismissed, id]) };
+  return Number.isFinite(now) ? { ...next, restDay: appHintDay(/** @type {number} */ (now), timezoneOffsetMinutes) } : next;
 }
 
 /**
  * The action was used, or the thing was done somewhere else (opening Themes
- * from Settings closes "Make Plot yours" too).
- * @param {AppHintsState} state @param {AppHintId} id @returns {AppHintsState}
+ * from Settings closes "Make Plot yours" too). Pass `now` when it was the
+ * tip's own action, so it counts as today's tip (as for dismissAppHint);
+ * leave it out for something done elsewhere.
+ * @param {AppHintsState} state
+ * @param {AppHintId} id
+ * @param {{ now?: number, timezoneOffsetMinutes?: number }} [at]
+ * @returns {AppHintsState}
  */
-export function markAppHintDone(state, id) {
-  return state.done.includes(id) ? state : { ...state, done: ids([...state.done, id]) };
+export function markAppHintDone(state, id, { now, timezoneOffsetMinutes } = {}) {
+  const next = state.done.includes(id) ? state : { ...state, done: ids([...state.done, id]) };
+  return Number.isFinite(now) ? { ...next, restDay: appHintDay(/** @type {number} */ (now), timezoneOffsetMinutes) } : next;
 }
 
 /**
@@ -270,7 +300,8 @@ export function eligibleAppHints(s, state, switches) {
  * The one hint to show, or null. Nothing while another note is in the slot.
  * "Make Plot yours" goes first while it can show, because it only lasts the
  * 14 days; the rest take turns, one a day (by the device's local day), so the
- * card does not change under someone mid-session.
+ * card does not change under someone mid-session. Once today's tip is put
+ * away or used (state.restDay), nothing shows until the next local day.
  * @param {AppHintSignals} s
  * @param {AppHintsState} state
  * @param {{ themesOn?: boolean, catalogOn?: boolean, timezoneOffsetMinutes?: number }} [switches]
@@ -279,12 +310,13 @@ export function eligibleAppHints(s, state, switches) {
  */
 export function pickAppHint(s, state, switches = {}) {
   if (s.otherNotice) return null;
+  // At most one tip a day: once today's is put away or used, none until tomorrow.
+  const day = appHintDay(s.now, switches.timezoneOffsetMinutes);
+  if (state?.restDay === day) return null;
   const hints = eligibleAppHints(s, state, switches);
   if (!hints.length) return null;
   const first = hints.find(h => h.id === 'make-plot-yours');
   if (first) return first;
-  const offset = Number.isFinite(switches.timezoneOffsetMinutes) ? /** @type {number} */ (switches.timezoneOffsetMinutes) : new Date(s.now).getTimezoneOffset();
-  const day = Math.floor((s.now - offset * 60 * 1000) / DAY_MS);
   return hints[((day % hints.length) + hints.length) % hints.length];
 }
 

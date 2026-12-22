@@ -154,7 +154,7 @@ test('state: per account, survives a reload, ignores junk', () => {
   assert.equal(appHintsKey('u1'), 'plot.appHints.u1');
   assert.deepEqual(parseAppHints(null), emptyAppHints());
   assert.deepEqual(parseAppHints('{oops'), emptyAppHints());
-  assert.deepEqual(parseAppHints(JSON.stringify({ dismissed: ['rate', 'nope'], done: 'x', sessions: -2 })), { dismissed: ['rate'], done: [], sessions: 0 });
+  assert.deepEqual(parseAppHints(JSON.stringify({ dismissed: ['rate', 'nope'], done: 'x', sessions: -2, restDay: 'x' })), { dismissed: ['rate'], done: [], sessions: 0, restDay: null });
   const state = countAppHintSession(markAppHintDone(dismissAppHint(emptyAppHints(), 'search'), 'make-plot-yours'));
   assert.deepEqual(parseAppHints(serialiseAppHints(state)), state);
   assert.equal(dismissAppHint(state, 'search'), state, 'putting away twice changes nothing');
@@ -203,4 +203,28 @@ test('library: only for someone whose plan lets them save a book or a game', () 
 test('library: the action is the find-a-book-or-game target, not the Library page', () => {
   const hint = eligibleAppHints(base({ plan: overPlan, mediaCount: 0 }), returning, SWITCHES).find(h => h.id === 'library');
   assert.equal(hint?.target, 'library');
+});
+
+test('at most one tip a day: once today\'s is put away or used, nothing until the next local day', () => {
+  const s = base({ plan: overPlan, importedBefore: false, mediaCount: 0, watchingCount: 1, alertsOn: false });
+  const today = pickAppHint(s, returning, SWITCHES);
+  assert.ok(today);
+  const at = { now: NOW, timezoneOffsetMinutes: 0 };
+  // Put away: no other tip the rest of the day, even though others qualify.
+  const closed = dismissAppHint(returning, today.id, at);
+  assert.ok(eligibleAppHints(s, closed, SWITCHES).length > 0);
+  assert.equal(pickAppHint(s, closed, SWITCHES), null);
+  assert.equal(pickAppHint({ ...s, now: NOW + 6 * 60 * 60 * 1000 }, closed, SWITCHES), null, 'later that day');
+  // Used: the same.
+  const used = markAppHintDone(returning, today.id, at);
+  assert.equal(pickAppHint(s, used, SWITCHES), null);
+  // The next local day, the next tip.
+  const tomorrow = { ...s, now: NOW + DAY };
+  assert.ok(pickAppHint(tomorrow, closed, SWITCHES));
+  assert.notEqual(pickAppHint(tomorrow, closed, SWITCHES)?.id, today.id);
+  // Done somewhere else (no `now`) does not use up the day.
+  const elsewhere = markAppHintDone(returning, 'make-plot-yours');
+  assert.ok(pickAppHint(s, elsewhere, SWITCHES));
+  // Survives a reload.
+  assert.equal(pickAppHint(s, parseAppHints(serialiseAppHints(closed)), SWITCHES), null);
 });
