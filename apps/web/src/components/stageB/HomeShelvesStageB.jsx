@@ -7,16 +7,23 @@ import { useMemo, useState } from 'react';
 import { outThisWeek } from '@plot/core/homeStageB.js';
 import { isDefaultStageBShelves, stageBMoveIndex, stageBShelfOrder, stageBShelfSlots } from '@plot/core/homeLayout.js';
 import { useHomeLayout } from '@plot/core/useHomeLayout.js';
+import { usePinnedShelves } from '@plot/core/usePinnedShelves.js';
+import { pinLabel, pinOptions } from '@plot/core/homePins.js';
+import { DISCOVER_VIEW } from '@plot/core/copy/discoverView.js';
+import { FOLLOWS_ENABLED } from '@plot/core/features.js';
+import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
 import { pickKind } from '@plot/core/onboardingPick5.js';
 import { titleForView } from '@plot/core/navigation.js';
 import { useApp } from '../../hooks/useApp.js';
+import { usePremium } from '../../hooks/usePremium.js';
 import { useDiscover } from '../../hooks/useDiscover.js';
 import { usePlatformCharts } from '../../hooks/usePlatformCharts.js';
 import { useShareTitle } from '../../hooks/useShareTitle.js';
 import HomeShelvesStageBView from './HomeShelvesStageBView.jsx';
 import ReleasesDayDialog from './ReleasesDayDialog.jsx';
 import HomeLayoutSheet from '../HomeLayoutSheet.jsx';
+import UpgradeSheet from '../UpgradeSheet.jsx';
 
 const P = HOME_STAGE_B.page;
 const DAY_LETTERS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -49,11 +56,26 @@ function weekDays(todayStr) {
  */
 export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, watchlist, reminders, openPanel, openSearch, navigateTo }) {
   const { data } = useDiscover();
-  const { user, profile, refreshProfile } = useApp();
+  const { user, profile, refreshProfile, uiPrefs, customLists, watching } = useApp();
+  const premium = usePremium(profile);
   // Customize Home: the saved layout is the one the iPhone app reads. Only the
   // four movable shelves are offered here, so a move is counted among them.
   const homeLayout = useHomeLayout({ userId: user?.id, saved: profile?.home_layout, onPersisted: refreshProfile });
   const [customizing, setCustomizing] = useState(false);
+  const [pinUpgrade, setPinUpgrade] = useState(false);
+  // Pinned shelves (Premium): the viewer's own lists, drawn above the other shelves.
+  const pinned = usePinnedShelves({
+    userId: user?.id,
+    layout: homeLayout.layout,
+    premium: premium.isPremium,
+    watchlistItems: watchlist.items ?? [],
+    watchingItems: watching?.items ?? [],
+    lists: customLists?.lists ?? [],
+    region: profile?.region || DEFAULT_REGION,
+    today: todayStr,
+  });
+  // People pins need Follows, which is off: no person shelf is offered or drawn.
+  const follows = FOLLOWS_ENABLED ? pinned.follows : [];
   const shelfLabels = { weekly: P.weekly.title, streaming: P.streaming.title, anticipated: P.anticipated.title, platforms: P.charts.title };
   const customizable = stageBShelfOrder(homeLayout.layout).map(id => ({ id, label: shelfLabels[id] }));
   const moveShelf = (id, toIndex) => { const to = stageBMoveIndex(homeLayout.layout, id, toIndex); if (to >= 0) homeLayout.move(id, to); };
@@ -76,6 +98,13 @@ export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, w
     streaming: tiles(data.streamingMovies, () => P.captions.rentOrBuy),
     anticipated: tiles(data.anticipatedMovies, () => P.captions.comingSoon),
   };
+
+  const pinnedShelves = pinned.shelves.filter(shelf => shelf.kind !== 'person').map(shelf => ({
+    key: shelf.key,
+    label: shelf.label,
+    empty: DISCOVER_VIEW.customize.pinnedListEmpty,
+    items: tiles(shelf.titles, kindWord),
+  }));
 
   // Library: what is saved for later (what is in progress is Up next's job).
   const saved = watchlist.items ?? [];
@@ -148,6 +177,7 @@ export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, w
       cards={itemCards}
       onOpenTitle={(item) => openPanel(item.id, item.media_type, 'home_chart')}
       slots={stageBShelfSlots(homeLayout.layout)}
+      pinned={pinnedShelves}
       onCustomize={user ? () => setCustomizing(true) : undefined}
     />
     {customizing && (
@@ -161,8 +191,23 @@ export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, w
         onToggle={(id) => homeLayout.setVisible(id)}
         onReset={homeLayout.resetShelves}
         onClose={() => setCustomizing(false)}
+        prefs={uiPrefs.prefs}
+        onDensity={uiPrefs.chooseDensity}
+        onCardStyle={uiPrefs.chooseCardStyle}
+        premium={premium.isPremium}
+        pins={homeLayout.layout.pins.filter(pin => FOLLOWS_ENABLED || pin.kind !== 'person').map(pin => ({
+          key: `${pin.kind}:${pin.id}`,
+          pin,
+          label: pinLabel(pin, { lists: customLists?.lists ?? [], follows }) ?? DISCOVER_VIEW.customize.pinGone,
+        }))}
+        pinGroups={pinOptions({ layout: homeLayout.layout, lists: customLists?.lists ?? [], follows })}
+        onPin={homeLayout.pin}
+        onUnpin={homeLayout.unpin}
+        onNudgePin={homeLayout.nudgePin}
+        onUpgrade={() => setPinUpgrade(true)}
       />
     )}
+    {pinUpgrade && <UpgradeSheet reason="pins" onClose={() => setPinUpgrade(false)} />}
     {dayOpen && (
       <ReleasesDayDialog
         day={dayOpen}

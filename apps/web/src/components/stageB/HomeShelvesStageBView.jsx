@@ -210,11 +210,12 @@ function ChartPanel({ platforms, onOpen }) {
  *   onOpenTitle: (item: any) => void,
  *   slots?: (string | null)[],
  *   onCustomize?: () => void,
+ *   pinned?: { key: string, label: string, empty: string, items: any[] }[],
  * }} props  Each shelf item is `{ item, kind, meta }`. `slots` says which movable
  *   shelf (weekly, streaming, anticipated, platforms) fills each movable place
  *   in order, null for a hidden one (@plot/core/homeLayout.js stageBShelfSlots).
  */
-export default function HomeShelvesStageBView({ library, shelves, onThisDay, week, platforms, cards, onOpenTitle, slots = DEFAULT_SLOTS, onCustomize }) {
+export default function HomeShelvesStageBView({ library, shelves, onThisDay, week, platforms, cards, onOpenTitle, slots = DEFAULT_SLOTS, pinned = [], onCustomize }) {
   const movable = {
     weekly: <PosterShelf key="weekly" id="hs-weekly" title={P.weekly.title} sub={P.weekly.sub} items={shelves.weekly} cards={cards} />,
     streaming: <PosterShelf key="streaming" id="hs-streaming" title={P.streaming.title} sub={P.streaming.sub} items={shelves.streaming} cards={cards} />,
@@ -229,6 +230,14 @@ export default function HomeShelvesStageBView({ library, shelves, onThisDay, wee
           <button type="button" className="btn btn-secondary btn-xs" onClick={onCustomize}>{DISCOVER_VIEW.customize.action}</button>
         </div>
       )}
+      {pinned.map(shelf => (shelf.items.length ? (
+        <PosterShelf key={shelf.key} id={`hs-pin-${shelf.key}`} title={shelf.label} items={shelf.items} cards={cards} />
+      ) : (
+        <section key={shelf.key} className="hb-shelf" aria-labelledby={`hs-pin-${shelf.key}`}>
+          <ShelfHeader id={`hs-pin-${shelf.key}`} title={shelf.label} />
+          <p className="hs-status">{shelf.empty}</p>
+        </section>
+      )))}
       {library && <LibraryPanel library={library} />}
       <PosterShelf id="hs-top-tv" title={P.topTv.title} sub={P.topTv.sub} items={shelves.topTv} cards={cards} />
       {onThisDay && <OnThisDayPanel day={onThisDay} />}
