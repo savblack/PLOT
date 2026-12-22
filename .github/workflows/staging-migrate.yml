@@ -24,7 +24,6 @@ on:
 
 permissions:
   contents: read
-  issues: write # failure alerting opens and closes an `incident` issue
 
 # Never two applies at once, and never cancel one halfway (the transaction
 # would roll back, but the next run would redo the work anyway).
@@ -60,33 +59,3 @@ jobs:
         env:
           PLOT_STAGING_DB_PASSWORD: ${{ secrets.PLOT_STAGING_DB_PASSWORD }}
         run: node scripts/staging-apply-migrations.mjs
-
-      # Same alerting as migration-drift.yml: an `incident` issue opens on
-      # failure and closes on the next success, and the admin is emailed once
-      # per new incident.
-      - name: Open an incident issue
-        id: incident
-        if: failure()
-        env:
-          GH_TOKEN: ${{ github.token }}
-          JOB_NAME: staging-migrate
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          FAILURE_NOTE: 'A merged migration could not be applied to Staging, or Staging has a branch migration using the same version. Staging is unchanged. Run pnpm run staging:migrate -- --dry-run locally to see which.'
-        run: bash .github/scripts/job-incident.sh open
-      - name: Email the admin about a new incident
-        if: failure() && (steps.incident.outcome != 'success' || steps.incident.outputs.opened == 'true')
-        env:
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          ADMIN_EMAIL: ${{ secrets.MARKETING_ADMIN_EMAIL }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          WORKFLOW_NAME: staging-migrate
-          ALERT_SUBJECT: 'Plot: applying migrations to Staging failed'
-          FAILURE_NOTE: 'A merged migration could not be applied to Staging, or Staging has a branch migration using the same version. Staging is unchanged. Run pnpm run staging:migrate -- --dry-run locally to see which.'
-        run: bash .github/scripts/marketing-alert.sh
-      - name: Close the incident issue on recovery
-        if: success()
-        env:
-          GH_TOKEN: ${{ github.token }}
-          JOB_NAME: staging-migrate
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: bash .github/scripts/job-incident.sh close

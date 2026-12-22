@@ -32,12 +32,12 @@ and merges went unapplied (three migrations after 13 December were applied by
 hand). `.github/workflows/supabase-deploy.yml` now does the deploy: it applies
 pending migrations in one transaction and redeploys the changed edge functions.
 Look at its run for the merge first: Actions, "Supabase deploy (on merge)". A
-failed run also opens an `incident` issue titled "Scheduled job failing:
-supabase-deploy".
+failed run also sends the urgent email, with a link to the run
+(`docs/ops/monitoring.md`). It opens no GitHub issue.
 
 The deploy checks its own work. After applying, it reads
 `supabase_migrations.schema_migrations` back from production and fails (and
-opens the issue) if any migration on `main` is not recorded there. A separate
+sends that email) if any migration on `main` is not recorded there. A separate
 guard workflow did this on every push to `main` until 2026-12-22; it was
 removed because it spent about eight minutes a push waiting for an integration
 that does not exist. Every run of the deploy also prints the versions

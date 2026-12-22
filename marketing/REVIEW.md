@@ -457,10 +457,10 @@ Savannah confirms borderline cases by hand; Jacob maintains the lists.
 - **Scheduled live health check** (`.github/workflows/adult-title-health.yml`): daily,
   fetches the production sitemap, looks up every title in TMDB (adult flag and
   keywords), and fails if any flagged title is in the sitemap, then samples flagged pages
-  for noindex. When it finds one it opens a GitHub issue labelled `adult-title-found`;
-  on the next clean run it closes it. A run that could not read the sitemap or reach
-  TMDB ends as `unreadable`: the run goes red, but it opens and closes nothing, because
-  it saw nothing. Cloudflare challenges GitHub's runners, so the check retries and then
+  for noindex. When it finds one it sends the urgent email (subject starts
+  `Plot Update:`), each day until the sitemap is clean. It opens no GitHub issue. A run
+  that could not read the sitemap or reach TMDB ends as `unreadable`: the run goes red
+  and shows in the weekly report, but it sends nothing, because it saw nothing. Cloudflare challenges GitHub's runners, so the check retries and then
   reads the same sitemap from the `title-page` function. (From 4 to 13 Dec 2026 every
   run was refused with a 403 and reported as adult titles found, #1868.)
 

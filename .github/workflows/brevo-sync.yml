@@ -48,11 +48,3 @@ jobs:
           else
             node marketing/setup/brevo-sync.mjs
           fi
-      - name: Alert on failure
-        if: failure()
-        env:
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          ADMIN_EMAIL: ${{ secrets.MARKETING_ADMIN_EMAIL }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          WORKFLOW_NAME: brevo-sync
-        run: bash .github/scripts/marketing-alert.sh

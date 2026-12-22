@@ -27,9 +27,9 @@
 # exercises is the one deployed to Staging, not the pull request's, so running
 # it for import code changes would report on code the pull request did not ship.
 #
-# The alarm stands itself down, as staging-tests.yml's does: a failing nightly
-# run opens one `incident` issue (or comments on the open one) and the next
-# passing nightly run closes it.
+# A failing nightly run sends nothing and opens no issue, as with
+# staging-tests.yml: Staging has no users. The red run is the record, and the
+# weekly report lists failed runs (docs/ops/monitoring.md).
 
 name: Staging import end to end
 
@@ -45,7 +45,6 @@ on:
 
 permissions:
   contents: read
-  issues: write
 
 # One dedicated account: two runs at once would empty each other's rows.
 concurrency:
@@ -115,79 +114,3 @@ jobs:
             grep -E 'PASS|FAIL|ERROR|^✓|^✗|^account' "$log" 2>/dev/null | tail -n 60 || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Raise an incident for a failing nightly run
-        if: failure() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERDICT: ${{ steps.summary.outputs.verdict }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          set -euo pipefail
-
-          label='incident'
-          title='Staging imports are failing end to end'
-          gh label create "$label" \
-            --color 'b60205' \
-            --description 'A scheduled job or production check is failing' \
-            2>/dev/null || true
-
-          body=$(
-            printf '%s\n' \
-              "The nightly Staging import test failed on [\`${GITHUB_SHA:0:7}\`]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$GITHUB_SHA)." \
-              '' \
-              "> ${VERDICT}" \
-              '' \
-              'This test uploads four IMDb and Letterboxd files to Staging the way the apps' \
-              'do and checks that the background worker saves them. A failure means an' \
-              'uploaded file may be read and then not saved, which is what happened on' \
-              'production in November 2026. Production runs the same worker code, so check' \
-              'it before assuming this is only Staging.' \
-              '' \
-              'Reproduce locally (Staging only, one dedicated test account):' \
-              '' \
-              '```' \
-              'pnpm run staging:import-e2e' \
-              '```' \
-              '' \
-              'The next passing nightly run closes this issue, so an open issue means it' \
-              'has not passed since.' \
-              '' \
-              "Raised by [Staging import end to end]($RUN_URL)."
-          )
-
-          # The label is shared with other alarms, so match on the title too.
-          existing=$(gh issue list --state open --label "$label" --limit 50 --json number,title \
-            --jq "[.[] | select(.title == \"$title\")][0].number // \"\"")
-
-          if [ -n "$existing" ]; then
-            gh issue comment "$existing" --body "$body"
-          else
-            gh issue create --title "$title" --label "$label" --body "$body"
-          fi
-
-      - name: Stand the incident down after a passing nightly run
-        if: success() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          set -euo pipefail
-
-          label='incident'
-          title='Staging imports are failing end to end'
-          existing=$(gh issue list --state open --label "$label" --limit 50 --json number,title \
-            --jq "[.[] | select(.title == \"$title\")][0].number // \"\"")
-          [ -n "$existing" ] || exit 0
-
-          body=$(
-            printf '%s\n' \
-              "Recovered. All four files imported end to end on Staging on [\`${GITHUB_SHA:0:7}\`]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$GITHUB_SHA)." \
-              '' \
-              'Closing so the next failure opens its own issue instead of commenting here.' \
-              '' \
-              "Stood down by [Staging import end to end]($RUN_URL)."
-          )
-
-          gh issue comment "$existing" --body "$body"
-          gh issue close "$existing"

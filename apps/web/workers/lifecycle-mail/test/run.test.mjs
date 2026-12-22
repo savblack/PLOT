@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import worker, { TEST_EMAIL, alertEmail, run, runAndReport, settings } from '../src/index.js';
+import worker, { run, runAndReport, settings } from '../src/index.js';
 import { STEPS } from '../src/steps.js';
 
 const signup = Date.parse('2027-01-12T09:00:00Z');
@@ -11,9 +11,6 @@ const baseEnv = {
   LIFECYCLE_GO_LIVE: '2027-01-10T00:00:00Z',
   BREVO_LIST_ID: '4',
   BREVO_API_KEY: 'test-key',
-  RESEND_API_KEY: 're_test',
-  ALERT_EMAIL: 'ops@example.com',
-  ALERT_FROM: 'Plot <hello@theplot.tv>',
 };
 const welcomeId = STEPS.find((step) => step.key === 'welcome').templateId;
 
@@ -165,20 +162,19 @@ test('without the LIFECYCLE_SENT attribute nothing is sent, because nothing coul
   const summary = await runAndReport(baseEnv, { now, fetchImpl: brevo.fetch });
   assert.equal(summary.ok, false);
   assert.deepEqual(brevo.sends, []);
-  assert.equal(brevo.alerts.length, 1);
+  assert.deepEqual(brevo.alerts, [], 'a failed run emails nobody');
 });
 
-test('a failed send is not recorded, is tried again next run, and raises the alarm', async () => {
+test('a failed send is not recorded, is tried again next run, and emails nobody', async () => {
   let fail = true;
   const brevo = fakeBrevo([person(1), person(2)], { failSend: (body) => fail && body.to[0].email === 'reader1@example.com' });
   const summary = await runAndReport(baseEnv, { now, fetchImpl: brevo.fetch, log: quiet });
   assert.equal(summary.ok, false);
   assert.equal(summary.sent, 1);
   assert.deepEqual(brevo.records.map((r) => r.email), ['reader2@example.com']);
-  assert.equal(brevo.alerts.length, 1);
-  assert.deepEqual(brevo.alerts[0].to, ['ops@example.com']);
-  // The alarm names the contact by id, never by address.
-  assert.ok(!JSON.stringify(brevo.alerts[0]).includes('reader1@example.com'));
+  assert.deepEqual(brevo.alerts, []);
+  // The logged problem names the contact by id, never by address.
+  assert.ok(!JSON.stringify(summary.errors).includes('reader1@example.com'));
   fail = false;
   await run(baseEnv, { now: now + 86_400_000, fetchImpl: brevo.fetch, log: quiet });
   assert.deepEqual(brevo.sends.map((s) => s.email), ['reader2@example.com', 'reader1@example.com']);
@@ -199,31 +195,23 @@ test('if a send cannot be recorded the run stops rather than risk more', async (
   // Tried twice before giving up.
   assert.equal(brevo.calls.filter((call) => call.startsWith('PUT ')).length, 2);
   assert.match(summary.errors[0], /could not be recorded/);
-  assert.equal(brevo.alerts.length, 1);
+  assert.deepEqual(brevo.alerts, []);
 });
 
-test('a run that cannot start raises the alarm; a clean run does not', async () => {
+test('a run that cannot start is reported as failed and emails nobody; a clean run is ok', async () => {
   const missingKey = fakeBrevo([]);
   const failed = await runAndReport({ ...baseEnv, BREVO_API_KEY: '' }, { now, fetchImpl: missingKey.fetch });
   assert.equal(failed.ok, false);
-  assert.equal(missingKey.alerts.length, 1);
-  assert.equal(missingKey.alerts[0].subject, alertEmail([]).subject);
+  assert.deepEqual(missingKey.alerts, []);
 
   const badDate = fakeBrevo([]);
-  await runAndReport({ ...baseEnv, LIFECYCLE_GO_LIVE: 'soon' }, { now, fetchImpl: badDate.fetch });
-  assert.equal(badDate.alerts.length, 1);
+  assert.equal((await runAndReport({ ...baseEnv, LIFECYCLE_GO_LIVE: 'soon' }, { now, fetchImpl: badDate.fetch })).ok, false);
+  assert.deepEqual(badDate.alerts, []);
 
   const fine = fakeBrevo([person(1)]);
   const ok = await runAndReport(baseEnv, { now, fetchImpl: fine.fetch, log: quiet });
   assert.equal(ok.ok, true);
   assert.deepEqual(fine.alerts, []);
-});
-
-test('an alarm that cannot reach Resend does not crash the run', async () => {
-  const brevo = fakeBrevo([]);
-  const fetchImpl = (url, init) => (new URL(url).hostname === 'api.resend.com' ? Promise.reject(new Error('network')) : brevo.fetch(url, init));
-  const summary = await runAndReport({ ...baseEnv, BREVO_API_KEY: '' }, { now, fetchImpl });
-  assert.deepEqual(summary.alert, { sent: false, error: 'resend unreachable' });
 });
 
 test('a long list is read page by page', async () => {
@@ -255,12 +243,4 @@ test('the manual check needs the token, never sends, and reports what a run woul
     globalThis.fetch = realFetch;
     Date.now = realNow;
   }
-});
-
-test('the alarm and its test email follow the copy rules', () => {
-  for (const email of [alertEmail(['one <b>']), TEST_EMAIL]) {
-    assert.ok(!/[\u2013\u2014]/.test(email.subject + email.html));
-    assert.match(email.subject, /^Plot: /);
-  }
-  assert.match(alertEmail(['one <b>']).html, /one &lt;b&gt;/);
 });

@@ -20,9 +20,10 @@
  *     more unrecorded sends.
  *   - A cap per run, well under Brevo's 300 emails a day.
  *
- * The rules themselves live in src/plan.js. When a run fails it emails
- * ALERT_EMAIL through Resend, the same alarm path as uptime-watch and
- * backup-heartbeat. The Premium welcome is not sent here: stripe-webhook
+ * The rules themselves live in src/plan.js. A run that fails sends no email:
+ * it is not on the urgent list (docs/ops/monitoring.md). It logs
+ * "LIFECYCLE MAIL run failed" with each problem, and tomorrow's run picks up
+ * anyone who was missed. The Premium welcome is not sent here: stripe-webhook
  * sends it when a subscription starts.
  */
 import { brevoClient } from './brevo.js';
@@ -166,56 +167,10 @@ export async function run(env, { now = Date.now(), fetchImpl = fetch, forceDryRu
 }
 
 /**
- * The alarm, exported for tests (copy rules: no em dashes).
- * @param {string[]} problems
- */
-export function alertEmail(problems) {
-  const escape = (text) => String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-  return {
-    subject: 'Plot: the lifecycle emails did not finish sending',
-    html:
-      '<p><strong>Today\'s run of the lifecycle emails (welcome, day 2, day 7 and so on) hit a problem.</strong></p>' +
-      `<ul>${problems.map((problem) => `<li>${escape(problem)}</li>`).join('')}</ul>` +
-      '<p>Nothing needs doing straight away. The next run is tomorrow and picks up anyone who was missed, for a day or two. ' +
-      'If this arrives two days in a row, the usual causes are an expired Brevo key or a Brevo template that was switched off.</p>' +
-      '<p>Runbook: <code>docs/ops/gtm-automations.md</code>, section 11.</p>',
-  };
-}
-
-export const TEST_EMAIL = {
-  subject: 'Plot: lifecycle email alarm test',
-  html:
-    '<p>This is a test from the lifecycle email Worker. Nothing is wrong.</p>' +
-    '<p>If a daily run ever fails, the real alarm will arrive from this address, the same way.</p>',
-};
-
-/** One email through Resend to ALERT_EMAIL, as uptime-watch and backup-heartbeat do. */
-async function sendAlert(env, { subject, html }, fetchImpl = fetch) {
-  if (!env.RESEND_API_KEY) {
-    console.error('LIFECYCLE MAIL wanted to email and RESEND_API_KEY is unset:', subject);
-    return { sent: false, error: 'RESEND_API_KEY unset' };
-  }
-  let res;
-  try {
-    res = await fetchImpl('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: env.ALERT_FROM, to: [env.ALERT_EMAIL], subject, html }),
-    });
-  } catch (error) {
-    console.error('LIFECYCLE MAIL could not reach Resend:', error instanceof Error ? error.message : error);
-    return { sent: false, error: 'resend unreachable' };
-  }
-  if (!res.ok) {
-    console.error('Resend rejected the email:', res.status, await res.text());
-    return { sent: false, error: `resend ${res.status}` };
-  }
-  return { sent: true };
-}
-
-/**
- * The scheduled path: run, log the summary either way, and raise the alarm if
- * anything went wrong. Exported for tests.
+ * The scheduled path: run, and log the summary either way. A failed run logs
+ * each problem as an error and emails nobody. The usual causes are an expired
+ * Brevo key or a Brevo template that was switched off; the runbook is
+ * docs/ops/gtm-automations.md, section 11. Exported for tests.
  */
 export async function runAndReport(env, options = {}) {
   let summary;
@@ -225,7 +180,7 @@ export async function runAndReport(env, options = {}) {
     summary = { mode: settings(env).mode, ok: false, sent: 0, errors: [error instanceof Error ? error.message : String(error)] };
   }
   console.log('lifecycle-mail:', JSON.stringify(summary));
-  if (!summary.ok) summary.alert = await sendAlert(env, alertEmail(summary.errors), options.fetchImpl);
+  if (!summary.ok) console.error('LIFECYCLE MAIL run failed:', JSON.stringify(summary.errors));
   return summary;
 }
 
@@ -237,17 +192,11 @@ export default {
   /**
    * Manual check, gated by a shared token (404 without it). It never sends a
    * lifecycle email: it answers with what a run would do right now.
-   * ?test-email=1 sends TEST_EMAIL to ALERT_EMAIL instead, to prove the alarm
-   * still reaches the inbox.
    */
   async fetch(request, env) {
     const expected = env.LIFECYCLE_TOKEN;
     if (!expected || request.headers.get('x-lifecycle-token') !== expected) {
       return new Response('Not found', { status: 404 });
-    }
-    if (new URL(request.url).searchParams.get('test-email') === '1') {
-      const result = await sendAlert(env, TEST_EMAIL);
-      return Response.json(result, { status: result.sent ? 200 : 502 });
     }
     try {
       const lines = [];

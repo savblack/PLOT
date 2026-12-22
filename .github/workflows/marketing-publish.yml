@@ -132,6 +132,8 @@ jobs:
       # empty week went unnoticed until someone looked at the site. This job
       # kept running throughout. `always()` so a failed publish cannot mask an
       # empty queue — those are different problems and both want reporting.
+      # Since 2026-12-22 the result is only logged: an empty queue no longer
+      # emails. The weekly report says when nothing was published.
       - name: Check the queue ahead
         id: queue
         if: always() && inputs.render_only != true
@@ -139,27 +141,3 @@ jobs:
           SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: node marketing/publish/queue-check.mjs --days=3
-
-      - name: Warn when nothing is queued
-        if: always() && inputs.render_only != true && steps.queue.outputs.empty == 'true'
-        env:
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          ADMIN_EMAIL: ${{ secrets.MARKETING_ADMIN_EMAIL }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          WORKFLOW_NAME: reconcile
-          ALERT_SUBJECT: 'Plot marketing: nothing is queued'
-          ALERT_BODY: >-
-            No marketing posts are scheduled for the next 3 days. Either the
-            weekly batch did not run, or everything it produced was rejected.
-            Nothing will publish and theplot.tv/whats-on will go stale until a
-            week is generated — rerun the weekly batch workflow.
-        run: bash .github/scripts/marketing-alert.sh
-
-      - name: Alert on failure
-        if: failure()
-        env:
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          ADMIN_EMAIL: ${{ secrets.MARKETING_ADMIN_EMAIL }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          WORKFLOW_NAME: reconcile
-        run: bash .github/scripts/marketing-alert.sh

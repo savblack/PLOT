@@ -30,10 +30,11 @@
 # Only `main` deploys. A manual run from any other branch can only be a dry run,
 # and a run whose commit is no longer the tip of main fails its functions job
 # without deploying, so re-running an old run cannot put old function code over
-# newer code (the run for the tip deploys, and closes the incident).
+# newer code (the run for the tip deploys).
 #
-# A third job opens an `incident` issue on failure and closes it on the next
-# good run, the same as staging-migrate.yml.
+# A third job sends the urgent email (.github/scripts/urgent-email.sh) when a
+# real deploy fails: a failed production deploy is on the short list in
+# docs/ops/monitoring.md. It opens no GitHub issue. GitHub Issues is retired.
 #
 # Secrets (repository secrets, never in tracked files):
 #   SUPABASE_DB_URL        the session-pooler connection string for production
@@ -72,7 +73,6 @@ on:
 permissions:
   contents: read
   actions: read # the functions job reads the last successful run of this workflow
-  issues: write # the incident job opens and closes an issue
 
 # Never two deploys at once, and never cancel one halfway.
 concurrency:
@@ -145,7 +145,7 @@ jobs:
           # rather than skipping: a skipped run would count as the "last
           # successful run" below and hide its own changes from the next one.
           # The run for the tip deploys everything since the last success, and
-          # its success closes the incident this opens. A dry run only reports.
+          # a dry run only reports.
           git fetch --no-tags origin main
           if [ "$(git rev-parse FETCH_HEAD)" != "$AFTER" ]; then
             if [ "$DRY_RUN" = 'true' ]; then
@@ -195,9 +195,9 @@ jobs:
           supabase functions deploy $NAMES --project-ref "$PRODUCTION_REF" --use-api
 
   report:
-    name: Open or close the incident issue
+    name: Email if a production deploy failed
     needs: [migrations, functions]
-    if: always() && (github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && inputs.dry_run))
+    if: always() && github.ref == 'refs/heads/main' && (needs.migrations.result == 'failure' || needs.functions.result == 'failure')
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -205,8 +205,8 @@ jobs:
       # Two merges close together make the older run step aside (the "Stale
       # commit" failure above, on purpose). Its migrations went through and
       # the run for the newer commit deploys its functions, so that is not an
-      # outage and must not open an incident: #2055 on 2026-12-21 was exactly
-      # this. If the newer run fails, it opens the incident itself.
+      # outage and must not send the urgent email: #2055 on 2026-12-21 was
+      # exactly this. If the newer run fails, it sends the email itself.
       - name: Was this run only overtaken by a newer merge?
         id: overtaken
         if: needs.migrations.result == 'success' && needs.functions.result == 'failure' && env.DRY_RUN != 'true'
@@ -220,19 +220,29 @@ jobs:
             echo "main has moved on to ${tip:0:7}, so the run for that commit deploys these functions."
             echo "overtaken=true" >> "$GITHUB_OUTPUT"
           fi
-      - name: Open an incident issue
-        if: (needs.migrations.result == 'failure' || needs.functions.result == 'failure') && steps.overtaken.outputs.overtaken != 'true'
+      # Sent for every real failure. A dry run changes nothing in production,
+      # so it never emails.
+      - name: Send the urgent email
+        if: env.DRY_RUN != 'true' && steps.overtaken.outputs.overtaken != 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
-          JOB_NAME: supabase-deploy
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          ADMIN_EMAIL: ${{ secrets.MARKETING_ADMIN_EMAIL }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          FAILURE_NOTE: 'A merge to main could not be deployed to Supabase production. Migrations are all or nothing, so a failed migration step changed nothing. Open the run to see whether it was the migrations or the functions.'
-        run: bash .github/scripts/job-incident.sh open
-      # A dry run proves nothing about production, so only a real run closes it.
-      - name: Close the incident issue on recovery
-        if: needs.migrations.result == 'success' && needs.functions.result == 'success' && env.DRY_RUN != 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          JOB_NAME: supabase-deploy
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: bash .github/scripts/job-incident.sh close
+          MIGRATIONS: ${{ needs.migrations.result }}
+        run: |
+          set -euo pipefail
+          if [ "$MIGRATIONS" = failure ]; then
+            export URGENT_HEADLINE='a database change did not reach the live database'
+            export URGENT_HAPPENED='A change that was just merged needed an update to the live database, and that update failed. Nothing in the database was changed: the update is all or nothing.'
+            export URGENT_USERS='Possibly. The web app updates by itself after a merge, so it may now expect a database change that is not there. Features touched by this change can fail until it is fixed.'
+            export URGENT_AUTOMATIC='Nothing. The database was left exactly as it was.'
+            export URGENT_DETAIL='supabase-deploy.yml, migrations job. scripts/production-apply-migrations.mjs applies pending migrations in one transaction. Applying a migration by hand is a production write and needs her yes.'
+          else
+            export URGENT_HEADLINE='a server update did not reach the live site'
+            export URGENT_HAPPENED='A change that was just merged included an update to the server functions Plot runs on, and that update failed to go out. The live site is still running the previous version of those functions.'
+            export URGENT_USERS='Possibly. The web app updates by itself after a merge, so it may now expect server behavior that is not live yet. Features touched by this change can fail until it is fixed.'
+            export URGENT_AUTOMATIC='Nothing. The next successful deploy sends every function this one missed.'
+            export URGENT_DETAIL='supabase-deploy.yml, functions job. Database migrations from the same merge were applied. By hand: supabase functions deploy <name> --project-ref mkegtssedjyqldysvzga --use-api from an up to date main.'
+          fi
+          export URGENT_TODO='Ask an agent to open the run linked below, fix the cause and run the deploy again. Forward them this email.'
+          bash .github/scripts/urgent-email.sh

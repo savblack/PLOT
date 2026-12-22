@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { urgentEmail } from '../../../../../supabase/functions/_shared/urgentEmail.js';
 import { test } from 'node:test';
 import { chooseRestart, maybeRestart, notAnswering, projectRef, restartEmail, restartMissing } from '../src/dbRestart.js';
 import { classify } from '../src/index.js';
@@ -111,16 +112,17 @@ test('off unless DB_RESTART is "on" and the token is set', async () => {
 });
 
 test('restartEmail: says what was done, never an em dash', () => {
-  const done = restartEmail({ action: 'restart', reason: 'not answering for 20 minutes' }, { reason: down.reason });
-  assert.match(done.subject, /restarted/);
+  const done = urgentEmail(restartEmail({ action: 'restart', reason: 'not answering for 20 minutes' }, { reason: down.reason }));
+  assert.match(done.subject, /^Plot Update: .*restarted/);
   assert.match(done.html, /20 minutes/);
-  const failed = restartEmail({ action: 'failed', reason: 'restart refused: HTTP 403' }, { reason: '<b>x</b>' });
+  const failed = urgentEmail(restartEmail({ action: 'failed', reason: 'restart refused: HTTP 403' }, { reason: '<b>x</b>' }));
+  assert.match(failed.subject, /^Plot Update: /);
   assert.match(failed.html, /Restart project/);
   assert.doesNotMatch(failed.html, /<b>x/, 'reasons are escaped');
-  for (const e of [done, failed]) assert.doesNotMatch(e.subject + e.html, /\u2014/);
+  for (const e of [done, failed]) assert.doesNotMatch(e.subject + e.html + e.text, /[\u2013\u2014]/);
 });
 
-test('worker: production not answering for 15 minutes is restarted once, with an email and an issue', async () => {
+test('worker: production not answering for 15 minutes is restarted once, with an email and no GitHub issue', async () => {
   const { run } = await import('../src/index.js');
   const kv = new Map();
   const STATE = {
@@ -138,7 +140,6 @@ test('worker: production not answering for 15 minutes is restarted once, with an
     if (url === 'https://api.supabase.com/v1/projects/mkegtssedjyqldysvzga') return Response.json({ status: 'ACTIVE_HEALTHY' });
     if (url === 'https://api.supabase.com/v1/projects/mkegtssedjyqldysvzga/restart' && method === 'POST') return new Response(null, { status: 200 });
     if (url === 'https://api.resend.com/emails') return Response.json({});
-    if (url === 'https://api.github.com/repos/o/r/issues' && method === 'POST') return Response.json({ number: 9 });
     throw new Error(`unexpected fetch ${method} ${url}`);
   };
   try {
@@ -157,7 +158,9 @@ test('worker: production not answering for 15 minutes is restarted once, with an
     const second = await run(workerEnv, 'uptime');
     assert.equal(second.restart.action, 'restart');
     assert.equal(restarts(), 1);
-    assert.equal(calls.filter((c) => c === 'POST https://api.github.com/repos/o/r/issues').length, 2, 'the outage issue and the restart issue');
+    // GITHUB_TOKEN is set, and the fetch stub throws on any GitHub call.
+    assert.equal(calls.filter((c) => new URL(c.split(' ')[1]).hostname === 'api.github.com').length, 0, 'no GitHub issue');
+    assert.equal(calls.filter((c) => c === 'POST https://api.resend.com/emails').length, 2, 'the outage email and the restart email');
 
     const third = await run(workerEnv, 'uptime');
     assert.equal(third.restart.action, 'wait', 'a fresh window after a restart');

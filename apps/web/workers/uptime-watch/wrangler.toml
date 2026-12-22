@@ -1,6 +1,6 @@
 # Watches that app.theplot.tv, the TMDB proxy and the edge functions answer,
 # and (with STRIPE_READ_KEY) that Stripe is delivering billing events to Plot,
-# and emails (plus, optionally, opens a GitHub `incident` issue) when one
+# and sends the urgent email (docs/ops/monitoring.md, "What is urgent") when one
 # stops, then again when it recovers. See src/index.js for what each check does.
 #
 # Deploy (once; a Cloudflare login with Workers access is needed):
@@ -10,7 +10,9 @@
 #   npx wrangler secret put WATCH_TOKEN        # any long random string; gates the manual endpoint
 #   npx wrangler secret put SUPABASE_PUBLISHABLE_KEY   # optional; production publishable key. The database
 #                                              # (REST) check needs it, or SIGNIN_PROD_PUBLISHABLE_KEY below
-#   npx wrangler secret put GITHUB_TOKEN       # optional; fine-grained, savblack/PLOT, Issues: read/write
+#   (GITHUB_TOKEN, an Issues token, no longer opens issues: nothing here does since 2026-12-22.
+#   It is still read as a fallback when GITHUB_DISPATCH_TOKEN is unset, so check that one is
+#   set before removing it with `npx wrangler secret delete GITHUB_TOKEN`.)
 #   npx wrangler secret put GITHUB_DISPATCH_TOKEN  # fine-grained, savblack/PLOT, Actions: read/write and
 #                                              # nothing else; the hourly firing starts cron-health.yml
 #                                              # with it (see DB_CHECKS_WORKFLOW)
@@ -24,7 +26,7 @@
 #   npx wrangler secret put SIGNIN_PUBLISHABLE_KEY   # Staging publishable key (VITE_SUPABASE_ANON_KEY in .env)
 #   security find-generic-password -s com.theplot.staging.signin-watch.password -w \
 #     | npx wrangler secret put SIGNIN_PASSWORD      # the watcher account's password, kept in Keychain
-# Without them the check reports "not configured" and, after BLIND_HOURS, says so by email.
+# Without them the check reports "not configured" in its log. It sends no email for that.
 #
 # The production signed-in check needs one secret and a seeded session:
 #   npx wrangler secret put SIGNIN_PROD_PUBLISHABLE_KEY   # production publishable key (it ships in the app bundle)
@@ -79,11 +81,13 @@ SUPABASE_URL = "https://mkegtssedjyqldysvzga.supabase.co"
 ATTEMPTS = "2"
 WAIT_SECONDS = "30"
 
-# While an outage lasts, remind every 6 hours rather than every run.
+# While an outage lasts, a reminder is marked every 6 hours. Since 2026-12-22
+# reminders are logged, not emailed: one email when it starts, one when it clears.
 REMIND_HOURS = "6"
 
-# If Cloudflare refuses every attempt for this long, say once that the watcher
-# is blind.
+# If Cloudflare refuses every attempt for this long, note once in the log that
+# the watcher is blind. Refusals are not an outage, but a blind watcher misses
+# real ones. Logged only since 2026-12-22: it is not on the urgent list.
 BLIND_HOURS = "12"
 
 GITHUB_REPO = "savblack/PLOT"
@@ -118,7 +122,7 @@ SIGNIN_PROD_EMAIL = "plot-signin-watch@example.invalid"
 
 # Automatic rollback (src/rollback.js). When the app check fails and the live
 # version of the web app went out less than ROLLBACK_WINDOW_MINUTES ago, put
-# the previous working version back, email, and open an incident issue.
+# the previous working version back and send the urgent email.
 # Inert until the CF_PAGES_TOKEN secret is set:
 #   npx wrangler secret put CF_PAGES_TOKEN   # account API token, one permission:
 #                                            # Account, Cloudflare Pages, Edit
@@ -130,8 +134,8 @@ ROLLBACK_WINDOW_MINUTES = "30"
 ROLLBACK_MAX_PER_DAY = "3"
 # Automatic database restart (src/dbRestart.js). When the database (REST)
 # check has found production not answering for DB_RESTART_AFTER_MINUTES,
-# restart the Supabase project through the Management API, email, and open
-# an incident issue. At most once every DB_RESTART_COOLDOWN_MINUTES and
+# restart the Supabase project through the Management API, and send the
+# urgent email. At most once every DB_RESTART_COOLDOWN_MINUTES and
 # DB_RESTART_MAX_PER_DAY times a day. Needs the REST check's publishable key
 # (above) and this secret:
 #   npx wrangler secret put SUPABASE_ACCESS_TOKEN   # Supabase personal access token; prefer a scoped

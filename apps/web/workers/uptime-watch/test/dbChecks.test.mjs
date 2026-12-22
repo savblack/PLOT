@@ -89,23 +89,18 @@ function harness() {
     put: async (k, v) => { store.set(k, v); },
   };
   const sent = [];
-  const issues = [];
   const realFetch = globalThis.fetch;
   globalThis.fetch = async (url, init = {}) => {
     if (String(url).startsWith('https://api.resend.com/')) {
       sent.push(JSON.parse(init.body));
       return json(200, { id: 'email' });
     }
-    if (String(url).startsWith('https://api.github.com/repos/savblack/PLOT/issues')) {
-      issues.push({ url: String(url), method: init.method, body: init.body && JSON.parse(init.body) });
-      return json(201, { number: 77 });
-    }
     throw new Error(`unexpected fetch ${url}`);
   };
-  return { store, STATE, sent, issues, restore: () => { globalThis.fetch = realFetch; } };
+  return { store, STATE, sent, restore: () => { globalThis.fetch = realFetch; } };
 }
 
-test('stopped checks: one "stopped" email and issue, its own state, then a recovery email', async () => {
+test('stopped checks: recorded in their own state, never emailed, and no GitHub issue', async () => {
   const h = harness();
   try {
     const base = { ...env, STATE: h.STATE, RESEND_API_KEY: 'k', ALERT_EMAIL: 'a@example.invalid', ALERT_FROM: 'Plot <x@example.invalid>', ATTEMPTS: '2', WAIT_SECONDS: '0' };
@@ -117,8 +112,7 @@ test('stopped checks: one "stopped" email and issue, its own state, then a recov
     assert.equal(first.email, 'down');
     assert.deepEqual(first.started, { ok: true, status: 204 });
     assert.equal(stale.calls.filter((c) => c.method === 'POST').length, 1, 'started once, even though the read was retried');
-    assert.equal(h.sent[0].subject, 'Plot: the hourly database checks have stopped running');
-    assert.equal(h.issues[0].body.labels[0], 'incident');
+    assert.equal(first.stored, true);
     assert.ok(h.store.has('dbchecks-state'), 'own state key');
     assert.ok(!h.store.has('state') && !h.store.has('signin-state'), 'other watches untouched');
 
@@ -126,20 +120,19 @@ test('stopped checks: one "stopped" email and issue, its own state, then a recov
 
     const healed = await run(base, 'dbchecks', deps(fakeGithub()));
     assert.equal(healed.email, 'recovered');
-    assert.equal(h.sent.at(-1).subject, 'Plot: the hourly database checks are running again');
+    // Not on the urgent list: the harness's fetch throws on anything but
+    // Resend, so this also proves no GitHub issue call was made.
+    assert.deepEqual(h.sent, []);
+    assert.equal(JSON.parse(h.store.get('dbchecks-state')).state, 'healthy');
   } finally {
     h.restore();
   }
 });
 
-test('database check emails: subject, no em dash, reason escaped, blind email says how to fix', () => {
-  for (const kind of ['down', 'reminder', 'recovered', 'blind', 'test']) {
-    const { subject, html } = emailContent({ kind, reason: 'r', since: 0 }, { now: 36e5, watch: 'dbchecks' });
-    assert.ok(subject.startsWith('Plot: '), kind);
-    assert.ok(!/—/.test(subject + html), `${kind} contains an em dash`);
+test('the database-check watch never produces an email', () => {
+  for (const kind of ['down', 'reminder', 'recovered', 'blind']) {
+    assert.equal(emailContent({ kind, reason: 'r', since: 0 }, { now: 36e5, watch: 'dbchecks' }), null, kind);
   }
-  assert.match(emailContent({ kind: 'down', reason: '<b>x</b>' }, { now: 0, watch: 'dbchecks' }).html, /&lt;b&gt;x/);
-  assert.match(emailContent({ kind: 'blind', reason: 'r', since: 0 }, { now: 0, watch: 'dbchecks' }).html, /Actions: Read and write/);
 });
 
 test('wrangler.toml names the workflow, and that workflow exists and can be started by hand', () => {

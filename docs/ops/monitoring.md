@@ -1,246 +1,240 @@
-# What watches Plot
+# How Plot looks after itself
 
-Each watcher runs on Cloudflare's cron, which fires on time, unlike GitHub's
-schedule. Every watcher emails `sav.black@outlook.com` once when something
-breaks, sends a reminder every few hours while it lasts, and emails again when
-it recovers.
+This is the one page that lists every automatic job Plot runs: what it does, when it
+runs, and what happens if it fails. It was rewritten on 22 Dec 2026, when every alert
+was folded into two channels, plus one email per piece of feedback. If you add, remove or reschedule a job, change this page
+in the same pull request.
 
-| Watcher | Every | Checks | Lives in |
+## The two channels
+
+Plot tells Savannah about problems in exactly two ways. Feedback is a third, separate
+kind of email, described under them.
+
+1. **One urgent email, straight away.** Only for the short list below. The subject
+   always starts with `Plot Update:`, and the body always has the same four lines: what
+   happened, whether people using Plot are affected, what was done automatically, and
+   what she needs to do. A last small line carries the technical detail for whoever
+   does the fix.
+2. **One weekly report email.** Everything else. Nothing on this page emails or files
+   anything for a non-urgent failure. The failure leaves a record (a red run in GitHub
+   Actions, a merged pull request, a row in the database, a Notion page), and the
+   weekly report reads those records.
+
+**One email per piece of feedback.** When someone sends feedback from the app, she gets
+one email straight away. The subject starts with `Plot Feedback:` followed by the start
+of what they wrote. The body says what they wrote, who sent it (username and email
+address when they were signed in), and links the private Notion page when one was made.
+It also shows the platform and the screen when the feedback carries them; the feedback
+form does not record either today. `notify-feedback` sends it and
+`supabase/functions/_shared/feedbackEmail.js` writes it. It is not an urgent email and
+does not use the `Plot Update:` subject. Abuse reports do.
+
+Nothing opens, comments on or closes a GitHub issue any more. The tracker is Linear
+(see `docs/agents/issue-tracker.md`).
+
+## What is urgent
+
+| What went wrong | Who notices | How often it emails |
+|---|---|---|
+| The web app, the database, Plot's server functions or movie and TV information stopped working for people | `uptime-watch` Worker, every 5 minutes | Once when it starts, once when it is working again |
+| Payments: the server function that tells the app whether people can pay is down | `uptime-watch` (same check as above) | Same |
+| Payments: Stripe's payment updates are not reaching Plot | `uptime-watch`, every 5 minutes | Once when it starts, once when they arrive again |
+| The database stopped answering and was restarted automatically, or the restart failed | `uptime-watch` | Once per restart (at most 3 a day), once per failed attempt every 2 hours |
+| A new version broke the web app and the previous one was put back, or that failed | `uptime-watch` | Once per rollback (at most 3 a day) |
+| Signing in or saving fails for a signed-in person on the live app | `uptime-watch`, hourly signed-in check (paused, see below) | Once when it starts, once when it clears |
+| The What's On page on theplot.tv stopped showing articles | `whats-on-watch` Worker, every 30 minutes | Once when it starts, once when it is back |
+| Last night's database backup, or the weekly backup of uploaded files, is missing | `backup-heartbeat` Worker, daily | Each morning while it is still missing |
+| The monthly test of restoring a backup failed | `db-backup-restore-check.yml` | Once per failed run (monthly) |
+| A merged database change or server update did not reach the live site | `supabase-deploy.yml` | Once per failed deploy |
+| An adult-flagged title can be found through search engines | `adult-title-health.yml`, daily | Each day titles are still listed |
+| Someone filed an abuse report (App Store rule: act within 24 hours) | `notify-report` edge function | Once per report |
+
+Do not add to this list without Savannah's yes. A new check that is not on it must be
+silent.
+
+### How the urgent email is built
+
+One module writes every urgent email, so they all read the same:
+`supabase/functions/_shared/urgentEmail.js`. Three kinds of sender use it.
+
+- **Workers** import it directly and send through Resend with their own
+  `RESEND_API_KEY`, `ALERT_FROM` and `ALERT_EMAIL` (in each `wrangler.toml`).
+- **Workflows** call `.github/scripts/urgent-email.sh`, which runs the same module
+  through Node. It uses the repository secrets `RESEND_API_KEY` and
+  `MARKETING_ADMIN_EMAIL`.
+- **Edge functions** import it from `../_shared/urgentEmail.js` (`notify-report`).
+
+Workers remember the last state, so a problem that lasts sends one email when it starts
+and one when it clears. Reminders while it lasts are no longer sent. A workflow run has
+no memory (the old memory was a GitHub issue), so the three workflows above email each
+time they run and find the problem. They run at most once a day.
+
+To see an email without sending it:
+
+```bash
+URGENT_DRY_RUN=1 URGENT_HEADLINE='the web app is down' \
+  URGENT_HAPPENED='The web app is not loading.' URGENT_USERS='Yes.' \
+  bash .github/scripts/urgent-email.sh
+```
+
+To send a real test email from a Worker, use `?test-email=1` on `uptime-watch`,
+`whats-on-watch` or `backup-heartbeat` (each `wrangler.toml` header has the command).
+
+### What a watcher no longer tells her
+
+These were emails before 22 Dec 2026 and are now only a line in the Worker's log
+(`npx wrangler tail`). They are not in the weekly report, because the report cannot
+read Worker logs.
+
+- Reminders every 6 hours while an outage lasts.
+- "The watcher can't see the page": Cloudflare has turned the watcher away for 12
+  hours. Until it clears, a real outage would go unnoticed.
+- Anything about Staging. Staging has no users.
+- "The weekly marketing batch did not start". The report shows that nothing was
+  published.
+- "The lifecycle emails did not finish sending".
+
+## Workers (Cloudflare)
+
+Cloudflare's timer fires on time, which GitHub's does not. Code is in
+`apps/web/workers/<name>`. A merge to `main` deploys any Worker it changed.
+
+| Worker | What it does | When | If it fails |
 |---|---|---|---|
-| uptime-watch | 5 min | app.theplot.tv serves the app shell. The TMDB proxy returns trending titles. Edge functions answer (`billing-availability`). The database answers a one-row REST read (`episode_airings`), because on 15 Dec 2026 it was down for 8 hours while every other check stayed green; needs a production publishable key (`SUPABASE_PUBLISHABLE_KEY`, or `SIGNIN_PROD_PUBLISHABLE_KEY`). Stripe is delivering billing events to `stripe-webhook` (see below). | `apps/web/workers/uptime-watch` |
-| uptime-watch, signed-in check | hourly (paused since 15 Dec 2026, see `wrangler.toml`) | A test account on PLOT Staging, and one on production, signs in, reads its own profile and History, saves a watched title the way the app does, and deletes it. Catches the July 2026 shape: pages load but saving fails. | `apps/web/workers/uptime-watch/src/signin.js` |
-| uptime-watch, database checks | hourly (paused with the signed-in check) | Starts `cron-health.yml` (the pg_cron and pg_net checks below) on time, because GitHub's own schedule runs it only a few times a day, and emails "the hourly database checks have stopped running" if no run of it has finished in 3 hours. See below. | `apps/web/workers/uptime-watch/src/dbChecks.js` |
-| uptime-watch, automatic rollback | when the app check fails | If the app check fails and the live web app version went out under 30 minutes ago, puts the previous working version back through the Cloudflare Pages API, then emails and opens an `incident` issue naming both commits. At most 3 a day, never back onto a version it rolled away from, and never for a version older than 30 minutes (that breakage is not the deploy's). Needs the `CF_PAGES_TOKEN` secret; `ROLLBACK = "off"` in its wrangler.toml turns it off. The app check also loads the shell's main script, because Pages answers a missing file with the shell itself. | `apps/web/workers/uptime-watch/src/rollback.js` |
-| uptime-watch, automatic database restart | when the database check fails | If the database (REST) check finds production not answering (a timeout or a 5xx, never a 401 or 404) on every run for 15 minutes, and Supabase reports the project `ACTIVE_HEALTHY`, restarts it through the Management API (`POST /v1/projects/{ref}/restart`), then emails and opens an `incident` issue. At most every 2 hours and 3 times a day, then left for a person; a refused restart emails once per 2 hours. Why: production's free-plan server has about 400 MB of memory, swaps constantly and uses up its Disk IO budget, then stops answering (18, 19 and 20 Dec 2026; on 20 Dec it was down five hours before anyone noticed). Adds no database load: it reuses the REST check. Needs the `SUPABASE_ACCESS_TOKEN` secret (prefer a scoped token for PLOT Production only); `DB_RESTART = "off"` turns it off. | `apps/web/workers/uptime-watch/src/dbRestart.js` |
-| whats-on-watch | 30 min | theplot.tv/whats-on shows articles | `apps/web/workers/whats-on-watch` |
-| backup-heartbeat | daily | Last night's database backup and the weekly storage mirror landed in R2 | `apps/web/workers/backup-heartbeat` |
+| `uptime-watch` | Checks the web app loads, movie and TV information arrives, the server functions answer, the database answers, and Stripe is delivering payment updates. Restarts the database after 15 minutes down. Puts the previous web app version back if a version under 30 minutes old broke it. | Every 5 minutes | Urgent email |
+| `uptime-watch`, weekly start | Starts the weekly marketing batch at 5:30am Monday, Sydney time. | Sunday 18:30 and 19:30 UTC (one of the two acts) | Nothing. The report shows nothing published. |
+| `uptime-watch`, signed-in check | A test account signs in, saves a watched title and removes it, on Staging and on the live app. | Hourly. **Paused** since 15 Dec 2026: kept off to protect the free database. | Urgent email for the live app. Nothing for Staging. |
+| `uptime-watch`, database checks | Starts `cron-health.yml` on time and records whether it has run. | Hourly. **Paused** with the signed-in check: kept off to protect the free database. | Nothing |
+| `whats-on-watch` | Loads theplot.tv/whats-on the way a visitor does and checks it shows articles. | Every 30 minutes | Urgent email |
+| `backup-heartbeat` | Checks that last night's database backup, and the weekly copy of uploaded files, are in storage. | Daily, 05:00 UTC | Urgent email |
+| `lifecycle-mail` | Sends each new account the welcome and follow-up emails for its first 14 days, through Brevo (#2083). | Daily, 16:10 UTC. **Switched off** (`LIFECYCLE_SEND_ENABLED = "false"`): going live is a separate step. | Nothing. The next day's run picks up anyone missed. |
+| `tmdb-proxy` | Fetches movie and TV information for the apps and holds the TMDB key. | On every request | `uptime-watch` notices: urgent email |
+| `title-guard` | Limits how fast one visitor can load public title pages. | On every request | Nothing |
+| `newsletter-limit` | Limits how fast one visitor can submit the newsletter form. | On every request | Nothing |
+| `maintenance` | Shows a "back soon" page across both sites. Off unless someone turns it on. | Only when switched on | Nothing |
 
-GitHub-side watchers raise issues rather than email:
+What `uptime-watch` checks, and its automatic restart and rollback, did not change on
+22 Dec 2026. Only where its messages go and how they read.
 
-- `supabase-deploy.yml` opens an `incident` issue when a merge's migrations or functions do not deploy, and closes it on the next good deploy. After applying migrations it reads production's migration list back and fails if any is missing. (`supabase-deploy-guard.yml`, which polled for this on every push to `main` and once a day, was removed on 2026-12-22.)
-- `auto-merge.yml` is not on a timer. It starts when CI finishes green on a pull request labelled `agent-fix`, when that label is added, or by hand. The uptime-watch Worker no longer starts it. See `docs/ops/actions-minutes.md`.
-- `db-write-paths`, `migration-drift`, `staging-migrate`, `netflix-top10`
-  and `streaming-top10` each open an `incident` issue when they fail, comment on it
-  if they fail again, and close it on the next success. The first failure also
-  emails through `.github/scripts/marketing-alert.sh`. See
-  `.github/scripts/job-incident.sh`.
-- `db-backup-restore-check.yml` restores the newest nightly backup from R2 on
-  the 1st of each month and compares it with Production: every table, the
-  number of security policies, and row counts. It opens an `incident` issue and
-  emails if the backup is stale, does not decrypt, or restores anything less.
-  See `scripts/db-backup-restore-check.sh`.
-- `staging-import-e2e.yml` opens an `incident` issue ("Staging imports are
-  failing end to end") when the nightly import test fails, and closes it on the
-  next passing run. The test uploads four IMDb and Letterboxd files to Staging
-  the way the apps do and checks the background worker saved them
-  (`pnpm run staging:import-e2e`). It exists because the worker saved nothing on
-  production from 2026-11-11 to 2026-11-16 while every other check passed.
-  Needs the `PLOT_STAGING_DB_PASSWORD` and `PLOT_STAGING_PUBLISHABLE_KEY`
-  repository secrets.
-- `staging-tests.yml` opens an `incident` issue when the nightly Staging SQL
-  tests fail, and closes it on the next pass.
-- `cron-health.yml` checks the database's own scheduled jobs (pg_cron) every
-  hour. It opens an `incident` issue and emails when a job's last run failed,
-  or when an active job has gone more than twice its schedule plus 10 minutes
-  without running (a job pg_cron stopped starting, or a run stuck for that
-  long). It closes the issue on the next healthy run. It reads
-  `public.cron_job_health()` as the read-only `plot_ci_readonly` role and never
-  sees pg_cron's error text; for that, query `cron.job_run_details` as the
-  owner. Run it by hand with `SUPABASE_DB_URL=… pnpm run db:cron-health`. A new
-  job that hasn't run yet is listed as waiting, not stopped: the check finds the
-  migration that scheduled it and gives it twice its schedule from when that
-  migration landed on main (git history). A job made by hand, outside a
-  migration, has no such date and can show as stopped until its first run.
+## Workflows (GitHub Actions)
 
-- The same workflow's second job checks what pg_cron can't see: whether the
-  edge function a job calls actually worked. Most jobs (send-push, the import
-  worker, Brevo sync, the sitemap refresh and others), and the database
-  webhooks on feedback, reports, profile changes and queued imports,
-  hand their work to an edge function through pg_net. pg_cron counts the job as
-  passed once the request is queued, so a function that answers 404 (not
-  deployed), 500, times out or never answers looked healthy. See
-  [pg_net calls](#pg_net-calls-to-edge-functions) below.
+Files are in `.github/workflows`. A failed run sends nothing unless the last column
+says "Urgent email". Every failed run is a red run in the Actions tab, and the weekly
+report lists the failed runs of the last 7 days. What these cost in minutes is in
+`docs/ops/actions-minutes.md`.
 
-uptime-watch also opens a GitHub issue labelled `incident` when its
-`GITHUB_TOKEN` secret is set, and closes the issue on recovery.
+| Workflow | What it does | When | If it fails |
+|---|---|---|---|
+| `ci.yml` | Runs the checks and tests on every change. | Every pull request and every merge | Shows on the pull request and in the weekly report |
+| `auto-merge.yml` | Merges an agent's small fix once every check is green (#2081: started by CI finishing, not by a timer). If the fix needs her, it leaves a `needs-savannah` comment on the pull request. | When CI finishes green on a pull request labelled `agent-fix` | Weekly report. The comment is on the pull request only. |
+| `dependabot-automerge.yml` | Merges safe dependency updates once CI is green. | When CI finishes on a Dependabot pull request | Weekly report |
+| `release-please.yml` | Keeps the release pull request and the changelog up to date. | Sunday 22:17 UTC, and when a release is merged | Weekly report |
+| `supabase-deploy.yml` | Applies merged database changes to the live database and sends out changed server functions. | On a merge that changes `supabase/` | **Urgent email** |
+| `workers-deploy.yml` | Sends out changed Workers. | On a merge that changes a Worker | Weekly report. Cloudflare keeps running the previous version. |
+| `staging-migrate.yml` | Applies merged database changes to Staging. | On a merge that changes migrations | Weekly report |
+| `staging-tests.yml` | Runs the security and database tests on Staging. | Daily 07:10 UTC, and on pull requests that change them | Weekly report |
+| `staging-import-e2e.yml` | Uploads test import files to Staging and checks they were saved. | Daily 07:40 UTC | Weekly report |
+| `migration-test.yml` | Tries a pull request's database change on a scrubbed copy. | On pull requests that change migrations | Shows on the pull request |
+| `db-backup.yml` | Saves an encrypted copy of the database. | Nightly 03:17 UTC | Weekly report. `backup-heartbeat` sends the urgent email the next morning if no fresh copy is there. |
+| `storage-backup.yml` | Saves an encrypted copy of uploaded files. | Sunday 03:47 UTC | Weekly report. `backup-heartbeat` covers it the same way. |
+| `db-backup-restore-check.yml` | Rebuilds a database from the newest backup and compares it with the live one. | 1st of each month, 05:17 UTC | **Urgent email** |
+| `adult-title-health.yml` | Checks no adult-flagged title is in the list of pages offered to search engines. | Daily 05:23 UTC | **Urgent email** when it finds one. Weekly report when it could not read the list. |
+| `netflix-top10.yml` | Refreshes the Netflix Top 10 chart. | Wednesday 12:00 UTC | Weekly report. The chart stays a week old. |
+| `streaming-top10.yml` | Refreshes the Prime, Max, Apple and Disney charts. | Wednesday 12:30 UTC | Weekly report |
+| `marketing-weekly-batch.yml` | Writes and schedules the week's posts and articles. | Sunday 18:30 UTC, started on time by `uptime-watch` | Weekly report ("nothing published this week") |
+| `marketing-trending-snapshot.yml` | Saves the week's trending titles for the batch. | Sunday 22:30 UTC | Weekly report |
+| `marketing-backfill.yml` | Fills a gap in past posts. | By hand only | Weekly report |
+| `brevo-sync.yml` | Copies newsletter subscribers into Brevo. | By hand only | Weekly report |
+| `mobile-build.yml` | Builds the iPhone app for the App Store. | By hand, or called by a release | Weekly report |
+| `kill-switch.yml` | Hides one broken feature of the web app. See `docs/ops/kill-switches.md`. | By hand only (an agent or a person starts it) | Weekly report. Nothing was hidden. |
+| `marketing-publish.yml` | Tops up the Buffer queue and renders missing cards. | Daily 02:00 UTC. **Paused** (switched off in GitHub): kept off to protect the free database. | Weekly report |
+| `cron-health.yml` | Checks the database's own scheduled jobs ran and that the functions they call answered. | Hourly. **Paused** (switched off in GitHub since 15 Dec 2026): kept off to protect the free database. | Weekly report |
+| `db-write-paths.yml` | Checks nothing in the database points at a table or rule that no longer exists, which is what makes saves fail. | Daily 06:25 UTC. **Paused**: kept off to protect the free database. | Weekly report |
+| `migration-drift.yml` | Checks the live database and Staging still match the code. | Nightly 06:40 UTC. **Paused**: kept off to protect the free database. | Weekly report |
+| `db-scrubbed-snapshot.yml` | Makes a copy of the database with personal data removed, for testing migrations. | Sunday 04:47 UTC. **Paused**: kept off to protect the free database. | Weekly report |
 
-### Starting the database checks on time
+Removed on 22 Dec 2026: `self-fix-digest.yml`, the daily email listing automatic
+merges. The weekly report lists merged pull requests instead. Removed earlier the same
+day (#2081): `supabase-deploy-guard.yml` and `pr-title.yml`.
 
-GitHub's scheduler barely runs this repository's schedules. On 2026-11-11,
-`cron-health.yml` (scheduled hourly) had not run once in its first 3.5 hours,
-and `whats-on-health.yml` (every 30 minutes; removed on 2026-12-18, whats-on-watch
-replaced it) was running every 4 to 8 hours.
-So on its hourly firing (`SIGNIN_CRON`), uptime-watch asks GitHub to start
-`cron-health.yml` on main (the `DB_CHECKS_WORKFLOW` var), then checks that a
-run of it has finished in the last 3 hours. The GitHub schedule stays on as a
-backup.
+"Paused" above means switched off in GitHub's Actions settings, not deleted. Do not
+switch one back on without Savannah's yes: each of them reads the live database.
 
-- It doesn't judge the run's result: `cron-health.yml` raises its own
-  incidents for a failing job. A failed run still counts as "running". A
-  cancelled run (the workflow cancels a queued run when the next one starts)
-  or one that never started (a broken workflow file) does not, because it
-  checked nothing.
-- If the workflow is renamed or deleted, GitHub answers 404 and it alarms at
-  once, saying to update `DB_CHECKS_WORKFLOW` in uptime-watch's `wrangler.toml`.
-- No finished run for 3 hours sends "the hourly database checks have stopped
-  running" and opens an `incident` issue. It has its own state
-  (`dbchecks-state`), separate from the app and signed-in alarms.
-- It uses its own secret, `GITHUB_DISPATCH_TOKEN`: a fine-grained token with
-  **Actions: Read and write** on savblack/PLOT and nothing else, so the issues
-  token (`GITHUB_TOKEN`) never needs Actions. Set it with
-  `npx wrangler secret put GITHUB_DISPATCH_TOKEN` from
-  `apps/web/workers/uptime-watch`. Without it (or if it expires) GitHub
-  refuses, which counts as "can't run", and after `BLIND_HOURS` emails "the
-  watcher can't start the hourly database checks" with the fix.
-- Actions permission lets that token start any workflow in the repo, not just
-  this one. The Worker only ever starts `DB_CHECKS_WORKFLOW`, and the token is
-  never logged or put in an email or issue.
-- Run it by hand: `curl -H "x-watch-token: <token>" "https://uptime-watch.<subdomain>.workers.dev?check=dbchecks"`.
+## Scheduled jobs inside the database
 
-### Stripe webhook deliveries
+These run inside the live database (pg_cron). The list is read from
+`supabase/migrations`, not from the live database, so a job someone paused by hand
+would not show here. None of them emails Savannah. A failed run leaves a row in the
+database's own job history and, for jobs that call a server function, in that
+function's log. Nothing watches those rows while `cron-health.yml` is paused, so a
+failure here shows nowhere until that check is back.
 
-When Stripe can't deliver a billing event, or `stripe-webhook` answers it with
-an error (a bad signature, a failed write), the member's payment, renewal or
-cancellation never reaches their Premium status. uptime-watch asks Stripe every
-5 minutes for two things: is the endpoint that sends to `stripe-webhook` still
-enabled, and has any event gone undelivered for 15 minutes or more
-(`GET /v1/events?delivery_success=false`). Either one sends the email, with
-the subject "Stripe payment updates are not reaching Plot", and opens the
-`incident` issue. This alarm is separate from the app checks, so a Stripe
-problem never hides a new app outage. It clears once Stripe has delivered every
-event, by its own retry (live Stripe retries for 3 days) or by a resend from
-the Stripe dashboard. Stripe's docs don't say that a resend clears the
-"not delivered" flag, and nobody has tested it yet. So the check looks back
-only 15 days, the longest Stripe allows a resend, and an alarm can never
-outlast that.
+| Job | What it does | When (UTC) | If it fails |
+|---|---|---|---|
+| `new-episode-notifications` | Creates "new episode" alerts for shows people follow. | Daily 12:00 | Nothing |
+| `movie-release-notifications` | Creates movie release alerts. | Daily 21:45 | Nothing |
+| `streaming-arrival-alerts` | Creates "now streaming" alerts. | Daily 22:15 | Nothing |
+| `send-push` | Sends waiting alerts to phones. Skips the run when nothing is waiting. | Hourly at :25 (#2085) | Nothing |
+| `push-receipts` | Asks whether sent alerts arrived and switches off dead devices. | Every 6 hours at :55 (#2085) | Nothing |
+| `plot-import-worker` | A safety net that restarts a stuck or waiting import. Imports normally start themselves. | Every 30 minutes, at :11 and :41 (#2085) | Nothing. An open app nudges its own import. |
+| `plot-import-review-sweep` | Clears import reviews nobody finished. | Daily 04:40 | Nothing |
+| `brevo-lifecycle-sync` | Copies account details Brevo's emails need. | Every 4 hours at :27 | Nothing |
+| `marketing-notion-mirror` | Copies posts to the Notion review board. | Daily 20:41 | Nothing |
+| `title-sitemap-refresh` | Rebuilds the list of title pages offered to search engines. | Daily 02:20 | Nothing. `adult-title-health.yml` reads the result. |
+| `refresh-premium-badges` | Keeps Premium badges in step with subscriptions. | Hourly at :17 | Nothing |
+| `smart-list-digest` | Builds the weekly smart list digest. | Sunday 21:00 | Nothing |
+| `cron-history-purge` | Deletes old job history. | Daily 03:53 | Nothing |
+| `pg-net-calls-purge` | Deletes old records of calls to server functions. | Daily 03:58 | Nothing |
+| `pg-stat-statements-reset` | Resets the database's query statistics. | Sunday 00:05 | Nothing |
+| `premium-alerts-people`, `premium-alerts-seasons` | Alerts for followed people and finished seasons. | **Paused** since 4 Dec 2026: the features are hidden, and they are kept off to protect the free database. | Nothing |
 
-The "not delivered" count covers every webhook endpoint on the Stripe account,
-not just Plot's. On 2026-11-11 live had only Plot's. If another is added, the
-alert says so, and you check in Stripe which endpoint failed.
+Removed: `alert-email-delivery` (22 Dec 2026, #2085), `episode-drop-alerts` and
+`episode-air-times` (18 Dec 2026), `marketing-linear-mirror` (17 Oct 2026).
 
-The check is off until uptime-watch has a `STRIPE_READ_KEY` secret: a
-restricted live key with Read on Events and Webhook Endpoints and nothing
-else. Make it in Stripe under Developers, API keys, Create restricted key.
+## Server functions that run when something happens
 
-Not covered here: an event Plot accepts but can't match to a member
-(`no user for customer`). The handler answers 200 so Stripe doesn't retry
-forever, and reports it to PostHog as an error log instead.
+These are edge functions (`supabase/functions`) started by an event, not a timer.
 
-### The signed-in check
+| Function | Started by | What it does | If it fails |
+|---|---|---|---|
+| `stripe-webhook` | Stripe, on every payment, renewal or cancellation | Switches Premium on or off and sends the Premium welcome email. | Stripe marks the update as not delivered. `uptime-watch` sees that after 15 minutes: urgent email. |
+| `notify-report` | A new abuse report | Sends the urgent email and files the report in the private Notion list. | The report stays in the database. An email that could not be sent is logged to PostHog. |
+| `notify-feedback` | New in-app feedback | Sends one `Plot Feedback:` email and files it in the private Notion feedback list. | The email still goes and says the page could not be made. The feedback row keeps the error and can be filed again. An email that could not be sent is logged to PostHog. |
+| `notify-signup` | A new account | Adds the person to Brevo and sends the welcome email. Production only: a Staging account never reaches Brevo. It no longer emails Savannah about each signup. | Logged to PostHog. The weekly report counts signups. |
+| `profiles-changed` | A new profile, or a change to one of the four profile details Brevo uses | Keeps the Brevo contact up to date. | Logged to PostHog |
+| `import-worker` | A queued import | Saves the imported titles in the background. | The import shows as failed to the person. The 30 minute job retries. |
 
-It signs in as `plot-signin-watch@example.invalid`, an account on PLOT Staging
-that exists only for this check. Its password is in the Mac's Keychain
-(`com.theplot.staging.signin-watch.password`) and in the Worker's
-`SIGNIN_PASSWORD` secret, never in the repo. Each run writes one History row
-marked `plot-signin-watch` in its note and deletes it again; a row left by an
-interrupted run is cleaned up by the next one. The title comes from the TMDB
-proxy's trending list, so no TMDB id is hardcoded.
+## Things outside this repository
 
-The same check runs against production, as an account of the same name in
-production. Production sign-in requires a Turnstile captcha, which a Worker
-can't solve, so that account has no password. The Worker renews a stored
-session instead (a refresh needs no captcha) and saves the renewed one in its
-`STATE` namespace under `signin-prod-session` before doing anything else.
-`scripts/signin-watch-seed.mjs` makes the first session from a one-time magic
-link, and makes a new one if the chain ever breaks. Both checks refuse to read
-or write if the session belongs to any other account.
+These also email Savannah. They cannot be changed from the code. To have only the two
+channels, switch each one off where it lives.
 
-Each has its own emails ("saving to History is failing on Staging" or "in
-production") and its own stored state, separate from each other and from the
-uptime checks. A lost production session is "can't run", not "failing": it
-sends the can't-run email after 12 hours, which says to re-run the seed script.
+| What | Where to switch it off |
+|---|---|
+| PostHog alert **App errors affect 3+ people in a day** | PostHog, project Plot, insight **App errors: people affected daily** (https://us.posthog.com/project/471234/insights/x5mggkz6), **Alerts** button, open the alert, disable or delete it. The insight itself stays, so the weekly report can read the same number. |
+| Stripe's own emails (successful and failed payments, "your webhook endpoint is failing", payout notices) | Stripe dashboard, the gear (top right), **Settings**, **Personal details**, **Communication preferences** (https://dashboard.stripe.com/settings/communication-preferences). Untick each email there. Keep disputes on: they have a deadline. |
+| GitHub's own emails (a failed workflow run, a comment on a pull request such as `needs-savannah`, Dependabot alerts) | GitHub, **Settings**, **Notifications** (https://github.com/settings/notifications). Under **Actions**, untick Email. Under **Subscriptions**, untick Email for **Watching** and **Participating**, or unwatch `savblack/PLOT` from the repository's **Watch** button. |
+| Cloudflare's own emails (a failed Pages build, usage notices), if any are set up | Cloudflare dashboard, account home, **Notifications** in the left menu. Disable each notification listed there. |
+| Supabase's own emails (usage warnings on the free plan, project paused) | Supabase dashboard, account menu (top right), **Account preferences**. Worth keeping while the database is on the free plan: they are the only warning that it is about to be limited. |
 
-What the production account costs: creating it sent one "new signup" email
-and added it to Brevo's app-users list. Each hourly save marks it for Brevo's
-attribute sync, about 24 small Brevo updates a day. Brevo's lifecycle emails
-skip it because it never finishes onboarding. Its profile is private, so the
-brief feed post each save creates is seen by nobody.
+Three stored secrets are no longer read and can be deleted when convenient:
+`SIGNUP_NOTIFY_TO_EMAIL` on the Supabase project, `RESEND_API_KEY` on the
+`lifecycle-mail` Worker, and `GITHUB_TOKEN` on the `uptime-watch` Worker (it opened
+issues). Delete that last one only after checking `GITHUB_DISPATCH_TOKEN` is set on the
+same Worker: starting the weekly batch falls back to `GITHUB_TOKEN` without it.
 
-## App errors (PostHog alert)
+## Not watched
 
-One watcher lives in PostHog, not in this repo: the alert **App errors affect
-3+ people in a day** on the insight **App errors: people affected daily**
-(`x5mggkz6`, https://us.posthog.com/project/471234/insights/x5mggkz6), in the
-PostHog project Plot. It emails `sav.black@outlook.com`. It does not open a
-GitHub issue.
+- Whether a database scheduled job ran and its server function worked, while
+  `cron-health.yml` is paused.
+- Whether saving works for a signed-in person, while the signed-in check is paused. The
+  database check only proves the database answers.
+- A watcher that Cloudflare is turning away (see "What a watcher no longer tells her").
+- A payment Stripe delivered but Plot could not match to a member. `stripe-webhook`
+  answers Stripe with success so it does not retry forever, and logs it to PostHog.
+- Whether a server function that answered "fine" did all its work.
 
-- **Counts:** distinct people per day with any `$exception` (a crash the app
-  reported, web or mobile, see `docs/analytics/README.md` "Error tracking"),
-  `action_failed` (a save, edit or delete that failed) or `load_failed` (a
-  library read that failed). Test accounts are filtered out.
-- **Fires:** when that count reaches 3 in one day. PostHog checks hourly and
-  counts the day so far, so the email arrives within about an hour of the third
-  person.
-- **Why people, not events:** one person on a bad connection produces a burst.
-  On 2026-10-11 one person sent 8 `Failed to fetch` exceptions in a minute, and
-  on 2026-11-10 one person sent 11 events in one session. Counting events would
-  page on each of those.
-- **Why 3:** over the 60 days to 2026-11-11 the daily count was 0 on most days,
-  1 on eight days and 2 on one, with one day at 4. That day, 2026-10-16, was a
-  real bug: four mobile users could not read or write secure storage
-  (`setValueWithKeyAsync` / `getValueWithKeyAsync`). A bar of 3 would have
-  fired on that day only. Raise it as the user base grows, so it keeps sitting
-  above a normal day.
-- **Known noise:** four visitors to theplot.tv (2026-10-23, 10-26, 10-30,
-  11-10), one per day, hit `window.ethereum.selectedAddress = undefined`. Plot's
-  code never mentions `window.ethereum`, which is what crypto-wallet browser
-  add-ons put on every page, so this is most likely such an add-on (which one is
-  unconfirmed). It counts toward the 3. At current traffic it is unlikely to
-  reach 3 on its own, but three such visitors on one day would fire the alert.
-  If that happens, filter that message out of the insight.
-- **Proven:** on 2026-11-11 the bar was set to 1 person, the alert fired and
-  emailed, and the bar went back to 3.
+## Changing a watcher
 
-To change it, edit the alert from the insight's Alerts button in PostHog, then
-update this section.
-
-### pg_net calls to edge functions
-
-pg_net keeps each answer for only 6 hours and doesn't record which function it
-came from, so two triggers on pg_net's own tables copy the function name and
-the answer's status into `public.pg_net_calls` (no headers, bodies or answer
-text; kept 8 days, purged daily by the `pg-net-calls-purge` job). The hourly
-`http` job in `cron-health.yml` reads `public.pg_net_call_health()` as
-`plot_ci_readonly`: one row per function, with its latest outcome.
-
-- **Failed** means anything but a 2xx in time: another status, a timeout, a
-  connection error, or no answer at all after 15 minutes.
-- **Alerts** when a function's latest call failed and either the one before
-  failed too, or it was called fewer than 4 times in the last day. So a daily
-  or weekly job alerts on its first failed run, while a busy webhook doesn't
-  page for one timeout that the
-  next call recovers from. It also alerts when a function fails on and off: 5
-  or more failed calls in a day that are at least half its calls.
-- **Sends** the email "a scheduled job ran but its edge function failed" and
-  opens its own `incident` issue, "Scheduled job failing: pg_net calls to edge
-  functions", separate from the pg_cron one. It closes on the next run where
-  every function's latest call worked. A function nothing calls again stays
-  listed until its failed call is 8 days old.
-- **Can't run** (the same email, saying the check couldn't run) if the
-  triggers are gone, for example after a Supabase pg_net upgrade rebuilds its
-  tables. Re-run the trigger block of
-  `supabase/migrations/20261111190000_pg_net_call_health.sql`.
-- **By hand:** `SUPABASE_DB_URL=… pnpm run db:cron-http-health` lists every
-  function and its last outcome. For why a function failed, read its logs in
-  Supabase (Edge Functions, then the function, then Logs).
-- **Turning it off:** only Supabase can remove a trigger from pg_net's tables
-  (`postgres` may add one but not drop or disable it). To stop logging,
-  recreate `pg_net_calls_log_request()` and `pg_net_calls_log_response()` as
-  functions that just `return null`.
-- **Proven:** on 2026-11-11, on PLOT Staging, a call to a function that
-  doesn't exist answered 404, the check reported it, and a GitHub run opened an
-  `incident` issue (#1586, then closed by hand) and sent the email.
-
-Found on the way: on PLOT Staging, `brevo-lifecycle` and
-`marketing-notion-mirror` answer 404 on every run (they aren't deployed
-there).
-
-## Not watched yet
-
-- Whether an edge function that answered 200 did all its work. A function
-  that catches its own error and still answers 200 looks healthy to the pg_net
-  check; that needs the function to report it (PostHog, or a failing status).
-
-## Deploying or changing a watcher
-
-The deploy steps are in each Worker's `wrangler.toml` header. Run the unit tests with `pnpm run test:workers`.
+Deploy steps are in each Worker's `wrangler.toml` header. Run the Worker tests with
+`pnpm run test:workers` and the email's own test with `pnpm run test:unit`.

@@ -1,12 +1,13 @@
 /**
  * Backup heartbeat: assert that a recent, plausibly-sized database dump exists
- * in R2, and email when one does not.
+ * in R2, and send the urgent email when one does not.
  *
  * This deliberately checks the ARTIFACT rather than the job. A workflow that
  * reports success but uploads nothing, a workflow that never starts, a disabled
  * schedule, an expired R2 token — all of them look identical from here, which is
  * the point. The only question asked is "is there a fresh dump?".
  */
+import { sendUrgentEmail } from '../../../../../supabase/functions/_shared/urgentEmail.js';
 
 /** Newest object under the prefix, following R2's list truncation. */
 async function newestObject(bucket, prefix) {
@@ -51,46 +52,46 @@ export function assess(newest, { maxAgeHours, minBytes, now }) {
 }
 
 /**
- * One email through Resend, to ALERT_EMAIL from ALERT_FROM. Shared by the real
- * alarm and the test email, so a passing test proves the alarm's exact path:
- * same key, same sender, same recipient.
+ * One urgent email through Resend, to ALERT_EMAIL from ALERT_FROM
+ * (supabase/functions/_shared/urgentEmail.js). Shared by the real alarm and
+ * the test email, so a passing test proves the alarm's exact path: same key,
+ * same sender, same recipient.
  */
-async function sendEmail(env, { subject, html }) {
-  if (!env.RESEND_API_KEY) {
-    // Nothing to escalate to. Log loudly so `wrangler tail` shows it.
-    console.error('BACKUP HEARTBEAT wanted to email and RESEND_API_KEY is unset:', subject);
-    return { sent: false, error: 'RESEND_API_KEY unset' };
-  }
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${env.RESEND_API_KEY}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ from: env.ALERT_FROM, to: [env.ALERT_EMAIL], subject, html }),
-  });
-  if (!res.ok) {
-    const body = await res.text();
-    console.error('Resend rejected the email:', res.status, body);
-    return { sent: false, error: `resend ${res.status}` };
-  }
-  return { sent: true };
+function send(env, parts) {
+  return sendUrgentEmail({ apiKey: env.RESEND_API_KEY, from: env.ALERT_FROM, to: env.ALERT_EMAIL }, parts);
 }
 
-async function sendAlert(env, verdict) {
-  const detail = verdict.newest
-    ? `<p>Newest artifact: <code>${verdict.newest.key}</code>, ${verdict.newest.size} bytes, uploaded ${verdict.newest.uploaded.toISOString()}.</p>`
-    : '<p>No dump artifact was found at all.</p>';
+/**
+ * The alarm, as the plain-text parts urgentEmail() takes. A missing backup is
+ * on the urgent list (docs/ops/monitoring.md). This Worker keeps no state, so
+ * it sends once each morning while a backup is still missing, and nothing on
+ * the morning it is back. Exported for tests (plain English, no em dashes).
+ */
+export function alertParts(verdict) {
+  const dbMissing = verdict.db ? !verdict.db.ok : true;
+  const storageMissing = verdict.storage ? !verdict.storage.ok : false;
+  const what = [
+    dbMissing ? "Last night's safety copy of the database was not saved, or it is too small to be real." : null,
+    storageMissing ? 'The weekly safety copy of uploaded files (profile pictures and marketing images) was not saved.' : null,
+  ].filter(Boolean).join(' ');
+  return {
+    headline: dbMissing ? "last night's database backup is missing" : 'the weekly backup of uploaded files is missing',
+    happened: what,
+    users: 'No. Plot is working normally. But if the live database were lost today, the newest safety copy would be older than it should be, and recent activity could not be brought back.',
+    todo: 'Ask an agent to find out why the backup did not run and to run it again today. Forward them this email. You will get this email again tomorrow morning if it is still missing.',
+    detail:
+      `${verdict.reason} ` +
+      (verdict.newest
+        ? `Newest artifact: ${verdict.newest.key}, ${verdict.newest.size} bytes, uploaded ${verdict.newest.uploaded.toISOString()}. `
+        : 'No dump artifact was found at all. ') +
+      'The Supabase project is on the free plan, so there are no managed backups behind this. Check db-backup.yml and storage-backup.yml: ' +
+      'if their runs are absent rather than failing, the cause is upstream of the workflow (GitHub Actions billing or a disabled schedule). ' +
+      'Runbook: docs/ops/db-restore.md.',
+  };
+}
 
-  return sendEmail(env, {
-    subject: 'Plot: no fresh database backup in R2',
-    html:
-      `<p><strong>${verdict.reason}</strong></p>${detail}` +
-      '<p>The Supabase project is on the free plan, so there are no managed backups behind this. ' +
-      'Check <code>.github/workflows/db-backup.yml</code> — if its runs are absent rather than failing, ' +
-      'the cause is upstream of the workflow (GitHub Actions billing or a disabled schedule).</p>' +
-      '<p>Runbook: <code>docs/ops/db-restore.md</code></p>',
-  });
+function sendAlert(env, verdict) {
+  return send(env, alertParts(verdict));
 }
 
 /**
@@ -99,10 +100,10 @@ async function sendAlert(env, verdict) {
  * the one morning it matters. Exported for tests (copy rules: no em dashes).
  */
 export const TEST_EMAIL = {
-  subject: 'Plot: backup alarm test email',
-  html:
-    '<p>This is a test from the backup heartbeat. Nothing is wrong with the backups.</p>' +
-    '<p>If a nightly database backup ever goes missing, the real alarm will arrive from this address, the same way.</p>',
+  headline: 'this is only a test (backup alarm)',
+  happened: 'Someone asked the backup watcher to send a test email. Nothing is wrong with the backups.',
+  users: 'No.',
+  automatic: 'Nothing. If a nightly backup ever goes missing, the real urgent email arrives from this address, laid out like this one.',
 };
 
 /**
@@ -223,7 +224,7 @@ export default {
       return new Response('Not found', { status: 404 });
     }
     if (new URL(request.url).searchParams.get('test-email') === '1') {
-      const result = await sendEmail(env, TEST_EMAIL);
+      const result = await send(env, TEST_EMAIL);
       return Response.json(result, { status: result.sent ? 200 : 502 });
     }
     const verdict = await check(env);
