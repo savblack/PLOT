@@ -6,7 +6,7 @@ import { useCallback } from 'react';
 import { updateProfile } from './profile.js';
 import { useProfileJson } from './useProfileJson.js';
 import {
-  defaultUiPrefs, isDefaultUiPrefs, moveMyListsSection, moveSidebarItem, normalizeUiPrefs, nudgeMyListsSection, nudgeSidebarItem,
+  defaultUiPrefs, dismissFreeTypeQuestion, isDefaultUiPrefs, moveMyListsSection, moveSidebarItem, normalizeUiPrefs, nudgeMyListsSection, nudgeSidebarItem,
   resetMyListsOrder, resetSidebar, setCardStyle, setDensity, setMyListsCollapsed, setMyListsCollapsedMany,
 } from './uiPrefs.js';
 
@@ -30,10 +30,11 @@ export function useUiPrefs({ userId, saved, onPersisted } = {}) {
   const moveMyLists = useCallback((currentIds, id, toIndex) => update(p => moveMyListsSection(p, currentIds, id, toIndex)), [update]);
   const toggleMyListsCollapsed = useCallback((id) => update(p => setMyListsCollapsed(p, id)), [update]);
   const foldMyLists = useCallback((ids, collapsed) => update(p => setMyListsCollapsedMany(p, ids, collapsed)), [update]);
+  const putFreeTypeQuestionAway = useCallback(() => update(p => dismissFreeTypeQuestion(p)), [update]);
   const resetMyLists = useCallback(() => update(p => resetMyListsOrder(p)), [update]);
 
   return {
     prefs: value, isDefault, saving, error, chooseDensity, chooseCardStyle, nudgeSidebar, moveSidebar, resetSidebarOrder, reset,
-    nudgeMyLists, moveMyLists, toggleMyListsCollapsed, foldMyLists, resetMyLists,
+    nudgeMyLists, moveMyLists, toggleMyListsCollapsed, foldMyLists, resetMyLists, putFreeTypeQuestionAway,
   };
 }
