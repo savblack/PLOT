@@ -23,7 +23,7 @@ export default function PrivacyPage() {
           <li><strong>Activity data</strong>: movies and TV shows you log, rate, save, add to lists, or track in progress</li>
           <li><strong>History entries</strong>: notes and reviews you write about content you've watched</li>
           <li><strong>Integration and utility data</strong>: calendar feed tokens, reminder settings, and optional Plex/Trakt integration records where enabled</li>
-          <li><strong>Support data</strong>: feedback messages and optional screenshot attachments you submit through the app</li>
+          <li><strong>Support data</strong>: feedback messages and optional screenshot attachments you submit through the app. Feedback and reports include basic device information: whether you used the website or the iPhone app, the type of device, your browser and operating system, the app version, and the page you were on</li>
           <li><strong>Usage data</strong>: product analytics about pages viewed and features used. Before you sign in, this is tied to an anonymous identifier stored in your browser. Once you have an account, it is linked to that account</li>
           <li><strong>Session recordings</strong>: in the web app, recordings of how pages are used, such as clicks, scrolling and what is shown on screen. Anything you type is hidden from these recordings</li>
           <li><strong>Technical data</strong>: IP address, browser type, and device information collected automatically when you access the Service</li>
@@ -49,7 +49,8 @@ export default function PrivacyPage() {
           <li><strong>JustWatch</strong>: streaming availability ("where to watch") data, delivered via the TMDB API.</li>
           <li><strong>Cloudflare</strong>: website and application hosting and content delivery. Your requests are routed through Cloudflare's infrastructure.</li>
           <li><strong>PostHog</strong>: product analytics used to understand how the Service is used.</li>
-          <li><strong>Notion</strong>: in-app feedback and reports are filed in private databases for support and moderation.</li>
+          <li><strong>Linear</strong>: in-app feedback and reports are filed in a private workspace for support and moderation, without your email address or username.</li>
+          <li><strong>Notion</strong>: feedback and reports sent in December 2026 or earlier were filed in private databases, where they remain until deleted.</li>
           <li><strong>Resend</strong>: feedback email delivery and transactional notification support where applicable.</li>
         </ul>
         <p><strong>Affiliate links.</strong> Some links to streaming services and retailers include an affiliate identifier that tells the destination the visit came from Plot. It contains no personal information about you, and we do not share your account data with these third parties. Plot may earn a commission on qualifying purchases made through these links, at no additional cost to you.</p>
