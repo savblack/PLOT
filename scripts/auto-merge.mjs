@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Merges agent fixes that Savannah has agreed may go live on their own.
- * Run by .github/workflows/auto-merge.yml every 15 minutes.
+ * Run by .github/workflows/auto-merge.yml when CI finishes green on such a
+ * PR, when a PR is given the label, or by hand. It is not polled.
  *
  * A candidate is an open, non-draft PR labelled `agent-fix` from an `agent/`
  * branch. It merges (squash) only when ALL of these hold:
@@ -10,6 +11,9 @@
  *     that matter ran: the CI workflow (.github/workflows/ci.yml) and
  *     GitHub's CodeQL security scan
  *     (Strix was the reviewer until its trial ended on 2026-11-12)
+ *   - the subject the squash would land is a conventional commit
+ *     (scripts/lib/prTitle.mjs; CI checks it too, but a title can be edited
+ *     after CI passed)
  *   - no review thread is left unresolved
  *   - GitHub reports it mergeable with no conflict
  * A PR the policy refuses is labelled `needs-savannah` with the reasons, once.
@@ -19,13 +23,30 @@
  * and comments), MERGE_TOKEN (a fine-grained token that can merge; a merge by
  * the workflow token would not start the deploy workflows on main). Without
  * MERGE_TOKEN it reports what it would merge and merges nothing.
+ * OWN_RUN_ID is this workflow run's id, so its own check is not waited on.
+ *
+ * WAITING. Nothing wakes this script when GitHub's CodeQL scan finishes, and
+ * a CI run that began before the PR was labelled does not announce itself
+ * (ci.yml marks its run title only when the label was already there). So when
+ * the only things in the way are checks still running, and no marked CI run is
+ * going to start this workflow again, it polls for up to WAIT_MINUTES. A PR
+ * with anything else in the way (a failure, a thread, a conflict) is left at
+ * once.
  */
 import { decide } from './lib/autoMergePolicy.mjs';
+import { titleProblems } from './lib/prTitle.mjs';
 
 const REPO = process.env.GITHUB_REPOSITORY;
 const READ = process.env.READ_TOKEN;
 const MERGE = process.env.MERGE_TOKEN || '';
 const API = 'https://api.github.com';
+const OWN_RUN_ID = process.env.OWN_RUN_ID || '';
+const OWN_WORKFLOW = '.github/workflows/auto-merge.yml';
+// ci.yml puts this in the run title for a PR that already carries the label,
+// and auto-merge.yml starts on such a run finishing.
+const CI_MARK = '[agent-fix]';
+const WAIT_MINUTES = 12;
+const WAIT_SECONDS_BETWEEN = 30;
 const GREEN = new Set(['success', 'neutral', 'skipped']);
 // Each required check is trusted only from its real source, so a job, a
 // status or a check run that merely borrows the name cannot satisfy it.
@@ -161,12 +182,65 @@ async function codeqlBlockers(number, sha) {
   return judgeCodeql(analyses, sha, alerts.length);
 }
 
+/**
+ * The Actions run a check run belongs to, or null when it is not an Actions
+ * check. GitHub sets these URLs; a workflow cannot choose them. Exported for
+ * tests.
+ */
+export function actionsRunId(run) {
+  if (run.app?.slug !== 'github-actions') return null;
+  const m = /\/actions\/runs\/(\d+)(\/|$)/.exec(run.html_url || run.details_url || '');
+  return m ? m[1] : null;
+}
+
+/**
+ * Drop this workflow's own check runs. A run started by a label on the PR is
+ * itself a check on that PR, still in progress while the script reads the
+ * checks, so without this it would wait on itself. An earlier run that was
+ * cancelled, or failed on a network error, would likewise block the PR for
+ * good. Those say something about the merger, not about the PR.
+ *
+ * A check is dropped only when its run is this run, or GitHub says the run
+ * came from this workflow's file. Never by name, which any workflow can
+ * borrow. Green checks are kept as they are: they block nothing.
+ */
+async function withoutOwnRuns(runs) {
+  const out = [];
+  for (const r of runs) {
+    const green = r.status === 'completed' && GREEN.has(r.conclusion);
+    const id = green ? null : actionsRunId(r);
+    if (id && (id === OWN_RUN_ID || (await gh(`/repos/${REPO}/actions/runs/${id}`)).path === OWN_WORKFLOW)) continue;
+    out.push(r);
+  }
+  return out;
+}
+
+/**
+ * True when a CI run that counts for this PR is still going and carries the
+ * mark, so its finishing will start this workflow again and there is nothing
+ * to wait here for. Exported for tests.
+ */
+export function ciWillWake(workflowRuns, sha, prNumber) {
+  const ci = REQUIRED.find((r) => r.kind === 'workflow');
+  const latest = workflowRuns.find((w) => w.path === ci.path && ciRunCounts(w, prNumber) && w.head_sha === sha);
+  return Boolean(latest) && latest.status !== 'completed' && String(latest.display_title || '').includes(CI_MARK);
+}
+
 export async function checkState(sha, prNumber) {
-  const runs = await all(`/repos/${REPO}/commits/${sha}/check-runs?filter=all`);
+  const runs = await withoutOwnRuns(await all(`/repos/${REPO}/commits/${sha}/check-runs?filter=all`));
   const statuses = await all(`/repos/${REPO}/commits/${sha}/statuses`);
   const ci = REQUIRED.find((r) => r.kind === 'workflow');
   const workflowRuns = await all(`/repos/${REPO}/actions/workflows/${ci.path.split('/').pop()}/runs?head_sha=${sha}`);
-  return judgeChecks(runs, statuses, workflowRuns, sha, prNumber);
+  return { ...judgeChecks(runs, statuses, workflowRuns, sha, prNumber), ciWillWake: ciWillWake(workflowRuns, sha, prNumber) };
+}
+
+/**
+ * Whether to look again shortly instead of leaving the PR for the next event.
+ * `hard` are blockers that time alone will not clear; `soft` are checks still
+ * running or not yet posted. Exported for tests.
+ */
+export function worthWaiting({ hard, soft, ciWillWake: willWake }) {
+  return hard.length === 0 && soft.length > 0 && !willWake;
 }
 
 async function unresolvedThreads(number) {
@@ -191,17 +265,27 @@ async function main() {
   console.log(`${candidates.length} candidate PR(s)${MERGE ? '' : ' (no MERGE_TOKEN: report only)'}`);
 
   let errors = 0;
-  for (const pr of candidates) {
-    try {
-      await consider(pr);
-    } catch (err) {
-      errors++;
-      console.error(`#${pr.number}: ${err.message}`);
+  let waiting = candidates;
+  const deadline = Date.now() + WAIT_MINUTES * 60_000;
+  for (;;) {
+    const again = [];
+    for (const pr of waiting) {
+      try {
+        if ((await consider(pr)) === 'wait') again.push(pr);
+      } catch (err) {
+        errors++;
+        console.error(`#${pr.number}: ${err.message}`);
+      }
     }
+    waiting = again;
+    if (!waiting.length || Date.now() >= deadline) break;
+    await new Promise((resolve) => setTimeout(resolve, WAIT_SECONDS_BETWEEN * 1000));
   }
+  for (const pr of waiting) console.log(`#${pr.number}: still waiting after ${WAIT_MINUTES} minutes. Run this workflow by hand once its checks finish.`);
   if (errors) process.exitCode = 1;
 }
 
+/** @returns {Promise<'wait' | undefined>} 'wait' when it is worth looking again in this run */
 async function consider(pr) {
   const n = pr.number;
   const labels = pr.labels.map((l) => l.name);
@@ -226,20 +310,37 @@ async function consider(pr) {
   const checks = await checkState(sha, n);
   const scan = await codeqlBlockers(n, sha);
   const threads = await unresolvedThreads(n);
+  const commits = await all(`/repos/${REPO}/pulls/${n}/commits`);
   const again = await gh(`/repos/${REPO}/pulls/${n}`);
-  const blockers = [
-    ...(again.head.sha !== sha ? ['new commits arrived while it was being checked'] : []),
+  if (again.merged) {
+    console.log(`#${n}: already merged`);
+    return;
+  }
+  const title = titleProblems({
+    title: again.title,
+    commitSubjects: commits.filter((c) => (c.parents || []).length < 2).map((c) => String(c.commit?.message || '').split('\n')[0]),
+  });
+  const computing = again.mergeable_state == null || again.mergeable_state === 'unknown';
+  // Soft: still running, or not posted yet. Time may clear these.
+  const soft = [
     ...checks.pending.map((c) => `waiting on ${c}`),
-    ...checks.failed.map((c) => `failed: ${c}`),
     ...checks.missing.map((c) => `has not run from its real source: ${c}`),
-    ...scan,
+    ...scan.filter((b) => b.startsWith('waiting on ')),
+    ...(computing ? ['GitHub has not yet computed whether it can merge'] : []),
+  ];
+  const hard = [
+    ...(again.head.sha !== sha ? ['new commits arrived while it was being checked'] : []),
+    ...checks.failed.map((c) => `failed: ${c}`),
+    ...scan.filter((b) => !b.startsWith('waiting on ')),
+    ...title,
     ...(threads ? [`${threads === Infinity ? 'over 100' : threads} unresolved review thread(s)`] : []),
     // clean only: not behind main (untested on top of it), not conflicting, not blocked.
-    ...(again.mergeable_state !== 'clean' ? [`GitHub reports it ${again.mergeable_state ?? 'not yet computed'}`] : []),
+    ...(!computing && again.mergeable_state !== 'clean' ? [`GitHub reports it ${again.mergeable_state}`] : []),
   ];
+  const blockers = [...hard, ...soft];
   if (blockers.length) {
     console.log(`#${n}: allowed (${verdict.kinds.join(', ')}) but not ready: ${blockers.join('; ')}`);
-    return;
+    return worthWaiting({ hard, soft, ciWillWake: checks.ciWillWake }) ? 'wait' : undefined;
   }
   if (!MERGE) {
     console.log(`#${n}: would merge (${verdict.kinds.join(', ')}); set AUTO_MERGE_TOKEN to enable`);

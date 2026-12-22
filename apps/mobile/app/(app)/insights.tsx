@@ -11,8 +11,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Image, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { Redirect, useRouter, type Href } from 'expo-router';
 import { INSIGHTS_ENABLED } from '@plot/core/features.js';
-import { STAGE_B_ENABLED } from '../../lib/stageB';
-import InsightsStageB from '../../components/stageB/InsightsStageB';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import BackBar from '../../components/BackBar';
@@ -26,6 +24,7 @@ import { useAppData } from '../../contexts/AppDataContext';
 import { useMediaPanel } from '../../contexts/MediaPanelContext';
 import { track } from '../../lib/analytics';
 import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
+import { writeStorage } from '../../lib/storage';
 import { fontFamily, spacing, radii, posterUrl, profileUrl, type Palette } from '../../lib/tokens';
 import { displayPosterPath } from '@plot/core/artwork.js';
 import { useUserArtwork } from '@plot/core/useUserArtwork.js';
@@ -48,6 +47,7 @@ import {
   watchingType, typeHistory,
 } from '@plot/core/insights.js';
 import { buildShareCards, CARD_IDS } from '@plot/core/shareCards.js';
+import { insightsTypeKey } from '@plot/core/insights.js';
 import { INSIGHTS_VIEW as T } from '@plot/core/copy/insightsView.js';
 import { HISTORY_VIEW as H } from '@plot/core/copy/historyView.js';
 import { SHARE_CARDS } from '@plot/core/copy/shareCards.js';
@@ -65,15 +65,21 @@ const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frida
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const SAMPLE_TAKES: Take[] = SAMPLE_INSIGHTS.hotTakes.map((t: { title: string; you: number; crowd: number }) => ({ ...t, entry: null }));
 
+function ShareGlyph({ color }: { color: string }) {
+  return (
+    <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M12 15V4m0 0-4 4m4-4 4 4" />
+      <Path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" />
+    </Svg>
+  );
+}
+
 function ShareIcon({ what, onPress, colors }: { what: string; onPress?: (() => void) | null; colors: Palette }) {
   if (!onPress) return null;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={SHARE_CARDS.shareCardAria(what)} onPress={onPress} hitSlop={8}
       style={{ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceSunken }}>
-      <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke={colors.textPrimary} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-        <Path d="M12 15V4m0 0-4 4m4-4 4 4" />
-        <Path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" />
-      </Svg>
+      <ShareGlyph color={colors.textPrimary} />
     </Pressable>
   );
 }
@@ -112,9 +118,10 @@ function moveText(item: { move: string | null; by: number }) {
   return null;
 }
 
-function TypeCard({ type, history, sample, have, onFindTitle, year, styles }: {
+function TypeCard({ type, history, sample, have, onFindTitle, year, styles, onShare, colors }: {
   type: Type | null; history?: Array<{ year: number; month: number; name: string | null }>; sample?: boolean;
   have?: number; onFindTitle: () => void; year: number; styles: Styles;
+  onShare?: (() => void) | null; colors: Palette;
 }) {
   if (!type) {
     return (
@@ -147,6 +154,12 @@ function TypeCard({ type, history, sample, have, onFindTitle, year, styles }: {
               <Text style={styles.monthText}><Text style={styles.monthLabel}>{MONTHS[m.month]} </Text>{(m.name as string).replace(/^The /, '')}</Text>
             </View>
           ))}
+        </View>
+      )}
+      {onShare && (
+        <View style={styles.selfEnd}>
+          <Button size="sm" label={SHARE_CARDS.share} icon={<ShareGlyph color={colors.textPrimary} />}
+            onPress={onShare} accessibilityLabel={SHARE_CARDS.shareCardAria(type.name)} />
         </View>
       )}
     </View>
@@ -191,7 +204,10 @@ function InsightsScreenBody() {
   const cards = useMemo(() => (profile ? buildShareCards({
     entries: yearRows, allEntries: entries, details, genreName, year, now: today, topLists: topLists.lists, profile,
   }) : []), [profile, yearRows, entries, details, genres, today, topLists.lists]); // eslint-disable-line react-hooks/exhaustive-deps
-  const share = (id: string) => (cards.length && period !== INSIGHT_PERIODS.ALL ? () => setShareId(id) : null);
+  // The cards are about the calendar year, so a section's own icon hides on
+  // All time. The watching type and "Share a card" are not about the period.
+  const openShare = (id: string) => (cards.length ? () => setShareId(id) : null);
+  const share = (id: string) => (period !== INSIGHT_PERIODS.ALL ? openShare(id) : null);
 
   const back = () => {
     if (router.canGoBack()) router.back();
@@ -214,6 +230,12 @@ function InsightsScreenBody() {
   // Everything below is the same arithmetic as web's InsightsPage.
   const empty = entries.length === 0;
   const type: Type | null = empty ? SAMPLE_INSIGHTS.type : watchingType(entries, { now: today, details, genreName });
+  // The Library's Insights card and the Profile's Insights row name the type
+  // from here (insightsTypeKey), once the details behind it have loaded.
+  const savedType = !empty && !detailsLoading && type ? type.name : null;
+  useEffect(() => {
+    if (userId && savedType) void writeStorage(insightsTypeKey(userId), savedType);
+  }, [userId, savedType]);
   const months = empty ? [] : typeHistory(entries, { now: today, details, genreName });
   const compare = yearOverYear(rows, samePeriodLastYear(entries, period, today));
   const mins = movieMinutes(rows, details);
@@ -250,7 +272,9 @@ function InsightsScreenBody() {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
-      <BackBar onBack={back} />
+      <BackBar onBack={back} right={!empty && cards.length > 0 ? (
+        <Button size="sm" label={SHARE_CARDS.shareACard} icon={<ShareGlyph color={colors.textPrimary} />} onPress={() => setShareId(CARD_IDS.TYPE)} />
+      ) : null} />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + TAB_BAR_CLEARANCE }]}>
         <Text style={styles.h1} accessibilityRole="header">{titleForView('insights')}</Text>
 
@@ -284,7 +308,8 @@ function InsightsScreenBody() {
         )}
 
         <TypeCard type={type} history={months} sample={empty} year={year}
-          have={Math.min(entries.length, TYPE_MIN_TITLES)} onFindTitle={findTitle} styles={styles} />
+          have={Math.min(entries.length, TYPE_MIN_TITLES)} onFindTitle={findTitle} styles={styles} colors={colors}
+          onShare={!empty && type ? openShare(CARD_IDS.TYPE) : null} />
 
         <Card label={empty ? T.yearChip(year) : periodLabel} tag={empty ? T.sample : null} styles={styles}
           share={empty ? null : <ShareIcon what={periodLabel} colors={colors} onPress={share(CARD_IDS.HIGHLIGHTS)} />}>
@@ -390,7 +415,8 @@ function InsightsScreenBody() {
         )}
 
         {takes.length > 0 && (
-          <Card label={T.hotTakesHeading} tag={sampleTag} styles={styles}>
+          <Card label={T.hotTakesHeading} tag={sampleTag} styles={styles}
+            share={empty ? null : <ShareIcon what={T.hotTakesHeading} colors={colors} onPress={share(CARD_IDS.CROWD)} />}>
             {takes.map((t, i) => {
               const body = (
                 <>
@@ -408,7 +434,8 @@ function InsightsScreenBody() {
         )}
 
         {weekMax > 0 && (
-          <Card label={T.weekdaysHeading} tag={sampleTag} styles={styles}>
+          <Card label={T.weekdaysHeading} tag={sampleTag} styles={styles}
+            share={empty ? null : <ShareIcon what={T.weekdaysHeading} colors={colors} onPress={share(CARD_IDS.ACTIVITY)} />}>
             <View style={styles.week}>
               {week.map((n, i) => (
                 <View key={WEEKDAYS[i]} style={styles.weekDay} accessible accessibilityLabel={T.weekdayCount(WEEKDAYS[i], n)}>
@@ -454,6 +481,7 @@ const makeStyles = (colors: Palette) => {
     h1: { fontFamily: fontFamily.display, fontSize: 28, letterSpacing: -0.84, color: colors.textPrimary },
     flex: { flex: 1, gap: 2 },
     selfStart: { alignSelf: 'flex-start' },
+    selfEnd: { alignSelf: 'flex-end' },
     gapSm: { gap: spacing.md },
     wrapRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
     chip: {
@@ -522,6 +550,8 @@ function LiveInsightsScreen() {
   return <InsightsScreenBody />;
 }
 
+// The iPhone shows this page with Stage B on as well (21 Dec 2026): the
+// approved Insights design is this page with its share cards.
 export default function InsightsScreen() {
-  return STAGE_B_ENABLED && INSIGHTS_ENABLED ? <InsightsStageB /> : <LiveInsightsScreen />;
+  return <LiveInsightsScreen />;
 }

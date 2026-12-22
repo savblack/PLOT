@@ -1,13 +1,24 @@
 name: Release please
 
 # Versions apps/mobile only. Web and the marketing site deploy from main
-# and stay unversioned. This needs a push to main so it can open the release
-# PR and, once that PR merges, tag mobile-vX.Y.Z. That is a GitHub event, so
-# it stays on Actions. See docs/ops/versioning.md.
+# and stay unversioned. See docs/ops/versioning.md.
+#
+# Until 2026-12-22 this ran on every push to main (about 90 a week), and each
+# run pushed to the release PR, which started a full CI run there (about 27 a
+# week). Mobile releases are rare, so now:
+#   - Monday's run, or a run by hand (Actions, "Release please", Run
+#     workflow), opens or refreshes the release PR.
+#   - Merging the release PR changes .release-please-manifest.json. That push
+#     runs this at once, to tag mobile-vX.Y.Z and start the store build.
 on:
   push:
     branches:
       - main
+    paths:
+      - '.release-please-manifest.json'
+  schedule:
+    - cron: '17 22 * * 0' # 22:17 UTC Sunday, Monday morning in Sydney
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -22,7 +33,7 @@ jobs:
       mobile_tag: ${{ steps.release.outputs['apps/mobile--tag_name'] }}
     steps:
       - id: release
-        uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
+        uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         with:
           # Not GITHUB_TOKEN: GitHub starts no pull_request workflows for a PR
           # opened or pushed with it, so the required `check` never ran on a

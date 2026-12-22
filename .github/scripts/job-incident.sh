@@ -5,7 +5,7 @@
 # streaming-top10, broadcast-guide) failed with nothing but a red X in the
 # Actions tab, which nobody reads. The two-week `history` outage in July 2026
 # went unnoticed for exactly that reason. This gives each of them the same
-# open-on-failure, close-on-recovery issue supabase-deploy-guard.yml uses.
+# open-on-failure, close-on-recovery issue the old supabase-deploy-guard.yml used.
 #
 # One open issue per job, found by exact title. A repeat failure comments on it
 # rather than opening another, and the next green run closes it, so an open

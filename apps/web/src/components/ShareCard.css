@@ -315,3 +315,15 @@
 .sc--story .sc-wrap { padding: calc(var(--u) * 5) calc(var(--u) * 6); }
 .sc--story .sc-wrap-row { font-size: calc(var(--u) * 4); padding: calc(var(--u) * 2.6) 0; }
 .sc--story .sc-wrap-row b { font-size: calc(var(--u) * 4.6); }
+
+/* The watching type: the name the Insights page gives you, its line, and the
+   facts behind it as chips, all centred. Stacked chips on a story. */
+.sc-type { display: flex; flex-direction: column; align-items: center; text-align: center; padding: calc(var(--u) * 4) calc(var(--u) * 6); }
+.sc-type-name { font-size: calc(var(--u) * 6.4); text-wrap: balance; }
+.sc-type .sc-sub { margin-top: calc(var(--u) * 1.6); font-size: calc(var(--u) * 2.8); text-wrap: balance; }
+.sc-type-chips { justify-content: center; }
+.sc-type--story { padding: calc(var(--u) * 9) calc(var(--u) * 7); }
+.sc-type--story .sc-type-name { font-size: calc(var(--u) * 11); }
+.sc-type--story .sc-sub { margin-top: calc(var(--u) * 3); font-size: calc(var(--u) * 4.2); }
+.sc-type--story .sc-type-chips { flex-direction: column; align-items: center; margin-top: calc(var(--u) * 4); gap: calc(var(--u) * 2); }
+.sc-type--story .sc-chip { font-size: calc(var(--u) * 3.6); padding: calc(var(--u) * 1) calc(var(--u) * 3.4); }

@@ -31,6 +31,10 @@
 // All or nothing: one transaction, ON_ERROR_STOP. If any migration fails,
 // production is exactly as it was and the run fails.
 //
+// After a real apply it reads the migration list back and fails if any file on
+// this checkout is still unrecorded. Every run, dry or not, also prints the
+// versions production records that have no file here.
+//
 // Usage (CI sets SUPABASE_DB_URL from the repository secret):
 //   node scripts/production-apply-migrations.mjs --dry-run   # list what would be applied
 //   node scripts/production-apply-migrations.mjs             # apply
@@ -87,10 +91,9 @@ function psql(input) {
   }
 }
 
+const LEDGER_SQL = "begin read only;\nselect coalesce(json_agg(json_build_object('version', version, 'name', name)), '[]'::json) from supabase_migrations.schema_migrations;\nrollback;\n";
 const files = parseMigrationFiles(readdirSync(MIGRATIONS_DIR));
-const ledgerRows = JSON.parse(psql(
-  "begin read only;\nselect coalesce(json_agg(json_build_object('version', version, 'name', name)), '[]'::json) from supabase_migrations.schema_migrations;\nrollback;\n",
-).trim() || '[]');
+const ledgerRows = JSON.parse(psql(LEDGER_SQL).trim() || '[]');
 const ledger = new Map(ledgerRows.map((r) => [r.version, r.name ?? '']));
 const { pending, collisions } = planStagingApply({ files, ledger });
 
@@ -150,4 +153,16 @@ if (dryRun) process.exit(0);
 const sha = String(process.env.GITHUB_SHA ?? '').slice(0, 7);
 const createdBy = `github-actions: supabase-deploy${sha ? ` ${sha}` : ''}`;
 psql(buildApplyScript({ pending, dir: MIGRATIONS_DIR, createdBy }));
-console.log(`✓ applied and recorded ${pending.length} migration(s) on production.`);
+
+// Read the list back instead of trusting the exit code. This is the check
+// supabase-deploy-guard.yml made from a separate run on every push to main
+// (and once a day) until 2026-12-22; here it is one small read, and only on a
+// deploy that applied something.
+const recorded = new Set(JSON.parse(psql(LEDGER_SQL).trim() || '[]').map((r) => r.version));
+const unrecorded = [...files.keys()].filter((v) => !recorded.has(v));
+if (unrecorded.length) {
+  console.error(`✗ The apply reported success, but production does not record: ${unrecorded.join(', ')}.`);
+  console.error('  Production is behind main. Compare with `supabase migration list` before anything else merges.');
+  process.exit(1);
+}
+console.log(`✓ applied and recorded ${pending.length} migration(s) on production. Read back: all ${files.size} on this checkout are recorded.`);

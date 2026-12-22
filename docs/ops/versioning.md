@@ -26,10 +26,14 @@ reverse. See the checklist in [app-store-listing.md](app-store-listing.md).
 ## What release-please does
 
 [`.github/workflows/release-please.yml`](../../.github/workflows/release-please.yml)
-runs on every push to `main`. It uses `googleapis/release-please-action` and
-the manifest files above. The default `GITHUB_TOKEN` is enough. The release PR is
-opened with that token, so it does not start the `CI` workflow; push a commit to
-it, or close and reopen it, if you want CI on it before merging.
+runs once a week (Monday morning, Sydney), when started by hand (Actions,
+"Release please", Run workflow), and at once when the release PR merges. It
+ran on every push to `main` until 2026-12-22, which refreshed the release PR
+and started a full CI run on it after every merge. To cut a release sooner
+than Monday, run it by hand, wait for the release PR to update, and merge it.
+It uses `googleapis/release-please-action` and the manifest files above. The
+release PR is pushed with `AUTO_MERGE_TOKEN`, so CI runs on it like any other
+PR.
 
 A commit counts only when it touches `apps/mobile`. `feat` bumps the minor.
 `fix` bumps the patch. `bump-minor-pre-major` is on, so before `1.0.0` a
@@ -45,8 +49,9 @@ When those commits exist, release-please opens one PR that:
 The release PR title looks like `chore(main): release mobile 0.9.1`. The
 scope is the target branch, which is how release-please titles these PRs.
 
-Merging that PR is the release. The same workflow then tags `mobile-vX.Y.Z`
-and publishes a GitHub Release. `component` is `mobile`, the tag includes
+Merging that PR is the release. The merge changes
+`.release-please-manifest.json`, which starts the same workflow, and it tags
+`mobile-vX.Y.Z` and publishes a GitHub Release. `component` is `mobile`, the tag includes
 `v`, and the separator is `-`.
 
 The first release, `mobile-v0.10.0`, shipped on 2026-10-13. Since then
@@ -81,8 +86,10 @@ only in the PR description is dropped.
 Squash titles follow `COMMIT_OR_PR_TITLE`. A one-commit PR lands that
 commit's subject. A PR with more than one commit lands the PR title. Both
 have to be conventional commits.
-[`.github/workflows/pr-title.yml`](../../.github/workflows/pr-title.yml)
-checks the PR title, and on a one-commit PR it checks the commit subject too.
+An early step of [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)
+checks the PR title, and on a one-commit PR it checks the commit subject too
+(rules in [`scripts/lib/prTitle.mjs`](../../scripts/lib/prTitle.mjs)). Editing
+a title does not start CI; after fixing one, re-run the failed job.
 Allowed types are the usual conventional commit types, plus `content`, which
 website copy PRs already use. A scope is optional.
 

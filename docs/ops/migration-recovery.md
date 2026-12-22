@@ -35,16 +35,18 @@ Look at its run for the merge first: Actions, "Supabase deploy (on merge)". A
 failed run also opens an `incident` issue titled "Scheduled job failing:
 supabase-deploy".
 
-`.github/workflows/supabase-deploy-guard.yml` is the second opinion. It asks
-production directly whether the commit's migrations are in
-`supabase_migrations.schema_migrations` and opens (or comments on) a labelled
-GitHub issue if they are not, or if it cannot establish that production
-received the commit at all.
+The deploy checks its own work. After applying, it reads
+`supabase_migrations.schema_migrations` back from production and fails (and
+opens the issue) if any migration on `main` is not recorded there. A separate
+guard workflow did this on every push to `main` until 2026-12-22; it was
+removed because it spent about eight minutes a push waiting for an integration
+that does not exist. Every run of the deploy also prints the versions
+production records that have no file on `main`.
 
 Edge functions leave no trace in the database, so a failed `supabase/functions/*`
 redeploy is only visible in the deploy workflow's own run.
 
-Check that issue and the guard's most recent run before assuming the schema on
+Check that issue and the deploy's most recent run before assuming the schema on
 production is the schema in `main`.
 
 ## 2. Stop the bleeding
@@ -87,10 +89,10 @@ at the live database, outside the migration history everything else trusts.
 
 Then, in order:
 
-1. Watch the deploy guard's run on that merge, or re-run it by hand
-   (`gh workflow run supabase-deploy-guard.yml`). A green merge is not evidence
-   the migration applied — see §1. A green *guard* is, since it reads
-   `schema_migrations` on production.
+1. Watch the "Supabase deploy (on merge)" run for that merge. A green merge
+   is not evidence the migration applied (see §1). A green *deploy* is, since
+   it reads `schema_migrations` back from production. To look without
+   changing anything, run it by hand with "Dry run" ticked.
 2. Confirm the schema is actually what you intended, against the live database
    rather than the file you just wrote:
    ```sh
