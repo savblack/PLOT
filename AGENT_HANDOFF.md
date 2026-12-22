@@ -81,3 +81,12 @@ In flight (sibling worktrees under PLOT-worktrees/2026-12-22-*): feedback-to-lin
 Small batch owed: day-15 email says "typed searches"; About page says Premium adds "Decide"; Settings price line "US$3/month or US$24/year"; iPhone Library must call libraryPageUnderPickUp; plan doc still calls "submit first" unconfirmed; feedback email device line (in the Linear change).
 
 Open questions to Savannah: name Anime and manga as fourth free choice on pricing, About and Terms? Linear SUH-660 to SUH-674 hold the rest.
+
+## Update, 22 Dec 2026 ~22:00 (picked up the Codex thread thr_hght5ikihz)
+
+Three of my agents stopped at a usage limit (~20:00). A Codex thread continued the search work.
+Merged since: #2095 anime wording, #2098 legal/privacy/accessibility, #2099 books and games in web Library + import count, #2101 web search is one uncapped unnamed search, recent searches and save-as-smart-list free, five free lists including smart lists (migration 20261222202500 confirmed on production), pricing visual "All your media together", headline "Everything you track. One place.".
+Brevo templates 15 to 21 pushed, all match the repo, all inactive.
+Share picture options A and B: ~/.bb/thread-storage/thr_hght5ikihz/proof/share-A.png, share-B.png (owner to pick; live og-image.png unchanged).
+Running: web free-plan fixes (worktree 2026-12-22-free-plan-and-premium-gaps, resumed from WIP cf0953a72); one serialized iPhone simulator pass over #2097, #2094, #2096 and #2101's iPhone parts (+ #2100 iPhone Library books).
+Owner questions open: ABN for Susumu House; reviews before watched; close anon read of reviews; "How was [title]" card back; iPhone Premium features that do nothing (Customize Home, pinned shelves, custom artwork); share picture A or B.
