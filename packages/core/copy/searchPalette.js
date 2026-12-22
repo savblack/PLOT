@@ -34,7 +34,11 @@ export const SEARCH_PALETTE = {
   noneIn: (place) => `Nothing in ${place} matches. Try a different spelling, or search everywhere.`,
   // After a search that found nothing.
   noResults: 'No results',
-  noResultsBody: 'Try a different spelling, or add a year.',
+  // Says what to try next. People are only offered while a search can find
+  // them (TALENT_PAGES_ENABLED).
+  noResultsBody: TALENT_PAGES_ENABLED
+    ? 'Check the spelling, add a year, or try an actor or director.'
+    : 'Check the spelling, or add a year.',
   noFriends: 'No friends found. Try a different name.',
   noPeople: 'No one by that name. Try a different spelling.',
   // Before anything is typed, the last few searches.

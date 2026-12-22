@@ -35,7 +35,10 @@ export const SEARCH_STAGE_B = {
   noneOfKind: 'Nothing of this kind matches.',
   // Nothing at all matched (Figma "States / Search / Empty"). The button is `clear`.
   noMatches: (query) => `No matches for “${query}”`,
-  noMatchesBody: 'Check the spelling, or try a different filter.',
+  // This only shows when no chip has a match, so it does not suggest another
+  // filter. Clearing the box brings "Trending now" back, which is the
+  // something-to-pick-instead.
+  noMatchesBody: `${SEARCH_PALETTE.noResultsBody} Or clear the search to see what is trending.`,
   rowKind: SEARCH_PALETTE.kind,
 
   want: ONBOARDING_FLOW.pick5.want,
