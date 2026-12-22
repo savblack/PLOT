@@ -14,6 +14,7 @@ import { Palette, alpha, fontFamily, fontSize, palettes, radii, spacing } from '
 import Icon from '../Icon';
 import { IconChevronLeft } from '../icons';
 import Stars from '../Stars';
+import { TrailerPlayer } from '../TrailerPlayer';
 
 const T = TITLE_STAGE_B;
 const KIND_NAMES: Record<TitleKind, string> = T.kinds;
@@ -93,13 +94,16 @@ export function Hero({ title, topInset = 0, onBack, onShare, onMore, styles, col
 export type StatusProps = {
   value: TitleStatus; isMovie: boolean; readOnly: boolean; busy: boolean; error: string;
   rating: number; hasReview: boolean;
+  /** The private note as stored ('' when there is none), or null when this viewer cannot have one. */
+  note: string | null;
   onToggleWant: () => void; onStart: () => void; onMarkWatched: () => void; onDidntFinish: () => void;
-  onRate: (picked: number) => void; onReview: () => void;
+  onRate: (picked: number) => void; onReview: () => void; onNote: () => void;
 };
 
 export function Status({ status, styles, colors }: Common & { status: StatusProps }) {
   const { value, isMovie, readOnly, busy } = status;
   const saved = value === 'want';
+  const seen = value === 'watched' || value === 'dnf';
   return (
     <View style={styles.status}>
       {(value === 'none' || value === 'want') && (!readOnly || saved) ? (
@@ -168,12 +172,29 @@ export function Status({ status, styles, colors }: Common & { status: StatusProp
             )}
             <Stars value={status.rating} disabled={busy || readOnly} label={T.yourRating} onPick={status.onRate} starWidth={28} size={18} />
           </View>
-          {readOnly ? null : (
+        </>
+      ) : null}
+
+      {/* Writing: a review once it has been watched, a private note at any time. */}
+      {readOnly || (!seen && status.note == null) ? null : (
+        <View style={styles.statusActions}>
+          {seen ? (
             <TouchableOpacity style={[styles.btn, styles.btnSecondary, styles.btnSm, busy && styles.off]} activeOpacity={0.75} onPress={status.onReview} disabled={busy} accessibilityRole="button" accessibilityState={{ disabled: busy }}>
               <Text style={styles.btnSmText} numberOfLines={1}>{status.hasReview ? T.editReview : T.writeReview}</Text>
             </TouchableOpacity>
+          ) : null}
+          {status.note == null ? null : (
+            <TouchableOpacity style={[styles.btn, styles.btnSecondary, styles.btnSm]} activeOpacity={0.75} onPress={status.onNote} accessibilityRole="button">
+              <Text style={styles.btnSmText} numberOfLines={1}>{status.note ? T.editNote : T.addNote}</Text>
+            </TouchableOpacity>
           )}
-        </>
+        </View>
+      )}
+      {status.note ? (
+        <View style={styles.noteBox} accessible>
+          <Text style={styles.overline}>{T.noteTitle}{T.factsSeparator}{T.notePrivacy}</Text>
+          <Text style={styles.noteText}>{status.note}</Text>
+        </View>
       ) : null}
 
       {readOnly ? <Text style={styles.readOnly}>{T.readOnly}</Text> : null}
@@ -243,6 +264,28 @@ export function WhereToWatch({ watch, styles, colors }: Common & { watch: WatchP
   );
 }
 
+/** The trailer: the title's artwork with a play button, then YouTube's player in its place. */
+export function Trailer({ videoKey, backdrop, styles, colors }: Common & { videoKey: string; backdrop: string | null }) {
+  const [playing, setPlaying] = useState(false);
+  return (
+    <View style={styles.section}>
+      <Text style={styles.h2} accessibilityRole="header">{T.trailer}</Text>
+      {playing ? (
+        <View style={styles.trailer}><TrailerPlayer videoKey={videoKey} /></View>
+      ) : (
+        <TouchableOpacity style={styles.trailer} activeOpacity={0.85} onPress={() => setPlaying(true)} accessibilityRole="button" accessibilityLabel={T.playTrailer}>
+          {backdrop ? <Image source={{ uri: backdrop }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
+          {/* A scrim so the button reads on any artwork. */}
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: alpha(SCRIM_SOLID, 0.35) }]} />
+          <View style={styles.trailerPlay}>
+            <Icon name="play" size={24} color={colors.imageTextPrimary} filled />
+          </View>
+        </TouchableOpacity>
+      )}
+    </View>
+  );
+}
+
 export function DetailsTable({ rows, styles }: { rows: TitleDetailRow[]; styles: Styles }) {
   return (
     <View style={styles.section}>
@@ -266,6 +309,8 @@ export type EpisodesProps = {
   onTick: (row: TitleEpisodeRow) => void;
   /** Every episode of the season is drawn, not the three around the next one. */
   all: boolean; canShowAll: boolean; onToggleAll: () => void;
+  /** Opens the grid of every episode's score, or null when the show has no numbered seasons. */
+  onRatings: (() => void) | null;
 };
 
 export function Episodes({ episodes, styles, colors }: Common & { episodes: EpisodesProps }) {
@@ -340,6 +385,12 @@ export function Episodes({ episodes, styles, colors }: Common & { episodes: Epis
           })}
         </View>
       )}
+      {episodes.onRatings ? (
+        <TouchableOpacity style={styles.ratingsRow} activeOpacity={0.75} onPress={episodes.onRatings} accessibilityRole="button">
+          <Text style={styles.ratingsText}>{T.episodeRatings}</Text>
+          <Icon name="chevronRight" size={16} color={colors.textSecondary} />
+        </TouchableOpacity>
+      ) : null}
     </View>
   );
 }
@@ -446,6 +497,9 @@ export const makeTitleStyles = (colors: Palette) => StyleSheet.create({
   btnSmText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textPrimary },
   ghost: { minHeight: 32, justifyContent: 'center', paddingHorizontal: 13 },
   ghostText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textPrimary },
+  statusActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  noteBox: { alignSelf: 'stretch', gap: 6, padding: spacing.md, borderRadius: radii.md, backgroundColor: colors.surface },
+  noteText: { fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 4, paddingHorizontal: 10, borderRadius: radii.pill },
   chipText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18 },
 
@@ -475,6 +529,10 @@ export const makeTitleStyles = (colors: Palette) => StyleSheet.create({
   seeAll: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 28 },
   seeAllText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
 
+  // ── Trailer ──
+  trailer: { aspectRatio: 16 / 9, borderRadius: radii.md, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: HERO_GROUND },
+  trailerPlay: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.imageScrim },
+
   // ── Details ──
   tableRow: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.lg, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.border },
   tableLabel: { fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },
@@ -499,6 +557,9 @@ export const makeTitleStyles = (colors: Palette) => StyleSheet.create({
   tick: { width: 44, height: 44, margin: -8, alignItems: 'center', justifyContent: 'center' },
   tickRing: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' },
   tickRingOn: { borderColor: 'transparent', backgroundColor: colors.accentSecondaryDim },
+  // A row to tap, as wide as the page, with a hairline above it.
+  ratingsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, minHeight: 48, borderTopWidth: 1, borderTopColor: colors.border },
+  ratingsText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },
 
   // ── More like this ──
   cards: { flexDirection: 'row', gap: spacing.md, paddingHorizontal: spacing.lg },
@@ -510,9 +571,7 @@ export const makeTitleStyles = (colors: Palette) => StyleSheet.create({
   cardTitle: { marginTop: spacing.sm, fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },
   cardMeta: { marginTop: 2, fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
 
-  // ── Sheets (Add to list, Write a review) ──
+  // ── Sheets (Add to list) ──
   listRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, minHeight: 48, paddingVertical: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.border },
   listName: { flex: 1, fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },
-  review: { minHeight: 140, padding: spacing.md, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radii.md, backgroundColor: colors.surfaceRaised, fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary, textAlignVertical: 'top' },
-  reviewCount: { marginTop: spacing.sm, fontFamily: fontFamily.sans, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted, textAlign: 'right' },
 });
