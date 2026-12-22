@@ -25,7 +25,7 @@ test('every email keeps the shell: unsubscribe link, footer, preview line, mobil
   for (const email of EMAILS) {
     const html = renderEmail(email);
     assert.ok(html.includes('<a href="{{ unsubscribe }}"'), `${email.key}: no unsubscribe link`);
-    assert.ok(html.includes('Plot is a product of SUSUMU HOUSE.'), `${email.key}: no footer`);
+    assert.ok(html.includes('Plot is a product of Susumu House.') && !html.includes('SUSUMU'), `${email.key}: no footer`);
     assert.ok(html.includes('https://app.theplot.tv/logo-email.png'), `${email.key}: no header image`);
     assert.ok(html.includes('@media (max-width:620px)'), `${email.key}: no mobile rules`);
     assert.ok(html.includes('icon-instagram.png') && html.includes('icon-threads.png') && html.includes('icon-x.png'));

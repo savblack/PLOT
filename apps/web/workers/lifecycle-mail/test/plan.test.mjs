@@ -33,6 +33,16 @@ test('each step is due on its day', () => {
   assert.equal(keyFor(had('welcome', 'day2', 'day7', 'day11', 'day15'), at(30)), 'day30');
 });
 
+test('the welcome here is the fallback: notify-signup sends it at signup', () => {
+  // Sent and recorded at signup: the Worker stays out of it.
+  assert.equal(keyFor(contact({ attributes: { LIFECYCLE_SENT: 'welcome' } }), at(0)), null);
+  // Not recorded (Brevo was down at signup): the Worker sends it, but not in
+  // the first hour, while the signup send may still be on its way.
+  assert.equal(keyFor(contact(), at(0, 0.5)), null);
+  assert.equal(keyFor(contact(), at(0, 1)), 'welcome');
+  assert.equal(keyFor(contact(), at(1)), 'welcome');
+});
+
 test('nothing is due on the days in between', () => {
   const all = contact({ attributes: { LIFECYCLE_SENT: 'welcome,day2,day7,day11,day15,day30' } });
   for (let day = 0; day <= 60; day += 1) assert.equal(keyFor(all, at(day)), null);
@@ -105,7 +115,7 @@ test('an account from before go-live gets nothing, ever', () => {
   assert.equal(decide(old, { now: oldSignup + 1000, goLive, steps }).reason, 'before-go-live');
   // Created at the go-live moment is in.
   const first = contact({ createdAt: new Date(goLive).toISOString() });
-  assert.equal(decide(first, { now: goLive + 1000, goLive, steps }).step?.key, 'welcome');
+  assert.equal(decide(first, { now: goLive + 2 * 3_600_000, goLive, steps }).step?.key, 'welcome');
 });
 
 test('no go-live date means nobody is eligible', () => {

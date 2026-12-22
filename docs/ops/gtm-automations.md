@@ -372,13 +372,13 @@ A signup sync that logs `Brevo 401` / `Key not found` means the trigger is still
 
 ### Lifecycle emails (from 22 Dec 2026)
 
-**In plain words.** A new account gets a short series of emails: a welcome, a nudge on day 2, list ideas on day 7, a heads-up three days before its 14 days of everything end, a note the day the free plan starts, and a check-in after a month. Someone who subscribes gets a Premium welcome. A small program on Cloudflare sends them once a day by reading Brevo. It never touches the database.
+**In plain words.** A new account gets a short series of emails: a welcome, a nudge on day 2, list ideas on day 7, a heads-up three days before its 14 days of everything end, a note the day the free plan starts, and a check-in after a month. Someone who subscribes gets a Premium welcome. The welcome goes out the moment the account is created. A small program on Cloudflare sends the rest once a day by reading Brevo. It never touches the database.
 
 It is **switched off** until the go-live steps below are done. Merging the code sends nothing.
 
 | # | Email | When | Brevo template | Skipped for Premium |
 |---|---|---|---|---|
-| 1 | Welcome | Signup day | 15 | no |
+| 1 | Welcome | At signup | 15 | no |
 | 2 | Where are you up to? | Day 2 | 16 | no |
 | 3 | Make a list only you could make | Day 7 | 17 | no |
 | 4 | Three days left of everything | 11th day (three whole days left) | 18 | yes |
@@ -390,6 +390,7 @@ It is **switched off** until the go-live steps below are done. Merging the code 
 
 - The words: [`apps/web/workers/lifecycle-mail/emails/copy.mjs`](../../apps/web/workers/lifecycle-mail/emails/copy.mjs). The header, footer and styling: `emails/shell.mjs`, copied from the older templates so the set looks the same.
 - The days, the grace periods and the template ids: [`src/steps.js`](../../apps/web/workers/lifecycle-mail/src/steps.js). The rules: `src/plan.js`. The daily run: `src/index.js`.
+- The welcome is sent by [`supabase/functions/notify-signup`](../../supabase/functions/notify-signup/index.ts) through [`_shared/signupWelcome.ts`](../../supabase/functions/_shared/signupWelcome.ts), straight after it creates the Brevo contact. It then writes `welcome` into the contact's `LIFECYCLE_SENT`, so the daily run never sends a second one. If Brevo is down at signup nothing is recorded, and the daily run sends the welcome instead (its welcome step waits until the account is an hour old, then has two days). It can never fail the signup webhook: one 5 second deadline, and it reports a problem instead of raising it.
 - The Premium welcome is sent by [`supabase/functions/stripe-webhook`](../../supabase/functions/stripe-webhook/index.ts) through [`_shared/premiumWelcome.ts`](../../supabase/functions/_shared/premiumWelcome.ts), straight after a first purchase is applied. It also sets the contact's `IS_PREMIUM` to true, which is what makes the daily run skip emails 4 and 5. It can never fail a billing event: its three Brevo requests share a 5 second deadline, the webhook gives it 6 seconds in all, and it reports a problem instead of raising it.
 
 **Changing the wording.** Edit `emails/copy.mjs`, merge, then push it to Brevo. Nothing pushes it for you.
@@ -411,9 +412,8 @@ The script only touches templates named `Plot lifecycle 2026-12 - ...`. It never
 - **Missed days.** A step can be sent up to two days late (five for the day-30 check-in, one for emails 4 and 5, whose wording is about a date). After that it is skipped for good.
 - **One email per person per run**, earliest step first.
 - **Cap.** The emails closest to expiring go first. At most 20 sends a run (`MAX_SENDS_PER_RUN`), far below Brevo's 300 a day. It is also what Cloudflare's free plan can carry (50 outside requests a run, two per send). Anyone past the cap is sent the next day, and the log line says the cap was hit.
-- **The welcome can arrive up to a day after signup**, because there is one run a day. That is the price of adding no database load.
 
-**Settings.** In [`wrangler.toml`](../../apps/web/workers/lifecycle-mail/wrangler.toml), so a change is a reviewed one-line pull request that deploys on merge: `LIFECYCLE_SEND_ENABLED` (the master switch, `"false"`), `LIFECYCLE_DRY_RUN` (`"true"` logs who would get what and sends nothing), `LIFECYCLE_GO_LIVE`, `BREVO_LIST_ID`, `MAX_SENDS_PER_RUN`. Worker secrets, set once with `npx wrangler secret put <NAME> --config wrangler.toml`: `BREVO_API_KEY`, `RESEND_API_KEY` (the alarm), `LIFECYCLE_TOKEN` (gates the manual check). Supabase edge secret for the Premium welcome: `BREVO_PREMIUM_WELCOME_TEMPLATE_ID` = `20` (`BREVO_API_KEY` is already there).
+**Settings.** In [`wrangler.toml`](../../apps/web/workers/lifecycle-mail/wrangler.toml), so a change is a reviewed one-line pull request that deploys on merge: `LIFECYCLE_SEND_ENABLED` (the master switch, `"false"`), `LIFECYCLE_DRY_RUN` (`"true"` logs who would get what and sends nothing), `LIFECYCLE_GO_LIVE`, `BREVO_LIST_ID`, `MAX_SENDS_PER_RUN`. Worker secrets, set once with `npx wrangler secret put <NAME> --config wrangler.toml`: `BREVO_API_KEY`, `RESEND_API_KEY` (the alarm), `LIFECYCLE_TOKEN` (gates the manual check). Supabase edge secrets (`BREVO_API_KEY` is already there): `BREVO_WELCOME_TEMPLATE_ID` = `15` for the welcome at signup, `BREVO_PREMIUM_WELCOME_TEMPLATE_ID` = `20` for the Premium welcome. Each is off while its secret is unset.
 
 **When it fails.** One email to the address the other Workers alert (`ALERT_EMAIL`, through Resend), the same path as uptime-watch and backup-heartbeat. No GitHub issue, no second channel. The usual causes are an expired Brevo key or a template that was switched off. The next day's run picks up anyone missed.
 
@@ -426,9 +426,9 @@ The script only touches templates named `Plot lifecycle 2026-12 - ...`. It never
 5. Open a pull request that sets `LIFECYCLE_DRY_RUN = "true"` and `LIFECYCLE_GO_LIVE` to that day. After the next run, or straight away with `curl -H "x-lifecycle-token: <token>" https://lifecycle-mail.<subdomain>.workers.dev`, read who would get what. Only accounts created since that date should appear.
 6. Send yourself one real email of each kind from Brevo's template page ("Send a test") and check the unsubscribe link and the first name in a real inbox. This has not been tested yet: the build was not allowed to send anything.
 7. Open a pull request that sets `LIFECYCLE_DRY_RUN = "false"` and `LIFECYCLE_SEND_ENABLED = "true"`.
-8. For the Premium welcome, set the Supabase secret `BREVO_PREMIUM_WELCOME_TEMPLATE_ID` to `20` on production. It needs no deploy beyond the merge.
+8. Set two Supabase secrets on production, in the same sitting as step 7: `BREVO_WELCOME_TEMPLATE_ID` = `15` (the welcome at signup) and `BREVO_PREMIUM_WELCOME_TEMPLATE_ID` = `20` (the Premium welcome). They need no deploy beyond the merge. Do not set the first one before step 1: the old automation also sends a welcome.
 
-To stop everything: set `LIFECYCLE_SEND_ENABLED = "false"` and merge, and unset `BREVO_PREMIUM_WELCOME_TEMPLATE_ID`.
+To stop everything: set `LIFECYCLE_SEND_ENABLED = "false"` and merge, and unset `BREVO_WELCOME_TEMPLATE_ID` and `BREVO_PREMIUM_WELCOME_TEMPLATE_ID`.
 
 **What it replaced.** Until December 2026 the lifecycle was an automation built in Brevo's editor (welcome, day 1, day 7, day 14; templates 1 to 14), fed by the `onboarding_completed` event and by contact attributes the `brevo-lifecycle-sync` cron kept current (`TRACK_COUNT`, `LAST_SEEN_AT`, `TITLE_1_NAME` and the rest). That cron has been off since mid-December to protect the free-plan database, so those attributes are stale. The new emails do not read them, and the cron stays off. `marketing/setup/brevo-lifecycle-backfill.mjs` and the `brevo-lifecycle` function belong to the old design.
 

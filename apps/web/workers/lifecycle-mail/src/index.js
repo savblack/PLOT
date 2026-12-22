@@ -1,6 +1,8 @@
 /**
  * Lifecycle mail: once a day, send each new Plot account the email for the day
  * it is on (welcome, day 2, day 7, three days left, free plan starts, day 30).
+ * The welcome is normally sent at signup by supabase/functions/notify-signup;
+ * the welcome step here only covers a signup where that send failed.
  *
  * It reads the Brevo "PLOT App Users" list, works out how many days ago each
  * contact signed up, and sends that day's Brevo template. It never touches

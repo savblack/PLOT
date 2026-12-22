@@ -15,6 +15,12 @@
  * The two steps about the 14 days ending have the least room, because their
  * wording is about a date.
  *
+ * `minHours` holds a step back until the account is that old. The welcome is
+ * normally sent at signup by supabase/functions/notify-signup, which then
+ * records `welcome` on the contact. The step here is the fallback for when
+ * that send failed. Waiting an hour means a run that fires in the same minute
+ * as a signup cannot send a second welcome before the first is recorded.
+ *
  * `skipPremium` marks the steps that sell Premium or explain the free choice.
  * A Premium member never gets those.
  *
@@ -22,7 +28,7 @@
  * stripe-webhook sends it when a subscription starts.
  */
 export const STEPS = Object.freeze([
-  { key: 'welcome', afterDays: 0, graceDays: 2, skipPremium: false, templateId: 15 },
+  { key: 'welcome', afterDays: 0, graceDays: 2, minHours: 1, skipPremium: false, templateId: 15 },
   { key: 'day2', afterDays: 2, graceDays: 2, skipPremium: false, templateId: 16 },
   { key: 'day7', afterDays: 7, graceDays: 2, skipPremium: false, templateId: 17 },
   { key: 'day11', afterDays: 10, graceDays: 1, skipPremium: true, templateId: 18 },

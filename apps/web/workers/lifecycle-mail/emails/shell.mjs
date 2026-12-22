@@ -1,7 +1,8 @@
 // The lifecycle emails' HTML shell: header image, fonts, footer, social icons
-// and mobile rules. Copied byte for byte from the live Brevo lifecycle
-// templates (11 to 14) on 2026-12-22, so the new set looks the same in an
-// inbox. Only the hidden preview line and the body between the header and the
+// and mobile rules. Copied from the live Brevo lifecycle templates (11 to 14)
+// on 2026-12-22, so the new set looks the same in an inbox. One difference:
+// the footer says "Susumu House", the casing chosen on 2026-12-15, where the
+// old templates say "SUSUMU HOUSE". Only the hidden preview line and the body between the header and the
 // footer change per email. Do not restyle it here without checking a real
 // inbox: email clients ignore most CSS, which is why every style is inline.
 //
@@ -31,7 +32,7 @@ const FOOTER = `</td></tr>
 <p class="fl" style="text-align:center;margin:20px 0 0;font-family:'DM Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;font-weight:600;color:#292924;"><a href="https://theplot.tv" style="color:#292924;text-decoration:none;">theplot.tv</a> &middot; <a href="https://app.theplot.tv" style="color:#292924;text-decoration:none;">Open the app</a></p>
 <table class="fdiv" role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:16px auto;"><tr><td width="48" height="1" bgcolor="#e6dfd3" style="width:48px;height:1px;line-height:1px;font-size:0;background:#e6dfd3;">&nbsp;</td></tr></table>
 <p style="text-align:center;margin:0 0 8px;font-family:'DM Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif;font-size:12px;line-height:19px;color:#6B655D;">You&#39;re getting this because you signed up for Plot.<br>Need a break from these? <a href="{{ unsubscribe }}" style="color:#6B655D;text-decoration:underline;">Unsubscribe</a> anytime.</p>
-<p style="text-align:center;margin:0;font-family:'DM Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif;font-size:11px;line-height:17px;color:#6B655D;">Plot is a product of SUSUMU HOUSE.<br>Level 1, 63-73 Ann Street, Surry Hills, NSW 2010</p></td></tr>
+<p style="text-align:center;margin:0;font-family:'DM Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif;font-size:11px;line-height:17px;color:#6B655D;">Plot is a product of Susumu House.<br>Level 1, 63-73 Ann Street, Surry Hills, NSW 2010</p></td></tr>
 </table></td></tr></table></body></html>`;
 
 /**

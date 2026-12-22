@@ -6,6 +6,8 @@
  *   1. An unsubscribed contact (Brevo's emailBlacklisted) gets nothing.
  *   2. A contact who signed up before the go-live date gets nothing, ever. That
  *      is what stops every existing account receiving a welcome on day one.
+ *      The welcome is normally sent at signup by notify-signup, which records
+ *      it the same way; the welcome step here only covers a failed one.
  *   3. A step is due from its day until its grace runs out, and only once: the
  *      contact's LIFECYCLE_SENT attribute lists the steps already sent.
  *   4. A Premium member is never sent a step that sells Premium or explains
@@ -54,7 +56,7 @@ export function isPremium(contact) {
 }
 
 /**
- * @typedef {{ key: string, afterDays: number, graceDays: number, skipPremium: boolean, templateId: number }} Step
+ * @typedef {{ key: string, afterDays: number, graceDays: number, minHours?: number, skipPremium: boolean, templateId: number }} Step
  * @typedef {{ step: Step, daysLeft: number } | { step: null, reason: string }} Decision
  *   `daysLeft` is how many more days the step could still be sent after today.
  */
@@ -81,6 +83,7 @@ export function decide(contact, { now, goLive, steps, sentAttribute = 'LIFECYCLE
   for (const step of steps) {
     if (day < step.afterDays || day > step.afterDays + step.graceDays) continue;
     if (sent.has(step.key)) continue;
+    if (step.minHours && now - signedUp < step.minHours * 3_600_000) continue;
     if (step.skipPremium && premium) { sawPremiumSkip = true; continue; }
     // A step with no template yet cannot be sent. Leave it unsent, say so.
     if (!(step.templateId > 0)) return { step: null, reason: 'no-template' };
