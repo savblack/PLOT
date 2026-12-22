@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { articleExcerpt, isArticleTable, renderArticleBlock } from '../../supabase/functions/_shared/articleBody.js';
+import { articleExcerpt, isArticleTable, isTrailerBlock, renderArticleBlock } from '../../supabase/functions/_shared/articleBody.js';
+import { renderTheWeekBlock } from '../../supabase/functions/_shared/theWeek.js';
 import { linkArticleTitles } from '../../supabase/functions/_shared/articleTitleLinks.js';
 
 const TABLE = [
@@ -101,4 +102,50 @@ test('the card excerpt skips a leading table', () => {
   const excerpt = articleExcerpt([TABLE, 'Letterboxd is selling. Plot is the diary that still opens.']);
   assert.equal(excerpt, 'Letterboxd is selling. Plot is the diary that still opens.');
   assert.equal(articleExcerpt([TABLE, 'Letterboxd is selling.'], 10), 'Letterboxd');
+});
+
+const TRAILER_A = 'TRAILER: https://www.youtube.com/watch?v=mo7-mJ6wKho';
+const TRAILER_B = 'TRAILER: https://www.youtube.com/watch?v=dtr5JL1zkiM';
+
+test('a TRAILER line on a regular article becomes the same YouTube embed as a roundup', () => {
+  const html = renderArticleBlock(TRAILER_A);
+  assert.equal(html, renderTheWeekBlock(TRAILER_A));
+  assert.match(html, /class="tw-video"/);
+  assert.match(html, /youtube-nocookie\.com\/embed\/mo7-mJ6wKho\?rel=0/);
+  assert.match(html, /title="Watch the official trailer"/);
+  assert.doesNotMatch(html, /<p>/);
+  assert.equal(isTrailerBlock(TRAILER_A), true);
+});
+
+test('several TRAILER lines in one guide each become a player, and prose stays prose', () => {
+  const blocks = [
+    'Three films worth a night in.',
+    TRAILER_A,
+    'The first pick is a quiet thriller.',
+    TRAILER_B,
+    'The second pick is louder, and funnier.',
+    'Save the ones that fit the week.',
+  ];
+  const html = blocks.map((block, i) => renderArticleBlock(block, { lede: i === 0 })).join('');
+  assert.match(html, /^<p class="lede">Three films worth a night in\.<\/p>/);
+  assert.equal((html.match(/class="tw-video"/g) || []).length, 2);
+  assert.match(html, /embed\/mo7-mJ6wKho/);
+  assert.match(html, /embed\/dtr5JL1zkiM/);
+  assert.match(html, /<p>The first pick is a quiet thriller\.<\/p>/);
+  assert.match(html, /<p>The second pick is louder, and funnier\.<\/p>/);
+  assert.match(html, /<p>Save the ones that fit the week\.<\/p>/);
+  assert.doesNotMatch(html, /TRAILER:/);
+});
+
+test('a malformed TRAILER line stays escaped text, and the excerpt skips a real one', () => {
+  const fake = renderArticleBlock('TRAILER: https://evil.example/watch?v=mo7-mJ6wKho');
+  assert.equal(fake, '<p>TRAILER: https://evil.example/watch?v=mo7-mJ6wKho</p>');
+  assert.doesNotMatch(fake, /iframe|tw-video/);
+  const short = renderArticleBlock('TRAILER: https://www.youtube.com/watch?v=short');
+  assert.match(short, /^<p>TRAILER:/);
+  assert.equal(isTrailerBlock('TRAILER: https://www.youtube.com/watch?v=short'), false);
+  assert.equal(
+    articleExcerpt([TRAILER_A, 'Letterboxd is selling. Plot is the diary that still opens.']),
+    'Letterboxd is selling. Plot is the diary that still opens.',
+  );
 });

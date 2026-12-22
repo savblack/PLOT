@@ -8,6 +8,7 @@
 // fills these fields, never what "valid copy" means.
 
 import { articleErrors, socialErrors } from './articleRules.js';
+import { isTrailerBlock } from './articleBody.js';
 
 // `journal_it` ("Log it in your Plot") was retired on 2026-11-19 with the move from
 // a journal to a companion positioning; older posts that carry it are read as track_it.
@@ -321,15 +322,18 @@ export const validateGuide = (raw, nTitles) => {
 
   if (!page_title) errors.push('page_title is empty');
   const expected = Number.isInteger(nTitles) && nTitles > 0 ? nTitles + 2 : null;
+  // TRAILER: lines sit between the prose paragraphs and do not count toward
+  // the intro + one-per-title + close shape the renderer pairs with posters.
+  const proseBody = page_body.filter((p) => !isTrailerBlock(p));
   if (expected != null) {
-    if (page_body.length !== expected) {
-      errors.push(`page_body must have exactly ${expected} paragraphs — 1 intro + ${nTitles} titles + 1 close (got ${page_body.length})`);
+    if (proseBody.length !== expected) {
+      errors.push(`page_body must have exactly ${expected} paragraphs — 1 intro + ${nTitles} titles + 1 close (got ${proseBody.length})`);
     }
   } else {
-    if (page_body.length < 5) errors.push(`page_body needs at least 5 paragraphs (got ${page_body.length})`);
-    if (page_body.length > 16) errors.push(`page_body is too long (${page_body.length} paragraphs; max 16)`);
+    if (proseBody.length < 5) errors.push(`page_body needs at least 5 paragraphs (got ${proseBody.length})`);
+    if (proseBody.length > 16) errors.push(`page_body is too long (${proseBody.length} paragraphs; max 16)`);
   }
-  if (page_body.some(p => hasUrl(p))) errors.push('page_body contains a URL (links are added at render from tmdb_refs)');
+  if (page_body.some(p => !isTrailerBlock(p) && hasUrl(p))) errors.push('page_body contains a URL (links are added at render from tmdb_refs)');
   errors.push(...articleErrors({ page_title, page_body }, { guide: true }));
 
   return {
@@ -339,7 +343,7 @@ export const validateGuide = (raw, nTitles) => {
       page_title, page_body, sources, cta_variant: 'none', x: '', instagram: '', threads: '', hashtags: [], alt_text: null,
       // Only ever set when page_body's shape is verified 1:1 against tmdb_refs —
       // the renderer trusts this flag instead of re-deriving it from length alone.
-      inline_titles: expected != null && page_body.length === expected,
+      inline_titles: expected != null && proseBody.length === expected,
     },
   };
 };

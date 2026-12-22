@@ -31,7 +31,7 @@ import { serviceKey } from '../_shared/serviceKey.ts';
 import { QueryFailed, rows } from '../_shared/queryRows.ts';
 import { youtubeKey, youtubeTrailerKey } from '../_shared/youtube.ts';
 import { linkArticleTitles } from '../_shared/articleTitleLinks.js';
-import { ARTICLE_TABLE_CSS, articleExcerpt, isArticleTable, renderArticleBlock } from '../_shared/articleBody.js';
+import { ARTICLE_TABLE_CSS, articleExcerpt, isArticleTable, isTrailerBlock, renderArticleBlock } from '../_shared/articleBody.js';
 import { selectTmdbMatch } from '../_shared/tmdbMatch.js';
 import { articleSignupPromptHtml } from '../_shared/articleSignupPrompt.js';
 import { articleBylineHtml, articleDateModified, articleJsonLd, filterIndexablePosts, isNoindexSlug } from '../_shared/articleSeo.js';
@@ -1911,10 +1911,11 @@ ${noindex ? '<meta name="robots" content="noindex,follow">\n' : ''}<meta name="d
   // that when the flag from validateGuide is set AND the length still matches,
   // since admin-review lets a human freely edit page_body afterward (splitting
   // or merging a paragraph would silently break the 1:1 alignment otherwise).
-  const inlineTitles = typed.post_type === 'guide' && typed.copy?.inline_titles === true && body.length === refs.length + 2;
+  const proseBody = body.filter((text) => !isTrailerBlock(text));
+  const inlineTitles = typed.post_type === 'guide' && typed.copy?.inline_titles === true && proseBody.length === refs.length + 2;
 
   const titleParagraph = (text: string, r: TmdbRef) => {
-    if (isArticleTable(text)) return renderArticleBlock(text);
+    if (isArticleTable(text) || isTrailerBlock(text)) return renderArticleBlock(text);
     const poster = r.poster_path ? `https://image.tmdb.org/t/p/w185${esc(r.poster_path)}` : null;
     return `<div style="display:flex;gap:16px;align-items:flex-start;margin:20px 0">
         <a href="${esc(titleHref(r.media_type, refId(r) ?? 0, r.title))}" style="flex-shrink:0;width:84px">${poster ? `<img src="${poster}" alt="${esc(r.title)}" loading="lazy" style="width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:8px;border:1px solid var(--hair);display:block">` : '<span style="display:block;width:100%;aspect-ratio:2/3;border-radius:8px;background:var(--paper);border:1px solid var(--hair)"></span>'}</a>
@@ -1991,7 +1992,7 @@ ${noindex ? '<meta name="robots" content="noindex,follow">\n' : ''}<meta name="d
   const storyHtml = trailerHtml || (wantsModule && lead && !inlineTitles ? await storyModule(typed, region, lead.ref) : '');
   const runnerUpHtml = storyHtml && runnerUpAt > 0 ? await storyModule(typed, region, runnerUp!.ref) : '';
   // ~220 wpm, rounded up — enough to set an expectation, not a precise claim.
-  const words = body.join(' ').split(/\s+/).filter(Boolean).length;
+  const words = proseBody.join(' ').split(/\s+/).filter(Boolean).length;
   const readMins = Math.max(1, Math.round(words / 220));
   if (storyHtml && lead) shown.add(lead.ref);
   if (runnerUpHtml && runnerUp) shown.add(runnerUp.ref);
@@ -2037,17 +2038,27 @@ ${noindex ? '<meta name="robots" content="noindex,follow">\n' : ''}<meta name="d
   };
   const pushProse = (text: string, html: string) => {
     if (!text) return;
-    const prose = !isArticleTable(text);
+    const prose = !isArticleTable(text) && !isTrailerBlock(text);
     bodyChunks.push({ html: prose ? html + saveLine(text) : html, prose });
   };
   if (body[0]) pushProse(body[0], bodyLede);
   if (storyHtml) bodyChunks.push({ html: storyHtml, prose: false });
   if (inlineTitles) {
-    refs.forEach((r, i) => {
-      const text = body[i + 1] || '';
-      pushProse(text, titleParagraph(text, r));
+    // Pair posters with prose paragraphs only. A TRAILER: line can sit
+    // between them without shifting the title that follows.
+    let proseIndex = body[0] && !isTrailerBlock(body[0]) ? 1 : 0;
+    body.slice(1).forEach((text) => {
+      if (isTrailerBlock(text)) {
+        pushProse(text, articleBlock(text));
+        return;
+      }
+      if (proseIndex >= 1 && proseIndex <= refs.length) {
+        pushProse(text, titleParagraph(text, refs[proseIndex - 1]));
+      } else {
+        pushProse(text, articleBlock(text));
+      }
+      proseIndex++;
     });
-    pushProse(body[refs.length + 1] || '', articleBlock(body[refs.length + 1] || ''));
   } else if (runnerUpHtml) {
     body.slice(1, runnerUpAt + 1).forEach((text) => pushProse(text, articleBlock(text)));
     bodyChunks.push({ html: runnerUpHtml, prose: false });
