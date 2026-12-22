@@ -51,10 +51,11 @@ export function membershipDate(billing) {
  * card and the plans page can never describe Premium differently. A row whose
  * page is hidden (themes, while CUSTOM_LOOKS_ENABLED is off) has no path, so
  * the membership card leaves it out rather than link to a page that goes Home.
+ * Web only (SettingsBilling.jsx). There is no `pick` path: Describe search is
+ * on iPhone only, so the web card has no such row.
  * @type {Record<string, string>}
  */
 export const MEMBERSHIP_FEATURE_PATHS = {
-  pick: '/search',
   lists: '/my-lists',
   // all=1 opens the full section. Without it Stage B Settings shows only the
   // import list there, and the calendar link is not on the page.

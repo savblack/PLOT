@@ -6,19 +6,8 @@
  * out (HomeStageB.tsx hands them in), so the feed and the page cannot disagree.
  * Shown only to returning accounts with something to watch next.
  *
- * A glass field above the tab bar takes a typed request ("a funny movie under
- * 2 hours", Figma "Proposal / Home feed · Describe it"). Its answers open as a
- * third tab, "Matches", in the same cards. This is the typed search that
- * replaced the Decide screen (22 Dec 2026). @plot/core/useDescribeSearch.js
- * reads the sentence on the phone, counts it on the account (Free: 5 a day
- * here, 3 on web; Premium and the first 14 days: no limit) and draws the
- * matches, the same path web's Search page uses. When the day's searches are
- * used the Matches tab says so, with Go Premium only where a link out to buy
- * is allowed (usePremiumCheckout().allowed: the US storefront).
- *
- * Not on the phone yet: Premium's list of past searches and "Save as smart
- * list" (web's Search page has both). The describe sheet has no room for
- * them without a design.
+ * On phones with Apple Intelligence, Home accepts follow-up requests.
+ * Only a refused turn shows the cap. Checkout follows the storefront rule.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'expo-router';
@@ -123,8 +112,7 @@ export default function HomeFeedStageB<T extends FeedRow>({
     setTab('next');
     setIndex(0);
   };
-  const left = search.left != null && search.allowance?.limit != null ? D.left(search.left, search.allowance.limit) : null;
-  const bar = <DescribeBar request={request} left={left} onSubmit={describe} onClear={clearRequest} />;
+  const bar = modelReady && <DescribeBar request={request} onSubmit={describe} onClear={clearRequest} />;
 
   const list = tab === 'next' ? rows.length : tab === 'more' ? picks.length : matches.length;
   // A tick can drop a row from under the viewer: stay on the last card left.
@@ -221,7 +209,7 @@ export default function HomeFeedStageB<T extends FeedRow>({
           bar={bar}
           actions={[]}
           eyebrow={H.tabs.matches}
-          title={locked ? D.limitTitle(search.allowance?.limit ?? 0) : busy ? D.busy : waiting ? D.working : picker.phase === 'error' ? D.loadError : D.emptyTitle}
+          title={locked ? D.limitTitle : busy ? D.busy : waiting ? D.working : picker.phase === 'error' ? D.loadError : D.emptyTitle}
           line={locked ? (canUpgrade ? D.limitBody : D.limitBodyPlain) : !busy && (picker.phase === 'results' || picker.phase === 'empty') ? D.emptyBody : undefined}
           extra={canUpgrade ? (
             <TouchableOpacity style={styles.upgrade} activeOpacity={0.75} onPress={upgrade} accessibilityRole="button">

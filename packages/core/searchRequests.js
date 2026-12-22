@@ -3,26 +3,30 @@
  *
  * The database is the authority (20261221180000): record_search_request()
  * counts a typed request against the account's day and keeps the words, and
- * refuses when the day's allowance is spent. Free gets 5 a day on iPhone and
- * 3 on web, counted apart; Premium, and an account inside its 14 days of
- * everything, is not limited (Savannah, 21 Dec 2026). A request Plot could not
- * understand is kept, and never uses the allowance.
+ * refuses when the day's allowance is spent. Free gets 5 a day; Premium, and
+ * an account inside its 14 days of everything, is not limited (Savannah,
+ * 21 Dec 2026). A request Plot could not understand is kept, and never uses
+ * the allowance.
+ *
+ * iPhone only since 22 Dec 2026 (Savannah): the web app no longer has Describe
+ * search, so nothing sends platform 'web'. The database functions still accept
+ * it (3 a day) and are left as they are; see docs/agents/web-mobile-parity.md.
  *
  * What was typed is kept for 90 days, then deleted (the same migration).
  *
  * Nothing here draws a screen or fires an event. describeSearch.js is the one
- * path that reads a sentence, records it and counts it, for both apps.
+ * path that reads a sentence, records it and counts it.
  */
 import { supabase } from './supabase.js';
 
-/** @typedef {'ios'|'web'} SearchPlatform */
+/** @typedef {'ios'} SearchPlatform */
 
 /**
- * The free allowance per platform. Shown in copy before the database has
- * answered; the database's own figure wins once it has.
+ * The free allowance per platform. Used when the database's answer cannot be
+ * read; the database's own figure wins otherwise.
  * @type {Record<SearchPlatform, number>}
  */
-export const SEARCH_FREE_LIMITS = Object.freeze({ ios: 5, web: 3 });
+export const SEARCH_FREE_LIMITS = Object.freeze({ ios: 5 });
 
 /**
  * @typedef {object} SearchAllowance
@@ -106,45 +110,4 @@ export async function recordSearchRequest({ platform, text, understood, options 
     },
     error: null,
   };
-}
-
-/** How many past searches the Premium list under the box shows. */
-export const SEARCH_HISTORY_SHOWN = 6;
-
-/**
- * Past searches as the list shows them: newest first, each wording once
- * (whatever its capitals), cut to `max`.
- * @param {Array<{ request_text?: unknown }>|null|undefined} rows newest first
- * @param {number} [max]
- * @returns {string[]}
- */
-export function recentSearchTexts(rows, max = SEARCH_HISTORY_SHOWN) {
-  const seen = new Set();
-  const out = [];
-  for (const row of rows ?? []) {
-    const text = typeof row?.request_text === 'string' ? row.request_text.trim() : '';
-    const key = text.toLowerCase();
-    if (!text || seen.has(key)) continue;
-    seen.add(key);
-    out.push(text);
-    if (out.length >= max) break;
-  }
-  return out;
-}
-
-/**
- * The signed-in person's own understood searches, newest first. The database
- * returns only their rows, and none older than 90 days. One small read, made
- * once when a Premium account opens the box.
- * @returns {Promise<{ texts: string[], error: any }>}
- */
-export async function fetchSearchHistory() {
-  const { data, error } = await supabase
-    .from('search_requests')
-    .select('request_text, created_at')
-    .eq('understood', true)
-    .order('created_at', { ascending: false })
-    .limit(SEARCH_HISTORY_SHOWN * 4);
-  if (error) return { texts: [], error };
-  return { texts: recentSearchTexts(data), error: null };
 }

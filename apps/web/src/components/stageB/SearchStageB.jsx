@@ -2,63 +2,38 @@
 // the same shared hook the palette uses (@plot/core/useUnifiedSearch.js), so
 // the page and the palette return the same results.
 //
-// The same field takes a described request ("a funny movie under 2 hours").
-// Enter sends it through @plot/core/useDescribeSearch.js, which reads it with
-// the free rules (no language model on web, on purpose), counts it on the
-// account (3 a day on Free) and draws the matches. Typing alone is a title
-// search and is neither counted nor kept.
+// A sentence that reads as a request ("a funny movie under 2 hours") also
+// gets titles that fit it, from @plot/core/searchMatches.js. That is ordinary
+// search: nothing typed here is counted, kept or recorded on the account.
+// "Describe search" (counted, with a free daily allowance) is on iPhone only
+// since 22 Dec 2026 (Savannah).
 import { useCallback, useMemo, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { tmdb } from '@plot/core/tmdb.js';
 import { useUnifiedSearch } from '@plot/core/useUnifiedSearch.js';
 import { describeSearchResult } from '@plot/core/search.js';
 import { countSearchKinds, filterSearchRows, searchRowMeta, searchRows } from '@plot/core/searchStageB.js';
 import { useSearchTrending } from '@plot/core/useSearchStageB.js';
+import { useSearchMatches } from '@plot/core/searchMatches.js';
+import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { pickKind } from '@plot/core/onboardingPick5.js';
 import { catalogResultCard } from '@plot/core/mediaShelves.js';
 import { mediaItemPath } from '@plot/core/navigation.js';
 import { PUBLIC_PROFILES_ENABLED } from '@plot/core/features.js';
-import { cleanPickerText } from '@plot/core/pickerFromText.js';
-import { isPremiumProfile } from '@plot/core/premium.js';
-import { DEFAULT_REGION } from '@plot/core/regions.js';
-import { collectionPath, customListKey } from '@plot/core/listCollections.js';
-import { smartListRulesFromPicker } from '@plot/core/smartLists.js';
-import { useDescribeSearch } from '@plot/core/useDescribeSearch.js';
 import { SEARCH_STAGE_B } from '@plot/core/copy/searchStageB.js';
 import { useApp } from '../../hooks/useApp.js';
 import { useGenres } from '../../hooks/useGenres.js';
 import { posterUrl, profileUrl } from '../../utils/images.js';
 import { track, EVENTS } from '../../lib/analytics.js';
-import { premiumPlansPath } from '../../utils/premiumExplore.js';
 import SearchStageBView from './SearchStageBView.jsx';
-import SmartListStageBDialog from './SmartListStageBDialog.jsx';
 
 const S = SEARCH_STAGE_B;
 
 export default function SearchStageB() {
-  const { openPanel, watchlist, watching, history, user, profile, customLists } = useApp();
+  const { openPanel, watchlist, watching, history, user, profile } = useApp();
   const navigate = useNavigate();
-  const location = useLocation();
   const { genres } = useGenres();
-  const [query, setQueryText] = useState('');
-  const premium = isPremiumProfile(profile);
-  const describe = useDescribeSearch({
-    platform: 'web',
-    userId: user?.id,
-    premium,
-    watchlistItems: watchlist.items,
-    watchlistReady: !watchlist.loading,
-    streamingProviders: profile?.streaming_providers,
-    region: profile?.region || DEFAULT_REGION,
-  });
-  const { picker } = describe;
-  // The matches belong to the request as typed: change the words and they go.
-  const setQuery = (next) => {
-    setQueryText(next);
-    // That covers one still being read, a refused one and a missed one.
-    if (describe.status !== 'idle' && cleanPickerText(next) !== describe.request) describe.clear();
-  };
-  const [savingList, setSavingList] = useState(false);
+  const [query, setQuery] = useState('');
   const [kind, setKind] = useState(/** @type {import('@plot/core/searchStageB.js').SearchKindFilter} */ ('all'));
 
   // The viewer's own titles lead the list, as they do in the palette.
@@ -98,6 +73,20 @@ export default function SearchStageB() {
     return { title: data.name, meta: '', kind: S.rowKind.collection, image: posterUrl(data.poster_path, 'w92') };
   }, [genres]);
 
+  // The names the search found, for the "is this a title or a request" rule.
+  const names = useMemo(() => items.map(item => item.data?.title || item.data?.name || null), [items]);
+  const fits = useSearchMatches({
+    query,
+    titles: names,
+    settled: searched && !loading,
+    enabled: !!user,
+    userId: user?.id,
+    watchlistItems: watchlist.items,
+    watchlistReady: !watchlist.loading,
+    streamingProviders: profile?.streaming_providers,
+    region: profile?.region || DEFAULT_REGION,
+  });
+
   const [busyKey, setBusyKey] = useState(/** @type {string | null} */ (null));
   const [saveFailed, setSaveFailed] = useState(false);
   const rowKey = (item) => rows.find(row => row.type === 'title' && row.item.id === item.id && row.item.media_type === item.media_type)?.key ?? null;
@@ -120,44 +109,8 @@ export default function SearchStageB() {
     else if (row.type === 'catalog') navigate(mediaItemPath(row.item.id));
   };
 
-  // A sentence the rules cannot read is kept to be read later only when it is
-  // not a title either; a plain title search is never stored.
-  // Enter again on the request already showing is not a second search.
-  const submitDescribed = () => {
-    if (describe.status === 'ok' && cleanPickerText(query) === describe.request) return;
-    void describe.submit(query, { keepMissed: searched && items.length === 0 });
-  };
-  const runAgain = (text) => { setQueryText(text); void describe.submit(text, { rerun: true }); };
-  // Smart list rules cannot hold a typed subject or "like a title", so the
-  // button is only offered for a request they can.
-  const canSaveList = premium && !!customLists?.createSmartList && !picker.options.subjects?.length && !picker.options.like;
-  const createList = async (name, rules) => {
-    const created = await customLists.createSmartList(name, rules, { undo: true });
-    if (created) {
-      setSavingList(false);
-      navigate(collectionPath(customListKey(created.id)));
-    }
-    return created;
-  };
-
   return (
-    <>
     <SearchStageBView
-      describe={user ? {
-        status: describe.status,
-        request: describe.request,
-        phase: picker.phase,
-        matches: picker.results,
-        reason: picker.topReason,
-        left: describe.left,
-        limit: describe.allowance?.limit ?? null,
-        history: describe.history,
-        premiumPath: premium ? null : premiumPlansPath(`${location.pathname}${location.search}`),
-        onSubmit: submitDescribed,
-        onAgain: runAgain,
-        onOpen: (item) => { picker.openPick(item); onOpen(item); },
-        onSaveSmartList: canSaveList ? () => setSavingList(true) : null,
-      } : null}
       query={query}
       onQuery={setQuery}
       kind={kind}
@@ -165,20 +118,8 @@ export default function SearchStageB() {
       trending={trending}
       cards={{ kindOf: pickKind, isSaved: (item) => watchlist.isInList(item.id), onOpen, onToggleSave, art: (path, size) => (path ? posterUrl(path, size) : null) }}
       results={typing ? { rows: shown, counts, loading, searched, textFor, busyKey, saveFailed, actions: { onOpen, onOpenOther, onToggleSave, onSeen } } : null}
+      matches={typing && fits.placement !== 'none' ? { lead: fits.placement === 'lead', loading: fits.loading, items: fits.items, onOpen: (item) => { fits.open(item); onOpen(item); } } : null}
       autoFocus
     />
-    {savingList && (
-      <SmartListStageBDialog
-        lists={[...(customLists.lists ?? []).filter(list => list.role !== 'member'), ...(customLists.smartLists ?? [])]}
-        initialRules={smartListRulesFromPicker(picker.options, { hasServices: picker.hasServices })}
-        premium={premium}
-        onConfirm={createList}
-        onClose={() => setSavingList(false)}
-        onPremium={() => setSavingList(false)}
-        onLocked={() => setSavingList(false)}
-        onLimit={() => setSavingList(false)}
-      />
-    )}
-    </>
   );
 }

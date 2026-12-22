@@ -573,6 +573,7 @@ async function subjectsFromPhrases(phrases, findKeywordIds) {
  * @param {{
  *   hasServices?: boolean,
  *   hasWatchlist?: boolean,
+ *   previous?: PickerOptions|null,
  *   askModel?: ((instructions: string, prompt: string, fields: PickerTextField[]) => Promise<unknown>) | null,
  *   findKeywordIds?: ((name: string) => Promise<number[]>) | null,
  *   findTitle?: ((words: string, preferType: 'movie'|'tv'|null) => Promise<import('./tonightPicker.js').PickerLike|null>) | null,
@@ -581,10 +582,10 @@ async function subjectsFromPhrases(phrases, findKeywordIds) {
  *   and null turns subjects off.
  * @returns {Promise<PickerTextRequest | null>}
  */
-export async function pickerRequestFromText(text, { hasServices = false, hasWatchlist = false, askModel = null, findKeywordIds = subjectKeywordIds, findTitle = findPickerTitle } = {}) {
+export async function pickerRequestFromText(text, { previous = null, hasServices = false, hasWatchlist = false, askModel = null, findKeywordIds = subjectKeywordIds, findTitle = findPickerTitle } = {}) {
   const prompt = cleanPickerText(text);
   if (!prompt) return null;
-  let read = readPickerText(prompt, { hasServices, hasWatchlist });
+  let read = readPickerText(prompt, { hasServices, hasWatchlist, assumeType: previous?.mediaType });
   // "Like Succession". Never rejects: a title that is not found, or a search
   // that fails, leaves the rest of the sentence standing. For words that may
   // or may not be a title ("like Scary Movie"), the sentence is read both
@@ -620,6 +621,20 @@ export async function pickerRequestFromText(text, { hasServices = false, hasWatc
     if (subjects.length) {
       read.options.subjects = subjects;
       read.matched.push('subject');
+    }
+  }
+  // Keep constraints across turns. Movie and TV genres and runtimes differ,
+  // so a change of medium starts a fresh set.
+  if (previous && read.matched.length && previous.mediaType === read.options.mediaType) {
+    const next = read.options;
+    read.options = { ...previous };
+    const fields = {
+      where: ['onlyServices', 'onlyWatchlist'], language: ['language'], format: ['tvFormat'],
+      length: ['maxRuntime', 'maxEpisodeRuntime'], era: ['era'], score: ['minScore'],
+      kids: ['hideKids'], moods: ['genreIds'], like: ['like'], subject: ['subjects'],
+    };
+    for (const match of read.matched) {
+      for (const key of fields[match] ?? []) read.options[key] = next[key];
     }
   }
   return read.matched.length ? { options: read.options, matched: read.matched, usedModel } : null;

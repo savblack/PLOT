@@ -37,6 +37,7 @@ var defaults = {
   onLoadFailed: void 0,
   onReview: void 0,
   onTonightPicker: void 0,
+  onSearchMatchOpened: void 0,
   onEpisodeSearch: void 0,
   onAwardsShown: void 0,
   onImport: void 0,
