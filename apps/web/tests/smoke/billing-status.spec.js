@@ -26,7 +26,9 @@ test('a member sees a membership card, not the sales pitch', async ({ page }) =>
   // Each Premium feature is a link into the app.
   await expect(active.getByRole('link', { name: 'Open Unlimited searches' })).toHaveAttribute('href', '/search');
   await expect(active.getByRole('link', { name: 'Open Unlimited and smart lists' })).toHaveAttribute('href', '/my-lists');
-  await expect(active.getByRole('link', { name: 'Open Live calendar subscription' })).toHaveAttribute('href', '/settings?section=connections');
+  // all=1 opens the full Your data page. Without it this landed on Imports,
+  // which has no calendar rows.
+  await expect(active.getByRole('link', { name: 'Open Live calendar subscription' })).toHaveAttribute('href', '/settings?section=connections&all=1');
   // Themes came back on 21 Dec 2026 (CUSTOM_LOOKS_ENABLED), so the card links to them.
   await expect(active.getByRole('link', { name: 'Open Customize your Plot' })).toHaveAttribute('href', '/settings/themes');
   // The Free pitch (price and trial terms) is gone for a member.

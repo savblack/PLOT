@@ -32,8 +32,11 @@ Deno.serve(async (req) => {
 
   const result = await runDataExport(supabaseClient, user.id)
   if (result.error) {
+    // The database's own wording ("permission denied for table ...") was shown
+    // to the person as it came. Keep it in the logs and say something plain.
+    console.error(`export-user-data: reading ${result.table} failed:`, result.error.message)
     return jsonError(
-      result.error.message || `Failed to read rows from ${result.table}.`,
+      'We could not put your export together. Please try again in a moment.',
       500,
       { table: result.table },
     )

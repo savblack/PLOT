@@ -56,7 +56,9 @@ export function membershipDate(billing) {
 export const MEMBERSHIP_FEATURE_PATHS = {
   pick: '/search',
   lists: '/my-lists',
-  calendar: '/settings?section=connections',
+  // all=1 opens the full section. Without it Stage B Settings shows only the
+  // import list there, and the calendar link is not on the page.
+  calendar: '/settings?section=connections&all=1',
   ...(CUSTOM_LOOKS_ENABLED ? { customise: '/settings/themes' } : {}),
   // "Track everything together": the Books and games tab of Library.
   ...(MEDIA_CATALOG_ENABLED ? { track: '/my-lists?tab=media' } : {}),
