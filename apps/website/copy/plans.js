@@ -52,23 +52,17 @@ export const PLANS_PAGE = {
     tagline: 'Everything in Free, plus:',
     features: [
       'Movies and TV, books, audiobooks, games, anime and manga together',
-      'Unlimited and smart lists',
+      'Unlimited lists',
       'Release dates in your calendar app',
       'Every theme, in light and dark, and your choice of app icon',
     ],
     cta: 'Go Premium',
   },
 
-  // "Less deciding. More watching." — smart lists, with a picture beside them.
-  // The typed search this section sold left the web app on 22 Dec 2026 (it is
-  // on iPhone only), so nothing on this page names it. The picture is still the
-  // old three-question one and wants redrawing.
-  // The watch profile and themes stories went with the 2 Dec 2026 cuts, so
-  // there is one step and no switcher. The smaller benefits sit in pills beneath.
   premiumStories: {
-    h2: 'Less deciding. More watching.',
+    h2: 'Everything you track. One place.',
     steps: [
-      { label: 'Smart lists', h3: 'Lists that fill themselves.', body: 'Set a few rules, like comedies under 2 hours on your services, and the list fills itself with popular titles that fit. It looks again each time you open it.' },
+      { label: 'All your media', h3: 'Keep every category.', body: 'Track movies and TV, books and audiobooks, games, anime and manga together after your first 14 days.' },
     ],
     cta: 'Go Premium',
     alsoLabel: 'Also in Premium',
@@ -88,7 +82,7 @@ export const PLANS_PAGE = {
       { feature: 'Where to watch', free: true, premium: true },
       { feature: 'Viewing stats', free: true, premium: true },
       { feature: 'Custom lists', free: 'Up to 5', premium: 'Unlimited' },
-      { feature: 'Smart lists', free: false, premium: true },
+      { feature: 'Smart lists', free: true, premium: true },
       { feature: 'Release dates in your calendar app', free: false, premium: true },
       { feature: 'Themes', free: 'Default, light and dark', premium: 'Every theme' },
       { feature: 'App icons', free: 'Default', premium: 'Your choice' },
@@ -103,7 +97,7 @@ export const PLANS_PAGE = {
         label: 'Plans',
         items: [
           { q: 'Is Free really free?', a: 'Yes. No credit card needed. Every account starts with 14 days of everything. After that you keep tracking one for free: movies and TV, books and audiobooks, games, or anime and manga. The rest becomes read-only, nothing you saved is removed, and you can change your pick once every 30 days. Up to five lists stay free for as long as you like.' },
-          { q: 'What do I get with Premium?', a: 'Movies and TV, books, audiobooks, games, anime and manga tracked together, plus unlimited and smart lists, release dates in your calendar app, and every theme and app icon. The table above has the full list.' },
+          { q: 'What do I get with Premium?', a: 'Movies and TV, books, audiobooks, games, anime and manga tracked together, plus unlimited lists, release dates in your calendar app, and every theme and app icon. The table above has the full list.' },
           { q: 'What happens to my lists if I downgrade?', a: 'Nothing is deleted. Your lists stay exactly as they are. You just can’t create new ones past the free limit until you upgrade again.' },
         ],
       },

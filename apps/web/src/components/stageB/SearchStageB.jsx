@@ -9,6 +9,10 @@
 // since 22 Dec 2026 (Savannah).
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { collectionPath, customListKey } from '@plot/core/listCollections.js';
+import { canCreateCustomList } from '@plot/core/premium.js';
+import SmartListStageBDialog from './SmartListStageBDialog.jsx';
+import UpgradeSheet from '../UpgradeSheet.jsx';
 import { tmdb } from '@plot/core/tmdb.js';
 import { useRecentSearches } from '@plot/core/useRecentSearches.js';
 import { useUnifiedSearch } from '@plot/core/useUnifiedSearch.js';
@@ -31,9 +35,12 @@ import SearchStageBView from './SearchStageBView.jsx';
 const S = SEARCH_STAGE_B;
 
 export default function SearchStageB() {
-  const { openPanel, watchlist, watching, history, user, profile } = useApp();
+  const { openPanel, watchlist, watching, history, user, profile, customLists, screenReadOnly } = useApp();
   const navigate = useNavigate();
   const { genres } = useGenres();
+  const [savingRules, setSavingRules] = useState(null);
+  const [atCap, setAtCap] = useState(false);
+  const hitCap = () => { setSavingRules(null); setAtCap(true); };
   const [query, setQuery] = useState('');
   const [kind, setKind] = useState(/** @type {import('@plot/core/searchStageB.js').SearchKindFilter} */ ('all'));
 
@@ -112,6 +119,7 @@ export default function SearchStageB() {
   };
 
   return (
+    <>
     <SearchStageBView
       query={query}
       recent={recent}
@@ -121,8 +129,29 @@ export default function SearchStageB() {
       trending={trending}
       cards={{ kindOf: pickKind, isSaved: (item) => watchlist.isInList(item.id), onOpen, onToggleSave, art: (path, size) => (path ? posterUrl(path, size) : null) }}
       results={typing ? { rows: shown, counts, loading, searched, textFor, busyKey, saveFailed, actions: { onOpen, onOpenOther, onToggleSave, onSeen } } : null}
-      matches={typing && fits.placement !== 'none' ? { lead: fits.placement === 'lead', loading: fits.loading, items: fits.items, onOpen: (item) => { fits.open(item); onOpen(item); } } : null}
+      matches={typing && fits.placement !== 'none' ? { lead: fits.placement === 'lead', loading: fits.loading, items: fits.items, onCreate: !screenReadOnly && fits.rules ? () => setSavingRules(fits.rules) : null, onOpen: (item) => { fits.open(item); onOpen(item); } } : null}
       autoFocus
     />
+    {savingRules && (
+      <SmartListStageBDialog
+        lists={[...customLists.lists.filter(list => list.role !== 'member'), ...customLists.smartLists]}
+        initialRules={savingRules}
+        canCreate={canCreateCustomList(customLists.ownedCount, profile)}
+        onConfirm={async (name, rules) => {
+          const created = await customLists.createSmartList(name, rules, { undo: true });
+          if (created) {
+            setSavingRules(null);
+            navigate(collectionPath(customListKey(created.id)));
+          }
+          return created;
+        }}
+        onClose={() => setSavingRules(null)}
+        onPremium={hitCap}
+        onLocked={hitCap}
+        onLimit={hitCap}
+      />
+    )}
+    {atCap && <UpgradeSheet reason="lists" onClose={() => setAtCap(false)} />}
+    </>
   );
 }

@@ -13,6 +13,7 @@
  * iPhone Search screen does not yet.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { smartListFromSearch } from './smartLists.js';
 import { getConfig } from './config.js';
 import { FAILED_LOADS, reportLoadFailure } from './actionFailures.js';
 import { cleanPickerText, pickerRequestFromText, readPickerText } from './pickerFromText.js';
@@ -110,7 +111,7 @@ export function searchMatchesPlacement(text, titles = []) {
  *   streamingProviders: any[]|null|undefined,
  *   region: string,
  * }} opts `titles` are the results found by name for `query`; `settled` is true once that search has answered.
- * @returns {{ placement: 'none'|'below'|'lead', loading: boolean, items: any[], open: (item: any) => void }}
+ * @returns {{ placement: 'none'|'below'|'lead', loading: boolean, items: any[], rules: ReturnType<typeof smartListFromSearch>, open: (item: any) => void }}
  */
 export function useSearchMatches({ query, titles, settled, enabled = true, pauseMs = SEARCH_MATCHES_PAUSE_MS, userId, watchlistItems, watchlistReady = true, streamingProviders, region }) {
   const picker = useTonightPicker({ enabled: false, storage: null, userId, watchlistItems, watchlistReady, streamingProviders, region });
@@ -170,6 +171,7 @@ export function useSearchMatches({ query, titles, settled, enabled = true, pause
     placement: over ? 'none' : placement,
     loading: wanted !== null && !over && !ready,
     items,
+    rules: ready ? smartListFromSearch(picker.options, picker.hasServices) : null,
     open,
   };
 }

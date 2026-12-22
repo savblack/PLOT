@@ -7,18 +7,8 @@
  * the two apps list and say the same things; what a rule means and how one
  * changes is @plot/core/smartLists.js (read through lib/smartListModel.ts).
  *
- * Nothing is read, saved or gated in a new way. The lists are the ones the
- * current Library shows (useAppData().customLists.smartLists), each opens the
- * current smart list screen (/(app)/smart-list/:id), and creating one follows
- * the current flow in app/(app)/my-lists.tsx: the same live count
- * (useSmartListPreview), the same save (createSmartList, with Undo), the same
- * Premium gate and PREMIUM_GATE_HIT, and the same kept draft for a Free
- * viewer, who can build rules and see the count.
- *
- * One row per smart list: its name, its rules in a few words, how many
- * matches are new since the last visit, and a chevron. A Free viewer sees a
- * Premium card under the rows; it opens the upgrade sheet. It sits under
- * Library, so there is no back chevron (as the frame draws it).
+ * The five-list allowance counts regular and smart lists together. The
+ * builder keeps the draft when the account has no room for another list.
  *
  * Where it departs from web, because this is a phone: the dialog is the app's
  * full-page sheet (Cancel beside the title, Create pinned at the foot), and a
@@ -31,7 +21,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { displayPosterPath } from '@plot/core/artwork.js';
 import { isCustomListLimitError, isSmartListPremiumError } from '@plot/core/customListCreation.js';
 import { findDuplicateCustomList } from '@plot/core/customLists.js';
-import { isPremiumProfile } from '@plot/core/premium.js';
+import { canCreateCustomList } from '@plot/core/premium.js';
 import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { defaultSmartListRules, isRemovableSmartListRule, serialiseSmartListDraft, smartListDraftKey, smartListGenres } from '@plot/core/smartLists.js';
 import { smartListCard, smartListRuleLabel, smartListRuleRows } from '@plot/core/smartListStageB.js';
@@ -81,14 +71,14 @@ export default function SmartListStageB() {
   const { userId, profile, customLists, screenReadOnly } = useAppData();
   const catalogRaw = useGenreCatalog();
   const catalog = useMemo(() => asCatalog(catalogRaw), [catalogRaw]);
-  const premium = isPremiumProfile(profile);
+  const canCreate = canCreateCustomList(customLists.ownedCount, profile);
 
   const smartRows = useMemo(
     () => ((customLists.smartLists || NONE) as unknown[]).flatMap(row => { const smart = asSmartRow(row); return smart ? [smart] : []; }),
     [customLists.smartLists],
   );
   const smartIds = useMemo(() => smartRows.map(row => row.id), [smartRows]);
-  const newCounts = useSmartListNewCounts(smartIds, { enabled: premium && smartIds.length > 0 }) as Record<string, number>;
+  const newCounts = useSmartListNewCounts(smartIds, { enabled: smartIds.length > 0 }) as Record<string, number>;
   const cards: Card[] = useMemo(
     () => smartRows.flatMap(row => { const card = smartListCard(row, { catalog, newCount: newCounts[row.id] }); return card ? [card] : []; }),
     [smartRows, catalog, newCounts],
@@ -103,10 +93,10 @@ export default function SmartListStageB() {
   const [lastUpgrade, setLastUpgrade] = useState<Upgrade>({ reason: 'smartLists', kept: false });
   const showUpgrade = (next: Upgrade) => { setCreating(false); setLastUpgrade(next); setUpgrade(next); };
 
-  // Smart lists are Premium. The database refuses rules from anyone else.
+  // Keep the draft when the account has used its five lists.
   const openGate = ({ kept = false } = {}) => {
-    track(EVENTS.PREMIUM_GATE_HIT, { feature: 'smart_lists' });
-    showUpgrade({ reason: 'smartLists', kept });
+    track(EVENTS.PREMIUM_GATE_HIT, { feature: 'lists' });
+    showUpgrade({ reason: 'lists', kept });
   };
   const draftKey = smartListDraftKey(userId);
   const requestCreate = async () => {
@@ -185,19 +175,6 @@ export default function SmartListStageB() {
           </View>
         )}
 
-        {!loading && !premium ? (
-          <View style={styles.premium}>
-            <View style={styles.rowText}>
-              <Text style={styles.rowTitle} accessibilityRole="header">{S.premium.title}</Text>
-              <Text style={styles.rowMeta}>{S.premium.body}</Text>
-            </View>
-            <TouchableOpacity style={styles.premiumPill} activeOpacity={0.75} onPress={() => openGate()} hitSlop={HIT} accessibilityRole="button" accessibilityLabel={S.premium.open}>
-              <Text style={styles.premiumPillText} numberOfLines={1}>{S.premium.pill}</Text>
-              {/* The sage spark marks Premium. */}
-              <Icon name="spark" size={11} color={colors.accentSecondary} filled />
-            </TouchableOpacity>
-          </View>
-        ) : null}
       </ScrollView>
 
       <UpgradeSheet
@@ -212,7 +189,7 @@ export default function SmartListStageB() {
           initial={draft}
           lists={asNamedLists([...(customLists.lists || NONE), ...(customLists.smartLists || NONE)])}
           catalog={catalog}
-          premium={premium}
+          canCreate={canCreate}
           onConfirm={create}
           onClose={() => setCreating(false)}
           onPremium={() => showUpgrade({ reason: 'smartLists', kept: false })}
@@ -233,11 +210,11 @@ export default function SmartListStageB() {
  * covers. The count, the name that follows the rules and the checks are the
  * current dialog's (components/smart/SmartListDialog.tsx).
  */
-function NewSmartListSheet({ initial, lists, catalog, premium, onConfirm, onClose, onPremium, onLocked, onLimit, styles, colors }: {
+function NewSmartListSheet({ initial, lists, catalog, canCreate, onConfirm, onClose, onPremium, onLocked, onLimit, styles, colors }: {
   initial: Draft | null;
   lists: { id: string; name: string }[];
   catalog: GenreCatalog;
-  premium: boolean;
+  canCreate: boolean;
   onConfirm: (name: string, rules: SmartRules) => Promise<unknown>;
   onClose: () => void;
   /** The server said this account is not Premium. */
@@ -316,7 +293,7 @@ function NewSmartListSheet({ initial, lists, catalog, premium, onConfirm, onClos
     if (!finalName || busy) return;
     // A services rule with no services saved would match nothing.
     const saving = asRules(hasServices ? rules : { ...rules, onlyServices: false }) ?? rules;
-    if (!premium) { onLocked(finalName, saving); return; }
+    if (!canCreate) { onLocked(finalName, saving); return; }
     const duplicate = findDuplicateCustomList(lists, finalName) as { name?: string } | null;
     if (duplicate?.name) { setError(S.duplicate(duplicate.name)); return; }
     setBusy(true);

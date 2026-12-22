@@ -49,9 +49,10 @@ for (const width of [390, 1440]) {
 
     // The Premium-only filter hides rows that match on both plans.
     await expect(page.getByRole('row', { name: /Release calendar/ })).toBeVisible();
+    await expect(page.getByRole('row', { name: /Smart lists/ })).toBeVisible();
     await page.getByRole('switch', { name: 'Show only what Premium adds' }).check();
     await expect(page.getByRole('row', { name: /Release calendar/ })).toHaveCount(0);
-    await expect(page.getByRole('row', { name: /Smart lists/ })).toBeVisible();
+    await expect(page.getByRole('row', { name: /Smart lists/ })).toHaveCount(0);
     expect(errors).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: `/tmp/plot-premium-${width}.png` });

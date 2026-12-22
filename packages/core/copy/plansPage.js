@@ -20,7 +20,7 @@
 // The 7-day trial is requested by the stripe-billing checkout, not set on the Stripe Price. It is for
 // new subscribers only. Do not put Stripe price IDs in this file.
 
-const FREE_ANSWER = 'Free stays free. Every account starts with 14 days of everything. After that you keep tracking one for free: movies and TV, books and audiobooks, games, or anime and manga. The rest becomes read-only, nothing you saved is removed, and you can change your pick once every 30 days. Free also includes your watchlist, private watchlist notes, five custom lists, your viewing stats, and More like this on a title. Free does not include personally tailored recommendations.';
+const FREE_ANSWER = 'Free stays free. Every account starts with 14 days of everything. After that you keep tracking one for free: movies and TV, books and audiobooks, games, or anime and manga. The rest becomes read-only, nothing you saved is removed, and you can change your pick once every 30 days. Free also includes your watchlist, private watchlist notes, five lists including smart lists, your viewing stats, and More like this on a title. Free does not include personally tailored recommendations.';
 
 export const PLANS_PAGE = {
   back: 'Back',
@@ -95,7 +95,7 @@ export const PLANS_PAGE = {
   freeCard: [
     { icon: 'track', label: 'Movies and TV, books and audiobooks, games, or anime and manga', note: 'Pick the one you keep tracking. The rest stays in your library, read-only' },
     { icon: 'rate', label: 'Ratings, reviews and private notes', note: 'Remember why you saved something' },
-    { icon: 'lists', label: 'Up to five custom lists' },
+    { icon: 'lists', label: 'Up to five lists including smart lists' },
     { icon: 'discover', label: 'Where to watch and More like this' },
     { icon: 'stats', label: 'Your viewing stats', note: 'Including the titles behind each stat' },
   ],
@@ -104,7 +104,7 @@ export const PLANS_PAGE = {
     return [
       { icon: 'track', label: 'Track everything together', note: 'Movies and TV, books, audiobooks, games, anime and manga' },
       // iPhone only. Free gets 5 a day, counted on the account (searchRequests.js). Not sold as AI.
-      { icon: 'lists', label: 'Unlimited and smart lists', note: 'Set rules and the list fills itself' },
+      { icon: 'lists', label: 'Unlimited lists', note: 'Make more than five regular or smart lists' },
       { icon: 'calendar', label: 'Live calendar subscription', note: 'Upcoming releases, kept up to date in your calendar app' },
       { icon: 'customise', label: 'Customize your Plot', note: 'Every theme, in light and dark' },
     ];
@@ -174,33 +174,33 @@ export const PLANS_PAGE = {
       trialAfterOnboarding: {
         context: () => "You're all set up",
         title: "Get even more out of Plot.",
-        body: "Premium adds unlimited lists, smart lists and a live calendar subscription. Cancel before the 7 days are up and you pay nothing.",
+        body: "Premium adds unlimited lists and a live calendar subscription. Cancel before the 7 days are up and you pay nothing.",
         also: ["lists", "track"],
       },
       trialAfterTraktImport: {
         context: () => 'Your Trakt history is in',
         title: 'Now make the most of it.',
-        body: 'Premium adds unlimited lists, smart lists and a live calendar subscription. Cancel before the 7 days are up and you pay nothing.',
+        body: 'Premium adds unlimited lists and a live calendar subscription. Cancel before the 7 days are up and you pay nothing.',
         also: ['lists', 'track'],
       },
       trialAfterValue: {
         context: () => 'Your library is taking shape',
         title: 'Want more from Plot? Try Premium free for 7 days.',
-        body: 'Premium adds unlimited lists, smart lists and a live calendar subscription. Cancel before the 7 days are up and you pay nothing.',
+        body: 'Premium adds unlimited lists and a live calendar subscription. Cancel before the 7 days are up and you pay nothing.',
         also: ['lists', 'track'],
       },
       lists: {
         context: (cap) => `You’ve used all ${cap} free lists`,
         title: "Make a list for every kind of night.",
-        body: "Premium brings unlimited custom lists, plus smart lists that fill themselves from rules you set. The lists you have now stay exactly as they are.",
+        body: "Premium brings unlimited custom lists, including smart lists. The lists you have now stay exactly as they are.",
         also: ["track", "calendar"],
       },
       smartLists: {
-        context: () => 'Smart lists come with Premium',
+        context: () => 'You’ve used all five free lists',
         title: 'Lists that fill themselves.',
         body: 'Save a few rules, like thrillers under two hours on your services, and the list fills itself. Each time you open it, it looks again for popular titles that fit.',
         // B5: shown when a Free viewer built rules and pressed Create.
-        kept: 'Your rules are kept. The list is ready as soon as you have Premium.',
+        kept: 'Your rules are saved. Free up a list or upgrade to create another.',
         also: ['track', 'calendar'],
       },
       // The reasons below were added with the design audit (pick 3.2 A): every
@@ -238,7 +238,7 @@ export const PLANS_PAGE = {
       ] },
       { title: 'Lists', rows: [
         { label: 'Custom lists', free: '5', premium: 'Unlimited' },
-        { label: 'Smart lists', free: false, premium: true },
+        { label: 'Smart lists', free: true, premium: true },
       ] },
       { title: 'Staying up to date', rows: [
         { label: 'Release calendar', free: true, premium: true },
@@ -256,8 +256,8 @@ export const PLANS_PAGE = {
     { id: 'watchlist', label: 'Watchlist, ratings and reviews' },
     { id: 'notes', label: 'Private watchlist notes',
       description: 'Keep a private reminder of why you saved a title, separate from your reviews.' },
-    { id: 'customLists', label: 'Up to five custom lists',
-      description: 'Create up to five custom lists for free.' },
+    { id: 'customLists', label: 'Up to five lists including smart lists',
+      description: 'Create up to five lists including smart lists for free.' },
     { id: 'discovery', label: 'Discovery, search, where to watch, and More like this',
       description: 'See what’s trending, search titles, and see similar titles on a title page. Plot does not offer personally tailored recommendations.' },
     { id: 'statistics', label: 'Your viewing stats',
@@ -274,8 +274,6 @@ export const PLANS_PAGE = {
   get premiumFeatures() { return [
     { id: 'unlimitedLists', label: 'Unlimited custom lists', highlight: true,
       description: 'A list for every mood, theme and movie marathon, with no limit on how many you create.' },
-    { id: 'smartLists', label: 'Smart lists', live: true,
-      description: 'Set a few rules and the list fills itself with popular titles that fit, including ones you have not saved. It looks again each time you open it.' },
     { id: 'calendarSubscription', label: 'Live calendar subscription', live: true,
       description: 'Keep upcoming releases updated in your calendar app automatically.' },
     { id: 'themes', label: 'Themes', live: true,
@@ -283,7 +281,7 @@ export const PLANS_PAGE = {
   ]; },
   // The first line is what Premium is for: every kind of media, tracked in one place.
   get planSummary() {
-    return ['All your media together', 'Unlimited and smart lists', 'Live calendar subscription', 'Every theme, in light and dark'];
+    return ['All your media together', 'Unlimited lists', 'Live calendar subscription', 'Every theme, in light and dark'];
   },
   requests: {
     title: 'What would make Premium worth it for you?',
@@ -297,7 +295,7 @@ export const PLANS_PAGE = {
     // `closed` swaps the answer for checkoutClosedAnswer while checkout is shut.
     { q: 'Can I upgrade now?', closed: true, a: 'Yes. Choose Monthly or Annual, then Upgrade to Premium. Premium is US$3/month or US$24/year, taxes included. Cancel anytime and keep Premium until the end of the period you’ve paid for.' },
     { q: 'What happens to Free?', a: FREE_ANSWER },
-    { q: 'How many lists are included in Free?', a: 'Free includes up to five custom lists.' },
+    { q: 'How many lists are included in Free?', a: 'Free includes up to five lists including smart lists.' },
     { q: 'Can I get a refund?', a: 'Every account gets 14 days of everything before it has to choose, so Premium charges aren’t refundable and we don’t refund partial months or years. Cancel anytime and keep Premium until the end of the period you’ve paid for. If you think you were charged by mistake, email support@theplot.tv within 14 days and we’ll look into it. Your consumer-law rights still apply.' },
     { q: 'What currency will I pay in?', a: 'Prices are in US dollars and include tax. At checkout, Stripe shows the price in your local currency, so you see the exact amount before you pay.' },
     { q: 'Are these alerts available now?', a: 'Live calendar subscription is available with Plot Premium. A private link keeps upcoming releases updated in your calendar app. New episode notifications are free and arrive in the app. Streaming alerts for films on your watchlist are free and arrive in the app.' },

@@ -438,7 +438,7 @@
             <p class="plan-tagline">Everything in Free, plus:</p>
             <ul class="plan-features">
               <li><span class="tick"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>Movies and TV, books, audiobooks, games, anime and manga together</li>
-              <li><span class="tick"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>Unlimited and smart lists</li>
+              <li><span class="tick"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>Unlimited lists</li>
               <li><span class="tick"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>Release dates in your calendar app</li>
               <li><span class="tick"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>Every theme, in light and dark, and your choice of app icon</li>
             </ul>
@@ -449,40 +449,25 @@
       </div>
     </section>
 
-    <!-- Plot Premium: smart lists, with a picture beside them, and the rest in pills. The typed
-         search this section sold left the web app on 22 Dec 2026 (iPhone only), so the words
-         are about smart lists. The picture is still the old three-question one. -->
+    <!-- All media types in one Library. -->
     <section class="section stories" aria-labelledby="storiesHeadline">
       <div class="inner stories-inner">
         <div class="stories-copy">
-          <h2 id="storiesHeadline">Less deciding.<br>More watching.</h2>
+          <h2 id="storiesHeadline">Everything you track.<br>One place.</h2>
           <div class="stories-stage" id="storiesStage" aria-live="polite">
-            <div class="stories-slide is-active"><h3>Lists that fill themselves.</h3><p>Set a few rules, like comedies under 2 hours on your services, and the list fills itself with popular titles that fit. It looks again each time you open it.</p></div>
+            <div class="stories-slide is-active"><h3>Keep every category.</h3><p>Track movies and TV, books and audiobooks, games, anime and manga together after your first 14 days.</p></div>
           </div>
           <a href="https://app.theplot.tv/signup?intent=premium&amp;plan=yearly" class="btn btn-primary btn-large" data-premium="cta" data-cta="plans-stories">Go Premium</a>
         </div>
 
         <div class="stories-visuals" id="storiesVisuals">
-          <!-- One card since the 2 Dec 2026 cuts (the watch profile and
-               themes cards went with those features), so there is no step
-               switcher and the card is active from the start. Its sequence
-               plays once; every keyframe ends on the resting state, and
-               reduced motion shows that state straight away. -->
-
-          <!-- 1 · Drawn for Decide, which is gone; it now sits beside the smart lists words. Example verified on the old homepage: 120 min, Disney+, Comedy → The Grand Budapest Hotel. -->
-          <div class="vis vis--pick is-active" role="img" aria-label="Rules for a list: a comedy, under 120 minutes, on Disney+. A title that fits is The Grand Budapest Hotel, 100 minutes on Disney+.">
-            <div class="pf-q"><span class="pf-label">How much time?</span><div class="pf-seg"><span>30 min</span><span>60 min</span><span>90 min</span><span class="on" style="--d:0.3s">120 min</span></div></div>
-            <div class="pf-q"><span class="pf-label">Where do you watch?</span><div class="pf-seg"><span>Netflix</span><span class="on" style="--d:0.9s">Disney+</span><span>Prime Video</span><span>Apple TV+</span></div></div>
-            <div class="pf-q"><span class="pf-label">In the mood for?</span><div class="pf-seg"><span>Drama</span><span class="on" style="--d:1.5s">Comedy</span><span>Thriller</span><span>Romance</span></div></div>
-            <div class="pf-pick">
-              <div class="pf-shuffle" aria-hidden="true">
-                <img class="poster pf-c" style="--i:1" src="https://image.tmdb.org/t/p/w185/6izwz7rsy95ARzTR3poZ8H6c5pp.jpg" alt="" loading="lazy" decoding="async" width="185" height="278">
-                <img class="poster pf-c" style="--i:2" src="https://image.tmdb.org/t/p/w185/gRMalasZEzsZi4w2VFuYusfSfqf.jpg" alt="" loading="lazy" decoding="async" width="185" height="278">
-                <img class="poster pf-c" style="--i:3" src="https://image.tmdb.org/t/p/w185/k3waqVXSnvCZWfJYNtdamTgTtTA.jpg" alt="" loading="lazy" decoding="async" width="185" height="278">
-                <img class="poster pf-final" src="https://image.tmdb.org/t/p/w185/eWdyYQreja6JGCzqHWXpWHDrrPo.jpg" alt="" loading="lazy" decoding="async" width="185" height="278">
-              </div>
-              <div class="pf-info"><strong>The Grand Budapest Hotel</strong><span class="vis-meta">Comedy · 100 min · Disney+</span><span class="vis-pill pf-play"><svg width="10" height="12" viewBox="0 0 10 12" fill="currentColor" aria-hidden="true"><path d="M0 0l10 6-10 6z"/></svg>Play on Disney+</span></div>
-            </div>
+          <div class="vis media-library is-active" role="img" aria-label="A Library with a movie, a TV show, a book, a game and an anime series.">
+            <strong>My Library</strong>
+            <div><span><small>Movie</small><b>Arrival</b></span><span>Watched</span></div>
+            <div><span><small>TV show</small><b>Severance</b></span><span>Watching</span></div>
+            <div><span><small>Book</small><b>The Left Hand of Darkness</b></span><span>Reading</span></div>
+            <div><span><small>Game</small><b>Stardew Valley</b></span><span>Playing</span></div>
+            <div><span><small>Anime</small><b>Frieren</b></span><span>Watching</span></div>
           </div>
 
         </div>
@@ -538,7 +523,7 @@
               <tr><th scope="row" class="cmp-feat">Viewing stats</th><td><span class="cmp-yes"><span class="tick tick--quiet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span></span></td><td class="cmp-premium"><span class="cmp-yes"><span class="tick"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span></span></td></tr>
               <tr class="cmp-group"><td colspan="3">Lists &amp; calendar</td></tr>
               <tr><th scope="row" class="cmp-feat">Custom lists</th><td><span class="cmp-text">Up to 5</span></td><td class="cmp-premium"><span class="cmp-text">Unlimited</span></td></tr>
-              <tr><th scope="row" class="cmp-feat">Smart lists</th><td><span class="cmp-no" aria-hidden="true">–</span><span class="sr-only">Not included</span></td><td class="cmp-premium"><span class="cmp-yes"><span class="tick"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span></span></td></tr>
+              <tr><th scope="row" class="cmp-feat">Smart lists</th><td><span class="cmp-yes"><span class="tick"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span></span></td><td class="cmp-premium"><span class="cmp-yes"><span class="tick"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span></span></td></tr>
               <tr><th scope="row" class="cmp-feat">Release dates in your calendar app</th><td><span class="cmp-no" aria-hidden="true">–</span><span class="sr-only">Not included</span></td><td class="cmp-premium"><span class="cmp-yes"><span class="tick"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span></span></td></tr>
               <tr class="cmp-group"><td colspan="3">Make it yours</td></tr>
               <tr><th scope="row" class="cmp-feat">Themes</th><td><span class="cmp-text">Default, light and dark</span></td><td class="cmp-premium"><span class="cmp-text">Every theme</span></td></tr>
@@ -558,7 +543,7 @@
           <h3 class="faq-group-label">Plans</h3>
           <div class="faq-list">
             <details class="faq-item" open><summary>Is Free really free?</summary><p>Yes. No credit card needed. Every account starts with 14 days of everything. After that you keep tracking one for free: movies and TV, books and audiobooks, games, or anime and manga. The rest becomes read-only, nothing you saved is removed, and you can change your pick once every 30 days. Up to five lists stay free for as long as you like.</p></details>
-            <details class="faq-item"><summary>What do I get with Premium?</summary><p>Movies and TV, books, audiobooks, games, anime and manga tracked together, plus unlimited and smart lists, release dates in your calendar app, and every theme and app icon. The table above has the full list.</p></details>
+            <details class="faq-item"><summary>What do I get with Premium?</summary><p>Movies and TV, books, audiobooks, games, anime and manga tracked together, plus unlimited lists, release dates in your calendar app, and every theme and app icon. The table above has the full list.</p></details>
             <details class="faq-item"><summary>What happens to my lists if I downgrade?</summary><p>Nothing is deleted. Your lists stay exactly as they are. You just can’t create new ones past the free limit until you upgrade again.</p></details>
           </div>
         </div>

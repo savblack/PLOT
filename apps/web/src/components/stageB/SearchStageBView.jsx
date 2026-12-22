@@ -171,7 +171,10 @@ function Matches({ matches, kind, cards }) {
   if (!waiting && items.length === 0) return null;
   return (
     <section className="sb-section sb-matches" aria-labelledby="sb-matches" aria-busy={waiting}>
-      <div className="sb-section-head"><h2 id="sb-matches" className="sb-section-title">{S.matches}</h2></div>
+      <div className="sb-section-head">
+        <h2 id="sb-matches" className="sb-section-title">{S.matches}</h2>
+        {matches.onCreate && <button type="button" className="sb-see-all" onClick={matches.onCreate}>{S.createSmartList}</button>}
+      </div>
       {waiting ? (
         <ul className="sb-rail sb-rail--grid" role="status" aria-label={S.loading}>
           {Array.from({ length: MATCH_COUNT }, (_, i) => <li key={i} className="sb-card sb-card--skeleton"><span className="sb-cover" /></li>)}
@@ -206,7 +209,7 @@ function Matches({ matches, kind, cards }) {
  *     saveFailed: boolean,
  *     actions: { onOpen: Function, onOpenOther: Function, onToggleSave: Function, onSeen: Function },
  *   },
- *   matches?: null | { lead: boolean, loading: boolean, items: any[], onOpen: (item: any) => void },
+ *   matches?: null | { lead: boolean, loading: boolean, items: any[], onCreate?: (() => void)|null, onOpen: (item: any) => void },
  *   autoFocus?: boolean,
  * }} props  `results` is null until something is typed. `matches` is null unless what was typed reads
  *   as a request; `lead` puts it above the results by name (none of them holds the words typed).

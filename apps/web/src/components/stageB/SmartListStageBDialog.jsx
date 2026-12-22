@@ -26,7 +26,7 @@ const NONE = [];
  *   initialRules?: import('@plot/core/smartLists.js').SmartListRules | null,  a kept draft
  *   initialName?: string,
  *   lists: any[],  every list the viewer owns, for the duplicate-name check
- *   premium: boolean,  false: Create hands the rules to onLocked
+ *   canCreate: boolean,  false: Create hands the rules to onLocked
  *   onConfirm: (name: string, rules: import('@plot/core/smartLists.js').SmartListRules) => Promise<any>,
  *   onClose: () => void,
  *   onPremium: () => void,  the server said this account is not Premium
@@ -34,7 +34,7 @@ const NONE = [];
  *   onLimit: () => void,
  * }} props
  */
-export default function SmartListStageBDialog({ initialRules = null, initialName = '', lists, premium, onConfirm, onClose, onPremium, onLocked, onLimit }) {
+export default function SmartListStageBDialog({ initialRules = null, initialName = '', lists, canCreate, onConfirm, onClose, onPremium, onLocked, onLimit }) {
   const { user, profile, watchlist } = useApp();
   const artwork = useUserArtwork();
   const history = useHistory(user?.id);
@@ -64,7 +64,7 @@ export default function SmartListStageBDialog({ initialRules = null, initialName
     if (!finalName || busy) return;
     // A services rule with no services saved would match nothing.
     const saving = hasServices ? rules : { ...rules, onlyServices: false };
-    if (!premium) { onLocked(finalName, saving); return; }
+    if (!canCreate) { onLocked(finalName, saving); return; }
     const duplicate = findDuplicateCustomList(lists, finalName);
     if (duplicate) { setError(S.duplicate(duplicate.name)); return; }
     setBusy(true);

@@ -110,11 +110,11 @@ export const LISTS = {
 export const PREMIUM = {
   headline: 'Everything you track. One place.',
   tiles: [
-    { title: 'Lists that fill themselves.', body: 'Set a few rules, like comedies under 2 hours on your services.' },
+    { title: 'Make as many lists as you like.', body: 'Your first five lists are free, including smart lists. Premium removes the limit.' },
   ],
   price: '$2/mo billed yearly, 4 months free.',
   alsoLabel: 'Also in Premium',
-  also: 'all your media together, unlimited lists, and release dates in your calendar app.',
+  also: 'all your media together and release dates in your calendar app.',
 };
 
 // Plot mobile, coming soon: one line, with the launch waitlist form opening

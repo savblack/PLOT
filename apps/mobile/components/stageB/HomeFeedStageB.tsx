@@ -11,7 +11,12 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'expo-router';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import SmartListDialog from '../smart/SmartListDialog';
+import { asNamedLists, asRules, type SmartRules } from '../../lib/smartListModel';
+import { smartListFromSearch } from '@plot/core/smartLists.js';
+import { canCreateCustomList } from '@plot/core/premium.js';
+import { CUSTOM_LISTS } from '@plot/core/copy/customLists.js';
+import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { pickKind } from '@plot/core/onboardingPick5.js';
 import { buildTitleShareUrl } from '@plot/core/sharing.js';
 import { SHARING } from '@plot/core/copy/sharing.js';
@@ -63,7 +68,12 @@ export default function HomeFeedStageB<T extends FeedRow>({
 }) {
   const { colors } = useTheme();
   const router = useRouter();
-  const { userId, profile, watchlist, history } = useAppData();
+  const { userId, profile, watchlist, history, customLists, screenReadOnly } = useAppData();
+  const [savingRules, setSavingRules] = useState<SmartRules | null>(null);
+  const hitCap = () => {
+    setSavingRules(null);
+    Alert.alert(CUSTOM_LISTS.limitMessage);
+  };
   const premium = isPremiumProfile(profile);
   const [tab, setTab] = useState<'next' | 'more' | 'matches'>('next');
   const [index, setIndex] = useState(0);
@@ -166,6 +176,7 @@ export default function HomeFeedStageB<T extends FeedRow>({
   } else if (tab === 'matches') {
     const item = matches[at];
     if (!limited && picker.phase === 'results' && item) {
+      const rules = screenReadOnly ? null : asRules(smartListFromSearch(picker.options, picker.hasServices));
       const saved = isSaved(item.id);
       const leave = () => setGone(ids => [...ids, item.id]);
       const actions: FeedAction[] = [
@@ -188,6 +199,11 @@ export default function HomeFeedStageB<T extends FeedRow>({
           title={item.title}
           meta={pickResultMeta(item)}
           line={why || undefined}
+          extra={rules ? (
+            <TouchableOpacity style={styles.upgrade} accessibilityRole="button" onPress={() => setSavingRules(rules)}>
+              <Text style={[styles.upgradeText, { color: colors.imageTextPrimary }]}>{SEARCH_STAGE_B.createSmartList}</Text>
+            </TouchableOpacity>
+          ) : undefined}
           footer={matches.length > 1 ? <FeedFooterText>{H.pickCounter(at + 1, matches.length)}</FeedFooterText> : undefined}
           onOpen={open}
           openLabel={H.open(item.title)}
@@ -249,7 +265,27 @@ export default function HomeFeedStageB<T extends FeedRow>({
     );
   }
 
-  return <View style={[styles.screen, { backgroundColor: colors.bg }]}>{card}</View>;
+  return (
+    <View style={[styles.screen, { backgroundColor: colors.bg }]}>
+      {card}
+      {savingRules && (
+        <SmartListDialog
+          initial={{ name: '', rules: savingRules }}
+          lists={asNamedLists([...customLists.lists, ...customLists.smartLists])}
+          canCreate={canCreateCustomList(customLists.ownedCount, profile)}
+          onConfirm={async (name, rules) => {
+            const created = await customLists.createSmartList(name, rules, { undo: true });
+            if (created) setSavingRules(null);
+            return created;
+          }}
+          onClose={() => setSavingRules(null)}
+          onPremium={hitCap}
+          onLocked={hitCap}
+          onLimit={hitCap}
+        />
+      )}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
