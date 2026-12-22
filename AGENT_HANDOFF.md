@@ -64,3 +64,20 @@ Screenshots: `~/.bb/thread-storage/thr_5sp6hf7a2j/screenshots/`.
 - Email subjects she chose: "Plot Update:" (urgent), "Plot Feedback:" (someone wrote in, stays on), "Plot Weekly Report:" (Mondays). There is one report only; marketing is a section inside it.
 - Open, in fix rounds: #2087 (alerts) then #2088 (marketing and weekly report). Merge #2087 first; #2088 merges main after.
 - Still running: web tester, iPhone tester, legal and accessibility, accessibility fixes, design review (report only).
+
+## Update, 22 Dec 2026 (late)
+
+Merged since the last note: #2087 alerts ("Plot Update:", "Plot Feedback:"), #2088 marketing with no review plus "Plot Weekly Report:" (one report only), #2090 design quick fixes, #2089 docs "share behavior, not screens" (ADR 0002, plan in docs/ops/iphone-system-ui-plan.md).
+
+Savannah's decisions today (also in memory):
+- iPhone: keep Expo; system iOS UI for navigation and controls; submit 1.10.0 to Apple first, migrate after; plan order agreed; before and after screenshots for all of it; sign-up rebuilt once in system style.
+- Notion out of every workflow. Feedback files to Linear (anonymised ticket, labels, device line detected by us).
+- iPhone title page gets back trailers, parental guide, episode ratings, and writing a review or private note (any title, both apps).
+- All four old Home cards come back, improved (import progress, first week of Premium, finishing touches, rate Plot).
+- Person alerts come back. Follows, public profiles, Top 5: undecided, lean delete iPhone screens and keep data. Browse: explain difference first. New Releases: fold into For You later.
+
+In flight (sibling worktrees under PLOT-worktrees/2026-12-22-*): feedback-to-linear (migration; needs LINEAR_API_KEY set on production after review), iphone-title-page-restore, iphone-home-cards, web-test-pass, iphone-test-pass, legal-and-accessibility.
+
+Small batch owed: day-15 email says "typed searches"; About page says Premium adds "Decide"; Settings price line "US$3/month or US$24/year"; iPhone Library must call libraryPageUnderPickUp; plan doc still calls "submit first" unconfirmed; feedback email device line (in the Linear change).
+
+Open questions to Savannah: name Anime and manga as fourth free choice on pricing, About and Terms? Linear SUH-660 to SUH-674 hold the rest.
