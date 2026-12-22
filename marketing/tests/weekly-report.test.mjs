@@ -565,7 +565,7 @@ test('the HTML escapes what strangers wrote and only links to web addresses', ()
     linear: ok({ items: [{ title: 'A "quoted" & <b>bold</b> title', url: 'https://linear.app/x' }] }),
   }, WINDOW);
   const html = renderHtml(report);
-  assert.doesNotMatch(html, /<script>/);
+  assert.doesNotMatch(html, /<script/i);
   assert.doesNotMatch(html, /javascript:/);
   assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
   assert.match(html, /A &quot;quoted&quot; &amp; &lt;b&gt;bold&lt;\/b&gt; title/);

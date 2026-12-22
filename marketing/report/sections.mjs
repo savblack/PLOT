@@ -316,10 +316,18 @@ export const prGroup = (title) => {
   return 'behind';
 };
 
-const stripMarkdown = (text) => String(text)
+// Removes a pattern until none is left, so "<scr<b>ipt>" cannot leave a tag
+// behind. The renderer escapes everything anyway; this keeps the text clean.
+const removeAll = (text, pattern) => {
+  let before;
+  let out = String(text);
+  do { before = out; out = out.replace(pattern, ''); } while (out !== before);
+  return out;
+};
+
+const stripMarkdown = (text) => removeAll(String(text)
   .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
-  .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-  .replace(/<[^>]+>/g, '')
+  .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1'), /<[^>]+>/g)
   .replace(/[*_`]+/g, '')
   .replace(/\s+/g, ' ')
   .trim();
@@ -339,7 +347,7 @@ export const firstSentence = (text) => {
  * back to the title without its prefix.
  */
 export const prSummary = (pr) => {
-  const paragraphs = String(pr?.body || '').replace(/\r/g, '').replace(/<!--[\s\S]*?-->/g, '').split(/\n\s*\n/);
+  const paragraphs = removeAll(String(pr?.body || '').replace(/\r/g, ''), /<!--[\s\S]*?-->/g).split(/\n\s*\n/);
   for (const raw of paragraphs) {
     const first = raw.trim();
     if (!first || /^(#|[-*] |\d+\. |\||```|>|🤖)/.test(first)) continue;
