@@ -18,17 +18,20 @@ Savannah wants Plot finished and quiet: Stage B done, the shop proven and open, 
 6. Marketing with no review, plus the weekly report with suggested replies.
 7. Brevo lifecycle emails rewritten for the 14-day free plan.
 8. Security, speed, tidy-up; one page explaining every automation; a "what was fixed and why" log with before and after screenshots.
+9. Legal, privacy and accessibility review (added by Savannah, 22 Dec): privacy policy, terms, cookie policy and consent, refund policy, form consent, data minimisation, analytics, third-party embeds, accessibility, alt text, contrast, keyboard forms, button labels, fake reviews, unsupported claims, business details, image copyright, local laws, other legal risks.
 
 ## Done so far
 
-- Merged today: #2078, #2077, #2075, #2067, #2076, #2079, #2074 (Insights on), #2080 (web one-page Library), #2081 (Actions cut), #2085 (fewer database wake-ups; three migrations applied to production and confirmed in `cron.job`), #2083 (lifecycle emails; Worker `lifecycle-mail` deployed, switched off, Brevo drafts 15 to 21 inactive).
+- Merged today: #2070 (counted typed search; table on production), #2078, #2077, #2075, #2067, #2076, #2079, #2074 (Insights on), #2080 (web one-page Library), #2081 (Actions cut), #2085 (fewer database wake-ups; three migrations applied to production and confirmed in `cron.job`), #2083 (lifecycle emails; Worker `lifecycle-mail` deployed, switched off, Brevo drafts 15 to 21 inactive).
 - Closed #1983; Dependabot ignores majors and React.
 - Removed 25 finished work folders and 30 merged local branches; ten other threads archived.
 - Linear: project "Plot" (team Susumu House, key SUH), labels Bug, Improvement, Review and a Source group (User data, User feedback, Competitor, Automation, Savannah). Ideas document "Opportunities" on the project. One ticket: SUH-659. GitHub issues closed except #1847 (security review, closes in step 8).
 
 ## In flight (each has its own sibling worktree and pull request; none merge themselves)
 
-- #2070 counted typed search plus pricing copy: `PLOT-worktrees/2026-12-21-search-requests`. Adds a table to production on merge; read the migration before merging.
+- Web test pass, including the Stripe sandbox money path on Staging: `PLOT-worktrees/2026-12-22-web-test-pass`.
+- iPhone simulator test pass and App Review check: `PLOT-worktrees/2026-12-22-iphone-test-pass`.
+- Step 9 legal, privacy and accessibility review: `PLOT-worktrees/2026-12-22-legal-and-accessibility`.
 - Two alert channels (urgent email, weekly report), GitHub issues no longer opened by automations, `docs/ops/monitoring.md` rewritten: `PLOT-worktrees/2026-12-22-two-alert-channels`.
 - Marketing with no review plus the weekly report: `PLOT-worktrees/2026-12-22-marketing-autopilot`.
 
