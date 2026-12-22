@@ -19,7 +19,10 @@ export function useSearchTrending(tmdb, kind, { enabled = true } = {}) {
     if (!enabled || loaded[slot]) return undefined;
     let active = true;
     loadPickTitles(tmdb, kind, 0).then(load => {
-      if (active) setLoaded(now => ({ ...now, [slot]: { ok: load.ok, items: load.items ?? [] } }));
+      // TMDB names a show `name` and a movie `title`; the cards read `title`, so a
+      // show had no name on its card and VoiceOver said "Open undefined".
+      const items = (load.items ?? []).map(item => (item?.title ? item : { ...item, title: item?.name || '' }));
+      if (active) setLoaded(now => ({ ...now, [slot]: { ok: load.ok, items } }));
     });
     return () => { active = false; };
     // tmdb is stable; `loaded` is read to skip a list already fetched.

@@ -87,14 +87,23 @@ export function firstNameFromAuthUser(user) {
 /**
  * The region's subscription services, most popular first.
  *
- * @param {Array<{ provider_id: number, provider_name: string, logo_path?: string | null, display_priority?: number }>} results
+ * TMDB sends two orders: `display_priority` is one worldwide rank, and
+ * `display_priorities` holds the rank inside each country. The worldwide one
+ * put Filmtap, Sun Nxt and aha ahead of Disney Plus for a US or Australian
+ * viewer (seen on an iPhone, 22 Dec 2026), so the country's own rank is used
+ * when `region` is given and TMDB has one.
+ *
+ * @param {Array<{ provider_id: number, provider_name: string, logo_path?: string | null, display_priority?: number, display_priorities?: Record<string, number> }>} results
  * @param {number} [limit]
+ * @param {string} [region] ISO 3166-1 alpha-2, as passed to TMDB's watch_region.
  * @returns {Array<{ id: number, name: string, logo_path: string | null }>}
  */
-export function topRegionServices(results, limit = ONBOARDING_SERVICE_COUNT) {
+export function topRegionServices(results, limit = ONBOARDING_SERVICE_COUNT, region) {
+  const country = typeof region === 'string' ? region.toUpperCase() : '';
+  const rank = (p) => (country ? p.display_priorities?.[country] : undefined) ?? p.display_priority ?? 999;
   return [...(results || [])]
     .filter(p => p && typeof p.provider_id === 'number' && p.provider_name)
-    .sort((a, b) => (a.display_priority ?? 999) - (b.display_priority ?? 999))
+    .sort((a, b) => rank(a) - rank(b))
     .slice(0, limit)
     .map(p => ({ id: p.provider_id, name: p.provider_name, logo_path: p.logo_path ?? null }));
 }

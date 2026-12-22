@@ -112,6 +112,17 @@ test('services: most popular first', () => {
   assert.deepEqual(services, [{ id: -1, name: 'A', logo_path: '/a.png' }, { id: -2, name: 'B', logo_path: null }]);
 });
 
+test("services: the country's own order wins over the worldwide one", () => {
+  const results = [
+    { provider_id: -1, provider_name: 'Worldwide first', display_priority: 0, display_priorities: { US: 60 } },
+    { provider_id: -2, provider_name: 'Big at home', display_priority: 37, display_priorities: { US: 9 } },
+    { provider_id: -3, provider_name: 'No country rank', display_priority: 20 },
+  ];
+  assert.deepEqual(topRegionServices(results, 3, 'us').map(s => s.name), ['Big at home', 'No country rank', 'Worldwide first']);
+  // No region given: the worldwide order, as before.
+  assert.deepEqual(topRegionServices(results, 3).map(s => s.name), ['Worldwide first', 'No country rank', 'Big at home']);
+});
+
 test('setup is two steps, and the switching-apps branch shares the first', () => {
   assert.equal(ONBOARDING_PROGRESS_TOTAL, 2);
   assert.deepEqual(ONBOARDING_PROGRESS, { seed: 1, import: 1, services: 2 });

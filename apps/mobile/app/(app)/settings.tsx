@@ -1609,7 +1609,11 @@ function LiveSettingsScreen() {
 
       {/* Fixed blurred header */}
       <GlassHeader scrollY={glass.scrollY} height={HEADER_H}>
-        <ScreenHeaderBar title="Settings" showSearch={false} />
+        {/* Under Stage B this screen is hosted by SettingsStageB, which draws its
+            Back button in the header's left slot. Stage B's header puts the bell
+            there too, so the two sat on top of each other (seen on an iPhone,
+            22 Dec 2026). The bell is left out while hosted. */}
+        <ScreenHeaderBar title="Settings" showSearch={false} showNotifications={!STAGE_B_ENABLED} />
       </GlassHeader>
 
       {/* Modals */}

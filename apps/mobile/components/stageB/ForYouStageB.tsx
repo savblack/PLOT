@@ -81,7 +81,7 @@ export default function ForYouStageB() {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { open: openPanel } = useMediaPanel();
-  const { watchlist, watching, history, profile, userId } = useAppData();
+  const { watchlist, watching, history, profile, userId, screenReadOnly } = useAppData();
 
   const listsReady = !history.loading && !watchlist.loading && !watching.loading;
   const recs = useRecommendationShelves({
@@ -197,12 +197,17 @@ export default function ForYouStageB() {
     // The Premium controls share one spark at the end of the tabs.
     ...(premium ? [] : [{ id: 'controls', label: '', selected: false, locked: true, spoken: F.controlLocked(F.moreControl), onPress: () => onControl(PHONE_CONTROLS[0]) }]),
   ];
-  const actions: FeedAction[] = quiet ? [] : [
+  const allActions: FeedAction[] = quiet ? [] : [
     { icon: 'check', label: F.seen, spoken: F.seenLabel(title), onPress: feed.seen, disabled: feed.busy },
     { icon: 'bookmark', label: state.saved ? F.saved : HOME_STAGE_B.feed.save, spoken: state.saved ? F.saved : F.wantLabel(title), onPress: state.saved ? feed.undoWant : feed.want, disabled: feed.busy, filled: !!state.saved },
     { icon: 'upload', label: HOME_STAGE_B.feed.share, spoken: F.shareLabel(title), onPress: () => shareCurrent(current.item.id, current.item.media_type, title) },
     { icon: 'close', label: F.notForMe, spoken: F.notForMeLabel(title), onPress: feed.notForMe },
   ];
+  // Movies and TV read-only on the free plan: no Seen it and no Save, as on the
+  // title page (the database refuses both). Taking a saved pick off stays.
+  const actions = screenReadOnly
+    ? allActions.filter(action => action.icon !== 'check' && (action.icon !== 'bookmark' || state.saved))
+    : allActions;
 
   let toast: ReactNode = null;
   if (feed.toast) {

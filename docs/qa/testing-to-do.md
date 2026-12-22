@@ -1,5 +1,7 @@
 # Testing to do
 
+An agent ran the iPhone app in a simulator on 2026-12-22. What it saw, and what it could not reach, is in [test-pass-2026-12-22-iphone.md](test-pass-2026-12-22-iphone.md).
+
 Things that need a person, because an agent cannot pass the sign-up captcha, sign in as someone, or pay.
 Tick an item when it is done and add the date. Add new items at the top.
 
@@ -20,10 +22,10 @@ Why: an agent used the web app in a browser from sign-up to paying and cancellin
 
 Why: Premium themes, app icons and pinned shelves were switched back on (#2068), and the leftover raw colours were moved to shared tokens (#2051, #2072). Web was checked by comparing screenshots. Nobody has seen these on an iPhone yet; they first appear in the next TestFlight build after 1.9.0 (19).
 
-- [ ] Home, Calendar, Search: the frosted bottom bar and the describe bar look right in Light and Dark. In Light the bar should look warm, not grey.
-- [ ] Settings, Themes: as a Premium account pick a theme and check the bars, tags and buttons follow it, in Light and Dark. As a Free account tap a locked theme and check the upgrade sheet opens with themes wording.
-- [ ] Settings, App icon (Premium): pick each icon and check the Home Screen icon changes. If it says icon switching needs the next app build, tell the agent which build you have.
-- [ ] Pinned shelves on Home and custom artwork: as Premium, pin a list and set artwork. As Free, check the upgrade sheet opens.
+- [ ] Home, Calendar, Search: the frosted bottom bar and the describe bar look right in Light and Dark. In Light the bar should look warm, not grey. (Partly done 2026-12-22 on a simulator: Home and Calendar looked right in Light and Dark, Search in Light only. A real phone has not been checked.)
+- [ ] Settings, Themes: as a Premium account pick a theme and check the bars, tags and buttons follow it, in Light and Dark. As a Free account tap a locked theme and check the upgrade sheet opens with themes wording. (Partly done 2026-12-22 on a simulator: the Free upgrade sheet opened, and a Premium account's Sage theme applied in Dark. Other themes and Light were not checked.)
+- [ ] Settings, App icon (Premium): pick each icon and check the Home Screen icon changes. If it says icon switching needs the next app build, tell the agent which build you have. (2026-12-22: a simulator cannot show the Home Screen icon change, so this still needs a phone. A Free account tapping a Premium icon gets a note, not the upgrade sheet.)
+- [ ] Pinned shelves on Home and custom artwork: as Premium, pin a list and set artwork. As Free, check the upgrade sheet opens. (2026-12-22: this cannot pass yet. Neither feature does anything in the redesigned iPhone app. See problem 2 in [test-pass-2026-12-22-iphone.md](test-pass-2026-12-22-iphone.md).)
 - [ ] Calendar: under a Premium theme the "now" tag takes the theme colour. On Light and Dark it should look as before.
 - [ ] Sign-in screen: it still uses nine cool-grey colours (blue-tinged black and white) that were left alone on purpose, so it looks slightly different from the rest of the app. Say whether to move it to the warm colours. This is your call.
 - [ ] Sign-in screen: check the Google "G", and the amber warning notice (try a wrong password).

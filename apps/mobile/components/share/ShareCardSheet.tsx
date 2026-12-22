@@ -158,16 +158,18 @@ function LiveShareCardSheet({
                 </Pressable>
               )}
               <View
-                style={[styles.preview, { width: previewW, height: previewH }, !card.available && styles.previewLocked]}
+                style={[styles.preview, { width: previewW, height: previewH }]}
                 accessibilityLabel={T.cardOf(index + 1, cards.length)}
               >
-                <View style={{ width: size.width, height: size.height, transform: [{ scale }], transformOrigin: 'top left' }}>
+                <View style={[{ width: size.width, height: size.height, transform: [{ scale }], transformOrigin: 'top left' }, !card.available && styles.previewLocked]}>
                   <ShareCardView card={card} format={format} width={size.width} />
                 </View>
                 {!card.available && (
                   <View style={styles.lock}>
-                    <Text style={styles.lockTitle}>{T.locked}</Text>
-                    <Text style={styles.lockLine}>{unlockLine(card)}</Text>
+                    <View style={styles.lockNote}>
+                      <Text style={styles.lockTitle}>{T.locked}</Text>
+                      <Text style={styles.lockLine}>{unlockLine(card)}</Text>
+                    </View>
                   </View>
                 )}
               </View>
@@ -292,13 +294,24 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   },
   arrowOff: { opacity: 0.35 },
   preview: { overflow: 'hidden', borderRadius: 14 },
-  previewLocked: { opacity: 0.45 },
+  // Only the sample card fades. The "Not yet" note used to fade with it and sat
+  // straight on the sample's own words, so neither could be read.
+  previewLocked: { opacity: 0.25 },
   lock: {
     ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
     padding: spacing.lg,
+  },
+  lockNote: {
+    alignItems: 'center',
     gap: spacing.xs,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radii.lg,
+    backgroundColor: colors.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
   },
   lockTitle: { fontFamily: fontFamily.display, fontSize: fontSize.lg, color: colors.textPrimary },
   lockLine: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, color: colors.textSecondary, textAlign: 'center' },
