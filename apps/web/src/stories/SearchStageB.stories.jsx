@@ -26,7 +26,7 @@ const GENRES = { 18: 'Drama', 9648: 'Mystery', 16: 'Animation' };
 // the real one (@plot/core/searchMatches.js); the titles are made up.
 const FITS = [movie(21, 'Two Left Feet'), movie(22, 'The Wrong Wedding'), movie(23, 'Lunch Break'), movie(24, 'Second Cousins'), movie(25, 'Off Season')];
 // Found by name, for the sentences below.
-const NAMED = [movie(31, 'Scary Movie', '2000'), movie(32, 'Scary Movie 2', '2001'), movie(33, 'American Film', '1985'), movie(34, 'The Lego Movie', '2014')];
+const NAMED = [movie(31, 'Scary Movie', '2000'), movie(32, 'Scary Movie 2', '2001'), movie(33, 'American Movie', '1985'), movie(34, 'The Lego Movie', '2014')];
 
 function Preview({ trending = 'ready', startQuery = '', titles = TITLES, fits = [] }) {
   const [query, setQuery] = useState(startQuery);
@@ -113,7 +113,7 @@ export const NameOrRequest = {
     const byName = canvas.getByRole('heading', { name: S.byName });
     await expect(matches.compareDocumentPosition(byName) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await expect(canvas.getByRole('button', { name: S.open('Two Left Feet') })).toBeInTheDocument();
-    await expect(canvas.getByRole('button', { name: S.open('American Film') })).toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: S.open('American Movie') })).toBeInTheDocument();
 
     // A vague sentence the rules cannot read enough of: nothing extra, and no
     // line saying so.
