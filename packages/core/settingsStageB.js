@@ -2,6 +2,7 @@
 // part of the address leads. DOM-free, so web (SettingsStageB.jsx) and iPhone
 // can draw the same page. Nothing here saves anything: the rows are named,
 // and the app decides what a tap does with the saves Settings already has.
+import { APP_HINTS } from './copy/appHints.js';
 import { SETTINGS_STAGE_B } from './copy/settingsStageB.js';
 import { SETTINGS_VIEW } from './copy/settingsView.js';
 import { regionName } from './regions.js';
@@ -136,10 +137,18 @@ export function billingNote(billing) {
  * @param {boolean} [state.canManage]
  * @param {boolean} [state.billingBusy]
  * @param {string | null} [state.billingNote]  billingNote(): shown under Manage subscription
+ * @param {boolean} [state.themesHint]  appHints.js themesHintShows: "Try themes" under Appearance
  * @returns {SettingsStageBGroup[]}
  */
-export function settingsStageBGroups({ email = '', region = null, themeMode = 'system', track = null, canManage = false, billingBusy = false, billingNote: note = null } = {}) {
-  const appearance = (only) => ({ id: 'appearance', kind: 'value', label: C.rows.appearance, value: SETTINGS_VIEW.appearance.modes[themeMode] ?? SETTINGS_VIEW.appearance.modes.system, only });
+export function settingsStageBGroups({ email = '', region = null, themeMode = 'system', track = null, canManage = false, billingBusy = false, billingNote: note = null, themesHint = false } = {}) {
+  // themesHint: every theme is open in the 14 days and Themes has not been
+  // opened yet (appHints.js themesHintShows), so the row says so.
+  const appearance = (only) => ({
+    id: 'appearance', kind: 'value', label: C.rows.appearance,
+    value: SETTINGS_VIEW.appearance.modes[themeMode] ?? SETTINGS_VIEW.appearance.modes.system,
+    ...(themesHint ? { note: APP_HINTS.tryThemes } : {}),
+    only,
+  });
   const more = (id, only) => ({ id: `more-${id}`, kind: 'action', label: C.moreSections[id], only });
   return finish([
     {

@@ -4,7 +4,7 @@ import test from 'node:test';
 import { configure } from '../../config.js';
 import {
   TYPE_GROUPS, typeGroupFor, typeAccess, canTrack, loadFreeType, chooseFreeType, isReadOnlyRefusal,
-  freePlanAccess, loadFreePlan, forgetFreePlan, planDate, screenReadOnly, hidesTrackControls, premiumExtrasOn,
+  freePlanAccess, loadFreePlan, forgetFreePlan, planDate, screenReadOnly, hidesTrackControls, premiumExtrasOn, premiumExtrasStatus,
 } from '../../freeType.js';
 import { on, FREE_PLAN_CHANGED_EVENT, NOTICE_EVENT } from '../../events.js';
 import { reportActionFailure, readOnlyRefusalMessage, FAILED_ACTIONS } from '../../actionFailures.js';
@@ -425,6 +425,25 @@ test('Premium extras are on for members and inside the 14 days, and off quietly 
   assert.equal(canUseFamily('sage', premiumExtrasOn(false, over), true), false);
   assert.equal(effectiveFamily('sage', premiumExtrasOn(false, over), true), 'default');
   assert.equal(effectiveFamily('sage', premiumExtrasOn(false, null, { planPending: true }), true), 'sage');
+});
+
+test('premiumExtrasStatus: "ended" only when the database says the 14 days are over and nobody says Premium', () => {
+  const trial = { freeType: null, trialEndsAt: '2027-01-01T00:00:00Z', trialEnded: false, premium: false, picked: false };
+  const over = { ...trial, trialEnded: true, freeType: 'screen' };
+  const overNoPick = { ...trial, trialEnded: true };
+  const pickedEarly = { ...trial, freeType: 'books', picked: true };
+  const ruleOff = { freeType: null, trialEndsAt: null, trialEnded: false, premium: false, picked: true };
+  assert.equal(premiumExtrasStatus(true, null), 'on');
+  assert.equal(premiumExtrasStatus(false, trial), 'on');
+  assert.equal(premiumExtrasStatus(false, { ...over, premium: true }), 'on');
+  assert.equal(premiumExtrasStatus(false, over), 'ended');
+  assert.equal(premiumExtrasStatus(false, overNoPick), 'ended');
+  assert.equal(premiumExtrasStatus(false, pickedEarly), 'ended');
+  // Not known, or nothing says the days ran out: never "ended".
+  assert.equal(premiumExtrasStatus(null, over), 'unknown');
+  assert.equal(premiumExtrasStatus(false, null, { planPending: true }), 'unknown');
+  assert.equal(premiumExtrasStatus(false, null), 'off', 'no plan (rule off, or not read) clears nothing');
+  assert.equal(premiumExtrasStatus(false, ruleOff), 'off');
 });
 
 test('the day-15 question is asked once, until it is answered or put away', async () => {

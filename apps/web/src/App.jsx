@@ -35,7 +35,7 @@ import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
 import { COMMON } from './copy/common.js';
 import NoticeToast from './components/NoticeToast.jsx';
 import { useFreePlan } from '@plot/core/useFreePlan.js';
-import { screenReadOnly as isScreenReadOnly, premiumExtrasOn } from '@plot/core/freeType.js';
+import { screenReadOnly as isScreenReadOnly, premiumExtrasOn, premiumExtrasStatus } from '@plot/core/freeType.js';
 import EpisodeAlertsPrompt from './components/EpisodeAlertsPrompt.jsx';
 import StreakToast from './components/StreakToast.jsx';
 import { FollowToastHost } from './components/PeopleFollow.jsx';
@@ -205,8 +205,14 @@ export default function App() {
     ? premiumExtrasOn(profile ? isPremiumProfile(profile) : null, freePlan, { planPending: freePlanPending })
     : (loading ? null : false);
   const premiumThemes = premiumExtras === true;
+  // 'ended' (the 14 days over without Premium, by the plan the database
+  // returned) clears a Premium theme back to the default for good.
+  const premiumExtrasNow = user && profile
+    ? premiumExtrasStatus(isPremiumProfile(profile), freePlan, { planPending: freePlanPending })
+    : 'unknown';
   const { mode: themeMode, family: themeFamily, setMode: setThemeMode, setFamily: setThemeFamily } = useTheme({
     isPremium: premiumExtras,
+    planStatus: premiumExtrasNow,
   });
 
   // Media panel state
