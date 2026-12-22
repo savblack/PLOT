@@ -50,6 +50,9 @@ export const Months = { render: () => <Preview /> };
 export const Loading = { render: () => <Preview loading /> };
 export const Empty = { render: () => <Preview entries={[]} /> };
 export const LongHistory = { render: () => <Preview entries={LONG} /> };
+// What an import that knows no watch dates leaves (a Letterboxd ratings file): listed last, with no date made up.
+const UNDATED = [watched(30, 'Slow Trains', null, 6), watched(31, 'Borrowed Time', null, 6)];
+export const NoWatchDate = { render: () => <Preview entries={[...ENTRIES, ...UNDATED]} /> };
 
 const titles = (canvasElement) => [...canvasElement.querySelectorAll('.hs-row-title')].map(el => el.textContent);
 
@@ -114,5 +117,21 @@ export const NothingLogged = {
     const canvas = within(canvasElement);
     await expect(canvas.getByText(H.empty.title)).toBeInTheDocument();
     await expect(canvasElement.querySelector('.hs-card')).toBeNull();
+  },
+};
+
+export const TitlesWithNoWatchDate = {
+  tags: ['interaction-test'],
+  render: () => <Preview entries={UNDATED} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // A history of nothing but undated titles is not empty: they are listed in one card.
+    await expect(canvas.queryByText(H.kindEmpty.title)).toBeNull();
+    await expect(canvas.getByRole('heading', { name: H.monthHeading(H.undated, 2) })).toBeInTheDocument();
+    await expect(titles(canvasElement)).toEqual(['Slow Trains', 'Borrowed Time']);
+    // No day is shown, because none is known.
+    await expect(canvas.getAllByText(H.watchedOn(''))).toHaveLength(2);
+    await userEvent.click(canvas.getByRole('button', { name: H.open('Slow Trains') }));
+    await expect(canvas.getByText('opened Slow Trains')).toBeInTheDocument();
   },
 };

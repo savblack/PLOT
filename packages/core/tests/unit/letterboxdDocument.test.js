@@ -243,3 +243,65 @@ test('a Letterboxd watchlist with unreleased films imports the rest and counts w
     configure({ importEventsEnabled: false });
   }
 });
+
+test('a ratings file counts each film once: two films are two titles added, not four', async () => {
+  // Found on 2026-12-22: a two-film ratings.csv ended "4 titles added". Each
+  // row is a rating and a watch of one film, and both saves were counted.
+  const { prepareImportFiles } = await import('../../importDocument.js');
+  const { writeImportDocument } = await import('../../importPipeline.js');
+  const { settleBackgroundWrite } = await import('../../importBackground.js');
+  // Catalog identities come from captured TMDB responses, never invented.
+  const matches = JSON.parse(readFileSync(new URL('../support/tmdbImportMatches.json', import.meta.url), 'utf8')).results;
+  const saved = new Set();
+  const calls = [];
+  // Like the database: a source key already held is a duplicate, not a second row.
+  const keep = keys => {
+    const fresh = keys.filter(key => !saved.has(key));
+    fresh.forEach(key => saved.add(key));
+    return { data: { inserted: fresh.length, duplicates: keys.length - fresh.length }, error: null };
+  };
+  configure({ importEventsEnabled: true, importAnnotationsEnabled: true, supabaseClient: {
+    rpc: async (name, { p_records }) => {
+      calls.push(name);
+      return keep(p_records.map(record => (name === 'import_watch_events' ? record.event.source_key : record.source_key)));
+    },
+    from() { assert.fail('No direct title-level writes'); },
+  } });
+  try {
+    const { entries } = prepareImportFiles('letterboxd', [{ name: 'ratings.csv', text: fixture('ratings') }]);
+    assert.equal(entries.length, 4);
+    // Both records of a film resolve to the same title.
+    const films = [...new Set(entries.map(row => row.externalIds.letterboxd))];
+    const resolved = entries.map(row => {
+      const match = matches[films.indexOf(row.externalIds.letterboxd)];
+      return { ...row, status: 'matched', tmdbId: match.id, mediaType: 'movie', tmdbTitle: match.title };
+    });
+
+    const first = await writeImportDocument({ userId: 'owner', resolved, summaryRows: [] });
+    // Four entries saved (the import page's own line counts entries)...
+    assert.deepEqual([first.inserted, first.duplicates, first.failed], [4, 0, 0]);
+    assert.deepEqual(first.annotations, { inserted: 2, duplicates: 0, failed: 0 });
+    assert.deepEqual(calls, ['import_watch_events', 'import_saved_annotations']);
+    // ...which are two titles: a rating beside its film's watch is not a second title.
+    assert.deepEqual([first.titles, first.titleDuplicates], [2, 0]);
+    // What the background worker writes on the job, and "N titles added" reads back.
+    assert.deepEqual(settleBackgroundWrite(first), { retry: false, imported: 2, duplicates: 0, failed: 0 });
+
+    // The same file again adds nothing: two films already there, not four.
+    const again = await writeImportDocument({ userId: 'owner', resolved, summaryRows: [] });
+    assert.deepEqual([again.inserted, again.duplicates, again.titles, again.titleDuplicates], [0, 4, 0, 2]);
+    assert.deepEqual(settleBackgroundWrite(again), { retry: false, imported: 0, duplicates: 2, failed: 0 });
+    // A write run again after a passing failure: what the first run saved is still the total, counted once.
+    assert.deepEqual(settleBackgroundWrite(again, { savedEarlier: 2 }), { retry: false, imported: 2, duplicates: 0, failed: 0 });
+
+    // A rating with no watch of its title in the import is still one title.
+    saved.clear();
+    const ratingsOnly = await writeImportDocument({ userId: 'owner', resolved: resolved.filter(row => row.annotation), summaryRows: [] });
+    assert.deepEqual([ratingsOnly.inserted, ratingsOnly.titles, ratingsOnly.failed], [2, 2, 0]);
+
+    // A write with no ratings or reviews carries no title count; its entries are its titles, as before.
+    assert.deepEqual(settleBackgroundWrite({ inserted: 5, duplicates: 1, failed: 0 }), { retry: false, imported: 5, duplicates: 1, failed: 0 });
+  } finally {
+    configure({ importEventsEnabled: false, importAnnotationsEnabled: false });
+  }
+});
