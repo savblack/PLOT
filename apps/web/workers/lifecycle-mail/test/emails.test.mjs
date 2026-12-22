@@ -9,7 +9,9 @@ const textOf = (html) => html
   .replace(/<!--\[if mso\]>[\s\S]*?<!\[endif\]-->/g, ' ')
   .replace(/<style[\s\S]*?<\/style>/g, ' ')
   .replace(/<[^>]+>/g, ' ')
-  .replaceAll('&#39;', "'").replaceAll('&quot;', '"').replaceAll('&amp;', '&').replaceAll('&middot;', ' ')
+  .replaceAll('&#39;', "'").replaceAll('&quot;', '"').replaceAll('&middot;', ' ')
+  // Last, so "&amp;quot;" cannot turn into a quote.
+  .replaceAll('&amp;', '&')
   .replace(/\s+/g, ' ');
 
 test('there are seven emails: one per step, plus the Premium welcome', () => {

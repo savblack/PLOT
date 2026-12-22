@@ -221,7 +221,7 @@ test('a run that cannot start raises the alarm; a clean run does not', async () 
 
 test('an alarm that cannot reach Resend does not crash the run', async () => {
   const brevo = fakeBrevo([]);
-  const fetchImpl = (url, init) => (String(url).includes('resend.com') ? Promise.reject(new Error('network')) : brevo.fetch(url, init));
+  const fetchImpl = (url, init) => (new URL(url).hostname === 'api.resend.com' ? Promise.reject(new Error('network')) : brevo.fetch(url, init));
   const summary = await runAndReport({ ...baseEnv, BREVO_API_KEY: '' }, { now, fetchImpl });
   assert.deepEqual(summary.alert, { sent: false, error: 'resend unreachable' });
 });
