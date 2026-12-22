@@ -10,8 +10,7 @@
  *      floating tab bar uses (app/(app)/_layout.tsx).
  *   3. Reduce Transparency on: a solid surface on a hairline, no glass.
  *
- * `tint` lays a pale wash of a role colour into the glass (a tip: the pink
- * accent or the sage). Text on it stays the theme's charcoal or cream ink, so
+ * `tint` lays a pale wash of the pink accent into the glass (Home's tips). Text on it stays the theme's charcoal or cream ink, so
  * it reads in Light and Dark. No shadow: the glass is the edge.
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -21,7 +20,7 @@ import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { useTheme } from '../contexts/ThemeContext';
 import { alpha, stageBGlass, type Palette } from '../lib/tokens';
 
-export type GlassTint = 'accent' | 'sage' | null;
+export type GlassTint = 'accent' | null;
 
 /** Reduce Transparency, kept current while the screen is up. */
 export function useReduceTransparency(): boolean {
@@ -47,7 +46,6 @@ function liquidGlass(): boolean {
 /** The wash a tint puts in the glass, and the solid colour it becomes without glass. */
 function tintColours(colors: Palette, tint: GlassTint, dark: boolean): { wash: string; solid: string } | null {
   if (tint === 'accent') return { wash: alpha(colors.accentFill, dark ? 0.16 : 0.22), solid: colors.accentDim };
-  if (tint === 'sage') return { wash: alpha(colors.accentSecondaryFill, dark ? 0.16 : 0.4), solid: colors.accentSecondaryDim };
   return null;
 }
 

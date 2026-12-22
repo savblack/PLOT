@@ -101,18 +101,10 @@ const THEMES = '/(app)/themes';
 const SEARCH = '/(app)/search';
 
 /**
- * The tint in a tip's glass. "Make Plot yours" takes the pale pink accent, the
- * others the sage (web is settling the same choice on #2107: change it here).
+ * The tint in a tip's glass: the pale pink accent for every tip, in Light and
+ * Dark (Savannah, 23 Dec 2026: no sage for tips).
  */
-const HINT_TINTS: Record<AppHintId, GlassTint> = {
-  'make-plot-yours': 'accent',
-  search: 'sage',
-  'describe-search': 'sage',
-  import: 'sage',
-  rate: 'sage',
-  library: 'sage',
-  reminders: 'sage',
-};
+const HINT_TINT: GlassTint = 'accent';
 
 const FIRST_WEEK_ROUTES: Record<PremiumFirstWeekCardId, string> = {
   theme: '/(app)/themes',
@@ -543,7 +535,7 @@ function HintCard({ hint, busy, onAction, onDismiss }: { hint: AppHint; busy: bo
   const copy = APP_HINTS.hints[hint.id];
   const body = typeof copy.body === 'function' ? copy.body(hint.subject?.title ?? '') : copy.body;
   return (
-    <GlassSurface tint={HINT_TINTS[hint.id]} radius={20} style={styles.hint}>
+    <GlassSurface tint={HINT_TINT} radius={20} style={styles.hint}>
       <View style={styles.head}>
         <View style={styles.headText}>
           <Text style={styles.hintTitle} accessibilityRole="header">{copy.title}</Text>
