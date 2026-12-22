@@ -37,6 +37,7 @@
 import PostHog from 'posthog-react-native';
 import { AppState, Platform } from 'react-native';
 import { EVENTS } from '@plot/core/analyticsEvents.js';
+import { analyticsDecision, deviceTimeZone } from '@plot/core/analyticsConsent.js';
 import { createScreenTracker } from './screenName';
 
 export { EVENTS };
@@ -75,7 +76,13 @@ function withPostHog(fn: (ph: PostHog) => void) {
  */
 function analyticsAllowed() {
   if (process.env.EXPO_PUBLIC_POSTHOG_FORCE === '1') return true;
-  return !(typeof __DEV__ !== 'undefined' && __DEV__);
+  if (typeof __DEV__ !== 'undefined' && __DEV__) return false;
+  // The EU, the EEA, the UK and Switzerland need a yes before anything is
+  // counted, and the iPhone app has no way to ask yet (the first-open sheet
+  // and the Settings switch are on hold). Until it does, a device in one of
+  // those regions sends nothing. Same rule as the web gate, read from the
+  // device's time zone. When the sheet ships, pass the saved answer as `choice`.
+  return analyticsDecision({ choice: null, timeZone: deviceTimeZone() }).enabled;
 }
 
 /**

@@ -462,7 +462,7 @@ const kicker = (p: Pick<FeedPost, 'post_type' | 'payload'>, featured = false, sh
 // as the app and marketing site, with cross_subdomain_cookie so a visit here
 // joins the same landing → signup funnel. The ?v= is a cache bust: bump it
 // when either file changes.
-const WHATS_ON_JS_VERSION = '20261213';
+const WHATS_ON_JS_VERSION = '20261222';
 const ANALYTICS_SCRIPT = `<script src="${SITE}/js/whats-on-head.js?v=${WHATS_ON_JS_VERSION}"></script>`;
 
 const SHORT_CACHE = 'public, s-maxage=3600, stale-while-revalidate=86400';
@@ -496,7 +496,10 @@ ${head}
        charcoal ink, the pink is a FILL behind charcoal text only. */
     --ink: #292924; --paper: #f1e9dc; --bg: #f8f2ea; --fill: #ff88c8; --fill-hover: #ff9fd3;
     --accent: #E05578; --sage: #dbe1b0;
-    --mut: #5f5a52; --faint: #8a847a; --hair: rgba(41,41,36,0.12);
+    /* --faint carries small text (the "Holding" chart label, a chart row's kind),
+       so it is the app's muted text (colors.light.textMuted, 5.18:1 on --bg).
+       It was #8a847a, 3.33:1. */
+    --mut: #5f5a52; --faint: #6b655d; --hair: rgba(41,41,36,0.12);
     --display: 'Gabarito', 'DM Sans', system-ui, sans-serif;
     --ease: cubic-bezier(0.23, 1, 0.32, 1);
     /* Roles dark mode needs: text on the pink and sage fills (charcoal in both
@@ -1376,7 +1379,7 @@ const subscribeForm = (placement: string) => `
 <aside class="nlsub card r4" id="newsletter">
   <div class="nlsub-copy">
     <span class="nlsub-title">What to watch, sorted</span>
-    <span class="nlsub-sub">The week's good stuff handpicked and delivered directly to your inbox.</span>
+    <span class="nlsub-sub">The week's good stuff handpicked and delivered directly to your inbox. We'll email you a link to confirm, and you can unsubscribe anytime. <a href="/privacy">Privacy Policy</a></span>
   </div>
   <form class="nlsub-form" id="nlForm" data-placement="${esc(placement)}">
     <input type="email" name="email" placeholder="your@email.com" required autocomplete="email" aria-label="Email address">
@@ -1398,7 +1401,7 @@ const closerSection = (placement: string) => `
     <p class="wcl-sub">Free forever. Premium when you want more.</p>
     <a class="wcl-cta" href="${APP}/signup?src=${esc(placement)}_closer" data-cta="${esc(placement)}_closer">Start tracking</a>
     <div class="wcl-mail">
-      <span class="wcl-hint">Want more? Get movie and TV updates by email.</span>
+      <span class="wcl-hint">Want more? Get movie and TV updates by email. We'll email you a link to confirm, and you can unsubscribe anytime. <a href="/privacy">Privacy Policy</a></span>
       <form class="wcl-form" id="nlForm" data-placement="${esc(placement)}_closer">
         <input type="email" name="email" placeholder="your@email.com" required autocomplete="email" aria-label="Email address">
         <input type="text" name="website" class="nlsub-hp" tabindex="-1" autocomplete="off" aria-hidden="true">
@@ -1465,10 +1468,13 @@ const SUBSCRIBE_CSS = `
   .nlsub-copy { display: flex; flex-direction: column; gap: 6px; }
   .nlsub-title { font-family: var(--display); font-weight: 700; letter-spacing: -0.03em; font-size: 1.4rem; line-height: 1; }
   .nlsub-sub { color: var(--mut); font-size: 0.92rem; }
+  .nlsub-sub a, .wcl-hint a { color: inherit; text-decoration: underline; }
   .nlsub-form { display: flex; gap: 6px; margin-top: 16px; align-items: center; background: var(--bg); border-radius: 9999px; padding: 5px 5px 5px 16px; }
   .nlsub-form input[type=email] { flex: 1 1 120px; min-width: 0; padding: 8px 0; border: 0; font: inherit; font-size: 0.9rem; color: var(--ink); background: transparent; }
   .nlsub-form input[type=email]:focus { outline: none; }
-  .nlsub-form button { padding: 9px 16px; border: 0; border-radius: 9999px; background: var(--fill); color: var(--ink); font: inherit; font-size: 0.85rem; font-weight: 500; cursor: pointer; transition: background 0.2s; white-space: nowrap; }
+  /* The field has no outline of its own, so the pill shows where focus is (as .wsearch does). */
+  .nlsub-form:focus-within { box-shadow: 0 0 0 2px var(--ink); }
+  .nlsub-form button { padding: 9px 16px; border: 0; border-radius: 9999px; background: var(--fill); color: var(--on-fill); font: inherit; font-size: 0.85rem; font-weight: 500; cursor: pointer; transition: background 0.2s; white-space: nowrap; }
   .nlsub-form button:hover { background: var(--fill-hover); }
   .nlsub-form button:disabled { opacity: 0.5; cursor: default; }
   .nlsub-hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
@@ -1488,15 +1494,16 @@ const SUBSCRIBE_CSS = `
   .wcl-headline { font-family: var(--display); font-weight: 700; letter-spacing: -0.03em; font-size: clamp(2.5rem, 5.5vw, 4.5rem); line-height: 0.86; margin-bottom: 1.1rem; }
   .wcl-headline em { font-style: normal; }
   .wcl-sub { font-size: 1.05rem; font-weight: 300; color: var(--mut); max-width: 44ch; margin: 0 auto 1.6rem; line-height: 1.5; }
-  .wcl-cta { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 28px; border-radius: 9999px; background: var(--fill); color: var(--ink); font-weight: 600; font-size: 1rem; text-decoration: none; transition: background 0.2s; }
+  .wcl-cta { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 28px; border-radius: 9999px; background: var(--fill); color: var(--on-fill); font-weight: 600; font-size: 1rem; text-decoration: none; transition: background 0.2s; }
   .wcl-cta:hover { background: var(--fill-hover); }
   .wcl-mail { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; margin-top: 2.2rem; width: 100%; }
   .wcl-hint { font-size: 0.8rem; font-weight: 300; color: var(--mut); }
   .wcl-form { display: flex; align-items: center; border: 1px solid var(--ink); border-radius: 9999px; padding: 6px; height: 56px; width: 360px; max-width: 100%; }
   .wcl-form input[type=email] { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font: inherit; font-size: 0.88rem; padding: 0 6px 0 16px; color: var(--ink); }
+  .wcl-form:focus-within { box-shadow: 0 0 0 2px var(--ink); }
   .wcl-form input[type=email]::placeholder { color: var(--mut); }
   .nlsub-form input[type=email]::placeholder { color: var(--mut); }
-  .wcl-form button { height: 40px; padding: 0 18px; border: 0; border-radius: 9999px; background: var(--fill); color: var(--ink); font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background 0.2s; }
+  .wcl-form button { height: 40px; padding: 0 18px; border: 0; border-radius: 9999px; background: var(--fill); color: var(--on-fill); font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background 0.2s; }
   .wcl-form button:hover:not(:disabled) { background: var(--fill-hover); }
   .wcl-form button:disabled { opacity: 0.6; cursor: default; }
   .wcl-msg { font-size: 0.78rem; color: var(--mut); min-height: 1.1em; }

@@ -29,6 +29,9 @@
   /* Brand accent — same semantics + value as the app. (CANON colors.light.accent) */
   --accent:          #E05578;
   --accent-dim:      rgba(224,85,120,0.12);
+  /* The accent darkened for small text on cream: 5.12:1 on --bg, where
+     --accent is 3.29:1 and only passes for large text. (CANON colors.light.accentText) */
+  --accent-text:     #B83558;
   /* The accent lightened for text on the charcoal ticker bar. (CANON colors.dark.accent) */
   --accent-on-dark:  #F06A88;
   /* Secondary accent — the soft green. (CANON colors.light.accentSecondary) */
@@ -118,6 +121,7 @@
   :root {
     --accent:          #F06A88;   /* colors.dark.accent */
     --accent-dim:      rgba(240,106,136,0.15);
+    --accent-text:     #F06A88;   /* colors.dark.accentText */
     --accent-2:        #C9D48A;   /* colors.dark.accentSecondary */
     --ink:             #191919;   /* dark fills: one step above the ground */
     --ink-hover:       #242424;

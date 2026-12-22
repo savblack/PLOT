@@ -6,13 +6,16 @@
    byte-identical copy at apps/web/public/boot/analytics-gate.js.
    apps/web/tests/unit/analyticsGateParity.test.js fails when the two differ.
 
-   Three reasons analytics stays off, kept apart on purpose:
+   Four reasons analytics stays off, kept apart on purpose:
 
    - The visitor said no. Cookie plot_dnt=1, set by "Decline", by the
      privacy page, or by visiting once with ?dnt=1.
    - The visitor has not been asked yet and their device looks like it is in
      the EU, the EEA, the UK or Switzerland. Nothing loads until they press
      Accept (cookie plot_dnt=0). Everyone else is on unless they say no.
+   - The browser sends the Global Privacy Control signal and the visitor has
+     given no answer of their own. That counts as a no, everywhere, with no
+     question asked. An explicit yes on the privacy page still wins.
    - This is not a production host. One PostHog project and one GA property
      serve every environment, so localhost and *.pages.dev previews never
      report.
@@ -93,20 +96,24 @@
   var preview = params.get('consent') === 'card';
 
   var choice = saved();
-  var pending = choice === null && consentZone(timeZone());
+  // Global Privacy Control: a browser-wide "do not sell or share". Read once.
+  var gpc = false;
+  try { gpc = navigator.globalPrivacyControl === true; } catch { /* no navigator */ }
+  function signalled() { return gpc && choice === null; }
+  var pending = choice === null && !gpc && consentZone(timeZone());
   var queue = [];
 
   function publish() {
     // PLOT_DNT is the visitor's own no. PLOT_ANALYTICS_OFF is every reason.
     window.PLOT_DNT = choice === '1';
     window.PLOT_CONSENT_PENDING = pending;
-    window.PLOT_ANALYTICS_OFF = choice === '1' || pending || !production;
+    window.PLOT_ANALYTICS_OFF = choice === '1' || pending || signalled() || !production;
   }
   function run(start) {
     try { start(); } catch { /* analytics must never break the page */ }
   }
   publish();
-  if (choice === '1') forget();
+  if (choice === '1' || signalled()) forget();
 
   window.plotAnalytics = function (start) {
     if (typeof start !== 'function') return;
@@ -116,7 +123,7 @@
 
   window.plotAnalyticsChoice = {
     /* 'on' or 'off': what this browser has settled on, whatever the host. */
-    state: function () { return choice === '1' || pending ? 'off' : 'on'; },
+    state: function () { return choice === '1' || pending || signalled() ? 'off' : 'on'; },
     pending: function () { return pending; },
     allow: function () {
       save('0');

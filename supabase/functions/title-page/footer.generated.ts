@@ -11,7 +11,9 @@ export const FOOTER_HTML = `
             <a class="footer-cta" href="https://app.theplot.tv/signup" data-cta="footer">Start tracking</a>
           </div>
         </div>
-        <ul class="footer-links" role="navigation" aria-label="Footer">
+        <!-- The landmark wraps the list: on the <ul> itself it replaced the list role. A div, because nav.css styles every <nav>. -->
+        <div role="navigation" aria-label="Footer">
+        <ul class="footer-links">
           <li><a href="/whats-on" data-cta="footer">What's On</a></li>
           <li><a href="/pricing" data-cta="footer">Pricing</a></li>
           <li><a href="/about" data-cta="footer">About</a></li>
@@ -19,6 +21,7 @@ export const FOOTER_HTML = `
           <li><a href="/support" data-cta="footer">Support</a></li>
           <li><a href="/changelog" data-cta="footer">Changelog</a></li>
         </ul>
+        </div>
       </div>
       <div class="footer-bottom">
         <div class="footer-copy">&copy; 2026 Plot<a href="/privacy" data-cta="footer">Privacy</a><a href="/terms" data-cta="footer">Terms</a><a href="/privacy#analytics" data-cta="footer">Analytics preferences</a></div>

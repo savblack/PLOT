@@ -74,6 +74,8 @@ const titleUrl = ({ tmdb_id, media_type, title } = {}) => {
 };
 // Wrap title text (or a poster <img>) in a link to its title page; falls back to
 // the bare inner HTML when the item can't resolve (never a broken link).
+// A poster passed here is the link's only content, so its alt is the title:
+// with alt="" a screen reader reads the link as a bare address.
 const titleLink = (item, inner, extraStyle = '') => {
   const u = titleUrl(item);
   return u ? `<a href="${u}" style="color:inherit;text-decoration:none;${extraStyle}">${inner}</a>` : inner;
@@ -112,7 +114,7 @@ const chartTwoColumn = (items) => {
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px;"><tr>
       <td width="20" valign="top" style="font-family:${DISPLAY};font-size:19px;font-weight:700;line-height:1;color:${PINK};text-align:center;padding-top:2px;">${i.rank}</td>
       <td width="40" valign="top" style="padding-left:9px;">
-        ${i.poster_path ? titleLink(i, `<img src="${esc(tmdbImg(i.poster_path, 'w92'))}" width="40" height="60" alt="" style="display:block;width:40px;height:60px;object-fit:cover;border-radius:5px;border:1px solid ${HAIR};background:#ececec;">`) : `<div style="width:40px;height:60px;border-radius:5px;background:${INK};"></div>`}
+        ${i.poster_path ? titleLink(i, `<img src="${esc(tmdbImg(i.poster_path, 'w92'))}" width="40" height="60" alt="${esc(i.title)}" style="display:block;width:40px;height:60px;object-fit:cover;border-radius:5px;border:1px solid ${HAIR};background:#ececec;">`) : `<div style="width:40px;height:60px;border-radius:5px;background:${INK};"></div>`}
       </td>
       <td valign="middle" style="padding-left:11px;">
         <div style="font-family:${DISPLAY};font-size:16px;font-weight:600;line-height:1.15;letter-spacing:-0.02em;color:${INK};">${titleLink(i, esc(i.title))}</div>
@@ -146,7 +148,7 @@ const featuredBlock = (f, kicker) => {
   ].filter(Boolean).join(' &middot; ');
   return `
     <tr><td style="padding:28px 32px 0;">
-      ${heroImg ? titleLink(f, `<img src="${esc(heroImg)}" width="536" alt="" style="display:block;width:100%;height:auto;border-radius:12px;border:1px solid ${HAIR};">`, 'display:block;') : ''}
+      ${heroImg ? titleLink(f, `<img src="${esc(heroImg)}" width="536" alt="${esc(f.title)}" style="display:block;width:100%;height:auto;border-radius:12px;border:1px solid ${HAIR};">`, 'display:block;') : ''}
       <div style="font-family:${SANS};font-size:11px;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;color:${PINK};margin-top:18px;">${esc(kicker)}</div>
       <div style="font-family:${DISPLAY};font-size:30px;font-weight:700;line-height:1.05;letter-spacing:-0.03em;color:${INK};margin-top:6px;">${titleLink(f, esc(f.title))}</div>
       ${ratings ? `<div style="font-family:${SANS};font-size:13px;color:${MUT};margin-top:12px;">${ratings}</div>` : ''}
@@ -163,7 +165,7 @@ const weekendBlock = (picks) => {
     <tr><td style="padding:18px 32px 0;">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
         <td width="78" valign="top">
-          ${titleLink(p, `<img src="${esc(tmdbImg(p.poster_path, 'w185'))}" width="78" height="117" alt="" style="display:block;width:78px;height:117px;object-fit:cover;border-radius:8px;border:1px solid ${HAIR};background:#ececec;">`, 'display:block;')}
+          ${titleLink(p, `<img src="${esc(tmdbImg(p.poster_path, 'w185'))}" width="78" height="117" alt="${esc(p.title)}" style="display:block;width:78px;height:117px;object-fit:cover;border-radius:8px;border:1px solid ${HAIR};background:#ececec;">`, 'display:block;')}
         </td>
         <td valign="top" style="padding-left:17px;">
           <div style="font-family:${SANS};font-size:11px;font-weight:700;letter-spacing:0.13em;text-transform:uppercase;color:${PINK};">${esc(p.label)}</div>
@@ -181,7 +183,7 @@ const weekendBlock = (picks) => {
 const streamingGallery = (items) => {
   const cell = (t) => t ? `
     <td width="33.33%" valign="top" style="padding:16px 6px 0;">
-      ${titleLink(t, `<img src="${esc(tmdbImg(t.poster_path, 'w342'))}" width="166" height="249" alt="" style="display:block;width:100%;height:249px;object-fit:cover;border-radius:8px;border:1px solid ${HAIR};background:#ececec;">`, 'display:block;')}
+      ${titleLink(t, `<img src="${esc(tmdbImg(t.poster_path, 'w342'))}" width="166" height="249" alt="${esc(t.title)}" style="display:block;width:100%;height:249px;object-fit:cover;border-radius:8px;border:1px solid ${HAIR};background:#ececec;">`, 'display:block;')}
       <div style="font-family:${DISPLAY};font-size:17px;font-weight:600;line-height:1.15;letter-spacing:-0.02em;color:${INK};margin-top:9px;">${titleLink(t, esc(t.title))}</div>
       <div style="font-family:${SANS};font-size:12px;line-height:1.4;color:${MUT};margin-top:4px;">${t.vote ? `&#9733; ${t.vote.toFixed(1)} &middot; ` : ''}${esc(t.providers[0])}</div>
       ${saveTextLink(t, 12) ? `<div style="margin-top:6px;">${saveTextLink(t, 12)}</div>` : ''}
@@ -228,7 +230,7 @@ const buildHtml = ({ dateLabel, featured, kicker, chart, weekend, streaming }, u
         <div style="font-family:${SANS};font-size:12px;line-height:1.6;color:${FAINT};">
           You're receiving this because you subscribed at theplot.tv.
           <a href="${unsubscribeUrl}" style="color:${FAINT};text-decoration:underline;">Unsubscribe</a><br>
-          Susumu House &middot; Level 1, 63-73 Ann Street, Surry Hills, NSW 2010<br>
+          Susumu House &middot; Level 1, 63-73 Ann Street, Surry Hills, NSW 2010, Australia<br>
           This product uses the TMDB API but is not endorsed or certified by TMDB.
         </div>
       </td></tr>

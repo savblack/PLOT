@@ -57,7 +57,7 @@ export const FOR_YOU = {
   saved: COMMON.saved,
   notForMe: 'Not for me',
   wantLabel: (title) => `Want to watch ${title}`,
-  seenLabel: (title) => `Seen ${title}`,
+  seenLabel: ONBOARDING_FLOW.pick5.seenLabel,
   notForMeLabel: (title) => `${title} is not for me`,
   next: 'next pick',
   previous: 'previous',

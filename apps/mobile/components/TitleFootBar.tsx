@@ -399,7 +399,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   hint: { fontFamily: fontFamily.sans, fontSize: fontSize.xs, color: colors.textMuted },
   headEnd: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 },
   chip: {
-    flexDirection: 'row', alignItems: 'center', gap: 6, height: 30, paddingHorizontal: 10,
+    flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 30, paddingHorizontal: 10,
     borderRadius: radii.pill, backgroundColor: colors.statusWatchedDim, flexShrink: 1,
   },
   chipText: { fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, color: colors.statusWatched, flexShrink: 1 },

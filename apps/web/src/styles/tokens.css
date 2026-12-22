@@ -93,6 +93,17 @@
 
   /* ── Web-only tokens (hand-authored; not shared cross-platform) ── */
 
+  /* Text on its own tint (a "Watching" chip, an error box). The plain token on
+     its 8 to 16% tint measured 3.9 to 4.5:1 in the light themes, under the
+     4.5:1 small text needs. One part in five of the ink brings every pair to
+     4.77:1 or better on every ground in all 12 themes, and keeps the hue.
+     These follow the theme on their own: they are built from its tokens. */
+  --accent-text-on-dim: color-mix(in srgb, var(--accent-text) 80%, var(--text-primary));
+  --accent-secondary-on-dim: color-mix(in srgb, var(--accent-secondary) 80%, var(--text-primary));
+  --status-watched-on-dim: color-mix(in srgb, var(--status-watched) 80%, var(--text-primary));
+  --success-on-dim: color-mix(in srgb, var(--success) 80%, var(--text-primary));
+  --danger-on-dim: color-mix(in srgb, var(--danger) 80%, var(--text-primary));
+
   /* Glass */
   --glass-bg:       rgba(248,242,234,0.86);
   --glass-border:   rgba(41,41,36,0.06);

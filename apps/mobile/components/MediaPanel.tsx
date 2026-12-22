@@ -751,7 +751,7 @@ function AddToListSheet({ item, customLists, topLists, onClose }: {
 
         {!!topLists && !screenReadOnly && (
           <View style={styles.lsTopSection}>
-            <TouchableOpacity style={styles.lsRow} onPress={() => setTopOpen(o => !o)} activeOpacity={0.7}>
+            <TouchableOpacity style={styles.lsRow} onPress={() => setTopOpen(o => !o)} activeOpacity={0.7} accessibilityRole="button" accessibilityState={{ expanded: topOpen }}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.lsName}>{topListType === 'tv' ? MEDIA_PANEL.topFiveTvShows : MEDIA_PANEL.topFiveMovies}</Text>
                 <Text style={styles.lsCount}>{currentRank ? MEDIA_PANEL.currentlyRanked(currentRank) : MEDIA_PANEL.notRanked}</Text>
@@ -770,6 +770,8 @@ function AddToListSheet({ item, customLists, topLists, onClose }: {
                       key={rank}
                       style={[styles.lsTopSlot, isThis && styles.lsTopSlotOn]}
                       activeOpacity={0.7}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: isThis }}
                       onPress={() => {
                         if (isThis) { topLists.removeSlot(topListType, item.id); return; }
                         if (occupant) {
@@ -811,6 +813,8 @@ function AddToListSheet({ item, customLists, topLists, onClose }: {
                 style={styles.lsRow}
                 onPress={() => checked ? removeItem(list.id, item.id, { undo: true, mediaType: item.media_type, title: item.title }) : addItem(list.id, item)}
                 activeOpacity={0.7}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked }}
               >
                 <View style={{ flex: 1 }}>
                   <Text style={styles.lsName} numberOfLines={1}>{list.name}</Text>
@@ -854,6 +858,7 @@ function AddToListSheet({ item, customLists, topLists, onClose }: {
                     key={r}
                     style={styles.lsTopSlot}
                     activeOpacity={0.7}
+                    accessibilityRole="button"
                     onPress={async () => {
                       await topLists.setSlot(topListType, r, moveToPicker.occupant);
                       await topLists.setSlot(topListType, moveToPicker.rank, item);
@@ -1305,7 +1310,7 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
     <AppModal visible transparent animationType="none" onRequestClose={close} statusBarTranslucent>
       {/* Backdrop */}
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: dim }]}>
-        <TouchableOpacity style={styles.overlay} onPress={close} activeOpacity={1} />
+        <TouchableOpacity style={styles.overlay} onPress={close} activeOpacity={1} accessibilityRole="button" accessibilityLabel={COMMON.close} />
       </Animated.View>
 
       <Animated.View style={[styles.panel, { transform: [{ translateY: slideY }], paddingBottom: insets.bottom }]} {...drag.content.panHandlers}>
@@ -1477,6 +1482,7 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
                         {!isMovie && !screenReadOnly && (
                           <TouchableOpacity
                             style={styles.statusOption}
+                            accessibilityRole="button"
                             onPress={() => runStatusAction(async () => {
                               if (isWatching) {
                                 const stopped = await watching.stopWatching(itemId, { undo: true });
@@ -1492,15 +1498,16 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
                             <Text style={styles.statusOptionText}>{MEDIA_PANEL.watching}</Text>
                           </TouchableOpacity>
                         )}
-                        {!screenReadOnly && <TouchableOpacity style={styles.statusOption} onPress={() => runStatusAction(() => markWatchedNow(false))}>
+                        {!screenReadOnly && <TouchableOpacity style={styles.statusOption} accessibilityRole="button" onPress={() => runStatusAction(() => markWatchedNow(false))}>
                           <Text style={styles.statusOptionText}>{MEDIA.watched}</Text>
                         </TouchableOpacity>}
-                        {!screenReadOnly && <TouchableOpacity style={styles.statusOption} onPress={() => runStatusAction(() => markWatchedNow(true))}>
+                        {!screenReadOnly && <TouchableOpacity style={styles.statusOption} accessibilityRole="button" onPress={() => runStatusAction(() => markWatchedNow(true))}>
                           <Text style={styles.statusOptionText}>{MEDIA_PANEL.didntFinish}</Text>
                         </TouchableOpacity>}
                         {(isWatching || watched) && (
                           <TouchableOpacity
                             style={styles.statusOption}
+                            accessibilityRole="button"
                             onPress={() => runStatusAction(async () => {
                               if (isWatching) {
                                 const stopped = await watching.stopWatching(itemId, { undo: true });
@@ -1589,7 +1596,7 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
                         {whereToWatch.streaming.length > 0 && (
                           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm, paddingBottom: spacing.md }}>
                             {whereToWatch.streaming.map(p => (
-                              <TouchableOpacity key={`${p.provider_id}-${p.offerType}`} style={styles.providerChip} activeOpacity={0.7} onPress={() => openOfferChip(p)}>
+                              <TouchableOpacity key={`${p.provider_id}-${p.offerType}`} style={styles.providerChip} activeOpacity={0.7} accessibilityRole="link" onPress={() => openOfferChip(p)}>
                                 {p.logo_path && <Image source={{ uri: p.logo_path.startsWith('http') ? p.logo_path : (logoUrl(p.logo_path, 'w45') ?? '') }} style={styles.providerLogo} resizeMode="contain" />}
                                 <Text style={styles.providerName} numberOfLines={1}>{p.provider_name}</Text>
                               </TouchableOpacity>
@@ -1601,7 +1608,7 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
                             {whereToWatch.streaming.length > 0 && <Text style={styles.providerSublabel}>Rent or Buy</Text>}
                             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm, paddingBottom: spacing.md }}>
                               {whereToWatch.rentBuy.map(p => (
-                                <TouchableOpacity key={`${p.provider_id}-${p.offerType}`} style={[styles.providerChip, styles.providerChipRentBuy]} activeOpacity={0.7} onPress={() => openOfferChip(p)}>
+                                <TouchableOpacity key={`${p.provider_id}-${p.offerType}`} style={[styles.providerChip, styles.providerChipRentBuy]} activeOpacity={0.7} accessibilityRole="link" onPress={() => openOfferChip(p)}>
                                   {p.logo_path && <Image source={{ uri: p.logo_path.startsWith('http') ? p.logo_path : (logoUrl(p.logo_path, 'w45') ?? '') }} style={styles.providerLogo} resizeMode="contain" />}
                                   <Text style={styles.providerName} numberOfLines={1}>{p.provider_name}</Text>
                                 </TouchableOpacity>
@@ -1733,6 +1740,7 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
                     <TouchableOpacity
                       style={styles.trailerCard}
                       activeOpacity={0.85}
+                      accessibilityRole="button"
                       onPress={() => setTrailerPlaying(true)}
                     >
                       {backdropUrl(details?.backdrop_path, 'w780')

@@ -19,6 +19,8 @@ export default function SubTab({ label, active, onPress }: { label: string; acti
       style={styles.subTab}
       onPress={onPress}
       activeOpacity={0.7}
+      accessibilityRole="tab"
+      accessibilityState={{ selected: active }}
     >
       <Text style={[styles.subTabText, active && styles.subTabTextActive]}>{label}</Text>
       <View style={[styles.subTabUnderline, active && styles.subTabUnderlineActive]} />

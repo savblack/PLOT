@@ -45,7 +45,7 @@ export const ABOUT_PAGE = {
         },
         {
           title: "What's On, daily",
-          detail: "What's new and trending on every service, on one page. <a href=\"/whats-on\" data-cta=\"about-features\">Browse What's On</a>",
+          detail: "What's new and trending across the major streaming services, on one page. <a href=\"/whats-on\" data-cta=\"about-features\">Browse What's On</a>",
         },
       ],
       premiumNote: "Free to start. Moving from Letterboxd, Trakt, Netflix or TMDB? Bring your history with you, and confirm every entry before it's saved. Every account starts with 14 days of everything. Premium is $3 a month, or $2 a month paid yearly, and adds unlimited searches, a live calendar subscription and unlimited lists. <a href=\"/pricing\" data-cta=\"about-premium\">See what Premium adds</a>",
@@ -138,12 +138,28 @@ export const ABOUT_PAGE = {
         notice: "This product uses the TMDB API but is not endorsed or certified by TMDB.",
       },
       {
+        name: "JustWatch",
+        notice: "Where to watch data comes from JustWatch, through TMDB.",
+      },
+      {
         name: "TVmaze",
         notice: "Episode air dates use the TVmaze API.",
       },
       {
         name: "OMDb",
         notice: "Critic scores are retrieved through the OMDb API.",
+      },
+      {
+        name: "IGDB",
+        notice: "Game details and cover art come from IGDB.",
+      },
+      {
+        name: "AniList",
+        notice: "Anime and manga data from AniList.",
+      },
+      {
+        name: "Open Library",
+        notice: "Book details and covers come from Open Library.",
       },
     ],
   },

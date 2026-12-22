@@ -23,7 +23,7 @@ export const MODERATION = {
   // The acknowledgement Guideline 1.2 asks for: "timely responses to concerns"
   // starts with telling the reporter it arrived.
   reportSentTitle: 'Report received',
-  reportSentBody: 'Thanks. We review reports within 24 hours.',
+  reportSentBody: 'Thanks. We aim to review reports within 24 hours.',
   alsoBlock: 'Also block this account',
   alsoBlockHint: 'They will not be able to see you or your activity.',
 
