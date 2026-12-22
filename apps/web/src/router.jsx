@@ -9,7 +9,7 @@ import {
   MEDIA_CATALOG_ENABLED, NEW_RELEASES_PAGE_ENABLED, PUBLIC_PROFILES_ENABLED, TALENT_PAGES_ENABLED,
 } from '@plot/core/features.js';
 import {
-  loadHomeStageB, loadLibraryStageB, loadCalendarStageB, loadSearchStageB, loadTonightView, loadListPage,
+  loadHomeStageB, loadLibraryStageB, loadCalendarStageB, loadSearchStageB, loadListPage,
 } from './routeChunks.js';
 
 // The auth entry/exit points must never fail, so they're bundled eagerly (not
@@ -41,7 +41,6 @@ const NewReleasesView = lazy(() => import('./components/NewReleasesView.jsx'));
 const MediaItemPage = lazy(() => import('./components/MediaItemPage.jsx'));
 const ListPage      = lazy(loadListPage);
 const SearchStageB = lazy(loadSearchStageB);
-const TonightView = lazy(loadTonightView);
 const ThemesGallery = lazy(() => import('./components/ThemesGallery.jsx'));
 const YourPeopleView = lazy(() => import('./components/YourPeopleView.jsx'));
 
@@ -147,7 +146,9 @@ const router = createBrowserRouter([
       { path: 'u/:username/lists', element: gated(PUBLIC_PROFILES_ENABLED, <ProfileSectionPage section="lists" />) },
       { path: 'home',     element: wrap(<HomeStageB />) },
       { path: 'new-releases', element: gated(NEW_RELEASES_PAGE_ENABLED, <NewReleasesView />) },
-      { path: 'tonight',  element: wrap(<TonightView />) },
+      // Decide was a page of its own until 22 Dec 2026. The typed search on
+      // Search replaces it; old links and bookmarks land there.
+      { path: 'tonight',  element: <Navigate to="/search" replace /> },
       { path: 'calendar', element: wrap(<CalendarStageB />) },
       { path: 'watching', element: <Navigate to="/my-lists" replace /> },
       { path: 'list',     element: <Navigate to="/my-lists" replace /> },

@@ -8,9 +8,10 @@
 -- data or picking up a second device reset it. Savannah also wants to read
 -- what people ask for, as product feedback, and Premium keeps its history.
 --
--- Additive: one new table and four new functions. Nothing existing is touched
--- and no app calls these yet (packages/core/searchRequests.js is the client,
--- not wired to a screen in this change).
+-- Additive: one new table and four new functions, plus one more statement on
+-- the existing nightly cron-history-purge job (see the end of this file). The
+-- client is packages/core/searchRequests.js, called from the web Search page
+-- and the iPhone Home describe bar (packages/core/useDescribeSearch.js).
 --
 -- Rules. They hold against clearing site data or picking up another device,
 -- which is what the device-only count could not do. They do not hold against
@@ -33,7 +34,15 @@
 --     and what a request was read as is capped at 2 KB, so the table cannot be
 --     filled from one account.
 --   * Rows are written only by record_search_request(). A client may read its
---     own rows: all of them with Premium, the last 24 hours without.
+--     own rows and nobody else's. The list of past searches on screen is a
+--     Premium feature and is gated in the app; the rows are the person's own
+--     data, and the data export (export-user-data) reads them under this
+--     policy, so a Free account's export is complete too.
+--   * What was typed is kept for 90 days. Three things hold that: the read
+--     policy hides anything older, each recorded search deletes the caller's
+--     own expired rows, and the nightly cron-history-purge job deletes the
+--     rest (accounts that stopped searching). No new scheduled job.
+--   * Deleting the account deletes its rows (the foreign key cascades).
 
 set lock_timeout = '5s';
 
@@ -63,13 +72,13 @@ alter table public.search_requests enable row level security;
 revoke all on public.search_requests from public, anon, authenticated;
 grant select on public.search_requests to authenticated;
 
--- Own rows only. Premium reads its whole history; Free reads the last day.
+-- Own rows only, and nothing older than the 90 days Plot keeps.
 drop policy if exists search_requests_select on public.search_requests;
 create policy search_requests_select on public.search_requests
   for select to authenticated
   using (
     user_id = (select auth.uid())
-    and ((select public.is_premium()) or created_at > now() - interval '24 hours')
+    and created_at > now() - interval '90 days'
   );
 
 -- The free allowance per platform. One place, so the two functions agree.
@@ -205,6 +214,11 @@ begin
 
   perform pg_advisory_xact_lock(hashtextextended('search_requests:' || v_user::text, 0));
 
+  -- Kept for 90 days: the caller's own expired rows go now. One range on
+  -- search_requests_user_created_idx, almost always empty.
+  delete from public.search_requests s
+  where s.user_id = v_user and s.created_at < now() - interval '90 days';
+
   -- The flat ceiling, for everyone: understood or not, either platform.
   select count(*) into v_recent
   from public.search_requests s
@@ -243,3 +257,23 @@ $$;
 
 revoke all on function public.record_search_request(text, text, boolean, jsonb, boolean, uuid) from public, anon;
 grant execute on function public.record_search_request(text, text, boolean, jsonb, boolean, uuid) to authenticated;
+
+-- The 90 days for accounts that stopped searching. No new job: the existing
+-- nightly cron-history-purge (03:53 UTC, 20261110120000) gets one more
+-- statement. alter_job changes only the command, so a job that is switched
+-- off stays off and its schedule is untouched. The table is small (at most
+-- 200 rows an account a day, 90 days), so one pass a night is cheap.
+do $do$
+begin
+  if to_regnamespace('cron') is null then
+    raise notice '[sandbox] no cron schema: skipped the search_requests purge';
+    return;
+  end if;
+  perform cron.alter_job(
+    job_id := j.jobid,
+    command := $cron$delete from cron.job_run_details where end_time < now() - interval '7 days'; delete from public.search_requests where created_at < now() - interval '90 days'$cron$
+  )
+  from cron.job j
+  where j.jobname = 'cron-history-purge';
+end
+$do$;

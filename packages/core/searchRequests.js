@@ -8,8 +8,10 @@
  * everything, is not limited (Savannah, 21 Dec 2026). A request Plot could not
  * understand is kept, and never uses the allowance.
  *
- * Nothing here draws a screen or fires an event. The screen that calls it
- * owns the PostHog event, so one search is counted once.
+ * What was typed is kept for 90 days, then deleted (the same migration).
+ *
+ * Nothing here draws a screen or fires an event. describeSearch.js is the one
+ * path that reads a sentence, records it and counts it, for both apps.
  */
 import { supabase } from './supabase.js';
 
@@ -104,4 +106,45 @@ export async function recordSearchRequest({ platform, text, understood, options 
     },
     error: null,
   };
+}
+
+/** How many past searches the Premium list under the box shows. */
+export const SEARCH_HISTORY_SHOWN = 6;
+
+/**
+ * Past searches as the list shows them: newest first, each wording once
+ * (whatever its capitals), cut to `max`.
+ * @param {Array<{ request_text?: unknown }>|null|undefined} rows newest first
+ * @param {number} [max]
+ * @returns {string[]}
+ */
+export function recentSearchTexts(rows, max = SEARCH_HISTORY_SHOWN) {
+  const seen = new Set();
+  const out = [];
+  for (const row of rows ?? []) {
+    const text = typeof row?.request_text === 'string' ? row.request_text.trim() : '';
+    const key = text.toLowerCase();
+    if (!text || seen.has(key)) continue;
+    seen.add(key);
+    out.push(text);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+/**
+ * The signed-in person's own understood searches, newest first. The database
+ * returns only their rows, and none older than 90 days. One small read, made
+ * once when a Premium account opens the box.
+ * @returns {Promise<{ texts: string[], error: any }>}
+ */
+export async function fetchSearchHistory() {
+  const { data, error } = await supabase
+    .from('search_requests')
+    .select('request_text, created_at')
+    .eq('understood', true)
+    .order('created_at', { ascending: false })
+    .limit(SEARCH_HISTORY_SHOWN * 4);
+  if (error) return { texts: [], error };
+  return { texts: recentSearchTexts(data), error: null };
 }

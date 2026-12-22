@@ -54,7 +54,7 @@ export function membershipDate(billing) {
  * @type {Record<string, string>}
  */
 export const MEMBERSHIP_FEATURE_PATHS = {
-  pick: '/tonight',
+  pick: '/search',
   lists: '/my-lists',
   calendar: '/settings?section=connections',
   ...(CUSTOM_LOOKS_ENABLED ? { customise: '/settings/themes' } : {}),

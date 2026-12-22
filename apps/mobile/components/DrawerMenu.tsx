@@ -41,7 +41,6 @@ const NAV_ITEMS: { id: string; label: string; path: string; icon: NavIconName; p
   // Library holds History too (the Show menu), so History has no row of its own.
   { id: 'my-lists', label: titleForView('my-lists'), path: '/(app)/my-lists', icon: 'lists' },
   { id: 'insights', label: titleForView('insights'), path: '/(app)/insights', icon: 'insights' },
-  { id: 'tonight',  label: titleForView('tonight'), path: '/(app)/tonight',  icon: 'tonight', premium: true },
 ];
 
 

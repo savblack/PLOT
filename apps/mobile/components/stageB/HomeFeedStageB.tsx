@@ -8,13 +8,19 @@
  *
  * A glass field above the tab bar takes a typed request ("a funny movie under
  * 2 hours", Figma "Proposal / Home feed · Describe it"). Its answers open as a
- * third tab, "Matches", in the same cards. The sentence is read on the phone
- * (@plot/core/pickerFromText.js) and the matches are Decide's own picks
- * (useTonightPicker), so Free gets today's one pick and Premium five, and a
- * request made here is the one Decide shows.
+ * third tab, "Matches", in the same cards. This is the typed search that
+ * replaced the Decide screen (22 Dec 2026). @plot/core/useDescribeSearch.js
+ * reads the sentence on the phone, counts it on the account (Free: 5 a day
+ * here, 3 on web; Premium and the first 14 days: no limit) and draws the
+ * matches, the same path web's Search page uses. When the day's searches are
+ * used the Matches tab says so, with Go Premium only where a link out to buy
+ * is allowed (usePremiumCheckout().allowed: the US storefront).
+ *
+ * Not on the phone yet: Premium's list of past searches and "Save as smart
+ * list" (web's Search page has both). The describe sheet has no room for
+ * them without a design.
  */
 import { useEffect, useMemo, useState } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { pickKind } from '@plot/core/onboardingPick5.js';
@@ -23,16 +29,16 @@ import { SHARING } from '@plot/core/copy/sharing.js';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
 import { ONBOARDING_FLOW } from '@plot/core/copy/onboardingFlow.js';
 import { FOR_YOU } from '@plot/core/copy/forYou.js';
-import { TONIGHT_PICKER } from '@plot/core/copy/tonightPicker.js';
-import { PLANS_PAGE } from '@plot/core/copy/plansPage.js';
-import { useTonightPicker, pickResultMeta } from '@plot/core/tonightPicker.js';
-import { describePickerRequest } from '@plot/core/pickerFromText.js';
+import { SEARCH_STAGE_B } from '@plot/core/copy/searchStageB.js';
+import { pickResultMeta } from '@plot/core/tonightPicker.js';
+import { useDescribeSearch } from '@plot/core/useDescribeSearch.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
 import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { fillForm, getLanguageModelStatus } from '../../modules/plot-language-model';
 import { useAppData } from '../../contexts/AppDataContext';
 import { EVENTS } from '../../lib/analytics';
 import { shareLink } from '../../lib/share';
+import { usePremiumCheckout } from '../../lib/usePremiumCheckout';
 import { fontFamily, fontSize, posterUrl } from '../../lib/tokens';
 import Icon from '../Icon';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -41,13 +47,7 @@ import DescribeBar from './DescribeBar';
 
 const H = HOME_STAGE_B.feed;
 const KINDS: Record<'movie' | 'tv' | 'anime', string> = ONBOARDING_FLOW.pick5.kinds;
-const T = TONIGHT_PICKER;
-// Decide's own storage (app/(app)/tonight.tsx), so the two screens share one request and one free pick a day.
-const PICKER_STORAGE = {
-  getItem: (key: string) => AsyncStorage.getItem(key),
-  setItem: (key: string, value: string) => AsyncStorage.setItem(key, value),
-  removeItem: (key: string) => AsyncStorage.removeItem(key),
-};
+const D = SEARCH_STAGE_B.describe;
 
 export type FeedRow = {
   key: string; tmdbId: number; mediaType: 'movie' | 'tv'; title: string; posterPath?: string | null;
@@ -80,19 +80,26 @@ export default function HomeFeedStageB<T extends FeedRow>({
   const [index, setIndex] = useState(0);
 
   // The typed request and its matches.
-  const picker = useTonightPicker({
-    enabled: premium,
-    storage: PICKER_STORAGE,
+  const [modelReady, setModelReady] = useState(false);
+  const search = useDescribeSearch({
+    platform: 'ios',
     userId,
+    premium,
     watchlistItems: watchlist.items,
     watchlistReady: !watchlist.loading,
     streamingProviders: profile?.streaming_providers,
     region: profile?.region || DEFAULT_REGION,
+    // The phone's own language model, for a mood the rules missed.
+    askModel: modelReady ? fillForm : null,
   });
-  const [request, setRequest] = useState<string | null>(null);
+  const { picker } = search;
+  const limited = search.status === 'limit' || search.status === 'busy';
+  // The request the Matches tab is about: the one drawn, or the one refused.
+  const [asked, setAsked] = useState<string | null>(null);
+  const request = search.request ?? (limited ? asked : null);
+  const checkout = usePremiumCheckout(search.status === 'limit');
   // Titles answered with "Seen it" or "Not for me" leave the matches.
   const [gone, setGone] = useState<number[]>([]);
-  const [modelReady, setModelReady] = useState(false);
   useEffect(() => {
     let alive = true;
     getLanguageModelStatus().then(status => { if (alive) setModelReady(status === 'available'); });
@@ -100,27 +107,24 @@ export default function HomeFeedStageB<T extends FeedRow>({
   }, []);
   const matches = useMemo(() => picker.results.filter(item => !gone.includes(item.id)), [picker.results, gone]);
   const describe = async (text: string) => {
-    const read = await describePickerRequest(text, {
-      hasServices: picker.hasServices,
-      hasWatchlist: (watchlist.items?.length ?? 0) > 0,
-      askModel: modelReady ? fillForm : null,
-    });
-    if (!read) return false;
-    setRequest(text.trim());
+    const outcome = await search.submit(text);
+    // Could not be read: the sheet stays up and says so.
+    if (outcome === 'missed' || outcome === 'empty' || outcome === 'working') return false;
+    setAsked(text.trim());
     setGone([]);
     setTab('matches');
     setIndex(0);
-    picker.applyRequest(read.options, premium ? 'five' : 'surprise');
     return true;
   };
   const clearRequest = () => {
-    setRequest(null);
+    setAsked(null);
     setGone([]);
-    if (picker.phase === 'locked') picker.closeLock(); else picker.backToOptions();
+    search.clear();
     setTab('next');
     setIndex(0);
   };
-  const bar = <DescribeBar request={request} onSubmit={describe} onClear={clearRequest} />;
+  const left = search.left != null && search.allowance?.limit != null ? D.left(search.left, search.allowance.limit) : null;
+  const bar = <DescribeBar request={request} left={left} onSubmit={describe} onClear={clearRequest} />;
 
   const list = tab === 'next' ? rows.length : tab === 'more' ? picks.length : matches.length;
   // A tick can drop a row from under the viewer: stay on the last card left.
@@ -173,7 +177,7 @@ export default function HomeFeedStageB<T extends FeedRow>({
     );
   } else if (tab === 'matches') {
     const item = matches[at];
-    if (picker.phase === 'results' && item) {
+    if (!limited && picker.phase === 'results' && item) {
       const saved = isSaved(item.id);
       const leave = () => setGone(ids => [...ids, item.id]);
       const actions: FeedAction[] = [
@@ -204,9 +208,12 @@ export default function HomeFeedStageB<T extends FeedRow>({
         />
       );
     } else {
-      // No card to show: still working, today's free pick is used, nothing fits, or the read failed.
-      const locked = picker.phase === 'locked';
-      const waiting = picker.phase === 'spinning' || picker.phase === 'setup';
+      // No card to show: still working, today's searches are used, nothing fits, or the read failed.
+      const locked = search.status === 'limit';
+      const busy = search.status === 'busy';
+      const waiting = !limited && (picker.phase === 'spinning' || picker.phase === 'setup');
+      // Go Premium only where Apple allows a link out to buy; elsewhere the line stands alone.
+      const canUpgrade = locked && checkout.allowed;
       const upgrade = () => router.push({ pathname: '/(app)/settings', params: { premium: '1' } });
       card = (
         <FeedCard
@@ -214,16 +221,16 @@ export default function HomeFeedStageB<T extends FeedRow>({
           bar={bar}
           actions={[]}
           eyebrow={H.tabs.matches}
-          title={locked ? T.gate.title : waiting ? T.describe.working : picker.phase === 'error' ? T.loadError : T.emptyTitle}
-          line={locked ? T.gate.body : picker.phase === 'results' || picker.phase === 'empty' ? T.emptyBody : undefined}
-          extra={locked ? (
+          title={locked ? D.limitTitle(search.allowance?.limit ?? 0) : busy ? D.busy : waiting ? D.working : picker.phase === 'error' ? D.loadError : D.emptyTitle}
+          line={locked ? (canUpgrade ? D.limitBody : D.limitBodyPlain) : !busy && (picker.phase === 'results' || picker.phase === 'empty') ? D.emptyBody : undefined}
+          extra={canUpgrade ? (
             <TouchableOpacity style={styles.upgrade} activeOpacity={0.75} onPress={upgrade} accessibilityRole="button">
-              <Text style={[styles.upgradeText, { color: colors.imageTextPrimary }]}>{PLANS_PAGE.upgradeAction}</Text>
+              <Text style={[styles.upgradeText, { color: colors.imageTextPrimary }]}>{D.goPremium}</Text>
               <Icon name="chevronRight" size={16} color={colors.imageTextPrimary} />
             </TouchableOpacity>
           ) : undefined}
-          onOpen={locked ? upgrade : () => {}}
-          openLabel={locked ? PLANS_PAGE.upgradeAction : H.tabs.matches}
+          onOpen={canUpgrade ? upgrade : () => {}}
+          openLabel={canUpgrade ? D.goPremium : H.tabs.matches}
         />
       );
     }

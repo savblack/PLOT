@@ -5,7 +5,6 @@ export const loadHomeStageB = () => import('./components/stageB/HomeStageB.jsx')
 export const loadLibraryStageB = () => import('./components/stageB/LibraryStageB.jsx');
 export const loadCalendarStageB = () => import('./components/stageB/CalendarStageB.jsx');
 export const loadSearchStageB = () => import('./components/stageB/SearchStageB.jsx');
-export const loadTonightView = () => import('./components/TonightView.jsx');
 export const loadListPage = () => import('./components/ListPage.jsx');
 // The Settings sections that are not redrawn (stageB/SettingsStageB.jsx).
 export const loadSettingsView = () => import('./components/SettingsView.jsx');
@@ -21,7 +20,7 @@ export const loadShareCardSheet = () => import('./components/ShareCardSheet.jsx'
 
 const PRELOAD = [
   loadSearchPalette,
-  loadHomeStageB, loadLibraryStageB, loadTonightView,
+  loadHomeStageB, loadLibraryStageB,
   loadListPage, loadCalendarStageB, loadSearchStageB, loadSettingsView,
   loadPersonPanel, loadCollectionPanel, loadShareCardSheet,
 ];

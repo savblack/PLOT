@@ -208,7 +208,7 @@ select case when count(*) filter (where (r ->> 'allowed')::boolean) = 6
 from (select public.record_search_request('web', 'something funny', true) as r from generate_series(1, 6)) attempts;
 select case when (select count(*) from public.search_requests where created_at > now() - interval '24 hours') = 6
                   and (select count(*) from public.search_requests) = 6
-            then 'PASS' else 'FAIL' end || '  inside the 14 days an account still reads only its own last day';
+            then 'PASS' else 'FAIL' end || '  inside the 14 days an account reads its own rows';
 reset role;
 update auth.users set created_at = now() - interval '60 days' where id = :A;
 set local role authenticated;
@@ -262,7 +262,7 @@ set local request.jwt.claims = '{"sub":"467ce784-39eb-480e-8593-4632667fc9c3","r
 select (public.record_search_request('web', 'kept for history', true) ->> 'allowed')::boolean as hist_ok \gset
 
 \echo ''
-\echo '=== history: Premium keeps it, Free sees the last day ==='
+\echo '=== kept for 90 days, then gone ==='
 reset role;
 update public.search_requests set created_at = now() - interval '3 days' where user_id = :A;
 set local role authenticated;
@@ -273,10 +273,29 @@ reset role;
 delete from public.billing_customers where user_id = :A;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"467ce784-39eb-480e-8593-4632667fc9c3","role":"authenticated"}';
-select case when (select count(*) from public.search_requests) = 0
-            then 'PASS' else 'FAIL' end || '  Free does not read searches older than a day';
+select case when (select count(*) from public.search_requests) > 0
+            then 'PASS' else 'FAIL' end || '  Free reads its own rows too, so its data export is complete';
 reset role;
-select case when (select count(*) from public.search_requests where user_id = :A) > 0
-            then 'PASS' else 'FAIL' end || '  the rows are still kept for Plot to read';
+update public.search_requests set created_at = now() - interval '91 days', day = day - 91 where user_id = :A;
+select count(*) as old_rows from public.search_requests where user_id = :A \gset
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"467ce784-39eb-480e-8593-4632667fc9c3","role":"authenticated"}';
+select case when :old_rows > 0 and (select count(*) from public.search_requests) = 0
+            then 'PASS' else 'FAIL' end || '  nobody reads a search older than 90 days';
+select (public.record_search_request('web', 'a new one', false) ->> 'allowed')::boolean as fresh_ok \gset
+reset role;
+select case when :'fresh_ok'::boolean
+                  and (select count(*) from public.search_requests where user_id = :A) = 1
+            then 'PASS' else 'FAIL' end || '  the next search deletes the account''s rows older than 90 days';
+-- The nightly job's statement, as scheduled (cron-history-purge).
+insert into public.search_requests (user_id, platform, request_text, understood, day, created_at)
+values (:B, 'web', 'long ago', false, (now() - interval '120 days')::date, now() - interval '120 days');
+delete from public.search_requests where created_at < now() - interval '90 days';
+select case when (select count(*) from public.search_requests where user_id = :B) = 0
+                  and (select count(*) from public.search_requests where user_id = :A) = 1
+            then 'PASS' else 'FAIL' end || '  the nightly statement removes only what is older than 90 days';
+select case when (select confdeltype from pg_constraint
+                  where conrelid = 'public.search_requests'::regclass and contype = 'f') = 'c'
+            then 'PASS' else 'FAIL' end || '  deleting the account deletes its searches';
 
 rollback;

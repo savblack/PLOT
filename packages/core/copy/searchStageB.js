@@ -9,7 +9,9 @@ import { HOME_STAGE_B } from './homeStageB.js';
 import { MEDIA } from './media.js';
 import { MEDIA_PANEL } from './mediaPanel.js';
 import { ONBOARDING_FLOW } from './onboardingFlow.js';
+import { PLANS_PAGE } from './plansPage.js';
 import { SEARCH_PALETTE } from './searchPalette.js';
+import { TONIGHT_PICKER } from './tonightPicker.js';
 
 export const SEARCH_STAGE_B = {
   // Books and games are named only once they can be found (features.js).
@@ -49,4 +51,36 @@ export const SEARCH_STAGE_B = {
   removeSaved: MEDIA.removeFromWatchlist,
   saveError: FOR_YOU.saveError,
   clear: COMMON.clearSearch,
+
+  // The typed search: describe what you want and get matches. On web it is
+  // the same field (Enter sends it); on iPhone it is the bar on Home. Free
+  // accounts get a few a day, counted on the account (searchRequests.js).
+  describe: {
+    // Web, under the field.
+    hint: 'Or describe what you want and press Enter, like “a funny movie under 2 hours”.',
+    // Free only, beside the hint (web) or above the keyboard (iPhone).
+    left: (left, limit) => `${left} of ${limit} described searches left today`,
+    matches: HOME_STAGE_B.feed.tabs.matches,
+    matchesFor: (request) => `Matches for “${request}”`,
+    working: TONIGHT_PICKER.describe.working,
+    notUnderstood: TONIGHT_PICKER.describe.notUnderstood,
+    emptyTitle: 'Nothing fits that yet',
+    emptyBody: 'Try asking for something a little broader.',
+    loadError: TONIGHT_PICKER.loadError,
+    clear: TONIGHT_PICKER.describe.clear,
+    // The day's free allowance is used. Calm: one line, what comes back
+    // tomorrow, and the existing Go Premium link where one may be shown.
+    limitTitle: (limit) => `That’s your ${limit} described searches for today`,
+    limitBody: 'You get more tomorrow. Premium has no daily limit and keeps your past searches.',
+    // Where no link to buy may be shown (the iPhone app outside the US).
+    limitBodyPlain: 'You get more tomorrow.',
+    goPremium: PLANS_PAGE.goPremium.plain,
+    // The flat ceiling for any account (200 in 24 hours).
+    busy: 'That’s a lot of searches for one day. Try again tomorrow.',
+    // Premium: past searches under the box, to run again.
+    recent: 'Your recent searches',
+    again: (request) => `Search again: ${request}`,
+    // Premium, on matches the smart list rules can hold.
+    saveSmartList: 'Save as smart list',
+  },
 };
