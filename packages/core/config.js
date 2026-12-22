@@ -23,6 +23,11 @@
  *   Platform seam — whether the app is on screen, and a way to hear it change
  *   (see appVisibility.js). Web needs none: the browser's document is read when
  *   this is unset. React Native has no document, so mobile passes AppState here.
+ * @property {() => { platform: 'web' | 'ios', deviceClass?: 'desktop' | 'phone' | 'tablet' | null, os?: string | null, browser?: string | null, appVersion?: string | null }} [clientInfo]
+ *   Platform seam: which app this is and what kind of device it is on. Read
+ *   when feedback or a report is sent (clientContext.js), so the owner can see
+ *   where it came from without the person being asked. Family names only: no
+ *   device model, no raw User-Agent.
  * @property {boolean} [importAnnotationsEnabled] Enable only after annotation storage and review are verified.
  * @property {boolean} [tvTimeImportEnabled] Both apps and the import-worker turn this on unless their
  *   own setting is 'false'. It also needs importEventsEnabled. Verified against sample files only.

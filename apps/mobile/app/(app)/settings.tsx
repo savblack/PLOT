@@ -29,7 +29,8 @@ import Chip, { ChipRow } from '../../components/Chip';
 import Loader from '../../components/Loader';
 import Toggle from '../../components/Toggle';
 import { useDialog } from '../../components/Dialog';
-import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, usePathname, useRouter, type Href } from 'expo-router';
+import { submitFeedback } from '@plot/core/feedback.js';
 import { supabase } from '../../lib/supabase';
 import { signOutOfPlot } from '../../lib/signOut';
 import { tmdb, setTmdbRegion } from '../../lib/tmdb';
@@ -776,14 +777,12 @@ function FeedbackModal({ userId, userEmail, initialType, onClose }: { userId: st
   const [type,    setType]    = useState(initialType);
   const [message, setMessage] = useState('');
   const [status,  setStatus]  = useState<'idle' | 'submitting' | 'done' | 'error'>('idle');
+  const pathname = usePathname();
 
   const handleSubmit = async () => {
     if (!message.trim()) return;
     setStatus('submitting');
-    const { error } = await supabase.from('feedback').insert({
-      user_id: userId, user_email: userEmail,
-      type, message: message.trim().slice(0, 4000),
-    });
+    const { error } = await submitFeedback({ userId, userEmail, type, message, screen: pathname });
     setStatus(error ? 'error' : 'done');
     if (!error) track(EVENTS.FEEDBACK_SUBMITTED, { type, has_attachments: false });
   };
