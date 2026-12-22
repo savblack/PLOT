@@ -271,7 +271,9 @@ export function Trailer({ videoKey, backdrop, styles, colors }: Common & { video
     <View style={styles.section}>
       <Text style={styles.h2} accessibilityRole="header">{T.trailer}</Text>
       {playing ? (
-        <View style={styles.trailer}><TrailerPlayer videoKey={videoKey} /></View>
+        // The player fills the frame. Directly inside styles.trailer it got no
+        // width (that box centres its child), so the trailer never showed.
+        <View style={styles.trailer}><View style={StyleSheet.absoluteFill}><TrailerPlayer videoKey={videoKey} /></View></View>
       ) : (
         <TouchableOpacity style={styles.trailer} activeOpacity={0.85} onPress={() => setPlaying(true)} accessibilityRole="button" accessibilityLabel={T.playTrailer}>
           {backdrop ? <Image source={{ uri: backdrop }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
