@@ -18,10 +18,10 @@ const parts = {
   users: 'Yes. Nobody can open the web app.',
 };
 
-test('the subject starts with "Plot urgent: " and the body always has the four lines, in order', () => {
+test('the subject starts with "Plot Update: " and the body always has the four lines, in order', () => {
   const { subject, html, text } = urgentEmail(parts);
-  assert.equal(URGENT_PREFIX, 'Plot urgent: ');
-  assert.equal(subject, 'Plot urgent: the web app is down');
+  assert.equal(URGENT_PREFIX, 'Plot Update: ');
+  assert.equal(subject, 'Plot Update: the web app is down');
   const order = [URGENT_LABELS.happened, URGENT_LABELS.users, URGENT_LABELS.automatic, URGENT_LABELS.todo];
   for (const body of [html, text]) {
     const at = order.map((label) => body.indexOf(`${label}:`));
@@ -73,7 +73,7 @@ test('sendUrgentEmail posts once to Resend and never throws', async () => {
   assert.equal(calls[0].url, 'https://api.resend.com/emails');
   const body = JSON.parse(calls[0].init.body);
   assert.deepEqual(body.to, ['ops@example.com']);
-  assert.equal(body.subject, 'Plot urgent: the web app is down');
+  assert.equal(body.subject, 'Plot Update: the web app is down');
   assert.ok(body.html && body.text);
 
   const quiet = console.error;

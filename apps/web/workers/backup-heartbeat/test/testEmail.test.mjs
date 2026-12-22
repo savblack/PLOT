@@ -47,7 +47,7 @@ test('?test-email=1 sends one test email on the alarm path, and nothing else', a
   assert.equal(body.from, ENV.ALERT_FROM);
   assert.deepEqual(body.to, [ENV.ALERT_EMAIL]);
   assert.equal(body.subject, urgentEmail(TEST_EMAIL).subject);
-  assert.match(body.subject, /^Plot urgent: .*test/i);
+  assert.match(body.subject, /^Plot Update: .*test/i);
 });
 
 test('a rejected key comes back as a failure, not a silent success', async () => {
@@ -70,7 +70,7 @@ test('the alarm and the test email are urgent emails, with no em dashes', () => 
     db: { ok: false }, storage: { ok: true }, newest: { key: 'db-backups/plot-2026-12-20.dump.gpg', size: 5, uploaded },
   });
   const storageOnly = alertParts({ reason: 'Storage: late.', db: { ok: true }, storage: { ok: false }, newest: null });
-  assert.match(urgentEmail(missing).subject, /^Plot urgent: last night's database backup is missing$/);
+  assert.match(urgentEmail(missing).subject, /^Plot Update: last night's database backup is missing$/);
   assert.match(urgentEmail(storageOnly).subject, /uploaded files/);
   assert.match(urgentEmail(missing).html, /plot-2026-12-20\.dump\.gpg/);
   for (const parts of [missing, storageOnly, TEST_EMAIL]) {

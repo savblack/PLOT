@@ -19,7 +19,7 @@
  * No em dashes (AGENTS.md copy rule); the tests check.
  */
 
-export const URGENT_PREFIX = 'Plot urgent: ';
+export const URGENT_PREFIX = 'Plot Update: ';
 
 export const URGENT_LABELS = {
   happened: 'What happened',
@@ -53,7 +53,7 @@ function httpsLink(link) {
 
 /**
  * @param {object} parts  Every field is plain text. It is escaped here.
- * @param {string} parts.headline   Ends the subject, after "Plot urgent: ".
+ * @param {string} parts.headline   Ends the subject, after "Plot Update: ".
  * @param {string} parts.happened   What happened, in everyday words.
  * @param {string} parts.users      Whether people using Plot are affected, and how.
  * @param {string} [parts.automatic] What automation already did about it.

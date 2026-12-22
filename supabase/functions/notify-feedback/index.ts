@@ -1,12 +1,15 @@
 /**
- * notify-feedback: file each in-app submission in a private Notion database.
- * It sends no email. Until 2026-12-22 every submission also emailed the owner;
- * feedback is now listed in the weekly report instead (docs/ops/monitoring.md).
- * A submission that could not be filed keeps `notion_sync_error` on its
- * feedback row, which is what the backfill below retries.
+ * notify-feedback: email the owner each in-app submission and file it in a
+ * private Notion database. The email is one per piece of feedback, subject
+ * "Plot Feedback: <the start of what they wrote>", built by
+ * _shared/feedbackEmail.js (docs/ops/monitoring.md). It names the person
+ * (username and email) so she can reply; the Notion page stays anonymised.
+ * A Notion failure never prevents the email. A submission that could not be
+ * filed keeps `notion_sync_error` on its feedback row, which is what the
+ * backfill below retries (a retry files the page and sends no second email).
  * Backfill accepts {"backfill":true,"limit":25} from a service-role caller.
  * Required secrets: NOTION_CONNECTION (falls back to NOTION_TOKEN, then NOTION_API_KEY), NOTION_FEEDBACK_DATABASE_ID, SUPABASE_URL,
- * SUPABASE_SERVICE_ROLE_KEY.
+ * SUPABASE_SERVICE_ROLE_KEY. RESEND_API_KEY enables the email.
  */
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { createIntakePage, findIntakePage, resolveNotionToken } from '../_shared/notionIntake.js'
@@ -20,6 +23,15 @@ type Db = SupabaseClient
 import { hasServiceRoleBearer } from '../_shared/internalWebhook.ts'
 import { serviceKey } from '../_shared/serviceKey.ts'
 import { reportError } from '../_shared/posthogLog.ts'
+import { feedbackEmail } from '../_shared/feedbackEmail.js'
+
+// The owner's own mailbox, deliberately direct rather than the branded
+// feedback@theplot.tv. That address is a Cloudflare Email Routing alias, so it
+// adds a forwarding hop that fails silently when the destination is
+// unverified. FROM_EMAIL stays on theplot.tv: Resend only sends from a
+// verified domain.
+const TO_EMAIL = 'sav.black@outlook.com'
+const FROM_EMAIL = 'Plot Feedback <feedback@theplot.tv>'
 
 // Backfill caps. A retry run walks rows one at a time against a rate-limited
 // key, so the ceiling keeps one invocation inside the function timeout.
@@ -92,6 +104,41 @@ async function archiveAttachments(supabaseAdmin: Db, feedbackId: string, attachm
   }
 
   return archivedUrls
+}
+
+/** The sender's username, for the email only. Never throws: the email still goes without it. */
+async function usernameFor(supabaseAdmin: Db, userId: string | null) {
+  if (!userId) return null
+  try {
+    const { data } = await supabaseAdmin.from('profiles').select('username').eq('id', userId).maybeSingle()
+    return typeof data?.username === 'string' && data.username.trim() ? data.username.trim() : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The owner's email for one piece of feedback. Does not throw: a Resend outage
+ * must not turn a filed submission into a 500.
+ */
+async function sendFeedbackEmail(resendKey: string, parts: Parameters<typeof feedbackEmail>[0]) {
+  const { subject, html, text } = feedbackEmail(parts)
+  try {
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: FROM_EMAIL, to: [TO_EMAIL], subject, html, text }),
+    })
+    if (!res.ok) {
+      // Resend validation errors can echo feedback text. Log only the status.
+      reportError('notify-feedback', 'Resend error:', res.status)
+      return false
+    }
+    return true
+  } catch {
+    reportError('notify-feedback', 'Resend request failed')
+    return false
+  }
 }
 
 type MirrorResult =
@@ -214,10 +261,9 @@ Deno.serve(async (req) => {
 
   const type = String(record.type ?? 'general')
   const message = String(record.message ?? '')
-  const reporterLabel = anonymizedFeedbackReporter({
-    userId: record.user_id ? String(record.user_id) : null,
-    userEmail: record.user_email ? String(record.user_email) : null,
-  })
+  const userId = record.user_id ? String(record.user_id) : null
+  const userEmail = record.user_email ? String(record.user_email) : null
+  const reporterLabel = anonymizedFeedbackReporter({ userId, userEmail })
   const mirror = configured
     ? await mirrorFeedbackToNotion({
       supabaseAdmin, token, databaseId, feedbackId, type, message, reporterLabel,
@@ -229,8 +275,28 @@ Deno.serve(async (req) => {
     catch { reportError('notify-feedback', 'Could not record feedback Notion configuration error', { feedbackId }) }
   }
 
+  // The email is independent of the Notion write. The feedback row holds no
+  // platform or screen today; they are passed through so the email shows them
+  // the day the form starts recording them.
+  const resendKey = Deno.env.get('RESEND_API_KEY')
+  const pageUrl = mirror.ok ? mirror.page.url : ('pageUrl' in mirror ? mirror.pageUrl ?? null : null)
+  const emailed = resendKey ? await sendFeedbackEmail(resendKey, {
+    kind: feedbackTypeLabel(type),
+    message,
+    signedIn: Boolean(userId),
+    username: await usernameFor(supabaseAdmin, userId),
+    email: userEmail,
+    platform: typeof record.platform === 'string' ? record.platform : null,
+    screen: typeof record.screen === 'string' ? record.screen : null,
+    attachments: attachmentPathsFrom(record.attachments).length,
+    pageUrl,
+    notionFailed: !mirror.ok,
+    feedbackId,
+  }) : false
+  if (!resendKey) reportError('notify-feedback', 'RESEND_API_KEY is not set; no feedback email was sent', { feedbackId })
+
   return Response.json({
-    ok: mirror.ok,
+    ok: mirror.ok, emailed,
     ...(mirror.ok ? { pageUrl: mirror.page.url } : { error: mirror.error, ...('pageUrl' in mirror && mirror.pageUrl ? { pageUrl: mirror.pageUrl } : {}) }),
   }, { status: mirror.ok || !configured ? 200 : 500 })
 })

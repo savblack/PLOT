@@ -210,7 +210,7 @@ test('Staging signed-in alerts produce no email; the test email is an urgent one
   for (const kind of ['down', 'reminder', 'recovered', 'blind']) {
     assert.equal(emailContent({ kind, reason: 'r', since: 0, checks: ['signin'] }, { now: 36e5, watch: 'signin' }), null, kind);
   }
-  assert.match(emailContent({ kind: 'test' }, { now: 0, watch: 'signin' }).subject, /^Plot urgent: .*test/);
+  assert.match(emailContent({ kind: 'test' }, { now: 0, watch: 'signin' }).subject, /^Plot Update: .*test/);
 });
 
 test('trimSlashes drops only trailing slashes', async () => {
@@ -307,7 +307,7 @@ test('Staging and production keep separate state and say which one failed', asyn
     assert.equal(r.verdict.state, 'healthy', 'Staging');
     assert.equal(r.production.verdict.state, 'broken');
     assert.equal(h.sent.length, 1);
-    assert.equal(h.sent[0].subject, 'Plot urgent: signing in or saving is failing for people using Plot');
+    assert.equal(h.sent[0].subject, 'Plot Update: signing in or saving is failing for people using Plot');
     assert.match(h.sent[0].html, /People using Plot are likely hitting/);
     assert.match(h.sent[0].html, /42P10/);
     assert.ok(kv.m.has('signin-prod-state'));
@@ -320,7 +320,7 @@ test('production signed-in emails: urgent when it starts and clears, escaped, no
   const opts = { now: 36e5, watch: 'signin' };
   for (const kind of ['down', 'recovered']) {
     const { subject, html, text } = emailContent({ kind, reason: '<b>x</b>', since: 0, checks: ['signin-prod'] }, opts);
-    assert.ok(subject.startsWith('Plot urgent: '), kind);
+    assert.ok(subject.startsWith('Plot Update: '), kind);
     assert.ok(!/[\u2013\u2014]/.test(subject + html + text), `${kind} contains a dash`);
     assert.doesNotMatch(html, /<b>x/);
   }

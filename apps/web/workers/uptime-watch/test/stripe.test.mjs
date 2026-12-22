@@ -63,12 +63,12 @@ test('stripe check runs only with a read key, against production stripe-webhook 
 
 test('stripe emails: own subject and next steps, no em dash', () => {
   const down = emailContent({ kind: 'down', reason: 'r', checks: ['stripe'] }, { now: 0 });
-  assert.equal(down.subject, 'Plot urgent: payment updates from Stripe are not reaching Plot');
+  assert.equal(down.subject, 'Plot Update: payment updates from Stripe are not reaching Plot');
   assert.match(down.html, /Resending is safe/);
   assert.match(down.html, /Their Premium has not been switched on or off/);
   assert.doesNotMatch(down.html, /tmdb-proxy/);
   const back = emailContent({ kind: 'recovered', reason: 'r', checks: ['stripe'], since: 0 }, { now: 36e5 });
-  assert.equal(back.subject, 'Plot urgent: payment updates from Stripe are arriving again');
+  assert.equal(back.subject, 'Plot Update: payment updates from Stripe are arriving again');
   assert.equal(emailContent({ kind: 'reminder', reason: 'r', checks: ['stripe'], since: 0 }, { now: 36e5 }), null, 'no reminder email');
   for (const e of [down, back]) assert.ok(!/[\u2013\u2014]/.test(e.subject + e.html + e.text));
 });
@@ -125,7 +125,7 @@ test('worker: an undelivered Stripe event emails once, recovery emails once, and
   assert.equal(lte - gte, 15 * 86_400 - 15 * 60, '15-day lookback, 15-minute grace');
   assert.equal(events.headers.Authorization, 'Bearer rk_test_x');
   const email = calls.find((c) => c.url === 'https://api.resend.com/emails');
-  assert.equal(email.body.subject, 'Plot urgent: payment updates from Stripe are not reaching Plot');
+  assert.equal(email.body.subject, 'Plot Update: payment updates from Stripe are not reaching Plot');
   assert.match(email.body.html, /invoice\.payment_failed evt_x/);
   assert.ok(!('issue' in JSON.parse(env.STATE.raw.get('stripe-state'))));
   assert.equal(env.STATE.raw.has('state'), false, 'Stripe does not touch the app checks\' state');
@@ -136,7 +136,7 @@ test('worker: an undelivered Stripe event emails once, recovery emails once, and
   const up = await hit();
   assert.equal(up.status, 200);
   const back = calls.find((c) => c.url === 'https://api.resend.com/emails');
-  assert.equal(back.body.subject, 'Plot urgent: payment updates from Stripe are arriving again');
+  assert.equal(back.body.subject, 'Plot Update: payment updates from Stripe are arriving again');
   const state = JSON.parse(env.STATE.raw.get('stripe-state'));
   assert.equal(state.state, 'healthy');
 });
@@ -163,9 +163,9 @@ test('worker: a standing Stripe alarm does not swallow a new app outage', async 
   };
   const hit = () => worker.fetch(new Request('https://w/', { headers: { 'x-watch-token': 't' } }), env);
   await hit();
-  assert.deepEqual(sent, ['Plot urgent: payment updates from Stripe are not reaching Plot']);
+  assert.deepEqual(sent, ['Plot Update: payment updates from Stripe are not reaching Plot']);
   appUp = false;
   await hit();
-  assert.deepEqual(sent, ['Plot urgent: payment updates from Stripe are not reaching Plot', 'Plot urgent: the web app is down']);
+  assert.deepEqual(sent, ['Plot Update: payment updates from Stripe are not reaching Plot', 'Plot Update: the web app is down']);
 });
 

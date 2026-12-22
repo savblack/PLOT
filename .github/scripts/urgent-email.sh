@@ -27,7 +27,7 @@
 #
 # Inputs (env):
 #   RESEND_API_KEY, ADMIN_EMAIL   required (the existing repo secrets)
-#   URGENT_HEADLINE               ends the subject, after "Plot urgent: "
+#   URGENT_HEADLINE               ends the subject, after "Plot Update: "
 #   URGENT_HAPPENED               what happened
 #   URGENT_USERS                  whether people using Plot are affected
 #   URGENT_AUTOMATIC              optional: what automation already did

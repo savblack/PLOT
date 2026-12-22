@@ -458,7 +458,7 @@ Savannah confirms borderline cases by hand; Jacob maintains the lists.
   fetches the production sitemap, looks up every title in TMDB (adult flag and
   keywords), and fails if any flagged title is in the sitemap, then samples flagged pages
   for noindex. When it finds one it sends the urgent email (subject starts
-  `Plot urgent:`), each day until the sitemap is clean. It opens no GitHub issue. A run
+  `Plot Update:`), each day until the sitemap is clean. It opens no GitHub issue. A run
   that could not read the sitemap or reach TMDB ends as `unreadable`: the run goes red
   and shows in the weekly report, but it sends nothing, because it saw nothing. Cloudflare challenges GitHub's runners, so the check retries and then
   reads the same sitemap from the `title-page` function. (From 4 to 13 Dec 2026 every

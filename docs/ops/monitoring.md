@@ -2,15 +2,16 @@
 
 This is the one page that lists every automatic job Plot runs: what it does, when it
 runs, and what happens if it fails. It was rewritten on 22 Dec 2026, when every alert
-was folded into two channels. If you add, remove or reschedule a job, change this page
+was folded into two channels, plus one email per piece of feedback. If you add, remove or reschedule a job, change this page
 in the same pull request.
 
 ## The two channels
 
-Plot tells Savannah about problems in exactly two ways.
+Plot tells Savannah about problems in exactly two ways. Feedback is a third, separate
+kind of email, described under them.
 
 1. **One urgent email, straight away.** Only for the short list below. The subject
-   always starts with `Plot urgent:`, and the body always has the same four lines: what
+   always starts with `Plot Update:`, and the body always has the same four lines: what
    happened, whether people using Plot are affected, what was done automatically, and
    what she needs to do. A last small line carries the technical detail for whoever
    does the fix.
@@ -18,6 +19,15 @@ Plot tells Savannah about problems in exactly two ways.
    anything for a non-urgent failure. The failure leaves a record (a red run in GitHub
    Actions, a merged pull request, a row in the database, a Notion page), and the
    weekly report reads those records.
+
+**One email per piece of feedback.** When someone sends feedback from the app, she gets
+one email straight away. The subject starts with `Plot Feedback:` followed by the start
+of what they wrote. The body says what they wrote, who sent it (username and email
+address when they were signed in), and links the private Notion page when one was made.
+It also shows the platform and the screen when the feedback carries them; the feedback
+form does not record either today. `notify-feedback` sends it and
+`supabase/functions/_shared/feedbackEmail.js` writes it. It is not an urgent email and
+does not use the `Plot Update:` subject. Abuse reports do.
 
 Nothing opens, comments on or closes a GitHub issue any more. The tracker is Linear
 (see `docs/agents/issue-tracker.md`).
@@ -189,7 +199,7 @@ These are edge functions (`supabase/functions`) started by an event, not a timer
 |---|---|---|---|
 | `stripe-webhook` | Stripe, on every payment, renewal or cancellation | Switches Premium on or off and sends the Premium welcome email. | Stripe marks the update as not delivered. `uptime-watch` sees that after 15 minutes: urgent email. |
 | `notify-report` | A new abuse report | Sends the urgent email and files the report in the private Notion list. | The report stays in the database. An email that could not be sent is logged to PostHog. |
-| `notify-feedback` | New in-app feedback | Files it in the private Notion feedback list. It no longer emails. | The feedback row keeps the error and can be filed again. The weekly report lists feedback. |
+| `notify-feedback` | New in-app feedback | Sends one `Plot Feedback:` email and files it in the private Notion feedback list. | The email still goes and says the page could not be made. The feedback row keeps the error and can be filed again. An email that could not be sent is logged to PostHog. |
 | `notify-signup` | A new account | Adds the person to Brevo and sends the welcome email. Production only: a Staging account never reaches Brevo. It no longer emails Savannah about each signup. | Logged to PostHog. The weekly report counts signups. |
 | `profiles-changed` | A new profile, or a change to one of the four profile details Brevo uses | Keeps the Brevo contact up to date. | Logged to PostHog |
 | `import-worker` | A queued import | Saves the imported titles in the background. | The import shows as failed to the person. The 30 minute job retries. |

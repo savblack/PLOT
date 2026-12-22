@@ -113,10 +113,10 @@ test('off unless DB_RESTART is "on" and the token is set', async () => {
 
 test('restartEmail: says what was done, never an em dash', () => {
   const done = urgentEmail(restartEmail({ action: 'restart', reason: 'not answering for 20 minutes' }, { reason: down.reason }));
-  assert.match(done.subject, /^Plot urgent: .*restarted/);
+  assert.match(done.subject, /^Plot Update: .*restarted/);
   assert.match(done.html, /20 minutes/);
   const failed = urgentEmail(restartEmail({ action: 'failed', reason: 'restart refused: HTTP 403' }, { reason: '<b>x</b>' }));
-  assert.match(failed.subject, /^Plot urgent: /);
+  assert.match(failed.subject, /^Plot Update: /);
   assert.match(failed.html, /Restart project/);
   assert.doesNotMatch(failed.html, /<b>x/, 'reasons are escaped');
   for (const e of [done, failed]) assert.doesNotMatch(e.subject + e.html + e.text, /[\u2013\u2014]/);

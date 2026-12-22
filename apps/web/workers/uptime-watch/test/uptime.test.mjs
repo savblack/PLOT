@@ -108,15 +108,15 @@ test('the down email says the database is out when the rest check failed', () =>
   const now = Date.now();
   const all = ['app', 'tmdb', 'functions', 'rest'];
   const db = emailContent({ kind: 'down', reason: 'database (REST): HTTP 522', checks: all, failed: ['rest'], since: now }, { now });
-  assert.equal(db.subject, 'Plot urgent: the database is down');
+  assert.equal(db.subject, 'Plot Update: the database is down');
   assert.match(db.html, /live database has stopped answering/);
   assert.match(db.html, /restarts the database by itself/);
   assert.match(db.html, /HTTP 522/);
   const other = emailContent({ kind: 'down', reason: 'x', checks: all, failed: ['app'], since: now }, { now });
-  assert.equal(other.subject, 'Plot urgent: the web app is down');
+  assert.equal(other.subject, 'Plot Update: the web app is down');
   assert.doesNotMatch(other.html, /database/);
   const both = emailContent({ kind: 'down', reason: 'x', checks: all, failed: ['app', 'functions'], since: now }, { now });
-  assert.equal(both.subject, 'Plot urgent: several parts of Plot are down');
+  assert.equal(both.subject, 'Plot Update: several parts of Plot are down');
   assert.match(both.html, /starting a Premium payment/);
 });
 
@@ -144,11 +144,11 @@ test('verdict: refusals alone are blocked, but a real failure elsewhere still wi
 test('down, recovered and test are urgent emails; reminders and a blind watcher send nothing', () => {
   for (const kind of ['down', 'recovered', 'test']) {
     const { subject, html, text } = emailContent({ kind, reason: 'r', since: 0 }, { now: 36e5 });
-    assert.ok(subject.startsWith('Plot urgent: '), kind);
+    assert.ok(subject.startsWith('Plot Update: '), kind);
     assert.ok(!/[\u2013\u2014]/.test(subject + html + text), `${kind} contains a dash`);
     assert.match(html, /What happened:.*Are people using Plot affected:.*What was done automatically:.*What you need to do:/s, kind);
   }
   for (const kind of ['reminder', 'blind']) assert.equal(emailContent({ kind, reason: 'r', since: 0 }, { now: 36e5 }), null, kind);
   assert.match(emailContent({ kind: 'down', reason: '<b>x</b>' }, { now: 0 }).html, /&lt;b&gt;x/);
-  assert.equal(emailContent({ kind: 'recovered', reason: 'r', since: 0 }, { now: 36e5 }).subject, 'Plot urgent: Plot is working again');
+  assert.equal(emailContent({ kind: 'recovered', reason: 'r', since: 0 }, { now: 36e5 }).subject, 'Plot Update: Plot is working again');
 });

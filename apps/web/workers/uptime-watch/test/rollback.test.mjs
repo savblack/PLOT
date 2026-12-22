@@ -98,7 +98,7 @@ test('emails name both versions, escape, and use no em dash', () => {
   assert.equal(describeDeployment(from), 'c000000 (commit c)');
   for (const action of ['rollback', 'failed']) {
     const { subject, html, text } = urgentEmail(rollbackEmail({ action, from, to, reason: 'nope' }, { reason: '<b>x</b>' }));
-    assert.ok(subject.startsWith('Plot urgent: '));
+    assert.ok(subject.startsWith('Plot Update: '));
     assert.ok(!/[\u2013\u2014]/.test(subject + html + text));
     assert.ok(!html.includes('<b>x</b>'));
   }
