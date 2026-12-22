@@ -3087,14 +3087,29 @@ async function writeImportDocument({ userId, resolved, summaryRows }, { onProgre
   const total = resolved.filter((row) => row.status === "matched").length;
   const firstCount = watchesAndLists.filter((row) => row.status === "matched").length;
   const outcome = watchesAndLists.length ? await writeImportSelection({ userId, resolved: watchesAndLists, summaryRows }, { onProgress: (done) => onProgress?.(done, total), retry }) : { inserted: 0, duplicates: 0, failed: 0 };
-  const saved = await writeImportedAnnotations({ userId, resolved: annotations, onProgress: (done) => onProgress?.(firstCount + done, total), retry });
+  const titleOf = (row) => `${row.mediaType}:${row.tmdbId}`;
+  const titlesWithAnEntry = new Set(watchesAndLists.filter((row) => row.status === "matched").map(titleOf));
+  const beside = (row) => row.status === "matched" && titlesWithAnEntry.has(titleOf(row));
+  const alone = annotations.filter((row) => !beside(row));
+  const companions = annotations.filter(beside);
+  const aloneCount = alone.filter((row) => row.status === "matched").length;
+  const savedAlone = await writeImportedAnnotations({ userId, resolved: alone, onProgress: (done) => onProgress?.(firstCount + done, total), retry });
+  const savedBeside = companions.length ? await writeImportedAnnotations({ userId, resolved: companions, onProgress: (done) => onProgress?.(firstCount + aloneCount + done, total), retry }) : { inserted: 0, duplicates: 0, failed: 0 };
+  const failures = mergeImportFailures(savedAlone.failures, savedBeside.failures);
+  const saved = withImportFailures({
+    inserted: savedAlone.inserted + savedBeside.inserted,
+    duplicates: savedAlone.duplicates + savedBeside.duplicates,
+    failed: savedAlone.failed + savedBeside.failed
+  }, failures);
   return withImportFailures({
     ...outcome,
     inserted: outcome.inserted + saved.inserted,
     duplicates: outcome.duplicates + saved.duplicates,
     failed: outcome.failed + saved.failed,
-    annotations: saved
-  }, mergeImportFailures(outcome.failures, saved.failures));
+    annotations: saved,
+    titles: outcome.inserted + savedAlone.inserted,
+    titleDuplicates: outcome.duplicates + savedAlone.duplicates
+  }, mergeImportFailures(outcome.failures, failures));
 }
 async function writeImportSelection({ userId, resolved, summaryRows }, { onProgress, retry = createImportRetry() } = {}) {
   resolved = reviewPendingWatchSummaries(resolved);
@@ -3239,8 +3254,8 @@ function settleBackgroundWrite(outcome, { attempts = 0, savedEarlier = 0 } = {})
   const failed = outcome?.failed || 0;
   return {
     retry: failed > 0 && attempts < BACKGROUND_WRITE_RETRIES && importFailuresRetryable(outcome),
-    imported: earlier + (outcome?.inserted || 0),
-    duplicates: Math.max(0, (outcome?.duplicates || 0) - earlier),
+    imported: earlier + (outcome?.titles ?? outcome?.inserted ?? 0),
+    duplicates: Math.max(0, (outcome?.titleDuplicates ?? outcome?.duplicates ?? 0) - earlier),
     failed
   };
 }

@@ -297,9 +297,11 @@ export async function removeMediaItem(libraryId, { source = 'library' } = {}) {
  * to finish and the anime's episode count come along because progressPercent
  * (mediaShelves.js) needs them to turn minutes listened, hours played or
  * episodes watched into a poster's progress bar. Without
- * them only a book, tracked in percent, could ever show one.
+ * them only a book, tracked in percent, could ever show one. `updated_at` is
+ * what the Library's "Recently added" sorts a book or a game by
+ * (libraryMediaItem in libraryStageB.js).
  */
-export const LIBRARY_SELECT = 'id, media_item_id, status, progress_value, progress_unit, rating, note, '
+export const LIBRARY_SELECT = 'id, media_item_id, status, progress_value, progress_unit, rating, note, updated_at, '
   + 'media_items(*, media_audiobook(length_min), media_game(time_to_beat_main_min), '
   + 'media_anime(episodes, duration_min))';
 

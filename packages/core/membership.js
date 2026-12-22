@@ -61,6 +61,8 @@ export const MEMBERSHIP_FEATURE_PATHS = {
   // import list there, and the calendar link is not on the page.
   calendar: '/settings?section=connections&all=1',
   ...(CUSTOM_LOOKS_ENABLED ? { customise: '/settings/themes' } : {}),
-  // "Track everything together": the Books and games tab of Library.
-  ...(MEDIA_CATALOG_ENABLED ? { track: '/my-lists?tab=media' } : {}),
+  // "Track everything together": the Library, where books and games sit on
+  // the same shelves as movies and TV (libraryShelvesWithMedia). It was
+  // '/my-lists?tab=media' until that tab went with the old Library.
+  ...(MEDIA_CATALOG_ENABLED ? { track: '/my-lists' } : {}),
 };

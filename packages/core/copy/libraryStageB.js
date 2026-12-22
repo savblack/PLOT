@@ -9,11 +9,12 @@ import { HISTORY_VIEW } from './historyView.js';
 import { HOME_STAGE_B } from './homeStageB.js';
 import { INSIGHTS_VIEW } from './insightsView.js';
 import { MEDIA } from './media.js';
+import { MEDIA_LIBRARY } from './mediaLibraryView.js';
 import { MEDIA_PANEL } from './mediaPanel.js';
 import { NOTIFICATIONS_PAGE } from './notifications.js';
 import { ONBOARDING_FLOW } from './onboardingFlow.js';
 import { PUBLIC_PROFILE_PAGE } from './publicProfilePage.js';
-import { SEARCH_PALETTE } from './searchPalette.js';
+import { CATALOG_SEARCH, SEARCH_PALETTE } from './searchPalette.js';
 import { TONIGHT_PICKER } from './tonightPicker.js';
 import { TRIAL_STAGE_B } from './trialStageB.js';
 import { titleCount } from '../listCollections.js';
@@ -29,8 +30,10 @@ const RATINGS = { any: TONIGHT_PICKER.anyAnswer, '4up': '4 stars and up', 5: '5 
 
 export const LIBRARY_STAGE_B = {
   kindsLabel: FOR_YOU.mediaLabel,
-  kinds: ONBOARDING_FLOW.pick5.tabs,
-  kindNames: ONBOARDING_FLOW.pick5.kinds,
+  // The chips. Books holds audiobooks and Anime holds manga (LIBRARY_MEDIA_KINDS).
+  kinds: { ...ONBOARDING_FLOW.pick5.tabs, book: MEDIA_LIBRARY.kinds.book, game: MEDIA_LIBRARY.kinds.game },
+  // On a cover and under a title: "Movie", "Audiobook", "Manga".
+  kindNames: { ...ONBOARDING_FLOW.pick5.kinds, ...CATALOG_SEARCH.kind },
   // The quiet tag on a kind their free plan has made read-only.
   readOnlyTag: TRIAL_STAGE_B.readOnly.tag,
   tabs: { want: ONBOARDING_FLOW.pick5.want, watching: MEDIA_PANEL.watching, watched: MEDIA.watched, lists: PUBLIC_PROFILE_PAGE.lists },
