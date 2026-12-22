@@ -3,15 +3,23 @@ name: CI
 # Pull-request and main validation: the secret scan, lint, the contract checks,
 # unit tests, the build, and (for app changes) Storybook and Playwright.
 # This ran on CircleCI until 2026-11-12, to save Actions minutes while the repo
-# was private. It is public now, so standard runners are free and CI lives here
-# with everything else. See docs/ops/actions-minutes.md.
+# was private. Minutes are free only while the repository is public; what each
+# workflow costs is in docs/ops/actions-minutes.md.
 #
 # Two flows merge on this workflow's result, so its file is part of the merge
 # gate: scripts/auto-merge.mjs and dependabot-automerge.yml each require a
 # successful run of THIS file (.github/workflows/ci.yml) on the exact head
 # commit. scripts/lib/autoMergePolicy.mjs keeps any change to it waiting for
 # Savannah, so an agent fix cannot loosen the checks it is judged by.
+# A run for a pull request labelled `agent-fix` says so in its title. That is
+# how auto-merge.yml knows which finished runs to wake up for without starting
+# a runner for every pull request; nothing is decided from it (see that file).
+# Empty means GitHub's usual title.
+run-name: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'agent-fix') && format('{0} [agent-fix]', github.event.pull_request.title) || '' }}
+
 on:
+  # The default types: opened, synchronize, reopened. Not `edited`, so
+  # rewording a title or description starts nothing.
   pull_request:
   push:
     branches: [main]
@@ -22,6 +30,8 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read # the title check, and which pull request a main commit came from
+  actions: read # on main: whether that pull request's head already passed this workflow
 
 # A newer push to the same pull request stops the older run. Main is never
 # cancelled: each push there deploys, so each one is checked.
@@ -83,6 +93,17 @@ jobs:
           tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint" -color -shellcheck= -pyflakes=
 
+      # Was .github/workflows/pr-title.yml, a separate run on every open, edit
+      # and push. Squash lands the title (or the only commit's subject), and
+      # release-please reads it. Reads the title as it is now, so after fixing
+      # a title, re-run this job.
+      - name: Check the pull request title is a conventional commit
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: node scripts/check-pr-title.mjs
+
       - name: Decide how much of the suite this diff needs
         env:
           BRANCH: ${{ github.head_ref || github.ref_name }}
@@ -94,6 +115,16 @@ jobs:
             --labels "$LABELS" \
             --commit-message "$(git log -1 --format=%B)" \
             --write-env "$GITHUB_ENV"
+
+      # A squash merge of a pull request that was level with main lands the
+      # very files CI already passed on that pull request, so the suite is not
+      # run a second time. A pull request that was behind main lands a
+      # combination nobody tested, and the suite runs as before.
+      - name: Skip the suite on main when these exact files already passed
+        if: github.event_name == 'push' && env.PLOT_CI_TIER != 'none'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci-already-tested.mjs --write-env "$GITHUB_ENV"
 
       # Every step below is skipped for a docs-only diff (tier "none").
       - name: Set up pnpm

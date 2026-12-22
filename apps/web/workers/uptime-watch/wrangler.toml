@@ -149,12 +149,6 @@ DB_RESTART_MAX_PER_DAY = "3"
 WEEKLY_BATCH_CRON = "30 18,19 * * SUN"
 WEEKLY_BATCH_WORKFLOW = "marketing-weekly-batch.yml"
 
-# Auto-merge (src/autoMerge.js). The 5-minute firings on a quarter hour
-# dispatch this workflow with GITHUB_DISPATCH_TOKEN, because GitHub's own
-# 15-minute schedule starts it about five times a day. No cron of its own.
-# Empty AUTO_MERGE_WORKFLOW turns it off.
-AUTO_MERGE_WORKFLOW = "auto-merge.yml"
-
 # Same destination and sender as backup-heartbeat and whats-on-watch.
 ALERT_EMAIL = "sav.black@outlook.com"
 ALERT_FROM = "Plot <hello@theplot.tv>"

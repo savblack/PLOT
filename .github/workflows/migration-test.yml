@@ -7,7 +7,7 @@ name: Database — migration test (scrubbed copy)
 on:
   pull_request:
     paths:
-      - 'supabase/migrations/**'
+      - 'supabase/migrations/*.sql'
       - 'scripts/db-migration-test.sh'
       - 'scripts/lib/pg-sandbox.sh'
   workflow_dispatch: {}

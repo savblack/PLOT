@@ -97,12 +97,11 @@ gitignored so a stray one cannot be committed, but delete it rather than leave i
   **Green here does not mean it will deploy.** The check resolves against the committed
   `deno.lock` with `--node-modules-dir=none`; the deployed function resolves its own versions
   in Supabase's runtime, and the integration *bundles* rather than type-checks. A bundling
-  failure is invisible to this gate by construction. On 2026-10-02 the integration returned
+  failure is invisible to this gate by construction. On 2026-10-02 a deploy returned
   `failed to bundle function: exit status 1` for a web-only commit while `edge:check` was
   green on `main` (issue #1136; it recovered on its own two deploys later). The only signal
-  for that class is the integration's own verdict, which `.github/workflows/supabase-deploy-guard.yml`
-  watches and raises an issue for. So run `edge:check` before merging, and watch the guard
-  after.
+  for that class is the deploy itself: `.github/workflows/supabase-deploy.yml` fails and opens
+  an `incident` issue. So run `edge:check` before merging, and watch that run after.
 - Deploy: web app and marketing site both auto-deploy via Cloudflare Pages on merge to `main`.
   **There is no Supabase GitHub integration** (Savannah checked the dashboard on 2026-12-16; it
   does not exist for this project). Earlier notes here assumed one. Merges after 13 December
@@ -112,9 +111,10 @@ gitignored so a stray one cannot be committed, but delete it rather than leave i
   `supabase/migrations/`, `supabase/functions/` or `supabase/config.toml` it applies pending
   migrations to PRODUCTION (all or nothing, `scripts/production-apply-migrations.mjs`), then
   redeploys only the changed functions with the Supabase CLI. It needs the `SUPABASE_DB_URL` and
-  `SUPABASE_ACCESS_TOKEN` repo secrets. It opens an `incident` issue when it fails, and
-  `.github/workflows/supabase-deploy-guard.yml` still checks production's migration list against
-  `main`. Until the first real deploy through it has been seen to work, check
+  `SUPABASE_ACCESS_TOKEN` repo secrets. It opens an `incident` issue when it fails. After
+  applying, it reads production's migration list back and fails if a migration on `main` is
+  missing from it. (`supabase-deploy-guard.yml`, which polled for that on every push, was removed
+  on 2026-12-22; see `docs/ops/actions-minutes.md`.) Until the first real deploy through it has been seen to work, check
   `supabase_migrations.schema_migrations` on production after a merge that adds a migration. If it
   fails, deploy by hand with Savannah's OK (`supabase functions deploy <name> --project-ref
   mkegtssedjyqldysvzga --use-api`, from an up-to-date `main`); applying a migration by hand is a

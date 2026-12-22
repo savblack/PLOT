@@ -27,7 +27,7 @@
 # branch of this repo can run its own SQL as Staging's owner, which is the point
 # of the job, and the reason it must never be given a production secret.
 #
-# The alarm stands itself down, as supabase-deploy-guard.yml's does. A failing
+# The alarm stands itself down. A failing
 # scheduled run opens one `incident` issue (or comments on the open one); the
 # next passing scheduled run closes it. A pull request's failure is shown on the
 # pull request and raises nothing.
@@ -38,9 +38,11 @@ on:
   schedule:
     - cron: '10 7 * * *'    # 07:10 UTC daily, after migration-drift (06:40)
   workflow_dispatch: {}
+  # Only what the tests read: migration SQL, the test files and their runner.
+  # Daily cost and why this is not narrower: docs/ops/actions-minutes.md.
   pull_request:
     paths:
-      - 'supabase/migrations/**'
+      - 'supabase/migrations/*.sql'
       - 'scripts/staging-*.sql'
       - 'scripts/staging-sql.sh'
       - 'scripts/staging-test.mjs'
