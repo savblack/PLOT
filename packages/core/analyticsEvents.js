@@ -349,6 +349,12 @@ export const EVENTS = Object.freeze({
   // home_setup_dismissed: the X on the card (`done_count`).
   HOME_SETUP_STEP_COMPLETED: 'home_setup_step_completed',
   HOME_SETUP_DISMISSED: 'home_setup_dismissed',
+  // A hint on Home (appHints.js): its action worked, after the screen opened or
+  // the save succeeded (`hint`: make-plot-yours | search | describe-search |
+  // import | rate | library | reminders; `platform`: web | ios). Fired from
+  // core reportHintUsed through config onAppHintUsed. Putting a hint away
+  // fires nothing.
+  APP_HINT_USED: 'app_hint_used',
   // For You, the one-pick-at-a-time feed (issue #1872).
   // Fired from useForYou.js so web and iPhone count the same action once.
   // Saving a pick is watchlist_saved with source `for_you`, and "Seen it" is

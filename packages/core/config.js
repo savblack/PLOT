@@ -84,6 +84,12 @@
  * @property {(payload: { change: string, source: string, kind?: string, status?: string }) => void} [onMediaItemUpdate]
  *   Analytics seam — fired once when a book, audiobook or game is saved to the
  *   library for the first time (not when its status changes later).
+ * @property {(payload: { hint: string, platform: 'web' | 'ios' }) => void} [onAppHintUsed]
+ *   Analytics seam — fired once a Home hint's action has worked (appHints.js
+ *   reportHintUsed): the screen it opens opened, or its save succeeded. No
+ *   entry in the defaults below on purpose: they are bundled into the import
+ *   engine (supabase/functions/_shared), so a key there would redeploy edge
+ *   functions for a web and iPhone seam. Absent reads as undefined.
  * @property {(payload: { type: string, changed: boolean }) => void} [onFreeTypeChosen]
  *   Analytics seam — fired once the one free type a person picked has been
  *   saved (not when the same choice is confirmed again). `changed` is true
