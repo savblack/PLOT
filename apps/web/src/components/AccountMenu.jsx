@@ -10,8 +10,9 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { THEME_FAMILIES, THEME_MODES, isPremiumFamily } from '@plot/core/themes.js';
 import ThemeChip from './ThemeChip.jsx';
 import { CUSTOM_LOOKS_ENABLED, PUBLIC_PROFILES_ENABLED } from '@plot/core/features.js';
-import { IconSettings } from './navIcons.jsx';
+import { IconInsights, IconSettings } from './navIcons.jsx';
 import Icon from './Icon.jsx';
+import { titleForView } from '@plot/core/navigation.js';
 import { SETTINGS_VIEW } from '../copy/settingsView.js';
 import { APP_SHELL } from '../copy/appShell.js';
 import './AccountMenu.css';
@@ -62,6 +63,7 @@ function IconFeedback() {
  *   variant?: 'row' | 'avatar',
  *   unread?: number,
  *   onNotifications?: () => void,
+ *   onInsights?: () => void,
  * }} props  active: the row reads as selected (own profile, or a Settings
  *   page now that Settings lives in this menu). current: also mark it
  *   aria-current="page". The theme section only
@@ -70,7 +72,8 @@ function IconFeedback() {
  *   defaultOpen is for Storybook. variant "avatar" draws the avatar alone as
  *   the trigger, for Stage B's top bar. With `onNotifications` the menu has a
  *   Notifications row, and `unread` shows as a count chip on the avatar (the
- *   bell is gone from the top bar; Figma "Proposal / Profile badge").
+ *   bell is gone from the top bar; Figma "Proposal / Profile badge"). With
+ *   `onInsights` it has an Insights row: Stage B's top bar has no Insights tab.
  */
 export default function AccountMenu({
   profile,
@@ -91,6 +94,7 @@ export default function AccountMenu({
   variant = 'row',
   unread = 0,
   onNotifications,
+  onInsights,
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const rootRef = useRef(null);
@@ -237,6 +241,10 @@ export default function AccountMenu({
             {PUBLIC_PROFILES_ENABLED && <button type="button" role="menuitem" className="account-menu-item" onClick={() => select(onViewProfile)}>
               <IconProfile />
               {APP_SHELL.viewYourProfile}
+            </button>}
+            {onInsights && <button type="button" role="menuitem" className="account-menu-item" onClick={() => select(onInsights)}>
+              <IconInsights />
+              {titleForView('insights')}
             </button>}
             <button type="button" role="menuitem" className="account-menu-item" onClick={() => select(onSettings)}>
               <IconSettings />

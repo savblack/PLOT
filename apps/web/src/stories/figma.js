@@ -26,7 +26,6 @@ const NODES = {
   LibraryStageB: '85:948',
   NotificationsStageB: '85:2418',
   HistoryStageB: '85:2458',
-  InsightsStageB: '85:2524',
   SmartListStageB: '85:2643',
   StateStageB: '85:2889',
   TrialStageB: '157:220',

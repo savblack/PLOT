@@ -3389,7 +3389,7 @@ function pickBookMatch(entry, results = []) {
 }
 
 // packages/core/features.js
-var INSIGHTS_ENABLED = false;
+var INSIGHTS_ENABLED = true;
 var NEW_RELEASES_PAGE_ENABLED = false;
 var FOLLOWS_ENABLED = false;
 var CUSTOM_LOOKS_ENABLED = true;

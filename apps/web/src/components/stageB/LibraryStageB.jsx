@@ -17,7 +17,7 @@ import { collectionPath, customListKey } from '@plot/core/listCollections.js';
 import { canTrack } from '@plot/core/freeType.js';
 import { canCreateCustomList } from '@plot/core/premium.js';
 import { INSIGHTS_ENABLED } from '@plot/core/features.js';
-import { insightsTypeKey } from '@plot/core/insightsStageB.js';
+import { insightsTypeKey } from '@plot/core/insights.js';
 import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { pickerProviderIds } from '@plot/core/tonightPicker.js';
 import { useGenres } from '@plot/core/useGenres.js';

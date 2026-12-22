@@ -1,6 +1,7 @@
 // The pivot cuts of 2 Dec 2026: every switch is off by default, and with it
 // off the shared rules both apps read leave no way in. One cut was reversed:
-// talent pages (and people in search) came back on 13 Dec 2026. The rule with a switch
+// talent pages (and people in search) came back on 13 Dec 2026, and Insights on
+// 21 Dec 2026. The rule with a switch
 // on is covered where each rule lives (themes, homeLayout, shareCards,
 // premiumFirstWeek, onboardingRedesign, panelLink, and web's search test).
 import assert from 'node:assert/strict';
@@ -13,7 +14,7 @@ import { SEARCH_PALETTE } from '../../copy/searchPalette.js';
 import { upgradeSheetContent } from '../../upgradeSheet.js';
 
 const SWITCHES = [
-  'INSIGHTS_ENABLED', 'NEW_RELEASES_PAGE_ENABLED', 'BROWSE_ENABLED',
+  'NEW_RELEASES_PAGE_ENABLED', 'BROWSE_ENABLED',
   'PUBLIC_PROFILES_ENABLED', 'FOLLOWS_ENABLED', 'TOP_FIVE_ENABLED',
   'PERSON_ALERTS_ENABLED',
 ];
@@ -39,18 +40,22 @@ test('talent pages are back on, and search says so', () => {
   assert.match(SEARCH_PALETTE.hintBody, /actors and directors/);
 });
 
-test('the menu is Home, Calendar, Library, Decide, Search and Settings, and nothing else', () => {
+test('Insights is back on', () => {
+  assert.equal(features.INSIGHTS_ENABLED, true);
+});
+
+test('the menu is Home, Calendar, Library, Insights, Decide, Search and Settings, and nothing else', () => {
   const ids = APP_NAV_ITEMS.map(item => item.id);
-  assert.deepEqual(ids, ['home', 'calendar', 'my-lists', 'tonight', 'search', 'settings']);
+  assert.deepEqual(ids, ['home', 'calendar', 'my-lists', 'insights', 'tonight', 'search', 'settings']);
   assert.deepEqual(PRIMARY_NAV_ITEMS.map(item => item.label), ['Home', 'Calendar', 'Library']);
-  assert.deepEqual(features.HIDDEN_NAV_IDS, ['insights', 'new-releases']);
+  assert.deepEqual(features.HIDDEN_NAV_IDS, ['new-releases']);
   for (const id of features.HIDDEN_NAV_IDS) assert.equal(isMoreView(id), false, id);
 });
 
 test('a sidebar order saved before the cut still loads, without the hidden pages', () => {
   const saved = ['insights', 'tonight', 'new-releases', 'home'];
   const ordered = orderSidebarItems(APP_NAV_ITEMS, saved).map(item => item.id);
-  assert.equal(ordered.includes('insights'), false);
+  assert.equal(ordered.includes('insights'), true);
   assert.equal(ordered.includes('new-releases'), false);
   assert.deepEqual([...ordered].sort(), APP_NAV_ITEMS.map(item => item.id).sort());
 });

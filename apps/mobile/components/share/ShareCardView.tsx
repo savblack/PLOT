@@ -69,6 +69,9 @@ export type ShareCardModel = {
   bestNight?: { label: string; count: number } | null;
   fiveStars?: string[];
   dnf?: number;
+  // The watching type: `name` and `line` above, plus these.
+  reasons?: string[];
+  basis?: 'lately' | 'year';
 };
 
 type Unit = (n: number) => number;
@@ -432,6 +435,43 @@ function Person({ card, story, px }: { card: ShareCardModel; story: boolean; px:
   );
 }
 
+function WatchingType({ card, story, px }: { card: ShareCardModel; story: boolean; px: Unit }) {
+  const nameSize = story ? px(11) : px(6.4);
+  const lineSize = story ? px(4.2) : px(2.8);
+  return (
+    <Panel px={px} style={{
+      alignItems: 'center',
+      paddingVertical: story ? px(9) : px(4),
+      paddingHorizontal: story ? px(7) : px(6),
+    }}>
+      <Text style={{ fontFamily: fontFamily.display, fontSize: nameSize, lineHeight: nameSize * 0.95, letterSpacing: nameSize * -0.03, color: INK, textAlign: 'center' }}>
+        {card.name}
+      </Text>
+      {!!card.line && (
+        <Text style={{ marginTop: story ? px(3) : px(1.6), fontSize: lineSize, lineHeight: lineSize * 1.35, color: INK, textAlign: 'center' }}>
+          {card.line}
+        </Text>
+      )}
+      {(card.reasons || []).length > 0 && (
+        <View style={{
+          flexDirection: story ? 'column' : 'row',
+          flexWrap: story ? 'nowrap' : 'wrap',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: story ? px(2) : px(1.4),
+          marginTop: story ? px(4) : px(2),
+        }}>
+          {(card.reasons || []).map(reason => (
+            <View key={reason} style={{ backgroundColor: SAGE, borderRadius: 999, paddingVertical: story ? px(1) : px(0.6), paddingHorizontal: story ? px(3.4) : px(2.2) }}>
+              <Text style={{ fontFamily: fontFamily.sansBold, fontSize: story ? px(3.6) : px(2.6), color: SAGE_INK }}>{reason}</Text>
+            </View>
+          ))}
+        </View>
+      )}
+    </Panel>
+  );
+}
+
 function MonthWrap({ card, story, px }: { card: ShareCardModel; story: boolean; px: Unit }) {
   const rows: [string, string][] = [
     [T.rowTitles, String(card.count ?? 0)],
@@ -460,6 +500,7 @@ function MonthWrap({ card, story, px }: { card: ShareCardModel; story: boolean; 
 }
 
 function Body({ card, story, px }: { card: ShareCardModel; story: boolean; px: Unit }) {
+  if (card.id === CARD_IDS.TYPE) return <WatchingType card={card} story={story} px={px} />;
   if (card.id === CARD_IDS.HIGHLIGHTS) return <Highlights card={card} story={story} px={px} />;
   if (card.id === CARD_IDS.STREAK) return <Streak card={card} story={story} px={px} />;
   if (card.id === CARD_IDS.MONTH_WRAP) return <MonthWrap card={card} story={story} px={px} />;
@@ -486,8 +527,10 @@ export default function ShareCardView({
   const padY = story ? px(9) : px(6.2);
   const titleSize = story
     ? (card.id === CARD_IDS.TOP5_MOVIES || card.id === CARD_IDS.TOP5_TV ? px(8.6) : px(10.5))
-    : px(8.2);
-  const title = card.id === CARD_IDS.HIGHLIGHTS ? T.highlightsTitle(card.year || 0, !!card.isCurrentYear)
+    // The watching type's title is long: one line on a post, as on web (sc-title--long).
+    : card.id === CARD_IDS.TYPE ? px(6.4) : px(8.2);
+  const title = card.id === CARD_IDS.TYPE ? T.typeTitle(card.basis || 'lately', card.year || 0)
+    : card.id === CARD_IDS.HIGHLIGHTS ? T.highlightsTitle(card.year || 0, !!card.isCurrentYear)
     : card.id === CARD_IDS.STREAK ? T.streakTitle
     : card.id === CARD_IDS.ACTIVITY ? T.activityTitle
     : card.id === CARD_IDS.CROWD ? T.crowdTitle

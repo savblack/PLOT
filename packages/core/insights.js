@@ -443,3 +443,11 @@ export const SAMPLE_INSIGHTS = Object.freeze({
   weekdays: [3, 1, 1, 2, 2, 7, 6],
   people: [{ name: 'Florence Pugh', line: '4 titles this year' }, { name: 'Pedro Pascal', line: '3 titles this year' }],
 });
+
+/**
+ * Where the iPhone keeps the last watching type it worked out, by name, so the
+ * Profile row and the Library card can name it without repeating the TMDB
+ * lookups (the type needs TMDB details for a year of history).
+ * @param {string} userId
+ */
+export const insightsTypeKey = (userId) => `plot.insights.type.${userId}`;

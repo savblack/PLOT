@@ -21,20 +21,22 @@
  * both), a link opens in the browser, and "See all" opens the current
  * profile-section screen.
  */
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Image, Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { useRouter, type Href } from 'expo-router';
+import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   profileInitial, profileJoinedYear, profileShelves, profileStats, profileWatchedDate,
   type ProfileCard, type ProfileListCard, type ProfileShelf, type ProfileStat,
 } from '@plot/core/profileStageB.js';
 import { SOCIAL_LINKS } from '@plot/core/profileFields.js';
-import { PUBLIC_PROFILES_ENABLED } from '@plot/core/features.js';
+import { INSIGHTS_ENABLED, PUBLIC_PROFILES_ENABLED } from '@plot/core/features.js';
+import { insightsTypeKey } from '@plot/core/insights.js';
 import { CARD_IDS } from '@plot/core/shareCards.js';
 import { useShareCards } from '@plot/core/useShareCards.js';
 import { PROFILE_STAGE_B } from '@plot/core/copy/profileStageB.js';
 import { supabase } from '../../lib/supabase';
+import { readStorage } from '../../lib/storage';
 import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
 import { posterUrl, Palette, fontFamily, fontSize, palettes, radii, spacing } from '../../lib/tokens';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -47,6 +49,7 @@ import EditProfileModal from '../EditProfileModal';
 import Icon from '../Icon';
 import { IconChevronLeft } from '../icons';
 import Loader from '../Loader';
+import NavGlyph from '../NavIcons';
 import { UserList, type SocialUser } from '../UserList';
 import type { ShareCardModel } from '../share/ShareCardView';
 import ShareCardStageB from './ShareCardStageB';
@@ -374,6 +377,16 @@ export default function ProfileStageB({ data, follows }: { data: PublicProfileSt
   const [sharing, setSharing] = useState(false);
   const shareCards = useShareCards({ userId, profile: viewerProfile, enabled: sharing, leadWith: 'top5' });
 
+  // The watching type the Insights page last worked out, for the Insights row.
+  // Read each time the page comes back into view, as the Library card does.
+  const [typeName, setTypeName] = useState<string | null>(null);
+  useFocusEffect(useCallback(() => {
+    if (!INSIGHTS_ENABLED || !userId) return;
+    let active = true;
+    readStorage(insightsTypeKey(userId)).then(stored => { if (active) setTypeName(stored || null); });
+    return () => { active = false; };
+  }, [userId]));
+
   const stats = profileStats({ watchCount: data.watchCount, followers: follows.followers, following: follows.following, own: true });
   const joinedYear = profileJoinedYear(viewerProfile?.created_at);
 
@@ -408,6 +421,15 @@ export default function ProfileStageB({ data, follows }: { data: PublicProfileSt
           styles={styles}
           colors={colors}
         />
+        {INSIGHTS_ENABLED ? (
+          <TouchableOpacity style={styles.insightsRow} activeOpacity={0.8} onPress={() => router.push('/(app)/insights' as Href)}
+            accessibilityRole="button" accessibilityLabel={`${P.insights.open}. ${typeName ?? P.insights.typeUnknown}`}>
+            <NavGlyph name="insights" color={colors.textPrimary} />
+            <Text style={styles.insightsTitle} numberOfLines={1}>{P.insights.title}</Text>
+            <Text style={styles.insightsType} numberOfLines={1}>{typeName ?? P.insights.typeUnknown}</Text>
+            <Icon name="chevronRight" size={16} color={colors.textPrimary} />
+          </TouchableOpacity>
+        ) : null}
         <ProfileShelves shelves={page.shelves} onOpen={page.onOpen} onSeeAll={page.onSeeAll} styles={styles} colors={colors} />
         {page.shelves.length === 0 ? <Text style={styles.empty} accessibilityLiveRegion="polite">{P.empty}</Text> : null}
       </ProfilePage>
@@ -506,6 +528,9 @@ export const makeStyles = (colors: Palette) => StyleSheet.create({
 
   // ── States ──
   empty: { fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: colors.textSecondary },
+  insightsRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 16, paddingVertical: 12, borderWidth: 1, borderColor: colors.border, borderRadius: radii.md, backgroundColor: colors.surfaceRaised },
+  insightsTitle: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.md, color: colors.textPrimary },
+  insightsType: { flex: 1, textAlign: 'right', fontFamily: fontFamily.sans, fontSize: fontSize.sm, color: colors.textSecondary },
   loading: { paddingVertical: 48 },
   note: { gap: spacing.xs, paddingVertical: spacing.lg, paddingHorizontal: spacing.xl, borderRadius: radii.md, backgroundColor: colors.surface },
   noteTitle: { fontFamily: fontFamily.displaySemi, fontSize: 18, lineHeight: 24, letterSpacing: -0.18, color: colors.textPrimary },
