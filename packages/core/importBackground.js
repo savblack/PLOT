@@ -62,13 +62,19 @@ export const BACKGROUND_WRITE_RETRIES = 3;
  * first run's rows are counted as duplicates. The worker keeps the running
  * total in the job's checkpoint, and this adds it back to `imported` and
  * takes it out of `duplicates`, so the card reports what the import added.
+ *
+ * The card says "titles added", so the count is of titles. A write that saved
+ * ratings or reviews beside the watches says how many titles that was
+ * (`titles`, `titleDuplicates`; see writeImportDocument). A two-film Letterboxd
+ * ratings file used to end "4 titles added": two watches and two ratings.
+ * Every other write saves one entry per title, and its `inserted` is used.
  * (On the legacy title-summary path the planner drops those rows before the
  * write, so `duplicates` can read low there. It never goes below zero.)
  *
  * When no retry is left, or the failure is one a retry cannot fix, the job
  * finishes as "partial" with the unsaved count, as it always did.
  *
- * @param {{ inserted?: number, duplicates?: number, failed?: number, failures?: import('./importRetry.js').ImportFailureCount[] } | null | undefined} outcome
+ * @param {{ inserted?: number, duplicates?: number, failed?: number, titles?: number, titleDuplicates?: number, failures?: import('./importRetry.js').ImportFailureCount[] } | null | undefined} outcome
  * @param {{ attempts?: number, savedEarlier?: number }} [job] `attempts` is
  *   import_jobs.attempts (failures in a row); `savedEarlier` is what earlier
  *   runs of this write saved.
@@ -79,8 +85,8 @@ export function settleBackgroundWrite(outcome, { attempts = 0, savedEarlier = 0 
   const failed = outcome?.failed || 0;
   return {
     retry: failed > 0 && attempts < BACKGROUND_WRITE_RETRIES && importFailuresRetryable(outcome),
-    imported: earlier + (outcome?.inserted || 0),
-    duplicates: Math.max(0, (outcome?.duplicates || 0) - earlier),
+    imported: earlier + (outcome?.titles ?? outcome?.inserted ?? 0),
+    duplicates: Math.max(0, (outcome?.titleDuplicates ?? outcome?.duplicates ?? 0) - earlier),
     failed,
   };
 }
