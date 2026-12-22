@@ -19,13 +19,14 @@ import {
 import {
   INSIGHT_PERIODS, TYPE_MIN_TITLES, SAMPLE_INSIGHTS, periodEntries, samePeriodLastYear,
   yearOverYear, latelyShifts, highestRated, onThisDay, weekdayCounts, hotTakes, insightsOpenedProps,
-  watchingType, typeHistory,
+  watchingType, typeHistory, insightsTypeKey,
 } from '@plot/core/insights.js';
 import { buildShareCards, CARD_IDS } from '@plot/core/shareCards.js';
 import { INSIGHTS_VIEW as T } from '@plot/core/copy/insightsView.js';
 import { SHARE_CARDS } from '../copy/shareCards.js';
 import { HISTORY_VIEW as H } from '../copy/historyView.js';
 import { track } from '../lib/analytics.js';
+import { writeStorage } from '../utils/storage.js';
 import { posterUrl, profileUrl } from '../utils/images.js';
 import { useTopLists } from '../hooks/useTopLists.js';
 import LoadingSpinner from './LoadingSpinner.jsx';
@@ -420,6 +421,12 @@ export function InsightsPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- genreName reads genreList
     [entries, today, details, genreList],
   );
+  // The Library's Insights card names the type from here (insightsTypeKey),
+  // once the details behind it have loaded. Same as the iPhone page.
+  const savedType = entries.length > 0 && !detailsLoading && type ? type.name : null;
+  useEffect(() => {
+    if (profile?.id && savedType) writeStorage(insightsTypeKey(profile.id), savedType);
+  }, [profile?.id, savedType]);
   const history = useMemo(
     () => typeHistory(entries, { now: today, details, genreName }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- genreName reads genreList

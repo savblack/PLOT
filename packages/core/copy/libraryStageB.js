@@ -18,20 +18,25 @@ import { TONIGHT_PICKER } from './tonightPicker.js';
 import { TRIAL_STAGE_B } from './trialStageB.js';
 import { titleCount } from '../listCollections.js';
 
+const DECADES = {
+  any: TONIGHT_PICKER.eras.any,
+  '2020s': '2020s',
+  '2010s': TONIGHT_PICKER.eras['2010s'],
+  '2000s': TONIGHT_PICKER.eras['2000s'],
+  earlier: NOTIFICATIONS_PAGE.earlier,
+};
+const RATINGS = { any: TONIGHT_PICKER.anyAnswer, '4up': '4 stars and up', 5: '5 stars', unrated: 'Not rated yet' };
+
 export const LIBRARY_STAGE_B = {
   kindsLabel: FOR_YOU.mediaLabel,
   kinds: ONBOARDING_FLOW.pick5.tabs,
   kindNames: ONBOARDING_FLOW.pick5.kinds,
   // The quiet tag on a kind their free plan has made read-only.
   readOnlyTag: TRIAL_STAGE_B.readOnly.tag,
-  tabsLabel: 'Your shelves',
   tabs: { want: ONBOARDING_FLOW.pick5.want, watching: MEDIA_PANEL.watching, watched: MEDIA.watched, lists: PUBLIC_PROFILE_PAGE.lists },
-  // "Want to watch · 12"
-  tabCount: (label, count) => `${label} · ${count}`,
 
   viewLabel: 'Layout',
   views: { grid: 'Grid', list: MEDIA_PANEL.list },
-  sort: 'Sort',
   sortBy: 'Sort by',
   sorts: { recent: CUSTOM_LISTS.watchingSort.recently_added, title: CUSTOM_LISTS.titleAscending, year: 'Release year', rating: MEDIA_PANEL.yourRating },
   newList: 'New list',
@@ -53,7 +58,7 @@ export const LIBRARY_STAGE_B = {
 
   // The one-page Library (Figma "Proposal / Library + Profile · Option 1"):
   // every shelf is a row of covers, with your picture, Sort and filter, New
-  // list and a search box at the top. iPhone only so far.
+  // list and a search box at the top. On iPhone and on web.
   page: {
     heading: 'Your library',
     openProfile: APP_SHELL.viewYourProfile,
@@ -85,15 +90,9 @@ export const LIBRARY_STAGE_B = {
 
     // The Sort and filter panel
     released: MEDIA.released,
-    decades: {
-      any: TONIGHT_PICKER.eras.any,
-      '2020s': '2020s',
-      '2010s': TONIGHT_PICKER.eras['2010s'],
-      '2000s': TONIGHT_PICKER.eras['2000s'],
-      earlier: NOTIFICATIONS_PAGE.earlier,
-    },
+    decades: DECADES,
     rating: MEDIA_PANEL.yourRating,
-    ratings: { any: TONIGHT_PICKER.anyAnswer, '4up': '4 stars and up', 5: '5 stars', unrated: 'Not rated yet' },
+    ratings: RATINGS,
     genre: MEDIA.genreHeading,
     anyGenre: TONIGHT_PICKER.anyAnswer,
     // Where a title streams is looked up live, a batch at a time (useLibraryAvailability.js).
@@ -111,6 +110,18 @@ export const LIBRARY_STAGE_B = {
     show: (n) => `Show ${n === 0 ? '0 titles' : titleCount(n)}`,
     /** Under the chips while a filter is on: "23 titles · 2010s · 5 stars". @param {number} n @param {string[]} names */
     filtersLine: (n, names) => [n === 0 ? '0 titles' : titleCount(n), ...names].join(' · '),
+    /**
+     * The names of the filters that are on, in the panel's order, for filtersLine.
+     * @param {import('../libraryStageB.js').LibraryFilters} filters
+     * @param {(id: number) => string | null | undefined} genreName the chosen genre's name, when it is known
+     * @returns {string[]}
+     */
+    filterNames: (filters, genreName) => [
+      ...(filters.decade !== 'any' ? [DECADES[filters.decade]] : []),
+      ...(filters.rating !== 'any' ? [RATINGS[filters.rating]] : []),
+      ...(filters.genre !== 'any' ? [genreName(filters.genre) || MEDIA.genreHeading] : []),
+      ...(filters.services ? [TONIGHT_PICKER.onlyServices] : []),
+    ],
     noMatches: { title: CUSTOM_LISTS.noMatchingTitles, body: 'Try another search, or clear the filters.' },
 
     insights: {
