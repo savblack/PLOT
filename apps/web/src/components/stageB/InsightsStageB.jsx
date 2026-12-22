@@ -7,13 +7,14 @@ import { activationNudgeSources } from '@plot/core/activationNudge.js';
 import { EVENTS } from '@plot/core/analyticsEvents.js';
 import { getConfig } from '@plot/core/config.js';
 import { INSIGHT_PERIODS, insightsOpenedProps, periodEntries } from '@plot/core/insights.js';
-import { insightsSummary } from '@plot/core/insightsStageB.js';
+import { insightsSummary, insightsTypeKey } from '@plot/core/insightsStageB.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
 import { useGenres } from '@plot/core/useGenres.js';
 import { useApp } from '../../hooks/useApp.js';
 import { useHistory } from '../../hooks/useHistory.js';
 import { useHistoryDetails } from '../../hooks/useHistoryDetails.js';
 import { track } from '../../lib/analytics.js';
+import { writeStorage } from '../../utils/storage.js';
 import InsightsStageBView from './InsightsStageBView.jsx';
 
 export default function InsightsStageB() {
@@ -36,6 +37,12 @@ export default function InsightsStageB() {
     () => insightsSummary({ entries, period: shown, now: today, details, genreName: (id) => genreList.find(g => g.id === id)?.name ?? null }),
     [entries, shown, today, details, genreList],
   );
+
+  // The Library's Insights card names the type from here (insightsTypeKey), as on iPhone.
+  const typeName = !detailsLoading && summary.type ? summary.type.name : null;
+  useEffect(() => {
+    if (user?.id && typeName) writeStorage(insightsTypeKey(user.id), typeName);
+  }, [user?.id, typeName]);
 
   // One event per visit. An empty account counts as the nudge being shown.
   const sent = useRef(false);

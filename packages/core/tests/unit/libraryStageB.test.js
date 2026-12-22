@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  filterLibrary, libraryCounts, libraryFilterCount, libraryFiltersAppliedProps, libraryGenres, libraryItem, libraryListCard,
-  libraryPage, libraryPrefsKey, libraryServiceCandidates, libraryShelves, parseLibraryPrefs, refineLibrary, sortLibrary,
+  filterLibrary, libraryFilterCount, libraryFiltersAppliedProps, libraryGenres, libraryItem, libraryListCard,
+  libraryPage, libraryPrefsKey, libraryServiceCandidates, libraryShelves, parseLibraryPrefs, refineLibrary, sameLibraryFilters, sortLibrary,
   NO_LIBRARY_FILTERS,
 } from '../../libraryStageB.js';
+import { LIBRARY_STAGE_B } from '../../copy/libraryStageB.js';
 import { isOnMyServices, nextToCheck } from '../../useLibraryAvailability.js';
 
 // Made-up titles: negative ids are not TMDB ids.
@@ -27,8 +28,6 @@ test('a show being watched is under Watching only, and a rewatch is listed once'
   assert.deepEqual(shelves.want.map(i => i.key), ['movie:-1']);
   assert.deepEqual(shelves.watching.map(i => i.key), ['tv:-2']);
   assert.deepEqual(shelves.watched.map(i => [i.key, i.at]), [['movie:-3', '2026-02-01']]);
-  assert.deepEqual(libraryCounts(shelves, 4, 'all'), { want: 1, watching: 1, watched: 1, lists: 4 });
-  assert.deepEqual(libraryCounts(shelves, 4, 'tv'), { want: 0, watching: 1, watched: 0, lists: 4 });
   assert.equal(filterLibrary(shelves.want, 'movie').length, 1);
 });
 
@@ -178,4 +177,22 @@ test('lookups are rationed: only titles with no answer, up to what is left of th
   assert.deepEqual(nextToCheck(items, known, 2, 0).map(i => i.key), ['a', 'c']);
   assert.deepEqual(nextToCheck(items, known, 3, 2).map(i => i.key), ['a']);
   assert.deepEqual(nextToCheck(items, known, 2, 2), []);
+});
+
+test('the panel closing with the filters it opened with is not a change', () => {
+  assert.equal(sameLibraryFilters(NO_LIBRARY_FILTERS, { ...NO_LIBRARY_FILTERS }), true);
+  for (const change of [{ decade: '2010s' }, { rating: '5' }, { genre: 18 }, { services: true }]) {
+    assert.equal(sameLibraryFilters(NO_LIBRARY_FILTERS, { ...NO_LIBRARY_FILTERS, ...change }), false);
+  }
+});
+
+test('the line under the chips names the filters that are on, in the panel order', () => {
+  const P = LIBRARY_STAGE_B.page;
+  assert.deepEqual(P.filterNames(NO_LIBRARY_FILTERS, () => null), []);
+  assert.deepEqual(
+    P.filterNames({ decade: '2010s', rating: '5', genre: 18, services: true }, id => (id === 18 ? 'Drama' : null)),
+    [P.decades['2010s'], P.ratings[5], 'Drama', P.services],
+  );
+  // A genre whose name is not loaded yet still shows that a genre is on.
+  assert.deepEqual(P.filterNames({ ...NO_LIBRARY_FILTERS, genre: 18 }, () => null), [P.genre]);
 });

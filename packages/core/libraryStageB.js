@@ -1,6 +1,6 @@
 // The Library page (Figma "Web / Library" and "Mobile / Library"; Stage B).
-// Pure rules, shared by web and iPhone: which titles sit under each tab, how
-// the kind chips and the sort apply, and the counts beside the tab names.
+// Pure rules, shared by web and iPhone: which titles sit on each shelf, and
+// how the kind chips, the search box, the filters and the sort apply.
 // The lists themselves come from the existing hooks (useWatchlist,
 // useWatching, useHistory, useCustomLists), unchanged.
 
@@ -91,23 +91,6 @@ export function sortLibrary(items, sort) {
   return list.sort((a, b) => b.at.localeCompare(a.at));
 }
 
-/**
- * The number beside each tab, for the kind that is picked. Lists are not
- * filtered by kind: a list can hold any.
- * @param {ReturnType<typeof libraryShelves>} shelves
- * @param {number} listCount
- * @param {LibraryKind} kind
- * @returns {Record<LibraryTab, number>}
- */
-export function libraryCounts(shelves, listCount, kind) {
-  return {
-    want: filterLibrary(shelves.want, kind).length,
-    watching: filterLibrary(shelves.watching, kind).length,
-    watched: filterLibrary(shelves.watched, kind).length,
-    lists: listCount,
-  };
-}
-
 /** A custom list as a card: its name, how many titles, and up to three covers. @param {any} list */
 export function libraryListCard(list) {
   const items = Array.isArray(list?.items) ? list.items : [];
@@ -157,6 +140,15 @@ export function libraryFilterCount(filters) {
     + (filters?.rating && filters.rating !== 'any' ? 1 : 0)
     + (filters?.genre != null && filters.genre !== 'any' ? 1 : 0)
     + (filters?.services ? 1 : 0);
+}
+
+/**
+ * Are these the same filters? The panel closing with them as it opened is not
+ * a change (and not an event).
+ * @param {LibraryFilters} a @param {LibraryFilters} b
+ */
+export function sameLibraryFilters(a, b) {
+  return a.decade === b.decade && a.rating === b.rating && a.genre === b.genre && !!a.services === !!b.services;
 }
 
 /**

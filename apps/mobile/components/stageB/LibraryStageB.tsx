@@ -32,7 +32,7 @@ import { SMART_LIST_STAGE_B } from '@plot/core/copy/smartListStageB.js';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   libraryFilterCount, libraryFiltersAppliedProps, libraryGenres, libraryItem, libraryListCard, libraryPage, libraryPrefsKey,
-  libraryServiceCandidates, libraryShelves,
+  libraryServiceCandidates, libraryShelves, sameLibraryFilters,
   parseLibraryPrefs, LIBRARY_DECADES, LIBRARY_KINDS, LIBRARY_RATINGS, LIBRARY_SORTS, LIBRARY_VIEWS, NO_LIBRARY_FILTERS,
   type LibraryDecade, type LibraryFilters, type LibraryItem, type LibraryKind, type LibraryRating, type LibrarySort,
   type LibraryViewMode,
@@ -230,8 +230,7 @@ export default function LibraryStageB() {
   const openSheet = () => { filtersAtOpen.current = filters; setSheet(true); };
   const closeSheet = () => {
     setSheet(false);
-    const was = filtersAtOpen.current;
-    if (was.decade === filters.decade && was.rating === filters.rating && was.genre === filters.genre && was.services === filters.services) return;
+    if (sameLibraryFilters(filters, filtersAtOpen.current)) return;
     const props = libraryFiltersAppliedProps({ filters, sort: prefs.sort, kind, matches: settling ? null : page.total });
     if (props) track(EVENTS.LIBRARY_FILTERS_APPLIED, props);
   };
@@ -259,12 +258,7 @@ export default function LibraryStageB() {
   const cardWidth = Math.floor((width - spacing.lg * 2 - spacing.md * (COLUMNS - 1)) / COLUMNS);
   const listCardWidth = Math.floor((width - spacing.lg * 2 - spacing.md) / 2);
   const initial = (profile?.first_name || profile?.username || user?.email || '?').charAt(0).toUpperCase();
-  const filterNames = [
-    ...(filters.decade !== 'any' ? [DECADE_LABELS[filters.decade]] : []),
-    ...(filters.rating !== 'any' ? [RATING_LABELS[filters.rating]] : []),
-    ...(filters.genre !== 'any' ? [genreLabels[String(filters.genre)] ?? PG.genre] : []),
-    ...(filters.services ? [PG.services] : []),
-  ];
+  const filterNames = PG.filterNames(filters, id => genreLabels[String(id)]);
   const insightsArt = posterUrl(shelves.watched[0]?.posterPath, 'w780');
   const nothingSaved = !narrowed && kind === 'all' && page.total === 0 && lists.length === 0;
   const back = () => { if (openList) setOpenListId(null); else setView('page'); };

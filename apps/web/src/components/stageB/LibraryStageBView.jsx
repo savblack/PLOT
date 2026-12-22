@@ -1,23 +1,42 @@
-// Library (Figma "Web / Library" and "Mobile / Library"; Stage B). Render
+// Library (Figma "Proposal / Library + Profile · Option 1"; Stage B). Render
 // only: LibraryStageB.jsx owns the data, so Storybook can draw every state.
 // Shown at /my-lists.
 //
-// Kind chips, then one tab per shelf with its count (Want to watch, Watching,
-// Watched, Lists), as a grid of covers or as rows.
+// One page in the style of Home: a search box, Sort and filter and New list
+// at the top; the media chips; the show to pick up; then a row of covers per
+// shelf (In progress, Want, Finished) and a row of lists. The chips, the
+// search box and the filters apply to every row at once, and while one is on
+// a line under the chips says what and offers Clear. A row's "See all" opens
+// that shelf whole, as a grid or as rows. The panel behind Sort and filter is
+// LibraryStageBFilters.jsx.
 //
-// Mobile: apps/mobile/app/(app)/my-lists.tsx (same rules from @plot/core/libraryStageB.js).
+// Where web departs from the iPhone page, on purpose: there is no picture in
+// the heading (the top bar already has the account's), the search box is
+// always showing rather than behind a button, the tools stay on a shelf opened
+// whole, and a list opens its own page (/my-lists/:key).
+//
+// Mobile: apps/mobile/components/stageB/LibraryStageB.tsx (same rules from
+// @plot/core/libraryStageB.js, same words from copy/libraryStageB.js).
+import { COMMON } from '@plot/core/copy/common.js';
 import { LIBRARY_STAGE_B } from '@plot/core/copy/libraryStageB.js';
-import { LIBRARY_KINDS, LIBRARY_SORTS, LIBRARY_TABS_B, LIBRARY_VIEWS } from '@plot/core/libraryStageB.js';
-import { titleForView } from '@plot/core/navigation.js';
+import { MEDIA } from '@plot/core/copy/media.js';
+import { LIBRARY_KINDS, LIBRARY_VIEWS } from '@plot/core/libraryStageB.js';
+import { titleCount } from '@plot/core/listCollections.js';
 import { posterUrl } from '../../utils/images.js';
 import Icon from '../Icon.jsx';
-import KebabMenu from '../KebabMenu.jsx';
+import SearchField from '../SearchField.jsx';
 import Segmented from '../Segmented.jsx';
+import { Cover, PosterCard } from './HomeStageBView.jsx';
 import StateStageB, { StateStageBSkeleton } from './StateStageB.jsx';
+import './HomeShelvesStageB.css';
 import './LibraryStageB.css';
 
 const L = LIBRARY_STAGE_B;
+const PG = L.page;
+const SHELVES = /** @type {const} */ (['watching', 'want', 'watched']);
 const VIEW_OPTIONS = LIBRARY_VIEWS.map(value => ({ value, label: L.views[value] }));
+// How many covers a row shows before its "See all".
+const ROW_LIMIT = 12;
 
 function Item({ item, view, canUnsave, onOpen, onUnsave, art }) {
   const path = art(item.posterPath, view === 'grid' ? 'w342' : 'w92');
@@ -69,54 +88,205 @@ function ListCard({ card, onOpen, art }) {
   );
 }
 
+/** A row's heading in Home's style: the name, a quiet line under it, and "See all". */
+function RowHead({ id, title, sub, seeAllLabel, onSeeAll }) {
+  return (
+    <div className="hb-shelf-head">
+      <div className="hb-shelf-titles">
+        <h2 id={id} className="hb-shelf-title">{title}</h2>
+        <p className="hb-shelf-sub">{sub}</p>
+      </div>
+      <button type="button" className="hb-see-all" onClick={onSeeAll} aria-label={seeAllLabel}>
+        <span>{MEDIA.seeAll}</span>
+        <Icon name="chevronRight" size={16} />
+      </button>
+    </div>
+  );
+}
+
+function PickUp({ pickUp }) {
+  const percent = Math.round(Math.max(0, Math.min(1, pickUp.progress)) * 100);
+  return (
+    <section className="hs-panel lb-pickup" aria-labelledby="lb-pickup-title">
+      <button type="button" className="hs-poster-open" onClick={pickUp.onOpen} aria-label={L.open(pickUp.title)}>
+        <Cover path={pickUp.posterPath} title={pickUp.title} size="w342" />
+      </button>
+      <div className="hs-copy">
+        <p className="hb-eyebrow hb-eyebrow--accent">{PG.pickUp}</p>
+        <h2 id="lb-pickup-title" className="hs-heading">{pickUp.title}</h2>
+        <p className="hs-body">{PG.caption(L.kindNames.tv, PG.episode(pickUp.season, pickUp.episode))}</p>
+        <span className="hb-bar lb-pickup-bar" aria-hidden="true"><span style={{ width: `${percent}%` }} /></span>
+        <p className="hs-body">{PG.percentWatched(percent)}</p>
+      </div>
+      <div className="hs-rail">
+        <button type="button" className="hs-round is-on" onClick={pickUp.onOpen} aria-label={PG.details} title={PG.details}><Icon name="chevronRight" size={20} /></button>
+        <button type="button" className="hs-round" onClick={pickUp.onShare} aria-label={PG.share} title={PG.share}><Icon name="upload" size={20} /></button>
+      </div>
+    </section>
+  );
+}
+
+function InsightsCard({ insights, art }) {
+  const backdrop = art(insights.artPath, 'w780');
+  return (
+    <section className="hb-shelf" aria-labelledby="lb-insights-title">
+      <div className="hb-shelf-head">
+        <div className="hb-shelf-titles">
+          <h2 id="lb-insights-title" className="hb-shelf-title">{PG.insights.title}</h2>
+          <p className="hb-shelf-sub">{PG.insights.sub}</p>
+        </div>
+      </div>
+      <button type="button" className="lb-insights" onClick={insights.onOpen} aria-label={PG.insights.open}>
+        {/* Artwork from the title finished last, under a scrim so the words read. */}
+        {backdrop && <img className="lb-insights-art" src={backdrop} alt="" loading="lazy" />}
+        <span className="lb-insights-scrim" aria-hidden="true" />
+        <span className="lb-insights-words">
+          <span className="lb-insights-label">{PG.insights.typeLabel}</span>
+          <span className="lb-insights-name">{insights.typeName ?? PG.insights.typeUnknown}</span>
+        </span>
+        <span className="lb-insights-tiles">
+          {insights.counts.map(tile => (
+            <span key={tile.label} className="lb-insights-tile">
+              <span className="lb-insights-number">{tile.count}</span>
+              <span className="lb-insights-tile-label">{tile.label}</span>
+            </span>
+          ))}
+        </span>
+      </button>
+    </section>
+  );
+}
+
 /**
  * @param {{
+ *   showing: 'page' | 'watching' | 'want' | 'watched' | 'lists',
+ *   onShow: (showing: any) => void,
  *   kind: import('@plot/core/libraryStageB.js').LibraryKind,
  *   readOnlyKinds?: string[],
  *   onKind: (kind: any) => void,
- *   tab: import('@plot/core/libraryStageB.js').LibraryTab,
- *   onTab: (tab: any) => void,
- *   counts: Record<string, number>,
- *   items: import('@plot/core/libraryStageB.js').LibraryItem[],
+ *   query: string,
+ *   onQuery: (query: string) => void,
+ *   filterCount: number,
+ *   filterNames: string[],
+ *   onOpenFilters: () => void,
+ *   filtersRef?: import('react').Ref<HTMLButtonElement>,
+ *   onClear: () => void,
+ *   page: ReturnType<typeof import('@plot/core/libraryStageB.js').libraryPage>,
+ *   saved: { want: number, watching: number, watched: number },
  *   lists: { id: string, name: string, count: number, covers: string[] }[],
- *   hasAny: boolean,
+ *   pickUp?: null | { title: string, posterPath: string | null, season: number, episode: number, progress: number, onOpen: () => void, onShare: () => void },
+ *   insights?: null | { artPath: string | null, typeName: string | null, counts: { label: string, count: number }[], onOpen: () => void },
+ *   services?: null | { checking: boolean, checked: number, total: number, hasMore: boolean, onMore: () => void },
  *   loading: boolean,
  *   view: import('@plot/core/libraryStageB.js').LibraryViewMode,
  *   onView: (view: any) => void,
- *   sort: import('@plot/core/libraryStageB.js').LibrarySort,
- *   onSort: (sort: any) => void,
  *   onNewList: (() => void) | null,
- *   more?: { label: string, onOpen: () => void } | null,
  *   newListRef?: import('react').Ref<HTMLButtonElement>,
  *   onOpen: (item: any) => void,
  *   onUnsave: ((item: any) => void) | null,
  *   onOpenList: (card: any) => void,
- *   onEmptyAction?: (() => void) | null,
+ *   onFindTitles?: (() => void) | null,
+ *   more?: { label: string, onOpen: () => void } | null,
  *   failed?: boolean,
  *   onRetry?: (() => void) | null,
  *   art?: (path: string | null | undefined, size: string) => string | null,
- * }} props  `hasAny` says the shelf holds something before the kind chip is applied. `onNewList` and `onUnsave` are null on a read-only account.
+ * }} props  `page` is every shelf after the chip, the search box, the filters and the sort; `saved` is how many
+ *   each shelf holds before any of them. `services` is set only while "only on my services" still has titles to
+ *   look up. `more` is the fuller page behind the shelf that is open (History, Smart lists). `onNewList` and
+ *   `onUnsave` are null on a read-only account.
  */
 export default function LibraryStageBView({
-  kind, readOnlyKinds = [], onKind, tab, onTab, counts, items, lists, hasAny, loading, view, onView, sort, onSort, onNewList, newListRef, more = null,
-  onOpen, onUnsave, onOpenList, onEmptyAction = null, failed = false, onRetry = null, art = (path, size) => (path ? posterUrl(path, size) : null),
+  showing, onShow, kind, readOnlyKinds = [], onKind, query, onQuery, filterCount, filterNames, onOpenFilters, filtersRef, onClear,
+  page, saved, lists, pickUp = null, insights = null, services = null, loading, view, onView, onNewList, newListRef,
+  onOpen, onUnsave, onOpenList, onFindTitles = null, more = null, failed = false, onRetry = null,
+  art = (path, size) => (path ? posterUrl(path, size) : null),
 }) {
-  const onLists = tab === 'lists';
-  const empty = onLists ? L.empty.lists : hasAny ? L.empty.kind : L.empty[tab];
-  const count = onLists ? lists.length : items.length;
+  const onPage = showing === 'page';
+  const onLists = showing === 'lists';
+  const shelf = onPage || onLists ? null : showing;
+  const narrowed = filterCount > 0 || query.trim() !== '';
+  const settling = !!services;
+  const nothingSaved = !narrowed && kind === 'all' && page.total === 0 && lists.length === 0;
+  const items = shelf ? page[shelf] : [];
+
+  const noMatches = <StateStageB icon="search" title={PG.noMatches.title} body={PG.noMatches.body} action={PG.clear} onAction={onClear} />;
+  const nothingYet = <StateStageB fill={nothingSaved} title={L.empty.want.title} body={L.empty.want.body} action={L.empty.want.action} onAction={onFindTitles} />;
+
+  let body;
+  if (loading) {
+    body = <StateStageBSkeleton kind={onPage ? 'shelves' : 'rows'} label={L.loading} count={onPage ? 3 : undefined} />;
+  } else if (failed) {
+    body = <StateStageB kind="error" fill onAction={onRetry} />;
+  } else if (onPage) {
+    body = nothingSaved ? nothingYet : (
+      <>
+        {pickUp && <PickUp pickUp={pickUp} />}
+        {page.total === 0 && !settling && (
+          narrowed ? noMatches
+            : kind === 'all' ? nothingYet
+              : <StateStageB title={L.empty.kind.title} body={L.empty.kind.body} />
+        )}
+        {SHELVES.map(id => (page[id].length > 0 && (
+          <section key={id} className="hb-shelf" aria-labelledby={`lb-shelf-${id}`}>
+            <RowHead id={`lb-shelf-${id}`} title={PG.shelves[id]} sub={PG.subs[id](page[id].length)} seeAllLabel={PG.seeAll(PG.shelves[id])} onSeeAll={() => onShow(id)} />
+            <ul className="hb-rail">
+              {page[id].slice(0, ROW_LIMIT).map(item => (
+                <PosterCard key={item.key} item={item} kind={L.kindNames[item.kind]} meta={PG.caption(L.kindNames[item.kind], item.year)} onOpen={onOpen} />
+              ))}
+            </ul>
+          </section>
+        )))}
+        {insights && !narrowed && <InsightsCard insights={insights} art={art} />}
+        {lists.length > 0 && !narrowed && (
+          <section className="hb-shelf" aria-labelledby="lb-shelf-lists">
+            <RowHead id="lb-shelf-lists" title={L.tabs.lists} sub={PG.subs.lists(lists.length)} seeAllLabel={PG.seeAll(L.tabs.lists)} onSeeAll={() => onShow('lists')} />
+            <ul className="hb-rail lb-list-rail">{lists.map(card => <ListCard key={card.id} card={card} onOpen={onOpenList} art={art} />)}</ul>
+          </section>
+        )}
+      </>
+    );
+  } else if (onLists) {
+    body = lists.length === 0
+      ? <StateStageB fill title={L.empty.lists.title} body={L.empty.lists.body} action={L.empty.lists.action ?? null} onAction={onNewList} />
+      : <ul className="lb-lists">{lists.map(card => <ListCard key={card.id} card={card} onOpen={onOpenList} art={art} />)}</ul>;
+  } else {
+    // A shelf that holds something but shows nothing has been narrowed to nothing.
+    const empty = saved[shelf] > 0 ? (narrowed ? null : L.empty.kind) : L.empty[shelf];
+    body = (
+      <>
+        <div className="lb-bar">
+          <p className="lb-count">{titleCount(items.length)}</p>
+          <Segmented options={VIEW_OPTIONS} value={view} onChange={onView} ariaLabel={L.viewLabel} className="lb-view" />
+        </div>
+        {items.length > 0 ? (
+          <ul className={view === 'grid' ? 'lb-grid' : 'lb-rows'}>
+            {items.map(item => <Item key={item.key} item={item} view={view} canUnsave={shelf === 'want' && !!onUnsave} onOpen={onOpen} onUnsave={onUnsave} art={art} />)}
+          </ul>
+        ) : settling ? null : empty ? (
+          <StateStageB title={empty.title} body={empty.body} action={shelf === 'want' ? empty.action ?? null : null} onAction={shelf === 'want' ? onFindTitles : null} />
+        ) : noMatches}
+      </>
+    );
+  }
+
   return (
     <div className="lb-page">
       <div className="lb-head">
-        <h1 className="lb-heading">{titleForView('my-lists')}</h1>
+        <div className="lb-title">
+          {!onPage && (
+            <button type="button" className="lb-back" onClick={() => onShow('page')} aria-label={COMMON.back}>
+              <Icon name="chevronRight" size={22} />
+            </button>
+          )}
+          <h1 className="lb-heading">{onPage ? PG.heading : onLists ? L.tabs.lists : PG.shelves[shelf]}</h1>
+        </div>
         <div className="lb-tools">
-          {!onLists && <Segmented options={VIEW_OPTIONS} value={view} onChange={onView} ariaLabel={L.viewLabel} className="lb-view" />}
+          {!onLists && <SearchField value={query} onChange={onQuery} placeholder={PG.search} className="lb-search" />}
           {!onLists && (
-            <KebabMenu
-              ariaLabel={L.sortBy}
-              trigger={<><Icon name="sort" size={16} /><span>{L.sort}</span></>}
-              buttonClassName="lb-tool"
-              items={LIBRARY_SORTS.map(id => ({ label: L.sorts[id], checked: sort === id, onClick: () => onSort(id) }))}
-            />
+            <button type="button" className="lb-tool" onClick={onOpenFilters} ref={filtersRef} aria-label={filterCount > 0 ? PG.filtersOn(filterCount) : undefined}>
+              <Icon name="sort" size={16} /><span>{PG.sortAndFilter}</span>
+              {filterCount > 0 && <span className="lb-tool-badge" aria-hidden="true">{filterCount}</span>}
+            </button>
           )}
           {onNewList && (
             <button type="button" className="lb-tool" onClick={onNewList} ref={newListRef}>
@@ -126,36 +296,32 @@ export default function LibraryStageBView({
         </div>
       </div>
 
-      <div className="lb-chips" role="radiogroup" aria-label={L.kindsLabel}>
-        {LIBRARY_KINDS.map(id => (
-          <button key={id} type="button" role="radio" aria-checked={kind === id} className={`lb-chip${kind === id ? ' is-on' : ''}`} onClick={() => onKind(id)}>{L.kinds[id]}{readOnlyKinds.includes(id) && <span className="lb-chip-tag">{L.readOnlyTag}</span>}</button>
-        ))}
-      </div>
+      {!onLists && (
+        <div className="lb-chips" role="radiogroup" aria-label={L.kindsLabel}>
+          {LIBRARY_KINDS.map(id => (
+            <button key={id} type="button" role="radio" aria-checked={kind === id} className={`lb-chip${kind === id ? ' is-on' : ''}`} onClick={() => onKind(id)}>{L.kinds[id]}{readOnlyKinds.includes(id) && <span className="lb-chip-tag">{L.readOnlyTag}</span>}</button>
+          ))}
+        </div>
+      )}
 
-      <div className="lb-tabs" role="tablist" aria-label={L.tabsLabel}>
-        {LIBRARY_TABS_B.map(id => (
-          <button key={id} type="button" role="tab" id={`lb-tab-${id}`} aria-selected={tab === id} aria-controls="lb-panel" className={`lb-tab${tab === id ? ' is-on' : ''}`} onClick={() => onTab(id)}>
-            {loading ? L.tabs[id] : L.tabCount(L.tabs[id], counts[id])}
-          </button>
-        ))}
-      </div>
+      {!onLists && narrowed && !loading && (
+        <div className="lb-line" role="status">
+          <p>{PG.filtersLine(shelf ? items.length : page.total, filterNames)}</p>
+          <button type="button" className="lb-line-btn" onClick={onClear}>{PG.clear}</button>
+        </div>
+      )}
+      {/* How far "only on my services" has got, while there is more to look up. */}
+      {!onLists && services && (
+        <div className="lb-line" role="status">
+          <p>{services.checking ? PG.checking : PG.checked(services.checked, services.total)}</p>
+          {services.hasMore && <button type="button" className="lb-line-btn" onClick={services.onMore}>{PG.checkMore}</button>}
+        </div>
+      )}
 
-      <div id="lb-panel" role="tabpanel" aria-labelledby={`lb-tab-${tab}`} aria-busy={loading}>
-        {loading ? (
-          <StateStageBSkeleton kind="rows" label={L.loading} />
-        ) : failed ? (
-          <StateStageB kind="error" fill onAction={onRetry} />
-        ) : count === 0 ? (
-          <StateStageB fill title={empty.title} body={empty.body} action={empty.action ?? null} onAction={onEmptyAction} />
-        ) : onLists ? (
-          <ul className="lb-lists">{lists.map(card => <ListCard key={card.id} card={card} onOpen={onOpenList} art={art} />)}</ul>
-        ) : (
-          <ul className={view === 'grid' ? 'lb-grid' : 'lb-rows'}>
-            {items.map(item => <Item key={item.key} item={item} view={view} canUnsave={tab === 'want' && !!onUnsave} onOpen={onOpen} onUnsave={onUnsave} art={art} />)}
-          </ul>
-        )}
-        {/* The fuller page behind this shelf: History behind Watched, Smart lists behind Lists. */}
-        {!loading && !failed && more && (
+      <div className="lb-body" aria-busy={loading}>
+        {body}
+        {/* The fuller page behind a shelf: History behind Finished, Smart lists behind Lists. */}
+        {!loading && !failed && !onPage && more && (
           <button type="button" className="lb-more" onClick={more.onOpen}>
             {more.label}<Icon name="chevronRight" size={14} />
           </button>
