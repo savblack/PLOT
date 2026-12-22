@@ -5,11 +5,10 @@ This is the fallback/debug path for building a day's posts by hand.
 Primary production flow is:
 
 - GitHub prepares the week
-- Notion reviews the article (What's On Articles)
-- Buffer reviews and sends the social posts
-- An approved article goes on theplot.tv once its day arrives
+- Buffer sends the social posts
+- An article goes on theplot.tv once its day arrives
 
-`admin.theplot.tv` is retired. Review is Notion and Buffer. See
+Nothing is reviewed first (`marketing/REVIEW.md`). `admin.theplot.tv` is retired. See
 `docs/ops/retire-admin-review.md`.
 
 Use this manual flow only when you intentionally want a local, operator-led run.

@@ -1,6 +1,7 @@
 import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 import { configure } from '@plot/core/config.js';
+import { parseUserAgent } from '@plot/core/clientContext.js';
 import { notifyPendingWatchQueued } from '@plot/core/watchQueued.js';
 import { captureAttribution, currentArticleAttribution, currentCampaignAttribution } from './utils/attribution.js';
 import { PENDING_PICKS_SOURCE } from './utils/pendingPicks.js';
@@ -17,6 +18,12 @@ import { premiumTrialPromptTriggerForImport, requestPremiumTrialPrompt } from '@
 // Inject web env into the shared core before anything renders or fetches.
 // Core modules read these via getConfig() — never import.meta.env directly.
 configure({
+  // Which app and device feedback comes from (core/clientContext.js). The
+  // User-Agent is reduced to family names here and never stored whole.
+  clientInfo: () => ({
+    platform: 'web',
+    ...parseUserAgent(navigator.userAgent, { maxTouchPoints: navigator.maxTouchPoints }),
+  }),
   trackingJobsEnabled: import.meta.env.VITE_TRACKING_JOBS_ENABLED === 'true',
   importEventsEnabled: import.meta.env.VITE_IMPORT_EVENTS_ENABLED === 'true',
   importAnnotationsEnabled: import.meta.env.VITE_IMPORT_ANNOTATIONS_ENABLED === 'true',

@@ -11,16 +11,11 @@
  * explicit instead of a side effect of an unrelated secret, and it holds even
  * if someone sets BREVO_API_KEY on Staging.
  *
- * The host must be exactly <production ref>.supabase.co. Anything else
- * (Staging, a local stack, an unset or unreadable URL) is refused.
+ * The host check itself lives in productionOnly.ts, which the feedback
+ * functions share: exactly <production ref>.supabase.co, anything else refused.
  */
-import { PRODUCTION_PROJECT_REF } from './signupBypass.ts';
+import { isProductionProject } from './productionOnly.ts';
 
 export function signupBrevoAllowed(supabaseUrl: string | undefined | null): boolean {
-  if (!supabaseUrl) return false;
-  try {
-    return new URL(supabaseUrl).hostname === `${PRODUCTION_PROJECT_REF}.supabase.co`;
-  } catch {
-    return false;
-  }
+  return isProductionProject(supabaseUrl);
 }

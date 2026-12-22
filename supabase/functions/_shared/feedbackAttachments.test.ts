@@ -29,7 +29,7 @@ Deno.test('a path that escapes the feedback prefix is ignored', () => {
   assertEquals(attachmentPathsFrom(['nope', 12, PATH]).length, 1);
 });
 
-Deno.test('Notion links are signed for one year, not published as public object urls', async () => {
+Deno.test('screenshot links are signed for one year, not published as public object urls', async () => {
   let expiry = 0;
   let bucket = '';
   const url = await signedFeedbackUrl({

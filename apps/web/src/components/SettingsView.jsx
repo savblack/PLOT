@@ -26,6 +26,7 @@ import {
   AVATAR_MAX_MB, validateAvatarFile, isDuplicateUsernameError,
 } from '@plot/core/profileFields.js';
 import { fetchUserDataExport, downloadDataExport, downloadCsvExport } from '../utils/exportData.js';
+import { FEEDBACK_MAX, submitFeedback } from '@plot/core/feedback.js';
 import { FEEDBACK_ATTACHMENT_MIME_TYPES, buildFeedbackAttachmentPath, feedbackAttachmentSignedUrl, isAllowedFeedbackAttachment } from '../utils/feedback.js';
 import { downloadICS } from '../utils/ics.js';
 import { setUserTimezone } from '../utils/date.js';
@@ -789,7 +790,6 @@ const FEEDBACK_TYPES = [
   },
 ];
 
-const FEEDBACK_MAX = 4000;
 const MAX_IMAGES   = 3;
 const MAX_IMAGE_MB = 5;
 
@@ -900,7 +900,7 @@ export function FeedbackPanel({ user, initialType, onClose, allTypes = false }) 
       }
 
       attachmentPaths.push(path);
-      // Private bucket: getPublicUrl 403s. A signed URL is what Notion and
+      // Private bucket: getPublicUrl 403s. A signed URL is what the Linear issue and
       // the feedback row can open. If the browser cannot mint one, store the
       // storage path. notify-feedback signs the archived copy with the
       // service role, and that path is still something it can parse.
@@ -908,12 +908,13 @@ export function FeedbackPanel({ user, initialType, onClose, allTypes = false }) 
       attachmentUrls.push(signed.url || path);
     }
 
-    const { error } = await supabase.from('feedback').insert({
-      user_id:     user?.id ?? null,
-      user_email:  user?.email ?? null,
+    const { error } = await submitFeedback({
+      userId: user?.id,
+      userEmail: user?.email,
       type,
-      message:     message.trim().slice(0, FEEDBACK_MAX),
-      attachments: attachmentUrls.length ? attachmentUrls : null,
+      message,
+      attachments: attachmentUrls,
+      screen: window.location.pathname,
     });
 
     if (error) {

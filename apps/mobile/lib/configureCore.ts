@@ -2,7 +2,8 @@
 // at the app root (app/_layout.tsx) — before any core data call runs.
 // Web does the equivalent in src/main.jsx. Core reads these via getConfig().
 import 'react-native-url-polyfill/auto';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
+import Constants from 'expo-constants';
 import { configure } from '@plot/core/config.js';
 import { notifyPendingWatchQueued } from '@plot/core/watchQueued.js';
 import { onUpgradeSheetGateHit, onUpgradeSheetGateViewed } from '@plot/core/upgradeSheet.js';
@@ -15,6 +16,14 @@ onUpgradeSheetGateHit((feature) => track(EVENTS.PREMIUM_GATE_HIT, { feature }));
 onUpgradeSheetGateViewed((feature, surface) => track(EVENTS.PREMIUM_GATE_VIEWED, { feature, surface }));
 
 configure({
+  // Which app and device feedback comes from (core/clientContext.js). The
+  // model is not sent: phone or tablet, the iOS version and the app version.
+  clientInfo: () => ({
+    platform: 'ios' as const,
+    deviceClass: Platform.OS === 'ios' && Platform.isPad ? 'tablet' as const : 'phone' as const,
+    os: `${Platform.OS === 'ios' && Platform.isPad ? 'iPadOS' : 'iOS'} ${Platform.Version}`,
+    appVersion: Constants.expoConfig?.version ?? null,
+  }),
   // Whether the app is on screen. Core has no document to ask on the phone;
   // with this it stops polling import jobs in the background and re-reads
   // history when the app is reopened (@plot/core/appVisibility.js).
