@@ -162,6 +162,8 @@ export type ShelfTile = {
   key: string;
   title: string;
   posterPath?: string | null;
+  /** A whole image address, used instead of posterPath (a book or game cover). */
+  artUri?: string | null;
   /** The label on the poster's top left: "TV", "MOVIE", "#1". */
   label: string;
   /** The grey line under the title. */
@@ -190,7 +192,7 @@ export function PosterShelf({ title, sub, tiles, onSeeAll, seeAllLabel }: {
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.railBleed} contentContainerStyle={styles.rail}>
         {tiles.map(tile => {
-          const uri = posterUrl(tile.posterPath, 'w342');
+          const uri = tile.artUri || posterUrl(tile.posterPath, 'w342');
           return (
             <TouchableOpacity key={tile.key} style={styles.tile} activeOpacity={0.85} onPress={tile.onOpen} accessibilityRole="button" accessibilityLabel={HOME_STAGE_B.forYou.open(tile.title)}>
               <View style={styles.poster}>
