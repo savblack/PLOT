@@ -1,0 +1,14 @@
+{
+  "name": "plot-lifecycle-mail",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "description": "Daily cron Worker that sends each new account that day's lifecycle email through Brevo.",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "tail": "wrangler tail",
+    "test": "node --test test/*.test.mjs",
+    "templates:push": "node scripts/push-templates.mjs",
+    "templates:preview": "node scripts/push-templates.mjs --render"
+  }
+}

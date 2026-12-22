@@ -1,0 +1,60 @@
+# Sends each new Plot account the lifecycle email for the day it is on, once a
+# day, through Brevo. See src/index.js for what a run does and src/steps.js for
+# the steps. It reads and writes Brevo only. It never touches Supabase.
+#
+# MERGING THIS SENDS NOTHING. LIFECYCLE_SEND_ENABLED below is "false". Going
+# live is the checklist in docs/ops/gtm-automations.md, section 11, and its
+# first step is a person pausing the old automation in Brevo's own editor.
+#
+# Deploy (once; after that a merge to main deploys it, see
+# .github/workflows/workers-deploy.yml):
+#   cd apps/web/workers/lifecycle-mail
+#   npx wrangler secret put BREVO_API_KEY --config wrangler.toml    # BREVO_API_KEY in the main checkout's .env
+#   npx wrangler secret put RESEND_API_KEY --config wrangler.toml   # the alarm; same key uptime-watch uses
+#   npx wrangler secret put LIFECYCLE_TOKEN --config wrangler.toml  # any long random string; gates the manual check
+#   npx wrangler deploy --config wrangler.toml
+#
+# See what a run would do right now, without sending anything:
+#   curl -H "x-lifecycle-token: <token>" https://lifecycle-mail.<subdomain>.workers.dev
+# Prove the alarm can still email (one test email to ALERT_EMAIL):
+#   curl -H "x-lifecycle-token: <token>" "https://lifecycle-mail.<subdomain>.workers.dev?test-email=1"
+# Watch live runs:  npx wrangler tail --config wrangler.toml
+
+name = "lifecycle-mail"
+main = "src/index.js"
+compatibility_date = "2025-06-01"
+workers_dev = true
+
+# Once a day at 16:10 UTC: late morning in New York, breakfast in Los Angeles.
+# One firing a day is the design. Do not add a second cron to make the welcome
+# arrive sooner without reading "Exactly once" in the runbook first.
+[triggers]
+crons = ["10 16 * * *"]
+
+[vars]
+# The master switch. Exactly "true" sends; anything else sends nothing.
+LIFECYCLE_SEND_ENABLED = "false"
+
+# "true" reads Brevo and logs who would get which email, and sends nothing,
+# even if the switch above is on. Needs BREVO_API_KEY.
+LIFECYCLE_DRY_RUN = "false"
+
+# Only contacts created in Brevo on or after this moment are eligible. Set it
+# to the day the switch goes on, so no existing account gets a welcome. Until
+# then it sits far in the future on purpose: nobody is eligible.
+LIFECYCLE_GO_LIVE = "2099-01-01T00:00:00Z"
+
+# Brevo's "PLOT App Users" list. notify-signup adds every new account to it.
+BREVO_LIST_ID = "4"
+
+# Brevo's free plan allows 300 emails a day, shared with everything else Plot
+# sends through Brevo. 20 is far under that, and it is also what Cloudflare's
+# free plan can carry: a run may make 50 outside requests and each send costs
+# two. REQUEST_BUDGET leaves room for the alarm email. Anyone past the cap is
+# sent tomorrow, and the log says the cap was hit.
+MAX_SENDS_PER_RUN = "20"
+REQUEST_BUDGET = "45"
+
+# Same destination and sender as uptime-watch and backup-heartbeat.
+ALERT_EMAIL = "sav.black@outlook.com"
+ALERT_FROM = "Plot <hello@theplot.tv>"

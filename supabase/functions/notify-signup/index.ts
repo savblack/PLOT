@@ -20,10 +20,13 @@
  *   BREVO_API_KEY             - Brevo API key; unset skips the Brevo sync entirely
  *   BREVO_LIST_ID             - Brevo "PLOT App Users" list id
  *   BREVO_MARKETING_LIST_ID   - Brevo "PLOT Marketing Subscribers" list id (opted-in only)
+ *   BREVO_WELCOME_TEMPLATE_ID - Brevo template for the welcome email. Unset sends
+ *                               no welcome (see _shared/signupWelcome.ts)
  */
 
 import { hasServiceRoleBearer } from '../_shared/internalWebhook.ts'
 import { upsertBrevoContact } from '../_shared/brevo.ts'
+import { sendSignupWelcome } from '../_shared/signupWelcome.ts'
 import { adminClient } from '../_shared/supabaseAdmin.ts'
 import { reportError } from '../_shared/posthogLog.ts'
 
@@ -186,6 +189,24 @@ Deno.serve(async (req) => {
       // A 401 is a dead BREVO_API_KEY. The trigger is still running. The
       // signup email below is independent of this sync.
       reportError('notify-signup', 'Failed to sync signup to Brevo:', error instanceof Error ? error.message : error)
+    }
+  }
+
+  // The welcome email, best-effort and after the contact sync so the contact
+  // it records on exists. sendSignupWelcome never throws and has its own
+  // deadline. If it fails, the daily lifecycle-mail Worker sends the welcome.
+  if (brevoKey && email && Deno.env.get('BREVO_WELCOME_TEMPLATE_ID')) {
+    try {
+      const outcome = await sendSignupWelcome({
+        apiKey: brevoKey,
+        templateId: Deno.env.get('BREVO_WELCOME_TEMPLATE_ID'),
+        email,
+      })
+      if (outcome.result === 'failed' || outcome.result === 'sent-not-recorded') {
+        reportError('notify-signup', `Welcome email ${outcome.result}:`, outcome.detail ?? '', { userId })
+      }
+    } catch (error) {
+      reportError('notify-signup', 'Welcome email failed:', error instanceof Error ? error.message : error, { userId })
     }
   }
 
