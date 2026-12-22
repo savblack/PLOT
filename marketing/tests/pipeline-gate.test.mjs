@@ -49,8 +49,18 @@ test('copy_ready card posts render, and approved card posts render without losin
   assert.equal(renderAction(row({ status: 'needs_review' })), 'generate');
   assert.equal(renderAction(row({ status: 'failed' })), 'generate');
   assert.equal(nextStatus(row({ status: 'approved' })), 'approved');
-  assert.equal(nextStatus(row({ status: 'copy_ready' })), 'needs_review');
-  assert.equal(nextStatus(row({ status: 'failed' })), 'needs_review');
+});
+
+test('a rendered post is approved with no review step', () => {
+  assert.equal(nextStatus(row({ status: 'copy_ready' })), 'approved');
+  assert.equal(nextStatus(row({ status: 'generated' })), 'approved');
+  assert.equal(nextStatus(row({ status: 'failed' })), 'approved');
+  assert.equal(nextStatus(row({ post_type: 'guide', status: 'copy_ready' })), 'approved');
+});
+
+test('a row left unapproved under the old review flow is not approved by a card retry', () => {
+  assert.equal(nextStatus(row({ status: 'needs_review' })), 'needs_review');
+  assert.equal(nextStatus(row({ status: 'needs_review', media: [] })), 'needs_review');
 });
 
 test('a card post that already has files is not rendered again', () => {

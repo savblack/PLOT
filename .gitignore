@@ -47,6 +47,8 @@ apps/website/images/product/*.gif
 .vercel
 .wrangler/
 marketing/preview/out/
+marketing/report/out/
+marketing/replies/out/
 # Manually generated marketing posts (media + per-day copy docs)
 plot-posts/
 

@@ -8,24 +8,19 @@
 // Buffer recommends for that service on that weekday, which is why Instagram
 // goes out in the evening and X in the morning rather than all three at once.
 //
-// This replaces the old send. The gate used to be approval: a post sat at
-// 'needs_review' until someone approved it, and the daily job sent whatever had
-// been cleared. Social review now happens in Buffer instead — the week lands in
-// Buffer as soon as it is rendered, and adjusting or dropping a post is
-// something you do there, on the post itself, with a character counter and a
-// preview in front of you.
+// Nobody approves a post (Savannah, 2026-12-22). A post is pushed as soon as
+// its copy has passed validation and its cards exist, and it lands in Buffer
+// SCHEDULED, dated and timed, so Buffer sends it with no further step. The
+// gates are the automatic ones: the copy contract (copy/save.mjs), the
+// branded-card rule below, the trailer-link rule and the image check
+// (guards.mjs). A post that fails one is not pushed, and the weekly report
+// counts it.
 //
-// It lands as a DRAFT, dated and timed, not as a queued post. The copy is
-// written by a model with live web access, and a draft is the difference
-// between "nothing goes out until someone has read it" and "it goes out unless
-// someone deletes it in time". Approving a draft in Buffer is one click on the
-// post you are already looking at. BUFFER_PUSH_AS_DRAFT=0 restores the queued
-// push for a run that has been reviewed some other way.
-//
-// Notion keeps the half Buffer cannot show: the website article. Approving or
-// rejecting a card governs whether the piece goes live on theplot.tv, and
-// deliberately does NOT reach into the Buffer queue — see README. The two halves
-// are reviewed in the surface that can actually display them.
+// To stop one post, delete it in Buffer. To stop all of them, set
+// marketing_settings.publishing_paused, or the BUFFER_PUSH_ENABLED=0 repo
+// variable (marketing/REVIEW.md). BUFFER_PUSH_AS_DRAFT=1 is the opt-in for
+// drafts: Buffer then holds each post until someone approves it there. Unset
+// means scheduled. Until 2026-12-22 the default was the other way round.
 //
 // Flags:
 //   DRY_RUN=1        report what would be pushed; touch neither Buffer nor the rows
@@ -39,7 +34,7 @@ import { imageBlockReason, trailerCaption } from './guards.mjs';
 import { BUFFER_PUSH_SKIPPED_MESSAGE, bufferPushEnabled } from '../lib/bufferPush.mjs';
 
 const DRY_RUN = process.env.DRY_RUN === '1';
-const PUSH_AS_DRAFT = process.env.BUFFER_PUSH_AS_DRAFT !== '0';
+const PUSH_AS_DRAFT = process.env.BUFFER_PUSH_AS_DRAFT === '1';
 
 const bufferTime = (date) =>
   date.toLocaleString('en-US', {
@@ -47,11 +42,10 @@ const bufferTime = (date) =>
     weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
   });
 
-// Rendered, not yet resolved. A post is pushed once its copy and cards exist,
-// which is what 'needs_review' means here — the name is now about the ARTICLE
-// awaiting a decision in Notion, not about the social posts, which are past
-// needing one. 'approved' is included so a post approved before the push ever
-// ran (a re-run, a manual approval) is not stranded.
+// Rendered, not yet resolved. A post is pushed once its copy and cards exist.
+// New posts are 'approved' as soon as they render. 'needs_review' is a row from
+// before 2026-12-22 whose article nobody approved; its social posts were never
+// gated on that, so they are still pushed.
 const PUSHABLE = ['needs_review', 'approved'];
 
 // Buffer accepts a claim exactly as the old publisher did: one atomic move off

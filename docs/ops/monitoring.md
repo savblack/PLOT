@@ -48,6 +48,7 @@ Nothing opens, comments on or closes a GitHub issue any more. The tracker is Lin
 | A merged database change or server update did not reach the live site | `supabase-deploy.yml` | Once per failed deploy |
 | An adult-flagged title can be found through search engines | `adult-title-health.yml`, daily | Each day titles are still listed |
 | Someone filed an abuse report (App Store rule: act within 24 hours) | `notify-report` edge function | Once per report |
+| The weekly report could not be built or sent | `weekly-report.yml` | Once per failed run (weekly) |
 
 Do not add to this list without Savannah's yes. A new check that is not on it must be
 silent.
@@ -66,7 +67,7 @@ One module writes every urgent email, so they all read the same:
 
 Workers remember the last state, so a problem that lasts sends one email when it starts
 and one when it clears. Reminders while it lasts are no longer sent. A workflow run has
-no memory (the old memory was a GitHub issue), so the three workflows above email each
+no memory (the old memory was a GitHub issue), so the four workflows above email each
 time they run and find the problem. They run at most once a day.
 
 To see an email without sending it:
@@ -142,6 +143,7 @@ report lists the failed runs of the last 7 days. What these cost in minutes is i
 | `netflix-top10.yml` | Refreshes the Netflix Top 10 chart. | Wednesday 12:00 UTC | Weekly report. The chart stays a week old. |
 | `streaming-top10.yml` | Refreshes the Prime, Max, Apple and Disney charts. | Wednesday 12:30 UTC | Weekly report |
 | `marketing-weekly-batch.yml` | Writes and schedules the week's posts and articles. | Sunday 18:30 UTC, started on time by `uptime-watch` | Weekly report ("nothing published this week") |
+| `weekly-report.yml` | Builds and sends the weekly report (`marketing/report/weekly-report.mjs`), subject `Plot Weekly Report:`. | Sunday 20:00 UTC (Monday morning in Sydney) | **Urgent email** when it could not be built or sent |
 | `marketing-trending-snapshot.yml` | Saves the week's trending titles for the batch. | Sunday 22:30 UTC | Weekly report |
 | `marketing-backfill.yml` | Fills a gap in past posts. | By hand only | Weekly report |
 | `brevo-sync.yml` | Copies newsletter subscribers into Brevo. | By hand only | Weekly report |
@@ -179,7 +181,6 @@ failure here shows nowhere until that check is back.
 | `plot-import-worker` | A safety net that restarts a stuck or waiting import. Imports normally start themselves. | Every 30 minutes, at :11 and :41 (#2085) | Nothing. An open app nudges its own import. |
 | `plot-import-review-sweep` | Clears import reviews nobody finished. | Daily 04:40 | Nothing |
 | `brevo-lifecycle-sync` | Copies account details Brevo's emails need. | Every 4 hours at :27 | Nothing |
-| `marketing-notion-mirror` | Copies posts to the Notion review board. | Daily 20:41 | Nothing |
 | `title-sitemap-refresh` | Rebuilds the list of title pages offered to search engines. | Daily 02:20 | Nothing. `adult-title-health.yml` reads the result. |
 | `refresh-premium-badges` | Keeps Premium badges in step with subscriptions. | Hourly at :17 | Nothing |
 | `smart-list-digest` | Builds the weekly smart list digest. | Sunday 21:00 | Nothing |
