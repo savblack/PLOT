@@ -23,7 +23,7 @@ records the 2026-09-27 redefinition and the values it replaced.
 
 Tier 2 events (since 2026-09-27): `watchlist_saved` (filtered to
 `already_saved != true`), `marked_watched`, `rating_set`, `review_written`,
-`favourite_added`, `list_item_added`, `custom_list_created`,
+`list_item_added`, `custom_list_created`,
 `collection_saved_as_list`, `watching_started`, `season_watched`,
 `series_completed`, `episode_watched`, `import_completed`. Follows and
 integration connects moved to Tier 1: neither is a write to your own library.
@@ -135,7 +135,7 @@ Encoded here once so nobody rediscovers them.
   (`packages/core/undo.js`, 2026-09-27) writes the removed row straight back
   and fires no success seam, so undoing "removed from Want to Watch" does not
   produce a second `watchlist_saved`. The original `watchlist_removed` (or
-  `favourite_removed`, `history_entry_removed`, …) still stands; net them
+  `history_entry_removed`, …) still stands; net them
   against `action_undone` by `action` if a removal count matters. Not Tier 2.
 - **`user_followed` / `user_unfollowed` before 2026-09-27 are undercounted.**
   The Follow button on user lists (search results, followers, following) wrote
@@ -168,10 +168,9 @@ checkout return page, because a refresh would double-count a conversion.
 |---|---|---|
 | `premium_checkout_started` | Stripe billing function | `channel: 'stripe'`, `checkout_type: 'subscription'`, `plan`, `price_id`, `amount` in major currency units, `currency` |
 | `premium_converted` | Stripe webhook | `channel: 'stripe'`, `checkout_type: 'subscription'`, `plan`, `price_id`, `amount` in major currency units, `currency` |
-| `support_converted` | Ko-fi webhook | `channel: 'kofi'`, `amount` in major currency units, `currency`. (Stripe also sent this, with `channel: 'stripe'`, for a one-time tip checkout that never had a button; removed 2026-12-18.) |
 
-Currency values are normalised to uppercase ISO 4217 codes before capture, so a
-Ko-fi `AUD` tip and a Stripe `aud` payment are reported in the same form.
+Currency values are normalised to uppercase ISO 4217 codes before capture, so
+Stripe's `aud` is reported as `AUD`.
 
 ### Books, audiobooks and games
 
@@ -515,10 +514,6 @@ see:
 | title-page / marketing-feed / list pages | snippet `capture_exceptions` | — |
 | Mobile | `installGlobalErrorHandlers()` in `lib/analytics.ts` | `components/ErrorBoundary.tsx` |
 
-`kofi-webhook` is the seventh sender and is not in the table: it posts to
-PostHog's HTTP capture API from Deno, with no SDK and no browser, so it has no
-exception capture and a failed delivery shows up in the function's own logs.
-
 Until 2026-09-11 only the web app reported anything. The other four browser
 surfaces run the PostHog snippet and had `capture_pageview` and `autocapture`
 but not `capture_exceptions`, so a landing page that broke for real visitors
@@ -609,7 +604,6 @@ the sheet stays silent for those and nothing is counted twice.
 | `pins` | Pinning a Home shelf |
 | `people_alerts` | Following an actor or director |
 | `season_alerts` | The whole-season-ready alert on a show |
-| `alert_email` | Email alerts |
 | `custom_artwork` | Customize artwork on a title |
 | `history_drilldown` | Retired 18 Dec 2026, when viewing stats became free. Older events only: a stat tile or the genre link on History |
 | `taste_overlap` | The taste overlap page |
@@ -762,10 +756,10 @@ the import page's `?from=` param.
 | `finishing_touches_viewed` | The Finishing touches card was on screen | `done_count`, `total`. Once per app session, after the watchlist has loaded |
 | `finishing_touch_opened` | A Finishing touches step's action was opened | `step` (`progress` / `friends` / `import` / `people`) |
 | `finishing_touches_hidden` | "Dismiss" (was "Hide for now") | `done_count` |
-| `home_setup_step_completed` | A step on Stage B Home's "Get set up" card was finished from the card, after its save succeeded. Behind `STAGE_B_ENABLED`, so nothing sends it yet | `step` (`services` / `alerts`), `services_added` on the services step. Adding titles from the card is `watchlist_saved` with source `home_setup` |
+| `home_setup_step_completed` | A step on Stage B Home's "Get set up" card was finished from the card, after its save succeeded | `step` (`services` / `alerts`), `services_added` on the services step. Adding titles from the card is `watchlist_saved` with source `home_setup` |
 | `home_setup_dismissed` | The X on the "Get set up" card | `done_count` |
-| `home_calendar_day_opened` | An empty day on Stage B Home's calendar was tapped and its list of releases loaded. Behind `STAGE_B_ENABLED`, so nothing sends it yet. Saving from the list is `watchlist_saved` with source `home_calendar_day`; a failed load is `load_failed` with resource `calendar_day` | `result_count` (titles shown; 0 means the "Nothing big is out that day" message) |
-| `for_you_viewed` | Stage B's For You feed showed its first pick. Behind `STAGE_B_ENABLED` | `personal` (the pick came from the viewer's own titles, not trending), `count` (picks in the feed). Once per app session |
+| `home_calendar_day_opened` | An empty day on Stage B Home's calendar was tapped and its list of releases loaded. Saving from the list is `watchlist_saved` with source `home_calendar_day`; a failed load is `load_failed` with resource `calendar_day` | `result_count` (titles shown; 0 means the "Nothing big is out that day" message) |
+| `for_you_viewed` | Stage B's For You feed showed its first pick. | `personal` (the pick came from the viewer's own titles, not trending), `count` (picks in the feed). Once per app session |
 | `for_you_dismissed` | "Not for me" on a For You pick. Saving a pick is `watchlist_saved` with source `for_you`; "Seen it" is the ordinary history write | `media_type`, `kind` (`movie` / `tv` / `anime`), `reason_type` (`watched` / `saved` / `trending`) |
 | `for_you_less_asked` | A reason chip under "Not for me" ("Less drama", "Fewer movies") | `ask` (`genre` / `kind`) |
 | `for_you_premium_control_opened` | A locked Premium chip on For You was pressed; the sheet that explains it opened | `control` (`filters` / `mood` / `mix` / `sources`) |
@@ -921,7 +915,7 @@ so the two kinds can be told apart: `smart: true`, `source` (`discover` /
 `genre_count` and `only_services`. Genres are a count, never ids, as with Pick
 for Me. Free viewers who try to make one fire `premium_gate_hit` with
 `feature: smart_lists`. Titles saved from a smart list are ordinary
-`watchlist_saved` / `favourite_added` events.
+`watchlist_saved` events.
 
 ## Watch together and Compare (removed)
 
@@ -971,7 +965,7 @@ covered once. Properties:
 
 | Prop | Meaning |
 |---|---|
-| `action` | What failed: `watchlist_save`, `mark_watched`, `rating_set`, `review_save`, `review_clear`, `history_update`, `history_remove`, `favourite_add`/`_remove`, `custom_list_create`/`_rename`/`_delete`/`_visibility`, `smart_list_update`, `list_item_add`/`_remove`, `watch_progress`, `home_setup_alerts`, `profile_update`, `follow`, `unfollow`, `follow_request_decision`, `watchlist_share`, `block`, `unblock`, `report`, `saved_comparison_remove`, `undo`, and for Watch together `watch_together_invite`, `_respond`, `_link_accept`, `_session_start`, `_vote`, `list_invite_accept` for joining a collaborative list (unexpected errors only, never the server's Premium or permission answers), and for auth emails that are neither a sign-in nor a signup `password_reset_request` and `confirmation_resend` (`source: signup_bypass` when the backup sender failed; web only until mobile parity lands). Canonical list: `FAILED_ACTIONS`. |
+| `action` | What failed: `watchlist_save`, `mark_watched`, `rating_set`, `review_save`, `review_clear`, `history_update`, `history_remove`, `custom_list_create`/`_rename`/`_delete`/`_visibility`, `smart_list_update`, `list_item_add`/`_remove`, `watch_progress`, `home_setup_alerts`, `profile_update`, `follow`, `unfollow`, `follow_request_decision`, `watchlist_share`, `block`, `unblock`, `report`, `saved_comparison_remove`, `undo`, and for Watch together `watch_together_invite`, `_respond`, `_link_accept`, `_session_start`, `_vote`, `list_invite_accept` for joining a collaborative list (unexpected errors only, never the server's Premium or permission answers), and for auth emails that are neither a sign-in nor a signup `password_reset_request` and `confirmation_resend` (`source: signup_bypass` when the backup sender failed; web only until mobile parity lands). Canonical list: `FAILED_ACTIONS`. |
 | `error_kind` | Coarse bucket: `network`, `auth`, `permission`, `conflict`, `constraint`, `not_found`, `schema`, `timeout`, `server`, `no_data` (no error but no row, e.g. RLS matched nothing), `client_state` (never reached the server), `unknown`. |
 | `error_code` | SQLSTATE or PostgREST code (`42P10`, `42501`, `PGRST116`, …) when present. |
 | `http_status` | When present. |
@@ -993,7 +987,7 @@ follow buttons go through core too (`clearSavedAndWatching`, `followUser` /
 ### `load_failed`
 
 A failed library read (`resource`: `watchlist`, `history`, `custom_lists`,
-`watching`, `favourites`, `smart_list`, `episode_search`, `calendar_day`, `critic_score`,
+`watching`, `smart_list`, `episode_search`, `calendar_day`, `critic_score`,
 `onboarding_services`, `onboarding_trending`, `onboarding_search`) fires `load_failed` via `reportLoadFailure()`, with
 the same `error_kind` / `error_code` / `http_status` props. It is a separate
 event on purpose: a page that fails to load is not a failed user action, and
@@ -1059,7 +1053,7 @@ acquisition tiles are scoped to Real visitors.
 7. Where real visitors actually come from
 8. Failed writes by action (`action_failed`)
 9. Failed loads by resource (`load_failed`)
-10. Failure rate by action: weekly `action_failed ÷ (action_failed + success event)` for the seven actions with a 1:1 success event (`watchlist_save`, `mark_watched`, `rating_set`, `favourite_add`, `custom_list_create`, `list_item_add`, `follow`)
+10. Failure rate by action: weekly `action_failed ÷ (action_failed + success event)` for the seven actions with a 1:1 success event (`watchlist_save`, `mark_watched`, `rating_set`, `custom_list_create`, `list_item_add`, `follow`)
 
 ## Cross-checking against the database
 
@@ -1086,10 +1080,9 @@ blockers targeting PostHog's own domains. No surface points at
 allowlist. `ui_host` stays `https://us.posthog.com` so PostHog's own links
 (session replay URLs) point back at the real dashboard.
 
-Seven places send to it. Five hardcode the host — `apps/website/js/config.js`,
-`supabase/functions/title-page`, `supabase/functions/marketing-feed`,
-`functions/list/[id].js`, and the server-side capture in
-`supabase/functions/kofi-webhook`. The web and mobile apps instead read
+Six places send to it. Four hardcode the host — `apps/website/js/config.js`,
+`supabase/functions/title-page`, `supabase/functions/marketing-feed`
+and `functions/list/[id].js`. The web and mobile apps instead read
 `VITE_PUBLIC_POSTHOG_HOST` / `EXPO_PUBLIC_POSTHOG_HOST`, each defaulting to the
 proxy; web's is set per-deployment in the Cloudflare Pages dashboard.
 That split has bitten once: the proxy landed in 88d52b7 (2026-07-28) and moved
@@ -1200,7 +1193,7 @@ under `/my-lists` (web: `/my-lists?tab=history`).
 
 | # | Criterion | Pass condition | Events and filters |
 |---|---|---|---|
-| 1 | Save failures and crashes on core pages | Zero unresolved spikes during the gate period | `action_failed` with `action` in `watchlist_save`, `mark_watched`, `rating_set`, `review_save`, `history_update`, `favourite_add`, `list_item_add`, `custom_list_create`, `watch_progress`. `$exception` on the core page paths above. Mobile `$exception` carries `fatal` and `source` (`global_handler`, `unhandled_rejection`), and `$screen_name` from builds that send screen views (see Screen views) |
+| 1 | Save failures and crashes on core pages | Zero unresolved spikes during the gate period | `action_failed` with `action` in `watchlist_save`, `mark_watched`, `rating_set`, `review_save`, `history_update`, `list_item_add`, `custom_list_create`, `watch_progress`. `$exception` on the core page paths above. Mobile `$exception` carries `fatal` and `source` (`global_handler`, `unhandled_rejection`), and `$screen_name` from builds that send screen views (see Screen views) |
 | 2 | Onboarding tiles within 2 s | >= 99 % of `onboarding_tiles_loaded` events have `outcome = ok` and `load_ms <= 2000` | `onboarding_tiles_loaded` where `outcome = ok` and `load_ms <= 2000` as a share of all `onboarding_tiles_loaded` events. `outcome = timeout` means 10 s passed. `timed_out = true` with `tile_count = 0` means TMDB data never arrived |
 | 3 | Signup success and captcha | >= 95 % signup success; captcha block rate < 2 % | Signup success: funnel `signup_submit_clicked` (method `email` or `password`) then `user_signed_up`. Captcha block rate: unique persons with `signup_captcha_blocked` / unique persons with `signup_form_started`. `signup_captcha_failed` with `reason = load_error` means the script never loaded |
 | 4 | Delete account 10/10 | Every `account_delete_started` reaches `account_deleted` | Funnel: `account_delete_started` then `account_deleted`. `account_delete_failed` carries the `reason`. `action_failed` with `action = account_delete` also fires on failure, with `error_kind` and `error_code` |

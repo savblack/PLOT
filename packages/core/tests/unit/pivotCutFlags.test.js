@@ -15,7 +15,7 @@ import { upgradeSheetContent } from '../../upgradeSheet.js';
 
 const SWITCHES = [
   'NEW_RELEASES_PAGE_ENABLED', 'BROWSE_ENABLED',
-  'PUBLIC_PROFILES_ENABLED', 'FOLLOWS_ENABLED', 'TOP_FIVE_ENABLED', 'CUSTOM_LOOKS_ENABLED',
+  'PUBLIC_PROFILES_ENABLED', 'FOLLOWS_ENABLED', 'TOP_FIVE_ENABLED',
   'PERSON_ALERTS_ENABLED',
 ];
 
@@ -24,6 +24,15 @@ for (const name of SWITCHES) {
     assert.equal(features[name], false);
   });
 }
+
+test('Premium looks are back on (21 Dec 2026), so their upgrade sheets open and the sheet guard lets them through', () => {
+  assert.equal(features.CUSTOM_LOOKS_ENABLED, true);
+  for (const reason of ['themes', 'pins', 'artwork']) {
+    assert.ok(upgradeSheetContent(reason), reason);
+    assert.equal(features.upgradeReasonAllowed(reason), reason);
+    assert.equal(features.HIDDEN_UPGRADE_REASONS.includes(reason), false, reason);
+  }
+});
 
 test('talent pages are back on, and search says so', () => {
   assert.equal(features.TALENT_PAGES_ENABLED, true);
@@ -56,13 +65,13 @@ test('My Lists has no Top 5 tab', () => {
 });
 
 test('the upgrade sheet cannot open for a hidden feature, and still opens for the rest', () => {
-  for (const reason of ['themes', 'pins', 'artwork', 'alerts', 'seasonAlerts']) {
+  for (const reason of ['alerts', 'seasonAlerts']) {
     // Stopped twice: the sheet copy for these was removed with the cuts, and
     // the guard refuses the reason even if copy is ever added back.
     assert.equal(upgradeSheetContent(reason), null, reason);
     assert.equal(features.upgradeReasonAllowed(reason), null, reason);
   }
-  for (const reason of ['lists', 'smartLists', 'calendarFeed']) {
+  for (const reason of ['lists', 'smartLists', 'calendarFeed', 'themes', 'pins', 'artwork']) {
     assert.equal(features.upgradeReasonAllowed(reason), reason);
   }
   assert.equal(features.upgradeReasonAllowed(null), null);
@@ -80,7 +89,7 @@ test('search and Settings search do not name a hidden feature', () => {
     assert.doesNotMatch(text, /friends|@|Top 5/i);
   }
   const words = SETTINGS_SECTIONS.map(section => section.keywords).join(' ');
-  assert.doesNotMatch(words, /ko-fi|kofi|sage|plum|invite/);
+  assert.doesNotMatch(words, /ko-fi|kofi|invite/);
   // The two privacy controls stay, so their words do too.
   assert.match(words, /public private profile/);
 });

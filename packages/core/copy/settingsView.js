@@ -45,7 +45,7 @@ export const SETTINGS_VIEW = {
     intro: 'A movie that fits your evening. A new episode you won’t miss.',
     // Keep this list aligned with PLANS_PAGE.planSummary — SettingsBilling also
     // reads the plans catalog for price copy so the two surfaces cannot drift.
-    features: ['Pick a movie or show by time and service', 'Unlimited and smart lists', 'Live calendar subscription'],
+    features: ['Pick a movie or show by time and service', 'Unlimited and smart lists', 'Live calendar subscription', 'Every theme, in light and dark'],
     cycle: 'Choose your billing cycle',
     monthly: 'Monthly',
     yearly: 'Yearly',
@@ -222,22 +222,6 @@ export const SETTINGS_VIEW = {
 
   // Theme picker. Palette values and the Premium rule live in
   // @plot/core/tokens.js + themes.js. Mobile and web both read them.
-  // Sidebar order (web), profile.ui_prefs.sidebar. Free.
-  sidebar: {
-    rowLabel: 'Sidebar order',
-    rowHint: 'Choose the order of the menu on the left',
-    valueDefault: 'Default',
-    valueCustom: 'Custom',
-    title: 'Sidebar order',
-    body: 'Use the arrows to put the menu in the order you like. Search stays at the top and Settings at the bottom.',
-    moveUp: (name) => `Move ${name} up`,
-    moveDown: (name) => `Move ${name} down`,
-    drag: (name) => `Drag to reorder ${name}`,
-    reset: 'Reset order',
-    done: 'Done',
-    saveError: 'That change didn’t save. Try again.',
-  },
-
   appearance: {
     label: 'Appearance',
     optionsLabel: 'Appearance options',

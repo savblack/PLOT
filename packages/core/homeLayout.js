@@ -171,6 +171,60 @@ export function setHomeSectionVisible(layout, id, visible) {
 }
 
 /**
+ * The shelves Stage B Home can reorder or hide, in their default order. The
+ * rest of Stage B Home (Saved for later, Top TV, On this day, Movies of the
+ * moment, This week on your calendar) always stays where it is. The ids are
+ * the same saved ids the iPhone app reads, so one saved layout serves both.
+ */
+export const HOME_STAGE_B_SHELVES = Object.freeze(['weekly', 'streaming', 'anticipated', 'platforms']);
+const stageBSet = new Set(HOME_STAGE_B_SHELVES);
+
+/**
+ * Stage B Home's movable shelves in the viewer's saved order, hidden ones included.
+ * @param {HomeLayout} layout
+ * @returns {string[]}
+ */
+export function stageBShelfOrder(layout) {
+  return normalizeHomeLayout(layout).order.filter(id => stageBSet.has(id));
+}
+
+/**
+ * Which shelf fills each of Stage B Home's movable places, top to bottom: the
+ * saved order, with a hidden shelf leaving its place empty (null).
+ * @param {HomeLayout} layout
+ * @returns {(string | null)[]}
+ */
+export function stageBShelfSlots(layout) {
+  const l = normalizeHomeLayout(layout);
+  return stageBShelfOrder(l).map(id => (l.hidden.includes(id) ? null : id));
+}
+
+/**
+ * Where moveHomeSection should send a shelf so it lands at `toIndex` among
+ * Stage B's movable shelves (the sheet only lists those). -1 for an unknown shelf.
+ * @param {HomeLayout} layout
+ * @param {string} id
+ * @param {number} toIndex
+ * @returns {number}
+ */
+export function stageBMoveIndex(layout, id, toIndex) {
+  const l = normalizeHomeLayout(layout);
+  const shelves = stageBShelfOrder(l);
+  if (!shelves.includes(id)) return -1;
+  const target = shelves[Math.max(0, Math.min(shelves.length - 1, toIndex))];
+  return l.order.filter(homeSectionAvailable).indexOf(target);
+}
+
+/**
+ * Whether Stage B Home's movable shelves are in their default order and all shown.
+ * @param {HomeLayout} layout
+ */
+export function isDefaultStageBShelves(layout) {
+  const l = normalizeHomeLayout(layout);
+  return stageBShelfOrder(l).every((id, i) => id === HOME_STAGE_B_SHELVES[i]) && !l.hidden.some(id => stageBSet.has(id));
+}
+
+/**
  * The shelves to render, in order, with hidden ones removed. `available` is
  * the set of ids that have content right now; shelves without content are
  * skipped exactly as they were before layouts existed.

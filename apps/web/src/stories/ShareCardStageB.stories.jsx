@@ -8,7 +8,7 @@ import { buildShareCards, CARD_IDS } from '@plot/core/shareCards.js';
 import { shareStep, shareUnlockLine } from '@plot/core/shareCardStageB.js';
 import { figma } from './figma.js';
 
-// The share sheet (behind STAGE_B_ENABLED). The cards are the live ones, built
+// The share sheet. The cards are the live ones, built
 // from a made-up history: negative ids are not TMDB ids, and there are no
 // posters. The pop-up is drawn in a portal on the page body, so the tests look
 // there.

@@ -166,15 +166,6 @@ export function loadFreePlan(key) {
   return promise;
 }
 
-/** What the device remembers once the day-15 question is put away. */
-export const FREE_TYPE_QUESTION_DISMISSED = '1';
-
-/**
- * Where "Not now" on the day-15 question is remembered on this device.
- * @param {string} userId
- */
-export const freeTypeQuestionKey = (userId) => `plot.freeTypeQuestion.${userId}`;
-
 /**
  * Whether to ask the day-15 question: "go Premium, or pick what to keep for
  * free". Once their 14 days are over, an account that is not Premium and has
@@ -184,7 +175,7 @@ export const freeTypeQuestionKey = (userId) => `plot.freeTypeQuestion.${userId}`
  *
  * @param {FreePlan|null|undefined} plan
  * @param {{ isPremium?: boolean, dismissed?: boolean }} [options] `dismissed`:
- *   this device has had the question put away.
+ *   the account has put the question away (ui_prefs.freeTypeQuestionDismissed).
  * @returns {boolean}
  */
 export function shouldAskFreeType(plan, { isPremium = false, dismissed = false } = {}) {

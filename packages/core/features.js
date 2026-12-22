@@ -1,24 +1,6 @@
 /**
  * Product-level switches shared by web and mobile.
- *
- * FAVOURITES_ENABLED: Favourites (the heart) overlapped too much with the
- * watchlist, so the UI is hidden for now. The hook, tables, analytics and
- * public-profile queries are all kept: flip this to true to bring it back.
  */
-export const FAVOURITES_ENABLED = false;
-
-/**
- * ALERT_EMAIL_ENABLED: the Premium option to also get streaming alerts by email
- * (the "Also email me" row in Settings > Viewing, and its upgrade sheet). The
- * server side ships dormant (alert-email-delivery, alert-email-unsubscribe,
- * notification_deliveries): nothing is sent unless the ALERT_EMAIL_DELIVER
- * function secret is "true". This keeps the Settings row hidden until delivery
- * is switched on, so nobody is offered an email that will not arrive. Flip it to
- * true in the same change that sets the secret and un-pauses the
- * alert-email-delivery job (paused on 4 Dec 2026; the one-line migration is in
- * docs/ops/pivot-cut-flags.md).
- */
-export const ALERT_EMAIL_ENABLED = false;
 
 /* ── Pivot cuts (Savannah, 2 Dec 2026) ──────────────────────────────────────
  * Plot keeps its core loop (save, track, discover) and hides the low-use
@@ -66,8 +48,8 @@ export const BROWSE_ENABLED = false;
 export const TALENT_PAGES_ENABLED = true;
 
 /**
- * PUBLIC_PROFILES_ENABLED: public profiles (/u/:username and its history,
- * favorites and lists sections; mobile (app)/u/[username], profile and
+ * PUBLIC_PROFILES_ENABLED: public profiles (/u/:username and its history and
+ * lists sections; mobile (app)/u/[username], profile and
  * profile-section), "View your profile", the profile link and share rows in
  * Settings, and accounts in search. A single list shared by link
  * (app.theplot.tv/list/<id>) is a separate page and keeps working. Name,
@@ -105,7 +87,7 @@ export const TOP_FIVE_ENABLED = false;
  * it (and show a system alert). The free Customize Home (shelf order and
  * hidden shelves) is not part of it.
  */
-export const CUSTOM_LOOKS_ENABLED = false;
+export const CUSTOM_LOOKS_ENABLED = true;
 
 /**
  * PERSON_ALERTS_ENABLED: following a person for alerts about their new work,
@@ -177,28 +159,13 @@ export const HIDDEN_NOTIFICATION_TYPES = Object.freeze([
 export const MEDIA_CATALOG_ENABLED = true;
 
 /**
- * STAGE_B_ENABLED: the Stage B first session from the redesign (Figma, Plot
- * design system, "Stage B /" frames): movies and TV only. Off, both apps show
- * the onboarding and Home they have always shown. On, each screen that has
- * been built so far swaps to its Stage B version:
- * - Onboarding is one step, "Pick 5 to get going" (@plot/core/onboardingPick5.js),
- *   then Home. "Where do you watch?" is not asked during setup: Home's "Get set
- *   up" card asks it (built, web and iPhone).
- * - Home, the top navigation (Search is the round button at the right), For You,
- *   Library, Calendar, Search, the title page, Profile, Settings, Notifications,
- *   History, Insights and Imports all swap to their Stage B versions.
- * Turned on for web on 21 Dec 2026 (Savannah: "let's turn on stage b"), while
- * both sites sit behind the plot-maintenance Worker's back-soon page
- * (apps/web/workers/maintenance). Taking that page down is what shows Stage B to
- * the public. Do not take it down without Savannah's yes.
- */
-export const STAGE_B_ENABLED = true;
-
-/**
- * STAGE_B_IPHONE_ENABLED: the same Stage B, for the iPhone app only. On since
- * 18 Dec 2026 (Savannah: the iPhone app is not live yet, so it can run the
- * redesign while the web app, which has live users, stays on STAGE_B_ENABLED
- * off). Every Stage B check in apps/mobile reads it through
- * apps/mobile/lib/stageB.ts. Core never reads either switch for logic.
+ * STAGE_B_IPHONE_ENABLED: the iPhone app's Stage B switch (the redesign from
+ * Figma, Plot design system, "Stage B /" frames: movies and TV only). On since
+ * 18 Dec 2026. The web app has no switch: Stage B replaced its old screens on
+ * 21 Dec 2026, behind the plot-maintenance Worker's back-soon page
+ * (apps/web/workers/maintenance). Taking that page down is what shows it to the
+ * public; do not take it down without Savannah's yes. Every Stage B check in
+ * apps/mobile reads this through apps/mobile/lib/stageB.ts. Core never reads it
+ * for logic.
  */
 export const STAGE_B_IPHONE_ENABLED = true;

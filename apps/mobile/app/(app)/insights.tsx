@@ -38,7 +38,7 @@ import { getConfig } from '@plot/core/config.js';
 import { activationNudgeSources } from '@plot/core/activationNudge.js';
 import { IMPORT_ENTRY_POINTS } from '@plot/core/importPipeline.js';
 import {
-  streaks, favouriteWeekday, movieMinutes, formatDuration, averageStars,
+  streakFigure, favouriteWeekday, movieMinutes, formatDuration, averageStars,
   crowdComparison, crowdSentence, recurringPeople, entriesInYear,
 } from '@plot/core/historyStats.js';
 import {
@@ -47,7 +47,7 @@ import {
   watchingType, typeHistory,
 } from '@plot/core/insights.js';
 import { buildShareCards, CARD_IDS } from '@plot/core/shareCards.js';
-import { insightsTypeKey } from '@plot/core/insightsStageB.js';
+import { insightsTypeKey } from '@plot/core/insights.js';
 import { INSIGHTS_VIEW as T } from '@plot/core/copy/insightsView.js';
 import { HISTORY_VIEW as H } from '@plot/core/copy/historyView.js';
 import { SHARE_CARDS } from '@plot/core/copy/shareCards.js';
@@ -241,7 +241,7 @@ function InsightsScreenBody() {
   const mins = movieMinutes(rows, details);
   const wd = favouriteWeekday(rows);
   const avg = averageStars(rows);
-  const best = streaks(rows, today).best;
+  const streak = streakFigure(entries, rows, today);
   const periodStart = period === INSIGHT_PERIODS.MONTH
     ? `${year}-${String(today.getMonth() + 1).padStart(2, '0')}-01`
     : period === INSIGHT_PERIODS.YEAR ? `${year}-01-01` : null;
@@ -264,7 +264,8 @@ function InsightsScreenBody() {
       movies: mins.counted ? formatDuration(mins.minutes) : '–',
       night: wd && wd.total >= 3 ? wd.name : '–',
       stars: avg ? `${avg.stars}★` : '–',
-      streak: best > 1 ? T.streakDays(best) : '–',
+      streak: streak ? T.streakDays(streak.days) : '–',
+      streakLabel: streak?.kind === 'current' ? T.statStreakCurrent : T.statStreak,
       titlesDelta: compare?.titles ?? null,
       starsDelta: compare?.stars ?? null,
     };
@@ -323,7 +324,7 @@ function InsightsScreenBody() {
               <Stat value={stats.movies} label={T.statMovies} styles={styles} />
               <Stat value={stats.night} label={T.statNight} styles={styles} />
               <Stat value={stats.stars} label={T.averageStars} delta={stats.starsDelta != null ? T.vsLastYearStars(stats.starsDelta) : null} styles={styles} />
-              <Stat value={stats.streak} label={T.statStreak} styles={styles} />
+              <Stat value={stats.streak} label={stats.streakLabel ?? T.statStreak} styles={styles} />
             </View>
           )}
         </Card>
@@ -550,8 +551,7 @@ function LiveInsightsScreen() {
 }
 
 // The iPhone shows this page with Stage B on as well (21 Dec 2026): the
-// approved Insights design is this page with its share cards, not the Stage B
-// tiles in components/stageB/InsightsStageB.tsx.
+// approved Insights design is this page with its share cards.
 export default function InsightsScreen() {
   return <LiveInsightsScreen />;
 }

@@ -24,7 +24,7 @@ test.beforeEach(() => _resetUndo());
 test('a newer offer replaces the older one, and only the live id can act', async () => {
   let reverted = '';
   const first = offerUndo({ action: UNDO_ACTIONS.WATCHLIST_REMOVE, title: 'A', revert: async () => { reverted += 'a'; } });
-  const second = offerUndo({ action: UNDO_ACTIONS.FAVOURITE_REMOVE, title: 'B', revert: async () => { reverted += 'b'; } });
+  const second = offerUndo({ action: UNDO_ACTIONS.LIST_ITEM_REMOVE, title: 'B', revert: async () => { reverted += 'b'; } });
 
   assert.equal(getUndo().id, second);
   assert.equal((await runUndo(first)).ok, false, 'a replaced offer cannot be run');
@@ -93,14 +93,14 @@ test('an empty batch offers nothing, and a batch of one keeps its title', () => 
   assert.equal(getUndo().meta.listName, 'Sci-fi');
 });
 
-test('removing several favourites at once is one offer that restores them all', async () => {
-  // The Favourites section's bulk Remove: each toggleFavorite gets the batch.
+test('removing several list titles at once is one offer that restores them all', async () => {
+  // A list's bulk Remove: each removal gets the batch.
   // Offered one by one instead (undo: true), only the last title could be undone.
   const restored = [];
-  const batch = createUndoBatch({ action: UNDO_ACTIONS.FAVOURITE_REMOVE });
-  for (const t of ['Heat', 'Alien']) registerUndo(batch, { action: UNDO_ACTIONS.FAVOURITE_REMOVE, title: t, revert: async () => { restored.push(t); } });
+  const batch = createUndoBatch({ action: UNDO_ACTIONS.LIST_ITEM_REMOVE });
+  for (const t of ['Heat', 'Alien']) registerUndo(batch, { action: UNDO_ACTIONS.LIST_ITEM_REMOVE, title: t, revert: async () => { restored.push(t); } });
   const id = batch.offer();
-  assert.equal(UNDO.message(getUndo(), 'US'), 'Removed 2 titles from favorites.');
+  assert.equal(UNDO.message(getUndo()), 'Removed 2 titles from your list.');
   await runUndo(id);
   assert.deepEqual(restored, ['Heat', 'Alien']);
 });
@@ -109,10 +109,10 @@ test('removing several favourites at once is one offer that restores them all', 
 
 test('a successful undo reports action_undone and nothing else', async () => {
   const { undone, failed } = capture();
-  const id = offerUndo({ action: UNDO_ACTIONS.FAVOURITE_REMOVE, count: 2, revert: async () => {} });
+  const id = offerUndo({ action: UNDO_ACTIONS.LIST_ITEM_REMOVE, count: 2, revert: async () => {} });
   await runUndo(id);
   assert.equal(undone.length, 1);
-  assert.equal(undone[0].action, 'favourite_remove');
+  assert.equal(undone[0].action, 'list_item_remove');
   assert.equal(undone[0].count, 2);
   assert.equal(typeof undone[0].elapsed_ms, 'number');
   assert.deepEqual(failed, []);
@@ -163,29 +163,27 @@ test('restoreHistoryEntry brings back the rating, review and date, and signals i
 });
 
 test('restoreRow puts a removed row back, and treats "already back" as success', async () => {
-  const client = createInMemorySupabase({ tables: { user_favourites: [] } });
+  const client = createInMemorySupabase({ tables: { user_custom_list_items: [] } });
   configure({ supabaseClient: client });
-  const removed = { id: 'f1', user_id: 'u1', tmdb_id: 7, media_type: 'movie', title: 'X', poster_path: null, genre_ids: [], created_at: '2026-01-01' };
+  const removed = { id: 'f1', list_id: 'l1', user_id: 'u1', tmdb_id: 7, media_type: 'movie', title: 'X', poster_path: null, genre_ids: [], added_at: '2026-01-01' };
 
-  await restoreRow('user_favourites', removed);
-  assert.equal(client.__db.tables.user_favourites.length, 1);
-  assert.equal(client.__db.tables.user_favourites[0].created_at, '2026-01-01');
+  await restoreRow('user_custom_list_items', removed);
+  assert.equal(client.__db.tables.user_custom_list_items.length, 1);
+  assert.equal(client.__db.tables.user_custom_list_items[0].added_at, '2026-01-01');
 
-  client.failNext('user_favourites', 'insert', { code: '23505', message: 'duplicate' });
-  await assert.doesNotReject(() => restoreRow('user_favourites', removed));
+  client.failNext('user_custom_list_items', 'insert', { code: '23505', message: 'duplicate' });
+  await assert.doesNotReject(() => restoreRow('user_custom_list_items', removed));
 
-  client.failNext('user_favourites', 'insert', { code: '42501', message: 'rls' });
-  await assert.rejects(() => restoreRow('user_favourites', removed));
+  client.failNext('user_custom_list_items', 'insert', { code: '42501', message: 'rls' });
+  await assert.rejects(() => restoreRow('user_custom_list_items', removed));
 });
 
 /* ── Copy ── */
 
-test('the toast message names the title, the list, and spells favourites by region', () => {
+test('the toast message names the title and the list', () => {
   assert.equal(UNDO.message({ action: 'watchlist_remove', count: 1, title: 'Dune' }), 'Removed Dune from your watchlist.');
   assert.equal(UNDO.message({ action: 'watchlist_remove', count: 4 }), 'Removed 4 titles from your watchlist.');
   assert.equal(UNDO.message({ action: 'list_item_remove', count: 1, title: 'Alien', meta: { listName: 'Sci-fi' } }), 'Removed Alien from Sci-fi.');
-  assert.equal(UNDO.message({ action: 'favourite_remove', count: 1, title: 'Heat' }, 'US'), 'Removed Heat from favorites.');
-  assert.equal(UNDO.message({ action: 'favourite_remove', count: 1, title: 'Heat' }, 'GB'), 'Removed Heat from favourites.');
   assert.equal(UNDO.message({ action: 'watch_progress', count: 1, title: 'Severance', meta: { season: 2, episode: 3 } }), 'Severance is now on S2 E3.');
   for (const action of Object.values(UNDO_ACTIONS)) {
     assert.doesNotMatch(UNDO.message({ action, count: 2 }), /—/, 'no em dashes in user-facing copy');

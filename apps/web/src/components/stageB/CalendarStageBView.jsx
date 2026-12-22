@@ -1,6 +1,6 @@
 // Calendar (Figma "Web / Calendar" and "Mobile / Calendar"; Stage B). Render
 // only: CalendarStageB.jsx owns the data, so Storybook can draw every state.
-// Shown at /calendar while STAGE_B_ENABLED is on.
+// Shown at /calendar.
 //
 // A list of dates by day, a month beside it on desktop (above it on phones),
 // and one switch: Upcoming, Released, All.

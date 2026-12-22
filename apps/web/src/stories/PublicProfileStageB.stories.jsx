@@ -5,15 +5,13 @@ import { PROFILE_STAGE_B } from '@plot/core/copy/profileStageB.js';
 import { profileCard, profileListCard, profileStats } from '@plot/core/profileStageB.js';
 import { figma } from './figma.js';
 
-// Someone else's profile (behind STAGE_B_ENABLED). Made-up person and titles:
+// Someone else's profile. Made-up person and titles:
 // negative ids are not TMDB ids, and there are no posters. Nothing is saved.
-// The Favorites shelf is put together here because it is switched off in the
-// live app (FAVOURITES_ENABLED) and the Figma frame draws it.
 const P = PROFILE_STAGE_B;
 const noArt = () => null;
 const title = (i, name, extra = {}) => profileCard({ tmdb_id: -i, media_type: 'movie', title: name, poster_path: null, ...extra });
 const VISITOR_SHELVES = [
-  { id: 'favourites', lists: [], seeAll: 'favourites', cards: [title(1, 'Past Summers'), title(2, 'Paper Lanterns', { media_type: 'tv', genre_ids: [16], original_language: 'ja' }), title(3, 'Quiet Days', { media_type: 'tv' })] },
+  { id: 'want', lists: [], seeAll: null, cards: [title(1, 'Past Summers'), title(2, 'Paper Lanterns', { media_type: 'tv', genre_ids: [16], original_language: 'ja' }), title(3, 'Quiet Days', { media_type: 'tv' })] },
   { id: 'lists', cards: [], seeAll: 'lists', lists: [profileListCard({ id: 'a', name: 'Comfort rewatches', items: [{ tmdb_id: -11, title: 'Night Shift' }, { tmdb_id: -12, title: 'Slow Trains' }] })] },
 ];
 
@@ -32,7 +30,6 @@ function Preview({ start = 'follow', locked = false, notFound = false, loading =
         bio="Mostly dramas."
         stats={profileStats({ watchCount: 286, followers: 48, following: 7, locked })}
         shelves={VISITOR_SHELVES}
-        favoritesLabel="Favorites"
         viewerState={viewerState}
         locked={locked}
         onFollow={() => setViewerState(locked ? 'requested' : 'following')}

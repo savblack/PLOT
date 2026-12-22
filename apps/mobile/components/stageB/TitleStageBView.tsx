@@ -176,6 +176,7 @@ export function Status({ status, styles, colors }: Common & { status: StatusProp
         </>
       ) : null}
 
+      {readOnly ? <Text style={styles.readOnly}>{T.readOnly}</Text> : null}
       {status.error ? <Text style={styles.error} accessibilityRole="alert">{status.error}</Text> : null}
     </View>
   );
@@ -433,6 +434,7 @@ export const makeTitleStyles = (colors: Palette) => StyleSheet.create({
 
   // ── Status ──
   status: { alignItems: 'flex-start', gap: 10 },
+  readOnly: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
   statusPair: { flexDirection: 'row', gap: spacing.sm, alignSelf: 'stretch' },
   statusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, alignSelf: 'stretch' },
   btn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, minHeight: 44, paddingVertical: 10, paddingHorizontal: 20, borderWidth: 1, borderColor: 'transparent', borderRadius: radii.pill },

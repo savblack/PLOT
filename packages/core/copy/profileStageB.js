@@ -48,7 +48,7 @@ export const PROFILE_STAGE_B = {
   signIn: AUTH_PAGE.signIn,
   createAccount: SHARING.createAccount,
 
-  // Shelves. Favorites takes its heading from favoriteWords(), so it follows the reader's spelling.
+  // Shelves.
   shelves: {
     lists: PUBLIC_PROFILE_PAGE.lists,
     topMovies: PUBLIC_PROFILE_PAGE.topFilms,

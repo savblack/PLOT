@@ -103,6 +103,7 @@ export const PLANS_PAGE = {
     { icon: 'pick', label: 'Decide', note: 'A shortlist for tonight, sized to your time and services' },
     { icon: 'lists', label: 'Unlimited and smart lists', note: 'Set rules and the list fills itself' },
     { icon: 'calendar', label: 'Live calendar subscription', note: 'Upcoming releases, kept up to date in your calendar app' },
+    { icon: 'customise', label: 'Customize your Plot', note: 'Every theme, in light and dark' },
   ],
   assurances: [
     '7-day free trial for new subscribers',
@@ -135,10 +136,32 @@ export const PLANS_PAGE = {
     monthlyPrice: '$3 a month',
     afterTrial: { yearly: 'Then US$24 a year, taxes included. Cancel anytime.', monthly: 'Then US$3 a month, taxes included. Cancel anytime.' },
     price: { yearly: 'US$24 a year, taxes included. Cancel anytime.', monthly: 'US$3 a month, taxes included. Cancel anytime.' },
-    // Cut on 2 Dec 2026 and no longer sold here: themes, pins, artwork, people
-    // alerts, whole-season alerts and automatic imports. A reason with no copy
-    // opens no sheet (upgradeSheetContent returns null).
+    // Cut on 2 Dec 2026 and no longer sold here: people alerts, whole-season
+    // alerts and automatic imports. A reason with no copy opens no sheet
+    // (upgradeSheetContent returns null). Themes, pins and artwork came back
+    // on 21 Dec 2026 with CUSTOM_LOOKS_ENABLED, with their pre-cut wording.
     reasons: {
+      // Opened from the Settings theme picker. A picture of the family, never applied.
+      themes: {
+        context: () => 'Themes are part of Premium',
+        title: 'Give Plot a new look.',
+        body: 'Premium adds themes, each in light and dark with its own accent. The default look stays free in light, dark and system.',
+        also: ['pick', 'lists'],
+      },
+      // Opened from Customize Home when a Free viewer tries to pin a shelf.
+      pins: {
+        context: () => 'Pinned shelves are part of Premium',
+        title: 'Put what you care about first.',
+        body: 'Pin your watchlist or a list to the top of Home. Your shelves and their order stay free.',
+        also: ['pick', 'lists'],
+      },
+      // "Customize artwork" on a title, for a Free viewer.
+      artwork: {
+        context: () => 'Custom artwork is part of Premium',
+        title: 'Choose the artwork you like best.',
+        body: 'Pick the poster and backdrop for any title. Your choice shows wherever that title appears for you.',
+        also: ['pick', 'lists'],
+      },
       // Not a limit: the one-time trial prompt (packages/core/premiumTrialPrompt.js),
       // shown once right after onboarding or a Trakt import. The web sheet leads
       // with trialTitle and puts `title` in bold under it, on web and mobile.
@@ -192,13 +215,6 @@ export const PLANS_PAGE = {
         body: "Answer a few quick questions and get a shortlist that fits your mood, your time and your services. Can't decide? Surprise me picks one for you.",
         also: ["lists", "calendar"],
       },
-      // Opened from the Also email me row in Settings > Viewing (ALERT_EMAIL_ENABLED).
-      alertEmail: {
-        context: () => 'Email alerts are part of Premium',
-        title: 'Get your watchlist alerts in your inbox.',
-        body: 'Premium can also email you when a film on your watchlist lands on one of your services or becomes free to watch. Alerts in the app stay free.',
-        also: ['pick', 'lists'],
-      },
     },
   },
   // Every cell is true (tick), false (dash) or a short value. `tag` is an optional note after the label.
@@ -232,6 +248,9 @@ export const PLANS_PAGE = {
         { label: 'Live calendar subscription', free: false, premium: true },
         { label: 'Streaming alerts for your watchlist', free: true, premium: true, tag: 'In the app' },
       ] },
+      { title: 'Make it yours', rows: [
+        { label: 'Themes', free: 'Default, light and dark', premium: 'Every theme' },
+      ] },
     ],
   },
   freeFeatures: [
@@ -263,8 +282,10 @@ export const PLANS_PAGE = {
       description: 'Set a few rules and the list fills itself with popular titles that fit, including ones you have not saved. It looks again each time you open it.' },
     { id: 'calendarSubscription', label: 'Live calendar subscription', live: true,
       description: 'Keep upcoming releases updated in your calendar app automatically.' },
+    { id: 'themes', label: 'Themes', live: true,
+      description: 'Themes, each in light and dark with its own accent. The default look stays free in light, dark and system.' },
   ],
-  planSummary: ['Pick a movie or show by time and service', 'Unlimited and smart lists', 'Live calendar subscription'],
+  planSummary: ['Pick a movie or show by time and service', 'Unlimited and smart lists', 'Live calendar subscription', 'Every theme, in light and dark'],
   requests: {
     title: 'What would make Premium worth it for you?',
     description: 'Tell us what you’d love to see included.',

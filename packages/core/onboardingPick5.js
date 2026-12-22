@@ -1,6 +1,6 @@
 // Stage B onboarding, step 1: "Pick 5 to get going". Shared by the web app
 // (apps/web/src/pages/OnboardingPick5.jsx) and the mobile app
-// (apps/mobile/components/OnboardingPick5.tsx), behind STAGE_B_ENABLED.
+// (apps/mobile/components/OnboardingPick5.tsx).
 //
 // Each tile takes one of two answers: "Want to watch" (the watchlist) or
 // "Seen it" (history). Five answers unlock Continue. A queued import unlocks

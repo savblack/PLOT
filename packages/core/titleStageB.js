@@ -2,7 +2,7 @@
 // their phone frames). DOM-free rules for what the page says about one movie
 // or show: its kind, the facts line, the Details rows, which services go under
 // "On your services", and which episode rows to draw. The words themselves are
-// in copy/titleStageB.js. Shown only while STAGE_B_ENABLED is on.
+// in copy/titleStageB.js. Shown only.
 
 import { getEpisodeGuideState } from './episodeProgress.js';
 import { runtimeLabel } from './homeStageB.js';

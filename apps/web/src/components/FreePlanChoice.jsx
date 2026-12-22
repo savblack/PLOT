@@ -1,14 +1,13 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
-import { FREE_TYPE_QUESTION_DISMISSED, TYPE_GROUPS, freeTypeQuestionKey, shouldAskFreeType } from '@plot/core/freeType.js';
+import { TYPE_GROUPS, shouldAskFreeType } from '@plot/core/freeType.js';
 import { useFreePlan } from '@plot/core/useFreePlan.js';
 import { VIEW_TITLES } from '@plot/core/navigation.js';
 import { FREE_PLAN } from '../copy/freePlan.js';
 import { COMMON } from '../copy/common.js';
 import { PLANS_PAGE } from '../copy/plansPage.js';
 import { premiumPlansPath } from '../utils/premiumExplore.js';
-import { readStorage, writeStorage } from '../utils/storage.js';
 import Chip from './Chip.jsx';
 import './FreePlanChoice.css';
 
@@ -22,7 +21,7 @@ import './FreePlanChoice.css';
    (FreePlanSetting.jsx, `change`), where it can be closed.
 
    The question can be put away (`onDismiss`): asked once the 14 days are over, until it is
-   answered or put away on this device. Putting it away changes nothing, because with no
+   answered or put away on this account (ui_prefs, so it follows them to every device). Putting it away changes nothing, because with no
    answer movies and TV stay free (shouldAskFreeType). Its other ways out are the two answers
    and a quiet link to Settings (sign out, export, delete account), where it steps aside.
    /pricing is outside the app shell this is mounted in. */
@@ -154,20 +153,18 @@ export function FreePlanChoiceDialog({ onChoose, premiumPath, onDismiss, change 
  * @param {string|null} [props.currentView] The app view on screen.
  * @param {boolean} [props.onboarded] False until onboarding is finished: the
  *   question waits for it.
+ * @param {boolean} [props.dismissed] They already put it away (ui_prefs.freeTypeQuestionDismissed).
+ * @param {() => void} [props.onDismiss] Remembers "Not now" on the account.
  */
-export default function FreePlanChoice({ userId, isPremium, currentView = null, onboarded = true }) {
+export default function FreePlanChoice({ userId, isPremium, currentView = null, onboarded = true, dismissed = false, onDismiss }) {
   const location = useLocation();
   const { plan, choose } = useFreePlan({ userId, isPremium, source: 'trial_end' });
-  // Put away on this device: remembered, and held here so it goes at once.
-  const key = userId ? freeTypeQuestionKey(userId) : null;
-  const [putAway, setPutAway] = useState(null);
-  const dismissed = Boolean(key) && (putAway === key || readStorage(key) === FREE_TYPE_QUESTION_DISMISSED);
   // Settings and the pages under it (settings/themes) stay usable.
   if (!shouldAskFreeType(plan, { isPremium: isPremium === true, dismissed }) || !onboarded || String(currentView || '').startsWith('settings')) return null;
   return (
     <FreePlanChoiceDialog
       onChoose={choose}
-      onDismiss={() => { writeStorage(key, FREE_TYPE_QUESTION_DISMISSED); setPutAway(key); }}
+      onDismiss={onDismiss}
       premiumPath={premiumPlansPath(`${location.pathname}${location.search}`)}
     />
   );

@@ -87,8 +87,6 @@
 }
 .isp-link:hover { color: var(--text-primary); }
 .isp-link:disabled { opacity: 0.5; cursor: default; }
-.isp-link--later { padding: 10px; }
-
 /* The source dialog (ResponsiveDialog: sheet on phones, dialog on desktop). */
 .isp-dialog-title { display: inline-flex; align-items: center; gap: 10px; }
 .isp-dialog-content { padding: 20px 24px 24px; }

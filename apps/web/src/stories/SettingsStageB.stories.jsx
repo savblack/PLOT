@@ -10,8 +10,7 @@ import { importsStageBRows } from '@plot/core/importsStageB.js';
 import { availableImportSources } from '@plot/core/onboardingSetup.js';
 import { figma } from './figma.js';
 
-// Settings (behind STAGE_B_ENABLED, so these stories are the way to see it
-// while the switch is off). A made-up account; nothing is saved. A press on a
+// Settings. A made-up account; nothing is saved. A press on a
 // row only records which row it was, which is all the page itself does: the
 // saves belong to SettingsStageB.jsx.
 const C = SETTINGS_STAGE_B;
@@ -20,12 +19,10 @@ const everyRow = { track: { name: 'Movies and TV', canChange: true }, canManage:
 
 function Preview({ wide, start = 'account', startAll = false, extra = {}, isPremium = true, error = null }) {
   const [at, setAt] = useState({ section: start, all: startAll });
-  const [emailOn, setEmailOn] = useState(true);
   const [log, setLog] = useState('');
   const groups = settingsStageBGroups({
     email: person.email, region: 'US', themeMode: 'light',
     ...extra,
-    alertEmail: extra.alertEmail ? { on: emailOn } : null,
   });
   return (
     <MemoryRouter>
@@ -43,7 +40,7 @@ function Preview({ wide, start = 'account', startAll = false, extra = {}, isPrem
             setLog(`row ${id}`);
             if (id === 'importFrom') setAt({ section: 'connections', all: false });
           }}
-          onToggle={(id) => { setLog(`toggle ${id}`); setEmailOn(on => !on); }}
+          onToggle={(id) => setLog(`toggle ${id}`)}
           onSummary={() => setLog('summary')}
           imports={(
             <ImportsStageBView rows={importsStageBRows({ sources: availableImportSources({}) })} onImport={(id) => setLog(`import ${id}`)} onFinish={() => {}} />
@@ -74,8 +71,8 @@ export default {
 
 // Follows the window: the desktop frame at 1024px and up, the phone frame under it.
 export const Account = { render: () => <Preview extra={{ canManage: true }} /> };
-// Every row an account can have: What you track, the email switch, Manage subscription.
-export const EveryRow = { render: () => <Preview extra={{ ...everyRow, alertEmail: true }} /> };
+// Every row an account can have: What you track, Manage subscription.
+export const EveryRow = { render: () => <Preview extra={everyRow} /> };
 export const YourData = { render: () => <Preview start="connections" /> };
 export const LiveSection = { render: () => <Preview start="privacy" /> };
 export const WithAnError = { render: () => <Preview error="We couldn’t open billing. Try again in a moment." /> };
@@ -83,7 +80,7 @@ export const WithAnError = { render: () => <Preview error="We couldn’t open bi
 /* ── Interaction tests ── */
 export const DesktopSectionsAndRows = {
   tags: ['interaction-test'],
-  render: () => <Preview wide extra={{ ...everyRow, alertEmail: true }} />,
+  render: () => <Preview wide extra={everyRow} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('heading', { level: 1, name: C.title })).toBeInTheDocument();
@@ -132,19 +129,6 @@ export const PhoneIsOneList = {
     await expect(canvas.queryByRole('button', { name: C.openAccount })).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: C.back }));
     await expect(canvas.getByRole('heading', { level: 1, name: C.title })).toBeInTheDocument();
-  },
-};
-
-export const TheSwitchFlipsAndSaysSaved = {
-  tags: ['interaction-test'],
-  render: () => <Preview wide extra={{ alertEmail: true }} />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const toggle = canvas.getByRole('switch', { name: C.rows.alertEmail });
-    await expect(toggle).toHaveAttribute('aria-checked', 'true');
-    await userEvent.click(toggle);
-    await expect(toggle).toHaveAttribute('aria-checked', 'false');
-    await expect(canvas.getByTestId('log')).toHaveTextContent('toggle alertEmail');
   },
 };
 

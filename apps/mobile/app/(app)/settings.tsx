@@ -59,16 +59,15 @@ import { PEOPLE } from '@plot/core/copy/people.js';
 import { PREMIUM_ALERTS } from '@plot/core/copy/premiumAlerts.js';
 import { usePeopleFollows } from '@plot/core/usePeopleFollows.js';
 import { useMyAlerts } from '@plot/core/usePremiumAlerts.js';
-import { useStreamingAlertsSwitch, useMutedFilms, useStreamingEmailSwitch } from '@plot/core/useStreamingAlerts.js';
+import { useStreamingAlertsSwitch, useMutedFilms } from '@plot/core/useStreamingAlerts.js';
 import { usePushAlerts } from '@plot/core/usePushAlerts.js';
 import { PUSH_ALERTS } from '@plot/core/copy/pushAlerts.js';
 import { registerPushToken } from '../../lib/pushNotifications';
 import { STREAMING_ALERTS } from '@plot/core/copy/streamingAlerts.js';
 import { EPISODE_ALERTS } from '@plot/core/copy/episodeAlerts.js';
 import { useEpisodeAlertSettings } from '@plot/core/useEpisodeAlertSettings.js';
-import { ALERT_EMAIL } from '@plot/core/copy/alertEmail.js';
 import {
-  ALERT_EMAIL_ENABLED, CUSTOM_LOOKS_ENABLED, FOLLOWS_ENABLED,
+  CUSTOM_LOOKS_ENABLED, FOLLOWS_ENABLED,
   PERSON_ALERTS_ENABLED, PUBLIC_PROFILES_ENABLED,
 } from '@plot/core/features.js';
 import { MODERATION } from '@plot/core/copy/moderation.js';
@@ -241,31 +240,17 @@ function PeopleFollowSettings({ userId, isPremium }: { userId: string | null; is
 // everyone: the alerts are automatic for films on the watchlist, so there is
 // nothing to opt in to, only this to opt out of. Logic and copy are shared
 // (@plot/core useStreamingAlerts.js, copy/streamingAlerts.js).
-function StreamingAlertsSettings({ userId, isPremium, onCompare }: { userId: string | null; isPremium: boolean; onCompare: () => void }) {
+function StreamingAlertsSettings({ userId }: { userId: string | null }) {
   const S = STREAMING_ALERTS.settings;
-  const E = ALERT_EMAIL.settings;
   const all = useStreamingAlertsSwitch(userId);
   const { films, loading, unmute } = useMutedFilms(userId);
-  // Not read at all until the Premium email option is switched on (features.js).
-  const email = useStreamingEmailSwitch(ALERT_EMAIL_ENABLED ? userId : null);
   const [busy, setBusy] = useState(false);
-  const [upgradeOpen, setUpgradeOpen] = useState(false);
-  if (!userId || all.loading || loading || (ALERT_EMAIL_ENABLED && email.loading)) return null;
+  if (!userId || all.loading || loading) return null;
   const turnOn = async (id: number) => {
     setBusy(true);
     await unmute(id);
     setBusy(false);
   };
-  const toggleEmail = async () => {
-    // Turning it off always works. Turning it on needs Premium: a Free account
-    // goes straight to the upgrade sheet, and the database is the authority if
-    // the plan turns out to have changed.
-    if (!email.on && !isPremium) { setUpgradeOpen(true); return; }
-    const { error } = await email.setOn(!email.on);
-    if (error === 'premium_required') setUpgradeOpen(true);
-  };
-  // Email follows the in-app alerts: with those off there is nothing to email.
-  const emailBlocked = !all.on && !email.on;
   return (
     <>
       <SettingsGroup title={S.groupTitle}>
@@ -276,17 +261,7 @@ function StreamingAlertsSettings({ userId, isPremium, onCompare }: { userId: str
           trailing={<Toggle value={all.on} onValueChange={(next) => { void all.setOn(next); }} disabled={all.busy} accessibilityLabel={S.switchLabel} />}
         />
         {all.error ? <SettingsRow icon={null} label={STREAMING_ALERTS.error} /> : null}
-        {ALERT_EMAIL_ENABLED ? (
-          <SettingsRow
-            icon={null}
-            label={E.label}
-            description={emailBlocked ? E.needsAlerts : E.hint}
-            trailing={<Toggle value={email.on} onValueChange={() => { void toggleEmail(); }} disabled={email.busy || emailBlocked} accessibilityLabel={E.label} />}
-          />
-        ) : null}
-        {ALERT_EMAIL_ENABLED && email.error ? <SettingsRow icon={null} label={E.error} /> : null}
       </SettingsGroup>
-      <UpgradeSheet visible={upgradeOpen} reason="alertEmail" onClose={() => setUpgradeOpen(false)} onCompare={() => { setUpgradeOpen(false); onCompare(); }} />
       {films.length > 0 && (
         <SettingsGroup title={S.muted}>
           {films.map(film => (
@@ -707,7 +682,7 @@ function NameModal({ current, onSave, onClose }: { current: string; onSave: (nam
             maxLength={50}
             autoFocus
           />
-          {error && <Text style={{ color: '#e5484d', fontSize: fontSize.xs, marginTop: spacing.xs }}>{error}</Text>}
+          {error && <Text style={{ color: colors.danger, fontSize: fontSize.xs, marginTop: spacing.xs }}>{error}</Text>}
         </View>
     </PageSheet>
   );
@@ -1449,7 +1424,7 @@ function LiveSettingsScreen() {
             trailing={<Toggle value={includeKidsContent} onValueChange={toggleKidsContent} accessibilityLabel={SETTINGS_VIEW.kidsContent.label} />}
           />
         </SettingsGroup>
-        <StreamingAlertsSettings userId={userId} isPremium={!!profile?.is_premium} onCompare={() => { setSection('billing'); setPremiumExpanded(true); }} />
+        <StreamingAlertsSettings userId={userId} />
         <EpisodeAlertsSettings userId={userId} />
         <PushAlertsSettings userId={userId} />
         {/* People you follow and season-ready alerts: hidden with PERSON_ALERTS_ENABLED. */}

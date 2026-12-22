@@ -37,7 +37,7 @@ const getTVDetails = (id) => tmdb.getTVDetails(id);
 const NO_SERVICES = [];
 
 export default function HomeStageB() {
-  const { openPanel, openSearch, watchlist, watching, reminders, history, profile, user, refreshProfile, navigateTo } = useApp();
+  const { openPanel, openSearch, watchlist, watching, reminders, history, profile, user, refreshProfile, navigateTo, uiPrefs } = useApp();
   const navigate = useNavigate();
   const userId = user?.id ?? null;
   const region = profile?.region || DEFAULT_REGION;
@@ -262,6 +262,7 @@ export default function HomeStageB() {
     <>
       <HomeStageBView
         mode={mode}
+        look={uiPrefs?.prefs}
         state={settled ? null : { kind: 'loading' }}
         notice={<TrialStageBNotice />}
         head={head}

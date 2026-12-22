@@ -7,12 +7,10 @@ export default {
   component: ProfileBadges,
   argTypes: {
     isPremium: { control: 'boolean' },
-    isSupporter: { control: 'boolean' },
     size: { control: { type: 'range', min: 12, max: 32, step: 1 } },
   },
   args: {
     isPremium: true,
-    isSupporter: true,
     size: 15,
   },
 };
@@ -28,14 +26,11 @@ export const Default = {
   render: (args) => <Name {...args}>Sam Rivera</Name>,
 };
 
-// The four states side by side — the pair has to stay legible when only one
-// badge is present and when both are.
+// Both states side by side.
 export const AllStates = () => (
   <div style={{ display: 'grid', gap: '0.75rem' }}>
-    <Name isPremium={false} isSupporter={false}>Neither</Name>
-    <Name isPremium isSupporter={false}>Premium only</Name>
-    <Name isPremium={false} isSupporter>Supporter only</Name>
-    <Name isPremium isSupporter>Both</Name>
+    <Name isPremium={false}>No badge</Name>
+    <Name isPremium>Premium</Name>
   </div>
 );
 
@@ -43,6 +38,6 @@ export const AllStates = () => (
 export const Large = () => (
   <div style={{ fontWeight: 600, fontSize: '1.6rem', color: 'var(--text-primary)' }}>
     Sam Rivera
-    <ProfileBadges isPremium isSupporter size={24} />
+    <ProfileBadges isPremium size={24} />
   </div>
 );

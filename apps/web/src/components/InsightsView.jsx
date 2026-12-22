@@ -13,7 +13,7 @@ import { ratingToStars } from '@plot/core/ratings.js';
 import { getConfig } from '@plot/core/config.js';
 import { activationNudgeSources } from '@plot/core/activationNudge.js';
 import {
-  streaks, favouriteWeekday, movieMinutes, formatDuration, averageStars,
+  streakFigure, favouriteWeekday, movieMinutes, formatDuration, averageStars,
   crowdComparison, crowdSentence, recurringPeople, entriesInYear,
 } from '@plot/core/historyStats.js';
 import {
@@ -177,7 +177,7 @@ function StatsCard({ label, stats, tag, onShare, empty }) {
           <Stat value={stats.movies} label={T.statMovies} />
           <Stat value={stats.night} label={T.statNight} />
           <Stat value={stats.stars} label={T.averageStars} delta={stats.starsDelta != null ? T.vsLastYearStars(stats.starsDelta) : null} />
-          <Stat value={stats.streak} label={T.statStreak} />
+          <Stat value={stats.streak} label={stats.streakLabel ?? T.statStreak} />
         </div>
       )}
     </Card>
@@ -452,13 +452,14 @@ export function InsightsPage({
   const mins = movieMinutes(rows, details);
   const wd = favouriteWeekday(rows);
   const avg = averageStars(rows);
-  const best = streaks(rows, today).best;
+  const streak = streakFigure(entries, rows, today);
   const stats = {
     titles: rows.length,
     movies: mins.counted ? formatDuration(mins.minutes) : '–',
     night: wd && wd.total >= 3 ? wd.name : '–',
     stars: avg ? `${avg.stars}★` : '–',
-    streak: best > 1 ? T.streakDays(best) : '–',
+    streak: streak ? T.streakDays(streak.days) : '–',
+    streakLabel: streak?.kind === 'current' ? T.statStreakCurrent : T.statStreak,
     titlesDelta: compare?.titles ?? null,
     starsDelta: compare?.stars ?? null,
   };

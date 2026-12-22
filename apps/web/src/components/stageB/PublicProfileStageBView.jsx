@@ -1,7 +1,7 @@
 // Someone else's profile (Figma "Web / Public profile" and "Mobile / Public
 // profile"; Stage B). Render only: PublicProfileStageB.jsx owns the data, so
 // Storybook can draw every state. Shown at /u/:username to anyone who is not
-// the owner while STAGE_B_ENABLED is on.
+// the owner.
 //
 // The top and the shelves are ProfileStageBView.jsx's. This file adds what a
 // visitor gets: Follow and Share profile, the private-account note, and the
@@ -55,13 +55,11 @@ function Actions({ viewerState, followBusy, onFollow, onUnfollow, onJoin, onSign
  *   name?: string,
  *   avatarUrl?: string | null,
  *   isPremium?: boolean,
- *   isSupporter?: boolean,
  *   followers?: number,
  *   bio?: string | null,
  *   links?: { key: string, label: string, href: string }[],
  *   stats?: import('@plot/core/profileStageB.js').ProfileStat[],
  *   shelves?: import('@plot/core/profileStageB.js').ProfileShelf[],
- *   favoritesLabel?: string,
  *   viewerState: Exclude<import('@plot/core/profileStageB.js').ProfileViewerState, 'own'>,
  *   followBusy?: boolean,
  *   onFollow?: () => void,
@@ -78,13 +76,13 @@ function Actions({ viewerState, followBusy, onFollow, onUnfollow, onJoin, onSign
  *   onOpen?: (card: any) => void,
  *   isSaved?: (card: any) => boolean,
  *   onToggleSave?: ((card: any) => void) | null,
- *   onSeeAll?: (section: 'favourites' | 'lists' | 'history') => void,
+ *   onSeeAll?: (section: 'lists' | 'history') => void,
  *   art?: (path: string | null | undefined, size: string) => string | null,
  * }} props
  */
 export default function PublicProfileStageBView({
-  loading, notFound = false, username, name = '', avatarUrl, isPremium, isSupporter, followers = 0, bio, links, stats = [], shelves = [],
-  favoritesLabel = '', viewerState, followBusy = false, onFollow, onUnfollow, onJoin, onSignIn, onCreateAccount, onShare, shareCopied = false,
+  loading, notFound = false, username, name = '', avatarUrl, isPremium, followers = 0, bio, links, stats = [], shelves = [],
+  viewerState, followBusy = false, onFollow, onUnfollow, onJoin, onSignIn, onCreateAccount, onShare, shareCopied = false,
   menu = null, locked = false, onBack, onOpenPeople = () => {}, onOpen = () => {}, isSaved, onToggleSave, onSeeAll = () => {}, art,
 }) {
   if (loading) return <div className="pf-page pub-page"><ProfileLoading /></div>;
@@ -112,7 +110,6 @@ export default function PublicProfileStageBView({
         username={username}
         avatarUrl={avatarUrl}
         isPremium={isPremium}
-        isSupporter={isSupporter}
         detail={followers > 0 && (
           <button type="button" className="pf-handle-btn" onClick={() => onOpenPeople('followers')}>{P.followerCount(followers)}</button>
         )}
@@ -135,7 +132,7 @@ export default function PublicProfileStageBView({
         </div>
       ) : (
         <>
-          <ProfileShelves shelves={shelves} favoritesLabel={favoritesLabel} onOpen={onOpen} isSaved={isSaved} onToggleSave={onToggleSave} onSeeAll={onSeeAll} art={art} />
+          <ProfileShelves shelves={shelves} onOpen={onOpen} isSaved={isSaved} onToggleSave={onToggleSave} onSeeAll={onSeeAll} art={art} />
           {shelves.length === 0 && <p className="pf-empty" role="status">{P.empty}</p>}
         </>
       )}

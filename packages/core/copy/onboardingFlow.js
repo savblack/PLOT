@@ -53,7 +53,7 @@ export const ONBOARDING_FLOW = {
     continueWith: (n) => `Continue with ${n} ${n === 1 ? 'title' : 'titles'} →`,
     tapAFew: 'Pick at least one to continue',
   },
-  // ── Stage B (Dec 2026): step 1 as "Pick 5". Behind STAGE_B_ENABLED
+  // ── Stage B (Dec 2026): step 1 as "Pick 5". Web and the iPhone app
   // (features.js). Each tile takes one of two answers, so a pick also says
   // whether the title goes on the watchlist or into history.
   pick5: {

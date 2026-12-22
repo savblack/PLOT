@@ -1,16 +1,15 @@
 import { Suspense, lazy } from 'react';
-import { createBrowserRouter, Navigate, Outlet, useLocation, useSearchParams } from 'react-router-dom';
+import { createBrowserRouter, Navigate, Outlet, useLocation } from 'react-router-dom';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import RouteErrorBoundary from './components/RouteErrorBoundary.jsx';
 import LoadingSpinner from './components/LoadingSpinner.jsx';
 import { SHOW_PRICING_PAGE } from './launchFeatures.js';
 import {
   BROWSE_ENABLED, CUSTOM_LOOKS_ENABLED, FOLLOWS_ENABLED, INSIGHTS_ENABLED,
-  MEDIA_CATALOG_ENABLED, NEW_RELEASES_PAGE_ENABLED, PUBLIC_PROFILES_ENABLED, STAGE_B_ENABLED, TALENT_PAGES_ENABLED,
+  MEDIA_CATALOG_ENABLED, NEW_RELEASES_PAGE_ENABLED, PUBLIC_PROFILES_ENABLED, TALENT_PAGES_ENABLED,
 } from '@plot/core/features.js';
 import {
-  loadDiscoverView, loadTonightView, loadCalendarView,
-  loadInsightsView, loadListPage, loadSearchView, loadSettingsView,
+  loadHomeStageB, loadLibraryStageB, loadCalendarStageB, loadSearchStageB, loadTonightView, loadListPage,
 } from './routeChunks.js';
 
 // The auth entry/exit points must never fail, so they're bundled eagerly (not
@@ -28,29 +27,22 @@ const App = lazy(() => import('./App.jsx'));
 const ProtectedRoute = lazy(() => import('./components/ProtectedRoute.jsx'));
 
 // Layout + views
-const DiscoverView = lazy(loadDiscoverView);
-const HomeStageB = lazy(() => import('./components/stageB/HomeStageB.jsx'));
+const HomeStageB = lazy(loadHomeStageB);
 const ForYouStageB = lazy(() => import('./components/stageB/ForYouStageB.jsx'));
-const LibraryStageB = lazy(() => import('./components/stageB/LibraryStageB.jsx'));
+const LibraryStageB = lazy(loadLibraryStageB);
 const SettingsStageB = lazy(() => import('./components/stageB/SettingsStageB.jsx'));
 const ImportsStageBRoute = lazy(() => import('./components/stageB/ImportsStageBRoute.jsx'));
 const NotificationsStageB = lazy(() => import('./components/stageB/NotificationsStageB.jsx'));
 const HistoryStageB = lazy(() => import('./components/stageB/HistoryStageB.jsx'));
+const InsightsView = lazy(() => import('./components/InsightsView.jsx'));
 const SmartListStageB = lazy(() => import('./components/stageB/SmartListStageB.jsx'));
-const CalendarStageB = lazy(() => import('./components/stageB/CalendarStageB.jsx'));
+const CalendarStageB = lazy(loadCalendarStageB);
 const NewReleasesView = lazy(() => import('./components/NewReleasesView.jsx'));
-const CalendarView= lazy(loadCalendarView);
-const LibraryView   = lazy(() => import('./components/LibraryView.jsx'));
 const MediaItemPage = lazy(() => import('./components/MediaItemPage.jsx'));
-const HistoryRedirect = lazy(() => import('./components/LibraryView.jsx').then(m => ({ default: m.HistoryRedirect })));
-const InsightsView  = lazy(loadInsightsView);
 const ListPage      = lazy(loadListPage);
-const SearchView  = lazy(loadSearchView);
+const SearchStageB = lazy(loadSearchStageB);
 const TonightView = lazy(loadTonightView);
-const SettingsView= lazy(loadSettingsView);
 const ThemesGallery = lazy(() => import('./components/ThemesGallery.jsx'));
-const ImportView  = lazy(() => import('./components/ImportView.jsx'));
-const NotificationsView = lazy(() => import('./components/NotificationsView.jsx'));
 const YourPeopleView = lazy(() => import('./components/YourPeopleView.jsx'));
 
 // Standalone pages
@@ -63,27 +55,17 @@ const OnboardingFlow    = lazy(() => import('./pages/OnboardingFlow.jsx'));
 const NotFoundPage      = lazy(() => import('./pages/NotFoundPage.jsx'));
 const TermsPage         = lazy(() => import('./pages/TermsPage.jsx'));
 const PrivacyPage       = lazy(() => import('./pages/PrivacyPage.jsx'));
-const PublicProfilePage = lazy(() => import('./pages/PublicProfilePage.jsx'));
 const PublicProfileStageB = lazy(() => import('./components/stageB/PublicProfileStageB.jsx'));
 const ProfileSectionPage = lazy(() => import('./pages/PublicProfilePage.jsx').then(m => ({ default: m.ProfileSectionPage })));
 const RootRoute         = lazy(() => import('./pages/RootRoute.jsx'));
 // Dev-only page (mounted below under import.meta.env.DEV). Guarding the import keeps it out of the production build.
 const DesignSystemPage  = import.meta.env.DEV ? lazy(() => import('./pages/DesignSystemPage.jsx')) : null;
 const SavePage          = lazy(() => import('./pages/SavePage.jsx'));
-const EmailUnsubscribePage = lazy(() => import('./pages/EmailUnsubscribePage.jsx'));
 const NewsletterUnsubscribePage = lazy(() => import('./pages/NewsletterUnsubscribePage.jsx'));
 const NewsletterConfirmPage = lazy(() => import('./pages/NewsletterConfirmPage.jsx'));
 const TalentPage        = lazy(() => import('./pages/TalentPage.jsx'));
 const PlansPage         = lazy(() => import('./pages/PlansPage.jsx'));
 const BrowsePage        = lazy(() => import('./pages/BrowsePage.jsx'));
-
-// Home reads its starting filters once, so a new genre link has to remount it.
-function HomeRoute() {
-  const [params] = useSearchParams();
-  // Stage B replaces Home with the new screen (components/stageB/HomeStageB.jsx).
-  if (STAGE_B_ENABLED) return <HomeStageB />;
-  return <DiscoverView key={params.toString()} />;
-}
 
 const wrap = (el) => <Suspense fallback={<LoadingSpinner />}>{el}</Suspense>;
 // A page behind a switch in @plot/core/features.js: while the switch is off an
@@ -120,7 +102,6 @@ const router = createBrowserRouter([
   ...(import.meta.env.DEV ? [{ path: '/design-system', element: wrap(<DesignSystemPage />) }] : []),
 
   // Unsubscribe link in a streaming alert email. Public: the signed token is the authority.
-  { path: '/email/unsubscribe', element: wrap(<EmailUnsubscribePage />) },
 
   // Deep link: "Save to watchlist" from outside the app (newsletter, chart page)
   { path: '/save',           element: wrap(<SavePage />) },
@@ -160,43 +141,39 @@ const router = createBrowserRouter([
     ),
     children: [
       { path: 'app',      element: <Navigate to="/home" replace /> },
-      // Stage B draws the profile itself (yours and a visitor's); the three sub-pages below are unchanged.
-      { path: 'u/:username', element: gated(PUBLIC_PROFILES_ENABLED, STAGE_B_ENABLED ? <PublicProfileStageB /> : <PublicProfilePage />) },
+      // The profile page draws yours and a visitor's; the three sub-pages below are separate.
+      { path: 'u/:username', element: gated(PUBLIC_PROFILES_ENABLED, <PublicProfileStageB />) },
       { path: 'u/:username/history', element: gated(PUBLIC_PROFILES_ENABLED, <ProfileSectionPage section="history" />) },
-      { path: 'u/:username/favourites', element: gated(PUBLIC_PROFILES_ENABLED, <ProfileSectionPage section="favourites" />) },
       { path: 'u/:username/lists', element: gated(PUBLIC_PROFILES_ENABLED, <ProfileSectionPage section="lists" />) },
-      { path: 'home',     element: wrap(<HomeRoute />) },
+      { path: 'home',     element: wrap(<HomeStageB />) },
       { path: 'new-releases', element: gated(NEW_RELEASES_PAGE_ENABLED, <NewReleasesView />) },
       { path: 'tonight',  element: wrap(<TonightView />) },
-      // Stage B replaces Calendar with the new screen (components/stageB/CalendarStageB.jsx).
-      { path: 'calendar', element: wrap(STAGE_B_ENABLED ? <CalendarStageB /> : <CalendarView />) },
+      { path: 'calendar', element: wrap(<CalendarStageB />) },
       { path: 'watching', element: <Navigate to="/my-lists" replace /> },
       { path: 'list',     element: <Navigate to="/my-lists" replace /> },
       // History lives inside Library now; its old address keeps working.
-      { path: 'history',  element: wrap(STAGE_B_ENABLED ? <HistoryStageB /> : <HistoryRedirect />) },
-      // Insights keeps its own switch: Stage B changes how it looks, not whether it is on.
-      // The approved Insights design is this page with its share cards, under Stage B too (21 Dec 2026).
+      { path: 'history',  element: wrap(<HistoryStageB />) },
+      // Insights keeps its own switch. The approved design is the Option A page with its share cards (21 Dec 2026).
       { path: 'insights', element: gated(INSIGHTS_ENABLED, <InsightsView />) },
-      // Stage B replaces Library with the new screen (components/stageB/LibraryStageB.jsx).
       // A list's own page (/my-lists/:key) is unchanged.
-      { path: 'my-lists', element: wrap(STAGE_B_ENABLED ? <LibraryStageB /> : <LibraryView />) },
+      { path: 'my-lists', element: wrap(<LibraryStageB />) },
       { path: 'my-lists/:key', element: wrap(<ListPage />) },
       // A book's, audiobook's, game's, anime's or manga's own page. Sends you Home while books, games and anime are off.
       { path: 'media/:itemId', element: gated(MEDIA_CATALOG_ENABLED, <MediaItemPage />) },
-      { path: 'search',   element: wrap(<SearchView />) },
-      // For You (issue #1872) arrives with Stage B. Sends you Home until then.
-      { path: 'for-you',  element: gated(STAGE_B_ENABLED, <ForYouStageB />) },
-      // Stage B gives smart lists a page of their own; live keeps them inside Library.
-      { path: 'smart-lists', element: gated(STAGE_B_ENABLED, <SmartListStageB />) },
+      { path: 'search',   element: wrap(<SearchStageB />) },
+      // For You (issue #1872).
+      { path: 'for-you',  element: wrap(<ForYouStageB />) },
+      // Smart lists have a page of their own.
+      { path: 'smart-lists', element: wrap(<SmartListStageB />) },
       { path: 'person/:personId', element: gated(TALENT_PAGES_ENABLED, <TalentPage />) },
       { path: 'browse',   element: gated(BROWSE_ENABLED, <BrowsePage />) },
-      { path: 'settings', element: wrap(STAGE_B_ENABLED ? <SettingsStageB /> : <SettingsView />) },
+      { path: 'settings', element: wrap(<SettingsStageB />) },
       { path: 'settings/themes', element: gated(CUSTOM_LOOKS_ENABLED, <ThemesGallery />) },
       // Follow requests live on the Notifications page now (17 Sep 2026).
       { path: 'requests', element: <Navigate to={FOLLOWS_ENABLED ? '/notifications' : '/home'} replace /> },
-      { path: 'notifications', element: wrap(STAGE_B_ENABLED ? <NotificationsStageB /> : <NotificationsView />) },
+      { path: 'notifications', element: wrap(<NotificationsStageB />) },
       { path: 'your-people', element: gated(FOLLOWS_ENABLED, <YourPeopleView />) },
-      { path: 'import',   element: wrap(STAGE_B_ENABLED ? <ImportsStageBRoute /> : <ImportView />) },
+      { path: 'import',   element: wrap(<ImportsStageBRoute />) },
     ],
   },
 

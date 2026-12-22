@@ -41,6 +41,13 @@ const SKIP = [
   /pages\/DesignSystemPage\./,     // the swatch showcase itself
   /\/stories\//,                   // Storybook fixtures
   /\.storybook\//,
+  // Fixed on purpose, and each says so in its own file: the share card is an
+  // image that goes into someone else's feed, so it is the same in dark mode
+  // (ShareCard.css, ShareCardView.tsx); the error page is a fixed dark screen
+  // that matches website/404.html and has to draw even when theming broke.
+  /components\/ShareCard\.css$/,
+  /components\/share\/ShareCardView\./,
+  /components\/ErrorBoundary\./,
 ];
 
 const scan = (dir, exts, out) => {

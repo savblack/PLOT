@@ -2,7 +2,7 @@ import { usePrivateNotes } from '@plot/core/usePrivateNotes.js';
 import { ArtworkProvider } from '@plot/core/useUserArtwork.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
 import { useFreePlan } from '@plot/core/useFreePlan.js';
-import { screenReadOnly as isScreenReadOnly } from '@plot/core/freeType.js';
+import { screenReadOnly as isScreenReadOnly, type TypeAccess } from '@plot/core/freeType.js';
 /**
  * App-wide user data — mirrors web's AppProvider (src/App.jsx): the shared
  * core hooks are instantiated ONCE here and every screen consumes them via
@@ -22,7 +22,6 @@ import { readStorage } from '../lib/storage';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useWatchlist } from '../hooks/useWatchlist';
 import { useWatching } from '../hooks/useWatching';
-import { useFavorites } from '../hooks/useFavorites';
 import { useCustomLists } from '../hooks/useCustomLists';
 import { useTopLists } from '../hooks/useTopLists';
 import { useHistory } from '../hooks/useHistory';
@@ -39,7 +38,6 @@ interface AppData {
   privateNotes: ReturnType<typeof usePrivateNotes>;
   watchlist: any;
   watching: any;
-  favorites: any;
   customLists: any;
   topLists: any;
   history: any;
@@ -48,6 +46,8 @@ interface AppData {
    *  change are hidden, because the database refuses them. Removing stays.
    *  Always false while MEDIA_CATALOG_ENABLED is off. */
   screenReadOnly: boolean;
+  /** What each of their free plan's media can do (typeAccess): 'full' or 'read_only'. */
+  planAccess: TypeAccess;
 }
 
 const AppDataContext = createContext<AppData | null>(null);
@@ -91,6 +91,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(timer);
   }, [active, sessionUserId, sessionTimezone]);
   const { access } = useFreePlan({ userId, isPremium: profile ? isPremiumProfile(profile) : null });
+  const planAccess = access;
   const screenReadOnly = isScreenReadOnly(access);
   // That account cannot put a removed title back (Undo would be an add), so
   // it is asked before a removal instead. Core calls the asker (undo.js).
@@ -107,7 +108,6 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const watchlist   = useWatchlist(userId);
   const privateNotes = usePrivateNotes(userId);
   const watching    = useWatching(userId);
-  const favorites   = useFavorites(userId, { watching, watchlist });
   const customLists = useCustomLists(userId, { includeShared: SHOW_SHARED_LISTS });
   // Top 5 is hidden with TOP_FIVE_ENABLED (@plot/core/features.js): not read while off.
   const topLists    = useTopLists(TOP_FIVE_ENABLED ? userId : null);
@@ -122,8 +122,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   // object on every render, so this only holds the value steady between
   // renders once they are memoised at the source (packages/core).
   const value = useMemo<AppData>(
-    () => ({ userId, user, profile, refreshProfile, privateNotes, watchlist, watching, favorites, customLists, topLists, history, accountValue, screenReadOnly }),
-    [userId, user, profile, refreshProfile, privateNotes, watchlist, watching, favorites, customLists, topLists, history, accountValue, screenReadOnly],
+    () => ({ userId, user, profile, refreshProfile, privateNotes, watchlist, watching, customLists, topLists, history, accountValue, screenReadOnly, planAccess }),
+    [userId, user, profile, refreshProfile, privateNotes, watchlist, watching, customLists, topLists, history, accountValue, screenReadOnly, planAccess],
   );
 
   return (

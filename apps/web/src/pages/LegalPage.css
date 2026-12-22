@@ -1,7 +1,7 @@
 /* ── Legal pages (Terms & Privacy) ───────────────────────── */
 .legal-page {
   min-height: 100vh;
-  background: #f8f8f8;
+  background: var(--bg);
   display: flex;
   justify-content: center;
   padding: 3rem 1.5rem 5rem;
@@ -10,12 +10,12 @@
 }
 
 .legal-panel {
-  background: #ffffff;
+  background: var(--surface-raised);
   border-radius: 16px;
   padding: 3rem 3.5rem;
   max-width: 680px;
   width: 100%;
-  border: 1px solid #e8e8e8;
+  border: 1px solid var(--border);
 }
 
 .legal-back { margin-bottom: 2rem; }
@@ -25,7 +25,7 @@
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #888;
+  color: var(--text-muted);
   margin-bottom: 0.5rem;
 }
 
@@ -34,30 +34,30 @@
   font-size: clamp(1.6rem, 3vw, 2.2rem);
   font-weight: 400;
   letter-spacing: -0.02em;
-  color: #1a1a1a;
+  color: var(--text-primary);
   margin-bottom: 0.4rem;
   line-height: 1.2;
 }
 
 .legal-meta {
   font-size: 0.8rem;
-  color: #999;
+  color: var(--text-muted);
   margin-bottom: 2.5rem;
   padding-bottom: 2rem;
-  border-bottom: 1px solid rgba(0,0,0,0.08);
+  border-bottom: 1px solid var(--border);
 }
 
 .legal-panel h2 {
   font-family: var(--font-sans);
   font-size: 1rem;
   font-weight: 600;
-  color: #1a1a1a;
+  color: var(--text-primary);
   margin: 2rem 0 0.6rem;
 }
 
 .legal-panel p {
   font-size: 0.88rem;
-  color: #444;
+  color: var(--text-secondary);
   line-height: 1.65;
   margin-bottom: 0.85rem;
   text-align: justify;
@@ -65,14 +65,14 @@
 
 .legal-panel ul {
   font-size: 0.88rem;
-  color: #444;
+  color: var(--text-secondary);
   line-height: 1.65;
   margin: 0 0 0.85rem 1.4rem;
   text-align: justify;
 }
 .legal-panel ul li { margin-bottom: 0.35rem; }
 
-.legal-panel a { color: #1a1a1a; }
+.legal-panel a { color: var(--text-primary); }
 .legal-panel a:hover { opacity: 0.7; }
 
 @media (max-width: 599px) {

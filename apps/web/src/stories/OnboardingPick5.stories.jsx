@@ -5,8 +5,7 @@ import { ONBOARDING_FLOW } from '../copy/onboardingFlow.js';
 import { filterPickTab, pickProgress, removePick, setPick } from '@plot/core/onboardingPick5.js';
 import { figma } from './figma.js';
 
-// Stage B onboarding, step 1 (behind STAGE_B_ENABLED, so this story is the
-// way to see it while the switch is off). Made-up titles: the ids are negative
+// Stage B onboarding, step 1. Made-up titles: the ids are negative
 // because they are not TMDB ids, and there are no posters, so each cover shows
 // its title the way the Figma placeholders do. Nothing is saved or uploaded.
 const P = ONBOARDING_FLOW.pick5;

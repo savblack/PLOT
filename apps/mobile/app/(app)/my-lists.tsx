@@ -31,8 +31,6 @@ import { releaseCaption } from '@plot/core/countdown.js';
 import { useMediaPanel } from '../../contexts/MediaPanelContext';
 import { useAppData } from '../../contexts/AppDataContext';
 import { canCreateCustomList, isPremiumProfile } from '@plot/core/premium.js';
-import { favoriteWords } from '../../lib/spelling';
-import { FAVOURITES_ENABLED } from '@plot/core/features.js';
 import CollapsibleSection from '../../components/CollapsibleSection';
 import { SCREEN_HEADER_H } from '../../components/ScreenHeaderBar';
 import ListCover, { NewListCover, COVER_GAP } from '../../components/ListCover';
@@ -102,15 +100,15 @@ const POSTER_H = POSTER_W * 1.5; // 2:3 — explicit height (aspectRatio collaps
 // Mirrors web's ALL_LIST_SECTION_IDS (MyListsView.jsx). Tab ids match section
 // ids 1:1, which is what lets the expand/collapse-all control scope itself to
 // whichever tab is active.
-const LIST_SECTION_IDS = ['watching', 'want', 'top10', 'favorites', 'lists'];
+const LIST_SECTION_IDS = ['watching', 'want', 'top10', 'lists'];
 const SMART_SECTION_ID = 'smart';
 // Which of web's My Lists sections (MY_LISTS_SECTION_IDS in uiPrefs.js) each
-// mobile section belongs to. Watchlist, Favorites and custom lists are one
+// mobile section belongs to. Watchlist and custom lists are one
 // Lists section there, so they move together here.
 const sharedSectionOf = (id: string) => ({ watching: 'watching', top10: 'top', smart: 'smart' }[id] ?? 'lists');
 // Sections whose fold is saved to the profile (ui_prefs.myLists.collapsed), so
-// folding one on web folds it here and the other way round. Watchlist and
-// Favorites are covers inside web's Lists section and have no fold of their
+// folding one on web folds it here and the other way round. Watchlist is
+// a cover inside web's Lists section and has no fold of its
 // own there, so theirs stays on this device (lib/sectionOpenState.ts).
 const FOLD_SYNCED: Record<string, string> = { watching: 'watching', top10: 'top', lists: 'lists', smart: 'smart' };
 
@@ -125,8 +123,7 @@ const TYPE_OPTIONS = [
 
 
 // Tab list comes from the shared nav definition so web and mobile can't
-// diverge on which tabs exist or their order. Favourites is region-spelled
-// at the call site — it carries a null label here for exactly that reason.
+// diverge on which tabs exist or their order.
 const TABS = MY_LISTS_TABS;
 
 // ── Section add button ────────────────────────────────────────────────
@@ -150,7 +147,7 @@ function SectionAddButton({ onPress, label }: { onPress: () => void; label: stri
 
 // ── Multi-select ──────────────────────────────────────────────────────
 // Edit state for one selectable section. Web keeps this inside each of its
-// section components (FavoritesSection, WatchingSection, WantToWatchSection,
+// section components (WatchingSection, WantToWatchSection,
 // CustomListsSection); mobile renders those sections inline in one screen, so
 // it lives in a hook rather than four near-identical copies.
 function useSelection() {
@@ -463,10 +460,9 @@ export function MyListsScreen() {
   const insets = useSafeAreaInsets();
   const glass = useGlassOnScroll();
   const { open: openPanel } = useMediaPanel();
-  const { userId, watchlist, watching, favorites, customLists, topLists, history, profile, refreshProfile, privateNotes, screenReadOnly } = useAppData();
+  const { userId, watchlist, watching, customLists, topLists, history, profile, refreshProfile, privateNotes } = useAppData();
   const markersOf = (item: any) => listCardMarkers(item, history.entries, privateNotes);
   const ui = useUiPrefs({ userId, saved: profile?.ui_prefs, onPersisted: refreshProfile });
-  const fw = favoriteWords(profile?.region);
 
   const shareRaw = useLocalSearchParams<{ share?: string | string[] }>().share;
   const sharePreset = (Array.isArray(shareRaw) ? shareRaw[0] : shareRaw) || null;
@@ -537,12 +533,9 @@ export function MyListsScreen() {
   };
 
   // One edit state per selectable section. Independent, as on web: putting
-  // Watching into select mode leaves Favourites alone.
+  // Watching into select mode leaves Want to Watch alone.
   const watchingSel = useSelection();
   const wantSel     = useSelection();
-  const favSel      = useSelection();
-
-  const [showAddFav,     setShowAddFav]     = useState(false);
   const [showCreateList, setShowCreateList] = useState(false);
   const [showUpgrade,    setShowUpgrade]    = useState(false);
   const [upgradeReason,  setUpgradeReason]  = useState<'lists' | 'smartLists'>('lists');
@@ -626,19 +619,17 @@ export function MyListsScreen() {
   // instead of a wall of empty sections (15 Nov 2026, review finding 8, as web).
   const nudgeVisible = useActivationNudgeVisible();
   const [importSource, setImportSource] = useState<string | null>(null);
-  const isLoading = watchlist.loading || watching.loading || favorites.loading || customLists.loading || topLists.loading;
+  const isLoading = watchlist.loading || watching.loading || customLists.loading || topLists.loading;
   if (isLoading) return <ListsLoading />;
 
-  // Lists, a Top 5 or favorites count as started even with no titles saved.
+  // Lists or a Top 5 count as started even with no titles saved.
   const startedLists = (customLists.lists?.length ?? 0) + (customLists.smartLists?.length ?? 0) > 0
-    || Object.values(topLists.lists || {}).some(items => (items as unknown[]).length > 0)
-    || (favorites.favorites?.length ?? 0) > 0;
+    || Object.values(topLists.lists || {}).some(items => (items as unknown[]).length > 0);
   const want = wantToWatchItems(watchlist.items, watching.items, localDateStr());
   const sortedSaved = byType(want);
 
   // Watching items are always TV (episode progress); type them so the Movies filter excludes them.
   const watchingList = byType(sortedWatching.map((i: any) => ({ ...i, media_type: 'tv' })));
-  const favList      = byType(favorites.favorites);
 
   const handleShareList = (list: { id: string; name: string; is_public: boolean; visibility?: string }) => shareLink({
     url: isListShareable(listVisibility(list), profile?.is_public) ? buildListShareUrl({ listId: list.id }) : null,
@@ -650,12 +641,11 @@ export function MyListsScreen() {
 
   const isAll       = viewTab === 'all';
   const showWatching  = isAll || viewTab === 'watching';
-  // On All, Watchlist and Favorites are covers under Lists (web's layout);
+  // On All, Watchlist is a cover under Lists (web's layout);
   // each still has its own view, opened from its cover or the Show filter.
   const showWant      = viewTab === 'want';
   // Top 5 is hidden with TOP_FIVE_ENABLED (@plot/core/features.js); its tab is already gone from MY_LISTS_TABS.
   const showTop10     = TOP_FIVE_ENABLED && (isAll || viewTab === 'top10');
-  const showFavs      = FAVOURITES_ENABLED && viewTab === 'favorites';
   const showLists     = isAll || viewTab === 'lists';
   // History is the one tab that isn't part of "All" — web scopes it the
   // same way, since a full watch history would bury every other section.
@@ -710,15 +700,14 @@ export function MyListsScreen() {
   );
   const keptNote = rulesKept ? upgradeSheetContent('smartLists', { kept: true })?.kept ?? null : null;
 
-  // The Show choices: every Library view, History included. The favourites
-  // tab carries a null label in the shared list (region-spelled).
+  // The Show choices: every Library view, History included.
   // The sections in the viewer's saved order (Customize, or set on web). With
   // nothing saved this is mobile's own order. History is its own view, first.
   const sectionOrder = ['history', ...arrangeByMyListsOrder(
     normalizeUiPrefs(profile?.ui_prefs).myLists.order, [...LIST_SECTION_IDS, SMART_SECTION_ID], sharedSectionOf)];
   const inOrder = (nodes: Record<string, ReactNode>) => sectionOrder.map(id => <Fragment key={id}>{nodes[id]}</Fragment>);
 
-  const listTabs = TABS.map(t => ({ id: t.id, label: t.label ?? fw.plural }));
+  const listTabs = TABS.map(t => ({ id: t.id, label: t.label }));
   // The title bar alone, as on Home, Calendar and Settings. The page's other
   // controls live in the page: the filter in the bar, Customize at the foot
   // of the All view. Search is the header's button, which opens the app's one
@@ -885,62 +874,6 @@ export function MyListsScreen() {
         )}
 
           </>),
-          favorites: (<>
-        {/* ── Favourites ── */}
-        {showFavs && (
-          <CollapsibleSection
-            id="favorites"
-            label={fw.plural}
-            count={favList.length}
-            open={sectionsOpen.favorites}
-            onOpenChange={(next) => setSectionOpenFor('favorites', next)}
-            headerRight={
-              <>
-                <SectionSelectActions
-                  sel={favSel}
-                  count={favList.length}
-                  deleteLabel={`${COMMON.remove} ${fw.pluralLower}`}
-                  menuLabel={`${fw.plural} options`}
-                  onDelete={() => {
-                    favSel.selected.forEach(tmdbId => {
-                      const item = favorites.favorites.find((f: any) => f.tmdb_id === tmdbId);
-                      if (item) favorites.toggleFavorite({ ...item, id: undefined });
-                    });
-                    favSel.exit();
-                  }}
-                />
-                {!screenReadOnly && <SectionAddButton onPress={() => setShowAddFav(true)} label={`Add to ${fw.pluralLower}`} />}
-              </>
-            }
-          >
-            {(
-              favList.length === 0 ? (
-                <View style={styles.empty}>
-                  <Text style={styles.emptyBody}>{favorites.favorites.length === 0 ? (screenReadOnly ? FREE_PLAN.readOnly.screen : CUSTOM_LISTS.favoritesEmptyTap) : CUSTOM_LISTS.noMatchingTitles}</Text>
-                  {!screenReadOnly && <TouchableOpacity style={styles.emptyAddBtn} onPress={() => setShowAddFav(true)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityLabel={`Add to ${fw.pluralLower}`} accessibilityRole="button">
-                    <Text style={{ color: colors.textMuted, fontSize: 20 }}>+</Text>
-                  </TouchableOpacity>}
-                </View>
-              ) : (
-                <PosterGrid
-                  horizontal
-                  items={favList}
-                  sel={favSel}
-                  statusOf={(item) => listWatchStatus(item, history.entries, watching.items)}
-                  markersOf={markersOf}
-                  onPress={(item) => item.tmdb_id && openPanel(item.tmdb_id, item.media_type === 'tv' ? 'tv' : 'movie')}
-                  removeLabel={`${COMMON.remove} ${fw.nounLower}`}
-                  onRemove={(tmdbId) => {
-                    const item = favorites.favorites.find((f: any) => f.tmdb_id === tmdbId);
-                    if (item) favorites.toggleFavorite({ ...item, id: undefined });
-                  }}
-                />
-              )
-            )}
-          </CollapsibleSection>
-        )}
-
-          </>),
           history: (<>
         {/* ── History ── */}
         {isHistory && (
@@ -960,7 +893,7 @@ export function MyListsScreen() {
 
           </>),
           lists: (<>
-        {/* ── Lists ── On All: every list as a cover (Watchlist, Favorites,
+        {/* ── Lists ── On All: every list as a cover (Watchlist,
             then your own), as on web. On the Lists view: each list in full. */}
         {showLists && isAll && (
           <CollapsibleSection
@@ -977,14 +910,6 @@ export function MyListsScreen() {
                 posters={coverPosters(sortedSaved)}
                 onPress={() => setTab('want')}
               />
-              {FAVOURITES_ENABLED && (
-                <ListCover
-                  name={fw.plural}
-                  count={titleCount(favList.length, 'Nothing hearted yet')}
-                  posters={coverPosters(favList)}
-                  onPress={() => setTab('favorites')}
-                />
-              )}
               {manualLists.map(listCover)}
               <NewListCover label="New list" onPress={requestCreateList} />
             </View>
@@ -1095,14 +1020,6 @@ export function MyListsScreen() {
       </GlassHeader>
 
       {/* Modals */}
-      {showAddFav && (
-        <SearchPickModal
-          title={`Add to ${fw.plural}`}
-          historyEntries={history.entries}
-          onSelect={(item) => favorites.toggleFavorite(item)}
-          onClose={() => setShowAddFav(false)}
-        />
-      )}
       <UpgradeSheet visible={showUpgrade} reason={upgradeReason} onClose={() => setShowUpgrade(false)} onCompare={() => router.push(PREMIUM_SETTINGS_PATH as Href)} />
       {showCreateList && (
         <CreateListModal

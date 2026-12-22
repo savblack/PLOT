@@ -39,9 +39,9 @@ export function useHomeLayout({ userId, saved, onPersisted } = {}) {
   if (!CUSTOM_LOOKS_ENABLED) {
     return {
       layout: value, isDefault: isDefaultHomeLayout({ ...value, pins: [] }), saving, error,
-      move, nudge, setVisible, pin, unpin, nudgePin, reset: resetShelves,
+      move, nudge, setVisible, pin, unpin, nudgePin, reset: resetShelves, resetShelves,
     };
   }
 
-  return { layout: value, isDefault, saving, error, move, nudge, setVisible, pin, unpin, nudgePin, reset };
+  return { layout: value, isDefault, saving, error, move, nudge, setVisible, pin, unpin, nudgePin, reset, resetShelves };
 }

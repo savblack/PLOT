@@ -1,7 +1,8 @@
 /**
  * One-time calendar snapshot (.ics). Shared by web download and mobile share.
- * The live Premium feed builds its own ICS in supabase/functions/calendar-feed
- * because that function cannot import this package at deploy time.
+ * The live Premium feed (supabase/functions/calendar-feed) writes its own ICS
+ * file, but words each event with icsEventCopy below, through the bundle
+ * scripts/build-calendar-feed.mjs writes, so the two cannot say different things.
  *
  * Events are the shape from buildCalendarEvents: cinema, streaming, episode,
  * reminder. `release` is accepted so an older caller still gets a title.
@@ -32,7 +33,12 @@ function fold(line) {
   return parts.join('\r\n');
 }
 
-function eventCopy(ev) {
+/**
+ * The title line and the line under it for one calendar event.
+ * @param {{ type?: string, label?: string, item?: any }} ev
+ * @returns {{ summary: string, description: string }}
+ */
+export function icsEventCopy(ev) {
   const title = ev.item?.title || ev.item?.name || 'Untitled';
   if (ev.type === 'episode') {
     return {
@@ -79,7 +85,7 @@ export function generateICS(events) {
     if (!ev?.date || !/^\d{4}-\d{2}-\d{2}$/.test(ev.date)) continue;
     const idPart = ev.item?.tmdb_id ?? ev.item?.id ?? ev.item?.title ?? ev.type ?? 'event';
     const uid = `plot-${ev.type}-${idPart}-${ev.date}@plot.tv`;
-    const { summary, description } = eventCopy(ev);
+    const { summary, description } = icsEventCopy(ev);
 
     lines.push('BEGIN:VEVENT');
     lines.push(fold(`UID:${uid}`));

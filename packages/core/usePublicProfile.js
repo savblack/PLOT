@@ -28,7 +28,6 @@ export function usePublicProfile(username, viewerId = null) {
   const [recent, setRecent]         = useState([]);
   const [topMovies, setTopMovies]   = useState([]);
   const [topTv, setTopTv]           = useState([]);
-  const [favourites, setFavourites] = useState([]);
   const [customLists, setCustomLists] = useState([]);
   const [watching, setWatching]     = useState([]);
   const [wantToWatch, setWantToWatch] = useState([]);
@@ -36,7 +35,7 @@ export function usePublicProfile(username, viewerId = null) {
   const load = useCallback(async () => {
     const handle = (username || '').replace(/^@/, '').trim().toLowerCase();
     setLoading(true);
-    setRecent([]); setTopMovies([]); setTopTv([]); setFavourites([]); setCustomLists([]);
+    setRecent([]); setTopMovies([]); setTopTv([]); setCustomLists([]);
     setWatching([]); setWantToWatch([]);
     setWatchCount(0); setAvgRating(null);
 
@@ -52,7 +51,7 @@ export function usePublicProfile(username, viewerId = null) {
     if (!viewable) { setLoading(false); return; }   // private + not following → locked
 
     const uid = card.id;
-    const [countRes, recentRes, topRes, favRes, ratedRes, listsRes, watchingRes, wantRes] = await Promise.all([
+    const [countRes, recentRes, topRes, ratedRes, listsRes, watchingRes, wantRes] = await Promise.all([
       supabase.from('history').select('id', { count: 'exact', head: true }).eq('user_id', uid),
       supabase.from('history')
         .select('tmdb_id, media_type, title, poster_path, rating, watched_at')
@@ -60,9 +59,6 @@ export function usePublicProfile(username, viewerId = null) {
       supabase.from('user_top_lists')
         .select('list_type, rank, tmdb_id, media_type, title, poster_path')
         .eq('user_id', uid).order('rank', { ascending: true }),
-      supabase.from('user_favourites')
-        .select('tmdb_id, media_type, title, poster_path')
-        .eq('user_id', uid).order('created_at', { ascending: false }).limit(18),
       // Capped: this fetches every rated row just to average client-side, which
       // would otherwise grow unbounded with a user's history. 2000 is far beyond
       // any real user's rating count today, so the average stays exact in
@@ -91,7 +87,6 @@ export function usePublicProfile(username, viewerId = null) {
     const tops = topRes.data || [];
     setTopMovies(tops.filter(t => t.list_type === 'movies'));
     setTopTv(tops.filter(t => t.list_type === 'tv'));
-    setFavourites(favRes.data || []);
     setCustomLists((listsRes.data || []).filter(l => (l.items || []).length > 0));
     setWatching((watchingRes.data || []).map(w => ({ ...w, media_type: 'tv' })));
     setWantToWatch(wantRes.data || []);
@@ -109,5 +104,5 @@ export function usePublicProfile(username, viewerId = null) {
   const locked = !!profile && !profile.is_public && profile.follow_status !== 'accepted'
     && !(viewerId && profile.id === viewerId);
 
-  return { loading, profile, locked, watchCount, avgRating, recent, topMovies, topTv, favourites, customLists, watching, wantToWatch, refresh: load };
+  return { loading, profile, locked, watchCount, avgRating, recent, topMovies, topTv, customLists, watching, wantToWatch, refresh: load };
 }

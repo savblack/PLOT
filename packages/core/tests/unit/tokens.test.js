@@ -53,3 +53,12 @@ test('the on-artwork tokens agree with each other and stay the same in every the
     for (const key of Object.keys(set)) assert.equal(key.startsWith('image'), false, key);
   }
 });
+
+test('warningText has a value in light and dark, and brand colours are plain hex', async () => {
+  assert.equal(typeof colors.light.warningText, 'string');
+  assert.equal(typeof colors.dark.warningText, 'string');
+  const { brandColors } = await import('../../brandColors.js');
+  const flat = Object.values(brandColors).flatMap(v => (typeof v === 'string' ? [v] : Object.values(v)));
+  assert.ok(flat.length > 15);
+  for (const hex of flat) assert.match(hex, /^#[0-9A-F]{6}$/, hex);
+});

@@ -8,18 +8,12 @@ import { tmdb } from '@plot/core/tmdb.js';
 // import from App.jsx doesn't pull in App's CSS on its own, so import app.css
 // explicitly; Vite dedupes it against App's stylesheet.
 import '../styles/app.css';
-import OnboardingScreen from './OnboardingScreen.jsx';
 import OnboardingPick5 from './OnboardingPick5.jsx';
 import { track, EVENTS } from '../lib/analytics.js';
 import { ONBOARDING_FLOW } from '../copy/onboardingFlow.js';
 import { detectRegion, detectTimezone, guessRegionFromTimezone } from '@plot/core/regions.js';
 import { upsertProfile } from '@plot/core/profile.js';
-import { reportLoadFailure, FAILED_LOADS } from '@plot/core/actionFailures.js';
-import {
-  ONBOARDING_PROGRESS, firstNameFromAuthUser, topRegionServices,
-} from '@plot/core/onboardingSetup.js';
-import { loadSeedTrending, searchSeedTitles } from '@plot/core/onboardingSeed.js';
-import { STAGE_B_ENABLED } from '@plot/core/features.js';
+import { ONBOARDING_PROGRESS, firstNameFromAuthUser } from '@plot/core/onboardingSetup.js';
 import { pickProgress, removePick, setPick, splitPicks, useOnboardingPickTitles } from '@plot/core/onboardingPick5.js';
 import { IMPORT_ENTRY_POINTS } from '@plot/core/importPipeline.js';
 import { useImportStart } from '../hooks/useImportStart.js';
@@ -29,8 +23,6 @@ import { useHistory } from '../hooks/useHistory.js';
 import { usePremium } from '../hooks/usePremium.js';
 import { takePremiumCheckoutIntent } from '../utils/premiumCheckoutIntent.js';
 import { SHOW_PRICING_PAGE } from '../launchFeatures.js';
-import { readPendingSave } from '../utils/pendingSave.js';
-import { readPendingPicks } from '../utils/pendingPicks.js';
 import { writeOnboardingStash, takeOnboardingStash } from '../utils/onboardingStash.js';
 import { notifyOnboardingCompleted } from '@plot/core/brevoLifecycleClient.js';
 import { readStorage, writeStorage } from '../utils/storage.js';
@@ -57,44 +49,24 @@ export default function OnboardingFlow() {
   // flow. Previews skip this so a branch can still open the page directly.
   const previewOnboarding = isPreviewDeployment();
   const [setupGate, setSetupGate] = useState(() => (previewOnboarding ? 'show' : 'pending'));
-  // Someone who already chose a title on the way in skips "save a few"; that
-  // title opens once setup is done. The same goes for a list picked on the
-  // theplot.tv homepage (try before sign-up), which the app shell saves.
-  const [pendingSave] = useState(() => readPendingSave() || readPendingPicks());
-  // Stage B has one step, Pick 5: its import sources open in place, and
-  // services are chosen from Home, so there is nowhere else to start.
-  const [step, setStep] = useState(() => (STAGE_B_ENABLED ? 'seed' : searchParams.get('import') ? 'import' : pendingSave ? 'services' : 'seed'));
+  // Setup is one step, Pick 5: its import sources open in place, and services
+  // are chosen from Home's "Get set up" card.
+  const step = 'seed';
   const [saveError, setSaveError] = useState(null);
   const [saving, setSaving] = useState(false);
   const premium = usePremium(null);
   const watchlist = useWatchlist(user?.id);
-  // Stage B's Pick 5 can answer "Seen it", which is a history write. No user
-  // id while the switch is off, so the old flow reads nothing extra.
-  const history = useHistory(STAGE_B_ENABLED ? user?.id : null);
+  // Pick 5 can answer "Seen it", which is a history write.
+  const history = useHistory(user?.id);
 
   const [region, setRegion] = useState(guessRegionFromTimezone);
-  const [regionTouched, setRegionTouched] = useState(false);
-  const [editingRegion, setEditingRegion] = useState(false);
 
-  // Save a few
-  const [seedQuery, setSeedQuery] = useState('');
-  const [seedResults, setSeedResults] = useState([]);
-  const [seedSearching, setSeedSearching] = useState(false);
-  // A failed search or trending load shows a line with Retry under the search
-  // field. The try counters re-run the load.
-  const [seedSearchFailed, setSeedSearchFailed] = useState(false);
-  const [seedSearchTry, setSeedSearchTry] = useState(0);
-  const [trending, setTrending] = useState([]);
-  const [trendingFailed, setTrendingFailed] = useState(false);
-  const [trendingTry, setTrendingTry] = useState(0);
   // The same-tab Trakt fallback parks the picks in sessionStorage on the way
   // out (utils/onboardingStash.js); ?import=trakt is the way back in.
   const [stash] = useState(() => (searchParams.get('import') ? takeOnboardingStash() : null));
-  const [seedSelected, setSeedSelected] = useState(() => stash?.seeds ?? []);
-  // Stage B (STAGE_B_ENABLED): step 1 is Pick 5. Each pick is a title and an
-  // answer, want or seen (@plot/core/onboardingPick5.js).
+  // Each pick is a title and an answer, want or seen (@plot/core/onboardingPick5.js).
   const [picks, setPicks] = useState(() => stash?.picks ?? []);
-  const pickTitles = useOnboardingPickTitles(tmdb, { active: STAGE_B_ENABLED && step === 'seed' });
+  const pickTitles = useOnboardingPickTitles(tmdb, { active: true });
 
   // Switching apps. The import itself starts here: a file is uploaded and
   // queued, or an account is connected and queued, and the import-worker
@@ -105,16 +77,11 @@ export default function OnboardingFlow() {
     userId: user?.id,
     entry: IMPORT_ENTRY_POINTS.ONBOARDING,
     returnPath: (id) => `/onboarding?import=${id}`,
-    onBeforeRedirect: () => writeOnboardingStash({ seeds: seedSelected, picks }),
+    onBeforeRedirect: () => writeOnboardingStash({ picks }),
     initialSource: searchParams.get('import') || null,
   });
   const importSource = importStart.source;
   const importJob = importStart.jobs.length > 0 ? importStart.jobs[0] : null;
-
-  // Where do you watch
-  const [services, setServices] = useState([]);
-  const [servicesError, setServicesError] = useState(false);
-  const [selectedServiceIds, setSelectedServiceIds] = useState([]);
 
   const firstName = useMemo(() => firstNameFromAuthUser(user), [user]);
 
@@ -174,79 +141,16 @@ export default function OnboardingFlow() {
     track(EVENTS.ONBOARDING_STEP_COMPLETED, { step: ONBOARDING_PROGRESS[name], step_name: name, skipped });
   };
 
-  /* ── Region: timezone guess, refined by IP, unless they picked one ── */
+  /* ── Region: timezone guess, refined by IP ── */
   useEffect(() => {
     let alive = true;
     detectRegion({ endpoint: '/api/region' }).then(detected => {
-      if (alive && !regionTouched) setRegion(detected);
+      if (alive) setRegion(detected);
     });
     return () => { alive = false; };
-  }, [regionTouched]);
+  }, []);
 
-  /* ── This week's trending, for the grid ── */
-  useEffect(() => {
-    // Pick 5 loads its own titles, a tab at a time.
-    if (STAGE_B_ENABLED || step !== 'seed' || trending.length > 0) return;
-    let alive = true;
-    // A failed load comes back as `ok: false`, never a throw (onboardingSeed.js).
-    loadSeedTrending(tmdb).then(load => {
-      if (!alive) return;
-      setTrending(load.items);
-      setTrendingFailed(!load.ok);
-    });
-    return () => { alive = false; };
-  }, [step, trending.length, trendingTry]);
-
-  /* ── Search ── */
-  useEffect(() => {
-    if (step !== 'seed' || !seedQuery.trim()) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear transient search results when the query is empty
-      setSeedResults([]);
-      setSeedSearching(false);
-      setSeedSearchFailed(false);
-      return;
-    }
-    let alive = true;
-    // Searching from the keystroke, not from when the request leaves, so "No
-    // titles found." can't flash during the debounce.
-    setSeedSearching(true);
-    setSeedSearchFailed(false);
-    const t = setTimeout(async () => {
-      const load = await searchSeedTitles(tmdb, seedQuery.trim());
-      if (!alive) return;
-      setSeedResults(load.items);
-      setSeedSearchFailed(!load.ok);
-      setSeedSearching(false);
-    }, 350);
-    return () => { alive = false; clearTimeout(t); };
-  }, [seedQuery, step, seedSearchTry]);
-
-  /* ── The region's services ── */
-  useEffect(() => {
-    if (step !== 'services') return;
-    let alive = true;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- a region change starts a fresh load
-    setServicesError(false);
-    tmdb.getWatchProvidersForRegion('tv', region).then(data => {
-      if (!alive) return;
-      if (!data?.results) {
-        reportLoadFailure(FAILED_LOADS.ONBOARDING_SERVICES, null);
-        setServicesError(true); setServices([]); return;
-      }
-      const top = topRegionServices(data.results);
-      setServices(top);
-      // A service that isn't offered in the new region can't stay selected.
-      setSelectedServiceIds(ids => ids.filter(id => top.some(s => s.id === id)));
-    }).catch(error => {
-      if (alive) {
-        reportLoadFailure(FAILED_LOADS.ONBOARDING_SERVICES, error);
-        setServicesError(true);
-      }
-    });
-    return () => { alive = false; };
-  }, [step, region]);
-
-  /* ── Save and finish. Runs from the services step's Continue, or from Skip. ── */
+  /* ── Save and finish. Runs from Continue, or from Skip. ── */
   const save = async ({ seeds, seen = [], providers }) => {
     if (!user) return false;
     setSaving(true);
@@ -363,21 +267,7 @@ export default function OnboardingFlow() {
     });
   };
 
-  // The last step. The save runs with the services step still on screen (its
-  // buttons hold while it does), and Home opens as soon as it lands. A failed
-  // save resets the guard so the user can retry.
-  const finish = async ({ skipped = false } = {}) => {
-    if (committedRef.current) return;
-    committedRef.current = true;
-    completeStep('services', { skipped });
-    const providers = skipped ? [] : services.filter(s => selectedServiceIds.includes(s.id));
-    const ok = await save({ seeds: seedSelected, providers });
-    if (!ok) { committedRef.current = false; return; }
-    const path = await exitPath();
-    if (path) navigate(path, { replace: true });
-  };
-
-  // Stage B: Pick 5 is the whole of setup. Continue saves the picks and opens
+  // Pick 5 is the whole of setup. Continue saves the picks and opens
   // Home, where the "Get set up" card asks about services (Figma, "Stage B /
   // Home"). Same guard as finish(): a failed save stays here and can be retried.
   const finishFromPicks = async () => {
@@ -391,84 +281,24 @@ export default function OnboardingFlow() {
     if (path) navigate(path, { replace: true });
   };
 
-  const toggleSeed = (item) => {
-    setSeedSelected(prev => (prev.some(i => i.id === item.id) ? prev.filter(i => i.id !== item.id) : [...prev, item]));
-  };
-  const toggleService = (id) => {
-    setSelectedServiceIds(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]));
-  };
-
-  const goBack = () => {
-    if (step === 'import') { importStart.close(); setStep('seed'); }
-    else if (step === 'services') setStep(importSource ? 'import' : 'seed');
-  };
-
   // Onboarding shows no loader anywhere: while the
   // account is checked, the page is just its background.
   if (authLoading || !user || setupGate !== 'show') {
     return <div className="app-boot-loader" aria-busy="true" />;
   }
 
-  const n = seedSelected.length;
-
-  if (STAGE_B_ENABLED && step === 'seed') {
-    return (
-      <OnboardingPick5
-        saving={saving}
-        saveError={saveError}
-        onSkip={() => trackSkip(skipToHome)}
-        onContinue={finishFromPicks}
-        titles={pickTitles}
-        picks={picks}
-        progress={pickProgress(picks, { importQueued: importStart.jobs.length > 0 })}
-        onPick={(item, status) => setPicks(prev => setPick(prev, item, status))}
-        onRemove={(item) => setPicks(prev => removePick(prev, item))}
-        importStart={importStart}
-      />
-    );
-  }
-
   return (
-    <OnboardingScreen
-      step={step}
-      firstName={firstName}
+    <OnboardingPick5
       saving={saving}
       saveError={saveError}
-      canGoBack={step === 'import' || (step === 'services' && !pendingSave)}
-      onBack={goBack}
-      onSkip={() => trackSkip(step === 'services' ? () => finish({ skipped: true }) : skipToHome)}
-      seed={{
-        query: seedQuery,
-        onQuery: setSeedQuery,
-        searching: seedSearching,
-        searchFailed: !!seedQuery.trim() && seedSearchFailed,
-        onRetrySearch: () => setSeedSearchTry(n => n + 1),
-        trendingFailed: !seedQuery.trim() && trendingFailed,
-        onRetryTrending: () => { setTrendingFailed(false); setTrendingTry(n => n + 1); },
-        items: seedQuery.trim() ? seedResults : trending,
-        selectedIds: new Set(seedSelected.map(i => i.id)),
-        count: n,
-        onToggle: toggleSeed,
-        onContinue: () => { completeStep('seed'); setStep('services'); },
-        onSwitch: () => { completeStep('seed'); setStep('import'); },
-      }}
-      importStep={{
-        start: importStart,
-        onContinue: () => { completeStep('import'); importStart.close(); setStep('seed'); },
-        onLater: () => { completeStep('import', { skipped: true }); setStep('services'); },
-      }}
-      services={{
-        list: servicesError ? [] : (services.length ? services : null),
-        error: servicesError,
-        selectedIds: selectedServiceIds,
-        onToggle: toggleService,
-        region,
-        editingRegion,
-        onEditRegion: () => setEditingRegion(true),
-        onRegion: (code) => { setRegion(code); setRegionTouched(true); setEditingRegion(false); },
-        onRegionDone: () => setEditingRegion(false),
-        onContinue: () => finish(),
-      }}
+      onSkip={() => trackSkip(skipToHome)}
+      onContinue={finishFromPicks}
+      titles={pickTitles}
+      picks={picks}
+      progress={pickProgress(picks, { importQueued: importStart.jobs.length > 0 })}
+      onPick={(item, status) => setPicks(prev => setPick(prev, item, status))}
+      onRemove={(item) => setPicks(prev => removePick(prev, item))}
+      importStart={importStart}
     />
   );
 }

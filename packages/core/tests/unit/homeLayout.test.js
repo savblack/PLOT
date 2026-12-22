@@ -124,8 +124,10 @@ test('pins: only Premium sees them, and only ones that still resolve', () => {
   const exists = (p) => p.id !== 'gone';
   assert.deepEqual(visibleHomePins(l, { premium: false, exists, pinsOn: true }), []);
   assert.deepEqual(visibleHomePins(l, { premium: true, exists, pinsOn: true }).map(p => p.id), ['watchlist', '5']);
-  // Pinned shelves are hidden for now (CUSTOM_LOOKS_ENABLED): nobody sees one.
-  assert.deepEqual(visibleHomePins(l, { premium: true, exists }), []);
+  // With pinned shelves switched off (CUSTOM_LOOKS_ENABLED false) nobody sees one.
+  assert.deepEqual(visibleHomePins(l, { premium: true, exists, pinsOn: false }), []);
+  // The default follows the switch, which is on since 21 Dec 2026.
+  assert.deepEqual(visibleHomePins(l, { premium: true, exists }).map(p => p.id), ['watchlist', '5']);
   // A lapsed member keeps their pins stored: nothing was removed.
   assert.equal(l.pins.length, 3);
 });
@@ -159,4 +161,33 @@ test('dedupe: follows the viewer order and skips shelves with no list', () => {
   const a = { id: 1, media_type: 'movie' };
   const out = dedupeHomeShelves(['anticipated', 'continue', 'hot'], { hot: [a], anticipated: [a] });
   assert.deepEqual(out, { anticipated: [a], hot: [] });
+});
+
+// ── Stage B Home: the four movable shelves ──
+import {
+  isDefaultStageBShelves, stageBMoveIndex, stageBShelfOrder, stageBShelfSlots,
+} from '../../homeLayout.js';
+
+test('Stage B shelves default to weekly, streaming, anticipated, platforms with none empty', () => {
+  const l = defaultHomeLayout();
+  assert.deepEqual(stageBShelfOrder(l), ['weekly', 'streaming', 'anticipated', 'platforms']);
+  assert.deepEqual(stageBShelfSlots(l), ['weekly', 'streaming', 'anticipated', 'platforms']);
+  assert.equal(isDefaultStageBShelves(l), true);
+});
+
+test('Stage B shelf places follow the saved order, and a hidden shelf leaves its place empty', () => {
+  let l = moveHomeSection(defaultHomeLayout(), 'platforms', stageBMoveIndex(defaultHomeLayout(), 'platforms', 0));
+  assert.deepEqual(stageBShelfOrder(l), ['platforms', 'weekly', 'streaming', 'anticipated']);
+  l = setHomeSectionVisible(l, 'weekly', false);
+  assert.deepEqual(stageBShelfSlots(l), ['platforms', null, 'streaming', 'anticipated']);
+  assert.equal(isDefaultStageBShelves(l), false);
+});
+
+test('stageBMoveIndex counts only Stage B shelves, clamps, and ignores unknown ids', () => {
+  const l = defaultHomeLayout();
+  let moved = moveHomeSection(l, 'weekly', stageBMoveIndex(l, 'weekly', 99));
+  assert.deepEqual(stageBShelfOrder(moved), ['streaming', 'anticipated', 'platforms', 'weekly']);
+  moved = moveHomeSection(l, 'anticipated', stageBMoveIndex(l, 'anticipated', 1));
+  assert.deepEqual(stageBShelfOrder(moved), ['weekly', 'anticipated', 'streaming', 'platforms']);
+  assert.equal(stageBMoveIndex(l, 'picks', 0), -1);
 });

@@ -5,7 +5,7 @@ import { BlurView } from 'expo-blur';
 import Svg, { Path, Rect, Line, Polyline, Circle } from 'react-native-svg';
 import { ICON_PATHS } from '@plot/core/icons.js';
 import { useTheme } from '../../contexts/ThemeContext';
-import { spacing, fontFamily, palettes, stageBGlass } from '../../lib/tokens';
+import { spacing, fontFamily, palettes, stageBGlass, alpha } from '../../lib/tokens';
 import { isMoreView, titleForView, STAGE_B_NAV_ITEMS } from '@plot/core/navigation.js';
 import { STAGE_B_ENABLED } from '../../lib/stageB';
 import Icon from '../../components/Icon';
@@ -93,7 +93,7 @@ function TabBarBackground() {
       style={[StyleSheet.absoluteFill, {
         borderRadius: TAB_BAR_HEIGHT / 2,
         overflow: 'hidden',
-        backgroundColor: resolved === 'dark' ? 'rgba(25,25,25,0.55)' : 'rgba(244,244,245,0.55)',
+        backgroundColor: alpha(colors.surface, 0.55),
         borderWidth: StyleSheet.hairlineWidth,
         borderColor: colors.border,
       }]}

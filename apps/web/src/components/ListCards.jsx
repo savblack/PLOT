@@ -55,8 +55,8 @@ export function WatchStatusChip({ status }) {
 export function ListCard({
   title, img, meta, progress, watchStatus = null, onOpen, editMode = false, selected = false,
   onToggleSelect, hasPrivateNote = false, hasReview = false,
-  isFavorite = false, onToggleFavorite, isBookmarked = false, onToggleBookmark,
-  favoriteLabel = 'Favorite', bookmarkLabel = MEDIA.saveToWatchlist,
+  isBookmarked = false, onToggleBookmark,
+  bookmarkLabel = MEDIA.saveToWatchlist,
 }) {
   const press = editMode ? onToggleSelect : onOpen;
   const label = editMode
@@ -85,10 +85,9 @@ export function ListCard({
           </div>
         )}
       </button>
-      {!editMode && (onToggleFavorite || onToggleBookmark) && (
+      {!editMode && onToggleBookmark && (
         <div className="mylists-card-actions">
-          {onToggleFavorite && <button type="button" className={`mylists-card-action mylists-card-action--favorite${isFavorite ? ' active' : ''}`} onClick={onToggleFavorite} aria-label={favoriteLabel}><Icon name="heart" filled={isFavorite} /></button>}
-          {onToggleBookmark && <button type="button" className={`mylists-card-action mylists-card-action--bookmark${isBookmarked ? ' active' : ''}`} onClick={onToggleBookmark} aria-label={bookmarkLabel}><Icon name="bookmark" filled={isBookmarked} /></button>}
+          <button type="button" className={`mylists-card-action mylists-card-action--bookmark${isBookmarked ? ' active' : ''}`} onClick={onToggleBookmark} aria-label={bookmarkLabel}><Icon name="bookmark" filled={isBookmarked} /></button>
         </div>
       )}
       {!editMode && (hasPrivateNote || hasReview) && (

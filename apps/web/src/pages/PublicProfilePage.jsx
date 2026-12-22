@@ -1,38 +1,22 @@
 // DOM-specific profile layout and native dialog. Native layout parity: https://github.com/savblack/PLOT/issues/931.
-import { buildProfileShareUrl } from '@plot/core/sharing.js';
-import { SHARING } from '@plot/core/copy/sharing.js';
-import { publicProfileLayout, profileHistoryPage, profileFavouritesPage, PUBLIC_LIST_LIMIT } from '@plot/core/publicProfileLayout.js';
+import { publicProfileLayout, profileHistoryPage, PUBLIC_LIST_LIMIT } from '@plot/core/publicProfileLayout.js';
 import './PublicProfilePage.css';
 import { useState, useEffect, useRef } from 'react';
-import { Link, useParams, useNavigate } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import DialogActions from '../components/DialogActions.jsx';
 import Icon from '../components/Icon.jsx';
 import BackLink from '../components/BackLink.jsx';
 import { useApp } from '../hooks/useApp.js';
 import { supabase } from '@plot/core/supabase.js';
 import { usePublicProfile } from '../hooks/usePublicProfile.js';
-import { useFollows } from '../hooks/useFollows.js';
-import { useBlocks } from '@plot/core/useBlocks.js';
-import UserModerationMenu from '../components/UserModerationMenu.jsx';
 import { useDragScroll } from '../hooks/useDragScroll.js';
-import { useShare } from '../hooks/useShare.js';
-import { useShareCards } from '../hooks/useShareCards.js';
-import { useSharePreset } from '../hooks/useSharePreset.js';
-import { CARD_IDS } from '@plot/core/shareCards.js';
-import KebabMenu from '../components/KebabMenu.jsx';
-import ShareCardSheet from '../components/ShareCardSheet.jsx';
-import { SHARE_CARDS } from '../copy/shareCards.js';
 import { useCustomLists } from '@plot/core/useCustomLists.js';
-import { favoriteWords } from '../utils/spelling.js';
-import { FAVOURITES_ENABLED } from '@plot/core/features.js';
 import { getButtonLikeProps } from '../utils/interactive.js';
-import UserList from '../components/UserList.jsx';
-import ProfileBadges from '../components/ProfileBadges.jsx';
 import ResponsiveDialog from '../components/ResponsiveDialog.jsx';
 import { useStableClose } from '../hooks/useDialogClose.js';
 import { safeImageSrc } from '../utils/safeImageSrc.js';
 import ListCover from '../components/ListCover.jsx';
-import { SaveButton, FavoriteButton } from '../components/TitleActions.jsx';
+import { SaveButton } from '../components/TitleActions.jsx';
 import PlotLoader from '@plot/ui/PlotLoader.jsx';
 import { COMMON } from '../copy/common.js';
 import { MEDIA } from '../copy/media.js';
@@ -45,7 +29,6 @@ import { updateProfile } from '@plot/core/profile.js';
 import { PUBLIC_PROFILE_PAGE } from '../copy/publicProfilePage.js';
 import { PROFILE_PRIVACY } from '../copy/profilePrivacy.js';
 import { listVisibility, showsOnProfile } from '@plot/core/customLists.js';
-import { EVENTS } from '../lib/analytics.js';
 import EmptyState from '../components/EmptyState.jsx';
 import Segmented from '../components/Segmented.jsx';
 
@@ -179,7 +162,6 @@ function PosterCard({ item, ranked, i, openPanel, watchlist, imageSize = 'w185' 
       {...getButtonLikeProps({ onPress: openDetails, label: `View details for ${item.title}` })}
     >
       {img ? <img src={img} alt={item.title} loading="lazy" draggable="false" /> : <div className="pp-poster-fallback">{item.title}</div>}
-      <FavoriteButton item={item} />
       <SaveButton item={item} watchlist={watchlist} />
     </div>
   );
@@ -221,30 +203,8 @@ function PosterRail({ items, openPanel, watchlist }) {
   );
 }
 
-function FollowListModal({ kind, targetId, viewerId, onClose }) {
-  const [users, setUsers] = useState(null);
-  useEffect(() => {
-    let cancelled = false;
-    const rpc = kind === 'followers' ? 'list_followers' : 'list_following';
-    supabase.rpc(rpc, { p_target: targetId }).then(({ data }) => { if (!cancelled) setUsers(data || []); });
-    return () => { cancelled = true; };
-  }, [kind, targetId]);
-  return (
-    <ResponsiveDialog
-      title={kind === 'followers' ? PUBLIC_PROFILE_PAGE.followersTitle : PUBLIC_PROFILE_PAGE.followingTitle}
-      onClose={onClose}
-    >
-      <div style={{ padding: '0 1.25rem 1.5rem' }}>
-        {users === null
-          ? <div style={{ display: 'flex', justifyContent: 'center', padding: '2rem' }}><PlotLoader size="sm" /></div>
-          : <UserList users={users} viewerId={viewerId} onNavigate={onClose} empty={kind === 'followers' ? PUBLIC_PROFILE_PAGE.noFollowersYet : PUBLIC_PROFILE_PAGE.notFollowingAnyoneYet} />}
-      </div>
-    </ResponsiveDialog>
-  );
-}
-
 /* ── Edit profile — display name, username (availability), visibility, photo ── */
-export function EditProfileModal({ userId, current, onClose, onSaved, favWord }) {
+export function EditProfileModal({ userId, current, onClose, onSaved }) {
   const [displayName, setDisplayName] = useState(current.display_name || '');
   const [bio, setBio] = useState(current.bio || '');
   const [links, setLinks] = useState(current.links || {});
@@ -448,7 +408,7 @@ export function EditProfileModal({ userId, current, onClose, onSaved, favWord })
             </button>
           </div>
           {unameStatus === 'checking' && <div className="pp-hint">Checking…</div>}
-          {unameStatus === 'ok'       && <div className="pp-hint" style={{ color: 'var(--chip-today, #16a34a)' }}>Available</div>}
+          {unameStatus === 'ok'       && <div className="pp-hint" style={{ color: 'var(--chip-today)' }}>Available</div>}
           {unameStatus === 'taken'    && <div className="pp-hint" style={{ color: 'var(--accent)' }}>That username is taken.</div>}
           {unameStatus === 'invalid'  && <div className="pp-hint" style={{ color: 'var(--accent)' }}>{PUBLIC_PROFILE_PAGE.usernameRule}</div>}
         </div>
@@ -477,7 +437,7 @@ export function EditProfileModal({ userId, current, onClose, onSaved, favWord })
           <p className="pp-toggle-help" style={{ marginBottom: '0.5rem' }}>{PROFILE_PRIVACY.sectionsHelp}</p>
           {PROFILE_SECTIONS.map((s) => (
             <label key={s.key} className="pp-section-toggle">
-              <span>{s.key === 'favourites' ? favWord : s.label}</span>
+              <span>{s.label}</span>
               <input
                 type="checkbox"
                 checked={enabled.includes(s.key)}
@@ -512,224 +472,6 @@ export function EditProfileModal({ userId, current, onClose, onSaved, favWord })
   );
 }
 
-export default function PublicProfilePage() {
-  const { username = '' } = useParams();
-  const handle = username.startsWith('@') ? username : `@${username}`;
-  const { user: viewer, openPanel, watchlist, profile: viewerProfile } = useApp();
-  const navigate = useNavigate();
-
-  const { loading, profile, locked, watchCount, recent, topMovies, topTv, favourites, customLists, watching, wantToWatch, refresh: refreshProfile } =
-    usePublicProfile(username, viewer?.id);
-  const [followList, setFollowList] = useState(null);
-  const [editing, setEditing] = useState(false);
-  const [edits, setEdits] = useState({}); // local overlay: display_name, username, is_public, avatar_url
-  const { followers, following, status, follow, unfollow, busy, canFollow, refresh } =
-    useFollows(profile?.id, viewer?.id, profile?.follow_status ?? null);
-  const blocks = useBlocks(viewer?.id);
-  const { share, copied } = useShare();
-
-  const p = profile ? { ...profile, ...edits } : profile;
-  const isOwn = viewer?.id && profile?.id && viewer.id === profile.id;
-
-  // Share a card (path 2 in docs/design/share-cards.md): the owner's Share
-  // menu opens the sheet on Top 5 movies; ?share=<card> opens it on that
-  // card. Owner-only (ADR 0001): the cards come from the viewer's own history
-  // and are never built for someone else's profile. Nothing loads until the
-  // sheet is open.
-  const [shareCard, setShareCard] = useState(null); // { id, source } | null
-  const [sharePreset, clearSharePreset] = useSharePreset();
-  useEffect(() => {
-    if (!sharePreset || !isOwn) return;
-    setShareCard({ id: sharePreset, source: 'link' }); // eslint-disable-line react-hooks/set-state-in-effect
-    clearSharePreset();
-  }, [sharePreset, isOwn, clearSharePreset]);
-  const shareCards = useShareCards({ userId: viewer?.id, profile: viewerProfile, enabled: !!shareCard && !!isOwn, leadWith: 'top5' });
-  const fw = favoriteWords(viewerProfile?.region);
-  const found = !loading && !!profile;
-  const isPrivate = !!p && !p.is_public;
-  const name = p ? (p.display_name || p.username) : '';
-
-  // Route through the shared share primitive so profile shares are analytics-
-  // tracked (profile_shared) and get the "Copied!" fallback state, like every
-  // other share surface (see MyListsView / DiscoverView).
-  const shareProfile = () => {
-    if (!p) return;
-    share({
-      url: buildProfileShareUrl({ username: p.username }),
-      title: `${name} on Plot`,
-      text: SHARING.profileText(name),
-      event: EVENTS.PROFILE_SHARED,
-      eventProps: { profile_id: p.id },
-    });
-  };
-
-  return (
-    <>
-      <style>{profileStyles}</style>
-      <div className="pp-view">
-        {!found ? (
-          <div className="pp-empty">
-            {loading ? (
-              <div style={{ display: 'flex', justifyContent: 'center', padding: '2rem' }}><PlotLoader /></div>
-            ) : (
-              <>
-                <h1 className="pp-empty-title">This profile <em>isn&apos;t public</em>.</h1>
-                <p className="pp-empty-body">
-                  <strong>{handle}</strong> either doesn&apos;t exist or hasn&apos;t made their profile public yet.
-                </p>
-                {!viewer && (
-                  <div className="public-profile-actions" style={{ marginTop: '1.5rem' }}>
-                    <Link to="/signup" className="btn btn-primary">Create an account</Link>
-                    <Link to="/login" className="btn btn-secondary">Sign in</Link>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-        ) : (
-          <>
-            <div className="pp-pad">
-              <ProfileIntro name={name} username={p.username} avatarUrl={p.avatar_url} bio={p.bio}
-                badges={<ProfileBadges isPremium={p.is_premium} isSupporter={p.is_supporter} className="pp-verified" />}
-                stats={<div className="pp-stats">
-                      {!locked && watchCount > 0 && <span className="pp-stat"><span className="pp-stat-num">{watchCount}</span><span className="pp-stat-label">watched</span></span>}
-                      {followers > 0 && <button type="button" className="pp-stat pp-stat-btn" onClick={() => setFollowList('followers')}>
-                        <span className="pp-stat-num">{followers}</span><span className="pp-stat-label">followers</span>
-                      </button>}
-                      {following > 0 && <button type="button" className="pp-stat pp-stat-btn" onClick={() => setFollowList('following')}>
-                        <span className="pp-stat-num">{following}</span><span className="pp-stat-label">following</span>
-                      </button>}
-                    </div>}
-                links={p.links && Object.keys(p.links).length > 0 && (
-                    <div className="pp-social-row">
-                      {SOCIAL_LINKS.filter(({ key }) => p.links[key]).map(({ key, label, url }) => { const Icon = SOCIAL_ICONS[key]; return (
-                        <a
-                          key={key}
-                          className="pp-social-btn"
-                          href={url(p.links[key])}
-                          target="_blank"
-                          rel="noopener noreferrer nofollow ugc"
-                          aria-label={label}
-                          title={label}
-                        >
-                          <Icon />
-                        </a>
-                      ); })}
-                    </div>
-                  )}
-                actions={<div className="pp-btn-row">
-                    {isOwn ? (
-                      <>
-                        <button type="button" className="btn btn-secondary" onClick={() => setEditing(true)}>Edit profile</button>
-                        <KebabMenu
-                          ariaLabel={PUBLIC_PROFILE_PAGE.shareProfile}
-                          trigger={copied ? COMMON.copied : PUBLIC_PROFILE_PAGE.share}
-                          buttonClassName="btn btn-secondary"
-                          items={[
-                            { label: PUBLIC_PROFILE_PAGE.copyProfileLink, onClick: shareProfile },
-                            { label: SHARE_CARDS.shareACard, onClick: () => setShareCard({ id: CARD_IDS.TOP5_MOVIES, source: 'profile' }) },
-                          ]}
-                        />
-
-                      </>
-                    ) : !viewer ? (
-                      <>
-                        <Link to={`/signup?ref=${encodeURIComponent(p.username)}&src=profile`} className="btn btn-primary">Join to follow</Link>
-                        <Link to="/login" className="btn btn-secondary">Sign in</Link>
-                      </>
-                    ) : canFollow && (
-                      status === 'accepted' ? (
-                        <button type="button" className="btn btn-secondary" onClick={unfollow} disabled={busy}>Following</button>
-                      ) : status === 'pending' ? (
-                        <button type="button" className="btn btn-secondary" onClick={unfollow} disabled={busy}>Requested</button>
-                      ) : (
-                        <button type="button" className="btn btn-primary" onClick={follow} disabled={busy}>
-                          {isPrivate ? PUBLIC_PROFILE_PAGE.requestToFollow : PUBLIC_PROFILE_PAGE.follow}
-                        </button>
-                      )
-                    )}
-                    {!isOwn && <button type="button" className="btn btn-secondary" onClick={shareProfile}>{copied ? COMMON.copied : PUBLIC_PROFILE_PAGE.shareProfile}</button>}
-                    {/* Report / block. Guideline 1.2 wants both wherever another
-                        account's content is rendered, and the profile is the
-                        surface with the most of it. Renders nothing for your own
-                        profile or when signed out. */}
-                    <UserModerationMenu
-                      targetId={p.id}
-                      targetName={name}
-                      surface="profile"
-                      viewerId={viewer?.id}
-                      blocks={blocks}
-                      // Both, and the profile one is not optional: blocking
-                      // makes get_profile_card stop returning this row, so
-                      // without it the person you just blocked stays on screen
-                      // until you navigate away. refresh() only reloads follows.
-                      onChanged={() => { refresh(); refreshProfile(); }}
-                    />
-                  </div>}
-              />
-
-              {locked && (
-                <div className="public-profile-status-card" style={{ marginTop: '1.6rem' }}>
-                  <p className="public-profile-status-kicker">{PROFILE_PRIVACY.lockedTitle}</p>
-                  <p className="public-profile-status-copy">
-                    {status === 'pending'
-                      ? PROFILE_PRIVACY.lockedPending
-                      : PROFILE_PRIVACY.lockedFollow(name)}
-                  </p>
-                </div>
-              )}
-            </div>
-
-            <ProfileContent key={p.id} profileId={p.id} username={p.username} isOwn={!!isOwn} locked={locked}
-              sections={p.profile_sections} topMovies={topMovies} topTv={topTv}
-              favourites={favourites} recent={recent} watching={watching} wantToWatch={wantToWatch}
-              customLists={customLists} openPanel={openPanel} watchlist={watchlist} favouriteLabel={fw.plural} />
-
-          </>
-        )}
-      </div>
-
-      {followList && profile && (
-        <FollowListModal kind={followList} targetId={profile.id} viewerId={viewer?.id} onClose={() => setFollowList(null)} />
-      )}
-
-      {editing && isOwn && p && (
-        <EditProfileModal
-          userId={viewer.id}
-          current={{ display_name: p.display_name ?? '', username: p.username, is_public: !!p.is_public, avatar_url: p.avatar_url ?? null, profile_sections: p.profile_sections ?? null, bio: p.bio ?? '', links: p.links ?? {} }}
-          favWord={fw.plural}
-          onClose={() => setEditing(false)}
-          onSaved={(next) => {
-            const usernameChanged = next.username !== p.username;
-            setEdits((e) => ({
-              ...e,
-              display_name: next.display_name,
-              username: next.username,
-              is_public: next.is_public,
-              profile_sections: next.profile_sections,
-              bio: next.bio,
-              links: next.links,
-              ...(next.avatar_url ? { avatar_url: next.avatar_url } : {}),
-            }));
-            setEditing(false);
-            if (usernameChanged) navigate(`/u/${next.username}`, { replace: true });
-          }}
-        />
-      )}
-      {shareCard && isOwn && (
-        <ShareCardSheet
-          cards={shareCards.cards}
-          loading={shareCards.loading}
-          preset={shareCard.id}
-          profile={viewerProfile}
-          source={shareCard.source}
-          onClose={() => setShareCard(null)}
-        />
-      )}
-    </>
-  );
-}
-
 function HistoryRows({ items, openPanel, columns = false }) {
   return <div className={`pp-history-rows${columns ? ' pp-history-rows--columns' : ''}`}>{items.map((item, i) => (
     <button type="button" className="pp-history-row" key={item.id || `${item.tmdb_id}-${i}`}
@@ -740,10 +482,10 @@ function HistoryRows({ items, openPanel, columns = false }) {
   ))}</div>;
 }
 
-/** A profile section on its own page: /u/:username/{history,favourites,lists}. RLS scopes rows to the viewer. */
+/** A profile section on its own page: /u/:username/{history,lists}. RLS scopes rows to the viewer. */
 export function ProfileSectionPage({ section }) {
   const { username = '' } = useParams();
-  const { user: viewer, openPanel, watchlist, profile: viewerProfile } = useApp();
+  const { user: viewer, openPanel, watchlist } = useApp();
   const { loading, profile, locked, customLists } = usePublicProfile(username, viewer?.id);
   const [page, setPage] = useState(0);
   const [retry, setRetry] = useState(0);
@@ -752,7 +494,7 @@ export function ProfileSectionPage({ section }) {
   const profileId = profile?.id;
   const paged = section !== 'lists';
   const fetching = paged && (result.page !== page || result.retry !== retry);
-  const fetchPage = section === 'favourites' ? profileFavouritesPage : profileHistoryPage;
+  const fetchPage = profileHistoryPage;
   useEffect(() => {
     if (!paged || !profileId || locked) return undefined;
     let cancelled = false;
@@ -764,14 +506,13 @@ export function ProfileSectionPage({ section }) {
     return () => { cancelled = true; };
   }, [paged, fetchPage, profileId, locked, page, retry]);
   const name = profile ? (profile.display_name || profile.username) : '';
-  const fw = favoriteWords(viewerProfile?.region);
-  const title = section === 'favourites' ? fw.plural : section === 'lists' ? PUBLIC_PROFILE_PAGE.lists : PUBLIC_PROFILE_PAGE.watchHistory;
+  const title = section === 'lists' ? PUBLIC_PROFILE_PAGE.lists : PUBLIC_PROFILE_PAGE.watchHistory;
   const lists = (customLists || []).filter(list => list.items?.length);
   const expanded = lists.find(list => list.id === expandedList);
   const busy = loading || (profile && !locked && fetching);
   // Section toggles are layout, not access (RLS already scoped the rows), but
   // "View all" on a rail the owner hid shouldn't bring it back either.
-  const hidden = paged && (!isSectionEnabled(profile?.profile_sections, section === 'favourites' ? 'favourites' : 'recent') || (section === 'favourites' && !FAVOURITES_ENABLED));
+  const hidden = paged && !isSectionEnabled(profile?.profile_sections, 'recent');
   const empty = hidden || (section === 'lists' ? lists.length === 0 : result.items.length === 0);
   return <>
     <style>{profileStyles}</style>
@@ -795,9 +536,7 @@ export function ProfileSectionPage({ section }) {
           </div>}
         </>
         : <>
-          {section === 'favourites'
-            ? <div className="pp-poster-page-grid">{result.items.map((it, i) => <PosterCard key={`${it.tmdb_id}-${i}`} item={it} openPanel={openPanel} watchlist={watchlist} />)}</div>
-            : <HistoryRows items={result.items} openPanel={openPanel} columns />}
+          <HistoryRows items={result.items} openPanel={openPanel} columns />
           <div className="pp-history-pagination">
             {page > 0 && <button className="btn btn-secondary btn-sm" onClick={() => setPage(value => value - 1)}>{COMMON.back}</button>}
             {result.hasMore && <button className="btn btn-secondary btn-sm" onClick={() => setPage(value => value + 1)}>{COMMON.next}</button>}
@@ -825,7 +564,7 @@ export function ProfileIntro({ name, username, avatarUrl, bio, badges, stats, li
   </div>;
 }
 
-export function ProfileContent({ username, isOwn, openPanel, watchlist, favouriteLabel, ...data }) {
+export function ProfileContent({ username, isOwn, openPanel, watchlist, ...data }) {
   const content = publicProfileLayout(data);
   const [expandedList, setExpandedList] = useState(null);
   // Default to whichever list has picks, so a TV-only profile doesn't open on an empty shelf.
@@ -849,7 +588,7 @@ export function ProfileContent({ username, isOwn, openPanel, watchlist, favourit
         ? <><TopFiveGrid items={picks} openPanel={openPanel} watchlist={watchlist} /><p className="pp-top5-hint">{PUBLIC_PROFILE_PAGE.tapPosterForDetails}</p></>
         : <p className="pp-sparse-line">{PUBLIC_PROFILE_PAGE.noPicksOfType(pickType === 'tv' ? MEDIA.tv : MEDIA.movies)}{isOwn && <> <Link to="/my-lists">{PUBLIC_PROFILE_PAGE.addFirstPick}</Link></>}</p>}
     </section>}
-    {(content.customLists.length > 0 || content.favourites.length > 0) && <div className="pp-profile-columns">
+    {content.customLists.length > 0 && <div className="pp-profile-columns">
       {content.customLists.length > 0 && <section className="pp-section" id="pp-profile-lists">
         <div className="pp-section-heading"><h2 className="pp-section-title">{PUBLIC_PROFILE_PAGE.lists}</h2><Link to={`/u/${username}/lists`} className="btn btn-secondary btn-sm">{PUBLIC_PROFILE_PAGE.viewAll}</Link></div>
         {/* Up to PUBLIC_LIST_LIMIT covers, three per row, so two rows at most. */}
@@ -861,13 +600,6 @@ export function ProfileContent({ username, isOwn, openPanel, watchlist, favourit
           <div className="pp-section-heading"><h3>{expanded.name}</h3><button type="button" className="btn btn-secondary btn-sm" onClick={() => setExpandedList(null)}>{PUBLIC_PROFILE_PAGE.showLess}</button></div>
           <PosterRail items={expanded.items} openPanel={openPanel} watchlist={watchlist} />
         </div>}
-      </section>}
-      {content.favourites.length > 0 && <section className="pp-section" id="pp-profile-favourites">
-        <div className="pp-section-heading"><h2 className="pp-section-title">{favouriteLabel}</h2><Link to={`/u/${username}/favourites`} className="btn btn-secondary btn-sm">{PUBLIC_PROFILE_PAGE.viewAll}</Link></div>
-        {/* Two full rows: three across beside the lists, five across on phone; the CSS hides the rest. */}
-        <div className="pp-fav-grid">
-          {content.favourites.slice(0, 10).map((it, i) => <PosterCard key={`${it.tmdb_id}-${i}`} item={it} openPanel={openPanel} watchlist={watchlist} />)}
-        </div>
       </section>}
     </div>}
     {content.recent.length > 0 && <section className="pp-section" id="pp-profile-history">

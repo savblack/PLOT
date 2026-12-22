@@ -1,10 +1,10 @@
 // The title page for a movie, a show or an anime (Stage B; Figma "Web / Title
-// / Movie", "TV" and "Anime" and their phone frames). Shown only while
-// STAGE_B_ENABLED is on. A string another catalog module already owns is read
+// / Movie", "TV" and "Anime" and their phone frames). Shown only. A string another catalog module already owns is read
 // from there, never retyped here.
 
 import { COMMON } from './common.js';
 import { FOR_YOU } from './forYou.js';
+import { FREE_PLAN } from './freePlan.js';
 import { HOME_STAGE_B } from './homeStageB.js';
 import { MEDIA } from './media.js';
 import { MEDIA_PANEL } from './mediaPanel.js';
@@ -17,6 +17,10 @@ import { TONIGHT_PICKER } from './tonightPicker.js';
 const FOOT = MEDIA_PANEL.foot;
 
 export const TITLE_STAGE_B = {
+  // Where the buttons that add or change would be, on a title their free plan
+  // has made read-only: a line, not a button, that says why.
+  readOnly: FREE_PLAN.readOnly.screen,
+
   // The hero.
   back: COMMON.back,
   share: COMMON.share,

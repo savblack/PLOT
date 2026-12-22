@@ -94,15 +94,13 @@ test('a row with nothing behind it is left out', () => {
 
   const full = settingsStageBGroups({
     track: { name: 'Movies and TV', canChange: true },
-    alertEmail: { on: true },
     canManage: true,
   });
-  assert.deepEqual(rowsOf(full, 'preferences'), ['appearance', 'track', 'alertEmail']);
+  assert.deepEqual(rowsOf(full, 'preferences'), ['appearance', 'track']);
   // Now it has rows for both widths, the card shows on desktop too.
   assert.equal(full.find(group => group.id === 'preferences').only, undefined);
   const prefs = full.find(group => group.id === 'preferences').rows;
   assert.deepEqual({ kind: prefs[1].kind, value: prefs[1].value }, { kind: 'value', value: 'Movies and TV' });
-  assert.deepEqual({ kind: prefs[2].kind, checked: prefs[2].checked, disabled: prefs[2].disabled }, { kind: 'switch', checked: true, disabled: false });
 });
 
 test('What you track cannot be opened before the 30 days are up', () => {
@@ -110,13 +108,6 @@ test('What you track cannot be opened before the 30 days are up', () => {
   const row = groups.find(group => group.id === 'preferences').rows.find(item => item.id === 'track');
   assert.equal(row.kind, 'text');
   assert.equal(row.note, 'You can change this from 4 January.');
-});
-
-test('the email switch locks while it saves, or while alerts are off', () => {
-  const row = (alertEmail) => settingsStageBGroups({ alertEmail }).find(group => group.id === 'preferences').rows.find(item => item.id === 'alertEmail');
-  assert.equal(row({ on: false, busy: true }).disabled, true);
-  assert.equal(row({ on: false, blocked: true }).disabled, true);
-  assert.equal(row({ on: false }).disabled, false);
 });
 
 test('Manage subscription says it is opening', () => {

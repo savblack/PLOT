@@ -32,7 +32,6 @@ test('viewing a shared list does not depend on the Watch Together flag', () => {
   const viewing = [
     ['../../src/components/ListPage.jsx', /const sharedGrid = SHOW_SHARED_LISTS &&/],
     ['../../src/components/ListSections.jsx', /const shared = SHOW_SHARED_LISTS &&/],
-    ['../../src/components/MyListsView.jsx', /const split = SHOW_SHARED_LISTS/],
     ['../../../mobile/app/(app)/my-lists.tsx', /const shared = SHOW_SHARED_LISTS &&/],
     ['../../../mobile/app/(app)/my-lists-layout.tsx', /const hasShared = SHOW_SHARED_LISTS &&/],
   ];

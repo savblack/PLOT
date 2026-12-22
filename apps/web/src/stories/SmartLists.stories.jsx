@@ -7,16 +7,12 @@ import {
 import { smartListRulesFromPicker, normalizeSmartListRules, defaultSmartListRules } from '@plot/core/smartLists.js';
 import { SMART_LISTS } from '@plot/core/copy/smartLists.js';
 import { GENRE_MOODS, TONIGHT_PICKER } from '@plot/core/copy/tonightPicker.js';
-import { PLANS_PAGE } from '@plot/core/copy/plansPage.js';
 import { SETTINGS_STAGE_B } from '@plot/core/copy/settingsStageB.js';
-import { SMART_LIST_DIGEST } from '@plot/core/copy/notifications.js';
 import { AppContext } from '../hooks/useApp.js';
 import { TonightPage } from '../components/TonightView.jsx';
 import SmartListDialog from '../components/SmartListDialog.jsx';
-import MyListsView from '../components/MyListsView.jsx';
 import ListPage from '../components/ListPage.jsx';
 import UpgradeSheet from '../components/UpgradeSheet.jsx';
-import { NotificationsPage } from '../components/NotificationsView.jsx';
 import TITLES from './smartListTitles.fixture.json';
 
 /* Smart lists, as chosen from the 28 Sep 2026 canvas: A1 (Create smart list
@@ -95,7 +91,6 @@ const app = (premium = true, extra = {}) => ({
   openPanel: noop,
   navigateTo: noop,
   topLists: { lists: { movies: [], tv: [] }, loading: false },
-  favorites: { favorites: [], loading: false, isFavorite: () => false, toggleFavorite: resolved },
   watching: { items: [], loading: false },
   watchlist: { items: [], loading: false, isInList: () => false, toggle: resolved, removeFromList: resolved },
   privateNotes: null,
@@ -204,64 +199,6 @@ const listsApp = (premium = true) => app(premium, {
   },
 });
 
-// A shared list you started, with a fictional friend on it.
-const sectionsApp = () => {
-  const base = listsApp();
-  return {
-    ...base,
-    user: { id: 'me', email: 'story@example.com' },
-    customLists: {
-      ...base.customLists,
-      lists: [
-        ...base.customLists.lists,
-        { id: 'friday', name: 'Friday nights', role: 'owner', items: pick('Nightcrawler').map(t => ({ ...t, id: key(t) })),
-          people: [{ user_id: 'me', display_name: 'Me' }, { user_id: 'f1', display_name: 'Jess Hart', username: 'jess' }] },
-      ],
-    },
-  };
-};
-
-/** My Lists: Lists, then Smart lists, then Shared, in the page and the column. */
-export const MyListsSections = {
-  parameters: { app: sectionsApp(), route: '/my-lists' },
-  render: () => <MyListsView newCounts={{ [DISCOVER_THRILLERS.id]: 2 }} />,
-  tags: ['interaction-test'],
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const headings = canvas.getAllByRole('heading', { level: 2 }).map(h => h.textContent);
-    const at = (name) => headings.indexOf(name);
-    await expect(at('Lists')).toBeGreaterThan(-1);
-    await expect(at(SMART_LISTS.section)).toBeGreaterThan(at('Lists'));
-    if (at('Shared') > -1) await expect(at('Shared')).toBeGreaterThan(at(SMART_LISTS.section));
-    // Smart lists no longer mix into Lists.
-    const smart = canvas.getByRole('heading', { level: 2, name: SMART_LISTS.section }).closest('section');
-    await expect(within(smart).getAllByText(DISCOVER_THRILLERS.name).length).toBeGreaterThan(0);
-  },
-};
-
-/** B1: New list asks which kind. */
-export const B1NewListChoice = {
-  parameters: { app: listsApp(), route: '/my-lists' },
-  render: () => <MyListsView newCounts={{}} />,
-  tags: ['interaction-test'],
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const body = within(document.body);
-    fireEvent.click(canvas.getByRole('button', { name: 'Create new list' }));
-    await expect(await body.findByRole('menuitem', { name: new RegExp(`^${SMART_LISTS.kinds.smart.title}`) })).toBeVisible();
-  },
-};
-
-/** A4: the index says what the weekly roll-up found. */
-export const A4IndexMarker = {
-  parameters: { app: listsApp(), route: '/my-lists' },
-  render: () => <MyListsView newCounts={{ [DISCOVER_THRILLERS.id]: 2 }} />,
-  tags: ['interaction-test'],
-  play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getAllByText(SMART_LISTS.newCount(2)).length).toBeGreaterThan(0);
-  },
-};
-
 const DRAMA_SHOWS = pick('Slow Horses', 'Severance', 'Mare of Easttown', 'The Bear', 'Only Murders in the Building', 'Adolescence');
 const THRILLER_MOVIES = pick('Black Bag', 'Drop', 'Heretic', 'Companion', 'Blink Twice', 'The Menu', 'Longlegs', 'Nightcrawler');
 
@@ -300,37 +237,6 @@ export const A4ComingBack = {
     await expect(within(fresh).getAllByText('Black Bag').length).toBeGreaterThan(0);
     await expect(within(fresh).queryAllByText('Heretic')).toHaveLength(0);
     await expect(canvas.getByRole('region', { name: SMART_LISTS.everythingElse })).toBeVisible();
-  },
-};
-
-/* ── Notifications ── */
-
-const now = Date.parse('2026-10-05T10:00:00');
-const at = (h) => new Date(now - h * 3600 * 1000).toISOString();
-const DIGEST = {
-  id: 'd1', type: 'smart_list_digest', actor_id: null, created_at: at(13), read_at: null,
-  smart_list_digest: {
-    count: 5,
-    lists: [{ id: 'films', name: 'New films worth it', count: 3 }, { id: DISCOVER_THRILLERS.id, name: DISCOVER_THRILLERS.name, count: 2 }],
-    posters: pick('Sinners', 'Weapons', 'Black Bag').map(t => t.poster_path),
-  },
-};
-// Fictional people; no account data.
-const social = [
-  { id: 's1', type: 'new_follower', created_at: at(60), read_at: at(20), actor_display_name: 'Jess Hart', actor_username: 'jess', actor_avatar_url: null },
-  { id: 's2', type: 'follow_accepted', created_at: at(80), read_at: at(20), actor_display_name: 'Mia Lund', actor_username: 'mia', actor_avatar_url: null },
-];
-
-/** C4: one weekly roll-up line, never one per title. */
-export const C4WeeklyRollUp = {
-  render: () => <NotificationsPage list={[DIGEST, ...social]} requests={[]} loading={false} now={now}
-    onApprove={noop} onDecline={noop} onOpen={noop} onOpenTitle={noop} onOpenPeople={noop} onOpenSmartLists={noop}
-    onMarkAllRead={noop} wasUnread={n => !n.read_at} />,
-  tags: ['interaction-test'],
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByText('Your smart lists found 5 new titles this week.')).toBeVisible();
-    await expect(canvas.getByRole('button', { name: 'See them' })).toBeVisible();
   },
 };
 
@@ -475,15 +381,3 @@ export const RollUpHiddenForOwnTitles = {
   },
 };
 
-/** C4 with its quiet footer: where to switch a list out. */
-export const C4WeeklyRollUpManage = {
-  render: () => <NotificationsPage list={[DIGEST, ...social]} requests={[]} loading={false} now={now}
-    onApprove={noop} onDecline={noop} onOpen={noop} onOpenTitle={noop} onOpenPeople={noop} onOpenSmartLists={noop}
-    onManageSmartLists={noop} onMarkAllRead={noop} wasUnread={n => !n.read_at} />,
-  tags: ['interaction-test'],
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByText(SMART_LIST_DIGEST.manageBody)).toBeVisible();
-    await expect(canvas.getByRole('button', { name: new RegExp(SMART_LIST_DIGEST.manageLink) })).toBeVisible();
-  },
-};
