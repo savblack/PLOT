@@ -11,9 +11,31 @@ name: Auto-merge agent fixes
 # for savblack/PLOT with Contents and Pull requests set to Read and write. A
 # merge by the built-in token would not start the deploy workflows on main.
 # Until it exists, each run only reports what it would merge.
+#
+# WHEN IT RUNS. Until 2026-12-22 it was polled: a `*/15` schedule here plus a
+# start every 15 minutes from the uptime-watch Worker, 96 runner starts a day
+# whether or not any such PR existed (two had, ever). Now it runs when
+# something it cares about happens:
+#   - CI finishes green on a PR labelled `agent-fix`. ci.yml puts
+#     "[agent-fix]" in the title of those runs, and the `if` below reads it so
+#     that every other PR's CI starts no runner here.
+#   - A PR gets the `agent-fix` label, or a labelled PR leaves draft. This
+#     covers a label added after CI started or finished.
+#   - By hand: Actions, "Auto-merge agent fixes", Run workflow. Use this
+#     after resolving a review thread, which is not an event GitHub offers.
+# The title and the label only decide whether to wake up. What merges is
+# decided by scripts/auto-merge.mjs from GitHub's own records, the same as
+# before: it identifies CI by its file, for that PR, against main.
+#
+# Both triggers run THIS file and the script from main, never the PR's copy:
+# `workflow_run` always does, and `pull_request_target` is used instead of
+# `pull_request` for that reason. Nothing from the PR is checked out or run.
 on:
-  schedule:
-    - cron: '*/15 * * * *'
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+  pull_request_target:
+    types: [labeled, ready_for_review]
   workflow_dispatch:
 
 permissions:
@@ -25,16 +47,38 @@ permissions:
   actions: read # runs of the CI workflow for the head commit
   security-events: read # CodeQL analyses and open code-scanning alerts
 
+# One run at a time per commit. Not one group for the whole workflow: every
+# finished CI run creates a run of this file, most of them skipped by the `if`
+# below, and GitHub drops a waiting run when a newer one joins its group, so a
+# skipped run could push out a real one. Two runs for different commits may
+# overlap; the script copes with finding a PR already merged.
 concurrency:
-  group: auto-merge
+  group: auto-merge-${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha || 'manual' }}
   cancel-in-progress: false
 
 jobs:
   merge:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_run' &&
+        github.event.workflow_run.path == '.github/workflows/ci.yml' &&
+        github.event.workflow_run.event == 'pull_request' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        contains(github.event.workflow_run.display_title, '[agent-fix]')) ||
+      (github.event_name == 'pull_request_target' &&
+        github.event.pull_request.draft == false &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        startsWith(github.event.pull_request.head.ref, 'agent/') &&
+        (github.event.action == 'labeled' && github.event.label.name == 'agent-fix' ||
+         github.event.action == 'ready_for_review' && contains(github.event.pull_request.labels.*.name, 'agent-fix')))
     steps:
+      # main's copy of the script. Under pull_request_target the default ref
+      # is the base branch, and it is pinned here so that stays true.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
@@ -43,4 +87,8 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           READ_TOKEN: ${{ github.token }}
           MERGE_TOKEN: ${{ secrets.AUTO_MERGE_TOKEN }}
+          # A run started by a label shows up as a check on that PR. The
+          # script leaves this workflow's own runs out of "every check
+          # finished green", or it would wait on itself.
+          OWN_RUN_ID: ${{ github.run_id }}
         run: node scripts/auto-merge.mjs

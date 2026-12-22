@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { judgeChecks, judgeCodeql } from '../../../../scripts/auto-merge.mjs';
+import { actionsRunId, ciWillWake, judgeChecks, judgeCodeql, worthWaiting } from '../../../../scripts/auto-merge.mjs';
 
 const SHA = 'abc';
 const codeql = { name: 'CodeQL', status: 'completed', conclusion: 'success', app: { slug: 'github-advanced-security' } };
@@ -82,4 +82,33 @@ test('CodeQL: an uploaded result under another key blocks, and so does any open 
   const uploaded = analysis('/language:javascript-typescript', { analysis_key: '.github/workflows/fake.yml:scan' });
   assert.match(judgeCodeql([...both, uploaded], 'abc', 0)[0], /did not come from GitHub's own setup/);
   assert.match(judgeCodeql(both, 'abc', 1)[0], /open code-scanning alert/);
+});
+
+test('an Actions check run names its run; other apps and odd URLs do not', () => {
+  const run = { app: { slug: 'github-actions' }, html_url: 'https://github.com/o/r/actions/runs/123/job/456' };
+  assert.equal(actionsRunId(run), '123');
+  assert.equal(actionsRunId({ ...run, html_url: 'https://github.com/o/r/actions/runs/123' }), '123');
+  assert.equal(actionsRunId({ ...run, app: { slug: 'cloudflare-pages' } }), null);
+  assert.equal(actionsRunId({ ...run, html_url: 'https://example.com/actions/runs/abc/job/1' }), null);
+});
+
+test('a marked CI run still going will start the workflow again, so there is nothing to wait for', () => {
+  const going = { ...ci, status: 'in_progress', conclusion: null };
+  assert.equal(ciWillWake([{ ...going, display_title: 'fix(web): x [agent-fix]' }], SHA, PR), true);
+  // Started before the label was added: its title carries no mark, so nothing will wake the workflow.
+  assert.equal(ciWillWake([{ ...going, display_title: 'fix(web): x' }], SHA, PR), false);
+  // Finished, for another commit, or for another PR: not a wake-up to count on.
+  assert.equal(ciWillWake([{ ...ci, display_title: 'fix(web): x [agent-fix]' }], SHA, PR), false);
+  assert.equal(ciWillWake([{ ...going, display_title: 'x [agent-fix]', head_sha: 'old' }], SHA, PR), false);
+  assert.equal(ciWillWake([{ ...going, display_title: 'x [agent-fix]', pull_requests: [{ number: 8, base: { ref: 'main' } }] }], SHA, PR), false);
+  assert.equal(ciWillWake([], SHA, PR), false);
+});
+
+test('it waits only when running checks are all that is in the way and nothing else will wake it', () => {
+  const soft = ['waiting on CodeQL'];
+  assert.equal(worthWaiting({ hard: [], soft, ciWillWake: false }), true);
+  assert.equal(worthWaiting({ hard: [], soft, ciWillWake: true }), false);
+  assert.equal(worthWaiting({ hard: ['failed: CI (failure)'], soft, ciWillWake: false }), false);
+  assert.equal(worthWaiting({ hard: ['1 unresolved review thread(s)'], soft: [], ciWillWake: false }), false);
+  assert.equal(worthWaiting({ hard: [], soft: [], ciWillWake: false }), false);
 });

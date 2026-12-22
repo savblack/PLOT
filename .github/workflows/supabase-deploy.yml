@@ -5,8 +5,12 @@
 # dashboard has no GitHub integration (confirmed 2026-12-16). Merges after 13
 # December sat unapplied until someone applied them by hand (migrations
 # 20261214100000, 20261214100100 and 20261215120000; the title-page function
-# stayed on v1254 after #1950 to #1956 changed it). supabase-deploy-guard.yml
-# raised an issue each time, which is what it is for, but nothing fixed it.
+# stayed on v1254 after #1950 to #1956 changed it). A separate guard workflow
+# (supabase-deploy-guard.yml) raised an issue each time, but nothing fixed it.
+# That guard was removed on 2026-12-22: it waited on every push to main for a
+# verdict from the integration that does not exist (about 8 minutes a push),
+# and its one real check, reading production's migration list back, now
+# happens inside the migrations job below, at deploy time.
 #
 # Two jobs, in order, because a function can depend on a column that the same
 # merge adds:
@@ -33,8 +37,7 @@
 #
 # Secrets (repository secrets, never in tracked files):
 #   SUPABASE_DB_URL        the session-pooler connection string for production
-#                          (already used by supabase-deploy-guard.yml). Needs
-#                          write access, because it applies migrations.
+#                          Needs write access, because it applies migrations.
 #   SUPABASE_ACCESS_TOKEN  a Supabase account access token, for the CLI to
 #                          redeploy functions.
 #
@@ -95,8 +98,7 @@ jobs:
         with:
           node-version: 22
 
-      # The runner's own psql (16) talks to Supabase's Postgres 17 fine, as
-      # supabase-deploy-guard.yml already relies on. Node built-ins and
+      # The runner's own psql (16) talks to Supabase's Postgres 17 fine. Node built-ins and
       # scripts/lib only, so no install step: nothing third-party runs next to
       # the production password.
       - name: Apply pending migrations

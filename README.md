@@ -121,8 +121,8 @@ The frontend expects `VITE_TMDB_PROXY_URL` to point at the Cloudflare `tmdb-prox
 Functions deploy to Production automatically: `.github/workflows/supabase-deploy.yml`
 redeploys the `supabase/functions/*` functions a merge to `main` changed (and applies
 migrations). There is no Supabase GitHub integration. The workflow opens an issue if the
-deploy fails, and `.github/workflows/supabase-deploy-guard.yml` checks production's
-migration list. Do not deploy to Production by hand unless that issue is open. To try a
+deploy fails, and it reads production's migration list back after applying
+migrations. Do not deploy to Production by hand unless that issue is open. To try a
 function on PLOT Staging first:
 
 ```sh

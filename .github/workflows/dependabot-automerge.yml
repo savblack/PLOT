@@ -37,13 +37,17 @@ concurrency:
 jobs:
   automerge:
     runs-on: ubuntu-latest
-    # Failed runs and runs of other workflows that call themselves "CI" create
-    # no runner. Nothing in the event is trusted on its own: the run, its file
-    # and the PR's authorship are re-read from the API below.
+    # Failed runs, runs of other workflows that call themselves "CI", and runs
+    # for branches Dependabot did not make create no runner. Until 2026-12-22
+    # every green pull request woke this job (about 150 runner starts a week)
+    # only for it to find the author was not Dependabot. The branch name only
+    # saves that start. Nothing in the event is trusted on its own: the run,
+    # its file and the PR's authorship are re-read from the API below.
     if: >
       github.event.workflow_run.path == '.github/workflows/ci.yml' &&
       github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.conclusion == 'success'
+      github.event.workflow_run.conclusion == 'success' &&
+      startsWith(github.event.workflow_run.head_branch, 'dependabot/')
     steps:
       - name: Resolve PR, classify bump, and merge or hold
         env:
