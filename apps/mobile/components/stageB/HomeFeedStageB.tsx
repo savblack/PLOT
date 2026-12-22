@@ -69,6 +69,10 @@ export default function HomeFeedStageB<T extends FeedRow>({
   const { colors } = useTheme();
   const router = useRouter();
   const { userId, profile, watchlist, history, customLists, screenReadOnly } = useAppData();
+  // Movies and TV read-only on the free plan: no Watched and no Save, as on the
+  // title page. They were still drawn here, and pressing one answered "Couldn't
+  // save that. Try again in a moment." (seen on an iPhone, 22 Dec 2026).
+  const allowed = (list: FeedAction[]): FeedAction[] => (screenReadOnly ? list.filter(action => action.icon !== 'check' && action.icon !== 'bookmark') : list);
   const [savingRules, setSavingRules] = useState<SmartRules | null>(null);
   const hitCap = () => {
     setSavingRules(null);
@@ -162,7 +166,7 @@ export default function HomeFeedStageB<T extends FeedRow>({
         artUri={posterUrl(row.posterPath, 'w780')}
         tabs={tabs}
         bar={bar}
-        actions={actions}
+        actions={allowed(actions)}
         eyebrow={row.eyebrow}
         title={row.title}
         meta={markFailed ? HOME_STAGE_B.upNext.markError : row.meta}
@@ -194,7 +198,7 @@ export default function HomeFeedStageB<T extends FeedRow>({
           artUri={posterUrl(item.poster_path, 'w780')}
           tabs={tabs}
           bar={bar}
-          actions={actions}
+          actions={allowed(actions)}
           eyebrow={KINDS[pickKind(item)]}
           title={item.title}
           meta={pickResultMeta(item)}
@@ -253,7 +257,7 @@ export default function HomeFeedStageB<T extends FeedRow>({
         artUri={posterUrl(item.poster_path, 'w780')}
         tabs={tabs}
         bar={bar}
-        actions={actions}
+        actions={allowed(actions)}
         eyebrow={KINDS[pickKind(item)]}
         title={item.title}
         meta={pick.because ? HOME_STAGE_B.forYou.because(pick.because) : HOME_STAGE_B.forYou.popular}

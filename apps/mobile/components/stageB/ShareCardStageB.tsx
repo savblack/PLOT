@@ -183,8 +183,10 @@ export default function ShareCardStageB({ cards, preset, profile, source, loadin
             </View>
             {locked ? (
               <View style={styles.lock}>
-                <Text style={styles.lockTitle}>{S.locked}</Text>
-                <Text style={styles.lockLine}>{shareUnlockLine({ ...card, monthName: card.monthName || '' }, SHARE_CARDS)}</Text>
+                <View style={styles.lockNote}>
+                  <Text style={styles.lockTitle}>{S.locked}</Text>
+                  <Text style={styles.lockLine}>{shareUnlockLine({ ...card, monthName: card.monthName || '' }, SHARE_CARDS)}</Text>
+                </View>
               </View>
             ) : null}
           </View>
@@ -233,8 +235,21 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   // ── The card ──
   stage: { alignItems: 'center' },
   preview: { overflow: 'hidden', borderRadius: 24 },
-  dimmed: { opacity: 0.45 },
-  lock: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', gap: spacing.xs, padding: spacing.lg },
+  // The "Not yet" note sat straight on the faded sample card's own words, so
+  // neither could be read (seen on an iPhone, 22 Dec 2026). The sample fades
+  // further and the note gets its own surface.
+  dimmed: { opacity: 0.25 },
+  lock: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', padding: spacing.lg },
+  lockNote: {
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radii.lg,
+    backgroundColor: colors.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
   lockTitle: { fontFamily: fontFamily.displaySemi, fontSize: 18, lineHeight: 24, letterSpacing: -0.18, color: colors.textPrimary, textAlign: 'center' },
   lockLine: { maxWidth: 260, fontFamily: fontFamily.sans, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary, textAlign: 'center' },
   loading: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing.xl * 2 },

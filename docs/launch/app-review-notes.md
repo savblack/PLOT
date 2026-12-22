@@ -34,8 +34,20 @@ the sign-in paragraph changed because Sign in with Apple and Google now ship
 (see `docs/ops/mobile-builds.md`, "Social sign-in status"). In App Store
 Connect the paragraphs are pasted without the line wrapping used here.
 
+Six paragraphs changed on 2026-12-22 after the iPhone test pass
+(`docs/qa/test-pass-2026-12-22-iphone.md`) and are **not yet saved in App Store
+Connect**: the opening line (the app now covers anime, books and games), the
+new FINDING SETTINGS paragraph, the Community rules line, ACCOUNT DELETION, the
+second and fourth PREMIUM paragraphs, and CONTENT. The old text sent the
+reviewer to Settings rows that the redesigned app renamed or moved. Each path
+was followed on a simulator running that day's `main`. The two non-US
+statements were seen on 23 December on a build forced to the Australian
+storefront: no price and no button on the Premium sheet, in Billing, or on a
+locked theme (one price line in Billing was found and fixed in #2097).
+
 ```
-Plot is a movie and TV tracker.
+Plot keeps track of what you have watched, read and played, and what you want
+to next: movies, TV, anime, books and games.
 
 SIGNING IN
 Please use the demo account below with email and password. The app opens on
@@ -47,26 +59,30 @@ appears, tick it. The sign-in screen also offers "Continue with Apple" and
 Demo account: savannah+appreview@theplot.tv / [password in Sign-In Information]
 Username: @plotreview
 
+FINDING SETTINGS
+Tap the Library tab, then your picture at the top left to open your profile,
+then the gear at the top right. The paths below start from there.
+
 USER-GENERATED CONTENT (Guideline 1.2)
 Every profile is private. No account can search for, see or follow another
 account, so the app shows no content written by other people and there is
 nobody to block. Anyone can report a problem by email to reports@theplot.tv.
 Reports are actioned within 24 hours.
-Community rules: Settings > Community Standards, or
+Community rules: Settings > Help & about > Community Standards, or
 https://theplot.tv/community
 
 ACCOUNT DELETION
-Settings > Reset or delete data > Delete account.
+Settings > Danger zone > Delete account.
 
 PREMIUM
 Premium is purchased on our website through Stripe, and the same account
 unlocks Premium in the app. The app has no in-app purchase.
 
-The app describes Premium and its price under Settings > Plot Premium >
-Explore Premium. On the United States storefront, an “Upgrade to Premium”
-button opens our web checkout in the browser, as permitted by Guideline
-3.1.1(a). On other storefronts, the app shows no purchase button or link and
-does not direct people to buy outside the app.
+The app describes Premium under Settings > Plot Premium > See what you get.
+On the United States storefront that sheet shows the price and an “Upgrade to
+Premium” button, which opens our web checkout in the browser, as permitted by
+Guideline 3.1.1(a). On other storefronts, the app shows no price, no purchase
+button or link, and does not direct people to buy outside the app.
 
 The app uses StoreKit’s Storefront API to show the button only for the United
 States storefront. If the storefront cannot be determined, the button is
@@ -74,13 +90,18 @@ hidden. Members who purchased Premium on the web can sign in and access it in
 the app on any storefront.
 
 To see the button, use a device or simulator whose App Store storefront is the
-United States, then open Settings > plot Premium > Explore Premium. It also
-appears in the upgrade sheet shown when a Free account taps a Premium theme
-under Settings > Themes.
+United States, then open Settings > Plot Premium > See what you get. The same
+sheet opens when a Free account taps a Premium theme under Settings >
+Appearance > Themes. On the United States storefront a "Go Premium" button
+also appears when a Free account reaches the day's limit for enhanced search on
+the Home tab (offered only on iPhones with Apple Intelligence), and on the
+one-time question a Free account is asked after its first 14 days.
 
 CONTENT
-Film and TV metadata and artwork come from TMDB under its API terms. The app
-does not play video.
+Film and TV details and artwork come from TMDB under its API terms, with TV
+schedules from TVmaze and ratings from OMDb. Game details come from IGDB,
+anime details from AniList, and book details from Open Library. The app does
+not play video, and it does not sell or deliver books or games.
 ```
 
 ## Checklist before each submission
