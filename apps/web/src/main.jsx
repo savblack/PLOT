@@ -129,6 +129,7 @@ configure({
   // matches Search draws for a typed request have their own, one event.
   onSearchMatchOpened: (payload) => track(EVENTS.SEARCH_MATCH_OPENED, payload),
   onReview: (payload) => track(EVENTS.REVIEW_WRITTEN, payload),
+  onPrivateNote: (payload) => track(EVENTS.PRIVATE_NOTE_SAVED, payload),
   onImport: ({ stage, ...props }) => {
     const name = {
       selected: EVENTS.IMPORT_SOURCE_SELECTED,

@@ -1,7 +1,8 @@
 import { useCallback, useMemo, useState } from 'react';
 import {
-  ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions,
+  ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions, type StyleProp, type ViewStyle,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   episodeAt,
   episodeRatingSeasonNumbers,
@@ -15,6 +16,7 @@ import {
 } from '@plot/core/episodeRatings.js';
 import { useEpisodeRatings } from '@plot/core/useEpisodeRatings.js';
 import { MEDIA_PANEL } from '@plot/core/copy/mediaPanel.js';
+import { COMMON } from '@plot/core/copy/common.js';
 import { useAppData } from '../contexts/AppDataContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { fontFamily, fontSize, spacing, type Palette } from '../lib/tokens';
@@ -22,6 +24,7 @@ import BottomSheet from './BottomSheet';
 import Button, { TextLink } from './Button';
 import Chip from './Chip';
 import Loader from './Loader';
+import PageSheet from './PageSheet';
 
 const BANDS = [
   ['peak', MEDIA_PANEL.episodeRatingsBandPeak],
@@ -73,10 +76,10 @@ type RatingsDetails = { seasons?: Array<{ season_number?: number | null; episode
 type RatingEpisode = { episodeNumber: number; name: string; score: number | null; voteCount: number | null };
 type RatingSeason = { seasonNumber: number; episodes: RatingEpisode[] };
 
-function EpisodeRatingsSheet({ tvId, details, onClose }: { tvId: number; details: RatingsDetails; onClose: () => void }) {
+/** The grid itself: the source chips, the story line, the legend, the scores and the chosen episode. */
+function EpisodeRatingsBody({ tvId, details, style }: { tvId: number; details: RatingsDetails; style?: StyleProp<ViewStyle> }) {
   const { colors } = useTheme();
   const { userId } = useAppData();
-  const { height } = useWindowDimensions();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const tones = useMemo(() => bandColors(colors), [colors]);
   const data = useEpisodeRatings({ tvId, details, userId, enabled: true });
@@ -102,9 +105,7 @@ function EpisodeRatingsSheet({ tvId, details, onClose }: { tvId: number; details
   }
 
   return (
-    <BottomSheet visible onClose={onClose} title={MEDIA_PANEL.episodeRatingsTitle} scroll={false}>
-      {/* A fixed height that gives way to the sheet's own limit, so the grid has room to scroll. */}
-      <View style={[styles.sheet, { height: height * 0.88 }]}>
+      <View style={[styles.sheet, style]}>
         {data.status === 'loading' || data.status === 'idle' ? (
           <Loader />
         ) : (
@@ -213,9 +214,34 @@ function EpisodeRatingsSheet({ tvId, details, onClose }: { tvId: number; details
           </>
         )}
       </View>
+  );
+}
+
+function EpisodeRatingsSheet({ tvId, details, onClose }: { tvId: number; details: RatingsDetails; onClose: () => void }) {
+  const { height } = useWindowDimensions();
+  return (
+    <BottomSheet visible onClose={onClose} title={MEDIA_PANEL.episodeRatingsTitle} scroll={false}>
+      {/* A fixed height that gives way to the sheet's own limit, so the grid has room to scroll. */}
+      <EpisodeRatingsBody tvId={tvId} details={details} style={{ height: height * 0.88 }} />
     </BottomSheet>
   );
 }
+
+/**
+ * The same grid in iOS's own page sheet, for the Stage B title page. Render it
+ * inside that page (it is a Modal; see ComposeSheet).
+ */
+export function EpisodeRatingsPageSheet({ tvId, details, onClose }: { tvId: number; details: RatingsDetails; onClose: () => void }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <PageSheet title={MEDIA_PANEL.episodeRatingsTitle} onClose={onClose} closeLabel={COMMON.done}>
+      <EpisodeRatingsBody tvId={tvId} details={details} style={{ flex: 1, paddingHorizontal: spacing.xl, paddingTop: spacing.lg, paddingBottom: insets.bottom + spacing.md }} />
+    </PageSheet>
+  );
+}
+
+/** Whether a show has numbered seasons to put in the grid. */
+export const hasEpisodeRatings = (details: RatingsDetails) => episodeRatingSeasonNumbers(details).length > 0;
 
 export function EpisodeRatingsEntry({ tvId, details }: { tvId: number; details: RatingsDetails }) {
   const { colors } = useTheme();

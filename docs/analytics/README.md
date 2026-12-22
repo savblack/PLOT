@@ -971,6 +971,17 @@ characters, `medium` under 400, `long`). The text never leaves the device.
 It is not in the Tier 2 action. A review saved alongside a first watch already
 fires `marked_watched`, but an edit that only adds a note fires nothing else.
 
+## Private notes
+
+`private_note_saved` fires from `usePrivateNotes` (the one write path both apps
+use) after a private note on a movie or show is saved or deleted. Props are
+`tmdb_id`, `media_type`, `action` (`saved` or `deleted`) and, for a save,
+`length` in the review's buckets. The text never leaves the device. A save that
+fails sends `action_failed` with action `private_note_save`; a note that changed
+on another device first is a conflict the editor handles, and sends nothing. It
+is not in the Tier 2 action. A note on a book, game, anime or manga is a field
+on its library row and sends `media_item_updated` with `change: note`.
+
 ## Newsletter
 
 The weekly digest is double opt-in (since 2026-11-18). `newsletter_subscribed`
@@ -1001,7 +1012,7 @@ covered once. Properties:
 
 | Prop | Meaning |
 |---|---|
-| `action` | What failed: `watchlist_save`, `mark_watched`, `rating_set`, `review_save`, `review_clear`, `history_update`, `history_remove`, `custom_list_create`/`_rename`/`_delete`/`_visibility`, `smart_list_update`, `list_item_add`/`_remove`, `watch_progress`, `home_setup_alerts`, `profile_update`, `follow`, `unfollow`, `follow_request_decision`, `watchlist_share`, `block`, `unblock`, `report`, `saved_comparison_remove`, `undo`, and for Watch together `watch_together_invite`, `_respond`, `_link_accept`, `_session_start`, `_vote`, `list_invite_accept` for joining a collaborative list (unexpected errors only, never the server's Premium or permission answers), and for auth emails that are neither a sign-in nor a signup `password_reset_request` and `confirmation_resend` (`source: signup_bypass` when the backup sender failed; web only until mobile parity lands). Canonical list: `FAILED_ACTIONS`. |
+| `action` | What failed: `watchlist_save`, `mark_watched`, `rating_set`, `review_save`, `review_clear`, `private_note_save`, `history_update`, `history_remove`, `custom_list_create`/`_rename`/`_delete`/`_visibility`, `smart_list_update`, `list_item_add`/`_remove`, `watch_progress`, `home_setup_alerts`, `profile_update`, `follow`, `unfollow`, `follow_request_decision`, `watchlist_share`, `block`, `unblock`, `report`, `saved_comparison_remove`, `undo`, and for Watch together `watch_together_invite`, `_respond`, `_link_accept`, `_session_start`, `_vote`, `list_invite_accept` for joining a collaborative list (unexpected errors only, never the server's Premium or permission answers), and for auth emails that are neither a sign-in nor a signup `password_reset_request` and `confirmation_resend` (`source: signup_bypass` when the backup sender failed; web only until mobile parity lands). Canonical list: `FAILED_ACTIONS`. |
 | `error_kind` | Coarse bucket: `network`, `auth`, `permission`, `conflict`, `constraint`, `not_found`, `schema`, `timeout`, `server`, `no_data` (no error but no row, e.g. RLS matched nothing), `client_state` (never reached the server), `unknown`. |
 | `error_code` | SQLSTATE or PostgREST code (`42P10`, `42501`, `PGRST116`, …) when present. |
 | `http_status` | When present. |

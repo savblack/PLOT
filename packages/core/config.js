@@ -114,6 +114,10 @@
  *   Analytics seam — fired when a written review (a history note) is saved
  *   with new text, from useHistory's two write paths. Carries a length bucket,
  *   never the text: reviews are user content.
+ * @property {(payload: { tmdb_id: number, media_type: string, action: 'saved' | 'deleted', length?: 'short' | 'medium' | 'long' }) => void} [onPrivateNote]
+ *   Analytics seam — fired when a private note on a movie or show is saved or
+ *   deleted, from usePrivateNotes' one write path. A length bucket, never the
+ *   text: a private note is the most private thing an account holds.
  * @property {(payload: { action: 'drawn' | 'opened' | 'search_saved' | 'saved_search_opened' | 'described', fields?: string[], field_count?: number, used_model?: boolean, platform?: 'ios', searches_left?: number | null, mode?: string, media_type?: string, result_count?: number, reroll?: boolean, only_watchlist?: boolean, only_services?: boolean, genre_count?: number, min_score?: number|null, max_minutes?: number|null, era?: string, tmdb_id?: number, position?: number }) => void} [onTonightPicker]
  *   Analytics seam — the Tonight picker, from useTonightPicker: a draw (first
  *   spin or reroll; result_count 0 is an empty result), a pick opened, and
@@ -182,6 +186,7 @@ const defaults = {
   onFreeTypeChosen: undefined,
   onLoadFailed: undefined,
   onReview: undefined,
+  onPrivateNote: undefined,
   onTonightPicker: undefined,
   onRecentSearchOpened: undefined,
   onSearchMatchOpened: undefined,

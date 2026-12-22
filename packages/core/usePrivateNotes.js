@@ -2,6 +2,19 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from './supabase.js';
 import { loadPrivateNotes, privateNoteKey, savePrivateNote } from './privateNotes.js';
 import { PRIVATE_NOTES } from './copy/privateNotes.js';
+import { getConfig } from './config.js';
+import { FAILED_ACTIONS, reportActionFailure } from './actionFailures.js';
+
+/**
+ * The private_note_saved payload: what happened and how long the note is
+ * (review_written's buckets), never its words.
+ * @param {{ id: number, type: string, text?: string|null }} input
+ */
+export function privateNoteEventPayload({ id, type, text }) {
+  const note = typeof text === 'string' ? text.trim() : '';
+  if (!note) return { tmdb_id: Number(id), media_type: type, action: 'deleted' };
+  return { tmdb_id: Number(id), media_type: type, action: 'saved', length: note.length < 80 ? 'short' : note.length < 400 ? 'medium' : 'long' };
+}
 
 /** @param {string|null|undefined} userId */
 export function usePrivateNotes(userId) {
@@ -30,7 +43,20 @@ export function usePrivateNotes(userId) {
   const save = useCallback(async (input) => {
     if (!userId) throw new Error(PRIVATE_NOTES.saveError);
     const request = generation.current;
-    const row = await savePrivateNote(supabase, { ...input, userId });
+    let row;
+    try {
+      row = await savePrivateNote(supabase, { ...input, userId });
+    } catch (e) {
+      // A note another device changed first is a conflict the editor handles,
+      // not a failed save. A note refused before it was sent has no database error.
+      if (!e?.conflict) {
+        reportActionFailure(FAILED_ACTIONS.PRIVATE_NOTE_SAVE, e?.cause ?? null, {
+          tmdb_id: Number(input.id), media_type: input.type, ...(e?.cause ? {} : { kind: 'client_state' }),
+        });
+      }
+      throw e;
+    }
+    try { getConfig().onPrivateNote?.(privateNoteEventPayload(input)); } catch { /* analytics is best-effort */ }
     if (request === generation.current) setState(prev => ({ ...prev, rows: { ...prev.rows, [privateNoteKey(input.id, input.type)]: row } }));
     return row;
   }, [userId]);

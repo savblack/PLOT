@@ -44,3 +44,10 @@ test('failed loads are distinct from an empty notes collection and scoped to own
   db.range = async () => ({ data: [] });
   assert.deepEqual(await loadPrivateNotes(db, 'owner'), {});
 });
+
+test('the private note event carries a length bucket, never the words', async () => {
+  const { privateNoteEventPayload } = await import('../../usePrivateNotes.js');
+  assert.deepEqual(privateNoteEventPayload({ id: 12, type: 'movie', text: '  From Sam.  ' }), { tmdb_id: 12, media_type: 'movie', action: 'saved', length: 'short' });
+  assert.equal(privateNoteEventPayload({ id: 12, type: 'tv', text: 'x'.repeat(400) }).length, 'long');
+  assert.deepEqual(privateNoteEventPayload({ id: 12, type: 'tv', text: '' }), { tmdb_id: 12, media_type: 'tv', action: 'deleted' });
+});

@@ -35,7 +35,7 @@ export async function savePrivateNote(client, { id, type, text, revision, title,
   });
   if (error) {
     const conflict = error.code === '40001';
-    throw Object.assign(new Error(conflict ? PRIVATE_NOTES.conflict : PRIVATE_NOTES.saveError), { conflict });
+    throw Object.assign(new Error(conflict ? PRIVATE_NOTES.conflict : PRIVATE_NOTES.saveError), { conflict, cause: error });
   }
   return data;
 }

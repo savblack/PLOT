@@ -124,6 +124,7 @@ configure({
     if (name) track(name, props);
   },
   onReview: (payload) => track(EVENTS.REVIEW_WRITTEN, payload),
+  onPrivateNote: (payload) => track(EVENTS.PRIVATE_NOTE_SAVED, payload),
   onImport: ({ stage, ...props }) => {
     const name = {
       selected: EVENTS.IMPORT_SOURCE_SELECTED,
