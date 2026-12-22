@@ -33,6 +33,8 @@
  *
  * Secrets: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, RESEND_API_KEY (the
  * reminder), and optionally STRIPE_SETTINGS_URL (where its button goes).
+ * Optional: BREVO_API_KEY and BREVO_PREMIUM_WELCOME_TEMPLATE_ID turn on the
+ * Premium welcome email (see _shared/premiumWelcome.ts). Unset sends nothing.
  */
 import Stripe from 'npm:stripe@22.3.2';
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -43,6 +45,7 @@ import { capturePostHogEvent, normaliseCurrency } from '../_shared/posthog.ts';
 import { checkoutEventUuid, checkoutOutcome, paymentFailurePhase } from '../_shared/checkoutAnalytics.ts';
 import { errorText, reportLog } from '../_shared/posthogLog.ts';
 import { subscriptionIdFromInvoice, webhookAction } from '../_shared/stripeEvents.ts';
+import { sendPremiumWelcome } from '../_shared/premiumWelcome.ts';
 import { TRIAL_REMINDER_FROM, TRIAL_REMINDER_REPLY_TO, buildTrialReminderEmail, planFromPrice } from '../_shared/trialReminderEmail.js';
 
 const RESEND_API_URL = 'https://api.resend.com/emails';
@@ -161,6 +164,41 @@ async function capturePremiumConversion(userId: string, sub: Stripe.Subscription
     // Analytics must never make Stripe retry a successfully-applied billing
     // event. The subscription state is already committed at this point.
     reportLog('stripe-webhook', 'error', `stripe-webhook: PostHog conversion capture failed for ${event.id}: ${errorText(err)}`, { distinctId: userId, attributes: { stripe_event_id: event.id } });
+  }
+}
+
+/**
+ * The Premium welcome email, once the first purchase has been applied. Best
+ * effort, like the analytics above: the subscription is already committed, so
+ * nothing here may make Stripe retry or keep it waiting. The whole thing gets
+ * six seconds; past that the webhook answers and the welcome is given up on.
+ */
+async function welcomeNewSubscriber(userId: string, event: Stripe.Event) {
+  try {
+    if (!Deno.env.get('BREVO_PREMIUM_WELCOME_TEMPLATE_ID')) return;
+    const work = (async () => {
+      const { data } = await admin().auth.admin.getUserById(userId);
+      const email = data?.user?.email;
+      if (!email) return null;
+      return await sendPremiumWelcome({
+        apiKey: Deno.env.get('BREVO_API_KEY'),
+        templateId: Deno.env.get('BREVO_PREMIUM_WELCOME_TEMPLATE_ID'),
+        email,
+      });
+    })();
+    // If the deadline wins, a late failure of `work` must not go unhandled.
+    work.catch(() => {});
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<{ result: 'failed'; detail: string }>((resolve) => {
+      timer = setTimeout(() => resolve({ result: 'failed', detail: 'gave up after 6s' }), 6000);
+    });
+    const outcome = await Promise.race([work, deadline]).finally(() => clearTimeout(timer));
+    if (!outcome) return;
+    if (outcome.result === 'failed' || outcome.result === 'sent-not-recorded') {
+      reportLog('stripe-webhook', 'error', `stripe-webhook: Premium welcome ${outcome.result} for ${event.id}: ${outcome.detail ?? ''}`, { distinctId: userId, attributes: { stripe_event_id: event.id } });
+    }
+  } catch (err) {
+    reportLog('stripe-webhook', 'error', `stripe-webhook: Premium welcome failed for ${event.id}: ${errorText(err)}`, { distinctId: userId, attributes: { stripe_event_id: event.id } });
   }
 }
 
@@ -287,7 +325,10 @@ Deno.serve(async (req) => {
         }
         const sub = await stripe.subscriptions.retrieve(subId, { expand: ['items.data.price'] });
         const result = await syncSubscription({ userId, customerId, sub, event });
-        if ((result as { applied?: boolean } | null)?.applied) await capturePremiumConversion(userId, sub, event, session);
+        if ((result as { applied?: boolean } | null)?.applied) {
+          await capturePremiumConversion(userId, sub, event, session);
+          await welcomeNewSubscriber(userId, event);
+        }
         await captureCheckoutOutcome(event);
         return json({ received: true, ...result });
       }

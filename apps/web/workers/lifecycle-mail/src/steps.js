@@ -1,0 +1,37 @@
+/**
+ * The lifecycle steps, in order. `templateId` is the Brevo template each one
+ * sends, and scripts/push-templates.mjs keeps those templates in step with
+ * emails/copy.mjs. The ids are not secrets.
+ *
+ * `afterDays` counts whole 24-hour days since signup, so 0 is the first day.
+ * An account's 14 days of everything end exactly 14 days after signup:
+ *   - `day11` goes out with three whole days left, which is the 11th day of
+ *     the 14 and the same count the app's own note shows (afterDays 10).
+ *   - `day15` goes out on the first day of the free plan (afterDays 14).
+ *
+ * `graceDays` is how long after its day a missed step may still be sent. The
+ * daily run can fail or hit its cap, so a step gets a short second chance, and
+ * after that it is skipped for good: nobody gets a "day 2" email on day 40.
+ * The two steps about the 14 days ending have the least room, because their
+ * wording is about a date.
+ *
+ * `skipPremium` marks the steps that sell Premium or explain the free choice.
+ * A Premium member never gets those.
+ *
+ * The Premium welcome is not here. It has no day: supabase/functions/
+ * stripe-webhook sends it when a subscription starts.
+ */
+export const STEPS = Object.freeze([
+  { key: 'welcome', afterDays: 0, graceDays: 2, skipPremium: false, templateId: 15 },
+  { key: 'day2', afterDays: 2, graceDays: 2, skipPremium: false, templateId: 16 },
+  { key: 'day7', afterDays: 7, graceDays: 2, skipPremium: false, templateId: 17 },
+  { key: 'day11', afterDays: 10, graceDays: 1, skipPremium: true, templateId: 18 },
+  { key: 'day15', afterDays: 14, graceDays: 1, skipPremium: true, templateId: 19 },
+  { key: 'day30', afterDays: 30, graceDays: 5, skipPremium: false, templateId: 21 },
+]);
+
+/** The Premium welcome's Brevo template. Read by the push script only. */
+export const PREMIUM_WELCOME_TEMPLATE_ID = 20;
+
+/** The Brevo contact attribute that records which steps a contact has had. */
+export const SENT_ATTRIBUTE = 'LIFECYCLE_SENT';
