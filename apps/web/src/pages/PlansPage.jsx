@@ -5,6 +5,9 @@ import BackLink from '../components/BackLink.jsx';
 import { supabase } from '@plot/core/supabase.js';
 import { usePremium } from '../hooks/usePremium.js';
 import { useTheme } from '../hooks/useTheme.js';
+import { useFreePlan } from '@plot/core/useFreePlan.js';
+import { premiumExtrasOn } from '@plot/core/freeType.js';
+import { canResubscribe } from '@plot/core/membership.js';
 // Standalone route: the .btn styles live in app.css, which only rides along on
 // App.jsx's lazy chunk. Import it here so a direct /plans load gets real buttons.
 import '../styles/app.css';
@@ -71,12 +74,14 @@ export default function PlansPage() {
   const [annual, setAnnual] = useState((searchParams.get('billing') ?? searchParams.get('plan')) !== 'monthly');
   const [premiumOnly, setPremiumOnly] = useState(false);
   const premium = usePremium(profile);
+  const freePlan = useFreePlan({ userId: profile?.id ?? null, isPremium: authState === 'signed-in' && premium.billing != null ? premium.isPremium : null });
   // Apply the saved/system theme on this standalone route. A Premium palette
-  // holds while auth loads and falls back to its base for anyone without it.
+  // holds while auth loads and falls back to its base for anyone without
+  // Premium or their 14 days (core freeType.js premiumExtrasOn).
   useTheme({
     isPremium: authState === 'anon' ? false
-      : authState === 'loading' || premium.billing == null ? null
-      : premium.isPremium,
+      : authState === 'loading' ? null
+      : premiumExtrasOn(premium.billing == null ? null : premium.isPremium, freePlan.plan, { planPending: freePlan.pending }),
   });
 
   useEffect(() => {
@@ -106,6 +111,8 @@ export default function PlansPage() {
   const isPremium = authState === 'signed-in' && premium.isPremium;
   // Manage subscription follows the billing relationship, as Settings does, not the entitlement.
   const canManage = authState === 'signed-in' && premium.canManage;
+  // Their subscription has ended: checkout again, not only the portal (core membership.js).
+  const lapsed = canManage && canResubscribe(premium.billing, { isPremium, canManage });
   // The 7-day card trial is named only for an account whose billing read says
   // it can have it. A signed-out visitor has no read, and gets the 14 days.
   const cardTrial = authState === 'signed-in' && premium.billing != null && premium.billing.cardTrial !== false;
@@ -173,7 +180,7 @@ export default function PlansPage() {
               <p className="plan-billed">{annual ? PLANS_PAGE.premium.annualBilled : PLANS_PAGE.premium.monthlyBilled}</p>
               <p className="plan-trial">{cardTrial ? PLANS_PAGE.premium.trialNote : PLANS_PAGE.premium.startNote}</p>
             </div>
-            {canManage ? (
+            {canManage && !lapsed ? (
               <button className="btn btn-secondary" onClick={premium.openPortal} disabled={premium.busy}>
                 {premium.busy ? PLANS_PAGE.premium.opening : PLANS_PAGE.premium.manageSubscription}
               </button>

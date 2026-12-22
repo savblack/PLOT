@@ -171,7 +171,7 @@ Deno.serve(async (req) => {
         return json({ error: 'Billing price configuration needs attention' }, 503);
       }
 
-      const result = await subscriptionCheckout(admin, stripe, user.id, price, SETTINGS_URL, createPortalUrl, expectTrial, platform);
+      const result = await subscriptionCheckout(admin, stripe, user.id, price, SETTINGS_URL, createPortalUrl, expectTrial, platform, user.email ?? null);
       // Capture only after Stripe has returned a real Checkout URL. The gate
       // above stays closed until launch, so preview clicks cannot masquerade as
       // checkout starts.

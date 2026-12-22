@@ -26,6 +26,7 @@ import { catalogResultCard } from '@plot/core/mediaShelves.js';
 import { mediaItemPath } from '@plot/core/navigation.js';
 import { PUBLIC_PROFILES_ENABLED } from '@plot/core/features.js';
 import { SEARCH_STAGE_B } from '@plot/core/copy/searchStageB.js';
+import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
 import { useApp } from '../../hooks/useApp.js';
 import { useGenres } from '../../hooks/useGenres.js';
 import { posterUrl, profileUrl } from '../../utils/images.js';
@@ -127,8 +128,11 @@ export default function SearchStageB() {
       kind={kind}
       onKind={setKind}
       trending={trending}
-      cards={{ kindOf: pickKind, isSaved: (item) => watchlist.isInList(item.id), onOpen, onToggleSave, art: (path, size) => (path ? posterUrl(path, size) : null) }}
-      results={typing ? { rows: shown, counts, loading, searched, textFor, busyKey, saveFailed, actions: { onOpen, onOpenOther, onToggleSave, onSeen } } : null}
+      // Movies and TV read-only on the free plan (core/freeType.js screenReadOnly):
+      // no save or seen button on a title, and one line that says why.
+      readOnlyNote={screenReadOnly ? FREE_PLAN.readOnly.screen : null}
+      cards={{ kindOf: pickKind, isSaved: (item) => watchlist.isInList(item.id), onOpen, onToggleSave: screenReadOnly ? null : onToggleSave, art: (path, size) => (path ? posterUrl(path, size) : null) }}
+      results={typing ? { rows: shown, counts, loading, searched, textFor, busyKey, saveFailed, actions: { onOpen, onOpenOther, onToggleSave: screenReadOnly ? null : onToggleSave, onSeen: screenReadOnly ? null : onSeen } } : null}
       matches={typing && fits.placement !== 'none' ? { lead: fits.placement === 'lead', loading: fits.loading, items: fits.items, onCreate: !screenReadOnly && fits.rules ? () => setSavingRules(fits.rules) : null, onOpen: (item) => { fits.open(item); onOpen(item); } } : null}
       autoFocus
     />

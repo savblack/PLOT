@@ -87,14 +87,21 @@ export function firstNameFromAuthUser(user) {
 /**
  * The region's subscription services, most popular first.
  *
- * @param {Array<{ provider_id: number, provider_name: string, logo_path?: string | null, display_priority?: number }>} results
+ * TMDB ranks each service per country in `display_priorities` (keyed by region
+ * code); `display_priority` is one worldwide order, which put services few
+ * people in Australia use (Filmtap, Sun Nxt) ahead of Stan and BINGE. The
+ * region's own rank wins, and the worldwide one is the fallback.
+ *
+ * @param {Array<{ provider_id: number, provider_name: string, logo_path?: string | null, display_priority?: number, display_priorities?: Record<string, number> }>} results
  * @param {number} [limit]
+ * @param {string | null} [region] ISO 3166-1 code the list was asked for
  * @returns {Array<{ id: number, name: string, logo_path: string | null }>}
  */
-export function topRegionServices(results, limit = ONBOARDING_SERVICE_COUNT) {
+export function topRegionServices(results, limit = ONBOARDING_SERVICE_COUNT, region = null) {
+  const rank = (p) => (region ? p.display_priorities?.[region] : undefined) ?? p.display_priority ?? 999;
   return [...(results || [])]
     .filter(p => p && typeof p.provider_id === 'number' && p.provider_name)
-    .sort((a, b) => (a.display_priority ?? 999) - (b.display_priority ?? 999))
+    .sort((a, b) => rank(a) - rank(b))
     .slice(0, limit)
     .map(p => ({ id: p.provider_id, name: p.provider_name, logo_path: p.logo_path ?? null }));
 }

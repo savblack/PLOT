@@ -54,7 +54,7 @@ function weekDays(todayStr) {
  *   navigateTo: (view: string) => void,
  * }} props
  */
-export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, watchlist, reminders, openPanel, openSearch, navigateTo }) {
+export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, watchlist, reminders, openPanel, openSearch, navigateTo, canSave = true }) {
   const { data } = useDiscover();
   const { user, profile, refreshProfile, uiPrefs, customLists, watching } = useApp();
   const premium = usePremium(profile);
@@ -128,7 +128,7 @@ export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, w
     posterPath: day.poster_path ?? null,
     saved: watchlist.isInList(day.id),
     onOpen: () => openPanel(day.id, 'movie', 'home_on_this_day'),
-    onSave: () => watchlist.addToList({ ...day, media_type: 'movie' }, { source: 'home_on_this_day' }),
+    onSave: canSave ? () => watchlist.addToList({ ...day, media_type: 'movie' }, { source: 'home_on_this_day' }) : null,
     onShare: () => shareTitle({ tmdbId: day.id, mediaType: 'movie', title: dayTitle, source: 'home_on_this_day' }),
   } : null;
 
@@ -146,7 +146,7 @@ export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, w
     nextSaved: next ? watchlist.isInList(next.tmdbId) : false,
     seeAll: titleForView('calendar'),
     onOpenCalendar: () => navigateTo('calendar'),
-    onAdd: (day) => setDayOpen({ key: day.key, label: day.label }),
+    onAdd: canSave ? (day) => setDayOpen({ key: day.key, label: day.label }) : null,
     onOpen: (card) => openPanel(card.tmdbId, card.mediaType, 'home_calendar'),
     reminderOn: reminders.on,
     reminderBusy: reminders.busy,
@@ -155,16 +155,16 @@ export default function HomeShelvesStageB({ todayStr, events, kinds, hideKids, w
       if (!reminders.on && !(await reminders.turnOn())) { setStatus(P.reminderError); return; }
       setStatus(next ? P.reminderBody(next.title) : P.reminderSet);
     },
-    onSave: () => next && watchlist.addToList({ id: next.tmdbId, media_type: next.mediaType, title: next.title, poster_path: next.posterPath }, { source: 'home_calendar' }),
+    onSave: canSave ? () => next && watchlist.addToList({ id: next.tmdbId, media_type: next.mediaType, title: next.title, poster_path: next.posterPath }, { source: 'home_calendar' }) : null,
     onShare: () => next && shareTitle({ tmdbId: next.tmdbId, mediaType: next.mediaType, title: next.title, source: 'home_calendar' }),
   };
 
   const itemCards = useMemo(() => ({
     isSaved: (item) => watchlist.isInList(item.id),
     onOpen: (item) => open(item),
-    onToggleSave: (item) => watchlist.toggle(item, { source: 'home_shelf', undo: true }),
+    onToggleSave: canSave ? (item) => watchlist.toggle(item, { source: 'home_shelf', undo: true }) : null,
     // eslint-disable-next-line react-hooks/exhaustive-deps -- open only closes over openPanel
-  }), [watchlist, openPanel]);
+  }), [watchlist, openPanel, canSave]);
 
   return (
     <>

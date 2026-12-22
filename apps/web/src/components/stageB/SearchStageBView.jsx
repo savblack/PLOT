@@ -20,6 +20,7 @@ import StateStageB from './StateStageB.jsx';
 import { titleForView } from '@plot/core/navigation.js';
 import Icon from '../Icon.jsx';
 import KebabMenu from '../KebabMenu.jsx';
+import ReadOnlyLine from '../ReadOnlyLine.jsx';
 import SearchField from '../SearchField.jsx';
 import './SearchStageB.css';
 
@@ -52,9 +53,11 @@ function TrendingCard({ item, kind, saved, onOpen, onToggleSave, art }) {
           {path ? <img src={path} alt="" loading="lazy" /> : <span className="sb-cover-title">{title}</span>}
           <span className="sb-cover-kind">{S.kindNames[kind]}</span>
         </button>
-        <button type="button" className={`sb-card-save${saved ? ' is-on' : ''}`} onClick={() => onToggleSave(item)} aria-pressed={saved} aria-label={saved ? S.unsave(title) : S.save(title)}>
-          <Icon name="bookmark" size={16} filled={saved} />
-        </button>
+        {onToggleSave && (
+          <button type="button" className={`sb-card-save${saved ? ' is-on' : ''}`} onClick={() => onToggleSave(item)} aria-pressed={saved} aria-label={saved ? S.unsave(title) : S.save(title)}>
+            <Icon name="bookmark" size={16} filled={saved} />
+          </button>
+        )}
       </div>
       <p className="sb-card-title">{title}</p>
       <p className="sb-card-meta">{S.cardMeta(year, S.kindNames[kind])}</p>
@@ -115,6 +118,8 @@ function StatusButton({ row, busy, onToggleSave }) {
   const title = row.item.title;
   if (row.status === 'watched') return <span className="sb-status sb-status--watched"><Icon name="check" size={14} /><span>{S.watched}</span></span>;
   if (row.status === 'watching') return <span className="sb-status sb-status--watching"><Icon name="play" size={12} filled /><span>{S.watching}</span></span>;
+  // No save handler: movies and TV are read-only on this person's free plan.
+  if (!onToggleSave) return null;
   const saved = row.status === 'want';
   return (
     <button type="button" className="sb-status sb-status--want" onClick={() => onToggleSave(row.item)} disabled={busy} aria-pressed={saved} aria-label={saved ? S.unsave(title) : S.save(title)}>
@@ -141,8 +146,8 @@ function ResultRow({ row, text, busy, actions, art }) {
   }
   const path = art(row.item.poster_path, 'w92');
   const menu = [
-    row.status !== 'watched' && { label: S.seen, onClick: () => actions.onSeen(row.item) },
-    row.status === 'want' && { label: S.removeSaved, onClick: () => actions.onToggleSave(row.item) },
+    actions.onSeen && row.status !== 'watched' && { label: S.seen, onClick: () => actions.onSeen(row.item) },
+    actions.onToggleSave && row.status === 'want' && { label: S.removeSaved, onClick: () => actions.onToggleSave(row.item) },
   ].filter(Boolean);
   return (
     <li className="sb-row">
@@ -198,7 +203,7 @@ function Matches({ matches, kind, cards }) {
  *   kind: import('@plot/core/searchStageB.js').SearchKindFilter,
  *   onKind: (kind: import('@plot/core/searchStageB.js').SearchKindFilter) => void,
  *   trending: { items: any[], loading: boolean, failed: boolean, retry: () => void },
- *   cards: { kindOf: (item: any) => string, isSaved: (item: any) => boolean, onOpen: (item: any) => void, onToggleSave: (item: any) => void, art: (path: string | null | undefined, size: string) => string | null },
+ *   cards: { kindOf: (item: any) => string, isSaved: (item: any) => boolean, onOpen: (item: any) => void, onToggleSave: ((item: any) => void) | null, art: (path: string | null | undefined, size: string) => string | null },
  *   results: null | {
  *     rows: import('@plot/core/searchStageB.js').SearchRow[],
  *     counts: Record<string, number>,
@@ -207,14 +212,17 @@ function Matches({ matches, kind, cards }) {
  *     textFor: (row: any) => { title: string, meta: string, kind?: string, image?: string | null, round?: boolean },
  *     busyKey: string | null,
  *     saveFailed: boolean,
- *     actions: { onOpen: Function, onOpenOther: Function, onToggleSave: Function, onSeen: Function },
+ *     actions: { onOpen: Function, onOpenOther: Function, onToggleSave: Function | null, onSeen: Function | null },
  *   },
  *   matches?: null | { lead: boolean, loading: boolean, items: any[], onCreate?: (() => void)|null, onOpen: (item: any) => void },
  *   autoFocus?: boolean,
- * }} props  `results` is null until something is typed. `matches` is null unless what was typed reads
+ *   readOnlyNote?: string | null,
+ * }} props  `readOnlyNote` (FREE_PLAN.readOnly.screen): movies and TV are read-only on this
+ *   person's free plan, so `onToggleSave` and `onSeen` are null and the note is shown once.
+ *   `results` is null until something is typed. `matches` is null unless what was typed reads
  *   as a request; `lead` puts it above the results by name (none of them holds the words typed).
  */
-export default function SearchStageBView({ query, recent, onQuery, kind, onKind, trending, cards, results, matches = null, autoFocus = false }) {
+export default function SearchStageBView({ query, recent, onQuery, kind, onKind, trending, cards, results, matches = null, autoFocus = false, readOnlyNote = null }) {
   const block = results && matches ? <Matches matches={matches} kind={kind} cards={cards} /> : null;
   const lead = !!block && matches.lead;
   // Shown, or on its way and going first: the "No matches" page stays out of it.
@@ -223,6 +231,7 @@ export default function SearchStageBView({ query, recent, onQuery, kind, onKind,
     <div className={`sb-page${results ? ' sb-page--results' : ''}`}>
       <h1 className="sb-heading">{titleForView('search')}</h1>
       <SearchField value={query} onChange={onQuery} placeholder={S.placeholder} className="sb-field" autoFocus={autoFocus} />
+      {readOnlyNote && <ReadOnlyLine className="read-only-line" text={readOnlyNote} />}
       <KindChips kind={kind} counts={results && results.searched ? results.counts : null} onKind={onKind} />
 
       {!results && recent?.items.length > 0 && (

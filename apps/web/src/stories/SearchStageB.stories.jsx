@@ -1,8 +1,11 @@
 import { useState } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { expect, userEvent, within } from 'storybook/test';
 import SearchStageBView from '../components/stageB/SearchStageBView.jsx';
 import { SEARCH_STAGE_B } from '@plot/core/copy/searchStageB.js';
 import { STATE_STAGE_B } from '@plot/core/copy/stateStageB.js';
+import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
+import { PLANS_PAGE } from '@plot/core/copy/plansPage.js';
 import { countSearchKinds, filterSearchRows, searchRowMeta, searchRows } from '@plot/core/searchStageB.js';
 import { pickKind } from '@plot/core/onboardingPick5.js';
 import { searchMatchesPlacement } from '@plot/core/searchMatches.js';
@@ -28,7 +31,7 @@ const FITS = [movie(21, 'Two Left Feet'), movie(22, 'The Wrong Wedding'), movie(
 // Found by name, for the sentences below.
 const NAMED = [movie(31, 'Scary Movie', '2000'), movie(32, 'Scary Movie 2', '2001'), movie(33, 'American Movie', '1985'), movie(34, 'The Lego Movie', '2014')];
 
-function Preview({ trending = 'ready', startQuery = '', titles = TITLES, fits = [] }) {
+function Preview({ trending = 'ready', startQuery = '', titles = TITLES, fits = [], readOnly = false }) {
   const [query, setQuery] = useState(startQuery);
   const [retries, setRetries] = useState(0);
   const [kind, setKind] = useState('all');
@@ -44,14 +47,17 @@ function Preview({ trending = 'ready', startQuery = '', titles = TITLES, fits = 
   const placement = searchMatchesPlacement(query, items.map(i => i.data.title));
   const browse = TITLES.filter(t => kind === 'all' || pickKind(t) === kind);
   return (
+    // The read-only line's "Go Premium" is a router link.
+    <MemoryRouter>
     <div style={{ padding: '0 16px', background: 'var(--bg)', minHeight: '100vh' }}>
       <SearchStageBView
+        readOnlyNote={readOnly ? FREE_PLAN.readOnly.screen : null}
         query={query}
         onQuery={setQuery}
         kind={kind}
         onKind={setKind}
         trending={{ items: trending === 'ready' ? browse : [], loading: trending === 'loading', failed: trending === 'failed', retry: () => setRetries(n => n + 1) }}
-        cards={{ kindOf: pickKind, isSaved: (item) => saved.has(item.id), onOpen: () => {}, onToggleSave: toggle, art: noArt }}
+        cards={{ kindOf: pickKind, isSaved: (item) => saved.has(item.id), onOpen: () => {}, onToggleSave: readOnly ? null : toggle, art: noArt }}
         results={term ? {
           rows: filterSearchRows(rows, kind),
           counts: countSearchKinds(rows),
@@ -60,12 +66,13 @@ function Preview({ trending = 'ready', startQuery = '', titles = TITLES, fits = 
           textFor: (row) => ({ title: row.item.title, meta: searchRowMeta(row, (row.item.genre_ids ?? []).map(id => GENRES[id])) }),
           busyKey: null,
           saveFailed: false,
-          actions: { onOpen: () => {}, onOpenOther: () => {}, onToggleSave: toggle, onSeen: (item) => setWatched(now => new Set([...now, item.id])) },
+          actions: { onOpen: () => {}, onOpenOther: () => {}, onToggleSave: readOnly ? null : toggle, onSeen: readOnly ? null : (item) => setWatched(now => new Set([...now, item.id])) },
         } : null}
         matches={term && fits.length && placement !== 'none' ? { lead: placement === 'lead', loading: false, items: fits, onOpen: () => {} } : null}
       />
       <p data-testid="retries" style={{ position: 'absolute', left: -9999 }}>{`retries ${retries}`}</p>
     </div>
+    </MemoryRouter>
   );
 }
 
@@ -85,7 +92,28 @@ export const TrendingFailed = { render: () => <Preview trending="failed" /> };
 // search found by name follows.
 export const SentenceMatches = { render: () => <Preview titles={NAMED} fits={FITS} startQuery="a funny movie under 2 hours" /> };
 
+// Movies and TV are read-only on the free plan: no bookmark, no Want to watch, no menu.
+export const BrowseReadOnly = { render: () => <Preview readOnly /> };
+export const ResultsReadOnly = { render: () => <Preview startQuery="dark" readOnly /> };
+
 /* ── Interaction tests ── */
+export const ReadOnlyHidesSaving = {
+  tags: ['interaction-test'],
+  render: () => <Preview readOnly />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: S.open('Dark Harbor') })).toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: S.save('Dark Harbor') })).toBeNull();
+    await expect(canvas.getByRole('link', { name: PLANS_PAGE.goPremium.plain })).toBeInTheDocument();
+    await userEvent.type(canvas.getByRole('searchbox'), 'dark');
+    await expect(canvas.getByRole('button', { name: S.open('The Dark Hour') })).toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: S.save('The Dark Hour') })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: S.more('The Dark Hour') })).toBeNull();
+    // What is already watched or in progress still says so.
+    await expect(canvas.getByText(S.watching)).toBeInTheDocument();
+  },
+};
+
 // One search: a name gets its titles, a request also gets titles that fit,
 // and nothing on the page names, counts or sells any of it.
 export const NameOrRequest = {

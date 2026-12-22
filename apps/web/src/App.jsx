@@ -35,7 +35,7 @@ import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
 import { COMMON } from './copy/common.js';
 import NoticeToast from './components/NoticeToast.jsx';
 import { useFreePlan } from '@plot/core/useFreePlan.js';
-import { screenReadOnly as isScreenReadOnly } from '@plot/core/freeType.js';
+import { screenReadOnly as isScreenReadOnly, premiumExtrasOn } from '@plot/core/freeType.js';
 import EpisodeAlertsPrompt from './components/EpisodeAlertsPrompt.jsx';
 import StreakToast from './components/StreakToast.jsx';
 import { FollowToastHost } from './components/PeopleFollow.jsx';
@@ -195,10 +195,18 @@ export default function App() {
   });
   const [profile, setProfile] = useState(() => readCachedSession()?.profile ?? null);
   const [loading, setLoading] = useState(() => !readCachedSession());
+  // The free plan (core freeType.js): what each media can do, and whether the
+  // 14 days are still running.
+  const { access: planAccess, plan: freePlan, pending: freePlanPending } = useFreePlan({ userId: user?.id, isPremium: profile ? isPremiumProfile(profile) : null });
   // Premium palettes need a known entitlement: null while it loads (the
-  // stored theme keeps showing), false once signed out or not Premium.
+  // stored theme keeps showing), false once signed out or neither Premium nor
+  // inside the 14 days ("Premium is on for 14 days"; core premiumExtrasOn).
+  const premiumExtras = user
+    ? premiumExtrasOn(profile ? isPremiumProfile(profile) : null, freePlan, { planPending: freePlanPending })
+    : (loading ? null : false);
+  const premiumThemes = premiumExtras === true;
   const { mode: themeMode, family: themeFamily, setMode: setThemeMode, setFamily: setThemeFamily } = useTheme({
-    isPremium: user ? (profile ? isPremiumProfile(profile) : null) : (loading ? null : false),
+    isPremium: premiumExtras,
   });
 
   // Media panel state
@@ -407,7 +415,6 @@ export default function App() {
   // Their free plan keeps Books, Games or Anime: movie and TV controls that add or
   // change are not drawn (the database refuses them). Always false while
   // MEDIA_CATALOG_ENABLED is off.
-  const { access: planAccess } = useFreePlan({ userId: user?.id, isPremium: profile ? isPremiumProfile(profile) : null });
   const screenReadOnly = isScreenReadOnly(planAccess);
   // That account cannot put a removed title back (Undo would be an add), so
   // it is asked before a removal instead. Core calls the asker (undo.js).
@@ -485,6 +492,7 @@ export default function App() {
     themeFamily,
     setThemeMode,
     setThemeFamily,
+    premiumThemes,
     openPanel,
     closePanel,
     openSearch,
@@ -502,7 +510,7 @@ export default function App() {
     screenReadOnly,
     planAccess,
   }), [
-    user, profile, themeMode, themeFamily, setThemeMode, setThemeFamily,
+    user, profile, themeMode, themeFamily, setThemeMode, setThemeFamily, premiumThemes,
     openPanel, closePanel, openSearch, navigateTo, watchlist, privateNotes, watching, history,
     accountValue, reminders, topLists, customLists, refreshProfile, uiPrefs, screenReadOnly, planAccess,
   ]);
