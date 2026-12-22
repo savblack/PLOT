@@ -14,6 +14,7 @@ import { SEARCH_PALETTE } from './searchPalette.js';
 import { TONIGHT_PICKER } from './tonightPicker.js';
 
 export const SEARCH_STAGE_B = {
+  recent: 'Recent searches',
   // Books and games are named only once they can be found (features.js).
   placeholder: MEDIA_CATALOG_ENABLED ? 'Search movies, shows, books, games' : 'Search movies and shows',
   kindsLabel: FOR_YOU.mediaLabel,

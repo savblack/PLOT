@@ -10,6 +10,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { tmdb } from '@plot/core/tmdb.js';
+import { useRecentSearches } from '@plot/core/useRecentSearches.js';
 import { useUnifiedSearch } from '@plot/core/useUnifiedSearch.js';
 import { describeSearchResult } from '@plot/core/search.js';
 import { countSearchKinds, filterSearchRows, searchRowMeta, searchRows } from '@plot/core/searchStageB.js';
@@ -47,6 +48,7 @@ export default function SearchStageB() {
     track(EVENTS.SEARCH_PERFORMED, { mode: scope, query_length: term.length, result_count: resultCount });
   }, []);
   const { items, loading, searched } = useUnifiedSearch(query, { signedIn: !!user, library, onSearched });
+  const recent = useRecentSearches(user?.id, query, searched && !loading, setQuery);
   const typing = query.trim().length > 0;
   const trending = useSearchTrending(tmdb, kind, { enabled: !typing });
 
@@ -112,6 +114,7 @@ export default function SearchStageB() {
   return (
     <SearchStageBView
       query={query}
+      recent={recent}
       onQuery={setQuery}
       kind={kind}
       onKind={setKind}

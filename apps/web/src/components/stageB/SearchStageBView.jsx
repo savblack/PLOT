@@ -190,6 +190,7 @@ function Matches({ matches, kind, cards }) {
 /**
  * @param {{
  *   query: string,
+ *   recent?: { items: string[], open: (text: string) => void },
  *   onQuery: (value: string) => void,
  *   kind: import('@plot/core/searchStageB.js').SearchKindFilter,
  *   onKind: (kind: import('@plot/core/searchStageB.js').SearchKindFilter) => void,
@@ -210,7 +211,7 @@ function Matches({ matches, kind, cards }) {
  * }} props  `results` is null until something is typed. `matches` is null unless what was typed reads
  *   as a request; `lead` puts it above the results by name (none of them holds the words typed).
  */
-export default function SearchStageBView({ query, onQuery, kind, onKind, trending, cards, results, matches = null, autoFocus = false }) {
+export default function SearchStageBView({ query, recent, onQuery, kind, onKind, trending, cards, results, matches = null, autoFocus = false }) {
   const block = results && matches ? <Matches matches={matches} kind={kind} cards={cards} /> : null;
   const lead = !!block && matches.lead;
   // Shown, or on its way and going first: the "No matches" page stays out of it.
@@ -221,6 +222,14 @@ export default function SearchStageBView({ query, onQuery, kind, onKind, trendin
       <SearchField value={query} onChange={onQuery} placeholder={S.placeholder} className="sb-field" autoFocus={autoFocus} />
       <KindChips kind={kind} counts={results && results.searched ? results.counts : null} onKind={onKind} />
 
+      {!results && recent?.items.length > 0 && (
+        <section>
+          <h2 className="sb-section-title">{S.recent}</h2>
+          <div className="sb-chips">
+            {recent.items.map(text => <button key={text} type="button" className="sb-chip" onClick={() => recent.open(text)}>{text}</button>)}
+          </div>
+        </section>
+      )}
       {!results ? (
         <Browse trending={trending} kind={kind} onKind={onKind} cards={cards} />
       ) : (

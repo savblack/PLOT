@@ -119,6 +119,7 @@
  *   spin or reroll; result_count 0 is an empty result), a pick opened, and
  *   saved searches. Picker settings are reported as shapes (counts, booleans),
  *   not the genre ids themselves.
+ * @property {() => void} [onRecentSearchOpened]
  * @property {(payload: { tmdb_id: number, media_type: string, position?: number, result_count: number }) => void} [onSearchMatchOpened]
  *   Analytics seam — a title was opened from the matches Search draws when
  *   the text reads as a request (searchMatches.js). Never the words typed.
@@ -182,6 +183,7 @@ const defaults = {
   onLoadFailed: undefined,
   onReview: undefined,
   onTonightPicker: undefined,
+  onRecentSearchOpened: undefined,
   onSearchMatchOpened: undefined,
   onEpisodeSearch: undefined,
   onAwardsShown: undefined,

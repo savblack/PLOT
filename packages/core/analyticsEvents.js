@@ -200,6 +200,7 @@ export const EVENTS = Object.freeze({
   // Engagement — the high-value product actions worth naming. Autocapture
   // (web only) backstops the long tail of raw clicks; these are the ones we
   // build funnels and retention analyses on. Props stay minimal + PII-free.
+  RECENT_SEARCH_OPENED: 'recent_search_opened',
   SEARCH_PERFORMED: 'search_performed',
   // A title was opened from the matches the Search page draws when the text
   // reads as a request ("a funny movie under 2 hours"; core/searchMatches.js).

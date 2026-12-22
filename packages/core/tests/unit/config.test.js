@@ -39,6 +39,7 @@ test('getConfig starts with the documented defaults', () => {
     onFreeTypeChosen: undefined,
     onReview: undefined,
     onTonightPicker: undefined,
+    onRecentSearchOpened: undefined,
     onSearchMatchOpened: undefined,
     onEpisodeSearch: undefined,
     onAwardsShown: undefined,

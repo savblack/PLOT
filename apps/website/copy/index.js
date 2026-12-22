@@ -108,7 +108,7 @@ export const LISTS = {
 // rest. The other tiles sold features cut on 2 Dec 2026. The markup is in
 // index.html; /pricing has the longer version (copy/plans.js).
 export const PREMIUM = {
-  headline: 'Less deciding. More watching.',
+  headline: 'Everything you track. One place.',
   tiles: [
     { title: 'Lists that fill themselves.', body: 'Set a few rules, like comedies under 2 hours on your services.' },
   ],
