@@ -1,12 +1,13 @@
 /**
- * One typed request, start to finish, for both apps: read the sentence, count
- * it on the account, and say what the screen should do next. The web Search
- * page and the iPhone Home describe bar both come through here
- * (useDescribeSearch.js), so a search is recorded once and counted once.
+ * Describe search: one typed request, start to finish. Read the sentence,
+ * count it on the account, and say what the screen should do next. The iPhone
+ * Home describe bar comes through here (useDescribeSearch.js), so a search is
+ * recorded once and counted once. iPhone only since 22 Dec 2026 (Savannah):
+ * the web app has ordinary title search and nothing else.
  *
- * Reading is the free rules in pickerFromText.js. Only the iPhone passes
- * `askModel` (the phone's own language model, for a mood the rules missed);
- * web has no model and must not gain a paid one.
+ * Reading is the free rules in pickerFromText.js first. The iPhone passes
+ * `askModel` (the phone's own language model, for a mood the rules missed).
+ * Never a paid model.
  *
  * Analytics, never the sentence:
  *   - understood and admitted: `tonight_request_described` through the
@@ -39,17 +40,13 @@ const RATE_LIMITED = '53400';
  * @param {{
  *   platform: import('./searchRequests.js').SearchPlatform,
  *   threadId?: string|null,
- *   rerun?: boolean,
- *   keepMissed?: boolean,
  *   readContext?: Parameters<typeof pickerRequestFromText>[1],
  *   read?: typeof pickerRequestFromText,
  *   record?: typeof recordSearchRequest,
- * }} ctx `rerun`: picked from the list of past searches. `keepMissed` false leaves a sentence that
- *   could not be read unrecorded (web passes it for text that is a plain title search). `read` and
- *   `record` are for tests.
+ * }} ctx `read` and `record` are for tests.
  * @returns {Promise<DescribeSearchOutcome>}
  */
-export async function describeSearch(typed, { platform, threadId = null, rerun = false, keepMissed = true, readContext, read = pickerRequestFromText, record = recordSearchRequest }) {
+export async function describeSearch(typed, { platform, threadId = null, readContext, read = pickerRequestFromText, record = recordSearchRequest }) {
   const text = cleanPickerText(typed);
   if (!text) return { status: 'empty', text: '', request: null, admission: null };
 
@@ -58,10 +55,8 @@ export async function describeSearch(typed, { platform, threadId = null, rerun =
     reportActionFailure(FAILED_ACTIONS.TONIGHT_DESCRIBE, null, { kind: 'no_data', platform });
     // Kept to be read as feedback. It never uses the allowance, and a failed
     // save changes nothing the person sees.
-    if (keepMissed) {
-      const { error } = await record({ platform, text, understood: false, threadId });
-      if (error) reportActionFailure(FAILED_ACTIONS.SEARCH_REQUEST_RECORD, error, { platform });
-    }
+    const { error } = await record({ platform, text, understood: false, threadId });
+    if (error) reportActionFailure(FAILED_ACTIONS.SEARCH_REQUEST_RECORD, error, { platform });
     return { status: 'missed', text, request: null, admission: null };
   }
 
@@ -83,7 +78,6 @@ export async function describeSearch(typed, { platform, threadId = null, rerun =
       used_model: request.usedModel,
       media_type: request.options.mediaType,
       platform,
-      rerun,
       searches_left: admission ? searchesLeft(admission) : null,
     });
   } catch { /* analytics is best-effort */ }

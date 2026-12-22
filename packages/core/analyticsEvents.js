@@ -177,16 +177,18 @@ export const EVENTS = Object.freeze({
   TONIGHT_PICK_OPENED: 'tonight_pick_opened',
   TONIGHT_SEARCH_SAVED: 'tonight_search_saved',
   TONIGHT_SAVED_SEARCH_OPENED: 'tonight_saved_search_opened',
-  // The typed search: a sentence typed into the web Search page or the iPhone
-  // Home describe bar was understood, counted on the account and is being
-  // drawn (describeSearch.js, the one path both apps use). The name predates
-  // the search box and is kept so the series does not break. Props: `fields`
+  // Describe search: a sentence typed into the iPhone Home describe bar was
+  // understood, counted on the account and is being drawn (describeSearch.js).
+  // iPhone only since 22 Dec 2026: the web app no longer has it, so web fires
+  // none of the tonight_* events. The name predates the search box and is
+  // kept so the series does not break. Props: `fields`
   // (which parts of the request the sentence set: type, moods, length, era,
   // score, language, format, where, kids, subject, like), `field_count`,
   // `used_model` (the mood came from the phone's own language model, not the
-  // rules; always false on web), `media_type`, `platform` ('ios' | 'web'),
-  // `rerun` (picked from the list of past searches), `searches_left` (today's
-  // free allowance after this one; null when not limited). Never the
+  // rules), `media_type`, `platform` ('ios'; 'web' only on events from 22 Dec
+  // 2026 and earlier), `searches_left` (today's free allowance after this
+  // one; null when not limited). `rerun` stopped with the web list of past
+  // searches. Never the
   // sentence. One that could not be read is action_failed, action
   // tonight_describe; a failed save of the count is action_failed, action
   // search_request_record. The draw that follows is tonight_picks_drawn.

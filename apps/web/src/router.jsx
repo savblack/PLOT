@@ -146,8 +146,8 @@ const router = createBrowserRouter([
       { path: 'u/:username/lists', element: gated(PUBLIC_PROFILES_ENABLED, <ProfileSectionPage section="lists" />) },
       { path: 'home',     element: wrap(<HomeStageB />) },
       { path: 'new-releases', element: gated(NEW_RELEASES_PAGE_ENABLED, <NewReleasesView />) },
-      // Decide was a page of its own until 22 Dec 2026. The typed search on
-      // Search replaces it; old links and bookmarks land there.
+      // Decide was a page of its own until 22 Dec 2026. Old links and bookmarks
+      // land on Search (a title search; Describe search is on iPhone only).
       { path: 'tonight',  element: <Navigate to="/search" replace /> },
       { path: 'calendar', element: wrap(<CalendarStageB />) },
       { path: 'watching', element: <Navigate to="/my-lists" replace /> },
