@@ -31,7 +31,7 @@ function newTabSession() {
  * }} props  settled: Home's lists and the alerts choice have loaded.
  */
 export default function AppHintCard({ settled, titlesCount, setupShowing, alerts }) {
-  const { user, profile, watching, history, screenReadOnly, openSearch, openPanel } = useApp();
+  const { user, profile, watching, history, screenReadOnly, openSearch, openPanel, planAccess } = useApp();
   const navigate = useNavigate();
   const userId = user?.id ?? null;
   const isPremium = profile ? isPremiumProfile(profile) : null;
@@ -72,6 +72,7 @@ export default function AppHintCard({ settled, titlesCount, setupShowing, alerts
     alertsOn: alerts.loading ? undefined : alerts.on,
     // Home does not load books and games, so the Library hint waits for a screen that does.
     mediaCount: undefined,
+    access: planAccess,
     importedBefore: importedBeforeSignal({
       importDone: touches?.importDone === true || touches?.traktImportDone === true,
       titlesCount,
@@ -93,7 +94,9 @@ export default function AppHintCard({ settled, titlesCount, setupShowing, alerts
       case 'title':
         if (hint.subject) { openPanel(hint.subject.tmdb_id, hint.subject.media_type, 'home_hint'); used(); }
         break;
-      case 'library': navigate('/my-lists'); used(); break;
+      // Web's search mixes movies, shows, books and games and has no media
+      // filter to preset, so the book-or-game hint opens plain Search.
+      case 'library': openSearch(); used(); break;
       case 'reminders': {
         setBusy(true);
         const ok = await alerts.turnOn();

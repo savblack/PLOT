@@ -1,9 +1,8 @@
-/* A hint on Home (AppHintCardView.jsx). Flat: a pale tinted ground, no
-   border, no shadow, the accent only on the one action, a compact button that
-   never wraps. The tint says what kind of hint it is: the pink --accent-dim
-   for "Make Plot yours" (a Premium extra, Premium's colour), the sage
-   --accent-secondary-dim for every other tip (the quieter second voice, like
-   "now at home"). Both are pale enough for --text-primary in every theme. */
+/* A hint on Home (AppHintCardView.jsx). Flat: every tip sits on the same
+   pale accent tint (--accent-tint, a step stronger than --accent-dim; Plot's
+   pink, or the theme's accent under a Premium theme), with no border and no
+   shadow, the accent fill only on the one action, a compact button that never
+   wraps. --text-primary on the tint clears AA in every theme (tokens.js). */
 .ah-card {
   box-sizing: border-box;
   display: flex;
@@ -13,11 +12,10 @@
   padding: 12px 12px 12px 16px;
   border: 0;
   border-radius: 16px;
-  background: var(--accent-secondary-dim);
+  background: var(--accent-tint);
   color: var(--text-primary);
   font-family: var(--font-sans);
 }
-.ah-card--pink { background: var(--accent-dim); }
 /* Home's blocks sit 32px apart (48px on desktop). A tip belongs to what is
    under it, so it sits half that from the next block; above it the normal
    gap stays, the same as the greeting has to Get set up. */

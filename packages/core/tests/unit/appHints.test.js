@@ -7,6 +7,7 @@ import {
 } from '../../appHints.js';
 import { configure } from '../../config.js';
 import { APP_HINTS } from '../../copy/appHints.js';
+import { typeAccess } from '../../freeType.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.parse('2026-12-23T12:00:00Z');
@@ -23,7 +24,7 @@ const returning = { ...emptyAppHints(), sessions: 3 };
 const base = (over = {}) => ({
   platform: /** @type {'web'} */ ('web'), now: NOW, isPremium: false, plan: trialPlan(3), titlesCount: 12,
   history: [{ tmdb_id: 1, media_type: 'movie', title: 'Heat', rating: 4 }], watchingCount: 0, alertsOn: true,
-  mediaCount: 3, importedBefore: true, setupShowing: false, readOnly: false, otherNotice: false, ...over,
+  mediaCount: 3, importedBefore: true, access: typeAccess({ trialActive: true }), setupShowing: false, readOnly: false, otherNotice: false, ...over,
 });
 const idsOf = (hints) => hints.map(h => h.id);
 
@@ -34,7 +35,8 @@ test('every hint has copy, and no copy uses an em dash or calls media a "type"',
     const body = typeof c.body === 'function' ? c.body('Heat') : c.body;
     for (const text of [c.title, body, c.action]) {
       assert.ok(text && !text.includes('\u2014'), `${id}: ${text}`);
-      assert.doesNotMatch(text, /\btypes?\b/i);
+      // Media is never a "type" (the verb, "Type whatever you feel like", is fine).
+      assert.doesNotMatch(text, /\btypes\b|\btype of\b|\bmedia type\b/i);
     }
   }
   assert.ok(!APP_HINTS.tryThemes.includes('\u2014'));
@@ -184,4 +186,21 @@ test('using a hint reports one event through the config seam', () => {
   configure({ onAppHintUsed: () => { throw new Error('analytics down'); } });
   assert.doesNotThrow(() => reportHintUsed('search', 'ios'));
   configure({ onAppHintUsed: undefined });
+});
+
+test('library: only for someone whose plan lets them save a book or a game', () => {
+  const ids = (access) => idsOf(eligibleAppHints(base({ plan: overPlan, mediaCount: 0, access }), returning, SWITCHES));
+  assert.ok(ids(typeAccess({ trialActive: true })).includes('library'), 'the 14 days open everything');
+  assert.ok(ids(typeAccess({ isPremium: true })).includes('library'));
+  assert.ok(ids(typeAccess({ freeType: 'books', trialEnded: true })).includes('library'));
+  assert.ok(ids(typeAccess({ freeType: 'games', trialEnded: true })).includes('library'));
+  // Kept Movies and TV, or anime, for free: the database refuses a book.
+  assert.ok(!ids(typeAccess({ freeType: 'screen', trialEnded: true })).includes('library'));
+  assert.ok(!ids(typeAccess({ freeType: 'anime', trialEnded: true })).includes('library'));
+  assert.ok(!ids(undefined).includes('library'), 'plan not known');
+});
+
+test('library: the action is the find-a-book-or-game target, not the Library page', () => {
+  const hint = eligibleAppHints(base({ plan: overPlan, mediaCount: 0 }), returning, SWITCHES).find(h => h.id === 'library');
+  assert.equal(hint?.target, 'library');
 });
