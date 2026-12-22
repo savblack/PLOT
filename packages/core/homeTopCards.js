@@ -41,6 +41,13 @@ export function homeTopCardsAllowed({ importsLoading }) {
 /** @typedef {'import' | 'premiumFirstWeek' | 'rateTitle' | 'finishingTouches' | 'ratePlot'} HomeTopCardId */
 
 /** First that is due wins. */
+// TODO(app-hints): the "Make Plot yours" nudge becomes one of a family of
+// helpful hints (search for something, import history, rate something, add a
+// book or game, turn on reminders, try themes) chosen by a shared core module,
+// probably packages/core/appHints.js from branch agent/2026-12-23-theme-trial.
+// When it lands, add one 'hint' card here that renders whichever hint it
+// returns (one at a time, dismissible), below rateTitle and above
+// finishingTouches. Do not hardcode a second copy of that logic here.
 export const HOME_TOP_CARD_ORDER = /** @type {const} */ (['import', 'premiumFirstWeek', 'rateTitle', 'finishingTouches', 'ratePlot']);
 
 /**

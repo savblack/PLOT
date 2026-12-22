@@ -4,7 +4,9 @@ import {
   THEME_FAMILY_STORAGE_KEY,
   THEME_STORAGE_KEY,
   canUseFamily,
+  DEFAULT_FAMILY,
   effectiveFamily,
+  isPremiumFamily,
   isThemeMode,
   readThemePreference,
   themeAttributes,
@@ -36,6 +38,10 @@ interface ThemeContextValue {
    * context never rewrites that stored choice.
    */
   setEntitlement: (isPremium: boolean | null) => void;
+  /** The 14 days ended without Premium (or Premium lapsed): a stored Premium
+   *  family is cleared back to Plot's default, not kept for later. The mode
+   *  (Light, Dark, System) is free and stays. */
+  clearPremiumFamily: () => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue>({
@@ -48,6 +54,7 @@ const ThemeContext = createContext<ThemeContextValue>({
   setMode: () => false,
   setFamily: () => false,
   setEntitlement: () => {},
+  clearPremiumFamily: () => {},
 });
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
@@ -93,6 +100,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return true;
   }, [entitlement]);
 
+  const storedPremium = isPremiumFamily(stored.family);
+  const clearPremiumFamily = useCallback(() => {
+    if (!storedPremium) return;
+    setStored(prev => ({ ...prev, family: DEFAULT_FAMILY, migrated: false }));
+    void writeStorage(THEME_FAMILY_STORAGE_KEY, DEFAULT_FAMILY);
+  }, [storedPremium]);
+
   const family = effectiveFamily(stored.family, entitlement);
   const mode = stored.mode;
   const resolved = themeAttributes({ family, mode }, system === 'dark').mode;
@@ -109,8 +123,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       setMode,
       setFamily,
       setEntitlement,
+      clearPremiumFamily,
     }),
-    [colors, resolved, mode, family, setMode, setFamily, setEntitlement],
+    [colors, resolved, mode, family, setMode, setFamily, setEntitlement, clearPremiumFamily],
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

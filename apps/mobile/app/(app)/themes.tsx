@@ -4,7 +4,6 @@ import { Redirect, useRouter } from 'expo-router';
 import { CUSTOM_LOOKS_ENABLED } from '@plot/core/features.js';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SETTINGS_VIEW } from '@plot/core/copy/settingsView.js';
-import { isPremiumProfile } from '@plot/core/premium.js';
 import { regionalWords } from '@plot/core/spelling.js';
 import { THEME_FAMILIES, familySwatch, isPremiumFamily, type ThemeFamily } from '@plot/core/themes.js';
 import UpgradeSheet from '../../components/UpgradeSheet';
@@ -19,11 +18,12 @@ const A = SETTINGS_VIEW.appearance;
 
 function ThemesScreenBody() {
   const { colors, family, setFamily } = useTheme();
-  const { profile } = useAppData();
+  const { profile, premiumExtras } = useAppData();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const premium = isPremiumProfile(profile);
+  // Members and every account's first 14 days (core premiumExtrasOn).
+  const premium = premiumExtras === true;
   const [locked, setLocked] = useState<string | null>(null);
   const colour = regionalWords('color', profile?.region).nounLower;
 

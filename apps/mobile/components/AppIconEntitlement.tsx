@@ -1,15 +1,19 @@
 import { useEffect } from 'react';
-import { isPremiumProfile } from '@plot/core/premium.js';
 import { useAppData } from '../contexts/AppDataContext';
 import { resetAppIconWithoutPremium } from '../lib/appIcons';
 
-/** A signed-in Free account cannot keep a previous account's Premium icon. */
+/**
+ * A signed-in account without Premium's extras goes back to the default icon:
+ * a Free account, a previous account's Premium icon, or the first 14 days
+ * ending without Premium (@plot/core/freeType.js premiumExtrasOn; null while
+ * loading changes nothing).
+ */
 export default function AppIconEntitlement() {
-  const { userId, profile } = useAppData();
+  const { userId, premiumExtras } = useAppData();
   useEffect(() => {
-    if (userId && profile && !isPremiumProfile(profile)) {
+    if (userId && premiumExtras === false) {
       void resetAppIconWithoutPremium().catch(() => {});
     }
-  }, [userId, profile]);
+  }, [userId, premiumExtras]);
   return null;
 }
