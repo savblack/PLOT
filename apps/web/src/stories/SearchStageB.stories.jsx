@@ -5,6 +5,7 @@ import { SEARCH_STAGE_B } from '@plot/core/copy/searchStageB.js';
 import { STATE_STAGE_B } from '@plot/core/copy/stateStageB.js';
 import { countSearchKinds, filterSearchRows, searchRowMeta, searchRows } from '@plot/core/searchStageB.js';
 import { pickKind } from '@plot/core/onboardingPick5.js';
+import { searchMatchesPlacement } from '@plot/core/searchMatches.js';
 import { figma } from './figma.js';
 
 // Search as a page. Made-up titles: the ids are negative
@@ -21,8 +22,13 @@ const TITLES = [
   show(5, 'Quiet Days'), movie(6, 'Harbor Lights'), anime(7, 'Paper Lanterns'), show(8, 'Night Shift'), movie(9, 'Past Summers'), show(10, 'Slow Trains'),
 ];
 const GENRES = { 18: 'Drama', 9648: 'Mystery', 16: 'Animation' };
+// What "titles that fit" would come back with. The rule for showing them is
+// the real one (@plot/core/searchMatches.js); the titles are made up.
+const FITS = [movie(21, 'Two Left Feet'), movie(22, 'The Wrong Wedding'), movie(23, 'Lunch Break'), movie(24, 'Second Cousins'), movie(25, 'Off Season')];
+// Found by name, for the sentences below.
+const NAMED = [movie(31, 'Scary Movie', '2000'), movie(32, 'Scary Movie 2', '2001'), movie(33, 'American Film', '1985'), movie(34, 'The Lego Movie', '2014')];
 
-function Preview({ trending = 'ready', startQuery = '' }) {
+function Preview({ trending = 'ready', startQuery = '', titles = TITLES, fits = [] }) {
   const [query, setQuery] = useState(startQuery);
   const [retries, setRetries] = useState(0);
   const [kind, setKind] = useState('all');
@@ -30,8 +36,12 @@ function Preview({ trending = 'ready', startQuery = '' }) {
   const [watched, setWatched] = useState(() => new Set([-3]));
   const toggle = (item) => setSaved(now => { const next = new Set(now); if (next.has(item.id)) next.delete(item.id); else next.add(item.id); return next; });
   const term = query.trim().toLowerCase();
-  const items = TITLES.filter(t => term && t.title.toLowerCase().includes(term)).map(data => ({ kind: 'title', key: `title-${data.id}`, data }));
+  // A contains-match, or for a sentence any title sharing a word, which is
+  // roughly what a search by name returns for one.
+  const words = term.split(' ').filter(w => w.length > 3);
+  const items = titles.filter(t => term && (t.title.toLowerCase().includes(term) || (words.length > 2 && words.some(w => t.title.toLowerCase().split(' ').includes(w))))).map(data => ({ kind: 'title', key: `title-${data.id}`, data }));
   const rows = searchRows(items, { isSaved: (id) => saved.has(id), isWatching: (id) => id === -1, isWatched: (id) => watched.has(id) });
+  const placement = searchMatchesPlacement(query, items.map(i => i.data.title));
   const browse = TITLES.filter(t => kind === 'all' || pickKind(t) === kind);
   return (
     <div style={{ padding: '0 16px', background: 'var(--bg)', minHeight: '100vh' }}>
@@ -52,6 +62,7 @@ function Preview({ trending = 'ready', startQuery = '' }) {
           saveFailed: false,
           actions: { onOpen: () => {}, onOpenOther: () => {}, onToggleSave: toggle, onSeen: (item) => setWatched(now => new Set([...now, item.id])) },
         } : null}
+        matches={term && fits.length && placement !== 'none' ? { lead: placement === 'lead', loading: false, items: fits, onOpen: () => {} } : null}
       />
       <p data-testid="retries" style={{ position: 'absolute', left: -9999 }}>{`retries ${retries}`}</p>
     </div>
@@ -70,7 +81,49 @@ export const NoResults = { render: () => <Preview startQuery="zzzz" /> };
 export const TrendingLoading = { render: () => <Preview trending="loading" /> };
 export const TrendingFailed = { render: () => <Preview trending="failed" /> };
 
+// A sentence that reads as a request: titles that fit it lead, and what the
+// search found by name follows.
+export const SentenceMatches = { render: () => <Preview titles={NAMED} fits={FITS} startQuery="a funny movie under 2 hours" /> };
+
 /* ── Interaction tests ── */
+// One search: a name gets its titles, a request also gets titles that fit,
+// and nothing on the page names, counts or sells any of it.
+export const NameOrRequest = {
+  tags: ['interaction-test'],
+  render: () => <Preview titles={NAMED} fits={FITS} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const box = canvas.getByRole('searchbox');
+    const type = async (text) => { await userEvent.clear(box); await userEvent.type(box, text); };
+
+    // A title: its results, and nothing else.
+    await type('the lego movie');
+    await expect(canvas.getByRole('button', { name: S.open('The Lego Movie') })).toBeInTheDocument();
+    await expect(canvas.queryByRole('heading', { name: S.matches })).toBeNull();
+
+    // A title that also reads as a request ("a scary movie"): the title wins.
+    await type('Scary Movie');
+    await expect(canvas.getByRole('button', { name: S.open('Scary Movie') })).toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: S.open('Scary Movie 2') })).toBeInTheDocument();
+    await expect(canvas.queryByRole('heading', { name: S.matches })).toBeNull();
+
+    // A full sentence: the titles that fit go first, the name results after.
+    await type('a funny movie under 2 hours');
+    const matches = canvas.getByRole('heading', { name: S.matches });
+    const byName = canvas.getByRole('heading', { name: S.byName });
+    await expect(matches.compareDocumentPosition(byName) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await expect(canvas.getByRole('button', { name: S.open('Two Left Feet') })).toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: S.open('American Film') })).toBeInTheDocument();
+
+    // A vague sentence the rules cannot read enough of: nothing extra, and no
+    // line saying so.
+    await type('a cozy show to fall asleep to');
+    await expect(canvas.queryByRole('heading', { name: S.matches })).toBeNull();
+    await expect(canvas.getByRole('heading', { name: S.noMatches('a cozy show to fall asleep to') })).toBeInTheDocument();
+    await expect(canvasElement.textContent).not.toMatch(/Premium|left today|Describe/);
+  },
+};
+
 export const BrowseByKind = {
   tags: ['interaction-test'],
   render: () => <Preview />,

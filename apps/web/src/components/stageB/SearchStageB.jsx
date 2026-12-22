@@ -2,9 +2,11 @@
 // the same shared hook the palette uses (@plot/core/useUnifiedSearch.js), so
 // the page and the palette return the same results.
 //
-// A title search only: nothing typed here is counted or kept. "Describe
-// search" (a typed sentence, with a free daily allowance) is on iPhone only
-// since 22 Dec 2026 (Savannah), where the phone's own model reads it.
+// A sentence that reads as a request ("a funny movie under 2 hours") also
+// gets titles that fit it, from @plot/core/searchMatches.js. That is ordinary
+// search: nothing typed here is counted, kept or recorded on the account.
+// "Describe search" (counted, with a free daily allowance) is on iPhone only
+// since 22 Dec 2026 (Savannah).
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { tmdb } from '@plot/core/tmdb.js';
@@ -12,6 +14,8 @@ import { useUnifiedSearch } from '@plot/core/useUnifiedSearch.js';
 import { describeSearchResult } from '@plot/core/search.js';
 import { countSearchKinds, filterSearchRows, searchRowMeta, searchRows } from '@plot/core/searchStageB.js';
 import { useSearchTrending } from '@plot/core/useSearchStageB.js';
+import { useSearchMatches } from '@plot/core/searchMatches.js';
+import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { pickKind } from '@plot/core/onboardingPick5.js';
 import { catalogResultCard } from '@plot/core/mediaShelves.js';
 import { mediaItemPath } from '@plot/core/navigation.js';
@@ -26,7 +30,7 @@ import SearchStageBView from './SearchStageBView.jsx';
 const S = SEARCH_STAGE_B;
 
 export default function SearchStageB() {
-  const { openPanel, watchlist, watching, history, user } = useApp();
+  const { openPanel, watchlist, watching, history, user, profile } = useApp();
   const navigate = useNavigate();
   const { genres } = useGenres();
   const [query, setQuery] = useState('');
@@ -69,6 +73,20 @@ export default function SearchStageB() {
     return { title: data.name, meta: '', kind: S.rowKind.collection, image: posterUrl(data.poster_path, 'w92') };
   }, [genres]);
 
+  // The names the search found, for the "is this a title or a request" rule.
+  const names = useMemo(() => items.map(item => item.data?.title || item.data?.name || null), [items]);
+  const fits = useSearchMatches({
+    query,
+    titles: names,
+    settled: searched && !loading,
+    enabled: !!user,
+    userId: user?.id,
+    watchlistItems: watchlist.items,
+    watchlistReady: !watchlist.loading,
+    streamingProviders: profile?.streaming_providers,
+    region: profile?.region || DEFAULT_REGION,
+  });
+
   const [busyKey, setBusyKey] = useState(/** @type {string | null} */ (null));
   const [saveFailed, setSaveFailed] = useState(false);
   const rowKey = (item) => rows.find(row => row.type === 'title' && row.item.id === item.id && row.item.media_type === item.media_type)?.key ?? null;
@@ -100,6 +118,7 @@ export default function SearchStageB() {
       trending={trending}
       cards={{ kindOf: pickKind, isSaved: (item) => watchlist.isInList(item.id), onOpen, onToggleSave, art: (path, size) => (path ? posterUrl(path, size) : null) }}
       results={typing ? { rows: shown, counts, loading, searched, textFor, busyKey, saveFailed, actions: { onOpen, onOpenOther, onToggleSave, onSeen } } : null}
+      matches={typing && fits.placement !== 'none' ? { lead: fits.placement === 'lead', loading: fits.loading, items: fits.items, onOpen: (item) => { fits.open(item); onOpen(item); } } : null}
       autoFocus
     />
   );

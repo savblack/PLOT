@@ -6,9 +6,11 @@
 // Nothing typed: "Trending now" and "Browse by media". Typing: the results,
 // two columns on desktop, with a count on each kind chip.
 //
-// A title search only. "Describe search" (a typed sentence such as "a funny
-// movie under 2 hours") is on iPhone only since 22 Dec 2026; a sentence typed
-// here is searched by name like anything else and is never counted.
+// A sentence that reads as a request ("a funny movie under 2 hours") also
+// gets titles that fit it (`matches`, from @plot/core/searchMatches.js): under
+// the results by name, or above them when nothing by that name was found. It
+// is ordinary search: no name, no count, and nothing is drawn when it has
+// nothing. "Describe search", the counted one, is on iPhone only.
 //
 // Mobile: apps/mobile/app/(app)/search.tsx (same rules from @plot/core/searchStageB.js).
 import { useState } from 'react';
@@ -24,6 +26,7 @@ import './SearchStageB.css';
 const S = SEARCH_STAGE_B;
 const KIND_ICON = { movie: 'film', tv: 'tv', anime: 'bolt' };
 const RAIL_COUNT = 8;
+const MATCH_COUNT = 5;
 
 function KindChips({ kind, counts, onKind }) {
   return (
@@ -159,6 +162,31 @@ function ResultRow({ row, text, busy, actions, art }) {
   );
 }
 
+/* Titles that fit what was typed, when it reads as a request. Still loading
+   is drawn only where the block goes first, so nothing under the results
+   appears and then goes away. */
+function Matches({ matches, kind, cards }) {
+  const items = kind === 'all' ? matches.items : matches.items.filter(item => cards.kindOf(item) === kind);
+  const waiting = matches.loading && matches.lead;
+  if (!waiting && items.length === 0) return null;
+  return (
+    <section className="sb-section sb-matches" aria-labelledby="sb-matches" aria-busy={waiting}>
+      <div className="sb-section-head"><h2 id="sb-matches" className="sb-section-title">{S.matches}</h2></div>
+      {waiting ? (
+        <ul className="sb-rail sb-rail--grid" role="status" aria-label={S.loading}>
+          {Array.from({ length: MATCH_COUNT }, (_, i) => <li key={i} className="sb-card sb-card--skeleton"><span className="sb-cover" /></li>)}
+        </ul>
+      ) : (
+        <ul className="sb-rail sb-rail--grid">
+          {items.map(item => (
+            <TrendingCard key={`${item.media_type}-${item.id}`} item={item} kind={cards.kindOf(item)} saved={cards.isSaved(item)} onOpen={matches.onOpen} onToggleSave={cards.onToggleSave} art={cards.art} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 /**
  * @param {{
  *   query: string,
@@ -177,10 +205,16 @@ function ResultRow({ row, text, busy, actions, art }) {
  *     saveFailed: boolean,
  *     actions: { onOpen: Function, onOpenOther: Function, onToggleSave: Function, onSeen: Function },
  *   },
+ *   matches?: null | { lead: boolean, loading: boolean, items: any[], onOpen: (item: any) => void },
  *   autoFocus?: boolean,
- * }} props  `results` is null until something is typed.
+ * }} props  `results` is null until something is typed. `matches` is null unless what was typed reads
+ *   as a request; `lead` puts it above the results by name (none of them holds the words typed).
  */
-export default function SearchStageBView({ query, onQuery, kind, onKind, trending, cards, results, autoFocus = false }) {
+export default function SearchStageBView({ query, onQuery, kind, onKind, trending, cards, results, matches = null, autoFocus = false }) {
+  const block = results && matches ? <Matches matches={matches} kind={kind} cards={cards} /> : null;
+  const lead = !!block && matches.lead;
+  // Shown, or on its way and going first: the "No matches" page stays out of it.
+  const answered = !!matches && (matches.loading ? matches.lead : matches.items.length > 0);
   return (
     <div className={`sb-page${results ? ' sb-page--results' : ''}`}>
       <h1 className="sb-heading">{titleForView('search')}</h1>
@@ -190,22 +224,29 @@ export default function SearchStageBView({ query, onQuery, kind, onKind, trendin
       {!results ? (
         <Browse trending={trending} kind={kind} onKind={onKind} cards={cards} />
       ) : (
-        <section className="sb-results" aria-label={S.results} aria-busy={results.loading}>
-          {results.saveFailed && <p className="sb-note" role="alert">{S.saveError}</p>}
-          {results.rows.length > 0 ? (
-            <ul className="sb-list">
-              {results.rows.map(row => (
-                <ResultRow key={row.key} row={row} text={results.textFor(row)} busy={results.busyKey === row.key} actions={results.actions} art={cards.art} />
-              ))}
-            </ul>
-          ) : results.loading || !results.searched ? (
-            <p className="sb-note" role="status">{S.loading}</p>
-          ) : (
-            results.counts.all > 0
-              ? <StateStageB fill title={S.noneOfKind} body={null} action={null} />
-              : <StateStageB fill title={S.noMatches(query.trim())} body={S.noMatchesBody} action={S.clear} onAction={() => onQuery('')} />
+        <>
+          {lead && block}
+          {answered && results.rows.length === 0 && !results.saveFailed ? null : (
+            <section className="sb-results" aria-label={S.results} aria-busy={results.loading}>
+              {results.saveFailed && <p className="sb-note" role="alert">{S.saveError}</p>}
+              {lead && results.rows.length > 0 && <h2 className="sb-section-title">{S.byName}</h2>}
+              {results.rows.length > 0 ? (
+                <ul className="sb-list">
+                  {results.rows.map(row => (
+                    <ResultRow key={row.key} row={row} text={results.textFor(row)} busy={results.busyKey === row.key} actions={results.actions} art={cards.art} />
+                  ))}
+                </ul>
+              ) : answered ? null : results.loading || !results.searched ? (
+                <p className="sb-note" role="status">{S.loading}</p>
+              ) : (
+                results.counts.all > 0
+                  ? <StateStageB fill title={S.noneOfKind} body={null} action={null} />
+                  : <StateStageB fill title={S.noMatches(query.trim())} body={S.noMatchesBody} action={S.clear} onAction={() => onQuery('')} />
+              )}
+            </section>
           )}
-        </section>
+          {!lead && block}
+        </>
       )}
     </div>
   );

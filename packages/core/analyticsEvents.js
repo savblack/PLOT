@@ -201,6 +201,11 @@ export const EVENTS = Object.freeze({
   // (web only) backstops the long tail of raw clicks; these are the ones we
   // build funnels and retention analyses on. Props stay minimal + PII-free.
   SEARCH_PERFORMED: 'search_performed',
+  // A title was opened from the matches the Search page draws when the text
+  // reads as a request ("a funny movie under 2 hours"; core/searchMatches.js).
+  // Fired from core through onSearchMatchOpened. Properties: tmdb_id,
+  // media_type, position (1-based), result_count. Never the words typed.
+  SEARCH_MATCH_OPENED: 'search_match_opened',
   // Search opened by itself on a new account's first visit to the app, with
   // the title they typed into the theplot.tv homepage search bar before
   // signing up. Web only. Props: query_length, opened ('title' when the

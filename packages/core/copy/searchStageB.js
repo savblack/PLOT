@@ -53,9 +53,16 @@ export const SEARCH_STAGE_B = {
   saveError: FOR_YOU.saveError,
   clear: COMMON.clearSearch,
 
+  // What was typed reads as a request ("a funny movie under 2 hours"): titles
+  // that fit it are drawn with the results (core/searchMatches.js). Part of
+  // ordinary search, so it has no name of its own, no count and no Premium
+  // line. `byName` heads the results by name only when the matches go first.
+  matches: HOME_STAGE_B.feed.tabs.matches,
+  byName: 'By name',
+
   // Describe search (copy/describeSearch.js owns the name): type what you
   // feel like in the bar on iPhone Home and get matches. iPhone only since
-  // 22 Dec 2026; the web Search page is a title search and draws none of this.
+  // 22 Dec 2026; the web Search page counts nothing and draws none of this.
   // Free accounts get a few a day, counted on the account (searchRequests.js).
   // Every line that counts says "Describe search", never "search" alone, and
   // the card says title search is not limited.

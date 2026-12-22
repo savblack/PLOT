@@ -123,8 +123,10 @@ configure({
   onLoadFailed: (payload) => track(EVENTS.LOAD_FAILED, payload),
   onEpisodeSearch: (payload) => track(EVENTS.EPISODE_SEARCH_RESULT_OPENED, payload),
   onAwardsShown: (payload) => track(EVENTS.TITLE_AWARDS_SHOWN, payload),
-  // No onTonightPicker: Describe search and its picker are iPhone only since
-  // 22 Dec 2026, so the web app fires none of the tonight_* events.
+  // No onTonightPicker: Describe search (the counted one) is iPhone only since
+  // 22 Dec 2026, so the web app fires none of the tonight_* events. The
+  // matches Search draws for a typed request have their own, one event.
+  onSearchMatchOpened: (payload) => track(EVENTS.SEARCH_MATCH_OPENED, payload),
   onReview: (payload) => track(EVENTS.REVIEW_WRITTEN, payload),
   onImport: ({ stage, ...props }) => {
     const name = {
