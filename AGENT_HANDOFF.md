@@ -57,3 +57,10 @@ Savannah wants Plot finished and quiet: Stage B done, the shop proven and open, 
 - Typed searches are kept 90 days, included in the data export, deleted with the account, and named in the privacy policy.
 
 Screenshots: `~/.bb/thread-storage/thr_5sp6hf7a2j/screenshots/`.
+
+## Update, 22 Dec 2026 (after the to-do list)
+
+- Savannah's to-do list is in Linear, project Plot, label Review: SUH-660 to SUH-671 (emails to read, "turn", Buffer switch, 10 articles, outside notifications, $3 purchase, Brevo pause, iPhone submit, Stripe read-only key, Buffer comments, repo private, delete four dead edge functions). Still to add when the agents report: policy questions from step 9 and design "owner picks".
+- Email subjects she chose: "Plot Update:" (urgent), "Plot Feedback:" (someone wrote in, stays on), "Plot Weekly Report:" (Mondays). There is one report only; marketing is a section inside it.
+- Open, in fix rounds: #2087 (alerts) then #2088 (marketing and weekly report). Merge #2087 first; #2088 merges main after.
+- Still running: web tester, iPhone tester, legal and accessibility, accessibility fixes, design review (report only).
