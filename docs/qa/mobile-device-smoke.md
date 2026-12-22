@@ -421,6 +421,35 @@ until `expo start --clear`, may have been the same cause; it was not checked.
 function public.touch_last_seen without parameters"): the Brevo last-seen RPC
 is not migrated on Staging. Harmless for the app, worth a Staging migration.
 
+### 2026-12-22 — launch test pass, redesigned app, Release build on a simulator
+
+iPhone 17 Pro simulator, iOS 27.0, Release build of `main` at `be4c86ed0`,
+pointed at Staging. Full record, with the problems found:
+[test-pass-2026-12-22-iphone.md](test-pass-2026-12-22-iphone.md). The phases
+above still describe the old five-tab app in places; the redesigned app has
+four tabs and no drawer.
+
+- [x] **Phase 0.** Launches to "Create your account", no `ErrorBoundary`
+  screen, data arrives from Supabase and TMDB. A cold start shows a white
+  screen for seven to ten seconds first, in Dark as well.
+- [x] **Phase 2, sign-up and onboarding.** Email and password sign-up (the
+  "Verify you are human" box appeared and passed on a tick), Pick 5, the
+  services sheet, the alerts prompt, then Home.
+- [ ] **Phase 2, sign out and sign back in.** Not reached: the simulator
+  service stopped answering under memory pressure from other builds.
+- [x] **Phase 3.** All four tabs present, each with its own content, and the
+  bar renders as blur.
+- [x] **Phase 4.** Search and a result, Library, Calendar, Notifications (by
+  deep link), Profile, Settings and each of its sections all open. The drawer
+  cannot be reached in the redesigned app.
+- [x] **Phase 5.** Mark watched, rate, write a review, clear and Undo, save,
+  tick and un-tick an episode, each confirmed in the Staging rows. Custom
+  lists, editing a watched date and imports were not run.
+- [x] **Phase 6.** `plot://tonight` lands on Home.
+- [x] **Phase 7, Light and Dark.** Settings, Library, the filter panel, For
+  You and Calendar in both. Rotation, small and large phones and large text
+  were not reached.
+
 ## When you are done
 
 Anything broken that is not already in `docs/agents/web-mobile-parity.md` gets

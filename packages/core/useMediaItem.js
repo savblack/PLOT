@@ -84,6 +84,11 @@ export function useMediaItem(itemId, { signedIn = false, source = 'item_page' } 
     ? run('rating', () => updateMediaItem(row, { rating }, { source }), (held) => ({ ...held, rating }))
     : Promise.resolve(false)), [row, run, source]);
 
+  /** The item's note (media_library.note, readable only by its owner). Null or blank clears it. */
+  const setNote = useCallback((note) => (row?.id
+    ? run('note', () => updateMediaItem(row, { note }, { source }), (held) => ({ ...held, note: typeof note === 'string' && note.trim() ? note : null }))
+    : Promise.resolve(false)), [row, run, source]);
+
   const remove = useCallback(() => (row?.id
     ? run('remove', () => removeMediaItem(row.id, { source }), () => null)
     : Promise.resolve(false)), [row, run, source]);
@@ -100,6 +105,6 @@ export function useMediaItem(itemId, { signedIn = false, source = 'item_page' } 
     links: links?.key === key ? links.links : NO_LINKS,
     saving,
     failed,
-    setStatus, setProgress, setRating, remove, reload,
+    setStatus, setProgress, setRating, setNote, remove, reload,
   };
 }

@@ -38,19 +38,21 @@ import { HISTORY_STAGE_B } from '@plot/core/copy/historyStageB.js';
 import { SMART_LIST_STAGE_B } from '@plot/core/copy/smartListStageB.js';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  libraryFilterCount, libraryFiltersAppliedProps, libraryGenres, libraryItem, libraryListCard, libraryPage, libraryPrefsKey,
-  libraryServiceCandidates, libraryShelves, sameLibraryFilters,
-  parseLibraryPrefs, LIBRARY_DECADES, LIBRARY_KINDS, LIBRARY_RATINGS, LIBRARY_SORTS, LIBRARY_VIEWS, NO_LIBRARY_FILTERS,
-  type LibraryDecade, type LibraryFilters, type LibraryItem, type LibraryKind, type LibraryRating, type LibrarySort,
+  libraryFilterCount, libraryFiltersAppliedProps, libraryGenres, libraryItem, libraryKinds, libraryListCard, libraryPage, libraryPrefsKey,
+  libraryServiceCandidates, libraryShelvesWithMedia, sameLibraryFilters,
+  parseLibraryPrefs, LIBRARY_DECADES, LIBRARY_RATINGS, LIBRARY_SORTS, LIBRARY_VIEWS, NO_LIBRARY_FILTERS,
+  type LibraryDecade, type LibraryEntry, type LibraryFilters, type LibraryItem, type LibraryKind, type LibraryMediaItem, type LibraryRating, type LibrarySort,
   type LibraryViewMode,
 } from '@plot/core/libraryStageB.js';
+import { useMediaLibrary } from '@plot/core/useMediaLibrary.js';
+import { coverThumbUrl } from '@plot/core/mediaCatalog.js';
 import { useContinueWatching } from '@plot/core/useHomeShelves.js';
 import { useLibraryAvailability } from '@plot/core/useLibraryAvailability.js';
 import { useGenres } from '@plot/core/useGenres.js';
 import { pickerProviderIds } from '@plot/core/tonightPicker.js';
 import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { insightsTypeKey } from '@plot/core/insights.js';
-import { INSIGHTS_ENABLED } from '@plot/core/features.js';
+import { INSIGHTS_ENABLED, MEDIA_CATALOG_ENABLED } from '@plot/core/features.js';
 import { buildTitleShareUrl } from '@plot/core/sharing.js';
 import { SHARING } from '@plot/core/copy/sharing.js';
 import { titleCount } from '@plot/core/listCollections.js';
@@ -90,9 +92,12 @@ import UpgradeSheet from '../UpgradeSheet';
 
 const L = LIBRARY_STAGE_B;
 type Empty = { title: string; body: string; action?: string };
-const KINDS = LIBRARY_KINDS as LibraryKind[];
+// Books and Games chips join once the catalog is on, as on web (#2099).
+const KINDS = libraryKinds({ mediaCatalog: MEDIA_CATALOG_ENABLED }) as LibraryKind[];
 const CHIP_LABELS: Record<LibraryKind, string> = L.kinds;
-const KIND_NAMES: Record<LibraryItem['kind'], string> = L.kindNames;
+const KIND_NAMES: Record<LibraryEntry['kind'], string> = L.kindNames;
+/** A book, audiobook, game, anime or manga saved from the catalog, not a TMDB title. */
+const isCatalog = (item: LibraryEntry): item is LibraryMediaItem => 'mediaItemId' in item && Boolean(item.mediaItemId);
 const PG = L.page;
 type Shelf = 'watching' | 'want' | 'watched';
 const SHELVES: Shelf[] = ['watching', 'want', 'watched'];
@@ -154,9 +159,16 @@ export default function LibraryStageB() {
     if (userId) void writeStorage(libraryPrefsKey(userId), JSON.stringify(next));
   };
 
+  // What is saved from the catalog (books, audiobooks, games, anime, manga)
+  // sits on the same shelves as movies and TV, the shared rule web uses
+  // (libraryShelvesWithMedia). It is read again each time the tab comes back
+  // into view, so a status changed on a book's own page shows on return.
+  const media = useMediaLibrary({ enabled: MEDIA_CATALOG_ENABLED, signedIn: Boolean(userId) });
+  const reloadMedia = media.reload;
+  useFocusEffect(useCallback(() => { reloadMedia(); }, [reloadMedia]));
   const shelves = useMemo(
-    () => libraryShelves({ watchlist: watchlist.items || NO_ROWS, watching: watching.items || NO_ROWS, history: history.entries || NO_ROWS }),
-    [watchlist.items, watching.items, history.entries],
+    () => libraryShelvesWithMedia({ watchlist: watchlist.items || NO_ROWS, watching: watching.items || NO_ROWS, history: history.entries || NO_ROWS, media: media.rows }),
+    [watchlist.items, watching.items, history.entries, media.rows],
   );
   // "Only on my services": each title in Watching and Want is looked up live, a batch at a time.
   const providerIds: number[] = useMemo(() => pickerProviderIds(profile?.streaming_providers), [profile?.streaming_providers]);
@@ -207,7 +219,7 @@ export default function LibraryStageB() {
     });
   }, [openList]);
   const shelfView: Shelf | null = view === 'page' || view === 'lists' ? null : view;
-  const items: LibraryItem[] = openList ? listItems : shelfView ? page[shelfView] : NO_ROWS;
+  const items: LibraryEntry[] = openList ? listItems : shelfView ? page[shelfView] : NO_ROWS;
 
   // ── Pin to Home (Premium) ──
   const homeLayout = useHomeLayout({ userId, saved: profile?.home_layout, onPersisted: refreshProfile });
@@ -283,15 +295,22 @@ export default function LibraryStageB() {
   const unsave = (item: LibraryItem) => {
     void watchlist.toggle({ id: item.tmdbId, media_type: item.mediaType, title: item.title, poster_path: item.posterPath }, { source: 'library' });
   };
-  const open = (item: LibraryItem) => openPanel(item.tmdbId, item.mediaType);
-  const tiles = (rows: LibraryItem[]): ShelfTile[] => rows.slice(0, ROW_LIMIT).map(item => ({
+  // A book, game, anime or manga has no TMDB id: it opens its own page.
+  const open = (item: LibraryEntry) => {
+    if (isCatalog(item)) router.push({ pathname: '/(app)/media/[id]', params: { id: item.mediaItemId } } as unknown as Href);
+    else openPanel(item.tmdbId, item.mediaType);
+  };
+  // Only a movie or show has the bookmark here; a catalog title is changed on its own page.
+  const unsaveFor = (item: LibraryEntry) => (canUnsave && !isCatalog(item) ? () => unsave(item) : null);
+  const tiles = (rows: LibraryEntry[]): ShelfTile[] => rows.slice(0, ROW_LIMIT).map(item => ({
     key: item.key,
     title: item.title,
     posterPath: item.posterPath,
+    artUri: isCatalog(item) ? item.coverUrl : undefined,
     label: KIND_NAMES[item.kind],
     caption: PG.caption(KIND_NAMES[item.kind], item.year),
     onOpen: () => open(item),
-    artworkOf: { id: item.tmdbId, mediaType: item.mediaType },
+    artworkOf: isCatalog(item) ? undefined : { id: item.tmdbId, mediaType: item.mediaType },
   }));
 
   const cardWidth = Math.floor((width - spacing.lg * 2 - spacing.md * (COLUMNS - 1)) / COLUMNS);
@@ -576,13 +595,13 @@ export default function LibraryStageB() {
             ) : prefs.view === 'grid' ? (
               <View style={styles.grid}>
                 {items.map(item => (
-                  <GridCard key={item.key} item={item} width={cardWidth} onOpen={() => open(item)} onUnsave={canUnsave ? () => unsave(item) : null} styles={styles} colors={colors} />
+                  <GridCard key={item.key} item={item} width={cardWidth} onOpen={() => open(item)} onUnsave={unsaveFor(item)} styles={styles} colors={colors} />
                 ))}
               </View>
             ) : (
               <View>
                 {items.map(item => (
-                  <Row key={item.key} item={item} onOpen={() => open(item)} onUnsave={canUnsave ? () => unsave(item) : null} styles={styles} colors={colors} />
+                  <Row key={item.key} item={item} onOpen={() => open(item)} onUnsave={unsaveFor(item)} styles={styles} colors={colors} />
                 ))}
               </View>
             )}
@@ -710,11 +729,17 @@ function EmptyNote({ empty, onAction, styles }: { empty: Empty; onAction?: (() =
   );
 }
 
+// A catalog title's cover is a whole address (coverUrl), not a TMDB path.
+// `chosen`: a Premium viewer's own poster for a movie or show (custom artwork).
+const coverOf = (item: LibraryEntry, small: boolean, chosen: string | null = null) => (isCatalog(item)
+  ? (small ? coverThumbUrl(item.coverUrl) : item.coverUrl) || null
+  : posterUrl(chosen || item.posterPath, small ? 'w92' : 'w342'));
+
 function GridCard({ item, width, onOpen, onUnsave, styles, colors }: {
-  item: LibraryItem; width: number; onOpen: () => void; onUnsave: (() => void) | null; styles: Styles; colors: Palette;
+  item: LibraryEntry; width: number; onOpen: () => void; onUnsave: (() => void) | null; styles: Styles; colors: Palette;
 }) {
   const art = useUserArtwork();
-  const img = posterUrl(art.path(item.mediaType, item.tmdbId, 'poster') || item.posterPath, 'w342');
+  const img = coverOf(item, false, isCatalog(item) ? null : art.path(item.mediaType, item.tmdbId, 'poster'));
   return (
     <View style={{ width }}>
       <View>
@@ -739,10 +764,10 @@ function GridCard({ item, width, onOpen, onUnsave, styles, colors }: {
 }
 
 function Row({ item, onOpen, onUnsave, styles, colors }: {
-  item: LibraryItem; onOpen: () => void; onUnsave: (() => void) | null; styles: Styles; colors: Palette;
+  item: LibraryEntry; onOpen: () => void; onUnsave: (() => void) | null; styles: Styles; colors: Palette;
 }) {
   const art = useUserArtwork();
-  const img = posterUrl(art.path(item.mediaType, item.tmdbId, 'poster') || item.posterPath, 'w92');
+  const img = coverOf(item, true, isCatalog(item) ? null : art.path(item.mediaType, item.tmdbId, 'poster'));
   return (
     <View style={styles.row}>
       <TouchableOpacity style={styles.rowMain} activeOpacity={0.7} onPress={onOpen} accessibilityRole="button" accessibilityLabel={L.open(item.title)}>

@@ -16,7 +16,7 @@ export const SETTINGS_VIEW = {
       account: { title: 'Profile & account', description: 'Your identity, appearance and email preferences.' },
       viewing: { title: 'Viewing', description: 'Shape what you see, and where you can watch it.' },
       connections: { title: 'Connections', description: 'Your sources and your calendar.' },
-      billing: { title: 'Billing', description: 'Your plan, your subscription, and a little support.' },
+      billing: { title: 'Billing', description: 'Your plan and your subscription.' },
       privacy: { title: 'Data & privacy', description: 'Control your visibility and take your data with you.' },
       help: { title: 'Help & about', description: 'Help with Plot, and the people behind the data.' },
     },

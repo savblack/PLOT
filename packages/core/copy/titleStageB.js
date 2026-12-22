@@ -11,6 +11,7 @@ import { MEDIA_PANEL } from './mediaPanel.js';
 import { ONBOARDING_FLOW } from './onboardingFlow.js';
 import { PEOPLE } from './people.js';
 import { PLANS_PAGE } from './plansPage.js';
+import { PRIVATE_NOTES } from './privateNotes.js';
 import { SEARCH_STAGE_B } from './searchStageB.js';
 import { TONIGHT_PICKER } from './tonightPicker.js';
 
@@ -53,6 +54,22 @@ export const TITLE_STAGE_B = {
   cancel: COMMON.cancel,
   done: COMMON.done,
 
+  // The private note: any title, watched or not, and nobody else can read it.
+  addNote: PRIVATE_NOTES.add,
+  editNote: PRIVATE_NOTES.edit,
+  noteTitle: PRIVATE_NOTES.label,
+  notePrivacy: PRIVATE_NOTES.privacy,
+  notePlaceholder: PRIVATE_NOTES.placeholder,
+  noteSave: PRIVATE_NOTES.save,
+  noteTooLong: PRIVATE_NOTES.tooLong,
+  noteReload: PRIVATE_NOTES.reload,
+  // What is left of the limit, for a screen reader: "120 characters left".
+  charactersLeft: (n) => (n === 1 ? '1 character left' : `${n} characters left`),
+
+  // The trailer.
+  trailer: MEDIA_PANEL.trailerFallback,
+  playTrailer: 'Play trailer',
+
   // The "more" menu.
   addToList: MEDIA.addToList,
   removeFromWatchlist: MEDIA.removeFromWatchlist,
@@ -90,6 +107,7 @@ export const TITLE_STAGE_B = {
   unmarkEpisode: (n) => `Mark episode ${n} unwatched`,
   episodesError: MEDIA_PANEL.episodesLoadError,
   noEpisodes: MEDIA_PANEL.noEpisodesAvailable,
+  episodeRatings: MEDIA_PANEL.episodeRatingsTitle,
 
   // More like this.
   moreLikeThis: MEDIA_PANEL.moreLikeThis,
