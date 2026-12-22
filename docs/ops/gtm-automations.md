@@ -507,7 +507,7 @@ These exist, and they are easy to mistake for the homepage automation.
 | [`marketing/lib/images.mjs`](../../marketing/lib/images.mjs) | Picks the plain TMDB still used as the article hero | Same batch |
 | [`marketing/assets/render-png.mjs`](../../marketing/assets/render-png.mjs) | Rasterises Instagram profile SVGs to PNG | By hand |
 | [`marketing/assets/render-cover.mjs`](../../marketing/assets/render-cover.mjs) | Rasterises X header SVGs to PNG | By hand |
-| [`scripts/generate-og-image.mjs`](../../scripts/generate-og-image.mjs) | Builds the default 1200×630 share card (poster wall) into both `apps/website/og-image.png` and `apps/web/public/og-image.png`. Needs `TMDB_API_KEY` | By hand |
+| [`scripts/generate-og-image.mjs`](../../scripts/generate-og-image.mjs) | Builds the default 1200×630 share card (pink panel, headline, Library card; no artwork) into both `apps/website/og-image.png` and `apps/web/public/og-image.png`. No key needed; `--coming-up` swaps in the Coming up row | By hand |
 
 The weekly homepage refresh is section 8, not these.
 

@@ -5,19 +5,29 @@
 // One design, two outputs, so the cards cannot drift apart again (they had:
 // different tagline, different layout, "movie" vs "film").
 //
-// Design: a tilted wall of real film and TV posters under a dark scrim, with
-// the wordmark and tagline on top. Same ink and accent as the rendered title
-// and profile cards in supabase/functions/og-card.
+// Design (Dec 2026): no artwork at all. The poster wall it replaced baked about
+// twenty studio posters into a file we host, which is a copyright risk. This is
+// built only from Plot's own pieces: the site footer's pink panel on the cream
+// page, the wordmark ghosted up the left edge (as on the Story share cards),
+// the headline, a sage "48 · This year finished" stat in the share-card style,
+// and a cut-down Library card (titles as text, progress bars, a star rating).
 //
-// Usage: TMDB_API_KEY=… node scripts/generate-og-image.mjs
-// Posters are fetched from TMDB at generation time and embedded in the page
-// that gets screenshotted, so the PNG is the only artefact committed.
+// It is designed for small previews first: iMessage, X and Slack show it at
+// roughly 300 to 500px wide, so nothing in the 1200px master is under 26px.
+// The wordmark, the whole headline and part of the stat and card sit inside
+// the centre 630px, so a square crop still carries the message.
+//
+// Usage: node scripts/generate-og-image.mjs [--coming-up]
+//   --coming-up  swaps the Library card's first row for a "Coming up" row
+//                (FRI 9 · Severance · New episode) overlapping its foot.
+// No API key needed. The fonts are the self-hosted files, inlined.
 import { chromium } from 'playwright';
 import sharp from 'sharp';
 import { fileURLToPath } from 'node:url';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { wordmarkSvg } from '../packages/core/wordmark.js';
+import { colors, radii } from '../packages/core/tokens.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUTS = [
@@ -25,91 +35,97 @@ const OUTS = [
   path.join(ROOT, 'apps', 'web', 'public', 'og-image.png'),
 ];
 const FONTS_DIR = path.join(ROOT, 'apps', 'web', 'public', 'fonts');
+const COMING_UP = process.argv.includes('--coming-up');
 
-// Mixed on purpose: recent and classic, film and series, so the wall reads as
-// "everything you've watched" rather than one genre. Order matters: it is laid
-// out column by column, so neighbours are chosen to vary in colour.
-//
-// Titles, not TMDB ids: ids are opaque, and a remembered one silently returns
-// the wrong title (AGENTS.md). Each is resolved by search and must match on
-// name and year, or the script stops rather than ship the wrong poster.
-const TITLES = [
-  ['movie', 'Parasite', 2019], ['tv', 'The Bear', 2022], ['movie', 'Dune', 2021], ['movie', 'Past Lives', 2023],
-  ['tv', 'Severance', 2022], ['movie', 'Everything Everywhere All at Once', 2022], ['movie', 'Oppenheimer', 2023], ['tv', 'Succession', 2018],
-  ['movie', 'Spirited Away', 2001], ['movie', 'Mad Max: Fury Road', 2015], ['tv', 'Breaking Bad', 2008], ['movie', 'Barbie', 2023],
-  ['movie', 'Fight Club', 1999], ['movie', 'Whiplash', 2014], ['movie', 'Blade Runner 2049', 2017], ['movie', 'Pulp Fiction', 1994],
-  ['movie', 'Aftersun', 2022], ['movie', 'Challengers', 2024], ['movie', 'Inception', 2010], ['tv', 'The Last of Us', 2023],
-];
-
-const KEY = process.env.TMDB_API_KEY;
-if (!KEY) { console.error('Set TMDB_API_KEY (see .env).'); process.exit(1); }
-const isV4 = KEY.startsWith('eyJ');
-const tmdb = (route, params) => {
-  const url = new URL(`https://api.themoviedb.org/3/${route}`);
-  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
-  if (!isV4) url.searchParams.set('api_key', KEY);
-  return fetch(url, isV4 ? { headers: { Authorization: `Bearer ${KEY}` } } : undefined).then((r) => r.json());
-};
-
-async function poster([type, title, year]) {
-  const { results = [] } = await tmdb(`search/${type}`, { query: title });
-  const norm = (t) => String(t || '').toLowerCase();
-  const hit = results.find((r) => norm(r.title || r.name) === norm(title)
-    && String(r.release_date || r.first_air_date || '').startsWith(String(year)) && r.poster_path);
-  if (!hit) throw new Error(`No TMDB ${type} match for "${title}" (${year})`);
-  console.log(`  ${type} "${hit.title || hit.name}" ${year} -> ${hit.id}`);
-  const buf = Buffer.from(await (await fetch(`https://image.tmdb.org/t/p/w342${hit.poster_path}`)).arrayBuffer());
-  return `data:image/jpeg;base64,${buf.toString('base64')}`;
-}
-const posters = await Promise.all(TITLES.map(poster));
+const c = colors.light;
+// Marketing-only surfaces from apps/website/theme.css (not in tokens.js): the
+// footer panel and the wordmark texture drawn on it.
+const FOOTER_BG = '#ffd3ea';
+const FOOTER_MARK = '#ffbcdf';
+// The site's lifted card (theme.css --card) and hairline (--rule).
+const CARD = '#fffaf3';
+const RULE = 'rgba(41,41,36,0.12)';
+// Text on the sage share-card ground (ShareCard.css --sc-on-second).
+const ON_SAGE_LABEL = '#3F4C1E';
 
 // page.setContent() never navigates, so font URLs cannot resolve — embed the
 // same files apps/web self-hosts.
 const font = (file) => `data:font/ttf;base64,${readFileSync(path.join(FONTS_DIR, file)).toString('base64')}`;
 
-// 9 columns of 4, cycling the 20 posters with a different offset per column so
-// no poster sits next to itself. Alternate columns drop by half a poster.
-const COLS = 9;
-const column = (c) => Array.from({ length: 4 }, (_, r) => posters[(c * 7 + r * 5) % posters.length]);
-const wall = Array.from({ length: COLS }, (_, c) =>
-  `<div class="col" style="margin-top:${c % 2 ? 118 : 0}px">${column(c).map((src) => `<img src="${src}">`).join('')}</div>`).join('');
+const STAR = 'M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z';
+const star = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="${STAR}"/></svg>`;
+const halfStar = `<svg viewBox="0 0 24 24"><defs><clipPath id="h"><rect width="12" height="24"/></clipPath></defs><path d="${STAR}" fill="currentColor" opacity=".22"/><path clip-path="url(#h)" d="${STAR}" fill="currentColor"/></svg>`;
+
+// Well-known titles as text only, one per kind of media. No artwork.
+const progressRow = (title, value, meta, pct) =>
+  `<div class="row"><div class="top"><b>${title}</b><em>${value}</em></div><small>${meta}</small><div class="bar"><i style="width:${pct}%"></i></div></div>`;
+const rows = [
+  ...(COMING_UP ? [] : [progressRow('Severance', 'S02E06', 'TV show · Watching', 60)]),
+  progressRow('Dune', '62%', 'Book · Reading', 62),
+  `<div class="row"><div class="top"><b>Arrival</b><span class="stars">${star.repeat(4)}${halfStar}</span></div><small>Movie · Watched</small></div>`,
+].join('');
+const comingUp = COMING_UP
+  ? '<div class="up"><span class="date"><span class="dow">FRI</span><span class="day">9</span></span><span><b>Severance</b><small>New episode</small></span></div>'
+  : '';
 
 const html = `<!DOCTYPE html>
 <html><head><meta charset="UTF-8"><style>
   @font-face { font-family: 'Gabarito'; src: url(${font('Gabarito-Bold.ttf')}) format('truetype'); font-weight: 700; }
-  @font-face { font-family: 'DM Sans'; src: url(${font('DMSans-Medium.ttf')}) format('truetype'); font-weight: 500; }
+  @font-face { font-family: 'DM Sans'; src: url(${font('DMSans-Variable.ttf')}) format('truetype'); font-weight: 100 900; }
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  body { width: 1200px; height: 630px; background: #0c0c0c; position: relative; overflow: hidden; }
-  .wall { position: absolute; left: 50%; top: 50%; display: flex; gap: 14px; transform: translate(-50%, -50%) rotate(-9deg) scale(1.08); }
-  .col { display: flex; flex-direction: column; gap: 14px; }
-  .col img { width: 168px; height: 252px; border-radius: 10px; object-fit: cover; display: block; border: 1px solid rgba(255,255,255,0.1); }
-  .scrim { position: absolute; inset: 0;
-    background:
-      radial-gradient(ellipse 620px 330px at 50% 50%, rgba(12,12,12,0.96) 0%, rgba(12,12,12,0.88) 55%, rgba(12,12,12,0) 100%),
-      linear-gradient(180deg, rgba(12,12,12,0.55) 0%, rgba(12,12,12,0.35) 50%, rgba(12,12,12,0.7) 100%); }
-  .stack { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-  .wordmark { color: #fafafa; font-size: 190px; line-height: 1; }
-  .rule { margin-top: 38px; width: 72px; height: 6px; border-radius: 3px; background: #F06A88; }
-  .tagline { margin-top: 30px; font-family: 'DM Sans', sans-serif; font-weight: 500; font-size: 30px; color: #d9d7ce; white-space: nowrap; }
+  body { width: 1200px; height: 630px; overflow: hidden; background: ${c.bg}; color: ${c.textPrimary}; font-family: 'DM Sans', sans-serif; -webkit-font-smoothing: antialiased; }
+  .page { height: 630px; padding: 20px; }
+  .panel { position: relative; height: 100%; border-radius: ${radii.md}px; background: ${FOOTER_BG}; overflow: hidden; }
+  /* The wordmark up the left edge, clear of the headline column. */
+  .ghost { position: absolute; width: 600px; left: -204px; top: 50%; transform: translateY(-50%) rotate(-90deg); color: ${FOOTER_MARK}; }
+  .ghost svg, .wm svg { display: block; width: 100%; height: auto; }
+  .copy { position: absolute; left: 295px; top: 40px; }
+  .wm { width: 132px; margin-bottom: 30px; }
+  h1 { font-family: 'Gabarito', sans-serif; font-weight: 700; font-size: 80px; line-height: 0.92; letter-spacing: -0.04em; }
+  .stat { position: absolute; left: 295px; top: 420px; width: 400px; display: flex; align-items: center; gap: 22px; padding: 20px 26px; border-radius: ${radii.md}px; background: ${c.accentSecondaryFill}; color: ${c.onAccentSecondaryFill}; }
+  .stat .n { font: 700 104px/0.85 'Gabarito', sans-serif; letter-spacing: -0.04em; }
+  .stat .lab { display: block; font: 700 26px/1 'DM Sans', sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: ${ON_SAGE_LABEL}; }
+  .stat .s { display: block; margin-top: 8px; font: 500 30px/1.1 'DM Sans', sans-serif; }
+  .lib { position: absolute; left: 770px; top: 40px; width: 390px; min-height: 620px; padding: 28px 30px; border-radius: ${radii.lg}px; background: ${CARD}; }
+  .lib > strong { display: block; margin-bottom: 8px; font: 700 40px/1 'Gabarito', sans-serif; letter-spacing: -0.02em; }
+  .row { padding: 20px 0 22px; border-top: 2px solid ${RULE}; }
+  .row:first-of-type { border-top: 0; }
+  .top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .row b { font: 700 34px/1.1 'Gabarito', sans-serif; letter-spacing: -0.02em; white-space: nowrap; }
+  .row em { font: 600 28px/1 'DM Sans', sans-serif; font-style: normal; color: ${c.textSecondary}; white-space: nowrap; }
+  .row small { display: block; margin-top: 6px; font: 500 26px/1.2 'DM Sans', sans-serif; color: ${c.textSecondary}; white-space: nowrap; }
+  .bar { margin-top: 14px; height: 10px; border-radius: 5px; overflow: hidden; background: ${c.borderStrong}; }
+  .bar i { display: block; height: 100%; border-radius: 5px; background: ${c.accent}; }
+  .stars { display: flex; gap: 3px; color: ${c.rating}; }
+  .stars svg { width: 26px; height: 26px; }
+  /* The one shadow (--shadow-overlay): the row sits over the Library card. */
+  .up { position: absolute; left: 744px; top: 458px; width: 416px; display: flex; align-items: center; gap: 18px; padding: 18px 22px; border-radius: ${radii.md}px; background: ${CARD}; box-shadow: 0 2px 8px rgba(0,0,0,0.12); }
+  .date { width: 64px; flex-shrink: 0; text-align: center; line-height: 1; }
+  .dow { display: block; font: 700 26px/1 'DM Sans', sans-serif; letter-spacing: 0.06em; color: ${c.accentText}; }
+  .day { display: block; margin-top: 4px; font: 700 48px/0.9 'Gabarito', sans-serif; }
+  .up b { display: block; font: 700 34px/1.05 'Gabarito', sans-serif; letter-spacing: -0.02em; }
+  .up small { display: block; margin-top: 4px; font: 500 26px/1.2 'DM Sans', sans-serif; color: ${c.textSecondary}; }
 </style></head><body>
-  <div class="wall">${wall}</div>
-  <div class="scrim"></div>
-  <div class="stack">
-    <div class="wordmark">${wordmarkSvg({ style: 'display:block;height:.871em;width:1.568em', label: null })}</div>
-    <div class="rule"></div>
-    <div class="tagline">Your film &amp; TV companion</div>
-  </div>
+  <div class="page"><div class="panel">
+    <div class="ghost">${wordmarkSvg({ label: null })}</div>
+    <div class="copy">
+      <div class="wm">${wordmarkSvg({ label: null })}</div>
+      <h1>Everything<br>you track.<br>One place.</h1>
+    </div>
+    <div class="stat"><span class="n">48</span><span><span class="lab">This year</span><span class="s">finished</span></span></div>
+    <div class="lib"><strong>My Library</strong>${rows}</div>
+    ${comingUp}
+  </div></div>
 </body></html>`;
 
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
 const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 });
 await page.setContent(html, { waitUntil: 'networkidle' });
 await page.evaluate(() => document.fonts.ready);
-// A full-colour PNG of this is ~870KB. WhatsApp drops link previews whose image
-// is much over 300KB, so quantise to a palette: ~270KB, visually identical on
-// this dark, scrimmed artwork.
+// WhatsApp drops link previews whose image is much over 300KB, so quantise to
+// a palette. The card is flat colour, so this costs nothing visible.
 const shot = await page.screenshot({ type: 'png' });
-const small = await sharp(shot).png({ palette: true, quality: 80, effort: 10, dither: 1.0 }).toBuffer();
+const small = await sharp(shot).png({ palette: true, quality: 90, effort: 10 }).toBuffer();
 for (const out of OUTS) {
   writeFileSync(out, small);
   console.log(`Wrote ${path.relative(ROOT, out)} (${Math.round(small.length / 1024)}KB)`);
