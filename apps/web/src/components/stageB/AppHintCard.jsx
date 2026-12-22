@@ -84,7 +84,8 @@ export default function AppHintCard({ settled, titlesCount, setupShowing, alerts
   }, state);
   if (!hint) return null;
 
-  const used = () => { save(markAppHintDone(state, hint.id)); reportHintUsed(hint.id, 'web'); };
+  // Used or put away, it is today's tip: no other shows until tomorrow (core).
+  const used = () => { save(markAppHintDone(state, hint.id, { now: Date.now() })); reportHintUsed(hint.id, 'web'); };
   const onAction = async () => {
     switch (hint.target) {
       case 'themes': navigate('/settings/themes'); used(); break;
@@ -107,5 +108,5 @@ export default function AppHintCard({ settled, titlesCount, setupShowing, alerts
       default: break;
     }
   };
-  return <AppHintCardView hint={hint} busy={busy} onAction={onAction} onDismiss={() => save(dismissAppHint(state, hint.id))} />;
+  return <AppHintCardView hint={hint} busy={busy} onAction={onAction} onDismiss={() => save(dismissAppHint(state, hint.id, { now: Date.now() }))} />;
 }
