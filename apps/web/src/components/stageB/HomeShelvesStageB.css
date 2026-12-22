@@ -115,3 +115,9 @@
 
 /* Customize Home: a compact button above the shelves, on the right. */
 .hs-customize { display: flex; justify-content: flex-end; }
+
+/* Pinned shelves sit at the top of Home, under Up next (the shelves are
+   siblings of the page's own sections, so order places them). */
+.hb-page--returning > * { order: 3; }
+.hb-page--returning > :is(.hb-greeting, .tr-notice, .hb-setup, .hb-upnext) { order: 1; }
+.hb-page--returning > .hs-pinned { order: 2; }

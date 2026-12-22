@@ -53,10 +53,10 @@ function Rail({ children }) {
   return <div className="hs-rail">{children}</div>;
 }
 
-function PosterShelf({ id, title, sub, items, cards }) {
+function PosterShelf({ id, title, sub, items, cards, className = '' }) {
   if (!items.length) return null;
   return (
-    <section className="hb-shelf" aria-labelledby={id}>
+    <section className={`hb-shelf${className}`} aria-labelledby={id}>
       <ShelfHeader id={id} title={title} sub={sub} />
       <ul className="hb-rail">
         {items.map(({ item, kind, meta }) => (
@@ -231,9 +231,9 @@ export default function HomeShelvesStageBView({ library, shelves, onThisDay, wee
         </div>
       )}
       {pinned.map(shelf => (shelf.items.length ? (
-        <PosterShelf key={shelf.key} id={`hs-pin-${shelf.key}`} title={shelf.label} items={shelf.items} cards={cards} />
+        <PosterShelf key={shelf.key} id={`hs-pin-${shelf.key}`} title={shelf.label} items={shelf.items} cards={cards} className=" hs-pinned" />
       ) : (
-        <section key={shelf.key} className="hb-shelf" aria-labelledby={`hs-pin-${shelf.key}`}>
+        <section key={shelf.key} className="hb-shelf hs-pinned" aria-labelledby={`hs-pin-${shelf.key}`}>
           <ShelfHeader id={`hs-pin-${shelf.key}`} title={shelf.label} />
           <p className="hs-status">{shelf.empty}</p>
         </section>

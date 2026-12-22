@@ -287,7 +287,7 @@ export default function HomeStageBView({ mode, head, kinds, setup, upNext, forYo
       {setup && <SetupCard setup={setup} kinds={kinds} />}
 
       {upNext.rows.length > 0 && (
-        <section className="hb-shelf" aria-labelledby="hb-upnext-title">
+        <section className="hb-shelf hb-upnext" aria-labelledby="hb-upnext-title">
           <ShelfHeader id="hb-upnext-title" title={H.upNext.title} sub={upNext.sub} seeAll={upNext.onSeeAll ? upNext.seeAll : null} onSeeAll={upNext.onSeeAll} />
           <ul className="hb-next-list">
             {upNext.rows.map(row => <UpNextCard key={row.key} row={row} upNext={upNext} />)}
