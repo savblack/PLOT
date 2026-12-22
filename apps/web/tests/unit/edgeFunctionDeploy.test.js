@@ -194,7 +194,18 @@ test('the import graph reaches every shared file some function uses', () => {
   const graph = buildImportGraph(sources);
   const dirs = readdirSync(join(root, 'supabase/functions')).filter((d) => !d.startsWith('_') && statSync(join(root, 'supabase/functions', d)).isDirectory());
   const shared = [...sources.keys()].filter((f) => f.startsWith('supabase/functions/_shared/') && !/\.test\./.test(f));
-  const UNUSED = new Set([]);
+  // Not dead: these four are the copy contract and its date helpers, which
+  // the Node marketing pipeline imports (marketing/copy/schema.mjs,
+  // marketing/lib/dates.mjs, marketing/publish/payload.mjs). They live here
+  // because the Notion review functions used to share them. Since those were
+  // removed on 2026-12-22 no edge function imports them, so a change to one
+  // deploys nothing, which is correct.
+  const UNUSED = new Set([
+    'supabase/functions/_shared/articleRules.js',
+    'supabase/functions/_shared/copySchema.js',
+    'supabase/functions/_shared/etTime.js',
+    'supabase/functions/_shared/reviewTitle.js',
+  ]);
   const unreached = shared.filter((f) => !UNUSED.has(f) && functionsReaching(graph, [f], dirs).length === 0);
   assert.deepEqual(unreached, [], 'the planner cannot see which function uses these; teach buildImportGraph the import form, or list them as UNUSED');
 });

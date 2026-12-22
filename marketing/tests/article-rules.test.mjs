@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { articleErrors, socialErrors } from '../../supabase/functions/_shared/articleRules.js';
 import { formatWeekRange } from '../lib/dates.mjs';
 import { validateCopy, validateConversation, validateGuide } from '../copy/schema.mjs';
-import { rescheduledSlug } from '../../supabase/functions/_shared/postSlug.js';
 
 const body = (...paras) => ({ page_title: 'A headline', page_body: paras });
 
@@ -218,14 +217,6 @@ test('formatWeekRange never emits a dash', () => {
   assert.equal(formatWeekRange('2026-06-15', '2026-06-21'), 'June 15 to 21');
   assert.equal(formatWeekRange('2026-06-28', '2026-07-04'), 'June 28 to July 4');
   assert.deepEqual(socialErrors({ x: `All landing ${formatWeekRange('2026-06-01', '2026-06-07')}.` }), []);
-});
-
-test('an unpublished reschedule moves the slug date; a live one does not', () => {
-  assert.equal(rescheduledSlug('minions-monsters-is-now-available-2026-08-11', 'approved', '2026-08-23'), 'minions-monsters-is-now-available-2026-08-23');
-  assert.equal(rescheduledSlug('minions-monsters-is-now-available-2026-08-11', 'needs_review', '2026-08-23'), 'minions-monsters-is-now-available-2026-08-23');
-  assert.equal(rescheduledSlug('minions-monsters-is-now-available-2026-08-11', 'published', '2026-08-23'), 'minions-monsters-is-now-available-2026-08-11');
-  assert.equal(rescheduledSlug('chart', 'approved', '2026-08-23'), 'chart');
-  assert.equal(rescheduledSlug(null, 'planned', '2026-08-23'), null);
 });
 
 test('rejects the monthly "New on [service] in [month]:" headline formula', () => {

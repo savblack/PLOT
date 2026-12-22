@@ -104,13 +104,7 @@ jobs:
               fi
             done
 
-      - name: Alert on failure
-        if: failure()
-        env:
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          ADMIN_EMAIL: ${{ secrets.MARKETING_ADMIN_EMAIL }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          WORKFLOW_NAME: storage-backup
-          ALERT_SUBJECT: 'Plot: weekly STORAGE BACKUP failed'
-          FAILURE_NOTE: 'Avatar and marketing files were not archived to R2. The database dump does not contain object bytes, so these files are unrecoverable without this job.'
-        run: bash .github/scripts/marketing-alert.sh
+      # No alert step. A failed run shows in the weekly report, and the
+      # backup-heartbeat Worker sends the urgent email the next morning if no
+      # fresh backup is in R2. It checks the stored file, from outside GitHub,
+      # so it also catches a run that never started (2026-08-14).

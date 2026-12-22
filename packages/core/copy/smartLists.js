@@ -4,6 +4,7 @@
 // those from there rather than repeating them here.
 import { TONIGHT_PICKER } from './tonightPicker.js';
 import { COMMON } from './common.js';
+import { MEDIA } from './media.js';
 
 export const SMART_LISTS = Object.freeze({
   newSmartList: 'New smart list',
@@ -16,7 +17,7 @@ export const SMART_LISTS = Object.freeze({
     watchlist: { label: TONIGHT_PICKER.summary.watchlist, hint: 'Titles you’ve saved' },
     history: { label: 'My history', hint: 'Titles you’ve watched' },
   },
-  typeLabel: 'Type',
+  typeLabel: MEDIA.typeHeading,
   types: { any: 'Movies and TV', movie: 'Movies', tv: 'TV' },
   genresLabel: 'Genres',
   genresHint: 'Any of these. Leave them all off for every genre.',

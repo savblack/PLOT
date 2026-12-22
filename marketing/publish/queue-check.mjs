@@ -26,7 +26,8 @@ const arg = (name, fallback) => {
   return hit ? hit.slice(name.length + 3) : fallback;
 };
 
-// Counts as queued: still to be looked at, or cleared and waiting for its day.
+// Counts as queued: approved and waiting for its day (or a needs_review row
+// left over from before 2026-12-22, whose social posts still go out).
 // Anything else (published, vetoed, failed, skipped) says nothing about whether
 // there is content coming.
 const QUEUED_STATUSES = ['needs_review', 'approved'];
@@ -56,17 +57,15 @@ const main = async () => {
     console.log(`  ${String(r.scheduled_for).slice(0, 16)}  ${r.status.padEnd(13)} ${r.post_type}`);
   }
 
-  // Approved-but-nothing-to-review is fine. Nothing at all is not.
   const empty = rows.length === 0;
   if (empty) {
-    console.log('\nNothing is queued. Either the weekly batch did not run, or its posts were all rejected.');
+    console.log('\nNothing is queued. Either the weekly batch did not run, or every post failed its checks.');
   }
-  // Approval now governs the WEBSITE ARTICLE only — the social posts are already
-  // scheduled in Buffer and go out whether or not a card was ever touched. So
-  // this is no longer "nothing will publish"; it is "/whats-on will stay empty
-  // while the socials run", which is a different and much odder failure to be in.
+  // 'approved' is what puts an ARTICLE on /whats-on. The batch approves each
+  // post as it renders, so a queue with nothing approved is all leftovers from
+  // the old review flow: their social posts go out, and no article appears.
   if (!empty && !byStatus.approved) {
-    console.log('\nNothing is approved — the social posts will still go out from Buffer, but no article will appear on /whats-on.');
+    console.log('\nNothing is approved, so no article will appear on /whats-on. These rows predate 2026-12-22, when articles stopped needing approval.');
   }
 
   if (process.env.GITHUB_OUTPUT) {

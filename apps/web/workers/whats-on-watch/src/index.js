@@ -12,13 +12,15 @@
  * "Broken" is decided by classifyWhatsOn from scripts/lib/whatsOnHealth.mjs.
  *
  * One email per change, not one per run. The last state is kept in KV, so an
- * outage sends one "down" email, a reminder every REMIND_HOURS while it lasts,
- * and one "recovered" email. A run where Cloudflare refused every attempt
- * ("blocked") says nothing about the page and leaves the state alone; if the
- * watcher stays blind for BLIND_HOURS it says so once, since a watcher that
- * cannot see is otherwise indistinguishable from a healthy page.
+ * outage sends one urgent email when it starts and one when it clears
+ * (supabase/functions/_shared/urgentEmail.js). `decide` still marks a reminder
+ * every REMIND_HOURS, and a "blind" alert when Cloudflare has refused every
+ * attempt for BLIND_HOURS; since 2026-12-22 those are logged and stored, not
+ * emailed. A run where Cloudflare refused every attempt ("blocked") says
+ * nothing about the page and leaves the state alone.
  */
 import { classifyWhatsOn } from '../../../../../scripts/lib/whatsOnHealth.mjs';
+import { sendUrgentEmail, urgentEmail } from '../../../../../supabase/functions/_shared/urgentEmail.js';
 
 const STATE_KEY = 'state';
 const HOUR = 36e5;
@@ -119,65 +121,63 @@ const duration = (ms) => {
   return mins < 90 ? `${mins} minutes` : `${(mins / 60).toFixed(1)} hours`;
 };
 
-/** Subject and body for each email. Exported for tests (copy rules: no em dashes). */
-export function emailContent(email, { url, now }) {
-  const page = `<a href="${url}">${url}</a>`;
+/**
+ * The urgent email for one alert, as the plain-text parts urgentEmail() takes,
+ * or null when the alert must stay silent. Urgent: the page stopped showing
+ * articles to visitors, and the page came back. Silent: reminders while it
+ * lasts (she has been told) and a watcher that cannot see ("blind"); both are
+ * still logged and stored. Exported for tests.
+ */
+export function urgentParts(email, { url, now }) {
+  const page = String(url || '').replace(/^https?:\/\//, '');
   switch (email.kind) {
     case 'down':
       return {
-        subject: "Plot: What's On is not showing articles",
-        html:
-          `<p><strong>${page} is not showing articles:</strong> ${email.reason}.</p>` +
-          '<p>It stayed that way across several attempts a minute apart, so this is not a single blip.</p>' +
-          '<p>First checks: a 503 "briefly unavailable" page means a database read is failing (check Supabase status and the marketing-feed logs). ' +
-          'The empty state on a 200 means the read worked but found no visible posts (check <code>marketing_posts</code>). ' +
-          'Posters on the backend but not on the site means a stale cached copy, which expires within the hour.</p>' +
-          "<p>You'll get one more email when it recovers, and a reminder every few hours while it lasts.</p>",
-      };
-    case 'reminder':
-      return {
-        subject: "Plot: What's On is still not showing articles",
-        html: `<p>${page} has not shown articles for ${duration(now - email.since)}. Latest: ${email.reason}.</p>`,
+        headline: "the What's On page is not showing articles",
+        happened: `${page} is not showing any articles to visitors. It stayed that way across several tries a minute apart.`,
+        users: 'Yes, anyone who visits that page sees an empty or error page. The app itself is not affected.',
+        todo:
+          'Nothing yet. You will get one email when the page is back. If that email has not arrived within two hours, ' +
+          'ask an agent to look and forward them this email.',
+        detail:
+          `${email.reason}. A 503 "briefly unavailable" page means a database read is failing (Supabase status, marketing-feed logs). ` +
+          'The empty state on a 200 means the read worked but found no visible posts (marketing_posts). ' +
+          'Posters on the backend but not on the site means a stale cached copy, which expires within the hour.',
+        link: url,
+        linkLabel: 'Open the page',
       };
     case 'recovered':
       return {
-        subject: "Plot: What's On is back",
-        html: `<p>${page} is showing articles again (${email.reason}). It was down for about ${duration(now - email.since)}.</p>`,
-      };
-    case 'blind':
-      return {
-        subject: "Plot: the What's On watcher can't see the page",
-        html:
-          `<p>For ${duration(now - email.since)}, Cloudflare has refused every attempt the watcher made to load ${page} (${email.reason}).</p>` +
-          '<p>This is not an outage signal, but until it clears an outage would go unnoticed. ' +
-          'Allow the user agent <code>plot-whats-on-watch</code> through Security, WAF for <code>/whats-on</code>.</p>',
+        headline: "the What's On page is showing articles again",
+        happened: `${page} is showing articles again. It was not showing them for about ${duration(now - email.since)}.`,
+        users: 'Not any more.',
+        automatic: 'Nothing more.',
+        detail: email.reason,
       };
     case 'test':
       return {
-        subject: "Plot: What's On watcher test email",
-        html: `<p>This is a test from the What's On watcher. Alerts for ${page} will arrive from this address.</p>`,
+        headline: "this is only a test (What's On watcher)",
+        happened: "Someone asked the What's On watcher to send a test email. Nothing is wrong.",
+        users: 'No.',
+        automatic: 'Nothing. Real urgent emails arrive from this address, laid out like this one.',
       };
+    case 'reminder':
+    case 'blind':
+      return null;
     default:
       throw new Error(`unknown email kind ${email.kind}`);
   }
 }
 
-async function sendEmail(env, email, now) {
-  if (!env.RESEND_API_KEY) {
-    console.error("WHAT'S ON WATCH wanted to email and RESEND_API_KEY is unset:", JSON.stringify(email));
-    return { sent: false, error: 'RESEND_API_KEY unset' };
-  }
-  const { subject, html } = emailContent(email, { url: env.URL, now });
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: env.ALERT_FROM, to: [env.ALERT_EMAIL], subject, html }),
-  });
-  if (!res.ok) {
-    console.error('Resend rejected the email:', res.status, await res.text());
-    return { sent: false, error: `resend ${res.status}` };
-  }
-  return { sent: true };
+/** Subject and body for an alert, or null when it is not urgent. Exported for tests. */
+export function emailContent(email, opts) {
+  const parts = urgentParts(email, opts);
+  return parts ? urgentEmail(parts) : null;
+}
+
+/** One urgent email through Resend, from the parts above. */
+function send(env, parts) {
+  return sendUrgentEmail({ apiKey: env.RESEND_API_KEY, from: env.ALERT_FROM, to: env.ALERT_EMAIL }, parts);
 }
 
 async function run(env) {
@@ -194,11 +194,15 @@ async function run(env) {
   });
 
   let alert = null;
-  if (email) {
-    alert = await sendEmail(env, email, now);
+  const parts = email ? urgentParts(email, { url: env.URL, now }) : null;
+  if (parts) {
+    alert = await send(env, parts);
     // If the email did not go out, keep the old state so the next run tries
     // again rather than recording an alarm nobody received.
     if (!alert.sent) return { verdict, email: email.kind, alert, stored: false };
+  } else if (email) {
+    // A reminder or a blind watcher: not urgent, so logged and stored only.
+    console.log(`what's on watch: ${email.kind}, not urgent, so no email:`, email.reason);
   }
   if (JSON.stringify(next) !== JSON.stringify(prev)) await env.STATE.put(STATE_KEY, JSON.stringify(next));
   return { verdict, email: email?.kind ?? null, alert, stored: true };
@@ -226,7 +230,7 @@ export default {
     }
     const url = new URL(request.url);
     if (url.searchParams.get('test-email') === '1') {
-      return Response.json(await sendEmail(env, { kind: 'test' }, Date.now()));
+      return Response.json(await send(env, urgentParts({ kind: 'test' }, { url: env.URL, now: Date.now() })));
     }
     const result = await run(env);
     return Response.json(result, { status: result.verdict.state === 'broken' ? 503 : 200 });

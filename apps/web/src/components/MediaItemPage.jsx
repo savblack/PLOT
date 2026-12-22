@@ -15,6 +15,7 @@ import { MEDIA_PANEL } from '../copy/mediaPanel.js';
 import Chip, { Tag } from './Chip.jsx';
 import EmptyState from './EmptyState.jsx';
 import LoadingSpinner from './LoadingSpinner.jsx';
+import ReadOnlyLine from './ReadOnlyLine.jsx';
 import StarIcon from './StarIcon.jsx';
 import './MediaItemPage.css';
 
@@ -133,7 +134,7 @@ export function MediaItemDetail({
               {readOnly && (
                 <>
                   {row && <p className="media-item-meta">{statusLabel(item.kind, row.status)}</p>}
-                  <p className="media-item-meta">{FREE_PLAN.readOnly[typeGroupFor(item.kind)] ?? FREE_PLAN.readOnly.any}</p>
+                  <ReadOnlyLine className="media-item-meta" text={FREE_PLAN.readOnly[typeGroupFor(item.kind)] ?? FREE_PLAN.readOnly.any} />
                 </>
               )}
               {!readOnly && <h2 className="media-item-label" id="media-item-status">{row ? MEDIA_ITEM.statusHeading : MEDIA_ITEM.saveHeading}</h2>}
@@ -159,7 +160,7 @@ export function MediaItemDetail({
               )}
               {failed && <p className="media-item-error" role="alert">{MEDIA_ITEM.saveFailed}</p>}
               {row?.id && (
-                <button type="button" className="btn-ghost btn-sm media-item-remove" disabled={busy} onClick={onRemove}>
+                <button type="button" className="btn btn-secondary btn-sm media-item-remove" disabled={busy} onClick={onRemove}>
                   {saving === 'remove' ? MEDIA_ITEM.removing : MEDIA_ITEM.remove}
                 </button>
               )}

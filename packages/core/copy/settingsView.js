@@ -43,9 +43,8 @@ export const SETTINGS_VIEW = {
     freePlan: 'Your plan: Free',
     active: 'Active',
     intro: 'A movie that fits your evening. A new episode you won’t miss.',
-    // Keep this list aligned with PLANS_PAGE.planSummary — SettingsBilling also
-    // reads the plans catalog for price copy so the two surfaces cannot drift.
-    features: ['Unlimited described searches', 'Unlimited and smart lists', 'Live calendar subscription', 'Every theme, in light and dark'],
+    // The plans catalog owns this list, so the two surfaces cannot drift.
+    features: PLANS_PAGE.planSummary,
     cycle: 'Choose your billing cycle',
     monthly: 'Monthly',
     yearly: 'Yearly',
@@ -266,7 +265,8 @@ export const SETTINGS_VIEW = {
   },
 
   premium: {
-    groupTitle: 'plot Premium',
+    // A heading in the text face, not the drawn wordmark, so it is prose casing.
+    groupTitle: PLANS_PAGE.eyebrow,
     youHavePremium: 'You have Plot Premium',
     thankYou: 'Thank you for keeping Plot running',
     opening: 'Opening…',

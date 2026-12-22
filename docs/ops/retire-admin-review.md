@@ -1,7 +1,13 @@
 # Retire the admin desk
 
-Articles are reviewed in Notion (What's On Articles). Social posts are reviewed in Buffer. The hosted
-desk at `admin.theplot.tv` (`supabase/functions/admin-review`) is retired.
+The hosted desk at `admin.theplot.tv` (`supabase/functions/admin-review`) is retired.
+
+**Update, 2026-12-22:** nothing is reviewed any more. Marketing publishes by
+itself (`marketing/REVIEW.md`), and the Notion article board that replaced this
+desk was removed too (`docs/ops/gtm-automations.md`, section 4). The rest of
+this page is the record of the September cutover, when articles moved to
+Notion and captions to Buffer. Read its mentions of Notion review and Buffer
+drafts as history.
 
 **Status:** retired in production (2026-09-22). Code on `main` (#1018). Cutover
 below is done.

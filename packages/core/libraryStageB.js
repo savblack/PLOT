@@ -230,6 +230,21 @@ export function libraryPage(shelves, { kind = 'all', query = '', filters = NO_LI
 }
 
 /**
+ * The page as it is drawn under the "Pick up where you left off" card. With
+ * one show in progress, and that show on the card, the In progress shelf would
+ * only show it a second time, so the shelf is left empty (the page draws no
+ * empty shelf). The total still counts it. Any other page is returned as is.
+ * @param {ReturnType<typeof libraryPage>} page
+ * @param {{ tmdbId: number } | null | undefined} pickUp The show on the card, or nothing when there is no card.
+ * @returns {ReturnType<typeof libraryPage>}
+ */
+export function libraryPageUnderPickUp(page, pickUp) {
+  const [only, ...others] = page.watching;
+  if (!pickUp || !only || others.length > 0) return page;
+  return only.mediaType === 'tv' && only.tmdbId === pickUp.tmdbId ? { ...page, watching: [] } : page;
+}
+
+/**
  * The titles "only on my services" has to look up, in the order the page
  * shows them: Watching, then Want, after every other filter. Empty while the
  * switch is off or a rating filter leaves those shelves empty anyway.

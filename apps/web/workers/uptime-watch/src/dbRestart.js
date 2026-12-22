@@ -1,8 +1,8 @@
 /**
  * Automatic database restart: when the database (REST) check has found the
  * production database not answering for DB_RESTART_AFTER_MINUTES, restart
- * the Supabase project through the Management API, then email and open an
- * `incident` issue saying so.
+ * the Supabase project through the Management API, then send the urgent
+ * email saying so.
  *
  * WHY: production is on Supabase's free plan, a server with about 400 MB of
  * memory. It swaps constantly, uses up its daily Disk IO budget, and then
@@ -30,7 +30,6 @@
  * the five-minute check's result, and the only extra requests go to
  * api.supabase.com, not to the database.
  */
-
 export const SUPABASE_API = 'https://api.supabase.com/v1';
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -161,27 +160,27 @@ export async function maybeRestart(env, { rest, now, state, http = fetch }) {
   };
 }
 
-const escape = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-
-/** Email (and issue) wording. Exported for tests (copy rules: no em dashes). */
+/**
+ * The urgent email for a restart, or for one that failed, as the plain-text
+ * parts urgentEmail() takes. Exported for tests (plain English, no em dashes).
+ */
 export function restartEmail(result, { reason, maxPerDay = 3 }) {
-  const why = escape(reason || '');
   if (result.action === 'restart') {
     return {
-      subject: 'Plot: the database stopped answering, so it was restarted',
-      html:
-        `<p><strong>What happened:</strong> the production database had not answered for ${escape(result.reason.replace(/^not answering for /, ''))} (${why}).</p>` +
-        '<p>The watcher restarted the PLOT Production project in Supabase. It usually answers again within a few minutes. ' +
-        "You'll get the usual email when every check passes.</p>" +
-        '<p>This is the free plan\'s small server running out of memory and Disk IO budget. A restart clears it for a while; ' +
-        `it does not stop it happening again. The watcher restarts it at most every two hours and ${maxPerDay} times a day, then leaves it for a person.</p>`,
+      headline: 'the database stopped answering, so it was restarted',
+      happened: `The live database had not answered for ${result.reason.replace(/^not answering for /, '')}.`,
+      users: 'Yes, while it was down: signing in, saving and lists were failing. It usually answers again within a few minutes of a restart.',
+      automatic: `The watcher restarted the database. It does this at most every two hours and ${maxPerDay} times a day, then leaves it for a person.`,
+      todo: 'Nothing if the "Plot is working again" email follows. If it has not arrived within 30 minutes, ask an agent to look and forward them this email.',
+      detail: `${reason || ''}. PLOT Production in Supabase. This is the free plan's small server running out of memory and Disk IO budget. A restart clears it for a while; it does not stop it happening again.`,
     };
   }
   return {
-    subject: 'Plot: the database stopped answering and the automatic restart failed',
-    html:
-      `<p><strong>What happened:</strong> the production database is not answering (${why}).</p>` +
-      `<p>The watcher tried to restart it and could not: ${escape(result.reason || 'unknown error')}.</p>` +
-      '<p>Restart it by hand: Supabase dashboard, PLOT Production, Project Settings, General, "Restart project".</p>',
+    headline: 'the database is down and could not be restarted automatically',
+    happened: 'The live database is not answering.',
+    users: 'Yes. Signing in, saving and lists are failing on the web app and the iPhone app.',
+    automatic: 'The watcher tried to restart the database, and could not.',
+    todo: 'Restart it by hand: Supabase dashboard, PLOT Production, Project Settings, General, "Restart project". Or ask an agent to do it now and forward them this email.',
+    detail: `${reason || ''}. ${result.reason || 'unknown error'}.`,
   };
 }

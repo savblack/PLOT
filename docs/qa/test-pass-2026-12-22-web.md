@@ -2,7 +2,7 @@
 
 An agent used the web app in a real browser as a brand-new person, from sign-up to paying, cancelling and deleting the account. This is the record of what it saw.
 
-**In one paragraph:** the everyday parts work (sign-up, saving, rating, episodes, undo, the 14-day rule, the limit on described searches, paying with a test card, the billing portal, cancelling). Paying switched Premium on about 7 seconds after pressing Pay. Twenty problems were found. Six small ones are fixed in the same pull request as this note. The most serious one fixed: **downloading your data failed for every account.** The most serious ones still open: For You sells four Premium controls that do not exist for members, saved books and games do not show in the web Library, and the read-only plan still shows save buttons on Home, For You and Search that fail when pressed.
+**In one paragraph:** the everyday parts work (sign-up, saving, rating, episodes, undo, the 14-day rule, the limit on described searches, paying with a test card, the billing portal, cancelling). Paying switched Premium on about 7 seconds after pressing Pay. Twenty problems were found. Five small ones are fixed in the same pull request as this note, and a sixth was fixed on `main` by #2090 while the pass was running. The most serious one fixed: **downloading your data failed for every account.** The most serious ones still open: For You sells four Premium controls that do not exist for members, saved books and games do not show in the web Library, and the read-only plan still shows save buttons on Home, For You and Search that fail when pressed.
 
 ## How it was tested
 
@@ -107,7 +107,7 @@ Severity: **Blocks** (a paying person cannot do something promised), **Embarrass
 | 9 | Embarrassing | A lapsed member has no way to resubscribe from Settings; "Go Premium" notes are not links | Open |
 | 10 | Embarrassing | Described search often returns nothing or the wrong thing | Open |
 | 11 | Embarrassing | Imported films are missing from History; "4 titles added" for 2 films | Open |
-| 12 | Cosmetic | Onboarding: "Want to watch" ran under "Seen it" | **Fixed here** |
+| 12 | Cosmetic | Onboarding: "Want to watch" ran under "Seen it" | **Fixed on main by #2090** |
 | 13 | Cosmetic | "Pick your services" had no side padding | **Fixed here** |
 | 14 | Cosmetic | "All episodes" list had no side padding; TV cards in Search trending had no title | **Fixed here** |
 | 15 | Cosmetic | Books and games feel unfinished next to movies | Open |
@@ -142,7 +142,7 @@ Severity: **Blocks** (a paying person cannot do something promised), **Embarrass
 **11. Import.** The page says "4 titles added" for two films. History then says "No matches", because imported films with no date are not listed. After "Continue" the person is back on Pick 5 at "0 of 5". Shots: `G04`, `G06`.
 
 **12 to 14. Layout fixes.**
-- Onboarding answer buttons: `apps/web/src/pages/OnboardingPick5.css`. `FIX1-onboarding-answer-buttons-before.png` / `-after.png`.
+- Onboarding answer buttons: `apps/web/src/pages/OnboardingPick5.css`. #2090 fixed the same thing on `main` during the pass, so this pull request keeps that version. `FIX1-onboarding-answer-buttons-before.png` shows the problem; `-after.png` was taken with this pass's own fix, not #2090's.
 - Pick your services: `apps/web/src/components/stageB/HomeStageB.css`. `FIX2-services-dialog-padding-before.png` / `-after.png` (and `-phone-`).
 - All episodes: `apps/web/src/components/stageB/TitleStageB.jsx` and `.css`. `FIX3-all-episodes-dialog-padding-before.png` / `-after.png` (and `-phone-`).
 - Search trending TV cards had no title and were read out as "Open undefined": `apps/web/src/components/stageB/SearchStageBView.jsx`. `FIX4-search-trending-show-title-before.png` / `-after.png`.

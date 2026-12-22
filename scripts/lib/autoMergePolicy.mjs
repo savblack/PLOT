@@ -29,7 +29,6 @@ const ALWAYS_HUMAN = [
   [/^scripts\/staging-[^/]+-test\.sql$/, 'a Staging security test'],
   [/^scripts\/lib\/autoMergePolicy\.mjs$/, 'the auto-merge rules themselves'],
   [/^\.github\/workflows\/auto-merge\.yml$/, 'the auto-merge workflow itself'],
-  [/^\.github\/workflows\/self-fix-digest\.yml$/, 'the auto-merge report'],
   [/^\.github\/CODEOWNERS$/, 'code ownership'],
   // Instructions and config the agents themselves read.
   [/(^|\/)(AGENTS|CLAUDE|GROK-HANDOFF)\.md$/i, 'agent instructions'],

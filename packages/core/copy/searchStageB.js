@@ -59,7 +59,7 @@ export const SEARCH_STAGE_B = {
     // Web, under the field.
     hint: 'Or describe what you want and press Enter, like “a funny movie under 2 hours”.',
     // Free only, beside the hint (web) or above the keyboard (iPhone).
-    left: (left, limit) => `${left} of ${limit} described searches left today`,
+    left: (left, limit) => `${left} of ${limit} free searches left today`,
     matches: HOME_STAGE_B.feed.tabs.matches,
     matchesFor: (request) => `Matches for “${request}”`,
     working: TONIGHT_PICKER.describe.working,
@@ -70,10 +70,12 @@ export const SEARCH_STAGE_B = {
     clear: TONIGHT_PICKER.describe.clear,
     // The day's free allowance is used. Calm: one line, what comes back
     // tomorrow, and the existing Go Premium link where one may be shown.
-    limitTitle: (limit) => `That’s your ${limit} described searches for today`,
+    limitTitle: (limit) => `That’s your ${limit} free searches for today`,
     limitBody: 'You get more tomorrow. Premium has no daily limit and keeps your past searches.',
     // Where no link to buy may be shown (the iPhone app outside the US).
     limitBodyPlain: 'You get more tomorrow.',
+    // Under it, only where the link to buy is shown: "Plot Premium is $24 a year or $3 a month."
+    limitPrice: `${PLANS_PAGE.eyebrow} is ${PLANS_PAGE.upgradeSheet.yearlyPrice} or ${PLANS_PAGE.upgradeSheet.monthlyPrice}.`,
     goPremium: PLANS_PAGE.goPremium.plain,
     // The flat ceiling for any account (200 in 24 hours).
     busy: 'That’s a lot of searches for one day. Try again tomorrow.',

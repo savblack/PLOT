@@ -1,7 +1,7 @@
 // The copy contract lives in supabase/functions/_shared/copySchema.js so that
 // both runtimes share ONE definition: the Node pipeline (save.mjs, pull.mjs)
-// imports it through here, and the Deno edge function that applies copy edits
-// from Notion comments imports it directly.
+// imports it through here, and edge functions import it directly. (The one
+// that applied copy edits from Notion comments was removed on 2026-12-22.)
 //
 // It moved rather than being duplicated on purpose. schema.mjs has always been
 // "the validation boundary every worker's output must pass"; a second copy in

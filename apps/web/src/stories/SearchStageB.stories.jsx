@@ -192,6 +192,6 @@ export const DescribePremiumHistory = {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('heading', { name: D.recent })).toBeInTheDocument();
     await expect(canvas.getByRole('button', { name: D.again(REQUEST) })).toBeInTheDocument();
-    await expect(canvas.queryByText(/described searches left today/)).toBeNull();
+    await expect(canvas.queryByText(/free searches left today/)).toBeNull();
   },
 };

@@ -25,8 +25,9 @@
 .sb-recent { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .sb-recent .sb-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .sb-matches-save { flex: none; white-space: nowrap; }
-.sb-limit { align-items: flex-start; gap: 8px; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-lg); max-width: 640px; }
+.sb-limit { align-items: flex-start; gap: 8px; padding: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); max-width: 640px; }
 .sb-limit .sb-section-title { font-size: 18px; line-height: 24px; }
+.sb-limit-price { margin: 0; font-size: 13px; line-height: 18px; color: var(--text-muted); }
 .sb-limit-go { width: max-content; white-space: nowrap; }
 
 /* ── Kind chips ── */

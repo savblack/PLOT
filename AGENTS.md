@@ -100,8 +100,8 @@ gitignored so a stray one cannot be committed, but delete it rather than leave i
   failure is invisible to this gate by construction. On 2026-10-02 a deploy returned
   `failed to bundle function: exit status 1` for a web-only commit while `edge:check` was
   green on `main` (issue #1136; it recovered on its own two deploys later). The only signal
-  for that class is the deploy itself: `.github/workflows/supabase-deploy.yml` fails and opens
-  an `incident` issue. So run `edge:check` before merging, and watch that run after.
+  for that class is the deploy itself: `.github/workflows/supabase-deploy.yml` fails and sends
+  the urgent email (`docs/ops/monitoring.md`). So run `edge:check` before merging, and watch that run after.
 - Deploy: web app and marketing site both auto-deploy via Cloudflare Pages on merge to `main`.
   **There is no Supabase GitHub integration** (Savannah checked the dashboard on 2026-12-16; it
   does not exist for this project). Earlier notes here assumed one. Merges after 13 December
@@ -111,7 +111,7 @@ gitignored so a stray one cannot be committed, but delete it rather than leave i
   `supabase/migrations/`, `supabase/functions/` or `supabase/config.toml` it applies pending
   migrations to PRODUCTION (all or nothing, `scripts/production-apply-migrations.mjs`), then
   redeploys only the changed functions with the Supabase CLI. It needs the `SUPABASE_DB_URL` and
-  `SUPABASE_ACCESS_TOKEN` repo secrets. It opens an `incident` issue when it fails. After
+  `SUPABASE_ACCESS_TOKEN` repo secrets. It sends the urgent email when a real deploy fails. After
   applying, it reads production's migration list back and fails if a migration on `main` is
   missing from it. (`supabase-deploy-guard.yml`, which polled for that on every push, was removed
   on 2026-12-22; see `docs/ops/actions-minutes.md`.) Until the first real deploy through it has been seen to work, check
@@ -125,7 +125,7 @@ gitignored so a stray one cannot be committed, but delete it rather than leave i
 
 ## Tech stack
 
-React 19 + react-router 7 + Vite 8 (web) · Expo 57 / RN 0.87 + TypeScript 6 (mobile) ·
+React 19 + react-router 7 + Vite 8 (web) · Expo 57 / RN 0.86 + TypeScript 6 (mobile) ·
 plain JS ESM + JSDoc (core) · Supabase (Postgres + Deno edge functions) ·
 Cloudflare Pages (web app + marketing site) hosting · Cloudflare Workers (TMDB proxy, OG) ·
 PostHog (analytics) · Stripe (billing) · Resend (email).
@@ -162,11 +162,16 @@ User-facing copy is American English for a US reader; legal pages keep their cur
 wording. Before writing copy or touching a `regionalWords()` call site, read
 `docs/agents/spelling.md`.
 
-## Web → mobile parity
+## Web and iPhone: share behavior, not screens
 
-Adding or changing a feature in `apps/web`? Put DOM-free logic in `@plot/core` first, never
-hand-port a core module into `apps/mobile/lib`, and read the rule in
-`docs/agents/web-mobile-parity.md`. Nothing in CI enforces parity; it is a review-time check.
+Web and iPhone share rules, data, wording and analytics through `@plot/core`. They do not
+share layout or controls (Savannah, 22 Dec 2026; `docs/adr/0002-share-behavior-not-screens.md`).
+Adding or changing a feature? Put DOM-free logic in `@plot/core` first, never hand-port a core
+module into `apps/mobile/lib`, and read `docs/agents/web-mobile-parity.md`. On iPhone,
+navigation and controls are the system's; Plot's own look is for content and the wordmark.
+Until the migration in `docs/ops/iphone-system-ui-plan.md` lands, do not build or polish a
+custom iPhone tab bar, header, sheet, alert or menu, and do not port a web layout to iPhone.
+Nothing in CI enforces this; it is a review-time check.
 
 ## Architecture — seams that matter
 
@@ -339,7 +344,7 @@ Before reading or changing a connected product, check the account. Stop if it is
 - Mail and logins `sav.black@outlook.com` and `savannah@theplot.tv`.
 - Supabase: `PLOT Staging` for ordinary work. Production only when she explicitly asked for production, and a write there still waits for a yes.
 - PostHog: the private project named Plot.
-- Issue tracker: GitHub issues in `savblack/PLOT`. Do not file or update anything in Linear: from 16 Dec 2026 Savannah is starting Linear fresh, and nothing goes in Linear until she says so. Content work (social, articles, trailers, newsletter) stays on the Notion Plot board.
+- Issue tracker: Linear, the project "Plot" in the Susumu House team (since 22 Dec 2026). Nothing new is filed in GitHub Issues, and no automation opens, comments on or closes a GitHub issue. Ideas with no user behind them yet go in the Linear document "Opportunities", not in an issue. Content work (social, articles, trailers, newsletter) stays on the Notion Plot board.
 
 ## Completion format & quality bar
 
@@ -353,7 +358,7 @@ Quality bar: it builds, `pnpm run check` passes, no new lint errors, no console 
 secrets added, no unrelated diffs. Design intent holds — warm, flat and quiet: a cream ground,
 soft charcoal ink (never `#000`), the brand pink, and a sage green as the quieter second
 voice (availability, "now at home"); structure from hairlines and surface tokens, compact
-buttons never full-width. The accent
+buttons never full-width on web (iPhone controls follow iOS). The accent
 (`#E05578` on Light and Dark; its hue is per theme under Premium themes, the roles are
 unchanged) is reserved for approved interaction and hierarchy cues: Save,
 active tabs/indicators, focus and hover states, selected filters/providers,
@@ -373,14 +378,23 @@ Read `docs/ops/cloud-agent-environment.md`.
 
 ## Marketing
 
-- Reviewing/approving/publishing the week's posts & newsletter → follow `marketing/REVIEW.md`.
+- Marketing publishes without review (Savannah, 2026-12-22). Articles, social posts and
+  "The Week" go live by themselves once the automatic checks pass. What goes out, what
+  checks it, and how to pull one post or pause everything → `marketing/REVIEW.md`. Do not
+  add an approval step, a review email, or a review board back.
+- The weekly report (`marketing/report/`, `.github/workflows/weekly-report.yml`) is the one
+  routine email Savannah gets about Plot. Add a number to it rather than sending another email.
 - Writing post copy → follow `marketing/copy/AGENT.md`.
 - Tempted to rebuild a hosted marketing review UI? Read
   `docs/ops/retire-admin-review.md` and `docs/ops/operator-desk-shelved.md`
-  first. Articles are reviewed in Notion (What's On Articles). Social posts are reviewed in Buffer. GitHub issues are the tracker. Linear article cards are off.
+  first. Nothing is reviewed: the Notion article board was removed on 2026-12-22. A social
+  post can still be edited or deleted in Buffer before it sends. Linear is the tracker for
+  product work. Linear article cards are off.
 
-Model-agnostic runbooks: run from repo root on `main` with `.env` present, never a paid API
-for copy, and **confirm before anything posts publicly.**
+Model-agnostic runbooks: run from repo root on `main` with `.env` present, and never a paid
+API for copy. The scheduled pipeline posts by itself. An agent acting by hand still
+**confirms before it posts, publishes or sends anything itself**, and the subscriber
+newsletter email always waits for Savannah's yes.
 
 ## Agent skills
 
@@ -435,7 +449,7 @@ Do not merge the PR unless explicitly asked.
 
 ### Issue tracker
 
-Issues live in this repo's GitHub Issues, via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+Issues live in Linear: the project "Plot" in the Susumu House team. Nothing new is filed in GitHub Issues. Ideas go in the Linear document "Opportunities". See `docs/agents/issue-tracker.md`.
 
 ### Domain docs
 

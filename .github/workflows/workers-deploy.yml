@@ -6,18 +6,25 @@ name: Workers — deploy on merge
 # deployed, plus the ones that import them:
 #   whats-on-watch  imports scripts/lib/whatsOnHealth.mjs
 #   uptime-watch    imports whats-on-watch
+#   uptime-watch, whats-on-watch, backup-heartbeat
+#                   import supabase/functions/_shared/urgentEmail.js (the
+#                   wording of the one urgent email)
 #   tmdb-proxy      deploys production and its [env.staging] together
 #
 # Needs the repo secret CLOUDFLARE_API_TOKEN: a Cloudflare API token from the
 # "Edit Cloudflare Workers" template, scoped to this account. Until it exists
 # the job says so and exits green, so merging this changes nothing.
 # Worker secrets (wrangler secret put) are not touched: they live on Cloudflare.
+#
+# A failed deploy sends nothing. Cloudflare keeps running the previous version,
+# and the red run shows in the weekly report (docs/ops/monitoring.md).
 on:
   push:
     branches: [main]
     paths:
       - 'apps/web/workers/**'
       - 'scripts/lib/whatsOnHealth.mjs'
+      - 'supabase/functions/_shared/urgentEmail.js'
   workflow_dispatch:
     inputs:
       workers:
@@ -27,7 +34,6 @@ on:
 
 permissions:
   contents: read
-  issues: write # failure alerting opens and closes an `incident` issue
 
 concurrency:
   group: workers-deploy
@@ -72,6 +78,7 @@ jobs:
             picked=$(printf '%s\n' "$changed" | sed -n 's|^apps/web/workers/\([^/]*\)/.*|\1|p' | sort -u)
             if printf '%s\n' "$changed" | grep -qx 'scripts/lib/whatsOnHealth.mjs'; then picked="$picked whats-on-watch"; fi
             if printf '%s\n' $picked | grep -qx whats-on-watch; then picked="$picked uptime-watch"; fi
+            if printf '%s\n' "$changed" | grep -qx 'supabase/functions/_shared/urgentEmail.js'; then picked="$picked uptime-watch whats-on-watch backup-heartbeat"; fi
           fi
           # Keep only real Worker folders, once each, in a stable order.
           final=$(printf '%s\n' $picked | sort -u | grep -Fxf <(printf '%s\n' $all) | tr '\n' ' ')
@@ -102,33 +109,3 @@ jobs:
             if [ "$w" = tmdb-proxy ]; then (cd "apps/web/workers/$w" && npx wrangler deploy --env staging); fi
             echo "::endgroup::"
           done
-
-      # Failure alerting, same as the scheduled jobs: an `incident` issue opens
-      # on failure and closes on the next success, and the admin is emailed
-      # once per new incident (see .github/scripts/job-incident.sh).
-      - name: Open an incident issue
-        id: incident
-        if: failure()
-        env:
-          GH_TOKEN: ${{ github.token }}
-          JOB_NAME: workers-deploy
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          FAILURE_NOTE: 'A merged Worker change did not deploy, so Cloudflare is still running the previous version.'
-        run: bash .github/scripts/job-incident.sh open
-      - name: Email the admin about a new incident
-        if: failure() && (steps.incident.outcome != 'success' || steps.incident.outputs.opened == 'true')
-        env:
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          ADMIN_EMAIL: ${{ secrets.MARKETING_ADMIN_EMAIL }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          WORKFLOW_NAME: workers-deploy
-          ALERT_SUBJECT: 'Plot: a Worker deploy failed'
-          FAILURE_NOTE: 'A merged Worker change did not deploy, so Cloudflare is still running the previous version.'
-        run: bash .github/scripts/marketing-alert.sh
-      - name: Close the incident issue on recovery
-        if: success() && steps.token.outputs.ready == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          JOB_NAME: workers-deploy
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: bash .github/scripts/job-incident.sh close
