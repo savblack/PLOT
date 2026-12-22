@@ -482,8 +482,9 @@ button.hb-step:hover:not(:disabled) { border-color: var(--border-strong); }
 }
 
 /* ── Pick your services (dialog) ── */
-.hb-services-body { margin: 0; font-size: 15px; line-height: 22px; color: var(--text-secondary); }
-.hb-services { padding-top: 16px; }
+/* The dialog's content area has no padding of its own, so these carry it. */
+.hb-services-body { margin: 0; padding: 16px 20px 0; font-size: 15px; line-height: 22px; color: var(--text-secondary); }
+.hb-services { padding: 16px 20px 20px; }
 
 /* ── Home's Look setting (profile.ui_prefs), set on .hb-page. Free for everyone.
    Comfy and poster are the defaults and need no rules. Compact draws smaller

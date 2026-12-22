@@ -1,18 +1,24 @@
 /**
- * notify-feedback: email the owner each in-app submission and file it in a
- * private Notion database. The email is one per piece of feedback, subject
+ * notify-feedback: email the owner each in-app submission and add it to Linear
+ * as an issue (team SUH, project Plot; ids in _shared/linearConfig.js). The
+ * email is one per piece of feedback, subject
  * "Plot Feedback: <the start of what they wrote>", built by
  * _shared/feedbackEmail.js (docs/ops/monitoring.md). It names the person
- * (username and email) so she can reply; the Notion page stays anonymised.
- * A Notion failure never prevents the email. A submission that could not be
- * filed keeps `notion_sync_error` on its feedback row, which is what the
- * backfill below retries (a retry files the page and sends no second email).
+ * (username and email) so she can reply; the Linear issue stays anonymised.
+ * Both say where it was sent from (_shared/feedbackDevice.js).
+ * A Linear failure never prevents the email. A submission that could not be
+ * filed keeps `linear_sync_error` on its feedback row, which is what the
+ * backfill below retries (a retry files the issue and sends no second email).
  * Backfill accepts {"backfill":true,"limit":25} from a service-role caller.
- * Required secrets: NOTION_CONNECTION (falls back to NOTION_TOKEN, then NOTION_API_KEY), NOTION_FEEDBACK_DATABASE_ID, SUPABASE_URL,
- * SUPABASE_SERVICE_ROLE_KEY. RESEND_API_KEY enables the email.
+ * Linear is only written to from the production project
+ * (_shared/productionOnly.ts): test feedback on Staging is emailed, not filed.
+ * Required secrets: LINEAR_API_KEY, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY.
+ * RESEND_API_KEY enables the email.
  */
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
-import { createIntakePage, findIntakePage, resolveNotionToken } from '../_shared/notionIntake.js'
+import { feedbackIssue, fileIntakeIssue, findIntakeIssue } from '../_shared/linearIntake.js'
+import { isProductionProject } from '../_shared/productionOnly.ts'
+import { sentFromLine } from '../_shared/feedbackDevice.js'
 import { attachmentPathsFrom, signedFeedbackUrl } from '../_shared/feedbackAttachments.ts'
 
 // Db is the *default* instantiation
@@ -45,17 +51,6 @@ const FEEDBACK_TYPE_LABELS: Record<string, string> = {
 
 function feedbackTypeLabel(type: string) {
   return FEEDBACK_TYPE_LABELS[type] || FEEDBACK_TYPE_LABELS.general
-}
-
-function anonymizedFeedbackReporter({ userId, userEmail }: { userId: string | null, userEmail: string | null }) {
-  return userId || userEmail ? 'Signed-in Plot user' : 'Anonymous visitor'
-}
-
-function buildFeedbackNotionTitle(type: string, message: string) {
-  const prefix = feedbackTypeLabel(type)
-  const normalized = String(message || '').replace(/\s+/g, ' ').trim()
-  if (!normalized) return `${prefix}: Untitled`
-  return `${prefix}: ${normalized.length > 72 ? `${normalized.slice(0, 69).trimEnd()}...` : normalized}`
 }
 
 async function updateFeedbackSyncState(
@@ -97,8 +92,10 @@ async function archiveAttachments(supabaseAdmin: Db, feedbackId: string, attachm
       throw new Error(`Failed to archive feedback attachment: ${error.message}`)
     }
 
-    // The bucket is private. A /object/public URL 403s, so Notion gets a
-    // signed URL for the archived copy. The path check in attachmentPathsFrom
+    // The bucket is private. A /object/public URL 403s, so the Linear issue
+    // gets a signed URL for the archived copy. The bucket stays private: the
+    // link works for one year for whoever holds it, and it is only ever put
+    // in the private Linear workspace. The path check in attachmentPathsFrom
     // is what stops a crafted attachment string from being copied.
     archivedUrls.push(await signedFeedbackUrl(supabaseAdmin, archivedPath))
   }
@@ -141,71 +138,55 @@ async function sendFeedbackEmail(resendKey: string, parts: Parameters<typeof fee
   }
 }
 
-type MirrorResult =
-  | { ok: true, page: { id: string, url: string } }
-  | { ok: false, error: string, pageUrl?: string }
+type Issue = { id: string, url: string }
+type FileResult =
+  | { ok: true, issue: Issue }
+  | { ok: false, error: string, issueUrl?: string }
 
-async function mirrorFeedbackToNotion({
-  supabaseAdmin, token, databaseId, feedbackId, type, message,
-  reporterLabel, createdAt, attachments,
-}: {
-  supabaseAdmin: Db
-  token: string
-  databaseId: string
-  feedbackId: string
-  type: string
-  message: string
-  reporterLabel: string
-  createdAt: unknown
-  attachments: unknown
-}): Promise<MirrorResult> {
-  let page: { id: string, url: string } | null = null
+const FEEDBACK_COLUMNS = 'id, type, message, created_at, attachments, user_id, user_email, platform, device_class, os, browser, app_version, screen'
+
+async function fileFeedbackInLinear(supabaseAdmin: Db, apiKey: string, row: Record<string, unknown>): Promise<FileResult> {
+  const feedbackId = String(row.id)
+  let issue: Issue | null = null
   try {
-    const existing = await findIntakePage(token, databaseId, feedbackId)
-    const archivedUrls = existing ? [] : await archiveAttachments(supabaseAdmin, feedbackId, attachments)
-    page = existing ?? await createIntakePage(token, {
-      databaseId,
-      recordId: feedbackId,
-      title: buildFeedbackNotionTitle(type, message),
-      submittedAt: String(createdAt || new Date().toISOString()),
-      fields: [
-        ['Type', feedbackTypeLabel(type)],
-        ['Reporter', reporterLabel],
-        ['Source', 'In-app feedback form'],
-        ['Feedback record', feedbackId],
-      ],
-      detail: message.trim() || '(empty message)',
-      links: archivedUrls,
-    })
-    if (!page) throw new Error('Notion returned no page')
+    // Look before archiving: a retry of a row that was already filed must
+    // not copy its screenshots a second time.
+    issue = await findIntakeIssue(apiKey, feedbackId)
+    if (!issue) {
+      const screenshotLinks = await archiveAttachments(supabaseAdmin, feedbackId, row.attachments)
+      issue = await fileIntakeIssue(apiKey, feedbackIssue({
+        row,
+        screenshots: attachmentPathsFrom(row.attachments).length,
+        screenshotLinks,
+      }))
+    }
+    if (!issue) throw new Error('Linear returned no issue')
     await updateFeedbackSyncState(supabaseAdmin, feedbackId, {
-      notion_page_id: page.id,
-      notion_page_url: page.url,
-      notion_synced_at: new Date().toISOString(),
-      notion_sync_error: null,
+      linear_issue_id: issue.id,
+      linear_issue_url: issue.url,
+      linear_synced_at: new Date().toISOString(),
+      linear_sync_error: null,
     })
-    return { ok: true, page }
+    return { ok: true, issue }
   } catch (error) {
     // API errors can echo the submitted text. Keep PII out of logs and sync state.
     const message = error instanceof Error && error.message.startsWith('Failed to update feedback sync state:')
-      ? 'Could not save the Notion page link on the feedback row'
-      : 'Could not file feedback in the private Notion database'
+      ? 'Could not save the Linear issue link on the feedback row'
+      : 'Could not add feedback to Linear'
     reportError('notify-feedback', message, { feedbackId })
     try {
-      await updateFeedbackSyncState(supabaseAdmin, feedbackId, { notion_sync_error: message })
-    } catch { /* Already logged above. The Notion query makes the next retry safe. */ }
-    return { ok: false, error: message, pageUrl: page?.url }
+      await updateFeedbackSyncState(supabaseAdmin, feedbackId, { linear_sync_error: message })
+    } catch { /* Already logged above. The lookup by id makes the next retry safe. */ }
+    return { ok: false, error: message, issueUrl: issue?.url }
   }
 }
 
-async function retryFailedMirrors({ supabaseAdmin, token, databaseId, limit }: {
-  supabaseAdmin: Db
-  token: string
-  databaseId: string
-  limit: number
-}) {
+async function retryFailedFilings(supabaseAdmin: Db, apiKey: string, limit: number) {
+  // Rows that were never filed anywhere and recorded a failure. The notion_*
+  // and github_* columns are where feedback was filed before Linear: a row
+  // that reached either is done, and one that failed there is retried here.
   const { data, error } = await supabaseAdmin.from('feedback')
-    .select('id, type, message, created_at, attachments, user_id, user_email')
+    .select(FEEDBACK_COLUMNS)
     .is('notion_page_id', null)
     .is('linear_issue_id', null)
     .is('github_issue_number', null)
@@ -214,16 +195,8 @@ async function retryFailedMirrors({ supabaseAdmin, token, databaseId, limit }: {
     .limit(limit)
   if (error) return { ok: false, error: 'Feedback retry query failed', attempted: 0, synced: 0, failed: 0 }
   const results = []
-  for (const row of data ?? []) {
-    const result = await mirrorFeedbackToNotion({
-      supabaseAdmin, token, databaseId,
-      feedbackId: row.id,
-      type: String(row.type ?? 'general'),
-      message: String(row.message ?? ''),
-      reporterLabel: anonymizedFeedbackReporter({ userId: row.user_id, userEmail: row.user_email }),
-      createdAt: row.created_at,
-      attachments: row.attachments,
-    })
+  for (const row of (data ?? []) as Record<string, unknown>[]) {
+    const result = await fileFeedbackInLinear(supabaseAdmin, apiKey, row)
     results.push({ feedbackId: row.id, ok: result.ok })
   }
   const synced = results.filter((entry) => entry.ok).length
@@ -237,18 +210,21 @@ Deno.serve(async (req) => {
   let body: { record?: Record<string, unknown>, backfill?: unknown, limit?: unknown }
   try { body = await req.json() } catch { return new Response('Invalid JSON', { status: 400 }) }
 
-  const token = resolveNotionToken((k: string) => Deno.env.get(k))
-  const databaseId = Deno.env.get('NOTION_FEEDBACK_DATABASE_ID') || ''
-  const configured = Boolean(token && databaseId)
-  const notConfiguredMessage = 'Private Notion feedback intake is not configured.'
+  const apiKey = Deno.env.get('LINEAR_API_KEY') || ''
+  // Only the live project files in Linear. On Staging the email still goes
+  // (as it did before), and says no issue was made.
+  const production = isProductionProject(Deno.env.get('SUPABASE_URL'))
+  const configured = Boolean(apiKey)
+  const notConfiguredMessage = 'Linear is not configured for feedback (LINEAR_API_KEY is not set).'
   const supabaseAdmin = createClient(Deno.env.get('SUPABASE_URL') ?? '', serviceKey())
 
   if (body?.backfill) {
+    if (!production) return Response.json({ ok: true, skipped: 'not-production' })
     if (!configured) return Response.json({ ok: false, error: notConfiguredMessage })
     const requestedLimit = Number(body.limit)
     const limit = Number.isFinite(requestedLimit) && requestedLimit > 0
       ? Math.min(Math.floor(requestedLimit), BACKFILL_MAX_LIMIT) : BACKFILL_DEFAULT_LIMIT
-    return Response.json(await retryFailedMirrors({ supabaseAdmin, token, databaseId, limit }))
+    return Response.json(await retryFailedFilings(supabaseAdmin, apiKey, limit))
   }
 
   const record = body?.record
@@ -263,40 +239,36 @@ Deno.serve(async (req) => {
   const message = String(record.message ?? '')
   const userId = record.user_id ? String(record.user_id) : null
   const userEmail = record.user_email ? String(record.user_email) : null
-  const reporterLabel = anonymizedFeedbackReporter({ userId, userEmail })
-  const mirror = configured
-    ? await mirrorFeedbackToNotion({
-      supabaseAdmin, token, databaseId, feedbackId, type, message, reporterLabel,
-      createdAt: record.created_at, attachments: record.attachments,
-    })
-    : { ok: false as const, error: notConfiguredMessage }
-  if (!configured) {
-    try { await updateFeedbackSyncState(supabaseAdmin, feedbackId, { notion_sync_error: notConfiguredMessage }) }
-    catch { reportError('notify-feedback', 'Could not record feedback Notion configuration error', { feedbackId }) }
+  let filed: FileResult | null = null
+  if (production && configured) {
+    filed = await fileFeedbackInLinear(supabaseAdmin, apiKey, record)
+  } else if (production) {
+    filed = { ok: false, error: notConfiguredMessage }
+    try { await updateFeedbackSyncState(supabaseAdmin, feedbackId, { linear_sync_error: notConfiguredMessage }) }
+    catch { reportError('notify-feedback', 'Could not record feedback Linear configuration error', { feedbackId }) }
   }
 
-  // The email is independent of the Notion write. The feedback row holds no
-  // platform or screen today; they are passed through so the email shows them
-  // the day the form starts recording them.
+  // The email is independent of the Linear write.
   const resendKey = Deno.env.get('RESEND_API_KEY')
-  const pageUrl = mirror.ok ? mirror.page.url : ('pageUrl' in mirror ? mirror.pageUrl ?? null : null)
+  const issueUrl = filed ? (filed.ok ? filed.issue.url : filed.issueUrl ?? null) : null
   const emailed = resendKey ? await sendFeedbackEmail(resendKey, {
     kind: feedbackTypeLabel(type),
     message,
     signedIn: Boolean(userId),
     username: await usernameFor(supabaseAdmin, userId),
     email: userEmail,
-    platform: typeof record.platform === 'string' ? record.platform : null,
-    screen: typeof record.screen === 'string' ? record.screen : null,
+    sentFrom: sentFromLine(record),
     attachments: attachmentPathsFrom(record.attachments).length,
-    pageUrl,
-    notionFailed: !mirror.ok,
+    issueUrl,
+    linearFailed: Boolean(filed && !filed.ok),
+    linearSkipped: !production,
     feedbackId,
   }) : false
   if (!resendKey) reportError('notify-feedback', 'RESEND_API_KEY is not set; no feedback email was sent', { feedbackId })
 
+  if (!filed) return Response.json({ ok: true, emailed, skipped: 'not-production' })
   return Response.json({
-    ok: mirror.ok, emailed,
-    ...(mirror.ok ? { pageUrl: mirror.page.url } : { error: mirror.error, ...('pageUrl' in mirror && mirror.pageUrl ? { pageUrl: mirror.pageUrl } : {}) }),
-  }, { status: mirror.ok || !configured ? 200 : 500 })
+    ok: filed.ok, emailed,
+    ...(filed.ok ? { issueUrl: filed.issue.url } : { error: filed.error, ...(filed.issueUrl ? { issueUrl: filed.issueUrl } : {}) }),
+  }, { status: filed.ok || !configured ? 200 : 500 })
 })

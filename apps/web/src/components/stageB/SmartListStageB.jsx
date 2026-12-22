@@ -1,12 +1,11 @@
 // Smart lists: the data behind SmartListStageBView.jsx. The lists are the
 // ones the live Library shows (useApp().customLists.smartLists), each still
 // opens its own page (/my-lists/:key), and creating one follows the live
-// flow in MyListsView.jsx: the same Premium gate and PREMIUM_GATE_HIT, the
-// same kept draft for a Free viewer, the same Undo.
+// shared list limit, draft recovery and Undo.
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { collectionPath, customListKey } from '@plot/core/listCollections.js';
-import { isPremiumProfile } from '@plot/core/premium.js';
+import { canCreateCustomList } from '@plot/core/premium.js';
 import { parseSmartListDraft, serialiseSmartListDraft, smartListDraftKey } from '@plot/core/smartLists.js';
 import { smartListCard } from '@plot/core/smartListStageB.js';
 import { useSmartListNewCounts } from '@plot/core/useSmartListSeen.js';
@@ -24,10 +23,10 @@ export default function SmartListStageB() {
   const { user, profile, customLists, screenReadOnly } = useApp();
   const navigate = useNavigate();
   const catalog = useGenreCatalog();
-  const premium = isPremiumProfile(profile);
+  const canCreate = canCreateCustomList(customLists.ownedCount, profile);
   const smartLists = customLists.smartLists ?? NONE;
   const smartIds = useMemo(() => smartLists.map(list => list.id), [smartLists]);
-  const newCounts = useSmartListNewCounts(smartIds, { enabled: !!user && premium });
+  const newCounts = useSmartListNewCounts(smartIds, { enabled: !!user });
   const cards = useMemo(
     () => smartLists.map(list => smartListCard(list, { catalog, newCount: newCounts[list.id] })).filter(Boolean),
     [smartLists, catalog, newCounts],
@@ -39,11 +38,11 @@ export default function SmartListStageB() {
   // Which upgrade sheet is open: smart lists, or the Free list cap.
   const [upgrade, setUpgrade] = useState(/** @type {{ reason: 'smartLists' | 'lists', kept: boolean } | null} */ (null));
 
-  // Smart lists are Premium. The database refuses rules from anyone else.
+  // Keep the draft when the account has used its five lists.
   const openGate = ({ kept = false } = {}) => {
-    track(EVENTS.PREMIUM_GATE_HIT, { feature: 'smart_lists' });
+    track(EVENTS.PREMIUM_GATE_HIT, { feature: 'lists' });
     setCreating(false);
-    setUpgrade({ reason: 'smartLists', kept });
+    setUpgrade({ reason: 'lists', kept });
   };
   const draftKey = smartListDraftKey(user?.id);
   const requestCreate = () => {
@@ -78,11 +77,9 @@ export default function SmartListStageB() {
       <SmartListStageBView
         cards={cards}
         loading={customLists.loading}
-        premium={premium}
         onNew={screenReadOnly ? null : requestCreate}
         newRef={newRef}
         onOpen={(card) => navigate(collectionPath(customListKey(card.id)))}
-        onUnlock={() => openGate()}
       />
       {upgrade && <UpgradeSheet reason={upgrade.reason} kept={upgrade.kept} onClose={() => setUpgrade(null)} returnFocusRef={newRef} />}
       {creating && (
@@ -90,7 +87,7 @@ export default function SmartListStageB() {
           lists={[...(customLists.lists ?? NONE).filter(list => list.role !== 'member'), ...smartLists]}
           initialRules={draft?.rules ?? null}
           initialName={draft?.name ?? ''}
-          premium={premium}
+          canCreate={canCreate}
           onConfirm={create}
           onClose={() => setCreating(false)}
           onPremium={() => openGate()}

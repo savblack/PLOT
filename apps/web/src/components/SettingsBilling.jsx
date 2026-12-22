@@ -3,10 +3,11 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { SETTINGS_VIEW as T } from '../copy/settingsView.js';
 import { PLANS_PAGE } from '../copy/plansPage.js';
+import { COMMON } from '../copy/common.js';
 import { SettingsTextAction } from './SettingsPage.jsx';
 import { premiumPlansPath } from '../utils/premiumExplore.js';
 import { waitlistMailto } from '../utils/premiumCheckout.js';
-import { membershipState, membershipDate, MEMBERSHIP_FEATURE_PATHS } from '@plot/core/membership.js';
+import { membershipState, membershipDate, MEMBERSHIP_FEATURE_PATHS, canResubscribe } from '@plot/core/membership.js';
 
 const M = T.billing.membership;
 
@@ -57,6 +58,8 @@ export default function SettingsBilling({ isPremium, canManage = false, billing,
   const navigate = useNavigate();
   const explore = () => navigate(premiumPlansPath('/settings?section=billing'));
   const state = membershipState(billing, { isPremium, canManage });
+  // Their subscription has ended: the plans page and its checkout are the way back.
+  const lapsed = canResubscribe(billing, { isPremium, canManage });
   // No trial sentences once the 14 days of everything are on (cardTrial false
   // in the billing read). Unknown or failed reads keep them, as before.
   const cardTrial = billing?.cardTrial !== false;
@@ -87,6 +90,12 @@ export default function SettingsBilling({ isPremium, canManage = false, billing,
             <li key={feature}><span aria-hidden="true">✓</span>{feature}</li>
           ))}
         </ul>
+        {lapsed && checkoutAvailable !== false && (
+          <div className="settings-billing-actions">
+            {/* The one way forward for a lapsed member, so it is the pink pill. */}
+            <button type="button" className="btn btn-primary btn-sm settings-billing-go" onClick={explore}>{T.premium.getPremiumAgain}</button>
+          </div>
+        )}
         {canManage ? (
           <div className="settings-billing-actions">
             <p>{billing?.status === 'past_due' || billing?.status === 'unpaid' ? T.premium.paymentNeedsAttention : billing?.cancelAtPeriodEnd ? T.premium.cancellationScheduled : T.billing.portalHint}</p>
@@ -104,7 +113,8 @@ export default function SettingsBilling({ isPremium, canManage = false, billing,
         ) : (
           <div className="settings-billing-actions">
             {cardTrial && <p>{T.billing.exploreHint}</p>}
-            <SettingsTextAction onClick={explore}>{T.premium.upgradeButton}</SettingsTextAction>
+            {/* The one way forward on this card, so it is the pink pill, as on the trial notes. */}
+            <button type="button" className="btn btn-primary btn-sm settings-billing-go" onClick={explore}>{COMMON.seePremium}</button>
           </div>
         )}
         {notice && <p role="status">{notice}</p>}

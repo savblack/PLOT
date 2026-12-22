@@ -311,7 +311,7 @@
 
 .auth-error {
   background: var(--danger-dim);
-  color: var(--danger);
+  color: var(--danger-on-dim);
   border: 1px solid var(--danger-border);
 }
 

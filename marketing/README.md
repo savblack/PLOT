@@ -27,8 +27,8 @@ off the site.
 
 The Notion board (What's On Articles) and its two edge functions
 (`marketing-notion-mirror`, `marketing-notion-sync`) existed only for article
-review and were removed on 2026-12-22. Feedback and problem reports still open
-Notion pages; that is a different path (`docs/ops/notion-feedback-setup.md`).
+review and were removed on 2026-12-22. Feedback and problem reports no longer
+open Notion pages either: they are added to Linear (`docs/ops/monitoring.md`).
 The hosted desk at `admin.theplot.tv` was retired earlier: see
 `docs/ops/retire-admin-review.md`.
 

@@ -459,6 +459,17 @@ function importNotSent(resolved) {
  * Validate review decisions before either path can write. Results remain
  * explicit when one path fails, so retrying can use each store's source keys.
  * `failures` on the result says why any rows went unsaved (importRetry.js).
+ *
+ * `inserted` and `duplicates` count entries: every watch, list entry, rating
+ * and review saved, which is what the import page's own result line calls
+ * them ("2 entries added"). `titles` and `titleDuplicates` count titles, for
+ * anything that says "titles added" (the background job's card, through
+ * settleBackgroundWrite). A rating or review saved beside a watch or list
+ * entry of the same title in this import is not a second title, so it is left
+ * out of those two: a Letterboxd ratings.csv is one watch and one rating per
+ * film, and two films used to be reported as "4 titles added". A rating whose
+ * title has no watch or list entry here (a Trakt or IMDb show rating) still
+ * counts once. `annotations` carries the totals for every rating and review.
  * @param {{userId: string, resolved: any[], summaryRows: any[]}} input
  * @param {{onProgress?: (done: number, total: number) => void, retry?: import('./importRetry.js').ImportRetry}} [options]
  *   retry: the allowance for trying a failed batch again, shared by every
@@ -476,9 +487,24 @@ export async function writeImportDocument({ userId, resolved, summaryRows }, { o
   const outcome = watchesAndLists.length
     ? await writeImportSelection({ userId, resolved: watchesAndLists, summaryRows }, { onProgress: done => onProgress?.(done, total), retry })
     : { inserted: 0, duplicates: 0, failed: 0 };
-  const saved = await writeImportedAnnotations({ userId, resolved: annotations, onProgress: done => onProgress?.(firstCount + done, total), retry });
+  const titleOf = row => `${row.mediaType}:${row.tmdbId}`;
+  const titlesWithAnEntry = new Set(watchesAndLists.filter(row => row.status === 'matched').map(titleOf));
+  const beside = row => row.status === 'matched' && titlesWithAnEntry.has(titleOf(row));
+  const alone = annotations.filter(row => !beside(row));
+  const companions = annotations.filter(beside);
+  const aloneCount = alone.filter(row => row.status === 'matched').length;
+  // Two writes, so the titles counted are exactly the ones saved. Each is keyed, like every import write.
+  const savedAlone = await writeImportedAnnotations({ userId, resolved: alone, onProgress: done => onProgress?.(firstCount + done, total), retry });
+  const savedBeside = companions.length
+    ? await writeImportedAnnotations({ userId, resolved: companions, onProgress: done => onProgress?.(firstCount + aloneCount + done, total), retry })
+    : { inserted: 0, duplicates: 0, failed: 0 };
+  const failures = mergeImportFailures(savedAlone.failures, savedBeside.failures);
+  const saved = withImportFailures({ inserted: savedAlone.inserted + savedBeside.inserted, duplicates: savedAlone.duplicates + savedBeside.duplicates,
+    failed: savedAlone.failed + savedBeside.failed }, failures);
   return withImportFailures({ ...outcome, inserted: outcome.inserted + saved.inserted, duplicates: outcome.duplicates + saved.duplicates,
-    failed: outcome.failed + saved.failed, annotations: saved }, mergeImportFailures(outcome.failures, saved.failures));
+    failed: outcome.failed + saved.failed, annotations: saved,
+    titles: outcome.inserted + savedAlone.inserted, titleDuplicates: outcome.duplicates + savedAlone.duplicates,
+  }, mergeImportFailures(outcome.failures, failures));
 }
 
 /** Import confirmed events atomically with their title summaries, or use the

@@ -40,6 +40,8 @@ test('getConfig starts with the documented defaults', () => {
     onReview: undefined,
     onPrivateNote: undefined,
     onTonightPicker: undefined,
+    onRecentSearchOpened: undefined,
+    onSearchMatchOpened: undefined,
     onEpisodeSearch: undefined,
     onAwardsShown: undefined,
     onImport: undefined,

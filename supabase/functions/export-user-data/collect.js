@@ -27,7 +27,9 @@ export const EXPORT_STEPS = Object.freeze([
   { table: 'user_custom_list_items', match: { type: 'eq', column: 'user_id' } },
   // Books, audiobooks, games, anime and manga, and the one type a free account keeps.
   { table: 'media_library', match: { type: 'eq', column: 'user_id' } },
-  { table: 'account_free_type', match: { type: 'eq', column: 'user_id' } },
+  // Keyed by user_id, with no id column: without its own order the export
+  // sorted by a column that does not exist and failed for every account.
+  { table: 'account_free_type', match: { type: 'eq', column: 'user_id' }, order: ['user_id'] },
   {
     table: 'media_integrations',
     match: { type: 'eq', column: 'user_id' },

@@ -63,15 +63,15 @@
   vertical-align: middle;
 }
 .ss-chip i { font-style: normal; width: 12px; height: 12px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 9px; box-sizing: border-box; }
-.ss-chip--ok { background: var(--success-dim); color: var(--success); }
+.ss-chip--ok { background: var(--success-dim); color: var(--success-on-dim); }
 .ss-chip--ok i { background: var(--success); color: var(--surface-raised); }
-.ss-chip--run { background: var(--accent-dim); color: var(--accent-text); }
+.ss-chip--run { background: var(--accent-dim); color: var(--accent-text-on-dim); }
 .ss-chip--run i { border: 2px solid var(--accent-dim); border-top-color: var(--accent); animation: ss-spin 1s linear infinite; }
 .ss-chip--queued { background: var(--surface-sunken); color: var(--text-secondary); }
 .ss-chip--queued i { border: 1.5px dashed var(--text-muted); }
 .ss-chip--warn { background: color-mix(in srgb, var(--chip-soon) 14%, transparent); color: var(--chip-soon); }
 .ss-chip--warn i { background: var(--chip-soon); color: var(--surface-raised); }
-.ss-chip--bad { background: var(--danger-dim); color: var(--danger); }
+.ss-chip--bad { background: var(--danger-dim); color: var(--danger-on-dim); }
 .ss-chip--bad i { background: var(--danger); color: var(--surface-raised); }
 .ss-chip--off { background: var(--surface-sunken); color: var(--text-muted); }
 .ss-chip--off i { border: 1.5px dashed var(--text-muted); }

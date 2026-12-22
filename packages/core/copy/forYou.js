@@ -5,9 +5,8 @@ import { COMMON } from './common.js';
 import { DISCOVER_VIEW } from './discoverView.js';
 import { FINISHING_TOUCHES } from './finishingTouches.js';
 import { HOME_STAGE_B } from './homeStageB.js';
+import { MEDIA } from './media.js';
 import { ONBOARDING_FLOW } from './onboardingFlow.js';
-import { RATE_PROMPT } from './ratePrompt.js';
-import { TONIGHT_PICKER } from './tonightPicker.js';
 import { UNDO } from './undo.js';
 
 const stars = (n) => '★'.repeat(Math.max(0, Math.min(5, n)));
@@ -19,11 +18,8 @@ const joinTitles = (titles) => (titles.length <= 1
 const KIND_PLURAL = ONBOARDING_FLOW.pick5.tabs;
 
 export const FOR_YOU = {
-  mediaLabel: 'Media',
+  mediaLabel: MEDIA.typeHeading,
   filters: ONBOARDING_FLOW.pick5.tabs,
-  moreControl: 'More control',
-  controls: { filters: 'Advanced filters', mood: TONIGHT_PICKER.chips.rows.mood, mix: 'Media mix', sources: 'The titles behind each pick' },
-  controlLocked: (name) => `${name}, a Premium control`,
 
   // The one-line reason on the card.
   reason: {
@@ -56,7 +52,7 @@ export const FOR_YOU = {
   saved: COMMON.saved,
   notForMe: 'Not for me',
   wantLabel: (title) => `Want to watch ${title}`,
-  seenLabel: (title) => `Seen ${title}`,
+  seenLabel: ONBOARDING_FLOW.pick5.seenLabel,
   notForMeLabel: (title) => `${title} is not for me`,
   next: 'next pick',
   previous: 'previous',
@@ -84,13 +80,6 @@ export const FOR_YOU = {
     toast: (title) => `Got it. Fewer picks like ${title}.`,
   },
   saveError: FINISHING_TOUCHES.steps.progress.saveError,
-
-  premium: {
-    title: 'More control over your feed',
-    body: 'For You is free, every pick, and every pick shows why. Premium adds ways to steer it, and shows the titles behind each pick.',
-    see: COMMON.seePremium,
-    notNow: RATE_PROMPT.dismiss,
-  },
 
   loading: 'Finding your picks',
   empty: {

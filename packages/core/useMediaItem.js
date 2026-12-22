@@ -3,6 +3,7 @@ import {
   loadAlsoAs, loadCatalogItem, loadLibraryRow, removeMediaItem, saveMediaItem, updateMediaItem,
 } from './mediaLibrary.js';
 import { PROGRESS_UNITS } from './mediaCatalog.js';
+import { descriptionText } from './mediaItemPage.js';
 import { MEDIA_CATALOG_ENABLED } from './features.js';
 
 const NO_LINKS = Object.freeze([]);
@@ -36,9 +37,11 @@ export function useMediaItem(itemId, { signedIn = false, source = 'item_page' } 
     Promise.all([loadCatalogItem(itemId), signedIn ? loadLibraryRow(itemId) : { row: null, error: null }])
       .then(([catalog, library]) => {
         if (!live) return;
-        setAnswer({ key, item: catalog.item, detailsPending: catalog.detailsPending, error: catalog.error, row: library.row });
+        // The description is handed on as plain words (descriptionText), so neither app draws Markdown marks.
+        const item = catalog.item?.description ? { ...catalog.item, description: descriptionText(catalog.item.description) } : catalog.item;
+        setAnswer({ key, item, detailsPending: catalog.detailsPending, error: catalog.error, row: library.row });
         // Only a book has links worked out for it today.
-        if (catalog.item?.kind === 'book') {
+        if (item?.kind === 'book') {
           loadAlsoAs({ kind: 'book', id: itemId }).then((also) => { if (live) setLinks({ key, links: also.links }); });
         }
       });

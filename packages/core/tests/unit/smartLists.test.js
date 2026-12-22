@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  smartListFromSearch,
   defaultSmartListRules,
   normalizeSmartListRules,
   isSmartList,
@@ -219,4 +220,15 @@ test('loadSmartListTitles: each list keeps its name, and one that fails comes ba
     ['Short dramas', ['Fits']],
     ['Broken', []],
   ]);
+});
+
+test('search saves keep supported filters and skip requests that would lose their meaning', () => {
+  const options = { mediaType: 'movie', genreIds: [DRAMA], maxRuntime: 120, onlyServices: true };
+  const rules = smartListFromSearch(options, true);
+  assert.deepEqual(rules.genreIds, [DRAMA]);
+  assert.equal(rules.maxRuntime, 120);
+  assert.equal(rules.onlyServices, true);
+  for (const extra of [{ subjects: ['space'] }, { like: {} }, { language: 'ja' }, { tvFormat: 'miniseries' }]) {
+    assert.equal(smartListFromSearch({ ...options, ...extra }, true), null);
+  }
 });

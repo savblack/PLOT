@@ -36,8 +36,8 @@
 .plan-name { font-family: var(--font-display); font-size: 1.35rem; font-weight: 700; letter-spacing: -0.02em; }
 .plan-pill { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.2rem 0.6rem; border-radius: var(--radius-pill); font-size: 0.68rem; font-weight: 600; white-space: nowrap; }
 .plan-pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.plan-pill--free { background: var(--accent-secondary-dim); color: var(--accent-secondary); }
-.plan-pill--soon { background: var(--accent-dim); color: var(--accent-text); }
+.plan-pill--free { background: var(--accent-secondary-dim); color: var(--accent-secondary-on-dim); }
+.plan-pill--soon { background: var(--accent-dim); color: var(--accent-text-on-dim); }
 .plan-price { display: flex; align-items: baseline; gap: 0.35rem; font-variant-numeric: tabular-nums; }
 .plan-was { font-family: var(--font-display); font-size: 1.1rem; font-weight: 600; color: var(--text-muted); margin-right: 0.15rem; }
 .plan-amount { font-family: var(--font-display); font-size: 3.2rem; font-weight: 700; line-height: 1; letter-spacing: -0.04em; }

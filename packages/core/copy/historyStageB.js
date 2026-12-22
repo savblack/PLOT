@@ -17,8 +17,11 @@ export const HISTORY_STAGE_B = {
 
   // "December 2026 · 4 finished"
   monthHeading: (month, finished) => `${month} · ${finished} finished`,
-  // "Watched Dec 2"
-  watchedOn: (day) => `${MEDIA.watched} ${day}`,
+  // The last card: titles with no watch date (an import that only knows they
+  // were watched). Its heading reads "No watch date · 2 finished".
+  undated: 'No watch date',
+  // "Watched Dec 2", or just "Watched" in the card above.
+  watchedOn: (day) => (day ? `${MEDIA.watched} ${day}` : MEDIA.watched),
   didNotFinish: MEDIA.watchStatus.dnf,
   // Read out for the five stars: "4.5 out of 5".
   stars: (stars) => `${stars} out of 5`,

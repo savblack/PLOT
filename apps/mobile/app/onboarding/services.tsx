@@ -49,7 +49,7 @@ export default function Services() {
         reportLoadFailure(FAILED_LOADS.ONBOARDING_SERVICES, null);
         setFailed(true); setList([]); return;
       }
-      const top = topRegionServices(data.results as never);
+      const top = topRegionServices(data.results as never, undefined, region);
       setList(top);
       setServices(top);
     }).catch(error => {

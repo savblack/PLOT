@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { expect, userEvent, within } from 'storybook/test';
 import TitleStageBView, { TitleListsDialog } from '../components/stageB/TitleStageBView.jsx';
 import { TITLE_STAGE_B } from '@plot/core/copy/titleStageB.js';
@@ -143,6 +144,8 @@ export default {
   title: 'Title/Title page (Stage B)',
   component: TitleStageBView,
   parameters: { ...figma('TitleStageB'), layout: 'fullscreen' },
+  // The read-only line links to the plans page, so the page needs a router around it.
+  decorators: [(Story) => <MemoryRouter><Story /></MemoryRouter>],
 };
 
 export const Movie = { render: () => <Preview /> };
@@ -246,6 +249,7 @@ export const ReadOnlyHidesAdding = {
     await expect(canvas.getByRole('button', { name: T.clearStatus })).toBeInTheDocument();
     await expect(canvas.queryByRole('button', { name: T.addToList })).toBeNull();
     // Where the buttons were, one quiet line says why.
-    await expect(canvas.getByText(T.readOnly)).toBeInTheDocument();
+    await expect(canvas.getByText((_, node) => node?.tagName === 'P' && node.textContent === T.readOnly)).toBeInTheDocument();
+    await expect(canvas.getByRole('link', { name: 'Go Premium' })).toHaveAttribute('href', expect.stringMatching(/^\/pricing/));
   },
 };

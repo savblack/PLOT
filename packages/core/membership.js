@@ -31,6 +31,24 @@ export function membershipState(billing, { isPremium, canManage }) {
 }
 
 /**
+ * Whether to offer "Get Premium again": the person had a Stripe subscription
+ * that has ended, so Settings would otherwise show only Manage subscription.
+ * A payment that needs attention is not this: the portal is where that is
+ * fixed, and Premium comes back on its own once it is paid.
+ *
+ * The way back is the ordinary checkout (stripe-billing reuses their Stripe
+ * customer and, as they have had a subscription, adds no trial).
+ *
+ * @param {{ status?: string | null } | null | undefined} billing
+ * @param {{ isPremium: boolean, canManage: boolean }} access  from billingAccess()
+ * @returns {boolean}
+ */
+export function canResubscribe(billing, { isPremium, canManage }) {
+  if (isPremium || !canManage) return false;
+  return billing?.status !== 'past_due' && billing?.status !== 'unpaid';
+}
+
+/**
  * The date the current period ends, written out for a US reader
  * ("June 19, 2027"), or null when there is none to show.
  *
@@ -51,13 +69,18 @@ export function membershipDate(billing) {
  * card and the plans page can never describe Premium differently. A row whose
  * page is hidden (themes, while CUSTOM_LOOKS_ENABLED is off) has no path, so
  * the membership card leaves it out rather than link to a page that goes Home.
+ * Web only (SettingsBilling.jsx). There is no `pick` path: Describe search is
+ * on iPhone only, so the web card has no such row.
  * @type {Record<string, string>}
  */
 export const MEMBERSHIP_FEATURE_PATHS = {
-  pick: '/search',
   lists: '/my-lists',
-  calendar: '/settings?section=connections',
+  // all=1 opens the full section. Without it Stage B Settings shows only the
+  // import list there, and the calendar link is not on the page.
+  calendar: '/settings?section=connections&all=1',
   ...(CUSTOM_LOOKS_ENABLED ? { customise: '/settings/themes' } : {}),
-  // "Track everything together": the Books and games tab of Library.
-  ...(MEDIA_CATALOG_ENABLED ? { track: '/my-lists?tab=media' } : {}),
+  // "Track everything together": the Library, where books and games sit on
+  // the same shelves as movies and TV (libraryShelvesWithMedia). It was
+  // '/my-lists?tab=media' until that tab went with the old Library.
+  ...(MEDIA_CATALOG_ENABLED ? { track: '/my-lists' } : {}),
 };

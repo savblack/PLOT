@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { formatLength, itemFacts, parseProgress, ratingFromTen, ratingToTen } from '../../mediaItemPage.js';
+import { descriptionText, formatLength, itemFacts, parseProgress, ratingFromTen, ratingToTen } from '../../mediaItemPage.js';
 import { mediaItemPath } from '../../navigation.js';
 
 // Inline rows stand in for catalog items; nothing here names a real title.
@@ -115,4 +115,13 @@ test('parseProgress keeps episodes and chapters whole', () => {
   assert.equal(parseProgress('7', 'episodes'), 7);
   assert.equal(parseProgress('7.6', 'chapters'), 8);
   assert.equal(parseProgress('x', 'episodes'), undefined);
+});
+
+test('descriptionText drops Markdown emphasis marks and keeps the words', () => {
+  assert.equal(descriptionText('A journey, *First Example* is a tale to rival *Second Example*.'), 'A journey, First Example is a tale to rival Second Example.');
+  assert.equal(descriptionText('**Bold** and ***both*** and __this__.'), 'Bold and both and this.');
+  assert.equal(descriptionText('Line one\n\nLine *two*'), 'Line one\n\nLine two');
+  // Not emphasis: a lone asterisk, arithmetic, a name with underscores.
+  assert.equal(descriptionText('Winner* of 5 * 3 awards, see snake_case__name'), 'Winner* of 5 * 3 awards, see snake_case__name');
+  assert.equal(descriptionText(null), '');
 });

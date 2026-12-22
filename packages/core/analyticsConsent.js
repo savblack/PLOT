@@ -121,12 +121,18 @@ export function analyticsChoiceCookie(choice, hostname) {
  * - `needsPrompt`: nobody has answered yet and the region requires a yes, so
  *   ask. Analytics is off while the question is open.
  *
- * @param {{ choice: AnalyticsChoice | null, timeZone: unknown }} input
+ * A browser that sends the Global Privacy Control signal
+ * (`navigator.globalPrivacyControl === true`) and has no saved answer is
+ * treated as a no, in every region, and is not asked. A saved answer still
+ * wins, so someone who turns analytics on from the privacy page keeps it on.
+ *
+ * @param {{ choice: AnalyticsChoice | null, timeZone: unknown, globalPrivacyControl?: boolean }} input
  * @returns {{ enabled: boolean, needsPrompt: boolean }}
  */
-export function analyticsDecision({ choice, timeZone }) {
+export function analyticsDecision({ choice, timeZone, globalPrivacyControl = false }) {
   if (choice === 'declined') return { enabled: false, needsPrompt: false };
   if (choice === 'allowed') return { enabled: true, needsPrompt: false };
+  if (globalPrivacyControl === true) return { enabled: false, needsPrompt: false };
   const consentRegion = isConsentTimeZone(timeZone);
   return { enabled: !consentRegion, needsPrompt: consentRegion };
 }

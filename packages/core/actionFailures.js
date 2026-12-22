@@ -69,6 +69,7 @@ export const FAILED_ACTIONS = Object.freeze({
   TONIGHT_DESCRIBE:        'tonight_describe',
   // Counting a typed search on the account failed (record_search_request,
   // describeSearch.js). The search itself still ran. Carries `platform`.
+  RECENT_SEARCH_OPEN:      'recent_search_open',
   SEARCH_REQUEST_RECORD:   'search_request_record',
   // Reverting an earlier removal from the undo toast (undo.js).
   UNDO:                    'undo',

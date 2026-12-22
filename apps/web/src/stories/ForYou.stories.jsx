@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { MemoryRouter } from 'react-router-dom';
 import ForYouView from '../components/stageB/ForYouView.jsx';
-import { ForYouPremiumDialog } from '../components/stageB/ForYouStageB.jsx';
 import { ONBOARDING_FLOW } from '../copy/onboardingFlow.js';
 import { FOR_YOU } from '@plot/core/copy/forYou.js';
+import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
+import { PLANS_PAGE } from '@plot/core/copy/plansPage.js';
 import { firstSentence, forYouMeta } from '@plot/core/forYou.js';
 import { useForYou } from '@plot/core/useForYou.js';
 import { figma } from './figma.js';
@@ -43,12 +45,11 @@ const memoryStorage = () => {
   return { getItem: (k) => map.get(k) ?? null, setItem: (k, v) => { map.set(k, v); } };
 };
 
-function Preview({ mode = 'ready', personal = false, premium = false, showPersonal = false }) {
+function Preview({ mode = 'ready', personal = false, showPersonal = false, readOnly = false }) {
   const tmdb = useMemo(() => fakeTmdb(mode), [mode]);
   const storage = useMemo(() => memoryStorage(), []);
   const [savedRows, setSavedRows] = useState([]);
   const [entries, setEntries] = useState(personal ? [{ tmdb_id: -90, media_type: 'movie', title: 'Quiet Days', rating: 10, genre_ids: [18, 9648] }] : []);
-  const [control, setControl] = useState(null);
   const watchlist = {
     // The "empty" story owns the only trending title, so nothing is left to deal.
     items: mode === 'empty' ? [{ tmdb_id: -1, media_type: 'movie', title: 'Past Summers' }] : savedRows,
@@ -78,15 +79,13 @@ function Preview({ mode = 'ready', personal = false, premium = false, showPerson
           meta={meta}
           overview={feed.current ? firstSentence(feed.current.item.overview) : ''}
           taste={feed.taste}
-          premium={premium}
           showPersonal={showPersonal}
           onOpen={() => {}}
-          onControl={(name) => { feed.openControl(name); setControl(name); }}
           onHome={() => {}}
+          readOnlyNote={readOnly ? FREE_PLAN.readOnly.screen : null}
           art={noArt}
         />
       </div>
-      {control && <ForYouPremiumDialog onSee={() => setControl(null)} onClose={() => setControl(null)} />}
     </div>
   );
 }
@@ -95,11 +94,14 @@ export default {
   title: 'For You/For You (Stage B)',
   component: ForYouView,
   parameters: { ...figma('ForYou'), layout: 'fullscreen' },
+  // The read-only line links to the plans page.
+  decorators: [(Story) => <MemoryRouter><Story /></MemoryRouter>],
 };
 
 export const FirstSession = { render: () => <Preview /> };
 export const Personal = { render: () => <Preview personal showPersonal /> };
-export const Premium = { render: () => <Preview personal premium /> };
+// Movies and TV are read-only on the free plan: nothing here saves.
+export const ReadOnly = { render: () => <Preview personal readOnly /> };
 export const Loading = { render: () => <Preview mode="loading" /> };
 export const Empty = { render: () => <Preview mode="empty" /> };
 export const LoadError = { render: () => <Preview mode="error" /> };
@@ -172,17 +174,29 @@ export const FilterAndMove = {
   },
 };
 
-export const LockedControl = {
+// For You offers no Premium controls: the four it once advertised were never built.
+export const NoLockedControls = {
   tags: ['interaction-test'],
-  render: () => <Preview />,
+  render: () => <Preview personal />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await waitFor(() => expect(canvas.getByRole('heading', { name: 'Open Water' })).toBeInTheDocument());
+    await expect(canvas.queryByText(/Premium/)).toBeNull();
+    await expect(canvasElement.querySelectorAll('.fy-side button').length).toBe(4);
+  },
+};
+
+export const ReadOnlyHidesSaving = {
+  tags: ['interaction-test'],
+  render: () => <Preview readOnly />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await waitFor(() => expect(canvas.getByRole('heading', { name: 'Past Summers' })).toBeInTheDocument());
-    await userEvent.click(canvas.getByRole('button', { name: F.controlLocked(F.controls.mood) }));
-    const dialog = within(document.body);
-    await waitFor(() => expect(dialog.getByText(F.premium.body)).toBeInTheDocument());
-    await userEvent.click(dialog.getByRole('button', { name: F.premium.notNow }));
-    await waitFor(() => expect(dialog.queryByText(F.premium.body)).toBeNull());
+    await expect(canvas.queryByRole('button', { name: F.wantLabel('Past Summers') })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: F.seenLabel('Past Summers') })).toBeNull();
+    // Hiding a pick is kept on this device, so it stays.
+    await expect(beside(canvasElement).getByRole('button', { name: F.notForMeLabel('Past Summers') })).toBeInTheDocument();
+    await expect(canvas.getByRole('link', { name: PLANS_PAGE.goPremium.plain })).toBeInTheDocument();
   },
 };
 

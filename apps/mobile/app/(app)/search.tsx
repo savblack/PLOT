@@ -22,7 +22,6 @@ import { describeSearchResult, homePlaceShelves, listsPlaceSources, placeSearchR
 import { loadDiscoverData } from '@plot/core/useDiscover.js';
 import { loadSmartListTitles } from '@plot/core/smartLists.js';
 import { pickerProviderIds } from '@plot/core/tonightPicker.js';
-import { isPremiumProfile } from '@plot/core/premium.js';
 import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { wantToWatchItems, TOP_LIST_SIZE } from '@plot/core/listCollections.js';
 import { APP_NAV_ITEMS, LIBRARY_TABS, MY_LISTS_TABS, titleForView } from '@plot/core/navigation.js';
@@ -226,9 +225,9 @@ function LiveSearchScreen() {
   }, [place, hideKids]);
 
   // Smart lists find their titles when asked, so they are loaded the first
-  // time Smart lists is picked. Premium only, like the lists themselves;
+  // time Smart lists is picked. Available on both plans;
   // with none, the chip is not shown.
-  const smartLists: { name: string; rules: unknown }[] | null = isPremiumProfile(profile) ? (customLists.smartLists || null) : null;
+  const smartLists: { name: string; rules: unknown }[] | null = (customLists.smartLists || null);
   const hasSmartLists = (smartLists?.length ?? 0) > 0;
   const smartReady = !watchlist.loading && !history.loading;
   const [smartTitles, setSmartTitles] = useState<{ name: string; items: unknown[] }[] | null>(null);

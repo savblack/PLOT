@@ -73,6 +73,24 @@ test('saving an item already in the library updates it, with no failure and no s
   assert.equal(failures.length, 0);
 });
 
+test('changing the status of a saved item never tries a second insert (no 409 in the console)', async () => {
+  const { client } = setup();
+  await saveMediaItem(BOOK, 'planned');
+  const from = client.from.bind(client);
+  const inserts = [];
+  client.from = (table) => {
+    const query = from(table);
+    const insert = query.insert?.bind(query);
+    if (insert) query.insert = (values) => { inserts.push({ table, values }); return insert(values); };
+    return query;
+  };
+  const changed = await saveMediaItem(BOOK, 'in_progress');
+  client.from = from;
+  assert.equal(changed.ok, true);
+  assert.deepEqual(inserts, []);
+  assert.equal(client.__db.tables.media_library[0].status, 'in_progress');
+});
+
 test('an unknown status or a missing catalog id is reported and writes nothing', async () => {
   const { client, failures } = setup();
   assert.equal((await saveMediaItem(BOOK, 'bogus')).ok, false);

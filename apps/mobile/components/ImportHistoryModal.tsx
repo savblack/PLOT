@@ -548,6 +548,7 @@ function AccountImportHistoryModal({ userId, onClose, entry = IMPORT_ENTRY_POINT
                 style={styles.platformCard}
                 onPress={() => handleSelectPlatform(p.id)}
                 activeOpacity={0.75}
+                accessibilityRole="button"
               >
                 <View style={[styles.platformDot, {
                   backgroundColor: p.color.startsWith('#')
@@ -580,9 +581,9 @@ function AccountImportHistoryModal({ userId, onClose, entry = IMPORT_ENTRY_POINT
             )}
             {connection.error && <Text style={styles.errorText}>{connection.error}</Text>}
             {platform === 'plex' && connection.isConnected && <View>
-              <TouchableOpacity disabled={plexSource.busy} onPress={() => plexSource.choose()}><Text>{TRACKING.chooseSource}</Text></TouchableOpacity>
-              {(plexSource.servers || []).map(server => <TouchableOpacity key={server.clientIdentifier} disabled={plexSource.busy} onPress={() => plexSource.choose(server.clientIdentifier)}><Text>{server.name}</Text></TouchableOpacity>)}
-              {(plexSource.profiles || []).map(profile => <TouchableOpacity key={profile.accountID} disabled={plexSource.busy} onPress={() => plexSource.choose(plexSource.serverId, profile.accountID)}><Text>{profile.name}</Text></TouchableOpacity>)}
+              <TouchableOpacity accessibilityRole="button" disabled={plexSource.busy} onPress={() => plexSource.choose()}><Text>{TRACKING.chooseSource}</Text></TouchableOpacity>
+              {(plexSource.servers || []).map(server => <TouchableOpacity key={server.clientIdentifier} accessibilityRole="button" disabled={plexSource.busy} onPress={() => plexSource.choose(server.clientIdentifier)}><Text>{server.name}</Text></TouchableOpacity>)}
+              {(plexSource.profiles || []).map(profile => <TouchableOpacity key={profile.accountID} accessibilityRole="button" disabled={plexSource.busy} onPress={() => plexSource.choose(plexSource.serverId, profile.accountID)}><Text>{profile.name}</Text></TouchableOpacity>)}
               {plexSource.selected && <Text>{TRACKING.sourceSelected}</Text>}
               {plexSource.error && <Text>{plexSource.error}</Text>}
             </View>}
@@ -623,7 +624,7 @@ function AccountImportHistoryModal({ userId, onClose, entry = IMPORT_ENTRY_POINT
                 <Text style={styles.hintText}>{PLATFORMS.find(p => p.id === platform)!.hint}</Text>
               )}
             </View>
-            <TouchableOpacity style={styles.filePicker} onPress={handlePickFile} activeOpacity={0.8}>
+            <TouchableOpacity style={styles.filePicker} onPress={handlePickFile} activeOpacity={0.8} accessibilityRole="button">
               <Svg width={28} height={28} viewBox="0 0 24 24" fill="none" stroke={colors.accent} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
                 <Path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
                 <Polyline points="14,2 14,8 20,8" />

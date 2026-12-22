@@ -16,8 +16,10 @@ export class TrialUnavailableError extends Error {}
  * The operation id survives response loss, edge restarts and lease expiry, and
  * is the Stripe idempotency key. An open session is reused. A subscription that
  * is not canceled or incomplete_expired goes to the portal instead of a second Checkout.
+ * `email` is the signed-in address: a Stripe customer with no email of its own
+ * gets it, so Checkout opens with it filled in.
  */
-export async function subscriptionCheckout(admin: Admin, stripe: Stripe, userId: string, price: string, settingsUrl: string, portal: (customer: string) => Promise<string>, expectTrial = false, platform: 'web' | 'ios' | 'android' | null = null) {
+export async function subscriptionCheckout(admin: Admin, stripe: Stripe, userId: string, price: string, settingsUrl: string, portal: (customer: string) => Promise<string>, expectTrial = false, platform: 'web' | 'ios' | 'android' | null = null, email: string | null = null) {
   const { data, error } = await admin.rpc('claim_billing_checkout', { p_user_id: userId, p_price_id: price, p_settings_url: settingsUrl });
   if (error) throw error;
   if (!data) throw new CheckoutPendingError('Checkout is already being prepared. Please try again shortly.');
@@ -44,6 +46,18 @@ export async function subscriptionCheckout(admin: Admin, stripe: Stripe, userId:
     for await (const sub of stripe.subscriptions.list({ customer, status: 'all', limit: 100 })) {
       if (!['canceled', 'incomplete_expired'].includes(sub.status)) return { url: await portal(customer), destination: 'portal' as const };
       if (sub.status === 'canceled') hadSubscription = true;
+    }
+    // Checkout shows the customer's own email and cannot also take customer_email,
+    // so a customer without one gets the signed-in address first. An email the
+    // customer already has (changed in the portal, say) is left alone. Best
+    // effort: a failure here only means an empty email field, never a stopped checkout.
+    if (email) {
+      try {
+        const current = await stripe.customers.retrieve(customer);
+        if (!(current as Stripe.DeletedCustomer).deleted && !(current as Stripe.Customer).email) await stripe.customers.update(customer, { email });
+      } catch {
+        console.warn('Checkout email prefill skipped');
+      }
     }
     // Once "one type is free" is on (a row in free_type_rule, 20261213100000)
     // every account has had 14 days of everything, and that is the trial: no

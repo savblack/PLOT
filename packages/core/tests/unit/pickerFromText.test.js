@@ -435,3 +435,17 @@ test('a maybe-title becomes "like" only when the search finds it; otherwise the 
   await pickerRequestFromText('something like a thriller', { ...CTX, ...off, findTitle: async () => { searched += 1; return scary; } });
   assert.equal(searched, 0);
 });
+
+test('follow-ups keep the genre and medium, replace a length, and reject empty turns', async () => {
+  const first = await pickerRequestFromText('a funny show under 45 minutes');
+  const previous = first.options;
+  const second = await pickerRequestFromText('under 30 minutes', { previous });
+  assert.equal(second.options.mediaType, 'tv');
+  assert.deepEqual(second.options.genreIds, previous.genreIds);
+  assert.equal(second.options.maxEpisodeRuntime, 30);
+  assert.notEqual(previous.maxEpisodeRuntime, 30);
+  assert.equal(await pickerRequestFromText('', { previous }), null);
+  const movie = await pickerRequestFromText('a movie', { previous });
+  assert.equal(movie.options.mediaType, 'movie');
+  assert.notDeepEqual(movie.options.genreIds, previous.genreIds);
+});

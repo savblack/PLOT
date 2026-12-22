@@ -8,13 +8,36 @@ import { PICK_TABS, pickKind } from './onboardingPick5.js';
 import { ratingToStars } from './ratings.js';
 
 export const LIBRARY_KINDS = PICK_TABS;
+/**
+ * The chips once books, audiobooks, games, anime and manga are on the shelves
+ * too (libraryShelvesWithMedia). Books holds audiobooks and Anime holds manga,
+ * the way the free plan groups them (freeType.js), so a chip and its
+ * read-only tag always mean the same things.
+ */
+export const LIBRARY_MEDIA_KINDS = /** @type {const} */ ([...PICK_TABS, 'book', 'game']);
+/** What each chip shows besides the kind it is named for. */
+const CHIP_ALSO = { anime: ['manga'], book: ['audiobook'] };
+/** The kinds a saved book, game, anime or manga can be (media_items.kind). */
+const CATALOG_KINDS = ['book', 'audiobook', 'game', 'anime', 'manga'];
+/** Which shelf each status of a book, game, anime or manga sits on. A dropped one is on none. */
+const SHELF_OF_STATUS = { planned: 'want', in_progress: 'watching', paused: 'watching', finished: 'watched' };
+
+/**
+ * The chips a Library draws: the movie and TV ones, plus Books and Games
+ * where that Library also shows what is saved from the catalog.
+ * @param {{ mediaCatalog?: boolean }} [options]
+ * @returns {readonly string[]}
+ */
+export function libraryKinds({ mediaCatalog = false } = {}) {
+  return mediaCatalog ? LIBRARY_MEDIA_KINDS : LIBRARY_KINDS;
+}
 export const LIBRARY_TABS_B = /** @type {const} */ (['want', 'watching', 'watched', 'lists']);
 export const LIBRARY_SORTS = /** @type {const} */ (['recent', 'title', 'year', 'rating']);
 export const LIBRARY_VIEWS = /** @type {const} */ (['grid', 'list']);
 /** @typedef {typeof LIBRARY_TABS_B[number]} LibraryTab */
 /** @typedef {typeof LIBRARY_SORTS[number]} LibrarySort */
 /** @typedef {typeof LIBRARY_VIEWS[number]} LibraryViewMode */
-/** @typedef {typeof PICK_TABS[number]} LibraryKind */
+/** @typedef {typeof PICK_TABS[number] | 'book' | 'game'} LibraryKind */
 
 /**
  * @typedef {object} LibraryItem
@@ -49,6 +72,55 @@ export function libraryItem(row, fallbackType = 'movie') {
   };
 }
 
+/**
+ * A saved book, audiobook, game, anime or manga as a Library title. It has no
+ * TMDB id: `mediaItemId` is the catalog item it opens, and `coverUrl` is its
+ * cover's whole address (every kind is drawn as the same upright poster, the
+ * cover zoomed to fill). The rating is already in stars. The catalog's genres
+ * are words, not TMDB ids, so the Genre filter never matches one.
+ * @typedef {object} LibraryMediaItem
+ * @property {string} key
+ * @property {null} tmdbId
+ * @property {null} mediaType
+ * @property {string} mediaItemId
+ * @property {string} libraryId the person's own row for it
+ * @property {'book' | 'audiobook' | 'game' | 'anime' | 'manga'} kind
+ * @property {string} title
+ * @property {null} posterPath
+ * @property {string | null} coverUrl
+ * @property {string} year
+ * @property {string} at when it was last changed (ISO), newest sorts first
+ * @property {number} stars
+ * @property {number[]} genreIds always empty
+ */
+/** @typedef {LibraryItem | LibraryMediaItem} LibraryEntry */
+
+/**
+ * @param {any} row a media_library row with its catalog item under `media_items` (loadMediaLibrary)
+ * @returns {LibraryMediaItem | null}
+ */
+export function libraryMediaItem(row) {
+  const item = row?.media_items;
+  const mediaItemId = row?.media_item_id ?? item?.id;
+  if (!mediaItemId || !item || !CATALOG_KINDS.includes(item.kind)) return null;
+  const stars = Number(row.rating);
+  return {
+    key: `media:${mediaItemId}`,
+    tmdbId: null,
+    mediaType: null,
+    mediaItemId: String(mediaItemId),
+    libraryId: String(row.id ?? ''),
+    kind: item.kind,
+    title: typeof item.title === 'string' ? item.title : '',
+    posterPath: null,
+    coverUrl: typeof item.cover_url === 'string' && item.cover_url ? item.cover_url : null,
+    year: String(item.year || String(item.release_date || '').slice(0, 4) || ''),
+    at: String(row.updated_at || row.finished_at || row.started_at || row.created_at || ''),
+    stars: Number.isFinite(stars) && stars > 0 ? stars : 0,
+    genreIds: [],
+  };
+}
+
 const unique = (items) => {
   const seen = new Set();
   return items.filter(item => item && !seen.has(item.key) && seen.add(item.key));
@@ -70,17 +142,49 @@ export function libraryShelves({ watchlist = [], watching = [], history = [] }) 
   };
 }
 
-/** @param {LibraryItem[]} items @param {LibraryKind} kind */
+/**
+ * The three shelves with what is saved from the catalog on them too: a book to
+ * read is under Want, one being read (or paused) is In progress, one finished
+ * is Finished. A dropped one is on no shelf. Movies and TV are exactly
+ * libraryShelves; the order within a shelf is sortLibrary's.
+ * @param {{ watchlist?: any[], watching?: any[], history?: any[], media?: any[] }} input
+ *   `media`: the rows loadMediaLibrary returns.
+ * @returns {{ want: LibraryEntry[], watching: LibraryEntry[], watched: LibraryEntry[] }}
+ */
+export function libraryShelvesWithMedia({ media = [], ...screen }) {
+  const base = libraryShelves(screen);
+  /** @type {{ want: LibraryEntry[], watching: LibraryEntry[], watched: LibraryEntry[] }} */
+  const shelves = { want: [...base.want], watching: [...base.watching], watched: [...base.watched] };
+  const seen = new Set();
+  for (const row of Array.isArray(media) ? media : []) {
+    const shelf = Object.hasOwn(SHELF_OF_STATUS, row?.status) ? SHELF_OF_STATUS[row.status] : null;
+    const item = shelf ? libraryMediaItem(row) : null;
+    if (!item || seen.has(item.key)) continue;
+    seen.add(item.key);
+    shelves[shelf].push(item);
+  }
+  return shelves;
+}
+
+/**
+ * @template {{ kind: string }} T
+ * @param {T[]} items @param {LibraryKind} kind
+ * @returns {T[]}
+ */
 export function filterLibrary(items, kind) {
-  return kind === 'all' ? items : items.filter(item => item.kind === kind);
+  if (kind === 'all') return items;
+  const also = CHIP_ALSO[kind] ?? [];
+  return items.filter(item => item.kind === kind || also.includes(item.kind));
 }
 
 /**
  * Recently added keeps newest first; Title is A to Z ignoring a leading
  * "The"; Release year is newest first with undated titles last; Your rating
  * is highest first, with unrated titles last in the order they were added.
- * @param {LibraryItem[]} items
+ * @template {{ title: string, year: string, stars: number, at: string }} T
+ * @param {T[]} items
  * @param {LibrarySort} sort
+ * @returns {T[]}
  */
 export function sortLibrary(items, sort) {
   const list = [...items];
@@ -155,7 +259,7 @@ export function sameLibraryFilters(a, b) {
  * The genres the Genre filter offers: only ones a title on these shelves
  * carries (for the kind that is picked), A to Z, so no choice empties the page.
  * @template {{ id: number, name: string }} G
- * @param {ReturnType<typeof libraryShelves>} shelves
+ * @param {{ want: LibraryEntry[], watching: LibraryEntry[], watched: LibraryEntry[] }} shelves
  * @param {LibraryKind} kind
  * @param {G[]} genres TMDB's genre list
  * @returns {G[]}
@@ -192,8 +296,10 @@ const hasRating = (stars, rating) => {
  * "only on my services" (libraryPage applies that: it needs a live lookup).
  * The search matches any part of the title, ignoring case. An undated title
  * fails every decade, and a title saved without genres fails every genre.
- * @param {LibraryItem[]} items
+ * @template {LibraryEntry} T
+ * @param {T[]} items
  * @param {{ kind?: LibraryKind, query?: string, filters?: LibraryFilters }} [options]
+ * @returns {T[]}
  */
 export function refineLibrary(items, { kind = 'all', query = '', filters = NO_LIBRARY_FILTERS } = {}) {
   const needle = query.trim().toLowerCase();
@@ -211,10 +317,12 @@ export function refineLibrary(items, { kind = 'all', query = '', filters = NO_LI
  * has titles: nothing saved or in progress has been rated yet. "Only on my
  * services" is the other way round: it is about what to watch next, so
  * Watched is empty, and Want and Watching keep the titles in `available`
- * (useLibraryAvailability). A title not looked up yet is left out.
- * @param {ReturnType<typeof libraryShelves>} shelves
+ * (useLibraryAvailability). A title not looked up yet is left out, and so is
+ * a book or a game: nothing streams it.
+ * @template {LibraryEntry} T
+ * @param {{ want: T[], watching: T[], watched: T[] }} shelves
  * @param {{ kind?: LibraryKind, query?: string, filters?: LibraryFilters, sort?: LibrarySort, available?: Set<string> }} [options]
- * @returns {{ want: LibraryItem[], watching: LibraryItem[], watched: LibraryItem[], total: number }}
+ * @returns {{ want: T[], watching: T[], watched: T[], total: number }}
  */
 export function libraryPage(shelves, { kind = 'all', query = '', filters = NO_LIBRARY_FILTERS, sort = 'recent', available = new Set() } = {}) {
   const rated = filters.rating !== 'any';
@@ -230,17 +338,34 @@ export function libraryPage(shelves, { kind = 'all', query = '', filters = NO_LI
 }
 
 /**
+ * The page as it is drawn under the "Pick up where you left off" card. With
+ * one show in progress, and that show on the card, the In progress shelf would
+ * only show it a second time, so the shelf is left empty (the page draws no
+ * empty shelf). The total still counts it. Any other page is returned as is.
+ * @template {LibraryEntry} T
+ * @param {{ want: T[], watching: T[], watched: T[], total: number }} page
+ * @param {{ tmdbId: number } | null | undefined} pickUp The show on the card, or nothing when there is no card.
+ * @returns {{ want: T[], watching: T[], watched: T[], total: number }}
+ */
+export function libraryPageUnderPickUp(page, pickUp) {
+  const [only, ...others] = page.watching;
+  if (!pickUp || !only || others.length > 0) return page;
+  return only.mediaType === 'tv' && only.tmdbId === pickUp.tmdbId ? { ...page, watching: [] } : page;
+}
+
+/**
  * The titles "only on my services" has to look up, in the order the page
  * shows them: Watching, then Want, after every other filter. Empty while the
- * switch is off or a rating filter leaves those shelves empty anyway.
- * @param {ReturnType<typeof libraryShelves>} shelves
+ * switch is off or a rating filter leaves those shelves empty anyway. Only
+ * movies and shows: a book or a game is not on a streaming service.
+ * @param {{ want: LibraryEntry[], watching: LibraryEntry[], watched: LibraryEntry[] }} shelves
  * @param {{ kind?: LibraryKind, query?: string, filters?: LibraryFilters, sort?: LibrarySort }} [options]
  * @returns {LibraryItem[]}
  */
 export function libraryServiceCandidates(shelves, { kind = 'all', query = '', filters = NO_LIBRARY_FILTERS, sort = 'recent' } = {}) {
   if (!filters.services || filters.rating !== 'any') return [];
   const shelf = (items) => sortLibrary(refineLibrary(items, { kind, query, filters }), sort);
-  return [...shelf(shelves.watching), ...shelf(shelves.want)];
+  return /** @type {LibraryItem[]} */ ([...shelf(shelves.watching), ...shelf(shelves.want)].filter(item => item.tmdbId != null));
 }
 
 /**

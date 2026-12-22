@@ -23,12 +23,25 @@ Pull requests stay on GitHub.
   competitor has this") goes into the Linear document **Opportunities**, attached to
   the Plot project. That keeps the issue list short.
 
-Content work (social, articles, trailers, newsletter) is not tracked in Linear. It
-stays on the Notion Plot board.
+Content work (social, articles, trailers, newsletter) is not tracked in Linear and has
+no board: it publishes without review (`marketing/REVIEW.md`). Notion is not used for
+anything (22 Dec 2026).
+
+## Feedback from the app
+
+In-app feedback and abuse reports become Linear issues by themselves. `notify-feedback`
+and `notify-report` create one issue per submission in the Plot project, in the team's
+Triage state, with the source label **User feedback** and, for feedback, **Bug**,
+**Feature** or **Improvement** for the kind the person chose. The issue says what they
+wrote and where it was sent from (the website on a desktop, the iPhone app), and never
+their email address or username: those are only in the `Plot Feedback:` email. Do not
+add the **Review** label to these; that one is Savannah's to add. The ids live in
+`supabase/functions/_shared/linearConfig.js`. See `docs/ops/monitoring.md`.
 
 ## Problems found by automation
 
-Automation files nothing, in Linear or anywhere else. A problem either sends the one
+Automation files no problems, in Linear or anywhere else (feedback from people, above,
+is the one thing that arrives by itself). A problem either sends the one
 urgent email or shows in the weekly report. See `docs/ops/monitoring.md`. If the report
 shows something that needs work, a person or an agent creates the Linear issue then.
 

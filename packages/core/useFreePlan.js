@@ -29,7 +29,10 @@ const RECHECK_MAX_MS = 2_000_000_000;
  * `plan.canChangeAt` say when), and every mounted copy of this hook follows.
  *
  * @param {{ userId?: string|null, isPremium?: boolean|null, source?: string }} [account]
- * @returns {{ access: import('./freeType.js').TypeAccess, plan: import('./freeType.js').FreePlan|null, ready: boolean,
+ * `pending` is true while a plan is being read and has not answered yet (never
+ * while the hook is idle). A failed read stays pending until a read succeeds.
+ *
+ * @returns {{ access: import('./freeType.js').TypeAccess, plan: import('./freeType.js').FreePlan|null, ready: boolean, pending: boolean,
  *   choose: (type: string, options?: { change?: boolean }) => Promise<{ ok: boolean, freeType: string|null, alreadyChosen: boolean, error: any }> }}
  */
 export function useFreePlan({ userId = null, isPremium = false, source = 'unknown' } = {}) {
@@ -88,5 +91,5 @@ export function useFreePlan({ userId = null, isPremium = false, source = 'unknow
     return result;
   }, [source, userId]);
 
-  return { access, plan: current?.plan ?? null, ready: Boolean(current), choose };
+  return { access, plan: current?.plan ?? null, ready: Boolean(current), pending: active && !current, choose };
 }

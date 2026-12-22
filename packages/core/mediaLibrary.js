@@ -183,6 +183,28 @@ export async function saveMediaItem(item, status = 'planned', { source = 'search
     ...(status === 'finished' ? { finished_at: now } : {}),
   };
 
+  // Already in the library: update only the allowed fields. Asked first, so a
+  // status change is one quiet write instead of a refused insert (a 409 in the
+  // console every time) followed by this update.
+  const update = () => supabase
+    .from('media_library')
+    .update({ ...fields, updated_at: now })
+    .eq('media_item_id', item.id)
+    .select('id')
+    .maybeSingle();
+  const updated = () => {
+    reportUpdate({ change: 'status', kind: item.kind, status, source });
+    return { ok: true, created: false, error: null };
+  };
+
+  const first = await update();
+  if (first.error) {
+    reportActionFailure(FAILED_ACTIONS.MEDIA_ITEM_SAVE, first.error, { source });
+    return { ok: false, created: false, error: first.error };
+  }
+  if (first.data) return updated();
+
+  // Not there yet: create it.
   const { error: insertError } = await supabase
     .from('media_library')
     .insert({ media_item_id: item.id, ...fields });
@@ -196,19 +218,13 @@ export async function saveMediaItem(item, status = 'planned', { source = 'search
     return { ok: false, created: false, error: insertError };
   }
 
-  // Already in the library: update only the allowed fields.
-  const { data, error: updateError } = await supabase
-    .from('media_library')
-    .update({ ...fields, updated_at: now })
-    .eq('media_item_id', item.id)
-    .select('id')
-    .maybeSingle();
+  // Two saves raced and the other created it: the safe update again.
+  const { data, error: updateError } = await update();
   if (updateError || !data) {
     reportActionFailure(FAILED_ACTIONS.MEDIA_ITEM_SAVE, updateError, { source });
     return { ok: false, created: false, error: updateError };
   }
-  reportUpdate({ change: 'status', kind: item.kind, status, source });
-  return { ok: true, created: false, error: null };
+  return updated();
 }
 
 /** One `media_item_updated` per successful change. Analytics is best-effort. */
@@ -297,9 +313,11 @@ export async function removeMediaItem(libraryId, { source = 'library' } = {}) {
  * to finish and the anime's episode count come along because progressPercent
  * (mediaShelves.js) needs them to turn minutes listened, hours played or
  * episodes watched into a poster's progress bar. Without
- * them only a book, tracked in percent, could ever show one.
+ * them only a book, tracked in percent, could ever show one. `updated_at` is
+ * what the Library's "Recently added" sorts a book or a game by
+ * (libraryMediaItem in libraryStageB.js).
  */
-export const LIBRARY_SELECT = 'id, media_item_id, status, progress_value, progress_unit, rating, note, '
+export const LIBRARY_SELECT = 'id, media_item_id, status, progress_value, progress_unit, rating, note, updated_at, '
   + 'media_items(*, media_audiobook(length_min), media_game(time_to_beat_main_min), '
   + 'media_anime(episodes, duration_min))';
 
