@@ -187,25 +187,11 @@ export const TONIGHT_PICKER = {
   emptyBody: 'Try more time, fewer genres, or turn off a filter.',
   loadError: 'Could not reach TMDB. Try again in a moment.',
 
-  // The upgrade pop-up. Free viewers answer every question; Pick and Surprise
-  // me open this over blurred placeholder picks. No result counts: tight
-  // answers can return fewer than five.
+  // What is left of the old one-pick-a-day pop-up: the label for closing the
+  // describe sheet (apps/mobile DescribeBar.tsx). The day's allowance is now
+  // counted on the account and worded in copy/searchStageB.js (`describe`).
   gate: {
-    label: 'plot Premium',
-    brand: 'plot',
-    premium: 'Premium',
-    title: 'That was today’s free pick.',
-    body: 'Want another? Premium gives you a shortlist every time you ask. Less deciding, more watching.',
-    benefits: [
-      { title: 'A shortlist, every time you ask', body: 'Answer a few quick questions and get a shortlist that fits your mood.' },
-      { title: 'Only what you can watch', body: 'Limit picks to your streaming services, your watchlist, or both.' },
-      // A5 (smart lists canvas): the one new line. `isNew` draws the New tag.
-      { title: 'Create smart lists that fill themselves', body: 'Save your answers as a smart list. It looks again each time you open it.', isNew: true },
-      { title: 'Can’t decide? Surprise me', body: 'One tap, one pick. Regenerate if it isn’t the one.' },
-    ],
-    newTag: 'New',
     close: 'Close',
-    locked: 'Premium feature',
   },
 
   // Nov 2026: the page opens on shelves of ready answers (tonightShelves.js).
@@ -263,11 +249,8 @@ export const TONIGHT_PICKER = {
     gripping: 'Something gripping',
     services: 'On your services',
     popular: 'Popular right now',
-    servicesLocked: 'Premium also finds titles on your services that you haven’t saved yet.',
     empty: 'Nothing fits yet. Turn off a chip, or save a few titles to your watchlist.',
     emptyWatchlist: 'Save a few titles and they’ll show up here, sorted for tonight.',
-    // Free, nothing saved fits: the day's free pick comes before the Premium shelf.
-    freePickFirst: 'Nothing on your watchlist fits these filters. Your free daily pick looks beyond it.',
   },
 };
 

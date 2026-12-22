@@ -15,7 +15,7 @@ test('the lists sheet names the free cap and fills the meter to it', () => {
 
 test('the lists sheet reuses the plans page rows, in order', () => {
   const labels = upgradeSheetContent('lists').also.map(row => row.label);
-  assert.deepEqual(labels, ['Decide', 'Live calendar subscription']);
+  assert.deepEqual(labels, ['Describe-it search', 'Live calendar subscription']);
 });
 
 test('an unknown reason returns null instead of an empty sheet', () => {
@@ -41,7 +41,7 @@ test('the smart lists sheet has no limit meter and sells the rules', () => {
   assert.ok(content.context.length > 0);
   assert.match(content.body, /the list fills itself/);
   assert.doesNotMatch(`${content.context} ${content.title} ${content.body}`, /—/);
-  assert.deepEqual(content.also.map(row => row.label), ['Decide', 'Live calendar subscription']);
+  assert.deepEqual(content.also.map(row => row.label), ['Describe-it search', 'Live calendar subscription']);
 });
 
 test('upgradeSheetGateFeature maps sheet-only reasons and skips caller-tracked list gates', () => {
@@ -55,12 +55,12 @@ test('upgradeSheetGateFeature maps sheet-only reasons and skips caller-tracked l
   reportUpgradeSheetGateHit('lists');
   reportUpgradeSheetGateHit('themes');
   off();
-  reportUpgradeSheetGateHit('justDecide');
+  reportUpgradeSheetGateHit('nope');
   assert.deepEqual(hits, ['calendar_feed']);
 });
 
 test('every gate reason has sheet copy with no em dash, and the new ones report a feature', () => {
-  const reasons = ['calendarFeed', 'justDecide'];
+  const reasons = ['calendarFeed'];
   for (const reason of reasons) {
     const content = upgradeSheetContent(reason);
     assert.ok(content, reason);
@@ -70,8 +70,9 @@ test('every gate reason has sheet copy with no em dash, and the new ones report 
     assert.doesNotMatch(`${content.context} ${content.title} ${content.body}`, /—/);
   }
   assert.equal(upgradeSheetGateFeature('calendarFeed'), 'calendar_feed');
-  // The sheet replaced Just Decide's own card, so it carries that card's slug.
-  assert.equal(upgradeSheetGateFeature('justDecide'), 'tonight_picker');
+  // Decide's one-pick-a-day sheet went with the Decide page (22 Dec 2026).
+  assert.equal(upgradeSheetContent('justDecide'), null);
+  assert.equal(upgradeSheetGateFeature('justDecide'), null);
 });
 
 test('viewing stats are free: no sheet, no gate slug, and nothing sells them as Premium', () => {

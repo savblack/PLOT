@@ -564,21 +564,25 @@ throws on load.
 
 ## Tonight picker
 
-The "what should I watch" half of Plot. Fired from `useTonightPicker` in core
-through the `onTonightPicker` seam, so both apps report identically:
+The typed search: describe what you want in the web Search page or the iPhone
+Home describe bar, and get matches. The Decide page it grew out of was removed
+on 22 Dec 2026; the event names are kept so the series does not break. Fired
+from core (`describeSearch.js`, `useTonightPicker`) through the
+`onTonightPicker` seam, so both apps report identically:
 
 | Event | When | Props |
 |---|---|---|
 | `tonight_picks_drawn` | A draw finished (first spin or Regenerate) | `mode` (`five` / `surprise`), `media_type`, `result_count` (0 = empty), `reroll`, `only_watchlist`, `only_services`, `genre_count`, `subject_count` (typed subjects such as "about zoos"; the count, never the words), `has_like` (the request named a title to find more like; never the title), `min_score` (6 / 7 / 8 or null), `max_minutes` (movie length or episode length, or null), `era` (`any`, `recent`, a decade, `classic`) |
-| `tonight_request_described` | A sentence typed into Decide was understood and is being drawn (iPhone and web; `packages/core/pickerFromText.js`). One that could not be read is `action_failed` with `action: tonight_describe`, `error_kind: no_data` | `fields` (which parts the sentence set: `type`, `moods`, `length`, `era`, `score`, `language`, `format`, `where`, `kids`, `subject`, `like`), `field_count`, `used_model` (the mood came from the phone's own language model, not the rules; always `false` on web, which has no model), `media_type`. Never the sentence |
+| `tonight_request_described` | The typed search: a sentence was understood, counted on the account (`record_search_request`) and is being drawn. Fired once, from `packages/core/describeSearch.js`, after the count has answered. One that could not be read is `action_failed` with `action: tonight_describe`, `error_kind: no_data`. A failed save of the count is `action_failed` with `action: search_request_record` (the search still runs). A request refused because the day's free allowance is used sends nothing | `fields` (which parts the sentence set: `type`, `moods`, `length`, `era`, `score`, `language`, `format`, `where`, `kids`, `subject`, `like`), `field_count`, `used_model` (the mood came from the phone's own language model, not the rules; always `false` on web, which has no model), `media_type`, `platform` (`ios` / `web`), `rerun` (picked from Premium's list of past searches), `searches_left` (today's free allowance after this one; null when not limited). Never the sentence: what was typed is kept only in the database (`search_requests`, 90 days) |
 | `tonight_pick_opened` | A result card was opened | `tmdb_id`, `media_type`, `mode`, `position` (1-based) |
 | `tonight_search_saved` / `tonight_saved_search_opened` | Saved searches | `mode`, `result_count` |
 
 A failed draw is `load_failed` with `resource: tonight_picks`. "Accepted a
 pick" is `tonight_pick_opened`, or `watchlist_saved` with `source: tonight`
 (the save buttons on web's result cards). Genres are reported as a count, not
-ids. The picker is Premium, so free viewers only ever produce
-`premium_gate_hit` (`feature: tonight_picker`).
+ids. Free accounts get 3 typed searches a day on web and 5 on iPhone, counted
+on the account. `premium_gate_hit` with `feature: tonight_picker` stopped on
+22 Dec 2026 with the Decide page; older events only.
 
 ## Title and collection links
 
@@ -609,7 +613,7 @@ the sheet stays silent for those and nothing is counted twice.
 | `taste_overlap` | The taste overlap page |
 | `calendar_feed` | Subscribe to calendar (title panel or Settings) |
 | `auto_import` | Automatic imports for a connected source |
-| `tonight_picker` | Just Decide after the day's free pick |
+| `tonight_picker` | Retired 22 Dec 2026 with the Decide page. Older events only: Just Decide after the day's free pick |
 
 Read it next to `premium_checkout_started` to see which gate drives upgrades.
 On web the sheet starts checkout on the yearly plan unless the viewer switches

@@ -28,7 +28,7 @@ for (const width of [390, 1440]) {
     // Cut on 2 Dec 2026: no row sells follows, profiles, watch sessions or people alerts. Themes came back on 21 Dec 2026.
     await expect(page.getByRole('row', { name: /Follow friends|watch sessions|collaborative|Actor and director|Whole-season|Email alerts/ })).toHaveCount(0);
     await expect(page.getByRole('row', { name: /Themes.*Every theme/ })).toBeVisible();
-    await expect(page.getByRole('row', { name: /Decide.*One pick a day.*Unlimited/ })).toBeVisible();
+    await expect(page.getByRole('row', { name: /Describe-it search.*3 a day on web, 5 on iPhone.*Unlimited/ })).toBeVisible();
     await expect(page.getByRole('row', { name: /Import history from your other apps/ })).toBeVisible();
     await expect(page.getByRole('row', { name: /Viewing stats/ })).toBeVisible();
     await expect(page.getByRole('row', { name: /Plex and Trakt/ })).toHaveCount(0);
@@ -47,7 +47,7 @@ for (const width of [390, 1440]) {
     await expect(page.getByRole('row', { name: /Release calendar/ })).toBeVisible();
     await page.getByRole('switch', { name: 'Show only what Premium adds' }).check();
     await expect(page.getByRole('row', { name: /Release calendar/ })).toHaveCount(0);
-    await expect(page.getByRole('row', { name: /Decide/ })).toBeVisible();
+    await expect(page.getByRole('row', { name: /Describe-it search/ })).toBeVisible();
     expect(errors).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: `/tmp/plot-premium-${width}.png` });

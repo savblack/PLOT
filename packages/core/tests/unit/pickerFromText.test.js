@@ -1,13 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  readPickerText, pickerRequestFromText, describePickerRequest, moodsFromAnswer, pickerMoodFields, lengthBudget, cleanPickerText,
+  readPickerText, pickerRequestFromText, moodsFromAnswer, pickerMoodFields, lengthBudget, cleanPickerText,
   PICKER_TEXT_MAX, PICKER_MOOD_INSTRUCTIONS,
 } from '../../pickerFromText.js';
 import { defaultPickerOptions, PICKER_RUNTIMES, PICKER_EPISODE_RUNTIMES } from '../../tonightPicker.js';
 import { MOODS, MOOD_GENRES, toggleMood, moodOn } from '../../tonightShelves.js';
-import { configure } from '../../config.js';
-import { FAILED_ACTIONS } from '../../actionFailures.js';
 
 // A viewer with services and a watchlist, so "on my services" and "from my
 // watchlist" can be read. The default request for them: a movie, on my
@@ -191,38 +189,6 @@ test('a model that fails, is missing or says nothing leaves the rules reading', 
     assert.equal(await pickerRequestFromText("what's the weather tomorrow", { ...CTX, askModel }), null);
   }
   assert.equal(await pickerRequestFromText('   ', CTX), null);
-});
-
-test('a submitted sentence is counted once, by what it set and never by its words', async () => {
-  const seen = [];
-  const failed = [];
-  configure({ onTonightPicker: p => seen.push(p), onActionFailed: p => failed.push(p) });
-  try {
-    const request = await describePickerRequest('a funny French show under 30 minutes', CTX);
-    assert.equal(request.options.mediaType, 'tv');
-    assert.deepEqual(seen, [{
-      action: 'described',
-      fields: request.matched,
-      field_count: 4,
-      used_model: false,
-      media_type: 'tv',
-    }]);
-    assert.deepEqual(failed, []);
-    assert.ok(!JSON.stringify(seen).includes('French'), 'the sentence stays on the phone');
-
-    assert.equal(await describePickerRequest("what's the weather tomorrow", CTX), null);
-    assert.equal(seen.length, 1);
-    assert.equal(failed.length, 1);
-    assert.equal(failed[0].action, FAILED_ACTIONS.TONIGHT_DESCRIBE);
-    assert.equal(failed[0].error_kind, 'no_data');
-    assert.ok(!JSON.stringify(failed).includes('weather'));
-
-    // An empty field is not an attempt.
-    assert.equal(await describePickerRequest('   ', CTX), null);
-    assert.equal(failed.length, 1);
-  } finally {
-    configure({ onTonightPicker: undefined, onActionFailed: undefined });
-  }
 });
 
 test('the examples offered above the keyboard are read by the rules alone, on any phone', async () => {

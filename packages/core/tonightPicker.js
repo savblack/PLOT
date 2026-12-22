@@ -3,7 +3,6 @@ import { TV_KEYWORD_GENRES, tvKeywordIds, _resetKeywordGenreCache } from './keyw
 import { tmdb, KIDS_GENRE_IDS } from './tmdb.js';
 import { supabase } from './supabase.js';
 import { getConfig } from './config.js';
-import { localDateStr } from './date.js';
 import { reportLoadFailure, FAILED_LOADS } from './actionFailures.js';
 import { TONIGHT_PICKER, GENRE_MOODS } from './copy/tonightPicker.js';
 
@@ -285,23 +284,6 @@ export function defaultPickerOptions({ hasServices = false } = {}) {
 // mechanism is the platform's (web localStorage, mobile AsyncStorage); the key
 // and the encoding live here so both platforms read the same thing.
 export const SAVED_REQUEST_TTL_MS = 24 * 60 * 60 * 1000;
-
-// A Free viewer's one pick a day. The key holds the local date the pick was
-// last used, so the allowance renews at midnight on the viewer's own clock.
-
-/** @param {string|null|undefined} userId */
-export function freePickKey(userId) {
-  return `plot.pickForMe.freePick.${userId || 'anon'}`;
-}
-
-/**
- * @param {string|null|undefined} storedDay The date the free pick was last used, as stored.
- * @param {string} [today] Local date, YYYY-MM-DD.
- * @returns {boolean} True when today's free pick is still unused.
- */
-export function freePickAvailable(storedDay, today = localDateStr()) {
-  return storedDay !== today;
-}
 
 /** @param {string|null|undefined} userId */
 export function savedRequestKey(userId) {
@@ -1214,11 +1196,11 @@ export function pickerDrawPayload(options, { mode, resultCount, reroll, hasServi
 }
 
 /**
- * State for the picker panel. The genre catalog loads for the questions, but
- * title discovery and details requests wait until go(). Without Premium (enabled false) the
- * viewer can answer every question; go() then opens the 'locked' phase (the
- * upgrade pop-up) and keeps their answers in storage. Back with Premium,
- * those answers are restored and drawn straight away.
+ * State for the picker: the request's options and the picks drawn for them.
+ * The genre catalog loads straight away, but title discovery and details
+ * requests wait until go(). `enabled` (Premium) only decides whether a search
+ * can be saved on the device; how many requests an account may make a day is
+ * counted on the server (useDescribeSearch.js), not here.
  * @param {{
  *   enabled: boolean,
  *   storage?: PickerStorage|null,
@@ -1281,21 +1263,6 @@ export function useTonightPicker({ enabled, storage = null, userId, watchlistIte
   const [resume, setResume] = useState(/** @type {'five'|'surprise'|null} */ (null));
   const [restoredKey, setRestoredKey] = useState(/** @type {string|null} */ (storage ? null : storageKey));
   const [saved, setSaved] = useState(/** @type {SavedSearch[]} */ ([]));
-  // The local date a Free viewer's one pick was used, once known. Premium
-  // viewers never read or write it.
-  const freeKey = freePickKey(userId);
-  const [freeDay, setFreeDay] = useState(/** @type {string|null} */ (null));
-  const [today, setToday] = useState(() => localDateStr());
-  useEffect(() => {
-    if (!storage) return undefined;
-    let alive = true;
-    Promise.resolve().then(() => storage.getItem(freeKey)).catch(() => null)
-      .then((value) => { if (alive) { setFreeDay(value || null); setToday(localDateStr()); } });
-    return () => { alive = false; };
-  }, [storage, freeKey]);
-  const freePickLeft = !enabled && freePickAvailable(freeDay, today);
-  // Free viewers see today's pick after drawing it; Premium viewers always see theirs.
-  const viewing = enabled || freeDay === today;
   // Picks already on screen when a session or saved search opens, so the
   // next Regenerate shows something new.
   const restoredSeen = useRef(/** @type {number[]} */ ([]));
@@ -1421,25 +1388,10 @@ export function useTonightPicker({ enabled, storage = null, userId, watchlistIte
   // `reroll` marks the Regenerate button, so a first draw and "show me
   // others" are separable; everything else about the draw is identical.
   const go = useCallback(async (nextMode = 'five', { reroll = false } = {}) => {
+    // Who may draw, and how often, is not decided here: the daily allowance
+    // is counted on the account (useDescribeSearch.js, record_search_request)
+    // before a request reaches go().
     const version = ++drawVersion.current;
-    let freeDraw = false;
-    if (!enabled) {
-      // Read the stored day fresh: another tab may have used today's pick.
-      const day = storage ? await Promise.resolve().then(() => storage.getItem(freeKey)).catch(() => null) : freeDay;
-      const nowDay = localDateStr();
-      if (!freePickAvailable(day, nowDay)) {
-        setMode(nextMode);
-        setPhase('locked');
-        if (storage) {
-          Promise.resolve(storage.setItem(storageKey, serialiseSavedRequest({ options, step, mode: nextMode })))
-            .catch(() => {});
-        }
-        return;
-      }
-      // The free pick is a single title, whichever button was pressed.
-      nextMode = 'surprise';
-      freeDraw = true;
-    }
     setMode(nextMode);
     setResume(null);
     if (storage) Promise.resolve(storage.removeItem(storageKey)).catch(() => {});
@@ -1460,22 +1412,14 @@ export function useTonightPicker({ enabled, storage = null, userId, watchlistIte
     if (wait > 0) await sleep(wait);
     if (version !== drawVersion.current) return;
     setResults(picked);
-    // A free pick that shows a title uses the day's allowance; a failed or
-    // empty draw does not, and "again" is the upgrade gate for a Free viewer.
-    setCanSpinAgain(freeDraw ? picked.length > 0 : more);
-    if (freeDraw && !failed && picked.length) {
-      const day = localDateStr();
-      setFreeDay(day);
-      setToday(day);
-      if (storage) Promise.resolve(storage.setItem(freeKey, day)).catch(() => {});
-    }
+    setCanSpinAgain(more);
     setPhase(failed ? 'error' : picked.length ? 'results' : 'empty');
     if (failed) {
       reportLoadFailure(FAILED_LOADS.TONIGHT_PICKS, failure);
     } else {
       report('drawn', pickerDrawPayload(options, { mode: nextMode, resultCount: picked.length, reroll, hasServices }));
     }
-  }, [enabled, draw, storage, storageKey, freeKey, freeDay, options, step, userId, report, hasServices]);
+  }, [draw, storage, storageKey, options, userId, report, hasServices]);
 
   // Back from upgrading with a kept request: draw it without another tap.
   useEffect(() => {
@@ -1517,9 +1461,6 @@ export function useTonightPicker({ enabled, storage = null, userId, watchlistIte
 
   const spinAgain = useCallback(() => go(mode, { reroll: true }), [go, mode]);
   const backToOptions = useCallback(() => setPhase('setup'), []);
-  // Closing the pop-up keeps the kept answers: upgrading from the plans page
-  // later still lands the viewer on their picks.
-  const closeLock = useCallback(() => setPhase('setup'), []);
   const goToStep = useCallback((i) => {
     setStep(Math.max(0, Math.min(PICKER_STEPS.length - 1, i)));
     setPhase('setup');
@@ -1529,7 +1470,7 @@ export function useTonightPicker({ enabled, storage = null, userId, watchlistIte
 
   const sentence = useMemo(() => pickerSentence(options, { genres, hasServices }), [options, genres, hasServices]);
 
-  const visibleResults = useMemo(() => (viewing && resultsOwner === userId ? results : []), [viewing, resultsOwner, userId, results]);
+  const visibleResults = useMemo(() => (resultsOwner === userId ? results : []), [resultsOwner, userId, results]);
   const savedSig = useMemo(() => new Set(saved.map(i => savedSearchSignature(i.results))), [saved]);
   const isSaved = visibleResults.length > 0 && savedSig.has(savedSearchSignature(visibleResults));
   const saveSearch = useCallback(() => {
@@ -1574,7 +1515,7 @@ export function useTonightPicker({ enabled, storage = null, userId, watchlistIte
   const filtersSummary = useMemo(() => pickerFiltersSummary(options, { hasServices }), [options, hasServices]);
   const answers = useMemo(() => pickerAnswers(options, { genres }), [options, genres]);
 
-  const visible = visiblePickerState({ enabled: viewing, phase, resultsOwner, userId, results, canSpinAgain });
+  const visible = visiblePickerState({ enabled: true, phase, resultsOwner, userId, results, canSpinAgain });
   // The top pick's reason and where to watch (Nov 19). Providers load once per
   // pick; a pick from the watchlist pool already carries the viewer's own.
   const top = visible.phase === 'results' ? visible.results[0] ?? null : null;
@@ -1601,9 +1542,9 @@ export function useTonightPicker({ enabled, storage = null, userId, watchlistIte
     step, goToStep, nextStep, prevStep,
     sentence, filtersSummary, answers,
     topReason, topWhere,
-    go, applyRequest, spinAgain, backToOptions, closeLock, openPick,
-    // Free viewers: today's one pick is unused / saving a search is Premium.
-    freePickLeft, canSave: enabled,
+    go, applyRequest, spinAgain, backToOptions, openPick,
+    // Saving a search is Premium.
+    canSave: enabled,
     savedSearches: enabled ? saved : [], isSaved, toggleSaveSearch, removeSavedSearch, openSavedSearch,
   };
 }

@@ -73,6 +73,9 @@ const BLOCK_FILTERED = [
 
 // Must NOT carry it, each for a reason that has to survive review.
 const BLOCK_EXEMPT = {
+  search_request_day:
+    'Reads only the given account\'s profile timezone to find its calendar day. Not callable by clients; '
+    + 'search_allowance and record_search_request pass auth.uid(). No identity or visibility is returned.',
   set_premium_trial_prompt_deferral:
     'Updates only auth.uid() profile and returns whether its own deferred marker changed. '
     + 'No other account identity or visibility is returned.',

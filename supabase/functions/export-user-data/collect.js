@@ -68,6 +68,10 @@ export const EXPORT_STEPS = Object.freeze([
   // Premium alert opt-ins (20260928120000). Optional for the same reason.
   { table: 'person_alerts', match: { type: 'eq', column: 'user_id' }, optional: true, order: ['tmdb_person_id'] },
   { table: 'season_ready_alerts', match: { type: 'eq', column: 'user_id' }, optional: true, order: ['tmdb_id'] },
+  // What was typed into the describe search (20261221180000). The person's own
+  // policy returns only their rows, and none older than the 90 days they are
+  // kept. Optional so the export keeps working if this deploys before the table exists.
+  { table: 'search_requests', match: { type: 'eq', column: 'user_id' }, optional: true },
   { table: 'feedback', match: { type: 'eq', column: 'user_id' } },
 ]);
 
