@@ -393,13 +393,14 @@ export function useHomeTopCard({ settled, setupDone, titlesCount, alertsOn, setu
 
   const dismissHint = useCallback((id: AppHintId) => {
     if (!userId) return;
-    void updateAppHints(userId, state => dismissAppHint(state, id)).catch(() => {});
+    void updateAppHints(userId, state => dismissAppHint(state, id, { now: Date.now() })).catch(() => {});
   }, [userId]);
 
   // Counted once the action has worked: the screen opened, or the alerts save went through.
+  // Putting a tip away or using it is today's tip: no other until tomorrow (core restDay).
   const hintUsed = useCallback((id: AppHintId) => {
     if (!userId) return;
-    void updateAppHints(userId, state => markAppHintDone(state, id)).catch(() => {});
+    void updateAppHints(userId, state => markAppHintDone(state, id, { now: Date.now() })).catch(() => {});
     reportHintUsed(id, 'ios');
   }, [userId]);
 
