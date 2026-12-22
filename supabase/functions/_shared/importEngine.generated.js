@@ -10,6 +10,7 @@ var defaults = {
   traktClientId: "",
   simklClientId: "",
   isDev: false,
+  describeSearchOffered: false,
   importAnnotationsEnabled: false,
   tvTimeImportEnabled: false,
   importEventsEnabled: false,

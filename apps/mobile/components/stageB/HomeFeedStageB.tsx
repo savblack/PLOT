@@ -8,17 +8,18 @@
  *
  * A glass field above the tab bar takes a typed request ("a funny movie under
  * 2 hours", Figma "Proposal / Home feed · Describe it"). Its answers open as a
- * third tab, "Matches", in the same cards. This is the typed search that
- * replaced the Decide screen (22 Dec 2026). @plot/core/useDescribeSearch.js
- * reads the sentence on the phone, counts it on the account (Free: 5 a day
- * here, 3 on web; Premium and the first 14 days: no limit) and draws the
- * matches, the same path web's Search page uses. When the day's searches are
- * used the Matches tab says so, with Go Premium only where a link out to buy
- * is allowed (usePremiumCheckout().allowed: the US storefront).
+ * third tab, "Matches", in the same cards. This is Describe search, which
+ * replaced the Decide screen (22 Dec 2026) and is on iPhone only: the web app
+ * has ordinary title search. @plot/core/useDescribeSearch.js reads the
+ * sentence on the phone, counts it on the account (Free: 5 a day; Premium and
+ * the first 14 days: no limit) and draws the matches. When the day's Describe
+ * searches are used the Matches tab says so, and that searching by title is
+ * not limited, with Go Premium only where a link out to buy is allowed
+ * (usePremiumCheckout().allowed: the US storefront).
  *
- * Not on the phone yet: Premium's list of past searches and "Save as smart
- * list" (web's Search page has both). The describe sheet has no room for
- * them without a design.
+ * Not built: a Premium list of past Describe searches and "Save as smart
+ * list". Web had both until it lost the feature; the describe sheet has no
+ * room for them without a design.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'expo-router';

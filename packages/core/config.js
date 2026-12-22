@@ -28,6 +28,10 @@
  *   when feedback or a report is sent (clientContext.js), so the owner can see
  *   where it came from without the person being asked. Family names only: no
  *   device model, no raw User-Agent.
+ * @property {boolean} [describeSearchOffered] True in the app that has Describe search (the typed
+ *   sentence with a free daily allowance): the iPhone app. The web app leaves it unset. Copy that
+ *   names the feature as a Premium benefit reads it (copy/plansPage.js), so one list serves both
+ *   apps and the web app never promises it.
  * @property {boolean} [importAnnotationsEnabled] Enable only after annotation storage and review are verified.
  * @property {boolean} [tvTimeImportEnabled] Both apps and the import-worker turn this on unless their
  *   own setting is 'false'. It also needs importEventsEnabled. Verified against sample files only.
@@ -114,7 +118,7 @@
  *   Analytics seam — fired when a written review (a history note) is saved
  *   with new text, from useHistory's two write paths. Carries a length bucket,
  *   never the text: reviews are user content.
- * @property {(payload: { action: 'drawn' | 'opened' | 'search_saved' | 'saved_search_opened' | 'described', fields?: string[], field_count?: number, used_model?: boolean, platform?: 'ios' | 'web', rerun?: boolean, searches_left?: number | null, mode?: string, media_type?: string, result_count?: number, reroll?: boolean, only_watchlist?: boolean, only_services?: boolean, genre_count?: number, min_score?: number|null, max_minutes?: number|null, era?: string, tmdb_id?: number, position?: number }) => void} [onTonightPicker]
+ * @property {(payload: { action: 'drawn' | 'opened' | 'search_saved' | 'saved_search_opened' | 'described', fields?: string[], field_count?: number, used_model?: boolean, platform?: 'ios', searches_left?: number | null, mode?: string, media_type?: string, result_count?: number, reroll?: boolean, only_watchlist?: boolean, only_services?: boolean, genre_count?: number, min_score?: number|null, max_minutes?: number|null, era?: string, tmdb_id?: number, position?: number }) => void} [onTonightPicker]
  *   Analytics seam — the Tonight picker, from useTonightPicker: a draw (first
  *   spin or reroll; result_count 0 is an empty result), a pick opened, and
  *   saved searches. Picker settings are reported as shapes (counts, booleans),
@@ -152,6 +156,7 @@ const defaults = {
   traktClientId: '',
   simklClientId: '',
   isDev: false,
+  describeSearchOffered: false,
   importAnnotationsEnabled: false,
   tvTimeImportEnabled: false,
   importEventsEnabled: false,

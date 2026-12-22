@@ -12,6 +12,7 @@ test('getConfig starts with the documented defaults', () => {
     traktClientId: '',
     simklClientId: '',
     isDev: false,
+    describeSearchOffered: false,
     importAnnotationsEnabled: false,
     tvTimeImportEnabled: false,
     importEventsEnabled: false,

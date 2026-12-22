@@ -27,7 +27,7 @@ export const DESCRIBE_BAR_H = 44;
 export default function DescribeBar({ request, left = null, onSubmit, onClear }: {
   /** The request whose matches are showing, or null. */
   request: string | null;
-  /** A Free account's "3 of 5 described searches left today", or null when there is no limit. */
+  /** A Free account's "3 of 5 free Describe searches left today", or null when there is no limit. */
   left?: string | null;
   /** Resolves false when the sentence could not be read. */
   onSubmit: (text: string) => Promise<boolean>;

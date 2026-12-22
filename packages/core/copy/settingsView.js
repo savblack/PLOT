@@ -44,7 +44,8 @@ export const SETTINGS_VIEW = {
     active: 'Active',
     intro: 'A movie that fits your evening. A new episode you won’t miss.',
     // The plans catalog owns this list, so the two surfaces cannot drift.
-    features: PLANS_PAGE.planSummary,
+    // Read each time it is drawn: the list follows the app (copy/plansPage.js).
+    get features() { return PLANS_PAGE.planSummary; },
     cycle: 'Choose your billing cycle',
     monthly: 'Monthly',
     yearly: 'Yearly',

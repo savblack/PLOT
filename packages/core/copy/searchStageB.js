@@ -4,6 +4,7 @@
 
 import { MEDIA_CATALOG_ENABLED } from '../features.js';
 import { COMMON } from './common.js';
+import { DESCRIBE_SEARCH } from './describeSearch.js';
 import { FOR_YOU } from './forYou.js';
 import { HOME_STAGE_B } from './homeStageB.js';
 import { MEDIA } from './media.js';
@@ -52,37 +53,27 @@ export const SEARCH_STAGE_B = {
   saveError: FOR_YOU.saveError,
   clear: COMMON.clearSearch,
 
-  // The typed search: describe what you want and get matches. On web it is
-  // the same field (Enter sends it); on iPhone it is the bar on Home. Free
-  // accounts get a few a day, counted on the account (searchRequests.js).
+  // Describe search (copy/describeSearch.js owns the name): type what you
+  // feel like in the bar on iPhone Home and get matches. iPhone only since
+  // 22 Dec 2026; the web Search page is a title search and draws none of this.
+  // Free accounts get a few a day, counted on the account (searchRequests.js).
+  // Every line that counts says "Describe search", never "search" alone, and
+  // the card says title search is not limited.
   describe: {
-    // Web, under the field.
-    hint: 'Or describe what you want and press Enter, like “a funny movie under 2 hours”.',
-    // Free only, beside the hint (web) or above the keyboard (iPhone).
-    left: (left, limit) => `${left} of ${limit} free searches left today`,
-    matches: HOME_STAGE_B.feed.tabs.matches,
-    matchesFor: (request) => `Matches for “${request}”`,
+    // Free only, above the keyboard: "2 of 5 free Describe searches left today".
+    left: (left, limit) => `${left} of ${limit} free ${DESCRIBE_SEARCH.name}es left today`,
     working: TONIGHT_PICKER.describe.working,
-    notUnderstood: TONIGHT_PICKER.describe.notUnderstood,
     emptyTitle: 'Nothing fits that yet',
     emptyBody: 'Try asking for something a little broader.',
     loadError: TONIGHT_PICKER.loadError,
-    clear: TONIGHT_PICKER.describe.clear,
-    // The day's free allowance is used. Calm: one line, what comes back
-    // tomorrow, and the existing Go Premium link where one may be shown.
-    limitTitle: (limit) => `That’s your ${limit} free searches for today`,
-    limitBody: 'You get more tomorrow. Premium has no daily limit and keeps your past searches.',
+    // The day's free allowance is used. Calm: what comes back tomorrow, that
+    // searching by title is untouched, and Go Premium where it may be shown.
+    limitTitle: (limit) => `That’s your ${limit} free ${DESCRIBE_SEARCH.name}es for today`,
+    limitBody: `You get more tomorrow, and searching by title is never limited. Premium has no daily limit on ${DESCRIBE_SEARCH.name}.`,
     // Where no link to buy may be shown (the iPhone app outside the US).
-    limitBodyPlain: 'You get more tomorrow.',
-    // Under it, only where the link to buy is shown: "Plot Premium is $24 a year or $3 a month."
-    limitPrice: `${PLANS_PAGE.eyebrow} is ${PLANS_PAGE.upgradeSheet.yearlyPrice} or ${PLANS_PAGE.upgradeSheet.monthlyPrice}.`,
+    limitBodyPlain: 'You get more tomorrow. Searching by title is never limited.',
     goPremium: PLANS_PAGE.goPremium.plain,
     // The flat ceiling for any account (200 in 24 hours).
-    busy: 'That’s a lot of searches for one day. Try again tomorrow.',
-    // Premium: past searches under the box, to run again.
-    recent: 'Your recent searches',
-    again: (request) => `Search again: ${request}`,
-    // Premium, on matches the smart list rules can hold.
-    saveSmartList: 'Save as smart list',
+    busy: `That’s a lot of ${DESCRIBE_SEARCH.name}es for one day. Try again tomorrow.`,
   },
 };

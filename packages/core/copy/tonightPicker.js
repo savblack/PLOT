@@ -200,9 +200,10 @@ export const TONIGHT_PICKER = {
   pickForMe: 'Pick one for me',
   // Nov 14 (round 3A): one card, one button, the rest behind links.
   moodTitle: 'What are you in the mood for?',
-  // Dec 2026: the same request, typed as a sentence (core pickerFromText.js;
-  // iPhone and web). The placeholder is an example, so it names things the
-  // field can read: a mood, movie or show, a length.
+  // Dec 2026: the same request, typed as a sentence (core pickerFromText.js).
+  // This is Describe search (copy/describeSearch.js), iPhone only since
+  // 22 Dec 2026. The placeholder is an example, so it names things the field
+  // can read: a mood, movie or show, a length.
   describe: {
     label: 'Describe what you want to watch',
     placeholder: 'Describe it, like a funny movie under 2 hours',

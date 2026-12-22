@@ -36,6 +36,9 @@ configure({
       return () => subscription.remove();
     },
   },
+  // Describe search (the bar on Home) is in this app and not on the web, so
+  // the Premium lists name it here only (@plot/core/copy/plansPage.js).
+  describeSearchOffered: true,
   trackingJobsEnabled: process.env.EXPO_PUBLIC_TRACKING_JOBS_ENABLED === 'true',
   importEventsEnabled: process.env.EXPO_PUBLIC_IMPORT_EVENTS_ENABLED === 'true',
   // Same pair as web's VITE_IMPORT_* and the import-worker's IMPORT_*: keep
@@ -117,7 +120,7 @@ configure({
       opened:              EVENTS.TONIGHT_PICK_OPENED,
       search_saved:        EVENTS.TONIGHT_SEARCH_SAVED,
       saved_search_opened: EVENTS.TONIGHT_SAVED_SEARCH_OPENED,
-      // A typed request (web counts it too, apps/web/src/main.jsx).
+      // A Describe search (iPhone only; the web app has none).
       described:           EVENTS.TONIGHT_REQUEST_DESCRIBED,
     }[action];
     if (name) track(name, props);
