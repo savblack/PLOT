@@ -20,6 +20,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRecentSearches } from '@plot/core/useRecentSearches.js';
 import { useUnifiedSearch } from '@plot/core/useUnifiedSearch.js';
 import { describeSearchResult } from '@plot/core/search.js';
 import { countSearchKinds, filterSearchRows, searchRowMeta, searchRows, SEARCH_KINDS, type SearchRow } from '@plot/core/searchStageB.js';
@@ -93,6 +94,7 @@ export default function SearchStageB() {
     track(EVENTS.SEARCH_PERFORMED, { mode: scope, query_length: term.length, result_count: resultCount });
   }, []);
   const { items, loading, searched } = useUnifiedSearch(query, { signedIn: !!userId, library, onSearched });
+  const recent = useRecentSearches(userId, query, searched && !loading, setQuery);
   const typing = query.trim().length > 0;
   const trending = useSearchTrending(tmdb, kind, { enabled: !typing });
 
@@ -217,6 +219,18 @@ export default function SearchStageB() {
           );
         })}
       </ScrollView>
+      {!typing && recent.items.length > 0 && (
+        <View>
+          <Text style={styles.chipText} accessibilityRole="header">{S.recent}</Text>
+          <ScrollView horizontal keyboardShouldPersistTaps="handled" contentContainerStyle={styles.chips}>
+            {recent.items.map(text => (
+              <TouchableOpacity key={text} accessibilityRole="button" style={styles.chip} onPress={() => recent.open(text)}>
+                <Text style={styles.chipText} numberOfLines={1}>{text}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </View>
+      )}
 
       {!typing ? (
         <>

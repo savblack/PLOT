@@ -9,7 +9,6 @@ import { describeSearchResult, homePlaceShelves, listsPlaceSources, placeSearchR
 import { loadDiscoverData } from '@plot/core/useDiscover.js';
 import { loadSmartListTitles } from '@plot/core/smartLists.js';
 import { pickerProviderIds } from '@plot/core/tonightPicker.js';
-import { isPremiumProfile } from '@plot/core/premium.js';
 import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { SMART_LISTS } from '@plot/core/copy/smartLists.js';
 import { wantToWatchItems, TOP_LIST_SIZE } from '@plot/core/listCollections.js';
@@ -186,8 +185,8 @@ export default function SearchPalette({ onClose, initialQuery = '' }) {
 
   // Smart lists find their titles when asked, so they are loaded the first
   // time Smart lists is picked: each list's matches as opening it shows them.
-  // Premium only, like the lists themselves; with none, the chip is not shown.
-  const smartLists = isPremiumProfile(profile) ? customLists?.smartLists : null;
+  // Available on both plans; with none, the chip is not shown.
+  const smartLists = customLists?.smartLists;
   const hasSmartLists = (smartLists?.length ?? 0) > 0;
   const smartReady = listsReady && !history?.loading;
   const [smartTitles, setSmartTitles] = useState(null);

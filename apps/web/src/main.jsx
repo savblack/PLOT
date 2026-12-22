@@ -121,19 +121,13 @@ configure({
   onMediaItemUpdate: (payload) => track(EVENTS.MEDIA_ITEM_UPDATED, payload),
   onFreeTypeChosen: (payload) => track(EVENTS.FREE_TYPE_CHOSEN, payload),
   onLoadFailed: (payload) => track(EVENTS.LOAD_FAILED, payload),
+  onRecentSearchOpened: () => track(EVENTS.RECENT_SEARCH_OPENED, {}),
   onEpisodeSearch: (payload) => track(EVENTS.EPISODE_SEARCH_RESULT_OPENED, payload),
   onAwardsShown: (payload) => track(EVENTS.TITLE_AWARDS_SHOWN, payload),
-  // The Tonight picker: one seam, five names, same shape as onWatchProgress.
-  onTonightPicker: ({ action, ...props }) => {
-    const name = {
-      drawn:               EVENTS.TONIGHT_PICKS_DRAWN,
-      opened:              EVENTS.TONIGHT_PICK_OPENED,
-      search_saved:        EVENTS.TONIGHT_SEARCH_SAVED,
-      saved_search_opened: EVENTS.TONIGHT_SAVED_SEARCH_OPENED,
-      described:           EVENTS.TONIGHT_REQUEST_DESCRIBED,
-    }[action];
-    if (name) track(name, props);
-  },
+  // No onTonightPicker: Describe search (the counted one) is iPhone only since
+  // 22 Dec 2026, so the web app fires none of the tonight_* events. The
+  // matches Search draws for a typed request have their own, one event.
+  onSearchMatchOpened: (payload) => track(EVENTS.SEARCH_MATCH_OPENED, payload),
   onReview: (payload) => track(EVENTS.REVIEW_WRITTEN, payload),
   onImport: ({ stage, ...props }) => {
     const name = {

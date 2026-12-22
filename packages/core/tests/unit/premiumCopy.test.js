@@ -127,9 +127,10 @@ test('free stays free and does not inherit the premium trial', () => {
   assert.doesNotMatch(free.a, /follow|profile/i);
 });
 
-test('smart lists are a Premium benefit that exists', () => {
+test('smart lists are available on both plans', () => {
   const smart = PLANS_PAGE.premiumFeatures.find(item => item.id === 'smartLists');
-  assert.equal(smart.live, true);
+  assert.equal(smart, undefined);
+  assert.equal(PLANS_PAGE.comparison.groups.flatMap(group => group.rows).find(row => row.label === 'Smart lists').free, true);
   assert.ok(PLANS_PAGE.upgradeSheet.reasons.smartLists);
 });
 

@@ -190,7 +190,7 @@ export const B5FreeBuilder = {
     function Free() {
       const [kept, setKept] = useState(false);
       return kept
-        ? <UpgradeSheet reason="smartLists" kept onClose={() => setKept(false)} />
+        ? <UpgradeSheet reason="lists" kept onClose={() => setKept(false)} />
         : <SmartListDialog lists={[]} premium={false} initialRules={DRAMA_RULES} onConfirm={resolved} onClose={noop} onPremium={noop}
           onLocked={() => setKept(true)} catalog={GENRE_CATALOG} preview={DRAMA_PREVIEW} />;
     }
@@ -198,10 +198,10 @@ export const B5FreeBuilder = {
   },
 };
 
-/** B5: Create opens the paywall sheet (Stage B's sheet has one message, so it no longer says the rules are kept). */
-export const B5FreeRulesKept = {
+/** The sixth list opens the upgrade sheet. */
+export const FreeAtFiveLists = {
   parameters: { app: app(false) },
-  render: () => <UpgradeSheet reason="smartLists" kept onClose={noop} />,
+  render: () => <UpgradeSheet reason="lists" kept onClose={noop} />,
   tags: ['interaction-test'],
   play: async () => {
     const sheet = await within(document.body).findByRole('dialog', { name: SETTINGS_STAGE_B.paywall.title }, { timeout: 5000 });

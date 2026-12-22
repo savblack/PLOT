@@ -1,16 +1,13 @@
 /**
- * The typed "describe what you want" search as state, for the web Search page
- * and the iPhone Home describe bar. describeSearch.js reads and counts a
- * request; the matches are the picker's (useTonightPicker), so both apps draw
- * the same titles for the same sentence.
+ * Describe search as state, for the iPhone Home describe bar (iPhone only
+ * since 22 Dec 2026; web's Search is not counted; see searchMatches.js). describeSearch.js
+ * reads and counts a request; the matches are the picker's (useTonightPicker).
  *
- * Free accounts get a daily allowance counted on the account (5 on iPhone, 3
- * on web); `left` is what remains, or null when there is no limit. Premium
- * also gets `history`: its own past searches (the last 90 days), to run again.
+ * Free accounts get a daily allowance counted on the account (5 a day);
+ * only a refused turn shows the limit.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { describeSearch } from './describeSearch.js';
-import { fetchSearchAllowance, fetchSearchHistory, recentSearchTexts, searchesLeft } from './searchRequests.js';
 import { useTonightPicker } from './tonightPicker.js';
 
 /**
@@ -23,12 +20,11 @@ import { useTonightPicker } from './tonightPicker.js';
  *   streamingProviders: any[]|null|undefined,
  *   region: string,
  *   askModel?: Parameters<typeof import('./pickerFromText.js').pickerRequestFromText>[1]['askModel'],
- * }} opts `askModel` is the iPhone's own language model; leave it out on web.
+ * }} opts `askModel` is the iPhone's own language model, or null when the phone has none.
  */
 export function useDescribeSearch({ platform, userId, premium, watchlistItems, watchlistReady = true, streamingProviders, region, askModel = null }) {
   const picker = useTonightPicker({ enabled: premium, storage: null, userId, watchlistItems, watchlistReady, streamingProviders, region });
-  const [allowance, setAllowance] = useState(/** @type {import('./searchRequests.js').SearchAllowance|null} */ (null));
-  const [history, setHistory] = useState(/** @type {string[]} */ ([]));
+  const previous = useRef(/** @type {import('./tonightPicker.js').PickerOptions|null} */ (null));
   const [request, setRequest] = useState(/** @type {string|null} */ (null));
   const [status, setStatus] = useState(/** @type {'idle'|'working'|'missed'|'limit'|'busy'|'ok'} */ ('idle'));
   // Follow-ups in one sitting share a thread; clearing the request starts another.
@@ -40,22 +36,16 @@ export function useDescribeSearch({ platform, userId, premium, watchlistItems, w
   useEffect(() => {
     // Another account: nothing of the last one carries over.
     thread.current = null;
+    previous.current = null;
     run.current += 1;
     /* eslint-disable react-hooks/set-state-in-effect -- a reset when the account changes, not a derived value */
-    setAllowance(null);
-    setHistory([]);
     setRequest(null);
     setStatus('idle');
     /* eslint-enable react-hooks/set-state-in-effect */
-    if (!userId) return undefined;
-    let alive = true;
-    fetchSearchAllowance(platform).then(({ allowance: next }) => { if (alive && next) setAllowance(next); });
-    if (premium) fetchSearchHistory().then(({ texts }) => { if (alive) setHistory(texts); });
-    return () => { alive = false; };
-  }, [platform, userId, premium]);
+  }, [platform, userId]);
 
   const hasWatchlist = (watchlistItems?.length ?? 0) > 0;
-  const submit = useCallback(async (/** @type {string} */ typed, /** @type {{ rerun?: boolean, keepMissed?: boolean }} */ { rerun = false, keepMissed = true } = {}) => {
+  const submit = useCallback(async (/** @type {string} */ typed) => {
     if (working.current) return 'working';
     working.current = true;
     const mine = ++run.current;
@@ -63,8 +53,8 @@ export function useDescribeSearch({ platform, userId, premium, watchlistItems, w
     let outcome;
     try {
       outcome = await describeSearch(typed, {
-        platform, threadId: thread.current, rerun, keepMissed,
-        readContext: { hasServices: picker.hasServices, hasWatchlist, askModel },
+        platform, threadId: thread.current,
+        readContext: { previous: previous.current, hasServices: picker.hasServices, hasWatchlist, askModel },
       });
     } catch {
       // Reading and recording both answer rather than throw; this is the net under them.
@@ -72,12 +62,6 @@ export function useDescribeSearch({ platform, userId, premium, watchlistItems, w
       return 'empty';
     } finally {
       working.current = false;
-    }
-    // The count is the account's whatever happened on screen since.
-    if (outcome.admission) {
-      const { used, limit, unlimited, threadId } = outcome.admission;
-      setAllowance({ used, limit, unlimited });
-      if (threadId) thread.current = threadId;
     }
     // Cleared (or the words changed) while it was being read: draw nothing.
     if (mine !== run.current) return 'empty';
@@ -87,15 +71,17 @@ export function useDescribeSearch({ platform, userId, premium, watchlistItems, w
       setStatus(outcome.status === 'empty' ? 'idle' : outcome.status);
       return outcome.status;
     }
+    thread.current = outcome.admission?.threadId ?? thread.current;
+    previous.current = outcome.request.options;
     setRequest(outcome.text);
     setStatus('ok');
-    if (premium) setHistory(now => recentSearchTexts([{ request_text: outcome.text }, ...now.map(text => ({ request_text: text }))]));
     picker.applyRequest(outcome.request.options, 'five');
     return 'ok';
-  }, [platform, premium, picker.hasServices, picker.applyRequest, picker.backToOptions, hasWatchlist, askModel]); // eslint-disable-line react-hooks/exhaustive-deps -- the two picker members are stable; the picker object is new every render
+  }, [platform, picker.hasServices, picker.applyRequest, picker.backToOptions, hasWatchlist, askModel]); // eslint-disable-line react-hooks/exhaustive-deps -- the two picker members are stable; the picker object is new every render
 
   const clear = useCallback(() => {
     thread.current = null;
+    previous.current = null;
     run.current += 1;
     setRequest(null);
     setStatus('idle');
@@ -109,11 +95,6 @@ export function useDescribeSearch({ platform, userId, premium, watchlistItems, w
     /** The request whose matches are showing, or null. */
     request,
     status,
-    allowance,
-    /** Searches left today, or null when not limited or not known yet. */
-    left: allowance ? searchesLeft(allowance) : null,
-    /** Premium only: past searches, newest first. */
-    history: premium ? history : [],
     submit, clear, dismissMissed,
   };
 }

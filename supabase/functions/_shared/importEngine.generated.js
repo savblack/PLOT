@@ -37,6 +37,8 @@ var defaults = {
   onLoadFailed: void 0,
   onReview: void 0,
   onTonightPicker: void 0,
+  onRecentSearchOpened: void 0,
+  onSearchMatchOpened: void 0,
   onEpisodeSearch: void 0,
   onAwardsShown: void 0,
   onImport: void 0,
@@ -2580,6 +2582,7 @@ var FAILED_ACTIONS = Object.freeze({
   TONIGHT_DESCRIBE: "tonight_describe",
   // Counting a typed search on the account failed (record_search_request,
   // describeSearch.js). The search itself still ran. Carries `platform`.
+  RECENT_SEARCH_OPEN: "recent_search_open",
   SEARCH_REQUEST_RECORD: "search_request_record",
   // Reverting an earlier removal from the undo toast (undo.js).
   UNDO: "undo",

@@ -188,3 +188,9 @@
 .stories--light .also-pill { background: var(--surface); color: var(--text); }
 .stories--light .also-pill svg { stroke: var(--accent); }
 .stories--light .vis { border: 1px solid color-mix(in srgb, var(--text) 8%, transparent); box-shadow: 0 24px 60px rgba(41,41,36,0.12); }
+
+.stories-visuals:has(.media-library) { grid-template-columns: minmax(0, 440px); }
+.media-library > strong { display: block; font: 700 1.5rem var(--display); margin-bottom: 12px; }
+.media-library > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); }
+.media-library small, .media-library > div > span:last-child { color: var(--text-secondary); font-size: .85rem; }
+.media-library b { display: block; margin-top: 2px; }

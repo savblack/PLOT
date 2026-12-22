@@ -24,8 +24,9 @@ test('a member sees a membership card, not the sales pitch', async ({ page }) =>
   await expect(active.locator('.settings-status')).toHaveText('Active');
   await expect(active.getByText('Renews on June 19, 2027.')).toBeVisible();
   // Each Premium feature is a link into the app.
-  await expect(active.getByRole('link', { name: 'Open Unlimited searches' })).toHaveAttribute('href', '/search');
-  await expect(active.getByRole('link', { name: 'Open Unlimited and smart lists' })).toHaveAttribute('href', '/my-lists');
+  // Describe search is on iPhone only (22 Dec 2026): the web card never lists it.
+  await expect(active.getByRole('link', { name: /search/i })).toHaveCount(0);
+  await expect(active.getByRole('link', { name: 'Open Unlimited lists' })).toHaveAttribute('href', '/my-lists');
   // all=1 opens the full Your data page. Without it this landed on Imports,
   // which has no calendar rows.
   await expect(active.getByRole('link', { name: 'Open Live calendar subscription' })).toHaveAttribute('href', '/settings?section=connections&all=1');
@@ -45,5 +46,5 @@ test('a member sees a membership card, not the sales pitch', async ({ page }) =>
   // Someone on Free still sees the pitch and no membership rows.
   const free = page.getByRole('region', { name: 'No subscription', exact: true });
   await expect(free.getByText('$24 a year or $3 a month, taxes included')).toBeVisible();
-  await expect(free.getByRole('link', { name: 'Open Unlimited searches' })).toHaveCount(0);
+  await expect(free.getByRole('link', { name: 'Open Unlimited lists' })).toHaveCount(0);
 });

@@ -48,7 +48,7 @@ export const ABOUT_PAGE = {
           detail: "What's new and trending across the major streaming services, on one page. <a href=\"/whats-on\" data-cta=\"about-features\">Browse What's On</a>",
         },
       ],
-      premiumNote: "Free to start. Moving from Letterboxd, Trakt, Netflix or TMDB? Bring your history with you, and confirm every entry before it's saved. Every account starts with 14 days of everything. Premium is $3 a month, or $2 a month paid yearly, and adds unlimited searches, a live calendar subscription and unlimited lists. <a href=\"/pricing\" data-cta=\"about-premium\">See what Premium adds</a>",
+      premiumNote: "Free to start. Moving from Letterboxd, Trakt, Netflix or TMDB? Bring your history with you, and confirm every entry before it's saved. Every account starts with 14 days of everything. Premium is $3 a month, or $2 a month paid yearly, and adds a live calendar subscription and unlimited lists. <a href=\"/pricing\" data-cta=\"about-premium\">See what Premium adds</a>",
     },
     {
       id: "solo",
@@ -96,7 +96,7 @@ export const ABOUT_PAGE = {
       faq: [
         {
           q: "Is Plot free?",
-          a: "Yes. Every account starts with 14 days of everything. After that you keep tracking one for free: movies and TV, books and audiobooks, games, or anime and manga. The release calendar, What's On and up to 5 lists are free too. Premium lets you track everything together, adds unlimited lists and a live calendar subscription, and lets you describe what you want to watch as often as you like, for $3 a month, or $2 a month paid yearly.",
+          a: "Yes. Every account starts with 14 days of everything. After that you keep tracking one for free: movies and TV, books and audiobooks, games, or anime and manga. The release calendar, What's On and up to 5 lists are free too. Premium lets you track everything together, and adds unlimited lists and a live calendar subscription, for $3 a month, or $2 a month paid yearly.",
         },
         {
           q: "How is Plot different from Letterboxd, Trakt or IMDb?",

@@ -578,7 +578,7 @@ export function MyListsScreen() {
     track(EVENTS.PREMIUM_GATE_HIT, { feature: 'smart_lists' });
     setRulesKept(true);
     setShowSmart(false);
-    setUpgradeReason('smartLists');
+    setUpgradeReason('lists');
     setShowUpgrade(true);
   };
   const handleSmartCreate = async (name: string, rules: SmartRules) => {
@@ -1033,7 +1033,7 @@ export function MyListsScreen() {
         <SmartListDialog
           initial={smartDraft}
           lists={asNamedLists([...(customLists.lists || []), ...(customLists.smartLists || [])])}
-          premium={premium}
+          canCreate={canCreateCustomList(ownedCount, profile)}
           onConfirm={handleSmartCreate}
           onClose={() => setShowSmart(false)}
           onPremium={() => { setShowSmart(false); setUpgradeReason('smartLists'); setShowUpgrade(true); }}

@@ -33,12 +33,12 @@ import {
 const NONE: never[] = [];
 
 export default function SmartListDialog({
-  list = null, initial = null, lists, premium, onConfirm, onClose, onPremium, onLocked, onLimit,
+  list = null, initial = null, lists, canCreate, onConfirm, onClose, onPremium, onLocked, onLimit,
 }: {
   list?: SmartListRow | null;
   initial?: { name: string; rules: SmartRules } | null;
   lists: { id: string; name: string }[];
-  premium: boolean;
+  canCreate: boolean;
   onConfirm: (name: string, rules: SmartRules) => Promise<unknown>;
   onClose: () => void;
   onPremium: () => void;
@@ -84,7 +84,7 @@ export default function SmartListDialog({
     const finalName = shownName.trim();
     if ((!editing && !finalName) || submitting || !rules) return;
     const saving = asRules(hasServices ? rules : { ...rules, onlyServices: false }) ?? rules;
-    if (!premium && !editing) { onLocked?.(finalName, saving); return; }
+    if (!canCreate && !editing) { onLocked?.(finalName, saving); return; }
     const duplicate = !editing ? findDuplicateCustomList(lists, finalName) as { name?: string } | null : null;
     if (duplicate?.name) { setError(`"${duplicate.name}" already exists.`); return; }
     setSubmitting(true);
