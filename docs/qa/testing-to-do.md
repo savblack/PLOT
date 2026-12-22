@@ -5,6 +5,20 @@ Tick an item when it is done and add the date. Add new items at the top.
 
 For the full launch pass see [public-launch-checklist.md](public-launch-checklist.md); for the phone see [mobile-device-smoke.md](mobile-device-smoke.md).
 
+## Themes, app icons and colour changes on iPhone (added 2026-12-22)
+
+Why: Premium themes, app icons and pinned shelves were switched back on (#2068), and the leftover raw colours were moved to shared tokens (#2051, #2072). Web was checked by comparing screenshots. Nobody has seen these on an iPhone yet; they first appear in the next TestFlight build after 1.9.0 (19).
+
+- [ ] Home, Calendar, Search: the frosted bottom bar and the describe bar look right in Light and Dark. In Light the bar should look warm, not grey.
+- [ ] Settings, Themes: as a Premium account pick a theme and check the bars, tags and buttons follow it, in Light and Dark. As a Free account tap a locked theme and check the upgrade sheet opens with themes wording.
+- [ ] Settings, App icon (Premium): pick each icon and check the Home Screen icon changes. If it says icon switching needs the next app build, tell the agent which build you have.
+- [ ] Pinned shelves on Home and custom artwork: as Premium, pin a list and set artwork. As Free, check the upgrade sheet opens.
+- [ ] Calendar: under a Premium theme the "now" tag takes the theme colour. On Light and Dark it should look as before.
+- [ ] Sign-in screen: it still uses nine cool-grey colours (blue-tinged black and white) that were left alone on purpose, so it looks slightly different from the rest of the app. Say whether to move it to the warm colours. This is your call.
+- [ ] Sign-in screen: check the Google "G", and the amber warning notice (try a wrong password).
+- [ ] Import screens: the Letterboxd, Trakt, Netflix, TMDB, Plex and other source icons keep their brand colours. Max and Apple were adjusted slightly between web and iPhone, so tell the agent if either looks wrong.
+- [ ] Web (app.theplot.tv, after merge): open the privacy page and terms in Light and Dark. They now follow the theme, cream in Light.
+
 ## Stripe (added 2026-12-22)
 
 Why: on 2026-12-22 an agent read the live Stripe account (read-only) and confirmed the two Premium prices ($3 monthly, $24 yearly) have no free trial, they match the production price secrets, and the webhook is enabled with the right events. The items below could not be checked from outside.
