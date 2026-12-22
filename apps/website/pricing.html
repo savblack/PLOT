@@ -182,17 +182,6 @@
     }
     .plan-card--free { background: var(--surface); }
     .plan-card--premium { box-shadow: none; border: 1px solid var(--rule); }
-    .plan-flag {
-      position: absolute;
-      top: 22px; right: 22px;
-      padding: 5px 11px;
-      border-radius: var(--r-pill);
-      background: var(--sage);
-      color: var(--on-fill);
-      font-size: 0.875rem;
-      font-weight: 600;
-      letter-spacing: 0.04em;
-    }
     .plan-name { font-family: var(--display); font-weight: 700; font-size: 1.1rem; letter-spacing: -0.01em; }
     .plan-price { display: flex; align-items: baseline; gap: 6px; margin: 14px 0 4px; flex-wrap: wrap; }
     .plan-amount {
@@ -444,7 +433,6 @@
 
           <!-- Premium -->
           <section class="plan-card plan-card--premium" aria-labelledby="planPremium">
-            <span class="plan-flag">Track everything</span>
             <h2 class="plan-name" id="planPremium">Premium</h2>
             <div class="plan-price"><span class="plan-amount" id="premiumAmount">$2</span><span class="plan-per">/mo</span><span class="plan-save" id="premiumSave">4 months free</span></div>
             <p class="plan-billed" id="premiumBilled">Billed $24 once a year instead of $36</p>
@@ -572,7 +560,7 @@
           <h3 class="faq-group-label">Plans</h3>
           <div class="faq-list">
             <details class="faq-item" open><summary>Is Free really free?</summary><p>Yes. No credit card needed. Every account starts with 14 days of everything. After that you keep tracking one for free: movies and TV, books and audiobooks, or games. The rest becomes read-only, nothing you saved is removed, and you can change your pick once every 30 days. Up to five lists stay free for as long as you like.</p></details>
-            <details class="faq-item"><summary>What do I get with Premium?</summary><p>Movies and TV, books, audiobooks and games tracked together, plus as many described searches as you like (Free gets 3 a day on the web and 5 on iPhone), unlimited and smart lists, release dates in your calendar app, and every theme and app icon. The table above has the full list.</p></details>
+            <details class="faq-item"><summary>What do I get with Premium?</summary><p>Movies and TV, books, audiobooks and games tracked together, plus as many searches as you like when you describe what you want to watch (Free gets 3 a day on the web and 5 on iPhone), unlimited and smart lists, release dates in your calendar app, and every theme and app icon. The table above has the full list.</p></details>
             <details class="faq-item"><summary>What happens to my lists if I downgrade?</summary><p>Nothing is deleted. Your lists stay exactly as they are. You just can’t create new ones past the free limit until you upgrade again.</p></details>
           </div>
         </div>

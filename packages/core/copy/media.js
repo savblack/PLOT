@@ -13,7 +13,8 @@ export const MEDIA = {
   movie: 'Movie',
   movies: 'Movies',
   seeAll: 'See all',
-  allTypes: 'All types',
+  // "Type" is a word for the code, not for people: copy says media, or names the things.
+  allTypes: 'All media',
   allGenres: 'All genres',
   chartUnavailable: 'Chart unavailable this week',
   tv: 'TV',
@@ -31,7 +32,7 @@ export const MEDIA = {
   // rather than ignored. The placeholder is the wrong place for it, since it
   // vanishes the moment anyone types and implies a syntax to learn.
   searchNoResults: 'No results',
-  searchNoResultsBody: 'Try a different title or spelling. Adding a year or a type like movie or TV series can help.',
+  searchNoResultsBody: 'Try a different title or spelling. Adding a year, or a word like movie or TV series, can help.',
   searchByTitle: 'Try searching by title',
   searchByTitleBody: 'Search works best with a movie or TV title rather than a director, cast member, or creator name.',
   saveToWatchlist: 'Add to watchlist',
@@ -54,7 +55,7 @@ export const MEDIA = {
   outWhen: (when) => `Out ${when}`,
   streamingWhen: (when) => `Streaming ${when}`,
   yesterday: 'Yesterday',
-  typeHeading: 'Type',
+  typeHeading: 'Media',
   genreHeading: 'Genre',
   fromTheArchive: 'From the archive',
   fromTheArchiveBadge: 'From the Archive',

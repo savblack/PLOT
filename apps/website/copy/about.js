@@ -48,7 +48,7 @@ export const ABOUT_PAGE = {
           detail: "What's new and trending on every service, on one page. <a href=\"/whats-on\" data-cta=\"about-features\">Browse What's On</a>",
         },
       ],
-      premiumNote: "Free to start. Moving from Letterboxd, Trakt, Netflix or TMDB? Bring your history with you, and confirm every entry before it's saved. Every account starts with 14 days of everything. Premium is $3 a month, or $2 a month paid yearly, and adds unlimited described searches, a live calendar subscription and unlimited lists. <a href=\"/pricing\" data-cta=\"about-premium\">See what Premium adds</a>",
+      premiumNote: "Free to start. Moving from Letterboxd, Trakt, Netflix or TMDB? Bring your history with you, and confirm every entry before it's saved. Every account starts with 14 days of everything. Premium is $3 a month, or $2 a month paid yearly, and adds unlimited searches, a live calendar subscription and unlimited lists. <a href=\"/pricing\" data-cta=\"about-premium\">See what Premium adds</a>",
     },
     {
       id: "solo",

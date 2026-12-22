@@ -3,6 +3,7 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { SETTINGS_VIEW as T } from '../copy/settingsView.js';
 import { PLANS_PAGE } from '../copy/plansPage.js';
+import { COMMON } from '../copy/common.js';
 import { SettingsTextAction } from './SettingsPage.jsx';
 import { premiumPlansPath } from '../utils/premiumExplore.js';
 import { waitlistMailto } from '../utils/premiumCheckout.js';
@@ -104,7 +105,8 @@ export default function SettingsBilling({ isPremium, canManage = false, billing,
         ) : (
           <div className="settings-billing-actions">
             {cardTrial && <p>{T.billing.exploreHint}</p>}
-            <SettingsTextAction onClick={explore}>{T.premium.upgradeButton}</SettingsTextAction>
+            {/* The one way forward on this card, so it is the pink pill, as on the trial notes. */}
+            <button type="button" className="btn btn-primary btn-sm settings-billing-go" onClick={explore}>{COMMON.seePremium}</button>
           </div>
         )}
         {notice && <p role="status">{notice}</p>}

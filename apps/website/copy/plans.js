@@ -49,7 +49,6 @@ export const PLANS_PAGE = {
     per: '/mo',
     billed: 'Billed $24 once a year instead of $36',
     billedMonthly: 'Billed monthly. Cancel anytime.',
-    flag: 'Track everything',
     trial: 'Cancel anytime and keep Premium until the end of the period you’ve paid for.',
     tagline: 'Everything in Free, plus:',
     features: [
@@ -106,7 +105,7 @@ export const PLANS_PAGE = {
         label: 'Plans',
         items: [
           { q: 'Is Free really free?', a: 'Yes. No credit card needed. Every account starts with 14 days of everything. After that you keep tracking one for free: movies and TV, books and audiobooks, or games. The rest becomes read-only, nothing you saved is removed, and you can change your pick once every 30 days. Up to five lists stay free for as long as you like.' },
-          { q: 'What do I get with Premium?', a: 'Movies and TV, books, audiobooks and games tracked together, plus as many described searches as you like (Free gets 3 a day on the web and 5 on iPhone), unlimited and smart lists, release dates in your calendar app, and every theme and app icon. The table above has the full list.' },
+          { q: 'What do I get with Premium?', a: 'Movies and TV, books, audiobooks and games tracked together, plus as many searches as you like when you describe what you want to watch (Free gets 3 a day on the web and 5 on iPhone), unlimited and smart lists, release dates in your calendar app, and every theme and app icon. The table above has the full list.' },
           { q: 'What happens to my lists if I downgrade?', a: 'Nothing is deleted. Your lists stay exactly as they are. You just can’t create new ones past the free limit until you upgrade again.' },
         ],
       },

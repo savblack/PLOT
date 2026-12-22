@@ -145,6 +145,7 @@ function Matches({ describe, cards }) {
       <section className="sb-section sb-limit" aria-labelledby="sb-limit" role="status">
         <h2 id="sb-limit" className="sb-section-title">{D.limitTitle(describe.limit)}</h2>
         <p className="sb-note">{describe.premiumPath ? D.limitBody : D.limitBodyPlain}</p>
+        {describe.premiumPath && <p className="sb-limit-price">{D.limitPrice}</p>}
         {describe.premiumPath && <Link className="btn btn-primary btn-sm sb-limit-go" to={describe.premiumPath}>{D.goPremium}</Link>}
       </section>
     );
@@ -272,6 +273,9 @@ export default function SearchStageBView({ query, onQuery, kind, onKind, trendin
   // "No matches" page stays out of the way.
   const answered = !!describe && (describe.status === 'ok' || describe.status === 'working' || describe.status === 'limit' || describe.status === 'busy');
   const noTitles = !!results && results.rows.length === 0 && results.counts.all === 0;
+  // The day's allowance is used: the sentence was a request, not a title, so the chips that
+  // would count "Movies 0" and whatever happened to match its words by name stay out of it.
+  const limited = describe?.status === 'limit';
   return (
     <div className={`sb-page${results ? ' sb-page--results' : ''}`}>
       <h1 className="sb-heading">{titleForView('search')}</h1>
@@ -279,7 +283,7 @@ export default function SearchStageBView({ query, onQuery, kind, onKind, trendin
         <SearchField value={query} onChange={onQuery} placeholder={S.placeholder} className="sb-field" autoFocus={autoFocus} />
         {describe && <DescribeHint describe={describe} />}
       </form>
-      <KindChips kind={kind} counts={results && results.searched ? results.counts : null} onKind={onKind} />
+      {!limited && <KindChips kind={kind} counts={results && results.searched ? results.counts : null} onKind={onKind} />}
       {matches}
 
       {!results ? (
@@ -287,7 +291,7 @@ export default function SearchStageBView({ query, onQuery, kind, onKind, trendin
           {describe && <RecentSearches describe={describe} />}
           <Browse trending={trending} kind={kind} onKind={onKind} cards={cards} />
         </>
-      ) : answered && noTitles ? null : (
+      ) : limited || (answered && noTitles) ? null : (
         <section className="sb-results" aria-label={S.results} aria-busy={results.loading}>
           {results.saveFailed && <p className="sb-note" role="alert">{S.saveError}</p>}
           {results.rows.length > 0 ? (

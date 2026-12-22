@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   filterLibrary, libraryFilterCount, libraryFiltersAppliedProps, libraryGenres, libraryItem, libraryListCard,
-  libraryPage, libraryPrefsKey, libraryServiceCandidates, libraryShelves, parseLibraryPrefs, refineLibrary, sameLibraryFilters, sortLibrary,
+  libraryPage, libraryPageUnderPickUp, libraryPrefsKey, libraryServiceCandidates, libraryShelves, parseLibraryPrefs, refineLibrary, sameLibraryFilters, sortLibrary,
   NO_LIBRARY_FILTERS,
 } from '../../libraryStageB.js';
 import { LIBRARY_STAGE_B } from '../../copy/libraryStageB.js';
@@ -195,4 +195,19 @@ test('the line under the chips names the filters that are on, in the panel order
   );
   // A genre whose name is not loaded yet still shows that a genre is on.
   assert.deepEqual(P.filterNames({ ...NO_LIBRARY_FILTERS, genre: 18 }, () => null), [P.genre]);
+});
+
+test('one show in progress is not drawn twice: the card has it, so the shelf is left off', () => {
+  const show = (id) => ({ key: `tv:${id}`, tmdbId: id, mediaType: 'tv' });
+  const page = { want: [], watching: [show(-1)], watched: [], total: 1 };
+  // It is the show on the card: the shelf is empty, the total still counts it.
+  assert.deepEqual(libraryPageUnderPickUp(page, { tmdbId: -1 }), { want: [], watching: [], watched: [], total: 1 });
+  // No card, a different show on the card, or more than one in progress: the page as it is.
+  assert.equal(libraryPageUnderPickUp(page, null), page);
+  assert.equal(libraryPageUnderPickUp(page, { tmdbId: -2 }), page);
+  const two = { ...page, watching: [show(-1), show(-2)], total: 2 };
+  assert.equal(libraryPageUnderPickUp(two, { tmdbId: -1 }), two);
+  // A movie with the same number is a different title.
+  const movie = { ...page, watching: [{ key: 'movie:-1', tmdbId: -1, mediaType: 'movie' }] };
+  assert.equal(libraryPageUnderPickUp(movie, { tmdbId: -1 }), movie);
 });

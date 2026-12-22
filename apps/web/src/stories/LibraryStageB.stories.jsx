@@ -6,7 +6,7 @@ import { COMMON } from '@plot/core/copy/common.js';
 import { LIBRARY_STAGE_B } from '@plot/core/copy/libraryStageB.js';
 import { STATE_STAGE_B } from '@plot/core/copy/stateStageB.js';
 import { titleCount } from '@plot/core/listCollections.js';
-import { libraryFilterCount, libraryGenres, libraryListCard, libraryPage, libraryShelves, NO_LIBRARY_FILTERS } from '@plot/core/libraryStageB.js';
+import { libraryFilterCount, libraryGenres, libraryListCard, libraryPage, libraryPageUnderPickUp, libraryShelves, NO_LIBRARY_FILTERS } from '@plot/core/libraryStageB.js';
 import { figma } from './figma.js';
 
 // The one-page Library. Made-up titles: the ids are negative because they are
@@ -37,7 +37,7 @@ const CUSTOM = [{ id: 'a', name: 'Cozy rewatches', items: [{}, {}, {}] }, { id: 
 const PICK_UP = { title: 'The Long Winter', posterPath: null, season: 2, episode: 4, progress: 0.4 };
 const INSIGHTS = { artPath: null, typeName: 'The Slow Burner', counts: [[L.tabs.watched, 3], [L.kinds.movie, 3], [L.kinds.tv, 0], [L.kinds.anime, 0]].map(([label, count]) => ({ label, count })) };
 
-function Preview({ empty = false, loading = false, readOnly = false, failed = false, readOnlyKinds = [], start = 'page', insights = false, checking = false }) {
+function Preview({ empty = false, loading = false, readOnly = false, failed = false, readOnlyKinds = [], start = 'page', insights = false, checking = false, oneInProgress = false }) {
   const [watchlist, setWatchlist] = useState(empty ? [] : WATCHLIST);
   const [showing, setShowing] = useState(start);
   const [kind, setKind] = useState('all');
@@ -47,11 +47,14 @@ function Preview({ empty = false, loading = false, readOnly = false, failed = fa
   const [sort, setSort] = useState('recent');
   const [panel, setPanel] = useState(false);
   const [note, setNote] = useState('');
-  const shelves = libraryShelves({ watchlist, watching: empty ? [] : WATCHING, history: empty ? [] : HISTORY });
+  const shelves = libraryShelves({ watchlist, watching: empty ? [] : oneInProgress ? WATCHING.slice(0, 1) : WATCHING, history: empty ? [] : HISTORY });
   const lists = (empty ? [] : CUSTOM).map(libraryListCard);
-  const page = libraryPage(shelves, { kind, query, filters, sort });
-  const genres = libraryGenres(shelves, kind, GENRES);
+  const whole = libraryPage(shelves, { kind, query, filters, sort });
   const narrowed = libraryFilterCount(filters) > 0 || query.trim() !== '';
+  const pickUpShown = !(empty || narrowed || showing !== 'page');
+  // As LibraryStageB.jsx does: the show on the card is not drawn again as a shelf of one.
+  const page = oneInProgress && pickUpShown ? libraryPageUnderPickUp(whole, { tmdbId: WATCHING[0].tmdb_id }) : whole;
+  const genres = libraryGenres(shelves, kind, GENRES);
   return (
     <div style={{ padding: '0 16px', background: 'var(--bg)', minHeight: '100vh' }}>
       <LibraryStageBView
@@ -65,7 +68,7 @@ function Preview({ empty = false, loading = false, readOnly = false, failed = fa
         page={page}
         saved={{ want: shelves.want.length, watching: shelves.watching.length, watched: shelves.watched.length }}
         lists={lists}
-        pickUp={empty || narrowed || showing !== 'page' ? null : { ...PICK_UP, onOpen: () => setNote('opened pick up'), onShare: () => setNote('shared pick up') }}
+        pickUp={!pickUpShown ? null : { ...PICK_UP, onOpen: () => setNote('opened pick up'), onShare: () => setNote('shared pick up') }}
         insights={insights ? { ...INSIGHTS, onOpen: () => setNote('opened insights') } : null}
         services={checking ? { checking: false, checked: 40, total: 96, hasMore: true, onMore: () => setNote('checked more') } : null}
         loading={loading}
@@ -98,6 +101,7 @@ export default {
 };
 
 export const OnePage = { render: () => <Preview /> };
+export const OneShowInProgress = { render: () => <Preview oneInProgress /> };
 export const WithInsights = { render: () => <Preview insights /> };
 export const WantOpenedWhole = { render: () => <Preview start="want" /> };
 export const AllLists = { render: () => <Preview start="lists" /> };
