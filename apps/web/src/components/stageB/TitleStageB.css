@@ -302,3 +302,10 @@
   .tb-card { width: auto; }
   .tb-cards:not(.tb-cards--all) .tb-card:nth-child(n + 5) { display: none; }
 }
+
+/* ── Alert cards under the episodes (the cards keep their own classes) ── */
+.tb-alerts { order: 5; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.tb-alerts .panel-card { margin: 0; padding: 4px 16px; border-radius: var(--radius-md); background: var(--surface-sunken); }
+.tb-alerts .alert-card { padding-top: 12px; padding-bottom: 12px; }
+.tb-alerts .panel-card-title { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 16px; color: var(--text-primary); }
+.tb-alerts:empty { display: none; }

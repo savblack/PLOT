@@ -9,12 +9,15 @@
 // sections and the same words from @plot/core/copy/homeStageB.js).
 import { useState } from 'react';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
+import { DISCOVER_VIEW } from '@plot/core/copy/discoverView.js';
+import { HOME_STAGE_B_SHELVES } from '@plot/core/homeLayout.js';
 import { posterUrl, logoUrl } from '../../utils/images.js';
 import Icon from '../Icon.jsx';
 import { Cover, PosterCard, ShelfHeader } from './HomeStageBView.jsx';
 import './HomeShelvesStageB.css';
 
 const P = HOME_STAGE_B.page;
+const DEFAULT_SLOTS = HOME_STAGE_B_SHELVES;
 
 function RoundButton({ icon, label, onClick, filled = false, disabled = false }) {
   return (
@@ -50,10 +53,10 @@ function Rail({ children }) {
   return <div className="hs-rail">{children}</div>;
 }
 
-function PosterShelf({ id, title, sub, items, cards }) {
+function PosterShelf({ id, title, sub, items, cards, className = '' }) {
   if (!items.length) return null;
   return (
-    <section className="hb-shelf" aria-labelledby={id}>
+    <section className={`hb-shelf${className}`} aria-labelledby={id}>
       <ShelfHeader id={id} title={title} sub={sub} />
       <ul className="hb-rail">
         {items.map(({ item, kind, meta }) => (
@@ -205,20 +208,45 @@ function ChartPanel({ platforms, onOpen }) {
  *   platforms: any[],
  *   cards: { isSaved: (item: any) => boolean, onOpen: (item: any) => void, onToggleSave: (item: any) => void },
  *   onOpenTitle: (item: any) => void,
- * }} props  Each shelf item is `{ item, kind, meta }`.
+ *   slots?: (string | null)[],
+ *   onCustomize?: () => void,
+ *   pinned?: { key: string, label: string, empty: string, items: any[] }[],
+ * }} props  Each shelf item is `{ item, kind, meta }`. `slots` says which movable
+ *   shelf (weekly, streaming, anticipated, platforms) fills each movable place
+ *   in order, null for a hidden one (@plot/core/homeLayout.js stageBShelfSlots).
  */
-export default function HomeShelvesStageBView({ library, shelves, onThisDay, week, platforms, cards, onOpenTitle }) {
+export default function HomeShelvesStageBView({ library, shelves, onThisDay, week, platforms, cards, onOpenTitle, slots = DEFAULT_SLOTS, pinned = [], onCustomize }) {
+  const movable = {
+    weekly: <PosterShelf key="weekly" id="hs-weekly" title={P.weekly.title} sub={P.weekly.sub} items={shelves.weekly} cards={cards} />,
+    streaming: <PosterShelf key="streaming" id="hs-streaming" title={P.streaming.title} sub={P.streaming.sub} items={shelves.streaming} cards={cards} />,
+    anticipated: <PosterShelf key="anticipated" id="hs-anticipated" title={P.anticipated.title} sub={P.anticipated.sub} items={shelves.anticipated} cards={cards} />,
+    platforms: <ChartPanel key="platforms" platforms={platforms} onOpen={onOpenTitle} />,
+  };
+  const at = (i) => (slots[i] ? movable[slots[i]] : null);
   return (
     <>
+      {onCustomize && (
+        <div className="hs-customize">
+          <button type="button" className="btn btn-secondary btn-xs" onClick={onCustomize}>{DISCOVER_VIEW.customize.action}</button>
+        </div>
+      )}
+      {pinned.map(shelf => (shelf.items.length ? (
+        <PosterShelf key={shelf.key} id={`hs-pin-${shelf.key}`} title={shelf.label} items={shelf.items} cards={cards} className=" hs-pinned" />
+      ) : (
+        <section key={shelf.key} className="hb-shelf hs-pinned" aria-labelledby={`hs-pin-${shelf.key}`}>
+          <ShelfHeader id={`hs-pin-${shelf.key}`} title={shelf.label} />
+          <p className="hs-status">{shelf.empty}</p>
+        </section>
+      )))}
       {library && <LibraryPanel library={library} />}
       <PosterShelf id="hs-top-tv" title={P.topTv.title} sub={P.topTv.sub} items={shelves.topTv} cards={cards} />
       {onThisDay && <OnThisDayPanel day={onThisDay} />}
       <PosterShelf id="hs-cinema" title={P.cinema.title} sub={P.cinema.sub} items={shelves.cinema} cards={cards} />
-      <PosterShelf id="hs-weekly" title={P.weekly.title} sub={P.weekly.sub} items={shelves.weekly} cards={cards} />
-      <PosterShelf id="hs-streaming" title={P.streaming.title} sub={P.streaming.sub} items={shelves.streaming} cards={cards} />
+      {at(0)}
+      {at(1)}
       <CalendarPanel week={week} />
-      <PosterShelf id="hs-anticipated" title={P.anticipated.title} sub={P.anticipated.sub} items={shelves.anticipated} cards={cards} />
-      <ChartPanel platforms={platforms} onOpen={onOpenTitle} />
+      {at(2)}
+      {at(3)}
     </>
   );
 }

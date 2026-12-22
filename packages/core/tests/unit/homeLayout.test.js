@@ -162,3 +162,32 @@ test('dedupe: follows the viewer order and skips shelves with no list', () => {
   const out = dedupeHomeShelves(['anticipated', 'continue', 'hot'], { hot: [a], anticipated: [a] });
   assert.deepEqual(out, { anticipated: [a], hot: [] });
 });
+
+// ── Stage B Home: the four movable shelves ──
+import {
+  isDefaultStageBShelves, stageBMoveIndex, stageBShelfOrder, stageBShelfSlots,
+} from '../../homeLayout.js';
+
+test('Stage B shelves default to weekly, streaming, anticipated, platforms with none empty', () => {
+  const l = defaultHomeLayout();
+  assert.deepEqual(stageBShelfOrder(l), ['weekly', 'streaming', 'anticipated', 'platforms']);
+  assert.deepEqual(stageBShelfSlots(l), ['weekly', 'streaming', 'anticipated', 'platforms']);
+  assert.equal(isDefaultStageBShelves(l), true);
+});
+
+test('Stage B shelf places follow the saved order, and a hidden shelf leaves its place empty', () => {
+  let l = moveHomeSection(defaultHomeLayout(), 'platforms', stageBMoveIndex(defaultHomeLayout(), 'platforms', 0));
+  assert.deepEqual(stageBShelfOrder(l), ['platforms', 'weekly', 'streaming', 'anticipated']);
+  l = setHomeSectionVisible(l, 'weekly', false);
+  assert.deepEqual(stageBShelfSlots(l), ['platforms', null, 'streaming', 'anticipated']);
+  assert.equal(isDefaultStageBShelves(l), false);
+});
+
+test('stageBMoveIndex counts only Stage B shelves, clamps, and ignores unknown ids', () => {
+  const l = defaultHomeLayout();
+  let moved = moveHomeSection(l, 'weekly', stageBMoveIndex(l, 'weekly', 99));
+  assert.deepEqual(stageBShelfOrder(moved), ['streaming', 'anticipated', 'platforms', 'weekly']);
+  moved = moveHomeSection(l, 'anticipated', stageBMoveIndex(l, 'anticipated', 1));
+  assert.deepEqual(stageBShelfOrder(moved), ['weekly', 'anticipated', 'streaming', 'platforms']);
+  assert.equal(stageBMoveIndex(l, 'picks', 0), -1);
+});

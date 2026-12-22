@@ -484,3 +484,28 @@ button.hb-step:hover:not(:disabled) { border-color: var(--border-strong); }
 /* ── Pick your services (dialog) ── */
 .hb-services-body { margin: 0; font-size: 15px; line-height: 22px; color: var(--text-secondary); }
 .hb-services { padding-top: 16px; }
+
+/* ── Home's Look setting (profile.ui_prefs), set on .hb-page. Free for everyone.
+   Comfy and poster are the defaults and need no rules. Compact draws smaller
+   posters and tighter gaps. List turns the poster rails into rows of a small
+   poster beside the title, capped at eight so a long rail does not become a
+   long page. The wide cards, the calendar week and the charts keep their own
+   layouts. ── */
+.hb-page[data-density="compact"] .hb-rail { gap: 8px; }
+.hb-page[data-density="compact"] .hb-card { flex-basis: 116px; }
+.hb-page[data-density="compact"] .hb-card-title { font-size: 13px; line-height: 18px; }
+.hb-page[data-density="compact"] .hb-card-meta { font-size: 12px; line-height: 16px; }
+.hb-page[data-card-style="list"] .hb-rail { flex-direction: column; overflow: visible; gap: 4px; }
+.hb-page[data-card-style="list"] .hb-card {
+  position: relative; flex: none; display: grid; grid-template-columns: 44px minmax(0, 1fr); column-gap: 12px;
+  align-items: center; padding: 4px 44px 4px 4px; border-radius: var(--radius-md);
+}
+.hb-page[data-card-style="list"] .hb-card:nth-child(n+9) { display: none; }
+.hb-page[data-card-style="list"] .hb-card:hover { background: var(--surface-raised); }
+.hb-page[data-card-style="list"] .hb-card-art { display: contents; }
+.hb-page[data-card-style="list"] .hb-card-open { grid-column: 1; grid-row: 1 / span 2; width: 44px; }
+.hb-page[data-card-style="list"] .hb-card-title { grid-column: 2; font-size: 14px; line-height: 20px; align-self: end; }
+.hb-page[data-card-style="list"] .hb-card-meta { grid-column: 2; align-self: start; }
+.hb-page[data-card-style="list"] .hb-badge { top: 50%; right: 6px; transform: translateY(-50%); width: 30px; height: 30px; }
+.hb-page[data-card-style="list"] .hb-card .hb-kind { display: none; }
+.hb-page[data-card-style="list"] .hb-card .hb-cover-title { display: none; }

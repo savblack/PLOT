@@ -256,7 +256,7 @@ function ForYouCard({ forYou, kinds }) {
  * }} props  `state`: Home before it has loaded, with nothing to show, or after
  *   a load failed (Figma "States / Home"). Then only `head.title` is read.
  */
-export default function HomeStageBView({ mode, head, kinds, setup, upNext, forYou, releases, rails, cards, state = null, notice = null, shelves = null }) {
+export default function HomeStageBView({ mode, head, kinds, setup, upNext, forYou, releases, rails, cards, state = null, notice = null, shelves = null, look = null }) {
   if (state) {
     return (
       <div className="hb-page hb-page--state">
@@ -274,7 +274,7 @@ export default function HomeStageBView({ mode, head, kinds, setup, upNext, forYo
     );
   }
   return (
-    <div className={`hb-page hb-page--${mode}`}>
+    <div className={`hb-page hb-page--${mode}`} data-density={look?.density ?? 'comfy'} data-card-style={look?.cardStyle ?? 'poster'}>
       <header className="hb-greeting">
         <p className="hb-eyebrow">{head.eyebrow}</p>
         <h1 className="hb-headline">{head.title}</h1>
@@ -287,7 +287,7 @@ export default function HomeStageBView({ mode, head, kinds, setup, upNext, forYo
       {setup && <SetupCard setup={setup} kinds={kinds} />}
 
       {upNext.rows.length > 0 && (
-        <section className="hb-shelf" aria-labelledby="hb-upnext-title">
+        <section className="hb-shelf hb-upnext" aria-labelledby="hb-upnext-title">
           <ShelfHeader id="hb-upnext-title" title={H.upNext.title} sub={upNext.sub} seeAll={upNext.onSeeAll ? upNext.seeAll : null} onSeeAll={upNext.onSeeAll} />
           <ul className="hb-next-list">
             {upNext.rows.map(row => <UpNextCard key={row.key} row={row} upNext={upNext} />)}
