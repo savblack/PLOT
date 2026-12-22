@@ -45,6 +45,7 @@ test('getConfig starts with the documented defaults', () => {
     onAwardsShown: undefined,
     onImport: undefined,
     onUndo: undefined,
+    onArtworkChange: undefined,
   });
 });
 

@@ -253,8 +253,10 @@ test('the default family is exactly the base tokens', () => {
   assert.deepEqual(themeColors('default', 'dark'), { ...colors.light, ...colors.dark });
 });
 
+// Themes are sold inside "Make Plot yours" since 22 Dec 2026, with the one
+// iPhone app icon picker (singular: there is no set of icons to sell).
 test('the plans copy sells themes again (21 Dec 2026), but still not widgets or app icons', () => {
-  assert.equal(PLANS_PAGE.premiumFeatures.some(row => row.id === 'themes'), true);
+  assert.equal(PLANS_PAGE.premiumFeatures.some(row => row.id === 'makeItYours'), true);
   assert.equal(PLANS_PAGE.premiumCard.some(row => row.icon === 'customise'), true);
   const everything = JSON.stringify(PLANS_PAGE);
   assert.match(everything, /every theme/i);
