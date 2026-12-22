@@ -90,11 +90,12 @@ export const DISCOVER_VIEW = {
   // Home during the first run.
   savedToWatch: 'Saved to watch',
   // The line that leads mobile Home: how many of the last seven days had
-  // something logged, and the best run. Reads "4 nights this week · best
-  // streak 9"; with no best run yet, the first half alone.
-  weekLine: (nights, best) => {
+  // something logged, and the streak (the one running now, else the best run).
+  // Reads "4 nights this week · current streak 4" or "... · best streak 9";
+  // with no streak yet, the first half alone. `streak` is streakFigure()'s result.
+  weekLine: (nights, streak) => {
     const n = `${nights} ${nights === 1 ? 'night' : 'nights'} this week`;
-    return best > 1 ? `${n} · best streak ${best}` : n;
+    return streak ? `${n} · ${streak.kind} streak ${streak.days}` : n;
   },
   // Up next with nothing saved: three trending posters stand in for the shelf,
   // each with its bookmark, so the first saves happen in place.

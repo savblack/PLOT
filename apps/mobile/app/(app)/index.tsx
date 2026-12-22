@@ -51,7 +51,7 @@ import { PosterCaption, posterColumnWidth } from '../../components/PosterCard';
 import EmptyState from '../../components/EmptyState';
 import { ContinueWatchingCard, PinnedShelves, YourPeopleShelf, fetchContinueWatchingTv, fetchHomeTitle, type ContinueWatchingItem } from '../../components/people/HomeShelves';
 import { useContinueWatching, useRecommendationShelves } from '@plot/core/useHomeShelves.js';
-import { nightsThisWeek, streaks } from '@plot/core/historyStats.js';
+import { nightsThisWeek, streakFigure } from '@plot/core/historyStats.js';
 import RateCard from '../../components/RateCard';
 import { CALENDAR_VIEW } from '@plot/core/copy/calendarView.js';
 import { DISCOVER_VIEW } from '@plot/core/copy/discoverView.js';
@@ -604,7 +604,7 @@ function DiscoverScreen({ mode }: { mode: 'home' | 'new' }) {
   });
   // The line that leads Home: nights logged in the last seven days.
   const weekNights = useMemo(() => nightsThisWeek(history.entries ?? []), [history.entries]);
-  const bestStreak = useMemo(() => streaks(history.entries ?? []).best, [history.entries]);
+  const streak = useMemo(() => streakFigure(history.entries ?? [], history.entries ?? []), [history.entries]);
   // First run: the titles just saved in onboarding lead Home, under
   // the Finishing touches card. Everyone else keeps the rail at the bottom.
   const ft = useFinishingTouchesState(userId);
@@ -1050,7 +1050,7 @@ function DiscoverScreen({ mode }: { mode: 'home' | 'new' }) {
             hitSlop={{ top: 6, bottom: 6 }}
           >
             <View style={styles.weekDot} />
-            <Text style={styles.weekText}>{DISCOVER_VIEW.weekLine(weekNights, bestStreak)}</Text>
+            <Text style={styles.weekText}>{DISCOVER_VIEW.weekLine(weekNights, streak)}</Text>
           </TouchableOpacity>
         )}
         {userId && <ImportJobCard userId={userId} imports={imports} onReview={setReviewJob} onFinished={onImportFinished} />}
