@@ -18,7 +18,7 @@ import { AccessibilityInfo, Platform, StyleSheet, View, type StyleProp, type Vie
 import { BlurView } from 'expo-blur';
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { useTheme } from '../contexts/ThemeContext';
-import { alpha, stageBGlass, type Palette } from '../lib/tokens';
+import { stageBGlass, type Palette } from '../lib/tokens';
 
 export type GlassTint = 'accent' | null;
 
@@ -43,9 +43,13 @@ function liquidGlass(): boolean {
   return liquid;
 }
 
-/** The wash a tint puts in the glass, and the solid colour it becomes without glass. */
-function tintColours(colors: Palette, tint: GlassTint, dark: boolean): { wash: string; solid: string } | null {
-  if (tint === 'accent') return { wash: alpha(colors.accentFill, dark ? 0.16 : 0.22), solid: colors.accentDim };
+/**
+ * The wash a tint puts in the glass, and the colour it lays on the solid
+ * surface without glass: the theme's accentTint (core tokens.js, a step
+ * stronger than accentDim), the same pink as web's tips.
+ */
+function tintColours(colors: Palette, tint: GlassTint): { wash: string; solid: string } | null {
+  if (tint === 'accent') return { wash: colors.accentTint, solid: colors.accentTint };
   return null;
 }
 
@@ -60,7 +64,7 @@ export default function GlassSurface({ tint = null, radius, style, children, acc
   const { colors, resolved } = useTheme();
   const dark = resolved === 'dark';
   const reduce = useReduceTransparency();
-  const tones = tintColours(colors, tint, dark);
+  const tones = tintColours(colors, tint);
   const edge = useMemo(() => ({
     borderRadius: radius,
     borderWidth: StyleSheet.hairlineWidth,

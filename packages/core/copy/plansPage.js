@@ -28,6 +28,9 @@ export const MAKE_IT_YOURS = {
   line: 'Every theme in light and dark, your own app icon, and your lists pinned to the top of Home',
   // One line, for the plan summaries (Settings, the iPhone paywall).
   short: 'Make Plot yours: every theme, your app icon and pinned shelves',
+  // The iPhone paywall's line also names custom artwork: the iPhone title page
+  // has the picker, web's title page does not yet, so the shared line leaves it out.
+  shortIphone: 'Make Plot yours: every theme, your app icon, your own posters and backdrops, and pinned shelves',
 };
 
 export const PLANS_PAGE = {
@@ -300,6 +303,10 @@ export const PLANS_PAGE = {
   // The first line is what Premium is for: every kind of media, tracked in one place.
   get planSummary() {
     return ['All your media together', MAKE_IT_YOURS.short, 'Unlimited lists', 'Live calendar subscription'];
+  },
+  // The same list on the iPhone paywall, with custom artwork (see MAKE_IT_YOURS.shortIphone).
+  get planSummaryIphone() {
+    return ['All your media together', MAKE_IT_YOURS.shortIphone, 'Unlimited lists', 'Live calendar subscription'];
   },
   requests: {
     title: 'What would make Premium worth it for you?',

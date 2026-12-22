@@ -8,7 +8,6 @@ import { THEME_FAMILIES, THEME_MODES, isPremiumFamily } from '@plot/core/themes.
 import ThemeChip from './ThemeChip.jsx';
 import { CUSTOM_LOOKS_ENABLED } from '@plot/core/features.js';
 import { SETTINGS_VIEW } from '../copy/settingsView.js';
-import { regionalWords } from '../utils/spelling.js';
 import { SettingsTextAction } from './SettingsPage.jsx';
 import './SettingsThemeRows.css';
 
@@ -23,14 +22,12 @@ const A = SETTINGS_VIEW.appearance;
  *   isPremium: boolean,
  *   onLocked: (family: string) => void,
  *   onPreview: () => void,
- *   region?: string | null,
  *   premiumBadge?: import('react').ReactNode,
  * }} props  onLocked: a Free viewer picked a Premium family (open the upgrade
  *   sheet with its preview). onPreview: open the Themes gallery (everyone; the
  *   gallery has its own Free state).
- *   region: the viewer's own profile region, for colour/color.
  */
-export default function SettingsThemeRows({ mode, family, setMode, setFamily, isPremium, onLocked, onPreview, region, premiumBadge }) {
+export default function SettingsThemeRows({ mode, family, setMode, setFamily, isPremium, onLocked, onPreview, premiumBadge }) {
   const pickFamily = (id) => {
     if (!setFamily(id)) onLocked(id);
   };
@@ -71,7 +68,7 @@ export default function SettingsThemeRows({ mode, family, setMode, setFamily, is
           </div>
           <div>
             <div className="settings-row-label">{A.themesLabel}{!isPremium && premiumBadge}</div>
-            <div className="settings-theme-hint">{isPremium ? A.themesHint(regionalWords('color', region).nounLower) : A.themesLockedHint}</div>
+            <div className="settings-theme-hint">{isPremium ? A.themesHint : A.themesLockedHint}</div>
           </div>
         </div>
         <div className="settings-theme-swatches" role="radiogroup" aria-label={A.themesOptionsLabel}>

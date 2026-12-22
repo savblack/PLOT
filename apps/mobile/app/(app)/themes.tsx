@@ -4,7 +4,6 @@ import { Redirect, useRouter } from 'expo-router';
 import { CUSTOM_LOOKS_ENABLED } from '@plot/core/features.js';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SETTINGS_VIEW } from '@plot/core/copy/settingsView.js';
-import { regionalWords } from '@plot/core/spelling.js';
 import { THEME_FAMILIES, familySwatch, isPremiumFamily, type ThemeFamily } from '@plot/core/themes.js';
 import UpgradeSheet from '../../components/UpgradeSheet';
 import { TextLink } from '../../components/Button';
@@ -19,7 +18,7 @@ const A = SETTINGS_VIEW.appearance;
 
 function ThemesScreenBody() {
   const { colors, family, setFamily } = useTheme();
-  const { profile, premiumExtras, userId } = useAppData();
+  const { premiumExtras, userId } = useAppData();
   // Opening Themes, from anywhere, puts Home's "Make Plot yours" hint away on
   // this phone (core appHints.js).
   useEffect(() => { noteAppHintDone(userId, 'make-plot-yours'); }, [userId]);
@@ -29,7 +28,6 @@ function ThemesScreenBody() {
   // Members and every account's first 14 days (core premiumExtrasOn).
   const premium = premiumExtras === true;
   const [locked, setLocked] = useState<string | null>(null);
-  const colour = regionalWords('color', profile?.region).nounLower;
 
   const pick = (id: ThemeFamily) => {
     if (!setFamily(id)) setLocked(id);
@@ -42,7 +40,7 @@ function ThemesScreenBody() {
           <Text style={styles.back}>{`‹ ${A.gallery.back}`}</Text>
         </TouchableOpacity>
         <Text style={styles.title} accessibilityRole="header">{A.gallery.title}</Text>
-        <Text style={styles.intro}>{premium ? A.themesHint(colour) : A.gallery.lockedNote}</Text>
+        <Text style={styles.intro}>{premium ? A.themesHint : A.gallery.lockedNote}</Text>
         {THEME_FAMILIES.map(id => {
           const swatch = familySwatch(id);
           const name = A.families[id as keyof typeof A.families];

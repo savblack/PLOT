@@ -134,7 +134,7 @@ export function useHomeTopCard({ settled, setupDone, titlesCount, alertsOn, setu
 } {
   const router = useRouter();
   const { open: openPanel } = useMediaPanel();
-  const { userId, user, profile, watchlist, watching, history, screenReadOnly, freePlan, freePlanPending } = useAppData();
+  const { userId, user, profile, watchlist, watching, history, screenReadOnly, planAccess, freePlan, freePlanPending } = useAppData();
   const hintState = useAppHintsState(userId);
   const [hintNow] = useState(() => Date.now());
   const [hintBusy, setHintBusy] = useState(false);
@@ -232,6 +232,7 @@ export function useHomeTopCard({ settled, setupDone, titlesCount, alertsOn, setu
       alertsOn,
       // Home does not load books and games, so the Library hint waits for a screen that does (as on web).
       mediaCount: undefined,
+      access: planAccess,
       importedBefore: importedBeforeSignal({
         importDone: touchesState?.importDone === true || touchesState?.traktImportDone === true,
         titlesCount,
@@ -241,7 +242,7 @@ export function useHomeTopCard({ settled, setupDone, titlesCount, alertsOn, setu
       readOnly: !!screenReadOnly,
       otherNotice: !!screenReadOnly,
     }, state);
-  }, [settled, hintState, freePlanPending, isPremium, describe, hintNow, freePlan, titlesCount, history.entries, watching.items, alertsOn, touchesState, setupShowing, screenReadOnly]);
+  }, [settled, hintState, freePlanPending, isPremium, describe, hintNow, freePlan, titlesCount, history.entries, watching.items, alertsOn, touchesState, setupShowing, screenReadOnly, planAccess]);
 
   const rateDue = mine(rate) && ratePlotDue({ state: rate.value, accountCreatedAt: createdAt, titlesCount, setupDone, sessionTrouble });
 
@@ -411,7 +412,8 @@ export function useHomeTopCard({ settled, setupDone, titlesCount, alertsOn, setu
       case 'title':
         if (h.subject) { openPanel(h.subject.tmdb_id, h.subject.media_type === 'tv' ? 'tv' : 'movie'); hintUsed(h.id); }
         break;
-      // Search finds books and games alongside movies and shows.
+      // Search finds books and games alongside movies and shows. iPhone search
+      // has no Books or Games filter yet, so it opens plain (appHints.js allows it).
       case 'library': go(SEARCH); hintUsed(h.id); break;
       case 'reminders': {
         if (hintBusy) return;

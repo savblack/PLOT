@@ -92,7 +92,7 @@ export function PaywallStageBSheet({ visible, onClose, onAction, holdTrialPrompt
       </View>
 
       <View style={styles.features} accessibilityLabel={P.featuresLabel}>
-        {P.features.map(feature => (
+        {P.featuresIphone.map(feature => (
           <View key={feature} style={styles.feature}>
             <View style={styles.featureMark}><Icon name="spark" filled size={16} color={colors.accentSecondary} /></View>
             <Text style={styles.featureText}>{feature}</Text>

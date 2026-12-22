@@ -171,7 +171,9 @@ export default function CustomizeHomeSheet({
                     value={shown}
                     onValueChange={on => homeLayout.setVisible(id, on)}
                     trackColor={{ true: colors.accent, false: colors.borderStrong }}
-                    accessibilityLabel={shown ? C.hide(label) : C.show(label)}
+                    // The shelf's name; the system switch reads its own On or Off.
+                    accessibilityLabel={label}
+                    accessibilityState={{ checked: shown }}
                   />
                 </View>
               );
