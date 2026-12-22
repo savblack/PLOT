@@ -5,24 +5,31 @@
 // list still opens its own page (/my-lists/:key), and creating one is the
 // same dialog as before.
 //
+// Saved books, audiobooks, games, anime and manga are on the same shelves
+// (useMediaLibrary, libraryShelvesWithMedia). They went missing when the old
+// Library's "Books, games and anime" tab was removed and this page was never
+// given them. One opens its own page (/media/:id), where its status is changed.
+//
 // Which shelf is open whole is in the address (/my-lists?shelf=want), so the
 // browser's Back returns to the page of rows.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  libraryFilterCount, libraryFiltersAppliedProps, libraryGenres, libraryListCard, libraryPage, libraryPageUnderPickUp, libraryPrefsKey,
-  libraryServiceCandidates, libraryShelves, parseLibraryPrefs, sameLibraryFilters, LIBRARY_KINDS, LIBRARY_TABS_B, NO_LIBRARY_FILTERS,
+  libraryFilterCount, libraryFiltersAppliedProps, libraryGenres, libraryKinds, libraryListCard, libraryPage, libraryPageUnderPickUp, libraryPrefsKey,
+  libraryServiceCandidates, libraryShelvesWithMedia, parseLibraryPrefs, sameLibraryFilters, LIBRARY_TABS_B, NO_LIBRARY_FILTERS,
 } from '@plot/core/libraryStageB.js';
 import { collectionPath, customListKey } from '@plot/core/listCollections.js';
 import { canTrack } from '@plot/core/freeType.js';
 import { canCreateCustomList } from '@plot/core/premium.js';
-import { INSIGHTS_ENABLED } from '@plot/core/features.js';
+import { INSIGHTS_ENABLED, MEDIA_CATALOG_ENABLED } from '@plot/core/features.js';
 import { insightsTypeKey } from '@plot/core/insights.js';
+import { mediaItemPath } from '@plot/core/navigation.js';
 import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { pickerProviderIds } from '@plot/core/tonightPicker.js';
 import { useGenres } from '@plot/core/useGenres.js';
 import { useContinueWatching } from '@plot/core/useHomeShelves.js';
 import { useLibraryAvailability } from '@plot/core/useLibraryAvailability.js';
+import { useMediaLibrary } from '@plot/core/useMediaLibrary.js';
 import { tmdb } from '@plot/core/tmdb.js';
 import { HISTORY_STAGE_B } from '@plot/core/copy/historyStageB.js';
 import { LIBRARY_STAGE_B } from '@plot/core/copy/libraryStageB.js';
@@ -41,11 +48,13 @@ const L = LIBRARY_STAGE_B;
 const PG = L.page;
 const NO_ROWS = [];
 const getTVDetails = (id) => tmdb.getTVDetails(id);
+// Books and Games get a chip only while the catalog is on.
+const KINDS = libraryKinds({ mediaCatalog: MEDIA_CATALOG_ENABLED });
 
 export default function LibraryStageB() {
   const { openPanel, watchlist, watching, history, customLists, profile, user, screenReadOnly, planAccess } = useApp();
   // The kinds their free plan has made read-only get a quiet tag on their chip.
-  const readOnlyKinds = LIBRARY_KINDS.filter(id => id !== 'all' && !canTrack(planAccess, id));
+  const readOnlyKinds = KINDS.filter(id => id !== 'all' && !canTrack(planAccess, id));
   const navigate = useNavigate();
   const userId = user?.id ?? null;
 
@@ -79,9 +88,12 @@ export default function LibraryStageB() {
     return next;
   });
 
+  // What is saved from the catalog. It is read again each time the page opens,
+  // so a status changed on a book's own page shows on the way back.
+  const media = useMediaLibrary({ signedIn: Boolean(userId) });
   const shelves = useMemo(
-    () => libraryShelves({ watchlist: watchlist.items, watching: watching.items, history: history.entries }),
-    [watchlist.items, watching.items, history.entries],
+    () => libraryShelvesWithMedia({ watchlist: watchlist.items, watching: watching.items, history: history.entries, media: media.rows }),
+    [watchlist.items, watching.items, history.entries, media.rows],
   );
   // "Only on my services": each title in In progress and Want is looked up live, a batch at a time.
   const providerIds = useMemo(() => pickerProviderIds(profile?.streaming_providers), [profile?.streaming_providers]);
@@ -130,11 +142,13 @@ export default function LibraryStageB() {
   const shownPage = useMemo(() => libraryPageUnderPickUp(page, pickUpId == null ? null : { tmdbId: pickUpId }), [page, pickUpId]);
 
   // The Insights card names the watching type the Insights page last worked out on this device.
-  const insights = INSIGHTS_ENABLED && shelves.watched.length > 0 ? {
-    artPath: shelves.watched[0]?.posterPath ?? null,
+  // Insights is about watching, so its card counts movies and shows only.
+  const watchedOnScreen = useMemo(() => shelves.watched.filter(item => item.tmdbId != null), [shelves.watched]);
+  const insights = INSIGHTS_ENABLED && watchedOnScreen.length > 0 ? {
+    artPath: watchedOnScreen[0]?.posterPath ?? null,
     typeName: (userId && readStorage(insightsTypeKey(userId))) || null,
     counts: [['all', L.tabs.watched], ['movie', L.kinds.movie], ['tv', L.kinds.tv], ['anime', L.kinds.anime]].map(([id, label]) => ({
-      label, count: id === 'all' ? shelves.watched.length : shelves.watched.filter(item => item.kind === id).length,
+      label, count: id === 'all' ? watchedOnScreen.length : watchedOnScreen.filter(item => item.kind === id).length,
     })),
     onOpen: () => navigate('/insights'),
   } : null;
@@ -166,7 +180,8 @@ export default function LibraryStageB() {
     if (props) track(EVENTS.LIBRARY_FILTERS_APPLIED, props);
   };
 
-  const loading = watchlist.loading || watching.loading || history.loading || customLists.loading;
+  // A second read of the catalog rows keeps the page up; only the first one waits.
+  const loading = watchlist.loading || watching.loading || history.loading || customLists.loading || (media.loading && media.rows.length === 0);
   return (
     <>
       <TrialStageBReadOnly />
@@ -174,6 +189,7 @@ export default function LibraryStageB() {
         showing={showing}
         onShow={show}
         kind={kind}
+        kinds={KINDS}
         readOnlyKinds={readOnlyKinds}
         onKind={chooseKind}
         query={query}
@@ -194,7 +210,7 @@ export default function LibraryStageB() {
         onView={(view) => savePrefs({ view })}
         onNewList={screenReadOnly ? null : requestCreate}
         newListRef={newListRef}
-        onOpen={(item) => openPanel(item.tmdbId, item.mediaType, 'library')}
+        onOpen={(item) => (item.mediaItemId ? navigate(mediaItemPath(item.mediaItemId)) : openPanel(item.tmdbId, item.mediaType, 'library'))}
         onUnsave={screenReadOnly ? null : (item) => watchlist.toggle({ id: item.tmdbId, media_type: item.mediaType, title: item.title, poster_path: item.posterPath }, { source: 'library' })}
         onOpenList={(card) => navigate(collectionPath(customListKey(card.id)))}
         onFindTitles={() => navigate('/search')}
