@@ -107,7 +107,10 @@ select case when count(*) = 0 then 'PASS' else 'FAIL' end || '  follower does no
   from public.list_items where user_id = :A and tmdb_id = :t1;
 select case when count(*) = 1 then 'PASS' else 'FAIL' end || '  follower sees Watching progress (newly allowed)'
   from public.watching_progress where user_id = :A and tmdb_id = :t2;
-select case when count(*) >= 1 then 'PASS' else 'FAIL' end || '  follower sees feed posts'
+-- 20261222230000 closed feed posts (they copy review text) to everyone but
+-- the author while public profiles are off; staging-review-access-test.sql
+-- proves it. Flip this back to >= 1 when public profiles return.
+select case when count(*) = 0 then 'PASS' else 'FAIL' end || '  follower does not see feed posts (owner-only while profiles are off)'
   from public.feed_posts where author_id = :A;
 select case when string_agg(visibility, ',' order by visibility) = 'followers,public' then 'PASS' else 'FAIL' end
        || '  follower lists followers and public lists (never link or private)'
