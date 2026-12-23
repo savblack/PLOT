@@ -84,6 +84,12 @@
  * @property {(payload: { change: string, source: string, kind?: string, status?: string }) => void} [onMediaItemUpdate]
  *   Analytics seam — fired once when a book, audiobook or game is saved to the
  *   library for the first time (not when its status changes later).
+ * @property {(payload: { hint: string, platform: 'web' | 'ios' }) => void} [onAppHintUsed]
+ *   Analytics seam — fired once a Home hint's action has worked (appHints.js
+ *   reportHintUsed): the screen it opens opened, or its save succeeded. No
+ *   entry in the defaults below on purpose: they are bundled into the import
+ *   engine (supabase/functions/_shared), so a key there would redeploy edge
+ *   functions for a web and iPhone seam. Absent reads as undefined.
  * @property {(payload: { type: string, changed: boolean }) => void} [onFreeTypeChosen]
  *   Analytics seam — fired once the one free type a person picked has been
  *   saved (not when the same choice is confirmed again). `changed` is true
@@ -114,6 +120,10 @@
  *   Analytics seam — fired when a written review (a history note) is saved
  *   with new text, from useHistory's two write paths. Carries a length bucket,
  *   never the text: reviews are user content.
+ * @property {(payload: { tmdb_id: number, media_type: string, action: 'saved' | 'deleted', length?: 'short' | 'medium' | 'long' }) => void} [onPrivateNote]
+ *   Analytics seam — fired when a private note on a movie or show is saved or
+ *   deleted, from usePrivateNotes' one write path. A length bucket, never the
+ *   text: a private note is the most private thing an account holds.
  * @property {(payload: { action: 'drawn' | 'opened' | 'search_saved' | 'saved_search_opened' | 'described', fields?: string[], field_count?: number, used_model?: boolean, platform?: 'ios', searches_left?: number | null, mode?: string, media_type?: string, result_count?: number, reroll?: boolean, only_watchlist?: boolean, only_services?: boolean, genre_count?: number, min_score?: number|null, max_minutes?: number|null, era?: string, tmdb_id?: number, position?: number }) => void} [onTonightPicker]
  *   Analytics seam — the Tonight picker, from useTonightPicker: a draw (first
  *   spin or reroll; result_count 0 is an empty result), a pick opened, and
@@ -141,6 +151,9 @@
  *   Analytics seam — fired when a library read (watchlist, history, custom
  *   lists, series progress, favourites) fails. Kept apart from onActionFailed
  *   so failed reads never skew a failed-write rate. See reportLoadFailure.
+ * @property {(payload: { action: 'chosen' | 'reset', kind: string, subject_type: string }) => void} [onArtworkChange]
+ *   Analytics seam — fired from useUserArtwork.jsx after a custom artwork
+ *   choice is saved or put back to the default. Never the file path.
  * @property {() => void} [onDeleteAccountStarted]
  *   Analytics seam — fired before the delete-account request is sent.
  * @property {(payload: { reason: string, status?: number }) => void} [onDeleteAccountFailed]
@@ -182,6 +195,7 @@ const defaults = {
   onFreeTypeChosen: undefined,
   onLoadFailed: undefined,
   onReview: undefined,
+  onPrivateNote: undefined,
   onTonightPicker: undefined,
   onRecentSearchOpened: undefined,
   onSearchMatchOpened: undefined,
@@ -189,6 +203,7 @@ const defaults = {
   onAwardsShown: undefined,
   onImport: undefined,
   onUndo: undefined,
+  onArtworkChange: undefined,
 };
 
 let config = { ...defaults };

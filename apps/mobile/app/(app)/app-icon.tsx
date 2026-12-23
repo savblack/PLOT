@@ -3,7 +3,6 @@ import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'rea
 import { Redirect, useRouter } from 'expo-router';
 import { CUSTOM_LOOKS_ENABLED } from '@plot/core/features.js';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { isPremiumProfile } from '@plot/core/premium.js';
 import { APP_ICON_OPTIONS, applyAppIcon, currentAppIcon } from '../../lib/appIcons';
 import { useAppData } from '../../contexts/AppDataContext';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -18,12 +17,13 @@ const COPY = {
 };
 
 function AppIconScreenBody() {
-  const { profile } = useAppData();
+  const { premiumExtras } = useAppData();
   const { colors } = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const premium = isPremiumProfile(profile);
+  // Members and every account's first 14 days (core premiumExtrasOn).
+  const premium = premiumExtras === true;
   const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [available, setAvailable] = useState<boolean | null>(null);

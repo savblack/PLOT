@@ -22,6 +22,8 @@ import { LIBRARY_TAB_PARAM } from '@plot/core/navigation.js';
 import { nextRating } from '@plot/core/ratings.js';
 import { MEDIA_ITEM } from '@plot/core/copy/mediaItemPage.js';
 import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
+import { PRIVATE_NOTES } from '@plot/core/copy/privateNotes.js';
+import { PRIVATE_NOTE_LIMIT, noteLength } from '@plot/core/privateNotes.js';
 import { useAppData } from '../contexts/AppDataContext';
 import { useMediaPanel } from '../contexts/MediaPanelContext';
 import { useTheme } from '../contexts/ThemeContext';
@@ -30,6 +32,7 @@ import { Palette, fontFamily, fontSize, radii, spacing } from '../lib/tokens';
 import BackBar from './BackBar';
 import Button, { TextLink } from './Button';
 import Chip, { Tag } from './Chip';
+import ComposeSheet from './ComposeSheet';
 import EmptyState from './EmptyState';
 import Loader from './Loader';
 import { PosterArt } from './PosterCard';
@@ -83,6 +86,9 @@ export default function MediaItemView({ itemId }: { itemId: string }) {
   const { access } = useFreePlan({ userId, isPremium: profile ? isPremiumProfile(profile) : null });
   const signedIn = Boolean(userId);
   const page = useMediaItem(itemId, { signedIn });
+  // The note being written, or null while the sheet is shut. It is the row's own
+  // `note`, which only its owner can read, so it is worded as the private note is.
+  const [noteDraft, setNoteDraft] = useState<string | null>(null);
 
   if (!MEDIA_CATALOG_ENABLED) return <Redirect href={'/(app)/my-lists' as Href} />;
 
@@ -152,7 +158,22 @@ export default function MediaItemView({ itemId }: { itemId: string }) {
                 <Stars value={ten} disabled={busy} label={MEDIA_ITEM.ratingLabel} onPick={(picked) => page.setRating(ratingFromTen(nextRating(ten, picked)))} />
               </>
             )}
-            {page.failed && <Text style={styles.error} accessibilityRole="alert">{MEDIA_ITEM.saveFailed}</Text>}
+            {!!row?.id && (!readOnly || !!row.note) && (
+              <>
+                <Text style={styles.label}>{PRIVATE_NOTES.label}</Text>
+                {!!row.note && <Text style={styles.description}>{row.note}</Text>}
+                {!readOnly && (
+                  <Button
+                    size="sm"
+                    disabled={busy}
+                    label={row.note ? PRIVATE_NOTES.edit : PRIVATE_NOTES.add}
+                    onPress={() => setNoteDraft(row.note || '')}
+                    style={styles.note}
+                  />
+                )}
+              </>
+            )}
+            {page.failed && noteDraft == null && <Text style={styles.error} accessibilityRole="alert">{MEDIA_ITEM.saveFailed}</Text>}
             {!!row?.id && (
               <TextLink
                 quiet
@@ -210,6 +231,24 @@ export default function MediaItemView({ itemId }: { itemId: string }) {
           opened from a link, and the button says where it goes. */}
       <BackBar label={MEDIA_ITEM.back} onBack={() => router.navigate(`/(app)/my-lists?${LIBRARY_TAB_PARAM}=media` as Href)} />
       {body}
+      {noteDraft != null && !!row?.id && (
+        <ComposeSheet
+          title={PRIVATE_NOTES.label}
+          value={noteDraft}
+          saved={row.note || ''}
+          onChangeText={setNoteDraft}
+          limit={PRIVATE_NOTE_LIMIT}
+          length={noteLength(noteDraft)}
+          placeholder={PRIVATE_NOTES.placeholder}
+          hint={PRIVATE_NOTES.privacy}
+          saveLabel={PRIVATE_NOTES.save}
+          saving={page.saving === 'note'}
+          error={noteLength(noteDraft) > PRIVATE_NOTE_LIMIT ? PRIVATE_NOTES.tooLong : page.failed ? MEDIA_ITEM.saveFailed : ''}
+          // A failed save keeps the sheet and the draft.
+          onSave={() => { void page.setNote(noteDraft.trim() || null).then((ok: boolean) => { if (ok) setNoteDraft(null); }); }}
+          onClose={() => setNoteDraft(null)}
+        />
+      )}
     </View>
   );
 }
@@ -234,6 +273,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   inputInvalid: { borderColor: colors.danger },
   error: { marginTop: spacing.xs, fontFamily: fontFamily.sans, fontSize: fontSize.xs, color: colors.danger },
   remove: { marginTop: spacing.md, alignSelf: 'flex-start' },
+  note: { marginTop: spacing.sm, alignSelf: 'flex-start' },
   section: { marginTop: spacing.xxl, paddingTop: spacing.lg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, gap: spacing.sm },
   heading: { fontFamily: fontFamily.displaySemi, fontSize: fontSize.lg, color: colors.textPrimary },
   description: { fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },

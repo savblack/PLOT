@@ -12,8 +12,6 @@ import { MEDIA_PANEL } from './mediaPanel.js';
 import { ONBOARDING_FLOW } from './onboardingFlow.js';
 import { TONIGHT_PICKER } from './tonightPicker.js';
 
-const NUMBER_WORDS = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
-const countWord = (n) => NUMBER_WORDS[n] ?? String(n);
 
 /** "Max", "Max and Netflix", "Max, Netflix and Apple TV+". */
 const joinNames = (names) => (names.length <= 1
@@ -21,19 +19,13 @@ const joinNames = (names) => (names.length <= 1
   : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 
 export const HOME_STAGE_B = {
-  // New accounts.
-  welcomeEyebrow: 'Welcome to Plot',
-  addedLine: (n) => `You’ve added ${n} ${n === 1 ? 'title' : 'titles'}. Here’s what’s next.`,
-  skippedLine: 'Start with five titles. It takes about a minute.',
-
-  // Everyone else.
+  // The Home heading stands alone for every account: no line above or below
+  // it (Savannah, 23 Dec 2026).
   greeting: {
     morning: (name) => (name ? `Good morning, ${name}.` : 'Good morning.'),
     afternoon: (name) => (name ? `Good afternoon, ${name}.` : 'Good afternoon.'),
     evening: (name) => (name ? `Good evening, ${name}.` : 'Good evening.'),
   },
-  episodesTonight: (n) => `${countWord(n)} new ${n === 1 ? 'episode' : 'episodes'} tonight.`,
-  nothingTonight: 'Here’s what’s next.',
 
   setup: {
     title: 'Get set up',
@@ -85,7 +77,8 @@ export const HOME_STAGE_B = {
 
   upNext: {
     title: DISCOVER_VIEW.upNext,
-    subReturning: 'One tap marks the next episode',
+    // Fits a mixed shelf (23 Dec 2026): a book or game is moved on from its own page, not one tap.
+    subReturning: 'Everything you’re in the middle of',
     subNew: (n) => `From the ${n === 1 ? 'title' : `${n} titles`} you just added`,
     subNewShort: 'From the titles you just added',
     episode: (season, episode) => `S${season} E${episode}`,
@@ -96,6 +89,8 @@ export const HOME_STAGE_B = {
     markEpisode: (title, season, episode) => `Mark season ${season} episode ${episode} of ${title} watched`,
     markWatched: (title) => `Mark ${title} watched`,
     markError: FINISHING_TOUCHES.steps.progress.saveError,
+    // A book, game or anime under way: "Reading · 42%".
+    mediaMeta: (status, percent) => [status, percent == null ? '' : `${percent}%`].filter(Boolean).join(' · '),
   },
 
   becauseSaved: {

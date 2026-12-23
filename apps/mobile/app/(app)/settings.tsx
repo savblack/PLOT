@@ -9,7 +9,6 @@ import { PLANS_PAGE } from '@plot/core/copy/plansPage.js';
 import { APP_SHELL } from '@plot/core/copy/appShell.js';
 import { FREE_CUSTOM_LIST_CAP, isPremiumProfile } from '@plot/core/premium.js';
 import { SETTINGS_SECTIONS, searchSettingsSections, settingsSelectionSummary } from '@plot/core/settings.js';
-import { regionalWords } from '@plot/core/spelling.js';
 import { THEME_FAMILIES, THEME_MODES, isPremiumFamily, type ThemeFamily } from '@plot/core/themes.js';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import {
@@ -428,8 +427,12 @@ function PremiumPreview({ expanded, setExpanded }: { expanded: boolean; setExpan
         </Text>)}
         <Text style={{ color: colors.textSecondary }}>{PLANS_PAGE.customLists(FREE_CUSTOM_LIST_CAP)}</Text>
         <Text style={{ color: colors.textPrimary, fontFamily: fontFamily.sansMedium }}>{PLANS_PAGE.premium.name}</Text>
-        <Text style={{ color: colors.textPrimary }}>{PLANS_PAGE.premium.priceTerms}</Text>
-        {cardTrial && <Text style={{ color: colors.textSecondary }}>{PLANS_PAGE.premium.trialNote}</Text>}
+        {/* The price only where the app may link out to buy (the US storefront).
+            Elsewhere the app shows no price at all (App Review notes, PREMIUM);
+            it was still printed here on an Australian storefront (seen on a
+            simulator, 22 Dec 2026). */}
+        {checkout.allowed && <Text style={{ color: colors.textPrimary }}>{PLANS_PAGE.premium.priceTerms}</Text>}
+        {checkout.allowed && cardTrial && <Text style={{ color: colors.textSecondary }}>{PLANS_PAGE.premium.trialNote}</Text>}
         {PLANS_PAGE.premiumFeatures.filter(f => f.id !== 'watchTogether' && (SHOW_SHARED_LISTS || f.id !== 'collaborativeLists')).map(feature => <View key={feature.id} style={{ gap: spacing.xs }}>
           <Text style={{ color: colors.textPrimary }}>{feature.label}</Text>
           <Text style={{ color: colors.textSecondary }}>{feature.description}</Text>
@@ -1192,7 +1195,6 @@ function LiveSettingsScreen() {
   const searching = !!query.trim();
   const active = SETTINGS_SECTIONS.find(item => item.id === section) ?? SETTINGS_SECTIONS[0];
   const accountInitial = (displayName || username || '?').trim().charAt(0).toUpperCase();
-  const colour = regionalWords('color', region).nounLower;
 
   return (
     <View style={styles.screen}>
@@ -1303,7 +1305,7 @@ function LiveSettingsScreen() {
               Light, Dark and System above and Customize Home below stay. */}
           {CUSTOM_LOOKS_ENABLED && <><View style={styles.themeFamily}>
             <Text style={styles.rowLabel}>{A.themesLabel}{premium ? '' : ` · ${APP_SHELL.premium}`}</Text>
-            <Text style={styles.rowDescription}>{premium ? A.themesHint(colour) : A.themesLockedHint}</Text>
+            <Text style={styles.rowDescription}>{premium ? A.themesHint : A.themesLockedHint}</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.swatches} accessibilityRole="radiogroup" accessibilityLabel={A.themesOptionsLabel}>
               {THEME_FAMILIES.map(id => {
                 const name = A.families[id as keyof typeof A.families];
@@ -1620,7 +1622,11 @@ function LiveSettingsScreen() {
 
       {/* Fixed blurred header */}
       <GlassHeader scrollY={glass.scrollY} height={HEADER_H}>
-        <ScreenHeaderBar title="Settings" showSearch={false} />
+        {/* Under Stage B this screen is hosted by SettingsStageB, which draws its
+            Back button in the header's left slot. Stage B's header puts the bell
+            there too, so the two sat on top of each other (seen on an iPhone,
+            22 Dec 2026). The bell is left out while hosted. */}
+        <ScreenHeaderBar title="Settings" showSearch={false} showNotifications={!STAGE_B_ENABLED} />
       </GlassHeader>
 
       {/* Modals */}

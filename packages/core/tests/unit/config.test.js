@@ -38,6 +38,7 @@ test('getConfig starts with the documented defaults', () => {
     onMediaItemUpdate: undefined,
     onFreeTypeChosen: undefined,
     onReview: undefined,
+    onPrivateNote: undefined,
     onTonightPicker: undefined,
     onRecentSearchOpened: undefined,
     onSearchMatchOpened: undefined,
@@ -45,6 +46,7 @@ test('getConfig starts with the documented defaults', () => {
     onAwardsShown: undefined,
     onImport: undefined,
     onUndo: undefined,
+    onArtworkChange: undefined,
   });
 });
 

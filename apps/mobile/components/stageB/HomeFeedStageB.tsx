@@ -27,6 +27,7 @@ import { SEARCH_STAGE_B } from '@plot/core/copy/searchStageB.js';
 import { pickResultMeta } from '@plot/core/tonightPicker.js';
 import { useDescribeSearch } from '@plot/core/useDescribeSearch.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
+import { noteRatePlotTrouble } from '@plot/core/ratePlot.js';
 import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { fillForm, getLanguageModelStatus } from '../../modules/plot-language-model';
 import { useAppData } from '../../contexts/AppDataContext';
@@ -35,6 +36,7 @@ import { shareLink } from '../../lib/share';
 import { usePremiumCheckout } from '../../lib/usePremiumCheckout';
 import { fontFamily, fontSize, posterUrl } from '../../lib/tokens';
 import Icon from '../Icon';
+import { useUserArtwork } from '@plot/core/useUserArtwork.js';
 import { useTheme } from '../../contexts/ThemeContext';
 import FeedCard, { FeedFooterText, type FeedAction, type FeedTab } from './FeedCard';
 import DescribeBar from './DescribeBar';
@@ -67,8 +69,13 @@ export default function HomeFeedStageB<T extends FeedRow>({
   onPage: () => void;
 }) {
   const { colors } = useTheme();
+  const art = useUserArtwork();
   const router = useRouter();
   const { userId, profile, watchlist, history, customLists, screenReadOnly } = useAppData();
+  // Movies and TV read-only on the free plan: no Watched and no Save, as on the
+  // title page. They were still drawn here, and pressing one answered "Couldn't
+  // save that. Try again in a moment." (seen on an iPhone, 22 Dec 2026).
+  const allowed = (list: FeedAction[]): FeedAction[] => (screenReadOnly ? list.filter(action => action.icon !== 'check' && action.icon !== 'bookmark') : list);
   const [savingRules, setSavingRules] = useState<SmartRules | null>(null);
   const hitCap = () => {
     setSavingRules(null);
@@ -97,6 +104,8 @@ export default function HomeFeedStageB<T extends FeedRow>({
   const [asked, setAsked] = useState<string | null>(null);
   const request = search.request ?? (limited ? asked : null);
   const checkout = usePremiumCheckout(search.status === 'limit');
+  // The day's free searches are used: not the moment to ask for an App Store rating.
+  useEffect(() => { if (search.status === 'limit') noteRatePlotTrouble(); }, [search.status]);
   // Titles answered with "Seen it" or "Not for me" leave the matches.
   const [gone, setGone] = useState<number[]>([]);
   useEffect(() => {
@@ -159,10 +168,10 @@ export default function HomeFeedStageB<T extends FeedRow>({
     ];
     card = (
       <FeedCard
-        artUri={posterUrl(row.posterPath, 'w780')}
+        artUri={posterUrl(art.path(row.mediaType, row.tmdbId, 'poster') || row.posterPath, 'w780')}
         tabs={tabs}
         bar={bar}
-        actions={actions}
+        actions={allowed(actions)}
         eyebrow={row.eyebrow}
         title={row.title}
         meta={markFailed ? HOME_STAGE_B.upNext.markError : row.meta}
@@ -191,10 +200,10 @@ export default function HomeFeedStageB<T extends FeedRow>({
       const open = () => { picker.openPick(item); onOpen(item.id, item.media_type); };
       card = (
         <FeedCard
-          artUri={posterUrl(item.poster_path, 'w780')}
+          artUri={posterUrl(art.path(item.media_type, item.id, 'poster') || item.poster_path, 'w780')}
           tabs={tabs}
           bar={bar}
-          actions={actions}
+          actions={allowed(actions)}
           eyebrow={KINDS[pickKind(item)]}
           title={item.title}
           meta={pickResultMeta(item)}
@@ -250,10 +259,10 @@ export default function HomeFeedStageB<T extends FeedRow>({
     ];
     card = (
       <FeedCard
-        artUri={posterUrl(item.poster_path, 'w780')}
+        artUri={posterUrl(art.path(item.media_type, item.id, 'poster') || item.poster_path, 'w780')}
         tabs={tabs}
         bar={bar}
-        actions={actions}
+        actions={allowed(actions)}
         eyebrow={KINDS[pickKind(item)]}
         title={item.title}
         meta={pick.because ? HOME_STAGE_B.forYou.because(pick.because) : HOME_STAGE_B.forYou.popular}

@@ -36,13 +36,15 @@ var defaults = {
   onFreeTypeChosen: void 0,
   onLoadFailed: void 0,
   onReview: void 0,
+  onPrivateNote: void 0,
   onTonightPicker: void 0,
   onRecentSearchOpened: void 0,
   onSearchMatchOpened: void 0,
   onEpisodeSearch: void 0,
   onAwardsShown: void 0,
   onImport: void 0,
-  onUndo: void 0
+  onUndo: void 0,
+  onArtworkChange: void 0
 };
 var config = { ...defaults };
 function configure(next = {}) {
@@ -2477,6 +2479,13 @@ var RATE_PROMPT = {
   // The toast after the panel closes on a fresh, unrated mark.
   toast: "Watched. Rate it?",
   rated: (stars) => `Rated ${stars} ${stars === 1 ? "star" : "stars"}`,
+  // iPhone Home's card (one of the cards in homeTopCards.js). The question is
+  // `question` above; the line under it says when, then what a tap does.
+  cardHint: (when) => `${when}. Tap a star to rate it.`,
+  // After a star: the rating is saved, and Undo puts it back to none.
+  cardRated: (stars, title) => `Rated ${title} ${stars} ${stars === 1 ? "star" : "stars"}.`,
+  cardUndoLabel: (title) => `Undo the rating for ${title}`,
+  cardError: "That rating didn\u2019t save. Try again.",
   notificationBody: "Tap to rate it."
 };
 
@@ -2548,6 +2557,7 @@ var FAILED_ACTIONS = Object.freeze({
   RATING_SET: "rating_set",
   REVIEW_SAVE: "review_save",
   REVIEW_CLEAR: "review_clear",
+  PRIVATE_NOTE_SAVE: "private_note_save",
   HISTORY_UPDATE: "history_update",
   HISTORY_REMOVE: "history_remove",
   HISTORY_CLEAR: "history_clear",
@@ -3458,6 +3468,7 @@ async function invokeCatalogSearch(body, asked) {
     return { results: [], failed: asked };
   }
 }
+var SHARED_READ_MS = 2 * 60 * 1e3;
 
 // packages/core/bookImport.js
 var WRITE_BATCH2 = 50;

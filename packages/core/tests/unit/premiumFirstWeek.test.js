@@ -97,3 +97,27 @@ test('the seen-Free marker has its own key per account', () => {
   assert.notEqual(premiumSeenFreeKey('user-1'), premiumSeenFreeKey('user-2'));
   assert.notEqual(premiumSeenFreeKey('user-1'), premiumFirstWeekKey('user-1'));
 });
+
+/* ── Home's top card (22 Dec 2026) ── */
+
+const { premiumFirstWeekCardSteps } = await import('../../premiumFirstWeek.js');
+
+test('the card offers three things to open, and only a smart list while Premium looks are hidden', () => {
+  assert.deepEqual(premiumFirstWeekCardSteps({ showLooks: true }), ['theme', 'appIcon', 'smartList']);
+  assert.deepEqual(premiumFirstWeekCardSteps({ showLooks: false }), ['smartList']);
+  const C = PREMIUM_FIRST_WEEK.card;
+  for (const id of premiumFirstWeekCardSteps({ showLooks: true })) {
+    assert.ok(C.steps[id].sub, id);
+    assert.ok(C.steps[id].title || PREMIUM_FIRST_WEEK.steps[id]?.title, id);
+  }
+  // The person has already paid: no price on the card.
+  assert.doesNotMatch(JSON.stringify(C), /\$|a month|a year|—/);
+});
+
+test('the card closes for good, and only shows in the first seven days of Premium', () => {
+  // What the card's X stores (apps/mobile/lib/premiumFirstWeek.ts).
+  const closed = { ...startPremiumFirstWeek(null, T0), closed: true };
+  assert.equal(premiumFirstWeekVisible(closed, { isPremium: true, now: T0 + DAY }), false);
+  assert.equal(premiumFirstWeekVisible(parsePremiumFirstWeek(serialisePremiumFirstWeek(closed)), { isPremium: true, now: T0 + DAY }), false);
+  assert.equal(premiumFirstWeekVisible(startPremiumFirstWeek(null, T0), { isPremium: true, now: T0 + 7 * DAY + 1 }), false);
+});

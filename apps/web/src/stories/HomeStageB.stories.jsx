@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import HomeStageBView from '../components/stageB/HomeStageBView.jsx';
 import HomeShelvesStageBView from '../components/stageB/HomeShelvesStageBView.jsx';
 import ReleasesDayDialog from '../components/stageB/ReleasesDayDialog.jsx';
@@ -10,6 +10,7 @@ import { PLANS_PAGE } from '@plot/core/copy/plansPage.js';
 import { tmdb } from '@plot/core/tmdb.js';
 import { ONBOARDING_FLOW } from '../copy/onboardingFlow.js';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
+import { FOR_YOU } from '@plot/core/copy/forYou.js';
 import { STATE_STAGE_B } from '@plot/core/copy/stateStageB.js';
 import { deriveHomeSetup, HOME_SETUP_TITLE_TARGET } from '@plot/core/homeStageB.js';
 import { pickKind } from '@plot/core/onboardingPick5.js';
@@ -39,6 +40,20 @@ const RETURNING_ROWS = [
   row('tv:-4', { mediaType: 'tv', kind: 'tv', title: 'Kitchen Hours', season: 4, episode: 2, progress: 0.75, source: 'watching', eyebrow: 'TV · S4 E2', meta: 'Next episode · 34 min · Service B' }),
   row('movie:-2', { mediaType: 'movie', kind: 'movie', title: 'A Loud Morning', eyebrow: 'Movie · 2h 46m', meta: 'On your watchlist · Service A' }),
 ];
+// Books, games and anime under way share the one Up next shelf (23 Dec 2026).
+// Made-up items with no covers.
+const mediaRow = (id, kind, title, status, percent, extra = {}) => ({
+  key: `media:${id}`, source: 'media', libraryId: id, mediaItemId: `item-${id}`, kind, title, coverUrl: null,
+  eyebrow: { book: 'Book', game: 'Game', anime: 'Anime' }[kind], meta: H.upNext.mediaMeta(status, percent),
+  progress: percent == null ? null : percent / 100, readOnly: false, ...extra,
+});
+const MIXED_ROWS = [
+  RETURNING_ROWS[0],
+  mediaRow('m1', 'book', 'The Salt Road', 'Reading', 42),
+  RETURNING_ROWS[1],
+  mediaRow('m2', 'game', 'Lantern Keep', 'Playing', null),
+];
+const MEDIA_RELEASE = { key: 'media:m3', source: 'media', mediaItemId: 'item-m3', kind: 'game', kindLabel: 'Game', title: 'Glass Harbor', coverUrl: null, meta: 'Game · Fri' };
 const RELEASES = [
   { key: 'tv:-41', tmdbId: -41, mediaType: 'tv', kind: 'tv', title: 'Slow Trains', posterPath: null, meta: 'TV · S6 E3 · Thu' },
   { key: 'tv:-42', tmdbId: -42, mediaType: 'tv', kind: 'anime', title: 'Salt and Ink', posterPath: null, meta: 'Anime · E10 · Sat' },
@@ -60,14 +75,14 @@ const PICKS = [
   { item: show(52, 'Open Water'), reason: H.forYou.popular, detail: '' },
 ];
 
-function Preview({ mode, titlesCount = 0, servicesCount = 0, alertsOn = false, slots = undefined, look = null, pinned = undefined, readOnly = false }) {
+function Preview({ mode, titlesCount = 0, servicesCount = 0, alertsOn = false, slots = undefined, look = null, pinned = undefined, readOnly = false, withMedia = false, lockedPick = null }) {
   const [saved, setSaved] = useState(() => new Set());
   const [count, setCount] = useState(titlesCount);
   const [services, setServices] = useState(servicesCount);
   const [alerts, setAlerts] = useState(alertsOn);
   const [dismissed, setDismissed] = useState(false);
   const [query, setQuery] = useState('');
-  const [rows, setRows] = useState(mode === 'returning' ? RETURNING_ROWS : mode === 'new' ? NEW_ROWS : []);
+  const [rows, setRows] = useState(mode === 'returning' ? (withMedia ? MIXED_ROWS : RETURNING_ROWS) : mode === 'new' ? NEW_ROWS : []);
   const [pickIndex, setPickIndex] = useState(0);
   const key = (item) => `${item.media_type}:${item.id}`;
   const save = (item) => { if (!saved.has(key(item))) { setSaved(new Set([...saved, key(item)])); setCount(c => c + 1); } };
@@ -86,9 +101,7 @@ function Preview({ mode, titlesCount = 0, servicesCount = 0, alertsOn = false, s
         look={look}
         notice={readOnly ? <MemoryRouter><ReadOnlyLine className="read-only-line" text={FREE_PLAN.readOnly.screen} /></MemoryRouter> : null}
         mode={isNew ? (count > 0 ? 'new' : 'skipped') : 'returning'}
-        head={isNew
-          ? { eyebrow: H.welcomeEyebrow, title: H.greeting.evening('Sam'), sub: count > 0 ? H.addedLine(count) : H.skippedLine }
-          : { eyebrow: 'Wednesday, December 2', title: H.greeting.evening('Sam'), sub: H.episodesTonight(2) }}
+        head={{ title: H.greeting.evening('Sam') }}
         kinds={KINDS}
         setup={isNew ? {
           ...setup,
@@ -115,11 +128,14 @@ function Preview({ mode, titlesCount = 0, servicesCount = 0, alertsOn = false, s
           busyKey: null,
           failed: false,
         }}
-        forYou={isNew ? null : {
+        forYou={isNew ? null : lockedPick ? {
+          pick: lockedPick, saved: false, busy: false, hasNext: true, kindOf: () => 'book', kindLabel: 'Book',
+          onWant: null, onLocked: lockedPick.onLocked, onNext: noop, onOpen: noop,
+        } : {
           pick, saved: saved.has(key(pick.item)), busy: false, hasNext: true, kindOf: pickKind,
           onWant: readOnly ? null : () => save(pick.item), onNext: () => setPickIndex(i => i + 1), onOpen: noop,
         }}
-        releases={isNew ? null : { cards: RELEASES, sub: H.outThisWeek.subServices(['Service A', 'Service B', 'Service C']), seeAll: 'Calendar', onSeeAll: noop, onOpen: noop }}
+        releases={isNew ? null : { cards: withMedia ? [RELEASES[0], MEDIA_RELEASE, ...RELEASES.slice(1)] : RELEASES, sub: H.outThisWeek.subServices(['Service A', 'Service B', 'Service C']), seeAll: 'Calendar', onSeeAll: noop, onOpen: noop }}
         shelves={isNew ? null : (
           <HomeShelvesStageBView
             library={{ count: 9, posters: [], seeAll: 'Library', onOpen: noop, onShare: noop }}
@@ -168,7 +184,7 @@ function StatePreview({ kind }) {
     <div style={{ padding: '0 16px', background: 'var(--bg)', minHeight: '100vh' }}>
       <HomeStageBView
         mode="returning"
-        head={{ eyebrow: '', title: H.greeting.evening('Sam'), sub: '' }}
+        head={{ title: H.greeting.evening('Sam') }}
         kinds={KINDS}
         setup={null}
         upNext={{ rows: [], sub: '', onOpen: noop, onMark: noop, busyKey: null, failed: false }}
@@ -242,7 +258,39 @@ export const ReturningActions = {
   },
 };
 
+// One Up next shelf for everything under way: a book or game has its own line
+// and bar, no check (its progress is changed on its page), and opens its page.
+export const MixedUpNext = {
+  tags: ['interaction-test'],
+  render: () => <Preview mode="returning" titlesCount={12} servicesCount={3} alertsOn withMedia />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('The Salt Road')).toBeInTheDocument();
+    await expect(canvas.getByText(H.upNext.mediaMeta('Reading', 42))).toBeInTheDocument();
+    await expect(canvas.getByText('Lantern Keep')).toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: H.upNext.markWatched('The Salt Road') })).toBeNull();
+    await expect(canvasElement.querySelectorAll('.hb-next-list .hb-check').length).toBe(2);
+    // A game coming out sits in Out this week with the movies and shows.
+    await expect(canvas.getAllByText('Glass Harbor').length).toBeGreaterThan(0);
+  },
+};
+
 // Read-only: no check, no Want to watch, no save on a card or a panel, no day to add to.
+// A free account that keeps Movies and TV sees a popular book with a calm
+// Premium button in place of Want; it opens the Premium sheet (wired in HomeStageB).
+const LOCKED_BOOK = { item: { id: 'item-b9', title: 'The Salt Road', poster_path: null, coverUrl: null }, reason: 'Popular books right now', detail: '2024 · A. Writer' };
+export const LockedCatalogPick = {
+  tags: ['interaction-test'],
+  args: { onLocked: fn() },
+  render: (args) => <Preview mode="returning" titlesCount={12} servicesCount={3} alertsOn lockedPick={{ ...LOCKED_BOOK, onLocked: args.onLocked }} />,
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByRole('button', { name: H.forYou.want })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: FOR_YOU.locked.label('The Salt Road') }));
+    await expect(args.onLocked).toHaveBeenCalledTimes(1);
+  },
+};
+
 export const ReadOnlyHidesSaving = {
   tags: ['interaction-test'],
   render: () => <Preview mode="returning" titlesCount={12} servicesCount={3} alertsOn readOnly />,

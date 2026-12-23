@@ -18,14 +18,24 @@
  * choices, and "All episodes" opens the rest of the chosen season in place
  * (MediaPanel's full guide is private to that file).
  *
- * Left out, as on web: cast and crew, trailer, scores and reviews, keywords,
- * streaming and episode alert cards, private notes, the foot bar, custom
- * artwork picking, the parental guide, collections, specials (season 0) and
- * episode search.
+ * Brought back from MediaPanel on 22 Dec 2026 (they were not meant to go): the
+ * trailer, the grid of episode ratings, the private note, and the streaming
+ * and episode alert cards. The trailer and the private note are not on web's
+ * Stage B page yet. The age rating never left: it is on the facts line
+ * (titleFacts), which is all MediaPanel's ParentalGuide drew.
+ *
+ * Left out, as on web: cast and crew, scores and critics' reviews, keywords,
+ * the foot bar, collections, specials (season 0) and episode search.
+ *
+ * Custom artwork (Premium) is in "More": Customize artwork opens
+ * ArtworkSheetStageB for a Premium viewer, and the paywall for a Free one
+ * where the storefront allows a link to buy (US); elsewhere a Free viewer is
+ * not offered it.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Linking, PanResponder, ScrollView, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter, type Href } from 'expo-router';
 import { tmdb, getTmdbRegion } from '@plot/core/tmdb.js';
 import { recommendationsFromDetails } from '@plot/core/media.js';
 import { markMediaAsWatched, moveSavedShowToWatching } from '@plot/core/mediaStatus.js';
@@ -36,20 +46,27 @@ import { useEpisodeWatches } from '@plot/core/useEpisodeWatches.js';
 import { getLastSeasonNumber, isSeriesComplete } from '@plot/core/watchingProgress.js';
 import { pickKind } from '@plot/core/onboardingPick5.js';
 import { nextRating, REVIEW_MAX } from '@plot/core/ratings.js';
+import { PRIVATE_NOTE_LIMIT, noteLength } from '@plot/core/privateNotes.js';
+import { usePrivateNoteEditor } from '@plot/core/usePrivateNoteEditor.js';
 import { clearUndo } from '@plot/core/undo.js';
 import { localDateStr } from '@plot/core/date.js';
 import { buildTitleShareUrl } from '@plot/core/sharing.js';
 import { displayPosterPath } from '@plot/core/artwork.js';
 import { useUserArtwork } from '@plot/core/useUserArtwork.js';
+import { isPremiumProfile } from '@plot/core/premium.js';
+import { CUSTOM_LOOKS_ENABLED } from '@plot/core/features.js';
+import { ARTWORK } from '@plot/core/copy/artwork.js';
 import {
   episodeTickPlan, splitTitleOffers, titleDetailRows, titleEpisodeRows, titleFacts, titleInTheaters,
-  titleOpeningSeason, titleSeasonNumbers, titleStageBKind, titleStatus,
+  titleOpeningSeason, titleSeasonNumbers, titleStageBKind, titleStatus, titleTrailerKey,
   type TitleEpisodeRow, type TitleOffer,
 } from '@plot/core/titleStageB.js';
 import { TITLE_STAGE_B } from '@plot/core/copy/titleStageB.js';
 import { MEDIA_PANEL } from '@plot/core/copy/mediaPanel.js';
 import { SHARING } from '@plot/core/copy/sharing.js';
 import { shareLink } from '../../lib/share';
+import { useLinkOutAllowed } from '../../lib/useLinkOutAllowed';
+import { PREMIUM_SETTINGS_PATH } from '../../lib/premium';
 import { backdropUrl, logoUrl, posterUrl, spacing } from '../../lib/tokens';
 import { track, EVENTS, captureException } from '../../lib/analytics';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -57,15 +74,20 @@ import { useAppData } from '../../contexts/AppDataContext';
 import { useMediaPanel } from '../../contexts/MediaPanelContext';
 import AppModal from '../AppModal';
 import BottomSheet from '../BottomSheet';
-import Button from '../Button';
+import Button, { TextLink } from '../Button';
+import ComposeSheet from '../ComposeSheet';
 import { useDialog } from '../Dialog';
+import EpisodeAlertsCard from '../EpisodeAlertsCard';
 import { EpisodeAlertsPromptToast } from '../EpisodeAlertsPrompt';
+import { EpisodeRatingsPageSheet, hasEpisodeRatings } from '../EpisodeRatingsSheet';
 import Icon from '../Icon';
 import NoticeToast from '../NoticeToast';
-import { TextInput } from '../TextInput';
+import StreamingAlertsCard from '../StreamingAlertsCard';
 import UndoToast from '../UndoToast';
+import UpgradeSheet from '../UpgradeSheet';
+import ArtworkSheetStageB from './ArtworkSheetStageB';
 import {
-  DetailsTable, Episodes, Hero, Similar, Status, WhereToWatch, makeTitleStyles,
+  DetailsTable, Episodes, Hero, Similar, Status, Trailer, WhereToWatch, makeTitleStyles,
   type SimilarItem, type Styles,
 } from './TitleStageBView';
 
@@ -223,8 +245,9 @@ export default function TitleStageB({ itemId, itemType, onClose, enter }: ShellP
 function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styles }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const { userId, profile, watchlist, watching, history, customLists, screenReadOnly } = useAppData();
+  const { userId, profile, watchlist, watching, history, customLists, privateNotes, screenReadOnly } = useAppData();
   const { open: openTitle } = useMediaPanel();
+  const router = useRouter();
   const art = useUserArtwork();
   const { confirm, choose, dialog } = useDialog();
   const isMovie = itemType === 'movie';
@@ -309,6 +332,11 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
     setReview(ok ? { open: false, saving: false, error: '' } : { open: true, saving: false, error: T.reviewError });
   };
 
+  // The private note: its own table, for any title, watched or not. Only its
+  // owner can read it (usePrivateNotes.js).
+  const noteEditor = usePrivateNoteEditor(privateNotes, itemId, itemType, name);
+  const closeNote = noteEditor.cancel;
+
   // ── Episodes ──
   const sparse = useEpisodeWatches(isMovie ? null : userId, itemId);
   const seasons = useMemo(() => (isMovie ? [] : titleSeasonNumbers(details)), [details, isMovie]);
@@ -318,6 +346,7 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
   const [ticking, setTicking] = useState<number | null>(null);
   const [tickError, setTickError] = useState('');
   const [allEpisodes, setAllEpisodes] = useState(false);
+  const [ratingsOpen, setRatingsOpen] = useState(false);
   const tracking = !!progress || sparse.hasEpisodes;
   const rows = season == null ? [] : titleEpisodeRows(seasonData.episodes, {
     season, progress, episodeStates: sparse.states as Record<string, boolean>, allWatched: status === 'watched' && !tracking,
@@ -395,6 +424,10 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
   const [listBusy, setListBusy] = useState<string | null>(null);
   const [listError, setListError] = useState('');
   const lists: ListRow[] = customLists.lists ?? NO_LISTS;
+  const premium = profile != null && isPremiumProfile(profile);
+  const canUpgradeArtwork = useLinkOutAllowed(CUSTOM_LOOKS_ENABLED && !premium && !!userId);
+  const [artworkOpen, setArtworkOpen] = useState(false);
+  const [artworkUpgrade, setArtworkUpgrade] = useState(false);
   const toggleList = async (list: ListRow, on: boolean) => {
     if (listBusy) return;
     setListBusy(list.id);
@@ -413,6 +446,10 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
   if (!isMovie && !screenReadOnly && (status === 'none' || status === 'want')) menu.push({ label: T.markWatched, run: () => { void run(() => logWatched(false)); } });
   // A saved title's "Want to watch" button is hidden once it is being watched or is watched.
   if (inList && status !== 'want') menu.push({ label: T.removeFromWatchlist, run: () => { void watchlist.removeFromList(itemId, { undo: true }); } });
+  // Custom artwork: Premium, or the paywall where a Free viewer may be shown one.
+  if (CUSTOM_LOOKS_ENABLED && userId && (premium || canUpgradeArtwork)) {
+    menu.push({ label: ARTWORK.customize, run: () => { if (premium) setArtworkOpen(true); else setArtworkUpgrade(true); } });
+  }
   if (status === 'watching' || status === 'watched' || status === 'dnf') menu.push({ label: T.clearStatus, destructive: true, run: () => { void clearStatus(); } });
   const openMenu = async () => {
     const picked = await choose({ title: T.more, options: menu.map(({ label, destructive }) => ({ label, destructive })) });
@@ -432,6 +469,8 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
   const genres = (details?.genres || []).slice(0, 3).map(genre => genre.name).filter(Boolean);
   const detailRows = titleDetailRows(details, itemType);
   const backdropPath = art.path(itemType, itemId, 'backdrop') || details?.backdrop_path || null;
+  const trailerKey = titleTrailerKey(details);
+  const showDetails = isMovie || !details ? null : details as Parameters<typeof hasEpisodeRatings>[0] & { id?: number; name?: string };
 
   return (
     <>
@@ -478,12 +517,15 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
                 error: statusError,
                 rating: watchedEntry?.rating || 0,
                 hasReview: !!watchedEntry?.note,
+                // While the notes are still loading there is no button: it would say "Add" over a note that exists.
+                note: userId && !privateNotes.loading && !privateNotes.error ? noteEditor.note : null,
                 onToggleWant: toggleWant,
                 onStart: startWatching,
                 onMarkWatched: () => { void run(() => logWatched(false)); },
                 onDidntFinish: () => { void run(() => logWatched(true)); },
                 onRate: rate,
                 onReview: () => setReview({ open: true, saving: false, error: '' }),
+                onNote: noteEditor.begin,
               }}
               styles={styles}
               colors={colors}
@@ -507,6 +549,7 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
               </View>
             ) : null}
             {details?.overview ? <Text style={styles.overview}>{details.overview}</Text> : null}
+            {trailerKey ? <Trailer videoKey={trailerKey} backdrop={backdropUrl(backdropPath, 'w780')} styles={styles} colors={colors} /> : null}
             {detailRows.length > 0 ? <DetailsTable rows={detailRows} styles={styles} /> : null}
             {isMovie || season == null ? null : (
               <Episodes
@@ -526,11 +569,16 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
                   all: allEpisodes,
                   canShowAll: seasonData.episodes.length > 3,
                   onToggleAll: () => setAllEpisodes(v => !v),
+                  onRatings: showDetails && hasEpisodeRatings(showDetails) ? () => setRatingsOpen(true) : null,
                 }}
                 styles={styles}
                 colors={colors}
               />
             )}
+            {/* The alert cards, where web's page has them and under MediaPanel's rules: a movie
+                that is saved, a show that is saved or being watched. Both are free. */}
+            {isMovie && inList && details ? <StreamingAlertsCard movie={{ id: itemId, title: name }} /> : null}
+            {showDetails && (inList || isWatching) ? <EpisodeAlertsCard show={{ ...showDetails, id: itemId, name }} /> : null}
             {similar.length > 0 ? (
               <Similar
                 similar={{
@@ -570,40 +618,70 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
         })}
       </BottomSheet>
 
-      {review.open && watchedEntry ? (
-        <ReviewSheet review={watchedEntry.note || ''} saving={review.saving} error={review.error} onSave={saveReview} onClose={() => setReview({ open: false, saving: false, error: '' })} styles={styles} />
+      {ready ? (
+        <ArtworkSheetStageB
+          visible={artworkOpen && premium}
+          onClose={() => setArtworkOpen(false)}
+          mediaType={itemType}
+          tmdbId={itemId}
+          seasonNumber={isMovie ? null : progress?.current_season ?? null}
+          defaults={{ poster: details?.poster_path ?? null, backdrop: details?.backdrop_path ?? null }}
+        />
       ) : null}
+      <UpgradeSheet
+        visible={artworkUpgrade}
+        reason="artwork"
+        onClose={() => setArtworkUpgrade(false)}
+        onCompare={() => { setArtworkUpgrade(false); onClose(); router.push(PREMIUM_SETTINGS_PATH as Href); }}
+      />
+
+      {review.open && watchedEntry ? (
+        <ReviewSheet review={watchedEntry.note || ''} saving={review.saving} error={review.error} onSave={saveReview} onClose={() => setReview({ open: false, saving: false, error: '' })} />
+      ) : null}
+
+      {noteEditor.editing && !screenReadOnly ? (
+        <ComposeSheet
+          title={T.noteTitle}
+          value={noteEditor.draft}
+          saved={noteEditor.note}
+          onChangeText={noteEditor.setDraft}
+          limit={PRIVATE_NOTE_LIMIT}
+          length={noteLength(noteEditor.draft)}
+          placeholder={T.notePlaceholder}
+          hint={T.notePrivacy}
+          saveLabel={T.noteSave}
+          saving={noteEditor.busy}
+          error={noteEditor.error || (noteLength(noteEditor.draft) > PRIVATE_NOTE_LIMIT ? T.noteTooLong : '')}
+          blocked={noteEditor.conflict}
+          extra={noteEditor.conflict ? <TextLink label={T.noteReload} onPress={() => { void noteEditor.reload(); }} /> : null}
+          // An emptied note is a delete, as the old panel's editor treated it.
+          onSave={() => { void noteEditor.save(!noteEditor.draft.trim()); }}
+          onClose={closeNote}
+        />
+      ) : null}
+
+      {ratingsOpen && showDetails ? <EpisodeRatingsPageSheet tvId={itemId} details={showDetails} onClose={() => setRatingsOpen(false)} /> : null}
     </>
   );
 }
 
 /** "Write a review": one field, saved with the existing watched entry. */
-function ReviewSheet({ review, saving, error, onSave, onClose, styles }: {
-  review: string; saving: boolean; error: string; onSave: (text: string) => void; onClose: () => void; styles: Styles;
+function ReviewSheet({ review, saving, error, onSave, onClose }: {
+  review: string; saving: boolean; error: string; onSave: (text: string) => void; onClose: () => void;
 }) {
-  const { colors } = useTheme();
   const [text, setText] = useState(review);
   return (
-    <BottomSheet
-      visible
-      onClose={onClose}
+    <ComposeSheet
       title={T.reviewTitle}
-      footer={<Button variant="primary" label={T.save} onPress={() => onSave(text)} disabled={saving || text === review} busy={saving} />}
-    >
-      <TextInput
-        style={styles.review}
-        value={text}
-        onChangeText={setText}
-        maxLength={REVIEW_MAX}
-        multiline
-        autoFocus
-        editable={!saving}
-        placeholder={T.reviewPlaceholder}
-        placeholderTextColor={colors.textMuted}
-        accessibilityLabel={T.reviewTitle}
-      />
-      <Text style={styles.reviewCount}>{REVIEW_MAX - text.length}</Text>
-      {error ? <Text style={styles.error} accessibilityRole="alert">{error}</Text> : null}
-    </BottomSheet>
+      value={text}
+      saved={review}
+      onChangeText={setText}
+      limit={REVIEW_MAX}
+      placeholder={T.reviewPlaceholder}
+      saving={saving}
+      error={error}
+      onSave={() => onSave(text)}
+      onClose={onClose}
+    />
   );
 }

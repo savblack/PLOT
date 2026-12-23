@@ -13,6 +13,7 @@ import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
 import { ONBOARDING_FLOW } from '@plot/core/copy/onboardingFlow.js';
 import BottomSheet from '../BottomSheet';
 import Icon from '../Icon';
+import { useUserArtwork } from '@plot/core/useUserArtwork.js';
 import { useTheme } from '../../contexts/ThemeContext';
 import { track, type AnalyticsProps } from '../../lib/analytics';
 import { posterUrl, Palette, fontFamily, fontSize, radii, spacing } from '../../lib/tokens';
@@ -31,6 +32,7 @@ export default function ReleasesDaySheet({ day, hideKids, isSaved, onSave, onSea
   onClose: () => void;
 }) {
   const { colors } = useTheme();
+  const art = useUserArtwork();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { items, loading, failed, retry } = useReleasesOnDate(day.key, { hideKids, track: trackDay });
   return (
@@ -54,7 +56,7 @@ export default function ReleasesDaySheet({ day, hideKids, isSaved, onSave, onSea
       ) : (
         items.map(item => {
           const saved = isSaved(item);
-          const uri = posterUrl(item.poster_path, 'w185');
+          const uri = posterUrl(art.path(item.media_type, item.id, 'poster') || item.poster_path, 'w185');
           return (
             <View key={`${item.media_type}-${item.id}`} style={styles.row}>
               <View style={styles.poster}>{uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}</View>

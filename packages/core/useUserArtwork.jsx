@@ -4,6 +4,14 @@ import { clearUserArtwork, readUserArtwork, saveUserArtwork } from './artworkSto
 import { ARTWORK } from './copy/artwork.js';
 import { ArtworkContext } from './userArtworkContext.js';
 import { CUSTOM_LOOKS_ENABLED } from './features.js';
+import { getConfig } from './config.js';
+
+/** artwork_changed, once the write has landed. Never the file path. */
+function reportArtworkChange(action, subject) {
+  try {
+    getConfig().onArtworkChange?.({ action, kind: subject.kind, subject_type: subject.subject_type });
+  } catch { /* analytics is best-effort */ }
+}
 
 const EMPTY_ROWS = [];
 
@@ -61,6 +69,7 @@ export function ArtworkProvider({ userId = null, premium = false, children }) {
     setSaveError(null);
     try {
       const row = await saveUserArtwork(userId, choice);
+      reportArtworkChange('chosen', row);
       request.current += 1;
       setState(previous => ({
         userId,
@@ -82,6 +91,7 @@ export function ArtworkProvider({ userId = null, premium = false, children }) {
     setSaveError(null);
     try {
       await clearUserArtwork(userId, choice);
+      reportArtworkChange('reset', subject);
       request.current += 1;
       setState(previous => ({
         userId,

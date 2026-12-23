@@ -200,3 +200,20 @@ export function finishingTouchesVisible(state, now = Date.now()) {
   if (state.hiddenUntil && now < state.hiddenUntil) return false;
   return true;
 }
+
+/**
+ * Home's top card (homeTopCards.js): the steps still to do, or null when the
+ * card should not show. It shows only once "Get set up" is finished (the two
+ * are the same idea, and Get set up comes first), only inside the card's 30
+ * days, and it goes the moment the last step is done: there is no "all done"
+ * card to close.
+ *
+ * @param {{ state: FinishingTouchesState | null, setupDone: boolean, signals: FinishingTouchSignals, now?: number }} input
+ * @returns {{ steps: FinishingTouchId[], doneCount: number, total: number } | null}
+ */
+export function finishingTouchesCard({ state, setupDone, signals, now = Date.now() }) {
+  if (!setupDone || !finishingTouchesVisible(state, now)) return null;
+  const { steps, doneCount, total, allDone } = deriveFinishingTouches(signals);
+  if (allDone) return null;
+  return { steps: steps.filter(step => !step.done).map(step => step.id), doneCount, total };
+}

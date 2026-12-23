@@ -156,3 +156,10 @@ test('Manage subscription carries a note for a failed payment or a scheduled can
   assert.equal('note' in manage({ status: 'active' }), false);
   assert.equal(billingNote(null), null);
 });
+
+test('appearance: "Try themes" under it only while themesHint is on', async () => {
+  const { APP_HINTS } = await import('../../copy/appHints.js');
+  const notes = (state) => settingsStageBGroups(state).flatMap(g => g.rows).filter(r => r.id === 'appearance').map(r => r.note);
+  assert.deepEqual(notes({ themeMode: 'dark', themesHint: true }), [APP_HINTS.tryThemes, APP_HINTS.tryThemes]);
+  assert.deepEqual(notes({ themeMode: 'dark' }), [undefined, undefined]);
+});

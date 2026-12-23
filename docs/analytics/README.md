@@ -181,7 +181,7 @@ and iPhone count the same action once.
 
 | Event | Fires when | Properties |
 |---|---|---|
-| `media_item_saved` | A book, audiobook or game is saved to the library for the first time | `kind`, `status`, `source` (`search`, `item_page`) |
+| `media_item_saved` | A book, audiobook or game is saved to the library for the first time | `kind`, `status`, `source` (`search`, `item_page`, `for_you`, `home_for_you`) |
 | `media_item_updated` | Something already in the library is changed or taken out: one event per change | `change`: `status`, `progress`, `rating`, `note` or `removed`; `source`; a status change also carries `kind` and `status` |
 
 A write that fails sends `action_failed` with `action: media_item_save`,
@@ -644,6 +644,7 @@ the sheet stays silent for those and nothing is counted twice.
 | `history_drilldown` | Retired 18 Dec 2026, when viewing stats became free. Older events only: a stat tile or the genre link on History |
 | `taste_overlap` | The taste overlap page |
 | `calendar_feed` | Subscribe to calendar (title panel or Settings) |
+| `all_media` | The Premium lock on a For You or Home pick the free plan does not keep (a book for someone who kept Movies and TV, say). Since 23 Dec 2026 |
 | `auto_import` | Automatic imports for a connected source |
 | `tonight_picker` | Retired 22 Dec 2026 with the Decide page. Older events only: Just Decide after the day's free pick |
 
@@ -790,19 +791,21 @@ the import page's `?from=` param.
 | `letterboxd_import_abandoned` | They left the upload step without a file, or dismissed the reminder | `source` (`letterboxd`), `entry`, `reason` (`left` or `dismissed`) |
 | `onboarding_completed` | Setup saved | `region`, `seed_titles_added` (every title picked on step 1), `seen_titles_added` (how many of those were answered "Seen it" on Stage B's Pick 5; 0 on the old step 1), `services_added`, `import_source` (null unless they took the switching-apps step), `skipped` |
 | `finishing_touches_viewed` | The Finishing touches card was on screen | `done_count`, `total`. Once per app session, after the watchlist has loaded |
-| `finishing_touch_opened` | A Finishing touches step's action was opened | `step` (`progress` / `friends` / `import` / `people`) |
-| `finishing_touches_hidden` | "Dismiss" (was "Hide for now") | `done_count` |
+| `finishing_touch_opened` | A Finishing touches step's action was opened | `step` (`watchlist` / `progress` / `friends` / `import` / `people`; `watchlist` only from the iPhone's Stage B Home card) |
+| `finishing_touches_hidden` | "Dismiss" (was "Hide for now"). On the iPhone's Stage B Home it is the card's X, which closes it for good | `done_count`; none from the iPhone's Stage B Home card |
+| `home_card_action` | A button on the one card at the top of the iPhone's Stage B Home, for the two cards with no events of their own: the import card and Rate Plot. Fired through `reportHomeCardAction()` in `packages/core/homeTopCards.js`. Finishing touches and the first week of Premium keep their own events. Showing a card sends nothing | `card` (`import` / `rate_plot`), `action` (`opened`: Open Library, Finish matching, Try again, or Rate Plot once the App Store has opened; `dismissed`: the X, or Not now on Rate Plot), and on the import card `state` (`running` / `done` / `review` / `failed`) |
 | `home_setup_step_completed` | A step on Stage B Home's "Get set up" card was finished from the card, after its save succeeded | `step` (`services` / `alerts`), `services_added` on the services step. Adding titles from the card is `watchlist_saved` with source `home_setup` |
 | `home_setup_dismissed` | The X on the "Get set up" card | `done_count` |
+| `app_hint_used` | A hint card on Home (`packages/core/appHints.js`) had its action work: the screen it opens opened (Themes, Search, Import, the title to rate, the library) or, for reminders, the alerts save succeeded. Fired from core `reportHintUsed` so web and iPhone count it once. Putting a hint away fires nothing; hint dismissals are remembered on the device only | `hint` (`make-plot-yours` / `search` / `describe-search` / `import` / `rate` / `library` / `reminders`), `platform` (`web` / `ios`) |
 | `home_calendar_day_opened` | An empty day on Stage B Home's calendar was tapped and its list of releases loaded. Saving from the list is `watchlist_saved` with source `home_calendar_day`; a failed load is `load_failed` with resource `calendar_day` | `result_count` (titles shown; 0 means the "Nothing big is out that day" message) |
 | `for_you_viewed` | Stage B's For You feed showed its first pick. | `personal` (the pick came from the viewer's own titles, not trending), `count` (picks in the feed). Once per app session |
 | `for_you_dismissed` | "Not for me" on a For You pick. Saving a pick is `watchlist_saved` with source `for_you`; "Seen it" is the ordinary history write | `media_type`, `kind` (`movie` / `tv` / `anime`), `reason_type` (`watched` / `saved` / `trending`) |
 | `for_you_less_asked` | A reason chip under "Not for me" ("Less drama", "Fewer movies") | `ask` (`genre` / `kind`) |
 | `for_you_premium_control_opened` | Retired 22 Dec 2026, when For You stopped showing Premium controls that were never built. Older events only: a locked Premium chip on For You was pressed | `control` (`filters` / `mood` / `mix` / `sources`) |
 | `premium_first_week_started` | The "Your first week of Premium" card was switched on for this browser or phone. Web: back from a successful checkout. Mobile: the phone saw an account it had seen on Free turn Premium, or a Premium account less than seven days old (checkout is in the browser and may have been on web, so there is no return to watch for) | None. Once per account per browser or phone, so one upgrade can send it from web and again from mobile; split by platform before comparing with `premium_converted` (server side) to see how many upgrades got a card |
-| `premium_first_week_viewed` | The first-week card was on screen on Home | `done_count`, `total`. Once per app session |
-| `premium_first_week_opened` | A first-week step's button was pressed | `step` (`theme` / `people` / `together` / `calendar` / `smartList`) |
-| `premium_first_week_hidden` | "Dismiss" on the first-week card | `done_count` |
+| `premium_first_week_viewed` | The first-week card was on screen on Home | `done_count`, `total`. Once per app session. The iPhone's Stage B Home card is three links, not a checklist, and sends `total` only |
+| `premium_first_week_opened` | A first-week step's button was pressed | `step` (`theme` / `people` / `together` / `calendar` / `smartList`; the iPhone's Stage B Home card sends `theme` / `appIcon` / `smartList`) |
+| `premium_first_week_hidden` | "Dismiss" on the first-week card. On the iPhone's Stage B Home it is the card's X, which closes it for good | `done_count`; none from the iPhone's Stage B Home card |
 | `my_lists_layout_changed` | A My Lists section was folded, opened or moved, or the order was reset. Web and mobile both send all four actions. On mobile `collapse` and `expand` fire for the sections whose fold is saved to the profile (Watching, Top 5, Lists, Smart lists, Shared), not for Watchlist and Favorites, whose fold stays on the device, and not for its collapse-all control | `action` (`collapse` / `expand` / `reorder` / `reset`), `section` (`watching` / `top` / `lists` / `smart` / `shared`; absent on `reset`) |
 | `saved_to_watch_viewed` | The Saved to watch rail was on screen | `item_count`, `first_run`. Once per app session |
 | `home_pick_for_tonight_clicked` | "Pick something for me" on Home's "Nothing coming up yet" card was pressed; it opens Decide. Web only (mobile Home has no such card) | None. The pick that follows is `tonight_picks_drawn` |
@@ -953,6 +956,21 @@ for Me. Free viewers who try to make one fire `premium_gate_hit` with
 `feature: smart_lists`. Titles saved from a smart list are ordinary
 `watchlist_saved` events.
 
+## Custom artwork, Customize Home and pinned shelves
+
+`artwork_changed` fires from `packages/core/useUserArtwork.jsx` after a
+Premium viewer's artwork choice is saved (`action: chosen`) or put back to the
+default (`action: reset`), on web and iPhone alike. Props are `kind`
+(`poster`, `backdrop`, `logo`, `profile`) and `subject_type` (`movie`, `tv`,
+`season`, `person`). The file path is never sent.
+
+Customize Home (shelf order and hidden shelves) and pinned shelves have no
+event of their own. Every change is a write to `profiles.home_layout` through
+`updateProfile`, which already sends `profile_updated` with
+`fields: ['home_layout']` from core, so each change counts once on either app.
+A Free viewer who taps a locked pin or artwork control opens the upgrade sheet,
+which sends the usual gate events (reasons `pins` and `artwork`).
+
 ## Watch together and Compare (removed)
 
 Both features were deleted on 2 December 2026 (PR #1859), and their events
@@ -970,6 +988,17 @@ characters, `medium` under 400, `long`). The text never leaves the device.
 
 It is not in the Tier 2 action. A review saved alongside a first watch already
 fires `marked_watched`, but an edit that only adds a note fires nothing else.
+
+## Private notes
+
+`private_note_saved` fires from `usePrivateNotes` (the one write path both apps
+use) after a private note on a movie or show is saved or deleted. Props are
+`tmdb_id`, `media_type`, `action` (`saved` or `deleted`) and, for a save,
+`length` in the review's buckets. The text never leaves the device. A save that
+fails sends `action_failed` with action `private_note_save`; a note that changed
+on another device first is a conflict the editor handles, and sends nothing. It
+is not in the Tier 2 action. A note on a book, game, anime or manga is a field
+on its library row and sends `media_item_updated` with `change: note`.
 
 ## Newsletter
 
@@ -1001,7 +1030,7 @@ covered once. Properties:
 
 | Prop | Meaning |
 |---|---|
-| `action` | What failed: `watchlist_save`, `mark_watched`, `rating_set`, `review_save`, `review_clear`, `history_update`, `history_remove`, `custom_list_create`/`_rename`/`_delete`/`_visibility`, `smart_list_update`, `list_item_add`/`_remove`, `watch_progress`, `home_setup_alerts`, `profile_update`, `follow`, `unfollow`, `follow_request_decision`, `watchlist_share`, `block`, `unblock`, `report`, `saved_comparison_remove`, `undo`, and for Watch together `watch_together_invite`, `_respond`, `_link_accept`, `_session_start`, `_vote`, `list_invite_accept` for joining a collaborative list (unexpected errors only, never the server's Premium or permission answers), and for auth emails that are neither a sign-in nor a signup `password_reset_request` and `confirmation_resend` (`source: signup_bypass` when the backup sender failed; web only until mobile parity lands). Canonical list: `FAILED_ACTIONS`. |
+| `action` | What failed: `watchlist_save`, `mark_watched`, `rating_set`, `review_save`, `review_clear`, `private_note_save`, `history_update`, `history_remove`, `custom_list_create`/`_rename`/`_delete`/`_visibility`, `smart_list_update`, `list_item_add`/`_remove`, `watch_progress`, `home_setup_alerts`, `profile_update`, `follow`, `unfollow`, `follow_request_decision`, `watchlist_share`, `block`, `unblock`, `report`, `saved_comparison_remove`, `undo`, and for Watch together `watch_together_invite`, `_respond`, `_link_accept`, `_session_start`, `_vote`, `list_invite_accept` for joining a collaborative list (unexpected errors only, never the server's Premium or permission answers), and for auth emails that are neither a sign-in nor a signup `password_reset_request` and `confirmation_resend` (`source: signup_bypass` when the backup sender failed; web only until mobile parity lands). Canonical list: `FAILED_ACTIONS`. |
 | `error_kind` | Coarse bucket: `network`, `auth`, `permission`, `conflict`, `constraint`, `not_found`, `schema`, `timeout`, `server`, `no_data` (no error but no row, e.g. RLS matched nothing), `client_state` (never reached the server), `unknown`. |
 | `error_code` | SQLSTATE or PostgREST code (`42P10`, `42501`, `PGRST116`, …) when present. |
 | `http_status` | When present. |

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   episodeTickPlan, splitTitleOffers, titleDateLabel, titleDetailRows, titleEpisodeRows, titleFacts,
-  titleInTheaters, titleOpeningSeason, titleSeasonNumbers, titleStageBKind, titleStatus,
+  titleInTheaters, titleOpeningSeason, titleSeasonNumbers, titleStageBKind, titleStatus, titleTrailerKey,
 } from '../../titleStageB.js';
 
 // Made-up titles and services: negative ids are not TMDB ids.
@@ -146,4 +146,20 @@ test('episodeTickPlan picks the same write as the episode guide', () => {
   // Not tracking this show: nothing to write.
   assert.deepEqual(episodeTickPlan({ ...base, progress: null, watched: false, episodeNumber: 1 }), { type: 'none' });
   assert.deepEqual(episodeTickPlan({ ...base, watched: false, episodeNumber: 9 }), { type: 'none' });
+});
+
+test('the trailer is an official Trailer, then a Teaser, then any YouTube clip', () => {
+  // Made-up video keys in YouTube's shape (11 URL-safe characters).
+  const clip = { site: 'YouTube', type: 'Clip', key: 'clip_clip-1' };
+  const teaser = { site: 'YouTube', type: 'Teaser', key: 'teaser-tea1' };
+  const trailer = { site: 'YouTube', type: 'Trailer', key: 'trailer_tr1' };
+  const videos = (...results) => ({ videos: { results } });
+  assert.equal(titleTrailerKey(videos(clip, teaser, trailer)), 'trailer_tr1');
+  assert.equal(titleTrailerKey(videos(clip, teaser)), 'teaser-tea1');
+  assert.equal(titleTrailerKey(videos(clip)), 'clip_clip-1');
+  // Another site's video, and a key that is not a YouTube id, are passed over.
+  assert.equal(titleTrailerKey(videos({ site: 'Vimeo', type: 'Trailer', key: 'trailer_tr1' })), null);
+  assert.equal(titleTrailerKey(videos({ site: 'YouTube', type: 'Trailer', key: '"><script>' }, clip)), 'clip_clip-1');
+  assert.equal(titleTrailerKey({}), null);
+  assert.equal(titleTrailerKey(null), null);
 });

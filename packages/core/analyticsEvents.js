@@ -239,6 +239,10 @@ export const EVENTS = Object.freeze({
   // A written review saved with new text. Props: tmdb_id, media_type,
   // has_rating, length ('short'|'medium'|'long'), edited. Never the text.
   REVIEW_WRITTEN: 'review_written',
+  // A private note on a movie or show saved or deleted (usePrivateNotes.js),
+  // after the write succeeded. Props: tmdb_id, media_type, action ('saved' |
+  // 'deleted'), length ('short'|'medium'|'long', saved only). Never the text.
+  PRIVATE_NOTE_SAVED: 'private_note_saved',
   MARKED_WATCHED: 'marked_watched',
   // Series progress. marked_watched covers "logged a title as watched"; these
   // cover the episode-by-episode path through a show, which is where the repeat
@@ -331,6 +335,16 @@ export const EVENTS = Object.freeze({
   FINISHING_TOUCHES_VIEWED: 'finishing_touches_viewed',
   FINISHING_TOUCH_OPENED: 'finishing_touch_opened',
   FINISHING_TOUCHES_HIDDEN: 'finishing_touches_hidden',
+  // The one card at the top of Home (homeTopCards.js, iPhone Stage B Home).
+  // Finishing touches and the first week of Premium send their own events
+  // above and below. The cards that had none share this one:
+  // { card: 'import' | 'rate_plot' | 'rate_title', action: 'opened' | 'dismissed' }, and the
+  // import card adds `state` (running | done | review | failed). `opened` is
+  // the card's button: Open Library, Finish matching, Try again, or Rate Plot
+  // (the App Store opened). The "How was [title]?" card (rate_title) sends
+  // only `dismissed` ("Not now"); its stars are the ordinary rating save and
+  // send rating_set. Showing a card sends nothing.
+  HOME_CARD_ACTION: 'home_card_action',
   // Stage B Home's "Get set up" card.
   // home_setup_step_completed: a step was finished from the card, after its
   // save succeeded (`step`: services | alerts; services also carries
@@ -339,6 +353,12 @@ export const EVENTS = Object.freeze({
   // home_setup_dismissed: the X on the card (`done_count`).
   HOME_SETUP_STEP_COMPLETED: 'home_setup_step_completed',
   HOME_SETUP_DISMISSED: 'home_setup_dismissed',
+  // A hint on Home (appHints.js): its action worked, after the screen opened or
+  // the save succeeded (`hint`: make-plot-yours | search | describe-search |
+  // import | rate | library | reminders; `platform`: web | ios). Fired from
+  // core reportHintUsed through config onAppHintUsed. Putting a hint away
+  // fires nothing.
+  APP_HINT_USED: 'app_hint_used',
   // For You, the one-pick-at-a-time feed (issue #1872).
   // Fired from useForYou.js so web and iPhone count the same action once.
   // Saving a pick is watchlist_saved with source `for_you`, and "Seen it" is
@@ -369,6 +389,13 @@ export const EVENTS = Object.freeze({
   // My Lists: the viewer folded a section, opened one, moved one, or reset
   // the order. `action` (collapse | expand | reorder | reset), `section`.
   MY_LISTS_LAYOUT_CHANGED: 'my_lists_layout_changed',
+  // Custom artwork (Premium): a different poster, backdrop, logo, season
+  // poster or person photo was chosen for a title, or put back to the default.
+  // Fired from useUserArtwork.jsx after the save lands, so web and iPhone
+  // count it once. { action: 'chosen' | 'reset', kind, subject_type }.
+  // Customize Home and pinned shelves need no event of their own: each change
+  // is a profile save, which sends profile_updated with fields ['home_layout'].
+  ARTWORK_CHANGED: 'artwork_changed',
   // The Saved to watch rail on Home. Once per app session, when it is on
   // screen. `item_count`, `first_run` (true while the rail leads Home).
   SAVED_TO_WATCH_VIEWED: 'saved_to_watch_viewed',

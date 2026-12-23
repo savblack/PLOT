@@ -77,6 +77,19 @@ export const FINISHING_TOUCHES = {
     empty: 'Save a few titles and we’ll suggest the actors and directors behind them.',
   },
 
+  // ── Home's top card (22 Dec 2026, @plot/core/homeTopCards.js) ──
+  // Only the steps still to do, each one a row that opens the place to do it.
+  // The card goes when the last one is done. The import step's title is
+  // steps.import.title above, read from there, not retyped.
+  card: {
+    left: (n) => (n === 1 ? 'One thing left to make Plot yours.' : `${n} things left to make Plot yours.`),
+    steps: {
+      watchlist: { title: 'Save something to watch', sub: 'Search for a movie or show, then tap Save.' },
+      progress: { title: (title) => `Mark where you’re up to in ${title}`, sub: 'So Plot knows which episode is next.' },
+      import: { sub: 'From Letterboxd, Trakt, Netflix, TMDB and more.' },
+    },
+  },
+
   close: 'Close',
   ready: 'Your Plot is ready',
   readyBody: 'All done. Enjoy the show.',

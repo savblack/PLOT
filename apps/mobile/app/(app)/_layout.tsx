@@ -238,6 +238,11 @@ function StageBTabsLayout() {
     <>
       <AppIconEntitlement />
       <Tabs
+        // Back returns to the screen you came from. The default ("firstRoute")
+        // sent every Back in this group to Home: Insights opened from your
+        // profile, and App icon opened from Settings, both landed on Home
+        // (seen on an iPhone, 22 Dec 2026).
+        backBehavior="history"
         screenOptions={{
           headerShown: false,
           // Icons only (Savannah, 16 Dec 2026). Each tab keeps its name for

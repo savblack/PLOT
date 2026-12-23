@@ -173,10 +173,9 @@ export const EMAILS = [
       p(esc("Here's what you have now:"), 12),
       list([
         esc('Everything together: movies and TV, anime, books and audiobooks, and games.'),
+        esc('Make Plot yours: every theme in light and dark, your own app icon, and your lists pinned to the top of Home.'),
         esc('Unlimited lists, including smart lists.'),
         esc('Release dates in your calendar app.'),
-        esc('Every theme and your choice of app icon.'),
-        esc('Pinned shelves and custom artwork.'),
       ]),
       button(url('/home', 'lifecycle_premium_welcome', 'cta_button'), 'Open Plot'),
       p(`${esc("The practical part. You can cancel anytime from Manage subscription in Settings, and you keep Premium until the end of the period you've paid for. Premium charges aren't refundable, and we don't refund partial months or years. If you think you were charged by mistake, email")} <a href="mailto:support@theplot.tv" style="color:#FF88C8!important;font-weight:600;text-decoration:underline;">support@theplot.tv</a> ${esc("within 14 days and we'll look into it. Your consumer-law rights still apply.")}`),

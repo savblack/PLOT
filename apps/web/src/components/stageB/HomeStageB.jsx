@@ -5,16 +5,26 @@ import { useNavigate } from 'react-router-dom';
 import { tmdb } from '@plot/core/tmdb.js';
 import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { useContinueWatching, useRecommendationShelves } from '@plot/core/useHomeShelves.js';
-import { ownedKeys, recKey } from '@plot/core/recommendations.js';
+import { ownedKeys } from '@plot/core/recommendations.js';
 import { pickKind } from '@plot/core/onboardingPick5.js';
 import { logLastEpisodeSeen } from '@plot/core/watchingProgress.js';
 import { IMPORT_ENTRY_POINTS } from '@plot/core/importPipeline.js';
 import { titleForView } from '@plot/core/navigation.js';
 import {
-  countOwnTitles, deriveHomeSetup, episodesOutToday, greetingPart, homeDateLine, homeForYouPicks,
+  countOwnTitles, deriveHomeSetup, greetingPart, homeForYouPicks,
   homeSetupKey, homeStageBMode, homeUpNextRows, outThisWeek, parseHomeSetup, railTitles, runtimeLabel,
   savedSeed, serialiseHomeSetup, serviceForTitle, serviceNames, upNextText, weekdayShort,
+  HOME_UP_NEXT_MIXED_LIMIT, homeMediaCount, homeMediaReleases, homeMediaUpNext, homeUpNextMixed, mergeReleases,
 } from '@plot/core/homeStageB.js';
+import { useMediaLibrary } from '@plot/core/useMediaLibrary.js';
+import { useCatalogPicks } from '@plot/core/useCatalogPicks.js';
+import { catalogCards, catalogShare, forYouLocked, homeForYouMixed, orderByTaste, seedTitles } from '@plot/core/catalogPicks.js';
+import { reasonText } from '@plot/core/forYou.js';
+import { saveMediaItem } from '@plot/core/mediaLibrary.js';
+import { FOR_YOU } from '@plot/core/copy/forYou.js';
+import UpgradeSheet from '../UpgradeSheet.jsx';
+import { mediaItemPath } from '@plot/core/navigation.js';
+import { CATALOG_SEARCH } from '@plot/core/copy/searchPalette.js';
 import { useHomeRailSources, useHomeUpNextDetails, useQuickAddSearch } from '@plot/core/useHomeStageB.js';
 import { useHomeSetupAlerts } from '@plot/core/useHomeSetupAlerts.js';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
@@ -27,6 +37,7 @@ import { readStorage, writeStorage } from '../../utils/storage.js';
 import { track, EVENTS } from '../../lib/analytics.js';
 import ReadOnlyLine from '../ReadOnlyLine.jsx';
 import TrialStageBNotice from './TrialStageBNotice.jsx';
+import AppHintCard from './AppHintCard.jsx';
 import HomeStageBView from './HomeStageBView.jsx';
 import HomeShelvesStageB from './HomeShelvesStageB.jsx';
 import ServicesDialog from './ServicesDialog.jsx';
@@ -39,7 +50,7 @@ const getTVDetails = (id) => tmdb.getTVDetails(id);
 const NO_SERVICES = [];
 
 export default function HomeStageB() {
-  const { openPanel, openSearch, watchlist, watching, reminders, history, profile, user, refreshProfile, navigateTo, uiPrefs, screenReadOnly } = useApp();
+  const { openPanel, openSearch, watchlist, watching, reminders, history, profile, user, refreshProfile, navigateTo, uiPrefs, screenReadOnly, planAccess } = useApp();
   // Movies and TV are read-only on this person's free plan (core/freeType.js
   // hidesTrackControls, through the app's own read): every button here that
   // saves or marks one is left out, and one line says why.
@@ -95,18 +106,27 @@ export default function HomeStageB() {
     setAddBusy(null);
   }, [watchlist]);
 
+  /* ── Books, games and anime ── */
+  // The same read the Library makes, shared with it (useMediaLibrary userId),
+  // so opening Home then the Library is one request.
+  const media = useMediaLibrary({ signedIn: Boolean(userId), userId });
+
   /* ── Up next ── */
   const { events } = useCalendar(watchlist.items, watching.items, watching.fetchSeason, reminders.reminders, { ready: listsReady });
   const { items: continueItems } = useContinueWatching(watching.items, getTVDetails);
-  const upNextBase = useMemo(
-    () => homeUpNextRows({ continueItems, watching: watching.items, watchlist: watchlist.items }),
-    [continueItems, watching.items, watchlist.items],
-  );
+  // One shelf for everything under way (Savannah, 23 Dec 2026): shows, and
+  // books, games and anime taking turns, then what is saved and not started.
+  const upNextMixed = useMemo(() => homeUpNextMixed({
+    screenRows: homeUpNextRows({ continueItems, watching: watching.items, watchlist: watchlist.items, limit: HOME_UP_NEXT_MIXED_LIMIT }),
+    mediaRows: homeMediaUpNext(media.rows, { access: planAccess }),
+    access: planAccess,
+  }), [continueItems, watching.items, watchlist.items, media.rows, planAccess]);
+  // Only the movie and TV rows on the shelf have TMDB details to fetch.
+  const upNextBase = useMemo(() => upNextMixed.filter(row => row.source !== 'media'), [upNextMixed]);
   const upNextDetails = useHomeUpNextDetails(upNextBase, { tmdb, region, services });
-  const upNextRows = useMemo(() => upNextBase.map(row => ({
-    ...row,
-    ...upNextText(row, upNextDetails.get(row.key), { isNew, kinds: KINDS, copy: H.upNext }),
-  })), [upNextBase, upNextDetails, isNew]);
+  const upNextRows = useMemo(() => upNextMixed.map(row => (row.source === 'media'
+    ? { ...row, eyebrow: row.kindLabel, meta: H.upNext.mediaMeta(row.status, row.percent), progress: row.percent == null ? null : row.percent / 100 }
+    : { ...row, ...upNextText(row, upNextDetails.get(row.key), { isNew, kinds: KINDS, copy: H.upNext }) })), [upNextMixed, upNextDetails, isNew]);
   const [markBusy, setMarkBusy] = useState(/** @type {string | null} */ (null));
   const [markFailed, setMarkFailed] = useState(false);
   const markRow = useCallback(async (row) => {
@@ -173,16 +193,38 @@ export default function HomeStageB() {
     return [];
   }, [railOwned, mode, sources.popular, sources.similar, seed]);
 
-  const picks = useMemo(
-    () => (mode === 'returning' && railOwned ? homeForYouPicks({ forYou: recs.forYou, because: recs.because, popular: sources.popular, owned: railOwned }) : []),
-    [mode, railOwned, recs.forYou, recs.because, sources.popular],
-  );
+  // The day's books, games and anime picks, the same keep For You reads, so
+  // Home adds no request of its own once For You has asked (or the other way).
+  const catalogPicks = useCatalogPicks({
+    userId,
+    mediaRows: media.rows,
+    history: history.entries,
+    ready: media.active && !media.loading && !history.loading && mode === 'returning',
+    today: todayStr,
+    storage: RECS_STORAGE,
+  });
+  const picks = useMemo(() => {
+    if (mode !== 'returning' || !railOwned) return [];
+    const catalog = orderByTaste(catalogCards(catalogPicks.picks, {
+      titles: seedTitles({ mediaRows: media.rows, history: history.entries }),
+      owned: new Set(media.rows.map(row => row.media_item_id)),
+    }), media.rows);
+    return homeForYouMixed({
+      picks: homeForYouPicks({ forYou: recs.forYou, because: recs.because, popular: sources.popular, owned: railOwned }),
+      catalog,
+      share: catalogShare({ mediaCount: media.rows.length, screenCount: railOwned.size }),
+      access: planAccess,
+    });
+  }, [mode, railOwned, recs.forYou, recs.because, sources.popular, catalogPicks.picks, media.rows, history.entries, planAccess]);
   const [pickIndex, setPickIndex] = useState(0);
   const pick = picks.length ? picks[pickIndex % picks.length] : null;
-  const pickKey = pick ? recKey(pick.item.media_type, pick.item.id) : '';
+  const pickKey = pick ? pick.key : '';
   const [pickDetails, setPickDetails] = useState(/** @type {{ key: string, details: any }} */ ({ key: '', details: null }));
+  // Books, games and anime saved from the card, this visit.
+  const [savedMedia, setSavedMedia] = useState(() => new Set());
+  const [lockOpen, setLockOpen] = useState(false);
   useEffect(() => {
-    if (!pick) return;
+    if (!pick || pick.catalog) return;
     let active = true;
     getTitleDetails(pick.item.media_type, pick.item.id)
       .then(details => { if (active) setPickDetails({ key: pickKey, details }); })
@@ -207,6 +249,29 @@ export default function HomeStageB() {
   const [wantBusy, setWantBusy] = useState(false);
   const forYou = useMemo(() => {
     if (!pick) return null;
+    // A pick the free plan does not keep: a Premium lock in place of Want.
+    const locked = forYouLocked(/** @type {any} */ (pick), planAccess);
+    if (pick.catalog) {
+      const item = pick.item;
+      return {
+        pick: { item, reason: reasonText(pick.reason, FOR_YOU.reason), detail: [item.year, item.creator].filter(Boolean).join(' · ') },
+        saved: savedMedia.has(item.id),
+        busy: wantBusy,
+        hasNext,
+        kindOf: () => item.kind,
+        kindLabel: CATALOG_SEARCH.kind[item.kind],
+        wantLabel: FOR_YOU.wantFor(item.kind),
+        onWant: locked ? null : async () => {
+          setWantBusy(true);
+          const { ok } = await saveMediaItem(item, 'planned', { source: 'home_for_you' });
+          setWantBusy(false);
+          if (ok) setSavedMedia(now => new Set([...now, item.id]));
+        },
+        onLocked: locked ? () => setLockOpen(true) : null,
+        onNext: nextPick,
+        onOpen: () => navigate(mediaItemPath(item.id)),
+      };
+    }
     const details = pickDetails.key === pickKey ? pickDetails.details : null;
     const service = serviceForTitle(details, region, services);
     const length = pick.item.media_type === 'movie' ? runtimeLabel(details?.runtime) : '';
@@ -217,45 +282,40 @@ export default function HomeStageB() {
       busy: wantBusy,
       hasNext,
       kindOf: pickKind,
-      onWant: canSave ? async () => {
+      onWant: canSave && !locked ? async () => {
         setWantBusy(true);
         await watchlist.addToList(pick.item, { source: 'home_for_you' });
         setWantBusy(false);
       } : null,
+      onLocked: locked ? () => setLockOpen(true) : null,
       onNext: nextPick,
       onOpen: (item) => openPanel(item.id, item.media_type, 'home_for_you'),
     };
-  }, [pick, pickKey, pickDetails, region, services, watchlist, wantBusy, hasNext, nextPick, openPanel, canSave]);
+  }, [pick, pickKey, pickDetails, region, services, watchlist, wantBusy, hasNext, nextPick, openPanel, canSave, planAccess, savedMedia, navigate]);
 
   /* ── Out this week ── */
   const releases = useMemo(() => {
     if (mode !== 'returning') return null;
     const names = serviceNames(services);
+    // Saved books, games and anime out this week sit with the movies and shows, by day.
+    const cards = mergeReleases(outThisWeek(events, todayStr), homeMediaReleases(media.rows, todayStr));
     return {
-      cards: outThisWeek(events, todayStr).map(card => ({ ...card, meta: H.outThisWeek.meta(KINDS[card.kind], card.label, weekdayShort(card.date)) })),
+      cards: cards.map(card => (card.source === 'media'
+        ? { ...card, kindLabel: CATALOG_SEARCH.kind[card.kind], meta: H.outThisWeek.meta(CATALOG_SEARCH.kind[card.kind], '', weekdayShort(card.date)) }
+        : { ...card, kindLabel: KINDS[card.kind], meta: H.outThisWeek.meta(KINDS[card.kind], card.label, weekdayShort(card.date)) })),
       sub: names.length ? H.outThisWeek.subServices(names) : H.outThisWeek.subPlain,
       seeAll: titleForView('calendar'),
       onSeeAll: () => navigateTo('calendar'),
-      onOpen: (card) => openPanel(card.tmdbId, card.mediaType, 'home_out_this_week'),
+      onOpen: (card) => (card.source === 'media' ? navigate(mediaItemPath(card.mediaItemId)) : openPanel(card.tmdbId, card.mediaType, 'home_out_this_week')),
     };
-  }, [mode, services, events, todayStr, navigateTo, openPanel]);
+  }, [mode, services, events, todayStr, media.rows, navigate, navigateTo, openPanel]);
 
   /* ── Greeting ── */
   const head = useMemo(() => {
-    // A new account is greeted like everyone else. The mockup's headline
-    // ("Everything you watch, read, play and listen to.") is not used: Plot
-    // holds movies and TV only, and Savannah asked for the earlier greeting.
-    const now = new Date();
-    const title = H.greeting[greetingPart(now)](profile?.first_name || '');
-    if (mode === 'skipped') return { eyebrow: H.welcomeEyebrow, title, sub: H.skippedLine };
-    if (mode === 'new') return { eyebrow: H.welcomeEyebrow, title, sub: H.addedLine(titlesCount) };
-    const tonight = episodesOutToday(events, todayStr);
-    return {
-      eyebrow: homeDateLine(now),
-      title,
-      sub: tonight > 0 ? H.episodesTonight(tonight) : H.nothingTonight,
-    };
-  }, [mode, titlesCount, events, todayStr, profile?.first_name]);
+    // Every account gets the same greeting, standing alone: no line above or
+    // below it (Savannah, 23 Dec 2026). The mockup's headline is not used.
+    return { title: H.greeting[greetingPart(new Date())](profile?.first_name || '') };
+  }, [profile?.first_name]);
 
   const cards = useMemo(() => ({
     kindOf: pickKind,
@@ -270,7 +330,11 @@ export default function HomeStageB() {
         mode={mode}
         look={uiPrefs?.prefs}
         state={settled ? null : { kind: 'loading' }}
-        notice={<><TrialStageBNotice />{screenReadOnly && <ReadOnlyLine className="read-only-line" text={FREE_PLAN.readOnly.screen} />}</>}
+        notice={<>
+          <TrialStageBNotice />
+          {screenReadOnly && <ReadOnlyLine className="read-only-line" text={FREE_PLAN.readOnly.screen} />}
+          <AppHintCard settled={settled} titlesCount={titlesCount} mediaCount={homeMediaCount(media)} setupShowing={isNew} alerts={alerts} />
+        </>}
         head={head}
         kinds={KINDS}
         setup={isNew ? {
@@ -289,7 +353,7 @@ export default function HomeStageB() {
           sub: isNew ? H.upNext.subNew(titlesCount) : H.upNext.subReturning,
           seeAll: titleForView('my-lists'),
           onSeeAll: isNew ? undefined : () => navigateTo('my-lists'),
-          onOpen: (row) => openPanel(row.tmdbId, row.mediaType, 'home_up_next'),
+          onOpen: (row) => (row.source === 'media' ? navigate(mediaItemPath(row.mediaItemId)) : openPanel(row.tmdbId, row.mediaType, 'home_up_next')),
           onMark: canSave ? markRow : null,
           busyKey: markBusy,
           failed: markFailed,
@@ -313,6 +377,7 @@ export default function HomeStageB() {
           />
         ) : null}
       />
+      {lockOpen && <UpgradeSheet reason="allMedia" onClose={() => setLockOpen(false)} />}
       {servicesOpen && userId && (
         <ServicesDialog
           userId={userId}

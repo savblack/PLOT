@@ -31,8 +31,10 @@ const OPENLIBRARY_FIELDS = 'key,title,author_name,first_publish_year,cover_i,isb
 class OpenLibraryBusy extends Error {}
 
 // deno-lint-ignore no-explicit-any
-async function openLibraryDocsOnce(q: string, limit: number, timeoutMs: number): Promise<any[]> {
-  const url = `https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=${limit}&fields=${OPENLIBRARY_FIELDS}`;
+async function openLibraryDocsOnce(q: string, limit: number, timeoutMs: number, by: 'q' | 'author' = 'q'): Promise<any[]> {
+  // `author` asks for one author's works, best-known (most shelved) first.
+  const ask = by === 'author' ? `author=${encodeURIComponent(q)}&sort=readinglog` : `q=${encodeURIComponent(q)}`;
+  const url = `https://openlibrary.org/search.json?${ask}&limit=${limit}&fields=${OPENLIBRARY_FIELDS}`;
   // Built outside the try: only the request itself counts as "busy".
   const headers = { 'User-Agent': userAgent() };
   let res: Response;
@@ -56,18 +58,104 @@ async function openLibraryDocsOnce(q: string, limit: number, timeoutMs: number):
  * refuses outright (a 4xx) is not tried again.
  */
 // deno-lint-ignore no-explicit-any
-async function openLibraryDocs(q: string, limit: number, timeoutMs = TIMEOUT_MS, retry = false): Promise<any[]> {
+async function openLibraryDocs(q: string, limit: number, timeoutMs = TIMEOUT_MS, retry = false, by: 'q' | 'author' = 'q'): Promise<any[]> {
   try {
-    return await openLibraryDocsOnce(q, limit, timeoutMs);
+    return await openLibraryDocsOnce(q, limit, timeoutMs, by);
   } catch (reason) {
     if (!retry || !(reason instanceof OpenLibraryBusy)) throw reason;
-    return await openLibraryDocsOnce(q, limit, timeoutMs);
+    return await openLibraryDocsOnce(q, limit, timeoutMs, by);
   }
 }
 
 /** A person is waiting on this one, so it gets the second try. */
 export async function searchBooks(q: string): Promise<Item[]> {
   return (await openLibraryDocs(q, LIMIT, TIMEOUT_MS, true)).map(normalizeOpenLibraryBook).filter(Boolean);
+}
+
+/**
+ * Whether Open Library's subjects mark a book as one For You leaves out.
+ * Subjects are what readers and publishers tagged. The rule is book by book,
+ * never a whole author (Savannah, 23 Dec 2026: not too harsh).
+ * - `chosen`: a pick that follows from something the person read (more by an
+ *   author they finished). They chose that author, so only a book tagged as erotica or porn itself goes: a
+ *   bare "Erotica" or "Erotic fiction", pornographic, sexually explicit, BDSM,
+ *   non-consent. A publisher's "Fiction, erotica, general" or "Erotic
+ *   stories" is not enough: Open Library puts those on The Queen of the
+ *   Damned, Sons and Lovers and Lady Chatterley's Lover too.
+ * - `unasked`: a list shown to everyone (the week's popular books). Reader
+ *   tags for explicit romance (smut, dark romance, spicy) go as well.
+ *   Mainstream romance and romantasy carry none of these (Fourth Wing, A Court
+ *   of Thorns and Roses, Colleen Hoover: fixtures/openLibrarySubjects.json).
+ * @param subjects a search doc's `subject`
+ * @param rule which list the book is for
+ */
+export function adultBook(subjects: unknown, rule: 'chosen' | 'unasked'): boolean {
+  if (!Array.isArray(subjects)) return false;
+  for (const raw of subjects) {
+    if (typeof raw !== 'string') continue;
+    const subject = raw.toLowerCase().replace(/\s+/g, ' ').trim();
+    if (EXPLICIT_EXACT.has(subject) || EXPLICIT.test(subject)) return true;
+    if (rule === 'unasked' && (STEAMY_EXACT.has(subject) || STEAMY.test(subject))) return true;
+  }
+  return false;
+}
+const EXPLICIT = new RegExp([
+  'pornograph', 'sexually explicit', 'explicit sex', 'bdsm', 'sadomasochism', 'sexual dominance and submission',
+  'bondage \\(sexual', 'non-?consent', '\\bnoncon\\b', '\\bdub-?con\\b', 'dubious consent',
+].join('|'));
+const EXPLICIT_EXACT = new Set(['erotica', 'erotic', 'erotic fiction', 'adult content', '18+']);
+// `smut` as a word, so a biography of Jan Smuts is not caught.
+const STEAMY = new RegExp(['\\bsmut(?:ty)?\\b', 'dark romance', 'spicy romance', 'erotic romance', 'romance, erotic'].join('|'));
+const STEAMY_EXACT = new Set(['spicy']);
+
+// A few more than wanted, so a list with an explicit book in it is still full.
+const ADULT_SPARE = 6;
+
+/**
+ * "More by" an author, for For You picks (catalog-search `picks`): their
+ * best-known works, most shelved first, leaving out an explicit one (the
+ * `chosen` rule). Not a person waiting on a search box, so no second try.
+ */
+export async function booksByAuthor(name: string, limit = 6): Promise<Item[]> {
+  const docs = await openLibraryDocs(name, limit + ADULT_SPARE, TIMEOUT_MS, false, 'author');
+  return docs.filter((doc) => !adultBook(doc?.subject, 'chosen')).map(normalizeOpenLibraryBook).filter(Boolean).slice(0, limit);
+}
+
+/**
+ * What people are reading this week on Open Library, for For You picks when
+ * nobody's taste is known yet, leaving out explicit ones (the `unasked`
+ * rule). The trending list carries no subjects, so they come from one search for those works; if that
+ * fails the list fails too, rather than going out unchecked. Its works carry
+ * the same fields a search doc does, so they map the same way.
+ */
+export async function trendingBooks(limit = 12): Promise<Item[]> {
+  const res = await fetch(`https://openlibrary.org/trending/weekly.json?limit=${limit + ADULT_SPARE}`, {
+    headers: { 'User-Agent': userAgent() },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (!res.ok) throw new Error(`openlibrary trending ${res.status}`);
+  const body = await res.json();
+  // deno-lint-ignore no-explicit-any
+  const works: any[] = (Array.isArray(body?.works) ? body.works : []).filter((w: any) => OPENLIBRARY_WORK_KEY.test(String(w?.key ?? '')));
+  if (!works.length) return [];
+  const subjectsOf = await workSubjects(works.map((w) => w.key));
+  // A short answer is far likelier a search that failed quietly than works
+  // gone; an empty shelf would otherwise be kept for hours.
+  if (subjectsOf.size < Math.ceil(works.length / 2)) throw new Error('openlibrary subjects incomplete');
+  const kept = works
+    .filter((w) => subjectsOf.has(w.key) && !adultBook(subjectsOf.get(w.key), 'unasked'))
+    .map(normalizeOpenLibraryBook).filter(Boolean).slice(0, limit);
+  if (!kept.length) throw new Error('openlibrary trending left nothing');
+  return kept;
+}
+
+const OPENLIBRARY_WORK_KEY = /^\/works\/OL\d+W$/;
+
+/** Each work's subjects, in one search. A work missing from the answer is left out (unchecked). */
+async function workSubjects(keys: string[]): Promise<Map<string, unknown>> {
+  const docs = await openLibraryDocs(`key:(${keys.map((k) => `"${k}"`).join(' OR ')})`, keys.length, TIMEOUT_MS, true);
+  // deno-lint-ignore no-explicit-any
+  return new Map(docs.map((doc: any) => [String(doc?.key ?? ''), doc?.subject ?? []]));
 }
 
 export const MAX_ISBNS = 20;

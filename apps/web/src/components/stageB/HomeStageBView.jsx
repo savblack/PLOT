@@ -12,17 +12,23 @@
 import { posterUrl, backdropUrl } from '../../utils/images.js';
 import Icon from '../Icon.jsx';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
+import { FOR_YOU } from '@plot/core/copy/forYou.js';
 import { HOME_SETUP_TITLE_TARGET } from '@plot/core/homeStageB.js';
 import StateStageB, { StateStageBSkeleton } from './StateStageB.jsx';
 import './HomeStageB.css';
 
 const H = HOME_STAGE_B;
 
-export function Cover({ path, title, kind, size = 'w342' }) {
+/**
+ * A poster. `path` is a TMDB poster path; `src` is a whole address, for a
+ * book, game or anime cover, drawn in the same upright frame.
+ */
+export function Cover({ path, src = null, title, kind, size = 'w342' }) {
+  const url = src || (path ? posterUrl(path, size) : null);
   return (
-    <span className={`hb-cover${path ? '' : ' hb-cover--bare'}`}>
-      {path
-        ? <img src={posterUrl(path, size)} alt="" loading="lazy" />
+    <span className={`hb-cover${url ? '' : ' hb-cover--bare'}`}>
+      {url
+        ? <img src={url} alt="" loading="lazy" />
         : <span className="hb-cover-title">{title}</span>}
       {kind && <span className="hb-kind">{kind}</span>}
     </span>
@@ -166,21 +172,24 @@ function SetupCard({ setup, kinds }) {
 }
 
 function UpNextCard({ row, upNext }) {
+  // A book, game or anime opens its own page, where progress is changed. A
+  // row the free plan keeps read-only has no check either.
+  const canMark = upNext.onMark && row.source !== 'media' && !row.readOnly;
   const label = row.mediaType === 'tv' && row.season && row.episode
     ? H.upNext.markEpisode(row.title, row.season, row.episode)
     : H.upNext.markWatched(row.title);
   return (
     <li className="hb-next">
       <button type="button" className="hb-next-open" onClick={() => upNext.onOpen(row)}>
-        <Cover path={row.posterPath} title="" size="w154" />
+        <Cover path={row.posterPath} src={row.coverUrl} title="" size="w154" />
         <span className="hb-next-body">
           <span className="hb-eyebrow hb-eyebrow--accent">{row.eyebrow}</span>
           <span className="hb-next-title">{row.title}</span>
           <span className="hb-next-meta">{row.meta}</span>
-          <span className="hb-bar" aria-hidden="true"><span style={{ width: `${Math.round(Math.max(0, Math.min(1, row.progress)) * 100)}%` }} /></span>
+          {row.progress != null && <span className="hb-bar" aria-hidden="true"><span style={{ width: `${Math.round(Math.max(0, Math.min(1, row.progress)) * 100)}%` }} /></span>}
         </span>
       </button>
-      {upNext.onMark && (
+      {canMark && (
         <button type="button" className="hb-check" onClick={() => upNext.onMark(row)} disabled={upNext.busyKey === row.key} aria-label={label}>
           <Icon name="check" size={18} strokeWidth={2.25} />
         </button>
@@ -195,7 +204,7 @@ export function PosterCard({ item, kind, meta, saved, onOpen, onToggleSave }) {
     <li className="hb-card">
       <div className="hb-card-art">
         <button type="button" className="hb-card-open" onClick={() => onOpen(item)} aria-label={H.forYou.open(title)}>
-          <Cover path={item.poster_path ?? item.posterPath} title={title} kind={kind} />
+          <Cover path={item.poster_path ?? item.posterPath} src={item.coverUrl} title={title} kind={kind} />
         </button>
         {onToggleSave && (
           <button type="button" className={`hb-badge${saved ? ' is-saved' : ''}`} onClick={() => onToggleSave(item)} aria-pressed={saved} aria-label={saved ? H.unsave(title) : H.save(title)}>
@@ -226,7 +235,14 @@ function ForYouCard({ forYou, kinds }) {
           {forYou.onWant && (
             <button type="button" className="hb-btn hb-btn--accent" onClick={forYou.onWant} disabled={forYou.saved || forYou.busy}>
               {forYou.saved && <Icon name="check" size={16} />}
-              <span>{forYou.saved ? H.forYou.saved : H.forYou.want}</span>
+              <span>{forYou.saved ? H.forYou.saved : (forYou.wantLabel ?? H.forYou.want)}</span>
+            </button>
+          )}
+          {/* The free plan keeps something else: a calm lock that opens the Premium sheet. */}
+          {forYou.onLocked && (
+            <button type="button" className="hb-btn hb-btn--glass" onClick={forYou.onLocked} aria-label={FOR_YOU.locked.label(item.title)}>
+              <Icon name="spark" size={16} />
+              <span>{FOR_YOU.locked.action}</span>
             </button>
           )}
           {forYou.hasNext && (
@@ -241,7 +257,7 @@ function ForYouCard({ forYou, kinds }) {
       <div className="hb-foryou-stack" aria-hidden="true">
         {forYou.hasNext && <span className="hb-foryou-peek hb-foryou-peek--far" />}
         {forYou.hasNext && <span className="hb-foryou-peek" />}
-        <Cover path={item.poster_path} title={item.title} kind={kinds[forYou.kindOf(item)]} />
+        <Cover path={item.poster_path} src={item.coverUrl} title={item.title} kind={forYou.kindLabel ?? kinds[forYou.kindOf(item)]} />
       </div>
     </section>
   );
@@ -250,7 +266,7 @@ function ForYouCard({ forYou, kinds }) {
 /**
  * @param {{
  *   mode: 'skipped' | 'new' | 'returning',
- *   head: { eyebrow: string, title: string, sub: string },
+ *   head: { title: string },
  *   kinds: Record<'movie' | 'tv' | 'anime', string>,
  *   setup: object | null,
  *   upNext: { rows: any[], sub: string, onSeeAll?: () => void, onOpen: (row: any) => void, onMark: ((row: any) => void) | null, busyKey: string | null, failed: boolean },
@@ -260,7 +276,7 @@ function ForYouCard({ forYou, kinds }) {
  *   cards: { kindOf: (item: any) => 'movie' | 'tv' | 'anime', isSaved: (item: any) => boolean, onOpen: (item: any) => void, onToggleSave: ((item: any) => void) | null },
  *   state?: null | { kind: 'loading' } | { kind: 'empty', onAction: () => void } | { kind: 'error', onRetry: () => void },
  * }} props  `state`: Home before it has loaded, with nothing to show, or after
- *   a load failed (Figma "States / Home"). Then only `head.title` is read.
+ *   a load failed (Figma "States / Home").
  */
 export default function HomeStageBView({ mode, head, kinds, setup, upNext, forYou, releases, rails, cards, state = null, notice = null, shelves = null, look = null }) {
   if (state) {
@@ -282,9 +298,7 @@ export default function HomeStageBView({ mode, head, kinds, setup, upNext, forYo
   return (
     <div className={`hb-page hb-page--${mode}`} data-density={look?.density ?? 'comfy'} data-card-style={look?.cardStyle ?? 'poster'}>
       <header className="hb-greeting">
-        <p className="hb-eyebrow">{head.eyebrow}</p>
         <h1 className="hb-headline">{head.title}</h1>
-        <p className="hb-lede">{head.sub}</p>
       </header>
 
       {/* A slot for a note above the page (the free-trial note). */}
@@ -309,7 +323,7 @@ export default function HomeStageBView({ mode, head, kinds, setup, upNext, forYo
           <ShelfHeader id="hb-out-title" title={H.outThisWeek.title} sub={releases.sub} seeAll={releases.seeAll} onSeeAll={releases.onSeeAll} />
           <ul className="hb-rail">
             {releases.cards.map(card => (
-              <PosterCard key={card.key} item={{ id: card.tmdbId, media_type: card.mediaType, title: card.title, poster_path: card.posterPath }} kind={kinds[card.kind]} meta={card.meta} onOpen={() => releases.onOpen(card)} />
+              <PosterCard key={card.key} item={{ id: card.tmdbId, media_type: card.mediaType, title: card.title, poster_path: card.posterPath, coverUrl: card.coverUrl }} kind={card.kindLabel ?? kinds[card.kind]} meta={card.meta} onOpen={() => releases.onOpen(card)} />
             ))}
           </ul>
         </section>

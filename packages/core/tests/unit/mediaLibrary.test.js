@@ -13,7 +13,7 @@ forceCatalogSwitch(true);
 const { configure } = await import('../../config.js');
 const {
   saveMediaItem, searchCatalog, loadMediaLibrary, lookupCatalogIsbns, updateMediaItem, removeMediaItem, loadCatalogItem,
-  loadAlsoAs, loadMediaLibraryStats, loadLibraryRow, LIBRARY_SELECT,
+  loadAlsoAs, loadMediaLibraryStats, loadLibraryRow, LIBRARY_SELECT, loadMediaLibraryShared, forgetMediaLibrary, loadCatalogPicks,
 } = await import('../../mediaLibrary.js');
 const { progressPercent } = await import('../../mediaShelves.js');
 const { createInMemorySupabase } = await import('../support/inMemorySupabase.js');
@@ -107,6 +107,21 @@ function stubCatalog(client, answer) {
   return bodies;
 }
 
+test('loadCatalogPicks asks the picks mode once and never throws', async () => {
+  const { client } = setup();
+  const request = { games: ['1'], anime: [], authors: [], screen: [], popular: ['book'] };
+  const bodies = stubCatalog(client, { data: { picks: [{ item: BOOK, from: 'popular', seed: null }], failed: ['game'] }, error: null });
+  const answer = await loadCatalogPicks(request);
+  assert.deepEqual(bodies, [['catalog-search', { picks: request }]]);
+  assert.deepEqual(answer, { picks: [{ item: BOOK, from: 'popular', seed: null }], failed: ['game'] });
+  stubCatalog(client, { data: { picks: [], failed: [], rateLimited: true }, error: null });
+  assert.equal((await loadCatalogPicks(request)).rateLimited, true);
+  stubCatalog(client, { data: null, error: { message: 'down' } });
+  assert.deepEqual(await loadCatalogPicks(request), { picks: [], failed: [], error: true });
+  client.functions = { invoke: async () => { throw new Error('network'); } };
+  assert.equal((await loadCatalogPicks(request)).error, true);
+});
+
 test('searchCatalog asks the function, and skips a term that is too short', async () => {
   const { client } = setup();
   const bodies = stubCatalog(client, { data: { results: [GAME], failed: ['book'] }, error: null });
@@ -129,6 +144,45 @@ test('loadMediaLibrary returns the rows it reads', async () => {
   const { rows, error } = await loadMediaLibrary();
   assert.equal(error, null);
   assert.equal(rows.length, 1);
+});
+
+test('the shared library read is one request for Home then the Library, and a save forgets it', async () => {
+  const { client } = setup({ media_library: [{ id: 'r1', media_item_id: 'item-1', status: 'planned', updated_at: '2026-12-05' }] });
+  forgetMediaLibrary();
+  const from = client.from.bind(client);
+  let reads = 0;
+  client.from = (table) => { if (table === 'media_library') reads += 1; return from(table); };
+  const first = await loadMediaLibraryShared('user-a', { now: 1000 });
+  const second = await loadMediaLibraryShared('user-a', { now: 2000 });
+  assert.equal(reads, 1);
+  assert.equal(first, second);
+  // Somebody else signed in: their own read.
+  await loadMediaLibraryShared('user-b', { now: 2000 });
+  assert.equal(reads, 2);
+  // A save through this module forgets it (the save itself reads and writes too).
+  await saveMediaItem(GAME, 'planned');
+  const before = reads;
+  const after = await loadMediaLibraryShared('user-b', { now: 3000 });
+  assert.equal(reads, before + 1);
+  assert.equal(after.rows.length, 2);
+  // And it is not kept for long.
+  await loadMediaLibraryShared('user-b', { now: 3000 + 3 * 60 * 1000 });
+  assert.equal(reads, before + 2);
+});
+
+test('a failed shared read is not kept', async () => {
+  const { client } = setup();
+  forgetMediaLibrary();
+  const from = client.from.bind(client);
+  let fail = true;
+  client.from = (table) => (table === 'media_library' && fail
+    ? { select: () => ({ order: async () => ({ data: null, error: { message: 'down' } }) }) }
+    : from(table));
+  const bad = await loadMediaLibraryShared('user-a', { now: 1 });
+  assert.ok(bad.error);
+  fail = false;
+  const good = await loadMediaLibraryShared('user-a', { now: 2 });
+  assert.equal(good.error, null);
 });
 
 // Found on the simulator, 13 Dec 2026: the read left these out, so a poster's
