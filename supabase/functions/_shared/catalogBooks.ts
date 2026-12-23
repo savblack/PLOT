@@ -31,8 +31,10 @@ const OPENLIBRARY_FIELDS = 'key,title,author_name,first_publish_year,cover_i,isb
 class OpenLibraryBusy extends Error {}
 
 // deno-lint-ignore no-explicit-any
-async function openLibraryDocsOnce(q: string, limit: number, timeoutMs: number): Promise<any[]> {
-  const url = `https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=${limit}&fields=${OPENLIBRARY_FIELDS}`;
+async function openLibraryDocsOnce(q: string, limit: number, timeoutMs: number, by: 'q' | 'author' = 'q'): Promise<any[]> {
+  // `author` asks for one author's works, best-known (most shelved) first.
+  const ask = by === 'author' ? `author=${encodeURIComponent(q)}&sort=readinglog` : `q=${encodeURIComponent(q)}`;
+  const url = `https://openlibrary.org/search.json?${ask}&limit=${limit}&fields=${OPENLIBRARY_FIELDS}`;
   // Built outside the try: only the request itself counts as "busy".
   const headers = { 'User-Agent': userAgent() };
   let res: Response;
@@ -56,18 +58,43 @@ async function openLibraryDocsOnce(q: string, limit: number, timeoutMs: number):
  * refuses outright (a 4xx) is not tried again.
  */
 // deno-lint-ignore no-explicit-any
-async function openLibraryDocs(q: string, limit: number, timeoutMs = TIMEOUT_MS, retry = false): Promise<any[]> {
+async function openLibraryDocs(q: string, limit: number, timeoutMs = TIMEOUT_MS, retry = false, by: 'q' | 'author' = 'q'): Promise<any[]> {
   try {
-    return await openLibraryDocsOnce(q, limit, timeoutMs);
+    return await openLibraryDocsOnce(q, limit, timeoutMs, by);
   } catch (reason) {
     if (!retry || !(reason instanceof OpenLibraryBusy)) throw reason;
-    return await openLibraryDocsOnce(q, limit, timeoutMs);
+    return await openLibraryDocsOnce(q, limit, timeoutMs, by);
   }
 }
 
 /** A person is waiting on this one, so it gets the second try. */
 export async function searchBooks(q: string): Promise<Item[]> {
   return (await openLibraryDocs(q, LIMIT, TIMEOUT_MS, true)).map(normalizeOpenLibraryBook).filter(Boolean);
+}
+
+/**
+ * "More by" an author, for For You picks (catalog-search `picks`): their
+ * best-known works, most shelved first. Not a person waiting on a search box,
+ * so no second try.
+ */
+export async function booksByAuthor(name: string, limit = 6): Promise<Item[]> {
+  return (await openLibraryDocs(name, limit, TIMEOUT_MS, false, 'author')).map(normalizeOpenLibraryBook).filter(Boolean);
+}
+
+/**
+ * What people are reading this week on Open Library, for For You picks when
+ * nobody's taste is known yet. Its works carry the same fields a search doc
+ * does, so they map the same way.
+ */
+export async function trendingBooks(limit = 12): Promise<Item[]> {
+  const res = await fetch(`https://openlibrary.org/trending/weekly.json?limit=${limit}`, {
+    headers: { 'User-Agent': userAgent() },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (!res.ok) throw new Error(`openlibrary trending ${res.status}`);
+  const body = await res.json();
+  const works = Array.isArray(body?.works) ? body.works : [];
+  return works.slice(0, limit).map(normalizeOpenLibraryBook).filter(Boolean);
 }
 
 export const MAX_ISBNS = 20;

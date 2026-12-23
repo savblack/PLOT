@@ -28,6 +28,19 @@
  *    and how each is checked. Stored for 30 days; only a lookup that has to be
  *    worked out is counted against the allowance.
  *
+ * POST { picks: { games?: string[], anime?: { kind: 'anime'|'manga', id: string }[],
+ *                 authors?: string[], screen?: { kind: 'movie'|'tv', tmdbId: number }[],
+ *                 popular?: ('book'|'game'|'anime')[] } }
+ * -> { picks: { item, from: 'similar'|'author'|'adapted'|'popular', seed }[], failed: string[] }
+ *    For You picks from a person's own seeds: IGDB ids (at most 5), AniList
+ *    ids (5), author names (3), TMDB ids the app got from TMDB (3). `popular`
+ *    picks the "popular this week" fallbacks (all three when absent). Each
+ *    `item` is a search result with its catalog `id`; `seed` is the seed it
+ *    follows from, as sent, or null for a popular pick. `failed` names the
+ *    kinds ('book', 'game', 'anime') whose source failed. Answers are kept in
+ *    memory, and one call counts against the allowance at most once, only
+ *    when a provider has to be asked. See _shared/catalogPicks.ts.
+ *
  * Either shape answers { results: [], failed: [], rateLimited: true } (status
  * 200, so the client can read it) when the caller or Plot as a whole is over
  * the allowance in admit_catalog_search_request (20261205120000): 40 a minute
@@ -60,6 +73,7 @@ import { reportError } from '../_shared/posthogLog.ts';
 import { alsoAs, readAlsoAsSubject } from '../_shared/alsoAs.ts';
 import { createLoadingCache } from '../_shared/ttlCache.ts';
 import { searchAnilist } from '../_shared/catalogAnilist.ts';
+import { collectPicks, picksSources, readPicksRequest } from '../_shared/catalogPicks.ts';
 import {
   cacheItems, fetchWorkDescription, ISBN, type Item, lookupIsbns, MAX_ISBNS, OPENLIBRARY_WORK_ID, searchBooks,
 } from '../_shared/catalogBooks.ts';
@@ -208,6 +222,22 @@ async function fetchTimeToBeat(igdbId: string) {
   return normalizeIgdbTimeToBeat(Array.isArray(body) ? body[0] : null);
 }
 
+/**
+ * IGDB as the picks mode asks it, or null when it is not set up. The token is
+ * fetched only when a query is actually sent (a memory hit sends none).
+ */
+function igdbForPicks() {
+  const clientId = Deno.env.get('TWITCH_CLIENT_ID');
+  const clientSecret = Deno.env.get('TWITCH_CLIENT_SECRET');
+  if (!clientId || !clientSecret) return null;
+  return {
+    ask: async (query: string) => igdbGames(clientId, await igdbAccessToken(clientId, clientSecret), query),
+    fields: IGDB_GAME_FIELDS,
+    gamesOnly: IGDB_GAMES_ONLY,
+    normalize: normalizeIgdbGame,
+  };
+}
+
 const DETAIL_TTL_DAYS = 30;
 const DETAIL_SELECT = '*, media_book(*), media_audiobook(*), media_game(*), media_anime(*), media_manga(*)';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -293,10 +323,12 @@ Deno.serve(async (req) => {
   if (detailId !== null && !UUID.test(detailId)) return json({ error: 'Invalid detail' }, origin, 400);
   const linksFor = body?.alsoAs === undefined ? null : readAlsoAsSubject(body.alsoAs);
   if (body?.alsoAs !== undefined && !linksFor) return json({ error: 'Invalid alsoAs' }, origin, 400);
+  const picksFor = body?.picks === undefined ? null : readPicksRequest(body.picks);
+  if (body?.picks !== undefined && !picksFor) return json({ error: 'Invalid picks' }, origin, 400);
   let q = '';
   let isbns: string[] = [];
   let kinds: Kind[] = ['book'];
-  if (detailId || linksFor) {
+  if (detailId || linksFor || picksFor) {
     // Nothing else to validate.
   } else if (isbnMode) {
     isbns = [...new Set((body.isbns as unknown[]).filter((i): i is string => typeof i === 'string' && ISBN.test(i)))];
@@ -329,6 +361,7 @@ Deno.serve(async (req) => {
     const { notFound, ...answer } = await alsoAs(admin, linksFor, admit);
     return notFound ? json({ error: 'Not found' }, origin, 404) : json(answer, origin);
   }
+  if (picksFor) return json(await collectPicks(picksFor, picksSources(admin, admit, igdbForPicks())), origin);
   if (!(await admit())) {
     return json({ results: [], failed: [], rateLimited: true, ...(isbnMode ? { matches: {} } : {}) }, origin);
   }
