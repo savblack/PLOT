@@ -56,6 +56,7 @@
   --accent-secondary: #5F7030;
   --accent-secondary-dim: rgba(95,112,48,0.12);
   --accent-secondary-fill: #DBE1B0;
+  --accent-secondary-tint: #D8E5CE;
   --accent-fill: #FF88C8;
   --accent-fill-hover: #FF9FD3;
   --on-accent-fill: #292924;
@@ -228,6 +229,7 @@
   --accent-secondary: #C9D48A;
   --accent-secondary-dim: rgba(201,212,138,0.15);
   --accent-secondary-fill: #DBE1B0;
+  --accent-secondary-tint: #223A2D;
   --accent-fill: #FF88C8;
   --accent-fill-hover: #FF9FD3;
   --on-accent-fill: #292924;
@@ -287,6 +289,7 @@
   --accent-secondary: #7A3D62;
   --accent-secondary-dim: rgba(122,61,98,0.12);
   --accent-secondary-fill: #EED3E2;
+  --accent-secondary-tint: #E7CADC;
   --on-accent-secondary-fill: #20261A;
   --artwork-fill: #BFDA5E;
   --artwork-fill-hover: #CBE276;
@@ -321,6 +324,7 @@
   --accent-secondary: #E6AFCF;
   --accent-secondary-dim: rgba(230,175,207,0.15);
   --accent-secondary-fill: #EED3E2;
+  --accent-secondary-tint: #381E2E;
   --on-accent-secondary-fill: #18200F;
   --artwork-fill: #BFDA5E;
   --artwork-fill-hover: #CBE276;
@@ -351,6 +355,7 @@
   --accent-secondary: #8A4F14;
   --accent-secondary-dim: rgba(138,79,20,0.12);
   --accent-secondary-fill: #F3D9BB;
+  --accent-secondary-tint: #E7D9CA;
   --on-accent-secondary-fill: #1B232A;
   --artwork-fill: #A8CBEE;
   --artwork-fill-hover: #BAD6F2;
@@ -385,6 +390,7 @@
   --accent-secondary: #F2B97F;
   --accent-secondary-dim: rgba(242,185,127,0.15);
   --accent-secondary-fill: #F3D9BB;
+  --accent-secondary-tint: #3A2C1D;
   --on-accent-secondary-fill: #0D141C;
   --artwork-fill: #A8CBEE;
   --artwork-fill-hover: #BAD6F2;
@@ -415,6 +421,7 @@
   --accent-secondary: #45561A;
   --accent-secondary-dim: rgba(69,86,26,0.12);
   --accent-secondary-fill: #DDE3B2;
+  --accent-secondary-tint: #D6E3BF;
   --on-accent-secondary-fill: #2B1A20;
   --artwork-fill: #8FD6CB;
   --artwork-fill-hover: #A5DFD6;
@@ -449,6 +456,7 @@
   --accent-secondary: #C9D48A;
   --accent-secondary-dim: rgba(201,212,138,0.15);
   --accent-secondary-fill: #DDE3B2;
+  --accent-secondary-tint: #223A2D;
   --on-accent-secondary-fill: #12302C;
   --artwork-fill: #8FD6CB;
   --artwork-fill-hover: #A5DFD6;
@@ -479,6 +487,7 @@
   --accent-secondary: #195A53;
   --accent-secondary-dim: rgba(25,90,83,0.12);
   --accent-secondary-fill: #CDE7E2;
+  --accent-secondary-tint: #C3E3DF;
   --on-accent-secondary-fill: #221B2E;
   --artwork-fill: #F2C04F;
   --artwork-fill-hover: #F5CD6D;
@@ -513,6 +522,7 @@
   --accent-secondary: #7FD0C4;
   --accent-secondary-dim: rgba(127,208,196,0.15);
   --accent-secondary-fill: #CDE7E2;
+  --accent-secondary-tint: #1E3834;
   --on-accent-secondary-fill: #2A1F08;
   --artwork-fill: #F2C04F;
   --artwork-fill-hover: #F5CD6D;
@@ -543,6 +553,7 @@
   --accent-secondary: #2D6A4B;
   --accent-secondary-dim: rgba(45,106,75,0.12);
   --accent-secondary-fill: #D3E8DB;
+  --accent-secondary-tint: #CAE7D9;
   --on-accent-secondary-fill: #111111;
   --artwork-fill: #FFFFFF;
   --artwork-fill-hover: #EDEDE9;
@@ -573,6 +584,7 @@
   --accent-secondary: #6FD39E;
   --accent-secondary-dim: rgba(111,211,158,0.15);
   --accent-secondary-fill: #D3E8DB;
+  --accent-secondary-tint: #1E382A;
   --on-accent-secondary-fill: #111111;
   --artwork-fill: #FFFFFF;
   --artwork-fill-hover: #E8E8E4;
