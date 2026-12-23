@@ -258,7 +258,7 @@ function ForYouCard({ forYou, kinds }) {
 /**
  * @param {{
  *   mode: 'skipped' | 'new' | 'returning',
- *   head: { eyebrow: string, title: string, sub: string },
+ *   head: { title: string },
  *   kinds: Record<'movie' | 'tv' | 'anime', string>,
  *   setup: object | null,
  *   upNext: { rows: any[], sub: string, onSeeAll?: () => void, onOpen: (row: any) => void, onMark: ((row: any) => void) | null, busyKey: string | null, failed: boolean },
@@ -268,7 +268,7 @@ function ForYouCard({ forYou, kinds }) {
  *   cards: { kindOf: (item: any) => 'movie' | 'tv' | 'anime', isSaved: (item: any) => boolean, onOpen: (item: any) => void, onToggleSave: ((item: any) => void) | null },
  *   state?: null | { kind: 'loading' } | { kind: 'empty', onAction: () => void } | { kind: 'error', onRetry: () => void },
  * }} props  `state`: Home before it has loaded, with nothing to show, or after
- *   a load failed (Figma "States / Home"). Then only `head.title` is read.
+ *   a load failed (Figma "States / Home").
  */
 export default function HomeStageBView({ mode, head, kinds, setup, upNext, forYou, releases, rails, cards, state = null, notice = null, shelves = null, look = null }) {
   if (state) {
@@ -290,9 +290,7 @@ export default function HomeStageBView({ mode, head, kinds, setup, upNext, forYo
   return (
     <div className={`hb-page hb-page--${mode}`} data-density={look?.density ?? 'comfy'} data-card-style={look?.cardStyle ?? 'poster'}>
       <header className="hb-greeting">
-        <p className="hb-eyebrow">{head.eyebrow}</p>
         <h1 className="hb-headline">{head.title}</h1>
-        <p className="hb-lede">{head.sub}</p>
       </header>
 
       {/* A slot for a note above the page (the free-trial note). */}

@@ -11,7 +11,7 @@ import { logLastEpisodeSeen } from '@plot/core/watchingProgress.js';
 import { IMPORT_ENTRY_POINTS } from '@plot/core/importPipeline.js';
 import { titleForView } from '@plot/core/navigation.js';
 import {
-  countOwnTitles, deriveHomeSetup, episodesOutToday, greetingPart, homeDateLine, homeForYouPicks,
+  countOwnTitles, deriveHomeSetup, greetingPart, homeForYouPicks,
   homeSetupKey, homeStageBMode, homeUpNextRows, outThisWeek, parseHomeSetup, railTitles, runtimeLabel,
   savedSeed, serialiseHomeSetup, serviceForTitle, serviceNames, upNextText, weekdayShort,
   HOME_UP_NEXT_MIXED_LIMIT, homeMediaCount, homeMediaReleases, homeMediaUpNext, homeUpNextMixed, mergeReleases,
@@ -260,20 +260,10 @@ export default function HomeStageB() {
 
   /* ── Greeting ── */
   const head = useMemo(() => {
-    // A new account is greeted like everyone else. The mockup's headline
-    // ("Everything you watch, read, play and listen to.") is not used: Plot
-    // holds movies and TV only, and Savannah asked for the earlier greeting.
-    const now = new Date();
-    const title = H.greeting[greetingPart(now)](profile?.first_name || '');
-    if (mode === 'skipped') return { eyebrow: H.welcomeEyebrow, title, sub: H.skippedLine };
-    if (mode === 'new') return { eyebrow: H.welcomeEyebrow, title, sub: H.addedLine(titlesCount) };
-    const tonight = episodesOutToday(events, todayStr);
-    return {
-      eyebrow: homeDateLine(now),
-      title,
-      sub: tonight > 0 ? H.episodesTonight(tonight) : H.nothingTonight,
-    };
-  }, [mode, titlesCount, events, todayStr, profile?.first_name]);
+    // Every account gets the same greeting, standing alone: no line above or
+    // below it (Savannah, 23 Dec 2026). The mockup's headline is not used.
+    return { title: H.greeting[greetingPart(new Date())](profile?.first_name || '') };
+  }, [profile?.first_name]);
 
   const cards = useMemo(() => ({
     kindOf: pickKind,

@@ -1,15 +1,23 @@
 import { useEffect } from 'react';
-import { isPremiumProfile } from '@plot/core/premium.js';
+import { appIconAfterPlanChange } from '@plot/core/themes.js';
 import { useAppData } from '../contexts/AppDataContext';
-import { resetAppIconWithoutPremium } from '../lib/appIcons';
+import { applyAppIcon, currentAppIcon } from '../lib/appIcons';
 
-/** A signed-in Free account cannot keep a previous account's Premium icon. */
+/**
+ * The 14 days are over without Premium (@plot/core/freeType.js
+ * premiumExtrasStatus 'ended'): an alternate app icon goes back to the
+ * standard one, by the shared rule (@plot/core/themes.js
+ * appIconAfterPlanChange). Never on 'unknown' or 'off', which can mean the
+ * plan has not been read.
+ */
 export default function AppIconEntitlement() {
-  const { userId, profile } = useAppData();
+  const { userId, premiumStatus } = useAppData();
   useEffect(() => {
-    if (userId && profile && !isPremiumProfile(profile)) {
-      void resetAppIconWithoutPremium().catch(() => {});
-    }
-  }, [userId, profile]);
+    if (!userId || premiumStatus !== 'ended') return;
+    void (async () => {
+      const icon = appIconAfterPlanChange(await currentAppIcon(), premiumStatus);
+      if (icon === null) await applyAppIcon(null);
+    })().catch(() => {});
+  }, [userId, premiumStatus]);
   return null;
 }

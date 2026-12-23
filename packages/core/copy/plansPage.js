@@ -22,6 +22,17 @@
 
 const FREE_ANSWER = 'Free stays free. Every account starts with 14 days of everything. After that you keep tracking one for free: movies and TV, books and audiobooks, games, or anime and manga. The rest becomes read-only, nothing you saved is removed, and you can change your pick once every 30 days. Free also includes your watchlist, private watchlist notes, five lists including smart lists, your viewing stats, and More like this on a title. Free does not include personally tailored recommendations.';
 
+/** Premium's second idea: every way to make Plot look like yours (see premiumCard). */
+export const MAKE_IT_YOURS = {
+  title: 'Make Plot yours',
+  line: 'Every theme in light and dark, your own app icon, and your lists pinned to the top of Home',
+  // One line, for the plan summaries (Settings, the iPhone paywall).
+  short: 'Make Plot yours: every theme, your app icon and pinned shelves',
+  // The iPhone paywall's line also names custom artwork: the iPhone title page
+  // has the picker, web's title page does not yet, so the shared line leaves it out.
+  shortIphone: 'Make Plot yours: every theme, your app icon, your own posters and backdrops, and pinned shelves',
+};
+
 export const PLANS_PAGE = {
   back: 'Back',
   backToApp: 'Back to Plot',
@@ -100,13 +111,20 @@ export const PLANS_PAGE = {
     { icon: 'stats', label: 'Your viewing stats', note: 'Including the titles behind each stat' },
   ],
   premiumIntro: 'Everything in Free, plus:',
+  // Premium reads as two ideas (Savannah, 22 Dec 2026): all your media
+  // together first, then one "Make Plot yours" benefit for every way to make
+  // Plot look like yours. Lists and the calendar feed follow as short lines.
+  // MAKE_IT_YOURS names only what works for a Premium account on both apps
+  // today: themes (web and iPhone), the app icon (iPhone has one; nothing to
+  // pick on the web) and pinned shelves on Home (both). Custom artwork is not
+  // in it yet: the web title page has no way to pick it. Customize Home's
+  // shelf order is free, so it is not sold here either.
   get premiumCard() {
     return [
       { icon: 'track', label: 'Track everything together', note: 'Movies and TV, books, audiobooks, games, anime and manga' },
-      // iPhone only. Free gets 5 a day, counted on the account (searchRequests.js). Not sold as AI.
+      { icon: 'customise', label: MAKE_IT_YOURS.title, note: MAKE_IT_YOURS.line },
       { icon: 'lists', label: 'Unlimited lists', note: 'Make more than five regular or smart lists' },
       { icon: 'calendar', label: 'Live calendar subscription', note: 'Upcoming releases, kept up to date in your calendar app' },
-      { icon: 'customise', label: 'Customize your Plot', note: 'Every theme, in light and dark' },
     ];
   },
   assurances: [
@@ -246,8 +264,11 @@ export const PLANS_PAGE = {
         { label: 'Live calendar subscription', free: false, premium: true },
         { label: 'Streaming alerts for your watchlist', free: true, premium: true, tag: 'In the app' },
       ] },
-      { title: 'Make it yours', rows: [
+      { title: MAKE_IT_YOURS.title, rows: [
         { label: 'Themes', free: 'Default, light and dark', premium: 'Every theme' },
+        { label: 'App icon', free: 'Default', premium: 'Your choice', tag: 'iPhone' },
+        { label: 'Pinned shelves on Home', free: false, premium: true },
+        { label: 'Reorder and hide Home shelves', free: true, premium: true },
       ] },
     ]; },
   },
@@ -276,12 +297,16 @@ export const PLANS_PAGE = {
       description: 'A list for every mood, theme and movie marathon, with no limit on how many you create.' },
     { id: 'calendarSubscription', label: 'Live calendar subscription', live: true,
       description: 'Keep upcoming releases updated in your calendar app automatically.' },
-    { id: 'themes', label: 'Themes', live: true,
-      description: 'Themes, each in light and dark with its own accent. The default look stays free in light, dark and system.' },
+    { id: 'makeItYours', label: MAKE_IT_YOURS.title, live: true,
+      description: `${MAKE_IT_YOURS.line}. The default look stays free in light, dark and system, and so does putting Home's shelves in your order.` },
   ]; },
   // The first line is what Premium is for: every kind of media, tracked in one place.
   get planSummary() {
-    return ['All your media together', 'Unlimited lists', 'Live calendar subscription', 'Every theme, in light and dark'];
+    return ['All your media together', MAKE_IT_YOURS.short, 'Unlimited lists', 'Live calendar subscription'];
+  },
+  // The same list on the iPhone paywall, with custom artwork (see MAKE_IT_YOURS.shortIphone).
+  get planSummaryIphone() {
+    return ['All your media together', MAKE_IT_YOURS.shortIphone, 'Unlimited lists', 'Live calendar subscription'];
   },
   requests: {
     title: 'What would make Premium worth it for you?',
