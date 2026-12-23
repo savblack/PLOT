@@ -219,6 +219,24 @@ export function filterForYou(cards, filter) {
   return filter === 'all' ? cards : cards.filter(card => card.kind === filter);
 }
 
+/**
+ * The sentence for a reason, from the copy group the caller passes
+ * (FOR_YOU.reason for the line on the card, FOR_YOU.why for "Why this pick").
+ * @param {ForYouReason} reason
+ * @param {Record<string, (...args: any[]) => string>} copy
+ */
+export function reasonText(reason, copy) {
+  switch (reason?.type) {
+    case 'watched': return copy.watched(reason.title, reason.stars);
+    case 'saved': return copy.saved(reason.titles);
+    case 'similar': return copy.similar(reason.seedKind, reason.title);
+    case 'author': return copy.author(reason.name);
+    case 'adapted': return copy.adapted(reason.title);
+    case 'popular': return copy.popular(reason.kind);
+    default: return copy.trending(/** @type {any} */ (reason)?.kind);
+  }
+}
+
 /** Whether a card's reason comes from the viewer's own titles. @param {ForYouCard | null | undefined} card */
 export function isPersonalPick(card) {
   return ['watched', 'saved', 'similar', 'author', 'adapted'].includes(card?.reason.type ?? '');

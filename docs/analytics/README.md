@@ -181,7 +181,7 @@ and iPhone count the same action once.
 
 | Event | Fires when | Properties |
 |---|---|---|
-| `media_item_saved` | A book, audiobook or game is saved to the library for the first time | `kind`, `status`, `source` (`search`, `item_page`) |
+| `media_item_saved` | A book, audiobook or game is saved to the library for the first time | `kind`, `status`, `source` (`search`, `item_page`, `for_you`, `home_for_you`) |
 | `media_item_updated` | Something already in the library is changed or taken out: one event per change | `change`: `status`, `progress`, `rating`, `note` or `removed`; `source`; a status change also carries `kind` and `status` |
 
 A write that fails sends `action_failed` with `action: media_item_save`,

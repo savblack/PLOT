@@ -6,9 +6,9 @@ import assert from 'node:assert/strict';
 import {
   catalogCards, catalogPickSeeds, catalogPicksRequestKey, catalogShare, CATALOG_SHARE_BASE, CATALOG_SHARE_MAX,
   forYouGroup, forYouLocked, leadWithTrackable, mixForYouDeck, orderByTaste, parseCatalogPicksKeep, plainDescription,
-  serialiseCatalogPicksKeep, seedTitles, PICK_SEED_LIMITS,
+  serialiseCatalogPicksKeep, seedTitles, PICK_SEED_LIMITS, homeForYouMixed,
 } from '../../catalogPicks.js';
-import { buildForYouDeck, emptyForYouPrefs, filterForYou, FOR_YOU_FILTERS, isPersonalPick, forYouMeta, notForMeChips, parseForYouPrefs } from '../../forYou.js';
+import { buildForYouDeck, reasonText, emptyForYouPrefs, filterForYou, FOR_YOU_FILTERS, isPersonalPick, forYouMeta, notForMeChips, parseForYouPrefs } from '../../forYou.js';
 import { typeAccess } from '../../freeType.js';
 import { FOR_YOU } from '../../copy/forYou.js';
 import { upgradeSheetContent, upgradeSheetGateFeature, upgradeSheetViewedFeature } from '../../upgradeSheet.js';
@@ -92,7 +92,8 @@ test('catalogCards: an honest reason for each, and nothing owned, hidden, coverl
     ['media:e', 'game', 'popular'],
     ['media:g', 'book', 'popular'],
   ]);
-  assert.equal(FOR_YOU.reason.similar(cards[0].reason.seedKind, cards[0].reason.title), 'Because you played M11');
+  assert.equal(reasonText(cards[0].reason, FOR_YOU.reason), 'Because you played M11');
+  assert.equal(reasonText(cards[1].reason, FOR_YOU.why), 'You finished a book by Author 31. This is another of theirs.');
   assert.equal(FOR_YOU.reason.author(cards[1].reason.name), 'More by Author 31');
   assert.equal(FOR_YOU.reason.adapted(cards[2].reason.title), 'Because you watched F3: read the book');
   assert.equal(FOR_YOU.reason.popular(cards[3].reason.kind), 'Popular in Anime this week');
@@ -186,4 +187,13 @@ test('the Premium lock opens a sheet that reports the all_media gate once', () =
   assert.equal(upgradeSheetGateFeature('allMedia'), 'all_media');
   assert.equal(upgradeSheetViewedFeature('allMedia'), 'all_media');
   assert.ok(!/—/.test(FOR_YOU.locked.line('books') + upgradeSheetContent('allMedia').body));
+});
+
+test("Home's For You card mixes the day's books, games and anime into its movie and TV picks", () => {
+  const picks = [1, 2, 3, 4].map(n => ({ item: { id: -n, media_type: 'movie', title: `F${n}` }, because: null }));
+  const deck = homeForYouMixed({ picks, catalog: [cat('a')], share: 0.25 });
+  assert.deepEqual(deck.map(c => c.key), ['movie:-1', 'movie:-2', 'movie:-3', 'media:a', 'movie:-4']);
+  // A free plan keeping books leads with the book.
+  const books = typeAccess({ trialEnded: true, freeType: 'books' });
+  assert.equal(homeForYouMixed({ picks, catalog: [cat('a')], share: 0.25, access: books })[0].key, 'media:a');
 });

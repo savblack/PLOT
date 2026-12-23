@@ -11,7 +11,7 @@
 // Mobile: apps/mobile/app/(app)/for-you.tsx (same rules from @plot/core/forYou.js).
 import { useEffect, useRef } from 'react';
 import { FOR_YOU } from '@plot/core/copy/forYou.js';
-import { FOR_YOU_FILTERS } from '@plot/core/forYou.js';
+import { FOR_YOU_FILTERS, reasonText } from '@plot/core/forYou.js';
 import { titleForView } from '@plot/core/navigation.js';
 import { posterUrl } from '../../utils/images.js';
 import Icon from '../Icon.jsx';
@@ -22,17 +22,8 @@ const F = FOR_YOU;
 const STARS = [1, 2, 3, 4, 5];
 
 // One sentence per reason; the book, game and anime ones come from catalogPicks.js.
-function sentence(copy, reason) {
-  if (reason.type === 'watched') return copy.watched(reason.title, reason.stars);
-  if (reason.type === 'saved') return copy.saved(reason.titles);
-  if (reason.type === 'similar') return copy.similar(reason.seedKind, reason.title);
-  if (reason.type === 'author') return copy.author(reason.name);
-  if (reason.type === 'adapted') return copy.adapted(reason.title);
-  if (reason.type === 'popular') return copy.popular(reason.kind);
-  return copy.trending(reason.kind);
-}
-const reasonLine = (reason) => sentence(F.reason, reason);
-const whyLine = (reason) => sentence(F.why, reason);
+const reasonLine = (reason) => reasonText(reason, F.reason);
+const whyLine = (reason) => reasonText(reason, F.why);
 // A book, game or anime is named by what it is ("Book", "Manga"), a movie or show by its chip.
 const kindLabel = (card, kinds) => (card.catalog ? kinds[card.item.kind] : kinds[card.kind]);
 // A catalog cover is a whole address; a TMDB poster is a path.

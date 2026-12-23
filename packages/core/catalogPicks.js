@@ -327,3 +327,21 @@ export function leadWithTrackable(cards, isLocked) {
 export function forYouGroup(card) {
   return typeGroupFor(/** @type {any} */ (card).catalog ? card.item.kind : 'movie');
 }
+
+/**
+ * Home's For You card, from the same day's picks as For You: the movie and
+ * TV picks (homeStageB.js homeForYouPicks) with books, games and anime dealt
+ * in at `share`, and a free plan's own picks leading.
+ * @param {{
+ *   picks?: Array<{ item: any, because: string | null }>,
+ *   catalog?: import('./forYou.js').ForYouCard[],
+ *   share?: number,
+ *   access?: import('./freeType.js').TypeAccess | null,
+ * }} input
+ * @returns {Array<{ key: string, item: any, because?: string | null, catalog?: boolean, reason?: CatalogReason, kind: string }>}
+ */
+export function homeForYouMixed({ picks = [], catalog = [], share = CATALOG_SHARE_BASE, access = null } = {}) {
+  const screen = picks.map(p => ({ key: `${p.item.media_type}:${p.item.id}`, kind: p.item.media_type, item: p.item, because: p.because }));
+  const mixed = mixForYouDeck(/** @type {any[]} */ (screen), catalog, share);
+  return leadWithTrackable(mixed, card => forYouLocked(/** @type {any} */ (card), access));
+}
