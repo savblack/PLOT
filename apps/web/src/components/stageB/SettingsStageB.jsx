@@ -16,6 +16,7 @@ import { Suspense, lazy, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useFreePlan } from '@plot/core/useFreePlan.js';
 import { planDate } from '@plot/core/freeType.js';
+import { appHintsKey, parseAppHints, themesHintShows } from '@plot/core/appHints.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
 import {
   billingNote, settingsStageBDataGroups, settingsStageBGroups, settingsStageBMode, settingsStageBMoreSection, settingsStageBPath,
@@ -23,6 +24,7 @@ import {
 } from '@plot/core/settingsStageB.js';
 import { FREE_PLAN } from '../../copy/freePlan.js';
 import { useApp } from '../../hooks/useApp.js';
+import { readStorage } from '../../utils/storage.js';
 import { usePremium } from '../../hooks/usePremium.js';
 import { loadSettingsView } from '../../routeChunks.js';
 import TrialStageBChoiceView from './TrialStageBChoiceView.jsx';
@@ -70,6 +72,13 @@ export default function SettingsStageB() {
     }
     : null;
   const [changingTrack, setChangingTrack] = useState(false);
+  // "Try themes" on the appearance row while every theme is open in the 14
+  // days, until Themes is opened (core appHints.js). It then leads to Themes,
+  // which has the Light / Dark / System control too.
+  const themesHint = themesHintShows(
+    { isPremium: profile ? isPremiumProfile(profile) : null, plan },
+    parseAppHints(userId ? readStorage(appHintsKey(userId)) : null),
+  );
 
   // 'settings': See what you get.
   const [paywall, setPaywall] = useState(/** @type {'settings' | null} */ (null));
@@ -81,8 +90,8 @@ export default function SettingsStageB() {
     const more = settingsStageBMoreSection(rowId);
     if (more) { go(more, { all: FULL.has(more) }); return; }
     switch (rowId) {
-      case 'email':
-      case 'appearance': go('account', { all: true }); break;
+      case 'appearance': if (themesHint) navigate('/settings/themes'); else go('account', { all: true }); break;
+      case 'email': go('account', { all: true }); break;
       case 'region': go('viewing'); break;
       case 'track': setChangingTrack(true); break;
       case 'importFrom': go('connections'); break;
@@ -103,6 +112,7 @@ export default function SettingsStageB() {
     canManage: premium.canManage,
     billingBusy: premium.busy,
     billingNote: billingNote(premium.billing),
+    themesHint,
   });
   const summary = settingsStageBSummary({
     name: profile?.display_name || profile?.username || '',

@@ -131,7 +131,10 @@ test('every core module with a success seam also reports failures', () => {
   // that gains one without failure reporting is the gap this event closes.
   const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
   const missing = readdirSync(root)
-    .filter(name => name.endsWith('.js') && name !== 'config.js' && name !== 'actionFailures.js')
+    // appHints.js: a hint's action is another module's own write (alerts
+    // through useHomeSetupAlerts, which reports home_setup_alerts) or just
+    // opens a screen, so the failure is reported where the write is.
+    .filter(name => name.endsWith('.js') && name !== 'config.js' && name !== 'actionFailures.js' && name !== 'appHints.js')
     .filter(name => {
       const source = readFileSync(join(root, name), 'utf8');
       // Reads report through load_failed and imports through import_failed,

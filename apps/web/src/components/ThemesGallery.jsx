@@ -5,7 +5,9 @@
 // upgrade sheet with that family's preview instead of applying it (no session
 // preview). Web only for now: mobile parity is
 // https://github.com/savblack/PLOT/issues/1090.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { appHintsKey, markAppHintDone, parseAppHints, serialiseAppHints } from '@plot/core/appHints.js';
+import { readStorage, writeStorage } from '../utils/storage.js';
 import BackLink from './BackLink.jsx';
 import { THEME_FAMILIES, THEME_MODES, isPremiumFamily } from '@plot/core/themes.js';
 import { useApp } from '../hooks/useApp.js';
@@ -21,7 +23,17 @@ const G = A.gallery;
 
 export default function ThemesGallery() {
   // Premium, or inside the 14 days (core freeType.js premiumExtrasOn, read once in App.jsx).
-  const { themeMode, themeFamily, setThemeMode, setThemeFamily, premiumThemes } = useApp();
+  const { themeMode, themeFamily, setThemeMode, setThemeFamily, premiumThemes, user } = useApp();
+  const userId = user?.id ?? null;
+  // Opening Themes, from anywhere, puts the "Make Plot yours" hint and the
+  // Settings "Try themes" note away on this device (core appHints.js).
+  useEffect(() => {
+    if (!userId) return;
+    const key = appHintsKey(userId);
+    const state = parseAppHints(readStorage(key));
+    const next = markAppHintDone(state, 'make-plot-yours');
+    if (next !== state) writeStorage(key, serialiseAppHints(next));
+  }, [userId]);
   const isPremium = premiumThemes === true;
   const [locked, setLocked] = useState(null);
 

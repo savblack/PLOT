@@ -253,8 +253,10 @@ export function freePlanAccess(plan, { isPremium = false } = {}) {
  * effectiveFamily take its answer as their entitlement).
  *
  * When the 14 days end without Premium it answers false, and each extra falls
- * back on its own without touching what was saved: a Premium theme shows as
- * Light or Dark, and the stored pick returns with Premium.
+ * back on its own. A false here can also mean "the plan could not be read", so
+ * nothing saved is cleared on it alone; premiumExtrasStatus says when the 14
+ * days are known to be over, and only that clears a Premium pick (themes.js
+ * themeAfterPlanChange, Savannah 23 Dec 2026).
  *
  * Three answers, like the themes gate: true, false, or null while it is not
  * known yet (the profile or the plan still loading), so nothing is taken away
@@ -273,6 +275,39 @@ export function premiumExtrasOn(isPremium, plan, { planPending = false } = {}) {
   if (plan && !plan.freeType && plan.trialEnded !== true && Boolean(plan.trialEndsAt)) return true;
   if (isPremium == null || planPending) return null;
   return false;
+}
+
+/**
+ * @typedef {'on' | 'ended' | 'off' | 'unknown'} PremiumExtrasStatus
+ *   on       a member, or inside the 14 days (premiumExtrasOn is true)
+ *   ended    the 14 days are over by the database's own answer, and neither
+ *            the app nor the database says Premium. A saved Premium pick
+ *            goes back to the default (themes.js themeAfterPlanChange).
+ *   off      not Premium, but nothing says the 14 days ran out (the free-plan
+ *            rule off, or no end date): locked, and nothing saved is cleared.
+ *   unknown  the profile or the plan is still loading, or the plan read
+ *            failed (useFreePlan keeps it pending then).
+ */
+
+/**
+ * Where Premium's extras stand, with "the 14 days are over" told apart from
+ * "not known". Clearing a saved choice is not undone by a later read, so it
+ * waits for a plan the database actually returned that says the days ended
+ * (or that a free type is already kept), with Premium a confirmed no on both
+ * sides. A plan that failed to load is never an answer: useFreePlan keeps it
+ * pending.
+ *
+ * @param {boolean|null|undefined} isPremium The app's own answer (is_premium).
+ * @param {FreePlan|null|undefined} plan useFreePlan().plan
+ * @param {{ planPending?: boolean }} [options]
+ * @returns {PremiumExtrasStatus}
+ */
+export function premiumExtrasStatus(isPremium, plan, { planPending = false } = {}) {
+  const on = premiumExtrasOn(isPremium, plan, { planPending });
+  if (on === true) return 'on';
+  if (on === null) return 'unknown';
+  if (isPremium === false && plan && plan.premium !== true && (plan.trialEnded === true || Boolean(plan.freeType))) return 'ended';
+  return 'off';
 }
 
 /**
