@@ -31,7 +31,7 @@
  *
  * No adult title: AniList is asked for none and normalizeAnilistMedia drops
  * any it still flags; a game IGDB tags with the Erotic theme is dropped here;
- * a book Open Library's subjects mark as explicit is dropped in
+ * a book Open Library's subjects mark as pornography is dropped in
  * catalogBooks.ts (adultBook); alsoAs.ts never links an adult movie
  * or show.
  */
