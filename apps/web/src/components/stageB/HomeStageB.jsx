@@ -11,7 +11,7 @@ import { logLastEpisodeSeen } from '@plot/core/watchingProgress.js';
 import { IMPORT_ENTRY_POINTS } from '@plot/core/importPipeline.js';
 import { titleForView } from '@plot/core/navigation.js';
 import {
-  countOwnTitles, deriveHomeSetup, episodesOutToday, greetingPart, homeDateLine, homeForYouPicks,
+  countOwnTitles, deriveHomeSetup, greetingPart, homeForYouPicks,
   homeSetupKey, homeStageBMode, homeUpNextRows, outThisWeek, parseHomeSetup, railTitles, runtimeLabel,
   savedSeed, serialiseHomeSetup, serviceForTitle, serviceNames, upNextText, weekdayShort,
 } from '@plot/core/homeStageB.js';
@@ -27,6 +27,7 @@ import { readStorage, writeStorage } from '../../utils/storage.js';
 import { track, EVENTS } from '../../lib/analytics.js';
 import ReadOnlyLine from '../ReadOnlyLine.jsx';
 import TrialStageBNotice from './TrialStageBNotice.jsx';
+import AppHintCard from './AppHintCard.jsx';
 import HomeStageBView from './HomeStageBView.jsx';
 import HomeShelvesStageB from './HomeShelvesStageB.jsx';
 import ServicesDialog from './ServicesDialog.jsx';
@@ -242,20 +243,10 @@ export default function HomeStageB() {
 
   /* ── Greeting ── */
   const head = useMemo(() => {
-    // A new account is greeted like everyone else. The mockup's headline
-    // ("Everything you watch, read, play and listen to.") is not used: Plot
-    // holds movies and TV only, and Savannah asked for the earlier greeting.
-    const now = new Date();
-    const title = H.greeting[greetingPart(now)](profile?.first_name || '');
-    if (mode === 'skipped') return { eyebrow: H.welcomeEyebrow, title, sub: H.skippedLine };
-    if (mode === 'new') return { eyebrow: H.welcomeEyebrow, title, sub: H.addedLine(titlesCount) };
-    const tonight = episodesOutToday(events, todayStr);
-    return {
-      eyebrow: homeDateLine(now),
-      title,
-      sub: tonight > 0 ? H.episodesTonight(tonight) : H.nothingTonight,
-    };
-  }, [mode, titlesCount, events, todayStr, profile?.first_name]);
+    // Every account gets the same greeting, standing alone: no line above or
+    // below it (Savannah, 23 Dec 2026). The mockup's headline is not used.
+    return { title: H.greeting[greetingPart(new Date())](profile?.first_name || '') };
+  }, [profile?.first_name]);
 
   const cards = useMemo(() => ({
     kindOf: pickKind,
@@ -270,7 +261,11 @@ export default function HomeStageB() {
         mode={mode}
         look={uiPrefs?.prefs}
         state={settled ? null : { kind: 'loading' }}
-        notice={<><TrialStageBNotice />{screenReadOnly && <ReadOnlyLine className="read-only-line" text={FREE_PLAN.readOnly.screen} />}</>}
+        notice={<>
+          <TrialStageBNotice />
+          {screenReadOnly && <ReadOnlyLine className="read-only-line" text={FREE_PLAN.readOnly.screen} />}
+          <AppHintCard settled={settled} titlesCount={titlesCount} setupShowing={isNew} alerts={alerts} />
+        </>}
         head={head}
         kinds={KINDS}
         setup={isNew ? {

@@ -120,6 +120,7 @@ configure({
   onMediaItemSave: (payload) => track(EVENTS.MEDIA_ITEM_SAVED, payload),
   onMediaItemUpdate: (payload) => track(EVENTS.MEDIA_ITEM_UPDATED, payload),
   onFreeTypeChosen: (payload) => track(EVENTS.FREE_TYPE_CHOSEN, payload),
+  onAppHintUsed: (payload) => track(EVENTS.APP_HINT_USED, payload),
   onLoadFailed: (payload) => track(EVENTS.LOAD_FAILED, payload),
   onRecentSearchOpened: () => track(EVENTS.RECENT_SEARCH_OPENED, {}),
   onEpisodeSearch: (payload) => track(EVENTS.EPISODE_SEARCH_RESULT_OPENED, payload),
@@ -146,6 +147,7 @@ configure({
   },
   // The undo toast reversed a removal. Never a committed action.
   onUndo: (payload) => track(EVENTS.ACTION_UNDONE, payload),
+  onArtworkChange: (payload) => track(EVENTS.ARTWORK_CHANGED, payload),
   // Account-delete lifecycle (reliability gate).
   onDeleteAccountStarted: () => track(EVENTS.ACCOUNT_DELETE_STARTED, {}),
   onDeleteAccountFailed: (payload) => track(EVENTS.ACCOUNT_DELETE_FAILED, payload),

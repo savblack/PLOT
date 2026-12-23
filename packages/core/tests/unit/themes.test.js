@@ -14,6 +14,8 @@ import {
   familySwatch,
   isPremiumFamily,
   readThemePreference,
+  appIconAfterPlanChange,
+  themeAfterPlanChange,
   themeAttributes,
   themeColors,
 } from '../../themes.js';
@@ -253,11 +255,46 @@ test('the default family is exactly the base tokens', () => {
   assert.deepEqual(themeColors('default', 'dark'), { ...colors.light, ...colors.dark });
 });
 
+// Themes are sold inside "Make Plot yours" since 22 Dec 2026, with the one
+// iPhone app icon picker (singular: there is no set of icons to sell).
 test('the plans copy sells themes again (21 Dec 2026), but still not widgets or app icons', () => {
-  assert.equal(PLANS_PAGE.premiumFeatures.some(row => row.id === 'themes'), true);
+  assert.equal(PLANS_PAGE.premiumFeatures.some(row => row.id === 'makeItYours'), true);
   assert.equal(PLANS_PAGE.premiumCard.some(row => row.icon === 'customise'), true);
   const everything = JSON.stringify(PLANS_PAGE);
   assert.match(everything, /every theme/i);
   assert.doesNotMatch(everything, /widget|app icons/i);
   assert.doesNotMatch(everything, /to come|are coming|still planned|are planned|is planned/i);
+});
+
+test('after the 14 days without Premium: a Premium theme goes back to the default, Light / Dark / System stay as chosen', () => {
+  // Savannah, 23 Dec 2026: free users go back to Plot's theme; their light,
+  // dark or system preference stays whatever they chose.
+  for (const family of PREMIUM_FAMILIES) {
+    for (const mode of THEME_MODES) {
+      assert.deepEqual(themeAfterPlanChange({ family, mode }, 'ended'), { preference: { family: DEFAULT_FAMILY, mode }, changed: true });
+    }
+  }
+  // The default family needs nothing, in any mode.
+  for (const mode of THEME_MODES) {
+    assert.deepEqual(themeAfterPlanChange({ family: DEFAULT_FAMILY, mode }, 'ended'), { preference: { family: DEFAULT_FAMILY, mode }, changed: false });
+  }
+  // The default theme when nothing is stored: the default family in Light.
+  assert.deepEqual(readThemePreference(null, null), { family: DEFAULT_FAMILY, mode: 'light', migrated: false });
+});
+
+test('a Premium theme is kept while Premium or the 14 days are on, and never cleared on a guess', () => {
+  const sage = { family: 'sage', mode: 'dark' };
+  for (const status of ['on', 'off', 'unknown']) {
+    assert.deepEqual(themeAfterPlanChange(sage, /** @type {any} */ (status)), { preference: sage, changed: false }, status);
+  }
+  // Junk in storage is read as the default, not "changed".
+  assert.deepEqual(themeAfterPlanChange({ family: 'nope', mode: 'sideways' }, 'ended'), { preference: { family: DEFAULT_FAMILY, mode: 'light' }, changed: false });
+});
+
+test('the iPhone app icon follows the same rule', () => {
+  assert.equal(appIconAfterPlanChange('MarkPink', 'ended'), null);
+  assert.equal(appIconAfterPlanChange(null, 'ended'), undefined);
+  assert.equal(appIconAfterPlanChange('MarkPink', 'on'), undefined);
+  assert.equal(appIconAfterPlanChange('MarkPink', 'unknown'), undefined);
+  assert.equal(appIconAfterPlanChange('MarkPink', 'off'), undefined);
 });

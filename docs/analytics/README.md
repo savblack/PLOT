@@ -795,6 +795,7 @@ the import page's `?from=` param.
 | `home_card_action` | A button on the one card at the top of the iPhone's Stage B Home, for the two cards with no events of their own: the import card and Rate Plot. Fired through `reportHomeCardAction()` in `packages/core/homeTopCards.js`. Finishing touches and the first week of Premium keep their own events. Showing a card sends nothing | `card` (`import` / `rate_plot`), `action` (`opened`: Open Library, Finish matching, Try again, or Rate Plot once the App Store has opened; `dismissed`: the X, or Not now on Rate Plot), and on the import card `state` (`running` / `done` / `review` / `failed`) |
 | `home_setup_step_completed` | A step on Stage B Home's "Get set up" card was finished from the card, after its save succeeded | `step` (`services` / `alerts`), `services_added` on the services step. Adding titles from the card is `watchlist_saved` with source `home_setup` |
 | `home_setup_dismissed` | The X on the "Get set up" card | `done_count` |
+| `app_hint_used` | A hint card on Home (`packages/core/appHints.js`) had its action work: the screen it opens opened (Themes, Search, Import, the title to rate, the library) or, for reminders, the alerts save succeeded. Fired from core `reportHintUsed` so web and iPhone count it once. Putting a hint away fires nothing; hint dismissals are remembered on the device only | `hint` (`make-plot-yours` / `search` / `describe-search` / `import` / `rate` / `library` / `reminders`), `platform` (`web` / `ios`) |
 | `home_calendar_day_opened` | An empty day on Stage B Home's calendar was tapped and its list of releases loaded. Saving from the list is `watchlist_saved` with source `home_calendar_day`; a failed load is `load_failed` with resource `calendar_day` | `result_count` (titles shown; 0 means the "Nothing big is out that day" message) |
 | `for_you_viewed` | Stage B's For You feed showed its first pick. | `personal` (the pick came from the viewer's own titles, not trending), `count` (picks in the feed). Once per app session |
 | `for_you_dismissed` | "Not for me" on a For You pick. Saving a pick is `watchlist_saved` with source `for_you`; "Seen it" is the ordinary history write | `media_type`, `kind` (`movie` / `tv` / `anime`), `reason_type` (`watched` / `saved` / `trending`) |
@@ -953,6 +954,21 @@ so the two kinds can be told apart: `smart: true`, `source` (`discover` /
 for Me. Free viewers who try to make one fire `premium_gate_hit` with
 `feature: smart_lists`. Titles saved from a smart list are ordinary
 `watchlist_saved` events.
+
+## Custom artwork, Customize Home and pinned shelves
+
+`artwork_changed` fires from `packages/core/useUserArtwork.jsx` after a
+Premium viewer's artwork choice is saved (`action: chosen`) or put back to the
+default (`action: reset`), on web and iPhone alike. Props are `kind`
+(`poster`, `backdrop`, `logo`, `profile`) and `subject_type` (`movie`, `tv`,
+`season`, `person`). The file path is never sent.
+
+Customize Home (shelf order and hidden shelves) and pinned shelves have no
+event of their own. Every change is a write to `profiles.home_layout` through
+`updateProfile`, which already sends `profile_updated` with
+`fields: ['home_layout']` from core, so each change counts once on either app.
+A Free viewer who taps a locked pin or artwork control opens the upgrade sheet,
+which sends the usual gate events (reasons `pins` and `artwork`).
 
 ## Watch together and Compare (removed)
 

@@ -35,6 +35,7 @@ import { NOTIFICATIONS_STAGE_B } from '@plot/core/copy/notificationsStageB.js';
 import { SHOW_SHARED_LISTS } from '../../lib/launchFeatures';
 import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
 import { posterUrl, Palette, fontFamily, fontSize, radii, spacing } from '../../lib/tokens';
+import { useUserArtwork } from '@plot/core/useUserArtwork.js';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAppData } from '../../contexts/AppDataContext';
 import { useMediaPanel } from '../../contexts/MediaPanelContext';
@@ -190,7 +191,9 @@ export default function NotificationsStageB() {
 function Row({ item, unread, time, onOpen, styles, colors }: {
   item: NotificationItem; unread: boolean; time: string; onOpen: () => void; styles: Styles; colors: Palette;
 }) {
-  const img = posterUrl(item.posterPath, 'w92');
+  const art = useUserArtwork();
+  const chosen = item.target.type === 'title' ? art.path(item.target.mediaType, item.target.tmdbId, 'poster') : null;
+  const img = posterUrl(chosen || item.posterPath, 'w92');
   const meta = T.detail([item.detail, time]);
   return (
     <TouchableOpacity
