@@ -27,7 +27,7 @@ import { logLastEpisodeSeen } from '@plot/core/watchingProgress.js';
 import { titleForView } from '@plot/core/navigation.js';
 import { localDateStr } from '@plot/core/date.js';
 import {
-  countOwnTitles, deriveHomeSetup, episodesOutToday, greetingPart, homeDateLine, homeForYouPicks,
+  countOwnTitles, deriveHomeSetup, greetingPart, homeForYouPicks,
   homeSetupKey, homeStageBMode, homeUpNextRows, parseHomeSetup, serialiseHomeSetup, outThisWeek, railTitles, runtimeLabel, savedSeed, serviceForTitle,
   serviceNames, upNextText, weekdayShort, HOME_SETUP_TITLE_TARGET,
   type HomeSetupStep, type HomeUpNextRow,
@@ -297,20 +297,10 @@ export default function HomeStageB() {
 
   /* ── Greeting ── */
   const head = useMemo(() => {
-    // A new account is greeted like everyone else. The mockup's headline
-    // ("Everything you watch, read, play and listen to.") is not used: Plot
-    // holds movies and TV only, and Savannah asked for the earlier greeting.
-    const now = new Date();
-    const title = H.greeting[greetingPart(now)](profile?.first_name || '');
-    if (mode === 'skipped') return { eyebrow: H.welcomeEyebrow, title, sub: H.skippedLine };
-    if (mode === 'new') return { eyebrow: H.welcomeEyebrow, title, sub: H.addedLine(titlesCount) };
-    const tonight = episodesOutToday(events, todayStr);
-    return {
-      eyebrow: homeDateLine(now),
-      title,
-      sub: tonight > 0 ? H.episodesTonight(tonight) : H.nothingTonight,
-    };
-  }, [mode, titlesCount, events, todayStr, profile?.first_name]);
+    // Every account gets the same greeting, standing alone: no line above or
+    // below it (Savannah, 23 Dec 2026). The mockup's headline is not used.
+    return { title: H.greeting[greetingPart(new Date())](profile?.first_name || '') };
+  }, [profile?.first_name]);
 
   const releases = useMemo(() => {
     if (mode !== 'returning') return null;
@@ -488,9 +478,7 @@ export default function HomeStageB() {
           </TouchableOpacity>
         ) : null}
         <View style={styles.greeting}>
-          <Text style={styles.eyebrow}>{head.eyebrow.toUpperCase()}</Text>
           <Text style={styles.headline} accessibilityRole="header">{head.title}</Text>
-          <Text style={styles.lede}>{head.sub}</Text>
         </View>
 
         {/* The tip (or other top card) sits close above Get set up, not a page gap away. */}
@@ -810,7 +798,6 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   eyebrow: { fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, lineHeight: 14, letterSpacing: 0.88, color: colors.textMuted },
   eyebrowAccent: { color: colors.accentText },
   headline: { fontFamily: fontFamily.display, fontSize: 30, lineHeight: 34, letterSpacing: -0.75, color: colors.textPrimary },
-  lede: { fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: colors.textSecondary },
 
   // Apple glass (GlassSurface draws the material and its edge; Savannah, 23 Dec 2026).
   setup: { gap: spacing.lg, paddingVertical: 20, paddingHorizontal: spacing.lg },
