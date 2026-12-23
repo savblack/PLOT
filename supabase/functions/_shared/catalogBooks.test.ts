@@ -111,6 +111,8 @@ Deno.test('explicit books are told apart by their subjects', () => {
   assertEquals(adultBook(DARK_ROMANCE, 'unasked'), true);
   assertEquals(adultBook(NEW_ADULT, 'unasked'), true);
   assertEquals(adultBook(['Romance, erotic'], 'unasked'), true);
+  assertEquals(adultBook(['Romance, erotic'], 'chosen'), false);
+  assertEquals(adultBook(['Smuts, Jan Christiaan, 1870-1950'], 'unasked'), false);
 });
 
 Deno.test('mainstream romance, romantasy and fiction pass both rules', () => {

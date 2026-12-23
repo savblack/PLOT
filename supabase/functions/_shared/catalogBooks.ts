@@ -104,7 +104,8 @@ const EXPLICIT = new RegExp([
   'bondage \\(sexual', 'non-?consent', '\\bnoncon\\b', '\\bdub-?con\\b', 'dubious consent',
 ].join('|'));
 const EXPLICIT_EXACT = new Set(['erotica', 'erotic', 'erotic fiction', 'adult content', '18+']);
-const STEAMY = new RegExp(['smut', 'dark romance', 'spicy romance', 'erotic romance', 'romance, erotic'].join('|'));
+// `smut` as a word, so a biography of Jan Smuts is not caught.
+const STEAMY = new RegExp(['\\bsmut(?:ty)?\\b', 'dark romance', 'spicy romance', 'erotic romance', 'romance, erotic'].join('|'));
 const STEAMY_EXACT = new Set(['spicy']);
 
 // A few more than wanted, so a list with an explicit book in it is still full.
