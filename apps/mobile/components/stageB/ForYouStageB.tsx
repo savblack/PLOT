@@ -13,6 +13,12 @@
  * Where it departs from web, because this is a phone: there are no "Why this
  * pick", "Your taste so far" or "Coming up" panels (web shows them from
  * 1024px only).
+ *
+ * Books, games and anime from the catalog are dealt in as on web
+ * (@plot/core/catalogPicks.js). A pick the free plan does not keep shows a
+ * Premium button that opens the upgrade sheet, but only where the phone may
+ * link out to the purchase (usePremiumCheckout `allowed`, the US storefront);
+ * elsewhere the pick shows with no saves, so there is never a dead button.
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -20,6 +26,9 @@ import { useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRecommendationShelves } from '@plot/core/useHomeShelves.js';
 import { useForYou } from '@plot/core/useForYou.js';
+import { useMediaLibrary } from '@plot/core/useMediaLibrary.js';
+import { MEDIA_CATALOG_ENABLED } from '@plot/core/features.js';
+import { CATALOG_SEARCH } from '@plot/core/copy/searchPalette.js';
 import {
   firstSentence, forYouMeta, forYouPersonalSeenKey, isPersonalPick, reasonText, FOR_YOU_FILTERS,
   type ForYouReason,
@@ -42,12 +51,15 @@ import { useAppData } from '../../contexts/AppDataContext';
 import { useMediaPanel } from '../../contexts/MediaPanelContext';
 import { fetchHomeTitle } from '../people/HomeShelves';
 import Button from '../Button';
+import UpgradeSheet from '../UpgradeSheet';
+import { usePremiumCheckout } from '../../lib/usePremiumCheckout';
+import { PREMIUM_SETTINGS_PATH } from '../../lib/premium';
 import Icon from '../Icon';
 import FeedCard, { type FeedAction, type FeedTab } from './FeedCard';
 import { StarGlyph } from '../Stars';
 
 const F = FOR_YOU;
-const KINDS: Record<'movie' | 'tv' | 'anime', string> = ONBOARDING_FLOW.pick5.kinds;
+const KINDS: Record<string, string> = { ...ONBOARDING_FLOW.pick5.kinds, ...CATALOG_SEARCH.kind };
 // What "Not for me" has taught this device, and the day's recommendation
 // shelves. AsyncStorage answers later, which useForYou allows for.
 const STORAGE = { getItem: (key: string) => readStorage(key), setItem: writeStorage };
@@ -64,17 +76,16 @@ function reasonLine(reason: ForYouReason) {
   return reasonText(reason, F.reason);
 }
 
-// Books and games join For You on the web first; the iPhone screen keeps its
-// three chips until it can save and open them (its own PR).
-const FILTERS = FOR_YOU_FILTERS.filter(id => id !== 'book' && id !== 'game');
-
 export default function ForYouStageB() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { open: openPanel } = useMediaPanel();
-  const { watchlist, watching, history, userId, screenReadOnly } = useAppData();
+  const { watchlist, watching, history, userId, screenReadOnly, planAccess } = useAppData();
+  // The same read the Library makes, shared with it (useMediaLibrary userId).
+  const media = useMediaLibrary({ enabled: MEDIA_CATALOG_ENABLED, signedIn: Boolean(userId), userId });
+  const [lockOpen, setLockOpen] = useState(false);
 
   const listsReady = !history.loading && !watchlist.loading && !watching.loading;
   const recs = useRecommendationShelves({
@@ -87,8 +98,10 @@ export default function ForYouStageB() {
     userId,
     storage: STORAGE,
   });
-  const feed = useForYou({ tmdb, userId, storage: STORAGE, history, watchlist, watching, recs, track: trackFeed });
+  const feed = useForYou({ tmdb, userId, storage: STORAGE, history, watchlist, watching, recs, track: trackFeed, media, access: planAccess });
 
+  // Asks for the storefront only once a locked pick is on screen.
+  const checkout = usePremiumCheckout(!!feed.locked);
   const { current, details, genreNames, next, previous, hasNext, hasPrevious } = feed;
   const meta = useMemo(
     () => (current ? forYouMeta(current, { details, genreNames, seasons: F.seasons, episodes: F.episodes }) : []),
@@ -120,6 +133,9 @@ export default function ForYouStageB() {
   });
 
   const tabClear = insets.bottom + TAB_BAR_CLEARANCE;
+  const upgradeSheet = (
+    <UpgradeSheet visible={lockOpen} reason="allMedia" onClose={() => setLockOpen(false)} onCompare={() => router.push(PREMIUM_SETTINGS_PATH as Href)} />
+  );
 
   // Loading, nothing left and offline are the title and one message, with no
   // chips (Figma "States / For You").
@@ -155,17 +171,32 @@ export default function ForYouStageB() {
 
   const { state } = feed;
   const title: string = current.item.title;
-  const poster = posterUrl(current.item.poster_path, 'w780');
+  // A book, game or anime from the catalog: a whole cover address, its own
+  // page, and wording by kind ("Want to read", "Beaten").
+  const catalogKind: string | null = current.catalog ? current.item.kind : null;
+  const poster = current.item.coverUrl || posterUrl(current.item.poster_path, 'w780');
   const quiet = !!state.seen || !!state.hidden;
+  const openCurrent = () => {
+    if (catalogKind) router.push({ pathname: '/(app)/media/[id]', params: { id: String(current.item.id) } } as unknown as Href);
+    else openPanel(current.item.id, current.item.media_type, { enter: 'right' });
+  };
+  // Saves hide on a pick the free plan does not keep; the lock shows only where checkout can open.
+  const canSave = !feed.locked && !(screenReadOnly && !catalogKind);
 
-  const tabs: FeedTab[] = FILTERS.map(id => ({ id, label: F.filters[id], selected: feed.filter === id, onPress: () => feed.setFilter(id) }));
+  const tabs: FeedTab[] = FOR_YOU_FILTERS.map(id => ({ id, label: F.filters[id], selected: feed.filter === id, onPress: () => feed.setFilter(id) }));
   const actions: FeedAction[] = quiet ? [] : [
-    // Movies and TV read-only on the free plan (core freeType.js screenReadOnly): nothing that saves.
-    ...(screenReadOnly ? [] : [
-      { icon: 'check', label: F.seen, spoken: F.seenLabel(title), onPress: feed.seen, disabled: feed.busy },
-      { icon: 'bookmark', label: state.saved ? F.saved : HOME_STAGE_B.feed.save, spoken: state.saved ? F.saved : F.wantLabel(title), onPress: state.saved ? feed.undoWant : feed.want, disabled: feed.busy, filled: !!state.saved },
+    // A kind the free plan does not keep (core freeType.js): nothing that saves.
+    ...(canSave ? [
+      { icon: 'check', label: catalogKind ? F.doneFor(catalogKind) : F.seen, spoken: catalogKind ? F.doneForLabel(catalogKind, title) : F.seenLabel(title), onPress: feed.seen, disabled: feed.busy },
+      { icon: 'bookmark', label: state.saved ? F.saved : HOME_STAGE_B.feed.save, spoken: state.saved ? F.saved : (catalogKind ? F.wantForLabel(catalogKind, title) : F.wantLabel(title)), onPress: state.saved ? feed.undoWant : feed.want, disabled: feed.busy, filled: !!state.saved },
+    ] satisfies FeedAction[] : []),
+    ...(feed.locked && checkout.allowed ? [
+      { icon: 'spark', label: F.locked.action, spoken: F.locked.label(title), onPress: () => setLockOpen(true) },
+    ] satisfies FeedAction[] : []),
+    // A title page link is for movies and TV; a book or game has no public page to share yet.
+    ...(catalogKind ? [] : [
+      { icon: 'upload', label: HOME_STAGE_B.feed.share, spoken: F.shareLabel(title), onPress: () => shareCurrent(current.item.id, current.item.media_type, title) },
     ] satisfies FeedAction[]),
-    { icon: 'upload', label: HOME_STAGE_B.feed.share, spoken: F.shareLabel(title), onPress: () => shareCurrent(current.item.id, current.item.media_type, title) },
     { icon: 'close', label: F.notForMe, spoken: F.notForMeLabel(title), onPress: feed.notForMe },
   ];
 
@@ -173,7 +204,7 @@ export default function ForYouStageB() {
   if (feed.toast) {
     toast = (
       <View style={styles.toast} accessibilityLiveRegion="polite">
-        <Text style={styles.toastText} numberOfLines={1}>{F.savedToast}</Text>
+        <Text style={styles.toastText} numberOfLines={1}>{catalogKind ? F.savedToastFor(catalogKind) : F.savedToast}</Text>
         <Pressable onPress={feed.undoWant} hitSlop={12} accessibilityRole="button">
           <Text style={styles.undo}>{F.undo}</Text>
         </Pressable>
@@ -194,14 +225,15 @@ export default function ForYouStageB() {
         artUri={poster}
         tabs={tabs}
         actions={actions}
-        eyebrow={KINDS[current.kind as keyof typeof KINDS]}
+        eyebrow={KINDS[catalogKind ?? current.kind]}
         title={title}
         meta={quiet || meta.length === 0 ? undefined : meta.join(' · ')}
         line={quiet ? undefined : [overview, reasonLine(current.reason)].filter(Boolean).join(' ')}
         extra={quiet ? undefined : (
           <>
             {feed.saveFailed ? <Text style={styles.error} accessibilityLiveRegion="polite">{F.saveError}</Text> : null}
-            <TouchableOpacity style={styles.details} activeOpacity={0.75} onPress={() => openPanel(current.item.id, current.item.media_type, { enter: 'right' })} accessibilityRole="button" accessibilityLabel={F.open(title)}>
+            {feed.locked && checkout.allowed && feed.lockedGroup ? <Text style={styles.error}>{F.locked.line(feed.lockedGroup)}</Text> : null}
+            <TouchableOpacity style={styles.details} activeOpacity={0.75} onPress={openCurrent} accessibilityRole="button" accessibilityLabel={F.open(title)}>
               <Text style={styles.detailsText}>{F.viewDetails}</Text>
               <Icon name="chevronRight" size={16} color={colors.imageTextPrimary} />
             </TouchableOpacity>
@@ -214,7 +246,7 @@ export default function ForYouStageB() {
           </View>
         ) : undefined}
         toast={toast}
-        onOpen={() => openPanel(current.item.id, current.item.media_type, { enter: 'right' })}
+        onOpen={openCurrent}
         openLabel={F.open(title)}
         onNext={hasNext ? next : undefined}
         onPrevious={hasPrevious ? previous : undefined}
@@ -222,6 +254,7 @@ export default function ForYouStageB() {
       >
         {state.seen && !state.hidden ? <RateBox feed={feed} title={title} styles={styles} /> : state.hidden ? <HiddenBox feed={feed} title={title} styles={styles} /> : undefined}
       </FeedCard>
+      {upgradeSheet}
     </View>
   );
 }
@@ -244,7 +277,7 @@ function Chips({ feed, onImage, styles }: { feed: Feed; onImage: boolean; styles
       </TouchableOpacity>
     );
   };
-  const [all, ...kinds] = FILTERS;
+  const [all, ...kinds] = FOR_YOU_FILTERS;
   return (
     <ScrollView
       horizontal

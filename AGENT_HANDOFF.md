@@ -1,21 +1,25 @@
-# media-home-iphone: books, games and anime on iPhone Home and Search
+# for-you-iphone: books, games and anime in iPhone For You
 
 Status: active
 Owner: Claude (subagent of the 23 Dec "finish website and app" thread)
-Branch: agent/2026-12-23-media-home-iphone (stacked on agent/2026-12-23-media-home-core, #2110)
-Worktree: ~/Developer/PLOT-worktrees/2026-12-23-media-home-iphone
+Branch: agent/2026-12-23-for-you-iphone (stacked on agent/2026-12-23-for-you-media #2114, merged with agent/2026-12-23-media-home-iphone #2113)
+Worktree: ~/Developer/PLOT-worktrees/2026-12-23-for-you-iphone
 Updated: 2026-12-23
 
 ## Goal
-Phase 4 on iPhone: one mixed Up next shelf on the Home page, saved books and
-games in Out this week, Books and Games chips on Search (`?kind=` opens one).
+iPhone For You deals the same books, games and anime picks as web (#2114),
+with Books and Games chips, catalog covers, kind wording, and a Premium lock
+shown only where usePremiumCheckout().allowed (US storefront).
 
 ## Done
-HomeStageB.tsx, HomeShelvesStageB.tsx (type only), LibraryStageB.tsx (shared read), SearchStageB.tsx.
+ForYouStageB.tsx (media library + access into useForYou, lock action, upgrade
+sheet reason allMedia, catalog items open /(app)/media/[id], no share for
+catalog picks), FeedCard.tsx (spark action icon).
 
 ## Checks
-pnpm run check pass, mobile typecheck 0 errors, core tests pass, copy:check, core:check pass.
-Not run on the simulator (not available to this agent): to be checked separately.
+pnpm run check pass; test:unit web 795 / core 2257 pass, scripts
+titlePageIndexWrite fails 1 (fails on main too); copy:check, core:check,
+mobile typecheck pass. Not run on the simulator (not allowed for this task).
 
 ## Next
-Simulator check by Savannah's simulator pass; delete this file before ready.
+Owner to try on a device after #2109 is deployed; delete this file before ready.
