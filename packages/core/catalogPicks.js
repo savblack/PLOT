@@ -162,8 +162,15 @@ export function seedTitles({ mediaRows = [], history = [] } = {}) {
  * @param {string | null | undefined} text
  */
 export function plainDescription(text) {
-  return String(text ?? '').replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&')
-    .replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/\s+/g, ' ').trim();
+  let s = String(text ?? '').replace(/<br\s*\/?>/gi, ' ');
+  // Strip tags until none are left, then drop any stray angle bracket, so a
+  // nested or broken tag can't leave markup behind.
+  let prev;
+  do { prev = s; s = s.replace(/<[^<>]*>/g, ''); } while (s !== prev);
+  s = s.replace(/[<>]/g, '');
+  // `&amp;` last, so "&amp;quot;" stays the literal text "&quot;".
+  return s.replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ').trim();
 }
 
 /**
