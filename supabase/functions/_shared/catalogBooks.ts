@@ -105,8 +105,38 @@ const ADULT_SPARE = 6;
  * Not a person waiting on a search box, so no second try.
  */
 export async function booksByAuthor(name: string, limit = 6): Promise<Item[]> {
-  const docs = await openLibraryDocs(name, limit + ADULT_SPARE, TIMEOUT_MS, false, 'author');
-  return docs.filter((doc) => !adultBook(doc?.subject)).map(normalizeOpenLibraryBook).filter(Boolean).slice(0, limit);
+  // Twice as many, because the author check below can drop most of them.
+  const docs = await openLibraryDocs(name, limit * 2 + ADULT_SPARE, TIMEOUT_MS, false, 'author');
+  return docs
+    .filter((doc) => writtenBy(doc?.author_name, name) && !adultBook(doc?.subject))
+    .map(normalizeOpenLibraryBook).filter(Boolean).slice(0, limit);
+}
+
+/**
+ * Whether one of a book's authors is the author asked for. Open Library's
+ * `author=` search matches loosely: "E. L. James" also answers with Mark
+ * Twain, Henrik Ibsen and a chemistry textbook (seen live, 24 Dec 2026),
+ * because their records share the words "L." or "James". So a book counts
+ * only when an author's name is the same name: the same letters, ignoring
+ * case, accents, dots and spaces ("E.L. James" is "E. L. James"), or the same
+ * words in another order ("King, Stephen" is "Stephen King").
+ * @param authors a search doc's `author_name`
+ */
+export function writtenBy(authors: unknown, name: string): boolean {
+  if (!Array.isArray(authors)) return false;
+  const want = nameForms(name);
+  if (!want.letters) return false;
+  return authors.some((author) => {
+    if (typeof author !== 'string') return false;
+    const have = nameForms(author);
+    return have.letters === want.letters || have.words === want.words;
+  });
+}
+
+function nameForms(name: string) {
+  const words = name.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  return { letters: words.join(''), words: [...words].sort().join(' ') };
 }
 
 /**

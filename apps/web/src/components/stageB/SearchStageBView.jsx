@@ -204,7 +204,7 @@ function Matches({ matches, kind, cards }) {
 /**
  * @param {{
  *   query: string,
- *   recent?: { items: string[], open: (text: string) => void },
+ *   recent?: { items: string[], open: (text: string) => void, clear?: () => void },
  *   onQuery: (value: string) => void,
  *   kind: import('@plot/core/searchStageB.js').SearchKindFilter,
  *   onKind: (kind: import('@plot/core/searchStageB.js').SearchKindFilter) => void,
@@ -242,7 +242,12 @@ export default function SearchStageBView({ query, recent, onQuery, kind, onKind,
 
       {!results && recent?.items.length > 0 && (
         <section>
-          <h2 className="sb-section-title">{S.recent}</h2>
+          <div className="sb-section-head">
+            <h2 className="sb-section-title">{S.recent}</h2>
+            {recent.clear && (
+              <button type="button" className="sb-see-all" onClick={recent.clear} aria-label={S.clearRecentLabel}>{S.clearRecent}</button>
+            )}
+          </div>
           <div className="sb-chips">
             {recent.items.map(text => <button key={text} type="button" className="sb-chip" onClick={() => recent.open(text)}>{text}</button>)}
           </div>
