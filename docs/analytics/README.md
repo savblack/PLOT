@@ -955,6 +955,21 @@ for Me. Free viewers who try to make one fire `premium_gate_hit` with
 `feature: smart_lists`. Titles saved from a smart list are ordinary
 `watchlist_saved` events.
 
+## Custom artwork, Customize Home and pinned shelves
+
+`artwork_changed` fires from `packages/core/useUserArtwork.jsx` after a
+Premium viewer's artwork choice is saved (`action: chosen`) or put back to the
+default (`action: reset`), on web and iPhone alike. Props are `kind`
+(`poster`, `backdrop`, `logo`, `profile`) and `subject_type` (`movie`, `tv`,
+`season`, `person`). The file path is never sent.
+
+Customize Home (shelf order and hidden shelves) and pinned shelves have no
+event of their own. Every change is a write to `profiles.home_layout` through
+`updateProfile`, which already sends `profile_updated` with
+`fields: ['home_layout']` from core, so each change counts once on either app.
+A Free viewer who taps a locked pin or artwork control opens the upgrade sheet,
+which sends the usual gate events (reasons `pins` and `artwork`).
+
 ## Watch together and Compare (removed)
 
 Both features were deleted on 2 December 2026 (PR #1859), and their events

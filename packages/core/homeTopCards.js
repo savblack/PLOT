@@ -21,26 +21,38 @@ export function homeTopCardsAllowed({ importsLoading }) {
 
 /* ── One card at the top of Home (22 Dec 2026) ──
  *
- * Four cards can ask for the top of Home. Only one shows at a time, in this
+ * Six cards can ask for the top of Home. Only one shows at a time, in this
  * order: an import (running, or finished and not yet seen off), a new
- * member's first week of Premium, Finishing touches, then Rate Plot. Each
- * card's own module says whether it is due (importCardJob below,
- * premiumFirstWeek.js, finishingTouches.js, ratePlot.js); this picks between
- * them. The iPhone's Stage B Home draws the answer. Web's Home has none of
+ * member's first week of Premium, "How was [title]?" for something just
+ * finished, a tip (appHints.js), Finishing touches, then Rate Plot. Each card's own module says
+ * whether it is due (importCardJob below, premiumFirstWeek.js,
+ * ratePrompt.js rateTitleCardEntry, finishingTouches.js, ratePlot.js); this
+ * picks between them.
+ *
+ * Why the rating card sits where it does: it only asks for a few days after a
+ * title is finished, so it goes above the two cards that can wait (Finishing
+ * touches, Rate Plot). A new member's first week is a one-off and also short,
+ * and someone who finishes something most days would otherwise never see it,
+ * so it stays above. An import is about something happening right now. The iPhone's Stage B Home draws the answer. Web's Home has none of
  * the four yet and can read the same rules when it does.
  */
 
 
-/** @typedef {'import' | 'premiumFirstWeek' | 'finishingTouches' | 'ratePlot'} HomeTopCardId */
+/** @typedef {'import' | 'premiumFirstWeek' | 'rateTitle' | 'hint' | 'finishingTouches' | 'ratePlot'} HomeTopCardId */
 
 /** First that is due wins. */
-export const HOME_TOP_CARD_ORDER = /** @type {const} */ (['import', 'premiumFirstWeek', 'finishingTouches', 'ratePlot']);
+// 'hint' is Home's tip (appHints.js pickAppHint decides which one, one at a
+// time): below the rating card, which only asks for a few days, and above the
+// two that can wait.
+export const HOME_TOP_CARD_ORDER = /** @type {const} */ (['import', 'premiumFirstWeek', 'rateTitle', 'hint', 'finishingTouches', 'ratePlot']);
 
 /**
  * Cards that open Home on its page when Home would otherwise open on the
  * full-screen Up next cards (iPhone), because they are about something
  * happening now and do not stay long: an import while it lasts, and a new
- * member's first week. The other two wait on the page.
+ * member's first week. The others wait on the page. The rating card waits
+ * too: someone who finishes something most days would otherwise lose the
+ * full-screen cards almost every time they open Plot.
  */
 const OPENS_PAGE = new Set(['import', 'premiumFirstWeek']);
 
@@ -128,10 +140,14 @@ export function importCardView(job, queued = []) {
   };
 }
 
+const CARD_EVENT_NAMES = { import: 'import', ratePlot: 'rate_plot', rateTitle: 'rate_title' };
+
 /**
  * The one analytics event for a tap on a top card. Finishing touches and the
- * first week keep the events they have always sent; the import card and Rate
- * Plot, which had none, share home_card_action.
+ * first week keep the events they have always sent; the import card, Rate
+ * Plot and the rating card share home_card_action. The rating card sends only
+ * `dismissed` here: a star is the ordinary rating save, which sends
+ * rating_set from useHistory.js like every other rating.
  *
  * @param {{ card: HomeTopCardId, action: 'opened' | 'dismissed', step?: string, state?: string }} input
  *   step: which row of a checklist card was opened. state: the import
@@ -151,7 +167,7 @@ export function homeCardEvent({ card, action, step, state }) {
   }
   return {
     event: EVENTS.HOME_CARD_ACTION,
-    props: { card: card === 'ratePlot' ? 'rate_plot' : 'import', action, ...(state ? { state } : {}) },
+    props: { card: CARD_EVENT_NAMES[card] ?? 'import', action, ...(state ? { state } : {}) },
   };
 }
 

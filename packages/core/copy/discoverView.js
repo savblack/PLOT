@@ -78,6 +78,17 @@ export const DISCOVER_VIEW = {
     pinnedPersonEmpty: 'Nothing new from them lately.',
     pinGone: 'No longer available',
     pinCancel: 'Cancel',
+    // iPhone (Stage B Home's Customize sheet, and the Library's list menu).
+    // A switch shows or hides a shelf; tapping a row opens the system action
+    // sheet with these choices.
+    bodyIphone: 'Choose which shelves show on Home. Tap a shelf to move it. The rest of Home stays where it is.',
+    pinsBodyIphone: 'Pinned shelves sit at the top of Home. Tap one to move or unpin it.',
+    moveUpAction: 'Move up',
+    moveDownAction: 'Move down',
+    unpinAction: 'Unpin',
+    pinToHome: 'Pin to Home',
+    unpinFromHome: 'Unpin from Home',
+    listActions: (name) => `More for ${name}`,
   },
   // New Releases with nothing to show. ("Nothing new" also titles the import
   // summary in importView.js; a different concept that shares the words.)

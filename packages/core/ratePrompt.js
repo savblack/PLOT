@@ -43,6 +43,20 @@ export function ratePromptCandidate(entries, { now = new Date(), dismissed = new
   return null;
 }
 
+/**
+ * The title iPhone Home's "How was [title]?" card asks about, or null.
+ * The same rule as ratePromptCandidate (finished in the last three days, no
+ * rating, not a did-not-finish, not dismissed for that title), plus: nothing
+ * while their free plan keeps Books, Games or Anime, because a movie or show
+ * rating would be refused then. One of the cards in homeTopCards.js.
+ * @param {Parameters<typeof ratePromptCandidate>[0]} entries newest first
+ * @param {{ readOnly?: boolean, dismissed?: Set<string>, now?: Date }} [opts]
+ */
+export function rateTitleCardEntry(entries, { readOnly = false, dismissed, now } = {}) {
+  if (readOnly || !dismissed) return null;
+  return ratePromptCandidate(entries, { dismissed, now });
+}
+
 /** "Watched last night", for the card's second line. @param {number} days */
 export function watchedAgoLabel(days) {
   if (days <= 0) return RATE_PROMPT.watchedToday;
