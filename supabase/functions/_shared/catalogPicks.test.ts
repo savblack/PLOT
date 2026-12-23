@@ -1,5 +1,6 @@
 import { assertEquals } from 'jsr:@std/assert@1';
-import { collectPicks, onceAdmit, PICKS_MAX, type PicksSources, RateLimited, readPicksRequest } from './catalogPicks.ts';
+import { assertRejects } from 'jsr:@std/assert@1';
+import { collectPicks, onceAdmit, PICKS_MAX, type PicksSources, RateLimited, readPicksRequest, withIds } from './catalogPicks.ts';
 
 // The suite runs with no permissions; nothing here reaches a provider. Every
 // title is made up.
@@ -25,7 +26,7 @@ Deno.test('a picks request reads with every part optional, and popular defaults 
 
 Deno.test('anything outside the contract is refused whole', () => {
   for (const bad of [
-    null, [], 'games', { games: '12' }, { games: ['1; fields *'] }, { games: [12] },
+    null, [], 'games', { games: '12' }, { games: ['1; fields *'] }, { games: [12] }, { games: ['0'] }, { games: ['007'] },
     { games: ['1', '2', '3', '4', '5', '6'] },
     { anime: [{ kind: 'movie', id: '1' }] }, { anime: [{ kind: 'anime', id: 'x' }] },
     { authors: ['A'] }, { authors: ['x'.repeat(101)] }, { authors: ['a', 'bb', 'cc', 'dd'] },
@@ -115,4 +116,14 @@ Deno.test('the allowance is counted once, however many sources ask', async () =>
     assertEquals(threw, true);
   }
   assertEquals(refused, 1);
+});
+
+Deno.test('a failed catalog write fails the load instead of answering nothing', async () => {
+  const admin = {
+    from: () => ({ upsert: () => ({ select: () => Promise.resolve({ data: null, error: { message: 'made-up failure' } }) }) }),
+  };
+  const book = { kind: 'book', group: 'books', source: 'openlibrary', sourceId: 'OL1W', title: 'Made-up', externalIds: {}, extension: {} };
+  await assertRejects(() => withIds(admin, [book]), Error, 'catalog write failed');
+  // Nothing to write is not a failure.
+  assertEquals(await withIds(admin, []), []);
 });

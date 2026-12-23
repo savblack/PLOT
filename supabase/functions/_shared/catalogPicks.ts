@@ -66,7 +66,7 @@ export type PickSeed =
 export type Pick = { item: Item; from: 'similar' | 'author' | 'adapted' | 'popular'; seed: PickSeed | null };
 export type PicksAnswer = { picks: Pick[]; failed: string[]; rateLimited?: true };
 
-const DIGITS = /^\d{1,12}$/;
+const DIGITS = /^[1-9]\d{0,11}$/;
 
 /** A list field: absent is empty; present must be an array no longer than `max` whose every entry reads. */
 function readList<T>(raw: unknown, max: number, read: (value: unknown) => T | null, key: (value: T) => string): T[] | null {
@@ -249,7 +249,8 @@ const copies = (items: Item[]) => items.map((item) => ({ ...item }));
 async function through(store: LoadingCache<Item[]>, key: string, load: () => Promise<Item[]>): Promise<Item[]> {
   let reason: unknown;
   const hit = await store.get(key, () => load().catch((error) => { reason = error; throw error; }));
-  if (!hit) throw reason ?? new Error(`${key} failed`);
+  // A fixed message: the key can be an author's name, which is not sent on.
+  if (!hit) throw reason ?? new Error('picks load failed');
   return copies(hit.value);
 }
 
@@ -279,11 +280,16 @@ async function batched(
   return out;
 }
 
-/** Provider items into the catalog, keeping only those that got an id. */
+/**
+ * Provider items into the catalog, each with its id. Throws when the write
+ * failed, so the load is not kept as an empty answer and its kind is listed
+ * in `failed` (the next call tries again).
+ */
 // deno-lint-ignore no-explicit-any
-async function withIds(admin: any, items: Item[]): Promise<Item[]> {
+export async function withIds(admin: any, items: Item[]): Promise<Item[]> {
   const cached = await cacheItems(admin, items, 'catalog-search');
-  return cached.filter((item: Item) => typeof item.id === 'string' && item.id);
+  if (cached.some((item: Item) => !(typeof item.id === 'string' && item.id))) throw new Error('catalog write failed');
+  return cached;
 }
 
 /**
@@ -298,7 +304,8 @@ export function picksSources(
   now: () => number = Date.now,
 ): PicksSources {
   const need = onceAdmit(admit);
-  // The theme ids come along so an Erotic-tagged game can be dropped here.
+  // The theme ids come along so an Erotic-tagged game can be dropped here
+  // (the popular query also excludes them; this is the backstop).
   const games = (rows: unknown[]) => rows
     // deno-lint-ignore no-explicit-any
     .filter((g: any) => !(Array.isArray(g?.themes) && g.themes.includes(IGDB_EROTIC_THEME)))
@@ -314,13 +321,19 @@ export function picksSources(
         similarOf.set(String(seed?.id), list.slice(0, SIMILAR_GAMES_PER_SEED * 2).map(String));
       }
       const all = [...new Set([...similarOf.values()].flat())];
-      const byId = new Map<string, Item>();
+      const found = new Map<string, Item>();
       if (all.length) {
         const rows = await igdb.ask(`${igdb.fields},themes; where id = (${all.join(',')}) & ${igdb.gamesOnly}; limit ${all.length};`);
-        for (const item of await withIds(admin, games(rows))) byId.set(String(item.sourceId), item);
+        for (const item of games(rows)) found.set(String(item.sourceId), item);
       }
-      return new Map(missing.map((id) => [id, (similarOf.get(id) ?? [])
-        .map((g) => byId.get(g)).filter(Boolean).slice(0, SIMILAR_GAMES_PER_SEED)]));
+      // Only what is returned is written: the first SIMILAR_GAMES_PER_SEED
+      // games per seed that passed the filters.
+      const kept = new Map(missing.map((id) => [id, (similarOf.get(id) ?? [])
+        .map((g) => found.get(g)).filter(Boolean).slice(0, SIMILAR_GAMES_PER_SEED)]));
+      const toWrite = [...new Map([...kept.values()].flat().map((item: Item) => [String(item.sourceId), item])).values()];
+      const byId = new Map<string, Item>();
+      for (const item of await withIds(admin, toWrite)) byId.set(String(item.sourceId), item);
+      return new Map([...kept].map(([id, items]) => [id, items.map((item: Item) => byId.get(String(item.sourceId))).filter(Boolean)]));
     }),
 
     animeRecommendations: (ids) => batched(animeRecCache, ids, async (missing) => {
@@ -346,7 +359,7 @@ export function picksSources(
       if (answer.rateLimited) throw new RateLimited();
       if (answer.failed.length) throw new Error(`also-as ${answer.failed.join(',')}`);
       // deno-lint-ignore no-explicit-any
-      return (answer.links as any[]).filter((link) => link?.kind === 'book' && typeof link.id === 'string').map((link) => ({
+      return (answer.links as any[]).filter((link) => link?.kind === 'book' && typeof link.id === 'string').slice(0, BOOKS_PER_AUTHOR).map((link) => ({
         kind: 'book', group: 'books', source: 'openlibrary', id: link.id, title: link.title,
         year: link.year ?? null, releaseDate: null, coverUrl: link.coverUrl ?? null,
         creators: Array.isArray(link.creators) ? link.creators : [],
@@ -358,7 +371,7 @@ export function picksSources(
         if (!igdb) throw new Error('igdb not configured');
         await need();
         const since = Math.floor(now() / 1000) - 3 * 365 * 86_400;
-        const rows = await igdb.ask(`${igdb.fields},themes; where first_release_date > ${since} & total_rating_count > 0 & ${igdb.gamesOnly}; `
+        const rows = await igdb.ask(`${igdb.fields},themes; where first_release_date > ${since} & total_rating_count > 0 & themes != (${IGDB_EROTIC_THEME}) & ${igdb.gamesOnly}; `
           + `sort total_rating_count desc; limit ${POPULAR_PER_KIND};`);
         return withIds(admin, games(rows));
       }
