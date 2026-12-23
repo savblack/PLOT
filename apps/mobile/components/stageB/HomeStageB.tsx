@@ -30,7 +30,7 @@ import {
   countOwnTitles, deriveHomeSetup, greetingPart, homeForYouPicks,
   homeSetupKey, homeStageBMode, homeUpNextRows, parseHomeSetup, serialiseHomeSetup, outThisWeek, railTitles, runtimeLabel, savedSeed, serviceForTitle,
   serviceNames, upNextText, weekdayShort, HOME_SETUP_TITLE_TARGET,
-  HOME_UP_NEXT_MIXED_LIMIT, homeMediaReleases, homeMediaUpNext, homeUpNextMixed, mergeReleases,
+  HOME_UP_NEXT_MIXED_LIMIT, homeMediaCount, homeMediaReleases, homeMediaUpNext, homeUpNextMixed, mergeReleases,
   type HomeSetupStep, type HomeUpNextRow, type HomeMediaRow,
 } from '@plot/core/homeStageB.js';
 import { useMediaLibrary } from '@plot/core/useMediaLibrary.js';
@@ -297,6 +297,7 @@ export default function HomeStageB() {
     setupShowing: isNew,
     turnOnAlerts,
     describe: openDescribe,
+    mediaCount: homeMediaCount(media),
   });
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- latched, so closing the card does not swap the page for the feed under the reader
