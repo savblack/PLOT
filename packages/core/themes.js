@@ -7,11 +7,16 @@
  * next to the base colours).
  *
  * The mode is always free. A Premium family falls back to the default family
- * (same mode) once the viewer is known not to have Premium. The stored
- * preference itself is never rewritten by that fallback: the entitlement read
- * returns false on a network error, so overwriting would throw away a paying
- * member's pick on a bad connection, and a member who lapses and resubscribes
- * gets their family back.
+ * (same mode) once the viewer is known not to have Premium. That display
+ * fallback never rewrites the stored preference: a false entitlement can come
+ * from a read that failed, and overwriting on it would throw away a paying
+ * member's pick on a bad connection.
+ *
+ * What does rewrite it is themeAfterPlanChange: once the 14 days are known to
+ * be over without Premium (freeType.js premiumExtrasStatus 'ended'), a Premium
+ * family is cleared back to the default and the pick is not remembered, so
+ * subscribing later starts from the default (Savannah, 23 Dec 2026). The mode
+ * (Light, Dark or System) is free and stays as it was set.
  *
  * Storage (web): 'plot-theme' holds the mode, as it always has, and
  * 'plot-theme-family' the family. An older 'plot-theme' that holds a retired
@@ -189,4 +194,39 @@ export function familySwatch(family) {
     return { bg: c.bg, surface: c.surface, text: c.textPrimary, border: c.borderStrong, accent: c.accent, fill: c.accentFill };
   };
   return { light: half('light'), dark: half('dark') };
+}
+
+/**
+ * What a saved preference becomes now that the plan is known. Once the 14 days
+ * are over without Premium (`status` 'ended'), a Premium family goes back to
+ * Plot's default family and the pick is not kept; the mode is free and stays.
+ * Every other status leaves it alone, including 'off' and 'unknown', which can
+ * mean the plan has not been read (effectiveFamily still shows the default
+ * meanwhile). `changed` true: write `preference` back to storage.
+ *
+ * Pure, so web (useTheme.js) and iPhone (ThemeContext) clear the same way.
+ *
+ * @param {{ family?: unknown, mode?: unknown }} preference  the stored one
+ * @param {import('./freeType.js').PremiumExtrasStatus} status
+ * @returns {{ preference: ThemePreference, changed: boolean }}
+ */
+export function themeAfterPlanChange(preference, status) {
+  const mode = isThemeMode(preference?.mode) ? /** @type {ThemeMode} */ (preference.mode) : 'light';
+  const family = isKnownFamily(preference?.family) ? /** @type {ThemeFamily} */ (preference.family) : DEFAULT_FAMILY;
+  if (status === 'ended' && isPremiumFamily(family)) return { preference: { family: DEFAULT_FAMILY, mode }, changed: true };
+  return { preference: { family, mode }, changed: false };
+}
+
+/**
+ * The iPhone app icon under the same rule: an alternate icon (any non-null
+ * name; null is the standard icon) is a Premium extra, so once the 14 days are
+ * over without Premium it goes back to the standard one. Returns the icon to
+ * set, or undefined to leave it.
+ *
+ * @param {string | null | undefined} iconName  the icon now (null: standard)
+ * @param {import('./freeType.js').PremiumExtrasStatus} status
+ * @returns {null | undefined}
+ */
+export function appIconAfterPlanChange(iconName, status) {
+  return status === 'ended' && typeof iconName === 'string' && iconName ? null : undefined;
 }
