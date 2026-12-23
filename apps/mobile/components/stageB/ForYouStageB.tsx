@@ -77,9 +77,8 @@ function reasonLine(reason: ForYouReason) {
   return reasonText(reason, F.reason);
 }
 
-// Books and games join For You on the web first; the iPhone screen keeps its
-// three chips until it can save and open them (its own PR).
-const FILTERS = FOR_YOU_FILTERS.filter(id => id !== 'book' && id !== 'game');
+// All, Movies, TV, Anime, then Books and Games (core FOR_YOU_FILTERS), as on web.
+const FILTERS = FOR_YOU_FILTERS;
 
 export default function ForYouStageB() {
   const insets = useSafeAreaInsets();
