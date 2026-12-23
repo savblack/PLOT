@@ -7,6 +7,7 @@ import {
   HOME_UP_NEXT_LIMIT, HOME_UP_NEXT_MIXED_LIMIT, homeMediaCount, homeMediaReleases, homeMediaUpNext, homeUpNextMixed, mergeReleases,
 } from '../../homeStageB.js';
 import { typeAccess } from '../../freeType.js';
+import { HOME_STAGE_B } from '../../copy/homeStageB.js';
 
 const libRow = (id, kind, status = 'in_progress', extra = {}) => ({
   id: `lib-${id}`,
@@ -28,6 +29,10 @@ test('homeMediaUpNext shapes what is under way like a Library poster', () => {
   assert.equal(rows[0].mediaItemId, 'item-1');
   assert.equal(rows[0].coverUrl, 'https://covers.example/1.jpg');
   assert.equal(rows[0].meta, 'Book · Reading');
+  assert.equal(rows[0].kindLabel, 'Book');
+  assert.equal(rows[0].status, 'Reading');
+  assert.equal(HOME_STAGE_B.upNext.mediaMeta(rows[0].status, rows[0].percent), 'Reading · 42%');
+  assert.equal(HOME_STAGE_B.upNext.mediaMeta(rows[1].status, rows[1].percent), 'Playing');
 });
 
 test('homeMediaUpNext marks media the free plan keeps read-only', () => {

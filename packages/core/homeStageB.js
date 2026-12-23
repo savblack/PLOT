@@ -13,6 +13,8 @@
 
 import { pickKind, PICK_TARGET } from './onboardingPick5.js';
 import { continueShelf, libraryCard, releaseDay } from './mediaShelves.js';
+import { statusLabel } from './mediaCatalog.js';
+import { CATALOG_SEARCH } from './copy/searchPalette.js';
 import { hidesTrackControls, typeGroupFor } from './freeType.js';
 
 /** @typedef {'titles' | 'services' | 'alerts'} HomeSetupStepId */
@@ -497,6 +499,8 @@ export function upNextText(row, detail, { isNew, kinds, copy }) {
  * @property {string} title
  * @property {string | null} coverUrl the whole address, drawn as the same upright poster as a movie
  * @property {string} meta "Book · Reading", the kind and status (libraryCard)
+ * @property {string} kindLabel "Book", the word for what it is (the eyebrow)
+ * @property {string} status "Reading", the status in the kind's own word
  * @property {number | null} percent how far through, when it can be known
  * @property {boolean} readOnly the free plan keeps something else, so no write controls
  */
@@ -520,6 +524,8 @@ export function homeMediaUpNext(rows, { access = null } = {}) {
       title: card.title,
       coverUrl: card.coverUrl,
       meta: card.meta,
+      kindLabel: CATALOG_SEARCH.kind[card.kind] ?? '',
+      status: statusLabel(card.kind, row.status) ?? '',
       percent,
       readOnly: hidesTrackControls(access, card.kind ?? ''),
     };
