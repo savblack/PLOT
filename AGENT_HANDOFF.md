@@ -1,30 +1,26 @@
-# media-home-core: books, games and anime on Home (core rules)
+# media-home-web: books, games and anime on web Home and Search
 
 Status: active
 Owner: Claude (subagent of the 23 Dec "finish website and app" thread)
-Branch: agent/2026-12-23-media-home-core
-Worktree: ~/Developer/PLOT-worktrees/2026-12-23-media-home-core
+Branch: agent/2026-12-23-media-home-web (stacked on agent/2026-12-23-media-home-core, #2110)
+Worktree: ~/Developer/PLOT-worktrees/2026-12-23-media-home-web
 Updated: 2026-12-23
 
 ## Goal
-Phase 2 of /Users/savannahblack/.bb/thread-storage/thr_5sp6hf7a2j/books-games-home-proposal.md:
-core rules for one mixed Up next shelf, saved books/games in Out this week,
-the `mediaCount` signal for the "Add a book or game" tip, a shared library
-read, and Books/Games chips for Search (SEARCH_MEDIA_KINDS).
-
-## Owner decisions (23 Dec 2026)
-One mixed Up next shelf; one Anime filter for TMDB anime and AniList; no
-welcome line on Home (changed: no body copy around the greeting).
+Phase 3 of the books/games proposal on web: one mixed Up next shelf, saved
+books and games in Out this week, `mediaCount` for the "Add a book or game"
+tip (opens Search on Books, or Games when only games are kept), and Books and
+Games chips on Search.
 
 ## Done
-- packages/core/mediaLibrary.js: loadMediaLibraryShared + forgetMediaLibrary (forgotten on writes).
-- packages/core/useMediaLibrary.js: optional userId shares the read.
-- packages/core/homeStageB.js: homeMediaUpNext, homeUpNextMixed, homeMediaReleases, mergeReleases, homeMediaCount.
-- packages/core/searchStageB.js: SEARCH_MEDIA_KINDS, searchRowChip, searchKindFromParam, searchKindHasTrending.
-- Tests: homeStageBMedia.test.js, mediaLibrary.test.js, searchStageB.test.js.
+HomeStageB.jsx, HomeStageBView.jsx, AppHintCard.jsx, SearchStageB.jsx,
+SearchStageBView.jsx (+css), LibraryStageB.jsx (shared read), core icons
+book and game, stories (MixedUpNext, BooksAndGamesChips).
 
 ## Checks
-pnpm run check (pass), core unit tests 2220 pass, copy:check, core:check, mobile typecheck, edge:check (pass).
+pnpm run check pass; storybook tests for Home, Search, AppHintCard, Library pass;
+web and core unit tests pass; scripts/tests/titlePageIndexWrite.test.mjs fails
+on main too (pre-existing, not this change); copy:check, core:check, mobile typecheck pass.
 
 ## Next
-Web PR and iPhone PR stack on this branch.
+Before/after screenshots from a signed-in Staging session; delete this file before ready.

@@ -14,7 +14,11 @@ import {
   countOwnTitles, deriveHomeSetup, episodesOutToday, greetingPart, homeDateLine, homeForYouPicks,
   homeSetupKey, homeStageBMode, homeUpNextRows, outThisWeek, parseHomeSetup, railTitles, runtimeLabel,
   savedSeed, serialiseHomeSetup, serviceForTitle, serviceNames, upNextText, weekdayShort,
+  HOME_UP_NEXT_MIXED_LIMIT, homeMediaCount, homeMediaReleases, homeMediaUpNext, homeUpNextMixed, mergeReleases,
 } from '@plot/core/homeStageB.js';
+import { useMediaLibrary } from '@plot/core/useMediaLibrary.js';
+import { mediaItemPath } from '@plot/core/navigation.js';
+import { CATALOG_SEARCH } from '@plot/core/copy/searchPalette.js';
 import { useHomeRailSources, useHomeUpNextDetails, useQuickAddSearch } from '@plot/core/useHomeStageB.js';
 import { useHomeSetupAlerts } from '@plot/core/useHomeSetupAlerts.js';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
@@ -40,7 +44,7 @@ const getTVDetails = (id) => tmdb.getTVDetails(id);
 const NO_SERVICES = [];
 
 export default function HomeStageB() {
-  const { openPanel, openSearch, watchlist, watching, reminders, history, profile, user, refreshProfile, navigateTo, uiPrefs, screenReadOnly } = useApp();
+  const { openPanel, openSearch, watchlist, watching, reminders, history, profile, user, refreshProfile, navigateTo, uiPrefs, screenReadOnly, planAccess } = useApp();
   // Movies and TV are read-only on this person's free plan (core/freeType.js
   // hidesTrackControls, through the app's own read): every button here that
   // saves or marks one is left out, and one line says why.
@@ -96,18 +100,27 @@ export default function HomeStageB() {
     setAddBusy(null);
   }, [watchlist]);
 
+  /* ── Books, games and anime ── */
+  // The same read the Library makes, shared with it (useMediaLibrary userId),
+  // so opening Home then the Library is one request.
+  const media = useMediaLibrary({ signedIn: Boolean(userId), userId });
+
   /* ── Up next ── */
   const { events } = useCalendar(watchlist.items, watching.items, watching.fetchSeason, reminders.reminders, { ready: listsReady });
   const { items: continueItems } = useContinueWatching(watching.items, getTVDetails);
-  const upNextBase = useMemo(
-    () => homeUpNextRows({ continueItems, watching: watching.items, watchlist: watchlist.items }),
-    [continueItems, watching.items, watchlist.items],
-  );
+  // One shelf for everything under way (Savannah, 23 Dec 2026): shows, and
+  // books, games and anime taking turns, then what is saved and not started.
+  const upNextMixed = useMemo(() => homeUpNextMixed({
+    screenRows: homeUpNextRows({ continueItems, watching: watching.items, watchlist: watchlist.items, limit: HOME_UP_NEXT_MIXED_LIMIT }),
+    mediaRows: homeMediaUpNext(media.rows, { access: planAccess }),
+    access: planAccess,
+  }), [continueItems, watching.items, watchlist.items, media.rows, planAccess]);
+  // Only the movie and TV rows on the shelf have TMDB details to fetch.
+  const upNextBase = useMemo(() => upNextMixed.filter(row => row.source !== 'media'), [upNextMixed]);
   const upNextDetails = useHomeUpNextDetails(upNextBase, { tmdb, region, services });
-  const upNextRows = useMemo(() => upNextBase.map(row => ({
-    ...row,
-    ...upNextText(row, upNextDetails.get(row.key), { isNew, kinds: KINDS, copy: H.upNext }),
-  })), [upNextBase, upNextDetails, isNew]);
+  const upNextRows = useMemo(() => upNextMixed.map(row => (row.source === 'media'
+    ? { ...row, eyebrow: row.kindLabel, meta: H.upNext.mediaMeta(row.status, row.percent), progress: row.percent == null ? null : row.percent / 100 }
+    : { ...row, ...upNextText(row, upNextDetails.get(row.key), { isNew, kinds: KINDS, copy: H.upNext }) })), [upNextMixed, upNextDetails, isNew]);
   const [markBusy, setMarkBusy] = useState(/** @type {string | null} */ (null));
   const [markFailed, setMarkFailed] = useState(false);
   const markRow = useCallback(async (row) => {
@@ -232,14 +245,18 @@ export default function HomeStageB() {
   const releases = useMemo(() => {
     if (mode !== 'returning') return null;
     const names = serviceNames(services);
+    // Saved books, games and anime out this week sit with the movies and shows, by day.
+    const cards = mergeReleases(outThisWeek(events, todayStr), homeMediaReleases(media.rows, todayStr));
     return {
-      cards: outThisWeek(events, todayStr).map(card => ({ ...card, meta: H.outThisWeek.meta(KINDS[card.kind], card.label, weekdayShort(card.date)) })),
+      cards: cards.map(card => (card.source === 'media'
+        ? { ...card, kindLabel: CATALOG_SEARCH.kind[card.kind], meta: H.outThisWeek.meta(CATALOG_SEARCH.kind[card.kind], '', weekdayShort(card.date)) }
+        : { ...card, kindLabel: KINDS[card.kind], meta: H.outThisWeek.meta(KINDS[card.kind], card.label, weekdayShort(card.date)) })),
       sub: names.length ? H.outThisWeek.subServices(names) : H.outThisWeek.subPlain,
       seeAll: titleForView('calendar'),
       onSeeAll: () => navigateTo('calendar'),
-      onOpen: (card) => openPanel(card.tmdbId, card.mediaType, 'home_out_this_week'),
+      onOpen: (card) => (card.source === 'media' ? navigate(mediaItemPath(card.mediaItemId)) : openPanel(card.tmdbId, card.mediaType, 'home_out_this_week')),
     };
-  }, [mode, services, events, todayStr, navigateTo, openPanel]);
+  }, [mode, services, events, todayStr, media.rows, navigate, navigateTo, openPanel]);
 
   /* ── Greeting ── */
   const head = useMemo(() => {
@@ -274,7 +291,7 @@ export default function HomeStageB() {
         notice={<>
           <TrialStageBNotice />
           {screenReadOnly && <ReadOnlyLine className="read-only-line" text={FREE_PLAN.readOnly.screen} />}
-          <AppHintCard settled={settled} titlesCount={titlesCount} setupShowing={isNew} alerts={alerts} />
+          <AppHintCard settled={settled} titlesCount={titlesCount} mediaCount={homeMediaCount(media)} setupShowing={isNew} alerts={alerts} />
         </>}
         head={head}
         kinds={KINDS}
@@ -294,7 +311,7 @@ export default function HomeStageB() {
           sub: isNew ? H.upNext.subNew(titlesCount) : H.upNext.subReturning,
           seeAll: titleForView('my-lists'),
           onSeeAll: isNew ? undefined : () => navigateTo('my-lists'),
-          onOpen: (row) => openPanel(row.tmdbId, row.mediaType, 'home_up_next'),
+          onOpen: (row) => (row.source === 'media' ? navigate(mediaItemPath(row.mediaItemId)) : openPanel(row.tmdbId, row.mediaType, 'home_up_next')),
           onMark: canSave ? markRow : null,
           busyKey: markBusy,
           failed: markFailed,
