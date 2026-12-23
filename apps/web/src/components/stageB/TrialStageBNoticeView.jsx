@@ -4,7 +4,9 @@
 //
 // One card, two uses. On Home it says where the 14 days stand: a plain note on
 // the first day, then a reminder with See Premium and Not now from four days
-// out. On a page whose controls are hidden it says the page is read-only.
+// out. It spans Home's column on the sage tint (Savannah, 23 Dec 2026). On a
+// page whose controls are hidden it says the page is read-only, and stays the
+// plain cream card: a locked page is not the good news sage stands for.
 //
 // Mobile: not built yet (the live question is apps/mobile/components/FreePlanChoice.tsx).
 import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
@@ -27,7 +29,7 @@ const R = TRIAL_STAGE_B.readOnly;
 export default function TrialStageBNoticeView({ stage, daysLeft = 0, onSeePremium, onDismiss }) {
   const text = stage === 'days' ? { title: N.days.title(daysLeft), body: N.days.body(daysLeft) } : N[stage];
   return (
-    <section className="tr-notice" aria-label={N.label}>
+    <section className="tr-notice tr-notice--trial" aria-label={N.label}>
       <h2 className="tr-notice-title"><Icon name="spark" filled size={18} /><span>{text.title}</span></h2>
       <p className="tr-notice-body">{text.body}</p>
       {trialNoticeCanDismiss(stage) && (

@@ -39,34 +39,6 @@
 .sbn-item svg { flex-shrink: 0; }
 .sbn-item:hover { color: var(--text-primary); }
 
-.sbn-round {
-  position: relative;
-  box-sizing: border-box;
-  width: 40px;
-  height: 40px;
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: none;
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  color: var(--text-primary);
-  cursor: pointer;
-  text-decoration: none;
-}
-.sbn-round:hover { background: var(--surface-raised); }
-.sbn-round.is-active { color: var(--accent-text); }
-.sbn-dot {
-  position: absolute;
-  top: 8px;
-  right: 9px;
-  width: 8px;
-  height: 8px;
-  border-radius: var(--radius-pill);
-  background: var(--accent);
-  box-shadow: 0 0 0 2px var(--surface);
-}
 .sbn-top :is(a, button):focus-visible, .sbn-tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* The account: the avatar is the trigger, the menu opens below it. */

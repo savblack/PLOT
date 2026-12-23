@@ -217,6 +217,20 @@ test('a control outline can be seen: borderControl is at least 3:1 on every grou
   }
 });
 
+// The sage card ground (Home's 14-day note) carries --text-primary, title and
+// body, so it is held to 4.5:1 in every theme. Each variant sets its own, so a
+// family never inherits the default's green onto a ground it was not made for.
+test('text on the sage card ground clears 4.5:1 in every theme', () => {
+  const sets = [['default', 'light', { ...colors.light }], ['default', 'dark', { ...colors.light, ...colors.dark }],
+    ...VARIANTS.map(([id, mode]) => [id, mode, variant(id, mode)])];
+  for (const [id, mode, set] of sets) {
+    const ratio = contrast(set.textPrimary, set.accentSecondaryTint);
+    assert.ok(ratio >= 4.5, `${id} ${mode}: textPrimary on accentSecondaryTint is ${ratio.toFixed(2)}:1`);
+  }
+  assert.ok('accentSecondaryTint' in colors.dark);
+  for (const [id, mode] of VARIANTS) assert.equal(typeof themeFamilyVariants[id][mode].accentSecondaryTint, 'string', `${id}.${mode}`);
+});
+
 test('every variant carries its own accent set and rating', () => {
   for (const [id, mode] of VARIANTS) {
     const c = themeFamilyVariants[id][mode];
