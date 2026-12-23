@@ -73,28 +73,78 @@ export async function searchBooks(q: string): Promise<Item[]> {
 }
 
 /**
+ * Whether Open Library's subjects mark a book as explicit: erotica, smut,
+ * "dark romance" and the like. For You never suggests one (Savannah's rule for
+ * picks, 23 Dec 2026). Subjects are what readers and publishers tagged, so a
+ * part of one counts ("Fiction, erotica, general"), except the words that are
+ * only explicit on their own ("Spicy", not "Spicy food").
+ * @param subjects a search doc's `subject`
+ */
+export function adultBookSubjects(subjects: unknown): boolean {
+  if (!Array.isArray(subjects)) return false;
+  return subjects.some((raw) => {
+    if (typeof raw !== 'string') return false;
+    const subject = raw.toLowerCase().replace(/\s+/g, ' ').trim();
+    return ADULT_SUBJECT_EXACT.has(subject) || ADULT_SUBJECT_PARTS.some((part) => subject.includes(part));
+  });
+}
+const ADULT_SUBJECT_PARTS = [
+  'erotica', 'erotic fiction', 'erotic literature', 'erotic romance', 'erotic stories', 'smut', 'dark romance',
+  'spicy romance', 'bdsm', 'pornograph', 'sexually explicit', 'explicit sex', 'explicit content', 'anal sex', 'non-consent',
+];
+const ADULT_SUBJECT_EXACT = new Set(['erotic', 'spicy', 'adult content', '18+']);
+
+// A few more than wanted, so a list with an explicit book in it is still full.
+const ADULT_SPARE = 6;
+
+// Two explicit books among an author's best-known works make the author one
+// For You does not suggest at all: their untagged books are usually the same
+// (checked against Open Library, 23 Dec 2026).
+const ADULT_AUTHOR_BOOKS = 2;
+
+/**
  * "More by" an author, for For You picks (catalog-search `picks`): their
- * best-known works, most shelved first. Not a person waiting on a search box,
- * so no second try.
+ * best-known works, most shelved first, never an explicit one, and nothing by
+ * an author whose works are mostly tagged explicit. Not a person waiting on a
+ * search box, so no second try.
  */
 export async function booksByAuthor(name: string, limit = 6): Promise<Item[]> {
-  return (await openLibraryDocs(name, limit, TIMEOUT_MS, false, 'author')).map(normalizeOpenLibraryBook).filter(Boolean);
+  const docs = await openLibraryDocs(name, limit + ADULT_SPARE, TIMEOUT_MS, false, 'author');
+  const flagged = docs.filter((doc) => adultBookSubjects(doc?.subject));
+  if (flagged.length >= ADULT_AUTHOR_BOOKS) return [];
+  return docs.filter((doc) => !flagged.includes(doc)).map(normalizeOpenLibraryBook).filter(Boolean).slice(0, limit);
 }
 
 /**
  * What people are reading this week on Open Library, for For You picks when
- * nobody's taste is known yet. Its works carry the same fields a search doc
- * does, so they map the same way.
+ * nobody's taste is known yet, never an explicit one. The trending list
+ * carries no subjects, so they come from one search for those works; if that
+ * fails the list fails too, rather than going out unchecked. Its works carry
+ * the same fields a search doc does, so they map the same way.
  */
 export async function trendingBooks(limit = 12): Promise<Item[]> {
-  const res = await fetch(`https://openlibrary.org/trending/weekly.json?limit=${limit}`, {
+  const res = await fetch(`https://openlibrary.org/trending/weekly.json?limit=${limit + ADULT_SPARE}`, {
     headers: { 'User-Agent': userAgent() },
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (!res.ok) throw new Error(`openlibrary trending ${res.status}`);
   const body = await res.json();
-  const works = Array.isArray(body?.works) ? body.works : [];
-  return works.slice(0, limit).map(normalizeOpenLibraryBook).filter(Boolean);
+  // deno-lint-ignore no-explicit-any
+  const works: any[] = (Array.isArray(body?.works) ? body.works : []).filter((w: any) => OPENLIBRARY_WORK_KEY.test(String(w?.key ?? '')));
+  if (!works.length) return [];
+  const subjectsOf = await workSubjects(works.map((w) => w.key));
+  return works
+    .filter((w) => subjectsOf.has(w.key) && !adultBookSubjects(subjectsOf.get(w.key)))
+    .map(normalizeOpenLibraryBook).filter(Boolean).slice(0, limit);
+}
+
+const OPENLIBRARY_WORK_KEY = /^\/works\/OL\d+W$/;
+
+/** Each work's subjects, in one search. A work missing from the answer is left out (unchecked). */
+async function workSubjects(keys: string[]): Promise<Map<string, unknown>> {
+  const docs = await openLibraryDocs(`key:(${keys.map((k) => `"${k}"`).join(' OR ')})`, keys.length);
+  // deno-lint-ignore no-explicit-any
+  return new Map(docs.map((doc: any) => [String(doc?.key ?? ''), doc?.subject ?? []]));
 }
 
 export const MAX_ISBNS = 20;

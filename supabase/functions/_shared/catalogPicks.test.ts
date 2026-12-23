@@ -1,6 +1,7 @@
 import { assertEquals } from 'jsr:@std/assert@1';
 import { assertRejects } from 'jsr:@std/assert@1';
-import { batched, collectPicks, onceAdmit, PICKS_MAX, type PicksSources, RateLimited, readPicksRequest, withIds } from './catalogPicks.ts';
+import { batched, collectPicks, onceAdmit, PICKS_MAX, type PicksSources, RateLimited, readPicksRequest } from './catalogPicks.ts';
+import { catalogIds, forgetCatalogIds, picksSources } from './catalogPicks.ts';
 import { createLoadingCache } from './ttlCache.ts';
 
 // The suite runs with no permissions; nothing here reaches a provider. Every
@@ -119,14 +120,79 @@ Deno.test('the allowance is counted once, however many sources ask', async () =>
   assertEquals(refused, 1);
 });
 
-Deno.test('a failed catalog write fails the load instead of answering nothing', async () => {
+/** A stand-in for the service client: records every call; reads answer `held`, writes echo ids. */
+function fakeAdmin({ held = [] as any[], readError = null as any, writeError = null as any } = {}) {
+  const calls: string[] = [];
+  let next = 0;
   const admin = {
-    from: () => ({ upsert: () => ({ select: () => Promise.resolve({ data: null, error: { message: 'made-up failure' } }) }) }),
+    from: (table: string) => ({
+      select: () => {
+        const filters: Record<string, string[]> = {};
+        const query: any = {
+          in: (column: string, values: string[]) => { filters[column] = values; return query; },
+          then: (resolve: any) => {
+            calls.push(`read ${table}`);
+            const rows = held.filter((r) => (filters.source ?? []).includes(r.source) && (filters.source_id ?? []).includes(r.source_id));
+            return Promise.resolve(readError ? { data: null, error: readError } : { data: rows, error: null }).then(resolve);
+          },
+        };
+        return query;
+      },
+      upsert: (rows: any[]) => {
+        calls.push(`write ${table} ${Array.isArray(rows) ? rows.length : 1}`);
+        const answer = writeError ? { data: null, error: writeError }
+          : { data: (Array.isArray(rows) ? rows : [rows]).map((r) => ({ id: `new-${(next += 1)}`, source: r.source, source_id: r.source_id })), error: null };
+        return { select: () => Promise.resolve(answer), then: (resolve: any) => Promise.resolve({ error: writeError }).then(resolve) };
+      },
+    }),
   };
-  const book = { kind: 'book', group: 'books', source: 'openlibrary', sourceId: 'OL1W', title: 'Made-up', externalIds: {}, extension: {} };
-  await assertRejects(() => withIds(admin, [book]), Error, 'catalog write failed');
-  // Nothing to write is not a failure.
-  assertEquals(await withIds(admin, []), []);
+  return { admin, calls };
+}
+const made = (source: string, sourceId: string, kind = 'book') => ({
+  kind, group: kind === 'game' ? 'games' : 'books', source, sourceId, title: `Made-up ${sourceId}`, description: null, externalIds: {}, extension: {},
+});
+
+Deno.test('catalog ids: rows the catalog holds are read, not written, and a warm call costs nothing', async () => {
+  forgetCatalogIds();
+  const { admin, calls } = fakeAdmin({ held: [{ id: 'held-1', source: 'openlibrary', source_id: 'OL1W' }] });
+  const first = await catalogIds(admin, [made('openlibrary', 'OL1W'), made('openlibrary', 'OL2W'), made('igdb', '7', 'game')]);
+  assertEquals(first.map((i) => i.id), ['held-1', 'new-1', 'new-2']);
+  // One read, then one write of the two rows it did not hold (plus their details rows).
+  assertEquals(calls, ['read media_items', 'write media_items 2', 'write media_book 1', 'write media_game 1']);
+  calls.length = 0;
+  const again = await catalogIds(admin, [made('openlibrary', 'OL1W'), made('igdb', '7', 'game')]);
+  assertEquals(again.map((i) => i.id), ['held-1', 'new-2']);
+  assertEquals(calls, []);
+});
+
+Deno.test('catalog ids: a failed read writes nothing, and a failed write leaves the item without an id', async () => {
+  forgetCatalogIds();
+  const reading = fakeAdmin({ readError: { message: 'made-up' } });
+  await assertRejects(() => catalogIds(reading.admin, [made('openlibrary', 'OL3W')]), Error, 'catalog read failed');
+  assertEquals(reading.calls, ['read media_items']);
+  const writing = fakeAdmin({ writeError: { message: 'made-up' } });
+  const out = await catalogIds(writing.admin, [made('openlibrary', 'OL4W')]);
+  assertEquals(out[0].id, null);
+  // Nothing to do is no call at all.
+  const idle = fakeAdmin();
+  assertEquals(await catalogIds(idle.admin, []), []);
+  assertEquals(idle.calls, []);
+});
+
+Deno.test('picks get their catalog ids in one go, and a kind left with none is failed', async () => {
+  const asked: number[] = [];
+  const sources = fakeSources({
+    authorBooks: () => Promise.resolve([made('openlibrary', 'OL5W'), made('openlibrary', 'OL6W')]),
+    popular: (kind) => Promise.resolve(kind === 'game' ? [made('igdb', '9', 'game')] : []),
+    identify: (items) => {
+      asked.push(items.length);
+      return Promise.resolve(items.map((one) => ({ ...one, id: one.kind === 'game' ? null : `id-${one.sourceId}` })));
+    },
+  });
+  const answer = await collectPicks({ games: [], anime: [], authors: ['A. Writer'], screen: [], popular: ['game'] }, sources);
+  assertEquals(asked, [3]);
+  assertEquals(answer.picks.map((p) => p.item.id), ['id-OL5W', 'id-OL6W']);
+  assertEquals(answer.failed, ['game']);
 });
 
 Deno.test('two calls for the same new seed at once ask the provider once', async () => {
@@ -171,4 +237,29 @@ Deno.test('one call over its allowance does not refuse another call waiting on t
   const error = await second.then(() => null, (e) => e);
   assertEquals(error instanceof RateLimited, false);
   assertEquals(error?.message, 'picks load failed');
+});
+
+// Rows shaped like IGDB's answers (`similar_games` ids, then games with `themes`); 42 is Erotic.
+Deno.test('a game IGDB tags Erotic is never a similar or popular pick', async () => {
+  const queries: string[] = [];
+  const igdb = {
+    fields: 'fields name',
+    gamesOnly: 'version_parent = null',
+    normalize: (g: any) => ({ kind: 'game', group: 'games', source: 'igdb', sourceId: String(g.id), title: g.name, externalIds: {}, extension: {} }),
+    ask: (query: string) => {
+      queries.push(query);
+      if (query.startsWith('fields similar_games')) return Promise.resolve([{ id: 900001, similar_games: [900002, 900003] }]);
+      return Promise.resolve([
+        { id: 900002, name: 'Made-up Quest', themes: [1, 17] },
+        { id: 900003, name: 'Made-up Erotic Game', themes: [42] },
+      ]);
+    },
+  };
+  const { admin } = fakeAdmin();
+  const sources = picksSources(admin, () => Promise.resolve(true), igdb);
+  const similar = await sources.similarGames(['900001']);
+  assertEquals((similar.get('900001') ?? []).map((g) => g.title), ['Made-up Quest']);
+  const popular = await sources.popular('game');
+  assertEquals(popular.map((g) => g.title), ['Made-up Quest']);
+  assertEquals(queries.at(-1)?.includes('themes != (42)'), true);
 });

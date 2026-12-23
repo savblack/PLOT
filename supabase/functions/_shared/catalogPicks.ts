@@ -14,20 +14,26 @@
  *   AniList's trending anime).
  *
  * Cost, on a database on the free plan:
- * - Every answer is kept in this isolate's memory (SEED_TTL_MS, POPULAR_TTL_MS),
- *   items already written to the catalog with their ids, so a repeat costs no
- *   provider request and no database write. The apps also keep the answer on
- *   the device for a day.
+ * - Every provider answer is kept in this isolate's memory (SEED_TTL_MS,
+ *   POPULAR_TTL_MS), so a repeat costs no provider request. The apps also keep
+ *   the answer on the device for a day.
+ * - Catalog ids are worked out once per call, for the picks actually returned
+ *   (catalogIds): ids this isolate already knows cost nothing, the rest are
+ *   one read, and only rows the catalog does not hold yet are written, in one
+ *   upsert (plus one per kind for its details row). A pick needs its row: the
+ *   apps open and save it by that id.
  * - A provider is asked only on a miss, and the caller's allowance
  *   (admit_catalog_search_request) is counted at most once per call however
  *   many providers that miss reaches (`onceAdmit`). A call answered wholly
  *   from memory counts nothing.
- * - The only writes are the catalog upsert (cacheItems) and, through
- *   alsoAs.ts, its stored "Also as" answer.
+ * - The only writes are those new catalog rows and, through alsoAs.ts, its
+ *   stored "Also as" answer.
  *
  * No adult title: AniList is asked for none and normalizeAnilistMedia drops
  * any it still flags; a game IGDB tags with the Erotic theme is dropped here;
- * alsoAs.ts never links an adult movie or show.
+ * a book Open Library's subjects mark as explicit is dropped in
+ * catalogBooks.ts (adultBookSubjects); alsoAs.ts never links an adult movie
+ * or show.
  */
 import { reportError } from './posthogLog.ts';
 import { createLoadingCache, type LoadingCache } from './ttlCache.ts';
@@ -126,11 +132,14 @@ export class RateLimited extends Error {
 }
 
 /**
- * Where picks come from. Each returns items that already carry their catalog
- * `id`. A source may throw RateLimited (the whole answer is then refused) or
- * any other error (that kind is listed in `failed`).
+ * Where picks come from. A source may throw RateLimited (the whole answer is
+ * then refused) or any other error (that kind is listed in `failed`). Items
+ * come back as the provider gave them; `identify` then gives the ones that
+ * will be returned their catalog `id`, in one go (items that already carry
+ * one keep it). Without `identify` an item must carry its id already.
  */
 export type PicksSources = {
+  identify?(items: Item[]): Promise<Item[]>;
   similarGames(ids: string[]): Promise<Map<string, Item[]>>;
   animeRecommendations(ids: string[]): Promise<Map<string, Item[]>>;
   authorBooks(name: string): Promise<Item[]>;
@@ -193,7 +202,7 @@ export async function collectPicks(request: PicksRequest, sources: PicksSources)
     return { picks: [], failed: [], rateLimited: true };
   }
   const failed = new Set<string>();
-  const picks: Pick[] = [];
+  const candidates: Array<{ pick: Pick; kind: string }> = [];
   const seen = new Set<string>();
   settled.forEach((outcome, index) => {
     if (outcome.status === 'rejected') {
@@ -202,14 +211,47 @@ export async function collectPicks(request: PicksRequest, sources: PicksSources)
       return;
     }
     for (const pick of outcome.value.picks()) {
-      const id = pick.item?.id;
-      if (typeof id !== 'string' || !id || seen.has(id) || picks.length >= PICKS_MAX) continue;
-      seen.add(id);
-      picks.push(pick);
+      const key = itemKey(pick.item);
+      if (!key || seen.has(key) || candidates.length >= PICKS_MAX) continue;
+      seen.add(key);
+      candidates.push({ pick, kind: kinds[index] });
     }
   });
+
+  // Only what will be returned gets a catalog id, in one go.
+  let identified: Item[] = candidates.map((c) => c.pick.item);
+  if (sources.identify && candidates.some((c) => !hasId(c.pick.item))) {
+    try {
+      identified = await sources.identify(identified);
+    } catch (reason) {
+      reportError('catalog-search', '[catalog-search] picks catalog ids failed', String(reason));
+      identified = identified.map((item) => (hasId(item) ? item : { ...item, id: null }));
+    }
+  }
+  const picks: Pick[] = [];
+  const kept = new Set<string>();
+  const lost = new Set<string>();
+  candidates.forEach(({ pick, kind }, index) => {
+    const item = identified[index];
+    if (!hasId(item)) { lost.add(kind); return; }
+    if (kept.has(item.id)) return;
+    kept.add(item.id);
+    picks.push({ ...pick, item });
+  });
+  // A kind whose every pick came back without an id could not be stored: it
+  // failed this time, and the next call tries again.
+  for (const kind of lost) if (!picks.some((p) => kindOfPick(p) === kind)) failed.add(kind);
   return { picks, failed: [...failed] };
 }
+
+const hasId = (item: Item) => typeof item?.id === 'string' && item.id.length > 0;
+/** One key per catalog entry: its id when it has one, else where it came from. */
+function itemKey(item: Item): string | null {
+  if (hasId(item)) return `id:${item.id}`;
+  if (item?.source && item?.sourceId != null) return `${item.source}:${item.sourceId}`;
+  return null;
+}
+const kindOfPick = (pick: Pick) => (pick.item?.kind === 'manga' ? 'anime' : pick.item?.kind);
 
 /**
  * Admit at most once: the first source that misses its memory asks, and every
@@ -307,16 +349,57 @@ export async function batched(
   return out;
 }
 
+/** Catalog ids this isolate has seen, so a warm call reads and writes nothing. */
+const knownIds = new Map<string, { id: string; at: number }>();
+const KNOWN_IDS_MAX = 5_000;
+
 /**
- * Provider items into the catalog, each with its id. Throws when the write
- * failed, so the load is not kept as an empty answer and its kind is listed
- * in `failed` (the next call tries again).
+ * Each item with its catalog id. Ids this isolate already knows cost nothing;
+ * the rest are looked up in one read, and only the rows the catalog does not
+ * hold yet are written (cacheItems: one upsert, and one per kind for its
+ * details). An item that could not be written comes back without an id.
+ * Throws when the read fails, so nothing is written blind.
  */
 // deno-lint-ignore no-explicit-any
-export async function withIds(admin: any, items: Item[]): Promise<Item[]> {
-  const cached = await cacheItems(admin, items, 'catalog-search');
-  if (cached.some((item: Item) => !(typeof item.id === 'string' && item.id))) throw new Error('catalog write failed');
-  return cached;
+export async function catalogIds(admin: any, items: Item[], now: () => number = Date.now): Promise<Item[]> {
+  const key = (item: Item) => `${item.source}:${item.sourceId}`;
+  const fresh = (k: string) => {
+    const hit = knownIds.get(k);
+    return hit && now() - hit.at < SEED_TTL_MS ? hit.id : null;
+  };
+  const remember = (k: string, id: string) => {
+    knownIds.delete(k);
+    knownIds.set(k, { id, at: now() });
+    while (knownIds.size > KNOWN_IDS_MAX) knownIds.delete(knownIds.keys().next().value as string);
+  };
+  const unknown = items.filter((item) => !hasId(item) && item?.source && item?.sourceId != null && !fresh(key(item)));
+  const unknownKeys = new Set(unknown.map(key));
+  if (unknown.length) {
+    const { data, error } = await admin.from('media_items').select('id, source, source_id')
+      .in('source', [...new Set(unknown.map((item) => String(item.source)))])
+      .in('source_id', [...new Set(unknown.map((item) => String(item.sourceId)))]);
+    if (error) throw new Error(`catalog read failed: ${error.message}`);
+    for (const row of data ?? []) {
+      const k = `${row.source}:${row.source_id}`;
+      if (unknownKeys.has(k) && typeof row.id === 'string') remember(k, row.id);
+    }
+    const missing = [...new Map(unknown.filter((item) => !fresh(key(item))).map((item) => [key(item), item])).values()];
+    if (missing.length) {
+      for (const item of await cacheItems(admin, missing, 'catalog-search')) {
+        if (hasId(item)) remember(key(item), item.id);
+      }
+    }
+  }
+  return items.map((item) => {
+    if (hasId(item)) return item;
+    const id = item?.source && item?.sourceId != null ? fresh(key(item)) : null;
+    return { ...item, id };
+  });
+}
+
+/** For tests: forget the ids this isolate has seen. */
+export function forgetCatalogIds() {
+  knownIds.clear();
 }
 
 /**
@@ -338,6 +421,7 @@ export function picksSources(
     .filter((g: any) => !(Array.isArray(g?.themes) && g.themes.includes(IGDB_EROTIC_THEME)))
     .map((g) => igdb!.normalize(g)).filter(Boolean);
   return {
+    identify: (items) => catalogIds(admin, items, now),
     similarGames: (ids) => batched(similarGameCache, ids, async (missing) => {
       if (!igdb) throw new Error('igdb not configured');
       await need();
@@ -357,24 +441,17 @@ export function picksSources(
       // games per seed that passed the filters.
       const kept = new Map(missing.map((id) => [id, (similarOf.get(id) ?? [])
         .map((g) => found.get(g)).filter(Boolean).slice(0, SIMILAR_GAMES_PER_SEED)]));
-      const toWrite = [...new Map([...kept.values()].flat().map((item: Item) => [String(item.sourceId), item])).values()];
-      const byId = new Map<string, Item>();
-      for (const item of await withIds(admin, toWrite)) byId.set(String(item.sourceId), item);
-      return new Map([...kept].map(([id, items]) => [id, items.map((item: Item) => byId.get(String(item.sourceId))).filter(Boolean)]));
+      return kept;
     }),
 
     animeRecommendations: (ids) => batched(animeRecCache, ids, async (missing) => {
       await need();
-      const bySeed = await anilistRecommendations(missing, ANIME_PER_SEED);
-      const stored = await withIds(admin, [...bySeed.values()].flat());
-      const byKey = new Map(stored.map((item: Item) => [`${item.source}:${item.sourceId}`, item]));
-      return new Map([...bySeed].map(([id, items]) => [id, items
-        .map((item: Item) => byKey.get(`${item.source}:${item.sourceId}`)).filter(Boolean)]));
+      return await anilistRecommendations(missing, ANIME_PER_SEED);
     }),
 
     authorBooks: (name) => through(authorCache, name.toLowerCase(), async () => {
       await need();
-      return withIds(admin, await booksByAuthor(name, BOOKS_PER_AUTHOR));
+      return await booksByAuthor(name, BOOKS_PER_AUTHOR);
     }),
 
     adaptedBooks: (seed) => through(adaptedCache, `${seed.kind}:${seed.tmdbId}`, async () => {
@@ -400,10 +477,10 @@ export function picksSources(
         const since = Math.floor(now() / 1000) - 3 * 365 * 86_400;
         const rows = await igdb.ask(`${igdb.fields},themes; where first_release_date > ${since} & total_rating_count > 0 & themes != (${IGDB_EROTIC_THEME}) & ${igdb.gamesOnly}; `
           + `sort total_rating_count desc; limit ${POPULAR_PER_KIND};`);
-        return withIds(admin, games(rows));
+        return games(rows);
       }
       await need();
-      return withIds(admin, kind === 'book' ? await trendingBooks(POPULAR_PER_KIND) : await anilistTrending(POPULAR_PER_KIND));
+      return kind === 'book' ? await trendingBooks(POPULAR_PER_KIND) : await anilistTrending(POPULAR_PER_KIND);
     }),
   };
 }
