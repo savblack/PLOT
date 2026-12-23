@@ -25,8 +25,8 @@ export const APP_HINTS = {
     // iPhone only: typing a sentence into search is the on-device Describe
     // search (describeSearch.js), which web does not have.
     'describe-search': {
-      title: 'Search by mood',
-      body: 'Type whatever you feel like, like \u201Csomething funny and short\u201D or \u201Ca cozy mystery,\u201D and Plot finds it.',
+      title: 'Describe it, Plot finds it',
+      body: '\u201CA feel-good movie for a rainy night\u201D or \u201Csomething funny and cozy.\u201D Let Plot figure it out for you.',
       action: 'Try it',
     },
     import: {
