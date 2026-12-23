@@ -18,11 +18,16 @@ import './HomeStageB.css';
 
 const H = HOME_STAGE_B;
 
-export function Cover({ path, title, kind, size = 'w342' }) {
+/**
+ * A poster. `path` is a TMDB poster path; `src` is a whole address, for a
+ * book, game or anime cover, drawn in the same upright frame.
+ */
+export function Cover({ path, src = null, title, kind, size = 'w342' }) {
+  const url = src || (path ? posterUrl(path, size) : null);
   return (
-    <span className={`hb-cover${path ? '' : ' hb-cover--bare'}`}>
-      {path
-        ? <img src={posterUrl(path, size)} alt="" loading="lazy" />
+    <span className={`hb-cover${url ? '' : ' hb-cover--bare'}`}>
+      {url
+        ? <img src={url} alt="" loading="lazy" />
         : <span className="hb-cover-title">{title}</span>}
       {kind && <span className="hb-kind">{kind}</span>}
     </span>
@@ -166,21 +171,24 @@ function SetupCard({ setup, kinds }) {
 }
 
 function UpNextCard({ row, upNext }) {
+  // A book, game or anime opens its own page, where progress is changed. A
+  // row the free plan keeps read-only has no check either.
+  const canMark = upNext.onMark && row.source !== 'media' && !row.readOnly;
   const label = row.mediaType === 'tv' && row.season && row.episode
     ? H.upNext.markEpisode(row.title, row.season, row.episode)
     : H.upNext.markWatched(row.title);
   return (
     <li className="hb-next">
       <button type="button" className="hb-next-open" onClick={() => upNext.onOpen(row)}>
-        <Cover path={row.posterPath} title="" size="w154" />
+        <Cover path={row.posterPath} src={row.coverUrl} title="" size="w154" />
         <span className="hb-next-body">
           <span className="hb-eyebrow hb-eyebrow--accent">{row.eyebrow}</span>
           <span className="hb-next-title">{row.title}</span>
           <span className="hb-next-meta">{row.meta}</span>
-          <span className="hb-bar" aria-hidden="true"><span style={{ width: `${Math.round(Math.max(0, Math.min(1, row.progress)) * 100)}%` }} /></span>
+          {row.progress != null && <span className="hb-bar" aria-hidden="true"><span style={{ width: `${Math.round(Math.max(0, Math.min(1, row.progress)) * 100)}%` }} /></span>}
         </span>
       </button>
-      {upNext.onMark && (
+      {canMark && (
         <button type="button" className="hb-check" onClick={() => upNext.onMark(row)} disabled={upNext.busyKey === row.key} aria-label={label}>
           <Icon name="check" size={18} strokeWidth={2.25} />
         </button>
@@ -195,7 +203,7 @@ export function PosterCard({ item, kind, meta, saved, onOpen, onToggleSave }) {
     <li className="hb-card">
       <div className="hb-card-art">
         <button type="button" className="hb-card-open" onClick={() => onOpen(item)} aria-label={H.forYou.open(title)}>
-          <Cover path={item.poster_path ?? item.posterPath} title={title} kind={kind} />
+          <Cover path={item.poster_path ?? item.posterPath} src={item.coverUrl} title={title} kind={kind} />
         </button>
         {onToggleSave && (
           <button type="button" className={`hb-badge${saved ? ' is-saved' : ''}`} onClick={() => onToggleSave(item)} aria-pressed={saved} aria-label={saved ? H.unsave(title) : H.save(title)}>
@@ -307,7 +315,7 @@ export default function HomeStageBView({ mode, head, kinds, setup, upNext, forYo
           <ShelfHeader id="hb-out-title" title={H.outThisWeek.title} sub={releases.sub} seeAll={releases.seeAll} onSeeAll={releases.onSeeAll} />
           <ul className="hb-rail">
             {releases.cards.map(card => (
-              <PosterCard key={card.key} item={{ id: card.tmdbId, media_type: card.mediaType, title: card.title, poster_path: card.posterPath }} kind={kinds[card.kind]} meta={card.meta} onOpen={() => releases.onOpen(card)} />
+              <PosterCard key={card.key} item={{ id: card.tmdbId, media_type: card.mediaType, title: card.title, poster_path: card.posterPath, coverUrl: card.coverUrl }} kind={card.kindLabel ?? kinds[card.kind]} meta={card.meta} onOpen={() => releases.onOpen(card)} />
             ))}
           </ul>
         </section>

@@ -8,7 +8,7 @@
 // "Describe search" (counted, with a free daily allowance) is on iPhone only
 // since 22 Dec 2026 (Savannah).
 import { useCallback, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { collectionPath, customListKey } from '@plot/core/listCollections.js';
 import { canCreateCustomList } from '@plot/core/premium.js';
 import SmartListStageBDialog from './SmartListStageBDialog.jsx';
@@ -17,7 +17,7 @@ import { tmdb } from '@plot/core/tmdb.js';
 import { useRecentSearches } from '@plot/core/useRecentSearches.js';
 import { useUnifiedSearch } from '@plot/core/useUnifiedSearch.js';
 import { describeSearchResult } from '@plot/core/search.js';
-import { countSearchKinds, filterSearchRows, searchRowMeta, searchRows } from '@plot/core/searchStageB.js';
+import { countSearchKinds, filterSearchRows, searchKindFromParam, searchRowMeta, searchRows } from '@plot/core/searchStageB.js';
 import { useSearchTrending } from '@plot/core/useSearchStageB.js';
 import { useSearchMatches } from '@plot/core/searchMatches.js';
 import { DEFAULT_REGION } from '@plot/core/regions.js';
@@ -43,7 +43,9 @@ export default function SearchStageB() {
   const [atCap, setAtCap] = useState(false);
   const hitCap = () => { setSavingRules(null); setAtCap(true); };
   const [query, setQuery] = useState('');
-  const [kind, setKind] = useState(/** @type {import('@plot/core/searchStageB.js').SearchKindFilter} */ ('all'));
+  // `/search?kind=book` opens on Books (the "Add a book or game" tip on Home).
+  const [params] = useSearchParams();
+  const [kind, setKind] = useState(() => searchKindFromParam(params.get('kind')));
 
   // The viewer's own titles lead the list, as they do in the palette.
   const library = useMemo(() => [

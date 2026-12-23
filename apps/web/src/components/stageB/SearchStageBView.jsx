@@ -15,7 +15,7 @@
 // Mobile: apps/mobile/app/(app)/search.tsx (same rules from @plot/core/searchStageB.js).
 import { useState } from 'react';
 import { SEARCH_STAGE_B } from '@plot/core/copy/searchStageB.js';
-import { SEARCH_KINDS } from '@plot/core/searchStageB.js';
+import { SEARCH_MEDIA_KINDS, searchKindHasTrending } from '@plot/core/searchStageB.js';
 import StateStageB from './StateStageB.jsx';
 import { titleForView } from '@plot/core/navigation.js';
 import Icon from '../Icon.jsx';
@@ -25,14 +25,14 @@ import SearchField from '../SearchField.jsx';
 import './SearchStageB.css';
 
 const S = SEARCH_STAGE_B;
-const KIND_ICON = { movie: 'film', tv: 'tv', anime: 'bolt' };
+const KIND_ICON = { movie: 'film', tv: 'tv', anime: 'bolt', book: 'book', game: 'game' };
 const RAIL_COUNT = 8;
 const MATCH_COUNT = 5;
 
 function KindChips({ kind, counts, onKind }) {
   return (
     <div className="sb-chips" role="radiogroup" aria-label={S.kindsLabel}>
-      {SEARCH_KINDS.map(id => (
+      {SEARCH_MEDIA_KINDS.map(id => (
         <button key={id} type="button" role="radio" aria-checked={kind === id} className={`sb-chip${kind === id ? ' is-on' : ''}${counts ? ' sb-chip--small' : ''}`} onClick={() => onKind(id)}>
           {counts ? S.kindCount(S.kinds[id], counts[id]) : S.kinds[id]}
         </button>
@@ -70,8 +70,13 @@ function Browse({ trending, kind, onKind, cards }) {
   const shown = all ? trending.items : trending.items.slice(0, RAIL_COUNT);
   // Nothing to browse without it: the one shared message and Try again.
   if (trending.failed) return <StateStageB kind="error" fill onAction={trending.retry} />;
+  // Books and Games have no trending list: one line says how to find one.
+  const findOnly = !searchKindHasTrending(kind);
   return (
     <>
+      {findOnly ? (
+        <p className="sb-find-prompt">{S.findPrompt[kind]}</p>
+      ) : (
       <section className="sb-section" aria-labelledby="sb-trending">
         <div className="sb-section-head">
           <h2 id="sb-trending" className="sb-section-title">{S.trending}</h2>
@@ -94,13 +99,14 @@ function Browse({ trending, kind, onKind, cards }) {
           </ul>
         )}
       </section>
+      )}
 
       <section className="sb-section" aria-labelledby="sb-browse">
         <div className="sb-section-head">
           <h2 id="sb-browse" className="sb-section-title">{S.browse}</h2>
         </div>
         <ul className="sb-tiles">
-          {SEARCH_KINDS.filter(id => id !== 'all').map(id => (
+          {SEARCH_MEDIA_KINDS.filter(id => id !== 'all').map(id => (
             <li key={id}>
               <button type="button" className={`sb-tile${kind === id ? ' is-on' : ''}`} onClick={() => onKind(id)} aria-pressed={kind === id}>
                 <Icon name={KIND_ICON[id]} size={22} />

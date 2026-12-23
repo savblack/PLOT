@@ -1,10 +1,16 @@
 // Stage B navigation (Figma "WebNav" and the phone tab bar, issue #1874): a
-// bar across the top with the wordmark, the destinations in a pill, and Search
-// and the account on the right. Notifications are in the account menu, with the
-// unread count as a chip on the avatar (Savannah, 18 Dec 2026). Phones keep the
-// wordmark, Search and account at the top and get the same destinations in a
-// floating glass bar at the bottom, icons only. Replaces the sidebar, the phone header,
-// the More drawer and the old tab bar.
+// bar across the top with the wordmark, the five destinations in a pill (Home,
+// Library, For You, Calendar, Search) and the account on the right.
+// Notifications are in the account menu, with the unread count as a chip on the
+// avatar (Savannah, 18 Dec 2026). Phones keep the wordmark and account at the
+// top and get the same five destinations in a floating glass bar at the bottom,
+// icons only. Replaces the sidebar, the phone header, the More drawer and the
+// old tab bar.
+//
+// Search went back into the pill on 23 Dec 2026 (Savannah: "add the search back
+// into the nav like it was previously"); the round Search button it replaced on
+// 18 Dec is gone, so there are never two Search buttons. Cmd/Ctrl+K still opens
+// the search palette from anywhere (App.jsx).
 //
 // Everything the sidebar's extra rows led to stays reachable: Settings, theme,
 // feedback, notifications and sign out are behind the avatar (AccountMenu).
@@ -26,13 +32,10 @@ function followLink(event, go) {
   go();
 }
 
-// Search is a round button next to the bell (Savannah, 18 Dec 2026), not one of the destinations.
-const NAV_ITEMS = STAGE_B_NAV_ITEMS.filter(item => item.id !== 'search');
-
 function NavLinks({ currentView, onNavigate, className, labelled }) {
   return (
     <ul className={className}>
-      {NAV_ITEMS.map(({ id, label, icon }) => {
+      {STAGE_B_NAV_ITEMS.map(({ id, label, icon }) => {
         const active = isActiveView(currentView, id);
         return (
           <li key={id}>
@@ -62,7 +65,6 @@ function NavLinks({ currentView, onNavigate, className, labelled }) {
  *   are in that menu, with the unread count as a chip on the avatar.
  */
 export default function StageBNav({ currentView, onNavigate, account = null }) {
-  const searchActive = isActiveView(currentView, 'search');
   return (
     <>
       <header className="sbn-top">
@@ -75,15 +77,6 @@ export default function StageBNav({ currentView, onNavigate, account = null }) {
           <NavLinks currentView={currentView} onNavigate={onNavigate} className="sbn-pill" labelled />
         </nav>
         <div className="sbn-right">
-          <a
-            href={pathForView('search')}
-            className={`sbn-round${searchActive ? ' is-active' : ''}`}
-            aria-label={APP_SHELL.search}
-            aria-current={searchActive ? 'page' : undefined}
-            onClick={(event) => followLink(event, () => onNavigate('search'))}
-          >
-            <Icon name="search" size={20} />
-          </a>
           {account}
         </div>
       </header>

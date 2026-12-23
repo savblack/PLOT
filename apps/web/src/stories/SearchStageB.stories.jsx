@@ -6,7 +6,7 @@ import { SEARCH_STAGE_B } from '@plot/core/copy/searchStageB.js';
 import { STATE_STAGE_B } from '@plot/core/copy/stateStageB.js';
 import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
 import { PLANS_PAGE } from '@plot/core/copy/plansPage.js';
-import { countSearchKinds, filterSearchRows, searchRowMeta, searchRows } from '@plot/core/searchStageB.js';
+import { countSearchKinds, filterSearchRows, searchKindHasTrending, searchRowMeta, searchRows } from '@plot/core/searchStageB.js';
 import { pickKind } from '@plot/core/onboardingPick5.js';
 import { searchMatchesPlacement } from '@plot/core/searchMatches.js';
 import { figma } from './figma.js';
@@ -45,7 +45,7 @@ function Preview({ trending = 'ready', startQuery = '', titles = TITLES, fits = 
   const items = titles.filter(t => term && (t.title.toLowerCase().includes(term) || (words.length > 2 && words.some(w => t.title.toLowerCase().split(' ').includes(w))))).map(data => ({ kind: 'title', key: `title-${data.id}`, data }));
   const rows = searchRows(items, { isSaved: (id) => saved.has(id), isWatching: (id) => id === -1, isWatched: (id) => watched.has(id) });
   const placement = searchMatchesPlacement(query, items.map(i => i.data.title));
-  const browse = TITLES.filter(t => kind === 'all' || pickKind(t) === kind);
+  const browse = searchKindHasTrending(kind) ? TITLES.filter(t => kind === 'all' || pickKind(t) === kind) : [];
   return (
     // The read-only line's "Go Premium" is a router link.
     <MemoryRouter>
@@ -97,6 +97,24 @@ export const BrowseReadOnly = { render: () => <Preview readOnly /> };
 export const ResultsReadOnly = { render: () => <Preview startQuery="dark" readOnly /> };
 
 /* ── Interaction tests ── */
+// Books and Games are chips too. Picked with nothing typed they have no
+// trending list, so one line says how to find one.
+export const BooksAndGamesChips = {
+  tags: ['interaction-test'],
+  render: () => <Preview />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { name: S.trending })).toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('radio', { name: S.kinds.book }));
+    await expect(canvas.getByText(S.findPrompt.book)).toBeInTheDocument();
+    await expect(canvas.queryByRole('heading', { name: S.trending })).toBeNull();
+    await userEvent.click(canvas.getByRole('radio', { name: S.kinds.game }));
+    await expect(canvas.getByText(S.findPrompt.game)).toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('radio', { name: S.kinds.all }));
+    await expect(canvas.getByRole('heading', { name: S.trending })).toBeInTheDocument();
+  },
+};
+
 export const ReadOnlyHidesSaving = {
   tags: ['interaction-test'],
   render: () => <Preview readOnly />,
