@@ -36,6 +36,7 @@ import { shareLink } from '../../lib/share';
 import { usePremiumCheckout } from '../../lib/usePremiumCheckout';
 import { fontFamily, fontSize, posterUrl } from '../../lib/tokens';
 import Icon from '../Icon';
+import { useUserArtwork } from '@plot/core/useUserArtwork.js';
 import { useTheme } from '../../contexts/ThemeContext';
 import FeedCard, { FeedFooterText, type FeedAction, type FeedTab } from './FeedCard';
 import DescribeBar from './DescribeBar';
@@ -68,6 +69,7 @@ export default function HomeFeedStageB<T extends FeedRow>({
   onPage: () => void;
 }) {
   const { colors } = useTheme();
+  const art = useUserArtwork();
   const router = useRouter();
   const { userId, profile, watchlist, history, customLists, screenReadOnly } = useAppData();
   // Movies and TV read-only on the free plan: no Watched and no Save, as on the
@@ -166,7 +168,7 @@ export default function HomeFeedStageB<T extends FeedRow>({
     ];
     card = (
       <FeedCard
-        artUri={posterUrl(row.posterPath, 'w780')}
+        artUri={posterUrl(art.path(row.mediaType, row.tmdbId, 'poster') || row.posterPath, 'w780')}
         tabs={tabs}
         bar={bar}
         actions={allowed(actions)}
@@ -198,7 +200,7 @@ export default function HomeFeedStageB<T extends FeedRow>({
       const open = () => { picker.openPick(item); onOpen(item.id, item.media_type); };
       card = (
         <FeedCard
-          artUri={posterUrl(item.poster_path, 'w780')}
+          artUri={posterUrl(art.path(item.media_type, item.id, 'poster') || item.poster_path, 'w780')}
           tabs={tabs}
           bar={bar}
           actions={allowed(actions)}
@@ -257,7 +259,7 @@ export default function HomeFeedStageB<T extends FeedRow>({
     ];
     card = (
       <FeedCard
-        artUri={posterUrl(item.poster_path, 'w780')}
+        artUri={posterUrl(art.path(item.media_type, item.id, 'poster') || item.poster_path, 'w780')}
         tabs={tabs}
         bar={bar}
         actions={allowed(actions)}

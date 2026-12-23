@@ -1776,7 +1776,6 @@ export default function SettingsView() {
           isPremium={isPremiumProfile(profile)}
           onLocked={(id) => setThemeUpgrade(id)}
           onPreview={() => navigate('/settings/themes')}
-          region={profile?.region}
           premiumBadge={<PremiumMark className="settings-premium-mark" />}
         />
         {themeUpgrade && <UpgradeSheet reason="themes" family={themeUpgrade} onClose={() => setThemeUpgrade(null)} />}

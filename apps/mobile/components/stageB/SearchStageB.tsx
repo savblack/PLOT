@@ -331,7 +331,8 @@ export default function SearchStageB() {
 function TrendingCard({ item, kind, width, saved, onOpen, onToggleSave, styles, colors }: {
   item: Title; kind: string; width: number; saved: boolean; onOpen: () => void; onToggleSave: () => void; styles: Styles; colors: Palette;
 }) {
-  const img = posterUrl(item.poster_path, 'w342');
+  const art = useUserArtwork();
+  const img = posterUrl(art.path(item.media_type, item.id, 'poster') || item.poster_path, 'w342');
   const year = String(item.release_date || item.first_air_date || '').slice(0, 4);
   return (
     <View style={{ width }}>

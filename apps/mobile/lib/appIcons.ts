@@ -39,7 +39,3 @@ export async function applyAppIcon(name: string | null): Promise<boolean> {
   return true;
 }
 
-export async function resetAppIconWithoutPremium(): Promise<void> {
-  const module = await moduleIfAvailable();
-  if (module?.getAppIconName()) await module.setAlternateAppIcon(null);
-}
