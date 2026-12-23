@@ -128,30 +128,6 @@ export function greetingPart(now = new Date()) {
   return 'evening';
 }
 
-/**
- * The eyebrow above the greeting: "Wednesday, December 2". The app uppercases
- * it in styling.
- * @param {Date} [now]
- * @param {string} [locale]
- */
-export function homeDateLine(now = new Date(), locale = 'en-US') {
-  return now.toLocaleDateString(locale, { weekday: 'long', month: 'long', day: 'numeric' });
-}
-
-/**
- * Episodes out today for shows on someone's lists, from the calendar's event
- * stream (calendar.js builds it; this only counts).
- * @param {any[]} events
- * @param {string} todayStr YYYY-MM-DD in the viewer's local calendar
- */
-export function episodesOutToday(events, todayStr) {
-  let count = 0;
-  for (const event of events ?? []) {
-    if (event?.type === 'episode' && event.date === todayStr) count += 1;
-  }
-  return count;
-}
-
 /** "2h 46m", "58m". Empty when there is no runtime. @param {number | null | undefined} minutes */
 export function runtimeLabel(minutes) {
   const total = Math.round(Number(minutes) || 0);
