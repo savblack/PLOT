@@ -255,6 +255,8 @@ async function through(store: LoadingCache<Item[]>, key: string, load: () => Pro
 }
 
 /** Seeds a batched load is still asking about, per cache, so a second call waits for it. */
+// A load that never settles (a hung database write) stops being shared after this.
+const SHARED_LOAD_LIMIT_MS = LOAD_TIMEOUT_MS * 10;
 const seedsInFlight = new WeakMap<LoadingCache<Item[]>, Map<string, Promise<Item[]>>>();
 
 /**
@@ -275,7 +277,12 @@ export async function batched(
     const held = store.peek(id);
     const shared = pending.get(id);
     if (held) out.set(id, copies(held.value));
-    else if (shared) waits.push(shared.then((items) => { out.set(id, copies(items)); }));
+    // Another call's allowance refusal is that call's, not this one's: it reads as a failed load here.
+    else if (shared) {
+      waits.push(shared.then((items) => { out.set(id, copies(items)); }, (error) => {
+        throw error instanceof RateLimited ? new Error('picks load failed') : error;
+      }));
+    }
     else missing.push(id);
   }
   if (missing.length) {
@@ -289,8 +296,10 @@ export async function batched(
         return items;
       });
       inFlight.set(id, one);
-      // Settled either way, the seed is no longer in flight; a failure is the caller's to see.
-      one.then(() => inFlight.delete(id), () => inFlight.delete(id));
+      // Settled either way (or past the limit), the seed is no longer in flight; a failure is the caller's to see.
+      const release = () => { if (inFlight.get(id) === one) inFlight.delete(id); };
+      const timer = setTimeout(release, SHARED_LOAD_LIMIT_MS);
+      one.then(release, release).finally(() => clearTimeout(timer));
       waits.push(one.then((items) => { out.set(id, copies(items)); }));
     }
   }

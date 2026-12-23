@@ -161,3 +161,14 @@ Deno.test('a failed shared load fails both callers, and the next call asks again
   await assertRejects(() => batched(store as any, ['9'], failing as any));
   assertEquals(calls, 2);
 });
+
+Deno.test('one call over its allowance does not refuse another call waiting on the same seed', async () => {
+  const store = createLoadingCache<any[]>({ name: 't3', ttlMs: 60_000, maxStaleMs: 0, retryAfterMs: 0, loadTimeoutMs: 1_000, maxEntries: 10 });
+  const refused = () => Promise.reject(new RateLimited());
+  const first = batched(store as any, ['5'], refused as any);
+  const second = batched(store as any, ['5'], refused as any);
+  await assertRejects(() => first, RateLimited);
+  const error = await second.then(() => null, (e) => e);
+  assertEquals(error instanceof RateLimited, false);
+  assertEquals(error?.message, 'picks load failed');
+});
