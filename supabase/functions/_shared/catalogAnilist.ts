@@ -28,17 +28,19 @@ const ANILIST_TYPE: Record<AnilistKind, 'ANIME' | 'MANGA'> = { anime: 'ANIME', m
 // The fields normalizeAnilistMedia documents. `popularity` is the search
 // reach (how many people have it on a list), so the best-known lead a mixed
 // search. `staff` is only read for manga (story and art credits).
-const QUERY = `query ($search: String, $type: MediaType, $perPage: Int) {
-  Page(perPage: $perPage) {
-    media(search: $search, type: $type, isAdult: false, sort: [SEARCH_MATCH, POPULARITY_DESC]) {
-      id idMal type format status
+const MEDIA_FIELDS = `id idMal type format status
       title { romaji english native }
       description(asHtml: true)
       startDate { year month day }
       season seasonYear episodes duration chapters volumes isAdult genres popularity
       coverImage { large }
       studios(isMain: true) { nodes { name } }
-      staff(perPage: 10) { edges { role node { name { full } } } }
+      staff(perPage: 10) { edges { role node { name { full } } } }`;
+
+const QUERY = `query ($search: String, $type: MediaType, $perPage: Int) {
+  Page(perPage: $perPage) {
+    media(search: $search, type: $type, isAdult: false, sort: [SEARCH_MATCH, POPULARITY_DESC]) {
+      ${MEDIA_FIELDS}
     }
   }
 }`;
@@ -79,4 +81,63 @@ export async function searchAnilist(kind: AnilistKind, q: string): Promise<Item[
   if (!hit) throw reason ?? new Error('anilist search failed');
   // Copies, so whatever the caller adds to an item never lands in the memory.
   return hit.value.map((item: Item) => ({ ...item }));
+}
+
+// For You picks (catalog-search `picks`). Each is one request, made only by a
+// caller that has already been admitted. Neither keeps its own memory: the
+// caller does (catalogPicks.ts).
+
+const RECOMMENDATIONS_QUERY = `query ($ids: [Int], $per: Int) {
+  Page(perPage: 10) {
+    media(id_in: $ids, isAdult: false) {
+      id
+      recommendations(sort: RATING_DESC, perPage: $per) { nodes { mediaRecommendation { ${MEDIA_FIELDS} } } }
+    }
+  }
+}`;
+
+const TRENDING_QUERY = `query ($perPage: Int) {
+  Page(perPage: $perPage) {
+    media(type: ANIME, isAdult: false, sort: [TRENDING_DESC]) { ${MEDIA_FIELDS} }
+  }
+}`;
+
+// deno-lint-ignore no-explicit-any
+async function anilistPage(query: string, variables: Record<string, unknown>): Promise<any[]> {
+  const res = await fetch(ENDPOINT, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ query, variables }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (!res.ok) throw new Error(`anilist ${res.status}`);
+  const body = await res.json();
+  if (Array.isArray(body?.errors) && body.errors.length) throw new Error('anilist query error');
+  const media = body?.data?.Page?.media;
+  return Array.isArray(media) ? media : [];
+}
+
+/**
+ * AniList's recommendations for each seed (anime or manga ids; AniList ids are
+ * unique across the two), best-rated first, as a map from the seed's id to its
+ * items. A seed AniList does not have, or treats as adult, is simply absent.
+ * Adult recommendations are dropped by normalizeAnilistMedia.
+ */
+export async function anilistRecommendations(ids: string[], per = 6): Promise<Map<string, Item[]>> {
+  const wanted = ids.filter((id) => /^\d+$/.test(id)).map(Number);
+  const out = new Map<string, Item[]>();
+  if (!wanted.length) return out;
+  const media = await anilistPage(RECOMMENDATIONS_QUERY, { ids: wanted, per });
+  for (const seed of media) {
+    const nodes = Array.isArray(seed?.recommendations?.nodes) ? seed.recommendations.nodes : [];
+    // deno-lint-ignore no-explicit-any
+    const items = nodes.map((n: any) => normalizeAnilistMedia(n?.mediaRecommendation)).filter(Boolean).slice(0, per);
+    out.set(String(seed?.id), items);
+  }
+  return out;
+}
+
+/** The anime trending on AniList now. Adult titles are never asked for or kept. */
+export async function anilistTrending(limit = 12): Promise<Item[]> {
+  return (await anilistPage(TRENDING_QUERY, { perPage: limit })).map(normalizeAnilistMedia).filter(Boolean).slice(0, limit);
 }

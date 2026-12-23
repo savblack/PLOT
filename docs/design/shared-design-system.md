@@ -59,6 +59,7 @@ table is the default family only.
 | `--on-accent-fill` | `#292924` | `#292924` | The only text color on the fill. 6.69:1. |
 | `--accent-secondary` | `#5F7030` | `#C9D48A` | Sage green, the second voice. 4.9:1 on cream. |
 | `--accent-secondary-fill` | `#DBE1B0` | `#DBE1B0` | The sage tint the green sits on as a chip. |
+| `--accent-secondary-tint` | `#D8E5CE` | `#223A2D` | A sage card ground (Home's 14-day note), `--text-primary` on it: 11.2:1 / 10.7:1. Dark is a cooler green, not the olive. |
 
 Every text token clears 4.5:1 on `--bg` **and** on `--surface-sunken`, because cards are
 the sunken cream and carry body text.
@@ -257,7 +258,7 @@ The full list, with values per theme, is `tokens.js`. Grouped by job:
 - **Pink, surface:** `--accent-fill`, `--accent-fill-hover`, `--on-accent-fill`,
   `--artwork-fill`, `--artwork-fill-hover`, `--on-artwork-fill`, `--highlight`.
 - **Sage:** `--accent-secondary`, `--accent-secondary-dim`, `--accent-secondary-fill`,
-  `--on-accent-secondary-fill`.
+  `--on-accent-secondary-fill`, `--accent-secondary-tint` (a card ground, solid per theme).
 - **Over imagery:** `--image-scrim`, `--image-text-primary`, `--image-text-secondary`,
   and for the Stage B cards `--image-ink` (the charcoal under artwork, and text on a cream
   chip), `--image-chip` (a round button, badge or tile on artwork), `--image-shade` and
