@@ -165,7 +165,7 @@ function Pick({ feed, kinds, meta, overview, showPersonal, onOpen, art, readOnly
       <div className="fy-card-scrim" aria-hidden="true" />
       {feed.toast && (
         <p className="fy-toast" role="status">
-          <span>{F.savedToast}</span>
+          <span>{card.catalog ? F.savedToastFor(card.item.kind) : F.savedToast}</span>
           <button type="button" className="fy-undo" onClick={feed.undoWant}>{F.undo}</button>
         </p>
       )}

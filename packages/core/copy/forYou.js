@@ -91,6 +91,7 @@ export const FOR_YOU = {
   viewDetails: 'View details',
   shareLabel: (title) => `Share ${title}`,
   savedToast: 'Saved to Want to watch',
+  savedToastFor: (kind) => `Saved to ${statusLabel(kind, 'planned')}`,
   undo: UNDO.button,
   rate: {
     ask: 'How was it?',
