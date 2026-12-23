@@ -126,6 +126,9 @@ Deno.test('an author matches by name, not by a shared word', () => {
   assertEquals(writtenBy(['A. Writer'], 'A. Writer'), true);
   assertEquals(writtenBy(['A.B. Writer'], 'A. B. Writer'), true);
   assertEquals(writtenBy(['Writer, Ann'], 'Ann Writer'), true);
+  assertEquals(writtenBy(['Ann Writer'], 'Writer, Ann'), true);
+  // Two different people, not one name reordered.
+  assertEquals(writtenBy(['Writer Ann'], 'Ann Writer'), false);
   assertEquals(writtenBy(['Ánn Wríter'], 'ann writer'), true);
   assertEquals(writtenBy(['Someone Else', 'A. Writer'], 'A. Writer'), true);
   // The shape of the live "E. L. James" answer: names sharing one word.
@@ -143,8 +146,14 @@ Deno.test('more by an author leaves out books by somebody else', async () => {
     { ...work(10, 'Made-up Textbook'), author_name: ['T. A. Brown', 'B. Writerson'] },
     work(11, 'Made-up Second'),
   ] });
-  const { result } = await withFetch([docs], () => booksByAuthor('A. Writer', 6));
-  assertEquals((result as Array<{ title: string }>).map((b) => b.title), ['Made-up First', 'Made-up Second']);
+  // Too few by the author, so the exact-name search fills in, without repeats.
+  const exact = json({ docs: [work(11, 'Made-up Second'), work(12, 'Made-up Third'), { ...work(13, 'Made-up Other'), author_name: ['Other Writer'] }] });
+  const { result, calls } = await withFetch([docs, exact], () => booksByAuthor('A. Writer', 6));
+  assertEquals((result as Array<{ title: string }>).map((b) => b.title), ['Made-up First', 'Made-up Second', 'Made-up Third']);
+  assertEquals(calls(), 2);
+  // A failed fill keeps what the first search found.
+  const { result: kept } = await withFetch([docs, status(500)], () => booksByAuthor('A. Writer', 6));
+  assertEquals((kept as Array<{ title: string }>).map((b) => b.title), ['Made-up First', 'Made-up Second']);
 });
 
 const json = (body: unknown) => () => new Response(JSON.stringify(body), { status: 200 });

@@ -63,49 +63,70 @@ export function mergeRecentSearches(current, stored) {
  * @param {RecentSearchStorage} [storage]
  */
 export function useRecentSearches(userId, query, settled, setQuery, storage) {
-  const [state, setState] = useState({ userId, items: /** @type {string[]} */ ([]), pending: '', loadedFor: /** @type {string|null|undefined} */ (null) });
+  const [state, setState] = useState({
+    userId,
+    items: /** @type {string[]} */ ([]),
+    pending: '',
+    // The account whose stored list has been read (or cleared). Nothing is
+    // saved before that, so a slow or failed read never overwrites the list.
+    loadedFor: /** @type {string|null|undefined} */ (null),
+    // What the read found ('' for nothing stored); null before a read.
+    stored: /** @type {string|null} */ (null),
+  });
   const written = useRef({ userId: /** @type {string|null|undefined} */ (null), value: '' });
+  const latest = useRef(state);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- record the transition from a completed search to an empty field
     setState(last => {
       const same = userId && last.userId === userId;
       const items = same ? last.items : [];
       const loadedFor = same ? last.loadedFor : null;
+      const stored = same ? last.stored : null;
       if (!userId || !query.trim()) {
-        return { userId, items: same ? rememberSearch(items, last.pending) : [], pending: '', loadedFor };
+        return { userId, items: same ? rememberSearch(items, last.pending) : [], pending: '', loadedFor, stored };
       }
-      return { userId, items, pending: settled ? query : same ? last.pending : '', loadedFor };
+      return { userId, items, pending: settled ? query : same ? last.pending : '', loadedFor, stored };
     });
   }, [userId, query, settled]);
 
-  // Load this account's list once per account. A clear that lands first wins.
+  // Load this account's list once per account. A clear that lands first
+  // wins; a read that fails leaves the stored list alone for this visit.
   useEffect(() => {
     if (!userId || !storage) return undefined;
     let live = true;
-    const done = (/** @type {string[]} */ stored, /** @type {string} */ raw) => {
-      if (!live) return;
-      setState(last => {
-        if (last.userId !== userId || last.loadedFor === userId) return last;
-        written.current = { userId, value: raw };
-        return { ...last, items: mergeRecentSearches(last.items, stored), loadedFor: userId };
-      });
-    };
     Promise.resolve()
       .then(() => storage.getItem(recentSearchesKey(userId)))
-      .then(raw => done(parseRecentSearches(raw), raw || ''), () => done([], ''));
+      .then(raw => {
+        if (!live) return;
+        setState(last => (last.userId !== userId || last.loadedFor === userId) ? last
+          : { ...last, items: mergeRecentSearches(last.items, parseRecentSearches(raw)), loadedFor: userId, stored: raw || '' });
+      }, () => { /* unreadable: keep this visit's searches in memory only */ });
     return () => { live = false; };
   }, [userId, storage]);
 
   // Save after it has loaded, and only when the list itself changed.
   useEffect(() => {
+    latest.current = state;
     if (!storage || !state.userId || state.loadedFor !== state.userId) return;
+    if (written.current.userId !== state.userId) written.current = { userId: state.userId, value: state.stored ?? '' };
     const value = JSON.stringify(state.items);
-    if (written.current.userId === state.userId && written.current.value === value) return;
+    // Nothing stored and nothing to store: no need to write "[]".
+    if (written.current.value === value || (state.stored === '' && !state.items.length && written.current.value === '')) return;
     written.current = { userId: state.userId, value };
     try {
       void Promise.resolve(storage.setItem(recentSearchesKey(state.userId), value)).catch(() => {});
     } catch { /* storage full or blocked: keep the list for this visit only */ }
-  }, [storage, state.userId, state.items, state.loadedFor]);
+  }, [storage, state]);
+
+  // Leaving Search by opening a result unmounts it with the search still in
+  // the field, so the field never clears. Keep that search too.
+  useEffect(() => () => {
+    const last = latest.current;
+    if (!storage || !last.userId || last.loadedFor !== last.userId || !last.pending.trim()) return;
+    try {
+      void Promise.resolve(storage.setItem(recentSearchesKey(last.userId), JSON.stringify(rememberSearch(last.items, last.pending)))).catch(() => {});
+    } catch { /* best effort */ }
+  }, [storage]);
 
   return {
     items: userId && userId === state.userId ? state.items : [],
@@ -122,6 +143,7 @@ export function useRecentSearches(userId, query, settled, setQuery, storage) {
     clear() {
       if (!userId || state.userId !== userId) return;
       setState(last => last.userId !== userId ? last : { ...last, items: [], pending: '', loadedFor: userId });
+      try { getConfig().onRecentSearchesCleared?.(); } catch { /* analytics is best-effort */ }
     },
   };
 }
