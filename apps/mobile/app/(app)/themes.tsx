@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Redirect, useRouter } from 'expo-router';
 import { CUSTOM_LOOKS_ENABLED } from '@plot/core/features.js';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SETTINGS_VIEW } from '@plot/core/copy/settingsView.js';
 import { THEME_FAMILIES, familySwatch, isPremiumFamily, type ThemeFamily } from '@plot/core/themes.js';
 import UpgradeSheet from '../../components/UpgradeSheet';
+import BackBar from '../../components/BackBar';
 import { TextLink } from '../../components/Button';
 import { useAppData } from '../../contexts/AppDataContext';
 import { noteAppHintDone } from '../../lib/appHints';
@@ -34,11 +35,12 @@ function ThemesScreenBody() {
   };
 
   return (
-    <View style={styles.screen}>
-      <ScrollView contentContainerStyle={{ paddingTop: insets.top + spacing.lg, paddingBottom: insets.bottom + TAB_BAR_CLEARANCE, paddingHorizontal: spacing.xl, gap: spacing.lg }}>
-        <TouchableOpacity onPress={() => router.back()} accessibilityRole="button" hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-          <Text style={styles.back}>{`‹ ${A.gallery.back}`}</Text>
-        </TouchableOpacity>
+    <View style={[styles.screen, { paddingTop: insets.top }]}>
+      {/* The chevron and title every pushed screen has (BackBar), not a
+          "‹ Settings" text link, until the real navigation stack lands
+          (docs/ops/iphone-system-ui-plan.md, step 4). */}
+      <BackBar />
+      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + TAB_BAR_CLEARANCE, paddingHorizontal: spacing.xl, gap: spacing.lg }}>
         <Text style={styles.title} accessibilityRole="header">{A.gallery.title}</Text>
         <Text style={styles.intro}>{premium ? A.themesHint : A.gallery.lockedNote}</Text>
         {THEME_FAMILIES.map(id => {
@@ -79,7 +81,6 @@ function ThemesScreenBody() {
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  back: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, color: colors.textSecondary },
   title: { fontFamily: fontFamily.display, fontSize: fontSize.xxl, letterSpacing: -0.6, color: colors.textPrimary },
   intro: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, lineHeight: 20, color: colors.textSecondary },
   card: { gap: spacing.sm },

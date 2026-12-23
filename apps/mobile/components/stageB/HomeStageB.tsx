@@ -60,6 +60,7 @@ import { useHomeTopCard } from './HomeTopCard';
 import GlassSurface from '../GlassSurface';
 import { getLanguageModelStatus } from '../../modules/plot-language-model';
 import HomeShelvesStageB from './HomeShelvesStageB';
+import { CustomizeHomeLink } from './CustomizeHomeSheet';
 import { ImageCard, PosterShelf, type ShelfTile } from './HomeSections';
 import { useUserArtwork } from '@plot/core/useUserArtwork.js';
 import { forYouPrefsKey, hideCard, parseForYouPrefs, serialiseForYouPrefs, starsByTitle } from '@plot/core/forYou.js';
@@ -627,6 +628,8 @@ export default function HomeStageB() {
                 </ScrollView>
               </View>
             ))}
+            {/* Customize Home before Get set up is finished, not only after (iPhone test pass, 22 Dec 2026). */}
+            <CustomizeHomeLink />
           </>
         )}
       </ScrollView>
