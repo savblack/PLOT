@@ -3,8 +3,12 @@ import { EVENTS } from './analyticsEvents.js';
 import { oncePerSession } from './oncePerSession.js';
 import { ownedKeys } from './recommendations.js';
 import { starsToRating } from './ratings.js';
+import { loadLibraryRow, removeMediaItem, saveMediaItem, updateMediaItem } from './mediaLibrary.js';
+import { catalogCards, catalogShare, forYouGroup, forYouLocked, orderByTaste, seedTitles } from './catalogPicks.js';
+import { useCatalogPicks } from './useCatalogPicks.js';
+import { localDateStr } from './date.js';
 import {
-  buildForYouFeed, COMING_UP_COUNT, emptyForYouPrefs, filterForYou, forYouPrefsKey, hideCard, isPersonalPick,
+  buildForYouDeck, buildForYouFeed, COMING_UP_COUNT, emptyForYouPrefs, filterForYou, forYouPrefsKey, hideCard, isPersonalPick,
   noteMove, notForMeChips, parseForYouPrefs, RATE_LINGER_MS, serialiseForYouPrefs, showFewerKind, showLessGenre,
   showSwipeHint, starsByTitle, tasteTags, unhideCard,
 } from './forYou.js';
@@ -37,10 +41,15 @@ const SAVED_SEEDS = 2;
  *   watching: { items: any[], loading: boolean },
  *   recs: { because: { seed: { title: string }, items: any[] } | null, forYou: any[], loading: boolean },
  *   track: (event: string, props?: Record<string, unknown>) => void,
+ *   media?: { rows: any[], loading: boolean, active: boolean },
+ *   access?: import('./freeType.js').TypeAccess | null,
  * }} args `storage` and `tmdb` must be stable across renders. `recs` is
- *   useRecommendationShelves' result.
+ *   useRecommendationShelves' result. `media` is useMediaLibrary's answer:
+ *   with it, books, games and anime are dealt in (catalogPicks.js). `access`
+ *   is the free plan's (freeType.js typeAccess): what it cannot save is
+ *   locked, never hidden (Savannah, 23 Dec 2026).
  */
-export function useForYou({ tmdb, userId, storage, history, watchlist, watching, recs, track }) {
+export function useForYou({ tmdb, userId, storage, history, watchlist, watching, recs, track, media = undefined, access = null }) {
   /* ── What this device has learned ── */
   const [prefs, setPrefs] = useState(/** @type {{ userId: string | null, value: import('./forYou.js').ForYouPrefs }} */ ({ userId: null, value: emptyForYouPrefs() }));
   useEffect(() => {
@@ -120,22 +129,46 @@ export function useForYou({ tmdb, userId, storage, history, watchlist, watching,
   }, [savedKey]);
   const savedReady = !savedKey || saved.key === savedKey;
 
+  /* ── Books, games and anime ── */
+  const mediaReady = !media?.active || !media.loading;
+  const catalog = useCatalogPicks({
+    userId,
+    mediaRows: media?.rows ?? [],
+    history: history.entries ?? [],
+    ready: Boolean(media?.active) && mediaReady && !history.loading,
+    today: localDateStr(),
+    storage,
+  });
+
   /* ── The deck ── */
-  const sourcesReady = prefsReady && listsReady && savedReady && trending?.attempt === attempt;
+  const sourcesReady = prefsReady && listsReady && savedReady && trending?.attempt === attempt && mediaReady && !catalog.loading;
   const [deck, setDeck] = useState(/** @type {{ attempt: number, cards: import('./forYou.js').ForYouCard[] } | null} */ (null));
   useEffect(() => {
     if (!sourcesReady || deck?.attempt === attempt) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- dealt once per load, when every source has answered
+    const rows = media?.rows ?? [];
+    const books = orderByTaste(catalogCards(catalog.picks, {
+      titles: seedTitles({ mediaRows: rows, history: history.entries }),
+      owned: new Set(rows.map(row => row?.media_item_id).filter(Boolean)),
+      hidden: new Set(prefs.value.hidden),
+    }), rows);
+    const owned = ownedKeys(history.entries, watchlist.items, watching.items);
     setDeck({
       attempt,
-      cards: buildForYouFeed({
-        forYou: recs.forYou,
-        because: recs.because,
-        saved: saved.value,
-        trending: trending?.items ?? [],
-        owned: ownedKeys(history.entries, watchlist.items, watching.items),
+      cards: buildForYouDeck({
+        screenCards: buildForYouFeed({
+          forYou: recs.forYou,
+          because: recs.because,
+          saved: saved.value,
+          trending: trending?.items ?? [],
+          owned,
+          prefs: prefs.value,
+          starsByTitle: starsByTitle(history.entries),
+        }),
+        catalogCards: books,
+        share: catalogShare({ mediaCount: rows.length, screenCount: owned.size }),
         prefs: prefs.value,
-        starsByTitle: starsByTitle(history.entries),
+        access,
       }),
     });
     // Dealt from what the sources held when they settled.
@@ -155,6 +188,8 @@ export function useForYou({ tmdb, userId, storage, history, watchlist, watching,
   const cards = useMemo(() => filterForYou(deck?.cards ?? [], filter), [deck, filter]);
   const current = cards[index] ?? null;
   const state = current ? acted[current.key] ?? {} : {};
+  // The free plan keeps something else: the pick shows, its saves are locked.
+  const locked = current ? forYouLocked(current, access) : false;
   const patch = useCallback((key, change) => setActed(now => ({ ...now, [key]: { ...now[key], ...change } })), []);
 
   useEffect(() => {
@@ -167,7 +202,8 @@ export function useForYou({ tmdb, userId, storage, history, watchlist, watching,
   const [details, setDetails] = useState(/** @type {{ key: string, data: any }} */ ({ key: '', data: null }));
   const currentKey = current?.key ?? '';
   useEffect(() => {
-    if (!current) return undefined;
+    // A book, game or anime carries what its card shows: there is nothing to ask TMDB.
+    if (!current || current.catalog) return undefined;
     let active = true;
     tmdb.getDetails(current.item.media_type, current.item.id)
       .then(result => { if (active) setDetails({ key: currentKey, data: result?.ok ? result.data : null }); })
@@ -194,40 +230,56 @@ export function useForYou({ tmdb, userId, storage, history, watchlist, watching,
   const reload = useCallback(() => { clearLinger(); setIndex(0); setActed({}); setAttempt(n => n + 1); }, []);
 
   /* ── Actions ── */
+  // A book, game or anime is saved to the library (saveMediaItem reports its
+  // own media_item_saved, with source for_you); a movie or show to the lists.
   const want = useCallback(async () => {
-    if (!current || busy || state.saved) return;
+    if (!current || busy || state.saved || locked) return;
     setBusy(true);
     setSaveFailed(false);
-    const data = await watchlist.addToList(current.item, { source: 'for_you' });
+    const ok = current.catalog
+      ? (await saveMediaItem(current.item, 'planned', { source: 'for_you' })).ok
+      : !!(await watchlist.addToList(current.item, { source: 'for_you' }));
     setBusy(false);
-    if (!data) { setSaveFailed(true); return; }
+    if (!ok) { setSaveFailed(true); return; }
     patch(current.key, { saved: true });
     setToast(current.key);
-  }, [current, busy, state.saved, watchlist, patch]);
+  }, [current, busy, state.saved, locked, watchlist, patch]);
 
   const undoWant = useCallback(async () => {
     if (!current || !state.saved) return;
     setToast(null);
-    await watchlist.removeFromList(current.item.id);
+    if (current.catalog) {
+      const { row } = await loadLibraryRow(current.item.id);
+      if (row) await removeMediaItem(row.id, { source: 'for_you' });
+    } else {
+      await watchlist.removeFromList(current.item.id);
+    }
     patch(current.key, { saved: false });
   }, [current, state.saved, watchlist, patch]);
 
   const seen = useCallback(async () => {
-    if (!current || busy || state.seen) return;
+    if (!current || busy || state.seen || locked) return;
     setBusy(true);
     setSaveFailed(false);
-    const data = await history.logWatched(current.item);
+    const ok = current.catalog
+      ? (await saveMediaItem(current.item, 'finished', { source: 'for_you' })).ok
+      : !!(await history.logWatched(current.item));
     setBusy(false);
-    if (!data) { setSaveFailed(true); return; }
+    if (!ok) { setSaveFailed(true); return; }
     setToast(null);
     patch(current.key, { seen: true });
-  }, [current, busy, state.seen, history, patch]);
+  }, [current, busy, state.seen, locked, history, patch]);
 
   const rate = useCallback(async (stars) => {
     if (!current || !state.seen) return;
     patch(current.key, { stars });
     clearLinger();
-    await history.updateEntry(current.item.id, { rating: starsToRating(stars) }, current.item.media_type);
+    if (current.catalog) {
+      const { row } = await loadLibraryRow(current.item.id);
+      if (row) await updateMediaItem(row, { rating: stars }, { source: 'for_you' });
+    } else {
+      await history.updateEntry(current.item.id, { rating: starsToRating(stars) }, current.item.media_type);
+    }
     // "Moves on after 3 seconds": long enough to change the answer.
     lingerRef.current = setTimeout(() => { lingerRef.current = null; setIndex(now => Math.min(cards.length, now + 1)); }, RATE_LINGER_MS);
   }, [current, state.seen, history, patch, cards.length]);
@@ -288,6 +340,10 @@ export function useForYou({ tmdb, userId, storage, history, watchlist, watching,
     genreNames,
     comingUp: cards.slice(index + 1, index + 1 + COMING_UP_COUNT),
     state,
+    /** The free plan keeps something else: show the Premium lock instead of the saves. */
+    locked,
+    /** The free-plan group the pick belongs to (FREE_PLAN.names), for the locked line. */
+    lockedGroup: locked && current ? forYouGroup(current) : null,
     chips,
     toast: !!current && toast === current.key,
     busy,

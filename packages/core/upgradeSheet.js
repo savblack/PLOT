@@ -13,7 +13,7 @@ import { FREE_CUSTOM_LIST_CAP } from './premium.js';
  * pass them keep compiling until they are removed. They have no copy, so
  * upgradeSheetContent returns null for them and no sheet opens.
  *
- * @typedef {'lists' | 'themes' | 'pins' | 'smartLists' | 'alerts' | 'seasonAlerts'
+ * @typedef {'lists' | 'themes' | 'pins' | 'smartLists' | 'allMedia' | 'alerts' | 'seasonAlerts'
  *   | 'artwork' | 'calendarFeed' | 'autoImport'
  *   | 'trialAfterOnboarding' | 'trialAfterTraktImport' | 'trialAfterValue'} UpgradeReason
  */
@@ -59,6 +59,8 @@ export function upgradeSheetContent(reason, { kept = false } = {}) {
 // must not report a gate that nobody saw.
 const UNTRACKED_GATE_FEATURES = {
   calendarFeed: 'calendar_feed',
+  // The Premium lock on a For You or Home pick the free plan does not keep.
+  allMedia: 'all_media',
 };
 
 /**

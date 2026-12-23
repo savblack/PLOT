@@ -644,6 +644,7 @@ the sheet stays silent for those and nothing is counted twice.
 | `history_drilldown` | Retired 18 Dec 2026, when viewing stats became free. Older events only: a stat tile or the genre link on History |
 | `taste_overlap` | The taste overlap page |
 | `calendar_feed` | Subscribe to calendar (title panel or Settings) |
+| `all_media` | The Premium lock on a For You or Home pick the free plan does not keep (a book for someone who kept Movies and TV, say). Since 23 Dec 2026 |
 | `auto_import` | Automatic imports for a connected source |
 | `tonight_picker` | Retired 22 Dec 2026 with the Decide page. Older events only: Just Decide after the day's free pick |
 

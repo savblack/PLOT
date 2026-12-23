@@ -195,6 +195,14 @@ export const PLANS_PAGE = {
         body: "Premium brings unlimited custom lists, including smart lists. The lists you have now stay exactly as they are.",
         also: ["track", "calendar"],
       },
+      // A pick in For You or on Home that the free plan does not keep (a book
+      // for someone who kept Movies and TV, say). Shown from its Premium lock.
+      allMedia: {
+        context: () => 'Your free plan keeps one',
+        title: 'Track all your media together.',
+        body: 'Premium tracks everything you watch, read and play in one place: movies and TV, books and audiobooks, games, and anime and manga. Nothing you saved is ever removed.',
+        also: ['lists', 'calendar'],
+      },
       smartLists: {
         context: () => 'You’ve used all five free lists',
         title: 'Lists that fill themselves.',

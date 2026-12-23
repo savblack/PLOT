@@ -47,6 +47,29 @@ export async function searchCatalog(term, { kinds } = {}) {
   return invokeCatalogSearch({ q, ...(kinds ? { kinds } : {}) }, kinds ?? ['book', 'game', 'anime', 'manga']);
 }
 
+/**
+ * For You's books, games and anime: catalog-search's `picks` mode, asked at
+ * most once a day per device (useCatalogPicks.js keeps the answer). Never
+ * throws: a failed call is an empty list, and `failed` names the kinds whose
+ * provider did not answer.
+ * @param {import('./catalogPicks.js').CatalogPicksRequest} request
+ * @returns {Promise<{ picks: Array<{ item: CatalogResult, from: 'similar'|'author'|'adapted'|'popular', seed: any }>, failed: string[], rateLimited?: boolean, error?: boolean }>}
+ */
+export async function loadCatalogPicks(request) {
+  if (!MEDIA_CATALOG_ENABLED || !request) return { picks: [], failed: [] };
+  try {
+    const { data, error } = await supabase.functions.invoke('catalog-search', { body: { picks: request } });
+    if (error || !data) return { picks: [], failed: [], error: true };
+    return {
+      picks: Array.isArray(data.picks) ? data.picks : [],
+      failed: Array.isArray(data.failed) ? data.failed : [],
+      ...(data.rateLimited ? { rateLimited: true } : {}),
+    };
+  } catch {
+    return { picks: [], failed: [], error: true };
+  }
+}
+
 /** The most ISBNs one lookup accepts (the function refuses more). */
 export const ISBN_LOOKUP_MAX = 20;
 

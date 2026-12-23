@@ -1,6 +1,7 @@
 // For You (issue #1872, Figma "For You" frames): one pick at a time, each
-// with an honest one-line reason. Stage B ships movies, shows and anime; the
-// other media join when their catalogs do.
+// with an honest one-line reason. Movies, shows and anime from TMDB, and
+// since 23 Dec 2026 books, games and anime from the catalog
+// (catalogPicks.js), mixed under All.
 //
 // Everything in the feed is free, and there are no Premium controls on it.
 // The feed itself is never blocked.
@@ -10,9 +11,16 @@
 
 import { pickKind } from './onboardingPick5.js';
 import { runtimeLabel } from './homeStageB.js';
+import { MEDIA_CATALOG_ENABLED } from './features.js';
+import { forYouLocked, leadWithTrackable, mixForYouDeck, CATALOG_SHARE_BASE } from './catalogPicks.js';
 
-/** The media chips, in order. `all` is the default. */
-export const FOR_YOU_FILTERS = /** @type {const} */ (['all', 'movie', 'tv', 'anime']);
+/**
+ * The media chips, in order. `all` is the default. Books and Games while the
+ * catalog is on; Anime holds anime from TMDB and from the anime and manga
+ * catalogue alike (Savannah, 23 Dec 2026).
+ */
+export const FOR_YOU_FILTERS = /** @type {const} */ (['all', 'movie', 'tv', 'anime', ...(MEDIA_CATALOG_ENABLED ? /** @type {const} */ (['book', 'game']) : [])]);
+const KIND_IDS = ['movie', 'tv', 'anime', 'book', 'game'];
 
 // No Premium controls. Until 22 Dec 2026 a Free viewer saw four locked chips
 // here (Advanced filters, Mood, Media mix, The titles behind each pick). None
@@ -30,21 +38,26 @@ export const COMING_UP_COUNT = 3;
 const HIDDEN_CAP = 500;
 
 /**
- * @typedef {'movie' | 'tv' | 'anime'} ForYouKind
+ * @typedef {'movie' | 'tv' | 'anime' | 'book' | 'game'} ForYouKind the chip a card counts under
  * @typedef {{ type: 'watched', title: string, stars: number }
  *   | { type: 'saved', titles: string[] }
- *   | { type: 'trending', kind: ForYouKind }} ForYouReason
+ *   | { type: 'trending', kind: ForYouKind }
+ *   | import('./catalogPicks.js').CatalogReason} ForYouReason
  * `watched`: TMDB recommends it from a title the viewer watched (`stars` is
  * their rating out of five, 0 when unrated). `saved`: from titles on their
  * watchlist, before there is any history. `trending`: taste is not known yet.
+ * `similar`, `author`, `adapted` and `popular` are a book, game or anime
+ * (catalogPicks.js catalogCards).
  */
 
 /**
  * @typedef {object} ForYouCard
- * @property {string} key `${media_type}:${id}`
- * @property {any} item a TMDB title (id, media_type, title, poster_path, …)
+ * @property {string} key `${media_type}:${id}`, or `media:${catalogId}` for a book, game or anime
+ * @property {any} item a TMDB title (id, media_type, title, poster_path, …),
+ *   or a catalog item (id, kind, title, coverUrl, year, creator, overview)
  * @property {ForYouKind} kind
  * @property {ForYouReason} reason
+ * @property {boolean} [catalog] a book, game or anime from the catalog
  */
 
 /**
@@ -81,7 +94,7 @@ export function parseForYouPrefs(value) {
     return {
       hidden: Array.isArray(raw?.hidden) ? raw.hidden.filter(k => typeof k === 'string').slice(-HIDDEN_CAP) : [],
       lessGenres: Array.isArray(raw?.lessGenres) ? raw.lessGenres.map(Number).filter(Number.isFinite) : [],
-      fewerKinds: Array.isArray(raw?.fewerKinds) ? raw.fewerKinds.filter(k => k === 'movie' || k === 'tv' || k === 'anime') : [],
+      fewerKinds: Array.isArray(raw?.fewerKinds) ? raw.fewerKinds.filter(k => KIND_IDS.includes(k)) : [],
       moves: Number.isFinite(raw?.moves) ? Math.max(0, Math.floor(raw.moves)) : 0,
     };
   } catch {
@@ -183,6 +196,22 @@ export function buildForYouFeed({ forYou = [], because = null, saved = null, tre
 }
 
 /**
+ * The deck For You deals: the movie and TV feed (buildForYouFeed) with books,
+ * games and anime dealt in under All at `share` (catalogShare), cards the
+ * viewer asked to see fewer of moved to the back, and, on a free plan, the
+ * picks it can save leading with a locked one in every few as the prompt to
+ * upgrade (leadWithTrackable). With no access known nothing is locked.
+ * @param {{ screenCards?: ForYouCard[], catalogCards?: ForYouCard[], share?: number, prefs?: ForYouPrefs, access?: import('./freeType.js').TypeAccess | null }} input
+ * @returns {ForYouCard[]}
+ */
+export function buildForYouDeck({ screenCards = [], catalogCards = [], share = CATALOG_SHARE_BASE, prefs = emptyForYouPrefs(), access = null } = {}) {
+  const less = (card) => prefs.fewerKinds.includes(card.kind);
+  const catalog = [...catalogCards.filter(c => !less(c)), ...catalogCards.filter(less)];
+  const mixed = mixForYouDeck(screenCards, catalog, share);
+  return leadWithTrackable(mixed, card => forYouLocked(card, access));
+}
+
+/**
  * @param {ForYouCard[]} cards
  * @param {typeof FOR_YOU_FILTERS[number]} filter
  */
@@ -192,7 +221,7 @@ export function filterForYou(cards, filter) {
 
 /** Whether a card's reason comes from the viewer's own titles. @param {ForYouCard | null | undefined} card */
 export function isPersonalPick(card) {
-  return card?.reason.type === 'watched' || card?.reason.type === 'saved';
+  return ['watched', 'saved', 'similar', 'author', 'adapted'].includes(card?.reason.type ?? '');
 }
 
 /**
@@ -220,6 +249,8 @@ export function starsByTitle(history) {
  */
 export function forYouMeta(card, { details, genreNames, seasons, episodes }) {
   const item = card.item;
+  // A book, game or anime from the catalog: its year and who made it.
+  if (card.catalog) return [item.year ? String(item.year) : '', item.creator || ''].filter(Boolean);
   const year = String(item.release_date || item.first_air_date || details?.release_date || details?.first_air_date || '').slice(0, 4);
   let length = '';
   if (item.media_type === 'movie') length = runtimeLabel(details?.runtime);
@@ -272,7 +303,8 @@ export function tasteTags(titles, genreNames, limit = 5) {
  * @returns {{ genre: { id: number, name: string } | null, kind: ForYouKind }}
  */
 export function notForMeChips(card, genreNames) {
-  const id = (card.item.genre_ids ?? []).find(g => genreNames.has(g));
+  // The catalog's genres are words, not TMDB ids: a catalog card offers the kind only.
+  const id = card.catalog ? undefined : (card.item.genre_ids ?? []).find(g => genreNames.has(g));
   return { genre: id == null ? null : { id, name: /** @type {string} */ (genreNames.get(id)) }, kind: card.kind };
 }
 
