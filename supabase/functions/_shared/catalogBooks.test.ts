@@ -94,7 +94,9 @@ const olSubjects = (title: string): string[] => {
 Deno.test('only a pornography genre tag leaves a book out', () => {
   assertEquals(adultBook(['Pornographic fiction']), true);
   assertEquals(adultBook(['Pornographic Novels']), true);
-  assertEquals(adultBook(['Erotic Photography']), true);
+  assertEquals(adultBook(['Erotic Photography']), false);
+  assertEquals(adultBook(['Pornographic literature -- History and criticism']), false);
+  assertEquals(adultBook([' Pornographic Fiction, American ']), true);
   assertEquals(adultBook(['porn stories']), true);
   // A topic, not a genre: Open Library puts it on Ulysses.
   assertEquals(adultBook(['Pornography']), false);
@@ -112,7 +114,7 @@ Deno.test('only a pornography genre tag leaves a book out', () => {
 
 Deno.test('every real book but pornography passes', () => {
   const left = Object.keys(subjects.works).filter((title) => adultBook(olSubjects(title)));
-  assertEquals(left.sort(), ['Helmut Newton', 'Les 120 Journées de Sodome']);
+  assertEquals(left, ['Les 120 Journées de Sodome']);
   // The ones earlier rules caught, by name.
   for (const title of [
     'Lolita', 'The Claiming of Sleeping Beauty', "Beauty's Punishment", 'Fifty Shades of Grey', 'Haunting Adeline',

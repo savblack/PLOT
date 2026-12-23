@@ -80,20 +80,21 @@ export async function searchBooks(q: string): Promise<Item[]> {
  * Fourth Wing carry those (fixtures/openLibrarySubjects.json).
  *
  * Only a genre tag counts: "Pornographic fiction", a pornographic novel or
- * stories, "Erotic photography". A bare "Pornography" is a topic, and Open
- * Library puts it on Ulysses, Stephen King's Full Dark, No Stars and books
- * about pornography, so it does not.
+ * stories. A bare "Pornography" is a topic, and Open Library puts it on
+ * Ulysses, Stephen King's Full Dark, No Stars and books about pornography,
+ * so it does not; nor does a study of the genre ("... -- History and
+ * criticism") or "Erotic photography", which Helmut Newton's books carry.
  * @param subjects a search doc's `subject`
  */
 export function adultBook(subjects: unknown): boolean {
   if (!Array.isArray(subjects)) return false;
-  return subjects.some((raw) => typeof raw === 'string' && PORN.test(raw.toLowerCase().replace(/\s+/g, ' ')));
+  return subjects.some((raw) => {
+    if (typeof raw !== 'string') return false;
+    const subject = raw.toLowerCase().replace(/\s+/g, ' ').trim();
+    return PORN.test(subject) && !/criticism|history|social aspects/.test(subject);
+  });
 }
-const PORN = new RegExp([
-  'pornographic (?:fiction|novels?|stories|short stories|literature|comics?)',
-  '\\bporn (?:fiction|novels?|stories|comics?)\\b',
-  'erotic photography',
-].join('|'));
+const PORN = /^(?:pornographic|porn) (?:fiction|novels?|stories|short stories|comics?)\b/;
 
 // A few more than wanted, so a list with a left-out book in it is still full.
 const ADULT_SPARE = 6;
