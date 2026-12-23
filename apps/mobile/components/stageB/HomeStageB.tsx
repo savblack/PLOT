@@ -60,7 +60,7 @@ import { useHomeTopCard } from './HomeTopCard';
 import GlassSurface from '../GlassSurface';
 import { getLanguageModelStatus } from '../../modules/plot-language-model';
 import HomeShelvesStageB from './HomeShelvesStageB';
-import { ImageCard, PosterShelf, type ShelfTile } from './HomeSections';
+import { ImageCard, PosterShelf, type CardAction, type ShelfTile } from './HomeSections';
 import { useUserArtwork } from '@plot/core/useUserArtwork.js';
 import { forYouPrefsKey, hideCard, parseForYouPrefs, serialiseForYouPrefs, starsByTitle } from '@plot/core/forYou.js';
 
@@ -83,7 +83,7 @@ export default function HomeStageB() {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { open: openPanel } = useMediaPanel();
-  const { watchlist, watching, history, profile, userId, refreshProfile } = useAppData();
+  const { watchlist, watching, history, profile, userId, refreshProfile, screenReadOnly } = useAppData();
   const { confirm, notify, dialog } = useDialog();
   // A Premium viewer's own artwork choices (custom artwork), where Home draws a title itself.
   const art = useUserArtwork();
@@ -127,7 +127,7 @@ export default function HomeStageB() {
     void writeStorage(homeSetupKey(userId), serialiseHomeSetup({ dismissed: true }));
     track(EVENTS.HOME_SETUP_DISMISSED, { done_count: setup.doneCount });
   }, [userId, setup.doneCount]);
-  const mode: Mode = settled && dismissedRead ? homeStageBMode({ setup, state: { dismissed }, titlesCount }) : 'returning';
+  const mode: Mode = settled && dismissedRead ? homeStageBMode({ setup, state: { dismissed }, titlesCount, readOnly: !!screenReadOnly }) : 'returning';
   const isNew = mode !== 'returning';
   const [servicesOpen, setServicesOpen] = useState(false);
   const [alertsBusy, setAlertsBusy] = useState(false);
@@ -351,6 +351,8 @@ export default function HomeStageB() {
         </View>
         <Text style={styles.forYouReason}>{[reason, detail].filter(Boolean).join(' ')}</Text>
         <View style={styles.forYouActions}>
+          {/* Movies and TV read-only on this free plan (core freeType.js screenReadOnly): no Want. */}
+          {screenReadOnly ? null : (
           <TouchableOpacity
             style={[styles.btn, styles.btnAccent, off && styles.btnOff]}
             activeOpacity={0.75}
@@ -366,6 +368,7 @@ export default function HomeStageB() {
             <Icon name={saved ? 'check' : 'bookmark'} size={16} color={colors.onAccentFill} />
             <Text style={styles.btnAccentText} numberOfLines={1}>{saved ? H.forYou.saved : H.forYou.want}</Text>
           </TouchableOpacity>
+          )}
           {hasNext ? (
             <TouchableOpacity style={[styles.btn, styles.btnGlass]} activeOpacity={0.75} onPress={() => setPickIndex(i => i + 1)} accessibilityRole="button">
               <Text style={styles.btnGlassText} numberOfLines={1}>{H.forYou.nextMobile}</Text>
@@ -402,10 +405,13 @@ export default function HomeStageB() {
         onOpen={() => openPanel(item.id, item.media_type, { enter: 'right' })}
         openLabel={H.forYou.open(item.title)}
         actions={[
-          { icon: 'bookmark', label: saved ? H.feed.saved : H.page.save, spoken: H.save(item.title), filled: saved, disabled: saved || wantBusy,
-            onPress: async () => { setWantBusy(true); await watchlist.addToList(item, { source: 'home_for_you' }); setWantBusy(false); } },
-          { icon: 'check', label: H.page.seenIt, spoken: H.upNext.markWatched(item.title),
-            onPress: () => { void history.logWatched({ id: item.id, media_type: item.media_type, title: item.title, poster_path: item.poster_path }); next(); } },
+          // Movies and TV read-only on this free plan (core freeType.js screenReadOnly): no Save or Seen it.
+          ...(screenReadOnly ? [] : [
+            { icon: 'bookmark', label: saved ? H.feed.saved : H.page.save, spoken: H.save(item.title), filled: saved, disabled: saved || wantBusy,
+              onPress: async () => { setWantBusy(true); await watchlist.addToList(item, { source: 'home_for_you' }); setWantBusy(false); } },
+            { icon: 'check', label: H.page.seenIt, spoken: H.upNext.markWatched(item.title),
+              onPress: () => { void history.logWatched({ id: item.id, media_type: item.media_type, title: item.title, poster_path: item.poster_path }); next(); } },
+          ] satisfies CardAction[]),
           { icon: 'close', label: H.page.notForMe, spoken: H.page.notForMe,
             onPress: () => {
               if (userId) {
@@ -618,7 +624,7 @@ export default function HomeStageB() {
                         meta={kind}
                         saved={watchlist.isInList(item.id)}
                         onOpen={() => openPanel(item.id, item.media_type)}
-                        onToggleSave={() => watchlist.toggle(item, { source: 'home_rail', undo: true })}
+                        onToggleSave={screenReadOnly ? undefined : () => watchlist.toggle(item, { source: 'home_rail', undo: true })}
                         styles={styles}
                         colors={colors}
                       />
