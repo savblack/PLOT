@@ -85,6 +85,8 @@ export const SETTINGS_STAGE_B = {
     notNow: RATE_PROMPT.dismiss,
     // Read each time it is drawn: the list follows the app (copy/plansPage.js).
     get features() { return PLANS_PAGE.planSummary; },
+    // iPhone: also names custom artwork, which only the iPhone title page offers so far.
+    get featuresIphone() { return PLANS_PAGE.planSummaryIphone; },
     featuresLabel: 'What Premium adds',
   },
 

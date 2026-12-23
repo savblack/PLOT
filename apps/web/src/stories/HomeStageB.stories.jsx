@@ -101,9 +101,7 @@ function Preview({ mode, titlesCount = 0, servicesCount = 0, alertsOn = false, s
         look={look}
         notice={readOnly ? <MemoryRouter><ReadOnlyLine className="read-only-line" text={FREE_PLAN.readOnly.screen} /></MemoryRouter> : null}
         mode={isNew ? (count > 0 ? 'new' : 'skipped') : 'returning'}
-        head={isNew
-          ? { eyebrow: H.welcomeEyebrow, title: H.greeting.evening('Sam'), sub: count > 0 ? H.addedLine(count) : H.skippedLine }
-          : { eyebrow: 'Wednesday, December 2', title: H.greeting.evening('Sam'), sub: H.episodesTonight(2) }}
+        head={{ title: H.greeting.evening('Sam') }}
         kinds={KINDS}
         setup={isNew ? {
           ...setup,
@@ -186,7 +184,7 @@ function StatePreview({ kind }) {
     <div style={{ padding: '0 16px', background: 'var(--bg)', minHeight: '100vh' }}>
       <HomeStageBView
         mode="returning"
-        head={{ eyebrow: '', title: H.greeting.evening('Sam'), sub: '' }}
+        head={{ title: H.greeting.evening('Sam') }}
         kinds={KINDS}
         setup={null}
         upNext={{ rows: [], sub: '', onOpen: noop, onMark: noop, busyKey: null, failed: false }}

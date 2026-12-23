@@ -9,7 +9,7 @@ import { upgradeSheetContent } from '../../upgradeSheet.js';
 
 const premiumPitch = () => JSON.stringify([
   PLANS_PAGE.premiumCard, PLANS_PAGE.premiumFeatures, PLANS_PAGE.planSummary, PLANS_PAGE.comparison.groups, PLANS_PAGE.faqs,
-  SETTINGS_VIEW.billing.features, SETTINGS_STAGE_B.paywall.features,
+  SETTINGS_VIEW.billing.features, SETTINGS_STAGE_B.paywall.features, SETTINGS_STAGE_B.paywall.featuresIphone,
   Object.keys(PLANS_PAGE.upgradeSheet.reasons).map(reason => upgradeSheetContent(reason)),
 ]);
 

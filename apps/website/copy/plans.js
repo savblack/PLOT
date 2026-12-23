@@ -52,9 +52,10 @@ export const PLANS_PAGE = {
     tagline: 'Everything in Free, plus:',
     features: [
       'Movies and TV, books, audiobooks, games, anime and manga together',
+      // One grouped benefit (22 Dec 2026). Mirrors MAKE_IT_YOURS in packages/core/copy/plansPage.js.
+      'Make Plot yours. Every theme in light and dark, your own app icon, and your lists pinned to the top of Home',
       'Unlimited lists',
       'Release dates in your calendar app',
-      'Every theme, in light and dark, and your choice of app icon',
     ],
     cta: 'Go Premium',
   },
@@ -66,7 +67,7 @@ export const PLANS_PAGE = {
     ],
     cta: 'Go Premium',
     alsoLabel: 'Also in Premium',
-    also: ['Unlimited lists', 'Release dates in your calendar app', 'Every theme, in light and dark', 'Your choice of app icon'],
+    also: ['Make Plot yours: themes, app icon, pinned shelves', 'Unlimited lists', 'Release dates in your calendar app'],
   },
 
   comparison: {
@@ -84,8 +85,11 @@ export const PLANS_PAGE = {
       { feature: 'Custom lists', free: 'Up to 5', premium: 'Unlimited' },
       { feature: 'Smart lists', free: true, premium: true },
       { feature: 'Release dates in your calendar app', free: false, premium: true },
+      // The "Make Plot yours" group.
       { feature: 'Themes', free: 'Default, light and dark', premium: 'Every theme' },
-      { feature: 'App icons', free: 'Default', premium: 'Your choice' },
+      { feature: 'App icon (iPhone)', free: 'Default', premium: 'Your choice' },
+      { feature: 'Pinned shelves on Home', free: false, premium: true },
+      { feature: 'Reorder and hide Home shelves', free: true, premium: true },
     ],
   },
 
@@ -97,7 +101,7 @@ export const PLANS_PAGE = {
         label: 'Plans',
         items: [
           { q: 'Is Free really free?', a: 'Yes. No credit card needed. Every account starts with 14 days of everything. After that you keep tracking one for free: movies and TV, books and audiobooks, games, or anime and manga. The rest becomes read-only, nothing you saved is removed, and you can change your pick once every 30 days. Up to five lists stay free for as long as you like.' },
-          { q: 'What do I get with Premium?', a: 'Movies and TV, books, audiobooks, games, anime and manga tracked together, plus unlimited lists, release dates in your calendar app, and every theme and app icon. The table above has the full list.' },
+          { q: 'What do I get with Premium?', a: 'Movies and TV, books, audiobooks, games, anime and manga tracked together, plus ways to make Plot yours (every theme, your own app icon and pinned shelves on Home), unlimited lists and release dates in your calendar app. The table above has the full list.' },
           { q: 'What happens to my lists if I downgrade?', a: 'Nothing is deleted. Your lists stay exactly as they are. You just can’t create new ones past the free limit until you upgrade again.' },
         ],
       },

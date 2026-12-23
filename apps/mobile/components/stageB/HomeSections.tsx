@@ -10,6 +10,7 @@ import { ReactNode, useMemo, useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
+import { useUserArtwork } from '@plot/core/useUserArtwork.js';
 import { backdropUrl, posterUrl, Palette, alpha, fontFamily, fontSize, palettes, radii, spacing } from '../../lib/tokens';
 import { useTheme } from '../../contexts/ThemeContext';
 import Icon from '../Icon';
@@ -20,6 +21,10 @@ const SHADE = palettes.light.imageShade;
 const CARD_SCRIM = [alpha(SHADE, 0), alpha(SHADE, 0.55), alpha(SHADE, 0.92)] as const;
 const POSTER_SCRIM = [alpha(SHADE, 0.35), alpha(SHADE, 0), alpha(SHADE, 0.85)] as const;
 const TILE_W = 150;
+
+/** The title a piece of artwork belongs to, so a Premium viewer's own choice
+ *  (custom artwork, @plot/core/useUserArtwork.js) is drawn in its place. */
+export type ArtworkOf = { id: number; mediaType: 'movie' | 'tv' };
 
 export type CardAction = {
   icon: 'check' | 'bookmark' | 'upload' | 'more' | 'close' | 'plus' | 'bell' | 'chevronRight';
@@ -49,10 +54,12 @@ export function CaughtUpCard({ title, body }: { title: string; body: string }) {
 /* ── Image card ── */
 
 export function ImageCard({
-  badge, artPath, backdrop = false, kind, title, meta, line, progress, strip, actions, onOpen, openLabel,
+  badge, artPath, artworkOf, backdrop = false, kind, title, meta, line, progress, strip, actions, onOpen, openLabel,
 }: {
   badge: string;
   artPath?: string | null;
+  /** Whose artwork `artPath` is, for a custom choice. */
+  artworkOf?: ArtworkOf;
   /** Wide artwork (a backdrop path) instead of the poster. */
   backdrop?: boolean;
   /** The small caps line above the title; the Library card has none. */
@@ -70,7 +77,9 @@ export function ImageCard({
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const uri = backdrop ? backdropUrl(artPath, 'w780') : posterUrl(artPath, 'w780');
+  const art = useUserArtwork();
+  const chosen = artworkOf ? art.path(artworkOf.mediaType, artworkOf.id, backdrop ? 'backdrop' : 'poster') : null;
+  const uri = backdrop ? backdropUrl(chosen || artPath, 'w780') : posterUrl(chosen || artPath, 'w780');
   return (
     <View style={styles.imageCard}>
       {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
@@ -169,6 +178,8 @@ export type ShelfTile = {
   /** The grey line under the title. */
   caption: string;
   onOpen: () => void;
+  /** Whose poster this is, for a custom choice. */
+  artworkOf?: ArtworkOf;
 };
 
 export function PosterShelf({ title, sub, tiles, onSeeAll, seeAllLabel }: {
@@ -176,6 +187,7 @@ export function PosterShelf({ title, sub, tiles, onSeeAll, seeAllLabel }: {
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const art = useUserArtwork();
   if (tiles.length === 0) return null;
   return (
     <View style={styles.shelf}>
@@ -192,7 +204,8 @@ export function PosterShelf({ title, sub, tiles, onSeeAll, seeAllLabel }: {
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.railBleed} contentContainerStyle={styles.rail}>
         {tiles.map(tile => {
-          const uri = tile.artUri || posterUrl(tile.posterPath, 'w342');
+          const chosen = tile.artworkOf ? art.path(tile.artworkOf.mediaType, tile.artworkOf.id, 'poster') : null;
+          const uri = tile.artUri || posterUrl(chosen || tile.posterPath, 'w342');
           return (
             <TouchableOpacity key={tile.key} style={styles.tile} activeOpacity={0.85} onPress={tile.onOpen} accessibilityRole="button" accessibilityLabel={HOME_STAGE_B.forYou.open(tile.title)}>
               <View style={styles.poster}>
@@ -219,6 +232,7 @@ export type ChartPlatform = { key: string; id: string; name: string; logo_path: 
 export function PlatformChartCard({ platforms, onOpen }: { platforms: ChartPlatform[]; onOpen: (id: number, mediaType: 'movie' | 'tv') => void }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const art = useUserArtwork();
   const [pick, setPick] = useState(0);
   const [kind, setKind] = useState<'tv' | 'movies'>('tv');
   if (platforms.length === 0) return null;
@@ -256,7 +270,7 @@ export function PlatformChartCard({ platforms, onOpen }: { platforms: ChartPlatf
         </View>
         <View style={styles.chartRows}>
           {rows.map((row, i) => {
-            const uri = posterUrl(row.poster_path, 'w154');
+            const uri = posterUrl(art.path(row.media_type, row.id, 'poster') || row.poster_path, 'w154');
             const rank = row._rank ?? i + 1;
             return (
               <TouchableOpacity key={`${row.media_type}-${row.id}`} style={styles.chartRow} activeOpacity={0.75} onPress={() => onOpen(row.id, row.media_type)} accessibilityRole="button" accessibilityLabel={HOME_STAGE_B.forYou.open(row.title)}>

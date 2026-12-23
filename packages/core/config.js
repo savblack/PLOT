@@ -151,6 +151,9 @@
  *   Analytics seam — fired when a library read (watchlist, history, custom
  *   lists, series progress, favourites) fails. Kept apart from onActionFailed
  *   so failed reads never skew a failed-write rate. See reportLoadFailure.
+ * @property {(payload: { action: 'chosen' | 'reset', kind: string, subject_type: string }) => void} [onArtworkChange]
+ *   Analytics seam — fired from useUserArtwork.jsx after a custom artwork
+ *   choice is saved or put back to the default. Never the file path.
  * @property {() => void} [onDeleteAccountStarted]
  *   Analytics seam — fired before the delete-account request is sent.
  * @property {(payload: { reason: string, status?: number }) => void} [onDeleteAccountFailed]
@@ -200,6 +203,7 @@ const defaults = {
   onAwardsShown: undefined,
   onImport: undefined,
   onUndo: undefined,
+  onArtworkChange: undefined,
 };
 
 let config = { ...defaults };

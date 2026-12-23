@@ -7,9 +7,23 @@
  * HomeStageB.tsx hands over the cards it already builds (For You, Out this
  * week) and the lists; the discovery shelves load here from the same
  * @plot/core/useDiscover.js and usePlatformCharts.js the current Home uses.
+ *
+ * Customize Home and pinned shelves, as on web's Stage B Home
+ * (HomeShelvesStageB.jsx): the same saved layout (@plot/core/useHomeLayout.js)
+ * decides which of the four movable shelves (Top 20, Now on streaming, Most
+ * anticipated, Top 10 by platform) fill their places and in what order, and a
+ * Premium viewer's pinned Want to Watch or lists sit above Library. The
+ * Customize link at the foot of the page opens CustomizeHomeSheet.
  */
 import { ReactNode, useMemo, useState } from 'react';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
+import { stageBShelfSlots } from '@plot/core/homeLayout.js';
+import { useHomeLayout } from '@plot/core/useHomeLayout.js';
+import { usePinnedShelves } from '@plot/core/usePinnedShelves.js';
+import { isPremiumProfile } from '@plot/core/premium.js';
+import { DEFAULT_REGION } from '@plot/core/regions.js';
+import { DISCOVER_VIEW } from '@plot/core/copy/discoverView.js';
 import { useDiscover } from '@plot/core/useDiscover.js';
 import { usePlatformCharts } from '@plot/core/usePlatformCharts.js';
 import { outThisWeek, weekdayShort } from '@plot/core/homeStageB.js';
@@ -20,6 +34,11 @@ import { shareLink } from '../../lib/share';
 import { EVENTS } from '../../lib/analytics';
 import { useMediaPanel } from '../../contexts/MediaPanelContext';
 import { useAppData } from '../../contexts/AppDataContext';
+import { useTheme } from '../../contexts/ThemeContext';
+import { useLinkOutAllowed } from '../../lib/useLinkOutAllowed';
+import { PREMIUM_SETTINGS_PATH } from '../../lib/premium';
+import { fontFamily, fontSize, spacing } from '../../lib/tokens';
+import CustomizeHomeSheet from './CustomizeHomeSheet';
 import ReleasesDaySheet from './ReleasesDaySheet';
 import { CaughtUpCard, ImageCard, PlatformChartCard, PosterShelf, WeekStrip, type ChartPlatform, type ShelfTile } from './HomeSections';
 
@@ -60,8 +79,26 @@ export default function HomeShelvesStageB({
 }) {
   const router = useRouter();
   const { open: openPanel } = useMediaPanel();
-  const { watchlist } = useAppData();
+  const { colors } = useTheme();
+  const { watchlist, watching, customLists, profile, userId, refreshProfile } = useAppData();
   const { data } = useDiscover({ hideKids });
+  // Customize Home: the saved layout web reads too. One hook for the page and the sheet.
+  const homeLayout = useHomeLayout({ userId, saved: profile?.home_layout, onPersisted: refreshProfile });
+  const [customizing, setCustomizing] = useState(false);
+  const premium = profile != null && isPremiumProfile(profile);
+  // Only a Free viewer is ever shown a way to Premium, and only where a link to buy is allowed.
+  const canUpgrade = useLinkOutAllowed(!premium && !!userId);
+  const lists: { id: string; name?: string }[] = customLists?.lists ?? [];
+  const pinned = usePinnedShelves({
+    userId,
+    layout: homeLayout.layout,
+    premium,
+    watchlistItems: watchlist.items ?? [],
+    watchingItems: watching?.items ?? [],
+    lists,
+    region: profile?.region || DEFAULT_REGION,
+    today: todayStr,
+  });
   const [dayOpen, setDayOpen] = useState<{ key: string; label: string } | null>(null);
   const platforms = usePlatformCharts() as ChartPlatform[];
   const open = (id: number, mediaType: 'movie' | 'tv') => openPanel(id, mediaType, { enter: 'right' });
@@ -76,7 +113,7 @@ export default function HomeShelvesStageB({
   const tiles = (items: Item[] | undefined, caption: (item: Item) => string, label: (item: Item, i: number) => string): ShelfTile[] =>
     (items ?? []).slice(0, 12).map((item, i) => {
       const title = item.title || item.name || '';
-      return { key: `${item.media_type}-${item.id}`, title, posterPath: item.poster_path, label: label(item, i), caption: caption(item), onOpen: () => open(item.id, item.media_type) };
+      return { key: `${item.media_type}-${item.id}`, title, posterPath: item.poster_path, label: label(item, i), caption: caption(item), onOpen: () => open(item.id, item.media_type), artworkOf: { id: item.id, mediaType: item.media_type } };
     });
   const kindWord = (item: Item) => (item.media_type === 'tv' ? P.captions.tv : P.captions.movie);
 
@@ -98,16 +135,39 @@ export default function HomeShelvesStageB({
     void watchlist.addToList({ id: item.id, media_type: item.media_type, title, poster_path: poster }, { source });
   };
 
+  // Which movable shelf fills each of the four places, null for a hidden one.
+  const slots = stageBShelfSlots(homeLayout.layout);
+  const movable: Record<string, ReactNode> = {
+    weekly: <PosterShelf key="weekly" title={P.weekly.title} sub={P.weekly.sub} tiles={tiles(data.weekly, kindWord, (_item, i) => `#${i + 1}`)} />,
+    streaming: <PosterShelf key="streaming" title={P.streaming.title} sub={P.streaming.sub} tiles={tiles(data.streamingMovies, () => P.captions.rentOrBuy, () => P.captions.movie)} />,
+    anticipated: <PosterShelf key="anticipated" title={P.anticipated.title} sub={P.anticipated.sub} tiles={tiles(data.anticipatedMovies, () => P.captions.comingSoon, () => P.captions.movie)} />,
+    platforms: <PlatformChartCard key="platforms" platforms={platforms} onOpen={open} />,
+  };
+  const at = (i: number) => (slots[i] ? movable[slots[i] as string] ?? null : null);
+  const shelfLabels: Record<string, string> = { weekly: P.weekly.title, streaming: P.streaming.title, anticipated: P.anticipated.title, platforms: P.charts.title };
+  // People pins need Follows, which is off: no person shelf is drawn.
+  const pinnedShelves = pinned.shelves.filter(shelf => shelf.kind !== 'person');
+
   return (
     <>
       {upNextRows.length === 0 ? <CaughtUpCard title={P.caughtUp.title} body={P.caughtUp.body} /> : null}
       {forYou}
       {outThisWeekShelf}
 
+      {pinnedShelves.map(shelf => (shelf.titles.length ? (
+        <PosterShelf key={shelf.key} title={shelf.label} tiles={tiles(shelf.titles as Item[], kindWord, kindWord)} />
+      ) : (
+        <View key={shelf.key} style={styles.pinnedEmpty}>
+          <Text style={[styles.pinnedTitle, { color: colors.textPrimary }]} accessibilityRole="header" numberOfLines={2}>{shelf.label}</Text>
+          <Text style={[styles.pinnedNote, { color: colors.textSecondary }]}>{DISCOVER_VIEW.customize.pinnedListEmpty}</Text>
+        </View>
+      )))}
+
       {saved.length ? (
         <ImageCard
           badge={P.badges.library(saved.length)}
           artPath={cover?.poster_path}
+          artworkOf={cover ? { id: cover.tmdb_id ?? cover.id, mediaType: cover.media_type === 'tv' ? 'tv' : 'movie' } : undefined}
           title={P.saved.heading}
           meta={P.saved.body(saved.length)}
           onOpen={() => router.push('/(app)/my-lists' as Href)}
@@ -125,6 +185,7 @@ export default function HomeShelvesStageB({
         <ImageCard
           badge={P.badges.onThisDay}
           artPath={onThisDay.backdrop_path ?? onThisDay.poster_path}
+          artworkOf={{ id: onThisDay.id, mediaType: 'movie' }}
           backdrop={!!onThisDay.backdrop_path}
           kind={P.captions.movie}
           title={dayTitle}
@@ -140,13 +201,14 @@ export default function HomeShelvesStageB({
       ) : null}
 
       <PosterShelf title={P.cinema.title} sub={P.cinema.sub} tiles={tiles(data.cinemaMovies, () => P.captions.movie, () => P.captions.movie)} />
-      <PosterShelf title={P.weekly.title} sub={P.weekly.sub} tiles={tiles(data.weekly, kindWord, (_item, i) => `#${i + 1}`)} />
-      <PosterShelf title={P.streaming.title} sub={P.streaming.sub} tiles={tiles(data.streamingMovies, () => P.captions.rentOrBuy, () => P.captions.movie)} />
+      {at(0)}
+      {at(1)}
 
       {nextOut ? (
         <ImageCard
           badge={P.badges.calendar(week.length)}
           artPath={nextOut.posterPath}
+          artworkOf={{ id: nextOut.tmdbId, mediaType: nextOut.mediaType }}
           kind={`${nextOut.mediaType === 'tv' ? P.captions.tv : P.captions.movie} · ${weekdayShort(nextOut.date)}`}
           title={nextOut.title}
           meta={nextOut.label || undefined}
@@ -171,8 +233,31 @@ export default function HomeShelvesStageB({
         />
       ) : null}
 
-      <PosterShelf title={P.anticipated.title} sub={P.anticipated.sub} tiles={tiles(data.anticipatedMovies, () => P.captions.comingSoon, () => P.captions.movie)} />
-      <PlatformChartCard platforms={platforms} onOpen={open} />
+      {at(2)}
+      {at(3)}
+
+      {userId ? (
+        <TouchableOpacity
+          style={styles.customize}
+          activeOpacity={0.7}
+          onPress={() => setCustomizing(true)}
+          hitSlop={{ top: 8, bottom: 8 }}
+          accessibilityRole="button"
+          accessibilityLabel={DISCOVER_VIEW.customize.title}
+        >
+          <Text style={[styles.customizeText, { color: colors.textSecondary }]}>{DISCOVER_VIEW.customize.title}</Text>
+        </TouchableOpacity>
+      ) : null}
+      <CustomizeHomeSheet
+        visible={customizing}
+        onClose={() => setCustomizing(false)}
+        homeLayout={homeLayout}
+        shelfLabels={shelfLabels}
+        premium={premium}
+        canUpgrade={canUpgrade}
+        lists={lists}
+        onCompare={() => { setCustomizing(false); router.push(PREMIUM_SETTINGS_PATH as Href); }}
+      />
 
       {dayOpen ? (
         <ReleasesDaySheet
@@ -187,3 +272,11 @@ export default function HomeShelvesStageB({
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  pinnedEmpty: { gap: 4 },
+  pinnedTitle: { fontFamily: fontFamily.displaySemi, fontSize: 22, lineHeight: 26, letterSpacing: -0.33 },
+  pinnedNote: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, lineHeight: 18 },
+  customize: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md },
+  customizeText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm },
+});

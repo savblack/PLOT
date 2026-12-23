@@ -228,8 +228,8 @@ export const SETTINGS_VIEW = {
     modes: { light: 'Light', dark: 'Dark', system: 'System' },
     themesLabel: 'Themes',
     themesOptionsLabel: 'Themes',
-    // `colour` is regionalWords('color', region).nounLower from @plot/core/spelling.js.
-    themesHint: (colour) => `Each theme comes in light and dark, with its own accent ${colour}.`,
+    // American spelling for every region (docs/agents/spelling.md; it switched by region until 23 Dec 2026).
+    themesHint: 'Each theme comes in light and dark, with its own accent color.',
     themesLockedHint: 'Premium themes. The default look stays free in light, dark and system.',
     // Keyed by family id (the default, then themeFamilies in
     // @plot/core/tokens.js).
