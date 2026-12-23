@@ -24,6 +24,23 @@
 .tr-notice-body { margin: 0; font-size: 15px; line-height: 22px; color: var(--text-secondary); }
 .tr-notice-actions { display: flex; align-items: center; gap: 8px; padding-top: 6px; }
 
+/* The 14 days note on Home: the full width of Home's column, like Get set up
+   and the tips (AppHintCard.css), on the sage card ground. Flat: no border, no
+   shadow. Title and body are --text-primary, which clears AA on the tint in
+   every theme (themes.test.js). It belongs to what is under it, so like a tip
+   it sits half Home's gap from the next block. */
+.tr-notice--trial {
+  max-width: none;
+  border: 0;
+  background: var(--accent-secondary-tint);
+}
+.tr-notice--trial .tr-notice-body { color: var(--text-primary); }
+.hb-page > .tr-notice--trial:not(:last-child) { margin-bottom: -16px; }
+@media (min-width: 1024px) {
+  .hb-page > .tr-notice--trial { padding: 16px 24px; border-radius: 20px; }
+  .hb-page > .tr-notice--trial:not(:last-child) { margin-bottom: -24px; }
+}
+
 /* The small button (32px drawn, 44px to tap). */
 .tr-btn {
   position: relative;
