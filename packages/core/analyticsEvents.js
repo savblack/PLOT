@@ -369,7 +369,11 @@ export const EVENTS = Object.freeze({
   // for_you_less_asked: a reason chip under Not for me (`ask`: genre | kind).
   // for_you_premium_control_opened: retired 22 Dec 2026 with the locked
   //   Premium chips it counted (they were never built). Older events only.
+  // for_you_filter_changed: a chip was chosen (`filter`: all | new | movie |
+  //   tv | anime | book | game). Since 24 Dec 2026, when New Releases became
+  //   the New chip. Not sent for the chip a link opened with.
   FOR_YOU_VIEWED: 'for_you_viewed',
+  FOR_YOU_FILTER_CHANGED: 'for_you_filter_changed',
   FOR_YOU_DISMISSED: 'for_you_dismissed',
   FOR_YOU_LESS_ASKED: 'for_you_less_asked',
   FOR_YOU_PREMIUM_CONTROL_OPENED: 'for_you_premium_control_opened',

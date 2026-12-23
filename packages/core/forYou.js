@@ -13,13 +13,35 @@ import { pickKind } from './onboardingPick5.js';
 import { runtimeLabel } from './homeStageB.js';
 import { MEDIA_CATALOG_ENABLED } from './features.js';
 import { forYouLocked, leadWithTrackable, mixForYouDeck, CATALOG_SHARE_BASE } from './catalogPicks.js';
+import { prioritiseEnglishSpeakingTitles } from './tmdb.js';
 
 /**
  * The media chips, in order. `all` is the default. Books and Games while the
  * catalog is on; Anime holds anime from TMDB and from the anime and manga
  * catalogue alike (Savannah, 23 Dec 2026).
+ *
+ * `new` is not a kind: it is the old New Releases page folded into For You
+ * (24 Dec 2026). It deals its own deck of movies and shows out in the last
+ * FOR_YOU_NEW_DAYS (buildForYouNewCards), loaded only when it is chosen.
  */
-export const FOR_YOU_FILTERS = /** @type {const} */ (['all', 'movie', 'tv', 'anime', ...(MEDIA_CATALOG_ENABLED ? /** @type {const} */ (['book', 'game']) : [])]);
+export const FOR_YOU_FILTERS = /** @type {const} */ (['all', 'new', 'movie', 'tv', 'anime', ...(MEDIA_CATALOG_ENABLED ? /** @type {const} */ (['book', 'game']) : [])]);
+
+/** How far back the New chip looks, in days (tmdb.getRecentReleases). */
+export const FOR_YOU_NEW_DAYS = 30;
+
+/**
+ * The chip a link asks for (`/for-you?filter=new`), or `all` when it names
+ * no chip this build has.
+ * @param {unknown} value
+ * @returns {typeof FOR_YOU_FILTERS[number]}
+ */
+export function forYouFilterFrom(value) {
+  const id = Array.isArray(value) ? value[0] : value;
+  return /** @type {readonly string[]} */ (FOR_YOU_FILTERS).includes(/** @type {string} */ (id))
+    ? /** @type {typeof FOR_YOU_FILTERS[number]} */ (id)
+    : 'all';
+}
+
 const KIND_IDS = ['movie', 'tv', 'anime', 'book', 'game'];
 
 // No Premium controls. Until 22 Dec 2026 a Free viewer saw four locked chips
@@ -42,10 +64,13 @@ const HIDDEN_CAP = 500;
  * @typedef {{ type: 'watched', title: string, stars: number }
  *   | { type: 'saved', titles: string[] }
  *   | { type: 'trending', kind: ForYouKind }
+ *   | { type: 'new', kind: ForYouKind, date: string, cinema: boolean }
  *   | import('./catalogPicks.js').CatalogReason} ForYouReason
  * `watched`: TMDB recommends it from a title the viewer watched (`stars` is
  * their rating out of five, 0 when unrated). `saved`: from titles on their
  * watchlist, before there is any history. `trending`: taste is not known yet.
+ * `new`: out in the last few weeks (the New chip); `date` is YYYY-MM-DD and
+ * `cinema` says a movie opened in theaters rather than at home.
  * `similar`, `author`, `adapted` and `popular` are a book, game or anime
  * (catalogPicks.js catalogCards).
  */
@@ -196,6 +221,61 @@ export function buildForYouFeed({ forYou = [], because = null, saved = null, tre
 }
 
 /**
+ * The New chip's deck: movies and shows out in the last FOR_YOU_NEW_DAYS, from
+ * tmdb.getRecentReleases (three TMDB requests through the proxy, made only
+ * when New is chosen). Nothing the viewer already has or turned down, nothing
+ * dated after today, nothing without a poster. Most popular first, with the
+ * gentle lean towards English-language titles of prioritiseEnglishSpeakingTitles
+ * (tmdb.js), so anime and other international releases still come through.
+ * "Show less" asks move a card to the back, and a free plan's own picks lead
+ * (leadWithTrackable).
+ * Books and games are not part of it: the catalog has no cheap release date.
+ *
+ * @param {{
+ *   movies?: any[],
+ *   tv?: any[],
+ *   owned?: Set<string>,
+ *   prefs?: ForYouPrefs,
+ *   today?: string,
+ *   access?: import('./freeType.js').TypeAccess | null,
+ * }} input `movies` carry `_cinema` from getRecentReleases; `today` is YYYY-MM-DD.
+ * @returns {ForYouCard[]}
+ */
+export function buildForYouNewCards({ movies = [], tv = [], owned = new Set(), prefs = emptyForYouPrefs(), today = '', access = null } = {}) {
+  const hidden = new Set(prefs.hidden);
+  const seen = new Set();
+  /** @type {ForYouCard[]} */
+  const front = [];
+  /** @type {ForYouCard[]} */
+  const back = [];
+  const merged = [
+    ...movies.map(m => ({ ...m, media_type: 'movie' })),
+    ...tv.map(s => ({ ...s, media_type: 'tv' })),
+  ].sort((a, b) => (Number(b.popularity) || 0) - (Number(a.popularity) || 0));
+  // Drop what cannot be dealt first, so a dropped title never takes a slot in the lean below.
+  const dealable = [];
+  for (const raw of merged) {
+    if (!raw?.poster_path) continue;
+    const date = String(raw.release_date || raw.first_air_date || '').slice(0, 10);
+    if (!date || (today && date > today)) continue;
+    const item = { ...raw, id: Number(raw.id), title: raw.title || raw.name || '', _date: date };
+    const key = cardKey(item);
+    if (!Number.isFinite(item.id) || item.id === 0 || seen.has(key) || owned.has(key) || hidden.has(key)) continue;
+    seen.add(key);
+    dealable.push(item);
+  }
+  for (const { _date: date, ...item } of prioritiseEnglishSpeakingTitles(dealable)) {
+    const key = cardKey(item);
+    const kind = pickKind(item);
+    /** @type {ForYouCard} */
+    const card = { key, item, kind, reason: { type: 'new', kind, date, cinema: item.media_type === 'movie' && item._cinema === true } };
+    const less = prefs.fewerKinds.includes(kind) || (item.genre_ids ?? []).some(id => prefs.lessGenres.includes(id));
+    (less ? back : front).push(card);
+  }
+  return leadWithTrackable([...front, ...back], card => forYouLocked(card, access));
+}
+
+/**
  * The deck For You deals: the movie and TV feed (buildForYouFeed) with books,
  * games and anime dealt in under All at `share` (catalogShare), cards the
  * viewer asked to see fewer of moved to the back, and, on a free plan, the
@@ -233,6 +313,7 @@ export function reasonText(reason, copy) {
     case 'author': return copy.author(reason.name);
     case 'adapted': return copy.adapted(reason.title);
     case 'popular': return copy.popular(reason.kind);
+    case 'new': return copy.new(reason.kind, reason.date, reason.cinema);
     default: return copy.trending(/** @type {any} */ (reason)?.kind);
   }
 }

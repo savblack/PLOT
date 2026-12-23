@@ -121,25 +121,6 @@ export function IconHistory() {
   );
 }
 
-// New Releases: eight short rays around an open centre, a burst for "just
-// out". It replaced the clapperboard (Savannah, 21 Nov 2026), which replaced a
-// film frame with a spark that read as a second Calendar. Same strokes as
-// 'new-releases' in apps/mobile/components/NavIcons.tsx.
-export function IconNewReleases() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 2v4" />
-      <path d="m16.2 7.8 2.9-2.9" />
-      <path d="M18 12h4" />
-      <path d="m16.2 16.2 2.9 2.9" />
-      <path d="M12 18v4" />
-      <path d="m4.9 19.1 2.9-2.9" />
-      <path d="M2 12h4" />
-      <path d="m4.9 4.9 2.9 2.9" />
-    </svg>
-  );
-}
-
 // A starred list: Just Decide's shortlist of picks.
 export function IconTonight() {
   return (
@@ -170,7 +151,6 @@ export function IconInsights() {
 export const NAV_ICONS = {
   home: IconHome,
   guide: IconGuide,
-  'new-releases': IconNewReleases,
   calendar: IconCalendar,
   'my-lists': IconLists,
   history: IconHistory,

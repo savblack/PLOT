@@ -69,7 +69,8 @@ function reasonLine(reason: ForYouReason) {
 // three chips until it can save and open them (its own PR).
 const FILTERS = FOR_YOU_FILTERS.filter(id => id !== 'book' && id !== 'game');
 
-export default function ForYouStageB() {
+/** `initialFilter`: the chip a link asked for (`?filter=new`, where the old New Releases route sends people). */
+export default function ForYouStageB({ initialFilter = null }: { initialFilter?: string | null } = {}) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { colors } = useTheme();
@@ -89,7 +90,7 @@ export default function ForYouStageB() {
     userId,
     storage: STORAGE,
   });
-  const feed = useForYou({ tmdb, userId, storage: STORAGE, history, watchlist, watching, recs, track: trackFeed });
+  const feed = useForYou({ tmdb, userId, storage: STORAGE, history, watchlist, watching, recs, track: trackFeed, initialFilter });
 
   const { current, details, genreNames, next, previous, hasNext, hasPrevious } = feed;
   const meta = useMemo(
@@ -150,7 +151,16 @@ export default function ForYouStageB() {
     return (
       <View style={[styles.screen, { paddingTop: insets.top + spacing.md, paddingBottom: tabClear }]}>
         <Chips feed={feed} onImage={false} styles={styles} />
-        <Message title={F.empty.filtered} action={F.empty.showAll} onAction={() => feed.setFilter('all')} styles={styles} colors={colors} />
+        {feed.filterLoading ? (
+          // New loads only once it is chosen.
+          <View style={styles.skeleton} accessible accessibilityRole="progressbar" accessibilityLabel={F.loading}>
+            <View style={[styles.skeletonLine, styles.skeletonShort]} />
+            <View style={[styles.skeletonLine, styles.skeletonTitle]} />
+            <View style={[styles.skeletonLine, styles.skeletonMid]} />
+          </View>
+        ) : (
+          <Message title={feed.filter === 'new' ? F.empty.newNone : F.empty.filtered} action={F.empty.showAll} onAction={() => feed.setFilter('all')} styles={styles} colors={colors} />
+        )}
       </View>
     );
   }

@@ -8,7 +8,8 @@ import { catalogCards, catalogShare, forYouGroup, forYouLocked, orderByTaste, se
 import { useCatalogPicks } from './useCatalogPicks.js';
 import { localDateStr } from './date.js';
 import {
-  buildForYouDeck, buildForYouFeed, COMING_UP_COUNT, emptyForYouPrefs, filterForYou, forYouPrefsKey, hideCard, isPersonalPick,
+  buildForYouDeck, buildForYouFeed, buildForYouNewCards, COMING_UP_COUNT, emptyForYouPrefs, filterForYou, forYouFilterFrom,
+  forYouPrefsKey, FOR_YOU_NEW_DAYS, hideCard, isPersonalPick,
   noteMove, notForMeChips, parseForYouPrefs, RATE_LINGER_MS, serialiseForYouPrefs, showFewerKind, showLessGenre,
   showSwipeHint, starsByTitle, tasteTags, unhideCard,
 } from './forYou.js';
@@ -43,13 +44,16 @@ const SAVED_SEEDS = 2;
  *   track: (event: string, props?: Record<string, unknown>) => void,
  *   media?: { rows: any[], loading: boolean, active: boolean },
  *   access?: import('./freeType.js').TypeAccess | null,
+ *   initialFilter?: string | null,
  * }} args `storage` and `tmdb` must be stable across renders. `recs` is
  *   useRecommendationShelves' result. `media` is useMediaLibrary's answer:
  *   with it, books, games and anime are dealt in (catalogPicks.js). `access`
  *   is the free plan's (freeType.js typeAccess): what it cannot save is
- *   locked, never hidden (Savannah, 23 Dec 2026).
+ *   locked, never hidden (Savannah, 23 Dec 2026). `initialFilter` is the chip a
+ *   link asked for (`/for-you?filter=new`, where the old New Releases page
+ *   now sends people); an unknown one is All.
  */
-export function useForYou({ tmdb, userId, storage, history, watchlist, watching, recs, track, media = undefined, access = null }) {
+export function useForYou({ tmdb, userId, storage, history, watchlist, watching, recs, track, media = undefined, access = null, initialFilter = null }) {
   /* ── What this device has learned ── */
   const [prefs, setPrefs] = useState(/** @type {{ userId: string | null, value: import('./forYou.js').ForYouPrefs }} */ ({ userId: null, value: emptyForYouPrefs() }));
   useEffect(() => {
@@ -177,7 +181,31 @@ export function useForYou({ tmdb, userId, storage, history, watchlist, watching,
   const loading = !deck || deck.attempt !== attempt;
   const failed = !loading && deck.cards.length === 0 && trending?.ok === false;
 
-  const [filter, setFilterState] = useState(/** @type {typeof import('./forYou.js').FOR_YOU_FILTERS[number]} */ ('all'));
+  const [filter, setFilterState] = useState(() => forYouFilterFrom(initialFilter));
+  const filterRef = useRef(filter);
+
+  /* ── New: the old New Releases page, loaded only once New is chosen ── */
+  // Three TMDB requests through the proxy (getRecentReleases), nothing on Supabase.
+  const wantsNew = filter === 'new';
+  const [fresh, setFresh] = useState(/** @type {{ attempt: number, cards: import('./forYou.js').ForYouCard[] } | null} */ (null));
+  useEffect(() => {
+    if (!wantsNew || !prefsReady || !listsReady || fresh?.attempt === attempt) return undefined;
+    let active = true;
+    const owned = ownedKeys(history.entries, watchlist.items, watching.items);
+    tmdb.getRecentReleases(FOR_YOU_NEW_DAYS)
+      .catch(() => null)
+      .then(data => {
+        if (!active) return;
+        setFresh({
+          attempt,
+          cards: buildForYouNewCards({ movies: data?.movies ?? [], tv: data?.tv ?? [], owned, prefs: prefs.value, today: localDateStr(), access }),
+        });
+      });
+    return () => { active = false; };
+    // Dealt once per load, from what the lists held when New was first chosen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantsNew, prefsReady, listsReady, attempt]);
+  const newLoading = wantsNew && fresh?.attempt !== attempt;
   const [index, setIndex] = useState(0);
   /** @type {[Record<string, { saved?: boolean, seen?: boolean, stars?: number, hidden?: boolean, less?: { genre?: number, kind?: import('./forYou.js').ForYouKind } }>, Function]} */
   const [acted, setActed] = useState({});
@@ -185,7 +213,10 @@ export function useForYou({ tmdb, userId, storage, history, watchlist, watching,
   const [saveFailed, setSaveFailed] = useState(false);
   const [toast, setToast] = useState(/** @type {string | null} */ (null));
 
-  const cards = useMemo(() => filterForYou(deck?.cards ?? [], filter), [deck, filter]);
+  const cards = useMemo(
+    () => (filter === 'new' ? (fresh?.attempt === attempt ? fresh.cards : []) : filterForYou(deck?.cards ?? [], filter)),
+    [deck, filter, fresh, attempt],
+  );
   const current = cards[index] ?? null;
   const state = current ? acted[current.key] ?? {} : {};
   // The free plan keeps something else: the pick shows, its saves are locked.
@@ -226,7 +257,16 @@ export function useForYou({ tmdb, userId, storage, history, watchlist, watching,
   }, [cards.length, updatePrefs]);
   const next = useCallback(() => move(1), [move]);
   const previous = useCallback(() => move(-1), [move]);
-  const setFilter = useCallback((value) => { clearLinger(); setToast(null); setFilterState(value); setIndex(0); }, []);
+  const setFilter = useCallback((value) => {
+    clearLinger();
+    setToast(null);
+    setIndex(0);
+    // Counted once per real change, never from inside a state updater (which React may run twice).
+    if (filterRef.current !== value) track(EVENTS.FOR_YOU_FILTER_CHANGED, { filter: value });
+    filterRef.current = value;
+    setFilterState(value);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const reload = useCallback(() => { clearLinger(); setIndex(0); setActed({}); setAttempt(n => n + 1); }, []);
 
   /* ── Actions ── */
@@ -335,7 +375,9 @@ export function useForYou({ tmdb, userId, storage, history, watchlist, watching,
     /** The deck ran out: the viewer moved past the last pick. */
     finished: !loading && !current && cards.length > 0,
     /** Nothing of this kind (or nothing at all) to show. */
-    empty: !loading && !failed && cards.length === 0,
+    empty: !loading && !failed && !newLoading && cards.length === 0,
+    /** New was chosen and its releases are still on the way. */
+    filterLoading: !loading && newLoading,
     details: details.key === currentKey ? details.data : null,
     genreNames,
     comingUp: cards.slice(index + 1, index + 1 + COMING_UP_COUNT),

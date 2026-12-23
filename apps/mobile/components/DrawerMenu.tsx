@@ -37,7 +37,6 @@ const DRAWER_W = Math.min(300, Dimensions.get('window').width * 0.85);
 const NAV_ITEMS: { id: string; label: string; path: string; icon: NavIconName; premium?: boolean }[] = [
   { id: 'search',   label: APP_SHELL.search,       path: '/(app)/search',   icon: 'search' },
   { id: 'index',    label: 'Home',                  path: '/(app)/',         icon: 'home' },
-  { id: 'new-releases', label: titleForView('new-releases'), path: '/(app)/new-releases', icon: 'new-releases' },
   { id: 'calendar', label: 'Calendar',              path: '/(app)/calendar', icon: 'calendar' },
   // Library holds History too (the Show menu), so History has no row of its own.
   { id: 'my-lists', label: titleForView('my-lists'), path: '/(app)/my-lists', icon: 'lists' },

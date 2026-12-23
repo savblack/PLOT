@@ -278,8 +278,10 @@ export default function ForYouView({ feed, kinds, meta, overview, taste, showPer
       <Filters feed={feed} />
 
       <div className="fy-stage">
-        {!card ? (
-          <Message title={F.empty.filtered} action={F.empty.showAll} onAction={() => feed.setFilter('all')} />
+        {!card && feed.filterLoading ? (
+          <div className="fy-card fy-card--skeleton" role="status" aria-label={F.loading}><span /><span /><span /></div>
+        ) : !card ? (
+          <Message title={feed.filter === 'new' ? F.empty.newNone : F.empty.filtered} action={F.empty.showAll} onAction={() => feed.setFilter('all')} />
         ) : (
           <div className="fy-pick" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
             <Pick feed={feed} kinds={kinds} meta={meta} overview={overview} showPersonal={showPersonal} onOpen={onOpen} art={art} readOnlyNote={readOnlyNote} onLocked={onLocked} />
