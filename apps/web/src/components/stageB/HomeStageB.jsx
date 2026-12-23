@@ -27,6 +27,7 @@ import { readStorage, writeStorage } from '../../utils/storage.js';
 import { track, EVENTS } from '../../lib/analytics.js';
 import ReadOnlyLine from '../ReadOnlyLine.jsx';
 import TrialStageBNotice from './TrialStageBNotice.jsx';
+import AppHintCard from './AppHintCard.jsx';
 import HomeStageBView from './HomeStageBView.jsx';
 import HomeShelvesStageB from './HomeShelvesStageB.jsx';
 import ServicesDialog from './ServicesDialog.jsx';
@@ -260,7 +261,11 @@ export default function HomeStageB() {
         mode={mode}
         look={uiPrefs?.prefs}
         state={settled ? null : { kind: 'loading' }}
-        notice={<><TrialStageBNotice />{screenReadOnly && <ReadOnlyLine className="read-only-line" text={FREE_PLAN.readOnly.screen} />}</>}
+        notice={<>
+          <TrialStageBNotice />
+          {screenReadOnly && <ReadOnlyLine className="read-only-line" text={FREE_PLAN.readOnly.screen} />}
+          <AppHintCard settled={settled} titlesCount={titlesCount} setupShowing={isNew} alerts={alerts} />
+        </>}
         head={head}
         kinds={KINDS}
         setup={isNew ? {
