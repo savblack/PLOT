@@ -31,7 +31,8 @@ test('a member sees a membership card, not the sales pitch', async ({ page }) =>
   // which has no calendar rows.
   await expect(active.getByRole('link', { name: 'Open Live calendar subscription' })).toHaveAttribute('href', '/settings?section=connections&all=1');
   // Themes came back on 21 Dec 2026 (CUSTOM_LOOKS_ENABLED), so the card links to them.
-  await expect(active.getByRole('link', { name: 'Open Customize your Plot' })).toHaveAttribute('href', '/settings/themes');
+  // Sold as "Make Plot yours" since 22 Dec 2026, with the app icon and pinned shelves.
+  await expect(active.getByRole('link', { name: 'Open Make Plot yours' })).toHaveAttribute('href', '/settings/themes');
   // The Free pitch (price and trial terms) is gone for a member.
   await expect(active.getByText('$24 a year or $3 a month, taxes included')).toHaveCount(0);
 

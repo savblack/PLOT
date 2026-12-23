@@ -9,7 +9,6 @@ import { PLANS_PAGE } from '@plot/core/copy/plansPage.js';
 import { APP_SHELL } from '@plot/core/copy/appShell.js';
 import { FREE_CUSTOM_LIST_CAP, isPremiumProfile } from '@plot/core/premium.js';
 import { SETTINGS_SECTIONS, searchSettingsSections, settingsSelectionSummary } from '@plot/core/settings.js';
-import { regionalWords } from '@plot/core/spelling.js';
 import { THEME_FAMILIES, THEME_MODES, isPremiumFamily, type ThemeFamily } from '@plot/core/themes.js';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import {
@@ -1196,7 +1195,6 @@ function LiveSettingsScreen() {
   const searching = !!query.trim();
   const active = SETTINGS_SECTIONS.find(item => item.id === section) ?? SETTINGS_SECTIONS[0];
   const accountInitial = (displayName || username || '?').trim().charAt(0).toUpperCase();
-  const colour = regionalWords('color', region).nounLower;
 
   return (
     <View style={styles.screen}>
@@ -1307,7 +1305,7 @@ function LiveSettingsScreen() {
               Light, Dark and System above and Customize Home below stay. */}
           {CUSTOM_LOOKS_ENABLED && <><View style={styles.themeFamily}>
             <Text style={styles.rowLabel}>{A.themesLabel}{premium ? '' : ` · ${APP_SHELL.premium}`}</Text>
-            <Text style={styles.rowDescription}>{premium ? A.themesHint(colour) : A.themesLockedHint}</Text>
+            <Text style={styles.rowDescription}>{premium ? A.themesHint : A.themesLockedHint}</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.swatches} accessibilityRole="radiogroup" accessibilityLabel={A.themesOptionsLabel}>
               {THEME_FAMILIES.map(id => {
                 const name = A.families[id as keyof typeof A.families];

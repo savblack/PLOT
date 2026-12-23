@@ -23,9 +23,16 @@
  * with it. While it is on, Finished is empty and a line under the chips says
  * how far the lookup has got. Renaming, sharing and deleting a list are not on
  * this screen yet.
+ *
+ * Pinned shelves (Premium, as on web): an open list, or Want to Watch opened
+ * whole, has a "more" button in its header, and a list's card a long press,
+ * that offer Pin to Home or Unpin from Home in the system action sheet. The
+ * pin is saved in the same Home layout web reads (@plot/core/useHomeLayout.js).
+ * A Free viewer is offered the paywall instead, only where the storefront
+ * allows a link to buy; elsewhere the button is not drawn.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Image, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
+import { Alert, Image, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { HISTORY_STAGE_B } from '@plot/core/copy/historyStageB.js';
 import { SMART_LIST_STAGE_B } from '@plot/core/copy/smartListStageB.js';
@@ -49,7 +56,12 @@ import { INSIGHTS_ENABLED, MEDIA_CATALOG_ENABLED } from '@plot/core/features.js'
 import { buildTitleShareUrl } from '@plot/core/sharing.js';
 import { SHARING } from '@plot/core/copy/sharing.js';
 import { titleCount } from '@plot/core/listCollections.js';
-import { canCreateCustomList } from '@plot/core/premium.js';
+import { canCreateCustomList, isPremiumProfile } from '@plot/core/premium.js';
+import { MAX_HOME_PINS, WATCHLIST_PIN_ID, canPinMore, homePinKey } from '@plot/core/homeLayout.js';
+import { useHomeLayout } from '@plot/core/useHomeLayout.js';
+import { useUserArtwork } from '@plot/core/useUserArtwork.js';
+import { CUSTOM_LOOKS_ENABLED } from '@plot/core/features.js';
+import { DISCOVER_VIEW } from '@plot/core/copy/discoverView.js';
 import { customListCreationError, isCustomListLimitError } from '@plot/core/customListCreation.js';
 import { LIBRARY_STAGE_B } from '@plot/core/copy/libraryStageB.js';
 import { canTrack } from '@plot/core/freeType.js';
@@ -63,6 +75,8 @@ import { readStorage, writeStorage } from '../../lib/storage';
 import { shareLink } from '../../lib/share';
 import { posterUrl, Palette, fontFamily, fontSize, palettes, radii, spacing } from '../../lib/tokens';
 import { track, EVENTS } from '../../lib/analytics';
+import { chooseAction } from '../../lib/actionSheet';
+import { useLinkOutAllowed } from '../../lib/useLinkOutAllowed';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAppData } from '../../contexts/AppDataContext';
 import { useMediaPanel } from '../../contexts/MediaPanelContext';
@@ -121,7 +135,7 @@ export default function LibraryStageB() {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { open: openPanel } = useMediaPanel();
-  const { userId, user, watchlist, watching, history, customLists, profile, screenReadOnly, planAccess } = useAppData();
+  const { userId, user, watchlist, watching, history, customLists, profile, screenReadOnly, planAccess, refreshProfile } = useAppData();
   // The kinds their free plan has made read-only get a quiet tag on their chip.
   const readOnlyKinds = KINDS.filter(id => id !== 'all' && !canTrack(planAccess, id));
   const [kind, setKind] = useState<LibraryKind>('all');
@@ -207,6 +221,30 @@ export default function LibraryStageB() {
   const shelfView: Shelf | null = view === 'page' || view === 'lists' ? null : view;
   const items: LibraryEntry[] = openList ? listItems : shelfView ? page[shelfView] : NO_ROWS;
 
+  // ── Pin to Home (Premium) ──
+  const homeLayout = useHomeLayout({ userId, saved: profile?.home_layout, onPersisted: refreshProfile });
+  const premium = profile != null && isPremiumProfile(profile);
+  const canUpgrade = useLinkOutAllowed(CUSTOM_LOOKS_ENABLED && !premium && !!userId);
+  const [pinUpgrade, setPinUpgrade] = useState(false);
+  const pinOffered = CUSTOM_LOOKS_ENABLED && !!userId && (premium || canUpgrade);
+  const pinMenu = async (pin: { kind: 'watchlist' | 'list'; id: string }, name: string) => {
+    const pinned = homeLayout.layout.pins.some((p: { kind: string; id: string }) => homePinKey(p) === homePinKey(pin));
+    const picked = await chooseAction({
+      title: name,
+      options: [pinned ? { label: DISCOVER_VIEW.customize.unpinFromHome, destructive: true } : { label: DISCOVER_VIEW.customize.pinToHome }],
+    });
+    if (picked !== 0) return;
+    if (pinned) { homeLayout.unpin(pin); return; }
+    if (!premium) { setPinUpgrade(true); return; }
+    if (!canPinMore(homeLayout.layout)) { Alert.alert(DISCOVER_VIEW.customize.pinToHome, DISCOVER_VIEW.customize.pinLimit(MAX_HOME_PINS)); return; }
+    homeLayout.pin(pin);
+  };
+  const headerPin: { pin: { kind: 'watchlist' | 'list'; id: string }; name: string } | null = !pinOffered ? null
+    : openList ? { pin: { kind: 'list', id: String(openList.id) }, name: openList.name || '' }
+      : shelfView === 'want' ? { pin: { kind: 'watchlist', id: WATCHLIST_PIN_ID }, name: SHELF_LABELS.want }
+        : null;
+  const listLongPress = (card: ListCardData) => (pinOffered ? () => { void pinMenu({ kind: 'list', id: String(card.id) }, card.name); } : undefined);
+
   // The show to pick up: the newest one with an episode out and unwatched.
   const { items: continueItems } = useContinueWatching(watching.items ?? NO_ROWS, fetchContinueWatchingTv) as { items: ContinueItem[] };
   const pickUp = !narrowed && (kind === 'all' || kind === 'tv') ? continueItems[0] ?? null : null;
@@ -272,6 +310,7 @@ export default function LibraryStageB() {
     label: KIND_NAMES[item.kind],
     caption: PG.caption(KIND_NAMES[item.kind], item.year),
     onOpen: () => open(item),
+    artworkOf: isCatalog(item) ? undefined : { id: item.tmdbId, mediaType: item.mediaType },
   }));
 
   const cardWidth = Math.floor((width - spacing.lg * 2 - spacing.md * (COLUMNS - 1)) / COLUMNS);
@@ -408,6 +447,16 @@ export default function LibraryStageB() {
               <Text style={[styles.heading, styles.headingIn]} numberOfLines={1} accessibilityRole="header">
                 {openList ? openList.name || '' : shelfView ? SHELF_LABELS[shelfView] : L.tabs.lists}
               </Text>
+              {headerPin ? (
+                <TouchableOpacity
+                  style={styles.tool}
+                  onPress={() => { void pinMenu(headerPin.pin, headerPin.name); }}
+                  accessibilityRole="button"
+                  accessibilityLabel={DISCOVER_VIEW.customize.listActions(headerPin.name)}
+                >
+                  <Icon name="more" size={20} color={colors.textPrimary} />
+                </TouchableOpacity>
+              ) : null}
             </View>
             {shelfView && !openList ? chips : null}
             {shelfView && !openList ? servicesLine : null}
@@ -498,7 +547,7 @@ export default function LibraryStageB() {
                 <View style={styles.section}>
                   <SectionHead title={L.tabs.lists} sub={SHELF_SUBS.lists(lists.length)} onOpen={() => setView('lists')} openLabel={PG.seeAll(L.tabs.lists)} styles={styles} colors={colors} />
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.listRail}>
-                    {lists.map(card => <ListCard key={card.id} card={card} width={LIST_W} onOpen={() => setOpenListId(card.id)} styles={styles} />)}
+                    {lists.map(card => <ListCard key={card.id} card={card} width={LIST_W} onOpen={() => setOpenListId(card.id)} onLongPress={listLongPress(card)} styles={styles} />)}
                   </ScrollView>
                 </View>
               ) : null}
@@ -509,7 +558,7 @@ export default function LibraryStageB() {
             <EmptyNote empty={EMPTY.lists} onAction={screenReadOnly ? null : requestCreate} styles={styles} />
           ) : (
             <View style={styles.grid}>
-              {lists.map(card => <ListCard key={card.id} card={card} width={listCardWidth} onOpen={() => setOpenListId(card.id)} styles={styles} />)}
+              {lists.map(card => <ListCard key={card.id} card={card} width={listCardWidth} onOpen={() => setOpenListId(card.id)} onLongPress={listLongPress(card)} styles={styles} />)}
             </View>
           )
         ) : (
@@ -614,6 +663,7 @@ export default function LibraryStageB() {
         </View>
       </BottomSheet>
       <UpgradeSheet visible={capNotice} reason="lists" onClose={() => setCapNotice(false)} onCompare={() => router.push(PREMIUM_SETTINGS_PATH as Href)} />
+      <UpgradeSheet visible={pinUpgrade} reason="pins" onClose={() => setPinUpgrade(false)} onCompare={() => router.push(PREMIUM_SETTINGS_PATH as Href)} />
       {creating ? <NewListSheet onConfirm={create} onClose={() => setCreating(false)} onLimit={hitCap} styles={styles} colors={colors} /> : null}
     </>
   );
@@ -680,14 +730,16 @@ function EmptyNote({ empty, onAction, styles }: { empty: Empty; onAction?: (() =
 }
 
 // A catalog title's cover is a whole address (coverUrl), not a TMDB path.
-const coverOf = (item: LibraryEntry, small: boolean) => (isCatalog(item)
+// `chosen`: a Premium viewer's own poster for a movie or show (custom artwork).
+const coverOf = (item: LibraryEntry, small: boolean, chosen: string | null = null) => (isCatalog(item)
   ? (small ? coverThumbUrl(item.coverUrl) : item.coverUrl) || null
-  : posterUrl(item.posterPath, small ? 'w92' : 'w342'));
+  : posterUrl(chosen || item.posterPath, small ? 'w92' : 'w342'));
 
 function GridCard({ item, width, onOpen, onUnsave, styles, colors }: {
   item: LibraryEntry; width: number; onOpen: () => void; onUnsave: (() => void) | null; styles: Styles; colors: Palette;
 }) {
-  const img = coverOf(item, false);
+  const art = useUserArtwork();
+  const img = coverOf(item, false, isCatalog(item) ? null : art.path(item.mediaType, item.tmdbId, 'poster'));
   return (
     <View style={{ width }}>
       <View>
@@ -714,7 +766,8 @@ function GridCard({ item, width, onOpen, onUnsave, styles, colors }: {
 function Row({ item, onOpen, onUnsave, styles, colors }: {
   item: LibraryEntry; onOpen: () => void; onUnsave: (() => void) | null; styles: Styles; colors: Palette;
 }) {
-  const img = coverOf(item, true);
+  const art = useUserArtwork();
+  const img = coverOf(item, true, isCatalog(item) ? null : art.path(item.mediaType, item.tmdbId, 'poster'));
   return (
     <View style={styles.row}>
       <TouchableOpacity style={styles.rowMain} activeOpacity={0.7} onPress={onOpen} accessibilityRole="button" accessibilityLabel={L.open(item.title)}>
@@ -735,9 +788,18 @@ function Row({ item, onOpen, onUnsave, styles, colors }: {
   );
 }
 
-function ListCard({ card, width, onOpen, styles }: { card: ListCardData; width: number; onOpen: () => void; styles: Styles }) {
+function ListCard({ card, width, onOpen, onLongPress, styles }: { card: ListCardData; width: number; onOpen: () => void; onLongPress?: () => void; styles: Styles }) {
   return (
-    <TouchableOpacity style={{ width }} activeOpacity={0.8} onPress={onOpen} accessibilityRole="button" accessibilityLabel={L.openList(card.name)}>
+    <TouchableOpacity
+      style={{ width }}
+      activeOpacity={0.8}
+      onPress={onOpen}
+      onLongPress={onLongPress}
+      accessibilityRole="button"
+      accessibilityLabel={L.openList(card.name)}
+      accessibilityActions={onLongPress ? [{ name: 'longpress', label: DISCOVER_VIEW.customize.listActions(card.name) }] : undefined}
+      onAccessibilityAction={onLongPress ? () => onLongPress() : undefined}
+    >
       <View style={styles.listCovers}>
         {[0, 1, 2].map(i => {
           const img = posterUrl(card.covers[i], 'w185');

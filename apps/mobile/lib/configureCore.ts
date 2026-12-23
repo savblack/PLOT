@@ -142,6 +142,7 @@ configure({
   },
   // The undo toast reversed a removal. Never a committed action.
   onUndo: (payload) => track(EVENTS.ACTION_UNDONE, payload),
+  onArtworkChange: (payload) => track(EVENTS.ARTWORK_CHANGED, payload),
   // Account-delete lifecycle (reliability gate).
   onDeleteAccountStarted: () => track(EVENTS.ACCOUNT_DELETE_STARTED, {}),
   onDeleteAccountFailed: (payload: { reason: string; status?: number }) => track(EVENTS.ACCOUNT_DELETE_FAILED, payload),
