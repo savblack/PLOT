@@ -1,5 +1,5 @@
 import { assertEquals, assertRejects } from 'jsr:@std/assert@1';
-import { lookupIsbns, searchBooks } from './catalogBooks.ts';
+import { adultBookLevel, adultBookSubjects, booksByAuthor, lookupIsbns, searchBooks, trendingBooks } from './catalogBooks.ts';
 
 // Inline documents stand in for Open Library's answer; nothing names a real work.
 const DOCS = { docs: [{ key: '/works/OL1W', title: 'A Test Book', author_name: ['A. Writer'], isbn: ['9780000000002'] }] };
@@ -76,4 +76,75 @@ Deno.test('an ISBN lookup is not retried here: the import already retries the ba
     globalThis.fetch = real;
   }
   assertEquals(calls, 1);
+});
+
+// Subjects as Open Library gives them (search.json `subject`, 23 Dec 2026).
+const DARK_ROMANCE = ['Dark Romance', 'Romance', 'Dark', 'Spicy', 'Smut', 'Stalker', 'Thriller', 'Fiction, romance, general'];
+const NEW_ADULT = ['Fiction, romance, new adult', 'Romance', 'new adult romance', 'forbidden love', 'dark romance', 'angst'];
+const DYSTOPIA = ['Science fiction', 'Dystopian fiction', 'Young adult fiction', 'Survival', 'Reading Level-Grade 9'];
+const COOKBOOK = ['Cooking', 'Spicy food', 'Cooking (Hot peppers)'];
+
+Deno.test('explicit books are told apart by their subjects', () => {
+  assertEquals(adultBookSubjects(DARK_ROMANCE), true);
+  assertEquals(adultBookSubjects(NEW_ADULT), true);
+  assertEquals(adultBookSubjects(['FICTION, EROTICA, General']), true);
+  assertEquals(adultBookSubjects(['Erotic literature']), true);
+  assertEquals(adultBookSubjects(DYSTOPIA), false);
+  assertEquals(adultBookSubjects(COOKBOOK), false);
+  assertEquals(adultBookSubjects(['Sadomasochism -- Fiction']), true);
+  assertEquals(adultBookSubjects(['Romance, erotic']), true);
+  assertEquals(adultBookSubjects(['dubcon']), true);
+  assertEquals(adultBookSubjects(['Young adult fiction', 'Adult', 'Dark']), false);
+  assertEquals(adultBookLevel(['Fiction, erotica, general', 'Classics']), 'weak');
+  assertEquals(adultBookLevel(['Erotica']), 'strong');
+  assertEquals(adultBookSubjects(undefined), false);
+  assertEquals(adultBookSubjects([42, null]), false);
+});
+
+const json = (body: unknown) => () => new Response(JSON.stringify(body), { status: 200 });
+const work = (n: number, title: string) => ({ key: `/works/OL${n}W`, title, author_name: ['A. Writer'], cover_i: n });
+
+Deno.test('the weekly list never carries an explicit book, and fails rather than go out unchecked', async () => {
+  const trending = json({ works: [work(1, 'Made-up Habits'), work(2, 'Made-up Dark Romance'), work(3, 'Made-up Dystopia')] });
+  const subjects = json({ docs: [
+    { key: '/works/OL1W', subject: ['Self-help techniques'] },
+    { key: '/works/OL2W', subject: DARK_ROMANCE },
+    { key: '/works/OL3W', subject: DYSTOPIA },
+  ] });
+  const { result, calls } = await withFetch([trending, subjects], () => trendingBooks(12));
+  assertEquals((result as Array<{ title: string }>).map((b) => b.title), ['Made-up Habits', 'Made-up Dystopia']);
+  assertEquals(calls(), 2);
+  await assertRejects(() => withFetch([trending, status(404)], () => trendingBooks(12)).then((r) => r.result));
+  // A quietly short subjects answer is a failure, not an empty shelf kept for hours.
+  await assertRejects(() => withFetch([trending, json({ docs: [] })], () => trendingBooks(12)).then((r) => r.result), Error, 'incomplete');
+});
+
+Deno.test('more by an author leaves out an explicit book', async () => {
+  const docs = json({ docs: [
+    { ...work(4, 'Made-up Thriller'), subject: ['Thrillers'] },
+    { ...work(5, 'Made-up Smut'), subject: NEW_ADULT },
+  ] });
+  const { result } = await withFetch([docs], () => booksByAuthor('A. Writer', 6));
+  assertEquals((result as Array<{ title: string }>).map((b) => b.title), ['Made-up Thriller']);
+});
+
+Deno.test('an author whose best-known books are explicit is not suggested at all', async () => {
+  const docs = json({ docs: [
+    { ...work(6, 'Made-up God of One'), subject: ['Romance', 'Dark', 'Erotica'] },
+    { ...work(7, 'Made-up God of Two'), subject: [] },
+    { ...work(8, 'Made-up God of Three'), subject: ['dark romance', 'bdsm'] },
+    { ...work(9, 'Made-up King'), subject: ['Fiction, romance, general'] },
+  ] });
+  const { result } = await withFetch([docs], () => booksByAuthor('A. Writer', 6));
+  assertEquals(result, []);
+});
+
+Deno.test('a classic with a publisher erotica subject is left out, but its author is not', async () => {
+  const docs = json({ docs: [
+    { ...work(10, 'Made-up Classic One'), subject: ['Fiction, erotica, general', 'Classics'] },
+    { ...work(11, 'Made-up Classic Two'), subject: ['Erotic literature'] },
+    { ...work(12, 'Made-up Classic Three'), subject: ['Classics'] },
+  ] });
+  const { result } = await withFetch([docs], () => booksByAuthor('A. Writer', 6));
+  assertEquals((result as Array<{ title: string }>).map((b) => b.title), ['Made-up Classic Three']);
 });
