@@ -145,7 +145,6 @@ export function useForYou({ tmdb, userId, storage, history, watchlist, watching,
   const [deck, setDeck] = useState(/** @type {{ attempt: number, cards: import('./forYou.js').ForYouCard[] } | null} */ (null));
   useEffect(() => {
     if (!sourcesReady || deck?.attempt === attempt) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- dealt once per load, when every source has answered
     const rows = media?.rows ?? [];
     const books = orderByTaste(catalogCards(catalog.picks, {
       titles: seedTitles({ mediaRows: rows, history: history.entries }),
@@ -153,6 +152,7 @@ export function useForYou({ tmdb, userId, storage, history, watchlist, watching,
       hidden: new Set(prefs.value.hidden),
     }), rows);
     const owned = ownedKeys(history.entries, watchlist.items, watching.items);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- dealt once per load, when every source has answered
     setDeck({
       attempt,
       cards: buildForYouDeck({

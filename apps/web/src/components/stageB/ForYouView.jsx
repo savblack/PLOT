@@ -21,16 +21,22 @@ import './ForYou.css';
 const F = FOR_YOU;
 const STARS = [1, 2, 3, 4, 5];
 
-function reasonLine(reason) {
-  if (reason.type === 'watched') return F.reason.watched(reason.title, reason.stars);
-  if (reason.type === 'saved') return F.reason.saved(reason.titles);
-  return F.reason.trending(reason.kind);
+// One sentence per reason; the book, game and anime ones come from catalogPicks.js.
+function sentence(copy, reason) {
+  if (reason.type === 'watched') return copy.watched(reason.title, reason.stars);
+  if (reason.type === 'saved') return copy.saved(reason.titles);
+  if (reason.type === 'similar') return copy.similar(reason.seedKind, reason.title);
+  if (reason.type === 'author') return copy.author(reason.name);
+  if (reason.type === 'adapted') return copy.adapted(reason.title);
+  if (reason.type === 'popular') return copy.popular(reason.kind);
+  return copy.trending(reason.kind);
 }
-function whyLine(reason) {
-  if (reason.type === 'watched') return F.why.watched(reason.title, reason.stars);
-  if (reason.type === 'saved') return F.why.saved(reason.titles);
-  return F.why.trending(reason.kind);
-}
+const reasonLine = (reason) => sentence(F.reason, reason);
+const whyLine = (reason) => sentence(F.why, reason);
+// A book, game or anime is named by what it is ("Book", "Manga"), a movie or show by its chip.
+const kindLabel = (card, kinds) => (card.catalog ? kinds[card.item.kind] : kinds[card.kind]);
+// A catalog cover is a whole address; a TMDB poster is a path.
+const artFor = (item, art, size) => item.coverUrl || art(item.poster_path, size);
 
 function Filters({ feed }) {
   return (
@@ -87,28 +93,47 @@ function HiddenBox({ feed }) {
 }
 
 function WantButton({ feed, title }) {
-  const { state } = feed;
+  const { state, current } = feed;
+  const kind = current?.catalog ? current.item.kind : null;
   return (
-    <button type="button" className={`fy-btn ${state.saved ? 'fy-btn--plain' : 'fy-btn--accent'}`} onClick={state.saved ? feed.undoWant : feed.want} disabled={feed.busy} aria-pressed={!!state.saved} aria-label={state.saved ? undefined : F.wantLabel(title)}>
+    <button type="button" className={`fy-btn ${state.saved ? 'fy-btn--plain' : 'fy-btn--accent'}`} onClick={state.saved ? feed.undoWant : feed.want} disabled={feed.busy} aria-pressed={!!state.saved} aria-label={state.saved ? undefined : (kind ? F.wantForLabel(kind, title) : F.wantLabel(title))}>
       <Icon name={state.saved ? 'check' : 'bookmark'} size={18} />
-      <span>{state.saved ? F.saved : F.want}</span>
+      <span>{state.saved ? F.saved : (kind ? F.wantFor(kind) : F.want)}</span>
     </button>
   );
+}
+
+// In place of the saves when the free plan keeps something else: a calm
+// Premium button that opens the Premium sheet (reason allMedia).
+function LockButton({ title, onLocked, className = '' }) {
+  return (
+    <button type="button" className={`fy-btn fy-btn--plain fy-btn--lock${className}`} onClick={onLocked} aria-label={F.locked.label(title)}>
+      <Icon name="spark" size={18} />
+      <span>{F.locked.action}</span>
+    </button>
+  );
+}
+
+function SeenLabel({ feed }) {
+  const kind = feed.current?.catalog ? feed.current.item.kind : null;
+  return <span>{kind ? F.doneFor(kind) : F.seen}</span>;
 }
 
 // Beside the pick on desktop. `canSave` false (movies and TV read-only on the
 // free plan) leaves out the two that save; "Not for me" is kept on this device
 // and saves nothing to the account.
-function Actions({ feed, title, canSave }) {
+function Actions({ feed, title, canSave, onLocked }) {
   const { state } = feed;
   if (state.hidden) return <div className="fy-actions" />;
+  const locked = feed.locked && onLocked;
   return (
     <div className="fy-actions">
-      {canSave && <WantButton feed={feed} title={title} />}
-      {canSave && (
-        <button type="button" className="fy-btn fy-btn--plain" onClick={feed.seen} disabled={feed.busy || !!state.seen} aria-label={F.seenLabel(title)}>
+      {locked && <LockButton title={title} onLocked={onLocked} />}
+      {canSave && !feed.locked && <WantButton feed={feed} title={title} />}
+      {canSave && !feed.locked && (
+        <button type="button" className="fy-btn fy-btn--plain" onClick={feed.seen} disabled={feed.busy || !!state.seen} aria-label={feed.current?.catalog ? F.doneForLabel(feed.current.item.kind, title) : F.seenLabel(title)}>
           <Icon name="check" size={18} />
-          <span>{F.seen}</span>
+          <SeenLabel feed={feed} />
         </button>
       )}
       <button type="button" className="fy-btn fy-btn--quiet" onClick={feed.notForMe} aria-label={F.notForMeLabel(title)}>
@@ -123,10 +148,10 @@ function Actions({ feed, title, canSave }) {
 function RoundActions({ feed, title, canSave }) {
   return (
     <div className="fy-round">
-      {canSave && (
-        <button type="button" onClick={feed.seen} disabled={feed.busy} aria-label={F.seenLabel(title)}>
+      {canSave && !feed.locked && (
+        <button type="button" onClick={feed.seen} disabled={feed.busy} aria-label={feed.current?.catalog ? F.doneForLabel(feed.current.item.kind, title) : F.seenLabel(title)}>
           <span className="fy-round-icon"><Icon name="check" size={20} /></span>
-          <span>{F.seen}</span>
+          <SeenLabel feed={feed} />
         </button>
       )}
       <button type="button" onClick={feed.notForMe} aria-label={F.notForMeLabel(title)}>
@@ -137,11 +162,11 @@ function RoundActions({ feed, title, canSave }) {
   );
 }
 
-function Pick({ feed, kinds, meta, overview, showPersonal, onOpen, art, readOnlyNote }) {
+function Pick({ feed, kinds, meta, overview, showPersonal, onOpen, art, readOnlyNote, onLocked }) {
   const canSave = !readOnlyNote;
   const { current: card, state } = feed;
   const title = card.item.title;
-    const poster = art(card.item.poster_path, 'w780');
+  const poster = artFor(card.item, art, 'w780');
   const quiet = state.seen || state.hidden;
   return (
     <article className="fy-card" aria-labelledby="fy-card-title">
@@ -157,7 +182,7 @@ function Pick({ feed, kinds, meta, overview, showPersonal, onOpen, art, readOnly
         <p className="fy-toast fy-toast--note"><Icon name="forYou" size={14} className="fy-toast-icon" /><span>{F.personal}</span></p>
       )}
       <div className="fy-card-body">
-        <p className="fy-kind">{kinds[card.kind]}</p>
+        <p className="fy-kind">{kindLabel(card, kinds)}</p>
         <h2 id="fy-card-title" className="fy-title">
           <button type="button" onClick={() => onOpen(card.item)} aria-label={F.open(title)}>{title}</button>
         </h2>
@@ -167,9 +192,11 @@ function Pick({ feed, kinds, meta, overview, showPersonal, onOpen, art, readOnly
         {state.seen && !state.hidden && <RateBox feed={feed} title={title} />}
         {state.hidden && <HiddenBox feed={feed} />}
         {feed.saveFailed && <p className="fy-error" role="alert">{F.saveError}</p>}
-        {!quiet && canSave && <div className="fy-card-actions"><WantButton feed={feed} title={title} /></div>}
+        {!quiet && canSave && !feed.locked && <div className="fy-card-actions"><WantButton feed={feed} title={title} /></div>}
+        {!quiet && feed.locked && onLocked && <div className="fy-card-actions"><LockButton title={title} onLocked={onLocked} /></div>}
         {/* On the pick on phones; beside it on desktop. */}
         {readOnlyNote && <ReadOnlyLine className="read-only-line fy-readonly" text={readOnlyNote} />}
+        {!readOnlyNote && feed.locked && feed.lockedGroup && <ReadOnlyLine className="read-only-line fy-readonly" text={F.locked.line(feed.lockedGroup)} />}
       </div>
       {!quiet && <RoundActions feed={feed} title={title} canSave={canSave} />}
     </article>
@@ -198,13 +225,15 @@ function Message({ icon, title, body, action, onAction, primary = false }) {
  *   onOpen: (item: any) => void,
  *   onHome: () => void,
  *   readOnlyNote?: string | null,
+ *   onLocked?: (() => void) | null,
  *   art?: (path: string | null | undefined, size: string) => string | null,
- * }} props  `art` turns a poster path into an address; stories pass one that draws nothing.
+ * }} props  `onLocked` opens the Premium sheet from a pick the free plan does
+ *   not keep (`feed.locked`); without it a locked pick shows no saves at all.  `art` turns a poster path into an address; stories pass one that draws nothing.
  *   `readOnlyNote`: movies and TV are read-only on this person's free plan
  *   (FREE_PLAN.readOnly.screen). The buttons that save are left out and the
  *   note is shown once, with its link to the plans.
  */
-export default function ForYouView({ feed, kinds, meta, overview, taste, showPersonal, onOpen, onHome, readOnlyNote = null, art = posterUrl }) {
+export default function ForYouView({ feed, kinds, meta, overview, taste, showPersonal, onOpen, onHome, readOnlyNote = null, onLocked = null, art = posterUrl }) {
   const canSave = !readOnlyNote;
   const { next, previous, hasNext, hasPrevious } = feed;
 
@@ -262,10 +291,11 @@ export default function ForYouView({ feed, kinds, meta, overview, taste, showPer
           <Message title={F.empty.filtered} action={F.empty.showAll} onAction={() => feed.setFilter('all')} />
         ) : (
           <div className="fy-pick" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-            <Pick feed={feed} kinds={kinds} meta={meta} overview={overview} showPersonal={showPersonal} onOpen={onOpen} art={art} readOnlyNote={readOnlyNote} />
+            <Pick feed={feed} kinds={kinds} meta={meta} overview={overview} showPersonal={showPersonal} onOpen={onOpen} art={art} readOnlyNote={readOnlyNote} onLocked={onLocked} />
             <div className="fy-beside">
-              <Actions feed={feed} title={card.item.title} canSave={canSave} />
+              <Actions feed={feed} title={card.item.title} canSave={canSave} onLocked={onLocked} />
               {readOnlyNote && <ReadOnlyLine className="read-only-line" text={readOnlyNote} />}
+              {!readOnlyNote && feed.locked && feed.lockedGroup && <ReadOnlyLine className="read-only-line" text={F.locked.line(feed.lockedGroup)} />}
               <p className="fy-moves">
                 <button type="button" onClick={next} disabled={!hasNext} aria-label={F.nextLabel}><span aria-hidden="true">↓</span> {F.next}</button>
                 <button type="button" onClick={previous} disabled={!hasPrevious} aria-label={F.previousLabel}><span aria-hidden="true">↑</span> {F.previous}</button>
@@ -274,7 +304,7 @@ export default function ForYouView({ feed, kinds, meta, overview, taste, showPer
             {feed.swipeHint && hasNext && <p className="fy-swipe-hint">{F.swipeHint}</p>}
             {feed.comingUp[0] && (
               <button type="button" className="fy-peek" onClick={next} aria-label={F.nextLabel}>
-                {art(feed.comingUp[0].item.poster_path, 'w342') && <img src={art(feed.comingUp[0].item.poster_path, 'w342')} alt="" />}
+                {artFor(feed.comingUp[0].item, art, 'w342') && <img src={artFor(feed.comingUp[0].item, art, 'w342')} alt="" />}
               </button>
             )}
           </div>
@@ -305,10 +335,10 @@ export default function ForYouView({ feed, kinds, meta, overview, taste, showPer
             <ul className="fy-coming">
               {feed.comingUp.map(upcoming => (
                 <li key={upcoming.key}>
-                  <span className="fy-coming-art">{art(upcoming.item.poster_path, 'w92') && <img src={art(upcoming.item.poster_path, 'w92')} alt="" loading="lazy" />}</span>
+                  <span className="fy-coming-art">{artFor(upcoming.item, art, 'w92') && <img src={artFor(upcoming.item, art, 'w92')} alt="" loading="lazy" />}</span>
                   <span className="fy-coming-text">
                     <span className="fy-coming-title">{upcoming.item.title}</span>
-                    <span className="fy-coming-kind">{kinds[upcoming.kind]}</span>
+                    <span className="fy-coming-kind">{kindLabel(upcoming, kinds)}</span>
                   </span>
                 </li>
               ))}

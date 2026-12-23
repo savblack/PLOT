@@ -6,8 +6,12 @@ import { ONBOARDING_FLOW } from '../copy/onboardingFlow.js';
 import { FOR_YOU } from '@plot/core/copy/forYou.js';
 import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
 import { PLANS_PAGE } from '@plot/core/copy/plansPage.js';
-import { firstSentence, forYouMeta } from '@plot/core/forYou.js';
+import { firstSentence, forYouMeta, FOR_YOU_FILTERS } from '@plot/core/forYou.js';
 import { useForYou } from '@plot/core/useForYou.js';
+import { catalogPickSeeds, catalogPicksRequestKey, catalogPicksStorageKey, serialiseCatalogPicksKeep } from '@plot/core/catalogPicks.js';
+import { typeAccess } from '@plot/core/freeType.js';
+import { localDateStr } from '@plot/core/date.js';
+import { CATALOG_SEARCH } from '@plot/core/copy/searchPalette.js';
 import { figma } from './figma.js';
 
 // For You. They run the real feed (useForYou) over made-up
@@ -15,7 +19,9 @@ import { figma } from './figma.js';
 // is fetched, so each pick is a plain dark card the way the Figma
 // placeholders are. Nothing is saved.
 const F = FOR_YOU;
-const KINDS = ONBOARDING_FLOW.pick5.kinds;
+const KINDS = { ...ONBOARDING_FLOW.pick5.kinds, ...CATALOG_SEARCH.kind };
+// A made-up book the day's catalog picks hold (no cover address is fetched).
+const BOOK_PICK = { item: { id: 'story-book', kind: 'book', title: 'The Salt Road', coverUrl: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=', year: 2019, creators: [{ name: 'A. Writer', role: 'author' }] }, from: 'popular', seed: null };
 const noArt = () => null;
 
 const title = (id, name, extra = {}) => ({ id: -id, media_type: 'movie', title: name, poster_path: '/story', genre_ids: [18], original_language: 'en', release_date: '2023-06-01', overview: `${name} is a made-up title. This second sentence never shows.`, ...extra });
@@ -40,14 +46,18 @@ function fakeTmdb(mode) {
     getDetails: () => Promise.resolve({ ok: true, data: DETAILS }),
   };
 }
-const memoryStorage = () => {
-  const map = new Map();
+const memoryStorage = (seed = []) => {
+  const map = new Map(seed);
   return { getItem: (k) => map.get(k) ?? null, setItem: (k, v) => { map.set(k, v); } };
 };
 
-function Preview({ mode = 'ready', personal = false, showPersonal = false, readOnly = false }) {
+function Preview({ mode = 'ready', personal = false, showPersonal = false, readOnly = false, keeps = null, onLocked = null }) {
   const tmdb = useMemo(() => fakeTmdb(mode), [mode]);
-  const storage = useMemo(() => memoryStorage(), []);
+  // `keeps`: the free plan keeps this group, and the day's catalog picks are
+  // already on the device, so a book is dealt with no request.
+  const storage = useMemo(() => memoryStorage(keeps ? [[catalogPicksStorageKey('story-user'), serialiseCatalogPicksKeep({
+    day: localDateStr(), request: catalogPicksRequestKey(catalogPickSeeds({ mediaRows: [], history: [] })), picks: [BOOK_PICK],
+  })]] : []), [keeps]);
   const [savedRows, setSavedRows] = useState([]);
   const [entries, setEntries] = useState(personal ? [{ tmdb_id: -90, media_type: 'movie', title: 'Quiet Days', rating: 10, genre_ids: [18, 9648] }] : []);
   const watchlist = {
@@ -68,6 +78,8 @@ function Preview({ mode = 'ready', personal = false, showPersonal = false, readO
     watching: { items: [], loading: false },
     recs: { because: personal ? BECAUSE : null, forYou: [], loading: false },
     track: () => {},
+    media: keeps ? { rows: [], loading: false, active: true } : undefined,
+    access: keeps ? typeAccess({ trialEnded: true, freeType: keeps }) : null,
   });
   const meta = feed.current ? forYouMeta(feed.current, { details: feed.details, genreNames: feed.genreNames, seasons: F.seasons, episodes: F.episodes }) : [];
   return (
@@ -83,6 +95,7 @@ function Preview({ mode = 'ready', personal = false, showPersonal = false, readO
           onOpen={() => {}}
           onHome={() => {}}
           readOnlyNote={readOnly ? FREE_PLAN.readOnly.screen : null}
+          onLocked={onLocked}
           art={noArt}
         />
       </div>
@@ -108,7 +121,34 @@ export const LoadError = { render: () => <Preview mode="error" /> };
 
 const beside = (canvasElement) => within(canvasElement.querySelector('.fy-beside'));
 
+// A free plan that keeps Movies and TV: a book is still dealt, with a calm
+// Premium lock in place of its saves.
+export const LockedBook = { render: () => <Preview keeps="screen" onLocked={() => {}} /> };
+
 /* ── Interaction tests ── */
+export const LockedPickOpensPremium = {
+  tags: ['interaction-test'],
+  render: () => {
+    function Locked() {
+      const [opened, setOpened] = useState(0);
+      return <><Preview keeps="screen" onLocked={() => setOpened(n => n + 1)} /><p data-testid="opened">{`opened ${opened}`}</p></>;
+    }
+    return <Locked />;
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await waitFor(() => expect(canvas.getByRole('heading', { name: 'Past Summers' })).toBeInTheDocument());
+    // Their own picks lead: three movies and shows, then the locked book.
+    for (let i = 0; i < 3; i += 1) await userEvent.click(beside(canvasElement).getByRole('button', { name: F.nextLabel }));
+    await waitFor(() => expect(canvas.getByRole('heading', { name: 'The Salt Road' })).toBeInTheDocument());
+    await expect(canvas.getByText(F.reason.popular('book'))).toBeInTheDocument();
+    await expect(beside(canvasElement).queryByRole('button', { name: F.wantForLabel('book', 'The Salt Road') })).toBeNull();
+    await expect(canvas.getAllByText(F.locked.line('books').replace(PLANS_PAGE.goPremium.plain, '').split('.')[0], { exact: false }).length).toBeGreaterThan(0);
+    await userEvent.click(beside(canvasElement).getByRole('button', { name: F.locked.label('The Salt Road') }));
+    await expect(canvas.getByTestId('opened')).toHaveTextContent('opened 1');
+  },
+};
+
 export const WantThenUndo = {
   tags: ['interaction-test'],
   render: () => <Preview />,
@@ -182,7 +222,8 @@ export const NoLockedControls = {
     const canvas = within(canvasElement);
     await waitFor(() => expect(canvas.getByRole('heading', { name: 'Open Water' })).toBeInTheDocument());
     await expect(canvas.queryByText(/Premium/)).toBeNull();
-    await expect(canvasElement.querySelectorAll('.fy-side button').length).toBe(4);
+    // All, Movies, TV, Anime, Books, Games.
+    await expect(canvasElement.querySelectorAll('.fy-side button').length).toBe(FOR_YOU_FILTERS.length);
   },
 };
 
