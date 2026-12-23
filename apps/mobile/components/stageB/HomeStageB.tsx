@@ -27,10 +27,10 @@ import { logLastEpisodeSeen } from '@plot/core/watchingProgress.js';
 import { titleForView } from '@plot/core/navigation.js';
 import { localDateStr } from '@plot/core/date.js';
 import {
-  countOwnTitles, deriveHomeSetup, episodesOutToday, greetingPart, homeDateLine, homeForYouPicks,
+  countOwnTitles, deriveHomeSetup, greetingPart, homeForYouPicks,
   homeSetupKey, homeStageBMode, homeUpNextRows, parseHomeSetup, serialiseHomeSetup, outThisWeek, railTitles, runtimeLabel, savedSeed, serviceForTitle,
   serviceNames, upNextText, weekdayShort, HOME_SETUP_TITLE_TARGET,
-  HOME_UP_NEXT_MIXED_LIMIT, homeMediaReleases, homeMediaUpNext, homeUpNextMixed, mergeReleases,
+  HOME_UP_NEXT_MIXED_LIMIT, homeMediaCount, homeMediaReleases, homeMediaUpNext, homeUpNextMixed, mergeReleases,
   type HomeSetupStep, type HomeUpNextRow, type HomeMediaRow,
 } from '@plot/core/homeStageB.js';
 import { useMediaLibrary } from '@plot/core/useMediaLibrary.js';
@@ -61,8 +61,11 @@ import Icon from '../Icon';
 import ServicesSheet, { type Service } from './ServicesSheet';
 import HomeFeedStageB from './HomeFeedStageB';
 import { useHomeTopCard } from './HomeTopCard';
+import GlassSurface from '../GlassSurface';
+import { getLanguageModelStatus } from '../../modules/plot-language-model';
 import HomeShelvesStageB from './HomeShelvesStageB';
 import { ImageCard, PosterShelf, type ShelfTile } from './HomeSections';
+import { useUserArtwork } from '@plot/core/useUserArtwork.js';
 import { forYouPrefsKey, hideCard, parseForYouPrefs, serialiseForYouPrefs, starsByTitle } from '@plot/core/forYou.js';
 
 const H = HOME_STAGE_B;
@@ -89,6 +92,9 @@ export default function HomeStageB() {
   const { open: openPanel } = useMediaPanel();
   const { watchlist, watching, history, profile, userId, refreshProfile, planAccess } = useAppData();
   const { confirm, notify, dialog } = useDialog();
+  // A Premium viewer's own artwork choices (custom artwork), where Home draws a title itself.
+  const art = useUserArtwork();
+  const posterFor = (mediaType: 'movie' | 'tv', id: number, path: string | null | undefined) => art.path(mediaType, id, 'poster') || path;
   const region: string = profile?.region || DEFAULT_REGION;
   const services: Service[] = profile?.streaming_providers ?? NO_SERVICES;
   const todayStr = localDateStr();
@@ -135,9 +141,10 @@ export default function HomeStageB() {
 
   // The phone's own notifications first; if the phone says no, alerts inside
   // the app still turn on, so the step can always be finished.
-  const turnOnAlerts = useCallback(async () => {
-    if (alertsBusy) return;
-    if (!(await confirm({ title: PUSH_ALERTS.permissionTitle, message: PUSH_ALERTS.permissionBody, confirmLabel: PUSH_ALERTS.permissionYes, cancelLabel: PUSH_ALERTS.permissionNo }))) return;
+  // True when alerts are on at the end (the tips' reminders hint counts only then).
+  const turnOnAlerts = useCallback(async (): Promise<boolean> => {
+    if (alertsBusy) return false;
+    if (!(await confirm({ title: PUSH_ALERTS.permissionTitle, message: PUSH_ALERTS.permissionBody, confirmLabel: PUSH_ALERTS.permissionYes, cancelLabel: PUSH_ALERTS.permissionNo }))) return false;
     setAlertsBusy(true);
     let ok = false;
     try {
@@ -156,6 +163,7 @@ export default function HomeStageB() {
     }
     setAlertsBusy(false);
     if (ok) track(EVENTS.HOME_SETUP_STEP_COMPLETED, { step: 'alerts' });
+    return ok;
   }, [alertsBusy, confirm, notify, push, alerts]);
 
   const onStep = useCallback((id: HomeSetupStep['id']) => {
@@ -270,8 +278,27 @@ export default function HomeStageB() {
   // The one card at the top of Home (HomeTopCard.tsx). null until the person
   // picks: Home then opens on the Up next cards, unless a card that should be
   // seen now (an import, a first week of Premium) is waiting on the page.
-  const topCard = useHomeTopCard({ settled: settled && dismissedRead, setupDone: setup.allDone || dismissed, titlesCount });
   const [view, setView] = useState<'feed' | 'page' | null>(null);
+  // The typed-sentence search lives on the Up next cards (HomeFeedStageB's
+  // Describe bar), and only where the phone's own model runs.
+  const [modelReady, setModelReady] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    getLanguageModelStatus().then(status => { if (alive) setModelReady(status === 'available'); }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  const hasFeed = mode === 'returning' && upNextRows.length > 0;
+  const openDescribe = useMemo(() => (modelReady && hasFeed ? () => setView('feed') : null), [modelReady, hasFeed]);
+  const topCard = useHomeTopCard({
+    settled: settled && dismissedRead,
+    setupDone: setup.allDone || dismissed,
+    titlesCount,
+    alertsOn: alerts.loading ? undefined : alerts.on,
+    setupShowing: isNew,
+    turnOnAlerts,
+    describe: openDescribe,
+    mediaCount: homeMediaCount(media),
+  });
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- latched, so closing the card does not swap the page for the feed under the reader
     if (view === null && topCard.ready && topCard.opensPage) setView('page');
@@ -295,20 +322,10 @@ export default function HomeStageB() {
 
   /* ── Greeting ── */
   const head = useMemo(() => {
-    // A new account is greeted like everyone else. The mockup's headline
-    // ("Everything you watch, read, play and listen to.") is not used: Plot
-    // holds movies and TV only, and Savannah asked for the earlier greeting.
-    const now = new Date();
-    const title = H.greeting[greetingPart(now)](profile?.first_name || '');
-    if (mode === 'skipped') return { eyebrow: H.welcomeEyebrow, title, sub: H.skippedLine };
-    if (mode === 'new') return { eyebrow: H.welcomeEyebrow, title, sub: H.addedLine(titlesCount) };
-    const tonight = episodesOutToday(events, todayStr);
-    return {
-      eyebrow: homeDateLine(now),
-      title,
-      sub: tonight > 0 ? H.episodesTonight(tonight) : H.nothingTonight,
-    };
-  }, [mode, titlesCount, events, todayStr, profile?.first_name]);
+    // Every account gets the same greeting, standing alone: no line above or
+    // below it (Savannah, 23 Dec 2026). The mockup's headline is not used.
+    return { title: H.greeting[greetingPart(new Date())](profile?.first_name || '') };
+  }, [profile?.first_name]);
 
   const releases = useMemo(() => {
     if (mode !== 'returning') return null;
@@ -319,11 +336,11 @@ export default function HomeStageB() {
       cards: merged.map(card => ('mediaItemId' in card
         ? { key: card.key, title: card.title, posterPath: null, artUri: card.coverUrl, kindLabel: CATALOG_SEARCH.kind[card.kind],
           meta: H.outThisWeek.meta(CATALOG_SEARCH.kind[card.kind], '', weekdayShort(card.date)), open: () => openMediaItem(card.mediaItemId) }
-        : { key: card.key, title: card.title, posterPath: card.posterPath, artUri: null, kindLabel: KINDS[card.kind],
+        : { key: card.key, title: card.title, posterPath: art.path(card.mediaType, card.tmdbId, 'poster') || card.posterPath, artUri: null, kindLabel: KINDS[card.kind],
           meta: H.outThisWeek.meta(KINDS[card.kind], card.label, weekdayShort(card.date)), open: () => openPanel(card.tmdbId, card.mediaType, { enter: 'right' }) })),
       sub: names.length ? H.outThisWeek.subServices(names) : H.outThisWeek.subPlain,
     };
-  }, [mode, services, events, todayStr, media.rows, openMediaItem, openPanel]);
+  }, [mode, services, events, todayStr, media.rows, openMediaItem, openPanel, art]);
 
   const shelfBelow = rails.some(rail => rail.items.length > 0);
   const HEADER_H = insets.top + SCREEN_HEADER_H;
@@ -337,7 +354,7 @@ export default function HomeStageB() {
     const detail = [length, service ? H.forYou.onService(service) : ''].filter(Boolean).join(' · ');
     const reason = pick.because ? H.forYou.because(pick.because) : H.forYou.popular;
     const saved: boolean = watchlist.isInList(item.id);
-    const backdrop = backdropUrl(item.backdrop_path, 'w780');
+    const backdrop = backdropUrl(art.path(item.media_type, item.id, 'backdrop') || item.backdrop_path, 'w780');
     const off = saved || wantBusy;
     return (
       <View style={styles.forYou}>
@@ -348,7 +365,7 @@ export default function HomeStageB() {
           <View style={styles.forYouStack} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             {hasNext ? <View style={[styles.forYouPeek, styles.forYouPeekFar]} /> : null}
             {hasNext ? <View style={styles.forYouPeek} /> : null}
-            <Cover path={item.poster_path} title={item.title} kind={KINDS[pickKind(item)]} width={96} styles={styles} />
+            <Cover path={posterFor(item.media_type, item.id, item.poster_path)} title={item.title} kind={KINDS[pickKind(item)]} width={96} styles={styles} />
           </View>
           <View style={styles.forYouTitles}>
             <Text style={styles.forYouEyebrow}>{H.forYou.eyebrow.toUpperCase()}</Text>
@@ -493,42 +510,45 @@ export default function HomeStageB() {
           </TouchableOpacity>
         ) : null}
         <View style={styles.greeting}>
-          <Text style={styles.eyebrow}>{head.eyebrow.toUpperCase()}</Text>
           <Text style={styles.headline} accessibilityRole="header">{head.title}</Text>
-          <Text style={styles.lede}>{head.sub}</Text>
         </View>
 
-        {topCard.node}
+        {/* The tip (or other top card) sits close above Get set up, not a page gap away. */}
+        {topCard.node || isNew ? (
+          <View style={styles.topGroup}>
+            {topCard.node}
 
-        {isNew ? (
-          <View style={styles.setup}>
-            <View style={styles.setupHead}>
-              <Text style={styles.shelfTitle} accessibilityRole="header">{H.setup.title}</Text>
-              <View style={styles.setupEnd}>
-                <Text style={styles.setupCount} accessibilityLabel={H.setup.progress(setup.doneCount, setup.total)}>
-                  {H.setup.progressShort(setup.doneCount, setup.total)}
-                </Text>
-                <TouchableOpacity style={styles.setupClose} onPress={dismissSetup} accessibilityRole="button" accessibilityLabel={COMMON.dismiss} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                  <Icon name="close" size={16} color={colors.textSecondary} />
-                </TouchableOpacity>
-              </View>
-            </View>
-            <View style={styles.steps}>
-              {setup.steps.map(step => (
-                <SetupStep
-                  key={step.id}
-                  step={step}
-                  titlesCount={setup.titlesCount}
-                  servicesCount={services.length}
-                  shelfBelow={shelfBelow}
-                  alertsBusy={alertsBusy || alerts.busy}
-                  alertsFailed={alerts.failed}
-                  onStep={onStep}
-                  styles={styles}
-                  colors={colors}
-                />
-              ))}
-            </View>
+            {isNew ? (
+              <GlassSurface radius={24} style={styles.setup}>
+                <View style={styles.setupHead}>
+                  <Text style={styles.shelfTitle} accessibilityRole="header">{H.setup.title}</Text>
+                  <View style={styles.setupEnd}>
+                    <Text style={styles.setupCount} accessibilityLabel={H.setup.progress(setup.doneCount, setup.total)}>
+                      {H.setup.progressShort(setup.doneCount, setup.total)}
+                    </Text>
+                    <TouchableOpacity style={styles.setupClose} onPress={dismissSetup} accessibilityRole="button" accessibilityLabel={COMMON.dismiss} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                      <Icon name="close" size={16} color={colors.textSecondary} />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+                <View style={styles.steps}>
+                  {setup.steps.map(step => (
+                    <SetupStep
+                      key={step.id}
+                      step={step}
+                      titlesCount={setup.titlesCount}
+                      servicesCount={services.length}
+                      shelfBelow={shelfBelow}
+                      alertsBusy={alertsBusy || alerts.busy}
+                      alertsFailed={alerts.failed}
+                      onStep={onStep}
+                      styles={styles}
+                      colors={colors}
+                    />
+                  ))}
+                </View>
+              </GlassSurface>
+            ) : null}
           </View>
         ) : null}
 
@@ -554,7 +574,7 @@ export default function HomeStageB() {
                       onPress={() => (mediaRow ? openMediaItem(row.mediaItemId) : openPanel(row.tmdbId, row.mediaType))}
                       accessibilityRole="button"
                     >
-                      <Cover path={mediaRow ? null : row.posterPath} uri={mediaRow ? row.coverUrl : null} title="" width={51} radius={10} size="w154" styles={styles} />
+                      <Cover path={mediaRow ? null : posterFor(row.mediaType, row.tmdbId, row.posterPath)} uri={mediaRow ? row.coverUrl : null} title="" width={51} radius={10} size="w154" styles={styles} />
                       <View style={styles.nextBody}>
                         <Text style={[styles.eyebrow, styles.eyebrowAccent]} numberOfLines={1}>{row.eyebrow.toUpperCase()}</Text>
                         <Text style={styles.nextTitle} numberOfLines={1}>{row.title}</Text>
@@ -638,7 +658,7 @@ export default function HomeStageB() {
                       <PosterCard
                         key={`${item.media_type}-${item.id}`}
                         title={item.title}
-                        path={item.poster_path}
+                        path={posterFor(item.media_type, item.id, item.poster_path)}
                         kind={kind}
                         meta={kind}
                         saved={watchlist.isInList(item.id)}
@@ -826,9 +846,10 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   eyebrow: { fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, lineHeight: 14, letterSpacing: 0.88, color: colors.textMuted },
   eyebrowAccent: { color: colors.accentText },
   headline: { fontFamily: fontFamily.display, fontSize: 30, lineHeight: 34, letterSpacing: -0.75, color: colors.textPrimary },
-  lede: { fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: colors.textSecondary },
 
-  setup: { gap: spacing.lg, paddingVertical: 20, paddingHorizontal: spacing.lg, borderWidth: 1, borderColor: colors.border, borderRadius: 24, backgroundColor: colors.surface },
+  // Apple glass (GlassSurface draws the material and its edge; Savannah, 23 Dec 2026).
+  setup: { gap: spacing.lg, paddingVertical: 20, paddingHorizontal: spacing.lg },
+  topGroup: { gap: spacing.md },
   setupHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
   setupEnd: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   setupClose: { width: 28, height: 28, marginRight: -4, alignItems: 'center', justifyContent: 'center' },

@@ -46,6 +46,7 @@ import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
 import { posterUrl, Palette, alpha, fontFamily, fontSize, palettes, radii, spacing } from '../../lib/tokens';
 import { track, EVENTS, type AnalyticsProps } from '../../lib/analytics';
 import { shareLink } from '../../lib/share';
+import { useUserArtwork } from '@plot/core/useUserArtwork.js';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAppData } from '../../contexts/AppDataContext';
 import { useMediaPanel } from '../../contexts/MediaPanelContext';
@@ -80,6 +81,7 @@ export default function ForYouStageB() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { colors } = useTheme();
+  const art = useUserArtwork();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { open: openPanel } = useMediaPanel();
   const { watchlist, watching, history, userId, screenReadOnly, planAccess } = useAppData();
@@ -174,7 +176,9 @@ export default function ForYouStageB() {
   // A book, game or anime from the catalog: a whole cover address, its own
   // page, and wording by kind ("Want to read", "Beaten").
   const catalogKind: string | null = current.catalog ? current.item.kind : null;
-  const poster = current.item.coverUrl || posterUrl(current.item.poster_path, 'w780');
+  const poster = catalogKind
+    ? current.item.coverUrl
+    : posterUrl(art.path(current.item.media_type, current.item.id, 'poster') || current.item.poster_path, 'w780');
   const quiet = !!state.seen || !!state.hidden;
   const openCurrent = () => {
     if (catalogKind) router.push({ pathname: '/(app)/media/[id]', params: { id: String(current.item.id) } } as unknown as Href);

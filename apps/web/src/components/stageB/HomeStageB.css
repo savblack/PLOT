@@ -42,7 +42,6 @@
   letter-spacing: -0.025em;
   text-wrap: balance;
 }
-.hb-lede { margin: 0; font-size: 15px; line-height: 22px; color: var(--text-secondary); }
 
 /* ── Buttons ── */
 .hb-btn {
@@ -432,7 +431,6 @@ button.hb-step:hover:not(:disabled) { border-color: var(--border-strong); }
   .hb-page { padding: 56px 0 120px; gap: 48px; }
   .hb-greeting { gap: 10px; }
   .hb-headline { font-size: 44px; line-height: 48px; }
-  .hb-lede { font-size: 17px; line-height: 26px; }
 
   .hb-setup { gap: 24px; padding: 28px 32px 32px; border-radius: 28px; }
   .hb-setup-head { align-items: center; }

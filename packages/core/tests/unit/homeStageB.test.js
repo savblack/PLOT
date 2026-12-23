@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   HOME_SETUP_TITLE_TARGET, parseHomeSetup, serialiseHomeSetup, deriveHomeSetup, homeStageBMode,
-  countOwnTitles, greetingPart, homeDateLine, episodesOutToday, runtimeLabel, homeUpNextRows,
+  countOwnTitles, greetingPart, runtimeLabel, homeUpNextRows,
   savedSeed, railTitles, serviceNames,
 } from '../../homeStageB.js';
 import { alertsChosen } from '../../useHomeSetupAlerts.js';
@@ -59,22 +59,8 @@ test('greeting follows the clock', () => {
   assert.equal(greetingPart(new Date(2026, 11, 2, 13)), 'afternoon');
   assert.equal(greetingPart(new Date(2026, 11, 2, 20)), 'evening');
   assert.equal(greetingPart(new Date(2026, 11, 2, 2)), 'evening');
-  assert.equal(homeDateLine(new Date(2026, 11, 2, 20)), 'Wednesday, December 2');
   assert.equal(HOME_STAGE_B.greeting.evening('Sam'), 'Good evening, Sam.');
   assert.equal(HOME_STAGE_B.greeting.evening(''), 'Good evening.');
-});
-
-test('episodes out today are counted from calendar events', () => {
-  const events = [
-    { type: 'episode', date: '2026-12-02' },
-    { type: 'episode', date: '2026-12-02' },
-    { type: 'episode', date: '2026-12-03' },
-    { type: 'movie', date: '2026-12-02' },
-  ];
-  assert.equal(episodesOutToday(events, '2026-12-02'), 2);
-  assert.equal(HOME_STAGE_B.episodesTonight(2), 'Two new episodes tonight.');
-  assert.equal(HOME_STAGE_B.episodesTonight(1), 'One new episode tonight.');
-  assert.equal(HOME_STAGE_B.episodesTonight(12), '12 new episodes tonight.');
 });
 
 test('runtime labels', () => {
