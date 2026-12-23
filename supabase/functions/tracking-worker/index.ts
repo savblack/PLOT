@@ -3,6 +3,7 @@ import { plexHistoryPage, type PlexSelection } from '../_shared/plexTracking.ts'
 import { trackingWorkerAuthorized } from '../_shared/trackingWorkerAuth.ts';
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { serviceKey } from '../_shared/serviceKey.ts';
+import { clientSafeError } from '../_shared/safeError.ts';
 import { trackingRequest, trackingPilotUsers } from '../_shared/trackingApi.ts';
 import { SCREEN_READ_ONLY_MESSAGE } from '../_shared/freeTypeGuard.ts';
 import { decryptToken, encryptToken, refreshAccessToken } from '../_shared/traktAuth.ts';
@@ -129,7 +130,8 @@ serve(async request => {
     } catch (error) {
       const provider = error instanceof ProviderError ? error : null;
       await trackingRequest('rpc/fail_tracking_job', 'POST', { p_job: job.id, p_lease: job.lease_token,
-        p_error: error instanceof Error ? error.message : 'Sync failed. Retry the job.',
+        // last_error is shown to the account holder, so never store a raw upstream message.
+        p_error: clientSafeError(error, 'Sync failed. Retry the job.'),
         p_retry_seconds: retryDelay(job.attempts, provider?.retryAfter ?? null),
         p_terminal: provider?.status === 401 || provider?.status === 403 || error instanceof ScreenReadOnly,
       });
