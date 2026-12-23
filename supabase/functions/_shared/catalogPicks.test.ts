@@ -1,6 +1,7 @@
 import { assertEquals } from 'jsr:@std/assert@1';
 import { assertRejects } from 'jsr:@std/assert@1';
-import { collectPicks, onceAdmit, PICKS_MAX, type PicksSources, RateLimited, readPicksRequest, withIds } from './catalogPicks.ts';
+import { batched, collectPicks, onceAdmit, PICKS_MAX, type PicksSources, RateLimited, readPicksRequest, withIds } from './catalogPicks.ts';
+import { createLoadingCache } from './ttlCache.ts';
 
 // The suite runs with no permissions; nothing here reaches a provider. Every
 // title is made up.
@@ -126,4 +127,37 @@ Deno.test('a failed catalog write fails the load instead of answering nothing', 
   await assertRejects(() => withIds(admin, [book]), Error, 'catalog write failed');
   // Nothing to write is not a failure.
   assertEquals(await withIds(admin, []), []);
+});
+
+Deno.test('two calls for the same new seed at once ask the provider once', async () => {
+  const store = createLoadingCache<any[]>({ name: 't', ttlMs: 60_000, maxStaleMs: 0, retryAfterMs: 0, loadTimeoutMs: 1_000, maxEntries: 10 });
+  const asked: string[][] = [];
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  const load = async (missing: string[]) => {
+    asked.push(missing);
+    await gate;
+    return new Map(missing.map((id) => [id, [{ id: `item-${id}` }]]));
+  };
+  const first = batched(store as any, ['1', '2'], load as any);
+  const second = batched(store as any, ['2', '3'], load as any);
+  release();
+  const [a, b] = await Promise.all([first, second]);
+  assertEquals(asked, [['1', '2'], ['3']]);
+  assertEquals(a.get('2'), [{ id: 'item-2' }]);
+  assertEquals(b.get('2'), [{ id: 'item-2' }]);
+  assertEquals(b.get('3'), [{ id: 'item-3' }]);
+  // Settled, nothing is in flight: a later call is answered from memory.
+  await batched(store as any, ['1', '2', '3'], load as any);
+  assertEquals(asked.length, 2);
+});
+
+Deno.test('a failed shared load fails both callers, and the next call asks again', async () => {
+  const store = createLoadingCache<any[]>({ name: 't2', ttlMs: 60_000, maxStaleMs: 0, retryAfterMs: 0, loadTimeoutMs: 1_000, maxEntries: 10 });
+  let calls = 0;
+  const failing = () => { calls += 1; return Promise.reject(new Error('down')); };
+  await assertRejects(() => Promise.all([batched(store as any, ['9'], failing as any), batched(store as any, ['9'], failing as any)]));
+  assertEquals(calls, 1);
+  await assertRejects(() => batched(store as any, ['9'], failing as any));
+  assertEquals(calls, 2);
 });

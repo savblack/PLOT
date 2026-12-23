@@ -254,29 +254,47 @@ async function through(store: LoadingCache<Item[]>, key: string, load: () => Pro
   return copies(hit.value);
 }
 
+/** Seeds a batched load is still asking about, per cache, so a second call waits for it. */
+const seedsInFlight = new WeakMap<LoadingCache<Item[]>, Map<string, Promise<Item[]>>>();
+
 /**
- * Seeds asked together: the ones already in memory are answered from it, the
- * rest in one provider request, and each answer is then kept under its own
- * seed so a later call with a different mix still hits.
+ * Seeds asked together: the ones already in memory are answered from it, ones
+ * another call is already asking about wait for that answer, the rest go in
+ * one provider request, and each answer is then kept under its own seed so a
+ * later call with a different mix still hits.
  */
-async function batched(
+export async function batched(
   store: LoadingCache<Item[]>, ids: string[], load: (missing: string[]) => Promise<Map<string, Item[]>>,
 ): Promise<Map<string, Item[]>> {
+  let pending = seedsInFlight.get(store);
+  if (!pending) seedsInFlight.set(store, pending = new Map());
   const out = new Map<string, Item[]>();
+  const waits: Array<Promise<void>> = [];
   const missing: string[] = [];
   for (const id of ids) {
     const held = store.peek(id);
+    const shared = pending.get(id);
     if (held) out.set(id, copies(held.value));
+    else if (shared) waits.push(shared.then((items) => { out.set(id, copies(items)); }));
     else missing.push(id);
   }
-  if (!missing.length) return out;
-  const fresh = await load(missing);
-  for (const id of missing) {
-    // A seed the provider had nothing for is kept as "nothing", so it is not asked again.
-    const items = fresh.get(id) ?? [];
-    await store.get(id, () => Promise.resolve(items));
-    out.set(id, copies(items));
+  if (missing.length) {
+    const fresh = load(missing);
+    const inFlight = pending;
+    for (const id of missing) {
+      // A seed the provider had nothing for is kept as "nothing", so it is not asked again.
+      const one = fresh.then(async (answers) => {
+        const items = answers.get(id) ?? [];
+        await store.get(id, () => Promise.resolve(items));
+        return items;
+      });
+      inFlight.set(id, one);
+      // Settled either way, the seed is no longer in flight; a failure is the caller's to see.
+      one.then(() => inFlight.delete(id), () => inFlight.delete(id));
+      waits.push(one.then((items) => { out.set(id, copies(items)); }));
+    }
   }
+  await Promise.all(waits);
   return out;
 }
 
