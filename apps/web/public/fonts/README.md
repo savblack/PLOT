@@ -29,8 +29,8 @@ They are not duplicates — different consumers need different formats.
   - `Gabarito-Bold.ttf`, `DMSans-Regular.ttf`, `DMSans-Medium.ttf` are fetched at
     runtime by the og-card Edge Function (`supabase/functions/og-card/`); Satori parses TTF/OTF
     and cannot read WOFF2.
-  - `Gabarito-Bold.ttf` and `DMSans-Variable.ttf` are read off disk and inlined as
-    data URIs by `scripts/generate-og-image.mjs`.
+  - `Gabarito-Bold.ttf` is read off disk and inlined as a data URI by
+    `scripts/generate-og-image.mjs`.
   - `Gabarito-Bold.ttf` is also read off disk by `marketing/lib/render.mjs`.
 
 Deleting a `.ttf` silently degrades OG cards to a fallback face rather than failing a

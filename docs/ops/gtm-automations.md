@@ -507,7 +507,7 @@ These exist, and they are easy to mistake for the homepage automation.
 | [`marketing/lib/images.mjs`](../../marketing/lib/images.mjs) | Picks the plain TMDB still used as the article hero | Same batch |
 | [`marketing/assets/render-png.mjs`](../../marketing/assets/render-png.mjs) | Rasterises Instagram profile SVGs to PNG | By hand |
 | [`marketing/assets/render-cover.mjs`](../../marketing/assets/render-cover.mjs) | Rasterises X header SVGs to PNG | By hand |
-| [`scripts/generate-og-image.mjs`](../../scripts/generate-og-image.mjs) | Builds the default 1200×630 share card (pink panel, headline, Library card; no artwork) into both `apps/website/og-image.png` and `apps/web/public/og-image.png`. No key needed | By hand |
+| [`scripts/generate-og-image.mjs`](../../scripts/generate-og-image.mjs) | Builds the default 1200×630 share card (wordmark and "Everything you watch, read, play and listen to." over a receding floor of 42 movie, TV, book, game and anime covers) into both `apps/website/og-image.png` and `apps/web/public/og-image.png`. Covers are looked up by title at run time (TMDB, Open Library, IGDB, AniList). Needs `TMDB_API_KEY`, `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET` from `.env` | By hand |
 
 The weekly homepage refresh is section 8, not these.
 
