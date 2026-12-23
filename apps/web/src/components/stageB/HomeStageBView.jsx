@@ -12,6 +12,7 @@
 import { posterUrl, backdropUrl } from '../../utils/images.js';
 import Icon from '../Icon.jsx';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
+import { FOR_YOU } from '@plot/core/copy/forYou.js';
 import { HOME_SETUP_TITLE_TARGET } from '@plot/core/homeStageB.js';
 import StateStageB, { StateStageBSkeleton } from './StateStageB.jsx';
 import './HomeStageB.css';
@@ -234,7 +235,14 @@ function ForYouCard({ forYou, kinds }) {
           {forYou.onWant && (
             <button type="button" className="hb-btn hb-btn--accent" onClick={forYou.onWant} disabled={forYou.saved || forYou.busy}>
               {forYou.saved && <Icon name="check" size={16} />}
-              <span>{forYou.saved ? H.forYou.saved : H.forYou.want}</span>
+              <span>{forYou.saved ? H.forYou.saved : (forYou.wantLabel ?? H.forYou.want)}</span>
+            </button>
+          )}
+          {/* The free plan keeps something else: a calm lock that opens the Premium sheet. */}
+          {forYou.onLocked && (
+            <button type="button" className="hb-btn hb-btn--glass" onClick={forYou.onLocked} aria-label={FOR_YOU.locked.label(item.title)}>
+              <Icon name="spark" size={16} />
+              <span>{FOR_YOU.locked.action}</span>
             </button>
           )}
           {forYou.hasNext && (
@@ -249,7 +257,7 @@ function ForYouCard({ forYou, kinds }) {
       <div className="hb-foryou-stack" aria-hidden="true">
         {forYou.hasNext && <span className="hb-foryou-peek hb-foryou-peek--far" />}
         {forYou.hasNext && <span className="hb-foryou-peek" />}
-        <Cover path={item.poster_path} title={item.title} kind={kinds[forYou.kindOf(item)]} />
+        <Cover path={item.poster_path} src={item.coverUrl} title={item.title} kind={forYou.kindLabel ?? kinds[forYou.kindOf(item)]} />
       </div>
     </section>
   );

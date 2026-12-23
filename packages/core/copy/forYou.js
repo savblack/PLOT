@@ -8,6 +8,10 @@ import { HOME_STAGE_B } from './homeStageB.js';
 import { MEDIA } from './media.js';
 import { ONBOARDING_FLOW } from './onboardingFlow.js';
 import { UNDO } from './undo.js';
+import { MEDIA_LIBRARY } from './mediaLibraryView.js';
+import { FREE_PLAN } from './freePlan.js';
+import { PLANS_PAGE } from './plansPage.js';
+import { statusLabel } from '../mediaCatalog.js';
 
 const stars = (n) => '★'.repeat(Math.max(0, Math.min(5, n)));
 const joinTitles = (titles) => (titles.length <= 1
@@ -15,17 +19,24 @@ const joinTitles = (titles) => (titles.length <= 1
   : `${titles.slice(0, -1).join(', ')} and ${titles[titles.length - 1]}`);
 
 // The plural of each kind, for "Trending in Movies this week" and "Fewer movies".
-const KIND_PLURAL = ONBOARDING_FLOW.pick5.tabs;
+const KIND_PLURAL = { ...ONBOARDING_FLOW.pick5.tabs, book: MEDIA_LIBRARY.kinds.book, game: MEDIA_LIBRARY.kinds.game };
+// "Because you played Hades": what someone did with the seed, by its kind.
+const DID = { game: 'played', anime: 'watched', manga: 'read' };
 
 export const FOR_YOU = {
   mediaLabel: MEDIA.typeHeading,
-  filters: ONBOARDING_FLOW.pick5.tabs,
+  filters: KIND_PLURAL,
 
   // The one-line reason on the card.
   reason: {
     watched: (title, starCount) => (starCount > 0 ? `Because you rated ${title} ${stars(starCount)}` : `Because you watched ${title}`),
     saved: (titles) => `Because you saved ${joinTitles(titles)}`,
     trending: (kind) => `Trending in ${KIND_PLURAL[kind]} this week`,
+    // Books, games and anime from the catalog (catalogPicks.js).
+    similar: (seedKind, title) => `Because you ${DID[seedKind] ?? 'loved'} ${title}`,
+    author: (name) => `More by ${name}`,
+    adapted: (title) => `Because you watched ${title}: read the book`,
+    popular: (kind) => `Popular in ${KIND_PLURAL[kind]} this week`,
   },
   // The fuller sentence in "Why this pick".
   why: {
@@ -35,6 +46,10 @@ export const FOR_YOU = {
       : `You watched ${title}.`),
     saved: (titles) => `You saved ${joinTitles(titles)}.`,
     trending: (kind) => `Trending in ${KIND_PLURAL[kind]} this week. Rate or save a few and your picks get personal.`,
+    similar: (seedKind, title) => `You ${DID[seedKind] ?? 'loved'} ${title}, and people who did liked this too.`,
+    author: (name) => `You finished a book by ${name}. This is another of theirs.`,
+    adapted: (title) => `You watched ${title}. This is the book it was made from.`,
+    popular: (kind) => `Popular in ${KIND_PLURAL[kind]} this week. Save a few and your picks get personal.`,
   },
   taste: {
     title: 'Your taste so far',
@@ -52,6 +67,18 @@ export const FOR_YOU = {
   saved: COMMON.saved,
   notForMe: 'Not for me',
   wantLabel: (title) => `Want to watch ${title}`,
+  // A book, game or anime says its own words: "Want to read", "Beaten".
+  wantFor: (kind) => statusLabel(kind, 'planned'),
+  wantForLabel: (kind, title) => `${statusLabel(kind, 'planned')} ${title}`,
+  doneFor: (kind) => statusLabel(kind, 'finished'),
+  doneForLabel: (kind, title) => `${statusLabel(kind, 'finished')}: ${title}`,
+  // The pick's kind is not part of this free plan (Savannah, 23 Dec 2026): a
+  // calm lock in place of the saves, which opens the Premium sheet.
+  locked: {
+    action: 'Premium',
+    label: (title) => `Save ${title} with Premium`,
+    line: (group) => `${FREE_PLAN.names[group]} aren’t part of your free plan. ${PLANS_PAGE.goPremium.plain} to track all your media together.`,
+  },
   seenLabel: ONBOARDING_FLOW.pick5.seenLabel,
   notForMeLabel: (title) => `${title} is not for me`,
   next: 'next pick',
@@ -64,6 +91,7 @@ export const FOR_YOU = {
   viewDetails: 'View details',
   shareLabel: (title) => `Share ${title}`,
   savedToast: 'Saved to Want to watch',
+  savedToastFor: (kind) => `Saved to ${statusLabel(kind, 'planned')}`,
   undo: UNDO.button,
   rate: {
     ask: 'How was it?',

@@ -21,7 +21,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRecommendationShelves } from '@plot/core/useHomeShelves.js';
 import { useForYou } from '@plot/core/useForYou.js';
 import {
-  firstSentence, forYouMeta, forYouPersonalSeenKey, isPersonalPick, FOR_YOU_FILTERS,
+  firstSentence, forYouMeta, forYouPersonalSeenKey, isPersonalPick, reasonText, FOR_YOU_FILTERS,
   type ForYouReason,
 } from '@plot/core/forYou.js';
 import { titleForView } from '@plot/core/navigation.js';
@@ -62,10 +62,12 @@ type Feed = ReturnType<typeof useForYou>;
 type Styles = ReturnType<typeof makeStyles>;
 
 function reasonLine(reason: ForYouReason) {
-  if (reason.type === 'watched') return F.reason.watched(reason.title, reason.stars);
-  if (reason.type === 'saved') return F.reason.saved(reason.titles);
-  return F.reason.trending(reason.kind);
+  return reasonText(reason, F.reason);
 }
+
+// Books and games join For You on the web first; the iPhone screen keeps its
+// three chips until it can save and open them (its own PR).
+const FILTERS = FOR_YOU_FILTERS.filter(id => id !== 'book' && id !== 'game');
 
 export default function ForYouStageB() {
   const insets = useSafeAreaInsets();
@@ -158,7 +160,7 @@ export default function ForYouStageB() {
   const poster = posterUrl(art.path(current.item.media_type, current.item.id, 'poster') || current.item.poster_path, 'w780');
   const quiet = !!state.seen || !!state.hidden;
 
-  const tabs: FeedTab[] = FOR_YOU_FILTERS.map(id => ({ id, label: F.filters[id], selected: feed.filter === id, onPress: () => feed.setFilter(id) }));
+  const tabs: FeedTab[] = FILTERS.map(id => ({ id, label: F.filters[id], selected: feed.filter === id, onPress: () => feed.setFilter(id) }));
   const actions: FeedAction[] = quiet ? [] : [
     // Movies and TV read-only on the free plan (core freeType.js screenReadOnly): nothing that saves.
     ...(screenReadOnly ? [] : [
@@ -194,7 +196,7 @@ export default function ForYouStageB() {
         artUri={poster}
         tabs={tabs}
         actions={actions}
-        eyebrow={KINDS[current.kind]}
+        eyebrow={KINDS[current.kind as keyof typeof KINDS]}
         title={title}
         meta={quiet || meta.length === 0 ? undefined : meta.join(' · ')}
         line={quiet ? undefined : [overview, reasonLine(current.reason)].filter(Boolean).join(' ')}
@@ -244,7 +246,7 @@ function Chips({ feed, onImage, styles }: { feed: Feed; onImage: boolean; styles
       </TouchableOpacity>
     );
   };
-  const [all, ...kinds] = FOR_YOU_FILTERS;
+  const [all, ...kinds] = FILTERS;
   return (
     <ScrollView
       horizontal
