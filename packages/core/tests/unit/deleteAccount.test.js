@@ -394,8 +394,6 @@ test('a billing refusal explains the account is still there and what to do', asy
   const supabase = createSupabase();
   for (const response of [
     { status: 503, body: { error: 'Could not stop account billing. Please try again.', code: 'billing_cancel_failed' } },
-    // A function deployed before the code was added still answers 503.
-    { status: 503, body: { error: 'Could not stop account billing. Please try again.' } },
   ]) {
     const result = await deleteAccountAndSignOut({
       supabase,
@@ -429,6 +427,15 @@ test('deleteAccountRefusalMessage falls back to the kind server message for an e
     status: 502,
     async json() { throw new Error('not json'); },
     async text() { return '<html>Bad gateway</html>'; },
+  });
+  assert.equal(message, SETTINGS_VIEW.deleteAccountRefused.server);
+});
+
+test('a bare 503 from the gateway gets the server message, not the billing one', async () => {
+  const message = await deleteAccountRefusalMessage({
+    status: 503,
+    async json() { return { message: 'Service unavailable' }; },
+    async text() { return ''; },
   });
   assert.equal(message, SETTINGS_VIEW.deleteAccountRefused.server);
 });

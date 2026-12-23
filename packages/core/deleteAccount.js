@@ -57,9 +57,10 @@ export async function deleteAccountRefusalMessage(response) {
   let payload = null;
   try { payload = await response.json(); } catch { /* not JSON */ }
   const status = response.status;
-  // 503 is the billing step (delete-account/index.ts). The code is the newer
-  // signal; the status alone covers a function deployed before it was added.
-  if (payload?.code === 'billing_cancel_failed' || status === 503) return refused.billing;
+  // The billing step (delete-account/index.ts) says so with a code. A bare 503
+  // can also come from the gateway, for an account with no subscription, so
+  // the status alone is not enough to blame billing.
+  if (payload?.code === 'billing_cancel_failed') return refused.billing;
   if (status === 401 || status === 403) return refused.signIn;
   if (typeof status === 'number' && status >= 500) return refused.server;
   if (typeof payload?.error === 'string' && payload.error) return payload.error;
