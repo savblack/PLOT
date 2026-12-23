@@ -1,5 +1,5 @@
 import { assertEquals, assertRejects } from 'jsr:@std/assert@1';
-import { adultBookSubjects, booksByAuthor, lookupIsbns, searchBooks, trendingBooks } from './catalogBooks.ts';
+import { adultBookLevel, adultBookSubjects, booksByAuthor, lookupIsbns, searchBooks, trendingBooks } from './catalogBooks.ts';
 
 // Inline documents stand in for Open Library's answer; nothing names a real work.
 const DOCS = { docs: [{ key: '/works/OL1W', title: 'A Test Book', author_name: ['A. Writer'], isbn: ['9780000000002'] }] };
@@ -91,6 +91,12 @@ Deno.test('explicit books are told apart by their subjects', () => {
   assertEquals(adultBookSubjects(['Erotic literature']), true);
   assertEquals(adultBookSubjects(DYSTOPIA), false);
   assertEquals(adultBookSubjects(COOKBOOK), false);
+  assertEquals(adultBookSubjects(['Sadomasochism -- Fiction']), true);
+  assertEquals(adultBookSubjects(['Romance, erotic']), true);
+  assertEquals(adultBookSubjects(['dubcon']), true);
+  assertEquals(adultBookSubjects(['Young adult fiction', 'Adult', 'Dark']), false);
+  assertEquals(adultBookLevel(['Fiction, erotica, general', 'Classics']), 'weak');
+  assertEquals(adultBookLevel(['Erotica']), 'strong');
   assertEquals(adultBookSubjects(undefined), false);
   assertEquals(adultBookSubjects([42, null]), false);
 });
@@ -108,7 +114,9 @@ Deno.test('the weekly list never carries an explicit book, and fails rather than
   const { result, calls } = await withFetch([trending, subjects], () => trendingBooks(12));
   assertEquals((result as Array<{ title: string }>).map((b) => b.title), ['Made-up Habits', 'Made-up Dystopia']);
   assertEquals(calls(), 2);
-  await assertRejects(() => withFetch([trending, status(503)], () => trendingBooks(12)).then((r) => r.result));
+  await assertRejects(() => withFetch([trending, status(404)], () => trendingBooks(12)).then((r) => r.result));
+  // A quietly short subjects answer is a failure, not an empty shelf kept for hours.
+  await assertRejects(() => withFetch([trending, json({ docs: [] })], () => trendingBooks(12)).then((r) => r.result), Error, 'incomplete');
 });
 
 Deno.test('more by an author leaves out an explicit book', async () => {
@@ -129,4 +137,14 @@ Deno.test('an author whose best-known books are explicit is not suggested at all
   ] });
   const { result } = await withFetch([docs], () => booksByAuthor('A. Writer', 6));
   assertEquals(result, []);
+});
+
+Deno.test('a classic with a publisher erotica subject is left out, but its author is not', async () => {
+  const docs = json({ docs: [
+    { ...work(10, 'Made-up Classic One'), subject: ['Fiction, erotica, general', 'Classics'] },
+    { ...work(11, 'Made-up Classic Two'), subject: ['Erotic literature'] },
+    { ...work(12, 'Made-up Classic Three'), subject: ['Classics'] },
+  ] });
+  const { result } = await withFetch([docs], () => booksByAuthor('A. Writer', 6));
+  assertEquals((result as Array<{ title: string }>).map((b) => b.title), ['Made-up Classic Three']);
 });
