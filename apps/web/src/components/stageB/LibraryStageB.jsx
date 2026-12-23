@@ -90,7 +90,8 @@ export default function LibraryStageB() {
 
   // What is saved from the catalog. It is read again each time the page opens,
   // so a status changed on a book's own page shows on the way back.
-  const media = useMediaLibrary({ signedIn: Boolean(userId) });
+  // Shared with Home's read (useMediaLibrary userId): Home then the Library is one request.
+  const media = useMediaLibrary({ signedIn: Boolean(userId), userId });
   const shelves = useMemo(
     () => libraryShelvesWithMedia({ watchlist: watchlist.items, watching: watching.items, history: history.entries, media: media.rows }),
     [watchlist.items, watching.items, history.entries, media.rows],
