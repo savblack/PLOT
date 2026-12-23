@@ -96,6 +96,8 @@ export const HOME_STAGE_B = {
     markEpisode: (title, season, episode) => `Mark season ${season} episode ${episode} of ${title} watched`,
     markWatched: (title) => `Mark ${title} watched`,
     markError: FINISHING_TOUCHES.steps.progress.saveError,
+    // A book, game or anime under way: "Reading · 42%".
+    mediaMeta: (status, percent) => [status, percent == null ? '' : `${percent}%`].filter(Boolean).join(' · '),
   },
 
   becauseSaved: {
