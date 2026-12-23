@@ -12,6 +12,8 @@
 // a tap on the card.
 
 import { pickKind, PICK_TARGET } from './onboardingPick5.js';
+import { continueShelf, libraryCard, releaseDay } from './mediaShelves.js';
+import { hidesTrackControls, typeGroupFor } from './freeType.js';
 
 /** @typedef {'titles' | 'services' | 'alerts'} HomeSetupStepId */
 
@@ -23,6 +25,11 @@ export const HOME_SETUP_TITLE_TARGET = PICK_TARGET;
 
 /** Rows in Up next. */
 export const HOME_UP_NEXT_LIMIT = 3;
+/**
+ * Rows in Up next when someone has both a show and a book, game or anime
+ * under way, so neither pushes the other out.
+ */
+export const HOME_UP_NEXT_MIXED_LIMIT = 4;
 
 /**
  * Per account, per device: whether the person closed the card. Like
@@ -477,4 +484,157 @@ export function upNextText(row, detail, { isNew, kinds, copy }) {
     eyebrow: [kind, row.season && row.episode ? copy.episode(row.season, row.episode) : ''].filter(Boolean).join(' · '),
     meta: [lead, row.source === 'watching' && runtime ? copy.minutes(runtime) : '', detail?.service].filter(Boolean).join(' · '),
   };
+}
+
+/**
+ * @typedef {object} HomeMediaRow A book, audiobook, game, anime or manga
+ *   (a library row, mediaLibrary.js) on Home.
+ * @property {string} key `media:${libraryId}`
+ * @property {'media'} source
+ * @property {string} libraryId the library row, for a progress change
+ * @property {string} mediaItemId the catalog item it opens
+ * @property {'book' | 'audiobook' | 'game' | 'anime' | 'manga'} kind
+ * @property {string} title
+ * @property {string | null} coverUrl the whole address, drawn as the same upright poster as a movie
+ * @property {string} meta "Book · Reading", the kind and status (libraryCard)
+ * @property {number | null} percent how far through, when it can be known
+ * @property {boolean} readOnly the free plan keeps something else, so no write controls
+ */
+
+/**
+ * Books, games and anime under way, for Up next: the library's "continue"
+ * shelf (most recently touched first), each shaped like a Library poster.
+ * @param {import('./mediaLibrary.js').LibraryRow[]} rows loadMediaLibrary rows
+ * @param {{ access?: import('./freeType.js').TypeAccess | null }} [opts]
+ * @returns {HomeMediaRow[]}
+ */
+export function homeMediaUpNext(rows, { access = null } = {}) {
+  return continueShelf(rows).map(({ row, percent }) => {
+    const card = libraryCard(row);
+    return {
+      key: `media:${row.id}`,
+      source: /** @type {const} */ ('media'),
+      libraryId: row.id,
+      mediaItemId: row.media_item_id,
+      kind: /** @type {HomeMediaRow['kind']} */ (card.kind),
+      title: card.title,
+      coverUrl: card.coverUrl,
+      meta: card.meta,
+      percent,
+      readOnly: hidesTrackControls(access, card.kind ?? ''),
+    };
+  });
+}
+
+/**
+ * The one mixed Up next shelf (Savannah, 23 Dec 2026): shows partway
+ * through, and books, games and anime under way, together, then titles saved
+ * and not started. Neither side crowds the other out: under way rows take
+ * turns, a show first, and the shelf grows by one when both sides have
+ * something under way (HOME_UP_NEXT_MIXED_LIMIT).
+ *
+ * Someone whose free plan keeps books, games or anime sees their own media
+ * first: it is the part of Home they can act on. Every row says whether its
+ * write controls are hidden (`readOnly`, freeType.js hidesTrackControls).
+ *
+ * @param {{
+ *   screenRows?: HomeUpNextRow[],
+ *   mediaRows?: HomeMediaRow[],
+ *   access?: import('./freeType.js').TypeAccess | null,
+ *   limit?: number,
+ * }} input `screenRows` from homeUpNextRows (ask it for at least
+ *   HOME_UP_NEXT_MIXED_LIMIT), `mediaRows` from homeMediaUpNext.
+ * @returns {Array<(HomeUpNextRow & { readOnly: boolean }) | HomeMediaRow>}
+ */
+export function homeUpNextMixed({ screenRows = [], mediaRows = [], access = null, limit } = {}) {
+  const screen = screenRows.map(row => ({ ...row, readOnly: hidesTrackControls(access, row.mediaType) }));
+  const watching = screen.filter(row => row.source === 'watching');
+  const saved = screen.filter(row => row.source !== 'watching');
+  const kept = access?.freeType && access.freeType !== 'screen' ? access.freeType : null;
+  const media = kept
+    ? [...mediaRows.filter(row => typeGroupFor(row.kind) === kept), ...mediaRows.filter(row => typeGroupFor(row.kind) !== kept)]
+    : mediaRows;
+  const max = limit ?? (watching.length && media.length ? HOME_UP_NEXT_MIXED_LIMIT : HOME_UP_NEXT_LIMIT);
+  /** @type {Array<(HomeUpNextRow & { readOnly: boolean }) | HomeMediaRow>} */
+  const under = [];
+  if (kept) under.push(...media, ...watching);
+  else {
+    for (let i = 0; i < Math.max(watching.length, media.length); i += 1) {
+      if (watching[i]) under.push(watching[i]);
+      if (media[i]) under.push(media[i]);
+    }
+  }
+  return [...under, ...saved].slice(0, max);
+}
+
+/**
+ * @typedef {object} HomeMediaRelease A saved book, game or anime coming out
+ *   this week, for "Out this week".
+ * @property {string} key `media:${libraryId}`
+ * @property {'media'} source
+ * @property {string} mediaItemId
+ * @property {'book' | 'audiobook' | 'game' | 'anime' | 'manga'} kind
+ * @property {string} title
+ * @property {string | null} coverUrl
+ * @property {string} date YYYY-MM-DD
+ */
+
+/**
+ * Saved books, games and anime that come out in the seven days from today,
+ * soonest first. Only a day the catalog really knows counts (releaseDay): a
+ * book's bare publication year is never a release day. Finished and dropped
+ * ones are left out.
+ * @param {import('./mediaLibrary.js').LibraryRow[]} rows
+ * @param {string} todayStr YYYY-MM-DD in the viewer's own calendar
+ * @param {{ days?: number }} [opts]
+ * @returns {HomeMediaRelease[]}
+ */
+export function homeMediaReleases(rows, todayStr, { days = 7 } = {}) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(todayStr ?? ''))) return [];
+  const until = addDays(todayStr, days - 1);
+  /** @type {HomeMediaRelease[]} */
+  const out = [];
+  for (const row of Array.isArray(rows) ? rows : []) {
+    if (!['planned', 'in_progress', 'paused'].includes(row?.status)) continue;
+    const date = releaseDay(row.media_items);
+    if (!date || date < todayStr || date > until) continue;
+    const card = libraryCard(row);
+    out.push({
+      key: `media:${row.id}`,
+      source: 'media',
+      mediaItemId: row.media_item_id,
+      kind: /** @type {HomeMediaRelease['kind']} */ (card.kind),
+      title: card.title,
+      coverUrl: card.coverUrl,
+      date,
+    });
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/**
+ * "Out this week" with books, games and anime in it: both kinds of card in
+ * date order, a movie or show first on the same day.
+ * @param {HomeReleaseCard[]} screenCards from outThisWeek
+ * @param {HomeMediaRelease[]} mediaCards from homeMediaReleases
+ * @param {{ limit?: number }} [opts]
+ * @returns {Array<HomeReleaseCard | HomeMediaRelease>}
+ */
+export function mergeReleases(screenCards, mediaCards, { limit = 12 } = {}) {
+  /** @type {Array<HomeReleaseCard | HomeMediaRelease>} */
+  const all = [...(screenCards ?? []), ...(mediaCards ?? [])];
+  // Array sort is stable, so on the same day the movie and TV cards keep their lead.
+  return all.sort((a, b) => a.date.localeCompare(b.date)).slice(0, limit);
+}
+
+/**
+ * How many books, games and anime someone has saved, for the "Add a book or
+ * game" tip (appHints.js `mediaCount`). Undefined until the library has been
+ * read, so the tip never shows on a guess.
+ * @param {{ active?: boolean, loading?: boolean, error?: any, rows?: any[] } | null | undefined} media useMediaLibrary's answer
+ * @returns {number | undefined}
+ */
+export function homeMediaCount(media) {
+  if (!media?.active || media.loading || media.error) return undefined;
+  return Array.isArray(media.rows) ? media.rows.length : undefined;
 }

@@ -193,6 +193,7 @@ export async function saveMediaItem(item, status = 'planned', { source = 'search
     .select('id')
     .maybeSingle();
   const updated = () => {
+    forgetMediaLibrary();
     reportUpdate({ change: 'status', kind: item.kind, status, source });
     return { ok: true, created: false, error: null };
   };
@@ -210,6 +211,7 @@ export async function saveMediaItem(item, status = 'planned', { source = 'search
     .insert({ media_item_id: item.id, ...fields });
 
   if (!insertError) {
+    forgetMediaLibrary();
     try { getConfig().onMediaItemSave?.({ kind: item.kind, status, source }); } catch { /* analytics is best-effort */ }
     return { ok: true, created: true, error: null };
   }
@@ -281,6 +283,7 @@ export async function updateMediaItem(row, changes = {}, { source = 'library' } 
     reportActionFailure(FAILED_ACTIONS.MEDIA_ITEM_UPDATE, error, { source, fields: Object.keys(fields) });
     return { ok: false, error: error || new Error('not_found') };
   }
+  forgetMediaLibrary();
   if ('progressValue' in changes) reportUpdate({ change: 'progress', source });
   if ('rating' in changes) reportUpdate({ change: 'rating', source });
   if ('note' in changes) reportUpdate({ change: 'note', source });
@@ -304,6 +307,7 @@ export async function removeMediaItem(libraryId, { source = 'library' } = {}) {
     reportActionFailure(FAILED_ACTIONS.MEDIA_ITEM_REMOVE, error, { source });
     return { ok: false, error };
   }
+  forgetMediaLibrary();
   reportUpdate({ change: 'removed', source });
   return { ok: true, error: null };
 }
@@ -320,6 +324,37 @@ export async function removeMediaItem(libraryId, { source = 'library' } = {}) {
 export const LIBRARY_SELECT = 'id, media_item_id, status, progress_value, progress_unit, rating, note, updated_at, '
   + 'media_items(*, media_audiobook(length_min), media_game(time_to_beat_main_min), '
   + 'media_anime(episodes, duration_min))';
+
+// One read of the library shared by every screen that asks within a short
+// while (Home, then the Library), so opening both costs one request, not two.
+// Forgotten on every save, change or removal made through this module, after
+// SHARED_READ_MS, and when somebody else signs in (a different key).
+const SHARED_READ_MS = 2 * 60 * 1000;
+/** @type {{ key: string, at: number, promise: Promise<{ rows: LibraryRow[], error: any }> } | null} */
+let sharedRead = null;
+
+/** Forget the shared library read, so the next screen asks again. */
+export function forgetMediaLibrary() {
+  sharedRead = null;
+}
+
+/**
+ * loadMediaLibrary(), shared between screens for one signed-in person. A
+ * failed read is not kept, so the next screen asks again.
+ * @param {string} key Whose library is being read (their user id).
+ * @param {{ now?: number }} [options] `now` is for tests.
+ * @returns {Promise<{ rows: LibraryRow[], error: any }>}
+ */
+export function loadMediaLibraryShared(key, { now = Date.now() } = {}) {
+  if (!key) return loadMediaLibrary();
+  if (sharedRead?.key === key && now - sharedRead.at < SHARED_READ_MS) return sharedRead.promise;
+  const promise = loadMediaLibrary().then((answer) => {
+    if (answer.error && sharedRead?.promise === promise) sharedRead = null;
+    return answer;
+  });
+  sharedRead = { key, at: now, promise };
+  return promise;
+}
 
 /**
  * The signed-in person's library, newest first, each row with its catalog item.

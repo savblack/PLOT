@@ -4,10 +4,54 @@
 // useUnifiedSearch.js; this only shapes what it returns for the page.
 
 import { PICK_TABS, pickKind } from './onboardingPick5.js';
+import { MEDIA_CATALOG_ENABLED } from './features.js';
 
-/** The kind chips: All, Movies, TV, Anime (the kinds Stage B has). */
+/** The kind chips while a Search shows only what TMDB has: All, Movies, TV, Anime. */
 export const SEARCH_KINDS = PICK_TABS;
-/** @typedef {typeof PICK_TABS[number]} SearchKindFilter */
+/**
+ * The kind chips once Search names books and games too: All, Movies, TV,
+ * Anime, Books, Games. Books holds audiobooks, and Anime holds the anime and
+ * manga catalogue as well as anime from TMDB (Savannah, 23 Dec 2026: one
+ * Anime filter for both), the way the Library's chips group them
+ * (libraryStageB.js). Only Movies and TV chips while the catalog is off.
+ */
+export const SEARCH_MEDIA_KINDS = /** @type {const} */ ([...PICK_TABS, ...(MEDIA_CATALOG_ENABLED ? /** @type {const} */ (['book', 'game']) : [])]);
+/** @typedef {typeof PICK_TABS[number] | 'book' | 'game'} SearchKindFilter */
+
+/** The chip a catalog result (catalog-search's `kind`) counts under. */
+const CHIP_OF_CATALOG = { book: 'book', audiobook: 'book', game: 'game', anime: 'anime', manga: 'anime' };
+
+/**
+ * The chip a row counts under: a title's own kind, or a book, game or anime
+ * from the catalog by what it is. Null for a person, a friend or a franchise,
+ * which only All shows.
+ * @param {SearchRow} row
+ * @returns {Exclude<SearchKindFilter, 'all'> | null}
+ */
+export function searchRowChip(row) {
+  if (row?.kind) return row.kind;
+  if (row?.type === 'catalog') return CHIP_OF_CATALOG[row.item?.kind] ?? null;
+  return null;
+}
+
+/**
+ * The chip named in an address (`/search?kind=book`), so a tip or a link can
+ * open Search on Books. Anything else is All.
+ * @param {string | null | undefined} value
+ * @returns {SearchKindFilter}
+ */
+export function searchKindFromParam(value) {
+  return SEARCH_MEDIA_KINDS.includes(/** @type {any} */ (value)) ? /** @type {SearchKindFilter} */ (value) : 'all';
+}
+
+/**
+ * Whether a chip has a "Trending now" list from TMDB. Books and Games do not:
+ * they are found by searching.
+ * @param {SearchKindFilter} kind
+ */
+export function searchKindHasTrending(kind) {
+  return kind !== 'book' && kind !== 'game';
+}
 /** @typedef {'want' | 'watching' | 'watched' | null} SearchStatus */
 
 /**
@@ -70,8 +114,11 @@ export function searchRows(items, { isSaved, isWatching, isWatched }) {
  * @returns {Record<SearchKindFilter, number>}
  */
 export function countSearchKinds(rows) {
-  const counts = { all: rows.length, movie: 0, tv: 0, anime: 0 };
-  for (const row of rows) if (row.kind) counts[row.kind] += 1;
+  const counts = { all: rows.length, movie: 0, tv: 0, anime: 0, book: 0, game: 0 };
+  for (const row of rows) {
+    const chip = searchRowChip(row);
+    if (chip) counts[chip] += 1;
+  }
   return counts;
 }
 
@@ -80,7 +127,7 @@ export function countSearchKinds(rows) {
  * @param {SearchKindFilter} filter
  */
 export function filterSearchRows(rows, filter) {
-  return filter === 'all' ? rows : rows.filter(row => row.kind === filter);
+  return filter === 'all' ? rows : rows.filter(row => searchRowChip(row) === filter);
 }
 
 /**

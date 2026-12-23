@@ -10,7 +10,8 @@ import { MEDIA } from './media.js';
 import { MEDIA_PANEL } from './mediaPanel.js';
 import { ONBOARDING_FLOW } from './onboardingFlow.js';
 import { PLANS_PAGE } from './plansPage.js';
-import { SEARCH_PALETTE } from './searchPalette.js';
+import { CATALOG_SEARCH, SEARCH_PALETTE } from './searchPalette.js';
+import { MEDIA_LIBRARY } from './mediaLibraryView.js';
 import { TONIGHT_PICKER } from './tonightPicker.js';
 
 export const SEARCH_STAGE_B = {
@@ -19,8 +20,14 @@ export const SEARCH_STAGE_B = {
   // Books and games are named only once they can be found (features.js).
   placeholder: MEDIA_CATALOG_ENABLED ? 'Search movies, shows, books, games' : 'Search movies and shows',
   kindsLabel: FOR_YOU.mediaLabel,
-  kinds: ONBOARDING_FLOW.pick5.tabs,
-  kindNames: ONBOARDING_FLOW.pick5.kinds,
+  kinds: { ...ONBOARDING_FLOW.pick5.tabs, book: MEDIA_LIBRARY.kinds.book, game: MEDIA_LIBRARY.kinds.game },
+  kindNames: { ...ONBOARDING_FLOW.pick5.kinds, ...CATALOG_SEARCH.kind },
+  // Books and Games picked with nothing typed: they have no trending list,
+  // so the page says how to find one.
+  findPrompt: {
+    book: 'Type a title or an author to find a book.',
+    game: 'Type a title to find a game.',
+  },
   // "TV 3": a chip once there are results to count.
   kindCount: (label, count) => `${label} ${count}`,
 
