@@ -77,6 +77,10 @@ function reasonLine(reason: ForYouReason) {
   return reasonText(reason, F.reason);
 }
 
+// Books and games join For You on the web first; the iPhone screen keeps its
+// three chips until it can save and open them (its own PR).
+const FILTERS = FOR_YOU_FILTERS.filter(id => id !== 'book' && id !== 'game');
+
 export default function ForYouStageB() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -187,7 +191,7 @@ export default function ForYouStageB() {
   // Saves hide on a pick the free plan does not keep; the lock shows only where checkout can open.
   const canSave = !feed.locked && !(screenReadOnly && !catalogKind);
 
-  const tabs: FeedTab[] = FOR_YOU_FILTERS.map(id => ({ id, label: F.filters[id], selected: feed.filter === id, onPress: () => feed.setFilter(id) }));
+  const tabs: FeedTab[] = FILTERS.map(id => ({ id, label: F.filters[id], selected: feed.filter === id, onPress: () => feed.setFilter(id) }));
   const actions: FeedAction[] = quiet ? [] : [
     // A kind the free plan does not keep (core freeType.js): nothing that saves.
     ...(canSave ? [
@@ -281,7 +285,7 @@ function Chips({ feed, onImage, styles }: { feed: Feed; onImage: boolean; styles
       </TouchableOpacity>
     );
   };
-  const [all, ...kinds] = FOR_YOU_FILTERS;
+  const [all, ...kinds] = FILTERS;
   return (
     <ScrollView
       horizontal

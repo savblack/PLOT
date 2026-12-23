@@ -109,6 +109,13 @@ test('a catalog card reads its year and maker, offers only the kind to see less 
   assert.equal(plainDescription(null), '');
 });
 
+test('plainDescription leaves no markup behind from nested or broken tags, and decodes &amp; last', () => {
+  assert.equal(plainDescription('<scr<script>ipt>alert(1)</script>'), 'alert(1)');
+  assert.equal(plainDescription('3 < 4, and <b'), '3 4, and b');
+  assert.equal(plainDescription('Fish &amp;quot;n&amp;quot; chips'), 'Fish &quot;n&quot; chips');
+  assert.equal(plainDescription('Tom &amp; Jerry<br/>&quot;Hi&quot; it&#039;s'), 'Tom & Jerry "Hi" it\'s');
+});
+
 test('the share of All: one in four, leaning toward those who save more books and games, capped', () => {
   assert.equal(catalogShare({ mediaCount: 0, screenCount: 50 }), CATALOG_SHARE_BASE);
   assert.equal(catalogShare({ mediaCount: 2, screenCount: 50 }), CATALOG_SHARE_BASE);
