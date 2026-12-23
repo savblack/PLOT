@@ -73,65 +73,46 @@ export async function searchBooks(q: string): Promise<Item[]> {
 }
 
 /**
- * How strongly Open Library's subjects mark a book as explicit, for For You
- * (Savannah's rule for picks, 23 Dec 2026: never suggest one). Subjects are
- * what readers and publishers tagged.
- * - `strong`: reader tags that only explicit books carry (smut, dark romance,
- *   bdsm, a bare "Erotica", "Spicy"...).
- * - `weak`: the word "erotic" inside a longer subject, such as the publishers'
- *   "Fiction, erotica, general" or "Erotic literature". Some literary classics
- *   carry it too (Sons and Lovers, Lolita), so it drops the book but never a
- *   whole author.
+ * Whether Open Library's subjects say a book is pornography, the only book
+ * For You leaves out (Savannah, 23 Dec 2026: only straight porn, for every
+ * list). Erotica, erotic fiction, BDSM, dark romance, smut and spicy all
+ * stay: Lolita, Anne Rice's Sleeping Beauty books, Haunting Adeline and
+ * Fourth Wing carry those (fixtures/openLibrarySubjects.json).
+ *
+ * Only a genre tag counts: "Pornographic fiction", a pornographic novel or
+ * stories. A bare "Pornography" is a topic, and Open Library puts it on
+ * Ulysses, Stephen King's Full Dark, No Stars and books about pornography,
+ * so it does not; nor does a study of the genre ("... -- History and
+ * criticism") or "Erotic photography", which Helmut Newton's books carry.
  * @param subjects a search doc's `subject`
- * @returns {'strong' | 'weak' | null}
  */
-export function adultBookLevel(subjects: unknown): 'strong' | 'weak' | null {
-  if (!Array.isArray(subjects)) return null;
-  let level: 'weak' | null = null;
-  for (const raw of subjects) {
-    if (typeof raw !== 'string') continue;
+export function adultBook(subjects: unknown): boolean {
+  if (!Array.isArray(subjects)) return false;
+  return subjects.some((raw) => {
+    if (typeof raw !== 'string') return false;
     const subject = raw.toLowerCase().replace(/\s+/g, ' ').trim();
-    if (ADULT_SUBJECT_EXACT.has(subject) || ADULT_SUBJECT_STRONG.test(subject)) return 'strong';
-    if (/\berotic/.test(subject)) level = 'weak';
-  }
-  return level;
+    return PORN.test(subject) && !/criticism|history|social aspects/.test(subject);
+  });
 }
+const PORN = /^(?:pornographic|porn) (?:fiction|novels?|stories|short stories|comics?)\b/;
 
-/** Whether a book is explicit enough to leave out of picks. @param subjects a search doc's `subject` */
-export function adultBookSubjects(subjects: unknown): boolean {
-  return adultBookLevel(subjects) !== null;
-}
-const ADULT_SUBJECT_STRONG = new RegExp([
-  'smut', 'dark romance', 'spicy romance', 'erotic romance', 'romance, erotic', 'bdsm', 'sadomasochism', 'pornograph',
-  'sexually explicit', 'explicit sex', 'explicit content', 'anal sex', 'non-?consent', '\\bnoncon\\b', '\\bdub-?con\\b',
-  'dubious consent',
-].join('|'));
-const ADULT_SUBJECT_EXACT = new Set(['erotica', 'erotic', 'spicy', 'adult content', '18+']);
-
-// A few more than wanted, so a list with an explicit book in it is still full.
+// A few more than wanted, so a list with a left-out book in it is still full.
 const ADULT_SPARE = 6;
-
-// Two strongly explicit books among an author's best-known works make the
-// author one For You does not suggest at all: their untagged books are usually
-// the same (checked against Open Library, 23 Dec 2026).
-const ADULT_AUTHOR_BOOKS = 2;
 
 /**
  * "More by" an author, for For You picks (catalog-search `picks`): their
- * best-known works, most shelved first, never an explicit one, and nothing by
- * an author whose works are mostly tagged explicit. Not a person waiting on a
- * search box, so no second try.
+ * best-known works, most shelved first, leaving out a pornographic one.
+ * Not a person waiting on a search box, so no second try.
  */
 export async function booksByAuthor(name: string, limit = 6): Promise<Item[]> {
   const docs = await openLibraryDocs(name, limit + ADULT_SPARE, TIMEOUT_MS, false, 'author');
-  if (docs.filter((doc) => adultBookLevel(doc?.subject) === 'strong').length >= ADULT_AUTHOR_BOOKS) return [];
-  return docs.filter((doc) => !adultBookSubjects(doc?.subject)).map(normalizeOpenLibraryBook).filter(Boolean).slice(0, limit);
+  return docs.filter((doc) => !adultBook(doc?.subject)).map(normalizeOpenLibraryBook).filter(Boolean).slice(0, limit);
 }
 
 /**
  * What people are reading this week on Open Library, for For You picks when
- * nobody's taste is known yet, never an explicit one. The trending list
- * carries no subjects, so they come from one search for those works; if that
+ * nobody's taste is known yet, leaving out pornographic ones. The trending
+ * list carries no subjects, so they come from one search for those works; if that
  * fails the list fails too, rather than going out unchecked. Its works carry
  * the same fields a search doc does, so they map the same way.
  */
@@ -150,7 +131,7 @@ export async function trendingBooks(limit = 12): Promise<Item[]> {
   // gone; an empty shelf would otherwise be kept for hours.
   if (subjectsOf.size < Math.ceil(works.length / 2)) throw new Error('openlibrary subjects incomplete');
   const kept = works
-    .filter((w) => subjectsOf.has(w.key) && !adultBookSubjects(subjectsOf.get(w.key)))
+    .filter((w) => subjectsOf.has(w.key) && !adultBook(subjectsOf.get(w.key)))
     .map(normalizeOpenLibraryBook).filter(Boolean).slice(0, limit);
   if (!kept.length) throw new Error('openlibrary trending left nothing');
   return kept;

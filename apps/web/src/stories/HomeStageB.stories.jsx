@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import HomeStageBView from '../components/stageB/HomeStageBView.jsx';
 import HomeShelvesStageBView from '../components/stageB/HomeShelvesStageBView.jsx';
 import ReleasesDayDialog from '../components/stageB/ReleasesDayDialog.jsx';
@@ -10,6 +10,7 @@ import { PLANS_PAGE } from '@plot/core/copy/plansPage.js';
 import { tmdb } from '@plot/core/tmdb.js';
 import { ONBOARDING_FLOW } from '../copy/onboardingFlow.js';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
+import { FOR_YOU } from '@plot/core/copy/forYou.js';
 import { STATE_STAGE_B } from '@plot/core/copy/stateStageB.js';
 import { deriveHomeSetup, HOME_SETUP_TITLE_TARGET } from '@plot/core/homeStageB.js';
 import { pickKind } from '@plot/core/onboardingPick5.js';
@@ -74,7 +75,7 @@ const PICKS = [
   { item: show(52, 'Open Water'), reason: H.forYou.popular, detail: '' },
 ];
 
-function Preview({ mode, titlesCount = 0, servicesCount = 0, alertsOn = false, slots = undefined, look = null, pinned = undefined, readOnly = false, withMedia = false }) {
+function Preview({ mode, titlesCount = 0, servicesCount = 0, alertsOn = false, slots = undefined, look = null, pinned = undefined, readOnly = false, withMedia = false, lockedPick = null }) {
   const [saved, setSaved] = useState(() => new Set());
   const [count, setCount] = useState(titlesCount);
   const [services, setServices] = useState(servicesCount);
@@ -127,7 +128,10 @@ function Preview({ mode, titlesCount = 0, servicesCount = 0, alertsOn = false, s
           busyKey: null,
           failed: false,
         }}
-        forYou={isNew ? null : {
+        forYou={isNew ? null : lockedPick ? {
+          pick: lockedPick, saved: false, busy: false, hasNext: true, kindOf: () => 'book', kindLabel: 'Book',
+          onWant: null, onLocked: lockedPick.onLocked, onNext: noop, onOpen: noop,
+        } : {
           pick, saved: saved.has(key(pick.item)), busy: false, hasNext: true, kindOf: pickKind,
           onWant: readOnly ? null : () => save(pick.item), onNext: () => setPickIndex(i => i + 1), onOpen: noop,
         }}
@@ -272,6 +276,21 @@ export const MixedUpNext = {
 };
 
 // Read-only: no check, no Want to watch, no save on a card or a panel, no day to add to.
+// A free account that keeps Movies and TV sees a popular book with a calm
+// Premium button in place of Want; it opens the Premium sheet (wired in HomeStageB).
+const LOCKED_BOOK = { item: { id: 'item-b9', title: 'The Salt Road', poster_path: null, coverUrl: null }, reason: 'Popular books right now', detail: '2024 · A. Writer' };
+export const LockedCatalogPick = {
+  tags: ['interaction-test'],
+  args: { onLocked: fn() },
+  render: (args) => <Preview mode="returning" titlesCount={12} servicesCount={3} alertsOn lockedPick={{ ...LOCKED_BOOK, onLocked: args.onLocked }} />,
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByRole('button', { name: H.forYou.want })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: FOR_YOU.locked.label('The Salt Road') }));
+    await expect(args.onLocked).toHaveBeenCalledTimes(1);
+  },
+};
+
 export const ReadOnlyHidesSaving = {
   tags: ['interaction-test'],
   render: () => <Preview mode="returning" titlesCount={12} servicesCount={3} alertsOn readOnly />,

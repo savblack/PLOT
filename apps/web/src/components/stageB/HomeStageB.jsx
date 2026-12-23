@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { tmdb } from '@plot/core/tmdb.js';
 import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { useContinueWatching, useRecommendationShelves } from '@plot/core/useHomeShelves.js';
-import { ownedKeys, recKey } from '@plot/core/recommendations.js';
+import { ownedKeys } from '@plot/core/recommendations.js';
 import { pickKind } from '@plot/core/onboardingPick5.js';
 import { logLastEpisodeSeen } from '@plot/core/watchingProgress.js';
 import { IMPORT_ENTRY_POINTS } from '@plot/core/importPipeline.js';
@@ -17,6 +17,12 @@ import {
   HOME_UP_NEXT_MIXED_LIMIT, homeMediaCount, homeMediaReleases, homeMediaUpNext, homeUpNextMixed, mergeReleases,
 } from '@plot/core/homeStageB.js';
 import { useMediaLibrary } from '@plot/core/useMediaLibrary.js';
+import { useCatalogPicks } from '@plot/core/useCatalogPicks.js';
+import { catalogCards, catalogShare, forYouLocked, homeForYouMixed, orderByTaste, seedTitles } from '@plot/core/catalogPicks.js';
+import { reasonText } from '@plot/core/forYou.js';
+import { saveMediaItem } from '@plot/core/mediaLibrary.js';
+import { FOR_YOU } from '@plot/core/copy/forYou.js';
+import UpgradeSheet from '../UpgradeSheet.jsx';
 import { mediaItemPath } from '@plot/core/navigation.js';
 import { CATALOG_SEARCH } from '@plot/core/copy/searchPalette.js';
 import { useHomeRailSources, useHomeUpNextDetails, useQuickAddSearch } from '@plot/core/useHomeStageB.js';
@@ -187,16 +193,38 @@ export default function HomeStageB() {
     return [];
   }, [railOwned, mode, sources.popular, sources.similar, seed]);
 
-  const picks = useMemo(
-    () => (mode === 'returning' && railOwned ? homeForYouPicks({ forYou: recs.forYou, because: recs.because, popular: sources.popular, owned: railOwned }) : []),
-    [mode, railOwned, recs.forYou, recs.because, sources.popular],
-  );
+  // The day's books, games and anime picks, the same keep For You reads, so
+  // Home adds no request of its own once For You has asked (or the other way).
+  const catalogPicks = useCatalogPicks({
+    userId,
+    mediaRows: media.rows,
+    history: history.entries,
+    ready: media.active && !media.loading && !history.loading && mode === 'returning',
+    today: todayStr,
+    storage: RECS_STORAGE,
+  });
+  const picks = useMemo(() => {
+    if (mode !== 'returning' || !railOwned) return [];
+    const catalog = orderByTaste(catalogCards(catalogPicks.picks, {
+      titles: seedTitles({ mediaRows: media.rows, history: history.entries }),
+      owned: new Set(media.rows.map(row => row.media_item_id)),
+    }), media.rows);
+    return homeForYouMixed({
+      picks: homeForYouPicks({ forYou: recs.forYou, because: recs.because, popular: sources.popular, owned: railOwned }),
+      catalog,
+      share: catalogShare({ mediaCount: media.rows.length, screenCount: railOwned.size }),
+      access: planAccess,
+    });
+  }, [mode, railOwned, recs.forYou, recs.because, sources.popular, catalogPicks.picks, media.rows, history.entries, planAccess]);
   const [pickIndex, setPickIndex] = useState(0);
   const pick = picks.length ? picks[pickIndex % picks.length] : null;
-  const pickKey = pick ? recKey(pick.item.media_type, pick.item.id) : '';
+  const pickKey = pick ? pick.key : '';
   const [pickDetails, setPickDetails] = useState(/** @type {{ key: string, details: any }} */ ({ key: '', details: null }));
+  // Books, games and anime saved from the card, this visit.
+  const [savedMedia, setSavedMedia] = useState(() => new Set());
+  const [lockOpen, setLockOpen] = useState(false);
   useEffect(() => {
-    if (!pick) return;
+    if (!pick || pick.catalog) return;
     let active = true;
     getTitleDetails(pick.item.media_type, pick.item.id)
       .then(details => { if (active) setPickDetails({ key: pickKey, details }); })
@@ -221,6 +249,29 @@ export default function HomeStageB() {
   const [wantBusy, setWantBusy] = useState(false);
   const forYou = useMemo(() => {
     if (!pick) return null;
+    // A pick the free plan does not keep: a Premium lock in place of Want.
+    const locked = forYouLocked(/** @type {any} */ (pick), planAccess);
+    if (pick.catalog) {
+      const item = pick.item;
+      return {
+        pick: { item, reason: reasonText(pick.reason, FOR_YOU.reason), detail: [item.year, item.creator].filter(Boolean).join(' · ') },
+        saved: savedMedia.has(item.id),
+        busy: wantBusy,
+        hasNext,
+        kindOf: () => item.kind,
+        kindLabel: CATALOG_SEARCH.kind[item.kind],
+        wantLabel: FOR_YOU.wantFor(item.kind),
+        onWant: locked ? null : async () => {
+          setWantBusy(true);
+          const { ok } = await saveMediaItem(item, 'planned', { source: 'home_for_you' });
+          setWantBusy(false);
+          if (ok) setSavedMedia(now => new Set([...now, item.id]));
+        },
+        onLocked: locked ? () => setLockOpen(true) : null,
+        onNext: nextPick,
+        onOpen: () => navigate(mediaItemPath(item.id)),
+      };
+    }
     const details = pickDetails.key === pickKey ? pickDetails.details : null;
     const service = serviceForTitle(details, region, services);
     const length = pick.item.media_type === 'movie' ? runtimeLabel(details?.runtime) : '';
@@ -231,15 +282,16 @@ export default function HomeStageB() {
       busy: wantBusy,
       hasNext,
       kindOf: pickKind,
-      onWant: canSave ? async () => {
+      onWant: canSave && !locked ? async () => {
         setWantBusy(true);
         await watchlist.addToList(pick.item, { source: 'home_for_you' });
         setWantBusy(false);
       } : null,
+      onLocked: locked ? () => setLockOpen(true) : null,
       onNext: nextPick,
       onOpen: (item) => openPanel(item.id, item.media_type, 'home_for_you'),
     };
-  }, [pick, pickKey, pickDetails, region, services, watchlist, wantBusy, hasNext, nextPick, openPanel, canSave]);
+  }, [pick, pickKey, pickDetails, region, services, watchlist, wantBusy, hasNext, nextPick, openPanel, canSave, planAccess, savedMedia, navigate]);
 
   /* ── Out this week ── */
   const releases = useMemo(() => {
@@ -325,6 +377,7 @@ export default function HomeStageB() {
           />
         ) : null}
       />
+      {lockOpen && <UpgradeSheet reason="allMedia" onClose={() => setLockOpen(false)} />}
       {servicesOpen && userId && (
         <ServicesDialog
           userId={userId}

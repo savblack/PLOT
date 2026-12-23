@@ -13,7 +13,7 @@ forceCatalogSwitch(true);
 const { configure } = await import('../../config.js');
 const {
   saveMediaItem, searchCatalog, loadMediaLibrary, lookupCatalogIsbns, updateMediaItem, removeMediaItem, loadCatalogItem,
-  loadAlsoAs, loadMediaLibraryStats, loadLibraryRow, LIBRARY_SELECT, loadMediaLibraryShared, forgetMediaLibrary,
+  loadAlsoAs, loadMediaLibraryStats, loadLibraryRow, LIBRARY_SELECT, loadMediaLibraryShared, forgetMediaLibrary, loadCatalogPicks,
 } = await import('../../mediaLibrary.js');
 const { progressPercent } = await import('../../mediaShelves.js');
 const { createInMemorySupabase } = await import('../support/inMemorySupabase.js');
@@ -106,6 +106,21 @@ function stubCatalog(client, answer) {
   client.functions = { invoke: async (name, { body }) => { bodies.push([name, body]); return answer; } };
   return bodies;
 }
+
+test('loadCatalogPicks asks the picks mode once and never throws', async () => {
+  const { client } = setup();
+  const request = { games: ['1'], anime: [], authors: [], screen: [], popular: ['book'] };
+  const bodies = stubCatalog(client, { data: { picks: [{ item: BOOK, from: 'popular', seed: null }], failed: ['game'] }, error: null });
+  const answer = await loadCatalogPicks(request);
+  assert.deepEqual(bodies, [['catalog-search', { picks: request }]]);
+  assert.deepEqual(answer, { picks: [{ item: BOOK, from: 'popular', seed: null }], failed: ['game'] });
+  stubCatalog(client, { data: { picks: [], failed: [], rateLimited: true }, error: null });
+  assert.equal((await loadCatalogPicks(request)).rateLimited, true);
+  stubCatalog(client, { data: null, error: { message: 'down' } });
+  assert.deepEqual(await loadCatalogPicks(request), { picks: [], failed: [], error: true });
+  client.functions = { invoke: async () => { throw new Error('network'); } };
+  assert.equal((await loadCatalogPicks(request)).error, true);
+});
 
 test('searchCatalog asks the function, and skips a term that is too short', async () => {
   const { client } = setup();
