@@ -10,6 +10,7 @@ import {
 } from '@plot/core/appHints.js';
 import { finishingTouchesKey, parseFinishingTouches } from '@plot/core/finishingTouches.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
+import { canTrack } from '@plot/core/freeType.js';
 import { TRIAL_NOTICE_DISMISSED, trialNoticeCanDismiss, trialNoticeDismissKey, trialNoticeStage } from '@plot/core/trialStageB.js';
 import { useFreePlan } from '@plot/core/useFreePlan.js';
 import { useApp } from '../../hooks/useApp.js';
@@ -26,11 +27,13 @@ function newTabSession() {
  * @param {{
  *   settled: boolean,
  *   titlesCount: number,
+ *   mediaCount?: number,
  *   setupShowing: boolean,
  *   alerts: { on: boolean, loading: boolean, turnOn: () => Promise<boolean> },
  * }} props  settled: Home's lists and the alerts choice have loaded.
+ *   mediaCount: books, games and anime saved, undefined until Home has read them.
  */
-export default function AppHintCard({ settled, titlesCount, setupShowing, alerts }) {
+export default function AppHintCard({ settled, titlesCount, mediaCount, setupShowing, alerts }) {
   const { user, profile, watching, history, screenReadOnly, openSearch, openPanel, planAccess } = useApp();
   const navigate = useNavigate();
   const userId = user?.id ?? null;
@@ -70,8 +73,7 @@ export default function AppHintCard({ settled, titlesCount, setupShowing, alerts
     history: history.entries,
     watchingCount: watching.items.length,
     alertsOn: alerts.loading ? undefined : alerts.on,
-    // Home does not load books and games, so the Library hint waits for a screen that does.
-    mediaCount: undefined,
+    mediaCount,
     access: planAccess,
     importedBefore: importedBeforeSignal({
       importDone: touches?.importDone === true || touches?.traktImportDone === true,
@@ -95,9 +97,9 @@ export default function AppHintCard({ settled, titlesCount, setupShowing, alerts
       case 'title':
         if (hint.subject) { openPanel(hint.subject.tmdb_id, hint.subject.media_type, 'home_hint'); used(); }
         break;
-      // Web's search mixes movies, shows, books and games and has no media
-      // filter to preset, so the book-or-game hint opens plain Search.
-      case 'library': openSearch(); used(); break;
+      // The book-or-game hint opens Search on Books, or on Games when the free
+      // plan keeps games and not books (searchKindFromParam reads the address).
+      case 'library': navigate(`/search?kind=${canTrack(planAccess, 'book') ? 'book' : 'game'}`); used(); break;
       case 'reminders': {
         setBusy(true);
         const ok = await alerts.turnOn();
