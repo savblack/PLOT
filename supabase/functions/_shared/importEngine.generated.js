@@ -3468,6 +3468,7 @@ async function invokeCatalogSearch(body, asked) {
     return { results: [], failed: asked };
   }
 }
+var SHARED_READ_MS = 2 * 60 * 1e3;
 
 // packages/core/bookImport.js
 var WRITE_BATCH2 = 50;

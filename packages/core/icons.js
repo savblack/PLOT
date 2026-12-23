@@ -8,7 +8,7 @@
 //
 // Add an icon here when a second surface needs it. Do not redraw one inline.
 
-/** @typedef {'bookmark' | 'heart' | 'check' | 'spark' | 'eye' | 'eyeClosed' | 'plus' | 'upload' | 'download' | 'copy' | 'arrowRight' | 'search' | 'profile' | 'close' | 'chevronRight' | 'bell' | 'home' | 'library' | 'calendar' | 'forYou' | 'offline' | 'film' | 'tv' | 'bolt' | 'play' | 'sort' | 'more' | 'settings' | 'alert'} IconName */
+/** @typedef {'bookmark' | 'heart' | 'check' | 'spark' | 'eye' | 'eyeClosed' | 'plus' | 'upload' | 'download' | 'copy' | 'arrowRight' | 'search' | 'profile' | 'close' | 'chevronRight' | 'bell' | 'home' | 'library' | 'calendar' | 'forYou' | 'offline' | 'film' | 'tv' | 'bolt' | 'play' | 'sort' | 'more' | 'settings' | 'alert' | 'book' | 'game'} IconName */
 
 /** @type {Record<IconName, string>} */
 export const ICON_PATHS = {
@@ -57,6 +57,10 @@ export const ICON_PATHS = {
   offline: 'M4 4l16 16 M8.5 16.5a5 5 0 0 1 5-1.2 M5.5 13a9.5 9.5 0 0 1 4-2.4 M13.5 10.2a9.5 9.5 0 0 1 5 2.8 M12 19.5h.01',
   forYou: 'M7.5 3.5h9a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2z M12 15.4l-2.8-2.8a1.95 1.95 0 0 1 2.8-2.7 1.95 1.95 0 0 1 2.8 2.7z',  // A warning triangle: something did not load (Figma "EmptyState", Kind=Error).
   alert: 'M10.3 3.9L2.5 17.5a2 2 0 0 0 1.7 3h15.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z M12 9v4.5 M12 17h.01',
+  // An open book and a game controller: the Books and Games chips and tiles,
+  // beside film, tv and bolt (anime).
+  book: 'M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z',
+  game: 'M6 12h4 M8 10v4 M15 13h.01 M18 11h.01 M17.3 5H6.7a4 4 0 0 0-4 3.6C2.6 9.4 2 14.5 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.4-1.4A2 2 0 0 1 9.8 16h4.4a2 2 0 0 1 1.4.6L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.5-.6-6.6-.7-7.3a4 4 0 0 0-4-3.7z',
 };
 
 /** Icons that read as a shape and can be drawn solid. A line icon (check) cannot. */

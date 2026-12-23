@@ -77,7 +77,8 @@ export const HOME_STAGE_B = {
 
   upNext: {
     title: DISCOVER_VIEW.upNext,
-    subReturning: 'One tap marks the next episode',
+    // Fits a mixed shelf (23 Dec 2026): a book or game is moved on from its own page, not one tap.
+    subReturning: 'Everything you’re in the middle of',
     subNew: (n) => `From the ${n === 1 ? 'title' : `${n} titles`} you just added`,
     subNewShort: 'From the titles you just added',
     episode: (season, episode) => `S${season} E${episode}`,
@@ -88,6 +89,8 @@ export const HOME_STAGE_B = {
     markEpisode: (title, season, episode) => `Mark season ${season} episode ${episode} of ${title} watched`,
     markWatched: (title) => `Mark ${title} watched`,
     markError: FINISHING_TOUCHES.steps.progress.saveError,
+    // A book, game or anime under way: "Reading · 42%".
+    mediaMeta: (status, percent) => [status, percent == null ? '' : `${percent}%`].filter(Boolean).join(' · '),
   },
 
   becauseSaved: {
