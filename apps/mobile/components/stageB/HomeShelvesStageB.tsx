@@ -44,7 +44,6 @@ import { CaughtUpCard, ImageCard, PlatformChartCard, PosterShelf, WeekStrip, typ
 
 const P = HOME_STAGE_B.page;
 
-type Row = { tmdbId: number; mediaType: 'movie' | 'tv'; title: string; posterPath: string | null; progress: number; meta: string; source?: string };
 type Item = { id: number; media_type: 'movie' | 'tv'; title?: string; name?: string; poster_path?: string | null; backdrop_path?: string | null; release_date?: string; anniversary_years?: number };
 
 type SavedItem = { id: number; tmdb_id?: number; media_type: string; title: string; poster_path?: string | null };
@@ -69,7 +68,8 @@ export default function HomeShelvesStageB({
   hideKids: boolean;
   todayStr: string;
   events: any[];
-  upNextRows: Row[];
+  /** Only counted: the caught-up card shows when nothing is up next. */
+  upNextRows: readonly unknown[];
   /** The For You card, built by Home (it owns the picks). */
   forYou: ReactNode;
   /** The Out this week shelf, built by Home. */

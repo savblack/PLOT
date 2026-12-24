@@ -37,7 +37,7 @@ const SCRIM_BOTTOM = [alpha(SHADE, 0), alpha(SHADE, 0.78), alpha(SHADE, 0.96)] a
 /** `locked` with an empty label draws the sage Premium spark alone; `spoken` names it. */
 export type FeedTab = { id: string; label: string; selected: boolean; onPress: () => void; locked?: boolean; spoken?: string };
 export type FeedAction = {
-  icon: 'check' | 'bookmark' | 'upload' | 'more' | 'close';
+  icon: 'check' | 'bookmark' | 'upload' | 'more' | 'close' | 'spark';
   label: string;
   spoken: string;
   onPress: () => void;

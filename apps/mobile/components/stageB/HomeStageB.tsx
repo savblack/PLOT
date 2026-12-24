@@ -30,8 +30,12 @@ import {
   countOwnTitles, deriveHomeSetup, greetingPart, homeForYouPicks,
   homeSetupKey, homeStageBMode, homeUpNextRows, parseHomeSetup, serialiseHomeSetup, outThisWeek, railTitles, runtimeLabel, savedSeed, serviceForTitle,
   serviceNames, upNextText, weekdayShort, HOME_SETUP_TITLE_TARGET,
-  type HomeSetupStep, type HomeUpNextRow,
+  HOME_UP_NEXT_MIXED_LIMIT, homeMediaCount, homeMediaReleases, homeMediaUpNext, homeUpNextMixed, mergeReleases,
+  type HomeSetupStep, type HomeUpNextRow, type HomeMediaRow,
 } from '@plot/core/homeStageB.js';
+import { useMediaLibrary } from '@plot/core/useMediaLibrary.js';
+import { MEDIA_CATALOG_ENABLED } from '@plot/core/features.js';
+import { CATALOG_SEARCH } from '@plot/core/copy/searchPalette.js';
 import { useHomeRailSources, useHomeUpNextDetails } from '@plot/core/useHomeStageB.js';
 import { useHomeSetupAlerts } from '@plot/core/useHomeSetupAlerts.js';
 import { usePushAlerts } from '@plot/core/usePushAlerts.js';
@@ -74,7 +78,10 @@ const CARD_W = 148;
 type Mode = 'skipped' | 'new' | 'returning';
 type Title = { id: number; media_type: 'movie' | 'tv'; title: string; poster_path?: string | null; backdrop_path?: string | null };
 type Rail = { id: string; title: string; sub: string; items: Title[]; seeAll?: string; onSeeAll?: () => void };
-type UpNextRow = HomeUpNextRow & { eyebrow: string; meta: string };
+type ScreenUpNextRow = HomeUpNextRow & { eyebrow: string; meta: string; readOnly: boolean };
+type MediaUpNextRow = HomeMediaRow & { eyebrow: string; meta: string; progress: number | null };
+type UpNextRow = ScreenUpNextRow | MediaUpNextRow;
+const isMediaRow = (row: UpNextRow): row is MediaUpNextRow => row.source === 'media';
 
 export default function HomeStageB() {
   const insets = useSafeAreaInsets();
@@ -83,7 +90,7 @@ export default function HomeStageB() {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { open: openPanel } = useMediaPanel();
-  const { watchlist, watching, history, profile, userId, refreshProfile } = useAppData();
+  const { watchlist, watching, history, profile, userId, refreshProfile, planAccess } = useAppData();
   const { confirm, notify, dialog } = useDialog();
   // A Premium viewer's own artwork choices (custom artwork), where Home draws a title itself.
   const art = useUserArtwork();
@@ -165,18 +172,35 @@ export default function HomeStageB() {
     else void turnOnAlerts();
   }, [router, turnOnAlerts]);
 
+  /* ── Books, games and anime ── */
+  // The same read the Library makes, shared with it (useMediaLibrary userId).
+  const media = useMediaLibrary({ enabled: MEDIA_CATALOG_ENABLED, signedIn: Boolean(userId), userId });
+  const openMediaItem = useCallback((id: string) => {
+    router.push({ pathname: '/(app)/media/[id]', params: { id } } as unknown as Href);
+  }, [router]);
+
   /* ── Up next ── */
   const { events } = useCalendarEvents(watchlist.items, watching.items);
   const { items: continueItems } = useContinueWatching(watching.items ?? [], fetchContinueWatchingTv);
+  // One shelf for everything under way (Savannah, 23 Dec 2026): shows, and
+  // books, games and anime taking turns, then what is saved and not started.
+  const upNextMixed = useMemo(() => homeUpNextMixed({
+    screenRows: homeUpNextRows({ continueItems, watching: watching.items, watchlist: watchlist.items, limit: HOME_UP_NEXT_MIXED_LIMIT }),
+    mediaRows: homeMediaUpNext(media.rows, { access: planAccess }),
+    access: planAccess,
+  }), [continueItems, watching.items, watchlist.items, media.rows, planAccess]);
+  // Only the movie and TV rows have TMDB details to fetch.
   const upNextBase = useMemo(
-    () => homeUpNextRows({ continueItems, watching: watching.items, watchlist: watchlist.items }),
-    [continueItems, watching.items, watchlist.items],
+    () => upNextMixed.filter((row): row is HomeUpNextRow & { readOnly: boolean } => row.source !== 'media'),
+    [upNextMixed],
   );
   const upNextDetails = useHomeUpNextDetails(upNextBase, { tmdb, region, services });
-  const upNextRows: UpNextRow[] = useMemo(() => upNextBase.map(row => ({
-    ...row,
-    ...upNextText(row, upNextDetails.get(row.key), { isNew, kinds: KINDS, copy: H.upNext }),
-  })), [upNextBase, upNextDetails, isNew]);
+  const upNextRows: UpNextRow[] = useMemo(() => upNextMixed.map((row): UpNextRow => (row.source === 'media'
+    ? { ...(row as HomeMediaRow), eyebrow: row.kindLabel, meta: H.upNext.mediaMeta(row.status, row.percent), progress: row.percent == null ? null : row.percent / 100 }
+    : { ...row, ...upNextText(row, upNextDetails.get(row.key), { isNew, kinds: KINDS, copy: H.upNext }) })), [upNextMixed, upNextDetails, isNew]);
+  // The full-screen Up next cards are for movies and TV (their actions are
+  // Watched, Save and Share); books, games and anime are on the page's shelf.
+  const screenUpNextRows = useMemo(() => upNextRows.filter((row): row is ScreenUpNextRow => !isMediaRow(row)), [upNextRows]);
   const [markBusy, setMarkBusy] = useState<string | null>(null);
   const [markFailed, setMarkFailed] = useState(false);
   const markRow = useCallback(async (row: HomeUpNextRow) => {
@@ -273,6 +297,7 @@ export default function HomeStageB() {
     setupShowing: isNew,
     turnOnAlerts,
     describe: openDescribe,
+    mediaCount: homeMediaCount(media),
   });
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- latched, so closing the card does not swap the page for the feed under the reader
@@ -305,11 +330,17 @@ export default function HomeStageB() {
   const releases = useMemo(() => {
     if (mode !== 'returning') return null;
     const names = serviceNames(services);
+    // Saved books, games and anime out this week sit with the movies and shows, by day.
+    const merged = mergeReleases(outThisWeek(events, todayStr), homeMediaReleases(media.rows, todayStr));
     return {
-      cards: outThisWeek(events, todayStr).map(card => ({ ...card, meta: H.outThisWeek.meta(KINDS[card.kind], card.label, weekdayShort(card.date)) })),
+      cards: merged.map(card => ('mediaItemId' in card
+        ? { key: card.key, title: card.title, posterPath: null, artUri: card.coverUrl, kindLabel: CATALOG_SEARCH.kind[card.kind],
+          meta: H.outThisWeek.meta(CATALOG_SEARCH.kind[card.kind], '', weekdayShort(card.date)), open: () => openMediaItem(card.mediaItemId) }
+        : { key: card.key, title: card.title, posterPath: art.path(card.mediaType, card.tmdbId, 'poster') || card.posterPath, artUri: null, kindLabel: KINDS[card.kind],
+          meta: H.outThisWeek.meta(KINDS[card.kind], card.label, weekdayShort(card.date)), open: () => openPanel(card.tmdbId, card.mediaType, { enter: 'right' }) })),
       sub: names.length ? H.outThisWeek.subServices(names) : H.outThisWeek.subPlain,
     };
-  }, [mode, services, events, todayStr]);
+  }, [mode, services, events, todayStr, media.rows, openMediaItem, openPanel, art]);
 
   const shelfBelow = rails.some(rail => rail.items.length > 0);
   const HEADER_H = insets.top + SCREEN_HEADER_H;
@@ -429,9 +460,10 @@ export default function HomeStageB() {
         key: card.key,
         title: card.title,
         posterPath: card.posterPath,
-        label: KINDS[card.kind],
+        artUri: card.artUri,
+        label: card.kindLabel,
         caption: card.meta,
-        onOpen: () => openPanel(card.tmdbId, card.mediaType, { enter: 'right' }),
+        onOpen: card.open,
       }))}
     />
   ) : null;
@@ -439,7 +471,7 @@ export default function HomeStageB() {
   // Returning accounts with something to watch next get the full-screen Up next
   // cards first (up to three); a swipe up past the last lands on this page, and
   // the pill at its top goes back. New accounts keep the page: setup comes first.
-  const feedRows = mode === 'returning' ? upNextRows.slice(0, 3) : [];
+  const feedRows = mode === 'returning' ? screenUpNextRows.slice(0, 3) : [];
   if (feedRows.length > 0 && (view === 'feed' || (view === null && topCard.ready && !topCard.opensPage))) {
     return (
       <HomeFeedStageB
@@ -533,20 +565,31 @@ export default function HomeStageB() {
             <View style={styles.nextList}>
               {upNextRows.map(row => {
                 const busy = markBusy === row.key;
+                const mediaRow = isMediaRow(row);
                 return (
                   <View key={row.key} style={styles.next}>
-                    <TouchableOpacity style={styles.nextOpen} activeOpacity={0.75} onPress={() => openPanel(row.tmdbId, row.mediaType)} accessibilityRole="button">
-                      <Cover path={posterFor(row.mediaType, row.tmdbId, row.posterPath)} title="" width={51} radius={10} size="w154" styles={styles} />
+                    <TouchableOpacity
+                      style={styles.nextOpen}
+                      activeOpacity={0.75}
+                      onPress={() => (mediaRow ? openMediaItem(row.mediaItemId) : openPanel(row.tmdbId, row.mediaType))}
+                      accessibilityRole="button"
+                    >
+                      <Cover path={mediaRow ? null : posterFor(row.mediaType, row.tmdbId, row.posterPath)} uri={mediaRow ? row.coverUrl : null} title="" width={51} radius={10} size="w154" styles={styles} />
                       <View style={styles.nextBody}>
                         <Text style={[styles.eyebrow, styles.eyebrowAccent]} numberOfLines={1}>{row.eyebrow.toUpperCase()}</Text>
                         <Text style={styles.nextTitle} numberOfLines={1}>{row.title}</Text>
                         <Text style={styles.nextMeta} numberOfLines={1}>{row.meta}</Text>
-                        <View style={styles.bar}>
-                          <View style={[styles.barFill, { width: `${Math.round(Math.max(0, Math.min(1, row.progress)) * 100)}%` }]} />
-                        </View>
+                        {row.progress != null ? (
+                          <View style={styles.bar}>
+                            <View style={[styles.barFill, { width: `${Math.round(Math.max(0, Math.min(1, row.progress)) * 100)}%` }]} />
+                          </View>
+                        ) : null}
                       </View>
                     </TouchableOpacity>
-                    {/* The 44pt button is the tap target; the ring drawn inside it is 28pt. */}
+                    {/* A book, game or anime is moved on from its own page, and a
+                        read-only row (free plan) has nothing to mark. */}
+                    {mediaRow || row.readOnly ? null : (
+                    /* The 44pt button is the tap target; the ring drawn inside it is 28pt. */
                     <TouchableOpacity
                       style={styles.check}
                       onPress={() => { void markRow(row); }}
@@ -561,6 +604,7 @@ export default function HomeStageB() {
                         {busy ? <Icon name="check" size={16} color={colors.onAccentFill} strokeWidth={2.25} /> : null}
                       </View>
                     </TouchableOpacity>
+                    )}
                   </View>
                 );
               })}
@@ -591,10 +635,11 @@ export default function HomeStageB() {
                     <PosterCard
                       key={card.key}
                       title={card.title}
-                      path={posterFor(card.mediaType, card.tmdbId, card.posterPath)}
-                      kind={KINDS[card.kind]}
+                      path={card.posterPath}
+                      uri={card.artUri}
+                      kind={card.kindLabel}
                       meta={card.meta}
-                      onOpen={() => openPanel(card.tmdbId, card.mediaType)}
+                      onOpen={card.open}
                       styles={styles}
                       colors={colors}
                     />
@@ -657,10 +702,13 @@ export default function HomeStageB() {
 
 type Styles = ReturnType<typeof makeStyles>;
 
-function Cover({ path, title, kind, width, radius = radii.md, size = 'w342', styles }: {
-  path: string | null | undefined; title: string; kind?: string; width: number; radius?: number; size?: string; styles: Styles;
+function Cover({ path, uri = null, title, kind, width, radius = radii.md, size = 'w342', styles }: {
+  path: string | null | undefined;
+  /** A whole image address (a book, game or anime cover), used instead of path. */
+  uri?: string | null;
+  title: string; kind?: string; width: number; radius?: number; size?: string; styles: Styles;
 }) {
-  const img = posterUrl(path, size);
+  const img = uri || posterUrl(path, size);
   return (
     <View style={[styles.cover, { width, borderRadius: radius }]}>
       {img
@@ -757,15 +805,15 @@ function SetupStep({ step, titlesCount, servicesCount, shelfBelow, alertsBusy, a
   );
 }
 
-function PosterCard({ title, path, kind, meta, saved = false, onOpen, onToggleSave, styles, colors }: {
-  title: string; path: string | null | undefined; kind: string; meta: string; saved?: boolean;
+function PosterCard({ title, path, uri = null, kind, meta, saved = false, onOpen, onToggleSave, styles, colors }: {
+  title: string; path: string | null | undefined; uri?: string | null; kind: string; meta: string; saved?: boolean;
   onOpen: () => void; onToggleSave?: () => void; styles: Styles; colors: Palette;
 }) {
   return (
     <View style={styles.card}>
       <View>
         <TouchableOpacity activeOpacity={0.85} onPress={onOpen} accessibilityRole="button" accessibilityLabel={H.forYou.open(title)}>
-          <Cover path={path} title={title} kind={kind} width={CARD_W} styles={styles} />
+          <Cover path={path} uri={uri} title={title} kind={kind} width={CARD_W} styles={styles} />
         </TouchableOpacity>
         {onToggleSave ? (
           <TouchableOpacity
