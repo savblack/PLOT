@@ -30,7 +30,23 @@ PROFILE
   sudo apparmor_parser -r /etc/apparmor.d/plot-bwrap
 fi
 
-if ! bwrap --bind / / --dev /dev --proc /proc --unshare-pid --new-session -- /bin/true; then
+probe() { bwrap --bind / / --dev /dev --proc /proc --unshare-pid --new-session -- /bin/true; }
+
+if ! probe; then
+  # GitHub's ubuntu-24.04 image still refused the uid map with the profile in
+  # place (run 51513132106, 2026-12-24). Say what the runner has, for the log.
+  echo "restrict_unprivileged_userns=$(sysctl -n kernel.apparmor_restrict_unprivileged_userns 2>/dev/null || echo unset)"
+  for p in /etc/apparmor.d/*bwrap*; do [ -e "$p" ] && echo "apparmor profile: $p"; done || true
+  # Last resort, on this throwaway VM only: lift the restriction for the rest
+  # of the job. It does not weaken the copy worker's box. The runner user
+  # already has passwordless sudo, so the restriction protects nothing here,
+  # and bwrap sets no_new_privs, so the worker cannot use sudo or setuid
+  # programs from inside the sandbox either way.
+  echo "::notice::The bwrap AppArmor profile was not enough on this runner; lifting the unprivileged user namespace restriction for this job's VM."
+  sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0
+fi
+
+if ! probe; then
   echo "::error::bubblewrap cannot start on this runner, so the copy worker cannot be sandboxed. Not continuing."
   exit 1
 fi
