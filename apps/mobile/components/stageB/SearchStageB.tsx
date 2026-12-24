@@ -76,7 +76,7 @@ export default function SearchStageB() {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { open: openPanel } = useMediaPanel();
-  const { userId, watchlist, watching, history } = useAppData();
+  const { userId, watchlist, watching, history, screenReadOnly } = useAppData();
   const { genres } = useGenres();
   const art = useUserArtwork();
   const [query, setQuery] = useState('');
@@ -174,7 +174,8 @@ export default function SearchStageB() {
       width={cardWidth}
       saved={watchlist.isInList(item.id)}
       onOpen={() => openTitle(item)}
-      onToggleSave={() => { void toggleSave(item); }}
+      // Movies and TV read-only on this free plan (core freeType.js screenReadOnly): no save, as on web (#2104).
+      onToggleSave={screenReadOnly ? undefined : () => { void toggleSave(item); }}
       styles={styles}
       colors={colors}
     />
@@ -295,7 +296,7 @@ export default function SearchStageB() {
               text={textFor(row)}
               busy={busyKey === row.key}
               onOpen={() => (row.type === 'title' ? openTitle(row.item) : openOther(row))}
-              onToggleSave={() => { void toggleSave(row.item, row.key); }}
+              onToggleSave={screenReadOnly ? undefined : () => { void toggleSave(row.item, row.key); }}
               styles={styles}
               colors={colors}
             />
@@ -314,7 +315,7 @@ export default function SearchStageB() {
 }
 
 function TrendingCard({ item, kind, width, saved, onOpen, onToggleSave, styles, colors }: {
-  item: Title; kind: string; width: number; saved: boolean; onOpen: () => void; onToggleSave: () => void; styles: Styles; colors: Palette;
+  item: Title; kind: string; width: number; saved: boolean; onOpen: () => void; onToggleSave?: () => void; styles: Styles; colors: Palette;
 }) {
   const art = useUserArtwork();
   const img = posterUrl(art.path(item.media_type, item.id, 'poster') || item.poster_path, 'w342');
@@ -334,16 +335,18 @@ function TrendingCard({ item, kind, width, saved, onOpen, onToggleSave, styles, 
             </View>
           </View>
         </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.cardSave, saved && styles.cardSaveOn]}
-          onPress={onToggleSave}
-          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-          accessibilityRole="button"
-          accessibilityState={{ selected: saved }}
-          accessibilityLabel={saved ? S.unsave(item.title) : S.save(item.title)}
-        >
-          <Icon name="bookmark" size={16} color={saved ? colors.onAccentFill : colors.imageTextPrimary} filled={saved} />
-        </TouchableOpacity>
+        {onToggleSave ? (
+          <TouchableOpacity
+            style={[styles.cardSave, saved && styles.cardSaveOn]}
+            onPress={onToggleSave}
+            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+            accessibilityRole="button"
+            accessibilityState={{ selected: saved }}
+            accessibilityLabel={saved ? S.unsave(item.title) : S.save(item.title)}
+          >
+            <Icon name="bookmark" size={16} color={saved ? colors.onAccentFill : colors.imageTextPrimary} filled={saved} />
+          </TouchableOpacity>
+        ) : null}
       </View>
       <Text style={styles.cardTitle} numberOfLines={2}>{item.title}</Text>
       <Text style={styles.cardMeta} numberOfLines={1}>{S.cardMeta(year, kind)}</Text>
@@ -352,7 +355,7 @@ function TrendingCard({ item, kind, width, saved, onOpen, onToggleSave, styles, 
 }
 
 function ResultRow({ row, text, busy, onOpen, onToggleSave, styles, colors }: {
-  row: SearchRow; text: RowText; busy: boolean; onOpen: () => void; onToggleSave: () => void; styles: Styles; colors: Palette;
+  row: SearchRow; text: RowText; busy: boolean; onOpen: () => void; onToggleSave?: () => void; styles: Styles; colors: Palette;
 }) {
   const isTitle = row.type === 'title';
   const kind = isTitle ? row.kind as Kind | null : null;
@@ -393,7 +396,7 @@ function ResultRow({ row, text, busy, onOpen, onToggleSave, styles, colors }: {
           <Icon name="play" size={12} color={colors.accentText} filled />
           <Text style={[styles.statusText, styles.statusWatchingText]} numberOfLines={1}>{S.watching}</Text>
         </View>
-      ) : (
+      ) : !onToggleSave ? null : (
         <TouchableOpacity
           style={[styles.status, styles.statusWant, busy && styles.off]}
           activeOpacity={0.75}
