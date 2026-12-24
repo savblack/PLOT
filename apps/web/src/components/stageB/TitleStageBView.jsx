@@ -16,6 +16,7 @@ import KebabMenu from '../KebabMenu.jsx';
 import ReadOnlyLine from '../ReadOnlyLine.jsx';
 import ResponsiveDialog from '../ResponsiveDialog.jsx';
 import StarIcon from '../StarIcon.jsx';
+import WritingBox from '../WritingBox.jsx';
 import './TitleStageB.css';
 
 const T = TITLE_STAGE_B;
@@ -112,42 +113,52 @@ function Status({ status }) {
       )}
 
       {(value === 'watched' || value === 'dnf') && (
-        <>
-          <div className="tb-status-row">
-            {value === 'watched'
-              ? <span className="tb-chip tb-chip--watched"><Icon name="check" size={12} strokeWidth={2.4} />{T.watched}</span>
-              : <span className="tb-chip tb-chip--dnf">{T.didntFinish}</span>}
-            <Stars value={status.rating} disabled={busy || readOnly} onPick={status.onRate} />
-          </div>
-        </>
-      )}
-
-      {/* Writing: a review once it has been watched, a private note at any time (titleWriting). */}
-      {(status.writing?.review || status.writing?.note) && (
-        <div className="tb-write">
-          {status.writing.review && (
-            <button type="button" className="tb-btn tb-btn--secondary tb-btn--sm" onClick={status.onReview} disabled={busy}>
-              {status.hasReview ? T.editReview : T.writeReview}
-            </button>
-          )}
-          {status.writing.note && (
-            <button type="button" className="tb-btn tb-btn--secondary tb-btn--sm" onClick={status.onNote}>
-              {status.note ? T.editNote : T.addNote}
-            </button>
-          )}
-        </div>
-      )}
-      {status.note && (
-        // PostHog never records the note: only its owner can read it.
-        <div className="tb-private ph-no-capture ph-mask" data-private="true">
-          <p className="tb-overline">{T.noteTitle}{T.factsSeparator}{T.notePrivacy}</p>
-          <p className="tb-private-text">{status.note}</p>
+        <div className="tb-status-row">
+          {value === 'watched'
+            ? <span className="tb-chip tb-chip--watched"><Icon name="check" size={12} strokeWidth={2.4} />{T.watched}</span>
+            : <span className="tb-chip tb-chip--dnf">{T.didntFinish}</span>}
+          <Stars value={status.rating} disabled={busy || readOnly} onPick={status.onRate} />
         </div>
       )}
 
       {readOnly && <ReadOnlyLine className="tb-readonly" text={T.readOnly} />}
       {status.error && <p className="tb-error" role="alert">{status.error}</p>}
     </section>
+  );
+}
+
+/**
+ * The review and the private note: two matching boxes, side by side from
+ * 640px and stacked on a phone. Both always show, and an empty one says why
+ * (titleWritingBoxes in @plot/core/titleStageB.js).
+ */
+function Writing({ status }) {
+  const { review, note } = status.writing;
+  const reviewEmpty = { needsWatched: T.reviewNeedsWatched, prompt: T.reviewEmpty, none: T.reviewNone };
+  const noteEmpty = { prompt: T.noteEmpty, none: T.noteNone, loading: T.noteLoading, error: T.noteLoadError };
+  return (
+    <div className="tb-writing">
+      <WritingBox
+        title={T.reviewBoxTitle}
+        audience={status.publicProfile ? T.reviewAudiencePublic : T.reviewAudiencePrivate}
+        text={review.text}
+        empty={reviewEmpty[review.empty] ?? ''}
+        action={review.canEdit ? (review.text ? T.editReview : T.writeReview) : ''}
+        onAction={status.onReview}
+        disabled={status.busy}
+        actionClassName="tb-btn tb-btn--secondary tb-btn--sm"
+      />
+      <WritingBox
+        title={T.noteTitle}
+        audience={T.notePrivacy}
+        text={note.text}
+        empty={noteEmpty[note.empty] ?? ''}
+        action={note.canEdit ? (note.text ? T.editNote : T.addNote) : ''}
+        onAction={status.onNote}
+        isPrivate
+        actionClassName="tb-btn tb-btn--secondary tb-btn--sm"
+      />
+    </div>
   );
 }
 
@@ -405,8 +416,8 @@ export function TitleReviewDialog({ review, saving = false, error = '', onSave, 
  *   menu?: Array<{ label: string, onClick: () => void, danger?: boolean }>,
  *   status?: {
  *     value: import('@plot/core/titleStageB.js').TitleStatus, isMovie: boolean, readOnly: boolean, busy: boolean, error: string,
- *     rating: number, hasReview: boolean,
- *     writing?: { review: boolean, note: boolean }, note?: string,
+ *     rating: number, publicProfile?: boolean,
+ *     writing?: { review: import('@plot/core/titleStageB.js').TitleWritingBox, note: import('@plot/core/titleStageB.js').TitleWritingBox } | null,
  *     onToggleWant: () => void, onStart: () => void, onMarkWatched: () => void, onDidntFinish: () => void,
  *     onRate: (picked: number) => void, onReview: () => void, onNote?: () => void,
  *   },
@@ -431,7 +442,7 @@ export function TitleReviewDialog({ review, saving = false, error = '', onSave, 
  *   },
  *   alerts?: import('react').ReactNode,
  *   pageRef?: import('react').Ref<HTMLDivElement>,
- * }} props  `episodes` is null for a movie. `status.writing` is titleWriting's answer; `status.note` the saved private note ('' when none). `alerts` is the alert cards under the episodes (TitleStageB.jsx).
+ * }} props  `episodes` is null for a movie. `status.writing` is titleWritingBoxes' answer (null signed out: no boxes); `status.publicProfile` picks who the review is visible to. `alerts` is the alert cards under the episodes (TitleStageB.jsx).
  */
 export default function TitleStageBView({ state, closing = false, onBack, onRetry, title, share = null, menu = [], status, details = [], watch, episodes = null, similar, alerts = null, trailer = null, pageRef }) {
   const ready = state === 'ready' && title;
@@ -452,6 +463,7 @@ export default function TitleStageBView({ state, closing = false, onBack, onRetr
         <div className="tb-content">
           <div className="tb-left">
             <Status status={status} />
+            {status.writing && <Writing status={status} />}
             {title.genres.length > 0 && (
               <ul className="tb-tags">
                 {title.genres.map(genre => <li key={genre} className="tb-tag">{genre}</li>)}

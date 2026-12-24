@@ -21,6 +21,7 @@ import LoadingSpinner from './LoadingSpinner.jsx';
 import NoteDialog from './NoteDialog.jsx';
 import ReadOnlyLine from './ReadOnlyLine.jsx';
 import StarIcon from './StarIcon.jsx';
+import WritingBox from './WritingBox.jsx';
 import './MediaItemPage.css';
 
 /* Web-only rendering of a book's, audiobook's, game's, anime's or manga's own page (/media/:id).
@@ -172,16 +173,18 @@ export function MediaItemDetail({
                 </>
               )}
               {note.show && onNote && (
+                // The same box as the title page's private note.
                 <div className="media-item-note">
-                  <h2 className="media-item-label">{PRIVATE_NOTES.label}</h2>
-                  {/* PostHog never records the note: only its owner can read it. */}
-                  {note.note && <p className="media-item-note-text ph-no-capture ph-mask" data-private="true">{note.note}</p>}
-                  {note.canEdit && (
-                    <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => openNote(note.note)}>
-                      {note.note ? PRIVATE_NOTES.edit : PRIVATE_NOTES.add}
-                    </button>
-                  )}
-                  {!note.note && <p className="media-item-meta">{PRIVATE_NOTES.privacy}</p>}
+                  <WritingBox
+                    title={PRIVATE_NOTES.label}
+                    audience={PRIVATE_NOTES.privacy}
+                    text={note.note}
+                    empty={PRIVATE_NOTES.placeholder}
+                    action={note.canEdit ? (note.note ? PRIVATE_NOTES.edit : PRIVATE_NOTES.add) : ''}
+                    onAction={() => openNote(note.note)}
+                    disabled={busy}
+                    isPrivate
+                  />
                 </div>
               )}
               {failed && noteDraft == null && <p className="media-item-error" role="alert">{MEDIA_ITEM.saveFailed}</p>}

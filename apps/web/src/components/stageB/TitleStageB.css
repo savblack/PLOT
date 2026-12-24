@@ -147,10 +147,11 @@
 .tb-star .half-star-glyph--svg, .tb-star .half-star-svg { width: 18px; height: 18px; }
 .tb-star .half-star-fill--svg { height: 18px; }
 
-/* ── Writing: review and private note ── */
-.tb-write { display: flex; flex-wrap: wrap; gap: 8px; }
-.tb-private { box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 12px 16px; border-radius: var(--radius-md); background: var(--surface); }
-.tb-private-text { margin: 0; font-size: 15px; line-height: 22px; color: var(--text-primary); white-space: pre-wrap; overflow-wrap: anywhere; }
+/* ── Writing: the review and private note boxes (WritingBox.jsx), under the
+   status. Stacked on a phone; side by side from 640px, one height, as wide
+   as the trailer. ── */
+.tb-writing { order: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; width: 100%; max-width: 720px; }
+@media (min-width: 640px) { .tb-writing { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* ── Tags and overview ── */
 .tb-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }

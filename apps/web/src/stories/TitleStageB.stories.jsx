@@ -4,7 +4,7 @@ import { expect, userEvent, within } from 'storybook/test';
 import TitleStageBView, { TitleListsDialog } from '../components/stageB/TitleStageBView.jsx';
 import { TITLE_STAGE_B } from '@plot/core/copy/titleStageB.js';
 import {
-  episodeTickPlan, splitTitleOffers, titleDetailRows, titleEpisodeRows, titleFacts, titleSeasonNumbers, titleStageBKind, titleStatus, titleWriting,
+  episodeTickPlan, splitTitleOffers, titleDetailRows, titleEpisodeRows, titleFacts, titleSeasonNumbers, titleStageBKind, titleStatus, titleWritingBoxes,
 } from '@plot/core/titleStageB.js';
 import { nextRating } from '@plot/core/ratings.js';
 import EpisodeAlertsView from '../components/EpisodeAlertsView.jsx';
@@ -44,7 +44,7 @@ const rec = (id, title, year, kind) => ({ id, media_type: kind === 'movie' ? 'mo
 const RECS = [rec(-21, 'Dark Harbor', '2017', 'tv'), rec(-22, 'The Kitchen Line', '2022', 'tv'), rec(-23, 'Paper Lanterns', '2021', 'anime'), rec(-24, 'Harbor Lights', '2019', 'movie'), rec(-25, 'Slow Trains', '2020', 'tv')];
 const CERTIFICATION = { [FILM.id]: 'PG-13', [SERIES.id]: 'TV-MA', [ANIME_SERIES.id]: 'TV-14' };
 
-function Preview({ details = FILM, mediaType = 'movie', start = {}, state = 'ready', readOnly = false, services = MY_SERVICES, withAlerts = false, noOffers = false, note = '', trailer = false }) {
+function Preview({ details = FILM, mediaType = 'movie', start = {}, state = 'ready', readOnly = false, services = MY_SERVICES, withAlerts = false, noOffers = false, note = '', review = '', trailer = false }) {
   const [alertsOn, setAlertsOn] = useState(false);
   const [own, setOwn] = useState({ inList: false, isWatching: false, watched: false, dnf: false, rating: 0, ...start });
   const [progress, setProgress] = useState(start.isWatching ? { current_season: 2, current_episode: 4 } : null);
@@ -87,15 +87,14 @@ function Preview({ details = FILM, mediaType = 'movie', start = {}, state = 'rea
           (status === 'watching' || status === 'watched' || status === 'dnf') && { label: T.clearStatus, danger: true, onClick: () => { setOwn(now => ({ ...now, isWatching: false, watched: false, dnf: false })); setProgress(null); } },
         ].filter(Boolean)}
         status={{
-          value: status, isMovie, readOnly, busy: false, error: '', rating: own.rating, hasReview: false,
+          value: status, isMovie, readOnly, busy: false, error: '', rating: own.rating, publicProfile: false,
           onToggleWant: () => setOwn(now => ({ ...now, inList: !now.inList })),
           onStart: () => { setOwn(now => ({ ...now, inList: false, isWatching: true })); setProgress({ current_season: 1, current_episode: 1 }); },
           onMarkWatched: () => markWatched(false),
           onDidntFinish: () => markWatched(true),
           onRate: (picked) => setOwn(now => ({ ...now, rating: nextRating(now.rating, picked) })),
           onReview: () => {},
-          writing: titleWriting({ status, readOnly, notesReady: true }),
-          note,
+          writing: titleWritingBoxes({ status, readOnly, notes: 'ready', review, note }),
           onNote: () => setNoteOpened(true),
         }}
         // A made-up key in YouTube's shape; no artwork, so the frame is charcoal.
@@ -141,7 +140,7 @@ function Preview({ details = FILM, mediaType = 'movie', start = {}, state = 'rea
         />
       )}
       {/* What the app would do next: open another title, or go back. */}
-      {noteOpened && <p>{T.noteTitle}</p>}
+      {noteOpened && <p>{T.noteSave}</p>}
       <p role="status" style={{ position: 'fixed', left: 0, bottom: 0, zIndex: 400, margin: 0, padding: '2px 6px', fontSize: 11, color: 'var(--text-muted)' }}>{opened}</p>
     </>
   );
@@ -200,10 +199,12 @@ export const PrivateNoteAndTrailer = {
   render: () => <Preview trailer />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    // Not watched: a private note can be written, a review cannot yet.
+    // Not watched: a private note can be written, a review cannot yet, and its box says why.
     await expect(canvas.queryByRole('button', { name: T.writeReview })).toBeNull();
+    await expect(canvas.getByText(T.reviewNeedsWatched)).toBeInTheDocument();
+    await expect(canvas.getByText(T.noteEmpty)).toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: T.addNote }));
-    await expect(canvas.getByText(T.noteTitle)).toBeInTheDocument();
+    await expect(canvas.getByText(T.noteSave)).toBeInTheDocument();
     // Nothing loads from YouTube until the trailer is pressed, then the privacy-enhanced player.
     await expect(canvasElement.querySelector('iframe')).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: T.playTrailer }));
@@ -221,6 +222,26 @@ export const SavedPrivateNote = {
     await expect(canvas.getByRole('button', { name: T.writeReview })).toBeInTheDocument();
     await expect(canvas.getByRole('button', { name: T.editNote })).toBeInTheDocument();
     await expect(canvas.getByText('Recommended by Sam. Watch it with the sound up.')).toBeInTheDocument();
+    // An empty review box still shows, with its prompt.
+    await expect(canvas.getByText(T.reviewEmpty)).toBeInTheDocument();
+  },
+};
+
+export const ReviewAndNoteSideBySide = {
+  tags: ['interaction-test'],
+  render: () => <Preview start={{ watched: true, rating: 8 }} review="The second half earns every minute." note="Recommended by Sam." />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const review = canvas.getByRole('region', { name: T.reviewBoxTitle });
+    const note = canvas.getByRole('region', { name: T.noteTitle });
+    await expect(within(review).getByText('The second half earns every minute.')).toBeInTheDocument();
+    await expect(within(review).getByRole('button', { name: T.editReview })).toBeInTheDocument();
+    await expect(within(note).getByRole('button', { name: T.editNote })).toBeInTheDocument();
+    // Side by side from 640px, stacked below it; one height either way.
+    const a = review.getBoundingClientRect();
+    const b = note.getBoundingClientRect();
+    if (window.innerWidth >= 640) await expect(Math.round(a.top)).toBe(Math.round(b.top));
+    else await expect(b.top).toBeGreaterThanOrEqual(a.bottom);
   },
 };
 

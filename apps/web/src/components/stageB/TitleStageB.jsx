@@ -21,7 +21,7 @@ import { clearUndo } from '@plot/core/undo.js';
 import { localDateStr } from '@plot/core/date.js';
 import {
   episodeTickPlan, splitTitleOffers, titleDetailRows, titleEpisodeRows, titleFacts, titleInTheaters,
-  titleOpeningSeason, titleSeasonNumbers, titleStageBKind, titleStatus, titleTrailerKey, titleWriting,
+  titleOpeningSeason, titleSeasonNumbers, titleStageBKind, titleStatus, titleTrailerKey, titleWriting, titleWritingBoxes,
 } from '@plot/core/titleStageB.js';
 import { usePrivateNoteEditor } from '@plot/core/usePrivateNoteEditor.js';
 import { TITLE_STAGE_B } from '@plot/core/copy/titleStageB.js';
@@ -220,6 +220,14 @@ export default function TitleStageB({ itemId, itemType, initialListOpen = false,
   }
   const notesReady = !!user && !notes.loading && !notes.error;
   const writing = titleWriting({ status, readOnly: !!screenReadOnly, notesReady });
+  // The two boxes under the status; none when signed out.
+  const writingBoxes = user ? titleWritingBoxes({
+    status,
+    readOnly: !!screenReadOnly,
+    notes: notes.loading ? 'loading' : notes.error ? 'error' : 'ready',
+    review: watchedEntry?.note,
+    note: noteEditor.note,
+  }) : null;
 
   // ── Episodes ──
   const sparse = useEpisodeWatches(isMovie ? null : user?.id, itemId);
@@ -348,16 +356,14 @@ export default function TitleStageB({ itemId, itemType, initialListOpen = false,
           busy,
           error: statusError.key === titleKey ? statusError.text : '',
           rating: watchedEntry?.rating || 0,
-          hasReview: !!watchedEntry?.note,
+          publicProfile: !!profile?.is_public,
           onToggleWant: toggleWant,
           onStart: startWatching,
           onMarkWatched: () => run(() => logWatched(false)),
           onDidntFinish: () => run(() => logWatched(true)),
           onRate: rate,
           onReview: () => setReview({ open: true, saving: false, error: '' }),
-          writing,
-          // Shown once loaded, also while read-only: a saved note is never hidden.
-          note: user && !notes.loading ? noteEditor.note : '',
+          writing: writingBoxes,
           onNote: noteEditor.begin,
         }}
         trailer={(() => {
