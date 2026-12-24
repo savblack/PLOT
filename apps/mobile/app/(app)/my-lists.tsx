@@ -37,6 +37,7 @@ import ListCover, { NewListCover, COVER_GAP } from '../../components/ListCover';
 import { PUBLIC_PROFILE_PAGE } from '@plot/core/copy/publicProfilePage.js';
 import { titleCount } from '@plot/core/listCollections.js';
 import SelectCircle from '../../components/SelectCircle';
+import { HIDDEN_FROM_SCREEN_READER, nestedActions } from '../../lib/a11y';
 import KebabMenu, { KebabMenuItem } from '../../components/KebabMenu';
 import SearchPickModal from '../../components/SearchPickModal';
 import { TopTenSection } from '../../components/TopTenSection';
@@ -256,6 +257,7 @@ function SelectableListRow({ item, trailing, onPress, sel, status }: {
       activeOpacity={handlePress ? 0.7 : 1}
       accessibilityRole={handlePress ? 'button' : undefined}
       accessibilityLabel={editing ? `${isSelected ? COMMON.deselect : COMMON.select} ${title}` : undefined}
+      accessibilityState={editing ? { selected: isSelected } : undefined}
     >
       <View style={styles.listRowPoster}>
         {img
@@ -353,6 +355,8 @@ function PosterGrid({ items, onRemove, horizontal, removeLabel = COMMON.remove, 
             : handlePress ? `View details for ${title}`
             : undefined
           }
+          accessibilityState={editing ? { selected: isSelected } : undefined}
+          {...nestedActions([!!onRemove && !editing && { name: 'remove', label: removeLabel, onAction: () => onRemove(item.tmdb_id) }])}
         >
           {img
             ? <Image source={{ uri: img }} style={[StyleSheet.absoluteFill, finished && styles.finishedArt]} resizeMode="cover" />
@@ -369,6 +373,7 @@ function PosterGrid({ items, onRemove, horizontal, removeLabel = COMMON.remove, 
               hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
               accessibilityLabel={removeLabel}
               accessibilityRole="button"
+              {...HIDDEN_FROM_SCREEN_READER}
             >
               <Text style={{ color: '#fff', fontSize: 10, lineHeight: 14 }}>✕</Text>
             </TouchableOpacity>
@@ -1117,9 +1122,23 @@ function CustomListCard({
 
   return (
     <View style={styles.customList}>
-      <TouchableOpacity style={styles.customListHeader} onPress={() => setOpen(o => !o)} activeOpacity={0.7} accessibilityRole="button" accessibilityState={{ expanded: open }}>
+      {/* The header holds Share, Add and the menu beside the open/close
+          target, so VoiceOver gets them as separate elements: the row itself
+          is not one, and the name block stands in for the open/close tap. */}
+      <TouchableOpacity style={styles.customListHeader} onPress={() => setOpen(o => !o)} activeOpacity={0.7} accessible={false}>
         <IconChevronRight size={14} color={colors.textMuted} style={{ transform: [{ rotate: open ? '90deg' : '0deg' }] }} />
-        <View style={{ flex: 1, minWidth: 0 }}>
+        <View
+          style={{ flex: 1, minWidth: 0 }}
+          accessible={!renaming}
+          accessibilityRole="button"
+          accessibilityLabel={[
+            list.name,
+            visibility !== 'private' ? PROFILE_PRIVACY.listVisibilityBadge[visibility] : null,
+            MEDIA.titleCount(list.items?.length || 0),
+          ].filter(Boolean).join(', ')}
+          accessibilityState={{ expanded: open }}
+          onAccessibilityTap={() => setOpen(o => !o)}
+        >
           {renaming ? (
             <TextInput
               style={styles.renameInput}
@@ -1145,9 +1164,11 @@ function CustomListCard({
           )}
         </View>
         {visibility !== 'private' && (
-          <Tag label={PROFILE_PRIVACY.listVisibilityBadge[visibility]} style={styles.publicBadge} />
+          <View {...HIDDEN_FROM_SCREEN_READER}>
+            <Tag label={PROFILE_PRIVACY.listVisibilityBadge[visibility]} style={styles.publicBadge} />
+          </View>
         )}
-        <Text style={styles.customListCount}>{list.items?.length || 0}</Text>
+        <Text style={styles.customListCount} {...HIDDEN_FROM_SCREEN_READER}>{list.items?.length || 0}</Text>
         {sel.editMode ? (
           <>
             {sel.selected.size > 0 && (
