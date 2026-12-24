@@ -431,7 +431,7 @@ export const EVENTS = Object.freeze({
   MARKETING_EMAILS_OPTED_OUT: 'marketing_emails_opted_out',
   // Tips and updates by email (the lifecycle emails), saved on or off.
   // `enabled` true/false; `source` settings or signup. Fired from
-  // lifecycleEmails.js through the onLifecycleEmailsChange seam.
+  // lifecycleEmailsStore.js through the onLifecycleEmailsChange seam.
   LIFECYCLE_EMAILS_CHANGED: 'lifecycle_emails_changed',
   // RETIRED 2026-09-27, never emitted since DigestNudge was deleted in #465.
   // Kept for the same reason as FEED_POST_OPENED.

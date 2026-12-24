@@ -353,6 +353,34 @@
 }
 .auth-captcha-status:empty { display: none; }
 
+/* Sign-up only: what we email, and the box to say no. Quiet, like the footer.
+   The checkbox uses the accent for its checked state (a selected control). */
+.auth-email-optin {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+.auth-email-notice { margin: 0; }
+.auth-email-optout {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+  width: max-content;
+  max-width: 100%;
+}
+.auth-email-optout input {
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+}
+
 /* CTA button */
 .auth-cta {
   width: 100%;

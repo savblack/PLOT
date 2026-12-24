@@ -9,6 +9,7 @@ import PlotLogo from '../components/PlotLogo.jsx';
 import { AUTH_PAGE } from '../copy/authPage.js';
 import { markSignupReferralPending } from '../utils/attribution.js';
 import { takeReturnPath } from '../utils/authReturn.js';
+import { applyPendingSignupRefusal } from '@plot/core/lifecycleEmailsStore.js';
 import { authCallbackRoute, readOnboardingUntilDecided } from '@plot/core/onboardingGate.js';
 import {
   clearPendingBypassSignup,
@@ -89,6 +90,10 @@ function reportAuth(session, method, search) {
     pendingBypass: pendingBypassMatches(user?.email, storage),
     alreadyTracked: signupAlreadyTracked(user?.id, storage),
   });
+  // "Don't email me tips and updates" ticked before Google or Apple sign-up.
+  // Best-effort and not awaited: navigation must not wait on it, and a failed
+  // save keeps the flag for the next sign-in.
+  if (user?.id) applyPendingSignupRefusal({ userId: user.id, store: globalThis.localStorage });
   if (!plan.identify || !user?.id) return;
   identifyUser(user.id);
   if (plan.rememberSignup) {

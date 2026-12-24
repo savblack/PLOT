@@ -2,7 +2,7 @@
 //
 //   node scripts/push-templates.mjs                 # compare with Brevo, change nothing
 //   node scripts/push-templates.mjs --apply         # create the missing ones (inactive), update the changed ones
-//   node scripts/push-templates.mjs --attributes    # create the LIFECYCLE_SENT and PREMIUM_WELCOME_SENT contact attributes
+//   node scripts/push-templates.mjs --attributes    # create the LIFECYCLE_SENT, PREMIUM_WELCOME_SENT and LIFECYCLE_EMAILS contact attributes
 //   node scripts/push-templates.mjs --activate      # go-live step: switch the seven templates on
 //   node scripts/push-templates.mjs --render <dir>  # write each email as an HTML file to look at (no network)
 //
@@ -29,6 +29,9 @@ const EXPECTED_ACCOUNT = 'sav.black@outlook.com';
 const ATTRIBUTES = [
   { name: 'LIFECYCLE_SENT', type: 'text' },
   { name: 'PREMIUM_WELCOME_SENT', type: 'boolean' },
+  // Tips and updates on or off (profiles.lifecycle_emails). The Worker sends
+  // nothing while it is missing, because an opt-out could not be kept.
+  { name: 'LIFECYCLE_EMAILS', type: 'boolean' },
 ];
 
 const args = process.argv.slice(2);

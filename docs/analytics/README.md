@@ -1047,7 +1047,7 @@ number. A failed confirm sends the same `action_failed`.
 ### Tips and updates by email
 
 Everyone who signs up gets the lifecycle emails unless they say no
-(`packages/core/lifecycleEmails.js`).
+(`packages/core/lifecycleEmails.js`, `lifecycleEmailsStore.js`).
 
 | Event | Fires when | Properties |
 |---|---|---|
@@ -1092,7 +1092,7 @@ follow buttons go through core too (`clearSavedAndWatching`, `followUser` /
 ### `load_failed`
 
 A failed library read (`resource`: `watchlist`, `history`, `custom_lists`,
-`watching`, `smart_list`, `episode_search`, `calendar_day`, `critic_score`,
+`watching`, `smart_list`, `episode_search`, `calendar_day`, `critic_score`, `lifecycle_emails`,
 `onboarding_services`, `onboarding_trending`, `onboarding_search`) fires `load_failed` via `reportLoadFailure()`, with
 the same `error_kind` / `error_code` / `http_status` props. It is a separate
 event on purpose: a page that fails to load is not a failed user action, and

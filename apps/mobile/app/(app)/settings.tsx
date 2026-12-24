@@ -44,6 +44,7 @@ import { track, EVENTS } from '../../lib/analytics';
 import { deleteAccountAndSignOut } from '@plot/core/deleteAccount.js';
 import { clearWatchHistory, clearSavedAndWatching } from '@plot/core/userMedia.js';
 import { updateProfile } from '@plot/core/profile.js';
+import { loadLifecycleEmails, setLifecycleEmails } from '@plot/core/lifecycleEmailsStore.js';
 import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
 import { Palette, fontFamily, fontSize, spacing, radii } from '../../lib/tokens';
 import { edgeFunctionUrl } from '@plot/core/functions.js';
@@ -1089,6 +1090,21 @@ function LiveSettingsScreen() {
   };
 
   const marketingEmails = !!profile?.marketing_emails;
+  // Tips and updates: the lifecycle emails (packages/core/lifecycleEmails.js).
+  // Read on its own: null until read, and a failed read hides the row.
+  const [lifecycleEmails, setLifecycleEmailsState] = useState<boolean | null>(null);
+  useEffect(() => {
+    let live = true;
+    loadLifecycleEmails(userId ?? '').then((on) => { if (live) setLifecycleEmailsState(on); });
+    return () => { live = false; };
+  }, [userId]);
+  const toggleLifecycleEmails = async () => {
+    if (!userId || lifecycleEmails === null) return;
+    const next = !lifecycleEmails;
+    const { error } = await setLifecycleEmails({ userId, enabled: next, source: 'settings' });
+    if (error) { notify(SETTINGS_VIEW.errors.failedToUpdateMarketingEmails); return; }
+    setLifecycleEmailsState(next);
+  };
   const toggleMarketingEmails = async () => {
     if (!userId) return;
     const { error } = await updateProfile({ userId, patch: { marketing_emails: !marketingEmails } });
@@ -1347,6 +1363,14 @@ function LiveSettingsScreen() {
           />
         </SettingsGroup>
         <SettingsGroup title={SETTINGS_VIEW.page.emailPreferences}>
+          {lifecycleEmails !== null && (
+            <SettingsRow
+              icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M9 18h6"/><Path d="M10 22h4"/><Path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2Z"/></Svg>}
+              label={SETTINGS_VIEW.lifecycleEmails.label}
+              description={lifecycleEmails ? SETTINGS_VIEW.lifecycleEmails.onHint : SETTINGS_VIEW.lifecycleEmails.offHint}
+              trailing={<Toggle value={lifecycleEmails} onValueChange={toggleLifecycleEmails} accessibilityLabel={SETTINGS_VIEW.lifecycleEmails.label} />}
+            />
+          )}
           <SettingsRow
             icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Rect x={2} y={4} width={20} height={16} rx={2}/><Path d="m2 7 10 6 10-6"/></Svg>}
             label={SETTINGS_VIEW.marketingEmails.label}

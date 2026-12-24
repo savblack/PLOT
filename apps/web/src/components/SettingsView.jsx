@@ -22,6 +22,7 @@ import { useShare } from '../hooks/useShare.js';
 import { deleteAccountAndSignOut } from '../utils/deleteAccount.js';
 import { clearWatchHistory, clearSavedAndWatching } from '@plot/core/userMedia.js';
 import { updateProfile } from '@plot/core/profile.js';
+import { loadLifecycleEmails, setLifecycleEmails } from '@plot/core/lifecycleEmailsStore.js';
 import {
   AVATAR_MAX_MB, validateAvatarFile, isDuplicateUsernameError,
 } from '@plot/core/profileFields.js';
@@ -1084,6 +1085,14 @@ export default function SettingsView() {
   const [showProviders,       setShowProviders]       = useState(false);
   const [savingProviders,     setSavingProviders]     = useState(false);
   const [savingMarketingEmails, setSavingMarketingEmails] = useState(false);
+  const [savingLifecycleEmails, setSavingLifecycleEmails] = useState(false);
+  // null until read; a failed read leaves the row hidden rather than guess.
+  const [lifecycleEmailsEnabled, setLifecycleEmailsEnabled] = useState(null);
+  useEffect(() => {
+    let live = true;
+    loadLifecycleEmails(user?.id).then((on) => { if (live) setLifecycleEmailsEnabled(on); });
+    return () => { live = false; };
+  }, [user?.id]);
   const [savingKidsContent, setSavingKidsContent] = useState(false);
   const [savingVisibility, setSavingVisibility] = useState(false);
   const [providerDraft,       setProviderDraft]       = useState(null);
@@ -1252,6 +1261,22 @@ export default function SettingsView() {
     }
     track(next ? EVENTS.MARKETING_EMAILS_OPTED_IN : EVENTS.MARKETING_EMAILS_OPTED_OUT, { source: 'settings' });
     refreshProfile();
+  };
+
+  // Tips and updates: the lifecycle emails. Same switch as the sign-up box and
+  // every one of those emails' Unsubscribe link (lifecycleEmails.js).
+  const toggleLifecycleEmails = async () => {
+    if (savingLifecycleEmails) return;
+    setActionError(null);
+    setSavingLifecycleEmails(true);
+    const next = !lifecycleEmailsEnabled;
+    const { error } = await setLifecycleEmails({ userId: user.id, enabled: next, source: 'settings' });
+    setSavingLifecycleEmails(false);
+    if (error) {
+      setActionError(error.message || SETTINGS_VIEW.errors.failedToUpdateMarketingEmails);
+      return;
+    }
+    setLifecycleEmailsEnabled(next);
   };
 
   const saveRegion = async (code) => {
@@ -1782,6 +1807,24 @@ export default function SettingsView() {
 
       </div>
       <div className="settings-group"><div className="settings-group-title">{SETTINGS_VIEW.page.emailPreferences}</div>
+        {lifecycleEmailsEnabled !== null && <div className="settings-row" style={{ cursor: 'default' }}>
+          <div className="settings-row-left">
+            <div className="settings-row-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2Z"/></svg>
+            </div>
+            <div>
+              <div className="settings-row-label">{SETTINGS_VIEW.lifecycleEmails.label}</div>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.12rem' }}>
+                {lifecycleEmailsEnabled
+                  ? SETTINGS_VIEW.lifecycleEmails.onHint
+                  : SETTINGS_VIEW.lifecycleEmails.offHint}
+              </div>
+            </div>
+          </div>
+          <div className="settings-inline-actions" style={{ flexShrink: 0 }}>
+            <SettingsSwitch label={SETTINGS_VIEW.lifecycleEmails.label} checked={lifecycleEmailsEnabled} disabled={savingLifecycleEmails} onChange={toggleLifecycleEmails} saves />
+          </div>
+        </div>}
         <div className="settings-row" style={{ cursor: 'default' }}>
           <div className="settings-row-left">
             <div className="settings-row-icon">
