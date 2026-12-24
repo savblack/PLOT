@@ -149,7 +149,9 @@ async function handleRequest(req: Request): Promise<Response> {
     }), userId)
   } catch (error) {
     reportError('delete-account', 'delete-account: billing cleanup failed:', error instanceof Error ? error.message : error)
-    return jsonError('Could not stop account billing. Please try again.', 503)
+    // The code lets the app show its own explanation (deleteAccountRefusalMessage
+    // in packages/core/deleteAccount.js) instead of this sentence.
+    return jsonError('Could not stop account billing. Please try again.', 503, { code: 'billing_cancel_failed' })
   }
 
   const cleanupError = await runAccountCleanup(supabaseAdmin, userId)

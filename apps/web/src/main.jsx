@@ -123,6 +123,7 @@ configure({
   onAppHintUsed: (payload) => track(EVENTS.APP_HINT_USED, payload),
   onLoadFailed: (payload) => track(EVENTS.LOAD_FAILED, payload),
   onRecentSearchOpened: () => track(EVENTS.RECENT_SEARCH_OPENED, {}),
+  onRecentSearchesCleared: () => track(EVENTS.RECENT_SEARCHES_CLEARED, {}),
   onEpisodeSearch: (payload) => track(EVENTS.EPISODE_SEARCH_RESULT_OPENED, payload),
   onAwardsShown: (payload) => track(EVENTS.TITLE_AWARDS_SHOWN, payload),
   // No onTonightPicker: Describe search (the counted one) is iPhone only since
@@ -389,6 +390,15 @@ Promise.all([
     // A broken start is exactly what Error Tracking should see.
     startPostHog();
   });
+
+// Start the Supabase SDK while the router is still downloading. Every route
+// reads the session, but until now this download began only once the router
+// chunk had arrived and run (utils/loadSupabase.js starts it on evaluation),
+// one round trip later than it had to. RootRoute, the page / opens, waited
+// the same way. Started after the imports above so they keep their place in
+// the queue. A failed fetch is ignored: the real import retries it.
+import('@plot/core/supabase.js').catch(() => {});
+if (window.location.pathname === '/') import('./pages/RootRoute.jsx').catch(() => {});
 
 // The visitor answered the analytics question on this page. A yes starts
 // everything that was held back; nothing needs stopping on a no, because

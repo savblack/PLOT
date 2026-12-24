@@ -32,6 +32,14 @@ import { useGenres } from '../../hooks/useGenres.js';
 import { posterUrl, profileUrl } from '../../utils/images.js';
 import { track, EVENTS } from '../../lib/analytics.js';
 import SearchStageBView from './SearchStageBView.jsx';
+import { readStorage, writeStorage } from '../../utils/storage.js';
+
+// Recent searches stay on this browser, one list per account (Privacy page:
+// "your recent searches on this device"). Module-level so it is stable.
+const RECENT_STORAGE = {
+  getItem: (/** @type {string} */ key) => readStorage(key),
+  setItem: (/** @type {string} */ key, /** @type {string} */ value) => { writeStorage(key, value); },
+};
 
 const S = SEARCH_STAGE_B;
 
@@ -58,7 +66,7 @@ export default function SearchStageB() {
     track(EVENTS.SEARCH_PERFORMED, { mode: scope, query_length: term.length, result_count: resultCount });
   }, []);
   const { items, loading, searched } = useUnifiedSearch(query, { signedIn: !!user, library, onSearched });
-  const recent = useRecentSearches(user?.id, query, searched && !loading, setQuery);
+  const recent = useRecentSearches(user?.id, query, searched && !loading, setQuery, RECENT_STORAGE);
   const typing = query.trim().length > 0;
   const trending = useSearchTrending(tmdb, kind, { enabled: !typing });
 
