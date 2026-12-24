@@ -544,7 +544,7 @@ export const makeTitleStyles = (colors: Palette) => StyleSheet.create({
   watchGroup: { alignSelf: 'stretch', gap: 6 },
   overline: { ...TAG, color: colors.textSecondary },
   providers: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  provider: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, height: 32, maxWidth: '100%', paddingLeft: 4, paddingRight: spacing.md, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radii.pill },
+  provider: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 32, maxWidth: '100%', paddingLeft: 4, paddingRight: spacing.md, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radii.pill },
   providerYours: { borderColor: 'transparent', backgroundColor: colors.accentSecondaryDim },
   providerMark: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: colors.surfaceRaised },
   providerInitial: { fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, color: colors.textPrimary },

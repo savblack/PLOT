@@ -41,8 +41,11 @@ A replacement eval loop is planned and not built. A rule changes only when
 someone edits those files.
 
 The production worker is the **Grok CLI**. Since 2026-11-12
-`marketing-weekly-batch.yml` runs on a GitHub-hosted Mac (the copy worker needs
-macOS `sandbox-exec`), installs Grok, and passes `--copy-runner=grok`. It signs
+`marketing-weekly-batch.yml` runs on a GitHub-hosted Linux runner (since
+2026-12-24; a Mac before that), installs Grok, and passes `--copy-runner=grok`.
+The copy worker runs inside an OS sandbox that hides the repository and `.env`
+from it: bubblewrap on Linux, `sandbox-exec` on a Mac
+(`marketing/lib/cli-runner.mjs`). It signs
 in with a Grok login made for GitHub alone, carried from week to week as an
 encrypted artifact because Grok replaces its refresh token on every refresh
 (`GROK_AUTH_PASSPHRASE`; `GROK_AUTH_JSON` seeds the first run). No API key is
@@ -95,7 +98,7 @@ was deleted reaches the database only because that run goes and asks.
 - **Social posts:** Buffer (`https://publish.buffer.com`), to edit or delete one before it sends
 - **The weekly report:** one email every Monday morning Sydney time (`marketing/report/`)
 - **Primary automation layer:** GitHub Actions
-- **Primary copy worker:** Grok CLI on a GitHub-hosted Mac. Claude only if `grok` is not on PATH. Codex remains available for a manual run.
+- **Primary copy worker:** Grok CLI on a GitHub-hosted Linux runner. Claude only if `grok` is not on PATH. Codex remains available for a manual run.
 - **Fallback/debug only:** local commands from `marketing/`
 - The old `admin.theplot.tv` desk is retired: `docs/ops/retire-admin-review.md`
 
@@ -121,7 +124,7 @@ Notes:
 - `pnpm run reconcile` reads Buffer back. It never writes to Buffer.
 - A local `pnpm run weekly` uses Grok when `grok` is on PATH, otherwise Codex.
   Pass `--copy-runner=claude` or `--copy-runner=codex` to force one. Production
-  (a GitHub-hosted Mac) uses the same Grok default.
+  (a GitHub-hosted Linux runner) uses the same Grok default.
 - `--copy-command='...'` is still available for fallback/debug use.
 
 ## Publishing
@@ -315,7 +318,7 @@ is no longer a co-equal operating path. See
 ## Copy contract
 
 The copy contract is model-agnostic. The production runner is the Grok CLI on
-a GitHub-hosted Mac. A local run uses Grok when `grok` is on PATH, and Codex otherwise:
+a GitHub-hosted Linux runner. A local run uses Grok when `grok` is on PATH, and Codex otherwise:
 
 - `marketing/copy/pull.mjs` writes one brief per pending post
 - the worker writes one `<post_id>.copy.json` response per brief
@@ -343,7 +346,7 @@ the reason is written to the row's `error`, and the weekly report lists it.
 3. The admin desk is gone. Do not set `ADMIN_PASSWORD` / `ADMIN_TOKEN` for a
    review UI. See `docs/ops/retire-admin-review.md` if an old secret is still
    hanging around to unset.
-4. The weekly job installs the Grok CLI on a GitHub-hosted Mac and signs in with its own carried login (see above).
+4. The weekly job installs the Grok CLI on a GitHub-hosted Linux runner and signs in with its own carried login (see above).
    Claude is installed on the runner only for a week where `grok` is not on PATH.
 5. Brevo contact sync (optional): set `BREVO_API_KEY`, run
    `DRY_RUN=1 node --env-file=.env marketing/setup/brevo-sync.mjs` first, then

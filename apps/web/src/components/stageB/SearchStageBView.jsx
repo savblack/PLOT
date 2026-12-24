@@ -22,6 +22,7 @@ import Icon from '../Icon.jsx';
 import KebabMenu from '../KebabMenu.jsx';
 import ReadOnlyLine from '../ReadOnlyLine.jsx';
 import SearchField from '../SearchField.jsx';
+import { MEDIA } from '@plot/core/copy/media.js';
 import './SearchStageB.css';
 
 const S = SEARCH_STAGE_B;
@@ -52,7 +53,7 @@ function TrendingCard({ item, kind, saved, onOpen, onToggleSave, art }) {
   return (
     <li className="sb-card">
       <div className="sb-card-art">
-        <button type="button" className={`sb-cover${path ? '' : ' sb-cover--bare'}`} onClick={() => onOpen(item)} aria-label={S.open(title)}>
+        <button type="button" className={`sb-cover${path ? '' : ' sb-cover--bare'}`} onClick={() => onOpen(item)} aria-label={MEDIA.withShown(S.open(title), S.kindNames[kind])}>
           {path ? <img src={path} alt="" loading="lazy" /> : <span className="sb-cover-title">{title}</span>}
         </button>
         {onToggleSave && (
@@ -115,7 +116,7 @@ function StatusButton({ row, busy, onToggleSave }) {
   if (!onToggleSave) return null;
   const saved = row.status === 'want';
   return (
-    <button type="button" className="sb-status sb-status--want" onClick={() => onToggleSave(row.item)} disabled={busy} aria-pressed={saved} aria-label={saved ? S.unsave(title) : S.save(title)}>
+    <button type="button" className="sb-status sb-status--want" onClick={() => onToggleSave(row.item)} disabled={busy} aria-pressed={saved} aria-label={S.wantLabel(title)}>
       <Icon name="bookmark" size={14} filled={saved} />
       <span>{S.want}</span>
     </button>
@@ -144,13 +145,14 @@ function ResultRow({ row, text, busy, actions, art }) {
   ].filter(Boolean);
   return (
     <li className="sb-row">
-      <button type="button" className="sb-row-main" onClick={() => actions.onOpen(row.item)} aria-label={S.open(row.item.title)}>
+      <button type="button" className="sb-row-main" onClick={() => actions.onOpen(row.item)} aria-label={MEDIA.withShown(S.open(row.item.title), S.kindNames[row.kind], text.meta)}>
         <span className="sb-thumb">{path && <img src={path} alt="" loading="lazy" />}</span>
         <span className="sb-row-text">
-          <span className="sb-row-title">{row.item.title}</span>
+          {/* The spaces keep each part's words apart when the row is read as one string; flex layout does not draw them. */}
+          <span className="sb-row-title">{row.item.title}</span>{' '}
           <span className="sb-row-meta">
             <span className="sb-badge"><Icon name={KIND_ICON[row.kind]} size={12} />{S.kindNames[row.kind]}</span>
-            {text.meta && <span>{text.meta}</span>}
+            {text.meta && <>{' '}<span>{text.meta}</span></>}
           </span>
         </span>
       </button>

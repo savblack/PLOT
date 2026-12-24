@@ -49,12 +49,12 @@ const ROW_LIMIT = 12;
 const catalogCover = (item, small = false) => (small ? coverThumbUrl(item.coverUrl) : item.coverUrl) || null;
 
 /** A book, game, anime or manga in a row of covers: PosterCard's markup, with the catalog's own cover. */
-function CatalogCard({ item, meta, onOpen }) {
+function CatalogCard({ item, kind, meta, onOpen }) {
   const src = catalogCover(item);
   return (
     <li className="hb-card">
       <div className="hb-card-art">
-        <button type="button" className="hb-card-open" onClick={() => onOpen(item)} aria-label={L.open(item.title)}>
+        <button type="button" className="hb-card-open" onClick={() => onOpen(item)} aria-label={MEDIA.withShown(L.open(item.title), kind)}>
           <span className={`hb-cover${src ? '' : ' hb-cover--bare'}`}>
             {src ? <img src={src} alt="" loading="lazy" /> : <span className="hb-cover-title">{item.title}</span>}
           </span>
@@ -77,10 +77,11 @@ function Item({ item, view, canUnsave, onOpen, onUnsave, art }) {
   if (view === 'list') {
     return (
       <li className="lb-row">
-        <button type="button" className="lb-row-main" onClick={() => onOpen(item)} aria-label={L.open(item.title)}>
+        <button type="button" className="lb-row-main" onClick={() => onOpen(item)} aria-label={MEDIA.withShown(L.open(item.title), meta)}>
           <span className="lb-thumb">{path && <img src={path} alt="" loading="lazy" />}</span>
           <span className="lb-row-text">
-            <span className="lb-row-title">{item.title}</span>
+            {/* The space keeps the title and meta apart when read as one string; flex layout does not draw it. */}
+            <span className="lb-row-title">{item.title}</span>{' '}
             <span className="lb-row-meta">{meta}</span>
           </span>
         </button>
@@ -105,7 +106,7 @@ function Item({ item, view, canUnsave, onOpen, onUnsave, art }) {
 function ListCard({ card, onOpen, art }) {
   return (
     <li className="lb-listcard">
-      <button type="button" onClick={() => onOpen(card)} aria-label={L.openList(card.name)}>
+      <button type="button" onClick={() => onOpen(card)} aria-label={MEDIA.withShown(L.openList(card.name), L.listCount(card.count))}>
         <span className="lb-listcard-covers">
           {[0, 1, 2].map(i => <span key={i}>{art(card.covers[i], 'w185') && <img src={art(card.covers[i], 'w185')} alt="" loading="lazy" />}</span>)}
         </span>

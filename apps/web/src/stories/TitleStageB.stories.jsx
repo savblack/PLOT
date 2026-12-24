@@ -16,6 +16,8 @@ import { figma } from './figma.js';
 // no artwork, so the hero is plain charcoal and each cover shows its title
 // the way the Figma placeholders do. Nothing is saved and nothing is fetched.
 const T = TITLE_STAGE_B;
+// A card is named "Open X", then the words it also shows ("Open X, Movie"; WCAG 2.5.3).
+const opens = (title) => new RegExp(`^${T.open(title).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(,|$)`);
 
 const FILM = {
   id: -1, title: 'Salt Flats', release_date: '2024-03-01', runtime: 166, status: 'Released', original_language: 'en',
@@ -253,7 +255,7 @@ export const OpenMoreLikeThis = {
     await expect(canvas.getByRole('heading', { name: T.moreLikeThis })).toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: T.saveTitle('Dark Harbor') }));
     await expect(canvas.getByRole('button', { name: T.unsaveTitle('Dark Harbor') })).toHaveAttribute('aria-pressed', 'true');
-    await userEvent.click(canvas.getByRole('button', { name: T.open('The Kitchen Line') }));
+    await userEvent.click(canvas.getByRole('button', { name: opens('The Kitchen Line') }));
     await expect(canvas.getByRole('status')).toHaveTextContent('The Kitchen Line');
   },
 };

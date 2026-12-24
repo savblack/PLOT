@@ -23,7 +23,13 @@ import { pinLabel, pinOptions } from '@plot/core/homePins.js';
 import { CUSTOM_LOOKS_ENABLED } from '@plot/core/features.js';
 import { DISCOVER_VIEW } from '@plot/core/copy/discoverView.js';
 import { COMMON } from '@plot/core/copy/common.js';
-import type { useHomeLayout } from '@plot/core/useHomeLayout.js';
+import { useHomeLayout } from '@plot/core/useHomeLayout.js';
+import { isPremiumProfile } from '@plot/core/premium.js';
+import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
+import { useRouter, type Href } from 'expo-router';
+import { useAppData } from '../../contexts/AppDataContext';
+import { useLinkOutAllowed } from '../../lib/useLinkOutAllowed';
+import { PREMIUM_SETTINGS_PATH } from '../../lib/premium';
 import { useTheme } from '../../contexts/ThemeContext';
 import { chooseAction } from '../../lib/actionSheet';
 import { Palette, fontFamily, fontSize, radii, spacing } from '../../lib/tokens';
@@ -221,4 +227,54 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   rowAction: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, color: colors.textPrimary },
   rowMuted: { color: colors.textMuted },
   footnote: { fontFamily: fontFamily.sans, fontSize: fontSize.xs, lineHeight: 16, color: colors.textMuted, marginTop: spacing.sm, marginHorizontal: spacing.md },
+});
+
+/**
+ * The "Customize Home" link and its sheet, for a Home page that does not draw
+ * the shelves itself: the Get set up page, which used to have no way in until
+ * setup was finished or closed. The returning page (HomeShelvesStageB) keeps
+ * its own, sharing its useHomeLayout with the shelves it draws.
+ */
+export function CustomizeHomeLink() {
+  const { colors } = useTheme();
+  const router = useRouter();
+  const { customLists, profile, userId, refreshProfile } = useAppData();
+  const homeLayout = useHomeLayout({ userId, saved: profile?.home_layout, onPersisted: refreshProfile });
+  const [open, setOpen] = useState(false);
+  const premium = profile != null && isPremiumProfile(profile);
+  const canUpgrade = useLinkOutAllowed(!premium && !!userId);
+  const lists: { id: string; name?: string }[] = customLists?.lists ?? [];
+  const P = HOME_STAGE_B.page;
+  const shelfLabels: Record<string, string> = { weekly: P.weekly.title, streaming: P.streaming.title, anticipated: P.anticipated.title, platforms: P.charts.title };
+  if (!userId) return null;
+  return (
+    <>
+      <TouchableOpacity
+        style={linkStyles.customize}
+        activeOpacity={0.7}
+        onPress={() => setOpen(true)}
+        hitSlop={{ top: 8, bottom: 8 }}
+        accessibilityRole="button"
+        accessibilityLabel={C.title}
+      >
+        <Text style={[linkStyles.customizeText, { color: colors.textSecondary }]}>{C.title}</Text>
+      </TouchableOpacity>
+      <CustomizeHomeSheet
+        visible={open}
+        onClose={() => setOpen(false)}
+        homeLayout={homeLayout}
+        shelfLabels={shelfLabels}
+        premium={premium}
+        canUpgrade={canUpgrade}
+        lists={lists}
+        onCompare={() => { setOpen(false); router.push(PREMIUM_SETTINGS_PATH as Href); }}
+      />
+    </>
+  );
+}
+
+// The same as the returning page's link (HomeShelvesStageB.tsx).
+const linkStyles = StyleSheet.create({
+  customize: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md },
+  customizeText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm },
 });

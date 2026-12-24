@@ -1279,11 +1279,14 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
   const watchNetworks = isMovie ? [] : networksFromDetails(details);
   const watchRegionName = regionDisplayName(whereToWatch.region);
   const stackProviders = (hasWatchOffers
-    ? [...whereToWatch.streaming, ...whereToWatch.rentBuy].map(p => ({ id: `${p.provider_id}-${p.offerType}`, logo: p.logo_path }))
-    : watchNetworks.map((network) => ({ id: String(network.providerId), logo: network.logoPath }))
+    ? [...whereToWatch.streaming, ...whereToWatch.rentBuy].map(p => ({ id: `${p.provider_id}-${p.offerType}`, logo: p.logo_path, name: p.provider_name }))
+    : watchNetworks.map((network) => ({ id: String(network.providerId), logo: network.logoPath, name: network.providerName }))
   );
   const stackShown = stackProviders.slice(0, 3);
   const stackExtra = stackProviders.length - stackShown.length;
+  // The collapsed header shows logos only, so VoiceOver hears every name
+  // (a service offered to rent and to buy is named once).
+  const stackNames = [...new Set(stackProviders.map(p => p.name).filter(Boolean))];
   const savedRating = watchedEntry?.rating || 0;
   const savedReviewText = watchedEntry?.note || '';
   const statusLabel = statusPending
@@ -1368,7 +1371,8 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
                 {/* Head: poster over the cover band, facts beside it. */}
                 <View style={styles.head}>
                   {posterPath
-                    ? <Image source={{ uri: posterUrl(posterPath, 'w342') ?? '' }} style={styles.poster} />
+                    // Decorative: the title is announced just beside it.
+                    ? <Image source={{ uri: posterUrl(posterPath, 'w342') ?? '' }} style={styles.poster} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
                     : <View style={styles.poster} />}
                   <View style={styles.headText}>
                     <View style={styles.kickerRow}>
@@ -1382,7 +1386,7 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
                         inline
                       />
                     </View>
-                    <Text style={styles.title}>{title}</Text>
+                    <Text style={styles.title} accessibilityRole="header">{title}</Text>
                     {/* One facts line: year, length, rating. The director or
                         creator is in the credits below. */}
                     <ParentalGuide
@@ -1561,6 +1565,7 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
                       style={styles.watchHead}
                       onPress={() => setWatchOpen(open => !open)}
                       accessibilityRole="button"
+                      accessibilityLabel={[MEDIA_PANEL.whereToWatch, ...(watchOpen ? [] : stackNames)].join(', ')}
                       accessibilityState={{ expanded: watchOpen }}
                     >
                       <Text style={styles.watchTitle}>{MEDIA_PANEL.whereToWatch}</Text>
@@ -1572,6 +1577,7 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
                               source={{ uri: provider.logo?.startsWith('http') ? provider.logo : (logoUrl(provider.logo, 'w45') ?? '') }}
                               style={[styles.logoMark, index > 0 && { marginLeft: -10 }]}
                               resizeMode="contain"
+                              accessibilityLabel={provider.name}
                             />
                           ))}
                           {stackExtra > 0 && (

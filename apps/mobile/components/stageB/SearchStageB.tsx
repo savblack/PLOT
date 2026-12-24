@@ -18,15 +18,18 @@
  */
 import { useCallback, useMemo, useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
-import { useRouter, type Href } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRecentSearches } from '@plot/core/useRecentSearches.js';
 import { useUnifiedSearch } from '@plot/core/useUnifiedSearch.js';
 import { describeSearchResult } from '@plot/core/search.js';
-import { countSearchKinds, filterSearchRows, searchRowMeta, searchRows, SEARCH_KINDS, type SearchRow } from '@plot/core/searchStageB.js';
+import {
+  countSearchKinds, filterSearchRows, searchKindFromParam, searchKindHasTrending, searchRowMeta, searchRows, SEARCH_MEDIA_KINDS,
+  type SearchKindFilter, type SearchRow,
+} from '@plot/core/searchStageB.js';
 import { useSearchTrending } from '@plot/core/useSearchStageB.js';
-import { pickKind, type PickTab } from '@plot/core/onboardingPick5.js';
+import { pickKind } from '@plot/core/onboardingPick5.js';
 import { catalogResultCard } from '@plot/core/mediaShelves.js';
 import { useGenres } from '@plot/core/useGenres.js';
 import { displayPosterPath } from '@plot/core/artwork.js';
@@ -46,10 +49,15 @@ import SearchField from '../SearchField';
 
 const S = SEARCH_STAGE_B;
 type Kind = 'movie' | 'tv' | 'anime';
-const KIND_ICON: Record<Kind, 'film' | 'tv' | 'bolt'> = { movie: 'film', tv: 'tv', anime: 'bolt' };
+type Chip = SearchKindFilter;
+type BrowseKind = Exclude<Chip, 'all'>;
+const KIND_ICON: Record<BrowseKind, 'film' | 'tv' | 'bolt' | 'book' | 'game'> = { movie: 'film', tv: 'tv', anime: 'bolt', book: 'book', game: 'game' };
 const KIND_NAMES: Record<Kind, string> = S.kindNames;
-const CHIP_LABELS: Record<PickTab, string> = S.kinds;
-const BROWSE_KINDS = (SEARCH_KINDS as PickTab[]).filter((id): id is Kind => id !== 'all');
+const CHIP_LABELS: Record<Chip, string> = S.kinds;
+// All, Movies, TV, Anime, Books, Games: Books and Games come from the catalog
+// search, and Anime holds both kinds of anime (Savannah, 23 Dec 2026).
+const CHIPS = SEARCH_MEDIA_KINDS as readonly Chip[];
+const BROWSE_KINDS = CHIPS.filter((id): id is BrowseKind => id !== 'all');
 const RAIL_COUNT = 8;
 const CARD_W = 160;
 // The ink colour behind a label or a badge on artwork, in both themes.
@@ -77,11 +85,13 @@ export default function SearchStageB() {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { open: openPanel } = useMediaPanel();
-  const { userId, watchlist, watching, history } = useAppData();
+  const { userId, watchlist, watching, history, screenReadOnly } = useAppData();
   const { genres } = useGenres();
   const art = useUserArtwork();
   const [query, setQuery] = useState('');
-  const [kind, setKind] = useState<PickTab>('all');
+  // `/(app)/search?kind=book` opens on Books (the "Add a book or game" tip).
+  const params = useLocalSearchParams<{ kind?: string }>();
+  const [kind, setKind] = useState<Chip>(() => searchKindFromParam(typeof params.kind === 'string' ? params.kind : null));
   const [all, setAll] = useState(false);
 
   // The viewer's own titles lead the list, as they do on web.
@@ -104,7 +114,7 @@ export default function SearchStageB() {
     isWatching: (id: number) => watching.isWatching(id),
     isWatched: (id: number, type: string) => history.isWatched(id, type),
   }), [items, watchlist, watching, history]);
-  const counts: Record<PickTab, number> = useMemo(() => countSearchKinds(rows), [rows]);
+  const counts: Record<Chip, number> = useMemo(() => countSearchKinds(rows), [rows]);
   const shown = useMemo(() => filterSearchRows(rows, kind), [rows, kind]);
 
   const textFor = (row: SearchRow): RowText => {
@@ -175,7 +185,8 @@ export default function SearchStageB() {
       width={cardWidth}
       saved={watchlist.isInList(item.id)}
       onOpen={() => openTitle(item)}
-      onToggleSave={() => { void toggleSave(item); }}
+      // Movies and TV read-only on this free plan (core freeType.js screenReadOnly): no save, as on web (#2104).
+      onToggleSave={screenReadOnly ? undefined : () => { void toggleSave(item); }}
       styles={styles}
       colors={colors}
     />
@@ -202,7 +213,7 @@ export default function SearchStageB() {
         accessibilityRole="radiogroup"
         accessibilityLabel={S.kindsLabel}
       >
-        {(SEARCH_KINDS as PickTab[]).map(id => {
+        {CHIPS.map(id => {
           const on = kind === id;
           return (
             <TouchableOpacity
@@ -240,6 +251,10 @@ export default function SearchStageB() {
 
       {!typing ? (
         <>
+          {!searchKindHasTrending(kind) ? (
+            // Books and Games have no trending list: one line says how to find one.
+            <Text style={styles.noteText}>{S.findPrompt[kind as 'book' | 'game']}</Text>
+          ) : (
           <View style={styles.section}>
             <View style={styles.sectionHead}>
               <Text style={styles.sectionTitle} accessibilityRole="header">{S.trending}</Text>
@@ -269,6 +284,7 @@ export default function SearchStageB() {
               </ScrollView>
             )}
           </View>
+          )}
 
           <View style={styles.section}>
             <Text style={styles.sectionTitle} accessibilityRole="header">{S.browse}</Text>
@@ -301,7 +317,7 @@ export default function SearchStageB() {
               text={textFor(row)}
               busy={busyKey === row.key}
               onOpen={() => (row.type === 'title' ? openTitle(row.item) : openOther(row))}
-              onToggleSave={() => { void toggleSave(row.item, row.key); }}
+              onToggleSave={screenReadOnly ? undefined : () => { void toggleSave(row.item, row.key); }}
               styles={styles}
               colors={colors}
             />
@@ -320,7 +336,7 @@ export default function SearchStageB() {
 }
 
 function TrendingCard({ item, kind, width, saved, onOpen, onToggleSave, styles, colors }: {
-  item: Title; kind: string; width: number; saved: boolean; onOpen: () => void; onToggleSave: () => void; styles: Styles; colors: Palette;
+  item: Title; kind: string; width: number; saved: boolean; onOpen: () => void; onToggleSave?: () => void; styles: Styles; colors: Palette;
 }) {
   const art = useUserArtwork();
   const img = posterUrl(art.path(item.media_type, item.id, 'poster') || item.poster_path, 'w342');
@@ -340,16 +356,18 @@ function TrendingCard({ item, kind, width, saved, onOpen, onToggleSave, styles, 
             </View>
           </View>
         </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.cardSave, saved && styles.cardSaveOn]}
-          onPress={onToggleSave}
-          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-          accessibilityRole="button"
-          accessibilityState={{ selected: saved }}
-          accessibilityLabel={saved ? S.unsave(item.title) : S.save(item.title)}
-        >
-          <Icon name="bookmark" size={16} color={saved ? colors.onAccentFill : colors.imageTextPrimary} filled={saved} />
-        </TouchableOpacity>
+        {onToggleSave ? (
+          <TouchableOpacity
+            style={[styles.cardSave, saved && styles.cardSaveOn]}
+            onPress={onToggleSave}
+            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+            accessibilityRole="button"
+            accessibilityState={{ selected: saved }}
+            accessibilityLabel={saved ? S.unsave(item.title) : S.save(item.title)}
+          >
+            <Icon name="bookmark" size={16} color={saved ? colors.onAccentFill : colors.imageTextPrimary} filled={saved} />
+          </TouchableOpacity>
+        ) : null}
       </View>
       <Text style={styles.cardTitle} numberOfLines={2}>{item.title}</Text>
       <Text style={styles.cardMeta} numberOfLines={1}>{S.cardMeta(year, kind)}</Text>
@@ -358,7 +376,7 @@ function TrendingCard({ item, kind, width, saved, onOpen, onToggleSave, styles, 
 }
 
 function ResultRow({ row, text, busy, onOpen, onToggleSave, styles, colors }: {
-  row: SearchRow; text: RowText; busy: boolean; onOpen: () => void; onToggleSave: () => void; styles: Styles; colors: Palette;
+  row: SearchRow; text: RowText; busy: boolean; onOpen: () => void; onToggleSave?: () => void; styles: Styles; colors: Palette;
 }) {
   const isTitle = row.type === 'title';
   const kind = isTitle ? row.kind as Kind | null : null;
@@ -399,7 +417,7 @@ function ResultRow({ row, text, busy, onOpen, onToggleSave, styles, colors }: {
           <Icon name="play" size={12} color={colors.accentText} filled />
           <Text style={[styles.statusText, styles.statusWatchingText]} numberOfLines={1}>{S.watching}</Text>
         </View>
-      ) : (
+      ) : !onToggleSave ? null : (
         <TouchableOpacity
           style={[styles.status, styles.statusWant, busy && styles.off]}
           activeOpacity={0.75}

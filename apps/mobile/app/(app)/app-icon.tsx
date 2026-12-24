@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Redirect, useRouter } from 'expo-router';
+import { Redirect } from 'expo-router';
 import { CUSTOM_LOOKS_ENABLED } from '@plot/core/features.js';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { APP_ICON_OPTIONS, applyAppIcon, currentAppIcon } from '../../lib/appIcons';
+import BackBar from '../../components/BackBar';
 import { useAppData } from '../../contexts/AppDataContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Palette, fontFamily, fontSize, radii, spacing } from '../../lib/tokens';
@@ -11,7 +12,7 @@ import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
 
 // Launcher-icon choices are mobile-only copy; the web app has no launcher icon.
 const COPY = {
-  back: '‹ Settings', title: 'App icon', description: 'Choose how Plot looks on your Home Screen.',
+  title: 'App icon', description: 'Choose how Plot looks on your Home Screen.',
   premium: 'App icons are a Premium feature.', unavailable: 'Icon switching needs the next app build.',
   error: 'Could not change the app icon. Please try again.', selected: 'Selected',
 };
@@ -19,7 +20,6 @@ const COPY = {
 function AppIconScreenBody() {
   const { premiumExtras } = useAppData();
   const { colors } = useTheme();
-  const router = useRouter();
   const insets = useSafeAreaInsets();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   // Members and every account's first 14 days (core premiumExtrasOn).
@@ -54,9 +54,11 @@ function AppIconScreenBody() {
   };
 
   return (
-    <View style={styles.screen}>
-      <ScrollView contentContainerStyle={{ paddingTop: insets.top + spacing.lg, paddingBottom: insets.bottom + TAB_BAR_CLEARANCE, paddingHorizontal: spacing.xl, gap: spacing.lg }}>
-        <TouchableOpacity onPress={() => router.back()} accessibilityRole="button"><Text style={styles.back}>{COPY.back}</Text></TouchableOpacity>
+    <View style={[styles.screen, { paddingTop: insets.top }]}>
+      {/* The chevron and title every pushed screen has (BackBar), until the
+          real navigation stack lands (docs/ops/iphone-system-ui-plan.md, step 4). */}
+      <BackBar />
+      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + TAB_BAR_CLEARANCE, paddingHorizontal: spacing.xl, gap: spacing.lg }}>
         <Text style={styles.title} accessibilityRole="header">{COPY.title}</Text>
         <Text style={styles.description}>{COPY.description}</Text>
         {!premium && <Text style={styles.note}>{COPY.premium}</Text>}
@@ -89,7 +91,6 @@ function AppIconScreenBody() {
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  back: { color: colors.textSecondary, fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm },
   title: { color: colors.textPrimary, fontFamily: fontFamily.display, fontSize: fontSize.xxl },
   description: { color: colors.textSecondary, fontFamily: fontFamily.sans, fontSize: fontSize.sm },
   note: { color: colors.textSecondary, fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm },
