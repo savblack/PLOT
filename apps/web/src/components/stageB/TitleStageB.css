@@ -260,22 +260,6 @@
 .tb-card-art { position: relative; }
 .tb-cover { position: relative; display: block; width: 100%; aspect-ratio: 2 / 3; padding: 0; border: none; border-radius: var(--radius-md); overflow: hidden; background: var(--surface-sunken, var(--border)); cursor: pointer; }
 .tb-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.tb-cover-kind {
-  position: absolute;
-  inset: 0 0 auto 0;
-  padding: 12px 12px 28px;
-  /* A scrim so the label reads on any artwork. */
-  background: var(--image-top-scrim);
-  color: var(--image-text-secondary);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 14px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  text-align: left;
-  pointer-events: none;
-}
-.tb-cover--bare .tb-cover-kind { background: none; color: var(--text-secondary); }
 .tb-cover-title { position: absolute; inset: auto 12px 12px 12px; font-family: var(--font-display); font-weight: 600; font-size: 18px; line-height: 24px; text-align: left; color: var(--text-primary); }
 .tb-card-save { position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border: none; border-radius: 50%; background: var(--image-scrim); color: var(--image-text-primary); cursor: pointer; }
 .tb-card-save.is-on { background: var(--accent-fill); color: var(--on-accent-fill); }

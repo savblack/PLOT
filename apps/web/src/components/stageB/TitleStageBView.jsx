@@ -333,7 +333,6 @@ function Similar({ similar }) {
               <div className="tb-card-art">
                 <button type="button" className={`tb-cover${item.poster ? '' : ' tb-cover--bare'}`} onClick={() => similar.onOpen(item)} aria-label={T.open(item.title)}>
                   {item.poster ? <img src={item.poster} alt="" loading="lazy" /> : <span className="tb-cover-title">{item.title}</span>}
-                  <span className="tb-cover-kind">{T.kinds[item.kind]}</span>
                 </button>
                 {(similar.canSave || saved) && (
                   <button type="button" className={`tb-card-save${saved ? ' is-on' : ''}`} onClick={() => similar.onToggleSave(item)} aria-pressed={saved} aria-label={saved ? T.unsaveTitle(item.title) : T.saveTitle(item.title)}>
