@@ -7,6 +7,7 @@ import { loadLibraryRow, removeMediaItem, saveMediaItem, updateMediaItem } from 
 import { catalogCards, catalogShare, forYouGroup, forYouLocked, orderByTaste, seedTitles } from './catalogPicks.js';
 import { useCatalogPicks } from './useCatalogPicks.js';
 import { localDateStr } from './date.js';
+import { getTmdbRegion } from './tmdb.js';
 import {
   buildForYouDeck, buildForYouFeed, buildForYouNewCards, COMING_UP_COUNT, emptyForYouPrefs, filterForYou, forYouFilterFrom,
   forYouPrefsKey, FOR_YOU_NEW_DAYS, hideCard, isPersonalPick,
@@ -45,15 +46,18 @@ const SAVED_SEEDS = 2;
  *   media?: { rows: any[], loading: boolean, active: boolean },
  *   access?: import('./freeType.js').TypeAccess | null,
  *   initialFilter?: string | null,
+ *   region?: string | null,
  * }} args `storage` and `tmdb` must be stable across renders. `recs` is
  *   useRecommendationShelves' result. `media` is useMediaLibrary's answer:
  *   with it, books, games and anime are dealt in (catalogPicks.js). `access`
  *   is the free plan's (freeType.js typeAccess): what it cannot save is
  *   locked, never hidden (Savannah, 23 Dec 2026). `initialFilter` is the chip a
  *   link asked for (`/for-you?filter=new`, where the old New Releases page
- *   now sends people); an unknown one is All.
+ *   now sends people); an unknown one is All. `region` picks the languages New
+ *   keeps (forYouNewLanguages); left out, it is the region both apps give TMDB
+ *   from profiles.region at sign-in (getTmdbRegion).
  */
-export function useForYou({ tmdb, userId, storage, history, watchlist, watching, recs, track, media = undefined, access = null, initialFilter = null }) {
+export function useForYou({ tmdb, userId, storage, history, watchlist, watching, recs, track, media = undefined, access = null, initialFilter = null, region = null }) {
   /* ── What this device has learned ── */
   const [prefs, setPrefs] = useState(/** @type {{ userId: string | null, value: import('./forYou.js').ForYouPrefs }} */ ({ userId: null, value: emptyForYouPrefs() }));
   useEffect(() => {
@@ -187,9 +191,11 @@ export function useForYou({ tmdb, userId, storage, history, watchlist, watching,
   /* ── New: the old New Releases page, loaded only once New is chosen ── */
   // Three TMDB requests through the proxy (getRecentReleases), nothing on Supabase.
   const wantsNew = filter === 'new';
-  const [fresh, setFresh] = useState(/** @type {{ attempt: number, cards: import('./forYou.js').ForYouCard[] } | null} */ (null));
+  const newRegion = region ?? getTmdbRegion();
+  const [fresh, setFresh] = useState(/** @type {{ attempt: number, region: string, cards: import('./forYou.js').ForYouCard[] } | null} */ (null));
+  const freshReady = fresh?.attempt === attempt && fresh.region === newRegion;
   useEffect(() => {
-    if (!wantsNew || !prefsReady || !listsReady || fresh?.attempt === attempt) return undefined;
+    if (!wantsNew || !prefsReady || !listsReady || freshReady) return undefined;
     let active = true;
     const owned = ownedKeys(history.entries, watchlist.items, watching.items);
     tmdb.getRecentReleases(FOR_YOU_NEW_DAYS)
@@ -198,14 +204,15 @@ export function useForYou({ tmdb, userId, storage, history, watchlist, watching,
         if (!active) return;
         setFresh({
           attempt,
-          cards: buildForYouNewCards({ movies: data?.movies ?? [], tv: data?.tv ?? [], owned, prefs: prefs.value, today: localDateStr(), access }),
+          region: newRegion,
+          cards: buildForYouNewCards({ movies: data?.movies ?? [], tv: data?.tv ?? [], owned, prefs: prefs.value, today: localDateStr(), access, region: newRegion }),
         });
       });
     return () => { active = false; };
     // Dealt once per load, from what the lists held when New was first chosen.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wantsNew, prefsReady, listsReady, attempt]);
-  const newLoading = wantsNew && fresh?.attempt !== attempt;
+  }, [wantsNew, prefsReady, listsReady, attempt, newRegion]);
+  const newLoading = wantsNew && !freshReady;
   const [index, setIndex] = useState(0);
   /** @type {[Record<string, { saved?: boolean, seen?: boolean, stars?: number, hidden?: boolean, less?: { genre?: number, kind?: import('./forYou.js').ForYouKind } }>, Function]} */
   const [acted, setActed] = useState({});
@@ -214,8 +221,8 @@ export function useForYou({ tmdb, userId, storage, history, watchlist, watching,
   const [toast, setToast] = useState(/** @type {string | null} */ (null));
 
   const cards = useMemo(
-    () => (filter === 'new' ? (fresh?.attempt === attempt ? fresh.cards : []) : filterForYou(deck?.cards ?? [], filter)),
-    [deck, filter, fresh, attempt],
+    () => (filter === 'new' ? (freshReady ? fresh.cards : []) : filterForYou(deck?.cards ?? [], filter)),
+    [deck, filter, fresh, freshReady],
   );
   const current = cards[index] ?? null;
   const state = current ? acted[current.key] ?? {} : {};

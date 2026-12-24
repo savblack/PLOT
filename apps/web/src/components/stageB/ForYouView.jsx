@@ -31,9 +31,9 @@ const artFor = (item, art, size) => item.coverUrl || art(item.poster_path, size)
 
 function Filters({ feed }) {
   return (
-    <aside className="fy-side" aria-label={F.mediaLabel}>
+    <aside className="fy-side" aria-label={F.filtersLabel}>
       <h1 className="fy-heading">{titleForView('for-you')}</h1>
-      <p className="fy-label" id="fy-media-label">{F.mediaLabel}</p>
+      <p className="fy-label" id="fy-media-label">{F.filtersLabel}</p>
       <div className="fy-filters" role="radiogroup" aria-labelledby="fy-media-label">
         {FOR_YOU_FILTERS.map(id => (
           <button key={id} type="button" role="radio" aria-checked={feed.filter === id} className={`fy-chip${feed.filter === id ? ' is-on' : ''}`} onClick={() => feed.setFilter(id)}>

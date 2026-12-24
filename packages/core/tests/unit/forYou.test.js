@@ -150,7 +150,7 @@ test('the New chip sits after All, and a link can ask for it', async () => {
   assert.equal(forYouFilterFrom(undefined), 'all');
 });
 
-test('New: recent movies and shows, most popular first, nothing owned, hidden, unreleased or posterless', async () => {
+test('New: recent English-language movies and shows, most popular first, nothing owned, hidden, unreleased or posterless', async () => {
   const { buildForYouNewCards } = await import('../../forYou.js');
   const cards = buildForYouNewCards({
     movies: [
@@ -163,25 +163,51 @@ test('New: recent movies and shows, most popular first, nothing owned, hidden, u
     ],
     tv: [
       { id: -7, name: 'S7', poster_path: '/p.jpg', first_air_date: '2026-12-05', popularity: 75, genre_ids: [16], original_language: 'ja' },
+      { id: -8, name: 'S8', poster_path: '/p.jpg', first_air_date: '2026-12-05', popularity: 65, original_language: 'tr' },
       { id: -2, name: 'S2', poster_path: '/p.jpg', first_air_date: '2026-12-05', popularity: 10, original_language: 'en' },
     ],
     owned: new Set(['movie:-5']),
     prefs: hideCard(emptyForYouPrefs(), 'movie:-6'),
     today: '2026-12-24',
+    region: 'US',
   });
-  // TV and movie ids are separate sequences, so tv:-2 is not movie:-2.
-  assert.deepEqual(cards.map(c => c.key), ['movie:-2', 'movie:-1', 'tv:-7', 'tv:-2']);
+  // TV and movie ids are separate sequences, so tv:-2 is not movie:-2. The
+  // Japanese and Turkish series are not English: out, outside Japan.
+  assert.deepEqual(cards.map(c => c.key), ['movie:-2', 'movie:-1', 'tv:-2']);
   assert.deepEqual(cards[1].reason, { type: 'new', kind: 'movie', date: '2026-12-10', cinema: true });
   assert.equal(cards[0].reason.cinema, false);
-  assert.equal(cards[2].kind, 'anime');
-  assert.equal(cards[2].item.title, 'S7');
   assert.equal(isPersonalPick(cards[0]), false);
+});
+
+test('New keeps English everywhere, and Japanese too in Japan', async () => {
+  const { buildForYouNewCards, forYouNewLanguages, FOR_YOU_NEW_EXTRA_LANGUAGES } = await import('../../forYou.js');
+  assert.deepEqual(forYouNewLanguages('US'), ['en']);
+  assert.deepEqual(forYouNewLanguages('AU'), ['en']);
+  assert.deepEqual(forYouNewLanguages('JP'), ['en', 'ja']);
+  assert.deepEqual(forYouNewLanguages('jp'), ['en', 'ja']);
+  assert.deepEqual(forYouNewLanguages(null), ['en']);
+  // One table: every extra is a lowercase ISO 639-1 code under an uppercase region.
+  for (const [region, languages] of Object.entries(FOR_YOU_NEW_EXTRA_LANGUAGES)) {
+    assert.match(region, /^[A-Z]{2}$/);
+    for (const language of languages) assert.match(language, /^[a-z]{2}$/);
+  }
+  const tv = [
+    { id: -7, name: 'S7', poster_path: '/p.jpg', first_air_date: '2026-12-05', popularity: 75, genre_ids: [16], original_language: 'ja' },
+    { id: -8, name: 'S8', poster_path: '/p.jpg', first_air_date: '2026-12-05', popularity: 65, original_language: 'tr' },
+    { id: -9, name: 'S9', poster_path: '/p.jpg', first_air_date: '2026-12-05', popularity: 55 },
+    { id: -2, name: 'S2', poster_path: '/p.jpg', first_air_date: '2026-12-05', popularity: 10, original_language: 'en' },
+  ];
+  const japan = buildForYouNewCards({ tv, today: '2026-12-24', region: 'JP' });
+  assert.deepEqual(japan.map(c => c.key), ['tv:-7', 'tv:-2']);
+  assert.equal(japan[0].kind, 'anime');
+  // No region known: English only, and a title with no language is left out.
+  assert.deepEqual(buildForYouNewCards({ tv, today: '2026-12-24' }).map(c => c.key), ['tv:-2']);
 });
 
 test('New: "show less" moves a card back, and a free plan leads with what it can save', async () => {
   const { buildForYouNewCards } = await import('../../forYou.js');
   const { typeAccess } = await import('../../freeType.js');
-  const movies = [t(-1, { release_date: '2026-12-01', popularity: 9, genre_ids: [27] }), t(-2, { release_date: '2026-12-01', popularity: 1 })];
+  const movies = [t(-1, { release_date: '2026-12-01', popularity: 9, genre_ids: [27], original_language: 'en' }), t(-2, { release_date: '2026-12-01', popularity: 1, original_language: 'en' })];
   const less = buildForYouNewCards({ movies, prefs: showLessGenre(emptyForYouPrefs(), 27), today: '2026-12-24' });
   assert.deepEqual(less.map(c => c.key), ['movie:-2', 'movie:-1']);
   // A free plan that kept Books: every movie is locked, none is dropped.

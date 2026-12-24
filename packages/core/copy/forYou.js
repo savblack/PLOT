@@ -34,6 +34,9 @@ const newOut = (kind, date, cinema) => {
 
 export const FOR_YOU = {
   mediaLabel: MEDIA.typeHeading,
+  // The label over For You's chips. Not "Media": New is not a kind of media
+  // (Savannah, 24 Dec 2026). The same word as the media library's filters.
+  filtersLabel: MEDIA_LIBRARY.filterLabel,
   // `new` is the old New Releases page as a chip. Its word matches
   // insightsView.moveNew and importView.newBadge only by chance: those are
   // badges on a row, this is a filter.

@@ -13,7 +13,6 @@ import { pickKind } from './onboardingPick5.js';
 import { runtimeLabel } from './homeStageB.js';
 import { MEDIA_CATALOG_ENABLED } from './features.js';
 import { forYouLocked, leadWithTrackable, mixForYouDeck, CATALOG_SHARE_BASE } from './catalogPicks.js';
-import { prioritiseEnglishSpeakingTitles } from './tmdb.js';
 
 /**
  * The media chips, in order. `all` is the default. Books and Games while the
@@ -28,6 +27,31 @@ export const FOR_YOU_FILTERS = /** @type {const} */ (['all', 'new', 'movie', 'tv
 
 /** How far back the New chip looks, in days (tmdb.getRecentReleases). */
 export const FOR_YOU_NEW_DAYS = 30;
+
+/**
+ * The original languages the New chip keeps beyond English, by the viewer's
+ * region (profiles.region, the same code as the watch region for providers).
+ * New is English-language only by default, so a Turkish series does not lead
+ * an American viewer's New; a region where another language is what people
+ * watch adds it here (Savannah, 24 Dec 2026: Japan adds Japanese). KR or IN
+ * can join later with one line each.
+ * @type {Readonly<Record<string, readonly string[]>>}
+ */
+export const FOR_YOU_NEW_EXTRA_LANGUAGES = Object.freeze({
+  JP: Object.freeze(['ja']),
+});
+
+/**
+ * The original languages (TMDB `original_language`, ISO 639-1) the New chip
+ * keeps for a region: English, plus that region's own from
+ * FOR_YOU_NEW_EXTRA_LANGUAGES.
+ * @param {string | null | undefined} region ISO 3166-1 alpha-2, any case.
+ * @returns {string[]}
+ */
+export function forYouNewLanguages(region) {
+  const extra = FOR_YOU_NEW_EXTRA_LANGUAGES[String(region || '').toUpperCase()] ?? [];
+  return ['en', ...extra];
+}
 
 /**
  * The chip a link asks for (`/for-you?filter=new`), or `all` when it names
@@ -224,11 +248,10 @@ export function buildForYouFeed({ forYou = [], because = null, saved = null, tre
  * The New chip's deck: movies and shows out in the last FOR_YOU_NEW_DAYS, from
  * tmdb.getRecentReleases (three TMDB requests through the proxy, made only
  * when New is chosen). Nothing the viewer already has or turned down, nothing
- * dated after today, nothing without a poster. Most popular first, with the
- * gentle lean towards English-language titles of prioritiseEnglishSpeakingTitles
- * (tmdb.js), so anime and other international releases still come through.
- * "Show less" asks move a card to the back, and a free plan's own picks lead
- * (leadWithTrackable).
+ * dated after today, nothing without a poster, and only the original languages
+ * forYouNewLanguages allows for the viewer's region (English everywhere, plus
+ * Japanese in Japan). Most popular first. "Show less" asks move a card to the
+ * back, and a free plan's own picks lead (leadWithTrackable).
  * Books and games are not part of it: the catalog has no cheap release date.
  *
  * @param {{
@@ -238,11 +261,14 @@ export function buildForYouFeed({ forYou = [], because = null, saved = null, tre
  *   prefs?: ForYouPrefs,
  *   today?: string,
  *   access?: import('./freeType.js').TypeAccess | null,
- * }} input `movies` carry `_cinema` from getRecentReleases; `today` is YYYY-MM-DD.
+ *   region?: string | null,
+ * }} input `movies` carry `_cinema` from getRecentReleases; `today` is YYYY-MM-DD;
+ *   `region` is the viewer's (forYouNewLanguages).
  * @returns {ForYouCard[]}
  */
-export function buildForYouNewCards({ movies = [], tv = [], owned = new Set(), prefs = emptyForYouPrefs(), today = '', access = null } = {}) {
+export function buildForYouNewCards({ movies = [], tv = [], owned = new Set(), prefs = emptyForYouPrefs(), today = '', access = null, region = null } = {}) {
   const hidden = new Set(prefs.hidden);
+  const languages = new Set(forYouNewLanguages(region));
   const seen = new Set();
   /** @type {ForYouCard[]} */
   const front = [];
@@ -252,10 +278,9 @@ export function buildForYouNewCards({ movies = [], tv = [], owned = new Set(), p
     ...movies.map(m => ({ ...m, media_type: 'movie' })),
     ...tv.map(s => ({ ...s, media_type: 'tv' })),
   ].sort((a, b) => (Number(b.popularity) || 0) - (Number(a.popularity) || 0));
-  // Drop what cannot be dealt first, so a dropped title never takes a slot in the lean below.
   const dealable = [];
   for (const raw of merged) {
-    if (!raw?.poster_path) continue;
+    if (!raw?.poster_path || !languages.has(String(raw.original_language || '').toLowerCase())) continue;
     const date = String(raw.release_date || raw.first_air_date || '').slice(0, 10);
     if (!date || (today && date > today)) continue;
     const item = { ...raw, id: Number(raw.id), title: raw.title || raw.name || '', _date: date };
@@ -264,7 +289,7 @@ export function buildForYouNewCards({ movies = [], tv = [], owned = new Set(), p
     seen.add(key);
     dealable.push(item);
   }
-  for (const { _date: date, ...item } of prioritiseEnglishSpeakingTitles(dealable)) {
+  for (const { _date: date, ...item } of dealable) {
     const key = cardKey(item);
     const kind = pickKind(item);
     /** @type {ForYouCard} */

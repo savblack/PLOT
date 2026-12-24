@@ -35,7 +35,11 @@ const TRENDING = [
 // What the New chip deals: out in the last few days, so never after "today".
 const NEW_RELEASES = {
   movies: [title(21, 'Second Light', { release_date: localDateStr(-3), popularity: 90, _cinema: true }), title(22, 'Cold Harbor', { release_date: localDateStr(-9), popularity: 40 })],
-  tv: [title(23, 'The Orchard', { media_type: 'tv', name: 'The Orchard', first_air_date: localDateStr(-5), popularity: 60 })],
+  tv: [
+    title(23, 'The Orchard', { media_type: 'tv', name: 'The Orchard', first_air_date: localDateStr(-5), popularity: 60 }),
+    // Not English: New leaves it out outside Japan (forYouNewLanguages).
+    title(24, 'Kuzey Yolu', { media_type: 'tv', name: 'Kuzey Yolu', first_air_date: localDateStr(-4), popularity: 80, original_language: 'tr' }),
+  ],
 };
 const BECAUSE = { seed: { title: 'Quiet Days' }, items: [title(11, 'Open Water'), title(12, 'Slow Trains', { media_type: 'tv' })] };
 const GENRES = [{ id: 18, name: 'Drama' }, { id: 10749, name: 'Romance' }, { id: 9648, name: 'Mystery' }, { id: 16, name: 'Animation' }];
@@ -236,6 +240,18 @@ export const NewChipDealsReleases = {
     await expect(canvas.getByText(F.reason.new('movie', localDateStr(-3), true))).toBeInTheDocument();
     await userEvent.click(beside(canvasElement).getByRole('button', { name: F.nextLabel }));
     await expect(canvas.getByRole('heading', { name: 'The Orchard' })).toBeInTheDocument();
+  },
+};
+
+// New deals English-language titles only (outside Japan), under the "Show" label.
+export const NewIsEnglish = {
+  tags: ['interaction-test'],
+  render: () => <Preview initialFilter="new" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await waitFor(() => expect(canvas.getByRole('heading', { name: 'Second Light' })).toBeInTheDocument());
+    await expect(canvas.getByRole('radiogroup', { name: F.filtersLabel })).toBeInTheDocument();
+    await expect(canvas.queryByText('Kuzey Yolu')).toBeNull();
   },
 };
 
