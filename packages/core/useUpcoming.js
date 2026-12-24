@@ -1,18 +1,3 @@
-import { useState, useEffect } from 'react';
-import { tmdb } from './tmdb.js';
-import { localDateStr, dateToLocalStr } from './date.js';
-
-// This feed is global on purpose. It used to be scoped to "My Channels"
-// (profile.guide_channels), which emptied it: TMDB's watch-provider index only
-// describes what is streamable *today*, so pairing `with_watch_providers` with
-// a future date window matches nothing for any provider. See getUpcoming in
-// tmdb.js.
-
-// How far ahead the Upcoming feed looks. Beyond this TMDB's dates get
-// speculative and the day-by-day grouping turns into a long tail of
-// single-title days.
-const HORIZON_MONTHS = 6;
-
 /**
  * @typedef {{ id: number, media_type: 'movie' | 'tv', release_date?: string | null,
  *             first_air_date?: string | null, poster_path?: string | null,
@@ -98,55 +83,4 @@ export function groupUpcoming({ movies = [], tv = [], todayStr, horizonStr }) {
   const today = pickOutNow({ movies, tv, todayStr, seen });
   const { upcomingGrouped, upcomingDates } = groupFuture({ movies, tv, todayStr, horizonStr, seen });
   return { today, upcomingGrouped, upcomingDates };
-}
-
-/**
- * Upcoming releases, split into "today" and day-by-day groups. Filtering
- * (type/genre/kids) is deliberately left to the caller — web and mobile apply
- * it at render with the shared mediaFilters helpers, so this stays a pure data
- * hook.
- *
- * @returns {{ data: UpcomingData, loading: boolean }}
- */
-export function useUpcoming() {
-  const [data, setData] = useState(
-    /** @type {UpcomingData} */ ({ today: [], upcomingGrouped: {}, upcomingDates: [] }));
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function load() {
-      setLoading(true);
-      // Local date string, so UTC+ users (e.g. Australia) get their own "today"
-      // rather than yesterday's UTC date.
-      const todayStr = localDateStr();
-
-      const [upcomingMovRes, upcomingTVRes] = await Promise.all([
-        tmdb.getUpcoming(),
-        tmdb.getUpcomingTV(),
-      ]);
-      if (cancelled) return;
-
-      const horizonStr = (() => {
-        const d = new Date();
-        d.setMonth(d.getMonth() + HORIZON_MONTHS);
-        return dateToLocalStr(d);
-      })();
-
-      if (cancelled) return;
-      setData(groupUpcoming({
-        movies: upcomingMovRes?.results || [],
-        tv: upcomingTVRes?.results || [],
-        todayStr,
-        horizonStr,
-      }));
-      setLoading(false);
-    }
-
-    load();
-    return () => { cancelled = true; };
-  }, []);
-
-  return { data, loading };
 }
