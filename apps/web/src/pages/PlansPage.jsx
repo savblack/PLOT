@@ -6,7 +6,7 @@ import { supabase } from '@plot/core/supabase.js';
 import { usePremium } from '../hooks/usePremium.js';
 import { useTheme } from '../hooks/useTheme.js';
 import { useFreePlan } from '@plot/core/useFreePlan.js';
-import { premiumExtrasOn } from '@plot/core/freeType.js';
+import { planDate, premiumExtrasOn } from '@plot/core/freeType.js';
 import { canResubscribe } from '@plot/core/membership.js';
 // Standalone route: the .btn styles live in app.css, which only rides along on
 // App.jsx's lazy chunk. Import it here so a direct /plans load gets real buttons.
@@ -109,6 +109,10 @@ export default function PlansPage() {
   }, []);
 
   const isPremium = authState === 'signed-in' && premium.isPremium;
+  // In their 14 days of everything: Premium is on, so Free is not their plan yet.
+  const plan = freePlan.plan;
+  const inTrial = authState === 'signed-in' && !isPremium && !!plan && plan.premium !== true && !!plan.trialEndsAt && plan.trialEnded === false;
+  const trialEnds = inTrial ? planDate(plan.trialEndsAt) : '';
   // Manage subscription follows the billing relationship, as Settings does, not the entitlement.
   const canManage = authState === 'signed-in' && premium.canManage;
   // Their subscription has ended: checkout again, not only the portal (core membership.js).
@@ -161,7 +165,7 @@ export default function PlansPage() {
               <p className="plan-billed">{PLANS_PAGE.free.planNote}</p>
             </div>
             {authState === 'signed-in' ? (
-              <span className="plan-current">{isPremium ? PLANS_PAGE.free.includedWithPremium : PLANS_PAGE.free.yourCurrentPlan}</span>
+              <span className="plan-current">{isPremium ? PLANS_PAGE.free.includedWithPremium : inTrial ? PLANS_PAGE.free.afterTrial(trialEnds) : PLANS_PAGE.free.yourCurrentPlan}</span>
             ) : <Link to="/signup" className="btn btn-secondary">{PLANS_PAGE.free.getStartedFree}</Link>}
             <p className="plan-intro">{PLANS_PAGE.freeIntro}</p>
             <FeatureRows items={PLANS_PAGE.freeCard} />
@@ -187,7 +191,10 @@ export default function PlansPage() {
             ) : isPremium ? (
               <span className="plan-current">{PLANS_PAGE.free.yourCurrentPlan}</span>
             ) : (
-              <PremiumPurchaseAction premium={premium} plan={annual ? 'yearly' : 'monthly'} disabled={authState === 'loading'} />
+              <>
+                {inTrial && <span className="plan-current">{PLANS_PAGE.premium.trialOn(trialEnds)}</span>}
+                <PremiumPurchaseAction premium={premium} plan={annual ? 'yearly' : 'monthly'} disabled={authState === 'loading'} />
+              </>
             )}
             {premium.checkoutAvailable === false && (
               <>

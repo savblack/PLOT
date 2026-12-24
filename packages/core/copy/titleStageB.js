@@ -91,6 +91,9 @@ export const TITLE_STAGE_B = {
   airsOn: 'Airs on',
   inTheaters: MEDIA.inCinemas,
   noOffers: (region) => (region ? `Not streaming in ${region} yet.` : 'Not streaming yet.'),
+  // TMDB's terms ask for JustWatch to be credited where its data is shown.
+  // Same wording as the public title page (supabase/functions/title-page).
+  watchSource: 'Availability from JustWatch via TMDB. Changes over time.',
   // A chip that opens a sign-up link says where it goes.
   signUpChip: (service) => `${service}, sign up`,
 

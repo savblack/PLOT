@@ -22,6 +22,7 @@ import Icon from '../Icon.jsx';
 import KebabMenu from '../KebabMenu.jsx';
 import ReadOnlyLine from '../ReadOnlyLine.jsx';
 import SearchField from '../SearchField.jsx';
+import { MEDIA } from '@plot/core/copy/media.js';
 import './SearchStageB.css';
 
 const S = SEARCH_STAGE_B;
@@ -29,10 +30,13 @@ const KIND_ICON = { movie: 'film', tv: 'tv', anime: 'bolt', book: 'book', game: 
 const RAIL_COUNT = 8;
 const MATCH_COUNT = 5;
 
-function KindChips({ kind, counts, onKind }) {
+// `settled`: every count is in. Only then does a kind with nothing found drop out
+// (never All, never the one picked), so the row doesn't jump while results arrive.
+function KindChips({ kind, counts, settled, onKind }) {
+  const shown = SEARCH_MEDIA_KINDS.filter(id => !counts || !settled || id === 'all' || id === kind || counts[id] > 0);
   return (
     <div className="sb-chips" role="radiogroup" aria-label={S.kindsLabel}>
-      {SEARCH_MEDIA_KINDS.map(id => (
+      {shown.map(id => (
         <button key={id} type="button" role="radio" aria-checked={kind === id} className={`sb-chip${kind === id ? ' is-on' : ''}${counts ? ' sb-chip--small' : ''}`} onClick={() => onKind(id)}>
           {counts ? S.kindCount(S.kinds[id], counts[id]) : S.kinds[id]}
         </button>
@@ -49,9 +53,8 @@ function TrendingCard({ item, kind, saved, onOpen, onToggleSave, art }) {
   return (
     <li className="sb-card">
       <div className="sb-card-art">
-        <button type="button" className={`sb-cover${path ? '' : ' sb-cover--bare'}`} onClick={() => onOpen(item)} aria-label={S.open(title)}>
+        <button type="button" className={`sb-cover${path ? '' : ' sb-cover--bare'}`} onClick={() => onOpen(item)} aria-label={MEDIA.withShown(S.open(title), S.kindNames[kind])}>
           {path ? <img src={path} alt="" loading="lazy" /> : <span className="sb-cover-title">{title}</span>}
-          <span className="sb-cover-kind">{S.kindNames[kind]}</span>
         </button>
         {onToggleSave && (
           <button type="button" className={`sb-card-save${saved ? ' is-on' : ''}`} onClick={() => onToggleSave(item)} aria-pressed={saved} aria-label={saved ? S.unsave(title) : S.save(title)}>
@@ -65,7 +68,8 @@ function TrendingCard({ item, kind, saved, onOpen, onToggleSave, art }) {
   );
 }
 
-function Browse({ trending, kind, onKind, cards }) {
+// No "Browse by media" tiles: the chips above already pick the media (Savannah, 24 Dec 2026).
+function Browse({ trending, kind, cards }) {
   const [all, setAll] = useState(false);
   const shown = all ? trending.items : trending.items.slice(0, RAIL_COUNT);
   // Nothing to browse without it: the one shared message and Try again.
@@ -100,22 +104,6 @@ function Browse({ trending, kind, onKind, cards }) {
         )}
       </section>
       )}
-
-      <section className="sb-section" aria-labelledby="sb-browse">
-        <div className="sb-section-head">
-          <h2 id="sb-browse" className="sb-section-title">{S.browse}</h2>
-        </div>
-        <ul className="sb-tiles">
-          {SEARCH_MEDIA_KINDS.filter(id => id !== 'all').map(id => (
-            <li key={id}>
-              <button type="button" className={`sb-tile${kind === id ? ' is-on' : ''}`} onClick={() => onKind(id)} aria-pressed={kind === id}>
-                <Icon name={KIND_ICON[id]} size={22} />
-                <span>{S.kinds[id]}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
     </>
   );
 }
@@ -128,7 +116,7 @@ function StatusButton({ row, busy, onToggleSave }) {
   if (!onToggleSave) return null;
   const saved = row.status === 'want';
   return (
-    <button type="button" className="sb-status sb-status--want" onClick={() => onToggleSave(row.item)} disabled={busy} aria-pressed={saved} aria-label={saved ? S.unsave(title) : S.save(title)}>
+    <button type="button" className="sb-status sb-status--want" onClick={() => onToggleSave(row.item)} disabled={busy} aria-pressed={saved} aria-label={S.wantLabel(title)}>
       <Icon name="bookmark" size={14} filled={saved} />
       <span>{S.want}</span>
     </button>
@@ -157,13 +145,14 @@ function ResultRow({ row, text, busy, actions, art }) {
   ].filter(Boolean);
   return (
     <li className="sb-row">
-      <button type="button" className="sb-row-main" onClick={() => actions.onOpen(row.item)} aria-label={S.open(row.item.title)}>
+      <button type="button" className="sb-row-main" onClick={() => actions.onOpen(row.item)} aria-label={MEDIA.withShown(S.open(row.item.title), S.kindNames[row.kind], text.meta)}>
         <span className="sb-thumb">{path && <img src={path} alt="" loading="lazy" />}</span>
         <span className="sb-row-text">
-          <span className="sb-row-title">{row.item.title}</span>
+          {/* The spaces keep each part's words apart when the row is read as one string; flex layout does not draw them. */}
+          <span className="sb-row-title">{row.item.title}</span>{' '}
           <span className="sb-row-meta">
             <span className="sb-badge"><Icon name={KIND_ICON[row.kind]} size={12} />{S.kindNames[row.kind]}</span>
-            {text.meta && <span>{text.meta}</span>}
+            {text.meta && <>{' '}<span>{text.meta}</span></>}
           </span>
         </span>
       </button>
@@ -238,7 +227,7 @@ export default function SearchStageBView({ query, recent, onQuery, kind, onKind,
       <h1 className="sb-heading">{titleForView('search')}</h1>
       <SearchField value={query} onChange={onQuery} placeholder={S.placeholder} className="sb-field" autoFocus={autoFocus} />
       {readOnlyNote && <ReadOnlyLine className="read-only-line" text={readOnlyNote} />}
-      <KindChips kind={kind} counts={results && results.searched ? results.counts : null} onKind={onKind} />
+      <KindChips kind={kind} counts={results && results.searched ? results.counts : null} settled={!!results && results.searched && !results.loading} onKind={onKind} />
 
       {!results && recent?.items.length > 0 && (
         <section>
@@ -254,7 +243,7 @@ export default function SearchStageBView({ query, recent, onQuery, kind, onKind,
         </section>
       )}
       {!results ? (
-        <Browse trending={trending} kind={kind} onKind={onKind} cards={cards} />
+        <Browse trending={trending} kind={kind} cards={cards} />
       ) : (
         <>
           {lead && block}
