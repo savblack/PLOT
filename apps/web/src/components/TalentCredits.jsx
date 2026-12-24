@@ -76,7 +76,7 @@ export function TalentWork({ credits, screenCredits, openPanel, emptyText }) {
     <>
       {comingUp.length > 0 && (
         <section className="talent-section">
-          <div className="talent-section-head"><h2>{PEOPLE.person.comingUp}</h2><span>{PEOPLE.person.comingUpNote}</span></div>
+          <div className="talent-section-head"><h2>{PEOPLE.person.comingUp}</h2></div>
           <ComingUpGrid items={comingUp} openPanel={openPanel} />
         </section>
       )}

@@ -27,3 +27,11 @@ test('text after the last full stop is dropped; no full stop at all keeps the te
 test('the born-in bracket after the name still comes out', () => {
   assert.equal(shortBiography('Ana Ruiz (born 3 May 1980) is an actor. She sings.'), 'Ana Ruiz is an actor. She sings.');
 });
+
+test('no space is left before punctuation', () => {
+  assert.equal(
+    shortBiography('Ana Coleman (born 1974), known for Night Shift , is an actor . She lives in London.'),
+    'Ana Coleman, known for Night Shift, is an actor. She lives in London.',
+  );
+  assert.deepEqual(bioSentences('Coleman , known for work ; she acts . Then more !'), ['Coleman, known for work; she acts.', 'Then more!']);
+});

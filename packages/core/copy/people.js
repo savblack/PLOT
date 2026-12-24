@@ -24,7 +24,6 @@ export const PEOPLE = Object.freeze({
 
   person: Object.freeze({
     comingUp: 'Coming up',
-    comingUpNote: 'dated work, soonest first',
     allCredits: 'All credits',
   }),
 

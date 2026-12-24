@@ -8,6 +8,14 @@
 import { ActionSheetIOS } from 'react-native';
 import { COMMON } from '@plot/core/copy/common.js';
 
+// The app's own Light/Dark choice can differ from the phone's, so the sheet is
+// told which one to draw. ThemeProvider keeps this current.
+let sheetStyle: 'light' | 'dark' | undefined;
+
+export function setActionSheetStyle(style: 'light' | 'dark') {
+  sheetStyle = style;
+}
+
 export type ActionOption = { label: string; destructive?: boolean; disabled?: boolean };
 
 export function chooseAction({ title, message, options }: { title?: string; message?: string; options: ActionOption[] }): Promise<number | null> {
@@ -23,6 +31,7 @@ export function chooseAction({ title, message, options }: { title?: string; mess
         cancelButtonIndex,
         destructiveButtonIndex,
         disabledButtonIndices,
+        userInterfaceStyle: sheetStyle,
       },
       index => resolve(index >= 0 && index < cancelButtonIndex ? index : null),
     );

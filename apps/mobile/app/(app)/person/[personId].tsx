@@ -215,7 +215,6 @@ function PersonBody({ personId }: { personId: string }) {
         <View style={{ marginTop: spacing.xl }}>
           <View style={{ paddingHorizontal: spacing.xl, marginBottom: spacing.sm }}>
             <Text style={{ fontFamily: fontFamily.sansBold, fontSize: fontSize.sm, letterSpacing: 0.5, textTransform: 'uppercase', color: colors.textPrimary }}>{P.person.comingUp}</Text>
-            <Text style={{ marginTop: 2, fontFamily: fontFamily.sans, fontSize: fontSize.sm, color: colors.textSecondary }}>{P.person.comingUpNote}</Text>
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: spacing.xl, gap: spacing.md }}>
             {comingUp.map(item => (

@@ -16,6 +16,7 @@ import {
 import type { PremiumExtrasStatus } from '@plot/core/freeType.js';
 import { Palette } from '../lib/tokens';
 import { readStorage, writeStorage } from '../lib/storage';
+import { setActionSheetStyle } from '../lib/actionSheet';
 
 export type ThemePreference = ThemeMode;
 export type ResolvedTheme = 'light' | 'dark';
@@ -115,6 +116,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const mode = stored.mode;
   const resolved = themeAttributes({ family, mode }, system === 'dark').mode;
   const colors = useMemo(() => themeColors(family, resolved) as Palette, [family, resolved]);
+  useEffect(() => { setActionSheetStyle(resolved); }, [resolved]);
 
   const value = useMemo(
     () => ({

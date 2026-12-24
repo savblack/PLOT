@@ -19,12 +19,19 @@ export function creditDate(credit) {
 
 export function shortBiography(biography) {
   if (!biography) return '';
-  const cleanedBiography = biography.replace(
+  const cleanedBiography = tidySpacing(biography.replace(
     /^([^\n(]{1,160})\s+\((?=[^)]*\b(?:born|née)\b)[^)]*\)\s*/i,
     '$1 ',
-  ).trim();
+  )).trim();
   const preview = bioSentences(cleanedBiography).slice(0, 3).join(' ').trim();
   return preview || cleanedBiography;
+}
+
+// Dropping "(born 1990)" from "Coleman (born 1990), known" leaves
+// "Coleman , known": no space belongs before a comma or full stop.
+/** @param {string} text */
+function tidySpacing(text) {
+  return text.replace(/[ \t]+([,.;:!?])/g, '$1');
 }
 
 // Words that end in a dot without ending the sentence ("Dr. Smith").
@@ -39,6 +46,7 @@ const ABBREVIATIONS = new Set(['dr', 'mr', 'mrs', 'ms', 'st', 'jr', 'sr', 'vs', 
  * @returns {string[]}
  */
 export function bioSentences(text) {
+  text = tidySpacing(text);
   /** @type {string[]} */
   const out = [];
   let start = 0;
