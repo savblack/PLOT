@@ -82,7 +82,7 @@ that part no longer applies.
 | Shared copy catalog (`packages/core/copy/`) | done |
 | My Lists section system, multi-select, Top 5 folded in | done |
 | Date-watched editing in the media panel | done |
-| Discover hooks in core (`useDiscover`, `useNewReleases`, `usePlatformCharts`, `useGenres`, `useUpcoming`) | done |
+| Discover hooks in core (`useDiscover`, `useNewReleases`, `usePlatformCharts`, `useGenres`; the upcoming grouping helpers in `useUpcoming.js`) | done |
 | Mobile Discover sub-tabs: Discover · New Releases · Upcoming · Guide | done |
 | Official platform Top 10 charts on mobile | done. A Home shelf (`platforms`) on both apps since 2026-11-17; it sat on New Releases for two weeks before that |
 | Type + Genre filters on Discover / New Releases / Upcoming | done |

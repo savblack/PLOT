@@ -36,7 +36,7 @@ name: Staging SQL tests
 
 on:
   schedule:
-    - cron: '10 7 * * *'    # 07:10 UTC daily, after migration-drift (06:40)
+    - cron: '10 7 * * 1'    # 07:10 UTC Monday. Pull requests that change the tests or a migration run them too.
   workflow_dispatch: {}
   # Only what the tests read: migration SQL, the test files and their runner.
   # Daily cost and why this is not narrower: docs/ops/actions-minutes.md.

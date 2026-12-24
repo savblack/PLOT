@@ -10,6 +10,7 @@
  * platform-agnostic and testable without a live client.
  */
 import { reportActionFailure, reportDeleteAccountStarted, reportDeleteAccountFailed, FAILED_ACTIONS } from './actionFailures.js';
+import { SETTINGS_VIEW } from './copy/settingsView.js';
 
 export const DELETE_ACCOUNT_NETWORK_ERROR = 'Could not reach Plot. Check your connection and try again.';
 export const DELETE_ACCOUNT_TIMEOUT_ERROR = 'The request is taking too long. Check your connection and try again.';
@@ -41,6 +42,29 @@ export async function parseDeleteAccountError(response) {
   }
 
   return message;
+}
+
+/**
+ * The message a person sees when the server refuses or fails the delete.
+ * The server's own text is shown only for a plain refusal it wrote for people
+ * (the typed phrase did not match). Everything else gets a kind message that
+ * says the account is still there and what to do next, never a database or
+ * Stripe error.
+ * @param {{ status?: number, json: () => Promise<any>, text: () => Promise<string> }} response
+ */
+export async function deleteAccountRefusalMessage(response) {
+  const refused = SETTINGS_VIEW.deleteAccountRefused;
+  let payload = null;
+  try { payload = await response.json(); } catch { /* not JSON */ }
+  const status = response.status;
+  // The billing step (delete-account/index.ts) says so with a code. A bare 503
+  // can also come from the gateway, for an account with no subscription, so
+  // the status alone is not enough to blame billing.
+  if (payload?.code === 'billing_cancel_failed') return refused.billing;
+  if (status === 401 || status === 403) return refused.signIn;
+  if (typeof status === 'number' && status >= 500) return refused.server;
+  if (typeof payload?.error === 'string' && payload.error) return payload.error;
+  return refused.server;
 }
 
 /**
@@ -158,7 +182,7 @@ export async function deleteAccountAndSignOut({
     reportDeleteAccountFailed(reason, response.status);
     return {
       ok: false,
-      error: await parseDeleteAccountError(response),
+      error: await deleteAccountRefusalMessage(response),
     };
   }
 

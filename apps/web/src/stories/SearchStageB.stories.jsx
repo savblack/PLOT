@@ -177,8 +177,9 @@ export const BrowseByKind = {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('heading', { name: S.trending })).toBeInTheDocument();
     await expect(canvas.getByRole('button', { name: S.open('Dark Harbor') })).toBeInTheDocument();
-    // A "Browse by media" tile is the same choice as its chip.
-    await userEvent.click(canvas.getByRole('button', { name: S.kinds.anime, pressed: false }));
+    // The chips pick the media; there are no "Browse by media" tiles repeating them.
+    await expect(canvas.queryByRole('heading', { name: S.browse })).toBeNull();
+    await userEvent.click(canvas.getByRole('radio', { name: S.kinds.anime }));
     await expect(canvas.getByRole('radio', { name: S.kinds.anime })).toBeChecked();
     await expect(canvas.queryByRole('button', { name: S.open('Dark Harbor') })).toBeNull();
     await expect(canvas.getByRole('button', { name: S.open('Paper Lanterns') })).toBeInTheDocument();
@@ -196,6 +197,8 @@ export const SearchAndSave = {
     // Chips count what each would show; the rows say where the viewer stands.
     await expect(canvas.getByRole('radio', { name: S.kindCount(S.kinds.all, 4) })).toBeChecked();
     await expect(canvas.getByRole('radio', { name: S.kindCount(S.kinds.movie, 2) })).toBeInTheDocument();
+    // A media with nothing found has no chip once the counts are in.
+    await expect(canvas.queryByRole('radio', { name: S.kindCount(S.kinds.book, 0) })).toBeNull();
     await expect(canvas.getByText('2017 · Mystery')).toBeInTheDocument();
     await expect(canvas.getByText(S.watching)).toBeInTheDocument();
     await expect(canvas.getByText(S.watched)).toBeInTheDocument();

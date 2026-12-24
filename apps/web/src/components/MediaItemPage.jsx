@@ -13,6 +13,8 @@ import { useApp } from '../hooks/useApp.js';
 import { MEDIA_ITEM } from '../copy/mediaItemPage.js';
 import { FREE_PLAN } from '../copy/freePlan.js';
 import { MEDIA_PANEL } from '../copy/mediaPanel.js';
+import { COMMON } from '@plot/core/copy/common.js';
+import BackLink from './BackLink.jsx';
 import Chip, { Tag } from './Chip.jsx';
 import EmptyState from './EmptyState.jsx';
 import LoadingSpinner from './LoadingSpinner.jsx';
@@ -124,7 +126,8 @@ export function MediaItemDetail({
 
   return (
     <article className="media-item" translate="no">
-      <Link className="media-item-back" to={LIBRARY_PATH}>{MEDIA_ITEM.back}</Link>
+      {/* Reached from Search, Home, For You or Library, so it goes back to wherever the reader came from. */}
+      <BackLink to={LIBRARY_PATH} label={COMMON.back} history className="media-item-back" />
       <div className="media-item-head">
         <div className="media-item-poster">
           <div className="media-card-img">
