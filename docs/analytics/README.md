@@ -1187,8 +1187,8 @@ Names today: `/home`, `/calendar`, `/my-lists` (Library, which includes
 History since #1892; `/history` only redirects there and is not sent), `/search`,
 `/browse`, `/guide`, `/insights`, `/new-releases`, `/tonight`,
 `/notifications`, `/requests`, `/your-people`, `/profile`, `/profile-section`,
-`/settings`, `/themes`, `/app-icon`, `/home-layout`, `/my-lists-layout`,
-`/watchlist-visibility`, `/menu`, `/u/[username]`, `/person/[personId]`,
+`/settings`, `/themes`, `/app-icon`, `/home-layout`,
+`/watchlist-visibility`, `/u/[username]`, `/person/[personId]`,
 `/smart-list/[id]`, `/auth`, `/auth/callback`, `/onboarding/seed`,
 `/onboarding/services` (and `/storybook`, a development-only route). A new
 route file gets a name without any code change. The names line up with web's
