@@ -20,6 +20,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRecentSearches } from '@plot/core/useRecentSearches.js';
 import { useUnifiedSearch } from '@plot/core/useUnifiedSearch.js';
 import { describeSearchResult } from '@plot/core/search.js';
@@ -94,7 +95,7 @@ export default function SearchStageB() {
     track(EVENTS.SEARCH_PERFORMED, { mode: scope, query_length: term.length, result_count: resultCount });
   }, []);
   const { items, loading, searched } = useUnifiedSearch(query, { signedIn: !!userId, library, onSearched });
-  const recent = useRecentSearches(userId, query, searched && !loading, setQuery);
+  const recent = useRecentSearches(userId, query, searched && !loading, setQuery, AsyncStorage);
   const typing = query.trim().length > 0;
   const trending = useSearchTrending(tmdb, kind, { enabled: !typing });
 
@@ -221,7 +222,12 @@ export default function SearchStageB() {
       </ScrollView>
       {!typing && recent.items.length > 0 && (
         <View>
-          <Text style={styles.chipText} accessibilityRole="header">{S.recent}</Text>
+          <View style={[styles.sectionHead, styles.recentHead]}>
+            <Text style={styles.chipText} accessibilityRole="header">{S.recent}</Text>
+            <TouchableOpacity style={styles.seeAll} onPress={recent.clear} hitSlop={{ top: 8, bottom: 8, left: 12, right: 8 }} accessibilityRole="button" accessibilityLabel={S.clearRecentLabel}>
+              <Text style={styles.seeAllText} numberOfLines={1}>{S.clearRecent}</Text>
+            </TouchableOpacity>
+          </View>
           <ScrollView horizontal keyboardShouldPersistTaps="handled" contentContainerStyle={styles.chips}>
             {recent.items.map(text => (
               <TouchableOpacity key={text} accessibilityRole="button" style={styles.chip} onPress={() => recent.open(text)}>
@@ -431,6 +437,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   // ── Sections ──
   section: { gap: spacing.lg },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.lg },
+  recentHead: { paddingHorizontal: spacing.lg },
   sectionTitle: { flexShrink: 1, fontFamily: fontFamily.displaySemi, fontSize: 22, lineHeight: 28, letterSpacing: -0.44, color: colors.textPrimary },
   seeAll: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 32 },
   seeAllText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },

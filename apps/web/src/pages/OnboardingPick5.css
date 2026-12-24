@@ -346,7 +346,8 @@
      bar (72), the body's padding (40), the Continue box and hint (~130). */
   .p5-express { max-height: calc(100dvh - 290px); }
   .p5-express { min-height: 0; overflow-y: auto; }
-  .p5-continue-box { display: flex; flex-direction: column; gap: 10px; padding-top: 8px; }
+  /* Continue keeps the width of its label, as every button does (never full width). */
+  .p5-continue-box { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding-top: 8px; }
 }
 
 /* Two answers side by side once a tile is wide enough for both labels. */

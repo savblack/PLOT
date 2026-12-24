@@ -60,6 +60,51 @@ would close the gap, largest first:
   a month. GitHub Pro ($4 a month) raises the allowance to $18, which is 3,000
   minutes.
 
+### Measured again, 2026-12-24
+
+From the GitHub API, 24 November to 24 December 2026 (5,008 runs), counted the
+same way: each job rounded up to a minute, macOS counted ten times.
+
+- **30 days: about 13,300 minutes.** The last 7 days alone were 5,250 (112
+  merged pull requests, about 30 CI runs a day).
+- **Since the 2026-12-22 cuts (46 hours): 1,256 minutes**, about 19,500 a month
+  at that pace. CI was 672 of it (133 runs, about 5 minutes each), CodeQL 383
+  (not billed once private), Staging SQL tests 103, Supabase deploy 45, and
+  everything else under 60 together. Dependabot auto-merge and Auto-merge agent
+  fixes started 286 times and cost nothing: every run skipped at the job level.
+- **Scheduled jobs on their own** (no merges at all): about 1,350 a month, of
+  which the weekly marketing batch on macOS is about 860 (one 20 to 45 minute
+  run a week, times ten). The rest: Staging SQL tests 155, adult title health
+  120, nightly backup 75, Staging import 63, weekly storage backup 35, and the
+  weekly data syncs and reports about 25.
+- **Each merged pull request** costs about 15 to 20 minutes: 2 to 3 CI runs on
+  the pull request, one on `main` (skipped when it was level with `main`), the
+  Supabase deploy when it touches `supabase/`.
+
+So a quiet month fits only with the batch off GitHub's Mac. With the batch at
+860, about 650 minutes are left for pull requests, roughly 35 merges a month.
+With the batch on a self-hosted runner (free) or on Linux, about 1,400 are
+left, roughly 75 merges. A sprint like the week of 17 December (112 merges)
+does not fit either way.
+
+Private repositories also get smaller runners: a standard Linux runner is
+2 cores and 7 GB on a private repository, 4 cores and 16 GB on a public one
+(https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
+CI uses two Playwright workers and the build in parallel, so expect each CI
+run to take longer, and cost more minutes, after the switch. Measure the first
+private week before trusting the numbers above.
+
+Cut on 2026-12-24:
+
+- CI keeps Deno's download and type-check cache and Playwright's browser
+  between runs (`actions/cache`). The edge function typecheck took about 53
+  seconds of every run, re-downloading and re-checking all 35 functions, and
+  the browser download about 18.
+- The Staging SQL tests and the Staging import check run weekly (Monday) instead
+  of daily. Both still run on every pull request that changes what they test,
+  and Staging only changes through those pull requests. Saves about 190 a
+  month.
+
 ### What stops working on a private repository (GitHub Free)
 
 Checked on 2026-12-22 against the repository's settings and GitHub's plan

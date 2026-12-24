@@ -7,9 +7,11 @@
  * admit_catalog_search_request (20261205120000) first, and the ten-minute
  * answer cache below keeps a person typing from spending AniList's limit.
  *
- * Plot never surfaces an adult title: every request says `isAdult: false`, and
- * normalizeAnilistMedia (packages/core/mediaCatalog.js, bundled into
- * mediaCatalog.generated.js) drops any media AniList still flags as adult.
+ * Plot never surfaces pornography: every request says
+ * `genre_not_in: ["Hentai"]`, and normalizeAnilistMedia
+ * (packages/core/mediaCatalog.js, bundled into mediaCatalog.generated.js)
+ * drops any Hentai AniList still returns. AniList's isAdult flag is not used:
+ * it also marks TV series with sexual content, which Plot shows.
  */
 import { createLoadingCache } from './ttlCache.ts';
 // @ts-ignore generated JS bundle, no types
@@ -39,7 +41,7 @@ const MEDIA_FIELDS = `id idMal type format status
 
 const QUERY = `query ($search: String, $type: MediaType, $perPage: Int) {
   Page(perPage: $perPage) {
-    media(search: $search, type: $type, isAdult: false, sort: [SEARCH_MATCH, POPULARITY_DESC]) {
+    media(search: $search, type: $type, genre_not_in: ["Hentai"], sort: [SEARCH_MATCH, POPULARITY_DESC]) {
       ${MEDIA_FIELDS}
     }
   }
@@ -89,7 +91,7 @@ export async function searchAnilist(kind: AnilistKind, q: string): Promise<Item[
 
 const RECOMMENDATIONS_QUERY = `query ($ids: [Int], $per: Int) {
   Page(perPage: 10) {
-    media(id_in: $ids, isAdult: false) {
+    media(id_in: $ids, genre_not_in: ["Hentai"]) {
       id
       recommendations(sort: RATING_DESC, perPage: $per) { nodes { mediaRecommendation { ${MEDIA_FIELDS} } } }
     }
@@ -98,7 +100,7 @@ const RECOMMENDATIONS_QUERY = `query ($ids: [Int], $per: Int) {
 
 const TRENDING_QUERY = `query ($perPage: Int) {
   Page(perPage: $perPage) {
-    media(type: ANIME, isAdult: false, sort: [TRENDING_DESC]) { ${MEDIA_FIELDS} }
+    media(type: ANIME, genre_not_in: ["Hentai"], sort: [TRENDING_DESC]) { ${MEDIA_FIELDS} }
   }
 }`;
 
@@ -120,8 +122,8 @@ async function anilistPage(query: string, variables: Record<string, unknown>): P
 /**
  * AniList's recommendations for each seed (anime or manga ids; AniList ids are
  * unique across the two), best-rated first, as a map from the seed's id to its
- * items. A seed AniList does not have, or treats as adult, is simply absent.
- * Adult recommendations are dropped by normalizeAnilistMedia.
+ * items. A seed AniList does not have, or files as Hentai, is simply absent.
+ * Hentai recommendations are dropped by normalizeAnilistMedia.
  */
 export async function anilistRecommendations(ids: string[], per = 6): Promise<Map<string, Item[]>> {
   const wanted = ids.filter((id) => /^\d+$/.test(id)).map(Number);
@@ -137,7 +139,7 @@ export async function anilistRecommendations(ids: string[], per = 6): Promise<Ma
   return out;
 }
 
-/** The anime trending on AniList now. Adult titles are never asked for or kept. */
+/** The anime trending on AniList now. Hentai is never asked for or kept. */
 export async function anilistTrending(limit = 12): Promise<Item[]> {
   return (await anilistPage(TRENDING_QUERY, { perPage: limit })).map(normalizeAnilistMedia).filter(Boolean).slice(0, limit);
 }

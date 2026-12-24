@@ -130,6 +130,7 @@
  *   saved searches. Picker settings are reported as shapes (counts, booleans),
  *   not the genre ids themselves.
  * @property {() => void} [onRecentSearchOpened]
+ * @property {() => void} [onRecentSearchesCleared]
  * @property {(payload: { tmdb_id: number, media_type: string, position?: number, result_count: number }) => void} [onSearchMatchOpened]
  *   Analytics seam — a title was opened from the matches Search draws when
  *   the text reads as a request (searchMatches.js). Never the words typed.
@@ -198,6 +199,7 @@ const defaults = {
   onPrivateNote: undefined,
   onTonightPicker: undefined,
   onRecentSearchOpened: undefined,
+  onRecentSearchesCleared: undefined,
   onSearchMatchOpened: undefined,
   onEpisodeSearch: undefined,
   onAwardsShown: undefined,

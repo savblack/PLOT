@@ -147,8 +147,8 @@ report lists the failed runs of the last 7 days. What these cost in minutes is i
 | `supabase-deploy.yml` | Applies merged database changes to the live database and sends out changed server functions. | On a merge that changes `supabase/` | **Urgent email** |
 | `workers-deploy.yml` | Sends out changed Workers. | On a merge that changes a Worker | Weekly report. Cloudflare keeps running the previous version. |
 | `staging-migrate.yml` | Applies merged database changes to Staging. | On a merge that changes migrations | Weekly report |
-| `staging-tests.yml` | Runs the security and database tests on Staging. | Daily 07:10 UTC, and on pull requests that change them | Weekly report |
-| `staging-import-e2e.yml` | Uploads test import files to Staging and checks they were saved. | Daily 07:40 UTC | Weekly report |
+| `staging-tests.yml` | Runs the security and database tests on Staging. | Mondays 07:10 UTC, and on pull requests that change them | Weekly report |
+| `staging-import-e2e.yml` | Uploads test import files to Staging and checks they were saved. | Mondays 07:40 UTC | Weekly report |
 | `migration-test.yml` | Tries a pull request's database change on a scrubbed copy. | On pull requests that change migrations | Shows on the pull request |
 | `db-backup.yml` | Saves an encrypted copy of the database. | Nightly 03:17 UTC | Weekly report. `backup-heartbeat` sends the urgent email the next morning if no fresh copy is there. |
 | `storage-backup.yml` | Saves an encrypted copy of uploaded files. | Sunday 03:47 UTC | Weekly report. `backup-heartbeat` covers it the same way. |
