@@ -268,7 +268,13 @@ export function TopTenSection({ listType, title, showTitle = true, topLists, his
         );
         if (item) return <View key={rank}>{row}</View>;
         return (
-          <TouchableOpacity key={rank} onPress={() => setAddingRank(rank)} activeOpacity={0.7}>
+          <TouchableOpacity
+            key={rank}
+            onPress={() => setAddingRank(rank)}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel={`${rank}, ${rank === 1 ? CUSTOM_LISTS.topPickPrompt : CUSTOM_LISTS.topAddPrompt}`}
+          >
             {row}
           </TouchableOpacity>
         );
