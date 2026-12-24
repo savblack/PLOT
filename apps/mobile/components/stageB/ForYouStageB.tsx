@@ -264,7 +264,7 @@ function Chips({ feed, onImage, styles }: { feed: Feed; onImage: boolean; styles
       style={styles.chipsScroll}
       contentContainerStyle={styles.chips}
       accessibilityRole="radiogroup"
-      accessibilityLabel={F.mediaLabel}
+      accessibilityLabel={F.filtersLabel}
     >
       {/* All, then the kinds, as on web's phone layout. */}
       {filterChip(all)}
