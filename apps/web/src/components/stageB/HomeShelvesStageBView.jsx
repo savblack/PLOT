@@ -99,7 +99,7 @@ function OnThisDayPanel({ day }) {
       <ShelfHeader id="hs-otd" title={P.badges.onThisDay} sub={day.sub} />
       <div className="hs-panel">
         <button type="button" className="hs-poster-open" onClick={day.onOpen} aria-label={HOME_STAGE_B.forYou.open(day.title)}>
-          <Cover path={day.posterPath} title={day.title} kind={day.kind} size="w342" />
+          <Cover path={day.posterPath} title={day.title} size="w342" />
         </button>
         <div className="hs-copy">
           <p className="hb-eyebrow hb-eyebrow--accent">{day.kind}</p>
