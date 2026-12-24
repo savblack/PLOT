@@ -31,6 +31,7 @@ import ImportSourceSheet, { ImportSheet, PlexPicker, SourceTitle } from './Impor
 import Toggle from './Toggle';
 import { useDialog } from './Dialog';
 import { EmptyNote } from './EmptyState';
+import { HIDDEN_FROM_SCREEN_READER, nestedActions } from '../lib/a11y';
 
 const T = SETTINGS_VIEW.sources;
 const C = IMPORT_JOBS.card;
@@ -344,7 +345,17 @@ export default function SettingsSources({ userId, isPremium, onPremium, onFinish
                 const needsServer = src.id === 'plex' && integration?.status === 'active' && !integration.selected_server;
                 const toMatch = !status.active && status.last && status.last.review_count > 0 ? status.last : null;
                 return (
-                  <TouchableOpacity key={src.id} style={styles.row} onPress={() => setOpen(src.id)} accessibilityRole="button" accessibilityLabel={T.open(src.name)}>
+                  // One VoiceOver element per source: the row names the source
+                  // and its status, Choose server is the row's own tap, and
+                  // Finish matching is offered as a custom action.
+                  <TouchableOpacity
+                    key={src.id}
+                    style={styles.row}
+                    onPress={() => setOpen(src.id)}
+                    accessibilityRole="button"
+                    accessibilityLabel={[T.open(src.name), status.chip.text, status.line].filter(Boolean).join(', ')}
+                    {...nestedActions([!!toMatch && { name: 'finishMatching', label: T.finishMatching, onAction: () => onFinish(toMatch) }])}
+                  >
                     <ImportSourceIcon id={src.id} name={src.name} size={34} />
                     <View style={{ flex: 1, gap: 4 }}>
                       <Text style={styles.rowLabel}>{src.name}</Text>
@@ -353,8 +364,8 @@ export default function SettingsSources({ userId, isPremium, onPremium, onFinish
                         {status.line ? <Text style={styles.rowHint} numberOfLines={2}>{status.line}</Text> : null}
                       </View>
                     </View>
-                    {needsServer && <Button size="sm" label={T.chooseServer} onPress={() => setOpen(src.id)} style={styles.rowButton} />}
-                    {toMatch && <Button size="sm" label={T.finishMatching} onPress={() => onFinish(toMatch)} style={styles.rowButton} />}
+                    {needsServer && <View {...HIDDEN_FROM_SCREEN_READER}><Button size="sm" label={T.chooseServer} onPress={() => setOpen(src.id)} style={styles.rowButton} /></View>}
+                    {toMatch && <View {...HIDDEN_FROM_SCREEN_READER}><Button size="sm" label={T.finishMatching} onPress={() => onFinish(toMatch)} style={styles.rowButton} /></View>}
                     <Chevron />
                   </TouchableOpacity>
                 );

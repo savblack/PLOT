@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { addDays, datePartsInTz } from '../lib/dates.mjs';
-import { runCli, availableRunners, copyWorkerEnv, copyWorkerSandboxProfile } from '../lib/cli-runner.mjs';
+import { runCli, availableRunners, copyWorkerEnv, requireSandbox, resolveBlockedPaths, sandboxedCommand } from '../lib/cli-runner.mjs';
 import { getSupabase } from '../lib/supabase.mjs';
 import { recentSnapshots, withMovement } from '../lib/trending.mjs';
 import { lintIssue, parseIssue, renderIssueFile } from './render-issue.mjs';
@@ -66,7 +66,7 @@ export async function chartBrief() {
 }
 
 // Codex applies its own sandbox. Inside the copy-worker sandbox that second
-// sandbox-exec is not permitted, so the model cannot read the contract.
+// sandbox (sandbox-exec on macOS) is not permitted, so the model cannot read the contract.
 // This call keeps the outer sandbox, which denies the repo, and turns Codex's off.
 export function draftCodexArgs(prompt) {
   return ['exec', '--dangerously-bypass-approvals-and-sandbox', '--skip-git-repo-check', '--ephemeral', prompt];
@@ -82,11 +82,9 @@ const runDraft = (runner, prompt, { cwd, blockedPaths }) => {
     return;
   }
   console.log('\n== Draft the week (codex) ==');
-  const result = spawnSync('sandbox-exec', [
-    '-p', copyWorkerSandboxProfile(blockedPaths),
-    'codex',
-    ...draftCodexArgs(prompt),
-  ], {
+  requireSandbox();
+  const sandboxed = sandboxedCommand('codex', draftCodexArgs(prompt), resolveBlockedPaths(blockedPaths));
+  const result = spawnSync(sandboxed.command, sandboxed.args, {
     cwd,
     stdio: ['ignore', 'inherit', 'inherit'],
     env: copyWorkerEnv(process.env),

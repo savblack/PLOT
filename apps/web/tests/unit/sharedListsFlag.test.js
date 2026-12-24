@@ -32,8 +32,9 @@ test('viewing a shared list does not depend on the Watch Together flag', () => {
   const viewing = [
     ['../../src/components/ListPage.jsx', /const sharedGrid = SHOW_SHARED_LISTS &&/],
     ['../../src/components/ListSections.jsx', /const shared = SHOW_SHARED_LISTS &&/],
-    ['../../../mobile/app/(app)/my-lists.tsx', /const shared = SHOW_SHARED_LISTS &&/],
-    ['../../../mobile/app/(app)/my-lists-layout.tsx', /const hasShared = SHOW_SHARED_LISTS &&/],
+    // The iPhone's old My Lists screens (my-lists.tsx body, my-lists-layout.tsx)
+    // were deleted with the rest of the pre-Stage B screens (#2127). Its Library
+    // reads lists from AppDataContext, whose includeShared is checked above.
   ];
   for (const [file, pattern] of viewing) assert.match(read(file), pattern, file);
 });

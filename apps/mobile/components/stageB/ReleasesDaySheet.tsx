@@ -27,7 +27,8 @@ export default function ReleasesDaySheet({ day, hideKids, isSaved, onSave, onSea
   day: { key: string; label: string };
   hideKids: boolean;
   isSaved: (item: DayRelease) => boolean;
-  onSave: (item: DayRelease) => void;
+  /** Left out when the person cannot save movies and TV (free plan read-only): no Save button. */
+  onSave?: (item: DayRelease) => void;
   onSearch: () => void;
   onClose: () => void;
 }) {
@@ -64,6 +65,7 @@ export default function ReleasesDaySheet({ day, hideKids, isSaved, onSave, onSea
                 <Text style={styles.title} numberOfLines={1}>{item.title}</Text>
                 <Text style={styles.meta}>{KINDS[pickKind(item) as 'movie' | 'tv' | 'anime']}</Text>
               </View>
+              {onSave ? (
               <TouchableOpacity
                 style={[styles.save, saved && styles.saved]}
                 activeOpacity={0.85}
@@ -76,6 +78,7 @@ export default function ReleasesDaySheet({ day, hideKids, isSaved, onSave, onSea
                 <Icon name={saved ? 'check' : 'plus'} size={14} color={saved ? colors.textMuted : colors.onAccentFill} strokeWidth={2.25} />
                 <Text style={[styles.saveText, saved && styles.savedText]}>{saved ? D.saved : HOME_STAGE_B.page.save}</Text>
               </TouchableOpacity>
+              ) : null}
             </View>
           );
         })

@@ -431,9 +431,13 @@ export const loadMergedPrs = async (env, window) => {
   };
 };
 
-// Workflows that run on a Mac, which GitHub bills at ten times the Linux
-// rate (docs/ops/actions-minutes.md). Add a file here if another one moves.
-const MAC_WORKFLOWS = new Set(['.github/workflows/marketing-weekly-batch.yml']);
+// Workflows that ran on a Mac, which GitHub bills at ten times the Linux
+// rate (docs/ops/actions-minutes.md), and the date each stopped. Add a file
+// here if another one moves to a Mac. The weekly batch moved to Linux on
+// 2026-12-24; its first Linux run is the one for the week of 28 December, so
+// a run started before 27 December was on a Mac.
+const MAC_WORKFLOWS = new Map([['.github/workflows/marketing-weekly-batch.yml', '2026-12-27T00:00:00Z']]);
+const ranOnMac = (run) => MAC_WORKFLOWS.has(run.path) && run.startedAt < MAC_WORKFLOWS.get(run.path);
 const RUN_CAP_MINUTES = 120;
 
 /**
@@ -451,7 +455,7 @@ export const estimateMinutes = (runs) => {
     const ms = new Date(run.updatedAt).getTime() - new Date(run.startedAt).getTime();
     if (!Number.isFinite(ms) || ms < 0) continue;
     const minutes = Math.min(RUN_CAP_MINUTES, Math.max(1, Math.ceil(ms / 60_000)));
-    total += minutes * (MAC_WORKFLOWS.has(run.path) ? 10 : 1);
+    total += minutes * (ranOnMac(run) ? 10 : 1);
   }
   return total;
 };

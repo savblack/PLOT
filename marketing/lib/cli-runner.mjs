@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { existsSync, realpathSync } from 'node:fs';
 
 // Central place to build and validate CLI invocations for the copy worker.
 // Both d1caa11 (Claude's variadic --allowedTools swallowed the
@@ -97,6 +98,12 @@ export const buildInvocation = (name, prompt, opts = {}) => {
   return { command: runner.command, args: runner.buildArgs(prompt, opts) };
 };
 
+// The copy worker runs inside an OS sandbox on top of the scrubbed
+// environment above. The rule is the same on both platforms: everything runs as
+// normal except that the blocked paths (the repository and the folder holding
+// .env) can be neither read nor written.
+//
+// macOS (Savannah's Mac, for local runs): sandbox-exec with this profile.
 export const copyWorkerSandboxProfile = (blockedPaths = []) => [
   '(version 1)',
   '(allow default)',
@@ -106,6 +113,69 @@ export const copyWorkerSandboxProfile = (blockedPaths = []) => [
   ]),
 ].join('\n');
 
+// Linux (the GitHub runner for the weekly batch): bubblewrap. The worker sees
+// the machine as it is, except that each blocked path is covered by an empty,
+// read-only tmpfs: nothing under it can be listed, read or written.
+//
+// Linux adds one gap macOS does not have: a process can read
+// /proc/<pid>/environ of any process run by the same user, and the parent
+// node process holds the Buffer key and the database service-role key in its
+// environment. --unshare-pid with a fresh /proc means the worker sees only its
+// own processes. --new-session stops it typing into the job's terminal, and
+// --die-with-parent ends it if the batch dies. The network stays shared, as on
+// macOS: the worker has to reach the model and the web.
+export const copyWorkerBwrapArgs = (blockedPaths = []) => [
+  '--bind', '/', '/',
+  '--dev', '/dev',
+  '--proc', '/proc',
+  '--unshare-pid', '--unshare-ipc', '--unshare-uts', '--unshare-cgroup-try',
+  '--new-session', '--die-with-parent',
+  ...blockedPaths.flatMap((path) => ['--tmpfs', path, '--remount-ro', path]),
+  '--',
+];
+
+const unsupportedPlatform = (platform) => new Error(
+  `Copy workers run only inside an OS sandbox, and there is none for ${platform}. Use macOS or Linux.`,
+);
+
+const SANDBOXES = {
+  darwin: { command: 'sandbox-exec', name: 'macOS sandbox-exec' },
+  linux: { command: 'bwrap', name: 'bubblewrap (apt install bubblewrap)' },
+};
+
+// Wraps a copy-worker command in the platform's sandbox. Any other platform,
+// or a blocked path that does not exist on Linux (bubblewrap would create it
+// on the real disk as a mount point, and the worker could then create it
+// itself), is refused rather than run unsandboxed.
+export const sandboxedCommand = (command, args, blockedPaths = [], platform = process.platform) => {
+  if (platform === 'darwin') {
+    return { command: 'sandbox-exec', args: ['-p', copyWorkerSandboxProfile(blockedPaths), command, ...args] };
+  }
+  if (platform === 'linux') {
+    return { command: 'bwrap', args: [...copyWorkerBwrapArgs(blockedPaths), command, ...args] };
+  }
+  throw unsupportedPlatform(platform);
+};
+
+// Real paths, so a symlinked checkout or macOS's /tmp -> /private/tmp is
+// still the path the sandbox matches.
+export const resolveBlockedPaths = (blockedPaths = [], platform = process.platform) => blockedPaths.map((path) => {
+  if (existsSync(path)) return realpathSync(path);
+  if (platform === 'linux') throw new Error(`Blocked path ${path} does not exist. Refusing to start the copy worker.`);
+  return path;
+});
+
+// Throws unless the sandbox for this platform is installed. Called before any
+// copy worker starts.
+export const requireSandbox = (platform = process.platform) => {
+  const sandbox = SANDBOXES[platform];
+  if (!sandbox) throw unsupportedPlatform(platform);
+  if (!hasCommand(sandbox.command)) {
+    throw new Error(`Copy workers require ${sandbox.name} for filesystem isolation, and ${sandbox.command} is not installed.`);
+  }
+  return sandbox;
+};
+
 export const runCli = (label, name, prompt, opts = {}, spawnOpts = {}) => {
   const runner = getRunner(name);
   if (!hasCommand(runner.command)) {
@@ -114,13 +184,10 @@ export const runCli = (label, name, prompt, opts = {}, spawnOpts = {}) => {
   preflight(runner, opts);
   const { args } = buildInvocation(name, prompt, opts);
   const { blockedPaths = [], ...safeSpawnOpts } = spawnOpts;
-  if (process.platform !== 'darwin' || !hasCommand('sandbox-exec')) {
-    throw new Error('Copy workers require macOS sandbox-exec filesystem isolation.');
-  }
+  requireSandbox();
+  const sandboxed = sandboxedCommand(runner.command, args, resolveBlockedPaths(blockedPaths));
   console.log(`\n== ${label} (${runner.command}) ==`);
-  const result = spawnSync('sandbox-exec', [
-    '-p', copyWorkerSandboxProfile(blockedPaths), runner.command, ...args,
-  ], {
+  const result = spawnSync(sandboxed.command, sandboxed.args, {
     stdio: 'inherit',
     ...safeSpawnOpts,
     env: copyWorkerEnv(safeSpawnOpts.env),

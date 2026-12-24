@@ -15,6 +15,7 @@ import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
 import { FOR_YOU } from '@plot/core/copy/forYou.js';
 import { HOME_SETUP_TITLE_TARGET } from '@plot/core/homeStageB.js';
 import StateStageB, { StateStageBSkeleton } from './StateStageB.jsx';
+import { MEDIA } from '@plot/core/copy/media.js';
 import './HomeStageB.css';
 
 const H = HOME_STAGE_B;
@@ -199,12 +200,12 @@ function UpNextCard({ row, upNext }) {
 }
 
 // No media label on the poster: the line under the title already names it.
-export function PosterCard({ item, meta, saved, onOpen, onToggleSave }) {
+export function PosterCard({ item, kind, meta, saved, onOpen, onToggleSave }) {
   const title = item.title || item.name || '';
   return (
     <li className="hb-card">
       <div className="hb-card-art">
-        <button type="button" className="hb-card-open" onClick={() => onOpen(item)} aria-label={H.forYou.open(title)}>
+        <button type="button" className="hb-card-open" onClick={() => onOpen(item)} aria-label={MEDIA.withShown(H.forYou.open(title), kind)}>
           <Cover path={item.poster_path ?? item.posterPath} src={item.coverUrl} title={title} />
         </button>
         {onToggleSave && (

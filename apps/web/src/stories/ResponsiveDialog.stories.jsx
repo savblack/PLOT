@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { fn } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import ResponsiveDialog from '../components/ResponsiveDialog.jsx';
 import { figma } from './figma.js';
 
@@ -62,4 +62,38 @@ export default {
 export const AddToList = {
   args: { onClose: fn() },
   render: args => <AddToListExample {...args} />,
+};
+
+// Escape from a dialog whose field takes focus as it opens hands focus back to
+// the button that opened it, not to the page (WCAG 2.4.3).
+function OpenerExample() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className="btn btn-secondary btn-sm" onClick={() => setOpen(true)}>New list</button>
+      {open && (
+        <ResponsiveDialog title="New list" size="compact" onClose={() => setOpen(false)}>
+          <form className="add-list-create">
+            <label htmlFor="story-opener-name">List name</label>
+            <input id="story-opener-name" autoFocus />
+          </form>
+        </ResponsiveDialog>
+      )}
+    </>
+  );
+}
+
+export const FocusReturnsToOpener = {
+  tags: ['interaction-test'],
+  render: () => <OpenerExample />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const opener = canvas.getByRole('button', { name: 'New list' });
+    await userEvent.click(opener);
+    const page = within(canvasElement.ownerDocument.body);
+    await waitFor(() => expect(page.getByRole('textbox', { name: 'List name' })).toHaveFocus());
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(page.queryByRole('dialog')).toBeNull());
+    await expect(opener).toHaveFocus();
+  },
 };

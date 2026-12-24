@@ -36,6 +36,11 @@ export default function ResponsiveDialog({
 }) {
   const surfaceRef = useRef(null);
   const restoreFocusRef = useRef(null);
+  // Who had focus as the dialog began to open, read on the first render. By the
+  // time the open effect runs, an autofocused field inside (the name box in
+  // "New list") has already taken focus, and Escape used to send it to the page
+  // body instead of back to the button that opened the dialog (WCAG 2.4.3).
+  const openerRef = useRef(typeof document === 'undefined' ? null : document.activeElement);
   // The latest onClose, so the open effect below runs once per opening. With
   // onClose as its dependency, a parent re-rendering while the dialog was open
   // (an inline handler, a list that reloads) re-ran it and pulled focus back
@@ -49,7 +54,9 @@ export default function ResponsiveDialog({
     // over another closes alone.
     const entry = {};
     OPEN_DIALOGS.push(entry);
-    restoreFocusRef.current = document.activeElement;
+    const surface = surfaceRef.current;
+    const active = document.activeElement;
+    restoreFocusRef.current = surface?.contains(active) ? openerRef.current : active;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     // Focus moves into the dialog: onto the dialog itself, unless something
@@ -94,6 +101,10 @@ export default function ResponsiveDialog({
       if (at !== -1) OPEN_DIALOGS.splice(at, 1);
       document.removeEventListener('keydown', handleKeyDown, true);
       document.body.style.overflow = previousOverflow;
+      // Still on the page: React's development double run of this effect, not
+      // a close. Leave focus where it is (the autofocused field), or the
+      // second run would find it on the opener and park it on the surface.
+      if (surface?.isConnected) return;
       // The body means nothing held focus when it opened.
       const restore = restoreFocusRef.current;
       const usable = restore && restore !== document.body && restore.isConnected;

@@ -33,13 +33,15 @@ const BAR_LIFT = 54;
 // on artwork and use the image text tokens.
 const INK = palettes.light.imageInk;
 const SHADE = palettes.light.imageShade;
-const SCRIM_TOP = [alpha(SHADE, 0.55), alpha(SHADE, 0)] as const;
+// Strong enough under the tabs that they stay readable on bright artwork
+// (Severance's white office was the case that lost them), fading out below.
+const SCRIM_TOP = [alpha(SHADE, 0.78), alpha(SHADE, 0.5), alpha(SHADE, 0)] as const;
 const SCRIM_BOTTOM = [alpha(SHADE, 0), alpha(SHADE, 0.78), alpha(SHADE, 0.96)] as const;
 
 /** `locked` with an empty label draws the sage Premium spark alone; `spoken` names it. */
 export type FeedTab = { id: string; label: string; selected: boolean; onPress: () => void; locked?: boolean; spoken?: string };
 export type FeedAction = {
-  icon: 'check' | 'bookmark' | 'upload' | 'more' | 'close';
+  icon: 'check' | 'bookmark' | 'upload' | 'more' | 'close' | 'spark';
   label: string;
   spoken: string;
   onPress: () => void;
@@ -104,7 +106,7 @@ export default function FeedCard({
   return (
     <View style={styles.card} {...pan.panHandlers}>
       {artUri ? <Image source={{ uri: artUri }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
-      <LinearGradient colors={SCRIM_TOP} style={styles.scrimTop} pointerEvents="none" />
+      <LinearGradient colors={SCRIM_TOP} locations={[0, 0.55, 1]} style={styles.scrimTop} pointerEvents="none" />
       <LinearGradient colors={SCRIM_BOTTOM} locations={[0, 0.5, 1]} style={styles.scrimBottom} pointerEvents="none" />
 
       {/* A tap anywhere that is not a button opens the title. */}
@@ -210,7 +212,7 @@ function FeedSearch() {
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
   card: { flex: 1, backgroundColor: INK, overflow: 'hidden' },
-  scrimTop: { position: 'absolute', top: 0, left: 0, right: 0, height: 160 },
+  scrimTop: { position: 'absolute', top: 0, left: 0, right: 0, height: 190 },
   scrimBottom: { position: 'absolute', bottom: 0, left: 0, right: 0, height: '58%' },
 
   top: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', paddingLeft: spacing.lg, paddingRight: spacing.lg },
@@ -219,14 +221,14 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   tabs: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.lg, paddingLeft: spacing.lg },
   tab: { alignItems: 'flex-start', gap: 4, paddingTop: 8 },
   tabLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  tabText: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: alpha(colors.imageTextPrimary, 0.62) },
+  tabText: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: alpha(colors.imageTextPrimary, 0.78) },
   tabTextOn: { color: colors.imageTextPrimary },
   tabLine: { width: 22, height: 2, borderRadius: 1, backgroundColor: 'transparent' },
   tabLineOn: { backgroundColor: colors.imageTextPrimary },
 
   avatar: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(colors.imageInk, 0.55) },
   // The line box is the circle's height so the letter is centred in it; at 22 it sat high.
-  badge: { position: 'absolute', top: -5, right: -6, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentText },
+  badge: { position: 'absolute', top: -5, right: -6, minWidth: 18, minHeight: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentText },
   badgeText: { fontFamily: fontFamily.sansBold, fontSize: 10, lineHeight: 13, color: '#fff' },
 
   toastWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center', zIndex: 2 },
