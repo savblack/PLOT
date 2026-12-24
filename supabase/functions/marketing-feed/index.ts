@@ -34,7 +34,7 @@ import { linkArticleTitles } from '../_shared/articleTitleLinks.js';
 import { ARTICLE_TABLE_CSS, articleExcerpt, isArticleTable, isTrailerBlock, renderArticleBlock } from '../_shared/articleBody.js';
 import { selectTmdbMatch } from '../_shared/tmdbMatch.js';
 import { articleSignupPromptHtml } from '../_shared/articleSignupPrompt.js';
-import { articleBylineHtml, articleDateModified, articleJsonLd, filterIndexablePosts, isNoindexSlug } from '../_shared/articleSeo.js';
+import { articleAiNoteHtml, articleBylineHtml, articleDateModified, articleJsonLd, filterIndexablePosts, isNoindexSlug } from '../_shared/articleSeo.js';
 import { clampDescription, fitTitle } from '../_shared/seoText.ts';
 import { reportError } from '../_shared/posthogLog.ts';
 import { labelRelease } from '../_shared/countdownDate.ts';
@@ -826,6 +826,7 @@ ${head}
   .post.text-led .post-head h1 { margin-bottom: 28px; }
   .post-body p { font-size: 1.06rem; color: var(--body); margin-bottom: 24px; }
   .post-body p.lede { font-weight: 600; color: var(--ink); margin-bottom: 30px; }
+  .a-ai-note { font-size: 0.85rem; color: var(--mut); margin: 0 0 24px; }
 ${ARTICLE_TABLE_CSS}
 ${THE_WEEK_CSS}
   .endcta { display: flex; align-items: center; justify-content: space-between; gap: 32px; margin-top: 52px; padding: 28px 32px; background: var(--paper); border-radius: 20px; }
@@ -1882,6 +1883,7 @@ ${noindex ? '<meta name="robots" content="noindex,follow">\n' : ''}<meta name="d
       <div class="post-body tw">
         ${weekHtml}
       </div>
+      ${articleAiNoteHtml({ esc })}
       ${articleSignupPromptHtml({ app: APP, slug: typed.slug, placement: 'whats_on_article_end' })}
     </article>
     <div class="post-cards">
@@ -2094,6 +2096,7 @@ ${noindex ? '<meta name="robots" content="noindex,follow">\n' : ''}<meta name="d
       <div class="post-body">
         ${bodyHtml}
       </div>
+      ${articleAiNoteHtml({ esc })}
       ${titlesSection}
       ${endPrompt}
     </article>

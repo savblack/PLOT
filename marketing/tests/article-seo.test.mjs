@@ -7,6 +7,7 @@ import {
   ARTICLE_AUTHOR,
   PUBLISHER,
   WHATSON_NOINDEX_SLUGS,
+  articleAiNoteHtml,
   articleBylineHtml,
   articleDateModified,
   articleJsonLd,
@@ -201,4 +202,10 @@ test('title page JSON-LD has no aggregateRating or review or ratingValue', () =>
   const srcTs = readFileSync(join(ROOT, 'supabase/functions/title-page/index.ts'), 'utf8');
   assert.doesNotMatch(srcTs, /aggregateRating/, 'title page source must not have aggregateRating');
   assert.doesNotMatch(srcTs, /ratingValue/, 'title page source must not have ratingValue');
+});
+
+test('the AI note says AI tools help write the article, escaped', () => {
+  const html = articleAiNoteHtml({ esc });
+  assert.match(html, /^<p class="a-ai-note">Plot writes these articles with help from AI tools/);
+  assert.doesNotMatch(html, /\u2014/);
 });
