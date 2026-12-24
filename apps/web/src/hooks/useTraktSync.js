@@ -5,7 +5,8 @@ import { friendlyPremiumError } from '@plot/core/premium.js';
 import { buildTraktAuthorizeUrl, createTraktState, redirectToExternal } from '../utils/redirects.js';
 import { getConfig } from '@plot/core/config.js';
 import { track, EVENTS } from '../lib/analytics.js';
-import { emit, HISTORY_CHANGED_EVENT } from '@plot/core/events.js';
+import { emit, HISTORY_CHANGED_EVENT, LISTS_CHANGED_EVENT } from '@plot/core/events.js';
+import { traktSyncCounts, traktSyncFailed } from '@plot/core/traktSync.js';
 
 async function callTraktSync(action, body = {}) {
   const { data: { session } } = await supabase.auth.getSession();
@@ -43,17 +44,22 @@ export function useTraktSync(userId) {
     redirectToExternal(buildTraktAuthorizeUrl(clientId, createTraktState(returnTo)));
   }, []);
 
-  /* ── Sync ── */
+  /* ── Sync now: only when the person presses it, never on a timer ── */
   const sync = useCallback(async () => {
     setSyncing(true);
     setError(null);
     try {
       const result = await callTraktSync('sync');
       await loadIntegration();
-      if (!result?.queued) track(EVENTS.TRAKT_SYNCED, {});
+      if (result && !result.queued) {
+        const { imported, watchlist, pushed } = traktSyncCounts(result);
+        if (imported) emit(HISTORY_CHANGED_EVENT);
+        if (watchlist) emit(LISTS_CHANGED_EVENT);
+        track(EVENTS.TRAKT_SYNCED, { imported, watchlist, pushed });
+      }
       return result;
     } catch (e) {
-      setError(friendlyPremiumError(e.message));
+      setError(friendlyPremiumError(traktSyncFailed(e)));
       return null;
     } finally {
       setSyncing(false);

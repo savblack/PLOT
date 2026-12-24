@@ -187,15 +187,15 @@ export const SETTINGS_VIEW = {
     plexName: 'Plex',
     plexBlurb: 'One-off history import stays free.',
     traktName: 'Trakt',
-    traktBlurb: 'One-off history import stays free.',
+    traktBlurb: 'Sync your history and watchlist whenever you choose. Free.',
     simklName: 'Simkl',
     simklBlurb: 'Manually exchange watch history with Simkl',
     requestedAccessMessage: (name) => `Requested access: ${name}`,
     requested: 'Requested ✓',
     requestAccess: 'Request access',
     disconnect: 'Disconnect',
-    // Plex and Trakt stay on import wording. Simkl is the manual exchange that
-    // still uses connectedLastSynced and syncNow.
+    // Plex stays on import wording. Trakt and Simkl have a manual Sync now
+    // (free, never automatic), which uses connectedLastSynced and syncNow.
     connected: 'Connected',
     importing: IMPORT_VIEW.importing,
     connectedLastSynced: (date) => `Connected · Last synced ${date}`,

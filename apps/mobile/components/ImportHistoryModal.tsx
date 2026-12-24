@@ -35,6 +35,7 @@ import { IMPORT_VIEW } from '@plot/core/copy/importView.js';
 import { COMMON } from '@plot/core/copy/common.js';
 import ModalHeader from './ModalHeader';
 import { SETTINGS_VIEW } from '@plot/core/copy/settingsView.js';
+import { traktLastSyncedLine, traktSyncSummary } from '@plot/core/traktSync.js';
 import { clearLetterboxdImport, rememberLetterboxdImport } from '../lib/letterboxdImportPrompt';
 import { Palette, fontFamily, fontSize, spacing, radii } from '../lib/tokens';
 import { useTheme } from '../contexts/ThemeContext';
@@ -258,6 +259,10 @@ function AccountImportHistoryModal({ userId, onClose, entry = IMPORT_ENTRY_POINT
   const [documentReport, setDocumentReport] = useState([] as string[]);
   const [alreadyCount, setAlreadyCount] = useState(0);
   const [pushedCount, setPushedCount] = useState(0);
+  // Set after Trakt's Sync now finished: the done step shows this sentence.
+  const [syncSummary, setSyncSummary] = useState<string | null>(null);
+  // Which Trakt button is running ('sync' or 'import'): both share `syncing`.
+  const [traktAction, setTraktAction] = useState<'sync' | 'import' | null>(null);
   const letterboxdVisit = useRef({ active: false, uploaded: false, exportOpened: false, reported: false });
   const letterboxdLeaveToken = useRef(0);
   const letterboxdPicking = useRef(false);
@@ -513,8 +518,21 @@ function AccountImportHistoryModal({ userId, onClose, entry = IMPORT_ENTRY_POINT
     setStep('done');
   }, [connection, platform, importReport, onImported, notify]);
 
+  // Trakt's Sync now: new watches and the watchlist, when the person asks.
+  // Not an import, so it reports trakt_synced (in the hook), not the import
+  // funnel. A failure stays on this step with the hook's error, and is
+  // reported there as action_failed.
+  const handleTraktSync = useCallback(async () => {
+    setTraktAction('sync');
+    const result = await trakt.sync();
+    if (!result || result.queued) return;
+    setSyncSummary(traktSyncSummary(result));
+    setStep('done');
+  }, [trakt]);
+
   const reset = () => {
     setStep('pick-platform');
+    setSyncSummary(null);
     setPlatform(null);
     setResolved([]);
     setExistingRows([]);
@@ -571,9 +589,12 @@ function AccountImportHistoryModal({ userId, onClose, entry = IMPORT_ENTRY_POINT
             <Text style={styles.stepTitle}>{connectionName}</Text>
             <Text style={styles.stepSub}>
               {connection.isConnected
-                ? platform === 'simkl' ? IMPORT_VIEW.simklConnectedReady : IMPORT_VIEW.connectedReady(connectionName)
-                : platform === 'simkl' ? IMPORT_VIEW.simklSyncHint : IMPORT_VIEW.connectionImportHint}
+                ? platform === 'simkl' ? IMPORT_VIEW.simklConnectedReady : platform === 'trakt' ? IMPORT_VIEW.traktConnectedReady : IMPORT_VIEW.connectedReady(connectionName)
+                : platform === 'simkl' ? IMPORT_VIEW.simklSyncHint : platform === 'trakt' ? IMPORT_VIEW.traktSyncHint : IMPORT_VIEW.connectionImportHint}
             </Text>
+            {platform === 'trakt' && trakt.isConnected && (
+              <Text style={styles.lastSynced}>{traktLastSyncedLine(trakt.integration?.last_sync_at)}</Text>
+            )}
             {platform === 'plex' && (
               <View style={styles.hintBox}>
                 <Text style={styles.hintText}>{IMPORT_VIEW.plexServerRequired}</Text>
@@ -587,20 +608,39 @@ function AccountImportHistoryModal({ userId, onClose, entry = IMPORT_ENTRY_POINT
               {plexSource.selected && <Text>{TRACKING.sourceSelected}</Text>}
               {plexSource.error && <Text>{plexSource.error}</Text>}
             </View>}
-            <Button
+            {platform === 'trakt' && trakt.isConnected ? (
+              // Sync now is the everyday action. The full history import
+              // stays as a quieter second choice: it reads every watch ever
+              // logged (no watchlist), which Sync now skips once caught up.
+              <>
+                <Button
+                  variant="primary"
+                  label={trakt.syncing && traktAction === 'sync' ? COMMON.syncing : SETTINGS_VIEW.integrations.syncNow}
+                  onPress={handleTraktSync}
+                  disabled={trakt.syncing}
+                />
+                <TextLink
+                  quiet
+                  label={trakt.syncing && traktAction === 'import' ? IMPORT_VIEW.importingFrom(connectionName) : IMPORT_VIEW.importFullHistory}
+                  onPress={() => { setTraktAction('import'); void handleConnectionImport(); }}
+                  disabled={trakt.syncing}
+                  style={styles.disconnect}
+                />
+              </>
+            ) : <Button
               variant="primary"
               label={'polling' in connection && connection.polling
                 ? TRACKING.authorizing
                 : connection.syncing
                   ? IMPORT_VIEW.importingFrom(connectionName)
                   : connection.isConnected
-                    ? platform === 'simkl' ? 'Sync now' : IMPORT_VIEW.importFrom(connectionName)
+                    ? platform === 'simkl' ? SETTINGS_VIEW.integrations.syncNow : IMPORT_VIEW.importFrom(connectionName)
                     : IMPORT_VIEW.connectToImport(connectionName)}
               onPress={connection.isConnected
                 ? handleConnectionImport
                 : platform === 'plex' ? plex.startPlexAuth : platform === 'trakt' ? trakt.connect : simkl.connect}
               disabled={connection.syncing || ('polling' in connection && connection.polling) || (platform === 'plex' && connection.isConnected && !plexSource.selected)}
-            />
+            />}
             {platform === 'simkl' && connection.isConnected && (
               <TextLink quiet label="Disconnect Simkl" onPress={simkl.disconnect} style={styles.disconnect} />
             )}
@@ -740,7 +780,9 @@ function AccountImportHistoryModal({ userId, onClose, entry = IMPORT_ENTRY_POINT
             {documentReport.length > 0 && <ScrollView style={{ maxHeight: 180 }}><Text style={styles.previewTitle}>{IMPORT_VIEW.reportHeading}</Text>{documentReport.map((message, index) => <Text key={index} style={styles.previewMeta}>{message}</Text>)}</ScrollView>}
             {listResult && <Text style={styles.resolvingSub}>{listResult}</Text>}
             <Text style={styles.resolvingSub}>
-              {platform === 'simkl'
+              {syncSummary
+                ? syncSummary
+                : platform === 'simkl'
                 ? IMPORT_VIEW.simklSyncedSummary(importedCount, alreadyCount, pushedCount)
                 : platform === 'plex' || platform === 'trakt'
                   ? IMPORT_VIEW.importedSummary(importedCount, alreadyCount)
@@ -788,6 +830,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     lineHeight: 20,
   },
   disconnect: { alignSelf: 'flex-start', marginTop: spacing.lg },
+  lastSynced: { fontFamily: fontFamily.sans, fontSize: fontSize.xs, color: colors.textMuted, marginTop: -spacing.md, marginBottom: spacing.lg },
 
   platformCard: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.md,

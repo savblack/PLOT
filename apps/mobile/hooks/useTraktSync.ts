@@ -19,7 +19,8 @@ import { getConfig } from '@plot/core/config.js';
 import { friendlyPremiumError } from '@plot/core/premium.js';
 import { readStorage, removeStorage, writeStorage } from '../lib/storage';
 import { track, EVENTS } from '../lib/analytics';
-import { emit, HISTORY_CHANGED_EVENT, MEDIA_INTEGRATION_CHANGED_EVENT, on } from '@plot/core/events.js';
+import { emit, HISTORY_CHANGED_EVENT, LISTS_CHANGED_EVENT, MEDIA_INTEGRATION_CHANGED_EVENT, on } from '@plot/core/events.js';
+import { traktSyncCounts, traktSyncFailed } from '@plot/core/traktSync.js';
 
 // Custom-scheme redirect the Trakt OAuth app must allowlist. The app's scheme
 // is `plot` (app.json); the root layout's deep-link listener handles the code.
@@ -92,15 +93,21 @@ export function useTraktSync(userId: string | null | undefined) {
     Linking.openURL(`https://trakt.tv/oauth/authorize?${params}`);
   }, []);
 
+  // Sync now: only when the person presses it, never on a timer.
   const sync = useCallback(async () => {
     setSyncing(true); setError(null);
     try {
       const result = await callTraktSync('sync');
       await loadIntegration();
-      if (!result?.queued) track(EVENTS.TRAKT_SYNCED, {});
+      if (result && !result.queued) {
+        const { imported, watchlist, pushed } = traktSyncCounts(result);
+        if (imported) emit(HISTORY_CHANGED_EVENT);
+        if (watchlist) emit(LISTS_CHANGED_EVENT);
+        track(EVENTS.TRAKT_SYNCED, { imported, watchlist, pushed });
+      }
       return result;
     } catch (e) {
-      setError(friendlyPremiumError((e as Error).message));
+      setError(friendlyPremiumError(traktSyncFailed(e)));
       return null;
     } finally {
       setSyncing(false);

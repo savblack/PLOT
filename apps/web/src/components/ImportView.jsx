@@ -24,6 +24,9 @@ import {
 import LoadingSpinner from './LoadingSpinner.jsx';
 import { MEDIA } from '../copy/media.js';
 import { IMPORT_VIEW } from '../copy/importView.js';
+import { SETTINGS_VIEW } from '../copy/settingsView.js';
+import { COMMON } from '../copy/common.js';
+import { traktLastSyncedLine, traktSyncSummary } from '@plot/core/traktSync.js';
 import './ImportSourcePicker.css';
 import { useMediaSync } from '../hooks/useMediaSync.js';
 import { useTraktSync } from '../hooks/useTraktSync.js';
@@ -264,6 +267,8 @@ function AccountImportView() {
   const [importedCount, setImportedCount] = useState(0);
   const [providerLogos, setProviderLogos] = useState({});
   const [connectionResult, setConnectionResult] = useState(null);
+  // Which Trakt button is running ('sync' or 'import'): both share `syncing`.
+  const [traktAction, setTraktAction] = useState(null);
   const fileRef = useRef(null);
   const letterboxdVisit = useRef({ active: false, uploaded: false, exportOpened: false, reported: false });
   const letterboxdLeaveToken = useRef(0);
@@ -361,6 +366,7 @@ function AccountImportView() {
   };
 
   const connection = platform?.id === 'plex' ? plex : platform?.id === 'trakt' ? trakt : platform?.id === 'simkl' ? simkl : null;
+  const traktConnected = platform?.id === 'trakt' && trakt.isConnected;
 
   const handleConnect = useCallback(async () => {
     if (platform?.id === 'plex') {
@@ -390,6 +396,15 @@ function AccountImportView() {
       importReport.report('failed', { source, reason: IMPORT_FAILURE_REASONS.CONNECTION_FAILED });
     }
   }, [connection, platform, user, importReport]);
+
+  // Trakt's Sync now: new watches and the watchlist, when the person asks.
+  // Not an import, so it reports trakt_synced (in the hook), not the import
+  // funnel. A failure is reported there too, as action_failed.
+  const handleTraktSync = useCallback(async () => {
+    setConnectionResult(null);
+    const result = await trakt.sync();
+    if (result && !result.queued) setConnectionResult({ ...result, kind: 'sync' });
+  }, [trakt]);
 
   /* Step 2 → 3 → 4 */
   const handleFile = useCallback(async (files, listChoice = null) => {
@@ -614,9 +629,14 @@ function AccountImportView() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               <p style={{ fontSize: '0.82rem', lineHeight: 1.55, color: 'var(--text-muted)', margin: 0 }}>
                 {connection?.isConnected
-                  ? platform.id === 'simkl' ? IMPORT_VIEW.simklConnectedReady : IMPORT_VIEW.connectedReady(platform.name)
-                  : platform.id === 'simkl' ? IMPORT_VIEW.simklSyncHint : IMPORT_VIEW.connectionImportHint}
+                  ? platform.id === 'simkl' ? IMPORT_VIEW.simklConnectedReady : platform.id === 'trakt' ? IMPORT_VIEW.traktConnectedReady : IMPORT_VIEW.connectedReady(platform.name)
+                  : platform.id === 'simkl' ? IMPORT_VIEW.simklSyncHint : platform.id === 'trakt' ? IMPORT_VIEW.traktSyncHint : IMPORT_VIEW.connectionImportHint}
               </p>
+              {traktConnected && (
+                <p style={{ fontSize: '0.75rem', lineHeight: 1.5, color: 'var(--text-muted)', margin: 0 }}>
+                  {traktLastSyncedLine(trakt.integration?.last_sync_at)}
+                </p>
+              )}
               {platform.id === 'plex' && (
                 <p style={{ fontSize: '0.75rem', lineHeight: 1.5, color: 'var(--text-muted)', margin: 0 }}>
                   {IMPORT_VIEW.plexServerRequired}
@@ -636,11 +656,36 @@ function AccountImportView() {
               )}
               {connectionResult ? (
                 <div style={{ border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: '1rem', color: 'var(--text-primary)', fontSize: '0.88rem' }}>
-                  {platform.id === 'simkl'
-                    ? IMPORT_VIEW.simklSyncedSummary(connectionResult.importedCount || 0, connectionResult.alreadyCount || 0, connectionResult.pushedCount || 0)
-                    : IMPORT_VIEW.importedSummary(connectionResult.importedCount || 0, connectionResult.alreadyCount || 0)}
+                  {connectionResult.kind === 'sync'
+                    ? traktSyncSummary(connectionResult)
+                    : platform.id === 'simkl'
+                      ? IMPORT_VIEW.simklSyncedSummary(connectionResult.importedCount || 0, connectionResult.alreadyCount || 0, connectionResult.pushedCount || 0)
+                      : IMPORT_VIEW.importedSummary(connectionResult.importedCount || 0, connectionResult.alreadyCount || 0)}
                 </div>
-              ) : (
+              ) : null}
+              {traktConnected ? (
+                // Sync now is the everyday action. The full history import
+                // stays as a quieter second choice: it reads every watch ever
+                // logged (no watchlist), which Sync now skips once caught up.
+                <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+                  <button
+                    type="button"
+                    onClick={() => { setTraktAction('sync'); void handleTraktSync(); }}
+                    disabled={trakt.syncing}
+                    style={{ border: 0, borderRadius: 'var(--radius-md)', padding: '0.8rem 1rem', background: 'var(--accent)', color: 'white', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}
+                  >
+                    {trakt.syncing && traktAction === 'sync' ? COMMON.syncing : SETTINGS_VIEW.integrations.syncNow}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setTraktAction('import'); void handleConnectionImport(); }}
+                    disabled={trakt.syncing}
+                    style={{ border: 0, background: 'none', padding: 0, color: 'var(--text-muted)', textDecoration: 'underline', cursor: 'pointer', fontSize: '0.82rem', whiteSpace: 'nowrap' }}
+                  >
+                    {trakt.syncing && traktAction === 'import' ? IMPORT_VIEW.importingFrom(platform.name) : IMPORT_VIEW.importFullHistory}
+                  </button>
+                </div>
+              ) : !connectionResult && (
                 <button
                   type="button"
                   onClick={connection?.isConnected ? handleConnectionImport : handleConnect}
@@ -652,7 +697,7 @@ function AccountImportView() {
                     : connection?.syncing
                       ? IMPORT_VIEW.importingFrom(platform.name)
                       : connection?.isConnected
-                        ? platform.id === 'simkl' ? 'Sync now' : IMPORT_VIEW.importFrom(platform.name)
+                        ? platform.id === 'simkl' ? SETTINGS_VIEW.integrations.syncNow : IMPORT_VIEW.importFrom(platform.name)
                         : IMPORT_VIEW.connectToImport(platform.name)}
                 </button>
               )}
