@@ -58,6 +58,9 @@ export function settings(env) {
     mode: dryRun ? 'dry-run' : isOn(env.LIFECYCLE_SEND_ENABLED) ? 'send' : 'off',
     goLive: Date.parse(String(env.LIFECYCLE_GO_LIVE ?? '')),
     listId: wholeNumber(env.BREVO_LIST_ID, 0),
+    // Brevo's "PLOT Marketing Subscribers" list. Every step but the welcome
+    // goes only to contacts on it. Unset means nobody gets those steps.
+    consentListId: wholeNumber(env.BREVO_MARKETING_LIST_ID, 0),
     maxSends: wholeNumber(env.MAX_SENDS_PER_RUN, 20),
     requestBudget: wholeNumber(env.REQUEST_BUDGET, 45),
   };
@@ -95,7 +98,7 @@ export async function run(env, { now = Date.now(), fetchImpl = fetch, forceDryRu
     if (batch.length < PAGE_SIZE || contacts.length >= count) break;
   }
 
-  const plan = planRun(contacts, { now, goLive: config.goLive, steps: STEPS, maxSends: config.maxSends, sentAttribute: SENT_ATTRIBUTE });
+  const plan = planRun(contacts, { now, goLive: config.goLive, steps: STEPS, maxSends: config.maxSends, sentAttribute: SENT_ATTRIBUTE, consentListId: config.consentListId });
   const summary = {
     mode,
     ok: true,

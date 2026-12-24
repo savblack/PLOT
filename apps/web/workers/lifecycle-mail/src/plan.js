@@ -12,7 +12,11 @@
  *      contact's LIFECYCLE_SENT attribute lists the steps already sent.
  *   4. A Premium member is never sent a step that sells Premium or explains
  *      the free choice.
- *   5. One email per person per run, earliest step first. A later step that is
+ *   5. A marketing step goes only to a contact on the marketing list
+ *      (`consentListId`), the people who turned marketing email on. With the
+ *      list id missing (0) nobody gets one: fail closed. Left undefined, as
+ *      the older tests do, there is no gate.
+ *   6. One email per person per run, earliest step first. A later step that is
  *      also due waits for tomorrow (its grace allows for that).
  */
 
@@ -56,18 +60,18 @@ export function isPremium(contact) {
 }
 
 /**
- * @typedef {{ key: string, afterDays: number, graceDays: number, minHours?: number, skipPremium: boolean, templateId: number }} Step
+ * @typedef {{ key: string, afterDays: number, graceDays: number, minHours?: number, skipPremium: boolean, marketing?: boolean, templateId: number }} Step
  * @typedef {{ step: Step, daysLeft: number } | { step: null, reason: string }} Decision
  *   `daysLeft` is how many more days the step could still be sent after today.
  */
 
 /**
  * The one step this contact should be sent now, or why none.
- * @param {{ email?: string, emailBlacklisted?: boolean, createdAt?: string, attributes?: Record<string, unknown> }} contact
- * @param {{ now: number, goLive: number, steps: readonly Step[], sentAttribute?: string }} options
+ * @param {{ email?: string, emailBlacklisted?: boolean, createdAt?: string, listIds?: number[], attributes?: Record<string, unknown> }} contact
+ * @param {{ now: number, goLive: number, steps: readonly Step[], sentAttribute?: string, consentListId?: number }} options
  * @returns {Decision}
  */
-export function decide(contact, { now, goLive, steps, sentAttribute = 'LIFECYCLE_SENT' }) {
+export function decide(contact, { now, goLive, steps, sentAttribute = 'LIFECYCLE_SENT', consentListId }) {
   if (!contact?.email) return { step: null, reason: 'no-email' };
   if (contact.emailBlacklisted) return { step: null, reason: 'unsubscribed' };
   const signedUp = signupTime(contact);
@@ -79,17 +83,21 @@ export function decide(contact, { now, goLive, steps, sentAttribute = 'LIFECYCLE
   const day = Math.floor((now - signedUp) / DAY_MS);
   const sent = parseSent(contact.attributes?.[sentAttribute]);
   const premium = isPremium(contact);
+  const consented = consentListId === undefined
+    || (consentListId > 0 && Array.isArray(contact.listIds) && contact.listIds.includes(consentListId));
   let sawPremiumSkip = false;
+  let sawConsentSkip = false;
   for (const step of steps) {
     if (day < step.afterDays || day > step.afterDays + step.graceDays) continue;
     if (sent.has(step.key)) continue;
     if (step.minHours && now - signedUp < step.minHours * 3_600_000) continue;
     if (step.skipPremium && premium) { sawPremiumSkip = true; continue; }
+    if (step.marketing && !consented) { sawConsentSkip = true; continue; }
     // A step with no template yet cannot be sent. Leave it unsent, say so.
     if (!(step.templateId > 0)) return { step: null, reason: 'no-template' };
     return { step, daysLeft: step.afterDays + step.graceDays - day };
   }
-  return { step: null, reason: sawPremiumSkip ? 'premium' : 'nothing-due' };
+  return { step: null, reason: sawConsentSkip ? 'no-marketing-consent' : sawPremiumSkip ? 'premium' : 'nothing-due' };
 }
 
 /**
@@ -99,7 +107,7 @@ export function decide(contact, { now, goLive, steps, sentAttribute = 'LIFECYCLE
  * first, so a busy day defers the emails that can wait, not the ones about to
  * expire.
  * @param {Array<Parameters<typeof decide>[0]>} contacts
- * @param {{ now: number, goLive: number, steps: readonly Step[], maxSends: number, sentAttribute?: string }} options
+ * @param {{ now: number, goLive: number, steps: readonly Step[], maxSends: number, sentAttribute?: string, consentListId?: number }} options
  * @returns {{ sends: Array<{ contact: any, step: Step }>, deferred: number, skipped: Record<string, number> }}
  */
 export function planRun(contacts, { maxSends, ...options }) {

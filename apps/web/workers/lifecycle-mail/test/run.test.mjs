@@ -10,6 +10,7 @@ const baseEnv = {
   LIFECYCLE_DRY_RUN: 'false',
   LIFECYCLE_GO_LIVE: '2027-01-10T00:00:00Z',
   BREVO_LIST_ID: '4',
+  BREVO_MARKETING_LIST_ID: '7',
   BREVO_API_KEY: 'test-key',
 };
 const welcomeId = STEPS.find((step) => step.key === 'welcome').templateId;
@@ -54,7 +55,8 @@ function fakeBrevo(contacts, { failSend = () => false, failRecord = () => false,
   };
   return state;
 }
-const person = (i, over = {}) => ({ id: i, email: `reader${i}@example.com`, createdAt: new Date(signup).toISOString(), ...over });
+// Everyone here opted in to marketing email (list 7); the gate has its own test.
+const person = (i, over = {}) => ({ id: i, email: `reader${i}@example.com`, createdAt: new Date(signup).toISOString(), listIds: [4, 7], ...over });
 const quiet = () => {};
 
 test('the step table has a real Brevo template for every step', () => {
@@ -243,4 +245,11 @@ test('the manual check needs the token, never sends, and reports what a run woul
     globalThis.fetch = realFetch;
     Date.now = realNow;
   }
+});
+
+test('without marketing consent only the welcome is sent', async () => {
+  const brevo = fakeBrevo([person(1, { listIds: [4], attributes: { LIFECYCLE_SENT: 'welcome' } })]);
+  const summary = await run(baseEnv, { now: now + 2 * 86_400_000, fetchImpl: brevo.fetch, log: quiet });
+  assert.equal(summary.sent, 0);
+  assert.deepEqual(brevo.sends, []);
 });

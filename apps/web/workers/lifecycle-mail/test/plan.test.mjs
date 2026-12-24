@@ -187,3 +187,21 @@ test('the sent record keeps what was there', () => {
 test('logs show a masked address', () => {
   assert.equal(maskEmail('savannah@outlook.com'), 's***@o***.com');
 });
+
+test('with a marketing list set, only the welcome goes to people who did not opt in', () => {
+  const opts = (now, consentListId) => ({ now, goLive, steps, consentListId });
+  const had = (keys, listIds) => contact({ listIds, attributes: { LIFECYCLE_SENT: keys.join(',') } });
+  // The welcome is about the account, so it goes to everyone.
+  assert.equal(decide(contact({ listIds: [4] }), opts(at(0), 7)).step?.key, 'welcome');
+  // Day 2 needs the marketing list.
+  assert.equal(decide(had(['welcome'], [4]), opts(at(2), 7)).reason, 'no-marketing-consent');
+  assert.equal(decide(had(['welcome'], [4, 7]), opts(at(2), 7)).step?.key, 'day2');
+  // No list id (0) fails closed: nobody gets a marketing step.
+  assert.equal(decide(had(['welcome'], [4, 7]), opts(at(2), 0)).reason, 'no-marketing-consent');
+  // No listIds on the contact at all is treated as not opted in.
+  assert.equal(decide(had(['welcome']), opts(at(2), 7)).reason, 'no-marketing-consent');
+});
+
+test('every step but the welcome is a marketing step', () => {
+  assert.deepEqual(STEPS.filter((step) => !step.marketing).map((step) => step.key), ['welcome']);
+});

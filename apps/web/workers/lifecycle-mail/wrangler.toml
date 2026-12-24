@@ -44,6 +44,12 @@ LIFECYCLE_GO_LIVE = "2099-01-01T00:00:00Z"
 # Brevo's "PLOT App Users" list. notify-signup adds every new account to it.
 BREVO_LIST_ID = "4"
 
+# Brevo's "PLOT Marketing Subscribers" list (people who turned marketing email
+# on; notify-signup and profiles-changed keep it). Every step but the welcome
+# goes only to contacts on it. Fill in the id from Brevo (Contacts > Lists)
+# before the master switch goes on. Empty sends those steps to nobody.
+BREVO_MARKETING_LIST_ID = ""
+
 # Brevo's free plan allows 300 emails a day, shared with everything else Plot
 # sends through Brevo. 20 is far under that, and it is also what Cloudflare's
 # free plan can carry: a run may make 50 outside requests and each send costs
