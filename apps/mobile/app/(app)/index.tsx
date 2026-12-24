@@ -46,6 +46,7 @@ import ListRow from '../../components/ListRow';
 import { STAGE_B_ENABLED } from '../../lib/stageB';
 import HomeStageB from '../../components/stageB/HomeStageB';
 import { MEDIA } from '@plot/core/copy/media.js';
+import { HIDDEN_FROM_SCREEN_READER, nestedActions } from '../../lib/a11y';
 import { cardMetaLine } from '@plot/core/media.js';
 import { PosterCaption, posterColumnWidth } from '../../components/PosterCard';
 import EmptyState from '../../components/EmptyState';
@@ -176,7 +177,14 @@ function PosterCard({ item, onPress, saved, onSave }: {
   }
 
   return (
-    <TouchableOpacity style={[styles.card, { width: CARD_W * posterScale }]} onPress={onPress} activeOpacity={0.8} accessibilityRole="button">
+    <TouchableOpacity
+      style={[styles.card, { width: CARD_W * posterScale }]}
+      onPress={onPress}
+      activeOpacity={0.8}
+      accessibilityRole="button"
+      accessibilityLabel={[title, cardMetaLine(item)].filter(Boolean).join(', ')}
+      {...nestedActions([(!screenReadOnly || saved) && { name: 'save', label: saved ? MEDIA.removeFromWatchlist : MEDIA.saveToWatchlist, onAction: onSave }])}
+    >
       <View style={styles.cardImg}>
         {img
           ? <Image source={{ uri: img }} style={StyleSheet.absoluteFill} resizeMode="cover" />
@@ -189,6 +197,7 @@ function PosterCard({ item, onPress, saved, onSave }: {
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           accessibilityLabel={saved ? MEDIA.removeFromWatchlist : MEDIA.saveToWatchlist}
           accessibilityRole="button"
+          {...HIDDEN_FROM_SCREEN_READER}
         >
           <BookmarkGlyph saved={saved} onImage size={15} colors={colors} />
         </TouchableOpacity>}
@@ -215,7 +224,14 @@ function ChartRow({ item, rank, saved, onSave, onPress }: {
   const glow  = rank <= 10;
 
   return (
-    <TouchableOpacity style={styles.chartRow} onPress={onPress} activeOpacity={0.7} accessibilityRole="button">
+    <TouchableOpacity
+      style={styles.chartRow}
+      onPress={onPress}
+      activeOpacity={0.7}
+      accessibilityRole="button"
+      accessibilityLabel={[`${rank}. ${title}`, cardMetaLine(item)].filter(Boolean).join(', ')}
+      {...nestedActions([(!screenReadOnly || saved) && { name: 'save', label: saved ? MEDIA.removeFromWatchlist : MEDIA.saveToWatchlist, onAction: onSave }])}
+    >
       <Text style={[styles.chartRank, glow ? styles.chartRankGlow : styles.chartRankDim]}>
         {rank}
       </Text>
@@ -235,6 +251,7 @@ function ChartRow({ item, rank, saved, onSave, onPress }: {
         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         accessibilityLabel={saved ? MEDIA.removeFromWatchlist : MEDIA.saveToWatchlist}
         accessibilityRole="button"
+        {...HIDDEN_FROM_SCREEN_READER}
       >
         <BookmarkGlyph saved={saved} size={13} colors={colors} />
       </TouchableOpacity>}
@@ -262,7 +279,14 @@ function HeroCard({ item, onPress, saved, onSave, cardStyle, badge = 'TRENDING #
   const backdrop = backdropUrl(displayBackdropPath(shown)) || posterUrl(displayPosterPath(shown), 'w780');
 
   return (
-    <TouchableOpacity style={[styles.hero, cardStyle]} onPress={onPress} activeOpacity={0.9} accessibilityRole="button">
+    <TouchableOpacity
+      style={[styles.hero, cardStyle]}
+      onPress={onPress}
+      activeOpacity={0.9}
+      accessibilityRole="button"
+      accessibilityLabel={`${badge}, ${title}`}
+      {...nestedActions([(!screenReadOnly || saved) && { name: 'save', label: saved ? MEDIA.removeFromWatchlist : MEDIA.saveToWatchlist, onAction: onSave }])}
+    >
       {backdrop && (
         <Image source={{ uri: backdrop }} style={StyleSheet.absoluteFill} resizeMode="cover" />
       )}
@@ -273,6 +297,7 @@ function HeroCard({ item, onPress, saved, onSave, cardStyle, badge = 'TRENDING #
         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         accessibilityLabel={saved ? MEDIA.removeFromWatchlist : MEDIA.saveToWatchlist}
         accessibilityRole="button"
+        {...HIDDEN_FROM_SCREEN_READER}
       >
         <BookmarkGlyph saved={saved} onImage size={16} strokeWidth={2} colors={colors} />
       </TouchableOpacity>}
@@ -353,8 +378,9 @@ function PlatformSection({ platform, saved, onSave, onOpen }: {
         style={styles.platHeader}
         onPress={toggle}
         activeOpacity={0.7}
-        accessibilityLabel={open ? `Collapse ${platform.name} platform` : `Expand ${platform.name} platform`}
+        accessibilityLabel={platform.name}
         accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
       >
         <View style={styles.platHeaderLeft}>
           {logoUri
@@ -437,7 +463,14 @@ function PosterCardRanked({ item, rank, onPress, saved, onSave }: {
   const img       = posterUrl(displayPosterPath(art.apply(item)), 'w185');
 
   return (
-    <TouchableOpacity style={[styles.card, { width: CARD_W * posterScale }]} onPress={onPress} activeOpacity={0.8} accessibilityRole="button">
+    <TouchableOpacity
+      style={[styles.card, { width: CARD_W * posterScale }]}
+      onPress={onPress}
+      activeOpacity={0.8}
+      accessibilityRole="button"
+      accessibilityLabel={[title, cardMetaLine(item)].filter(Boolean).join(', ')}
+      {...nestedActions([(!screenReadOnly || saved) && { name: 'save', label: saved ? MEDIA.removeFromWatchlist : MEDIA.saveToWatchlist, onAction: onSave }])}
+    >
       <View style={styles.cardImg}>
         {img
           ? <Image source={{ uri: img }} style={StyleSheet.absoluteFill} resizeMode="cover" />
@@ -452,6 +485,7 @@ function PosterCardRanked({ item, rank, onPress, saved, onSave }: {
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           accessibilityLabel={saved ? MEDIA.removeFromWatchlist : MEDIA.saveToWatchlist}
           accessibilityRole="button"
+          {...HIDDEN_FROM_SCREEN_READER}
         >
           <BookmarkGlyph saved={saved} onImage size={15} colors={colors} />
         </TouchableOpacity>}

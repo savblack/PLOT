@@ -12,6 +12,7 @@ import { TouchableOpacity, StyleSheet } from 'react-native';
 import { IconCheck } from './icons';
 import { useTheme } from '../contexts/ThemeContext';
 import { Palette } from '../lib/tokens';
+import { HIDDEN_FROM_SCREEN_READER } from '../lib/a11y';
 
 export default function SelectCircle({
   selected, variant = 'grid', onPress, label,
@@ -33,6 +34,10 @@ export default function SelectCircle({
       accessibilityRole="checkbox"
       accessibilityState={{ checked: selected }}
       accessibilityLabel={label}
+      // Every circle sits inside a row or card that toggles the same thing and
+      // carries the selected state, and VoiceOver cannot reach a button nested
+      // in a button, so the parent is the one element announced.
+      {...HIDDEN_FROM_SCREEN_READER}
     >
       {selected && (
         <IconCheck size={size * 0.6} color="#fff" strokeWidth={3} />

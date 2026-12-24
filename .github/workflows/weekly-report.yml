@@ -9,7 +9,7 @@ name: Weekly report
 # and one query on marketing_posts. Every source fails soft, so a section that
 # cannot load says so and the email still sends.
 #
-# Linux, no dependency install, about two minutes a week. Do not move it to the
+# Linux, no dependency install, about two minutes a week. Do not move it to a
 # Mac runner: that is billed at ten times the rate.
 
 on:

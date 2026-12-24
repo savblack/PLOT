@@ -77,6 +77,7 @@ import BottomSheet from '../BottomSheet';
 import Button, { TextLink } from '../Button';
 import ComposeSheet from '../ComposeSheet';
 import { useDialog } from '../Dialog';
+import { chooseAction } from '../../lib/actionSheet';
 import EpisodeAlertsCard from '../EpisodeAlertsCard';
 import { EpisodeAlertsPromptToast } from '../EpisodeAlertsPrompt';
 import { EpisodeRatingsPageSheet, hasEpisodeRatings } from '../EpisodeRatingsSheet';
@@ -249,7 +250,7 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
   const { open: openTitle } = useMediaPanel();
   const router = useRouter();
   const art = useUserArtwork();
-  const { confirm, choose, dialog } = useDialog();
+  const { confirm, dialog } = useDialog();
   const isMovie = itemType === 'movie';
   const { details, offers: allOffers, region, certification, state, retry } = useTitleDetails(itemId, itemType);
   const name = details?.title || details?.name || '';
@@ -452,7 +453,9 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
   }
   if (status === 'watching' || status === 'watched' || status === 'dnf') menu.push({ label: T.clearStatus, destructive: true, run: () => { void clearStatus(); } });
   const openMenu = async () => {
-    const picked = await choose({ title: T.more, options: menu.map(({ label, destructive }) => ({ label, destructive })) });
+    // The system action sheet, which brings its own Cancel (the hand-drawn
+    // dialog showed two: one in its header and one under the list).
+    const picked = await chooseAction({ options: menu.map(({ label, destructive }) => ({ label, destructive })) });
     if (picked != null) menu[picked]?.run();
   };
 

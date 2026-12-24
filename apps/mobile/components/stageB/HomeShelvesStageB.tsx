@@ -40,11 +40,10 @@ import { PREMIUM_SETTINGS_PATH } from '../../lib/premium';
 import { fontFamily, fontSize, spacing } from '../../lib/tokens';
 import CustomizeHomeSheet from './CustomizeHomeSheet';
 import ReleasesDaySheet from './ReleasesDaySheet';
-import { CaughtUpCard, ImageCard, PlatformChartCard, PosterShelf, WeekStrip, type ChartPlatform, type ShelfTile } from './HomeSections';
+import { CaughtUpCard, ImageCard, PlatformChartCard, PosterShelf, WeekStrip, type CardAction, type ChartPlatform, type ShelfTile } from './HomeSections';
 
 const P = HOME_STAGE_B.page;
 
-type Row = { tmdbId: number; mediaType: 'movie' | 'tv'; title: string; posterPath: string | null; progress: number; meta: string; source?: string };
 type Item = { id: number; media_type: 'movie' | 'tv'; title?: string; name?: string; poster_path?: string | null; backdrop_path?: string | null; release_date?: string; anniversary_years?: number };
 
 type SavedItem = { id: number; tmdb_id?: number; media_type: string; title: string; poster_path?: string | null };
@@ -69,7 +68,8 @@ export default function HomeShelvesStageB({
   hideKids: boolean;
   todayStr: string;
   events: any[];
-  upNextRows: Row[];
+  /** Only counted: the caught-up card shows when nothing is up next. */
+  upNextRows: readonly unknown[];
   /** The For You card, built by Home (it owns the picks). */
   forYou: ReactNode;
   /** The Out this week shelf, built by Home. */
@@ -80,7 +80,7 @@ export default function HomeShelvesStageB({
   const router = useRouter();
   const { open: openPanel } = useMediaPanel();
   const { colors } = useTheme();
-  const { watchlist, watching, customLists, profile, userId, refreshProfile } = useAppData();
+  const { watchlist, watching, customLists, profile, userId, refreshProfile, screenReadOnly } = useAppData();
   const { data } = useDiscover({ hideKids });
   // Customize Home: the saved layout web reads too. One hook for the page and the sheet.
   const homeLayout = useHomeLayout({ userId, saved: profile?.home_layout, onPersisted: refreshProfile });
@@ -193,7 +193,11 @@ export default function HomeShelvesStageB({
           onOpen={() => open(onThisDay.id, 'movie')}
           openLabel={HOME_STAGE_B.feed.open(dayTitle)}
           actions={[
-            { icon: 'bookmark', label: P.save, spoken: HOME_STAGE_B.save(dayTitle), onPress: () => save(onThisDay, dayTitle, onThisDay.poster_path, 'home_on_this_day'), filled: watchlist.isInList(onThisDay.id) },
+            // Movies and TV are read-only on this free plan (core freeType.js
+            // screenReadOnly): no Save, as on web (#2104).
+            ...(screenReadOnly ? [] : [
+              { icon: 'bookmark', label: P.save, spoken: HOME_STAGE_B.save(dayTitle), onPress: () => save(onThisDay, dayTitle, onThisDay.poster_path, 'home_on_this_day'), filled: watchlist.isInList(onThisDay.id) },
+            ] satisfies CardAction[]),
             { icon: 'more', label: P.details, spoken: P.details, onPress: () => open(onThisDay.id, 'movie') },
             { icon: 'upload', label: P.share, spoken: P.share, onPress: () => { void share(onThisDay.id, 'movie', dayTitle); } },
           ]}
@@ -227,7 +231,9 @@ export default function HomeShelvesStageB({
                 reminders.notify(P.reminderBody(nextOut.title));
               },
             },
-            { icon: 'bookmark', label: P.save, spoken: HOME_STAGE_B.save(nextOut.title), onPress: () => save({ id: nextOut.tmdbId, media_type: nextOut.mediaType }, nextOut.title, nextOut.posterPath, 'home_calendar'), filled: watchlist.isInList(nextOut.tmdbId) },
+            ...(screenReadOnly ? [] : [
+              { icon: 'bookmark', label: P.save, spoken: HOME_STAGE_B.save(nextOut.title), onPress: () => save({ id: nextOut.tmdbId, media_type: nextOut.mediaType }, nextOut.title, nextOut.posterPath, 'home_calendar'), filled: watchlist.isInList(nextOut.tmdbId) },
+            ] satisfies CardAction[]),
             { icon: 'upload', label: P.share, spoken: P.share, onPress: () => { void share(nextOut.tmdbId, nextOut.mediaType, nextOut.title); } },
           ]}
         />
@@ -264,7 +270,7 @@ export default function HomeShelvesStageB({
           day={dayOpen}
           hideKids={hideKids}
           isSaved={item => watchlist.isInList(item.id)}
-          onSave={item => save(item, item.title, item.poster_path, 'home_calendar_day')}
+          onSave={screenReadOnly ? undefined : item => save(item, item.title, item.poster_path, 'home_calendar_day')}
           onSearch={() => { setDayOpen(null); router.push('/(app)/search' as Href); }}
           onClose={() => setDayOpen(null)}
         />

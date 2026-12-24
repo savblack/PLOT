@@ -416,6 +416,8 @@ test('minutes round each run up, count a Mac run ten times, and skip what is not
   assert.equal(estimateMinutes([run({})]), 4); // 3m10s
   assert.equal(estimateMinutes([run({ updatedAt: '2026-12-15T00:00:04Z' })]), 1);
   assert.equal(estimateMinutes([run({ path: '.github/workflows/marketing-weekly-batch.yml', updatedAt: '2026-12-15T00:22:00Z' })]), 220);
+  // The batch moved to Linux on 2026-12-24: from the 28 December week it counts once.
+  assert.equal(estimateMinutes([run({ path: '.github/workflows/marketing-weekly-batch.yml', startedAt: '2026-12-27T18:30:00Z', updatedAt: '2026-12-27T18:52:00Z' })]), 22);
   assert.equal(estimateMinutes([run({ conclusion: 'skipped' }), run({ event: 'dynamic' }), run({ status: 'in_progress' }), run({ startedAt: null })]), 0);
   // A run GitHub touched days later is not days of runner time.
   assert.equal(estimateMinutes([run({ updatedAt: '2026-12-18T00:00:00Z' })]), 120);
