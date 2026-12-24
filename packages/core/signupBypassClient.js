@@ -204,13 +204,18 @@ export function createSignupBypassClient({
    * `created: false` is the function's quiet { ok: true } for a honeypot hit
    * or a too-fast post. It looks like success on purpose.
    *
-   * @param {{ email: string, password: string, website?: string, isCurrent?: () => boolean }} opts
+   * `lifecycleEmails: false` is "Don't email me tips and updates" ticked at
+   * sign-up. The function puts it in the new account's metadata, where the
+   * profiles trigger (20261224150000) reads it. Anything else sends nothing.
+   *
+   * @param {{ email: string, password: string, website?: string, lifecycleEmails?: boolean, isCurrent?: () => boolean }} opts
    * @returns {Promise<BypassSignupSuccess | BypassSuperseded | BypassFailure>}
    */
-  const signUp = async ({ email, password, website = '', isCurrent = () => true }) => {
+  const signUp = async ({ email, password, website = '', lifecycleEmails, isCurrent = () => true }) => {
     const blocked = await prepare(isCurrent);
     if (blocked) return blocked;
-    const { data, error } = await invoke('POST', { email, password, website, formToken, ...clientField });
+    const optOut = lifecycleEmails === false ? { lifecycleEmails: false } : {};
+    const { data, error } = await invoke('POST', { email, password, website, formToken, ...clientField, ...optOut });
     if (!isCurrent()) return { ok: false, superseded: true, reason: 'superseded' };
     if (error || data?.error) {
       const { reason, status } = await readBypassFailure(error, data);

@@ -1044,6 +1044,18 @@ the same page, with `list=app` in the link. It fires `waitlist_confirmed`
 instead, also with no properties, so `newsletter_confirmed` stays the digest's
 number. A failed confirm sends the same `action_failed`.
 
+### Tips and updates by email
+
+Everyone who signs up gets the lifecycle emails unless they say no
+(`packages/core/lifecycleEmails.js`).
+
+| Event | Fires when | Properties |
+|---|---|---|
+| `lifecycle_emails_changed` | The Settings switch "Tips and updates" was saved, on either app, or a "Don't email me tips and updates" box ticked before Google or Apple sign-in was saved once the account signed in. A box ticked with an email sign-up is saved by the database, so it fires nothing; neither does an email's Unsubscribe link | `enabled`: `true` or `false`. `source`: `settings` or `signup` |
+
+A failed save sends `action_failed` with action `profile_update` and
+`fields: ['lifecycle_emails']`.
+
 ## Failed writes
 
 Error tracking above catches *thrown* errors. A Supabase write that fails does

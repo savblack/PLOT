@@ -43,9 +43,10 @@ function expectedId(key) {
 function render(dir) {
   mkdirSync(dir, { recursive: true });
   for (const email of EMAILS) {
-    // Stand-ins for the two Brevo tags, so the file reads like a real email.
+    // Stand-ins for the Brevo tags, so the file reads like a real email.
     const html = renderEmail(email)
       .replaceAll("{{ contact.FIRSTNAME | default : 'there' }}", 'there')
+      .replaceAll('{{ params.UNSUBSCRIBE_URL }}', '#unsubscribe')
       .replaceAll('{{ unsubscribe }}', '#unsubscribe');
     const file = join(dir, `${email.key}.html`);
     writeFileSync(file, html);

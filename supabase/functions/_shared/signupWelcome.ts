@@ -15,7 +15,16 @@
  * caller logs it.
  *
  * Off until BREVO_WELCOME_TEMPLATE_ID is set, so deploying this sends nothing.
+ *
+ * With `unsubscribe` (EMAIL_PREFS_SECRET is set) the send carries the signed
+ * Unsubscribe link as the UNSUBSCRIBE_URL template param, and a one-click
+ * List-Unsubscribe header (./emailUnsubscribe.js). Without it the send is the
+ * same as before 24 Dec 2026, which suits the template Brevo holds until
+ * apps/web/workers/lifecycle-mail/scripts/push-templates.mjs pushes the new
+ * footer. Set the secret before pushing (docs/ops/gtm-automations.md).
  */
+import { UNSUBSCRIBE_PARAM, unsubscribeLinks } from './emailUnsubscribe.js'
+
 const API = 'https://api.brevo.com/v3'
 // For all three requests together, not each.
 const TIMEOUT_MS = 5000
@@ -40,11 +49,13 @@ export async function sendSignupWelcome({
   apiKey,
   templateId,
   email,
+  unsubscribe,
   fetchImpl = fetch,
 }: {
   apiKey: string | undefined
   templateId: string | undefined
   email: string
+  unsubscribe?: { secret: string; functionUrl: string; appUrl: string }
   fetchImpl?: FetchLike
 }): Promise<{ result: SignupWelcomeResult; detail?: string }> {
   const id = Number(templateId)
@@ -77,7 +88,13 @@ export async function sendSignupWelcome({
       if (lookup.status !== 404) return { result: 'failed', detail: `contact lookup ${lookup.status}` }
     }
 
-    const send = await call('POST', '/smtp/email', { templateId: id, to: [{ email }], tags: ['lifecycle_welcome'] })
+    const message: Record<string, unknown> = { templateId: id, to: [{ email }], tags: ['lifecycle_welcome'] }
+    if (unsubscribe?.secret) {
+      const links = await unsubscribeLinks({ ...unsubscribe, email })
+      message.params = { [UNSUBSCRIBE_PARAM]: links.pageUrl }
+      message.headers = links.headers
+    }
+    const send = await call('POST', '/smtp/email', message)
     await send.body?.cancel()
     if (!send.ok) return { result: 'failed', detail: `send ${send.status}` }
     sent = true

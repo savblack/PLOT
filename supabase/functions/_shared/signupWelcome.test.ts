@@ -1,4 +1,5 @@
 import { sendSignupWelcome } from './signupWelcome.ts';
+import { decodeEmailParam, verifyUnsubscribeToken } from './emailUnsubscribe.js';
 
 function equal(actual: unknown, expected: unknown) {
   if (JSON.stringify(actual) !== JSON.stringify(expected)) {
@@ -82,4 +83,17 @@ Deno.test('Brevo being down never throws, and a failed send records nothing so t
 
   const broken = () => Promise.reject(new DOMException('timed out', 'TimeoutError'));
   equal(await sendSignupWelcome({ ...args, fetchImpl: broken }), { result: 'failed', detail: 'TimeoutError' });
+});
+
+Deno.test('with the secret, the welcome carries the signed Unsubscribe link and a one-click header', async () => {
+  const brevo = fakeBrevo({ attributes: {} });
+  const unsubscribe = { secret: 's3cret', functionUrl: 'https://example.supabase.co/functions/v1/email-preferences', appUrl: 'https://app.example.com' };
+  equal(await sendSignupWelcome({ ...args, unsubscribe, fetchImpl: brevo.fetchImpl }), { result: 'sent' });
+  const body = brevo.calls[1].body as { params: Record<string, string>; headers: Record<string, string> };
+  const page = new URL(body.params.UNSUBSCRIBE_URL);
+  equal(page.origin + page.pathname, 'https://app.example.com/email/unsubscribe');
+  equal(decodeEmailParam(page.searchParams.get('e') ?? ''), 'reader@example.com');
+  equal(await verifyUnsubscribeToken('s3cret', 'reader@example.com', page.searchParams.get('t') ?? ''), true);
+  equal(body.headers['List-Unsubscribe'], `<https://example.supabase.co/functions/v1/email-preferences${page.search}>`);
+  equal(body.headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click');
 });

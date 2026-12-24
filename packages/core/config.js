@@ -156,6 +156,11 @@
  *   Analytics seam — fired when a library read (watchlist, history, custom
  *   lists, series progress, favourites) fails. Kept apart from onActionFailed
  *   so failed reads never skew a failed-write rate. See reportLoadFailure.
+ * @property {(payload: { enabled: boolean, source: 'settings' | 'signup' }) => void} [onLifecycleEmailsChange]
+ *   Analytics seam — fired from lifecycleEmails.js once "Tips and updates by
+ *   email" was saved on or off: the Settings switch, or a sign-up refusal made
+ *   before Google or Apple sign-in. A refusal sent with an email sign-up is
+ *   saved by the database, not the app, and fires nothing.
  * @property {(payload: { action: 'chosen' | 'reset', kind: string, subject_type: string }) => void} [onArtworkChange]
  *   Analytics seam — fired from useUserArtwork.jsx after a custom artwork
  *   choice is saved or put back to the default. Never the file path.
@@ -211,6 +216,7 @@ const defaults = {
   onImport: undefined,
   onUndo: undefined,
   onArtworkChange: undefined,
+  onLifecycleEmailsChange: undefined,
 };
 
 let config = { ...defaults };

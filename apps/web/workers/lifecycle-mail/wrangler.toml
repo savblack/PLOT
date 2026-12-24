@@ -11,6 +11,7 @@
 #   cd apps/web/workers/lifecycle-mail
 #   npx wrangler secret put BREVO_API_KEY --config wrangler.toml    # BREVO_API_KEY in the main checkout's .env
 #   npx wrangler secret put LIFECYCLE_TOKEN --config wrangler.toml  # any long random string; gates the manual check
+#   npx wrangler secret put EMAIL_PREFS_SECRET --config wrangler.toml  # the same value as the Supabase secret of that name
 #   npx wrangler deploy --config wrangler.toml
 #
 # See what a run would do right now, without sending anything:
@@ -43,6 +44,14 @@ LIFECYCLE_GO_LIVE = "2099-01-01T00:00:00Z"
 
 # Brevo's "PLOT App Users" list. notify-signup adds every new account to it.
 BREVO_LIST_ID = "4"
+
+# Where every email's Unsubscribe link points. The one-click header posts to
+# the email-preferences edge function; the footer link opens the app's
+# /email/unsubscribe page, which asks once and then posts to the same place.
+# The link is signed with the EMAIL_PREFS_SECRET secret, and a send run stops
+# before its first email while that secret is missing.
+EMAIL_PREFS_URL = "https://mkegtssedjyqldysvzga.supabase.co/functions/v1/email-preferences"
+APP_URL = "https://app.theplot.tv"
 
 # Brevo's free plan allows 300 emails a day, shared with everything else Plot
 # sends through Brevo. 20 is far under that, and it is also what Cloudflare's

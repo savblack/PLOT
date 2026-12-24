@@ -219,6 +219,16 @@ export const SETTINGS_VIEW = {
     offHint: 'Kids and family content is hidden from Discover and More like this.',
   },
 
+  // The lifecycle emails: the welcome, then tips over the first month. On for
+  // everyone who signs up unless they said no (packages/core/lifecycleEmails.js).
+  // Same words as the sign-up box (authPage.signupEmailOptOut) and the footer
+  // of those emails, so a person can find the switch they were told about.
+  lifecycleEmails: {
+    label: 'Tips and updates',
+    onHint: "Tips to get started and occasional updates about Plot. Unsubscribe any time.",
+    offHint: "You won't get tips or updates. Emails about your account, like password resets and receipts, still arrive.",
+  },
+
   // Deliberately makes no promise about frequency — the digest is sent by hand,
   // so a stated cadence would be a promise nothing keeps.
   marketingEmails: {

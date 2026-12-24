@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker, { run, runAndReport, settings } from '../src/index.js';
 import { STEPS } from '../src/steps.js';
+import { decodeEmailParam, verifyUnsubscribeToken } from '../../../../../supabase/functions/_shared/emailUnsubscribe.js';
 
 const signup = Date.parse('2027-01-12T09:00:00Z');
 const now = signup + 3_600_000;
@@ -11,6 +12,9 @@ const baseEnv = {
   LIFECYCLE_GO_LIVE: '2027-01-10T00:00:00Z',
   BREVO_LIST_ID: '4',
   BREVO_API_KEY: 'test-key',
+  EMAIL_PREFS_SECRET: 'test-secret',
+  EMAIL_PREFS_URL: 'https://example.supabase.co/functions/v1/email-preferences',
+  APP_URL: 'https://app.example.com',
 };
 const welcomeId = STEPS.find((step) => step.key === 'welcome').templateId;
 
@@ -18,8 +22,8 @@ const welcomeId = STEPS.find((step) => step.key === 'welcome').templateId;
  * A pretend Brevo that remembers what it was told, so a second run sees the
  * first run's records, exactly as the real one would the next day.
  */
-function fakeBrevo(contacts, { failSend = () => false, failRecord = () => false, attributes = ['LIFECYCLE_SENT'] } = {}) {
-  const state = { contacts: contacts.map((c) => ({ attributes: {}, emailBlacklisted: false, ...c })), sends: [], records: [], alerts: [], calls: [] };
+function fakeBrevo(contacts, { failSend = () => false, failRecord = () => false, attributes = ['LIFECYCLE_SENT', 'LIFECYCLE_EMAILS'] } = {}) {
+  const state = { contacts: contacts.map((c) => ({ attributes: {}, emailBlacklisted: false, ...c })), sends: [], extras: [], records: [], alerts: [], calls: [] };
   state.fetch = async (url, init = {}) => {
     const { pathname, searchParams } = new URL(url);
     const method = init.method ?? 'GET';
@@ -41,6 +45,7 @@ function fakeBrevo(contacts, { failSend = () => false, failRecord = () => false,
     if (method === 'POST' && pathname === '/v3/smtp/email') {
       if (failSend(body)) return new Response('{"message":"no"}', { status: 400 });
       state.sends.push({ email: body.to[0].email, templateId: body.templateId, tags: body.tags });
+      state.extras.push({ email: body.to[0].email, params: body.params, headers: body.headers });
       return Response.json({ messageId: 'x' }, { status: 201 });
     }
     if (method === 'PUT' && pathname.startsWith('/v3/contacts/')) {
@@ -243,4 +248,50 @@ test('the manual check needs the token, never sends, and reports what a run woul
     globalThis.fetch = realFetch;
     Date.now = realNow;
   }
+});
+
+test('someone who said no to tips gets the welcome and nothing after it', async () => {
+  const brevo = fakeBrevo([person(1, { attributes: { LIFECYCLE_EMAILS: false } }), person(2)]);
+  for (const day of [0, 2, 7, 10, 14, 30]) {
+    await run(baseEnv, { now: now + day * 86_400_000, fetchImpl: brevo.fetch, log: quiet });
+  }
+  const keys = (email) => brevo.sends.filter((s) => s.email === email).map((s) => s.tags[0]);
+  assert.deepEqual(keys('reader1@example.com'), ['lifecycle_welcome']);
+  assert.deepEqual(keys('reader2@example.com'), ['lifecycle_welcome', 'lifecycle_day2', 'lifecycle_day7', 'lifecycle_day11', 'lifecycle_day15', 'lifecycle_day30']);
+});
+
+test('every email carries a signed Unsubscribe link and a one-click List-Unsubscribe header', async () => {
+  const brevo = fakeBrevo([person(1), person(2, { email: 'Mixed.Case@Example.com' })]);
+  await run(baseEnv, { now, fetchImpl: brevo.fetch, log: quiet });
+  assert.equal(brevo.extras.length, 2);
+  for (const { email, params, headers } of brevo.extras) {
+    const page = new URL(params.UNSUBSCRIBE_URL);
+    assert.equal(page.origin + page.pathname, 'https://app.example.com/email/unsubscribe');
+    assert.equal(decodeEmailParam(page.searchParams.get('e')), email.toLowerCase());
+    assert.equal(await verifyUnsubscribeToken('test-secret', email, page.searchParams.get('t')), true);
+    assert.equal(headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click');
+    const oneClick = new URL(headers['List-Unsubscribe'].replace(/^<|>$/g, ''));
+    assert.equal(oneClick.origin + oneClick.pathname, 'https://example.supabase.co/functions/v1/email-preferences');
+    assert.equal(oneClick.search, page.search);
+  }
+});
+
+test('without the secret or the link settings a send run sends nothing; a dry run still reports', async () => {
+  for (const missing of ['EMAIL_PREFS_SECRET', 'EMAIL_PREFS_URL', 'APP_URL']) {
+    const brevo = fakeBrevo([person(1)]);
+    const summary = await runAndReport({ ...baseEnv, [missing]: '' }, { now, fetchImpl: brevo.fetch, log: quiet });
+    assert.equal(summary.ok, false, missing);
+    assert.deepEqual(brevo.sends, [], missing);
+  }
+  const brevo = fakeBrevo([person(1)]);
+  const dry = await run({ ...baseEnv, EMAIL_PREFS_SECRET: '', LIFECYCLE_DRY_RUN: 'true' }, { now, fetchImpl: brevo.fetch, log: quiet });
+  assert.equal(dry.due, 1);
+});
+
+test('without the LIFECYCLE_EMAILS attribute nothing is sent, because an opt-out could not be kept', async () => {
+  const brevo = fakeBrevo([person(1)], { attributes: ['LIFECYCLE_SENT'] });
+  const summary = await runAndReport(baseEnv, { now, fetchImpl: brevo.fetch });
+  assert.equal(summary.ok, false);
+  assert.match(summary.errors[0], /LIFECYCLE_EMAILS/);
+  assert.deepEqual(brevo.sends, []);
 });

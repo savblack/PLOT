@@ -23,6 +23,12 @@
  *   BREVO_MARKETING_LIST_ID   - Brevo "PLOT Marketing Subscribers" list id (opted-in only)
  *   BREVO_WELCOME_TEMPLATE_ID - Brevo template for the welcome email. Unset sends
  *                               no welcome (see _shared/signupWelcome.ts)
+ *   EMAIL_PREFS_SECRET        - signs the welcome's Unsubscribe link and
+ *                               List-Unsubscribe header (_shared/emailUnsubscribe.js)
+ *
+ * LIFECYCLE_EMAILS on the contact is false when the person ticked "Don't email
+ * me tips and updates" at sign-up (raw_user_meta_data.lifecycle_emails), true
+ * otherwise. The lifecycle-mail Worker reads it. The welcome goes either way.
  */
 
 import { hasServiceRoleBearer } from '../_shared/internalWebhook.ts'
@@ -31,6 +37,7 @@ import { sendSignupWelcome } from '../_shared/signupWelcome.ts'
 import { signupBrevoAllowed } from '../_shared/signupBrevoGate.ts'
 import { adminClient } from '../_shared/supabaseAdmin.ts'
 import { reportError } from '../_shared/posthogLog.ts'
+import { LIFECYCLE_PREF_ATTRIBUTE } from '../_shared/emailUnsubscribe.js'
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') {
@@ -82,11 +89,15 @@ Deno.serve(async (req) => {
       // silently dropped, not stored wrong, but keep this consistent with
       // the backfill script's SIGNUP_DATE format regardless.
       const signupDate = record.created_at ? String(record.created_at).slice(0, 10) : undefined
+      // The sign-up choice. Only an explicit false turns tips off, the same
+      // rule as the profiles trigger (20261224150000).
+      const metadata = record.raw_user_meta_data as Record<string, unknown> | null | undefined
+      const tips = metadata?.lifecycle_emails !== false && metadata?.lifecycle_emails !== 'false'
 
       await upsertBrevoContact({
         apiKey: brevoKey,
         email,
-        attributes: { SIGNUP_DATE: signupDate, IS_PREMIUM: false, OPT_IN: optedIn },
+        attributes: { SIGNUP_DATE: signupDate, IS_PREMIUM: false, OPT_IN: optedIn, [LIFECYCLE_PREF_ATTRIBUTE]: tips },
         listIds,
       })
     } catch (error) {
@@ -100,10 +111,18 @@ Deno.serve(async (req) => {
   // deadline. If it fails, the daily lifecycle-mail Worker sends the welcome.
   if (brevoKey && email && Deno.env.get('BREVO_WELCOME_TEMPLATE_ID')) {
     try {
+      const prefsSecret = Deno.env.get('EMAIL_PREFS_SECRET')
       const outcome = await sendSignupWelcome({
         apiKey: brevoKey,
         templateId: Deno.env.get('BREVO_WELCOME_TEMPLATE_ID'),
         email,
+        unsubscribe: prefsSecret
+          ? {
+            secret: prefsSecret,
+            functionUrl: `${Deno.env.get('SUPABASE_URL')}/functions/v1/email-preferences`,
+            appUrl: Deno.env.get('APP_URL') || 'https://app.theplot.tv',
+          }
+          : undefined,
       })
       if (outcome.result === 'failed' || outcome.result === 'sent-not-recorded') {
         reportError('notify-signup', `Welcome email ${outcome.result}:`, outcome.detail ?? '', { userId })

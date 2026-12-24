@@ -270,6 +270,8 @@ Deno.serve(async (req) => {
     action?: string;
     confirmSignup?: boolean;
     client?: string;
+    // false: "Don't email me tips and updates" was ticked at sign-up.
+    lifecycleEmails?: boolean;
   };
   try {
     body = await req.json();
@@ -343,6 +345,9 @@ Deno.serve(async (req) => {
     email,
     password,
     email_confirm: false,
+    // The sign-up opt-out, read by the profiles trigger in
+    // 20261224150000_lifecycle_email_preference.sql. It can only turn emails off.
+    ...(body.lifecycleEmails === false ? { user_metadata: { lifecycle_emails: false } } : {}),
   });
   if (createError) {
     // An address that already has an account gets the same answer as a new

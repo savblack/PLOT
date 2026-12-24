@@ -24,16 +24,23 @@
  * `skipPremium` marks the steps that sell Premium or explain the free choice.
  * A Premium member never gets those.
  *
+ * `tips` marks the steps someone can turn off: everything after the welcome.
+ * Everyone who signs up gets the series (owner decision, 24 Dec 2026), and
+ * can say no at sign-up, in Settings ("Tips and updates") or with the
+ * Unsubscribe link in any of these emails. All three end with the contact's
+ * LIFECYCLE_EMAILS attribute set to false. The welcome is about the account
+ * just made, so it goes to everyone; it still carries the Unsubscribe link.
+ *
  * The Premium welcome is not here. It has no day: supabase/functions/
  * stripe-webhook sends it when a subscription starts.
  */
 export const STEPS = Object.freeze([
-  { key: 'welcome', afterDays: 0, graceDays: 2, minHours: 1, skipPremium: false, templateId: 15 },
-  { key: 'day2', afterDays: 2, graceDays: 2, skipPremium: false, templateId: 16 },
-  { key: 'day7', afterDays: 7, graceDays: 2, skipPremium: false, templateId: 17 },
-  { key: 'day11', afterDays: 10, graceDays: 1, skipPremium: true, templateId: 18 },
-  { key: 'day15', afterDays: 14, graceDays: 1, skipPremium: true, templateId: 19 },
-  { key: 'day30', afterDays: 30, graceDays: 5, skipPremium: false, templateId: 21 },
+  { key: 'welcome', afterDays: 0, graceDays: 2, minHours: 1, skipPremium: false, tips: false, templateId: 15 },
+  { key: 'day2', afterDays: 2, graceDays: 2, skipPremium: false, tips: true, templateId: 16 },
+  { key: 'day7', afterDays: 7, graceDays: 2, skipPremium: false, tips: true, templateId: 17 },
+  { key: 'day11', afterDays: 10, graceDays: 1, skipPremium: true, tips: true, templateId: 18 },
+  { key: 'day15', afterDays: 14, graceDays: 1, skipPremium: true, tips: true, templateId: 19 },
+  { key: 'day30', afterDays: 30, graceDays: 5, skipPremium: false, tips: true, templateId: 21 },
 ]);
 
 /** The Premium welcome's Brevo template. Read by the push script only. */
