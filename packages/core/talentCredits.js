@@ -23,9 +23,40 @@ export function shortBiography(biography) {
     /^([^\n(]{1,160})\s+\((?=[^)]*\b(?:born|née)\b)[^)]*\)\s*/i,
     '$1 ',
   ).trim();
-  const sentences = cleanedBiography.match(/[^.!?]+[.!?]+(?:\s|$)/g) || [];
-  const preview = sentences.slice(0, 3).join('').trim();
+  const preview = bioSentences(cleanedBiography).slice(0, 3).join(' ').trim();
   return preview || cleanedBiography;
+}
+
+// Words that end in a dot without ending the sentence ("Dr. Smith").
+const ABBREVIATIONS = new Set(['dr', 'mr', 'mrs', 'ms', 'st', 'jr', 'sr', 'vs', 'mt', 'no', 'vol', 'inc', 'ltd', 'co', 'corp', 'gen', 'col', 'lt', 'sgt', 'prof', 'rev', 'approx', 'etc']);
+
+/**
+ * Whole sentences only. A sentence ends at . ! or ? followed by a space (or the
+ * end), never at a dot between digits ("$1.8 billion"), after a known
+ * abbreviation ("Dr. Smith") or after initials ("U.S.", "J.K."). Text after the
+ * last full stop is dropped rather than kept as a fragment.
+ * @param {string} text
+ * @returns {string[]}
+ */
+export function bioSentences(text) {
+  /** @type {string[]} */
+  const out = [];
+  let start = 0;
+  const end = /[.!?]+["”’)]*(?=\s|$)/g;
+  let match;
+  while ((match = end.exec(text))) {
+    const stop = match.index + match[0].length;
+    const before = text.slice(start, match.index);
+    const word = (before.match(/(\S+)$/)?.[1] ?? '').replace(/^["“‘(]+/, '');
+    const isDot = match[0][0] === '.';
+    const initials = isDot && /^(?:[A-Za-z]\.)*[A-Za-z]$/.test(word);
+    const abbreviation = isDot && ABBREVIATIONS.has(word.toLowerCase());
+    if (initials || abbreviation) continue;
+    const sentence = text.slice(start, stop).trim();
+    if (sentence) out.push(sentence);
+    start = stop;
+  }
+  return out;
 }
 
 /**
