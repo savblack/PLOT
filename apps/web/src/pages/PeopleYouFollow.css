@@ -1,0 +1,20 @@
+/* People you follow (PeopleYouFollow.jsx). The shell is TalentPage.css (tp-*);
+   the list is one card of rows split by hairlines, like Notifications. */
+.pyf-list { width: 100%; max-width: 760px; box-sizing: border-box; margin: 0; padding: 4px 16px; list-style: none; border-radius: var(--radius-md); background: var(--surface); }
+.pyf-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; }
+.pyf-row + .pyf-row { border-top: 1px solid var(--border); }
+.pyf-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.pyf-open--plain { cursor: default; }
+.pyf-open:hover .pyf-name { text-decoration: underline; text-underline-offset: 3px; }
+.pyf-face { flex: none; width: 44px; height: 44px; overflow: hidden; border-radius: 50%; background: var(--surface-sunken); display: grid; place-items: center; color: var(--text-muted); font-family: var(--font-display); }
+.pyf-face img { width: 100%; height: 100%; object-fit: cover; }
+.pyf-text { min-width: 0; display: flex; flex-direction: column; }
+.pyf-name { font-size: 15px; font-weight: 600; line-height: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pyf-known { color: var(--text-muted); font-size: 13px; line-height: 18px; }
+.pyf-end { flex: none; display: flex; align-items: center; gap: 10px; }
+.pyf-action { white-space: nowrap; width: max-content; }
+.pyf-error { color: var(--text-secondary); font-size: 13px; }
+.pyf-note { margin: 0; max-width: 60ch; color: var(--text-secondary); font-size: 14px; line-height: 20px; }
+.pyf-state { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 24px 0; }
+.pyf-empty-title { margin: 0; font-weight: 600; font-size: 15px; }
+@media (min-width: 1024px) { .pyf-list { padding: 4px 20px; } }

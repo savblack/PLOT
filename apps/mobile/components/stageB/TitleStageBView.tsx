@@ -10,10 +10,12 @@ import { LinearGradient } from 'expo-linear-gradient';
 import type { TitleDetailRow, TitleEpisodeRow, TitleKind, TitleOffer, TitleStatus } from '@plot/core/titleStageB.js';
 import type { SignupLink } from '@plot/core/signupLinks.js';
 import { TITLE_STAGE_B } from '@plot/core/copy/titleStageB.js';
+import { PEOPLE as P } from '@plot/core/copy/people.js';
 import { Palette, alpha, fontFamily, fontSize, palettes, radii, spacing } from '../../lib/tokens';
 import Icon from '../Icon';
 import { IconChevronLeft } from '../icons';
 import Stars from '../Stars';
+import { FollowPill } from '../people/FollowControls';
 import { TrailerPlayer } from '../TrailerPlayer';
 
 const T = TITLE_STAGE_B;
@@ -289,17 +291,47 @@ export function Trailer({ videoKey, backdrop, styles, colors }: Common & { video
   );
 }
 
-export function DetailsTable({ rows, styles }: { rows: TitleDetailRow[]; styles: Styles }) {
+/** The directors row's actions: open the person, and a compact Follow (Premium; useFollowPerson opens the sheet for Free). */
+export type DetailPeopleActions = {
+  canFollow: boolean;
+  isFollowing: (id: number) => boolean;
+  busyId: number | null;
+  onToggle: (person: TitlePerson) => void;
+  onOpen: ((person: TitlePerson) => void) | null;
+};
+type TitlePerson = NonNullable<TitleDetailRow['people']>[number];
+
+export function DetailsTable({ rows, styles, people = null }: { rows: TitleDetailRow[]; styles: Styles; people?: DetailPeopleActions | null }) {
   return (
     <View style={styles.section}>
       <Text style={styles.h2} accessibilityRole="header">{T.details}</Text>
       <View>
-        {rows.map(row => (
+        {rows.map(row => (row.people?.length && people ? (
+          <View key={row.key} style={styles.tableRow}>
+            <Text style={styles.tableLabel}>{DETAIL_LABELS[row.key]}</Text>
+            <View style={styles.tablePeople}>
+              {row.people.map(person => (
+                <View key={person.id} style={styles.tablePerson}>
+                  {people.onOpen ? (
+                    <TouchableOpacity onPress={() => people.onOpen?.(person)} accessibilityRole="button" accessibilityLabel={P.viewLabel(person.name)} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} style={styles.tablePersonName}>
+                      <Text style={[styles.tableValue, styles.tableLink]} numberOfLines={2}>{person.name}</Text>
+                    </TouchableOpacity>
+                  ) : (
+                    <Text style={[styles.tableValue, styles.tablePersonName]} numberOfLines={2}>{person.name}</Text>
+                  )}
+                  {people.canFollow ? (
+                    <FollowPill following={people.isFollowing(person.id)} busy={people.busyId === person.id} name={person.name} onPress={() => people.onToggle(person)} />
+                  ) : null}
+                </View>
+              ))}
+            </View>
+          </View>
+        ) : (
           <View key={row.key} style={styles.tableRow} accessible>
             <Text style={styles.tableLabel}>{DETAIL_LABELS[row.key]}</Text>
             <Text style={styles.tableValue}>{row.value}</Text>
           </View>
-        ))}
+        )))}
       </View>
     </View>
   );
@@ -540,6 +572,10 @@ export const makeTitleStyles = (colors: Palette) => StyleSheet.create({
   tableRow: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.lg, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.border },
   tableLabel: { fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },
   tableValue: { flex: 1, fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: colors.textSecondary, textAlign: 'right' },
+  tablePeople: { flex: 1, alignItems: 'flex-end', gap: spacing.sm },
+  tablePerson: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: spacing.sm, maxWidth: '100%' },
+  tablePersonName: { flexShrink: 1 },
+  tableLink: { color: colors.textPrimary, textDecorationLine: 'underline' },
 
   // ── Episodes ──
   seasons: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg },

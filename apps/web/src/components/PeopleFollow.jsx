@@ -115,8 +115,10 @@ export function FollowPill({ following, busy, name, onClick, size = 'sm' }) {
   );
 }
 
-/** Follow on a person's page (board 2a), with the short explainer beside it. */
-export function PersonFollow({ person }) {
+/** Follow on a person's page (board 2a), with the short explainer beside it.
+ * `withNote={false}` leaves the explainer out where Follow sits in a page's
+ * heading row as a compact tool (TalentPage.jsx). */
+export function PersonFollow({ person, withNote = true }) {
   const f = useFollowPerson();
   const navigate = useNavigate();
   if (!f.signedIn || !person?.id || !person?.name) return null;
@@ -124,9 +126,9 @@ export function PersonFollow({ person }) {
   return (
     <div className="person-follow">
       <FollowPill following={following} busy={f.busyId === person.id} name={person.name} onClick={() => f.toggle(person)} />
-      {following
+      {withNote && (following
         ? (FOLLOWS_ENABLED && <button type="button" className="person-follow-note person-follow-link" onClick={() => navigate('/your-people')}>{P.page.title}</button>)
-        : <span className="person-follow-note">{P.explainer}</span>}
+        : <span className="person-follow-note">{P.explainer}</span>)}
       {f.failed && <span className="person-follow-note" role="alert">{P.error}</span>}
       {f.sheet}
     </div>

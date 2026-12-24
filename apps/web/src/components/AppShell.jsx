@@ -20,7 +20,9 @@ const FeedbackPanel = lazy(() => import('./SettingsView.jsx').then(module => ({ 
 // Pages that draw their own h1, so the shell does not add a second.
 // A profile's view id carries the username (u/<name>); its sub-pages keep the shell heading.
 const PROFILE_VIEW = /^u\/[^/]+$/;
-const OWN_HEADING_VIEWS = new Set(['home', 'for-you', 'search', 'calendar', 'my-lists', 'settings', 'notifications', 'history', 'smart-lists']);
+const OWN_HEADING_VIEWS = new Set(['home', 'for-you', 'search', 'calendar', 'my-lists', 'settings', 'notifications', 'history', 'smart-lists', 'settings/people']);
+// A person's page draws its name as its h1 (TalentPage.jsx).
+const PERSON_VIEW = /^person\/\d+$/;
 
 export default function AppShell({ currentView, navigateTo, children, profile, user, panelOpen }) {
   const navigate = useNavigate();
@@ -137,7 +139,7 @@ export default function AppShell({ currentView, navigateTo, children, profile, u
       <main className="app-main animate-in" ref={mainRef}>
         <div className="app-main-inner">
           {/* These pages draw their own h1. */}
-          {!isListDetail && !OWN_HEADING_VIEWS.has(currentView) && !PROFILE_VIEW.test(currentView || '') && <h1 className="app-page-heading">{desktopTitle}</h1>}
+          {!isListDetail && !OWN_HEADING_VIEWS.has(currentView) && !PROFILE_VIEW.test(currentView || '') && !PERSON_VIEW.test(currentView || '') && <h1 className="app-page-heading">{desktopTitle}</h1>}
           {children}
         </div>
       </main>

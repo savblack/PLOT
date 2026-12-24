@@ -18,6 +18,7 @@ const WEB_ROUTES = [
   ['browse', 'BROWSE_ENABLED'],
   ['settings/themes', 'CUSTOM_LOOKS_ENABLED'],
   ['your-people', 'FOLLOWS_ENABLED'],
+  ['settings/people', 'PERSON_ALERTS_ENABLED'],
 ];
 
 test('web: each hidden page is routed through its switch, and off means Home', () => {
@@ -39,6 +40,7 @@ const MOBILE_SCREENS = [
   ['u/[username]/index.tsx', 'PUBLIC_PROFILES_ENABLED'],
   ['profile-section.tsx', 'PUBLIC_PROFILES_ENABLED'],
   ['your-people.tsx', 'FOLLOWS_ENABLED'],
+  ['people-you-follow.tsx', 'PERSON_ALERTS_ENABLED'],
   ['requests.tsx', 'FOLLOWS_ENABLED'],
   ['themes.tsx', 'CUSTOM_LOOKS_ENABLED'],
   ['app-icon.tsx', 'CUSTOM_LOOKS_ENABLED'],

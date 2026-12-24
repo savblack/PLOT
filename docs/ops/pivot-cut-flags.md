@@ -202,6 +202,19 @@ Following people and their alerts came back without the server job. What runs:
   (reason `alerts`).
 - The People group in Settings stays hidden: its Manage row opens Your people
   (`FOLLOWS_ENABLED`) and its shows list is season-ready alerts.
+- Since 24 Dec 2026 directors count everywhere: a person's page lists the films
+  they directed and the series they created (`dedupedScreenCredits` in
+  `packages/core/talentCredits.js`), and the Director row on a film's page opens
+  each director and has a compact Follow (`people` on `titleDetailRows`).
+- **People you follow** (24 Dec 2026): a row in Settings, Preferences
+  (`settingsStageBGroups`, `following`), opens a list of the actors and directors
+  someone follows with photo, name and Unfollow (web `/settings/people`,
+  `apps/web/src/pages/PeopleYouFollow.jsx`; iPhone
+  `apps/mobile/app/(app)/people-you-follow.tsx`; shared list `followingList` in
+  `packages/core/usePeopleFollows.js`). Both are gated by `PERSON_ALERTS_ENABLED`.
+  A Free account that follows nobody sees "Premium" on the row and gets the
+  upgrade sheet; a lapsed account that still follows people gets the list, with
+  a note, so it can unfollow.
 
 ### Tests
 

@@ -116,4 +116,16 @@ export const PEOPLE = Object.freeze({
     /** @param {number} n */
     count: (n) => `${n}`,
   }),
+
+  // The People you follow page (Settings), web and iPhone.
+  followList: Object.freeze({
+    /** @param {string} name */
+    unfollowLabel: (name) => `Unfollow ${name}`,
+    empty: 'You’re not following anyone yet.',
+    emptyHint: 'Open an actor or director and press Follow. When they have something new, it shows in Notifications.',
+    // A Free or lapsed account that still follows people: unfollowing always works.
+    lapsed: 'Following new people is part of Premium. You can still unfollow anyone here.',
+    loadFailed: 'Couldn’t load the people you follow. Try again.',
+    tryAgain: 'Try again',
+  }),
 });

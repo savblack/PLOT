@@ -37,7 +37,6 @@ function Preview({ feed = FEED, requests = [], loading = false }) {
         onApprove={(id) => { setPending(rows => rows.filter(row => row.follower_id !== id)); setNote(`approved ${id}`); }}
         onDecline={(id) => { setPending(rows => rows.filter(row => row.follower_id !== id)); setNote(`declined ${id}`); }}
         onAlerts={() => setNote('alerts')}
-        onBack={() => setNote('went back')}
         art={noArt}
       />
       <p role="status" style={{ position: 'absolute', left: -9999 }}>{note}</p>

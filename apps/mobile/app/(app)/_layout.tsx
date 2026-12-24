@@ -200,6 +200,7 @@ function TabsLayout() {
       <Tabs.Screen name="person/[personId]" options={{ href: null }} />
       <Tabs.Screen name="browse" options={{ href: null }} />
       <Tabs.Screen name="your-people" options={{ href: null }} />
+      <Tabs.Screen name="people-you-follow" options={{ href: null }} />
       {/* Stage B's fifth tab (StageBTabsLayout below). Off the bar here; the
           route itself goes Home while STAGE_B_ENABLED is off. */}
       <Tabs.Screen name="for-you" options={{ href: null }} />
@@ -223,7 +224,7 @@ const STAGE_B_HIDDEN = [
   'history', 'menu', 'search', 'profile', 'new-releases', 'u/[username]', 'insights', 'settings',
   'requests', 'notifications', 'tonight', 'watchlist-visibility', 'themes', 'home-layout',
   'my-lists-layout', 'app-icon', 'smart-list/[id]', 'smart-lists', 'media/[id]', 'profile-section',
-  'person/[personId]', 'browse', 'your-people',
+  'person/[personId]', 'browse', 'your-people', 'people-you-follow',
 ];
 
 // Four tabs on the phone (Savannah, 18 Dec 2026). Search is at the top of every

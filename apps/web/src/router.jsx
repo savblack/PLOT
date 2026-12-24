@@ -6,7 +6,7 @@ import LoadingSpinner from './components/LoadingSpinner.jsx';
 import { SHOW_PRICING_PAGE } from './launchFeatures.js';
 import {
   BROWSE_ENABLED, CUSTOM_LOOKS_ENABLED, FOLLOWS_ENABLED, INSIGHTS_ENABLED,
-  MEDIA_CATALOG_ENABLED, NEW_RELEASES_PAGE_ENABLED, PUBLIC_PROFILES_ENABLED, TALENT_PAGES_ENABLED,
+  MEDIA_CATALOG_ENABLED, NEW_RELEASES_PAGE_ENABLED, PERSON_ALERTS_ENABLED, PUBLIC_PROFILES_ENABLED, TALENT_PAGES_ENABLED,
 } from '@plot/core/features.js';
 import {
   loadHomeStageB, loadLibraryStageB, loadCalendarStageB, loadSearchStageB, loadListPage,
@@ -42,6 +42,7 @@ const MediaItemPage = lazy(() => import('./components/MediaItemPage.jsx'));
 const ListPage      = lazy(loadListPage);
 const SearchStageB = lazy(loadSearchStageB);
 const ThemesGallery = lazy(() => import('./components/ThemesGallery.jsx'));
+const PeopleYouFollow = lazy(() => import('./pages/PeopleYouFollow.jsx'));
 const YourPeopleView = lazy(() => import('./components/YourPeopleView.jsx'));
 
 // Standalone pages
@@ -172,6 +173,7 @@ const router = createBrowserRouter([
       { path: 'browse',   element: gated(BROWSE_ENABLED, <BrowsePage />) },
       { path: 'settings', element: wrap(<SettingsStageB />) },
       { path: 'settings/themes', element: gated(CUSTOM_LOOKS_ENABLED, <ThemesGallery />) },
+      { path: 'settings/people', element: gated(PERSON_ALERTS_ENABLED, <PeopleYouFollow />) },
       // Follow requests live on the Notifications page now (17 Sep 2026).
       { path: 'requests', element: <Navigate to={FOLLOWS_ENABLED ? '/notifications' : '/home'} replace /> },
       { path: 'notifications', element: wrap(<NotificationsStageB />) },

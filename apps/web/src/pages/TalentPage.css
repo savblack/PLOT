@@ -1,3 +1,36 @@
-.talent-page { max-width: 760px; margin: 0 auto; padding: 1.25rem 1rem 3rem; }
-.talent-page--loading { min-height: 50vh; display: grid; place-content: center; text-align: center; }
-.talent-back { margin-bottom: 1rem; }
+/* A person's page (TalentPage.jsx). The page shell of Library and
+   Notifications: the same width, top spacing, heading and back chevron.
+   Phone first; the 1024px step matches LibraryStageB.css. */
+.tp-page { box-sizing: border-box; width: 100%; max-width: 1200px; margin: 0 auto; padding: 8px 0 48px; display: flex; flex-direction: column; gap: 16px; color: var(--text-primary); }
+.tp-page--loading { min-height: 50vh; display: grid; place-content: center; }
+.tp-page :is(button):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tp-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.tp-title { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.tp-heading { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 30px; line-height: 34px; letter-spacing: -0.025em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tp-back { flex: none; display: grid; place-items: center; width: 36px; height: 36px; margin-left: -7px; padding: 0; border: none; border-radius: 50%; background: none; color: var(--text-primary); cursor: pointer; }
+.tp-back:hover { background: var(--surface-raised); }
+/* The shared chevron points right; back is the same drawing turned round. */
+.tp-back svg { transform: rotate(180deg); }
+.tp-tools { flex: none; display: flex; align-items: center; }
+.tp-tools .person-follow { margin-top: 0; flex-wrap: nowrap; }
+
+.tp-intro { display: flex; align-items: flex-start; gap: 16px; }
+.tp-portrait { flex: none; width: 96px; aspect-ratio: 2 / 3; overflow: hidden; border-radius: var(--radius-md); background: var(--surface-raised); }
+.tp-portrait img, .tp-portrait span { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; object-fit: cover; }
+.tp-portrait span { color: var(--text-muted); font-family: var(--font-display); font-size: 2.5rem; }
+.tp-about { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.tp-kicker { color: var(--text-muted); font-size: 12px; font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase; }
+.tp-meta { margin: 0; color: var(--text-secondary); font-size: 14px; line-height: 20px; }
+.tp-bio { max-width: 65ch; margin: 4px 0 0; color: var(--text-secondary); font-size: 15px; line-height: 24px; white-space: pre-line; }
+/* The credits grid is four columns for the narrow panel (TalentCredits.css). On
+   the full-width page it fills the row like Library's poster grid, so one
+   coming-up title is a poster, not a quarter of the screen. */
+.tp-page .talent-credits-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 20px 12px; }
+
+@media (min-width: 1024px) {
+  .tp-page { padding-top: 16px; gap: 24px; }
+  .tp-heading { font-size: 44px; line-height: 48px; }
+  .tp-intro { gap: 24px; }
+  .tp-portrait { width: 140px; }
+  .tp-page .talent-credits-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 24px 16px; }
+}

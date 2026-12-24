@@ -88,6 +88,19 @@ async function load(userId) {
   try { await inflight; } finally { inflight = null; }
 }
 /**
+ * The People you follow page (Settings, web and iPhone): one row per person,
+ * by name, with what they are known for as TMDB words it ("Acting", "Directing").
+ * @param {Follow[]} follows
+ * @returns {Array<{ id: number, name: string, profilePath: string | null, knownFor: string | null }>}
+ */
+export function followingList(follows) {
+  return [...(follows ?? [])]
+    .filter(f => typeof f?.tmdb_person_id === 'number' && f.name)
+    .sort((a, b) => a.name.localeCompare(b.name) || a.tmdb_person_id - b.tmdb_person_id)
+    .map(f => ({ id: f.tmdb_person_id, name: f.name, profilePath: f.profile_path ?? null, knownFor: f.known_for ?? null }));
+}
+
+/**
  * Ask the server to fill people_feed for someone just followed, so Your
  * people shows their work straight away. Resolves to the number of titles
  * (and seasons) dated today or later, or null when it could not tell.
@@ -164,6 +177,8 @@ export function usePeopleFollows(userId) {
   return {
     follows,
     loading: !!userId && !(mine && snapshot.loaded),
+    failed: mine && snapshot.failed,
+    retry: () => { if (userId && !inflight) load(userId); },
     isFollowing: (/** @type {number} */ id) => ids.has(id),
     follow,
     unfollow,

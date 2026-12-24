@@ -74,7 +74,8 @@ export function titleDateLabel(value) {
   return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-/** @typedef {{ key: 'director' | 'runtime' | 'released', value: string }} TitleDetailRow */
+/** @typedef {{ key: 'director' | 'runtime' | 'released', value: string, people?: Array<{ id: number, name: string, profile_path: string | null, known_for_department: string }> }} TitleDetailRow
+ * `people` (director only): the directors as TMDB gave them, so each can be opened and followed. */
 
 /**
  * The Details table. The frames draw it for a movie only: a show has its
@@ -88,7 +89,14 @@ export function titleDetailRows(details, mediaType) {
   /** @type {TitleDetailRow[]} */
   const rows = [];
   const directors = [...new Set((details.credits?.crew ?? []).filter(person => person?.job === 'Director' && person.name).map(person => person.name))].slice(0, 3);
-  if (directors.length) rows.push({ key: 'director', value: directors.join(', ') });
+  if (directors.length) {
+    // Each director with a TMDB id can be opened and followed from the row.
+    const people = directors.flatMap(name => {
+      const person = (details.credits?.crew ?? []).find(p => p?.job === 'Director' && p.name === name && typeof p.id === 'number');
+      return person ? [{ id: person.id, name, profile_path: person.profile_path ?? null, known_for_department: 'Directing' }] : [];
+    });
+    rows.push({ key: 'director', value: directors.join(', '), ...(people.length ? { people } : {}) });
+  }
   const runtime = runtimeLabel(details.runtime);
   if (runtime) rows.push({ key: 'runtime', value: runtime });
   const released = titleDateLabel(details.release_date);

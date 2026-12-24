@@ -28,6 +28,19 @@ export function shortBiography(biography) {
   return preview || cleanedBiography;
 }
 
+/**
+ * Everything a person is known for on screen, newest first, one card per
+ * title: their acting, and the films they directed or the series they created
+ * (so a director's page is not empty). A crew credit carries `job` ('Director'
+ * or 'Creator') where an acting credit carries `character`. Acting wins when
+ * someone both acts in and directs a title, as the panel always showed it.
+ * @param {{ cast?: any[], crew?: any[] } | null | undefined} credits
+ */
+export function dedupedScreenCredits(credits) {
+  const making = (credits?.crew || []).filter(credit => (credit.media_type === 'movie' && credit.job === 'Director') || (credit.media_type === 'tv' && credit.job === 'Creator'));
+  return dedupedActingCredits([...(credits?.cast || []), ...making]);
+}
+
 export function dedupedActingCredits(cast) {
   const seen = new Set();
   return (cast || [])

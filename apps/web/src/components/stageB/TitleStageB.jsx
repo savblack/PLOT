@@ -11,7 +11,7 @@ import { markMediaAsWatched, moveSavedShowToWatching } from '@plot/core/mediaSta
 import { offersFromTmdb, networksFromDetails, regionDisplayName } from '@plot/core/availability.js';
 import { signupLinkFor, signupLinkClickProps } from '@plot/core/signupLinks.js';
 import { movieGuide, tvGuide } from '@plot/core/parentalGuide.js';
-import { SEASON_READY_ALERTS_ENABLED } from '@plot/core/features.js';
+import { SEASON_READY_ALERTS_ENABLED, TALENT_PAGES_ENABLED } from '@plot/core/features.js';
 import { showStreamingArrivalAsk } from '@plot/core/useStreamingAlerts.js';
 import { useEpisodeWatches } from '@plot/core/useEpisodeWatches.js';
 import { getLastSeasonNumber, isSeriesComplete } from '@plot/core/watchingProgress.js';
@@ -38,6 +38,7 @@ import { SeasonReadyAlert } from '../PremiumAlertButtons.jsx';
 import StreamingAlertsCard from '../StreamingAlertsCard.jsx';
 import StreamingArrivalAsk from '../StreamingArrivalAsk.jsx';
 import TitleStageBView, { TitleListsDialog, TitleReviewDialog } from './TitleStageBView.jsx';
+import { useFollowPerson } from '../../hooks/useFollowPerson.jsx';
 
 const T = TITLE_STAGE_B;
 const NO_SERVICES = [];
@@ -108,6 +109,7 @@ function useSeasonEpisodes(tvId, season) {
 export default function TitleStageB({ itemId, itemType, initialListOpen = false, closing, onClose }) {
   const { watchlist, watching, history, customLists, user, profile, openPanel, screenReadOnly } = useApp();
   const { shareTitle, copied } = useShareTitle();
+  const follow = useFollowPerson();
   const isMovie = itemType === 'movie';
   const { details, watch, certification, state, retry } = useTitleDetails(itemId, itemType, profile?.region);
   const titleKey = `${itemType}:${itemId}`;
@@ -340,6 +342,14 @@ export default function TitleStageB({ itemId, itemType, initialListOpen = false,
           onReview: () => setReview({ open: true, saving: false, error: '' }),
         }}
         details={titleDetailRows(details, itemType)}
+        // Each director in the Details table opens their page and can be followed (Premium).
+        people={{
+          canFollow: follow.signedIn,
+          isFollowing: follow.isFollowing,
+          busyId: follow.busyId,
+          onToggle: follow.toggle,
+          onOpen: TALENT_PAGES_ENABLED ? (person) => openPanel(person.id, 'person', 'title_page') : null,
+        }}
         watch={{
           ...offers,
           networks,
@@ -425,6 +435,7 @@ export default function TitleStageB({ itemId, itemType, initialListOpen = false,
           onClose={() => setSignup(null)}
         />
       )}
+      {follow.sheet}
     </>
   );
 }

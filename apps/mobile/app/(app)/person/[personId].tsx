@@ -23,7 +23,7 @@ import {
   mediaType,
   creditMeta,
   shortBiography,
-  dedupedActingCredits,
+  dedupedScreenCredits,
 } from '@plot/core/talentCredits.js';
 import { localDateStr, shortDayMonth } from '@plot/core/date.js';
 import { FollowPill, PeopleChip } from '../../../components/people/FollowControls';
@@ -41,6 +41,7 @@ interface Credit {
   first_air_date?: string;
   poster_path?: string | null;
   character?: string;
+  job?: string;
   roles?: { character?: string }[];
   popularity?: number;
 }
@@ -125,7 +126,7 @@ function PersonBody({ personId }: { personId: string }) {
     return () => { cancelled = true; };
   }, [id]);
 
-  const actingCredits = useMemo(() => dedupedActingCredits(credits?.cast), [credits]);
+  const actingCredits = useMemo(() => dedupedScreenCredits(credits), [credits]);
   const comingUp = useMemo(() => comingUpFromCredits(credits, localDateStr()), [credits]);
   const art = useUserArtwork();
 
@@ -217,7 +218,7 @@ function PersonBody({ personId }: { personId: string }) {
             {actingCredits.map((credit: Credit) => {
               const type = mediaType(credit);
               const title = creditTitle(credit);
-              const role = credit.character || credit.roles?.[0]?.character;
+              const role = credit.character || credit.roles?.[0]?.character || (credit.job === 'Director' ? P.director : credit.job === 'Creator' ? P.creator : undefined);
               return (
                 <CreditCard
                   key={`${type}-${credit.id}`}
