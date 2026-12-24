@@ -4041,15 +4041,6 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
 /* 4px at the sides: .cal-filter adds 8px and a row 4px more, which lands the
    text on the same line as a Jump to card's (12px + 4px). */
 .side-filter-card { gap: 24px; padding: 18px 4px 10px; }
-/* New Releases uses the same narrow-column language as Home and My Lists:
-   the shared Show/Genre rows first, then an index that stays in lockstep with
-   the filtered, alphabetical genre stream. */
-.new-releases-layout { padding: 0 var(--gut) 3rem; }
-.new-releases-side { gap: 24px; }
-.new-releases-stream { flex: 1; min-width: 0; --discover-rail-gut: 0px; }
-.new-releases-stream .discover-sections { padding-bottom: 0; }
-.new-releases-stream .discover-section { scroll-margin-top: 24px; }
-.new-releases-stream .discover-section-header { padding-left: 0; padding-right: 0; }
 .home-toolbar-actions { display: flex; align-items: center; gap: 10px; }
 .home-toolbar-actions > .desktop-page-filter { display: none; }
 @media (max-width: 1023px) {

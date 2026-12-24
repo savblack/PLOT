@@ -12,6 +12,7 @@ import { MEDIA_LIBRARY } from './mediaLibraryView.js';
 import { FREE_PLAN } from './freePlan.js';
 import { PLANS_PAGE } from './plansPage.js';
 import { statusLabel } from '../mediaCatalog.js';
+import { shortDayMonth } from '../date.js';
 
 const stars = (n) => '★'.repeat(Math.max(0, Math.min(5, n)));
 const joinTitles = (titles) => (titles.length <= 1
@@ -23,9 +24,23 @@ const KIND_PLURAL = { ...ONBOARDING_FLOW.pick5.tabs, book: MEDIA_LIBRARY.kinds.b
 // "Because you played Hades": what someone did with the seed, by its kind.
 const DID = { game: 'played', anime: 'watched', manga: 'read' };
 
+// The New chip's reason, by how the title came out (forYou.js buildForYouNewCards).
+const newOut = (kind, date, cinema) => {
+  const day = shortDayMonth(date);
+  if (cinema) return { line: `In theaters since ${day}`, why: `It opened in theaters on ${day}.` };
+  if (kind === 'movie') return { line: `Out to watch at home since ${day}`, why: `It came out to watch at home on ${day}.` };
+  return { line: `New series, first aired ${day}`, why: `Its first episode aired on ${day}.` };
+};
+
 export const FOR_YOU = {
   mediaLabel: MEDIA.typeHeading,
-  filters: KIND_PLURAL,
+  // The label over For You's chips. Not "Media": New is not a kind of media
+  // (Savannah, 24 Dec 2026). The same word as the media library's filters.
+  filtersLabel: MEDIA_LIBRARY.filterLabel,
+  // `new` is the old New Releases page as a chip. Its word matches
+  // insightsView.moveNew and importView.newBadge only by chance: those are
+  // badges on a row, this is a filter.
+  filters: { ...KIND_PLURAL, new: 'New' },
 
   // The one-line reason on the card.
   reason: {
@@ -37,6 +52,7 @@ export const FOR_YOU = {
     author: (name) => `More by ${name}`,
     adapted: (title) => `Because you watched ${title}: read the book`,
     popular: (kind) => `Popular in ${KIND_PLURAL[kind]} this week`,
+    new: (kind, date, cinema) => newOut(kind, date, cinema).line,
   },
   // The fuller sentence in "Why this pick".
   why: {
@@ -50,6 +66,7 @@ export const FOR_YOU = {
     author: (name) => `You finished a book by ${name}. This is another of theirs.`,
     adapted: (title) => `You watched ${title}. This is the book it was made from.`,
     popular: (kind) => `Popular in ${KIND_PLURAL[kind]} this week. Save a few and your picks get personal.`,
+    new: (kind, date, cinema) => `${newOut(kind, date, cinema).why} New picks are what came out in the last month that you haven’t saved or watched.`,
   },
   taste: {
     title: 'Your taste so far',
@@ -115,6 +132,7 @@ export const FOR_YOU = {
     body: 'New picks arrive as you save, rate and skip. Check back soon.',
     action: 'Go to Home',
     filtered: 'No picks of this kind right now.',
+    newNone: 'Nothing new right now that you haven’t already saved or watched.',
     showAll: 'Show all picks',
   },
   error: {

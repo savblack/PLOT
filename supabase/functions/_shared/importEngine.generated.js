@@ -3432,13 +3432,11 @@ function pickBookMatch(entry, results = []) {
 
 // packages/core/features.js
 var INSIGHTS_ENABLED = true;
-var NEW_RELEASES_PAGE_ENABLED = false;
 var FOLLOWS_ENABLED = false;
 var CUSTOM_LOOKS_ENABLED = true;
 var PERSON_ALERTS_ENABLED = false;
 var HIDDEN_NAV_IDS = Object.freeze([
-  ...INSIGHTS_ENABLED ? [] : ["insights"],
-  ...NEW_RELEASES_PAGE_ENABLED ? [] : ["new-releases"]
+  ...INSIGHTS_ENABLED ? [] : ["insights"]
 ]);
 var HIDDEN_UPGRADE_REASONS = Object.freeze([
   ...CUSTOM_LOOKS_ENABLED ? [] : ["themes", "pins", "artwork"],
