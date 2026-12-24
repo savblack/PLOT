@@ -163,7 +163,8 @@ export default function LibraryStageB() {
   // sits on the same shelves as movies and TV, the shared rule web uses
   // (libraryShelvesWithMedia). It is read again each time the tab comes back
   // into view, so a status changed on a book's own page shows on return.
-  const media = useMediaLibrary({ enabled: MEDIA_CATALOG_ENABLED, signedIn: Boolean(userId) });
+  // Shared with Home's read (useMediaLibrary userId).
+  const media = useMediaLibrary({ enabled: MEDIA_CATALOG_ENABLED, signedIn: Boolean(userId), userId });
   const reloadMedia = media.reload;
   useFocusEffect(useCallback(() => { reloadMedia(); }, [reloadMedia]));
   const shelves = useMemo(
