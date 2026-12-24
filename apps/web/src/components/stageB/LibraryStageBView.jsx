@@ -49,7 +49,7 @@ const ROW_LIMIT = 12;
 const catalogCover = (item, small = false) => (small ? coverThumbUrl(item.coverUrl) : item.coverUrl) || null;
 
 /** A book, game, anime or manga in a row of covers: PosterCard's markup, with the catalog's own cover. */
-function CatalogCard({ item, meta, onOpen }) {
+function CatalogCard({ item, kind, meta, onOpen }) {
   const src = catalogCover(item);
   return (
     <li className="hb-card">
