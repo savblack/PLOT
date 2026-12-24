@@ -61,8 +61,8 @@ test('an RLS refusal on an opt-in insert means Premium is required', () => {
   assert.equal(alertWriteError({}), 'alert_failed');
 });
 
-test('people and whole-season alerts were cut on 2 Dec 2026: no sheet, no plans row, no FAQ promise', () => {
-  assert.equal(upgradeSheetContent('alerts'), null);
+test('whole-season alerts are cut (no sheet); people alerts came back on 23 Dec 2026 with a sheet but no plans row or FAQ promise yet', () => {
+  assert.ok(upgradeSheetContent('alerts'));
   assert.equal(upgradeSheetContent('seasonAlerts'), null);
   for (const id of ['peopleAlerts', 'seasonReady']) {
     assert.equal(PLANS_PAGE.premiumFeatures.some(f => f.id === id), false, id);
