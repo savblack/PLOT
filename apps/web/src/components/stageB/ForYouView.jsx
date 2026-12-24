@@ -31,9 +31,9 @@ const artFor = (item, art, size) => item.coverUrl || art(item.poster_path, size)
 
 function Filters({ feed }) {
   return (
-    <aside className="fy-side" aria-label={F.mediaLabel}>
+    <aside className="fy-side" aria-label={F.filtersLabel}>
       <h1 className="fy-heading">{titleForView('for-you')}</h1>
-      <p className="fy-label" id="fy-media-label">{F.mediaLabel}</p>
+      <p className="fy-label" id="fy-media-label">{F.filtersLabel}</p>
       <div className="fy-filters" role="radiogroup" aria-labelledby="fy-media-label">
         {FOR_YOU_FILTERS.map(id => (
           <button key={id} type="button" role="radio" aria-checked={feed.filter === id} className={`fy-chip${feed.filter === id ? ' is-on' : ''}`} onClick={() => feed.setFilter(id)}>
@@ -278,8 +278,10 @@ export default function ForYouView({ feed, kinds, meta, overview, taste, showPer
       <Filters feed={feed} />
 
       <div className="fy-stage">
-        {!card ? (
-          <Message title={F.empty.filtered} action={F.empty.showAll} onAction={() => feed.setFilter('all')} />
+        {!card && feed.filterLoading ? (
+          <div className="fy-card fy-card--skeleton" role="status" aria-label={F.loading}><span /><span /><span /></div>
+        ) : !card ? (
+          <Message title={feed.filter === 'new' ? F.empty.newNone : F.empty.filtered} action={F.empty.showAll} onAction={() => feed.setFilter('all')} />
         ) : (
           <div className="fy-pick" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
             <Pick feed={feed} kinds={kinds} meta={meta} overview={overview} showPersonal={showPersonal} onOpen={onOpen} art={art} readOnlyNote={readOnlyNote} onLocked={onLocked} />

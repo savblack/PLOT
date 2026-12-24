@@ -172,6 +172,13 @@ var IMPORT_VIEW = {
   simklSyncHint: "Connect Simkl to bring your existing history into Plot and keep changes in step when you choose Sync now. Automatic sync is not turned on.",
   simklConnectedReady: "Simkl is connected. Use Sync now whenever you want to exchange watch history with Plot.",
   simklSyncedSummary: (imported, existing, pushed) => `${imported} title${imported !== 1 ? "s" : ""} added to Plot${existing ? `, ${existing} already in your history` : ""}. ${pushed} Plot title${pushed !== 1 ? "s" : ""} sent to Simkl.`,
+  // Trakt's Sync now brings in new watches and the watchlist. Changes only go
+  // back to Trakt when sending is turned on for the account, so that part of
+  // the summary appears only when something was sent.
+  traktSyncHint: "Connect Trakt to bring your history and watchlist into Plot, then catch up whenever you choose Sync now. Automatic sync is not turned on.",
+  traktConnectedReady: "Trakt is connected. Use Sync now whenever you want to bring in new watches and your watchlist. Importing your full history is a separate, one-time step.",
+  traktSyncedSummary: (added, watchlist, pushed) => `${added} title${added !== 1 ? "s" : ""} added to your history. ${watchlist} title${watchlist !== 1 ? "s" : ""} on your Trakt watchlist.${pushed ? ` ${pushed} Plot change${pushed !== 1 ? "s" : ""} sent to Trakt.` : ""}`,
+  importFullHistory: "Import full history",
   connectToImport: (provider) => `Connect ${provider} to import`,
   connectedReady: (provider) => `${provider} is connected and ready to import.`,
   importFrom: (provider) => `Import from ${provider}`,
@@ -2614,7 +2621,10 @@ var FAILED_ACTIONS = Object.freeze({
   CONFIRMATION_RESEND: "confirmation_resend",
   // The Confirm button on /newsletter/confirm (double opt-in for the digest).
   // Only unexpected failures: an unknown, used or expired link is a page state.
-  NEWSLETTER_CONFIRM: "newsletter_confirm"
+  NEWSLETTER_CONFIRM: "newsletter_confirm",
+  // "Sync now" on a connected account failed (traktSync.js). `source` names
+  // the account (`trakt`); the success event is that account's *_synced.
+  INTEGRATION_SYNC: "integration_sync"
 });
 var FAILED_LOADS = Object.freeze({
   WATCHLIST: "watchlist",
@@ -3427,14 +3437,12 @@ function pickBookMatch(entry, results = []) {
 
 // packages/core/features.js
 var INSIGHTS_ENABLED = true;
-var NEW_RELEASES_PAGE_ENABLED = false;
 var FOLLOWS_ENABLED = false;
 var CUSTOM_LOOKS_ENABLED = true;
 var PERSON_ALERTS_ENABLED = true;
 var SEASON_READY_ALERTS_ENABLED = false;
 var HIDDEN_NAV_IDS = Object.freeze([
-  ...INSIGHTS_ENABLED ? [] : ["insights"],
-  ...NEW_RELEASES_PAGE_ENABLED ? [] : ["new-releases"]
+  ...INSIGHTS_ENABLED ? [] : ["insights"]
 ]);
 var HIDDEN_UPGRADE_REASONS = Object.freeze([
   ...CUSTOM_LOOKS_ENABLED ? [] : ["themes", "pins", "artwork"],

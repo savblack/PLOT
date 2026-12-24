@@ -228,6 +228,59 @@ export function titleTrailerKey(details) {
 }
 
 /**
+ * Which writing buttons the title page offers. A review is about a viewing,
+ * so it waits until the title is marked watched or "didn't finish". A private
+ * note works on any title at any time. Neither is offered while movies and TV
+ * are read-only on the free plan (a note already saved still shows), and the
+ * note button waits for the viewer's notes to load, so it never says "Add"
+ * over a note that exists. Both apps' title pages use this.
+ * @param {{ status: TitleStatus, readOnly?: boolean, notesReady?: boolean }} input
+ * @returns {{ review: boolean, note: boolean }}
+ */
+export function titleWriting({ status, readOnly = false, notesReady = false }) {
+  if (readOnly) return { review: false, note: false };
+  return { review: status === 'watched' || status === 'dnf', note: !!notesReady };
+}
+
+/**
+ * @typedef {'needsWatched' | 'prompt' | 'none' | 'loading' | 'error'} TitleWritingEmpty
+ *   Why a box has no text: `needsWatched` a review waits for watched or
+ *   "didn't finish"; `prompt` nothing written yet, and it can be; `none`
+ *   nothing written and read-only; `loading` / `error` the notes have not
+ *   arrived.
+ * @typedef {{ text: string, canEdit: boolean, empty: TitleWritingEmpty | null }} TitleWritingBox
+ *   `empty` is null when there is text.
+ */
+
+/**
+ * The review box and the private note box on the web title page. Both always
+ * show, side by side, so an empty one says why it is empty. Who may write
+ * follows titleWriting. A saved review or note always shows, read-only too.
+ * @param {{
+ *   status: TitleStatus, readOnly?: boolean,
+ *   notes?: 'loading' | 'error' | 'ready',
+ *   review?: string | null, note?: string | null,
+ * }} input  `review` is the watched entry's note; `note` the private note.
+ * @returns {{ review: TitleWritingBox, note: TitleWritingBox }}
+ */
+export function titleWritingBoxes({ status, readOnly = false, notes = 'loading', review = '', note = '' }) {
+  const can = titleWriting({ status, readOnly, notesReady: notes === 'ready' });
+  const reviewText = typeof review === 'string' && review.trim() ? review : '';
+  // A note read before the notes loaded would be a guess: '' until they have.
+  const noteText = notes === 'ready' && typeof note === 'string' && note.trim() ? note : '';
+  /** @type {TitleWritingEmpty | null} */
+  let reviewEmpty = null;
+  if (!reviewText) reviewEmpty = readOnly ? 'none' : can.review ? 'prompt' : 'needsWatched';
+  /** @type {TitleWritingEmpty | null} */
+  let noteEmpty = null;
+  if (!noteText) noteEmpty = notes === 'loading' ? 'loading' : notes === 'error' ? 'error' : readOnly ? 'none' : 'prompt';
+  return {
+    review: { text: reviewText, canEdit: can.review, empty: reviewEmpty },
+    note: { text: noteText, canEdit: can.note, empty: noteEmpty },
+  };
+}
+
+/**
  * The numbered seasons, in order. Season 0 (specials) is left to the full
  * episode guide behind "All episodes".
  * @param {any} details

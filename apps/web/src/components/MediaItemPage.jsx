@@ -4,7 +4,8 @@ import { useMediaItem } from '@plot/core/useMediaItem.js';
 import { useFreePlan } from '@plot/core/useFreePlan.js';
 import { canTrack, typeGroupFor } from '@plot/core/freeType.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
-import { itemFacts, parseProgress, ratingFromTen, ratingToTen } from '@plot/core/mediaItemPage.js';
+import { itemFacts, itemNoteState, parseProgressInput, progressInput, progressText, ratingFromTen, ratingToTen } from '@plot/core/mediaItemPage.js';
+import { PRIVATE_NOTES } from '@plot/core/copy/privateNotes.js';
 import { MEDIA_STATUSES, statusLabel } from '@plot/core/mediaCatalog.js';
 import { LIBRARY_TAB_PARAM, mediaItemPath } from '@plot/core/navigation.js';
 import { STAR_COUNT, nextRating, ratingFromPointer, starFillPercent } from '../utils/ratings.js';
@@ -17,8 +18,10 @@ import BackLink from './BackLink.jsx';
 import Chip, { Tag } from './Chip.jsx';
 import EmptyState from './EmptyState.jsx';
 import LoadingSpinner from './LoadingSpinner.jsx';
+import NoteDialog from './NoteDialog.jsx';
 import ReadOnlyLine from './ReadOnlyLine.jsx';
 import StarIcon from './StarIcon.jsx';
+import WritingBox from './WritingBox.jsx';
 import './MediaItemPage.css';
 
 /* Web-only rendering of a book's, audiobook's, game's, anime's or manga's own page (/media/:id).
@@ -54,34 +57,39 @@ function Stars({ value, disabled, onPick }) {
   );
 }
 
-function Progress({ row, disabled, onSave }) {
+/** The progress box: a book with a page count asks for the page (progressInput), the rest in the row's unit. */
+function Progress({ item, row, disabled, onSave }) {
   const id = useId();
-  const [text, setText] = useState(row.progress_value == null ? '' : String(row.progress_value));
+  const input = progressInput(item, row);
+  const byPage = input.kind === 'page';
+  const [text, setText] = useState(progressText(input, row.progress_value));
   const [invalid, setInvalid] = useState(false);
-  const unit = row.progress_unit;
+  const label = byPage ? MEDIA_ITEM.pageLabel : MEDIA_ITEM.progressLabel[input.unit];
+  const error = byPage ? MEDIA_ITEM.pageInvalid(input.pages) : MEDIA_ITEM.progressInvalid[input.unit];
   const submit = (event) => {
     event.preventDefault();
-    const value = parseProgress(text, unit);
+    const value = parseProgressInput(text, input);
     setInvalid(value === undefined);
     if (value !== undefined) onSave(value);
   };
   return (
     <form className="media-item-progress" onSubmit={submit} noValidate>
-      <label className="media-item-label" htmlFor={id}>{MEDIA_ITEM.progressLabel[unit]}</label>
+      <label className="media-item-label" htmlFor={id}>{label}</label>
       <div className="media-item-progress-row">
         <input
           id={id}
           type="text"
-          inputMode="decimal"
+          inputMode={byPage ? 'numeric' : 'decimal'}
           autoComplete="off"
           value={text}
           aria-invalid={invalid || undefined}
-          aria-describedby={invalid ? `${id}-error` : undefined}
+          aria-describedby={[byPage ? `${id}-of` : '', invalid ? `${id}-error` : ''].filter(Boolean).join(' ') || undefined}
           onChange={e => { setText(e.target.value); setInvalid(false); }}
         />
+        {byPage && <span id={`${id}-of`} className="media-item-progress-of">{MEDIA_ITEM.pageOf(input.pages)}</span>}
         <button type="submit" className="btn-secondary btn-sm" disabled={disabled}>{MEDIA_ITEM.progressSave}</button>
       </div>
-      {invalid && <p id={`${id}-error`} className="media-item-error" role="alert">{MEDIA_ITEM.progressInvalid[unit]}</p>}
+      {invalid && <p id={`${id}-error`} className="media-item-error" role="alert">{error}</p>}
     </form>
   );
 }
@@ -102,17 +110,25 @@ function Progress({ row, disabled, onSave }) {
  * @param {(status: string) => void} props.onStatus
  * @param {(value: number|null) => void} props.onProgress
  * @param {(rating: number|null) => void} props.onRating
+ * @param {(note: string|null) => Promise<boolean>} [props.onNote] Save the
+ *   library row's note (null clears it); resolves whether it was written.
  * @param {() => void} props.onRemove
  * @param {(tmdbId: number, kind: string) => void} [props.onOpenTitle]
  */
 export function MediaItemDetail({
   item, row, signedIn = false, detailsPending = false, links = [], saving = null, failed = false, readOnly = false,
-  onStatus, onProgress, onRating, onRemove, onOpenTitle,
+  onStatus, onProgress, onRating, onNote, onRemove, onOpenTitle,
 }) {
+  // The note being written, or null while the dialog is shut. A failed save keeps it.
+  const [noteDraft, setNoteDraft] = useState(/** @type {string|null} */ (null));
+  const [noteFailed, setNoteFailed] = useState(false);
+  const openNote = (text) => { setNoteFailed(false); setNoteDraft(text); };
+  const saveNote = (text) => onNote(text).then((ok) => { if (ok) setNoteDraft(null); else setNoteFailed(true); });
   const { kindLabel, year, credits, facts, genres } = itemFacts(item);
   const busy = Boolean(saving);
   const ten = ratingToTen(row?.rating);
   const tracked = row && row.status !== 'planned';
+  const note = itemNoteState(row, { readOnly });
 
   return (
     <article className="media-item" translate="no">
@@ -156,12 +172,27 @@ export function MediaItemDetail({
               </div>}
               {!readOnly && tracked && row.id && (
                 <>
-                  <Progress key={`${row.id}:${row.progress_value}`} row={row} disabled={busy} onSave={onProgress} />
+                  <Progress key={`${row.id}:${row.progress_value}`} item={item} row={row} disabled={busy} onSave={onProgress} />
                   <h2 className="media-item-label">{MEDIA_ITEM.ratingHeading}</h2>
                   <Stars value={ten} disabled={busy} onPick={picked => onRating(ratingFromTen(nextRating(ten, picked)))} />
                 </>
               )}
-              {failed && <p className="media-item-error" role="alert">{MEDIA_ITEM.saveFailed}</p>}
+              {note.show && onNote && (
+                // The same box as the title page's private note.
+                <div className="media-item-note">
+                  <WritingBox
+                    title={PRIVATE_NOTES.label}
+                    audience={PRIVATE_NOTES.privacy}
+                    text={note.note}
+                    empty={PRIVATE_NOTES.placeholder}
+                    action={note.canEdit ? (note.note ? PRIVATE_NOTES.edit : PRIVATE_NOTES.add) : ''}
+                    onAction={() => openNote(note.note)}
+                    disabled={busy}
+                    isPrivate
+                  />
+                </div>
+              )}
+              {failed && noteDraft == null && <p className="media-item-error" role="alert">{MEDIA_ITEM.saveFailed}</p>}
               {row?.id && (
                 <button type="button" className="btn btn-secondary btn-sm media-item-remove" disabled={busy} onClick={onRemove}>
                   {saving === 'remove' ? MEDIA_ITEM.removing : MEDIA_ITEM.remove}
@@ -185,6 +216,20 @@ export function MediaItemDetail({
           </div>
         )}
       </section>
+
+      {noteDraft != null && note.canEdit && onNote && (
+        <NoteDialog
+          value={noteDraft}
+          saved={note.note}
+          onChange={setNoteDraft}
+          saving={saving === 'note'}
+          error={noteFailed ? MEDIA_ITEM.saveFailed : ''}
+          // An emptied note clears it, as Delete does.
+          onSave={() => saveNote(noteDraft.trim() ? noteDraft : null)}
+          onDelete={() => saveNote(null)}
+          onClose={() => setNoteDraft(null)}
+        />
+      )}
 
       {links.length > 0 && (
         <section className="media-item-section">
@@ -247,6 +292,7 @@ export default function MediaItemPage() {
       onStatus={page.setStatus}
       onProgress={page.setProgress}
       onRating={page.setRating}
+      onNote={page.setNote}
       onRemove={page.remove}
       onOpenTitle={openPanel}
     />

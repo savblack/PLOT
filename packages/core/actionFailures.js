@@ -90,6 +90,9 @@ export const FAILED_ACTIONS = Object.freeze({
   // The Confirm button on /newsletter/confirm (double opt-in for the digest).
   // Only unexpected failures: an unknown, used or expired link is a page state.
   NEWSLETTER_CONFIRM:           'newsletter_confirm',
+  // "Sync now" on a connected account failed (traktSync.js). `source` names
+  // the account (`trakt`); the success event is that account's *_synced.
+  INTEGRATION_SYNC:             'integration_sync',
 });
 
 /**

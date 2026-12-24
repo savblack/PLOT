@@ -157,6 +157,63 @@ export function parseProgress(text, unit) {
 }
 
 /**
+ * @typedef {{ kind: 'page', pages: number } | { kind: 'unit', unit: string | null }} ProgressInput
+ *   How a page's progress box asks. `page`: a book whose page count is known
+ *   asks for the page it is on ("Page 120 of 484"), because readers know
+ *   that, not a percentage; the row still stores a percent (media_library
+ *   keeps `progress_unit` 'percent' for books, and stats and shelves read it).
+ *   `unit`: everything else asks in the row's own unit, as parseProgress
+ *   reads it. A book with no page count keeps the percent box: with no total
+ *   there is nothing to turn a page into a share of the book.
+ */
+
+/**
+ * @param {any} item the catalog item (loadCatalogItem)
+ * @param {{ progress_unit?: string | null } | null | undefined} row
+ * @returns {ProgressInput}
+ */
+export function progressInput(item, row) {
+  const unit = row?.progress_unit ?? null;
+  const pages = item?.kind === 'book' ? Math.round(positive(one(item?.media_book).page_count)) : 0;
+  return unit === 'percent' && pages ? { kind: 'page', pages } : { kind: 'unit', unit };
+}
+
+/**
+ * What the progress box shows for the saved value: the page for a book asked
+ * by page (the nearest whole page to the stored percent), the value itself
+ * otherwise. '' when nothing is saved.
+ * @param {ProgressInput} input
+ * @param {number | string | null | undefined} value the row's progress_value
+ * @returns {string}
+ */
+export function progressText(input, value) {
+  if (value == null || value === '') return '';
+  const n = Number(value);
+  if (!Number.isFinite(n)) return '';
+  if (input.kind === 'page') return String(Math.min(input.pages, Math.max(0, Math.round((n / 100) * input.pages))));
+  return String(value);
+}
+
+/**
+ * What was typed, as the number to store in the row's unit. A page becomes
+ * the percent of the book it reaches, to two decimals, so the same page
+ * shows again (progressText) for any book under 10,000 pages. `null` clears;
+ * `undefined` cannot be saved (not a whole page, or past the last page).
+ * @param {string} text
+ * @param {ProgressInput} input
+ * @returns {number | null | undefined}
+ */
+export function parseProgressInput(text, input) {
+  if (input.kind !== 'page') return parseProgress(text, input.unit);
+  const raw = String(text ?? '').trim();
+  if (!raw) return null;
+  if (!/^\d+$/.test(raw)) return undefined;
+  const page = Number(raw);
+  if (page > input.pages) return undefined;
+  return Math.round((page / input.pages) * 10000) / 100;
+}
+
+/**
  * A library rating (0.5 to 5 in half steps) on the 1-10 scale the star
  * control draws, and back. 0 and null both mean "not rated".
  * @param {number|null|undefined} rating
@@ -173,4 +230,20 @@ export function ratingToTen(rating) {
  */
 export function ratingFromTen(ten) {
   return Number.isInteger(ten) && ten >= 1 && ten <= 10 ? ten / 2 : null;
+}
+
+/**
+ * The note on a book's, audiobook's, game's, anime's or manga's own page: the
+ * library row's `note`, which only its owner can read, worded as the private
+ * note on a movie or show. It needs a saved row. While the person's free plan
+ * keeps another media the page is read-only: a note already saved still
+ * shows, and it cannot be written. Both apps' item pages use this.
+ * @param {{ id?: string|null, note?: string|null } | null | undefined} row
+ * @param {{ readOnly?: boolean }} [options]
+ * @returns {{ show: boolean, canEdit: boolean, note: string }}
+ */
+export function itemNoteState(row, { readOnly = false } = {}) {
+  const saved = Boolean(row?.id);
+  const note = saved && typeof row?.note === 'string' && row.note.trim() ? row.note : '';
+  return { show: saved && (!readOnly || Boolean(note)), canEdit: saved && !readOnly, note };
 }

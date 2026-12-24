@@ -16,6 +16,7 @@ import KebabMenu from '../KebabMenu.jsx';
 import ReadOnlyLine from '../ReadOnlyLine.jsx';
 import ResponsiveDialog from '../ResponsiveDialog.jsx';
 import StarIcon from '../StarIcon.jsx';
+import WritingBox from '../WritingBox.jsx';
 import { MEDIA } from '@plot/core/copy/media.js';
 import './TitleStageB.css';
 import { CastFollowCard, FollowPill } from '../PeopleFollow.jsx';
@@ -133,23 +134,84 @@ function Status({ status }) {
       )}
 
       {(value === 'watched' || value === 'dnf') && (
-        <>
-          <div className="tb-status-row">
-            {value === 'watched'
-              ? <span className="tb-chip tb-chip--watched"><Icon name="check" size={12} strokeWidth={2.4} />{T.watched}</span>
-              : <span className="tb-chip tb-chip--dnf">{T.didntFinish}</span>}
-            <Stars value={status.rating} disabled={busy || readOnly} onPick={status.onRate} />
-          </div>
-          {!readOnly && (
-            <button type="button" className="tb-btn tb-btn--secondary tb-btn--sm" onClick={status.onReview} disabled={busy}>
-              {status.hasReview ? T.editReview : T.writeReview}
-            </button>
-          )}
-        </>
+        <div className="tb-status-row">
+          {value === 'watched'
+            ? <span className="tb-chip tb-chip--watched"><Icon name="check" size={12} strokeWidth={2.4} />{T.watched}</span>
+            : <span className="tb-chip tb-chip--dnf">{T.didntFinish}</span>}
+          <Stars value={status.rating} disabled={busy || readOnly} onPick={status.onRate} />
+        </div>
       )}
 
       {readOnly && <ReadOnlyLine className="tb-readonly" text={T.readOnly} />}
       {status.error && <p className="tb-error" role="alert">{status.error}</p>}
+    </section>
+  );
+}
+
+/**
+ * The review and the private note: two matching boxes, side by side from
+ * 640px and stacked on a phone. Both always show, and an empty one says why
+ * (titleWritingBoxes in @plot/core/titleStageB.js).
+ */
+function Writing({ status }) {
+  const { review, note } = status.writing;
+  const reviewEmpty = { needsWatched: T.reviewNeedsWatched, prompt: T.reviewEmpty, none: T.reviewNone };
+  const noteEmpty = { prompt: T.noteEmpty, none: T.noteNone, loading: T.noteLoading, error: T.noteLoadError };
+  return (
+    <div className="tb-writing">
+      <WritingBox
+        title={T.reviewBoxTitle}
+        audience={status.publicProfile ? T.reviewAudiencePublic : T.reviewAudiencePrivate}
+        text={review.text}
+        empty={reviewEmpty[review.empty] ?? ''}
+        action={review.canEdit ? (review.text ? T.editReview : T.writeReview) : ''}
+        onAction={status.onReview}
+        disabled={status.busy}
+        actionClassName="tb-btn tb-btn--secondary tb-btn--sm"
+      />
+      <WritingBox
+        title={T.noteTitle}
+        audience={T.notePrivacy}
+        text={note.text}
+        empty={noteEmpty[note.empty] ?? ''}
+        action={note.canEdit ? (note.text ? T.editNote : T.addNote) : ''}
+        onAction={status.onNote}
+        isPrivate
+        actionClassName="tb-btn tb-btn--secondary tb-btn--sm"
+      />
+    </div>
+  );
+}
+
+/**
+ * The trailer: the title's artwork with a play button, then YouTube's
+ * privacy-enhanced player in its place (the web app's CSP allows only
+ * youtube-nocookie.com). Nothing loads from YouTube until it is pressed.
+ * The frame is 16:9 and fills its column, up to 720px wide.
+ */
+function Trailer({ trailer }) {
+  const [playing, setPlaying] = useState('');
+  const on = playing === trailer.key;
+  return (
+    <section className="tb-section tb-trailer-section" aria-labelledby="tb-trailer-title">
+      <h2 id="tb-trailer-title" className="tb-h2">{T.trailer}</h2>
+      <div className="tb-trailer">
+        {on ? (
+          <iframe
+            className="tb-trailer-frame"
+            src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(trailer.key)}?autoplay=1&playsinline=1&rel=0`}
+            title={T.trailer}
+            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+            referrerPolicy="strict-origin-when-cross-origin"
+            allowFullScreen
+          />
+        ) : (
+          <button type="button" className="tb-trailer-poster" onClick={() => setPlaying(trailer.key)} aria-label={T.playTrailer}>
+            {trailer.image && <img src={trailer.image} alt="" loading="lazy" />}
+            <span className="tb-trailer-play" aria-hidden="true"><Icon name="play" size={24} filled /></span>
+          </button>
+        )}
+      </div>
     </section>
   );
 }
@@ -292,7 +354,6 @@ function Similar({ similar }) {
               <div className="tb-card-art">
                 <button type="button" className={`tb-cover${item.poster ? '' : ' tb-cover--bare'}`} onClick={() => similar.onOpen(item)} aria-label={MEDIA.withShown(T.open(item.title), T.kinds[item.kind])}>
                   {item.poster ? <img src={item.poster} alt="" loading="lazy" /> : <span className="tb-cover-title">{item.title}</span>}
-                  <span className="tb-cover-kind">{T.kinds[item.kind]}</span>
                 </button>
                 {(similar.canSave || saved) && (
                   <button type="button" className={`tb-card-save${saved ? ' is-on' : ''}`} onClick={() => similar.onToggleSave(item)} aria-pressed={saved} aria-label={saved ? T.unsaveTitle(item.title) : T.saveTitle(item.title)}>
@@ -375,10 +436,12 @@ export function TitleReviewDialog({ review, saving = false, error = '', onSave, 
  *   menu?: Array<{ label: string, onClick: () => void, danger?: boolean }>,
  *   status?: {
  *     value: import('@plot/core/titleStageB.js').TitleStatus, isMovie: boolean, readOnly: boolean, busy: boolean, error: string,
- *     rating: number, hasReview: boolean,
+ *     rating: number, publicProfile?: boolean,
+ *     writing?: { review: import('@plot/core/titleStageB.js').TitleWritingBox, note: import('@plot/core/titleStageB.js').TitleWritingBox } | null,
  *     onToggleWant: () => void, onStart: () => void, onMarkWatched: () => void, onDidntFinish: () => void,
- *     onRate: (picked: number) => void, onReview: () => void,
+ *     onRate: (picked: number) => void, onReview: () => void, onNote?: () => void,
  *   },
+ *   trailer?: { key: string, image: string | null } | null,
  *   details?: import('@plot/core/titleStageB.js').TitleDetailRow[],
  *   cast?: import('@plot/core/titleStageB.js').TitleCastMember[],
  *   people?: { canFollow: boolean, isFollowing: (id: number) => boolean, busyId: number | null, onToggle: (person: any) => void, onOpen: ((person: any) => void) | null } | null,
@@ -401,9 +464,9 @@ export function TitleReviewDialog({ review, saving = false, error = '', onSave, 
  *   },
  *   alerts?: import('react').ReactNode,
  *   pageRef?: import('react').Ref<HTMLDivElement>,
- * }} props  `episodes` is null for a movie. `alerts` is the alert cards under the episodes (TitleStageB.jsx).
+ * }} props  `episodes` is null for a movie. `status.writing` is titleWritingBoxes' answer (null signed out: no boxes); `status.publicProfile` picks who the review is visible to. `alerts` is the alert cards under the episodes (TitleStageB.jsx).
  */
-export default function TitleStageBView({ state, closing = false, onBack, onRetry, title, share = null, menu = [], status, details = [], cast = [], people = null, watch, episodes = null, similar, alerts = null, pageRef }) {
+export default function TitleStageBView({ state, closing = false, onBack, onRetry, title, share = null, menu = [], status, details = [], cast = [], people = null, watch, episodes = null, similar, alerts = null, trailer = null, pageRef }) {
   const ready = state === 'ready' && title;
   return (
     <div ref={pageRef} className={`tb-page${closing ? ' is-closing' : ''}`} role="region" aria-label={ready ? title.name : T.loading} tabIndex={-1}>
@@ -422,12 +485,14 @@ export default function TitleStageBView({ state, closing = false, onBack, onRetr
         <div className="tb-content">
           <div className="tb-left">
             <Status status={status} />
+            {status.writing && <Writing status={status} />}
             {title.genres.length > 0 && (
               <ul className="tb-tags">
                 {title.genres.map(genre => <li key={genre} className="tb-tag">{genre}</li>)}
               </ul>
             )}
             {title.overview && <p className="tb-overview">{title.overview}</p>}
+            {trailer?.key && <Trailer trailer={trailer} />}
             {cast.length > 0 && (
               <section className="tb-section tb-cast" aria-labelledby="tb-cast-title">
                 <h2 id="tb-cast-title" className="tb-h2">{T.cast}</h2>

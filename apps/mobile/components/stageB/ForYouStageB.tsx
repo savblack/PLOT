@@ -80,7 +80,8 @@ function reasonLine(reason: ForYouReason) {
 // All, Movies, TV, Anime, then Books and Games (core FOR_YOU_FILTERS), as on web.
 const FILTERS = FOR_YOU_FILTERS;
 
-export default function ForYouStageB() {
+/** `initialFilter`: the chip a link asked for (`?filter=new`, where the old New Releases route sends people). */
+export default function ForYouStageB({ initialFilter = null }: { initialFilter?: string | null } = {}) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { colors } = useTheme();
@@ -103,7 +104,7 @@ export default function ForYouStageB() {
     userId,
     storage: STORAGE,
   });
-  const feed = useForYou({ tmdb, userId, storage: STORAGE, history, watchlist, watching, recs, track: trackFeed, media, access: planAccess });
+  const feed = useForYou({ tmdb, userId, storage: STORAGE, history, watchlist, watching, recs, track: trackFeed, media, access: planAccess, initialFilter });
 
   // Asks for the storefront only once a locked pick is on screen.
   const checkout = usePremiumCheckout(!!feed.locked);
@@ -169,7 +170,16 @@ export default function ForYouStageB() {
     return (
       <View style={[styles.screen, { paddingTop: insets.top + spacing.md, paddingBottom: tabClear }]}>
         <Chips feed={feed} onImage={false} styles={styles} />
-        <Message title={F.empty.filtered} action={F.empty.showAll} onAction={() => feed.setFilter('all')} styles={styles} colors={colors} />
+        {feed.filterLoading ? (
+          // New loads only once it is chosen.
+          <View style={styles.skeleton} accessible accessibilityRole="progressbar" accessibilityLabel={F.loading}>
+            <View style={[styles.skeletonLine, styles.skeletonShort]} />
+            <View style={[styles.skeletonLine, styles.skeletonTitle]} />
+            <View style={[styles.skeletonLine, styles.skeletonMid]} />
+          </View>
+        ) : (
+          <Message title={feed.filter === 'new' ? F.empty.newNone : F.empty.filtered} action={F.empty.showAll} onAction={() => feed.setFilter('all')} styles={styles} colors={colors} />
+        )}
       </View>
     );
   }
@@ -292,7 +302,7 @@ function Chips({ feed, onImage, styles }: { feed: Feed; onImage: boolean; styles
       style={styles.chipsScroll}
       contentContainerStyle={styles.chips}
       accessibilityRole="radiogroup"
-      accessibilityLabel={F.mediaLabel}
+      accessibilityLabel={F.filtersLabel}
     >
       {/* All, then the kinds, as on web's phone layout. */}
       {filterChip(all)}

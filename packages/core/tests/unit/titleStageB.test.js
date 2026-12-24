@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   episodeTickPlan, splitTitleOffers, titleDateLabel, titleDetailRows, titleEpisodeRows, titleFacts,
-  titleInTheaters, titleOpeningSeason, titleSeasonNumbers, titleStageBKind, titleStatus, titleTrailerKey,
+  titleInTheaters, titleOpeningSeason, titleSeasonNumbers, titleStageBKind, titleStatus, titleTrailerKey, titleWriting,
+  titleWritingBoxes,
 } from '../../titleStageB.js';
 
 // Made-up titles and services: negative ids are not TMDB ids.
@@ -173,4 +174,42 @@ test('the trailer is an official Trailer, then a Teaser, then any YouTube clip',
   assert.equal(titleTrailerKey(videos({ site: 'YouTube', type: 'Trailer', key: '"><script>' }, clip)), 'clip_clip-1');
   assert.equal(titleTrailerKey({}), null);
   assert.equal(titleTrailerKey(null), null);
+});
+
+test("titleWriting: a review needs watched or didn't finish, a private note works any time", () => {
+  for (const status of ['none', 'want', 'watching']) {
+    assert.deepEqual(titleWriting({ status, notesReady: true }), { review: false, note: true }, status);
+  }
+  for (const status of ['watched', 'dnf']) {
+    assert.deepEqual(titleWriting({ status, notesReady: true }), { review: true, note: true }, status);
+  }
+  // The note button waits for the notes, so it never says "Add" over a saved note.
+  assert.deepEqual(titleWriting({ status: 'watched', notesReady: false }), { review: true, note: false });
+  // Read-only on the free plan: nothing to write.
+  assert.deepEqual(titleWriting({ status: 'watched', readOnly: true, notesReady: true }), { review: false, note: false });
+  assert.deepEqual(titleWriting({ status: 'none', readOnly: true, notesReady: true }), { review: false, note: false });
+});
+
+test('titleWritingBoxes: both boxes always answer, and an empty one says why', () => {
+  // Not watched: the review waits, the note can be written.
+  assert.deepEqual(titleWritingBoxes({ status: 'want', notes: 'ready' }), {
+    review: { text: '', canEdit: false, empty: 'needsWatched' },
+    note: { text: '', canEdit: true, empty: 'prompt' },
+  });
+  // Watched, both written.
+  assert.deepEqual(titleWritingBoxes({ status: 'watched', notes: 'ready', review: 'Loved the score.', note: 'From a friend.' }), {
+    review: { text: 'Loved the score.', canEdit: true, empty: null },
+    note: { text: 'From a friend.', canEdit: true, empty: null },
+  });
+  // Didn't finish counts as a viewing; blank text is no text.
+  assert.deepEqual(titleWritingBoxes({ status: 'dnf', notes: 'ready', review: '   ' }).review, { text: '', canEdit: true, empty: 'prompt' });
+  // The notes have not arrived: never a guessed note, never an Add button.
+  assert.deepEqual(titleWritingBoxes({ status: 'none', notes: 'loading', note: 'stale' }).note, { text: '', canEdit: false, empty: 'loading' });
+  assert.deepEqual(titleWritingBoxes({ status: 'none', notes: 'error' }).note, { text: '', canEdit: false, empty: 'error' });
+  // Read-only: saved words still show, nothing can be written.
+  assert.deepEqual(titleWritingBoxes({ status: 'watched', readOnly: true, notes: 'ready', review: 'Kept.' }), {
+    review: { text: 'Kept.', canEdit: false, empty: null },
+    note: { text: '', canEdit: false, empty: 'none' },
+  });
+  assert.equal(titleWritingBoxes({ status: 'none', readOnly: true, notes: 'ready' }).review.empty, 'none');
 });

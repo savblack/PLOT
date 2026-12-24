@@ -800,7 +800,8 @@ the import page's `?from=` param.
 | `app_hint_used` | A hint card on Home (`packages/core/appHints.js`) had its action work: the screen it opens opened (Themes, Search, Import, the title to rate, the library) or, for reminders, the alerts save succeeded. Fired from core `reportHintUsed` so web and iPhone count it once. Putting a hint away fires nothing; hint dismissals are remembered on the device only | `hint` (`make-plot-yours` / `search` / `describe-search` / `import` / `rate` / `library` / `reminders`), `platform` (`web` / `ios`) |
 | `home_calendar_day_opened` | An empty day on Stage B Home's calendar was tapped and its list of releases loaded. Saving from the list is `watchlist_saved` with source `home_calendar_day`; a failed load is `load_failed` with resource `calendar_day` | `result_count` (titles shown; 0 means the "Nothing big is out that day" message) |
 | `for_you_viewed` | Stage B's For You feed showed its first pick. | `personal` (the pick came from the viewer's own titles, not trending), `count` (picks in the feed). Once per app session |
-| `for_you_dismissed` | "Not for me" on a For You pick. Saving a pick is `watchlist_saved` with source `for_you`; "Seen it" is the ordinary history write | `media_type`, `kind` (`movie` / `tv` / `anime`), `reason_type` (`watched` / `saved` / `trending`) |
+| `for_you_dismissed` | "Not for me" on a For You pick. Saving a pick is `watchlist_saved` with source `for_you`; "Seen it" is the ordinary history write | `media_type`, `kind` (`movie` / `tv` / `anime`), `reason_type` (`watched` / `saved` / `trending`; `new` on the New chip since 24 Dec 2026) |
+| `for_you_filter_changed` | A chip on For You was chosen, since 24 Dec 2026 (when the New Releases page became the New chip). Fired from `setFilter` in `packages/core/useForYou.js`, so web and iPhone count it once. Not sent for the chip a link opened with (`/for-you?filter=new`, where `/new-releases` now lands) or when the chosen chip was already on | `filter` (`all` / `new` / `movie` / `tv` / `anime` / `book` / `game`) |
 | `for_you_less_asked` | A reason chip under "Not for me" ("Less drama", "Fewer movies") | `ask` (`genre` / `kind`) |
 | `for_you_premium_control_opened` | Retired 22 Dec 2026, when For You stopped showing Premium controls that were never built. Older events only: a locked Premium chip on For You was pressed | `control` (`filters` / `mood` / `mix` / `sources`) |
 | `premium_first_week_started` | The "Your first week of Premium" card was switched on for this browser or phone. Web: back from a successful checkout. Mobile: the phone saw an account it had seen on Free turn Premium, or a Premium account less than seven days old (checkout is in the browser and may have been on web, so there is no return to watch for) | None. Once per account per browser or phone, so one upgrade can send it from web and again from mobile; split by platform before comparing with `premium_converted` (server side) to see how many upgrades got a card |
@@ -852,6 +853,18 @@ connection_failed`, from the import page and from the connect dialog that
 setup and Settings share (`useImportStart`'s `failConnect`, web). It fires once
 per failed attempt, when the dialog stops waiting. Read it against
 `trakt_connect_started` / `simkl_connect_started` and the `*_connected` events.
+
+"Sync now" on a connected account is not an import and sends no import
+events. Simkl's sends `simkl_synced` (`imported`, `pushed`). Trakt's (free from
+24 Dec 2026, on the import page and in Settings › Connections on both apps)
+sends `trakt_synced` with `imported` (history rows added), `watchlist` (titles
+on the Trakt watchlist) and `pushed` (Plot changes sent to Trakt), from each
+app's `useTraktSync`. Before 24 Dec 2026 nothing in either app pressed it, and
+`trakt_synced` carried no properties. A Trakt sync that fails sends
+`action_failed` with `action: integration_sync` and `source: trakt`; one
+refused because movies and TV are read-only on the free plan has
+`error_kind: permission`, `http_status: 403`. Both only fire when the person
+presses the button: nothing syncs on a timer.
 
 A background import (the card on Home) reports `import_completed` or
 `import_failed` once per job per device, the first time the finished job is

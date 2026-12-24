@@ -3,9 +3,8 @@
  * Shelf order comes from the viewer's Home layout (@plot/core/homeLayout.js);
  * the default is picks, Up next, Hot Right Now, Top 20 This Week,
  * Your people, Now on Streaming, Most Anticipated, Top 10 by Platform. The New Releases
- * screen (mode "new") is the genre rails alone, as on web. Out Today, Recently Released,
- * Coming Soon, Most Binged, Now Showing and Top 10 by Platform were removed from it on
- * 17 Nov 2026 (Savannah); Top 10 by Platform is a Home shelf again (`platforms`).
+ * screen that shared this file became For You's New chip on 24 Dec 2026
+ * (@plot/core/forYou.js); its route now opens For You.
  */
 import { useEffect, useState, useCallback, useMemo, useRef, type ReactNode } from 'react';
 import PlotLoader from '@plot/ui/PlotLoader';
@@ -28,7 +27,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../../lib/supabase';
 import { tmdb, setTmdbRegion, prioritiseEnglishSpeakingTitles } from '../../lib/tmdb';
-import { useNewReleases, prepareNewReleaseGenreRails } from '@plot/core/useNewReleases.js';
 import { usePlatformCharts } from '@plot/core/usePlatformCharts.js';
 import { useGenres } from '@plot/core/useGenres.js';
 import { ALL_TYPES, filterByType, filterByGenre } from '@plot/core/mediaFilters.js';
@@ -495,71 +493,8 @@ function PosterCardRanked({ item, rank, onPress, saved, onSave }: {
   );
 }
 
-// ── New Releases tab content ──────────────────────────────────────────
-// Mounted only while the tab is active. useNewReleases fires ~21 TMDB
-// requests (now-playing plus a movie and a TV call per genre rail),
-// so calling it from HomeScreen would spend that budget on every app open
-// and trip the proxy's rate limit for people who never open the tab.
-function NewReleasesContent({ hideKids, typeFilters, genreFilters, savedIds, onSave, openPanel }: {
-  hideKids: boolean;
-  typeFilters: string[];
-  genreFilters: number[];
-  savedIds: Set<number>;
-  onSave: (item: MediaItem) => void;
-  openPanel: (id: number, type: 'movie' | 'tv') => void;
-}) {
-  const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
-  const { data, loading } = useNewReleases({ hideKids });
-
-  if (loading) return <PlotLoader backgroundColor={colors.bg} color={colors.textPrimary} />;
-
-  // The same rails web's New Releases page shows (prepareNewReleaseGenreRails):
-  // one per category, titled by the genre alone, since the screen title
-  // already says "New Releases".
-  const rails: Array<{ key: string; title: string; items: MediaItem[] }> =
-    prepareNewReleaseGenreRails(data.genreRails, typeFilters, genreFilters);
-
-  if (!rails.length) {
-    return (
-      <EmptyState
-        title={DISCOVER_VIEW.newReleasesEmpty.title}
-        body={typeFilters.length < ALL_TYPES.length || genreFilters.length ? DISCOVER_VIEW.newReleasesEmpty.filtered : DISCOVER_VIEW.newReleasesEmpty.none}
-      />
-    );
-  }
-
-  return (
-    <>
-      {rails.map(rail => (
-        <View key={rail.key}>
-        <View style={styles.section}>
-          <SectionHeader title={rail.title} />
-          <FlatList
-            horizontal
-            data={rail.items}
-            keyExtractor={item => `${item.media_type}-${item.id}`}
-            renderItem={({ item }) => (
-              <PosterCard
-                item={item}
-                onPress={() => item.id && openPanel(item.id, (item.media_type === 'tv' ? 'tv' : 'movie'))}
-                saved={savedIds.has(item.id ?? 0)}
-                onSave={() => onSave(item)}
-              />
-            )}
-            showsHorizontalScrollIndicator={false}
-            nestedScrollEnabled
-            contentContainerStyle={{ paddingHorizontal: spacing.xl, gap: spacing.md }}
-          />
-        </View>
-        </View>
-      ))}
-    </>
-  );
-}
-
 // ── Main screen ───────────────────────────────────────────────────────
-function DiscoverScreen({ mode }: { mode: 'home' | 'new' }) {
+function DiscoverScreen() {
   const insets = useSafeAreaInsets();
   const glass = useGlassOnScroll();
   const { open: openPanel } = useMediaPanel();
@@ -579,16 +514,11 @@ function DiscoverScreen({ mode }: { mode: 'home' | 'new' }) {
   // identical for everyone, rather than TMDB popularity filtered to whatever
   // the user happens to subscribe to.
   const platforms = usePlatformCharts();
-  // Home is one feed. New Releases is its own screen, as on web.
-  const tab = mode === 'new' ? 'new' : 'discover';
   const [loading,      setLoading]      = useState(true);
   const [error,        setError]        = useState(false);
   const [retryKey,     setRetryKey]     = useState(0);
-  // Lifted out of the bootstrap effect because the New Releases tab needs it
-  // too, and core's hooks take it as an argument rather than reading context.
-  const [hideKids,     setHideKids]     = useState(false);
 
-  // Discover/New Releases filters. Empty genre selection means "no filter";
+  // Home's filters. Empty genre selection means "no filter";
   // type defaults to everything selected. Both go through @plot/core's
   // filterByType/filterByGenre so the semantics match web exactly.
   // A genre chip on a title opens Home with ?type=tv&genre=18. Applied again
@@ -620,7 +550,7 @@ function DiscoverScreen({ mode }: { mode: 'home' | 'new' }) {
      save on Home, open the title's panel, and it still offered "Add to
      Watchlist". */
   const { watchlist, watching, history, userId, profile, user, customLists, refreshProfile } = useAppData();
-  const imports = useImportJobs(mode === 'home' ? userId : null);
+  const imports = useImportJobs(userId);
   const homeLayout = useHomeLayout({ userId, saved: profile?.home_layout, onPersisted: refreshProfile });
   const router = useRouter();
   // Up next: the shows with an episode out, then the saved titles, one shelf.
@@ -654,25 +584,25 @@ function DiscoverScreen({ mode }: { mode: 'home' | 'new' }) {
   const onImportFinished = useCallback(() => { ft.reload(); }, [ft]);
   const watchlistItems: MediaItem[] = watchlist.items;
   useEffect(() => {
-    if (tab !== 'discover' || !ft.ready || watchlist.loading || watchlistItems.length === 0) return;
+    if (!ft.ready || watchlist.loading || watchlistItems.length === 0) return;
     oncePerSession('saved_to_watch_viewed', () => {
       track(EVENTS.SAVED_TO_WATCH_VIEWED, { item_count: watchlistItems.length, first_run: firstRun });
     });
-  }, [tab, ft.ready, watchlist.loading, watchlistItems.length, firstRun]);
+  }, [ft.ready, watchlist.loading, watchlistItems.length, firstRun]);
   const becauseCount = recs.because?.items.length ?? 0;
   const forYouCount = recs.forYou.length;
   useEffect(() => {
-    if (tab !== 'discover' || becauseCount === 0) return;
+    if (becauseCount === 0) return;
     oncePerSession('recommendations_viewed_because', () => {
       track(EVENTS.RECOMMENDATIONS_VIEWED, { shelf: 'because', item_count: becauseCount });
     });
-  }, [tab, becauseCount]);
+  }, [becauseCount]);
   useEffect(() => {
-    if (tab !== 'discover' || forYouCount === 0) return;
+    if (forYouCount === 0) return;
     oncePerSession('recommendations_viewed_for_you', () => {
       track(EVENTS.RECOMMENDATIONS_VIEWED, { shelf: 'for_you', item_count: forYouCount });
     });
-  }, [tab, forYouCount]);
+  }, [forYouCount]);
   const savedIds = new Set<number>(watchlistItems.map((i: MediaItem) => i.tmdb_id ?? i.id ?? 0));
 
   // ── Bootstrap ────────────────────────────────────────────────────
@@ -696,7 +626,6 @@ function DiscoverScreen({ mode }: { mode: 'home' | 'new' }) {
         profile = profileData;
         if (profile?.region) setTmdbRegion(profile.region);
         const hideKids = !(profile?.include_kids_content ?? true);
-        setHideKids(hideKids);
 
         // The watchlist is no longer fetched here — useWatchlist (via
         // useAppData) owns loading it, for every surface at once.
@@ -1043,26 +972,6 @@ function DiscoverScreen({ mode }: { mode: 'home' | 'new' }) {
 
   return (
     <View style={styles.screen}>
-      {tab === 'new' ? (
-        <ScrollView
-          style={styles.screen}
-          // Each genre row already carries its own top margin, so the first one
-          // sits a single gap below the header instead of two.
-          contentContainerStyle={{ paddingTop: HEADER_H, paddingBottom: insets.bottom + TAB_BAR_CLEARANCE }}
-          showsVerticalScrollIndicator={false}
-          scrollEventThrottle={16}
-          onScroll={glass.onScroll}
-        >
-          <NewReleasesContent
-            hideKids={hideKids}
-            typeFilters={typeFilters}
-            genreFilters={genreFilters}
-            savedIds={savedIds}
-            onSave={handleSave}
-            openPanel={openPanel}
-          />
-        </ScrollView>
-      ) : (
       <ScrollView
         style={styles.screen}
         contentContainerStyle={{ paddingTop: HEADER_H + 20, paddingBottom: insets.bottom + TAB_BAR_CLEARANCE }}
@@ -1131,7 +1040,6 @@ function DiscoverScreen({ mode }: { mode: 'home' | 'new' }) {
         <TextLink quiet label={DISCOVER_VIEW.customize.action} accessibilityLabel={DISCOVER_VIEW.customize.title} onPress={() => router.push('/(app)/home-layout' as Href)} style={styles.customize} />
 
       </ScrollView>
-      )}
 
 
       {openCurated && (
@@ -1151,11 +1059,11 @@ function DiscoverScreen({ mode }: { mode: 'home' | 'new' }) {
       {/* ── Fixed blurred header ── */}
       <GlassHeader scrollY={glass.scrollY} height={HEADER_H}>
         <ScreenHeaderBar
-          title={mode === 'new' ? 'New Releases' : 'Home'}
-          logo={mode !== 'new'}
+          title="Home"
+          logo
           rightExtra={
             <GroupedFilterMenu
-              accessibilityLabel={mode === 'new' ? 'Filter new releases' : 'Filter home'}
+              accessibilityLabel="Filter home"
               groups={[
                 {
                   heading: MEDIA.typeHeading,
@@ -1189,12 +1097,7 @@ function DiscoverScreen({ mode }: { mode: 'home' | 'new' }) {
 export default function HomeScreen() {
   // Stage B's Home (components/stageB/HomeStageB.tsx) takes this screen's place while its switch is on.
   if (STAGE_B_ENABLED) return <HomeStageB />;
-  return <DiscoverScreen mode="home" />;
-}
-
-/** /(app)/new-releases: its own screen, as on web, rather than a Home sub-tab. */
-export function NewReleasesScreen() {
-  return <DiscoverScreen mode="new" />;
+  return <DiscoverScreen />;
 }
 
 // ── Styles ────────────────────────────────────────────────────────────

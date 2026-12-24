@@ -25,12 +25,6 @@
 export const INSIGHTS_ENABLED = true;
 
 /**
- * NEW_RELEASES_PAGE_ENABLED: the New Releases page (/new-releases, mobile
- * (app)/new-releases) and its menu item. Shelves on Home are not part of it.
- */
-export const NEW_RELEASES_PAGE_ENABLED = false;
-
-/**
  * BROWSE_ENABLED: the Browse page (/browse, mobile (app)/browse), which lists
  * titles sharing a keyword. Off, the keyword chips on a title are plain labels.
  * Genre chips are not part of it: they open Home filtered to that genre.
@@ -116,7 +110,6 @@ export const SEASON_READY_ALERTS_ENABLED = false;
 /** Nav ids (navigation.js) whose page is behind a switch above that is off. */
 export const HIDDEN_NAV_IDS = Object.freeze([
   ...(INSIGHTS_ENABLED ? [] : ['insights']),
-  ...(NEW_RELEASES_PAGE_ENABLED ? [] : ['new-releases']),
 ]);
 
 /**
