@@ -23,6 +23,8 @@ import Icon from '../Icon';
 
 // A swipe this long, mostly vertical, moves to the next or previous card.
 const SWIPE = 60;
+// The tabs row's height (label, underline and the tab's top padding), with a little room.
+const TABS_ROW = 44;
 // A field above the tab bar (Home's describe field, 44 high): the gap under it,
 // and how far the card's words rise so they clear it (Figma: 54).
 const BAR_GAP = 12;
@@ -85,16 +87,19 @@ export default function FeedCard({
   // Taps still reach the buttons: the responder is only claimed once the
   // finger has travelled, mostly vertically (next or previous card) or to the
   // left (into the title's details).
+  // A drag that starts on the tabs row is left to the row, which scrolls sideways.
+  // (Where it started is worked out from the finger and dy: g.y0 is only set once claimed.)
+  const tabsBottom = insets.top + spacing.sm + TABS_ROW;
   const pan = useMemo(() => PanResponder.create({
-    onMoveShouldSetPanResponder: (_e, g) => (Math.abs(g.dy) > 12 && Math.abs(g.dy) > Math.abs(g.dx) * 1.5)
-      || (g.dx < -12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5),
+    onMoveShouldSetPanResponder: (e, g) => e.nativeEvent.pageY - g.dy > tabsBottom && ((Math.abs(g.dy) > 12 && Math.abs(g.dy) > Math.abs(g.dx) * 1.5)
+      || (g.dx < -12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5)),
     onPanResponderRelease: (_e, g) => {
       if (Math.abs(g.dx) > Math.abs(g.dy)) {
         if (g.dx < -SWIPE) onOpen();
       } else if (g.dy < -SWIPE) onNext?.();
       else if (g.dy > SWIPE) onPrevious?.();
     },
-  }), [onNext, onPrevious, onOpen]);
+  }), [onNext, onPrevious, onOpen, tabsBottom]);
 
   return (
     <View style={styles.card} {...pan.panHandlers}>
