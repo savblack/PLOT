@@ -12,7 +12,6 @@ const WEB_ROUTES = [
   ['u/:username', 'PUBLIC_PROFILES_ENABLED'],
   ['u/:username/history', 'PUBLIC_PROFILES_ENABLED'],
   ['u/:username/lists', 'PUBLIC_PROFILES_ENABLED'],
-  ['new-releases', 'NEW_RELEASES_PAGE_ENABLED'],
   ['insights', 'INSIGHTS_ENABLED'],
   ['person/:personId', 'TALENT_PAGES_ENABLED'],
   ['browse', 'BROWSE_ENABLED'],
@@ -28,12 +27,13 @@ test('web: each hidden page is routed through its switch, and off means Home', (
     assert.ok(line, `route ${path}`);
     assert.ok(line.includes(`gated(${flag},`), `${path} is gated by ${flag}`);
   }
+  // New Releases is For You's New chip now: its old address opens it there.
+  assert.ok(router.includes("path: 'new-releases', element: <Navigate to=\"/for-you?filter=new\" replace />"));
   assert.ok(router.includes("path: 'requests', element: <Navigate to={FOLLOWS_ENABLED ? '/notifications' : '/home'} replace />"));
 });
 
 const MOBILE_SCREENS = [
   ['insights.tsx', 'INSIGHTS_ENABLED'],
-  ['new-releases.tsx', 'NEW_RELEASES_PAGE_ENABLED'],
   ['browse.tsx', 'BROWSE_ENABLED'],
   ['person/[personId].tsx', 'TALENT_PAGES_ENABLED'],
   ['u/[username]/index.tsx', 'PUBLIC_PROFILES_ENABLED'],
@@ -51,6 +51,8 @@ test('iPhone: each hidden screen redirects Home while its switch is off', () => 
     const ownPageException = flag === 'PUBLIC_PROFILES_ENABLED' && source.includes(`if (!${flag} && !ownPage) return <Redirect href="/(app)" />;`);
     assert.ok(ownPageException || source.includes(`if (!${flag}) return <Redirect href="/(app)" />;`), `${file} redirects on ${flag}`);
   }
+  // New Releases is For You's New chip now: the old route opens it there.
+  assert.ok(read('apps/mobile/app/(app)/new-releases.tsx').includes("<Redirect href={'/(app)/for-you?filter=new' as Href} />"));
   // The static /profile route reuses the profile screen, so it inherits the redirect.
   assert.match(read('apps/mobile/app/(app)/profile.tsx'), /import ProfileScreen from '\.\/u\/\[username\]';/);
 });

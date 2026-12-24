@@ -58,7 +58,6 @@ untouched.
 | Switch | What it hides | Left visible on purpose |
 |---|---|---|
 | `INSIGHTS_ENABLED` (**back on since 21 Dec 2026**) | Insights page and its menu item | The stats beside History, and the titles behind each stat (free for every account since 18 Dec 2026) |
-| `NEW_RELEASES_PAGE_ENABLED` | New Releases page and its menu item | Shelves on Home |
 | `BROWSE_ENABLED` | Browse page (titles sharing a keyword); keyword chips on a title become plain labels | Genre chips, which open Home filtered to that genre |
 | `TALENT_PAGES_ENABLED` (**back on since 13 Dec 2026**) | Person pages and the person panel; people in search; cast and crew names become plain text | The names and photos themselves |
 | `PUBLIC_PROFILES_ENABLED` | Profile pages and their History and Lists sections; "View your profile"; the profile link and share rows in Settings; accounts in search; the profile link in share-card captions (it points at Plot instead) | Name, username, photo and email in Settings. The two privacy controls (public or private profile, who sees the watchlist). A list shared by link |
@@ -66,6 +65,10 @@ untouched.
 | `TOP_FIVE_ENABLED` | Top 5 section and tab in My Lists, "Add to Top 5" on a title, Top 5 rows in search, the Top 5 share cards | Nothing |
 | `CUSTOM_LOOKS_ENABLED` (**back on since 21 Dec 2026**) | Themes gallery and theme chips, app icon picker, pinned shelves on Home, custom artwork | Light, Dark and System. The free Customize Home (shelf order, hidden shelves, density, card style) |
 | `PERSON_ALERTS_ENABLED` | Follow buttons on cast and crew, season-ready alerts, the People and alerts group in Settings, their rows in Notifications | The free episode and streaming alerts |
+
+`NEW_RELEASES_PAGE_ENABLED` was removed on 24 Dec 2026: New Releases became the
+New chip on For You (`buildForYouNewCards` in `packages/core/forYou.js`), and
+`/new-releases` on web and `(app)/new-releases` on iPhone open For You with New on.
 
 Three helpers in the same file follow from the switches and are what the apps
 read in shared places: `HIDDEN_NAV_IDS` (menu items), `HIDDEN_UPGRADE_REASONS`
@@ -132,7 +135,7 @@ Left running on purpose:
   `broadcast-guide` storage bucket and its migration are still in the database
   and need a separate, confirmed migration to remove.
 
-Insights, New Releases, Browse, Talent pages, Top 5, custom looks and the
+Insights, Browse, Talent pages, Top 5, custom looks and the
 community page have no scheduled or server-rendered work of their own.
 
 Copy that still names a hidden feature and is being rewritten separately:

@@ -14,7 +14,7 @@ import { SEARCH_PALETTE } from '../../copy/searchPalette.js';
 import { upgradeSheetContent } from '../../upgradeSheet.js';
 
 const SWITCHES = [
-  'NEW_RELEASES_PAGE_ENABLED', 'BROWSE_ENABLED',
+  'BROWSE_ENABLED',
   'PUBLIC_PROFILES_ENABLED', 'FOLLOWS_ENABLED', 'TOP_FIVE_ENABLED',
   'PERSON_ALERTS_ENABLED',
 ];
@@ -48,7 +48,9 @@ test('the menu is Home, Calendar, Library, Insights, Search and Settings, and no
   const ids = APP_NAV_ITEMS.map(item => item.id);
   assert.deepEqual(ids, ['home', 'calendar', 'my-lists', 'insights', 'search', 'settings']);
   assert.deepEqual(PRIMARY_NAV_ITEMS.map(item => item.label), ['Home', 'Calendar', 'Library']);
-  assert.deepEqual(features.HIDDEN_NAV_IDS, ['new-releases']);
+  // Insights is on, so nothing is hidden. New Releases is For You's New chip now.
+  assert.deepEqual(features.HIDDEN_NAV_IDS, []);
+  assert.equal('NEW_RELEASES_PAGE_ENABLED' in features, false);
   for (const id of features.HIDDEN_NAV_IDS) assert.equal(isMoreView(id), false, id);
 });
 

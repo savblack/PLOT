@@ -11,7 +11,7 @@
  * decides what the card shows and does. This file only lays it out.
  */
 import { ReactNode, useMemo } from 'react';
-import { Image, PanResponder, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image, PanResponder, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -23,6 +23,8 @@ import Icon from '../Icon';
 
 // A swipe this long, mostly vertical, moves to the next or previous card.
 const SWIPE = 60;
+// The tabs row's height (label, underline and the tab's top padding), with a little room.
+const TABS_ROW = 44;
 // A field above the tab bar (Home's describe field, 44 high): the gap under it,
 // and how far the card's words rise so they clear it (Figma: 54).
 const BAR_GAP = 12;
@@ -87,16 +89,19 @@ export default function FeedCard({
   // Taps still reach the buttons: the responder is only claimed once the
   // finger has travelled, mostly vertically (next or previous card) or to the
   // left (into the title's details).
+  // A drag that starts on the tabs row is left to the row, which scrolls sideways.
+  // (Where it started is worked out from the finger and dy: g.y0 is only set once claimed.)
+  const tabsBottom = insets.top + spacing.sm + TABS_ROW;
   const pan = useMemo(() => PanResponder.create({
-    onMoveShouldSetPanResponder: (_e, g) => (Math.abs(g.dy) > 12 && Math.abs(g.dy) > Math.abs(g.dx) * 1.5)
-      || (g.dx < -12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5),
+    onMoveShouldSetPanResponder: (e, g) => e.nativeEvent.pageY - g.dy > tabsBottom && ((Math.abs(g.dy) > 12 && Math.abs(g.dy) > Math.abs(g.dx) * 1.5)
+      || (g.dx < -12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5)),
     onPanResponderRelease: (_e, g) => {
       if (Math.abs(g.dx) > Math.abs(g.dy)) {
         if (g.dx < -SWIPE) onOpen();
       } else if (g.dy < -SWIPE) onNext?.();
       else if (g.dy > SWIPE) onPrevious?.();
     },
-  }), [onNext, onPrevious, onOpen]);
+  }), [onNext, onPrevious, onOpen, tabsBottom]);
 
   return (
     <View style={styles.card} {...pan.panHandlers}>
@@ -108,7 +113,14 @@ export default function FeedCard({
       <Pressable style={StyleSheet.absoluteFill} onPress={onOpen} accessibilityRole="button" accessibilityLabel={openLabel} />
 
       <View style={[styles.top, { top: insets.top + spacing.sm }]} pointerEvents="box-none">
-        <View style={styles.tabs} accessibilityRole="tablist">
+        {/* Scrolls sideways once the tabs outgrow the row (For You has seven), so the last one is never under search. */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.tabsScroll}
+          contentContainerStyle={styles.tabs}
+          accessibilityRole="tablist"
+        >
           {tabs.map(tab => (
             <TouchableOpacity
               key={tab.id}
@@ -127,7 +139,7 @@ export default function FeedCard({
               <View style={[styles.tabLine, tab.selected && styles.tabLineOn]} />
             </TouchableOpacity>
           ))}
-        </View>
+        </ScrollView>
         <FeedSearch />
       </View>
 
@@ -204,7 +216,9 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   scrimBottom: { position: 'absolute', bottom: 0, left: 0, right: 0, height: '58%' },
 
   top: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', paddingLeft: spacing.lg, paddingRight: spacing.lg },
-  tabs: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.lg, flexShrink: 1 },
+  // Runs to the screen's left edge so a scrolled tab slides off it, and stops short of search.
+  tabsScroll: { flexGrow: 0, flexShrink: 1, marginLeft: -spacing.lg, marginRight: spacing.md },
+  tabs: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.lg, paddingLeft: spacing.lg },
   tab: { alignItems: 'flex-start', gap: 4, paddingTop: 8 },
   tabLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   tabText: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: alpha(colors.imageTextPrimary, 0.78) },

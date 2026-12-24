@@ -6,7 +6,7 @@ import LoadingSpinner from './components/LoadingSpinner.jsx';
 import { SHOW_PRICING_PAGE } from './launchFeatures.js';
 import {
   BROWSE_ENABLED, CUSTOM_LOOKS_ENABLED, FOLLOWS_ENABLED, INSIGHTS_ENABLED,
-  MEDIA_CATALOG_ENABLED, NEW_RELEASES_PAGE_ENABLED, PUBLIC_PROFILES_ENABLED, TALENT_PAGES_ENABLED,
+  MEDIA_CATALOG_ENABLED, PUBLIC_PROFILES_ENABLED, TALENT_PAGES_ENABLED,
 } from '@plot/core/features.js';
 import {
   loadHomeStageB, loadLibraryStageB, loadCalendarStageB, loadSearchStageB, loadListPage,
@@ -37,7 +37,6 @@ const HistoryStageB = lazy(() => import('./components/stageB/HistoryStageB.jsx')
 const InsightsView = lazy(() => import('./components/InsightsView.jsx'));
 const SmartListStageB = lazy(() => import('./components/stageB/SmartListStageB.jsx'));
 const CalendarStageB = lazy(loadCalendarStageB);
-const NewReleasesView = lazy(() => import('./components/NewReleasesView.jsx'));
 const MediaItemPage = lazy(() => import('./components/MediaItemPage.jsx'));
 const ListPage      = lazy(loadListPage);
 const SearchStageB = lazy(loadSearchStageB);
@@ -145,7 +144,8 @@ const router = createBrowserRouter([
       { path: 'u/:username/history', element: gated(PUBLIC_PROFILES_ENABLED, <ProfileSectionPage section="history" />) },
       { path: 'u/:username/lists', element: gated(PUBLIC_PROFILES_ENABLED, <ProfileSectionPage section="lists" />) },
       { path: 'home',     element: wrap(<HomeStageB />) },
-      { path: 'new-releases', element: gated(NEW_RELEASES_PAGE_ENABLED, <NewReleasesView />) },
+      // New Releases became For You's New chip on 24 Dec 2026. Old links open it there.
+      { path: 'new-releases', element: <Navigate to="/for-you?filter=new" replace /> },
       // Decide was a page of its own until 22 Dec 2026. Old links and bookmarks
       // land on Search (never counted; Describe search is on iPhone only).
       { path: 'tonight',  element: <Navigate to="/search" replace /> },

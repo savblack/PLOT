@@ -1,9 +1,9 @@
-import { Redirect } from 'expo-router';
-import { NEW_RELEASES_PAGE_ENABLED } from '@plot/core/features.js';
-import { NewReleasesScreen } from './index';
+import { Redirect, type Href } from 'expo-router';
 
-/** Hidden while NEW_RELEASES_PAGE_ENABLED is off (@plot/core/features.js): a link here goes Home. */
+/**
+ * New Releases became For You's New chip on 24 Dec 2026 (@plot/core/forYou.js
+ * buildForYouNewCards). An old link or bookmark here opens For You with New on.
+ */
 export default function NewReleasesRoute() {
-  if (!NEW_RELEASES_PAGE_ENABLED) return <Redirect href="/(app)" />;
-  return <NewReleasesScreen />;
+  return <Redirect href={'/(app)/for-you?filter=new' as Href} />;
 }

@@ -179,7 +179,7 @@ test('"Show fewer" moves a catalog kind to the back of what is dealt', () => {
 });
 
 test('Books and Games are For You chips, and the Anime chip holds both kinds of anime', () => {
-  assert.deepEqual([...FOR_YOU_FILTERS], ['all', 'movie', 'tv', 'anime', 'book', 'game']);
+  assert.deepEqual([...FOR_YOU_FILTERS], ['all', 'new', 'movie', 'tv', 'anime', 'book', 'game']);
   const tmdbAnime = { key: 'tv:-7', kind: 'anime', item: { id: -7, media_type: 'tv' } };
   const cards = [screen(1), tmdbAnime, cat('a', 'anime'), cat('b'), cat('g', 'game')];
   assert.deepEqual(filterForYou(cards, 'anime').map(c => c.key), ['tv:-7', 'media:a']);
