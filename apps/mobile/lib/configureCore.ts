@@ -110,6 +110,7 @@ configure({
   onAppHintUsed: (payload) => track(EVENTS.APP_HINT_USED, payload),
   onLoadFailed: (payload) => track(EVENTS.LOAD_FAILED, payload),
   onRecentSearchOpened: () => track(EVENTS.RECENT_SEARCH_OPENED, {}),
+  onRecentSearchesCleared: () => track(EVENTS.RECENT_SEARCHES_CLEARED, {}),
   onEpisodeSearch: (payload) => track(EVENTS.EPISODE_SEARCH_RESULT_OPENED, payload),
   onAwardsShown: (payload) => track(EVENTS.TITLE_AWARDS_SHOWN, payload),
   // The Tonight picker: one seam, five names, same shape as onWatchProgress.
