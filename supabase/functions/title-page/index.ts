@@ -86,7 +86,7 @@ ${head}
 <link rel="preload" href="${SITE}/fonts/DMSans-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="${SITE}/fonts/Gabarito-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${SITE}/_partials/footer.css">
-<link rel="stylesheet" href="${SITE}/title-page.css?v=a57c464ad75d">
+<link rel="stylesheet" href="${SITE}/title-page.css?v=39b422391307">
 <script defer src="${SITE}/title-page.js?v=8699f8f378e7"></script>
 </head>
 <body>
