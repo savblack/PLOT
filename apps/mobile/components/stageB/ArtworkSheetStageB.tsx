@@ -45,18 +45,20 @@ function sectionTitle(section: Section) {
   if (section.labelKey === 'seasonPosters') return ARTWORK.seasonPosters(section.seasonNumber);
   if (section.labelKey === 'backdrops') return ARTWORK.backdrops;
   if (section.labelKey === 'logos') return ARTWORK.logos;
+  if (section.labelKey === 'photos') return ARTWORK.photos;
   return ARTWORK.posters;
 }
 
 export default function ArtworkSheetStageB({ visible, onClose, mediaType, tmdbId, seasonNumber, defaults }: {
   visible: boolean;
   onClose: () => void;
-  mediaType: 'movie' | 'tv';
+  /** 'person': a person's page, offering their photos (profiles). */
+  mediaType: 'movie' | 'tv' | 'person';
   tmdbId: number;
   /** A show's current season, to offer that season's posters too. */
   seasonNumber?: number | null;
   /** The standard artwork, for the "Use the default" tile. */
-  defaults: { poster?: string | null; backdrop?: string | null };
+  defaults: { poster?: string | null; backdrop?: string | null; profile?: string | null };
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -96,7 +98,7 @@ export default function ArtworkSheetStageB({ visible, onClose, mediaType, tmdbId
           <Text style={styles.error} accessibilityRole="alert">{ARTWORK.couldNotLoad}</Text>
         ) : current.sections.map(section => {
           const saved = art.path(section.subjectType, section.tmdbId, section.kind, section.seasonNumber);
-          const fallback = section.kind === 'backdrop' ? defaults.backdrop : section.kind === 'logo' ? null : defaults.poster;
+          const fallback = section.kind === 'backdrop' ? defaults.backdrop : section.kind === 'logo' ? null : section.kind === 'profile' ? defaults.profile : defaults.poster;
           const title = sectionTitle(section);
           const wide = section.kind === 'backdrop' || section.kind === 'logo';
           return (

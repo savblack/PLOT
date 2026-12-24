@@ -7,6 +7,7 @@ import { readAllPages } from './pagedRead.js';
 import { getConfig } from './config.js';
 import { FAILED_ACTIONS, reportActionFailure } from './actionFailures.js';
 import { FOLLOWS_ENABLED } from './features.js';
+import { tmdb } from './tmdb.js';
 
 /**
  * The people someone follows (person_alerts), shared by every surface that
@@ -98,6 +99,42 @@ export function followingList(follows) {
     .filter(f => typeof f?.tmdb_person_id === 'number' && f.name)
     .sort((a, b) => a.name.localeCompare(b.name) || a.tmdb_person_id - b.tmdb_person_id)
     .map(f => ({ id: f.tmdb_person_id, name: f.name, profilePath: f.profile_path ?? null, knownFor: f.known_for ?? null }));
+}
+
+/** Photos looked up for follows saved without one, by TMDB person id, for the session. */
+const photoCache = new Map();
+/** @param {number} id */
+const lookupPerson = (id) => tmdb.getPersonDetails(id);
+/** At most this many lookups per page view; a long list fills in as it is reopened. */
+export const PHOTO_LOOKUPS = 24;
+
+/**
+ * People you follow, with a photo for each where TMDB has one. A follow saved
+ * before its photo was known (or from a surface that did not have it) is
+ * looked up once through the TMDB proxy (/person/{id}, the id the follow row
+ * already holds) and remembered for the session. Returns the list with
+ * `profilePath` filled in.
+ * @param {ReturnType<typeof followingList>} people
+ * @param {(id: number) => Promise<any>} [lookup]  test seam
+ */
+export function useFollowedPhotos(people, lookup = lookupPerson) {
+  const [, setVersion] = useState(0);
+  const missing = people.filter(p => !p.profilePath && !photoCache.has(p.id)).slice(0, PHOTO_LOOKUPS).map(p => p.id);
+  const key = missing.join(',');
+  useEffect(() => {
+    if (!key) return undefined;
+    let cancelled = false;
+    Promise.all(key.split(',').map(Number).map(async (id) => {
+      try {
+        const details = await lookup(id);
+        photoCache.set(id, typeof details?.profile_path === 'string' ? details.profile_path : null);
+      } catch {
+        photoCache.set(id, null);
+      }
+    })).then(() => { if (!cancelled) setVersion(v => v + 1); });
+    return () => { cancelled = true; };
+  }, [key, lookup]);
+  return people.map(p => (p.profilePath || !photoCache.get(p.id) ? p : { ...p, profilePath: photoCache.get(p.id) }));
 }
 
 /**

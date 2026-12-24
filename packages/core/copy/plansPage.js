@@ -46,7 +46,7 @@ export const PLANS_PAGE = {
   eyebrow: 'Plot Premium',
   // Every media, not only watching (Savannah, 24 Dec 2026; the share picture says the same).
   title: 'Everything you watch, read, play and listen to.',
-  lede: "A movie that fits your evening. A new episode you won't miss. Make more of the time you set aside for it.",
+  lede: 'A movie for tonight, the next episode or anime, a book to finish, a game to pick back up. All in one place.',
   pendingValidation: 'Pending validation',
   limited: 'Limited',
   previewAction: 'Explore Premium',

@@ -5,13 +5,17 @@ import { COMMON } from '../copy/common.js';
 import { useApp } from '../hooks/useApp.js';
 import { profileUrl } from '../utils/images.js';
 import { useUserArtwork } from '@plot/core/useUserArtwork.js';
-import CustomizeArtwork from '../components/ArtworkSheet.jsx';
+import { useCustomizeArtwork } from '../components/useCustomizeArtwork.jsx';
+import KebabMenu from '../components/KebabMenu.jsx';
+import { CUSTOM_LOOKS_ENABLED } from '@plot/core/features.js';
+import { ARTWORK } from '@plot/core/copy/artwork.js';
+import { TITLE_STAGE_B } from '@plot/core/copy/titleStageB.js';
 import { tmdb } from '@plot/core/tmdb.js';
 import LoadingSpinner from '../components/LoadingSpinner.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import { TalentWork } from '../components/TalentCredits.jsx';
 import { PersonFollow } from '../components/PeopleFollow.jsx';
-import { dedupedScreenCredits, shortBiography } from '../utils/talentCredits.js';
+import { dedupedScreenCredits, personWorkCredits, shortBiography } from '../utils/talentCredits.js';
 import './TalentPage.css';
 import { MEDIA_PANEL } from '../copy/mediaPanel.js';
 
@@ -28,6 +32,9 @@ function TalentPageContent({ personId }) {
   const [person, setPerson] = useState(null);
   const [credits, setCredits] = useState(null);
   const [error, setError] = useState(false);
+  // Customize artwork lives in the ••• menu beside Follow, as on a title page.
+  const artwork = useCustomizeArtwork({ mediaType: 'person', tmdbId: person?.id, defaults: { profile: person?.profile_path } });
+  const menu = CUSTOM_LOOKS_ENABLED && artwork.available ? [{ label: ARTWORK.customize, onClick: artwork.open }] : [];
 
   useEffect(() => {
     let cancelled = false;
@@ -40,7 +47,9 @@ function TalentPageContent({ personId }) {
     return () => { cancelled = true; };
   }, [personId]);
 
-  const screenCredits = useMemo(() => dedupedScreenCredits(credits), [credits]);
+  // A director's page is their films and series (core personWorkCredits).
+  const work = useMemo(() => personWorkCredits(credits, person?.known_for_department), [credits, person]);
+  const screenCredits = useMemo(() => dedupedScreenCredits(work), [work]);
   // A person has no single parent page: back goes wherever the reader came
   // from in the app, or Home when the page was opened directly.
   const back = () => { if (location.key !== 'default') navigate(-1); else navigate('/home'); };
@@ -67,7 +76,10 @@ function TalentPageContent({ personId }) {
           </button>
           <h1 className="tp-heading">{person.name}</h1>
         </div>
-        <div className="tp-tools"><PersonFollow person={person} withNote={false} /></div>
+        <div className="tp-tools">
+          <PersonFollow person={person} withNote={false} />
+          {menu.length > 0 && <KebabMenu ariaLabel={TITLE_STAGE_B.more} items={menu} buttonClassName="tp-more" trigger={<Icon name="more" size={18} strokeWidth={2.4} />} />}
+        </div>
       </div>
       <section className="tp-intro">
         <div className="tp-portrait">
@@ -77,10 +89,10 @@ function TalentPageContent({ personId }) {
           <div className="tp-kicker">{knownFor}</div>
           {person.birthday && <p className="tp-meta">Born {new Date(person.birthday).toLocaleDateString('en', { month: 'long', day: 'numeric', year: 'numeric' })}</p>}
           {person.biography && <p className="tp-bio">{biographyPreview}</p>}
-          <CustomizeArtwork mediaType="person" tmdbId={person.id} defaults={{ profile: person.profile_path }} />
         </div>
       </section>
-      <TalentWork credits={credits} screenCredits={screenCredits} openPanel={openPanel} emptyText="No screen credits available." />
+      {artwork.element}
+      <TalentWork credits={work} screenCredits={screenCredits} openPanel={openPanel} emptyText="No screen credits available." />
     </main>
   );
 }

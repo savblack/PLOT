@@ -317,3 +317,13 @@
 .tb-alerts .alert-card { padding-top: 12px; padding-bottom: 12px; }
 .tb-alerts .panel-card-title { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 16px; color: var(--text-primary); }
 .tb-alerts:empty { display: none; }
+
+/* The Cast row: round faces with a Follow badge (PeopleFollow.jsx CastFollowCard),
+   one scrolling row under the overview, before Details. */
+.tb-cast-rail { display: flex; gap: 16px; margin: 0 -16px; padding: 4px 16px 8px; overflow-x: auto; scrollbar-width: none; }
+.tb-cast-rail::-webkit-scrollbar { display: none; }
+.tb-cast-rail .panel-cast-card { flex: none; width: 96px; }
+/* The badge is always shown here, as on the iPhone (Savannah liked it, 24 Dec
+   2026), not only on hover as in the old panel. */
+.tb-cast-rail .cast-follow-badge { opacity: 1; border-color: var(--bg); }
+@media (min-width: 1024px) { .tb-cast-rail { margin: 0; padding: 4px 0 8px; } }

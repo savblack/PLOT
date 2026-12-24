@@ -77,6 +77,9 @@ export const TITLE_STAGE_B = {
   listsEmpty: 'No lists yet. Make one in Library, under Lists.',
   listsError: 'Could not update that list. Please try again.',
 
+  // The Cast row: faces that open the person, each with a Follow badge.
+  cast: 'Cast',
+
   // The Details table (a movie).
   details: 'Details',
   detailRows: { director: PEOPLE.director, runtime: 'Runtime', released: MEDIA.released },

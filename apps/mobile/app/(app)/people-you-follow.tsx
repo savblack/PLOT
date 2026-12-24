@@ -1,14 +1,14 @@
 // People you follow (Settings): the actors and directors someone follows,
-// each with a photo and name that open their page, and Unfollow. The list and
+// as a grid of photo cards (the photo and name open their page) with Unfollow. The list and
 // the store are @plot/core/usePeopleFollows.js, shared with web
 // (apps/web/src/pages/PeopleYouFollow.jsx). Unfollowing works on any plan, so
 // a lapsed subscription can still tidy up; following new people is Premium.
 import { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { Redirect, useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PERSON_ALERTS_ENABLED, TALENT_PAGES_ENABLED } from '@plot/core/features.js';
-import { followingList, usePeopleFollows } from '@plot/core/usePeopleFollows.js';
+import { followingList, useFollowedPhotos, usePeopleFollows } from '@plot/core/usePeopleFollows.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
 import { useUserArtwork } from '@plot/core/useUserArtwork.js';
 import { PEOPLE as P } from '@plot/core/copy/people.js';
@@ -16,13 +16,14 @@ import { COMMON } from '@plot/core/copy/common.js';
 import Button from '../../components/Button';
 import Loader from '../../components/Loader';
 import { IconChevronLeft } from '../../components/icons';
-import { PersonFace } from '../../components/people/FollowControls';
 import { useAppData } from '../../contexts/AppDataContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
-import { Palette, fontFamily, fontSize, radii, spacing } from '../../lib/tokens';
+import { Palette, fontFamily, fontSize, profileUrl, radii, spacing } from '../../lib/tokens';
 
 const HIT = { top: 8, bottom: 8, left: 8, right: 8 };
+const COLUMNS = 3;
+const GAP = 12;
 
 function PeopleYouFollowScreen() {
   const { userId, profile } = useAppData();
@@ -35,7 +36,13 @@ function PeopleYouFollowScreen() {
   const [busyId, setBusyId] = useState<number | null>(null);
   const [failedId, setFailedId] = useState<number | null>(null);
   const lapsed = profile ? !isPremiumProfile(profile) : false;
-  const list = followingList(people.follows);
+  // Each person's photo: the one they chose, the one saved with the follow,
+  // or TMDB's, looked up once (core useFollowedPhotos).
+  const list = useFollowedPhotos(followingList(people.follows))
+    .map(person => ({ ...person, profilePath: art.path('person', person.id, 'profile') || person.profilePath }));
+  // Three photo cards a row across the full width, like a person's credits.
+  const { width } = useWindowDimensions();
+  const cardW = Math.floor((width - spacing.lg * 2 - GAP * (COLUMNS - 1)) / COLUMNS);
 
   const back = () => { if (router.canGoBack()) router.back(); else router.replace('/(app)/settings' as Href); };
   const unfollow = async (id: number) => {
@@ -71,20 +78,26 @@ function PeopleYouFollowScreen() {
           <Text style={styles.note}>{P.followList.emptyHint}</Text>
         </View>
       ) : (
-        <View style={styles.card}>
-          {list.map((person, i) => {
-            const face = <PersonFace name={person.name} path={art.path('person', person.id, 'profile') || person.profilePath} size={44} />;
-            const text = (
-              <View style={styles.text}>
-                <Text style={styles.name} numberOfLines={1}>{person.name}</Text>
-                {person.knownFor ? <Text style={styles.known} numberOfLines={1}>{person.knownFor}</Text> : null}
+        <View style={styles.grid}>
+          {list.map(person => {
+            const uri = profileUrl(person.profilePath, 'w185');
+            const face = (
+              <View style={[styles.photo, { width: cardW }]}>
+                {uri
+                  ? <Image source={{ uri }} style={styles.photoImg} resizeMode="cover" />
+                  : <View style={styles.initial}><Text style={styles.initialText}>{person.name.charAt(0)}</Text></View>}
               </View>
             );
+            const text = (
+              <>
+                <Text style={styles.name} numberOfLines={1}>{person.name}</Text>
+                {person.knownFor ? <Text style={styles.known} numberOfLines={1}>{person.knownFor}</Text> : null}
+              </>
+            );
             return (
-              <View key={person.id} style={[styles.row, i > 0 && styles.rowRule]}>
+              <View key={person.id} style={[styles.cardCell, { width: cardW }]}>
                 {TALENT_PAGES_ENABLED ? (
                   <TouchableOpacity
-                    style={styles.open}
                     onPress={() => router.push(`/(app)/person/${person.id}` as Href)}
                     accessibilityRole="button"
                     accessibilityLabel={P.viewLabel(person.name)}
@@ -92,19 +105,18 @@ function PeopleYouFollowScreen() {
                     {face}{text}
                   </TouchableOpacity>
                 ) : (
-                  <View style={styles.open}>{face}{text}</View>
+                  <View>{face}{text}</View>
                 )}
-                <View style={styles.end}>
-                  <Button
-                    size="sm"
-                    label={P.unfollow}
-                    accessibilityLabel={P.followList.unfollowLabel(person.name)}
-                    onPress={() => { void unfollow(person.id); }}
-                    disabled={busyId === person.id}
-                    busy={busyId === person.id}
-                  />
-                  {failedId === person.id ? <Text style={styles.error} accessibilityRole="alert">{P.error}</Text> : null}
-                </View>
+                <Button
+                  size="sm"
+                  label={P.unfollow}
+                  accessibilityLabel={P.followList.unfollowLabel(person.name)}
+                  onPress={() => { void unfollow(person.id); }}
+                  disabled={busyId === person.id}
+                  busy={busyId === person.id}
+                  style={styles.action}
+                />
+                {failedId === person.id ? <Text style={styles.error} accessibilityRole="alert">{P.error}</Text> : null}
               </View>
             );
           })}
@@ -129,13 +141,13 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   state: { gap: spacing.sm, paddingVertical: spacing.lg },
   emptyTitle: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, color: colors.textPrimary },
   action: { alignSelf: 'flex-start' },
-  card: { paddingHorizontal: spacing.lg, borderRadius: radii.md, backgroundColor: colors.surface },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.md },
-  rowRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-  open: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  text: { flex: 1, minWidth: 0 },
-  name: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, color: colors.textPrimary },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: GAP, rowGap: spacing.lg },
+  cardCell: { gap: 6 },
+  photo: { aspectRatio: 2 / 3, borderRadius: radii.md, overflow: 'hidden', backgroundColor: colors.surfaceRaised, marginBottom: 6 },
+  photoImg: { width: '100%', height: '100%' },
+  initial: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  initialText: { width: 56, height: 56, lineHeight: 56, borderRadius: 28, overflow: 'hidden', textAlign: 'center', backgroundColor: colors.surfaceSunken, fontFamily: fontFamily.display, fontSize: 24, color: colors.textMuted },
+  name: { fontFamily: fontFamily.sansBold, fontSize: fontSize.sm, color: colors.textPrimary },
   known: { fontFamily: fontFamily.sans, fontSize: fontSize.xs, color: colors.textMuted, marginTop: 2 },
-  end: { alignItems: 'flex-end', gap: 4 },
-  error: { fontFamily: fontFamily.sans, fontSize: fontSize.xs, color: colors.danger, maxWidth: 160, textAlign: 'right' },
+  error: { fontFamily: fontFamily.sans, fontSize: fontSize.xs, color: colors.danger },
 });

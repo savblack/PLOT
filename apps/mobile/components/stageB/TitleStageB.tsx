@@ -57,7 +57,7 @@ import { isPremiumProfile } from '@plot/core/premium.js';
 import { CUSTOM_LOOKS_ENABLED, TALENT_PAGES_ENABLED } from '@plot/core/features.js';
 import { ARTWORK } from '@plot/core/copy/artwork.js';
 import {
-  episodeTickPlan, splitTitleOffers, titleDetailRows, titleEpisodeRows, titleFacts, titleInTheaters,
+  episodeTickPlan, splitTitleOffers, titleCast, titleDetailRows, titleEpisodeRows, titleFacts, titleInTheaters,
   titleOpeningSeason, titleSeasonNumbers, titleStageBKind, titleStatus, titleTrailerKey,
   type TitleEpisodeRow, type TitleOffer,
 } from '@plot/core/titleStageB.js';
@@ -89,7 +89,7 @@ import UpgradeSheet from '../UpgradeSheet';
 import ArtworkSheetStageB from './ArtworkSheetStageB';
 import { useFollowPerson } from '../people/useFollowPerson';
 import {
-  DetailsTable, Episodes, Hero, Similar, Status, Trailer, WhereToWatch, makeTitleStyles,
+  CastRow, DetailsTable, Episodes, Hero, Similar, Status, Trailer, WhereToWatch, makeTitleStyles,
   type SimilarItem, type Styles,
 } from './TitleStageBView';
 
@@ -563,6 +563,7 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
             ) : null}
             {details?.overview ? <Text style={styles.overview}>{details.overview}</Text> : null}
             {trailerKey ? <Trailer videoKey={trailerKey} backdrop={backdropUrl(backdropPath, 'w780')} styles={styles} colors={colors} /> : null}
+            <CastRow cast={titleCast(details)} styles={styles} people={detailPeople} />
             {detailRows.length > 0 ? <DetailsTable rows={detailRows} styles={styles} people={detailPeople} /> : null}
             {isMovie || season == null ? null : (
               <Episodes

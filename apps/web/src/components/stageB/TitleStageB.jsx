@@ -20,7 +20,7 @@ import { nextRating } from '@plot/core/ratings.js';
 import { clearUndo } from '@plot/core/undo.js';
 import { localDateStr } from '@plot/core/date.js';
 import {
-  episodeTickPlan, splitTitleOffers, titleDetailRows, titleEpisodeRows, titleFacts, titleInTheaters,
+  episodeTickPlan, splitTitleOffers, titleCast, titleDetailRows, titleEpisodeRows, titleFacts, titleInTheaters,
   titleOpeningSeason, titleSeasonNumbers, titleStageBKind, titleStatus,
 } from '@plot/core/titleStageB.js';
 import { TITLE_STAGE_B } from '@plot/core/copy/titleStageB.js';
@@ -342,6 +342,7 @@ export default function TitleStageB({ itemId, itemType, initialListOpen = false,
           onReview: () => setReview({ open: true, saving: false, error: '' }),
         }}
         details={titleDetailRows(details, itemType)}
+        cast={titleCast(details)}
         // Each director in the Details table opens their page and can be followed (Premium).
         people={{
           canFollow: follow.signedIn,

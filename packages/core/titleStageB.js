@@ -74,6 +74,41 @@ export function titleDateLabel(value) {
   return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
+/** People in a title's Cast row, at most. */
+export const TITLE_CAST_COUNT = 12;
+
+/**
+ * @typedef {{ id: number, name: string, character: string | null, profile_path: string | null, known_for_department: string }} TitleCastMember
+ */
+
+/**
+ * The Cast row on a title page (web and iPhone): the first billed actors as
+ * TMDB gave them (movie `credits`, series `aggregate_credits`), each with the
+ * TMDB id from that response so it can be opened and followed.
+ * @param {any} details
+ * @returns {TitleCastMember[]}
+ */
+export function titleCast(details) {
+  const cast = details?.credits?.cast ?? details?.aggregate_credits?.cast ?? [];
+  /** @type {Set<number>} */
+  const seen = new Set();
+  /** @type {TitleCastMember[]} */
+  const out = [];
+  for (const person of cast) {
+    if (out.length >= TITLE_CAST_COUNT) break;
+    if (typeof person?.id !== 'number' || !person.name || seen.has(person.id)) continue;
+    seen.add(person.id);
+    out.push({
+      id: person.id,
+      name: person.name,
+      character: person.character || person.roles?.[0]?.character || null,
+      profile_path: person.profile_path ?? null,
+      known_for_department: person.known_for_department || 'Acting',
+    });
+  }
+  return out;
+}
+
 /** @typedef {{ key: 'director' | 'runtime' | 'released', value: string, people?: Array<{ id: number, name: string, profile_path: string | null, known_for_department: string }> }} TitleDetailRow
  * `people` (director only): the directors as TMDB gave them, so each can be opened and followed. */
 

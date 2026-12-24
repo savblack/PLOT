@@ -11,7 +11,10 @@
 .tp-back:hover { background: var(--surface-raised); }
 /* The shared chevron points right; back is the same drawing turned round. */
 .tp-back svg { transform: rotate(180deg); }
-.tp-tools { flex: none; display: flex; align-items: center; }
+.tp-tools { flex: none; display: flex; align-items: center; gap: 8px; }
+/* The ••• menu: the same quiet round tool as Notifications' Mark all read. */
+.tp-more { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid var(--border-strong); border-radius: 50%; background: var(--surface-raised); color: var(--text-primary); cursor: pointer; }
+.tp-more:hover { background: var(--surface); }
 .tp-tools .person-follow { margin-top: 0; flex-wrap: nowrap; }
 
 .tp-intro { display: flex; align-items: flex-start; gap: 16px; }

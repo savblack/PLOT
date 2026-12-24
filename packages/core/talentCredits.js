@@ -37,8 +37,28 @@ export function shortBiography(biography) {
  * @param {{ cast?: any[], crew?: any[] } | null | undefined} credits
  */
 export function dedupedScreenCredits(credits) {
-  const making = (credits?.crew || []).filter(credit => (credit.media_type === 'movie' && credit.job === 'Director') || (credit.media_type === 'tv' && credit.job === 'Creator'));
-  return dedupedActingCredits([...(credits?.cast || []), ...making]);
+  return dedupedActingCredits([...(credits?.cast || []), ...makingCredits(credits)]);
+}
+
+/** Films directed and series created. @param {{ crew?: any[] } | null | undefined} credits */
+function makingCredits(credits) {
+  return (credits?.crew || []).filter(credit => (credit.media_type === 'movie' && credit.job === 'Director') || (credit.media_type === 'tv' && credit.job === 'Creator'));
+}
+
+/**
+ * The credits a person's page is built from, web and iPhone. A director
+ * (TMDB department "Directing") gets their directing and creator credits only,
+ * so Coming up and All credits are their films and series rather than
+ * interviews and cameos. Anyone else, or a director with no such credit on
+ * TMDB, keeps everything. Feed the result to comingUpFromCredits
+ * (peopleFeed.js) and dedupedScreenCredits.
+ * @param {{ cast?: any[], crew?: any[] } | null | undefined} credits
+ * @param {string | null | undefined} department  the person's known_for_department
+ */
+export function personWorkCredits(credits, department) {
+  if (department !== 'Directing') return credits;
+  const making = makingCredits(credits);
+  return making.length ? { cast: [], crew: making } : credits;
 }
 
 export function dedupedActingCredits(cast) {

@@ -4,7 +4,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { followingList } from '../../usePeopleFollows.js';
 import { settingsStageBGroups } from '../../settingsStageB.js';
-import { dedupedScreenCredits } from '../../talentCredits.js';
+import { dedupedScreenCredits, personWorkCredits } from '../../talentCredits.js';
+import { comingUpFromCredits } from '../../peopleFeed.js';
+import { titleCast, TITLE_CAST_COUNT } from '../../titleStageB.js';
 import { PERSON_ALERTS_ENABLED } from '../../features.js';
 
 test('followingList: by name, one shape for both apps, rows without an id or name dropped', () => {
@@ -51,4 +53,45 @@ test('dedupedScreenCredits: acting plus films directed and series created, newes
   // Acting wins on a title someone both acts in and directs.
   assert.equal(out[0].character, 'Cameo');
   assert.deepEqual(dedupedScreenCredits(null), []);
+});
+
+test('personWorkCredits: a director\'s page is their films and series, with Coming up from them too', () => {
+  const credits = {
+    cast: [
+      { id: 10, media_type: 'movie', title: 'Interview', release_date: '2027-02-01', character: 'Himself' },
+      { id: 11, media_type: 'tv', name: 'Talk Show', first_air_date: '2027-01-05', character: 'Guest' },
+    ],
+    crew: [
+      { id: 20, media_type: 'movie', title: 'Next Film', release_date: '2027-06-01', job: 'Director' },
+      { id: 21, media_type: 'movie', title: 'Old Film', release_date: '2016-11-11', job: 'Director' },
+      { id: 22, media_type: 'tv', name: 'Their Series', first_air_date: '2027-03-01', job: 'Creator' },
+      { id: 23, media_type: 'movie', title: 'Produced', release_date: '2027-04-01', job: 'Producer' },
+    ],
+  };
+  const work = personWorkCredits(credits, 'Directing');
+  assert.deepEqual(dedupedScreenCredits(work).map(c => c.id), [20, 22, 21]);
+  assert.deepEqual(comingUpFromCredits(work, '2026-12-24').map(c => [c.tmdbId, c.role]), [[22, 'Creator'], [20, 'Director']]);
+  // An actor keeps everything; a director with no directing credit on TMDB too.
+  assert.equal(personWorkCredits(credits, 'Acting'), credits);
+  const onlyActing = { cast: credits.cast, crew: [] };
+  assert.equal(personWorkCredits(onlyActing, 'Directing'), onlyActing);
+  assert.equal(personWorkCredits(null, 'Directing'), null);
+});
+
+test('titleCast: billed order, TMDB ids from the response, a series role, no repeats, capped', () => {
+  const movie = { credits: { cast: [
+    { id: 1, name: 'Ana', character: 'Lead', profile_path: '/a.jpg' },
+    { id: 1, name: 'Ana', character: 'Double' },
+    { name: 'No id' },
+    { id: 2, name: 'Ben', character: '', known_for_department: 'Acting' },
+  ] } };
+  assert.deepEqual(titleCast(movie), [
+    { id: 1, name: 'Ana', character: 'Lead', profile_path: '/a.jpg', known_for_department: 'Acting' },
+    { id: 2, name: 'Ben', character: null, profile_path: null, known_for_department: 'Acting' },
+  ]);
+  const series = { aggregate_credits: { cast: [{ id: 3, name: 'Cy', roles: [{ character: 'The Keeper' }] }] } };
+  assert.equal(titleCast(series)[0].character, 'The Keeper');
+  const many = { credits: { cast: Array.from({ length: 30 }, (_, i) => ({ id: i + 1, name: `P${i}` })) } };
+  assert.equal(titleCast(many).length, TITLE_CAST_COUNT);
+  assert.deepEqual(titleCast(null), []);
 });

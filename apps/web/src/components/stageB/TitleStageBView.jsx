@@ -18,7 +18,7 @@ import ResponsiveDialog from '../ResponsiveDialog.jsx';
 import StarIcon from '../StarIcon.jsx';
 import { MEDIA } from '@plot/core/copy/media.js';
 import './TitleStageB.css';
-import { FollowPill } from '../PeopleFollow.jsx';
+import { CastFollowCard, FollowPill } from '../PeopleFollow.jsx';
 
 const T = TITLE_STAGE_B;
 const KIND_ICON = { movie: 'film', tv: 'tv', anime: 'bolt' };
@@ -380,6 +380,7 @@ export function TitleReviewDialog({ review, saving = false, error = '', onSave, 
  *     onRate: (picked: number) => void, onReview: () => void,
  *   },
  *   details?: import('@plot/core/titleStageB.js').TitleDetailRow[],
+ *   cast?: import('@plot/core/titleStageB.js').TitleCastMember[],
  *   people?: { canFollow: boolean, isFollowing: (id: number) => boolean, busyId: number | null, onToggle: (person: any) => void, onOpen: ((person: any) => void) | null } | null,
  *   watch?: {
  *     yours: import('@plot/core/titleStageB.js').TitleOffer[], others: import('@plot/core/titleStageB.js').TitleOffer[], rentBuy: import('@plot/core/titleStageB.js').TitleOffer[],
@@ -402,7 +403,7 @@ export function TitleReviewDialog({ review, saving = false, error = '', onSave, 
  *   pageRef?: import('react').Ref<HTMLDivElement>,
  * }} props  `episodes` is null for a movie. `alerts` is the alert cards under the episodes (TitleStageB.jsx).
  */
-export default function TitleStageBView({ state, closing = false, onBack, onRetry, title, share = null, menu = [], status, details = [], people = null, watch, episodes = null, similar, alerts = null, pageRef }) {
+export default function TitleStageBView({ state, closing = false, onBack, onRetry, title, share = null, menu = [], status, details = [], cast = [], people = null, watch, episodes = null, similar, alerts = null, pageRef }) {
   const ready = state === 'ready' && title;
   return (
     <div ref={pageRef} className={`tb-page${closing ? ' is-closing' : ''}`} role="region" aria-label={ready ? title.name : T.loading} tabIndex={-1}>
@@ -427,6 +428,24 @@ export default function TitleStageBView({ state, closing = false, onBack, onRetr
               </ul>
             )}
             {title.overview && <p className="tb-overview">{title.overview}</p>}
+            {cast.length > 0 && (
+              <section className="tb-section tb-cast" aria-labelledby="tb-cast-title">
+                <h2 id="tb-cast-title" className="tb-h2">{T.cast}</h2>
+                <div className="tb-cast-rail">
+                  {cast.map(person => (
+                    <CastFollowCard
+                      key={person.id}
+                      person={person}
+                      following={!!people?.isFollowing(person.id)}
+                      busy={people?.busyId === person.id}
+                      showFollow={!!people?.canFollow}
+                      onOpen={people?.onOpen ? () => people.onOpen(person) : undefined}
+                      onToggle={() => people?.onToggle(person)}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
             {details.length > 0 && (
               <section className="tb-section tb-details" aria-labelledby="tb-details-title">
                 <h2 id="tb-details-title" className="tb-h2">{T.details}</h2>

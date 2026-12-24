@@ -66,8 +66,9 @@ export function ComingUpGrid({ items, openPanel }) {
 
 /**
  * A person's work, under the header on their page and in the panel's talent
- * view: Coming up (when anything is dated), then All credits: acting, and
- * the films directed and series created (core talentCredits.js).
+ * view: Coming up (when anything is dated), then All credits. `credits` is
+ * personWorkCredits (core talentCredits.js): a director's page is their
+ * directing and creator credits, anyone else's is acting plus those.
  */
 export function TalentWork({ credits, screenCredits, openPanel, emptyText }) {
   const comingUp = comingUpFromCredits(credits, localDateStr());
@@ -80,7 +81,7 @@ export function TalentWork({ credits, screenCredits, openPanel, emptyText }) {
         </section>
       )}
       <section className="talent-section">
-        {comingUp.length > 0 && <div className="talent-section-head"><h2>{PEOPLE.person.allCredits}</h2></div>}
+        {screenCredits.length > 0 && <div className="talent-section-head"><h2>{PEOPLE.person.allCredits}</h2></div>}
         <CreditsGrid credits={screenCredits} openPanel={openPanel} />
         {!screenCredits.length && <p className="talent-muted">{emptyText}</p>}
       </section>

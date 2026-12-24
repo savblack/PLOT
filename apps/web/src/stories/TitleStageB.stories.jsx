@@ -4,7 +4,7 @@ import { expect, userEvent, within } from 'storybook/test';
 import TitleStageBView, { TitleListsDialog } from '../components/stageB/TitleStageBView.jsx';
 import { TITLE_STAGE_B } from '@plot/core/copy/titleStageB.js';
 import {
-  episodeTickPlan, splitTitleOffers, titleDetailRows, titleEpisodeRows, titleFacts, titleSeasonNumbers, titleStageBKind, titleStatus,
+  episodeTickPlan, splitTitleOffers, titleCast, titleDetailRows, titleEpisodeRows, titleFacts, titleSeasonNumbers, titleStageBKind, titleStatus,
 } from '@plot/core/titleStageB.js';
 import { nextRating } from '@plot/core/ratings.js';
 import EpisodeAlertsView from '../components/EpisodeAlertsView.jsx';
@@ -26,7 +26,13 @@ const FILM = {
   credits: { crew: [{ job: 'Director', name: 'Ines Marlowe' }] },
 };
 // The same film with the director's (made-up, negative) id, so the row can open and follow her.
-const FILM_WITH_DIRECTOR_ID = { ...FILM, credits: { crew: [{ id: -31, job: 'Director', name: 'Ines Marlowe', profile_path: null }] } };
+const FILM_WITH_DIRECTOR_ID = {
+  ...FILM,
+  credits: {
+    crew: [{ id: -31, job: 'Director', name: 'Ines Marlowe', profile_path: null }],
+    cast: [{ id: -41, name: 'Ada Quill', character: 'Mara Vell', profile_path: null }, { id: -42, name: 'Ben Arlo', character: 'Tom Reyes', profile_path: null }],
+  },
+};
 const SERIES = {
   id: -2, name: 'Night Office', first_air_date: '2022-02-18', number_of_seasons: 2, number_of_episodes: 12, status: 'Returning Series', original_language: 'en',
   genres: [{ id: 53, name: 'Thriller' }, { id: 9648, name: 'Mystery' }],
@@ -100,6 +106,7 @@ function Preview({ details = FILM, mediaType = 'movie', start = {}, state = 'rea
           onReview: () => {},
         }}
         details={titleDetailRows(details, mediaType)}
+        cast={followable ? titleCast(details) : []}
         people={followable ? {
           canFollow: true,
           isFollowing: (id) => followed.has(id),
@@ -179,6 +186,10 @@ export const FollowTheDirector = {
     await expect(follow).toHaveAttribute('aria-pressed', 'false');
     await userEvent.click(follow);
     await expect(canvas.getByRole('button', { name: 'Following Ines Marlowe. Unfollow' })).toHaveAttribute('aria-pressed', 'true');
+    // The Cast row: each face has a Follow badge.
+    await expect(canvas.getByRole('heading', { name: T.cast })).toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: 'Follow Ada Quill' }));
+    await expect(canvas.getByRole('button', { name: 'Following Ada Quill. Unfollow' })).toHaveAttribute('aria-pressed', 'true');
   },
 };
 export const Loading = { render: () => <Preview state="loading" /> };

@@ -2,7 +2,11 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Dimensions, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { PosterCaption, posterColumnWidth } from '../../../components/PosterCard';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { TALENT_PAGES_ENABLED } from '@plot/core/features.js';
+import { CUSTOM_LOOKS_ENABLED, TALENT_PAGES_ENABLED } from '@plot/core/features.js';
+import { isPremiumProfile } from '@plot/core/premium.js';
+import { ARTWORK } from '@plot/core/copy/artwork.js';
+import { COMMON } from '@plot/core/copy/common.js';
+import { TITLE_STAGE_B } from '@plot/core/copy/titleStageB.js';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconChevronLeft } from '../../../components/icons';
 import Loader from '../../../components/Loader';
@@ -11,7 +15,12 @@ import { tmdb } from '../../../lib/tmdb';
 import { posterUrl, profileUrl, fontFamily, fontSize, spacing, radii } from '../../../lib/tokens';
 import { displayPosterPath } from '@plot/core/artwork.js';
 import { useUserArtwork } from '@plot/core/useUserArtwork.js';
-import CustomizeArtwork from '../../../components/ArtworkSheet';
+import ArtworkSheetStageB from '../../../components/stageB/ArtworkSheetStageB';
+import UpgradeSheet from '../../../components/UpgradeSheet';
+import Icon from '../../../components/Icon';
+import { chooseAction } from '../../../lib/actionSheet';
+import { PREMIUM_SETTINGS_PATH } from '../../../lib/premium';
+import { useAppData } from '../../../contexts/AppDataContext';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { useMediaPanel } from '../../../contexts/MediaPanelContext';
 import { TAB_BAR_CLEARANCE } from '../../../lib/tabBar';
@@ -24,6 +33,7 @@ import {
   creditMeta,
   shortBiography,
   dedupedScreenCredits,
+  personWorkCredits,
 } from '@plot/core/talentCredits.js';
 import { localDateStr, shortDayMonth } from '@plot/core/date.js';
 import { FollowPill, PeopleChip } from '../../../components/people/FollowControls';
@@ -51,26 +61,10 @@ interface PersonDetails extends FollowTarget {
   birthday?: string | null;
 }
 
-function PersonFollow({ person }: { person: PersonDetails }) {
-  const f = useFollowPerson();
-  const router = useRouter();
-  const { colors } = useTheme();
-  if (!f.signedIn || !person?.id || !person?.name) return null;
-  const following = f.isFollowing(person.id);
-  return (
-    <View style={{ marginTop: spacing.md, gap: spacing.xs }}>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm }}>
-        <FollowPill following={following} busy={f.busyId === person.id} name={person.name} onPress={() => f.toggle(person)} />
-        {following ? (
-          <TextLink tone="accent" label={P.page.title} onPress={() => router.push('/(app)/your-people' as Href)} />
-        ) : (
-          <Text style={{ fontFamily: fontFamily.sans, fontSize: fontSize.sm, color: colors.textSecondary }}>{P.explainer}</Text>
-        )}
-      </View>
-      {f.failed && <Text style={{ fontFamily: fontFamily.sans, fontSize: fontSize.sm, color: colors.textSecondary }}>{P.error}</Text>}
-      {f.sheet}
-    </View>
-  );
+/** Follow as a compact capsule in the navigation bar, beside •••. */
+function PersonFollow({ follow, person }: { follow: ReturnType<typeof useFollowPerson>; person: PersonDetails }) {
+  if (!follow.signedIn || !person?.id || !person?.name) return null;
+  return <FollowPill following={follow.isFollowing(person.id)} busy={follow.busyId === person.id} name={person.name} onPress={() => { void follow.toggle(person); }} />;
 }
 
 function CreditCard({ title, image, role, meta, onPress }: {
@@ -126,9 +120,22 @@ function PersonBody({ personId }: { personId: string }) {
     return () => { cancelled = true; };
   }, [id]);
 
-  const actingCredits = useMemo(() => dedupedScreenCredits(credits), [credits]);
-  const comingUp = useMemo(() => comingUpFromCredits(credits, localDateStr()), [credits]);
+  // A director's page is their films and series (core personWorkCredits).
+  const work = useMemo(() => personWorkCredits(credits, person?.known_for_department), [credits, person]);
+  const actingCredits = useMemo(() => dedupedScreenCredits(work), [work]);
+  const comingUp = useMemo(() => comingUpFromCredits(work, localDateStr()), [work]);
   const art = useUserArtwork();
+  const follow = useFollowPerson();
+  const { profile } = useAppData();
+  const [artworkOpen, setArtworkOpen] = useState(false);
+  const [artworkUpgrade, setArtworkUpgrade] = useState(false);
+  // •••: the system action sheet, as on a title page. Customize artwork is
+  // Premium; a Free viewer gets the upgrade sheet.
+  const openMore = async () => {
+    const picked = await chooseAction({ options: [{ label: ARTWORK.customize }] });
+    if (picked !== 0) return;
+    if (isPremiumProfile(profile)) setArtworkOpen(true); else setArtworkUpgrade(true);
+  };
 
   if (!Number.isFinite(id) || error) {
     return (
@@ -163,15 +170,32 @@ function PersonBody({ personId }: { personId: string }) {
       style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + TAB_BAR_CLEARANCE }}
     >
-      <TouchableOpacity
-        onPress={() => router.back()}
-        accessibilityRole="button"
-        accessibilityLabel="Back"
-        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        style={{ marginLeft: spacing.md, marginVertical: spacing.sm, width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}
-      >
-        <IconChevronLeft size={18} color={colors.textPrimary} strokeWidth={2.5} />
-      </TouchableOpacity>
+      {/* Navigation bar: back on the left; Follow and ••• (Customize artwork) on the right. */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingLeft: spacing.md, paddingRight: spacing.xl, marginVertical: spacing.xs, gap: spacing.sm }}>
+        <TouchableOpacity
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/(app)' as Href))}
+          accessibilityRole="button"
+          accessibilityLabel={COMMON.back}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <IconChevronLeft size={24} color={colors.textPrimary} />
+        </TouchableOpacity>
+        <View style={{ flex: 1 }} />
+        <PersonFollow follow={follow} person={person} />
+        {CUSTOM_LOOKS_ENABLED ? (
+          <TouchableOpacity
+            onPress={() => { void openMore(); }}
+            accessibilityRole="button"
+            accessibilityLabel={TITLE_STAGE_B.more}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.surfaceRaised }}
+          >
+            <Icon name="more" size={18} color={colors.textPrimary} strokeWidth={2.4} />
+          </TouchableOpacity>
+        ) : null}
+      </View>
+      {follow.failed ? <Text style={{ paddingHorizontal: spacing.xl, marginBottom: spacing.sm, fontFamily: fontFamily.sans, fontSize: fontSize.sm, color: colors.textSecondary }} accessibilityRole="alert">{P.error}</Text> : null}
       <View style={{ flexDirection: 'row', gap: spacing.lg, paddingHorizontal: spacing.xl }}>
         <View style={{ width: 100, height: 150, borderRadius: radii.md, overflow: 'hidden', backgroundColor: colors.surfaceSunken }}>
           {image
@@ -180,10 +204,8 @@ function PersonBody({ personId }: { personId: string }) {
         </View>
         <View style={{ flex: 1, justifyContent: 'center' }}>
           <Text style={{ fontFamily: fontFamily.sansBold, fontSize: 10, letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textMuted }}>{knownFor}</Text>
-          <Text style={{ marginTop: spacing.xs, fontFamily: fontFamily.display, fontSize: fontSize.xl, color: colors.textPrimary }}>{person.name}</Text>
+          <Text style={{ marginTop: spacing.xs, fontFamily: fontFamily.display, fontSize: 28, lineHeight: 32, letterSpacing: -0.5, color: colors.textPrimary }} accessibilityRole="header">{person.name}</Text>
           {!!born && <Text style={{ marginTop: spacing.xs, fontFamily: fontFamily.sans, fontSize: fontSize.sm, color: colors.textSecondary }}>Born {born}</Text>}
-          <PersonFollow person={person} />
-          <CustomizeArtwork mediaType="person" tmdbId={person.id} defaults={{ profile: person.profile_path }} />
         </View>
       </View>
       {!!biography && (
@@ -210,7 +232,7 @@ function PersonBody({ personId }: { personId: string }) {
         </View>
       )}
       <View style={{ marginTop: spacing.xl, paddingHorizontal: spacing.xl }}>
-        {comingUp.length > 0 && (
+        {actingCredits.length > 0 && (
           <Text style={{ fontFamily: fontFamily.sansBold, fontSize: fontSize.sm, letterSpacing: 0.5, textTransform: 'uppercase', color: colors.textPrimary, marginBottom: spacing.md }}>{P.person.allCredits}</Text>
         )}
         {actingCredits.length > 0 ? (
@@ -235,6 +257,17 @@ function PersonBody({ personId }: { personId: string }) {
           <Text style={{ fontFamily: fontFamily.sans, fontSize: fontSize.sm, color: colors.textMuted }}>No screen credits available.</Text>
         )}
       </View>
+      {follow.sheet}
+      {CUSTOM_LOOKS_ENABLED ? (
+        <ArtworkSheetStageB
+          visible={artworkOpen}
+          onClose={() => setArtworkOpen(false)}
+          mediaType="person"
+          tmdbId={person.id}
+          defaults={{ profile: person.profile_path ?? null }}
+        />
+      ) : null}
+      <UpgradeSheet visible={artworkUpgrade} reason="artwork" onClose={() => setArtworkUpgrade(false)} onCompare={() => { setArtworkUpgrade(false); router.push(PREMIUM_SETTINGS_PATH as Href); }} />
     </ScrollView>
   );
 }
