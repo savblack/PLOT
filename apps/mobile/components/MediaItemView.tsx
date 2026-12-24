@@ -15,7 +15,7 @@ import { useMediaItem } from '@plot/core/useMediaItem.js';
 import { useFreePlan } from '@plot/core/useFreePlan.js';
 import { canTrack, typeGroupFor } from '@plot/core/freeType.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
-import { itemFacts, itemNoteState, parseProgress, ratingFromTen, ratingToTen } from '@plot/core/mediaItemPage.js';
+import { itemFacts, itemNoteState, parseProgressInput, progressInput, progressText, ratingFromTen, ratingToTen } from '@plot/core/mediaItemPage.js';
 import { MEDIA_STATUSES, statusLabel } from '@plot/core/mediaCatalog.js';
 import { MEDIA_CATALOG_ENABLED } from '@plot/core/features.js';
 import { LIBRARY_TAB_PARAM } from '@plot/core/navigation.js';
@@ -44,34 +44,42 @@ const POSTER_W = 132;
 /** An "Also as" link: a movie or show TMDB confirmed, or a book in the catalog. */
 type AlsoAsLink = { kind: 'movie' | 'tv' | 'book'; title: string; year: number | null; id?: string; tmdbId?: number };
 
-function Progress({ unit, value, disabled, onSave }: {
-  unit: 'percent' | 'minutes' | 'hours' | 'episodes' | 'chapters'; value: number | null; disabled: boolean; onSave: (value: number | null) => void;
+type ProgressUnit = 'percent' | 'minutes' | 'hours' | 'episodes' | 'chapters';
+
+/** The progress box: a book with a page count asks for the page (core progressInput), the rest in the row's unit. */
+function Progress({ item, row, disabled, onSave }: {
+  item: Parameters<typeof progressInput>[0]; row: { progress_unit: string | null; progress_value: number | null }; disabled: boolean; onSave: (value: number | null) => void;
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const [text, setText] = useState(value == null ? '' : String(value));
+  const input = progressInput(item, row);
+  const byPage = input.kind === 'page';
+  const [text, setText] = useState(progressText(input, row.progress_value));
   const [invalid, setInvalid] = useState(false);
+  const label = input.kind === 'page' ? MEDIA_ITEM.pageLabel : MEDIA_ITEM.progressLabel[input.unit as ProgressUnit];
+  const error = input.kind === 'page' ? MEDIA_ITEM.pageInvalid(input.pages) : MEDIA_ITEM.progressInvalid[input.unit as ProgressUnit];
   const submit = () => {
-    const parsed = parseProgress(text, unit);
+    const parsed = parseProgressInput(text, input);
     setInvalid(parsed === undefined);
     if (parsed !== undefined) onSave(parsed);
   };
   return (
     <View>
-      <Text style={styles.label}>{MEDIA_ITEM.progressLabel[unit]}</Text>
+      <Text style={styles.label}>{label}</Text>
       <View style={styles.progressRow}>
         <TextInput
           style={[styles.input, invalid && styles.inputInvalid]}
           value={text}
           onChangeText={(next) => { setText(next); setInvalid(false); }}
           onSubmitEditing={submit}
-          keyboardType="decimal-pad"
+          keyboardType={byPage ? 'number-pad' : 'decimal-pad'}
           returnKeyType="done"
-          accessibilityLabel={MEDIA_ITEM.progressLabel[unit]}
+          accessibilityLabel={input.kind === 'page' ? `${label} ${MEDIA_ITEM.pageOf(input.pages)}` : label}
         />
+        {input.kind === 'page' && <Text style={styles.progressOf}>{MEDIA_ITEM.pageOf(input.pages)}</Text>}
         <Button label={MEDIA_ITEM.progressSave} size="sm" disabled={disabled} onPress={submit} />
       </View>
-      {invalid && <Text style={styles.error} accessibilityRole="alert">{MEDIA_ITEM.progressInvalid[unit]}</Text>}
+      {invalid && <Text style={styles.error} accessibilityRole="alert">{error}</Text>}
     </View>
   );
 }
@@ -151,8 +159,8 @@ export default function MediaItemView({ itemId }: { itemId: string }) {
               <>
                 <Progress
                   key={`${row.id}:${row.progress_value}`}
-                  unit={row.progress_unit as 'percent' | 'minutes' | 'hours' | 'episodes' | 'chapters'}
-                  value={row.progress_value}
+                  item={item}
+                  row={row}
                   disabled={busy}
                   onSave={page.setProgress}
                 />
@@ -268,6 +276,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   label: { marginTop: spacing.lg, marginBottom: spacing.sm, fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, color: colors.textSecondary },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   progressRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  progressOf: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, color: colors.textSecondary },
   input: {
     width: 96, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radii.sm, borderWidth: 1,
     borderColor: colors.borderControl, backgroundColor: colors.surface, fontFamily: fontFamily.sans, fontSize: fontSize.md, color: colors.textPrimary,

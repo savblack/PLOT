@@ -4,7 +4,7 @@ import { useMediaItem } from '@plot/core/useMediaItem.js';
 import { useFreePlan } from '@plot/core/useFreePlan.js';
 import { canTrack, typeGroupFor } from '@plot/core/freeType.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
-import { itemFacts, itemNoteState, parseProgress, ratingFromTen, ratingToTen } from '@plot/core/mediaItemPage.js';
+import { itemFacts, itemNoteState, parseProgressInput, progressInput, progressText, ratingFromTen, ratingToTen } from '@plot/core/mediaItemPage.js';
 import { PRIVATE_NOTES } from '@plot/core/copy/privateNotes.js';
 import { MEDIA_STATUSES, statusLabel } from '@plot/core/mediaCatalog.js';
 import { LIBRARY_TAB_PARAM, mediaItemPath } from '@plot/core/navigation.js';
@@ -57,34 +57,39 @@ function Stars({ value, disabled, onPick }) {
   );
 }
 
-function Progress({ row, disabled, onSave }) {
+/** The progress box: a book with a page count asks for the page (progressInput), the rest in the row's unit. */
+function Progress({ item, row, disabled, onSave }) {
   const id = useId();
-  const [text, setText] = useState(row.progress_value == null ? '' : String(row.progress_value));
+  const input = progressInput(item, row);
+  const byPage = input.kind === 'page';
+  const [text, setText] = useState(progressText(input, row.progress_value));
   const [invalid, setInvalid] = useState(false);
-  const unit = row.progress_unit;
+  const label = byPage ? MEDIA_ITEM.pageLabel : MEDIA_ITEM.progressLabel[input.unit];
+  const error = byPage ? MEDIA_ITEM.pageInvalid(input.pages) : MEDIA_ITEM.progressInvalid[input.unit];
   const submit = (event) => {
     event.preventDefault();
-    const value = parseProgress(text, unit);
+    const value = parseProgressInput(text, input);
     setInvalid(value === undefined);
     if (value !== undefined) onSave(value);
   };
   return (
     <form className="media-item-progress" onSubmit={submit} noValidate>
-      <label className="media-item-label" htmlFor={id}>{MEDIA_ITEM.progressLabel[unit]}</label>
+      <label className="media-item-label" htmlFor={id}>{label}</label>
       <div className="media-item-progress-row">
         <input
           id={id}
           type="text"
-          inputMode="decimal"
+          inputMode={byPage ? 'numeric' : 'decimal'}
           autoComplete="off"
           value={text}
           aria-invalid={invalid || undefined}
-          aria-describedby={invalid ? `${id}-error` : undefined}
+          aria-describedby={[byPage ? `${id}-of` : '', invalid ? `${id}-error` : ''].filter(Boolean).join(' ') || undefined}
           onChange={e => { setText(e.target.value); setInvalid(false); }}
         />
+        {byPage && <span id={`${id}-of`} className="media-item-progress-of">{MEDIA_ITEM.pageOf(input.pages)}</span>}
         <button type="submit" className="btn-secondary btn-sm" disabled={disabled}>{MEDIA_ITEM.progressSave}</button>
       </div>
-      {invalid && <p id={`${id}-error`} className="media-item-error" role="alert">{MEDIA_ITEM.progressInvalid[unit]}</p>}
+      {invalid && <p id={`${id}-error`} className="media-item-error" role="alert">{error}</p>}
     </form>
   );
 }
@@ -167,7 +172,7 @@ export function MediaItemDetail({
               </div>}
               {!readOnly && tracked && row.id && (
                 <>
-                  <Progress key={`${row.id}:${row.progress_value}`} row={row} disabled={busy} onSave={onProgress} />
+                  <Progress key={`${row.id}:${row.progress_value}`} item={item} row={row} disabled={busy} onSave={onProgress} />
                   <h2 className="media-item-label">{MEDIA_ITEM.ratingHeading}</h2>
                   <Stars value={ten} disabled={busy} onPick={picked => onRating(ratingFromTen(nextRating(ten, picked)))} />
                 </>

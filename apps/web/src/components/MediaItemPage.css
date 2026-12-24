@@ -28,9 +28,10 @@
 .media-item-track > .media-item-label:first-child { margin-top: 0; }
 .media-item-statuses { display: flex; flex-wrap: wrap; gap: 6px; }
 
-/* The label names the unit (Percent read, Hours played), so it is shown. */
+/* The label names the unit (Page, Hours played), so it is shown. */
 .media-item-progress label { display: block; }
 .media-item-progress-row { display: flex; gap: 8px; align-items: center; }
+.media-item-progress-of { font-size: 0.9rem; color: var(--text-secondary); white-space: nowrap; }
 .media-item-progress input {
   width: 6rem;
   padding: 0.4rem 0.6rem;

@@ -167,7 +167,8 @@
   text-transform: uppercase;
   white-space: nowrap;
 }
-.tb-overview { margin: 0; font-size: 15px; line-height: 22px; color: var(--text-secondary); }
+/* As wide as the review and note boxes above and the trailer below (720px). */
+.tb-overview { max-width: 720px; margin: 0; font-size: 15px; line-height: 22px; color: var(--text-secondary); }
 
 /* ── Trailer: 16:9, the full width of its column, up to 720px ── */
 .tb-trailer-section { order: 4; }

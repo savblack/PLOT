@@ -137,3 +137,37 @@ test('itemNoteState: a note needs a saved row, and read-only shows a saved note 
   assert.deepEqual(itemNoteState({ id: 'row-1', note: 'Lent by a friend.' }, { readOnly: true }), { show: true, canEdit: false, note: 'Lent by a friend.' });
   assert.deepEqual(itemNoteState({ id: 'row-1', note: null }, { readOnly: true }), { show: false, canEdit: false, note: '' });
 });
+
+test('a book with a page count asks for the page and stores the percent', async () => {
+  const { progressInput, progressText, parseProgressInput } = await import('../../mediaItemPage.js');
+  const book = { kind: 'book', media_book: { page_count: 484 } };
+  const input = progressInput(book, { progress_unit: 'percent' });
+  assert.deepEqual(input, { kind: 'page', pages: 484 });
+  assert.equal(parseProgressInput('121', input), 25);
+  assert.equal(parseProgressInput('123', input), 25.41);
+  assert.equal(parseProgressInput('0', input), 0);
+  assert.equal(parseProgressInput('484', input), 100);
+  assert.equal(parseProgressInput('', input), null);
+  // Past the last page, a fraction or a word cannot be saved.
+  assert.equal(parseProgressInput('485', input), undefined);
+  assert.equal(parseProgressInput('12.5', input), undefined);
+  assert.equal(parseProgressInput('ten', input), undefined);
+  // Every page shows back as itself.
+  for (let page = 0; page <= 484; page += 1) assert.equal(progressText(input, parseProgressInput(String(page), input)), String(page));
+  // A percent saved before (an import, the old box) shows as the nearest page.
+  assert.equal(progressText(input, 50), '242');
+  assert.equal(progressText(input, null), '');
+});
+
+test('no page count, or not a book: the box keeps the row unit', async () => {
+  const { progressInput, progressText, parseProgressInput } = await import('../../mediaItemPage.js');
+  const noPages = progressInput({ kind: 'book', media_book: {} }, { progress_unit: 'percent' });
+  assert.deepEqual(noPages, { kind: 'unit', unit: 'percent' });
+  assert.equal(parseProgressInput('40', noPages), 40);
+  assert.equal(parseProgressInput('140', noPages), undefined);
+  const game = progressInput({ kind: 'game', media_game: {} }, { progress_unit: 'hours' });
+  assert.deepEqual(game, { kind: 'unit', unit: 'hours' });
+  assert.equal(parseProgressInput('12.34', game), 12.3);
+  assert.equal(progressText(game, 12.3), '12.3');
+  assert.deepEqual(progressInput({ kind: 'book', media_book: { page_count: 300 } }, null), { kind: 'unit', unit: null });
+});
