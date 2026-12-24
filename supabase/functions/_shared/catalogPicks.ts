@@ -29,11 +29,11 @@
  * - The only writes are those new catalog rows and, through alsoAs.ts, its
  *   stored "Also as" answer.
  *
- * No adult title: AniList is asked for none and normalizeAnilistMedia drops
- * any it still flags; a game IGDB tags with the Erotic theme is dropped here;
- * a book Open Library's subjects mark as pornography is dropped in
- * catalogBooks.ts (adultBook); alsoAs.ts never links an adult movie
- * or show.
+ * Only pornography is left out (Savannah, 23-24 Dec 2026): AniList is asked
+ * for no Hentai and normalizeAnilistMedia drops any it still returns; a game
+ * IGDB tags with the Erotic theme is dropped here; alsoAs.ts never links an
+ * adult movie or show. Books are not filtered for content, only for study
+ * aids (catalogBooks.ts studyAid).
  */
 import { reportError } from './posthogLog.ts';
 import { createLoadingCache, type LoadingCache } from './ttlCache.ts';
