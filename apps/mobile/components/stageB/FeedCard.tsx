@@ -212,7 +212,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
 
   avatar: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(colors.imageInk, 0.55) },
   // The line box is the circle's height so the letter is centred in it; at 22 it sat high.
-  badge: { position: 'absolute', top: -5, right: -6, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentText },
+  badge: { position: 'absolute', top: -5, right: -6, minWidth: 18, minHeight: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentText },
   badgeText: { fontFamily: fontFamily.sansBold, fontSize: 10, lineHeight: 13, color: '#fff' },
 
   toastWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center', zIndex: 2 },

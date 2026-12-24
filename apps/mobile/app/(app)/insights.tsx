@@ -463,7 +463,7 @@ function InsightsScreenBody() {
 function Stat({ value, label, delta, styles }: { value: string; label: string; delta?: string | null; styles: Styles }) {
   return (
     <View style={styles.stat}>
-      <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+      <Text style={styles.statValue}>{value}</Text>
       <Text style={styles.statLabel}>{label}</Text>
       {!!delta && <Text style={styles.statDelta}>{delta}</Text>}
     </View>

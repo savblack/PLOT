@@ -876,7 +876,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   avatarInitial: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.onAccentFill },
   headingIn: { flex: 1, minWidth: 0 },
   // How many filters are on, over the button's top right.
-  toolBadge: { position: 'absolute', top: 4, right: 2, minWidth: 18, height: 18, paddingHorizontal: 5, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
+  toolBadge: { position: 'absolute', top: 4, right: 2, minWidth: 18, minHeight: 18, paddingHorizontal: 5, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
   toolBadgeText: { fontFamily: fontFamily.sansBold, fontSize: 11, lineHeight: 14, color: colors.imageTextPrimary },
   filtersLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
   filtersText: { flex: 1, minWidth: 0, fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
