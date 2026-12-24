@@ -39,6 +39,7 @@ var defaults = {
   onPrivateNote: void 0,
   onTonightPicker: void 0,
   onRecentSearchOpened: void 0,
+  onRecentSearchesCleared: void 0,
   onSearchMatchOpened: void 0,
   onEpisodeSearch: void 0,
   onAwardsShown: void 0,

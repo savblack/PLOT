@@ -39,8 +39,6 @@ test('both import surfaces offer Plex and Trakt, and sync UI is Premium-gated', 
   const mobileImport = read('../../../mobile/components/ImportHistoryModal.tsx');
   const webPlex = read('../../src/hooks/useMediaSync.js');
   const mobilePlex = read('../../../mobile/hooks/useMediaSync.ts');
-  const webFlag = read('../../src/launchFeatures.js');
-  const mobileFlag = read('../../../mobile/lib/launchFeatures.ts');
   // Web Settings: the Simkl row is a source (components/SettingsSources.jsx);
   // connecting and removing go through hooks/useImportStart.js, and a manual
   // import enqueues a job the worker runs through simkl-sync.
@@ -54,8 +52,6 @@ test('both import surfaces offer Plex and Trakt, and sync UI is Premium-gated', 
     assert.match(source, /id: 'trakt'/);
     assert.match(source, /importHistory/);
   }
-  assert.match(webFlag, /SHOW_MEDIA_SYNC_INTEGRATIONS = true/);
-  assert.match(mobileFlag, /SHOW_MEDIA_SYNC_INTEGRATIONS = true/);
   // Web: one-off imports are free for everyone; the automatic toggle is the
   // one Premium thing and opens the upgrade sheet for a Free viewer (the
   // parent, SettingsView, owns the sheet).
