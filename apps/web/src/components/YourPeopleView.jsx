@@ -104,7 +104,7 @@ function FollowSearch({ follow }) {
             <div key={person.id} className="people-follow-row">
               <PersonAvatar path={art.path('person', person.id, 'profile') || person.profile_path} name={person.name} />
               <span className="people-follow-text"><b>{person.name}</b><span>{person.known_for_department}</span></span>
-              <FollowPill following={follow.isFollowing(person.id)} busy={follow.busyId === person.id} name={person.name} onClick={() => follow.toggle(person)} size="xs" />
+              <FollowPill following={follow.isFollowing(person.id)} busy={follow.busyId === person.id} name={person.name} onClick={() => follow.toggle(person)} />
             </div>
           ))}
         </div>

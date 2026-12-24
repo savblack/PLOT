@@ -93,17 +93,17 @@ export function CrewFollowRow({ person, roleLabel, following, busy, onOpen, onTo
       {onOpen
         ? <button type="button" className="crew-follow-open" onClick={onOpen} aria-label={P.viewLabel(person.name)}>{body}</button>
         : <span className="crew-follow-open crew-follow-open--plain">{body}</span>}
-      {showFollow && <FollowPill following={following} busy={busy} name={person.name} onClick={onToggle} size="xs" />}
+      {showFollow && <FollowPill following={following} busy={busy} name={person.name} onClick={onToggle} />}
     </div>
   );
 }
 
 /** The compact Follow / Following button. */
-export function FollowPill({ following, busy, name, onClick, size = 'sm' }) {
+export function FollowPill({ following, busy, name, onClick }) {
   return (
     <button
       type="button"
-      className={`btn btn-secondary btn-${size} follow-pill${following ? ' follow-pill--on' : ''}`}
+      className="btn btn-outline btn-sm follow-pill"
       onClick={onClick}
       disabled={busy}
       aria-pressed={following}
@@ -127,7 +127,7 @@ export function PersonFollow({ person, withNote = true }) {
     <div className="person-follow">
       <FollowPill following={following} busy={f.busyId === person.id} name={person.name} onClick={() => f.toggle(person)} />
       {withNote && (following
-        ? (FOLLOWS_ENABLED && <button type="button" className="person-follow-note person-follow-link" onClick={() => navigate('/your-people')}>{P.page.title}</button>)
+        ? (FOLLOWS_ENABLED && <button type="button" className="btn btn-text btn-sm person-follow-note" onClick={() => navigate('/your-people')}>{P.page.title}</button>)
         : <span className="person-follow-note">{P.explainer}</span>)}
       {f.failed && <span className="person-follow-note" role="alert">{P.error}</span>}
       {f.sheet}

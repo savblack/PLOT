@@ -324,9 +324,13 @@ variant set inline).
 | text | `btn btn-text` | no fill, no line, no underline, `--text-secondary` text; `--surface-sunken` on hover | Low emphasis beside or under another button: Cancel, Not now, Skip, a second way forward in a dialog. |
 | danger | `btn btn-danger` | `--surface-sunken`, `--danger` text; `--danger-dim` on hover | Remove, delete, disconnect, revoke, sign out, and the confirming button of an "are you sure?". Never the accent. |
 
-- **Two sizes.** Regular (`btn`) for standalone actions and compact (`btn btn-sm`) inside
-  rows, cards and dense toolbars. On touch widths every `.btn` grows to 44px tall. There is
-  no third size: `.btn-xs` was folded into compact.
+- **Two sizes**, the Stage B frames' scale. Regular (`btn`) is 44px tall with a 15px
+  label, for standalone actions; compact (`btn btn-sm`) is 32px with a 13px label, inside
+  rows, cards and dense toolbars (44px to tap on touch widths). There is no third size:
+  `.btn-xs` was folded into compact.
+- **Over artwork** (a hero, a poster card) add `btn-on-image` to secondary, outline or
+  text: the same variant on the dark image chip (`--image-chip`) so it reads on any image.
+  A modifier, not a sixth variant.
 - **One shape:** `--radius-pill`. Sized to the label, never full width (the sheet action
   row above is the one exception), and the label never wraps (`white-space: nowrap`).
 - **Disabled** is the same variant at half opacity. **Focus** is the 2px `--accent` ring.
@@ -338,8 +342,13 @@ variant set inline).
   or cards that open something keep their own classes. They are listed, with the reason,
   in `CONTROLS` in `scripts/check-buttons.mjs`.
 - **Retired:** `.btn-accent` (white on the type pink), `.btn-ghost` (became outline for
-  toggles and text or secondary elsewhere), `.btn-xs`, `.onboarding-cta` in Settings, and
-  mobile's `ink` (charcoal) variant.
+  toggles and text or secondary elsewhere), `.btn-xs`, `.onboarding-cta`, mobile's `ink`
+  (charcoal) variant, and the per-screen families `tb-btn` (title page), `fy-btn` (For
+  You), `hb-btn`/`hb-link` (Home), `pf-btn` (profile), `tr-btn`/`tr-cta` (trial sheets),
+  `pw-cta` (paywall), `shb-btn` (share card), `im-button`, `isp-link`, `lb-line-btn`,
+  `ss-link`, `ij-link`, `settings-text-action` on buttons, `upgrade-sheet-link` and
+  `person-follow-link`. Stage B's outlined white "secondary" is now the deeper cream, as
+  this file always said.
 - **The guard.** `pnpm run buttons:check` fails the build on a new `<button
   style={{…}}>` that paints a background, radius or underline, a new one-off button class
   on web, or a new pink-filled style on iPhone outside `Button.tsx`. See

@@ -1,19 +1,5 @@
-.panel-artwork-btn {
-  display: inline-flex;
-  margin-top: 0.65rem;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: 0.78rem;
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 0.18em;
-  cursor: pointer;
-}
-
-.panel-artwork-btn:hover { color: var(--text-primary); }
+/* The text button (btn btn-text btn-sm) under the person's name. */
+.panel-artwork-btn { margin-top: 0.65rem; margin-inline-start: -13px; }
 
 /* The title panel's icon version: the ✕'s twin, just to its left. */
 .panel-artwork-icon-btn {

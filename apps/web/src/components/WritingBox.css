@@ -6,6 +6,6 @@
 .writing-box-text { margin: 0; font-size: 15px; line-height: 22px; color: var(--text-primary); white-space: pre-wrap; overflow-wrap: anywhere; }
 .writing-box-empty { margin: 0; font-size: 15px; line-height: 22px; color: var(--text-muted); }
 /* Compact, never full width, pushed to the bottom of a stretched box. */
-.writing-box-action { margin-top: auto; width: max-content; max-width: 100%; white-space: nowrap; }
+.writing-box-foot { margin-top: auto; width: max-content; max-width: 100%; white-space: nowrap; }
 /* A little more room above the button than between the lines. */
 .writing-box-text, .writing-box-empty { margin-bottom: 4px; }

@@ -100,33 +100,8 @@
 .tb-status { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; min-width: 0; }
 .tb-status-pair { display: flex; gap: 8px; width: 100%; }
 /* Two equal buttons side by side on a phone, as the frame draws them. */
-.tb-status-pair .tb-btn { flex: 1 1 0; min-width: 0; }
+.tb-status-pair .btn { flex: 1 1 0; min-width: 0; }
 .tb-status-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; }
-.tb-btn {
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 10px 20px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-pill);
-  font: inherit;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 22px;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.tb-btn:disabled { opacity: 0.6; cursor: default; }
-.tb-btn--primary { background: var(--accent-fill); color: var(--on-accent-fill); }
-.tb-btn--primary:hover:not(:disabled) { background: var(--accent-fill-hover); }
-.tb-btn--secondary { background: var(--surface-raised); border-color: var(--border-strong); color: var(--text-primary); }
-.tb-btn--secondary:hover:not(:disabled) { background: var(--surface); }
-.tb-btn--ghost { min-height: 32px; padding: 6px 13px; background: none; color: var(--text-primary); font-size: 13px; font-weight: 500; line-height: 18px; }
-.tb-btn--ghost:hover:not(:disabled) { background: var(--surface); }
-.tb-btn--sm { min-height: 32px; padding: 6px 13px; font-size: 13px; font-weight: 500; line-height: 18px; }
 .tb-chip {
   display: inline-flex;
   align-items: center;
@@ -303,7 +278,7 @@
 
   .tb-status { max-width: 380px; width: 100%; }
   /* Compact, side by side: neither button stretches. */
-  .tb-status-pair .tb-btn { flex: none; }
+  .tb-status-pair .btn { flex: none; }
 
   .tb-watch { box-sizing: border-box; width: 100%; padding: 20px; border-radius: var(--radius-lg); background: var(--surface); }
 

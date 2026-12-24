@@ -34,8 +34,8 @@ export default function TrialStageBNoticeView({ stage, daysLeft = 0, onSeePremiu
       <p className="tr-notice-body">{text.body}</p>
       {trialNoticeCanDismiss(stage) && (
         <div className="tr-notice-actions">
-          <button type="button" className="tr-btn tr-btn--primary" onClick={onSeePremium}>{N.seePremium}</button>
-          <button type="button" className="tr-btn" onClick={onDismiss}>{N.notNow}</button>
+          <button type="button" className="btn btn-primary" onClick={onSeePremium}>{N.seePremium}</button>
+          <button type="button" className="btn btn-text" onClick={onDismiss}>{N.notNow}</button>
         </div>
       )}
     </section>
@@ -53,7 +53,7 @@ export function TrialStageBReadOnlyView({ group = 'screen', onSeePremium }) {
       <h2 className="tr-notice-title"><span>{title}</span></h2>
       <p className="tr-notice-body">{R.body[group]}</p>
       <div className="tr-notice-actions">
-        <button type="button" className="tr-btn tr-btn--primary" onClick={onSeePremium}>{R.seePremium}</button>
+        <button type="button" className="btn btn-primary" onClick={onSeePremium}>{R.seePremium}</button>
       </div>
     </section>
   );

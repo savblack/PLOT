@@ -53,7 +53,7 @@ export function TrialStageBPremiumDuringView({ onClose }) {
     <SettingsStageBDialog variant="sheet" labelledBy={titleId} describedBy={bodyId} onClose={onClose} className="pw-sheet">
       <Head titleId={titleId} bodyId={bodyId} body={T.during.body} />
       <div className="pw-actions">
-        <button type="button" className="tr-btn tr-btn--outline" onClick={onClose}>{T.during.gotIt}</button>
+        <button type="button" className="btn btn-secondary" onClick={onClose}>{T.during.gotIt}</button>
       </div>
       <p className="pw-terms">{T.during.note}</p>
     </SettingsStageBDialog>

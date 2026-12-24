@@ -35,7 +35,7 @@ export default function WritingBox({
         ? <p className="writing-box-text ph-no-capture ph-mask" data-private={isPrivate || undefined}>{text}</p>
         : <p className="writing-box-empty">{empty}</p>}
       {action && (
-        <button type="button" className={`${actionClassName} writing-box-action`} onClick={onAction} disabled={disabled}>
+        <button type="button" className={`${actionClassName} writing-box-foot`} onClick={onAction} disabled={disabled}>
           {action}
         </button>
       )}

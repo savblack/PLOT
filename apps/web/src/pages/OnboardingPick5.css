@@ -185,24 +185,8 @@
   white-space: nowrap;
 }
 .p5-actions { display: flex; flex-direction: column; gap: 6px; }
-.p5-action {
-  flex: 1;
-  min-width: 0;
-  padding: 5px 6px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-pill);
-  background: none;
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 18px;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.p5-action:hover { color: var(--text-primary); border-color: var(--text-secondary); }
-.p5-action[aria-pressed='true'] { border-color: var(--accent-fill); background: var(--accent-fill); color: var(--on-accent-fill); }
-.p5-action[aria-pressed='true']:hover { border-color: var(--accent-fill-hover); background: var(--accent-fill-hover); }
+/* The outline toggle (btn btn-outline btn-sm); here it fills the tile's column. */
+.p5-action { flex: 1; min-width: 0; }
 
 
 .p5-tile--skeleton .p5-cover { background: var(--surface-raised); }

@@ -23,12 +23,10 @@
 /* Phone: Share first, then Copy link, side by side (the Figma phone frame).
    The device's own share sheet is where an image is saved from there. */
 .shb-actions { display: flex; gap: 8px; }
-.shb-btn { flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 20px; border: 1px solid var(--border-strong); border-radius: var(--radius-pill); background: var(--surface-raised); color: var(--text-primary); font: inherit; font-size: 15px; font-weight: 600; line-height: 22px; white-space: nowrap; cursor: pointer; }
-.shb-btn:hover:not(:disabled) { border-color: var(--text-secondary); }
-.shb-btn:disabled { opacity: 0.5; cursor: default; }
-.shb-btn--primary { order: -1; border-color: transparent; background: var(--accent-fill); color: var(--on-accent-fill); }
-.shb-btn--primary:hover:not(:disabled) { border-color: transparent; background: var(--accent-fill-hover); }
-.shb-btn--save { display: none; }
+/* The buttons are the .btn family; this is their share of the row. */
+.shb-btn { flex: 1 1 0; }
+.shb-share { order: -1; }
+.shb-save { display: none; }
 .shb-status { min-height: 18px; margin: -4px 0 0; font-size: 13px; line-height: 18px; color: var(--text-secondary); text-align: center; }
 .shb-status:empty { display: none; }
 
@@ -38,7 +36,7 @@
   .shb { padding: 12px 24px 16px; }
   .shb-actions { justify-content: flex-end; }
   .shb-btn { flex: none; }
-  .shb-btn--primary { order: 0; }
-  .shb-btn--save { display: inline-flex; }
+  .shb-share { order: 0; }
+  .shb-save { display: inline-flex; }
   .shb-status { text-align: right; }
 }

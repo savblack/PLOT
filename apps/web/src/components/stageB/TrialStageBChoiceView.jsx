@@ -102,16 +102,16 @@ export default function TrialStageBChoiceView({ onChoose, onKeepEverything, onDi
 
       {change ? (
         <div className="tr-actions">
-          <button type="button" className="tr-cta" disabled={!picked || saving} onClick={confirm}>
+          <button type="button" className="btn btn-primary" disabled={!picked || saving} onClick={confirm}>
             {saving ? Q.saving : picked ? C.confirm(FREE_PLAN.names[picked]) : C.pick}
           </button>
-          <button type="button" className="tr-later" disabled={saving} onClick={change.onClose}>{C.cancel}</button>
+          <button type="button" className="btn btn-secondary" disabled={saving} onClick={change.onClose}>{C.cancel}</button>
         </div>
       ) : (
         <div className="tr-actions">
-          <button type="button" className="tr-cta" disabled={saving} onClick={onKeepEverything}>{Q.keepEverything}</button>
-          <button type="button" className="tr-later" disabled={!picked || saving} onClick={confirm}>{saving ? Q.saving : Q.stayFree}</button>
-          {onDismiss && <button type="button" className="tr-skip" disabled={saving} onClick={onDismiss}>{Q.skip}</button>}
+          <button type="button" className="btn btn-primary" disabled={saving} onClick={onKeepEverything}>{Q.keepEverything}</button>
+          <button type="button" className="btn btn-secondary" disabled={!picked || saving} onClick={confirm}>{saving ? Q.saving : Q.stayFree}</button>
+          {onDismiss && <button type="button" className="btn btn-text" disabled={saving} onClick={onDismiss}>{Q.skip}</button>}
         </div>
       )}
 

@@ -25,9 +25,6 @@
 .upgrade-sheet-note { width: 100%; margin: 0; padding: 0.7rem 0.8rem; border-radius: var(--radius-badge); background: var(--surface-sunken); font-size: 0.8rem; line-height: 1.55; }
 
 .upgrade-sheet-foot { width: 100%; display: flex; justify-content: space-between; gap: 1rem; margin-top: 0.25rem; }
-.upgrade-sheet-link { min-height: 44px; padding: 0; border: 0; background: none; font: inherit; font-size: 0.84rem; font-weight: 600; color: var(--text-primary); cursor: pointer; }
-.upgrade-sheet-link--quiet { color: var(--text-secondary); }
-.upgrade-sheet-link:hover { color: var(--accent); }
 .upgrade-sheet :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
 .upgrade-sheet .upgrade-sheet-preview { max-width: 340px; }
 

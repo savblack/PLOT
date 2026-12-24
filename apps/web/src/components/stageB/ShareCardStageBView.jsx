@@ -82,13 +82,13 @@ export default function ShareCardStageBView({
         </div>
 
         <div className="shb-actions">
-          <button type="button" className="shb-btn shb-btn--link" onClick={onCopyLink} disabled={!canCopyLink}>
+          <button type="button" className="btn btn-secondary shb-btn" onClick={onCopyLink} disabled={!canCopyLink}>
             <Icon name="copy" size={16} /><span>{S.copyLink}</span>
           </button>
-          <button type="button" className="shb-btn shb-btn--save" onClick={onSaveImage} disabled={!ready || !!busy}>
+          <button type="button" className="btn btn-secondary shb-btn shb-save" onClick={onSaveImage} disabled={!ready || !!busy}>
             <Icon name="download" size={16} /><span>{busy === 'download' ? S.working : S.saveImage}</span>
           </button>
-          <button type="button" className="shb-btn shb-btn--primary" onClick={onShare} disabled={!ready || !!busy}>
+          <button type="button" className="btn btn-primary shb-btn shb-share" onClick={onShare} disabled={!ready || !!busy}>
             <Icon name="upload" size={16} /><span>{busy === 'share' ? S.working : S.share}</span>
           </button>
         </div>

@@ -44,31 +44,6 @@
 }
 
 /* ── Buttons ── */
-.hb-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 10px 20px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-pill);
-  font: inherit;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 22px;
-  white-space: nowrap;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-.hb-btn:disabled { cursor: default; }
-.hb-btn--accent { background: var(--accent-fill); color: var(--on-accent-fill); }
-.hb-btn--accent:hover:not(:disabled) { background: var(--accent-fill-hover); }
-.hb-btn--accent:disabled { opacity: 0.6; }
-.hb-btn--small { min-height: 36px; padding: 6px 14px; font-size: 13px; line-height: 18px; gap: 6px; }
-.hb-btn.is-saved { background: none; border-color: var(--border-strong); color: var(--text-secondary); opacity: 1; }
-.hb-btn--glass { background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.32); color: var(--image-text-primary); }
-.hb-btn--glass:hover { background: rgba(255, 255, 255, 0.24); }
 .hb-icon-btn {
   width: 32px;
   height: 32px;
@@ -83,8 +58,6 @@
   flex-shrink: 0;
 }
 .hb-icon-btn:hover { background: var(--surface-raised); color: var(--text-primary); }
-.hb-link { border: none; background: none; padding: 0; font: inherit; color: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; text-align: left; }
-.hb-link:hover { color: var(--text-primary); }
 .hb-page :is(button, input):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* ── Get set up ── */

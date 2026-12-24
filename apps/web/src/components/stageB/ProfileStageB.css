@@ -32,13 +32,6 @@
 .pf-actions { grid-area: actions; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 /* On a phone the corner control (Settings, or the report menu) sits level with Back. */
 .pf-corner { position: absolute; top: 0; right: -10px; display: grid; place-items: center; min-width: 44px; min-height: 44px; }
-.pf-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 6px 13px; border: 1px solid var(--border-strong); border-radius: var(--radius-pill); background: var(--surface-raised); color: var(--text-primary); font: inherit; font-size: 13px; font-weight: 500; line-height: 18px; white-space: nowrap; cursor: pointer; }
-.pf-btn:hover { border-color: var(--text-secondary); }
-.pf-btn:disabled { opacity: 0.6; cursor: default; }
-/* Beside a primary button a secondary one takes its height (Button, Figma 4:104). */
-.pf-btn--md { gap: 8px; min-height: 44px; padding: 10px 20px; font-size: 15px; font-weight: 600; line-height: 22px; }
-.pf-btn--primary { border-color: transparent; background: var(--accent-fill); color: var(--on-accent-fill); }
-.pf-btn--primary:hover { border-color: transparent; background: var(--accent-fill-hover); }
 
 .pf-stats { grid-area: stats; display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .pf-stats li { flex: 0 1 113px; min-width: 84px; }
