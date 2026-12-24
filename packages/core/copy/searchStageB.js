@@ -52,6 +52,9 @@ export const SEARCH_STAGE_B = {
   rowKind: SEARCH_PALETTE.kind,
 
   want: ONBOARDING_FLOW.pick5.want,
+  // The "Want to watch" toggle on a result row: its visible words, then the
+  // title (WCAG 2.5.3); aria-pressed says whether it is on.
+  wantLabel: ONBOARDING_FLOW.pick5.wantLabel,
   watching: MEDIA_PANEL.watching,
   watched: MEDIA.watched,
   save: HOME_STAGE_B.save,
