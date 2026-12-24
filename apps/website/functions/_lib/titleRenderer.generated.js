@@ -511,8 +511,8 @@ const AD_TIER = /\s+(?:free|standard|basic|premium)?\s*with\s+ads$/i;
 // service Plot has an approved affiliate sign-up link for in this region
 // (packages/core/signupLinks.js, bundled into _shared): that pill is a link to
 // it. Which services are listed, and their order, never changes.
-// No commission line beside it, by Savannah's choice (2026-12-13, "for now"):
-// the affiliate disclosure lives in the Terms, as it does for the app.
+// When any pill on the card is such a link, the card foot says Plot may earn
+// from it (SUH-677 item 7; the Terms carry the full disclosure).
 // `withAds` marks TMDB's ad-supported bucket; an ad tier's own name sets it too.
 // The data-* attributes are read by the click event in apps/website/title-page.js.
 const provChip = (p, region, withAds = false) => {
@@ -606,9 +606,11 @@ export function renderTitlePage(data, type, id, slug, region, footerHtml, keepIn
                 ? `<div class="watch-row"><span class="watch-label">Rent or buy</span><div class="provs">${rentBuy.map((p) => provChip(p, region)).join('')}</div></div>`
                 : '',
         ].filter(Boolean).join('');
+        const earns = [...streaming, ...rentBuy].some((p) => signupLinkFor({ offer: p, region }));
+        const earnsNote = earns ? ' Plot may earn a commission when you sign up through a linked service.' : '';
         watchBody = `<div class="watch">${rows}</div>
   <div class="card-foot">
-    <span class="src">Availability from JustWatch via TMDB. Changes over time.</span>
+    <span class="src">Availability from JustWatch via TMDB. Changes over time.${earnsNote}</span>
     <a class="cta" href="${esc(saveHref)}" data-cta="title_save"><span class="cta-control-copy">Save to your Plot</span><span class="cta-test-copy">Save to your watchlist.</span></a>
   </div>`;
     }

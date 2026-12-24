@@ -54,7 +54,7 @@ const rec = (id, title, year, kind) => ({ id, media_type: kind === 'movie' ? 'mo
 const RECS = [rec(-21, 'Dark Harbor', '2017', 'tv'), rec(-22, 'The Kitchen Line', '2022', 'tv'), rec(-23, 'Paper Lanterns', '2021', 'anime'), rec(-24, 'Harbor Lights', '2019', 'movie'), rec(-25, 'Slow Trains', '2020', 'tv')];
 const CERTIFICATION = { [FILM.id]: 'PG-13', [SERIES.id]: 'TV-MA', [ANIME_SERIES.id]: 'TV-14' };
 
-function Preview({ details = FILM, mediaType = 'movie', start = {}, state = 'ready', readOnly = false, services = MY_SERVICES, withAlerts = false, noOffers = false, followable = false, note = '', review = '', trailer = false }) {
+function Preview({ details = FILM, mediaType = 'movie', start = {}, state = 'ready', readOnly = false, services = MY_SERVICES, withAlerts = false, noOffers = false, followable = false, note = '', review = '', trailer = false, withSignup = false }) {
   const [followed, setFollowed] = useState(() => new Set());
   const [alertsOn, setAlertsOn] = useState(false);
   const [own, setOwn] = useState({ inList: false, isWatching: false, watched: false, dnf: false, rating: 0, ...start });
@@ -122,6 +122,8 @@ function Preview({ details = FILM, mediaType = 'movie', start = {}, state = 'rea
         watch={{
           ...splitTitleOffers(noOffers ? [] : OFFERS, services), networks: [], inTheaters: false, region: 'the United States',
           arrivalAsk: noOffers ? <StreamingArrivalAskView armed={false} busy={false} failed={false} onAsk={() => {}} /> : null,
+          // One made-up service with an affiliate sign-up link, for the commission line.
+          ...(withSignup ? { signupFor: (o) => (o.providerId === -12 ? { service: o.providerName, via: null, opens: o.providerName, url: '#' } : null), onSignup: () => {} } : {}),
         }}
         alerts={withAlerts ? (
           <EpisodeAlertsView
@@ -202,6 +204,26 @@ export const Loading = { render: () => <Preview state="loading" /> };
 export const LoadError = { render: () => <Preview state="error" /> };
 
 /* ── Interaction tests ── */
+export const WatchCredits = {
+  tags: ['interaction-test'],
+  render: () => <Preview />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // JustWatch is credited under Where to watch; no commission line without a sign-up link.
+    await expect(canvas.getByText(T.watchSource)).toBeInTheDocument();
+    await expect(canvas.queryByText(T.affiliateNote, { exact: false })).toBeNull();
+  },
+};
+
+export const WatchCreditsWithSignupLink = {
+  tags: ['interaction-test'],
+  render: () => <Preview withSignup />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText(`${T.watchSource} ${T.affiliateNote}`)).toBeInTheDocument();
+  },
+};
+
 export const SaveToggle = {
   tags: ['interaction-test'],
   render: () => <Preview />,

@@ -251,6 +251,7 @@ function WhereToWatch({ watch }) {
     </div>
   );
   const none = !yours.length && !others.length && !rentBuy.length;
+  const earns = [...yours, ...others, ...rentBuy].some(offer => signupFor?.(offer));
   return (
     <section className="tb-watch" aria-labelledby="tb-watch-title">
       <h2 id="tb-watch-title" className="tb-watch-title">{T.whereToWatch}</h2>
@@ -261,7 +262,7 @@ function WhereToWatch({ watch }) {
       {none && !inTheaters && group(T.airsOn, networks)}
       {none && !inTheaters && !networks.length && <p className="tb-watch-none">{T.noOffers(region)}</p>}
       {none && !inTheaters && !networks.length && watch.arrivalAsk}
-      {!none && <p className="tb-watch-source">{T.watchSource}</p>}
+      {!none && <p className="tb-watch-source">{T.watchSource}{earns && ` ${T.affiliateNote}`}</p>}
     </section>
   );
 }

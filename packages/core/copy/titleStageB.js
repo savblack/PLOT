@@ -110,6 +110,9 @@ export const TITLE_STAGE_B = {
   // TMDB's terms ask for JustWatch to be credited where its data is shown.
   // Same wording as the public title page (supabase/functions/title-page).
   watchSource: 'Availability from JustWatch via TMDB. Changes over time.',
+  // Shown after watchSource when a chip opens an affiliate sign-up link
+  // (core/signupLinks.js). Same sentence as the public title page.
+  affiliateNote: 'Plot may earn a commission when you sign up through a linked service.',
   // A chip that opens a sign-up link says where it goes.
   signUpChip: (service) => `${service}, sign up`,
 

@@ -251,6 +251,7 @@ export function WhereToWatch({ watch, styles, colors }: Common & { watch: WatchP
     </View>
   ) : null);
   const none = !yours.length && !others.length && !rentBuy.length;
+  const earns = [...yours, ...others, ...rentBuy].some(offer => watch.signupFor(offer));
   return (
     <View style={styles.watch}>
       <Text style={styles.watchTitle} accessibilityRole="header">{T.whereToWatch}</Text>
@@ -264,7 +265,7 @@ export function WhereToWatch({ watch, styles, colors }: Common & { watch: WatchP
       ) : null}
       {none && !inTheaters ? group(T.airsOn, networks) : null}
       {none && !inTheaters && !networks.length ? <Text style={styles.small}>{T.noOffers(region)}</Text> : null}
-      {!none ? <Text style={styles.small}>{T.watchSource}</Text> : null}
+      {!none ? <Text style={styles.small}>{earns ? `${T.watchSource} ${T.affiliateNote}` : T.watchSource}</Text> : null}
     </View>
   );
 }
