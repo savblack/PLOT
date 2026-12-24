@@ -800,7 +800,8 @@ the import page's `?from=` param.
 | `app_hint_used` | A hint card on Home (`packages/core/appHints.js`) had its action work: the screen it opens opened (Themes, Search, Import, the title to rate, the library) or, for reminders, the alerts save succeeded. Fired from core `reportHintUsed` so web and iPhone count it once. Putting a hint away fires nothing; hint dismissals are remembered on the device only | `hint` (`make-plot-yours` / `search` / `describe-search` / `import` / `rate` / `library` / `reminders`), `platform` (`web` / `ios`) |
 | `home_calendar_day_opened` | An empty day on Stage B Home's calendar was tapped and its list of releases loaded. Saving from the list is `watchlist_saved` with source `home_calendar_day`; a failed load is `load_failed` with resource `calendar_day` | `result_count` (titles shown; 0 means the "Nothing big is out that day" message) |
 | `for_you_viewed` | Stage B's For You feed showed its first pick. | `personal` (the pick came from the viewer's own titles, not trending), `count` (picks in the feed). Once per app session |
-| `for_you_dismissed` | "Not for me" on a For You pick. Saving a pick is `watchlist_saved` with source `for_you`; "Seen it" is the ordinary history write | `media_type`, `kind` (`movie` / `tv` / `anime`), `reason_type` (`watched` / `saved` / `trending`) |
+| `for_you_dismissed` | "Not for me" on a For You pick. Saving a pick is `watchlist_saved` with source `for_you`; "Seen it" is the ordinary history write | `media_type`, `kind` (`movie` / `tv` / `anime`), `reason_type` (`watched` / `saved` / `trending`; `new` on the New chip since 24 Dec 2026) |
+| `for_you_filter_changed` | A chip on For You was chosen, since 24 Dec 2026 (when the New Releases page became the New chip). Fired from `setFilter` in `packages/core/useForYou.js`, so web and iPhone count it once. Not sent for the chip a link opened with (`/for-you?filter=new`, where `/new-releases` now lands) or when the chosen chip was already on | `filter` (`all` / `new` / `movie` / `tv` / `anime` / `book` / `game`) |
 | `for_you_less_asked` | A reason chip under "Not for me" ("Less drama", "Fewer movies") | `ask` (`genre` / `kind`) |
 | `for_you_premium_control_opened` | Retired 22 Dec 2026, when For You stopped showing Premium controls that were never built. Older events only: a locked Premium chip on For You was pressed | `control` (`filters` / `mood` / `mix` / `sources`) |
 | `premium_first_week_started` | The "Your first week of Premium" card was switched on for this browser or phone. Web: back from a successful checkout. Mobile: the phone saw an account it had seen on Free turn Premium, or a Premium account less than seven days old (checkout is in the browser and may have been on web, so there is no return to watch for) | None. Once per account per browser or phone, so one upgrade can send it from web and again from mobile; split by platform before comparing with `premium_converted` (server side) to see how many upgrades got a card |
@@ -852,6 +853,18 @@ connection_failed`, from the import page and from the connect dialog that
 setup and Settings share (`useImportStart`'s `failConnect`, web). It fires once
 per failed attempt, when the dialog stops waiting. Read it against
 `trakt_connect_started` / `simkl_connect_started` and the `*_connected` events.
+
+"Sync now" on a connected account is not an import and sends no import
+events. Simkl's sends `simkl_synced` (`imported`, `pushed`). Trakt's (free from
+24 Dec 2026, on the import page and in Settings › Connections on both apps)
+sends `trakt_synced` with `imported` (history rows added), `watchlist` (titles
+on the Trakt watchlist) and `pushed` (Plot changes sent to Trakt), from each
+app's `useTraktSync`. Before 24 Dec 2026 nothing in either app pressed it, and
+`trakt_synced` carried no properties. A Trakt sync that fails sends
+`action_failed` with `action: integration_sync` and `source: trakt`; one
+refused because movies and TV are read-only on the free plan has
+`error_kind: permission`, `http_status: 403`. Both only fire when the person
+presses the button: nothing syncs on a timer.
 
 A background import (the card on Home) reports `import_completed` or
 `import_failed` once per job per device, the first time the finished job is
@@ -957,6 +970,20 @@ for Me. Free viewers who try to make one fire `premium_gate_hit` with
 `feature: smart_lists`. Titles saved from a smart list are ordinary
 `watchlist_saved` events.
 
+## Following actors and directors
+
+`person_followed` fires from `packages/core/usePeopleFollows.js` (the one write
+path both apps use, through the `onPersonFollow` seam) once a follow has been
+saved: a new `person_alerts` row. Prop: `tmdb_person_id`. A repeat tap on
+someone already followed, and the Premium refusal, fire nothing; a Free viewer
+who taps Follow opens the upgrade sheet, which sends the gate events with
+reason `alerts` (feature `people_alerts`). Unfollowing fires no event. A failed
+follow or unfollow sends `action_failed` with action `person_follow` or
+`person_unfollow`.
+
+The alerts themselves are worked out on the device (`usePersonAlerts.js`) and
+send no event. Opening one is an ordinary notification open.
+
 ## Custom artwork, Customize Home and pinned shelves
 
 `artwork_changed` fires from `packages/core/useUserArtwork.jsx` after a
@@ -1031,7 +1058,7 @@ covered once. Properties:
 
 | Prop | Meaning |
 |---|---|
-| `action` | What failed: `watchlist_save`, `mark_watched`, `rating_set`, `review_save`, `review_clear`, `private_note_save`, `history_update`, `history_remove`, `custom_list_create`/`_rename`/`_delete`/`_visibility`, `smart_list_update`, `list_item_add`/`_remove`, `watch_progress`, `home_setup_alerts`, `profile_update`, `follow`, `unfollow`, `follow_request_decision`, `watchlist_share`, `block`, `unblock`, `report`, `saved_comparison_remove`, `undo`, and for Watch together `watch_together_invite`, `_respond`, `_link_accept`, `_session_start`, `_vote`, `list_invite_accept` for joining a collaborative list (unexpected errors only, never the server's Premium or permission answers), and for auth emails that are neither a sign-in nor a signup `password_reset_request` and `confirmation_resend` (`source: signup_bypass` when the backup sender failed; web only until mobile parity lands). Canonical list: `FAILED_ACTIONS`. |
+| `action` | What failed: `watchlist_save`, `mark_watched`, `rating_set`, `review_save`, `review_clear`, `private_note_save`, `history_update`, `history_remove`, `custom_list_create`/`_rename`/`_delete`/`_visibility`, `smart_list_update`, `list_item_add`/`_remove`, `watch_progress`, `home_setup_alerts`, `profile_update`, `follow`, `unfollow`, `person_follow`, `person_unfollow`, `follow_request_decision`, `watchlist_share`, `block`, `unblock`, `report`, `saved_comparison_remove`, `undo`, and for Watch together `watch_together_invite`, `_respond`, `_link_accept`, `_session_start`, `_vote`, `list_invite_accept` for joining a collaborative list (unexpected errors only, never the server's Premium or permission answers), and for auth emails that are neither a sign-in nor a signup `password_reset_request` and `confirmation_resend` (`source: signup_bypass` when the backup sender failed; web only until mobile parity lands). Canonical list: `FAILED_ACTIONS`. |
 | `error_kind` | Coarse bucket: `network`, `auth`, `permission`, `conflict`, `constraint`, `not_found`, `schema`, `timeout`, `server`, `no_data` (no error but no row, e.g. RLS matched nothing), `client_state` (never reached the server), `unknown`. |
 | `error_code` | SQLSTATE or PostgREST code (`42P10`, `42501`, `PGRST116`, …) when present. |
 | `http_status` | When present. |
@@ -1188,8 +1215,8 @@ Names today: `/home`, `/calendar`, `/my-lists` (Library, which includes
 History since #1892; `/history` only redirects there and is not sent), `/search`,
 `/browse`, `/guide`, `/insights`, `/new-releases`, `/tonight`,
 `/notifications`, `/requests`, `/your-people`, `/profile`, `/profile-section`,
-`/settings`, `/themes`, `/app-icon`, `/home-layout`, `/my-lists-layout`,
-`/watchlist-visibility`, `/menu`, `/u/[username]`, `/person/[personId]`,
+`/settings`, `/themes`, `/app-icon`, `/home-layout`,
+`/watchlist-visibility`, `/u/[username]`, `/person/[personId]`,
 `/smart-list/[id]`, `/auth`, `/auth/callback`, `/onboarding/seed`,
 `/onboarding/services` (and `/storybook`, a development-only route). A new
 route file gets a name without any code change. The names line up with web's

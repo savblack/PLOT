@@ -55,6 +55,14 @@ import { loadPremiumEntitlement } from '@plot/core/billing.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
 import { ArtworkProvider } from '@plot/core/useUserArtwork.js';
 import { PERSON_ALERTS_ENABLED, TOP_FIVE_ENABLED } from '@plot/core/features.js';
+import { usePersonAlertsRunner } from '@plot/core/usePersonAlerts.js';
+
+// Where person alerts and what was last seen are kept on this browser
+// (usePersonAlerts.js). Private mode or a full store just means no alerts.
+const PERSON_ALERTS_STORAGE = {
+  read: (key) => { try { return window.localStorage.getItem(key); } catch { return null; } },
+  write: (key, value) => { try { window.localStorage.setItem(key, value); } catch { /* nothing to keep */ } },
+};
 
 // The trial-end question and the title page. Loaded on demand so the first download does not grow.
 const TrialStageBChoice = lazy(() => import('./components/stageB/TrialStageBChoice.jsx'));
@@ -198,6 +206,8 @@ export default function App() {
   // The free plan (core freeType.js): what each media can do, and whether the
   // 14 days are still running.
   const { access: planAccess, plan: freePlan, pending: freePlanPending } = useFreePlan({ userId: user?.id, isPremium: profile ? isPremiumProfile(profile) : null });
+  // Person alerts: once a day when the app opens, Premium only, worked out here.
+  usePersonAlertsRunner({ userId: user?.id, premium: profile ? isPremiumProfile(profile) : null, storage: PERSON_ALERTS_STORAGE });
   // Premium palettes need a known entitlement: null while it loads (the
   // stored theme keeps showing), false once signed out or neither Premium nor
   // inside the 14 days ("Premium is on for 14 days"; core premiumExtrasOn).

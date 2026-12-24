@@ -63,6 +63,19 @@ export const TITLE_STAGE_B = {
   noteSave: PRIVATE_NOTES.save,
   noteTooLong: PRIVATE_NOTES.tooLong,
   noteReload: PRIVATE_NOTES.reload,
+  // The two boxes side by side, review then note (titleWritingBoxes). An
+  // empty box says why, so neither one ever reads as missing.
+  reviewBoxTitle: 'Your review',
+  // Who can read a review follows the profile's own setting.
+  reviewAudiencePublic: FOOT.reviewAudiencePublic,
+  reviewAudiencePrivate: FOOT.reviewAudiencePrivate,
+  reviewEmpty: FOOT.reviewEmpty,
+  reviewNeedsWatched: "Mark it watched or didn't finish to write a review.",
+  reviewNone: 'No review yet.',
+  noteEmpty: PRIVATE_NOTES.placeholder,
+  noteNone: 'No private note yet.',
+  noteLoading: PRIVATE_NOTES.loading,
+  noteLoadError: PRIVATE_NOTES.loadError,
   // What is left of the limit, for a screen reader: "120 characters left".
   charactersLeft: (n) => (n === 1 ? '1 character left' : `${n} characters left`),
 
@@ -76,6 +89,9 @@ export const TITLE_STAGE_B = {
   clearStatus: MEDIA_PANEL.clearStatus,
   listsEmpty: 'No lists yet. Make one in Library, under Lists.',
   listsError: 'Could not update that list. Please try again.',
+
+  // The Cast row: faces that open the person, each with a Follow badge.
+  cast: 'Cast',
 
   // The Details table (a movie).
   details: 'Details',
@@ -91,6 +107,9 @@ export const TITLE_STAGE_B = {
   airsOn: 'Airs on',
   inTheaters: MEDIA.inCinemas,
   noOffers: (region) => (region ? `Not streaming in ${region} yet.` : 'Not streaming yet.'),
+  // TMDB's terms ask for JustWatch to be credited where its data is shown.
+  // Same wording as the public title page (supabase/functions/title-page).
+  watchSource: 'Availability from JustWatch via TMDB. Changes over time.',
   // A chip that opens a sign-up link says where it goes.
   signUpChip: (service) => `${service}, sign up`,
 

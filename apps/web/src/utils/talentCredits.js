@@ -5,4 +5,6 @@ export {
   creditDate,
   shortBiography,
   dedupedActingCredits,
+  dedupedScreenCredits,
+  personWorkCredits,
 } from '@plot/core/talentCredits.js';

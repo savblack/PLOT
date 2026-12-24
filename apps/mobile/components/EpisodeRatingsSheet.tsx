@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import {
   ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions, type StyleProp, type ViewStyle,
 } from 'react-native';
@@ -80,7 +80,10 @@ type RatingSeason = { seasonNumber: number; episodes: RatingEpisode[] };
 function EpisodeRatingsBody({ tvId, details, style }: { tvId: number; details: RatingsDetails; style?: StyleProp<ViewStyle> }) {
   const { colors } = useTheme();
   const { userId } = useAppData();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  // The grid's cells are fixed sizes so its columns line up; they grow with
+  // Dynamic Type instead of cutting the scores off (never below the default).
+  const cellScale = Math.max(1, useWindowDimensions().fontScale);
+  const styles = useMemo(() => makeStyles(colors, cellScale), [colors, cellScale]);
   const tones = useMemo(() => bandColors(colors), [colors]);
   const data = useEpisodeRatings({ tvId, details, userId, enabled: true });
   const [source, setSource] = useState<'tmdb' | 'yours'>('tmdb');
@@ -95,6 +98,8 @@ function EpisodeRatingsBody({ tvId, details, style }: { tvId: number; details: R
   const chosen = picked && episodeAt(grid, picked.seasonNumber, picked.episodeNumber) ? picked : story.low;
   const selected = showGrid && chosen ? episodeAt(grid, chosen.seasonNumber, chosen.episodeNumber) : null;
   const rows = episodeRowCount(grid);
+  // The header row, then one row per episode, each with its 3pt gap.
+  const gridH = Math.round(22 * cellScale) + 3 + rows * (Math.round(36 * cellScale) + 3);
   const votes = selected && source === 'tmdb' ? formatVoteCount(selected.voteCount) : '';
 
   let message: string | null = null;
@@ -104,11 +109,18 @@ function EpisodeRatingsBody({ tvId, details, style }: { tvId: number; details: R
     message = source === 'yours' ? MEDIA_PANEL.episodeRatingsNoneYours : MEDIA_PANEL.episodeRatingsNoneTmdb;
   }
 
+  // At larger text sizes the chips, story and legend can fill the sheet and
+  // leave the grid no room, so the whole body scrolls with the grid in it. At
+  // the default size only the grid scrolls, under a fixed head.
+  const scrollAll = cellScale > 1;
+  const wrapBody = (node: ReactNode) => (scrollAll ? <ScrollView style={{ flex: 1 }}>{node}</ScrollView> : node);
+  const wrapGrid = (node: ReactNode) => (scrollAll ? node : <ScrollView style={styles.gridScroll}>{node}</ScrollView>);
+
   return (
       <View style={[styles.sheet, style]}>
         {data.status === 'loading' || data.status === 'idle' ? (
           <Loader />
-        ) : (
+        ) : wrapBody(
           <>
             <View style={styles.sources}>
               {([['tmdb', MEDIA_PANEL.episodeRatingsTmdb], ['yours', MEDIA_PANEL.episodeRatingsYours]] as const).map(([id, label]) => {
@@ -136,8 +148,8 @@ function EpisodeRatingsBody({ tvId, details, style }: { tvId: number; details: R
                     </View>
                   ))}
                 </View>
-                <ScrollView style={styles.gridScroll}>
-                  <View style={[styles.gridRow, { height: 25 + rows * 39 }]}>
+                {wrapGrid(
+                  <View style={[styles.gridRow, { height: gridH }]}>
                   <View>
                     <View style={styles.headSpacer} />
                     {Array.from({ length: rows }, (_, index) => (
@@ -146,7 +158,7 @@ function EpisodeRatingsBody({ tvId, details, style }: { tvId: number; details: R
                       </View>
                     ))}
                   </View>
-                  <ScrollView horizontal showsHorizontalScrollIndicator nestedScrollEnabled style={{ height: 25 + rows * 39 }}>
+                  <ScrollView horizontal showsHorizontalScrollIndicator nestedScrollEnabled style={{ height: gridH }}>
                     <View>
                       <View style={styles.line}>
                         {grid.map(season => (
@@ -194,7 +206,7 @@ function EpisodeRatingsBody({ tvId, details, style }: { tvId: number; details: R
                     </View>
                   </ScrollView>
                   </View>
-                </ScrollView>
+                )}
                 {selected && chosen && (
                   <View style={styles.detail}>
                     <View style={styles.detailCopy}>
@@ -257,7 +269,10 @@ export function EpisodeRatingsEntry({ tvId, details }: { tvId: number; details: 
   );
 }
 
-function makeStyles(colors: Palette) {
+function makeStyles(colors: Palette, cellScale = 1) {
+  const cellW = Math.round(42 * cellScale);
+  const cellH = Math.round(36 * cellScale);
+  const headH = Math.round(22 * cellScale);
   return StyleSheet.create({
     open: { alignSelf: 'flex-start', marginBottom: spacing.sm },
     sheet: { flexShrink: 1 },
@@ -285,20 +300,20 @@ function makeStyles(colors: Palette) {
     gridScroll: { flex: 1 },
     gridRow: { flexDirection: 'row' },
     line: { flexDirection: 'row', gap: 3, marginBottom: 3 },
-    headSpacer: { height: 22, marginBottom: 3 },
-    headCell: { width: 42, height: 22, alignItems: 'center', justifyContent: 'center' },
-    labelCell: { width: 28, height: 36, marginBottom: 3, justifyContent: 'center' },
+    headSpacer: { height: headH, marginBottom: 3 },
+    headCell: { width: cellW, height: headH, alignItems: 'center', justifyContent: 'center' },
+    labelCell: { width: Math.round(28 * cellScale), height: cellH, marginBottom: 3, justifyContent: 'center' },
     labelText: { fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, color: colors.textMuted },
     cell: {
-      width: 42,
-      height: 36,
+      width: cellW,
+      height: cellH,
       borderRadius: 6,
       borderWidth: 2,
       alignItems: 'center',
       justifyContent: 'center',
     },
     cellText: { fontFamily: fontFamily.sansTabularBold, fontSize: fontSize.xs },
-    gap: { width: 42, height: 36 },
+    gap: { width: cellW, height: cellH },
     detail: {
       flexDirection: 'row',
       alignItems: 'center',

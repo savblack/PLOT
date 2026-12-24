@@ -12,8 +12,9 @@ function isDomMutationError(error) {
     || error.message === 'The object can not be found here.';
 }
 
-// Dark, centered, minimal error design — matches the marketing site's
-// website/404.html so the app and theplot.tv share one error aesthetic.
+// Centered, minimal error design in the person's own theme (Light or Dark).
+// It was always dark until 24 Dec 2026. The fallbacks are the Dark values, for
+// a crash so early that the theme tokens never loaded.
 const styles = `
   .plot-error-page {
     min-height: 100vh;
@@ -26,9 +27,9 @@ const styles = `
     text-align: center;
     gap: 1.5rem;
     padding: 2rem;
-    background: #0c0c0c;
-    color: #f0efe8;
-    font-family: 'DM Sans', system-ui, sans-serif;
+    background: var(--bg, #0c0c0c);
+    color: var(--text-primary, #f0efe8);
+    font-family: var(--font-sans, 'DM Sans', system-ui, sans-serif);
   }
 
   .plot-error-logo-image {
@@ -54,7 +55,7 @@ const styles = `
   .plot-error-body {
     font-size: 0.95rem;
     font-weight: 300;
-    color: rgba(240, 239, 232, 0.55);
+    color: var(--text-secondary, #a8a69c);
     max-width: 26rem;
     line-height: 1.5;
     margin: 0;
@@ -70,8 +71,8 @@ const styles = `
   }
 
   .plot-error-btn-primary {
-    background: #f0efe8;
-    color: #0c0c0c;
+    background: var(--text-primary, #f0efe8);
+    color: var(--bg, #0c0c0c);
     border: none;
     padding: 0.7rem 1.5rem;
     font-family: 'DM Sans', system-ui, sans-serif;
@@ -89,8 +90,8 @@ const styles = `
 
   .plot-error-btn-ghost {
     background: transparent;
-    color: #f0efe8;
-    border: 1px solid rgba(240, 239, 232, 0.25);
+    color: var(--text-primary, #f0efe8);
+    border: 1px solid var(--border-strong, rgba(240, 239, 232, 0.25));
     padding: 0.7rem 1.5rem;
     font-family: 'DM Sans', system-ui, sans-serif;
     font-size: 0.95rem;
@@ -101,7 +102,7 @@ const styles = `
     white-space: nowrap;
   }
   .plot-error-btn-ghost:hover {
-    border-color: rgba(240, 239, 232, 0.5);
+    border-color: var(--text-secondary, rgba(240, 239, 232, 0.5));
     transform: translateY(-1px);
   }
 `;
@@ -111,7 +112,7 @@ function ErrorScreen({ code, title, body, primaryLabel, primaryAction, ghostLabe
     <>
       <style>{styles}</style>
       <div className="plot-error-page">
-        <PlotLogo className="plot-error-logo-image" white />
+        <PlotLogo className="plot-error-logo-image" />
         <div className="plot-error-number">{code}</div>
         <h1 className="plot-error-title">{title}</h1>
         <p className="plot-error-body">{body}</p>

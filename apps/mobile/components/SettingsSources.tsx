@@ -23,6 +23,7 @@ import { useTheme } from '../contexts/ThemeContext';
 import { useImportStart, type ImportStart } from '../hooks/useImportStart';
 import { useOptionalAppData } from '../contexts/AppDataContext';
 import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
+import { traktLastSyncedLine, traktSyncSummary } from '@plot/core/traktSync.js';
 import type { MediaIntegration } from '../hooks/useTraktSync';
 import ImportSourceIcon from './ImportSourceIcon';
 import ImportSourceLanes, { ImportPill } from './ImportSourceLanes';
@@ -31,6 +32,7 @@ import ImportSourceSheet, { ImportSheet, PlexPicker, SourceTitle } from './Impor
 import Toggle from './Toggle';
 import { useDialog } from './Dialog';
 import { EmptyNote } from './EmptyState';
+import { HIDDEN_FROM_SCREEN_READER, nestedActions } from '../lib/a11y';
 
 const T = SETTINGS_VIEW.sources;
 const C = IMPORT_JOBS.card;
@@ -173,6 +175,15 @@ function SourceDetail({ src, integration, jobs, current, connection, tracking, s
     if (integration) void tracking.control(integration.id, connection?.automatic_enabled ? 'disable_automatic' : 'enable_automatic');
   };
   const ctaOff = !!status.active || (!!plexSource && !plexSource.selected);
+  // Trakt: Sync now is the everyday action (new watches and the watchlist,
+  // only when pressed). The full background import stays as the second button.
+  const traktSync = src.id === 'trakt' && connectedAccount ? start.accounts.trakt : null;
+  const [syncResult, setSyncResult] = useState<string | null>(null);
+  const syncTrakt = async () => {
+    setSyncResult(null);
+    const result = await traktSync?.sync();
+    if (result && !result.queued) setSyncResult(traktSyncSummary(result));
+  };
   return (
     <ImportSheet title={<SourceTitle id={src.id} name={src.name} />} onClose={onClose}>
       <View style={styles.detail}>
@@ -194,7 +205,16 @@ function SourceDetail({ src, integration, jobs, current, connection, tracking, s
             {plexSource && plexLoaded && (
               <PlexPicker plex={{ servers: plexSource.servers || [], profiles: plexSource.profiles || [], serverId: plexSource.serverId || null, selected: !!plexSource.selected, selection: plexSource.selection || null, busy: plexSource.busy, error: plexSource.error || null, choose: plexSource.choose }} />
             )}
-            {!screenReadOnly && <Button variant="primary" label={src.id === 'plex' ? T.importFromProfile : T.importHistory} onPress={onImport} disabled={ctaOff} />}
+            {!screenReadOnly && traktSync && (
+              <>
+                <Button variant="primary" label={traktSync.syncing ? COMMON.syncing : SETTINGS_VIEW.integrations.syncNow} onPress={() => { void syncTrakt(); }} disabled={ctaOff || traktSync.syncing} />
+                <Text style={styles.hint}>{traktLastSyncedLine(traktSync.integration?.last_sync_at)}</Text>
+                {syncResult ? <Text style={styles.hint} accessibilityLiveRegion="polite">{syncResult}</Text> : null}
+                {traktSync.error ? <Text style={styles.error}>{traktSync.error}</Text> : null}
+                <Button label={T.importHistory} onPress={onImport} disabled={ctaOff || traktSync.syncing} />
+              </>
+            )}
+            {!screenReadOnly && !traktSync && <Button variant="primary" label={src.id === 'plex' ? T.importFromProfile : T.importHistory} onPress={onImport} disabled={ctaOff} />}
           </>
         )}
         {src.lane === 'upload' && !screenReadOnly && (
@@ -344,7 +364,17 @@ export default function SettingsSources({ userId, isPremium, onPremium, onFinish
                 const needsServer = src.id === 'plex' && integration?.status === 'active' && !integration.selected_server;
                 const toMatch = !status.active && status.last && status.last.review_count > 0 ? status.last : null;
                 return (
-                  <TouchableOpacity key={src.id} style={styles.row} onPress={() => setOpen(src.id)} accessibilityRole="button" accessibilityLabel={T.open(src.name)}>
+                  // One VoiceOver element per source: the row names the source
+                  // and its status, Choose server is the row's own tap, and
+                  // Finish matching is offered as a custom action.
+                  <TouchableOpacity
+                    key={src.id}
+                    style={styles.row}
+                    onPress={() => setOpen(src.id)}
+                    accessibilityRole="button"
+                    accessibilityLabel={[T.open(src.name), status.chip.text, status.line].filter(Boolean).join(', ')}
+                    {...nestedActions([!!toMatch && { name: 'finishMatching', label: T.finishMatching, onAction: () => onFinish(toMatch) }])}
+                  >
                     <ImportSourceIcon id={src.id} name={src.name} size={34} />
                     <View style={{ flex: 1, gap: 4 }}>
                       <Text style={styles.rowLabel}>{src.name}</Text>
@@ -353,8 +383,8 @@ export default function SettingsSources({ userId, isPremium, onPremium, onFinish
                         {status.line ? <Text style={styles.rowHint} numberOfLines={2}>{status.line}</Text> : null}
                       </View>
                     </View>
-                    {needsServer && <Button size="sm" label={T.chooseServer} onPress={() => setOpen(src.id)} style={styles.rowButton} />}
-                    {toMatch && <Button size="sm" label={T.finishMatching} onPress={() => onFinish(toMatch)} style={styles.rowButton} />}
+                    {needsServer && <View {...HIDDEN_FROM_SCREEN_READER}><Button size="sm" label={T.chooseServer} onPress={() => setOpen(src.id)} style={styles.rowButton} /></View>}
+                    {toMatch && <View {...HIDDEN_FROM_SCREEN_READER}><Button size="sm" label={T.finishMatching} onPress={() => onFinish(toMatch)} style={styles.rowButton} /></View>}
                     <Chevron />
                   </TouchableOpacity>
                 );

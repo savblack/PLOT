@@ -282,7 +282,7 @@ export default function AccountMenu({
           aria-label={unread > 0 ? APP_SHELL.openAccountMenuUnread(unread) : APP_SHELL.openAccountMenu}
           onClick={toggle}
         >
-          <Avatar src={profile.avatar_url} name={name} size={40} tone="accent" />
+          <Avatar src={profile.avatar_url} name={name} size={40} tone="ink" />
           {unread > 0 && <span className="account-menu-chip" aria-hidden="true">{unread > 9 ? '9+' : unread}</span>}
         </button>
       ) : (

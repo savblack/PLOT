@@ -12,17 +12,18 @@ import { usePeopleFollows } from '@plot/core/usePeopleFollows.js';
 import { PREMIUM_ALERTS } from '@plot/core/copy/premiumAlerts.js';
 import { PEOPLE } from '@plot/core/copy/people.js';
 import { SettingsTextAction } from './SettingsPage.jsx';
+import { FOLLOWS_ENABLED, SEASON_READY_ALERTS_ENABLED } from '@plot/core/features.js';
 
 const S = PREMIUM_ALERTS.settings;
 const muted = { fontSize: '0.75rem', color: 'var(--text-muted)' };
 
 export default function PremiumAlertsSettings({ userId, isPremium }) {
   const navigate = useNavigate();
-  const { shows, loading, removeShow } = useMyAlerts(userId);
+  const { shows, loading, removeShow } = useMyAlerts(SEASON_READY_ALERTS_ENABLED ? userId : null);
   const people = usePeopleFollows(userId);
   const [busy, setBusy] = useState(false);
-  if (loading || people.loading) return null;
-  const showPeople = isPremium || people.follows.length > 0;
+  if ((SEASON_READY_ALERTS_ENABLED && loading) || people.loading) return null;
+  const showPeople = FOLLOWS_ENABLED && (isPremium || people.follows.length > 0);
   if (!showPeople && !shows.length) return null;
   const remove = async (id) => { setBusy(true); await removeShow(id); setBusy(false); };
   return <>

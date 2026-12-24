@@ -4,7 +4,7 @@ import { expect, userEvent, within } from 'storybook/test';
 import TitleStageBView, { TitleListsDialog } from '../components/stageB/TitleStageBView.jsx';
 import { TITLE_STAGE_B } from '@plot/core/copy/titleStageB.js';
 import {
-  episodeTickPlan, splitTitleOffers, titleDetailRows, titleEpisodeRows, titleFacts, titleSeasonNumbers, titleStageBKind, titleStatus,
+  episodeTickPlan, splitTitleOffers, titleCast, titleDetailRows, titleEpisodeRows, titleFacts, titleSeasonNumbers, titleStageBKind, titleStatus, titleWritingBoxes,
 } from '@plot/core/titleStageB.js';
 import { nextRating } from '@plot/core/ratings.js';
 import EpisodeAlertsView from '../components/EpisodeAlertsView.jsx';
@@ -16,12 +16,22 @@ import { figma } from './figma.js';
 // no artwork, so the hero is plain charcoal and each cover shows its title
 // the way the Figma placeholders do. Nothing is saved and nothing is fetched.
 const T = TITLE_STAGE_B;
+// A card is named "Open X", then the words it also shows ("Open X, Movie"; WCAG 2.5.3).
+const opens = (title) => new RegExp(`^${T.open(title).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(,|$)`);
 
 const FILM = {
   id: -1, title: 'Salt Flats', release_date: '2024-03-01', runtime: 166, status: 'Released', original_language: 'en',
   genres: [{ id: 878, name: 'Sci-Fi' }, { id: 12, name: 'Adventure' }],
   overview: 'A surveyor joins a caravan crossing the flats and has to choose between the people she travels with and the map she was sent to draw.',
   credits: { crew: [{ job: 'Director', name: 'Ines Marlowe' }] },
+};
+// The same film with the director's (made-up, negative) id, so the row can open and follow her.
+const FILM_WITH_DIRECTOR_ID = {
+  ...FILM,
+  credits: {
+    crew: [{ id: -31, job: 'Director', name: 'Ines Marlowe', profile_path: null }],
+    cast: [{ id: -41, name: 'Ada Quill', character: 'Mara Vell', profile_path: null }, { id: -42, name: 'Ben Arlo', character: 'Tom Reyes', profile_path: null }],
+  },
 };
 const SERIES = {
   id: -2, name: 'Night Office', first_air_date: '2022-02-18', number_of_seasons: 2, number_of_episodes: 12, status: 'Returning Series', original_language: 'en',
@@ -44,7 +54,8 @@ const rec = (id, title, year, kind) => ({ id, media_type: kind === 'movie' ? 'mo
 const RECS = [rec(-21, 'Dark Harbor', '2017', 'tv'), rec(-22, 'The Kitchen Line', '2022', 'tv'), rec(-23, 'Paper Lanterns', '2021', 'anime'), rec(-24, 'Harbor Lights', '2019', 'movie'), rec(-25, 'Slow Trains', '2020', 'tv')];
 const CERTIFICATION = { [FILM.id]: 'PG-13', [SERIES.id]: 'TV-MA', [ANIME_SERIES.id]: 'TV-14' };
 
-function Preview({ details = FILM, mediaType = 'movie', start = {}, state = 'ready', readOnly = false, services = MY_SERVICES, withAlerts = false, noOffers = false }) {
+function Preview({ details = FILM, mediaType = 'movie', start = {}, state = 'ready', readOnly = false, services = MY_SERVICES, withAlerts = false, noOffers = false, followable = false, note = '', review = '', trailer = false }) {
+  const [followed, setFollowed] = useState(() => new Set());
   const [alertsOn, setAlertsOn] = useState(false);
   const [own, setOwn] = useState({ inList: false, isWatching: false, watched: false, dnf: false, rating: 0, ...start });
   const [progress, setProgress] = useState(start.isWatching ? { current_season: 2, current_episode: 4 } : null);
@@ -53,6 +64,7 @@ function Preview({ details = FILM, mediaType = 'movie', start = {}, state = 'rea
   const [opened, setOpened] = useState('');
   const [listsOpen, setListsOpen] = useState(false);
   const [onLists, setOnLists] = useState(() => new Set());
+  const [noteOpened, setNoteOpened] = useState(false);
   const isMovie = mediaType === 'movie';
   const seasons = isMovie ? [] : titleSeasonNumbers(details);
   const shownSeason = season ?? progress?.current_season ?? seasons[0];
@@ -86,15 +98,27 @@ function Preview({ details = FILM, mediaType = 'movie', start = {}, state = 'rea
           (status === 'watching' || status === 'watched' || status === 'dnf') && { label: T.clearStatus, danger: true, onClick: () => { setOwn(now => ({ ...now, isWatching: false, watched: false, dnf: false })); setProgress(null); } },
         ].filter(Boolean)}
         status={{
-          value: status, isMovie, readOnly, busy: false, error: '', rating: own.rating, hasReview: false,
+          value: status, isMovie, readOnly, busy: false, error: '', rating: own.rating, publicProfile: false,
           onToggleWant: () => setOwn(now => ({ ...now, inList: !now.inList })),
           onStart: () => { setOwn(now => ({ ...now, inList: false, isWatching: true })); setProgress({ current_season: 1, current_episode: 1 }); },
           onMarkWatched: () => markWatched(false),
           onDidntFinish: () => markWatched(true),
           onRate: (picked) => setOwn(now => ({ ...now, rating: nextRating(now.rating, picked) })),
           onReview: () => {},
+          writing: titleWritingBoxes({ status, readOnly, notes: 'ready', review, note }),
+          onNote: () => setNoteOpened(true),
         }}
+        // A made-up key in YouTube's shape; no artwork, so the frame is charcoal.
+        trailer={trailer ? { key: 'storybook-1', image: null } : null}
         details={titleDetailRows(details, mediaType)}
+        cast={followable ? titleCast(details) : []}
+        people={followable ? {
+          canFollow: true,
+          isFollowing: (id) => followed.has(id),
+          busyId: null,
+          onToggle: (person) => setFollowed(now => { const next = new Set(now); if (next.has(person.id)) next.delete(person.id); else next.add(person.id); return next; }),
+          onOpen: () => {},
+        } : null}
         watch={{
           ...splitTitleOffers(noOffers ? [] : OFFERS, services), networks: [], inTheaters: false, region: 'the United States',
           arrivalAsk: noOffers ? <StreamingArrivalAskView armed={false} busy={false} failed={false} onAsk={() => {}} /> : null,
@@ -135,6 +159,7 @@ function Preview({ details = FILM, mediaType = 'movie', start = {}, state = 'rea
         />
       )}
       {/* What the app would do next: open another title, or go back. */}
+      {noteOpened && <p>{T.noteSave}</p>}
       <p role="status" style={{ position: 'fixed', left: 0, bottom: 0, zIndex: 400, margin: 0, padding: '2px 6px', fontSize: 11, color: 'var(--text-muted)' }}>{opened}</p>
     </>
   );
@@ -156,6 +181,23 @@ export const ReadOnly = { render: () => <Preview details={SERIES} mediaType="tv"
 // The alert cards under the episodes (a followed show) and the ask on a film with no offer in the region.
 export const TvWithEpisodeAlerts = { render: () => <Preview details={SERIES} mediaType="tv" start={{ isWatching: true }} withAlerts /> };
 export const FilmNotStreamingYet = { render: () => <Preview noOffers /> };
+// Signed in with following on: the director's name opens her page and Follow sits beside it.
+export const FollowTheDirector = {
+  tags: ['interaction-test'],
+  render: () => <Preview details={FILM_WITH_DIRECTOR_ID} followable />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: 'Ines Marlowe' })).toBeInTheDocument();
+    const follow = canvas.getByRole('button', { name: 'Follow Ines Marlowe' });
+    await expect(follow).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(follow);
+    await expect(canvas.getByRole('button', { name: 'Following Ines Marlowe. Unfollow' })).toHaveAttribute('aria-pressed', 'true');
+    // The Cast row: each face has a Follow badge.
+    await expect(canvas.getByRole('heading', { name: T.cast })).toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: 'Follow Ada Quill' }));
+    await expect(canvas.getByRole('button', { name: 'Following Ada Quill. Unfollow' })).toHaveAttribute('aria-pressed', 'true');
+  },
+};
 export const Loading = { render: () => <Preview state="loading" /> };
 export const LoadError = { render: () => <Preview state="error" /> };
 
@@ -185,6 +227,57 @@ export const SaveToggle = {
     const dialog = within(document.body);
     await userEvent.click(dialog.getByRole('checkbox', { name: 'Rainy day' }));
     await expect(dialog.getByRole('checkbox', { name: 'Rainy day' })).toBeChecked();
+  },
+};
+
+export const PrivateNoteAndTrailer = {
+  tags: ['interaction-test'],
+  render: () => <Preview trailer />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // Not watched: a private note can be written, a review cannot yet, and its box says why.
+    await expect(canvas.queryByRole('button', { name: T.writeReview })).toBeNull();
+    await expect(canvas.getByText(T.reviewNeedsWatched)).toBeInTheDocument();
+    await expect(canvas.getByText(T.noteEmpty)).toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: T.addNote }));
+    await expect(canvas.getByText(T.noteSave)).toBeInTheDocument();
+    // Nothing loads from YouTube until the trailer is pressed, then the privacy-enhanced player.
+    await expect(canvasElement.querySelector('iframe')).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: T.playTrailer }));
+    const frame = canvasElement.querySelector('iframe');
+    await expect(frame?.getAttribute('src')).toMatch(/^https:\/\/www\.youtube-nocookie\.com\/embed\/storybook-1\?/);
+    await expect(frame.getBoundingClientRect().width).toBeGreaterThan(0);
+  },
+};
+
+export const SavedPrivateNote = {
+  tags: ['interaction-test'],
+  render: () => <Preview start={{ watched: true, rating: 8 }} note="Recommended by Sam. Watch it with the sound up." trailer />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: T.writeReview })).toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: T.editNote })).toBeInTheDocument();
+    await expect(canvas.getByText('Recommended by Sam. Watch it with the sound up.')).toBeInTheDocument();
+    // An empty review box still shows, with its prompt.
+    await expect(canvas.getByText(T.reviewEmpty)).toBeInTheDocument();
+  },
+};
+
+export const ReviewAndNoteSideBySide = {
+  tags: ['interaction-test'],
+  render: () => <Preview start={{ watched: true, rating: 8 }} review="The second half earns every minute." note="Recommended by Sam." />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const review = canvas.getByRole('region', { name: T.reviewBoxTitle });
+    const note = canvas.getByRole('region', { name: T.noteTitle });
+    await expect(within(review).getByText('The second half earns every minute.')).toBeInTheDocument();
+    await expect(within(review).getByRole('button', { name: T.editReview })).toBeInTheDocument();
+    await expect(within(note).getByRole('button', { name: T.editNote })).toBeInTheDocument();
+    // Side by side from 640px, stacked below it; one height either way.
+    const a = review.getBoundingClientRect();
+    const b = note.getBoundingClientRect();
+    if (window.innerWidth >= 640) await expect(Math.round(a.top)).toBe(Math.round(b.top));
+    else await expect(b.top).toBeGreaterThanOrEqual(a.bottom);
   },
 };
 
@@ -230,7 +323,7 @@ export const OpenMoreLikeThis = {
     await expect(canvas.getByRole('heading', { name: T.moreLikeThis })).toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: T.saveTitle('Dark Harbor') }));
     await expect(canvas.getByRole('button', { name: T.unsaveTitle('Dark Harbor') })).toHaveAttribute('aria-pressed', 'true');
-    await userEvent.click(canvas.getByRole('button', { name: T.open('The Kitchen Line') }));
+    await userEvent.click(canvas.getByRole('button', { name: opens('The Kitchen Line') }));
     await expect(canvas.getByRole('status')).toHaveTextContent('The Kitchen Line');
   },
 };
@@ -248,6 +341,7 @@ export const ReadOnlyHidesAdding = {
     await userEvent.click(canvas.getByRole('button', { name: T.more }));
     await expect(canvas.getByRole('button', { name: T.clearStatus })).toBeInTheDocument();
     await expect(canvas.queryByRole('button', { name: T.addToList })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: T.addNote })).toBeNull();
     // Where the buttons were, one quiet line says why.
     await expect(canvas.getByText((_, node) => node?.tagName === 'P' && node.textContent === T.readOnly)).toBeInTheDocument();
     await expect(canvas.getByRole('link', { name: 'Go Premium' })).toHaveAttribute('href', expect.stringMatching(/^\/pricing/));

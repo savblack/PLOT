@@ -48,31 +48,27 @@ function Row({ item, unread, time, onOpen, art }) {
  *   onApprove?: (followerId: string) => void,
  *   onDecline?: (followerId: string) => void,
  *   onAlerts: () => void,
- *   onBack: () => void,
  *   art?: (path: string | null | undefined) => string | null,
  * }} props  `isUnread` says which rows still wear a dot; Mark all read shows while any does.
  */
 export default function NotificationsStageBView({
-  groups, requests = [], loading, isUnread, now, region = null, onOpen, onMarkAllRead, onApprove, onDecline, onAlerts, onBack,
+  groups, requests = [], loading, isUnread, now, region = null, onOpen, onMarkAllRead, onApprove, onDecline, onAlerts,
   art = (path) => (path ? posterUrl(path, 'w92') : null),
 }) {
   const anyUnread = groups.some(group => group.items.some(item => isUnread(item.id)));
   const empty = !loading && groups.length === 0 && requests.length === 0;
   return (
     <div className="nt-page">
+      {/* The heading row of Library and For You: the page name, and its one
+          tool on the right. No back chevron or gear: like those pages it is
+          reached from the top bar (the bell), which also leads to Settings. */}
       <div className="nt-head">
-        <div className="nt-title">
-          <button type="button" className="nt-icon-btn nt-back" onClick={onBack} aria-label={T.back}><Icon name="chevronRight" size={22} /></button>
-          <h1 className="nt-heading">{titleForView('notifications')}</h1>
-        </div>
-        <div className="nt-tools">
-          {anyUnread && (
-            <button type="button" className="nt-tool" onClick={onMarkAllRead} aria-label={T.markAllRead}>
-              <Icon name="check" size={16} /><span>{T.markAllRead}</span>
-            </button>
-          )}
-          <button type="button" className="nt-icon-btn nt-alerts" onClick={onAlerts} aria-label={T.alerts}><Icon name="settings" size={22} strokeWidth={1.8} /></button>
-        </div>
+        <h1 className="nt-heading">{titleForView('notifications')}</h1>
+        {anyUnread && (
+          <button type="button" className="nt-tool" onClick={onMarkAllRead}>
+            <Icon name="check" size={16} /><span>{T.markAllRead}</span>
+          </button>
+        )}
       </div>
 
       {loading ? (

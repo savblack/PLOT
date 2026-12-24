@@ -11,8 +11,9 @@ export function notificationKind(type) {
   return 'activity';
 }
 
-/** Premium alert types: about a title, with no actor. */
-export const ALERT_TYPES = Object.freeze(['person_release', 'season_ready']);
+/** Premium alert types: about a title, with no actor. person_work is made on
+ * the device (personAlerts.js) and merged in by useNotifications. */
+export const ALERT_TYPES = Object.freeze(['person_release', 'season_ready', 'person_work']);
 
 /**
  * True for Premium alert rows. These have no actor, so they render a poster

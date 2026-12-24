@@ -32,6 +32,15 @@ const TRENDING = [
   title(4, 'Harbor Lights'),
   title(5, 'Night Shift', { media_type: 'tv' }),
 ];
+// What the New chip deals: out in the last few days, so never after "today".
+const NEW_RELEASES = {
+  movies: [title(21, 'Second Light', { release_date: localDateStr(-3), popularity: 90, _cinema: true }), title(22, 'Cold Harbor', { release_date: localDateStr(-9), popularity: 40 })],
+  tv: [
+    title(23, 'The Orchard', { media_type: 'tv', name: 'The Orchard', first_air_date: localDateStr(-5), popularity: 60 }),
+    // Not English: New leaves it out outside Japan (forYouNewLanguages).
+    title(24, 'Kuzey Yolu', { media_type: 'tv', name: 'Kuzey Yolu', first_air_date: localDateStr(-4), popularity: 80, original_language: 'tr' }),
+  ],
+};
 const BECAUSE = { seed: { title: 'Quiet Days' }, items: [title(11, 'Open Water'), title(12, 'Slow Trains', { media_type: 'tv' })] };
 const GENRES = [{ id: 18, name: 'Drama' }, { id: 10749, name: 'Romance' }, { id: 9648, name: 'Mystery' }, { id: 16, name: 'Animation' }];
 const DETAILS = { runtime: 106, number_of_seasons: 3, number_of_episodes: 24 };
@@ -44,6 +53,7 @@ function fakeTmdb(mode) {
     getGenres: () => Promise.resolve(GENRES),
     getRecommendations: () => Promise.resolve({ results: [] }),
     getDetails: () => Promise.resolve({ ok: true, data: DETAILS }),
+    getRecentReleases: () => Promise.resolve(NEW_RELEASES),
   };
 }
 const memoryStorage = (seed = []) => {
@@ -51,7 +61,7 @@ const memoryStorage = (seed = []) => {
   return { getItem: (k) => map.get(k) ?? null, setItem: (k, v) => { map.set(k, v); } };
 };
 
-function Preview({ mode = 'ready', personal = false, showPersonal = false, readOnly = false, keeps = null, onLocked = null }) {
+function Preview({ mode = 'ready', personal = false, showPersonal = false, readOnly = false, keeps = null, onLocked = null, initialFilter = null }) {
   const tmdb = useMemo(() => fakeTmdb(mode), [mode]);
   // `keeps`: the free plan keeps this group, and the day's catalog picks are
   // already on the device, so a book is dealt with no request.
@@ -80,6 +90,7 @@ function Preview({ mode = 'ready', personal = false, showPersonal = false, readO
     track: () => {},
     media: keeps ? { rows: [], loading: false, active: true } : undefined,
     access: keeps ? typeAccess({ trialEnded: true, freeType: keeps }) : null,
+    initialFilter,
   });
   const meta = feed.current ? forYouMeta(feed.current, { details: feed.details, genreNames: feed.genreNames, seasons: F.seasons, episodes: F.episodes }) : [];
   return (
@@ -118,6 +129,8 @@ export const ReadOnly = { render: () => <Preview personal readOnly /> };
 export const Loading = { render: () => <Preview mode="loading" /> };
 export const Empty = { render: () => <Preview mode="empty" /> };
 export const LoadError = { render: () => <Preview mode="error" /> };
+// Where /new-releases lands: For You with the New chip on.
+export const New = { render: () => <Preview initialFilter="new" /> };
 
 const beside = (canvasElement) => within(canvasElement.querySelector('.fy-beside'));
 
@@ -214,6 +227,34 @@ export const FilterAndMove = {
   },
 };
 
+export const NewChipDealsReleases = {
+  tags: ['interaction-test'],
+  render: () => <Preview />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await waitFor(() => expect(canvas.getByRole('heading', { name: 'Past Summers' })).toBeInTheDocument());
+    await userEvent.click(canvas.getByRole('radio', { name: F.filters.new }));
+    // Most popular first, with how it came out as the reason.
+    await waitFor(() => expect(canvas.getByRole('heading', { name: 'Second Light' })).toBeInTheDocument());
+    await expect(canvas.getByRole('radio', { name: F.filters.new })).toHaveAttribute('aria-checked', 'true');
+    await expect(canvas.getByText(F.reason.new('movie', localDateStr(-3), true))).toBeInTheDocument();
+    await userEvent.click(beside(canvasElement).getByRole('button', { name: F.nextLabel }));
+    await expect(canvas.getByRole('heading', { name: 'The Orchard' })).toBeInTheDocument();
+  },
+};
+
+// New deals English-language titles only (outside Japan), under the "Show" label.
+export const NewIsEnglish = {
+  tags: ['interaction-test'],
+  render: () => <Preview initialFilter="new" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await waitFor(() => expect(canvas.getByRole('heading', { name: 'Second Light' })).toBeInTheDocument());
+    await expect(canvas.getByRole('radiogroup', { name: F.filtersLabel })).toBeInTheDocument();
+    await expect(canvas.queryByText('Kuzey Yolu')).toBeNull();
+  },
+};
+
 // For You offers no Premium controls: the four it once advertised were never built.
 export const NoLockedControls = {
   tags: ['interaction-test'],
@@ -222,7 +263,7 @@ export const NoLockedControls = {
     const canvas = within(canvasElement);
     await waitFor(() => expect(canvas.getByRole('heading', { name: 'Open Water' })).toBeInTheDocument());
     await expect(canvas.queryByText(/Premium/)).toBeNull();
-    // All, Movies, TV, Anime, Books, Games.
+    // All, New, Movies, TV, Anime, Books, Games.
     await expect(canvasElement.querySelectorAll('.fy-side button').length).toBe(FOR_YOU_FILTERS.length);
   },
 };

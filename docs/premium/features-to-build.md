@@ -51,10 +51,10 @@ Also since September: Just Decide is now called **Decide** and Free gets one pic
 | Smart lists | Built, Premium. Only Premium can write rules. | `packages/core/smartLists.js`, `supabase/migrations/20261001130000_smart_lists.sql` |
 | Viewing stats | Built, free for every account since 18 December 2026: a stat tile on History opens the titles behind it. The separate Insights page is hidden (`INSIGHTS_ENABLED = false`) and has no Premium gate either. | `packages/core/historyDrilldown.js`, `packages/core/features.js` |
 | Live calendar feed | Built, Premium. Free gets a one-time `.ics`. | `supabase/functions/calendar-feed/`, `upgradeSheet.reasons.calendarFeed` in `plansPage.js` |
-| Plex / Trakt | A one-off history import that Free accounts can use, always shown in Settings (the unused `SHOW_MEDIA_SYNC_INTEGRATIONS` switch was removed on 2026-12-23). The functions still answer `premium_required` for an ongoing sync action. Not sold as a Premium benefit. | `apps/web/src/components/SettingsSources.jsx`, `supabase/functions/media-sync/index.ts`, `supabase/functions/trakt-sync/index.ts` |
+| Plex / Trakt | A one-off history import that Free accounts can use, always shown in Settings (the unused `SHOW_MEDIA_SYNC_INTEGRATIONS` switch was removed on 2026-12-23). `media-sync` (Plex) still answers `premium_required` for an ongoing sync action; Trakt's manual sync has been free since 24 December 2026, like Simkl's Sync now. Not sold as a Premium benefit. | `apps/web/src/components/SettingsSources.jsx`, `supabase/functions/media-sync/index.ts`, `supabase/functions/trakt-sync/index.ts` |
 | Watch together and Compare | **Deleted** (PR #1859). Tables are kept. The design doc is in git history. | `docs/ops/pivot-cut-flags.md` |
 | Shared (collaborative) lists | Kept and on by default: members view and edit lists they were invited to. Adding new people is paused. | `apps/web/src/launchFeatures.js`, `docs/ops/pivot-cut-flags.md` |
-| Following people, person alerts, season-ready alerts | **Hidden** (`FOLLOWS_ENABLED`, `PERSON_ALERTS_ENABLED` are `false`). Their two scheduled jobs are paused. Person pages are back on (`TALENT_PAGES_ENABLED = true`). | `packages/core/features.js`, `supabase/migrations/20261204140000_pause_hidden_feature_jobs.sql` |
+| Following people, person alerts, season-ready alerts | Following actors and directors and their alerts are **back on** since 23 Dec 2026 (`PERSON_ALERTS_ENABLED = true`), Premium, worked out on the device: `docs/ops/pivot-cut-flags.md`. Season-ready alerts and following accounts stay hidden (`SEASON_READY_ALERTS_ENABLED`, `FOLLOWS_ENABLED` are `false`). Both scheduled jobs stay paused. | `packages/core/features.js`, `packages/core/usePersonAlerts.js`, `supabase/migrations/20261204140000_pause_hidden_feature_jobs.sql` |
 | Customize (themes, app icons, pinned shelves, custom artwork) | **Live** (`CUSTOM_LOOKS_ENABLED = true` since 21 Dec 2026; web on deploy, iPhone with the next App Store build). Light, Dark, System and the free Customize Home are free for everyone. | `packages/core/features.js`, `docs/ops/pivot-cut-flags.md` |
 | Alert emails (Premium) | **Deleted from the apps on 21 Dec 2026** (the switch and the Settings row are gone). Only the paused server job and its edge functions remain, and they never sent anything. | `docs/ops/pivot-cut-flags.md` |
 | Free alerts (new episodes, movie releases, streaming arrivals, episode drops, push) | Left running on purpose. | "Left running on purpose" in `docs/ops/pivot-cut-flags.md` |
@@ -138,7 +138,7 @@ Briefs for features that are live are kept. Briefs for features that were cut or
 
 ### 5.1 Plex + Trakt: a free one-off import, not a Premium promise
 
-Settings always shows the Plex and Trakt rows on web and iPhone (`apps/web/src/components/SettingsSources.jsx`, `apps/mobile/components/SettingsSources.tsx`). They are a one-off history import and Free accounts can use them. `supabase/functions/media-sync` and `supabase/functions/trakt-sync` still answer `premium_required` for an ongoing sync action. Public copy must not sell automatic or two-way sync. A real Plex PIN approval and a real Trakt OAuth round trip by a human account are not recorded anywhere in this repo. See the open question in section 0, item 1.
+Settings always shows the Plex and Trakt rows on web and iPhone (`apps/web/src/components/SettingsSources.jsx`, `apps/mobile/components/SettingsSources.tsx`). They are a one-off history import and Free accounts can use them. `supabase/functions/media-sync` still answers `premium_required` for an ongoing Plex sync action. `supabase/functions/trakt-sync` has no Premium check: Savannah made Trakt's manual sync free on 24 December 2026, the same as Simkl's Sync now (automatic daily imports stay Premium). Public copy must not sell automatic or two-way sync. A real Plex PIN approval and a real Trakt OAuth round trip by a human account are not recorded anywhere in this repo. See the open question in section 0, item 1.
 
 ### 5.2 Decide (was Just Decide, the tonight picker): live
 
@@ -190,13 +190,13 @@ Savannah decided on 18 December 2026 that viewing stats are free. A stat tile on
 
 An auto-updating calendar URL; the one-time `.ics` snapshot stays Free (`supabase/functions/calendar-feed/`; `upgradeSheet.reasons.calendarFeed` in `plansPage.js`). As written in September: a non-Premium token gets a valid empty calendar, and `export-user-data` omits `calendar_token`.
 
-### 5.9 Actor and director release alerts: hidden
+### 5.9 Actor and director alerts: Premium, back on
 
-Built on web in September (PLO-521), hidden since 4 December 2026 behind `PERSON_ALERTS_ENABLED` and `FOLLOWS_ENABLED`. The daily `premium-alerts-people` job is paused and needs a migration to resume (`docs/ops/pivot-cut-flags.md`). Rules, if it comes back: `supabase/functions/_shared/premiumAlerts.js`, `packages/core/peopleFeed.js`.
+Built on web in September (PLO-521), hidden on 4 December 2026, back on 23 December 2026 behind `PERSON_ALERTS_ENABLED`. The daily `premium-alerts-people` job stays paused: each Premium account now checks its own follows on the device once a day when the app opens (`packages/core/usePersonAlerts.js`, rules in `packages/core/personAlerts.js`; `docs/ops/pivot-cut-flags.md`). The upgrade sheet reason `alerts` has copy again.
 
 ### 5.10 Whole-season-ready alerts: hidden
 
-Built in September (PLO-521), hidden with `PERSON_ALERTS_ENABLED`; the `premium-alerts-seasons` job is paused (`docs/ops/pivot-cut-flags.md`). The verification rule is kept here because it is the part worth not losing. When it ran, the daily job alerted on a show's latest season only when all of these held:
+Built in September (PLO-521), hidden with `SEASON_READY_ALERTS_ENABLED` (split from `PERSON_ALERTS_ENABLED` on 23 Dec 2026); the `premium-alerts-seasons` job is paused (`docs/ops/pivot-cut-flags.md`). The verification rule is kept here because it is the part worth not losing. When it ran, the daily job alerted on a show's latest season only when all of these held:
 
 1. TMDB says the season is finished: its last episode is marked `finale`, or the show is Ended/Canceled, or the next episode is in a later season. A mid-season break or an unannounced finale is not finished.
 2. Every episode TMDB lists for the season has an air date before today, and the list is complete (episodes 1 to `episode_count`, no gaps). The finale aired within the last 180 days.

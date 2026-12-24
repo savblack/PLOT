@@ -14,9 +14,9 @@ import { SEARCH_PALETTE } from '../../copy/searchPalette.js';
 import { upgradeSheetContent } from '../../upgradeSheet.js';
 
 const SWITCHES = [
-  'NEW_RELEASES_PAGE_ENABLED', 'BROWSE_ENABLED',
+  'BROWSE_ENABLED',
   'PUBLIC_PROFILES_ENABLED', 'FOLLOWS_ENABLED', 'TOP_FIVE_ENABLED',
-  'PERSON_ALERTS_ENABLED',
+  'SEASON_READY_ALERTS_ENABLED',
 ];
 
 for (const name of SWITCHES) {
@@ -40,6 +40,12 @@ test('talent pages are back on, and search says so', () => {
   assert.match(SEARCH_PALETTE.hintBody, /actors and directors/);
 });
 
+test('following people and person alerts are back on (23 Dec 2026), worked out on the device', () => {
+  assert.equal(features.PERSON_ALERTS_ENABLED, true);
+  assert.ok(upgradeSheetContent('alerts'));
+  assert.equal(features.upgradeReasonAllowed('alerts'), 'alerts');
+});
+
 test('Insights is back on', () => {
   assert.equal(features.INSIGHTS_ENABLED, true);
 });
@@ -48,7 +54,9 @@ test('the menu is Home, Calendar, Library, Insights, Search and Settings, and no
   const ids = APP_NAV_ITEMS.map(item => item.id);
   assert.deepEqual(ids, ['home', 'calendar', 'my-lists', 'insights', 'search', 'settings']);
   assert.deepEqual(PRIMARY_NAV_ITEMS.map(item => item.label), ['Home', 'Calendar', 'Library']);
-  assert.deepEqual(features.HIDDEN_NAV_IDS, ['new-releases']);
+  // Insights is on, so nothing is hidden. New Releases is For You's New chip now.
+  assert.deepEqual(features.HIDDEN_NAV_IDS, []);
+  assert.equal('NEW_RELEASES_PAGE_ENABLED' in features, false);
   for (const id of features.HIDDEN_NAV_IDS) assert.equal(isMoreView(id), false, id);
 });
 
@@ -65,7 +73,7 @@ test('My Lists has no Top 5 tab', () => {
 });
 
 test('the upgrade sheet cannot open for a hidden feature, and still opens for the rest', () => {
-  for (const reason of ['alerts', 'seasonAlerts']) {
+  for (const reason of ['seasonAlerts']) {
     // Stopped twice: the sheet copy for these was removed with the cuts, and
     // the guard refuses the reason even if copy is ever added back.
     assert.equal(upgradeSheetContent(reason), null, reason);
@@ -77,7 +85,7 @@ test('the upgrade sheet cannot open for a hidden feature, and still opens for th
   assert.equal(features.upgradeReasonAllowed(null), null);
 });
 
-test('notifications about follows, followed people and season-ready alerts are not listed', () => {
+test('notifications about follows, old server person alerts and season-ready alerts are not listed', () => {
   assert.deepEqual(
     [...features.HIDDEN_NOTIFICATION_TYPES].sort(),
     ['follow_accepted', 'follow_request', 'new_follower', 'person_release', 'season_ready'],

@@ -17,6 +17,10 @@ import { figma } from './figma.js';
 // paired with made-up names. Nothing is saved.
 const L = LIBRARY_STAGE_B;
 const PG = L.page;
+// A card or row is named "Open the list X", then the words it also shows ("Open the list X, Movie, 2023"; WCAG 2.5.3).
+const opensList = (title) => new RegExp(`^${L.openList(title).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(,|$)`);
+// A card or row is named "Open X", then the words it also shows ("Open X, Movie, 2023"; WCAG 2.5.3).
+const opens = (title) => new RegExp(`^${L.open(title).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(,|$)`);
 const noArt = () => null;
 const GENRES = [{ id: 1, name: 'Drama' }, { id: 2, name: 'Comedy' }];
 const saved = (i, title, year, at, extra = {}) => ({ tmdb_id: -i, media_type: 'movie', title, poster_path: null, release_date: `${year}-01-01`, created_at: at, ...extra });
@@ -151,9 +155,9 @@ export const RowsAndKinds = {
     await expect(rowTitles(canvasElement, 'want')).toEqual(['Paper Lanterns']);
     await expect(canvas.queryByRole('heading', { name: PG.shelves.watched })).toBeNull();
     await userEvent.click(canvas.getByRole('radio', { name: L.kinds.all }));
-    await userEvent.click(canvas.getByRole('button', { name: L.open('Kitchen Hours') }));
+    await userEvent.click(canvas.getByRole('button', { name: opens('Kitchen Hours') }));
     await expect(canvas.getByText('opened Kitchen Hours')).toBeInTheDocument();
-    await userEvent.click(canvas.getByRole('button', { name: L.openList('Cozy rewatches') }));
+    await userEvent.click(canvas.getByRole('button', { name: opensList('Cozy rewatches') }));
     await expect(canvas.getByText('opened list Cozy rewatches')).toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: L.newList }));
     await expect(canvas.getByText('new list')).toBeInTheDocument();
@@ -311,7 +315,7 @@ export const BooksAndGamesOnTheShelves = {
     await userEvent.type(canvas.getByRole('searchbox', { name: PG.search }), 'salt');
     await expect(rowTitles(canvasElement, 'want')).toEqual(['The Salt Road']);
     await expect(canvas.getByText(PG.filtersLine(1, []))).toBeInTheDocument();
-    await userEvent.click(canvas.getByRole('button', { name: L.open('The Salt Road') }));
+    await userEvent.click(canvas.getByRole('button', { name: opens('The Salt Road') }));
     await expect(canvas.getByText('opened The Salt Road')).toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: PG.clear }));
 

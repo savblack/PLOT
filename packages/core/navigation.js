@@ -6,10 +6,6 @@ import { HIDDEN_NAV_IDS, MEDIA_CATALOG_ENABLED, TOP_FIVE_ENABLED } from './featu
 
 export const APP_NAV_ITEMS = [
   { id: 'home', label: 'Home', path: '/home', primary: true },
-  // New Releases: its own page on both apps, listed straight after Home
-  // (Savannah, 17 Nov 2026). Not primary, so it stays out of the tab bar.
-  // Mobile lists it in its drawer (DrawerMenu.tsx) in the same place.
-  { id: 'new-releases', label: 'New Releases', path: '/new-releases', primary: false },
   { id: 'calendar', label: 'Calendar', path: '/calendar', primary: true },
   // Library: everything you have saved and watched in one place (Savannah,
   // 4 Dec 2026). It is the old My Lists page with History inside it as a tab
@@ -24,8 +20,9 @@ export const APP_NAV_ITEMS = [
   { id: 'insights', label: 'Insights', path: '/insights', primary: false },
   { id: 'search', label: 'Search', path: '/search', primary: false },
   { id: 'settings', label: 'Settings', path: '/settings', primary: false },
-// New Releases and Insights are dropped the same way while their pivot-cut
-// switches are off (HIDDEN_NAV_IDS in features.js). A saved sidebar order that
+// Insights is dropped the same way while its pivot-cut switch is off
+// (HIDDEN_NAV_IDS in features.js). New Releases was an item here until it
+// became For You's New chip (24 Dec 2026). A saved sidebar order that
 // still names a dropped item is harmless: orderSidebarItems (uiPrefs.js) only
 // orders the items it is given.
 ].filter(item => !HIDDEN_NAV_IDS.includes(item.id));

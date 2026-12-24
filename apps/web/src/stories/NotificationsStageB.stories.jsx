@@ -37,7 +37,6 @@ function Preview({ feed = FEED, requests = [], loading = false }) {
         onApprove={(id) => { setPending(rows => rows.filter(row => row.follower_id !== id)); setNote(`approved ${id}`); }}
         onDecline={(id) => { setPending(rows => rows.filter(row => row.follower_id !== id)); setNote(`declined ${id}`); }}
         onAlerts={() => setNote('alerts')}
-        onBack={() => setNote('went back')}
         art={noArt}
       />
       <p role="status" style={{ position: 'absolute', left: -9999 }}>{note}</p>
@@ -55,6 +54,23 @@ export const Feed = { render: () => <Preview /> };
 export const WithRequest = { render: () => <Preview requests={REQUESTS} /> };
 export const Loading = { render: () => <Preview loading /> };
 export const Empty = { render: () => <Preview feed={[]} /> };
+
+// Person alerts are made on the device (usePersonAlerts.js) and merged into the
+// feed by useNotifications, so the page draws them like any title alert.
+const PERSON_ALERTS = [
+  { id: 'pa:-9:m-5:announced', type: 'person_work', created_at: ago(1), read_at: null, tmdb_id: -5, media_type: 'movie', media_title: 'Glass Harbor', person_tmdb_id: -9, person_name: 'Ada Quill', person_role: 'cast', release_kind: 'announced' },
+  { id: 'pa:-8:t-6:out', type: 'person_work', created_at: ago(30), read_at: ago(28), tmdb_id: -6, media_type: 'tv', media_title: 'North Road', person_tmdb_id: -8, person_name: 'Remy Hale', person_role: 'creator', release_kind: 'out' },
+];
+export const PersonAlerts = {
+  tags: ['interaction-test'],
+  render: () => <Preview feed={[...PERSON_ALERTS, ...FEED].sort((a, b) => b.created_at.localeCompare(a.created_at))} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText(/Glass Harbor with Ada Quill is on the way/)).toBeInTheDocument();
+    await expect(canvas.getByText(/Just announced · Ada Quill/)).toBeInTheDocument();
+    await expect(canvas.getByText(/North Road, created by Remy Hale, is out now/)).toBeInTheDocument();
+  },
+};
 
 /* ── Interaction tests ── */
 export const GroupsAndMarkAllRead = {

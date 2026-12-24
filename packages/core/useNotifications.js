@@ -1,6 +1,8 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { supabase } from './supabase.js';
 import { HIDDEN_NOTIFICATION_TYPES } from './features.js';
+import { isPersonAlertId } from './personAlerts.js';
+import { markPersonAlertRead, usePersonAlertRows } from './usePersonAlerts.js';
 
 // Rows about a hidden feature (a follow, a person alert) are neither counted
 // nor listed while its switch is off (features.js). They stay in the table.
@@ -10,10 +12,22 @@ const HIDDEN_TYPES_FILTER = `(${HIDDEN_NOTIFICATION_TYPES.join(',')})`;
  * In-app notifications for the signed-in user: accepted follow requests, new
  * follow requests, and new followers. `unread` drives the header bell badge;
  * `list` is the enriched feed (with actor info) for the notifications page.
+ *
+ * Person alerts are worked out on the device (usePersonAlerts.js) and never
+ * stored in the table, so they are merged in here: listed with the rest,
+ * counted in `unread`, and marked read on the device.
  */
 export function useNotifications(userId) {
-  const [list, setList]     = useState([]);
-  const [unread, setUnread] = useState(0);
+  const [serverList, setList] = useState([]);
+  const [serverUnread, setUnread] = useState(0);
+  const deviceRows = usePersonAlertRows(userId);
+  const list = useMemo(
+    () => (deviceRows.length
+      ? [...serverList, ...deviceRows].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
+      : serverList),
+    [serverList, deviceRows],
+  );
+  const unread = serverUnread + deviceRows.filter(n => !n.read_at).length;
   const [loading, setLoading] = useState(false);
 
   const refreshCount = useCallback(async () => {
@@ -39,6 +53,7 @@ export function useNotifications(userId) {
   // Mark everything read (call when the notifications view is opened).
   const markAllRead = useCallback(async () => {
     if (!userId) return;
+    void markPersonAlertRead(userId);
     await supabase.from('notifications').update({ read_at: new Date().toISOString() }).is('read_at', null);
     setUnread(0);
     setList(l => l.map(n => ({ ...n, read_at: n.read_at || new Date().toISOString() })));
@@ -50,6 +65,7 @@ export function useNotifications(userId) {
   /** @param {string} id */
   const markRead = useCallback(async (id) => {
     if (!userId || !id) return;
+    if (isPersonAlertId(id)) { await markPersonAlertRead(userId, id); return; }
     const readAt = new Date().toISOString();
     const { error } = await supabase.from('notifications').update({ read_at: readAt }).eq('id', id).is('read_at', null);
     if (error) return;

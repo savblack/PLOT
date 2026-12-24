@@ -11,7 +11,7 @@ import { markMediaAsWatched, moveSavedShowToWatching } from '@plot/core/mediaSta
 import { offersFromTmdb, networksFromDetails, regionDisplayName } from '@plot/core/availability.js';
 import { signupLinkFor, signupLinkClickProps } from '@plot/core/signupLinks.js';
 import { movieGuide, tvGuide } from '@plot/core/parentalGuide.js';
-import { PERSON_ALERTS_ENABLED } from '@plot/core/features.js';
+import { SEASON_READY_ALERTS_ENABLED, TALENT_PAGES_ENABLED } from '@plot/core/features.js';
 import { showStreamingArrivalAsk } from '@plot/core/useStreamingAlerts.js';
 import { useEpisodeWatches } from '@plot/core/useEpisodeWatches.js';
 import { getLastSeasonNumber, isSeriesComplete } from '@plot/core/watchingProgress.js';
@@ -20,9 +20,10 @@ import { nextRating } from '@plot/core/ratings.js';
 import { clearUndo } from '@plot/core/undo.js';
 import { localDateStr } from '@plot/core/date.js';
 import {
-  episodeTickPlan, splitTitleOffers, titleDetailRows, titleEpisodeRows, titleFacts, titleInTheaters,
-  titleOpeningSeason, titleSeasonNumbers, titleStageBKind, titleStatus,
+  episodeTickPlan, splitTitleOffers, titleCast, titleDetailRows, titleEpisodeRows, titleFacts, titleInTheaters,
+  titleOpeningSeason, titleSeasonNumbers, titleStageBKind, titleStatus, titleTrailerKey, titleWriting, titleWritingBoxes,
 } from '@plot/core/titleStageB.js';
+import { usePrivateNoteEditor } from '@plot/core/usePrivateNoteEditor.js';
 import { TITLE_STAGE_B } from '@plot/core/copy/titleStageB.js';
 import { MEDIA_PANEL } from '../../copy/mediaPanel.js';
 import { useApp } from '../../hooks/useApp.js';
@@ -31,6 +32,7 @@ import { useShareTitle } from '../../hooks/useShareTitle.js';
 import { backdropUrl, logoUrl, posterUrl } from '../../utils/images.js';
 import { track, EVENTS, captureException } from '../../lib/analytics.js';
 import ConfirmModal from '../ConfirmModal.jsx';
+import NoteDialog from '../NoteDialog.jsx';
 import ResponsiveDialog from '../ResponsiveDialog.jsx';
 import { EpisodeGuide } from '../EpisodeGuide.jsx';
 import EpisodeAlertsCard from '../EpisodeAlertsCard.jsx';
@@ -38,10 +40,12 @@ import { SeasonReadyAlert } from '../PremiumAlertButtons.jsx';
 import StreamingAlertsCard from '../StreamingAlertsCard.jsx';
 import StreamingArrivalAsk from '../StreamingArrivalAsk.jsx';
 import TitleStageBView, { TitleListsDialog, TitleReviewDialog } from './TitleStageBView.jsx';
+import { useFollowPerson } from '../../hooks/useFollowPerson.jsx';
 
 const T = TITLE_STAGE_B;
 const NO_SERVICES = [];
 const NO_OFFERS = { offers: [], region: null };
+const NO_NOTES = { rows: {}, loading: true, error: '', save: async () => null, reload: async () => false };
 
 /** One title's details and where it can be watched, the same two calls MediaPanel makes. */
 function useTitleDetails(itemId, itemType, profileRegion) {
@@ -106,8 +110,9 @@ function useSeasonEpisodes(tvId, season) {
 }
 
 export default function TitleStageB({ itemId, itemType, initialListOpen = false, closing, onClose }) {
-  const { watchlist, watching, history, customLists, user, profile, openPanel, screenReadOnly } = useApp();
+  const { watchlist, watching, history, customLists, user, profile, openPanel, screenReadOnly, privateNotes } = useApp();
   const { shareTitle, copied } = useShareTitle();
+  const follow = useFollowPerson();
   const isMovie = itemType === 'movie';
   const { details, watch, certification, state, retry } = useTitleDetails(itemId, itemType, profile?.region);
   const titleKey = `${itemType}:${itemId}`;
@@ -203,6 +208,28 @@ export default function TitleStageB({ itemId, itemType, initialListOpen = false,
     const ok = await saveEntry({ rating: watchedEntry?.rating || null, note: text.trim() || null });
     setReview(ok ? { open: false, saving: false, error: '' } : { open: true, saving: false, error: T.reviewError });
   };
+
+  // The private note: its own table, for any title, watched or not, readable
+  // only by its owner (usePrivateNotes.js, which sends private_note_saved).
+  const notes = privateNotes ?? NO_NOTES;
+  const noteEditor = usePrivateNoteEditor(notes, Number(itemId), itemType, details?.title || details?.name || '');
+  // A title opened from More like this reuses this page: a draft from the
+  // last title must not carry over (React's adjust-state-on-prop-change).
+  const [noteTitle, setNoteTitle] = useState(titleKey);
+  if (noteTitle !== titleKey) {
+    setNoteTitle(titleKey);
+    noteEditor.cancel();
+  }
+  const notesReady = !!user && !notes.loading && !notes.error;
+  const writing = titleWriting({ status, readOnly: !!screenReadOnly, notesReady });
+  // The two boxes under the status; none when signed out.
+  const writingBoxes = user ? titleWritingBoxes({
+    status,
+    readOnly: !!screenReadOnly,
+    notes: notes.loading ? 'loading' : notes.error ? 'error' : 'ready',
+    review: watchedEntry?.note,
+    note: noteEditor.note,
+  }) : null;
 
   // ── Episodes ──
   const sparse = useEpisodeWatches(isMovie ? null : user?.id, itemId);
@@ -331,15 +358,30 @@ export default function TitleStageB({ itemId, itemType, initialListOpen = false,
           busy,
           error: statusError.key === titleKey ? statusError.text : '',
           rating: watchedEntry?.rating || 0,
-          hasReview: !!watchedEntry?.note,
+          publicProfile: !!profile?.is_public,
           onToggleWant: toggleWant,
           onStart: startWatching,
           onMarkWatched: () => run(() => logWatched(false)),
           onDidntFinish: () => run(() => logWatched(true)),
           onRate: rate,
           onReview: () => setReview({ open: true, saving: false, error: '' }),
+          writing: writingBoxes,
+          onNote: noteEditor.begin,
         }}
+        trailer={(() => {
+          const key = titleTrailerKey(details);
+          return key ? { key, image: details?.backdrop_path ? backdropUrl(details.backdrop_path, 'w780') : null } : null;
+        })()}
         details={titleDetailRows(details, itemType)}
+        cast={titleCast(details)}
+        // Each director in the Details table opens their page and can be followed (Premium).
+        people={{
+          canFollow: follow.signedIn,
+          isFollowing: follow.isFollowing,
+          busyId: follow.busyId,
+          onToggle: follow.toggle,
+          onOpen: TALENT_PAGES_ENABLED ? (person) => openPanel(person.id, 'person', 'title_page') : null,
+        }}
         watch={{
           ...offers,
           networks,
@@ -377,8 +419,8 @@ export default function TitleStageB({ itemId, itemType, initialListOpen = false,
           isMovie ? (inList && <StreamingAlertsCard movie={details} />) : (
             <>
               {(inList || isWatching) && <EpisodeAlertsCard show={details} />}
-              {/* Season-ready alerts are Premium and off with PERSON_ALERTS_ENABLED, as before. */}
-              {PERSON_ALERTS_ENABLED && <SeasonReadyAlert show={details} />}
+              {/* Season-ready alerts are Premium and off with SEASON_READY_ALERTS_ENABLED. */}
+              {SEASON_READY_ALERTS_ENABLED && <SeasonReadyAlert show={details} />}
             </>
           )
         )}
@@ -405,6 +447,23 @@ export default function TitleStageB({ itemId, itemType, initialListOpen = false,
         <TitleReviewDialog review={watchedEntry.note || ''} saving={review.saving} error={review.error} onSave={saveReview} onClose={() => setReview({ open: false, saving: false, error: '' })} />
       )}
 
+      {noteEditor.editing && writing.note && (
+        <NoteDialog
+          key={titleKey}
+          value={noteEditor.draft}
+          saved={noteEditor.note}
+          onChange={noteEditor.setDraft}
+          saving={noteEditor.busy}
+          error={noteEditor.error}
+          conflict={noteEditor.conflict}
+          onReload={noteEditor.reload}
+          // An emptied note is a delete, as the old panel's editor treated it.
+          onSave={() => noteEditor.save(!noteEditor.draft.trim())}
+          onDelete={() => noteEditor.save(true)}
+          onClose={noteEditor.cancel}
+        />
+      )}
+
       {guideOpen && !isMovie && details && (
         <ResponsiveDialog title={T.allEpisodes} onClose={() => setGuideOpen(false)} closeLabel={T.done} tall>
           <div className="tb-guide-body">
@@ -425,6 +484,7 @@ export default function TitleStageB({ itemId, itemType, initialListOpen = false,
           onClose={() => setSignup(null)}
         />
       )}
+      {follow.sheet}
     </>
   );
 }

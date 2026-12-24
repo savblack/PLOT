@@ -7,13 +7,16 @@
 import { useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import type { TitleDetailRow, TitleEpisodeRow, TitleKind, TitleOffer, TitleStatus } from '@plot/core/titleStageB.js';
+import type { TitleCastMember, TitleDetailRow, TitleEpisodeRow, TitleKind, TitleOffer, TitleStatus } from '@plot/core/titleStageB.js';
+import { titleWriting } from '@plot/core/titleStageB.js';
 import type { SignupLink } from '@plot/core/signupLinks.js';
 import { TITLE_STAGE_B } from '@plot/core/copy/titleStageB.js';
+import { PEOPLE as P } from '@plot/core/copy/people.js';
 import { Palette, alpha, fontFamily, fontSize, palettes, radii, spacing } from '../../lib/tokens';
 import Icon from '../Icon';
 import { IconChevronLeft } from '../icons';
 import Stars from '../Stars';
+import { CastFollowCard, FollowPill } from '../people/FollowControls';
 import { TrailerPlayer } from '../TrailerPlayer';
 
 const T = TITLE_STAGE_B;
@@ -103,7 +106,8 @@ export type StatusProps = {
 export function Status({ status, styles, colors }: Common & { status: StatusProps }) {
   const { value, isMovie, readOnly, busy } = status;
   const saved = value === 'want';
-  const seen = value === 'watched' || value === 'dnf';
+  // Which writing buttons show is core's rule, shared with web.
+  const writing = titleWriting({ status: value, readOnly, notesReady: status.note != null });
   return (
     <View style={styles.status}>
       {(value === 'none' || value === 'want') && (!readOnly || saved) ? (
@@ -176,14 +180,14 @@ export function Status({ status, styles, colors }: Common & { status: StatusProp
       ) : null}
 
       {/* Writing: a review once it has been watched, a private note at any time. */}
-      {readOnly || (!seen && status.note == null) ? null : (
+      {!writing.review && !writing.note ? null : (
         <View style={styles.statusActions}>
-          {seen ? (
+          {writing.review ? (
             <TouchableOpacity style={[styles.btn, styles.btnSecondary, styles.btnSm, busy && styles.off]} activeOpacity={0.75} onPress={status.onReview} disabled={busy} accessibilityRole="button" accessibilityState={{ disabled: busy }}>
               <Text style={styles.btnSmText} numberOfLines={1}>{status.hasReview ? T.editReview : T.writeReview}</Text>
             </TouchableOpacity>
           ) : null}
-          {status.note == null ? null : (
+          {!writing.note ? null : (
             <TouchableOpacity style={[styles.btn, styles.btnSecondary, styles.btnSm]} activeOpacity={0.75} onPress={status.onNote} accessibilityRole="button">
               <Text style={styles.btnSmText} numberOfLines={1}>{status.note ? T.editNote : T.addNote}</Text>
             </TouchableOpacity>
@@ -260,6 +264,7 @@ export function WhereToWatch({ watch, styles, colors }: Common & { watch: WatchP
       ) : null}
       {none && !inTheaters ? group(T.airsOn, networks) : null}
       {none && !inTheaters && !networks.length ? <Text style={styles.small}>{T.noOffers(region)}</Text> : null}
+      {!none ? <Text style={styles.small}>{T.watchSource}</Text> : null}
     </View>
   );
 }
@@ -288,17 +293,70 @@ export function Trailer({ videoKey, backdrop, styles, colors }: Common & { video
   );
 }
 
-export function DetailsTable({ rows, styles }: { rows: TitleDetailRow[]; styles: Styles }) {
+/** The directors row's actions: open the person, and a compact Follow (Premium; useFollowPerson opens the sheet for Free). */
+export type DetailPeopleActions = {
+  canFollow: boolean;
+  isFollowing: (id: number) => boolean;
+  busyId: number | null;
+  onToggle: (person: TitlePerson | TitleCastMember) => void;
+  onOpen: ((person: TitlePerson | TitleCastMember) => void) | null;
+};
+type TitlePerson = NonNullable<TitleDetailRow['people']>[number];
+
+/** The Cast row: round faces that open the person, each with a + / tick Follow badge (Premium, as Follow). */
+export function CastRow({ cast, styles, people }: { cast: TitleCastMember[]; styles: Styles; people: DetailPeopleActions }) {
+  if (!cast.length) return null;
+  return (
+    <View style={styles.section}>
+      <Text style={styles.h2} accessibilityRole="header">{T.cast}</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.castRail} contentContainerStyle={styles.castRow}>
+        {cast.map(person => (
+          <CastFollowCard
+            key={person.id}
+            person={{ ...person, character: person.character ?? undefined }}
+            following={people.isFollowing(person.id)}
+            busy={people.busyId === person.id}
+            showFollow={people.canFollow}
+            onOpen={people.onOpen ? () => people.onOpen?.(person) : undefined}
+            onToggle={() => people.onToggle(person)}
+          />
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
+export function DetailsTable({ rows, styles, people = null }: { rows: TitleDetailRow[]; styles: Styles; people?: DetailPeopleActions | null }) {
   return (
     <View style={styles.section}>
       <Text style={styles.h2} accessibilityRole="header">{T.details}</Text>
       <View>
-        {rows.map(row => (
+        {rows.map(row => (row.people?.length && people ? (
+          <View key={row.key} style={styles.tableRow}>
+            <Text style={styles.tableLabel}>{DETAIL_LABELS[row.key]}</Text>
+            <View style={styles.tablePeople}>
+              {row.people.map(person => (
+                <View key={person.id} style={styles.tablePerson}>
+                  {people.onOpen ? (
+                    <TouchableOpacity onPress={() => people.onOpen?.(person)} accessibilityRole="button" accessibilityLabel={P.viewLabel(person.name)} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} style={styles.tablePersonName}>
+                      <Text style={[styles.tableValue, styles.tableLink]} numberOfLines={2}>{person.name}</Text>
+                    </TouchableOpacity>
+                  ) : (
+                    <Text style={[styles.tableValue, styles.tablePersonName]} numberOfLines={2}>{person.name}</Text>
+                  )}
+                  {people.canFollow ? (
+                    <FollowPill following={people.isFollowing(person.id)} busy={people.busyId === person.id} name={person.name} onPress={() => people.onToggle(person)} />
+                  ) : null}
+                </View>
+              ))}
+            </View>
+          </View>
+        ) : (
           <View key={row.key} style={styles.tableRow} accessible>
             <Text style={styles.tableLabel}>{DETAIL_LABELS[row.key]}</Text>
             <Text style={styles.tableValue}>{row.value}</Text>
           </View>
-        ))}
+        )))}
       </View>
     </View>
   );
@@ -511,7 +569,7 @@ export const makeTitleStyles = (colors: Palette) => StyleSheet.create({
   watchGroup: { alignSelf: 'stretch', gap: 6 },
   overline: { ...TAG, color: colors.textSecondary },
   providers: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  provider: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, height: 32, maxWidth: '100%', paddingLeft: 4, paddingRight: spacing.md, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radii.pill },
+  provider: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 32, maxWidth: '100%', paddingLeft: 4, paddingRight: spacing.md, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radii.pill },
   providerYours: { borderColor: 'transparent', backgroundColor: colors.accentSecondaryDim },
   providerMark: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: colors.surfaceRaised },
   providerInitial: { fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, color: colors.textPrimary },
@@ -539,6 +597,12 @@ export const makeTitleStyles = (colors: Palette) => StyleSheet.create({
   tableRow: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.lg, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.border },
   tableLabel: { fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },
   tableValue: { flex: 1, fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: colors.textSecondary, textAlign: 'right' },
+  castRail: { marginHorizontal: -spacing.lg },
+  castRow: { paddingHorizontal: spacing.lg, gap: spacing.md },
+  tablePeople: { flex: 1, alignItems: 'flex-end', gap: spacing.sm },
+  tablePerson: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: spacing.sm, maxWidth: '100%' },
+  tablePersonName: { flexShrink: 1 },
+  tableLink: { color: colors.textPrimary, textDecorationLine: 'underline' },
 
   // ── Episodes ──
   seasons: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg },

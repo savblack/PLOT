@@ -5,7 +5,7 @@
 // Before this, a paying member saw the same three-line sales pitch as a Free
 // viewer (design audit, 10 Nov 2026, pick 3.4 A: a membership card).
 
-import { CUSTOM_LOOKS_ENABLED, MEDIA_CATALOG_ENABLED } from './features.js';
+import { CUSTOM_LOOKS_ENABLED, MEDIA_CATALOG_ENABLED, PERSON_ALERTS_ENABLED } from './features.js';
 
 /**
  * @typedef {'attention' | 'ending' | 'trial' | 'active' | 'granted'} MembershipState
@@ -78,6 +78,8 @@ export const MEMBERSHIP_FEATURE_PATHS = {
   // all=1 opens the full section. Without it Stage B Settings shows only the
   // import list there, and the calendar link is not on the page.
   calendar: '/settings?section=connections&all=1',
+  // Follow actors and directors: the list of who is followed (Settings).
+  ...(PERSON_ALERTS_ENABLED ? { people: '/settings/people' } : {}),
   ...(CUSTOM_LOOKS_ENABLED ? { customise: '/settings/themes' } : {}),
   // "Track everything together": the Library, where books and games sit on
   // the same shelves as movies and TV (libraryShelvesWithMedia). It was

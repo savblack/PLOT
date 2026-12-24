@@ -11,17 +11,24 @@ import {
 
 test('viewed feature returns a slug for every sheet-based gate reason', () => {
   // Every UNTRACKED reason (the ones that only fire from the sheet).
-  const untrackedReasons = ['calendarFeed'];
+  const untrackedReasons = ['calendarFeed', 'alerts'];
   for (const reason of untrackedReasons) {
     assert.ok(upgradeSheetViewedFeature(reason), `expected a slug for ${reason}`);
   }
 });
 
 test('reasons for cut features report nothing, because no sheet opens for them', () => {
-  for (const reason of ['themes', 'pins', 'alerts', 'seasonAlerts', 'artwork', 'autoImport', 'collaborativeLists', 'watchTogether', 'stats']) {
+  // themes, pins and artwork have sheets again but report at their own site.
+  // alerts (Follow on a person) came back on 23 Dec 2026 and reports people_alerts.
+  for (const reason of ['themes', 'pins', 'seasonAlerts', 'artwork', 'autoImport', 'collaborativeLists', 'watchTogether', 'stats']) {
     assert.equal(upgradeSheetViewedFeature(reason), null, reason);
     assert.equal(upgradeSheetGateFeature(reason), null, reason);
   }
+});
+
+test('following a person reports people_alerts from the sheet', () => {
+  assert.equal(upgradeSheetGateFeature('alerts'), 'people_alerts');
+  assert.equal(upgradeSheetViewedFeature('alerts'), 'people_alerts');
 });
 
 test('viewed feature returns a slug for direct-fire gate reasons too', () => {

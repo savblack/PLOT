@@ -68,7 +68,7 @@ import { EPISODE_ALERTS } from '@plot/core/copy/episodeAlerts.js';
 import { useEpisodeAlertSettings } from '@plot/core/useEpisodeAlertSettings.js';
 import {
   CUSTOM_LOOKS_ENABLED, FOLLOWS_ENABLED,
-  PERSON_ALERTS_ENABLED, PUBLIC_PROFILES_ENABLED,
+  PERSON_ALERTS_ENABLED, PUBLIC_PROFILES_ENABLED, SEASON_READY_ALERTS_ENABLED,
 } from '@plot/core/features.js';
 import { MODERATION } from '@plot/core/copy/moderation.js';
 import { useBlocks } from '@plot/core/useBlocks.js';
@@ -161,6 +161,9 @@ function SettingsRow({
       onPress={onPress}
       activeOpacity={onPress ? 0.7 : 1}
       disabled={!onPress}
+      // A row with no action of its own is not one VoiceOver element, or it
+      // would swallow its trailing control (a switch, the theme radios).
+      accessible={!!onPress}
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={accessibilityLabel ?? (edit ? SETTINGS_VIEW.page.editSetting(label) : label)}
     >
@@ -193,10 +196,10 @@ function SettingsGroup({ title, children }: { title?: string; children: React.Re
 function PeopleFollowSettings({ userId, isPremium }: { userId: string | null; isPremium: boolean }) {
   const router = useRouter();
   const people = usePeopleFollows(userId);
-  const alerts = useMyAlerts(userId);
+  const alerts = useMyAlerts(SEASON_READY_ALERTS_ENABLED ? userId : null);
   const [busy, setBusy] = useState(false);
-  if (!userId || alerts.loading || people.loading) return null;
-  const showPeople = isPremium || people.follows.length > 0;
+  if (!userId || (SEASON_READY_ALERTS_ENABLED && alerts.loading) || people.loading) return null;
+  const showPeople = FOLLOWS_ENABLED && (isPremium || people.follows.length > 0);
   if (!showPeople && alerts.shows.length === 0) return null;
   const remove = async (id: number) => {
     setBusy(true);
@@ -1007,7 +1010,7 @@ function LiveSettingsScreen() {
   };
 
   // Free accounts can see the row. The live URL stays on Premium, same gate
-  // as Plex and Trakt. Explore Premium opens the in-app preview.
+  // as automatic imports. Explore Premium opens the in-app preview.
   const openPremiumCalendarGate = async () => {
     const picked = await choose({
       title: SETTINGS_VIEW.calendarFeed.needsPremium,
@@ -1437,8 +1440,8 @@ function LiveSettingsScreen() {
         <StreamingAlertsSettings userId={userId} />
         <EpisodeAlertsSettings userId={userId} />
         <PushAlertsSettings userId={userId} />
-        {/* People you follow and season-ready alerts: hidden with PERSON_ALERTS_ENABLED. */}
-        {PERSON_ALERTS_ENABLED && <PeopleFollowSettings userId={userId} isPremium={!!profile?.is_premium} />}
+        {/* People you follow opens Your people (FOLLOWS_ENABLED); the shows list is season-ready alerts. Neither is on yet. */}
+        {PERSON_ALERTS_ENABLED && (FOLLOWS_ENABLED || SEASON_READY_ALERTS_ENABLED) && <PeopleFollowSettings userId={userId} isPremium={!!profile?.is_premium} />}
         </>}
 
         {active.id === 'connections' && <>

@@ -843,12 +843,9 @@ serve(async (req) => {
     const action = String(body.action || url.searchParams.get('action') || '')
     if (action !== 'disconnect' && Deno.env.get('TRACKING_JOBS_ENABLED') === 'true' && !trackingUserAllowed(user.id)) return json({ error: 'Tracking is not enabled for this account yet.' }, 503)
 
-    // Ongoing two-way sync is Premium. OAuth exchange and one-off history
-    // imports stay Free so switching to Plot is not paywalled.
-    if (action === 'sync') {
-      const { data: premium } = await supabaseAdmin.rpc('is_premium', { p_user: user.id })
-      if (!premium) return json({ error: 'premium_required' }, 403)
-    }
+    // A manual sync is free for every account, the same as Simkl's "Sync now"
+    // (owner decision, 24 Dec 2026). It only runs when the person asks for it;
+    // automatic daily imports stay Premium and are not started from here.
 
     // "One type is free": an account that keeps Books, Games or Anime cannot bring
     // movies and TV in. Say so now, before any provider request.

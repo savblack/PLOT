@@ -37,6 +37,8 @@ import { useFreePlan } from '@plot/core/useFreePlan.js';
 import { planDate } from '@plot/core/freeType.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
 import { useBillingStatus } from '@plot/core/useBillingStatus.js';
+import { usePeopleFollows } from '@plot/core/usePeopleFollows.js';
+import { PERSON_ALERTS_ENABLED } from '@plot/core/features.js';
 import {
   billingNote, settingsStageBDataGroups, settingsStageBForWidth, settingsStageBGroups, settingsStageBMode, settingsStageBMoreSection,
   settingsStageBPhoneTitle, settingsStageBSection, settingsStageBSummary,
@@ -205,6 +207,11 @@ export default function SettingsStageB({ Live }: { Live: ComponentType }) {
 
   const [deleting, setDeleting] = useState(false);
 
+  // People you follow: a member, or anyone who still has follows (a lapsed
+  // subscription can unfollow), opens the list; everyone else sees the offer.
+  const people = usePeopleFollows(PERSON_ALERTS_ENABLED ? userId : null);
+  const [followOffer, setFollowOffer] = useState(false);
+
   const onRow = (rowId: string) => {
     const more = settingsStageBMoreSection(rowId);
     if (more) { openLive(more); return; }
@@ -219,6 +226,10 @@ export default function SettingsStageB({ Live }: { Live: ComponentType }) {
       case 'seePremium': if (isPremium) openLive('billing'); else setPaywall('settings'); break;
       case 'manage': void checkout.openPortal(); break;
       case 'deleteAccount': setDeleting(true); break;
+      case 'following':
+        if (isPremium || people.follows.length > 0) router.push('/(app)/people-you-follow' as Href);
+        else setFollowOffer(true);
+        break;
       default: break;
     }
   };
@@ -258,6 +269,7 @@ export default function SettingsStageB({ Live }: { Live: ComponentType }) {
     canManage,
     billingBusy: checkout.busy,
     billingNote: billingNote(billing),
+    following: PERSON_ALERTS_ENABLED && userId && !people.loading ? { count: people.follows.length, premium: isPremium } : null,
   }), 'phone');
   const dataGroups = settingsStageBForWidth(settingsStageBDataGroups(), 'phone');
   const summary = settingsStageBSummary({
@@ -310,6 +322,7 @@ export default function SettingsStageB({ Live }: { Live: ComponentType }) {
       ) : null}
       <PaywallStageBSheet visible={paywall === 'settings'} onClose={() => setPaywall(null)} />
       {deleting ? <DeleteAccountStageB onClose={() => setDeleting(false)} /> : null}
+      <UpgradeSheet visible={followOffer} reason="alerts" onClose={() => setFollowOffer(false)} onCompare={() => { setFollowOffer(false); setPaywall('settings'); }} />
       {dialog}
     </View>
   );

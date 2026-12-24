@@ -1,5 +1,5 @@
 import SettingsSources from './SettingsSources.jsx';
-import { PERSON_ALERTS_ENABLED, PUBLIC_PROFILES_ENABLED } from '@plot/core/features.js';
+import { FOLLOWS_ENABLED, PERSON_ALERTS_ENABLED, PUBLIC_PROFILES_ENABLED, SEASON_READY_ALERTS_ENABLED } from '@plot/core/features.js';
 // Web settings use DOM panels, browser sharing and Stripe portal redirects.
 // Shared navigation/copy lives in core; native layout parity: GitHub issue 922.
 import { SHARING } from '@plot/core/copy/sharing.js';
@@ -1834,7 +1834,8 @@ export default function SettingsView() {
       </div>
       <StreamingAlertsSettings userId={user?.id} />
       <EpisodeAlertsSettings userId={user?.id} />
-      {PERSON_ALERTS_ENABLED && <PremiumAlertsSettings userId={user?.id} isPremium={premium.isPremium} />}
+      {/* People you follow opens Your people (FOLLOWS_ENABLED); the shows list is season-ready alerts. Neither is on yet. */}
+      {PERSON_ALERTS_ENABLED && (FOLLOWS_ENABLED || SEASON_READY_ALERTS_ENABLED) && <PremiumAlertsSettings userId={user?.id} isPremium={premium.isPremium} />}
         </>}
         {activeSection === 'connections' && <>
         {letterboxdPrompt && (

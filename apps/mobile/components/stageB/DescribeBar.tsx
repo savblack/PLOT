@@ -10,14 +10,15 @@
  * The screen reads the sentence and deals the matches (HomeFeedStageB.tsx).
  * This file only draws the field.
  */
-import { useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { Keyboard, KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TONIGHT_PICKER } from '@plot/core/copy/tonightPicker.js';
 import { PICKER_TEXT_MAX } from '@plot/core/pickerFromText.js';
 import { Palette, alpha, fontFamily, fontSize, radii, spacing, stageBGlass } from '../../lib/tokens';
 import { useTheme } from '../../contexts/ThemeContext';
+import { TAB_BAR_HEIGHT, tabBarBottom } from '../../lib/tabBar';
 import Icon from '../Icon';
 import { TextInput } from '../TextInput';
 
@@ -39,6 +40,17 @@ export default function DescribeBar({ request, onSubmit, onClear }: {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [missed, setMissed] = useState(false);
+  // With no on-screen keyboard (a hardware keyboard, or before it rises) the
+  // field sits where the bar was, above the tab bar, instead of over it.
+  const [keyboardUp, setKeyboardUp] = useState(false);
+  useEffect(() => {
+    if (!typing) return undefined;
+    const show = Keyboard.addListener('keyboardWillShow', () => setKeyboardUp(true));
+    const hide = Keyboard.addListener('keyboardWillHide', () => setKeyboardUp(false));
+    return () => { show.remove(); hide.remove(); setKeyboardUp(false); };
+  }, [typing]);
+  // FeedCard.tsx puts the bar 12pt above the tab bar.
+  const clearTabBar = tabBarBottom(insets.bottom) + TAB_BAR_HEIGHT + 12;
 
   const open = () => { setText(''); setMissed(false); setTyping(true); };
   const close = () => { if (!busy) setTyping(false); };
@@ -77,7 +89,7 @@ export default function DescribeBar({ request, onSubmit, onClear }: {
       <Modal visible={typing} transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
         <KeyboardAvoidingView style={styles.sheet} behavior="padding">
           <Pressable style={[StyleSheet.absoluteFill, styles.dim]} onPress={close} accessibilityRole="button" accessibilityLabel={TONIGHT_PICKER.gate.close} />
-          <View style={[styles.above, { paddingBottom: Math.max(spacing.md, insets.bottom ? spacing.md : spacing.sm) }]} pointerEvents="box-none">
+          <View style={[styles.above, { paddingBottom: keyboardUp ? Math.max(spacing.md, insets.bottom ? spacing.md : spacing.sm) : clearTabBar }]} pointerEvents="box-none">
             {missed ? (
               <View style={styles.message}>
                 <Text style={styles.messageText} accessibilityLiveRegion="polite">{D.notUnderstood}</Text>

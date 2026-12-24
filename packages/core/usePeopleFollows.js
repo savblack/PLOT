@@ -4,6 +4,10 @@ import { callAuthenticatedFunction } from './functions.js';
 import { alertWriteError } from './usePremiumAlerts.js';
 import { shiftDay } from './peopleFeed.js';
 import { readAllPages } from './pagedRead.js';
+import { getConfig } from './config.js';
+import { FAILED_ACTIONS, reportActionFailure } from './actionFailures.js';
+import { FOLLOWS_ENABLED } from './features.js';
+import { tmdb } from './tmdb.js';
 
 /**
  * The people someone follows (person_alerts), shared by every surface that
@@ -85,6 +89,55 @@ async function load(userId) {
   try { await inflight; } finally { inflight = null; }
 }
 /**
+ * The People you follow page (Settings, web and iPhone): one row per person,
+ * by name, with what they are known for as TMDB words it ("Acting", "Directing").
+ * @param {Follow[]} follows
+ * @returns {Array<{ id: number, name: string, profilePath: string | null, knownFor: string | null }>}
+ */
+export function followingList(follows) {
+  return [...(follows ?? [])]
+    .filter(f => typeof f?.tmdb_person_id === 'number' && f.name)
+    .sort((a, b) => a.name.localeCompare(b.name) || a.tmdb_person_id - b.tmdb_person_id)
+    .map(f => ({ id: f.tmdb_person_id, name: f.name, profilePath: f.profile_path ?? null, knownFor: f.known_for ?? null }));
+}
+
+/** Photos looked up for follows saved without one, by TMDB person id, for the session. */
+const photoCache = new Map();
+/** @param {number} id */
+const lookupPerson = (id) => tmdb.getPersonDetails(id);
+/** At most this many lookups per page view; a long list fills in as it is reopened. */
+export const PHOTO_LOOKUPS = 24;
+
+/**
+ * People you follow, with a photo for each where TMDB has one. A follow saved
+ * before its photo was known (or from a surface that did not have it) is
+ * looked up once through the TMDB proxy (/person/{id}, the id the follow row
+ * already holds) and remembered for the session. Returns the list with
+ * `profilePath` filled in.
+ * @param {ReturnType<typeof followingList>} people
+ * @param {(id: number) => Promise<any>} [lookup]  test seam
+ */
+export function useFollowedPhotos(people, lookup = lookupPerson) {
+  const [, setVersion] = useState(0);
+  const missing = people.filter(p => !p.profilePath && !photoCache.has(p.id)).slice(0, PHOTO_LOOKUPS).map(p => p.id);
+  const key = missing.join(',');
+  useEffect(() => {
+    if (!key) return undefined;
+    let cancelled = false;
+    Promise.all(key.split(',').map(Number).map(async (id) => {
+      try {
+        const details = await lookup(id);
+        photoCache.set(id, typeof details?.profile_path === 'string' ? details.profile_path : null);
+      } catch {
+        photoCache.set(id, null);
+      }
+    })).then(() => { if (!cancelled) setVersion(v => v + 1); });
+    return () => { cancelled = true; };
+  }, [key, lookup]);
+  return people.map(p => (p.profilePath || !photoCache.get(p.id) ? p : { ...p, profilePath: photoCache.get(p.id) }));
+}
+
+/**
  * Ask the server to fill people_feed for someone just followed, so Your
  * people shows their work straight away. Resolves to the number of titles
  * (and seasons) dated today or later, or null when it could not tell.
@@ -133,11 +186,19 @@ export function usePeopleFollows(userId) {
       known_for: person.known_for_department ? String(person.known_for_department).slice(0, 60) : null,
     };
     const { error } = await supabase.from('person_alerts').insert({ user_id: userId, ...row });
-    if (error && error.code !== '23505') return { ok: false, error: alertWriteError(error), upcoming: null };
+    if (error && error.code !== '23505') {
+      const reason = alertWriteError(error);
+      if (reason !== 'premium_required') reportActionFailure(FAILED_ACTIONS.PERSON_FOLLOW, error);
+      return { ok: false, error: reason, upcoming: null };
+    }
+    if (!error) getConfig().onPersonFollow?.({ tmdb_person_id: person.id });
     if (!store.follows.some(f => f.tmdb_person_id === person.id)) {
       setStore({ follows: [...store.follows, { ...row, created_at: new Date().toISOString() }].sort((a, b) => a.name.localeCompare(b.name)) });
     }
-    const upcoming = await refreshPersonFeed(person.id);
+    // people_feed is only read by Your people and its shelves (FOLLOWS_ENABLED).
+    // While they are hidden, nothing asks the server to fill it: person
+    // alerts are worked out on the device (usePersonAlerts.js).
+    const upcoming = FOLLOWS_ENABLED ? await refreshPersonFeed(person.id) : null;
     setStore({ feedVersion: (store.feedVersion ?? 0) + 1 });
     return { ok: true, error: null, upcoming };
   }, [userId]);
@@ -145,7 +206,7 @@ export function usePeopleFollows(userId) {
   const unfollow = useCallback(async (/** @type {number} */ personId) => {
     if (!userId) return false;
     const { error } = await supabase.from('person_alerts').delete().eq('user_id', userId).eq('tmdb_person_id', personId);
-    if (error) return false;
+    if (error) { reportActionFailure(FAILED_ACTIONS.PERSON_UNFOLLOW, error); return false; }
     setStore({ follows: store.follows.filter(f => f.tmdb_person_id !== personId) });
     return true;
   }, [userId]);
@@ -153,6 +214,8 @@ export function usePeopleFollows(userId) {
   return {
     follows,
     loading: !!userId && !(mine && snapshot.loaded),
+    failed: mine && snapshot.failed,
+    retry: () => { if (userId && !inflight) load(userId); },
     isFollowing: (/** @type {number} */ id) => ids.has(id),
     follow,
     unfollow,

@@ -1,7 +1,7 @@
 // For You: the data and the writes behind ForYouView.jsx. The feed, its rules
 // and its copy are shared with the iPhone app through @plot/core/useForYou.js.
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { tmdb } from '@plot/core/tmdb.js';
 import { useRecommendationShelves } from '@plot/core/useHomeShelves.js';
 import { useForYou } from '@plot/core/useForYou.js';
@@ -42,7 +42,9 @@ export default function ForYouStageB() {
   });
   // Books, games and anime: the same library read Home and the Library share.
   const media = useMediaLibrary({ signedIn: Boolean(userId), userId });
-  const feed = useForYou({ tmdb, userId, storage: STORAGE, history, watchlist, watching, recs, track, media, access: planAccess });
+  // `/for-you?filter=new` opens on the New chip: where /new-releases now lands.
+  const [searchParams] = useSearchParams();
+  const feed = useForYou({ tmdb, userId, storage: STORAGE, history, watchlist, watching, recs, track, media, access: planAccess, initialFilter: searchParams.get('filter') });
   const [lockOpen, setLockOpen] = useState(false);
 
   const { current, details, genreNames } = feed;

@@ -70,9 +70,9 @@ test('iPhone: the History screen redirects into Library, is not a tab, and is no
   const history = read('apps/mobile/app/(app)/history.tsx');
   assert.match(history, /<Redirect href=\{\{ pathname: '\/\(app\)\/my-lists', params: \{ \.\.\.params, \[LIBRARY_TAB_PARAM\]: 'history' \} \}/);
   const layout = read('apps/mobile/app/(app)/_layout.tsx');
-  assert.match(layout, /<Tabs\.Screen name="history" options=\{\{ href: null \}\} \/>/);
-  const drawer = read('apps/mobile/components/DrawerMenu.tsx');
-  assert.doesNotMatch(drawer, /id: 'history'/);
+  // Hidden from the bar through the STAGE_B_HIDDEN list, each rendered with href: null.
+  assert.match(layout, /const STAGE_B_HIDDEN = \[\s*'history',/);
+  assert.match(layout, /STAGE_B_HIDDEN\.map\(name => <Tabs\.Screen key=\{name\} name=\{name\} options=\{\{ href: null \}\} \/>\)/);
   assert.equal(screenNameFromSegments(['(app)', 'history']), null);
   assert.equal(screenNameFromSegments(['(app)', 'my-lists']), '/my-lists');
 });

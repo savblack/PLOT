@@ -83,6 +83,7 @@ import {
   type AppHint, type AppHintId, type AppHintsState,
 } from '@plot/core/appHints.js';
 import { APP_HINTS } from '@plot/core/copy/appHints.js';
+import { canTrack } from '@plot/core/freeType.js';
 import { updateAppHints, useAppHintsState } from '../../lib/appHints';
 
 /** A history row, as far as the rating card reads it. */
@@ -124,8 +125,10 @@ const FIRST_WEEK_ROUTES: Record<PremiumFirstWeekCardId, string> = {
  *   yet", not "no card"). `opensPage`: Home should open on its page, not the
  *   full-screen Up next cards. `node`: the card, or null.
  */
-export function useHomeTopCard({ settled, setupDone, titlesCount, alertsOn, setupShowing, turnOnAlerts, describe }: {
+export function useHomeTopCard({ settled, setupDone, titlesCount, alertsOn, setupShowing, turnOnAlerts, describe, mediaCount }: {
   settled: boolean; setupDone: boolean; titlesCount: number;
+  /** Books, audiobooks and games saved (homeMediaCount), undefined until Home has read them. */
+  mediaCount: number | undefined;
   alertsOn: boolean | undefined; setupShowing: boolean;
   turnOnAlerts: () => Promise<boolean>;
   describe: (() => void) | null;
@@ -230,8 +233,7 @@ export function useHomeTopCard({ settled, setupDone, titlesCount, alertsOn, setu
       history: history.entries ?? [],
       watchingCount: watching.items?.length ?? 0,
       alertsOn,
-      // Home does not load books and games, so the Library hint waits for a screen that does (as on web).
-      mediaCount: undefined,
+      mediaCount,
       access: planAccess,
       importedBefore: importedBeforeSignal({
         importDone: touchesState?.importDone === true || touchesState?.traktImportDone === true,
@@ -242,7 +244,7 @@ export function useHomeTopCard({ settled, setupDone, titlesCount, alertsOn, setu
       readOnly: !!screenReadOnly,
       otherNotice: !!screenReadOnly,
     }, state);
-  }, [settled, hintState, freePlanPending, isPremium, describe, hintNow, freePlan, titlesCount, history.entries, watching.items, alertsOn, touchesState, setupShowing, screenReadOnly, planAccess]);
+  }, [settled, hintState, freePlanPending, isPremium, describe, hintNow, freePlan, titlesCount, history.entries, watching.items, alertsOn, touchesState, setupShowing, screenReadOnly, planAccess, mediaCount]);
 
   const rateDue = mine(rate) && ratePlotDue({ state: rate.value, accountCreatedAt: createdAt, titlesCount, setupDone, sessionTrouble });
 
@@ -413,9 +415,8 @@ export function useHomeTopCard({ settled, setupDone, titlesCount, alertsOn, setu
       case 'title':
         if (h.subject) { openPanel(h.subject.tmdb_id, h.subject.media_type === 'tv' ? 'tv' : 'movie'); hintUsed(h.id); }
         break;
-      // Search finds books and games alongside movies and shows. iPhone search
-      // has no Books or Games filter yet, so it opens plain (appHints.js allows it).
-      case 'library': go(SEARCH); hintUsed(h.id); break;
+      // Search opens on Books, or on Games when the free plan keeps games and not books (as on web).
+      case 'library': go(`${SEARCH}?kind=${canTrack(planAccess, 'book') ? 'book' : 'game'}`); hintUsed(h.id); break;
       case 'reminders': {
         if (hintBusy) return;
         setHintBusy(true);
@@ -426,7 +427,7 @@ export function useHomeTopCard({ settled, setupDone, titlesCount, alertsOn, setu
       }
       default: break;
     }
-  }, [go, hintUsed, describe, openPanel, hintBusy, turnOnAlerts]);
+  }, [go, hintUsed, describe, openPanel, hintBusy, turnOnAlerts, planAccess]);
 
   let node: ReactNode = null;
   if (cardId === 'import' && job) {

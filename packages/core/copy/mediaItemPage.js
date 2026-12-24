@@ -43,6 +43,11 @@ export const MEDIA_ITEM = {
     percent: 'Percent read', minutes: 'Minutes listened', hours: 'Hours played',
     episodes: 'Episodes watched', chapters: 'Chapters read',
   },
+  // A book with a known page count asks for the page (mediaItemPage.js
+  // progressInput): "Page [120] of 484".
+  pageLabel: 'Page',
+  pageOf: (pages) => `of ${pages}`,
+  pageInvalid: (pages) => `Enter a page from 0 to ${pages}.`,
   progressSave: 'Save',
   progressInvalid: {
     percent: 'Enter a number from 0 to 100.',

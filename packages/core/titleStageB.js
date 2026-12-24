@@ -74,7 +74,43 @@ export function titleDateLabel(value) {
   return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-/** @typedef {{ key: 'director' | 'runtime' | 'released', value: string }} TitleDetailRow */
+/** People in a title's Cast row, at most. */
+export const TITLE_CAST_COUNT = 12;
+
+/**
+ * @typedef {{ id: number, name: string, character: string | null, profile_path: string | null, known_for_department: string }} TitleCastMember
+ */
+
+/**
+ * The Cast row on a title page (web and iPhone): the first billed actors as
+ * TMDB gave them (movie `credits`, series `aggregate_credits`), each with the
+ * TMDB id from that response so it can be opened and followed.
+ * @param {any} details
+ * @returns {TitleCastMember[]}
+ */
+export function titleCast(details) {
+  const cast = details?.credits?.cast ?? details?.aggregate_credits?.cast ?? [];
+  /** @type {Set<number>} */
+  const seen = new Set();
+  /** @type {TitleCastMember[]} */
+  const out = [];
+  for (const person of cast) {
+    if (out.length >= TITLE_CAST_COUNT) break;
+    if (typeof person?.id !== 'number' || !person.name || seen.has(person.id)) continue;
+    seen.add(person.id);
+    out.push({
+      id: person.id,
+      name: person.name,
+      character: person.character || person.roles?.[0]?.character || null,
+      profile_path: person.profile_path ?? null,
+      known_for_department: person.known_for_department || 'Acting',
+    });
+  }
+  return out;
+}
+
+/** @typedef {{ key: 'director' | 'runtime' | 'released', value: string, people?: Array<{ id: number, name: string, profile_path: string | null, known_for_department: string }> }} TitleDetailRow
+ * `people` (director only): the directors as TMDB gave them, so each can be opened and followed. */
 
 /**
  * The Details table. The frames draw it for a movie only: a show has its
@@ -88,7 +124,14 @@ export function titleDetailRows(details, mediaType) {
   /** @type {TitleDetailRow[]} */
   const rows = [];
   const directors = [...new Set((details.credits?.crew ?? []).filter(person => person?.job === 'Director' && person.name).map(person => person.name))].slice(0, 3);
-  if (directors.length) rows.push({ key: 'director', value: directors.join(', ') });
+  if (directors.length) {
+    // Each director with a TMDB id can be opened and followed from the row.
+    const people = directors.flatMap(name => {
+      const person = (details.credits?.crew ?? []).find(p => p?.job === 'Director' && p.name === name && typeof p.id === 'number');
+      return person ? [{ id: person.id, name, profile_path: person.profile_path ?? null, known_for_department: 'Directing' }] : [];
+    });
+    rows.push({ key: 'director', value: directors.join(', '), ...(people.length ? { people } : {}) });
+  }
   const runtime = runtimeLabel(details.runtime);
   if (runtime) rows.push({ key: 'runtime', value: runtime });
   const released = titleDateLabel(details.release_date);
@@ -182,6 +225,59 @@ export function titleTrailerKey(details) {
     .filter(video => video?.site === 'YouTube' && /^[\w-]{11}$/.test(String(video.key || '')));
   const pick = videos.find(video => video.type === 'Trailer') || videos.find(video => video.type === 'Teaser') || videos[0];
   return pick ? String(pick.key) : null;
+}
+
+/**
+ * Which writing buttons the title page offers. A review is about a viewing,
+ * so it waits until the title is marked watched or "didn't finish". A private
+ * note works on any title at any time. Neither is offered while movies and TV
+ * are read-only on the free plan (a note already saved still shows), and the
+ * note button waits for the viewer's notes to load, so it never says "Add"
+ * over a note that exists. Both apps' title pages use this.
+ * @param {{ status: TitleStatus, readOnly?: boolean, notesReady?: boolean }} input
+ * @returns {{ review: boolean, note: boolean }}
+ */
+export function titleWriting({ status, readOnly = false, notesReady = false }) {
+  if (readOnly) return { review: false, note: false };
+  return { review: status === 'watched' || status === 'dnf', note: !!notesReady };
+}
+
+/**
+ * @typedef {'needsWatched' | 'prompt' | 'none' | 'loading' | 'error'} TitleWritingEmpty
+ *   Why a box has no text: `needsWatched` a review waits for watched or
+ *   "didn't finish"; `prompt` nothing written yet, and it can be; `none`
+ *   nothing written and read-only; `loading` / `error` the notes have not
+ *   arrived.
+ * @typedef {{ text: string, canEdit: boolean, empty: TitleWritingEmpty | null }} TitleWritingBox
+ *   `empty` is null when there is text.
+ */
+
+/**
+ * The review box and the private note box on the web title page. Both always
+ * show, side by side, so an empty one says why it is empty. Who may write
+ * follows titleWriting. A saved review or note always shows, read-only too.
+ * @param {{
+ *   status: TitleStatus, readOnly?: boolean,
+ *   notes?: 'loading' | 'error' | 'ready',
+ *   review?: string | null, note?: string | null,
+ * }} input  `review` is the watched entry's note; `note` the private note.
+ * @returns {{ review: TitleWritingBox, note: TitleWritingBox }}
+ */
+export function titleWritingBoxes({ status, readOnly = false, notes = 'loading', review = '', note = '' }) {
+  const can = titleWriting({ status, readOnly, notesReady: notes === 'ready' });
+  const reviewText = typeof review === 'string' && review.trim() ? review : '';
+  // A note read before the notes loaded would be a guess: '' until they have.
+  const noteText = notes === 'ready' && typeof note === 'string' && note.trim() ? note : '';
+  /** @type {TitleWritingEmpty | null} */
+  let reviewEmpty = null;
+  if (!reviewText) reviewEmpty = readOnly ? 'none' : can.review ? 'prompt' : 'needsWatched';
+  /** @type {TitleWritingEmpty | null} */
+  let noteEmpty = null;
+  if (!noteText) noteEmpty = notes === 'loading' ? 'loading' : notes === 'error' ? 'error' : readOnly ? 'none' : 'prompt';
+  return {
+    review: { text: reviewText, canEdit: can.review, empty: reviewEmpty },
+    note: { text: noteText, canEdit: can.note, empty: noteEmpty },
+  };
 }
 
 /**
