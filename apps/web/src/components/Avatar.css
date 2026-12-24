@@ -17,6 +17,7 @@
 }
 .avatar--neutral { background: var(--surface-sunken); }
 .avatar--raised { background: var(--surface-raised); }
-.avatar--accent { background: var(--accent-dim); color: var(--accent-text-on-dim); }
+/* Your own picture without a photo: charcoal with cream ink, never the accent (Savannah, 24 Dec 2026). */
+.avatar--ink { background: var(--text-primary); color: var(--bg); }
 .avatar--stacked { border: 2px solid var(--bg); }
 .avatar--headshot { object-position: center 22%; }

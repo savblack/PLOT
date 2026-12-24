@@ -146,7 +146,7 @@ export function ProfileTop({
       <div className="pf-id">
         {avatarUrl
           ? <img className="pf-avatar" src={avatarUrl} alt="" />
-          : <span className="pf-avatar" aria-hidden="true">{profileInitial(name)}</span>}
+          : <span className="pf-avatar pf-avatar--initial" aria-hidden="true">{profileInitial(name)}</span>}
         <div className="pf-id-text">
           <h1 className="pf-name">
             <span>{name}</span>
