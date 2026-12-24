@@ -13,6 +13,7 @@ import { HISTORY_KINDS, HISTORY_MONTHS_STEP, historyStarFills } from '@plot/core
 import { ratingToStars } from '@plot/core/ratings.js';
 import { posterUrl } from '../../utils/images.js';
 import Icon from '../Icon.jsx';
+import { MEDIA } from '@plot/core/copy/media.js';
 import './HistoryStageB.css';
 
 const H = HISTORY_STAGE_B;
@@ -36,14 +37,15 @@ function Row({ row, onOpen, art }) {
   const path = art(row);
   return (
     <li>
-      <button type="button" className="hs-row" onClick={() => onOpen(row)} aria-label={H.open(row.title)}>
+      <button type="button" className="hs-row" onClick={() => onOpen(row)} aria-label={MEDIA.withShown(H.open(row.title), H.kindNames[row.kind], H.watchedOn(row.day), row.dnf && H.didNotFinish)}>
         <span className="hs-thumb">{path && <img src={path} alt="" loading="lazy" />}</span>
         <span className="hs-row-text">
-          <span className="hs-row-title">{row.title}</span>
+          {/* The spaces keep each part's words apart when the row is read as one string; flex layout does not draw them. */}
+          <span className="hs-row-title">{row.title}</span>{' '}
           <span className="hs-row-meta">
-            <span className="hs-kind"><Icon name={KIND_ICONS[row.kind]} size={12} />{H.kindNames[row.kind]}</span>
+            <span className="hs-kind"><Icon name={KIND_ICONS[row.kind]} size={12} />{H.kindNames[row.kind]}</span>{' '}
             <span className="hs-when">{H.watchedOn(row.day)}</span>
-            {row.dnf && <span className="hs-when">{H.didNotFinish}</span>}
+            {row.dnf && <>{' '}<span className="hs-when">{H.didNotFinish}</span></>}
           </span>
         </span>
         {row.rating > 0 && <Stars rating={row.rating} />}

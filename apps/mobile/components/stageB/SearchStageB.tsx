@@ -18,15 +18,18 @@
  */
 import { useCallback, useMemo, useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
-import { useRouter, type Href } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRecentSearches } from '@plot/core/useRecentSearches.js';
 import { useUnifiedSearch } from '@plot/core/useUnifiedSearch.js';
 import { describeSearchResult } from '@plot/core/search.js';
-import { countSearchKinds, filterSearchRows, searchRowMeta, searchRows, SEARCH_KINDS, type SearchRow } from '@plot/core/searchStageB.js';
+import {
+  countSearchKinds, filterSearchRows, searchKindFromParam, searchKindHasTrending, searchRowMeta, searchRows, SEARCH_MEDIA_KINDS,
+  type SearchKindFilter, type SearchRow,
+} from '@plot/core/searchStageB.js';
 import { useSearchTrending } from '@plot/core/useSearchStageB.js';
-import { pickKind, type PickTab } from '@plot/core/onboardingPick5.js';
+import { pickKind } from '@plot/core/onboardingPick5.js';
 import { catalogResultCard } from '@plot/core/mediaShelves.js';
 import { useGenres } from '@plot/core/useGenres.js';
 import { displayPosterPath } from '@plot/core/artwork.js';
@@ -46,10 +49,15 @@ import SearchField from '../SearchField';
 
 const S = SEARCH_STAGE_B;
 type Kind = 'movie' | 'tv' | 'anime';
-const KIND_ICON: Record<Kind, 'film' | 'tv' | 'bolt'> = { movie: 'film', tv: 'tv', anime: 'bolt' };
+type Chip = SearchKindFilter;
+type BrowseKind = Exclude<Chip, 'all'>;
+const KIND_ICON: Record<BrowseKind, 'film' | 'tv' | 'bolt' | 'book' | 'game'> = { movie: 'film', tv: 'tv', anime: 'bolt', book: 'book', game: 'game' };
 const KIND_NAMES: Record<Kind, string> = S.kindNames;
-const CHIP_LABELS: Record<PickTab, string> = S.kinds;
-const BROWSE_KINDS = (SEARCH_KINDS as PickTab[]).filter((id): id is Kind => id !== 'all');
+const CHIP_LABELS: Record<Chip, string> = S.kinds;
+// All, Movies, TV, Anime, Books, Games: Books and Games come from the catalog
+// search, and Anime holds both kinds of anime (Savannah, 23 Dec 2026).
+const CHIPS = SEARCH_MEDIA_KINDS as readonly Chip[];
+const BROWSE_KINDS = CHIPS.filter((id): id is BrowseKind => id !== 'all');
 const RAIL_COUNT = 8;
 const CARD_W = 160;
 // The ink colour behind a label or a badge on artwork, in both themes.
@@ -81,7 +89,9 @@ export default function SearchStageB() {
   const { genres } = useGenres();
   const art = useUserArtwork();
   const [query, setQuery] = useState('');
-  const [kind, setKind] = useState<PickTab>('all');
+  // `/(app)/search?kind=book` opens on Books (the "Add a book or game" tip).
+  const params = useLocalSearchParams<{ kind?: string }>();
+  const [kind, setKind] = useState<Chip>(() => searchKindFromParam(typeof params.kind === 'string' ? params.kind : null));
   const [all, setAll] = useState(false);
 
   // The viewer's own titles lead the list, as they do on web.
@@ -104,7 +114,7 @@ export default function SearchStageB() {
     isWatching: (id: number) => watching.isWatching(id),
     isWatched: (id: number, type: string) => history.isWatched(id, type),
   }), [items, watchlist, watching, history]);
-  const counts: Record<PickTab, number> = useMemo(() => countSearchKinds(rows), [rows]);
+  const counts: Record<Chip, number> = useMemo(() => countSearchKinds(rows), [rows]);
   const shown = useMemo(() => filterSearchRows(rows, kind), [rows, kind]);
 
   const textFor = (row: SearchRow): RowText => {
@@ -203,7 +213,7 @@ export default function SearchStageB() {
         accessibilityRole="radiogroup"
         accessibilityLabel={S.kindsLabel}
       >
-        {(SEARCH_KINDS as PickTab[]).map(id => {
+        {CHIPS.map(id => {
           const on = kind === id;
           return (
             <TouchableOpacity
@@ -241,6 +251,10 @@ export default function SearchStageB() {
 
       {!typing ? (
         <>
+          {!searchKindHasTrending(kind) ? (
+            // Books and Games have no trending list: one line says how to find one.
+            <Text style={styles.noteText}>{S.findPrompt[kind as 'book' | 'game']}</Text>
+          ) : (
           <View style={styles.section}>
             <View style={styles.sectionHead}>
               <Text style={styles.sectionTitle} accessibilityRole="header">{S.trending}</Text>
@@ -270,6 +284,7 @@ export default function SearchStageB() {
               </ScrollView>
             )}
           </View>
+          )}
 
           <View style={styles.section}>
             <Text style={styles.sectionTitle} accessibilityRole="header">{S.browse}</Text>

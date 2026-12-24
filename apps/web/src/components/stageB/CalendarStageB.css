@@ -80,6 +80,8 @@ button.cb-row:hover .cb-row-title { text-decoration: underline; }
   .cb-body { flex-direction: row; align-items: flex-start; gap: 52px; }
   .cb-list { flex: 1; }
   .cb-row { padding: 12px; }
-  .cb-row-tags { flex-direction: row; align-items: center; gap: 12px; max-width: none; }
+  /* The tags sit just after the title, not pushed to the far edge of a wide row. */
+  .cb-row-text { flex: 0 1 auto; }
+  .cb-row-tags { flex-direction: row; align-items: center; gap: 8px; max-width: none; margin-left: 12px; }
   .cb-month { flex: none; width: 340px; position: sticky; top: 16px; }
 }

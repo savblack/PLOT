@@ -13,6 +13,7 @@
 .pf-icon-btn svg { width: 20px; height: 20px; }
 .pf-id { grid-area: id; display: flex; align-items: center; gap: 16px; min-width: 0; }
 .pf-avatar { flex: none; display: grid; place-items: center; width: 72px; height: 72px; border-radius: 50%; object-fit: cover; background: var(--surface-raised); font-family: var(--font-display); font-weight: 600; font-size: 24px; line-height: 28px; letter-spacing: -0.015em; color: var(--text-secondary); }
+.pf-avatar--initial { background: var(--text-primary); color: var(--bg); }
 .pf-id-text { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .pf-name { display: flex; align-items: center; gap: 8px; min-width: 0; margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 24px; line-height: 28px; letter-spacing: -0.015em; }
 .pf-name > span { min-width: 0; overflow-wrap: anywhere; }

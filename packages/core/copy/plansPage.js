@@ -38,7 +38,8 @@ export const PLANS_PAGE = {
   backToApp: 'Back to Plot',
   // Sans, uppercased by .plans-eyebrow: not the Gabarito wordmark, so it is prose casing.
   eyebrow: 'Plot Premium',
-  title: 'Less deciding. More watching.',
+  // Every media, not only watching (Savannah, 24 Dec 2026; the share picture says the same).
+  title: 'Everything you watch, read, play and listen to.',
   lede: "A movie that fits your evening. A new episode you won't miss. Make more of the time you set aside for it.",
   pendingValidation: 'Pending validation',
   limited: 'Limited',
@@ -74,6 +75,8 @@ export const PLANS_PAGE = {
     status: 'Available now',
     tagline: 'Keep tracking the one you care about most.',
     yourCurrentPlan: 'Your current plan',
+    // In their 14 days of everything: Free is where they land afterwards unless they subscribe.
+    afterTrial: (date) => (date ? `Your plan after ${date}` : 'Your plan after your 14 days'),
     includedWithPremium: 'Included with Premium',
     getStartedFree: 'Get started free',
   },
@@ -93,6 +96,8 @@ export const PLANS_PAGE = {
     annualBilled: 'US$24 billed yearly · taxes included',
     availability: 'Premium is available now.',
     manageSubscription: 'Manage subscription',
+    // In their 14 days of everything, above the button that subscribes.
+    trialOn: (date) => (date ? `On for you until ${date}` : 'On for your 14 days'),
     opening: 'Opening…',
   },
   billing: {

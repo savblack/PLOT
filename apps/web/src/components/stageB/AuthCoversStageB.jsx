@@ -44,7 +44,6 @@ export default function AuthCoversStageB({ titles: given = null }) {
           <li key={tile.key} className="auth-covers-item">
             <div className="auth-covers-art">
               {tile.posterPath && <img src={posterUrl(tile.posterPath, 'w342')} alt="" decoding="async" fetchPriority="low" />}
-              {tile.title && <span className="auth-covers-kind">{KINDS[tile.mediaType]}</span>}
             </div>
             <p className="auth-covers-title">{tile.title || ' '}</p>
             <p className="auth-covers-meta">{tile.title ? KINDS[tile.mediaType] : ' '}</p>

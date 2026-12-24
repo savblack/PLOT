@@ -27,13 +27,18 @@ const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), a[href], [tabi
  */
 export default function SettingsStageBDialog({ variant = 'modal', labelledBy, describedBy, onClose, busy = false, zIndex = 2000, returnFocusRef, className = '', children }) {
   const surfaceRef = useRef(null);
+  // Who had focus as the dialog began to open, read on the first render: an
+  // autofocused field inside takes focus before the open effect runs, and
+  // focus would then go back to the page body on close (WCAG 2.4.3).
+  const openerRef = useRef(typeof document === 'undefined' ? null : document.activeElement);
   // The latest handlers, so the open effect runs once per opening and a
   // parent re-render does not pull focus back to the start.
   const live = useRef({ onClose, busy, returnFocusRef });
   useEffect(() => { live.current = { onClose, busy, returnFocusRef }; });
 
   useEffect(() => {
-    const opener = document.activeElement;
+    const surface = surfaceRef.current;
+    const opener = surface?.contains(document.activeElement) ? openerRef.current : document.activeElement;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     if (!surfaceRef.current?.contains(document.activeElement)) surfaceRef.current?.focus();
@@ -65,6 +70,9 @@ export default function SettingsStageBDialog({ variant = 'modal', labelledBy, de
     return () => {
       document.removeEventListener('keydown', onKeyDown, true);
       document.body.style.overflow = previousOverflow;
+      // Still on the page: React's development double run of this effect, not
+      // a close, so focus stays where it is.
+      if (surface?.isConnected) return;
       const usable = opener && opener !== document.body && opener.isConnected;
       (usable ? opener : live.current.returnFocusRef?.current)?.focus?.();
     };

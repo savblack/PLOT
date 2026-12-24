@@ -44,6 +44,13 @@ export const MEDIA = {
   removeFromWatchlist: 'Remove from watchlist',
   // The same two actions with the title in them, for rows where several
   // bookmark buttons sit under each other and a bare label would repeat.
+  /**
+   * A card or row's spoken name when the button also shows words besides its
+   * label (a kind badge, a year, a date): the label, then those words in the
+   * order they appear, so saying what is on screen presses it (WCAG 2.5.3).
+   * "Open Dune" on a card badged "Movie" becomes "Open Dune, Movie".
+   */
+  withShown: (label, ...shown) => [label, ...shown.filter(Boolean)].join(', '),
   addTitleToWatchlist: title => `Add ${title} to watchlist`,
   removeTitleFromWatchlist: title => `Remove ${title} from watchlist`,
   today: 'Today',

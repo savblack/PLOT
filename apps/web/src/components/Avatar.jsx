@@ -12,7 +12,7 @@ import './Avatar.css';
  * @param {number} [props.size]  px, default 40
  * @param {boolean} [props.stacked]  a ring in the page color, for overlapping faces
  * @param {boolean} [props.headshot]  a TMDB person photo: crop toward the face
- * @param {'neutral' | 'raised' | 'accent'} [props.tone]  the circle behind the initial
+ * @param {'neutral' | 'raised' | 'ink'} [props.tone]  the circle behind the initial
  * @param {string} [props.className]  outer spacing only
  */
 export default function Avatar({ src, name, size = 40, stacked = false, headshot = false, tone = 'neutral', className = '' }) {

@@ -319,8 +319,10 @@ export function CreateListModal({ lists, onConfirm, onClose, onLimit }) {
     <ResponsiveDialog title="New list" onClose={onClose} size="compact"
       footer={<DialogActions busy={isSubmitting} error={error}
         primary={{ label: isSubmitting ? 'Creating…' : 'Create list', onClick: handleSubmit, disabled: !name.trim() }} />}>
-      <div style={{ padding: '1.25rem' }}>
-        <label htmlFor="new-list-name" style={{ display: 'block', fontWeight: 600, fontSize: '0.8rem', marginBottom: '0.45rem' }}>
+      {/* add-list-create gives the field its focus ring (WCAG 2.4.7); the inline
+          outline: none it had before left no sign of focus. */}
+      <div className="add-list-create">
+        <label htmlFor="new-list-name">
           List name
         </label>
         <input
@@ -335,12 +337,7 @@ export function CreateListModal({ lists, onConfirm, onClose, onLimit }) {
           }}
           autoFocus
           onKeyDown={e => e.key === 'Enter' && name.trim() && !isSubmitting && handleSubmit()}
-          style={{
-            width: '100%', padding: '0.7rem 0.8rem',
-            border: '1px solid var(--border-control)', borderRadius: 'var(--radius-md)',
-            background: 'var(--bg)', color: 'var(--text-primary)',
-            fontSize: '0.875rem', outline: 'none', boxSizing: 'border-box',
-          }}
+          style={{ background: 'var(--bg)', fontSize: '0.875rem', boxSizing: 'border-box' }}
         />
       </div>
     </ResponsiveDialog>
