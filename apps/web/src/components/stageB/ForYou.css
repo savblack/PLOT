@@ -336,6 +336,9 @@
   /* With nothing to save, "Not for me" stands alone: no room is held for the two that left. */
   .fy-actions:has(> :only-child) { min-height: 0; }
   .fy-card .fy-readonly { display: none; }
+  /* The save (or the Premium lock) is in the column beside the pick on
+     desktop, so the copy on the artwork would show it twice. */
+  .fy-card-actions { display: none; }
   .fy-moves { margin: 0; display: flex; gap: 12px; }
   .fy-moves button { all: unset; cursor: pointer; font-size: 13px; line-height: 18px; color: var(--text-secondary); white-space: nowrap; }
   .fy-moves button:hover:not(:disabled) { color: var(--text-primary); }

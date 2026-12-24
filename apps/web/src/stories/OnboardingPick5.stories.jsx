@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import OnboardingPick5 from '../pages/OnboardingPick5.jsx';
 import { ONBOARDING_FLOW } from '../copy/onboardingFlow.js';
-import { filterPickTab, pickProgress, removePick, setPick } from '@plot/core/onboardingPick5.js';
+import { filterPickTab, pickProgress, setPick } from '@plot/core/onboardingPick5.js';
 import { figma } from './figma.js';
 
 // Stage B onboarding, step 1. Made-up titles: the ids are negative
@@ -49,7 +49,6 @@ function Preview({ initialPicks = [], loading = false, loadFailed = false, endle
       picks={picks}
       progress={pickProgress(picks)}
       onPick={(item, status) => setPicks(prev => setPick(prev, item, status))}
-      onRemove={(item) => setPicks(prev => removePick(prev, item))}
       importStart={importStart}
     />
   );

@@ -14,7 +14,7 @@ import { ONBOARDING_FLOW } from '../copy/onboardingFlow.js';
 import { detectRegion, detectTimezone, guessRegionFromTimezone } from '@plot/core/regions.js';
 import { upsertProfile } from '@plot/core/profile.js';
 import { ONBOARDING_PROGRESS, firstNameFromAuthUser } from '@plot/core/onboardingSetup.js';
-import { pickProgress, removePick, setPick, splitPicks, useOnboardingPickTitles } from '@plot/core/onboardingPick5.js';
+import { pickProgress, setPick, splitPicks, useOnboardingPickTitles } from '@plot/core/onboardingPick5.js';
 import { IMPORT_ENTRY_POINTS } from '@plot/core/importPipeline.js';
 import { useImportStart } from '../hooks/useImportStart.js';
 import { finishingTouchesKey, serialiseFinishingTouches, startFinishingTouches } from '@plot/core/finishingTouches.js';
@@ -297,7 +297,6 @@ export default function OnboardingFlow() {
       picks={picks}
       progress={pickProgress(picks, { importQueued: importStart.jobs.length > 0 })}
       onPick={(item, status) => setPicks(prev => setPick(prev, item, status))}
-      onRemove={(item) => setPicks(prev => removePick(prev, item))}
       importStart={importStart}
     />
   );

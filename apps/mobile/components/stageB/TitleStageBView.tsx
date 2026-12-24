@@ -260,6 +260,7 @@ export function WhereToWatch({ watch, styles, colors }: Common & { watch: WatchP
       ) : null}
       {none && !inTheaters ? group(T.airsOn, networks) : null}
       {none && !inTheaters && !networks.length ? <Text style={styles.small}>{T.noOffers(region)}</Text> : null}
+      {!none ? <Text style={styles.small}>{T.watchSource}</Text> : null}
     </View>
   );
 }

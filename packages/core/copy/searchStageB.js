@@ -17,6 +17,8 @@ import { TONIGHT_PICKER } from './tonightPicker.js';
 export const SEARCH_STAGE_B = {
   createSmartList: TONIGHT_PICKER.createSmartList,
   recent: 'Recent searches',
+  clearRecent: SEARCH_PALETTE.clearRecent,
+  clearRecentLabel: 'Clear recent searches',
   // Books and games are named only once they can be found (features.js).
   placeholder: MEDIA_CATALOG_ENABLED ? 'Search movies, shows, books, games' : 'Search movies and shows',
   kindsLabel: FOR_YOU.mediaLabel,

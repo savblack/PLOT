@@ -233,6 +233,7 @@
 .tb-provider-mark img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .tb-provider-note { color: var(--accent-secondary); }
 .tb-watch-none { margin: 0; font-size: 13px; line-height: 18px; color: var(--text-secondary); }
+.tb-watch-source { margin: 0; font-size: 12px; line-height: 16px; color: var(--text-secondary); }
 
 /* ── More like this ── */
 .tb-cards { display: flex; gap: 12px; margin: 0 -16px; padding: 0 16px; list-style: none; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: 16px; scrollbar-width: none; }

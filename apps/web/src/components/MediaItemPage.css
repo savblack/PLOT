@@ -2,14 +2,8 @@
    .media-card-img frame from app.css, only wider, so it is the same poster a
    movie gets. Flat: structure from spacing and one hairline per section. */
 .media-item { padding: 0 var(--gut) 3rem; max-width: 760px; }
-.media-item-back {
-  display: inline-block;
-  margin-bottom: 1rem;
-  font-size: 0.8rem;
-  color: var(--text-secondary);
-  text-decoration: none;
-}
-.media-item-back:hover { color: var(--text-primary); text-decoration: underline; }
+/* The shared BackLink sets the look; this only spaces it from the head. */
+.media-item-back { margin-bottom: 0.5rem; }
 
 .media-item-head { display: flex; gap: 1.5rem; align-items: flex-start; }
 .media-item-poster { flex: 0 0 auto; width: clamp(120px, 30vw, 200px); }

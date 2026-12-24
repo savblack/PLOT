@@ -1690,6 +1690,9 @@
       function preload(src) {
         return new Promise(function (resolve, reject) {
           var img = new Image();
+          // These replace the hero posters, the largest thing on the first
+          // screen. Without this they queue behind the lazy posters lower down.
+          img.fetchPriority = 'high';
           img.onload = resolve;
           img.onerror = reject;
           img.src = src;

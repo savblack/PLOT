@@ -198,13 +198,14 @@ function UpNextCard({ row, upNext }) {
   );
 }
 
-export function PosterCard({ item, kind, meta, saved, onOpen, onToggleSave }) {
+// No media label on the poster: the line under the title already names it.
+export function PosterCard({ item, meta, saved, onOpen, onToggleSave }) {
   const title = item.title || item.name || '';
   return (
     <li className="hb-card">
       <div className="hb-card-art">
         <button type="button" className="hb-card-open" onClick={() => onOpen(item)} aria-label={H.forYou.open(title)}>
-          <Cover path={item.poster_path ?? item.posterPath} src={item.coverUrl} title={title} kind={kind} />
+          <Cover path={item.poster_path ?? item.posterPath} src={item.coverUrl} title={title} />
         </button>
         {onToggleSave && (
           <button type="button" className={`hb-badge${saved ? ' is-saved' : ''}`} onClick={() => onToggleSave(item)} aria-pressed={saved} aria-label={saved ? H.unsave(title) : H.save(title)}>

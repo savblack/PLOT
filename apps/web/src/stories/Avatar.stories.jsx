@@ -20,7 +20,7 @@ export const Sizes = () => (
 
 export const Tones = () => (
   <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-    {['neutral', 'raised', 'accent'].map(tone => <Avatar key={tone} name={tone} tone={tone} />)}
+    {['neutral', 'raised', 'ink'].map(tone => <Avatar key={tone} name={tone} tone={tone} />)}
   </div>
 );
 

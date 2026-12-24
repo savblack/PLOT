@@ -316,19 +316,22 @@ test('normalizeAnilistMedia falls back from English to romaji to native, and dro
   assert.equal(normalizeAnilistMedia(null), null);
 });
 
-test('normalizeAnilistMedia never returns an adult-flagged entry', () => {
-  assert.equal(normalizeAnilistMedia(anilistAnime({ isAdult: true })), null);
-  assert.equal(normalizeAnilistMedia(anilistAnime({ isAdult: true, type: 'MANGA' })), null);
+test('normalizeAnilistMedia never returns Hentai, and keeps other adult-flagged series', () => {
+  assert.equal(normalizeAnilistMedia(anilistAnime({ isAdult: true, genres: ['Hentai', 'Romance'] })), null);
+  assert.equal(normalizeAnilistMedia(anilistAnime({ isAdult: true, genres: ['hentai'], type: 'MANGA' })), null);
+  // AniList flags Ecchi TV series adult too; only pornography is left out.
+  assert.notEqual(normalizeAnilistMedia(anilistAnime({ isAdult: true, genres: ['Comedy', 'Ecchi'] })), null);
   assert.notEqual(normalizeAnilistMedia(anilistAnime({ isAdult: false })), null);
-  // Fail closed: a missing or null flag is not "not adult".
-  assert.equal(normalizeAnilistMedia(anilistAnime({ isAdult: undefined })), null);
-  assert.equal(normalizeAnilistMedia(anilistAnime({ isAdult: null })), null);
+  // Fail closed: without a genre list there is no telling.
+  assert.equal(normalizeAnilistMedia(anilistAnime({ genres: undefined })), null);
+  assert.equal(normalizeAnilistMedia(anilistAnime({ genres: null })), null);
+  assert.notEqual(normalizeAnilistMedia(anilistAnime({ genres: [] })), null);
 });
 
 test('normalizeAnilistMedia handles a partial date, no cover and no MAL id', () => {
   const item = normalizeAnilistMedia(anilistAnime({
     startDate: { year: 2030, month: null, day: null }, seasonYear: null, coverImage: null, idMal: null,
-    episodes: null, duration: null, popularity: 0, studios: null, genres: null,
+    episodes: null, duration: null, popularity: 0, studios: null, genres: [],
   }));
   assert.equal(item.releaseDate, null); // a year alone is not a release day
   assert.equal(item.year, 2030);

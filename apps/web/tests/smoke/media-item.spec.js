@@ -11,7 +11,8 @@ test('a book page shows its facts and saves with the first status picked', async
   await expect(page.getByText('2021 · By Author One')).toBeVisible();
   await expect(page.getByText('476 pages')).toBeVisible();
   await expect(page.getByText('A made-up description.')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Back to Library' })).toHaveAttribute('href', '/my-lists?tab=media');
+  // The shared back control: back to where the reader came from, or Library when opened directly.
+  await expect(page.getByRole('link', { name: 'Back', exact: true })).toHaveAttribute('href', '/my-lists?tab=media');
 
   // Not saved: the five statuses in a book's own words, none chosen, nothing to track yet.
   // The heading says picking one saves it; once saved it reads "Your status".
