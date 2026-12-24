@@ -24,7 +24,7 @@ function AddToListExample({ onClose }) {
           <input id="story-list-name" placeholder="e.g. Rainy Sunday films" autoFocus />
           <p>You can customize the cover and list details after creating it.</p>
           <div className="add-list-create-actions">
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setCreating(false)}>Cancel</button>
+            <button type="button" className="btn btn-text btn-sm" onClick={() => setCreating(false)}>Cancel</button>
             <button type="button" className="btn btn-primary btn-sm">Create list</button>
           </div>
         </form>

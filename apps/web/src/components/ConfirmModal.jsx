@@ -194,46 +194,23 @@ export default function ConfirmModal({ title, message, confirmLabel = COMMON.con
             </p>
           )}
           <div style={{ display: 'flex', gap: '0.625rem', justifyContent: 'flex-end' }}>
+            {/* The button system: Cancel is the text variant, the action is
+                the primary, or danger when it takes something away. */}
             {!informational && <button
+              type="button"
               ref={cancelRef}
+              className="btn btn-text"
               onClick={secondaryLabel && onSecondary ? () => { onSecondary(); onClose(); } : onClose}
               disabled={submitting}
-              style={{
-                background: 'transparent',
-                border: '1px solid var(--border-strong)',
-                borderRadius: '9999px',
-                padding: '0.55rem 1.1rem',
-                fontSize: '0.8rem',
-                fontWeight: 500,
-                fontFamily: 'var(--font-sans)',
-                color: 'var(--text-secondary)',
-                cursor: 'pointer',
-                transition: 'border-color 0.15s, color 0.15s',
-                whiteSpace: 'nowrap',
-              }}
             >
               {secondaryLabel && onSecondary ? secondaryLabel : COMMON.cancel}
             </button>}
             <button
+              type="button"
               ref={confirmRef}
+              className={`btn ${danger ? 'btn-danger' : 'btn-primary'}`}
               onClick={handleConfirm}
               disabled={submitting || !phraseMatches}
-              style={{
-                // The danger red is the theme's own. --bg is the text on it: danger is
-                // deep on a light theme and pale on a dark one, so the page ground
-                // reads against it either way.
-                background: danger ? 'var(--danger)' : 'var(--accent-fill)',
-                border: 'none',
-                borderRadius: '9999px',
-                padding: '0.55rem 1.1rem',
-                fontSize: '0.8rem',
-                fontWeight: 600,
-                fontFamily: 'var(--font-sans)',
-                color: danger ? 'var(--bg)' : 'var(--on-accent-fill)',
-                cursor: phraseMatches ? 'pointer' : 'not-allowed',
-                opacity: phraseMatches ? 1 : 0.5,
-                transition: 'opacity 0.15s',
-              }}
             >
               {submitting ? CONFIRM_MODAL.working : confirmLabel}
             </button>

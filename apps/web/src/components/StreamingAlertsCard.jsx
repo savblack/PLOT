@@ -29,7 +29,7 @@ export default function StreamingAlertsCard({ movie }) {
   if (!all.on) {
     hint = A.card.switchedOff;
     action = (
-      <button type="button" className="btn btn-secondary btn-xs alert-toggle" onClick={() => all.setOn(true)}
+      <button type="button" className="btn btn-secondary btn-sm alert-toggle" onClick={() => all.setOn(true)}
         disabled={all.busy} aria-label={A.card.turnOnAllLabel}>
         <BellIcon on={false} />
         {A.card.turnOnAll}
@@ -38,7 +38,7 @@ export default function StreamingAlertsCard({ movie }) {
   } else {
     if (mute.muted) hint = A.card.muted;
     action = (
-      <button type="button" className={`btn btn-secondary btn-xs alert-toggle${mute.muted ? '' : ' alert-toggle--on'}`}
+      <button type="button" className={`btn btn-secondary btn-sm alert-toggle${mute.muted ? '' : ' alert-toggle--on'}`}
         onClick={mute.toggle} disabled={mute.busy} aria-pressed={!mute.muted}
         aria-label={mute.muted ? A.card.unmuteLabel : A.card.muteLabel}>
         <BellIcon on={!mute.muted} />

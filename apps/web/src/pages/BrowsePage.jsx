@@ -18,14 +18,14 @@ export default function BrowsePage() {
 
   return (
     <main className="browse-page">
-      <button type="button" className="btn btn-ghost btn-sm" onClick={() => navigate(-1)}>{BROWSE.back}</button>
+      <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate(-1)}>{BROWSE.back}</button>
       <header className="browse-header">
         <div className="browse-kicker">{BROWSE.keywordEyebrow}</div>
         <h1>{browse?.name ? BROWSE.keywordTitle(browse.name) : BROWSE.keywordEyebrow}</h1>
       </header>
       {!browse && <p className="browse-note">{BROWSE.empty}</p>}
       {browse && error && (
-        <EmptyState title={BROWSE.loadError} action={<button type="button" className="btn btn-ghost btn-sm" onClick={retry}>{BROWSE.retry}</button>} />
+        <EmptyState title={BROWSE.loadError} action={<button type="button" className="btn btn-secondary btn-sm" onClick={retry}>{BROWSE.retry}</button>} />
       )}
       {browse && !error && items === null && <LoadingSpinner />}
       {browse && !error && items?.length === 0 && <p className="browse-note">{BROWSE.empty}</p>}

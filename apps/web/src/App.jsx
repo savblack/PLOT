@@ -118,7 +118,7 @@ function TimezoneBanner({ deviceTz, onUpdate, onDismiss }) {
         <button className="btn btn-primary btn-sm" style={{ flex: 1 }} onClick={onUpdate}>
           Update to {deviceTz}
         </button>
-        <button className="btn btn-ghost btn-sm" onClick={onDismiss}>
+        <button className="btn btn-text btn-sm" onClick={onDismiss}>
           Not now
         </button>
       </div>

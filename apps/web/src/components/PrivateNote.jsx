@@ -27,7 +27,7 @@ function NoteEditor({ store, id, type, title }) {
   return (
     <div className="private-note ph-no-capture ph-mask" data-private="true">
       {store.loading ? <span className="private-note-muted">{COPY.loading}</span> : store.error ? (
-        <div role="alert">{store.error} <button type="button" className="btn btn-ghost btn-sm" onClick={store.reload}>{COPY.reload}</button></div>
+        <div role="alert">{store.error} <button type="button" className="btn btn-secondary btn-sm" onClick={store.reload}>{COPY.reload}</button></div>
       ) : editor.editing ? (
         <form onSubmit={e => { e.preventDefault(); save(); }} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); if (!editor.busy) close(); } }}>
           <label htmlFor={labelId}><Lock />{COPY.label}</label>
@@ -35,9 +35,9 @@ function NoteEditor({ store, id, type, title }) {
           <div className="private-note-help"><span id={`${labelId}-privacy`}>{COPY.privacy}</span><span>{noteLength(editor.draft)}/{PRIVATE_NOTE_LIMIT}</span></div>
           {editor.error && <p role="alert">{editor.error}</p>}
           <div className="private-note-actions">
-            {editor.note && <button type="button" className="btn btn-ghost btn-sm" disabled={editor.busy || editor.conflict} onClick={() => save(true)}>{COMMON.delete}</button>}
-            <button type="button" className="btn btn-ghost btn-sm" disabled={editor.busy} onClick={close}>{COMMON.cancel}</button>
-            {editor.conflict ? <button type="button" className="btn btn-ghost btn-sm" onClick={editor.reload}>{COPY.reload}</button> : <button className="btn btn-primary btn-sm" disabled={editor.busy || noteLength(editor.draft) > PRIVATE_NOTE_LIMIT || !editor.draft.trim()}>{editor.busy ? COMMON.saving : COPY.save}</button>}
+            {editor.note && <button type="button" className="btn btn-danger btn-sm" disabled={editor.busy || editor.conflict} onClick={() => save(true)}>{COMMON.delete}</button>}
+            <button type="button" className="btn btn-text btn-sm" disabled={editor.busy} onClick={close}>{COMMON.cancel}</button>
+            {editor.conflict ? <button type="button" className="btn btn-secondary btn-sm" onClick={editor.reload}>{COPY.reload}</button> : <button className="btn btn-primary btn-sm" disabled={editor.busy || noteLength(editor.draft) > PRIVATE_NOTE_LIMIT || !editor.draft.trim()}>{editor.busy ? COMMON.saving : COPY.save}</button>}
           </div>
         </form>
       ) : (

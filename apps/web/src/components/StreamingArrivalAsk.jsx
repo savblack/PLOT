@@ -15,7 +15,7 @@ export function StreamingArrivalAskView({ armed, busy, failed, onAsk }) {
   if (armed) return <p className="streaming-arrival-armed">{A.ask.armed}</p>;
   return (
     <div className="streaming-arrival-ask">
-      <button type="button" className="btn btn-secondary btn-xs" disabled={busy} onClick={onAsk}>
+      <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={onAsk}>
         {busy ? COMMON.saving : A.ask.prompt}
       </button>
       {failed && <p className="streaming-arrival-error" role="alert">{A.error}</p>}

@@ -277,7 +277,7 @@ export default function ListPage({ smartList: smartSeams = null } = {}) {
         className="empty-state--below"
         title="List not found"
         body={`Watchlist${TOP_FIVE_ENABLED ? ', your Top 5s' : ''} and your own lists live in Library.`}
-        action={<button type="button" className="btn btn-ghost btn-sm" onClick={() => navigate('/my-lists')}>Back to Library</button>}
+        action={<button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate('/my-lists')}>Back to Library</button>}
       />
     );
   }

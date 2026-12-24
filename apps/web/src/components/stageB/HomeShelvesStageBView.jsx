@@ -229,7 +229,7 @@ export default function HomeShelvesStageBView({ library, shelves, onThisDay, wee
     <>
       {onCustomize && (
         <div className="hs-customize">
-          <button type="button" className="btn btn-secondary btn-xs" onClick={onCustomize}>{DISCOVER_VIEW.customize.action}</button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={onCustomize}>{DISCOVER_VIEW.customize.action}</button>
         </div>
       )}
       {pinned.map(shelf => (shelf.items.length ? (

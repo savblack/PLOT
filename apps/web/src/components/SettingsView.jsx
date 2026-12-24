@@ -131,7 +131,7 @@ function ClearListRow({ checked, onToggle, label, sublabel, danger = false }) {
   return (
     <button
       type="button"
-      className="btn btn-ghost"
+      className="btn btn-secondary"
       onClick={onToggle}
       aria-pressed={checked}
       style={{
@@ -1693,7 +1693,7 @@ export default function SettingsView() {
             ) : (
               <>
                 <SettingsTextAction onClick={cancelEditName}>{COMMON.cancel}</SettingsTextAction>
-                <SettingsTextAction onClick={handleSaveName} disabled={savingName || !nameDirty}>{COMMON.save}</SettingsTextAction>
+                <SettingsTextAction tone="primary" onClick={handleSaveName} disabled={savingName || !nameDirty}>{COMMON.save}</SettingsTextAction>
               </>
             )}
           </div>
@@ -1761,7 +1761,7 @@ export default function SettingsView() {
             ) : (
               <>
                 <SettingsTextAction onClick={cancelEditEmail}>{COMMON.cancel}</SettingsTextAction>
-                <SettingsTextAction onClick={handleSaveEmail} disabled={emailSaving || !emailDirty}>{COMMON.save}</SettingsTextAction>
+                <SettingsTextAction tone="primary" onClick={handleSaveEmail} disabled={emailSaving || !emailDirty}>{COMMON.save}</SettingsTextAction>
               </>
             )}
           </div>
@@ -1858,14 +1858,14 @@ export default function SettingsView() {
             <div className="settings-inline-actions" style={{ flexShrink: 0 }}>
               <button
                 type="button"
-                className="settings-text-action"
+                className="btn btn-primary btn-sm"
                 onClick={() => navigate(`/import?source=letterboxd&from=${IMPORT_ENTRY_POINTS.IMPORT_PAGE}`)}
               >
                 {IMPORT_VIEW.letterboxdFinishCta}
               </button>
               <button
                 type="button"
-                className="settings-text-action"
+                className="btn btn-text btn-sm"
                 onClick={() => {
                   clearLetterboxdImport(user?.id);
                   setLetterboxdPrompt(null);

@@ -22,8 +22,6 @@
 @keyframes ij-slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(340%); } }
 @media (prefers-reduced-motion: reduce) { .ij-bar-fill.is-indeterminate { animation: none; width: 100%; opacity: 0.5; } }
 .ij-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; }
-.ij-link { border: none; background: none; padding: 4px; color: var(--text-secondary); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
-.ij-link:hover { color: var(--text-primary); }
 
 @media (max-width: 599px) {
   .ij-card { flex-wrap: wrap; }

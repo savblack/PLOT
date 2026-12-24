@@ -58,7 +58,7 @@ export function SeasonReadyAlert({ show }) {
         </div>
         <button
           type="button"
-          className={`btn btn-secondary btn-xs alert-toggle${alert.on ? ' alert-toggle--on' : ''}`}
+          className={`btn btn-secondary btn-sm alert-toggle${alert.on ? ' alert-toggle--on' : ''}`}
           onClick={gate.onClick}
           disabled={alert.loading || alert.busy}
           aria-pressed={alert.on}

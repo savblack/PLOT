@@ -6,6 +6,8 @@ import { consumeTraktReturnTo, consumeTraktState, getTraktCallbackUrl, traktErro
 import PlotLogo from '../components/PlotLogo.jsx';
 import { CONNECT_BACK_LABELS, TRAKT_CALLBACK_PAGE } from '../copy/traktCallbackPage.js';
 import { track, EVENTS } from '../lib/analytics.js';
+// The popup is its own page, outside the app shell: it loads the button system itself.
+import '../styles/app.css';
 
 // One style for the link and the popup's button, so they look the same.
 const BACK_STYLE = { color: 'var(--text-primary)', fontWeight: 600, fontSize: '0.9rem' };
@@ -100,7 +102,7 @@ export default function TraktCallbackPage() {
         <PlotLogo style={{ fontSize: '2rem' }} />
         <p style={{ color: 'var(--danger)', fontSize: '0.95rem', maxWidth: 360 }}>{error}</p>
         {inPopup
-          ? <button type="button" onClick={() => window.close()} style={{ ...BACK_STYLE, background: 'none', border: 0, padding: 0, cursor: 'pointer', textDecoration: 'underline' }}>{TRAKT_CALLBACK_PAGE.closeWindow}</button>
+          ? <button type="button" className="btn btn-text" onClick={() => window.close()}>{TRAKT_CALLBACK_PAGE.closeWindow}</button>
           : <a href={back.href} style={BACK_STYLE}>{CONNECT_BACK_LABELS[back.place]}</a>}
       </div>
     );
