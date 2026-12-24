@@ -6,6 +6,9 @@ import { APP_HINTS } from './copy/appHints.js';
 import { SETTINGS_STAGE_B } from './copy/settingsStageB.js';
 import { SETTINGS_VIEW } from './copy/settingsView.js';
 import { regionName } from './regions.js';
+import { PEOPLE } from './copy/people.js';
+import { PLANS_PAGE } from './copy/plansPage.js';
+import { PERSON_ALERTS_ENABLED } from './features.js';
 
 const C = SETTINGS_STAGE_B;
 
@@ -138,9 +141,12 @@ export function billingNote(billing) {
  * @param {boolean} [state.billingBusy]
  * @param {string | null} [state.billingNote]  billingNote(): shown under Manage subscription
  * @param {boolean} [state.themesHint]  appHints.js themesHintShows: "Try themes" under Appearance
+ * @param {{ count: number, premium: boolean } | null} [state.following]  the actors and directors
+ *   followed: the row shows how many, or "Premium" for a Free account that follows nobody
+ *   (it opens the upgrade sheet). Left out while PERSON_ALERTS_ENABLED is off.
  * @returns {SettingsStageBGroup[]}
  */
-export function settingsStageBGroups({ email = '', region = null, themeMode = 'system', track = null, canManage = false, billingBusy = false, billingNote: note = null, themesHint = false } = {}) {
+export function settingsStageBGroups({ email = '', region = null, themeMode = 'system', track = null, canManage = false, billingBusy = false, billingNote: note = null, themesHint = false, following = null } = {}) {
   // themesHint: every theme is open in the 14 days and Themes has not been
   // opened yet (appHints.js themesHintShows), so the row says so.
   const appearance = (only) => ({
@@ -172,6 +178,12 @@ export function settingsStageBGroups({ email = '', region = null, themeMode = 's
           label: C.rows.track,
           value: track.name,
           note: !track.canChange && track.changeFrom ? track.changeFrom : undefined,
+        },
+        PERSON_ALERTS_ENABLED && following && {
+          id: 'following',
+          kind: 'value',
+          label: PEOPLE.settings.label,
+          value: following.premium || following.count > 0 ? PEOPLE.settings.count(following.count) : PLANS_PAGE.premium.name,
         },
       ],
     },

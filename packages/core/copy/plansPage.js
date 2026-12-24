@@ -33,6 +33,12 @@ export const MAKE_IT_YOURS = {
   shortIphone: 'Make Plot yours: every theme, your app icon, your own posters and backdrops, and pinned shelves',
 };
 
+/** Following actors and directors (back on 23 Dec 2026, Premium): one name for it everywhere it is sold. */
+export const FOLLOW_PEOPLE = {
+  title: 'Follow actors and directors',
+  line: 'See in Notifications when they have a new film or series announced or out',
+};
+
 export const PLANS_PAGE = {
   back: 'Back',
   backToApp: 'Back to Plot',
@@ -40,7 +46,7 @@ export const PLANS_PAGE = {
   eyebrow: 'Plot Premium',
   // Every media, not only watching (Savannah, 24 Dec 2026; the share picture says the same).
   title: 'Everything you watch, read, play and listen to.',
-  lede: "A movie that fits your evening. A new episode you won't miss. Make more of the time you set aside for it.",
+  lede: 'A movie for tonight, the next episode or anime, a book to finish, a game to pick back up. All in one place.',
   pendingValidation: 'Pending validation',
   limited: 'Limited',
   previewAction: 'Explore Premium',
@@ -128,6 +134,7 @@ export const PLANS_PAGE = {
     return [
       { icon: 'track', label: 'Track everything together', note: 'Movies and TV, books, audiobooks, games, anime and manga' },
       { icon: 'customise', label: MAKE_IT_YOURS.title, note: MAKE_IT_YOURS.line },
+      { icon: 'people', label: FOLLOW_PEOPLE.title, note: FOLLOW_PEOPLE.line },
       { icon: 'lists', label: 'Unlimited lists', note: 'Make more than five regular or smart lists' },
       { icon: 'calendar', label: 'Live calendar subscription', note: 'Upcoming releases, kept up to date in your calendar app' },
     ];
@@ -189,6 +196,13 @@ export const PLANS_PAGE = {
         context: () => 'Custom artwork is part of Premium',
         title: 'Choose the artwork you like best.',
         body: 'Pick the poster and backdrop for any title. Your choice shows wherever that title appears for you.',
+        also: ['track', 'lists'],
+      },
+      // The Follow button on a person's page, for a Free viewer (back on 23 Dec 2026).
+      alerts: {
+        context: () => 'Following people is part of Premium',
+        title: 'Follow the people you love watching.',
+        body: `${FOLLOW_PEOPLE.line}.`,
         also: ['track', 'lists'],
       },
       // Not a limit: the one-time trial prompt (packages/core/premiumTrialPrompt.js),
@@ -275,6 +289,7 @@ export const PLANS_PAGE = {
         { label: 'Release calendar', free: true, premium: true },
         { label: 'New episode notifications', free: true, premium: true, tag: 'In the app' },
         { label: 'Live calendar subscription', free: false, premium: true },
+        { label: FOLLOW_PEOPLE.title, free: false, premium: true, tag: 'In the app' },
         { label: 'Streaming alerts for your watchlist', free: true, premium: true, tag: 'In the app' },
       ] },
       { title: MAKE_IT_YOURS.title, rows: [
@@ -310,16 +325,18 @@ export const PLANS_PAGE = {
       description: 'A list for every mood, theme and movie marathon, with no limit on how many you create.' },
     { id: 'calendarSubscription', label: 'Live calendar subscription', live: true,
       description: 'Keep upcoming releases updated in your calendar app automatically.' },
+    { id: 'followPeople', label: FOLLOW_PEOPLE.title, live: true,
+      description: `${FOLLOW_PEOPLE.line}. Unfollow anyone from People you follow in Settings.` },
     { id: 'makeItYours', label: MAKE_IT_YOURS.title, live: true,
       description: `${MAKE_IT_YOURS.line}. The default look stays free in light, dark and system, and so does putting Home's shelves in your order.` },
   ]; },
   // The first line is what Premium is for: every kind of media, tracked in one place.
   get planSummary() {
-    return ['All your media together', MAKE_IT_YOURS.short, 'Unlimited lists', 'Live calendar subscription'];
+    return ['All your media together', MAKE_IT_YOURS.short, FOLLOW_PEOPLE.title, 'Unlimited lists', 'Live calendar subscription'];
   },
   // The same list on the iPhone paywall, with custom artwork (see MAKE_IT_YOURS.shortIphone).
   get planSummaryIphone() {
-    return ['All your media together', MAKE_IT_YOURS.shortIphone, 'Unlimited lists', 'Live calendar subscription'];
+    return ['All your media together', MAKE_IT_YOURS.shortIphone, FOLLOW_PEOPLE.title, 'Unlimited lists', 'Live calendar subscription'];
   },
   requests: {
     title: 'What would make Premium worth it for you?',
@@ -336,7 +353,7 @@ export const PLANS_PAGE = {
     { q: 'How many lists are included in Free?', a: 'Free includes up to five lists including smart lists.' },
     { q: 'Can I get a refund?', a: 'Every account gets 14 days of everything before it has to choose, so Premium charges aren’t refundable and we don’t refund partial months or years. Cancel anytime and keep Premium until the end of the period you’ve paid for. If you think you were charged by mistake, email support@theplot.tv within 14 days and we’ll look into it. Your consumer-law rights still apply.' },
     { q: 'What currency will I pay in?', a: 'Prices are in US dollars and include tax. At checkout, Stripe shows the price in your local currency, so you see the exact amount before you pay.' },
-    { q: 'Are these alerts available now?', a: 'Live calendar subscription is available with Plot Premium. A private link keeps upcoming releases updated in your calendar app. New episode notifications are free and arrive in the app. Streaming alerts for films on your watchlist are free and arrive in the app.' },
+    { q: 'Are these alerts available now?', a: 'Live calendar subscription is available with Plot Premium. A private link keeps upcoming releases updated in your calendar app. Following actors and directors is part of Premium too: when someone you follow has a new film or series announced or out, it shows in Notifications. New episode notifications are free and arrive in the app. Streaming alerts for films on your watchlist are free and arrive in the app.' },
   ]; },
   fineprint: 'Prices in US dollars, taxes included. Every account starts with 14 days of everything, no credit card needed. At checkout, Stripe shows the price in your local currency. Payments are processed securely by Stripe. Need a hand? support@theplot.tv',
   terms: 'Terms',

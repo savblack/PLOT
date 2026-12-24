@@ -47,7 +47,7 @@ const STAGE_B_HIDDEN = [
   'history', 'search', 'profile', 'new-releases', 'u/[username]', 'insights', 'settings',
   'requests', 'notifications', 'tonight', 'watchlist-visibility', 'themes', 'home-layout',
   'app-icon', 'smart-list/[id]', 'smart-lists', 'media/[id]', 'profile-section',
-  'person/[personId]', 'browse', 'your-people',
+  'person/[personId]', 'browse', 'your-people', 'people-you-follow',
 ];
 
 // Four tabs on the phone (Savannah, 18 Dec 2026). Search is at the top of every

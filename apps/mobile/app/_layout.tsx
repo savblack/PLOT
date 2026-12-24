@@ -38,6 +38,7 @@ import NoticeToast from '../components/NoticeToast';
 import FreePlanChoice from '../components/FreePlanChoice';
 import { EpisodeAlertsPromptController, EpisodeAlertsPromptToast } from '../components/EpisodeAlertsPrompt';
 import { FollowToastHost } from '../components/people/FollowControls';
+import { PersonAlertsRunner } from '../components/people/PersonAlertsRunner';
 import PushHost from '../components/PushHost';
 
 function AuthGuard({ session, onboardingComplete }: {
@@ -384,6 +385,7 @@ function RootInner() {
           <EpisodeAlertsPromptController />
           <EpisodeAlertsPromptToast />
           <FollowToastHost />
+          <PersonAlertsRunner />
         </MediaPanelProvider>
       </AppDataProvider>
     </SafeAreaProvider>

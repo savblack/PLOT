@@ -4,7 +4,7 @@ import { expect, userEvent, within } from 'storybook/test';
 import TitleStageBView, { TitleListsDialog } from '../components/stageB/TitleStageBView.jsx';
 import { TITLE_STAGE_B } from '@plot/core/copy/titleStageB.js';
 import {
-  episodeTickPlan, splitTitleOffers, titleDetailRows, titleEpisodeRows, titleFacts, titleSeasonNumbers, titleStageBKind, titleStatus, titleWritingBoxes,
+  episodeTickPlan, splitTitleOffers, titleCast, titleDetailRows, titleEpisodeRows, titleFacts, titleSeasonNumbers, titleStageBKind, titleStatus, titleWritingBoxes,
 } from '@plot/core/titleStageB.js';
 import { nextRating } from '@plot/core/ratings.js';
 import EpisodeAlertsView from '../components/EpisodeAlertsView.jsx';
@@ -24,6 +24,14 @@ const FILM = {
   genres: [{ id: 878, name: 'Sci-Fi' }, { id: 12, name: 'Adventure' }],
   overview: 'A surveyor joins a caravan crossing the flats and has to choose between the people she travels with and the map she was sent to draw.',
   credits: { crew: [{ job: 'Director', name: 'Ines Marlowe' }] },
+};
+// The same film with the director's (made-up, negative) id, so the row can open and follow her.
+const FILM_WITH_DIRECTOR_ID = {
+  ...FILM,
+  credits: {
+    crew: [{ id: -31, job: 'Director', name: 'Ines Marlowe', profile_path: null }],
+    cast: [{ id: -41, name: 'Ada Quill', character: 'Mara Vell', profile_path: null }, { id: -42, name: 'Ben Arlo', character: 'Tom Reyes', profile_path: null }],
+  },
 };
 const SERIES = {
   id: -2, name: 'Night Office', first_air_date: '2022-02-18', number_of_seasons: 2, number_of_episodes: 12, status: 'Returning Series', original_language: 'en',
@@ -46,7 +54,8 @@ const rec = (id, title, year, kind) => ({ id, media_type: kind === 'movie' ? 'mo
 const RECS = [rec(-21, 'Dark Harbor', '2017', 'tv'), rec(-22, 'The Kitchen Line', '2022', 'tv'), rec(-23, 'Paper Lanterns', '2021', 'anime'), rec(-24, 'Harbor Lights', '2019', 'movie'), rec(-25, 'Slow Trains', '2020', 'tv')];
 const CERTIFICATION = { [FILM.id]: 'PG-13', [SERIES.id]: 'TV-MA', [ANIME_SERIES.id]: 'TV-14' };
 
-function Preview({ details = FILM, mediaType = 'movie', start = {}, state = 'ready', readOnly = false, services = MY_SERVICES, withAlerts = false, noOffers = false, note = '', review = '', trailer = false }) {
+function Preview({ details = FILM, mediaType = 'movie', start = {}, state = 'ready', readOnly = false, services = MY_SERVICES, withAlerts = false, noOffers = false, followable = false, note = '', review = '', trailer = false }) {
+  const [followed, setFollowed] = useState(() => new Set());
   const [alertsOn, setAlertsOn] = useState(false);
   const [own, setOwn] = useState({ inList: false, isWatching: false, watched: false, dnf: false, rating: 0, ...start });
   const [progress, setProgress] = useState(start.isWatching ? { current_season: 2, current_episode: 4 } : null);
@@ -102,6 +111,14 @@ function Preview({ details = FILM, mediaType = 'movie', start = {}, state = 'rea
         // A made-up key in YouTube's shape; no artwork, so the frame is charcoal.
         trailer={trailer ? { key: 'storybook-1', image: null } : null}
         details={titleDetailRows(details, mediaType)}
+        cast={followable ? titleCast(details) : []}
+        people={followable ? {
+          canFollow: true,
+          isFollowing: (id) => followed.has(id),
+          busyId: null,
+          onToggle: (person) => setFollowed(now => { const next = new Set(now); if (next.has(person.id)) next.delete(person.id); else next.add(person.id); return next; }),
+          onOpen: () => {},
+        } : null}
         watch={{
           ...splitTitleOffers(noOffers ? [] : OFFERS, services), networks: [], inTheaters: false, region: 'the United States',
           arrivalAsk: noOffers ? <StreamingArrivalAskView armed={false} busy={false} failed={false} onAsk={() => {}} /> : null,
@@ -164,6 +181,23 @@ export const ReadOnly = { render: () => <Preview details={SERIES} mediaType="tv"
 // The alert cards under the episodes (a followed show) and the ask on a film with no offer in the region.
 export const TvWithEpisodeAlerts = { render: () => <Preview details={SERIES} mediaType="tv" start={{ isWatching: true }} withAlerts /> };
 export const FilmNotStreamingYet = { render: () => <Preview noOffers /> };
+// Signed in with following on: the director's name opens her page and Follow sits beside it.
+export const FollowTheDirector = {
+  tags: ['interaction-test'],
+  render: () => <Preview details={FILM_WITH_DIRECTOR_ID} followable />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: 'Ines Marlowe' })).toBeInTheDocument();
+    const follow = canvas.getByRole('button', { name: 'Follow Ines Marlowe' });
+    await expect(follow).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(follow);
+    await expect(canvas.getByRole('button', { name: 'Following Ines Marlowe. Unfollow' })).toHaveAttribute('aria-pressed', 'true');
+    // The Cast row: each face has a Follow badge.
+    await expect(canvas.getByRole('heading', { name: T.cast })).toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: 'Follow Ada Quill' }));
+    await expect(canvas.getByRole('button', { name: 'Following Ada Quill. Unfollow' })).toHaveAttribute('aria-pressed', 'true');
+  },
+};
 export const Loading = { render: () => <Preview state="loading" /> };
 export const LoadError = { render: () => <Preview state="error" /> };
 

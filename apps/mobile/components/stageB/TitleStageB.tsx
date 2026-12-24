@@ -54,10 +54,10 @@ import { buildTitleShareUrl } from '@plot/core/sharing.js';
 import { displayPosterPath } from '@plot/core/artwork.js';
 import { useUserArtwork } from '@plot/core/useUserArtwork.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
-import { CUSTOM_LOOKS_ENABLED } from '@plot/core/features.js';
+import { CUSTOM_LOOKS_ENABLED, TALENT_PAGES_ENABLED } from '@plot/core/features.js';
 import { ARTWORK } from '@plot/core/copy/artwork.js';
 import {
-  episodeTickPlan, splitTitleOffers, titleDetailRows, titleEpisodeRows, titleFacts, titleInTheaters,
+  episodeTickPlan, splitTitleOffers, titleCast, titleDetailRows, titleEpisodeRows, titleFacts, titleInTheaters,
   titleOpeningSeason, titleSeasonNumbers, titleStageBKind, titleStatus, titleTrailerKey,
   type TitleEpisodeRow, type TitleOffer,
 } from '@plot/core/titleStageB.js';
@@ -87,8 +87,9 @@ import StreamingAlertsCard from '../StreamingAlertsCard';
 import UndoToast from '../UndoToast';
 import UpgradeSheet from '../UpgradeSheet';
 import ArtworkSheetStageB from './ArtworkSheetStageB';
+import { useFollowPerson } from '../people/useFollowPerson';
 import {
-  DetailsTable, Episodes, Hero, Similar, Status, Trailer, WhereToWatch, makeTitleStyles,
+  CastRow, DetailsTable, Episodes, Hero, Similar, Status, Trailer, WhereToWatch, makeTitleStyles,
   type SimilarItem, type Styles,
 } from './TitleStageBView';
 
@@ -250,6 +251,7 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
   const { open: openTitle } = useMediaPanel();
   const router = useRouter();
   const art = useUserArtwork();
+  const follow = useFollowPerson();
   const { confirm, dialog } = useDialog();
   const isMovie = itemType === 'movie';
   const { details, offers: allOffers, region, certification, state, retry } = useTitleDetails(itemId, itemType);
@@ -471,6 +473,14 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
   const ready = state === 'ready' && !!details;
   const genres = (details?.genres || []).slice(0, 3).map(genre => genre.name).filter(Boolean);
   const detailRows = titleDetailRows(details, itemType);
+  // Directors in the Details table open their page and can be followed (Premium).
+  const detailPeople = {
+    canFollow: follow.signedIn,
+    isFollowing: follow.isFollowing,
+    busyId: follow.busyId,
+    onToggle: (person: { id: number; name: string; profile_path?: string | null; known_for_department?: string }) => { void follow.toggle(person); },
+    onOpen: TALENT_PAGES_ENABLED ? (person: { id: number }) => { onClose(); router.push(`/(app)/person/${person.id}` as Href); } : null,
+  };
   const backdropPath = art.path(itemType, itemId, 'backdrop') || details?.backdrop_path || null;
   const trailerKey = titleTrailerKey(details);
   const showDetails = isMovie || !details ? null : details as Parameters<typeof hasEpisodeRatings>[0] & { id?: number; name?: string };
@@ -553,7 +563,8 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
             ) : null}
             {details?.overview ? <Text style={styles.overview}>{details.overview}</Text> : null}
             {trailerKey ? <Trailer videoKey={trailerKey} backdrop={backdropUrl(backdropPath, 'w780')} styles={styles} colors={colors} /> : null}
-            {detailRows.length > 0 ? <DetailsTable rows={detailRows} styles={styles} /> : null}
+            <CastRow cast={titleCast(details)} styles={styles} people={detailPeople} />
+            {detailRows.length > 0 ? <DetailsTable rows={detailRows} styles={styles} people={detailPeople} /> : null}
             {isMovie || season == null ? null : (
               <Episodes
                 episodes={{
@@ -631,6 +642,7 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
           defaults={{ poster: details?.poster_path ?? null, backdrop: details?.backdrop_path ?? null }}
         />
       ) : null}
+      {follow.sheet}
       <UpgradeSheet
         visible={artworkUpgrade}
         reason="artwork"

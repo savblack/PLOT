@@ -56,6 +56,17 @@ test('titleDetailRows is the movie table, and nothing for a show', () => {
   assert.deepEqual(titleDetailRows(null, 'movie'), []);
 });
 
+test('titleDetailRows gives each director with a TMDB id, so they can be followed', () => {
+  const withIds = { ...movie, credits: { crew: [{ id: 11, job: 'Director', name: 'A. Director', profile_path: '/a.jpg' }, { id: 12, job: 'Writer', name: 'A. Writer' }, { id: 13, job: 'Director', name: 'B. Director' }] } };
+  assert.deepEqual(titleDetailRows(withIds, 'movie')[0], {
+    key: 'director', value: 'A. Director, B. Director',
+    people: [
+      { id: 11, name: 'A. Director', profile_path: '/a.jpg', known_for_department: 'Directing' },
+      { id: 13, name: 'B. Director', profile_path: null, known_for_department: 'Directing' },
+    ],
+  });
+});
+
 test('titleStatus shows the furthest the viewer has got', () => {
   assert.equal(titleStatus(), 'none');
   assert.equal(titleStatus({ inList: true }), 'want');

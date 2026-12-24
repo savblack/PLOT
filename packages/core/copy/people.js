@@ -24,7 +24,6 @@ export const PEOPLE = Object.freeze({
 
   person: Object.freeze({
     comingUp: 'Coming up',
-    comingUpNote: 'dated work, soonest first',
     allCredits: 'All credits',
   }),
 
@@ -33,6 +32,9 @@ export const PEOPLE = Object.freeze({
     added: (name, count) => !count
       ? `${name} added. New work will show in Your people.`
       : `${name} added. ${count} upcoming ${count === 1 ? 'title is' : 'titles are'} in Your people.`,
+    // While Your people is hidden (FOLLOWS_ENABLED) the toast points at Notifications instead, with no View button.
+    /** @param {string} name */
+    addedToNotifications: (name) => `${name} added. New work will show in Notifications.`,
     view: 'View',
     dismiss: 'Dismiss',
   }),
@@ -112,5 +114,17 @@ export const PEOPLE = Object.freeze({
     manage: 'Manage',
     /** @param {number} n */
     count: (n) => `${n}`,
+  }),
+
+  // The People you follow page (Settings), web and iPhone.
+  followList: Object.freeze({
+    /** @param {string} name */
+    unfollowLabel: (name) => `Unfollow ${name}`,
+    empty: 'You’re not following anyone yet.',
+    emptyHint: 'Open an actor or director and press Follow. When they have something new, it shows in Notifications.',
+    // A Free or lapsed account that still follows people: unfollowing always works.
+    lapsed: 'Following new people is part of Premium. You can still unfollow anyone here.',
+    loadFailed: 'Couldn’t load the people you follow. Try again.',
+    tryAgain: 'Try again',
   }),
 });

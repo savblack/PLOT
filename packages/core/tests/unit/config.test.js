@@ -25,6 +25,7 @@ test('getConfig starts with the documented defaults', () => {
     onWatched: undefined,
     onRating: undefined,
     onFollow: undefined,
+    onPersonFollow: undefined,
     onCustomListChange: undefined,
     onCustomListItemChange: undefined,
     onCustomListVisibility: undefined,

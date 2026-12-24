@@ -19,11 +19,31 @@ import StarIcon from '../StarIcon.jsx';
 import WritingBox from '../WritingBox.jsx';
 import { MEDIA } from '@plot/core/copy/media.js';
 import './TitleStageB.css';
+import { CastFollowCard, FollowPill } from '../PeopleFollow.jsx';
 
 const T = TITLE_STAGE_B;
 const KIND_ICON = { movie: 'film', tv: 'tv', anime: 'bolt' };
 // Similar titles shown before "See all". Desktop draws the first four (two rows).
 const SIMILAR_COUNT = 8;
+
+/** The directors in the Details table: each name opens the person, and a
+ * compact Follow beside it (Premium; useFollowPerson opens the sheet for Free). */
+function DetailPeople({ people, actions }) {
+  return (
+    <span className="tb-people">
+      {people.map(person => (
+        <span key={person.id} className="tb-person">
+          {actions.onOpen
+            ? <button type="button" className="tb-person-name" onClick={() => actions.onOpen(person)}>{person.name}</button>
+            : <span>{person.name}</span>}
+          {actions.canFollow && (
+            <FollowPill following={actions.isFollowing(person.id)} busy={actions.busyId === person.id} name={person.name} onClick={() => actions.onToggle(person)} size="xs" />
+          )}
+        </span>
+      ))}
+    </span>
+  );
+}
 
 function Hero({ title, share, menu, onBack }) {
   return (
@@ -423,6 +443,8 @@ export function TitleReviewDialog({ review, saving = false, error = '', onSave, 
  *   },
  *   trailer?: { key: string, image: string | null } | null,
  *   details?: import('@plot/core/titleStageB.js').TitleDetailRow[],
+ *   cast?: import('@plot/core/titleStageB.js').TitleCastMember[],
+ *   people?: { canFollow: boolean, isFollowing: (id: number) => boolean, busyId: number | null, onToggle: (person: any) => void, onOpen: ((person: any) => void) | null } | null,
  *   watch?: {
  *     yours: import('@plot/core/titleStageB.js').TitleOffer[], others: import('@plot/core/titleStageB.js').TitleOffer[], rentBuy: import('@plot/core/titleStageB.js').TitleOffer[],
  *     networks?: import('@plot/core/titleStageB.js').TitleOffer[], inTheaters: boolean, region: string | null,
@@ -444,7 +466,7 @@ export function TitleReviewDialog({ review, saving = false, error = '', onSave, 
  *   pageRef?: import('react').Ref<HTMLDivElement>,
  * }} props  `episodes` is null for a movie. `status.writing` is titleWritingBoxes' answer (null signed out: no boxes); `status.publicProfile` picks who the review is visible to. `alerts` is the alert cards under the episodes (TitleStageB.jsx).
  */
-export default function TitleStageBView({ state, closing = false, onBack, onRetry, title, share = null, menu = [], status, details = [], watch, episodes = null, similar, alerts = null, trailer = null, pageRef }) {
+export default function TitleStageBView({ state, closing = false, onBack, onRetry, title, share = null, menu = [], status, details = [], cast = [], people = null, watch, episodes = null, similar, alerts = null, trailer = null, pageRef }) {
   const ready = state === 'ready' && title;
   return (
     <div ref={pageRef} className={`tb-page${closing ? ' is-closing' : ''}`} role="region" aria-label={ready ? title.name : T.loading} tabIndex={-1}>
@@ -471,6 +493,24 @@ export default function TitleStageBView({ state, closing = false, onBack, onRetr
             )}
             {title.overview && <p className="tb-overview">{title.overview}</p>}
             {trailer?.key && <Trailer trailer={trailer} />}
+            {cast.length > 0 && (
+              <section className="tb-section tb-cast" aria-labelledby="tb-cast-title">
+                <h2 id="tb-cast-title" className="tb-h2">{T.cast}</h2>
+                <div className="tb-cast-rail">
+                  {cast.map(person => (
+                    <CastFollowCard
+                      key={person.id}
+                      person={person}
+                      following={!!people?.isFollowing(person.id)}
+                      busy={people?.busyId === person.id}
+                      showFollow={!!people?.canFollow}
+                      onOpen={people?.onOpen ? () => people.onOpen(person) : undefined}
+                      onToggle={() => people?.onToggle(person)}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
             {details.length > 0 && (
               <section className="tb-section tb-details" aria-labelledby="tb-details-title">
                 <h2 id="tb-details-title" className="tb-h2">{T.details}</h2>
@@ -478,7 +518,7 @@ export default function TitleStageBView({ state, closing = false, onBack, onRetr
                   {details.map(row => (
                     <div key={row.key} className="tb-table-row">
                       <dt>{T.detailRows[row.key]}</dt>
-                      <dd>{row.value}</dd>
+                      {row.people?.length && people ? <dd><DetailPeople people={row.people} actions={people} /></dd> : <dd>{row.value}</dd>}
                     </div>
                   ))}
                 </dl>

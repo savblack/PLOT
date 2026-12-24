@@ -23,6 +23,7 @@ var defaults = {
   onWatched: void 0,
   onRating: void 0,
   onFollow: void 0,
+  onPersonFollow: void 0,
   onCustomListChange: void 0,
   onCustomListItemChange: void 0,
   onCustomListVisibility: void 0,
@@ -2588,6 +2589,10 @@ var FAILED_ACTIONS = Object.freeze({
   // "Turn on alerts" on Stage B Home's Get set up card (useHomeSetupAlerts.js).
   HOME_SETUP_ALERTS: "home_setup_alerts",
   FOLLOW: "follow",
+  // Following or unfollowing an actor or director (usePeopleFollows.js).
+  // The Premium refusal is not a failure: it opens the upgrade sheet.
+  PERSON_FOLLOW: "person_follow",
+  PERSON_UNFOLLOW: "person_unfollow",
   UNFOLLOW: "unfollow",
   FOLLOW_REQUEST_DECISION: "follow_request_decision",
   WATCHLIST_SHARE: "watchlist_share",
@@ -3434,17 +3439,23 @@ function pickBookMatch(entry, results = []) {
 var INSIGHTS_ENABLED = true;
 var FOLLOWS_ENABLED = false;
 var CUSTOM_LOOKS_ENABLED = true;
-var PERSON_ALERTS_ENABLED = false;
+var PERSON_ALERTS_ENABLED = true;
+var SEASON_READY_ALERTS_ENABLED = false;
 var HIDDEN_NAV_IDS = Object.freeze([
   ...INSIGHTS_ENABLED ? [] : ["insights"]
 ]);
 var HIDDEN_UPGRADE_REASONS = Object.freeze([
   ...CUSTOM_LOOKS_ENABLED ? [] : ["themes", "pins", "artwork"],
-  ...PERSON_ALERTS_ENABLED ? [] : ["alerts", "seasonAlerts"]
+  ...PERSON_ALERTS_ENABLED ? [] : ["alerts"],
+  ...SEASON_READY_ALERTS_ENABLED ? [] : ["seasonAlerts"]
 ]);
 var HIDDEN_NOTIFICATION_TYPES = Object.freeze([
   ...FOLLOWS_ENABLED ? [] : ["follow_request", "new_follower", "follow_accepted"],
-  ...PERSON_ALERTS_ENABLED ? [] : ["person_release", "season_ready"]
+  // Person alerts are made on the device now (type person_work, never in the
+  // table). The paused server job's person_release rows say "today" about a
+  // day long gone, so they stay hidden whatever the switch says.
+  "person_release",
+  ...SEASON_READY_ALERTS_ENABLED ? [] : ["season_ready"]
 ]);
 var MEDIA_CATALOG_ENABLED = true;
 

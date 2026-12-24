@@ -34,6 +34,9 @@ import ImportsStageB from './ImportsStageB.jsx';
 import PaywallStageB from './PaywallStageB.jsx';
 import PaywallStageBView from './PaywallStageBView.jsx';
 import SettingsStageBView from './SettingsStageBView.jsx';
+import UpgradeSheet from '../UpgradeSheet.jsx';
+import { usePeopleFollows } from '@plot/core/usePeopleFollows.js';
+import { PERSON_ALERTS_ENABLED } from '@plot/core/features.js';
 
 // The live Settings page. Its own menu and heading are hidden here
 // (SettingsStageB.css, .st-live); the section it shows is the one in the
@@ -84,6 +87,10 @@ export default function SettingsStageB() {
   const [paywall, setPaywall] = useState(/** @type {'settings' | null} */ (null));
 
   const [deleting, setDeleting] = useState(false);
+  // People you follow: how many, and the list behind the row. Following is
+  // Premium, so a Free account with nobody followed gets the upgrade sheet.
+  const people = usePeopleFollows(PERSON_ALERTS_ENABLED ? userId : null);
+  const [followSheet, setFollowSheet] = useState(false);
 
   const go = (id, options) => navigate(settingsStageBPath(id, options));
   const onRow = (rowId) => {
@@ -100,6 +107,7 @@ export default function SettingsStageB() {
       case 'seePremium': if (premium.isPremium) go('billing'); else setPaywall('settings'); break;
       case 'manage': premium.openPortal(); break;
       case 'deleteAccount': setDeleting(true); break;
+      case 'following': if (premium.isPremium || people.follows.length > 0) navigate('/settings/people'); else setFollowSheet(true); break;
       default: break;
     }
   };
@@ -113,6 +121,7 @@ export default function SettingsStageB() {
     billingBusy: premium.busy,
     billingNote: billingNote(premium.billing),
     themesHint,
+    following: PERSON_ALERTS_ENABLED && userId && !people.loading ? { count: people.follows.length, premium: premium.isPremium } : null,
   });
   const summary = settingsStageBSummary({
     name: profile?.display_name || profile?.username || '',
@@ -147,6 +156,7 @@ export default function SettingsStageB() {
       )}
       {paywall === 'settings' && <PaywallStageBView premium={premium} onClose={() => setPaywall(null)} />}
       {deleting && <DeleteAccountStageB onClose={() => setDeleting(false)} />}
+      {followSheet && <UpgradeSheet reason="alerts" onClose={() => setFollowSheet(false)} />}
     </>
   );
 }
