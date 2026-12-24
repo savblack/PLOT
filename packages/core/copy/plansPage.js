@@ -186,6 +186,13 @@ export const PLANS_PAGE = {
         body: 'Pick the poster and backdrop for any title. Your choice shows wherever that title appears for you.',
         also: ['track', 'lists'],
       },
+      // The Follow button on a person's page, for a Free viewer (back on 23 Dec 2026).
+      alerts: {
+        context: () => 'Following people is part of Premium',
+        title: 'Follow the people you love watching.',
+        body: 'Hear in Notifications when they have something new: a film or series just announced, or out now.',
+        also: ['track', 'lists'],
+      },
       // Not a limit: the one-time trial prompt (packages/core/premiumTrialPrompt.js),
       // shown once right after onboarding or a Trakt import. The web sheet leads
       // with trialTitle and puts `title` in bold under it, on web and mobile.

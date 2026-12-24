@@ -90,14 +90,28 @@ export const TOP_FIVE_ENABLED = false;
 export const CUSTOM_LOOKS_ENABLED = true;
 
 /**
- * PERSON_ALERTS_ENABLED: following a person for alerts about their new work,
- * and season-ready alerts (the Premium alert buttons on a title, the People
- * and alerts group in Settings, and their rows in Notifications). The free
- * in-app episode and streaming alerts are not part of it. The two daily jobs
- * that write these alerts (premium-alerts-people, premium-alerts-seasons) are
- * paused and need un-pausing with this switch: docs/ops/pivot-cut-flags.md.
+ * PERSON_ALERTS_ENABLED: following an actor or director (the Follow button on
+ * a person's page and panel, and on cast and crew in the iPhone title panel)
+ * and the alerts about their new work in Notifications.
+ *
+ * Back on since 23 Dec 2026, worked out on the device: when the app opens, a
+ * Premium account looks at the people it follows, at most once a day and a
+ * capped number of people a day, through the TMDB proxy
+ * (usePersonAlerts.js, rules in personAlerts.js). The daily server job
+ * (premium-alerts-people) stays paused, and its old person_release rows stay
+ * hidden: they are worded for the day they were written. Following is still
+ * Premium (the database's insert policy asks is_premium()).
  */
-export const PERSON_ALERTS_ENABLED = false;
+export const PERSON_ALERTS_ENABLED = true;
+
+/**
+ * SEASON_READY_ALERTS_ENABLED: whole-season-ready alerts (the Premium alert
+ * button on a show, its list in Settings, and season_ready rows in
+ * Notifications). Split from PERSON_ALERTS_ENABLED on 23 Dec 2026. Its daily
+ * job (premium-alerts-seasons) is paused and needs a migration to come back:
+ * docs/ops/pivot-cut-flags.md.
+ */
+export const SEASON_READY_ALERTS_ENABLED = false;
 
 /** Nav ids (navigation.js) whose page is behind a switch above that is off. */
 export const HIDDEN_NAV_IDS = Object.freeze([
@@ -112,7 +126,8 @@ export const HIDDEN_NAV_IDS = Object.freeze([
  */
 export const HIDDEN_UPGRADE_REASONS = Object.freeze([
   ...(CUSTOM_LOOKS_ENABLED ? [] : ['themes', 'pins', 'artwork']),
-  ...(PERSON_ALERTS_ENABLED ? [] : ['alerts', 'seasonAlerts']),
+  ...(PERSON_ALERTS_ENABLED ? [] : ['alerts']),
+  ...(SEASON_READY_ALERTS_ENABLED ? [] : ['seasonAlerts']),
 ]);
 
 /**
@@ -135,7 +150,11 @@ export function upgradeReasonAllowed(reason) {
  */
 export const HIDDEN_NOTIFICATION_TYPES = Object.freeze([
   ...(FOLLOWS_ENABLED ? [] : ['follow_request', 'new_follower', 'follow_accepted']),
-  ...(PERSON_ALERTS_ENABLED ? [] : ['person_release', 'season_ready']),
+  // Person alerts are made on the device now (type person_work, never in the
+  // table). The paused server job's person_release rows say "today" about a
+  // day long gone, so they stay hidden whatever the switch says.
+  'person_release',
+  ...(SEASON_READY_ALERTS_ENABLED ? [] : ['season_ready']),
 ]);
 
 /**

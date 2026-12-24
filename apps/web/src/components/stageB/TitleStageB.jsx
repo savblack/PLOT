@@ -11,7 +11,7 @@ import { markMediaAsWatched, moveSavedShowToWatching } from '@plot/core/mediaSta
 import { offersFromTmdb, networksFromDetails, regionDisplayName } from '@plot/core/availability.js';
 import { signupLinkFor, signupLinkClickProps } from '@plot/core/signupLinks.js';
 import { movieGuide, tvGuide } from '@plot/core/parentalGuide.js';
-import { PERSON_ALERTS_ENABLED } from '@plot/core/features.js';
+import { SEASON_READY_ALERTS_ENABLED } from '@plot/core/features.js';
 import { showStreamingArrivalAsk } from '@plot/core/useStreamingAlerts.js';
 import { useEpisodeWatches } from '@plot/core/useEpisodeWatches.js';
 import { getLastSeasonNumber, isSeriesComplete } from '@plot/core/watchingProgress.js';
@@ -377,8 +377,8 @@ export default function TitleStageB({ itemId, itemType, initialListOpen = false,
           isMovie ? (inList && <StreamingAlertsCard movie={details} />) : (
             <>
               {(inList || isWatching) && <EpisodeAlertsCard show={details} />}
-              {/* Season-ready alerts are Premium and off with PERSON_ALERTS_ENABLED, as before. */}
-              {PERSON_ALERTS_ENABLED && <SeasonReadyAlert show={details} />}
+              {/* Season-ready alerts are Premium and off with SEASON_READY_ALERTS_ENABLED. */}
+              {SEASON_READY_ALERTS_ENABLED && <SeasonReadyAlert show={details} />}
             </>
           )
         )}

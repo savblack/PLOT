@@ -8,7 +8,7 @@
 // the alerts reason, up front when billing already says Free, otherwise when
 // the insert comes back premium_required.
 //
-// Mobile parity: not shipped on mobile yet (issue 1093).
+// Person alerts are worked out on the device: @plot/core/usePersonAlerts.js.
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useFollowPerson } from '../hooks/useFollowPerson.jsx';
@@ -139,8 +139,8 @@ export function FollowToastView({ name, profilePath, upcoming, onView, onDismiss
   return (
     <div className={`follow-toast follow-toast--${variant}`} role="status" aria-live="polite">
       {image ? <img className="follow-toast-face" src={image} alt="" /> : <span className="follow-toast-face" aria-hidden="true">{name?.charAt(0)}</span>}
-      <span className="follow-toast-message">{P.toast.added(name, upcoming)}</span>
-      <button type="button" className={variant === 'dark' ? 'follow-toast-link' : 'btn btn-secondary btn-sm'} onClick={onView}>{P.toast.view}</button>
+      <span className="follow-toast-message">{FOLLOWS_ENABLED ? P.toast.added(name, upcoming) : P.toast.addedToNotifications(name)}</span>
+      {FOLLOWS_ENABLED && <button type="button" className={variant === 'dark' ? 'follow-toast-link' : 'btn btn-secondary btn-sm'} onClick={onView}>{P.toast.view}</button>}
       <button type="button" className="follow-toast-close" aria-label={P.toast.dismiss} onClick={onDismiss}>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
       </button>

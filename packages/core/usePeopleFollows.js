@@ -4,6 +4,9 @@ import { callAuthenticatedFunction } from './functions.js';
 import { alertWriteError } from './usePremiumAlerts.js';
 import { shiftDay } from './peopleFeed.js';
 import { readAllPages } from './pagedRead.js';
+import { getConfig } from './config.js';
+import { FAILED_ACTIONS, reportActionFailure } from './actionFailures.js';
+import { FOLLOWS_ENABLED } from './features.js';
 
 /**
  * The people someone follows (person_alerts), shared by every surface that
@@ -133,11 +136,19 @@ export function usePeopleFollows(userId) {
       known_for: person.known_for_department ? String(person.known_for_department).slice(0, 60) : null,
     };
     const { error } = await supabase.from('person_alerts').insert({ user_id: userId, ...row });
-    if (error && error.code !== '23505') return { ok: false, error: alertWriteError(error), upcoming: null };
+    if (error && error.code !== '23505') {
+      const reason = alertWriteError(error);
+      if (reason !== 'premium_required') reportActionFailure(FAILED_ACTIONS.PERSON_FOLLOW, error);
+      return { ok: false, error: reason, upcoming: null };
+    }
+    if (!error) getConfig().onPersonFollow?.({ tmdb_person_id: person.id });
     if (!store.follows.some(f => f.tmdb_person_id === person.id)) {
       setStore({ follows: [...store.follows, { ...row, created_at: new Date().toISOString() }].sort((a, b) => a.name.localeCompare(b.name)) });
     }
-    const upcoming = await refreshPersonFeed(person.id);
+    // people_feed is only read by Your people and its shelves (FOLLOWS_ENABLED).
+    // While they are hidden, nothing asks the server to fill it: person
+    // alerts are worked out on the device (usePersonAlerts.js).
+    const upcoming = FOLLOWS_ENABLED ? await refreshPersonFeed(person.id) : null;
     setStore({ feedVersion: (store.feedVersion ?? 0) + 1 });
     return { ok: true, error: null, upcoming };
   }, [userId]);
@@ -145,7 +156,7 @@ export function usePeopleFollows(userId) {
   const unfollow = useCallback(async (/** @type {number} */ personId) => {
     if (!userId) return false;
     const { error } = await supabase.from('person_alerts').delete().eq('user_id', userId).eq('tmdb_person_id', personId);
-    if (error) return false;
+    if (error) { reportActionFailure(FAILED_ACTIONS.PERSON_UNFOLLOW, error); return false; }
     setStore({ follows: store.follows.filter(f => f.tmdb_person_id !== personId) });
     return true;
   }, [userId]);

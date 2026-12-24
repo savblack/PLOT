@@ -16,7 +16,7 @@ import { upgradeSheetContent } from '../../upgradeSheet.js';
 const SWITCHES = [
   'NEW_RELEASES_PAGE_ENABLED', 'BROWSE_ENABLED',
   'PUBLIC_PROFILES_ENABLED', 'FOLLOWS_ENABLED', 'TOP_FIVE_ENABLED',
-  'PERSON_ALERTS_ENABLED',
+  'SEASON_READY_ALERTS_ENABLED',
 ];
 
 for (const name of SWITCHES) {
@@ -38,6 +38,12 @@ test('talent pages are back on, and search says so', () => {
   assert.equal(features.TALENT_PAGES_ENABLED, true);
   assert.match(SEARCH_PALETTE.placeholder, /people/);
   assert.match(SEARCH_PALETTE.hintBody, /actors and directors/);
+});
+
+test('following people and person alerts are back on (23 Dec 2026), worked out on the device', () => {
+  assert.equal(features.PERSON_ALERTS_ENABLED, true);
+  assert.ok(upgradeSheetContent('alerts'));
+  assert.equal(features.upgradeReasonAllowed('alerts'), 'alerts');
 });
 
 test('Insights is back on', () => {
@@ -65,7 +71,7 @@ test('My Lists has no Top 5 tab', () => {
 });
 
 test('the upgrade sheet cannot open for a hidden feature, and still opens for the rest', () => {
-  for (const reason of ['alerts', 'seasonAlerts']) {
+  for (const reason of ['seasonAlerts']) {
     // Stopped twice: the sheet copy for these was removed with the cuts, and
     // the guard refuses the reason even if copy is ever added back.
     assert.equal(upgradeSheetContent(reason), null, reason);
@@ -77,7 +83,7 @@ test('the upgrade sheet cannot open for a hidden feature, and still opens for th
   assert.equal(features.upgradeReasonAllowed(null), null);
 });
 
-test('notifications about follows, followed people and season-ready alerts are not listed', () => {
+test('notifications about follows, old server person alerts and season-ready alerts are not listed', () => {
   assert.deepEqual(
     [...features.HIDDEN_NOTIFICATION_TYPES].sort(),
     ['follow_accepted', 'follow_request', 'new_follower', 'person_release', 'season_ready'],

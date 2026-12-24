@@ -158,7 +158,8 @@ export function hideFinishingTouches(state, now = Date.now()) {
  * @property {boolean} [showFriends] false drops "follow a friend". Defaults to
  *   FOLLOWS_ENABLED (features.js), so the step goes while follows are hidden
  * @property {boolean} [showPeople] false drops "follow an actor or director".
- *   Defaults to PERSON_ALERTS_ENABLED
+ *   Defaults to PERSON_ALERTS_ENABLED and FOLLOWS_ENABLED: the step's sheet
+ *   and its done line point at Your people, which is still hidden
  */
 
 /**
@@ -171,7 +172,7 @@ export function hideFinishingTouches(state, now = Date.now()) {
  * @param {FinishingTouchSignals} signals
  * @returns {{ steps: FinishingTouchStep[], doneCount: number, total: number, allDone: boolean }}
  */
-export function deriveFinishingTouches({ savedCount = 0, followingCount = 0, importDone = false, peopleCount = 0, progressDone = false, traktImportDone = false, showProgress = true, showFriends = FOLLOWS_ENABLED, showPeople = PERSON_ALERTS_ENABLED }) {
+export function deriveFinishingTouches({ savedCount = 0, followingCount = 0, importDone = false, peopleCount = 0, progressDone = false, traktImportDone = false, showProgress = true, showFriends = FOLLOWS_ENABLED, showPeople = PERSON_ALERTS_ENABLED && FOLLOWS_ENABLED }) {
   /** @type {Record<FinishingTouchId, boolean>} */
   const done = {
     watchlist: savedCount > 0,

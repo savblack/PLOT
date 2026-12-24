@@ -68,6 +68,8 @@ configure({
     track(EVENTS.RATING_SET, { tmdb_id, media_type, value }),
   onFollow: ({ target_user_id, following }) =>
     track(following ? EVENTS.USER_FOLLOWED : EVENTS.USER_UNFOLLOWED, { target_user_id }),
+  onPersonFollow: ({ tmdb_person_id }) =>
+    track(EVENTS.PERSON_FOLLOWED, { tmdb_person_id }),
   onCustomListChange: ({ list_id, action }) =>
     track(action === 'created' ? EVENTS.CUSTOM_LIST_CREATED : EVENTS.CUSTOM_LIST_DELETED, { list_id }),
   onCustomListItemChange: ({ list_id, tmdb_id, media_type, action }) =>

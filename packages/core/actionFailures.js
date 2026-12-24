@@ -57,6 +57,10 @@ export const FAILED_ACTIONS = Object.freeze({
   // "Turn on alerts" on Stage B Home's Get set up card (useHomeSetupAlerts.js).
   HOME_SETUP_ALERTS:       'home_setup_alerts',
   FOLLOW:                  'follow',
+  // Following or unfollowing an actor or director (usePeopleFollows.js).
+  // The Premium refusal is not a failure: it opens the upgrade sheet.
+  PERSON_FOLLOW:           'person_follow',
+  PERSON_UNFOLLOW:         'person_unfollow',
   UNFOLLOW:                'unfollow',
   FOLLOW_REQUEST_DECISION: 'follow_request_decision',
   WATCHLIST_SHARE:         'watchlist_share',

@@ -957,6 +957,20 @@ for Me. Free viewers who try to make one fire `premium_gate_hit` with
 `feature: smart_lists`. Titles saved from a smart list are ordinary
 `watchlist_saved` events.
 
+## Following actors and directors
+
+`person_followed` fires from `packages/core/usePeopleFollows.js` (the one write
+path both apps use, through the `onPersonFollow` seam) once a follow has been
+saved: a new `person_alerts` row. Prop: `tmdb_person_id`. A repeat tap on
+someone already followed, and the Premium refusal, fire nothing; a Free viewer
+who taps Follow opens the upgrade sheet, which sends the gate events with
+reason `alerts` (feature `people_alerts`). Unfollowing fires no event. A failed
+follow or unfollow sends `action_failed` with action `person_follow` or
+`person_unfollow`.
+
+The alerts themselves are worked out on the device (`usePersonAlerts.js`) and
+send no event. Opening one is an ordinary notification open.
+
 ## Custom artwork, Customize Home and pinned shelves
 
 `artwork_changed` fires from `packages/core/useUserArtwork.jsx` after a
@@ -1031,7 +1045,7 @@ covered once. Properties:
 
 | Prop | Meaning |
 |---|---|
-| `action` | What failed: `watchlist_save`, `mark_watched`, `rating_set`, `review_save`, `review_clear`, `private_note_save`, `history_update`, `history_remove`, `custom_list_create`/`_rename`/`_delete`/`_visibility`, `smart_list_update`, `list_item_add`/`_remove`, `watch_progress`, `home_setup_alerts`, `profile_update`, `follow`, `unfollow`, `follow_request_decision`, `watchlist_share`, `block`, `unblock`, `report`, `saved_comparison_remove`, `undo`, and for Watch together `watch_together_invite`, `_respond`, `_link_accept`, `_session_start`, `_vote`, `list_invite_accept` for joining a collaborative list (unexpected errors only, never the server's Premium or permission answers), and for auth emails that are neither a sign-in nor a signup `password_reset_request` and `confirmation_resend` (`source: signup_bypass` when the backup sender failed; web only until mobile parity lands). Canonical list: `FAILED_ACTIONS`. |
+| `action` | What failed: `watchlist_save`, `mark_watched`, `rating_set`, `review_save`, `review_clear`, `private_note_save`, `history_update`, `history_remove`, `custom_list_create`/`_rename`/`_delete`/`_visibility`, `smart_list_update`, `list_item_add`/`_remove`, `watch_progress`, `home_setup_alerts`, `profile_update`, `follow`, `unfollow`, `person_follow`, `person_unfollow`, `follow_request_decision`, `watchlist_share`, `block`, `unblock`, `report`, `saved_comparison_remove`, `undo`, and for Watch together `watch_together_invite`, `_respond`, `_link_accept`, `_session_start`, `_vote`, `list_invite_accept` for joining a collaborative list (unexpected errors only, never the server's Premium or permission answers), and for auth emails that are neither a sign-in nor a signup `password_reset_request` and `confirmation_resend` (`source: signup_bypass` when the backup sender failed; web only until mobile parity lands). Canonical list: `FAILED_ACTIONS`. |
 | `error_kind` | Coarse bucket: `network`, `auth`, `permission`, `conflict`, `constraint`, `not_found`, `schema`, `timeout`, `server`, `no_data` (no error but no row, e.g. RLS matched nothing), `client_state` (never reached the server), `unknown`. |
 | `error_code` | SQLSTATE or PostgREST code (`42P10`, `42501`, `PGRST116`, …) when present. |
 | `http_status` | When present. |

@@ -196,7 +196,7 @@ export function FollowToastHost() {
     <View pointerEvents="box-none" style={{ position: 'absolute', left: spacing.lg, right: spacing.lg, bottom: tabBarBottom(insets.bottom) + TAB_BAR_HEIGHT + spacing.sm }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.sm, borderRadius: radii.md, backgroundColor: colors.surfaceRaised, borderWidth: 1, borderColor: colors.border }}>
         <PersonFace name={toast.name} path={toast.profilePath} size={36} />
-        <Text style={{ flex: 1, fontFamily: fontFamily.sans, fontSize: fontSize.sm, color: colors.textPrimary }}>{P.toast.added(toast.name, toast.upcoming)}</Text>
+        <Text style={{ flex: 1, fontFamily: fontFamily.sans, fontSize: fontSize.sm, color: colors.textPrimary }}>{FOLLOWS_ENABLED ? P.toast.added(toast.name, toast.upcoming) : P.toast.addedToNotifications(toast.name)}</Text>
         {FOLLOWS_ENABLED && <Button variant="outline" size="sm" label={P.toast.view} onPress={() => { setToast(null); router.push('/(app)/your-people' as Href); }} />}
         <TouchableOpacity onPress={() => setToast(null)} accessibilityRole="button" accessibilityLabel={P.toast.dismiss} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
           <IconClose size={14} color={colors.textMuted} />

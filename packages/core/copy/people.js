@@ -33,6 +33,9 @@ export const PEOPLE = Object.freeze({
     added: (name, count) => !count
       ? `${name} added. New work will show in Your people.`
       : `${name} added. ${count} upcoming ${count === 1 ? 'title is' : 'titles are'} in Your people.`,
+    // While Your people is hidden (FOLLOWS_ENABLED) the toast points at Notifications instead, with no View button.
+    /** @param {string} name */
+    addedToNotifications: (name) => `${name} added. New work will show in Notifications.`,
     view: 'View',
     dismiss: 'Dismiss',
   }),

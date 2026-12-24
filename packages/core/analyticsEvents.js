@@ -297,6 +297,9 @@ export const EVENTS = Object.freeze({
   // "used bulk select" signal, not a removal count to add to those.
   LIST_ITEMS_BULK_REMOVED: 'list_items_bulk_removed',
   USER_FOLLOWED: 'user_followed',
+  // An actor or director followed for alerts about their new work (Premium;
+  // usePeopleFollows.js through the onPersonFollow seam).
+  PERSON_FOLLOWED: 'person_followed',
   // Moderation. Neither is a Tier 2 activation event: blocking and reporting are
   // things a user does when something has gone wrong, not signs of a healthy
   // library, and counting them as engagement would flatter exactly the weeks

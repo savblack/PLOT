@@ -183,6 +183,8 @@ export const ALERT_NOTIFICATIONS = Object.freeze({
     series: 'New series',
     season: 'New season',
     season_ready: 'Whole season ready',
+    // person_work (alerts worked out on the device, personAlerts.js)
+    announced: 'Just announced',
   }),
   untitled: 'A title you follow',
   /** @param {string} kind @param {string} name */
@@ -199,6 +201,9 @@ export const ALERT_NOTIFICATIONS = Object.freeze({
   /** @param {number} season */ season: (season) => ` season ${season}`,
   startsToday: ' starts today',
   /** @param {string} network */ startsTodayOn: (network) => ` starts today on ${network}`,
+  // person_work: the device looks once a day, so these never say "today".
+  outNow: ' is out now',
+  onTheWay: ' is on the way',
   weekly: '. New episodes weekly.',
   /** @param {number} n */ allOut: (n) => `. All ${n} episodes are out.`,
   /** @param {number} season @param {string} services */
@@ -217,6 +222,10 @@ export const ALERT_NOTIFICATIONS = Object.freeze({
 export function alertBadge(n) {
   const A = ALERT_NOTIFICATIONS;
   if (n.type === 'season_ready') return A.badges.season_ready;
+  if (n.type === 'person_work') {
+    const work = n.release_kind === 'announced' ? A.badges.announced : n.media_type === 'tv' ? A.badges.series : A.badges.film;
+    return n.person_name ? A.badge(work, n.person_name) : work;
+  }
   const kind = n.release_kind === 'season' ? A.badges.season
     : n.release_kind === 'premiere' ? A.badges.series
     : A.badges.film;
@@ -230,6 +239,14 @@ export function alertBadge(n) {
  */
 export function alertPhrase(n) {
   const A = ALERT_NOTIFICATIONS;
+  if (n.type === 'person_work') {
+    const name = n.person_name;
+    const who = !name ? ''
+      : n.person_role === 'director' ? A.directedBy(name)
+      : n.person_role === 'creator' ? A.createdBy(name)
+      : A.withPerson(name);
+    return `${who}${n.release_kind === 'announced' ? A.onTheWay : A.outNow}`;
+  }
   if (n.type === 'person_release') {
     const name = n.person_name;
     const who = !name ? ''
