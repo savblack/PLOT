@@ -11,7 +11,9 @@ import { IMPORT_SOURCES, findImportSource } from '@plot/core/onboardingSetup.js'
 import { importJobActive, importJobFinished, importJobStatusLine, importSourceName, importPillFor } from '@plot/core/importJobs.js';
 import { IMPORT_ENTRY_POINTS } from '@plot/core/importPipeline.js';
 import { TRACKING } from '@plot/core/copy/tracking.js';
+import { traktLastSyncedLine, traktSyncSummary } from '@plot/core/traktSync.js';
 import { SETTINGS_VIEW } from '../copy/settingsView.js';
+import { COMMON } from '../copy/common.js';
 import { IMPORT_JOBS } from '../copy/importJobs.js';
 import { useImportStart } from '../hooks/useImportStart.js';
 import { useApp } from '../hooks/useApp.js';
@@ -134,6 +136,13 @@ function SourceDetail({ src, integration, jobs, current, connection, tracking, s
     tracking.control(integration.id, connection?.automatic_enabled ? 'disable_automatic' : 'enable_automatic');
   };
   const connected = src.lane === 'connect' && integration?.status === 'active';
+  const traktSync = src.id === 'trakt' && connected ? start.accounts.trakt : null;
+  const [syncResult, setSyncResult] = useState(null);
+  const syncTrakt = async () => {
+    setSyncResult(null);
+    const result = await traktSync?.sync();
+    if (result && !result.queued) setSyncResult(result);
+  };
   // Until the server list arrives the picker says it is loading, so "Needs a
   // server" never sits above a sheet with nothing to pick.
   const plexPicker = plex && {
@@ -160,7 +169,21 @@ function SourceDetail({ src, integration, jobs, current, connection, tracking, s
         {/* TMDB keeps no connection, so it is never "connected": offer the sign-in again. */}
         {/* Read-only on their free plan: an import would be refused, so none is offered. */}
         {readOnly && <ReadOnlyLine className="ss-foot" text={FREE_PLAN.readOnly.screen} />}
-        {!readOnly && (connected || src.lane === 'upload' || src.id === 'tmdb') && (
+        {/* Trakt: Sync now is the everyday action (new watches and the
+            watchlist, only when pressed). The full background import stays
+            as the second, quieter button. */}
+        {!readOnly && traktSync && (
+          <div className="ss-action">
+            <button type="button" className="onboarding-cta" disabled={!!status.active || traktSync.syncing} onClick={syncTrakt}>
+              {traktSync.syncing ? COMMON.syncing : SETTINGS_VIEW.integrations.syncNow}
+            </button>
+            <p className="ss-hint">{traktLastSyncedLine(traktSync.integration?.last_sync_at)}</p>
+            <p className="ss-hint" role="status">{syncResult ? traktSyncSummary(syncResult) : null}</p>
+            {traktSync.error && <p className="isp-error" role="alert">{traktSync.error}</p>}
+            <button type="button" className="btn btn-secondary btn-sm" disabled={!!status.active || traktSync.syncing} onClick={onImport}>{T.importHistory}</button>
+          </div>
+        )}
+        {!readOnly && !traktSync && (connected || src.lane === 'upload' || src.id === 'tmdb') && (
           <div className="ss-action">
             {connected ? (
               <button type="button" className="onboarding-cta" disabled={!!status.active || (plex && !plex.selected)} onClick={onImport}>
