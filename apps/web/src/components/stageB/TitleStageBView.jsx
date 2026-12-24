@@ -179,6 +179,7 @@ function WhereToWatch({ watch }) {
       {none && !inTheaters && group(T.airsOn, networks)}
       {none && !inTheaters && !networks.length && <p className="tb-watch-none">{T.noOffers(region)}</p>}
       {none && !inTheaters && !networks.length && watch.arrivalAsk}
+      {!none && <p className="tb-watch-source">{T.watchSource}</p>}
     </section>
   );
 }

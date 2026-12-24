@@ -49,7 +49,7 @@ const ROW_LIMIT = 12;
 const catalogCover = (item, small = false) => (small ? coverThumbUrl(item.coverUrl) : item.coverUrl) || null;
 
 /** A book, game, anime or manga in a row of covers: PosterCard's markup, with the catalog's own cover. */
-function CatalogCard({ item, kind, meta, onOpen }) {
+function CatalogCard({ item, meta, onOpen }) {
   const src = catalogCover(item);
   return (
     <li className="hb-card">
@@ -57,7 +57,6 @@ function CatalogCard({ item, kind, meta, onOpen }) {
         <button type="button" className="hb-card-open" onClick={() => onOpen(item)} aria-label={MEDIA.withShown(L.open(item.title), kind)}>
           <span className={`hb-cover${src ? '' : ' hb-cover--bare'}`}>
             {src ? <img src={src} alt="" loading="lazy" /> : <span className="hb-cover-title">{item.title}</span>}
-            {kind && <span className="hb-kind">{kind}</span>}
           </span>
         </button>
       </div>

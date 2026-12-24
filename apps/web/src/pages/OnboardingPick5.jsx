@@ -33,25 +33,18 @@ const MORE_SKELETON_COUNT = 4;
 // Fetch the next stretch this far before the end of the grid comes into view.
 const LOAD_MORE_MARGIN = '800px';
 
-function Tile({ item, status, onPick, onRemove }) {
+function Tile({ item, status, onPick }) {
   const title = item.title || item.name || F.untitled;
   const kind = P.kinds[pickKind(item)];
   return (
     <li className={`p5-tile${status ? ' is-picked' : ''}`}>
-      {/* The artwork is the quick way in: one tap wants it, another takes it back. */}
-      <button
-        type="button"
-        className={`p5-cover${item.poster_path ? '' : ' p5-cover--bare'}`}
-        onClick={() => (status ? onRemove(item) : onPick(item, 'want'))}
-        aria-label={MEDIA.withShown(status ? P.removeLabel(title) : P.wantLabel(title), kind)}
-      >
+      {/* Just the artwork: "Want to watch" and "Seen it" under it are the only saves (Savannah, 24 Dec 2026). */}
+      <div className={`p5-cover${item.poster_path ? '' : ' p5-cover--bare'}`}>
         {/* No poster (search can return one): the title stands in, as on the mockup's covers. */}
         {item.poster_path
           ? <img src={posterUrl(item.poster_path, 'w342')} alt="" loading="lazy" />
           : <span className="p5-cover-title">{title}</span>}
-        <span className="p5-kind">{kind}</span>
-        <span className="p5-badge"><Icon name={status ? 'check' : 'plus'} size={18} strokeWidth={2.25} /></span>
-      </button>
+      </div>
       <p className="p5-caption">{P.caption(title, kind)}</p>
       <div className="p5-actions">
         <button type="button" className="p5-action" aria-pressed={status === 'want'} aria-label={P.wantLabel(title)} onClick={() => onPick(item, 'want')}>{P.want}</button>
@@ -78,11 +71,11 @@ function SkeletonTile() {
  *   onContinue: saves the picks and leaves for Home; there is no later step.
  *   picks: import('@plot/core/onboardingPick5.js').Pick[],
  *   progress: { count: number, remaining: number, ready: boolean },
- *   onPick: (item: any, status: 'want' | 'seen') => void, onRemove: (item: any) => void,
+ *   onPick: (item: any, status: 'want' | 'seen') => void,
  *   importStart: ReturnType<typeof import('../hooks/useImportStart.js').useImportStart>,
  * }} props
  */
-export default function OnboardingPick5({ saving, saveError, onSkip, onContinue, titles, picks, progress, onPick, onRemove, importStart }) {
+export default function OnboardingPick5({ saving, saveError, onSkip, onContinue, titles, picks, progress, onPick, importStart }) {
   // Phones fold the import sources behind one row; desktop always lists them.
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const gridRef = useRef(null);
@@ -179,7 +172,7 @@ export default function OnboardingPick5({ saving, saveError, onSkip, onContinue,
             {titles.loading || (titles.hasQuery && titles.searching && titles.items.length === 0)
               ? Array.from({ length: SKELETON_COUNT }, (_, i) => <SkeletonTile key={i} />)
               : titles.items.map(item => (
-                <Tile key={pickKey(item)} item={item} status={pickStatus(picks, item)} onPick={onPick} onRemove={onRemove} />
+                <Tile key={pickKey(item)} item={item} status={pickStatus(picks, item)} onPick={onPick} />
               ))}
             {titles.loadingMore && Array.from({ length: MORE_SKELETON_COUNT }, (_, i) => <SkeletonTile key={`more-${i}`} />)}
           </ul>

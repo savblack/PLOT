@@ -20,7 +20,7 @@ for (const width of [390, 1440]) {
     });
     page.on('pageerror', error => errors.push(error.message));
     await page.goto('/pricing');
-    await expect(page.getByRole('heading', { name: 'Less deciding. More watching.' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Everything you watch, read, play and listen to.' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Compare every feature' })).toBeVisible();
     await expect(page.getByText(/coming soon/i)).toHaveCount(0);
     await expect(page.getByRole('row', { name: /New episode notifications.*In the app/ })).toBeVisible();

@@ -127,6 +127,15 @@ export const SETTINGS_VIEW = {
     couldNotUpdateEmail: 'Could not update email. Try again.',
   },
 
+  // Shown when the server refuses or fails to delete an account
+  // (packages/core/deleteAccount.js). Each one says the account is still
+  // there, why, and what to do next, instead of the server's own wording.
+  deleteAccountRefused: {
+    billing: 'Your account is still here. We couldn’t cancel your Premium subscription, so we stopped before deleting anything. Please try again in a few minutes. If it happens again, email support@theplot.tv and we’ll take care of it.',
+    server: 'Your account is still here. Something went wrong on our side, so it wasn’t deleted. Please try again in a few minutes. If it happens again, email support@theplot.tv and we’ll delete it for you.',
+    signIn: 'Your sign-in has expired. Please sign in again, then delete your account from Settings.',
+  },
+
   confirm: {
     clearWatchHistoryTitle: 'Clear watch history?',
     clearWatchHistoryMessage: 'This will permanently delete all your watched entries. This cannot be undone.',
@@ -181,9 +190,6 @@ export const SETTINGS_VIEW = {
     traktBlurb: 'One-off history import stays free.',
     simklName: 'Simkl',
     simklBlurb: 'Manually exchange watch history with Simkl',
-    pausedNeedsPremium: 'Paused',
-    syncNeedsPremium: 'Manual imports stay free',
-    syncNeedsPremiumMessage: 'Import watch history yourself. That stays on Free.',
     requestedAccessMessage: (name) => `Requested access: ${name}`,
     requested: 'Requested ✓',
     requestAccess: 'Request access',

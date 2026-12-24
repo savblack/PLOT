@@ -5,8 +5,10 @@ import {
   DELETE_ACCOUNT_NETWORK_ERROR,
   DELETE_ACCOUNT_TIMEOUT_ERROR,
   deleteAccountAndSignOut,
+  deleteAccountRefusalMessage,
   parseDeleteAccountError,
 } from '../../deleteAccount.js';
+import { SETTINGS_VIEW } from '../../copy/settingsView.js';
 
 function createSupabase({
   session = { access_token: 'token-123', expires_at: Math.floor(Date.now() / 1000) + 3600 },
@@ -206,7 +208,9 @@ test('deleteAccountAndSignOut reports a server error with its status and not its
     });
 
     assert.equal(result.ok, false);
-    assert.match(result.error, /history_board/);
+    // The person sees the kind explanation, never the database error.
+    assert.equal(result.error, SETTINGS_VIEW.deleteAccountRefused.server);
+    assert.doesNotMatch(result.error, /history_board/);
     assert.equal(supabase.signOutCallsRef(), 0);
     assert.deepEqual(failures, [{ action: 'account_delete', error_kind: 'server', http_status: 500 }]);
   } finally {
@@ -384,4 +388,54 @@ test('deleteAccountAndSignOut passes the abort signal to fetchImpl', async () =>
 
   assert.ok(receivedSignal instanceof AbortSignal, 'fetchImpl should receive an AbortSignal');
   assert.equal(receivedSignal.aborted, false, 'signal should not be aborted on a successful request');
+});
+
+test('a billing refusal explains the account is still there and what to do', async () => {
+  const supabase = createSupabase();
+  for (const response of [
+    { status: 503, body: { error: 'Could not stop account billing. Please try again.', code: 'billing_cancel_failed' } },
+  ]) {
+    const result = await deleteAccountAndSignOut({
+      supabase,
+      deleteAccountUrl: 'https://example.com/delete-account',
+      confirmationPhrase: 'delete account',
+      fetchImpl: async () => ({
+        ok: false,
+        status: response.status,
+        async json() { return response.body; },
+        async text() { return ''; },
+      }),
+    });
+    assert.deepEqual(result, { ok: false, error: SETTINGS_VIEW.deleteAccountRefused.billing });
+  }
+  assert.equal(supabase.signOutCallsRef(), 0);
+});
+
+test('deleteAccountRefusalMessage asks for a fresh sign-in on 401 and 403', async () => {
+  for (const status of [401, 403]) {
+    const message = await deleteAccountRefusalMessage({
+      status,
+      async json() { return { error: 'Unauthorized' }; },
+      async text() { return ''; },
+    });
+    assert.equal(message, SETTINGS_VIEW.deleteAccountRefused.signIn);
+  }
+});
+
+test('deleteAccountRefusalMessage falls back to the kind server message for an empty body', async () => {
+  const message = await deleteAccountRefusalMessage({
+    status: 502,
+    async json() { throw new Error('not json'); },
+    async text() { return '<html>Bad gateway</html>'; },
+  });
+  assert.equal(message, SETTINGS_VIEW.deleteAccountRefused.server);
+});
+
+test('a bare 503 from the gateway gets the server message, not the billing one', async () => {
+  const message = await deleteAccountRefusalMessage({
+    status: 503,
+    async json() { return { message: 'Service unavailable' }; },
+    async text() { return ''; },
+  });
+  assert.equal(message, SETTINGS_VIEW.deleteAccountRefused.server);
 });

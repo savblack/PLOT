@@ -1,6 +1,6 @@
 // Shim — the nav definition lives in @plot/core so web and mobile read one list.
 import { APP_NAV_ITEMS as CORE_NAV_ITEMS } from '@plot/core/navigation.js';
-import { SIDEBAR_FIXED_FIRST, orderSidebarItems } from '@plot/core/uiPrefs.js';
+import { orderSidebarItems } from '@plot/core/uiPrefs.js';
 
 export * from '@plot/core/navigation.js';
 
@@ -21,5 +21,3 @@ export const sidebarNavItems = (order, _region) => orderSidebarItems(
   SIDEBAR_BASE_ITEMS,
   order,
 );
-/** The items the viewer can move, in their current order (everything but the fixed Search). */
-export const movableSidebarItems = (order, region) => sidebarNavItems(order, region).filter(item => !SIDEBAR_FIXED_FIRST.includes(item.id));

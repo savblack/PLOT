@@ -152,6 +152,8 @@ const router = createBrowserRouter([
       { path: 'calendar', element: wrap(<CalendarStageB />) },
       { path: 'watching', element: <Navigate to="/my-lists" replace /> },
       { path: 'list',     element: <Navigate to="/my-lists" replace /> },
+      // Library's address is /my-lists; someone typing /library gets there too (24 Dec 2026).
+      { path: 'library',  element: <Navigate to="/my-lists" replace /> },
       // History lives inside Library now; its old address keeps working.
       { path: 'history',  element: wrap(<HistoryStageB />) },
       // Insights keeps its own switch. The approved design is the Option A page with its share cards (21 Dec 2026).

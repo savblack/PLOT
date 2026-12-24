@@ -211,7 +211,8 @@ function anilistCover(url) {
   return clean && clean.startsWith("https://s4.anilist.co/") ? clean : null;
 }
 function normalizeAnilistMedia(media) {
-  if (!media || media.isAdult !== false) return null;
+  if (!media || !Array.isArray(media.genres)) return null;
+  if (media.genres.some((g) => typeof g === "string" && g.trim().toLowerCase() === "hentai")) return null;
   const id = Number(media.id);
   if (!Number.isInteger(id) || id < 1) return null;
   const t = media.title || {};

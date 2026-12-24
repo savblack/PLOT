@@ -136,7 +136,7 @@ function AccountCard({ account, action = null }) {
   return (
     <div className="hist-card settings-account-card">
       <div className="settings-account-identity">
-        <Avatar src={avatarUrl} name={initial} size={48} tone="accent" />
+        <Avatar src={avatarUrl} name={initial} size={48} tone="ink" />
         <span className="settings-account-names">
           <span className="settings-account-name">{name || T.page.noName}</span>
           {username && <span className="hist-card-note">@{username}</span>}

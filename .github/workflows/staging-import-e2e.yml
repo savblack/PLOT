@@ -35,7 +35,7 @@ name: Staging import end to end
 
 on:
   schedule:
-    - cron: '40 7 * * *'    # 07:40 UTC daily, after the Staging SQL tests (07:10)
+    - cron: '40 7 * * 1'    # 07:40 UTC Monday, after the Staging SQL tests (07:10)
   workflow_dispatch: {}
   pull_request:
     paths:
