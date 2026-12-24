@@ -1,0 +1,11 @@
+/* WritingBox.jsx: a flat surface box, no border or shadow. In a grid row two
+   boxes stretch to one height, so their buttons line up along the bottom. */
+.writing-box { box-sizing: border-box; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; padding: 12px 16px; border-radius: var(--radius-md); background: var(--surface); }
+.writing-box-head { margin: 0; font-family: var(--font-sans); font-size: 11px; font-weight: 600; line-height: 14px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-secondary); }
+.writing-box-audience { font-weight: 500; }
+.writing-box-text { margin: 0; font-size: 15px; line-height: 22px; color: var(--text-primary); white-space: pre-wrap; overflow-wrap: anywhere; }
+.writing-box-empty { margin: 0; font-size: 15px; line-height: 22px; color: var(--text-muted); }
+/* Compact, never full width, pushed to the bottom of a stretched box. */
+.writing-box-action { margin-top: auto; width: max-content; max-width: 100%; white-space: nowrap; }
+/* A little more room above the button than between the lines. */
+.writing-box-text, .writing-box-empty { margin-bottom: 4px; }

@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { TitleDetailRow, TitleEpisodeRow, TitleKind, TitleOffer, TitleStatus } from '@plot/core/titleStageB.js';
+import { titleWriting } from '@plot/core/titleStageB.js';
 import type { SignupLink } from '@plot/core/signupLinks.js';
 import { TITLE_STAGE_B } from '@plot/core/copy/titleStageB.js';
 import { Palette, alpha, fontFamily, fontSize, palettes, radii, spacing } from '../../lib/tokens';
@@ -103,7 +104,8 @@ export type StatusProps = {
 export function Status({ status, styles, colors }: Common & { status: StatusProps }) {
   const { value, isMovie, readOnly, busy } = status;
   const saved = value === 'want';
-  const seen = value === 'watched' || value === 'dnf';
+  // Which writing buttons show is core's rule, shared with web.
+  const writing = titleWriting({ status: value, readOnly, notesReady: status.note != null });
   return (
     <View style={styles.status}>
       {(value === 'none' || value === 'want') && (!readOnly || saved) ? (
@@ -176,14 +178,14 @@ export function Status({ status, styles, colors }: Common & { status: StatusProp
       ) : null}
 
       {/* Writing: a review once it has been watched, a private note at any time. */}
-      {readOnly || (!seen && status.note == null) ? null : (
+      {!writing.review && !writing.note ? null : (
         <View style={styles.statusActions}>
-          {seen ? (
+          {writing.review ? (
             <TouchableOpacity style={[styles.btn, styles.btnSecondary, styles.btnSm, busy && styles.off]} activeOpacity={0.75} onPress={status.onReview} disabled={busy} accessibilityRole="button" accessibilityState={{ disabled: busy }}>
               <Text style={styles.btnSmText} numberOfLines={1}>{status.hasReview ? T.editReview : T.writeReview}</Text>
             </TouchableOpacity>
           ) : null}
-          {status.note == null ? null : (
+          {!writing.note ? null : (
             <TouchableOpacity style={[styles.btn, styles.btnSecondary, styles.btnSm]} activeOpacity={0.75} onPress={status.onNote} accessibilityRole="button">
               <Text style={styles.btnSmText} numberOfLines={1}>{status.note ? T.editNote : T.addNote}</Text>
             </TouchableOpacity>

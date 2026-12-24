@@ -20,8 +20,8 @@
  *
  * Brought back from MediaPanel on 22 Dec 2026 (they were not meant to go): the
  * trailer, the grid of episode ratings, the private note, and the streaming
- * and episode alert cards. The trailer and the private note are not on web's
- * Stage B page yet. The age rating never left: it is on the facts line
+ * and episode alert cards. Web's Stage B page has the trailer and the private
+ * note too since 24 Dec 2026. The age rating never left: it is on the facts line
  * (titleFacts), which is all MediaPanel's ParentalGuide drew.
  *
  * Left out, as on web: cast and crew, scores and critics' reviews, keywords,

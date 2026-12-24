@@ -21,15 +21,15 @@ test('a book page shows its facts and saves with the first status picked', async
   await expect(statuses.getByRole('radio')).toHaveText(['Want to read', 'Reading', 'Read', 'Paused', "Didn't finish"]);
   await expect(statuses.getByRole('radio', { checked: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Remove from Library' })).toHaveCount(0);
-  await expect(page.getByLabel('Percent read')).toHaveCount(0);
+  await expect(page.getByLabel('Page', { exact: true })).toHaveCount(0);
 
   await statuses.getByRole('radio', { name: 'Want to read' }).click();
   await expect(statuses.getByRole('radio', { name: 'Want to read' })).toBeChecked();
   // Planned: saved, but there is no progress or rating to give yet.
-  await expect(page.getByLabel('Percent read')).toHaveCount(0);
+  await expect(page.getByLabel('Page', { exact: true })).toHaveCount(0);
   await statuses.getByRole('radio', { name: 'Reading' }).click();
   await expect(page.getByRole('radiogroup', { name: 'Your status' })).toBeVisible();
-  await expect(page.getByLabel('Percent read')).toBeVisible();
+  await expect(page.getByLabel('Page', { exact: true })).toBeVisible();
   await expect(page.getByTestId('log').getByRole('listitem')).toHaveText(['status planned', 'status in_progress']);
 
   // "Also as" opens the movie the app already knows.
@@ -40,27 +40,31 @@ test('a book page shows its facts and saves with the first status picked', async
 
 test('progress refuses a bad entry beside the box, and a rating is saved in half stars', async ({ page }) => {
   await page.goto(`${url}?kind=book&saved=1`);
-  const box = page.getByLabel('Percent read');
-  await box.fill('140');
+  const box = page.getByLabel('Page', { exact: true });
+  // A book with a page count asks for the page: "Page [ ] of 476".
+  await expect(page.getByText('of 476', { exact: true })).toBeVisible();
+  await box.fill('500');
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('alert')).toHaveText('Enter a number from 0 to 100.');
+  await expect(page.getByRole('alert')).toHaveText('Enter a page from 0 to 476.');
   await expect(page.getByTestId('log').getByRole('listitem')).toHaveCount(0);
 
-  await box.fill('45');
+  // Page 119 of 476 is stored as the percent the row keeps.
+  await box.fill('119');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('alert')).toHaveCount(0);
-  await expect(page.getByTestId('log').getByRole('listitem')).toHaveText(['progress 45']);
+  await expect(page.getByTestId('log').getByRole('listitem')).toHaveText(['progress 25']);
+  await expect(box).toHaveValue('119');
 
   // The right half of the fourth star is four stars; the same pick again clears it.
   const fourth = page.getByRole('group', { name: 'Rate out of five stars' }).getByRole('button').nth(3);
   const { width, height } = await fourth.boundingBox();
   await fourth.click({ position: { x: width * 0.75, y: height / 2 } });
   await fourth.click({ position: { x: width * 0.75, y: height / 2 } });
-  await expect(page.getByTestId('log').getByRole('listitem')).toHaveText(['progress 45', 'rating 4', 'rating null']);
+  await expect(page.getByTestId('log').getByRole('listitem')).toHaveText(['progress 25', 'rating 4', 'rating null']);
 
   await page.getByRole('button', { name: 'Remove from Library' }).click();
   await expect(page.getByRole('radiogroup', { name: 'Save to your Library as' }).getByRole('radio', { checked: true })).toHaveCount(0);
-  await expect(page.getByLabel('Percent read')).toHaveCount(0);
+  await expect(page.getByLabel('Page', { exact: true })).toHaveCount(0);
 });
 
 test('every kind gets the same poster: a square audiobook cover and a missing game cover fill a 2:3 frame', async ({ page }) => {
