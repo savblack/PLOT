@@ -178,7 +178,7 @@ export const EMAILS = [
         esc('Release dates in your calendar app.'),
       ]),
       button(url('/home', 'lifecycle_premium_welcome', 'cta_button'), 'Open Plot'),
-      p(`${esc("The practical part. You can cancel anytime from Manage subscription in Settings, and you keep Premium until the end of the period you've paid for. Premium charges aren't refundable, and we don't refund partial months or years. If you think you were charged by mistake, email")} <a href="mailto:support@theplot.tv" style="color:#FF88C8!important;font-weight:600;text-decoration:underline;">support@theplot.tv</a> ${esc("within 14 days and we'll look into it. Your consumer-law rights still apply.")}`),
+      p(`${esc("The practical part. You can cancel anytime from Manage subscription in Settings, and you keep Premium until the end of the period you've paid for. We don't refund partial months or years. If you were charged by mistake, or something went wrong, email")} <a href="mailto:support@theplot.tv" style="color:#FF88C8!important;font-weight:600;text-decoration:underline;">support@theplot.tv</a> ${esc("within 14 days and we'll put it right. Payments are handled by Link, Stripe's checkout service, which may also refund a charge directly. Your rights under consumer law are not affected.")}`),
       p(esc('For anything else, just reply to this email. A person will read it.')),
       signOff('Happy tracking,'),
     ].join(''),

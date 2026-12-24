@@ -82,8 +82,9 @@ test('the Premium welcome repeats the pricing page on cancelling and refunds', (
   const text = textOf(emailByKey('premium').body);
   for (const promise of [
     "keep Premium until the end of the period you've paid for",
-    "we don't refund partial months or years",
-    'Your consumer-law rights still apply.',
+    "We don't refund partial months or years.",
+    'may also refund a charge directly',
+    'Your rights under consumer law are not affected',
     'Manage subscription in Settings',
   ]) {
     assert.ok(pricing.includes(promise), `the pricing page no longer says: ${promise}`);
