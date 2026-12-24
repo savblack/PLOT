@@ -52,7 +52,7 @@ const SKIP = [
 
 // The .btn family. Anything else on a <button> that calls itself a button
 // is an ad-hoc style.
-const FAMILY = new Set(['btn', 'btn-primary', 'btn-secondary', 'btn-outline', 'btn-ghost', 'btn-text', 'btn-danger', 'btn-sm']);
+const FAMILY = new Set(['btn', 'btn-primary', 'btn-secondary', 'btn-outline', 'btn-text', 'btn-danger', 'btn-sm']);
 
 // Controls that are not text buttons, so they keep their own class. Each line
 // says what it is. Add to this list only for a control that is not a labelled

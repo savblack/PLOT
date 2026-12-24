@@ -46,6 +46,7 @@
     "migrations:check": "node scripts/check-migration-redefinitions.mjs",
     "migrations:contract": "node scripts/check-migration-contract.mjs",
     "copy:check": "node scripts/check-hardcoded-copy.mjs",
+    "buttons:check": "node scripts/check-buttons.mjs",
     "core:check": "node scripts/check-core-imports.mjs",
     "mobile:deps": "node scripts/check-expo-sdk-deps.mjs",
     "edge:check": "./scripts/check-edge-types.sh",

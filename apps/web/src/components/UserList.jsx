@@ -43,16 +43,10 @@ export function FollowButton({ targetId, isPublic, status: initial = null, viewe
   return (
     <button
       type="button"
+      className="btn btn-outline btn-sm"
+      aria-pressed={!filled}
       onClick={act}
       disabled={busy}
-      style={{
-        flexShrink: 0, minHeight: 34, padding: '0.4rem 0.9rem', borderRadius: 'var(--radius-pill)',
-        fontSize: '0.82rem', fontWeight: 600, cursor: busy ? 'default' : 'pointer',
-        background: 'transparent',
-        border: filled ? '0.75px solid var(--text-primary)' : '0.75px solid var(--border)',
-        color: filled ? 'var(--text-primary)' : 'var(--text-secondary)',
-        opacity: busy ? 0.6 : 1,
-      }}
     >
       {label}
     </button>
