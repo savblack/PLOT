@@ -223,7 +223,6 @@ function ProviderChip({ offer, yours = false, logo, link, onSignup }) {
       <span className="tb-provider-mark">{src ? <img src={src} alt="" loading="lazy" /> : <span aria-hidden="true">{offer.providerName.charAt(0).toUpperCase()}</span>}</span>
       <span>{offer.providerName}</span>
       {yours && <span className="tb-provider-note">{T.included}</span>}
-      {link && <Icon name="arrowRight" size={12} />}
     </>
   );
   const className = `tb-provider${yours ? ' tb-provider--yours' : ''}`;
@@ -251,7 +250,6 @@ function WhereToWatch({ watch }) {
     </div>
   );
   const none = !yours.length && !others.length && !rentBuy.length;
-  const earns = [...yours, ...others, ...rentBuy].some(offer => signupFor?.(offer));
   return (
     <section className="tb-watch" aria-labelledby="tb-watch-title">
       <h2 id="tb-watch-title" className="tb-watch-title">{T.whereToWatch}</h2>
@@ -262,7 +260,7 @@ function WhereToWatch({ watch }) {
       {none && !inTheaters && group(T.airsOn, networks)}
       {none && !inTheaters && !networks.length && <p className="tb-watch-none">{T.noOffers(region)}</p>}
       {none && !inTheaters && !networks.length && watch.arrivalAsk}
-      {!none && <p className="tb-watch-source">{T.watchSource}{earns && ` ${T.affiliateNote}`}</p>}
+      {!none && <p className="tb-watch-source">{T.watchSource}</p>}
     </section>
   );
 }

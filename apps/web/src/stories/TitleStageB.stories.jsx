@@ -9,6 +9,9 @@ import {
 import { nextRating } from '@plot/core/ratings.js';
 import EpisodeAlertsView from '../components/EpisodeAlertsView.jsx';
 import { StreamingArrivalAskView } from '../components/StreamingArrivalAsk.jsx';
+import ConfirmModal from '../components/ConfirmModal.jsx';
+import { AFFILIATE_LEAVE } from '@plot/core/copy/affiliateLeave.js';
+import { COMMON } from '@plot/core/copy/common.js';
 import { figma } from './figma.js';
 
 // The title page for a movie, a show and an anime. Everything is
@@ -65,6 +68,7 @@ function Preview({ details = FILM, mediaType = 'movie', start = {}, state = 'rea
   const [listsOpen, setListsOpen] = useState(false);
   const [onLists, setOnLists] = useState(() => new Set());
   const [noteOpened, setNoteOpened] = useState(false);
+  const [leaving, setLeaving] = useState(null);
   const isMovie = mediaType === 'movie';
   const seasons = isMovie ? [] : titleSeasonNumbers(details);
   const shownSeason = season ?? progress?.current_season ?? seasons[0];
@@ -122,8 +126,8 @@ function Preview({ details = FILM, mediaType = 'movie', start = {}, state = 'rea
         watch={{
           ...splitTitleOffers(noOffers ? [] : OFFERS, services), networks: [], inTheaters: false, region: 'the United States',
           arrivalAsk: noOffers ? <StreamingArrivalAskView armed={false} busy={false} failed={false} onAsk={() => {}} /> : null,
-          // One made-up service with an affiliate sign-up link, for the commission line.
-          ...(withSignup ? { signupFor: (o) => (o.providerId === -12 ? { service: o.providerName, via: null, opens: o.providerName, url: '#' } : null), onSignup: () => {} } : {}),
+          // One made-up service with an affiliate sign-up link: its chip asks before leaving.
+          ...(withSignup ? { signupFor: (o) => (o.providerId === -12 ? { service: o.providerName, via: null, opens: o.providerName, url: '#' } : null), onSignup: (_o, link) => setLeaving(link) } : {}),
         }}
         alerts={withAlerts ? (
           <EpisodeAlertsView
@@ -158,6 +162,16 @@ function Preview({ details = FILM, mediaType = 'movie', start = {}, state = 'rea
           lists={[{ id: 'a', name: 'Rainy day' }, { id: 'b', name: 'With friends' }].map(list => ({ ...list, on: onLists.has(list.id) }))}
           onToggle={(list) => setOnLists(now => { const next = new Set(now); if (next.has(list.id)) next.delete(list.id); else next.add(list.id); return next; })}
           onClose={() => setListsOpen(false)}
+        />
+      )}
+      {/* The same pop-up TitleStageB.jsx opens; Continue would open the link. */}
+      {leaving && (
+        <ConfirmModal
+          title={AFFILIATE_LEAVE.title(leaving.opens)}
+          message={AFFILIATE_LEAVE.message}
+          confirmLabel={COMMON.continue}
+          onConfirm={() => setOpened(`left for ${leaving.opens}`)}
+          onClose={() => setLeaving(null)}
         />
       )}
       {/* What the app would do next: open another title, or go back. */}
@@ -209,18 +223,34 @@ export const WatchCredits = {
   render: () => <Preview />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    // JustWatch is credited under Where to watch; no commission line without a sign-up link.
+    // JustWatch is credited under Where to watch.
     await expect(canvas.getByText(T.watchSource)).toBeInTheDocument();
-    await expect(canvas.queryByText(T.affiliateNote, { exact: false })).toBeNull();
   },
 };
 
-export const WatchCreditsWithSignupLink = {
+export const SignupLinkAsksFirst = {
   tags: ['interaction-test'],
   render: () => <Preview withSignup />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText(`${T.watchSource} ${T.affiliateNote}`)).toBeInTheDocument();
+    const body = within(canvasElement.ownerDocument.body);
+    // The commission note sits in the pop-up, not under Where to watch.
+    await expect(canvas.getByText(T.watchSource)).toBeInTheDocument();
+    await expect(canvas.queryByText(AFFILIATE_LEAVE.message)).toBeNull();
+    // Every chip looks the same: no arrow on the one that links out.
+    const chip = canvas.getByRole('button', { name: T.signUpChip('Brook') });
+    await expect(chip.querySelector('svg')).toBeNull();
+    await userEvent.click(chip);
+    const dialog = await body.findByRole('dialog', { name: AFFILIATE_LEAVE.title('Brook') });
+    await expect(within(dialog).getByText(AFFILIATE_LEAVE.message)).toBeInTheDocument();
+    await expect(within(dialog).getByRole('button', { name: COMMON.continue })).toBeInTheDocument();
+    // Escape closes it without leaving, and focus goes back to the chip.
+    await userEvent.keyboard('{Escape}');
+    await expect(body.queryByRole('dialog')).toBeNull();
+    await expect(chip).toHaveFocus();
+    await userEvent.click(chip);
+    await userEvent.click(within(await body.findByRole('dialog')).getByRole('button', { name: COMMON.continue }));
+    await expect(canvas.getByRole('status')).toHaveTextContent('left for Brook');
   },
 };
 

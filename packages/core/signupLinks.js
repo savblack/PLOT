@@ -1,9 +1,8 @@
 /**
  * Affiliate sign-up links for streaming services. Tapping a Where to watch
- * chip for a service this module has a link for opens a "Sign up for
- * <service>" pop-up in place of the JustWatch page. The pop-up also has an
- * "Open <service>" button that goes where the chip used to, for people who
- * already have it.
+ * chip for a service this module has a link for opens a "Leaving Plot for
+ * <service>" pop-up (copy/affiliateLeave.js) that says Plot may earn a
+ * commission; Continue opens the link. Every other chip is a plain label.
  *
  * A sign-up link goes to the service's own sign-up page, never to a title, so
  * it cannot open the wrong film. It is offered on every chip of that service,

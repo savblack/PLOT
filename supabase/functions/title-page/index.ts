@@ -29,7 +29,7 @@ import { parseKeepHint } from '../_shared/titleKeepList.ts';
 import { reportError } from '../_shared/posthogLog.ts';
 import { renderTitlesSitemap, stripAdultFromSitemapXml } from '../_shared/titleSitemap.js';
 import { adultTitleReason, tmdbKeywordNames } from '../_shared/adultTitles.js';
-import { signupLinkFor } from '../_shared/signupLinks.generated.js';
+import { AFFILIATE_LEAVE, COMMON, signupLinkFor } from '../_shared/signupLinks.generated.js';
 import type { PlotContent } from '../_shared/titlePlotContent.ts';
 import { callerAllowed, callerRefused } from './callerSecret.ts';
 
@@ -86,8 +86,8 @@ ${head}
 <link rel="preload" href="${SITE}/fonts/DMSans-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="${SITE}/fonts/Gabarito-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${SITE}/_partials/footer.css">
-<link rel="stylesheet" href="${SITE}/title-page.css?v=9037bfcb640f">
-<script defer src="${SITE}/title-page.js?v=4adbdf2cdadf"></script>
+<link rel="stylesheet" href="${SITE}/title-page.css?v=a57c464ad75d">
+<script defer src="${SITE}/title-page.js?v=8699f8f378e7"></script>
 </head>
 <body>
 <nav class="topnav" id="topnav">
@@ -150,8 +150,11 @@ const AD_TIER = /\s+(?:free|standard|basic|premium)?\s*with\s+ads$/i;
 // service Plot has an approved affiliate sign-up link for in this region
 // (packages/core/signupLinks.js, bundled into _shared): that pill is a link to
 // it. Which services are listed, and their order, never changes.
-// When any pill on the card is such a link, the card foot says Plot may earn
-// from it (SUH-677 item 7; the Terms carry the full disclosure).
+// Clicking that pill opens a pop-up first (leaveDialog below, run by
+// apps/website/title-page.js) that says Plot may earn a commission and that the
+// price stays the same: the disclosure sits at the point of the click (Savannah,
+// 24 Dec 2026; SUH-677 item 7; the Terms carry the full disclosure). No pill
+// has an arrow, so every pill looks the same.
 // `withAds` marks TMDB's ad-supported bucket; an ad tier's own name sets it too.
 // The data-* attributes are read by the click event in apps/website/title-page.js.
 const provChip = (p: Prov, region: string, withAds = false) => {
@@ -162,8 +165,21 @@ const provChip = (p: Prov, region: string, withAds = false) => {
   const tier = ads ? ' <span class="prov-tier">with ads</span>' : '';
   const signup = signupLinkFor({ offer: p, region });
   if (!signup) return `<span class="prov">${logo}<span>${esc(name)}${tier}</span></span>`;
-  return `<a class="prov prov-link" href="${esc(signup.url)}" target="_blank" rel="noopener nofollow sponsored" data-signup-service="${esc(signup.service)}" data-provider-id="${signup.providerId}" data-region="${esc(region)}">${logo}<span>${esc(name)}${tier}</span><svg class="prov-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg><span class="sr-only"> (opens in a new tab)</span></a>`;
+  return `<a class="prov prov-link" href="${esc(signup.url)}" target="_blank" rel="noopener nofollow sponsored" aria-haspopup="dialog" data-leave-title="${esc(AFFILIATE_LEAVE.title(signup.opens))}" data-signup-service="${esc(signup.service)}" data-provider-id="${signup.providerId}" data-region="${esc(region)}">${logo}<span>${esc(name)}${tier}</span></a>`;
 };
+
+// The pop-up an affiliate pill opens before leaving Plot, once per page. The
+// same words as the apps (copy/affiliateLeave.js, through the sign-up links
+// bundle). title-page.js fills in the title and the Continue link from the
+// pill that was clicked; without that script the pill is a plain link.
+const leaveDialog = () => `<dialog class="leave" id="leave-dialog" aria-labelledby="leave-title" aria-describedby="leave-msg">
+    <h2 class="leave-title" id="leave-title"></h2>
+    <p class="leave-msg" id="leave-msg">${esc(AFFILIATE_LEAVE.message)}</p>
+    <div class="leave-actions">
+      <button type="button" class="leave-cancel">${esc(COMMON.cancel)}</button>
+      <a class="cta leave-go" href="#" target="_blank" rel="noopener nofollow sponsored">${esc(COMMON.continue)}<span class="sr-only"> (opens in a new tab)</span></a>
+    </div>
+  </dialog>`;
 
 // The sitemap lists keep-list pages only (active, non-adult). No live TMDB
 // trending add-ons. Built once a day by pg_cron (run_title_sitemap_refresh,
@@ -609,12 +625,11 @@ Deno.serve(async (req) => {
         : '',
     ].filter(Boolean).join('');
     const earns = [...streaming, ...rentBuy].some((p) => signupLinkFor({ offer: p, region }));
-    const earnsNote = earns ? ' Plot may earn a commission when you sign up through a linked service.' : '';
     watchBody = `<div class="watch">${rows}</div>
   <div class="card-foot">
-    <span class="src">Availability from JustWatch via TMDB. Changes over time.${earnsNote}</span>
+    <span class="src">Availability from JustWatch via TMDB. Changes over time.</span>
     <a class="cta" href="${esc(saveHref)}" data-cta="title_save"><span class="cta-control-copy">Save to your Plot</span><span class="cta-test-copy">Save to your watchlist.</span></a>
-  </div>`;
+  </div>${earns ? `\n  ${leaveDialog()}` : ''}`;
   } else if (inCinemas) {
     watchBody = `<div class="answer">
     <div class="answer-text" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">

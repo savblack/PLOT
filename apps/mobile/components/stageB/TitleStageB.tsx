@@ -33,7 +33,7 @@
  * not offered it.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Linking, PanResponder, ScrollView, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
+import { Alert, Animated, Easing, Linking, PanResponder, ScrollView, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, type Href } from 'expo-router';
 import { tmdb, getTmdbRegion } from '@plot/core/tmdb.js';
@@ -63,6 +63,8 @@ import {
 } from '@plot/core/titleStageB.js';
 import { TITLE_STAGE_B } from '@plot/core/copy/titleStageB.js';
 import { MEDIA_PANEL } from '@plot/core/copy/mediaPanel.js';
+import { AFFILIATE_LEAVE } from '@plot/core/copy/affiliateLeave.js';
+import { COMMON } from '@plot/core/copy/common.js';
 import { SHARING } from '@plot/core/copy/sharing.js';
 import { shareLink } from '../../lib/share';
 import { useLinkOutAllowed } from '../../lib/useLinkOutAllowed';
@@ -76,7 +78,6 @@ import AppModal from '../AppModal';
 import BottomSheet from '../BottomSheet';
 import Button, { TextLink } from '../Button';
 import ComposeSheet from '../ComposeSheet';
-import { useDialog } from '../Dialog';
 import { chooseAction } from '../../lib/actionSheet';
 import EpisodeAlertsCard from '../EpisodeAlertsCard';
 import { EpisodeAlertsPromptToast } from '../EpisodeAlertsPrompt';
@@ -252,7 +253,6 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
   const router = useRouter();
   const art = useUserArtwork();
   const follow = useFollowPerson();
-  const { confirm, dialog } = useDialog();
   const isMovie = itemType === 'movie';
   const { details, offers: allOffers, region, certification, state, retry } = useTitleDetails(itemId, itemType);
   const name = details?.title || details?.name || '';
@@ -396,16 +396,21 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
   const offers = useMemo(() => splitTitleOffers(allOffers, services), [allOffers, services]);
   const hasOffers = allOffers.length > 0;
   const networks: TitleOffer[] = useMemo(() => (isMovie || hasOffers ? [] : networksFromDetails(details)), [details, hasOffers, isMovie]);
-  // A chip with a sign-up link asks first, then opens it: MediaPanel's words and event.
-  const openSignup = async (_offer: TitleOffer, link: SignupLink) => {
-    const yes = await confirm({
-      title: MEDIA_PANEL.signUpTitle(link.service, link.via),
-      message: MEDIA_PANEL.signUpMessage(name, link.service, link.via),
-      confirmLabel: MEDIA_PANEL.signUpConfirm,
-    });
-    if (!yes) return;
-    track(EVENTS.SIGNUP_LINK_CLICKED, signupLinkClickProps({ link, tmdbId: itemId, mediaType: itemType, region }));
-    Linking.openURL(link.url).catch(() => {});
+  // A chip with a sign-up link asks first in the system alert, with the
+  // commission note (copy/affiliateLeave.js), then opens it. The event fires on
+  // Continue only, as on web.
+  const openSignup = (_offer: TitleOffer, link: SignupLink) => {
+    Alert.alert(AFFILIATE_LEAVE.title(link.opens), AFFILIATE_LEAVE.message, [
+      { text: COMMON.cancel, style: 'cancel' },
+      {
+        text: COMMON.continue,
+        isPreferred: true,
+        onPress: () => {
+          track(EVENTS.SIGNUP_LINK_CLICKED, signupLinkClickProps({ link, tmdbId: itemId, mediaType: itemType, region }));
+          Linking.openURL(link.url).catch(() => {});
+        },
+      },
+    ]);
   };
 
   // ── More like this ──
@@ -614,7 +619,6 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
       <UndoToast placement="panel" />
       <NoticeToast placement="panel" />
       <EpisodeAlertsPromptToast placement="panel" />
-      {dialog}
 
       {/* Sheets render inside the page's Modal: on iOS a Modal mounted beside one that is showing never presents. */}
       <BottomSheet visible={listsOpen && ready && !screenReadOnly} onClose={() => setListsOpen(false)} title={T.addToList} closeLabel={T.done}>

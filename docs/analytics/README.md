@@ -692,7 +692,7 @@ an approved affiliate program for in the visitor's region
 
 | Event | Fires from | When | Properties |
 |---|---|---|---|
-| `signup_link_clicked` | `apps/website/title-page.js` | An affiliate pill was clicked. It opens in a new tab, so there is no failure to report | the app's `signupLinkClickProps` (`service`, `provider_id`, `tmdb_id`, `media_type`, `region`) plus `source: 'title_page'` |
+| `signup_link_clicked` | `apps/website/title-page.js` | Continue was pressed in the "Leaving Plot for <service>" pop-up an affiliate pill opens (from 24 Dec 2026; before that, the pill click itself). Where the pop-up cannot open, the pill is a plain link and its click counts. It opens in a new tab, so there is no failure to report | the app's `signupLinkClickProps` (`service`, `provider_id`, `tmdb_id`, `media_type`, `region`) plus `source: 'title_page'` |
 
 It is the app's own event, so one chart counts sign-up clicks from the app and
 the site. App events carry no `source`. The event is not in the Tier 1 action,
@@ -1280,7 +1280,7 @@ All events carry `platform` (`web`, `ios`, `android`) automatically.
 | `onboarding_skip_clicked` | Skip on any onboarding step (web and mobile) | `step`, `response_ms` (click to handler return; on mobile this includes the save await), `repeat` (same step within 3 s, a rage-click signal) |
 | `account_delete_started` | The delete request was sent (before the response) | none |
 | `account_delete_failed` | The server refused or the network failed | `reason` (`network`, `timeout`, `auth`, `http_error`), `status` (HTTP status code, present for `auth` and `http_error`) |
-| `signup_link_clicked` | The Sign up button was tapped in the "Sign up for <service>" pop-up that a Where to watch chip opens for a service with a sign-up link (web and iPhone). Shown to everyone on any of that service's chips, rent and buy included. The pop-up's "Open <service>" button sends `watch_link_clicked` instead; opening it is the success, there is no save | `service`, `provider_id`, `tmdb_id`, `media_type`, `region` |
+| `signup_link_clicked` | Continue was tapped in the "Leaving Plot for <service>" pop-up (the Sign up button of the "Sign up for <service>" pop-up before 24 Dec 2026) that a Where to watch chip opens for a service with a sign-up link (web and iPhone). Shown to everyone on any of that service's chips, rent and buy included. The pop-up's "Open <service>" button sends `watch_link_clicked` instead; opening it is the success, there is no save | `service`, `provider_id`, `tmdb_id`, `media_type`, `region` |
 | `keychain_error` | iOS Keychain / Android Keystore failed (mobile only) | `operation` (`read`, `write`), `code` (sanitised errSec code or error name, never the message or stored value) |
 
 ### Gate criteria
