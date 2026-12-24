@@ -64,7 +64,12 @@ interface PersonDetails extends FollowTarget {
 /** Follow as a compact capsule in the navigation bar, beside •••. */
 function PersonFollow({ follow, person }: { follow: ReturnType<typeof useFollowPerson>; person: PersonDetails }) {
   if (!follow.signedIn || !person?.id || !person?.name) return null;
-  return <FollowPill following={follow.isFollowing(person.id)} busy={follow.busyId === person.id} name={person.name} onPress={() => { void follow.toggle(person); }} />;
+  // Wrapped so the nav bar centres it: Button hugs with alignSelf 'flex-start', which sat it 4pt above •••.
+  return (
+    <View>
+      <FollowPill following={follow.isFollowing(person.id)} busy={follow.busyId === person.id} name={person.name} onPress={() => { void follow.toggle(person); }} />
+    </View>
+  );
 }
 
 function CreditCard({ title, image, role, meta, onPress }: {
