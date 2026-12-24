@@ -88,7 +88,7 @@ const styles = `
     transform: translateY(-1px);
   }
 
-  .plot-error-btn-ghost {
+  .plot-error-btn-secondary {
     background: transparent;
     color: var(--text-primary, #f0efe8);
     border: 1px solid var(--border-strong, rgba(240, 239, 232, 0.25));
@@ -101,7 +101,7 @@ const styles = `
     transition: border-color 0.2s, transform 0.2s;
     white-space: nowrap;
   }
-  .plot-error-btn-ghost:hover {
+  .plot-error-btn-secondary:hover {
     border-color: var(--text-secondary, rgba(240, 239, 232, 0.5));
     transform: translateY(-1px);
   }
@@ -119,7 +119,7 @@ function ErrorScreen({ code, title, body, primaryLabel, primaryAction, ghostLabe
         <div className="plot-error-actions">
           <button className="plot-error-btn-primary" onClick={primaryAction}>{primaryLabel}</button>
           {ghostLabel && (
-            <button className="plot-error-btn-ghost" onClick={ghostAction}>{ghostLabel}</button>
+            <button className="plot-error-btn-secondary" onClick={ghostAction}>{ghostLabel}</button>
           )}
         </div>
       </div>

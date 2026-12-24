@@ -1,0 +1,21 @@
+/* Import page. Buttons are the .btn family (styles/app.css); these are the
+   rows and the layout around them. */
+.import-platform-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.import-platform-row:hover { background: var(--surface-sunken); }
+.import-platform-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Sync now and the full import: the primary, then the secondary. */
+.import-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
+.import-action-start { align-self: flex-start; }

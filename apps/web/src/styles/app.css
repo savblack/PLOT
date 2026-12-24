@@ -1115,44 +1115,62 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
   font-family: var(--font-sans);
   -webkit-tap-highlight-color: transparent;
 }
-/* Primary: the brand pink as a fill behind charcoal text. The fill is the one
-   place the pink is spent generously; --accent stays for small text and icons. */
+/* The button system (Savannah, 24 Dec 2026). Five variants, two sizes, one
+   pill; the names come from @plot/core/buttonVariants.js and the rules are in
+   docs/design/shared-design-system.md, "Buttons". scripts/check-buttons.mjs
+   fails the build on a hand-rolled button, so add a variant here rather than
+   a one-off class on a screen.
+
+   Primary: the brand pink as a fill behind charcoal text. One per screen,
+   sheet or dialog. The fill is the one place the pink is spent generously;
+   --accent stays for small text and icons. */
 .btn-primary {
   background: var(--accent-fill);
   color: var(--on-accent-fill);
 }
-.btn-primary:hover { background: var(--accent-fill-hover); }
+.btn-primary:hover:not(:disabled) { background: var(--accent-fill-hover); }
 
+/* Secondary: the deeper cream. Every other action. */
 .btn-secondary {
   background: var(--surface-sunken);
   color: var(--text-primary);
   border: none;
 }
-.btn-secondary:hover { background: var(--border-strong); }
+.btn-secondary:hover:not(:disabled) { background: var(--border-strong); }
 
-.btn-accent {
-  background: var(--accent);
-  color: #fff;
+/* Outline: a line and no fill, only for on/off actions in a row (Follow,
+   alerts, a saved toggle). The on state carries aria-pressed. */
+.btn-outline {
+  background: transparent;
+  color: var(--text-primary);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
 }
-.btn-accent:hover { opacity: 0.88; }
+.btn-outline:hover:not(:disabled) { background: var(--surface-sunken); }
+.btn-outline[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--text-primary); }
 
-.btn-ghost {
+/* Text: no fill, no line, no underline, the same height as its neighbours.
+   Cancel, Not now, a second choice beside a primary. */
+.btn-text {
   background: transparent;
   color: var(--text-secondary);
-  border: 1px solid var(--border);
 }
-.btn-ghost:hover {
-  background: var(--surface-raised);
-  color: var(--text-primary);
-}
+.btn-text:hover:not(:disabled) { background: var(--surface-sunken); color: var(--text-primary); }
 
+/* Danger: the deeper cream with the danger red. Remove, delete, sign out,
+   and the confirming button of an "are you sure?". Never the accent. */
+.btn-danger {
+  background: var(--surface-sunken);
+  color: var(--danger);
+}
+.btn-danger:hover:not(:disabled) { background: var(--danger-dim); }
+
+.btn:disabled { opacity: 0.5; cursor: default; }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Compact: inside rows, cards and dense toolbars. The only other size. */
 .btn-sm {
   padding: 0.38rem 0.8rem;
   font-size: 0.76rem;
-}
-.btn-xs {
-  padding: 0.28rem 0.6rem;
-  font-size: 0.7rem;
 }
 
 .btn svg {
@@ -4491,7 +4509,7 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
     min-height: 44px;
   }
 
-  .btn-xs {
+  .btn-sm {
     min-width: 44px;
   }
 
@@ -4554,12 +4572,6 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
 
   .ep-check-btn {
     flex: 0 0 auto;
-  }
-
-  .list-row-end .btn-xs {
-    min-width: 44px;
-    min-height: 44px;
-    padding: 0;
   }
 
   .sub-tab-btn {

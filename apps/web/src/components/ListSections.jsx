@@ -787,7 +787,7 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
       {...sharedProps}
       headerRight={
         <>
-          {shareable && share && <button type="button" className="btn btn-ghost btn-sm" onClick={() => share(list)}>{shareCopied ? COMMON.copied : COMMON.share}</button>}
+          {shareable && share && <button type="button" className="btn btn-secondary btn-sm" onClick={() => share(list)}>{shareCopied ? COMMON.copied : COMMON.share}</button>}
           {!screenReadOnly && <HeaderIconButton label={`Add item to ${list.name}`} onClick={() => setShowAdd(true)}>
             <PlusIcon />
           </HeaderIconButton>}
@@ -819,8 +819,8 @@ export function CustomListSection({ list, visibleItems, count, customLists, type
             autoFocus
             aria-label={`Rename ${list.name}`}
           />
-          <button className="btn btn-primary btn-xs" onClick={submitRename}>{COMMON.save}</button>
-          <button className="btn btn-ghost btn-xs" onClick={() => setRenaming(false)}>{COMMON.cancel}</button>
+          <button className="btn btn-primary btn-sm" onClick={submitRename}>{COMMON.save}</button>
+          <button className="btn btn-text btn-sm" onClick={() => setRenaming(false)}>{COMMON.cancel}</button>
         </div>
       )}
 

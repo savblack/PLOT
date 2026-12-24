@@ -82,7 +82,7 @@ export default function CollectionPanel({ collectionId, closing, onClose }) {
             <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '1rem' }}>
               {MEDIA_PANEL.couldNotLoadCollection}
             </div>
-            <button className="btn btn-ghost btn-sm" onClick={load}>Retry</button>
+            <button className="btn btn-secondary btn-sm" onClick={load}>Retry</button>
           </div>
         ) : (
           <div className="panel-body">

@@ -57,7 +57,7 @@ function TalentPageContent({ personId }) {
   if (!person && !error) return <div className="tp-page tp-page--loading"><LoadingSpinner /></div>;
   if (error) return (
     <div className="tp-page">
-      <EmptyState title="Couldn’t load talent" body="Check your connection and try again." action={<button className="btn btn-ghost btn-sm" type="button" onClick={() => navigate(-1)}>Go back</button>} />
+      <EmptyState title="Couldn’t load talent" body="Check your connection and try again." action={<button className="btn btn-secondary btn-sm" type="button" onClick={() => navigate(-1)}>Go back</button>} />
     </div>
   );
 

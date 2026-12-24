@@ -128,7 +128,7 @@ export function SelectionBar({ selection, ids, kind, removeOne, undoAction, undo
           <button type="button" className="btn btn-sm list-select-bar-btn list-select-bar-remove" disabled={!count || !idle} onClick={remove}>
             {busy === 'remove' ? S.removing : COMMON.remove}
           </button>
-          <button type="button" className="btn btn-ghost btn-sm list-select-bar-btn" disabled={!idle} onClick={selection.finish}>
+          <button type="button" className="btn btn-secondary btn-sm list-select-bar-btn" disabled={!idle} onClick={selection.finish}>
             {COMMON.done}
           </button>
         </div>

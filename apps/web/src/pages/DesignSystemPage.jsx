@@ -404,22 +404,21 @@ export default function DesignSystemPage() {
         <div className="ds-control-grid">
           <div className="ds-control-card">
             <strong>Action buttons</strong>
-            <p>Primary confirms the main action. Accent is spent only on consequential actions (save, delete, logout) — not general emphasis. Ghost stays quiet. Danger is for destructive confirms only.</p>
+            <p>Five variants, one pill (@plot/core/buttonVariants.js). Primary is the one main action of a screen, sheet or dialog. Secondary is every other action. Outline is only for on/off actions in a row. Text is the quiet choice beside another button. Danger removes, deletes or signs out.</p>
             <div className="ds-button-row">
               <button className="btn btn-primary">Primary</button>
-              <button className="btn btn-accent">Accent</button>
               <button className="btn btn-secondary">Secondary</button>
-              <button className="btn btn-ghost">Ghost</button>
-              <button className="btn ds-btn-danger">Danger</button>
+              <button className="btn btn-outline" aria-pressed="false">Outline</button>
+              <button className="btn btn-text">Text</button>
+              <button className="btn btn-danger">Danger</button>
             </div>
           </div>
           <div className="ds-control-card">
             <strong>Size variants</strong>
-            <p>Default for standalone actions. sm for compact toolbars and inline confirmations. xs for dense list rows and tight badges.</p>
+            <p>Two sizes. Regular for standalone actions; compact (btn-sm) inside rows, cards and dense toolbars.</p>
             <div className="ds-button-row">
-              <button className="btn btn-secondary">Default</button>
-              <button className="btn btn-secondary btn-sm">Small</button>
-              <button className="btn btn-secondary btn-xs">X-Small</button>
+              <button className="btn btn-secondary">Regular</button>
+              <button className="btn btn-secondary btn-sm">Compact</button>
             </div>
           </div>
           <div className="ds-control-card">
@@ -655,7 +654,7 @@ export default function DesignSystemPage() {
                 <PlotLoader tone="dark" />
               </div>
             </div>
-            <button className="btn btn-ghost btn-sm">Refresh</button>
+            <button className="btn btn-secondary btn-sm">Refresh</button>
           </div>
         </div>
       </Section>
@@ -726,16 +725,16 @@ export default function DesignSystemPage() {
                 <p className="ds-modal-title">Save to My List?</p>
                 <p className="ds-modal-message">This title will appear in your saved list.</p>
                 <div className="ds-modal-actions">
-                  <button className="btn btn-secondary ds-modal-btn">Cancel</button>
-                  <button className="btn btn-accent ds-modal-btn">Save</button>
+                  <button className="btn btn-text ds-modal-btn">Cancel</button>
+                  <button className="btn btn-primary ds-modal-btn">Save</button>
                 </div>
               </div>
               <div className="ds-modal-card">
                 <p className="ds-modal-title">Remove from list?</p>
                 <p className="ds-modal-message">This title will be removed from your saved list.</p>
                 <div className="ds-modal-actions">
-                  <button className="btn btn-secondary ds-modal-btn">Cancel</button>
-                  <button className="btn ds-modal-btn ds-btn-danger">Remove</button>
+                  <button className="btn btn-text ds-modal-btn">Cancel</button>
+                  <button className="btn btn-danger ds-modal-btn">Remove</button>
                 </div>
               </div>
             </div>
