@@ -19,6 +19,7 @@ import { importTileState } from '@plot/core/importJobs.js';
 import { getConfig } from '@plot/core/config.js';
 import { PICK_TABS, PICK_TARGET, pickKey, pickKind, pickStatus } from '@plot/core/onboardingPick5.js';
 import { useSeedTileTimer } from '../hooks/useSeedTileTimer.js';
+import { MEDIA } from '@plot/core/copy/media.js';
 import './OnboardingPick5.css';
 
 const F = ONBOARDING_FLOW;
@@ -42,7 +43,7 @@ function Tile({ item, status, onPick, onRemove }) {
         type="button"
         className={`p5-cover${item.poster_path ? '' : ' p5-cover--bare'}`}
         onClick={() => (status ? onRemove(item) : onPick(item, 'want'))}
-        aria-label={status ? P.removeLabel(title) : P.wantLabel(title)}
+        aria-label={MEDIA.withShown(status ? P.removeLabel(title) : P.wantLabel(title), kind)}
       >
         {/* No poster (search can return one): the title stands in, as on the mockup's covers. */}
         {item.poster_path

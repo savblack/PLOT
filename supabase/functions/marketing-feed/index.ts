@@ -1959,7 +1959,7 @@ ${noindex ? '<meta name="robots" content="noindex,follow">\n' : ''}<meta name="d
     const posterPath = r.poster_path || fallback || '';
     const poster = posterPath ? `https://image.tmdb.org/t/p/w185${esc(posterPath)}` : null;
     return `<div class="gt-row">
-      <a href="${esc(titleHref(r.media_type, rid ?? 0, r.title))}" class="gt-art">${poster ? `<img src="${poster}" alt="" loading="lazy">` : '<span class="gt-ph"></span>'}</a>
+      <a href="${esc(titleHref(r.media_type, rid ?? 0, r.title))}" class="gt-art" tabindex="-1" aria-hidden="true">${poster ? `<img src="${poster}" alt="" loading="lazy">` : '<span class="gt-ph"></span>'}</a>
       <span class="gt-text">
         <a href="${esc(titleHref(r.media_type, rid ?? 0, r.title))}" class="gt-name">${esc(r.title)}</a>
         ${note ? `<span class="gt-note">${esc(note)}</span>` : ''}

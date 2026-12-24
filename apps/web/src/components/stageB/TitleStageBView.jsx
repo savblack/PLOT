@@ -16,6 +16,7 @@ import KebabMenu from '../KebabMenu.jsx';
 import ReadOnlyLine from '../ReadOnlyLine.jsx';
 import ResponsiveDialog from '../ResponsiveDialog.jsx';
 import StarIcon from '../StarIcon.jsx';
+import { MEDIA } from '@plot/core/copy/media.js';
 import './TitleStageB.css';
 
 const T = TITLE_STAGE_B;
@@ -268,7 +269,7 @@ function Similar({ similar }) {
           return (
             <li key={`${item.media_type}-${item.id}`} className="tb-card">
               <div className="tb-card-art">
-                <button type="button" className={`tb-cover${item.poster ? '' : ' tb-cover--bare'}`} onClick={() => similar.onOpen(item)} aria-label={T.open(item.title)}>
+                <button type="button" className={`tb-cover${item.poster ? '' : ' tb-cover--bare'}`} onClick={() => similar.onOpen(item)} aria-label={MEDIA.withShown(T.open(item.title), T.kinds[item.kind])}>
                   {item.poster ? <img src={item.poster} alt="" loading="lazy" /> : <span className="tb-cover-title">{item.title}</span>}
                   <span className="tb-cover-kind">{T.kinds[item.kind]}</span>
                 </button>

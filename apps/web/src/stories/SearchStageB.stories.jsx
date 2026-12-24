@@ -16,6 +16,8 @@ import { figma } from './figma.js';
 // shows its title the way the Figma placeholders do. Nothing is saved and
 // nothing is fetched: "searching" here is a plain contains-match.
 const S = SEARCH_STAGE_B;
+// A card or row is named "Open X", then the words it also shows ("Open X, Movie, 2023"; WCAG 2.5.3).
+const opens = (title) => new RegExp(`^${S.open(title).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(,|$)`);
 const noArt = () => null;
 const movie = (i, title, year = '2023') => ({ id: -i, media_type: 'movie', title, poster_path: null, genre_ids: [18], original_language: 'en', release_date: `${year}-01-01` });
 const show = (i, title, year = '2022') => ({ id: -i, media_type: 'tv', title, poster_path: null, genre_ids: [9648], original_language: 'en', first_air_date: `${year}-01-01` });
@@ -120,12 +122,12 @@ export const ReadOnlyHidesSaving = {
   render: () => <Preview readOnly />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('button', { name: S.open('Dark Harbor') })).toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: opens('Dark Harbor') })).toBeInTheDocument();
     await expect(canvas.queryByRole('button', { name: S.save('Dark Harbor') })).toBeNull();
     await expect(canvas.getByRole('link', { name: PLANS_PAGE.goPremium.plain })).toBeInTheDocument();
     await userEvent.type(canvas.getByRole('searchbox'), 'dark');
-    await expect(canvas.getByRole('button', { name: S.open('The Dark Hour') })).toBeInTheDocument();
-    await expect(canvas.queryByRole('button', { name: S.save('The Dark Hour') })).toBeNull();
+    await expect(canvas.getByRole('button', { name: opens('The Dark Hour') })).toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: S.wantLabel('The Dark Hour') })).toBeNull();
     await expect(canvas.queryByRole('button', { name: S.more('The Dark Hour') })).toBeNull();
     // What is already watched or in progress still says so.
     await expect(canvas.getByText(S.watching)).toBeInTheDocument();
@@ -144,13 +146,13 @@ export const NameOrRequest = {
 
     // A title: its results, and nothing else.
     await type('the lego movie');
-    await expect(canvas.getByRole('button', { name: S.open('The Lego Movie') })).toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: opens('The Lego Movie') })).toBeInTheDocument();
     await expect(canvas.queryByRole('heading', { name: S.matches })).toBeNull();
 
     // A title that also reads as a request ("a scary movie"): the title wins.
     await type('Scary Movie');
-    await expect(canvas.getByRole('button', { name: S.open('Scary Movie') })).toBeInTheDocument();
-    await expect(canvas.getByRole('button', { name: S.open('Scary Movie 2') })).toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: opens('Scary Movie') })).toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: opens('Scary Movie 2') })).toBeInTheDocument();
     await expect(canvas.queryByRole('heading', { name: S.matches })).toBeNull();
 
     // A full sentence: the titles that fit go first, the name results after.
@@ -158,8 +160,8 @@ export const NameOrRequest = {
     const matches = canvas.getByRole('heading', { name: S.matches });
     const byName = canvas.getByRole('heading', { name: S.byName });
     await expect(matches.compareDocumentPosition(byName) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    await expect(canvas.getByRole('button', { name: S.open('Two Left Feet') })).toBeInTheDocument();
-    await expect(canvas.getByRole('button', { name: S.open('American Movie') })).toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: opens('Two Left Feet') })).toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: opens('American Movie') })).toBeInTheDocument();
 
     // A vague sentence the rules cannot read enough of: nothing extra, and no
     // line saying so.
@@ -176,12 +178,12 @@ export const BrowseByKind = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('heading', { name: S.trending })).toBeInTheDocument();
-    await expect(canvas.getByRole('button', { name: S.open('Dark Harbor') })).toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: opens('Dark Harbor') })).toBeInTheDocument();
     // A "Browse by media" tile is the same choice as its chip.
     await userEvent.click(canvas.getByRole('button', { name: S.kinds.anime, pressed: false }));
     await expect(canvas.getByRole('radio', { name: S.kinds.anime })).toBeChecked();
-    await expect(canvas.queryByRole('button', { name: S.open('Dark Harbor') })).toBeNull();
-    await expect(canvas.getByRole('button', { name: S.open('Paper Lanterns') })).toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: opens('Dark Harbor') })).toBeNull();
+    await expect(canvas.getByRole('button', { name: opens('Paper Lanterns') })).toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: S.save('Paper Lanterns') }));
     await expect(canvas.getByRole('button', { name: S.unsave('Paper Lanterns') })).toHaveAttribute('aria-pressed', 'true');
   },
@@ -199,14 +201,14 @@ export const SearchAndSave = {
     await expect(canvas.getByText('2017 · Mystery')).toBeInTheDocument();
     await expect(canvas.getByText(S.watching)).toBeInTheDocument();
     await expect(canvas.getByText(S.watched)).toBeInTheDocument();
-    await userEvent.click(canvas.getByRole('button', { name: S.save('The Dark Hour') }));
-    await expect(canvas.getByRole('button', { name: S.unsave('The Dark Hour') })).toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: S.wantLabel('The Dark Hour'), pressed: false }));
+    await expect(canvas.getByRole('button', { name: S.wantLabel('The Dark Hour') })).toHaveAttribute('aria-pressed', 'true');
     // The menu marks a title as seen.
     await userEvent.click(canvas.getByRole('button', { name: S.more('The Dark Hour') }));
     await userEvent.click(canvas.getByRole('button', { name: S.seen }));
     await expect(canvas.getAllByText(S.watched)).toHaveLength(2);
     await userEvent.click(canvas.getByRole('radio', { name: S.kindCount(S.kinds.anime, 1) }));
-    await expect(canvas.queryByRole('button', { name: S.open('The Dark Hour') })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: opens('The Dark Hour') })).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: S.clear }));
     await expect(canvas.getByRole('heading', { name: S.trending })).toBeInTheDocument();
   },

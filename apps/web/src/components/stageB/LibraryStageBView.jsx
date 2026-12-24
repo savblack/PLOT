@@ -54,7 +54,7 @@ function CatalogCard({ item, kind, meta, onOpen }) {
   return (
     <li className="hb-card">
       <div className="hb-card-art">
-        <button type="button" className="hb-card-open" onClick={() => onOpen(item)} aria-label={L.open(item.title)}>
+        <button type="button" className="hb-card-open" onClick={() => onOpen(item)} aria-label={MEDIA.withShown(L.open(item.title), kind)}>
           <span className={`hb-cover${src ? '' : ' hb-cover--bare'}`}>
             {src ? <img src={src} alt="" loading="lazy" /> : <span className="hb-cover-title">{item.title}</span>}
             {kind && <span className="hb-kind">{kind}</span>}
@@ -78,10 +78,11 @@ function Item({ item, view, canUnsave, onOpen, onUnsave, art }) {
   if (view === 'list') {
     return (
       <li className="lb-row">
-        <button type="button" className="lb-row-main" onClick={() => onOpen(item)} aria-label={L.open(item.title)}>
+        <button type="button" className="lb-row-main" onClick={() => onOpen(item)} aria-label={MEDIA.withShown(L.open(item.title), meta)}>
           <span className="lb-thumb">{path && <img src={path} alt="" loading="lazy" />}</span>
           <span className="lb-row-text">
-            <span className="lb-row-title">{item.title}</span>
+            {/* The space keeps the title and meta apart when read as one string; flex layout does not draw it. */}
+            <span className="lb-row-title">{item.title}</span>{' '}
             <span className="lb-row-meta">{meta}</span>
           </span>
         </button>
@@ -106,7 +107,7 @@ function Item({ item, view, canUnsave, onOpen, onUnsave, art }) {
 function ListCard({ card, onOpen, art }) {
   return (
     <li className="lb-listcard">
-      <button type="button" onClick={() => onOpen(card)} aria-label={L.openList(card.name)}>
+      <button type="button" onClick={() => onOpen(card)} aria-label={MEDIA.withShown(L.openList(card.name), L.listCount(card.count))}>
         <span className="lb-listcard-covers">
           {[0, 1, 2].map(i => <span key={i}>{art(card.covers[i], 'w185') && <img src={art(card.covers[i], 'w185')} alt="" loading="lazy" />}</span>)}
         </span>
