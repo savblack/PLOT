@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { libraryHistoryPath } from '@plot/core/navigation.js';
+import { libraryHistoryPath, titleForView } from '@plot/core/navigation.js';
 import { useApp } from '../hooks/useApp.js';
 import { useHistory } from '../hooks/useHistory.js';
 import { useHistoryDetails } from '../hooks/useHistoryDetails.js';
@@ -441,6 +441,7 @@ export function InsightsPage({
     return (
       <div className="ins-page">
         {sheets}
+        <h1 className="ins-heading">{titleForView('insights')}</h1>
         <div className="ins-flow">
           <StartCard sources={importSources} onFindTitle={onFindTitle} onImport={onImport} />
           <TypeCard type={SAMPLE_INSIGHTS.type} sample year={year} />
@@ -476,6 +477,7 @@ export function InsightsPage({
   return (
     <div className="ins-page">
       {sheets}
+      <h1 className="ins-heading">{titleForView('insights')}</h1>
       <div className="ins-head">
         <PeriodChips period={period} year={year} onChoose={onPeriod} />
         {detailsLoading && <span className="ins-loading" aria-live="polite">{T.loading}</span>}

@@ -18,19 +18,6 @@
 .auth-covers-item:nth-child(2) { margin-top: -12px; }
 .auth-covers-art { position: relative; aspect-ratio: 2 / 3; border-radius: var(--radius-md); overflow: hidden; background: color-mix(in srgb, var(--text-primary) 8%, transparent); }
 .auth-covers-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.auth-covers-kind {
-  position: absolute;
-  inset: 0 0 auto 0;
-  padding: 12px 12px 28px;
-  /* A scrim so the label reads on any artwork. */
-  background: var(--image-top-scrim);
-  color: var(--image-text-secondary);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 14px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
 .auth-covers-title { margin: 8px 0 0; font-size: 15px; font-weight: 600; line-height: 22px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .auth-covers-meta { margin: 0; font-size: 13px; line-height: 18px; color: var(--text-secondary); }
 

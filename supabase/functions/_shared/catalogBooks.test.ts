@@ -1,9 +1,11 @@
 import { assertEquals, assertRejects } from 'jsr:@std/assert@1';
-import { adultBook, booksByAuthor, lookupIsbns, searchBooks, trendingBooks, writtenBy } from './catalogBooks.ts';
+import { booksByAuthor, lookupIsbns, searchBooks, studyAid, trendingBooks, writtenBy } from './catalogBooks.ts';
 import subjects from './fixtures/openLibrarySubjects.json' with { type: 'json' };
+import searches from './fixtures/openLibrarySearch.json' with { type: 'json' };
 
 // Inline documents stand in for Open Library's answer; nothing names a real work.
-// fixtures/openLibrarySubjects.json holds real works' subjects, read by title only.
+// fixtures/openLibrarySubjects.json and openLibrarySearch.json hold real Open
+// Library answers; their ids are never used as ids.
 const DOCS = { docs: [{ key: '/works/OL1W', title: 'A Test Book', author_name: ['A. Writer'], isbn: ['9780000000002'] }] };
 
 // The suite runs with no permissions (scripts/check-edge-types.sh), and the
@@ -80,46 +82,53 @@ Deno.test('an ISBN lookup is not retried here: the import already retries the ba
   assertEquals(calls, 1);
 });
 
-// Subjects as Open Library gives them (search.json `subject`, 23 Dec 2026).
-const DARK_ROMANCE = ['Dark Romance', 'Romance', 'Dark', 'Spicy', 'Smut', 'Stalker', 'Thriller', 'Fiction, romance, general'];
-const NEW_ADULT = ['Fiction, romance, new adult', 'Romance', 'new adult romance', 'forbidden love', 'dark romance', 'angst'];
-const DYSTOPIA = ['Science fiction', 'Dystopian fiction', 'Young adult fiction', 'Survival', 'Reading Level-Grade 9'];
-const COOKBOOK = ['Cooking', 'Spicy food', 'Cooking (Hot peppers)'];
-const olSubjects = (title: string): string[] => {
-  const work = (subjects.works as Record<string, { subject: string[] }>)[title];
-  if (!work) throw new Error(`no fixture for ${title}`);
-  return work.subject;
+type Doc = { title: string; author_name: string[]; cover_i?: number };
+const searched = (q: string): Doc[] => {
+  const docs = (searches.searches as Record<string, Doc[]>)[q];
+  if (!docs) throw new Error(`no fixture for ${q}`);
+  return docs;
 };
+const aids = (q: string) => searched(q).filter(studyAid).map((d) => d.title);
 
-Deno.test('only a pornography genre tag leaves a book out', () => {
-  assertEquals(adultBook(['Pornographic fiction']), true);
-  assertEquals(adultBook(['Pornographic Novels']), true);
-  assertEquals(adultBook(['Erotic Photography']), false);
-  assertEquals(adultBook(['Pornographic literature -- History and criticism']), false);
-  assertEquals(adultBook([' Pornographic Fiction, American ']), true);
-  assertEquals(adultBook(['porn stories']), true);
-  // A topic, not a genre: Open Library puts it on Ulysses.
-  assertEquals(adultBook(['Pornography']), false);
-  assertEquals(adultBook(['Pornographic films', 'Pornography -- Social aspects']), false);
-  for (const subject of ['Erotica', 'Erotic fiction', 'BDSM', 'Sadomasochism -- Fiction', 'dubcon', 'Smut', 'Spicy', 'Dark Romance', 'Romance, erotic']) {
-    assertEquals(adultBook([subject]), false, subject);
+Deno.test('summaries, study guides and workbooks are told apart from the books they are about', () => {
+  assertEquals(aids('Project Hail Mary'), [
+    'SUMMARY and REVIEW : PROJECT HAIL MARY', "Summary of Andy Weir's Project Hail Mary", 'Summary of Project Hail Mary by Andy Weir',
+    'Summary and Analysis of Project Hail Mary by Andy Weir', 'WorkBook For', 'Study Guide -- The Other Wes Moore by Wes Moore',
+  ]);
+  assertEquals(aids('Atomic Habits'), ['Companion Workbook : Atomic Habits', 'Summary of Atomic Habits by James Clear', 'Summary of Atomic Habits', 'SUMMARY : ATOMIC HABITS']);
+  assertEquals(aids('To Kill a Mockingbird'), ['Cliffsnotes to kill a mockingbird', 'To Kill a Mockingbird']);
+  assertEquals(aids('1984'), ['SparkNotes for 1984 by George Orwell']);
+  assertEquals(aids('It Ends with Us').length, 3);
+  // Real books and their criticism stay: Hamlet itself carries "Study guides" as a subject.
+  for (const q of ['Dune', 'Pride and Prejudice', 'The Great Gatsby', 'Hamlet', 'The Martian', 'Fourth Wing']) assertEquals(aids(q), [], q);
+  for (const q of Object.keys(searches.searches)) {
+    const first = searched(q)[0];
+    assertEquals(studyAid(first), false, `${q}: ${first.title}`);
   }
-  assertEquals(adultBook(DARK_ROMANCE), false);
-  assertEquals(adultBook(NEW_ADULT), false);
-  assertEquals(adultBook(DYSTOPIA), false);
-  assertEquals(adultBook(COOKBOOK), false);
-  assertEquals(adultBook(undefined), false);
-  assertEquals(adultBook([42, null]), false);
+  for (const title of [
+    'The Analysis of Mind', 'Notes on a Scandal', 'A Study in Scarlet', 'The Summer Book', 'Summer of the Monkeys', 'Summary Justice',
+    "The Artist's Way Workbook", 'The Dialectical Behavior Therapy Skills Workbook', 'Trivia',
+  ]) {
+    assertEquals(studyAid({ title, author_name: ['A. Writer'] }), false, title);
+  }
+  assertEquals(studyAid({ title: 'Made-up Novel', author_name: ['Cliffs Notes'] }), true);
+  assertEquals(studyAid({ title: 'Made-up Novel Trivia Quiz Book', author_name: ['A. Writer'] }), true);
+  assertEquals(studyAid(null), false);
 });
 
-Deno.test('every real book but pornography passes', () => {
-  const left = Object.keys(subjects.works).filter((title) => adultBook(olSubjects(title)));
-  assertEquals(left, ['Les 120 Journées de Sodome']);
-  // The ones earlier rules caught, by name.
-  for (const title of [
-    'Lolita', 'The Claiming of Sleeping Beauty', "Beauty's Punishment", 'Fifty Shades of Grey', 'Haunting Adeline',
-    'Twisted Love', 'Fourth Wing', 'A Court of Thorns and Roses', 'It Ends With Us', 'Ulysses', 'Full Dark, No Stars',
-  ]) assertEquals(adultBook(olSubjects(title)), false, title);
+Deno.test('no book is left out for its subjects any more', () => {
+  // Lolita, de Sade, Anne Rice's Sleeping Beauty books and dark romance all stay (24 Dec 2026).
+  const left = Object.entries(subjects.works as Record<string, { author: string }>)
+    .filter(([title, w]) => studyAid({ title, author_name: [w.author] })).map(([title]) => title);
+  assertEquals(left, []);
+});
+
+Deno.test('book search leaves out study aids and puts books without a cover last', async () => {
+  const docs = json({ docs: searched('Project Hail Mary') });
+  const { result } = await withFetch([docs], () => searchBooks('Project Hail Mary'));
+  const books = result as Array<{ title: string; coverUrl: string | null }>;
+  assertEquals(books.map((b) => b.title), ['Project Hail Mary', 'The Martian / Artemis / Project Hail Mary', 'Project Hail Mary', 'Project Hail Mary: A Novel']);
+  assertEquals(books.map((b) => Boolean(b.coverUrl)), [true, false, false, false]);
 });
 
 Deno.test('an author matches by name, not by a shared word', () => {
@@ -159,28 +168,24 @@ Deno.test('more by an author leaves out books by somebody else', async () => {
 const json = (body: unknown) => () => new Response(JSON.stringify(body), { status: 200 });
 const work = (n: number, title: string) => ({ key: `/works/OL${n}W`, title, author_name: ['A. Writer'], cover_i: n });
 
-Deno.test('the weekly list never carries a pornographic book, and fails rather than go out unchecked', async () => {
-  const trending = json({ works: [work(1, 'Made-up Habits'), work(2, 'Made-up Pulp'), work(3, 'Made-up Dark Romance')] });
-  const subjects = json({ docs: [
-    { key: '/works/OL1W', subject: ['Self-help techniques'] },
-    { key: '/works/OL2W', subject: ['Pornographic fiction'] },
-    { key: '/works/OL3W', subject: DARK_ROMANCE },
-  ] });
-  const { result, calls } = await withFetch([trending, subjects], () => trendingBooks(12));
+Deno.test('the weekly list leaves out study aids, in one request, and fails rather than go out empty', async () => {
+  const trending = json({ works: [work(1, 'Made-up Habits'), work(2, 'Summary of Made-up Habits'), work(3, 'Made-up Dark Romance')] });
+  const { result, calls } = await withFetch([trending], () => trendingBooks(12));
   assertEquals((result as Array<{ title: string }>).map((b) => b.title), ['Made-up Habits', 'Made-up Dark Romance']);
-  assertEquals(calls(), 2);
-  await assertRejects(() => withFetch([trending, status(404)], () => trendingBooks(12)).then((r) => r.result));
-  // A quietly short subjects answer is a failure, not an empty shelf kept for hours.
-  await assertRejects(() => withFetch([trending, json({ docs: [] })], () => trendingBooks(12)).then((r) => r.result), Error, 'incomplete');
+  assertEquals(calls(), 1);
+  await assertRejects(() => withFetch([status(404)], () => trendingBooks(12)).then((r) => r.result));
+  await assertRejects(() => withFetch([json({ works: [work(4, 'Made-up Study Guide')] })], () => trendingBooks(12)).then((r) => r.result), Error, 'left nothing');
 });
 
-Deno.test('more by an author leaves out a pornographic book only, book by book', async () => {
+Deno.test('more by an author keeps every book of theirs but a study aid', async () => {
   const docs = json({ docs: [
     { ...work(4, 'Made-up Thriller'), subject: ['Thrillers'] },
     { ...work(5, 'Made-up Erotica'), subject: ['Erotica', 'BDSM'] },
     { ...work(6, 'Made-up Pulp'), subject: ['Pornographic fiction'] },
-    { ...work(7, 'Made-up Dark Romance'), subject: NEW_ADULT },
+    { ...work(7, 'Summary of Made-up Thriller by A. Writer') },
+    { ...work(8, 'Made-up Dark Romance'), subject: ['dark romance'] },
+    { ...work(9, 'Made-up Sixth') }, { ...work(10, 'Made-up Seventh') },
   ] });
   const { result } = await withFetch([docs], () => booksByAuthor('A. Writer', 6));
-  assertEquals((result as Array<{ title: string }>).map((b) => b.title), ['Made-up Thriller', 'Made-up Erotica', 'Made-up Dark Romance']);
+  assertEquals((result as Array<{ title: string }>).map((b) => b.title), ['Made-up Thriller', 'Made-up Erotica', 'Made-up Pulp', 'Made-up Dark Romance', 'Made-up Sixth', 'Made-up Seventh']);
 });

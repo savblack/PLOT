@@ -1,0 +1,973 @@
+{
+  "_note": "Open Library search.json answers (title, author_name, cover_i only) for real searches, fetched 24 Dec 2026, for the study-aid filter tests.",
+  "searches": {
+    "1984": [
+      {
+        "key": "/works/OL1168083W",
+        "title": "1984",
+        "author_name": [
+          "George Orwell"
+        ],
+        "cover_i": 9267242
+      },
+      {
+        "key": "/works/OL1167981W",
+        "title": "Animal Farm / Nineteen Eighty-Four",
+        "author_name": [
+          "George Orwell",
+          "G Orwell"
+        ],
+        "cover_i": 10524365
+      },
+      {
+        "key": "/works/OL11326416W",
+        "title": "1984 (adaptation)",
+        "author_name": [
+          "Michael Dean",
+          "George Orwell"
+        ],
+        "cover_i": 8745958
+      },
+      {
+        "key": "/works/OL14905934W",
+        "title": "SparkNotes for 1984 by George Orwell",
+        "author_name": [
+          "Spark Publishing",
+          "SparkNotes"
+        ],
+        "cover_i": 853463
+      },
+      {
+        "key": "/works/OL1386730W",
+        "title": "1985",
+        "author_name": [
+          "Anthony Burgess",
+          "Anthony Burgess"
+        ],
+        "cover_i": 6640240
+      },
+      {
+        "key": "/works/OL1168186W",
+        "title": "George Orwell's 1984",
+        "author_name": [
+          "Robert Owens"
+        ],
+        "cover_i": 15426399
+      },
+      {
+        "key": "/works/OL51063W",
+        "title": "Brionne",
+        "author_name": [
+          "Louis L'Amour",
+          "Louis L'amour"
+        ],
+        "cover_i": 5298687
+      },
+      {
+        "key": "/works/OL23745689W",
+        "title": "1984",
+        "author_name": [
+          "Fido Nesti"
+        ],
+        "cover_i": 10502178
+      },
+      {
+        "key": "/works/OL15140593W",
+        "title": "George Orwell's 1984",
+        "author_name": [
+          "Ralph A. Ranald"
+        ],
+        "cover_i": 6504344
+      },
+      {
+        "key": "/works/OL1931487W",
+        "title": "George Washington's Breakfast",
+        "author_name": [
+          "Jean Fritz"
+        ],
+        "cover_i": 446320
+      }
+    ],
+    "Project Hail Mary": [
+      {
+        "key": "/works/OL21745884W",
+        "title": "Project Hail Mary",
+        "author_name": [
+          "Andy Weir"
+        ],
+        "cover_i": 11200092
+      },
+      {
+        "key": "/works/OL36735881W",
+        "title": "The Martian / Artemis / Project Hail Mary",
+        "author_name": [
+          "Andy Weir"
+        ]
+      },
+      {
+        "key": "/works/OL25960717W",
+        "title": "SUMMARY and REVIEW : PROJECT HAIL MARY",
+        "author_name": [
+          "Unique Summary"
+        ]
+      },
+      {
+        "key": "/works/OL26086346W",
+        "title": "Summary of Andy Weir's Project Hail Mary",
+        "author_name": [
+          "Irb Media"
+        ]
+      },
+      {
+        "key": "/works/OL27881734W",
+        "title": "Summary of Project Hail Mary by Andy Weir",
+        "author_name": [
+          "Antoine McCallan"
+        ]
+      },
+      {
+        "key": "/works/OL46536819W",
+        "title": "Project Hail Mary",
+        "author_name": []
+      },
+      {
+        "key": "/works/OL45858094W",
+        "title": "Project Hail Mary: A Novel",
+        "author_name": []
+      },
+      {
+        "key": "/works/OL27267403W",
+        "title": "Summary and Analysis of Project Hail Mary by Andy Weir",
+        "author_name": [
+          "Good Reads Publishing"
+        ]
+      },
+      {
+        "key": "/works/OL36171529W",
+        "title": "WorkBook For",
+        "author_name": [
+          "Anis Idire"
+        ]
+      },
+      {
+        "key": "/works/OL21868175W",
+        "title": "Study Guide -- The Other Wes Moore by Wes Moore",
+        "author_name": [
+          "SuperSummary"
+        ],
+        "cover_i": 12366237
+      }
+    ],
+    "Dune": [
+      {
+        "key": "/works/OL893414W",
+        "title": "Dune",
+        "author_name": [
+          "Frank Herbert"
+        ],
+        "cover_i": 11481354
+      },
+      {
+        "key": "/works/OL893461W",
+        "title": "Dune Messiah",
+        "author_name": [
+          "Frank Herbert"
+        ],
+        "cover_i": 980253
+      },
+      {
+        "key": "/works/OL893516W",
+        "title": "Children of Dune",
+        "author_name": [
+          "Frank Herbert"
+        ],
+        "cover_i": 6976407
+      },
+      {
+        "key": "/works/OL893502W",
+        "title": "Heretics of Dune",
+        "author_name": [
+          "Frank Herbert"
+        ],
+        "cover_i": 284530
+      },
+      {
+        "key": "/works/OL893515W",
+        "title": "God Emperor of Dune",
+        "author_name": [
+          "Frank Herbert"
+        ],
+        "cover_i": 6711531
+      },
+      {
+        "key": "/works/OL893508W",
+        "title": "Chapterhouse Dune",
+        "author_name": [
+          "Frank Herbert"
+        ],
+        "cover_i": 5536140
+      },
+      {
+        "key": "/works/OL893444W",
+        "title": "Dune, Dune Messiah, Children of Dune",
+        "author_name": [
+          "Frank Herbert"
+        ],
+        "cover_i": 379932
+      },
+      {
+        "key": "/works/OL19618275W",
+        "title": "Dune",
+        "author_name": [
+          "Brian Herbert",
+          "Kevin J. Anderson"
+        ],
+        "cover_i": 372916
+      },
+      {
+        "key": "/works/OL14961045W",
+        "title": "Sandworms of Dune",
+        "author_name": [
+          "Kevin J. Anderson",
+          "Brian Herbert"
+        ],
+        "cover_i": 524596
+      },
+      {
+        "key": "/works/OL264729W",
+        "title": "Go Ask Alice",
+        "author_name": [
+          "Beatrice Sparks"
+        ],
+        "cover_i": 8749018
+      }
+    ],
+    "Atomic Habits": [
+      {
+        "key": "/works/OL17930368W",
+        "title": "Atomic Habits",
+        "author_name": [
+          "James Clear"
+        ],
+        "cover_i": 12539702
+      },
+      {
+        "key": "/works/OL30048054W",
+        "title": "Companion Workbook : Atomic Habits",
+        "author_name": [
+          "Julie Ann Price"
+        ],
+        "cover_i": 15095106
+      },
+      {
+        "key": "/works/OL25953594W",
+        "title": "Atomic Habits Journal",
+        "author_name": [
+          "Atomic Habit Journal"
+        ],
+        "cover_i": 13315443
+      },
+      {
+        "key": "/works/OL26072826W",
+        "title": "Atomic Habits Daily Journal",
+        "author_name": [
+          "Rondyy Rondyy Roo"
+        ]
+      },
+      {
+        "key": "/works/OL27928969W",
+        "title": "Summary of Atomic Habits by James Clear",
+        "author_name": [
+          "James C. Scott"
+        ],
+        "cover_i": 15095145
+      },
+      {
+        "key": "/works/OL28914058W",
+        "title": "Summary of Atomic Habits",
+        "author_name": [
+          "John Cleverly"
+        ],
+        "cover_i": 15114370
+      },
+      {
+        "key": "/works/OL25567255W",
+        "title": "Atomic Habits",
+        "author_name": [
+          "Phil GRAHAM"
+        ],
+        "cover_i": 15279483
+      },
+      {
+        "key": "/works/OL31027464W",
+        "title": "Atomic Habit Tracker",
+        "author_name": [
+          "FBT"
+        ]
+      },
+      {
+        "key": "/works/OL28963636W",
+        "title": "SUMMARY : ATOMIC HABITS",
+        "author_name": [
+          "Key Notes"
+        ],
+        "cover_i": 13277044
+      },
+      {
+        "key": "/works/OL26022374W",
+        "title": "Atomic Habit",
+        "author_name": [
+          "Nelson Singleton"
+        ]
+      }
+    ],
+    "Pride and Prejudice": [
+      {
+        "key": "/works/OL66554W",
+        "title": "Pride and Prejudice",
+        "author_name": [
+          "Jane Austen"
+        ],
+        "cover_i": 14348537
+      },
+      {
+        "key": "/works/OL15165350W",
+        "title": "Pride and Prejudice",
+        "author_name": [
+          "Jane Austen"
+        ],
+        "cover_i": 13148521
+      },
+      {
+        "key": "/works/OL15093171W",
+        "title": "Pride and Prejudice and Zombies",
+        "author_name": [
+          "Seth Grahame-Smith",
+          "Katherine Kellgren"
+        ],
+        "cover_i": 6260257
+      },
+      {
+        "key": "/works/OL5738118W",
+        "title": "Pride and Prejudice [adaptation]",
+        "author_name": [
+          "Fern Siegel"
+        ],
+        "cover_i": 14348568
+      },
+      {
+        "key": "/works/OL66597W",
+        "title": "Novels (Pride and Prejudice / Sense and Sensibility)",
+        "author_name": [
+          "Jane Austen"
+        ],
+        "cover_i": 12728748
+      },
+      {
+        "key": "/works/OL17737918W",
+        "title": "Pride and Prejudice [adaptation]",
+        "author_name": [
+          "Jane Austen"
+        ],
+        "cover_i": 8094315
+      },
+      {
+        "key": "/works/OL21259954W",
+        "title": "Pride and Prejudice [adaptation]",
+        "author_name": [
+          "Stacy King"
+        ],
+        "cover_i": 11061327
+      },
+      {
+        "key": "/works/OL17356046W",
+        "title": "Eligible",
+        "author_name": [
+          "Curtis Sittenfeld"
+        ],
+        "cover_i": 7433943
+      },
+      {
+        "key": "/works/OL19662884W",
+        "title": "Pride",
+        "author_name": [
+          "Ibi Aanu Zoboi"
+        ],
+        "cover_i": 10312513
+      },
+      {
+        "key": "/works/OL8786477W",
+        "title": "Pride and Prejudice",
+        "author_name": [
+          "Dario Marianelli"
+        ],
+        "cover_i": 766715
+      }
+    ],
+    "The Great Gatsby": [
+      {
+        "key": "/works/OL468431W",
+        "title": "The Great Gatsby",
+        "author_name": [
+          "F. Scott Fitzgerald"
+        ],
+        "cover_i": 10590366
+      },
+      {
+        "key": "/works/OL34381078W",
+        "title": "Great Gatsby",
+        "author_name": [
+          "F. Scott Fitzgerald"
+        ],
+        "cover_i": 14314120
+      },
+      {
+        "key": "/works/OL468517W",
+        "title": "The Great Gatsby / The Last Tycoon",
+        "author_name": [
+          "F. Scott Fitzgerald"
+        ],
+        "cover_i": 8759261
+      },
+      {
+        "key": "/works/OL37629951W",
+        "title": "Great Gatsby",
+        "author_name": [
+          "F. Scott Fitzgerald"
+        ]
+      },
+      {
+        "key": "/works/OL4336529W",
+        "title": "The Great Gatsby",
+        "author_name": [
+          "Stephen Matterson"
+        ],
+        "cover_i": 5348653
+      },
+      {
+        "key": "/works/OL2627398W",
+        "title": "The great Gatsby",
+        "author_name": [
+          "Richard Daniel Lehan"
+        ],
+        "cover_i": 5513762
+      },
+      {
+        "key": "/works/OL19704513W",
+        "title": "Careless people",
+        "author_name": [
+          "Sarah Bartlett Churchwell"
+        ],
+        "cover_i": 9322092
+      },
+      {
+        "key": "/works/OL18557078W",
+        "title": "The great Gatsby, by F. Scott Fitzgerald",
+        "author_name": [
+          "Morris Dickstein"
+        ],
+        "cover_i": 9439720
+      },
+      {
+        "key": "/works/OL15712935W",
+        "title": "F. Scott Fitzgerald's the great Gatsby",
+        "author_name": [
+          "John W. Campbell"
+        ],
+        "cover_i": 6800270
+      },
+      {
+        "key": "/works/OL468451W",
+        "title": "The last tycoon",
+        "author_name": [
+          "F. Scott Fitzgerald"
+        ],
+        "cover_i": 5412044
+      }
+    ],
+    "Hamlet": [
+      {
+        "key": "/works/OL9170454W",
+        "title": "Hamlet",
+        "author_name": [
+          "William Shakespeare"
+        ],
+        "cover_i": 8281954
+      },
+      {
+        "key": "/works/OL1208607W",
+        "title": "What happens in Hamlet",
+        "author_name": [
+          "Wilson, John Dover",
+          "J. D. Wilson",
+          "J. Dover Wilson",
+          "John Dover Wilson",
+          "J D. Wilson"
+        ],
+        "cover_i": 6726253
+      },
+      {
+        "key": "/works/OL1381248W",
+        "title": "Hamlet, revenge!",
+        "author_name": [
+          "J. I. M. Stewart"
+        ],
+        "cover_i": 15224708
+      },
+      {
+        "key": "/works/OL82924W",
+        "title": "The Hamlet",
+        "author_name": [
+          "William Faulkner"
+        ],
+        "cover_i": 9327771
+      },
+      {
+        "key": "/works/OL4504081W",
+        "title": "Hamlet (adaptation)",
+        "author_name": [
+          "William Shakespeare"
+        ],
+        "cover_i": 10078988
+      },
+      {
+        "key": "/works/OL258888W",
+        "title": "Tragedies (Hamlet / King Lear / Macbeth / Othello)",
+        "author_name": [
+          "William Shakespeare"
+        ],
+        "cover_i": 8989754
+      },
+      {
+        "key": "/works/OL116495W",
+        "title": "Hamlet",
+        "author_name": [
+          "Harold Bloom"
+        ],
+        "cover_i": 824096
+      },
+      {
+        "key": "/works/OL1540008W",
+        "title": "Shakespearean Tragedy",
+        "author_name": [
+          "Andrew Cecil Bradley"
+        ],
+        "cover_i": 7010229
+      },
+      {
+        "key": "/works/OL2734330W",
+        "title": "Hamlet - Screenplay, Introduction, and Film Diary",
+        "author_name": [
+          "Kenneth Branagh",
+          "William Shakespeare"
+        ],
+        "cover_i": 6809306
+      },
+      {
+        "key": "/works/OL362081W",
+        "title": "A study of Hamlet, Prince of Denmark",
+        "author_name": [
+          "William Shakespeare"
+        ],
+        "cover_i": 14573031
+      }
+    ],
+    "To Kill a Mockingbird": [
+      {
+        "key": "/works/OL3140822W",
+        "title": "To Kill a Mockingbird",
+        "author_name": [
+          "Harper Lee"
+        ],
+        "cover_i": 14351077
+      },
+      {
+        "key": "/works/OL16491432W",
+        "title": "To Kill a Mockingbird",
+        "author_name": [
+          "Claudia Durst Johnson"
+        ],
+        "cover_i": 8410842
+      },
+      {
+        "key": "/works/OL23215327W",
+        "title": "How to kill a mockingbird",
+        "author_name": [
+          "Bradley Walton"
+        ]
+      },
+      {
+        "key": "/works/OL18648636W",
+        "title": "To kill a mockingbird, by Harper Lee",
+        "author_name": [
+          "Donald R. Noble"
+        ],
+        "cover_i": 12772598
+      },
+      {
+        "key": "/works/OL8513578W",
+        "title": "To kill a mocking bird, notes",
+        "author_name": [
+          "Eva Fitzwater"
+        ]
+      },
+      {
+        "key": "/works/OL15840515W",
+        "title": "To kill a mockingbird",
+        "author_name": [
+          "Harold Bloom"
+        ],
+        "cover_i": 14817246
+      },
+      {
+        "key": "/works/OL221715W",
+        "title": "Cliffsnotes to kill a mockingbird",
+        "author_name": [
+          "Tamara Castleman"
+        ],
+        "cover_i": 7145849
+      },
+      {
+        "key": "/works/OL20645548W",
+        "title": "To Kill a Mockingbird",
+        "author_name": [
+          "Spark Publishing"
+        ],
+        "cover_i": 9272704
+      },
+      {
+        "key": "/works/OL6224070W",
+        "title": "To Kill a Mockingbird",
+        "author_name": [
+          "Kathy Kifer"
+        ],
+        "cover_i": 4800878
+      },
+      {
+        "key": "/works/OL8226332W",
+        "title": "To kill a mockingbird",
+        "author_name": [
+          "Dawn Sova"
+        ],
+        "cover_i": 6570337
+      }
+    ],
+    "The Martian": [
+      {
+        "key": "/works/OL17091839W",
+        "title": "The Martian",
+        "author_name": [
+          "Andy Weir"
+        ],
+        "cover_i": 11447888
+      },
+      {
+        "key": "/works/OL103134W",
+        "title": "The Martian Chronicles",
+        "author_name": [
+          "Ray Bradbury"
+        ],
+        "cover_i": 9346537
+      },
+      {
+        "key": "/works/OL46157W",
+        "title": "The Martian Way and Other Stories",
+        "author_name": [
+          "Isaac Asimov"
+        ],
+        "cover_i": 13145584
+      },
+      {
+        "key": "/works/OL60897W",
+        "title": "The Day the Martians Came",
+        "author_name": [
+          "Frederik Pohl"
+        ],
+        "cover_i": 9320582
+      },
+      {
+        "key": "/works/OL81669W",
+        "title": "The Martians",
+        "author_name": [
+          "Kim Stanley Robinson",
+          "Dominique Haas"
+        ],
+        "cover_i": 373975
+      },
+      {
+        "key": "/works/OL1940391W",
+        "title": "The Martian",
+        "author_name": [
+          "George du Maurier"
+        ],
+        "cover_i": 2762179
+      },
+      {
+        "key": "/works/OL108280W",
+        "title": "The Martian race",
+        "author_name": [
+          "Gregory Benford",
+          "Dominique Haas"
+        ],
+        "cover_i": 8222267
+      },
+      {
+        "key": "/works/OL3055285W",
+        "title": "The Martian Inca",
+        "author_name": [
+          "Ian Watson"
+        ],
+        "cover_i": 6578079
+      },
+      {
+        "key": "/works/OL78398W",
+        "title": "The Martian Child",
+        "author_name": [
+          "David Gerrold"
+        ],
+        "cover_i": 523969
+      },
+      {
+        "key": "/works/OL36735881W",
+        "title": "The Martian / Artemis / Project Hail Mary",
+        "author_name": [
+          "Andy Weir"
+        ]
+      }
+    ],
+    "Fourth Wing": [
+      {
+        "key": "/works/OL29226517W",
+        "title": "Fourth Wing",
+        "author_name": [
+          "Rebecca Yarros"
+        ],
+        "cover_i": 14407898
+      },
+      {
+        "key": "/works/OL41943074W",
+        "title": "Onyx Storm",
+        "author_name": [
+          "Rebecca Yarros"
+        ],
+        "cover_i": 14826089
+      },
+      {
+        "key": "/works/OL43724891W",
+        "title": "Fourth Wing (Wing and Claw Collection)",
+        "author_name": [
+          "Rebecca Yarros"
+        ],
+        "cover_i": 15259848
+      },
+      {
+        "key": "/works/OL42434087W",
+        "title": "Empyrean Series, 3 Books Collection Set, Fourth Wing, Iron Flame, Onyx Storm, by Rebecca Yarros",
+        "author_name": [
+          "Rebecca Yarros"
+        ],
+        "cover_i": 15103233
+      },
+      {
+        "key": "/works/OL42635816W",
+        "title": "Fourth Wing (The Empyrean Book 1)",
+        "author_name": []
+      },
+      {
+        "key": "/works/OL34056600W",
+        "title": "House of Marionne",
+        "author_name": [
+          "J. Elle"
+        ],
+        "cover_i": 13622048
+      },
+      {
+        "key": "/works/OL45399884W",
+        "title": "Fourth Wing Tarot",
+        "author_name": [
+          "Rebecca Yarros"
+        ]
+      },
+      {
+        "key": "/works/OL38391689W",
+        "title": "Road of Bones",
+        "author_name": [
+          "Demi Winters"
+        ],
+        "cover_i": 14848192
+      },
+      {
+        "key": "/works/OL44081484W",
+        "title": "Fourth Wing",
+        "author_name": [],
+        "cover_i": 15126857
+      },
+      {
+        "key": "/works/OL44582771W",
+        "title": "Fourth Wing",
+        "author_name": [
+          "Entangled",
+          "Lydia Fenwick"
+        ]
+      }
+    ],
+    "It Ends with Us": [
+      {
+        "key": "/works/OL18020194W",
+        "title": "It Ends With Us",
+        "author_name": [
+          "Colleen Hoover"
+        ],
+        "cover_i": 10473609
+      },
+      {
+        "key": "/works/OL27733867W",
+        "title": "It Starts with Us",
+        "author_name": [
+          "Colleen Hoover"
+        ],
+        "cover_i": 12749873
+      },
+      {
+        "key": "/works/OL26417161W",
+        "title": "It Ends With Us / Ugly Love / November 9",
+        "author_name": [
+          "Colleen Hoover"
+        ],
+        "cover_i": 12372384
+      },
+      {
+        "key": "/works/OL28877143W",
+        "title": "SUMMARY of IT ENDS with US by Colleen Hoover",
+        "author_name": [
+          "James Gerald"
+        ]
+      },
+      {
+        "key": "/works/OL27900487W",
+        "title": "Summary of It Ends with Us by Colleen Hoover",
+        "author_name": [
+          "Peter Cuomo"
+        ]
+      },
+      {
+        "key": "/works/OL27848692W",
+        "title": "It Ends with Us / It Starts with Us",
+        "author_name": [
+          "Colleen Hoover"
+        ],
+        "cover_i": 14426413
+      },
+      {
+        "key": "/works/OL28444893W",
+        "title": "It Ends with Us 365 Days W/ Joe",
+        "author_name": [
+          "Sherell S. Hodge",
+          "Joe T. Baker III"
+        ]
+      },
+      {
+        "key": "/works/OL31054164W",
+        "title": "It Ends with Us Love",
+        "author_name": [
+          "James Beans"
+        ]
+      },
+      {
+        "key": "/works/OL28735840W",
+        "title": "ANALYSIS and SUMMARY of IT ENDS with US. a Novel Be Colleen Hoover",
+        "author_name": [
+          "Katherine Smith"
+        ]
+      },
+      {
+        "key": "/works/OL28719108W",
+        "title": "It Ends with Us under the Tangled Vines",
+        "author_name": [
+          "Theresa ANDERSON"
+        ]
+      }
+    ],
+    "Sapiens": [
+      {
+        "key": "/works/OL17075811W",
+        "title": "Sapiens",
+        "author_name": [
+          "Yuval Noah Harari"
+        ],
+        "cover_i": 8634250
+      },
+      {
+        "key": "/works/OL17357353W",
+        "title": "Simon vs. the Homo Sapiens Agenda",
+        "author_name": [
+          "Becky Albertalli"
+        ],
+        "cover_i": 12303551
+      },
+      {
+        "key": "/works/OL29458740W",
+        "title": "Resumen de el Sutil Arte de Que Te Importe un Carajo (the Subtle Art of Not Giving a Fuck) - de Marc Manson",
+        "author_name": [
+          "Sapiens Editorial"
+        ]
+      },
+      {
+        "key": "/works/OL34063000W",
+        "title": "Homo Sapiens Sapiens",
+        "author_name": [
+          "Rosario A'Lmea"
+        ]
+      },
+      {
+        "key": "/works/OL16062480W",
+        "title": "Fuzzy sapiens",
+        "author_name": [
+          "H. Beam Piper"
+        ],
+        "cover_i": 6930158
+      },
+      {
+        "key": "/works/OL1514090W",
+        "title": "Homo Sapiens",
+        "author_name": [
+          "Stanisław Przybyszewski"
+        ],
+        "cover_i": 12970973
+      },
+      {
+        "key": "/works/OL41380067W",
+        "title": "Sapiens",
+        "author_name": [
+          "Book Summary",
+          "sapiens a brief history of humankind"
+        ],
+        "cover_i": 14844454
+      },
+      {
+        "key": "/works/OL43336900W",
+        "title": "Sapiens",
+        "author_name": [
+          "Yuval Noah Harari"
+        ],
+        "cover_i": 15247651
+      },
+      {
+        "key": "/works/OL29733555W",
+        "title": "Resumen de el Poder de Los Hábitos (the Power of Habit), de Charles Duhigg",
+        "author_name": [
+          "Sapiens Editorial"
+        ]
+      },
+      {
+        "key": "/works/OL25811514W",
+        "title": "Planta Sapiens",
+        "author_name": [
+          "Paco Calvo",
+          "Natalie Lawrence"
+        ],
+        "cover_i": 14622336
+      }
+    ]
+  }
+}

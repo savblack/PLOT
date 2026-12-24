@@ -393,6 +393,15 @@ Promise.all([
     startPostHog();
   });
 
+// Start the Supabase SDK while the router is still downloading. Every route
+// reads the session, but until now this download began only once the router
+// chunk had arrived and run (utils/loadSupabase.js starts it on evaluation),
+// one round trip later than it had to. RootRoute, the page / opens, waited
+// the same way. Started after the imports above so they keep their place in
+// the queue. A failed fetch is ignored: the real import retries it.
+import('@plot/core/supabase.js').catch(() => {});
+if (window.location.pathname === '/') import('./pages/RootRoute.jsx').catch(() => {});
+
 // The visitor answered the analytics question on this page. A yes starts
 // everything that was held back; nothing needs stopping on a no, because
 // nothing had started.

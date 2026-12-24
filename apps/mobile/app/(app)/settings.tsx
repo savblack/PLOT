@@ -1007,7 +1007,7 @@ function LiveSettingsScreen() {
   };
 
   // Free accounts can see the row. The live URL stays on Premium, same gate
-  // as Plex and Trakt. Explore Premium opens the in-app preview.
+  // as automatic imports. Explore Premium opens the in-app preview.
   const openPremiumCalendarGate = async () => {
     const picked = await choose({
       title: SETTINGS_VIEW.calendarFeed.needsPremium,

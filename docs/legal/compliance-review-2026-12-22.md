@@ -9,6 +9,26 @@ that is a real recommendation and not a formality. Nothing here is legal advice.
 Each area has three parts: where things stand, what was fixed in this pull request,
 and what is still open. "Open" items are either for you (a decision) or for a lawyer.
 
+## Status on 24 December 2026
+
+Checked again against `main` after the review merged (#2098).
+
+- **Seller:** settled. The ABN is on the legal pages (#2102).
+- **Refunds:** still open. Ready drafts for each answer are linked from SUH-677.
+- **iPhone analytics in Europe:** fixed in code (`apps/mobile/lib/analytics.ts`).
+  It reaches people with the next iPhone build after 1.9.0. Do not submit an older
+  build.
+- **Share image:** replaced in #2106 with the picture you chose (the line over rows
+  of covers). It still shows real posters, covers and game art, so the copyright
+  point in area 18 still applies; it was your call to keep them.
+- **Cloudflare Web Analytics:** still on for theplot.tv in the Cloudflare account
+  (automatic install), checked through the Cloudflare API on 24 December.
+- **Old TMDB key in the repository history:** it is the same key Plot uses today, so
+  anyone who reads the history can use it. It has not been replaced.
+- **JustWatch credit beside Where to watch:** added on the web and iPhone title pages
+  (area 18).
+- **Accessibility:** a second pass with a keyboard walk is in #2131.
+
 ## The four things to settle before taking money
 
 1. **Who legally runs Plot.** The Terms say "Susumu House". The App Store seller is

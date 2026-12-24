@@ -143,5 +143,6 @@
   }
 }
 
-/* Without a photo the avatar is the solid accent circle from the mockup. */
-.account-menu-avatar-trigger > :not(:has(img)) { background: var(--accent-fill); color: var(--on-accent-fill); }
+/* Without a photo the avatar is a charcoal circle with the initial in cream. It was
+   the accent pink until 24 Dec 2026; the pink is kept for actions and highlights. */
+.account-menu-avatar-trigger > :not(:has(img)) { background: var(--text-primary); color: var(--bg); }

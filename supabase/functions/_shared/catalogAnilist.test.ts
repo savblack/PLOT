@@ -33,14 +33,15 @@ async function withFetch(answers: Array<() => Response>, run: () => Promise<unkn
   }
 }
 
-Deno.test('the request asks for no adult titles, and one that comes back flagged is dropped', async () => {
+Deno.test('the request asks for no Hentai, one that comes back is dropped, and other adult-flagged series stay', async () => {
   const { result, bodies } = await withFetch(
-    [answer([media(1), media(2, { isAdult: true })])],
+    [answer([media(1), media(2, { isAdult: true, genres: ['Hentai'] }), media(4, { isAdult: true, genres: ['Comedy', 'Ecchi'] })])],
     () => searchAnilist('anime', 'adult filter fixture'),
   );
-  assertEquals((result as Array<{ sourceId: string }>).map((i) => i.sourceId), ['anime:1']);
+  assertEquals((result as Array<{ sourceId: string }>).map((i) => i.sourceId), ['anime:1', 'anime:4']);
   assertEquals(bodies.length, 1);
-  assertEquals(bodies[0].query.includes('isAdult: false'), true);
+  assertEquals(bodies[0].query.includes('genre_not_in: ["Hentai"]'), true);
+  assertEquals(bodies[0].query.includes('isAdult: false'), false);
   assertEquals(bodies[0].variables.type, 'ANIME');
 });
 

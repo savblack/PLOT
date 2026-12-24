@@ -59,7 +59,7 @@
  *   which the import-worker uses too.
  * - Mapping lives in packages/core/mediaCatalog.js; _shared/mediaCatalog.generated.js
  *   is its bundle (pnpm run media-catalog).
- * - AniList (anime and manga, _shared/catalogAnilist.ts) needs no key; adult
+ * - AniList (anime and manga, _shared/catalogAnilist.ts) needs no key; Hentai
  *   titles are never requested and never kept. Its answers are kept ten minutes.
  * - IGDB needs TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET as function secrets and
  *   a commercial agreement with IGDB before launch. Optional OPENLIBRARY_CONTACT

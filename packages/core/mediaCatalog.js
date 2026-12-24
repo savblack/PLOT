@@ -364,15 +364,17 @@ function wholeCount(value) {
 
 /**
  * One Media from AniList's GraphQL API (POST https://graphql.anilist.co),
- * requested with `isAdult: false` and the fields `id idMal type format status
+ * requested with `genre_not_in: ["Hentai"]` and the fields `id idMal type format status
  * title{romaji english native} description(asHtml: true) startDate{year month
  * day} season seasonYear episodes duration chapters volumes isAdult genres
  * popularity coverImage{large} studios(isMain: true){nodes{name}}
  * staff(perPage: 10){edges{role node{name{full}}}}`.
  *
  * Returns kind `anime` for type ANIME and `manga` for type MANGA (which holds
- * manga, light novels and one-shots). An adult-flagged entry is null: Plot
- * never surfaces one, whatever the request asked for. The release date is set
+ * manga, light novels and one-shots). A Hentai entry is null: Plot never
+ * surfaces pornography, whatever the request asked for. AniList's wider
+ * isAdult flag is not used: it also marks broadcast TV series with sexual
+ * content (Ecchi), which Plot shows (Savannah, 24 Dec 2026). The release date is set
  * only when AniList knows the year, month and day; a partial date keeps its
  * year and has no release day.
  * @param {Object} media
@@ -385,8 +387,9 @@ function anilistCover(url) {
 }
 
 export function normalizeAnilistMedia(media) {
-  // Fail closed: anything not explicitly flagged non-adult is dropped.
-  if (!media || media.isAdult !== false) return null;
+  // Fail closed: without a genre list there is no telling it is not Hentai.
+  if (!media || !Array.isArray(media.genres)) return null;
+  if (media.genres.some((g) => typeof g === 'string' && g.trim().toLowerCase() === 'hentai')) return null;
   const id = Number(media.id);
   if (!Number.isInteger(id) || id < 1) return null;
   const t = media.title || {};
