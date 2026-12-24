@@ -8,6 +8,8 @@ import { figma } from './figma.js';
 // History. Made-up titles: the ids are negative because they
 // are not TMDB ids, and there are no posters. Nothing is saved.
 const H = HISTORY_STAGE_B;
+// A card or row is named "Open X", then the words it also shows ("Open X, Movie, 2023"; WCAG 2.5.3).
+const opens = (title) => new RegExp(`^${H.open(title).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(,|$)`);
 const noArt = () => null;
 const watched = (i, title, watched_at, rating, extra = {}) => ({ id: `h${i}`, tmdb_id: -i, media_type: 'movie', title, poster_path: null, watched_at, rating, ...extra });
 const ENTRIES = [
@@ -77,7 +79,7 @@ export const MonthsAndKinds = {
     await expect(canvas.queryByRole('heading', { name: /December 2026/ })).toBeNull();
     await userEvent.click(canvas.getByRole('radio', { name: H.kinds.tv }));
     await expect(titles(canvasElement)).toEqual(['The Harbor Lights', 'Kitchen Hours']);
-    await userEvent.click(canvas.getByRole('button', { name: H.open('The Harbor Lights') }));
+    await userEvent.click(canvas.getByRole('button', { name: opens('The Harbor Lights') }));
     await expect(canvas.getByText('opened The Harbor Lights')).toBeInTheDocument();
     // The back arrow is the phone's; a wide window hides it, so it is pressed directly.
     await expect(canvasElement.querySelector('.hs-back')).toHaveAttribute('aria-label', H.back);
@@ -131,7 +133,7 @@ export const TitlesWithNoWatchDate = {
     await expect(titles(canvasElement)).toEqual(['Slow Trains', 'Borrowed Time']);
     // No day is shown, because none is known.
     await expect(canvas.getAllByText(H.watchedOn(''))).toHaveLength(2);
-    await userEvent.click(canvas.getByRole('button', { name: H.open('Slow Trains') }));
+    await userEvent.click(canvas.getByRole('button', { name: opens('Slow Trains') }));
     await expect(canvas.getByText('opened Slow Trains')).toBeInTheDocument();
   },
 };

@@ -18,7 +18,7 @@ function, and proxied onto theplot.tv. Social posts are scheduled in Buffer.
 Nothing waits for a person to approve it (Savannah, 2026-12-22): see
 [`marketing/REVIEW.md`](../../marketing/REVIEW.md) for what publishes by itself
 and how to stop something.
-Copy is written by the Grok CLI on a GitHub-hosted Mac, signed in with a login made for GitHub alone. Claude runs only when `grok` is not on PATH.
+Copy is written by the Grok CLI on a GitHub-hosted Linux runner, signed in with a login made for GitHub alone. Claude runs only when `grok` is not on PATH.
 
 **Changelog posts: not found.** Nothing in workflows, scripts, edge functions,
 or docs plans a product changelog, release-notes feed, or "what's new" post.
@@ -30,7 +30,7 @@ outside the repo (a private note or a manual Buffer post).
 
 ## How a normal week works
 
-1. Monday 5:30am Sydney, GitHub Actions (on a GitHub-hosted Mac) plans the coming week, asks Grok to write
+1. Monday 5:30am Sydney, GitHub Actions (on a GitHub-hosted Linux runner) plans the coming week, asks Grok to write
    the copy, renders social cards, and pushes as many posts as Buffer will hold.
    Each post is 9:00am America/New_York. 5:30am Monday Sydney is Sunday afternoon
    in the US, so the week runs Monday through Sunday Eastern. Buffer then uses
@@ -65,8 +65,11 @@ renders images, and starts the Buffer queue.
 
 **Trigger.** A dispatch from the uptime-watch Worker at 5:30am Monday Sydney
 (`apps/web/workers/uptime-watch/src/weeklyBatch.js`), GitHub's own schedule as
-a late backup, and manual "Run workflow". It runs on `macos-latest`, because the copy
-worker needs `sandbox-exec`. Until 2026-11-12 it ran on the self-hosted runner
+a late backup, and manual "Run workflow". It runs on `ubuntu-latest`, with the copy worker inside bubblewrap
+(`.github/scripts/allow-bwrap-userns.sh` sets it up and the job checks it before
+any secret is used). From 2026-11-12 to 2026-12-24 it ran on `macos-latest`,
+because the copy worker then needed `sandbox-exec`; a Mac minute counts ten
+times once the repository is private. Until 2026-11-12 it ran on the self-hosted runner
 `plot-mac` (Savannah's Mac) and a LaunchAgent there did the 5:30 dispatch.
 
 **Schedule.** Cron `30 18 * * 0` in [`.github/workflows/marketing-weekly-batch.yml`](../../.github/workflows/marketing-weekly-batch.yml).
@@ -596,7 +599,7 @@ There is no eval harness and no prompt registry. The Sunday learning loop that u
 
 The production prompt the CLI actually receives is short and lives in `codexPrompt` inside [`marketing/scripts/automation.mjs`](../../marketing/scripts/automation.mjs): read `AGENT.md`, write one JSON per brief, touch nothing else. The function name is historical. Grok, Codex, and Claude all use it. The real tone instructions are inside the brief, which embeds `VOICE.md`.
 
-The weekly job installs the Grok CLI on a GitHub-hosted Mac, signs in with its own carried login, and passes `--copy-runner=grok`. It does not set an API key. A local `pnpm run weekly` uses Grok when `grok` is on PATH, otherwise Codex. Claude runs only when the weekly job cannot find `grok`.
+The weekly job installs the Grok CLI on a GitHub-hosted Linux runner, signs in with its own carried login, and passes `--copy-runner=grok`. It does not set an API key. A local `pnpm run weekly` uses Grok when `grok` is on PATH, otherwise Codex. Claude runs only when the weekly job cannot find `grok`.
 
 ---
 
@@ -664,7 +667,7 @@ Documentation only. None of this is built here.
 ### b. Standing health visibility
 
 1. Done as a weekly note, not a daily one: the weekly report (section 13).
-2. Page that note off the daily reconcile, which is the job that still runs when the weekly batch cannot get this Mac's runner. State the real clock (requested at 02:00 UTC, often hours later, still before 9:00am ET) so the cron comment is not the only clock.
+2. Page that note off the daily reconcile, which is the job that still runs when the weekly batch cannot get a runner. State the real clock (requested at 02:00 UTC, often hours later, still before 9:00am ET) so the cron comment is not the only clock.
 3. (Removed with the Notion review.)
 4. Alert when IndexNow fails, and submit guide URLs when a guide's day arrives. Today they rely on the sitemap alone.
 

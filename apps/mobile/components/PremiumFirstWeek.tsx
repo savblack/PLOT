@@ -135,10 +135,11 @@ export default function PremiumFirstWeek({ onState }: { onState: (next: PremiumF
       <View style={styles.head}>
         {/* The title is longer than Finishing touches', and the shared head
             row wraps: on a phone the arrow fell to a line of its own. This
-            row does not wrap; the title gives way instead, shrinking a little
-            before it would ever push Dismiss or the arrow off the line. */}
+            row does not wrap; the title gives way instead, wrapping onto a
+            second line before it would ever push Dismiss or the arrow off the
+            line. It wraps rather than shrinks so Dynamic Type can grow it. */}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, width: '100%' }}>
-        <Text style={[styles.title, { flex: 1 }]} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{T.title}</Text>
+        <Text style={[styles.title, { flex: 1 }]} accessibilityRole="header">{T.title}</Text>
         <TouchableOpacity
           onPress={async () => {
             track(EVENTS.PREMIUM_FIRST_WEEK_HIDDEN, { done_count: doneCount });

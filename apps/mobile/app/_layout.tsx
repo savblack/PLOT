@@ -25,9 +25,7 @@ import { consumeMagicLink } from '../lib/magicLink';
 import { ThemeProvider, useTheme } from '../contexts/ThemeContext';
 import { AppDataProvider, useAppData } from '../contexts/AppDataContext';
 import { OnboardingCompleteContext, OnboardingRefreshContext } from '../contexts/OnboardingContext';
-import { DrawerProvider, useDrawer } from '../contexts/DrawerContext';
 import { MediaPanelProvider, useMediaPanel } from '../contexts/MediaPanelContext';
-import DrawerMenu from '../components/DrawerMenu';
 import MediaPanel from '../components/MediaPanel';
 import TitleStageB from '../components/stageB/TitleStageB';
 import { STAGE_B_ENABLED } from '../lib/stageB';
@@ -109,11 +107,6 @@ function AuthGuard({ session, onboardingComplete }: {
 function RateReminders() {
   useRateReminders();
   return null;
-}
-
-function RootDrawerMenu() {
-  const { isOpen, close } = useDrawer();
-  return <DrawerMenu visible={isOpen} onClose={close} />;
 }
 
 function RootMediaPanel() {
@@ -255,9 +248,9 @@ function RootInner() {
     // calls made before the SDK is ready queue inside lib/analytics.
     initAnalytics();
 
-    // Read every persisted section open/closed state into memory before any
-    // list screen mounts. CollapsibleSection seeds from that cache
-    // synchronously; without this a collapsed section flashes open first.
+    // Read every persisted section open/closed state into memory. No screen
+    // reads it since the old Library and its folds were deleted (Dec 2026);
+    // it goes when core's sectionOpenState.js is retired with it.
     hydrateSectionOpenState();
 
     let cancelled = false;
@@ -373,28 +366,25 @@ function RootInner() {
       {/* Shared user data — loads once after login; screens navigate instantly */}
       <AppDataProvider key={session?.user.id ?? 'signed-out'}>
         <ThemeEntitlement signedIn={!!session?.user} />
-        <DrawerProvider>
-          <MediaPanelProvider>
-            <PushHost signedIn={!!session?.user} onboardingComplete={onboardingComplete} />
-            <ThemedStatusBar />
-            <RootDrawerMenu />
-            <RootMediaPanel />
-            <OnboardingCompleteContext.Provider value={onboardingComplete}>
-              <OnboardingRefreshContext.Provider value={refreshOnboarding}>
-                <AuthGuard session={session} onboardingComplete={onboardingComplete} />
-              </OnboardingRefreshContext.Provider>
-            </OnboardingCompleteContext.Provider>
-            {/* After the navigator so it draws on top. The panel has its own. */}
-            <UndoToast />
-            <RateToast />
-            <RateReminders />
-            <NoticeToast />
-            <FreePlanChoice />
-            <EpisodeAlertsPromptController />
-            <EpisodeAlertsPromptToast />
-            <FollowToastHost />
-          </MediaPanelProvider>
-        </DrawerProvider>
+        <MediaPanelProvider>
+          <PushHost signedIn={!!session?.user} onboardingComplete={onboardingComplete} />
+          <ThemedStatusBar />
+          <RootMediaPanel />
+          <OnboardingCompleteContext.Provider value={onboardingComplete}>
+            <OnboardingRefreshContext.Provider value={refreshOnboarding}>
+              <AuthGuard session={session} onboardingComplete={onboardingComplete} />
+            </OnboardingRefreshContext.Provider>
+          </OnboardingCompleteContext.Provider>
+          {/* After the navigator so it draws on top. The panel has its own. */}
+          <UndoToast />
+          <RateToast />
+          <RateReminders />
+          <NoticeToast />
+          <FreePlanChoice />
+          <EpisodeAlertsPromptController />
+          <EpisodeAlertsPromptToast />
+          <FollowToastHost />
+        </MediaPanelProvider>
       </AppDataProvider>
     </SafeAreaProvider>
   );

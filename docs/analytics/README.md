@@ -854,6 +854,18 @@ setup and Settings share (`useImportStart`'s `failConnect`, web). It fires once
 per failed attempt, when the dialog stops waiting. Read it against
 `trakt_connect_started` / `simkl_connect_started` and the `*_connected` events.
 
+"Sync now" on a connected account is not an import and sends no import
+events. Simkl's sends `simkl_synced` (`imported`, `pushed`). Trakt's (free from
+24 Dec 2026, on the import page and in Settings › Connections on both apps)
+sends `trakt_synced` with `imported` (history rows added), `watchlist` (titles
+on the Trakt watchlist) and `pushed` (Plot changes sent to Trakt), from each
+app's `useTraktSync`. Before 24 Dec 2026 nothing in either app pressed it, and
+`trakt_synced` carried no properties. A Trakt sync that fails sends
+`action_failed` with `action: integration_sync` and `source: trakt`; one
+refused because movies and TV are read-only on the free plan has
+`error_kind: permission`, `http_status: 403`. Both only fire when the person
+presses the button: nothing syncs on a timer.
+
 A background import (the card on Home) reports `import_completed` or
 `import_failed` once per job per device, the first time the finished job is
 shown (`reportImportJob` in `importJobs.js`). Its `reason` is read from the job
@@ -1189,8 +1201,8 @@ Names today: `/home`, `/calendar`, `/my-lists` (Library, which includes
 History since #1892; `/history` only redirects there and is not sent), `/search`,
 `/browse`, `/guide`, `/insights`, `/new-releases`, `/tonight`,
 `/notifications`, `/requests`, `/your-people`, `/profile`, `/profile-section`,
-`/settings`, `/themes`, `/app-icon`, `/home-layout`, `/my-lists-layout`,
-`/watchlist-visibility`, `/menu`, `/u/[username]`, `/person/[personId]`,
+`/settings`, `/themes`, `/app-icon`, `/home-layout`,
+`/watchlist-visibility`, `/u/[username]`, `/person/[personId]`,
 `/smart-list/[id]`, `/auth`, `/auth/callback`, `/onboarding/seed`,
 `/onboarding/services` (and `/storybook`, a development-only route). A new
 route file gets a name without any code change. The names line up with web's

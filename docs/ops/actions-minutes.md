@@ -29,7 +29,7 @@ jobs counted as nothing, then scaled from 7 days to 30.
 | Supabase deploy guard | 677 | 2,900 | 0. Removed. |
 | CI on `main` (91 runs) | 408 | 1,750 | About 1,300. Skipped when the merge landed files CI had already passed. |
 | PR title check | 289 | 1,240 | 0. Now a step inside CI. |
-| Weekly marketing batch (macOS) | 250 | 1,070 | Unchanged. One 22 minute run a week, billed as about 230. |
+| Weekly marketing batch (macOS) | 250 | 1,070 | About 100. On Linux since 2026-12-24, so one 22 minute run a week counts about 23, not 230. |
 | Staging SQL tests | 245 | 1,050 | Unchanged. |
 | Dependabot auto-merge | 151 | 650 | About 40. Starts a runner for Dependabot's branches only. |
 | Supabase deploy | 113 | 480 | Unchanged. |
@@ -50,9 +50,10 @@ would close the gap, largest first:
 - Fewer CI runs on pull requests, or a runner that is not GitHub's. One run
   costs about five minutes, and 68 of that week's 227 runs failed. A
   self-hosted runner costs no minutes.
-- Move the weekly batch to Linux (saves about 970 a month). It cannot move as
-  it is: `marketing/lib/cli-runner.mjs` refuses to run the copy worker without
-  macOS `sandbox-exec`. It needs a Linux sandbox first.
+- Move the weekly batch to Linux (saves about 970 a month). Done on
+  2026-12-24: `marketing/lib/cli-runner.mjs` now sandboxes the copy worker with
+  bubblewrap on Linux and `sandbox-exec` on a Mac. Expect the run to take
+  somewhat longer on a private repository's smaller Linux runner (see below).
 - Run the Staging SQL tests on pull requests less often. They run on every
   push to a pull request that touches a migration, five and a half minutes
   each. Their path filter is already as narrow as what they read.
@@ -81,7 +82,8 @@ same way: each job rounded up to a minute, macOS counted ten times.
   the pull request, one on `main` (skipped when it was level with `main`), the
   Supabase deploy when it touches `supabase/`.
 
-So a quiet month fits only with the batch off GitHub's Mac. With the batch at
+So a quiet month fits only with the batch off GitHub's Mac (it moved to Linux
+on 2026-12-24). With the batch at
 860, about 650 minutes are left for pull requests, roughly 35 merges a month.
 With the batch on a self-hosted runner (free) or on Linux, about 1,400 are
 left, roughly 75 merges. A sprint like the week of 17 December (112 merges)
@@ -165,7 +167,7 @@ CI also checks that the pull request title is a conventional commit, because the
 
 A Cursor Automation that only comments does not change the tier. One that pushes a commit starts a new CI run, classified from that new diff. A trigger on "CI completed" still fires when a docs-only run stopped after the secret scan.
 
-The weekly marketing batch stays on the GitHub macOS runner until a Saturday of copy from the coding Grok agent has been compared with it. That agent's assignment is `marketing/copy/GROK-HANDOFF.md`. It downloads the run's artifact and runs `node marketing/copy/check.mjs` once. It does not run the weekly command. Alix does not write this comparison. This schedule stays on.
+The weekly marketing batch stays a GitHub Actions job (on Linux since 2026-12-24, macOS before) until a Saturday of copy from the coding Grok agent has been compared with it. That agent's assignment is `marketing/copy/GROK-HANDOFF.md`. It downloads the run's artifact and runs `node marketing/copy/check.mjs` once. It does not run the weekly command. Alix does not write this comparison. This schedule stays on.
 
 ## Guardrails
 

@@ -14,6 +14,7 @@ import { posterUrl } from '../../utils/images.js';
 import Icon from '../Icon.jsx';
 import Segmented from '../Segmented.jsx';
 import StateStageB, { StateStageBSkeleton } from './StateStageB.jsx';
+import { MEDIA } from '@plot/core/copy/media.js';
 import './CalendarStageB.css';
 
 const C = CALENDAR_STAGE_B;
@@ -27,11 +28,12 @@ function Row({ row, todayStr, onOpen, art }) {
     <>
       <span className="cb-thumb">{path && <img src={path} alt="" loading="lazy" />}</span>
       <span className="cb-row-text">
-        <span className="cb-row-title">{row.title}</span>
+        {/* The spaces keep each part's words apart when the row is read as one string; flex layout does not draw them. */}
+        <span className="cb-row-title">{row.title}</span>{' '}
         <span className="cb-row-sub">{text.sub}</span>
-      </span>
+      </span>{' '}
       <span className="cb-row-tags">
-        <span className="cb-tag"><Icon name={KIND_ICON[row.kind]} size={12} />{C.kinds[row.kind]}</span>
+        <span className="cb-tag"><Icon name={KIND_ICON[row.kind]} size={12} />{C.kinds[row.kind]}</span>{' '}
         <span className={`cb-tag${text.now ? ' cb-tag--now' : ''}`}>{text.tag}</span>
       </span>
     </>
@@ -41,7 +43,7 @@ function Row({ row, todayStr, onOpen, art }) {
     <li>
       {row.tmdbId == null
         ? <div className="cb-row">{body}</div>
-        : <button type="button" className="cb-row" onClick={() => onOpen(row)} aria-label={C.open(row.title)}>{body}</button>}
+        : <button type="button" className="cb-row" onClick={() => onOpen(row)} aria-label={MEDIA.withShown(C.open(row.title), text.sub, C.kinds[row.kind], text.tag)}>{body}</button>}
     </li>
   );
 }

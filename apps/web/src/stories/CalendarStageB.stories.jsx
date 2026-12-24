@@ -10,6 +10,8 @@ import { figma } from './figma.js';
 // are not TMDB ids, and no artwork is fetched. "Today" is fixed so the page
 // reads the same every day.
 const C = CALENDAR_STAGE_B;
+// A card or row is named "Open X", then the words it also shows ("Open X, Movie, 2023"; WCAG 2.5.3).
+const opens = (title) => new RegExp(`^${C.open(title).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(,|$)`);
 const TODAY = '2026-12-04';
 const noArt = () => null;
 const episode = (id, title, date, s, e, place, extra = {}) => ({ date, type: 'episode', label: `S${s} E${e}`, item: { tmdb_id: -id, media_type: 'tv', title, poster_path: null, network_name: place, episode: { season_number: s, episode_number: e }, ...extra } });
@@ -69,14 +71,14 @@ export const ScopesAndRows = {
     // Out today says where it is; a later date says where it is coming.
     await expect(canvas.getByText(C.on('Service A'))).toBeInTheDocument();
     await expect(canvas.getByText(C.comingTo('Service C'))).toBeInTheDocument();
-    await userEvent.click(canvas.getByRole('button', { name: C.open('Harbor Lights') }));
+    await userEvent.click(canvas.getByRole('button', { name: opens('Harbor Lights') }));
     await expect(canvas.getByText('opened Harbor Lights')).toBeInTheDocument();
     await userEvent.click(canvas.getByRole('tab', { name: C.scopes.released }));
-    await expect(canvas.getByRole('button', { name: C.open('Past Summers') })).toBeInTheDocument();
-    await expect(canvas.queryByRole('button', { name: C.open('Harbor Lights') })).toBeNull();
+    await expect(canvas.getByRole('button', { name: opens('Past Summers') })).toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: opens('Harbor Lights') })).toBeNull();
     await userEvent.click(canvas.getByRole('tab', { name: C.scopes.all }));
-    await expect(canvas.getByRole('button', { name: C.open('Past Summers') })).toBeInTheDocument();
-    await expect(canvas.getByRole('button', { name: C.open('Harbor Lights') })).toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: opens('Past Summers') })).toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: opens('Harbor Lights') })).toBeInTheDocument();
   },
 };
 

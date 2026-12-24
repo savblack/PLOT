@@ -123,4 +123,4 @@ with a live importer still on `main`.
 
 ## Not in this change
 
-The weekly marketing batch stays on the GitHub Mac runner until a Saturday of copy from the coding Grok agent has been compared with it. That agent's assignment is `marketing/copy/GROK-HANDOFF.md`. It does not run the weekly command. Alix does not write this comparison. A second run of the weekly command would book the same week twice.
+The weekly marketing batch stays a GitHub Actions job (on Linux since 2026-12-24, a Mac before) until a Saturday of copy from the coding Grok agent has been compared with it. That agent's assignment is `marketing/copy/GROK-HANDOFF.md`. It does not run the weekly command. Alix does not write this comparison. A second run of the weekly command would book the same week twice.
