@@ -185,6 +185,21 @@ export function titleTrailerKey(details) {
 }
 
 /**
+ * Which writing buttons the title page offers. A review is about a viewing,
+ * so it waits until the title is marked watched or "didn't finish". A private
+ * note works on any title at any time. Neither is offered while movies and TV
+ * are read-only on the free plan (a note already saved still shows), and the
+ * note button waits for the viewer's notes to load, so it never says "Add"
+ * over a note that exists. Both apps' title pages use this.
+ * @param {{ status: TitleStatus, readOnly?: boolean, notesReady?: boolean }} input
+ * @returns {{ review: boolean, note: boolean }}
+ */
+export function titleWriting({ status, readOnly = false, notesReady = false }) {
+  if (readOnly) return { review: false, note: false };
+  return { review: status === 'watched' || status === 'dnf', note: !!notesReady };
+}
+
+/**
  * The numbered seasons, in order. Season 0 (specials) is left to the full
  * episode guide behind "All episodes".
  * @param {any} details

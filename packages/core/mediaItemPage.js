@@ -174,3 +174,19 @@ export function ratingToTen(rating) {
 export function ratingFromTen(ten) {
   return Number.isInteger(ten) && ten >= 1 && ten <= 10 ? ten / 2 : null;
 }
+
+/**
+ * The note on a book's, audiobook's, game's, anime's or manga's own page: the
+ * library row's `note`, which only its owner can read, worded as the private
+ * note on a movie or show. It needs a saved row. While the person's free plan
+ * keeps another media the page is read-only: a note already saved still
+ * shows, and it cannot be written. Both apps' item pages use this.
+ * @param {{ id?: string|null, note?: string|null } | null | undefined} row
+ * @param {{ readOnly?: boolean }} [options]
+ * @returns {{ show: boolean, canEdit: boolean, note: string }}
+ */
+export function itemNoteState(row, { readOnly = false } = {}) {
+  const saved = Boolean(row?.id);
+  const note = saved && typeof row?.note === 'string' && row.note.trim() ? row.note : '';
+  return { show: saved && (!readOnly || Boolean(note)), canEdit: saved && !readOnly, note };
+}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { descriptionText, formatLength, itemFacts, parseProgress, ratingFromTen, ratingToTen } from '../../mediaItemPage.js';
+import { descriptionText, formatLength, itemFacts, itemNoteState, parseProgress, ratingFromTen, ratingToTen } from '../../mediaItemPage.js';
 import { mediaItemPath } from '../../navigation.js';
 
 // Inline rows stand in for catalog items; nothing here names a real title.
@@ -124,4 +124,16 @@ test('descriptionText drops Markdown emphasis marks and keeps the words', () => 
   // Not emphasis: a lone asterisk, arithmetic, a name with underscores.
   assert.equal(descriptionText('Winner* of 5 * 3 awards, see snake_case__name'), 'Winner* of 5 * 3 awards, see snake_case__name');
   assert.equal(descriptionText(null), '');
+});
+
+test('itemNoteState: a note needs a saved row, and read-only shows a saved note without editing', () => {
+  assert.deepEqual(itemNoteState(null), { show: false, canEdit: false, note: '' });
+  // A row not yet written (no id) has nothing to hold the note.
+  assert.deepEqual(itemNoteState({ id: null, note: null }), { show: false, canEdit: false, note: '' });
+  assert.deepEqual(itemNoteState({ id: 'row-1', note: null }), { show: true, canEdit: true, note: '' });
+  assert.deepEqual(itemNoteState({ id: 'row-1', note: 'Lent by a friend.' }), { show: true, canEdit: true, note: 'Lent by a friend.' });
+  // Blank is no note.
+  assert.equal(itemNoteState({ id: 'row-1', note: '   ' }).note, '');
+  assert.deepEqual(itemNoteState({ id: 'row-1', note: 'Lent by a friend.' }, { readOnly: true }), { show: true, canEdit: false, note: 'Lent by a friend.' });
+  assert.deepEqual(itemNoteState({ id: 'row-1', note: null }, { readOnly: true }), { show: false, canEdit: false, note: '' });
 });

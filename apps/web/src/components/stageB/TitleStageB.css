@@ -147,6 +147,11 @@
 .tb-star .half-star-glyph--svg, .tb-star .half-star-svg { width: 18px; height: 18px; }
 .tb-star .half-star-fill--svg { height: 18px; }
 
+/* ── Writing: review and private note ── */
+.tb-write { display: flex; flex-wrap: wrap; gap: 8px; }
+.tb-private { box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 12px 16px; border-radius: var(--radius-md); background: var(--surface); }
+.tb-private-text { margin: 0; font-size: 15px; line-height: 22px; color: var(--text-primary); white-space: pre-wrap; overflow-wrap: anywhere; }
+
 /* ── Tags and overview ── */
 .tb-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .tb-tag {
@@ -162,6 +167,16 @@
   white-space: nowrap;
 }
 .tb-overview { margin: 0; font-size: 15px; line-height: 22px; color: var(--text-secondary); }
+
+/* ── Trailer: 16:9, the full width of its column, up to 720px ── */
+.tb-trailer-section { order: 4; }
+.tb-trailer { position: relative; width: 100%; max-width: 720px; aspect-ratio: 16 / 9; border-radius: var(--radius-md); overflow: hidden; background: var(--image-hero-ground); }
+.tb-trailer-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.tb-trailer-poster { position: absolute; inset: 0; display: grid; place-items: center; width: 100%; height: 100%; padding: 0; border: none; background: none; cursor: pointer; }
+.tb-trailer-poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.tb-trailer-play { position: relative; display: grid; place-items: center; width: 56px; height: 56px; border-radius: var(--radius-pill); background: var(--image-scrim); color: var(--image-text-primary); }
+.tb-trailer-poster:hover .tb-trailer-play { background: color-mix(in srgb, var(--image-scrim-solid) 75%, transparent); }
+.tb-trailer-play svg { margin-left: 3px; }
 
 /* ── Sections ── */
 .tb-section { display: flex; flex-direction: column; gap: 12px; min-width: 0; }

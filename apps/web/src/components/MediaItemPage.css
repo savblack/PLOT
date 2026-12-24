@@ -71,6 +71,10 @@
 .media-item-star .half-star-fill--svg { height: 26px; }
 .media-item-star .half-star-fill--svg .half-star-svg { width: 26px; }
 /* The cream pill. It takes something away, so its words are the danger red, never the accent. */
+.media-item-note { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; }
+.media-item-note .btn { width: max-content; white-space: nowrap; }
+.media-item-note .media-item-meta { margin: 0; }
+.media-item-note-text { box-sizing: border-box; width: 100%; max-width: 36rem; margin: 0; padding: 0.75rem 1rem; border-radius: var(--radius-md); background: var(--surface); color: var(--text-primary); font-size: 0.95rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .btn.media-item-remove { margin-top: 1rem; width: max-content; white-space: nowrap; color: var(--danger); }
 
 .media-item-section { margin-top: 2rem; padding-top: 1.25rem; border-top: 1px solid var(--border); }

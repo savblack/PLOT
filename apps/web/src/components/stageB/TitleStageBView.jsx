@@ -119,16 +119,67 @@ function Status({ status }) {
               : <span className="tb-chip tb-chip--dnf">{T.didntFinish}</span>}
             <Stars value={status.rating} disabled={busy || readOnly} onPick={status.onRate} />
           </div>
-          {!readOnly && (
+        </>
+      )}
+
+      {/* Writing: a review once it has been watched, a private note at any time (titleWriting). */}
+      {(status.writing?.review || status.writing?.note) && (
+        <div className="tb-write">
+          {status.writing.review && (
             <button type="button" className="tb-btn tb-btn--secondary tb-btn--sm" onClick={status.onReview} disabled={busy}>
               {status.hasReview ? T.editReview : T.writeReview}
             </button>
           )}
-        </>
+          {status.writing.note && (
+            <button type="button" className="tb-btn tb-btn--secondary tb-btn--sm" onClick={status.onNote}>
+              {status.note ? T.editNote : T.addNote}
+            </button>
+          )}
+        </div>
+      )}
+      {status.note && (
+        // PostHog never records the note: only its owner can read it.
+        <div className="tb-private ph-no-capture ph-mask" data-private="true">
+          <p className="tb-overline">{T.noteTitle}{T.factsSeparator}{T.notePrivacy}</p>
+          <p className="tb-private-text">{status.note}</p>
+        </div>
       )}
 
       {readOnly && <ReadOnlyLine className="tb-readonly" text={T.readOnly} />}
       {status.error && <p className="tb-error" role="alert">{status.error}</p>}
+    </section>
+  );
+}
+
+/**
+ * The trailer: the title's artwork with a play button, then YouTube's
+ * privacy-enhanced player in its place (the web app's CSP allows only
+ * youtube-nocookie.com). Nothing loads from YouTube until it is pressed.
+ * The frame is 16:9 and fills its column, up to 720px wide.
+ */
+function Trailer({ trailer }) {
+  const [playing, setPlaying] = useState('');
+  const on = playing === trailer.key;
+  return (
+    <section className="tb-section tb-trailer-section" aria-labelledby="tb-trailer-title">
+      <h2 id="tb-trailer-title" className="tb-h2">{T.trailer}</h2>
+      <div className="tb-trailer">
+        {on ? (
+          <iframe
+            className="tb-trailer-frame"
+            src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(trailer.key)}?autoplay=1&playsinline=1&rel=0`}
+            title={T.trailer}
+            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+            referrerPolicy="strict-origin-when-cross-origin"
+            allowFullScreen
+          />
+        ) : (
+          <button type="button" className="tb-trailer-poster" onClick={() => setPlaying(trailer.key)} aria-label={T.playTrailer}>
+            {trailer.image && <img src={trailer.image} alt="" loading="lazy" />}
+            <span className="tb-trailer-play" aria-hidden="true"><Icon name="play" size={24} filled /></span>
+          </button>
+        )}
+      </div>
     </section>
   );
 }
@@ -354,9 +405,11 @@ export function TitleReviewDialog({ review, saving = false, error = '', onSave, 
  *   status?: {
  *     value: import('@plot/core/titleStageB.js').TitleStatus, isMovie: boolean, readOnly: boolean, busy: boolean, error: string,
  *     rating: number, hasReview: boolean,
+ *     writing?: { review: boolean, note: boolean }, note?: string,
  *     onToggleWant: () => void, onStart: () => void, onMarkWatched: () => void, onDidntFinish: () => void,
- *     onRate: (picked: number) => void, onReview: () => void,
+ *     onRate: (picked: number) => void, onReview: () => void, onNote?: () => void,
  *   },
+ *   trailer?: { key: string, image: string | null } | null,
  *   details?: import('@plot/core/titleStageB.js').TitleDetailRow[],
  *   watch?: {
  *     yours: import('@plot/core/titleStageB.js').TitleOffer[], others: import('@plot/core/titleStageB.js').TitleOffer[], rentBuy: import('@plot/core/titleStageB.js').TitleOffer[],
@@ -377,9 +430,9 @@ export function TitleReviewDialog({ review, saving = false, error = '', onSave, 
  *   },
  *   alerts?: import('react').ReactNode,
  *   pageRef?: import('react').Ref<HTMLDivElement>,
- * }} props  `episodes` is null for a movie. `alerts` is the alert cards under the episodes (TitleStageB.jsx).
+ * }} props  `episodes` is null for a movie. `status.writing` is titleWriting's answer; `status.note` the saved private note ('' when none). `alerts` is the alert cards under the episodes (TitleStageB.jsx).
  */
-export default function TitleStageBView({ state, closing = false, onBack, onRetry, title, share = null, menu = [], status, details = [], watch, episodes = null, similar, alerts = null, pageRef }) {
+export default function TitleStageBView({ state, closing = false, onBack, onRetry, title, share = null, menu = [], status, details = [], watch, episodes = null, similar, alerts = null, trailer = null, pageRef }) {
   const ready = state === 'ready' && title;
   return (
     <div ref={pageRef} className={`tb-page${closing ? ' is-closing' : ''}`} role="region" aria-label={ready ? title.name : T.loading} tabIndex={-1}>
@@ -404,6 +457,7 @@ export default function TitleStageBView({ state, closing = false, onBack, onRetr
               </ul>
             )}
             {title.overview && <p className="tb-overview">{title.overview}</p>}
+            {trailer?.key && <Trailer trailer={trailer} />}
             {details.length > 0 && (
               <section className="tb-section tb-details" aria-labelledby="tb-details-title">
                 <h2 id="tb-details-title" className="tb-h2">{T.details}</h2>

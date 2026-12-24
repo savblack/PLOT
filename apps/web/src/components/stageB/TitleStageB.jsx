@@ -21,8 +21,9 @@ import { clearUndo } from '@plot/core/undo.js';
 import { localDateStr } from '@plot/core/date.js';
 import {
   episodeTickPlan, splitTitleOffers, titleDetailRows, titleEpisodeRows, titleFacts, titleInTheaters,
-  titleOpeningSeason, titleSeasonNumbers, titleStageBKind, titleStatus,
+  titleOpeningSeason, titleSeasonNumbers, titleStageBKind, titleStatus, titleTrailerKey, titleWriting,
 } from '@plot/core/titleStageB.js';
+import { usePrivateNoteEditor } from '@plot/core/usePrivateNoteEditor.js';
 import { TITLE_STAGE_B } from '@plot/core/copy/titleStageB.js';
 import { MEDIA_PANEL } from '../../copy/mediaPanel.js';
 import { useApp } from '../../hooks/useApp.js';
@@ -31,6 +32,7 @@ import { useShareTitle } from '../../hooks/useShareTitle.js';
 import { backdropUrl, logoUrl, posterUrl } from '../../utils/images.js';
 import { track, EVENTS, captureException } from '../../lib/analytics.js';
 import ConfirmModal from '../ConfirmModal.jsx';
+import NoteDialog from '../NoteDialog.jsx';
 import ResponsiveDialog from '../ResponsiveDialog.jsx';
 import { EpisodeGuide } from '../EpisodeGuide.jsx';
 import EpisodeAlertsCard from '../EpisodeAlertsCard.jsx';
@@ -42,6 +44,7 @@ import TitleStageBView, { TitleListsDialog, TitleReviewDialog } from './TitleSta
 const T = TITLE_STAGE_B;
 const NO_SERVICES = [];
 const NO_OFFERS = { offers: [], region: null };
+const NO_NOTES = { rows: {}, loading: true, error: '', save: async () => null, reload: async () => false };
 
 /** One title's details and where it can be watched, the same two calls MediaPanel makes. */
 function useTitleDetails(itemId, itemType, profileRegion) {
@@ -106,7 +109,7 @@ function useSeasonEpisodes(tvId, season) {
 }
 
 export default function TitleStageB({ itemId, itemType, initialListOpen = false, closing, onClose }) {
-  const { watchlist, watching, history, customLists, user, profile, openPanel, screenReadOnly } = useApp();
+  const { watchlist, watching, history, customLists, user, profile, openPanel, screenReadOnly, privateNotes } = useApp();
   const { shareTitle, copied } = useShareTitle();
   const isMovie = itemType === 'movie';
   const { details, watch, certification, state, retry } = useTitleDetails(itemId, itemType, profile?.region);
@@ -203,6 +206,20 @@ export default function TitleStageB({ itemId, itemType, initialListOpen = false,
     const ok = await saveEntry({ rating: watchedEntry?.rating || null, note: text.trim() || null });
     setReview(ok ? { open: false, saving: false, error: '' } : { open: true, saving: false, error: T.reviewError });
   };
+
+  // The private note: its own table, for any title, watched or not, readable
+  // only by its owner (usePrivateNotes.js, which sends private_note_saved).
+  const notes = privateNotes ?? NO_NOTES;
+  const noteEditor = usePrivateNoteEditor(notes, Number(itemId), itemType, details?.title || details?.name || '');
+  // A title opened from More like this reuses this page: a draft from the
+  // last title must not carry over (React's adjust-state-on-prop-change).
+  const [noteTitle, setNoteTitle] = useState(titleKey);
+  if (noteTitle !== titleKey) {
+    setNoteTitle(titleKey);
+    noteEditor.cancel();
+  }
+  const notesReady = !!user && !notes.loading && !notes.error;
+  const writing = titleWriting({ status, readOnly: !!screenReadOnly, notesReady });
 
   // ── Episodes ──
   const sparse = useEpisodeWatches(isMovie ? null : user?.id, itemId);
@@ -338,7 +355,15 @@ export default function TitleStageB({ itemId, itemType, initialListOpen = false,
           onDidntFinish: () => run(() => logWatched(true)),
           onRate: rate,
           onReview: () => setReview({ open: true, saving: false, error: '' }),
+          writing,
+          // Shown once loaded, also while read-only: a saved note is never hidden.
+          note: user && !notes.loading ? noteEditor.note : '',
+          onNote: noteEditor.begin,
         }}
+        trailer={(() => {
+          const key = titleTrailerKey(details);
+          return key ? { key, image: details?.backdrop_path ? backdropUrl(details.backdrop_path, 'w780') : null } : null;
+        })()}
         details={titleDetailRows(details, itemType)}
         watch={{
           ...offers,
@@ -403,6 +428,23 @@ export default function TitleStageB({ itemId, itemType, initialListOpen = false,
 
       {review.open && watchedEntry && (
         <TitleReviewDialog review={watchedEntry.note || ''} saving={review.saving} error={review.error} onSave={saveReview} onClose={() => setReview({ open: false, saving: false, error: '' })} />
+      )}
+
+      {noteEditor.editing && writing.note && (
+        <NoteDialog
+          key={titleKey}
+          value={noteEditor.draft}
+          saved={noteEditor.note}
+          onChange={noteEditor.setDraft}
+          saving={noteEditor.busy}
+          error={noteEditor.error}
+          conflict={noteEditor.conflict}
+          onReload={noteEditor.reload}
+          // An emptied note is a delete, as the old panel's editor treated it.
+          onSave={() => noteEditor.save(!noteEditor.draft.trim())}
+          onDelete={() => noteEditor.save(true)}
+          onClose={noteEditor.cancel}
+        />
       )}
 
       {guideOpen && !isMovie && details && (

@@ -15,7 +15,7 @@ import { useMediaItem } from '@plot/core/useMediaItem.js';
 import { useFreePlan } from '@plot/core/useFreePlan.js';
 import { canTrack, typeGroupFor } from '@plot/core/freeType.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
-import { itemFacts, parseProgress, ratingFromTen, ratingToTen } from '@plot/core/mediaItemPage.js';
+import { itemFacts, itemNoteState, parseProgress, ratingFromTen, ratingToTen } from '@plot/core/mediaItemPage.js';
 import { MEDIA_STATUSES, statusLabel } from '@plot/core/mediaCatalog.js';
 import { MEDIA_CATALOG_ENABLED } from '@plot/core/features.js';
 import { LIBRARY_TAB_PARAM } from '@plot/core/navigation.js';
@@ -108,6 +108,8 @@ export default function MediaItemView({ itemId }: { itemId: string }) {
     // Their free plan keeps something else: show what they saved and why it
     // cannot change. Removing it is still allowed.
     const readOnly = !canTrack(access, item.kind);
+    // The note's rule (needs a saved row; read-only shows a saved note) is core's, shared with web.
+    const note = itemNoteState(row, { readOnly });
     const group = typeGroupFor(item.kind) as 'screen' | 'books' | 'games' | 'anime' | null;
     body = (
       <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingBottom: insets.bottom + TAB_BAR_CLEARANCE }} keyboardShouldPersistTaps="handled">
@@ -158,16 +160,16 @@ export default function MediaItemView({ itemId }: { itemId: string }) {
                 <Stars value={ten} disabled={busy} label={MEDIA_ITEM.ratingLabel} onPick={(picked) => page.setRating(ratingFromTen(nextRating(ten, picked)))} />
               </>
             )}
-            {!!row?.id && (!readOnly || !!row.note) && (
+            {note.show && (
               <>
                 <Text style={styles.label}>{PRIVATE_NOTES.label}</Text>
-                {!!row.note && <Text style={styles.description}>{row.note}</Text>}
-                {!readOnly && (
+                {!!note.note && <Text style={styles.description}>{note.note}</Text>}
+                {note.canEdit && (
                   <Button
                     size="sm"
                     disabled={busy}
-                    label={row.note ? PRIVATE_NOTES.edit : PRIVATE_NOTES.add}
-                    onPress={() => setNoteDraft(row.note || '')}
+                    label={note.note ? PRIVATE_NOTES.edit : PRIVATE_NOTES.add}
+                    onPress={() => setNoteDraft(note.note)}
                     style={styles.note}
                   />
                 )}

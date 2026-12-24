@@ -4,7 +4,8 @@ import { useMediaItem } from '@plot/core/useMediaItem.js';
 import { useFreePlan } from '@plot/core/useFreePlan.js';
 import { canTrack, typeGroupFor } from '@plot/core/freeType.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
-import { itemFacts, parseProgress, ratingFromTen, ratingToTen } from '@plot/core/mediaItemPage.js';
+import { itemFacts, itemNoteState, parseProgress, ratingFromTen, ratingToTen } from '@plot/core/mediaItemPage.js';
+import { PRIVATE_NOTES } from '@plot/core/copy/privateNotes.js';
 import { MEDIA_STATUSES, statusLabel } from '@plot/core/mediaCatalog.js';
 import { LIBRARY_TAB_PARAM, mediaItemPath } from '@plot/core/navigation.js';
 import { STAR_COUNT, nextRating, ratingFromPointer, starFillPercent } from '../utils/ratings.js';
@@ -15,6 +16,7 @@ import { MEDIA_PANEL } from '../copy/mediaPanel.js';
 import Chip, { Tag } from './Chip.jsx';
 import EmptyState from './EmptyState.jsx';
 import LoadingSpinner from './LoadingSpinner.jsx';
+import NoteDialog from './NoteDialog.jsx';
 import ReadOnlyLine from './ReadOnlyLine.jsx';
 import StarIcon from './StarIcon.jsx';
 import './MediaItemPage.css';
@@ -100,17 +102,25 @@ function Progress({ row, disabled, onSave }) {
  * @param {(status: string) => void} props.onStatus
  * @param {(value: number|null) => void} props.onProgress
  * @param {(rating: number|null) => void} props.onRating
+ * @param {(note: string|null) => Promise<boolean>} [props.onNote] Save the
+ *   library row's note (null clears it); resolves whether it was written.
  * @param {() => void} props.onRemove
  * @param {(tmdbId: number, kind: string) => void} [props.onOpenTitle]
  */
 export function MediaItemDetail({
   item, row, signedIn = false, detailsPending = false, links = [], saving = null, failed = false, readOnly = false,
-  onStatus, onProgress, onRating, onRemove, onOpenTitle,
+  onStatus, onProgress, onRating, onNote, onRemove, onOpenTitle,
 }) {
+  // The note being written, or null while the dialog is shut. A failed save keeps it.
+  const [noteDraft, setNoteDraft] = useState(/** @type {string|null} */ (null));
+  const [noteFailed, setNoteFailed] = useState(false);
+  const openNote = (text) => { setNoteFailed(false); setNoteDraft(text); };
+  const saveNote = (text) => onNote(text).then((ok) => { if (ok) setNoteDraft(null); else setNoteFailed(true); });
   const { kindLabel, year, credits, facts, genres } = itemFacts(item);
   const busy = Boolean(saving);
   const ten = ratingToTen(row?.rating);
   const tracked = row && row.status !== 'planned';
+  const note = itemNoteState(row, { readOnly });
 
   return (
     <article className="media-item" translate="no">
@@ -158,7 +168,20 @@ export function MediaItemDetail({
                   <Stars value={ten} disabled={busy} onPick={picked => onRating(ratingFromTen(nextRating(ten, picked)))} />
                 </>
               )}
-              {failed && <p className="media-item-error" role="alert">{MEDIA_ITEM.saveFailed}</p>}
+              {note.show && onNote && (
+                <div className="media-item-note">
+                  <h2 className="media-item-label">{PRIVATE_NOTES.label}</h2>
+                  {/* PostHog never records the note: only its owner can read it. */}
+                  {note.note && <p className="media-item-note-text ph-no-capture ph-mask" data-private="true">{note.note}</p>}
+                  {note.canEdit && (
+                    <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => openNote(note.note)}>
+                      {note.note ? PRIVATE_NOTES.edit : PRIVATE_NOTES.add}
+                    </button>
+                  )}
+                  {!note.note && <p className="media-item-meta">{PRIVATE_NOTES.privacy}</p>}
+                </div>
+              )}
+              {failed && noteDraft == null && <p className="media-item-error" role="alert">{MEDIA_ITEM.saveFailed}</p>}
               {row?.id && (
                 <button type="button" className="btn btn-secondary btn-sm media-item-remove" disabled={busy} onClick={onRemove}>
                   {saving === 'remove' ? MEDIA_ITEM.removing : MEDIA_ITEM.remove}
@@ -182,6 +205,20 @@ export function MediaItemDetail({
           </div>
         )}
       </section>
+
+      {noteDraft != null && note.canEdit && onNote && (
+        <NoteDialog
+          value={noteDraft}
+          saved={note.note}
+          onChange={setNoteDraft}
+          saving={saving === 'note'}
+          error={noteFailed ? MEDIA_ITEM.saveFailed : ''}
+          // An emptied note clears it, as Delete does.
+          onSave={() => saveNote(noteDraft.trim() ? noteDraft : null)}
+          onDelete={() => saveNote(null)}
+          onClose={() => setNoteDraft(null)}
+        />
+      )}
 
       {links.length > 0 && (
         <section className="media-item-section">
@@ -244,6 +281,7 @@ export default function MediaItemPage() {
       onStatus={page.setStatus}
       onProgress={page.setProgress}
       onRating={page.setRating}
+      onNote={page.setNote}
       onRemove={page.remove}
       onOpenTitle={openPanel}
     />

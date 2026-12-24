@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   episodeTickPlan, splitTitleOffers, titleDateLabel, titleDetailRows, titleEpisodeRows, titleFacts,
-  titleInTheaters, titleOpeningSeason, titleSeasonNumbers, titleStageBKind, titleStatus, titleTrailerKey,
+  titleInTheaters, titleOpeningSeason, titleSeasonNumbers, titleStageBKind, titleStatus, titleTrailerKey, titleWriting,
 } from '../../titleStageB.js';
 
 // Made-up titles and services: negative ids are not TMDB ids.
@@ -162,4 +162,18 @@ test('the trailer is an official Trailer, then a Teaser, then any YouTube clip',
   assert.equal(titleTrailerKey(videos({ site: 'YouTube', type: 'Trailer', key: '"><script>' }, clip)), 'clip_clip-1');
   assert.equal(titleTrailerKey({}), null);
   assert.equal(titleTrailerKey(null), null);
+});
+
+test("titleWriting: a review needs watched or didn't finish, a private note works any time", () => {
+  for (const status of ['none', 'want', 'watching']) {
+    assert.deepEqual(titleWriting({ status, notesReady: true }), { review: false, note: true }, status);
+  }
+  for (const status of ['watched', 'dnf']) {
+    assert.deepEqual(titleWriting({ status, notesReady: true }), { review: true, note: true }, status);
+  }
+  // The note button waits for the notes, so it never says "Add" over a saved note.
+  assert.deepEqual(titleWriting({ status: 'watched', notesReady: false }), { review: true, note: false });
+  // Read-only on the free plan: nothing to write.
+  assert.deepEqual(titleWriting({ status: 'watched', readOnly: true, notesReady: true }), { review: false, note: false });
+  assert.deepEqual(titleWriting({ status: 'none', readOnly: true, notesReady: true }), { review: false, note: false });
 });
