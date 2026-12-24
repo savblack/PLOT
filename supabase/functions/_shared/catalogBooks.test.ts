@@ -1,5 +1,5 @@
 import { assertEquals, assertRejects } from 'jsr:@std/assert@1';
-import { adultBook, booksByAuthor, lookupIsbns, searchBooks, trendingBooks } from './catalogBooks.ts';
+import { adultBook, booksByAuthor, lookupIsbns, searchBooks, trendingBooks, writtenBy } from './catalogBooks.ts';
 import subjects from './fixtures/openLibrarySubjects.json' with { type: 'json' };
 
 // Inline documents stand in for Open Library's answer; nothing names a real work.
@@ -120,6 +120,40 @@ Deno.test('every real book but pornography passes', () => {
     'Lolita', 'The Claiming of Sleeping Beauty', "Beauty's Punishment", 'Fifty Shades of Grey', 'Haunting Adeline',
     'Twisted Love', 'Fourth Wing', 'A Court of Thorns and Roses', 'It Ends With Us', 'Ulysses', 'Full Dark, No Stars',
   ]) assertEquals(adultBook(olSubjects(title)), false, title);
+});
+
+Deno.test('an author matches by name, not by a shared word', () => {
+  assertEquals(writtenBy(['A. Writer'], 'A. Writer'), true);
+  assertEquals(writtenBy(['A.B. Writer'], 'A. B. Writer'), true);
+  assertEquals(writtenBy(['Writer, Ann'], 'Ann Writer'), true);
+  assertEquals(writtenBy(['Ann Writer'], 'Writer, Ann'), true);
+  // Two different people, not one name reordered.
+  assertEquals(writtenBy(['Writer Ann'], 'Ann Writer'), false);
+  assertEquals(writtenBy(['Ánn Wríter'], 'ann writer'), true);
+  assertEquals(writtenBy(['Someone Else', 'A. Writer'], 'A. Writer'), true);
+  // The shape of the live "E. L. James" answer: names sharing one word.
+  assertEquals(writtenBy(['Other Writer'], 'A. Writer'), false);
+  assertEquals(writtenBy(['A. Writerson'], 'A. Writer'), false);
+  assertEquals(writtenBy(['T. A. Brown'], 'A. Writer'), false);
+  assertEquals(writtenBy(undefined, 'A. Writer'), false);
+  assertEquals(writtenBy(['A. Writer'], ' . '), false);
+});
+
+Deno.test('more by an author leaves out books by somebody else', async () => {
+  const docs = json({ docs: [
+    work(8, 'Made-up First'),
+    { ...work(9, 'Made-up Classic'), author_name: ['Other Writer'] },
+    { ...work(10, 'Made-up Textbook'), author_name: ['T. A. Brown', 'B. Writerson'] },
+    work(11, 'Made-up Second'),
+  ] });
+  // Too few by the author, so the exact-name search fills in, without repeats.
+  const exact = json({ docs: [work(11, 'Made-up Second'), work(12, 'Made-up Third'), { ...work(13, 'Made-up Other'), author_name: ['Other Writer'] }] });
+  const { result, calls } = await withFetch([docs, exact], () => booksByAuthor('A. Writer', 6));
+  assertEquals((result as Array<{ title: string }>).map((b) => b.title), ['Made-up First', 'Made-up Second', 'Made-up Third']);
+  assertEquals(calls(), 2);
+  // A failed fill keeps what the first search found.
+  const { result: kept } = await withFetch([docs, status(500)], () => booksByAuthor('A. Writer', 6));
+  assertEquals((kept as Array<{ title: string }>).map((b) => b.title), ['Made-up First', 'Made-up Second']);
 });
 
 const json = (body: unknown) => () => new Response(JSON.stringify(body), { status: 200 });

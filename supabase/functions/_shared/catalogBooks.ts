@@ -27,13 +27,19 @@ export function userAgent() {
 // against movies and games in search (core search.js resultReach).
 const OPENLIBRARY_FIELDS = 'key,title,author_name,first_publish_year,cover_i,isbn,number_of_pages_median,subject,readinglog_count';
 
+type By = 'q' | 'author' | 'authorPhrase';
+
 /** Open Library answered, but not usefully: worth one more try. */
 class OpenLibraryBusy extends Error {}
 
 // deno-lint-ignore no-explicit-any
-async function openLibraryDocsOnce(q: string, limit: number, timeoutMs: number, by: 'q' | 'author' = 'q'): Promise<any[]> {
+async function openLibraryDocsOnce(q: string, limit: number, timeoutMs: number, by: By = 'q'): Promise<any[]> {
   // `author` asks for one author's works, best-known (most shelved) first.
-  const ask = by === 'author' ? `author=${encodeURIComponent(q)}&sort=readinglog` : `q=${encodeURIComponent(q)}`;
+  // It matches loosely (any shared word), and `authorPhrase` asks for the
+  // exact name instead. See booksByAuthor for why both.
+  const ask = by === 'author' ? `author=${encodeURIComponent(q)}&sort=readinglog`
+    : by === 'authorPhrase' ? `q=${encodeURIComponent(`author_name:"${q.replace(/["\\]/g, ' ').trim()}"`)}&sort=readinglog`
+    : `q=${encodeURIComponent(q)}`;
   const url = `https://openlibrary.org/search.json?${ask}&limit=${limit}&fields=${OPENLIBRARY_FIELDS}`;
   // Built outside the try: only the request itself counts as "busy".
   const headers = { 'User-Agent': userAgent() };
@@ -58,7 +64,7 @@ async function openLibraryDocsOnce(q: string, limit: number, timeoutMs: number, 
  * refuses outright (a 4xx) is not tried again.
  */
 // deno-lint-ignore no-explicit-any
-async function openLibraryDocs(q: string, limit: number, timeoutMs = TIMEOUT_MS, retry = false, by: 'q' | 'author' = 'q'): Promise<any[]> {
+async function openLibraryDocs(q: string, limit: number, timeoutMs = TIMEOUT_MS, retry = false, by: By = 'q'): Promise<any[]> {
   try {
     return await openLibraryDocsOnce(q, limit, timeoutMs, by);
   } catch (reason) {
@@ -105,8 +111,50 @@ const ADULT_SPARE = 6;
  * Not a person waiting on a search box, so no second try.
  */
 export async function booksByAuthor(name: string, limit = 6): Promise<Item[]> {
-  const docs = await openLibraryDocs(name, limit + ADULT_SPARE, TIMEOUT_MS, false, 'author');
-  return docs.filter((doc) => !adultBook(doc?.subject)).map(normalizeOpenLibraryBook).filter(Boolean).slice(0, limit);
+  // deno-lint-ignore no-explicit-any
+  const keep = (docs: any[]) => docs.filter((doc) => writtenBy(doc?.author_name, name) && !adultBook(doc?.subject));
+  // The loose search ranks an author's best-known works well ("J.R.R.
+  // Tolkien" brings The Hobbit), but mixes in other people who share a word
+  // ("E. L. James" brought Mark Twain), so only the author's own are kept.
+  // When that leaves too few, the exact-name search fills the rest: a
+  // less-known author can be crowded out of the loose one entirely.
+  let docs = keep(await openLibraryDocs(name, limit + ADULT_SPARE, TIMEOUT_MS, false, 'author'));
+  if (docs.length < limit) {
+    try {
+      const seen = new Set(docs.map((doc) => doc?.key));
+      const more = keep(await openLibraryDocs(name, limit + ADULT_SPARE, TIMEOUT_MS, false, 'authorPhrase'));
+      docs = [...docs, ...more.filter((doc) => !seen.has(doc?.key))];
+    } catch { /* keep what the first search found */ }
+  }
+  return docs.map(normalizeOpenLibraryBook).filter(Boolean).slice(0, limit);
+}
+
+/**
+ * Whether one of a book's authors is the author asked for. Open Library's
+ * plain `author=` search answered "E. L. James" with Mark Twain, Henrik Ibsen and a chemistry
+ * textbook (seen live, 24 Dec 2026). A book counts only when an author's name
+ * is the same name: the same letters, ignoring case, accents, dots and spaces
+ * ("E.L. James" is "E. L. James"), with "King, Stephen" read as "Stephen
+ * King". Other word orders do not count: "James Henry" is not "Henry James".
+ * @param authors a search doc's `author_name`
+ */
+export function writtenBy(authors: unknown, name: string): boolean {
+  if (!Array.isArray(authors)) return false;
+  const want = nameForms(name);
+  if (!want.letters) return false;
+  return authors.some((author) => {
+    if (typeof author !== 'string') return false;
+    return nameForms(author).letters === want.letters;
+  });
+}
+
+function nameForms(name: string) {
+  // "Last, First" (one comma) is read as "First Last".
+  const parts = name.split(',');
+  const ordered = parts.length === 2 ? `${parts[1]} ${parts[0]}` : name;
+  const words = ordered.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  return { letters: words.join('') };
 }
 
 /**
