@@ -421,7 +421,6 @@ export default function AuthPage({ initialMode = 'signup' }) {
     e.preventDefault();
     setError(null);
     if (mode === 'signup') markFormStarted();
-    if (mode !== 'forgot') await rememberSignupRefusal(globalThis.localStorage, noTips);
 
     // Prefer the live input values over React state. Password managers often
     // fill the DOM without firing onChange; with `noValidate` on the form,
@@ -436,6 +435,9 @@ export default function AuthPage({ initialMode = 'signup' }) {
     // Captured now. A mode switch during the captcha wait must not change
     // which request this handler sends, and must not let it finish.
     const submittedMode = mode;
+    // localStorage writes synchronously, so no await: e.currentTarget (read
+    // just above) is gone after the first await in this handler.
+    if (submittedMode !== 'forgot') rememberSignupRefusal(globalThis.localStorage, noTips);
 
     if (!submittedEmail) {
       setError(AUTH_PAGE.invalidEmail);
@@ -750,7 +752,7 @@ export default function AuthPage({ initialMode = 'signup' }) {
   // check, signup-bypass sends the same link through Resend.
   const sendMagicLink = async () => {
     if (mode === 'signup') markFormStarted();
-    await rememberSignupRefusal(globalThis.localStorage, noTips);
+    rememberSignupRefusal(globalThis.localStorage, noTips);
     // Same autofill caveat as handleSubmit — read the live email field.
     const emailEl = document.getElementById('auth-email');
     const submittedEmail = (
