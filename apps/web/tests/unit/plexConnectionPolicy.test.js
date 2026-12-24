@@ -20,6 +20,14 @@ test('rejects private, link-local, and unsupported connection targets', () => {
   assert.equal(isSafePlexConnectionUrl(connectionUrl('ftp://8.8.8.8:21')), false);
 });
 
+test('rejects special-purpose, documentation and NAT64 targets', () => {
+  for (const host of ['192.0.0.8', '192.0.2.10', '198.18.0.1', '198.19.255.1', '198.51.100.7', '203.0.113.9', '[64:ff9b::a00:1]', '[64:ff9b:1::1]', '[2001:db8::1]']) {
+    assert.equal(isSafePlexConnectionUrl(connectionUrl(`https://${host}:32400`)), false, host);
+  }
+  assert.equal(isSafePlexConnectionUrl(connectionUrl('https://198.20.0.1:32400')), true);
+  assert.equal(isSafePlexConnectionUrl(connectionUrl('https://[2606:4700::1]:32400')), true);
+});
+
 test('rejects arbitrary DNS hostnames even when a preflight lookup could be public', () => {
   assert.equal(isSafePlexConnectionUrl(connectionUrl('https://rebind.example.test:32400')), false);
   assert.equal(isSafePlexConnectionUrl(connectionUrl('https://8-8-8-8.evil.example.test:32400')), false);

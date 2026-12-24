@@ -17,6 +17,8 @@ import { TONIGHT_PICKER } from './tonightPicker.js';
 export const SEARCH_STAGE_B = {
   createSmartList: TONIGHT_PICKER.createSmartList,
   recent: 'Recent searches',
+  clearRecent: SEARCH_PALETTE.clearRecent,
+  clearRecentLabel: 'Clear recent searches',
   // Books and games are named only once they can be found (features.js).
   placeholder: MEDIA_CATALOG_ENABLED ? 'Search movies, shows, books, games' : 'Search movies and shows',
   kindsLabel: FOR_YOU.mediaLabel,
@@ -50,6 +52,9 @@ export const SEARCH_STAGE_B = {
   rowKind: SEARCH_PALETTE.kind,
 
   want: ONBOARDING_FLOW.pick5.want,
+  // The "Want to watch" toggle on a result row: its visible words, then the
+  // title (WCAG 2.5.3); aria-pressed says whether it is on.
+  wantLabel: ONBOARDING_FLOW.pick5.wantLabel,
   watching: MEDIA_PANEL.watching,
   watched: MEDIA.watched,
   save: HOME_STAGE_B.save,

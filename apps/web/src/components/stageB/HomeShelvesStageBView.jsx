@@ -14,6 +14,7 @@ import { HOME_STAGE_B_SHELVES } from '@plot/core/homeLayout.js';
 import { posterUrl, logoUrl } from '../../utils/images.js';
 import Icon from '../Icon.jsx';
 import { Cover, PosterCard, ShelfHeader } from './HomeStageBView.jsx';
+import { MEDIA } from '@plot/core/copy/media.js';
 import './HomeShelvesStageB.css';
 
 const P = HOME_STAGE_B.page;
@@ -98,8 +99,8 @@ function OnThisDayPanel({ day }) {
     <section className="hb-shelf" aria-labelledby="hs-otd">
       <ShelfHeader id="hs-otd" title={P.badges.onThisDay} sub={day.sub} />
       <div className="hs-panel">
-        <button type="button" className="hs-poster-open" onClick={day.onOpen} aria-label={HOME_STAGE_B.forYou.open(day.title)}>
-          <Cover path={day.posterPath} title={day.title} kind={day.kind} size="w342" />
+        <button type="button" className="hs-poster-open" onClick={day.onOpen} aria-label={MEDIA.withShown(HOME_STAGE_B.forYou.open(day.title), day.kind)}>
+          <Cover path={day.posterPath} title={day.title} size="w342" />
         </button>
         <div className="hs-copy">
           <p className="hb-eyebrow hb-eyebrow--accent">{day.kind}</p>

@@ -91,6 +91,7 @@ Encoded here once so nobody rediscovers them.
   with `already_saved: true` when the title was already there. The Tier 2 action
   filters those out; a raw event query does not.
 - `recent_search_opened` records a reused search on either app without the words.
+- `recent_searches_cleared` records the Clear button on Search's recent searches, on either app. No props.
 - **`search_performed` is not comparable across platforms.** Web fires per
   debounced keystroke pause and carries `query_length`; mobile fires only for
   titles and omits it. Web's `mode` changed meaning on 2026-09-16: before, it

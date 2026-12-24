@@ -145,6 +145,21 @@ jobs:
           echo "$HOME/.deno/bin" >> "$GITHUB_PATH"
           "$HOME/.deno/bin/deno" --version
 
+      # Deno keeps downloaded modules and its type-check results here. Without
+      # it, every run downloads the edge functions' imports again and checks
+      # all 35 from scratch (about 53 seconds of a 6 minute run). The key
+      # moves with the lockfile and the function sources; an older cache still
+      # helps through restore-keys, since Deno re-checks only what changed.
+      - name: Restore the Deno cache
+        if: env.PLOT_CI_TIER != 'none'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/deno
+          key: deno-${{ runner.os }}-${{ hashFiles('deno.lock') }}-${{ hashFiles('supabase/functions/**/*.ts', 'supabase/functions/**/*.js') }}
+          restore-keys: |
+            deno-${{ runner.os }}-${{ hashFiles('deno.lock') }}-
+            deno-${{ runner.os }}-
+
       - name: Typecheck edge functions
         if: env.PLOT_CI_TIER != 'none'
         run: pnpm run edge:check
@@ -208,6 +223,18 @@ jobs:
       - name: Build Storybook
         if: env.PLOT_CI_TIER == 'full'
         run: pnpm --filter @plot/web run build-storybook
+
+      # The browser download is the same for a given Playwright version, so
+      # keep it between runs. `install --with-deps` below still installs the
+      # system libraries, and skips the download when the browser is present.
+      - name: Restore the Playwright browser cache
+        if: env.PLOT_CI_TIER == 'full'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            playwright-${{ runner.os }}-
 
       - name: Install Playwright Chromium
         if: env.PLOT_CI_TIER == 'full'
