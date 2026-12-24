@@ -73,56 +73,66 @@ async function openLibraryDocs(q: string, limit: number, timeoutMs = TIMEOUT_MS,
   }
 }
 
-/** A person is waiting on this one, so it gets the second try. */
+/**
+ * A person is waiting on this one, so it gets the second try. Study aids are
+ * left out (studyAid), and a book without a cover goes after the ones with
+ * one, keeping Open Library's order otherwise. No more are asked for to fill
+ * the gaps: past the first ten, Open Library's matches stop being about the
+ * search ("Project Hail Mary" then brings Othello).
+ */
 export async function searchBooks(q: string): Promise<Item[]> {
-  return (await openLibraryDocs(q, LIMIT, TIMEOUT_MS, true)).map(normalizeOpenLibraryBook).filter(Boolean);
+  const docs = (await openLibraryDocs(q, LIMIT, TIMEOUT_MS, true)).filter((doc) => !studyAid(doc));
+  const books = docs.map(normalizeOpenLibraryBook).filter(Boolean);
+  return [...books.filter((b: Item) => b.coverUrl), ...books.filter((b: Item) => !b.coverUrl)];
 }
 
 /**
- * Whether Open Library's subjects say a book is pornography, the only book
- * For You leaves out (Savannah, 23 Dec 2026: only straight porn, for every
- * list). Erotica, erotic fiction, BDSM, dark romance, smut and spicy all
- * stay: Lolita, Anne Rice's Sleeping Beauty books, Haunting Adeline and
- * Fourth Wing carry those (fixtures/openLibrarySubjects.json).
- *
- * Only a genre tag counts: "Pornographic fiction", a pornographic novel or
- * stories. A bare "Pornography" is a topic, and Open Library puts it on
- * Ulysses, Stephen King's Full Dark, No Stars and books about pornography,
- * so it does not; nor does a study of the genre ("... -- History and
- * criticism") or "Erotic photography", which Helmut Newton's books carry.
- * @param subjects a search doc's `subject`
+ * Whether an Open Library doc is a summary, study guide, workbook or similar
+ * aid about another book rather than a book itself. Searching "Project Hail
+ * Mary" brought eight of them in ten results (24 Dec 2026). Only the title
+ * and the author are read: subjects are shared across a work's editions, and
+ * Hamlet itself carries "Study guides". Real titles that merely contain
+ * "analysis" or "notes" (The Analysis of Mind, Notes on a Scandal) are kept.
+ * @param doc a search doc or a trending work
  */
-export function adultBook(subjects: unknown): boolean {
-  if (!Array.isArray(subjects)) return false;
-  return subjects.some((raw) => {
-    if (typeof raw !== 'string') return false;
-    const subject = raw.toLowerCase().replace(/\s+/g, ' ').trim();
-    return PORN.test(subject) && !/criticism|history|social aspects/.test(subject);
-  });
+export function studyAid(doc: unknown): boolean {
+  // deno-lint-ignore no-explicit-any
+  const d = doc as any;
+  const title = typeof d?.title === 'string' ? d.title.toLowerCase().replace(/\s+/g, ' ').trim() : '';
+  if (STUDY_AID_TITLE.test(title)) return true;
+  const authors = Array.isArray(d?.author_name) ? d.author_name : [];
+  return authors.some((a: unknown) => typeof a === 'string' && STUDY_AID_AUTHOR.test(a.toLowerCase()));
 }
-const PORN = /^(?:pornographic|porn) (?:fiction|novels?|stories|short stories|comics?)\b/;
-
-// A few more than wanted, so a list with a left-out book in it is still full.
-const ADULT_SPARE = 6;
+const STUDY_AID_TITLE = new RegExp([
+  '^(?:a )?summary\\b', '\\bsummary (?:of|and|&)\\b', '^analysis (?:and|&) summary\\b', '\\banalysis and summary of\\b',
+  '\\bstudy guide', '\\bsparknotes\\b', '\\bcliff\\s?s?\\s?notes\\b', '\\bworkbook\\b', '\\bconversation starters\\b',
+  '\\btrivia\\b', '^resumen de\\b',
+].join('|'));
+const STUDY_AID_AUTHOR = new RegExp([
+  'summary', 'sparknotes', 'spark publishing', 'cliffsnotes', '^key notes$', '^irb media$', '^good reads publishing$',
+  '^sapiens editorial$', '^instaread', '^readtrepreneur', '^bookhabits',
+].join('|'));
+// For picks: a few more asked for than shown, so a list with aids taken out is still full.
+const STUDY_AID_SPARE = 6;
 
 /**
  * "More by" an author, for For You picks (catalog-search `picks`): their
- * best-known works, most shelved first, leaving out a pornographic one.
+ * best-known works, most shelved first, never a study aid about them.
  * Not a person waiting on a search box, so no second try.
  */
 export async function booksByAuthor(name: string, limit = 6): Promise<Item[]> {
   // deno-lint-ignore no-explicit-any
-  const keep = (docs: any[]) => docs.filter((doc) => writtenBy(doc?.author_name, name) && !adultBook(doc?.subject));
+  const keep = (docs: any[]) => docs.filter((doc) => writtenBy(doc?.author_name, name) && !studyAid(doc));
   // The loose search ranks an author's best-known works well ("J.R.R.
   // Tolkien" brings The Hobbit), but mixes in other people who share a word
   // ("E. L. James" brought Mark Twain), so only the author's own are kept.
   // When that leaves too few, the exact-name search fills the rest: a
   // less-known author can be crowded out of the loose one entirely.
-  let docs = keep(await openLibraryDocs(name, limit + ADULT_SPARE, TIMEOUT_MS, false, 'author'));
+  let docs = keep(await openLibraryDocs(name, limit + STUDY_AID_SPARE, TIMEOUT_MS, false, 'author'));
   if (docs.length < limit) {
     try {
       const seen = new Set(docs.map((doc) => doc?.key));
-      const more = keep(await openLibraryDocs(name, limit + ADULT_SPARE, TIMEOUT_MS, false, 'authorPhrase'));
+      const more = keep(await openLibraryDocs(name, limit + STUDY_AID_SPARE, TIMEOUT_MS, false, 'authorPhrase'));
       docs = [...docs, ...more.filter((doc) => !seen.has(doc?.key))];
     } catch { /* keep what the first search found */ }
   }
@@ -159,13 +169,13 @@ function nameForms(name: string) {
 
 /**
  * What people are reading this week on Open Library, for For You picks when
- * nobody's taste is known yet, leaving out pornographic ones. The trending
- * list carries no subjects, so they come from one search for those works; if that
- * fails the list fails too, rather than going out unchecked. Its works carry
- * the same fields a search doc does, so they map the same way.
+ * nobody's taste is known yet, never a study aid. Its works carry the same
+ * fields a search doc does, so they map the same way. No book is left out for
+ * its subjects (Savannah, 24 Dec 2026: Lolita, de Sade and dark romance all
+ * stay), so the subjects are not fetched.
  */
 export async function trendingBooks(limit = 12): Promise<Item[]> {
-  const res = await fetch(`https://openlibrary.org/trending/weekly.json?limit=${limit + ADULT_SPARE}`, {
+  const res = await fetch(`https://openlibrary.org/trending/weekly.json?limit=${limit + STUDY_AID_SPARE}`, {
     headers: { 'User-Agent': userAgent() },
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
@@ -174,25 +184,13 @@ export async function trendingBooks(limit = 12): Promise<Item[]> {
   // deno-lint-ignore no-explicit-any
   const works: any[] = (Array.isArray(body?.works) ? body.works : []).filter((w: any) => OPENLIBRARY_WORK_KEY.test(String(w?.key ?? '')));
   if (!works.length) return [];
-  const subjectsOf = await workSubjects(works.map((w) => w.key));
-  // A short answer is far likelier a search that failed quietly than works
-  // gone; an empty shelf would otherwise be kept for hours.
-  if (subjectsOf.size < Math.ceil(works.length / 2)) throw new Error('openlibrary subjects incomplete');
-  const kept = works
-    .filter((w) => subjectsOf.has(w.key) && !adultBook(subjectsOf.get(w.key)))
-    .map(normalizeOpenLibraryBook).filter(Boolean).slice(0, limit);
+  const kept = works.filter((w) => !studyAid(w)).map(normalizeOpenLibraryBook).filter(Boolean).slice(0, limit);
+  // An empty shelf would otherwise be kept for hours.
   if (!kept.length) throw new Error('openlibrary trending left nothing');
   return kept;
 }
 
 const OPENLIBRARY_WORK_KEY = /^\/works\/OL\d+W$/;
-
-/** Each work's subjects, in one search. A work missing from the answer is left out (unchecked). */
-async function workSubjects(keys: string[]): Promise<Map<string, unknown>> {
-  const docs = await openLibraryDocs(`key:(${keys.map((k) => `"${k}"`).join(' OR ')})`, keys.length, TIMEOUT_MS, true);
-  // deno-lint-ignore no-explicit-any
-  return new Map(docs.map((doc: any) => [String(doc?.key ?? ''), doc?.subject ?? []]));
-}
 
 export const MAX_ISBNS = 20;
 const ISBN_TIMEOUT_MS = 10_000; // a 20-ISBN query is slower than a title search
