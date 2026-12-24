@@ -106,12 +106,18 @@ export async function verifyUnsubscribeToken(secret, email, token) {
  *   the web app's origin (https://app.theplot.tv).
  * @returns {Promise<{ pageUrl: string, oneClickUrl: string, headers: Record<string, string> }>}
  */
+function trimTrailingSlashes(url) {
+  let end = url.length;
+  while (end > 0 && url[end - 1] === '/') end -= 1;
+  return url.slice(0, end);
+}
+
 export async function unsubscribeLinks({ secret, email, functionUrl, appUrl }) {
   if (!functionUrl || !appUrl) throw new Error('The unsubscribe link needs EMAIL_PREFS_URL and APP_URL.');
   const query = `e=${encodeEmailParam(email)}&t=${await unsubscribeToken(secret, email)}`;
-  const oneClickUrl = `${functionUrl.replace(/\/+$/, '')}?${query}`;
+  const oneClickUrl = `${trimTrailingSlashes(functionUrl)}?${query}`;
   return {
-    pageUrl: `${appUrl.replace(/\/+$/, '')}/email/unsubscribe?${query}`,
+    pageUrl: `${trimTrailingSlashes(appUrl)}/email/unsubscribe?${query}`,
     oneClickUrl,
     headers: {
       'List-Unsubscribe': `<${oneClickUrl}>`,
