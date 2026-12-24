@@ -44,7 +44,8 @@ export function traktSyncSummary(result) {
 }
 
 /**
- * "Connected · Last synced Dec 24", or "… Last synced never".
+ * "Last synced Dec 24", or "Last synced never". The Connected badge sits
+ * beside it, so the line doesn't repeat it.
  * @param {string | null | undefined} lastSyncAt the integration's last_sync_at
  * @returns {string}
  */
@@ -53,7 +54,7 @@ export function traktLastSyncedLine(lastSyncAt) {
   const label = date && !Number.isNaN(date.getTime())
     ? date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
     : SETTINGS_VIEW.integrations.never;
-  return SETTINGS_VIEW.integrations.connectedLastSynced(label);
+  return SETTINGS_VIEW.integrations.lastSynced(label);
 }
 
 /**

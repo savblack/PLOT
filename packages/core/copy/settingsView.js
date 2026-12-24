@@ -195,10 +195,11 @@ export const SETTINGS_VIEW = {
     requestAccess: 'Request access',
     disconnect: 'Disconnect',
     // Plex stays on import wording. Trakt and Simkl have a manual Sync now
-    // (free, never automatic), which uses connectedLastSynced and syncNow.
+    // (free, never automatic), which uses lastSynced and syncNow. The status
+    // badge already says Connected, so lastSynced doesn't repeat it.
     connected: 'Connected',
     importing: IMPORT_VIEW.importing,
-    connectedLastSynced: (date) => `Connected · Last synced ${date}`,
+    lastSynced: (date) => `Last synced ${date}`,
     never: 'never',
     notConnected: 'Not connected',
     connectPlex: 'Connect Plex',

@@ -24,7 +24,7 @@ test('Settings: Sync now runs the sync and keeps the full import as a second cho
   await page.goto('/tests/smoke/fixtures/trakt-sync.html?view=settings');
   await page.getByRole('button', { name: 'Open Trakt' }).click();
   const detail = page.getByRole('dialog', { name: 'Trakt' });
-  await expect(detail.getByText('Connected · Last synced Dec 20')).toBeVisible();
+  await expect(detail.getByText('Last synced Dec 20')).toBeVisible();
   await expect(detail.getByRole('button', { name: SETTINGS_VIEW.sources.importHistory })).toBeVisible();
   await detail.getByRole('button', { name: SETTINGS_VIEW.integrations.syncNow }).click();
   await expect(detail.getByText(IMPORT_VIEW.traktSyncedSummary(3, 12, 0))).toBeVisible();
@@ -47,7 +47,7 @@ test('Import page: Sync now and the full history import are both offered', async
   const actions = await answerSync(page, { json: { ok: true, watchedCount: 1, watchlistCount: 4, outboxProcessed: 2 } });
   await page.goto('/tests/smoke/fixtures/trakt-sync.html?view=import');
   await expect(page.getByText(IMPORT_VIEW.traktConnectedReady)).toBeVisible();
-  await expect(page.getByText('Connected · Last synced Dec 20')).toBeVisible();
+  await expect(page.getByText('Last synced Dec 20')).toBeVisible();
   await expect(page.getByRole('button', { name: IMPORT_VIEW.importFullHistory })).toBeVisible();
   await page.getByRole('button', { name: SETTINGS_VIEW.integrations.syncNow }).click();
   await expect(page.getByText(IMPORT_VIEW.traktSyncedSummary(1, 4, 2))).toBeVisible();

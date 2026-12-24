@@ -22,9 +22,9 @@ test('traktSyncSummary names what came in, and what went out only when something
 });
 
 test('traktLastSyncedLine uses the shared Settings wording', () => {
-  assert.equal(traktLastSyncedLine('2026-12-24T12:00:00'), 'Connected · Last synced Dec 24');
-  assert.equal(traktLastSyncedLine(null), 'Connected · Last synced never');
-  assert.equal(traktLastSyncedLine('not a date'), 'Connected · Last synced never');
+  assert.equal(traktLastSyncedLine('2026-12-24T12:00:00'), 'Last synced Dec 24');
+  assert.equal(traktLastSyncedLine(null), 'Last synced never');
+  assert.equal(traktLastSyncedLine('not a date'), 'Last synced never');
 });
 
 test('a read-only refusal shows the free-plan sentence and is reported once as action_failed', () => {
