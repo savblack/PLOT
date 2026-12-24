@@ -206,6 +206,6 @@ test('title page JSON-LD has no aggregateRating or review or ratingValue', () =>
 
 test('the AI note says AI tools help write the article, escaped', () => {
   const html = articleAiNoteHtml({ esc });
-  assert.match(html, /^<p class="a-ai-note">Plot writes these articles with help from AI tools/);
+  assert.equal(html, '<p class="a-ai-note">Written with help from AI. Data from TMDB.</p>');
   assert.doesNotMatch(html, /\u2014/);
 });

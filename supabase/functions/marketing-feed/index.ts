@@ -826,7 +826,7 @@ ${head}
   .post.text-led .post-head h1 { margin-bottom: 28px; }
   .post-body p { font-size: 1.06rem; color: var(--body); margin-bottom: 24px; }
   .post-body p.lede { font-weight: 600; color: var(--ink); margin-bottom: 30px; }
-  .a-ai-note { font-size: 0.85rem; color: var(--mut); margin: 0 0 24px; }
+  .a-ai-note { font-size: 0.8rem; color: var(--mut); margin: 0 0 24px; }
 ${ARTICLE_TABLE_CSS}
 ${THE_WEEK_CSS}
   .endcta { display: flex; align-items: center; justify-content: space-between; gap: 32px; margin-top: 52px; padding: 28px 32px; background: var(--paper); border-radius: 20px; }

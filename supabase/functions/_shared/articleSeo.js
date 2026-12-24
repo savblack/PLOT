@@ -176,8 +176,10 @@ export function articleBylineHtml({ date, readMins, esc }) {
 }
 
 // One line under every What's On article saying AI tools help write it.
-// Owner choice in SUH-677 item 8 (compliance review, area 20).
-export const ARTICLE_AI_NOTE = 'Plot writes these articles with help from AI tools, using data from TMDB and other sources.';
+// Owner choice in SUH-677 item 8 (compliance review, area 20), approved on
+// 24 Dec 2026 as "as subtle as possible". The TMDB credit stays because this
+// line is the only place an article page names TMDB as its data source.
+export const ARTICLE_AI_NOTE = 'Written with help from AI. Data from TMDB.';
 
 export function articleAiNoteHtml({ esc }) {
   return `<p class="a-ai-note">${esc(ARTICLE_AI_NOTE)}</p>`;
