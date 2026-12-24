@@ -104,12 +104,14 @@ export function studyAid(doc: unknown): boolean {
   return authors.some((a: unknown) => typeof a === 'string' && STUDY_AID_AUTHOR.test(a.toLowerCase()));
 }
 const STUDY_AID_TITLE = new RegExp([
-  '^(?:a )?summary\\b', '\\bsummary (?:of|and|&)\\b', '^analysis (?:and|&) summary\\b', '\\banalysis and summary of\\b',
-  '\\bstudy guide', '\\bsparknotes\\b', '\\bcliff\\s?s?\\s?notes\\b', '\\bworkbook\\b', '\\bconversation starters\\b',
-  '\\btrivia\\b', '^resumen de\\b',
+  // "Summary Justice" and "The Artist's Way Workbook" are real books, so
+  // these words count only in the shapes the aids use.
+  '^summary\\s*[:\\-]', '\\bsummary (?:of|and|&)\\b', '^analysis (?:and|&) summary\\b', '\\banalysis and summary of\\b',
+  '\\bstudy guide', '\\bsparknotes\\b', '\\bcliff\\s?s?\\s?notes\\b', '\\bcompanion workbook\\b', '\\bworkbook (?:for|to|on)\\b',
+  '\\bconversation starters\\b', '\\btrivia (?:quiz|book|questions|challenge)\\b', '^resumen de\\b',
 ].join('|'));
 const STUDY_AID_AUTHOR = new RegExp([
-  'summary', 'sparknotes', 'spark publishing', 'cliffsnotes', '^key notes$', '^irb media$', '^good reads publishing$',
+  'summary', 'sparknotes', 'spark publishing', 'cliffs\\s?notes', '^key notes$', '^irb media$', '^good reads publishing$',
   '^sapiens editorial$', '^instaread', '^readtrepreneur', '^bookhabits',
 ].join('|'));
 // For picks: a few more asked for than shown, so a list with aids taken out is still full.

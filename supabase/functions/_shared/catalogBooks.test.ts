@@ -105,9 +105,14 @@ Deno.test('summaries, study guides and workbooks are told apart from the books t
     const first = searched(q)[0];
     assertEquals(studyAid(first), false, `${q}: ${first.title}`);
   }
-  for (const title of ['The Analysis of Mind', 'Notes on a Scandal', 'A Study in Scarlet', 'The Summer Book', 'Summer of the Monkeys']) {
+  for (const title of [
+    'The Analysis of Mind', 'Notes on a Scandal', 'A Study in Scarlet', 'The Summer Book', 'Summer of the Monkeys', 'Summary Justice',
+    "The Artist's Way Workbook", 'The Dialectical Behavior Therapy Skills Workbook', 'Trivia',
+  ]) {
     assertEquals(studyAid({ title, author_name: ['A. Writer'] }), false, title);
   }
+  assertEquals(studyAid({ title: 'Made-up Novel', author_name: ['Cliffs Notes'] }), true);
+  assertEquals(studyAid({ title: 'Made-up Novel Trivia Quiz Book', author_name: ['A. Writer'] }), true);
   assertEquals(studyAid(null), false);
 });
 
