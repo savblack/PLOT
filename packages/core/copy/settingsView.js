@@ -187,7 +187,7 @@ export const SETTINGS_VIEW = {
     plexName: 'Plex',
     plexBlurb: 'One-off history import stays free.',
     traktName: 'Trakt',
-    traktBlurb: 'Sync your history and watchlist whenever you choose. Free.',
+    traktBlurb: 'Bring in your history and watchlist whenever you choose. Free.',
     simklName: 'Simkl',
     simklBlurb: 'Manually exchange watch history with Simkl',
     requestedAccessMessage: (name) => `Requested access: ${name}`,
