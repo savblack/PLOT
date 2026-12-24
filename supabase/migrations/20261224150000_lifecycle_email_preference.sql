@@ -107,8 +107,9 @@ as $$
 declare
   v_id uuid;
 begin
-  -- Auth stores addresses lowercased, so this can use its email index; the
-  -- link's address is lowercased before it is signed.
+  -- Auth stores addresses lowercased, and the link's address is lowercased
+  -- before it is signed. A scan of auth.users, but this runs only when
+  -- someone unsubscribes from an email.
   select u.id into v_id
     from auth.users u
    where u.email = lower(btrim(p_email))

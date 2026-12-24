@@ -26,9 +26,9 @@
  *   EMAIL_PREFS_SECRET        - signs the welcome's Unsubscribe link and
  *                               List-Unsubscribe header (_shared/emailUnsubscribe.js)
  *
- * LIFECYCLE_EMAILS on the contact is false when the person ticked "Don't email
- * me tips and updates" at sign-up (raw_user_meta_data.lifecycle_emails), true
- * otherwise. The lifecycle-mail Worker reads it. The welcome goes either way.
+ * LIFECYCLE_EMAILS on the contact is set to false when the person ticked
+ * "Don't email me tips and updates" at sign-up (raw_user_meta_data.
+ * lifecycle_emails), and left alone otherwise (missing means on). The lifecycle-mail Worker reads it. The welcome goes either way.
  */
 
 import { hasServiceRoleBearer } from '../_shared/internalWebhook.ts'
@@ -90,14 +90,17 @@ Deno.serve(async (req) => {
       // the backfill script's SIGNUP_DATE format regardless.
       const signupDate = record.created_at ? String(record.created_at).slice(0, 10) : undefined
       // The sign-up choice. Only an explicit false turns tips off, the same
-      // rule as the profiles trigger (20261224150000).
+      // rule as the profiles trigger (20261224150000). Only false is ever
+      // written: a missing attribute already means on, and writing true here
+      // could land after a Google or Apple sign-up's "no" (saved a moment
+      // later through profiles-changed) and undo it.
       const metadata = record.raw_user_meta_data as Record<string, unknown> | null | undefined
-      const tips = metadata?.lifecycle_emails !== false && metadata?.lifecycle_emails !== 'false'
+      const noTips = metadata?.lifecycle_emails === false || metadata?.lifecycle_emails === 'false'
 
       await upsertBrevoContact({
         apiKey: brevoKey,
         email,
-        attributes: { SIGNUP_DATE: signupDate, IS_PREMIUM: false, OPT_IN: optedIn, [LIFECYCLE_PREF_ATTRIBUTE]: tips },
+        attributes: { SIGNUP_DATE: signupDate, IS_PREMIUM: false, OPT_IN: optedIn, ...(noTips ? { [LIFECYCLE_PREF_ATTRIBUTE]: false } : {}) },
         listIds,
       })
     } catch (error) {

@@ -28,8 +28,8 @@ import { createSignupBypassClient } from '@plot/core/signupBypassClient.js';
 import { COMMON } from '@plot/core/copy/common.js';
 import { ICON_PATHS } from '@plot/core/icons.js';
 import { AUTH_PAGE, MIN_PASSWORD_LENGTH } from '@plot/core/copy/authPage.js';
-import { signupEmailMetadata } from '@plot/core/lifecycleEmails.js';
-import { setLifecycleEmails } from '@plot/core/lifecycleEmailsStore.js';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { rememberSignupRefusal, signupEmailMetadata } from '@plot/core/lifecycleEmails.js';
 import { SHOW_APPLE_LOGIN, SHOW_GOOGLE_LOGIN } from '../../lib/launchFeatures';
 import { hasSignedInBefore } from '../../lib/signedInBefore';
 import { rememberBypassSignup, reportBypassSignupConfirmed } from '../../lib/bypassSignupReport';
@@ -461,6 +461,7 @@ export default function AuthScreen() {
     const emailOk = checkEmail();
     if (!password) { setPasswordError(AUTH_PAGE.weakPassword); }
     if (!emailOk || !password) return;
+    await noteTipsChoice();
     setPasswordError(null);
     setLoading(true);
     const captchaToken = await takeCaptchaToken('login');
@@ -595,6 +596,7 @@ export default function AuthScreen() {
     const emailOk = checkEmail();
     const passwordOk = checkPassword();
     if (!emailOk || !passwordOk) return;
+    await noteTipsChoice();
     setLoading(true);
     track(EVENTS.SIGNUP_SUBMIT_CLICKED);
     const isCurrent = beginAttempt();
@@ -661,6 +663,7 @@ export default function AuthScreen() {
   const handleMagicLink = async () => {
     noteSignupStarted();
     if (!checkEmail()) return;
+    await noteTipsChoice();
     setLoading(true);
     const isCurrent = beginAttempt();
     const submittedEmail = email.trim();
@@ -674,8 +677,8 @@ export default function AuthScreen() {
     if (!shouldMagicLinkViaBypass({ captchaRequired, captchaToken })) {
       const { error } = await authRequest(supabase.auth.signInWithOtp({
         email: submittedEmail,
-        // Only used if this link creates the account.
-        options: { shouldCreateUser: true, emailRedirectTo: AUTH_APP_CALLBACK, captchaToken: captchaToken ?? undefined, data: fromSignup ? signupEmailMetadata(noTips) : undefined },
+        // Only used if this link creates the account, from either tab.
+        options: { shouldCreateUser: true, emailRedirectTo: AUTH_APP_CALLBACK, captchaToken: captchaToken ?? undefined, data: signupEmailMetadata(noTips) },
       }));
       refreshCaptcha();
       if (!isCurrent()) return;
@@ -727,18 +730,17 @@ export default function AuthScreen() {
   // it (iOS reports cancel, Android reports dismiss when the app is active
   // again). While it is open a sign-in is genuinely under way, so releasing
   // the latch on a timer would allow the second start the latch prevents.
-  // Google and Apple carry no sign-up metadata, so a ticked "Don't email me
-  // tips and updates" is saved here once the account is signed in. Best-effort:
-  // Settings has the same switch if this save fails.
-  const applySignupRefusal = (userId: string | undefined) => {
-    if (mode !== 'signup' || !noTips || !userId) return;
-    void setLifecycleEmails({ userId, enabled: false, source: 'signup' });
-  };
+  // "Don't email me tips and updates" is remembered on the device before every
+  // sign-in or sign-up attempt, and app/_layout.tsx saves it once the account
+  // signs in (packages/core/lifecycleEmails.js). That covers Google and Apple,
+  // which carry no sign-up metadata, and a retry after a failed save.
+  const noteTipsChoice = () => rememberSignupRefusal(AsyncStorage, noTips);
 
   const googleStartingRef = useRef(false);
   const handleGoogleSignIn = async () => {
     if (googleStartingRef.current) return;
     googleStartingRef.current = true;
+    await noteTipsChoice();
     // Captured at tap time: failures report against the screen the person
     // started from, as web's beginOAuth does.
     const failedEvent = mode === 'signup' ? EVENTS.SIGNUP_SUBMIT_FAILED : EVENTS.LOGIN_SUBMIT_FAILED;
@@ -767,7 +769,6 @@ export default function AuthScreen() {
       const createdMs = set.user?.created_at ? Date.parse(set.user.created_at) : 0;
       const isNew = createdMs > 0 && Date.now() - createdMs < 60_000;
       track(isNew ? EVENTS.USER_SIGNED_UP : EVENTS.USER_LOGGED_IN, { method: 'google' });
-      applySignupRefusal(set.user?.id);
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : '';
       track(failedEvent, { method: 'google', reason: authErrorReason(message) });
@@ -785,6 +786,7 @@ export default function AuthScreen() {
   const handleAppleSignIn = async () => {
     if (appleStartingRef.current) return;
     appleStartingRef.current = true;
+    await noteTipsChoice();
     const failedEvent = mode === 'signup' ? EVENTS.SIGNUP_SUBMIT_FAILED : EVENTS.LOGIN_SUBMIT_FAILED;
     noteSignupStarted();
     setAppleLoading(true);
@@ -833,7 +835,6 @@ export default function AuthScreen() {
       const createdMs = data.user?.created_at ? Date.parse(data.user.created_at) : 0;
       const isNew = createdMs > 0 && Date.now() - createdMs < 60_000;
       track(isNew ? EVENTS.USER_SIGNED_UP : EVENTS.USER_LOGGED_IN, { method: 'apple' });
-      applySignupRefusal(data.user?.id);
     } catch (error: unknown) {
       const code = error && typeof error === 'object' && 'code' in error
         ? String(error.code)
@@ -1080,9 +1081,10 @@ export default function AuthScreen() {
                   invisible. When Cloudflare does show its checkbox, the box
                   moves into the layout and the sheet grows to fit it: until
                   2026-11 it floated over the Password field instead. */}
-              {/* What we email, and the box to say no. Sign-up only, unticked:
-                  the same sentence and box as the web sign-up. */}
-              {mode === 'signup' && (
+              {/* What we email, and the box to say no. Unticked, on Sign up and
+                  Sign in (Google, Apple and a magic link can make an account
+                  from either): the same sentence and box as the web. */}
+              {(mode === 'signup' || mode === 'signin') && (
                 <View style={styles.emailOptIn}>
                   <Text style={styles.emailNotice}>{AUTH_PAGE.signupEmailNotice}</Text>
                   <TouchableOpacity

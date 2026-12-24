@@ -38,8 +38,8 @@ export default function PrivacyPage() {
         <ul>
           <li>Providing and personalising your Plot experience</li>
           <li>Displaying your watch history, lists, notes and reviews (publicly or privately, per your settings)</li>
-          <li>Sending transactional emails (account confirmation, password reset)</li>
-          <li>Sending account emails, such as password resets and receipts. Sending tips and updates by email when you create an account: a welcome, then a few tips over your first month. You can say no when you sign up, turn them off in Settings, or use the unsubscribe link in any of them. Turning them off does not stop account emails</li>
+          <li>Sending account emails, such as account confirmation, password resets and receipts</li>
+          <li>Sending tips and updates by email when you create an account: a welcome, then a few tips over your first month. You can say no when you sign up, turn them off in Settings, or use the unsubscribe link in any of them. Turning them off does not stop account emails</li>
           <li>Sending the newsletter, only if you ask for it. Each one has an unsubscribe link</li>
           <li>Sending the notifications you have turned on</li>
           <li>Analysing how the Service is used, and reviewing session recordings, to find problems and improve the product</li>

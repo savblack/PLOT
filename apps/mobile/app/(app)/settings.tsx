@@ -1093,15 +1093,18 @@ function LiveSettingsScreen() {
   // Tips and updates: the lifecycle emails (packages/core/lifecycleEmails.js).
   // Read on its own: null until read, and a failed read hides the row.
   const [lifecycleEmails, setLifecycleEmailsState] = useState<boolean | null>(null);
+  const [savingLifecycleEmails, setSavingLifecycleEmails] = useState(false);
   useEffect(() => {
     let live = true;
     loadLifecycleEmails(userId ?? '').then((on) => { if (live) setLifecycleEmailsState(on); });
     return () => { live = false; };
   }, [userId]);
   const toggleLifecycleEmails = async () => {
-    if (!userId || lifecycleEmails === null) return;
+    if (!userId || lifecycleEmails === null || savingLifecycleEmails) return;
     const next = !lifecycleEmails;
+    setSavingLifecycleEmails(true);
     const { error } = await setLifecycleEmails({ userId, enabled: next, source: 'settings' });
+    setSavingLifecycleEmails(false);
     if (error) { notify(SETTINGS_VIEW.errors.failedToUpdateMarketingEmails); return; }
     setLifecycleEmailsState(next);
   };
@@ -1368,7 +1371,7 @@ function LiveSettingsScreen() {
               icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M9 18h6"/><Path d="M10 22h4"/><Path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2Z"/></Svg>}
               label={SETTINGS_VIEW.lifecycleEmails.label}
               description={lifecycleEmails ? SETTINGS_VIEW.lifecycleEmails.onHint : SETTINGS_VIEW.lifecycleEmails.offHint}
-              trailing={<Toggle value={lifecycleEmails} onValueChange={toggleLifecycleEmails} accessibilityLabel={SETTINGS_VIEW.lifecycleEmails.label} />}
+              trailing={<Toggle value={lifecycleEmails} disabled={savingLifecycleEmails} onValueChange={toggleLifecycleEmails} accessibilityLabel={SETTINGS_VIEW.lifecycleEmails.label} />}
             />
           )}
           <SettingsRow

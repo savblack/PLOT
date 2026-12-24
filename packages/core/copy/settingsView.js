@@ -225,7 +225,7 @@ export const SETTINGS_VIEW = {
   // of those emails, so a person can find the switch they were told about.
   lifecycleEmails: {
     label: 'Tips and updates',
-    onHint: "Tips to get started and occasional updates about Plot. Unsubscribe any time.",
+    onHint: "Tips to get started and occasional updates about Plot. Unsubscribe anytime.",
     offHint: "You won't get tips or updates. Emails about your account, like password resets and receipts, still arrive.",
   },
 

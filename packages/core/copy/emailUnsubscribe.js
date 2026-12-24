@@ -7,7 +7,7 @@
  */
 export const EMAIL_UNSUBSCRIBE = Object.freeze({
   title: 'Stop tips and updates?',
-  body: "You won't get Plot's tips and updates by email any more. Emails about your account, like password resets and receipts, still arrive.",
+  body: "You won't get Plot's tips and updates by email anymore. Emails about your account, like password resets and receipts, still arrive.",
   button: 'Unsubscribe',
   working: 'Unsubscribing',
   doneTitle: 'Unsubscribed',

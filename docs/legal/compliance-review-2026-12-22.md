@@ -219,7 +219,8 @@ marketing and lifecycle template has an unsubscribe link.
   on, either send it only to people with marketing email on, or add a line and an
   opt-out at sign-up. Owner decision; a lawyer can confirm which is enough.
   **Decided 24 Dec 2026:** everyone who signs up gets the series, with a clear
-  way out. Sign-up on web and iPhone now says "We'll email you tips to get
+  way out. The Sign up and Sign in screens on web and iPhone (an account can
+  be made from either, with Google, Apple or a magic link) now say "We'll email you tips to get
   started and occasional updates. Unsubscribe any time." with an unticked
   "Don't email me tips and updates" box. Settings has a "Tips and updates"
   switch, and every email in the series has a working Unsubscribe link plus a

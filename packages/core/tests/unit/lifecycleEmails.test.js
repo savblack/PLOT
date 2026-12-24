@@ -47,25 +47,44 @@ test('a missing account reads as unknown, not on', async () => {
   assert.equal(await loadLifecycleEmails(''), null);
 });
 
-test('a refusal ticked before Google or Apple sign-in is applied once, then forgotten', async () => {
+test('a box ticked on this device is applied to the next sign-in once, then forgotten', async () => {
   const { client, changes } = setup();
   const store = memoryStore();
-  rememberSignupRefusal(store, true);
-  assert.equal(await applyPendingSignupRefusal({ userId: 'u1', store }), true);
+  await rememberSignupRefusal(store, true, 1_000);
+  assert.equal(await applyPendingSignupRefusal({ userId: 'u1', store, now: 61_000 }), true);
   assert.equal(client.__db.tables.profiles[0].lifecycle_emails, false);
   assert.deepEqual(changes, [{ enabled: false, source: 'signup' }]);
   assert.equal(store.map.size, 0);
-  assert.equal(await applyPendingSignupRefusal({ userId: 'u1', store }), false);
+  assert.equal(await applyPendingSignupRefusal({ userId: 'u1', store, now: 62_000 }), false);
+});
+
+test('an old flag is dropped, so an abandoned attempt cannot opt out the next person', async () => {
+  const { client, changes } = setup();
+  const store = memoryStore();
+  await rememberSignupRefusal(store, true, 0);
+  assert.equal(await applyPendingSignupRefusal({ userId: 'u1', store, now: 2 * 60 * 60 * 1000 }), false);
+  assert.equal(client.__db.tables.profiles[0].lifecycle_emails, true);
+  assert.deepEqual(changes, []);
+  assert.equal(store.map.size, 0);
+});
+
+test('a failed save keeps the flag for the next sign-in', async () => {
+  const { client } = setup();
+  const store = memoryStore();
+  await rememberSignupRefusal(store, true, 0);
+  client.failNext('profiles', 'update', { code: '57014', message: 'timeout' });
+  assert.equal(await applyPendingSignupRefusal({ userId: 'u1', store, now: 1 }), false);
+  assert.equal(store.map.size, 1);
 });
 
 test('an unticked box remembers nothing and clears an old flag', async () => {
   setup();
   const store = memoryStore();
-  rememberSignupRefusal(store, true);
-  rememberSignupRefusal(store, false);
+  await rememberSignupRefusal(store, true);
+  await rememberSignupRefusal(store, false);
   assert.equal(store.map.size, 0);
   assert.equal(await applyPendingSignupRefusal({ userId: 'u1', store }), false);
   // No store at all (private mode) is fine.
-  rememberSignupRefusal(null, true);
+  await rememberSignupRefusal(null, true);
   assert.equal(await applyPendingSignupRefusal({ userId: 'u1', store: null }), false);
 });

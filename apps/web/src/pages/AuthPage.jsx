@@ -421,6 +421,7 @@ export default function AuthPage({ initialMode = 'signup' }) {
     e.preventDefault();
     setError(null);
     if (mode === 'signup') markFormStarted();
+    if (mode !== 'forgot') await rememberSignupRefusal(globalThis.localStorage, noTips);
 
     // Prefer the live input values over React state. Password managers often
     // fill the DOM without firing onChange; with `noValidate` on the form,
@@ -648,8 +649,9 @@ export default function AuthPage({ initialMode = 'signup' }) {
     setError(null);
     try { sessionStorage.setItem('plot_auth_method', provider); } catch { /* ignore */ }
     // Google and Apple carry no metadata, so a ticked box waits in this
-    // browser and AuthCallbackPage saves it once the account is signed in.
-    if (authMode === 'signup') rememberSignupRefusal(globalThis.localStorage, noTips);
+    // browser and App.jsx saves it once the account is signed in. Written
+    // synchronously by localStorage, before the redirect.
+    rememberSignupRefusal(globalThis.localStorage, noTips);
 
     // Every failure path means we never navigated away, so undo everything the
     // handoff set up — including the guard, or they could never retry.
@@ -748,6 +750,7 @@ export default function AuthPage({ initialMode = 'signup' }) {
   // check, signup-bypass sends the same link through Resend.
   const sendMagicLink = async () => {
     if (mode === 'signup') markFormStarted();
+    await rememberSignupRefusal(globalThis.localStorage, noTips);
     // Same autofill caveat as handleSubmit — read the live email field.
     const emailEl = document.getElementById('auth-email');
     const submittedEmail = (
@@ -774,8 +777,8 @@ export default function AuthPage({ initialMode = 'signup' }) {
       // email through Resend would only add a duplicate.
       const { error } = await authRequest(supabase.auth.signInWithOtp({
         email: submittedEmail,
-        // Only used if this link creates the account.
-        options: { emailRedirectTo: getAuthCallbackUrl(), captchaToken: token, data: mode === 'signup' ? signupEmailMetadata(noTips) : undefined },
+        // Only used if this link creates the account, from either tab.
+        options: { emailRedirectTo: getAuthCallbackUrl(), captchaToken: token, data: signupEmailMetadata(noTips) },
       }));
       if (!attemptIsCurrent(epoch)) return;
       if (!error) {
@@ -1069,7 +1072,10 @@ export default function AuthPage({ initialMode = 'signup' }) {
                   onScriptLoadFailed={handleCaptchaScriptLoadFailed}
                 />
 
-                {mode === 'signup' && (
+                {/* Sign in too: Google, Apple and a magic link can all make a new
+                    account from that tab, and the choice has to be offered
+                    wherever an address is taken. */}
+                {mode !== 'forgot' && (
                   <div className="auth-email-optin">
                     <p className="auth-email-notice">{AUTH_PAGE.signupEmailNotice}</p>
                     <label className="auth-email-optout">

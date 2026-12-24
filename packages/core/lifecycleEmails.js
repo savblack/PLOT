@@ -37,18 +37,28 @@ export function signupEmailMetadata(refused) {
   return refused ? { [LIFECYCLE_EMAILS_FIELD]: false } : undefined;
 }
 
-/* Sign in with Google or Apple cannot carry metadata, and on the web it leaves
- * the page. A ticked box is remembered here and applied once the account is
- * signed in (setLifecycleEmails with source 'signup'). */
-export const PENDING_KEY = 'plot_signup_no_tips';
+/* The box shows on Sign up and Sign in, and an account can be made from
+ * either (Google, Apple, a magic link). Google and Apple cannot carry
+ * metadata, and a magic link to an existing account creates nothing. So a
+ * ticked box is also remembered on the device at the moment of the attempt,
+ * and each app's sign-in listener applies it to whoever signs in next
+ * (applyPendingSignupRefusal in lifecycleEmailsStore.js). An unticked box
+ * clears it. It expires, so an abandoned attempt cannot opt out the next
+ * person to sign in on a shared device. */
+export const SIGNUP_REFUSAL_KEY = 'plot_signup_no_tips';
+export const SIGNUP_REFUSAL_MAX_AGE_MS = 60 * 60 * 1000;
 
 /**
- * @param {{ getItem?: (k: string) => string | null, setItem?: (k: string, v: string) => void, removeItem?: (k: string) => void } | null | undefined} store
+ * @param {{ getItem?: (k: string) => any, setItem?: (k: string, v: string) => any, removeItem?: (k: string) => any } | null | undefined} store
+ *   localStorage on the web, AsyncStorage on iPhone
  * @param {boolean} refused
+ * @param {number} [now]
+ * @returns {Promise<void>} await it before starting the sign-in, so the flag is
+ *   written before the session arrives
  */
-export function rememberSignupRefusal(store, refused) {
+export async function rememberSignupRefusal(store, refused, now = Date.now()) {
   try {
-    if (refused) store?.setItem?.(PENDING_KEY, '1');
-    else store?.removeItem?.(PENDING_KEY);
+    if (refused) await store?.setItem?.(SIGNUP_REFUSAL_KEY, String(now));
+    else await store?.removeItem?.(SIGNUP_REFUSAL_KEY);
   } catch { /* private mode: the Settings switch still works */ }
 }

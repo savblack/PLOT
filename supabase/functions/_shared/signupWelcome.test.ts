@@ -29,7 +29,8 @@ function fakeBrevo(contact: Record<string, unknown> | null, statuses: { lookup?:
   return { calls, signals, fetchImpl };
 }
 
-const args = { apiKey: 'key', templateId: '15', email: 'reader@example.com' };
+const unsubscribe = { secret: 's3cret', functionUrl: 'https://example.supabase.co/functions/v1/email-preferences', appUrl: 'https://app.example.com' };
+const args = { apiKey: 'key', templateId: '15', email: 'reader@example.com', unsubscribe };
 
 Deno.test('the signup welcome is off until its template id is set', async () => {
   for (const off of [{ ...args, templateId: undefined }, { ...args, templateId: '' }, { ...args, templateId: 'x' }, { ...args, apiKey: undefined }, { ...args, email: '' }]) {
@@ -43,7 +44,8 @@ Deno.test('a new account gets the welcome, then "welcome" is recorded for the da
   const brevo = fakeBrevo({ emailBlacklisted: false, attributes: {} });
   equal(await sendSignupWelcome({ ...args, fetchImpl: brevo.fetchImpl }), { result: 'sent' });
   equal(brevo.calls.map((c) => `${c.method} ${c.path}`), ['GET /contacts/reader%40example.com', 'POST /smtp/email', 'POST /contacts']);
-  equal(brevo.calls[1].body, { templateId: 15, to: [{ email: 'reader@example.com' }], tags: ['lifecycle_welcome'] });
+  const { params: _params, headers: _headers, ...sent } = brevo.calls[1].body ?? {};
+  equal(sent, { templateId: 15, to: [{ email: 'reader@example.com' }], tags: ['lifecycle_welcome'] });
   equal(brevo.calls[2].body, { email: 'reader@example.com', updateEnabled: true, attributes: { LIFECYCLE_SENT: 'welcome' } });
   // One deadline for all three.
   equal(brevo.signals.size, 1);
@@ -85,10 +87,16 @@ Deno.test('Brevo being down never throws, and a failed send records nothing so t
   equal(await sendSignupWelcome({ ...args, fetchImpl: broken }), { result: 'failed', detail: 'TimeoutError' });
 });
 
-Deno.test('with the secret, the welcome carries the signed Unsubscribe link and a one-click header', async () => {
+Deno.test('without the secret no welcome is sent, because it would have no way out', async () => {
   const brevo = fakeBrevo({ attributes: {} });
-  const unsubscribe = { secret: 's3cret', functionUrl: 'https://example.supabase.co/functions/v1/email-preferences', appUrl: 'https://app.example.com' };
-  equal(await sendSignupWelcome({ ...args, unsubscribe, fetchImpl: brevo.fetchImpl }), { result: 'sent' });
+  const result = await sendSignupWelcome({ ...args, unsubscribe: undefined, fetchImpl: brevo.fetchImpl });
+  equal(result.result, 'failed');
+  equal(brevo.calls.length, 0);
+});
+
+Deno.test('the welcome carries the signed Unsubscribe link and a one-click header', async () => {
+  const brevo = fakeBrevo({ attributes: {} });
+  equal(await sendSignupWelcome({ ...args, fetchImpl: brevo.fetchImpl }), { result: 'sent' });
   const body = brevo.calls[1].body as { params: Record<string, string>; headers: Record<string, string> };
   const page = new URL(body.params.UNSUBSCRIBE_URL);
   equal(page.origin + page.pathname, 'https://app.example.com/email/unsubscribe');

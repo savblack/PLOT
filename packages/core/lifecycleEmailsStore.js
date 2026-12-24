@@ -6,7 +6,7 @@ import { updateProfile } from './profile.js';
 import { getConfig } from './config.js';
 import { supabase } from './supabase.js';
 import { FAILED_LOADS, reportLoadFailure } from './actionFailures.js';
-import { LIFECYCLE_EMAILS_FIELD, PENDING_KEY, lifecycleEmailsOn } from './lifecycleEmails.js';
+import { LIFECYCLE_EMAILS_FIELD, SIGNUP_REFUSAL_KEY, SIGNUP_REFUSAL_MAX_AGE_MS, lifecycleEmailsOn } from './lifecycleEmails.js';
 
 /**
  * Read the switch for Settings. Its own small read rather than a column in
@@ -50,18 +50,22 @@ export async function setLifecycleEmails({ userId, enabled, source }) {
 }
 
 /**
- * Apply a remembered refusal to the signed-in account, once. The flag is
- * cleared only after the save worked, so a failed save is tried again on the
- * next sign-in.
- * @param {{ userId: string, store: any }} args
+ * Apply a box ticked on this device to the account that just signed in, once.
+ * Called from each app's sign-in listener, so it covers every way in. The
+ * flag is cleared after the save worked, or when it is too old to trust.
+ * @param {{ userId: string, store: any, now?: number }} args
  * @returns {Promise<boolean>} true when a refusal was applied
  */
-export async function applyPendingSignupRefusal({ userId, store }) {
-  let pending;
-  try { pending = (await store?.getItem?.(PENDING_KEY)) === '1'; } catch { return false; }
-  if (!pending || !userId) return false;
+export async function applyPendingSignupRefusal({ userId, store, now = Date.now() }) {
+  if (!userId || !store) return false;
+  let raw;
+  try { raw = await store.getItem?.(SIGNUP_REFUSAL_KEY); } catch { return false; }
+  if (raw === null || raw === undefined) return false;
+  const clear = async () => { try { await store.removeItem?.(SIGNUP_REFUSAL_KEY); } catch { /* next sign-in tries again */ } };
+  const age = now - Number(raw);
+  if (!(age >= 0 && age < SIGNUP_REFUSAL_MAX_AGE_MS)) { await clear(); return false; }
   const { error } = await setLifecycleEmails({ userId, enabled: false, source: 'signup' });
   if (error) return false;
-  try { await store?.removeItem?.(PENDING_KEY); } catch { /* applied anyway */ }
+  await clear();
   return true;
 }

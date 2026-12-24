@@ -74,6 +74,7 @@ import { useHistory } from '@plot/core/useHistory.js';
 import { useAccountSession } from '@plot/core/accountSession.js';
 import { useAccountValue } from '@plot/core/useAccountValue.js';
 import { clearPremiumTrialPrompt, premiumTrialPromptKey, PREMIUM_TRIAL_PROMPT_SEEN } from '@plot/core/premiumTrialPrompt.js';
+import { applyPendingSignupRefusal } from '@plot/core/lifecycleEmailsStore.js';
 
 export { useApp };
 
@@ -309,6 +310,14 @@ export default function App() {
       subscription.unsubscribe();
     };
   }, [loadProfile]);
+
+  // "Don't email me tips and updates" ticked on the sign-in or sign-up page
+  // in the last hour (lifecycleEmails.js). One localStorage read when there
+  // is nothing to do.
+  useEffect(() => {
+    if (!user?.id) return;
+    void applyPendingSignupRefusal({ userId: user.id, store: globalThis.localStorage });
+  }, [user?.id]);
 
   // Once a day (the RPC no-ops after the first call of the UTC day). The
   // hourly job copies this onto the Brevo contact.

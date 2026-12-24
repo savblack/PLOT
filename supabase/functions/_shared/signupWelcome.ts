@@ -16,12 +16,11 @@
  *
  * Off until BREVO_WELCOME_TEMPLATE_ID is set, so deploying this sends nothing.
  *
- * With `unsubscribe` (EMAIL_PREFS_SECRET is set) the send carries the signed
- * Unsubscribe link as the UNSUBSCRIBE_URL template param, and a one-click
- * List-Unsubscribe header (./emailUnsubscribe.js). Without it the send is the
- * same as before 24 Dec 2026, which suits the template Brevo holds until
- * apps/web/workers/lifecycle-mail/scripts/push-templates.mjs pushes the new
- * footer. Set the secret before pushing (docs/ops/gtm-automations.md).
+ * Every send carries the signed Unsubscribe link as the UNSUBSCRIBE_URL
+ * template param, and a one-click List-Unsubscribe header
+ * (./emailUnsubscribe.js). Without `unsubscribe` (EMAIL_PREFS_SECRET unset)
+ * nothing is sent and the result is `failed`: no lifecycle email goes out
+ * without its way out, the same rule as the lifecycle-mail Worker.
  */
 import { UNSUBSCRIBE_PARAM, unsubscribeLinks } from './emailUnsubscribe.js'
 
@@ -60,6 +59,7 @@ export async function sendSignupWelcome({
 }): Promise<{ result: SignupWelcomeResult; detail?: string }> {
   const id = Number(templateId)
   if (!apiKey || !email || !Number.isInteger(id) || id <= 0) return { result: 'off' }
+  if (!unsubscribe?.secret) return { result: 'failed', detail: 'EMAIL_PREFS_SECRET is not set, so the welcome would have no Unsubscribe link' }
 
   const headers = { 'api-key': apiKey.trim(), 'Content-Type': 'application/json', Accept: 'application/json' }
   const signal = AbortSignal.timeout(TIMEOUT_MS)
@@ -88,13 +88,14 @@ export async function sendSignupWelcome({
       if (lookup.status !== 404) return { result: 'failed', detail: `contact lookup ${lookup.status}` }
     }
 
-    const message: Record<string, unknown> = { templateId: id, to: [{ email }], tags: ['lifecycle_welcome'] }
-    if (unsubscribe?.secret) {
-      const links = await unsubscribeLinks({ ...unsubscribe, email })
-      message.params = { [UNSUBSCRIBE_PARAM]: links.pageUrl }
-      message.headers = links.headers
-    }
-    const send = await call('POST', '/smtp/email', message)
+    const links = await unsubscribeLinks({ ...unsubscribe, email })
+    const send = await call('POST', '/smtp/email', {
+      templateId: id,
+      to: [{ email }],
+      tags: ['lifecycle_welcome'],
+      params: { [UNSUBSCRIBE_PARAM]: links.pageUrl },
+      headers: links.headers,
+    })
     await send.body?.cancel()
     if (!send.ok) return { result: 'failed', detail: `send ${send.status}` }
     sent = true
