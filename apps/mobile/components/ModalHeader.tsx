@@ -24,9 +24,9 @@ export default function ModalHeader({ title, actionLabel, onAction, accent = fal
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  // Above the default text size a title that no longer fits beside the action
-  // takes the whole row (the action drops below it) instead of breaking
-  // mid-word in the space that is left. At the default size nothing moves.
+  // Above the default text size the title takes the whole width and the action
+  // sits under it, instead of the title breaking mid-word in the space left
+  // beside the action. At the default size nothing moves.
   const grown = useWindowDimensions().fontScale > 1;
   return (
     <View style={[styles.header, grown && styles.headerGrown]}>
@@ -51,9 +51,9 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     paddingHorizontal: spacing.xl, paddingVertical: spacing.md,
     borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border,
   },
-  headerGrown: { flexWrap: 'wrap' },
+  headerGrown: { flexDirection: 'column', alignItems: 'flex-start', gap: spacing.xs },
   title: { flex: 1, minWidth: 0, fontFamily: fontFamily.display, fontSize: fontSize.xl, color: colors.textPrimary },
-  titleGrown: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto' },
+  titleGrown: { flex: 0, alignSelf: 'stretch' },
   action: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.md, color: colors.textSecondary },
   actionAccent: { color: colors.accent },
 });
