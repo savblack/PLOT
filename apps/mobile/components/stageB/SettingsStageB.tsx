@@ -48,6 +48,7 @@ import { SETTINGS_STAGE_B } from '@plot/core/copy/settingsStageB.js';
 import { SETTINGS_VIEW } from '@plot/core/copy/settingsView.js';
 import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
 import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
+import { useAccessibilityTextSize } from '../../lib/a11y';
 import { signOutOfPlot } from '../../lib/signOut';
 import { usePremiumCheckout } from '../../lib/usePremiumCheckout';
 import { Palette, fontFamily, fontSize, radii, spacing } from '../../lib/tokens';
@@ -95,6 +96,9 @@ function Row({ row, last, styles, colors, onRow, onToggle }: {
   row: SettingsStageBRow; last: boolean; styles: Styles; colors: Palette; onRow: (rowId: string) => void; onToggle: (rowId: string) => void;
 }) {
   const edge = last ? null : styles.rowEdge;
+  // At the accessibility text sizes a value sits under its label, in full, as
+  // iOS lists do, instead of both being cut to a few letters on one line.
+  const large = useAccessibilityTextSize();
   if (row.kind === 'switch') {
     return (
       <View style={[styles.row, edge]}>
@@ -108,9 +112,10 @@ function Row({ row, last, styles, colors, onRow, onToggle }: {
       <View style={[styles.row, edge]}>
         <View style={styles.rowMain}>
           <Text style={styles.rowLabel}>{row.label}</Text>
+          {large && row.value ? <Text style={styles.rowValue}>{row.value}</Text> : null}
           {row.note ? <Text style={styles.rowNote}>{row.note}</Text> : null}
         </View>
-        <Text style={styles.rowValue} numberOfLines={1}>{row.value}</Text>
+        {large ? null : <Text style={styles.rowValue} numberOfLines={1}>{row.value}</Text>}
       </View>
     );
   }
@@ -124,13 +129,19 @@ function Row({ row, last, styles, colors, onRow, onToggle }: {
       accessibilityRole="button"
       accessibilityLabel={[row.label, row.value, row.note].filter(Boolean).join(', ')}
     >
-      {row.note ? (
+      {large ? (
+        <View style={styles.rowMain}>
+          <Text style={[styles.rowLabel, danger && styles.rowLabelDanger]}>{row.label}</Text>
+          {row.value ? <Text style={styles.rowValue}>{row.value}</Text> : null}
+          {row.note ? <Text style={styles.rowNote}>{row.note}</Text> : null}
+        </View>
+      ) : row.note ? (
         <View style={styles.rowMain}>
           <Text style={styles.rowLabel} numberOfLines={1}>{row.label}</Text>
           <Text style={styles.rowNote}>{row.note}</Text>
         </View>
       ) : <Text style={[styles.rowLabel, danger && styles.rowLabelDanger]} numberOfLines={1}>{row.label}</Text>}
-      {row.value ? <Text style={[styles.rowValue, styles.rowValueFills]} numberOfLines={1}>{row.value}</Text> : <View style={styles.rowSpace} />}
+      {large ? null : row.value ? <Text style={[styles.rowValue, styles.rowValueFills]} numberOfLines={1}>{row.value}</Text> : <View style={styles.rowSpace} />}
       <IconChevronRight size={18} color={colors.textPrimary} strokeWidth={2} />
     </TouchableOpacity>
   );
@@ -159,6 +170,9 @@ export default function SettingsStageB({ Live }: { Live: ComponentType }) {
   const { colors, mode: themeMode } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
+  // One line at the standard sizes; at the accessibility sizes the name, email
+  // and page title wrap instead of being cut short.
+  const oneLine = useAccessibilityTextSize() ? undefined : 1;
   const router = useRouter();
   const { confirm, notify, dialog } = useDialog();
   const { userId, user, profile } = useAppData();
@@ -284,7 +298,7 @@ export default function SettingsStageB({ Live }: { Live: ComponentType }) {
       <TouchableOpacity style={styles.back} onPress={back} hitSlop={HIT} accessibilityRole="button" accessibilityLabel={C.back}>
         <IconChevronLeft size={24} color={colors.textPrimary} />
       </TouchableOpacity>
-      <Text style={styles.heading} numberOfLines={1} accessibilityRole="header">{settingsStageBPhoneTitle(at)}</Text>
+      <Text style={styles.heading} numberOfLines={oneLine} accessibilityRole="header">{settingsStageBPhoneTitle(at)}</Text>
     </View>
   );
 
@@ -306,8 +320,8 @@ export default function SettingsStageB({ Live }: { Live: ComponentType }) {
           <TouchableOpacity style={styles.summary} onPress={() => openLive('account')} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={C.openAccount}>
             <Avatar url={profile?.avatar_url || null} name={summary.name} size={40} colors={colors} />
             <View style={styles.summaryText}>
-              <Text style={styles.summaryName} numberOfLines={1}>{summary.name}</Text>
-              {summary.line ? <Text style={styles.summaryLine} numberOfLines={1}>{summary.line}</Text> : null}
+              <Text style={styles.summaryName} numberOfLines={oneLine}>{summary.name}</Text>
+              {summary.line ? <Text style={styles.summaryLine} numberOfLines={oneLine}>{summary.line}</Text> : null}
             </View>
             <IconChevronRight size={18} color={colors.textPrimary} strokeWidth={2} />
           </TouchableOpacity>

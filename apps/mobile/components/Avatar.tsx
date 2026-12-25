@@ -22,7 +22,10 @@ export function Avatar({
       backgroundColor: colors.surfaceRaised, borderWidth: 1, borderColor: colors.border,
       alignItems: 'center', justifyContent: 'center',
     }}>
-      <Text style={{ fontFamily: fontFamily.display, fontSize: size * 0.5, color: colors.textMuted }}>
+      {/* The initial is drawn to the disc's size, a stand-in for the photo (as iOS
+          draws a contact's monogram), so it does not grow with the text size or
+          it spills out of the circle. The person's name is always shown as text beside it. */}
+      <Text allowFontScaling={false} style={{ fontFamily: fontFamily.display, fontSize: size * 0.5, color: colors.textMuted }}>
         {initial}
       </Text>
     </View>

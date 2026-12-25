@@ -18,6 +18,7 @@ import { IconChevronLeft } from '../icons';
 import Stars from '../Stars';
 import { CastFollowCard, FollowPill } from '../people/FollowControls';
 import { TrailerPlayer } from '../TrailerPlayer';
+import { DISPLAY_MAX_FONT_SCALE, useAccessibilityTextSize } from '../../lib/a11y';
 
 const T = TITLE_STAGE_B;
 const KIND_NAMES: Record<TitleKind, string> = T.kinds;
@@ -45,7 +46,7 @@ export function Hero({ title, topInset = 0, onBack, onShare, onMore, styles, col
   topInset?: number;
 }) {
   return (
-    <View style={[styles.hero, { height: styles.hero.height + topInset, paddingTop: spacing.md + topInset }]}>
+    <View style={[styles.hero, { minHeight: styles.hero.minHeight + topInset, paddingTop: spacing.md + topInset }]}>
       {title?.backdrop ? (
         <>
           {/* Behind the status bar the artwork's own top edge is stretched upward, so its
@@ -86,7 +87,7 @@ export function Hero({ title, topInset = 0, onBack, onShare, onMore, styles, col
             <Icon name={KIND_ICON[title.kind]} size={12} color={colors.imageTextPrimary} />
             <Text style={styles.kindText} numberOfLines={1}>{KIND_NAMES[title.kind]}</Text>
           </View>
-          <Text style={styles.title} accessibilityRole="header">{title.name}</Text>
+          <Text style={styles.title} accessibilityRole="header" maxFontSizeMultiplier={DISPLAY_MAX_FONT_SCALE}>{title.name}</Text>
           {title.facts ? <Text style={styles.facts}>{title.facts}</Text> : null}
         </View>
       ) : null}
@@ -108,13 +109,16 @@ export function Status({ status, styles, colors }: Common & { status: StatusProp
   const saved = value === 'want';
   // Which writing buttons show is core's rule, shared with web.
   const writing = titleWriting({ status: value, readOnly, notesReady: status.note != null });
+  // At the accessibility text sizes the two buttons stack, each as wide as its
+  // label needs, instead of sharing one line and cutting both labels off.
+  const half = useAccessibilityTextSize() ? null : styles.btnHalf;
   return (
     <View style={styles.status}>
       {(value === 'none' || value === 'want') && (!readOnly || saved) ? (
         // Two equal buttons side by side, as the frame draws them.
-        <View style={styles.statusPair}>
+        <View style={[styles.statusPair, !half && styles.statusPairStacked]}>
           <TouchableOpacity
-            style={[styles.btn, styles.btnPrimary, styles.btnHalf, busy && styles.off]}
+            style={[styles.btn, styles.btnPrimary, half, busy && styles.off]}
             activeOpacity={0.75}
             onPress={status.onToggleWant}
             disabled={busy}
@@ -126,7 +130,7 @@ export function Status({ status, styles, colors }: Common & { status: StatusProp
           </TouchableOpacity>
           {readOnly ? null : (
             <TouchableOpacity
-              style={[styles.btn, styles.btnSecondary, styles.btnHalf, busy && styles.off]}
+              style={[styles.btn, styles.btnSecondary, half, busy && styles.off]}
               activeOpacity={0.75}
               onPress={isMovie ? status.onMarkWatched : status.onStart}
               disabled={busy}
@@ -527,12 +531,15 @@ export const makeTitleStyles = (colors: Palette) => StyleSheet.create({
   off: { opacity: 0.6 },
 
   // ── Hero ──
-  hero: { height: 320, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, justifyContent: 'space-between', backgroundColor: HERO_GROUND, overflow: 'hidden' },
+  // A floor, not a fixed height: at the largest text sizes the title, kind and facts
+  // need more room, and the hero grows (over the plain ground) instead of clipping them.
+  hero: { minHeight: 320, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, justifyContent: 'space-between', backgroundColor: HERO_GROUND, overflow: 'hidden' },
   // The stretched top edge: the picture's first rows, 16 times taller, from its top. The copy
   // starts 14pt above the strip so the blur's soft edge falls off screen.
   heroEdge: { position: 'absolute', top: 0, left: 0, right: 0, overflow: 'hidden' },
   heroEdgeArt: { position: 'absolute', top: -14, left: 0, right: 0, height: 320, transform: [{ scaleY: 16 }], transformOrigin: 'top' },
-  heroArt: { position: 'absolute', left: 0, right: 0, height: 320 },
+  // Runs to the hero's bottom: 320pt at the default size, taller when the text grows.
+  heroArt: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   heroTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
   heroActions: { flexDirection: 'row', gap: spacing.sm },
   round: { width: 44, height: 44, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.imageScrim },
@@ -546,6 +553,7 @@ export const makeTitleStyles = (colors: Palette) => StyleSheet.create({
   status: { alignItems: 'flex-start', gap: 10 },
   readOnly: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
   statusPair: { flexDirection: 'row', gap: spacing.sm, alignSelf: 'stretch' },
+  statusPairStacked: { flexDirection: 'column', alignItems: 'flex-start' },
   statusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, alignSelf: 'stretch' },
   btn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, minHeight: 44, paddingVertical: 10, paddingHorizontal: 20, borderWidth: 1, borderColor: 'transparent', borderRadius: radii.pill },
   btnHalf: { flex: 1, minWidth: 0, paddingHorizontal: spacing.md },
