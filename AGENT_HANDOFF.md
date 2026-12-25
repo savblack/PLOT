@@ -19,10 +19,12 @@ What Savannah needs to do: review and say yes to merging. The merge changes the 
 ## Record
 
 - Goal: Savannah, 25 Dec 2026, "yes, everything should unlock" during the 14 days.
+- PR: https://github.com/savblack/PLOT/pull/2159 (open, not merged).
 - Branch `agent/2026-12-26-trial-unlocks-all`, worktree `~/Developer/PLOT-worktrees/2026-12-26-trial-unlocks-all`.
 - One rule: `packages/core/freeType.js` `premiumExtrasOn`, exposed as `useApp().premiumExtras` (web)
   and `useAppData().premiumExtras` (iPhone). Database twin: `premium_extras_on()` in
   `supabase/migrations/20261226100000_trial_unlocks_premium_extras.sql`.
+- Also passed: `db:function-diff` against restored production (3 intended lines).
 - Checks passed: copy, buttons, core, migrations, edge, lint (0 errors), test:unit, build,
   bundle, mobile typecheck, `staging:test -- all` (47/47, includes new `trial-extras`).
 - Approvals needed: Savannah's yes to merge (production migration on merge); a second agent's
