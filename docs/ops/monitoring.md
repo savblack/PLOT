@@ -140,7 +140,7 @@ report lists the failed runs of the last 7 days. What these cost in minutes is i
 
 | Workflow | What it does | When | If it fails |
 |---|---|---|---|
-| `ci.yml` | Runs the checks and tests on every change. | Every pull request and every merge | Shows on the pull request and in the weekly report |
+| `ci.yml` | Runs the checks and tests on every change. On a merge it also checks the change came through a pull request that had passed CI (`scripts/ci-merge-audit.mjs`), which branch protection stops going wrong only while the repository is public. | Every pull request and every merge | Shows on the pull request and in the weekly report. A merge that skipped CI, or a push straight to `main`, is a red run on `main`. |
 | `auto-merge.yml` | Merges an agent's small fix once every check is green (#2081: started by CI finishing, not by a timer). If the fix needs her, it leaves a `needs-savannah` comment on the pull request. | When CI finishes green on a pull request labelled `agent-fix` | Weekly report. The comment is on the pull request only. |
 | `dependabot-automerge.yml` | Merges safe dependency updates once CI is green. | When CI finishes on a Dependabot pull request | Weekly report |
 | `release-please.yml` | Keeps the release pull request and the changelog up to date. | Sunday 22:17 UTC, and when a release is merged | Weekly report |

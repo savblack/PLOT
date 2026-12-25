@@ -6,10 +6,11 @@ name: CI
 # was private. Minutes are free only while the repository is public; what each
 # workflow costs is in docs/ops/actions-minutes.md.
 #
-# Two flows merge on this workflow's result, so its file is part of the merge
-# gate: scripts/auto-merge.mjs and dependabot-automerge.yml each require a
-# successful run of THIS file (.github/workflows/ci.yml) on the exact head
-# commit. scripts/lib/autoMergePolicy.mjs keeps any change to it waiting for
+# Three flows merge on this workflow's result, so its file is part of the merge
+# gate: scripts/auto-merge.mjs, scripts/merge-pr.mjs (`pnpm run pr:merge`) and
+# dependabot-automerge.yml each require a successful run of THIS file
+# (.github/workflows/ci.yml) on the exact head commit. They do not rely on
+# branch protection, which a private repository on GitHub Free does not have. scripts/lib/autoMergePolicy.mjs keeps any change to it waiting for
 # Savannah, so an agent fix cannot loosen the checks it is judged by.
 # A run for a pull request labelled `agent-fix` says so in its title. That is
 # how auto-merge.yml knows which finished runs to wake up for without starting
@@ -74,6 +75,32 @@ jobs:
             base_sha="$(git merge-base origin/main HEAD)"
           fi
           ./scripts/scan-secrets.sh "$base_sha" HEAD
+
+      # GitHub's own secret scanning and push protection exist only while the
+      # repository is public (GitHub Free). Gitleaks knows the same kinds of
+      # provider key, and reads every commit on the branch, so a key added in
+      # one commit and deleted in the next is still caught (the step above
+      # sees only the final diff). Pinned and checksummed like actionlint.
+      # A false positive: put `gitleaks:allow` in a comment on that line.
+      # See docs/ops/actions-minutes.md, "Going private".
+      - name: Scan the branch's commits with gitleaks
+        env:
+          ON_MAIN: ${{ github.event_name == 'push' }}
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          set -euo pipefail
+          tarball="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfL -o "$RUNNER_TEMP/$tarball" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${tarball}"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/$tarball" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP" gitleaks
+          if [ "$ON_MAIN" = true ]; then
+            range="HEAD^..HEAD"
+          else
+            range="origin/main..HEAD"
+          fi
+          "$RUNNER_TEMP/gitleaks" git --no-banner --redact --log-opts="$range" .
 
       # GitHub only reads a workflow file once it is on main, and a file it
       # cannot read fails silently there (kill-switch.yml, #1655: an unquoted
@@ -248,3 +275,14 @@ jobs:
       - name: Smoke tests
         if: env.PLOT_CI_TIER == 'full'
         run: pnpm --filter @plot/web exec playwright test
+
+      # Last, so the suite above still runs on a commit that fails it. Red
+      # when this commit reached main without a pull request, or from a pull
+      # request whose last commit had not passed CI. Branch protection stops
+      # both while the repository is public; on a private repository on
+      # GitHub Free nothing does, so this is the record. Costs no extra runner.
+      - name: Check this commit reached main through a pull request that passed CI
+        if: ${{ !cancelled() && github.event_name == 'push' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci-merge-audit.mjs

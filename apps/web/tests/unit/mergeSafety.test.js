@@ -1,0 +1,89 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { mergeBlockers } from '../../../../scripts/merge-pr.mjs';
+import { auditMerge } from '../../../../scripts/ci-merge-audit.mjs';
+
+const REPO = 'savblack/PLOT';
+const SHA = 'abc1234';
+const PR = 7;
+const pr = {
+  number: PR, state: 'open', draft: false, merged: false, title: 'fix(web): keep the poster square',
+  mergeable: true, mergeable_state: 'clean',
+  base: { ref: 'main' }, head: { sha: SHA, repo: { full_name: REPO } },
+};
+const ci = {
+  path: '.github/workflows/ci.yml', event: 'pull_request', head_sha: SHA, status: 'completed', conclusion: 'success',
+  head_repository: { full_name: REPO }, pull_requests: [{ number: PR, base: { ref: 'main' } }],
+};
+const check = { name: 'check', status: 'completed', conclusion: 'success' };
+const blockers = (over = {}) => mergeBlockers({ pr, ciRuns: [ci], checkRuns: [check], repo: REPO, ...over });
+
+test('a green pull request has nothing in the way', () => {
+  assert.deepEqual(blockers(), { failed: [], pending: [] });
+});
+
+test('no CI run on the head commit is not a pass', () => {
+  assert.equal(blockers({ ciRuns: [] }).pending.length, 1);
+  assert.equal(blockers({ ciRuns: [{ ...ci, head_sha: 'old' }] }).pending.length, 1);
+});
+
+test('a CI run still going waits; a failed one refuses', () => {
+  assert.deepEqual(blockers({ ciRuns: [{ ...ci, status: 'in_progress', conclusion: null }] }).pending, ['CI is still running']);
+  assert.deepEqual(blockers({ ciRuns: [{ ...ci, conclusion: 'failure' }] }).failed, ['CI failure on the head commit']);
+});
+
+test('the newest CI run decides, not an older green one', () => {
+  assert.deepEqual(blockers({ ciRuns: [{ ...ci, conclusion: 'failure' }, ci] }).failed, ['CI failure on the head commit']);
+});
+
+test('a CI run for a decoy pull request, another base, or another workflow does not count', () => {
+  const decoy = { ...ci, pull_requests: [{ number: 99, base: { ref: 'main' } }] };
+  const otherBase = { ...ci, pull_requests: [{ number: PR, base: { ref: 'decoy' } }] };
+  const otherFile = { ...ci, path: '.github/workflows/fake-ci.yml' };
+  const dispatched = { ...ci, event: 'workflow_dispatch' };
+  const fork = { ...ci, head_repository: { full_name: 'someone/PLOT' } };
+  for (const run of [decoy, otherBase, otherFile, dispatched, fork]) {
+    assert.equal(blockers({ ciRuns: [run] }).pending.length, 1, JSON.stringify(run));
+  }
+});
+
+test('any other failing or running check blocks', () => {
+  assert.deepEqual(blockers({ checkRuns: [check, { name: 'Run the Staging SQL tests', status: 'completed', conclusion: 'failure' }] }).failed,
+    ['Run the Staging SQL tests failure']);
+  assert.deepEqual(blockers({ checkRuns: [{ name: 'CodeQL', status: 'queued' }] }).pending, ['CodeQL is still running']);
+  assert.deepEqual(blockers({ checkRuns: [{ name: 'auto-merge', status: 'completed', conclusion: 'skipped' }] }).failed, []);
+  assert.deepEqual(blockers({ statuses: [{ context: 'x', state: 'success' }, { context: 'x', state: 'failure' }] }).failed, []);
+  assert.deepEqual(blockers({ statuses: [{ context: 'x', state: 'error' }] }).failed, ['x error']);
+});
+
+test('drafts, other bases, forks, conflicts, handoff notes and bad titles refuse', () => {
+  assert.ok(blockers({ pr: { ...pr, draft: true } }).failed.includes('it is a draft'));
+  assert.ok(blockers({ pr: { ...pr, base: { ref: 'release' } } }).failed.includes('it targets release, not main'));
+  assert.ok(blockers({ pr: { ...pr, head: { sha: SHA, repo: { full_name: 'someone/PLOT' } } } }).failed.includes('it comes from another repository'));
+  assert.ok(blockers({ pr: { ...pr, mergeable: false, mergeable_state: 'dirty' } }).failed.includes('it has a merge conflict with main'));
+  assert.equal(blockers({ files: [{ filename: 'AGENT_HANDOFF.md', status: 'added' }] }).failed.length, 1);
+  assert.deepEqual(blockers({ files: [{ filename: 'AGENT_HANDOFF.md', status: 'removed' }] }).failed, []);
+  assert.ok(blockers({ pr: { ...pr, title: 'Keep the poster square' } }).failed.length > 0);
+  assert.ok(blockers({ pr: { ...pr, state: 'closed' } }).failed.includes('it is closed'));
+});
+
+test('GitHub still working out mergeability waits', () => {
+  assert.equal(blockers({ pr: { ...pr, mergeable: null, mergeable_state: 'unknown' } }).pending.length, 1);
+});
+
+const MERGE = 'def5678';
+const merged = { number: PR, merge_commit_sha: MERGE, merged_at: '2026-12-25T00:00:00Z', base: { ref: 'main' }, head: { sha: SHA } };
+
+test('a merge of a pull request that passed CI is fine', () => {
+  assert.equal(auditMerge([merged], MERGE, [ci], REPO), null);
+});
+
+test('a direct push to main is reported', () => {
+  assert.match(auditMerge([], MERGE, [], REPO), /without a pull request/);
+});
+
+test('a merge before CI passed on the last commit is reported', () => {
+  assert.match(auditMerge([merged], MERGE, [], REPO), /merged before CI passed/);
+  assert.match(auditMerge([merged], MERGE, [{ ...ci, conclusion: 'failure' }, ci], REPO), /merged before CI passed/);
+  assert.match(auditMerge([merged], MERGE, [{ ...ci, status: 'in_progress', conclusion: null }], REPO), /merged before CI passed/);
+});

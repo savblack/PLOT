@@ -89,6 +89,70 @@ With the batch on a self-hosted runner (free) or on Linux, about 1,400 are
 left, roughly 75 merges. A sprint like the week of 17 December (112 merges)
 does not fit either way.
 
+### Measured again, 2026-12-25
+
+From the GitHub API (2,690 runs, 18 to 25 December 2026), counted the same way:
+each job's own start and finish, rounded up to a minute, macOS counted ten times,
+skipped jobs counted as nothing. "Private, a month" leaves out what GitHub does
+not bill (CodeQL stops on a private repository; Dependabot's own update jobs are
+free) and scales to 30 days.
+
+| Workflow | 7 days (18 to 24 Dec) | Private, a month at that pace | 2 days (23 to 24 Dec) | Private, a month at that pace |
+| --- | ---: | ---: | ---: | ---: |
+| CI on pull requests | 1,763 (348 runs) | 7,560 | 573 (112 runs) | 8,600 |
+| CI on `main` | 516 (133 runs) | 2,210 | 140 (40 runs) | 2,100 |
+| Supabase deploy guard (removed 22 Dec) | 487 | 2,090 | 0 | 0 |
+| Staging SQL tests | 344 | 1,470 | 45 | 680 |
+| Weekly marketing batch (macOS until 24 Dec) | 252 | 1,080 | 2 | about 100 on Linux |
+| PR title check (removed 22 Dec) | 233 | 1,000 | 0 | 0 |
+| Supabase deploy | 175 | 750 | 37 | 560 |
+| Dependabot auto-merge | 121 | 520 | 0 | 0 |
+| Auto-merge agent fixes | 116 | 500 | 0 | 0 |
+| Release please | 74 | 320 | 3 | 45 |
+| Migration test | 41 | 180 | 4 | 60 |
+| Adult title health | 28 | 120 | 8 | 120 |
+| Staging import, Staging migrate, backups, Workers deploy, charts, iPhone build, removed digests | 121 | 520 | 15 | 230 |
+| **Billed total** | **4,271** | **18,300** | **827** | **12,400** |
+| CodeQL (not billed once private) | 1,610 | 0 | 492 | 0 |
+| Dependabot's own update jobs (not billed) | 76 | 0 | 6 | 0 |
+
+Every workflow is on `ubuntu-latest`. Nothing uses a GitHub macOS runner any more:
+the weekly batch moved to Linux on 2026-12-24, and the iPhone build
+(`mobile-build.yml`) runs on Expo's EAS servers and only waits on a Linux runner,
+about 6 minutes a release.
+
+**Not under 2,000 yet.** The two days after the 22 December cuts still project to
+about 12,400 a month. Nearly all of it is pull-request work: 47 pull requests in
+those two days, each with about 2.4 CI runs of about 5 minutes, one CI run on `main`,
+and a deploy when it touches `supabase/`. That is about 20 minutes a merged pull
+request, all in. Scheduled jobs on their own are about 400 a month. So 2,000 holds
+about 80 merged pull requests a month (under 3 a day), and fewer on a private
+repository's smaller runners (see below). These two days had about 23 a day.
+
+What closes the gap, largest first. Each is Savannah's choice, not a tidy-up:
+
+1. **Push once per pull request.** 27 of the 47 pull requests had one CI run; a
+   few had 6 to 9, one per fix pushed. Running `pnpm run check` before pushing,
+   and pushing work in progress with `[skip ci]`, would bring the average from
+   2.4 runs to about 1.3 and save about 3,800 a month at this pace.
+2. **Fewer, larger pull requests.** Five small fixes in one pull request cost one
+   set of runs instead of five.
+3. **A self-hosted runner** (a Mac that is switched on) costs no minutes. Only once
+   the repository is private: on a public repository anyone's pull request could
+   run code on that machine. `scripts/lib/autoMergePolicy.mjs` already refuses
+   agent fixes that change `runs-on`.
+4. **Pay the difference.** At 12,400 a month, about 10,400 over the allowance is
+   about $62 a month on GitHub Free with a payment method and a budget. GitHub Pro
+   ($4 a month) includes 3,000 minutes, so about $56 over, and it brings branch
+   protection back on a private repository (see below).
+
+Cut on 2026-12-25: `migration-test.yml` now stops an older run when a newer push
+arrives on the same pull request, as CI already did. It runs on a throwaway copy
+inside the runner, so nothing is left half done. Small (about 1 minute a run), and
+nothing else could be cut without removing a check: CI on pull requests is one job
+whose biggest steps are the Playwright smoke tests (about 2 minutes) and lint
+(about 1).
+
 Private repositories also get smaller runners: a standard Linux runner is
 2 cores and 7 GB on a private repository, 4 cores and 16 GB on a public one
 (https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
@@ -107,27 +171,83 @@ Cut on 2026-12-24:
   and Staging only changes through those pull requests. Saves about 190 a
   month.
 
+## Going private
+
+Savannah's plan (2026-12-25): stay public until the minutes fit in 2,000 a
+month, then make the repository private on GitHub Free.
+
 ### What stops working on a private repository (GitHub Free)
 
-Checked on 2026-12-22 against the repository's settings and GitHub's plan
-pages (https://docs.github.com/en/get-started/learning-about-github/githubs-plans,
-https://docs.github.com/en/code-security/getting-started/github-security-features):
+Checked on 2026-12-22 and again on 2026-12-25 against the repository's settings
+and GitHub's plan pages
+(https://docs.github.com/en/get-started/learning-about-github/githubs-plans,
+https://docs.github.com/en/code-security/getting-started/github-security-features).
+On 2026-12-25 the repository had one branch protection rule on `main` (requires
+`check` from GitHub Actions, app 15368; admins may bypass; no force-push, no
+deletion), no rulesets, CodeQL default setup, and secret scanning with push
+protection on.
 
-- **Branch protection.** Protected branches are a paid feature on private
-  repositories. The rule that `main` needs the `check` job, and the ban on
-  force-pushes and on deleting `main`, stop being enforced. GitHub Pro restores
-  them.
-- **CodeQL code scanning.** Public repositories only, unless GitHub Code
-  Security is bought. `scripts/auto-merge.mjs` requires a CodeQL result for the
-  exact commit, so **no `agent-fix` pull request will merge by itself once the
-  repository is private** until that requirement is changed. That is a
-  decision for Savannah, not a tidy-up.
-- **Secret scanning and push protection.** Public repositories only, unless
-  GitHub Secret Protection is bought. `scripts/scan-secrets.sh` in CI still
-  runs.
-- **Dependabot** alerts, security updates and version updates keep working.
-- **GitHub Pages** is not used (the sites are on Cloudflare Pages, which does
-  not care whether the repository is private).
+| What depends on it | What happens once private | Replacement on GitHub Free | Minutes |
+| --- | --- | --- | ---: |
+| **Branch protection: `main` requires CI's `check` job.** Every merge by an agent (`gh pr merge` as savblack) relied on it. | Not enforced. `gh pr merge` merges a red or unfinished pull request at once, and `gh pr merge --auto` merges at once too, because nothing is "required". | `pnpm run pr:merge -- <n> --wait` (`scripts/merge-pr.mjs`, since 2026-12-25): merges only when the latest run of `ci.yml` on the exact head, for that pull request against `main`, passed and no other check failed; merges with that SHA so a later push makes GitHub refuse. AGENTS.md tells agents to use it. Afterwards, CI on `main` goes red for a change that went round it (`scripts/ci-merge-audit.mjs`). | 0 |
+| **Branch protection: no force-push to `main`, no deleting `main`.** | Not enforced. | Nothing on Free can stop it. Agents are told to branch off `main` and never push to it. A direct push still turns CI on `main` red (the audit above). GitHub Pro brings the rule back. | 0 |
+| **`scripts/auto-merge.mjs`** (agent fixes labelled `agent-fix`) | Already checks CI itself and merges by API with the head SHA, so it does not need branch protection. But it requires a CodeQL result for the exact commit, and CodeQL will not run, so **no `agent-fix` pull request merges by itself** until this changes. Two pull requests have ever carried the label. | Savannah's choice: (a) drop the CodeQL requirement and rely on CI, the policy and gitleaks (0 minutes); (b) replace it with Semgrep's free rules, run only for `agent-fix` pull requests (about 2 minutes each, a few a month); (c) leave it, so agent fixes wait for a manual merge. CodeQL's own command-line tool may not be used on a private repository without a paid licence. | 0 to 10 |
+| **`dependabot-automerge.yml`** | Unchanged. It re-reads CI's result for the exact commit from the API and merges with `--match-head-commit`. | None needed. | 0 |
+| **Release pull requests** (release-please) | Unchanged. They get CI because release-please pushes with `AUTO_MERGE_TOKEN`; they merge through `pr:merge` like any other. | None needed. | 0 |
+| **`supabase-deploy.yml`, `workers-deploy.yml`, Cloudflare Pages** deploy whatever lands on `main` | Same as now; without branch protection, more depends on merges going through `pr:merge`. | The two rows above. | 0 |
+| **CodeQL code scanning** (default setup, about 6,900 minutes a month while public, not billed) | Stops. Code-scanning alerts and the "CodeQL" check disappear. | Nothing runs in its place by default. Semgrep on every pull request would cost about 1 minute a run, about 1,700 a month at today's pace, which does not fit. | 0 |
+| **Secret scanning and push protection** | Stops. A pushed key is no longer blocked or reported by GitHub. | CI now runs gitleaks (pinned, checksummed) over every commit on the branch, as well as `scripts/scan-secrets.sh` over the final diff. Catches a key after the push rather than before it, on a repository nobody else can read. The local pre-commit hook (`git config core.hooksPath .githooks`) runs the same pattern scan before a commit. | about 0 (5 seconds a run) |
+| **Dependabot** alerts, security updates and version updates | Keep working. | None needed. | as now |
+| **GitHub Pages** | Not used. The sites are on Cloudflare Pages, which does not care. | None needed. | 0 |
+
+There is no `.claude/approvals.yml` and no CODEOWNERS file, so nothing else
+reads branch protection or a review requirement.
+
+### On the day: the checklist
+
+Before the day:
+
+1. Check the minutes are under 2,000. Re-measure the last 7 days the way the
+   table above was made, or open https://github.com/settings/billing/usage and
+   filter to Actions. The pull-request pace has to fall first (see "What closes
+   the gap"); at 23 merges a day it does not fit.
+2. Decide what `auto-merge.mjs` does without CodeQL (the table above, options
+   a to c). Until then agent fixes wait for a manual merge, which is safe.
+3. Make sure every agent merges with `pnpm run pr:merge -- <n> --wait`. Once
+   the repository is private, a bare `gh pr merge` is the one way left to merge
+   something red.
+
+On the day, in this order:
+
+1. **Make it private.** github.com/savblack/PLOT, **Settings**, **General**,
+   scroll to **Danger Zone**, **Change repository visibility**, **Change to
+   private**, and confirm with the repository name. Stars and watchers from
+   other people are removed, and forks by other people stay public as they are.
+2. **Leave the branch rule where it is.** **Settings**, **Branches** still lists
+   the rule for `main`, with a note that it is not enforced on this plan.
+   Deleting it changes nothing now and loses it if she ever moves to Pro.
+3. **CodeQL.** **Settings**, **Code security**. If **Code scanning**, **CodeQL
+   analysis** still says "Default setup", choose **Disable CodeQL**.
+4. **Dependabot.** Same page. Check **Dependabot alerts** and **Dependabot
+   security updates** are still on.
+5. **Spending.** https://github.com/settings/billing, **Budgets and alerts**.
+   Keep the Actions budget at $0 (with no payment method, workflows stop when
+   the 2,000 minutes run out rather than charging), and add an alert at 75% and
+   90% of the included minutes so the stop is not a surprise.
+6. **Apps that read the repository.** https://github.com/settings/installations.
+   Open Cloudflare (Pages) and any other app listed (Claude, Cursor, Expo) and
+   check each has access to `PLOT` ("All repositories", or PLOT selected).
+7. **Tokens.** The fine-grained tokens `AUTO_MERGE_TOKEN` (repository secret)
+   and `GITHUB_DISPATCH_TOKEN` (on the `uptime-watch` Worker) must list PLOT
+   under repository access, not "Public repositories". Check at
+   https://github.com/settings/personal-access-tokens.
+8. **Prove it.** Merge the next pull request with `pnpm run pr:merge`, then
+   check: CI on `main` is green (including the last step, "Check this commit
+   reached main through a pull request that passed CI"), Cloudflare deployed it,
+   and, if it touched `supabase/`, `supabase-deploy.yml` ran. On Monday, check
+   the weekly batch and the weekly report ran.
+9. **Measure the first private week.** Runners are smaller (see "What it costs"), so CI will
+   take longer. Update this page with the real numbers.
 
 ## History
 
@@ -141,6 +261,10 @@ https://docs.github.com/en/code-security/getting-started/github-security-feature
   dashboard if it is still listed there; nothing in this repository reads it.
 - 2026-12-22: measured ahead of making the repository private again, and the
   polled and duplicate runs removed (the table above).
+- 2026-12-25: measured again (about 12,400 a month, not under 2,000 yet). The
+  merge rule moved into `pnpm run pr:merge` and a check on `main`, and gitleaks
+  joined CI, so neither depends on branch protection or GitHub's secret
+  scanning. "Going private" added.
 
 GitHub billing reference:
 https://docs.github.com/en/billing/reference/actions-runner-pricing
@@ -173,9 +297,13 @@ The weekly marketing batch stays a GitHub Actions job (on Linux since 2026-12-24
 
 - PRs and `main` pushes run CI at the tier above. A docs-only push does not install or build. An app change on `main` still runs the full tier unless the same files already passed on its pull request (see above).
 - Nothing here is polled. `auto-merge.yml` was started every 15 minutes, twice over (its own schedule and the uptime-watch Worker), for a label two pull requests have ever carried. It now starts when CI finishes green on a labelled pull request, when the label is added, or by hand. CI marks its run title with `[agent-fix]` for a labelled pull request, and that mark is the only thing `auto-merge.yml` reads from the event, to decide whether to start a runner. It decides nothing about merging.
-- Two flows merge on CI's result, and both identify it by its file,
+- Three flows merge on CI's result, and all identify it by its file,
   `.github/workflows/ci.yml`, never by the name "CI" or "check", which any
   workflow can borrow:
+  - `scripts/merge-pr.mjs` (`pnpm run pr:merge`, what agents use) requires the
+    latest `pull_request` run of that file on the exact head commit, for that
+    PR against `main`, to have succeeded, and every other check on that commit
+    to be green.
   - `scripts/auto-merge.mjs` requires the latest run of that file on the exact
     head commit, for that PR against `main` (or a push to `main`), to have
     succeeded.
@@ -194,8 +322,14 @@ The weekly marketing batch stays a GitHub Actions job (on Linux since 2026-12-24
   and `pull_request_target`), and checks out `main`. A pull request cannot
   change the workflow or the script that judges it.
 - Branch protection on `main` (since 2026-11-12) requires the `check` job from
-  GitHub Actions (app id 15368). Admins may bypass it; release-please PRs need
-  that, since they do not start CI. Force-pushes and deleting `main` are off.
+  GitHub Actions (app id 15368). Admins may bypass it. Force-pushes and deleting
+  `main` are off. It holds only while the repository is public (see "Going
+  private"), so the merge rule also lives in `scripts/merge-pr.mjs`
+  (`pnpm run pr:merge`), and CI on `main` reports a change that reached `main`
+  without a pull request that had passed CI (`scripts/ci-merge-audit.mjs`).
+- CI runs gitleaks over the branch's commits as well as `scripts/scan-secrets.sh`
+  over the final diff, so secret scanning does not depend on GitHub's, which
+  stops on a private repository.
 - Dependabot opens one grouped pull request a week per ecosystem for minor and
   patch updates. It opens none for major versions or for React (pinned by the
   iPhone app's Expo SDK), which could never merge by themselves and cost a CI

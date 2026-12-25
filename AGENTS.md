@@ -289,6 +289,10 @@ to prevent. The catalog being *shared* is necessary but not sufficient — it ha
 - Branch off `main`; don't commit to `main` directly.
 - Keep changes scoped to the ticket — no unrelated refactors or file churn.
 - Conventional-commit style prefixes (`feat(...)`, `fix(...)`, `refactor(...)`) as in history.
+- When you have been asked to merge, use `pnpm run pr:merge -- <number> --wait`, never bare
+  `gh pr merge` or `gh pr merge --auto`. Once the repository is private there is no branch
+  protection, and `gh pr merge` merges red or unfinished pull requests at once. The script
+  waits for CI on the exact head commit. See "Going private" in `docs/ops/actions-minutes.md`.
 
 ## Decisions
 
