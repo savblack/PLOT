@@ -1774,7 +1774,9 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   },
   themeFamily: { paddingHorizontal: spacing.lg, paddingVertical: 14, gap: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   swatches: { gap: spacing.md, paddingVertical: spacing.xs },
-  swatch: { alignItems: 'center', gap: 4, width: 56 },
+  // A floor, not a width: at the largest text sizes a theme name widens its swatch
+  // instead of breaking mid-word ("De / fau / lt").
+  swatch: { alignItems: 'center', gap: 4, minWidth: 56 },
   swatchName: { fontFamily: fontFamily.sans, fontSize: 10, color: colors.textSecondary },
   swatchNameSelected: { color: colors.accentText, fontFamily: fontFamily.sansBold },
   signOut: { marginHorizontal: spacing.xl, marginTop: spacing.xl, marginBottom: spacing.md, minHeight: 44, justifyContent: 'center' },

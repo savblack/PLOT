@@ -39,6 +39,7 @@ import { PUBLIC_PROFILES_ENABLED, TALENT_PAGES_ENABLED } from '@plot/core/featur
 import { SEARCH_STAGE_B } from '@plot/core/copy/searchStageB.js';
 import { tmdb } from '../../lib/tmdb';
 import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
+import { useAccessibilityTextSize } from '../../lib/a11y';
 import { posterUrl, profileUrl, Palette, alpha, fontFamily, fontSize, palettes, radii, spacing } from '../../lib/tokens';
 import { track, EVENTS } from '../../lib/analytics';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -380,10 +381,14 @@ function ResultRow({ row, text, busy, onOpen, onToggleSave, styles, colors }: {
 }) {
   const isTitle = row.type === 'title';
   const kind = isTitle ? row.kind as Kind | null : null;
+  // At the accessibility text sizes the status button moves under the title, so
+  // the title keeps the row's width instead of being squeezed to nothing.
+  const large = useAccessibilityTextSize();
+  const under = large && styles.statusUnder;
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, large && styles.rowStacked]}>
       <TouchableOpacity
-        style={styles.rowMain}
+        style={[styles.rowMain, large && styles.rowMainStacked]}
         activeOpacity={0.7}
         onPress={onOpen}
         accessibilityRole="button"
@@ -395,31 +400,31 @@ function ResultRow({ row, text, busy, onOpen, onToggleSave, styles, colors }: {
             : <Text style={styles.thumbInitial}>{(text.title || '?').charAt(0).toUpperCase()}</Text>}
         </View>
         <View style={styles.rowText}>
-          <Text style={styles.rowTitle} numberOfLines={1}>{text.title}</Text>
-          <View style={styles.rowMeta}>
+          <Text style={styles.rowTitle} numberOfLines={large ? 3 : 1}>{text.title}</Text>
+          <View style={[styles.rowMeta, large && styles.rowMetaWraps]}>
             {text.kind ? (
               <View style={styles.badge}>
                 {kind ? <Icon name={KIND_ICON[kind]} size={12} color={colors.textSecondary} /> : null}
                 <Text style={styles.badgeText} numberOfLines={1}>{text.kind.toUpperCase()}</Text>
               </View>
             ) : null}
-            {text.meta ? <Text style={styles.rowMetaText} numberOfLines={1}>{text.meta}</Text> : null}
+            {text.meta ? <Text style={styles.rowMetaText} numberOfLines={large ? undefined : 1}>{text.meta}</Text> : null}
           </View>
         </View>
       </TouchableOpacity>
       {!isTitle ? null : row.status === 'watched' ? (
-        <View style={[styles.status, styles.statusWatched]}>
+        <View style={[styles.status, styles.statusWatched, under]}>
           <Icon name="check" size={14} color={colors.accentSecondary} />
           <Text style={[styles.statusText, styles.statusWatchedText]} numberOfLines={1}>{S.watched}</Text>
         </View>
       ) : row.status === 'watching' ? (
-        <View style={[styles.status, styles.statusWatching]}>
+        <View style={[styles.status, styles.statusWatching, under]}>
           <Icon name="play" size={12} color={colors.accentText} filled />
           <Text style={[styles.statusText, styles.statusWatchingText]} numberOfLines={1}>{S.watching}</Text>
         </View>
       ) : !onToggleSave ? null : (
         <TouchableOpacity
-          style={[styles.status, styles.statusWant, busy && styles.off]}
+          style={[styles.status, styles.statusWant, busy && styles.off, under]}
           activeOpacity={0.75}
           onPress={onToggleSave}
           disabled={busy}
@@ -484,6 +489,9 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   list: { gap: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
   rowMain: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  rowStacked: { flexWrap: 'wrap' },
+  rowMainStacked: { flexBasis: '100%' },
+  rowMetaWraps: { flexWrap: 'wrap' },
   thumb: { width: 48, height: 72, borderRadius: radii.badge, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceSunken },
   thumbRound: { height: 48, borderRadius: 24 },
   thumbInitial: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, color: colors.textSecondary },
@@ -494,6 +502,8 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   badge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 2, paddingHorizontal: spacing.sm, borderRadius: radii.pill, backgroundColor: colors.surfaceRaised },
   badgeText: { fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, lineHeight: 14, letterSpacing: 0.88, color: colors.textSecondary },
   status: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 28, paddingVertical: 4, paddingHorizontal: 10, borderRadius: radii.pill },
+  // Lines the moved button up with the title: the thumbnail's width plus the gap.
+  statusUnder: { marginLeft: 48 + spacing.md, flexShrink: 1 },
   statusText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textPrimary },
   statusWant: { backgroundColor: colors.surfaceRaised },
   statusWatching: { backgroundColor: colors.accentDim },
