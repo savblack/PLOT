@@ -35,6 +35,10 @@ import {
 } from '../../tonightPicker.js';
 import { createInMemorySupabase } from '../support/inMemorySupabase.js';
 import { pickReason, joinWithAnd, pickWhereToWatch, loadPickProviders, providerBaseName, hiddenKidsGenreIds } from '../../tonightPicker.js';
+import {
+  pickerMoodGroups, matchesAllMoods, moodGroupsMatched, rankPartialMatches, pickerEra, pickerService, PICKER_DECADES,
+} from '../../tonightPicker.js';
+import { MOOD_GENRES } from '../../moodGenres.js';
 
 // Ids here are opaque fixture values fed to a fake client, never real TMDB lookups.
 const NETFLIX = 8;
@@ -670,4 +674,103 @@ test('"like" beside a keyword mood keeps the mood and the title\'s genres', () =
   const p = discoverParams(opts({ mediaType: 'tv', genreIds: [HORROR], keywordGenres: { [HORROR]: [31, 32] }, like }), { providerIds: [NETFLIX], region: 'AU' });
   assert.equal(p.with_keywords, '31|32');
   assert.equal(p.with_genres, '18,35');
+});
+
+// ── Every mood, decades and a named service (26 Dec 2026) ───────────────────
+
+// Genre ids from MOOD_GENRES (TMDB's fixed genre catalog), never typed here.
+const FUNNY = MOOD_GENRES.funny.movie;
+const ANIMATED = MOOD_GENRES.animated.movie;
+const GRIPPING = MOOD_GENRES.gripping.movie;
+
+test('pickerMoodGroups groups a request\'s genres by mood', () => {
+  assert.deepEqual(pickerMoodGroups({ mediaType: 'movie', genreIds: [...FUNNY, ...GRIPPING] }), [FUNNY, GRIPPING]);
+  assert.deepEqual(pickerMoodGroups({ mediaType: 'movie', genreIds: [37, ...FUNNY] }), [[37], FUNNY]);
+  assert.equal(matchesAllMoods(opts({ genreIds: [...FUNNY, ...ANIMATED], allMoods: true })), true);
+  assert.equal(matchesAllMoods(opts({ genreIds: [...FUNNY, ...ANIMATED] })), false);
+  // One mood with several genres is still one mood: any of them will do.
+  assert.equal(matchesAllMoods(opts({ genreIds: GRIPPING, allMoods: true })), false);
+});
+
+test('matchesOptions with every mood needs one genre of each', () => {
+  const options = opts({ genreIds: [...FUNNY, ...GRIPPING], allMoods: true, onlyServices: false });
+  const base = { id: 9, media_type: 'movie', title: 'T', runtime: 100, vote_average: 7, release_date: '2015-01-01', providers: [] };
+  assert.equal(matchesOptions({ ...base, genre_ids: [...FUNNY, GRIPPING[1]] }, options, []), true);
+  assert.equal(matchesOptions({ ...base, genre_ids: FUNNY }, options, []), false);
+  assert.equal(matchesOptions({ ...base, genre_ids: FUNNY }, { ...options, allMoods: false }, []), true);
+});
+
+test('discoverParams requires every genre (comma) when every mood is asked for', () => {
+  assert.equal(discoverParams(opts({ genreIds: [...FUNNY, ...ANIMATED], allMoods: true }), { providerIds: [], region: 'AU' }).with_genres, [...FUNNY, ...ANIMATED].join(','));
+  assert.equal(discoverParams(opts({ genreIds: [...FUNNY, ...ANIMATED] }), { providerIds: [], region: 'AU' }).with_genres, [...FUNNY, ...ANIMATED].join('|'));
+});
+
+test('loadDiscoverPage asks once per pairing of the moods\' genres and merges them', async () => {
+  const seen = [];
+  const client = {
+    async discoverMovies(params) {
+      seen.push(params.with_genres);
+      const ids = params.with_genres.split(',').map(Number);
+      return { total_pages: 2, results: [{ id: ids.reduce((a, b) => a * 1000 + b, 0), title: 'x', poster_path: '/p.jpg', genre_ids: ids }] };
+    },
+  };
+  const options = opts({ genreIds: [...FUNNY, ...GRIPPING], allMoods: true, onlyServices: false });
+  const { pool } = await loadDiscoverPage({ options, providerIds: [], region: 'AU', client });
+  assert.deepEqual(seen.sort(), GRIPPING.map(g => `${FUNNY[0]},${g}`).sort());
+  assert.equal(pool.length, GRIPPING.length);
+});
+
+test('every mood across two keyword-backed show genres requires one keyword of each', () => {
+  const options = { ...opts({ mediaType: 'tv', genreIds: [-27, -10749], allMoods: true }), keywordGenres: { [-27]: [9001, 9002], [-10749]: [9005] } };
+  const params = discoverParams(options, { providerIds: [], region: 'AU' });
+  assert.equal(params.with_keywords, '9001,9005');
+  assert.equal(params.with_genres, undefined);
+});
+
+test('rankPartialMatches puts the titles with the most moods first, new ones before shown ones', () => {
+  const options = opts({ genreIds: [...FUNNY, ...ANIMATED, ...GRIPPING], allMoods: true });
+  const t = (id, genre_ids) => ({ id, genre_ids });
+  const pool = [t(1, FUNNY), t(2, [...FUNNY, ...ANIMATED]), t(3, [99]), t(4, [GRIPPING[0], ...ANIMATED]), t(5, ANIMATED)];
+  assert.equal(moodGroupsMatched(pool[1], options), 2);
+  assert.deepEqual(rankPartialMatches(pool, options).map(c => c.id), [2, 4, 1, 5]);
+  assert.deepEqual(rankPartialMatches(pool, options, { seen: new Set([2]) }).map(c => c.id), [4, 1, 5, 2]);
+});
+
+test('a typed decade is that decade only, and is never a chip', () => {
+  assert.deepEqual(discoverParams(opts({ era: '1980s' }), { providerIds: [], region: 'AU' })['primary_release_date.gte'], '1980-01-01');
+  assert.deepEqual(discoverParams(opts({ era: '1980s' }), { providerIds: [], region: 'AU' })['primary_release_date.lte'], '1989-12-31');
+  assert.equal(pickerEra('1920s').gte(), '1920-01-01');
+  assert.equal(pickerEra('nonsense').id, 'any');
+  assert.ok(PICKER_DECADES.every(id => pickerEra(id).id === id));
+  const sentence = pickerSentence(opts({ era: '1980s' })).map(p => p.text).join(' ');
+  assert.match(sentence, /from the 1980s/);
+});
+
+test('every mood, a decade and a service survive being stored, and read in the sentence', () => {
+  const options = opts({ genreIds: [...FUNNY, ...ANIMATED], allMoods: true, era: '1970s', service: { name: 'Netflix', ids: [NETFLIX] } });
+  const back = parseSavedRequest(serialiseSavedRequest({ options, step: 3, mode: 'five' }));
+  assert.equal(back.options.allMoods, true);
+  assert.equal(back.options.era, '1970s');
+  assert.deepEqual(back.options.service, { name: 'Netflix', ids: [NETFLIX] });
+  assert.equal(pickerService({ name: 'X', ids: ['8'] }), null);
+  const genres = [{ id: FUNNY[0], name: 'Comedy', mood: 'Funny' }, { id: ANIMATED[0], name: 'Animation', mood: 'Animated' }];
+  const text = pickerSentence(options, { genres, hasServices: true }).map(p => p.text).join(' ');
+  assert.match(text, /funny and animated/);
+  assert.match(text, /on Netflix\./);
+  assert.doesNotMatch(text, /my services/);
+});
+
+test('loadLikePool keeps only recommendations with every mood when every mood is asked for', async () => {
+  const { loadLikePool } = await import('../../tonightPicker.js');
+  const FUNNY_TV = MOOD_GENRES.funny.tv;
+  const ANIMATED_TV = MOOD_GENRES.animated.tv;
+  const like = { ...LIKE, keywordIds: [7], genreIds: [18], recs: [
+    rec(1, { genre_ids: [...FUNNY_TV, ...ANIMATED_TV] }), rec(2, { genre_ids: FUNNY_TV }), rec(3, { genre_ids: ANIMATED_TV }),
+  ] };
+  const options = opts({ mediaType: 'tv', onlyServices: false, like, genreIds: [...FUNNY_TV, ...ANIMATED_TV], allMoods: true });
+  const noDetails = { getTVDetails: async () => { throw new Error('no details needed'); } };
+  const { pool } = await loadLikePool({ options, providerIds: [], region: 'AU', client: noDetails });
+  assert.deepEqual(pool.map(c => c.id), [1]);
+  const any = await loadLikePool({ options: { ...options, allMoods: false }, providerIds: [], region: 'AU', client: noDetails });
+  assert.deepEqual(any.pool.map(c => c.id), [1, 2, 3]);
 });

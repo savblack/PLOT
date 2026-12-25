@@ -16,8 +16,8 @@
 //                need a details call per title, capped and cached.
 import { tmdb } from './tmdb.js';
 import {
-  PICKER_ERAS, PICKER_MIN_SCORES, PICKER_RUNTIMES, PICKER_EPISODE_RUNTIMES,
-  loadDiscoverPage, regionFlatrate, walkDetails,
+  PICKER_DECADES, PICKER_ERAS, PICKER_MIN_SCORES, PICKER_RUNTIMES, PICKER_EPISODE_RUNTIMES,
+  loadDiscoverPage, matchesAllMoods, regionFlatrate, walkDetails,
 } from './tonightPicker.js';
 import { SMART_LISTS } from './copy/smartLists.js';
 import { TONIGHT_PICKER } from './copy/tonightPicker.js';
@@ -443,7 +443,9 @@ export function smartListRulesFromPicker(options, { hasServices = false } = {}) 
     source: options?.onlyWatchlist ? 'watchlist' : 'discover',
     mediaType: tv ? 'tv' : 'movie',
     genreIds: (options?.genreIds ?? []).filter(id => id > 0),
-    era: options?.era,
+    // A typed decade ("80s") has no smart list rule, and the weekly job reads
+    // the same eras (_shared/smartListDigest.js): it saves as Before 1990.
+    era: PICKER_DECADES.includes(options?.era) ? 'classic' : options?.era,
     minScore: options?.minScore ?? null,
     maxRuntime: tv ? options?.maxEpisodeRuntime ?? null : options?.maxRuntime ?? null,
     onlyServices: !!options?.onlyServices && hasServices,
@@ -713,5 +715,9 @@ export function parseSmartListDraft(value, now = Date.now()) {
 export function smartListFromSearch(options, hasServices) {
   if (options.subjects?.length || options.like || options.language ||
       (options.tvFormat && options.tvFormat !== 'any')) return null;
+  // Smart list rules are any-of-these genres, the viewer's own services and
+  // the chip eras: "funny animated", "on Netflix" and "80s" would save as a
+  // wider list than the search showed.
+  if (matchesAllMoods(options) || options.service || PICKER_DECADES.includes(options.era)) return null;
   return smartListRulesFromPicker(options, { hasServices });
 }

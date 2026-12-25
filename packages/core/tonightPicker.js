@@ -6,6 +6,7 @@ import { supabase } from './supabase.js';
 import { getConfig } from './config.js';
 import { reportLoadFailure, FAILED_LOADS } from './actionFailures.js';
 import { TONIGHT_PICKER, GENRE_MOODS } from './copy/tonightPicker.js';
+import { MOOD_GENRES } from './moodGenres.js';
 
 // Just Decide, the tonight picker (Premium). The viewer picks movie or TV first, then the
 // options for that type (movie length, or TV format and episode length),
@@ -50,6 +51,25 @@ export const PICKER_ERAS = [
   { id: '1990s', gte: () => '1990-01-01', lte: () => '1999-12-31' },
   { id: 'classic', lte: () => '1989-12-31' },
 ];
+
+/**
+ * Decades a typed request can name that have no chip of their own: "80s"
+ * means 1980 to 1989, not everything before 1990. Never offered as a choice
+ * (the chips stop at Before 1990), so a request with one still reads back.
+ */
+export const PICKER_DECADES = ['1980s', '1970s', '1960s', '1950s', '1940s', '1930s', '1920s'];
+
+/**
+ * An era by id: a chip's, or a typed decade's. Unknown ids are Any time.
+ * @param {string} eraId
+ * @returns {{ id: string, gte?: () => string, lte?: () => string }}
+ */
+export function pickerEra(eraId) {
+  const chip = PICKER_ERAS.find(e => e.id === eraId);
+  if (chip) return chip;
+  if (PICKER_DECADES.includes(eraId)) return { id: eraId, gte: () => `${eraId.slice(0, 4)}-01-01`, lte: () => `${eraId.slice(0, 3)}9-12-31` };
+  return PICKER_ERAS[0];
+}
 
 /** Minimum TMDB score (vote_average). `null` means any. */
 export const PICKER_MIN_SCORES = [null, 6, 7, 8];
@@ -141,7 +161,8 @@ const GAP_MS = 120;
  * @property {number|null} maxRuntime Movie length.
  * @property {'any'|'miniseries'|'oneSeason'|'multiSeason'} tvFormat
  * @property {number|null} maxEpisodeRuntime TV average episode length.
- * @property {number[]} genreIds Any of these (TMDB genre ids from the genre catalog).
+ * @property {number[]} genreIds Any of these (TMDB genre ids from the genre catalog), or with `allMoods` one of
+ *   each mood's.
  * @property {string} era One of PICKER_ERAS ids.
  * @property {number|null} minScore
  * @property {string|null} language
@@ -152,6 +173,11 @@ const GAP_MS = 120;
  *   pickerFromText.js). TMDB keywords, all of which a pick must carry. Absent when nothing was asked for.
  * @property {PickerLike|null} [like] A title to find more like, from a typed sentence ("a show like Succession").
  *   Picks come from TMDB's recommendations for it first, then from titles sharing its keywords. Absent when not asked.
+ * @property {boolean} [allMoods] From a typed sentence with two or more moods ("funny animated"): a pick has
+ *   every mood, not any (pickerMoodGroups). When too few titles have them all, the draw fills the rest with
+ *   titles that have the most of them. The chips leave it off: tapping a genre means "or this".
+ * @property {PickerService|null} [service] One streaming service a typed sentence named ("on Netflix"): picks
+ *   stream on it, in place of the viewer's own services. Absent when none was named.
  * @property {boolean} [kidsKeepAnimation] With hideKids, still allow animation. Smart lists set it: their weekly job
  *   (supabase/functions/_shared/smartListDigest.js) sends the same query and only hides Family and Kids.
  */
@@ -160,6 +186,13 @@ const GAP_MS = 120;
  * A subject the viewer typed: their words, and the TMDB keyword ids that
  * stand for them (from a TMDB keyword search, never guessed).
  * @typedef {{ name: string, ids: number[] }} PickerSubject
+ */
+
+/**
+ * A streaming service the viewer named: TMDB's name for it and every provider
+ * id TMDB lists it under in their region (ad tiers included), all from TMDB's
+ * provider list, never guessed.
+ * @typedef {{ name: string, ids: number[] }} PickerService
  */
 
 /**
@@ -242,6 +275,91 @@ export function pickerSubjects(value) {
       && Array.isArray(s.ids) && s.ids.length && s.ids.every(n => Number.isInteger(n) && n > 0))
     .slice(0, PICKER_MAX_SUBJECTS)
     .map(s => ({ name: s.name.trim().slice(0, 60), ids: s.ids.slice(0, 5) }));
+}
+
+/**
+ * The service of a request, well-formed or not at all.
+ * @param {unknown} value
+ * @returns {PickerService|null}
+ */
+export function pickerService(value) {
+  const v = /** @type {any} */ (value);
+  if (!v || typeof v !== 'object' || typeof v.name !== 'string' || !v.name.trim()) return null;
+  if (!Array.isArray(v.ids) || !v.ids.length || !v.ids.every(n => Number.isInteger(n) && n > 0)) return null;
+  return { name: v.name.trim().slice(0, 60), ids: [...new Set(v.ids)].slice(0, 10) };
+}
+
+/** Most discover searches one page makes for "every mood" (one per pairing of the moods' genres). */
+const ALL_MOODS_QUERIES = 6;
+
+/**
+ * The request's genres grouped by mood, for "every mood" matching. A mood's
+ * genres are one group, and any of them counts for it (Gripping is Thriller,
+ * Crime or Mystery). A genre that belongs to no mood is a group of its own.
+ * MOOD_GENRES sets never overlap, so each genre is in one group.
+ * @param {Pick<PickerOptions, 'genreIds'|'mediaType'>} options
+ * @returns {number[][]}
+ */
+export function pickerMoodGroups(options) {
+  /** @type {number[][]} */
+  const groups = [];
+  const at = new Map();
+  for (const id of options.genreIds ?? []) {
+    const mood = Object.keys(MOOD_GENRES).find(m => MOOD_GENRES[m][options.mediaType]?.includes(id));
+    const key = mood ?? `genre:${id}`;
+    if (!at.has(key)) { at.set(key, groups.length); groups.push([]); }
+    groups[at.get(key)].push(id);
+  }
+  return groups;
+}
+
+/** Whether a pick must have every mood of the request (two or more, typed). @param {PickerOptions} options */
+export const matchesAllMoods = (options) => !!options.allMoods && pickerMoodGroups(options).length > 1;
+
+/**
+ * Whether a title carries one genre of the request. A keyword-backed show
+ * genre counts when the discover query that found it asked for it, or when
+ * the title's keywords include one of the genre's.
+ * @param {PickerCandidate} c
+ * @param {number} id
+ * @param {PickerOptions & { keywordGenres?: Record<number, number[]> }} options
+ */
+function hasPickerGenre(c, id, options) {
+  return isKeywordGenre(id)
+    ? !!c.kw_genres?.includes(id) || (options.keywordGenres?.[id] ?? []).some(k => c.keyword_ids?.includes(k))
+    : (c.genre_ids || []).includes(id);
+}
+
+/**
+ * How many of the request's moods a title has.
+ * @param {PickerCandidate} c
+ * @param {PickerOptions} options
+ */
+export function moodGroupsMatched(c, options) {
+  return pickerMoodGroups(options).filter(group => group.some(id => hasPickerGenre(c, id, options))).length;
+}
+
+/**
+ * Titles that have some of the request's moods but not all, best first: most
+ * moods matched, then the order they came in (TMDB's popularity). Ones not
+ * shown yet go before ones already shown. Titles with none are left out.
+ * @template {PickerCandidate} T
+ * @param {T[]} pool
+ * @param {PickerOptions} options
+ * @param {{ seen?: Set<number> }} [opts]
+ * @returns {T[]}
+ */
+export function rankPartialMatches(pool, options, { seen = new Set() } = {}) {
+  return pool
+    .map((c, i) => ({ c, i, n: moodGroupsMatched(c, options), shown: seen.has(c.id) }))
+    .filter(x => x.n > 0)
+    .sort((a, b) => Number(a.shown) - Number(b.shown) || b.n - a.n || a.i - b.i)
+    .map(x => x.c);
+}
+
+/** Every way to take one genre from each group: "funny gripping" is Comedy and Thriller, Comedy and Crime, ... @param {number[][]} groups */
+function moodPairings(groups) {
+  return groups.reduce((acc, group) => acc.flatMap(picked => group.map(id => [...picked, id])), /** @type {number[][]} */ ([[]]));
 }
 
 /**
@@ -343,6 +461,10 @@ function sanitiseOptions(value) {
   if (subjects.length) options.subjects = subjects;
   const like = pickerLike(saved.like);
   if (like) options.like = like;
+  if (saved.allMoods === true) options.allMoods = true;
+  const service = pickerService(saved.service);
+  if (service) options.service = service;
+  if (typeof saved.era === 'string' && PICKER_DECADES.includes(saved.era)) options.era = saved.era;
   return options;
 }
 
@@ -553,7 +675,9 @@ export function pickerSentence(options, { genres = [], hasServices = false } = {
     .map(id => genres.find(g => g.id === id))
     .filter(Boolean)
     .map(g => (g.mood || g.name).toLowerCase());
-  const kind = moods.length > 2 ? `${moods.slice(0, -1).join(', ')} ${S.or} ${moods.at(-1)}` : moods.join(` ${S.or} `);
+  // Every mood (typed): "funny and animated". Otherwise any of them.
+  const kind = matchesAllMoods(options) ? joinWithAnd([...new Set(moods)])
+    : moods.length > 2 ? `${moods.slice(0, -1).join(', ')} ${S.or} ${moods.at(-1)}` : moods.join(` ${S.or} `);
   if (kind) parts.push({ text: S.thats, kind: 'plain' }, { text: `${kind},`, kind: 'filled' });
   else parts.push({ text: `${S.anyKind},`, kind: 'placeholder' });
   for (const subject of pickerSubjects(options.subjects)) parts.push({ text: `${S.about(subject.name)},`, kind: 'filled' });
@@ -562,7 +686,9 @@ export function pickerSentence(options, { genres = [], hasServices = false } = {
   if (options.minScore) parts.push({ text: `${S.rated(options.minScore)},`, kind: 'filled' });
   if (options.language) parts.push({ text: `${S.inLanguage(TONIGHT_PICKER.languages[options.language])},`, kind: 'filled' });
   if (options.onlyWatchlist) parts.push({ text: `${S.fromWatchlist},`, kind: 'filled' });
-  if (options.onlyServices && hasServices) parts.push({ text: S.onServices, kind: 'filled' });
+  const service = pickerService(options.service);
+  if (service) parts.push({ text: S.onService(service.name), kind: 'filled' });
+  else if (options.onlyServices && hasServices) parts.push({ text: S.onServices, kind: 'filled' });
   // Close the sentence: drop a trailing comma, end with a full stop.
   const last = parts[parts.length - 1];
   last.text = `${last.text.replace(/,$/, '')}.`;
@@ -739,7 +865,7 @@ export function hiddenKidsGenreIds(options) {
 
 /** @param {string} eraId */
 function eraRange(eraId) {
-  const era = PICKER_ERAS.find(e => e.id === eraId) ?? PICKER_ERAS[0];
+  const era = pickerEra(eraId);
   return { gte: era.gte?.() ?? null, lte: era.lte?.() ?? null };
 }
 
@@ -794,8 +920,11 @@ export function discoverParams(options, { providerIds, region, page = 1, andKeyw
   // Pipe is OR in TMDB: any of the chosen genres. without_genres is comma (none of).
   // Keyword-backed genres go in with_keywords; loadDiscoverPage queries them
   // apart from real genres, since TMDB would AND the two.
+  // With allMoods, loadDiscoverPage hands in one genre per mood, and all of
+  // them are required: comma is AND.
+  const allMoods = matchesAllMoods(options);
   const real = options.genreIds.filter(id => !isKeywordGenre(id));
-  if (real.length) params.with_genres = real.join('|');
+  if (real.length) params.with_genres = real.join(allMoods ? ',' : '|');
   const keywordIds = keywordIdsFor(options);
   if (keywordIds.length) params.with_keywords = keywordIds.join('|');
   // A typed subject: every one of them (comma is AND), any id of each. TMDB
@@ -805,6 +934,14 @@ export function discoverParams(options, { providerIds, region, page = 1, andKeyw
   const subjects = pickerSubjects(options.subjects);
   if (subjects.length && andKeywordId) params.with_keywords = [...subjects.map(s => s.ids[0]), andKeywordId].join(',');
   else if (subjects.length) params.with_keywords = subjects.length > 1 ? subjects.map(s => s.ids[0]).join(',') : subjects[0].ids.join('|');
+  // Every mood, two of them keyword-backed or one beside a subject ("a scary
+  // romantic show"): all are required, so one keyword stands for each, as
+  // for subjects above.
+  const kwGenres = options.genreIds.filter(isKeywordGenre);
+  if (allMoods && (kwGenres.length > 1 || (kwGenres.length && subjects.length))) {
+    params.with_keywords = [...subjects.map(s => s.ids[0]), ...kwGenres.map(id => options.keywordGenres?.[id]?.[0])]
+      .filter(Boolean).join(',');
+  }
   // "Like Succession", once its details are read (resolvePickerLike): any of
   // its keywords, and its genres when it is the same kind of title and no
   // mood was asked for (movie and TV genre ids differ; keywords are shared).
@@ -847,9 +984,9 @@ export function matchesOptions(c, options, providerIds, { checkServices = true }
   }
   const kids = hiddenKidsGenreIds(options);
   if (kids.size && c.genre_ids.some(id => kids.has(id))) return false;
-  if (options.genreIds.length && !options.genreIds.some(id => (isKeywordGenre(id)
-    ? c.kw_genres?.includes(id) || (options.keywordGenres?.[id] ?? []).some(k => c.keyword_ids?.includes(k))
-    : c.genre_ids.includes(id)))) return false;
+  if (matchesAllMoods(options)) {
+    if (moodGroupsMatched(c, options) < pickerMoodGroups(options).length) return false;
+  } else if (options.genreIds.length && !options.genreIds.some(id => hasPickerGenre(c, id, options))) return false;
   // Subjects: checked where the title's keywords are known (a watchlist
   // title's details). A discover result has none listed and was already
   // matched by TMDB.
@@ -1012,12 +1149,18 @@ export async function loadLikePool({
   if (!like?.recs?.length || like.mediaType !== type) return { pool: [] };
   const kids = hiddenKidsGenreIds(options);
   const real = options.genreIds.filter(id => !isKeywordGenre(id));
+  const allMoods = matchesAllMoods(options);
+  const moodGroups = pickerMoodGroups(options);
   const { gte, lte } = eraRange(options.era);
   const date = (r) => (type === 'tv' ? r.first_air_date : r.release_date) || null;
   const base = like.recs
     .filter(r => r?.id && r.poster_path && r.id !== like.id && !excludeIds.has(r.id))
     .filter(r => !(r.genre_ids || []).some(id => kids.has(id)))
-    .filter(r => !real.length || real.some(id => (r.genre_ids || []).includes(id)))
+    .filter(r => (allMoods
+      // Every mood: each mood made of real genres is checked here; one with a
+      // keyword-backed genre waits for the details (needsDetails below).
+      ? moodGroups.every(group => group.some(isKeywordGenre) || group.some(id => (r.genre_ids || []).includes(id)))
+      : !real.length || real.some(id => (r.genre_ids || []).includes(id))))
     .filter(r => (!gte || (date(r) && date(r) >= gte)) && (!lte || (date(r) && date(r) <= lte)))
     .filter(r => !options.minScore || (r.vote_average ?? 0) >= options.minScore)
     .filter(r => !options.language || !r.original_language || r.original_language === options.language)
@@ -1087,6 +1230,12 @@ export async function loadDiscoverPage({
     ];
     // TMDB has no keyword for the mood: it matches nothing, as below.
     if (!queries.length) queries = [moodQuery];
+  }
+  // Every mood ("funny animated"): one search per way of taking a genre from
+  // each mood, each requiring all of its genres, merged. Replaces the splits
+  // above, which are for "any of them".
+  if (matchesAllMoods(options)) {
+    queries = moodPairings(pickerMoodGroups(options)).slice(0, ALL_MOODS_QUERIES).map(genreIds => ({ ...options, genreIds }));
   }
   const pages = await Promise.all(queries.map(async (q) => {
     const kw = q.genreIds.filter(isKeywordGenre);
@@ -1309,23 +1458,28 @@ export function useTonightPicker({ enabled, storage = null, userId, watchlistIte
     if (key === 'hideKids' && value) next.genreIds = o.genreIds.filter(id => !KIDS_GENRE_IDS.has(id));
     return next;
   }), []);
-  const toggleGenre = useCallback((id) => setOptions(o => ({
+  // A tapped genre means "or this", so a typed "every mood" ends here.
+  const toggleGenre = useCallback((id) => setOptions(({ allMoods: _allMoods, ...o }) => ({
     ...o,
     genreIds: o.genreIds.includes(id) ? o.genreIds.filter(g => g !== id) : [...o.genreIds, id],
   })), []);
 
   const draw = useCallback(async (nextMode) => {
     const count = PICKER_MODES[nextMode];
+    // A service named in a typed sentence ("on Netflix") stands in for the
+    // viewer's own: the same filter, with that service's ids.
+    const service = pickerService(options.service);
+    const ids = service ? service.ids : providerIds;
     const opts = {
       ...options,
-      onlyServices: options.onlyServices && hasServices,
+      onlyServices: service ? true : options.onlyServices && hasServices,
       onlyWatchlist: options.onlyWatchlist,
     };
     const key = JSON.stringify([userId, opts, region, watchlistKey]);
     if (opts.genreIds.some(isKeywordGenre)) opts.keywordGenres = await resolveKeywordGenres(opts.genreIds);
     if (opts.like) opts.like = await resolvePickerLike(opts.like);
     if (run.current.key !== key) {
-      run.current = { key, pool: [], seen: new Set(restoredSeen.current), page: 0, totalPages: 1, target: 0, exhausted: false, likeLoaded: false };
+      run.current = { key, pool: [], seen: new Set(restoredSeen.current), page: 0, totalPages: 1, target: 0, exhausted: false, likeLoaded: false, partial: null };
       restoredSeen.current = [];
     }
     const cur = run.current;
@@ -1336,50 +1490,68 @@ export function useTonightPicker({ enabled, storage = null, userId, watchlistIte
       };
     }
     const excludeIds = watched.current.ids[opts.mediaType];
-    const unseen = () => cur.pool.filter(c => !cur.seen.has(c.id)).length;
+    const savedIds = new Set((watchlistItems || [])
+      .filter(i => (i.media_type || 'movie') === opts.mediaType)
+      .map(i => Number(i.tmdb_id)));
 
-    // Grow the pool only when there is not enough new to show. Tight filters
+    // Grow a pool only when there is not enough new to show. Tight filters
     // can come back thin from one page, so keep fetching (up to a cap) to
     // fill every slot before settling for fewer.
-    for (let tries = 0; unseen() < count && tries < MAX_FETCHES_PER_DRAW; tries++) {
-      if (opts.onlyWatchlist) {
-        if (cur.exhausted) break;
-        cur.target += POOL_TARGET;
-        const { pool, exhausted } = await loadWatchlistPool({
-          watchlistItems, options: opts, providerIds, region, excludeIds, target: cur.target,
-        });
-        cur.pool = pool;
-        cur.exhausted = exhausted;
-      } else {
-        const savedIds = new Set((watchlistItems || [])
-          .filter(i => (i.media_type || 'movie') === opts.mediaType)
-          .map(i => Number(i.tmdb_id)));
-        // "Like Succession": TMDB's recommendations for it first. Only when
-        // they run short does the draw widen to titles sharing its keywords,
-        // and never to a search with nothing of the title in it.
-        if (opts.like && !cur.likeLoaded) {
-          cur.likeLoaded = true;
-          const { pool } = await loadLikePool({ options: opts, providerIds, region, excludeIds, savedIds });
-          cur.pool = pool;
-          continue;
+    const grow = async (state, o, unseen, want) => {
+      for (let tries = 0; unseen() < want && tries < MAX_FETCHES_PER_DRAW; tries++) {
+        if (o.onlyWatchlist) {
+          if (state.exhausted) break;
+          state.target += POOL_TARGET;
+          const { pool, exhausted } = await loadWatchlistPool({
+            watchlistItems, options: o, providerIds: ids, region, excludeIds, target: state.target,
+          });
+          state.pool = pool;
+          state.exhausted = exhausted;
+        } else {
+          // "Like Succession": TMDB's recommendations for it first. Only when
+          // they run short does the draw widen to titles sharing its keywords,
+          // and never to a search with nothing of the title in it.
+          if (o.like && !state.likeLoaded) {
+            state.likeLoaded = true;
+            const { pool } = await loadLikePool({ options: o, providerIds: ids, region, excludeIds, savedIds });
+            state.pool = pool;
+            continue;
+          }
+          if (o.like && !likeCanWiden(o)) { state.totalPages = state.page; break; }
+          if (state.page >= state.totalPages) break;
+          state.page += 1;
+          const { pool, totalPages } = await loadDiscoverPage({
+            options: o, providerIds: ids, region, page: state.page, excludeIds, savedIds,
+          });
+          const have = new Set(state.pool.map(c => c.id));
+          state.pool = [...state.pool, ...pool.filter(c => !have.has(c.id))];
+          state.totalPages = totalPages;
         }
-        if (opts.like && !likeCanWiden(opts)) { cur.totalPages = cur.page; break; }
-        if (cur.page >= cur.totalPages) break;
-        cur.page += 1;
-        const { pool, totalPages } = await loadDiscoverPage({
-          options: opts, providerIds, region, page: cur.page, excludeIds, savedIds,
-        });
-        const have = new Set(cur.pool.map(c => c.id));
-        cur.pool = [...cur.pool, ...pool.filter(c => !have.has(c.id))];
-        cur.totalPages = totalPages;
       }
-    }
+    };
+    const moreIn = (state) => (opts.onlyWatchlist ? !state.exhausted : state.page < state.totalPages);
 
-    const picked = drawFromPool(cur.pool, count, { seen: cur.seen });
+    await grow(cur, opts, () => cur.pool.filter(c => !cur.seen.has(c.id)).length, count);
+    let picked = drawFromPool(cur.pool, count, { seen: cur.seen });
+    let more = cur.pool.length > picked.length || moreIn(cur);
+
+    // Every mood was asked for and too few titles have them all: the ones
+    // that do come first, then titles with the most of them, so the page is
+    // never empty while something matches part of the request.
+    if (picked.length < count && matchesAllMoods(opts)) {
+      cur.partial ??= { pool: [], page: 0, totalPages: 1, target: 0, exhausted: false, likeLoaded: false };
+      const part = cur.partial;
+      const whole = new Set(cur.pool.map(c => c.id));
+      const extra = () => part.pool.filter(c => !whole.has(c.id));
+      const need = count - picked.length;
+      await grow(part, { ...opts, allMoods: false }, () => extra().filter(c => !cur.seen.has(c.id)).length, need);
+      const fill = rankPartialMatches(extra(), opts, { seen: cur.seen }).slice(0, need);
+      picked = [...picked, ...fill];
+      more = cur.pool.length + extra().length > picked.length || moreIn(cur) || moreIn(part);
+    }
     picked.forEach(c => cur.seen.add(c.id));
     // Regenerate is only worth offering if it can show something different.
-    const moreToLoad = opts.onlyWatchlist ? !cur.exhausted : cur.page < cur.totalPages;
-    return { picked, canSpinAgain: cur.pool.length > picked.length || moreToLoad };
+    return { picked, canSpinAgain: more };
   }, [options, hasServices, region, userId, watchlistItems, watchlistKey, providerIds]);
 
   const report = useCallback((action, props = {}) => {

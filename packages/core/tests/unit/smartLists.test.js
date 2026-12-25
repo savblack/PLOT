@@ -17,6 +17,7 @@ import {
   SMART_LIST_DETAIL_LIMIT,
   smartListInRollUp,
   smartListRollUpEligible,
+  smartListRulesFromPicker,
 } from '../../smartLists.js';
 import { _resetPickerCache } from '../../tonightPicker.js';
 
@@ -231,4 +232,14 @@ test('search saves keep supported filters and skip requests that would lose thei
   for (const extra of [{ subjects: ['space'] }, { like: {} }, { language: 'ja' }, { tvFormat: 'miniseries' }]) {
     assert.equal(smartListFromSearch({ ...options, ...extra }, true), null);
   }
+});
+
+test('a search a smart list cannot hold is not offered: every mood, a named service, a typed decade', () => {
+  const options = { mediaType: 'movie', genreIds: [35, 16], era: 'any', minScore: null, maxRuntime: null, onlyServices: false, onlyWatchlist: false };
+  assert.ok(smartListFromSearch(options, false));
+  assert.equal(smartListFromSearch({ ...options, allMoods: true }, false), null);
+  assert.equal(smartListFromSearch({ ...options, service: { name: 'Netflix', ids: [501] } }, false), null);
+  assert.equal(smartListFromSearch({ ...options, era: '1980s' }, false), null);
+  // Saved straight from the picker, a decade is the nearest chip era.
+  assert.equal(smartListRulesFromPicker({ ...options, era: '1980s' }).era, 'classic');
 });
