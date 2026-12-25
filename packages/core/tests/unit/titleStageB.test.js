@@ -92,6 +92,21 @@ test('splitTitleOffers puts each service in one group, once', () => {
   assert.deepEqual(splitTitleOffers(null, null), { yours: [], others: [], rentBuy: [] });
 });
 
+test('splitTitleOffers shows Prime Video once, and as yours when any tier is saved', () => {
+  // Ids and names from signupLinks.js (TMDB US /watch/providers, 2026-12-04).
+  const offer = (providerId, providerName, offerType) => ({ providerId, providerName, logoPath: null, offerType });
+  const offers = [
+    offer(9, 'Amazon Prime Video', 'Subscription'), offer(2100, 'Amazon Prime Video with Ads', 'Subscription'),
+    offer(613, 'Amazon Prime Video Free with Ads', 'Free with ads'), offer(10, 'Amazon Video', 'Rent'),
+  ];
+  const none = splitTitleOffers(offers, []);
+  assert.deepEqual(none.others.map(o => [o.providerId, o.providerName]), [[9, 'Amazon Prime Video']]);
+  assert.deepEqual(none.rentBuy.map(o => o.providerName), ['Amazon Video']);
+  const saved = splitTitleOffers(offers, [{ id: 2100 }]);
+  assert.deepEqual(saved.yours.map(o => o.providerId), [9]);
+  assert.deepEqual(saved.others, []);
+});
+
 test('titleInTheaters: a new released movie with nowhere to watch at home', () => {
   const now = new Date('2024-03-20').getTime();
   assert.equal(titleInTheaters(movie, 'movie', false, now), true);

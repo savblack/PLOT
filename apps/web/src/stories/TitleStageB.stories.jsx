@@ -52,12 +52,14 @@ const EPISODE_NAMES = ['First Shift', 'The Wrong Drawer', 'Who Signed This?', 'C
 const seasonEpisodes = (season) => EPISODE_NAMES.map((name, i) => ({ episode_number: i + 1, name: season === 1 ? name : `${name} II`, air_date: `2025-0${season}-0${i + 1}`, runtime: 44 + i * 2 }));
 const offer = (providerId, providerName, offerType) => ({ providerId, providerName, logoPath: null, offerType });
 const OFFERS = [offer(-11, 'Northlight', 'Subscription'), offer(-12, 'Brook', 'Subscription'), offer(-13, 'Parcel Video', 'Rent'), offer(-13, 'Parcel Video', 'Buy'), offer(-14, 'Orchard TV', 'Rent')];
+// One made-up service listed three times, the way TMDB lists a service's ad tiers as providers of their own.
+const AD_TIER_OFFERS = [offer(-12, 'Brook', 'Subscription'), offer(-15, 'Brook with Ads', 'Subscription'), offer(-16, 'Brook Free with Ads', 'Free with ads'), ...OFFERS.filter(o => o.providerId !== -12)];
 const MY_SERVICES = [{ id: -11, name: 'Northlight' }];
 const rec = (id, title, year, kind) => ({ id, media_type: kind === 'movie' ? 'movie' : 'tv', title, year, kind, poster: null });
 const RECS = [rec(-21, 'Dark Harbor', '2017', 'tv'), rec(-22, 'The Kitchen Line', '2022', 'tv'), rec(-23, 'Paper Lanterns', '2021', 'anime'), rec(-24, 'Harbor Lights', '2019', 'movie'), rec(-25, 'Slow Trains', '2020', 'tv')];
 const CERTIFICATION = { [FILM.id]: 'PG-13', [SERIES.id]: 'TV-MA', [ANIME_SERIES.id]: 'TV-14' };
 
-function Preview({ details = FILM, mediaType = 'movie', start = {}, state = 'ready', readOnly = false, services = MY_SERVICES, withAlerts = false, noOffers = false, followable = false, note = '', review = '', trailer = false, withSignup = false }) {
+function Preview({ details = FILM, mediaType = 'movie', start = {}, state = 'ready', readOnly = false, services = MY_SERVICES, withAlerts = false, noOffers = false, followable = false, note = '', review = '', trailer = false, withSignup = false, offers = OFFERS }) {
   const [followed, setFollowed] = useState(() => new Set());
   const [alertsOn, setAlertsOn] = useState(false);
   const [own, setOwn] = useState({ inList: false, isWatching: false, watched: false, dnf: false, rating: 0, ...start });
@@ -124,7 +126,7 @@ function Preview({ details = FILM, mediaType = 'movie', start = {}, state = 'rea
           onOpen: () => {},
         } : null}
         watch={{
-          ...splitTitleOffers(noOffers ? [] : OFFERS, services), networks: [], inTheaters: false, region: 'the United States',
+          ...splitTitleOffers(noOffers ? [] : offers, services), networks: [], inTheaters: false, region: 'the United States',
           arrivalAsk: noOffers ? <StreamingArrivalAskView armed={false} busy={false} failed={false} onAsk={() => {}} /> : null,
           // One made-up service with an affiliate sign-up link: its chip asks before leaving.
           ...(withSignup ? { signupFor: (o) => (o.providerId === -12 ? { service: o.providerName, via: null, opens: o.providerName, url: '#' } : null), onSignup: (_o, link) => setLeaving(link) } : {}),
@@ -225,6 +227,18 @@ export const WatchCredits = {
     const canvas = within(canvasElement);
     // JustWatch is credited under Where to watch.
     await expect(canvas.getByText(T.watchSource)).toBeInTheDocument();
+  },
+};
+
+export const AdTiersAreOneChip = {
+  tags: ['interaction-test'],
+  render: () => <Preview offers={AD_TIER_OFFERS} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // A service and its ad tiers are one chip, under the service's plain name.
+    await expect(canvas.getByText('Brook')).toBeInTheDocument();
+    await expect(canvas.queryByText('Brook with Ads')).toBeNull();
+    await expect(canvas.queryByText('Brook Free with Ads')).toBeNull();
   },
 };
 

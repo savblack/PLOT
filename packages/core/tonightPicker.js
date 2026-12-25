@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { TV_KEYWORD_GENRES, tvKeywordIds, _resetKeywordGenreCache } from './keywordGenres.js';
 import { tmdb, KIDS_GENRE_IDS } from './tmdb.js';
+import { providerServiceName } from './availability.js';
 import { supabase } from './supabase.js';
 import { getConfig } from './config.js';
 import { reportLoadFailure, FAILED_LOADS } from './actionFailures.js';
@@ -717,7 +718,7 @@ export function pickWhereToWatch(providers) {
  * @param {string} name
  */
 export function providerBaseName(name) {
-  return String(name).replace(/\s+(?:standard|basic|premium)?\s*with\s+ads$/i, '').trim();
+  return providerServiceName(name);
 }
 
 const ANIMATION_GENRE_ID = 16;

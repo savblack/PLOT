@@ -53,6 +53,8 @@ const SENTENCES = [
   ['something on my streaming services', {}],
   ['a true crime docuseries', { mediaType: 'tv', genreIds: genres('tv', 'trueStory') }],
   ['a k-drama', { mediaType: 'tv', language: 'ko' }],
+  ['a korean drama', { mediaType: 'tv', language: 'ko' }],
+  ['korean dramas', { mediaType: 'tv', language: 'ko' }],
   ['rom-com under an hour and a half', { genreIds: genres('movie', 'romantic', 'funny'), maxRuntime: 90 }],
   ['a 2h movie rated 8+', { maxRuntime: 120, minScore: 8 }],
   ['something from 1994', { era: '1990s' }],
@@ -99,6 +101,14 @@ test('services and watchlist are only set for a viewer who has them', () => {
   assert.equal(readPickerText('on my services', none).options.onlyServices, false);
   assert.deepEqual(readPickerText('on my services', none).matched, []);
   assert.deepEqual(readPickerText('on my services', CTX).matched, ['where']);
+});
+
+test('servicesByDefault: false looks everywhere unless the sentence asks for my services', () => {
+  const search = { ...CTX, servicesByDefault: false };
+  assert.equal(readPickerText('a funny movie', search).options.onlyServices, false);
+  assert.equal(readPickerText('a funny movie on my services', search).options.onlyServices, true);
+  // The default is unchanged: the picker starts from the viewer's services.
+  assert.equal(readPickerText('a funny movie', CTX).options.onlyServices, true);
 });
 
 test('matched names fields, never the words typed', () => {

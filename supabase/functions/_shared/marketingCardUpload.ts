@@ -119,6 +119,12 @@ export async function handleMarketingCardUpload(req: Request, deps: {
   const owner = requestedOwner(req);
   if (!owner) return json({ error: 'Invalid owner' }, 400);
 
+  // A declared size over the cap is refused before the body is read, so an
+  // oversized upload is not held in memory first (security review #1847).
+  // The check on the bytes below still applies when the header is missing or wrong.
+  const declared = Number(req.headers.get('Content-Length') ?? '');
+  if (Number.isFinite(declared) && declared > MAX_BYTES) return json({ error: 'File too large' }, 413);
+
   const body = new Uint8Array(await req.arrayBuffer());
   if (body.byteLength === 0) return json({ error: 'Empty body' }, 400);
   if (body.byteLength > MAX_BYTES) return json({ error: 'File too large' }, 413);

@@ -58,9 +58,10 @@ export function comparableTitle(text) {
  *
  * The bar for reading as a request: the rules set two or more things (a kind
  * and a mood, a mood and a length), or one thing with no word left over. At
- * least one of them has to say what is wanted (SAYS_WHAT): "movie", "for the
- * family" and "on my services" only widen or narrow where to look, and what
- * they draw alone is whatever is popular. Then a title that is the text almost
+ * least one of them has to say what is wanted (SAYS_WHAT, or a title it is
+ * like: "shows like Severance"): "movie", "for the family" and "on my
+ * services" only widen or narrow where to look, and what they draw alone is
+ * whatever is popular. Then a title that is the text almost
  * exactly wins over all of it: "Scary Movie" reads as a scary movie, and is a
  * movie.
  *
@@ -73,7 +74,9 @@ export function searchMatchesPlacement(text, titles = []) {
   if (!clean) return 'none';
   const read = readPickerText(clean);
   const fields = new Set(read.matched);
-  const enough = [...fields].some(field => SAYS_WHAT.has(field)) && (fields.size >= 2 || !read.unread);
+  // "Shows like Severance" says what is wanted too: titles like that one.
+  const saysWhat = !!read.like || [...fields].some(field => SAYS_WHAT.has(field));
+  const enough = saysWhat && (fields.size >= 2 || !read.unread);
   if (!enough) return 'none';
 
   const typed = comparableTitle(clean);
@@ -135,7 +138,8 @@ export function useSearchMatches({ query, titles, settled, enabled = true, pause
     const timer = setTimeout(async () => {
       let request = null;
       try {
-        request = await pickerRequestFromText(wanted, { hasServices, hasWatchlist });
+        // Search looks on every service unless the words ask for "my services".
+        request = await pickerRequestFromText(wanted, { hasServices, hasWatchlist, servicesByDefault: false });
       } catch (error) {
         // Read as nothing. The draw reports its own failures (useTonightPicker).
         reportLoadFailure(FAILED_LOADS.TONIGHT_PICKS, error);

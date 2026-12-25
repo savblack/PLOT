@@ -13,6 +13,71 @@ const OFFER_TYPES = {
 // bundled into supabase/functions/_shared/signupLinks.generated.js.
 export const HIDDEN_PROVIDER_IDS = new Set([1898]);
 
+// TMDB lists a service's ad tiers as providers of their own, each with its own
+// id: in the US, "Amazon Prime Video" (9), "Amazon Prime Video with Ads"
+// (2100) and "Amazon Prime Video Free with Ads" (613); "Netflix Standard with
+// Ads" beside Netflix. Read as separate services, they made Where to watch
+// show Prime Video three times. The public title page strips the same suffix
+// (supabase/functions/title-page/index.ts, AD_TIER).
+const AD_TIER = /\s+(?:free|standard|basic|premium)?\s*with\s+ads$/i;
+
+/**
+ * A provider's name without its plan or ad tier, so the tiers of one service
+ * read as one. A service that is free with ads by nature ("Pluto TV") keeps
+ * its name.
+ * @param {unknown} name
+ * @returns {string}
+ */
+export function providerServiceName(name) {
+  const full = String(name ?? '').trim();
+  return full.replace(AD_TIER, '').trim() || full;
+}
+
+/**
+ * Offers grouped by service, in the order each service first appears. The
+ * offer a group shows is the one under the service's plain name when there is
+ * one ("Amazon Prime Video", not "... with Ads"), otherwise the first. `ids`
+ * holds every provider id in the group, so a viewer who saved any tier of a
+ * service has it.
+ * @template {{ providerId: number, providerName: string }} T
+ * @param {T[] | null | undefined} offers
+ * @returns {Array<{ offer: T, ids: number[] }>}
+ */
+export function groupOffersByService(offers) {
+  /** @type {Array<{ offer: T, ids: number[] }>} */
+  const groups = [];
+  /** @type {Map<string, number>} */
+  const at = new Map();
+  for (const offer of offers ?? []) {
+    if (!offer) continue;
+    const id = Number(offer.providerId);
+    const name = String(offer.providerName ?? '');
+    const base = providerServiceName(name);
+    const key = base ? base.toLowerCase() : `id:${id}`;
+    const i = at.get(key);
+    if (i === undefined) {
+      at.set(key, groups.length);
+      groups.push({ offer, ids: [id] });
+      continue;
+    }
+    const group = groups[i];
+    if (!group.ids.includes(id)) group.ids.push(id);
+    const shown = String(group.offer.providerName ?? '');
+    if (shown !== providerServiceName(shown) && name === base) group.offer = offer;
+  }
+  return groups;
+}
+
+/**
+ * One offer per service: groupOffersByService without the ids.
+ * @template {{ providerId: number, providerName: string }} T
+ * @param {T[] | null | undefined} offers
+ * @returns {T[]}
+ */
+export function oneOfferPerService(offers) {
+  return groupOffersByService(offers).map((group) => group.offer);
+}
+
 /**
  * Convert TMDB's region bucket into explicit offers. TMDB verifies availability
  * but intentionally does not include provider clickouts or prices.

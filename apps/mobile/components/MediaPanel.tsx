@@ -75,7 +75,7 @@ import { PEOPLE } from '@plot/core/copy/people.js';
 import { CastFollowCard, CrewFollowRow } from './people/FollowControls';
 import { useFollowPerson } from './people/useFollowPerson';
 import { PREMIUM_SETTINGS_PATH } from '../lib/premium';
-import { offersFromTmdb, networksFromDetails, regionDisplayName } from '@plot/core/availability.js';
+import { offersFromTmdb, networksFromDetails, oneOfferPerService, regionDisplayName } from '@plot/core/availability.js';
 import { signupLinkFor, signupLinkClickProps } from '@plot/core/signupLinks.js';
 import { fetchCriticScore, reportAwardsShown, pickAudienceQuote, getConsensusLine, audienceScoreFromDetails } from '@plot/core/reviews.js';
 import { canCreateCustomList } from '@plot/core/premium.js';
@@ -1146,19 +1146,21 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
         setDetails(det);
         track(EVENTS.TITLE_VIEWED, { tmdb_id: itemId, media_type: itemType });
         const regionData = prov?.results?.[region] || {};
-        const offers = offersFromTmdb(regionData).map((offer) => ({
+        const allOffers = offersFromTmdb(regionData);
+        const toChip = (offer: (typeof allOffers)[number]) => ({
           provider_id: offer.providerId,
           provider_name: offer.providerName,
           logo_path: offer.logoPath,
           offerType: offer.offerType,
           providerUrl: offer.providerUrl,
-        }));
+        });
         const dedupe = (list: any[]) => {
           const seen = new Set<number>();
           return list.filter((p: any) => (seen.has(p.provider_id) ? false : (seen.add(p.provider_id), true)));
         };
-        const streaming = dedupe(offers.filter((offer: any) => ['Subscription', 'Free', 'Free with ads'].includes(offer.offerType)));
-        const rentBuy = dedupe(offers.filter((offer: any) => ['Rent', 'Buy'].includes(offer.offerType)));
+        // One chip per service: Prime Video's ad tiers are Prime Video (core availability.js).
+        const streaming = oneOfferPerService(allOffers.filter((offer) => ['Subscription', 'Free', 'Free with ads'].includes(offer.offerType))).map(toChip);
+        const rentBuy = dedupe(allOffers.filter((offer) => ['Rent', 'Buy'].includes(offer.offerType)).map(toChip));
         // Cinema: a movie released in the last 90 days with no digital availability yet.
         let inCinemas = false;
         if (isMovie && det.release_date) {
