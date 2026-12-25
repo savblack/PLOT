@@ -173,7 +173,7 @@ Never hardcode TMDB movie or TV IDs. Resolve titles through TMDB search at runti
 
 ## GitHub Hygiene
 
-Pull requests must pass CI before merging: branch protection on `main` requires the `check` job of `.github/workflows/ci.yml` (posted by GitHub Actions). Admins can still bypass it, which release-please PRs need because they do not start CI on their own. Force-pushes to `main` and deleting it are blocked. Keep Dependabot and security alerts enabled as well.
+Pull requests must pass CI before merging. Merge with `pnpm run pr:merge -- <number>` (add `--wait` to wait for checks): it merges only when the latest run of `.github/workflows/ci.yml` on the exact head commit passed and no other check failed. While the repository is public, branch protection on `main` also requires the `check` job and blocks force-pushes to `main` and deleting it. A private repository on GitHub Free has no branch protection, so then the script is the gate, and CI on `main` goes red for a change that went round it. See "Going private" in [docs/ops/actions-minutes.md](docs/ops/actions-minutes.md). Keep Dependabot and security alerts enabled as well.
 
 ## Launch Docs
 

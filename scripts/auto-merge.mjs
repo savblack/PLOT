@@ -35,6 +35,7 @@
  */
 import { decide } from './lib/autoMergePolicy.mjs';
 import { titleProblems } from './lib/prTitle.mjs';
+import { squashMessage } from './merge-pr.mjs';
 
 const REPO = process.env.GITHUB_REPOSITORY;
 const READ = process.env.READ_TOKEN;
@@ -347,7 +348,9 @@ async function consider(pr) {
     return;
   }
   // `sha` makes GitHub refuse the merge if the head moved after this point.
-  await gh(`/repos/${REPO}/pulls/${n}/merge`, { token: MERGE, method: 'PUT', body: { merge_method: 'squash', sha } });
+  // The explicit title and message drop any [skip ci]-style token from the
+  // PR body, which would otherwise stop CI and the deploy running on main.
+  await gh(`/repos/${REPO}/pulls/${n}/merge`, { token: MERGE, method: 'PUT', body: { merge_method: 'squash', sha, ...squashMessage(again) } });
   console.log(`#${n}: merged (${verdict.kinds.join(', ')})`);
   await label(n, 'auto-merged');
 }

@@ -16,6 +16,13 @@ permissions:
   contents: read
   actions: read # download the snapshot artifact from the scheduled run
 
+# A newer push to the same pull request stops the older run. The test runs on
+# a throwaway local copy inside the runner, so stopping it halfway leaves
+# nothing behind; the older result would be for a commit nobody will merge.
+concurrency:
+  group: migration-test-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   migration-test:
     runs-on: ubuntu-latest

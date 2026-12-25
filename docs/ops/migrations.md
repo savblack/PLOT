@@ -45,7 +45,12 @@ So:
 - **A migration merged to `main` applies to PRODUCTION automatically** through
   `.github/workflows/supabase-deploy.yml` (`scripts/production-apply-migrations.mjs`; there is
   no Supabase GitHub integration). There is no staging gate — write it as if it runs
-  immediately.
+  immediately. **Except** when the merge commit's message says `[skip ci]` (or `[ci skip]`,
+  `[no ci]`, `[skip actions]`, `[actions skip]`, `skip-checks: true`). The squash message is
+  the PR body, and with one of those in it GitHub runs no workflow on `main`, so nothing
+  deploys (#1883, #1877, #1673). Merge with `pnpm run pr:merge -- <n> --wait`, which strips
+  them, and check `supabase_migrations.schema_migrations` on production afterwards. See "The
+  `[skip ci]` hole" in `docs/ops/actions-minutes.md`.
 - **Staging follows main.** `.github/workflows/staging-migrate.yml` runs
   `pnpm run staging:migrate` (`scripts/staging-apply-migrations.mjs`) on every push to
   `main` that touches `supabase/migrations/`. It applies each migration Staging has not

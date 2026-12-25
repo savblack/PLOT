@@ -226,4 +226,11 @@ jobs:
           fi
 
           echo "Armed -> merging PR #$PR_NUM"
-          gh pr merge "$PR_NUM" --squash --delete-branch --match-head-commit "$HEAD_SHA"
+          # The squash message would be the PR body. Release notes quoted in it
+          # can carry [skip ci] or skip-checks: true, and then GitHub starts no
+          # workflow on main for the merge (no CI, no deploy). Take them out.
+          SKIP_RE='\[(skip ci|ci skip|no ci|skip actions|actions skip)\]|skip-checks[[:space:]]*:[[:space:]]*true'
+          CLEAN_TITLE=$(printf '%s' "$TITLE" | sed -E "s/$SKIP_RE//gI")
+          CLEAN_BODY=$(printf '%s' "$BODY" | sed -E "s/$SKIP_RE//gI")
+          gh pr merge "$PR_NUM" --squash --delete-branch --match-head-commit "$HEAD_SHA" \
+            --subject "$CLEAN_TITLE (#$PR_NUM)" --body "$CLEAN_BODY"
