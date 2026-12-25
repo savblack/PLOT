@@ -4,6 +4,7 @@
 // "On your services", and which episode rows to draw. The words themselves are
 // in copy/titleStageB.js. Shown only.
 
+import { groupOffersByService } from './availability.js';
 import { getEpisodeGuideState } from './episodeProgress.js';
 import { runtimeLabel } from './homeStageB.js';
 import { pickKind } from './onboardingPick5.js';
@@ -168,30 +169,31 @@ const RENT_BUY_OFFERS = new Set(['Rent', 'Buy']);
  * Where to watch, in the frame's three groups. A service is one chip however
  * many ways it offers the title, and it appears once: under "On your
  * services" when the viewer has it, otherwise under the other streaming
- * services, otherwise under rent or buy.
+ * services, otherwise under rent or buy. A service's ad tiers are the service
+ * (groupOffersByService): Prime Video is one chip, not three.
  * @param {Array<{ providerId: number, providerName: string, logoPath?: string | null, offerType: string }>} offers offersFromTmdb()
  * @param {Array<{ id: number | string }> | null | undefined} services profile.streaming_providers
  * @returns {{ yours: TitleOffer[], others: TitleOffer[], rentBuy: TitleOffer[] }}
  */
 export function splitTitleOffers(offers, services) {
   const mine = new Set((services ?? []).map(service => Number(service?.id)));
+  const valid = (offers ?? []).filter(offer => Number.isFinite(Number(offer?.providerId)));
   const seen = new Set();
   /** @type {TitleOffer[]} */ const yours = [];
   /** @type {TitleOffer[]} */ const others = [];
   /** @type {TitleOffer[]} */ const rentBuy = [];
-  const take = (wanted, pick) => {
-    for (const offer of offers ?? []) {
-      const id = Number(offer?.providerId);
-      if (!wanted.has(offer?.offerType) || !Number.isFinite(id) || seen.has(id)) continue;
-      const group = pick(id);
-      if (!group) continue;
-      seen.add(id);
-      group.push({ providerId: id, providerName: offer.providerName, logoPath: offer.logoPath ?? null, offerType: offer.offerType });
-    }
-  };
-  take(STREAMING_OFFERS, (id) => (mine.has(id) ? yours : null));
-  take(STREAMING_OFFERS, () => others);
-  take(RENT_BUY_OFFERS, () => rentBuy);
+  /** @param {{ providerId: number, providerName: string, logoPath?: string | null, offerType: string }} offer */
+  const chip = (offer) => ({ providerId: Number(offer.providerId), providerName: offer.providerName, logoPath: offer.logoPath ?? null, offerType: offer.offerType });
+  for (const { offer, ids } of groupOffersByService(valid.filter(offer => STREAMING_OFFERS.has(offer.offerType)))) {
+    ids.forEach(id => seen.add(id));
+    (ids.some(id => mine.has(id)) ? yours : others).push(chip(offer));
+  }
+  for (const offer of valid) {
+    const id = Number(offer.providerId);
+    if (!RENT_BUY_OFFERS.has(offer.offerType) || seen.has(id)) continue;
+    seen.add(id);
+    rentBuy.push(chip(offer));
+  }
   return { yours, others, rentBuy };
 }
 

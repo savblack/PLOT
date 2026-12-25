@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { offersFromTmdb, formatOfferPrice, networksFromDetails, regionDisplayName } from '../../availability.js';
+import { offersFromTmdb, formatOfferPrice, networksFromDetails, regionDisplayName, providerServiceName, groupOffersByService, oneOfferPerService } from '../../availability.js';
 
 test('offersFromTmdb maps each TMDB offer bucket to its display offer type', () => {
   const offers = offersFromTmdb({
@@ -66,4 +66,38 @@ test('offersFromTmdb leaves out Amazon MX Player', () => {
     ads: [{ provider_id: 1898, provider_name: 'Amazon MX Player', logo_path: '/b.png' }],
   });
   assert.deepEqual(offers.map((offer) => offer.providerId), [9]);
+});
+
+test('providerServiceName strips a plan or ad tier and keeps a free service whole', () => {
+  assert.equal(providerServiceName('Amazon Prime Video with Ads'), 'Amazon Prime Video');
+  assert.equal(providerServiceName('Amazon Prime Video Free with Ads'), 'Amazon Prime Video');
+  assert.equal(providerServiceName('Netflix Standard with Ads'), 'Netflix');
+  assert.equal(providerServiceName('Pluto TV'), 'Pluto TV');
+  assert.equal(providerServiceName(null), '');
+});
+
+test('groupOffersByService folds Prime Video tiers into one, shown under its plain name', () => {
+  // Ids and names from signupLinks.js (TMDB US /watch/providers, 2026-12-04).
+  const offers = offersFromTmdb({
+    flatrate: [
+      { provider_id: 2100, provider_name: 'Amazon Prime Video with Ads', logo_path: '/ads.png' },
+      { provider_id: 9, provider_name: 'Amazon Prime Video', logo_path: '/prime.png' },
+    ],
+    ads: [{ provider_id: 613, provider_name: 'Amazon Prime Video Free with Ads', logo_path: '/free.png' }],
+  });
+  const groups = groupOffersByService(offers);
+  assert.equal(groups.length, 1);
+  assert.equal(groups[0].offer.providerId, 9);
+  assert.equal(groups[0].offer.providerName, 'Amazon Prime Video');
+  assert.deepEqual(groups[0].ids, [2100, 9, 613]);
+  assert.deepEqual(oneOfferPerService(offers).map((o) => o.providerName), ['Amazon Prime Video']);
+});
+
+test('oneOfferPerService keeps an ad tier that stands alone, and keeps different services apart', () => {
+  const offer = (providerId, providerName) => ({ providerId, providerName });
+  assert.deepEqual(
+    oneOfferPerService([offer(-1, 'Service with Ads'), offer(-2, 'Other'), offer(-3, 'Pluto TV')]).map((o) => o.providerName),
+    ['Service with Ads', 'Other', 'Pluto TV'],
+  );
+  assert.deepEqual(oneOfferPerService(null), []);
 });
