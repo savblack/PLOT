@@ -17,8 +17,9 @@
  * the merge, and it does not send an email: by docs/ops/monitoring.md a new
  * check stays out of the urgent list unless Savannah says otherwise.
  *
- * An API error is a warning, not a failure: a red run must mean a bad merge,
- * not a GitHub hiccup.
+ * A GitHub outage (5xx, network) is a warning, not a failure: a red run must
+ * mean a bad merge, not a hiccup. A refused token (401, 403) fails, because
+ * it would otherwise turn the check off for good without anyone noticing.
  *
  * Env: GITHUB_REPOSITORY, GITHUB_SHA, GH_TOKEN (actions: read,
  * pull-requests: read).
@@ -52,7 +53,7 @@ async function main() {
         'User-Agent': 'plot-ci',
       },
     });
-    if (!res.ok) throw new Error(`${path}: ${res.status}`);
+    if (!res.ok) throw Object.assign(new Error(`${path}: ${res.status}`), { status: res.status });
     return res.json();
   };
   const pulls = await api(`/repos/${repo}/commits/${sha}/pulls`);
@@ -73,5 +74,12 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       console.log(`::error title=Unchecked change on main::${problem}`);
       process.exitCode = 1;
     })
-    .catch((err) => console.log(`::warning title=Merge audit::Could not check how this commit reached main (${err.message}).`));
+    .catch((err) => {
+      if (err.status === 401 || err.status === 403) {
+        console.log(`::error title=Merge audit::GitHub refused the token, so this check cannot run (${err.message}).`);
+        process.exitCode = 1;
+        return;
+      }
+      console.log(`::warning title=Merge audit::Could not check how this commit reached main (${err.message}).`);
+    });
 }

@@ -189,7 +189,7 @@ protection on.
 
 | What depends on it | What happens once private | Replacement on GitHub Free | Minutes |
 | --- | --- | --- | ---: |
-| **Branch protection: `main` requires CI's `check` job.** Every merge by an agent (`gh pr merge` as savblack) relied on it. | Not enforced. `gh pr merge` merges a red or unfinished pull request at once, and `gh pr merge --auto` merges at once too, because nothing is "required". | `pnpm run pr:merge -- <n> --wait` (`scripts/merge-pr.mjs`, since 2026-12-25): merges only when the latest run of `ci.yml` on the exact head, for that pull request against `main`, passed and no other check failed; merges with that SHA so a later push makes GitHub refuse. AGENTS.md tells agents to use it. Afterwards, CI on `main` goes red for a change that went round it (`scripts/ci-merge-audit.mjs`). | 0 |
+| **Branch protection: `main` requires CI's `check` job.** Every merge by an agent (`gh pr merge` as savblack) relied on it. | Not enforced. `gh pr merge` merges a red or unfinished pull request at once, and `gh pr merge --auto` merges at once too, because nothing is "required". | `pnpm run pr:merge -- <n> --wait` (`scripts/merge-pr.mjs`, since 2026-12-25): merges only when the latest run of `ci.yml` on the exact head, for that pull request against `main`, passed and no other check failed; merges with that SHA so a later push makes GitHub refuse. It also refuses a PR that changes `.github/workflows/`, `scripts/merge-pr.mjs`, `scripts/ci-*.mjs`, the tier rules or the secret scan unless run with `--allow-ci-changes` after a person read the change, because CI judges such a PR by its own edited copy. AGENTS.md tells agents to use it. Afterwards, CI on `main` goes red for a change that went round it (`scripts/ci-merge-audit.mjs`). | 0 |
 | **Branch protection: no force-push to `main`, no deleting `main`.** | Not enforced. | Nothing on Free can stop it. Agents are told to branch off `main` and never push to it. A direct push still turns CI on `main` red (the audit above). GitHub Pro brings the rule back. | 0 |
 | **`scripts/auto-merge.mjs`** (agent fixes labelled `agent-fix`) | Already checks CI itself and merges by API with the head SHA, so it does not need branch protection. But it requires a CodeQL result for the exact commit, and CodeQL will not run, so **no `agent-fix` pull request merges by itself** until this changes. Two pull requests have ever carried the label. | Savannah's choice: (a) drop the CodeQL requirement and rely on CI, the policy and gitleaks (0 minutes); (b) replace it with Semgrep's free rules, run only for `agent-fix` pull requests (about 2 minutes each, a few a month); (c) leave it, so agent fixes wait for a manual merge. CodeQL's own command-line tool may not be used on a private repository without a paid licence. | 0 to 10 |
 | **`dependabot-automerge.yml`** | Unchanged. It re-reads CI's result for the exact commit from the API and merges with `--match-head-commit`. | None needed. | 0 |
@@ -202,6 +202,22 @@ protection on.
 
 There is no `.claude/approvals.yml` and no CODEOWNERS file, so nothing else
 reads branch protection or a review requirement.
+
+### The `[skip ci]` hole (public or private)
+
+The repository's squash message is the pull request's body
+(`squash_merge_commit_message: PR_BODY`). If that body contains `[skip ci]`,
+`[ci skip]`, `[no ci]`, `[skip actions]`, `[actions skip]` or
+`skip-checks: true`, GitHub starts **no** push workflow for the merge commit:
+no CI on `main`, no merge audit, and no `supabase-deploy.yml`, so a migration or
+an edge function change sits unapplied. It happened on #1883, #1877 and #1673,
+and branch protection never stopped it. `pnpm run pr:merge`,
+`scripts/auto-merge.mjs` and `dependabot-automerge.yml` now send their own squash
+title and message with those tokens removed. A bare `gh pr merge`, or the
+**Squash and merge** button with the body left in, still has the hole: take the
+token out of the description first, or merge with `pr:merge`. The tokens are fine
+in a commit pushed to a branch (that is what checkpoints use); they only matter
+in what lands on `main`.
 
 ### On the day: the checklist
 
@@ -283,7 +299,7 @@ The iPhone app's Storybook and the marketing site's Storybook were both removed 
 
 A commit message containing `[skip ci]` skips CI entirely. Use that for a work-in-progress push that exists only so a cloud agent can resume. Do not open a pull request for that push.
 
-A newer push to the same pull request cancels the older CI run. Pushes to `main` are never cancelled, because each one deploys.
+A newer push to the same pull request cancels the older CI run. Each push to `main` has its own concurrency group (`github.sha`), so none is dropped. Until 2026-12-25 they shared one group, and GitHub keeps only one waiting run per group: when merges landed close together, the middle one was cancelled before it started (21 of 200 runs on `main` in December 2026) and got no CI at all.
 
 On `main`, CI first asks whether the commit is the squash of a pull request whose head had exactly the same files and had already passed CI (`scripts/ci-already-tested.mjs`). That is the case whenever the pull request was level with `main` when it merged, about a third of merges in the measured week. The suite is then skipped: running it again on identical files proves nothing. When the pull request was behind `main`, the merge produced a combination of files nobody tested, and the suite runs at the tier above. Branch protection does not require branches to be up to date, so that second case is the common one, and it is the only reason to run CI on `main` at all. CI on `main` does not gate the deploy; Cloudflare deploys the push either way.
 

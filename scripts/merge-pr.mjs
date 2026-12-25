@@ -5,6 +5,8 @@
  *   pnpm run pr:merge -- <number>            merge now, or say what is in the way
  *   pnpm run pr:merge -- <number> --wait     wait up to 30 minutes for checks
  *   pnpm run pr:merge -- <number> --dry-run  report only, merge nothing
+ *   pnpm run pr:merge -- <number> --allow-ci-changes
+ *        merge a PR that changes CI or the merge scripts (see below)
  *
  * WHY THIS EXISTS. While the repository is public, branch protection makes
  * GitHub refuse a merge until the CI `check` job is green, and `gh pr merge`
@@ -26,6 +28,18 @@
  * was pushed in between. Squash only, as the repository allows. The branch
  * is deleted by the repository's "delete head branches" setting.
  *
+ * SKIP TOKENS. The repository's squash message is the PR body. If the commit
+ * that lands on main says [skip ci] (or [ci skip], [no ci], [skip actions],
+ * [actions skip], skip-checks: true), GitHub starts NO push workflow for it:
+ * no CI, no merge audit, and no supabase-deploy.yml, so a migration would sit
+ * unapplied (#1883, #1877, #1673). This script sends its own title and
+ * message with those tokens taken out. A bare `gh pr merge` does not.
+ *
+ * CI CHANGES. A pull_request run uses the ci.yml of the PR's merge commit,
+ * so a PR that edits ci.yml (or a script CI or this file runs) is judged by
+ * its own edited copy. Such a PR is refused unless --allow-ci-changes says a
+ * person has read that change.
+ *
  * Nothing stops a person or agent from calling `gh pr merge` directly on a
  * private repository. CI on main reports that case afterwards
  * (scripts/ci-merge-audit.mjs): the run goes red and the weekly report lists it.
@@ -41,15 +55,38 @@ const GREEN = new Set(['success', 'neutral', 'skipped']);
 const WAIT_MINUTES = 30;
 const WAIT_SECONDS_BETWEEN = 30;
 
+/** Anything that makes GitHub skip the push workflows for a commit. */
+const SKIP_TOKENS = /\[(?:skip ci|ci skip|no ci|skip actions|actions skip)\]|skip-checks\s*:\s*true/gi;
+
+/** Files that decide what CI checks, or how this script judges it. */
+const CI_FILES = /^\.github\/workflows\/|^scripts\/merge-pr\.mjs$|^scripts\/ci-[^/]*\.mjs$|^scripts\/agent\/ciTier\.mjs$|^scripts\/scan-secrets\.sh$/;
+
+/** True when `text` holds a token that makes GitHub skip workflows. */
+export function hasSkipToken(text) {
+  return new RegExp(SKIP_TOKENS.source, 'i').test(String(text || ''));
+}
+
+/**
+ * The squash title and message to send, with every skip token removed, so
+ * the commit on main always starts CI and the deploy workflows.
+ */
+export function squashMessage(pr) {
+  const clean = (t) => String(t || '').replace(SKIP_TOKENS, '').replace(/[ \t]+$/gm, '').trim();
+  return { commit_title: `${clean(pr.title)} (#${pr.number})`, commit_message: clean(pr.body) };
+}
+
 /**
  * Whether one Actions run of the CI file vouches for this PR. A pull_request
- * run uses its BASE branch's copy of ci.yml, so only a run for this PR against
- * main counts; a run for a decoy PR with the same head and another base does
- * not. Same rule as ciRunCounts in scripts/auto-merge.mjs.
+ * run uses the ci.yml of the PR's merge commit (its base plus its changes).
+ * A decoy PR with the same head and another base would run that base's
+ * ci.yml, so only a run for this PR against main counts. A PR that changes
+ * ci.yml itself is judged by its own copy, which is why mergeBlockers refuses
+ * those without --allow-ci-changes. Same rule as ciRunCounts in
+ * scripts/auto-merge.mjs, except a run must name its head repository.
  */
 export function ciRunCounts(w, prNumber, repo) {
   if (w.path !== CI_PATH || w.event !== 'pull_request') return false;
-  if (w.head_repository?.full_name && w.head_repository.full_name !== repo) return false;
+  if (w.head_repository?.full_name !== repo) return false;
   return (w.pull_requests || []).some((p) => p.number === prNumber && p.base?.ref === 'main');
 }
 
@@ -64,10 +101,12 @@ export function ciRunCounts(w, prNumber, repo) {
  * @param {Array<object>} a.checkRuns  check runs on the head SHA
  * @param {Array<object>} a.statuses   commit statuses on the head SHA, newest first
  * @param {string} a.repo              owner/name
+ * @param {string} [a.headMessage]     the head commit's full message
+ * @param {boolean} [a.allowCiChanges] a person has read the CI changes
  * @returns {{ failed: string[], pending: string[] }} `failed` will not clear by
  *   waiting; `pending` may.
  */
-export function mergeBlockers({ pr, files = [], commitSubjects = [], ciRuns = [], checkRuns = [], statuses = [], repo }) {
+export function mergeBlockers({ pr, files = [], commitSubjects = [], ciRuns = [], checkRuns = [], statuses = [], repo, headMessage = '', allowCiChanges = false }) {
   const failed = [];
   const pending = [];
   const sha = pr.head?.sha;
@@ -80,13 +119,18 @@ export function mergeBlockers({ pr, files = [], commitSubjects = [], ciRuns = []
     failed.push('AGENT_HANDOFF.md is still in it (run `pnpm run worktrees -- done` and commit the removal)');
   }
   failed.push(...titleProblems({ title: pr.title, commitSubjects }));
+  const ciFiles = files.filter((f) => CI_FILES.test(f.filename) || CI_FILES.test(f.previous_filename || '')).map((f) => f.filename);
+  if (ciFiles.length && !allowCiChanges) {
+    failed.push(`it changes what CI checks (${ciFiles.join(', ')}); CI judged it by its own edited copy. Have a person read that change, then run again with --allow-ci-changes`);
+  }
 
   if (pr.mergeable_state === 'dirty' || pr.mergeable === false) failed.push('it has a merge conflict with main');
   else if (pr.mergeable_state == null || pr.mergeable_state === 'unknown') pending.push('GitHub has not yet worked out whether it can merge');
 
   // The required check: the newest run of the CI file that counts for this PR.
   const ci = ciRuns.find((w) => w.head_sha === sha && ciRunCounts(w, pr.number, repo));
-  if (!ci) pending.push('CI (.github/workflows/ci.yml) has not run on the head commit for this pull request');
+  if (!ci && hasSkipToken(headMessage)) failed.push('the head commit says [skip ci] (or similar), so CI will never run on it. Push a commit without it');
+  else if (!ci) pending.push('CI (.github/workflows/ci.yml) has not run on the head commit for this pull request');
   else if (ci.status !== 'completed') pending.push('CI is still running');
   else if (ci.conclusion !== 'success') failed.push(`CI ${ci.conclusion} on the head commit`);
 
@@ -124,13 +168,16 @@ function all(path, key) {
   return out;
 }
 
-function read(repo, number) {
+function read(repo, number, allowCiChanges) {
   const pr = api(`repos/${repo}/pulls/${number}`);
   const sha = pr.head.sha;
+  const commits = all(`repos/${repo}/pulls/${number}/commits`);
   return {
     pr,
+    allowCiChanges,
+    headMessage: String(commits.find((c) => c.sha === sha)?.commit?.message || ''),
     files: all(`repos/${repo}/pulls/${number}/files`),
-    commitSubjects: all(`repos/${repo}/pulls/${number}/commits`)
+    commitSubjects: commits
       .filter((c) => (c.parents || []).length < 2)
       .map((c) => String(c.commit?.message || '').split('\n')[0]),
     ciRuns: all(`repos/${repo}/actions/workflows/ci.yml/runs?head_sha=${sha}&event=pull_request`, 'workflow_runs'),
@@ -145,15 +192,16 @@ async function main() {
   const number = Number(args.find((a) => /^\d+$/.test(a)));
   const wait = args.includes('--wait');
   const dryRun = args.includes('--dry-run');
+  const allowCiChanges = args.includes('--allow-ci-changes');
   const repo = process.env.GITHUB_REPOSITORY || 'savblack/PLOT';
   if (!number) {
-    console.error('Usage: pnpm run pr:merge -- <number> [--wait] [--dry-run]');
+    console.error('Usage: pnpm run pr:merge -- <number> [--wait] [--dry-run] [--allow-ci-changes]');
     process.exit(64);
   }
 
   const deadline = Date.now() + WAIT_MINUTES * 60_000;
   for (;;) {
-    const state = read(repo, number);
+    const state = read(repo, number, allowCiChanges);
     const { failed, pending } = mergeBlockers(state);
     if (failed.length) {
       console.error(`#${number} will not merge:`);
@@ -177,7 +225,8 @@ async function main() {
       return;
     }
     // `sha` makes GitHub refuse the merge if the head moved after it was judged.
-    api(`repos/${repo}/pulls/${number}/merge`, { method: 'PUT', fields: { merge_method: 'squash', sha } });
+    // The explicit message keeps skip tokens off main (see SKIP TOKENS above).
+    api(`repos/${repo}/pulls/${number}/merge`, { method: 'PUT', fields: { merge_method: 'squash', sha, ...squashMessage(state.pr) } });
     console.log(`#${number}: merged ${sha.slice(0, 7)}`);
     return;
   }

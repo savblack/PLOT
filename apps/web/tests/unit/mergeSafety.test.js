@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mergeBlockers } from '../../../../scripts/merge-pr.mjs';
+import { hasSkipToken, mergeBlockers, squashMessage } from '../../../../scripts/merge-pr.mjs';
 import { auditMerge } from '../../../../scripts/ci-merge-audit.mjs';
 
 const REPO = 'savblack/PLOT';
@@ -65,6 +65,45 @@ test('drafts, other bases, forks, conflicts, handoff notes and bad titles refuse
   assert.deepEqual(blockers({ files: [{ filename: 'AGENT_HANDOFF.md', status: 'removed' }] }).failed, []);
   assert.ok(blockers({ pr: { ...pr, title: 'Keep the poster square' } }).failed.length > 0);
   assert.ok(blockers({ pr: { ...pr, state: 'closed' } }).failed.includes('it is closed'));
+});
+
+test('the squash message never carries a token that skips the workflows on main', () => {
+  const body = 'Fixes the poster.\n\nCheckpoint [skip ci] and [CI SKIP], [no ci], [skip actions], [actions skip].\n\nskip-checks: true\nskip-checks:true';
+  const msg = squashMessage({ ...pr, title: 'fix(web): poster [skip ci]', body });
+  assert.equal(msg.commit_title, 'fix(web): poster (#7)');
+  assert.equal(hasSkipToken(msg.commit_title), false);
+  assert.equal(hasSkipToken(msg.commit_message), false);
+  assert.match(msg.commit_message, /^Fixes the poster\./);
+  assert.equal(squashMessage({ ...pr, body: null }).commit_message, '');
+  assert.equal(hasSkipToken('nothing to skip here'), false);
+  // Calling it twice gives the same answer (the shared regex keeps no state).
+  assert.equal(hasSkipToken('[skip ci]'), true);
+  assert.equal(hasSkipToken('[skip ci]'), true);
+});
+
+test('a pull request that changes CI or the merge scripts needs --allow-ci-changes', () => {
+  for (const filename of ['.github/workflows/ci.yml', '.github/workflows/supabase-deploy.yml', 'scripts/merge-pr.mjs',
+    'scripts/ci-merge-audit.mjs', 'scripts/ci-tier.mjs', 'scripts/agent/ciTier.mjs', 'scripts/scan-secrets.sh']) {
+    const files = [{ filename, status: 'modified' }];
+    assert.equal(blockers({ files }).failed.length, 1, filename);
+    assert.deepEqual(blockers({ files, allowCiChanges: true }).failed, [], filename);
+  }
+  assert.equal(blockers({ files: [{ filename: 'scripts/x.mjs', previous_filename: 'scripts/ci-tier.mjs', status: 'renamed' }] }).failed.length, 1);
+  assert.deepEqual(blockers({ files: [{ filename: 'apps/web/src/App.jsx', status: 'modified' }] }).failed, []);
+});
+
+test('a CI run with no head repository does not count', () => {
+  const { head_repository: _gone, ...bare } = ci;
+  assert.equal(blockers({ ciRuns: [bare] }).pending.length, 1);
+});
+
+test('a head commit marked [skip ci] refuses at once instead of waiting for CI that never comes', () => {
+  const r = blockers({ ciRuns: [], headMessage: 'wip: checkpoint [skip ci]' });
+  assert.equal(r.pending.length, 0);
+  assert.match(r.failed[0], /skip ci/);
+  assert.equal(blockers({ ciRuns: [], headMessage: 'fix: real change' }).pending.length, 1);
+  // A green CI run on that commit (started by hand, say) still counts.
+  assert.deepEqual(blockers({ headMessage: 'x [skip ci]' }).failed, []);
 });
 
 test('GitHub still working out mergeability waits', () => {

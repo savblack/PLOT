@@ -34,10 +34,14 @@ permissions:
   pull-requests: read # the title check, and which pull request a main commit came from
   actions: read # on main: whether that pull request's head already passed this workflow
 
-# A newer push to the same pull request stops the older run. Main is never
-# cancelled: each push there deploys, so each one is checked.
+# A newer push to the same pull request stops the older run. On main each
+# commit gets its own group: GitHub keeps only one waiting run per group and
+# drops the older waiting one even without cancel-in-progress, so a shared
+# `refs/heads/main` group left middle commits with no CI, no gitleaks and no
+# merge audit (21 of 200 main runs, December 2026). Each push there deploys,
+# so each one is checked.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -100,7 +104,10 @@ jobs:
           else
             range="origin/main..HEAD"
           fi
-          "$RUNNER_TEMP/gitleaks" git --no-banner --redact --log-opts="$range" .
+          if ! "$RUNNER_TEMP/gitleaks" git --no-banner --redact --log-opts="$range" .; then
+            echo "::error title=gitleaks::A commit on this branch looks like it holds a key or password. If it is a real secret, rotate it and remove it from the branch's history. If it is a false positive (a public, publishable value), add a comment containing gitleaks:allow on that line."
+            exit 1
+          fi
 
       # GitHub only reads a workflow file once it is on main, and a file it
       # cannot read fails silently there (kill-switch.yml, #1655: an unquoted
