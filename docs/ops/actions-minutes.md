@@ -169,7 +169,7 @@ Storybook 0.6, unit tests 0.3, everything else about 1.8. A fast run bills about
 | CI on `main`, pull request behind `main`: runs `fast` instead of `full` when the pull request's head already passed CI. Lint, contract checks, unit tests, the build and the mobile typecheck still run on the new combination; Storybook and Playwright already passed on the pull request. | About 3.6 minutes a run, on about a quarter of merges. | about 500 |
 | Staging SQL tests skip a pull request push that changed none of the SQL they read (and nothing new landed on `main`), when that exact set already passed on the pull request. Keyed on the files in GitHub's merge of the branch into `main`, so a new migration on either side runs them again. Never on the Monday run. | 9 of 44 runs on pull requests with migrations, 23 to 25 Dec. About 7 minutes each. | about 150 to 300 |
 | Drafts: CI, the Staging SQL tests, the migration test and the Staging import check skip a draft pull request and run when it is marked ready. AGENTS.md now tells agents to open drafts, check locally, and mark ready once. | Depends on agents following it. At 2.4 runs per merged pull request, bringing it to 1.3 saves about 3,800 (see "What closes the gap"). | not counted |
-| A timeout on every job (15 had none, so a hang could run for 6 hours, 360 minutes). CI's own went from 45 to 20 minutes. | Nothing in a normal month; caps a hang. | 0 |
+| A timeout on every job (15 had none, so a hang could run for 6 hours, 360 minutes). CI's own went from 45 to 25 minutes. | Nothing in a normal month; caps a hang. | 0 |
 | **Total counted** | | **about 2,000** |
 
 **New projection: about 10,500 a month at the 23 to 24 December pace** (was
@@ -358,7 +358,7 @@ The iPhone app's Storybook and the marketing site's Storybook were both removed 
 
 A commit message containing `[skip ci]` skips CI entirely. Use that for a work-in-progress push that exists only so a cloud agent can resume. Do not open a pull request for that push.
 
-A draft pull request gets no CI run (the job is skipped, which is not a pass: every merge flow requires a successful run on the head commit, and GitHub will not merge a draft). Marking it ready (`gh pr ready`) starts the run. The Staging SQL tests, the migration test and the Staging import check skip drafts the same way.
+A draft pull request gets no CI run (the job is skipped, which is not a pass: every merge flow requires a successful run on the head commit, and GitHub will not merge a draft). Marking it ready (`gh pr ready`) starts the run. Until that run exists, `pnpm run pr:merge` and `auto-merge.mjs` wait rather than pass: they treat any queued or running Actions run on the head as pending (a run queued behind a concurrency group has no check yet), and a draft-skipped check as waiting for its ready-for-review run (`scripts/lib/headRuns.mjs`). The Staging SQL tests, the migration test and the Staging import check skip drafts the same way.
 
 A newer push to the same pull request cancels the older CI run. Each push to `main` has its own concurrency group (`github.sha`), so none is dropped. Until 2026-12-25 they shared one group, and GitHub keeps only one waiting run per group: when merges landed close together, the middle one was cancelled before it started (21 of 200 runs on `main` in December 2026) and got no CI at all.
 

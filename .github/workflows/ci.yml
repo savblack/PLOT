@@ -56,9 +56,10 @@ jobs:
     # have succeeded, and GitHub will not merge a draft.
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
-    # A full run takes about 5 minutes. 20 leaves room for a slow private
-    # runner without letting a hang burn 45.
-    timeout-minutes: 20
+    # A full run takes about 5 minutes on a public runner. A private
+    # repository's runner has 2 cores, so 25 leaves room for that without
+    # letting a hang burn 45.
+    timeout-minutes: 25
     env:
       # CI only proves that the app builds and renders locally. These values are
       # deliberately inert, so browser-safe production config need not be copied

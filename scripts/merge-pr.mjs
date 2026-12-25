@@ -19,7 +19,10 @@
  *
  *   - the latest run of .github/workflows/ci.yml (identified by its file, not
  *     its name) on the PR's head commit, for this PR against main, succeeded;
- *   - no other check or status on that commit failed or is still running;
+ *   - no other check or status on that commit failed or is still running,
+ *     and no Actions run on it is still queued or running (a run waiting in a
+ *     concurrency queue has no check yet); a check skipped while the PR was a
+ *     draft waits for its ready-for-review run (scripts/lib/headRuns.mjs);
  *   - the PR is open, not a draft, targets main, comes from this repository,
  *     has no merge conflict, does not still carry AGENT_HANDOFF.md, and its
  *     squash subject is a conventional commit (scripts/lib/prTitle.mjs).
@@ -48,6 +51,7 @@
  * GITHUB_REPOSITORY says otherwise.
  */
 import { execFileSync } from 'node:child_process';
+import { headRunsPending } from './lib/headRuns.mjs';
 import { titleProblems } from './lib/prTitle.mjs';
 
 const CI_PATH = '.github/workflows/ci.yml';
@@ -59,7 +63,7 @@ const WAIT_SECONDS_BETWEEN = 30;
 const SKIP_TOKENS = /\[(?:skip ci|ci skip|no ci|skip actions|actions skip)\]|skip-checks\s*:\s*true/gi;
 
 /** Files that decide what CI checks, or how this script judges it. */
-const CI_FILES = /^\.github\/workflows\/|^scripts\/merge-pr\.mjs$|^scripts\/ci-[^/]*\.mjs$|^scripts\/agent\/ciTier\.mjs$|^scripts\/scan-secrets\.sh$/;
+const CI_FILES = /^\.github\/workflows\/|^scripts\/merge-pr\.mjs$|^scripts\/lib\/headRuns\.mjs$|^scripts\/ci-[^/]*\.mjs$|^scripts\/agent\/ciTier\.mjs$|^scripts\/scan-secrets\.sh$/;
 
 /** True when `text` holds a token that makes GitHub skip workflows. */
 export function hasSkipToken(text) {
@@ -106,13 +110,14 @@ export function ciRunCounts(w, prNumber, repo) {
  * @param {Array<object>} a.ciRuns     runs of ci.yml for the head SHA, newest first
  * @param {Array<object>} a.checkRuns  check runs on the head SHA
  * @param {Array<object>} a.statuses   commit statuses on the head SHA, newest first
+ * @param {Array<object>} [a.actionsRuns] every Actions run on the head SHA
  * @param {string} a.repo              owner/name
  * @param {string} [a.headMessage]     the head commit's full message
  * @param {boolean} [a.allowCiChanges] a person has read the CI changes
  * @returns {{ failed: string[], pending: string[] }} `failed` will not clear by
  *   waiting; `pending` may.
  */
-export function mergeBlockers({ pr, files = [], commitSubjects = [], ciRuns = [], checkRuns = [], statuses = [], repo, headMessage = '', allowCiChanges = false }) {
+export function mergeBlockers({ pr, files = [], commitSubjects = [], ciRuns = [], checkRuns = [], statuses = [], actionsRuns = [], repo, headMessage = '', allowCiChanges = false }) {
   const failed = [];
   const pending = [];
   const sha = pr.head?.sha;
@@ -138,6 +143,8 @@ export function mergeBlockers({ pr, files = [], commitSubjects = [], ciRuns = []
   if (!ci && hasSkipToken(headMessage)) failed.push('the head commit says [skip ci] (or similar), so CI will never run on it. Push a commit without it');
   else if (!ci) pending.push('CI (.github/workflows/ci.yml) has not run on the head commit for this pull request');
   else if (ci.status !== 'completed') pending.push('CI is still running');
+  // Skipped while a draft; marking it ready starts the run that counts.
+  else if (ci.conclusion === 'skipped' && !pr.draft) pending.push('CI was skipped while this was a draft; waiting for its ready-for-review run');
   else if (ci.conclusion !== 'success') failed.push(`CI ${ci.conclusion} on the head commit`);
 
   // Every other check and status on the commit must be green or finished.
@@ -153,6 +160,7 @@ export function mergeBlockers({ pr, files = [], commitSubjects = [], ciRuns = []
     if (st.state === 'pending') pending.push(`${st.context} is still running`);
     else if (st.state !== 'success') failed.push(`${st.context} ${st.state}`);
   }
+  pending.push(...headRunsPending(actionsRuns, { sha, prNumber: pr.number, draft: Boolean(pr.draft) }));
   return { failed: [...new Set(failed)], pending: [...new Set(pending)] };
 }
 
@@ -189,6 +197,7 @@ function read(repo, number, allowCiChanges) {
     ciRuns: all(`repos/${repo}/actions/workflows/ci.yml/runs?head_sha=${sha}&event=pull_request`, 'workflow_runs'),
     checkRuns: all(`repos/${repo}/commits/${sha}/check-runs?filter=latest`, 'check_runs'),
     statuses: all(`repos/${repo}/commits/${sha}/statuses`),
+    actionsRuns: all(`repos/${repo}/actions/runs?head_sha=${sha}`, 'workflow_runs'),
     repo,
   };
 }

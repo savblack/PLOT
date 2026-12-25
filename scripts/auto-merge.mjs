@@ -34,6 +34,7 @@
  * once.
  */
 import { decide } from './lib/autoMergePolicy.mjs';
+import { headRunsPending } from './lib/headRuns.mjs';
 import { titleProblems } from './lib/prTitle.mjs';
 import { squashMessage } from './merge-pr.mjs';
 
@@ -138,6 +139,9 @@ export function judgeChecks(runs, statuses, workflowRuns = [], sha = null, prNum
         && (sha === null || w.head_sha === sha));
       if (!latest) missing.push(req.name);
       else if (latest.status !== 'completed') pending.push(req.name);
+      // Candidates are never drafts, so a skipped run is the draft's, before
+      // its ready-for-review run appeared (ci.yml skips drafts). Not a pass.
+      else if (latest.conclusion === 'skipped' && latest.event === 'pull_request') pending.push(req.name);
       else if (latest.conclusion !== 'success') failed.push(`${req.name} (${latest.conclusion})`);
       continue;
     }
@@ -232,7 +236,15 @@ export async function checkState(sha, prNumber) {
   const statuses = await all(`/repos/${REPO}/commits/${sha}/statuses`);
   const ci = REQUIRED.find((r) => r.kind === 'workflow');
   const workflowRuns = await all(`/repos/${REPO}/actions/workflows/${ci.path.split('/').pop()}/runs?head_sha=${sha}`);
-  return { ...judgeChecks(runs, statuses, workflowRuns, sha, prNumber), ciWillWake: ciWillWake(workflowRuns, sha, prNumber) };
+  const judged = judgeChecks(runs, statuses, workflowRuns, sha, prNumber);
+  // A run queued behind a concurrency group has no check run yet, and a check
+  // skipped while the PR was a draft looks green (scripts/lib/headRuns.mjs).
+  // This workflow's own runs are left out, or it would wait on itself.
+  const actionsRuns = await all(`/repos/${REPO}/actions/runs?head_sha=${sha}`);
+  judged.pending = [...new Set([...judged.pending, ...headRunsPending(actionsRuns, {
+    sha, prNumber, draft: false, ignoreRunIds: OWN_RUN_ID ? [OWN_RUN_ID] : [], ignorePaths: [OWN_WORKFLOW],
+  })])];
+  return { ...judged, ciWillWake: ciWillWake(workflowRuns, sha, prNumber) };
 }
 
 /**
