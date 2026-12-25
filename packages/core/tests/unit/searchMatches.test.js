@@ -80,3 +80,11 @@ test('"shows like Severance" reads as a request for titles like it', () => {
   // A title with "like" in its name is still that title.
   assert.equal(searchMatchesPlacement('Girls Like Us', ['Girls Like Us']), 'none');
 });
+
+test('two moods, a decade or a service in the words still read as a request', () => {
+  for (const text of ['funny animated', 'an 80s action movie', 'a funny movie on netflix']) {
+    assert.equal(searchMatchesPlacement(text, JUNK), 'lead', text);
+  }
+  // A service name alone is a narrowing, not a request.
+  assert.equal(searchMatchesPlacement('netflix', JUNK), 'none');
+});

@@ -47,9 +47,10 @@
 
 import { MOOD_GENRES, MOODS } from './moodGenres.js';
 import { subjectKeywordIds } from './keywordGenres.js';
-import { tmdb } from './tmdb.js';
+import { tmdb, getTmdbRegion } from './tmdb.js';
+import { providerServiceName } from './availability.js';
 import {
-  defaultPickerOptions, PICKER_RUNTIMES, PICKER_EPISODE_RUNTIMES, PICKER_MIN_SCORES, PICKER_MAX_SUBJECTS,
+  defaultPickerOptions, pickerService, PICKER_RUNTIMES, PICKER_EPISODE_RUNTIMES, PICKER_MIN_SCORES, PICKER_MAX_SUBJECTS,
 } from './tonightPicker.js';
 
 /** @typedef {import('./moodGenres.js').Mood} Mood */
@@ -102,6 +103,10 @@ const MOOD_RULES = [
   [/\baction(?:[- ]packed)?\b|\badventures?\b|\badventurous\b|\bepic\b|\bsuperhero(?:es)?\b|\bmartial arts\b/, ['adventurous']],
 ];
 
+/** Two moods with "or" between them ("thriller or horror"): either will do. */
+const ANY_MOOD = MOOD_RULES.map(([re]) => `(?:${re.source})`).join('|');
+const MOODS_OR = new RegExp(String.raw`(?:${ANY_MOOD})(?: [a-z'-]+){0,2} or (?:[a-z'-]+ ){0,2}(?:${ANY_MOOD})`);
+
 /** @type {Array<[RegExp, string]>} Languages by name, plus the words that imply one. */
 const LANGUAGE_RULES = [
   [/\benglish\b/, 'en'], [/\bfrench\b/, 'fr'], [/\bspanish\b/, 'es'],
@@ -109,12 +114,23 @@ const LANGUAGE_RULES = [
   [/\bhindi\b|\bbollywood\b/, 'hi'], [/\bitalian\b/, 'it'], [/\bgerman\b/, 'de'],
 ];
 
-/** @type {Array<[RegExp, 'recent'|'2010s'|'2000s'|'1990s'|'classic']>} */
+/**
+ * A decade before the 1990s is that decade ("80s" is 1980 to 1989, a typed-only
+ * era: PICKER_DECADES). "Classic" and "old" are everything before 1990.
+ * @type {Array<[RegExp, string]>}
+ */
 const ERA_RULES = [
   [/\b(?:19)?90'?s\b|\bnineties\b/, '1990s'],
   [/\b2010'?s\b|\btwenty[- ]tens\b/, '2010s'],
   [/\b2000'?s\b|\bnoughties\b|\baughts\b|\b00'?s\b/, '2000s'],
-  [/\b(?:19)?[2-8]0'?s\b|\b(?:twenties|thirties|forties|fifties|sixties|seventies|eighties)\b|\bclassics?\b|\bold(?:er|ies)?\b|\bblack[- ]and[- ]white\b|\bvintage\b|\bgolden age\b/, 'classic'],
+  [/\b(?:19)?80'?s\b|\beighties\b/, '1980s'],
+  [/\b(?:19)?70'?s\b|\bseventies\b/, '1970s'],
+  [/\b(?:19)?60'?s\b|\bsixties\b/, '1960s'],
+  [/\b(?:19)?50'?s\b|\bfifties\b/, '1950s'],
+  [/\b(?:19)?40'?s\b|\bforties\b/, '1940s'],
+  [/\b(?:19)?30'?s\b|\bthirties\b/, '1930s'],
+  [/\b(?:19)?20'?s\b|\btwenties\b/, '1920s'],
+  [/\bclassics?\b|\bold(?:er|ies)?\b|\bblack[- ]and[- ]white\b|\bvintage\b|\bgolden age\b/, 'classic'],
   // "New" is not an era in a place name ("set in New York") or "New Year".
   [/\brecent(?:ly)?\b|\bnew(?:er|est)?\b(?! (?:york|orleans|zealand|jersey|mexico|england|delhi|hampshire|guinea|caledonia|south wales|year'?s?)\b)|\blatest\b|\blast (?:few|couple of) years\b|\b(?:this|last) year\b/, 'recent'],
 ];
@@ -125,6 +141,49 @@ const QUALITY_RULES = [
   [/\bhighly[- ]rated\b|\bgreat\b|\bexcellent\b|\bbrilliant\b|\b(?:very|really) good\b/, 7],
   [/\bgood\b|\bwell[- ]rated\b|\bwell[- ]reviewed\b|\bdecent\b|\bsolid\b/, 6],
 ];
+
+/**
+ * Streaming services by the names people type. Names only: the provider ids
+ * come from TMDB's provider list for the viewer's region (findPickerService),
+ * where `provider` is matched against TMDB's name with its ad tier taken off.
+ * `bare`: the name alone is enough ("netflix comedies"). The others need "on"
+ * or "from" in front ("on max"), since the word means something else alone.
+ * @type {Record<string, { said: string, provider: RegExp, bare: boolean }>}
+ */
+const SERVICES = {
+  netflix: { said: 'netflix', provider: /^netflix$/i, bare: true },
+  hulu: { said: 'hulu', provider: /^hulu$/i, bare: true },
+  max: { said: String.raw`hbo max|hbo|max`, provider: /^(?:hbo )?max$/i, bare: false },
+  disney: { said: String.raw`disney ?\+|disney plus|disney`, provider: /^disney(?: plus| ?\+)$/i, bare: false },
+  prime: { said: String.raw`(?:amazon )?prime video|amazon prime|amazon|prime`, provider: /^amazon prime video$/i, bare: false },
+  apple: { said: String.raw`apple tv ?\+|apple tv plus|apple tv`, provider: /^apple tv(?: plus| ?\+)?$/i, bare: false },
+  paramount: { said: String.raw`paramount ?\+|paramount plus|paramount`, provider: /^paramount(?: plus| ?\+)/i, bare: false },
+  peacock: { said: 'peacock', provider: /^peacock/i, bare: true },
+  crunchyroll: { said: 'crunchyroll', provider: /^crunchyroll$/i, bare: true },
+  shudder: { said: 'shudder', provider: /^shudder$/i, bare: true },
+  tubi: { said: 'tubi', provider: /^tubi/i, bare: true },
+  mubi: { said: 'mubi', provider: /^mubi$/i, bare: true },
+  britbox: { said: 'britbox', provider: /^britbox/i, bare: true },
+  pluto: { said: String.raw`pluto(?: tv)?`, provider: /^pluto tv$/i, bare: false },
+  starz: { said: 'starz', provider: /^starz$/i, bare: false },
+  stan: { said: 'stan', provider: /^stan$/i, bare: false },
+  binge: { said: 'binge', provider: /^binge$/i, bare: false },
+  kanopy: { said: 'kanopy', provider: /^kanopy$/i, bare: true },
+};
+/** Every service name, for the "on ..." form. Longest names come first inside each entry. */
+const SERVICE_NAMES = Object.values(SERVICES).map(s => s.said).join('|');
+/** "On Netflix", "streaming on Hulu", "from Disney+". */
+const SERVICE_ON = new RegExp(String.raw`\b(?:(?:streaming|available|watch(?:able)?) )?(?:on|from) (?:${SERVICE_NAMES})(?![a-z0-9+])`);
+
+/**
+ * The service a phrase names, by its key in SERVICES.
+ * @param {string} phrase
+ * @returns {string|null}
+ */
+function serviceKey(phrase) {
+  const name = phrase.replace(/^(?:(?:streaming|available|watch(?:able)?) )?(?:on|from) /, '');
+  return Object.keys(SERVICES).find(key => new RegExp(String.raw`^(?:${SERVICES[key].said})$`).test(name)) ?? null;
+}
 
 // Words that carry no request of their own. What is left after the rules and
 // these is what the rules did not understand.
@@ -147,6 +206,7 @@ const FILLER = new Set(`a an the some something anything thing things one ones
  * @property {string|null} like The words after "like", when they may name a title ("succession").
  * @property {string|null} maybeLike The words after "like" when the rules read all of them but they look like a
  *   title ("scary movie"). Still in the sentence; a title search decides.
+ * @property {string|null} service The streaming service named ("on Netflix"), as a key for findPickerService.
  */
 
 /**
@@ -180,7 +240,7 @@ export function readPickerText(text, { hasServices = false, hasWatchlist = false
   // again with `titleAfterLike` once a title of exactly that name is found.
   let like = null;
   let maybeLike = null;
-  const named = rest.match(/ (\S+ )?(?:like|similar to) (.+?)(?= (?:but|under|less than|shorter than|from the|on my|on any|about|with|featuring|involving|that's|that is|only|for the|for my)\b|[,.;!?]| $)/);
+  const named = rest.match(new RegExp(String.raw` (\S+ )?(?:like|similar to) (.+?)(?= (?:but|under|less than|shorter than|from the|on my|on any|about|with|featuring|involving|that's|that is|only|for the|for my)\b| (?:streaming |available )?on (?:${SERVICE_NAMES})(?![a-z0-9+])|[,.;!?]| $)`));
   if (named && !LIKE_AS_VERB.has((named[1] ?? '').trim())) {
     const end = /** @type {number} */ (named.index) + named[0].length;
     const asTyped = typed.slice(end - named[2].length, end).trim();
@@ -219,6 +279,17 @@ export function readPickerText(text, { hasServices = false, hasWatchlist = false
     matched.push('where');
   } else if (take(/\b(?:on |from )?(?:my|our) (?:(?:streaming )?services?|streaming(?: apps?| subscriptions?)?|subscriptions?|apps)\b|\bi (?:already have|pay for|subscribe to)\b|\bstreaming services?\b/)) {
     if (hasServices) { options.onlyServices = true; matched.push('where'); }
+  }
+
+  // One streaming service by name ("on Netflix"), before the type: "apple tv"
+  // is a service, not a show. findPickerService turns it into TMDB's ids.
+  /** @type {string|null} */
+  let service = null;
+  const bare = Object.values(SERVICES).filter(s => s.bare).map(s => s.said).join('|');
+  const serviceSaid = take(SERVICE_ON) ?? take(new RegExp(String.raw`\b(?:${bare})(?![a-z0-9+])`));
+  if (serviceSaid) {
+    service = serviceKey(serviceSaid[0].trim());
+    if (service) matched.push('service');
   }
 
   // Show formats, before the type: each one also says "a show".
@@ -301,7 +372,9 @@ export function readPickerText(text, { hasServices = false, hasWatchlist = false
     matched.push('kids');
   }
 
-  // Moods.
+  // Moods. "Funny or scary" asks for either, said in so many words; read
+  // before the moods are cut out.
+  const eitherMood = MOODS_OR.test(rest);
   /** @type {Mood[]} */
   const moods = [];
   for (const [re, found] of MOOD_RULES) {
@@ -310,6 +383,10 @@ export function readPickerText(text, { hasServices = false, hasWatchlist = false
   const kept = moods.slice(0, MAX_MOODS);
   if (kept.length) {
     options.genreIds = genreIdsForMoods(kept, options.mediaType);
+    // Two or more moods typed together mean all of them: "funny animated" is
+    // an animated comedy, not any comedy or any cartoon (tonightPicker.js
+    // pickerMoodGroups; the draw falls back to most of them when few fit).
+    if (kept.length > 1 && !eitherMood) options.allMoods = true;
     matched.push('moods');
   }
 
@@ -319,7 +396,7 @@ export function readPickerText(text, { hasServices = false, hasWatchlist = false
     .split(/[^a-z0-9']+/)
     .filter(w => w.length > 1 && !FILLER.has(w));
 
-  return { options, matched, moods: kept, unread: feelGood || left.length > 0, subjects: subjectPhrases(rest, matched.length > 0), like, maybeLike };
+  return { options, matched, moods: kept, unread: feelGood || left.length > 0, subjects: subjectPhrases(rest, matched.length > 0), like, maybeLike, service };
 }
 
 /** Words before "like" that make it a verb ("I'd like", "feel like"), not a comparison. */
@@ -453,7 +530,8 @@ export function lengthBudget(minutes, budgets) {
 
 /**
  * The picker's era for a year, or null when the year is in none of them
- * (2020 up to three years ago has no era of its own).
+ * (2020 up to three years ago has no era of its own). 1920 to 1989 is the
+ * year's decade; earlier is Before 1990.
  * @param {number} year
  * @param {number} thisYear
  */
@@ -463,8 +541,30 @@ function eraForYear(year, thisYear) {
   if (year >= 2010 && year <= 2019) return '2010s';
   if (year >= 2000 && year <= 2009) return '2000s';
   if (year >= 1990 && year <= 1999) return '1990s';
-  if (year <= 1989) return 'classic';
+  if (year >= 1920 && year <= 1989) return `${Math.floor(year / 10) * 10}s`;
+  if (year < 1920) return 'classic';
   return null;
+}
+
+/**
+ * The service a sentence named, as TMDB lists it in the viewer's region:
+ * every provider id under that service's name (ad tiers too, so "Netflix"
+ * covers "Netflix Standard with Ads"), named as TMDB names the first. Null
+ * when TMDB lists no such service there. Rejects when TMDB cannot be reached.
+ * @param {string} key A key of SERVICES, from readPickerText's `service`.
+ * @param {'movie'|'tv'} mediaType
+ * @param {{ region?: string, client?: { getWatchProvidersForRegion: (type: string, region: string) => Promise<any> } }} [ctx]
+ * @returns {Promise<import('./tonightPicker.js').PickerService|null>}
+ */
+export async function findPickerService(key, mediaType, { region = getTmdbRegion(), client = tmdb } = {}) {
+  const wanted = SERVICES[key];
+  if (!wanted || !region) return null;
+  const res = await client.getWatchProvidersForRegion(mediaType === 'tv' ? 'tv' : 'movie', region);
+  if (!res) throw new Error('Could not load streaming services from TMDB');
+  const found = (res.results ?? [])
+    .filter(p => Number.isInteger(p?.provider_id) && wanted.provider.test(providerServiceName(p.provider_name)));
+  if (!found.length) return null;
+  return pickerService({ name: providerServiceName(found[0].provider_name), ids: found.map(p => p.provider_id) });
 }
 
 /** The highest score the picker offers that is not above what was asked. @param {number} asked */
@@ -581,12 +681,14 @@ async function subjectsFromPhrases(phrases, findKeywordIds) {
  *   askModel?: ((instructions: string, prompt: string, fields: PickerTextField[]) => Promise<unknown>) | null,
  *   findKeywordIds?: ((name: string) => Promise<number[]>) | null,
  *   findTitle?: ((words: string, preferType: 'movie'|'tv'|null) => Promise<import('./tonightPicker.js').PickerLike|null>) | null,
- * }} [ctx] `findTitle` resolves the title "like …" names; it defaults to the app's title search, and null turns it off. `askModel` resolves the model's reply (JSON string or object). Leave it out where there is no model.
+ *   findService?: ((key: string, mediaType: 'movie'|'tv') => Promise<import('./tonightPicker.js').PickerService|null>) | null,
+ * }} [ctx] `findService` resolves a service named in the sentence ("on Netflix") to TMDB's provider ids; it defaults to
+ *   TMDB's provider list for the viewer's region, and null turns it off. A service it cannot find is left out. `findTitle` resolves the title "like …" names; it defaults to the app's title search, and null turns it off. `askModel` resolves the model's reply (JSON string or object). Leave it out where there is no model.
  *   `findKeywordIds` resolves the TMDB keyword ids that name it (keywordGenres.js subjectKeywordIds); it defaults to TMDB's keyword search,
  *   and null turns subjects off.
  * @returns {Promise<PickerTextRequest | null>}
  */
-export async function pickerRequestFromText(text, { previous = null, hasServices = false, hasWatchlist = false, servicesByDefault = true, askModel = null, findKeywordIds = subjectKeywordIds, findTitle = findPickerTitle } = {}) {
+export async function pickerRequestFromText(text, { previous = null, hasServices = false, hasWatchlist = false, servicesByDefault = true, askModel = null, findKeywordIds = subjectKeywordIds, findTitle = findPickerTitle, findService = findPickerService } = {}) {
   const prompt = cleanPickerText(text);
   if (!prompt) return null;
   let read = readPickerText(prompt, { hasServices, hasWatchlist, servicesByDefault, assumeType: previous?.mediaType });
@@ -620,6 +722,13 @@ export async function pickerRequestFromText(text, { previous = null, hasServices
       }
     } catch { /* the rules' reading stands */ }
   }
+  if (read.service) {
+    const service = findService
+      ? pickerService(await Promise.resolve().then(() => findService(/** @type {string} */ (read.service), read.options.mediaType)).catch(() => null))
+      : null;
+    if (service) read.options.service = service;
+    else read.matched = read.matched.filter(m => m !== 'service');
+  }
   if (findKeywordIds && read.subjects.length) {
     const subjects = await subjectsFromPhrases(read.subjects, findKeywordIds);
     if (subjects.length) {
@@ -635,7 +744,7 @@ export async function pickerRequestFromText(text, { previous = null, hasServices
     const fields = {
       where: ['onlyServices', 'onlyWatchlist'], language: ['language'], format: ['tvFormat'],
       length: ['maxRuntime', 'maxEpisodeRuntime'], era: ['era'], score: ['minScore'],
-      kids: ['hideKids'], moods: ['genreIds'], like: ['like'], subject: ['subjects'],
+      kids: ['hideKids'], moods: ['genreIds', 'allMoods'], like: ['like'], subject: ['subjects'], service: ['service'],
     };
     for (const match of read.matched) {
       for (const key of fields[match] ?? []) read.options[key] = next[key];
