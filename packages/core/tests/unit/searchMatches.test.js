@@ -73,3 +73,10 @@ test('nothing typed, nothing drawn', () => {
   assert.equal(searchMatchesPlacement('   ', JUNK), 'none');
   assert.equal(searchMatchesPlacement(null, JUNK), 'none');
 });
+
+test('"shows like Severance" reads as a request for titles like it', () => {
+  assert.equal(searchMatchesPlacement('shows like severance', JUNK), 'lead');
+  assert.equal(searchMatchesPlacement('movies like Arrival', JUNK), 'lead');
+  // A title with "like" in its name is still that title.
+  assert.equal(searchMatchesPlacement('Girls Like Us', ['Girls Like Us']), 'none');
+});

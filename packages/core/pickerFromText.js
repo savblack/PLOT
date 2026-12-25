@@ -105,7 +105,7 @@ const MOOD_RULES = [
 /** @type {Array<[RegExp, string]>} Languages by name, plus the words that imply one. */
 const LANGUAGE_RULES = [
   [/\benglish\b/, 'en'], [/\bfrench\b/, 'fr'], [/\bspanish\b/, 'es'],
-  [/\bkorean\b|\bk[- ]?dramas?\b/, 'ko'], [/\bjapanese\b/, 'ja'],
+  [/\bk(?:orean)?[- ]?dramas?\b|\bkorean\b/, 'ko'], [/\bjapanese\b/, 'ja'],
   [/\bhindi\b|\bbollywood\b/, 'hi'], [/\bitalian\b/, 'it'], [/\bgerman\b/, 'de'],
 ];
 
@@ -155,13 +155,15 @@ const FILLER = new Set(`a an the some something anything thing things one ones
  * show" should not inherit the last pick's 90s filter.
  *
  * @param {unknown} text
- * @param {{ hasServices?: boolean, hasWatchlist?: boolean, now?: Date, assumeType?: 'movie'|'tv', titleAfterLike?: boolean }} [ctx]
+ * @param {{ hasServices?: boolean, hasWatchlist?: boolean, now?: Date, assumeType?: 'movie'|'tv', titleAfterLike?: boolean, servicesByDefault?: boolean }} [ctx]
+ *   `servicesByDefault`: false starts from every service even when the viewer has services saved; "on my
+ *   services" still narrows it. Search uses false: it looks everywhere unless asked not to.
  *   `assumeType`: what to pick when the sentence does not say movie or show (the kind of the title in
  *   "like Succession"). Lengths and moods are read for that kind.
  *   `titleAfterLike`: the words after "like" are known to be a title, so they are cut out whatever they say.
  * @returns {PickerTextRead}
  */
-export function readPickerText(text, { hasServices = false, hasWatchlist = false, now = new Date(), assumeType = 'movie', titleAfterLike = false } = {}) {
+export function readPickerText(text, { hasServices = false, hasWatchlist = false, now = new Date(), assumeType = 'movie', titleAfterLike = false, servicesByDefault = true } = {}) {
   // As typed, to see capitals and quotes; `rest` is the same text in lower case.
   const typed = ` ${cleanPickerText(text).replace(/[’‘]/g, "'").replace(/[“”]/g, '"')} `;
   let rest = typed.toLowerCase();
@@ -201,7 +203,7 @@ export function readPickerText(text, { hasServices = false, hasWatchlist = false
   /** Cut every match out. @param {RegExp} re */
   const takeAll = (re) => { let any = false; while (take(re)) any = true; return any; };
 
-  const options = defaultPickerOptions({ hasServices });
+  const options = defaultPickerOptions({ hasServices: hasServices && servicesByDefault });
   options.mediaType = assumeType;
   /** @type {string[]} */
   const matched = [];
@@ -227,7 +229,8 @@ export function readPickerText(text, { hasServices = false, hasWatchlist = false
   else if (take(/\b(?:a few|few|several|multiple|many|lots of) seasons\b|\blong[- ]running\b/)) format = 'multiSeason';
 
   // Languages, before moods: "k-drama" is Korean and a show, not the Moving chip.
-  const kDrama = /\bk[- ]?dramas?\b/.test(rest);
+  // "Korean drama" is what most people type for a k-drama.
+  const kDrama = /\bk(?:orean)?[- ]?dramas?\b/.test(rest);
   const anime = /\banime\b/.test(rest);
   for (const [re, code] of LANGUAGE_RULES) {
     if (take(re)) { options.language = code; matched.push('language'); break; }
@@ -573,6 +576,7 @@ async function subjectsFromPhrases(phrases, findKeywordIds) {
  * @param {{
  *   hasServices?: boolean,
  *   hasWatchlist?: boolean,
+ *   servicesByDefault?: boolean,
  *   previous?: PickerOptions|null,
  *   askModel?: ((instructions: string, prompt: string, fields: PickerTextField[]) => Promise<unknown>) | null,
  *   findKeywordIds?: ((name: string) => Promise<number[]>) | null,
@@ -582,16 +586,16 @@ async function subjectsFromPhrases(phrases, findKeywordIds) {
  *   and null turns subjects off.
  * @returns {Promise<PickerTextRequest | null>}
  */
-export async function pickerRequestFromText(text, { previous = null, hasServices = false, hasWatchlist = false, askModel = null, findKeywordIds = subjectKeywordIds, findTitle = findPickerTitle } = {}) {
+export async function pickerRequestFromText(text, { previous = null, hasServices = false, hasWatchlist = false, servicesByDefault = true, askModel = null, findKeywordIds = subjectKeywordIds, findTitle = findPickerTitle } = {}) {
   const prompt = cleanPickerText(text);
   if (!prompt) return null;
-  let read = readPickerText(prompt, { hasServices, hasWatchlist, assumeType: previous?.mediaType });
+  let read = readPickerText(prompt, { hasServices, hasWatchlist, servicesByDefault, assumeType: previous?.mediaType });
   // "Like Succession". Never rejects: a title that is not found, or a search
   // that fails, leaves the rest of the sentence standing. For words that may
   // or may not be a title ("like Scary Movie"), the sentence is read both
   // ways and the title's reading is used only when the search finds one.
   const cut = read.like ? read
-    : read.maybeLike ? readPickerText(prompt, { hasServices, hasWatchlist, titleAfterLike: true }) : null;
+    : read.maybeLike ? readPickerText(prompt, { hasServices, hasWatchlist, servicesByDefault, titleAfterLike: true }) : null;
   if (findTitle && cut?.like) {
     const saidType = cut.matched.includes('type');
     const like = await Promise.resolve().then(() => findTitle(/** @type {string} */ (cut.like), saidType ? cut.options.mediaType : null)).catch(() => null);
@@ -599,7 +603,7 @@ export async function pickerRequestFromText(text, { previous = null, hasServices
       // No movie or show said: it is the title's kind, and the sentence is
       // read again for that kind (a show's lengths and moods are not a movie's).
       read = !saidType && like.mediaType !== cut.options.mediaType
-        ? readPickerText(prompt, { hasServices, hasWatchlist, titleAfterLike: true, assumeType: like.mediaType })
+        ? readPickerText(prompt, { hasServices, hasWatchlist, servicesByDefault, titleAfterLike: true, assumeType: like.mediaType })
         : cut;
       read.options.like = like;
       read.matched.push('like');
