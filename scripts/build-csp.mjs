@@ -43,7 +43,7 @@ const DIRECTIVES = [
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self'",
   // tmdb-proxy: the homepage search bar's live results (js/hero-search.js).
-  "connect-src 'self' https://tmdb-proxy.sav-black.workers.dev https://a.theplot.tv https://www.googletagmanager.com https://*.google-analytics.com https://analytics.google.com https://stats.g.doubleclick.net https://www.google.com https://cloudflareinsights.com",
+  "connect-src 'self' https://tmdb-proxy.sav-black.workers.dev https://a.theplot.tv https://www.googletagmanager.com https://*.google-analytics.com https://analytics.google.com https://stats.g.doubleclick.net https://www.google.com",
   // youtube-nocookie and i.ytimg: official trailer posters and click-to-load
   // embeds on title pages, and the trailer player on What's On articles
   // (supabase/functions/marketing-feed/index.ts).
@@ -55,13 +55,13 @@ const DIRECTIVES = [
 ];
 
 // Script hosts. No 'unsafe-inline': inline blocks are admitted by hash only.
-// static.cloudflareinsights.com is the beacon Cloudflare injects as an
-// external <script src>, so a host entry covers it.
+// Cloudflare Web Analytics is switched off for theplot.tv (SUH-677 item 9), so
+// its beacon (static.cloudflareinsights.com) is not allowed. Switching it back
+// on needs that host here and in connect-src (cloudflareinsights.com) again.
 const SCRIPT_HOSTS = [
   "'self'",
   'https://a.theplot.tv',
   'https://www.googletagmanager.com',
-  'https://static.cloudflareinsights.com',
 ];
 
 /**
