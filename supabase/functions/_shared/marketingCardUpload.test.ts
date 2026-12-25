@@ -115,6 +115,21 @@ Deno.test('refuses unsupported types, bad names, empty and oversized bodies', as
   assertEquals(big.status, 413);
 });
 
+Deno.test('refuses a declared Content-Length over the cap without reading the body', async () => {
+  const req = new Request('https://example.test/marketing-card-upload?name=frostbite-landscape.jpg', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${SECRET}`,
+      'Content-Type': 'image/jpeg',
+      'Content-Length': String(5 * 1024 * 1024 + 1),
+    },
+    body: new Blob([jpeg]),
+  });
+  const res = await handle(req);
+  assertEquals(res.status, 413);
+  assertEquals(req.bodyUsed, false);
+});
+
 Deno.test('uploads under alix/<date>/ by default and returns the public URL', async () => {
   const calls: { path: string; type: string; bytes: number }[] = [];
   const res = await handle(post({ name: 'frostbite-landscape.jpg' }), (path, body, type) => {
