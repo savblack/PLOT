@@ -452,6 +452,8 @@ var COMMON = {
     termsOfService: "Terms of Service",
     loading: "Loading\u2026"
 };
+// packages/core/availability.js
+var HIDDEN_PROVIDER_IDS = /* @__PURE__ */ new Set([1898]);
 // Length rules for the <title> and meta description of the public pages
 // (title-page, marketing-feed). Search engines cut a title near 60 characters
 // and a description near 160, and site audits flag anything past those as
@@ -572,10 +574,36 @@ const AD_TIER = /\s+(?:free|standard|basic|premium)?\s*with\s+ads$/i;
 // has an arrow, so every pill looks the same.
 // `withAds` marks TMDB's ad-supported bucket; an ad tier's own name sets it too.
 // The data-* attributes are read by the click event in apps/website/title-page.js.
-const provChip = (p, region, withAds = false) => {
+// What a pill reads: the plain name, and whether "with ads" goes beside it.
+const provLabel = (p, withAds = false) => {
     const fullName = String(p.provider_name || '');
     const name = fullName.replace(AD_TIER, '').trim() || fullName;
-    const ads = withAds || name !== fullName;
+    return { name, ads: withAds || name !== fullName };
+};
+// One pill per label within a row. TMDB can list two providers that read the
+// same once the ad tier is stripped: in the US it lists "Amazon Prime Video
+// with Ads" and "Amazon Prime Video Free with Ads" as separate providers, and
+// both became "Amazon Prime Video with ads" (seen twice on 2026-12-25). The
+// first one stays, unless a later one has a sign-up link and it does not.
+const dedupeByLabel = (arr, region, adIds = new Set()) => {
+    const out = [];
+    const at = new Map();
+    for (const p of arr) {
+        const { name, ads } = provLabel(p, adIds.has(p.provider_id));
+        const key = `${name.toLowerCase()}|${ads}`;
+        const i = at.get(key);
+        if (i === undefined) {
+            at.set(key, out.length);
+            out.push(p);
+        }
+        else if (!signupLinkFor({ offer: out[i], region }) && signupLinkFor({ offer: p, region })) {
+            out[i] = p;
+        }
+    }
+    return out;
+};
+const provChip = (p, region, withAds = false) => {
+    const { name, ads } = provLabel(p, withAds);
     const logo = img(p.logo_path, 'w45') ? `<img src="${esc(img(p.logo_path, 'w45'))}" alt="" loading="lazy">` : '';
     const tier = ads ? ' <span class="prov-tier">with ads</span>' : '';
     const signup = signupLinkFor({ offer: p, region });
@@ -627,12 +655,15 @@ export function renderTitlePage(data, type, id, slug, region, footerHtml, keepIn
         ? (data.runtime ? `${Math.floor(data.runtime / 60)}h ${data.runtime % 60}m` : '')
         : (data.number_of_seasons ? `${data.number_of_seasons} season${data.number_of_seasons === 1 ? '' : 's'}` : '');
     // ── Where to watch (region) ──
-    const regionData = data['watch/providers']?.results?.[region] || {};
-    const streaming = dedupe([...(regionData.flatrate || []), ...(regionData.free || []), ...(regionData.ads || [])]);
-    const rentBuy = dedupe([...(regionData.rent || []), ...(regionData.buy || [])]);
+    // The providers the apps' Where to watch leaves out (HIDDEN_PROVIDER_IDS in
+    // packages/core/availability.js, e.g. Amazon MX Player) are left out here too.
+    const regionRaw = data['watch/providers']?.results?.[region] || {};
+    const regionData = Object.fromEntries(Object.entries(regionRaw).map(([key, list]) => [key, Array.isArray(list) ? list.filter((p) => !HIDDEN_PROVIDER_IDS.has(p?.provider_id)) : list]));
     // Ad-supported only: a service also listed as a subscription keeps the plain pill.
     const paidIds = new Set([...(regionData.flatrate || []), ...(regionData.free || [])].map((p) => p?.provider_id));
     const adIds = new Set((regionData.ads || []).map((p) => p?.provider_id).filter((pid) => !paidIds.has(pid)));
+    const streaming = dedupeByLabel(dedupe([...(regionData.flatrate || []), ...(regionData.free || []), ...(regionData.ads || [])]), region, adIds);
+    const rentBuy = dedupeByLabel(dedupe([...(regionData.rent || []), ...(regionData.buy || [])]), region);
     // Indexable only when the title is on the keep-list AND the adult rule
     // (adultTitleReason, above) clears it. Both renderers decide it here.
     const indexable = keepIndexed === true && !isAdult;

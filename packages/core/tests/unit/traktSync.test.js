@@ -3,9 +3,11 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 
 import { traktSyncCounts, traktSyncSummary, traktLastSyncedLine, traktSyncFailed } from '../../traktSync.js';
+import { simklSyncCounts, simklSyncSummary, simklSyncFailed } from '../../simklSync.js';
 import { configure } from '../../config.js';
 import { FREE_PLAN } from '../../copy/freePlan.js';
-import { FAILED_ACTIONS } from '../../actionFailures.js';
+import { FAILED_ACTIONS, reportActionFailure } from '../../actionFailures.js';
+import { on, NOTICE_EVENT } from '../../events.js';
 
 test.afterEach(() => configure({ onActionFailed: undefined }));
 
@@ -40,6 +42,47 @@ test('a read-only refusal shows the free-plan sentence and is reported once as a
   assert.equal('message' in seen[0], false);
 });
 
+const readOnlyError = () => Object.assign(new Error('read-only'), { status: 403, code: 'screen_read_only' });
+
+// The sentence shows beside the button; the shared toast would say it again.
+test('a refused sync shows the read-only sentence once, not also as a toast', () => {
+  configure({ onActionFailed: () => {} });
+  const notices = [];
+  const stop = on(NOTICE_EVENT, (payload) => notices.push(payload.message));
+  try {
+    assert.equal(traktSyncFailed(readOnlyError()), FREE_PLAN.readOnly.screen);
+    assert.equal(simklSyncFailed(readOnlyError()), FREE_PLAN.readOnly.screen);
+    assert.deepEqual(notices, []);
+    // Every other write still raises the toast.
+    reportActionFailure(FAILED_ACTIONS.INTEGRATION_SYNC, readOnlyError());
+    assert.deepEqual(notices, [FREE_PLAN.readOnly.screen]);
+  } finally { stop(); }
+});
+
+test('notice: false never reaches the analytics payload', () => {
+  const seen = [];
+  configure({ onActionFailed: (props) => seen.push(props) });
+  reportActionFailure(FAILED_ACTIONS.INTEGRATION_SYNC, readOnlyError(), { source: 'trakt', notice: false });
+  assert.equal('notice' in seen[0], false);
+});
+
+test('a failed Simkl sync is reported once as action_failed with source simkl', () => {
+  const seen = [];
+  configure({ onActionFailed: (props) => seen.push(props) });
+  assert.equal(simklSyncFailed(Object.assign(new Error('Simkl is not connected'), { status: 404 })), 'Simkl is not connected');
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].action, FAILED_ACTIONS.INTEGRATION_SYNC);
+  assert.equal(seen[0].source, 'simkl');
+  assert.equal(seen[0].http_status, 404);
+  assert.equal('message' in seen[0], false);
+});
+
+test('simklSyncSummary reads the sync answer, missing counts as 0', () => {
+  assert.deepEqual(simklSyncCounts(null), { imported: 0, already: 0, pushed: 0 });
+  assert.equal(simklSyncSummary({ importedCount: 2, alreadyCount: 1, pushedCount: 0 }),
+    '2 titles added to Plot, 1 already in your history. 0 Plot titles sent to Simkl.');
+});
+
 test('any other failure shows its own message', () => {
   configure({ onActionFailed: () => {} });
   assert.equal(traktSyncFailed(Object.assign(new Error('Trakt is not connected'), { status: 404 })), 'Trakt is not connected');
@@ -47,8 +90,9 @@ test('any other failure shows its own message', () => {
 
 // Sync now is pressed by a person. Nothing in either app may start it on a
 // timer or on load (Supabase free plan: no scheduled database load).
-test('neither Trakt hook calls sync on its own', () => {
-  for (const path of ['../../../../apps/web/src/hooks/useTraktSync.js', '../../../../apps/mobile/hooks/useTraktSync.ts']) {
+test('neither Trakt nor Simkl hook calls sync on its own', () => {
+  for (const path of ['../../../../apps/web/src/hooks/useTraktSync.js', '../../../../apps/mobile/hooks/useTraktSync.ts',
+    '../../../../apps/web/src/hooks/useSimklSync.js', '../../../../apps/mobile/hooks/useSimklSync.ts']) {
     const source = readFileSync(new URL(path, import.meta.url), 'utf8');
     assert.doesNotMatch(source, /setInterval|setTimeout/, path);
     assert.doesNotMatch(source, /useEffect\([^)]*\bsync\(/, path);

@@ -1,10 +1,12 @@
 import { useCallback, useState } from 'react';
 import { supabase } from '@plot/core/supabase.js';
 import { callAuthenticatedFunction } from '@plot/core/functions.js';
+import { friendlyPremiumError } from '@plot/core/premium.js';
 import { getConfig } from '@plot/core/config.js';
 import { emit, HISTORY_CHANGED_EVENT } from '@plot/core/events.js';
 import { track, EVENTS } from '../lib/analytics.js';
 import { createSimklState, getSimklCallbackUrl, redirectToExternal } from '../utils/redirects.js';
+import { simklSyncCounts, simklSyncFailed } from '@plot/core/simklSync.js';
 
 async function callSimkl(action, body = {}) {
   const { data: { session } } = await supabase.auth.getSession();
@@ -39,16 +41,19 @@ export function useSimklSync(userId) {
     } catch (e) { setError(e.message); return false; }
   }, []);
 
+  // Sync now: only when the person presses it, never on a timer. Simkl has
+  // one sync, so the import page's button and Settings' both run this.
   const importHistory = useCallback(async () => {
     setSyncing(true); setError(null);
     try {
       const result = await callSimkl('sync');
-      if (result?.importedCount) emit(HISTORY_CHANGED_EVENT);
-      track(EVENTS.SIMKL_SYNCED, { imported: result?.importedCount || 0, pushed: result?.pushedCount || 0 });
+      const { imported, pushed } = simklSyncCounts(result);
+      if (imported) emit(HISTORY_CHANGED_EVENT);
+      track(EVENTS.SIMKL_SYNCED, { imported, pushed });
       await loadIntegration();
       return result;
     } catch (e) {
-      setError(e.message); return null;
+      setError(friendlyPremiumError(simklSyncFailed(e))); return null;
     } finally { setSyncing(false); }
   }, [loadIntegration]);
 

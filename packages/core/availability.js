@@ -9,8 +9,9 @@ const OFFER_TYPES = {
 // Providers Where to watch leaves out. 1898 is Amazon MX Player (from TMDB's
 // /watch/providers lists, 2026-12-04): a separate free Amazon app that sat
 // beside the Prime Video chips and read as one of them. Savannah asked for it
-// to go on 2026-12-04.
-const HIDDEN_PROVIDER_IDS = new Set([1898]);
+// to go on 2026-12-04. The public title page hides the same ones: this list is
+// bundled into supabase/functions/_shared/signupLinks.generated.js.
+export const HIDDEN_PROVIDER_IDS = new Set([1898]);
 
 /**
  * Convert TMDB's region bucket into explicit offers. TMDB verifies availability

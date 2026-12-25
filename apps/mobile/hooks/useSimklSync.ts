@@ -3,6 +3,8 @@ import { Linking } from 'react-native';
 import { supabase } from '../lib/supabase';
 import { callAuthenticatedFunction } from '@plot/core/functions.js';
 import { getConfig } from '@plot/core/config.js';
+import { friendlyPremiumError } from '@plot/core/premium.js';
+import { simklSyncCounts, simklSyncFailed } from '@plot/core/simklSync.js';
 import { emit, HISTORY_CHANGED_EVENT, MEDIA_INTEGRATION_CHANGED_EVENT, on } from '@plot/core/events.js';
 import { readStorage, removeStorage, writeStorage } from '../lib/storage';
 import { track, EVENTS } from '../lib/analytics';
@@ -54,15 +56,18 @@ export function useSimklSync(userId: string | null | undefined) {
     } catch (e) { setError((e as Error).message); }
   }, []);
 
+  // Sync now: only when the person presses it, never on a timer. Simkl has
+  // one sync, so the import sheet's button and Settings' both run this.
   const importHistory = useCallback(async () => {
     setSyncing(true); setError(null);
     try {
       const result = await callSimkl('sync');
-      if (result?.importedCount) emit(HISTORY_CHANGED_EVENT);
-      track(EVENTS.SIMKL_SYNCED, { imported: result?.importedCount || 0, pushed: result?.pushedCount || 0 });
+      const { imported, pushed } = simklSyncCounts(result);
+      if (imported) emit(HISTORY_CHANGED_EVENT);
+      track(EVENTS.SIMKL_SYNCED, { imported, pushed });
       await loadIntegration();
       return result;
-    } catch (e) { setError((e as Error).message); return null; }
+    } catch (e) { setError(friendlyPremiumError(simklSyncFailed(e))); return null; }
     finally { setSyncing(false); }
   }, [loadIntegration]);
 

@@ -58,13 +58,25 @@ export function traktLastSyncedLine(lastSyncAt) {
 }
 
 /**
- * A sync that failed: report it once (action_failed, action integration_sync,
- * source trakt) and return the sentence to show. A sync refused because
- * movies and TV are read-only on the free plan shows that plan's sentence.
+ * A connected account's Sync now that failed: report it once (action_failed,
+ * action integration_sync, `source` the account) and return the sentence to
+ * show beside the button. A sync refused because movies and TV are read-only
+ * on the free plan shows that plan's sentence there, and only there: the
+ * shared read-only toast is skipped, or the same sentence showed twice.
+ * @param {'trakt' | 'simkl'} source
+ * @param {any} error what callAuthenticatedFunction threw
+ * @returns {string}
+ */
+export function integrationSyncFailed(source, error) {
+  reportActionFailure(FAILED_ACTIONS.INTEGRATION_SYNC, error, { source, notice: false });
+  return readOnlyRefusalMessage(error) || String(error?.message || '');
+}
+
+/**
+ * A Trakt sync that failed (see integrationSyncFailed).
  * @param {any} error what callAuthenticatedFunction threw
  * @returns {string}
  */
 export function traktSyncFailed(error) {
-  reportActionFailure(FAILED_ACTIONS.INTEGRATION_SYNC, error, { source: 'trakt' });
-  return readOnlyRefusalMessage(error) || String(error?.message || '');
+  return integrationSyncFailed('trakt', error);
 }

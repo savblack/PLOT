@@ -12,6 +12,7 @@ import { importJobActive, importJobFinished, importJobStatusLine, importSourceNa
 import { IMPORT_ENTRY_POINTS } from '@plot/core/importPipeline.js';
 import { TRACKING } from '@plot/core/copy/tracking.js';
 import { traktLastSyncedLine, traktSyncSummary } from '@plot/core/traktSync.js';
+import { simklSyncSummary } from '@plot/core/simklSync.js';
 import { SETTINGS_VIEW } from '../copy/settingsView.js';
 import { COMMON } from '../copy/common.js';
 import { IMPORT_JOBS } from '../copy/importJobs.js';
@@ -136,11 +137,13 @@ function SourceDetail({ src, integration, jobs, current, connection, tracking, s
     tracking.control(integration.id, connection?.automatic_enabled ? 'disable_automatic' : 'enable_automatic');
   };
   const connected = src.lane === 'connect' && integration?.status === 'active';
-  const traktSync = src.id === 'trakt' && connected ? start.accounts.trakt : null;
+  // Trakt and Simkl both have Sync now; the sheet treats them the same.
+  const accountSync = connected && (src.id === 'trakt' || src.id === 'simkl') ? start.accounts[src.id] : null;
+  const syncSummary = src.id === 'simkl' ? simklSyncSummary : traktSyncSummary;
   const [syncResult, setSyncResult] = useState(null);
-  const syncTrakt = async () => {
+  const syncAccount = async () => {
     setSyncResult(null);
-    const result = await traktSync?.sync();
+    const result = await accountSync?.sync();
     if (result && !result.queued) setSyncResult(result);
   };
   // Until the server list arrives the picker says it is loading, so "Needs a
@@ -169,23 +172,23 @@ function SourceDetail({ src, integration, jobs, current, connection, tracking, s
         {/* TMDB keeps no connection, so it is never "connected": offer the sign-in again. */}
         {/* Read-only on their free plan: an import would be refused, so none is offered. */}
         {readOnly && <ReadOnlyLine className="ss-foot" text={FREE_PLAN.readOnly.screen} />}
-        {/* Trakt: Sync now is the everyday action (new watches and the
-            watchlist, only when pressed), so it is the sheet's one primary.
-            The full background import sits beside it as the secondary. */}
-        {!readOnly && traktSync && (
+        {/* Trakt and Simkl: Sync now is the everyday action (only when
+            pressed), so it is the sheet's one primary. The full background
+            import sits beside it as the secondary. */}
+        {!readOnly && accountSync && (
           <div className="ss-action">
             <div className="ss-action-row">
-              <button type="button" className="btn btn-primary" disabled={!!status.active || traktSync.syncing} onClick={syncTrakt}>
-                {traktSync.syncing ? COMMON.syncing : SETTINGS_VIEW.integrations.syncNow}
+              <button type="button" className="btn btn-primary" disabled={!!status.active || accountSync.syncing} onClick={syncAccount}>
+                {accountSync.syncing ? COMMON.syncing : SETTINGS_VIEW.integrations.syncNow}
               </button>
-              <button type="button" className="btn btn-secondary" disabled={!!status.active || traktSync.syncing} onClick={onImport}>{T.importHistory}</button>
+              <button type="button" className="btn btn-secondary" disabled={!!status.active || accountSync.syncing} onClick={onImport}>{T.importHistory}</button>
             </div>
-            <p className="ss-hint">{traktLastSyncedLine(traktSync.integration?.last_sync_at)}</p>
-            <p className="ss-hint" role="status">{syncResult ? traktSyncSummary(syncResult) : null}</p>
-            {traktSync.error && <p className="isp-error" role="alert">{traktSync.error}</p>}
+            <p className="ss-hint">{traktLastSyncedLine(accountSync.integration?.last_sync_at)}</p>
+            <p className="ss-hint" role="status">{syncResult ? syncSummary(syncResult) : null}</p>
+            {accountSync.error && <p className="isp-error" role="alert">{accountSync.error}</p>}
           </div>
         )}
-        {!readOnly && !traktSync && (connected || src.lane === 'upload' || src.id === 'tmdb') && (
+        {!readOnly && !accountSync && (connected || src.lane === 'upload' || src.id === 'tmdb') && (
           <div className="ss-action">
             {connected ? (
               <button type="button" className="btn btn-primary" disabled={!!status.active || (plex && !plex.selected)} onClick={onImport}>
