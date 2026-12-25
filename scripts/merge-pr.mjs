@@ -71,7 +71,13 @@ export function hasSkipToken(text) {
  * the commit on main always starts CI and the deploy workflows.
  */
 export function squashMessage(pr) {
-  const clean = (t) => String(t || '').replace(SKIP_TOKENS, '').replace(/[ \t]+$/gm, '').trim();
+  // Repeat until nothing changes: a token wrapped in another ("[skip [skip ci]ci]")
+  // would otherwise rebuild itself after one pass.
+  const clean = (t) => {
+    let text = String(t || '');
+    for (let before = null; before !== text;) { before = text; text = text.replace(SKIP_TOKENS, ''); }
+    return text.replace(/[ \t]+$/gm, '').trim();
+  };
   return { commit_title: `${clean(pr.title)} (#${pr.number})`, commit_message: clean(pr.body) };
 }
 

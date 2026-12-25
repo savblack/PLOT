@@ -126,3 +126,9 @@ test('a merge before CI passed on the last commit is reported', () => {
   assert.match(auditMerge([merged], MERGE, [{ ...ci, conclusion: 'failure' }, ci], REPO), /merged before CI passed/);
   assert.match(auditMerge([merged], MERGE, [{ ...ci, status: 'in_progress', conclusion: null }], REPO), /merged before CI passed/);
 });
+
+test('squashMessage removes skip tokens nested inside other tokens', () => {
+  const msg = squashMessage({ number: 7, title: 'fix: a [skip [skip ci]ci]', body: 'notes skip-checks: skip-checks: truetrue [ci [no ci]skip]' });
+  assert.equal(hasSkipToken(msg.commit_title), false);
+  assert.equal(hasSkipToken(msg.commit_message), false);
+});
