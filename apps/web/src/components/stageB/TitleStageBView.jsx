@@ -223,7 +223,6 @@ function ProviderChip({ offer, yours = false, logo, link, onSignup }) {
       <span className="tb-provider-mark">{src ? <img src={src} alt="" loading="lazy" /> : <span aria-hidden="true">{offer.providerName.charAt(0).toUpperCase()}</span>}</span>
       <span>{offer.providerName}</span>
       {yours && <span className="tb-provider-note">{T.included}</span>}
-      {link && <Icon name="arrowRight" size={12} />}
     </>
   );
   const className = `tb-provider${yours ? ' tb-provider--yours' : ''}`;

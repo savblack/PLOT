@@ -24,11 +24,14 @@ posthog.init('phc_uS3JEJC7s6T2WdsQToCZA3eRjLNakgc3EF3YPbza9Q6U',{api_host:'https
 // missing flag, blocked request, or still-loading PostHog leaves test UI hidden.
 posthog.onFeatureFlags(function(){document.body.classList.toggle('cta-test-enabled',posthog.getFeatureFlag('title_page_cta_experiment')==='test');});
 document.addEventListener('click',function(ev){var a=ev.target&&ev.target.closest&&ev.target.closest('a[href*="app.theplot.tv/"]');if(!a)return;var path;try{path=new URL(a.href).pathname;}catch(e){return;}var action=path.indexOf('/signup')===0?'signup_cta_clicked':path.indexOf('/login')===0?'login_click':path.indexOf('/save')===0?'save_cta_clicked':null;if(!action)return;posthog.capture(action,{placement:a.getAttribute('data-cta')||'title_page',source:'title_page'});},true);
-/* A Where to watch pill that is an affiliate sign-up link was clicked (only
-   services in packages/core/signupLinks.js are links). The same event and
-   properties as the app's pop-up (signupLinkClickProps there), plus source,
-   so one chart counts both. The page URL is /movie|tv/<slug>-<tmdb id>. */
-document.addEventListener('click',function(ev){var a=ev.target&&ev.target.closest&&ev.target.closest('a.prov-link[data-signup-service]');if(!a)return;var m=/^\/(movie|tv)\/.*?(\d+)$/.exec(location.pathname);posthog.capture('signup_link_clicked',{service:a.getAttribute('data-signup-service')||'',provider_id:Number(a.getAttribute('data-provider-id'))||null,tmdb_id:m?Number(m[2]):null,media_type:m?m[1]:null,region:a.getAttribute('data-region')||null,source:'title_page'});},true);
+/* Someone pressed Continue in the pop-up an affiliate pill opens (only
+   services in packages/core/signupLinks.js are links; the pop-up is wired at
+   the end of this file). Like the app, it counts the visitor leaving, not the
+   pill click. Where the pop-up cannot open (an old browser, or a page cached
+   before it existed) the pill is a plain link and its click counts instead.
+   The same event and properties as the app (signupLinkClickProps there), plus
+   source, so one chart counts both. The page URL is /movie|tv/<slug>-<tmdb id>. */
+document.addEventListener('click',function(ev){var d=document.getElementById('leave-dialog');var sel=d&&typeof d.showModal==='function'?'a.leave-go[data-signup-service]':'a.prov-link[data-signup-service]';var a=ev.target&&ev.target.closest&&ev.target.closest(sel);if(!a)return;var m=/^\/(movie|tv)\/.*?(\d+)$/.exec(location.pathname);posthog.capture('signup_link_clicked',{service:a.getAttribute('data-signup-service')||'',provider_id:Number(a.getAttribute('data-provider-id'))||null,tmdb_id:m?Number(m[2]):null,media_type:m?m[1]:null,region:a.getAttribute('data-region')||null,source:'title_page'});},true);
 /* Forward this visit's real acquisition params onto the app links, so a
    visitor who arrived here from social or search keeps their true source
    across the hop. Mirrors forwardAttribution in apps/website/js/config.js.
@@ -99,3 +102,40 @@ document.addEventListener('click', function (event) {
   iframe.allowFullscreen = true;
   button.replaceWith(iframe);
 });
+
+/* An affiliate pill asks before it leaves Plot: a pop-up with the commission
+   note and Continue or Cancel (supabase/functions/title-page leaveDialog, the
+   same words as the apps). The native dialog keeps focus inside and closes on
+   Escape; focus goes back to the pill. Continue is a real link to the pill's
+   address, so it opens in a new tab as the pill did. */
+(function () {
+  var dialog = document.getElementById('leave-dialog');
+  if (!dialog || typeof dialog.showModal !== 'function') return;
+  var title = document.getElementById('leave-title');
+  var go = dialog.querySelector('.leave-go');
+  var cancel = dialog.querySelector('.leave-cancel');
+  var opener = null;
+  var COPY = ['data-signup-service', 'data-provider-id', 'data-region'];
+  document.addEventListener('click', function (event) {
+    var pill = event.target && event.target.closest && event.target.closest('a.prov-link[data-leave-title]');
+    if (!pill) return;
+    event.preventDefault();
+    opener = pill;
+    title.textContent = pill.getAttribute('data-leave-title');
+    go.href = pill.href;
+    COPY.forEach(function (name) { go.setAttribute(name, pill.getAttribute(name) || ''); });
+    dialog.showModal();
+    cancel.focus();
+  });
+  cancel.addEventListener('click', function () { dialog.close(); });
+  // The link opens its tab first; the pop-up closes after.
+  go.addEventListener('click', function () { setTimeout(function () { dialog.close(); }, 0); });
+  // A click on the dimmed page around the pop-up closes it (the dialog's own
+  // padding is the dialog too, so check where the click landed).
+  dialog.addEventListener('click', function (event) {
+    if (event.target !== dialog) return;
+    var box = dialog.getBoundingClientRect();
+    if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) dialog.close();
+  });
+  dialog.addEventListener('close', function () { if (opener) opener.focus(); opener = null; });
+})();

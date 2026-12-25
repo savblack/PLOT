@@ -227,7 +227,6 @@ function ProviderChip({ offer, yours, watch, styles, colors }: Common & { offer:
       </View>
       <Text style={styles.providerName} numberOfLines={1}>{offer.providerName}</Text>
       {yours ? <Text style={styles.providerNote} numberOfLines={1}>{T.included}</Text> : null}
-      {link ? <Icon name="arrowRight" size={12} color={colors.textPrimary} /> : null}
     </>
   );
   const chip = [styles.provider, yours && styles.providerYours];

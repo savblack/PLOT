@@ -194,8 +194,9 @@ export const EVENTS = Object.freeze({
   // search_request_record. The draw that follows is tonight_picks_drawn.
   TONIGHT_REQUEST_DESCRIBED: 'tonight_request_described',
   WATCH_LINK_CLICKED: 'watch_link_clicked',
-  // An affiliate "Sign up for <service>" link in Where to watch was tapped
-  // (core/signupLinks.js). Properties: signupLinkClickProps.
+  // Continue in the "Leaving Plot for <service>" pop-up an affiliate Where to
+  // watch chip opens (core/signupLinks.js, copy/affiliateLeave.js). Properties:
+  // signupLinkClickProps.
   SIGNUP_LINK_CLICKED: 'signup_link_clicked',
   // Engagement — the high-value product actions worth naming. Autocapture
   // (web only) backstops the long tail of raw clicks; these are the ones we

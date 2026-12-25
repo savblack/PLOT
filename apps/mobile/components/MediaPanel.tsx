@@ -57,6 +57,7 @@ import {
   isSeriesComplete,
 } from '@plot/core/watchingProgress.js';
 import { MEDIA_PANEL } from '@plot/core/copy/mediaPanel.js';
+import { AFFILIATE_LEAVE } from '@plot/core/copy/affiliateLeave.js';
 import { fallbackEpisodeRuntime, showTimeLeft, timeLeftCaption } from '@plot/core/timeLeft.js';
 import { displayPosterPath } from '@plot/core/artwork.js';
 import { useUserArtwork } from '@plot/core/useUserArtwork.js';
@@ -1253,21 +1254,21 @@ export default function MediaPanel({ itemId, itemType, onClose }: MediaPanelProp
   const audienceScore = audienceScoreFromDetails(details);
   const hasWatchOffers = whereToWatch.streaming.length > 0 || whereToWatch.rentBuy.length > 0 || whereToWatch.inCinemas;
   // A chip for a service with an affiliate program (core/signupLinks.js)
-  // opens a "Sign up for <service>" pop-up in place of the JustWatch page,
-  // with "Open <service>" beside Sign up for people who already have it
-  // (mirrors web).
+  // asks before leaving Plot, with the commission note (copy/affiliateLeave.js),
+  // in place of the JustWatch page, and offers "Open <service>" beside Continue
+  // for people who already have it.
   const openOfferChip = async (p: { provider_id?: number; provider_name?: string; offerType?: string; providerUrl?: string | null }) => {
     const link = signupLinkFor({ offer: p, region: whereToWatch.region });
     if (!link) { openWatchLink(p); return; }
     const canOpen = !!buildWatchLink({ providerUrl: p.providerUrl, justwatchLink: whereToWatch.justwatchLink })?.url;
-    const prompt = { title: MEDIA_PANEL.signUpTitle(link.service, link.via), message: MEDIA_PANEL.signUpMessage(title, link.service, link.via) };
+    const prompt = { title: AFFILIATE_LEAVE.title(link.opens), message: AFFILIATE_LEAVE.message };
     let signUp: boolean;
     if (canOpen) {
-      const picked = await choose({ ...prompt, options: [{ label: MEDIA_PANEL.signUpConfirm }, { label: MEDIA_PANEL.signUpOpen(link.opens) }] });
+      const picked = await choose({ ...prompt, options: [{ label: COMMON.continue }, { label: MEDIA_PANEL.signUpOpen(link.opens) }] });
       if (picked === 1) { openWatchLink(p); return; }
       signUp = picked === 0;
     } else {
-      signUp = await confirm({ ...prompt, confirmLabel: MEDIA_PANEL.signUpConfirm });
+      signUp = await confirm({ ...prompt, confirmLabel: COMMON.continue });
     }
     if (!signUp) return;
     track(EVENTS.SIGNUP_LINK_CLICKED, signupLinkClickProps({ link, tmdbId: itemId, mediaType: itemType, region: whereToWatch.region }));

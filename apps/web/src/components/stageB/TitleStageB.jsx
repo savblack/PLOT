@@ -26,6 +26,8 @@ import {
 import { usePrivateNoteEditor } from '@plot/core/usePrivateNoteEditor.js';
 import { TITLE_STAGE_B } from '@plot/core/copy/titleStageB.js';
 import { MEDIA_PANEL } from '../../copy/mediaPanel.js';
+import { COMMON } from '../../copy/common.js';
+import { AFFILIATE_LEAVE } from '@plot/core/copy/affiliateLeave.js';
 import { useApp } from '../../hooks/useApp.js';
 import { useEscapeToClose } from '../../hooks/useEscapeToClose.js';
 import { useShareTitle } from '../../hooks/useShareTitle.js';
@@ -474,9 +476,9 @@ export default function TitleStageB({ itemId, itemType, initialListOpen = false,
 
       {signup && (
         <ConfirmModal
-          title={MEDIA_PANEL.signUpTitle(signup.link.service, signup.link.via)}
-          message={MEDIA_PANEL.signUpMessage(name, signup.link.service, signup.link.via)}
-          confirmLabel={MEDIA_PANEL.signUpConfirm}
+          title={AFFILIATE_LEAVE.title(signup.link.opens)}
+          message={AFFILIATE_LEAVE.message}
+          confirmLabel={COMMON.continue}
           onConfirm={() => {
             track(EVENTS.SIGNUP_LINK_CLICKED, signupLinkClickProps({ link: signup.link, tmdbId: itemId, mediaType: itemType, region: watch.region }));
             window.open(signup.link.url, '_blank', 'noopener');

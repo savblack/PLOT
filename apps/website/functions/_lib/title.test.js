@@ -1162,7 +1162,7 @@ test('viewing options are plain labels, never links to TMDB, and Save stays the 
   });
   assert.match(html, /<span class="prov"><span>Example<\/span><\/span>/);
   assert.match(html, /<span class="prov"><span>Example Store<\/span><\/span>/);
-  assert.doesNotMatch(html, /prov-link|themoviedb\.org\/movie\/1421903\/watch|Watch on|commission/);
+  assert.doesNotMatch(html, /prov-link|themoviedb\.org\/movie\/1421903\/watch|Watch on|commission|leave-dialog/);
   assert.match(html, /<a class="cta" href="[^"]+" data-cta="title_save">/);
 });
 
@@ -1196,13 +1196,18 @@ test('only a service with an approved affiliate link is a link, and it goes to t
     ],
     buy: [{ provider_id: 10, provider_name: 'Amazon Video', logo_path: null }],
   });
-  assert.match(html, /<a class="prov prov-link" href="https:\/\/www\.amazon\.com\/prime\?tag=theplot0f-20" target="_blank" rel="noopener nofollow sponsored" data-signup-service="Prime Video" data-provider-id="9" data-region="US"><span>Amazon Prime Video<\/span>/);
+  assert.match(html, /<a class="prov prov-link" href="https:\/\/www\.amazon\.com\/prime\?tag=theplot0f-20" target="_blank" rel="noopener nofollow sponsored" aria-haspopup="dialog" data-leave-title="Leaving Plot for Prime Video" data-signup-service="Prime Video" data-provider-id="9" data-region="US"><span>Amazon Prime Video<\/span><\/a>/);
   // An add-on channel goes to the add-on storefront, and the store pill is a link too.
   assert.match(html, /href="https:\/\/www\.amazon\.com\/gp\/video\/storefront\/subscription\/default\?tag=theplot0f-20"[^>]*data-signup-service="Example Plus"/);
   assert.equal(html.match(/class="prov prov-link"/g).length, 3);
-  assert.match(html, /\(opens in a new tab\)/);
-  // No commission line on the page (Savannah, 2026-12-13); the Terms carry the disclosure.
-  assert.doesNotMatch(html, /commission/);
+  // No pill has an arrow; every pill is the same shape.
+  assert.doesNotMatch(html, /prov-out/);
+  // The disclosure is in the pop-up a pill opens, once per page, not under the card (Savannah, 24 Dec 2026).
+  assert.equal(html.match(/<dialog class="leave" id="leave-dialog"/g).length, 1);
+  assert.match(html, /<p class="leave-msg" id="leave-msg">Plot may earn a commission if you sign up\. It doesn’t change the price you pay\.<\/p>/);
+  assert.match(html, /<button type="button" class="leave-cancel">Cancel<\/button>/);
+  assert.match(html, /<a class="cta leave-go" href="#" target="_blank" rel="noopener nofollow sponsored">Continue<span class="sr-only"> \(opens in a new tab\)<\/span><\/a>/);
+  assert.match(html, /<span class="src">Availability from JustWatch via TMDB\. Changes over time\.<\/span>/);
   // Every service is still listed, in TMDB's order; the one without a program stays a label.
   assert.match(html, /Amazon Prime Video<.*<span class="prov"><span>Example<\/span><\/span>.*Example Plus Amazon Channel</s);
   assert.doesNotMatch(html, /themoviedb\.org\/movie\/1421903\/watch/);
@@ -1211,7 +1216,7 @@ test('only a service with an approved affiliate link is a link, and it goes to t
 test('no affiliate link where no program covers the region', async () => {
   const html = await render({ flatrate: [{ provider_id: 9, provider_name: 'Amazon Prime Video', logo_path: null }] }, 'DE');
   assert.match(html, /<span class="prov"><span>Amazon Prime Video<\/span><\/span>/);
-  assert.doesNotMatch(html, /prov-link|commission/);
+  assert.doesNotMatch(html, /prov-link|commission|leave-dialog/);
 });
 
 test('affiliate links do not change the adult rule: an adult title is still noindex', async () => {
