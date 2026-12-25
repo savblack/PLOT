@@ -153,6 +153,60 @@ nothing else could be cut without removing a check: CI on pull requests is one j
 whose biggest steps are the Playwright smoke tests (about 2 minutes) and lint
 (about 1).
 
+### Cut on 2026-12-26
+
+Measured from 60 green CI runs (23 to 25 December, each step's own start and
+finish) and the 120 most recently merged pull requests. A full CI run on a pull
+request bills about 5.5 minutes: the Playwright smoke tests 2.0, lint 0.75,
+Storybook 0.6, unit tests 0.3, everything else about 1.8. A fast run bills about
+2.5. On `main`, 16 of 22 runs were already skipped by the "same files" check
+(1 minute each); the other 6 ran the suite (5 of them full, 5.8 minutes).
+
+| Change | What it saves | Minutes a month at the 23 to 24 Dec pace |
+| --- | --- | ---: |
+| Full tier only for the web app. The iPhone app, the marketing site and the Workers have no Storybook or browser test since 18 Dec, but still ran both. Now `fast`. `pnpm-lock.yaml` moved the other way, to `full`: a dependency bump is what a browser test catches. | 16 of the last 120 merged pull requests drop from full to fast; 1 rises. About 2.7 minutes a downgraded run. | about 640 |
+| ESLint cache (`pnpm run lint` now passes `--cache --cache-strategy content`; CI keeps `node_modules/.cache/eslint`). No rule reads another file, so a cached result for an unchanged file stays true. | Lint about 45 seconds to about 10 (locally 66 to 7). About 0.35 minutes a full run, 0.5 to 0.7 a fast one, after rounding. | about 650 |
+| CI on `main`, pull request behind `main`: runs `fast` instead of `full` when the pull request's head already passed CI. Lint, contract checks, unit tests, the build and the mobile typecheck still run on the new combination; Storybook and Playwright already passed on the pull request. | About 3.6 minutes a run, on about a quarter of merges. | about 500 |
+| Staging SQL tests skip a pull request push that changed none of the SQL they read (and nothing new landed on `main`), when that exact set already passed on the pull request. Keyed on the files in GitHub's merge of the branch into `main`, so a new migration on either side runs them again. Never on the Monday run. | 9 of 44 runs on pull requests with migrations, 23 to 25 Dec. About 7 minutes each. | about 150 to 300 |
+| Drafts: CI, the Staging SQL tests, the migration test and the Staging import check skip a draft pull request and run when it is marked ready. AGENTS.md now tells agents to open drafts, check locally, and mark ready once. | Depends on agents following it. At 2.4 runs per merged pull request, bringing it to 1.3 saves about 3,800 (see "What closes the gap"). | not counted |
+| A timeout on every job (15 had none, so a hang could run for 6 hours, 360 minutes). CI's own went from 45 to 20 minutes. | Nothing in a normal month; caps a hang. | 0 |
+| **Total counted** | | **about 2,000** |
+
+**New projection: about 10,500 a month at the 23 to 24 December pace** (was
+12,400), before drafts. If agents follow the draft rule and the average falls to
+about 1.3 CI runs per merged pull request, about 7,000. **Still not under
+2,000.** At 23 merges a day, even one CI run per pull request (about 5 minutes)
+plus one on `main` is about 4,500 a month. What remains is the number of
+pull requests, not waste: under 2,000 needs fewer merges (about 8 a day with
+one run each), a self-hosted runner, or paying for the difference.
+
+Looked at and left alone:
+
+- **Splitting the fast tier further** (mobile-only skips the web build,
+  Supabase-only runs only `edge:check`). Measured: the web build is 3 seconds,
+  `edge:check` 6, the website, Workers and marketing tests a few each. A fast run
+  is about 2 minutes, mostly setup, lint and unit tests, so skipping those would
+  not change the billed minute.
+- **More Playwright workers.** The smoke tests are 141 tests in 1.9 minutes on
+  2 workers. A private repository's runner has 2 cores, so more workers would
+  not help there.
+- **Skipping CI on a pull request push that changed only docs** after a green
+  run (the handoff removal, mostly). 6 of 146 follow-up pushes, 23 to 25 Dec,
+  about 170 a month. Not worth new logic in the merge gate; AGENTS.md now says
+  to remove the handoff in the same push as the last change instead.
+- **The pnpm store and Playwright browser** are already cached (`setup-node`'s
+  `cache: pnpm`, and the browser cache since 24 Dec). Install takes 4 seconds.
+- **Scheduled jobs.** About 450 a month in total, and only two are daily:
+  adult title health (about 130, the check that no adult title is in the
+  sitemap, a never-do rule) and the nightly backup (about 90). The rest are
+  weekly or monthly: weekly marketing batch about 100, storage backup about 45,
+  Staging SQL tests about 35, weekly report, Netflix and streaming top 10,
+  Staging import and trending snapshot about 10 each, release please and the
+  restore check about 5 each. Five are switched off in GitHub (`cron-health`,
+  `db-write-paths`, `migration-drift`, `marketing-publish`,
+  `db-scrubbed-snapshot`). `cron-health` is hourly with two jobs: switched back
+  on it would cost about 1,440 a month by itself.
+
 Private repositories also get smaller runners: a standard Linux runner is
 2 cores and 7 GB on a private repository, 4 cores and 16 GB on a public one
 (https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
@@ -281,6 +335,11 @@ On the day, in this order:
   merge rule moved into `pnpm run pr:merge` and a check on `main`, and gitleaks
   joined CI, so neither depends on branch protection or GitHub's secret
   scanning. "Going private" added.
+- 2026-12-26: drafts skip CI, the full tier is for the web app only, ESLint
+  keeps a cache, CI on `main` runs `fast` for a pull request that was behind,
+  the Staging SQL tests skip a repeat of SQL that already passed, and every job
+  has a timeout. About 10,500 a month projected, before drafts. See "Cut on
+  2026-12-26".
 
 GitHub billing reference:
 https://docs.github.com/en/billing/reference/actions-runner-pricing
@@ -292,16 +351,18 @@ https://docs.github.com/en/billing/reference/actions-runner-pricing
 | Tier | When | What runs |
 | --- | --- | --- |
 | `none` | `docs/**`, root `*.md`, and `marketing/**/*.md` only | Secret scan, then stop |
-| `fast` | Everything else that is not visual, including `packages/core`, Supabase, and scripts | Lint, tests, contract checks, build, mobile typecheck |
-| `full` | `apps/web`, `apps/website`, `apps/mobile`, `packages/ui`, token files, `*.stories.*`, a `full-ci` label, or `[full-ci]` in the commit message | Fast, plus web Storybook, interaction tests, and Playwright |
+| `fast` | Everything else, including `packages/core`, Supabase, scripts, the iPhone app, the marketing site and the Workers | Lint, tests, contract checks, build, mobile typecheck |
+| `full` | `apps/web` (not `apps/web/workers`), `packages/ui`, token files, `pnpm-lock.yaml`, `*.stories.*`, a `full-ci` label, or `[full-ci]` in the commit message | Fast, plus web Storybook, interaction tests, and Playwright |
 
-The iPhone app's Storybook and the marketing site's Storybook were both removed on 2026-12-18. Chromatic was removed on 2026-11-12. The `full-ci` label is read from the pull request when the run starts; add it, then push again.
+The iPhone app's Storybook and the marketing site's Storybook were both removed on 2026-12-18, so since 2026-12-26 changes there run `fast`: Storybook and Playwright only test the web app. Chromatic was removed on 2026-11-12. The `full-ci` label is read from the pull request when the run starts; add it, then push again.
 
 A commit message containing `[skip ci]` skips CI entirely. Use that for a work-in-progress push that exists only so a cloud agent can resume. Do not open a pull request for that push.
 
+A draft pull request gets no CI run (the job is skipped, which is not a pass: every merge flow requires a successful run on the head commit, and GitHub will not merge a draft). Marking it ready (`gh pr ready`) starts the run. The Staging SQL tests, the migration test and the Staging import check skip drafts the same way.
+
 A newer push to the same pull request cancels the older CI run. Each push to `main` has its own concurrency group (`github.sha`), so none is dropped. Until 2026-12-25 they shared one group, and GitHub keeps only one waiting run per group: when merges landed close together, the middle one was cancelled before it started (21 of 200 runs on `main` in December 2026) and got no CI at all.
 
-On `main`, CI first asks whether the commit is the squash of a pull request whose head had exactly the same files and had already passed CI (`scripts/ci-already-tested.mjs`). That is the case whenever the pull request was level with `main` when it merged, about a third of merges in the measured week. The suite is then skipped: running it again on identical files proves nothing. When the pull request was behind `main`, the merge produced a combination of files nobody tested, and the suite runs at the tier above. Branch protection does not require branches to be up to date, so that second case is the common one, and it is the only reason to run CI on `main` at all. CI on `main` does not gate the deploy; Cloudflare deploys the push either way.
+On `main`, CI first asks whether the commit is the squash of a pull request whose head had exactly the same files and had already passed CI (`scripts/ci-already-tested.mjs`). That is the case whenever the pull request was level with `main` when it merged, about a third of merges in the measured week. The suite is then skipped: running it again on identical files proves nothing. When the pull request was behind `main`, the merge produced a combination of files nobody tested, and the suite runs at the tier above, except that `full` drops to `fast` when the pull request's head passed CI (since 2026-12-26): lint, the contract checks, the unit tests, the build and the mobile typecheck catch two merges that no longer fit together, and Storybook and Playwright already passed on the pull request's own files. Branch protection does not require branches to be up to date, so that second case is the common one, and it is the only reason to run CI on `main` at all. CI on `main` does not gate the deploy; Cloudflare deploys the push either way.
 
 CI also checks that the pull request title is a conventional commit, because the title (or a single commit's subject) is what a squash lands and release-please reads it. This was a separate workflow, `pr-title.yml`, that started a runner on every open, edit and push. Editing a title no longer starts anything. If the check fails, fix the title and re-run the failed job: the step reads the title as it is now. `scripts/auto-merge.mjs` checks it again before a merge. Rules: `scripts/lib/prTitle.mjs`.
 
@@ -311,7 +372,7 @@ The weekly marketing batch stays a GitHub Actions job (on Linux since 2026-12-24
 
 ## Guardrails
 
-- PRs and `main` pushes run CI at the tier above. A docs-only push does not install or build. An app change on `main` still runs the full tier unless the same files already passed on its pull request (see above).
+- PRs and `main` pushes run CI at the tier above. A docs-only push does not install or build. On `main`, a squash with the same files as a pull request head that passed skips the suite; one that was behind runs `fast` (see above).
 - Nothing here is polled. `auto-merge.yml` was started every 15 minutes, twice over (its own schedule and the uptime-watch Worker), for a label two pull requests have ever carried. It now starts when CI finishes green on a labelled pull request, when the label is added, or by hand. CI marks its run title with `[agent-fix]` for a labelled pull request, and that mark is the only thing `auto-merge.yml` reads from the event, to decide whether to start a runner. It decides nothing about merging.
 - Three flows merge on CI's result, and all identify it by its file,
   `.github/workflows/ci.yml`, never by the name "CI" or "check", which any

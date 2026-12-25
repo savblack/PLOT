@@ -37,6 +37,7 @@ concurrency:
 jobs:
   automerge:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     # Failed runs, runs of other workflows that call themselves "CI", and runs
     # for branches Dependabot did not make create no runner. Until 2026-12-22
     # every green pull request woke this job (about 150 runner starts a week)
