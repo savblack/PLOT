@@ -3354,6 +3354,11 @@ export type Database = {
       my_watch_together_link: { Args: never; Returns: string }
       new_watch_together_link_key: { Args: never; Returns: string }
       not_blocked: { Args: { p_uid: string }; Returns: boolean }
+      premium_extras_on: { Args: { p_user?: string }; Returns: boolean }
+      premium_extras_user_ids: {
+        Args: { p_users: string[] }
+        Returns: string[]
+      }
       premium_user_ids: { Args: { p_users: string[] }; Returns: string[] }
       profile_links_ok: { Args: { l: Json }; Returns: boolean }
       prune_watchlist_viewer: {

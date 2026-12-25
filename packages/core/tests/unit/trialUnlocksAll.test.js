@@ -1,0 +1,111 @@
+// Every Premium feature is on during an account's 14 days, through one rule
+// (freeType.js premiumExtrasOn), and off again after them with nothing
+// removed (Savannah, 25 Dec 2026: "yes, everything should unlock").
+//
+// The pure gates are checked with the rule's own answers. The app surfaces
+// are React and cannot run here, so the last test reads their source: each
+// Premium gate must ask premiumExtras, not the membership (is_premium), or a
+// trial account would see the feature locked while the database allows it.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { premiumExtrasOn } from '../../freeType.js';
+import { canCreateCustomList, FREE_CUSTOM_LIST_CAP } from '../../premium.js';
+import { normalizeHomeLayout, visibleHomePins } from '../../homeLayout.js';
+
+const trial = { freeType: null, trialEndsAt: '2027-01-01T00:00:00Z', trialEnded: false, premium: false, picked: false, canChange: false, canChangeAt: null };
+const over = { ...trial, trialEnded: true, freeType: 'screen' };
+const overPicked = { ...trial, trialEnded: true, freeType: 'books', picked: true };
+const ruleOff = { ...trial, trialEndsAt: null };
+const member = { ...over, premium: true };
+
+const inTrial = premiumExtrasOn(false, trial);
+const afterTrial = premiumExtrasOn(false, over);
+
+test('the rule: on in the 14 days and for members, off after them, unknown while loading', () => {
+  assert.equal(inTrial, true);
+  assert.equal(premiumExtrasOn(false, member), true);
+  assert.equal(premiumExtrasOn(true, over), true);
+  assert.equal(afterTrial, false);
+  assert.equal(premiumExtrasOn(false, overPicked), false);
+  assert.equal(premiumExtrasOn(false, ruleOff), false);
+  assert.equal(premiumExtrasOn(false, null, { planPending: true }), null);
+});
+
+test('lists: more than five in the 14 days; after them the lists stay but no new one past five', () => {
+  assert.equal(canCreateCustomList(FREE_CUSTOM_LIST_CAP, inTrial), true);
+  assert.equal(canCreateCustomList(12, inTrial), true);
+  assert.equal(canCreateCustomList(FREE_CUSTOM_LIST_CAP, afterTrial), false);
+  assert.equal(canCreateCustomList(12, afterTrial), false);
+  // Under five is free either way.
+  assert.equal(canCreateCustomList(FREE_CUSTOM_LIST_CAP - 1, afterTrial), true);
+  // Not known yet holds the free five; the database is the authority on the save.
+  assert.equal(canCreateCustomList(FREE_CUSTOM_LIST_CAP, premiumExtrasOn(null, null)), false);
+});
+
+test('pinned shelves: shown in the 14 days; after them hidden, and the saved pins untouched', () => {
+  const layout = normalizeHomeLayout({ pins: [{ kind: 'watchlist', id: 'watchlist' }, { kind: 'list', id: 'l1' }] });
+  const exists = () => true;
+  assert.equal(visibleHomePins(layout, { premium: inTrial === true, exists, pinsOn: true }).length, 2);
+  assert.deepEqual(visibleHomePins(layout, { premium: afterTrial === true, exists, pinsOn: true }), []);
+  assert.equal(layout.pins.length, 2);
+  // Premium after the 14 days brings them back as they were.
+  assert.equal(visibleHomePins(layout, { premium: premiumExtrasOn(false, member) === true, exists, pinsOn: true }).length, 2);
+});
+
+// Each surface that gates a Premium feature, and what it must read.
+const GATES = [
+  // web
+  ['apps/web/src/App.jsx', /ArtworkProvider[^>]*premium=\{premiumExtras === true\}/, 'custom artwork shows'],
+  ['apps/web/src/App.jsx', /usePersonAlertsRunner\(\{[^}]*premium: premiumExtras/, 'person alerts run'],
+  ['apps/web/src/components/useCustomizeArtwork.jsx', /premiumExtras !== true/, 'customize artwork opens'],
+  ['apps/web/src/components/SmartListSection.jsx', /premiumExtras === true/, 'smart list roll-up'],
+  ['apps/web/src/components/CollectionFilms.jsx', /canCreateCustomList\([^)]*premiumExtras\)/, 'list cap'],
+  ['apps/web/src/components/stageB/LibraryStageB.jsx', /canCreateCustomList\([^)]*premiumExtras\)/, 'list cap'],
+  ['apps/web/src/components/stageB/SearchStageB.jsx', /canCreateCustomList\([^)]*premiumExtras\)/, 'list cap'],
+  ['apps/web/src/components/stageB/SmartListStageB.jsx', /canCreateCustomList\([^)]*premiumExtras\)/, 'list cap'],
+  ['apps/web/src/components/stageB/HomeShelvesStageB.jsx', /premiumExtras === true/, 'pinned shelves'],
+  ['apps/web/src/hooks/useFollowPerson.jsx', /premiumExtras === false/, 'follow'],
+  ['apps/web/src/pages/PeopleYouFollow.jsx', /premiumExtras === false/, 'people you follow'],
+  ['apps/web/src/components/stageB/SettingsStageB.jsx', /premium: premiumExtras === true/, 'following row'],
+  ['apps/web/src/components/EpisodeAlertsCard.jsx', /premiumExtras === true/, 'calendar feed on a title'],
+  ['apps/web/src/components/SettingsView.jsx', /extrasOn = premiumExtras === true/, 'calendar feed in Settings'],
+  // iPhone
+  ['apps/mobile/contexts/AppDataContext.tsx', /ArtworkProvider[^>]*premium=\{premiumExtras === true\}/, 'custom artwork shows'],
+  ['apps/mobile/components/people/PersonAlertsRunner.tsx', /premium: premiumExtras/, 'person alerts run'],
+  ['apps/mobile/components/ArtworkSheet.tsx', /premiumExtras !== true/, 'customize artwork opens'],
+  ['apps/mobile/app/(app)/person/[personId].tsx', /premiumExtras === true/, 'customize artwork on a person'],
+  ['apps/mobile/components/stageB/TitleStageB.tsx', /premiumExtras === true/, 'customize artwork on a title'],
+  ['apps/mobile/components/smart/SmartListView.tsx', /premiumExtras === true/, 'smart list roll-up'],
+  ['apps/mobile/components/CollectionFilms.tsx', /canCreateCustomList\([^)]*premiumExtras\)/, 'list cap'],
+  ['apps/mobile/components/CuratedLists.tsx', /canCreateCustomList\([^)]*premiumExtras\)/, 'list cap'],
+  ['apps/mobile/components/MediaPanel.tsx', /canCreateCustomList\([^)]*premiumExtras\)/, 'list cap'],
+  ['apps/mobile/components/stageB/HomeFeedStageB.tsx', /canCreateCustomList\([^)]*premiumExtras\)/, 'list cap'],
+  ['apps/mobile/components/stageB/LibraryStageB.tsx', /canCreateCustomList\([^)]*premiumExtras\)/, 'list cap'],
+  ['apps/mobile/components/stageB/SmartListStageB.tsx', /canCreateCustomList\([^)]*premiumExtras\)/, 'list cap'],
+  ['apps/mobile/components/stageB/LibraryStageB.tsx', /premium = premiumExtras === true/, 'pin from Library'],
+  ['apps/mobile/components/stageB/HomeShelvesStageB.tsx', /premium = premiumExtras === true/, 'pinned shelves'],
+  ['apps/mobile/components/stageB/CustomizeHomeSheet.tsx', /premium = premiumExtras === true/, 'pinned shelves sheet'],
+  ['apps/mobile/app/(app)/home-layout.tsx', /premium = premiumExtras === true/, 'pinned shelves page'],
+  ['apps/mobile/components/people/HomeShelves.tsx', /premium = premiumExtras === true/, 'people shelves'],
+  ['apps/mobile/components/people/useFollowPerson.tsx', /premiumExtras === false/, 'follow'],
+  ['apps/mobile/app/(app)/people-you-follow.tsx', /premiumExtras === false/, 'people you follow'],
+  ['apps/mobile/components/stageB/SettingsStageB.tsx', /premium: premiumExtras === true/, 'following row'],
+  ['apps/mobile/components/EpisodeAlertsCard.tsx', /premiumExtras === true/, 'calendar feed on a title'],
+  ['apps/mobile/app/(app)/settings.tsx', /extrasOn = premiumExtras === true/, 'calendar feed and themes in Settings'],
+];
+
+const root = fileURLToPath(new URL('../../../../', import.meta.url));
+
+test('every Premium gate on web and iPhone asks premiumExtras, not the membership', () => {
+  for (const [file, pattern, what] of GATES) {
+    const src = readFileSync(root + file, 'utf8');
+    assert.match(src, pattern, `${file} (${what}) must ask premiumExtras (core premiumExtrasOn)`);
+  }
+  // The list cap takes the rule's answer, never a profile.
+  for (const [file] of GATES) {
+    const src = readFileSync(root + file, 'utf8');
+    assert.doesNotMatch(src, /canCreateCustomList\([^)]*profile\)/, `${file} passes a profile to canCreateCustomList`);
+  }
+});

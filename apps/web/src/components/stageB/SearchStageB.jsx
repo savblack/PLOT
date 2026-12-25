@@ -44,7 +44,7 @@ const RECENT_STORAGE = {
 const S = SEARCH_STAGE_B;
 
 export default function SearchStageB() {
-  const { openPanel, watchlist, watching, history, user, profile, customLists, screenReadOnly } = useApp();
+  const { openPanel, watchlist, watching, history, user, profile, customLists, screenReadOnly, premiumExtras } = useApp();
   const navigate = useNavigate();
   const { genres } = useGenres();
   const [savingRules, setSavingRules] = useState(null);
@@ -150,7 +150,7 @@ export default function SearchStageB() {
       <SmartListStageBDialog
         lists={[...customLists.lists.filter(list => list.role !== 'member'), ...customLists.smartLists]}
         initialRules={savingRules}
-        canCreate={canCreateCustomList(customLists.ownedCount, profile)}
+        canCreate={canCreateCustomList(customLists.ownedCount, premiumExtras)}
         onConfirm={async (name, rules) => {
           const created = await customLists.createSmartList(name, rules, { undo: true });
           if (created) {

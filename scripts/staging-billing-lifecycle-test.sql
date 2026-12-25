@@ -10,6 +10,9 @@ create temporary table billing_before as select
  (select count(*) from public.history where user_id=f.id) history_count,
  (select count(*) from public.watch_events where user_id=f.id) event_count from billing_fixture f;
 delete from public.billing_customers where user_id in(select id from billing_fixture);
+-- Past its 14 days (20261226100000: every Premium feature is on inside them),
+-- so the five-list cap applies. Rolled back with everything else.
+update auth.users set created_at = now() - interval '60 days' where id in (select id from billing_fixture);
 -- Removing only synthetic lists inside rollback gives an exact cap boundary.
 delete from public.user_custom_lists where user_id in(select id from billing_fixture);
 grant select on billing_fixture,billing_before to authenticated,service_role;

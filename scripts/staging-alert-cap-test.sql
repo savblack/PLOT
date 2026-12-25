@@ -22,6 +22,10 @@ delete from public.billing_customers
  where user_id in ('467ce784-39eb-480e-8593-4632667fc9c3', '6afcff23-4194-4724-af1b-08328ff81f48');
 insert into public.billing_customers (user_id, stripe_customer_id, stripe_subscription_id, subscription_status, current_period_end, last_event_at)
 values ('467ce784-39eb-480e-8593-4632667fc9c3', 'cus_alert_cap_test', 'sub_alert_cap_test', 'active', now() + interval '1 month', now());
+-- C is made by staging-test-fixtures.sql with created_at now(), so it is inside
+-- its 14 days, when every Premium feature is on (20261226100000). Move it past
+-- them so it is an ordinary free account here.
+update auth.users set created_at = now() - interval '60 days' where id = '6afcff23-4194-4724-af1b-08328ff81f48';
 
 \echo ''
 \echo '=== the policies no longer read their own table ==='
@@ -39,12 +43,12 @@ begin
         and policyname in ('premium person alerts insertable', 'premium season alerts insertable')
         and cmd = 'INSERT' and roles = '{authenticated}'
         and with_check ~ 'auth\.uid\(\)[^=]*= user_id'
-        and with_check ilike '%is_premium()%' and with_check ~ '< 500') <> 2
+        and with_check ilike '%premium_extras_on()%' and with_check ~ '< 500') <> 2
      or not exists (select 1 from pg_policies where schemaname = 'public'
         and policyname = 'own streaming mutes insertable'
         and cmd = 'INSERT' and roles = '{authenticated}'
         and with_check ~ 'auth\.uid\(\)[^=]*= user_id' and with_check ~ '< 2000') then
-    raise exception 'FAIL  an insert policy lost its role, own-row check, Premium check or cap';
+    raise exception 'FAIL  an insert policy lost its role, own-row check, Premium extras check or cap';
   end if;
   raise notice 'PASS  the three insert policies keep own-row, Premium and their caps without self-reference';
 end $$;
@@ -170,7 +174,7 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"6afcff23-4194-4724-af1b-08328ff81f48","role":"authenticated"}';
 do $$
 begin
-  if public.is_premium() then raise exception 'FAIL  test needs C to be free'; end if;
+  if public.premium_extras_on() then raise exception 'FAIL  test needs C to be free and past its 14 days'; end if;
   begin
     insert into public.person_alerts (user_id, tmdb_person_id, name) values (auth.uid(), 940000001, 'Free follow');
     raise exception 'FAIL  a free account followed a person';

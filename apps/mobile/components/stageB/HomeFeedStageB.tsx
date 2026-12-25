@@ -26,7 +26,6 @@ import { FOR_YOU } from '@plot/core/copy/forYou.js';
 import { SEARCH_STAGE_B } from '@plot/core/copy/searchStageB.js';
 import { pickResultMeta } from '@plot/core/tonightPicker.js';
 import { useDescribeSearch } from '@plot/core/useDescribeSearch.js';
-import { isPremiumProfile } from '@plot/core/premium.js';
 import { noteRatePlotTrouble } from '@plot/core/ratePlot.js';
 import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { fillForm, getLanguageModelStatus } from '../../modules/plot-language-model';
@@ -71,7 +70,7 @@ export default function HomeFeedStageB<T extends FeedRow>({
   const { colors } = useTheme();
   const art = useUserArtwork();
   const router = useRouter();
-  const { userId, profile, watchlist, history, customLists, screenReadOnly } = useAppData();
+  const { userId, profile, watchlist, history, customLists, screenReadOnly, premiumExtras } = useAppData();
   // Movies and TV read-only on the free plan: no Watched and no Save, as on the
   // title page. They were still drawn here, and pressing one answered "Couldn't
   // save that. Try again in a moment." (seen on an iPhone, 22 Dec 2026).
@@ -81,7 +80,9 @@ export default function HomeFeedStageB<T extends FeedRow>({
     setSavingRules(null);
     Alert.alert(CUSTOM_LISTS.limitMessage);
   };
-  const premium = isPremiumProfile(profile);
+  // The typed request's daily limit lifts with Premium's extras, as the server's
+  // search_allowance() does in the 14 days (core premiumExtrasOn).
+  const premium = premiumExtras === true;
   const [tab, setTab] = useState<'next' | 'more' | 'matches'>('next');
   const [index, setIndex] = useState(0);
 
@@ -281,7 +282,7 @@ export default function HomeFeedStageB<T extends FeedRow>({
         <SmartListDialog
           initial={{ name: '', rules: savingRules }}
           lists={asNamedLists([...customLists.lists, ...customLists.smartLists])}
-          canCreate={canCreateCustomList(customLists.ownedCount, profile)}
+          canCreate={canCreateCustomList(customLists.ownedCount, premiumExtras)}
           onConfirm={async (name, rules) => {
             const created = await customLists.createSmartList(name, rules, { undo: true });
             if (created) setSavingRules(null);

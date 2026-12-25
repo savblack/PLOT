@@ -207,14 +207,15 @@ export default function App() {
   // The free plan (core freeType.js): what each media can do, and whether the
   // 14 days are still running.
   const { access: planAccess, plan: freePlan, pending: freePlanPending } = useFreePlan({ userId: user?.id, isPremium: profile ? isPremiumProfile(profile) : null });
-  // Person alerts: once a day when the app opens, Premium only, worked out here.
-  usePersonAlertsRunner({ userId: user?.id, premium: profile ? isPremiumProfile(profile) : null, storage: PERSON_ALERTS_STORAGE });
-  // Premium palettes need a known entitlement: null while it loads (the
-  // stored theme keeps showing), false once signed out or neither Premium nor
-  // inside the 14 days ("Premium is on for 14 days"; core premiumExtrasOn).
+  // Every Premium extra asks this one answer: null while it loads (the
+  // stored theme keeps showing, nothing is taken away on a guess), false once
+  // signed out or neither Premium nor inside the 14 days ("Premium is on for
+  // 14 days"; core premiumExtrasOn). useApp().premiumExtras hands it on.
   const premiumExtras = user
     ? premiumExtrasOn(profile ? isPremiumProfile(profile) : null, freePlan, { planPending: freePlanPending })
     : (loading ? null : false);
+  // Person alerts: once a day when the app opens, for Premium's extras only.
+  usePersonAlertsRunner({ userId: user?.id, premium: premiumExtras, storage: PERSON_ALERTS_STORAGE });
   const premiumThemes = premiumExtras === true;
   // 'ended' (the 14 days over without Premium, by the plan the database
   // returned) clears a Premium theme back to the default for good.
@@ -518,6 +519,7 @@ export default function App() {
     setThemeMode,
     setThemeFamily,
     premiumThemes,
+    premiumExtras,
     openPanel,
     closePanel,
     openSearch,
@@ -535,7 +537,7 @@ export default function App() {
     screenReadOnly,
     planAccess,
   }), [
-    user, profile, themeMode, themeFamily, setThemeMode, setThemeFamily, premiumThemes,
+    user, profile, themeMode, themeFamily, setThemeMode, setThemeFamily, premiumThemes, premiumExtras,
     openPanel, closePanel, openSearch, navigateTo, watchlist, privateNotes, watching, history,
     accountValue, reminders, topLists, customLists, refreshProfile, uiPrefs, screenReadOnly, planAccess,
   ]);
@@ -550,7 +552,7 @@ export default function App() {
 
   return (
     <AppContext.Provider value={ctx}>
-      <ArtworkProvider userId={user?.id ?? null} premium={!!profile && isPremiumProfile(profile)}>
+      <ArtworkProvider userId={user?.id ?? null} premium={premiumExtras === true}>
       {/* panelOpen drops on the first frame of the close animation so the
           content column and the outgoing panel travel together. */}
       <AppShell

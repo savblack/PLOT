@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useRouter, type Href } from 'expo-router';
 import { usePeopleFollows } from '@plot/core/usePeopleFollows.js';
 import { emit, PERSON_FOLLOWED_EVENT } from '@plot/core/events.js';
-import { isPremiumProfile } from '@plot/core/premium.js';
 import { PERSON_ALERTS_ENABLED } from '@plot/core/features.js';
 import { useAppData } from '../../contexts/AppDataContext';
 import { PREMIUM_SETTINGS_PATH } from '../../lib/premium';
@@ -22,12 +21,14 @@ export interface FollowTarget {
  */
 export function useFollowPerson() {
   const router = useRouter();
-  const { userId, profile } = useAppData();
+  const { userId, premiumExtras } = useAppData();
   const people = usePeopleFollows(PERSON_ALERTS_ENABLED ? userId : null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
-  const knownFree = profile != null && !isPremiumProfile(profile);
+  // Following is a Premium extra: members and the 14 days (core premiumExtrasOn).
+  // Until that is known (null), let the server decide.
+  const knownFree = premiumExtras === false;
 
   const toggle = async (person: FollowTarget) => {
     if (!PERSON_ALERTS_ENABLED || !person?.id || busyId) return;

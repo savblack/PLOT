@@ -707,7 +707,7 @@ function AddToListSheet({ item, customLists, topLists, onClose }: {
   const { lists, isInList, addItem, removeItem, createList } = customLists;
   // screenReadOnly (free plan keeps Books, Games or Anime): the sheet only opens for
   // a title already on a list, and only offers taking it off.
-  const { profile, screenReadOnly } = useAppData();
+  const { premiumExtras, screenReadOnly } = useAppData();
   const [showUpgrade, setShowUpgrade] = useState(false);
   const router = useRouter();
   const { choose, dialog: chooseDialog } = useDialog();
@@ -726,7 +726,7 @@ function AddToListSheet({ item, customLists, topLists, onClose }: {
     const trimmed = name.trim();
     if (!trimmed) return;
     if (findDuplicateCustomList(lists, trimmed)) { setError('A list with that name already exists.'); return; }
-    if (!canCreateCustomList(lists.length, profile)) {
+    if (!canCreateCustomList(lists.length, premiumExtras)) {
       track(EVENTS.PREMIUM_GATE_HIT, { feature: 'custom_lists' });
       setShowUpgrade(true);
       return;

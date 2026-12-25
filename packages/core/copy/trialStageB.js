@@ -20,7 +20,9 @@ export const TRIAL_STAGE_B = {
     label: 'Your 14 days of Premium',
     start: {
       title: 'Premium is on for 14 days',
-      body: 'All your media is unlocked, and no card is needed. After that, you choose one to keep free: movies and TV, books, games or anime.',
+      // Everything in Premium opens for the 14 days (Savannah, 25 Dec 2026),
+      // through @plot/core/freeType.js premiumExtrasOn.
+      body: 'Everything in Premium is unlocked, from all your media to themes, pinned shelves and unlimited lists. No card needed. After that, you choose one to keep free: movies and TV, books, games or anime.',
     },
     days: {
       title: (days) => `${days} days of Premium left`,

@@ -869,7 +869,11 @@ function LiveSettingsScreen() {
   const glass = useGlassOnScroll();
   const router = useRouter();
   const { confirm, notify, choose, dialog } = useDialog();
-  const { userId, user, profile, refreshProfile, watchlist, watching } = useAppData();
+  const { userId, user, profile, refreshProfile, watchlist, watching, premiumExtras } = useAppData();
+  // Premium's extras (themes, the app icon, the live calendar feed, following
+  // people): members and the 14 days (core freeType.js premiumExtrasOn). The
+  // plan label and Billing still read the membership itself.
+  const extrasOn = premiumExtras === true;
 
   const [showProviders,  setShowProviders]  = useState(false);
   const [showGenres,     setShowGenres]     = useState(false);
@@ -964,7 +968,7 @@ function LiveSettingsScreen() {
   const calWebcalUrl  = calFeedUrl ? calFeedUrl.replace(/^https?:\/\//, 'webcal://') : null;
 
   const handleGenerateCalToken = async () => {
-    if (!profile?.is_premium || !userId || generatingCalToken) return;
+    if (!extrasOn || !userId || generatingCalToken) return;
     setGeneratingCalToken(true);
     const token = generateCalendarToken();
     const { error } = await updateProfile({ userId, patch: { calendar_token: token } });
@@ -1332,12 +1336,12 @@ function LiveSettingsScreen() {
           {/* Premium themes and app icons are hidden with CUSTOM_LOOKS_ENABLED.
               Light, Dark and System above and Customize Home below stay. */}
           {CUSTOM_LOOKS_ENABLED && <><View style={styles.themeFamily}>
-            <Text style={styles.rowLabel}>{A.themesLabel}{premium ? '' : ` · ${APP_SHELL.premium}`}</Text>
-            <Text style={styles.rowDescription}>{premium ? A.themesHint : A.themesLockedHint}</Text>
+            <Text style={styles.rowLabel}>{A.themesLabel}{extrasOn ? '' : ` · ${APP_SHELL.premium}`}</Text>
+            <Text style={styles.rowDescription}>{extrasOn ? A.themesHint : A.themesLockedHint}</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.swatches} accessibilityRole="radiogroup" accessibilityLabel={A.themesOptionsLabel}>
               {THEME_FAMILIES.map(id => {
                 const name = A.families[id as keyof typeof A.families];
-                const locked = isPremiumFamily(id) && !premium;
+                const locked = isPremiumFamily(id) && !extrasOn;
                 const selected = family === id;
                 return (
                   <TouchableOpacity
@@ -1354,14 +1358,14 @@ function LiveSettingsScreen() {
                 );
               })}
             </ScrollView>
-            {premium && (
+            {extrasOn && (
               <TextLink tone="accent" label={A.preview} onPress={() => router.push('/(app)/themes' as Href)} accessibilityLabel={A.previewLabel} style={{ alignSelf: 'flex-start' }} />
             )}
           </View>
           <SettingsRow
             icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2}><Rect x={3} y={3} width={18} height={18} rx={4} /><Circle cx={9} cy={9} r={1} /><Circle cx={15} cy={9} r={1} /><Circle cx={9} cy={15} r={1} /><Circle cx={15} cy={15} r={1} /></Svg>}
             label="App icon"
-            description={premium ? 'Choose a color and logo for your Home Screen' : 'Premium colors and logos for your Home Screen'}
+            description={extrasOn ? 'Choose a color and logo for your Home Screen' : 'Premium colors and logos for your Home Screen'}
             onPress={() => router.push('/(app)/app-icon' as Href)}
           /></>}
           <SettingsRow
@@ -1474,13 +1478,13 @@ function LiveSettingsScreen() {
         <EpisodeAlertsSettings userId={userId} />
         <PushAlertsSettings userId={userId} />
         {/* People you follow opens Your people (FOLLOWS_ENABLED); the shows list is season-ready alerts. Neither is on yet. */}
-        {PERSON_ALERTS_ENABLED && (FOLLOWS_ENABLED || SEASON_READY_ALERTS_ENABLED) && <PeopleFollowSettings userId={userId} isPremium={!!profile?.is_premium} />}
+        {PERSON_ALERTS_ENABLED && (FOLLOWS_ENABLED || SEASON_READY_ALERTS_ENABLED) && <PeopleFollowSettings userId={userId} isPremium={extrasOn} />}
         </>}
 
         {active.id === 'connections' && <>
         {/* Calendar */}
         <SettingsGroup title={SETTINGS_VIEW.calendarFeed.groupTitle}>
-          {profile?.is_premium ? (
+          {extrasOn ? (
             <SettingsRow
               icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Rect x={3} y={4} width={18} height={18} rx={2} ry={2}/><Line x1={16} y1={2} x2={16} y2={6}/><Line x1={8} y1={2} x2={8} y2={6}/><Line x1={3} y1={10} x2={21} y2={10}/></Svg>}
               label={SETTINGS_VIEW.calendarFeed.subscribeLabel}

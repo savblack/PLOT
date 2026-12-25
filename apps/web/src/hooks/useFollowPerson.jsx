@@ -3,7 +3,6 @@
 // the rule live in @plot/core/usePeopleFollows.js.
 import { useState } from 'react';
 import { useApp } from './useApp.js';
-import { usePremium } from './usePremium.js';
 import { usePeopleFollows } from '@plot/core/usePeopleFollows.js';
 import { emit, PERSON_FOLLOWED_EVENT } from '@plot/core/events.js';
 import UpgradeSheet from '../components/UpgradeSheet.jsx';
@@ -19,13 +18,13 @@ import { PERSON_ALERTS_ENABLED } from '@plot/core/features.js';
  */
 export function useFollowPerson() {
   const app = useApp() ?? {};
-  const premium = usePremium(app.profile);
   const people = usePeopleFollows(PERSON_ALERTS_ENABLED ? app.user?.id : null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [busyId, setBusyId] = useState(null);
   const [failed, setFailed] = useState(false);
-  // Billing status loads asynchronously; until it has, let the server decide.
-  const knownFree = premium.billing !== null && !premium.isPremium;
+  // Following is a Premium extra: members and the 14 days (core freeType.js
+  // premiumExtrasOn). Until that is known (null), let the server decide.
+  const knownFree = app.premiumExtras === false;
 
   const toggle = async (person) => {
     if (!PERSON_ALERTS_ENABLED || !person?.id || busyId) return;

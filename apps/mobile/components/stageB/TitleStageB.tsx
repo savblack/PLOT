@@ -53,7 +53,6 @@ import { localDateStr } from '@plot/core/date.js';
 import { buildTitleShareUrl } from '@plot/core/sharing.js';
 import { displayPosterPath } from '@plot/core/artwork.js';
 import { useUserArtwork } from '@plot/core/useUserArtwork.js';
-import { isPremiumProfile } from '@plot/core/premium.js';
 import { CUSTOM_LOOKS_ENABLED, TALENT_PAGES_ENABLED } from '@plot/core/features.js';
 import { ARTWORK } from '@plot/core/copy/artwork.js';
 import {
@@ -248,7 +247,7 @@ export default function TitleStageB({ itemId, itemType, onClose, enter }: ShellP
 function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styles }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const { userId, profile, watchlist, watching, history, customLists, privateNotes, screenReadOnly } = useAppData();
+  const { userId, profile, watchlist, watching, history, customLists, privateNotes, screenReadOnly, premiumExtras } = useAppData();
   const { open: openTitle } = useMediaPanel();
   const router = useRouter();
   const art = useUserArtwork();
@@ -432,7 +431,8 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
   const [listBusy, setListBusy] = useState<string | null>(null);
   const [listError, setListError] = useState('');
   const lists: ListRow[] = customLists.lists ?? NO_LISTS;
-  const premium = profile != null && isPremiumProfile(profile);
+  // A Premium extra: members and the 14 days (core freeType.js premiumExtrasOn).
+  const premium = premiumExtras === true;
   const canUpgradeArtwork = useLinkOutAllowed(CUSTOM_LOOKS_ENABLED && !premium && !!userId);
   const [artworkOpen, setArtworkOpen] = useState(false);
   const [artworkUpgrade, setArtworkUpgrade] = useState(false);

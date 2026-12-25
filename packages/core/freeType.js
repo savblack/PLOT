@@ -248,12 +248,22 @@ export function freePlanAccess(plan, { isPremium = false } = {}) {
 /**
  * Whether Premium's extras are on for this person: a member, or someone inside
  * their 14 days. The trial card says "Premium is on for 14 days"
- * (copy/trialStageB.js), so the 14 days open what Premium opens, through this
- * one rule. Premium themes ask it today (themes.js canUseFamily and
- * effectiveFamily take its answer as their entitlement).
+ * (copy/trialStageB.js), and every Premium feature opens during them
+ * (Savannah, 25 Dec 2026: "yes, everything should unlock"), all through this
+ * one rule: themes and the app icon (themes.js canUseFamily and
+ * effectiveFamily), custom artwork (useUserArtwork ArtworkProvider), pinned
+ * shelves (homeLayout.js visibleHomePins), lists past the free five
+ * (premium.js canCreateCustomList), following people and their alerts, the
+ * live calendar feed, and the smart lists weekly roll-up. The database asks
+ * the same question in premium_extras_on() (20261226100000), so its policies,
+ * the calendar feed and the alert sweeps agree with the apps.
  *
  * When the 14 days end without Premium it answers false, and each extra falls
- * back on its own. A false here can also mean "the plan could not be read", so
+ * back on its own. Nothing made during the 14 days is deleted: lists past five
+ * stay and stay editable (only a new one is refused), pins and artwork are kept
+ * but stop showing, follows are kept but stop sending alerts, and the calendar
+ * link keeps working as an empty calendar. Taking out Premium brings each back
+ * as it was. A false here can also mean "the plan could not be read", so
  * nothing saved is cleared on it alone; premiumExtrasStatus says when the 14
  * days are known to be over, and only that clears a Premium pick (themes.js
  * themeAfterPlanChange, Savannah 23 Dec 2026).

@@ -52,7 +52,7 @@ const getTVDetails = (id) => tmdb.getTVDetails(id);
 const KINDS = libraryKinds({ mediaCatalog: MEDIA_CATALOG_ENABLED });
 
 export default function LibraryStageB() {
-  const { openPanel, watchlist, watching, history, customLists, profile, user, screenReadOnly, planAccess } = useApp();
+  const { openPanel, watchlist, watching, history, customLists, profile, user, screenReadOnly, planAccess, premiumExtras } = useApp();
   // The kinds their free plan has made read-only get a quiet tag on their chip.
   const readOnlyKinds = KINDS.filter(id => id !== 'all' && !canTrack(planAccess, id));
   const navigate = useNavigate();
@@ -160,7 +160,7 @@ export default function LibraryStageB() {
   const [capNotice, setCapNotice] = useState(false);
   const hitCap = () => { track(EVENTS.PREMIUM_GATE_HIT, { feature: 'custom_lists' }); setCreating(false); setCapNotice(true); };
   const requestCreate = () => {
-    if (!canCreateCustomList(customLists.ownedCount ?? ownLists.length, profile)) { hitCap(); return; }
+    if (!canCreateCustomList(customLists.ownedCount ?? ownLists.length, premiumExtras)) { hitCap(); return; }
     setCreating(true);
   };
   const create = async (name) => {

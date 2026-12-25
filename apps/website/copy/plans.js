@@ -108,7 +108,7 @@ export const PLANS_PAGE = {
       {
         label: 'Billing',
         items: [
-          { q: 'How do the 14 days work?', a: 'Every account starts with 14 days of everything: movies and TV, books and audiobooks, games, and anime and manga. No credit card needed. When they end, go Premium to keep tracking everything, or pick one to keep for free.' },
+          { q: 'How do the 14 days work?', a: 'Every account starts with 14 days of everything in Premium: movies and TV, books and audiobooks, games, and anime and manga together, plus every theme, pinned shelves, unlimited lists, following actors and directors, and the live calendar subscription. No credit card needed. When they end, go Premium to keep it all, or pick one to keep for free. Nothing you made during the 14 days is deleted.' },
           { q: 'Can I switch between monthly and annual?', a: 'Yes, any time, from Manage subscription in Settings.' },
           { q: 'Can I cancel anytime?', a: 'Yes. Cancel from Manage subscription in Settings and keep Premium until the end of the period you’ve paid for.' },
           { q: 'Can I get a refund?', a: 'Not happy? Ask within 30 days of a payment for a full refund: email support@theplot.tv. iPhone purchases follow Apple’s refund rules. Cancel anytime and keep Premium until the end of the period you’ve paid for. Your rights under consumer law are not affected, including the Australian Consumer Law and, in the EU and UK, the right to cancel a new subscription within 14 days where it applies.' },

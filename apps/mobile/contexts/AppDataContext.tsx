@@ -144,7 +144,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
 
   return (
     <AppDataContext.Provider value={value}>
-      <ArtworkProvider userId={userId} premium={!!profile && isPremiumProfile(profile)}>
+      <ArtworkProvider userId={userId} premium={premiumExtras === true}>
         {children}
       </ArtworkProvider>
     </AppDataContext.Provider>
