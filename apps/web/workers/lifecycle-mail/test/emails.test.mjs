@@ -82,8 +82,8 @@ test('the Premium welcome repeats the pricing page on cancelling and refunds', (
   const text = textOf(emailByKey('premium').body);
   for (const promise of [
     "keep Premium until the end of the period you've paid for",
-    "We don't refund partial months or years.",
-    'may also refund a charge directly',
+    'Ask within 30 days of a payment for a full refund',
+    "iPhone purchases follow Apple's refund rules",
     'Your rights under consumer law are not affected',
     'Manage subscription in Settings',
   ]) {

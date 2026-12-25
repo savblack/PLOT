@@ -137,9 +137,8 @@ test('smart lists are available on both plans', () => {
 test('the plans FAQ states the refund policy and keeps consumer-law rights', () => {
   const refund = PLANS_PAGE.faqs.find(f => f.q === 'Can I get a refund?');
   assert.ok(refund);
-  assert.match(refund.a, /don’t refund partial months or years/);
-  assert.match(refund.a, /within 14 days/);
-  assert.match(refund.a, /may also refund a charge directly/);
+  assert.match(refund.a, /Ask within 30 days of a payment for a full refund/);
+  assert.match(refund.a, /iPhone purchases follow Apple’s refund rules/);
   assert.match(refund.a, /rights under consumer law are not affected/);
 });
 
