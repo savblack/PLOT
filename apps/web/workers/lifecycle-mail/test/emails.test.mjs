@@ -82,7 +82,6 @@ test('the Premium welcome repeats the pricing page on cancelling and refunds', (
   const text = textOf(emailByKey('premium').body);
   for (const promise of [
     "keep Premium until the end of the period you've paid for",
-    'Ask within 30 days of a payment for a full refund',
     "iPhone purchases follow Apple's refund rules",
     'Your rights under consumer law are not affected',
     'Manage subscription in Settings',
@@ -90,7 +89,7 @@ test('the Premium welcome repeats the pricing page on cancelling and refunds', (
     assert.ok(pricing.includes(promise), `the pricing page no longer says: ${promise}`);
     assert.ok(text.includes(promise), `the Premium welcome does not say: ${promise}`);
   }
-  assert.match(text, /support@theplot\.tv within 14 days/);
+  assert.match(text, /Not happy\? Email support@theplot\.tv within 30 days of a payment for a full refund\./);
 });
 
 test('every link goes to Plot and says which email it came from', () => {
