@@ -24,6 +24,7 @@ import { useImportStart, type ImportStart } from '../hooks/useImportStart';
 import { useOptionalAppData } from '../contexts/AppDataContext';
 import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
 import { traktLastSyncedLine, traktSyncSummary } from '@plot/core/traktSync.js';
+import { simklSyncSummary } from '@plot/core/simklSync.js';
 import type { MediaIntegration } from '../hooks/useTraktSync';
 import ImportSourceIcon from './ImportSourceIcon';
 import ImportSourceLanes, { ImportPill } from './ImportSourceLanes';
@@ -175,14 +176,15 @@ function SourceDetail({ src, integration, jobs, current, connection, tracking, s
     if (integration) void tracking.control(integration.id, connection?.automatic_enabled ? 'disable_automatic' : 'enable_automatic');
   };
   const ctaOff = !!status.active || (!!plexSource && !plexSource.selected);
-  // Trakt: Sync now is the everyday action (new watches and the watchlist,
-  // only when pressed). The full background import stays as the second button.
-  const traktSync = src.id === 'trakt' && connectedAccount ? start.accounts.trakt : null;
+  // Trakt and Simkl: Sync now is the everyday action (only when pressed).
+  // The full background import stays as the second button.
+  const accountSync = connectedAccount && src.id === 'trakt' ? start.accounts.trakt
+    : connectedAccount && src.id === 'simkl' ? start.accounts.simkl : null;
   const [syncResult, setSyncResult] = useState<string | null>(null);
-  const syncTrakt = async () => {
+  const syncAccount = async () => {
     setSyncResult(null);
-    const result = await traktSync?.sync();
-    if (result && !result.queued) setSyncResult(traktSyncSummary(result));
+    const result = await accountSync?.sync();
+    if (result && !result.queued) setSyncResult(src.id === 'simkl' ? simklSyncSummary(result) : traktSyncSummary(result));
   };
   return (
     <ImportSheet title={<SourceTitle id={src.id} name={src.name} />} onClose={onClose}>
@@ -205,16 +207,16 @@ function SourceDetail({ src, integration, jobs, current, connection, tracking, s
             {plexSource && plexLoaded && (
               <PlexPicker plex={{ servers: plexSource.servers || [], profiles: plexSource.profiles || [], serverId: plexSource.serverId || null, selected: !!plexSource.selected, selection: plexSource.selection || null, busy: plexSource.busy, error: plexSource.error || null, choose: plexSource.choose }} />
             )}
-            {!screenReadOnly && traktSync && (
+            {!screenReadOnly && accountSync && (
               <>
-                <Button variant="primary" label={traktSync.syncing ? COMMON.syncing : SETTINGS_VIEW.integrations.syncNow} onPress={() => { void syncTrakt(); }} disabled={ctaOff || traktSync.syncing} />
-                <Text style={styles.hint}>{traktLastSyncedLine(traktSync.integration?.last_sync_at)}</Text>
+                <Button variant="primary" label={accountSync.syncing ? COMMON.syncing : SETTINGS_VIEW.integrations.syncNow} onPress={() => { void syncAccount(); }} disabled={ctaOff || accountSync.syncing} />
+                <Text style={styles.hint}>{traktLastSyncedLine(accountSync.integration?.last_sync_at)}</Text>
                 {syncResult ? <Text style={styles.hint} accessibilityLiveRegion="polite">{syncResult}</Text> : null}
-                {traktSync.error ? <Text style={styles.error}>{traktSync.error}</Text> : null}
-                <Button label={T.importHistory} onPress={onImport} disabled={ctaOff || traktSync.syncing} />
+                {accountSync.error ? <Text style={styles.error}>{accountSync.error}</Text> : null}
+                <Button label={T.importHistory} onPress={onImport} disabled={ctaOff || accountSync.syncing} />
               </>
             )}
-            {!screenReadOnly && !traktSync && <Button variant="primary" label={src.id === 'plex' ? T.importFromProfile : T.importHistory} onPress={onImport} disabled={ctaOff} />}
+            {!screenReadOnly && !accountSync && <Button variant="primary" label={src.id === 'plex' ? T.importFromProfile : T.importHistory} onPress={onImport} disabled={ctaOff} />}
           </>
         )}
         {src.lane === 'upload' && !screenReadOnly && (

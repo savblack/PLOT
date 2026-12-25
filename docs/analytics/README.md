@@ -855,7 +855,11 @@ per failed attempt, when the dialog stops waiting. Read it against
 `trakt_connect_started` / `simkl_connect_started` and the `*_connected` events.
 
 "Sync now" on a connected account is not an import and sends no import
-events. Simkl's sends `simkl_synced` (`imported`, `pushed`). Trakt's (free from
+events. Simkl's (on the import page and, from 25 Dec 2026, in Settings ›
+Connections on both apps) sends `simkl_synced` (`imported`, `pushed`) from each
+app's `useSimklSync`, and `action_failed` with `action: integration_sync` and
+`source: simkl` when it fails. On the import page Simkl's one button is also
+its import, so a failure there sends `import_failed` too. Trakt's (free from
 24 Dec 2026, on the import page and in Settings › Connections on both apps)
 sends `trakt_synced` with `imported` (history rows added), `watchlist` (titles
 on the Trakt watchlist) and `pushed` (Plot changes sent to Trakt), from each
@@ -863,7 +867,9 @@ app's `useTraktSync`. Before 24 Dec 2026 nothing in either app pressed it, and
 `trakt_synced` carried no properties. A Trakt sync that fails sends
 `action_failed` with `action: integration_sync` and `source: trakt`; one
 refused because movies and TV are read-only on the free plan has
-`error_kind: permission`, `http_status: 403`. Both only fire when the person
+`error_kind: permission`, `http_status: 403`. That refusal's sentence shows
+beside the button only: `integrationSyncFailed` passes `notice: false`, so the
+shared read-only toast does not repeat it. Both only fire when the person
 presses the button: nothing syncs on a timer.
 
 A background import (the card on Home) reports `import_completed` or
