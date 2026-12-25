@@ -452,6 +452,8 @@ var COMMON = {
     termsOfService: "Terms of Service",
     loading: "Loading\u2026"
 };
+// packages/core/availability.js
+var HIDDEN_PROVIDER_IDS = /* @__PURE__ */ new Set([1898]);
 // Length rules for the <title> and meta description of the public pages
 // (title-page, marketing-feed). Search engines cut a title near 60 characters
 // and a description near 160, and site audits flag anything past those as
@@ -653,7 +655,10 @@ export function renderTitlePage(data, type, id, slug, region, footerHtml, keepIn
         ? (data.runtime ? `${Math.floor(data.runtime / 60)}h ${data.runtime % 60}m` : '')
         : (data.number_of_seasons ? `${data.number_of_seasons} season${data.number_of_seasons === 1 ? '' : 's'}` : '');
     // ── Where to watch (region) ──
-    const regionData = data['watch/providers']?.results?.[region] || {};
+    // The providers the apps' Where to watch leaves out (HIDDEN_PROVIDER_IDS in
+    // packages/core/availability.js, e.g. Amazon MX Player) are left out here too.
+    const regionRaw = data['watch/providers']?.results?.[region] || {};
+    const regionData = Object.fromEntries(Object.entries(regionRaw).map(([key, list]) => [key, Array.isArray(list) ? list.filter((p) => !HIDDEN_PROVIDER_IDS.has(p?.provider_id)) : list]));
     // Ad-supported only: a service also listed as a subscription keeps the plain pill.
     const paidIds = new Set([...(regionData.flatrate || []), ...(regionData.free || [])].map((p) => p?.provider_id));
     const adIds = new Set((regionData.ads || []).map((p) => p?.provider_id).filter((pid) => !paidIds.has(pid)));

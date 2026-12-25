@@ -26,6 +26,8 @@ const result = await build({
       "export { signupLinkFor } from './packages/core/signupLinks.js';",
       "export { AFFILIATE_LEAVE } from './packages/core/copy/affiliateLeave.js';",
       "export { COMMON } from './packages/core/copy/common.js';",
+      // The providers Where to watch leaves out, so the title page hides them too.
+      "export { HIDDEN_PROVIDER_IDS } from './packages/core/availability.js';",
     ].join('\n'),
     resolveDir: root,
   },

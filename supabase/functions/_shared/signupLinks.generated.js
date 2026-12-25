@@ -105,8 +105,12 @@ var COMMON = {
   termsOfService: "Terms of Service",
   loading: "Loading\u2026"
 };
+
+// packages/core/availability.js
+var HIDDEN_PROVIDER_IDS = /* @__PURE__ */ new Set([1898]);
 export {
   AFFILIATE_LEAVE,
   COMMON,
+  HIDDEN_PROVIDER_IDS,
   signupLinkFor
 };

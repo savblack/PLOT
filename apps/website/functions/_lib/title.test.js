@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { titlePage, isCrawler, _resetAllowlistForTest } from './title.js';
 import { _resetGuardsForTest } from './loadGuard.js';
 import { renderTitlePage } from './titleRenderer.generated.js';
+import { HIDDEN_PROVIDER_IDS } from '../../../../packages/core/availability.js';
 
 // TMDB returned this ID and title through Plot's Worker on 2026-10-13.
 const tmdbTitle = { id: 969681, title: 'Spider-Man: Brand New Day', release_date: '2026-07-29',
@@ -1203,6 +1204,25 @@ test('two providers that read the same become one pill', async () => {
   assert.equal(html.match(/<span>Amazon Prime Video <span class="prov-tier">with ads<\/span><\/span>/g).length, 1);
   assert.equal(html.match(/<span>Amazon Prime Video<\/span>/g).length, 1);
   assert.equal(html.match(/<span>Example <span class="prov-tier">with ads<\/span><\/span>/g).length, 1);
+});
+
+test('providers the apps hide are hidden on the title page too', async () => {
+  const hidden = [...HIDDEN_PROVIDER_IDS];
+  assert.ok(hidden.length > 0);
+  const html = await render({
+    flatrate: [{ provider_id: 1, provider_name: 'Example', logo_path: null }],
+    ads: hidden.map((id) => ({ provider_id: id, provider_name: `Hidden Example ${id}`, logo_path: null })),
+    buy: hidden.map((id) => ({ provider_id: id, provider_name: `Hidden Example ${id}`, logo_path: null })),
+  });
+  assert.match(html, /<span>Example<\/span>/);
+  assert.doesNotMatch(html, /Hidden Example/);
+});
+
+test('a title whose only providers are hidden shows no Where to watch rows', async () => {
+  const html = await render({
+    ads: [...HIDDEN_PROVIDER_IDS].map((id) => ({ provider_id: id, provider_name: `Hidden Example ${id}`, logo_path: null })),
+  });
+  assert.doesNotMatch(html, /Hidden Example|class="watch-row"/);
 });
 
 test('when two same-reading providers differ, the one with a sign-up link stays', async () => {

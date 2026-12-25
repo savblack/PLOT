@@ -29,7 +29,7 @@ import { parseKeepHint } from '../_shared/titleKeepList.ts';
 import { reportError } from '../_shared/posthogLog.ts';
 import { renderTitlesSitemap, stripAdultFromSitemapXml } from '../_shared/titleSitemap.js';
 import { adultTitleReason, tmdbKeywordNames } from '../_shared/adultTitles.js';
-import { AFFILIATE_LEAVE, COMMON, signupLinkFor } from '../_shared/signupLinks.generated.js';
+import { AFFILIATE_LEAVE, COMMON, HIDDEN_PROVIDER_IDS, signupLinkFor } from '../_shared/signupLinks.generated.js';
 import type { PlotContent } from '../_shared/titlePlotContent.ts';
 import { callerAllowed, callerRefused } from './callerSecret.ts';
 
@@ -598,7 +598,11 @@ Deno.serve(async (req) => {
     : (data.number_of_seasons ? `${data.number_of_seasons} season${data.number_of_seasons === 1 ? '' : 's'}` : '');
 
   // ── Where to watch (region) ──
-  const regionData = data['watch/providers']?.results?.[region] || {};
+  // The providers the apps' Where to watch leaves out (HIDDEN_PROVIDER_IDS in
+  // packages/core/availability.js, e.g. Amazon MX Player) are left out here too.
+  const regionRaw = data['watch/providers']?.results?.[region] || {};
+  const regionData: Record<string, any> = Object.fromEntries(Object.entries(regionRaw).map(([key, list]) =>
+    [key, Array.isArray(list) ? list.filter((p: Prov) => !HIDDEN_PROVIDER_IDS.has(p?.provider_id)) : list]));
   // Ad-supported only: a service also listed as a subscription keeps the plain pill.
   const paidIds = new Set([...(regionData.flatrate || []), ...(regionData.free || [])].map((p: Prov) => p?.provider_id));
   const adIds = new Set<number>((regionData.ads || []).map((p: Prov) => p?.provider_id).filter((pid: number) => !paidIds.has(pid)));
