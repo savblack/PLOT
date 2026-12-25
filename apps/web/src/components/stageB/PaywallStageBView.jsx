@@ -100,8 +100,8 @@ export default function PaywallStageBView({ premium, onClose, returnFocusRef, on
         )}
 
         <div className="pw-actions">
-          <PremiumPurchaseAction premium={purchase} plan={plan} className="pw-cta" />
-          <button type="button" className="pw-later" onClick={onClose} disabled={premium.busy}>{P.notNow}</button>
+          <PremiumPurchaseAction premium={purchase} plan={plan} />
+          <button type="button" className="btn btn-text" onClick={onClose} disabled={premium.busy}>{P.notNow}</button>
         </div>
 
         {terms && <p className="pw-terms">{terms}</p>}

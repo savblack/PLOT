@@ -52,7 +52,7 @@ const SKIP = [
 
 // The .btn family. Anything else on a <button> that calls itself a button
 // is an ad-hoc style.
-const FAMILY = new Set(['btn', 'btn-primary', 'btn-secondary', 'btn-outline', 'btn-text', 'btn-danger', 'btn-sm']);
+const FAMILY = new Set(['btn', 'btn-primary', 'btn-secondary', 'btn-outline', 'btn-text', 'btn-danger', 'btn-sm', 'btn-on-image']);
 
 // Controls that are not text buttons, so they keep their own class. Each line
 // says what it is. Add to this list only for a control that is not a labelled
@@ -71,6 +71,15 @@ const CONTROLS = new Map(Object.entries({
   'section-fold-btn': 'disclosure chevron',
   'top5-reorder-btn': 'reorder arrow',
   'auth-social-btn': 'Apple/Google sign-in button, styled to their brand rules',
+  'panel-artwork-icon-btn': 'icon-only button over the title artwork',
+  'hb-icon-btn': 'icon-only dismiss',
+  'pf-stat--btn': 'a stat tile that opens a list',
+  'pf-handle-btn': 'the follower count inside the handle line',
+  'mylists-card-action': 'icon-only bookmark on a list card',
+  'mylists-card-action--bookmark': 'icon-only bookmark on a list card',
+  'media-item-link': 'a whole linked-title row on a book or game page',
+  'tb-provider--link': 'a where-to-watch provider chip that opens the sign-up link',
+  'scroll-top-btn': 'icon-only back-to-top arrow',
 }));
 
 const BUTTONISH = /(^|[-_])(btn|button|cta|action|link)s?([-_]|$)/;
@@ -145,8 +154,10 @@ for (const file of files(join(ROOT, 'apps/web/src'), ['.jsx'])) {
       inline[file] = (inline[file] || 0) + 1;
       findings.push(`${file}:${line}  inline-styled <button>`);
     }
-    const tokens = classTokens(attr(tag, 'className'));
-    if (tokens.includes('btn')) continue;
+    const className = attr(tag, 'className');
+    const tokens = classTokens(className);
+    // buttonClassName() from @plot/core/buttonVariants.js always adds `btn`.
+    if (tokens.includes('btn') || /\bbuttonClassName\(/.test(className || '')) continue;
     for (const t of tokens) {
       if (FAMILY.has(t) || CONTROLS.has(t) || !BUTTONISH.test(t)) continue;
       classes[t] = (classes[t] || 0) + 1;

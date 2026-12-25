@@ -58,28 +58,6 @@
 .pw-plan.is-on .pw-plan-mark { border-color: transparent; background: var(--accent-fill); }
 
 .pw-actions { display: flex; align-items: center; gap: 8px; }
-.pw-cta, .pw-later {
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: 10px 20px;
-  border: 0;
-  border-radius: var(--radius-pill);
-  font: inherit;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 22px;
-  white-space: nowrap;
-  text-decoration: none;
-  cursor: pointer;
-}
-.pw-cta { background: var(--accent-fill); color: var(--on-accent-fill); }
-.pw-cta:hover:not(:disabled) { background: var(--accent-fill-hover); }
-.pw-later { background: none; color: var(--text-primary); }
-.pw-later:hover:not(:disabled) { background: var(--surface-sunken); }
-.pw-cta:disabled, .pw-later:disabled { opacity: 0.6; cursor: default; }
 
 .pw-terms { margin: 0; font-size: 13px; font-weight: 500; line-height: 18px; color: var(--text-muted); }
 .pw-error { margin: 0; font-size: 13px; font-weight: 500; line-height: 18px; color: var(--danger); }

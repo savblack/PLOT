@@ -87,7 +87,7 @@ function WantButton({ feed, title }) {
   const { state, current } = feed;
   const kind = current?.catalog ? current.item.kind : null;
   return (
-    <button type="button" className={`fy-btn ${state.saved ? 'fy-btn--plain' : 'fy-btn--accent'}`} onClick={state.saved ? feed.undoWant : feed.want} disabled={feed.busy} aria-pressed={!!state.saved} aria-label={state.saved ? undefined : (kind ? F.wantForLabel(kind, title) : F.wantLabel(title))}>
+    <button type="button" className={`btn ${state.saved ? 'btn-secondary btn-on-image' : 'btn-primary'}`} onClick={state.saved ? feed.undoWant : feed.want} disabled={feed.busy} aria-pressed={!!state.saved} aria-label={state.saved ? undefined : (kind ? F.wantForLabel(kind, title) : F.wantLabel(title))}>
       <Icon name={state.saved ? 'check' : 'bookmark'} size={18} />
       <span>{state.saved ? F.saved : (kind ? F.wantFor(kind) : F.want)}</span>
     </button>
@@ -98,7 +98,7 @@ function WantButton({ feed, title }) {
 // Premium button that opens the Premium sheet (reason allMedia).
 function LockButton({ title, onLocked, className = '' }) {
   return (
-    <button type="button" className={`fy-btn fy-btn--plain fy-btn--lock${className}`} onClick={onLocked} aria-label={F.locked.label(title)}>
+    <button type="button" className={`btn btn-secondary btn-on-image fy-lock${className}`} onClick={onLocked} aria-label={F.locked.label(title)}>
       <Icon name="spark" size={18} />
       <span>{F.locked.action}</span>
     </button>
@@ -122,12 +122,12 @@ function Actions({ feed, title, canSave, onLocked }) {
       {locked && <LockButton title={title} onLocked={onLocked} />}
       {canSave && !feed.locked && <WantButton feed={feed} title={title} />}
       {canSave && !feed.locked && (
-        <button type="button" className="fy-btn fy-btn--plain" onClick={feed.seen} disabled={feed.busy || !!state.seen} aria-label={feed.current?.catalog ? F.doneForLabel(feed.current.item.kind, title) : F.seenLabel(title)}>
+        <button type="button" className="btn btn-secondary btn-on-image" onClick={feed.seen} disabled={feed.busy || !!state.seen} aria-label={feed.current?.catalog ? F.doneForLabel(feed.current.item.kind, title) : F.seenLabel(title)}>
           <Icon name="check" size={18} />
           <SeenLabel feed={feed} />
         </button>
       )}
-      <button type="button" className="fy-btn fy-btn--quiet" onClick={feed.notForMe} aria-label={F.notForMeLabel(title)}>
+      <button type="button" className="btn btn-text btn-on-image" onClick={feed.notForMe} aria-label={F.notForMeLabel(title)}>
         <Icon name="close" size={18} />
         <span>{F.notForMe}</span>
       </button>
@@ -200,7 +200,7 @@ function Message({ icon, title, body, action, onAction, primary = false }) {
       {icon && <span className="fy-message-icon"><Icon name={icon} size={20} /></span>}
       <h2 className="fy-message-title">{title}</h2>
       {body && <p className="fy-message-body">{body}</p>}
-      {action && <button type="button" className={`fy-btn fy-btn--small ${primary ? 'fy-btn--accent' : 'fy-btn--plain'}`} onClick={onAction}>{action}</button>}
+      {action && <button type="button" className={`btn btn-sm ${primary ? 'btn-primary' : 'btn-secondary'}`} onClick={onAction}>{action}</button>}
     </div>
   );
 }

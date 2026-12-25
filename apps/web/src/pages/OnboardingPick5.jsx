@@ -47,8 +47,8 @@ function Tile({ item, status, onPick }) {
       </div>
       <p className="p5-caption">{P.caption(title, kind)}</p>
       <div className="p5-actions">
-        <button type="button" className="p5-action" aria-pressed={status === 'want'} aria-label={P.wantLabel(title)} onClick={() => onPick(item, 'want')}>{P.want}</button>
-        <button type="button" className="p5-action" aria-pressed={status === 'seen'} aria-label={P.seenLabel(title)} onClick={() => onPick(item, 'seen')}>{P.seen}</button>
+        <button type="button" className="btn btn-outline btn-sm p5-action" aria-pressed={status === 'want'} aria-label={P.wantLabel(title)} onClick={() => onPick(item, 'want')}>{P.want}</button>
+        <button type="button" className="btn btn-outline btn-sm p5-action" aria-pressed={status === 'seen'} aria-label={P.seenLabel(title)} onClick={() => onPick(item, 'seen')}>{P.seen}</button>
       </div>
     </li>
   );

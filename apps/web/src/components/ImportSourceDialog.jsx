@@ -132,8 +132,8 @@ export default function ImportSourceDialog({ start, onContinue, continueLabel = 
         <div className="isp-import-check"><CheckIcon /></div>
         <p className="isp-import-title">{start.queuedBehind ? I.queuedBehind(name, start.queuedBehind) : I.queued(name)}</p>
         <p className="isp-import-body">{I.queuedBody}</p>
-        <button type="button" className="onboarding-cta" onClick={onContinue}>{continueLabel}</button>
-        {onAddAnother && <button type="button" className="isp-link" onClick={onAddAnother}>{I.addAnother}</button>}
+        <button type="button" className="btn btn-primary" onClick={onContinue}>{continueLabel}</button>
+        {onAddAnother && <button type="button" className="btn btn-text btn-sm" onClick={onAddAnother}>{I.addAnother}</button>}
       </div>
     );
   } else if (src.lane === 'upload') {
@@ -146,7 +146,7 @@ export default function ImportSourceDialog({ start, onContinue, continueLabel = 
           <div className="isp-drop is-ready" role="status">
             <CheckIcon />
             <span className="isp-drop-title">{S.fileReady(pendingFiles.map(f => f.name).join(', '), start.pendingRows)}</span>
-            <button type="button" className="isp-link" onClick={() => start.attachFiles([])}>{S.changeFile}</button>
+            <button type="button" className="btn btn-text btn-sm" onClick={() => start.attachFiles([])}>{S.changeFile}</button>
           </div>
         ) : (
           <label className={`isp-drop${phase === 'uploading' ? ' is-busy' : ''}`}
@@ -166,7 +166,7 @@ export default function ImportSourceDialog({ start, onContinue, continueLabel = 
           </ol>
         )}
         <p className="isp-privacy"><LockIcon /><span>{src.noRatings ? S.privacyNoRatings : S.privacy}</span></p>
-        <button type="button" className="onboarding-cta" disabled={!ready || phase === 'uploading' || (start.listChoiceNeeded && !start.listChoice)} onClick={start.upload}>
+        <button type="button" className="btn btn-primary" disabled={!ready || phase === 'uploading' || (start.listChoiceNeeded && !start.listChoice)} onClick={start.upload}>
           {phase === 'uploading' ? I.uploading : S.importRows(start.pendingRows)}
         </button>
       </div>
@@ -176,14 +176,14 @@ export default function ImportSourceDialog({ start, onContinue, continueLabel = 
       <div className="isp-import">
         {start.error && <p className="isp-error" role="alert">{start.error}</p>}
         <ReadsList id={src.id} />
-        <button type="button" className="onboarding-cta" onClick={start.connect}>{S.continueTo(name)}</button>
+        <button type="button" className="btn btn-primary" onClick={start.connect}>{S.continueTo(name)}</button>
       </div>
     );
   } else if (phase === 'connecting') {
     body = (
       <div className="isp-import">
         <div className="isp-import-wait">{!quiet && <PlotLoader size="sm" />}<span>{I.connecting}</span></div>
-        <button type="button" className="isp-link" onClick={start.connect}>{S.openAgain}</button>
+        <button type="button" className="btn btn-text btn-sm" onClick={start.connect}>{S.openAgain}</button>
       </div>
     );
   } else {
@@ -193,7 +193,7 @@ export default function ImportSourceDialog({ start, onContinue, continueLabel = 
         {start.error && <p className="isp-error" role="alert">{start.error}</p>}
         <p className="isp-import-status"><span className="isp-st isp-st--ok"><i>✓</i>{S.tileConnected}</span>{start.connectedAs ? I.connectedAs(start.connectedAs) : null}</p>
         {plex && <PlexPicker plex={plex} quiet={quiet} />}
-        <button type="button" className="onboarding-cta" disabled={phase === 'starting' || (plex && !plex.selected)} onClick={start.startJob}>
+        <button type="button" className="btn btn-primary" disabled={phase === 'starting' || (plex && !plex.selected)} onClick={start.startJob}>
           {phase === 'starting' ? I.starting : plex ? I.startPlexImport : I.startImport}
         </button>
       </div>

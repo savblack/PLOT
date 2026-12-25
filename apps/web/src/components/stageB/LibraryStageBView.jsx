@@ -338,14 +338,14 @@ export default function LibraryStageBView({
       {!onLists && narrowed && !loading && (
         <div className="lb-line" role="status">
           <p>{PG.filtersLine(shelf ? items.length : page.total, filterNames)}</p>
-          <button type="button" className="lb-line-btn" onClick={onClear}>{PG.clear}</button>
+          <button type="button" className="btn btn-text btn-sm" onClick={onClear}>{PG.clear}</button>
         </div>
       )}
       {/* How far "only on my services" has got, while there is more to look up. */}
       {!onLists && services && (
         <div className="lb-line" role="status">
           <p>{services.checking ? PG.checking : PG.checked(services.checked, services.total)}</p>
-          {services.hasMore && <button type="button" className="lb-line-btn" onClick={services.onMore}>{PG.checkMore}</button>}
+          {services.hasMore && <button type="button" className="btn btn-text btn-sm" onClick={services.onMore}>{PG.checkMore}</button>}
         </div>
       )}
 

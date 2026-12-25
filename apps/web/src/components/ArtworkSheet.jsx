@@ -24,7 +24,7 @@ export function CustomizeArtworkButton({ mediaType, tmdbId, seasonNumber, defaul
     <>
       <button
         type="button"
-        className={icon ? 'panel-artwork-icon-btn' : 'panel-artwork-btn'}
+        className={icon ? 'panel-artwork-icon-btn' : 'btn btn-text btn-sm panel-artwork-btn'}
         aria-label={icon ? ARTWORK.customize : undefined}
         title={icon ? ARTWORK.customize : undefined}
         onClick={sheet.open}

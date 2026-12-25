@@ -107,7 +107,7 @@ function QuickAdd({ quickAdd, kinds }) {
           aria-label={H.setup.searchLabel}
           autoComplete="off"
         />
-        <button type="submit" className="hb-btn hb-btn--accent">
+        <button type="submit" className="btn btn-primary">
           <Icon name="plus" size={16} strokeWidth={2.25} />
           <span>{H.setup.add}</span>
         </button>
@@ -127,7 +127,7 @@ function QuickAdd({ quickAdd, kinds }) {
                   <span className="hb-quick-title">{title}</span>
                   <span className="hb-quick-meta">{[kinds[quickAdd.kindOf(item)], year].filter(Boolean).join(' · ')}</span>
                 </span>
-                <button type="button" className={`hb-btn hb-btn--small${saved ? ' is-saved' : ' hb-btn--accent'}`} disabled={saved || quickAdd.busyKey === `${item.media_type}-${item.id}`} onClick={() => quickAdd.onAdd(item)} aria-label={saved ? undefined : H.setup.addTitle(title)}>
+                <button type="button" className={`btn btn-sm ${saved ? 'btn-secondary' : 'btn-primary'}`} disabled={saved || quickAdd.busyKey === `${item.media_type}-${item.id}`} onClick={() => quickAdd.onAdd(item)} aria-label={saved ? undefined : H.setup.addTitle(title)}>
                   <Icon name={saved ? 'check' : 'plus'} size={14} strokeWidth={2.25} />
                   <span>{saved ? H.setup.added : H.setup.add}</span>
                 </button>
@@ -165,7 +165,7 @@ function SetupCard({ setup, kinds }) {
       {setup.onImport && (
         <p className="hb-setup-import">
           {H.setup.importLead}{' '}
-          <button type="button" className="hb-link" onClick={setup.onImport}>{H.setup.importLink}</button>
+          <button type="button" className="btn btn-text btn-sm" onClick={setup.onImport}>{H.setup.importLink}</button>
         </p>
       )}
     </section>
@@ -235,20 +235,20 @@ function ForYouCard({ forYou, kinds }) {
         <p className="hb-foryou-reason">{[reason, detail].filter(Boolean).join(' ')}</p>
         <div className="hb-foryou-actions">
           {forYou.onWant && (
-            <button type="button" className="hb-btn hb-btn--accent" onClick={forYou.onWant} disabled={forYou.saved || forYou.busy}>
+            <button type="button" className="btn btn-primary" onClick={forYou.onWant} disabled={forYou.saved || forYou.busy}>
               {forYou.saved && <Icon name="check" size={16} />}
               <span>{forYou.saved ? H.forYou.saved : (forYou.wantLabel ?? H.forYou.want)}</span>
             </button>
           )}
           {/* The free plan keeps something else: a calm lock that opens the Premium sheet. */}
           {forYou.onLocked && (
-            <button type="button" className="hb-btn hb-btn--glass" onClick={forYou.onLocked} aria-label={FOR_YOU.locked.label(item.title)}>
+            <button type="button" className="btn btn-secondary btn-on-image" onClick={forYou.onLocked} aria-label={FOR_YOU.locked.label(item.title)}>
               <Icon name="spark" size={16} />
               <span>{FOR_YOU.locked.action}</span>
             </button>
           )}
           {forYou.hasNext && (
-            <button type="button" className="hb-btn hb-btn--glass" onClick={forYou.onNext}>
+            <button type="button" className="btn btn-secondary btn-on-image" onClick={forYou.onNext}>
               <span className="hb-foryou-next--wide">{H.forYou.next}</span>
               <span className="hb-foryou-next--narrow">{H.forYou.nextMobile}</span>
             </button>

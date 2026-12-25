@@ -101,7 +101,7 @@ export function ProfileShelves({ shelves, onOpen, isSaved = () => false, onToggl
               <div className="pf-list-open">
                 <div className="pf-shelf-head">
                   <h3 className="pf-list-open-name">{expanded.name}</h3>
-                  <button type="button" className="pf-btn" onClick={() => setOpenList(null)}>{P.closeList}</button>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => setOpenList(null)}>{P.closeList}</button>
                 </div>
                 {rail(expanded.items, expanded.name)}
               </div>
@@ -251,8 +251,8 @@ export default function ProfileStageBView({
         onBack={onBack}
         actions={(
           <>
-            <button type="button" className="pf-btn" onClick={onEdit} ref={editRef}>{P.editProfile}</button>
-            <button type="button" className="pf-btn" onClick={onShare} ref={shareRef}>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={onEdit} ref={editRef}>{P.editProfile}</button>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={onShare} ref={shareRef}>
               <Icon name="upload" size={14} /><span>{P.share}</span>
             </button>
           </>

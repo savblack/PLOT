@@ -67,12 +67,9 @@
 /* ── Follow / Following ── */
 .follow-pill { display: inline-flex; align-items: center; gap: 0.35rem; flex-shrink: 0; }
 .follow-pill svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
-.follow-pill--on { color: var(--accent-text); }
 
 .person-follow { display: flex; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.75rem; }
 .person-follow-note { font-size: 0.75rem; color: var(--text-muted); }
-.person-follow-link { padding: 0; border: 0; background: none; font: inherit; font-size: 0.75rem; color: var(--text-secondary); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
-.person-follow-link:hover { color: var(--accent-text); }
 
 /* ── The follow toast: the same place and shape as the undo and streak toasts ── */
 .follow-toast {

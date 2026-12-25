@@ -37,7 +37,7 @@ function DetailPeople({ people, actions }) {
             ? <button type="button" className="tb-person-name" onClick={() => actions.onOpen(person)}>{person.name}</button>
             : <span>{person.name}</span>}
           {actions.canFollow && (
-            <FollowPill following={actions.isFollowing(person.id)} busy={actions.busyId === person.id} name={person.name} onClick={() => actions.onToggle(person)} size="xs" />
+            <FollowPill following={actions.isFollowing(person.id)} busy={actions.busyId === person.id} name={person.name} onClick={() => actions.onToggle(person)} />
           )}
         </span>
       ))}
@@ -106,12 +106,12 @@ function Status({ status }) {
     <section className={`tb-status tb-status--${value}`}>
       {(value === 'none' || value === 'want') && (!readOnly || saved) && (
         <div className="tb-status-pair">
-          <button type="button" className="tb-btn tb-btn--primary" onClick={status.onToggleWant} disabled={busy} aria-pressed={saved}>
+          <button type="button" className="btn btn-primary" onClick={status.onToggleWant} disabled={busy} aria-pressed={saved}>
             <Icon name="bookmark" size={16} filled={saved} />
             <span>{T.want}</span>
           </button>
           {!readOnly && (
-            <button type="button" className="tb-btn tb-btn--secondary" onClick={isMovie ? status.onMarkWatched : status.onStart} disabled={busy}>
+            <button type="button" className="btn btn-secondary" onClick={isMovie ? status.onMarkWatched : status.onStart} disabled={busy}>
               {isMovie ? T.iveWatched : T.imWatching}
             </button>
           )}
@@ -122,10 +122,10 @@ function Status({ status }) {
         <>
           <div className="tb-status-row">
             <span className="tb-chip tb-chip--watching"><Icon name="play" size={12} filled />{T.watching}</span>
-            {!readOnly && <button type="button" className="tb-btn tb-btn--ghost" onClick={status.onDidntFinish} disabled={busy}>{T.didntFinish}</button>}
+            {!readOnly && <button type="button" className="btn btn-text btn-sm" onClick={status.onDidntFinish} disabled={busy}>{T.didntFinish}</button>}
           </div>
           {!readOnly && (
-            <button type="button" className="tb-btn tb-btn--primary" onClick={status.onMarkWatched} disabled={busy}>
+            <button type="button" className="btn btn-primary" onClick={status.onMarkWatched} disabled={busy}>
               <Icon name="check" size={16} strokeWidth={2.4} />
               <span>{T.markWatched}</span>
             </button>
@@ -167,7 +167,7 @@ function Writing({ status }) {
         action={review.canEdit ? (review.text ? T.editReview : T.writeReview) : ''}
         onAction={status.onReview}
         disabled={status.busy}
-        actionClassName="tb-btn tb-btn--secondary tb-btn--sm"
+        actionClassName="btn btn-secondary btn-sm"
       />
       <WritingBox
         title={T.noteTitle}
@@ -177,7 +177,7 @@ function Writing({ status }) {
         action={note.canEdit ? (note.text ? T.editNote : T.addNote) : ''}
         onAction={status.onNote}
         isPrivate
-        actionClassName="tb-btn tb-btn--secondary tb-btn--sm"
+        actionClassName="btn btn-secondary btn-sm"
       />
     </div>
   );
@@ -411,8 +411,8 @@ export function TitleReviewDialog({ review, saving = false, error = '', onSave, 
       onClose={onClose}
       footer={(
         <>
-          <button type="button" className="tb-btn tb-btn--secondary tb-btn--sm" onClick={onClose} disabled={saving}>{T.cancel}</button>
-          <button type="button" className="tb-btn tb-btn--primary tb-btn--sm" onClick={() => onSave(text)} disabled={saving || text === review}>{T.save}</button>
+          <button type="button" className="btn btn-text btn-sm" onClick={onClose} disabled={saving}>{T.cancel}</button>
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => onSave(text)} disabled={saving || text === review}>{T.save}</button>
         </>
       )}
     >
@@ -477,7 +477,7 @@ export default function TitleStageBView({ state, closing = false, onBack, onRetr
       {state === 'error' && (
         <div className="tb-content tb-content--wait">
           <p className="tb-note" role="alert">{T.loadError}</p>
-          <button type="button" className="tb-btn tb-btn--secondary tb-btn--sm" onClick={onRetry}>{T.retry}</button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={onRetry}>{T.retry}</button>
         </div>
       )}
 
