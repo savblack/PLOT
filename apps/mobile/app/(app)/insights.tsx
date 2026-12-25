@@ -440,7 +440,9 @@ function InsightsScreenBody() {
               {week.map((n, i) => (
                 <View key={WEEKDAYS[i]} style={styles.weekDay} accessible accessibilityLabel={T.weekdayCount(WEEKDAYS[i], n)}>
                   <Text style={styles.weekN}>{n || ''}</Text>
-                  <View style={[styles.weekBar, { height: `${Math.max(4, (n / weekMax) * 100)}%` }, n === weekMax && styles.weekBarTop]} />
+                  <View style={styles.weekTrack}>
+                    <View style={[styles.weekBar, { height: `${Math.max(4, (n / weekMax) * 100)}%` }, n === weekMax && styles.weekBarTop]} />
+                  </View>
                   <Text style={styles.weekN}>{T.weekdayShort[i]}</Text>
                 </View>
               ))}
@@ -536,8 +538,12 @@ const makeStyles = (colors: Palette) => {
     moveUp: { color: colors.accentSecondary },
     avatar: { width: 36, height: 36, borderRadius: 18, overflow: 'hidden', backgroundColor: colors.surfaceSunken, alignItems: 'center', justifyContent: 'center' },
     avatarLetter: { fontFamily: fontFamily.sansBold, fontSize: 14, color: colors.textSecondary },
-    week: { flexDirection: 'row', height: 120, alignItems: 'flex-end', gap: 8 },
-    weekDay: { flex: 1, height: '100%', alignItems: 'center', justifyContent: 'flex-end', gap: 4 },
+    // The bars get a fixed track and the count and day letter sit outside it, so
+    // larger text makes the chart taller instead of pushing the labels up over
+    // the heading. At the default size the chart is still 120pt tall.
+    week: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+    weekDay: { flex: 1, alignItems: 'center', gap: 4 },
+    weekTrack: { height: 84, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'flex-end' },
     weekN: { fontFamily: fontFamily.sans, fontSize: 11, color: colors.textMuted, minHeight: 14 },
     weekBar: { width: '100%', maxWidth: 28, borderTopLeftRadius: 4, borderTopRightRadius: 4, backgroundColor: colors.borderStrong },
     weekBarTop: { backgroundColor: colors.accent },

@@ -46,6 +46,7 @@ import { clearWatchHistory, clearSavedAndWatching } from '@plot/core/userMedia.j
 import { updateProfile } from '@plot/core/profile.js';
 import { loadLifecycleEmails, setLifecycleEmails } from '@plot/core/lifecycleEmailsStore.js';
 import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
+import { useAccessibilityTextSize } from '../../lib/a11y';
 import { Palette, fontFamily, fontSize, spacing, radii } from '../../lib/tokens';
 import { edgeFunctionUrl } from '@plot/core/functions.js';
 import { fetchUserDataExport } from '@plot/core/exportData.js';
@@ -156,9 +157,14 @@ function SettingsRow({
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const valueBelow = !!edit && !!value;
+  const inlineValue = !valueBelow && !!value;
+  // At the accessibility text sizes a trailing value, word or control moves under
+  // the label, as iOS lists do, so the label keeps the row's width instead of
+  // wrapping a letter a line. A bare chevron stays at the end.
+  const stacked = useAccessibilityTextSize() && (inlineValue || edit || !!trailing);
   return (
     <TouchableOpacity
-      style={styles.row}
+      style={[styles.row, stacked && styles.rowStacked]}
       onPress={onPress}
       activeOpacity={onPress ? 0.7 : 1}
       disabled={!onPress}
@@ -174,8 +180,8 @@ function SettingsRow({
         {description ? <Text style={styles.rowDescription}>{description}</Text> : null}
         {valueBelow ? <Text style={styles.rowValueBelow}>{value}</Text> : null}
       </View>
-      <View style={styles.rowRight}>
-        {!valueBelow && value ? <Text style={styles.rowValue} numberOfLines={1}>{value}</Text> : null}
+      <View style={[styles.rowRight, stacked && styles.rowRightStacked, stacked && !!icon && styles.rowRightUnderLabel]}>
+        {inlineValue ? <Text style={[styles.rowValue, stacked && styles.rowValueStacked]} numberOfLines={stacked ? undefined : 1}>{value}</Text> : null}
         {edit ? <RowAction label={COMMON.edit} /> : (trailing ?? (onPress ? <Chevron /> : null))}
       </View>
     </TouchableOpacity>
@@ -1807,11 +1813,17 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   rowValueBelow: { fontFamily: fontFamily.sans, fontSize: fontSize.xs, color: colors.textSecondary, marginTop: 2 },
   rowLabelDanger: { color: colors.danger },
   rowRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  rowStacked: { flexWrap: 'wrap', rowGap: spacing.sm },
+  rowRightStacked: { flexBasis: '100%', flexWrap: 'wrap' },
+  // Lines the moved control up with the label: the icon's width plus the row's gap.
+  rowRightUnderLabel: { paddingLeft: 28 + spacing.md },
+  rowValueStacked: { flexShrink: 1, maxWidth: '100%' },
   rowDescription: { fontFamily: fontFamily.sans, fontSize: fontSize.xs, color: colors.textMuted, marginTop: 2 },
   rowValue: { fontFamily: fontFamily.sans, fontSize: fontSize.xs, color: colors.textMuted, maxWidth: 160 },
   // Appearance segmented rail — mirrors web .settings-theme-tabs
   themeTabs: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.xs,
+    // Wraps only when the three words no longer fit on one line (the largest text sizes).
+    flexDirection: 'row', flexWrap: 'wrap', flexShrink: 1, alignItems: 'center', gap: spacing.xs,
     padding: 3,
     backgroundColor: colors.surfaceSunken,
     borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border,

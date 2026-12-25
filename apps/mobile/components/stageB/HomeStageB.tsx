@@ -47,6 +47,7 @@ import { tmdb } from '../../lib/tmdb';
 import { readStorage, writeStorage } from '../../lib/storage';
 import { registerPushToken } from '../../lib/pushNotifications';
 import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
+import { DISPLAY_MAX_FONT_SCALE } from '../../lib/a11y';
 import { backdropUrl, posterUrl, Palette, alpha, fontFamily, fontSize, radii, spacing } from '../../lib/tokens';
 import { track, EVENTS } from '../../lib/analytics';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -517,7 +518,8 @@ export default function HomeStageB() {
           </TouchableOpacity>
         ) : null}
         <View style={styles.greeting}>
-          <Text style={styles.headline} accessibilityRole="header">{head.title}</Text>
+          {/* A display heading grows on iOS's Large Title curve, so "afternoon," stays one word. */}
+          <Text style={styles.headline} accessibilityRole="header" maxFontSizeMultiplier={DISPLAY_MAX_FONT_SCALE}>{head.title}</Text>
         </View>
 
         {/* The tip (or other top card) sits close above Get set up, not a page gap away. */}
