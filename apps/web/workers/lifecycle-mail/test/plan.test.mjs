@@ -187,3 +187,16 @@ test('the sent record keeps what was there', () => {
 test('logs show a masked address', () => {
   assert.equal(maskEmail('savannah@outlook.com'), 's***@o***.com');
 });
+
+test('an opt-out skips every step after the welcome; only an explicit false counts', () => {
+  const at = (day) => signup + day * DAY_MS + 2 * 3_600_000;
+  const out = { attributes: { LIFECYCLE_EMAILS: false } };
+  assert.equal(decide(contact(out), { now: at(0), goLive, steps: STEPS }).step?.key, 'welcome');
+  for (const day of [2, 7, 10, 14, 30]) {
+    assert.deepEqual(decide(contact({ attributes: { LIFECYCLE_EMAILS: false, LIFECYCLE_SENT: 'welcome' } }), { now: at(day), goLive, steps: STEPS }), { step: null, reason: 'opted-out' });
+  }
+  for (const value of [true, undefined, null, 'false', 0]) {
+    const decision = decide(contact({ attributes: { LIFECYCLE_EMAILS: value, LIFECYCLE_SENT: 'welcome' } }), { now: at(2), goLive, steps: STEPS });
+    assert.equal(decision.step?.key, 'day2', String(value));
+  }
+});

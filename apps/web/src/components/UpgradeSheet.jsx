@@ -159,7 +159,7 @@ export function UpgradeSheetView({ reason, onClose, returnFocusRef, family, kept
         </div>}
 
         <div className="upgrade-sheet-foot">
-          <button type="button" className="upgrade-sheet-link upgrade-sheet-link--quiet" onClick={compare}>
+          <button type="button" className="btn btn-text" onClick={compare}>
             {S.seeAll}
           </button>
         </div>

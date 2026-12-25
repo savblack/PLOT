@@ -16,26 +16,6 @@
 .im-line { font-size: 13px; font-weight: 500; line-height: 18px; color: var(--text-muted); overflow-wrap: anywhere; }
 .im-line--failed { color: var(--danger); }
 
-/* Drawn 32 high; the tap area reaches 44 on a phone. */
-.im-button {
-  position: relative;
-  flex: none;
-  box-sizing: border-box;
-  min-height: 32px;
-  padding: 6px 13px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-pill);
-  background: var(--surface-raised);
-  color: var(--text-primary);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 18px;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.im-button::after { content: ''; position: absolute; inset: -6px 0; }
-.im-button:hover { background: var(--surface); }
 .im-spinner { flex: none; color: var(--text-secondary); }
 .im-tag {
   flex: none;

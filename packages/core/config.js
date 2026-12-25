@@ -66,6 +66,10 @@
  *   Analytics seam — fired when a rating is set on a title (on watched-log or edit).
  * @property {(payload: { target_user_id: string, following: boolean }) => void} [onFollow]
  *   Analytics seam — fired on follow (following:true) / unfollow (following:false).
+ * @property {(payload: { tmdb_person_id: number }) => void} [onPersonFollow]
+ *   Analytics seam — fired once an actor or director was followed (a new
+ *   person_alerts row; not a repeat tap, not the Premium refusal). Unfollowing
+ *   fires nothing; a failed follow or unfollow sends action_failed.
  * @property {(payload: { list_id: string, action: 'created' | 'deleted', smart?: { smart: true, source: string, media_type: string, genre_count: number, only_services: boolean } }) => void} [onCustomListChange]
  *   Analytics seam — fired when a custom list is created or deleted. `smart` is
  *   set when a smart list is created: the shape of its rules, no genre ids.
@@ -152,6 +156,12 @@
  *   Analytics seam — fired when a library read (watchlist, history, custom
  *   lists, series progress, favourites) fails. Kept apart from onActionFailed
  *   so failed reads never skew a failed-write rate. See reportLoadFailure.
+ * @property {(payload: { enabled: boolean, source: 'settings' | 'signup' }) => void} [onLifecycleEmailsChange]
+ *   Analytics seam — fired from lifecycleEmailsStore.js once "Tips and updates by
+ *   email" was saved on or off: the Settings switch, or a sign-up refusal made
+ *   before Google or Apple sign-in. A refusal sent with an email sign-up is
+ *   saved by the database, not the app, and fires nothing. No entry in the
+ *   defaults below, for the same reason as onAppHintUsed.
  * @property {(payload: { action: 'chosen' | 'reset', kind: string, subject_type: string }) => void} [onArtworkChange]
  *   Analytics seam — fired from useUserArtwork.jsx after a custom artwork
  *   choice is saved or put back to the default. Never the file path.
@@ -183,6 +193,7 @@ const defaults = {
   onWatched: undefined,
   onRating: undefined,
   onFollow: undefined,
+  onPersonFollow: undefined,
   onCustomListChange: undefined,
   onCustomListItemChange: undefined,
   onCustomListVisibility: undefined,

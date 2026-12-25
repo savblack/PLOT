@@ -69,7 +69,7 @@ export function FeedRow({ item, today, saved, onSave, onOpen }) {
         </span>
       </button>
       <span className="people-row-when">{whenLine(item, today)}</span>
-      {onSave && <button type="button" className={`btn btn-secondary btn-xs people-row-save${saved ? ' people-row-save--on' : ''}`} onClick={onSave} aria-pressed={saved}>
+      {onSave && <button type="button" className={`btn btn-secondary btn-sm people-row-save${saved ? ' people-row-save--on' : ''}`} onClick={onSave} aria-pressed={saved}>
         <Icon name="bookmark" filled={saved} />
         {saved ? P.page.saved : P.page.save}
       </button>}
@@ -104,7 +104,7 @@ function FollowSearch({ follow }) {
             <div key={person.id} className="people-follow-row">
               <PersonAvatar path={art.path('person', person.id, 'profile') || person.profile_path} name={person.name} />
               <span className="people-follow-text"><b>{person.name}</b><span>{person.known_for_department}</span></span>
-              <FollowPill following={follow.isFollowing(person.id)} busy={follow.busyId === person.id} name={person.name} onClick={() => follow.toggle(person)} size="xs" />
+              <FollowPill following={follow.isFollowing(person.id)} busy={follow.busyId === person.id} name={person.name} onClick={() => follow.toggle(person)} />
             </div>
           ))}
         </div>
@@ -155,7 +155,7 @@ export function YourPeoplePage({ follows, items, today, loading, view, setView, 
                     <PersonAvatar path={art.path('person', f.tmdb_person_id, 'profile') || f.profile_path} name={f.name} />
                     <span className="people-follow-text"><b>{f.name}</b><span>{f.known_for === 'Directing' ? P.page.directingDept : P.page.acting}</span></span>
                   </button>
-                  <button type="button" className="btn btn-secondary btn-xs people-unfollow" onClick={() => onUnfollow(f.tmdb_person_id)}>{P.unfollow}</button>
+                  <button type="button" className="btn btn-secondary btn-sm people-unfollow" onClick={() => onUnfollow(f.tmdb_person_id)}>{P.unfollow}</button>
                 </div>
               ))}
             </div>

@@ -64,7 +64,7 @@ export default function ServicesDialog({ userId, region, selected, onSaved, onCl
       {loadFailed ? (
         <p className="hb-services-body" role="alert">
           {S.loadError}{' '}
-          <button type="button" className="hb-link" onClick={() => { setLoadFailed(false); setAttempt(n => n + 1); }}>{S.retry}</button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setLoadFailed(false); setAttempt(n => n + 1); }}>{S.retry}</button>
         </p>
       ) : !list ? (
         <div style={{ minHeight: 200 }} aria-busy="true" />

@@ -118,30 +118,6 @@
 .fy-card .fy-readonly .read-only-go, .fy-card .fy-readonly .read-only-go:hover { color: var(--image-text-primary); }
 .fy-error { margin: 0; font-size: 13px; line-height: 18px; color: var(--image-text-primary); }
 
-.fy-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 10px 20px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-pill);
-  background: none;
-  color: var(--text-primary);
-  font: inherit;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 22px;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.fy-btn:disabled { opacity: 0.6; cursor: default; }
-.fy-btn--accent { background: var(--accent-fill); color: var(--on-accent-fill); }
-.fy-btn--accent:hover:not(:disabled) { background: var(--accent-fill-hover); }
-.fy-btn--plain { background: var(--surface-raised); border-color: var(--border-strong); }
-.fy-btn--quiet:hover:not(:disabled) { background: var(--accent-secondary-dim); }
-.fy-card .fy-btn--plain { background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.32); color: var(--image-text-primary); }
 
 /* Seen it and Not for me, on the pick (phones). */
 .fy-round { position: absolute; right: 12px; bottom: 28px; display: flex; flex-direction: column; gap: 14px; }
@@ -253,7 +229,6 @@
 .fy-message-title { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 22px; line-height: 28px; }
 .fy-message-body { margin: 0; max-width: 40ch; font-size: 15px; line-height: 22px; color: var(--text-secondary); }
 .fy-message-icon { width: 56px; height: 56px; display: grid; place-items: center; border-radius: 50%; background: var(--surface-raised); color: var(--text-primary); }
-.fy-btn--small { min-height: 36px; padding: 6px 14px; font-size: 13px; line-height: 18px; }
 /* A kind with no picks keeps its chips, drawn for the page ground instead of artwork. */
 .fy-page:has(.fy-message) .fy-side { position: static; padding-top: 12px; }
 .fy-page:has(.fy-message) .fy-side .fy-chip { border-color: var(--border-strong); color: var(--text-secondary); }

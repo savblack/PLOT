@@ -130,7 +130,7 @@ function RenameListDialog({ list, onClose }) {
           <input type="text" className="wt-search" value={name} onChange={e => setName(e.target.value)} autoFocus />
         </label>
         <div className="wt-dialog-actions">
-          <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>{COMMON.cancel}</button>
+          <button type="button" className="btn btn-text btn-sm" onClick={onClose}>{COMMON.cancel}</button>
           <button type="submit" className="btn btn-primary btn-sm" disabled={!name.trim() || busy}>{COMMON.save}</button>
         </div>
       </form>

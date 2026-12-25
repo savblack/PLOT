@@ -175,7 +175,7 @@ export function SmartListSection({ list, customLists, historyEntries, historyRea
     body = (
       <p className="mylists-empty">
         {SMART_LISTS.loadFailed}{' '}
-        <button type="button" className="btn btn-ghost btn-xs" onClick={smart.retry}>{SMART_LISTS.retry}</button>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={smart.retry}>{SMART_LISTS.retry}</button>
       </p>
     );
   } else if (smart.items.length === 0) {
@@ -298,8 +298,8 @@ export function SmartListSection({ list, customLists, historyEntries, historyRea
             autoFocus
             aria-label={`Rename ${list.name}`}
           />
-          <button className="btn btn-primary btn-xs" onClick={submitRename}>{COMMON.save}</button>
-          <button className="btn btn-ghost btn-xs" onClick={() => setRenaming(false)}>{COMMON.cancel}</button>
+          <button className="btn btn-primary btn-sm" onClick={submitRename}>{COMMON.save}</button>
+          <button className="btn btn-text btn-sm" onClick={() => setRenaming(false)}>{COMMON.cancel}</button>
         </div>
       )}
 

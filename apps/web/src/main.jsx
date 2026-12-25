@@ -81,6 +81,8 @@ configure({
     track(EVENTS.RATING_SET, { tmdb_id, media_type, value }),
   onFollow: ({ target_user_id, following }) =>
     track(following ? EVENTS.USER_FOLLOWED : EVENTS.USER_UNFOLLOWED, { target_user_id }),
+  onPersonFollow: ({ tmdb_person_id }) =>
+    track(EVENTS.PERSON_FOLLOWED, { tmdb_person_id }),
   onCustomListChange: ({ list_id, action, smart }) =>
     track(action === 'created' ? EVENTS.CUSTOM_LIST_CREATED : EVENTS.CUSTOM_LIST_DELETED, { list_id, ...smart }),
   onCustomListItemChange: ({ list_id, tmdb_id, media_type, action }) =>
@@ -149,6 +151,7 @@ configure({
   // The undo toast reversed a removal. Never a committed action.
   onUndo: (payload) => track(EVENTS.ACTION_UNDONE, payload),
   onArtworkChange: (payload) => track(EVENTS.ARTWORK_CHANGED, payload),
+  onLifecycleEmailsChange: (payload) => track(EVENTS.LIFECYCLE_EMAILS_CHANGED, payload),
   // Account-delete lifecycle (reliability gate).
   onDeleteAccountStarted: () => track(EVENTS.ACCOUNT_DELETE_STARTED, {}),
   onDeleteAccountFailed: (payload) => track(EVENTS.ACCOUNT_DELETE_FAILED, payload),

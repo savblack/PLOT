@@ -24,11 +24,15 @@ import {
 import LoadingSpinner from './LoadingSpinner.jsx';
 import { MEDIA } from '../copy/media.js';
 import { IMPORT_VIEW } from '../copy/importView.js';
+import { SETTINGS_VIEW } from '../copy/settingsView.js';
+import { COMMON } from '../copy/common.js';
+import { traktLastSyncedLine, traktSyncSummary } from '@plot/core/traktSync.js';
 import './ImportSourcePicker.css';
 import { useMediaSync } from '../hooks/useMediaSync.js';
 import { useTraktSync } from '../hooks/useTraktSync.js';
 import { useSimklSync } from '../hooks/useSimklSync.js';
 import ReadOnlyLine from './ReadOnlyLine.jsx';
+import './ImportView.css';
 
 /* ─────────────────────────── Platform icons ─────────────────────────── */
 
@@ -264,6 +268,8 @@ function AccountImportView() {
   const [importedCount, setImportedCount] = useState(0);
   const [providerLogos, setProviderLogos] = useState({});
   const [connectionResult, setConnectionResult] = useState(null);
+  // Which Trakt button is running ('sync' or 'import'): both share `syncing`.
+  const [traktAction, setTraktAction] = useState(null);
   const fileRef = useRef(null);
   const letterboxdVisit = useRef({ active: false, uploaded: false, exportOpened: false, reported: false });
   const letterboxdLeaveToken = useRef(0);
@@ -361,6 +367,7 @@ function AccountImportView() {
   };
 
   const connection = platform?.id === 'plex' ? plex : platform?.id === 'trakt' ? trakt : platform?.id === 'simkl' ? simkl : null;
+  const traktConnected = platform?.id === 'trakt' && trakt.isConnected;
 
   const handleConnect = useCallback(async () => {
     if (platform?.id === 'plex') {
@@ -390,6 +397,15 @@ function AccountImportView() {
       importReport.report('failed', { source, reason: IMPORT_FAILURE_REASONS.CONNECTION_FAILED });
     }
   }, [connection, platform, user, importReport]);
+
+  // Trakt's Sync now: new watches and the watchlist, when the person asks.
+  // Not an import, so it reports trakt_synced (in the hook), not the import
+  // funnel. A failure is reported there too, as action_failed.
+  const handleTraktSync = useCallback(async () => {
+    setConnectionResult(null);
+    const result = await trakt.sync();
+    if (result && !result.queued) setConnectionResult({ ...result, kind: 'sync' });
+  }, [trakt]);
 
   /* Step 2 → 3 → 4 */
   const handleFile = useCallback(async (files, listChoice = null) => {
@@ -577,14 +593,10 @@ function AccountImportView() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
             {availablePlatforms.map(p => (
               <button
+                type="button"
                 key={p.id}
+                className="import-platform-row"
                 onClick={() => { importReport.selected(p.id); setPlatform(p); setStep(2); }}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: '0.75rem',
-                  padding: '0.85rem 1rem', borderRadius: 'var(--radius-lg)',
-                  border: '1.5px solid var(--border)', background: 'var(--surface-raised)',
-                  cursor: 'pointer', textAlign: 'left', width: '100%',
-                }}
               >
                 <PlatformIcon id={p.id} logoPath={providerLogos[p.id]} size={32} />
                 <div style={{ flex: 1 }}>
@@ -614,18 +626,23 @@ function AccountImportView() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               <p style={{ fontSize: '0.82rem', lineHeight: 1.55, color: 'var(--text-muted)', margin: 0 }}>
                 {connection?.isConnected
-                  ? platform.id === 'simkl' ? IMPORT_VIEW.simklConnectedReady : IMPORT_VIEW.connectedReady(platform.name)
-                  : platform.id === 'simkl' ? IMPORT_VIEW.simklSyncHint : IMPORT_VIEW.connectionImportHint}
+                  ? platform.id === 'simkl' ? IMPORT_VIEW.simklConnectedReady : platform.id === 'trakt' ? IMPORT_VIEW.traktConnectedReady : IMPORT_VIEW.connectedReady(platform.name)
+                  : platform.id === 'simkl' ? IMPORT_VIEW.simklSyncHint : platform.id === 'trakt' ? IMPORT_VIEW.traktSyncHint : IMPORT_VIEW.connectionImportHint}
               </p>
+              {traktConnected && (
+                <p style={{ fontSize: '0.75rem', lineHeight: 1.5, color: 'var(--text-muted)', margin: 0 }}>
+                  {traktLastSyncedLine(trakt.integration?.last_sync_at)}
+                </p>
+              )}
               {platform.id === 'plex' && (
                 <p style={{ fontSize: '0.75rem', lineHeight: 1.5, color: 'var(--text-muted)', margin: 0 }}>
                   {IMPORT_VIEW.plexServerRequired}
                 </p>
               )}
               {platform.id === 'plex' && connection?.isConnected && <div>
-                <button type="button" className="settings-text-action" disabled={plexSource.busy} onClick={() => plexSource.choose()}>{TRACKING.chooseSource}</button>
-                {(plexSource.servers || []).map(server => <button type="button" key={server.clientIdentifier} disabled={plexSource.busy} onClick={() => plexSource.choose(server.clientIdentifier)}>{server.name}</button>)}
-                {(plexSource.profiles || []).map(profile => <button type="button" key={profile.accountID} disabled={plexSource.busy} onClick={() => plexSource.choose(plexSource.serverId, profile.accountID)}>{profile.name}</button>)}
+                <button type="button" className="btn btn-secondary btn-sm" disabled={plexSource.busy} onClick={() => plexSource.choose()}>{TRACKING.chooseSource}</button>
+                {(plexSource.servers || []).map(server => <button type="button" className="btn btn-secondary btn-sm" key={server.clientIdentifier} disabled={plexSource.busy} onClick={() => plexSource.choose(server.clientIdentifier)}>{server.name}</button>)}
+                {(plexSource.profiles || []).map(profile => <button type="button" className="btn btn-secondary btn-sm" key={profile.accountID} disabled={plexSource.busy} onClick={() => plexSource.choose(plexSource.serverId, profile.accountID)}>{profile.name}</button>)}
                 {plexSource.selected && <p role="status">{TRACKING.sourceSelected}</p>}
                 {plexSource.error && <p role="alert">{plexSource.error}</p>}
               </div>}
@@ -636,32 +653,58 @@ function AccountImportView() {
               )}
               {connectionResult ? (
                 <div style={{ border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: '1rem', color: 'var(--text-primary)', fontSize: '0.88rem' }}>
-                  {platform.id === 'simkl'
-                    ? IMPORT_VIEW.simklSyncedSummary(connectionResult.importedCount || 0, connectionResult.alreadyCount || 0, connectionResult.pushedCount || 0)
-                    : IMPORT_VIEW.importedSummary(connectionResult.importedCount || 0, connectionResult.alreadyCount || 0)}
+                  {connectionResult.kind === 'sync'
+                    ? traktSyncSummary(connectionResult)
+                    : platform.id === 'simkl'
+                      ? IMPORT_VIEW.simklSyncedSummary(connectionResult.importedCount || 0, connectionResult.alreadyCount || 0, connectionResult.pushedCount || 0)
+                      : IMPORT_VIEW.importedSummary(connectionResult.importedCount || 0, connectionResult.alreadyCount || 0)}
                 </div>
-              ) : (
+              ) : null}
+              {traktConnected ? (
+                // Sync now is the everyday action, so it is the page's one
+                // primary. The full history import is the secondary beside
+                // it: it reads every watch ever logged (no watchlist), which
+                // Sync now skips once caught up. Same pair as Settings.
+                <div className="import-actions">
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => { setTraktAction('sync'); void handleTraktSync(); }}
+                    disabled={trakt.syncing}
+                  >
+                    {trakt.syncing && traktAction === 'sync' ? COMMON.syncing : SETTINGS_VIEW.integrations.syncNow}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => { setTraktAction('import'); void handleConnectionImport(); }}
+                    disabled={trakt.syncing}
+                  >
+                    {trakt.syncing && traktAction === 'import' ? IMPORT_VIEW.importingFrom(platform.name) : IMPORT_VIEW.importFullHistory}
+                  </button>
+                </div>
+              ) : !connectionResult && (
                 <button
                   type="button"
+                  className="btn btn-primary import-action-start"
                   onClick={connection?.isConnected ? handleConnectionImport : handleConnect}
                   disabled={connection?.syncing || connection?.polling || (platform.id === 'plex' && connection?.isConnected && !plexSource.selected)}
-                  style={{ alignSelf: 'flex-start', border: 0, borderRadius: 'var(--radius-md)', padding: '0.8rem 1rem', background: 'var(--accent)', color: 'white', fontWeight: 600, cursor: 'pointer' }}
                 >
                   {connection?.polling
                     ? TRACKING.authorizing
                     : connection?.syncing
                       ? IMPORT_VIEW.importingFrom(platform.name)
                       : connection?.isConnected
-                        ? platform.id === 'simkl' ? 'Sync now' : IMPORT_VIEW.importFrom(platform.name)
+                        ? platform.id === 'simkl' ? SETTINGS_VIEW.integrations.syncNow : IMPORT_VIEW.importFrom(platform.name)
                         : IMPORT_VIEW.connectToImport(platform.name)}
                 </button>
               )}
               {platform.id === 'simkl' && connection?.isConnected && (
                 <button
                   type="button"
+                  className="btn btn-danger btn-sm import-action-start"
                   onClick={connection.disconnect}
                   disabled={connection.syncing}
-                  style={{ alignSelf: 'flex-start', border: 0, background: 'none', padding: 0, color: 'var(--text-muted)', textDecoration: 'underline', cursor: 'pointer', fontSize: '0.75rem' }}
                 >Disconnect Simkl</button>
               )}
             </div>
@@ -831,9 +874,9 @@ function AccountImportView() {
           <div style={{ height: 1, background: 'var(--border)', marginBottom: '0.75rem' }} />
 
           {results.length > 100 && <nav aria-label={IMPORT_VIEW.chooseMatch} style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', marginBottom: '0.75rem' }}>
-            <button disabled={previewPage === 0} onClick={() => setPreviewPage(page => page - 1)}>{IMPORT_VIEW.previousEntries}</button>
+            <button type="button" className="btn btn-secondary btn-sm" disabled={previewPage === 0} onClick={() => setPreviewPage(page => page - 1)}>{IMPORT_VIEW.previousEntries}</button>
             <span>{IMPORT_VIEW.previewRange(previewPage * 100 + 1, Math.min((previewPage + 1) * 100, results.length), results.length)}</span>
-            <button disabled={(previewPage + 1) * 100 >= results.length} onClick={() => setPreviewPage(page => page + 1)}>{IMPORT_VIEW.nextEntries}</button>
+            <button type="button" className="btn btn-secondary btn-sm" disabled={(previewPage + 1) * 100 >= results.length} onClick={() => setPreviewPage(page => page + 1)}>{IMPORT_VIEW.nextEntries}</button>
           </nav>}
           {/* Results list */}
           <div style={{ display: 'flex', flexDirection: 'column', marginBottom: '1.5rem', maxHeight: '52vh', overflowY: 'auto' }}>
@@ -870,7 +913,7 @@ function AccountImportView() {
                     {r.reason === 'episode_identity_required' && <p>{IMPORT_VIEW.episodeIdentityRequired}</p>}
                     {(needsDuplicateReview(r) || leftOut) && <div>
                       <p>{leftOut && !getConfig().importEventsEnabled ? IMPORT_VIEW.overlappingSummaryOmitted : r.pendingDuplicates?.length ? IMPORT_VIEW.pendingWatchSummary : IMPORT_VIEW.possibleDuplicate}</p>
-                      {(needsDuplicateReview(r) || getConfig().importEventsEnabled) && <button onClick={() => setResults(current => current.map((entry, index) => index === i ? { ...entry, duplicateDecision: 'keep' } : entry))}>{IMPORT_VIEW.keepSeparateWatch}</button>}
+                      {(needsDuplicateReview(r) || getConfig().importEventsEnabled) && <button type="button" className="btn btn-secondary btn-sm" onClick={() => setResults(current => current.map((entry, index) => index === i ? { ...entry, duplicateDecision: 'keep' } : entry))}>{IMPORT_VIEW.keepSeparateWatch}</button>}
                     </div>}
                     {r.duplicateDecision === 'keep' && <p>{IMPORT_VIEW.duplicateConfirmed}</p>}
                     {!!r.candidates?.length && (
@@ -917,16 +960,10 @@ function AccountImportView() {
               {newCount} new{matchedCount - newCount > 0 ? ` · ${matchedCount - newCount} skipped` : ''}{unmatchedCount > 0 ? ` · ${unmatchedCount} unmatched` : ''}
             </div>
             <button
+              type="button"
+              className="btn btn-primary"
               onClick={handleImport}
               disabled={resolvingMatch || importing || !canConfirm || results.some(needsDuplicateReview)}
-              style={{
-                padding: '0.7rem 1.5rem', borderRadius: 99,
-                background: !canConfirm ? 'var(--surface-raised)' : '#fff',
-                color: !canConfirm ? 'var(--text-muted)' : '#000',
-                fontWeight: 700, fontSize: '0.85rem', border: 'none',
-                cursor: !canConfirm ? 'default' : 'pointer',
-                flexShrink: 0,
-              }}
             >
               {importing ? IMPORT_VIEW.importing : !canConfirm ? IMPORT_VIEW.nothingNew : IMPORT_VIEW.importArrow}
             </button>
@@ -953,12 +990,9 @@ function AccountImportView() {
             </div>
           )}
           <button
+            type="button"
+            className="btn btn-primary"
             onClick={() => navigate(libraryHistoryPath())}
-            style={{
-              padding: '0.75rem 2rem', borderRadius: 'var(--radius-lg)',
-              background: 'var(--accent)', color: '#fff',
-              fontWeight: 600, fontSize: '0.9rem', border: 'none', cursor: 'pointer',
-            }}
           >
             View History
           </button>

@@ -17,15 +17,15 @@ const P = PROFILE_STAGE_B;
 
 function Actions({ viewerState, followBusy, onFollow, onUnfollow, onJoin, onSignIn, onShare, shareCopied }) {
   const share = (
-    <button type="button" className="pf-btn pf-btn--md" onClick={onShare}>
+    <button type="button" className="btn btn-secondary" onClick={onShare}>
       <Icon name="upload" size={16} /><span aria-live="polite">{shareCopied ? P.copied : P.shareProfile}</span>
     </button>
   );
   if (viewerState === 'signedOut') {
     return (
       <>
-        <button type="button" className="pf-btn pf-btn--md pf-btn--primary" onClick={onJoin}>{P.joinToFollow}</button>
-        <button type="button" className="pf-btn pf-btn--md" onClick={onSignIn}>{P.signIn}</button>
+        <button type="button" className="btn btn-primary" onClick={onJoin}>{P.joinToFollow}</button>
+        <button type="button" className="btn btn-secondary" onClick={onSignIn}>{P.signIn}</button>
         {share}
       </>
     );
@@ -33,12 +33,12 @@ function Actions({ viewerState, followBusy, onFollow, onUnfollow, onJoin, onSign
   return (
     <>
       {(viewerState === 'follow' || viewerState === 'request') && (
-        <button type="button" className="pf-btn pf-btn--md pf-btn--primary" onClick={onFollow} disabled={followBusy}>
+        <button type="button" className="btn btn-primary" onClick={onFollow} disabled={followBusy}>
           <Icon name="plus" size={16} /><span>{viewerState === 'request' ? P.requestToFollow : P.follow}</span>
         </button>
       )}
       {(viewerState === 'following' || viewerState === 'requested') && (
-        <button type="button" className="pf-btn pf-btn--md" onClick={onUnfollow} disabled={followBusy} aria-pressed="true">
+        <button type="button" className="btn btn-outline" onClick={onUnfollow} disabled={followBusy} aria-pressed="true">
           {viewerState === 'requested' ? P.requested : P.following}
         </button>
       )}
@@ -94,8 +94,8 @@ export default function PublicProfileStageBView({
           <p className="pub-missing-body">{P.notPublicBody(username)}</p>
           {viewerState === 'signedOut' && (
             <div className="pub-missing-actions">
-              <button type="button" className="pf-btn pf-btn--md pf-btn--primary" onClick={onCreateAccount}>{P.createAccount}</button>
-              <button type="button" className="pf-btn pf-btn--md" onClick={onSignIn}>{P.signIn}</button>
+              <button type="button" className="btn btn-primary" onClick={onCreateAccount}>{P.createAccount}</button>
+              <button type="button" className="btn btn-secondary" onClick={onSignIn}>{P.signIn}</button>
             </div>
           )}
         </div>

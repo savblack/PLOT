@@ -8,7 +8,7 @@
 // the alerts reason, up front when billing already says Free, otherwise when
 // the insert comes back premium_required.
 //
-// Mobile parity: not shipped on mobile yet (issue 1093).
+// Person alerts are worked out on the device: @plot/core/usePersonAlerts.js.
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useFollowPerson } from '../hooks/useFollowPerson.jsx';
@@ -93,17 +93,17 @@ export function CrewFollowRow({ person, roleLabel, following, busy, onOpen, onTo
       {onOpen
         ? <button type="button" className="crew-follow-open" onClick={onOpen} aria-label={P.viewLabel(person.name)}>{body}</button>
         : <span className="crew-follow-open crew-follow-open--plain">{body}</span>}
-      {showFollow && <FollowPill following={following} busy={busy} name={person.name} onClick={onToggle} size="xs" />}
+      {showFollow && <FollowPill following={following} busy={busy} name={person.name} onClick={onToggle} />}
     </div>
   );
 }
 
 /** The compact Follow / Following button. */
-export function FollowPill({ following, busy, name, onClick, size = 'sm' }) {
+export function FollowPill({ following, busy, name, onClick }) {
   return (
     <button
       type="button"
-      className={`btn btn-secondary btn-${size} follow-pill${following ? ' follow-pill--on' : ''}`}
+      className="btn btn-outline btn-sm follow-pill"
       onClick={onClick}
       disabled={busy}
       aria-pressed={following}
@@ -115,8 +115,10 @@ export function FollowPill({ following, busy, name, onClick, size = 'sm' }) {
   );
 }
 
-/** Follow on a person's page (board 2a), with the short explainer beside it. */
-export function PersonFollow({ person }) {
+/** Follow on a person's page (board 2a), with the short explainer beside it.
+ * `withNote={false}` leaves the explainer out where Follow sits in a page's
+ * heading row as a compact tool (TalentPage.jsx). */
+export function PersonFollow({ person, withNote = true }) {
   const f = useFollowPerson();
   const navigate = useNavigate();
   if (!f.signedIn || !person?.id || !person?.name) return null;
@@ -124,9 +126,9 @@ export function PersonFollow({ person }) {
   return (
     <div className="person-follow">
       <FollowPill following={following} busy={f.busyId === person.id} name={person.name} onClick={() => f.toggle(person)} />
-      {following
-        ? (FOLLOWS_ENABLED && <button type="button" className="person-follow-note person-follow-link" onClick={() => navigate('/your-people')}>{P.page.title}</button>)
-        : <span className="person-follow-note">{P.explainer}</span>}
+      {withNote && (following
+        ? (FOLLOWS_ENABLED && <button type="button" className="btn btn-text btn-sm person-follow-note" onClick={() => navigate('/your-people')}>{P.page.title}</button>)
+        : <span className="person-follow-note">{P.explainer}</span>)}
       {f.failed && <span className="person-follow-note" role="alert">{P.error}</span>}
       {f.sheet}
     </div>
@@ -139,8 +141,8 @@ export function FollowToastView({ name, profilePath, upcoming, onView, onDismiss
   return (
     <div className={`follow-toast follow-toast--${variant}`} role="status" aria-live="polite">
       {image ? <img className="follow-toast-face" src={image} alt="" /> : <span className="follow-toast-face" aria-hidden="true">{name?.charAt(0)}</span>}
-      <span className="follow-toast-message">{P.toast.added(name, upcoming)}</span>
-      <button type="button" className={variant === 'dark' ? 'follow-toast-link' : 'btn btn-secondary btn-sm'} onClick={onView}>{P.toast.view}</button>
+      <span className="follow-toast-message">{FOLLOWS_ENABLED ? P.toast.added(name, upcoming) : P.toast.addedToNotifications(name)}</span>
+      {FOLLOWS_ENABLED && <button type="button" className={variant === 'dark' ? 'follow-toast-link' : 'btn btn-secondary btn-sm'} onClick={onView}>{P.toast.view}</button>}
       <button type="button" className="follow-toast-close" aria-label={P.toast.dismiss} onClick={onDismiss}>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
       </button>

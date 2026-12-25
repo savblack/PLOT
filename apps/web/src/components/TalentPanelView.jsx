@@ -3,7 +3,7 @@
 // anywhere else. Moved out of MediaPanel.jsx unchanged so both can draw it.
 import { useUserArtwork } from '@plot/core/useUserArtwork.js';
 import { profileUrl } from '../utils/images.js';
-import { dedupedActingCredits, shortBiography } from '../utils/talentCredits.js';
+import { dedupedScreenCredits, personWorkCredits, shortBiography } from '../utils/talentCredits.js';
 import { MEDIA_PANEL } from '../copy/mediaPanel.js';
 import LoadingSpinner from './LoadingSpinner.jsx';
 import CustomizeArtwork from './ArtworkSheet.jsx';
@@ -27,7 +27,8 @@ export default function TalentPanelView({ person, credits, error, onOpenTitle })
     );
   }
 
-  const actingCredits = dedupedActingCredits(credits?.cast).slice(0, 12);
+  const work = personWorkCredits(credits, person.known_for_department);
+  const screenCredits = dedupedScreenCredits(work).slice(0, 12);
   const image = profileUrl(art.path('person', person.id, 'profile') || person.profile_path, 'h632');
   const knownFor = person.known_for_department || MEDIA_PANEL.talentFallback;
   const biographyPreview = shortBiography(person.biography);
@@ -47,7 +48,7 @@ export default function TalentPanelView({ person, credits, error, onOpenTitle })
         </div>
       </header>
       {person.biography && <p className="talent-biography">{biographyPreview}</p>}
-      <TalentWork credits={credits} actingCredits={actingCredits} openPanel={onOpenTitle} emptyText="No screen credits available." />
+      <TalentWork credits={work} screenCredits={screenCredits} openPanel={onOpenTitle} emptyText="No screen credits available." />
     </div>
   );
 }

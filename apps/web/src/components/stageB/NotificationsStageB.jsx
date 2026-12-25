@@ -62,7 +62,6 @@ export default function NotificationsStageB() {
       onApprove={approve}
       onDecline={decline}
       onAlerts={() => navigate('/settings?section=viewing')}
-      onBack={() => navigate(-1)}
     />
   );
 }

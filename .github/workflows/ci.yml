@@ -182,6 +182,7 @@ jobs:
           pnpm run skills:check
           pnpm run tokens:check
           pnpm run colors:check
+          pnpm run buttons:check
           pnpm run tokens:marketing
           pnpm run emails:check
 

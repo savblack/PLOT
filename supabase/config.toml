@@ -26,6 +26,12 @@ verify_jwt = false
 [functions.newsletter-subscribe]
 verify_jwt = false
 
+# The Unsubscribe link and one-click List-Unsubscribe header in the lifecycle
+# emails. Mail providers POST to it with no session; the signed link is the
+# authority (supabase/functions/_shared/emailUnsubscribe.js).
+[functions.email-preferences]
+verify_jwt = false
+
 # Share-link OG cards, fetched by link scrapers through app.theplot.tv/og
 # (functions/og.js), which sends no user JWT.
 [functions.og-card]

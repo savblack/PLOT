@@ -155,7 +155,7 @@ function ProfileScreenBody({ usernameOverride }: { usernameOverride?: string } =
                 ) : status === 'pending' ? (
                   <Button size="sm" label="Requested" onPress={unfollow} disabled={busy} />
                 ) : (
-                  <Button size="sm" variant="ink" label={isPrivate ? PUBLIC_PROFILE_PAGE.requestToFollow : PUBLIC_PROFILE_PAGE.follow} onPress={follow} disabled={busy} />
+                  <Button size="sm" variant="outline" label={isPrivate ? PUBLIC_PROFILE_PAGE.requestToFollow : PUBLIC_PROFILE_PAGE.follow} onPress={follow} disabled={busy} />
                 )
               )}
               <Button size="sm" label={PUBLIC_PROFILE_PAGE.shareProfile} onPress={share} />

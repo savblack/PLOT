@@ -6,7 +6,7 @@ import LoadingSpinner from './components/LoadingSpinner.jsx';
 import { SHOW_PRICING_PAGE } from './launchFeatures.js';
 import {
   BROWSE_ENABLED, CUSTOM_LOOKS_ENABLED, FOLLOWS_ENABLED, INSIGHTS_ENABLED,
-  MEDIA_CATALOG_ENABLED, NEW_RELEASES_PAGE_ENABLED, PUBLIC_PROFILES_ENABLED, TALENT_PAGES_ENABLED,
+  MEDIA_CATALOG_ENABLED, PERSON_ALERTS_ENABLED, PUBLIC_PROFILES_ENABLED, TALENT_PAGES_ENABLED,
 } from '@plot/core/features.js';
 import {
   loadHomeStageB, loadLibraryStageB, loadCalendarStageB, loadSearchStageB, loadListPage,
@@ -37,11 +37,11 @@ const HistoryStageB = lazy(() => import('./components/stageB/HistoryStageB.jsx')
 const InsightsView = lazy(() => import('./components/InsightsView.jsx'));
 const SmartListStageB = lazy(() => import('./components/stageB/SmartListStageB.jsx'));
 const CalendarStageB = lazy(loadCalendarStageB);
-const NewReleasesView = lazy(() => import('./components/NewReleasesView.jsx'));
 const MediaItemPage = lazy(() => import('./components/MediaItemPage.jsx'));
 const ListPage      = lazy(loadListPage);
 const SearchStageB = lazy(loadSearchStageB);
 const ThemesGallery = lazy(() => import('./components/ThemesGallery.jsx'));
+const PeopleYouFollow = lazy(() => import('./pages/PeopleYouFollow.jsx'));
 const YourPeopleView = lazy(() => import('./components/YourPeopleView.jsx'));
 
 // Standalone pages
@@ -61,6 +61,7 @@ const RootRoute         = lazy(() => import('./pages/RootRoute.jsx'));
 const DesignSystemPage  = import.meta.env.DEV ? lazy(() => import('./pages/DesignSystemPage.jsx')) : null;
 const SavePage          = lazy(() => import('./pages/SavePage.jsx'));
 const NewsletterUnsubscribePage = lazy(() => import('./pages/NewsletterUnsubscribePage.jsx'));
+const EmailUnsubscribePage = lazy(() => import('./pages/EmailUnsubscribePage.jsx'));
 const NewsletterConfirmPage = lazy(() => import('./pages/NewsletterConfirmPage.jsx'));
 const TalentPage        = lazy(() => import('./pages/TalentPage.jsx'));
 const PlansPage         = lazy(() => import('./pages/PlansPage.jsx'));
@@ -106,6 +107,7 @@ const router = createBrowserRouter([
   { path: '/save',           element: wrap(<SavePage />) },
   // Unsubscribe link in the weekly digest email. Public: the token is the authority.
   { path: '/newsletter/unsubscribe', element: wrap(<NewsletterUnsubscribePage />) },
+  { path: '/email/unsubscribe', element: wrap(<EmailUnsubscribePage />) },
   { path: '/newsletter/confirm', element: wrap(<NewsletterConfirmPage />) },
 
   // Auth
@@ -145,7 +147,8 @@ const router = createBrowserRouter([
       { path: 'u/:username/history', element: gated(PUBLIC_PROFILES_ENABLED, <ProfileSectionPage section="history" />) },
       { path: 'u/:username/lists', element: gated(PUBLIC_PROFILES_ENABLED, <ProfileSectionPage section="lists" />) },
       { path: 'home',     element: wrap(<HomeStageB />) },
-      { path: 'new-releases', element: gated(NEW_RELEASES_PAGE_ENABLED, <NewReleasesView />) },
+      // New Releases became For You's New chip on 24 Dec 2026. Old links open it there.
+      { path: 'new-releases', element: <Navigate to="/for-you?filter=new" replace /> },
       // Decide was a page of its own until 22 Dec 2026. Old links and bookmarks
       // land on Search (never counted; Describe search is on iPhone only).
       { path: 'tonight',  element: <Navigate to="/search" replace /> },
@@ -172,6 +175,7 @@ const router = createBrowserRouter([
       { path: 'browse',   element: gated(BROWSE_ENABLED, <BrowsePage />) },
       { path: 'settings', element: wrap(<SettingsStageB />) },
       { path: 'settings/themes', element: gated(CUSTOM_LOOKS_ENABLED, <ThemesGallery />) },
+      { path: 'settings/people', element: gated(PERSON_ALERTS_ENABLED, <PeopleYouFollow />) },
       // Follow requests live on the Notifications page now (17 Sep 2026).
       { path: 'requests', element: <Navigate to={FOLLOWS_ENABLED ? '/notifications' : '/home'} replace /> },
       { path: 'notifications', element: wrap(<NotificationsStageB />) },

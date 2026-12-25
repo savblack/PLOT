@@ -76,10 +76,10 @@ export const Buttons = () => (
   <div style={{ background: 'var(--bg)', padding: 24, display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
     <button className="btn btn-primary">Start your plot</button>
     <button className="btn btn-secondary">See what's on</button>
-    <button className="btn btn-accent">Save</button>
-    <button className="btn btn-ghost">Cancel</button>
-    <button className="btn btn-primary btn-sm">Small</button>
-    <button className="btn btn-secondary btn-xs">Tiny</button>
+    <button className="btn btn-outline" aria-pressed="true">Following</button>
+    <button className="btn btn-text">Cancel</button>
+    <button className="btn btn-danger">Remove</button>
+    <button className="btn btn-primary btn-sm">Compact</button>
   </div>
 );
 

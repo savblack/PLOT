@@ -57,6 +57,10 @@ export const FAILED_ACTIONS = Object.freeze({
   // "Turn on alerts" on Stage B Home's Get set up card (useHomeSetupAlerts.js).
   HOME_SETUP_ALERTS:       'home_setup_alerts',
   FOLLOW:                  'follow',
+  // Following or unfollowing an actor or director (usePeopleFollows.js).
+  // The Premium refusal is not a failure: it opens the upgrade sheet.
+  PERSON_FOLLOW:           'person_follow',
+  PERSON_UNFOLLOW:         'person_unfollow',
   UNFOLLOW:                'unfollow',
   FOLLOW_REQUEST_DECISION: 'follow_request_decision',
   WATCHLIST_SHARE:         'watchlist_share',
@@ -86,6 +90,9 @@ export const FAILED_ACTIONS = Object.freeze({
   // The Confirm button on /newsletter/confirm (double opt-in for the digest).
   // Only unexpected failures: an unknown, used or expired link is a page state.
   NEWSLETTER_CONFIRM:           'newsletter_confirm',
+  // "Sync now" on a connected account failed (traktSync.js). `source` names
+  // the account (`trakt`); the success event is that account's *_synced.
+  INTEGRATION_SYNC:             'integration_sync',
 });
 
 /**
@@ -117,6 +124,9 @@ export const FAILED_LOADS = Object.freeze({
   // The critic-score lookup (Rotten Tomatoes % and OMDb awards) failed
   // (reviews.js). The panel hides both rows rather than erroring.
   CRITIC_SCORE: 'critic_score',
+  // The Settings "Tips and updates" switch could not be read
+  // (lifecycleEmailsStore.js). The row stays hidden rather than guess.
+  LIFECYCLE_EMAILS: 'lifecycle_emails',
 });
 
 /**

@@ -32,12 +32,12 @@ export default function ReleasesDayDialog({ day, kinds, hideKids, isSaved, onSav
       ) : failed ? (
         <p className="hs-dayrel-body" role="alert">
           {D.loadError}{' '}
-          <button type="button" className="hb-link" onClick={retry}>{D.retry}</button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={retry}>{D.retry}</button>
         </p>
       ) : items.length === 0 ? (
         <div className="hs-dayrel-empty">
           <p className="hs-dayrel-body">{D.empty}</p>
-          <button type="button" className="hb-btn hb-btn--accent" onClick={onSearch}>
+          <button type="button" className="btn btn-primary" onClick={onSearch}>
             <Icon name="search" size={16} />
             <span>{D.search}</span>
           </button>
@@ -53,7 +53,7 @@ export default function ReleasesDayDialog({ day, kinds, hideKids, isSaved, onSav
                   <span className="hs-dayrel-title">{item.title}</span>
                   <span className="hs-dayrel-meta">{kinds[pickKind(item)]}</span>
                 </span>
-                <button type="button" className={`hb-btn hb-btn--small${saved ? ' is-saved' : ' hb-btn--accent'}`} disabled={saved} onClick={() => onSave(item)} aria-label={saved ? undefined : HOME_STAGE_B.save(item.title)}>
+                <button type="button" className={`btn btn-sm ${saved ? 'btn-secondary' : 'btn-primary'}`} disabled={saved} onClick={() => onSave(item)} aria-label={saved ? undefined : HOME_STAGE_B.save(item.title)}>
                   <Icon name={saved ? 'check' : 'plus'} size={14} strokeWidth={2.25} />
                   <span>{saved ? D.saved : HOME_STAGE_B.page.save}</span>
                 </button>

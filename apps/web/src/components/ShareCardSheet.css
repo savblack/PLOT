@@ -132,17 +132,6 @@
   font-size: 0.85rem;
   color: var(--text-primary);
 }
-.scs-status-action {
-  border: 0;
-  background: none;
-  padding: 0;
-  font: inherit;
-  font-weight: 600;
-  color: var(--accent-text);
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
 
 @media (max-width: 599px) {
   .scs-arrow { display: none; }

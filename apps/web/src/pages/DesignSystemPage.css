@@ -804,16 +804,6 @@
   font-size: 0.8rem !important;
 }
 
-.ds-btn-danger {
-  background: var(--danger);
-  border-color: transparent;
-  color: #fff;
-  font-weight: 600;
-  border-radius: var(--radius-pill);
-  font-family: var(--font-sans);
-  cursor: pointer;
-}
-
 .ds-filter-demo {
   display: flex;
   align-items: flex-start;

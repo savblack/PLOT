@@ -50,6 +50,9 @@ export default function Stars({ value, ghost = false, disabled, label, onPick, s
                 onPress={() => onPick(half)}
                 accessibilityRole="button"
                 accessibilityLabel={MEDIA_PANEL.foot.rateStars(half / 2)}
+                // Selected marks the current rating's own half (not every
+                // filled one), so VoiceOver names the rating once.
+                accessibilityState={{ selected: value === half, disabled }}
                 style={{ flex: 1 }}
               />
             ))}

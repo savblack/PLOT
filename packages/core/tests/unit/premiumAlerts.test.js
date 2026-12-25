@@ -61,20 +61,23 @@ test('an RLS refusal on an opt-in insert means Premium is required', () => {
   assert.equal(alertWriteError({}), 'alert_failed');
 });
 
-test('people and whole-season alerts were cut on 2 Dec 2026: no sheet, no plans row, no FAQ promise', () => {
-  assert.equal(upgradeSheetContent('alerts'), null);
+test('whole-season alerts are cut (no sheet); following actors and directors is sold again (24 Dec 2026)', () => {
+  assert.ok(upgradeSheetContent('alerts'));
   assert.equal(upgradeSheetContent('seasonAlerts'), null);
-  for (const id of ['peopleAlerts', 'seasonReady']) {
-    assert.equal(PLANS_PAGE.premiumFeatures.some(f => f.id === id), false, id);
-  }
+  assert.equal(PLANS_PAGE.premiumFeatures.some(f => f.id === 'seasonReady'), false);
+  assert.equal(PLANS_PAGE.premiumFeatures.some(f => f.id === 'followPeople'), true);
   const rows = PLANS_PAGE.comparison.groups.flatMap(g => g.rows);
-  assert.equal(rows.some(r => /actor|director|season/i.test(r.label)), false);
+  assert.equal(rows.some(r => /season/i.test(r.label)), false);
+  assert.deepEqual(rows.filter(r => /actor|director/i.test(r.label)).map(r => [r.label, r.free, r.premium]), [['Follow actors and directors', false, true]]);
+  assert.ok(PLANS_PAGE.premiumCard.some(r => r.label === 'Follow actors and directors'));
   assert.equal(PLANS_PAGE.freeFeatures.find(f => f.id === 'episodeAlerts').planned, undefined);
   assert.equal(PLANS_PAGE.freeFeatures.find(f => f.id === 'releaseAlerts'), undefined);
   const faq = PLANS_PAGE.faqs.find(item => item.q === 'Are these alerts available now?').a;
-  assert.doesNotMatch(faq, /actor|director|season|theme/i);
+  assert.doesNotMatch(faq, /season|theme/i);
+  assert.match(faq, /Following actors and directors is part of Premium/);
   assert.match(faq, /New episode notifications are free and arrive in the app/);
   assert.doesNotMatch(PLANS_PAGE.freeFeatures.find(f => f.id === 'statistics').description, /planned/);
+  for (const text of [...PLANS_PAGE.premiumCard.map(r => `${r.label} ${r.note ?? ''}`), JSON.stringify(PLANS_PAGE.faqs)]) assert.doesNotMatch(text, /\u2014/);
 });
 
 test('streaming alerts on the watchlist are a live Free feature; push and email are not listed until they are built', () => {

@@ -41,33 +41,6 @@
   .hb-page > .tr-notice--trial:not(:last-child) { margin-bottom: -24px; }
 }
 
-/* The small button (32px drawn, 44px to tap). */
-.tr-btn {
-  position: relative;
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 32px;
-  padding: 6px 13px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-pill);
-  background: none;
-  color: var(--text-primary);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 18px;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.tr-btn::after { content: ''; position: absolute; inset: -6px 0; }
-.tr-btn:hover { background: var(--surface-sunken); }
-.tr-btn--primary { background: var(--accent-fill); color: var(--on-accent-fill); }
-.tr-btn--primary:hover { background: var(--accent-fill-hover); }
-.tr-btn--outline { background: var(--surface-raised); border-color: var(--border-strong); }
-.tr-btn--outline:hover { background: var(--surface); }
-.tr-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* ── The question ── */
 .st-dlg.tr-choice { display: flex; flex-direction: column; align-items: stretch; gap: 16px; padding-top: 28px; background: var(--surface-raised); }
@@ -111,36 +84,9 @@
 
 /* Three buttons can be wider than a phone: the row wraps, a label never does. */
 .tr-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.tr-cta, .tr-later, .tr-skip {
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: 10px 20px;
-  border: 0;
-  border-radius: var(--radius-pill);
-  font: inherit;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 22px;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.tr-cta { background: var(--accent-fill); color: var(--on-accent-fill); }
-.tr-cta:hover:not(:disabled) { background: var(--accent-fill-hover); }
-.tr-later { background: none; color: var(--text-primary); }
-.tr-later:hover:not(:disabled) { background: var(--surface-sunken); }
-/* "Not now": a text button, quieter than the two answers beside it. */
-.tr-skip { margin-left: auto; padding-inline: 12px; background: none; color: var(--text-secondary); font-weight: 500; }
-.tr-skip:hover:not(:disabled) { color: var(--text-primary); background: var(--surface-sunken); }
-.tr-cta:disabled, .tr-later:disabled, .tr-skip:disabled { opacity: 0.6; cursor: default; }
 /* On a phone the three sit closer, so they share one row at 390 wide. */
 @media (max-width: 479px) {
   .tr-choice .tr-actions { gap: 4px; }
-  .tr-choice .tr-cta { padding-inline: 16px; }
-  .tr-choice .tr-later { padding-inline: 14px; }
-  .tr-choice .tr-skip { padding-inline: 10px; }
 }
 
 .tr-terms { margin: 0; font-size: 13px; font-weight: 500; line-height: 18px; color: var(--text-secondary); }

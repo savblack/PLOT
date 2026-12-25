@@ -187,18 +187,19 @@ export const SETTINGS_VIEW = {
     plexName: 'Plex',
     plexBlurb: 'One-off history import stays free.',
     traktName: 'Trakt',
-    traktBlurb: 'One-off history import stays free.',
+    traktBlurb: 'Bring in your history and watchlist whenever you choose. Free.',
     simklName: 'Simkl',
     simklBlurb: 'Manually exchange watch history with Simkl',
     requestedAccessMessage: (name) => `Requested access: ${name}`,
     requested: 'Requested ✓',
     requestAccess: 'Request access',
     disconnect: 'Disconnect',
-    // Plex and Trakt stay on import wording. Simkl is the manual exchange that
-    // still uses connectedLastSynced and syncNow.
+    // Plex stays on import wording. Trakt and Simkl have a manual Sync now
+    // (free, never automatic), which uses lastSynced and syncNow. The status
+    // badge already says Connected, so lastSynced doesn't repeat it.
     connected: 'Connected',
     importing: IMPORT_VIEW.importing,
-    connectedLastSynced: (date) => `Connected · Last synced ${date}`,
+    lastSynced: (date) => `Last synced ${date}`,
     never: 'never',
     notConnected: 'Not connected',
     connectPlex: 'Connect Plex',
@@ -216,6 +217,16 @@ export const SETTINGS_VIEW = {
     label: 'Kids content',
     onHint: 'Show movies and shows made for kids in Discover and More like this.',
     offHint: 'Kids and family content is hidden from Discover and More like this.',
+  },
+
+  // The lifecycle emails: the welcome, then tips over the first month. On for
+  // everyone who signs up unless they said no (packages/core/lifecycleEmails.js).
+  // Same words as the sign-up box (authPage.signupEmailOptOut) and the footer
+  // of those emails, so a person can find the switch they were told about.
+  lifecycleEmails: {
+    label: 'Tips and updates',
+    onHint: "Tips to get started and occasional updates about Plot. Unsubscribe anytime.",
+    offHint: "You won't get tips or updates. Emails about your account, like password resets and receipts, still arrive.",
   },
 
   // Deliberately makes no promise about frequency — the digest is sent by hand,

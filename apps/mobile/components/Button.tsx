@@ -1,26 +1,31 @@
 /**
- * The app's buttons. One pill shape, per the shared design system
- * (docs/design/shared-design-system.md):
+ * The app's buttons. One pill shape and the five variants of the shared
+ * button system (@plot/core/buttonVariants.js; rules in
+ * docs/design/shared-design-system.md, "Buttons"). Web draws the same five
+ * with its .btn family.
  *
  *   primary    pink fill, charcoal label. The one action a screen or sheet
- *              is for.
+ *              is for. At most one.
  *   secondary  the deeper cream. Everything else.
- *   outline    a 1px line and no fill, for on/off actions that sit in a row
- *              (Follow, alerts, a source to import from). Web's .btn-ghost.
- *   ink        charcoal with a cream label, for the rare emphatic case.
- *   danger     the deeper cream with a danger label (delete, leave).
+ *   outline    a 1px line and no fill, only for on/off actions that sit in a
+ *              row (Follow, alerts, a source to import from).
+ *   text       no fill, no line: Cancel, Not now, a second choice.
+ *   danger     the deeper cream with a danger label (remove, delete, leave).
+ *
+ * A pink-filled Pressable anywhere else fails `pnpm run buttons:check`.
  *
  * Sized to its label, never full width. `flex` is only for the row of two
  * at the foot of a sheet, where the pair shares the row in equal widths.
- * `TextLink` is the quiet text action that sits beside or under a button
- * (Not now, Cancel, Compare plans).
+ * `TextLink` is the text variant set inline, beside or under a button or in
+ * a row (Not now, Cancel, Compare plans), with a hit area instead of a pill.
  */
 import { useMemo, type ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useTheme } from '../contexts/ThemeContext';
 import { Palette, fontFamily, fontSize, radii, spacing } from '../lib/tokens';
+import type { ButtonVariant } from '@plot/core/buttonVariants.js';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ink' | 'danger';
+export type { ButtonVariant };
 export type ButtonSize = 'md' | 'sm';
 
 export const BUTTON_H = { md: 44, sm: 36 } as const;
@@ -49,7 +54,7 @@ export default function Button({ label, onPress, variant = 'secondary', size = '
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const off = disabled || busy;
-  const ink = variant === 'primary' ? colors.onAccentFill : variant === 'ink' ? colors.bg : variant === 'danger' ? colors.danger : colors.textPrimary;
+  const ink = variant === 'primary' ? colors.onAccentFill : variant === 'danger' ? colors.danger : variant === 'text' ? colors.textSecondary : colors.textPrimary;
   return (
     <TouchableOpacity
       onPress={onPress}
@@ -102,7 +107,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   primary: { backgroundColor: colors.accentFill },
   secondary: { backgroundColor: colors.surfaceSunken },
   outline: { borderWidth: 1, borderColor: colors.borderStrong },
-  ink: { backgroundColor: colors.textPrimary },
+  text: {},
   danger: { backgroundColor: colors.surfaceSunken },
   off: { opacity: 0.45 },
   inner: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },

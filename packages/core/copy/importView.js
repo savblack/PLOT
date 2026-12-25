@@ -118,6 +118,13 @@ export const IMPORT_VIEW = {
   simklSyncHint: 'Connect Simkl to bring your existing history into Plot and keep changes in step when you choose Sync now. Automatic sync is not turned on.',
   simklConnectedReady: 'Simkl is connected. Use Sync now whenever you want to exchange watch history with Plot.',
   simklSyncedSummary: (imported, existing, pushed) => `${imported} title${imported !== 1 ? 's' : ''} added to Plot${existing ? `, ${existing} already in your history` : ''}. ${pushed} Plot title${pushed !== 1 ? 's' : ''} sent to Simkl.`,
+  // Trakt's Sync now brings in new watches and the watchlist. Changes only go
+  // back to Trakt when sending is turned on for the account, so that part of
+  // the summary appears only when something was sent.
+  traktSyncHint: 'Connect Trakt to bring your history and watchlist into Plot, then catch up whenever you choose Sync now. Automatic sync is not turned on.',
+  traktConnectedReady: 'Trakt is connected. Use Sync now whenever you want to bring in new watches and your watchlist. Importing your full history is a separate, one-time step.',
+  traktSyncedSummary: (added, watchlist, pushed) => `${added} title${added !== 1 ? 's' : ''} added to your history. ${watchlist} title${watchlist !== 1 ? 's' : ''} on your Trakt watchlist.${pushed ? ` ${pushed} Plot change${pushed !== 1 ? 's' : ''} sent to Trakt.` : ''}`,
+  importFullHistory: 'Import full history',
   connectToImport: (provider) => `Connect ${provider} to import`,
   connectedReady: (provider) => `${provider} is connected and ready to import.`,
   importFrom: (provider) => `Import from ${provider}`,

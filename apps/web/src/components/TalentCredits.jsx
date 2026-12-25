@@ -18,7 +18,8 @@ export default function CreditsGrid({ credits, openPanel }) {
         const title = creditTitle(credit);
         const type = mediaType(credit);
         const image = posterUrl(displayPosterPath(art.apply({ ...credit, media_type: type })), 'w185');
-        const role = credit.character || credit.roles?.[0]?.character;
+        // An acting credit has a character; a film directed or a series created, its job.
+        const role = credit.character || credit.roles?.[0]?.character || (credit.job === 'Director' ? PEOPLE.director : credit.job === 'Creator' ? PEOPLE.creator : null);
         return (
           <button type="button" className="talent-credit" key={`${type}-${credit.id}`} onClick={() => openPanel(credit.id, type, 'talent_profile')}>
             <div className="talent-credit-poster">
@@ -65,22 +66,24 @@ export function ComingUpGrid({ items, openPanel }) {
 
 /**
  * A person's work, under the header on their page and in the panel's talent
- * view: Coming up (when anything is dated), then All credits.
+ * view: Coming up (when anything is dated), then All credits. `credits` is
+ * personWorkCredits (core talentCredits.js): a director's page is their
+ * directing and creator credits, anyone else's is acting plus those.
  */
-export function TalentWork({ credits, actingCredits, openPanel, emptyText }) {
+export function TalentWork({ credits, screenCredits, openPanel, emptyText }) {
   const comingUp = comingUpFromCredits(credits, localDateStr());
   return (
     <>
       {comingUp.length > 0 && (
         <section className="talent-section">
-          <div className="talent-section-head"><h2>{PEOPLE.person.comingUp}</h2><span>{PEOPLE.person.comingUpNote}</span></div>
+          <div className="talent-section-head"><h2>{PEOPLE.person.comingUp}</h2></div>
           <ComingUpGrid items={comingUp} openPanel={openPanel} />
         </section>
       )}
       <section className="talent-section">
-        {comingUp.length > 0 && <div className="talent-section-head"><h2>{PEOPLE.person.allCredits}</h2></div>}
-        <CreditsGrid credits={actingCredits} openPanel={openPanel} />
-        {!actingCredits.length && <p className="talent-muted">{emptyText}</p>}
+        {screenCredits.length > 0 && <div className="talent-section-head"><h2>{PEOPLE.person.allCredits}</h2></div>}
+        <CreditsGrid credits={screenCredits} openPanel={openPanel} />
+        {!screenCredits.length && <p className="talent-muted">{emptyText}</p>}
       </section>
     </>
   );

@@ -44,6 +44,7 @@ import { track, EVENTS } from '../../lib/analytics';
 import { deleteAccountAndSignOut } from '@plot/core/deleteAccount.js';
 import { clearWatchHistory, clearSavedAndWatching } from '@plot/core/userMedia.js';
 import { updateProfile } from '@plot/core/profile.js';
+import { loadLifecycleEmails, setLifecycleEmails } from '@plot/core/lifecycleEmailsStore.js';
 import { TAB_BAR_CLEARANCE } from '../../lib/tabBar';
 import { Palette, fontFamily, fontSize, spacing, radii } from '../../lib/tokens';
 import { edgeFunctionUrl } from '@plot/core/functions.js';
@@ -68,7 +69,7 @@ import { EPISODE_ALERTS } from '@plot/core/copy/episodeAlerts.js';
 import { useEpisodeAlertSettings } from '@plot/core/useEpisodeAlertSettings.js';
 import {
   CUSTOM_LOOKS_ENABLED, FOLLOWS_ENABLED,
-  PERSON_ALERTS_ENABLED, PUBLIC_PROFILES_ENABLED,
+  PERSON_ALERTS_ENABLED, PUBLIC_PROFILES_ENABLED, SEASON_READY_ALERTS_ENABLED,
 } from '@plot/core/features.js';
 import { MODERATION } from '@plot/core/copy/moderation.js';
 import { useBlocks } from '@plot/core/useBlocks.js';
@@ -161,6 +162,9 @@ function SettingsRow({
       onPress={onPress}
       activeOpacity={onPress ? 0.7 : 1}
       disabled={!onPress}
+      // A row with no action of its own is not one VoiceOver element, or it
+      // would swallow its trailing control (a switch, the theme radios).
+      accessible={!!onPress}
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={accessibilityLabel ?? (edit ? SETTINGS_VIEW.page.editSetting(label) : label)}
     >
@@ -193,10 +197,10 @@ function SettingsGroup({ title, children }: { title?: string; children: React.Re
 function PeopleFollowSettings({ userId, isPremium }: { userId: string | null; isPremium: boolean }) {
   const router = useRouter();
   const people = usePeopleFollows(userId);
-  const alerts = useMyAlerts(userId);
+  const alerts = useMyAlerts(SEASON_READY_ALERTS_ENABLED ? userId : null);
   const [busy, setBusy] = useState(false);
-  if (!userId || alerts.loading || people.loading) return null;
-  const showPeople = isPremium || people.follows.length > 0;
+  if (!userId || (SEASON_READY_ALERTS_ENABLED && alerts.loading) || people.loading) return null;
+  const showPeople = FOLLOWS_ENABLED && (isPremium || people.follows.length > 0);
   if (!showPeople && alerts.shows.length === 0) return null;
   const remove = async (id: number) => {
     setBusy(true);
@@ -1086,6 +1090,24 @@ function LiveSettingsScreen() {
   };
 
   const marketingEmails = !!profile?.marketing_emails;
+  // Tips and updates: the lifecycle emails (packages/core/lifecycleEmails.js).
+  // Read on its own: null until read, and a failed read hides the row.
+  const [lifecycleEmails, setLifecycleEmailsState] = useState<boolean | null>(null);
+  const [savingLifecycleEmails, setSavingLifecycleEmails] = useState(false);
+  useEffect(() => {
+    let live = true;
+    loadLifecycleEmails(userId ?? '').then((on) => { if (live) setLifecycleEmailsState(on); });
+    return () => { live = false; };
+  }, [userId]);
+  const toggleLifecycleEmails = async () => {
+    if (!userId || lifecycleEmails === null || savingLifecycleEmails) return;
+    const next = !lifecycleEmails;
+    setSavingLifecycleEmails(true);
+    const { error } = await setLifecycleEmails({ userId, enabled: next, source: 'settings' });
+    setSavingLifecycleEmails(false);
+    if (error) { notify(SETTINGS_VIEW.errors.failedToUpdateMarketingEmails); return; }
+    setLifecycleEmailsState(next);
+  };
   const toggleMarketingEmails = async () => {
     if (!userId) return;
     const { error } = await updateProfile({ userId, patch: { marketing_emails: !marketingEmails } });
@@ -1344,6 +1366,14 @@ function LiveSettingsScreen() {
           />
         </SettingsGroup>
         <SettingsGroup title={SETTINGS_VIEW.page.emailPreferences}>
+          {lifecycleEmails !== null && (
+            <SettingsRow
+              icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M9 18h6"/><Path d="M10 22h4"/><Path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2Z"/></Svg>}
+              label={SETTINGS_VIEW.lifecycleEmails.label}
+              description={lifecycleEmails ? SETTINGS_VIEW.lifecycleEmails.onHint : SETTINGS_VIEW.lifecycleEmails.offHint}
+              trailing={<Toggle value={lifecycleEmails} disabled={savingLifecycleEmails} onValueChange={toggleLifecycleEmails} accessibilityLabel={SETTINGS_VIEW.lifecycleEmails.label} />}
+            />
+          )}
           <SettingsRow
             icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Rect x={2} y={4} width={20} height={16} rx={2}/><Path d="m2 7 10 6 10-6"/></Svg>}
             label={SETTINGS_VIEW.marketingEmails.label}
@@ -1437,8 +1467,8 @@ function LiveSettingsScreen() {
         <StreamingAlertsSettings userId={userId} />
         <EpisodeAlertsSettings userId={userId} />
         <PushAlertsSettings userId={userId} />
-        {/* People you follow and season-ready alerts: hidden with PERSON_ALERTS_ENABLED. */}
-        {PERSON_ALERTS_ENABLED && <PeopleFollowSettings userId={userId} isPremium={!!profile?.is_premium} />}
+        {/* People you follow opens Your people (FOLLOWS_ENABLED); the shows list is season-ready alerts. Neither is on yet. */}
+        {PERSON_ALERTS_ENABLED && (FOLLOWS_ENABLED || SEASON_READY_ALERTS_ENABLED) && <PeopleFollowSettings userId={userId} isPremium={!!profile?.is_premium} />}
         </>}
 
         {active.id === 'connections' && <>

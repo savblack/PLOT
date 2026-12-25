@@ -19,6 +19,12 @@
  *     record cannot be written the run stops, because carrying on would risk
  *     more unrecorded sends.
  *   - A cap per run, well under Brevo's 300 emails a day.
+ *   - Every email carries a signed Unsubscribe link and a one-click
+ *     List-Unsubscribe header (supabase/functions/_shared/emailUnsubscribe.js
+ *     at the repo root). Without EMAIL_PREFS_SECRET there is no link, so
+ *     a send run stops before the first email. Someone who unsubscribed, or
+ *     said no at sign-up or in Settings, has LIFECYCLE_EMAILS = false and
+ *     gets nothing after the welcome (src/plan.js).
  *
  * The rules themselves live in src/plan.js. A run that fails sends no email:
  * it is not on the urgent list (docs/ops/monitoring.md). It logs
@@ -29,6 +35,7 @@
 import { brevoClient } from './brevo.js';
 import { maskEmail, planRun, withSent } from './plan.js';
 import { SENT_ATTRIBUTE, STEPS } from './steps.js';
+import { LIFECYCLE_PREF_ATTRIBUTE, UNSUBSCRIBE_PARAM, unsubscribeLinks } from '../../../../../supabase/functions/_shared/emailUnsubscribe.js';
 
 const PAGE_SIZE = 500;
 // 20 pages is 10,000 contacts. Past that this needs a different design (and a
@@ -60,6 +67,8 @@ export function settings(env) {
     listId: wholeNumber(env.BREVO_LIST_ID, 0),
     maxSends: wholeNumber(env.MAX_SENDS_PER_RUN, 20),
     requestBudget: wholeNumber(env.REQUEST_BUDGET, 45),
+    prefsUrl: String(env.EMAIL_PREFS_URL ?? '').trim(),
+    appUrl: String(env.APP_URL ?? '').trim(),
   };
 }
 
@@ -80,11 +89,19 @@ export async function run(env, { now = Date.now(), fetchImpl = fetch, forceDryRu
 
   const brevo = brevoClient({ apiKey: env.BREVO_API_KEY, fetchImpl });
 
-  // Brevo accepts a write to an attribute that does not exist and stores
-  // nothing. Without the record every send would repeat tomorrow, so check
-  // before the first one.
-  if (mode === 'send' && !(await brevo.hasAttribute(SENT_ATTRIBUTE))) {
-    throw new Error(`The ${SENT_ATTRIBUTE} contact attribute does not exist in Brevo. Nothing was sent.`);
+  if (mode === 'send') {
+    // Every email needs its Unsubscribe link. No secret, no link, no email.
+    if (!env.EMAIL_PREFS_SECRET) throw new Error('EMAIL_PREFS_SECRET is not set, so no email could carry an Unsubscribe link. Nothing was sent.');
+    if (!config.prefsUrl || !config.appUrl) throw new Error('EMAIL_PREFS_URL or APP_URL is not set. Nothing was sent.');
+
+    // Brevo accepts a write to an attribute that does not exist and stores
+    // nothing. Without the record every send would repeat tomorrow, and
+    // without the preference an opt-out would be lost, so check both before
+    // the first send.
+    const names = await brevo.attributeNames();
+    for (const name of [SENT_ATTRIBUTE, LIFECYCLE_PREF_ATTRIBUTE]) {
+      if (!names.has(name)) throw new Error(`The ${name} contact attribute does not exist in Brevo. Nothing was sent.`);
+    }
   }
 
   const contacts = [];
@@ -129,7 +146,14 @@ export async function run(env, { now = Date.now(), fetchImpl = fetch, forceDryRu
       break;
     }
     try {
-      await brevo.sendTemplate({ templateId: step.templateId, email: contact.email, tag: `lifecycle_${step.key}` });
+      const links = await unsubscribeLinks({ secret: env.EMAIL_PREFS_SECRET, email: contact.email, functionUrl: config.prefsUrl, appUrl: config.appUrl });
+      await brevo.sendTemplate({
+        templateId: step.templateId,
+        email: contact.email,
+        tag: `lifecycle_${step.key}`,
+        params: { [UNSUBSCRIBE_PARAM]: links.pageUrl },
+        headers: links.headers,
+      });
     } catch (error) {
       // Not sent, not recorded: tomorrow's run tries again while the grace lasts.
       summary.errors.push(`"${step.key}" to contact ${contact.id}: ${error.message}`);

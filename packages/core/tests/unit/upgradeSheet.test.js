@@ -23,11 +23,17 @@ test('an unknown reason returns null instead of an empty sheet', () => {
 });
 
 test('cut features have no sheet: the reason returns null, never an empty or stale sheet', () => {
-  for (const reason of ['alerts', 'seasonAlerts', 'autoImport']) {
+  for (const reason of ['seasonAlerts', 'autoImport']) {
     assert.equal(upgradeSheetContent(reason), null, reason);
     assert.equal(upgradeSheetGateFeature(reason), null, reason);
   }
   assert.equal(upgradeSheetContent('lists', { family: 'sage' }).preview, null);
+});
+
+test('following a person has a sheet again (23 Dec 2026) and reports people_alerts', () => {
+  const content = upgradeSheetContent('alerts');
+  assert.equal(content.title, 'Follow the people you love watching.');
+  assert.equal(upgradeSheetGateFeature('alerts'), 'people_alerts');
 });
 
 test('no sheet names a cut feature or promises a daily account check', () => {

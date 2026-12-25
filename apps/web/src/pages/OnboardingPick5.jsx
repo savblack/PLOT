@@ -19,6 +19,7 @@ import { importTileState } from '@plot/core/importJobs.js';
 import { getConfig } from '@plot/core/config.js';
 import { PICK_TABS, PICK_TARGET, pickKey, pickKind, pickStatus } from '@plot/core/onboardingPick5.js';
 import { useSeedTileTimer } from '../hooks/useSeedTileTimer.js';
+import { MEDIA } from '@plot/core/copy/media.js';
 import './OnboardingPick5.css';
 
 const F = ONBOARDING_FLOW;
@@ -46,8 +47,8 @@ function Tile({ item, status, onPick }) {
       </div>
       <p className="p5-caption">{P.caption(title, kind)}</p>
       <div className="p5-actions">
-        <button type="button" className="p5-action" aria-pressed={status === 'want'} aria-label={P.wantLabel(title)} onClick={() => onPick(item, 'want')}>{P.want}</button>
-        <button type="button" className="p5-action" aria-pressed={status === 'seen'} aria-label={P.seenLabel(title)} onClick={() => onPick(item, 'seen')}>{P.seen}</button>
+        <button type="button" className="btn btn-outline btn-sm p5-action" aria-pressed={status === 'want'} aria-label={P.wantLabel(title)} onClick={() => onPick(item, 'want')}>{P.want}</button>
+        <button type="button" className="btn btn-outline btn-sm p5-action" aria-pressed={status === 'seen'} aria-label={P.seenLabel(title)} onClick={() => onPick(item, 'seen')}>{P.seen}</button>
       </div>
     </li>
   );

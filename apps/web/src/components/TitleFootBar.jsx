@@ -247,7 +247,7 @@ export default function TitleFootBar({
           {watched && !editing && (
             <span className="foot-bar-head-end">
               {fresh && (
-                <button type="button" className="btn btn-ghost btn-sm foot-bar-undo" disabled={disabled} onClick={bar.undo}>
+                <button type="button" className="btn btn-secondary btn-sm foot-bar-undo" disabled={disabled} onClick={bar.undo}>
                   {FOOT.undo}
                 </button>
               )}
@@ -283,7 +283,7 @@ export default function TitleFootBar({
               {!watched && (
                 <span className="foot-bar-actions">
                   {isTv && !isWatching && (
-                    <button type="button" className="btn btn-ghost btn-sm" disabled={disabled} onClick={() => onStartWatching()}>
+                    <button type="button" className="btn btn-secondary btn-sm" disabled={disabled} onClick={() => onStartWatching()}>
                       {FOOT.imWatching}
                     </button>
                   )}
@@ -373,7 +373,7 @@ export default function TitleFootBar({
                 {noteTooLong && <p className="foot-bar-error" role="alert">{noteLength(noteDraft)}/{PRIVATE_NOTE_LIMIT}</p>}
                 {noteEditor.error && <p className="foot-bar-error" role="alert">{noteEditor.error}</p>}
                 {noteEditor.conflict && (
-                  <button type="button" className="btn btn-ghost btn-sm" onClick={noteEditor.reload}>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={noteEditor.reload}>
                     {PRIVATE_NOTES.reload}
                   </button>
                 )}
@@ -397,11 +397,11 @@ export default function TitleFootBar({
               </div>
               <span className="foot-bar-actions">
                 {(review || savedNote) && (
-                  <button type="button" className="btn btn-ghost btn-sm" disabled={saving || noteBusy} onClick={bar.remove}>
+                  <button type="button" className="btn btn-danger btn-sm" disabled={saving || noteBusy} onClick={bar.remove}>
                     {COMMON.delete}
                   </button>
                 )}
-                <button type="button" className="btn btn-ghost btn-sm" disabled={saving} onClick={bar.discardDrafts}>
+                <button type="button" className="btn btn-text btn-sm" disabled={saving} onClick={bar.discardDrafts}>
                   {COMMON.cancel}
                 </button>
                 <button

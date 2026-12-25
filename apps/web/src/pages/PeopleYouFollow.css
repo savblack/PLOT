@@ -1,0 +1,22 @@
+/* People you follow (PeopleYouFollow.jsx). The shell is TalentPage.css (tp-*).
+   A grid of photo cards across the full content width, the same columns as a
+   person's credits on their page: photo, name, what they are known for, and a
+   compact Unfollow. The initial in a circle is only for someone with no photo. */
+.pyf-grid { width: 100%; box-sizing: border-box; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 20px 12px; margin: 0; padding: 0; list-style: none; }
+.pyf-card { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.pyf-open { width: 100%; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.pyf-open--plain { cursor: default; }
+.pyf-open:hover .pyf-name { text-decoration: underline; text-underline-offset: 3px; }
+.pyf-photo { width: 100%; aspect-ratio: 2 / 3; margin-bottom: 6px; overflow: hidden; border-radius: var(--radius-md); background: var(--surface-raised); display: grid; place-items: center; }
+.pyf-photo img { width: 100%; height: 100%; object-fit: cover; }
+.pyf-initial { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--surface-sunken); color: var(--text-muted); font-family: var(--font-display); font-size: 24px; }
+.pyf-name { max-width: 100%; font-size: 14px; font-weight: 600; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pyf-known { color: var(--text-muted); font-size: 12px; line-height: 16px; }
+.pyf-action { white-space: nowrap; width: max-content; }
+.pyf-error { color: var(--text-secondary); font-size: 12px; line-height: 16px; }
+.pyf-note { margin: 0; max-width: 60ch; color: var(--text-secondary); font-size: 14px; line-height: 20px; }
+.pyf-state { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 24px 0; }
+.pyf-empty-title { margin: 0; font-weight: 600; font-size: 15px; }
+@media (min-width: 1024px) {
+  .pyf-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 24px 16px; }
+}

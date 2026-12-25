@@ -1099,15 +1099,20 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
    BUTTONS
 ═══════════════════════════════════════ */
 
+/* Regular is the Stage B frames' 44px pill (15px label); compact is their
+   32px one (13px). One scale for every screen. */
 .btn {
+  box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.4rem;
-  padding: 0.55rem 1.1rem;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 10px 20px;
   border-radius: var(--radius-pill);
   border: none;
-  font-size: 0.82rem;
+  font-size: 15px;
+  line-height: 22px;
   font-weight: 600;
   cursor: pointer;
   transition: var(--transition-fast);
@@ -1115,44 +1120,79 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
   font-family: var(--font-sans);
   -webkit-tap-highlight-color: transparent;
 }
-/* Primary: the brand pink as a fill behind charcoal text. The fill is the one
-   place the pink is spent generously; --accent stays for small text and icons. */
+/* The button system (Savannah, 24 Dec 2026). Five variants, two sizes, one
+   pill; the names come from @plot/core/buttonVariants.js and the rules are in
+   docs/design/shared-design-system.md, "Buttons". scripts/check-buttons.mjs
+   fails the build on a hand-rolled button, so add a variant here rather than
+   a one-off class on a screen.
+
+   Primary: the brand pink as a fill behind charcoal text. One per screen,
+   sheet or dialog. The fill is the one place the pink is spent generously;
+   --accent stays for small text and icons. */
 .btn-primary {
   background: var(--accent-fill);
   color: var(--on-accent-fill);
 }
-.btn-primary:hover { background: var(--accent-fill-hover); }
+.btn-primary:hover:not(:disabled) { background: var(--accent-fill-hover); }
 
+/* Secondary: the deeper cream. Every other action. */
 .btn-secondary {
   background: var(--surface-sunken);
   color: var(--text-primary);
   border: none;
 }
-.btn-secondary:hover { background: var(--border-strong); }
+.btn-secondary:hover:not(:disabled) { background: var(--border-strong); }
 
-.btn-accent {
-  background: var(--accent);
-  color: #fff;
+/* Outline: a line and no fill, only for on/off actions in a row (Follow,
+   alerts, a saved toggle). The on state carries aria-pressed. */
+.btn-outline {
+  background: transparent;
+  color: var(--text-primary);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
 }
-.btn-accent:hover { opacity: 0.88; }
+.btn-outline:hover:not(:disabled) { background: var(--surface-sunken); }
+.btn-outline[aria-pressed="true"] { background: var(--surface-sunken); box-shadow: inset 0 0 0 1px var(--text-primary); }
 
-.btn-ghost {
+/* Over artwork (a hero, a poster card): the same variant on a dark glass, so
+   it stays legible on any image. A modifier, not a sixth variant. */
+.btn-on-image.btn-secondary,
+.btn-on-image.btn-outline,
+.btn-on-image.btn-text {
+  background: var(--image-chip);
+  color: var(--image-text-primary);
+  box-shadow: none;
+}
+.btn-on-image.btn-secondary:hover:not(:disabled),
+.btn-on-image.btn-outline:hover:not(:disabled),
+.btn-on-image.btn-text:hover:not(:disabled) { background: var(--image-scrim-solid); }
+
+/* Text: no fill, no line, no underline, the same height as its neighbours.
+   Cancel, Not now, a second choice beside a primary. */
+.btn-text {
   background: transparent;
   color: var(--text-secondary);
-  border: 1px solid var(--border);
 }
-.btn-ghost:hover {
-  background: var(--surface-raised);
-  color: var(--text-primary);
-}
+.btn-text:hover:not(:disabled) { background: var(--surface-sunken); color: var(--text-primary); }
 
-.btn-sm {
-  padding: 0.38rem 0.8rem;
-  font-size: 0.76rem;
+/* Danger: the deeper cream with the danger red. Remove, delete, sign out,
+   and the confirming button of an "are you sure?". Never the accent. */
+.btn-danger {
+  background: var(--surface-sunken);
+  color: var(--danger);
 }
-.btn-xs {
-  padding: 0.28rem 0.6rem;
-  font-size: 0.7rem;
+.btn-danger:hover:not(:disabled) { background: var(--danger-dim); }
+
+.btn:disabled { opacity: 0.5; cursor: default; }
+a.btn { text-decoration: none; }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Compact: inside rows, cards and dense toolbars. The only other size. */
+.btn-sm {
+  gap: 0.35rem;
+  min-height: 32px;
+  padding: 6px 13px;
+  font-size: 13px;
+  line-height: 18px;
 }
 
 .btn svg {
@@ -1163,30 +1203,6 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
   stroke-width: 2.5;
   flex-shrink: 0;
 }
-
-/* Onboarding footer CTA — outlined pill, hugs its label. Matches the
-   website's .btn-outline exactly: medium weight, fills solid on hover. */
-.onboarding-cta {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  padding: clamp(0.7rem, 1.2vh, 0.85rem) 1.25rem;
-  min-height: 44px;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--text-primary);
-  background: transparent;
-  color: var(--text-primary);
-  font-family: var(--font-sans);
-  font-size: 0.9rem;
-  font-weight: 500;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background 0.2s ease, color 0.2s ease, transform 0.15s ease;
-  -webkit-tap-highlight-color: transparent;
-}
-.onboarding-cta:hover:not(:disabled) { background: var(--text-primary); color: var(--bg); transform: translateY(-1px); }
-.onboarding-cta:disabled { border-color: var(--text-muted); color: var(--text-muted); cursor: not-allowed; }
 
 /* Onboarding text inputs (name field, step 2 search) — browser default
    placeholder color isn't a token, so it can drift from the app's palette. */
@@ -4041,15 +4057,6 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
 /* 4px at the sides: .cal-filter adds 8px and a row 4px more, which lands the
    text on the same line as a Jump to card's (12px + 4px). */
 .side-filter-card { gap: 24px; padding: 18px 4px 10px; }
-/* New Releases uses the same narrow-column language as Home and My Lists:
-   the shared Show/Genre rows first, then an index that stays in lockstep with
-   the filtered, alphabetical genre stream. */
-.new-releases-layout { padding: 0 var(--gut) 3rem; }
-.new-releases-side { gap: 24px; }
-.new-releases-stream { flex: 1; min-width: 0; --discover-rail-gut: 0px; }
-.new-releases-stream .discover-sections { padding-bottom: 0; }
-.new-releases-stream .discover-section { scroll-margin-top: 24px; }
-.new-releases-stream .discover-section-header { padding-left: 0; padding-right: 0; }
 .home-toolbar-actions { display: flex; align-items: center; gap: 10px; }
 .home-toolbar-actions > .desktop-page-filter { display: none; }
 @media (max-width: 1023px) {
@@ -4500,7 +4507,7 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
     min-height: 44px;
   }
 
-  .btn-xs {
+  .btn-sm {
     min-width: 44px;
   }
 
@@ -4563,12 +4570,6 @@ a.app-sidebar-item, a.app-sidebar-item:hover { text-decoration: none; }
 
   .ep-check-btn {
     flex: 0 0 auto;
-  }
-
-  .list-row-end .btn-xs {
-    min-width: 44px;
-    min-height: 44px;
-    padding: 0;
   }
 
   .sub-tab-btn {

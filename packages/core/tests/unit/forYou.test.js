@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   buildForYouFeed, emptyForYouPrefs, filterForYou, forYouMeta, hideCard, isPersonalPick, noteMove, notForMeChips,
   parseForYouPrefs, serialiseForYouPrefs, showFewerKind, showLessGenre, showSwipeHint, stageBLanding, starsByTitle,
-  SWIPE_HINT_MOVES, tasteTags, unhideCard,
+  SWIPE_HINT_MOVES, tasteTags, unhideCard, reasonText,
 } from '../../forYou.js';
 import { FOR_YOU } from '../../copy/forYou.js';
 
@@ -138,4 +138,89 @@ test('every For You string resolves (a mistyped import would leave one undefined
     if (value && typeof value === 'object') for (const [key, child] of Object.entries(value)) walk(child, `${path}.${key}`);
   };
   walk(FOR_YOU, 'FOR_YOU');
+});
+
+test('the New chip sits after All, and a link can ask for it', async () => {
+  const { FOR_YOU_FILTERS, forYouFilterFrom } = await import('../../forYou.js');
+  assert.deepEqual(FOR_YOU_FILTERS.slice(0, 2), ['all', 'new']);
+  assert.equal(FOR_YOU.filters.new, 'New');
+  assert.equal(forYouFilterFrom('new'), 'new');
+  assert.equal(forYouFilterFrom(['tv']), 'tv');
+  assert.equal(forYouFilterFrom('new-releases'), 'all');
+  assert.equal(forYouFilterFrom(undefined), 'all');
+});
+
+test('New: recent English-language movies and shows, most popular first, nothing owned, hidden, unreleased or posterless', async () => {
+  const { buildForYouNewCards } = await import('../../forYou.js');
+  const cards = buildForYouNewCards({
+    movies: [
+      t(-1, { release_date: '2026-12-10', popularity: 50, original_language: 'en', _cinema: true }),
+      t(-2, { release_date: '2026-12-20', popularity: 90, original_language: 'en' }),
+      t(-3, { release_date: '2026-12-30', popularity: 99, original_language: 'en' }),
+      t(-4, { release_date: '2026-12-01', popularity: 80, original_language: 'en', poster_path: null }),
+      t(-5, { release_date: '2026-12-01', popularity: 70, original_language: 'en' }),
+      t(-6, { release_date: '2026-12-01', popularity: 60, original_language: 'en' }),
+    ],
+    tv: [
+      { id: -7, name: 'S7', poster_path: '/p.jpg', first_air_date: '2026-12-05', popularity: 75, genre_ids: [16], original_language: 'ja' },
+      { id: -8, name: 'S8', poster_path: '/p.jpg', first_air_date: '2026-12-05', popularity: 65, original_language: 'tr' },
+      { id: -2, name: 'S2', poster_path: '/p.jpg', first_air_date: '2026-12-05', popularity: 10, original_language: 'en' },
+    ],
+    owned: new Set(['movie:-5']),
+    prefs: hideCard(emptyForYouPrefs(), 'movie:-6'),
+    today: '2026-12-24',
+    region: 'US',
+  });
+  // TV and movie ids are separate sequences, so tv:-2 is not movie:-2. The
+  // Japanese and Turkish series are not English: out, outside Japan.
+  assert.deepEqual(cards.map(c => c.key), ['movie:-2', 'movie:-1', 'tv:-2']);
+  assert.deepEqual(cards[1].reason, { type: 'new', kind: 'movie', date: '2026-12-10', cinema: true });
+  assert.equal(cards[0].reason.cinema, false);
+  assert.equal(isPersonalPick(cards[0]), false);
+});
+
+test('New keeps English everywhere, and Japanese too in Japan', async () => {
+  const { buildForYouNewCards, forYouNewLanguages, FOR_YOU_NEW_EXTRA_LANGUAGES } = await import('../../forYou.js');
+  assert.deepEqual(forYouNewLanguages('US'), ['en']);
+  assert.deepEqual(forYouNewLanguages('AU'), ['en']);
+  assert.deepEqual(forYouNewLanguages('JP'), ['en', 'ja']);
+  assert.deepEqual(forYouNewLanguages('jp'), ['en', 'ja']);
+  assert.deepEqual(forYouNewLanguages(null), ['en']);
+  // One table: every extra is a lowercase ISO 639-1 code under an uppercase region.
+  for (const [region, languages] of Object.entries(FOR_YOU_NEW_EXTRA_LANGUAGES)) {
+    assert.match(region, /^[A-Z]{2}$/);
+    for (const language of languages) assert.match(language, /^[a-z]{2}$/);
+  }
+  const tv = [
+    { id: -7, name: 'S7', poster_path: '/p.jpg', first_air_date: '2026-12-05', popularity: 75, genre_ids: [16], original_language: 'ja' },
+    { id: -8, name: 'S8', poster_path: '/p.jpg', first_air_date: '2026-12-05', popularity: 65, original_language: 'tr' },
+    { id: -9, name: 'S9', poster_path: '/p.jpg', first_air_date: '2026-12-05', popularity: 55 },
+    { id: -2, name: 'S2', poster_path: '/p.jpg', first_air_date: '2026-12-05', popularity: 10, original_language: 'en' },
+  ];
+  const japan = buildForYouNewCards({ tv, today: '2026-12-24', region: 'JP' });
+  assert.deepEqual(japan.map(c => c.key), ['tv:-7', 'tv:-2']);
+  assert.equal(japan[0].kind, 'anime');
+  // No region known: English only, and a title with no language is left out.
+  assert.deepEqual(buildForYouNewCards({ tv, today: '2026-12-24' }).map(c => c.key), ['tv:-2']);
+});
+
+test('New: "show less" moves a card back, and a free plan leads with what it can save', async () => {
+  const { buildForYouNewCards } = await import('../../forYou.js');
+  const { typeAccess } = await import('../../freeType.js');
+  const movies = [t(-1, { release_date: '2026-12-01', popularity: 9, genre_ids: [27], original_language: 'en' }), t(-2, { release_date: '2026-12-01', popularity: 1, original_language: 'en' })];
+  const less = buildForYouNewCards({ movies, prefs: showLessGenre(emptyForYouPrefs(), 27), today: '2026-12-24' });
+  assert.deepEqual(less.map(c => c.key), ['movie:-2', 'movie:-1']);
+  // A free plan that kept Books: every movie is locked, none is dropped.
+  const locked = buildForYouNewCards({ movies, today: '2026-12-24', access: typeAccess({ freeType: 'books' }) });
+  assert.equal(locked.length, 2);
+});
+
+test('New reasons read by how the title came out', () => {
+  const at = (kind, cinema) => ({ type: 'new', kind, date: '2026-12-10', cinema });
+  const now = new Date().getFullYear();
+  const day = now === 2026 ? 'Dec 10' : 'Dec 10, 2026';
+  assert.equal(reasonText(at('movie', true), FOR_YOU.reason), `In theaters since ${day}`);
+  assert.equal(reasonText(at('movie', false), FOR_YOU.reason), `Out to watch at home since ${day}`);
+  assert.equal(reasonText(at('tv', false), FOR_YOU.reason), `New series, first aired ${day}`);
+  assert.match(reasonText(at('anime', false), FOR_YOU.why), /^Its first episode aired on Dec 10/);
 });

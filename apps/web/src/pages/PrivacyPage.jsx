@@ -24,7 +24,7 @@ export default function PrivacyPage() {
           <li><strong>Notes and reviews</strong>: what you write about content you've watched</li>
           <li><strong>Imports and connections</strong>: the files you upload to bring your history in from another service and, if you connect Trakt, Simkl or Plex, the access token for that connection, which we store encrypted</li>
           <li><strong>Support data</strong>: feedback messages and optional screenshot attachments you submit through the app. Feedback and reports include basic device information: whether you used the website or the iPhone app, the type of device, your browser and operating system, the app version, and the page you were on</li>
-          <li><strong>Email preferences</strong>: whether you have asked for Plot's emails, and the email address you give if you sign up for the newsletter on the website</li>
+          <li><strong>Email preferences</strong>: whether you want tips and updates by email, whether you have asked for the newsletter, and the email address you give if you sign up for the newsletter on the website</li>
           <li><strong>Notifications</strong>: if you allow notifications in the iPhone app, a device token so they can be delivered</li>
           <li><strong>Subscription</strong>: if you subscribe to Premium, a Stripe customer reference and your subscription status</li>
           <li><strong>Usage data</strong>: analytics about pages visited and features used. Before you sign in, this is tied to an anonymous identifier stored in your browser. Once you have an account, it is linked to that account</li>
@@ -38,8 +38,9 @@ export default function PrivacyPage() {
         <ul>
           <li>Providing and personalising your Plot experience</li>
           <li>Displaying your watch history, lists, notes and reviews (publicly or privately, per your settings)</li>
-          <li>Sending transactional emails (account confirmation, password reset)</li>
-          <li>Sending the Plot emails you have asked for, such as the newsletter. Each one has an unsubscribe link</li>
+          <li>Sending account emails, such as account confirmation, password resets and receipts</li>
+          <li>Sending tips and updates by email when you create an account: a welcome, then a few tips over your first month. You can say no when you sign up, turn them off in Settings, or use the unsubscribe link in any of them. Turning them off does not stop account emails</li>
+          <li>Sending the newsletter, only if you ask for it. Each one has an unsubscribe link</li>
           <li>Sending the notifications you have turned on</li>
           <li>Analysing how the Service is used, and reviewing session recordings, to find problems and improve the product</li>
         </ul>

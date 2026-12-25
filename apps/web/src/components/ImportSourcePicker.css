@@ -81,12 +81,6 @@
 .isp-tile.is-connected { color: var(--accent-secondary); }
 .isp-tile:disabled { cursor: default; }
 .isp-tile-name { display: block; max-width: 100%; overflow-wrap: anywhere; }
-.isp-link {
-  border: none; background: none; padding: 8px; margin: 0;
-  color: var(--text-secondary); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer;
-}
-.isp-link:hover { color: var(--text-primary); }
-.isp-link:disabled { opacity: 0.5; cursor: default; }
 /* The source dialog (ResponsiveDialog: sheet on phones, dialog on desktop). */
 .isp-dialog-title { display: inline-flex; align-items: center; gap: 10px; }
 .isp-dialog-content { padding: 20px 24px 24px; }

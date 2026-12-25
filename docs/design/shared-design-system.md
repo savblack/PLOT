@@ -1,7 +1,7 @@
 ---
 status: active
 owner: Savannah Black
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-24
 ---
 
 # Shared Design System
@@ -36,7 +36,8 @@ are the ones that get broken:
    when an element would otherwise be lost against what is behind it. Never a shadow on text.
 5. **One pink chip per panel.** Sage chips repeat freely; they are labels, not signals.
 6. **Buttons are compact pills sized to their label**, never full-width (one exception for
-   sheets, below). Web and website only; iPhone button size follows iOS.
+   sheets, below), in one of five variants ([Buttons](#buttons)): primary at most once
+   per screen. iPhone uses the same five; its button height follows iOS.
 7. **Charcoal says what, sage says which kind, pink says the one that matters.**
 
 ## The warm palette
@@ -298,14 +299,60 @@ The full list, with values per theme, is `tokens.js`. Grouped by job:
 
 Marketing in `apps/website/ui.css`, the app in `app.css` and co-located component CSS.
 
-- **Buttons are pills.** Primary is the pink fill with charcoal text; secondary is the
-  deeper cream; ink is charcoal with cream text for the rare emphatic case. An outline
-  pill (1px `--border-strong`, no fill, `.btn-ghost`) is only for on/off actions in a row,
-  such as Follow and alerts (Nov 2026).
+- **Buttons** follow the button system below. Five variants, one pill.
 - **Chips** are small pills in the deeper cream; the pink fill marks the lead, the sage
   fill marks kind and availability, the pale pink tint marks genre.
 - **Cards and panels** are the deeper cream with no border and no shadow. Rows inside
   them separate with a hairline.
+
+### Buttons
+
+One button system on web and iPhone (Savannah, 24 Dec 2026: "the buttons are all
+different colours, shapes and styles and I don't want this to ever happen in my app,
+everything should be consistent and clean"). The names live in
+[`packages/core/buttonVariants.js`](../../packages/core/buttonVariants.js). Web draws them
+with the `.btn` family in `apps/web/src/styles/app.css` (or
+[`Button.jsx`](../../apps/web/src/components/Button.jsx)); iPhone with
+[`components/Button.tsx`](../../apps/mobile/components/Button.tsx) (`TextLink` is its text
+variant set inline).
+
+| Variant | Web class | Looks like | Use it for |
+| --- | --- | --- | --- |
+| primary | `btn btn-primary` | `--accent-fill`, `--on-accent-fill` text | The one main action of a screen, sheet or dialog: Save, Sync now, Subscribe, Import. **At most one per screen.** |
+| secondary | `btn btn-secondary` | `--surface-sunken`, `--text-primary` text | Every other action: Import history, Retry, Share, Back. |
+| outline | `btn btn-outline` | no fill, 1px `--border-strong` (the on state `--text-primary`) | Only on/off actions in a row, carrying `aria-pressed`: Follow, alerts, a saved toggle. |
+| text | `btn btn-text` | no fill, no line, no underline, `--text-secondary` text; `--surface-sunken` on hover | Low emphasis beside or under another button: Cancel, Not now, Skip, a second way forward in a dialog. |
+| danger | `btn btn-danger` | `--surface-sunken`, `--danger` text; `--danger-dim` on hover | Remove, delete, disconnect, revoke, sign out, and the confirming button of an "are you sure?". Never the accent. |
+
+- **Two sizes**, the Stage B frames' scale. Regular (`btn`) is 44px tall with a 15px
+  label, for standalone actions; compact (`btn btn-sm`) is 32px with a 13px label, inside
+  rows, cards and dense toolbars (44px to tap on touch widths). There is no third size:
+  `.btn-xs` was folded into compact.
+- **Over artwork** (a hero, a poster card) add `btn-on-image` to secondary, outline or
+  text: the same variant on the dark image chip (`--image-chip`) so it reads on any image.
+  A modifier, not a sixth variant.
+- **One shape:** `--radius-pill`. Sized to the label, never full width (the sheet action
+  row above is the one exception), and the label never wraps (`white-space: nowrap`).
+- **Disabled** is the same variant at half opacity. **Focus** is the 2px `--accent` ring.
+- **A confirm dialog** ends in Cancel (text) and the action (primary, or danger when it
+  takes something away), as `ConfirmModal` does.
+- **Underlined text used as a button becomes the text variant.** A real link in a
+  sentence stays a link.
+- **Not buttons:** icon-only buttons, tabs, steppers, tick boxes, chips and whole rows
+  or cards that open something keep their own classes. They are listed, with the reason,
+  in `CONTROLS` in `scripts/check-buttons.mjs`.
+- **Retired:** `.btn-accent` (white on the type pink), `.btn-ghost` (became outline for
+  toggles and text or secondary elsewhere), `.btn-xs`, `.onboarding-cta`, mobile's `ink`
+  (charcoal) variant, and the per-screen families `tb-btn` (title page), `fy-btn` (For
+  You), `hb-btn`/`hb-link` (Home), `pf-btn` (profile), `tr-btn`/`tr-cta` (trial sheets),
+  `pw-cta` (paywall), `shb-btn` (share card), `im-button`, `isp-link`, `lb-line-btn`,
+  `ss-link`, `ij-link`, `settings-text-action` on buttons, `upgrade-sheet-link` and
+  `person-follow-link`. Stage B's outlined white "secondary" is now the deeper cream, as
+  this file always said.
+- **The guard.** `pnpm run buttons:check` fails the build on a new `<button
+  style={{…}}>` that paints a background, radius or underline, a new one-off button class
+  on web, or a new pink-filled style on iPhone outside `Button.tsx`. See
+  [`docs/ops/ci-sync-guards.md`](../ops/ci-sync-guards.md).
 
 ## Shared interaction rules
 

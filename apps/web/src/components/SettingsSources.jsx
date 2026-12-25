@@ -11,7 +11,9 @@ import { IMPORT_SOURCES, findImportSource } from '@plot/core/onboardingSetup.js'
 import { importJobActive, importJobFinished, importJobStatusLine, importSourceName, importPillFor } from '@plot/core/importJobs.js';
 import { IMPORT_ENTRY_POINTS } from '@plot/core/importPipeline.js';
 import { TRACKING } from '@plot/core/copy/tracking.js';
+import { traktLastSyncedLine, traktSyncSummary } from '@plot/core/traktSync.js';
 import { SETTINGS_VIEW } from '../copy/settingsView.js';
+import { COMMON } from '../copy/common.js';
 import { IMPORT_JOBS } from '../copy/importJobs.js';
 import { useImportStart } from '../hooks/useImportStart.js';
 import { useApp } from '../hooks/useApp.js';
@@ -106,7 +108,7 @@ function HistoryRow({ job, current, onFinish, onRetry, onCancel }) {
       </div>
       <div className="ss-hist-actions">
         {chip}
-        {active && <button type="button" className="ss-link" onClick={() => onCancel(job)}>{T.cancel}</button>}
+        {active && <button type="button" className="btn btn-text btn-sm" onClick={() => onCancel(job)}>{T.cancel}</button>}
         {!active && job.review_count > 0 && <button type="button" className="btn btn-primary btn-sm" onClick={() => onFinish(job)}>{T.finishMatching}</button>}
         {job.status === 'failed' && <button type="button" className="btn btn-secondary btn-sm" onClick={() => onRetry(job)}>{T.tryAgain}</button>}
       </div>
@@ -134,6 +136,13 @@ function SourceDetail({ src, integration, jobs, current, connection, tracking, s
     tracking.control(integration.id, connection?.automatic_enabled ? 'disable_automatic' : 'enable_automatic');
   };
   const connected = src.lane === 'connect' && integration?.status === 'active';
+  const traktSync = src.id === 'trakt' && connected ? start.accounts.trakt : null;
+  const [syncResult, setSyncResult] = useState(null);
+  const syncTrakt = async () => {
+    setSyncResult(null);
+    const result = await traktSync?.sync();
+    if (result && !result.queued) setSyncResult(result);
+  };
   // Until the server list arrives the picker says it is loading, so "Needs a
   // server" never sits above a sheet with nothing to pick.
   const plexPicker = plex && {
@@ -160,14 +169,30 @@ function SourceDetail({ src, integration, jobs, current, connection, tracking, s
         {/* TMDB keeps no connection, so it is never "connected": offer the sign-in again. */}
         {/* Read-only on their free plan: an import would be refused, so none is offered. */}
         {readOnly && <ReadOnlyLine className="ss-foot" text={FREE_PLAN.readOnly.screen} />}
-        {!readOnly && (connected || src.lane === 'upload' || src.id === 'tmdb') && (
+        {/* Trakt: Sync now is the everyday action (new watches and the
+            watchlist, only when pressed), so it is the sheet's one primary.
+            The full background import sits beside it as the secondary. */}
+        {!readOnly && traktSync && (
+          <div className="ss-action">
+            <div className="ss-action-row">
+              <button type="button" className="btn btn-primary" disabled={!!status.active || traktSync.syncing} onClick={syncTrakt}>
+                {traktSync.syncing ? COMMON.syncing : SETTINGS_VIEW.integrations.syncNow}
+              </button>
+              <button type="button" className="btn btn-secondary" disabled={!!status.active || traktSync.syncing} onClick={onImport}>{T.importHistory}</button>
+            </div>
+            <p className="ss-hint">{traktLastSyncedLine(traktSync.integration?.last_sync_at)}</p>
+            <p className="ss-hint" role="status">{syncResult ? traktSyncSummary(syncResult) : null}</p>
+            {traktSync.error && <p className="isp-error" role="alert">{traktSync.error}</p>}
+          </div>
+        )}
+        {!readOnly && !traktSync && (connected || src.lane === 'upload' || src.id === 'tmdb') && (
           <div className="ss-action">
             {connected ? (
-              <button type="button" className="onboarding-cta" disabled={!!status.active || (plex && !plex.selected)} onClick={onImport}>
+              <button type="button" className="btn btn-primary" disabled={!!status.active || (plex && !plex.selected)} onClick={onImport}>
                 {src.id === 'plex' ? T.importFromProfile : T.importHistory}
               </button>
             ) : (
-              <button type="button" className="onboarding-cta" disabled={!!status.active} onClick={onImport}>
+              <button type="button" className="btn btn-primary" disabled={!!status.active} onClick={onImport}>
                 {src.id === 'tmdb' ? T.importTmdbAgain : T.importNewerExport}
               </button>
             )}
@@ -184,7 +209,7 @@ function SourceDetail({ src, integration, jobs, current, connection, tracking, s
                 <div className="ss-hist-text"><b>{T.duplicateWatch}</b><span>{review.payload?.summary?.title} · {TRACKING.reviewDetails(review.payload.event)}</span></div>
                 <div className="ss-hist-actions">
                   <button type="button" className="btn btn-secondary btn-sm" disabled={tracking.busy} onClick={() => tracking.resolve(review.id, true)}>{T.keepWatch}</button>
-                  <button type="button" className="ss-link" disabled={tracking.busy} onClick={() => tracking.resolve(review.id, false)}>{T.skipWatch}</button>
+                  <button type="button" className="btn btn-text btn-sm" disabled={tracking.busy} onClick={() => tracking.resolve(review.id, false)}>{T.skipWatch}</button>
                 </div>
               </div>
             ))}
@@ -193,7 +218,7 @@ function SourceDetail({ src, integration, jobs, current, connection, tracking, s
         {tracking.error && <p className="isp-error" role="alert">{tracking.error}</p>}
         {connected && (
           <div className="ss-remove">
-            <button type="button" className="ss-link ss-link--danger" onClick={() => onRemove(importedTotal)}>{T.remove(src.name)}</button>
+            <button type="button" className="btn btn-danger" onClick={() => onRemove(importedTotal)}>{T.remove(src.name)}</button>
             <p className="ss-hint">{T.stays}</p>
           </div>
         )}
@@ -286,7 +311,7 @@ export default function SettingsSources({ userId, premium, showConfirm, onPremiu
               <span className={`ij-bar-fill${pill.pct == null ? ' is-indeterminate' : ''}`} style={pill.pct == null ? undefined : { width: `${pill.pct}%` }} />
             </span>
           </div>
-          <div className="ij-actions"><button type="button" className="ij-link" onClick={() => cancelJob(start.current)}>{C.cancel}</button></div>
+          <div className="ij-actions"><button type="button" className="btn btn-text btn-sm" onClick={() => cancelJob(start.current)}>{C.cancel}</button></div>
         </section>
       )}
 

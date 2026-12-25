@@ -26,11 +26,11 @@ function Row({ row, icon, locked, onImport, onFinish }) {
   } else if (row.state === 'done') {
     end = <span className="im-tag">{I.imported}</span>;
   } else if (!locked && row.action === 'finish') {
-    end = <button type="button" className="im-button" onClick={() => onFinish(row)} aria-label={I.finishMatchingFor(row.name)}>{I.finishMatching}</button>;
+    end = <button type="button" className="btn btn-secondary btn-sm" onClick={() => onFinish(row)} aria-label={I.finishMatchingFor(row.name)}>{I.finishMatching}</button>;
   } else if (!locked && row.action === 'retry') {
-    end = <button type="button" className="im-button" onClick={() => onImport(row.id)} aria-label={I.tryAgainFor(row.name)}>{I.tryAgain}</button>;
+    end = <button type="button" className="btn btn-secondary btn-sm" onClick={() => onImport(row.id)} aria-label={I.tryAgainFor(row.name)}>{I.tryAgain}</button>;
   } else if (!locked && row.action === 'import') {
-    end = <button type="button" className="im-button" onClick={() => onImport(row.id)} aria-label={I.importFrom(row.name)}>{I.importAction}</button>;
+    end = <button type="button" className="btn btn-secondary btn-sm" onClick={() => onImport(row.id)} aria-label={I.importFrom(row.name)}>{I.importAction}</button>;
   }
   return (
     <li className={`im-row im-row--${row.state}`}>
@@ -70,8 +70,8 @@ export default function ImportsStageBView({ rows, onImport, onFinish, notice = n
             <span className="im-name">{reminder.title}</span>
             <span className="im-line">{reminder.sub}</span>
           </span>
-          <button type="button" className="im-button" onClick={reminder.onFinish}>{reminder.cta}</button>
-          <button type="button" className="im-button" onClick={reminder.onDismiss}>{reminder.dismiss}</button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={reminder.onFinish}>{reminder.cta}</button>
+          <button type="button" className="btn btn-text btn-sm" onClick={reminder.onDismiss}>{reminder.dismiss}</button>
         </div>
       )}
       <ul className="im-rows" aria-label={I.sourcesLabel}>

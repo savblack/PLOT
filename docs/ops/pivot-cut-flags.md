@@ -58,14 +58,18 @@ untouched.
 | Switch | What it hides | Left visible on purpose |
 |---|---|---|
 | `INSIGHTS_ENABLED` (**back on since 21 Dec 2026**) | Insights page and its menu item | The stats beside History, and the titles behind each stat (free for every account since 18 Dec 2026) |
-| `NEW_RELEASES_PAGE_ENABLED` | New Releases page and its menu item | Shelves on Home |
 | `BROWSE_ENABLED` | Browse page (titles sharing a keyword); keyword chips on a title become plain labels | Genre chips, which open Home filtered to that genre |
 | `TALENT_PAGES_ENABLED` (**back on since 13 Dec 2026**) | Person pages and the person panel; people in search; cast and crew names become plain text | The names and photos themselves |
 | `PUBLIC_PROFILES_ENABLED` | Profile pages and their History and Lists sections; "View your profile"; the profile link and share rows in Settings; accounts in search; the profile link in share-card captions (it points at Plot instead) | Name, username, photo and email in Settings. The two privacy controls (public or private profile, who sees the watchlist). A list shared by link |
 | `FOLLOWS_ENABLED` | Your people page, its Home shelf and suggestions, follow requests, follow rows in Notifications, the "find friends" first-run step | Nothing |
 | `TOP_FIVE_ENABLED` | Top 5 section and tab in My Lists, "Add to Top 5" on a title, Top 5 rows in search, the Top 5 share cards | Nothing |
 | `CUSTOM_LOOKS_ENABLED` (**back on since 21 Dec 2026**) | Themes gallery and theme chips, app icon picker, pinned shelves on Home, custom artwork | Light, Dark and System. The free Customize Home (shelf order, hidden shelves, density, card style) |
-| `PERSON_ALERTS_ENABLED` | Follow buttons on cast and crew, season-ready alerts, the People and alerts group in Settings, their rows in Notifications | The free episode and streaming alerts |
+| `PERSON_ALERTS_ENABLED` (**back on since 23 Dec 2026, worked out on the device**) | Following an actor or director (Follow on a person's page and panel; cast and crew in the iPhone title panel) and the alerts about their new work in Notifications | The free episode and streaming alerts |
+| `SEASON_READY_ALERTS_ENABLED` (split from `PERSON_ALERTS_ENABLED` on 23 Dec 2026) | Whole-season-ready alerts: the alert button on a show, its list in Settings, `season_ready` rows in Notifications | Nothing |
+
+`NEW_RELEASES_PAGE_ENABLED` was removed on 24 Dec 2026: New Releases became the
+New chip on For You (`buildForYouNewCards` in `packages/core/forYou.js`), and
+`/new-releases` on web and `(app)/new-releases` on iPhone open For You with New on.
 
 Three helpers in the same file follow from the switches and are what the apps
 read in shared places: `HIDDEN_NAV_IDS` (menu items), `HIDDEN_UPGRADE_REASONS`
@@ -101,8 +105,8 @@ to be turned off. What was done, and how each piece comes back:
 |---|---|---|---|
 | `functions/u/[username].js` (server-rendered public profile) | Off. Every handle gets the plain app shell with `noindex` (meta tag and `X-Robots-Tag`), `no-store`, and Supabase is not asked. Not a 404, so an old shared link still opens Plot, which sends it Home | Yes, it imports `PUBLIC_PROFILES_ENABLED` | Flip the switch |
 | `functions/sitemap-profiles.xml.js` | Off. Served as an empty sitemap, Supabase is not asked. `robots.txt` and `sitemap.xml` still point at it | Yes, same import | Flip the switch |
-| pg_cron `premium-alerts-people` (person alerts, and the Your people feed) | Paused by `20261204140000_pause_hidden_feature_jobs.sql` | No. The database cannot read `features.js` | A migration, in the same change as `PERSON_ALERTS_ENABLED`: `select cron.alter_job(job_id := jobid, active := true) from cron.job where jobname = 'premium-alerts-people';` |
-| pg_cron `premium-alerts-seasons` (season-ready alerts) | Paused, same migration | No | The same, for `premium-alerts-seasons` |
+| pg_cron `premium-alerts-people` (person alerts, and the Your people feed) | **Stays paused.** Person alerts came back on 23 Dec 2026 without it: they are worked out on the device (see "Person alerts on the device" below). Its old `person_release` rows stay hidden | No. The database cannot read `features.js` | Not planned while production is on the free plan. It called TMDB for every followed person every day. The un-pause would be: `select cron.alter_job(job_id := jobid, active := true) from cron.job where jobname = 'premium-alerts-people';` |
+| pg_cron `premium-alerts-seasons` (season-ready alerts) | Paused, same migration | No | A migration, in the same change as `SEASON_READY_ALERTS_ENABLED`: the same line, for `premium-alerts-seasons` |
 | pg_cron `alert-email-delivery` (the "also email me" option; its app switch was deleted on 21 Dec 2026) | Removed on 22 Dec 2026 by `20261222100200_remove_alert_email_job.sql`, with its two edge functions. It was never switched on: each daily run planned and sent nothing | No | Not planned. The code is in git history before that migration |
 
 Paused means `active = false` on the job: its schedule and command are kept,
@@ -116,8 +120,9 @@ Left running on purpose:
   whenever a supporter pays, and a
   recurring supporter keeps paying. Turning it off would lose real payments
   and the badge that stays visible.
-- `people-feed-refresh` is not a scheduled job. It runs only when a signed-in
-  Premium person follows someone, and that button is hidden, so nothing calls it.
+- `people-feed-refresh` is not a scheduled job. The apps call it after a
+  follow only while `FOLLOWS_ENABLED` is on (it fills the Your people feed, which
+  is hidden), so nothing calls it today even though Follow is back.
 - Follow, follow-request and Top 5 tables, RPCs and their notification
   triggers. They run only when someone uses the hidden feature, which no
   screen offers now. The rows they would write are not listed
@@ -132,7 +137,7 @@ Left running on purpose:
   `broadcast-guide` storage bucket and its migration are still in the database
   and need a separate, confirmed migration to remove.
 
-Insights, New Releases, Browse, Talent pages, Top 5, custom looks and the
+Insights, Browse, Talent pages, Top 5, custom looks and the
 community page have no scheduled or server-rendered work of their own.
 
 Copy that still names a hidden feature and is being rewritten separately:
@@ -167,9 +172,56 @@ Also check before the next App Store submission: the review notes in
 through Followers on a profile, which is hidden while `PUBLIC_PROFILES_ENABLED`
 and `FOLLOWS_ENABLED` are off.
 
+### Person alerts on the device (since 23 Dec 2026)
+
+Following people and their alerts came back without the server job. What runs:
+
+- When the app opens (web `App.jsx`, iPhone `components/people/PersonAlertsRunner.tsx`,
+  both through `packages/core/usePersonAlerts.js`), a **Premium** account with
+  follows checks them **at most once a day**, and at most 20 people a day
+  (`PEOPLE_PER_RUN`). A longer list is spread over the next days, people not
+  looked at for longest first. A Free account does nothing.
+- One run is one small read of the account's own `person_alerts` rows and one
+  `/person/{id}/combined_credits` request per person through the TMDB proxy
+  Worker, the same request the person page makes. Nothing is written to the
+  database and no edge function is called.
+- What was seen and the alerts are kept on the device (localStorage on web,
+  AsyncStorage on iPhone) under `plot:person-alerts:v1:<user id>`. A new device
+  starts fresh; its first look at each person only remembers, never alerts.
+- The rule (`packages/core/personAlerts.js`, tested in
+  `packages/core/tests/unit/personAlerts.test.js`): the same credits as the old job
+  (films billed in the top 12 or directed, series someone is a regular in,
+  created or that are new; never playing yourself, talk, news or reality). A
+  credit not seen before that is dated ahead or undated alerts as "Just
+  announced". One released in the last 30 days alerts as out now, if it was
+  not seen before or was last seen as announced. Older credits never alert.
+  New seasons of an existing show are not caught (that needs a call per show).
+- `useNotifications` merges the rows (type `person_work`) into the feed and the
+  unread count on both apps; opening one opens the title and marks it read on
+  the device. The old server rows (`person_release`) stay hidden: they say
+  "today" about a day long gone.
+- Following is still Premium: the `person_alerts` insert policy asks
+  `is_premium()`. A Free viewer who taps Follow gets the upgrade sheet
+  (reason `alerts`).
+- The People group in Settings stays hidden: its Manage row opens Your people
+  (`FOLLOWS_ENABLED`) and its shows list is season-ready alerts.
+- Since 24 Dec 2026 directors count everywhere: a person's page lists the films
+  they directed and the series they created (`dedupedScreenCredits` in
+  `packages/core/talentCredits.js`), and the Director row on a film's page opens
+  each director and has a compact Follow (`people` on `titleDetailRows`).
+- **People you follow** (24 Dec 2026): a row in Settings, Preferences
+  (`settingsStageBGroups`, `following`), opens a list of the actors and directors
+  someone follows with photo, name and Unfollow (web `/settings/people`,
+  `apps/web/src/pages/PeopleYouFollow.jsx`; iPhone
+  `apps/mobile/app/(app)/people-you-follow.tsx`; shared list `followingList` in
+  `packages/core/usePeopleFollows.js`). Both are gated by `PERSON_ALERTS_ENABLED`.
+  A Free account that follows nobody sees "Premium" on the row and gets the
+  upgrade sheet; a lapsed account that still follows people gets the list, with
+  a note, so it can unfollow.
+
 ### Tests
 
-- `packages/core/tests/unit/pivotCutFlags.test.js`: every switch is off, the
+- `packages/core/tests/unit/pivotCutFlags.test.js`: every switch still cut is off, the
   menu is exactly Home, Calendar, Library, Decide, Search, Settings (Library
   is My Lists and History in one place since 4 Dec 2026; see
   `packages/core/tests/unit/library.test.js`).

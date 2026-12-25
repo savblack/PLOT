@@ -12,6 +12,10 @@
  * the dashboard can target it directly - no Vault/SQL-trigger workaround
  * needed (contrast supabase/notify-signup-trigger.sql).
  *
+ * lifecycle_emails (Settings "Tips and updates", the sign-up opt-out and every
+ * lifecycle email's Unsubscribe link) becomes the LIFECYCLE_EMAILS attribute,
+ * which the lifecycle-mail Worker reads.
+ *
  * marketing_emails is handled separately from the other fields: it is consent,
  * so it also has to move the contact on and off the marketable list, not just
  * set an attribute.
@@ -26,6 +30,7 @@ import { hasServiceRoleBearer } from '../_shared/internalWebhook.ts'
 import { upsertBrevoContact, removeContactFromList } from '../_shared/brevo.ts'
 import { adminClient } from '../_shared/supabaseAdmin.ts'
 import { reportError } from '../_shared/posthogLog.ts'
+import { LIFECYCLE_PREF_ATTRIBUTE } from '../_shared/emailUnsubscribe.js'
 
 const TRACKED_FIELDS = ['username', 'first_name', 'is_premium'] as const
 const BREVO_ATTRIBUTE_NAME: Record<(typeof TRACKED_FIELDS)[number], string> = {
@@ -48,6 +53,21 @@ function relevantChanges(
     if (!oldRecord || oldRecord[field] !== value) attributes[BREVO_ATTRIBUTE_NAME[field]] = value
   }
   return attributes
+}
+
+// Tips and updates (profiles.lifecycle_emails) changed? The value for Brevo's
+// LIFECYCLE_EMAILS attribute, or null when there is nothing to send. A new
+// profile only counts when it arrives switched off (ticked at sign-up): the
+// column defaults to true, and Brevo reads a missing attribute as on anyway,
+// so an insert never turns an earlier opt-out back on.
+function lifecycleEmailsChange(
+  record: Record<string, unknown>,
+  oldRecord: Record<string, unknown> | null | undefined,
+): boolean | null {
+  const value = record.lifecycle_emails
+  if (typeof value !== 'boolean') return null
+  if (!oldRecord) return value ? null : false
+  return oldRecord.lifecycle_emails === value ? null : value
 }
 
 // Consent changed in either direction? Null when it didn't, so an unrelated
@@ -102,6 +122,8 @@ Deno.serve(async (req) => {
 
   const attributes = relevantChanges(record, body.old_record)
   const optedIn = marketingConsentChange(record, body.old_record)
+  const tips = lifecycleEmailsChange(record, body.old_record)
+  if (tips !== null) attributes[LIFECYCLE_PREF_ATTRIBUTE] = tips
   if (Object.keys(attributes).length === 0 && optedIn === null) {
     return new Response(JSON.stringify({ ok: true, skipped: true }), {
       headers: { 'Content-Type': 'application/json' },

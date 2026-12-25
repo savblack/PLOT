@@ -55,6 +55,14 @@ import { loadPremiumEntitlement } from '@plot/core/billing.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
 import { ArtworkProvider } from '@plot/core/useUserArtwork.js';
 import { PERSON_ALERTS_ENABLED, TOP_FIVE_ENABLED } from '@plot/core/features.js';
+import { usePersonAlertsRunner } from '@plot/core/usePersonAlerts.js';
+
+// Where person alerts and what was last seen are kept on this browser
+// (usePersonAlerts.js). Private mode or a full store just means no alerts.
+const PERSON_ALERTS_STORAGE = {
+  read: (key) => { try { return window.localStorage.getItem(key); } catch { return null; } },
+  write: (key, value) => { try { window.localStorage.setItem(key, value); } catch { /* nothing to keep */ } },
+};
 
 // The trial-end question and the title page. Loaded on demand so the first download does not grow.
 const TrialStageBChoice = lazy(() => import('./components/stageB/TrialStageBChoice.jsx'));
@@ -66,6 +74,7 @@ import { useHistory } from '@plot/core/useHistory.js';
 import { useAccountSession } from '@plot/core/accountSession.js';
 import { useAccountValue } from '@plot/core/useAccountValue.js';
 import { clearPremiumTrialPrompt, premiumTrialPromptKey, PREMIUM_TRIAL_PROMPT_SEEN } from '@plot/core/premiumTrialPrompt.js';
+import { applyPendingSignupRefusal } from '@plot/core/lifecycleEmailsStore.js';
 
 export { useApp };
 
@@ -110,7 +119,7 @@ function TimezoneBanner({ deviceTz, onUpdate, onDismiss }) {
         <button className="btn btn-primary btn-sm" style={{ flex: 1 }} onClick={onUpdate}>
           Update to {deviceTz}
         </button>
-        <button className="btn btn-ghost btn-sm" onClick={onDismiss}>
+        <button className="btn btn-text btn-sm" onClick={onDismiss}>
           Not now
         </button>
       </div>
@@ -198,6 +207,8 @@ export default function App() {
   // The free plan (core freeType.js): what each media can do, and whether the
   // 14 days are still running.
   const { access: planAccess, plan: freePlan, pending: freePlanPending } = useFreePlan({ userId: user?.id, isPremium: profile ? isPremiumProfile(profile) : null });
+  // Person alerts: once a day when the app opens, Premium only, worked out here.
+  usePersonAlertsRunner({ userId: user?.id, premium: profile ? isPremiumProfile(profile) : null, storage: PERSON_ALERTS_STORAGE });
   // Premium palettes need a known entitlement: null while it loads (the
   // stored theme keeps showing), false once signed out or neither Premium nor
   // inside the 14 days ("Premium is on for 14 days"; core premiumExtrasOn).
@@ -299,6 +310,14 @@ export default function App() {
       subscription.unsubscribe();
     };
   }, [loadProfile]);
+
+  // "Don't email me tips and updates" ticked on the sign-in or sign-up page
+  // in the last hour (lifecycleEmails.js). One localStorage read when there
+  // is nothing to do.
+  useEffect(() => {
+    if (!user?.id) return;
+    void applyPendingSignupRefusal({ userId: user.id, store: globalThis.localStorage });
+  }, [user?.id]);
 
   // Once a day (the RPC no-ops after the first call of the UTC day). The
   // hourly job copies this onto the Brevo contact.

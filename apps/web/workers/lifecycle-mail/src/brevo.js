@@ -35,10 +35,10 @@ export function brevoClient({ apiKey, fetchImpl = fetch }) {
     /** How many Brevo requests this run has made. */
     get requests() { return requests; },
 
-    /** True when the contact attribute exists. Brevo silently drops a value for one that does not. */
-    async hasAttribute(name) {
+    /** The contact attributes that exist. Brevo silently drops a value for one that does not. */
+    async attributeNames() {
       const data = await call('GET', '/contacts/attributes');
-      return Boolean(data?.attributes?.some((attribute) => attribute.name === name));
+      return new Set((data?.attributes ?? []).map((attribute) => attribute.name));
     },
 
     /** One page of a list's contacts, newest first. */
@@ -47,9 +47,13 @@ export function brevoClient({ apiKey, fetchImpl = fetch }) {
       return { contacts: data?.contacts ?? [], count: Number(data?.count ?? 0) };
     },
 
-    /** One transactional send of a stored template. */
-    async sendTemplate({ templateId, email, tag }) {
-      await call('POST', '/smtp/email', { templateId, to: [{ email }], tags: [tag] });
+    /**
+     * One transactional send of a stored template. `params` fills the
+     * template's {{ params.X }} tags (the footer's Unsubscribe link);
+     * `headers` carries List-Unsubscribe.
+     */
+    async sendTemplate({ templateId, email, tag, params, headers }) {
+      await call('POST', '/smtp/email', { templateId, to: [{ email }], tags: [tag], params, headers });
     },
 
     /** Set attributes on an existing contact. */

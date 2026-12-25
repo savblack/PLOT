@@ -60,7 +60,7 @@ export default function LibraryStageBFilters({ sort, onSort, filters, onFilters,
       contentClassName="lb-panel"
       footer={(
         <div className="lb-panel-foot">
-          <button type="button" className="lb-line-btn" onClick={() => onFilters(NO_LIBRARY_FILTERS)} disabled={none}>{PG.clearAll}</button>
+          <button type="button" className="btn btn-text btn-sm" onClick={() => onFilters(NO_LIBRARY_FILTERS)} disabled={none}>{PG.clearAll}</button>
           <button type="button" className="btn btn-primary btn-sm" onClick={onClose}>{total == null ? COMMON.done : PG.show(total)}</button>
         </div>
       )}

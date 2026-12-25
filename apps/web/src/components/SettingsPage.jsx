@@ -16,19 +16,23 @@ import { COMMON } from '../copy/common.js';
 import EmptyState from './EmptyState.jsx';
 import SearchField from './SearchField.jsx';
 import './SettingsPage.css';
+import { buttonClassName } from '@plot/core/buttonVariants.js';
 import Avatar from './Avatar.jsx';
 
+// A row's action in Settings, drawn by the button system: the compact text
+// variant, danger for remove and revoke, primary for the Save of an inline
+// edit (its one main action).
 export function SettingsTextAction({ children, onClick, disabled = false, tone = 'default', label }) {
+  const variant = tone === 'danger' ? 'danger' : tone === 'primary' ? 'primary' : 'text';
   return (
     <button
       type="button"
-      className={`settings-text-action${tone === 'danger' ? ' settings-text-action--danger' : ''}`}
+      className={buttonClassName({ variant, size: 'compact', className: 'settings-row-action' })}
       aria-label={label}
       onClick={onClick}
       disabled={disabled}
     >
-      <span>{children}</span>
-      <span aria-hidden="true">→</span>
+      {children}
     </button>
   );
 }

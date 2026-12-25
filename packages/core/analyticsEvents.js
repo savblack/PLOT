@@ -297,6 +297,9 @@ export const EVENTS = Object.freeze({
   // "used bulk select" signal, not a removal count to add to those.
   LIST_ITEMS_BULK_REMOVED: 'list_items_bulk_removed',
   USER_FOLLOWED: 'user_followed',
+  // An actor or director followed for alerts about their new work (Premium;
+  // usePeopleFollows.js through the onPersonFollow seam).
+  PERSON_FOLLOWED: 'person_followed',
   // Moderation. Neither is a Tier 2 activation event: blocking and reporting are
   // things a user does when something has gone wrong, not signs of a healthy
   // library, and counting them as engagement would flatter exactly the weeks
@@ -371,7 +374,11 @@ export const EVENTS = Object.freeze({
   // for_you_less_asked: a reason chip under Not for me (`ask`: genre | kind).
   // for_you_premium_control_opened: retired 22 Dec 2026 with the locked
   //   Premium chips it counted (they were never built). Older events only.
+  // for_you_filter_changed: a chip was chosen (`filter`: all | new | movie |
+  //   tv | anime | book | game). Since 24 Dec 2026, when New Releases became
+  //   the New chip. Not sent for the chip a link opened with.
   FOR_YOU_VIEWED: 'for_you_viewed',
+  FOR_YOU_FILTER_CHANGED: 'for_you_filter_changed',
   FOR_YOU_DISMISSED: 'for_you_dismissed',
   FOR_YOU_LESS_ASKED: 'for_you_less_asked',
   FOR_YOU_PREMIUM_CONTROL_OPENED: 'for_you_premium_control_opened',
@@ -422,6 +429,10 @@ export const EVENTS = Object.freeze({
   // in-app prompt so we can tell which surface actually earns opt-ins.
   MARKETING_EMAILS_OPTED_IN: 'marketing_emails_opted_in',
   MARKETING_EMAILS_OPTED_OUT: 'marketing_emails_opted_out',
+  // Tips and updates by email (the lifecycle emails), saved on or off.
+  // `enabled` true/false; `source` settings or signup. Fired from
+  // lifecycleEmailsStore.js through the onLifecycleEmailsChange seam.
+  LIFECYCLE_EMAILS_CHANGED: 'lifecycle_emails_changed',
   // RETIRED 2026-09-27, never emitted since DigestNudge was deleted in #465.
   // Kept for the same reason as FEED_POST_OPENED.
   DIGEST_PROMPT_VIEWED: 'digest_prompt_viewed',

@@ -264,7 +264,7 @@ export default function ShareCardSheet({ cards, preset, profile, source, loading
         {status && (
           <p className="scs-status" role="status" aria-live="polite">
             {status.text}
-            {status.action && <button type="button" className="scs-status-action" onClick={status.action.onClick}>{status.action.label}</button>}
+            {status.action && <button type="button" className="btn btn-secondary btn-sm" onClick={status.action.onClick}>{status.action.label}</button>}
           </p>
         )}
       </div>

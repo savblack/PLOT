@@ -96,11 +96,13 @@
 .ss-row--switch .ss-row-text > b { font-size: 14px; }
 .ss-action { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .ss-action .ss-hint { text-align: center; }
+/* Sync now and the full import side by side: the primary, then the secondary. */
+.ss-action-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .ss-hint { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--text-muted); }
 .ss-section { display: flex; flex-direction: column; gap: 8px; }
 .ss-lbl { font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); }
 .ss-remove {
-  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
   padding-top: 16px;
   border-top: 1px solid var(--border);
   text-align: center;
@@ -112,11 +114,3 @@
 .ss-hist-text > span { font-size: 12.5px; line-height: 1.45; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .ss-hist-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; }
 .ss-empty-line { margin: 0; padding: 14px 16px; font-size: 13px; color: var(--text-muted); }
-.ss-link {
-  border: none; background: none; padding: 6px 4px;
-  color: var(--text-secondary); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
-}
-.ss-link:hover:not(:disabled) { color: var(--text-primary); }
-.ss-link:disabled { opacity: 0.55; cursor: default; }
-.ss-link--danger { color: var(--danger); font-size: 13.5px; }
-.ss-link--danger:hover:not(:disabled) { color: color-mix(in srgb, var(--danger) 78%, var(--text-primary)); }

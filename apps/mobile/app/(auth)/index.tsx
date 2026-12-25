@@ -28,6 +28,8 @@ import { createSignupBypassClient } from '@plot/core/signupBypassClient.js';
 import { COMMON } from '@plot/core/copy/common.js';
 import { ICON_PATHS } from '@plot/core/icons.js';
 import { AUTH_PAGE, MIN_PASSWORD_LENGTH } from '@plot/core/copy/authPage.js';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { rememberSignupRefusal, signupEmailMetadata } from '@plot/core/lifecycleEmails.js';
 import { SHOW_APPLE_LOGIN, SHOW_GOOGLE_LOGIN } from '../../lib/launchFeatures';
 import { hasSignedInBefore } from '../../lib/signedInBefore';
 import { rememberBypassSignup, reportBypassSignupConfirmed } from '../../lib/bypassSignupReport';
@@ -205,6 +207,9 @@ export default function AuthScreen() {
   const [password, setPassword] = useState('');
   // Matches web's Show/Hide toggle on the same field (AuthPage.jsx).
   const [showPassword, setShowPassword] = useState(false);
+  // "Don't email me tips and updates", sign-up only, unticked by default
+  // (packages/core/lifecycleEmails.js).
+  const [noTips, setNoTips] = useState(false);
   const [emailError, setEmailError] = useState<string | null>(null);
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [inboxKind, setInboxKind] = useState<InboxKind>('signup');
@@ -456,6 +461,7 @@ export default function AuthScreen() {
     const emailOk = checkEmail();
     if (!password) { setPasswordError(AUTH_PAGE.weakPassword); }
     if (!emailOk || !password) return;
+    await noteTipsChoice();
     setPasswordError(null);
     setLoading(true);
     const captchaToken = await takeCaptchaToken('login');
@@ -590,6 +596,7 @@ export default function AuthScreen() {
     const emailOk = checkEmail();
     const passwordOk = checkPassword();
     if (!emailOk || !passwordOk) return;
+    await noteTipsChoice();
     setLoading(true);
     track(EVENTS.SIGNUP_SUBMIT_CLICKED);
     const isCurrent = beginAttempt();
@@ -609,7 +616,7 @@ export default function AuthScreen() {
     const { error } = await authRequest(supabase.auth.signUp({
       email: email.trim(), password,
       // The confirmation link opens the app (see AUTH_APP_CALLBACK).
-      options: { emailRedirectTo: AUTH_APP_CALLBACK, captchaToken: captchaToken ?? undefined },
+      options: { emailRedirectTo: AUTH_APP_CALLBACK, captchaToken: captchaToken ?? undefined, data: signupEmailMetadata(noTips) },
     }));
     setLoading(false);
     refreshCaptcha();
@@ -631,7 +638,7 @@ export default function AuthScreen() {
   const signUpViaBypass = async (isCurrent: () => boolean) => {
     const submittedEmail = email.trim();
     await rememberPendingAuthLink(submittedEmail);
-    const result = await bypassClient.signUp({ email: submittedEmail, password, isCurrent });
+    const result = await bypassClient.signUp({ email: submittedEmail, password, lifecycleEmails: noTips ? false : undefined, isCurrent });
     if (!result.ok && result.superseded) return;
     setLoading(false);
     refreshCaptcha();
@@ -656,6 +663,7 @@ export default function AuthScreen() {
   const handleMagicLink = async () => {
     noteSignupStarted();
     if (!checkEmail()) return;
+    await noteTipsChoice();
     setLoading(true);
     const isCurrent = beginAttempt();
     const submittedEmail = email.trim();
@@ -669,7 +677,8 @@ export default function AuthScreen() {
     if (!shouldMagicLinkViaBypass({ captchaRequired, captchaToken })) {
       const { error } = await authRequest(supabase.auth.signInWithOtp({
         email: submittedEmail,
-        options: { shouldCreateUser: true, emailRedirectTo: AUTH_APP_CALLBACK, captchaToken: captchaToken ?? undefined },
+        // Only used if this link creates the account, from either tab.
+        options: { shouldCreateUser: true, emailRedirectTo: AUTH_APP_CALLBACK, captchaToken: captchaToken ?? undefined, data: signupEmailMetadata(noTips) },
       }));
       refreshCaptcha();
       if (!isCurrent()) return;
@@ -721,10 +730,17 @@ export default function AuthScreen() {
   // it (iOS reports cancel, Android reports dismiss when the app is active
   // again). While it is open a sign-in is genuinely under way, so releasing
   // the latch on a timer would allow the second start the latch prevents.
+  // "Don't email me tips and updates" is remembered on the device before every
+  // sign-in or sign-up attempt, and app/_layout.tsx saves it once the account
+  // signs in (packages/core/lifecycleEmails.js). That covers Google and Apple,
+  // which carry no sign-up metadata, and a retry after a failed save.
+  const noteTipsChoice = () => rememberSignupRefusal(AsyncStorage, noTips);
+
   const googleStartingRef = useRef(false);
   const handleGoogleSignIn = async () => {
     if (googleStartingRef.current) return;
     googleStartingRef.current = true;
+    await noteTipsChoice();
     // Captured at tap time: failures report against the screen the person
     // started from, as web's beginOAuth does.
     const failedEvent = mode === 'signup' ? EVENTS.SIGNUP_SUBMIT_FAILED : EVENTS.LOGIN_SUBMIT_FAILED;
@@ -770,6 +786,7 @@ export default function AuthScreen() {
   const handleAppleSignIn = async () => {
     if (appleStartingRef.current) return;
     appleStartingRef.current = true;
+    await noteTipsChoice();
     const failedEvent = mode === 'signup' ? EVENTS.SIGNUP_SUBMIT_FAILED : EVENTS.LOGIN_SUBMIT_FAILED;
     noteSignupStarted();
     setAppleLoading(true);
@@ -1064,6 +1081,33 @@ export default function AuthScreen() {
                   invisible. When Cloudflare does show its checkbox, the box
                   moves into the layout and the sheet grows to fit it: until
                   2026-11 it floated over the Password field instead. */}
+              {/* What we email, and the box to say no. Unticked, on Sign up and
+                  Sign in (Google, Apple and a magic link can make an account
+                  from either): the same sentence and box as the web. */}
+              {(mode === 'signup' || mode === 'signin') && (
+                <View style={styles.emailOptIn}>
+                  <Text style={styles.emailNotice}>{AUTH_PAGE.signupEmailNotice}</Text>
+                  <TouchableOpacity
+                    style={styles.emailOptOut}
+                    onPress={() => setNoTips((v) => !v)}
+                    activeOpacity={0.7}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: noTips }}
+                    accessibilityLabel={AUTH_PAGE.signupEmailOptOut}
+                    hitSlop={{ top: 8, bottom: 8 }}
+                  >
+                    <View style={[styles.checkbox, noTips && styles.checkboxOn]}>
+                      {noTips ? (
+                        <Svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke={PAPER} strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round">
+                          <Path d="M20 6 9 17l-5-5" />
+                        </Svg>
+                      ) : null}
+                    </View>
+                    <Text style={styles.emailOptOutText}>{AUTH_PAGE.signupEmailOptOut}</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+
               <View style={styles.ctaWrap}>
                 {TURNSTILE_SITE_KEY ? (
                   <View style={captchaVisible ? styles.captchaShown : styles.captcha}>
@@ -1382,6 +1426,39 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.sans,
     fontSize: fontSize.sm,
     color: MUTED,
+  },
+  emailOptIn: {
+    marginBottom: spacing.md,
+    gap: 8,
+  },
+  emailNotice: {
+    fontFamily: fontFamily.sans,
+    fontSize: fontSize.xs,
+    color: MUTED,
+  },
+  emailOptOut: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    alignSelf: 'flex-start',
+  },
+  checkbox: {
+    width: 18,
+    height: 18,
+    borderRadius: 5,
+    borderWidth: 1.5,
+    borderColor: QUIET,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkboxOn: {
+    backgroundColor: INK,
+    borderColor: INK,
+  },
+  emailOptOutText: {
+    fontFamily: fontFamily.sans,
+    fontSize: fontSize.sm,
+    color: INK,
   },
   legalLine: {
     fontFamily: fontFamily.sans,
