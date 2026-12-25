@@ -90,3 +90,15 @@ Brevo templates 15 to 21 pushed, all match the repo, all inactive.
 Share picture options A and B: ~/.bb/thread-storage/thr_hght5ikihz/proof/share-A.png, share-B.png (owner to pick; live og-image.png unchanged).
 Running: web free-plan fixes (worktree 2026-12-22-free-plan-and-premium-gaps, resumed from WIP cf0953a72); one serialized iPhone simulator pass over #2097, #2094, #2096 and #2101's iPhone parts (+ #2100 iPhone Library books).
 Owner questions open: ABN for Susumu House; reviews before watched; close anon read of reviews; "How was [title]" card back; iPhone Premium features that do nothing (Customize Home, pinned shelves, custom artwork); share picture A or B.
+
+## Update, 25 Dec 2026 (~21:00 AEDT)
+
+In plain words: almost everything in the plan is merged and live behind "Back soon". iPhone 1.10.0 (build 20) is in TestFlight waiting for Savannah's Submit for Review. The new lifecycle emails are set up but not sending: Savannah must pause the old Brevo automation first. Her projects folder now lives on the LaCie drive (~/Developer/* are symlinks to /Volumes/LaCie/Developer/*); keep it plugged in.
+
+Merged 24-25 Dec (deploys verified where they touch supabase/): #2119, #2120, #2124-#2138, #2141-#2153, #1862 (mobile 1.10.0 released, tag mobile-v1.10.0, TestFlight build 20). Highlights: one button system + `buttons:check` (#2149, #2150); email opt-out + `profiles.lifecycle_emails` (#2151, migration 20261224150000 confirmed on production); affiliate leave pop-up (#2142); Cloudflare Web Analytics off (#2143, and RUM disabled for theplot.tv via API); 30-day refunds (#2139); title page provider dedupe + hidden providers, Simkl Sync now, read-only notice once (#2152); iPhone largest-text fixes (#2153); person_alerts policy recursion fix (#2147, production migration 20261224120000).
+
+Done outside git: 5 dead edge functions deleted and 6 secrets unset (24 Dec); Cloudflare browser cache TTL respects headers; TMDB key rotated everywhere except Staging Supabase; Brevo attribute LIFECYCLE_EMAILS created; EMAIL_PREFS_SECRET set on production Supabase and the lifecycle-mail Worker (same value), Worker also has BREVO_API_KEY and LIFECYCLE_TOKEN (token value not kept; regenerate if a manual check is needed); templates 15-21 pushed, still inactive.
+
+In flight (25 Dec): final sweep agent (worktree PLOT-worktrees/2026-12-25-final-sweep: re-check #2092 "still open" list and #1847, fold Prime names in core); going-private agent (PLOT-worktrees/2026-12-25-private-ready: measure Actions minutes, make merge safety independent of branch protection; needs a second reviewer). chuzi-main and dayzie-main are copied to the LaCie; a watcher swaps them when their builds stop.
+
+Waiting on Savannah: pause old Brevo lifecycle automation (then: --activate, dry-run PR, send switch, BREVO_WELCOME_TEMPLATE_ID=15, BREVO_PREMIUM_WELCOME_TEMPLATE_ID=20); Submit 1.10.0 build 20 for review; add TMDB_API_KEY to Staging Supabase (our token only sees Production's org); decide whether button labels may wrap at accessibility text sizes; take "Back soon" down at the end; make the repo private once minutes fit.
