@@ -231,13 +231,16 @@ export function readOnlyRefusalMessage(error) {
  * @param {string} action one of FAILED_ACTIONS
  * @param {any} error the Supabase error, or null when the call returned no row
  * @param {{ tmdb_id?: number, media_type?: string, list_id?: string, fields?: string[],
- *   progress_action?: string, undone_action?: string, source?: string, kind?: FailureKind }} [context] ids and field
+ *   progress_action?: string, undone_action?: string, source?: string, kind?: FailureKind, notice?: boolean }} [context] ids and field
  *   *names* only, the same props the matching success event carries. `kind`
  *   overrides classification for failures that never reached the server.
+ *   `notice: false` skips the read-only toast, for a caller that already
+ *   shows that sentence beside the button (it is not sent to analytics).
  */
 export function reportActionFailure(action, error, context = {}) {
+  const { notice = true, ...rest } = context;
   try {
-    const { kind, ...props } = context;
+    const { kind, ...props } = rest;
     getConfig().onActionFailed?.({
       action,
       error_kind: kind || classifyFailure(error),
@@ -245,6 +248,7 @@ export function reportActionFailure(action, error, context = {}) {
       ...props,
     });
   } catch { /* analytics is best-effort */ }
+  if (!notice) return;
   try {
     const message = readOnlyRefusalMessage(error);
     if (message) emit(NOTICE_EVENT, { message });
