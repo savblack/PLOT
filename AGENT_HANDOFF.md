@@ -102,3 +102,11 @@ Done outside git: 5 dead edge functions deleted and 6 secrets unset (24 Dec); Cl
 In flight (25 Dec): final sweep agent (worktree PLOT-worktrees/2026-12-25-final-sweep: re-check #2092 "still open" list and #1847, fold Prime names in core); going-private agent (PLOT-worktrees/2026-12-25-private-ready: measure Actions minutes, make merge safety independent of branch protection; needs a second reviewer). chuzi-main and dayzie-main are copied to the LaCie; a watcher swaps them when their builds stop.
 
 Waiting on Savannah: pause old Brevo lifecycle automation (then: --activate, dry-run PR, send switch, BREVO_WELCOME_TEMPLATE_ID=15, BREVO_PREMIUM_WELCOME_TEMPLATE_ID=20); Submit 1.10.0 build 20 for review; add TMDB_API_KEY to Staging Supabase (our token only sees Production's org); decide whether button labels may wrap at accessibility text sizes; take "Back soon" down at the end; make the repo private once minutes fit.
+
+## Update, 25 Dec 2026 (late)
+
+Merged: #2154 final sweep (Prime once in apps, web typed search fixes, upload Content-Length check; marketing-card-upload deployed), #2155 going-private readiness (pnpm run pr:merge, CI merge audit, gitleaks, per-commit CI on main; second review approved), #2156 nested skip-token loop (merged with pr:merge; CI on main green). Closed #1847.
+Lesson: #2155 was merged with a bare `gh pr merge` and its body quoted "[skip ci]", so main got no CI for 0aab57554 (no server code in it). Always merge with `pnpm run pr:merge -- <n> --wait` (add --allow-ci-changes for CI files).
+Minutes: ~12,400/month private at this week's pace vs 2,000 free (docs/ops/actions-minutes.md). Going private waits for Savannah.
+Open owner questions: trial unlocks (artwork, smart lists, pins, calendar feed); live Stripe key can cancel subscriptions; two typed moods = both; going private now (Pro $4) or later; domutils alerts (needs iPhone build test).
+Disk: Mac at ~14 GB free; growth is other sessions' iPhone builds (DerivedData 4.3 GB, CoreSimulator 8.4 GB). chuzi-main and dayzie-main still on the Mac (busy); watcher swaps them when idle.
