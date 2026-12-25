@@ -124,6 +124,9 @@ export const FAILED_LOADS = Object.freeze({
   // The critic-score lookup (Rotten Tomatoes % and OMDb awards) failed
   // (reviews.js). The panel hides both rows rather than erroring.
   CRITIC_SCORE: 'critic_score',
+  // The Settings "Tips and updates" switch could not be read
+  // (lifecycleEmailsStore.js). The row stays hidden rather than guess.
+  LIFECYCLE_EMAILS: 'lifecycle_emails',
 });
 
 /**

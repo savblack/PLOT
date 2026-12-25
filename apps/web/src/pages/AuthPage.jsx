@@ -28,6 +28,7 @@ import AuthCoversStageB from '../components/stageB/AuthCoversStageB.jsx';
 import { loginNeedsConfirmation, shouldMagicLinkViaBypass, shouldResendViaBypass } from '../utils/authBypass.js';
 import { rememberPendingBypassSignup, rememberSignupTracked } from '../utils/authCallbackReport.js';
 import { watchForHumanView } from '../utils/signupFormView.js';
+import { rememberSignupRefusal, signupEmailMetadata } from '@plot/core/lifecycleEmails.js';
 
 // Off on localhost and *.plot-5wr.pages.dev previews, which sign in against
 // PLOT Staging (no captcha enforced there) and where the production site key
@@ -175,6 +176,9 @@ export default function AuthPage({ initialMode = 'signup' }) {
   const [captchaNow, setCaptchaNow] = useState(() => Date.now());
   const [formStarted, setFormStarted] = useState(false);
   const [website, setWebsite] = useState(''); // honeypot — real users never see or fill this
+  // "Don't email me tips and updates", sign-up only. Unticked: everyone who
+  // signs up gets the lifecycle emails unless they say no (lifecycleEmails.js).
+  const [noTips, setNoTips] = useState(false);
   // Form token, minimum form age, and the POSTs to signup-bypass. Shared
   // with mobile (see @plot/core/signupBypassClient.js).
   const [bypassClient] = useState(() => createSignupBypassClient({ getSupabase: loadSupabase }));
@@ -431,6 +435,9 @@ export default function AuthPage({ initialMode = 'signup' }) {
     // Captured now. A mode switch during the captcha wait must not change
     // which request this handler sends, and must not let it finish.
     const submittedMode = mode;
+    // localStorage writes synchronously, so no await: e.currentTarget (read
+    // just above) is gone after the first await in this handler.
+    if (submittedMode !== 'forgot') rememberSignupRefusal(globalThis.localStorage, noTips);
 
     if (!submittedEmail) {
       setError(AUTH_PAGE.invalidEmail);
@@ -527,7 +534,7 @@ export default function AuthPage({ initialMode = 'signup' }) {
       const { data, error } = await authRequest(supabase.auth.signUp({
         email: submittedEmail,
         password: submittedPassword,
-        options: { emailRedirectTo: getAuthCallbackUrl(), captchaToken: tokenForRequest },
+        options: { emailRedirectTo: getAuthCallbackUrl(), captchaToken: tokenForRequest, data: signupEmailMetadata(noTips) },
       }));
       if (!attemptIsCurrent(epoch)) return;
       if (error) {
@@ -572,6 +579,7 @@ export default function AuthPage({ initialMode = 'signup' }) {
       email: submittedEmail,
       password: submittedPassword,
       website,
+      lifecycleEmails: noTips ? false : undefined,
       isCurrent: () => attemptIsCurrent(epoch),
     });
     if (!result.ok && result.superseded) return;
@@ -642,6 +650,10 @@ export default function AuthPage({ initialMode = 'signup' }) {
     setLoading(true);
     setError(null);
     try { sessionStorage.setItem('plot_auth_method', provider); } catch { /* ignore */ }
+    // Google and Apple carry no metadata, so a ticked box waits in this
+    // browser and App.jsx saves it once the account is signed in. Written
+    // synchronously by localStorage, before the redirect.
+    rememberSignupRefusal(globalThis.localStorage, noTips);
 
     // Every failure path means we never navigated away, so undo everything the
     // handoff set up — including the guard, or they could never retry.
@@ -740,6 +752,7 @@ export default function AuthPage({ initialMode = 'signup' }) {
   // check, signup-bypass sends the same link through Resend.
   const sendMagicLink = async () => {
     if (mode === 'signup') markFormStarted();
+    rememberSignupRefusal(globalThis.localStorage, noTips);
     // Same autofill caveat as handleSubmit — read the live email field.
     const emailEl = document.getElementById('auth-email');
     const submittedEmail = (
@@ -766,7 +779,8 @@ export default function AuthPage({ initialMode = 'signup' }) {
       // email through Resend would only add a duplicate.
       const { error } = await authRequest(supabase.auth.signInWithOtp({
         email: submittedEmail,
-        options: { emailRedirectTo: getAuthCallbackUrl(), captchaToken: token },
+        // Only used if this link creates the account, from either tab.
+        options: { emailRedirectTo: getAuthCallbackUrl(), captchaToken: token, data: signupEmailMetadata(noTips) },
       }));
       if (!attemptIsCurrent(epoch)) return;
       if (!error) {
@@ -1059,6 +1073,19 @@ export default function AuthPage({ initialMode = 'signup' }) {
                   onPersistentlyBlocked={mode === 'signup' ? handleCaptchaPersistentlyBlocked : undefined}
                   onScriptLoadFailed={handleCaptchaScriptLoadFailed}
                 />
+
+                {/* Sign in too: Google, Apple and a magic link can all make a new
+                    account from that tab, and the choice has to be offered
+                    wherever an address is taken. */}
+                {mode !== 'forgot' && (
+                  <div className="auth-email-optin">
+                    <p className="auth-email-notice">{AUTH_PAGE.signupEmailNotice}</p>
+                    <label className="auth-email-optout">
+                      <input type="checkbox" checked={noTips} onChange={e => setNoTips(e.target.checked)} />
+                      <span>{AUTH_PAGE.signupEmailOptOut}</span>
+                    </label>
+                  </div>
+                )}
 
                 <button
                   type="submit"

@@ -24,7 +24,10 @@ test('there are seven emails: one per step, plus the Premium welcome', () => {
 test('every email keeps the shell: unsubscribe link, footer, preview line, mobile rules', () => {
   for (const email of EMAILS) {
     const html = renderEmail(email);
-    assert.ok(html.includes('<a href="{{ unsubscribe }}"'), `${email.key}: no unsubscribe link`);
+    // The Premium welcome (the subscription confirmation) keeps Brevo's own
+    // tag; every other email carries the signed link the senders pass in.
+    const link = email.key === 'premium' ? '{{ unsubscribe }}' : '{{ params.UNSUBSCRIBE_URL }}';
+    assert.ok(html.includes(`<a href="${link}"`), `${email.key}: no unsubscribe link`);
     assert.ok(html.includes('Plot is a product of Susumu House.') && !html.includes('SUSUMU'), `${email.key}: no footer`);
     assert.ok(html.includes('https://app.theplot.tv/logo-email.png'), `${email.key}: no header image`);
     assert.ok(html.includes('@media (max-width:620px)'), `${email.key}: no mobile rules`);
@@ -54,7 +57,7 @@ test('nothing reads the Brevo attributes that are no longer kept up to date', ()
     const html = renderEmail(email);
     const tags = html.match(/\{[{%][\s\S]*?[}%]\}/g) ?? [];
     for (const tag of tags) {
-      assert.ok(["{{ contact.FIRSTNAME | default : 'there' }}", '{{ unsubscribe }}'].includes(tag), `${email.key}: ${tag}`);
+      assert.ok(["{{ contact.FIRSTNAME | default : 'there' }}", '{{ unsubscribe }}', '{{ params.UNSUBSCRIBE_URL }}'].includes(tag), `${email.key}: ${tag}`);
     }
   }
 });
@@ -99,5 +102,14 @@ test('every link goes to Plot and says which email it came from', () => {
       assert.equal(url.origin, 'https://app.theplot.tv', `${email.key}: ${href}`);
       assert.equal(url.searchParams.get('utm_campaign'), email.tag);
     }
+  }
+});
+
+test('the footer says what the Unsubscribe link turns off, and where else to turn it off', () => {
+  for (const email of EMAILS.filter((e) => e.key !== 'premium')) {
+    const html = renderEmail(email);
+    assert.ok(html.includes('Don&#39;t want tips and updates?'), `${email.key}: footer does not name tips and updates`);
+    assert.ok(html.includes('turn them off in Settings anytime'), `${email.key}: footer does not mention Settings`);
+    assert.ok(!html.includes('{{ unsubscribe }}'), `${email.key}: still uses Brevo's own unsubscribe tag`);
   }
 });

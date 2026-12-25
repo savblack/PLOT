@@ -202,7 +202,9 @@ export const EMAILS = [
 
 /** The full HTML Brevo stores for one email. */
 export function renderEmail(email) {
-  return shell({ preview: esc(email.preview), body: email.body });
+  // The Premium welcome is the subscription confirmation, sent by
+  // stripe-webhook. Its footer is left as it was (see emails/shell.mjs).
+  return shell({ preview: esc(email.preview), body: email.body, notice: email.key === 'premium' ? 'legacy' : 'tips' });
 }
 
 /** @param {string} key */

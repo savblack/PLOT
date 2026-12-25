@@ -107,6 +107,12 @@ export const AUTH_PAGE = {
   signIn: 'Sign in',
   noAccountYet: "Don't have an account?",
   signUp: 'Sign up',
+  // Sign up and Sign in tabs, both apps, next to the submit button. Everyone who signs up
+  // gets the lifecycle emails unless they tick the box (owner decision, 24 Dec
+  // 2026). The box starts unticked; ticking it is the no. "Tips and updates"
+  // is the same name the Settings switch uses (settingsView.lifecycleEmails).
+  signupEmailNotice: "We'll email you tips to get started and occasional updates. Unsubscribe anytime.",
+  signupEmailOptOut: "Don't email me tips and updates",
   termsAgreement: 'By continuing you agree to our',
   terms: 'Terms',
   and: 'and',

@@ -2,7 +2,7 @@
 //
 //   node scripts/push-templates.mjs                 # compare with Brevo, change nothing
 //   node scripts/push-templates.mjs --apply         # create the missing ones (inactive), update the changed ones
-//   node scripts/push-templates.mjs --attributes    # create the LIFECYCLE_SENT and PREMIUM_WELCOME_SENT contact attributes
+//   node scripts/push-templates.mjs --attributes    # create the LIFECYCLE_SENT, PREMIUM_WELCOME_SENT and LIFECYCLE_EMAILS contact attributes
 //   node scripts/push-templates.mjs --activate      # go-live step: switch the seven templates on
 //   node scripts/push-templates.mjs --render <dir>  # write each email as an HTML file to look at (no network)
 //
@@ -29,6 +29,9 @@ const EXPECTED_ACCOUNT = 'sav.black@outlook.com';
 const ATTRIBUTES = [
   { name: 'LIFECYCLE_SENT', type: 'text' },
   { name: 'PREMIUM_WELCOME_SENT', type: 'boolean' },
+  // Tips and updates on or off (profiles.lifecycle_emails). The Worker sends
+  // nothing while it is missing, because an opt-out could not be kept.
+  { name: 'LIFECYCLE_EMAILS', type: 'boolean' },
 ];
 
 const args = process.argv.slice(2);
@@ -43,9 +46,10 @@ function expectedId(key) {
 function render(dir) {
   mkdirSync(dir, { recursive: true });
   for (const email of EMAILS) {
-    // Stand-ins for the two Brevo tags, so the file reads like a real email.
+    // Stand-ins for the Brevo tags, so the file reads like a real email.
     const html = renderEmail(email)
       .replaceAll("{{ contact.FIRSTNAME | default : 'there' }}", 'there')
+      .replaceAll('{{ params.UNSUBSCRIBE_URL }}', '#unsubscribe')
       .replaceAll('{{ unsubscribe }}', '#unsubscribe');
     const file = join(dir, `${email.key}.html`);
     writeFileSync(file, html);

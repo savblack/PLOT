@@ -12,7 +12,11 @@
  *      contact's LIFECYCLE_SENT attribute lists the steps already sent.
  *   4. A Premium member is never sent a step that sells Premium or explains
  *      the free choice.
- *   5. One email per person per run, earliest step first. A later step that is
+ *   5. Someone who turned tips and updates off (LIFECYCLE_EMAILS is false:
+ *      at sign-up, in Settings or with an email's Unsubscribe link) gets the
+ *      welcome only. A missing attribute means on: everyone who signs up gets
+ *      the series unless they said no.
+ *   6. One email per person per run, earliest step first. A later step that is
  *      also due waits for tomorrow (its grace allows for that).
  */
 
@@ -56,7 +60,15 @@ export function isPremium(contact) {
 }
 
 /**
- * @typedef {{ key: string, afterDays: number, graceDays: number, minHours?: number, skipPremium: boolean, templateId: number }} Step
+ * True when the contact said no to tips and updates. Only an explicit false
+ * counts: Brevo leaves the attribute out for a contact it was never set on.
+ */
+export function optedOutOfTips(contact, attribute = 'LIFECYCLE_EMAILS') {
+  return contact?.attributes?.[attribute] === false;
+}
+
+/**
+ * @typedef {{ key: string, afterDays: number, graceDays: number, minHours?: number, skipPremium: boolean, tips?: boolean, templateId: number }} Step
  * @typedef {{ step: Step, daysLeft: number } | { step: null, reason: string }} Decision
  *   `daysLeft` is how many more days the step could still be sent after today.
  */
@@ -79,17 +91,20 @@ export function decide(contact, { now, goLive, steps, sentAttribute = 'LIFECYCLE
   const day = Math.floor((now - signedUp) / DAY_MS);
   const sent = parseSent(contact.attributes?.[sentAttribute]);
   const premium = isPremium(contact);
+  const noTips = optedOutOfTips(contact);
   let sawPremiumSkip = false;
+  let sawOptOut = false;
   for (const step of steps) {
     if (day < step.afterDays || day > step.afterDays + step.graceDays) continue;
     if (sent.has(step.key)) continue;
     if (step.minHours && now - signedUp < step.minHours * 3_600_000) continue;
     if (step.skipPremium && premium) { sawPremiumSkip = true; continue; }
+    if (step.tips && noTips) { sawOptOut = true; continue; }
     // A step with no template yet cannot be sent. Leave it unsent, say so.
     if (!(step.templateId > 0)) return { step: null, reason: 'no-template' };
     return { step, daysLeft: step.afterDays + step.graceDays - day };
   }
-  return { step: null, reason: sawPremiumSkip ? 'premium' : 'nothing-due' };
+  return { step: null, reason: sawOptOut ? 'opted-out' : sawPremiumSkip ? 'premium' : 'nothing-due' };
 }
 
 /**

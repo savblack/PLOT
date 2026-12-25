@@ -218,6 +218,15 @@ marketing and lifecycle template has an unsubscribe link.
   needs either consent or a clear chance to say no at sign-up. Before switching it
   on, either send it only to people with marketing email on, or add a line and an
   opt-out at sign-up. Owner decision; a lawyer can confirm which is enough.
+  **Decided 24 Dec 2026:** everyone who signs up gets the series, with a clear
+  way out. The Sign up and Sign in screens on web and iPhone (an account can
+  be made from either, with Google, Apple or a magic link) now say "We'll email you tips to get
+  started and occasional updates. Unsubscribe any time." with an unticked
+  "Don't email me tips and updates" box. Settings has a "Tips and updates"
+  switch, and every email in the series has a working Unsubscribe link plus a
+  one-click List-Unsubscribe header. The welcome goes to everyone. The privacy
+  policy says so. This is the "soft opt-in" route (refusal offered at sign-up and
+  in every message); a lawyer can still confirm it is enough in each country.
 - The older alert emails have an unsubscribe link in the body but no one-click
   "List-Unsubscribe" header. Gmail and Yahoo expect that header on bulk mail.
 
@@ -482,7 +491,7 @@ word for word on the website, in Settings and in the newsletter.
 | ePrivacy (cookies) | Yes | Yes on the web. On iPhone only after the next build |
 | CCPA / CPRA (California) | Probably not. It starts at about $26 million revenue, or data on 100,000 Californians, or mostly selling data. Plot is far below all three | Not required. Plot does not sell data and now honors Global Privacy Control anyway |
 | CAN-SPAM (US) | Yes for marketing email | Yes: sender named, postal address, unsubscribe |
-| Spam Act (Australia) | Yes | Yes for the newsletter. The lifecycle series needs the consent question in area 6 settled first |
+| Spam Act (Australia) | Yes | Yes for the newsletter. The lifecycle series relies on consent inferred from the account, with an opt-out at sign-up and an unsubscribe in every email (decided 24 Dec 2026, area 6) |
 | Australian Consumer Law | Yes | The refund wording keeps consumer rights. The one-sided Terms need a lawyer (area 2) |
 | US auto-renewal laws (California and others) | Yes for US buyers | Mostly. Price, renewal and how to cancel are shown before purchase and cancelling is online. The confirmation email with cancel steps is Plot's Premium welcome, which is part of the series that is switched off. Stripe sends a receipt. Turn the welcome email on before selling |
 | FTC "click to cancel" | The federal rule was struck down in 2025, but the older law behind it still requires simple cancellation | Yes: cancel online from Settings or from Link |

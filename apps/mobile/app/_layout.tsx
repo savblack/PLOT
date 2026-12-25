@@ -40,6 +40,8 @@ import { EpisodeAlertsPromptController, EpisodeAlertsPromptToast } from '../comp
 import { FollowToastHost } from '../components/people/FollowControls';
 import { PersonAlertsRunner } from '../components/people/PersonAlertsRunner';
 import PushHost from '../components/PushHost';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { applyPendingSignupRefusal } from '@plot/core/lifecycleEmailsStore.js';
 
 function AuthGuard({ session, onboardingComplete }: {
   session: Session | null;
@@ -307,6 +309,13 @@ function RootInner() {
       subscription.unsubscribe();
     };
   }, [loadProfile]);
+
+  // "Don't email me tips and updates" ticked on the auth screen in the last
+  // hour (packages/core/lifecycleEmails.js). One storage read otherwise.
+  useEffect(() => {
+    if (!session?.user?.id) return;
+    void applyPendingSignupRefusal({ userId: session.user.id, store: AsyncStorage });
+  }, [session?.user?.id]);
 
   // Once a day. The RPC no-ops after the first call of the UTC day.
   useEffect(() => {

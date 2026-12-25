@@ -9,6 +9,8 @@ name: Workers — deploy on merge
 #   uptime-watch, whats-on-watch, backup-heartbeat
 #                   import supabase/functions/_shared/urgentEmail.js (the
 #                   wording of the one urgent email)
+#   lifecycle-mail  imports supabase/functions/_shared/emailUnsubscribe.js
+#                   (the signed Unsubscribe link)
 #   tmdb-proxy      deploys production and its [env.staging] together
 #
 # Needs the repo secret CLOUDFLARE_API_TOKEN: a Cloudflare API token from the
@@ -25,6 +27,7 @@ on:
       - 'apps/web/workers/**'
       - 'scripts/lib/whatsOnHealth.mjs'
       - 'supabase/functions/_shared/urgentEmail.js'
+      - 'supabase/functions/_shared/emailUnsubscribe.js'
   workflow_dispatch:
     inputs:
       workers:
@@ -79,6 +82,7 @@ jobs:
             if printf '%s\n' "$changed" | grep -qx 'scripts/lib/whatsOnHealth.mjs'; then picked="$picked whats-on-watch"; fi
             if printf '%s\n' $picked | grep -qx whats-on-watch; then picked="$picked uptime-watch"; fi
             if printf '%s\n' "$changed" | grep -qx 'supabase/functions/_shared/urgentEmail.js'; then picked="$picked uptime-watch whats-on-watch backup-heartbeat"; fi
+            if printf '%s\n' "$changed" | grep -qx 'supabase/functions/_shared/emailUnsubscribe.js'; then picked="$picked lifecycle-mail"; fi
           fi
           # Keep only real Worker folders, once each, in a stable order.
           final=$(printf '%s\n' $picked | sort -u | grep -Fxf <(printf '%s\n' $all) | tr '\n' ' ')

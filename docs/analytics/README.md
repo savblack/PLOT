@@ -1044,6 +1044,18 @@ the same page, with `list=app` in the link. It fires `waitlist_confirmed`
 instead, also with no properties, so `newsletter_confirmed` stays the digest's
 number. A failed confirm sends the same `action_failed`.
 
+### Tips and updates by email
+
+Everyone who signs up gets the lifecycle emails unless they say no
+(`packages/core/lifecycleEmails.js`, `lifecycleEmailsStore.js`).
+
+| Event | Fires when | Properties |
+|---|---|---|
+| `lifecycle_emails_changed` | The Settings switch "Tips and updates" was saved, on either app, or a "Don't email me tips and updates" box ticked before Google or Apple sign-in was saved once the account signed in. A box ticked with an email sign-up is saved by the database, so it fires nothing; neither does an email's Unsubscribe link | `enabled`: `true` or `false`. `source`: `settings` or `signup` |
+
+A failed save sends `action_failed` with action `profile_update` and
+`fields: ['lifecycle_emails']`.
+
 ## Failed writes
 
 Error tracking above catches *thrown* errors. A Supabase write that fails does
@@ -1080,7 +1092,7 @@ follow buttons go through core too (`clearSavedAndWatching`, `followUser` /
 ### `load_failed`
 
 A failed library read (`resource`: `watchlist`, `history`, `custom_lists`,
-`watching`, `smart_list`, `episode_search`, `calendar_day`, `critic_score`,
+`watching`, `smart_list`, `episode_search`, `calendar_day`, `critic_score`, `lifecycle_emails`,
 `onboarding_services`, `onboarding_trending`, `onboarding_search`) fires `load_failed` via `reportLoadFailure()`, with
 the same `error_kind` / `error_code` / `http_status` props. It is a separate
 event on purpose: a page that fails to load is not a failed user action, and
