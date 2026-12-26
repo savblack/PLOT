@@ -134,11 +134,9 @@ test('Simkl brings watches in on both apps and sends nothing back', () => {
   assert.match(edge, /handleSync\(admin, user\.id, !!acting && body\.full === true\)/);
   // A watchlist failure is reported and does not fail the sync; rows are add-only.
   assert.match(edge, /catch \(error\) \{\s*reportError\('simkl-sync', '\[simkl-sync\] watchlist step failed', error\)/);
-  assert.match(edge, /onConflict: 'list_id,tmdb_id', ignoreDuplicates: true/);
   assert.match(read('../../../../supabase/functions/import-worker/index.ts'), /job\.source === 'simkl' \? \{ full: true \} : \{\}/);
   // Plan-to-watch titles go to the list the apps show, never the unread import list.
-  assert.match(edge, /\.eq\('name', 'My List'\)/);
-  assert.doesNotMatch(edge, /__watchlist__/);
+  assert.match(edge, /watchlist = await addToMyList\(admin, integration\.user_id, parseSimklWatchlist\(movies, shows\)\)/);
   assert.match(edge, /\/sync\/all-items\?date_from=/);
   assert.doesNotMatch(edge, /setInterval|cron/);
   for (const source of [webImport, mobileImport]) {
@@ -163,4 +161,23 @@ test('the iPhone import screen asks what an unnamed IMDb or Letterboxd list file
   assert.match(modal, /importListChoiceNeeded\(platform, head, files\[0\]\.name\)/);
   assert.match(modal, /importListChoiceOptions\(platform\)/);
   assert.match(modal, /importFileNameForListChoice\(options\[picked\]\.id, platform\)/);
+});
+
+test('every account sync saves watchlist titles to the list the apps show, and never over a saved title', () => {
+  const shared = read('../../../../supabase/functions/_shared/myList.ts');
+  // The apps read the list named "My List" (DEFAULT_LIST_NAME in core).
+  assert.match(read('../../../../packages/core/userMedia.js'), /DEFAULT_LIST_NAME = 'My List'/);
+  assert.match(shared, /\.eq\('name', 'My List'\)/);
+  assert.match(shared, /name: 'My List', is_public: false/);
+  // Add only: a title the person saved by hand keeps its row as it is.
+  assert.match(shared, /onConflict: 'list_id,tmdb_id', ignoreDuplicates: true/);
+  assert.equal(shared.match(/\.upsert\(/g).length, 1);
+  assert.doesNotMatch(shared, /\.update\(|\.delete\(/);
+  for (const name of ['simkl-sync', 'trakt-sync', 'media-sync']) {
+    const edge = read(`../../../../supabase/functions/${name}/index.ts`);
+    assert.match(edge, /addToMyList\(/, name);
+    // "__watchlist__" was a list no screen reads; nothing writes list rows itself now.
+    assert.doesNotMatch(edge, /__watchlist__/, name);
+    assert.doesNotMatch(edge, /from\('list_items'\)|from\('lists'\)/, name);
+  }
 });

@@ -28,8 +28,9 @@ import { insertMissingHistory, type ImportedHistoryRow } from '../_shared/import
 import { serviceKey } from '../_shared/serviceKey.ts'
 import { workerActingUser } from '../_shared/workerActingUser.ts'
 import { reportError } from '../_shared/posthogLog.ts'
+import { addToMyList, MY_LIST_FACTS_MS } from '../_shared/myList.ts'
 import {
-  OutboxPayloadError, TraktAuthError, TraktHttpError, historySectionsToPull, outboxFailure, safeTraktError, splitByPoster, watchlistStamps,
+  OutboxPayloadError, TraktAuthError, TraktHttpError, historySectionsToPull, outboxFailure, safeTraktError, watchlistStamps,
 } from '../_shared/traktSyncPolicy.ts'
 
 const corsHeaders = {
@@ -236,28 +237,6 @@ async function findTraktIntegration(
     .maybeSingle()
   if (error) throw error
   return data
-}
-
-async function ensureWatchlist(
-  supabaseAdmin: Db,
-  userId: string,
-): Promise<string> {
-  const { data: existing } = await supabaseAdmin
-    .from('lists')
-    .select('id')
-    .eq('user_id', userId)
-    .eq('name', '__watchlist__')
-    .maybeSingle()
-
-  if (existing?.id) return existing.id as string
-
-  const { data, error } = await supabaseAdmin
-    .from('lists')
-    .insert({ user_id: userId, name: '__watchlist__' })
-    .select('id')
-    .single()
-  if (error) throw error
-  return data.id as string
 }
 
 // ── Fetch from Trakt ──────────────────────────────────────────────────────────
@@ -472,33 +451,6 @@ async function upsertTraktData(
     .lt('last_seen_at', staleBefore)
   if (staleError) throw staleError
 
-  // Upsert matched items into the user's Plot watchlist
-  const watchlistId = await ensureWatchlist(supabaseAdmin, userId)
-  const listRows = integrationRows.flatMap(r =>
-    r.tmdb_id && r.media_type && r.sync_state === 'active'
-      ? [{
-        list_id: watchlistId,
-        user_id: userId,
-        tmdb_id: r.tmdb_id,
-        media_type: r.media_type,
-        title: r.title,
-        poster_path: r.poster_path,
-        release_date: r.release_date,
-      }]
-      : [])
-
-  // Rows whose poster is not known are written without the column, in a call
-  // of their own, so a lookup that failed or was not reached never blanks a
-  // poster the list already has (see splitByPoster).
-  const { withPoster, withoutPoster } = splitByPoster(listRows)
-  for (const rows of [withPoster, withoutPoster]) {
-    if (rows.length === 0) continue
-    const { error } = await supabaseAdmin
-      .from('list_items')
-      .upsert(rows, { onConflict: 'list_id,tmdb_id' })
-    if (error) throw error
-  }
-
   const uniqueHistoryRows = historyRowsFor(userId, historyItems, posterMap)
 
   let watchedCount = 0
@@ -510,7 +462,17 @@ async function upsertTraktData(
     watchedCount = insertedCount ?? 0
   }
 
-  return { watchlistCount: listRows.length, watchedCount }
+  // The Trakt watchlist goes on the Plot watchlist, after history so a title
+  // this same sync recorded as watched is not also listed. Add only, and only
+  // with what TMDB says about the title (Trakt gives a year, not a date). What
+  // TMDB was not reached for is added by a later sync.
+  const listItems = integrationRows.flatMap(r =>
+    r.tmdb_id && r.media_type && r.sync_state === 'active'
+      ? [{ tmdb_id: r.tmdb_id, media_type: r.media_type, title: r.title }]
+      : [])
+  await addToMyList(supabaseAdmin, userId, listItems, Math.min(deadline, Date.now() + MY_LIST_FACTS_MS))
+
+  return { watchlistCount: listItems.length, watchedCount }
 }
 
 // ── Outbox processing ─────────────────────────────────────────────────────────

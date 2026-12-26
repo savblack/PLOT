@@ -17,6 +17,7 @@ import { parsePlexItems, parsePlexResources, xmlAttrs } from '../_shared/plexXml
 import { serviceKey } from '../_shared/serviceKey.ts'
 import { workerActingUser } from '../_shared/workerActingUser.ts'
 import { reportError } from '../_shared/posthogLog.ts'
+import { addToMyList } from '../_shared/myList.ts'
 import { clientSafeError } from '../_shared/safeError.ts'
 
 const corsHeaders = {
@@ -222,26 +223,6 @@ function cleanItem(item: Record<string, unknown>, userId: string, integrationId:
   }
 }
 
-async function ensureWatchlist(supabaseAdmin: Db, userId: string) {
-  const { data: existing } = await supabaseAdmin
-    .from('lists')
-    .select('id')
-    .eq('user_id', userId)
-    .eq('name', '__watchlist__')
-    .maybeSingle()
-
-  if (existing?.id) return existing.id
-
-  const { data, error } = await supabaseAdmin
-    .from('lists')
-    .insert({ user_id: userId, name: '__watchlist__' })
-    .select('id')
-    .single()
-
-  if (error) throw error
-  return data.id
-}
-
 async function upsertSnapshot(
   supabaseAdmin: Db,
   integration: IntegrationRef,
@@ -271,26 +252,6 @@ async function upsertSnapshot(
     await staleQuery.not('external_id', 'in', `(${activeExternalIds.map(id => `"${String(id).replaceAll('"', '\\"')}"`).join(',')})`)
   } else {
     await staleQuery
-  }
-
-  const watchlistId = await ensureWatchlist(supabaseAdmin, userId)
-  const matchedListItems = rows.flatMap(row =>
-    row.tmdb_id && row.media_type && row.sync_state === 'active'
-      ? [{
-        list_id: watchlistId,
-        user_id: userId,
-        tmdb_id: row.tmdb_id,
-        media_type: row.media_type,
-        title: row.title,
-        poster_path: row.poster_path,
-      }]
-      : [])
-
-  if (matchedListItems.length > 0) {
-    const { error } = await supabaseAdmin
-      .from('list_items')
-      .upsert(matchedListItems, { onConflict: 'list_id,tmdb_id' })
-    if (error) throw error
   }
 
   const historyRows = watchedItems.flatMap(item => {
@@ -324,6 +285,15 @@ async function upsertSnapshot(
     if (error) throw error
     watchedCount = insertedCount ?? 0
   }
+
+  // The Plex watchlist goes on the Plot watchlist, after history so a title
+  // this same snapshot recorded as watched is not also listed. Add only; what
+  // TMDB was not reached for is added by a later snapshot.
+  const listItems = rows.flatMap(row =>
+    row.tmdb_id && row.media_type && row.sync_state === 'active'
+      ? [{ tmdb_id: row.tmdb_id, media_type: row.media_type, title: row.title }]
+      : [])
+  await addToMyList(supabaseAdmin, userId, listItems)
 
   return { watchlistCount: rows.length, watchedCount }
 }

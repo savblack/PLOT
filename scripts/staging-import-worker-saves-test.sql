@@ -80,7 +80,7 @@ begin
       'summary', jsonb_build_object('tmdb_id', t.tmdb_id, 'media_type', t.media_type, 'title', t.title, 'poster_path', null))));
   if result->>'inserted' <> '1' or result ? 'not_imported'
     or not exists (select 1 from public.imported_list_entries where user_id = a and source_key = 'worker-proof-list')
-    or not exists (select 1 from public.lists where user_id = a and name = '__watchlist__') then
+    or not exists (select 1 from public.lists where user_id = a and name = 'My List') then
     raise exception 'Watchlist entry was not saved for the account: %', result;
   end if;
   raise notice 'PASS the worker saves a watchlist entry for the account';

@@ -148,7 +148,7 @@ do $$ declare lease jsonb; payload jsonb; before_events integer; destination uui
   lease:=public.claim_tracking_job('trakt');
   perform public.finish_tracking_page((lease->>'id')::uuid,(lease->>'lease_token')::uuid,payload,'{"phase":"watchlist_shows"}',true,0);
   if (select count(*) from public.watch_events)<>before_events then raise exception 'Watchlist import created a watch'; end if;
-  select id into destination from public.lists where user_id in(select user_id from tracking_fixture) and name='__watchlist__';
+  select id into destination from public.lists where user_id in(select user_id from tracking_fixture) and name='My List';
   delete from public.list_items where list_id=destination and tmdb_id in(select tmdb_id from tracking_fixture);
   insert into public.tracking_jobs(integration_id,user_id,provider,mode) select integration_id,user_id,'trakt','import' from tracking_fixture;
   lease:=public.claim_tracking_job('trakt');

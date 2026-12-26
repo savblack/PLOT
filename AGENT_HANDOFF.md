@@ -1,3 +1,35 @@
+# Handoff: imported watchlists (Trakt, Plex, files) go to the real watchlist
+
+**In plain words:** A watchlist brought in from Trakt, Plex, or an imported file was being saved to a hidden list that no screen in Plot shows, so it never appeared. This branch saves those titles to the person's actual Plot watchlist. It only ever adds: a title already on the watchlist is left exactly as it is. Savannah needs to decide when to merge it, because merging changes two database functions in production straight away.
+
+- **Updated:** 2026-12-26
+- **Owner:** Claude (bb thread), for Savannah ("do the follow ups", 2026-12-26)
+- **Branch:** `agent/2026-12-26-watchlist-my-list`, stacked on `agent/2026-12-26-simkl-watchlist-anime` (draft PR #2169). Merge #2169 first.
+- **Worktree:** the bb harness worktree for this thread.
+
+## What is done
+- `supabase/functions/_shared/myList.ts` (new): `myListId()` and `addToMyList()`, moved out of `simkl-sync`. Add only, skips titles already on the list or in history, saves a row only once TMDB answered for it.
+- `trakt-sync` and `media-sync`: their own `ensureWatchlist()` (list `__watchlist__`) and overwriting upsert are gone; both call `addToMyList()` after history is saved. Trakt no longer stores a made-up 1 January release date.
+- `supabase/migrations/20261226100000_imported_watchlist_goes_to_my_list.sql`: rebuilds `import_saved_list` and `finish_tracking_page` from their live bodies with the list name swapped. It stops without changing anything unless each body names the old list exactly twice.
+- Staging tests `tracking-jobs` and `import-worker-saves` now expect `My List`.
+
+## Facts behind it (read-only, 2026-12-26)
+- Production: one `__watchlist__` list, no titles in it. Nothing to move, and the migration moves nothing.
+- Staging: two such lists with six titles. Left where they are.
+- The two functions are byte-identical on production and Staging (same md5).
+
+## Checks
+- `pnpm run check`, `pnpm run test:unit` (829 + 2369 + 159), `pnpm run edge:check` (36), `migrations:check`, `migrations:contract`: pass.
+- `pnpm run staging:test -- tracking-jobs` (14 checks) and `-- import-worker-saves` (11 checks): pass with the migration applied inside the rolled-back transaction.
+- Not run: `db:migration-test` and `db:function-diff` (they restore a copy of production locally). No real Trakt or Plex account round trip.
+
+## Next action
+A second agent reads the diff (it has a migration), then open a draft PR against the #2169 branch. Do not merge unless Savannah asks. After merge: watch `supabase-deploy.yml` and confirm version `20261226100000` in production's `supabase_migrations.schema_migrations`.
+
+---
+
+# Earlier on this stack (PR #2169)
+
 # Handoff: Simkl "plan to watch" goes to the Plot watchlist
 
 **In plain words:** After today's first Simkl change (#2163, merged and live), titles a person only planned to watch in Simkl were skipped. This branch puts them on the person's Plot watchlist instead. It also makes the full "Import history and watchlist" button read everything from Simkl again, and asks Simkl for read-only permission now that Plot never writes there. Nothing is merged. Savannah needs to say whether to open the pull request.
