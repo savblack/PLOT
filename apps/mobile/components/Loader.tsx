@@ -7,7 +7,7 @@
  *            By default it takes the space it is given and centers in it;
  *            `fill={false}` is the smaller one for inside a list or a card.
  *   Spinner  the small inline spinner for a row or a button-sized slot
- *            where a wordmark would not fit. Always the muted text color.
+ *            where a wordmark would not fit. The muted text color unless told otherwise.
  *
  * Screens use these rather than PlotLoader or ActivityIndicator directly, so
  * the colors come from the theme in one place.
@@ -32,9 +32,9 @@ export default function Loader({ fill = true, style }: {
   );
 }
 
-export function Spinner({ style }: { style?: StyleProp<ViewStyle> }) {
+export function Spinner({ style, color }: { style?: StyleProp<ViewStyle>; /** Over artwork, where the muted text color would not show. */ color?: string }) {
   const { colors } = useTheme();
-  return <ActivityIndicator size="small" color={colors.textMuted} style={style} accessibilityLabel={COMMON.loading} />;
+  return <ActivityIndicator size="small" color={color ?? colors.textMuted} style={style} accessibilityLabel={COMMON.loading} />;
 }
 
 const styles = StyleSheet.create({

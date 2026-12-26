@@ -41,6 +41,8 @@ export const FOR_YOU = {
   // insightsView.moveNew and importView.newBadge only by chance: those are
   // badges on a row, this is a filter.
   filters: { ...KIND_PLURAL, new: 'New' },
+  // Over the pick's artwork while its trailer is on the way, so someone can wait or move on.
+  trailerLoading: 'Loading trailer',
 
   // The one-line reason on the card.
   reason: {

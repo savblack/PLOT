@@ -52,6 +52,7 @@ import { useAppData } from '../../contexts/AppDataContext';
 import { useMediaPanel } from '../../contexts/MediaPanelContext';
 import { fetchHomeTitle } from '../people/HomeShelves';
 import Button from '../Button';
+import { Spinner } from '../Loader';
 import UpgradeSheet from '../UpgradeSheet';
 import { usePremiumCheckout } from '../../lib/usePremiumCheckout';
 import { PREMIUM_SETTINGS_PATH } from '../../lib/premium';
@@ -76,6 +77,8 @@ const STARS = [1, 2, 3, 4, 5];
 const TRAILER_MIN_HEIGHT = 780;
 const TRAILER_WAIT_MS = 700;
 const TRAILER_FADE_MS = 350;
+// Past this the loading pill leaves; a late trailer still fades in.
+const TRAILER_GIVE_UP_MS = 20000;
 // The ink colour, in both themes: chips drawn over artwork use it for text on a light chip.
 const INK = palettes.light.imageInk;
 
@@ -302,25 +305,46 @@ export default function ForYouStageB({ initialFilter = null }: { initialFilter?:
 function FeedTrailer({ videoKey }: { videoKey: string }) {
   const [ready, setReady] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const [gaveUp, setGaveUp] = useState(false);
   const [shown] = useState(() => new Animated.Value(0));
   useEffect(() => {
-    const id = setTimeout(() => setReady(true), TRAILER_WAIT_MS);
-    return () => clearTimeout(id);
+    const wait = setTimeout(() => setReady(true), TRAILER_WAIT_MS);
+    const giveUp = setTimeout(() => setGaveUp(true), TRAILER_GIVE_UP_MS);
+    return () => { clearTimeout(wait); clearTimeout(giveUp); };
   }, []);
   useEffect(() => {
     if (playing) Animated.timing(shown, { toValue: 1, duration: TRAILER_FADE_MS, useNativeDriver: true }).start();
   }, [playing, shown]);
   if (!ready) return null;
   // The whole frame stays invisible (and lets touches through) until YouTube says
-  // the video is playing, then fades in. A trailer that never starts never shows.
+  // the video is playing, then fades in over the loading pill. A trailer that
+  // never starts never shows, and the pill leaves once we stop expecting it.
   return (
-    <Animated.View style={[trailerStyles.frame, { opacity: shown }]} pointerEvents={playing ? 'auto' : 'none'}>
-      <TrailerPlayer videoKey={videoKey} muted onPlaying={() => setPlaying(true)} />
-    </Animated.View>
+    <View style={trailerStyles.slot} pointerEvents="box-none">
+      {!playing && !gaveUp ? (
+        <View style={trailerStyles.loading} pointerEvents="none" accessible accessibilityRole="progressbar" accessibilityLabel={F.trailerLoading}>
+          <Spinner color={palettes.light.imageTextPrimary} />
+          <Text style={trailerStyles.loadingText}>{F.trailerLoading}</Text>
+        </View>
+      ) : null}
+      <Animated.View style={[trailerStyles.frame, { opacity: shown }]} pointerEvents={playing ? 'auto' : 'none'}>
+        <TrailerPlayer videoKey={videoKey} muted onPlaying={() => setPlaying(true)} onFailed={() => setGaveUp(true)} />
+      </Animated.View>
+    </View>
   );
 }
 
-const trailerStyles = StyleSheet.create({ frame: { flex: 1, backgroundColor: '#000' } });
+const trailerStyles = StyleSheet.create({
+  slot: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  frame: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: '#000' },
+  // A scrim pill so the words read over any artwork.
+  loading: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
+    paddingVertical: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radii.pill,
+    backgroundColor: alpha(palettes.light.imageInk, 0.55),
+  },
+  loadingText: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, color: palettes.light.imageTextPrimary },
+});
 
 function Chips({ feed, onImage, styles }: { feed: Feed; onImage: boolean; styles: Styles }) {
   const filterChip = (id: typeof FOR_YOU_FILTERS[number]) => {
