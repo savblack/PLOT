@@ -123,6 +123,22 @@ test('Simkl brings watches in on both apps and sends nothing back', () => {
   assert.match(edge, /code_challenge_method: 'S256'/);
   assert.match(edge, /grant_type: 'refresh_token'/);
   assert.match(edge, /scope: 'media:write'/);
+  // History rows are only ever removed by the repair, and only on a full read.
+  assert.equal(edge.match(/\.delete\(/g).length, 1);
+  assert.match(edge, /if \(full\) \{\s*try \{\s*removedCount = await removeMisimportedHistory\(/);
+  // The connection's own age decides whether the old import could have run for
+  // this account at all, and the delete repeats the rating and date tests.
+  assert.match(edge, /\.delete\(\{ count: 'exact' \}\)\.eq\('user_id', userId\)\.in\('id', [^)]*\)\)\s*\.is\('rating', null\)\.lt\('created_at', SIMKL_STATUS_FIX_AT\)/);
+  assert.match(edge, /wanted\.has\(`\$\{row\.media_type\}:\$\{row\.tmdb_id\}`\) && simklHistoryRowWasMisimported\(row, integration\.created_at\)/);
+  // Only the import-worker can ask for a full re-read.
+  assert.match(edge, /handleSync\(admin, user\.id, !!acting && body\.full === true\)/);
+  // A watchlist failure is reported and does not fail the sync; rows are add-only.
+  assert.match(edge, /catch \(error\) \{\s*reportError\('simkl-sync', '\[simkl-sync\] watchlist step failed', error\)/);
+  assert.match(edge, /onConflict: 'list_id,tmdb_id', ignoreDuplicates: true/);
+  assert.match(read('../../../../supabase/functions/import-worker/index.ts'), /job\.source === 'simkl' \? \{ full: true \} : \{\}/);
+  // Plan-to-watch titles go to the list the apps show, never the unread import list.
+  assert.match(edge, /\.eq\('name', 'My List'\)/);
+  assert.doesNotMatch(edge, /__watchlist__/);
   assert.match(edge, /\/sync\/all-items\?date_from=/);
   assert.doesNotMatch(edge, /setInterval|cron/);
   for (const source of [webImport, mobileImport]) {

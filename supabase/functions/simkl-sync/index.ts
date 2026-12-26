@@ -2,7 +2,11 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { SCREEN_READ_ONLY_CODE, SCREEN_READ_ONLY_MESSAGE, screenReadOnly } from '../_shared/freeTypeGuard.ts'
 import type { Database } from '../_shared/database.types.ts'
-import { parseSimklHistory, simklAutoSyncDue, SIMKL_AUTO_SYNC_MIN_MS } from '../_shared/simklSync.js'
+import {
+  parseSimklHistory, parseSimklNeverWatched, parseSimklWatchlist, simklAutoSyncDue, simklHistoryRowWasMisimported, SIMKL_STATUS_FIX_AT,
+  SIMKL_AUTO_SYNC_MIN_MS,
+} from '../_shared/simklSync.js'
+import { tmdbTitleFacts } from '../_shared/tmdbTitleFacts.ts'
 import { insertMissingHistory, type ImportedHistoryRow } from '../_shared/importHistory.ts'
 import { serviceKey } from '../_shared/serviceKey.ts'
 import { workerActingUser } from '../_shared/workerActingUser.ts'
@@ -172,34 +176,193 @@ function historyRows(userId: string, items: ReturnType<typeof parseSimklHistory>
   }))
 }
 
-async function pullFromSimkl(admin: Db, integration: Integration, token: string) {
+// The watchlist the apps show is the list named "My List" (getOrCreateMyListId
+// in packages/core/userMedia.js). Read before insert, as there: lists is unique
+// on (user_id, name), so losing a race is a 23505 and the winner is re-read.
+async function myListId(admin: Db, userId: string): Promise<string> {
+  const read = async () => {
+    const { data, error } = await admin.from('lists').select('id')
+      .eq('user_id', userId).eq('name', 'My List').maybeSingle()
+    if (error) throw error
+    return data?.id ?? null
+  }
+  const existing = await read()
+  if (existing) return existing
+  const { data, error } = await admin.from('lists')
+    .insert({ user_id: userId, name: 'My List', is_public: false }).select('id').single()
+  if (!error && data?.id) return data.id
+  const winner = await read()
+  if (winner) return winner
+  throw error ?? new Error('Could not open the watchlist')
+}
+
+const WATCHLIST_CHUNK = 200
+// How long one sync may spend asking TMDB about new watchlist titles. A long
+// plan-to-watch list is finished over the next syncs (see `complete` below).
+const WATCHLIST_FACTS_MS = 25_000
+
+// Simkl's "plan to watch" titles go on the Plot watchlist. Add only: a title
+// already there keeps its row, and one already in the person's history is left
+// off, because they have watched it as far as Plot knows.
+//
+// A row is saved only once TMDB has answered for it, so it has its poster,
+// release date and genres like a title saved in the app. `complete` is false
+// when some titles were not reached or a lookup failed: the caller then keeps
+// the old Simkl stamp, so the next sync reads the same changes and carries on
+// with the rest. A title TMDB does not have is dropped, and counts as done.
+async function addToWatchlist(admin: Db, userId: string, items: ReturnType<typeof parseSimklWatchlist>) {
+  if (items.length === 0) return { added: 0, complete: true }
+  const listId = await myListId(admin, userId)
+  const taken = new Set<string>()
+  const ids = [...new Set(items.map(item => item.tmdb_id))]
+  for (let i = 0; i < ids.length; i += WATCHLIST_CHUNK) {
+    const chunk = ids.slice(i, i + WATCHLIST_CHUNK)
+    const [onList, watched] = await Promise.all([
+      admin.from('list_items').select('tmdb_id').eq('list_id', listId).in('tmdb_id', chunk),
+      admin.from('history').select('tmdb_id, media_type').eq('user_id', userId).in('tmdb_id', chunk),
+    ])
+    if (onList.error) throw onList.error
+    if (watched.error) throw watched.error
+    // list_items is unique on (list_id, tmdb_id): a number on the list under
+    // either type is taken.
+    for (const row of onList.data || []) { taken.add(`movie:${row.tmdb_id}`); taken.add(`tv:${row.tmdb_id}`) }
+    for (const row of watched.data || []) taken.add(`${row.media_type}:${row.tmdb_id}`)
+  }
+  const missing = items.filter(item => !taken.has(`${item.media_type}:${item.tmdb_id}`))
+  if (missing.length === 0) return { added: 0, complete: true }
+  const facts = await tmdbTitleFacts(missing, Date.now() + WATCHLIST_FACTS_MS)
+  const rows = missing.flatMap(item => {
+    const fact = facts.get(`${item.media_type}:${item.tmdb_id}`)
+    return fact?.known ? [{
+      list_id: listId, user_id: userId, tmdb_id: item.tmdb_id, media_type: item.media_type, title: item.title,
+      poster_path: fact.poster_path, release_date: fact.release_date, genre_ids: fact.genre_ids,
+    }] : []
+  })
+  let added = 0
+  for (let i = 0; i < rows.length; i += WATCHLIST_CHUNK) {
+    const { count, error } = await admin.from('list_items')
+      .upsert(rows.slice(i, i + WATCHLIST_CHUNK), { onConflict: 'list_id,tmdb_id', ignoreDuplicates: true, count: 'exact' })
+    if (error) throw error
+    added += count ?? 0
+  }
+  return { added, complete: missing.every(item => facts.has(`${item.media_type}:${item.tmdb_id}`)) }
+}
+
+// Undo what the import did before 26 Dec 2026: it saved Simkl titles the
+// person had only planned to watch, or dropped unwatched, as watched. Runs on a
+// full read only, where Simkl's whole list is in hand. A row goes only when
+// Simkl says the title was never watched AND the row has every mark of that
+// old import (simklHistoryRowWasMisimported). Planned titles then reach the
+// watchlist in the step after.
+async function removeMisimportedHistory(
+  admin: Db,
+  integration: Integration,
+  neverWatched: ReturnType<typeof parseSimklNeverWatched>,
+  watched: ReturnType<typeof parseSimklHistory>,
+) {
+  const userId = integration.user_id
+  // Simkl can list one title twice. If either entry says watched, keep the row.
+  const seenWatched = new Set(watched.map(item => `${item.media_type}:${item.tmdb_id}`))
+  const wanted = new Set(neverWatched.map(item => `${item.media_type}:${item.tmdb_id}`).filter(key => !seenWatched.has(key)))
+  if (wanted.size === 0) return 0
+  const ids = [...new Set(neverWatched.map(item => item.tmdb_id))]
+  const remove: Array<{ id: number, tmdb_id: number, media_type: string, created_at: string | null }> = []
+  for (let i = 0; i < ids.length; i += WATCHLIST_CHUNK) {
+    const { data, error } = await admin.from('history')
+      .select('id, tmdb_id, media_type, created_at, watched_at, rating, note, mood, dnf')
+      .eq('user_id', userId).in('tmdb_id', ids.slice(i, i + WATCHLIST_CHUNK))
+    if (error) throw error
+    for (const row of data || []) {
+      if (wanted.has(`${row.media_type}:${row.tmdb_id}`) && simklHistoryRowWasMisimported(row, integration.created_at)) {
+        remove.push({ id: row.id, tmdb_id: row.tmdb_id, media_type: row.media_type, created_at: row.created_at })
+      }
+    }
+  }
+  let removed = 0
+  for (let i = 0; i < remove.length; i += WATCHLIST_CHUNK) {
+    const chunk = remove.slice(i, i + WATCHLIST_CHUNK)
+    // The only record of what went: enough to put a row back by hand.
+    console.log('[simkl-sync] history repair removing', JSON.stringify({
+      integration: integration.id,
+      rows: chunk.map(row => [row.media_type, row.tmdb_id, row.created_at]),
+    }))
+    // The rating and date filters repeat the test above, so a row the person
+    // rated in the moment since the read is left alone.
+    const { count, error } = await admin.from('history')
+      .delete({ count: 'exact' }).eq('user_id', userId).in('id', chunk.map(row => row.id))
+      .is('rating', null).lt('created_at', SIMKL_STATUS_FIX_AT)
+    if (error) throw error
+    removed += count ?? 0
+  }
+  return removed
+}
+
+// `full` reads everything again instead of only what changed since the last
+// sync. Only the background "Import history and watchlist" may ask for it
+// (the import-worker, see the request handler); Sync now and automatic sync
+// read changes. A full read also puts back a plan-to-watch title the person
+// had removed from their Plot watchlist, which is what importing it again means.
+async function pullFromSimkl(admin: Db, integration: Integration, token: string, full = false) {
   const activities = await simklRequest('/sync/activities', token) as { all?: string }
-  const unchanged = integration.simkl_last_activity && activities.all === integration.simkl_last_activity
-  if (unchanged) return { sourceCount: 0, importedCount: 0, alreadyCount: 0, unmatchedCount: 0 }
+  const unchanged = !full && integration.simkl_last_activity && activities.all === integration.simkl_last_activity
+  if (unchanged) return { sourceCount: 0, importedCount: 0, alreadyCount: 0, unmatchedCount: 0, watchlistCount: 0, removedCount: 0 }
 
   let movies: unknown
   let shows: unknown
-  if (integration.simkl_last_activity) {
-    const changes = await simklRequest(`/sync/all-items?date_from=${encodeURIComponent(integration.simkl_last_activity)}`, token)
+  if (integration.simkl_last_activity && !full) {
+    // Simkl answers null when nothing in a bucket changed.
+    const changes = await simklRequest(`/sync/all-items?date_from=${encodeURIComponent(integration.simkl_last_activity)}`, token) ?? {}
     movies = changes
     shows = changes
   } else {
     // Simkl asks multi-type initial pulls to run sequentially.
-    movies = await simklRequest('/sync/all-items/movies', token)
-    shows = await simklRequest('/sync/all-items/shows', token)
+    movies = await simklRequest('/sync/all-items/movies', token) ?? {}
+    shows = await simklRequest('/sync/all-items/shows', token) ?? {}
   }
   const rawMovieCount = Array.isArray((movies as { movies?: unknown[] }).movies)
     ? (movies as { movies: unknown[] }).movies.length : 0
   const rawShowCount = Array.isArray((shows as { shows?: unknown[] }).shows)
     ? (shows as { shows: unknown[] }).shows.length : 0
   const parsed = parseSimklHistory(movies, shows)
+  // Like the watchlist, the repair never fails the sync: it is tried again on
+  // the next full read.
+  let removedCount = 0
+  if (full) {
+    try {
+      removedCount = await removeMisimportedHistory(admin, integration, parseSimklNeverWatched(movies, shows), parsed)
+    } catch (error) {
+      reportError('simkl-sync', '[simkl-sync] history repair failed', error)
+    }
+  }
   const counts = await insertMissingHistory(admin, integration.user_id, historyRows(integration.user_id, parsed))
-  await admin.from('media_integrations').update({
-    simkl_last_activity: activities.all || new Date().toISOString(),
-  }).eq('id', integration.id)
+  // After history, so a title this same sync recorded as watched is not also
+  // listed. The watchlist is the lesser half: if it fails, the history this
+  // sync brought in still counts and the sync still succeeds.
+  let watchlist = { added: 0, complete: false }
+  try {
+    watchlist = await addToWatchlist(admin, integration.user_id, parseSimklWatchlist(movies, shows))
+  } catch (error) {
+    reportError('simkl-sync', '[simkl-sync] watchlist step failed', error)
+  }
+  const watchlistCount = watchlist.added
+  // The stamp moves only when the watchlist is done too. Until then the next
+  // sync reads these same changes again (history is add-only, so that is
+  // harmless) and the watchlist carries on from where it stopped.
+  if (watchlist.complete) {
+    await admin.from('media_integrations').update({
+      simkl_last_activity: activities.all || new Date().toISOString(),
+    }).eq('id', integration.id)
+  } else if (full && integration.simkl_last_activity) {
+    // A full read that could not finish the watchlist: with the old stamp
+    // kept, later syncs would read only changes and never reach the rest.
+    // Clearing it makes each sync a full read until one finishes.
+    await admin.from('media_integrations').update({ simkl_last_activity: null }).eq('id', integration.id)
+  }
   return {
     sourceCount: parsed.length,
     unmatchedCount: rawMovieCount + rawShowCount - parsed.length,
+    watchlistCount,
+    removedCount,
     ...counts,
   }
 }
@@ -287,12 +450,12 @@ async function handleExchange(body: Record<string, unknown>, admin: Db, userId: 
 // 26 Dec 2026 it also copied the person's whole Plot history into their Simkl
 // account on every run (owner decision to stop: it wrote to an account on
 // another service and was the slow half of the sync).
-async function handleSync(admin: Db, userId: string) {
+async function handleSync(admin: Db, userId: string, full = false) {
   const integration = await findIntegration(admin, userId)
   if (!integration) return json({ error: 'Simkl is not connected' }, 404)
   const token = await accessToken(admin, integration)
   try {
-    const pulled = await pullFromSimkl(admin, integration, token)
+    const pulled = await pullFromSimkl(admin, integration, token, full)
     const now = new Date().toISOString()
     const { error } = await admin.from('media_integrations').update({
       status: 'active', last_sync_at: now, last_error: null,
@@ -393,7 +556,9 @@ serve(async req => {
     }
     if (action === 'prepare') return await handlePrepare(body, admin, user.id)
     if (action === 'exchange') return await handleExchange(body, admin, user.id)
-    if (action === 'sync') return await handleSync(admin, user.id)
+    // Reading everything again is for the import-worker's full import only: a
+    // signed-in caller cannot ask for it, so nobody can loop full downloads.
+    if (action === 'sync') return await handleSync(admin, user.id, !!acting && body.full === true)
     if (action === 'disconnect') return await handleDisconnect(admin, user.id)
     return json({ error: 'Unknown action' }, 404)
   } catch (error) {

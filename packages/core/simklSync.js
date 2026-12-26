@@ -12,15 +12,16 @@
  * on those moments and never on a timer. There is no switch: a Premium
  * account with Simkl connected has it (owner decision, 26 Dec 2026).
  *
- * Both answer { importedCount, alreadyCount }: titles added to Plot, and
- * titles already in the history.
+ * Both answer { importedCount, alreadyCount, watchlistCount }: titles added to
+ * the history, titles already in it, and Simkl "plan to watch" titles added
+ * to the Plot watchlist.
  */
 import { useEffect, useRef } from 'react';
 import { IMPORT_VIEW } from './copy/importView.js';
 import { EVENTS } from './analyticsEvents.js';
 import { FAILED_ACTIONS, reportActionFailure } from './actionFailures.js';
 import { isAppVisible, onAppVisibilityChange } from './appVisibility.js';
-import { emit, HISTORY_CHANGED_EVENT } from './events.js';
+import { emit, HISTORY_CHANGED_EVENT, LISTS_CHANGED_EVENT } from './events.js';
 import { callAuthenticatedFunction } from './functions.js';
 import { supabase } from './supabase.js';
 import { integrationSyncFailed } from './traktSync.js';
@@ -29,18 +30,20 @@ import { integrationSyncFailed } from './traktSync.js';
  * @typedef {object} SimklSyncResult
  * @property {number} [importedCount]
  * @property {number} [alreadyCount]
+ * @property {number} [watchlistCount]
  * @property {string} [skipped] an automatic sync the server did not run
  */
 
 /**
  * The counts a sync reported, with anything missing as 0.
  * @param {SimklSyncResult | null | undefined} result
- * @returns {{ imported: number, already: number }}
+ * @returns {{ imported: number, already: number, watchlist: number }}
  */
 export function simklSyncCounts(result) {
   return {
     imported: Number(result?.importedCount) || 0,
     already: Number(result?.alreadyCount) || 0,
+    watchlist: Number(result?.watchlistCount) || 0,
   };
 }
 
@@ -50,8 +53,8 @@ export function simklSyncCounts(result) {
  * @returns {string}
  */
 export function simklSyncSummary(result) {
-  const { imported, already } = simklSyncCounts(result);
-  return IMPORT_VIEW.simklSyncedSummary(imported, already);
+  const { imported, already, watchlist } = simklSyncCounts(result);
+  return IMPORT_VIEW.simklSyncedSummary(imported, already, watchlist);
 }
 
 /**
@@ -122,9 +125,10 @@ export async function runSimklAutoSync({ userId, track, now = Date.now() }) {
     /** @type {SimklSyncResult | null} */
     const result = await callAuthenticatedFunction('simkl-sync', session, { action: 'auto-sync' });
     if (!result || result.skipped) return null;
-    const { imported } = simklSyncCounts(result);
+    const { imported, watchlist } = simklSyncCounts(result);
     if (imported) emit(HISTORY_CHANGED_EVENT);
-    try { track?.(EVENTS.SIMKL_SYNCED, { imported, trigger: 'automatic' }); } catch { /* Analytics must not break a sync. */ }
+    if (watchlist) emit(LISTS_CHANGED_EVENT);
+    try { track?.(EVENTS.SIMKL_SYNCED, { imported, watchlist, trigger: 'automatic' }); } catch { /* Analytics must not break a sync. */ }
     return result;
   } catch (error) {
     // A 403 is the server refusing (the account is not Premium after all, or

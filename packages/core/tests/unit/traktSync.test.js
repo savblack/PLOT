@@ -78,7 +78,9 @@ test('a failed Simkl sync is reported once as action_failed with source simkl', 
 });
 
 test('simklSyncSummary reads the sync answer, missing counts as 0', () => {
-  assert.deepEqual(simklSyncCounts(null), { imported: 0, already: 0 });
+  assert.deepEqual(simklSyncCounts(null), { imported: 0, already: 0, watchlist: 0 });
+  assert.equal(simklSyncSummary({ importedCount: 2, alreadyCount: 0, watchlistCount: 3 }),
+    '2 titles added to Plot. 3 titles added to your watchlist.');
   assert.equal(simklSyncSummary({ importedCount: 2, alreadyCount: 1 }),
     '2 titles added to Plot, 1 already in your history.');
   assert.equal(simklSyncSummary({ importedCount: 1 }), '1 title added to Plot.');

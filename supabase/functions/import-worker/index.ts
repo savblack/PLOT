@@ -441,7 +441,9 @@ async function runConnectionJob(admin: Db, job: Job) {
   const res = await fetch(`${base}/functions/v1/${fn}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${serviceKey()}` },
-    body: JSON.stringify({ action, user_id: job.user_id }),
+    // Simkl's one action reads only what changed unless asked for everything.
+    // This is the full import, so it asks.
+    body: JSON.stringify({ action, user_id: job.user_id, ...(job.source === 'simkl' ? { full: true } : {}) }),
     signal: AbortSignal.timeout(120_000),
   });
   const body = await res.json().catch(() => ({})) as Record<string, unknown>;
