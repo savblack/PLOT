@@ -10,7 +10,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { freePlanAccess, premiumExtrasOn, premiumExtrasStatus, premiumLooksOn } from '../../freeType.js';
+import { freePlanAccess, inPremiumTrial, premiumExtrasOn, premiumExtrasStatus, premiumLooksOn } from '../../freeType.js';
 import { PREMIUM_FAMILIES, canUseFamily, effectiveFamily, themeAfterPlanChange, appIconAfterPlanChange } from '../../themes.js';
 
 const PREMIUM_THEME = PREMIUM_FAMILIES[0];
@@ -235,4 +235,17 @@ test('every Premium gate on web and iPhone asks premiumExtras, not the membershi
     const src = readFileSync(root + file, 'utf8');
     assert.doesNotMatch(src, /canCreateCustomList\([^)]*profile\)/, `${file} passes a profile to canCreateCustomList`);
   }
+});
+
+test('Plans page: the Premium card says "On for you" only once the 14 days have begun', () => {
+  const src = readFileSync(root + 'apps/web/src/pages/PlansPage.jsx', 'utf8');
+  assert.match(src, /premiumTrialOn = inTrial && inPremiumTrial\(plan\)/);
+  assert.match(src, /\{premiumTrialOn && <span className="plan-current">\{PLANS_PAGE\.premium\.trialOn\(/);
+  assert.doesNotMatch(src, /\{inTrial && <span className="plan-current">\{PLANS_PAGE\.premium\.trialOn\(/);
+});
+
+test('inPremiumTrial: false before 1 Jan, true from 1 Jan to 14 Jan, false on 15 Jan', () => {
+  assert.equal(inPremiumTrial(beforeJan1), false);
+  assert.equal(inPremiumTrial(duringWindow), true);
+  assert.equal(inPremiumTrial(jan15NoPick), false);
 });
