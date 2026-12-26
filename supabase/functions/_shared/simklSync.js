@@ -7,7 +7,26 @@ function cleanDate(value) {
     : null;
 }
 
+// /sync/all-items returns every title on the person's Simkl lists, not only
+// the ones they watched: `status` is plantowatch, dropped, hold, watching or
+// completed (movies have only plantowatch, dropped and completed). Plot's
+// history is for titles that were watched, so:
+//   completed          -> watched, even with no date (Simkl allows an undated watch)
+//   watching, hold     -> watched only when Simkl recorded a watch (a show can
+//                         sit in "watching" before its first episode)
+//   plantowatch, dropped -> never. A dropped title can carry a watch date, but
+//                         the person told Simkl they gave it up.
+//   no status          -> watched only with a watch date, so an entry in a
+//                         shape this file does not know is not guessed at.
+export function simklEntryWasWatched(entry) {
+  const status = typeof entry?.status === 'string' ? entry.status.toLowerCase() : '';
+  if (status === 'plantowatch' || status === 'dropped') return false;
+  if (status === 'completed') return true;
+  return Boolean(cleanDate(entry?.last_watched_at || entry?.watched_at));
+}
+
 function itemFromEntry(entry, mediaType) {
+  if (!simklEntryWasWatched(entry)) return null;
   const source = mediaType === 'movie' ? entry?.movie : entry?.show;
   const ids = source?.ids || {};
   const tmdbId = Number(ids.tmdb || 0);
