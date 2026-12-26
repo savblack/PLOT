@@ -5,7 +5,10 @@ name: Database — migration test (scrubbed copy)
 # is `pnpm run db:migration-test` without the personal data: the PR gets only
 # the snapshot's passphrase, never production credentials or backup keys.
 on:
+  # ready_for_review: a draft gets no run (see the job's `if`); marking it
+  # ready starts one.
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'supabase/migrations/*.sql'
       - 'scripts/db-migration-test.sh'
@@ -25,6 +28,8 @@ concurrency:
 
 jobs:
   migration-test:
+    # Not for a draft: pushes to a draft are work in progress.
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

@@ -36,3 +36,22 @@ test('a full-ci marker in the commit message raises the tier', () => {
   assert.equal(docs.tier, 'full');
 });
 
+
+test('the iPhone app, the marketing site and the Workers stay on fast', () => {
+  assert.equal(classifyChanges(['apps/mobile/app/(tabs)/index.tsx']).tier, 'fast');
+  assert.equal(classifyChanges(['apps/website/index.html', 'apps/website/functions/_middleware.js']).tier, 'fast');
+  assert.equal(classifyChanges(['apps/web/workers/tmdb-proxy/src/index.js']).tier, 'fast');
+  assert.equal(classifyChanges(['apps/mobile/app/settings.tsx', 'packages/core/copy/settingsView.js']).tier, 'fast');
+});
+
+test('anything the web app renders is still full', () => {
+  assert.equal(classifyChanges(['apps/mobile/app/settings.tsx', 'apps/web/src/App.jsx']).tier, 'full');
+  assert.equal(classifyChanges(['apps/web/package.json']).tier, 'full');
+  assert.equal(classifyChanges(['packages/ui/Button.jsx']).tier, 'full');
+  assert.equal(classifyChanges(['apps/mobile/lib/tokens.ts']).tier, 'full');
+  assert.equal(classifyChanges(['packages/core/tokens.js']).tier, 'full');
+});
+
+test('a dependency bump is full', () => {
+  assert.equal(classifyChanges(['package.json', 'pnpm-lock.yaml']).tier, 'full');
+});

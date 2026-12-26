@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { actionsRunId, ciWillWake, judgeChecks, judgeCodeql, worthWaiting } from '../../../../scripts/auto-merge.mjs';
+import { headRunsPending } from '../../../../scripts/lib/headRuns.mjs';
 
 const SHA = 'abc';
 const codeql = { name: 'CodeQL', status: 'completed', conclusion: 'success', app: { slug: 'github-advanced-security' } };
@@ -111,4 +112,17 @@ test('it waits only when running checks are all that is in the way and nothing e
   assert.equal(worthWaiting({ hard: ['failed: CI (failure)'], soft, ciWillWake: false }), false);
   assert.equal(worthWaiting({ hard: ['1 unresolved review thread(s)'], soft: [], ciWillWake: false }), false);
   assert.equal(worthWaiting({ hard: [], soft: [], ciWillWake: false }), false);
+});
+
+test('a skipped CI run on a candidate (always ready) waits for the ready-for-review run', () => {
+  assert.deepEqual(judge([codeql], [], [{ ...ci, conclusion: 'skipped' }]), { pending: ['CI'], failed: [], missing: [] });
+});
+
+test('auto-merge waits on queued runs on the head, but never on its own', () => {
+  const own = { id: 5, name: 'Auto-merge agent fixes', path: '.github/workflows/auto-merge.yml', event: 'workflow_run', head_sha: SHA, status: 'in_progress' };
+  const ownEarlier = { ...own, id: 4, status: 'queued' };
+  const staging = { id: 6, name: 'Staging SQL tests', path: '.github/workflows/staging-tests.yml', event: 'pull_request', head_sha: SHA, status: 'queued' };
+  const opts = { sha: SHA, prNumber: PR, draft: false, ignoreRunIds: ['5'], ignorePaths: ['.github/workflows/auto-merge.yml'] };
+  assert.deepEqual(headRunsPending([own, ownEarlier], opts), []);
+  assert.equal(headRunsPending([own, staging], opts).length, 1);
 });

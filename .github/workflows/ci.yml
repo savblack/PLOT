@@ -19,9 +19,11 @@ name: CI
 run-name: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'agent-fix') && format('{0} [agent-fix]', github.event.pull_request.title) || '' }}
 
 on:
-  # The default types: opened, synchronize, reopened. Not `edited`, so
-  # rewording a title or description starts nothing.
+  # The default types (opened, synchronize, reopened) plus ready_for_review,
+  # so a draft that is marked ready gets its run. Not `edited`, so rewording a
+  # title or description starts nothing.
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
   # For a manual run on any branch. A dispatched run does not count toward a
@@ -46,8 +48,18 @@ concurrency:
 
 jobs:
   check:
+    # A draft pull request gets no run: pushes to a draft are work in
+    # progress, and each run is about five billed minutes once the repository
+    # is private (docs/ops/actions-minutes.md). Marking it ready starts one.
+    # A skipped run is not a pass: pr:merge, auto-merge.mjs and
+    # ci-already-tested.mjs all require the newest run on the head commit to
+    # have succeeded, and GitHub will not merge a draft.
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # A full run takes about 5 minutes on a public runner. A private
+    # repository's runner has 2 cores, so 25 leaves room for that without
+    # letting a hang burn 45.
+    timeout-minutes: 25
     env:
       # CI only proves that the app builds and renders locally. These values are
       # deliberately inert, so browser-safe production config need not be copied
@@ -153,7 +165,9 @@ jobs:
       # A squash merge of a pull request that was level with main lands the
       # very files CI already passed on that pull request, so the suite is not
       # run a second time. A pull request that was behind main lands a
-      # combination nobody tested, and the suite runs as before.
+      # combination nobody tested: lint, the contract checks, the unit tests,
+      # the build and the mobile typecheck run on it, but not Storybook and
+      # Playwright again when they already passed on the pull request's head.
       - name: Skip the suite on main when these exact files already passed
         if: github.event_name == 'push' && env.PLOT_CI_TIER != 'none'
         env:
@@ -201,6 +215,22 @@ jobs:
       - name: Install dependencies
         if: env.PLOT_CI_TIER != 'none'
         run: pnpm install --frozen-lockfile
+
+      # ESLint's own cache (`pnpm run lint` passes --cache with the content
+      # strategy, so a fresh checkout's timestamps do not matter). With it,
+      # ESLint re-reads only the files that changed: about 7 seconds instead
+      # of about 45. Safe to reuse because no rule reads another file (no
+      # type-aware or import-resolving rules in eslint.config.js), and the key
+      # starts again whenever the lockfile or the config changes. Restored
+      # after the install so pnpm cannot prune it.
+      - name: Restore the ESLint cache
+        if: env.PLOT_CI_TIER != 'none'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.cache/eslint
+          key: eslint-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'eslint.config.js') }}-${{ github.sha }}
+          restore-keys: |
+            eslint-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'eslint.config.js') }}-
 
       - name: Lint
         if: env.PLOT_CI_TIER != 'none'
