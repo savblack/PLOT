@@ -4,6 +4,10 @@
 // it from src/copy/onboardingFlow.js so the Storybook Content page still sees
 // every string in one place.
 
+// What the two answers on a tile are called, by kind of title.
+const WANT = { movie: 'Want to watch', tv: 'Want to watch', anime: 'Want to watch', book: 'Want to read', audiobook: 'Want to listen', game: 'Want to play' };
+const DONE = { movie: 'Watched', tv: 'Watched', anime: 'Watched', book: 'Read', audiobook: 'Listened', game: 'Finished' };
+
 export const ONBOARDING_FLOW = {
   savedTitle: {
     eyebrow: 'Your first pick',
@@ -57,39 +61,42 @@ export const ONBOARDING_FLOW = {
   // (features.js). Each tile takes one of two answers, so a pick also says
   // whether the title goes on the watchlist or into history.
   pick5: {
-    title: 'Pick 5 to get going',
-    subtitle: 'Anything you want to watch, or already love. Five is enough for Plot to get to know you.',
+    // "Pick 5 to get going" until 26 Dec 2026 (Savannah: make it general, and
+    // let people pick as many as they want or skip).
+    title: 'Let’s get started',
+    subtitle: 'Pick anything you want to watch, read or play, or already love. Choose as many as you like.',
     // Phones have less room; the second sentence is dropped.
-    subtitleShort: 'Anything you want to watch, or already love.',
-    // The meter: a big number, then this.
-    ofTarget: (target) => `of ${target}`,
-    meterLabel: (count, target) => `${count} of ${target} picked`,
+    subtitleShort: 'Pick anything you want to watch, read or play, or already love.',
     tabsLabel: 'Show',
-    tabs: { all: 'All', movie: 'Movies', tv: 'TV', anime: 'Anime' },
-    // The word after the title under each tile, and on the artwork.
-    kinds: { movie: 'Movie', tv: 'TV', anime: 'Anime' },
+    tabs: { all: 'All', movie: 'Movies', tv: 'TV', anime: 'Anime', book: 'Books', game: 'Games' },
+    // The word after the title under each tile.
+    kinds: { movie: 'Movie', tv: 'TV', anime: 'Anime', book: 'Book', audiobook: 'Audiobook', game: 'Game' },
     caption: (title, kind) => `${title} · ${kind}`,
     searchPlaceholder: 'Search for one you love',
-    want: 'Want to watch',
-    seen: 'Seen it',
-    // Screen readers hear which title a button belongs to.
-    wantLabel: (title) => `Want to watch ${title}`,
-    // Starts with the button's visible words ("Seen it"), so saying them to voice
-    // control presses it (WCAG 2.5.3).
-    seenLabel: (title) => `Seen it: ${title}`,
+    want: WANT.movie,
+    seen: DONE.movie,
+    // Each kind says its own words (Savannah, 26 Dec 2026): "Watched" for
+    // movies and TV, "Read" for books, "Listened" for audiobooks, "Finished"
+    // for games. "Seen it" before that.
+    wantFor: (kind) => WANT[kind] ?? WANT.movie,
+    doneFor: (kind) => DONE[kind] ?? DONE.movie,
+    // Screen readers hear which title a button belongs to. Both start with the
+    // button's visible words, so saying them to voice control presses it
+    // (WCAG 2.5.3).
+    wantLabel: (title) => `${WANT.movie} ${title}`,
+    seenLabel: (title) => `${DONE.movie}: ${title}`,
+    wantForLabel: (kind, title) => `${WANT[kind] ?? WANT.movie} ${title}`,
+    doneForLabel: (kind, title) => `${DONE[kind] ?? DONE.movie}: ${title}`,
     removeLabel: (title) => `Remove ${title}`,
     loadError: 'We couldn’t load titles right now.',
     skip: 'Skip for now',
-    moreToGo: (n) => `${n} more to go`,
     continue: 'Continue',
-    hint: 'Continue unlocks at 5. In a hurry? Skip for now and add them from Home.',
     express: {
       eyebrow: 'Express lane',
       title: 'Already tracking somewhere?',
       body: 'Bring it over and skip the grid. It’s free, it’s one-time, and nothing stays connected.',
       upload: 'Upload your export file',
       connect: 'Copy your history once',
-      counts: 'Imported titles count toward your 5.',
       // The one row phones show in place of the list.
       rowTitle: 'Import instead',
       rowBody: 'Letterboxd, Trakt, Netflix and more',

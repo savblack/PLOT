@@ -1,6 +1,8 @@
 /**
- * Stage B onboarding, step 1: "Pick 5 to get going" (Figma, Plot design
- * system, "Stage B / Onboarding · Pick 5 · Mobile 390"). The mobile
+ * Stage B onboarding, step 1: "Let's get started" ("Pick 5 to get going"
+ * until 26 Dec 2026; Figma, Plot design system, "Stage B / Onboarding ·
+ * Pick 5 · Mobile 390"). Since then there is no number to reach, books and
+ * games have tabs of their own, and the artwork carries no kind label. The mobile
  * counterpart of web's pages/OnboardingPick5.jsx, shown by
  * app/onboarding/seed.tsx in place of the old poster grid while
  * STAGE_B_ENABLED is on. The titles, the tabs, the search and the rules for
@@ -10,8 +12,8 @@
  * on, fetching the next stretch of the list as its end nears.
  *
  * Where it departs from the mockup, on purpose (the same two as web): real
- * posters carry their own title, so only the kind label is set on the
- * artwork; and the search field web has is kept here too.
+ * posters carry their own title, so nothing is set on the artwork but the
+ * bookmark; and the search field web has is kept here too.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Dimensions, FlatList, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -23,14 +25,15 @@ import { ONBOARDING_FLOW } from '@plot/core/copy/onboardingFlow.js';
 import { ICON_PATHS } from '@plot/core/icons.js';
 import { ONBOARDING_PROGRESS } from '@plot/core/onboardingSetup.js';
 import {
-  PICK_TABS, PICK_TARGET, pickKey, pickKind, pickProgress, pickStatus, useOnboardingPickTitles,
+  PICK_TABS, PICK_TABS_ALL_MEDIA, isCatalogPick, pickKey, pickTileKind, pickProgress, pickStatus, useOnboardingPickTitles,
   type PickStatus, type PickTab,
 } from '@plot/core/onboardingPick5.js';
 import { TILE_LOAD_TIMEOUT_MS, tileLoadPayload } from '@plot/core/onboardingTileTimer.js';
+import { MEDIA_CATALOG_ENABLED } from '@plot/core/features.js';
 import { IMPORT_ENTRY_POINTS } from '@plot/core/importPipeline.js';
 import { importSourceName } from '@plot/core/importJobs.js';
 import { tmdb } from '../lib/tmdb';
-import { posterUrl, Palette, alpha, fontFamily, fontSize, spacing, radii } from '../lib/tokens';
+import { posterUrl, Palette, fontFamily, fontSize, spacing, radii } from '../lib/tokens';
 import { useTheme } from '../contexts/ThemeContext';
 import { track, EVENTS } from '../lib/analytics';
 import { useOnboardingFlow, type PickedTitle } from '../contexts/OnboardingFlowContext';
@@ -39,6 +42,7 @@ import { useImportStart } from '../hooks/useImportStart';
 import { TextLink } from './Button';
 import { IconChevronDown, IconChevronRight } from './icons';
 import Icon from './Icon';
+import GlassSurface from './GlassSurface';
 import ImportSourceLanes, { ImportPill } from './ImportSourceLanes';
 import ImportSourceSheet from './ImportSourceSheet';
 import SearchField from './SearchField';
@@ -46,6 +50,9 @@ import { EmptyNote } from './EmptyState';
 
 const F = ONBOARDING_FLOW;
 const P = F.pick5;
+
+// Books and games join the tabs while the media catalog is on.
+const TABS: ReadonlyArray<PickTab> = MEDIA_CATALOG_ENABLED ? PICK_TABS_ALL_MEDIA : PICK_TABS;
 
 const COLUMNS = 2;
 const GUTTER = spacing.md;
@@ -59,7 +66,7 @@ const SKELETON: Array<{ id: number }> = Array.from({ length: COLUMNS * 2 }, (_, 
 const TIMED_TILES = COLUMNS * 2;
 
 type Tile = PickedTitle | { id: number };
-const isSkeleton = (item: Tile) => item.id < 0 && !('media_type' in item);
+const isSkeleton = (item: Tile) => typeof item.id === 'number' && item.id < 0 && !('media_type' in item);
 
 export default function OnboardingPick5() {
   const router = useRouter();
@@ -165,20 +172,6 @@ export default function OnboardingPick5() {
 
   const header = (
     <View>
-      <View
-        style={styles.meter}
-        accessible
-        accessibilityRole="image"
-        accessibilityLabel={P.meterLabel(progress.count, PICK_TARGET)}
-      >
-        <View style={styles.meterBar}>
-          {Array.from({ length: PICK_TARGET }, (_, i) => (
-            <View key={i} style={[styles.meterSeg, i < progress.count && styles.meterSegOn]} />
-          ))}
-        </View>
-        <Text style={styles.meterCount}>{`${progress.count} ${P.ofTarget(PICK_TARGET)}`}</Text>
-      </View>
-
       <Text style={styles.title} accessibilityRole="header">{P.title}</Text>
       <Text style={styles.sub}>{P.subtitleShort}</Text>
 
@@ -203,7 +196,7 @@ export default function OnboardingPick5() {
       {showSources ? (
         <View style={styles.sources}>
           <ImportSourceLanes jobs={start.jobs} current={start.current} connectedIds={start.connectedIds} onPick={pickSource} />
-          <Text style={styles.note}>{start.current ? F.importSources.queuedNote(importSourceName(start.current.source)) : P.express.counts}</Text>
+          {start.current ? <Text style={styles.note}>{F.importSources.queuedNote(importSourceName(start.current.source))}</Text> : null}
         </View>
       ) : null}
 
@@ -214,7 +207,7 @@ export default function OnboardingPick5() {
         accessibilityRole="radiogroup"
         accessibilityLabel={P.tabsLabel}
       >
-        {PICK_TABS.map((id: PickTab) => {
+        {TABS.map((id: PickTab) => {
           const on = titles.tab === id;
           return (
             <TouchableOpacity
@@ -260,8 +253,10 @@ export default function OnboardingPick5() {
     const title = item as PickedTitle;
     const status: PickStatus | null = pickStatus(picks, title);
     const label = title.title || title.name || F.untitled;
-    const kind = P.kinds[pickKind(title)];
-    const img = posterUrl(title.poster_path, 'w342');
+    const kindId = pickTileKind(title);
+    const kind = P.kinds[kindId];
+    // A book or a game carries a whole cover address; a movie or show a TMDB path.
+    const img = isCatalogPick(title) ? (title.coverUrl || null) : posterUrl(title.poster_path, 'w342');
     return (
       <View style={styles.tile}>
         {/* The artwork is the quick way in: one tap wants it, another takes it back. */}
@@ -270,19 +265,17 @@ export default function OnboardingPick5() {
           activeOpacity={0.85}
           onPress={() => (status ? flow.removePick(title) : flow.answerPick(title, 'want'))}
           accessibilityRole="button"
-          accessibilityLabel={status ? P.removeLabel(label) : P.wantLabel(label)}
+          accessibilityLabel={status ? P.removeLabel(label) : P.wantForLabel(kindId, label)}
         >
           {img
             ? <Image source={{ uri: img }} style={StyleSheet.absoluteFill} resizeMode="cover" onLoad={() => onTileSettled(true)} onError={() => onTileSettled(false)} />
             : <Text style={styles.coverTitle} numberOfLines={3}>{label}</Text>}
-          {/* A scrim behind the kind label only, so it reads on any poster. */}
-          <View style={[styles.kindWrap, !!img && styles.kindScrim]}>
-            <Text style={[styles.kind, !img && styles.kindBare]}>{kind.toUpperCase()}</Text>
-          </View>
-          <View style={styles.badge}>
-            {/* The same bookmark as every other save in the app, outline then solid. */}
-            <Icon name="bookmark" size={18} color={colors.onAccentFill} filled={!!status} strokeWidth={2.25} />
-          </View>
+          {/* No kind label on the artwork, for any kind (Savannah, 26 Dec 2026):
+              the caption under it says what it is. The bookmark is the app's
+              round glass button on artwork, cream on glass, not a pink disc. */}
+          <GlassSurface radius={17} onArtwork style={styles.badge} pointerEvents="none">
+            <Icon name="bookmark" size={18} color={colors.imageTextPrimary} filled={!!status} strokeWidth={2.25} />
+          </GlassSurface>
         </TouchableOpacity>
         <Text style={styles.caption} numberOfLines={1}>{P.caption(label, kind)}</Text>
         {(['want', 'seen'] as const).map((answer) => {
@@ -295,9 +288,9 @@ export default function OnboardingPick5() {
               onPress={() => flow.answerPick(title, answer)}
               accessibilityRole="button"
               accessibilityState={{ selected: on }}
-              accessibilityLabel={answer === 'want' ? P.wantLabel(label) : P.seenLabel(label)}
+              accessibilityLabel={answer === 'want' ? P.wantForLabel(kindId, label) : P.doneForLabel(kindId, label)}
             >
-              <Text style={[styles.actionText, on && styles.actionTextOn]} numberOfLines={1}>{answer === 'want' ? P.want : P.seen}</Text>
+              <Text style={[styles.actionText, on && styles.actionTextOn]} numberOfLines={1}>{answer === 'want' ? P.wantFor(kindId) : P.doneFor(kindId)}</Text>
             </TouchableOpacity>
           );
         })}
@@ -360,7 +353,7 @@ export default function OnboardingPick5() {
             accessibilityState={{ disabled: ctaOff }}
           >
             <Text style={[styles.ctaText, progress.ready && styles.ctaTextReady]} numberOfLines={1}>
-              {progress.ready ? P.continue : P.moreToGo(progress.remaining)}
+              {P.continue}
             </Text>
           </TouchableOpacity>
         </View>
@@ -375,12 +368,6 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   list: { width: '100%', maxWidth: 420, alignSelf: 'center', paddingHorizontal: spacing.lg, paddingTop: spacing.lg },
   row: { flexDirection: 'row', gap: GUTTER, marginBottom: spacing.xl },
-
-  meter: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.lg },
-  meterBar: { flex: 1, flexDirection: 'row', gap: 6 },
-  meterSeg: { flex: 1, height: 6, borderRadius: radii.pill, backgroundColor: colors.borderStrong },
-  meterSegOn: { backgroundColor: colors.accentFill },
-  meterCount: { fontFamily: fontFamily.sansBold, fontSize: fontSize.sm, color: colors.textSecondary },
 
   title: { fontFamily: fontFamily.display, fontSize: 28, lineHeight: 32, letterSpacing: -0.56, color: colors.textPrimary, marginBottom: spacing.sm },
   sub: { fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: colors.textSecondary, marginBottom: spacing.lg },
@@ -407,12 +394,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   tile: { width: TILE_W, gap: 6 },
   cover: { width: TILE_W, aspectRatio: 2 / 3, borderRadius: radii.md, overflow: 'hidden', backgroundColor: colors.surfaceSunken, marginBottom: 4 },
   coverTitle: { position: 'absolute', left: spacing.md, right: spacing.md, bottom: spacing.md, fontFamily: fontFamily.displaySemi, fontSize: 18, lineHeight: 24, color: colors.textPrimary },
-  kindWrap: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: spacing.md, paddingTop: spacing.md, paddingBottom: spacing.xl },
-  // The legibility case over artwork (the design rules allow a scrim there).
-  kindScrim: { backgroundColor: alpha(colors.imageInk, 0.35) },
-  kind: { fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, lineHeight: 14, letterSpacing: 0.88, color: colors.imageTextSecondary },
-  kindBare: { color: colors.textSecondary },
-  badge: { position: 'absolute', top: 10, right: 10, width: 34, height: 34, borderRadius: radii.pill, backgroundColor: colors.accentFill, alignItems: 'center', justifyContent: 'center' },
+  badge: { position: 'absolute', top: 10, right: 10, width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
   caption: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary, marginBottom: 4 },
   action: { minHeight: 30, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.borderStrong },
   actionOn: { borderColor: colors.accentFill, backgroundColor: colors.accentFill },
@@ -428,7 +410,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   error: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, color: colors.accentText, textAlign: 'center' },
   skipBtn: { minHeight: 44, justifyContent: 'center', paddingRight: spacing.md },
   skipText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, color: colors.textMuted },
-  // Still counting down: the label is the count, so it stays readable.
+  // Nothing picked yet: Continue waits, and Skip is the way on.
   cta: { minHeight: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 20, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.surfaceRaised },
   ctaReady: { borderColor: colors.accentFill, backgroundColor: colors.accentFill },
   ctaText: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },

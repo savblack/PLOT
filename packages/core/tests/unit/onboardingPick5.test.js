@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  PICK_TARGET, appendPickTitles, filterPickTab, loadPickTitles, pickKey, pickKind, pickProgress, pickStatus, removePick, setPick, splitPicks,
+  PICK_TABS, PICK_TABS_ALL_MEDIA, appendPickTitles, filterPickTab, loadPickTitles, pickKey, pickKind, pickProgress, pickTileKind, pickStatus, removePick, setPick, splitPicks,
 } from '../../onboardingPick5.js';
 import { STAGE_B_IPHONE_ENABLED } from '../../features.js';
 import { ONBOARDING_FLOW } from '../../copy/onboardingFlow.js';
@@ -56,13 +56,47 @@ test('the same answer takes a pick back; the other answer replaces it', () => {
   assert.deepEqual(removePick(setPick([], show(2), 'want'), show(2)), []);
 });
 
-test('Continue unlocks at five picks, or once an import is queued', () => {
+test('Continue needs one pick or a queued import; there is no number to reach', () => {
   const picks = [1, 2, 3].map((i) => ({ item: movie(i), status: 'want' }));
-  assert.deepEqual(pickProgress(picks), { count: 3, remaining: 2, ready: false });
-  assert.deepEqual(pickProgress(picks, { importQueued: true }), { count: 3, remaining: 2, ready: true });
+  assert.deepEqual(pickProgress(picks), { count: 3, ready: true });
   const seven = Array.from({ length: 7 }, (_, i) => ({ item: movie(i + 1), status: 'seen' }));
-  assert.deepEqual(pickProgress(seven), { count: PICK_TARGET, remaining: 0, ready: true });
-  assert.deepEqual(pickProgress([]), { count: 0, remaining: PICK_TARGET, ready: false });
+  assert.deepEqual(pickProgress(seven), { count: 7, ready: true });
+  assert.deepEqual(pickProgress([]), { count: 0, ready: false });
+  assert.deepEqual(pickProgress([], { importQueued: true }), { count: 0, ready: true });
+});
+
+// Made-up catalog rows, in the shape catalog-search answers with.
+const book = (i) => ({ id: `book-${i}`, kind: 'book', title: `Book ${i}`, coverUrl: `https://covers.example/${i}.jpg` });
+const game = (i) => ({ id: `game-${i}`, kind: 'game', title: `Game ${i}`, coverUrl: null });
+
+test('a book or a game is its own kind, its own key and its own tab', () => {
+  assert.equal(pickTileKind(book(1)), 'book');
+  assert.equal(pickTileKind(game(1)), 'game');
+  assert.equal(pickTileKind(movie(1)), 'movie');
+  assert.notEqual(pickKey(book(1)), pickKey(game(1)));
+  assert.deepEqual(filterPickTab([movie(1), book(1), game(1)], 'book'), [book(1)]);
+  assert.deepEqual(PICK_TABS_ALL_MEDIA, [...PICK_TABS, 'book', 'game']);
+});
+
+test('books and games go to the media library, apart from movies and shows', () => {
+  const picks = [{ item: movie(1), status: 'want' }, { item: book(1), status: 'want' }, { item: game(1), status: 'seen' }];
+  const split = splitPicks(picks);
+  assert.deepEqual(split.want.map((i) => i.id), [-1]);
+  assert.deepEqual(split.seen, []);
+  assert.deepEqual(split.media, [{ item: book(1), status: 'planned' }, { item: game(1), status: 'finished' }]);
+});
+
+test('the Books tab is the catalog\'s popular books, one batch only', async () => {
+  const asked = [];
+  const loadCatalog = async (request) => {
+    asked.push(request.popular);
+    return { picks: [{ item: book(1), from: 'popular', seed: null }, { item: game(9), from: 'popular', seed: null }], failed: [] };
+  };
+  const first = await loadPickTitles({}, 'book', 0, { loadCatalog });
+  assert.deepEqual(asked, [['book']]);
+  assert.deepEqual(first, { ok: true, items: [book(1)] });
+  assert.deepEqual(await loadPickTitles({}, 'book', 1, { loadCatalog }), { ok: true, items: [] });
+  assert.equal(asked.length, 1);
 });
 
 test('the save gets wanted and seen titles apart', () => {
@@ -115,9 +149,12 @@ test('a later batch joins on without repeats, and nothing new ends the list', ()
   assert.equal(appendPickTitles(shown, []).done, true);
 });
 
-test('the button counts down, and the copy has no em dashes', () => {
+test('each kind says its own words, and the copy has no em dashes', () => {
   const P = ONBOARDING_FLOW.pick5;
-  assert.equal(P.moreToGo(2), '2 more to go');
+  assert.equal(P.title, 'Let’s get started');
+  assert.deepEqual(['movie', 'tv', 'book', 'audiobook', 'game'].map(P.doneFor), ['Watched', 'Watched', 'Read', 'Listened', 'Finished']);
+  assert.deepEqual(['movie', 'book', 'audiobook', 'game'].map(P.wantFor), ['Want to watch', 'Want to read', 'Want to listen', 'Want to play']);
+  assert.equal(P.doneForLabel('game', 'Title'), 'Finished: Title');
   assert.equal(P.caption('Title', P.kinds.tv), 'Title · TV');
   const strings = JSON.stringify(P, (_, v) => (typeof v === 'function' ? v('x', 'y') : v));
   assert.ok(!strings.includes('—'));

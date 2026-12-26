@@ -820,17 +820,20 @@ function PosterCard({ title, path, uri = null, meta, saved = false, onOpen, onTo
           <Cover path={path} uri={uri} title={title} width={CARD_W} styles={styles} />
         </TouchableOpacity>
         {onToggleSave ? (
-          <TouchableOpacity
-            style={styles.badge}
-            onPress={onToggleSave}
-            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-            accessibilityRole="button"
-            accessibilityState={{ selected: saved }}
-            accessibilityLabel={saved ? H.unsave(title) : H.save(title)}
-          >
-            {/* Saving a title is the bookmark everywhere, outline then solid. It was a plus here (Savannah, 26 Dec 2026). */}
-            <Icon name="bookmark" size={18} color={colors.onAccentFill} filled={saved} strokeWidth={2.25} />
-          </TouchableOpacity>
+          <GlassSurface radius={17} onArtwork interactive style={styles.badge}>
+            <TouchableOpacity
+              style={styles.badgeHit}
+              onPress={onToggleSave}
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+              accessibilityRole="button"
+              accessibilityState={{ selected: saved }}
+              accessibilityLabel={saved ? H.unsave(title) : H.save(title)}
+            >
+              {/* Saving a title is the bookmark everywhere, outline then solid, cream
+                  on the app's round glass and not a pink disc (Savannah, 26 Dec 2026). */}
+              <Icon name="bookmark" size={18} color={colors.imageTextPrimary} filled={saved} strokeWidth={2.25} />
+            </TouchableOpacity>
+          </GlassSurface>
         ) : null}
       </View>
       <Text style={styles.cardTitle} numberOfLines={1}>{title}</Text>
@@ -905,7 +908,8 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   railBleed: { marginHorizontal: -spacing.lg },
   rail: { paddingHorizontal: spacing.lg, gap: spacing.md },
   card: { width: CARD_W },
-  badge: { position: 'absolute', top: 10, right: 10, width: 34, height: 34, borderRadius: 17, backgroundColor: colors.accentFill, alignItems: 'center', justifyContent: 'center' },
+  badge: { position: 'absolute', top: 10, right: 10, width: 34, height: 34 },
+  badgeHit: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   cardTitle: { marginTop: spacing.sm, fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },
   cardMeta: { marginTop: 2, fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
 

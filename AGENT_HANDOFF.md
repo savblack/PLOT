@@ -5,7 +5,7 @@
 - Status: active
 - Owner: Claude Code (bb thread thr_d8aek5989c)
 - Branch: `bb/mobile-app-ui-and-feature-refinements-thr_d8aek5989c` (a bb-managed worktree, outside the main checkout)
-- Last updated: 2026-12-26
+- Last updated: 2026-12-26 (after the sign-up and onboarding batch)
 
 ## Savannah's answers (26 Dec 2026)
 
@@ -59,6 +59,18 @@
 - Noticed: Home's "Popular this week" still says "Tap + to save" but the badge is now a bookmark.
 - Not yet looked at on the simulator: title page, Calendar, Settings, toasts, pull to refresh, share card.
 
+## Sign-up, onboarding and wording batch (26 Dec 2026, Savannah's seven items)
+
+- Sign up and Sign in on iPhone: the "Don't email me tips and updates" box is gone; the switch is Settings' "Tips and updates", which already existed. So every iPhone sign-up starts with tips emails on. Web's sign-up still has its box. Worth a look for EU and UK consent.
+- The whole sign-in panel is Apple glass (`GlassSurface` with the new `scheme="light"` prop and a white wash, `app/(auth)/index.tsx`).
+- Onboarding: "Let's get started", no count, Continue opens after one answer, Skip stays. Books and Games tabs on iPhone (`PICK_TABS_ALL_MEDIA`, `loadPickTitles` asks `loadCatalogPicks` for the popular list, search uses `searchCatalog`). A book or game is saved with `saveMediaItem` from `OnboardingFlowContext.tsx`. Web has the new heading, rule and words but not the two tabs.
+- **No Audiobooks tab:** the catalog has no list or search of audiobooks, so there is nothing to show. The words ("Want to listen", "Listened") are ready in `copy/onboardingFlow.js`.
+- Words: Watched (movie, TV, anime), Read, Listened, Finished (game), in onboarding, For You and Home's card (`wantFor`/`doneFor`). The library's own status list still says "Beaten" for a game (`STATUS_LABELS`), not changed.
+- No kind label on artwork: onboarding tiles and the shared poster tile (`HomeSections.tsx`, used by Library and Home shelves). Still there, not touched: Search results, History rows, the title page.
+- Bookmark on artwork is cream on the round glass button, not a pink disc (onboarding tiles, Home's "Popular this week").
+- Seen on the simulator with a third Staging throwaway (`trial3-20261226@plot-staging.test`): glass Create account, the new onboarding with Books and Games, one movie, one book and two games picked, Continue, and all four in the Library under Want and Finished. Pictures in bb thread storage `sim/ob2/`. Sign in was not re-captured (same panel).
+- Still says five: Home's "Add 5 titles" setup step and "Tap + to save. Five gets you started." It counted only the movie ("1 of 5") after four picks.
+
 ## Waiting on Savannah
 
 - **Simulator run: she said "not now" (26 Dec 2026).** Two Dayzie simulators were running on the Mac. Until it is run, nothing above has been seen on a screen, and there are no before and after pictures. Ask again before starting one.
@@ -68,7 +80,7 @@
 
 ## Next action
 
-Get Savannah's OK for a simulator run, then: run the changed screens against Staging, take before and after pictures, and do onboarding and Settings.
+Savannah has more updates coming. Open with her: Home's "Tap + to save" and "Add 5 titles" wording, whether the kind label should also leave Search, History and the title page, "Beaten" versus "Finished" in the library, and the rest of the Create account simplification (sub-heading, magic link). Settings is not started.
 
 ## Checks
 
@@ -76,3 +88,4 @@ Get Savannah's OK for a simulator run, then: run the changed screens against Sta
 - `node --test packages/core/tests/unit/*.test.js`: 2371 pass. `pnpm run copy:check`: pass.
 - `pnpm run edge:check`: every function type-checks and 398 shared tests pass; the script's last step writes to `/tmp`, which the sandbox refuses, so `deno lint` was run directly (195 files, clean). `pnpm run mobile:deps`: pass.
 - `pnpm run test:unit`: pass except `scripts/tests/titlePageIndexWrite.test.mjs`, which starts a local Postgres the sandbox refuses (unrelated to this branch).
+- After the sign-up and onboarding batch: `pnpm run check` pass, mobile `tsc --noEmit` pass, `copy:check` pass, `onboardingPick5.test.js` 14 pass. Storybook's interaction tests for the web onboarding story were not run.

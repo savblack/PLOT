@@ -86,11 +86,12 @@ export const FOR_YOU = {
   saved: COMMON.saved,
   notForMe: 'Not for me',
   wantLabel: (title) => `Want to watch ${title}`,
-  // A book, game or anime says its own words: "Want to read", "Beaten".
-  wantFor: (kind) => statusLabel(kind, 'planned'),
-  wantForLabel: (kind, title) => `${statusLabel(kind, 'planned')} ${title}`,
-  doneFor: (kind) => statusLabel(kind, 'finished'),
-  doneForLabel: (kind, title) => `${statusLabel(kind, 'finished')}: ${title}`,
+  // A book, game or anime says its own words: "Want to read", "Finished"
+  // (onboarding's, so the two screens agree; manga has none there).
+  wantFor: (kind) => (kind === 'manga' ? statusLabel(kind, 'planned') : ONBOARDING_FLOW.pick5.wantFor(kind)),
+  wantForLabel: (kind, title) => (kind === 'manga' ? `${statusLabel(kind, 'planned')} ${title}` : ONBOARDING_FLOW.pick5.wantForLabel(kind, title)),
+  doneFor: (kind) => (kind === 'manga' ? statusLabel(kind, 'finished') : ONBOARDING_FLOW.pick5.doneFor(kind)),
+  doneForLabel: (kind, title) => (kind === 'manga' ? `${statusLabel(kind, 'finished')}: ${title}` : ONBOARDING_FLOW.pick5.doneForLabel(kind, title)),
   // The pick's kind is not part of this free plan (Savannah, 23 Dec 2026): a
   // calm lock in place of the saves, which opens the Premium sheet.
   locked: {

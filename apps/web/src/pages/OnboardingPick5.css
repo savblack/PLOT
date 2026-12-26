@@ -67,12 +67,6 @@
 }
 .p5-sub { margin: 0; font-size: 15px; line-height: 22px; color: var(--text-secondary); }
 
-.p5-meter { display: flex; flex-direction: row-reverse; align-items: center; gap: 12px; }
-.p5-meter-count { margin: 0; font-size: 13px; font-weight: 600; line-height: 18px; color: var(--text-secondary); white-space: nowrap; }
-.p5-meter-count strong { font-weight: 600; }
-.p5-meter-bar { flex: 1; display: flex; gap: 6px; }
-.p5-meter-bar span { flex: 1; height: 6px; border-radius: var(--radius-pill); background: var(--border-strong); transition: background 0.3s ease; }
-.p5-meter-bar span.is-on { background: var(--accent-fill); }
 
 .p5-import-row {
   width: 100%;
@@ -234,7 +228,6 @@
 .p5-source-text { flex: 1; min-width: 0; display: flex; flex-direction: column; white-space: nowrap; }
 .p5-source-text strong { font-size: 15px; font-weight: 600; line-height: 22px; }
 .p5-source-text span { font-size: 13px; font-weight: 500; line-height: 18px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; }
-.p5-express-note { margin: 0; font-size: 13px; font-weight: 500; line-height: 18px; color: var(--text-muted); }
 
 .p5-continue {
   min-height: 44px;
@@ -253,7 +246,6 @@
 .p5-continue:hover:not(:disabled) { border-color: var(--accent-fill-hover); background: var(--accent-fill-hover); }
 /* Still counting down: the label is the count, so it stays readable. */
 .p5-continue:disabled { border-color: var(--border-strong); background: var(--surface-raised); color: var(--text-primary); cursor: default; }
-.p5-hint { margin: 0; font-size: 13px; font-weight: 500; line-height: 18px; color: var(--text-muted); }
 
 /* The bar is glass over the grid scrolling under it (Stage B, 5 Dec 2026). */
 .p5-bar {
@@ -286,10 +278,6 @@
   .p5-heading { gap: 10px; }
   .p5-title { font-size: 44px; line-height: 48px; letter-spacing: -0.025em; }
   .p5-sub { max-width: 600px; font-size: 17px; line-height: 26px; }
-  .p5-meter { flex-direction: column; align-items: flex-end; gap: 10px; flex-shrink: 0; }
-  .p5-meter-count { font-size: 17px; font-weight: 400; line-height: 26px; }
-  .p5-meter-count strong { font-family: var(--font-display); font-size: 32px; font-weight: 700; line-height: 36px; letter-spacing: -0.02em; color: var(--text-primary); }
-  .p5-meter-bar { flex: none; width: 220px; }
   .p5-controls { flex-direction: row; align-items: center; justify-content: space-between; }
   .p5-search { width: 260px; border-color: transparent; }
   .p5-search:hover { border-color: var(--border-strong); }

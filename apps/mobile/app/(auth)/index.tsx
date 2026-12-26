@@ -11,7 +11,7 @@ import * as WebBrowser from 'expo-web-browser';
 import Svg, { Path } from 'react-native-svg';
 import * as Crypto from 'expo-crypto';
 import { LinearGradient } from 'expo-linear-gradient';
-import { BlurView } from 'expo-blur';
+import GlassSurface from '../../components/GlassSurface';
 import { supabase } from '../../lib/supabase';
 import { loadNewThisWeek } from '@plot/core/newThisWeek.js';
 import { brandColors } from '@plot/core/brandColors.js';
@@ -209,7 +209,9 @@ export default function AuthScreen() {
   const [showPassword, setShowPassword] = useState(false);
   // "Don't email me tips and updates", sign-up only, unticked by default
   // (packages/core/lifecycleEmails.js).
-  const [noTips, setNoTips] = useState(false);
+  // Nobody can tick it any more (the box went on 26 Dec 2026), so every
+  // sign-up here starts with the emails on; Settings turns them off.
+  const noTips = false;
   const [emailError, setEmailError] = useState<string | null>(null);
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [inboxKind, setInboxKind] = useState<InboxKind>('signup');
@@ -933,14 +935,10 @@ export default function AuthScreen() {
 
         {/* Glass panel */}
         <View style={[styles.panelWrap, { paddingBottom: insets.bottom + spacing.xl }]}>
-          <BlurView intensity={60} tint="light" style={styles.panel}>
-            <LinearGradient
-              colors={['rgba(255,255,255,0.50)', 'rgba(255,255,255,0.88)']}
-              locations={[0, 1]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 0, y: 1 }}
-              style={styles.panelInner}
-            >
+          {/* The whole panel is Apple glass (Savannah, 26 Dec 2026), light in
+              both themes because its ink is fixed charcoal. */}
+          <GlassSurface radius={28} scheme="light">
+            <View style={styles.panelInner}>
               {/* Heading */}
               <Text style={styles.panelTitle} accessibilityRole="header">{heading}</Text>
               {subheading ? <Text style={styles.panelSub}>{subheading}</Text> : null}
@@ -1081,32 +1079,9 @@ export default function AuthScreen() {
                   invisible. When Cloudflare does show its checkbox, the box
                   moves into the layout and the sheet grows to fit it: until
                   2026-11 it floated over the Password field instead. */}
-              {/* What we email, and the box to say no. Unticked, on Sign up and
-                  Sign in (Google, Apple and a magic link can make an account
-                  from either): the same sentence and box as the web. */}
-              {(mode === 'signup' || mode === 'signin') && (
-                <View style={styles.emailOptIn}>
-                  <Text style={styles.emailNotice}>{AUTH_PAGE.signupEmailNotice}</Text>
-                  <TouchableOpacity
-                    style={styles.emailOptOut}
-                    onPress={() => setNoTips((v) => !v)}
-                    activeOpacity={0.7}
-                    accessibilityRole="checkbox"
-                    accessibilityState={{ checked: noTips }}
-                    accessibilityLabel={AUTH_PAGE.signupEmailOptOut}
-                    hitSlop={{ top: 8, bottom: 8 }}
-                  >
-                    <View style={[styles.checkbox, noTips && styles.checkboxOn]}>
-                      {noTips ? (
-                        <Svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke={PAPER} strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round">
-                          <Path d="M20 6 9 17l-5-5" />
-                        </Svg>
-                      ) : null}
-                    </View>
-                    <Text style={styles.emailOptOutText}>{AUTH_PAGE.signupEmailOptOut}</Text>
-                  </TouchableOpacity>
-                </View>
-              )}
+              {/* No "Don't email me tips and updates" box here (Savannah, 26 Dec
+                  2026): the switch is Settings' "Tips and updates". Web's
+                  sign-up still has its box. */}
 
               <View style={styles.ctaWrap}>
                 {TURNSTILE_SITE_KEY ? (
@@ -1202,8 +1177,8 @@ export default function AuthScreen() {
                   </Text>
                 </>
               )}
-            </LinearGradient>
-          </BlurView>
+            </View>
+          </GlassSurface>
         </View>
       </KeyboardAvoidingView>
       {dialog}
@@ -1243,12 +1218,6 @@ const styles = StyleSheet.create({
   },
   panelWrap: {
     paddingHorizontal: spacing.lg,
-  },
-  panel: {
-    borderRadius: 28,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.06)',
   },
   panelInner: {
     padding: spacing.xl,
@@ -1426,39 +1395,6 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.sans,
     fontSize: fontSize.sm,
     color: MUTED,
-  },
-  emailOptIn: {
-    marginBottom: spacing.md,
-    gap: 8,
-  },
-  emailNotice: {
-    fontFamily: fontFamily.sans,
-    fontSize: fontSize.xs,
-    color: MUTED,
-  },
-  emailOptOut: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    alignSelf: 'flex-start',
-  },
-  checkbox: {
-    width: 18,
-    height: 18,
-    borderRadius: 5,
-    borderWidth: 1.5,
-    borderColor: QUIET,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checkboxOn: {
-    backgroundColor: INK,
-    borderColor: INK,
-  },
-  emailOptOutText: {
-    fontFamily: fontFamily.sans,
-    fontSize: fontSize.sm,
-    color: INK,
   },
   legalLine: {
     fontFamily: fontFamily.sans,

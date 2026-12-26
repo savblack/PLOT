@@ -211,7 +211,7 @@ export function PosterShelf({ title, sub, tiles, onSeeAll, seeAllLabel }: {
               <View style={styles.poster}>
                 {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
                 <LinearGradient colors={POSTER_SCRIM} locations={[0, 0.4, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
-                {tile.label ? <Text style={styles.posterLabel} numberOfLines={1}>{tile.label.toUpperCase()}</Text> : null}
+                {/* No kind label on the artwork (Savannah, 26 Dec 2026): the caption under the tile says what it is. */}
                 <Text style={styles.posterTitle} numberOfLines={2}>{tile.title}</Text>
               </View>
               <Text style={styles.tileTitle} numberOfLines={1}>{tile.title}</Text>
@@ -344,7 +344,6 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   rail: { gap: spacing.md, paddingHorizontal: spacing.lg },
   tile: { width: TILE_W, gap: 2 },
   poster: { width: TILE_W, aspectRatio: 0.66, borderRadius: 24, overflow: 'hidden', backgroundColor: INK, justifyContent: 'flex-end', padding: spacing.md, marginBottom: spacing.sm },
-  posterLabel: { position: 'absolute', top: spacing.md, left: spacing.md, fontFamily: fontFamily.sansBold, fontSize: fontSize.xs, lineHeight: 14, letterSpacing: 0.88, color: colors.imageTextSecondary },
   posterTitle: { fontFamily: fontFamily.displaySemi, fontSize: 18, lineHeight: 22, color: colors.imageTextPrimary },
   tileTitle: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 20, color: colors.textPrimary },
   tileCaption: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },

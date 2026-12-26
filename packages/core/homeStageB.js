@@ -11,7 +11,7 @@
 // tick from real data (titles saved, services chosen, alerts on), never from
 // a tap on the card.
 
-import { pickKind, PICK_TARGET } from './onboardingPick5.js';
+import { pickKind } from './onboardingPick5.js';
 import { continueShelf, libraryCard, releaseDay } from './mediaShelves.js';
 import { statusLabel } from './mediaCatalog.js';
 import { CATALOG_SEARCH } from './copy/searchPalette.js';
@@ -22,8 +22,8 @@ import { hidesTrackControls, typeGroupFor } from './freeType.js';
 /** Order on the card. */
 export const HOME_SETUP_STEP_IDS = /** @type {const} */ (['titles', 'services', 'alerts']);
 
-/** Titles the first step asks for. The same five Pick 5 asks for. */
-export const HOME_SETUP_TITLE_TARGET = PICK_TARGET;
+/** Titles the first step asks for. Onboarding asked for the same five until 26 Dec 2026; it has no number now. */
+export const HOME_SETUP_TITLE_TARGET = 5;
 
 /** Rows in Up next. */
 export const HOME_UP_NEXT_LIMIT = 3;

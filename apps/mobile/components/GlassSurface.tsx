@@ -22,7 +22,9 @@ import { AccessibilityInfo, Platform, StyleSheet, TouchableOpacity, View, type S
 import { BlurView } from 'expo-blur';
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { useTheme } from '../contexts/ThemeContext';
-import { stageBGlass, type Palette } from '../lib/tokens';
+import { palettes, stageBGlass, type Palette } from '../lib/tokens';
+
+const LIGHT_WASH = 'rgba(255,255,255,0.7)';
 
 export type GlassTint = 'accent' | null;
 
@@ -57,7 +59,7 @@ function tintColours(colors: Palette, tint: GlassTint): { wash: string; solid: s
   return null;
 }
 
-export default function GlassSurface({ tint = null, radius, style, children, accessibilityLabel, onArtwork = false, interactive = false, pointerEvents }: {
+export default function GlassSurface({ tint = null, radius, style, children, accessibilityLabel, onArtwork = false, scheme, interactive = false, pointerEvents }: {
   tint?: GlassTint;
   radius: number;
   /** Padding and layout for the content. */
@@ -70,12 +72,18 @@ export default function GlassSurface({ tint = null, radius, style, children, acc
    * they read. Without glass it falls back to the dark scrim those controls had.
    */
   onArtwork?: boolean;
+  /**
+   * Light glass whatever the theme, for a panel whose ink is fixed charcoal
+   * (the sign-in panel, which is drawn before anyone has a theme).
+   */
+  scheme?: 'light';
   /** The system's own press highlight (iOS 26), for glass that is a button or holds them. */
   interactive?: boolean;
   pointerEvents?: ViewStyle['pointerEvents'];
 }) {
-  const { colors, resolved } = useTheme();
-  const dark = onArtwork || resolved === 'dark';
+  const theme = useTheme();
+  const colors = scheme === 'light' ? palettes.light : theme.colors;
+  const dark = scheme === 'light' ? false : onArtwork || theme.resolved === 'dark';
   const reduce = useReduceTransparency();
   const tones = tintColours(colors, tint);
   const edge = useMemo(() => ({
@@ -100,7 +108,11 @@ export default function GlassSurface({ tint = null, radius, style, children, acc
         accessibilityLabel={accessibilityLabel}
         glassEffectStyle="regular"
         colorScheme={dark ? 'dark' : 'light'}
-        tintColor={tones?.wash}
+        // A fixed-light panel sits on whatever is behind it (the dark poster
+        // wall on sign-in), so it carries the light surface as its wash or its
+        // charcoal ink would not read. White, not the cream surface: the
+        // system glass deepens a tint, and cream came out gold.
+        tintColor={tones?.wash ?? (scheme === 'light' ? LIGHT_WASH : undefined)}
         isInteractive={interactive}
         pointerEvents={pointerEvents}
         style={[edge, style]}

@@ -136,7 +136,8 @@ export const HOME_STAGE_B = {
     badges: { forYou: 'For You', library: (n) => `Library · ${n} saved`, onThisDay: 'On this day', calendar: (n) => `Calendar · ${n} out this week` },
     because: (name, stars) => `Because you rated ${name} ${stars} stars.`,
     watched: 'Watched',
-    seenIt: 'Seen it',
+    // "Seen it" until 26 Dec 2026 (Savannah: "Watched" for movies and TV).
+    seenIt: ONBOARDING_FLOW.pick5.seen,
     save: 'Save',
     notForMe: 'Not for me',
     addToList: 'Add to list',
