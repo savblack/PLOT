@@ -127,7 +127,11 @@ export async function runSimklAutoSync({ userId, track, now = Date.now() }) {
     try { track?.(EVENTS.SIMKL_SYNCED, { imported, trigger: 'automatic' }); } catch { /* Analytics must not break a sync. */ }
     return result;
   } catch (error) {
-    reportActionFailure(FAILED_ACTIONS.INTEGRATION_SYNC, error, { source: 'simkl', notice: false });
+    // A 403 is the server refusing (the account is not Premium after all, or
+    // movies and TV are read-only on its free plan). Nothing failed.
+    if (/** @type {any} */ (error)?.status !== 403) {
+      reportActionFailure(FAILED_ACTIONS.INTEGRATION_SYNC, error, { source: 'simkl', notice: false });
+    }
     return null;
   } finally {
     running.delete(userId);

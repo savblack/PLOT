@@ -80,7 +80,7 @@ const PLATFORMS = [
   {
     id: 'simkl',
     name: 'Simkl',
-    format: 'Manual two-way sync',
+    format: 'Connected account',
     kind: 'connection',
   },
   {

@@ -29,7 +29,8 @@ const PERSON_VIEW = /^person\/\d+$/;
 export default function AppShell({ currentView, navigateTo, children, profile, user, panelOpen }) {
   const navigate = useNavigate();
   // Premium: bring new Simkl watches in when Plot opens or comes back on screen.
-  useSimklAutoSync({ userId: user?.id, isPremium: isPremiumProfile(profile), track });
+  // The profile can be a cached one from the last visit: only trust it for this account.
+  useSimklAutoSync({ userId: user?.id, isPremium: !!profile && profile.id === user?.id && isPremiumProfile(profile), track });
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [showScrollTop, setShowScrollTop] = useState(false);
   const mainRef = useRef(null);

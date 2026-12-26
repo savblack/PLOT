@@ -57,7 +57,8 @@ export function parseSimklHistory(movieResponse, showResponse) {
 // many times an hour. One check per connection in this window is plenty: a
 // watch reaches Simkl first and nobody is waiting on this. The apps hold the
 // same window (SIMKL_AUTO_SYNC_MIN_MS in packages/core/simklSync.js) so they
-// rarely ask; this is the floor when two devices ask at once.
+// rarely ask. Two devices asking at the same moment are settled by the claim
+// in simkl-sync's handleAutoSync, not by this check.
 export const SIMKL_AUTO_SYNC_MIN_MS = 15 * 60 * 1000;
 
 /**

@@ -110,7 +110,12 @@ test('Simkl brings watches in on both apps and sends nothing back', () => {
   // Plot follows Simkl (26 Dec 2026): no history is sent to Simkl.
   assert.doesNotMatch(edge, /pushToSimkl|\/sync\/history/);
   // Automatic sync is Premium, refused by the function itself.
-  assert.match(edge, /action === 'auto-sync'[\s\S]*is_premium[\s\S]*premium_required/);
+  // The refusal has to come before the sync, in the same block.
+  assert.match(edge, /if \(action === 'auto-sync'\) \{\s*const \{ data: premium \} = await admin\.rpc\('is_premium', \{ p_user: user\.id \}\)\s*if \(!premium\) return json\(\{ error: 'premium_required' \}, 403\)\s*return await handleAutoSync\(admin, user\.id\)\s*\}/);
+  // No other path reaches it.
+  assert.equal(edge.match(/handleAutoSync\(/g).length, 2);
+  // A connection Simkl refuses is marked for reconnecting, not retried forever.
+  assert.match(edge, /error instanceof SimklAuthError[\s\S]*status: 'error'/);
   assert.match(edge, /simkl_last_activity/);
   assert.match(edge, /date_from=/);
   assert.match(edge, /oauth2\/authorize/);

@@ -2,7 +2,7 @@
 
 **In plain words:** Simkl now has an app that pulls a person's Netflix and Crunchyroll watches into Simkl. Plot already connects to Simkl, so those watches can reach Plot. This branch makes Plot's Simkl connection correct and simple: it only brings Simkl's watches in, it no longer copies Plot's history back into the person's Simkl account, it stops counting "plan to watch" and "dropped" titles as watched, and Premium accounts get automatic sync (Plot checks Simkl when it opens). Nothing is merged or live. Savannah needs to say when to open the pull request.
 
-- **Status:** paused (built and checked; no pull request yet)
+- **Status:** paused (built, checked and read by a second agent; draft pull request open)
 - **Goal:** Plot keeps up with Simkl, correctly, and by itself for Premium
 - **Owner:** Claude Code thread, for Savannah
 - **Branch:** `bb/integrate-with-simkl-api-thr_qtvcqr86vw` (bb harness worktree, not under the main checkout)
@@ -34,8 +34,18 @@
 - Playwright `tests/smoke/trakt-sync.spec.js` and `history-import-sources.spec.js`: 8 passed.
 - **Not done:** no round trip with a real Simkl account; nothing run on a real iPhone; the Premium row was not looked at in a browser by a person (the smoke test covers the Free row).
 
+## Second read (done 2026-12-26, by a separate agent, before the pull request)
+No way found for a Free account to get automatic sync. Fixed from it:
+- A connection Simkl refuses (revoked or expired) is now marked for reconnecting by automatic sync, not retried forever while Settings says "On" (`SimklAuthError`, `handleAutoSync`).
+- Two tabs or devices asking at once: one wins a claim on `sync_started_at`, the rest are skipped.
+- Web trusts the Premium flag only when the profile belongs to the signed-in account. A 403 refusal is not reported as a failure.
+- Leftover "Manual two-way sync" subtitle on the web import page and the README paragraph.
+- Tests for `runSimklAutoSync`, and a stricter test that the Premium refusal sits before the sync.
+
+Left as they are, on purpose: a show Simkl lists as "watching" or "on hold" with a watch date goes into Plot's history (same as before, and as Trakt's import does); an undated completed title is dated the day it is imported (same as before).
+
 ## Next action
-1. Before the pull request: a different agent reads the diff (this touches a Premium gate), then `/unslop` the title and body, open as draft.
+1. Draft pull request is open. When Savannah says go: delete this file in the same push as the last change, `gh pr ready`, then merge with `pnpm run pr:merge -- <number> --wait` only when asked.
 2. After merge, watch `.github/workflows/supabase-deploy.yml`: it redeploys `simkl-sync`.
 
 ## Not started (need Savannah's yes)
