@@ -29,7 +29,7 @@ export async function onRequest({ request, env }) {
     const shell = await fetch(`https://${host}/index.html`, { headers: { accept: 'text/html' } });
     html = await shell.text();
   } catch {
-    return new Response('<!doctype html><meta charset="utf-8"><title>plot</title>', {
+    return new Response('<!doctype html><meta charset="utf-8"><title>Plot</title>', {
       status: 502, headers: { 'Content-Type': 'text/html; charset=utf-8' },
     });
   }
@@ -44,10 +44,10 @@ export async function onRequest({ request, env }) {
   if (title && title.title) {
     const id = Number(tmdbId);
     const yearStr = title.year ? ` (${title.year})` : '';
-    const ogTitle = `${title.title}${yearStr} on plot`;
+    const ogTitle = `${title.title}${yearStr} on Plot`;
     const desc = title.overview
       ? (title.overview.length > 180 ? `${title.overview.slice(0, 177)}…` : title.overview)
-      : `Save ${title.title} to your watchlist on plot.`;
+      : `Save ${title.title} to your watchlist on Plot.`;
     // A 2:3 poster crops badly in a wide preview. Use the static brand card
     // when TMDB has no backdrop, without rendering a card through Supabase.
     const image = title.backdrop || staticCard(host);

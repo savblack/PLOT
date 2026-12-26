@@ -79,7 +79,7 @@ import BottomSheet from '../BottomSheet';
 import Button, { TextLink } from '../Button';
 import ComposeSheet from '../ComposeSheet';
 import { chooseAction } from '../../lib/actionSheet';
-import { confirmDone } from '../../lib/feedback';
+import { confirmDone, tapLight } from '../../lib/feedback';
 import EpisodeAlertsCard from '../EpisodeAlertsCard';
 import { EpisodeAlertsPromptToast } from '../EpisodeAlertsPrompt';
 import { EpisodeRatingsPageSheet, hasEpisodeRatings } from '../EpisodeRatingsSheet';
@@ -367,6 +367,7 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
   }, itemType);
   const rate = (picked: number) => run(async () => {
     const ok = await saveEntry({ rating: nextRating(watchedEntry?.rating || 0, picked) || null, note: watchedEntry?.note || null });
+    if (ok) tapLight();
     return ok ? { ok: true } : { ok: false, error: T.reviewError };
   });
   const [review, setReview] = useState({ open: false, saving: false, error: '' });

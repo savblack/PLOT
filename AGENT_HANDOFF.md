@@ -27,13 +27,19 @@
 - Liquid Glass through one component (`GlassSurface.tsx`): tab bar, describe box, both toasts, round buttons and pills on artwork. Design rule updated in `docs/design/shared-design-system.md`.
 - Calendar: a dot under days with a release, a ring on the tapped day, a Today button on other months, one tag per row, rows flush with the heading.
 
+## Added after Savannah's second reply (26 Dec 2026)
+
+- Share card foot says "Plot" on both apps (`SHARE_CARDS.brand`; web's `ShareCard.jsx`, iPhone's `ShareCardView.tsx`). The large faint logo behind the card is unchanged.
+- Link previews say "Plot": `supabase/functions/og-card/index.ts`, `functions/save.js`, `functions/list/[id].js`, `functions/u/[username].js`. She approved this knowing it deploys to production on merge.
+- Haptic taps (`expo-haptics` ~57.0.3, a new native package, so it needs a new build): `apps/mobile/lib/feedback.ts`. A "done" tap on saves, status changes and a saved review; a light tap on a star and on pull to refresh.
+- Vertical trailers: researched, not built. Findings were given to Savannah in chat. In short: TMDB has no orientation field; YouTube forbids drawing anything over its player and allows one autoplaying player at a time, so a TikTok-style feed over YouTube embeds is out; TikTok's player can embed a known post but has no way to find a studio's clip for a title. The compliant route is getting vertical files from studios or a licensed trailer supplier.
+
 ## Waiting on Savannah
 
 - **Simulator run: she said "not now" (26 Dec 2026).** Two Dayzie simulators were running on the Mac. Until it is run, nothing above has been seen on a screen, and there are no before and after pictures. Ask again before starting one.
 - **First onboarding screen (she means both "Create your account" and "Pick 5") and Settings:** not started. They need the simulator to judge by eye. The sign-up screen is also step 7 of `docs/ops/iphone-system-ui-plan.md` ("rebuilt once, in the system style"), so a redesign there is that step.
 - **The tagline** ("Your go-to guide to the plots that make us feel something, across movies, TV, books and games."): the nearest line today is the sign-up screen's "Keep track of everything you watch, read, play and listen to." (`AUTH_PAGE.subheading.signup`, shared with web). Not changed; she has not said where it goes.
-- **Share card wordmark:** the card's foot draws lowercase "plot" as the logo. Left as is (the brand rule keeps the logo lowercase); only sentences were changed. Confirm if she wants the card's mark capitalised too.
-- **Vertical trailers in For You:** not built. Needs a source for studio Shorts or TikTok cuts (TMDB lists YouTube trailers with no orientation), and a check of YouTube's player terms on autoplay and cropping.
+- **Vertical trailers in For You:** her decision on which route to take (see above).
 
 ## Next action
 
@@ -43,4 +49,5 @@ Get Savannah's OK for a simulator run, then: run the changed screens against Sta
 
 - `pnpm run check`: pass. `pnpm --filter @plot/mobile run typecheck`: pass. ESLint (mobile): 0 errors, no new warnings.
 - `node --test packages/core/tests/unit/*.test.js`: 2371 pass. `pnpm run copy:check`: pass.
+- `pnpm run edge:check`: every function type-checks and 398 shared tests pass; the script's last step writes to `/tmp`, which the sandbox refuses, so `deno lint` was run directly (195 files, clean). `pnpm run mobile:deps`: pass.
 - `pnpm run test:unit`: pass except `scripts/tests/titlePageIndexWrite.test.mjs`, which starts a local Postgres the sandbox refuses (unrelated to this branch).

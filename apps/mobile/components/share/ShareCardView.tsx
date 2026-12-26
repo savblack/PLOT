@@ -132,7 +132,7 @@ function Foot({ px, right, ink, story }: { px: Unit; right?: string | null; ink:
   return (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
       <Text style={{ fontFamily: fontFamily.display, fontSize: story ? px(9) : px(6.4), letterSpacing: (story ? px(9) : px(6.4)) * -0.045, color: ink }}>
-        plot
+        {T.brand}
       </Text>
       <Text style={{ fontFamily: fontFamily.sansMedium, fontSize: story ? px(4.2) : px(3.4), color: ink, opacity: 0.85 }}>
         {right || T.site}

@@ -56,6 +56,7 @@ import UpgradeSheet from '../UpgradeSheet';
 import { usePremiumCheckout } from '../../lib/usePremiumCheckout';
 import { PREMIUM_SETTINGS_PATH } from '../../lib/premium';
 import GlassSurface from '../GlassSurface';
+import { tapLight } from '../../lib/feedback';
 import Icon from '../Icon';
 import FeedCard, { type FeedAction, type FeedTab } from './FeedCard';
 import { StarGlyph } from '../Stars';
@@ -270,7 +271,7 @@ export default function ForYouStageB({ initialFilter = null }: { initialFilter?:
         onNext={hasNext ? next : undefined}
         onPrevious={hasPrevious ? previous : undefined}
         nextLabel={F.nextLabel}
-        onRefresh={feed.refresh}
+        onRefresh={() => { tapLight(); feed.refresh(); }}
         refreshLabel={F.refreshHint}
       >
         {state.seen && !state.hidden ? <RateBox feed={feed} title={title} styles={styles} /> : state.hidden ? <HiddenBox feed={feed} title={title} styles={styles} /> : undefined}
@@ -322,7 +323,7 @@ function RateBox({ feed, title, styles }: { feed: Feed; title: string; styles: S
       <Text style={styles.boxTitle}>{stars ? F.rate.done : F.rate.ask}</Text>
       <View style={styles.stars}>
         {STARS.map(n => (
-          <Pressable key={n} style={styles.star} onPress={() => { void feed.rate(n); }} accessibilityRole="button" accessibilityState={{ selected: n === stars }} accessibilityLabel={F.rate.star(n)}>
+          <Pressable key={n} style={styles.star} onPress={() => { tapLight(); void feed.rate(n); }} accessibilityRole="button" accessibilityState={{ selected: n === stars }} accessibilityLabel={F.rate.star(n)}>
             <StarGlyph fillPercent={n <= stars ? 100 : 0} ghost={false} size={28} />
           </Pressable>
         ))}

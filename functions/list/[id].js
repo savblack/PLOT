@@ -127,8 +127,8 @@ async function listPage({ request, params }) {
       : `<span class="by">by @${esc(owner.username)}</span>`)
     : '';
   const count = items.length;
-  const desc = `${count} title${count === 1 ? '' : 's'} in "${list.name}"${owner ? ` by @${owner.username}` : ''} on plot.`;
-  const metaTitle = `${list.name} · a list on plot`;
+  const desc = `${count} title${count === 1 ? '' : 's'} in "${list.name}"${owner ? ` by @${owner.username}` : ''} on Plot.`;
+  const metaTitle = `${list.name} · a list on Plot`;
 
   const jsonLd = ldjson({
     '@context': 'https://schema.org',
@@ -171,14 +171,14 @@ async function listPage({ request, params }) {
 
   const body = `
 <div style="margin-top:40px">
-  <span class="kick">A list on plot</span>
+  <span class="kick">A list on Plot</span>
   <h1>${esc(list.name)}</h1>
   ${ownerLine}
 </div>
 <p class="by" style="margin-top:20px">${esc(SHARING.listBenefit)}</p>
 ${posters}
 <a class="cta" href="/signup?src=list_page" data-cta="list_signup">${esc(SHARING.listSignup)} →</a>
-<p class="by" style="margin-top:16px">Already on plot? <a href="/login?src=list_page">Sign in</a></p>`;
+<p class="by" style="margin-top:16px">Already on Plot? <a href="/login?src=list_page">Sign in</a></p>`;
 
   return htmlResponse(shell(metaTitle, head, body), 200, true);
 }

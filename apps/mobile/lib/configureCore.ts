@@ -11,7 +11,7 @@ import { premiumTrialPromptTriggerForImport, requestPremiumTrialPrompt } from '@
 import { secureSessionStorage } from './secureStorage';
 import { initAnalytics, track, EVENTS } from './analytics';
 import { FOR_YOU } from '@plot/core/copy/forYou.js';
-import { confirmDone } from './feedback';
+import { confirmDone, tapDone } from './feedback';
 
 initAnalytics();
 onUpgradeSheetGateHit((feature) => track(EVENTS.PREMIUM_GATE_HIT, { feature }));
@@ -64,6 +64,8 @@ configure({
     // has its own "Saved · Undo" line on the card, and a status move names the
     // move instead (TitleStageB.tsx).
     if (source !== 'for_you' && source !== 'title_status') confirmDone(FOR_YOU.savedToast);
+    // For You shows its own line, so it gets the tap alone.
+    else if (source === 'for_you') tapDone();
     notifyPendingWatchQueued({ tmdb_id, media_type, source });
   },
   onWatchlistRemove: ({ tmdb_id, media_type, source }) =>
