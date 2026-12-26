@@ -367,7 +367,7 @@ export default function HomeStageB() {
           <View style={styles.forYouStack} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             {hasNext ? <View style={[styles.forYouPeek, styles.forYouPeekFar]} /> : null}
             {hasNext ? <View style={styles.forYouPeek} /> : null}
-            <Cover path={posterFor(item.media_type, item.id, item.poster_path)} title={item.title} kind={KINDS[pickKind(item)]} width={96} styles={styles} />
+            <Cover path={posterFor(item.media_type, item.id, item.poster_path)} title={item.title} width={96} styles={styles} />
           </View>
           <View style={styles.forYouTitles}>
             <Text style={styles.forYouEyebrow}>{H.forYou.eyebrow.toUpperCase()}</Text>
@@ -398,7 +398,8 @@ export default function HomeStageB() {
             accessibilityRole="button"
             accessibilityState={{ disabled: off }}
           >
-            <Icon name={saved ? 'check' : 'bookmark'} size={16} color={colors.onAccentFill} />
+            {/* No bookmark on a Want to watch button: the words are the button (Savannah, 26 Dec 2026). */}
+            {saved ? <Icon name="check" size={16} color={colors.onAccentFill} /> : null}
             <Text style={styles.btnAccentText} numberOfLines={1}>{saved ? H.forYou.saved : H.forYou.want}</Text>
           </TouchableOpacity>
           )}
@@ -469,7 +470,6 @@ export default function HomeStageB() {
         title: card.title,
         posterPath: card.posterPath,
         artUri: card.artUri,
-        label: card.kindLabel,
         caption: card.meta,
         onOpen: card.open,
       }))}
@@ -646,7 +646,6 @@ export default function HomeStageB() {
                       title={card.title}
                       path={card.posterPath}
                       uri={card.artUri}
-                      kind={card.kindLabel}
                       meta={card.meta}
                       onOpen={card.open}
                       styles={styles}
@@ -668,7 +667,6 @@ export default function HomeStageB() {
                         key={`${item.media_type}-${item.id}`}
                         title={item.title}
                         path={posterFor(item.media_type, item.id, item.poster_path)}
-                        kind={kind}
                         meta={kind}
                         saved={watchlist.isInList(item.id)}
                         onOpen={() => openPanel(item.id, item.media_type)}
@@ -713,11 +711,12 @@ export default function HomeStageB() {
 
 type Styles = ReturnType<typeof makeStyles>;
 
-function Cover({ path, uri = null, title, kind, width, radius = radii.md, size = 'w342', styles }: {
+// No Movie or TV tag in the poster's corner: the line under the poster says it (Savannah, 26 Dec 2026).
+function Cover({ path, uri = null, title, width, radius = radii.md, size = 'w342', styles }: {
   path: string | null | undefined;
   /** A whole image address (a book, game or anime cover), used instead of path. */
   uri?: string | null;
-  title: string; kind?: string; width: number; radius?: number; size?: string; styles: Styles;
+  title: string; width: number; radius?: number; size?: string; styles: Styles;
 }) {
   const img = uri || posterUrl(path, size);
   return (
@@ -725,12 +724,6 @@ function Cover({ path, uri = null, title, kind, width, radius = radii.md, size =
       {img
         ? <Image source={{ uri: img }} style={StyleSheet.absoluteFill} resizeMode="cover" />
         : title ? <Text style={styles.coverTitle} numberOfLines={3}>{title}</Text> : null}
-      {kind ? (
-        // A scrim behind the kind label only, so it reads on any poster.
-        <View style={[styles.kindWrap, !!img && styles.kindScrim]}>
-          <Text style={[styles.kind, !img && styles.kindBare]} numberOfLines={1}>{kind.toUpperCase()}</Text>
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -816,15 +809,15 @@ function SetupStep({ step, titlesCount, servicesCount, shelfBelow, alertsBusy, a
   );
 }
 
-function PosterCard({ title, path, uri = null, kind, meta, saved = false, onOpen, onToggleSave, styles, colors }: {
-  title: string; path: string | null | undefined; uri?: string | null; kind: string; meta: string; saved?: boolean;
+function PosterCard({ title, path, uri = null, meta, saved = false, onOpen, onToggleSave, styles, colors }: {
+  title: string; path: string | null | undefined; uri?: string | null; meta: string; saved?: boolean;
   onOpen: () => void; onToggleSave?: () => void; styles: Styles; colors: Palette;
 }) {
   return (
     <View style={styles.card}>
       <View>
         <TouchableOpacity activeOpacity={0.85} onPress={onOpen} accessibilityRole="button" accessibilityLabel={H.forYou.open(title)}>
-          <Cover path={path} uri={uri} title={title} kind={kind} width={CARD_W} styles={styles} />
+          <Cover path={path} uri={uri} title={title} width={CARD_W} styles={styles} />
         </TouchableOpacity>
         {onToggleSave ? (
           <TouchableOpacity
@@ -835,7 +828,8 @@ function PosterCard({ title, path, uri = null, kind, meta, saved = false, onOpen
             accessibilityState={{ selected: saved }}
             accessibilityLabel={saved ? H.unsave(title) : H.save(title)}
           >
-            <Icon name={saved ? 'check' : 'plus'} size={18} color={colors.onAccentFill} strokeWidth={2.25} />
+            {/* Saving a title is the bookmark everywhere, outline then solid. It was a plus here (Savannah, 26 Dec 2026). */}
+            <Icon name="bookmark" size={18} color={colors.onAccentFill} filled={saved} strokeWidth={2.25} />
           </TouchableOpacity>
         ) : null}
       </View>

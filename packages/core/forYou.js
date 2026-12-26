@@ -317,6 +317,19 @@ export function buildForYouDeck({ screenCards = [], catalogCards = [], share = C
 }
 
 /**
+ * A refreshed deck (pull down on For You): the picks already shown go to the
+ * back, in their order, so the first card after a refresh is one the viewer
+ * has not been dealt yet. With nothing new left the order is unchanged.
+ * @param {ForYouCard[]} cards
+ * @param {Set<string>} passed the keys of the picks already shown
+ * @returns {ForYouCard[]}
+ */
+export function passedToBack(cards, passed) {
+  if (!passed?.size) return cards;
+  return [...cards.filter(card => !passed.has(card.key)), ...cards.filter(card => passed.has(card.key))];
+}
+
+/**
  * @param {ForYouCard[]} cards
  * @param {typeof FOR_YOU_FILTERS[number]} filter
  */

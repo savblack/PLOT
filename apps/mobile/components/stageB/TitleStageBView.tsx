@@ -97,111 +97,147 @@ export function Hero({ title, topInset = 0, onBack, onShare, onMore, styles, col
 
 export type StatusProps = {
   value: TitleStatus; isMovie: boolean; readOnly: boolean; busy: boolean; error: string;
-  rating: number; hasReview: boolean;
+  rating: number;
+  /** The review as stored, '' when there is none. */
+  review: string;
   /** The private note as stored ('' when there is none), or null when this viewer cannot have one. */
   note: string | null;
-  onToggleWant: () => void; onStart: () => void; onMarkWatched: () => void; onDidntFinish: () => void;
+  onToggleWant: () => void; onMarkWatched: () => void;
+  /** Opens the menu of every other status, or null when there is nothing to choose. */
+  onStatus: (() => void) | null;
   onRate: (picked: number) => void; onReview: () => void; onNote: () => void;
 };
 
+/** The status a title has, as the pill that opens the menu to change it. */
+const STATUS_PILL = {
+  watching: { label: T.watching, icon: 'play' },
+  watched: { label: T.watched, icon: 'check' },
+  dnf: { label: T.didntFinish, icon: null },
+} as const;
+
+/** A down arrow: the set has none, so the right arrow is turned a quarter. */
+function Down({ color }: { color: string }) {
+  return <View style={{ transform: [{ rotate: '90deg' }] }}><Icon name="chevronRight" size={14} color={color} strokeWidth={2.25} /></View>;
+}
+
 export function Status({ status, styles, colors }: Common & { status: StatusProps }) {
-  const { value, isMovie, readOnly, busy } = status;
+  const { value, readOnly, busy } = status;
   const saved = value === 'want';
   // Which writing buttons show is core's rule, shared with web.
   const writing = titleWriting({ status: value, readOnly, notesReady: status.note != null });
   // At the accessibility text sizes the two buttons stack, each as wide as its
   // label needs, instead of sharing one line and cutting both labels off.
   const half = useAccessibilityTextSize() ? null : styles.btnHalf;
+  const pill = value === 'watching' || value === 'watched' || value === 'dnf' ? STATUS_PILL[value] : null;
+  const pillTone = value === 'watching'
+    ? { ground: colors.accentDim, ink: colors.accentText }
+    : value === 'watched'
+      ? { ground: colors.accentSecondaryDim, ink: colors.accentSecondary }
+      : { ground: colors.surfaceSunken, ink: colors.textSecondary };
+  const canReview = writing.review && !status.review;
+  const canNote = writing.note && !status.note;
   return (
     <View style={styles.status}>
       {(value === 'none' || value === 'want') && (!readOnly || saved) ? (
-        // Two equal buttons side by side, as the frame draws them.
+        // Two equal buttons side by side: save it, or say where you are with it.
+        // No bookmark on Want to watch (Savannah, 26 Dec 2026): the words are the button.
         <View style={[styles.statusPair, !half && styles.statusPairStacked]}>
           <TouchableOpacity
-            style={[styles.btn, styles.btnPrimary, half, busy && styles.off]}
+            style={[styles.btn, saved ? styles.btnSecondary : styles.btnPrimary, half, busy && styles.off]}
             activeOpacity={0.75}
             onPress={status.onToggleWant}
             disabled={busy}
             accessibilityRole="button"
             accessibilityState={{ selected: saved, disabled: busy }}
           >
-            <Icon name="bookmark" size={16} color={colors.onAccentFill} filled={saved} />
-            <Text style={[styles.btnText, { color: colors.onAccentFill }]} numberOfLines={1}>{T.want}</Text>
+            {saved ? <Icon name="check" size={16} color={colors.accentSecondary} strokeWidth={2.4} /> : null}
+            <Text style={[styles.btnText, !saved && { color: colors.onAccentFill }]} numberOfLines={1}>{T.want}</Text>
           </TouchableOpacity>
-          {readOnly ? null : (
+          {status.onStatus ? (
             <TouchableOpacity
               style={[styles.btn, styles.btnSecondary, half, busy && styles.off]}
               activeOpacity={0.75}
-              onPress={isMovie ? status.onMarkWatched : status.onStart}
+              onPress={status.onStatus}
               disabled={busy}
               accessibilityRole="button"
               accessibilityState={{ disabled: busy }}
             >
-              <Text style={styles.btnText} numberOfLines={1}>{isMovie ? T.iveWatched : T.imWatching}</Text>
+              <Text style={styles.btnText} numberOfLines={1}>{T.watchStatus}</Text>
+              <Down color={colors.textPrimary} />
             </TouchableOpacity>
-          )}
+          ) : null}
         </View>
       ) : null}
 
-      {value === 'watching' ? (
-        <>
-          <View style={styles.statusRow}>
-            <View style={[styles.chip, { backgroundColor: colors.accentDim }]}>
-              <Icon name="play" size={12} color={colors.accentText} filled />
-              <Text style={[styles.chipText, { color: colors.accentText }]} numberOfLines={1}>{T.watching}</Text>
-            </View>
-            {readOnly ? null : (
-              <TouchableOpacity style={[styles.ghost, busy && styles.off]} onPress={status.onDidntFinish} disabled={busy} hitSlop={HIT} accessibilityRole="button" accessibilityState={{ disabled: busy }}>
-                <Text style={styles.ghostText} numberOfLines={1}>{T.didntFinish}</Text>
-              </TouchableOpacity>
-            )}
-          </View>
-          {readOnly ? null : (
+      {pill ? (
+        <View style={styles.statusRow}>
+          {/* The status is the button that changes it: Watching, Watched, Didn't finish, Want to watch or Clear. */}
+          <TouchableOpacity
+            style={[styles.statusPill, { backgroundColor: pillTone.ground }, busy && styles.off]}
+            activeOpacity={0.75}
+            onPress={status.onStatus ?? undefined}
+            disabled={busy || !status.onStatus}
+            accessibilityRole="button"
+            accessibilityLabel={T.changeStatus(pill.label)}
+            accessibilityState={{ disabled: busy || !status.onStatus }}
+          >
+            {pill.icon ? <Icon name={pill.icon} size={14} color={pillTone.ink} filled={pill.icon === 'play'} strokeWidth={2.4} /> : null}
+            <Text style={[styles.statusPillText, { color: pillTone.ink }]} numberOfLines={1}>{pill.label}</Text>
+            {status.onStatus ? <Down color={pillTone.ink} /> : null}
+          </TouchableOpacity>
+          {value === 'watching' && !readOnly ? (
             <TouchableOpacity style={[styles.btn, styles.btnPrimary, busy && styles.off]} activeOpacity={0.75} onPress={status.onMarkWatched} disabled={busy} accessibilityRole="button" accessibilityState={{ disabled: busy }}>
               <Icon name="check" size={16} color={colors.onAccentFill} strokeWidth={2.4} />
               <Text style={[styles.btnText, { color: colors.onAccentFill }]} numberOfLines={1}>{T.markWatched}</Text>
             </TouchableOpacity>
-          )}
-        </>
+          ) : null}
+        </View>
       ) : null}
 
       {value === 'watched' || value === 'dnf' ? (
-        <>
-          <View style={styles.statusRow}>
-            {value === 'watched' ? (
-              <View style={[styles.chip, { backgroundColor: colors.accentSecondaryDim }]}>
-                <Icon name="check" size={12} color={colors.accentSecondary} strokeWidth={2.4} />
-                <Text style={[styles.chipText, { color: colors.accentSecondary }]} numberOfLines={1}>{T.watched}</Text>
-              </View>
-            ) : (
-              <View style={[styles.chip, { backgroundColor: colors.surfaceSunken }]}>
-                <Text style={[styles.chipText, { color: colors.textSecondary }]} numberOfLines={1}>{T.didntFinish}</Text>
-              </View>
-            )}
-            <Stars value={status.rating} disabled={busy || readOnly} label={T.yourRating} onPick={status.onRate} starWidth={28} size={18} />
-          </View>
-        </>
+        // Stars a thumb can hit: 32pt glyphs in 44pt targets, on a line of their own.
+        <View style={styles.rating}>
+          <Text style={styles.overline}>{T.yourRating}</Text>
+          <Stars value={status.rating} disabled={busy || readOnly} label={T.yourRating} onPick={status.onRate} starWidth={44} size={32} />
+        </View>
       ) : null}
 
-      {/* Writing: a review once it has been watched, a private note at any time. */}
-      {!writing.review && !writing.note ? null : (
-        <View style={styles.statusActions}>
-          {writing.review ? (
-            <TouchableOpacity style={[styles.btn, styles.btnSecondary, styles.btnSm, busy && styles.off]} activeOpacity={0.75} onPress={status.onReview} disabled={busy} accessibilityRole="button" accessibilityState={{ disabled: busy }}>
-              <Text style={styles.btnSmText} numberOfLines={1}>{status.hasReview ? T.editReview : T.writeReview}</Text>
+      {/* What has been written shows in full, and a tap edits it. */}
+      {status.review ? (
+        <TouchableOpacity style={styles.noteBox} activeOpacity={0.8} onPress={status.onReview} disabled={busy || !writing.review} accessibilityRole="button" accessibilityLabel={`${T.editReview}. ${status.review}`}>
+          <View style={styles.noteHead}>
+            <Text style={styles.overline}>{T.reviewBoxTitle}</Text>
+            {writing.review ? <Text style={styles.noteEdit}>{T.editReview}</Text> : null}
+          </View>
+          <Text style={styles.noteText}>{status.review}</Text>
+        </TouchableOpacity>
+      ) : null}
+      {status.note ? (
+        <TouchableOpacity style={styles.noteBox} activeOpacity={0.8} onPress={status.onNote} disabled={!writing.note} accessibilityRole="button" accessibilityLabel={`${T.editNote}. ${status.note}`}>
+          <View style={styles.noteHead}>
+            <Text style={styles.overline}>{T.noteTitle}{T.factsSeparator}{T.notePrivacy}</Text>
+            {writing.note ? <Text style={styles.noteEdit}>{T.editNote}</Text> : null}
+          </View>
+          <Text style={styles.noteText}>{status.note}</Text>
+        </TouchableOpacity>
+      ) : null}
+
+      {/* Writing: a review once it has been watched, a private note at any time.
+          Full-height buttons with a plus, where two small grey pills were easy to miss. */}
+      {canReview || canNote ? (
+        <View style={[styles.statusPair, !half && styles.statusPairStacked]}>
+          {canReview ? (
+            <TouchableOpacity style={[styles.btn, styles.btnOutline, half, busy && styles.off]} activeOpacity={0.75} onPress={status.onReview} disabled={busy} accessibilityRole="button" accessibilityState={{ disabled: busy }}>
+              <Icon name="plus" size={16} color={colors.textPrimary} strokeWidth={2.25} />
+              <Text style={styles.btnText} numberOfLines={1}>{T.writeReview}</Text>
             </TouchableOpacity>
           ) : null}
-          {!writing.note ? null : (
-            <TouchableOpacity style={[styles.btn, styles.btnSecondary, styles.btnSm]} activeOpacity={0.75} onPress={status.onNote} accessibilityRole="button">
-              <Text style={styles.btnSmText} numberOfLines={1}>{status.note ? T.editNote : T.addNote}</Text>
+          {canNote ? (
+            <TouchableOpacity style={[styles.btn, styles.btnOutline, half]} activeOpacity={0.75} onPress={status.onNote} accessibilityRole="button">
+              <Icon name="plus" size={16} color={colors.textPrimary} strokeWidth={2.25} />
+              <Text style={styles.btnText} numberOfLines={1}>{T.addNote}</Text>
             </TouchableOpacity>
-          )}
-        </View>
-      )}
-      {status.note ? (
-        <View style={styles.noteBox} accessible>
-          <Text style={styles.overline}>{T.noteTitle}{T.factsSeparator}{T.notePrivacy}</Text>
-          <Text style={styles.noteText}>{status.note}</Text>
+          ) : null}
         </View>
       ) : null}
 
@@ -560,12 +596,14 @@ export const makeTitleStyles = (colors: Palette) => StyleSheet.create({
   btnPrimary: { backgroundColor: colors.accentFill },
   btnSecondary: { backgroundColor: colors.surfaceRaised, borderColor: colors.borderStrong },
   btnText: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },
-  btnSm: { minHeight: 32, paddingVertical: 6, paddingHorizontal: 13 },
-  btnSmText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textPrimary },
-  ghost: { minHeight: 32, justifyContent: 'center', paddingHorizontal: 13 },
-  ghostText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textPrimary },
-  statusActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  btnOutline: { borderColor: colors.borderStrong },
+  // The status, as a button: 44pt high like the buttons beside it.
+  statusPill: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingVertical: 10, paddingHorizontal: spacing.lg, borderRadius: radii.pill },
+  statusPillText: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22 },
+  rating: { alignSelf: 'stretch', gap: 2 },
   noteBox: { alignSelf: 'stretch', gap: 6, padding: spacing.md, borderRadius: radii.md, backgroundColor: colors.surface },
+  noteHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+  noteEdit: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
   noteText: { fontFamily: fontFamily.sans, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 4, paddingHorizontal: 10, borderRadius: radii.pill },
   chipText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18 },

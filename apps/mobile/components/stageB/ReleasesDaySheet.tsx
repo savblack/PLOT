@@ -75,7 +75,7 @@ export default function ReleasesDaySheet({ day, hideKids, isSaved, onSave, onSea
                 accessibilityLabel={saved ? D.saved : HOME_STAGE_B.save(item.title)}
                 accessibilityState={{ disabled: saved }}
               >
-                <Icon name={saved ? 'check' : 'plus'} size={14} color={saved ? colors.textMuted : colors.onAccentFill} strokeWidth={2.25} />
+                {saved ? <Icon name="check" size={14} color={colors.textMuted} strokeWidth={2.25} /> : null}
                 <Text style={[styles.saveText, saved && styles.savedText]}>{saved ? D.saved : HOME_STAGE_B.page.save}</Text>
               </TouchableOpacity>
               ) : null}

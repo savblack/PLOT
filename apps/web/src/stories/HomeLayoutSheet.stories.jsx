@@ -10,7 +10,7 @@ import { defaultUiPrefs, setCardStyle, setDensity } from '@plot/core/uiPrefs.js'
 // The sheet with the real layout rules and no persistence: drag, nudge, hide,
 // pin, density and reset all work, nothing is written anywhere. Only the
 // shelves Stage B Home can move are listed.
-const LABELS = { weekly: 'Top 20 this week', streaming: 'Now on streaming', anticipated: 'Most anticipated', platforms: 'Top 10 by platform' };
+const LABELS = { weekly: 'Global Top 20', streaming: 'Now on streaming', anticipated: 'Most anticipated', platforms: 'Top 10 by platform' };
 const lists = [{ id: 'l1', name: 'Comfort rewatches' }, { id: 'l2', name: 'Date night' }];
 const noop = () => {};
 

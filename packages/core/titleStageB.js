@@ -154,6 +154,32 @@ export function titleStatus({ inList = false, isWatching = false, watched = fals
   return inList ? 'want' : 'none';
 }
 
+/** @typedef {'want' | 'watching' | 'watched' | 'dnf' | 'clear'} TitleStatusChoice */
+
+/**
+ * What the "Watch status" menu offers, in order, from where the viewer stands.
+ * Every status is one tap away from every other, so a status picked by
+ * mistake can be changed (Savannah, 26 Dec 2026: a movie had "I've watched"
+ * and nothing else). A movie has no watching state. The status the title
+ * already has is left out, and "Want to watch" is left out while its own
+ * button is on the page (nothing chosen, or saved). `clear` is last and only
+ * for a status that can be cleared. Read-only on the free plan: nothing that
+ * adds, only Clear.
+ * @param {{ status: TitleStatus, isMovie?: boolean, readOnly?: boolean }} input
+ * @returns {TitleStatusChoice[]}
+ */
+export function titleStatusChoices({ status, isMovie = false, readOnly = false }) {
+  const set = status === 'watching' || status === 'watched' || status === 'dnf';
+  if (readOnly) return set ? ['clear'] : [];
+  /** @type {TitleStatusChoice[]} */
+  const all = ['want', 'watching', 'watched', 'dnf'];
+  const choices = all.filter(choice => choice !== status
+    && !(choice === 'watching' && isMovie)
+    && !(choice === 'want' && !set));
+  if (set) choices.push('clear');
+  return choices;
+}
+
 const STREAMING_OFFERS = new Set(['Subscription', 'Free', 'Free with ads']);
 const RENT_BUY_OFFERS = new Set(['Rent', 'Buy']);
 

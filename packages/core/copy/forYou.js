@@ -103,6 +103,9 @@ export const FOR_YOU = {
   nextLabel: HOME_STAGE_B.forYou.next,
   previousLabel: 'Previous pick',
   swipeHint: 'Swipe up for the next pick',
+  // Pull down on the first pick (iPhone).
+  refreshHint: 'Pull down for new picks',
+  refreshing: 'Finding new picks',
   open: (title) => `Open ${title}`,
 
   viewDetails: 'View details',

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildForYouFeed, emptyForYouPrefs, filterForYou, forYouMeta, hideCard, isPersonalPick, noteMove, notForMeChips,
+  buildForYouFeed, emptyForYouPrefs, filterForYou, forYouMeta, hideCard, isPersonalPick, noteMove, notForMeChips, passedToBack,
   parseForYouPrefs, serialiseForYouPrefs, showFewerKind, showLessGenre, showSwipeHint, stageBLanding, starsByTitle,
   SWIPE_HINT_MOVES, tasteTags, unhideCard, reasonText,
 } from '../../forYou.js';
@@ -223,4 +223,12 @@ test('New reasons read by how the title came out', () => {
   assert.equal(reasonText(at('movie', false), FOR_YOU.reason), `Out to watch at home since ${day}`);
   assert.equal(reasonText(at('tv', false), FOR_YOU.reason), `New series, first aired ${day}`);
   assert.match(reasonText(at('anime', false), FOR_YOU.why), /^Its first episode aired on Dec 10/);
+});
+
+test('passedToBack: a refresh leads with picks not yet shown', () => {
+  const cards = ['a', 'b', 'c', 'd'].map(key => ({ key }));
+  assert.deepEqual(passedToBack(cards, new Set(['a', 'c'])).map(c => c.key), ['b', 'd', 'a', 'c']);
+  // Nothing shown yet, or everything shown: the order stands.
+  assert.equal(passedToBack(cards, new Set()), cards);
+  assert.deepEqual(passedToBack(cards, new Set(['a', 'b', 'c', 'd'])).map(c => c.key), ['a', 'b', 'c', 'd']);
 });

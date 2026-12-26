@@ -10,6 +10,8 @@ import { onUpgradeSheetGateHit, onUpgradeSheetGateViewed } from '@plot/core/upgr
 import { premiumTrialPromptTriggerForImport, requestPremiumTrialPrompt } from '@plot/core/premiumTrialPrompt.js';
 import { secureSessionStorage } from './secureStorage';
 import { initAnalytics, track, EVENTS } from './analytics';
+import { FOR_YOU } from '@plot/core/copy/forYou.js';
+import { confirmDone } from './feedback';
 
 initAnalytics();
 onUpgradeSheetGateHit((feature) => track(EVENTS.PREMIUM_GATE_HIT, { feature }));
@@ -58,6 +60,10 @@ configure({
   onWatchlistSave: ({ tmdb_id, media_type, source }) => {
     track(EVENTS.WATCHLIST_SAVED, { tmdb_id, media_type, source, already_saved: false });
     if (source === 'onboarding') return;
+    // Every new save says so, from the one place they all pass through. For You
+    // has its own "Saved · Undo" line on the card, and a status move names the
+    // move instead (TitleStageB.tsx).
+    if (source !== 'for_you' && source !== 'title_status') confirmDone(FOR_YOU.savedToast);
     notifyPendingWatchQueued({ tmdb_id, media_type, source });
   },
   onWatchlistRemove: ({ tmdb_id, media_type, source }) =>

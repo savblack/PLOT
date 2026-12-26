@@ -380,6 +380,8 @@ export const EVENTS = Object.freeze({
   //   the New chip. Not sent for the chip a link opened with.
   FOR_YOU_VIEWED: 'for_you_viewed',
   FOR_YOU_FILTER_CHANGED: 'for_you_filter_changed',
+  // Pull down on For You for new picks (iPhone). { filter, passed: how many picks were shown before it }.
+  FOR_YOU_REFRESHED: 'for_you_refreshed',
   FOR_YOU_DISMISSED: 'for_you_dismissed',
   FOR_YOU_LESS_ASKED: 'for_you_less_asked',
   FOR_YOU_PREMIUM_CONTROL_OPENED: 'for_you_premium_control_opened',

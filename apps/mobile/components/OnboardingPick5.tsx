@@ -37,7 +37,8 @@ import { useOnboardingFlow, type PickedTitle } from '../contexts/OnboardingFlowC
 import { useAppData } from '../contexts/AppDataContext';
 import { useImportStart } from '../hooks/useImportStart';
 import { TextLink } from './Button';
-import { IconCheck, IconChevronDown, IconChevronRight, IconPlus } from './icons';
+import { IconChevronDown, IconChevronRight } from './icons';
+import Icon from './Icon';
 import ImportSourceLanes, { ImportPill } from './ImportSourceLanes';
 import ImportSourceSheet from './ImportSourceSheet';
 import SearchField from './SearchField';
@@ -279,9 +280,8 @@ export default function OnboardingPick5() {
             <Text style={[styles.kind, !img && styles.kindBare]}>{kind.toUpperCase()}</Text>
           </View>
           <View style={styles.badge}>
-            {status
-              ? <IconCheck size={18} color={colors.onAccentFill} strokeWidth={2.25} />
-              : <IconPlus size={18} color={colors.onAccentFill} strokeWidth={2.25} />}
+            {/* The same bookmark as every other save in the app, outline then solid. */}
+            <Icon name="bookmark" size={18} color={colors.onAccentFill} filled={!!status} strokeWidth={2.25} />
           </View>
         </TouchableOpacity>
         <Text style={styles.caption} numberOfLines={1}>{P.caption(label, kind)}</Text>

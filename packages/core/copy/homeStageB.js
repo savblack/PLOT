@@ -152,7 +152,8 @@ export const HOME_STAGE_B = {
     releasedThisDay: (year) => `Released this day in ${year}.`,
     topTv: { title: 'Top TV right now', sub: 'The shows everyone is watching' },
     cinema: { title: 'Movies of the moment', sub: 'The films everyone is talking about' },
-    weekly: { title: 'Top 20 this week', sub: 'Worldwide, ranked' },
+    // Renamed from "Top 20 this week / Worldwide, ranked" (Savannah, 26 Dec 2026).
+    weekly: { title: 'Global Top 20', sub: 'This week worldwide' },
     streaming: { title: 'Now on streaming', sub: 'Just left cinemas, now to rent or buy' },
     anticipated: { title: 'Most anticipated', sub: 'Coming soon' },
     captions: { tv: 'TV', movie: 'Movie', rentOrBuy: 'Movie · Rent or buy', comingSoon: 'Movie · Coming soon' },

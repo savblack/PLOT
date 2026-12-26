@@ -433,7 +433,8 @@ function ResultRow({ row, text, busy, onOpen, onToggleSave, styles, colors }: {
           accessibilityState={{ selected: row.status === 'want', disabled: busy }}
           accessibilityLabel={row.status === 'want' ? S.unsave(text.title) : S.save(text.title)}
         >
-          <Icon name="bookmark" size={14} color={colors.textPrimary} filled={row.status === 'want'} />
+          {/* No bookmark on a Want to watch button; a tick once it is saved (Savannah, 26 Dec 2026). */}
+          {row.status === 'want' ? <Icon name="check" size={14} color={colors.textPrimary} strokeWidth={2.25} /> : null}
           <Text style={styles.statusText} numberOfLines={1}>{S.want}</Text>
         </TouchableOpacity>
       )}

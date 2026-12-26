@@ -173,8 +173,8 @@ export type ShelfTile = {
   posterPath?: string | null;
   /** A whole image address, used instead of posterPath (a book or game cover). */
   artUri?: string | null;
-  /** The label on the poster's top left: "TV", "MOVIE", "#1". */
-  label: string;
+  /** A rank on the poster's top left: "#1". Left off for everything else. */
+  label?: string;
   /** The grey line under the title. */
   caption: string;
   onOpen: () => void;
@@ -211,7 +211,7 @@ export function PosterShelf({ title, sub, tiles, onSeeAll, seeAllLabel }: {
               <View style={styles.poster}>
                 {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
                 <LinearGradient colors={POSTER_SCRIM} locations={[0, 0.4, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
-                <Text style={styles.posterLabel} numberOfLines={1}>{tile.label.toUpperCase()}</Text>
+                {tile.label ? <Text style={styles.posterLabel} numberOfLines={1}>{tile.label.toUpperCase()}</Text> : null}
                 <Text style={styles.posterTitle} numberOfLines={2}>{tile.title}</Text>
               </View>
               <Text style={styles.tileTitle} numberOfLines={1}>{tile.title}</Text>
@@ -254,19 +254,27 @@ export function PlatformChartCard({ platforms, onOpen }: { platforms: ChartPlatf
             return (
               <TouchableOpacity key={p.key} style={styles.platform} activeOpacity={0.75} onPress={() => setPick(i)} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={p.name}>
                 <View style={[styles.platformDot, on && styles.platformDotOn]}>
-                  {logo ? <Image source={{ uri: logo }} style={styles.platformLogo} resizeMode="contain" /> : <Text style={styles.platformInitial}>{p.name.charAt(0)}</Text>}
+                  {logo ? <Image source={{ uri: logo }} style={styles.platformLogo} resizeMode="cover" /> : <Text style={styles.platformInitial}>{p.name.charAt(0)}</Text>}
                 </View>
                 <Text style={[styles.platformName, on && styles.platformNameOn]} numberOfLines={1}>{p.name.replace('Amazon ', '').replace(' Video', '').replace(' Plus', '+')}</Text>
               </TouchableOpacity>
             );
           })}
         </ScrollView>
-        <View style={styles.segment} accessibilityRole="tablist">
-          {(['tv', 'movies'] as const).map(k => (
-            <TouchableOpacity key={k} style={[styles.segmentBtn, effective === k && styles.segmentBtnOn]} activeOpacity={0.75} onPress={() => setKind(k)} accessibilityRole="tab" accessibilityState={{ selected: effective === k }}>
-              <Text style={[styles.segmentText, effective === k && styles.segmentTextOn]}>{k === 'tv' ? P.charts.tv : P.charts.movies}</Text>
-            </TouchableOpacity>
-          ))}
+        {/* TV or Movies: two words with a line under the one that is on, the same
+            tabs as the top of Home and For You. A kind this platform has no chart
+            for is dimmed and cannot be picked. */}
+        <View style={styles.kinds} accessibilityRole="tablist">
+          {(['tv', 'movies'] as const).map(k => {
+            const on = effective === k;
+            const none = platform[k].length === 0;
+            return (
+              <TouchableOpacity key={k} style={[styles.kind, none && styles.kindNone]} activeOpacity={0.75} onPress={() => setKind(k)} disabled={none} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} accessibilityRole="tab" accessibilityState={{ selected: on, disabled: none }}>
+                <Text style={[styles.kindText, on && styles.kindTextOn]}>{k === 'tv' ? P.charts.tv : P.charts.movies}</Text>
+                <View style={[styles.kindLine, on && styles.kindLineOn]} />
+              </TouchableOpacity>
+            );
+          })}
         </View>
         <View style={styles.chartRows}>
           {rows.map((row, i) => {
@@ -345,17 +353,21 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   chart: { gap: spacing.md, padding: spacing.lg, borderWidth: 1, borderColor: colors.border, borderRadius: 24, backgroundColor: colors.surface },
   chartPlatforms: { gap: spacing.md },
   platform: { alignItems: 'center', gap: 6, width: 64 },
-  platformDot: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: colors.surfaceRaised, borderWidth: 2, borderColor: 'transparent' },
+  // A rounded square, the shape of the services' own app icons (it was a circle: Savannah, 26 Dec 2026).
+  platformDot: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: colors.surfaceRaised, borderWidth: 2, borderColor: 'transparent' },
   platformDotOn: { borderColor: colors.accentText },
-  platformLogo: { width: 32, height: 32, borderRadius: 8 },
+  // The service's own square mark fills the square.
+  platformLogo: { width: '100%', height: '100%' },
   platformInitial: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.textSecondary },
   platformName: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
   platformNameOn: { fontFamily: fontFamily.sansBold, color: colors.textPrimary },
-  segment: { flexDirection: 'row', padding: 4, borderRadius: radii.pill, backgroundColor: colors.surfaceRaised },
-  segmentBtn: { flex: 1, minHeight: 36, alignItems: 'center', justifyContent: 'center', borderRadius: radii.pill },
-  segmentBtnOn: { backgroundColor: colors.surface },
-  segmentText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.md, lineHeight: 22, color: colors.textMuted },
-  segmentTextOn: { fontFamily: fontFamily.sansBold, color: colors.textPrimary },
+  kinds: { flexDirection: 'row', gap: spacing.xl, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  kind: { minHeight: 40, justifyContent: 'flex-end', gap: 6 },
+  kindNone: { opacity: 0.4 },
+  kindText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.md, lineHeight: 22, color: colors.textMuted },
+  kindTextOn: { fontFamily: fontFamily.sansBold, color: colors.textPrimary },
+  kindLine: { height: 2, borderRadius: 1, backgroundColor: 'transparent' },
+  kindLineOn: { backgroundColor: colors.accentText },
   chartRows: { gap: spacing.sm },
   chartRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 64 },
   chartRank: { width: 22, textAlign: 'center', fontFamily: fontFamily.displaySemi, fontSize: 20, lineHeight: 24, color: colors.textMuted },

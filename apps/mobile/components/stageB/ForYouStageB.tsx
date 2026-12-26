@@ -268,6 +268,8 @@ export default function ForYouStageB({ initialFilter = null }: { initialFilter?:
         onNext={hasNext ? next : undefined}
         onPrevious={hasPrevious ? previous : undefined}
         nextLabel={F.nextLabel}
+        onRefresh={feed.refresh}
+        refreshLabel={F.refreshHint}
       >
         {state.seen && !state.hidden ? <RateBox feed={feed} title={title} styles={styles} /> : state.hidden ? <HiddenBox feed={feed} title={title} styles={styles} /> : undefined}
       </FeedCard>

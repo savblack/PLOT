@@ -58,8 +58,8 @@ import { CUSTOM_LOOKS_ENABLED, TALENT_PAGES_ENABLED } from '@plot/core/features.
 import { ARTWORK } from '@plot/core/copy/artwork.js';
 import {
   episodeTickPlan, splitTitleOffers, titleCast, titleDetailRows, titleEpisodeRows, titleFacts, titleInTheaters,
-  titleOpeningSeason, titleSeasonNumbers, titleStageBKind, titleStatus, titleTrailerKey,
-  type TitleEpisodeRow, type TitleOffer,
+  titleOpeningSeason, titleSeasonNumbers, titleStageBKind, titleStatus, titleStatusChoices, titleTrailerKey,
+  type TitleEpisodeRow, type TitleOffer, type TitleStatusChoice,
 } from '@plot/core/titleStageB.js';
 import { TITLE_STAGE_B } from '@plot/core/copy/titleStageB.js';
 import { MEDIA_PANEL } from '@plot/core/copy/mediaPanel.js';
@@ -79,6 +79,7 @@ import BottomSheet from '../BottomSheet';
 import Button, { TextLink } from '../Button';
 import ComposeSheet from '../ComposeSheet';
 import { chooseAction } from '../../lib/actionSheet';
+import { confirmDone } from '../../lib/feedback';
 import EpisodeAlertsCard from '../EpisodeAlertsCard';
 import { EpisodeAlertsPromptToast } from '../EpisodeAlertsPrompt';
 import { EpisodeRatingsPageSheet, hasEpisodeRatings } from '../EpisodeRatingsSheet';
@@ -291,12 +292,6 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
     return { ok: true };
   });
 
-  const startWatching = () => run(() => moveSavedShowToWatching({
-    startWatching: () => watching.startWatching({ ...item, media_type: 'tv' }),
-    removeFromSaved: () => (inList ? watchlist.removeFromList(itemId) : Promise.resolve(true)),
-    rollbackWatching: () => watching.stopWatching(itemId),
-  }));
-
   const logWatched = async (dnf: boolean): Promise<Result> => {
     const result: Result = await markMediaAsWatched({
       logWatched: () => history.logWatched(item, { dnf, watchedAt: defaultWatchedAt }),
@@ -320,6 +315,52 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
     return cleared ? { ok: true } : { ok: false, error: MEDIA_PANEL.couldNotClearWatchStatus };
   });
 
+  // The "Watch status" menu: every other status is one tap away, so a status
+  // can be changed after it is picked (which statuses, in what order, is
+  // core's titleStatusChoices). Each move is made of the same saves the
+  // buttons already used.
+  const moveTo = async (choice: Exclude<TitleStatusChoice, 'clear'>): Promise<Result> => {
+    const failed: Result = { ok: false, error: T.statusError };
+    if (choice === 'watched' || choice === 'dnf') {
+      // Watched and "didn't finish" are one history row: switching between them rewrites its flag.
+      if (!watchedEntry) return logWatched(choice === 'dnf');
+      const ok = await history.updateEntry(itemId, {
+        rating: watchedEntry.rating || null, note: watchedEntry.note || null, dnf: choice === 'dnf',
+        watched_at: String(watchedEntry.watched_at || defaultWatchedAt).slice(0, 10),
+      }, itemType);
+      return ok ? { ok: true } : failed;
+    }
+    // Back to watching or to saved: the watched row goes first, since watched wins over both.
+    if (watched && !await history.removeEntry(itemId, itemType)) return failed;
+    if (choice === 'watching') {
+      return moveSavedShowToWatching({
+        startWatching: () => watching.startWatching({ ...item, media_type: 'tv' }),
+        removeFromSaved: () => (inList ? watchlist.removeFromList(itemId) : Promise.resolve(true)),
+        rollbackWatching: () => watching.stopWatching(itemId),
+      });
+    }
+    if (isWatching && !await watching.stopWatching(itemId)) return failed;
+    if (!inList && !await watchlist.addToList(item, { source: 'title_status' })) return failed;
+    return { ok: true };
+  };
+  const statusChoices = titleStatusChoices({ status, isMovie, readOnly: !!screenReadOnly });
+  const STATUS_LABELS: Record<TitleStatusChoice, string> = { want: T.want, watching: T.watching, watched: T.watched, dnf: T.didntFinish, clear: T.clearStatus };
+  const openStatusMenu = async () => {
+    const picked = await chooseAction({
+      title: T.watchStatus,
+      options: statusChoices.map(choice => ({ label: STATUS_LABELS[choice], destructive: choice === 'clear' })),
+    });
+    const choice = picked == null ? null : statusChoices[picked];
+    if (!choice) return;
+    // Clear offers its own Undo toast, so it needs no second line.
+    if (choice === 'clear') { void clearStatus(); return; }
+    void run(async () => {
+      const result = await moveTo(choice);
+      if (result.ok) confirmDone(T.statusNotice[choice]);
+      return result;
+    });
+  };
+
   // Rating and review rewrite the watched entry's own fields, as MediaPanel's foot bar does.
   const saveEntry = async ({ rating, note }: { rating: number | null; note: string | null }) => !!await history.updateEntry(itemId, {
     rating, note, dnf: !!watchedEntry?.dnf, watched_at: String(watchedEntry?.watched_at || defaultWatchedAt).slice(0, 10),
@@ -333,6 +374,7 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
     setReview({ open: true, saving: true, error: '' });
     const ok = await saveEntry({ rating: watchedEntry?.rating || null, note: text.trim() || null });
     setReview(ok ? { open: false, saving: false, error: '' } : { open: true, saving: false, error: T.reviewError });
+    if (ok && text.trim()) confirmDone(T.reviewSaved);
   };
 
   // The private note: its own table, for any title, watched or not. Only its
@@ -450,15 +492,12 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
   const menu: MenuItem[] = [];
   // Read-only on their free plan: nothing that adds, only what takes away.
   if (!screenReadOnly) menu.push({ label: T.addToList, run: () => { setListError(''); setListsOpen(true); } });
-  // A show can be marked watched without being started first.
-  if (!isMovie && !screenReadOnly && (status === 'none' || status === 'want')) menu.push({ label: T.markWatched, run: () => { void run(() => logWatched(false)); } });
   // A saved title's "Want to watch" button is hidden once it is being watched or is watched.
   if (inList && status !== 'want') menu.push({ label: T.removeFromWatchlist, run: () => { void watchlist.removeFromList(itemId, { undo: true }); } });
   // Custom artwork: Premium, or the paywall where a Free viewer may be shown one.
   if (CUSTOM_LOOKS_ENABLED && userId && (premium || canUpgradeArtwork)) {
     menu.push({ label: ARTWORK.customize, run: () => { if (premium) setArtworkOpen(true); else setArtworkUpgrade(true); } });
   }
-  if (status === 'watching' || status === 'watched' || status === 'dnf') menu.push({ label: T.clearStatus, destructive: true, run: () => { void clearStatus(); } });
   const openMenu = async () => {
     // The system action sheet, which brings its own Cancel (the hand-drawn
     // dialog showed two: one in its header and one under the list).
@@ -534,13 +573,16 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
                 busy,
                 error: statusError,
                 rating: watchedEntry?.rating || 0,
-                hasReview: !!watchedEntry?.note,
+                review: watchedEntry?.note || '',
                 // While the notes are still loading there is no button: it would say "Add" over a note that exists.
                 note: userId && !privateNotes.loading && !privateNotes.error ? noteEditor.note : null,
                 onToggleWant: toggleWant,
-                onStart: startWatching,
-                onMarkWatched: () => { void run(() => logWatched(false)); },
-                onDidntFinish: () => { void run(() => logWatched(true)); },
+                onMarkWatched: () => { void run(async () => {
+                  const result = await logWatched(false);
+                  if (result.ok) confirmDone(T.statusNotice.watched);
+                  return result;
+                }); },
+                onStatus: statusChoices.length > 0 ? () => { void openStatusMenu(); } : null,
                 onRate: rate,
                 onReview: () => setReview({ open: true, saving: false, error: '' }),
                 onNote: noteEditor.begin,
@@ -548,6 +590,15 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
               styles={styles}
               colors={colors}
             />
+            {/* What it is, then where to watch it, then (for a show) where you are in it.
+                The trailer, cast and facts come after: they are for reading, not doing
+                (Savannah, 26 Dec 2026: the page's order did not say what mattered). */}
+            {genres.length > 0 ? (
+              <View style={styles.tags}>
+                {genres.map(genre => <View key={genre} style={styles.tag}><Text style={styles.tagText} numberOfLines={1}>{genre}</Text></View>)}
+              </View>
+            ) : null}
+            {details?.overview ? <Text style={styles.overview}>{details.overview}</Text> : null}
             <WhereToWatch
               watch={{
                 ...offers,
@@ -561,15 +612,6 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
               styles={styles}
               colors={colors}
             />
-            {genres.length > 0 ? (
-              <View style={styles.tags}>
-                {genres.map(genre => <View key={genre} style={styles.tag}><Text style={styles.tagText} numberOfLines={1}>{genre}</Text></View>)}
-              </View>
-            ) : null}
-            {details?.overview ? <Text style={styles.overview}>{details.overview}</Text> : null}
-            {trailerKey ? <Trailer videoKey={trailerKey} backdrop={backdropUrl(backdropPath, 'w780')} styles={styles} colors={colors} /> : null}
-            <CastRow cast={titleCast(details)} styles={styles} people={detailPeople} />
-            {detailRows.length > 0 ? <DetailsTable rows={detailRows} styles={styles} people={detailPeople} /> : null}
             {isMovie || season == null ? null : (
               <Episodes
                 episodes={{
@@ -598,6 +640,9 @@ function TitlePage({ itemId, itemType, onClose, styles }: Props & { styles: Styl
                 that is saved, a show that is saved or being watched. Both are free. */}
             {isMovie && inList && details ? <StreamingAlertsCard movie={{ id: itemId, title: name }} /> : null}
             {showDetails && (inList || isWatching) ? <EpisodeAlertsCard show={{ ...showDetails, id: itemId, name }} /> : null}
+            {trailerKey ? <Trailer videoKey={trailerKey} backdrop={backdropUrl(backdropPath, 'w780')} styles={styles} colors={colors} /> : null}
+            <CastRow cast={titleCast(details)} styles={styles} people={detailPeople} />
+            {detailRows.length > 0 ? <DetailsTable rows={detailRows} styles={styles} people={detailPeople} /> : null}
             {similar.length > 0 ? (
               <Similar
                 similar={{

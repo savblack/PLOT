@@ -3,10 +3,10 @@ import { StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
 import { useTheme } from '../../contexts/ThemeContext';
-import { spacing, palettes, stageBGlass } from '../../lib/tokens';
+import { palettes, stageBGlass } from '../../lib/tokens';
 import { STAGE_B_NAV_ITEMS } from '@plot/core/navigation.js';
 import Icon from '../../components/Icon';
-import { TAB_BAR_HEIGHT, tabBarBottom } from '../../lib/tabBar';
+import { TAB_BAR_HEIGHT, TAB_BAR_INSET, tabBarBottom } from '../../lib/tabBar';
 import AppIconEntitlement from '../../components/AppIconEntitlement';
 
 // The tab bar's glass. The ultra-thin material
@@ -75,7 +75,7 @@ function StageBTabsLayout() {
           // A floating glass pill, narrower now that there are no words.
           tabBarStyle: {
             position: 'absolute',
-            marginHorizontal: spacing.xxl,
+            marginHorizontal: TAB_BAR_INSET,
             bottom: tabBarBottom(insets.bottom),
             height: TAB_BAR_HEIGHT,
             // The navigator adds the home-indicator inset as padding inside the bar;
