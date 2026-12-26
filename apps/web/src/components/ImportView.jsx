@@ -656,7 +656,7 @@ function AccountImportView() {
                   {connectionResult.kind === 'sync'
                     ? traktSyncSummary(connectionResult)
                     : platform.id === 'simkl'
-                      ? IMPORT_VIEW.simklSyncedSummary(connectionResult.importedCount || 0, connectionResult.alreadyCount || 0, connectionResult.pushedCount || 0)
+                      ? IMPORT_VIEW.simklSyncedSummary(connectionResult.importedCount || 0, connectionResult.alreadyCount || 0)
                       : IMPORT_VIEW.importedSummary(connectionResult.importedCount || 0, connectionResult.alreadyCount || 0)}
                 </div>
               ) : null}

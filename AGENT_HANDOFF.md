@@ -1,35 +1,49 @@
-# Handoff: Simkl import only counts titles that were watched
+# Handoff: Plot follows Simkl (import only, automatic sync for Premium)
 
-**In plain words:** Simkl now has an app that pulls a person's Netflix and Crunchyroll watches into Simkl. Plot already connects to Simkl, so those watches can reach Plot. Before leaning on that, this branch fixes a mistake in Plot's Simkl import: titles a person only planned to watch, or gave up on, were being saved in Plot as watched. Nothing is merged or live. Savannah needs to decide whether the later steps (below) go ahead and whether sync-on-open is free or Premium.
+**In plain words:** Simkl now has an app that pulls a person's Netflix and Crunchyroll watches into Simkl. Plot already connects to Simkl, so those watches can reach Plot. This branch makes Plot's Simkl connection correct and simple: it only brings Simkl's watches in, it no longer copies Plot's history back into the person's Simkl account, it stops counting "plan to watch" and "dropped" titles as watched, and Premium accounts get automatic sync (Plot checks Simkl when it opens). Nothing is merged or live. Savannah needs to say when to open the pull request.
 
-- **Status:** paused (unfinished: only step 1 of 5 is done)
-- **Goal:** make Plot keep up with Simkl correctly, then by itself
+- **Status:** paused (built and checked; no pull request yet)
+- **Goal:** Plot keeps up with Simkl, correctly, and by itself for Premium
 - **Owner:** Claude Code thread, for Savannah
 - **Branch:** `bb/integrate-with-simkl-api-thr_qtvcqr86vw` (bb harness worktree, not under the main checkout)
 - **Last updated:** 2026-12-26
 
-## Done
-- `supabase/functions/_shared/simklSync.js`: `simklEntryWasWatched()` reads Simkl's `status`. completed = watched; watching/hold = watched only with a watch date; plantowatch/dropped = never; no status = only with a watch date.
-- `apps/web/tests/unit/simklSync.test.js`: test for each status.
-- Evidence for the bug: Simkl's all-items reference shows a `dropped` movie with `last_watched_at: null` in the same answer Plot reads (https://api.simkl.org/api-reference/simkl/get-all-items). Found by reading code and docs, not by a live account.
+## Decisions (Savannah, 2026-12-26)
+- Sync when Plot opens is **Premium**, and it is called **"Automatic sync"**.
+- Plot **stops sending history to Simkl**.
+- No line naming Netflix or Crunchyroll. A broken Netflix link is Simkl's promise, not Plot's.
 
-## Checks
-- `pnpm run check`: pass. `pnpm run test:unit`: pass. `pnpm run edge:check`: pass (36 functions).
-- Not done: no real Simkl account round trip.
+## Decisions made by the agent (reversible, say if you want them changed)
+- **No on/off switch.** A Premium account with Simkl connected has automatic sync. A switch needs a new database column (a production migration), so it was left out.
+- Automatic sync runs at most once every 15 minutes per account (`SIMKL_AUTO_SYNC_MIN_MS`, held equal in core and the edge function).
+- On iPhone a Free account gets the system confirm, then the Premium section of Settings (the same path the existing automatic-import gate uses). Web opens the upgrade sheet (new reason `simklAutoSync`).
+- `packages/core/tests/unit/upgradeSheet.test.js` forbade the word "automatic" in every upgrade sheet. It now allows it for the Simkl sheet only; Plex and Trakt stay held to the old rule.
+
+## Done
+- `supabase/functions/_shared/simklSync.js`: `simklEntryWasWatched()` (status rule), `simklAutoSyncDue()`; `buildSimklHistoryBody` removed.
+- `supabase/functions/simkl-sync/index.ts`: `pushToSimkl` removed; new `auto-sync` action, refused with `premium_required` unless `is_premium`; it never changes the connection's status or error.
+- `packages/core/simklSync.js`: `runSimklAutoSync`, `useSimklAutoSync` (on open and on return to screen, never a timer). Mounted in `apps/web/src/components/AppShell.jsx` and `apps/mobile/contexts/AppDataContext.tsx`.
+- Copy: `packages/core/copy/importView.js`, `settingsView.js` (`sources.simklAuto*`, `integrations.simklBlurb`), `plansPage.js` (`upgradeSheet.reasons.simklAutoSync`).
+- Settings row "Automatic sync" in the Simkl source on web and iPhone.
+- Analytics: `simkl_synced` now carries `trigger: manual | automatic` and no `pushed`; gate feature `simkl_auto_sync`. `docs/analytics/README.md` and `docs/premium/features-to-build.md` updated.
+- `supabase/functions/_shared/importEngine.generated.js` regenerated (`pnpm run import-engine`) because core copy changed.
+
+## Checks (all on this branch's working tree)
+- `pnpm run check`: pass. `pnpm run test:unit`: pass (822 + 2353 + 159). `pnpm run edge:check`: pass (36 functions).
+- `pnpm --filter @plot/mobile run typecheck`: pass. `pnpm run copy:check`, `pnpm run core:check`: pass.
+- Playwright `tests/smoke/trakt-sync.spec.js` and `history-import-sources.spec.js`: 8 passed.
+- **Not done:** no round trip with a real Simkl account; nothing run on a real iPhone; the Premium row was not looked at in a browser by a person (the smoke test covers the Free row).
 
 ## Next action
-Savannah's call on each, none started:
-1. Plan-to-watch titles go to Plot's watchlist (no import writes the watchlist today, so this is new work, not a tweak).
-2. Sync when Plot opens (check `/sync/activities`, one request). **Decided by Savannah, 2026-12-26: Premium.** Fit it to the existing Premium switch "Keep importing new watches" (`SETTINGS_VIEW.integrations.automaticLabel`), not a new control. Not started: she also wants the Simkl feature reworded and repositioned first, and has not yet approved the proposed wording.
-3. Read Simkl's separate `anime` bucket (Crunchyroll watches land there; Plot skips it).
-4. Send only new titles back to Simkl; today every sync re-sends the whole history.
-5. Copy: "Plot keeps up with Simkl", never "Plot tracks your Netflix".
+1. Before the pull request: a different agent reads the diff (this touches a Premium gate), then `/unslop` the title and body, open as draft.
+2. After merge, watch `.github/workflows/supabase-deploy.yml`: it redeploys `simkl-sync`.
+
+## Not started (need Savannah's yes)
+- Plan-to-watch titles into Plot's watchlist (no import writes the watchlist today).
+- Read Simkl's separate `anime` bucket (Crunchyroll watches land there; Plot skips it).
+- Clean up titles already wrongly imported as watched for existing Simkl users (real user data).
+- An on/off switch for automatic sync (needs a migration).
 
 ## Open questions
-- Is Plot's Simkl app on Simkl's new sign-in system (AUTH V2)? Old-system apps are expected to stop around April 2027. The code uses PKCE and refresh tokens, which looks like V2, unconfirmed. Simkl developer settings would show it.
-- Titles already wrongly imported as watched for existing Simkl users are not cleaned up here. That would touch real user data and needs Savannah's yes.
-
-## Approvals
-- Given: start on the status fix (implied by the conversation, 2026-12-26).
-- Given: sync-on-open is Premium (Savannah, 2026-12-26).
-- Still needed: the new Simkl wording and whether Plot keeps sending history back to Simkl; steps 1 to 5 above; any cleanup of existing rows; opening a pull request.
+- Is Plot's Simkl app on Simkl's new sign-in system (AUTH V2)? Old-system apps are expected to stop around April 2027. The code uses PKCE and refresh tokens, which looks like V2, unconfirmed.
+- Plot still asks Simkl for write permission (`scope: 'media:write'`) when connecting, though it no longer writes. Asking for read-only needs Simkl's scope names confirmed first.

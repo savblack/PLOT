@@ -1,6 +1,7 @@
 import { usePrivateNotes } from '@plot/core/usePrivateNotes.js';
 import { ArtworkProvider } from '@plot/core/useUserArtwork.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
+import { useSimklAutoSync } from '@plot/core/simklSync.js';
 import { useFreePlan } from '@plot/core/useFreePlan.js';
 import { premiumExtrasOn, premiumExtrasStatus, screenReadOnly as isScreenReadOnly, type FreePlan, type PremiumExtrasStatus, type TypeAccess } from '@plot/core/freeType.js';
 /**
@@ -19,6 +20,7 @@ import { shouldRecheckAccountSession, useAccountSession } from '@plot/core/accou
 import { useAccountValue } from '@plot/core/useAccountValue.js';
 import { premiumTrialPromptKey, PREMIUM_TRIAL_PROMPT_SEEN } from '@plot/core/premiumTrialPrompt.js';
 import { readStorage } from '../lib/storage';
+import { track } from '../lib/analytics';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useWatchlist } from '../hooks/useWatchlist';
 import { useWatching } from '../hooks/useWatching';
@@ -121,6 +123,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     }));
     return () => setRemovalAsker(null);
   }, [screenReadOnly]);
+  // Premium: bring new Simkl watches in when Plot opens or comes back on screen.
+  useSimklAutoSync({ userId, isPremium: !!profile && profile.id === userId && isPremiumProfile(profile), track });
   const watchlist   = useWatchlist(userId);
   const privateNotes = usePrivateNotes(userId);
   const watching    = useWatching(userId);

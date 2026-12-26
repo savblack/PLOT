@@ -117,7 +117,7 @@ function HistoryRow({ job, current, onFinish, onRetry, onCancel }) {
   );
 }
 
-function SourceDetail({ src, integration, jobs, current, connection, tracking, start, premium, onClose, onImport, onRemove, onFinish, onCancel, onPremiumGate, readOnly = false }) {
+function SourceDetail({ src, integration, jobs, current, connection, tracking, start, premium, onClose, onImport, onRemove, onFinish, onCancel, onPremiumGate, onSimklAutoSyncGate, readOnly = false }) {
   const status = statusFor({ src, integration, jobs, current, connection, trackingEnabled: tracking.enabled });
   const reviews = (tracking.reviews || []).filter(review => review.payload?.event?.source === src.id);
   const sourceJobs = jobs.filter(job => job.status !== 'cancelled' || job.id === current?.id);
@@ -166,6 +166,19 @@ function SourceDetail({ src, integration, jobs, current, connection, tracking, s
             <div className="ss-row ss-row--switch">
               <div className="ss-row-text"><b>{T.automaticLabel}</b><span>{T.automaticHint(src.name)}</span></div>
               <SettingsSwitch label={T.automaticLabel} checked={!!connection?.automatic_enabled} disabled={tracking.busy} onChange={toggleAutomatic} saves />
+            </div>
+          </div>
+        )}
+        {/* Simkl's automatic sync: on for a Premium account, with no switch
+            (it runs when Plot opens, @plot/core/simklSync.js). A Free account
+            sees what it is and the way to Premium. */}
+        {connected && src.id === 'simkl' && !readOnly && (
+          <div className="ss-card">
+            <div className="ss-row ss-row--switch">
+              <div className="ss-row-text"><b>{T.simklAutoLabel}</b><span>{premium.isPremium ? T.simklAutoOnHint : T.simklAutoPremiumHint}</span></div>
+              {premium.isPremium
+                ? <Chip kind="ok">{T.simklAutoOn}</Chip>
+                : <button type="button" className="btn btn-secondary btn-sm" onClick={onSimklAutoSyncGate}>{SETTINGS_VIEW.premium.upgradeButton}</button>}
             </div>
           </div>
         )}
@@ -231,10 +244,11 @@ function SourceDetail({ src, integration, jobs, current, connection, tracking, s
 }
 
 /**
- * @param {{ userId: string | null | undefined, premium: { isPremium: boolean }, showConfirm: (opts: any) => void, onPremiumGate: () => void }} props
+ * @param {{ userId: string | null | undefined, premium: { isPremium: boolean }, showConfirm: (opts: any) => void, onPremiumGate: () => void, onSimklAutoSyncGate: () => void }} props
  *   onPremiumGate: a Free viewer turned on automatic imports; the parent opens the upgrade sheet.
+ *   onSimklAutoSyncGate: a Free viewer pressed Upgrade beside Simkl's automatic sync.
  */
-export default function SettingsSources({ userId, premium, showConfirm, onPremiumGate }) {
+export default function SettingsSources({ userId, premium, showConfirm, onPremiumGate, onSimklAutoSyncGate }) {
   const navigate = useNavigate();
   // Movies and TV read-only on their free plan (App.jsx): no new imports.
   const readOnly = useApp()?.screenReadOnly === true;
@@ -389,6 +403,7 @@ export default function SettingsSources({ userId, premium, showConfirm, onPremiu
           onFinish={finishJob}
           onCancel={cancelJob}
           onPremiumGate={onPremiumGate}
+          onSimklAutoSyncGate={onSimklAutoSyncGate}
           readOnly={readOnly}
         />
       )}

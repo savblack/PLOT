@@ -189,7 +189,7 @@ export const SETTINGS_VIEW = {
     traktName: 'Trakt',
     traktBlurb: 'Bring in your history and watchlist whenever you choose. Free.',
     simklName: 'Simkl',
-    simklBlurb: 'Manually exchange watch history with Simkl',
+    simklBlurb: 'Bring in what you’ve watched on Simkl whenever you choose. Free.',
     requestedAccessMessage: (name) => `Requested access: ${name}`,
     requested: 'Requested ✓',
     requestAccess: 'Request access',
@@ -344,6 +344,15 @@ export const SETTINGS_VIEW = {
     automaticHint: (name) => `Checks ${name} every day. Included with Premium.`,
     automaticNeedsPremium: 'Automatic imports are Premium',
     automaticNeedsPremiumMessage: 'Plot checks your account every day and brings new watches in by itself. One-off imports stay free.',
+    // Simkl's automatic sync (Premium, 26 Dec 2026). Not the switch above:
+    // that one belongs to the daily tracking jobs, which are off. This runs
+    // when Plot opens, has no switch, and is on for a Premium account.
+    simklAutoLabel: 'Automatic sync',
+    simklAutoOn: 'On',
+    simklAutoOnHint: 'Plot checks Simkl when you open it and brings in new watches. Included with Premium.',
+    simklAutoPremiumHint: 'Plot checks Simkl when you open it and brings in new watches. Part of Premium.',
+    simklAutoNeedsPremium: 'Automatic sync is part of Premium',
+    simklAutoNeedsPremiumMessage: 'Plot checks Simkl when you open it and brings in new watches by itself. Sync now stays free.',
     importHistory: 'Import history and watchlist',
     importFromProfile: 'Import from this profile',
     importNewerExport: 'Import a newer export',

@@ -640,6 +640,7 @@ the sheet stays silent for those and nothing is counted twice.
 | `themes` | A Premium theme, or the themes gallery |
 | `pins` | Pinning a Home shelf |
 | `people_alerts` | Following an actor or director |
+| `simkl_auto_sync` | Upgrade beside Simkl's automatic sync in Settings (web sheet). Since 26 Dec 2026 |
 | `season_alerts` | The whole-season-ready alert on a show |
 | `custom_artwork` | Customize artwork on a title |
 | `history_drilldown` | Retired 18 Dec 2026, when viewing stats became free. Older events only: a stat tile or the genre link on History |
@@ -856,9 +857,15 @@ per failed attempt, when the dialog stops waiting. Read it against
 
 "Sync now" on a connected account is not an import and sends no import
 events. Simkl's (on the import page and, from 25 Dec 2026, in Settings ›
-Connections on both apps) sends `simkl_synced` (`imported`, `pushed`) from each
+Connections on both apps) sends `simkl_synced` (`imported`, `trigger: manual`) from each
 app's `useSimklSync`, and `action_failed` with `action: integration_sync` and
-`source: simkl` when it fails. On the import page Simkl's one button is also
+`source: simkl` when it fails. From 26 Dec 2026 Plot sends nothing to Simkl, so
+`pushed` is no longer sent (older events carry it and have no `trigger`).
+Simkl's automatic sync (Premium, when Plot opens or comes back on screen, at
+most once every 15 minutes per account) sends the same `simkl_synced` with
+`trigger: automatic`, only when a sync ran, from `runSimklAutoSync` in
+`packages/core/simklSync.js`. A failure there sends the same `action_failed`
+and shows nothing. On the import page Simkl's one button is also
 its import, so a failure there sends `import_failed` too. Trakt's (free from
 24 Dec 2026, on the import page and in Settings › Connections on both apps)
 sends `trakt_synced` with `imported` (history rows added), `watchlist` (titles

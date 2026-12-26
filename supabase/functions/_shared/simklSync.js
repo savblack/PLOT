@@ -53,18 +53,19 @@ export function parseSimklHistory(movieResponse, showResponse) {
   ].filter(Boolean);
 }
 
-export function buildSimklHistoryBody(rows) {
-  const movies = [];
-  const shows = [];
-  for (const row of rows || []) {
-    const tmdbId = Number(row?.tmdb_id || 0);
-    if (!tmdbId) continue;
-    const item = {
-      ids: { tmdb: tmdbId },
-      ...(row.watched_at ? { watched_at: new Date(row.watched_at).toISOString() } : {}),
-    };
-    if (row.media_type === 'movie') movies.push(item);
-    if (row.media_type === 'tv') shows.push(item);
-  }
-  return { movies, shows };
+// Automatic sync runs when Plot opens or comes back on screen, which can be
+// many times an hour. One check per connection in this window is plenty: a
+// watch reaches Simkl first and nobody is waiting on this. The apps hold the
+// same window (SIMKL_AUTO_SYNC_MIN_MS in packages/core/simklSync.js) so they
+// rarely ask; this is the floor when two devices ask at once.
+export const SIMKL_AUTO_SYNC_MIN_MS = 15 * 60 * 1000;
+
+/**
+ * @param {string | null | undefined} lastSyncAt the connection's last_sync_at
+ * @param {number} now ms
+ * @returns {boolean} true when an automatic sync should run
+ */
+export function simklAutoSyncDue(lastSyncAt, now) {
+  const last = lastSyncAt ? Date.parse(lastSyncAt) : NaN;
+  return !Number.isFinite(last) || now - last >= SIMKL_AUTO_SYNC_MIN_MS;
 }

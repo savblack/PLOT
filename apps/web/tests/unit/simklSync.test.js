@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSimklHistoryBody, parseSimklHistory } from '../../../../supabase/functions/_shared/simklSync.js';
+import { parseSimklHistory, simklAutoSyncDue, SIMKL_AUTO_SYNC_MIN_MS } from '../../../../supabase/functions/_shared/simklSync.js';
 
 test('parseSimklHistory reads completed movies and shows with TMDB ids', () => {
   assert.deepEqual(parseSimklHistory({ movies: [{
@@ -49,14 +49,10 @@ test('parseSimklHistory leaves out titles the person has not watched', () => {
   assert.equal(parsed.find(item => item.tmdb_id === -5).watched_at, null);
 });
 
-test('buildSimklHistoryBody separates movies and shows without inventing ids', () => {
-  const body = buildSimklHistoryBody([
-    { tmdb_id: 329865, media_type: 'movie', watched_at: '2026-09-20' },
-    { tmdb_id: 95396, media_type: 'tv', watched_at: '2026-09-21' },
-    { tmdb_id: null, media_type: 'movie' },
-  ]);
-  assert.equal(body.movies[0].ids.tmdb, 329865);
-  assert.equal(body.shows[0].ids.tmdb, 95396);
-  assert.equal(body.movies.length, 1);
-  assert.equal(body.shows.length, 1);
+test('an automatic sync waits out the window since the last sync', () => {
+  const now = Date.parse('2026-12-26T12:00:00Z');
+  assert.equal(simklAutoSyncDue(null, now), true);
+  assert.equal(simklAutoSyncDue('not a date', now), true);
+  assert.equal(simklAutoSyncDue(new Date(now - SIMKL_AUTO_SYNC_MIN_MS + 1000).toISOString(), now), false);
+  assert.equal(simklAutoSyncDue(new Date(now - SIMKL_AUTO_SYNC_MIN_MS).toISOString(), now), true);
 });

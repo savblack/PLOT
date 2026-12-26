@@ -95,7 +95,7 @@ test('both import surfaces offer Letterboxd and IMDb and resolve IMDb title ids'
   }
 });
 
-test('Simkl is a configured manual two-way sync on both apps', () => {
+test('Simkl brings watches in on both apps and sends nothing back', () => {
   const edge = read('../../../../supabase/functions/simkl-sync/index.ts');
   const webImport = read('../../src/components/ImportView.jsx');
   const mobileImport = read('../../../mobile/components/ImportHistoryModal.tsx');
@@ -107,7 +107,10 @@ test('Simkl is a configured manual two-way sync on both apps', () => {
   const mobileHook = read('../../../mobile/hooks/useSimklSync.ts');
 
   assert.match(edge, /pullFromSimkl/);
-  assert.match(edge, /pushToSimkl/);
+  // Plot follows Simkl (26 Dec 2026): no history is sent to Simkl.
+  assert.doesNotMatch(edge, /pushToSimkl|\/sync\/history/);
+  // Automatic sync is Premium, refused by the function itself.
+  assert.match(edge, /action === 'auto-sync'[\s\S]*is_premium[\s\S]*premium_required/);
   assert.match(edge, /simkl_last_activity/);
   assert.match(edge, /date_from=/);
   assert.match(edge, /oauth2\/authorize/);

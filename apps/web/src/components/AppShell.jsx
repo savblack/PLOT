@@ -6,6 +6,8 @@ import { useNotifications } from '../hooks/useNotifications.js';
 import { APP_SHELL } from '../copy/appShell.js';
 import { SETTINGS_VIEW } from '../copy/settingsView.js';
 import { isPremiumProfile } from '@plot/core/premium.js';
+import { useSimklAutoSync } from '@plot/core/simklSync.js';
+import { track } from '../lib/analytics.js';
 import AccountMenu from './AccountMenu.jsx';
 import UpgradeSheet from './UpgradeSheet.jsx';
 import ConfirmModal from './ConfirmModal.jsx';
@@ -26,6 +28,8 @@ const PERSON_VIEW = /^person\/\d+$/;
 
 export default function AppShell({ currentView, navigateTo, children, profile, user, panelOpen }) {
   const navigate = useNavigate();
+  // Premium: bring new Simkl watches in when Plot opens or comes back on screen.
+  useSimklAutoSync({ userId: user?.id, isPremium: isPremiumProfile(profile), track });
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [showScrollTop, setShowScrollTop] = useState(false);
   const mainRef = useRef(null);
