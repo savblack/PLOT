@@ -17,6 +17,8 @@
 -- gate simply answers as it did before for a free account:
 --   * lists: every list stays, and stays editable; only a new one past five
 --     is refused (can_create_custom_list, the cap trigger, import_saved_list);
+--     every account, Premium included, now stops at 1000 lists (NEW, in the
+--     cap trigger: "unlimited" must not be a way to fill the database);
 --   * follows and season alerts: the rows stay; new ones are refused, and the
 --     alert sweeps skip the account (premium_extras_user_ids);
 --   * artwork: the rows stay; new ones and changes are refused, and the apps
@@ -33,7 +35,8 @@
 -- Whole-body redefinitions (docs/ops/migrations.md), each from the body live
 -- on Staging on 26 Dec 2026 (pg_get_functiondef), with one change marked NEW:
 --   * can_create_custom_list from 20260916140000, its only definition;
---   * enforce_custom_list_creation_cap from 20260916180000, its only definition;
+--   * enforce_custom_list_creation_cap from 20260916180000, its only definition
+--     (also gains the 1000-list ceiling);
 --   * import_saved_list from 20261221100100, its newest.
 -- Policies are changed with ALTER POLICY, which keeps their role and command;
 -- only WITH CHECK is restated, from the live text with is_premium() swapped.
@@ -53,11 +56,16 @@ as $$
     -- Asked straight over the API about someone else, answer false, as
     -- is_premium() does (20261214100100): one account must not learn
     -- another's plan. Inside other functions and policies it answers.
-    when p_user is not null
-      and coalesce(current_setting('request.path', true), '') ~ '(/rpc/premium_extras_on|/rpc/graphql|/rpc/resolve)$'
-      and not (coalesce(p_user = auth.uid(), false) or coalesce(auth.role() = 'service_role', false))
-      then false
-    else
+    -- The same nested CASE as is_premium(), not an AND chain: CASE fixes the
+    -- order, so auth.uid() and auth.role() are only read on the API route,
+    -- where the claims are set. Elsewhere (a trigger, a cron job, a service
+    -- call with empty claims) they would fail to parse (20260913100000).
+    when case
+      when p_user is null then true
+      when coalesce(current_setting('request.path', true), '') !~ '(/rpc/premium_extras_on|/rpc/graphql|/rpc/resolve)$' then true
+      else coalesce(p_user = auth.uid(), false)
+        or coalesce(auth.role() = 'service_role', false)
+    end then
       public.is_premium(p_user)
       or (
         coalesce(p_user, auth.uid()) is not null
@@ -68,6 +76,7 @@ as $$
         )
         and not public.free_trial_over(coalesce(p_user, auth.uid()))
       )
+    else false
   end;
 $$;
 
@@ -102,23 +111,34 @@ as $$
       or (select count(*) from public.user_custom_lists where user_id = auth.uid()) < 5;
 $$;
 
--- redefines: enforce_custom_list_creation_cap (Premium's extras lift the cap; no ON CONFLICT involved)
+-- redefines: enforce_custom_list_creation_cap (Premium's extras lift the cap, under a new 1000-list ceiling; no ON CONFLICT involved)
 create or replace function public.enforce_custom_list_creation_cap()
 returns trigger
 language plpgsql
 security definer
 set search_path = public
 as $$
+-- NEW: the count is read once, for the free cap and the ceiling.
+declare v_count bigint;
 begin
   -- RLS still handles identity/ownership. Do not expose another owner's count.
   if auth.uid() is null or new.user_id is distinct from auth.uid() then
     return new;
   end if;
   perform pg_advisory_xact_lock(hashtextextended(new.user_id::text, 9175));
+  -- NEW: the count, read once.
+  select count(*) into v_count from public.user_custom_lists where user_id = new.user_id;
   -- NEW: premium_extras_on() in place of is_premium().
   if not public.premium_extras_on()
-     and (select count(*) from public.user_custom_lists where user_id = new.user_id) >= 5 then
+     and v_count >= 5 then
     raise exception using errcode = 'P0001', message = 'custom_list_limit_reached';
+  end if;
+  -- NEW: a ceiling for every account, Premium and the 14 days alike, so
+  -- "unlimited lists" cannot be used to fill the database. Lists already over
+  -- it are kept; only a new one is refused. Its own message, so the apps do
+  -- not offer Premium for it.
+  if v_count >= 1000 then
+    raise exception using errcode = 'P0001', message = 'custom_list_ceiling_reached';
   end if;
   return new;
 end;

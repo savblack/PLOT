@@ -8,7 +8,7 @@
 // trial account would see the feature locked while the database allows it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { premiumExtrasOn } from '../../freeType.js';
 import { canCreateCustomList, FREE_CUSTOM_LIST_CAP } from '../../premium.js';
@@ -71,6 +71,7 @@ const GATES = [
   ['apps/web/src/components/stageB/SettingsStageB.jsx', /premium: premiumExtras === true/, 'following row'],
   ['apps/web/src/components/EpisodeAlertsCard.jsx', /premiumExtras === true/, 'calendar feed on a title'],
   ['apps/web/src/components/SettingsView.jsx', /extrasOn = premiumExtras === true/, 'calendar feed in Settings'],
+  ['apps/web/src/components/PremiumAlertButtons.jsx', /knownFree = premiumExtras === false/, 'season alert toggle'],
   // iPhone
   ['apps/mobile/contexts/AppDataContext.tsx', /ArtworkProvider[^>]*premium=\{premiumExtras === true\}/, 'custom artwork shows'],
   ['apps/mobile/components/people/PersonAlertsRunner.tsx', /premium: premiumExtras/, 'person alerts run'],
@@ -97,6 +98,63 @@ const GATES = [
 ];
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url));
+
+// Every app file that gates something Premium. A file here that is not in
+// GATES fails the sweep below, so a new or missed gate cannot hide: it either
+// asks premiumExtras (and joins GATES) or is listed in MEMBERSHIP_ONLY with the
+// reason it must ask the membership itself.
+const APP_DIRS = ['apps/web/src', 'apps/mobile/app', 'apps/mobile/components', 'apps/mobile/contexts', 'apps/mobile/lib'];
+// Billing, the plan label, the free-plan rule, the trial notes and the
+// upgrade/paywall sheets are about the membership, not a Premium feature.
+// Automatic tracking is a pilot left on the membership (server RPCs too).
+const MEMBERSHIP_ONLY = new Set([
+  'apps/web/src/App.jsx',
+  'apps/web/src/components/AppShell.jsx',
+  'apps/web/src/components/FreePlanSetting.jsx',
+  'apps/web/src/components/GoPremiumLink.jsx',
+  'apps/web/src/components/PremiumTrialPrompt.jsx',
+  'apps/web/src/components/stageB/TrialStageBNotice.jsx',
+  'apps/web/src/pages/PlansPage.jsx',
+  'apps/web/src/components/InsightsView.jsx',
+  'apps/web/src/components/MediaItemPage.jsx',
+  'apps/web/src/components/SettingsSources.jsx',
+  'apps/web/src/components/stageB/AppHintCard.jsx',
+  'apps/web/src/components/stageB/useProfilePageStageB.js',
+  'apps/mobile/app/(app)/insights.tsx',
+  'apps/mobile/components/FreePlanChoice.tsx',
+  'apps/mobile/components/GoPremiumLink.tsx',
+  'apps/mobile/components/MediaItemView.tsx',
+  'apps/mobile/components/PremiumFirstWeek.tsx',
+  'apps/mobile/components/PremiumTrialPrompt.tsx',
+  'apps/mobile/components/SettingsSources.tsx',
+  'apps/mobile/components/stageB/HomeTopCard.tsx',
+  'apps/mobile/components/stageB/ProfileStageB.tsx',
+  'apps/mobile/contexts/AppDataContext.tsx',
+]);
+// A gate reads the membership through one of these.
+const MEMBERSHIP_READ = /isPremiumProfile\(|profile\??\.is_premium|premium\.isPremium|knownFree\s*=/;
+
+function appFiles(dir) {
+  const out = [];
+  for (const entry of readdirSync(root + dir, { withFileTypes: true })) {
+    const rel = `${dir}/${entry.name}`;
+    if (entry.isDirectory()) { if (entry.name !== 'stories') out.push(...appFiles(rel)); }
+    else if (/\.(jsx?|tsx?)$/.test(entry.name) && !/\.(stories|test)\./.test(entry.name)) out.push(rel);
+  }
+  return out;
+}
+
+test('no app file reads the membership for a Premium feature unless it is listed', () => {
+  const gated = new Set(GATES.map(([file]) => file));
+  const unlisted = APP_DIRS.flatMap(appFiles).filter((file) => {
+    if (MEMBERSHIP_ONLY.has(file)) return false;
+    const src = readFileSync(root + file, 'utf8');
+    if (!MEMBERSHIP_READ.test(src)) return false;
+    // A gate that asks premiumExtras may still show the plan label elsewhere.
+    return !(gated.has(file) && /premiumExtras/.test(src));
+  });
+  assert.deepEqual(unlisted, [], 'each of these reads the membership: make it ask premiumExtras (and add it to GATES), or list it in MEMBERSHIP_ONLY with why');
+});
 
 test('every Premium gate on web and iPhone asks premiumExtras, not the membership', () => {
   for (const [file, pattern, what] of GATES) {

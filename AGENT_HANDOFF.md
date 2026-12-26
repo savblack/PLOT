@@ -27,7 +27,8 @@ What Savannah needs to do: review and say yes to merging. The merge changes the 
 - Also passed: `db:function-diff` against restored production (3 intended lines).
 - Checks passed: copy, buttons, core, migrations, edge, lint (0 errors), test:unit, build,
   bundle, mobile typecheck, `staging:test -- all` (47/47, includes new `trial-extras`).
-- Approvals needed: Savannah's yes to merge (production migration on merge); a second agent's
+- Second review approved; fixes pushed (alerts toggle, 1000-list ceiling, nested CASE guard, no invented TMDB ids).
+- Approvals needed: Savannah's yes to merge (production migration on merge). Formerly: a second agent's
   read of the diff (permission change).
 - Not changed (hidden or pilot features, still Premium only): automatic tracking imports, the
   `media-sync` ongoing sync, streaming alert emails, watch together, taste overlap, collaborative list hosts.

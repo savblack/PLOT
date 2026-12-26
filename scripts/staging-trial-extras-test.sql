@@ -18,6 +18,35 @@ begin
   end if;
 end $$;
 
+-- TMDB ids are never invented (AGENTS.md): every id below is one Staging
+-- already holds from an earlier TMDB response. Two films from history for the
+-- artwork rows. For follows, two people from Staging's own follows or feed;
+-- when Staging has none, two film ids from history stand in. The follow policy
+-- never reads the id (it checks the owner, the plan and the count), and the
+-- rows are rolled back, so no one is ever shown a title or person for them.
+create temporary table trial_ids (kind text, n integer, id integer);
+insert into trial_ids
+  select 'movie', row_number() over (order by tmdb_id), tmdb_id
+    from (select distinct tmdb_id from public.history where media_type = 'movie' order by tmdb_id limit 2) m;
+insert into trial_ids
+  select 'person', row_number() over (order by id), id
+    from (
+      select id from (
+        select tmdb_person_id as id from public.person_alerts
+        union select tmdb_person_id from public.people_feed
+        union select person_tmdb_id from public.notifications where person_tmdb_id is not null
+      ) p order by id limit 2
+    ) q;
+insert into trial_ids
+  select 'person', n, id from trial_ids where kind = 'movie' and not exists (select 1 from trial_ids where kind = 'person');
+do $$
+begin
+  if (select count(*) from trial_ids where kind = 'movie') <> 2 or (select count(*) from trial_ids where kind = 'person') <> 2 then
+    raise exception 'FAIL  this test needs two films in Staging history to reuse their TMDB ids';
+  end if;
+end $$;
+grant select on trial_ids to authenticated, anon;
+
 delete from public.person_alerts where user_id = '6afcff23-4194-4724-af1b-08328ff81f48';
 delete from public.user_artwork where user_id = '6afcff23-4194-4724-af1b-08328ff81f48';
 delete from public.user_custom_lists where user_id = '6afcff23-4194-4724-af1b-08328ff81f48';
@@ -56,14 +85,16 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"6afcff23-4194-4724-af1b-08328ff81f48","role":"authenticated"}';
 do $$
 declare result jsonb;
+  m1 integer := (select id from trial_ids where kind = 'movie' and n = 1);
+  p1 integer := (select id from trial_ids where kind = 'person' and n = 1);
 begin
   if public.is_premium() then raise exception 'FAIL  test needs C to be free'; end if;
   if not public.premium_extras_on() then raise exception 'FAIL  C is inside its 14 days but premium_extras_on() is false'; end if;
-  insert into public.person_alerts (user_id, tmdb_person_id, name) values (auth.uid(), 980000001, 'Trial follow');
+  insert into public.person_alerts (user_id, tmdb_person_id, name) values (auth.uid(), p1, 'Trial follow');
   raise notice 'PASS  following a person works in the 14 days';
   insert into public.user_artwork (user_id, subject_type, tmdb_id, season_number, kind, file_path)
-    values (auth.uid(), 'movie', 980000001, -1, 'poster', '/trial-extras-test.jpg');
-  update public.user_artwork set file_path = '/trial-extras-test-2.jpg' where user_id = auth.uid() and tmdb_id = 980000001;
+    values (auth.uid(), 'movie', m1, -1, 'poster', '/trial-extras-test.jpg');
+  update public.user_artwork set file_path = '/trial-extras-test-2.jpg' where user_id = auth.uid() and tmdb_id = m1;
   if not found then raise exception 'FAIL  C could not change its artwork in the 14 days'; end if;
   raise notice 'PASS  custom artwork can be saved and changed in the 14 days';
   insert into public.user_custom_lists (user_id, name) select auth.uid(), 'Trial list ' || n from generate_series(1, 6) n;
@@ -76,6 +107,30 @@ begin
   raise notice 'PASS  lists past the free five, made or imported, in the 14 days';
 end $$;
 reset role;
+
+\echo ''
+\echo '=== the 1000-list ceiling, inside the 14 days ==='
+-- As the table owner: bring C to 999 lists (7 above plus 992).
+reset role;
+set local request.jwt.claims = '{"role":"service_role"}';
+insert into public.user_custom_lists (user_id, name)
+  select '6afcff23-4194-4724-af1b-08328ff81f48', 'Ceiling filler ' || n from generate_series(1, 992) n;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"6afcff23-4194-4724-af1b-08328ff81f48","role":"authenticated"}';
+do $$
+begin
+  insert into public.user_custom_lists (user_id, name) values (auth.uid(), 'List 1000');
+  begin
+    insert into public.user_custom_lists (user_id, name) values (auth.uid(), 'List 1001');
+    raise exception 'FAIL  a 1001st list was allowed';
+  exception when raise_exception then
+    if sqlerrm <> 'custom_list_ceiling_reached' then raise; end if;
+  end;
+  raise notice 'PASS  the 1000th list is allowed and the 1001st is refused (custom_list_ceiling_reached)';
+end $$;
+reset role;
+delete from public.user_custom_lists
+ where user_id = '6afcff23-4194-4724-af1b-08328ff81f48' and (name like 'Ceiling filler %' or name = 'List 1000');
 
 \echo ''
 \echo '=== asking about someone else ==='
@@ -120,6 +175,10 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"6afcff23-4194-4724-af1b-08328ff81f48","role":"authenticated"}';
 do $$
 declare result jsonb;
+  m1 integer := (select id from trial_ids where kind = 'movie' and n = 1);
+  m2 integer := (select id from trial_ids where kind = 'movie' and n = 2);
+  p1 integer := (select id from trial_ids where kind = 'person' and n = 1);
+  p2 integer := (select id from trial_ids where kind = 'person' and n = 2);
 begin
   if public.premium_extras_on() then raise exception 'FAIL  premium_extras_on() is still true after the 14 days'; end if;
   -- Nothing made in the 14 days is gone.
@@ -132,13 +191,13 @@ begin
   if not found then raise exception 'FAIL  a list from the 14 days cannot be edited after them'; end if;
   raise notice 'PASS  follows, artwork and all seven lists stay, and the lists stay editable';
   begin
-    insert into public.person_alerts (user_id, tmdb_person_id, name) values (auth.uid(), 980000002, 'Late follow');
+    insert into public.person_alerts (user_id, tmdb_person_id, name) values (auth.uid(), p2, 'Late follow');
     raise exception 'FAIL  a new follow was allowed after the 14 days';
   exception when insufficient_privilege then null;
   end;
   begin
     insert into public.user_artwork (user_id, subject_type, tmdb_id, season_number, kind, file_path)
-      values (auth.uid(), 'movie', 980000002, -1, 'poster', '/trial-extras-late.jpg');
+      values (auth.uid(), 'movie', m2, -1, 'poster', '/trial-extras-late.jpg');
     raise exception 'FAIL  new artwork was allowed after the 14 days';
   exception when insufficient_privilege then null;
   end;
@@ -153,9 +212,9 @@ begin
   result := public.import_saved_list('{"kind":"custom","key":"trial-extras:8","name":"Imported eighth"}', '[]');
   if result->>'not_imported' <> 'free_list_limit' then raise exception 'FAIL  import_saved_list made a list past five after the 14 days (%)', result; end if;
   raise notice 'PASS  new follows, artwork and lists past five are refused again';
-  delete from public.user_artwork where user_id = auth.uid() and tmdb_id = 980000001;
+  delete from public.user_artwork where user_id = auth.uid() and tmdb_id = m1;
   if not found then raise exception 'FAIL  a lapsed account cannot delete its own artwork'; end if;
-  delete from public.person_alerts where user_id = auth.uid() and tmdb_person_id = 980000001;
+  delete from public.person_alerts where user_id = auth.uid() and tmdb_person_id = p1;
   if not found then raise exception 'FAIL  a lapsed account cannot unfollow'; end if;
   raise notice 'PASS  a lapsed account can still remove its artwork and unfollow';
 end $$;
