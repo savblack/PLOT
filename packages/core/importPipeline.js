@@ -206,7 +206,7 @@ export function chooseImportMatch(entry, candidateKey) {
   if (!match) return { ...entry, status: 'unmatched', tmdbId: undefined, mediaType: undefined, tmdbTitle: undefined, posterPath: null };
   const chosen = { ...entry, status: 'matched', tmdbId: match.id, mediaType: match.media_type,
     tmdbTitle: match.title || match.name, posterPath: match.poster_path ?? null,
-    genreIds: genreIdsFromItem(match), duplicateDecision: null };
+    genreIds: genreIdsFromItem(match), releaseDate: match.release_date || match.first_air_date || null, duplicateDecision: null };
   // A named episode resolved for one series must never carry its ordinal into
   // a different series when the user changes the title match.
   if (entry.episodeTitle && entry.episodeResolvedFor !== match.id) chosen.episodeNumber = undefined;
