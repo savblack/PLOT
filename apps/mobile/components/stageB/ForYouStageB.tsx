@@ -222,8 +222,9 @@ export default function ForYouStageB({ initialFilter = null }: { initialFilter?:
   const actions: FeedAction[] = quiet ? [] : [
     // A kind the free plan does not keep (core freeType.js): nothing that saves.
     ...(canSave ? [
-      { icon: 'check', label: catalogKind ? F.doneFor(catalogKind) : F.seen, spoken: catalogKind ? F.doneForLabel(catalogKind, title) : F.seenLabel(title), onPress: feed.seen, disabled: feed.busy },
+      // Save leads on every kind of pick (Savannah, 26 Dec 2026).
       { icon: 'bookmark', label: state.saved ? F.saved : HOME_STAGE_B.feed.save, spoken: state.saved ? F.saved : (catalogKind ? F.wantForLabel(catalogKind, title) : F.wantLabel(title)), onPress: state.saved ? feed.undoWant : feed.want, disabled: feed.busy, filled: !!state.saved },
+      { icon: 'check', label: catalogKind ? F.doneFor(catalogKind) : F.seen, spoken: catalogKind ? F.doneForLabel(catalogKind, title) : F.seenLabel(title), onPress: feed.seen, disabled: feed.busy },
     ] satisfies FeedAction[] : []),
     ...(feed.locked && checkout.allowed ? [
       { icon: 'spark', label: F.locked.action, spoken: F.locked.label(title), onPress: () => setLockOpen(true) },
@@ -288,7 +289,7 @@ export default function ForYouStageB({ initialFilter = null }: { initialFilter?:
         onPrevious={hasPrevious ? previous : undefined}
         nextLabel={F.nextLabel}
         onRefresh={() => { tapLight(); feed.refresh(); }}
-        media={trailerKey ? <FeedTrailer key={trailerKey} videoKey={trailerKey} /> : undefined}
+        media={trailerKey ? <FeedTrailer key={trailerKey} videoKey={trailerKey} onPlayed={() => track(EVENTS.FOR_YOU_TRAILER_PLAYED, { media_type: current.item.media_type })} /> : undefined}
         refreshLabel={F.refreshHint}
       >
         {state.seen && !state.hidden ? <RateBox feed={feed} title={title} styles={styles} /> : state.hidden ? <HiddenBox feed={feed} title={title} styles={styles} /> : undefined}
@@ -302,7 +303,7 @@ export default function ForYouStageB({ initialFilter = null }: { initialFilter?:
  * The pick's trailer, muted, once the card has been still for a moment, so
  * swiping through picks does not start a player for each one passed.
  */
-function FeedTrailer({ videoKey }: { videoKey: string }) {
+function FeedTrailer({ videoKey, onPlayed }: { videoKey: string; /** Once, when the video first plays. */ onPlayed: () => void }) {
   const [ready, setReady] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [gaveUp, setGaveUp] = useState(false);
@@ -328,7 +329,7 @@ function FeedTrailer({ videoKey }: { videoKey: string }) {
         </View>
       ) : null}
       <Animated.View style={[trailerStyles.frame, { opacity: shown }]} pointerEvents={playing ? 'auto' : 'none'}>
-        <TrailerPlayer videoKey={videoKey} muted onPlaying={() => setPlaying(true)} onFailed={() => setGaveUp(true)} />
+        <TrailerPlayer videoKey={videoKey} muted onPlaying={() => { if (!playing) onPlayed(); setPlaying(true); }} onFailed={() => setGaveUp(true)} />
       </Animated.View>
     </View>
   );

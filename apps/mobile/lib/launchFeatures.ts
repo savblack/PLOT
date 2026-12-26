@@ -41,11 +41,10 @@ export const SHOW_SHARED_LISTS = process.env.EXPO_PUBLIC_SHOW_SHARED_LISTS !== '
 // guidelines before each submission; see docs/launch/app-review-notes.md.
 export const BROWSER_CHECKOUT_ENABLED = true;
 
-// A trial, off unless a build sets EXPO_PUBLIC_FOR_YOU_TRAILERS=true (Savannah,
-// 26 Dec 2026: "build a lightweight version so I can see it before committing
-// to it"). With it on, a For You pick that has a trailer plays it, muted, in a
-// widescreen frame on the card. YouTube's rules shape it: nothing of Plot's is
-// drawn over the player, it is not cropped, and only the pick on screen has
-// one. iPhone only; web's For You is unchanged. No analytics event yet: add
-// one in @plot/core before this is switched on for everyone.
-export const FOR_YOU_TRAILERS_ENABLED = process.env.EXPO_PUBLIC_FOR_YOU_TRAILERS === 'true';
+// On by default (Savannah, 26 Dec 2026, after seeing it on the simulator: "this
+// is good turn on"). A build sets EXPO_PUBLIC_FOR_YOU_TRAILERS=false to turn it
+// off. A For You pick that has a trailer plays it, muted, in a widescreen frame
+// on the card. YouTube's rules shape it: nothing of Plot's is drawn over the
+// player, it is not cropped, and only the pick on screen has one. iPhone only;
+// web's For You is unchanged. Counted by for_you_trailer_played.
+export const FOR_YOU_TRAILERS_ENABLED = process.env.EXPO_PUBLIC_FOR_YOU_TRAILERS !== 'false';

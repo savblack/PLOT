@@ -382,6 +382,8 @@ export const EVENTS = Object.freeze({
   FOR_YOU_FILTER_CHANGED: 'for_you_filter_changed',
   // Pull down on For You for new picks (iPhone). { filter, passed: how many picks were shown before it }.
   FOR_YOU_REFRESHED: 'for_you_refreshed',
+  // A For You pick's trailer started playing on its card (iPhone). { media_type }. Once per pick shown.
+  FOR_YOU_TRAILER_PLAYED: 'for_you_trailer_played',
   FOR_YOU_DISMISSED: 'for_you_dismissed',
   FOR_YOU_LESS_ASKED: 'for_you_less_asked',
   FOR_YOU_PREMIUM_CONTROL_OPENED: 'for_you_premium_control_opened',
