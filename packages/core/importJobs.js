@@ -187,8 +187,18 @@ export function enqueueError(error) {
  */
 export function importListChoiceNeeded(source, text, fileName = '') {
   if (typeof text !== 'string') return false;
-  if (source === 'imdb') return isImdbListExport(text) && !namesWatchlist(fileName);
-  if (source === 'letterboxd') return isLetterboxdFilmList(text) && !namesWatchlist(fileName) && !namesWatched(fileName);
+  // A ZIP names the files inside it, so there is nothing to ask, and its
+  // first bytes are not CSV: a quote byte in its timestamp or data used to
+  // make the header check throw, and the upload then showed nothing.
+  if (/\.zip$/i.test(fileName)) return false;
+  try {
+    if (source === 'imdb') return isImdbListExport(text) && !namesWatchlist(fileName);
+    if (source === 'letterboxd') return isLetterboxdFilmList(text) && !namesWatchlist(fileName) && !namesWatched(fileName);
+  } catch {
+    // A first line that is not valid CSV is not either list's header. The
+    // full read that follows reports what is wrong with the file.
+    return false;
+  }
   return false;
 }
 

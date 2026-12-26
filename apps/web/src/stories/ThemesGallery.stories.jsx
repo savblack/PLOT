@@ -14,7 +14,7 @@ function Preview({ premium }) {
   const { mode, family, setMode, setFamily } = useTheme({ isPremium: premium });
   return (
     <MemoryRouter initialEntries={['/settings/themes']}>
-      <AppContext.Provider value={{ profile: { id: 'story-user', is_premium: premium }, themeMode: mode, themeFamily: family, setThemeMode: setMode, setThemeFamily: setFamily }}>
+      <AppContext.Provider value={{ premiumThemes: premium, themeMode: mode, themeFamily: family, setThemeMode: setMode, setThemeFamily: setFamily }}>
         <div style={{ minHeight: '100dvh', background: 'var(--bg)' }}><ThemesGallery /></div>
       </AppContext.Provider>
     </MemoryRouter>
