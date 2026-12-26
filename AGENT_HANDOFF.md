@@ -110,3 +110,10 @@ Lesson: #2155 was merged with a bare `gh pr merge` and its body quoted "[skip ci
 Minutes: ~12,400/month private at this week's pace vs 2,000 free (docs/ops/actions-minutes.md). Going private waits for Savannah.
 Open owner questions: trial unlocks (artwork, smart lists, pins, calendar feed); live Stripe key can cancel subscriptions; two typed moods = both; going private now (Pro $4) or later; domutils alerts (needs iPhone build test).
 Disk: Mac at ~14 GB free; growth is other sessions' iPhone builds (DerivedData 4.3 GB, CoreSimulator 8.4 GB). chuzi-main and dayzie-main still on the Mac (busy); watcher swaps them when idle.
+
+## Update, 26 Dec 2026
+
+- Merged #2158 (fewer Actions minutes: drafts skip CI, web-only full tier, ESLint cache, 25 min timeout, merge script waits for queued Staging runs). Merge 5c123298c; CI on main green.
+- Staging: SUPABASE_STAGING_ACCESS_TOKEN saved to the main .env via the secure form; TMDB_API_KEY set on Staging (uzrhfivnhdcfieuaxzip). The Staging import check had been importing 0 rows because of the old key; the rerun passed.
+- #2159 (trial unlocks every Premium extra): built, reviewed twice by a second agent, approved. Waiting on Savannah: everyone until 1 Jan vs new sign-ups only (agent recommends new sign-ups only), then her yes to merge (production migration 20261226100000). After merge, check schema_migrations and the four redeployed functions.
+- Brevo pause still waits on her signing in (open a fresh desktop browser session when she's ready).
