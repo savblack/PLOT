@@ -132,3 +132,48 @@ test('squashMessage removes skip tokens nested inside other tokens', () => {
   assert.equal(hasSkipToken(msg.commit_title), false);
   assert.equal(hasSkipToken(msg.commit_message), false);
 });
+
+// Actions runs on the head commit (scripts/lib/headRuns.mjs).
+const run = (over = {}) => ({
+  id: 1, name: 'Staging SQL tests', path: '.github/workflows/staging-tests.yml', event: 'pull_request', head_sha: SHA,
+  status: 'completed', conclusion: 'success', created_at: '2026-12-26T10:00:00Z', pull_requests: [{ number: PR, base: { ref: 'main' } }], ...over,
+});
+
+test('a run waiting in a concurrency queue has no check yet, and still keeps the merge waiting', () => {
+  for (const status of ['queued', 'waiting', 'pending', 'requested', 'in_progress']) {
+    const result = blockers({ actionsRuns: [run({ status, conclusion: null })] });
+    assert.equal(result.failed.length, 0, status);
+    assert.equal(result.pending.length, 1, status);
+  }
+  // A finished green run, or a run on another commit, is not in the way.
+  assert.deepEqual(blockers({ actionsRuns: [run()] }), { failed: [], pending: [] });
+  assert.deepEqual(blockers({ actionsRuns: [run({ status: 'queued', conclusion: null, head_sha: 'old' })] }), { failed: [], pending: [] });
+});
+
+test('a check skipped while the pull request was a draft waits for its ready-for-review run', () => {
+  const skipped = run({ id: 1, conclusion: 'skipped', created_at: '2026-12-26T09:00:00Z' });
+  // Marked ready, the new run not created yet: wait, do not pass.
+  assert.equal(blockers({ actionsRuns: [skipped], checkRuns: [check, { name: 'Run the Staging SQL tests', status: 'completed', conclusion: 'skipped' }] }).pending.length, 1);
+  // The ready-for-review run is newer: it decides.
+  assert.deepEqual(blockers({ actionsRuns: [skipped, run({ id: 2, created_at: '2026-12-26T09:05:00Z' })] }), { failed: [], pending: [] });
+  // A workflow that does not skip drafts (auto-merge.yml skips for other reasons) is not waited on.
+  assert.deepEqual(blockers({ actionsRuns: [run({ path: '.github/workflows/auto-merge.yml', conclusion: 'skipped' })] }), { failed: [], pending: [] });
+  // Another pull request's skipped run on the same commit does not hold this one.
+  assert.deepEqual(blockers({ actionsRuns: [run({ conclusion: 'skipped', pull_requests: [{ number: 99, base: { ref: 'main' } }] })] }), { failed: [], pending: [] });
+});
+
+test('CI skipped while a draft waits once the pull request is ready, and refuses while it is still a draft', () => {
+  const skippedCi = { ...ci, conclusion: 'skipped' };
+  const ready = blockers({ ciRuns: [skippedCi] });
+  assert.deepEqual(ready.failed, []);
+  assert.ok(ready.pending.some((p) => p.startsWith('CI was skipped while this was a draft')));
+  const draft = blockers({ pr: { ...pr, draft: true }, ciRuns: [skippedCi] });
+  assert.ok(draft.failed.includes('it is a draft'));
+  assert.ok(draft.failed.includes('CI skipped on the head commit'));
+});
+
+test('a change to the head-run rules counts as a CI change', () => {
+  const files = [{ filename: 'scripts/lib/headRuns.mjs', status: 'modified' }];
+  assert.ok(blockers({ files }).failed.some((f) => f.startsWith('it changes what CI checks')));
+  assert.equal(blockers({ files, allowCiChanges: true }).failed.length, 0);
+});

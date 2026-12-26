@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  readPickerText, pickerRequestFromText, moodsFromAnswer, pickerMoodFields, lengthBudget, cleanPickerText,
+  readPickerText, pickerRequestFromText, moodsFromAnswer, pickerMoodFields, lengthBudget, cleanPickerText, findPickerService,
   PICKER_TEXT_MAX, PICKER_MOOD_INSTRUCTIONS,
 } from '../../pickerFromText.js';
 import { defaultPickerOptions, PICKER_RUNTIMES, PICKER_EPISODE_RUNTIMES } from '../../tonightPicker.js';
@@ -33,7 +33,7 @@ const SENTENCES = [
   ['a mini-series I can finish this weekend', { mediaType: 'tv', tvFormat: 'miniseries' }],
   ['a documentary from my watchlist', { genreIds: genres('movie', 'trueStory'), onlyWatchlist: true }],
   ['an animated movie for the kids', { genreIds: genres('movie', 'animated'), hideKids: false }],
-  ['a romantic comedy from the 2000s', { genreIds: genres('movie', 'romantic', 'funny'), era: '2000s' }],
+  ['a romantic comedy from the 2000s', { genreIds: genres('movie', 'romantic', 'funny'), allMoods: true, era: '2000s' }],
   ['something short and funny', { genreIds: genres('movie', 'funny'), maxRuntime: 90 }],
   ['a classic western', { era: 'classic' }],
   ['new sci-fi show with short episodes', { mediaType: 'tv', genreIds: genres('tv', 'mindBending'), era: 'recent', maxEpisodeRuntime: 30 }],
@@ -55,7 +55,7 @@ const SENTENCES = [
   ['a k-drama', { mediaType: 'tv', language: 'ko' }],
   ['a korean drama', { mediaType: 'tv', language: 'ko' }],
   ['korean dramas', { mediaType: 'tv', language: 'ko' }],
-  ['rom-com under an hour and a half', { genreIds: genres('movie', 'romantic', 'funny'), maxRuntime: 90 }],
+  ['rom-com under an hour and a half', { genreIds: genres('movie', 'romantic', 'funny'), allMoods: true, maxRuntime: 90 }],
   ['a 2h movie rated 8+', { maxRuntime: 120, minScore: 8 }],
   ['something from 1994', { era: '1990s' }],
   ['a movie from 2026', { era: 'recent' }],
@@ -89,7 +89,8 @@ test('a typed mood sets exactly what its chip sets', () => {
 test('a sentence starts from the default request, and only sets length the picker offers', () => {
   for (const [text] of SENTENCES) {
     const { options } = readPickerText(text, CTX);
-    assert.deepEqual(Object.keys(options).sort(), Object.keys(BASE).sort(), text);
+    // allMoods is optional: set only when two or more moods are typed.
+    assert.deepEqual(Object.keys(options).filter(key => key !== 'allMoods').sort(), Object.keys(BASE).sort(), text);
     assert.ok(PICKER_RUNTIMES.includes(options.maxRuntime), text);
     assert.ok(PICKER_EPISODE_RUNTIMES.includes(options.maxEpisodeRuntime), text);
   }
@@ -458,4 +459,80 @@ test('follow-ups keep the genre and medium, replace a length, and reject empty t
   const movie = await pickerRequestFromText('a movie', { previous });
   assert.equal(movie.options.mediaType, 'movie');
   assert.notDeepEqual(movie.options.genreIds, previous.genreIds);
+});
+
+// ── Every mood, decades and a named service (26 Dec 2026) ───────────────────
+
+test('two or more moods typed together mean all of them; "or" means either', () => {
+  for (const text of ['funny animated', 'a scary funny movie', 'an animated comedy', 'romantic comedy']) {
+    assert.equal(readPickerText(text, CTX).options.allMoods, true, text);
+  }
+  for (const text of ['a funny movie', 'thriller or horror', 'something funny or scary', 'a gripping movie']) {
+    assert.equal(readPickerText(text, CTX).options.allMoods, undefined, text);
+  }
+});
+
+test('a decade before the 90s is that decade, and "classic" is still everything before 1990', () => {
+  assert.equal(readPickerText('an 80s action movie', CTX).options.era, '1980s');
+  assert.equal(readPickerText('eighties horror', CTX).options.era, '1980s');
+  assert.equal(readPickerText('a 1970s thriller', CTX).options.era, '1970s');
+  assert.equal(readPickerText("something from the 60's", CTX).options.era, '1960s');
+  assert.equal(readPickerText('a movie from 1985', CTX).options.era, '1980s');
+  assert.equal(readPickerText('a movie from 1915', CTX).options.era, 'classic');
+  assert.equal(readPickerText('an old western', CTX).options.era, 'classic');
+  assert.equal(readPickerText('a 90s comedy', CTX).options.era, '1990s');
+});
+
+test('a service named in the sentence is read, and only with "on" when the word means something else', () => {
+  const read = (text) => readPickerText(text, CTX);
+  assert.equal(read('a romantic comedy on Netflix').service, 'netflix');
+  assert.equal(read('netflix comedies').service, 'netflix');
+  assert.equal(read('something to watch on hulu').service, 'hulu');
+  assert.equal(read('a thriller streaming on max').service, 'max');
+  assert.equal(read('a 70s thriller from disney+').service, 'disney');
+  assert.equal(read('a movie on prime').service, 'prime');
+  // "Apple TV" is a service, not a show.
+  assert.equal(read('something on apple tv+').service, 'apple');
+  assert.equal(read('something on apple tv+').options.mediaType, 'movie');
+  // The same words alone mean something else.
+  assert.equal(read('a funny movie under 2 hours max').service, null);
+  assert.equal(read('a show to binge').service, null);
+  assert.equal(read('a heist movie set in the prime of life').service, null);
+  // The service ends a "like" title.
+  const like = read('a show like Succession on max');
+  assert.equal(like.like, 'succession');
+  assert.equal(like.service, 'max');
+});
+
+test('findPickerService takes the ids from TMDB\'s provider list, ad tiers included', async () => {
+  // Fixture ids fed to a fake client, never real TMDB lookups.
+  const asked = [];
+  const client = {
+    async getWatchProvidersForRegion(type, region) {
+      asked.push([type, region]);
+      return { results: [
+        { provider_id: 501, provider_name: 'Netflix' },
+        { provider_id: 502, provider_name: 'Netflix Standard with Ads' },
+        { provider_id: 503, provider_name: 'Netflix Kids' },
+        { provider_id: 504, provider_name: 'Hulu' },
+      ] };
+    },
+  };
+  assert.deepEqual(await findPickerService('netflix', 'tv', { region: 'US', client }), { name: 'Netflix', ids: [501, 502] });
+  assert.deepEqual(asked, [['tv', 'US']]);
+  assert.equal(await findPickerService('peacock', 'movie', { region: 'US', client }), null);
+  await assert.rejects(findPickerService('netflix', 'movie', { region: 'US', client: { async getWatchProvidersForRegion() { return null; } } }));
+});
+
+test('a named service the region does not list, or a failed lookup, is left out', async () => {
+  const off = { findKeywordIds: null, findTitle: null };
+  const found = await pickerRequestFromText('a funny movie on netflix', { ...CTX, ...off, findService: async () => ({ name: 'Netflix', ids: [501] }) });
+  assert.deepEqual(found.options.service, { name: 'Netflix', ids: [501] });
+  assert.ok(found.matched.includes('service'));
+  const none = await pickerRequestFromText('a funny movie on netflix', { ...CTX, ...off, findService: async () => null });
+  assert.equal(none.options.service, undefined);
+  assert.ok(!none.matched.includes('service'));
+  const failed = await pickerRequestFromText('a funny movie on netflix', { ...CTX, ...off, findService: async () => { throw new Error('offline'); } });
+  assert.equal(failed.options.service, undefined);
+  assert.equal(await pickerRequestFromText('on netflix', { ...CTX, ...off, findService: async () => null }), null);
 });

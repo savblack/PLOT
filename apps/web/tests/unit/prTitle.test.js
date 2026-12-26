@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { isConventional, titleProblems } from '../../../../scripts/lib/prTitle.mjs';
-import { headPassedCi, mergedPull } from '../../../../scripts/ci-already-tested.mjs';
+import { headPassedCi, mainTier, mergedPull } from '../../../../scripts/ci-already-tested.mjs';
 
 test('conventional subjects pass, with or without a scope', () => {
   for (const ok of [
@@ -60,4 +60,20 @@ test('only the newest pull_request run of the CI file on that head, from this re
   assert.equal(headPassedCi([{ ...run, head_sha: 'old' }], 'head1', 'o/r'), false);
   assert.equal(headPassedCi([{ ...run, head_repository: { full_name: 'fork/r' } }], 'head1', 'o/r'), false);
   assert.equal(headPassedCi([], 'head1', 'o/r'), false);
+  // A draft pull request's run is skipped at the job level. That is not a pass.
+  assert.equal(headPassedCi([{ ...run, conclusion: 'skipped' }, run], 'head1', 'o/r'), false);
+});
+
+test('main skips what the pull request proved, and still checks a new combination', () => {
+  // Level with main: same files, already passed.
+  assert.equal(mainTier({ tier: 'full', sameTree: true, headPassed: true }), 'none');
+  assert.equal(mainTier({ tier: 'fast', sameTree: true, headPassed: true }), 'none');
+  // Behind main: lint, tests and the build run on the combination; the
+  // browser tests already passed on the pull request's head.
+  assert.equal(mainTier({ tier: 'full', sameTree: false, headPassed: true }), 'fast');
+  assert.equal(mainTier({ tier: 'fast', sameTree: false, headPassed: true }), 'fast');
+  // Never vouched for: the tier is left alone, whatever the tree.
+  assert.equal(mainTier({ tier: 'full', sameTree: true, headPassed: false }), 'full');
+  assert.equal(mainTier({ tier: 'full', sameTree: false, headPassed: false }), 'full');
+  assert.equal(mainTier({ tier: 'none', sameTree: false, headPassed: true }), 'none');
 });

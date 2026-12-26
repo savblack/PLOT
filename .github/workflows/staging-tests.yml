@@ -40,7 +40,10 @@ on:
   workflow_dispatch: {}
   # Only what the tests read: migration SQL, the test files and their runner.
   # Daily cost and why this is not narrower: docs/ops/actions-minutes.md.
+  # ready_for_review: a draft gets no run (see the job's `if`); marking it
+  # ready starts one.
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'supabase/migrations/*.sql'
       - 'scripts/staging-*.sql'
@@ -62,18 +65,50 @@ jobs:
     name: Run the Staging SQL tests
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Not for a fork (no secrets), and not for a draft: pushes to a draft are
+    # work in progress, and this is the costliest pull-request job (about 7
+    # billed minutes). Marking the draft ready runs it.
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+       !github.event.pull_request.draft)
 
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # A pull request checks out GitHub's merge of the branch into main, so
+      # these files are the pull request's SQL on top of everything main has
+      # (which is what Staging has: staging-migrate.yml applies each merge).
+      # When a later push changes none of them, the run would replay the one
+      # that already passed on this pull request, and is skipped. Any change
+      # to a migration, a test, the runner or this file, on the branch or on
+      # main, changes the key and the tests run. Caches a pull request writes
+      # are visible only to that pull request. Never on the Monday run, which
+      # exists to notice Staging drifting.
+      - name: Look for a pass on these exact SQL files
+        id: passed
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/staging-tests-passed
+          key: staging-tests-passed-${{ hashFiles('supabase/migrations/*.sql', 'scripts/staging-*.sql', 'scripts/staging-sql.sh', 'scripts/staging-test.mjs', '.github/workflows/staging-tests.yml') }}
+          lookup-only: true
+      - name: Say why the tests did not run
+        if: steps.passed.outputs.cache-hit == 'true'
+        run: |
+          echo "## Already passed on this pull request with the same SQL files" >> "$GITHUB_STEP_SUMMARY"
+          echo "Skipped: no migration, Staging test or runner changed since a green run here (on the branch or on main)."
+
       - name: Set up Node
+        if: steps.passed.outputs.cache-hit != 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
 
       # Supabase is on PG 17; match it, as migration-drift.yml does.
       - name: Install psql 17
+        if: steps.passed.outputs.cache-hit != 'true'
         run: |
           sudo sh -c 'echo "deb https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" > /etc/apt/sources.list.d/pgdg.list'
           # Download to a file and retry: postgresql.org drops this connection
@@ -88,6 +123,7 @@ jobs:
       # nothing third-party runs next to the Staging password.
       - name: Run every Staging test
         id: run
+        if: steps.passed.outputs.cache-hit != 'true'
         env:
           PLOT_STAGING_DB_PASSWORD: ${{ secrets.PLOT_STAGING_DB_PASSWORD }}
         run: |
@@ -102,7 +138,7 @@ jobs:
       # is the next thing to get ignored.
       - name: Summarise
         id: summary
-        if: always()
+        if: always() && steps.passed.outputs.cache-hit != 'true'
         run: |
           log="$RUNNER_TEMP/staging-tests.log"
           verdict=$(tail -n 1 "$log" 2>/dev/null || true)
@@ -119,3 +155,15 @@ jobs:
             grep -E '^━━|PASS|FAIL|ERROR|^✓|^✗|^pending migration' "$log" 2>/dev/null | tail -n 300 || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Record the pass for these SQL files
+        if: success() && github.event_name == 'pull_request' && steps.passed.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/staging-tests-passed"
+          git rev-parse HEAD > "$RUNNER_TEMP/staging-tests-passed/merge-sha"
+      - name: Save the pass record
+        if: success() && github.event_name == 'pull_request' && steps.passed.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/staging-tests-passed
+          key: staging-tests-passed-${{ hashFiles('supabase/migrations/*.sql', 'scripts/staging-*.sql', 'scripts/staging-sql.sh', 'scripts/staging-test.mjs', '.github/workflows/staging-tests.yml') }}

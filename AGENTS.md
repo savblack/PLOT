@@ -293,6 +293,12 @@ to prevent. The catalog being *shared* is necessary but not sufficient — it ha
   `gh pr merge` or `gh pr merge --auto`. Once the repository is private there is no branch
   protection, and `gh pr merge` merges red or unfinished pull requests at once. The script
   waits for CI on the exact head commit. See "Going private" in `docs/ops/actions-minutes.md`.
+- Open pull requests as drafts (`gh pr create --draft`) and push while still working; CI, the
+  Staging SQL tests and the migration test skip drafts. Run `pnpm run check` locally, then
+  `gh pr ready <number>` once: that starts the one CI run the merge needs. Remove
+  `AGENT_HANDOFF.md` in the same push as the last change, not a push of its own. Each run on a
+  ready pull request costs about 5 of the 2,000 monthly minutes once the repository is private
+  (`docs/ops/actions-minutes.md`).
 
 ## Decisions
 

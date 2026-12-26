@@ -9,10 +9,17 @@
  * `none` and CI stops after the secret scan and the workflow check.
  *
  * When the pull request was behind main, the two trees differ: main now holds
- * a combination nobody tested. The tier is left alone and the suite runs.
+ * a combination nobody tested. The suite runs, but a `full` tier drops to
+ * `fast` when the pull request's head passed CI: lint, the contract checks,
+ * the unit tests, the build and the mobile typecheck run on the combination
+ * (they catch two merges that no longer fit together, such as a renamed
+ * export), while Storybook and Playwright, which already passed on the pull
+ * request's own files, do not run a second time. CI on main does not gate the
+ * deploy either way; it reports. Every pull request still gets the full tier
+ * before it can merge.
  *
- * Any doubt (no pull request, a different tree, no green run, an API error)
- * leaves the tier alone. This never fails the job.
+ * Any doubt (no pull request, no green run, an API error) leaves the tier
+ * alone. This never fails the job.
  *
  * It is not a merge gate. The run it trusts is the newest pull_request run of
  * .github/workflows/ci.yml on the pull request's head commit, from this
@@ -22,7 +29,7 @@
  * the skip safe.
  *
  * Env: GITHUB_REPOSITORY, GITHUB_SHA, GH_TOKEN (actions: read,
- * pull-requests: read). Needs git and the checked-out commit.
+ * pull-requests: read), PLOT_CI_TIER (from scripts/ci-tier.mjs). Needs git and the checked-out commit.
  *   node scripts/ci-already-tested.mjs --write-env "$GITHUB_ENV"
  */
 import { execFileSync } from 'node:child_process';
@@ -51,6 +58,16 @@ export function headPassedCi(runs, headSha, repo) {
   return Boolean(latest) && latest.status === 'completed' && latest.conclusion === 'success';
 }
 
+/**
+ * The tier CI on main should run, given what the pull request already proved.
+ * @param {{ tier: string, sameTree: boolean, headPassed: boolean }} a
+ */
+export function mainTier({ tier, sameTree, headPassed }) {
+  if (!headPassed) return tier;
+  if (sameTree) return 'none';
+  return tier === 'full' ? 'fast' : tier;
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const writeEnv = args[args.indexOf('--write-env') + 1];
@@ -75,15 +92,21 @@ async function main() {
   // refs/pull/N/head outlives the branch, which is deleted on merge.
   git('fetch', '--no-tags', '--quiet', 'origin', `refs/pull/${pr.number}/head`);
   if (git('rev-parse', 'FETCH_HEAD') !== pr.head.sha) return `#${pr.number}'s head moved`;
-  if (git('rev-parse', 'FETCH_HEAD^{tree}') !== git('rev-parse', `${sha}^{tree}`)) {
-    return `#${pr.number} was behind main when it merged, so main holds files CI has not seen together`;
-  }
+  const sameTree = git('rev-parse', 'FETCH_HEAD^{tree}') === git('rev-parse', `${sha}^{tree}`);
 
   const runs = await api(`/repos/${repo}/actions/workflows/ci.yml/runs?head_sha=${pr.head.sha}&event=pull_request&per_page=50`);
-  if (!headPassedCi(runs.workflow_runs, pr.head.sha, repo)) return `no green CI run on #${pr.number}'s head`;
+  const headPassed = headPassedCi(runs.workflow_runs, pr.head.sha, repo);
+  if (!headPassed) return `no green CI run on #${pr.number}'s head`;
 
-  if (writeEnv) appendFileSync(writeEnv, 'PLOT_CI_TIER=none\n');
-  console.log(`Same files as #${pr.number}'s head (${pr.head.sha.slice(0, 7)}), which CI passed. Skipping the suite.`);
+  const tier = process.env.PLOT_CI_TIER || 'full';
+  const next = mainTier({ tier, sameTree, headPassed });
+  if (next === tier) {
+    return `#${pr.number} was behind main when it merged, so main holds files CI has not seen together`;
+  }
+  if (writeEnv) appendFileSync(writeEnv, `PLOT_CI_TIER=${next}\n`);
+  console.log(sameTree
+    ? `Same files as #${pr.number}'s head (${pr.head.sha.slice(0, 7)}), which CI passed. Skipping the suite.`
+    : `#${pr.number} was behind main, so the combination is checked, but its head (${pr.head.sha.slice(0, 7)}) passed the full suite: running ${next}, not ${tier}.`);
   return null;
 }
 
