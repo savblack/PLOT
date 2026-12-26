@@ -122,9 +122,13 @@ test('Simkl brings watches in on both apps and sends nothing back', () => {
   assert.match(edge, /oauth2\/token/);
   assert.match(edge, /code_challenge_method: 'S256'/);
   assert.match(edge, /grant_type: 'refresh_token'/);
-  // Plot only reads from Simkl, so it asks for read access only.
-  assert.match(edge, /scope: 'media:read'/);
-  assert.doesNotMatch(edge, /media:write/);
+  assert.match(edge, /scope: 'media:write'/);
+  // Only the import-worker can ask for a full re-read.
+  assert.match(edge, /handleSync\(admin, user\.id, !!acting && body\.full === true\)/);
+  // A watchlist failure is reported and does not fail the sync; rows are add-only.
+  assert.match(edge, /catch \(error\) \{\s*reportError\('simkl-sync', '\[simkl-sync\] watchlist step failed', error\)/);
+  assert.match(edge, /onConflict: 'list_id,tmdb_id', ignoreDuplicates: true/);
+  assert.match(read('../../../../supabase/functions/import-worker/index.ts'), /job\.source === 'simkl' \? \{ full: true \} : \{\}/);
   // Plan-to-watch titles go to the list the apps show, never the unread import list.
   assert.match(edge, /\.eq\('name', 'My List'\)/);
   assert.doesNotMatch(edge, /__watchlist__/);

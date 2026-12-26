@@ -118,7 +118,7 @@ export const IMPORT_VIEW = {
   // Plot follows Simkl: a sync brings Simkl's watches in and sends nothing back
   // (26 Dec 2026). Automatic sync is Premium; Sync now is free.
   simklSyncHint: 'Connect Simkl to bring what you’ve watched and plan to watch there into Plot, then catch up whenever you choose Sync now. Automatic sync is part of Premium.',
-  simklConnectedReady: 'Simkl is connected. Use Sync now whenever you want to bring in new watches and titles you plan to watch.',
+  simklConnectedReady: 'Simkl is connected. Use Sync now whenever you want to bring in new watches and anything new you plan to watch.',
   // The watchlist sentence appears only when Simkl's plan-to-watch titles were added.
   simklSyncedSummary: (imported, existing, watchlist = 0) => `${imported} title${imported !== 1 ? 's' : ''} added to Plot${existing ? `, ${existing} already in your history` : ''}.${watchlist ? ` ${watchlist} title${watchlist !== 1 ? 's' : ''} added to your watchlist.` : ''}`,
   // Trakt's Sync now brings in new watches and the watchlist. Changes only go
