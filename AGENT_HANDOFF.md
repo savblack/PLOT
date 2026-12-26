@@ -14,12 +14,15 @@
 
 ## Checks
 - `pnpm run check`, `pnpm run test:unit` (829 + 2370 + 159), `pnpm run edge:check` (36), `migrations:check`, `migrations:contract`: pass.
-- `pnpm run staging:test -- import-worker-saves` (13 checks) and `-- tracking-jobs` (14): pass, rolled back.
+- `pnpm run staging:test -- import-worker-saves` (13 checks) and `-- tracking-jobs` (15): pass, rolled back.
 - `pnpm run db:function-diff` on a copy of production: 2 functions, only the watchlist insert differs (4 lines out, 16 in).
-- Not checked: `finish_tracking_page`'s watched-skip has no Staging test of its own (same statement as `import_saved_list`, which has one). The account import job (`trackingPolicy.ts`) still sends no date or genres.
+- Left: the account import job (`trackingPolicy.ts`) still sends no date or genres.
+
+## Second read (done 2026-12-26, separate agent)
+No blocking defect. Found the generated statement, the regex, odd summaries and the client path sound. Fixed from it: genres keep their order and 0 is refused; the tracking-jobs Staging test now adds a real row through `finish_tracking_page` (15 checks); the malformed date case is now reached; `chooseImportMatch` has a test for the release date. Left: the account import job sends no date or genres (see Checks).
 
 ## Next action
-Second agent reads the diff, then draft PR. Do not merge unless Savannah asks. After merge: watch `supabase-deploy.yml`, confirm `20261226110000` in production's `supabase_migrations.schema_migrations`.
+Draft PR is open. Do not merge unless Savannah asks. After merge: watch `supabase-deploy.yml`, confirm `20261226110000` in production's `supabase_migrations.schema_migrations`.
 
 ## Still open from the Simkl work (not on this branch)
 - Anime, and the read-only Simkl permission: need one real Simkl account.

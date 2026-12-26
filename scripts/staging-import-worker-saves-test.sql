@@ -92,7 +92,7 @@ begin
   result := public.import_saved_list_as(a, '{"kind":"watchlist","key":"worker-proof:watchlist","name":"Watchlist"}',
     jsonb_build_array(jsonb_build_object('source_key', 'worker-proof-list',
       'summary', jsonb_build_object('tmdb_id', t2.tmdb_id, 'media_type', t2.media_type, 'title', t2.title, 'poster_path', null,
-        'release_date', '2001-02-03', 'genre_ids', '[18, "x", 35, -4, 1.5]'::jsonb))));
+        'release_date', '2001-02-03', 'genre_ids', '[18, "x", 35, -4, 1.5, 0, [7], null]'::jsonb))));
   if result->>'inserted' <> '1' or result ? 'not_imported'
     or not exists (select 1 from public.imported_list_entries where user_id = a and source_key = 'worker-proof-list')
     or not exists (select 1 from public.lists where user_id = a and name = 'My List') then
@@ -108,8 +108,7 @@ begin
   -- A title the person has watched (the watch above) is left off the watchlist.
   result := public.import_saved_list_as(a, '{"kind":"watchlist","key":"worker-proof:watchlist","name":"Watchlist"}',
     jsonb_build_array(jsonb_build_object('source_key', 'worker-proof-list-watched',
-      'summary', jsonb_build_object('tmdb_id', t.tmdb_id, 'media_type', t.media_type, 'title', t.title, 'poster_path', null,
-        'release_date', 'not a date'))));
+      'summary', jsonb_build_object('tmdb_id', t.tmdb_id, 'media_type', t.media_type, 'title', t.title, 'poster_path', null))));
   if result->>'inserted' <> '0' or result->>'duplicates' <> '1'
     or exists (select 1 from public.list_items li join public.lists l on l.id = li.list_id
       where l.user_id = a and l.name = 'My List' and li.tmdb_id = t.tmdb_id) then
@@ -117,17 +116,19 @@ begin
   end if;
   raise notice 'PASS a title already watched is left off the watchlist';
 
-  -- A summary with no date or genres still saves, as before.
+  -- A summary with a malformed date and genres saves without them, as a
+  -- summary with neither always did.
   delete from public.history where user_id = a and tmdb_id = t.tmdb_id and media_type = t.media_type;
   result := public.import_saved_list_as(a, '{"kind":"watchlist","key":"worker-proof:watchlist","name":"Watchlist"}',
     jsonb_build_array(jsonb_build_object('source_key', 'worker-proof-list-plain',
-      'summary', jsonb_build_object('tmdb_id', t.tmdb_id, 'media_type', t.media_type, 'title', t.title, 'poster_path', null))));
+      'summary', jsonb_build_object('tmdb_id', t.tmdb_id, 'media_type', t.media_type, 'title', t.title, 'poster_path', null,
+        'release_date', 'not a date', 'genre_ids', 'drama'))));
   select li.* into saved from public.list_items li join public.lists l on l.id = li.list_id
     where l.user_id = a and l.name = 'My List' and li.tmdb_id = t.tmdb_id;
   if result->>'inserted' <> '1' or saved.id is null or saved.release_date is not null or saved.genre_ids is distinct from '{}'::integer[] then
-    raise exception 'A summary without a date or genres did not save as before: % %', result, to_jsonb(saved);
+    raise exception 'A malformed date or genres did not save as a plain row: % %', result, to_jsonb(saved);
   end if;
-  raise notice 'PASS a summary without a date or genres saves as before';
+  raise notice 'PASS a malformed date and genres are dropped and the title still saves';
 
   -- A rating.
   result := public.import_saved_annotations_as(a, jsonb_build_array(jsonb_build_object(

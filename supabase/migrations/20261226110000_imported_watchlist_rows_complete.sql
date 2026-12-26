@@ -11,9 +11,11 @@
 --   2. The row had no release date and no genres, so it matched no genre
 --      filter and the daily release-alert job asked TMDB about it every day.
 --      Both are now taken from the title summary when the sender put them
---      there (packages/core/importLists.js does). A summary without them
---      saves as before. Neither is trusted: the date must look like
---      YYYY-MM-DD and each genre must be a short whole number.
+--      there. A file import does (packages/core/importLists.js). The account
+--      import job does not yet (traktWatchlistRecord in
+--      supabase/functions/_shared/trackingPolicy.ts), so its rows gain only
+--      the watched check. A summary without them saves as before. Neither is trusted: the date must look like
+--      YYYY-MM-DD and each genre must be a short whole number above zero.
 --
 -- As in 20261226100000 the functions are not retyped. Each is rebuilt from
 -- the body that is live when this runs, with its one watchlist insert
@@ -38,9 +40,10 @@ declare
     'insert into public.list_items(list_id,user_id,tmdb_id,media_type,title,poster_path,release_date,genre_ids)
         select destination,\1,(summary->>''tmdb_id'')::integer,summary->>''media_type'',summary->>''title'',summary->>''poster_path'',
           case when summary->>''release_date'' ~ ''^[0-9]{4}-[0-9]{2}-[0-9]{2}$'' then summary->>''release_date'' end,
-          coalesce((select array_agg(g.value::integer) from jsonb_array_elements_text(
-            case when jsonb_typeof(summary->''genre_ids'') = ''array'' then summary->''genre_ids'' else ''[]''::jsonb end) g
-            where g.value ~ ''^[0-9]{1,6}$''), ''{}''::integer[])
+          coalesce((select array_agg(g.value::integer order by g.ordinality) from jsonb_array_elements_text(
+            case when jsonb_typeof(summary->''genre_ids'') = ''array'' then summary->''genre_ids'' else ''[]''::jsonb end)
+            with ordinality as g(value, ordinality)
+            where g.value ~ ''^[1-9][0-9]{0,5}$''), ''{}''::integer[])
         where not exists(select 1 from public.history h where h.user_id = \1
           and h.tmdb_id = (summary->>''tmdb_id'')::integer and h.media_type = summary->>''media_type'')';
 begin
