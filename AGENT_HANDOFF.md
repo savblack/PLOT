@@ -20,7 +20,7 @@
 ## Next action
 Savannah's call on each, none started:
 1. Plan-to-watch titles go to Plot's watchlist (no import writes the watchlist today, so this is new work, not a tweak).
-2. Sync when Plot opens (check `/sync/activities`, one request). Needs her decision: free or Premium. The repo says automatic imports are Premium and copy must not sell automatic sync.
+2. Sync when Plot opens (check `/sync/activities`, one request). **Decided by Savannah, 2026-12-26: Premium.** Fit it to the existing Premium switch "Keep importing new watches" (`SETTINGS_VIEW.integrations.automaticLabel`), not a new control. Not started: she also wants the Simkl feature reworded and repositioned first, and has not yet approved the proposed wording.
 3. Read Simkl's separate `anime` bucket (Crunchyroll watches land there; Plot skips it).
 4. Send only new titles back to Simkl; today every sync re-sends the whole history.
 5. Copy: "Plot keeps up with Simkl", never "Plot tracks your Netflix".
@@ -31,4 +31,5 @@ Savannah's call on each, none started:
 
 ## Approvals
 - Given: start on the status fix (implied by the conversation, 2026-12-26).
-- Still needed: steps 1 to 5 above; any cleanup of existing rows; opening a pull request.
+- Given: sync-on-open is Premium (Savannah, 2026-12-26).
+- Still needed: the new Simkl wording and whether Plot keeps sending history back to Simkl; steps 1 to 5 above; any cleanup of existing rows; opening a pull request.
