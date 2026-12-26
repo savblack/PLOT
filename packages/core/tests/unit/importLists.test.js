@@ -125,3 +125,21 @@ test('saved mixed IMDb watchlist preserves movie and series types without creati
   assert.ok(entries.every(row => row.destination.kind === 'watchlist' && row.date === null));
   assert.ok(entries.every(row => row.externalIds.imdb && row.eventId === `watchlist:${row.externalIds.imdb}`));
 });
+
+test('an imported list title carries its release date and genres, and nothing malformed', async () => {
+  const destination = { key: 'letterboxd:watchlist', kind: 'watchlist', name: 'Watchlist' };
+  // Catalogue identity is from a captured response.
+  const media = match.movie;
+  const row = extra => ({ title: media.title, destination, status: 'matched', tmdbId: media.id, tmdbTitle: media.title, mediaType: 'movie', ...extra });
+  const entries = identifyImportEntries([
+    row({ eventId: 'a', releaseDate: media.release_date, genreIds: [18, 35] }),
+    row({ eventId: 'b', releaseDate: '2020', genreIds: [18, 'x', -1, 2.5] }),
+    row({ eventId: 'c' }),
+  ], 'letterboxd', 'synthetic');
+  const calls = [];
+  configure({ importEventsEnabled: true, supabaseClient: { rpc: async (name, args) => { calls.push({ name, args }); return { data: { inserted: args.p_records.length, duplicates: 0 } }; } } });
+  await writeImportedList({ userId: 'owner', resolved: entries });
+  const summaries = calls[0].args.p_records.map(record => record.summary);
+  assert.match(media.release_date, /^\d{4}-\d{2}-\d{2}$/);
+  assert.deepEqual(summaries.map(s => [s.release_date, s.genre_ids]), [[media.release_date, [18, 35]], [null, [18]], [null, []]]);
+});

@@ -142,18 +142,42 @@ set local role authenticated;
 select public.control_tracking(integration_id,'import') from tracking_fixture \gset
 reset role;
 set local role service_role;
-do $$ declare lease jsonb; payload jsonb; before_events integer; destination uuid; begin
-  select jsonb_build_array(jsonb_build_object('kind','watchlist','source','trakt','source_key','watchlist-proof','summary',to_jsonb(f))) into payload from tracking_fixture f;
+do $$ declare lease jsonb; payload jsonb; before_events integer; destination uuid; other record; saved record; owner uuid; listed_before integer; watched boolean; begin
+  select user_id into owner from tracking_fixture;
+  select count(*) into listed_before from public.list_items li join public.lists l on l.id=li.list_id
+    where l.user_id=owner and l.name='My List' and li.tmdb_id in(select tmdb_id from tracking_fixture);
+  select exists(select 1 from public.history h join tracking_fixture f on f.tmdb_id=h.tmdb_id and f.media_type=h.media_type where h.user_id=owner) into watched;
+  raise notice 'fixture title: watched=% already on the watchlist=%', watched, listed_before;
+  if not watched then raise exception 'The fixture title is no longer in the account history; the watched check below would prove nothing'; end if;
+  -- The fixture title is in this account's history, so it is left off the
+  -- watchlist. A second title the account has neither watched nor saved is the
+  -- one that is added.
+  select h.tmdb_id, h.media_type, h.title into other from public.history h
+    where h.media_type in ('movie','tv') and coalesce(h.title,'') <> ''
+      and not exists(select 1 from public.history mine where mine.user_id = owner and mine.tmdb_id = h.tmdb_id)
+      and not exists(select 1 from public.list_items li where li.user_id = owner and li.tmdb_id = h.tmdb_id)
+    order by h.id limit 1;
+  if other.tmdb_id is null then raise exception 'A staging title the fixture account has neither watched nor saved is required'; end if;
+  select jsonb_build_array(
+    jsonb_build_object('kind','watchlist','source','trakt','source_key','watchlist-proof','summary',to_jsonb(f)),
+    jsonb_build_object('kind','watchlist','source','trakt','source_key','watchlist-proof-unwatched','summary',
+      jsonb_build_object('tmdb_id',other.tmdb_id,'media_type',other.media_type,'title',other.title,'poster_path',null,
+        'release_date','2001-02-03','genre_ids','[18, "x", 35, 0]'::jsonb))) into payload from tracking_fixture f;
   select count(*) into before_events from public.watch_events;
   lease:=public.claim_tracking_job('trakt');
   perform public.finish_tracking_page((lease->>'id')::uuid,(lease->>'lease_token')::uuid,payload,'{"phase":"watchlist_shows"}',true,0);
   if (select count(*) from public.watch_events)<>before_events then raise exception 'Watchlist import created a watch'; end if;
-  select id into destination from public.lists where user_id in(select user_id from tracking_fixture) and name='My List';
-  delete from public.list_items where list_id=destination and tmdb_id in(select tmdb_id from tracking_fixture);
+  select id into destination from public.lists where user_id=owner and name='My List';
+  if (select count(*) from public.list_items where list_id=destination and tmdb_id in(select tmdb_id from tracking_fixture))<>listed_before then raise exception 'A watched title was put on the watchlist'; end if;
+  select * into saved from public.list_items where list_id=destination and tmdb_id=other.tmdb_id;
+  if saved.id is null or saved.user_id<>owner or saved.release_date is distinct from '2001-02-03' or saved.genre_ids is distinct from array[18,35] then
+    raise exception 'Watchlist row was not saved with its date and genres: %', to_jsonb(saved); end if;
+  raise notice 'PASS an incoming watchlist title is saved with its date and genres, and a watched one is left off';
+  delete from public.list_items where list_id=destination and tmdb_id=other.tmdb_id;
   insert into public.tracking_jobs(integration_id,user_id,provider,mode) select integration_id,user_id,'trakt','import' from tracking_fixture;
   lease:=public.claim_tracking_job('trakt');
   perform public.finish_tracking_page((lease->>'id')::uuid,(lease->>'lease_token')::uuid,payload,'{"phase":"watchlist_shows"}',true,0);
-  if exists(select 1 from public.list_items where list_id=destination and tmdb_id in(select tmdb_id from tracking_fixture)) then raise exception 'Watchlist sync resurrected local removal'; end if;
+  if exists(select 1 from public.list_items where list_id=destination and tmdb_id=other.tmdb_id) then raise exception 'Watchlist sync resurrected local removal'; end if;
   raise notice 'PASS incoming watchlist records preserve local removal and never create watches';
 end $$;
 reset role;

@@ -25,6 +25,18 @@ create temporary table worker_title as
   order by h.id limit 1;
 do $$ begin if not exists (select 1 from worker_title) then raise exception 'A Staging movie that account A has not watched is required'; end if; end $$;
 grant select on worker_title to service_role, authenticated, anon;
+-- A second one, also not on A's watchlist: the first is watched below, and a
+-- watched title is left off the watchlist.
+create temporary table worker_title_2 as
+  select h.tmdb_id, h.media_type, h.title from public.history h
+  where h.media_type = 'movie' and h.tmdb_id not in (select tmdb_id from worker_title)
+    and not exists (select 1 from public.history mine
+      where mine.user_id = '467ce784-39eb-480e-8593-4632667fc9c3' and mine.tmdb_id = h.tmdb_id)
+    and not exists (select 1 from public.list_items li join public.lists l on l.id = li.list_id
+      where l.user_id = '467ce784-39eb-480e-8593-4632667fc9c3' and li.tmdb_id = h.tmdb_id)
+  order by h.id limit 1;
+do $$ begin if not exists (select 1 from worker_title_2) then raise exception 'A second Staging movie that account A has neither watched nor saved is required'; end if; end $$;
+grant select on worker_title_2 to service_role, authenticated, anon;
 
 -- ── the worker: service role, no account ─────────────────────────────────────
 set local request.jwt.claims = '{"role":"service_role"}';
@@ -32,9 +44,10 @@ set local role service_role;
 do $$
 declare
   a constant uuid := '467ce784-39eb-480e-8593-4632667fc9c3'; -- fixture account A
-  t record; result jsonb; refused integer := 0;
+  t record; t2 record; saved record; result jsonb; refused integer := 0;
 begin
   select * into t from worker_title;
+  select * into t2 from worker_title_2;
   if exists (select 1 from public.history where user_id = a and tmdb_id = t.tmdb_id and media_type = t.media_type)
     or exists (select 1 from public.imported_list_entries where user_id = a and source_key = 'worker-proof-list') then
     raise exception 'Account A already has the test rows; the checks below would prove nothing';
@@ -74,16 +87,48 @@ begin
   if result->>'duplicates' <> '1' then raise exception 'Reimport was not a duplicate: %', result; end if;
   raise notice 'PASS importing the same watch again adds nothing';
 
-  -- A watchlist entry.
+  -- A watchlist entry. The summary carries a release date and genres, as
+  -- packages/core/importLists.js sends them; what is not a whole number is dropped.
   result := public.import_saved_list_as(a, '{"kind":"watchlist","key":"worker-proof:watchlist","name":"Watchlist"}',
     jsonb_build_array(jsonb_build_object('source_key', 'worker-proof-list',
-      'summary', jsonb_build_object('tmdb_id', t.tmdb_id, 'media_type', t.media_type, 'title', t.title, 'poster_path', null))));
+      'summary', jsonb_build_object('tmdb_id', t2.tmdb_id, 'media_type', t2.media_type, 'title', t2.title, 'poster_path', null,
+        'release_date', '2001-02-03', 'genre_ids', '[18, "x", 35, -4, 1.5, 0, [7], null]'::jsonb))));
   if result->>'inserted' <> '1' or result ? 'not_imported'
     or not exists (select 1 from public.imported_list_entries where user_id = a and source_key = 'worker-proof-list')
     or not exists (select 1 from public.lists where user_id = a and name = 'My List') then
     raise exception 'Watchlist entry was not saved for the account: %', result;
   end if;
-  raise notice 'PASS the worker saves a watchlist entry for the account';
+  select li.* into saved from public.list_items li join public.lists l on l.id = li.list_id
+    where l.user_id = a and l.name = 'My List' and li.tmdb_id = t2.tmdb_id;
+  if saved.id is null or saved.user_id <> a or saved.release_date is distinct from '2001-02-03' or saved.genre_ids is distinct from array[18, 35] then
+    raise exception 'Watchlist row is not on My List with its date and genres: %', to_jsonb(saved);
+  end if;
+  raise notice 'PASS the worker saves a watchlist entry for the account, with its release date and genres';
+
+  -- A title the person has watched (the watch above) is left off the watchlist.
+  result := public.import_saved_list_as(a, '{"kind":"watchlist","key":"worker-proof:watchlist","name":"Watchlist"}',
+    jsonb_build_array(jsonb_build_object('source_key', 'worker-proof-list-watched',
+      'summary', jsonb_build_object('tmdb_id', t.tmdb_id, 'media_type', t.media_type, 'title', t.title, 'poster_path', null))));
+  if result->>'inserted' <> '0' or result->>'duplicates' <> '1'
+    or exists (select 1 from public.list_items li join public.lists l on l.id = li.list_id
+      where l.user_id = a and l.name = 'My List' and li.tmdb_id = t.tmdb_id) then
+    raise exception 'A watched title was put on the watchlist: %', result;
+  end if;
+  raise notice 'PASS a title already watched is left off the watchlist';
+
+  -- A summary with a malformed date and genres saves without them, as a
+  -- summary with neither always did.
+  delete from public.history where user_id = a and tmdb_id = t.tmdb_id and media_type = t.media_type;
+  result := public.import_saved_list_as(a, '{"kind":"watchlist","key":"worker-proof:watchlist","name":"Watchlist"}',
+    jsonb_build_array(jsonb_build_object('source_key', 'worker-proof-list-plain',
+      'summary', jsonb_build_object('tmdb_id', t.tmdb_id, 'media_type', t.media_type, 'title', t.title, 'poster_path', null,
+        'release_date', 'not a date', 'genre_ids', 'drama'))));
+  select li.* into saved from public.list_items li join public.lists l on l.id = li.list_id
+    where l.user_id = a and l.name = 'My List' and li.tmdb_id = t.tmdb_id;
+  if result->>'inserted' <> '1' or saved.id is null or saved.release_date is not null or saved.genre_ids is distinct from '{}'::integer[] then
+    raise exception 'A malformed date or genres did not save as a plain row: % %', result, to_jsonb(saved);
+  end if;
+  raise notice 'PASS a malformed date and genres are dropped and the title still saves';
 
   -- A rating.
   result := public.import_saved_annotations_as(a, jsonb_build_array(jsonb_build_object(
