@@ -10,7 +10,7 @@
 //   upgradeSheet.trialTitle, afterTrial and the trialAfter* reasons) is drawn only for an account
 //   whose billing read says it can still have that trial. Keep it that way: do not put the 7 days
 //   in a string everyone sees.
-// Stripe Adaptive Pricing shows the price in local currency at checkout. $24/year is exactly
+// Stripe Managed Payments shows the price in local currency at checkout. $24/year is exactly
 // four months free against monthly. On web the Upgrade button starts Stripe checkout when
 // billing-availability says checkout is open. When it is closed, that button is a waitlist
 // mailto instead of a failed checkout; mobile's Upgrade does the same. There is no
@@ -100,6 +100,10 @@ export const PLANS_PAGE = {
     startNote: 'Every account starts with 14 days of everything, no credit card needed. Premium is charged when you subscribe. Cancel anytime.',
     monthlyBilled: 'US$3 billed monthly · taxes included',
     annualBilled: 'US$24 billed yearly · taxes included',
+    // Under the billed line. Stripe Managed Payments always shows checkout in
+    // the buyer's local currency (A$ in Australia, say); Savannah kept that on
+    // 26 Dec 2026. The FAQ and fine print say the same at more length.
+    localCurrency: 'Checkout shows this in your local currency.',
     availability: 'Premium is available now.',
     manageSubscription: 'Manage subscription',
     // In their 14 days of everything, above the button that subscribes.
