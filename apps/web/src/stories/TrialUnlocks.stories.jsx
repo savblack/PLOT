@@ -15,7 +15,7 @@ import { DISCOVER_VIEW } from '@plot/core/copy/discoverView.js';
 // with the plan the database would return on day 3. After14Days hands the
 // same surfaces the plan from day 15 without Premium: locked again, with the
 // saved pins kept. No account, no network; nothing is saved.
-const DAY_3 = { freeType: null, trialEndsAt: '2027-01-05T00:00:00Z', trialEnded: false, premium: false, picked: false, canChange: false, canChangeAt: null };
+const DAY_3 = { freeType: null, trialStarted: true, trialEndsAt: '2027-01-15T00:00:00Z', trialEnded: false, premium: false, picked: false, canChange: false, canChangeAt: null };
 const DAY_15 = { ...DAY_3, trialEnded: true, freeType: 'screen' };
 const LABELS = { weekly: 'Top 20 this week', streaming: 'Now on streaming', anticipated: 'Most anticipated', platforms: 'Top 10 by platform' };
 const lists = [{ id: 'l1', name: 'Comfort rewatches' }, { id: 'l2', name: 'Date night' }];

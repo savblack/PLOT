@@ -5,6 +5,9 @@ delete from public.user_custom_lists where user_id = '6afcff23-4194-4724-af1b-08
 -- its 14 days, when every Premium feature is on (20261226100000). Move it past
 -- them so it is an ordinary free account here.
 update auth.users set created_at = now() - interval '60 days' where id = '6afcff23-4194-4724-af1b-08328ff81f48';
+-- And the rule's start too: the 14 days run from the later of the two
+-- (on production the rule starts 1 Jan 2027, 20261226100000).
+update public.free_type_rule set starts_at = now() - interval '60 days';
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"6afcff23-4194-4724-af1b-08328ff81f48","role":"authenticated"}';
 do $$

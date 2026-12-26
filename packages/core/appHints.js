@@ -18,7 +18,7 @@
 
 import { CUSTOM_LOOKS_ENABLED, MEDIA_CATALOG_ENABLED } from './features.js';
 import { getConfig } from './config.js';
-import { canTrack } from './freeType.js';
+import { canTrack, inPremiumTrial } from './freeType.js';
 import { TRIAL_DAYS } from './trialStageB.js';
 
 /**
@@ -217,8 +217,7 @@ export function importedBeforeSignal({ importDone = false, titlesCount, historyC
  * @param {boolean} [themesOn]
  */
 export function inThemeTrial(isPremium, plan, themesOn = CUSTOM_LOOKS_ENABLED) {
-  return themesOn && isPremium === false && !!plan && plan.premium !== true && !plan.freeType
-    && plan.trialEnded !== true && Boolean(plan.trialEndsAt);
+  return themesOn && isPremium === false && !!plan && plan.premium !== true && inPremiumTrial(plan);
 }
 
 /** Days since the 14 days began, from their end date. Null without one. */

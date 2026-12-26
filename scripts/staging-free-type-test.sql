@@ -61,7 +61,7 @@ select case when not has_table_privilege('anon', 'public.free_type_rule', 'selec
 delete from public.free_type_rule;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"467ce784-39eb-480e-8593-4632667fc9c3","role":"authenticated"}';
-select case when public.my_free_plan() = '{"free_type": null, "premium": false, "picked": false, "trial_ends_at": null, "trial_ended": false, "can_change": false, "can_change_at": null}'::jsonb
+select case when public.my_free_plan() = '{"free_type": null, "premium": false, "picked": false, "trial_ends_at": null, "trial_ended": false, "can_change": false, "can_change_at": null, "trial_starts_at": null, "trial_started": false}'::jsonb
             then 'PASS' else 'FAIL' end || '  with the rule off there is no trial end and no choice';
 select case when public.can_track_type('screen') and public.can_track_type('books') and public.can_track_type('games')
                   and public.can_track_type('anime')

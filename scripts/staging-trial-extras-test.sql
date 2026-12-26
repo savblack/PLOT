@@ -57,7 +57,8 @@ insert into public.billing_customers (user_id, stripe_customer_id, stripe_subscr
 values ('467ce784-39eb-480e-8593-4632667fc9c3', 'cus_trial_extras_test', 'sub_trial_extras_test', 'active', now() + interval '1 month', now());
 -- C inside its 14 days: made today, and the rule started before that.
 update auth.users set created_at = now() where id = '6afcff23-4194-4724-af1b-08328ff81f48';
-update public.free_type_rule set starts_at = least(starts_at, now() - interval '1 day');
+-- The rule started a day ago (on production it is 1 Jan 2027, 20261226100000).
+update public.free_type_rule set starts_at = now() - interval '1 day';
 
 \echo ''
 \echo '=== who can run the new functions ==='
@@ -168,6 +169,7 @@ reset role;
 
 -- C's 14 days are over, with no pick and no Premium.
 update auth.users set created_at = now() - interval '60 days' where id = '6afcff23-4194-4724-af1b-08328ff81f48';
+update public.free_type_rule set starts_at = now() - interval '60 days';
 
 \echo ''
 \echo '=== C, after the 14 days ==='
@@ -234,6 +236,97 @@ begin
     raise exception 'FAIL  the member lost Premium''s extras';
   end if;
   raise notice 'PASS  after the 14 days the sweeps and the calendar feed skip C, and a member is unaffected';
+end $$;
+reset role;
+
+\echo ''
+\echo '=== the window: greatest(signup, rule start) for 14 days, on each day that matters ==='
+-- "Today" is fixed, so the rule's start is moved around it instead. C is an
+-- account made long before the window (every existing account), no pick, no
+-- Premium. Its follows and lists from above were removed, so only the window
+-- is being judged.
+reset role;
+delete from public.person_alerts where user_id = '6afcff23-4194-4724-af1b-08328ff81f48';
+delete from public.user_custom_lists where user_id = '6afcff23-4194-4724-af1b-08328ff81f48';
+create temporary table window_case (label text, rule_start timestamptz, created timestamptz,
+  extras boolean, started boolean, ended boolean, books boolean, screen boolean, free_type text);
+grant select on window_case to authenticated;
+insert into window_case values
+  -- Six days before 1 Jan: media as now (every media), Premium extras locked.
+  ('before 1 Jan', now() + interval '6 days', now() - interval '200 days', false, false, false, true, true, null),
+  -- An hour into 1 Jan.
+  ('on 1 Jan', now() - interval '1 hour', now() - interval '200 days', true, true, false, true, true, null),
+  -- An hour before the end of 14 Jan.
+  ('on 14 Jan', now() - interval '14 days' + interval '1 hour', now() - interval '200 days', true, true, false, true, true, null),
+  -- An hour into 15 Jan: no pick keeps Movies and TV (PR #2052), the rest read-only.
+  ('on 15 Jan', now() - interval '14 days' - interval '1 hour', now() - interval '200 days', false, true, true, false, true, 'screen'),
+  -- Signed up on 3 Jan: their 14 days run from signing up, 3 to 17 Jan.
+  -- Seen on 10 Jan (seven days after signup, nine after the window opened).
+  ('sign-up on 3 Jan, seen on 10 Jan', now() - interval '9 days', now() - interval '7 days', true, true, false, true, true, null),
+  -- The same sign-up seen on 16 Jan: 13 days in, still inside, though an old account is over.
+  ('sign-up on 3 Jan, seen on 16 Jan', now() - interval '15 days', now() - interval '13 days', true, true, false, true, true, null),
+  -- And on 18 Jan, a day past its 14.
+  ('sign-up on 3 Jan, seen on 18 Jan', now() - interval '17 days', now() - interval '15 days', false, true, true, false, true, 'screen');
+
+do $$
+declare c record; plan jsonb; ok boolean;
+begin
+  for c in select * from window_case loop
+    update public.free_type_rule set starts_at = c.rule_start;
+    update auth.users set created_at = c.created where id = '6afcff23-4194-4724-af1b-08328ff81f48';
+    perform set_config('request.jwt.claims', '{"sub":"6afcff23-4194-4724-af1b-08328ff81f48","role":"authenticated"}', true);
+    set local role authenticated;
+    plan := public.my_free_plan();
+    if public.premium_extras_on() is distinct from c.extras then
+      raise exception 'FAIL  %: premium_extras_on() should be %', c.label, c.extras;
+    end if;
+    if (plan->>'trial_started')::boolean is distinct from c.started or (plan->>'trial_ended')::boolean is distinct from c.ended then
+      raise exception 'FAIL  %: my_free_plan says started %, ended % (expected %, %)', c.label, plan->>'trial_started', plan->>'trial_ended', c.started, c.ended;
+    end if;
+    if (plan->>'trial_ends_at')::timestamptz <> greatest(c.created, c.rule_start) + interval '14 days'
+       or (plan->>'trial_starts_at')::timestamptz <> greatest(c.created, c.rule_start) then
+      raise exception 'FAIL  %: the window is not greatest(signup, start) for 14 days (%)', c.label, plan;
+    end if;
+    if (plan->>'free_type') is distinct from c.free_type then
+      raise exception 'FAIL  %: free_type % (expected %)', c.label, plan->>'free_type', c.free_type;
+    end if;
+    -- The person's own question to the plan uses the caller; ask as owner for tracking.
+    reset role;
+    if public.can_user_track_type('6afcff23-4194-4724-af1b-08328ff81f48', 'books') is distinct from c.books
+       or public.can_user_track_type('6afcff23-4194-4724-af1b-08328ff81f48', 'screen') is distinct from c.screen then
+      raise exception 'FAIL  %: books %, screen % (expected %, %)', c.label,
+        public.can_user_track_type('6afcff23-4194-4724-af1b-08328ff81f48', 'books'),
+        public.can_user_track_type('6afcff23-4194-4724-af1b-08328ff81f48', 'screen'), c.books, c.screen;
+    end if;
+    perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+    select exists (select 1 from public.premium_extras_user_ids(array['6afcff23-4194-4724-af1b-08328ff81f48']::uuid[])) into ok;
+    if ok is distinct from c.extras then
+      raise exception 'FAIL  %: the alert sweeps and calendar feed disagree with the apps', c.label;
+    end if;
+    raise notice 'PASS  %: extras %, every media %, Movies and TV %, the sweeps agree', c.label, c.extras, c.books, c.screen;
+  end loop;
+end $$;
+
+-- Before 1 Jan nobody can pick yet: the question waits for 15 Jan.
+update public.free_type_rule set starts_at = now() + interval '6 days';
+update auth.users set created_at = now() - interval '200 days' where id = '6afcff23-4194-4724-af1b-08328ff81f48';
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"6afcff23-4194-4724-af1b-08328ff81f48","role":"authenticated"}';
+do $$
+begin
+  begin
+    perform public.choose_free_type('books');
+    raise exception 'FAIL  a pick was accepted before the window';
+  exception when others then
+    if sqlerrm <> 'free_type_too_early' then raise; end if;
+  end;
+  begin
+    insert into public.person_alerts (user_id, tmdb_person_id, name)
+      values (auth.uid(), (select id from trial_ids where kind = 'person' and n = 1), 'Too early');
+    raise exception 'FAIL  a free account followed someone before the window';
+  exception when insufficient_privilege then null;
+  end;
+  raise notice 'PASS  before 1 Jan: no pick yet, and following is still Premium only';
 end $$;
 reset role;
 

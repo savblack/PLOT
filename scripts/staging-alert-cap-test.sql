@@ -26,6 +26,9 @@ values ('467ce784-39eb-480e-8593-4632667fc9c3', 'cus_alert_cap_test', 'sub_alert
 -- its 14 days, when every Premium feature is on (20261226100000). Move it past
 -- them so it is an ordinary free account here.
 update auth.users set created_at = now() - interval '60 days' where id = '6afcff23-4194-4724-af1b-08328ff81f48';
+-- And the rule's start too: the 14 days run from the later of the two
+-- (on production the rule starts 1 Jan 2027, 20261226100000).
+update public.free_type_rule set starts_at = now() - interval '60 days';
 
 \echo ''
 \echo '=== the policies no longer read their own table ==='

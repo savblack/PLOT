@@ -13,6 +13,7 @@ delete from public.billing_customers where user_id in(select id from billing_fix
 -- Past its 14 days (20261226100000: every Premium feature is on inside them),
 -- so the five-list cap applies. Rolled back with everything else.
 update auth.users set created_at = now() - interval '60 days' where id in (select id from billing_fixture);
+update public.free_type_rule set starts_at = now() - interval '60 days';
 -- Removing only synthetic lists inside rollback gives an exact cap boundary.
 delete from public.user_custom_lists where user_id in(select id from billing_fixture);
 grant select on billing_fixture,billing_before to authenticated,service_role;

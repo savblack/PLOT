@@ -10,11 +10,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { premiumExtrasOn } from '../../freeType.js';
+import { freePlanAccess, premiumExtrasOn, premiumExtrasStatus } from '../../freeType.js';
+import { trialNoticeStage } from '../../trialStageB.js';
+import { inThemeTrial } from '../../appHints.js';
 import { canCreateCustomList, FREE_CUSTOM_LIST_CAP } from '../../premium.js';
 import { normalizeHomeLayout, visibleHomePins } from '../../homeLayout.js';
 
-const trial = { freeType: null, trialEndsAt: '2027-01-01T00:00:00Z', trialEnded: false, premium: false, picked: false, canChange: false, canChangeAt: null };
+const trial = { freeType: null, trialStarted: true, trialEndsAt: '2027-01-01T00:00:00Z', trialEnded: false, premium: false, picked: false, canChange: false, canChangeAt: null };
 const over = { ...trial, trialEnded: true, freeType: 'screen' };
 const overPicked = { ...trial, trialEnded: true, freeType: 'books', picked: true };
 const ruleOff = { ...trial, trialEndsAt: null };
@@ -31,6 +33,41 @@ test('the rule: on in the 14 days and for members, off after them, unknown while
   assert.equal(premiumExtrasOn(false, overPicked), false);
   assert.equal(premiumExtrasOn(false, ruleOff), false);
   assert.equal(premiumExtrasOn(false, null, { planPending: true }), null);
+});
+
+// The window (Savannah, 26 Dec 2026): greatest(signup, 1 Jan 2027) for 14
+// days. The database answers trialStarted / trialEnded; these are its answers
+// for an account made before 1 Jan, on each day that matters.
+const JAN1 = Date.parse('2027-01-01T00:00:00Z');
+const HOUR = 3_600_000;
+const windowPlan = { freeType: null, trialStartsAt: '2027-01-01T00:00:00Z', trialEndsAt: '2027-01-15T00:00:00Z', premium: false, picked: false, canChange: false, canChangeAt: null };
+const beforeJan1 = { ...windowPlan, trialStarted: false, trialEnded: false };
+const duringWindow = { ...windowPlan, trialStarted: true, trialEnded: false };
+const jan15NoPick = { ...windowPlan, trialStarted: true, trialEnded: true, freeType: 'screen' };
+
+test('before 1 Jan: every media as now, Premium extras locked, no trial card, nothing cleared', () => {
+  assert.equal(premiumExtrasOn(false, beforeJan1), false);
+  assert.equal(premiumExtrasStatus(false, beforeJan1), 'off');
+  assert.equal(freePlanAccess(beforeJan1).books, 'full');
+  assert.equal(freePlanAccess(beforeJan1).screen, 'full');
+  assert.equal(trialNoticeStage(beforeJan1, { now: JAN1 - 6 * 24 * HOUR }), null);
+  assert.equal(inThemeTrial(false, beforeJan1, true), false);
+});
+
+test('1 Jan and 14 Jan: inside the window, everything on, the card counts down', () => {
+  assert.equal(premiumExtrasOn(false, duringWindow), true);
+  assert.equal(trialNoticeStage(duringWindow, { now: JAN1 + HOUR }), 'start');
+  assert.equal(trialNoticeStage(duringWindow, { now: JAN1 + 13 * 24 * HOUR + HOUR }), 'today');
+  assert.equal(freePlanAccess(duringWindow).games, 'full');
+  assert.equal(inThemeTrial(false, duringWindow, true), true);
+});
+
+test('15 Jan with no pick: Movies and TV kept, the rest read-only, extras ended, no card', () => {
+  assert.equal(premiumExtrasOn(false, jan15NoPick), false);
+  assert.equal(premiumExtrasStatus(false, jan15NoPick), 'ended');
+  assert.equal(freePlanAccess(jan15NoPick).screen, 'full');
+  assert.notEqual(freePlanAccess(jan15NoPick).books, 'full');
+  assert.equal(trialNoticeStage(jan15NoPick, { now: JAN1 + 14 * 24 * HOUR + HOUR }), null);
 });
 
 test('lists: more than five in the 14 days; after them the lists stay but no new one past five', () => {

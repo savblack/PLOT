@@ -9,6 +9,7 @@ on conflict(user_id) do update set subscription_status='cancelled',current_perio
 -- Past its 14 days (20261226100000: every Premium feature is on inside them),
 -- so the five-list stop applies. Rolled back with everything else.
 update auth.users set created_at = now() - interval '60 days' where id in (select user_id from list_fixture);
+update public.free_type_rule set starts_at = now() - interval '60 days';
 -- Only inside this rollback transaction, make room for the boundary proof.
 delete from public.user_custom_lists where user_id in(select user_id from list_fixture);
 select set_config('request.jwt.claims',json_build_object('sub',user_id,'role','authenticated')::text,true) from list_fixture \gset

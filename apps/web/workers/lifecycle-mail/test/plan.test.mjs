@@ -200,3 +200,21 @@ test('an opt-out skips every step after the welcome; only an explicit false coun
     assert.equal(decision.step?.key, 'day2', String(value));
   }
 });
+
+test('the days-ending emails count from the 14 days, which start no earlier than the window', () => {
+  const early = Date.parse('2026-12-20T00:00:00Z');
+  const trialStart = Date.parse('2027-01-01T00:00:00Z');
+  const signedUp = Date.parse('2026-12-28T12:00:00Z');
+  const c = contact({ createdAt: new Date(signedUp).toISOString() });
+  const at = (iso) => decide(c, { now: Date.parse(iso), goLive: early, trialStart, steps }).step?.key ?? null;
+  // Seven days after signup is day 7's tip, as before; not the days-ending note.
+  assert.equal(at('2027-01-04T13:00:00Z'), 'day7');
+  // Day 11 of the 14 (10 days in) is 11 Jan, not 7 Jan.
+  assert.equal(at('2027-01-07T13:00:00Z'), null);
+  assert.equal(at('2027-01-11T01:00:00Z'), 'day11');
+  // The free plan starts on 15 Jan.
+  assert.equal(at('2027-01-15T01:00:00Z'), 'day15');
+  // Someone signing up after the window's start counts from signup, as before.
+  const late = contact({ createdAt: '2027-01-03T00:00:00Z' });
+  assert.equal(decide(late, { now: Date.parse('2027-01-17T01:00:00Z'), goLive: early, trialStart, steps }).step?.key ?? null, 'day15');
+});

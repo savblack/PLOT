@@ -136,8 +136,15 @@ export { isReadOnlyRefusal };
 /**
  * @typedef {Object} FreePlan
  * @property {TypeGroup|null} freeType What they picked, or null.
+ * @property {string|null} trialStartsAt When their 14 days begin (ISO): the
+ *   later of signing up and 1 Jan 2027 (free_type_rule.starts_at), or null
+ *   while the rule is off.
+ * @property {boolean} trialStarted Whether those 14 days have begun, judged by
+ *   the database's clock. Premium's extras wait for it (premiumExtrasOn);
+ *   media access does not. A server that does not send it reads as false, so
+ *   nothing opens early.
  * @property {string|null} trialEndsAt When their 14 days end (ISO), or null
- *   while the rule is off (no row in free_type_rule: today).
+ *   while the rule is off (no row in free_type_rule).
  * @property {boolean} trialEnded Whether those 14 days are over, judged by the
  *   database's clock. A phone's own clock is never asked.
  * @property {boolean} canChange Whether the choice may be changed now: it is
@@ -170,10 +177,12 @@ export function loadFreePlan(key) {
     if (error) {
       reportLoadFailure(FAILED_LOADS.FREE_TYPE, error);
       if (planRead?.promise === promise) planRead = null;
-      return { freeType: null, trialEndsAt: null, trialEnded: false, canChange: false, canChangeAt: null, premium: false, picked: true, error };
+      return { freeType: null, trialStartsAt: null, trialStarted: false, trialEndsAt: null, trialEnded: false, canChange: false, canChangeAt: null, premium: false, picked: true, error };
     }
     return {
       freeType: TYPE_GROUPS.includes(data?.free_type) ? data.free_type : null,
+      trialStartsAt: typeof data?.trial_starts_at === 'string' ? data.trial_starts_at : null,
+      trialStarted: data?.trial_started === true,
       trialEndsAt: typeof data?.trial_ends_at === 'string' ? data.trial_ends_at : null,
       trialEnded: data?.trial_ended === true,
       canChange: data?.can_change === true,
@@ -246,6 +255,19 @@ export function freePlanAccess(plan, { isPremium = false } = {}) {
 }
 
 /**
+ * Inside the 14 days with Premium's extras open: the window has begun
+ * (trialStarted, by the database's clock: not before 1 Jan 2027 for anyone
+ * who signed up before then), it has not ended, and nothing is picked. Media
+ * access counts the 14 days without waiting for the start (freePlanAccess):
+ * before 1 Jan every account already tracks everything.
+ * @param {FreePlan|null|undefined} plan
+ * @returns {boolean}
+ */
+export function inPremiumTrial(plan) {
+  return Boolean(plan && !plan.freeType && plan.trialStarted === true && plan.trialEnded !== true && plan.trialEndsAt);
+}
+
+/**
  * Whether Premium's extras are on for this person: a member, or someone inside
  * their 14 days. The trial card says "Premium is on for 14 days"
  * (copy/trialStageB.js), and every Premium feature opens during them
@@ -282,7 +304,7 @@ export function freePlanAccess(plan, { isPremium = false } = {}) {
  */
 export function premiumExtrasOn(isPremium, plan, { planPending = false } = {}) {
   if (isPremium === true || plan?.premium === true) return true;
-  if (plan && !plan.freeType && plan.trialEnded !== true && Boolean(plan.trialEndsAt)) return true;
+  if (inPremiumTrial(plan)) return true;
   if (isPremium == null || planPending) return null;
   return false;
 }
