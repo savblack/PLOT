@@ -91,15 +91,24 @@ export const SIMKL_STATUS_FIX_AT = '2026-12-26T05:26:00Z';
  *   - dated the day it was made (the old import stamped that day on a title
  *     with no Simkl date; a watch logged for an earlier day is not one);
  *   - no rating, note or mood, and not marked as given up.
- * What it cannot tell apart: a title the person logged in Plot by hand, for
- * the same day, with nothing added, while Simkl still listed it as planned.
- * That row is removed and the title goes to their watchlist.
+ *   - made while this Simkl connection existed, by a connection that itself
+ *     predates the fix. A quick "watched today" log in Plot carries the same
+ *     marks as the old import, so an account that connected Simkl after the
+ *     fix, or a row older than the connection, is never touched.
+ * What it cannot tell apart: a title the person logged in Plot by hand, after
+ * connecting Simkl and before the fix, for the same day, with nothing added,
+ * while Simkl still listed it as planned. That row is removed and the title
+ * goes to their watchlist.
  * @param {{ created_at?: string | null, watched_at?: string | null, rating?: number | null, note?: string | null, mood?: string | null, dnf?: boolean | null }} row
+ * @param {string | null | undefined} connectedAt media_integrations.created_at of the Simkl connection
  * @returns {boolean}
  */
-export function simklHistoryRowWasMisimported(row) {
+export function simklHistoryRowWasMisimported(row, connectedAt) {
+  const fixedAt = Date.parse(SIMKL_STATUS_FIX_AT);
+  const connected = typeof connectedAt === 'string' ? Date.parse(connectedAt) : NaN;
+  if (!Number.isFinite(connected) || connected >= fixedAt) return false;
   const made = typeof row?.created_at === 'string' ? Date.parse(row.created_at) : NaN;
-  if (!Number.isFinite(made) || made >= Date.parse(SIMKL_STATUS_FIX_AT)) return false;
+  if (!Number.isFinite(made) || made < connected || made >= fixedAt) return false;
   if (cleanDate(row.watched_at) !== new Date(made).toISOString().slice(0, 10)) return false;
   if (row.rating != null || row.dnf === true) return false;
   if ((typeof row.note === 'string' && row.note.trim()) || (typeof row.mood === 'string' && row.mood.trim())) return false;

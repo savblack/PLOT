@@ -126,7 +126,10 @@ test('Simkl brings watches in on both apps and sends nothing back', () => {
   // History rows are only ever removed by the repair, and only on a full read.
   assert.equal(edge.match(/\.delete\(/g).length, 1);
   assert.match(edge, /if \(full\) \{\s*try \{\s*removedCount = await removeMisimportedHistory\(/);
-  assert.match(edge, /wanted\.has\(`\$\{row\.media_type\}:\$\{row\.tmdb_id\}`\) && simklHistoryRowWasMisimported\(row\)/);
+  // The connection's own age decides whether the old import could have run for
+  // this account at all, and the delete repeats the rating and date tests.
+  assert.match(edge, /\.delete\(\{ count: 'exact' \}\)\.eq\('user_id', userId\)\.in\('id', [^)]*\)\)\s*\.is\('rating', null\)\.lt\('created_at', SIMKL_STATUS_FIX_AT\)/);
+  assert.match(edge, /wanted\.has\(`\$\{row\.media_type\}:\$\{row\.tmdb_id\}`\) && simklHistoryRowWasMisimported\(row, integration\.created_at\)/);
   // Only the import-worker can ask for a full re-read.
   assert.match(edge, /handleSync\(admin, user\.id, !!acting && body\.full === true\)/);
   // A watchlist failure is reported and does not fail the sync; rows are add-only.

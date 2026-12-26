@@ -3,7 +3,7 @@ import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { SCREEN_READ_ONLY_CODE, SCREEN_READ_ONLY_MESSAGE, screenReadOnly } from '../_shared/freeTypeGuard.ts'
 import type { Database } from '../_shared/database.types.ts'
 import {
-  parseSimklHistory, parseSimklNeverWatched, parseSimklWatchlist, simklAutoSyncDue, simklHistoryRowWasMisimported,
+  parseSimklHistory, parseSimklNeverWatched, parseSimklWatchlist, simklAutoSyncDue, simklHistoryRowWasMisimported, SIMKL_STATUS_FIX_AT,
   SIMKL_AUTO_SYNC_MIN_MS,
 } from '../_shared/simklSync.js'
 import { tmdbTitleFacts } from '../_shared/tmdbTitleFacts.ts'
@@ -254,24 +254,43 @@ async function addToWatchlist(admin: Db, userId: string, items: ReturnType<typeo
 // Simkl says the title was never watched AND the row has every mark of that
 // old import (simklHistoryRowWasMisimported). Planned titles then reach the
 // watchlist in the step after.
-async function removeMisimportedHistory(admin: Db, userId: string, neverWatched: ReturnType<typeof parseSimklNeverWatched>) {
-  if (neverWatched.length === 0) return 0
-  const wanted = new Set(neverWatched.map(item => `${item.media_type}:${item.tmdb_id}`))
+async function removeMisimportedHistory(
+  admin: Db,
+  integration: Integration,
+  neverWatched: ReturnType<typeof parseSimklNeverWatched>,
+  watched: ReturnType<typeof parseSimklHistory>,
+) {
+  const userId = integration.user_id
+  // Simkl can list one title twice. If either entry says watched, keep the row.
+  const seenWatched = new Set(watched.map(item => `${item.media_type}:${item.tmdb_id}`))
+  const wanted = new Set(neverWatched.map(item => `${item.media_type}:${item.tmdb_id}`).filter(key => !seenWatched.has(key)))
+  if (wanted.size === 0) return 0
   const ids = [...new Set(neverWatched.map(item => item.tmdb_id))]
-  const remove: number[] = []
+  const remove: Array<{ id: number, tmdb_id: number, media_type: string, created_at: string | null }> = []
   for (let i = 0; i < ids.length; i += WATCHLIST_CHUNK) {
     const { data, error } = await admin.from('history')
       .select('id, tmdb_id, media_type, created_at, watched_at, rating, note, mood, dnf')
       .eq('user_id', userId).in('tmdb_id', ids.slice(i, i + WATCHLIST_CHUNK))
     if (error) throw error
     for (const row of data || []) {
-      if (wanted.has(`${row.media_type}:${row.tmdb_id}`) && simklHistoryRowWasMisimported(row)) remove.push(row.id)
+      if (wanted.has(`${row.media_type}:${row.tmdb_id}`) && simklHistoryRowWasMisimported(row, integration.created_at)) {
+        remove.push({ id: row.id, tmdb_id: row.tmdb_id, media_type: row.media_type, created_at: row.created_at })
+      }
     }
   }
   let removed = 0
   for (let i = 0; i < remove.length; i += WATCHLIST_CHUNK) {
+    const chunk = remove.slice(i, i + WATCHLIST_CHUNK)
+    // The only record of what went: enough to put a row back by hand.
+    console.log('[simkl-sync] history repair removing', JSON.stringify({
+      integration: integration.id,
+      rows: chunk.map(row => [row.media_type, row.tmdb_id, row.created_at]),
+    }))
+    // The rating and date filters repeat the test above, so a row the person
+    // rated in the moment since the read is left alone.
     const { count, error } = await admin.from('history')
-      .delete({ count: 'exact' }).eq('user_id', userId).in('id', remove.slice(i, i + WATCHLIST_CHUNK))
+      .delete({ count: 'exact' }).eq('user_id', userId).in('id', chunk.map(row => row.id))
+      .is('rating', null).lt('created_at', SIMKL_STATUS_FIX_AT)
     if (error) throw error
     removed += count ?? 0
   }
@@ -310,7 +329,7 @@ async function pullFromSimkl(admin: Db, integration: Integration, token: string,
   let removedCount = 0
   if (full) {
     try {
-      removedCount = await removeMisimportedHistory(admin, integration.user_id, parseSimklNeverWatched(movies, shows))
+      removedCount = await removeMisimportedHistory(admin, integration, parseSimklNeverWatched(movies, shows), parsed)
     } catch (error) {
       reportError('simkl-sync', '[simkl-sync] history repair failed', error)
     }
