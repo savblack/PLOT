@@ -11,6 +11,20 @@ export class CheckoutPendingError extends Error {}
 export class TrialUnavailableError extends Error {}
 
 /**
+ * How Stripe finally refused a Checkout create, or null when the refusal says
+ * nothing certain about the key (no response, 409, 429, 5xx, anything else).
+ * 'invalid': the parameters were rejected with a 400. 'mismatch': the key
+ * belongs to an earlier request with different parameters.
+ */
+export function createRejection(err: unknown): 'invalid' | 'mismatch' | null {
+  const { type, statusCode } = (err ?? {}) as { type?: string; statusCode?: number };
+  if (statusCode !== 400) return null;
+  if (type === 'StripeIdempotencyError') return 'mismatch';
+  if (type === 'StripeInvalidRequestError') return 'invalid';
+  return null;
+}
+
+/**
  * One Checkout per user. claim_billing_checkout holds a row lock and a lease, so
  * a second request while the first is in flight gets no row and must retry.
  * The operation id survives response loss, edge restarts and lease expiry, and
@@ -27,6 +41,31 @@ export async function subscriptionCheckout(admin: Admin, stripe: Stripe, userId:
   const update = async (values: Record<string, unknown>) => {
     const { data: rows, error } = await admin.from('billing_checkout_attempts').update(values).eq('user_id', userId).eq('lease_token', attempt.lease_token).select('operation_id');
     if (error || !rows?.length) throw error || new Error('Checkout lease expired');
+  };
+  // A new operation id is a new Stripe idempotency key. Call it only once
+  // nothing created under the old key can still be paid.
+  const rotate = async () => {
+    attempt = { ...attempt, operation_id: crypto.randomUUID(), price_id: price, settings_url: settingsUrl, session_id: null, managed_payments: true, started_at: new Date().toISOString() };
+    await update({ operation_id: attempt.operation_id, price_id: price, settings_url: settingsUrl, session_id: null, managed_payments: true, started_at: attempt.started_at });
+  };
+  // Expire an open session that is being replaced. The signed expiry webhook
+  // must distinguish a replaced link from abandonment, so the reason is
+  // persisted first; if that fails, the usable old link is left intact.
+  const supersede = async (id: string) => {
+    await stripe.checkout.sessions.update(id, { metadata: { plot_expiry_reason: 'superseded' } });
+    try {
+      await stripe.checkout.sessions.expire(id);
+    } catch (err) {
+      // An uncertain response may still have expired the link. Clear the
+      // replacement marker only when Stripe confirms it remains usable.
+      try {
+        const current = await stripe.checkout.sessions.retrieve(id);
+        if (current.status === 'open') await stripe.checkout.sessions.update(id, { metadata: { plot_expiry_reason: '' } });
+      } catch {
+        console.warn('Checkout replacement marker could not be reconciled after an expiry error');
+      }
+      throw err;
+    }
   };
   try {
     if (typeof attempt.managed_payments !== 'boolean') throw new CheckoutPendingError('Billing setup needs attention. Please try again later.');
@@ -79,30 +118,25 @@ export async function subscriptionCheckout(admin: Admin, stripe: Stripe, userId:
         if (!sub || !['canceled', 'incomplete_expired'].includes(sub.status)) throw new CheckoutPendingError('Your previous payment is being confirmed. Please try again shortly.');
       }
       if (session.status === 'open' && attempt.price_id === price && attempt.managed_payments && session.managed_payments?.enabled) return { url: session.url!, destination: 'checkout' as const, session };
-      if (session.status === 'open') {
-        // The signed expiry webhook must distinguish a replaced link from abandonment.
-        // Persist the reason first; if that fails, leave the usable old link intact.
-        await stripe.checkout.sessions.update(session.id, { metadata: { plot_expiry_reason: 'superseded' } });
-        try {
-          await stripe.checkout.sessions.expire(session.id);
-        } catch (err) {
-          // An uncertain response may still have expired the link. Clear the
-          // replacement marker only when Stripe confirms it remains usable.
-          try {
-            const current = await stripe.checkout.sessions.retrieve(session.id);
-            if (current.status === 'open') await stripe.checkout.sessions.update(session.id, { metadata: { plot_expiry_reason: '' } });
-          } catch {
-            console.warn('Checkout replacement marker could not be reconciled after an expiry error');
-          }
-          throw err;
-        }
-      }
+      if (session.status === 'open') await supersede(session.id);
       // Stripe confirmed the old session cannot complete. Only now start a new operation.
-      attempt = { ...attempt, operation_id: crypto.randomUUID(), price_id: price, settings_url: settingsUrl, session_id: null, managed_payments: true, started_at: new Date().toISOString() };
-      await update({ operation_id: attempt.operation_id, price_id: price, settings_url: settingsUrl, session_id: null, managed_payments: true, started_at: attempt.started_at });
+      await rotate();
     }
-    // Never replay an uncertain creation beyond Stripe's 24-hour idempotency window.
-    if (Date.now() - Date.parse(attempt.started_at) > 23 * 3600000) throw new CheckoutPendingError('Checkout needs review before another payment can be started. Please contact Plot support.');
+    // When the key itself cannot tell us whether a session was created under
+    // it, ask Stripe for this customer's open sessions and expire them. A
+    // completed one already sent this request to the portal above (its
+    // subscription is live), so afterwards nothing from the old key can be
+    // paid and a new key is safe.
+    const retireUnknownOperation = async () => {
+      for await (const open of stripe.checkout.sessions.list({ customer, status: 'open', limit: 100 })) {
+        if (open.client_reference_id === userId) await supersede(open.id);
+      }
+      await rotate();
+    };
+    // Never replay an uncertain creation beyond Stripe's 24-hour idempotency
+    // window: the key may no longer deduplicate. Start a new operation instead,
+    // after expiring anything the old one may have opened.
+    if (Date.now() - Date.parse(attempt.started_at) > 23 * 3600000) await retireUnknownOperation();
     const subscriptionData = checkoutSubscriptionData(userId, noTrial);
     // plot_platform is analytics only. Stripe rejects a replayed idempotency key
     // whose parameters differ, so an uncertain attempt started before this field
@@ -120,13 +154,56 @@ export async function subscriptionCheckout(admin: Admin, stripe: Stripe, userId:
       allow_promotion_codes: true,
     }, { idempotencyKey: `plot-checkout-${attempt.operation_id}` });
     const tags = [platform, ...([null, 'web', 'ios', 'android'] as const).filter(tag => tag !== platform)];
+    // Tries every platform tag on the current key (see createSession above).
+    const createOnKey = async () => {
+      for (const [index, tag] of tags.entries()) {
+        try {
+          return await createSession(tag);
+        } catch (err) {
+          if (index === tags.length - 1 || (err as { type?: string } | null)?.type !== 'StripeIdempotencyError') throw err;
+        }
+      }
+      throw new Error('Checkout session was not created');
+    };
     let session: Stripe.Checkout.Session | null = null;
-    for (const [index, tag] of tags.entries()) {
+    let retried = false;
+    while (!session) {
       try {
-        session = await createSession(tag);
-        break;
+        session = await createOnKey();
       } catch (err) {
-        if (index === tags.length - 1 || (err as { type?: string } | null)?.type !== 'StripeIdempotencyError') throw err;
+        // Stripe may store a refused create under its idempotency key and
+        // replay the refusal for a day (it saves requests that started
+        // executing; ones that fail validation are not saved). Either way a
+        // definite 400 means this key cannot produce a usable session, so
+        // moving to a new key is safe. A network failure, a timeout, a 409
+        // (key in use), a 429 or a 5xx keeps the same key: that replay is
+        // what makes an uncertain create safe.
+        const rejection = createRejection(err);
+        if (!rejection) throw err;
+        // Logged before recovery, so the real Stripe 400 is on record even if
+        // moving the key fails below.
+        const { code, message } = err as { code?: string; message?: string };
+        console.error(`Checkout create refused (${rejection}${code ? `, ${code}` : ''}): ${String(message ?? '').slice(0, 300)}`);
+        try {
+          if (rejection === 'invalid') {
+            // The parameters were refused, so no session exists for this key (a
+            // stored success would have been replayed or reported as a mismatch).
+            await rotate();
+          } else {
+            // Every platform tag differs from the first request under this key, so
+            // that request may have opened a session with other parameters.
+            await retireUnknownOperation();
+          }
+        } catch (recoveryErr) {
+          console.error(`Checkout key could not be moved on: ${recoveryErr instanceof Error ? recoveryErr.message : String(recoveryErr)}`);
+          throw err;
+        }
+        // A refused request would be refused again, so "invalid" waits for the
+        // next try. A mismatch was about the old key only: try the new key
+        // once, here, so the person does not see an error first. Never more
+        // than once.
+        if (rejection === 'invalid' || retried) throw err;
+        retried = true;
       }
     }
     if (!session) throw new Error('Checkout session was not created');
