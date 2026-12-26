@@ -13,6 +13,14 @@
 - `supabase/migrations/20261226100000_imported_watchlist_goes_to_my_list.sql`: rebuilds `import_saved_list` and `finish_tracking_page` from their live bodies with the list name swapped. It stops without changing anything unless each body names the old list exactly twice.
 - Staging tests `tracking-jobs` and `import-worker-saves` now expect `My List`.
 
+## Second read (done 2026-12-26, separate agent) and what changed after it
+- Migration: found sound (keeps owner, grants, security definer, search path; all or nothing; nothing else names the old list).
+- Fixed: a title removed in Plot would have come back on the next Trakt or Plex sync, because they send the whole watchlist each time. `addToMyList()` now records each title it has dealt with in `tracking_import_items` (key `sync:<source>:<type>:<id>`, the table `finish_tracking_page` already uses for this) and skips it afterwards. Only Simkl's hand-started full import says `again: true`.
+- Fixed: a watchlist failure in Trakt or Plex is reported and no longer fails the sync. Plex gets 12 seconds with TMDB per snapshot.
+- New `supabase/functions/_shared/myList.test.ts` runs the real queries against an in-memory stand-in (5 tests).
+- Known and left: the two database functions still save a file or import-job watchlist title without release date or genres, and do not skip a title already in history. That is how they always behaved; it was invisible while the list was hidden. Changing it means retyping their bodies, which this change avoids.
+- Known and left: someone whose watchlist was imported into the hidden list before will see "duplicates" on importing the same file again. Production has no such titles.
+
 ## Facts behind it (read-only, 2026-12-26)
 - Production: one `__watchlist__` list, no titles in it. Nothing to move, and the migration moves nothing.
 - Staging: two such lists with six titles. Left where they are.

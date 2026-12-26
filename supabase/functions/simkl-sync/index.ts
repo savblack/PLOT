@@ -270,7 +270,7 @@ async function pullFromSimkl(admin: Db, integration: Integration, token: string,
   // sync brought in still counts and the sync still succeeds.
   let watchlist = { added: 0, complete: false }
   try {
-    watchlist = await addToMyList(admin, integration.user_id, parseSimklWatchlist(movies, shows))
+    watchlist = await addToMyList(admin, integration.user_id, parseSimklWatchlist(movies, shows), { source: 'simkl', again: full })
   } catch (error) {
     reportError('simkl-sync', '[simkl-sync] watchlist step failed', error)
   }

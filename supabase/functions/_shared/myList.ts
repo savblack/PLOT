@@ -41,6 +41,18 @@ const CHUNK = 200
 // list is finished over the next syncs (see `complete` below).
 export const MY_LIST_FACTS_MS = 25_000
 
+const itemKey = (item: { tmdb_id: number; media_type: string }) => `${item.media_type}:${item.tmdb_id}`
+
+/**
+ * Each title is brought in once per source. Trakt and Plex send the whole
+ * watchlist on every sync, so without a memory a title the person removed in
+ * Plot would come straight back. The memory is tracking_import_items, the same
+ * table finish_tracking_page uses for the same reason; a row there means "this
+ * source's title has been dealt with", whether it was added, was already on
+ * the list, was already watched, or is not on TMDB.
+ */
+const ledgerKey = (source: string, item: { tmdb_id: number; media_type: string }) => `sync:${source}:${itemKey(item)}`
+
 /**
  * Add only: a title already on the list keeps its row untouched, and one
  * already in the person's history is left off, because they have watched it as
@@ -52,18 +64,39 @@ export const MY_LIST_FACTS_MS = 25_000
  * a later call with the same titles. A title TMDB does not have is dropped,
  * and counts as done.
  *
- * @param deadline stop asking TMDB at this time (ms since epoch)
+ * @param options.source   'simkl' | 'trakt' | 'plex': whose watchlist this is
+ * @param options.deadline stop asking TMDB at this time (ms since epoch)
+ * @param options.lookup   the TMDB lookup; only tests replace it
+ * @param options.again    add titles this source brought in before too. Only
+ *   for an import the person asked for by hand, where putting a removed title
+ *   back is what importing again means.
  */
 export async function addToMyList(
   admin: Db,
   userId: string,
   items: MyListItem[],
-  deadline = Date.now() + MY_LIST_FACTS_MS,
+  options: { source: string; deadline?: number; again?: boolean; lookup?: typeof tmdbTitleFacts },
 ): Promise<{ added: number; complete: boolean }> {
+  const { source, deadline = Date.now() + MY_LIST_FACTS_MS, again = false, lookup = tmdbTitleFacts } = options
   if (items.length === 0) return { added: 0, complete: true }
+
+  let fresh = items
+  if (!again) {
+    const done = new Set<string>()
+    const keys = [...new Set(items.map(item => ledgerKey(source, item)))]
+    for (let i = 0; i < keys.length; i += CHUNK) {
+      const { data, error } = await admin.from('tracking_import_items').select('source_key')
+        .eq('user_id', userId).in('source_key', keys.slice(i, i + CHUNK))
+      if (error) throw error
+      for (const row of data || []) done.add(row.source_key)
+    }
+    fresh = items.filter(item => !done.has(ledgerKey(source, item)))
+    if (fresh.length === 0) return { added: 0, complete: true }
+  }
+
   const listId = await myListId(admin, userId)
   const taken = new Set<string>()
-  const ids = [...new Set(items.map(item => item.tmdb_id))]
+  const ids = [...new Set(fresh.map(item => item.tmdb_id))]
   for (let i = 0; i < ids.length; i += CHUNK) {
     const chunk = ids.slice(i, i + CHUNK)
     const [onList, watched] = await Promise.all([
@@ -77,11 +110,10 @@ export async function addToMyList(
     for (const row of onList.data || []) { taken.add(`movie:${row.tmdb_id}`); taken.add(`tv:${row.tmdb_id}`) }
     for (const row of watched.data || []) taken.add(`${row.media_type}:${row.tmdb_id}`)
   }
-  const missing = items.filter(item => !taken.has(`${item.media_type}:${item.tmdb_id}`))
-  if (missing.length === 0) return { added: 0, complete: true }
-  const facts = await tmdbTitleFacts(missing, deadline)
+  const missing = fresh.filter(item => !taken.has(itemKey(item)))
+  const facts: Awaited<ReturnType<typeof tmdbTitleFacts>> = missing.length > 0 ? await lookup(missing, deadline) : new Map()
   const rows = missing.flatMap(item => {
-    const fact = facts.get(`${item.media_type}:${item.tmdb_id}`)
+    const fact = facts.get(itemKey(item))
     return fact?.known ? [{
       list_id: listId, user_id: userId, tmdb_id: item.tmdb_id, media_type: item.media_type, title: item.title,
       poster_path: fact.poster_path, release_date: fact.release_date, genre_ids: fact.genre_ids,
@@ -94,5 +126,19 @@ export async function addToMyList(
     if (error) throw error
     added += count ?? 0
   }
-  return { added, complete: missing.every(item => facts.has(`${item.media_type}:${item.tmdb_id}`)) }
+
+  // Remember every title that is settled, after the list write so a failure
+  // above leaves them to be tried again. One TMDB was not reached for is not
+  // settled yet.
+  const settled = fresh.filter(item => taken.has(itemKey(item)) || facts.has(itemKey(item)))
+  const marks = [...new Map(settled.map(item => [ledgerKey(source, item), {
+    user_id: userId, source_key: ledgerKey(source, item), kind: 'watchlist',
+    payload: { source, tmdb_id: item.tmdb_id, media_type: item.media_type },
+  }])).values()]
+  for (let i = 0; i < marks.length; i += CHUNK) {
+    const { error } = await admin.from('tracking_import_items')
+      .upsert(marks.slice(i, i + CHUNK), { onConflict: 'user_id,source_key', ignoreDuplicates: true })
+    if (error) throw error
+  }
+  return { added, complete: settled.length === fresh.length }
 }

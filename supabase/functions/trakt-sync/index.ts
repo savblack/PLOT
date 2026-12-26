@@ -470,7 +470,14 @@ async function upsertTraktData(
     r.tmdb_id && r.media_type && r.sync_state === 'active'
       ? [{ tmdb_id: r.tmdb_id, media_type: r.media_type, title: r.title }]
       : [])
-  await addToMyList(supabaseAdmin, userId, listItems, Math.min(deadline, Date.now() + MY_LIST_FACTS_MS))
+  // Each title once: one the person later removes in Plot stays removed (see
+  // myList.ts). A failure here is reported and does not fail the sync; the
+  // titles are tried again next time.
+  try {
+    await addToMyList(supabaseAdmin, userId, listItems, { source: 'trakt', deadline: Math.min(deadline, Date.now() + MY_LIST_FACTS_MS) })
+  } catch (error) {
+    reportError('trakt-sync', '[trakt-sync] watchlist step failed', error)
+  }
 
   return { watchlistCount: listItems.length, watchedCount }
 }

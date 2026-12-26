@@ -223,6 +223,10 @@ function cleanItem(item: Record<string, unknown>, userId: string, integrationId:
   }
 }
 
+// A snapshot is one request from the companion, so it gets less time with TMDB
+// than a background sync; the rest of a long watchlist follows on later ones.
+const PLEX_LIST_FACTS_MS = 12_000
+
 async function upsertSnapshot(
   supabaseAdmin: Db,
   integration: IntegrationRef,
@@ -293,7 +297,13 @@ async function upsertSnapshot(
     row.tmdb_id && row.media_type && row.sync_state === 'active'
       ? [{ tmdb_id: row.tmdb_id, media_type: row.media_type, title: row.title }]
       : [])
-  await addToMyList(supabaseAdmin, userId, listItems)
+  // Each title once: one the person later removes in Plot stays removed (see
+  // myList.ts). A failure here is reported and does not fail the snapshot.
+  try {
+    await addToMyList(supabaseAdmin, userId, listItems, { source: 'plex', deadline: Date.now() + PLEX_LIST_FACTS_MS })
+  } catch (error) {
+    reportError('media-sync', '[media-sync] watchlist step failed', error)
+  }
 
   return { watchlistCount: rows.length, watchedCount }
 }

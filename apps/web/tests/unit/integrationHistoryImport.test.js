@@ -136,7 +136,8 @@ test('Simkl brings watches in on both apps and sends nothing back', () => {
   assert.match(edge, /catch \(error\) \{\s*reportError\('simkl-sync', '\[simkl-sync\] watchlist step failed', error\)/);
   assert.match(read('../../../../supabase/functions/import-worker/index.ts'), /job\.source === 'simkl' \? \{ full: true \} : \{\}/);
   // Plan-to-watch titles go to the list the apps show, never the unread import list.
-  assert.match(edge, /watchlist = await addToMyList\(admin, integration\.user_id, parseSimklWatchlist\(movies, shows\)\)/);
+  // Only the full import the person asked for puts a removed title back.
+  assert.match(edge, /watchlist = await addToMyList\(admin, integration\.user_id, parseSimklWatchlist\(movies, shows\), \{ source: 'simkl', again: full \}\)/);
   assert.match(edge, /\/sync\/all-items\?date_from=/);
   assert.doesNotMatch(edge, /setInterval|cron/);
   for (const source of [webImport, mobileImport]) {
@@ -171,11 +172,17 @@ test('every account sync saves watchlist titles to the list the apps show, and n
   assert.match(shared, /name: 'My List', is_public: false/);
   // Add only: a title the person saved by hand keeps its row as it is.
   assert.match(shared, /onConflict: 'list_id,tmdb_id', ignoreDuplicates: true/);
-  assert.equal(shared.match(/\.upsert\(/g).length, 1);
+  assert.equal(shared.match(/\.upsert\(/g).length, 2);
   assert.doesNotMatch(shared, /\.update\(|\.delete\(/);
+  // The memory of what each source has brought in is read first and written
+  // last, and is the table finish_tracking_page uses.
+  assert.match(shared, /from\('tracking_import_items'\)\.select\('source_key'\)[\s\S]*from\('list_items'\)\s*\.upsert\([\s\S]*from\('tracking_import_items'\)\s*\.upsert\([^\n]*onConflict: 'user_id,source_key', ignoreDuplicates: true/);
   for (const name of ['simkl-sync', 'trakt-sync', 'media-sync']) {
     const edge = read(`../../../../supabase/functions/${name}/index.ts`);
     assert.match(edge, /addToMyList\(/, name);
+    // Trakt and Plex send the whole watchlist every time and never say "again",
+    // so a title removed in Plot is not put back.
+    if (name !== 'simkl-sync') assert.doesNotMatch(edge, /again:/, name);
     // "__watchlist__" was a list no screen reads; nothing writes list rows itself now.
     assert.doesNotMatch(edge, /__watchlist__/, name);
     assert.doesNotMatch(edge, /from\('list_items'\)|from\('lists'\)/, name);
