@@ -40,6 +40,16 @@
 - A pick with a trailer plays it muted in a 16:9 frame under the tabs (`media` on `FeedCard.tsx`, `FeedTrailer` in `ForYouStageB.tsx`, `muted` on `TrailerPlayer.tsx`). Nothing is drawn over YouTube's player, only the pick on screen has one, and it waits 700ms so fast swipes do not start one per card.
 - Known limits: phones under 780pt tall get no trailer (the frame would meet the action rail); a swipe that starts on the player goes to the player, not the card; no analytics event yet. Not run on a device.
 
+## Simulator run (26 Dec 2026, Savannah said yes)
+
+- The Mac's internal disk is nearly full (about 3 GB free before the run; the first build filled it and was removed). Build on the LaCie drive instead: detached worktree `/Volumes/LaCie/Developer/PLOT-worktrees/2026-12-26-iphone-sim-run` at `97d43a426`, `pnpm install` there, `npx expo prebuild --platform ios`, then `xcodebuild -workspace ios/Plot.xcworkspace -scheme Plot -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ARCHS=arm64 ONLY_ACTIVE_ARCH=NO -derivedDataPath <worktree>/.dd build`. Build succeeded.
+- Simulator "Plot trial" (iPhone 17 Pro, iOS 27, `2253758C-4113-4860-A4BE-AF07C951E4AA`). Leave the two Dayzie simulators alone. Metro: `EXPO_PUBLIC_FOR_YOU_TRAILERS=true npx expo start --dev-client --port 8088` from that worktree (8081 belongs to another project). Open with `xcrun simctl openurl <udid> "plot://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8088"`. Taps: `axe` (points, 402 x 874).
+- Signed up on Staging as `trial-20261226@plot-staging.test` (throwaway; password in the bb thread storage, not in the repo). Skipped Pick 5.
+- Seen on screen: sign-up, Pick 5, Home with the glass tab bar, For You with the trailer playing muted and changing with the pick. Recording and screenshots are in the bb thread storage under `sim/`.
+- Trailer trial findings: 5 to 10 seconds of black frame before the video starts; YouTube's own title, sound, captions and logo show over the first seconds of each trailer; some trailers have captions on; one of several scripted swipes did not move to the next pick (cause not found).
+- Noticed: Home's "Popular this week" still says "Tap + to save" but the badge is now a bookmark.
+- Not yet looked at on the simulator: title page, Calendar, Settings, toasts, pull to refresh, share card.
+
 ## Waiting on Savannah
 
 - **Simulator run: she said "not now" (26 Dec 2026).** Two Dayzie simulators were running on the Mac. Until it is run, nothing above has been seen on a screen, and there are no before and after pictures. Ask again before starting one.
