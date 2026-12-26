@@ -75,7 +75,7 @@ export const EMAILS = [
     body: [
       greeting,
       p(esc("Welcome to Plot. Everything you watch, read and play, and everything you've sworn you'll get around to, finally in one place: movies and TV, anime, books and audiobooks, and games.")),
-      p(esc("For your first 14 days, everything is switched on. No card, no catch. Track all of it, build lists, and tell Search what you're in the mood for in plain words (\"something short and funny for a school night\" works).")),
+      p(esc("For your first 14 days, everything is switched on. No card, no catch. Track all of it, build lists, and tell Search what you're in the mood for in plain words (try \"80s horror on Netflix\").")),
       p(esc('The fastest way to start is with the last thing you finished. Search for it, mark it done, and give it the rating it deserves. One title in and Plot starts to feel like yours.')),
       button(url('/search', 'lifecycle_welcome', 'cta_button'), 'Add your first title'),
       p(`${esc('Prefer instant gratification?')} ${link(url('/import', 'lifecycle_welcome', 'imports'), 'Import your history.')} ${esc("Already tracking on Letterboxd, Trakt, Netflix or TMDB (or a few others)? Bring it over in a couple of clicks so you don't have to start from scratch.")}`),
