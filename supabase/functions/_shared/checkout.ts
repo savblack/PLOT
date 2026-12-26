@@ -154,33 +154,57 @@ export async function subscriptionCheckout(admin: Admin, stripe: Stripe, userId:
       allow_promotion_codes: true,
     }, { idempotencyKey: `plot-checkout-${attempt.operation_id}` });
     const tags = [platform, ...([null, 'web', 'ios', 'android'] as const).filter(tag => tag !== platform)];
-    let session: Stripe.Checkout.Session | null = null;
-    try {
+    // Tries every platform tag on the current key (see createSession above).
+    const createOnKey = async () => {
       for (const [index, tag] of tags.entries()) {
         try {
-          session = await createSession(tag);
-          break;
+          return await createSession(tag);
         } catch (err) {
           if (index === tags.length - 1 || (err as { type?: string } | null)?.type !== 'StripeIdempotencyError') throw err;
         }
       }
-    } catch (err) {
-      // Stripe keeps a rejected request under its idempotency key and replays
-      // the rejection for a day, so reusing the key would fail every retry.
-      // Only a definite 400 moves on to a new key. A network failure, a
-      // timeout, a 409 (key in use), a 429 or a 5xx keeps the same key: that
-      // replay is what makes an uncertain create safe.
-      const rejection = createRejection(err);
-      if (rejection === 'invalid') {
-        // The parameters were refused, so no session exists for this key (a
-        // stored success would have been replayed or reported as a mismatch).
-        await rotate();
-      } else if (rejection === 'mismatch') {
-        // Every platform tag differs from the first request under this key, so
-        // that request may have opened a session with other parameters.
-        await retireUnknownOperation();
+      throw new Error('Checkout session was not created');
+    };
+    let session: Stripe.Checkout.Session | null = null;
+    let retried = false;
+    while (!session) {
+      try {
+        session = await createOnKey();
+      } catch (err) {
+        // Stripe may store a refused create under its idempotency key and
+        // replay the refusal for a day (it saves requests that started
+        // executing; ones that fail validation are not saved). Either way a
+        // definite 400 means this key cannot produce a usable session, so
+        // moving to a new key is safe. A network failure, a timeout, a 409
+        // (key in use), a 429 or a 5xx keeps the same key: that replay is
+        // what makes an uncertain create safe.
+        const rejection = createRejection(err);
+        if (!rejection) throw err;
+        // Logged before recovery, so the real Stripe 400 is on record even if
+        // moving the key fails below.
+        const { code, message } = err as { code?: string; message?: string };
+        console.error(`Checkout create refused (${rejection}${code ? `, ${code}` : ''}): ${String(message ?? '').slice(0, 300)}`);
+        try {
+          if (rejection === 'invalid') {
+            // The parameters were refused, so no session exists for this key (a
+            // stored success would have been replayed or reported as a mismatch).
+            await rotate();
+          } else {
+            // Every platform tag differs from the first request under this key, so
+            // that request may have opened a session with other parameters.
+            await retireUnknownOperation();
+          }
+        } catch (recoveryErr) {
+          console.error(`Checkout key could not be moved on: ${recoveryErr instanceof Error ? recoveryErr.message : String(recoveryErr)}`);
+          throw err;
+        }
+        // A refused request would be refused again, so "invalid" waits for the
+        // next try. A mismatch was about the old key only: try the new key
+        // once, here, so the person does not see an error first. Never more
+        // than once.
+        if (rejection === 'invalid' || retried) throw err;
+        retried = true;
       }
-      throw err;
     }
     if (!session) throw new Error('Checkout session was not created');
     await update({ session_id: session.id });
