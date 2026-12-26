@@ -136,8 +136,15 @@ export { isReadOnlyRefusal };
 /**
  * @typedef {Object} FreePlan
  * @property {TypeGroup|null} freeType What they picked, or null.
+ * @property {string|null} trialStartsAt When their 14 days begin (ISO): the
+ *   later of signing up and 1 Jan 2027 (free_type_rule.starts_at), or null
+ *   while the rule is off.
+ * @property {boolean} trialStarted Whether those 14 days have begun, judged by
+ *   the database's clock. Premium's extras wait for it (premiumExtrasOn);
+ *   media access does not. A server that does not send it reads as false, so
+ *   nothing opens early.
  * @property {string|null} trialEndsAt When their 14 days end (ISO), or null
- *   while the rule is off (no row in free_type_rule: today).
+ *   while the rule is off (no row in free_type_rule).
  * @property {boolean} trialEnded Whether those 14 days are over, judged by the
  *   database's clock. A phone's own clock is never asked.
  * @property {boolean} canChange Whether the choice may be changed now: it is
@@ -170,10 +177,12 @@ export function loadFreePlan(key) {
     if (error) {
       reportLoadFailure(FAILED_LOADS.FREE_TYPE, error);
       if (planRead?.promise === promise) planRead = null;
-      return { freeType: null, trialEndsAt: null, trialEnded: false, canChange: false, canChangeAt: null, premium: false, picked: true, error };
+      return { freeType: null, trialStartsAt: null, trialStarted: false, trialEndsAt: null, trialEnded: false, canChange: false, canChangeAt: null, premium: false, picked: true, error };
     }
     return {
       freeType: TYPE_GROUPS.includes(data?.free_type) ? data.free_type : null,
+      trialStartsAt: typeof data?.trial_starts_at === 'string' ? data.trial_starts_at : null,
+      trialStarted: data?.trial_started === true,
       trialEndsAt: typeof data?.trial_ends_at === 'string' ? data.trial_ends_at : null,
       trialEnded: data?.trial_ended === true,
       canChange: data?.can_change === true,
@@ -246,14 +255,68 @@ export function freePlanAccess(plan, { isPremium = false } = {}) {
 }
 
 /**
+ * Inside the 14 days with Premium's extras open: the window has begun
+ * (trialStarted, by the database's clock: not before 1 Jan 2027 for anyone
+ * who signed up before then), it has not ended, and nothing is picked. Media
+ * access counts the 14 days without waiting for the start (freePlanAccess):
+ * before 1 Jan every account already tracks everything.
+ * @param {FreePlan|null|undefined} plan
+ * @returns {boolean}
+ */
+export function inPremiumTrial(plan) {
+  return Boolean(plan && !plan.freeType && plan.trialStarted === true && plan.trialEnded !== true && plan.trialEndsAt);
+}
+
+/**
+ * The themes and app icon trial: inside the 14 days by the rule they have
+ * followed since 18 Dec 2026 (not picked, not over), without waiting for the
+ * window to begin. Before 1 Jan 2027 that keeps a Premium theme or app icon a
+ * free account picked in its first days of the free plan (Savannah, 26 Dec:
+ * "stay as they are now"); from the window's start it is exactly
+ * inPremiumTrial, and on the day it ends (15 Jan for accounts from before
+ * 1 Jan) it turns false like every other extra. It is also what iPhone builds
+ * from before trialStarted existed already do, so old and new builds agree.
+ * @param {FreePlan|null|undefined} plan
+ * @returns {boolean}
+ */
+export function inLooksTrial(plan) {
+  return Boolean(plan && !plan.freeType && plan.trialEnded !== true && plan.trialEndsAt);
+}
+
+/**
+ * Whether Premium themes and the alternate app icon are open: premiumExtrasOn,
+ * plus inLooksTrial before the window begins. Every other extra asks
+ * premiumExtrasOn and stays locked until 1 Jan 2027.
+ * @param {boolean|null|undefined} isPremium
+ * @param {FreePlan|null|undefined} plan
+ * @param {{ planPending?: boolean }} [opts]
+ * @returns {boolean|null}
+ */
+export function premiumLooksOn(isPremium, plan, { planPending = false } = {}) {
+  const extras = premiumExtrasOn(isPremium, plan, { planPending });
+  if (extras === true || inLooksTrial(plan)) return true;
+  return extras;
+}
+
+/**
  * Whether Premium's extras are on for this person: a member, or someone inside
  * their 14 days. The trial card says "Premium is on for 14 days"
- * (copy/trialStageB.js), so the 14 days open what Premium opens, through this
- * one rule. Premium themes ask it today (themes.js canUseFamily and
- * effectiveFamily take its answer as their entitlement).
+ * (copy/trialStageB.js), and every Premium feature opens during them
+ * (Savannah, 25 Dec 2026: "yes, everything should unlock"), all through this
+ * one rule (themes and the app icon ask premiumLooksOn, which is this plus
+ * the rule they already followed before 1 Jan 2027), custom artwork (useUserArtwork ArtworkProvider), pinned
+ * shelves (homeLayout.js visibleHomePins), lists past the free five
+ * (premium.js canCreateCustomList), following people and their alerts, the
+ * live calendar feed, and the smart lists weekly roll-up. The database asks
+ * the same question in premium_extras_on() (20261226100000), so its policies,
+ * the calendar feed and the alert sweeps agree with the apps.
  *
  * When the 14 days end without Premium it answers false, and each extra falls
- * back on its own. A false here can also mean "the plan could not be read", so
+ * back on its own. Nothing made during the 14 days is deleted: lists past five
+ * stay and stay editable (only a new one is refused), pins and artwork are kept
+ * but stop showing, follows are kept but stop sending alerts, and the calendar
+ * link keeps working as an empty calendar. Taking out Premium brings each back
+ * as it was. A false here can also mean "the plan could not be read", so
  * nothing saved is cleared on it alone; premiumExtrasStatus says when the 14
  * days are known to be over, and only that clears a Premium pick (themes.js
  * themeAfterPlanChange, Savannah 23 Dec 2026).
@@ -272,7 +335,7 @@ export function freePlanAccess(plan, { isPremium = false } = {}) {
  */
 export function premiumExtrasOn(isPremium, plan, { planPending = false } = {}) {
   if (isPremium === true || plan?.premium === true) return true;
-  if (plan && !plan.freeType && plan.trialEnded !== true && Boolean(plan.trialEndsAt)) return true;
+  if (inPremiumTrial(plan)) return true;
   if (isPremium == null || planPending) return null;
   return false;
 }

@@ -1056,7 +1056,10 @@ export function FeedbackPanel({ user, initialType, onClose, allTypes = false }) 
    SettingsView
 ═══════════════════════════════════════ */
 export default function SettingsView() {
-  const { profile, user, themeMode, themeFamily, setThemeMode, setThemeFamily, refreshProfile, watchlist, watching, reminders, customLists } = useApp();
+  const { profile, user, themeMode, themeFamily, setThemeMode, setThemeFamily, refreshProfile, watchlist, watching, reminders, customLists, premiumExtras } = useApp();
+  // Premium's extras (the live calendar feed, following people): members and
+  // the 14 days (core freeType.js premiumExtrasOn). Billing rows still read premium.isPremium.
+  const extrasOn = premiumExtras === true;
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const activeSection = SETTINGS_SECTIONS.some(item => item.id === searchParams.get('section')) ? searchParams.get('section') : 'account';
@@ -1878,7 +1881,7 @@ export default function SettingsView() {
       <StreamingAlertsSettings userId={user?.id} />
       <EpisodeAlertsSettings userId={user?.id} />
       {/* People you follow opens Your people (FOLLOWS_ENABLED); the shows list is season-ready alerts. Neither is on yet. */}
-      {PERSON_ALERTS_ENABLED && (FOLLOWS_ENABLED || SEASON_READY_ALERTS_ENABLED) && <PremiumAlertsSettings userId={user?.id} isPremium={premium.isPremium} />}
+      {PERSON_ALERTS_ENABLED && (FOLLOWS_ENABLED || SEASON_READY_ALERTS_ENABLED) && <PremiumAlertsSettings userId={user?.id} isPremium={extrasOn} />}
         </>}
         {activeSection === 'connections' && <>
         {letterboxdPrompt && (
@@ -1938,17 +1941,17 @@ export default function SettingsView() {
             </div>
             <div>
               <div className="settings-row-label">
-                {SETTINGS_VIEW.calendarFeed.subscribeLabel}{!premium.isPremium && <PremiumMark className="settings-premium-mark" />}
+                {SETTINGS_VIEW.calendarFeed.subscribeLabel}{!extrasOn && <PremiumMark className="settings-premium-mark" />}
               </div>
-              <div className={!premium.isPremium ? 'settings-row-hint settings-row-hint--hide-mobile' : undefined} style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                {!premium.isPremium
+              <div className={!extrasOn ? 'settings-row-hint settings-row-hint--hide-mobile' : undefined} style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                {!extrasOn
                   ? SETTINGS_VIEW.calendarFeed.needsPremium
                   : (calendarToken ? SETTINGS_VIEW.calendarFeed.liveFeedPrivate : SETTINGS_VIEW.calendarFeed.getUrlHint)}
               </div>
             </div>
           </div>
           <div className="settings-inline-actions" style={{ flexShrink: 0 }}>
-            {!premium.isPremium ? (
+            {!extrasOn ? (
               <>
                 <SettingsTextAction onClick={() => setPremiumGate('calendarFeed')}>
                   {COMMON.seePremium}

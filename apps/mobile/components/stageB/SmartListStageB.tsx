@@ -68,10 +68,10 @@ export default function SmartListStageB() {
   useEffect(() => { pathRef.current = pathname; }, [pathname]);
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const { userId, profile, customLists, screenReadOnly } = useAppData();
+  const { userId, customLists, screenReadOnly, premiumExtras } = useAppData();
   const catalogRaw = useGenreCatalog();
   const catalog = useMemo(() => asCatalog(catalogRaw), [catalogRaw]);
-  const canCreate = canCreateCustomList(customLists.ownedCount, profile);
+  const canCreate = canCreateCustomList(customLists.ownedCount, premiumExtras);
 
   const smartRows = useMemo(
     () => ((customLists.smartLists || NONE) as unknown[]).flatMap(row => { const smart = asSmartRow(row); return smart ? [smart] : []; }),

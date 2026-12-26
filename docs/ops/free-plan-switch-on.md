@@ -1,5 +1,13 @@
 # Switching on "14 days of everything, then keep one for free"
 
+> **Changed on 26 Dec 2026 (migration `20261226100000`, Savannah's decision).** The window moved:
+> `free_type_rule.starts_at` is now **1 Jan 2027 00:00 UTC** (it was 18 Dec 2026 08:27 UTC). Every
+> account that exists by then gets 1 to 15 Jan; a sign-up after 1 Jan gets 14 days from signing up.
+> The first limit (pick one, or keep Movies and TV) and the day-15 question move to 15 Jan. During
+> the window every Premium feature is on too (`premium_extras_on()`, core `premiumExtrasOn`), but
+> only once it has started: before 1 Jan media access is as before and Premium's extras stay locked
+> for free accounts. `my_free_plan()` gains `trial_starts_at` and `trial_started` for that.
+
 > **Changed on 21 Dec 2026 (migration `20261221110000`).** An account that has not picked now keeps
 > Movies and TV once its 14 days are over, whenever it was created (before, only an account from
 > before the rule did). The day-15 question stays: an account that has not answered is asked once

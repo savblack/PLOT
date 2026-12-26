@@ -20,10 +20,10 @@ import SmartListStageBView from './SmartListStageBView.jsx';
 const NONE = [];
 
 export default function SmartListStageB() {
-  const { user, profile, customLists, screenReadOnly } = useApp();
+  const { user, customLists, screenReadOnly, premiumExtras } = useApp();
   const navigate = useNavigate();
   const catalog = useGenreCatalog();
-  const canCreate = canCreateCustomList(customLists.ownedCount, profile);
+  const canCreate = canCreateCustomList(customLists.ownedCount, premiumExtras);
   const smartLists = customLists.smartLists ?? NONE;
   const smartIds = useMemo(() => smartLists.map(list => list.id), [smartLists]);
   const newCounts = useSmartListNewCounts(smartIds, { enabled: !!user });

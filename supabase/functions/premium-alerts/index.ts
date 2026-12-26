@@ -9,9 +9,11 @@
  * (run_premium_alerts, 20260928120000_premium_alerts.sql).
  *
  * Who gets alerts: people with an opt-in row (person_alerts /
- * season_ready_alerts) who are Premium at the time of the run, asked of
- * is_premium() through premium_user_ids(). A lapsed subscription keeps its
- * opt-ins and simply stops receiving alerts.
+ * season_ready_alerts) who have Premium's extras at the time of the run:
+ * Premium, or inside their 14 days, asked of premium_extras_on() through
+ * premium_extras_user_ids() (20261226100000). A lapsed subscription, or 14
+ * days over without Premium, keeps its opt-ins and simply stops receiving
+ * alerts.
  *
  * The rules themselves live in _shared/premiumAlerts.js, which is unit tested
  * (apps/web/tests/unit/premiumAlerts.test.js); the TMDB fetching for the
@@ -104,8 +106,8 @@ async function readAll<T>(
 async function premiumRecipients(db: Db, userIds: string[]): Promise<Map<string, Recipient>> {
   const premium: string[] = [];
   for (let i = 0; i < userIds.length; i += ID_CHUNK) {
-    const { data, error } = await db.rpc('premium_user_ids', { p_users: userIds.slice(i, i + ID_CHUNK) });
-    if (error) throw new Error(`premium_user_ids failed: ${error.message}`);
+    const { data, error } = await db.rpc('premium_extras_user_ids', { p_users: userIds.slice(i, i + ID_CHUNK) });
+    if (error) throw new Error(`premium_extras_user_ids failed: ${error.message}`);
     premium.push(...((data ?? []) as string[]));
   }
   const recipients = new Map<string, Recipient>();

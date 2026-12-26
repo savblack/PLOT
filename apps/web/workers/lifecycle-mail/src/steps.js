@@ -9,6 +9,12 @@
  *     the 14 and the same count the app's own note shows (afterDays 10).
  *   - `day15` goes out on the first day of the free plan (afterDays 14).
  *
+ * `fromTrial` counts `afterDays` from the start of the account's 14 days
+ * instead of from signup. The 14 days start at the later of signup and
+ * LIFECYCLE_TRIAL_START (1 Jan 2027, free_type_rule.starts_at, migration
+ * 20261226100000), so someone who signed up on 28 Dec hears about their days
+ * ending on 11 and 15 Jan, when they do, not on 7 and 11 Jan.
+ *
  * `graceDays` is how long after its day a missed step may still be sent. The
  * daily run can fail or hit its cap, so a step gets a short second chance, and
  * after that it is skipped for good: nobody gets a "day 2" email on day 40.
@@ -38,8 +44,8 @@ export const STEPS = Object.freeze([
   { key: 'welcome', afterDays: 0, graceDays: 2, minHours: 1, skipPremium: false, tips: false, templateId: 15 },
   { key: 'day2', afterDays: 2, graceDays: 2, skipPremium: false, tips: true, templateId: 16 },
   { key: 'day7', afterDays: 7, graceDays: 2, skipPremium: false, tips: true, templateId: 17 },
-  { key: 'day11', afterDays: 10, graceDays: 1, skipPremium: true, tips: true, templateId: 18 },
-  { key: 'day15', afterDays: 14, graceDays: 1, skipPremium: true, tips: true, templateId: 19 },
+  { key: 'day11', afterDays: 10, graceDays: 1, skipPremium: true, tips: true, fromTrial: true, templateId: 18 },
+  { key: 'day15', afterDays: 14, graceDays: 1, skipPremium: true, tips: true, fromTrial: true, templateId: 19 },
   { key: 'day30', afterDays: 30, graceDays: 5, skipPremium: false, tips: true, templateId: 21 },
 ]);
 

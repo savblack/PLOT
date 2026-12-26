@@ -68,7 +68,7 @@ export function optedOutOfTips(contact, attribute = 'LIFECYCLE_EMAILS') {
 }
 
 /**
- * @typedef {{ key: string, afterDays: number, graceDays: number, minHours?: number, skipPremium: boolean, tips?: boolean, templateId: number }} Step
+ * @typedef {{ key: string, afterDays: number, graceDays: number, minHours?: number, skipPremium: boolean, tips?: boolean, fromTrial?: boolean, templateId: number }} Step
  * @typedef {{ step: Step, daysLeft: number } | { step: null, reason: string }} Decision
  *   `daysLeft` is how many more days the step could still be sent after today.
  */
@@ -76,10 +76,12 @@ export function optedOutOfTips(contact, attribute = 'LIFECYCLE_EMAILS') {
 /**
  * The one step this contact should be sent now, or why none.
  * @param {{ email?: string, emailBlacklisted?: boolean, createdAt?: string, attributes?: Record<string, unknown> }} contact
- * @param {{ now: number, goLive: number, steps: readonly Step[], sentAttribute?: string }} options
+ * @param {{ now: number, goLive: number, trialStart?: number, steps: readonly Step[], sentAttribute?: string }} options
+ *   trialStart: when everyone's 14 days begin at the earliest (ms). A step
+ *   marked fromTrial counts from the later of this and signup.
  * @returns {Decision}
  */
-export function decide(contact, { now, goLive, steps, sentAttribute = 'LIFECYCLE_SENT' }) {
+export function decide(contact, { now, goLive, trialStart = NaN, steps, sentAttribute = 'LIFECYCLE_SENT' }) {
   if (!contact?.email) return { step: null, reason: 'no-email' };
   if (contact.emailBlacklisted) return { step: null, reason: 'unsubscribed' };
   const signedUp = signupTime(contact);
@@ -89,20 +91,23 @@ export function decide(contact, { now, goLive, steps, sentAttribute = 'LIFECYCLE
   if (signedUp > now) return { step: null, reason: 'nothing-due' };
 
   const day = Math.floor((now - signedUp) / DAY_MS);
+  // The 14 days begin at the later of signup and the window's start.
+  const trialDay = Math.floor((now - Math.max(signedUp, Number.isFinite(trialStart) ? trialStart : signedUp)) / DAY_MS);
   const sent = parseSent(contact.attributes?.[sentAttribute]);
   const premium = isPremium(contact);
   const noTips = optedOutOfTips(contact);
   let sawPremiumSkip = false;
   let sawOptOut = false;
   for (const step of steps) {
-    if (day < step.afterDays || day > step.afterDays + step.graceDays) continue;
+    const at = step.fromTrial ? trialDay : day;
+    if (at < step.afterDays || at > step.afterDays + step.graceDays) continue;
     if (sent.has(step.key)) continue;
     if (step.minHours && now - signedUp < step.minHours * 3_600_000) continue;
     if (step.skipPremium && premium) { sawPremiumSkip = true; continue; }
     if (step.tips && noTips) { sawOptOut = true; continue; }
     // A step with no template yet cannot be sent. Leave it unsent, say so.
     if (!(step.templateId > 0)) return { step: null, reason: 'no-template' };
-    return { step, daysLeft: step.afterDays + step.graceDays - day };
+    return { step, daysLeft: step.afterDays + step.graceDays - at };
   }
   return { step: null, reason: sawOptOut ? 'opted-out' : sawPremiumSkip ? 'premium' : 'nothing-due' };
 }
@@ -114,7 +119,7 @@ export function decide(contact, { now, goLive, steps, sentAttribute = 'LIFECYCLE
  * first, so a busy day defers the emails that can wait, not the ones about to
  * expire.
  * @param {Array<Parameters<typeof decide>[0]>} contacts
- * @param {{ now: number, goLive: number, steps: readonly Step[], maxSends: number, sentAttribute?: string }} options
+ * @param {{ now: number, goLive: number, trialStart?: number, steps: readonly Step[], maxSends: number, sentAttribute?: string }} options
  * @returns {{ sends: Array<{ contact: any, step: Step }>, deferred: number, skipped: Record<string, number> }}
  */
 export function planRun(contacts, { maxSends, ...options }) {

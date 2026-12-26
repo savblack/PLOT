@@ -18,12 +18,13 @@ const COPY = {
 };
 
 function AppIconScreenBody() {
-  const { premiumExtras } = useAppData();
+  const { premiumLooks } = useAppData();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  // Members and every account's first 14 days (core premiumExtrasOn).
-  const premium = premiumExtras === true;
+  // Members and every account's first 14 days, and before 1 Jan 2027 by the
+  // rule themes already followed (core premiumLooksOn).
+  const premium = premiumLooks === true;
   const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [available, setAvailable] = useState<boolean | null>(null);

@@ -108,11 +108,12 @@ type CustomListsApi = {
 type SaveState = { status: 'idle' | 'saving' | 'saved' | 'error'; message: string; listId: string | null };
 
 /** The list in full, ranked, with "Save to my lists". */
-export function CuratedListPanel({ curated, user, profile, customLists, track, onClose, onOpenTitle, onOpenMyLists, onCompare }: {
+export function CuratedListPanel({ curated, user, premiumExtras, customLists, track, onClose, onOpenTitle, onOpenMyLists, onCompare }: {
   curated: CuratedList;
   /** The viewer's account, from useAppData(); props rather than the context so the sheet renders in Storybook. */
   user: unknown;
-  profile: unknown;
+  /** Premium's extras (useAppData().premiumExtras: members and the 14 days); past five lists needs true. */
+  premiumExtras: boolean | null;
   customLists: CustomListsApi;
   /** lib/analytics track, passed in so the sheet does not load PostHog in Storybook. */
   track: (event: string, props?: Record<string, string | number | boolean>) => void;
@@ -136,7 +137,7 @@ export function CuratedListPanel({ curated, user, profile, customLists, track, o
   const save = async () => {
     if (!user || saving) return;
     const lists = customLists?.lists || [];
-    if (!existingList && !canCreateCustomList(customLists?.ownedCount ?? lists.length, profile)) {
+    if (!existingList && !canCreateCustomList(customLists?.ownedCount ?? lists.length, premiumExtras)) {
       track(EVENTS.PREMIUM_GATE_HIT, { feature: 'custom_lists' });
       setShowUpgrade(true);
       return;

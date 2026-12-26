@@ -549,7 +549,7 @@ function DiscoverScreen() {
      ACTIVATED analytics, and left the shared store stale until app restart:
      save on Home, open the title's panel, and it still offered "Add to
      Watchlist". */
-  const { watchlist, watching, history, userId, profile, user, customLists, refreshProfile } = useAppData();
+  const { watchlist, watching, history, userId, profile, user, customLists, refreshProfile, premiumExtras } = useAppData();
   const imports = useImportJobs(userId);
   const homeLayout = useHomeLayout({ userId, saved: profile?.home_layout, onPersisted: refreshProfile });
   const router = useRouter();
@@ -1046,7 +1046,7 @@ function DiscoverScreen() {
         <CuratedListPanel
           curated={openCurated}
           user={user}
-          profile={profile}
+          premiumExtras={premiumExtras}
           customLists={customLists}
           track={track}
           onClose={() => setOpenCurated(null)}

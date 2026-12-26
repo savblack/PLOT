@@ -47,6 +47,9 @@ export function trialDaysLeft(trialEndsAt, now) {
  */
 export function trialNoticeStage(plan, { isPremium = false, now }) {
   if (!plan || isPremium || plan.premium || plan.freeType || plan.trialEnded) return null;
+  // Not before the 14 days begin (1 Jan 2027 for anyone who signed up before
+  // then): "Premium is on" would not be true yet.
+  if (plan.trialStarted !== true) return null;
   const left = trialDaysLeft(plan.trialEndsAt, now);
   if (left == null) return null;
   if (left >= TRIAL_DAYS - 1) return 'start';

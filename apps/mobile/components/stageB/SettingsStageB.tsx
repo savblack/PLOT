@@ -175,7 +175,7 @@ export default function SettingsStageB({ Live }: { Live: ComponentType }) {
   const oneLine = useAccessibilityTextSize() ? undefined : 1;
   const router = useRouter();
   const { confirm, notify, dialog } = useDialog();
-  const { userId, user, profile } = useAppData();
+  const { userId, user, profile, premiumExtras } = useAppData();
   const params = useLocalSearchParams<Params>();
   const { feedback, premium: premiumParam, section: sectionParam, source } = params;
 
@@ -241,7 +241,8 @@ export default function SettingsStageB({ Live }: { Live: ComponentType }) {
       case 'manage': void checkout.openPortal(); break;
       case 'deleteAccount': setDeleting(true); break;
       case 'following':
-        if (isPremium || people.follows.length > 0) router.push('/(app)/people-you-follow' as Href);
+        // Following is a Premium extra: members and the 14 days (core premiumExtrasOn).
+        if (premiumExtras === true || people.follows.length > 0) router.push('/(app)/people-you-follow' as Href);
         else setFollowOffer(true);
         break;
       default: break;
@@ -283,7 +284,7 @@ export default function SettingsStageB({ Live }: { Live: ComponentType }) {
     canManage,
     billingBusy: checkout.busy,
     billingNote: billingNote(billing),
-    following: PERSON_ALERTS_ENABLED && userId && !people.loading ? { count: people.follows.length, premium: isPremium } : null,
+    following: PERSON_ALERTS_ENABLED && userId && !people.loading ? { count: people.follows.length, premium: premiumExtras === true } : null,
   }), 'phone');
   const dataGroups = settingsStageBForWidth(settingsStageBDataGroups(), 'phone');
   const summary = settingsStageBSummary({

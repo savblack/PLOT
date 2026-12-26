@@ -125,12 +125,14 @@ Deno.serve(async (req) => {
 
   const userId = profile.id;
 
-  // Calendar apps poll this URL with no JWT. is_premium() is the entitlement,
-  // the same call media-sync uses for the token owner. Only a confirmed
-  // entitlement may expose events through this public token URL.
-  // A definite non-Premium result is an empty calendar (200), not a 401:
-  // clients keep the subscription and simply stop showing events.
-  const { data: premium, error: premiumError } = await db.rpc('is_premium', { p_user: userId });
+  // Calendar apps poll this URL with no JWT. premium_extras_on() is the
+  // entitlement: Premium, or the account's 14 days, when every Premium
+  // feature is on (20261226100000; @plot/core/freeType.js premiumExtrasOn).
+  // Only a confirmed entitlement may expose events through this public token
+  // URL. A definite "no" (the 14 days over without Premium, or a lapsed
+  // member) is an empty calendar (200), not a 401: clients keep the
+  // subscription and simply stop showing events, and Premium brings them back.
+  const { data: premium, error: premiumError } = await db.rpc('premium_extras_on', { p_user: userId });
   // Not knowing is not "not Premium": an empty calendar would wipe a paying
   // subscriber's events until the next poll.
   if (premiumError) {

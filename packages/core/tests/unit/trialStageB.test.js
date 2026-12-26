@@ -13,7 +13,7 @@ const START = Date.parse('2026-12-01T09:00:00Z');
 const ENDS = new Date(START + TRIAL_DAYS * DAY).toISOString();
 // The plan on day `n` of the 14, a little after it starts.
 const onDay = (n) => START + (n - 1) * DAY + 60_000;
-const plan = (over = {}) => ({ freeType: null, trialEndsAt: ENDS, trialEnded: false, canChange: false, canChangeAt: null, premium: false, ...over });
+const plan = (over = {}) => ({ freeType: null, trialStarted: true, trialEndsAt: ENDS, trialEnded: false, canChange: false, canChangeAt: null, premium: false, ...over });
 
 test('whole days left: 0 on the last day, null once it is over or unknown', () => {
   assert.equal(trialDaysLeft(ENDS, onDay(1)), 13);

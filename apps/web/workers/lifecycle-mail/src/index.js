@@ -64,6 +64,8 @@ export function settings(env) {
     // Dry run wins: with both set, nothing is sent.
     mode: dryRun ? 'dry-run' : isOn(env.LIFECYCLE_SEND_ENABLED) ? 'send' : 'off',
     goLive: Date.parse(String(env.LIFECYCLE_GO_LIVE ?? '')),
+    // When the 14 days begin for anyone who signed up before it (free_type_rule.starts_at).
+    trialStart: Date.parse(String(env.LIFECYCLE_TRIAL_START ?? '')),
     listId: wholeNumber(env.BREVO_LIST_ID, 0),
     maxSends: wholeNumber(env.MAX_SENDS_PER_RUN, 20),
     requestBudget: wholeNumber(env.REQUEST_BUDGET, 45),
@@ -112,7 +114,7 @@ export async function run(env, { now = Date.now(), fetchImpl = fetch, forceDryRu
     if (batch.length < PAGE_SIZE || contacts.length >= count) break;
   }
 
-  const plan = planRun(contacts, { now, goLive: config.goLive, steps: STEPS, maxSends: config.maxSends, sentAttribute: SENT_ATTRIBUTE });
+  const plan = planRun(contacts, { now, goLive: config.goLive, trialStart: config.trialStart, steps: STEPS, maxSends: config.maxSends, sentAttribute: SENT_ATTRIBUTE });
   const summary = {
     mode,
     ok: true,

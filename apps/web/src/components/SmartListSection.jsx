@@ -13,7 +13,6 @@ import { useSmartListSeen } from '@plot/core/useSmartListSeen.js';
 import { normalizeSmartListRules, smartListInRollUp, smartListRollUpEligible } from '@plot/core/smartLists.js';
 import { pickerProviderIds } from '@plot/core/tonightPicker.js';
 import { dateToLocalStr, shortDayMonth } from '@plot/core/date.js';
-import { isPremiumProfile } from '@plot/core/premium.js';
 import { isSmartListPremiumError } from '@plot/core/customListCreation.js';
 import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { SMART_LISTS } from '@plot/core/copy/smartLists.js';
@@ -57,10 +56,11 @@ const dayLabel = (iso) => (iso ? shortDayMonth(dateToLocalStr(new Date(iso))) : 
  * }} props
  */
 export function SmartListSection({ list, customLists, historyEntries, historyReady, refine = (i) => i, onDeleted, Frame = ListSection, pageLayout = false, catalog: seedCatalog = null, clients = null }) {
-  const { user, openPanel, watchlist, watching, privateNotes, profile, screenReadOnly } = useApp();
+  const { user, openPanel, watchlist, watching, privateNotes, profile, screenReadOnly, premiumExtras } = useApp();
   const art = useUserArtwork();
   const catalog = useGenreCatalog(seedCatalog);
-  const premium = isPremiumProfile(profile);
+  // The weekly roll-up is a Premium extra: members and the 14 days (core premiumExtrasOn).
+  const premium = premiumExtras === true;
   const hasServices = pickerProviderIds(profile?.streaming_providers).length > 0;
   // A chip change shows at once; the saved rules catch up, or it rolls back.
   const [draftRules, setDraftRules] = useState(null);

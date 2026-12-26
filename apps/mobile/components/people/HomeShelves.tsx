@@ -5,7 +5,6 @@ import { useContinueWatching, usePeopleSuggestions } from '@plot/core/useHomeShe
 import { usePeopleFeed, usePeopleFollows } from '@plot/core/usePeopleFollows.js';
 import { feedItems } from '@plot/core/peopleFeed.js';
 import { localDateStr, shortDayMonth } from '@plot/core/date.js';
-import { isPremiumProfile } from '@plot/core/premium.js';
 import { DEFAULT_REGION } from '@plot/core/regions.js';
 import { PEOPLE as P } from '@plot/core/copy/people.js';
 import { MEDIA_PANEL } from '@plot/core/copy/mediaPanel.js';
@@ -196,8 +195,9 @@ export function YourPeopleShelf() {
   const { colors } = useTheme();
   const router = useRouter();
   const { open } = useMediaPanel();
-  const { userId, profile, history } = useAppData();
-  const premium = profile != null && isPremiumProfile(profile);
+  const { userId, profile, history, premiumExtras } = useAppData();
+  // A Premium extra: members and the 14 days (core freeType.js premiumExtrasOn).
+  const premium = premiumExtras === true;
   // Following is Premium, but what someone already follows shows for
   // everyone when there is something new from them; the invite stays
   // Premium. As on web (DiscoverView.jsx, useYourPeopleShelf).
@@ -275,8 +275,9 @@ export function PinnedShelves() {
   const art = useUserArtwork();
   const { colors } = useTheme();
   const { open } = useMediaPanel();
-  const { userId, profile, watchlist, watching, customLists } = useAppData();
-  const premium = profile != null && isPremiumProfile(profile);
+  const { userId, profile, watchlist, watching, customLists, premiumExtras } = useAppData();
+  // A Premium extra: members and the 14 days (core freeType.js premiumExtrasOn).
+  const premium = premiumExtras === true;
   const layout = useMemo(() => normalizeHomeLayout(profile?.home_layout), [profile?.home_layout]);
   const today = localDateStr();
   const { shelves } = usePinnedShelves({

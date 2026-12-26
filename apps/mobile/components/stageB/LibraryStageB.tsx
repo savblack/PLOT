@@ -56,7 +56,7 @@ import { INSIGHTS_ENABLED, MEDIA_CATALOG_ENABLED } from '@plot/core/features.js'
 import { buildTitleShareUrl } from '@plot/core/sharing.js';
 import { SHARING } from '@plot/core/copy/sharing.js';
 import { titleCount } from '@plot/core/listCollections.js';
-import { canCreateCustomList, isPremiumProfile } from '@plot/core/premium.js';
+import { canCreateCustomList } from '@plot/core/premium.js';
 import { MAX_HOME_PINS, WATCHLIST_PIN_ID, canPinMore, homePinKey } from '@plot/core/homeLayout.js';
 import { useHomeLayout } from '@plot/core/useHomeLayout.js';
 import { useUserArtwork } from '@plot/core/useUserArtwork.js';
@@ -135,7 +135,7 @@ export default function LibraryStageB() {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { open: openPanel } = useMediaPanel();
-  const { userId, user, watchlist, watching, history, customLists, profile, screenReadOnly, planAccess, refreshProfile } = useAppData();
+  const { userId, user, watchlist, watching, history, customLists, profile, screenReadOnly, planAccess, refreshProfile, premiumExtras } = useAppData();
   // The kinds their free plan has made read-only get a quiet tag on their chip.
   const readOnlyKinds = KINDS.filter(id => id !== 'all' && !canTrack(planAccess, id));
   const [kind, setKind] = useState<LibraryKind>('all');
@@ -224,7 +224,8 @@ export default function LibraryStageB() {
 
   // ── Pin to Home (Premium) ──
   const homeLayout = useHomeLayout({ userId, saved: profile?.home_layout, onPersisted: refreshProfile });
-  const premium = profile != null && isPremiumProfile(profile);
+  // A Premium extra: members and the 14 days (core freeType.js premiumExtrasOn).
+  const premium = premiumExtras === true;
   const canUpgrade = useLinkOutAllowed(CUSTOM_LOOKS_ENABLED && !premium && !!userId);
   const [pinUpgrade, setPinUpgrade] = useState(false);
   const pinOffered = CUSTOM_LOOKS_ENABLED && !!userId && (premium || canUpgrade);
@@ -267,7 +268,7 @@ export default function LibraryStageB() {
   const hitCap = () => { track(EVENTS.PREMIUM_GATE_HIT, { feature: 'custom_lists' }); setCreating(false); setCapNotice(true); };
   const ownedCount = typeof customLists.ownedCount === 'number' ? customLists.ownedCount : ownLists.length;
   const requestCreate = () => {
-    if (!canCreateCustomList(ownedCount, profile)) { hitCap(); return; }
+    if (!canCreateCustomList(ownedCount, premiumExtras)) { hitCap(); return; }
     setCreating(true);
   };
   const create = async (name: string) => {

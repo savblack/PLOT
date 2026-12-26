@@ -24,7 +24,6 @@ import { CUSTOM_LOOKS_ENABLED } from '@plot/core/features.js';
 import { DISCOVER_VIEW } from '@plot/core/copy/discoverView.js';
 import { COMMON } from '@plot/core/copy/common.js';
 import { useHomeLayout } from '@plot/core/useHomeLayout.js';
-import { isPremiumProfile } from '@plot/core/premium.js';
 import { HOME_STAGE_B } from '@plot/core/copy/homeStageB.js';
 import { useRouter, type Href } from 'expo-router';
 import { useAppData } from '../../contexts/AppDataContext';
@@ -238,10 +237,11 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
 export function CustomizeHomeLink() {
   const { colors } = useTheme();
   const router = useRouter();
-  const { customLists, profile, userId, refreshProfile } = useAppData();
+  const { customLists, profile, userId, refreshProfile, premiumExtras } = useAppData();
   const homeLayout = useHomeLayout({ userId, saved: profile?.home_layout, onPersisted: refreshProfile });
   const [open, setOpen] = useState(false);
-  const premium = profile != null && isPremiumProfile(profile);
+  // A Premium extra: members and the 14 days (core freeType.js premiumExtrasOn).
+  const premium = premiumExtras === true;
   const canUpgrade = useLinkOutAllowed(!premium && !!userId);
   const lists: { id: string; name?: string }[] = customLists?.lists ?? [];
   const P = HOME_STAGE_B.page;

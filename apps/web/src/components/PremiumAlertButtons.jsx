@@ -3,14 +3,13 @@
 // are Free and automatic: see StreamingAlertsCard.jsx. The opt-in logic lives in
 // @plot/core/usePremiumAlerts.js and the database is the
 // authority on Premium; a Free account gets the upgrade sheet, either up front
-// (billing status already says Free) or when the insert comes back
+// (Premium's extras already known to be off) or when the insert comes back
 // premium_required.
 //
 // Mobile parity: not shipped on mobile yet. Tracked in the GitHub issue
 // "Mobile parity: actor/director and season-ready alerts" (issue 1093).
 import { useState } from 'react';
 import { useApp } from '../hooks/useApp.js';
-import { usePremium } from '../hooks/usePremium.js';
 import { useSeasonReadyAlert } from '@plot/core/usePremiumAlerts.js';
 import { PREMIUM_ALERTS as A } from '@plot/core/copy/premiumAlerts.js';
 import UpgradeSheet from './UpgradeSheet.jsx';
@@ -27,11 +26,11 @@ export function BellIcon({ on }) {
 
 /** Upgrade-sheet-aware wrapper around a core alert toggle. */
 function useGatedToggle(alert) {
-  const { profile } = useApp();
-  const premium = usePremium(profile);
+  const { premiumExtras } = useApp();
   const [sheetOpen, setSheetOpen] = useState(false);
-  // Billing status loads asynchronously; until it has, let the server decide.
-  const knownFree = premium.billing !== null && !premium.isPremium;
+  // Alerts are a Premium extra: members and the 14 days (core freeType.js
+  // premiumExtrasOn). Until that is known (null), let the server decide.
+  const knownFree = premiumExtras === false;
   const onClick = async () => {
     // Turning an alert off always works, Premium or not.
     if (!alert.on && knownFree) { setSheetOpen(true); return; }

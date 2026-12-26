@@ -47,7 +47,7 @@ const SettingsView = lazy(loadSettingsView);
 const FULL = new Set(['account', 'connections']);
 
 export default function SettingsStageB() {
-  const { profile, user, themeMode } = useApp();
+  const { profile, user, themeMode, premiumExtras } = useApp();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const premium = usePremium(profile);
@@ -107,7 +107,8 @@ export default function SettingsStageB() {
       case 'seePremium': if (premium.isPremium) go('billing'); else setPaywall('settings'); break;
       case 'manage': premium.openPortal(); break;
       case 'deleteAccount': setDeleting(true); break;
-      case 'following': if (premium.isPremium || people.follows.length > 0) navigate('/settings/people'); else setFollowSheet(true); break;
+      // Following is a Premium extra: members and the 14 days (core premiumExtrasOn).
+      case 'following': if (premiumExtras === true || people.follows.length > 0) navigate('/settings/people'); else setFollowSheet(true); break;
       default: break;
     }
   };
@@ -121,7 +122,7 @@ export default function SettingsStageB() {
     billingBusy: premium.busy,
     billingNote: billingNote(premium.billing),
     themesHint,
-    following: PERSON_ALERTS_ENABLED && userId && !people.loading ? { count: people.follows.length, premium: premium.isPremium } : null,
+    following: PERSON_ALERTS_ENABLED && userId && !people.loading ? { count: people.follows.length, premium: premiumExtras === true } : null,
   });
   const summary = settingsStageBSummary({
     name: profile?.display_name || profile?.username || '',

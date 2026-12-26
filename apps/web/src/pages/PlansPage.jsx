@@ -6,7 +6,7 @@ import { supabase } from '@plot/core/supabase.js';
 import { usePremium } from '../hooks/usePremium.js';
 import { useTheme } from '../hooks/useTheme.js';
 import { useFreePlan } from '@plot/core/useFreePlan.js';
-import { planDate, premiumExtrasOn } from '@plot/core/freeType.js';
+import { inPremiumTrial, planDate, premiumExtrasOn } from '@plot/core/freeType.js';
 import { canResubscribe } from '@plot/core/membership.js';
 // Standalone route: the .btn styles live in app.css, which only rides along on
 // App.jsx's lazy chunk. Import it here so a direct /plans load gets real buttons.
@@ -113,6 +113,10 @@ export default function PlansPage() {
   const plan = freePlan.plan;
   const inTrial = authState === 'signed-in' && !isPremium && !!plan && plan.premium !== true && !!plan.trialEndsAt && plan.trialEnded === false;
   const trialEnds = inTrial ? planDate(plan.trialEndsAt) : '';
+  // "On for you until …" on the Premium card only once the 14 days of
+  // everything have begun (1 Jan 2027 for accounts from before then): before
+  // that the media are open but Premium's extras are not (core inPremiumTrial).
+  const premiumTrialOn = inTrial && inPremiumTrial(plan);
   // Manage subscription follows the billing relationship, as Settings does, not the entitlement.
   const canManage = authState === 'signed-in' && premium.canManage;
   // Their subscription has ended: checkout again, not only the portal (core membership.js).
@@ -192,7 +196,7 @@ export default function PlansPage() {
               <span className="plan-current">{PLANS_PAGE.free.yourCurrentPlan}</span>
             ) : (
               <>
-                {inTrial && <span className="plan-current">{PLANS_PAGE.premium.trialOn(trialEnds)}</span>}
+                {premiumTrialOn && <span className="plan-current">{PLANS_PAGE.premium.trialOn(trialEnds)}</span>}
                 <PremiumPurchaseAction premium={premium} plan={annual ? 'yearly' : 'monthly'} disabled={authState === 'loading'} />
               </>
             )}

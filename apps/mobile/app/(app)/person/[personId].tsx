@@ -3,7 +3,6 @@ import { Dimensions, Image, ScrollView, Text, TouchableOpacity, View } from 'rea
 import { PosterCaption, posterColumnWidth } from '../../../components/PosterCard';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { CUSTOM_LOOKS_ENABLED, TALENT_PAGES_ENABLED } from '@plot/core/features.js';
-import { isPremiumProfile } from '@plot/core/premium.js';
 import { ARTWORK } from '@plot/core/copy/artwork.js';
 import { COMMON } from '@plot/core/copy/common.js';
 import { TITLE_STAGE_B } from '@plot/core/copy/titleStageB.js';
@@ -131,7 +130,8 @@ function PersonBody({ personId }: { personId: string }) {
   const comingUp = useMemo(() => comingUpFromCredits(work, localDateStr()), [work]);
   const art = useUserArtwork();
   const follow = useFollowPerson();
-  const { profile } = useAppData();
+  // Customize artwork is a Premium extra: members and the 14 days (core premiumExtrasOn).
+  const { premiumExtras } = useAppData();
   const [artworkOpen, setArtworkOpen] = useState(false);
   const [artworkUpgrade, setArtworkUpgrade] = useState(false);
   // •••: the system action sheet, as on a title page. Customize artwork is
@@ -139,7 +139,7 @@ function PersonBody({ personId }: { personId: string }) {
   const openMore = async () => {
     const picked = await chooseAction({ options: [{ label: ARTWORK.customize }] });
     if (picked !== 0) return;
-    if (isPremiumProfile(profile)) setArtworkOpen(true); else setArtworkUpgrade(true);
+    if (premiumExtras === true) setArtworkOpen(true); else setArtworkUpgrade(true);
   };
 
   if (!Number.isFinite(id) || error) {
