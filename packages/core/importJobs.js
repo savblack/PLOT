@@ -506,9 +506,13 @@ export function useImportJobs(userId, { history = false } = {}) {
     const anyActive = next.some(importJobActive);
     if (hadActive.current && !anyActive && next.some(job => importJobFinished(job) && job.imported > 0)) emit(HISTORY_CHANGED_EVENT);
     // A finished Simkl import can have added plan-to-watch titles to the
-    // watchlist while adding nothing to history, and the job carries no count
-    // for them, so the lists are read again whenever one finishes.
-    if (hadActive.current && !anyActive && next.some(job => importJobFinished(job) && job.source === 'simkl')) emit(LISTS_CHANGED_EVENT);
+    // watchlist, and removed titles an older import wrongly saved as watched,
+    // while adding nothing to history. The job carries no count for either,
+    // so both are read again whenever one finishes.
+    if (hadActive.current && !anyActive && next.some(job => importJobFinished(job) && job.source === 'simkl')) {
+      emit(LISTS_CHANGED_EVENT);
+      if (!next.some(job => importJobFinished(job) && job.imported > 0)) emit(HISTORY_CHANGED_EVENT);
+    }
     hadActive.current = anyActive;
   }, [userId, history]);
 

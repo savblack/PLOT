@@ -15,6 +15,12 @@
 - `supabase/functions/_shared/tmdbTitleFacts.ts`: the TMDB lookup.
 - Core and apps: `watchlistCount` in the summary sentence (web and iPhone), `LISTS_CHANGED_EVENT` after a sync and after a finished Simkl import job, `watchlist` on `simkl_synced`.
 
+## Cleanup of old wrong history (added after the second read; NOT yet read by a second agent)
+Savannah said "do the follow ups" on 2026-12-26, which included this cleanup.
+- Production, read-only, 2026-12-26: exactly one Simkl connection, a real user (not the owner), connected and synced once on 2026-11-09. All 1,023 of their history rows came from that sync. 826 carry the old import's marks (dated the day they were made, no rating, note or mood).
+- `removeMisimportedHistory()` in `simkl-sync/index.ts` runs on a full read only (the import-worker's "Import history and watchlist"). It deletes a history row only when Simkl now lists the title as planned or dropped with no watch at all (`parseSimklNeverWatched`) AND the row passes `simklHistoryRowWasMisimported` (made before the fix at `SIMKL_STATUS_FIX_AT`, dated its creation day, no rating, note, mood, not given up). Undated completed titles are kept. Planned titles then go to the watchlist.
+- It has run nowhere. Nothing triggers it for that user until they press the button, or someone runs the import for them (Savannah's call).
+
 ## Second read (done 2026-12-26, separate agent)
 No data-safety problem found: rows go to the right account and list, the write cannot overwrite a row, and no alert flood is expected. Fixed from it: the full import now refreshes the watchlist on screen; a watchlist failure no longer marks a good sync as failed; iPhone shows the watchlist count; rows are no longer saved without a release date (they would have joined the daily release-alert lookups for good); genres are saved; a signed-in caller cannot ask for a full re-read; a null answer from Simkl no longer throws.
 **Reverted:** the scope change to `media:read`. Nobody could confirm with a real account that Simkl's list endpoint works under it, and getting it wrong would break new connections. Still `media:write`.

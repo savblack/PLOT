@@ -2,7 +2,10 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { SCREEN_READ_ONLY_CODE, SCREEN_READ_ONLY_MESSAGE, screenReadOnly } from '../_shared/freeTypeGuard.ts'
 import type { Database } from '../_shared/database.types.ts'
-import { parseSimklHistory, parseSimklWatchlist, simklAutoSyncDue, SIMKL_AUTO_SYNC_MIN_MS } from '../_shared/simklSync.js'
+import {
+  parseSimklHistory, parseSimklNeverWatched, parseSimklWatchlist, simklAutoSyncDue, simklHistoryRowWasMisimported,
+  SIMKL_AUTO_SYNC_MIN_MS,
+} from '../_shared/simklSync.js'
 import { tmdbTitleFacts } from '../_shared/tmdbTitleFacts.ts'
 import { insertMissingHistory, type ImportedHistoryRow } from '../_shared/importHistory.ts'
 import { serviceKey } from '../_shared/serviceKey.ts'
@@ -245,6 +248,36 @@ async function addToWatchlist(admin: Db, userId: string, items: ReturnType<typeo
   return { added, complete: missing.every(item => facts.has(`${item.media_type}:${item.tmdb_id}`)) }
 }
 
+// Undo what the import did before 26 Dec 2026: it saved Simkl titles the
+// person had only planned to watch, or dropped unwatched, as watched. Runs on a
+// full read only, where Simkl's whole list is in hand. A row goes only when
+// Simkl says the title was never watched AND the row has every mark of that
+// old import (simklHistoryRowWasMisimported). Planned titles then reach the
+// watchlist in the step after.
+async function removeMisimportedHistory(admin: Db, userId: string, neverWatched: ReturnType<typeof parseSimklNeverWatched>) {
+  if (neverWatched.length === 0) return 0
+  const wanted = new Set(neverWatched.map(item => `${item.media_type}:${item.tmdb_id}`))
+  const ids = [...new Set(neverWatched.map(item => item.tmdb_id))]
+  const remove: number[] = []
+  for (let i = 0; i < ids.length; i += WATCHLIST_CHUNK) {
+    const { data, error } = await admin.from('history')
+      .select('id, tmdb_id, media_type, created_at, watched_at, rating, note, mood, dnf')
+      .eq('user_id', userId).in('tmdb_id', ids.slice(i, i + WATCHLIST_CHUNK))
+    if (error) throw error
+    for (const row of data || []) {
+      if (wanted.has(`${row.media_type}:${row.tmdb_id}`) && simklHistoryRowWasMisimported(row)) remove.push(row.id)
+    }
+  }
+  let removed = 0
+  for (let i = 0; i < remove.length; i += WATCHLIST_CHUNK) {
+    const { count, error } = await admin.from('history')
+      .delete({ count: 'exact' }).eq('user_id', userId).in('id', remove.slice(i, i + WATCHLIST_CHUNK))
+    if (error) throw error
+    removed += count ?? 0
+  }
+  return removed
+}
+
 // `full` reads everything again instead of only what changed since the last
 // sync. Only the background "Import history and watchlist" may ask for it
 // (the import-worker, see the request handler); Sync now and automatic sync
@@ -253,7 +286,7 @@ async function addToWatchlist(admin: Db, userId: string, items: ReturnType<typeo
 async function pullFromSimkl(admin: Db, integration: Integration, token: string, full = false) {
   const activities = await simklRequest('/sync/activities', token) as { all?: string }
   const unchanged = !full && integration.simkl_last_activity && activities.all === integration.simkl_last_activity
-  if (unchanged) return { sourceCount: 0, importedCount: 0, alreadyCount: 0, unmatchedCount: 0, watchlistCount: 0 }
+  if (unchanged) return { sourceCount: 0, importedCount: 0, alreadyCount: 0, unmatchedCount: 0, watchlistCount: 0, removedCount: 0 }
 
   let movies: unknown
   let shows: unknown
@@ -272,6 +305,16 @@ async function pullFromSimkl(admin: Db, integration: Integration, token: string,
   const rawShowCount = Array.isArray((shows as { shows?: unknown[] }).shows)
     ? (shows as { shows: unknown[] }).shows.length : 0
   const parsed = parseSimklHistory(movies, shows)
+  // Like the watchlist, the repair never fails the sync: it is tried again on
+  // the next full read.
+  let removedCount = 0
+  if (full) {
+    try {
+      removedCount = await removeMisimportedHistory(admin, integration.user_id, parseSimklNeverWatched(movies, shows))
+    } catch (error) {
+      reportError('simkl-sync', '[simkl-sync] history repair failed', error)
+    }
+  }
   const counts = await insertMissingHistory(admin, integration.user_id, historyRows(integration.user_id, parsed))
   // After history, so a title this same sync recorded as watched is not also
   // listed. The watchlist is the lesser half: if it fails, the history this
@@ -300,6 +343,7 @@ async function pullFromSimkl(admin: Db, integration: Integration, token: string,
     sourceCount: parsed.length,
     unmatchedCount: rawMovieCount + rawShowCount - parsed.length,
     watchlistCount,
+    removedCount,
     ...counts,
   }
 }

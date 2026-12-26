@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseSimklHistory, parseSimklWatchlist, simklAutoSyncDue, SIMKL_AUTO_SYNC_MIN_MS } from '../../../../supabase/functions/_shared/simklSync.js';
+import {
+  parseSimklHistory, parseSimklNeverWatched, parseSimklWatchlist, simklAutoSyncDue, simklHistoryRowWasMisimported,
+  SIMKL_AUTO_SYNC_MIN_MS, SIMKL_STATUS_FIX_AT,
+} from '../../../../supabase/functions/_shared/simklSync.js';
 
 test('parseSimklHistory reads completed movies and shows with TMDB ids', () => {
   assert.deepEqual(parseSimklHistory({ movies: [{
@@ -82,4 +85,37 @@ test('no title is both watched and planned from one Simkl answer', () => {
   const planned = parseSimklWatchlist(answer, {}).map(item => item.tmdb_id);
   assert.deepEqual(watched, [-3]);
   assert.deepEqual(planned, [-1]);
+});
+
+test('parseSimklNeverWatched: planned or dropped, with no watch of any kind', () => {
+  const never = parseSimklNeverWatched({ movies: [
+    listed('movie', 1, { status: 'plantowatch', last_watched_at: null }),
+    listed('movie', 2, { status: 'dropped', last_watched_at: null }),
+    listed('movie', 3, { status: 'dropped', last_watched_at: '2026-05-14T06:49:56Z' }),
+    listed('movie', 4, { status: 'completed', last_watched_at: null }),
+  ] }, { shows: [
+    listed('show', 5, { status: 'plantowatch', last_watched_at: null, watched_episodes_count: 0 }),
+    listed('show', 6, { status: 'dropped', last_watched_at: null, watched_episodes_count: 3 }),
+    listed('show', 7, { status: 'watching', last_watched_at: null }),
+    listed('show', 8, {}),
+  ] });
+  assert.deepEqual(never.map(item => item.tmdb_id), [-1, -2, -5]);
+});
+
+test('a history row is only called a mis-import when every mark of the old import is there', () => {
+  const old = { created_at: '2026-11-09T23:19:05.123Z', watched_at: '2026-11-09', rating: null, note: null, mood: null, dnf: false };
+  assert.equal(simklHistoryRowWasMisimported(old), true);
+  assert.equal(simklHistoryRowWasMisimported({ ...old, note: '  ' }), true);
+  // Anything that marks the row as the person's own keeps it.
+  assert.equal(simklHistoryRowWasMisimported({ ...old, rating: 7 }), false);
+  assert.equal(simklHistoryRowWasMisimported({ ...old, note: 'loved it' }), false);
+  assert.equal(simklHistoryRowWasMisimported({ ...old, mood: 'cozy' }), false);
+  assert.equal(simklHistoryRowWasMisimported({ ...old, dnf: true }), false);
+  // A real Simkl watch date, or a watch logged for another day.
+  assert.equal(simklHistoryRowWasMisimported({ ...old, watched_at: '2024-03-02' }), false);
+  assert.equal(simklHistoryRowWasMisimported({ ...old, watched_at: null }), false);
+  // Nothing made after the fix, and nothing without a creation time.
+  assert.equal(simklHistoryRowWasMisimported({ ...old, created_at: SIMKL_STATUS_FIX_AT, watched_at: '2026-12-26' }), false);
+  assert.equal(simklHistoryRowWasMisimported({ ...old, created_at: '2027-01-02T10:00:00Z', watched_at: '2027-01-02' }), false);
+  assert.equal(simklHistoryRowWasMisimported({ ...old, created_at: null }), false);
 });

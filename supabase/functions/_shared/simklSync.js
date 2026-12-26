@@ -55,6 +55,57 @@ function watchlistItemFromEntry(entry, mediaType) {
   return { tmdb_id: tmdbId, media_type: mediaType, title };
 }
 
+// Titles Simkl says the person has not watched at all: planned or dropped, with
+// no watch date and no watched episode. Before 26 Dec 2026 the import saved
+// these to history as watched (see simklHistoryRowWasMisimported).
+function neverWatchedFromEntry(entry, mediaType) {
+  const status = typeof entry?.status === 'string' ? entry.status.toLowerCase() : '';
+  if (status !== 'plantowatch' && status !== 'dropped') return null;
+  if (cleanDate(entry?.last_watched_at || entry?.watched_at)) return null;
+  if (Number(entry?.watched_episodes_count) > 0) return null;
+  const source = mediaType === 'movie' ? entry?.movie : entry?.show;
+  const tmdbId = Number(source?.ids?.tmdb || 0);
+  return tmdbId ? { tmdb_id: tmdbId, media_type: mediaType } : null;
+}
+
+export function parseSimklNeverWatched(movieResponse, showResponse) {
+  const movies = Array.isArray(movieResponse?.movies) ? movieResponse.movies : [];
+  const shows = Array.isArray(showResponse?.shows) ? showResponse.shows : [];
+  return [
+    ...movies.map(entry => neverWatchedFromEntry(entry, 'movie')),
+    ...shows.map(entry => neverWatchedFromEntry(entry, 'tv')),
+  ].filter(Boolean);
+}
+
+// When the import stopped saving unwatched Simkl titles as watched: the
+// production deploy of #2163. No row made after this can be one of them, so
+// the repair below can never reach anything newer.
+export const SIMKL_STATUS_FIX_AT = '2026-12-26T05:26:00Z';
+
+/**
+ * Is this history row one the old Simkl import made for a title the person had
+ * not watched? Only asked for a title Simkl now lists as never watched
+ * (parseSimklNeverWatched). Every condition has to hold, so a watch the person
+ * logged in Plot themselves is kept if anything marks it as theirs:
+ *   - made before the fix;
+ *   - dated the day it was made (the old import stamped that day on a title
+ *     with no Simkl date; a watch logged for an earlier day is not one);
+ *   - no rating, note or mood, and not marked as given up.
+ * What it cannot tell apart: a title the person logged in Plot by hand, for
+ * the same day, with nothing added, while Simkl still listed it as planned.
+ * That row is removed and the title goes to their watchlist.
+ * @param {{ created_at?: string | null, watched_at?: string | null, rating?: number | null, note?: string | null, mood?: string | null, dnf?: boolean | null }} row
+ * @returns {boolean}
+ */
+export function simklHistoryRowWasMisimported(row) {
+  const made = typeof row?.created_at === 'string' ? Date.parse(row.created_at) : NaN;
+  if (!Number.isFinite(made) || made >= Date.parse(SIMKL_STATUS_FIX_AT)) return false;
+  if (cleanDate(row.watched_at) !== new Date(made).toISOString().slice(0, 10)) return false;
+  if (row.rating != null || row.dnf === true) return false;
+  if ((typeof row.note === 'string' && row.note.trim()) || (typeof row.mood === 'string' && row.mood.trim())) return false;
+  return true;
+}
+
 /** The plan-to-watch titles in a Simkl all-items answer, one per title. */
 export function parseSimklWatchlist(movieResponse, showResponse) {
   const movies = Array.isArray(movieResponse?.movies) ? movieResponse.movies : [];
