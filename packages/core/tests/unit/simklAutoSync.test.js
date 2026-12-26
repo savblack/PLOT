@@ -87,7 +87,7 @@ test('a due sync asks for auto-sync, refreshes history and is counted once as au
   const run = await runWith({ integration: { status: 'active', last_sync_at: ago(60 * 60 * 1000) }, answer: { ok: true, importedCount: 2, alreadyCount: 0 } });
   assert.deepEqual(run.calls, [{ action: 'auto-sync' }]);
   assert.equal(run.historyChanged, 1);
-  assert.deepEqual(run.tracked, [[EVENTS.SIMKL_SYNCED, { imported: 2, trigger: 'automatic' }]]);
+  assert.deepEqual(run.tracked, [[EVENTS.SIMKL_SYNCED, { imported: 2, watchlist: 0, trigger: 'automatic' }]]);
   assert.deepEqual(run.failures, []);
 });
 

@@ -2,7 +2,8 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { SCREEN_READ_ONLY_CODE, SCREEN_READ_ONLY_MESSAGE, screenReadOnly } from '../_shared/freeTypeGuard.ts'
 import type { Database } from '../_shared/database.types.ts'
-import { parseSimklHistory, simklAutoSyncDue, SIMKL_AUTO_SYNC_MIN_MS } from '../_shared/simklSync.js'
+import { parseSimklHistory, parseSimklWatchlist, simklAutoSyncDue, SIMKL_AUTO_SYNC_MIN_MS } from '../_shared/simklSync.js'
+import { tmdbTitleFacts } from '../_shared/tmdbTitleFacts.ts'
 import { insertMissingHistory, type ImportedHistoryRow } from '../_shared/importHistory.ts'
 import { serviceKey } from '../_shared/serviceKey.ts'
 import { workerActingUser } from '../_shared/workerActingUser.ts'
@@ -172,14 +173,85 @@ function historyRows(userId: string, items: ReturnType<typeof parseSimklHistory>
   }))
 }
 
-async function pullFromSimkl(admin: Db, integration: Integration, token: string) {
+// The watchlist the apps show is the list named "My List" (getOrCreateMyListId
+// in packages/core/userMedia.js). Read before insert, as there: lists is unique
+// on (user_id, name), so losing a race is a 23505 and the winner is re-read.
+async function myListId(admin: Db, userId: string): Promise<string> {
+  const read = async () => {
+    const { data, error } = await admin.from('lists').select('id')
+      .eq('user_id', userId).eq('name', 'My List').maybeSingle()
+    if (error) throw error
+    return data?.id ?? null
+  }
+  const existing = await read()
+  if (existing) return existing
+  const { data, error } = await admin.from('lists')
+    .insert({ user_id: userId, name: 'My List', is_public: false }).select('id').single()
+  if (!error && data?.id) return data.id
+  const winner = await read()
+  if (winner) return winner
+  throw error ?? new Error('Could not open the watchlist')
+}
+
+const WATCHLIST_CHUNK = 200
+// How long a sync may spend asking TMDB for posters. Titles past it are saved
+// without one.
+const WATCHLIST_FACTS_MS = 40_000
+
+// Simkl's "plan to watch" titles go on the Plot watchlist. Add only: a title
+// already there keeps its row, and one already in the person's history is left
+// off, because they have watched it as far as Plot knows. After the first sync
+// Simkl only reports changes, so a title the person later removes from their
+// Plot watchlist is not put back unless they touch it in Simkl again.
+async function addToWatchlist(admin: Db, userId: string, items: ReturnType<typeof parseSimklWatchlist>) {
+  if (items.length === 0) return 0
+  const listId = await myListId(admin, userId)
+  const taken = new Set<string>()
+  const ids = [...new Set(items.map(item => item.tmdb_id))]
+  for (let i = 0; i < ids.length; i += WATCHLIST_CHUNK) {
+    const chunk = ids.slice(i, i + WATCHLIST_CHUNK)
+    const [onList, watched] = await Promise.all([
+      admin.from('list_items').select('tmdb_id').eq('list_id', listId).in('tmdb_id', chunk),
+      admin.from('history').select('tmdb_id, media_type').eq('user_id', userId).in('tmdb_id', chunk),
+    ])
+    if (onList.error) throw onList.error
+    if (watched.error) throw watched.error
+    // list_items is unique on (list_id, tmdb_id): a number on the list under
+    // either type is taken.
+    for (const row of onList.data || []) { taken.add(`movie:${row.tmdb_id}`); taken.add(`tv:${row.tmdb_id}`) }
+    for (const row of watched.data || []) taken.add(`${row.media_type}:${row.tmdb_id}`)
+  }
+  const missing = items.filter(item => !taken.has(`${item.media_type}:${item.tmdb_id}`))
+  if (missing.length === 0) return 0
+  const facts = await tmdbTitleFacts(missing, Date.now() + WATCHLIST_FACTS_MS)
+  let added = 0
+  for (let i = 0; i < missing.length; i += WATCHLIST_CHUNK) {
+    const rows = missing.slice(i, i + WATCHLIST_CHUNK).map(item => {
+      const fact = facts.get(`${item.media_type}:${item.tmdb_id}`)
+      return {
+        list_id: listId, user_id: userId, tmdb_id: item.tmdb_id, media_type: item.media_type, title: item.title,
+        poster_path: fact?.poster_path ?? null, release_date: fact?.release_date ?? null,
+      }
+    })
+    const { count, error } = await admin.from('list_items')
+      .upsert(rows, { onConflict: 'list_id,tmdb_id', ignoreDuplicates: true, count: 'exact' })
+    if (error) throw error
+    added += count ?? rows.length
+  }
+  return added
+}
+
+// `full` reads everything again instead of only what changed since the last
+// sync. The background "Import history and watchlist" asks for it; Sync now
+// and automatic sync do not.
+async function pullFromSimkl(admin: Db, integration: Integration, token: string, full = false) {
   const activities = await simklRequest('/sync/activities', token) as { all?: string }
-  const unchanged = integration.simkl_last_activity && activities.all === integration.simkl_last_activity
-  if (unchanged) return { sourceCount: 0, importedCount: 0, alreadyCount: 0, unmatchedCount: 0 }
+  const unchanged = !full && integration.simkl_last_activity && activities.all === integration.simkl_last_activity
+  if (unchanged) return { sourceCount: 0, importedCount: 0, alreadyCount: 0, unmatchedCount: 0, watchlistCount: 0 }
 
   let movies: unknown
   let shows: unknown
-  if (integration.simkl_last_activity) {
+  if (integration.simkl_last_activity && !full) {
     const changes = await simklRequest(`/sync/all-items?date_from=${encodeURIComponent(integration.simkl_last_activity)}`, token)
     movies = changes
     shows = changes
@@ -194,12 +266,15 @@ async function pullFromSimkl(admin: Db, integration: Integration, token: string)
     ? (shows as { shows: unknown[] }).shows.length : 0
   const parsed = parseSimklHistory(movies, shows)
   const counts = await insertMissingHistory(admin, integration.user_id, historyRows(integration.user_id, parsed))
+  // After history, so a title this same sync recorded as watched is not also listed.
+  const watchlistCount = await addToWatchlist(admin, integration.user_id, parseSimklWatchlist(movies, shows))
   await admin.from('media_integrations').update({
     simkl_last_activity: activities.all || new Date().toISOString(),
   }).eq('id', integration.id)
   return {
     sourceCount: parsed.length,
     unmatchedCount: rawMovieCount + rawShowCount - parsed.length,
+    watchlistCount,
     ...counts,
   }
 }
@@ -225,7 +300,7 @@ async function handlePrepare(body: Record<string, unknown>, admin: Db, userId: s
   if (error) throw error
   const params = new URLSearchParams({
     response_type: 'code', client_id: Deno.env.get('SIMKL_CLIENT_ID') ?? '',
-    redirect_uri: redirectUri, state, scope: 'media:write',
+    redirect_uri: redirectUri, state, scope: 'media:read',
     code_challenge: challenge, code_challenge_method: 'S256',
   })
   return json({ authorizeUrl: `https://simkl.com/oauth2/authorize?${params}` })
@@ -287,12 +362,12 @@ async function handleExchange(body: Record<string, unknown>, admin: Db, userId: 
 // 26 Dec 2026 it also copied the person's whole Plot history into their Simkl
 // account on every run (owner decision to stop: it wrote to an account on
 // another service and was the slow half of the sync).
-async function handleSync(admin: Db, userId: string) {
+async function handleSync(admin: Db, userId: string, full = false) {
   const integration = await findIntegration(admin, userId)
   if (!integration) return json({ error: 'Simkl is not connected' }, 404)
   const token = await accessToken(admin, integration)
   try {
-    const pulled = await pullFromSimkl(admin, integration, token)
+    const pulled = await pullFromSimkl(admin, integration, token, full)
     const now = new Date().toISOString()
     const { error } = await admin.from('media_integrations').update({
       status: 'active', last_sync_at: now, last_error: null,
@@ -393,7 +468,7 @@ serve(async req => {
     }
     if (action === 'prepare') return await handlePrepare(body, admin, user.id)
     if (action === 'exchange') return await handleExchange(body, admin, user.id)
-    if (action === 'sync') return await handleSync(admin, user.id)
+    if (action === 'sync') return await handleSync(admin, user.id, body.full === true)
     if (action === 'disconnect') return await handleDisconnect(admin, user.id)
     return json({ error: 'Unknown action' }, 404)
   } catch (error) {

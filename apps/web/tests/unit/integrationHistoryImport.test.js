@@ -122,7 +122,12 @@ test('Simkl brings watches in on both apps and sends nothing back', () => {
   assert.match(edge, /oauth2\/token/);
   assert.match(edge, /code_challenge_method: 'S256'/);
   assert.match(edge, /grant_type: 'refresh_token'/);
-  assert.match(edge, /scope: 'media:write'/);
+  // Plot only reads from Simkl, so it asks for read access only.
+  assert.match(edge, /scope: 'media:read'/);
+  assert.doesNotMatch(edge, /media:write/);
+  // Plan-to-watch titles go to the list the apps show, never the unread import list.
+  assert.match(edge, /\.eq\('name', 'My List'\)/);
+  assert.doesNotMatch(edge, /__watchlist__/);
   assert.match(edge, /\/sync\/all-items\?date_from=/);
   assert.doesNotMatch(edge, /setInterval|cron/);
   for (const source of [webImport, mobileImport]) {

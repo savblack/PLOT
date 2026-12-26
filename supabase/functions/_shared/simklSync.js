@@ -44,6 +44,34 @@ function itemFromEntry(entry, mediaType) {
   };
 }
 
+// A title the person told Simkl they plan to watch, for Plot's watchlist. Only
+// plantowatch: a dropped title belongs on neither list.
+function watchlistItemFromEntry(entry, mediaType) {
+  if (typeof entry?.status !== 'string' || entry.status.toLowerCase() !== 'plantowatch') return null;
+  const source = mediaType === 'movie' ? entry?.movie : entry?.show;
+  const tmdbId = Number(source?.ids?.tmdb || 0);
+  const title = typeof source?.title === 'string' ? source.title.trim() : '';
+  if (!title || !tmdbId) return null;
+  return { tmdb_id: tmdbId, media_type: mediaType, title };
+}
+
+/** The plan-to-watch titles in a Simkl all-items answer, one per title. */
+export function parseSimklWatchlist(movieResponse, showResponse) {
+  const movies = Array.isArray(movieResponse?.movies) ? movieResponse.movies : [];
+  const shows = Array.isArray(showResponse?.shows) ? showResponse.shows : [];
+  const seen = new Set();
+  return [
+    ...movies.map(entry => watchlistItemFromEntry(entry, 'movie')),
+    ...shows.map(entry => watchlistItemFromEntry(entry, 'tv')),
+  ].filter(item => {
+    if (!item) return false;
+    const key = `${item.media_type}:${item.tmdb_id}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 export function parseSimklHistory(movieResponse, showResponse) {
   const movies = Array.isArray(movieResponse?.movies) ? movieResponse.movies : [];
   const shows = Array.isArray(showResponse?.shows) ? showResponse.shows : [];

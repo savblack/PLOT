@@ -857,7 +857,7 @@ per failed attempt, when the dialog stops waiting. Read it against
 
 "Sync now" on a connected account is not an import and sends no import
 events. Simkl's (on the import page and, from 25 Dec 2026, in Settings ›
-Connections on both apps) sends `simkl_synced` (`imported`, `trigger: manual`) from each
+Connections on both apps) sends `simkl_synced` (`imported`, `watchlist` for Simkl plan-to-watch titles added to the Plot watchlist, from 26 Dec 2026, and `trigger: manual`) from each
 app's `useSimklSync`, and `action_failed` with `action: integration_sync` and
 `source: simkl` when it fails. From 26 Dec 2026 Plot sends nothing to Simkl, so
 `pushed` is no longer sent (older events carry it and have no `trigger`).

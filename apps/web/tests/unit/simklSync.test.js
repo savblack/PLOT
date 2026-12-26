@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseSimklHistory, simklAutoSyncDue, SIMKL_AUTO_SYNC_MIN_MS } from '../../../../supabase/functions/_shared/simklSync.js';
+import { parseSimklHistory, parseSimklWatchlist, simklAutoSyncDue, SIMKL_AUTO_SYNC_MIN_MS } from '../../../../supabase/functions/_shared/simklSync.js';
 
 test('parseSimklHistory reads completed movies and shows with TMDB ids', () => {
   assert.deepEqual(parseSimklHistory({ movies: [{
@@ -55,4 +55,31 @@ test('an automatic sync waits out the window since the last sync', () => {
   assert.equal(simklAutoSyncDue('not a date', now), true);
   assert.equal(simklAutoSyncDue(new Date(now - SIMKL_AUTO_SYNC_MIN_MS + 1000).toISOString(), now), false);
   assert.equal(simklAutoSyncDue(new Date(now - SIMKL_AUTO_SYNC_MIN_MS).toISOString(), now), true);
+});
+
+test('parseSimklWatchlist takes only plan-to-watch titles, once each', () => {
+  const parsed = parseSimklWatchlist({ movies: [
+    listed('movie', 1, { status: 'plantowatch', last_watched_at: null }),
+    listed('movie', 1, { status: 'plantowatch', last_watched_at: null }),
+    listed('movie', 2, { status: 'dropped', last_watched_at: null }),
+    listed('movie', 3, { status: 'completed', last_watched_at: '2026-05-14T06:49:56Z' }),
+    { movie: { title: 'No TMDB id', ids: { simkl: 4 } }, status: 'plantowatch' },
+  ] }, { shows: [
+    listed('show', 5, { status: 'PlanToWatch', last_watched_at: null }),
+    listed('show', 6, { status: 'watching', last_watched_at: '2026-05-15T00:35:15Z' }),
+    listed('show', 7, { status: 'hold', last_watched_at: null }),
+    listed('show', 8, {}),
+  ] });
+  assert.deepEqual(parsed, [
+    { tmdb_id: -1, media_type: 'movie', title: 'Title 1' },
+    { tmdb_id: -5, media_type: 'tv', title: 'Title 5' },
+  ]);
+});
+
+test('no title is both watched and planned from one Simkl answer', () => {
+  const answer = { movies: ['plantowatch', 'dropped', 'completed'].map((status, n) => listed('movie', n + 1, { status, last_watched_at: null })) };
+  const watched = parseSimklHistory(answer, {}).map(item => item.tmdb_id);
+  const planned = parseSimklWatchlist(answer, {}).map(item => item.tmdb_id);
+  assert.deepEqual(watched, [-3]);
+  assert.deepEqual(planned, [-1]);
 });
