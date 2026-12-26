@@ -205,6 +205,14 @@ export const PLANS_PAGE = {
         body: `${FOLLOW_PEOPLE.line}.`,
         also: ['track', 'lists'],
       },
+      // The Simkl source in Settings, for a Free viewer (26 Dec 2026). Simkl
+      // only: automatic Plex and Trakt imports stay cut ('autoImport').
+      simklAutoSync: {
+        context: () => 'Automatic sync is part of Premium',
+        title: 'Let Plot keep up with Simkl.',
+        body: 'Premium checks Simkl when you open Plot and brings in new watches by itself. Sync now stays free.',
+        also: ['track', 'lists'],
+      },
       // Not a limit: the one-time trial prompt (packages/core/premiumTrialPrompt.js),
       // shown once right after onboarding or a Trakt import. The web sheet leads
       // with trialTitle and puts `title` in bold under it, on web and mobile.

@@ -2,7 +2,7 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { SCREEN_READ_ONLY_CODE, SCREEN_READ_ONLY_MESSAGE, screenReadOnly } from '../_shared/freeTypeGuard.ts'
 import type { Database } from '../_shared/database.types.ts'
-import { buildSimklHistoryBody, parseSimklHistory } from '../_shared/simklSync.js'
+import { parseSimklHistory, simklAutoSyncDue, SIMKL_AUTO_SYNC_MIN_MS } from '../_shared/simklSync.js'
 import { insertMissingHistory, type ImportedHistoryRow } from '../_shared/importHistory.ts'
 import { serviceKey } from '../_shared/serviceKey.ts'
 import { workerActingUser } from '../_shared/workerActingUser.ts'
@@ -16,6 +16,9 @@ const SIMKL_API = 'https://api.simkl.com'
 const APP_PARAMS = 'app-name=plot&app-version=1.0'
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()
+/** Simkl no longer accepts this connection: the person has to connect again. */
+class SimklAuthError extends Error {}
+
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -68,7 +71,7 @@ async function encryptToken(token: string) {
 
 async function decryptToken(integration: Integration) {
   if (!integration.simkl_token_ciphertext || !integration.simkl_token_iv) {
-    throw new Error('Simkl token not found. Reconnect your account.')
+    throw new SimklAuthError('Simkl token not found. Reconnect your account.')
   }
   const decrypted = await crypto.subtle.decrypt(
     { name: 'AES-GCM', iv: fromBase64(integration.simkl_token_iv) },
@@ -105,7 +108,7 @@ async function simklRequest(path: string, token: string, init: RequestInit = {})
       ...(init.headers || {}),
     },
   })
-  if (res.status === 401) throw new Error('Simkl authorization was revoked. Reconnect your account.')
+  if (res.status === 401) throw new SimklAuthError('Simkl authorization was revoked. Reconnect your account.')
   if (!res.ok) throw new Error(`Simkl API error ${res.status} at ${path}`)
   return res.status === 204 ? {} : res.json()
 }
@@ -126,7 +129,7 @@ async function accessToken(admin: Db, integration: Integration) {
       client_secret: Deno.env.get('SIMKL_CLIENT_SECRET'),
     }),
   })
-  if (!res.ok) throw new Error('Simkl authorization expired. Reconnect your account.')
+  if (!res.ok) throw new SimklAuthError('Simkl authorization expired. Reconnect your account.')
   const token = await res.json() as { access_token: string; refresh_token?: string; expires_in?: number }
   const encrypted = await encryptToken(token.access_token)
   const update: Database['public']['Tables']['media_integrations']['Update'] = {
@@ -228,34 +231,6 @@ async function handlePrepare(body: Record<string, unknown>, admin: Db, userId: s
   return json({ authorizeUrl: `https://simkl.com/oauth2/authorize?${params}` })
 }
 
-async function pushToSimkl(admin: Db, userId: string, token: string) {
-  const { data, error } = await admin
-    .from('history')
-    .select('tmdb_id, media_type, watched_at')
-    .eq('user_id', userId)
-    .order('watched_at', { ascending: true })
-  if (error) throw error
-
-  const payload = buildSimklHistoryBody(data || [])
-  const entries = [
-    ...(payload.movies || []).map((item: unknown) => ({ type: 'movie', item })),
-    ...(payload.shows || []).map((item: unknown) => ({ type: 'tv', item })),
-  ]
-
-  let pushedCount = 0
-  for (let i = 0; i < entries.length; i += 50) {
-    const batch = entries.slice(i, i + 50)
-    const body = {
-      movies: batch.filter(x => x.type === 'movie').map(x => x.item),
-      shows: batch.filter(x => x.type === 'tv').map(x => x.item),
-    }
-    await simklRequest('/sync/history', token, { method: 'POST', body: JSON.stringify(body) })
-    pushedCount += batch.length
-    if (i + 50 < entries.length) await new Promise(resolve => setTimeout(resolve, 1100))
-  }
-  return pushedCount
-}
-
 async function handleExchange(body: Record<string, unknown>, admin: Db, userId: string) {
   const code = String(body.code || '')
   const redirectUri = String(body.redirect_uri || '')
@@ -308,19 +283,22 @@ async function handleExchange(body: Record<string, unknown>, admin: Db, userId: 
   return json({ ok: true, integration })
 }
 
+// Plot follows Simkl: a sync only brings Simkl's watches into Plot. Until
+// 26 Dec 2026 it also copied the person's whole Plot history into their Simkl
+// account on every run (owner decision to stop: it wrote to an account on
+// another service and was the slow half of the sync).
 async function handleSync(admin: Db, userId: string) {
   const integration = await findIntegration(admin, userId)
   if (!integration) return json({ error: 'Simkl is not connected' }, 404)
   const token = await accessToken(admin, integration)
   try {
     const pulled = await pullFromSimkl(admin, integration, token)
-    const pushedCount = await pushToSimkl(admin, userId, token)
     const now = new Date().toISOString()
     const { error } = await admin.from('media_integrations').update({
       status: 'active', last_sync_at: now, last_error: null,
     }).eq('id', integration.id)
     if (error) throw error
-    return json({ ok: true, ...pulled, pushedCount, lastSyncAt: now })
+    return json({ ok: true, ...pulled, lastSyncAt: now })
   } catch (error) {
     // The app shows last_error. Store only a message written in this file: a
     // failed fetch or a database error quotes URLs and internals.
@@ -328,6 +306,48 @@ async function handleSync(admin: Db, userId: string) {
       status: 'error', last_error: clientSafeError(error, 'Simkl sync did not finish. Try again.'),
     }).eq('id', integration.id)
     throw error
+  }
+}
+
+// Automatic sync (Premium, owner decision 26 Dec 2026): the apps ask for this
+// when Plot opens or comes back on screen. Simkl's guidance is to sync on
+// those moments and not on a timer, and the first request is the cheap
+// "anything new?" check in pullFromSimkl.
+//
+// Nobody is watching this run, so an ordinary failure (Simkl down, a timeout)
+// leaves what Settings shows alone and the next open tries again. The one
+// exception is Simkl refusing the connection itself: that will never recover,
+// so the row is marked the way Sync now marks it. Settings then says to
+// reconnect, and the apps stop asking (they only ask for an active connection).
+async function handleAutoSync(admin: Db, userId: string) {
+  const integration = await findIntegration(admin, userId)
+  if (!integration || integration.status !== 'active') return json({ ok: true, skipped: 'not_connected' })
+  const startedMs = Date.now()
+  if (!simklAutoSyncDue(integration.last_sync_at, startedMs)) return json({ ok: true, skipped: 'recent' })
+  // Claim the run. Two tabs or two devices can ask in the same second; only
+  // the request whose update lands gets a row back, and the rest stop here.
+  // sync_started_at is otherwise unused on a Simkl row.
+  const cutoff = new Date(startedMs - SIMKL_AUTO_SYNC_MIN_MS).toISOString()
+  const { data: claimed, error: claimError } = await admin.from('media_integrations')
+    .update({ sync_started_at: new Date(startedMs).toISOString() })
+    .eq('id', integration.id).eq('status', 'active')
+    .or(`sync_started_at.is.null,sync_started_at.lt.${cutoff}`)
+    .select('id')
+  if (claimError) throw claimError
+  if (!claimed?.length) return json({ ok: true, skipped: 'recent' })
+  try {
+    const token = await accessToken(admin, integration)
+    const pulled = await pullFromSimkl(admin, integration, token)
+    const now = new Date().toISOString()
+    const { error } = await admin.from('media_integrations').update({ last_sync_at: now })
+      .eq('id', integration.id).eq('status', 'active')
+    if (error) throw error
+    return json({ ok: true, ...pulled, lastSyncAt: now })
+  } catch (error) {
+    if (!(error instanceof SimklAuthError)) throw error
+    await admin.from('media_integrations').update({ status: 'error', last_error: error.message })
+      .eq('id', integration.id).eq('status', 'active')
+    return json({ ok: true, skipped: 'reconnect_needed' })
   }
 }
 
@@ -361,8 +381,15 @@ serve(async req => {
 
     // "One type is free": an account that keeps Books, Games or Anime cannot bring
     // movies and TV in. Say so now, before any provider request.
-    if (['sync'].includes(action) && await screenReadOnly(admin, user.id, 'simkl-sync')) {
+    if (['sync', 'auto-sync'].includes(action) && await screenReadOnly(admin, user.id, 'simkl-sync')) {
       return json({ error: SCREEN_READ_ONLY_MESSAGE, code: SCREEN_READ_ONLY_CODE }, 403)
+    }
+    // Sync now stays free. Syncing without being asked is Premium, and is
+    // refused here whatever the app believes about the account.
+    if (action === 'auto-sync') {
+      const { data: premium } = await admin.rpc('is_premium', { p_user: user.id })
+      if (!premium) return json({ error: 'premium_required' }, 403)
+      return await handleAutoSync(admin, user.id)
     }
     if (action === 'prepare') return await handlePrepare(body, admin, user.id)
     if (action === 'exchange') return await handleExchange(body, admin, user.id)

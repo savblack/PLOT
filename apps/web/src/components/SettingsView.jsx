@@ -1921,7 +1921,7 @@ export default function SettingsView() {
           </div>
         )}
 
-      <SettingsSources userId={user?.id} premium={premium} showConfirm={showConfirm} onPremiumGate={() => setPremiumGate('autoImport')} />
+      <SettingsSources userId={user?.id} premium={premium} showConfirm={showConfirm} onPremiumGate={() => setPremiumGate('autoImport')} onSimklAutoSyncGate={() => setPremiumGate('simklAutoSync')} />
 
       {/* Calendar */}
       <div className="settings-group">

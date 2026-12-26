@@ -14,7 +14,7 @@ import { FREE_CUSTOM_LIST_CAP } from './premium.js';
  * upgradeSheetContent returns null for them and no sheet opens.
  *
  * @typedef {'lists' | 'themes' | 'pins' | 'smartLists' | 'allMedia' | 'alerts' | 'seasonAlerts'
- *   | 'artwork' | 'calendarFeed' | 'autoImport'
+ *   | 'artwork' | 'calendarFeed' | 'autoImport' | 'simklAutoSync'
  *   | 'trialAfterOnboarding' | 'trialAfterTraktImport' | 'trialAfterValue'} UpgradeReason
  */
 
@@ -63,6 +63,8 @@ const UNTRACKED_GATE_FEATURES = {
   allMedia: 'all_media',
   // Follow on a person's page (useFollowPerson opens the sheet, emits nothing itself).
   alerts: 'people_alerts',
+  // Upgrade beside Simkl's automatic sync in Settings.
+  simklAutoSync: 'simkl_auto_sync',
 };
 
 /**

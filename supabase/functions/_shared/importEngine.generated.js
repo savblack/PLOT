@@ -169,9 +169,11 @@ var IMPORT_VIEW = {
   accountImportSubtitle: "Import from your account",
   fileImportSubtitle: "Drop your viewing history",
   connectionImportHint: "Connect once to copy your watch history into Plot. This does not turn on automatic or two-way sync.",
-  simklSyncHint: "Connect Simkl to bring your existing history into Plot and keep changes in step when you choose Sync now. Automatic sync is not turned on.",
-  simklConnectedReady: "Simkl is connected. Use Sync now whenever you want to exchange watch history with Plot.",
-  simklSyncedSummary: (imported, existing, pushed) => `${imported} title${imported !== 1 ? "s" : ""} added to Plot${existing ? `, ${existing} already in your history` : ""}. ${pushed} Plot title${pushed !== 1 ? "s" : ""} sent to Simkl.`,
+  // Plot follows Simkl: a sync brings Simkl's watches in and sends nothing back
+  // (26 Dec 2026). Automatic sync is Premium; Sync now is free.
+  simklSyncHint: "Connect Simkl to bring what you\u2019ve watched there into Plot, then catch up whenever you choose Sync now. Automatic sync is part of Premium.",
+  simklConnectedReady: "Simkl is connected. Use Sync now whenever you want to bring in new watches.",
+  simklSyncedSummary: (imported, existing) => `${imported} title${imported !== 1 ? "s" : ""} added to Plot${existing ? `, ${existing} already in your history` : ""}.`,
   // Trakt's Sync now brings in new watches and the watchlist. Changes only go
   // back to Trakt when sending is turned on for the account, so that part of
   // the summary appears only when something was sent.

@@ -62,9 +62,9 @@ export function useSimklSync(userId: string | null | undefined) {
     setSyncing(true); setError(null);
     try {
       const result = await callSimkl('sync');
-      const { imported, pushed } = simklSyncCounts(result);
+      const { imported } = simklSyncCounts(result);
       if (imported) emit(HISTORY_CHANGED_EVENT);
-      track(EVENTS.SIMKL_SYNCED, { imported, pushed });
+      track(EVENTS.SIMKL_SYNCED, { imported, trigger: 'manual' });
       await loadIntegration();
       return result;
     } catch (e) { setError(friendlyPremiumError(simklSyncFailed(e))); return null; }
