@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { comparableTitle, searchMatchesPlacement } from '../../searchMatches.js';
+import { comparableTitle, searchMatchesPlacement, searchMatchesView } from '../../searchMatches.js';
+import { pickKind } from '../../onboardingPick5.js';
 
 // What a search by name really returns for a sentence: titles that share a
 // word with it, none of them the thing asked for.
@@ -87,4 +88,56 @@ test('two moods, a decade or a service in the words still read as a request', ()
   }
   // A service name alone is a narrowing, not a request.
   assert.equal(searchMatchesPlacement('netflix', JUNK), 'none');
+});
+
+// The launch email's search. What a search by name returns for it: titles
+// with "80s" in the name, none of them horror on Netflix.
+const EIGHTIES = '80s horror on Netflix';
+const EIGHTIES_NAMED = ['That 80s Show', 'The 80s: The Decade That Made Us', 'Totally 80s', 'I Love the 80s'];
+
+test('"80s horror on Netflix" leads with the matches, whatever has "80s" in its name', () => {
+  assert.equal(searchMatchesPlacement(EIGHTIES, EIGHTIES_NAMED), 'lead');
+  assert.equal(searchMatchesPlacement(EIGHTIES, []), 'lead');
+});
+
+const byName = { all: 8, movie: 2, tv: 6, anime: 0, book: 0, game: 0 };
+const fits = [
+  { id: -1, media_type: 'movie', genre_ids: [27] },
+  { id: -2, media_type: 'movie', genre_ids: [27] },
+  { id: -3, media_type: 'tv', genre_ids: [27] },
+];
+
+test('matches that go first: the chips count them and the results by name wait behind the link', () => {
+  const view = searchMatchesView({ placement: 'lead', loading: false, items: fits }, { byName, kindOf: pickKind });
+  assert.equal(view.matchesFirst, true);
+  assert.equal(view.byNameHidden, true);
+  assert.deepEqual(view.counts, { all: 3, movie: 2, tv: 1, anime: 0, book: 0, game: 0 });
+});
+
+test('opened, the results by name are shown and counted with the matches', () => {
+  const view = searchMatchesView({ placement: 'lead', loading: false, items: fits }, { byName, byNameOpen: true, kindOf: pickKind });
+  assert.equal(view.byNameHidden, false);
+  assert.deepEqual(view.counts, { all: 11, movie: 4, tv: 7, anime: 0, book: 0, game: 0 });
+});
+
+test('matches still loading first: the results by name stay hidden and the chips show no numbers', () => {
+  const view = searchMatchesView({ placement: 'lead', loading: true, items: [] }, { byName, kindOf: pickKind });
+  assert.equal(view.byNameHidden, true);
+  assert.equal(view.counts, null);
+});
+
+test('a title search, or no matches, keeps the results by name and their counts', () => {
+  const cases = [
+    null,
+    { placement: 'below', loading: false, items: fits },
+    { placement: 'none', loading: false, items: [] },
+    // The matches came back empty: the page is the results by name again.
+    { placement: 'lead', loading: false, items: [] },
+  ];
+  for (const matches of cases) {
+    const view = searchMatchesView(matches, { byName, kindOf: pickKind });
+    assert.equal(view.matchesFirst, false, JSON.stringify(matches));
+    assert.equal(view.byNameHidden, false);
+    assert.equal(view.counts, byName);
+  }
 });

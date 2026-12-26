@@ -32,8 +32,16 @@ const GENRES = { 18: 'Drama', 9648: 'Mystery', 16: 'Animation' };
 const FITS = [movie(21, 'Two Left Feet'), movie(22, 'The Wrong Wedding'), movie(23, 'Lunch Break'), movie(24, 'Second Cousins'), movie(25, 'Off Season')];
 // Found by name, for the sentences below.
 const NAMED = [movie(31, 'Scary Movie', '2000'), movie(32, 'Scary Movie 2', '2001'), movie(33, 'American Movie', '1985'), movie(34, 'The Lego Movie', '2014')];
+// The launch email's search, "80s horror on Netflix": what fits is horror from
+// the 1980s, and the search by name finds anything with "80s" in its name
+// (sitcoms, documentaries). Made-up titles of the same shape.
+const EIGHTIES = '80s horror on Netflix';
+const EIGHTIES_FITS = [movie(41, 'Night Visitors', '1982'), movie(42, 'The Lake House Killer', '1984'), movie(43, 'Basement Tapes', '1986'), movie(44, 'Red Harvest Moon', '1987'), show(45, 'Static', '1989')];
+const EIGHTIES_NAMED = [show(51, 'Back to the 80s'), show(52, 'The 80s: A Decade in Song', '2016'), show(53, 'Raised in the 80s', '2019'), show(54, 'Totally 80s Kitchen', '2021'), show(55, 'My 80s Family', '2012'), show(56, 'The 80s Tapes', '2014'), movie(57, '80s Forever', '2018'), movie(58, 'Prom Night 80s', '2020')];
 
-function Preview({ trending = 'ready', startQuery = '', titles = TITLES, fits = [], readOnly = false }) {
+// `found`: what the search by name returns for any typed text, in place of
+// the contains-match below (a real search matches single words of a sentence).
+function Preview({ trending = 'ready', startQuery = '', titles = TITLES, fits = [], found = null, readOnly = false }) {
   const [query, setQuery] = useState(startQuery);
   const [retries, setRetries] = useState(0);
   const [kind, setKind] = useState('all');
@@ -44,7 +52,7 @@ function Preview({ trending = 'ready', startQuery = '', titles = TITLES, fits = 
   // A contains-match, or for a sentence any title sharing a word, which is
   // roughly what a search by name returns for one.
   const words = term.split(' ').filter(w => w.length > 3);
-  const items = titles.filter(t => term && (t.title.toLowerCase().includes(term) || (words.length > 2 && words.some(w => t.title.toLowerCase().split(' ').includes(w))))).map(data => ({ kind: 'title', key: `title-${data.id}`, data }));
+  const items = (found && term ? found : titles.filter(t => term && (t.title.toLowerCase().includes(term) || (words.length > 2 && words.some(w => t.title.toLowerCase().split(' ').includes(w)))))).map(data => ({ kind: 'title', key: `title-${data.id}`, data }));
   const rows = searchRows(items, { isSaved: (id) => saved.has(id), isWatching: (id) => id === -1, isWatched: (id) => watched.has(id) });
   const placement = searchMatchesPlacement(query, items.map(i => i.data.title));
   const browse = searchKindHasTrending(kind) ? TITLES.filter(t => kind === 'all' || pickKind(t) === kind) : [];
@@ -93,6 +101,9 @@ export const TrendingFailed = { render: () => <Preview trending="failed" /> };
 // A sentence that reads as a request: titles that fit it lead, and what the
 // search found by name follows.
 export const SentenceMatches = { render: () => <Preview titles={NAMED} fits={FITS} startQuery="a funny movie under 2 hours" /> };
+// The launch email's search. The chips count the matches, and the titles
+// that only share "80s" wait behind one quiet link.
+export const LaunchEmailSearch = { render: () => <Preview found={EIGHTIES_NAMED} fits={EIGHTIES_FITS} startQuery={EIGHTIES} /> };
 
 // Movies and TV are read-only on the free plan: no bookmark, no Want to watch, no menu.
 export const BrowseReadOnly = { render: () => <Preview readOnly /> };
@@ -155,8 +166,11 @@ export const NameOrRequest = {
     await expect(canvas.getByRole('button', { name: opens('Scary Movie 2') })).toBeInTheDocument();
     await expect(canvas.queryByRole('heading', { name: S.matches })).toBeNull();
 
-    // A full sentence: the titles that fit go first, the name results after.
+    // A full sentence: the titles that fit go first, the name results after,
+    // behind one link.
     await type('a funny movie under 2 hours');
+    await expect(canvas.queryByRole('heading', { name: S.byName })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: S.titlesNamed('a funny movie under 2 hours') }));
     const matches = canvas.getByRole('heading', { name: S.matches });
     const byName = canvas.getByRole('heading', { name: S.byName });
     await expect(matches.compareDocumentPosition(byName) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -169,6 +183,33 @@ export const NameOrRequest = {
     await expect(canvas.queryByRole('heading', { name: S.matches })).toBeNull();
     await expect(canvas.getByRole('heading', { name: S.noMatches('a cozy show to fall asleep to') })).toBeInTheDocument();
     await expect(canvasElement.textContent).not.toMatch(/Premium|left today|Describe/);
+  },
+};
+
+// "80s horror on Netflix" (the launch email): the chips count the matches and
+// filter them, and the titles that only share "80s" wait behind the link.
+export const LaunchEmailSearchChips = {
+  tags: ['interaction-test'],
+  render: () => <Preview found={EIGHTIES_NAMED} fits={EIGHTIES_FITS} startQuery={EIGHTIES} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { name: S.matches })).toBeInTheDocument();
+    await expect(canvas.getByRole('radio', { name: S.kindCount(S.kinds.all, 5) })).toBeChecked();
+    await expect(canvas.queryByRole('heading', { name: S.byName })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: opens('Back to the 80s') })).toBeNull();
+    // A chip filters the matches it counts.
+    await userEvent.click(canvas.getByRole('radio', { name: S.kindCount(S.kinds.tv, 1) }));
+    await expect(canvas.getByRole('button', { name: opens('Static') })).toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: opens('Night Visitors') })).toBeNull();
+    await userEvent.click(canvas.getByRole('radio', { name: S.kindCount(S.kinds.all, 5) }));
+    // Opened, the results by name are shown and counted too.
+    const link = canvas.getByRole('button', { name: S.titlesNamed(EIGHTIES) });
+    await expect(link).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(link);
+    await expect(link).toHaveAttribute('aria-expanded', 'true');
+    await expect(canvas.getByRole('heading', { name: S.byName })).toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: opens('Back to the 80s') })).toBeInTheDocument();
+    await expect(canvas.getByRole('radio', { name: S.kindCount(S.kinds.all, 13) })).toBeChecked();
   },
 };
 

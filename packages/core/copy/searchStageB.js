@@ -72,6 +72,9 @@ export const SEARCH_STAGE_B = {
   // line. `byName` heads the results by name only when the matches go first.
   matches: HOME_STAGE_B.feed.tabs.matches,
   byName: 'By name',
+  // When the matches go first, the results by name wait behind this link
+  // (core/searchMatches.js searchMatchesView): they only share a word.
+  titlesNamed: (query) => `Titles named “${query}”`,
 
   // Only the iPhone Home bar can reach the daily limit.
   describe: {
