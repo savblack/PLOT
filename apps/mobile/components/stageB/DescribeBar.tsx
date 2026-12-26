@@ -12,13 +12,13 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Keyboard, KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TONIGHT_PICKER } from '@plot/core/copy/tonightPicker.js';
 import { PICKER_TEXT_MAX } from '@plot/core/pickerFromText.js';
-import { Palette, alpha, fontFamily, fontSize, radii, spacing, stageBGlass } from '../../lib/tokens';
+import { Palette, alpha, fontFamily, fontSize, radii, spacing } from '../../lib/tokens';
 import { useTheme } from '../../contexts/ThemeContext';
 import { TAB_BAR_HEIGHT, tabBarBottom } from '../../lib/tabBar';
+import GlassSurface from '../GlassSurface';
 import Icon from '../Icon';
 import { TextInput } from '../TextInput';
 
@@ -33,8 +33,7 @@ export default function DescribeBar({ request, onSubmit, onClear }: {
   onClear: () => void;
 }) {
   const insets = useSafeAreaInsets();
-  const { colors, resolved } = useTheme();
-  const dark = resolved === 'dark';
+  const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [typing, setTyping] = useState(false);
   const [text, setText] = useState('');
@@ -65,15 +64,8 @@ export default function DescribeBar({ request, onSubmit, onClear }: {
 
   return (
     <>
-      {/* The same glass as the tab bar under it (app/(app)/_layout.tsx, StageBTabBarBackground). */}
-      <BlurView
-        intensity={55}
-        tint={dark ? 'systemUltraThinMaterialDark' : 'systemUltraThinMaterialLight'}
-        style={[styles.bar, {
-          backgroundColor: stageBGlass(colors, dark),
-          borderColor: dark ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.75)',
-        }]}
-      >
+      {/* The same glass as the tab bar under it (components/GlassSurface.tsx). */}
+      <GlassSurface radius={DESCRIBE_BAR_H / 2} style={styles.bar} interactive>
         <TouchableOpacity style={styles.barPress} activeOpacity={0.8} onPress={open} accessibilityRole="button"
           accessibilityLabel={request ? `${D.label}: ${request}` : D.label}>
           <Icon name="spark" size={18} color={colors.textMuted} />
@@ -84,7 +76,7 @@ export default function DescribeBar({ request, onSubmit, onClear }: {
             <Icon name="close" size={16} color={colors.textSecondary} />
           </TouchableOpacity>
         ) : null}
-      </BlurView>
+      </GlassSurface>
 
       <Modal visible={typing} transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
         <KeyboardAvoidingView style={styles.sheet} behavior="padding">
@@ -145,7 +137,7 @@ export default function DescribeBar({ request, onSubmit, onClear }: {
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
   bar: {
-    height: DESCRIBE_BAR_H, borderRadius: DESCRIBE_BAR_H / 2, overflow: 'hidden', borderWidth: 1,
+    height: DESCRIBE_BAR_H,
     flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: 14,
   },
   barPress: { flex: 1, height: '100%', flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

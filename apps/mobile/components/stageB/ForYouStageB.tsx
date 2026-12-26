@@ -55,6 +55,7 @@ import Button from '../Button';
 import UpgradeSheet from '../UpgradeSheet';
 import { usePremiumCheckout } from '../../lib/usePremiumCheckout';
 import { PREMIUM_SETTINGS_PATH } from '../../lib/premium';
+import GlassSurface from '../GlassSurface';
 import Icon from '../Icon';
 import FeedCard, { type FeedAction, type FeedTab } from './FeedCard';
 import { StarGlyph } from '../Stars';
@@ -220,19 +221,20 @@ export default function ForYouStageB({ initialFilter = null }: { initialFilter?:
   let toast: ReactNode = null;
   if (feed.toast) {
     toast = (
-      <View style={styles.toast} accessibilityLiveRegion="polite">
-        <Text style={styles.toastText} numberOfLines={1}>{catalogKind ? F.savedToastFor(catalogKind) : F.savedToast}</Text>
+      <GlassSurface radius={radii.pill} onArtwork style={styles.toast}>
+        <Icon name="check" size={14} color={colors.imageTextPrimary} strokeWidth={2.4} />
+        <Text style={styles.toastText} numberOfLines={1} accessibilityLiveRegion="polite">{catalogKind ? F.savedToastFor(catalogKind) : F.savedToast}</Text>
         <Pressable onPress={feed.undoWant} hitSlop={12} accessibilityRole="button">
           <Text style={styles.undo}>{F.undo}</Text>
         </Pressable>
-      </View>
+      </GlassSurface>
     );
   } else if (showPersonal) {
     toast = (
-      <View style={[styles.toast, styles.toastNote]}>
-        <Icon name="forYou" size={14} color={colors.accentText} />
+      <GlassSurface radius={radii.pill} onArtwork style={[styles.toast, styles.toastNote]}>
+        <Icon name="forYou" size={14} color={colors.imageTextPrimary} />
         <Text style={styles.toastText} numberOfLines={1}>{F.personal}</Text>
-      </View>
+      </GlassSurface>
     );
   }
 
@@ -338,7 +340,7 @@ function HiddenBox({ feed, title, styles }: { feed: Feed; title: string; styles:
       <View style={styles.boxHead}>
         <Text style={styles.boxTitle}>{F.hidden.toast(title)}</Text>
         <Pressable onPress={feed.undoNotForMe} hitSlop={12} accessibilityRole="button">
-          <Text style={styles.undo}>{F.undo}</Text>
+          <Text style={styles.boxUndo}>{F.undo}</Text>
         </Pressable>
       </View>
       <Text style={styles.boxBody} accessibilityLiveRegion="polite">{genreOn || kindOn ? F.hidden.noted : F.hidden.body}</Text>
@@ -399,14 +401,16 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   nextText: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.imageTextPrimary },
 
   // "Saved to Want to watch · Undo", and "Picks are getting personal".
-  toast: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm, paddingHorizontal: spacing.lg, borderRadius: radii.pill, backgroundColor: colors.surfaceRaised },
+  toast: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm, paddingHorizontal: spacing.lg },
   toastNote: { gap: 6 },
-  toastText: { fontFamily: fontFamily.sansBold, fontSize: fontSize.sm, lineHeight: 18, color: colors.textPrimary },
-  undo: { fontFamily: fontFamily.sansBold, fontSize: fontSize.sm, lineHeight: 18, color: colors.accentText },
+  // On dark glass over the artwork: the cream image ink, Undo underlined so it reads as the action.
+  toastText: { fontFamily: fontFamily.sansBold, fontSize: fontSize.sm, lineHeight: 18, color: colors.imageTextPrimary },
+  undo: { fontFamily: fontFamily.sansBold, fontSize: fontSize.sm, lineHeight: 18, color: colors.imageTextPrimary, textDecorationLine: 'underline' },
 
   // "How was it?" and "Not for me", in place of the pick's details.
   box: { alignSelf: 'stretch', gap: 10, marginTop: spacing.sm, padding: spacing.lg, borderRadius: 20, backgroundColor: colors.surfaceRaised },
   boxHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+  boxUndo: { fontFamily: fontFamily.sansBold, fontSize: fontSize.sm, lineHeight: 18, color: colors.accentText },
   boxTitle: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },
   boxBody: { fontFamily: fontFamily.sans, fontSize: fontSize.sm, lineHeight: 18, color: colors.textSecondary },
   boxChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },

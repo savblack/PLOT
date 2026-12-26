@@ -26,6 +26,7 @@ import { APP_SHELL } from '@plot/core/copy/appShell.js';
 import { TAB_BAR_HEIGHT, TAB_BAR_INSET, tabBarBottom } from '../../lib/tabBar';
 import { Palette, alpha, fontFamily, fontSize, palettes, radii, spacing } from '../../lib/tokens';
 import { useTheme } from '../../contexts/ThemeContext';
+import GlassSurface, { GlassRoundButton } from '../GlassSurface';
 import Icon from '../Icon';
 
 // A swipe this long, mostly vertical, moves to the next or previous card. A quick flick needs less.
@@ -331,7 +332,7 @@ export default function FeedCard({
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
         >
-          <View style={styles.pull}><Text style={styles.pullText} numberOfLines={1}>{refreshLabel}</Text></View>
+          <GlassSurface radius={radii.pill} onArtwork style={styles.pull}><Text style={styles.pullText} numberOfLines={1}>{refreshLabel}</Text></GlassSurface>
         </Animated.View>
       ) : null}
 
@@ -345,19 +346,11 @@ export default function FeedCard({
 /** Search, top right (it replaced the account avatar, which is now the tab bar's last tab). */
 function FeedSearch() {
   const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
   const router = useRouter();
   return (
-    <TouchableOpacity
-      style={styles.avatar}
-      activeOpacity={0.8}
-      onPress={() => router.push('/(app)/search' as Href)}
-      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-      accessibilityRole="button"
-      accessibilityLabel={APP_SHELL.openSearch}
-    >
+    <GlassRoundButton size={36} onPress={() => router.push('/(app)/search' as Href)} accessibilityLabel={APP_SHELL.openSearch}>
       <Icon name="search" size={20} color={colors.imageTextPrimary} />
-    </TouchableOpacity>
+    </GlassRoundButton>
   );
 }
 
@@ -379,7 +372,6 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   tabLine: { width: 22, height: 2, borderRadius: 1, backgroundColor: 'transparent' },
   tabLineOn: { backgroundColor: colors.imageTextPrimary },
 
-  avatar: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(colors.imageInk, 0.55) },
   // The line box is the circle's height so the letter is centred in it; at 22 it sat high.
   badge: { position: 'absolute', top: -5, right: -6, minWidth: 18, minHeight: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentText },
   badgeText: { fontFamily: fontFamily.sansBold, fontSize: 10, lineHeight: 13, color: '#fff' },
@@ -398,8 +390,8 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
 
   // As wide as the tab bar under it (it was wider, which read as a mistake: Savannah, 26 Dec 2026).
   bar: { position: 'absolute', left: TAB_BAR_INSET, right: TAB_BAR_INSET },
-  pull: { paddingVertical: spacing.sm, paddingHorizontal: spacing.lg, borderRadius: radii.pill, backgroundColor: colors.surfaceRaised },
-  pullText: { fontFamily: fontFamily.sansBold, fontSize: fontSize.sm, lineHeight: 18, color: colors.textPrimary },
+  pull: { paddingVertical: spacing.sm, paddingHorizontal: spacing.lg },
+  pullText: { fontFamily: fontFamily.sansBold, fontSize: fontSize.sm, lineHeight: 18, color: colors.imageTextPrimary },
   footer: { position: 'absolute', left: spacing.lg, right: 96, alignItems: 'flex-start' },
   next: { flexDirection: 'row', alignItems: 'center', minHeight: 38, paddingVertical: 4, paddingRight: spacing.md, borderRadius: radii.pill },
 });

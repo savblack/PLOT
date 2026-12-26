@@ -10,11 +10,15 @@
  *      floating tab bar uses (app/(app)/_layout.tsx).
  *   3. Reduce Transparency on: a solid surface on a hairline, no glass.
  *
+ * Since 26 Dec 2026 (Savannah: "Apple's own Liquid Glass") this is the one
+ * glass in the app: the tab bar, Home's describe field, the toasts and the
+ * round buttons on artwork are all drawn with it, so they change together.
+ *
  * `tint` lays a pale wash of the pink accent into the glass (Home's tips). Text on it stays the theme's charcoal or cream ink, so
  * it reads in Light and Dark. No shadow: the glass is the edge.
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { AccessibilityInfo, Platform, StyleSheet, TouchableOpacity, View, type StyleProp, type ViewStyle } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { useTheme } from '../contexts/ThemeContext';
@@ -53,16 +57,25 @@ function tintColours(colors: Palette, tint: GlassTint): { wash: string; solid: s
   return null;
 }
 
-export default function GlassSurface({ tint = null, radius, style, children, accessibilityLabel }: {
+export default function GlassSurface({ tint = null, radius, style, children, accessibilityLabel, onArtwork = false, interactive = false, pointerEvents }: {
   tint?: GlassTint;
   radius: number;
   /** Padding and layout for the content. */
   style?: StyleProp<ViewStyle>;
-  children: ReactNode;
+  children?: ReactNode;
   accessibilityLabel?: string;
+  /**
+   * The glass sits on a poster or backdrop, where the words on it are the
+   * cream image ink in both themes: it is drawn dark whatever the theme, so
+   * they read. Without glass it falls back to the dark scrim those controls had.
+   */
+  onArtwork?: boolean;
+  /** The system's own press highlight (iOS 26), for glass that is a button or holds them. */
+  interactive?: boolean;
+  pointerEvents?: ViewStyle['pointerEvents'];
 }) {
   const { colors, resolved } = useTheme();
-  const dark = resolved === 'dark';
+  const dark = onArtwork || resolved === 'dark';
   const reduce = useReduceTransparency();
   const tones = tintColours(colors, tint);
   const edge = useMemo(() => ({
@@ -74,7 +87,7 @@ export default function GlassSurface({ tint = null, radius, style, children, acc
 
   if (reduce) {
     return (
-      <View accessibilityLabel={accessibilityLabel} style={[{ borderRadius: radius, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, overflow: 'hidden' }, style]}>
+      <View accessibilityLabel={accessibilityLabel} pointerEvents={pointerEvents} style={[{ borderRadius: radius, borderWidth: 1, borderColor: onArtwork ? 'transparent' : colors.border, backgroundColor: onArtwork ? colors.imageScrim : colors.surface, overflow: 'hidden' }, style]}>
         {tones ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: tones.solid }]} /> : null}
         {children}
       </View>
@@ -88,6 +101,8 @@ export default function GlassSurface({ tint = null, radius, style, children, acc
         glassEffectStyle="regular"
         colorScheme={dark ? 'dark' : 'light'}
         tintColor={tones?.wash}
+        isInteractive={interactive}
+        pointerEvents={pointerEvents}
         style={[edge, style]}
       >
         {children}
@@ -96,7 +111,7 @@ export default function GlassSurface({ tint = null, radius, style, children, acc
   }
 
   return (
-    <View accessibilityLabel={accessibilityLabel} style={[edge, style]}>
+    <View accessibilityLabel={accessibilityLabel} pointerEvents={pointerEvents} style={[edge, style]}>
       <BlurView
         intensity={55}
         tint={dark ? 'systemThinMaterialDark' : 'systemThinMaterialLight'}
@@ -107,5 +122,28 @@ export default function GlassSurface({ tint = null, radius, style, children, acc
       {tones ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: tones.wash }]} /> : null}
       {children}
     </View>
+  );
+}
+
+/** A round glass button on a poster or backdrop: back, share, more, search. */
+export function GlassRoundButton({ size = 44, onPress, accessibilityLabel, children }: {
+  size?: number;
+  onPress: () => void;
+  accessibilityLabel: string;
+  children: ReactNode;
+}) {
+  return (
+    <GlassSurface radius={size / 2} onArtwork interactive style={{ width: size, height: size }}>
+      <TouchableOpacity
+        style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
+        activeOpacity={0.75}
+        onPress={onPress}
+        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+      >
+        {children}
+      </TouchableOpacity>
+    </GlassSurface>
   );
 }

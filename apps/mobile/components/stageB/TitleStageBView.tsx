@@ -13,6 +13,7 @@ import type { SignupLink } from '@plot/core/signupLinks.js';
 import { TITLE_STAGE_B } from '@plot/core/copy/titleStageB.js';
 import { PEOPLE as P } from '@plot/core/copy/people.js';
 import { Palette, alpha, fontFamily, fontSize, palettes, radii, spacing } from '../../lib/tokens';
+import { GlassRoundButton } from '../GlassSurface';
 import Icon from '../Icon';
 import { IconChevronLeft } from '../icons';
 import Stars from '../Stars';
@@ -65,19 +66,19 @@ export function Hero({ title, topInset = 0, onBack, onShare, onMore, styles, col
       ) : null}
       <LinearGradient colors={SCRIM} locations={SCRIM_STOPS} style={StyleSheet.absoluteFill} pointerEvents="none" />
       <View style={styles.heroTop}>
-        <TouchableOpacity style={styles.round} activeOpacity={0.75} onPress={onBack} accessibilityRole="button" accessibilityLabel={T.back}>
+        <GlassRoundButton onPress={onBack} accessibilityLabel={T.back}>
           <IconChevronLeft size={20} color={colors.imageTextPrimary} />
-        </TouchableOpacity>
+        </GlassRoundButton>
         <View style={styles.heroActions}>
           {onShare ? (
-            <TouchableOpacity style={styles.round} activeOpacity={0.75} onPress={onShare} accessibilityRole="button" accessibilityLabel={T.share}>
+            <GlassRoundButton onPress={onShare} accessibilityLabel={T.share}>
               <Icon name="upload" size={20} color={colors.imageTextPrimary} />
-            </TouchableOpacity>
+            </GlassRoundButton>
           ) : null}
           {onMore ? (
-            <TouchableOpacity style={styles.round} activeOpacity={0.75} onPress={onMore} accessibilityRole="button" accessibilityLabel={T.more}>
+            <GlassRoundButton onPress={onMore} accessibilityLabel={T.more}>
               <Icon name="more" size={20} color={colors.imageTextPrimary} strokeWidth={2.4} />
-            </TouchableOpacity>
+            </GlassRoundButton>
           ) : null}
         </View>
       </View>
@@ -578,7 +579,6 @@ export const makeTitleStyles = (colors: Palette) => StyleSheet.create({
   heroArt: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   heroTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
   heroActions: { flexDirection: 'row', gap: spacing.sm },
-  round: { width: 44, height: 44, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.imageScrim },
   heroText: { alignItems: 'flex-start', gap: 6 },
   kind: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingVertical: 3, paddingHorizontal: spacing.sm, borderRadius: radii.badge, backgroundColor: colors.imageScrim },
   kindText: { ...TAG, color: colors.imageTextPrimary },

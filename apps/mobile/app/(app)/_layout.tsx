@@ -1,35 +1,18 @@
 import { Tabs } from 'expo-router';
 import { StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BlurView } from 'expo-blur';
 import { useTheme } from '../../contexts/ThemeContext';
-import { palettes, stageBGlass } from '../../lib/tokens';
+import { palettes } from '../../lib/tokens';
+import GlassSurface from '../../components/GlassSurface';
 import { STAGE_B_NAV_ITEMS } from '@plot/core/navigation.js';
 import Icon from '../../components/Icon';
 import { TAB_BAR_HEIGHT, TAB_BAR_INSET, tabBarBottom } from '../../lib/tabBar';
 import AppIconEntitlement from '../../components/AppIconEntitlement';
 
-// The tab bar's glass. The ultra-thin material
-// lets the page show through, a faint tint keeps the icons readable on busy
-// posters, and a bright top edge reads as light catching glass.
+// The tab bar's glass: the app's one glass surface (components/GlassSurface.tsx),
+// Apple's Liquid Glass on iOS 26 and the system blur before it.
 function StageBTabBarBackground() {
-  const { colors, resolved } = useTheme();
-  const dark = resolved === 'dark';
-  return (
-    <BlurView
-      intensity={55}
-      tint={dark ? 'systemUltraThinMaterialDark' : 'systemUltraThinMaterialLight'}
-      style={[StyleSheet.absoluteFill, {
-        borderRadius: TAB_BAR_HEIGHT / 2,
-        overflow: 'hidden',
-        // Enough body that the grey icons still read over dark artwork (the feeds run
-        // full screen under the bar).
-        backgroundColor: stageBGlass(colors, dark),
-        borderWidth: 1,
-        borderColor: dark ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.75)',
-      }]}
-    />
-  );
+  return <GlassSurface radius={TAB_BAR_HEIGHT / 2} style={StyleSheet.absoluteFill} interactive />;
 }
 
 // Stage B (issue #1874): the five destinations of web's StageBNav.jsx, from

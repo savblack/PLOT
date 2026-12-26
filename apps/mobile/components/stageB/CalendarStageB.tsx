@@ -35,8 +35,6 @@ import { useCalendarEvents } from '../../hooks/useCalendarEvents';
 import Icon from '../Icon';
 
 const C = CALENDAR_STAGE_B;
-const KIND_ICON: Record<CalendarRow['kind'], 'film' | 'tv' | 'bolt'> = { movie: 'film', tv: 'tv', anime: 'bolt' };
-const KIND_NAMES: Record<CalendarRow['kind'], string> = C.kinds;
 const WEEKDAYS: string[] = C.weekdays;
 const WEEKDAY_NAMES: string[] = C.weekdayNames;
 const NO_ROWS: never[] = [];
@@ -56,6 +54,8 @@ export default function CalendarStageB() {
   const [todayStr, setTodayStr] = useState(() => localDateStr());
   const [scope, setScope] = useState<CalendarScope>('upcoming');
   const [month, setMonth] = useState<Month>(() => monthOf(todayStr));
+  // The day last tapped in the month, ringed until another is tapped.
+  const [picked, setPicked] = useState<string | null>(null);
 
   // "Today" moves on at midnight without the app being reopened.
   useEffect(() => {
@@ -83,6 +83,7 @@ export default function CalendarStageB() {
   // An empty day lands on the next day that has something.
   const pickDay = (ds: string) => {
     const target = dayOnOrAfter(days, ds);
+    setPicked(ds);
     if (!target) return;
     const top = dayTops.current[target];
     if (top == null) return;
@@ -90,6 +91,7 @@ export default function CalendarStageB() {
   };
 
   const weeks = useMemo(() => monthWeeks(month.year, month.month), [month]);
+  const thisMonth = useMemo(() => monthOf(todayStr), [todayStr]);
   const empty = scope === 'released' ? C.releasedEmpty : C.empty;
 
   return (
@@ -125,6 +127,12 @@ export default function CalendarStageB() {
         <View style={styles.monthHead}>
           <Text style={styles.monthTitle} accessibilityRole="header" accessibilityLiveRegion="polite">{monthTitle(month)}</Text>
           <View style={styles.monthNav}>
+            {/* A way back, once another month is showing. */}
+            {month.year === thisMonth.year && month.month === thisMonth.month ? null : (
+              <TouchableOpacity style={styles.todayBtn} onPress={() => { setMonth(thisMonth); setPicked(null); }} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button">
+                <Text style={styles.todayBtnText}>{C.backToToday}</Text>
+              </TouchableOpacity>
+            )}
             <TouchableOpacity style={styles.monthBtn} onPress={() => setMonth(at => shiftMonth(at, -1))} hitSlop={4} accessibilityRole="button" accessibilityLabel={C.previousMonth}>
               <View style={styles.flip}><Icon name="chevronRight" size={18} color={colors.textPrimary} /></View>
             </TouchableOpacity>
@@ -147,15 +155,17 @@ export default function CalendarStageB() {
               return (
                 <View key={d} style={styles.cell}>
                   <TouchableOpacity
-                    style={[styles.day, today && styles.dayToday]}
+                    style={[styles.day, today && styles.dayToday, !today && ds === picked && styles.dayPicked]}
                     activeOpacity={0.7}
                     onPress={() => pickDay(ds)}
                     hitSlop={4}
                     accessibilityRole="button"
-                    accessibilityState={{ selected: today }}
+                    accessibilityState={{ selected: today || ds === picked }}
                     accessibilityLabel={C.goTo(calendarDayLabel(ds, todayStr))}
                   >
                     <Text style={[styles.dayText, has && styles.dayTextHas, today && styles.dayTextToday]}>{Number(ds.slice(8))}</Text>
+                    {/* A dot under a day with something out, so the month reads at a glance. */}
+                    {has ? <View style={[styles.dayDot, today && styles.dayDotToday]} /> : null}
                   </TouchableOpacity>
                 </View>
               );
@@ -191,7 +201,7 @@ export default function CalendarStageB() {
                 {(today ? C.today(label) : label).toUpperCase()}
               </Text>
               {day.rows.map(row => (
-                <Row key={row.key} row={row} todayStr={todayStr} onOpen={() => { if (row.tmdbId != null) openPanel(row.tmdbId, row.mediaType); }} styles={styles} colors={colors} />
+                <Row key={row.key} row={row} todayStr={todayStr} onOpen={() => { if (row.tmdbId != null) openPanel(row.tmdbId, row.mediaType); }} styles={styles} />
               ))}
             </View>
           );
@@ -201,8 +211,8 @@ export default function CalendarStageB() {
   );
 }
 
-function Row({ row, todayStr, onOpen, styles, colors }: {
-  row: CalendarRow; todayStr: string; onOpen: () => void; styles: Styles; colors: Palette;
+function Row({ row, todayStr, onOpen, styles }: {
+  row: CalendarRow; todayStr: string; onOpen: () => void; styles: Styles;
 }) {
   const art = useUserArtwork();
   const text = calendarRowText(row, todayStr, C);
@@ -224,11 +234,9 @@ function Row({ row, todayStr, onOpen, styles, colors }: {
         <Text style={styles.rowTitle} numberOfLines={2}>{row.title}</Text>
         <Text style={styles.rowSub} numberOfLines={1}>{text.sub}</Text>
       </View>
+      {/* One tag, where it is or is coming. The Movie or TV tag above it is gone:
+          two stacked tags squeezed the title (Savannah, 26 Dec 2026, "needs finesse"). */}
       <View style={styles.tags}>
-        <View style={styles.tag}>
-          <Icon name={KIND_ICON[row.kind]} size={12} color={colors.textSecondary} />
-          <Text style={styles.tagText} numberOfLines={1}>{KIND_NAMES[row.kind].toUpperCase()}</Text>
-        </View>
         {/* Out now: the sage "available" voice. */}
         <View style={[styles.tag, text.now && styles.tagNow]}>
           <Text style={[styles.tagText, text.now && styles.tagNowText]} numberOfLines={1}>{text.tag.toUpperCase()}</Text>
@@ -254,7 +262,9 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   month: { padding: 20, borderRadius: radii.lg, backgroundColor: colors.surfaceRaised },
   monthHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, marginBottom: spacing.sm },
   monthTitle: { flexShrink: 1, fontFamily: fontFamily.displaySemi, fontSize: 18, lineHeight: 24, letterSpacing: -0.18, color: colors.textPrimary },
-  monthNav: { flexDirection: 'row', gap: 4 },
+  monthNav: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  todayBtn: { minHeight: 28, justifyContent: 'center', paddingHorizontal: spacing.md, marginRight: 4, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.borderStrong },
+  todayBtnText: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textPrimary },
   monthBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   flip: { transform: [{ rotate: '180deg' }] },
   week: { flexDirection: 'row' },
@@ -262,17 +272,21 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   cell: { flex: 1, alignItems: 'center', paddingVertical: 4 },
   day: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   dayToday: { backgroundColor: colors.accentFill },
+  dayPicked: { borderWidth: 1.5, borderColor: colors.accentText },
+  dayDot: { position: 'absolute', bottom: 4, width: 4, height: 4, borderRadius: 2, backgroundColor: colors.accentText },
+  dayDotToday: { backgroundColor: colors.onAccentFill },
   dayText: { fontFamily: fontFamily.sansTabular, fontSize: fontSize.sm, lineHeight: 18, color: colors.textPrimary },
-  dayTextHas: { fontFamily: fontFamily.sansTabularBold, color: colors.accentText },
+  dayTextHas: { fontFamily: fontFamily.sansTabularBold },
   dayTextToday: { fontFamily: fontFamily.sansTabularBold, color: colors.onAccentFill },
 
   // ── The list ──
-  list: { gap: spacing.md },
-  dayGroup: { gap: spacing.xs },
+  list: { gap: spacing.lg },
+  dayGroup: { gap: spacing.xs, paddingTop: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   dayLabel: { fontFamily: fontFamily.sansBold, fontSize: fontSize.sm, lineHeight: 14, letterSpacing: 1.04, color: colors.textMuted },
   dayLabelToday: { color: colors.accentText },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: 10, paddingHorizontal: spacing.md, borderRadius: radii.md },
-  thumb: { width: 40, height: 60, borderRadius: radii.badge, overflow: 'hidden', backgroundColor: colors.surfaceSunken },
+  // Flush with the day label and the heading above it (the rows were indented 12pt past both).
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm },
+  thumb: { width: 44, height: 66, borderRadius: radii.sm, overflow: 'hidden', backgroundColor: colors.surfaceSunken },
   rowText: { flex: 1, minWidth: 0, gap: spacing.xs },
   rowTitle: { fontFamily: fontFamily.sansBold, fontSize: fontSize.md, lineHeight: 22, color: colors.textPrimary },
   rowSub: { fontFamily: fontFamily.sansMedium, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
