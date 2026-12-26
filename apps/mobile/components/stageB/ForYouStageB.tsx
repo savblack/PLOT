@@ -21,7 +21,7 @@
  * elsewhere the pick shows with no saves, so there is never a dead button.
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { Animated, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRecommendationShelves } from '@plot/core/useHomeShelves.js';
@@ -75,6 +75,7 @@ const STARS = [1, 2, 3, 4, 5];
 // The trailer frame needs this much screen height (it would meet the action rail on a shorter phone), and waits this long.
 const TRAILER_MIN_HEIGHT = 780;
 const TRAILER_WAIT_MS = 700;
+const TRAILER_FADE_MS = 350;
 // The ink colour, in both themes: chips drawn over artwork use it for text on a light chip.
 const INK = palettes.light.imageInk;
 
@@ -300,12 +301,26 @@ export default function ForYouStageB({ initialFilter = null }: { initialFilter?:
  */
 function FeedTrailer({ videoKey }: { videoKey: string }) {
   const [ready, setReady] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [shown] = useState(() => new Animated.Value(0));
   useEffect(() => {
     const id = setTimeout(() => setReady(true), TRAILER_WAIT_MS);
     return () => clearTimeout(id);
   }, []);
-  return ready ? <TrailerPlayer videoKey={videoKey} muted /> : null;
+  useEffect(() => {
+    if (playing) Animated.timing(shown, { toValue: 1, duration: TRAILER_FADE_MS, useNativeDriver: true }).start();
+  }, [playing, shown]);
+  if (!ready) return null;
+  // The whole frame stays invisible (and lets touches through) until YouTube says
+  // the video is playing, then fades in. A trailer that never starts never shows.
+  return (
+    <Animated.View style={[trailerStyles.frame, { opacity: shown }]} pointerEvents={playing ? 'auto' : 'none'}>
+      <TrailerPlayer videoKey={videoKey} muted onPlaying={() => setPlaying(true)} />
+    </Animated.View>
+  );
 }
+
+const trailerStyles = StyleSheet.create({ frame: { flex: 1, backgroundColor: '#000' } });
 
 function Chips({ feed, onImage, styles }: { feed: Feed; onImage: boolean; styles: Styles }) {
   const filterChip = (id: typeof FOR_YOU_FILTERS[number]) => {

@@ -47,6 +47,8 @@
 - Signed up on Staging as `trial-20261226@plot-staging.test` (throwaway; password in the bb thread storage, not in the repo). Skipped Pick 5.
 - Seen on screen: sign-up, Pick 5, Home with the glass tab bar, For You with the trailer playing muted and changing with the pick. Recording and screenshots are in the bb thread storage under `sim/`.
 - Trailer trial findings: 5 to 10 seconds of black frame before the video starts; YouTube's own title, sound, captions and logo show over the first seconds of each trailer; some trailers have captions on; one of several scripted swipes did not move to the next pick (cause not found).
+- Fade-in (Savannah, 26 Dec: "make the whole frame fade in so there's not an empty black frame"): the frame is invisible until YouTube's IFrame API reports the video playing, then fades in over 350ms (`onPlaying` on `TrailerPlayer.tsx`, `FeedTrailer` in `ForYouStageB.tsx`). Seen working on the simulator. A trailer that never starts never shows.
+- Metro must NOT be started with `CI=1`: that turns off file watching and edits never load.
 - Noticed: Home's "Popular this week" still says "Tap + to save" but the badge is now a bookmark.
 - Not yet looked at on the simulator: title page, Calendar, Settings, toasts, pull to refresh, share card.
 

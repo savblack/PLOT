@@ -366,7 +366,7 @@ function FeedSearch() {
 const makeStyles = (colors: Palette) => StyleSheet.create({
   card: { flex: 1, backgroundColor: INK, overflow: 'hidden' },
   layer: { backgroundColor: INK },
-  media: { position: 'absolute', left: spacing.lg, right: spacing.lg, aspectRatio: 16 / 9, borderRadius: radii.md, overflow: 'hidden', backgroundColor: INK },
+  media: { position: 'absolute', left: spacing.lg, right: spacing.lg, aspectRatio: 16 / 9, borderRadius: radii.md, overflow: 'hidden' },
   scrimTop: { position: 'absolute', top: 0, left: 0, right: 0, height: 190 },
   scrimBottom: { position: 'absolute', bottom: 0, left: 0, right: 0, height: '58%' },
 

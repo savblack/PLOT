@@ -10,33 +10,41 @@
  * A `.web.tsx` sibling renders a plain <iframe>, so this file's
  * react-native-webview import never reaches the web bundle.
  */
-import { WebView } from 'react-native-webview';
+import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 
 // A real, NON-youtube https origin. Framing the embed from a youtube.com origin
 // trips "Error 153"; the embed must be framed cross-origin, with a matching
 // ?origin= param so YouTube accepts the player configuration.
 const BASE_URL = 'https://app.theplot.tv';
 
-const html = (key: string, muted: boolean) => `<!DOCTYPE html><html><head>
+// `report` adds YouTube's own IFrame API so the page can say when the video is
+// really playing (state 1). Nothing about the player itself changes.
+const html = (key: string, muted: boolean, report: boolean) => `<!DOCTYPE html><html><head>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <style>*{margin:0;padding:0}html,body{height:100%;background:#000;overflow:hidden}
 .wrap{position:absolute;top:0;left:0;right:0;bottom:0}iframe{width:100%;height:100%;border:0}</style>
 </head><body><div class="wrap">
-<iframe src="https://www.youtube.com/embed/${key}?autoplay=1${muted ? '&mute=1' : ''}&playsinline=1&rel=0&modestbranding=1&fs=1&origin=${encodeURIComponent(BASE_URL)}"
+<iframe id="p" src="https://www.youtube.com/embed/${key}?autoplay=1${muted ? '&mute=1' : ''}${report ? '&enablejsapi=1' : ''}&playsinline=1&rel=0&modestbranding=1&fs=1&origin=${encodeURIComponent(BASE_URL)}"
   allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
-</div></body></html>`;
+</div>${report ? `<script src="https://www.youtube.com/iframe_api"></script>
+<script>function onYouTubeIframeAPIReady(){new YT.Player('p',{events:{onStateChange:function(e){if(e.data===1&&window.ReactNativeWebView)window.ReactNativeWebView.postMessage('playing')}}})}</script>` : ''}</body></html>`;
 
 // YouTube video IDs are exactly 11 URL-safe characters; reject anything else
 // before it's interpolated into the embed HTML.
 const isValidVideoKey = (key: string) => /^[\w-]{11}$/.test(key);
 
-/** `muted` starts it silent (For You's card); the player's own control turns the sound on. */
-export function TrailerPlayer({ videoKey, muted = false }: { videoKey: string; muted?: boolean }) {
+/**
+ * `muted` starts it silent (For You's card); the player's own control turns the sound on.
+ * `onPlaying` is called each time the video starts playing, so a caller can keep
+ * its frame hidden until there is a picture to show.
+ */
+export function TrailerPlayer({ videoKey, muted = false, onPlaying }: { videoKey: string; muted?: boolean; onPlaying?: () => void }) {
   if (!isValidVideoKey(videoKey)) return null;
 
   return (
     <WebView
-      source={{ html: html(videoKey, muted), baseUrl: BASE_URL }}
+      source={{ html: html(videoKey, muted, !!onPlaying), baseUrl: BASE_URL }}
+      onMessage={(e: WebViewMessageEvent) => { if (e.nativeEvent.data === 'playing') onPlaying?.(); }}
       style={{ flex: 1, backgroundColor: '#000' }}
       originWhitelist={[BASE_URL, 'https://www.youtube.com', 'https://youtube.com']}
       allowsInlineMediaPlayback
