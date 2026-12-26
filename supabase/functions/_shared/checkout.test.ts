@@ -1,6 +1,6 @@
 // deno-lint-ignore-file require-await
 // Async doubles preserve the Stripe client interface without network access.
-import { CheckoutPendingError, TrialUnavailableError, subscriptionCheckout } from './checkout.ts';
+import { CheckoutPendingError, TrialUnavailableError, createRejection, subscriptionCheckout } from './checkout.ts';
 
 function fixture(managed = true) {
   let attempt: Record<string, unknown> | null = null;
@@ -14,7 +14,16 @@ function fixture(managed = true) {
   let customerEmail: string | null = null;
   let emailUpdates = 0;
   let failEmail = false;
-  const sessions = new Map<string, { id: string; status: string; url: string; subscription?: string; managed_payments?: { enabled: boolean }; trial_period_days?: number; metadata?: Record<string, string>; subscription_metadata?: Record<string, string> }>();
+  // Stripe may store a rejected create under its key and replay it (requests
+  // that started executing are saved; ones that fail validation are not).
+  // `storeRejections` picks which. A different request under a stored key is
+  // an idempotency mismatch.
+  const rejected = new Map<string, string | undefined>();
+  let rejectCreates = 0;
+  let storeRejections = true;
+  let dropCreates = 0;
+  const keys: string[] = [];
+  const sessions = new Map<string, { id: string; customer?: string; client_reference_id: string; status: string; url: string; subscription?: string; managed_payments?: { enabled: boolean }; trial_period_days?: number; metadata?: Record<string, string>; subscription_metadata?: Record<string, string> }>();
   const subs: { status: string }[] = [];
   const admin = {
     rpc: () => {
@@ -52,14 +61,25 @@ function fixture(managed = true) {
     },
     subscriptions: { list: async function* () { yield* subs; }, retrieve: async () => ({ status: 'canceled' }) },
     checkout: { sessions: {
-      create: async (params: { managed_payments?: { enabled: boolean }; metadata?: Record<string, string>; subscription_data?: { trial_period_days?: number; metadata?: Record<string, string> } }, options: { idempotencyKey: string }) => {
-        if (!sessions.has(options.idempotencyKey)) { creates++; sessions.set(options.idempotencyKey, { managed_payments: params.managed_payments, trial_period_days: params.subscription_data?.trial_period_days, metadata: params.metadata, subscription_metadata: params.subscription_data?.metadata, id: `cs_${creates}`, status: 'open', url: `https://checkout.example.invalid/${creates}` }); }
+      create: async (params: { customer?: string; managed_payments?: { enabled: boolean }; metadata?: Record<string, string>; subscription_data?: { trial_period_days?: number; metadata?: Record<string, string> } }, options: { idempotencyKey: string }) => {
+        keys.push(options.idempotencyKey);
+        if (dropCreates > 0) { dropCreates--; throw Object.assign(new Error('socket hang up'), { type: 'StripeConnectionError' }); }
+        if (rejected.has(options.idempotencyKey)) {
+          if (rejected.get(options.idempotencyKey) !== params.metadata?.plot_platform) throw Object.assign(new Error('Keys for idempotent requests can only be used with the same parameters they were first used with.'), { type: 'StripeIdempotencyError', statusCode: 400 });
+          throw Object.assign(new Error('rejected again'), { type: 'StripeInvalidRequestError', statusCode: 400 });
+        }
+        if (!sessions.has(options.idempotencyKey) && rejectCreates > 0) {
+          rejectCreates--; if (storeRejections) rejected.set(options.idempotencyKey, params.metadata?.plot_platform);
+          throw Object.assign(new Error('Received unknown parameter'), { type: 'StripeInvalidRequestError', statusCode: 400 });
+        }
+        if (!sessions.has(options.idempotencyKey)) { creates++; sessions.set(options.idempotencyKey, { managed_payments: params.managed_payments, trial_period_days: params.subscription_data?.trial_period_days, metadata: params.metadata, subscription_metadata: params.subscription_data?.metadata, id: `cs_${creates}`, customer: params.customer, client_reference_id: 'qa', status: 'open', url: `https://checkout.example.invalid/${creates}` }); }
         const existing = sessions.get(options.idempotencyKey)!;
         // Stripe rejects a replayed idempotency key whose parameters differ.
-        if (existing.metadata?.plot_platform !== params.metadata?.plot_platform) throw Object.assign(new Error('idempotency mismatch'), { type: 'StripeIdempotencyError' });
+        if (existing.metadata?.plot_platform !== params.metadata?.plot_platform) throw Object.assign(new Error('idempotency mismatch'), { type: 'StripeIdempotencyError', statusCode: 400 });
         return existing;
       },
       retrieve: async (id: string) => [...sessions.values()].find(s => s.id === id)!,
+      list: async function* (params: { customer: string; status: string }) { yield* [...sessions.values()].filter(s => s.customer === params.customer && s.status === params.status); },
       update: async (id: string, params: { metadata: Record<string, string> }) => {
         if (failMetadata) throw new Error('metadata unavailable');
         const session = [...sessions.values()].find(s => s.id === id)!;
@@ -72,7 +92,7 @@ function fixture(managed = true) {
     } },
   };
   const call = (price = 'monthly', expectTrial = false, platform: 'web' | 'ios' | 'android' | null = null, email: string | null = null) => subscriptionCheckout(admin as unknown as Parameters<typeof subscriptionCheckout>[0], stripe as unknown as Parameters<typeof subscriptionCheckout>[1], 'qa', price, 'https://example.invalid/settings', async () => 'portal', expectTrial, platform, email);
-  return { call, customerEmail: () => customerEmail, emailUpdates: () => emailUpdates, setCustomerEmail: (value: string | null) => { customerEmail = value; }, loseEmail: () => { failEmail = true; }, startRule: () => { ruleOn = true; }, loseRule: () => { failRule = true; }, subs, sessions, creates: () => creates, loseResponse: () => { failPersist = true; }, loseMetadata: () => { failMetadata = true; }, loseExpiry: () => { failExpire = true; }, age: () => { attempt!.started_at = new Date(Date.now() - 25 * 3600000).toISOString(); } };
+  return { call, customerEmail: () => customerEmail, emailUpdates: () => emailUpdates, setCustomerEmail: (value: string | null) => { customerEmail = value; }, loseEmail: () => { failEmail = true; }, startRule: () => { ruleOn = true; }, loseRule: () => { failRule = true; }, subs, sessions, creates: () => creates, loseResponse: () => { failPersist = true; }, loseMetadata: () => { failMetadata = true; }, loseExpiry: () => { failExpire = true; }, keys, rejectNext: (count = 1, stored = true) => { rejectCreates = count; storeRejections = stored; }, dropNext: (count = 1) => { dropCreates = count; }, poison: (tag: string) => { rejected.set('plot-checkout-operation', tag); }, operation: () => attempt?.operation_id, age: () => { attempt!.started_at = new Date(Date.now() - 25 * 3600000).toISOString(); } };
 }
 function assert(value: unknown, message: string) { if (!value) throw Error(message); }
 Deno.test('simultaneous first checkouts cannot create two sessions', async () => {
@@ -94,10 +114,18 @@ Deno.test('plan change expires the old payment link before replacing it', async 
   assert([...f.sessions.values()][0].status === 'expired' && f.creates() === 2, 'old checkout must be terminal');
   assert([...f.sessions.values()][0].metadata?.plot_expiry_reason === 'superseded', 'old link is replaced, not abandoned');
 });
-Deno.test('unconfirmed creation beyond idempotency retention fails closed', async () => {
+Deno.test('an unconfirmed creation beyond idempotency retention is expired before a new key is used', async () => {
   const f = fixture(); f.loseResponse(); await f.call().catch(() => {}); f.age();
+  const result = await f.call();
+  const [old, fresh] = [...f.sessions.values()];
+  assert(old.status === 'expired' && old.metadata?.plot_expiry_reason === 'superseded', 'the link the old key may have opened can no longer be paid');
+  assert(result.session?.id === fresh.id && fresh.status === 'open' && f.creates() === 2, 'one live session, under a new key');
+  assert(f.keys.at(-1) !== 'plot-checkout-operation', 'the old key is not replayed past retention');
+});
+Deno.test('an expiry failure past retention leaves the old operation in place', async () => {
+  const f = fixture(); f.loseResponse(); await f.call().catch(() => {}); f.age(); f.loseExpiry();
   const result = await Promise.allSettled([f.call()]);
-  assert(result[0].status === 'rejected' && f.creates() === 1, 'cannot create a duplicate after retention');
+  assert(result[0].status === 'rejected' && f.creates() === 1 && f.operation() === 'operation', 'no new key while an old link may still be paid');
 });
 Deno.test('incomplete and paused subscriptions cannot create another subscription', async () => {
   for (const status of ['active', 'past_due', 'incomplete', 'paused', 'unpaid']) {
@@ -214,4 +242,86 @@ Deno.test('checkout fills in the signed-in email only when the customer has none
   const none = fixture();
   await none.call();
   assert(none.emailUpdates() === 0, 'no email, no update');
+});
+
+Deno.test('a create Stripe rejects moves the next try to a new key', async () => {
+  const f = fixture(); f.rejectNext();
+  const first = await f.call('monthly', false, 'web').catch(e => e);
+  assert(first?.type === 'StripeInvalidRequestError', 'the rejection is surfaced');
+  assert(f.operation() !== 'operation' && f.creates() === 0, 'the operation rotated and nothing was created');
+  assert(f.keys.length === 1, 'a refusal is not retried in the same call');
+  const second = await f.call('monthly', false, 'web');
+  assert(second.destination === 'checkout' && f.creates() === 1, 'the next try opens checkout');
+  assert(f.keys[0] === 'plot-checkout-operation' && f.keys.at(-1) === `plot-checkout-${f.operation()}` && f.keys.at(-1) !== f.keys[0], 'with a fresh idempotency key');
+  const again = await f.call('monthly', false, 'web');
+  assert(again.session?.id === second.session?.id && f.creates() === 1, 'and later tries reuse that one session');
+});
+Deno.test('a key already stuck on a rejection that every tag mismatches is retired and retried once in the same call', async () => {
+  // The state main leaves behind: the key holds a rejected request whose
+  // parameters no longer match, so each retry gets the idempotency error.
+  const f = fixture(); f.poison('other');
+  const result = await f.call('monthly', false, 'web');
+  assert(result.destination === 'checkout' && f.creates() === 1, 'checkout opens on the first try, with no error shown');
+  assert(f.operation() !== 'operation' && f.keys.at(-1) === `plot-checkout-${f.operation()}`, 'on a new key');
+  assert(f.keys.filter(k => k !== 'plot-checkout-operation').length === 1, 'the new key was tried exactly once');
+  const again = await f.call('monthly', false, 'web');
+  assert(again.session?.id === result.session?.id && f.creates() === 1, 'later tries reuse that one session');
+});
+Deno.test('the mismatch retry is capped at one', async () => {
+  // The new key is refused too: no second retry, and the next try gets a fresh key.
+  const f = fixture(); f.poison('other'); f.rejectNext();
+  const error = await f.call('monthly', false, 'web').catch(e => e);
+  assert(error?.type === 'StripeInvalidRequestError', 'the refusal on the new key is surfaced');
+  const newKeys = f.keys.filter(k => k !== 'plot-checkout-operation');
+  assert(newKeys.length === 1 && f.creates() === 0, 'one retry, nothing created');
+  assert(`plot-checkout-${f.operation()}` !== newKeys[0], 'the refused new key was rotated away as well');
+  const next = await f.call('monthly', false, 'web');
+  assert(next.destination === 'checkout' && f.creates() === 1, 'the next try opens checkout');
+});
+Deno.test('a key whose first request had other parameters expires that session before opening a new one', async () => {
+  const f = fixture(); f.loseResponse(); await f.call('monthly', false, 'web').catch(() => {});
+  // The first request under the key opened cs_1 with parameters no tag matches now.
+  const old = [...f.sessions.values()][0]; old.metadata = { ...old.metadata, plot_platform: 'other' };
+  const next = await f.call('monthly', false, 'web');
+  assert(old.status === 'expired' && old.metadata?.plot_expiry_reason === 'superseded', 'the session the old key opened can no longer be paid');
+  assert(f.operation() !== 'operation' && next.session?.id !== old.id && f.creates() === 2, 'a new session on a new key, in the same call');
+  assert([...f.sessions.values()].filter(s => s.status === 'open').length === 1, 'never two live sessions');
+});
+Deno.test('retiring an operation leaves other people and other customers alone', async () => {
+  const f = fixture(); f.poison('other');
+  f.sessions.set('foreign-user', { id: 'cs_other_user', customer: 'cus_test', client_reference_id: 'someone-else', status: 'open', url: 'https://checkout.example.invalid/other-user' });
+  f.sessions.set('foreign-customer', { id: 'cs_other_customer', customer: 'cus_other', client_reference_id: 'qa', status: 'open', url: 'https://checkout.example.invalid/other-customer' });
+  const result = await f.call('monthly', false, 'web');
+  assert(result.destination === 'checkout', 'checkout opens');
+  assert(f.sessions.get('foreign-user')!.status === 'open' && !f.sessions.get('foreign-user')!.metadata, 'a session for another user is not touched');
+  assert(f.sessions.get('foreign-customer')!.status === 'open' && !f.sessions.get('foreign-customer')!.metadata, 'a session for another customer is not touched');
+});
+Deno.test('a mismatch whose old session cannot be expired keeps the old operation', async () => {
+  const f = fixture(); f.loseResponse(); await f.call('monthly', false, 'web').catch(() => {});
+  const old = [...f.sessions.values()][0]; old.metadata = { ...old.metadata, plot_platform: 'other' };
+  f.loseExpiry();
+  const error = await f.call('monthly', false, 'web').catch(e => e);
+  assert(error?.type === 'StripeIdempotencyError', 'the original Stripe error is what the caller sees');
+  assert(f.operation() === 'operation' && f.creates() === 1 && old.status === 'open', 'no new key while the old link may still be paid');
+});
+Deno.test('a rejection Stripe did not store still moves to a new key safely', async () => {
+  const f = fixture(); f.rejectNext(1, false);
+  const first = await f.call('monthly', false, 'web').catch(e => e);
+  assert(first?.type === 'StripeInvalidRequestError' && f.operation() !== 'operation' && f.keys.length === 1, 'rotated, no retry for a refusal');
+  const second = await f.call('monthly', false, 'web');
+  assert(second.destination === 'checkout' && f.creates() === 1 && f.keys.at(-1) === `plot-checkout-${f.operation()}`, 'the next try opens checkout');
+});
+Deno.test('a network failure retries on the same key', async () => {
+  const f = fixture(); f.dropNext();
+  const error = await f.call().catch(e => e);
+  assert(error?.type === 'StripeConnectionError' && f.operation() === 'operation', 'an uncertain create keeps its key');
+  const retried = await f.call();
+  assert(retried.destination === 'checkout' && f.creates() === 1 && f.keys.every(k => k === 'plot-checkout-operation'), 'the retry replays the same key');
+});
+Deno.test('only a definite 400 counts as a rejected create', () => {
+  assert(createRejection({ type: 'StripeInvalidRequestError', statusCode: 400 }) === 'invalid', 'invalid request');
+  assert(createRejection({ type: 'StripeIdempotencyError', statusCode: 400 }) === 'mismatch', 'mismatch');
+  for (const err of [{ type: 'StripeIdempotencyError', statusCode: 409 }, { type: 'StripeRateLimitError', statusCode: 429 }, { type: 'StripeAPIError', statusCode: 500 }, { type: 'StripeConnectionError' }, new Error('timeout'), null]) {
+    assert(createRejection(err) === null, JSON.stringify(err));
+  }
 });
