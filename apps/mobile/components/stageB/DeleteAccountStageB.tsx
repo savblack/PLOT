@@ -18,10 +18,11 @@
  * applies). Delete is the danger red, never the accent.
  */
 import { useMemo, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SETTINGS_STAGE_B } from '@plot/core/copy/settingsStageB.js';
 import { COMMON } from '@plot/core/copy/common.js';
+import { AUTH_PAGE } from '@plot/core/copy/authPage.js';
 import { deletePhraseMatches } from '@plot/core/settingsStageB.js';
 import { deleteAccountAndSignOut } from '@plot/core/deleteAccount.js';
 import { edgeFunctionUrl } from '@plot/core/functions.js';
@@ -63,6 +64,8 @@ export default function DeleteAccountStageB({ onClose }: { onClose: () => void }
         onDeleted: async () => {
           track(EVENTS.ACCOUNT_DELETED, {});
           router.replace('/');
+          // The system alert survives the route change to the sign-in screen.
+          Alert.alert(AUTH_PAGE.accountDeleted);
         },
       });
       if (result.ok) { onClose(); return; }

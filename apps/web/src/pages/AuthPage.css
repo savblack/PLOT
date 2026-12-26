@@ -179,6 +179,7 @@
   -webkit-overflow-scrolling: touch;
 }
 
+.auth-notice,
 .auth-header,
 .auth-form,
 .auth-toggle,
@@ -301,6 +302,18 @@
 .auth-show-pw:hover { color: var(--text-primary); }
 
 /* Error / Warning */
+/* "Your account has been deleted.": a quiet note, not an error. */
+.auth-notice {
+  margin-bottom: 1.25rem;
+  border-radius: 10px;
+  padding: 0.75rem 1rem;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+}
+
 .auth-error,
 .auth-warning {
   border-radius: 10px;

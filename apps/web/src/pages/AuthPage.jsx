@@ -29,6 +29,7 @@ import { loginNeedsConfirmation, shouldMagicLinkViaBypass, shouldResendViaBypass
 import { rememberPendingBypassSignup, rememberSignupTracked } from '../utils/authCallbackReport.js';
 import { watchForHumanView } from '../utils/signupFormView.js';
 import { rememberSignupRefusal, signupEmailMetadata } from '@plot/core/lifecycleEmails.js';
+import { accountDeletedNoticePending, clearAccountDeletedNotice } from '@plot/core/accountDeletedNotice.js';
 
 // Off on localhost and *.plot-5wr.pages.dev previews, which sign in against
 // PLOT Staging (no captcha enforced there) and where the production site key
@@ -179,6 +180,10 @@ export default function AuthPage({ initialMode = 'signup' }) {
   // "Don't email me tips and updates", sign-up only. Unticked: everyone who
   // signs up gets the lifecycle emails unless they say no (lifecycleEmails.js).
   const [noTips, setNoTips] = useState(false);
+  // "Your account has been deleted.": left by Settings just before it sends a
+  // deleted account here. Read once, then cleared, so a reload drops it.
+  const [accountDeleted] = useState(() => accountDeletedNoticePending(globalThis.sessionStorage));
+  useEffect(() => { clearAccountDeletedNotice(globalThis.sessionStorage); }, []);
   // Form token, minimum form age, and the POSTs to signup-bypass. Shared
   // with mobile (see @plot/core/signupBypassClient.js).
   const [bypassClient] = useState(() => createSignupBypassClient({ getSupabase: loadSupabase }));
@@ -967,6 +972,7 @@ export default function AuthPage({ initialMode = 'signup' }) {
 
           {!success && !magicSent && (
             <>
+              {accountDeleted && <p className="auth-notice" role="status">{AUTH_PAGE.accountDeleted}</p>}
               {tryList ? <TryListHeader picks={pendingPicks} /> : (
                 <div className="auth-header">
                   <h1>{headings[mode]}</h1>

@@ -175,27 +175,34 @@ export default function PlansPage() {
             <div className="plan-card-top">
               <h2 className="plan-name">{PLANS_PAGE.premium.name}</h2>
             </div>
-            <div>
-              <div className="plan-price">
-                {annual && <s className="plan-was" aria-hidden="true">{PLANS_PAGE.premium.price}</s>}
-                <span className="plan-amount">{annual ? PLANS_PAGE.premium.annualMonthlyPrice : PLANS_PAGE.premium.price}</span>
-                <span className="plan-per">{PLANS_PAGE.premium.period}</span>
+            {/* Price on the left, the note and the button beside it: the
+                card is wider than Free's, and stacked they left its right
+                half empty (26 Dec 2026 launch rehearsal). Stacks on phones. */}
+            <div className="plan-offer">
+              <div>
+                <div className="plan-price">
+                  {annual && <s className="plan-was" aria-hidden="true">{PLANS_PAGE.premium.price}</s>}
+                  <span className="plan-amount">{annual ? PLANS_PAGE.premium.annualMonthlyPrice : PLANS_PAGE.premium.price}</span>
+                  <span className="plan-per">{PLANS_PAGE.premium.period}</span>
+                </div>
+                <p className="plan-billed">{annual ? PLANS_PAGE.premium.annualBilled : PLANS_PAGE.premium.monthlyBilled}</p>
               </div>
-              <p className="plan-billed">{annual ? PLANS_PAGE.premium.annualBilled : PLANS_PAGE.premium.monthlyBilled}</p>
-              <p className="plan-trial">{cardTrial ? PLANS_PAGE.premium.trialNote : PLANS_PAGE.premium.startNote}</p>
+              <div className="plan-offer-side">
+                <p className="plan-trial">{cardTrial ? PLANS_PAGE.premium.trialNote : PLANS_PAGE.premium.startNote}</p>
+                {canManage && !lapsed ? (
+                  <button className="btn btn-secondary" onClick={premium.openPortal} disabled={premium.busy}>
+                    {premium.busy ? PLANS_PAGE.premium.opening : PLANS_PAGE.premium.manageSubscription}
+                  </button>
+                ) : isPremium ? (
+                  <span className="plan-current">{PLANS_PAGE.free.yourCurrentPlan}</span>
+                ) : (
+                  <>
+                    {inTrial && <span className="plan-current">{PLANS_PAGE.premium.trialOn(trialEnds)}</span>}
+                    <PremiumPurchaseAction premium={premium} plan={annual ? 'yearly' : 'monthly'} disabled={authState === 'loading'} />
+                  </>
+                )}
+              </div>
             </div>
-            {canManage && !lapsed ? (
-              <button className="btn btn-secondary" onClick={premium.openPortal} disabled={premium.busy}>
-                {premium.busy ? PLANS_PAGE.premium.opening : PLANS_PAGE.premium.manageSubscription}
-              </button>
-            ) : isPremium ? (
-              <span className="plan-current">{PLANS_PAGE.free.yourCurrentPlan}</span>
-            ) : (
-              <>
-                {inTrial && <span className="plan-current">{PLANS_PAGE.premium.trialOn(trialEnds)}</span>}
-                <PremiumPurchaseAction premium={premium} plan={annual ? 'yearly' : 'monthly'} disabled={authState === 'loading'} />
-              </>
-            )}
             {premium.checkoutAvailable === false && (
               <>
                 <p className="plans-note" role="status">{PLANS_PAGE.checkoutClosedDetail}</p>

@@ -20,6 +20,7 @@ import { track, EVENTS } from '../lib/analytics.js';
 import { useCalendar } from '../hooks/useCalendar.js';
 import { useShare } from '../hooks/useShare.js';
 import { deleteAccountAndSignOut } from '../utils/deleteAccount.js';
+import { markAccountDeleted } from '@plot/core/accountDeletedNotice.js';
 import { clearWatchHistory, clearSavedAndWatching } from '@plot/core/userMedia.js';
 import { updateProfile } from '@plot/core/profile.js';
 import { loadLifecycleEmails, setLifecycleEmails } from '@plot/core/lifecycleEmailsStore.js';
@@ -1367,7 +1368,10 @@ export default function SettingsView() {
           confirmationPhrase: typedPhrase,
           onDeleted: async () => {
             track(EVENTS.ACCOUNT_DELETED, {});
-            window.location.href = '/';
+            // The sign-in page says the account is gone. "/" would leave for the
+            // marketing site, which cannot read this tab's note.
+            markAccountDeleted(globalThis.sessionStorage);
+            window.location.href = '/login';
           },
         });
 
