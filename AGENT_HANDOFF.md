@@ -34,6 +34,12 @@
 - Haptic taps (`expo-haptics` ~57.0.3, a new native package, so it needs a new build): `apps/mobile/lib/feedback.ts`. A "done" tap on saves, status changes and a saved review; a light tap on a star and on pull to refresh.
 - Vertical trailers: researched, not built. Findings were given to Savannah in chat. In short: TMDB has no orientation field; YouTube forbids drawing anything over its player and allows one autoplaying player at a time, so a TikTok-style feed over YouTube embeds is out; TikTok's player can embed a known post but has no way to find a studio's clip for a title. The compliant route is getting vertical files from studios or a licensed trailer supplier.
 
+## Trailer trial on For You (26 Dec 2026, Savannah: "build a lightweight version so I can see it before committing")
+
+- Off by default: `FOR_YOU_TRAILERS_ENABLED` in `apps/mobile/lib/launchFeatures.ts`, on only when a build sets `EXPO_PUBLIC_FOR_YOU_TRAILERS=true`.
+- A pick with a trailer plays it muted in a 16:9 frame under the tabs (`media` on `FeedCard.tsx`, `FeedTrailer` in `ForYouStageB.tsx`, `muted` on `TrailerPlayer.tsx`). Nothing is drawn over YouTube's player, only the pick on screen has one, and it waits 700ms so fast swipes do not start one per card.
+- Known limits: phones under 780pt tall get no trailer (the frame would meet the action rail); a swipe that starts on the player goes to the player, not the card; no analytics event yet. Not run on a device.
+
 ## Waiting on Savannah
 
 - **Simulator run: she said "not now" (26 Dec 2026).** Two Dayzie simulators were running on the Mac. Until it is run, nothing above has been seen on a screen, and there are no before and after pictures. Ask again before starting one.

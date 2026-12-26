@@ -45,6 +45,8 @@ const EDGE_GIVE = 0.2;
 const TABS_ROW = 48;
 // A field above the tab bar (Home's describe field, 44 high): the gap under it,
 // and how far the card's words rise so they clear it (Figma: 54).
+// The trailer frame sits this far under the tabs, clear of the toast line.
+const MEDIA_GAP = 56;
 const BAR_GAP = 12;
 const BAR_LIFT = 54;
 // The art's ground and scrims are the ink colour in both themes: the words sit
@@ -158,7 +160,7 @@ function useReduceMotion(): boolean {
 
 export default function FeedCard({
   artUri, tabs, actions, eyebrow, title, meta, line, extra, footer, toast, onOpen, openLabel,
-  onNext, onPrevious, nextLabel, onRefresh, refreshLabel, bar, children,
+  onNext, onPrevious, nextLabel, onRefresh, refreshLabel, bar, media, children,
 }: {
   artUri?: string | null;
   tabs: FeedTab[];
@@ -185,6 +187,12 @@ export default function FeedCard({
   refreshLabel?: string;
   /** Sits just above the glass tab bar (Home's describe field). The card's words move up to clear it. */
   bar?: ReactNode;
+  /**
+   * A widescreen frame near the top of the card (For You's trailer trial).
+   * Only the card on screen has one, never the copy that slides away, and
+   * nothing else is drawn over it.
+   */
+  media?: ReactNode;
   /** Replaces the details block (the rating box after "Seen it"). */
   children?: ReactNode;
 }) {
@@ -291,6 +299,7 @@ export default function FeedCard({
         {/* A tap anywhere under the tabs strip that is not a button opens the title. */}
         <Pressable style={[StyleSheet.absoluteFill, { top: tabsBottom + spacing.sm }]} onPress={onOpen} accessibilityRole="button" accessibilityLabel={openLabel} />
         <CardFace face={face} base={base} onNext={onNext ? () => go(1) : undefined} styles={styles} colors={colors} />
+        {media ? <View style={[styles.media, { top: tabsBottom + MEDIA_GAP }]}>{media}</View> : null}
       </Animated.View>
 
       <View style={[styles.top, { top: insets.top + spacing.sm }]} pointerEvents="box-none">
@@ -357,6 +366,7 @@ function FeedSearch() {
 const makeStyles = (colors: Palette) => StyleSheet.create({
   card: { flex: 1, backgroundColor: INK, overflow: 'hidden' },
   layer: { backgroundColor: INK },
+  media: { position: 'absolute', left: spacing.lg, right: spacing.lg, aspectRatio: 16 / 9, borderRadius: radii.md, overflow: 'hidden', backgroundColor: INK },
   scrimTop: { position: 'absolute', top: 0, left: 0, right: 0, height: 190 },
   scrimBottom: { position: 'absolute', bottom: 0, left: 0, right: 0, height: '58%' },
 

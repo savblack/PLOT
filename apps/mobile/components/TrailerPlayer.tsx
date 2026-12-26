@@ -17,12 +17,12 @@ import { WebView } from 'react-native-webview';
 // ?origin= param so YouTube accepts the player configuration.
 const BASE_URL = 'https://app.theplot.tv';
 
-const html = (key: string) => `<!DOCTYPE html><html><head>
+const html = (key: string, muted: boolean) => `<!DOCTYPE html><html><head>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <style>*{margin:0;padding:0}html,body{height:100%;background:#000;overflow:hidden}
 .wrap{position:absolute;top:0;left:0;right:0;bottom:0}iframe{width:100%;height:100%;border:0}</style>
 </head><body><div class="wrap">
-<iframe src="https://www.youtube.com/embed/${key}?autoplay=1&playsinline=1&rel=0&modestbranding=1&fs=1&origin=${encodeURIComponent(BASE_URL)}"
+<iframe src="https://www.youtube.com/embed/${key}?autoplay=1${muted ? '&mute=1' : ''}&playsinline=1&rel=0&modestbranding=1&fs=1&origin=${encodeURIComponent(BASE_URL)}"
   allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
 </div></body></html>`;
 
@@ -30,12 +30,13 @@ const html = (key: string) => `<!DOCTYPE html><html><head>
 // before it's interpolated into the embed HTML.
 const isValidVideoKey = (key: string) => /^[\w-]{11}$/.test(key);
 
-export function TrailerPlayer({ videoKey }: { videoKey: string }) {
+/** `muted` starts it silent (For You's card); the player's own control turns the sound on. */
+export function TrailerPlayer({ videoKey, muted = false }: { videoKey: string; muted?: boolean }) {
   if (!isValidVideoKey(videoKey)) return null;
 
   return (
     <WebView
-      source={{ html: html(videoKey), baseUrl: BASE_URL }}
+      source={{ html: html(videoKey, muted), baseUrl: BASE_URL }}
       style={{ flex: 1, backgroundColor: '#000' }}
       originWhitelist={[BASE_URL, 'https://www.youtube.com', 'https://youtube.com']}
       allowsInlineMediaPlayback

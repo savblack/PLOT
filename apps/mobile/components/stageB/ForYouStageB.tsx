@@ -21,7 +21,7 @@
  * elsewhere the pick shows with no saves, so there is never a dead button.
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRecommendationShelves } from '@plot/core/useHomeShelves.js';
@@ -56,6 +56,9 @@ import UpgradeSheet from '../UpgradeSheet';
 import { usePremiumCheckout } from '../../lib/usePremiumCheckout';
 import { PREMIUM_SETTINGS_PATH } from '../../lib/premium';
 import GlassSurface from '../GlassSurface';
+import { TrailerPlayer } from '../TrailerPlayer';
+import { FOR_YOU_TRAILERS_ENABLED } from '../../lib/launchFeatures';
+import { titleTrailerKey } from '@plot/core/titleStageB.js';
 import { tapLight } from '../../lib/feedback';
 import Icon from '../Icon';
 import FeedCard, { type FeedAction, type FeedTab } from './FeedCard';
@@ -69,6 +72,9 @@ const STORAGE = { getItem: (key: string) => readStorage(key), setItem: writeStor
 // useForYou sends only strings, numbers and booleans, which is what this app's track takes.
 const trackFeed = (event: string, props?: Record<string, unknown>) => track(event, props as AnalyticsProps);
 const STARS = [1, 2, 3, 4, 5];
+// The trailer frame needs this much screen height (it would meet the action rail on a shorter phone), and waits this long.
+const TRAILER_MIN_HEIGHT = 780;
+const TRAILER_WAIT_MS = 700;
 // The ink colour, in both themes: chips drawn over artwork use it for text on a light chip.
 const INK = palettes.light.imageInk;
 
@@ -85,6 +91,7 @@ const FILTERS = FOR_YOU_FILTERS;
 /** `initialFilter`: the chip a link asked for (`?filter=new`, where the old New Releases route sends people). */
 export default function ForYouStageB({ initialFilter = null }: { initialFilter?: string | null } = {}) {
   const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
   const router = useRouter();
   const { colors } = useTheme();
   const art = useUserArtwork();
@@ -202,6 +209,11 @@ export default function ForYouStageB({ initialFilter = null }: { initialFilter?:
   // Saves hide on a pick the free plan does not keep; the lock shows only where checkout can open.
   const canSave = !feed.locked && !(screenReadOnly && !catalogKind);
 
+  // The trailer trial (lib/launchFeatures.ts): a movie or show with a trailer,
+  // while its details are showing, on a phone tall enough that the frame
+  // clears the buttons and the words under it.
+  const trailerKey = FOR_YOU_TRAILERS_ENABLED && !catalogKind && !quiet && windowHeight >= TRAILER_MIN_HEIGHT ? titleTrailerKey(details) : null;
+
   const tabs: FeedTab[] = FILTERS.map(id => ({ id, label: F.filters[id], selected: feed.filter === id, onPress: () => feed.setFilter(id) }));
   const actions: FeedAction[] = quiet ? [] : [
     // A kind the free plan does not keep (core freeType.js): nothing that saves.
@@ -272,6 +284,7 @@ export default function ForYouStageB({ initialFilter = null }: { initialFilter?:
         onPrevious={hasPrevious ? previous : undefined}
         nextLabel={F.nextLabel}
         onRefresh={() => { tapLight(); feed.refresh(); }}
+        media={trailerKey ? <FeedTrailer key={trailerKey} videoKey={trailerKey} /> : undefined}
         refreshLabel={F.refreshHint}
       >
         {state.seen && !state.hidden ? <RateBox feed={feed} title={title} styles={styles} /> : state.hidden ? <HiddenBox feed={feed} title={title} styles={styles} /> : undefined}
@@ -279,6 +292,19 @@ export default function ForYouStageB({ initialFilter = null }: { initialFilter?:
       {upgradeSheet}
     </View>
   );
+}
+
+/**
+ * The pick's trailer, muted, once the card has been still for a moment, so
+ * swiping through picks does not start a player for each one passed.
+ */
+function FeedTrailer({ videoKey }: { videoKey: string }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setReady(true), TRAILER_WAIT_MS);
+    return () => clearTimeout(id);
+  }, []);
+  return ready ? <TrailerPlayer videoKey={videoKey} muted /> : null;
 }
 
 function Chips({ feed, onImage, styles }: { feed: Feed; onImage: boolean; styles: Styles }) {
