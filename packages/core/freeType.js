@@ -268,12 +268,43 @@ export function inPremiumTrial(plan) {
 }
 
 /**
+ * The themes and app icon trial: inside the 14 days by the rule they have
+ * followed since 18 Dec 2026 (not picked, not over), without waiting for the
+ * window to begin. Before 1 Jan 2027 that keeps a Premium theme or app icon a
+ * free account picked in its first days of the free plan (Savannah, 26 Dec:
+ * "stay as they are now"); from the window's start it is exactly
+ * inPremiumTrial, and on the day it ends (15 Jan for accounts from before
+ * 1 Jan) it turns false like every other extra. It is also what iPhone builds
+ * from before trialStarted existed already do, so old and new builds agree.
+ * @param {FreePlan|null|undefined} plan
+ * @returns {boolean}
+ */
+export function inLooksTrial(plan) {
+  return Boolean(plan && !plan.freeType && plan.trialEnded !== true && plan.trialEndsAt);
+}
+
+/**
+ * Whether Premium themes and the alternate app icon are open: premiumExtrasOn,
+ * plus inLooksTrial before the window begins. Every other extra asks
+ * premiumExtrasOn and stays locked until 1 Jan 2027.
+ * @param {boolean|null|undefined} isPremium
+ * @param {FreePlan|null|undefined} plan
+ * @param {{ planPending?: boolean }} [opts]
+ * @returns {boolean|null}
+ */
+export function premiumLooksOn(isPremium, plan, { planPending = false } = {}) {
+  const extras = premiumExtrasOn(isPremium, plan, { planPending });
+  if (extras === true || inLooksTrial(plan)) return true;
+  return extras;
+}
+
+/**
  * Whether Premium's extras are on for this person: a member, or someone inside
  * their 14 days. The trial card says "Premium is on for 14 days"
  * (copy/trialStageB.js), and every Premium feature opens during them
  * (Savannah, 25 Dec 2026: "yes, everything should unlock"), all through this
- * one rule: themes and the app icon (themes.js canUseFamily and
- * effectiveFamily), custom artwork (useUserArtwork ArtworkProvider), pinned
+ * one rule (themes and the app icon ask premiumLooksOn, which is this plus
+ * the rule they already followed before 1 Jan 2027), custom artwork (useUserArtwork ArtworkProvider), pinned
  * shelves (homeLayout.js visibleHomePins), lists past the free five
  * (premium.js canCreateCustomList), following people and their alerts, the
  * live calendar feed, and the smart lists weekly roll-up. The database asks

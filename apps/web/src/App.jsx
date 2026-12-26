@@ -35,7 +35,7 @@ import { FREE_PLAN } from '@plot/core/copy/freePlan.js';
 import { COMMON } from './copy/common.js';
 import NoticeToast from './components/NoticeToast.jsx';
 import { useFreePlan } from '@plot/core/useFreePlan.js';
-import { screenReadOnly as isScreenReadOnly, premiumExtrasOn, premiumExtrasStatus } from '@plot/core/freeType.js';
+import { screenReadOnly as isScreenReadOnly, premiumExtrasOn, premiumExtrasStatus, premiumLooksOn } from '@plot/core/freeType.js';
 import EpisodeAlertsPrompt from './components/EpisodeAlertsPrompt.jsx';
 import StreakToast from './components/StreakToast.jsx';
 import { FollowToastHost } from './components/PeopleFollow.jsx';
@@ -216,14 +216,20 @@ export default function App() {
     : (loading ? null : false);
   // Person alerts: once a day when the app opens, for Premium's extras only.
   usePersonAlertsRunner({ userId: user?.id, premium: premiumExtras, storage: PERSON_ALERTS_STORAGE });
-  const premiumThemes = premiumExtras === true;
+  // Themes ask their own answer: the same, plus the rule they followed before
+  // the 14 days of everything begin on 1 Jan 2027 (core premiumLooksOn), so a
+  // theme picked since 18 Dec stays until the 14 days end.
+  const premiumLooks = user
+    ? premiumLooksOn(profile ? isPremiumProfile(profile) : null, freePlan, { planPending: freePlanPending })
+    : (loading ? null : false);
+  const premiumThemes = premiumLooks === true;
   // 'ended' (the 14 days over without Premium, by the plan the database
   // returned) clears a Premium theme back to the default for good.
   const premiumExtrasNow = user && profile
     ? premiumExtrasStatus(isPremiumProfile(profile), freePlan, { planPending: freePlanPending })
     : 'unknown';
   const { mode: themeMode, family: themeFamily, setMode: setThemeMode, setFamily: setThemeFamily } = useTheme({
-    isPremium: premiumExtras,
+    isPremium: premiumLooks,
     planStatus: premiumExtrasNow,
   });
 

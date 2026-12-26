@@ -869,11 +869,14 @@ function LiveSettingsScreen() {
   const glass = useGlassOnScroll();
   const router = useRouter();
   const { confirm, notify, choose, dialog } = useDialog();
-  const { userId, user, profile, refreshProfile, watchlist, watching, premiumExtras } = useAppData();
+  const { userId, user, profile, refreshProfile, watchlist, watching, premiumExtras, premiumLooks } = useAppData();
   // Premium's extras (themes, the app icon, the live calendar feed, following
   // people): members and the 14 days (core freeType.js premiumExtrasOn). The
   // plan label and Billing still read the membership itself.
   const extrasOn = premiumExtras === true;
+  // Themes and the app icon: the same, plus the rule they followed before the
+  // 14 days of everything begin on 1 Jan 2027 (core premiumLooksOn).
+  const looksOn = premiumLooks === true;
 
   const [showProviders,  setShowProviders]  = useState(false);
   const [showGenres,     setShowGenres]     = useState(false);
@@ -1336,12 +1339,12 @@ function LiveSettingsScreen() {
           {/* Premium themes and app icons are hidden with CUSTOM_LOOKS_ENABLED.
               Light, Dark and System above and Customize Home below stay. */}
           {CUSTOM_LOOKS_ENABLED && <><View style={styles.themeFamily}>
-            <Text style={styles.rowLabel}>{A.themesLabel}{extrasOn ? '' : ` · ${APP_SHELL.premium}`}</Text>
-            <Text style={styles.rowDescription}>{extrasOn ? A.themesHint : A.themesLockedHint}</Text>
+            <Text style={styles.rowLabel}>{A.themesLabel}{looksOn ? '' : ` · ${APP_SHELL.premium}`}</Text>
+            <Text style={styles.rowDescription}>{looksOn ? A.themesHint : A.themesLockedHint}</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.swatches} accessibilityRole="radiogroup" accessibilityLabel={A.themesOptionsLabel}>
               {THEME_FAMILIES.map(id => {
                 const name = A.families[id as keyof typeof A.families];
-                const locked = isPremiumFamily(id) && !extrasOn;
+                const locked = isPremiumFamily(id) && !looksOn;
                 const selected = family === id;
                 return (
                   <TouchableOpacity
@@ -1358,14 +1361,14 @@ function LiveSettingsScreen() {
                 );
               })}
             </ScrollView>
-            {extrasOn && (
+            {looksOn && (
               <TextLink tone="accent" label={A.preview} onPress={() => router.push('/(app)/themes' as Href)} accessibilityLabel={A.previewLabel} style={{ alignSelf: 'flex-start' }} />
             )}
           </View>
           <SettingsRow
             icon={<Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={2}><Rect x={3} y={3} width={18} height={18} rx={4} /><Circle cx={9} cy={9} r={1} /><Circle cx={15} cy={9} r={1} /><Circle cx={9} cy={15} r={1} /><Circle cx={15} cy={15} r={1} /></Svg>}
             label="App icon"
-            description={extrasOn ? 'Choose a color and logo for your Home Screen' : 'Premium colors and logos for your Home Screen'}
+            description={looksOn ? 'Choose a color and logo for your Home Screen' : 'Premium colors and logos for your Home Screen'}
             onPress={() => router.push('/(app)/app-icon' as Href)}
           /></>}
           <SettingsRow

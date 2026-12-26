@@ -15,7 +15,7 @@ calendar link shows an empty calendar. Going Premium brings everything back.
 
 Who is in the 14 days (Savannah, 26 Dec): every account gets one window, starting on the later of
 sign-up and 1 Jan 2027. Existing accounts get 1 to 15 Jan; the first free-plan limit moves to 15 Jan.
-Until 1 Jan nothing changes for anyone. Done in the same migration by moving `free_type_rule.starts_at`.
+Until 1 Jan nothing changes for anyone: themes and the app icon stay open for the same free accounts as today (core `premiumLooksOn`), the other extras stay locked, and the Home trial card is hidden. Done in the same migration by moving `free_type_rule.starts_at`.
 
 What Savannah needs to do: review and say yes to merging. The merge changes the live database
 (one migration) and redeploys edge functions. It must merge before 1 Jan 2027 00:00 UTC.

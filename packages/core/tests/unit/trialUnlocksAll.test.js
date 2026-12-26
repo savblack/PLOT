@@ -10,7 +10,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { freePlanAccess, premiumExtrasOn, premiumExtrasStatus } from '../../freeType.js';
+import { freePlanAccess, premiumExtrasOn, premiumExtrasStatus, premiumLooksOn } from '../../freeType.js';
+import { PREMIUM_FAMILIES, canUseFamily, effectiveFamily, themeAfterPlanChange, appIconAfterPlanChange } from '../../themes.js';
+
+const PREMIUM_THEME = PREMIUM_FAMILIES[0];
 import { trialNoticeStage } from '../../trialStageB.js';
 import { inThemeTrial } from '../../appHints.js';
 import { canCreateCustomList, FREE_CUSTOM_LIST_CAP } from '../../premium.js';
@@ -51,7 +54,35 @@ test('before 1 Jan: every media as now, Premium extras locked, no trial card, no
   assert.equal(freePlanAccess(beforeJan1).books, 'full');
   assert.equal(freePlanAccess(beforeJan1).screen, 'full');
   assert.equal(trialNoticeStage(beforeJan1, { now: JAN1 - 6 * 24 * HOUR }), null);
-  assert.equal(inThemeTrial(false, beforeJan1, true), false);
+});
+
+// Savannah, 26 Dec 2026: themes and the app icon "stay as they are now" until
+// 1 Jan. A free account that picked a Premium theme since 18 Dec keeps it.
+test('before 1 Jan: a Premium theme and app icon picked since 18 Dec stay, as they do today', () => {
+  assert.equal(premiumLooksOn(false, beforeJan1), true);
+  assert.equal(inThemeTrial(false, beforeJan1, true), true);
+  assert.equal(canUseFamily(PREMIUM_THEME, premiumLooksOn(false, beforeJan1), true), true);
+  assert.equal(effectiveFamily(PREMIUM_THEME, premiumLooksOn(false, beforeJan1), true), PREMIUM_THEME);
+  // Nothing clears it: the status is not 'ended'.
+  const status = premiumExtrasStatus(false, beforeJan1);
+  assert.notEqual(status, 'ended');
+  assert.equal(themeAfterPlanChange({ family: PREMIUM_THEME, mode: 'dark' }, status).changed, false);
+  assert.equal(appIconAfterPlanChange('alternate', status), undefined);
+  // Someone who already picked a free thing, or a signed-out read, gets no themes.
+  assert.equal(premiumLooksOn(false, { ...beforeJan1, freeType: 'books' }), false);
+  assert.equal(premiumLooksOn(null, null, { planPending: true }), null);
+});
+
+test('15 Jan: the theme and app icon go back to the default, like every other extra', () => {
+  assert.equal(premiumLooksOn(false, jan15NoPick), false);
+  assert.equal(inThemeTrial(false, jan15NoPick, true), false);
+  const status = premiumExtrasStatus(false, jan15NoPick);
+  assert.equal(status, 'ended');
+  assert.equal(effectiveFamily(PREMIUM_THEME, premiumLooksOn(false, jan15NoPick), true), 'default');
+  assert.deepEqual(themeAfterPlanChange({ family: PREMIUM_THEME, mode: 'dark' }, status), { preference: { family: 'default', mode: 'dark' }, changed: true });
+  assert.equal(appIconAfterPlanChange('alternate', status), null);
+  // A member keeps them.
+  assert.equal(premiumLooksOn(true, jan15NoPick), true);
 });
 
 test('1 Jan and 14 Jan: inside the window, everything on, the card counts down', () => {
@@ -60,6 +91,7 @@ test('1 Jan and 14 Jan: inside the window, everything on, the card counts down',
   assert.equal(trialNoticeStage(duringWindow, { now: JAN1 + 13 * 24 * HOUR + HOUR }), 'today');
   assert.equal(freePlanAccess(duringWindow).games, 'full');
   assert.equal(inThemeTrial(false, duringWindow, true), true);
+  assert.equal(premiumLooksOn(false, duringWindow), true);
 });
 
 test('15 Jan with no pick: Movies and TV kept, the rest read-only, extras ended, no card', () => {
@@ -131,7 +163,7 @@ const GATES = [
   ['apps/mobile/app/(app)/people-you-follow.tsx', /premiumExtras === false/, 'people you follow'],
   ['apps/mobile/components/stageB/SettingsStageB.tsx', /premium: premiumExtras === true/, 'following row'],
   ['apps/mobile/components/EpisodeAlertsCard.tsx', /premiumExtras === true/, 'calendar feed on a title'],
-  ['apps/mobile/app/(app)/settings.tsx', /extrasOn = premiumExtras === true/, 'calendar feed and themes in Settings'],
+  ['apps/mobile/app/(app)/settings.tsx', /extrasOn = premiumExtras === true/, 'calendar feed and following in Settings'],
 ];
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url));
